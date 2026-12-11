@@ -1,0 +1,222 @@
+diff --git a/src/menu/runtime.js b/src/menu/runtime.js
+--- a/src/menu/runtime.js
++++ b/src/menu/runtime.js
+@@ -20,6 +20,7 @@
+ import { prewarmMenuXrParticipants } from "./xr-prewarm.js";
+ import { createVerbs } from "./verbs.js";
+ import { createThemeWorld, fadeTheme } from "./theme-world.js";
+ import { prepareMenuContent, normalizeMenuPlace } from "./content.js";
++import { createArEnvironment } from "./ar-environment.js";
+
+ /** @typedef {import("@aerobeat/web-contracts/menu-theme-contracts").MenuTheme} MenuTheme */
+@@ -200,7 +201,8 @@
+   const skyLayer = new pc.Layer({ name: "Sky" });
+   app.scene.layers.insert(skyLayer, 0);
+   camera.layers = [skyLayer.id, ...camera.layers];
+   worldLayer.transparentSortMode = pc.SORTMODE_MANUAL;
++  const arEnvironment = createArEnvironment({ pc, app, camera: cam, skyLayer });
+   // Hit planes live on a layer no camera renders: they exist only for hands.js.
+   const hitLayer = new pc.Layer({ name: "Hit" });
+   app.scene.layers.push(hitLayer);
+@@ -628,7 +630,8 @@
+   // -------------------------------------------------------------------------
+   // Frame loop
+   // -------------------------------------------------------------------------
+   let world = createThemeWorld(pc, ctx);
++  let environmentContext = arEnvironment.scope(world.context);
+   let last = performance.now() / 1000;
+   /** @type {import("playcanvas").Entity | null} */
+   let sky = null;
+@@ -646,7 +649,7 @@
+     sky?.setPosition(ctx.headPosition);
+     if (loadingTheme) return;
+     if (changingTheme) { xr?.update(); return; }
+-    if (sky) theme.environment.update?.(world.context, dt);     // after environment.build
+-    if (ctx.readyAt < 0) { theme.update(world.context, dt, false); return; }
++    if (sky) theme.environment.update?.(environmentContext, dt);     // after environment.build
++    if (ctx.readyAt < 0) { theme.update(environmentContext, dt, false); return; }
+     if (screen.id === "hidden") hands.setRay(null); else xr?.update();
+
+@@ -739,7 +742,7 @@
+       if (!x.live) x.arm = 0;
+     }
+
+-    theme.update(world.context, dt, true);
++    theme.update(environmentContext, dt, true);
+     if (settleWaiters.length && settled()) { const w = settleWaiters; settleWaiters = []; for (const ok of w) ok(); }
+     placeWrists(dt);
+     // webcam wrists pop bubbles they pass over (the mouse pops with a click instead), and draw and launch
+@@ -1011,7 +1014,7 @@
+     camera.farClip = farClip;
+     const [r, g, b] = hex(clearColor); camera.clearColor.set(r, g, b, 1);
+     if (!xr?.active) { rig.setPosition(CAM_POS); cam.setLocalEulerAngles(PITCH, 0, 0); }
+-    await theme.load(world.context);
++    await theme.load(environmentContext);
+     if (destroyed) { world.dispose(); return; }
+     marks = [0, 1].map((i) => /** @type {{entity: import("playcanvas").Entity, rim: number}} */ (theme.wrist.build(world.context, i)));
+     for (const mk of marks) mk.entity.enabled = false;
+@@ -1021,9 +1024,9 @@
+     if (destroyed) { material.destroy(); world.dispose(); return; }
+     const skyMi = addRender(sky, world.own(sphereMesh()), world.own(material), 0, skyLayer);
+     skyMi.cull = false;
+-    theme.environment.build?.(world.context);
+-    theme.environment.update?.(world.context, 0);
+-    theme.update(world.context, 0, false);
++    theme.environment.build?.(environmentContext);
++    theme.environment.update?.(environmentContext, 0);
++    theme.update(environmentContext, 0, false);
+   }
+   const [, [artImgs, songImgs]] = await Promise.all([loadWorld(), loadCovers(lists)]);
+
+@@ -1061,10 +1064,11 @@
+       loadingTheme = true;
+       verbs.destroy(); world.dispose(); marks = []; sky = null;
+       theme = next; world = createThemeWorld(pc, ctx);
++      environmentContext = arEnvironment.scope(world.context);
+       try { await loadWorld(); }
+       catch (error) {
+         world.dispose(); verbs.destroy();
+-        if (!destroyed) { theme = previous; world = createThemeWorld(pc, ctx); await loadWorld(); }
++        if (!destroyed) { theme = previous; world = createThemeWorld(pc, ctx); environmentContext = arEnvironment.scope(world.context); await loadWorld(); }
+         throw error;
+       }
+       if (destroyed) return;
+@@ -1249,6 +1253,9 @@
+
+   return {
+     app, hands, get theme() { return theme; }, targets: objs, switchTheme,
++    /** Host-owned alpha AR environment; foreground targets/wrists stay outside.
++     * layerIndex is the public renderer aperture insertion boundary. */
++    arEnvironment,
+     /** Changes screen: `{ id: "home" }`, `{ id: "preview", index }`, `{ id: "library" | "more" | <setPlace id> }`. Unknown ids are ignored (returns false). */
+     goTo: goToScreen,
+     /**
+@@ -1358,6 +1365,7 @@
+       destroyed = true;
+       xr?.destroy();
+       for (const fn of onDestroy.splice(0)) fn();
++      arEnvironment.destroy();
+       removeEventListener("resize", fitView);
+       removeEventListener("orientationchange", onOrientation);
+       visualViewport?.removeEventListener("resize", fitView);
+diff --git a/src/index.js b/src/index.js
+--- a/src/index.js
++++ b/src/index.js
+@@ -27,6 +27,7 @@
+ import { importKneeAnalysis, storedKneeAnalysis } from "./import-knee-analysis.js";
+ import { normalizeAuthoredTransitionSelection, prepareAuthoredTransitionContent, bindAuthoredTransitionContent, authoredContentAt, authoredRenderEventsAt, authoredFrameSongMs, assertAuthoredTransitionInput, authoredTransitionCapabilities } from "./authored-transition-runtime.js";
+ import { authoredTransitionStateAt, authoredXrLaneState } from "./authored-transition-timeline.js";
++import { arThemeWindowForLane } from "./ar-theme-window.js";
+ import { sha256Hex } from "@aerobeat/web-hash";
+ import { createTestPresentationConfig, defaultGameplayCameraPose, defaultTestPresentationConfig, gameplayCameraPoseBounds, gameplayWorldGrid, maximumTestPresentationConfigBytes, normalizeGameplayCameraPose, normalizeTestPresentationConfig, parseTestPresentationConfig, serializeTestPresentationConfig, testPresentationConfigArtifactFilename, testPresentationConfigArtifactMimeType } from "@aerobeat/web-renderer";
+ import { aeroUiIntentEventName, defineAeroUiElements, snapVisualTestVolume } from "@aerobeat/web-ui";
+@@ -441,6 +442,9 @@
+     this.xrPresentation = null;
+     /** @type {{app:any,camera:any,parent?:any}|null} Host scene while playing inside a VR menu's session (playInHostedVr). */
+     this.hostedVr = null;
++    this.hostedXrSwitchPending = false;
++    /** @type {ReturnType<typeof authoredXrLaneState>["lane"] | null} */
++    this.hostedArLaneFrame = null;
+     this.hostedPlayEnding = false; /** @type {Promise<void>|null} */ this.hostedPlayEndPromise = null; /** @type {object|null} */ this.hostedPlayEndOwner = null;
+     /** @type {string|null} */ this.hostedPlayEndReason = null; /** @type {number|null} */ this.hostedCompletedAtMs = null;
+     this.hostedCompletion = null; this.hostedContinuationFeedback = null;
+@@ -4141,6 +4145,8 @@
+    * own (ensureOwnSurface), never at the end of a hosted song (m5ix.19).
+    */
+   releaseHostedVr() {
++    this.hostedXrSwitchPending = false;
++    this.hostedArLaneFrame = null;
+     this.hostedXrHudVisible = true;
+     this.graph?.renderer?.setFeedbackTextVisible?.(true);
+     this.removeAttribute?.("data-hosted-native-hud-hidden");
+@@ -4157,7 +4163,32 @@
+     if (hosted?.parked || hosted?.active) this.attachStableSurfaces();
+   }
+
+-  /** Enter immersive VR for the running Visual Test. Call from a user gesture. */
++  /** The lane matrix already includes the native authored turn and parent rig. */
++  getHostedArThemeWindow() {
++    const renderer = this.graph?.renderer;
++    if (!this.hostedVr || !this.xrPresentation || !renderer) return null;
++    return arThemeWindowForLane({ pc: renderer.playcanvas,
++      worldTransform: renderer.gameplayRoot.getWorldTransform(), lane: this.hostedArLaneFrame });
++  }
++
++  /** Retain only an already-paused hosted run while its host changes XR modes. */
++  beginHostedXrSwitch() {
++    if (!this.hostedVr || !this.xrPresentation || this.hostedPlayEnding ||
++      this.graph?.gameplay.getSnapshot().session.state !== "paused_manual") return false;
++    this.hostedXrSwitchPending = true;
++    this.hostedVrCalibration = null; // A different session needs a real new pose.
++    return true;
++  }
++
++  /** Join the host's new actual session without restarting the song or audio. */
++  async resumeHostedXrSwitch() {
++    if (!this.hostedXrSwitchPending || !this.hostedVr?.app?.xr?.active) throw new Error("xr_switch_not_ready");
++    await this.enterVr({ play: true, anySong: true });
++    if (!this.xrPresentation) throw new Error("xr_switch_join_failed");
++    this.hostedXrSwitchPending = false;
++  }
++
++  /** Enter immersive VR (or join the host's validated AR session). Call from a user gesture. */
+   async enterVr(options = {}) {
+     const graph = this.graph; if (!graph || this.xrPresentation || !(options.play === true ? (options.anySong === true || this.downloadedPlayable()) : this.vrEligible()) || typeof graph.renderer.startXrPresentation !== "function") return;
+     const generation = this.connectedGeneration;
+@@ -4170,28 +4201,31 @@
+     else this.hostedVrCalibration = null;
+     this.xrHudKey = ""; this.xrDevPanelKey = "";
+     this.xrPresentation = presentation;
++    this.hostedArLaneFrame = null;
+     // Controllers score for real in VR: automatic feedback off (restored on exit).
+     if (this.testAutomaticFeedbackEnabled !== false) { this.invalidateVisualTestInteraction(); this.testAutomaticFeedbackEnabled = false; }
+     const windowLoopActive = this.frameTimer !== 0;
+     try {
+       await graph.renderer.startXrPresentation({
++        mode: this.hostedVr?.app?.xr?.type === "immersive-ar" ? "ar" : "vr",
+         rig: xrRendererRig(presentation.calibration),
+         onFrame: () => this.runXrFrame(graph, presentation),
+         onEnd: () => {
+           if (this.xrPresentation !== presentation) return;
+           this.xrPresentation = null;
++          this.hostedArLaneFrame = null;
+           this.xrEquipment = null; this.xrHudKey = ""; this.hostedXrHudVisible = true; this.removeAttribute?.("data-hosted-native-hud-hidden"); this.xrDevPanelKey = ""; if (this.athleteDevOverlay) this.athleteDevOverlay.hidden = false;
+           if (this.isCurrent(generation, graph)) graph.renderer.setFeedbackTextVisible?.(true);
+           this.dispatchEvent(new CustomEvent("aerobeat-xr-change", { detail: { presenting: false, ...(this.hostedVr ? { hosted: true } : {}) } }));
+           // Leaving VR mid-run pauses camera-free Play; Enter VR and A / X resume it.
+           const ended = this.isCurrent(generation, graph) ? graph.gameplay.getSnapshot().session : null;
+           if (ended && !this.hostedPlayEnding && this.sessionInputKind === "xr" && ended.purpose === "play" && (ended.state === "playing" || ended.state === "countdown")) void this.pause("xr_exit").catch((error) => this.handleError(error));
+           if (this.testAutomaticFeedbackEnabled !== presentation.automaticFeedback) { this.invalidateVisualTestInteraction(); this.testAutomaticFeedbackEnabled = presentation.automaticFeedback; }
+           if (this.isCurrent(generation, graph)) this.renderEquipmentConfigControls(false);
+           const running = this.frameTimer !== 0;
+           this.frameTimer = 0;
+           // The host session ended (Exit VR) during a hosted run: park the world; a new session asks for a new T-pose.
+-          if (this.hostedVr && !this.hostedPlayEnding) { const hostedOwner = this.hostedVr; this.hostedVrCalibration = null; setTimeout(() => { if (this.isCurrent(generation, graph) && this.hostedVr === hostedOwner && !this.xrPresentation) { graph.renderer.parkHosted?.(); this.releaseHostedVr(); } }, 0); }
++          if (this.hostedVr && !this.hostedPlayEnding && !this.hostedXrSwitchPending) { const hostedOwner = this.hostedVr; this.hostedVrCalibration = null; setTimeout(() => { if (this.isCurrent(generation, graph) && this.hostedVr === hostedOwner && !this.xrPresentation && !this.hostedXrSwitchPending) { graph.renderer.parkHosted?.(); this.releaseHostedVr(); } }, 0); }
+           if (this.isCurrent(generation, graph) && running && !document.hidden && !this.hostedVr) this.startFrameLoop();
+           this.measureContainer(); this.syncVrButton();
+         }
+@@ -5073,10 +5107,13 @@
+     // acquisition. Contact is already lead-adjusted: never infer time from progress.
+     const kneeHandSequences = !this.menuOpen && !document.hidden ? (gameplay.kneeHandSequences ?? []).map(({eventId,phases,trails,view}) => Object.freeze({eventId,beatCenterMs:phases.contactMs,trails,view})) : [];
+     const kneeEnabled = kneeHandSequences.length > 0;
++    const gameplayLaneFrame = this.xrPresentation ? authoredXrLaneState(this.xrPresentation.calibration,
++      authored ? authoredTransitionStateAt(authored.timeline, nowMs).headingDegrees : 0).lane : null;
++    this.hostedArLaneFrame = gameplayLaneFrame;
+     return {
+       presentation, nowMs, targets,
+-      ...(authored && this.xrPresentation ? { gameplayLaneFrame: authoredXrLaneState(this.xrPresentation.calibration, authoredTransitionStateAt(authored.timeline, nowMs).headingDegrees).lane } : {}),
++      ...(authored && gameplayLaneFrame ? { gameplayLaneFrame } : {}),
+       kneeEnabled, kneeHandSequences,
+       timingWindowBeforeMs: timingWindowMs,
+       timingWindowAfterMs: timingWindowMs,
+       colliderSettings:{...(presentation==="flow"?setup.flowColliderVolume:setup.boxingColliderVolume),visibleWristObstacleRadius:setup.visibleWristObstacleRadius,wristBombColliderScale:setup.wristBombColliderScale},
+@@ -6704,6 +6741,8 @@
+   holdContentForXrEntry() { return this.rootXrGate.hold(); }
+
+   teardown(finalState) {
++    this.hostedXrSwitchPending = false;
++    this.hostedArLaneFrame = null;
+     this.rootXrGate.releaseAll();
+     for (const family of new Set([...(this.memorySongFamilies?.values() ?? []), this.activeMemorySongFamily, this.pendingMemorySongFamily])) this.releaseMemorySongFamily(family, true);
+     this.memorySongFamilies?.clear(); this.activeMemorySongFamily = null; this.pendingMemorySongFamily = null;

@@ -1,0 +1,246 @@
+# Proposed only; do not intake before C4 releases the zero-prep RC hold.
+# Checked HEAD base: 67879b7e953fd2ce736c82716089791724cd97ed (menu-integration).
+# Prepared from 03ff135341760419740f40119992094e5e42d14a plus foreign dirty edits;
+# those edits are now committed upstream of this checked base. No source was edited.
+# Both git apply --check and --check --cached pass against the checked base.
+# Depends on public UI bars/SVG 5eb and the existing isolated surroundings helpers.
+# Pause/Between utility-only header awaits the approved public headerUtilities pin.
+# Existing applyAthlete auth-driven whole-screen replacement is intentionally retained;
+# only this patch's state-only bars sync guarantees target retention. No auth rewrite.
+# In-memory node --check passed for all three proposed sources; no files applied.
+# No runtime/index/E2E changes, build or installed acceptance in this patch.
+
+diff --git a/src/integration/app.js b/src/integration/app.js
+--- a/src/integration/app.js
++++ b/src/integration/app.js
+@@ -24,6 +24,7 @@
+ import winterHolidays from "@aerobeat/theme-winter-holidays";
+ import newYears from "@aerobeat/theme-new-years";
+ import { createMenu, createThemeRegistry, createThemeSwitcher, mountVrButton } from "../menu/index.js";
++import { bindHostedSurroundings } from "./hosted-surroundings.js";
+ import { bindNativeWebcamWrists } from "../menu/native-webcam.js";
+ import { createCameraMenuControls, CAMERA_MENU_CONTROLS_SETTING } from "./camera-menu-controls.js";
+ import { createApiContent, fetchPremiumPlaylists, toMenuPlaylist } from "./api-content.js";
+@@ -181,6 +182,7 @@
+ /** @type {ReturnType<typeof createFriendsOverlays> | null} */ let overlays = null;
+ /** Production parts have a separate lifetime from the temporarily unported domain kit. */
+ let round5Host = null;
++let surroundings = null;
+ const vertical = { route: "setup", playlist: null, page: 0, difficulty: "auto", error: "", busy: false, input: null, account: null, accountBusy: false, deletionAthleteId: null };
+ const calibrationProfile = createCalibrationProfile({ storage: pickerStorage(), native: { webcam: isBodyMetricsProfile, xr: isXrBodyMetrics } });
+ const cameraMenuControls = createCameraMenuControls({ storage: pickerStorage() });
+@@ -227,7 +229,32 @@
+     menu = m;
+     // Observe the real host playback, not a timer or a fabricated song duration.
+     m.app.on("update", prepareNextSong);
+-    mountVrButton(m);
++    const vrButton = mountVrButton(m);
++    surroundings?.destroy();
++    let lastStatus = "";
++    const owner = bindHostedSurroundings({ menu: m, game, vrButton,
++      entitled: paidWorkoutAccess,
++      isInGame: () => menu === m && state.mode === "game",
++      isPlaying: () => menu === m && gameRunActive() && flatUi.run === state.run &&
++        flatUi.map === state.run.map && !state.run.exiting && !state.run.preparation &&
++        !flatUi.calibration && flatUi.phase === "playing" && flatUi.view?.canPause === true &&
++        flatUi.session?.session?.state === "playing",
++      changed: (view) => {
++        if (menu !== m || surroundings !== owner) return;
++        if (state.mode === "game" && flatUi.view) {
++          flatUi.view = { ...flatUi.view, surroundings: view };
++          if (!flatUi.calibration && round5Host?.active && round5Host.route === flatUi.phase) round5Host.update(flatUi.view);
++        } else {
++          refreshRound5();
++          round5Host?.screen?.updateSurroundings?.(view);
++        }
++        if (view.status && view.status !== lastStatus) say(view.status);
++        lastStatus = view.status;
++      },
++    });
++    surroundings = owner;
++    // The helper owns its listeners and destruction; clear only this menu's owner.
++    m.onDestroy(() => { if (surroundings === owner) surroundings = null; });
+     // Webcam pointers borrow the game's sole native CV in bindRound5; no standalone camera factory.
+     mountPlaylistThemeToggle(m);
+     mountDmca(m);
+@@ -376,7 +403,7 @@
+   const paused = session?.state === "paused_manual";
+   const navigation = paused && Boolean(run.recipe) && typeof game.endHostedPlay === "function" &&
+     (!run.xr || game.hostedAdvance === true) && !run.preparation && !run.exiting;
+-  return { xr: Boolean(run.xr), playlist: { id: run.playlist.id, name: run.playlist.name,
++  return { surroundings: surroundings?.view(), xr: Boolean(run.xr), playlist: { id: run.playlist.id, name: run.playlist.name,
+       songs: run.queue.map((map) => ({ id: map.id ?? map.mapId ?? map.collectionId,
+         title: map.songName, artist: map.artist, durationSec: map.seconds, coverImage: imageFor(map.cover) })) },
+     currentIndex: run.position, nextSongIndex: run.position,
+@@ -970,7 +997,7 @@
+   } else showRound5("setup");
+ }
+ function primaryView() {
+-  const shared = { paid: paidWorkoutAccess(), signedIn: Boolean(auth.athlete), loading: vertical.busy, error: vertical.error };
++  const shared = { surroundings: surroundings?.view(), paid: paidWorkoutAccess(), signedIn: Boolean(auth.athlete), loading: vertical.busy, error: vertical.error };
+   if (vertical.route === "home") return { ...shared, handle: auth.athlete?.friends?.handle, tierLabel: tierLabel(state.athleteTier),
+     loading: content.playlistOfTheDay.source === "loading", daily: playlistView(content.playlistOfTheDay), cards: content.recommended.map(playlistView),
+     library: (game.libraryView?.songs ?? []).map((song) => ({ id: song.collectionId, name: isRemovedSong(song) ? "Removed after a copyright notice" : song.songName, coverImage: null })),
+@@ -1056,6 +1083,11 @@
+   return { musicalVariants: { profile: "selected-v1", ...previewChoices() } };
+ }
+ function paidWorkoutAccess() { return state.athleteTier === "paid" || state.athleteTier === "admin"; }
++function toggleSurroundings() {
++  // The controller rechecks live entitlement and actual XR mode at the action boundary.
++  if (!paidWorkoutAccess()) { say("This choice is part of AeroBeat Premium."); return; }
++  void surroundings?.toggle();
++}
+ function requirePaidWorkout() {
+   if (paidWorkoutAccess()) return true;
+   say("Boxing, Mixed and Pro modifiers are part of AeroBeat Premium."); return false;
+@@ -1202,7 +1234,7 @@
+ // One real identity prefix for initial views and every live Settings/Account/Options update.
+ function menuIdentityView(view) {
+   return { paid: paidWorkoutAccess(), signedIn: Boolean(auth.athlete),
+-    handle: auth.athlete?.friends?.handle, tierLabel: tierLabel(state.athleteTier), ...view };
++    handle: auth.athlete?.friends?.handle, tierLabel: tierLabel(state.athleteTier), ...view, surroundings: surroundings?.view() };
+ }
+ // Validate/persist synchronously; native webcam modes never change gameplay/calibration.
+ function setCameraControls(id, _part, _input) {
+@@ -1255,7 +1287,7 @@
+       screen = renderHomeV2(kit, view, {
+         selectPlaylist, library: () => legacyPlace("library"), search: () => showRound5("search"),
+         account: () => { void showAccountPlace(); }, settings: () => showRound5("settings"),
+-        calibrate: () => showRound5("setup"),
++        surroundings: toggleSurroundings, calibrate: () => showRound5("setup"),
+         friends: (section) => { if (!auth.athlete) void showAccountPlace(); else void openFriends(section); },
+         fullscreen: () => { void (menu.xr.active ? menu.xr.exit() : document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch((e) => say(message(e))); },
+       });
+@@ -1265,7 +1297,7 @@
+       return renderLibraryV2(kit, libraryView(route), {
+         home: () => showRound5("home"), search: () => showRound5("search"), library: () => showRound5("library"),
+         settings: () => showRound5("settings"), account: () => { void showAccountPlace(); },
+-        calibrate: () => showRound5("setup"),
++        surroundings: toggleSurroundings, calibrate: () => showRound5("setup"),
+         friends: () => { if (!auth.athlete) void showAccountPlace(); else void openFriends(); },
+         fullscreen: () => { void (menu.xr.active ? menu.xr.exit() : document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch((e) => say(message(e))); },
+         back: () => showRound5(route === "library" ? "home" : "library"),
+@@ -1285,7 +1317,7 @@
+         }, select: controller.select,
+         home: () => showRound5("home"), library: () => legacyPlace("library"),
+         friends: () => { if (!auth.athlete) void showAccountPlace(); else void openFriends(); },
+-        account: () => { void showAccountPlace(); }, settings: () => showRound5("settings"), calibrate: () => showRound5("setup"),
++        surroundings: toggleSurroundings, account: () => { void showAccountPlace(); }, settings: () => showRound5("settings"), calibrate: () => showRound5("setup"),
+         fullscreen: () => { void (menu.xr.active ? menu.xr.exit() : document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch((e) => say(message(e))); },
+       });
+       const remove = screen.remove.bind(screen);
+@@ -1307,7 +1339,7 @@
+           if (vertical.playlist) savePlaylistThemeToggle(pickerStorage(), { tier: state.athleteTier, playlistId: vertical.playlist.id, on }); refreshRound5();
+         },
+         issue: () => showRound5("issue"), search: () => showRound5("search"), library: () => legacyPlace("library"),
+-        account: () => { void showAccountPlace(); }, settings: () => showRound5("settings"), calibrate: () => showRound5("setup"),
++        surroundings: toggleSurroundings, account: () => { void showAccountPlace(); }, settings: () => showRound5("settings"), calibrate: () => showRound5("setup"),
+         friends: () => { if (!auth.athlete) void showAccountPlace(); else void openFriends(); },
+         fullscreen: () => { void (menu.xr.active ? menu.xr.exit() : document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch((e) => say(message(e))); },
+       });
+@@ -1324,7 +1356,7 @@
+       const navigation = {
+         home: () => showRound5("home"), search: () => showRound5("search"), library: () => legacyPlace("library"),
+         friends: () => { if (!auth.athlete) void showAccountPlace(); else void openFriends(); },
+-        account: () => { void showAccountPlace(); }, settings: () => showRound5("settings"), calibrate: () => showRound5("setup"),
++        surroundings: toggleSurroundings, account: () => { void showAccountPlace(); }, settings: () => showRound5("settings"), calibrate: () => showRound5("setup"),
+         fullscreen: () => { void (menu.xr.active ? menu.xr.exit() : document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch((e) => say(message(e))); },
+       };
+       if (route === "camera-menu-controls") screen = renderCameraMenuControlsV2(kit, menuIdentityView(cameraMenuControls.model()), {
+diff --git a/src/integration/home-v2.js b/src/integration/home-v2.js
+--- a/src/integration/home-v2.js
++++ b/src/integration/home-v2.js
+@@ -2,15 +2,17 @@
+ // Root owns identity, catalog and navigation. The public screen owns every body pixel.
+ import { createHomeScreen } from '@aerobeat/web-ui/screens';
+ import { buildHomeV2Bars } from '@aerobeat/web-ui/menu-kit';
++import { surroundingsUtilities, syncSurroundingsUtility } from './surroundings-v2.js';
+
+ /** Shared host chrome only; never a second screen body. */
+ export function withPrimaryChrome(kit, initial, actions, selected, createBody) {
+   const menu = kit.menu;
++  let view = initial;
+   const account = { onSelect: actions.account };
+   const identity = view => ({ label: view.signedIn ? view.handle?.split('#')[0] ?? '' : 'Guest',
+     subLabel: view.signedIn ? view.tierLabel ?? '' : 'Login To Save Progress' });
+   Object.assign(account, identity(initial));
+-  const bars = buildHomeV2Bars({ kit, menu }, { account, selected, items: [
++  const createBars = () => buildHomeV2Bars({ kit, menu }, { account, selected, items: [
+     { key: 'home', label: 'Home', icon: 'home' }, { key: 'search', label: 'Search', icon: 'search' },
+     { key: 'library', label: 'Library', icon: 'library' }, { key: 'friends', label: 'Friends', icon: 'friends' },
+     { key: 'settings', label: 'Settings', icon: 'settings' },
+@@ -18,21 +20,31 @@
+     { id: 'mode', icon: menu.xr.active ? 'exitvr' : 'fullscreen', onSelect: actions.fullscreen },
+     { id: 'calibrate', icon: 'calibrate', tip: 'Calibrate', onSelect: actions.calibrate },
+     { id: 'settings', icon: 'settings', tip: 'Settings', onSelect: actions.settings },
++    ...surroundingsUtilities(() => view, actions),
+   ], onSelect: key => actions[key === 'search' && selected === 'search' ? 'searchRoute' : key]?.() });
++  let available = view.surroundings?.available === true, bars = createBars();
+   let body, removed = false;
+-  try { body = createBody(); } catch (error) { for (const p of bars) kit.remove(p); throw error; }
++  try { body = createBody(); } catch (error) { bars.dispose?.(); for (const p of bars) kit.remove(p); throw error; }
++  syncSurroundingsUtility(bars, menu, view, actions);
+   return {
+     get parts() { return [...bars, ...body.parts]; },
+-    update(view) {
++    update(nextView) {
+       if (removed) return;
++      view = nextView;
+       const next = identity(view);
+       if (next.label !== account.label || next.subLabel !== account.subLabel) {
+         Object.assign(account, next); bars.find(p => p.name === 'v2-top-bar')?.redraw();
+       }
++      const nextAvailable = view.surroundings?.available === true;
++      if (nextAvailable !== available) {
++        bars.dispose?.(); for (const p of bars) kit.remove(p);
++        bars = createBars(); available = nextAvailable; kit.reveal(bars, { delay: 0 });
++      }
++      syncSurroundingsUtility(bars, menu, view, actions);
+       body.update(view);
+     },
+     reveal(options) { if (!removed) { kit.reveal(bars, options); body.reveal(options); } },
+-    remove() { if (!removed) { removed = true; body.remove(); for (const p of bars) kit.remove(p); } },
++    remove() { if (!removed) { removed = true; body.remove(); bars.dispose?.(); for (const p of bars) kit.remove(p); } },
+   };
+ }
+
+diff --git a/src/integration/settings-v2.js b/src/integration/settings-v2.js
+--- a/src/integration/settings-v2.js
++++ b/src/integration/settings-v2.js
+@@ -2,6 +2,7 @@
+ // Root owns identity, navigation, policy and persistence. Public screens own bodies.
+ import { buildHomeV2Bars, disableTarget } from '@aerobeat/web-ui/menu-kit';
+ import * as screens from '@aerobeat/web-ui/screens';
++import { surroundingsUtilities, syncSurroundingsUtility } from './surroundings-v2.js';
+
+ const NAV = [
+   { key: 'home', label: 'Home', icon: 'home' }, { key: 'search', label: 'Search', icon: 'search' },
+@@ -22,8 +23,9 @@
+       { id: 'mode', icon: menu.xr.active ? 'exitvr' : 'fullscreen', onSelect: () => request(actions.fullscreen) },
+       { id: 'calibrate', icon: 'calibrate', tip: 'Calibrate', onSelect: () => request(actions.calibrate) },
+       { id: 'settings', icon: 'settings', tip: 'Settings', onSelect: () => request(actions.settings) },
++      ...surroundingsUtilities(() => view, actions),
+     ], onSelect: key => request(actions[key]) });
+-  const barFrame = () => JSON.stringify([kit.metrics, kit.layout, menu.xr.active]);
++  const barFrame = () => JSON.stringify([kit.metrics, kit.layout, menu.xr.active, view.surroundings?.available === true]);
+   let bars = createBars(), frame = barFrame(), body;
+   try { body = createBody(request); }
+   catch (error) { bars.dispose?.(); for (const p of bars) kit.remove(p); throw error; }
+@@ -39,11 +41,17 @@
+     for (const item of navigation) { const p = bars.find(p => p.name === 'v2-nav-' + item.key); p.set({ locked: false }); disableTarget(menu, p, busy() || !actions[item.key]); }
+     for (const [name, action] of [['v2-top-bar', 'account'], ['v2-utility-mode', 'fullscreen'], ['v2-utility-calibrate', 'calibrate'], ['v2-utility-settings', 'settings']])
+       disableTarget(menu, bars.find(p => p.name === name), busy() || !actions[action]);
++    syncSurroundingsUtility(bars, menu, view, actions);
+     for (const p of bars) p.redraw();
+   }
+   refresh();
+   return { parts,
+     update(next) { if (removed) return; view = next ?? view; body.update(view); refresh(); },
++    // Update only chrome when auth/XR changes on a route with a retained body model.
++    updateSurroundings(surroundings) {
++      if (removed) return;
++      view = { ...view, surroundings }; refresh();
++    },
+     reveal(options) { if (!removed) { kit.reveal(bars, options); body.reveal(options); } },
+     remove() { if (removed) return; removed = true; body.remove(); bars.dispose?.(); for (const p of bars) kit.remove(p); parts.length = 0; },
+   };

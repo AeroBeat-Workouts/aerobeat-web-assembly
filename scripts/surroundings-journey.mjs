@@ -27,7 +27,7 @@ export function readSurroundingsState() {
   const lane = typeof g.getHostedArThemeWindow === 'function' ? g.getHostedArThemeWindow() : null;
   return {
     route: x.round5.route, signedIn: x.auth.signedIn, tier: x.auth.athlete?.tier ?? null,
-    authTier: x.auth.tier, appliedTier: g.access?.tier ?? null,
+    authTier: x.auth.tier, appliedTier: x.state.athleteTier,
     available: m.xr.isAvailable?.('ar') === true, active: m.xr.active, mode: m.xr.mode ?? null,
     starting: m.xr.starting === true, type: m.app.xr.type, blend: m.app.xr.session?.environmentBlendMode ?? null,
     phase: m.arEnvironment?.phase ?? null, clearAlpha: m.context.camera.camera.clearColor.a,
@@ -43,7 +43,7 @@ export function assertSurroundingsIdentity(s, expected) {
   assert.equal(s.signedIn, expected.kind !== 'guest', 'existing cleared identity must actually be signed in/out');
   assert.equal(s.tier, expected.tier, 'server /v1/me tier, not fixture intent or role, controls Pro');
   assert.equal(s.authTier, s.tier, 'auth/server tier agree');
-  assert.equal(s.appliedTier, s.tier, 'native access agrees with server tier');
+  assert.equal(s.appliedTier, s.tier, 'host applied tier agrees with server tier');
   const paid = s.tier === 'paid' || s.tier === 'admin';
   assert.equal(paid, expected.paid, 'actual paid/admin predicate agrees with cleared account contract');
   return paid;
@@ -152,7 +152,7 @@ export function createSurroundingsJourney({ J, expected, target, select, selectX
       assert.equal(entered.ends, flat.ends);
       arSession = await page.evaluateHandle(() => window.__integration.menu.app.xr.session);
       await ar('home', 'menu');
-      await select('settings'); assert(await route('settings'), 'native Settings remains usable in AR');
+      await select('v2-nav-settings'); assert(await route('settings'), 'native Settings remains usable in AR');
       await ar('settings', 'menu');
       await select('back'); assert(await route('home'), 'native Back returns Home in AR');
     },
@@ -190,7 +190,7 @@ export function createSurroundingsJourney({ J, expected, target, select, selectX
       assert.equal(restored.environment, false, 'AR-only environment layer disabled in VR');
       assert.deepEqual(restored.calls, [...before.calls, 'immersive-vr']);
       await sameWorld('surroundings restored VR');
-      await select('settings'); assert(await route('settings'), 'ordinary VR Settings usable after restoration');
+      await select('v2-nav-settings'); assert(await route('settings'), 'ordinary VR Settings usable after restoration');
       await select('back'); assert(await route('home'), 'ordinary VR Back usable after restoration');
       await capture('surroundings-vr-restored');
     },

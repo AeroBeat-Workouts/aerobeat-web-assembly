@@ -1,0 +1,83 @@
+diff --git a/scripts/e2e-integration.mjs b/scripts/e2e-integration.mjs
+--- a/scripts/e2e-integration.mjs
++++ b/scripts/e2e-integration.mjs
+@@ -86,4 +86,5 @@
+ import { witnessedCameraContinue, witnessedBetweenResume, witnessedDisabledOptions } from './round5-checkpoint-witness.mjs';
+ import { workoutAccountConfig } from './workout-account-fixture.mjs';
++import { surroundingsJourneyConfig, createSurroundingsJourney } from './surroundings-journey.mjs';
+ import { featureProofConfig, readKneeLockFeature, readPreviewViewsFeature, readPreviewFeatureIntent, observeFeatureMediaPipeRequests, installFeatureFailureSanitizer, installKneeFeatureInput, installModifierFeatureObservation, assessMirroredFeature, assessAccessibilityFeature, assessPlaybackFeature } from './feature-proof-scenarios.mjs';
+ import { installFeatureProofMedia } from './feature-proof-media.mjs';
+@@ -135,3 +136,4 @@
+ const workoutAccount = workoutAccountConfig(journeys, flag, process.env);
++const surroundings = surroundingsJourneyConfig(flag, { journeys, account: workoutAccount, mode: round5Mode });
+ if (workoutAccount && (!urlArg || !process.env.AEROBEAT_E2E_BROWSER_WS || !['flat', 'vr'].includes(round5Mode))) throw new Error('workout-entitlements requires native flat/VR mode, explicit built URL and parent-owned browser; no fallback');
+ // Exact normal Search → Preview → fixed Expert → Workout regression. Opt-in:
+@@ -571,4 +573,4 @@
+     await context.addInitScript(installRound5BootObserver);
+   }
+-  if (vrSmoke || todayDaily || widthWorldSmoke) await context.addInitScript({ content: `window.__captureVrSmokeFrame = ${captureVrSmokeFrame.toString()};` });
++  if (vrSmoke || todayDaily || widthWorldSmoke || surroundings) await context.addInitScript({ content: `window.__captureVrSmokeFrame = ${captureVrSmokeFrame.toString()};` });
+   if (round5CaptureObservation && journey !== 'quest2-legibility') {
+@@ -2191,4 +2193,4 @@
+   const select = async (key, allowDisabled = false, beforeInput = null, widthExit = false, widthThemeSwap = null) => {
+     if (widthThemeSwap && (!widthWorldSmoke || key !== 'theme-switch' || allowDisabled || widthExit)) throw new Error('Native theme-swap postcondition is width-smoke-only');
+-    if (widthExit && (!widthWorldSmoke || key !== 'v2-utility-mode' || allowDisabled)) throw new Error('Native XR-exit postcondition is width-smoke-only');
++    if (widthExit && (allowDisabled || !((widthWorldSmoke && key === 'v2-utility-mode') || (surroundings && key === 'v2-utility-surroundings')))) throw new Error('Native XR-exit postcondition is smoke-only');
+     const p = await target(key, allowDisabled);
+@@ -2313,3 +2315,10 @@
+     must(`${J.j} ${label}: one app/camera/root/rig/theme`, Object.values(state).every(Boolean), JSON.stringify(state));
+   };
++  let arJourney = null;
++  const surroundingsCapture = async (label) => {
++    await snapshot(label);
++    const frame = await ev(() => window.__captureVrSmokeFrame());
++    writeFileSync(path.join(outDir, `${prefix}-${label}-xr.png`), Buffer.from(frame.canvasPng.split(',')[1], 'base64'));
++    writeFileSync(path.join(outDir, `${prefix}-${label}-left.png`), Buffer.from(frame.leftEyePng.split(',')[1], 'base64'));
++  };
+   const runWidthWorldSmoke = async () => {
+@@ -3761,3 +3770,9 @@
+       }
+       must(`${J.j} current account finishes native Setup and reaches Home`, await route('home'));
++      if (surroundings) {
++        arJourney = createSurroundingsJourney({ J, expected, target, select,
++          selectXrEnd: key => select(key, false, null, true), until, route, sameWorld,
++          record: s => probes.push(s), capture: surroundingsCapture });
++        await arJourney.home();
++      }
+       if (beatSaverSearch) { await runBeatSaverSearch(); return; }
+@@ -3875,6 +3890,29 @@
+       await snapshot('playing-flow');
++      await arJourney?.playing();
+       if (vrMode) await button('b-button'); else await select('hud-pause');
+       must(`${J.j} native Pause`, await route('paused'));
++      await arJourney?.paused();
++      if (surroundings && expected.paid) {
++        // Ordinary enabled Next must have a genuine queued song. No clock, route,
++        // readiness or missing Between-pause injection is permitted.
++        await select('pause-next');
++        must(`${J.j} native Next reaches real Between`, await route('between', 150000));
++        await arJourney.between();
++        must(`${J.j} genuine queued next song reaches AR playing`, await until(page, () => {
++          const x = window.__integration;
++          return x.game.graph.gameplay.getSnapshot().session?.state === 'playing'
++            && x.menu.arEnvironment.phase === 'gameplay';
++        }, null, 150000));
++        await arJourney.playing();
++        await button('b-button');
++        must(`${J.j} native Pause after actual next song`, await route('paused'));
++        await arJourney.paused();
++      }
+       await select(vrMode ? 'pause-exit' : 'pause-quit'); must(`${J.j} native Exit returns Results`, await route('results'));
+-      await snapshot('results'); noErrors(J, expected.kind); return;
++      await snapshot('results');
++      if (surroundings) {
++        await select('results-home'); must(`${J.j} native Results returns Home`, await route('home'));
++        await arJourney.restoreVr();
++      }
++      noErrors(J, expected.kind); return;
+     }
+@@ -4341,3 +4379,4 @@
+       if (boundary) writeFileSync(path.join(outDir, `${prefix}-resume-boundary.json`), JSON.stringify(boundary, null, 2));
+     }
++    await arJourney?.dispose();
+     await world?.dispose();

@@ -2,7 +2,7 @@
 // Source-only contract tests. Not a mocked substitute for the real built journey.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { surroundingsJourneyConfig, assertSurroundingsIdentity, assertArPhase } from '../scripts/surroundings-journey.mjs';
+import { surroundingsJourneyConfig, readSurroundingsState, assertSurroundingsIdentity, assertArPhase } from '../scripts/surroundings-journey.mjs';
 import { workoutAccountContract } from '../scripts/workout-account-fixture.mjs';
 
 const config = { journeys: ['workout-entitlements'], account: workoutAccountContract('guest'), mode: 'vr' };
@@ -21,7 +21,28 @@ test('actual server and native tiers, not dev/admin role labels, decide Pro', ()
     const expected = workoutAccountContract(kind);
     const s = { signedIn: kind !== 'guest', tier: expected.tier, authTier: expected.tier, appliedTier: expected.tier };
     assert.equal(assertSurroundingsIdentity(s, expected), expected.paid);
-    assert.throws(() => assertSurroundingsIdentity({ ...s, appliedTier: 'invented' }, expected), /native access/);
+    assert.throws(() => assertSurroundingsIdentity({ ...s, appliedTier: 'invented' }, expected), /host applied tier/);
+  }
+});
+
+test('read-only observer uses the real host applied tier, not a nonexistent game.access API', () => {
+  const prior = globalThis.window;
+  try {
+    globalThis.window = { __xrRec: { calls: [], ends: 0 }, __integration: {
+      state: { athleteTier: 'admin' }, auth: { signedIn: true, tier: 'admin', athlete: { tier: 'admin' } },
+      round5: { route: 'home', kit: { items: [] } },
+      game: { graph: { gameplay: { getSnapshot: () => ({ session: null }) } } },
+      menu: { app: { scene: { layers: { layerList: [] } }, xr: {} },
+        context: { camera: { camera: { clearColor: { a: 1 } } } },
+        xr: { active: false, isAvailable: () => false } },
+    } };
+    const observed = readSurroundingsState();
+    assert.equal(observed.appliedTier, 'admin');
+    assert.equal(observed.authTier, 'admin');
+    assert.equal(observed.tier, 'admin');
+  } finally {
+    if (prior === undefined) delete globalThis.window;
+    else globalThis.window = prior;
   }
 });
 
