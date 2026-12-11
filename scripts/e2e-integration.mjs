@@ -106,7 +106,7 @@ const quest2Legibility = String(flag('journey') ?? '').split(',').includes('ques
 const round5Mode = quest2Legibility ? 'vr' : String(flag('round5-mode') ?? 'flat');
 const round5PlayMode = String(flag('round5-play-mode') ?? 'flow');
 const round5Input = String(flag('round5-input') ?? 'mouse');
-if (!['flat', 'vr'].includes(round5Mode) || !['flow', 'boxing'].includes(round5PlayMode) || !['mouse', 'touch'].includes(round5Input) || (round5Mode === 'vr' && round5Input === 'touch')) throw new Error('Invalid Round5 mode/play-mode/input combination');
+if (!['flat', 'vr'].includes(round5Mode) || !['flow', 'boxing', 'mixed'].includes(round5PlayMode) || !['mouse', 'touch'].includes(round5Input) || (round5Mode === 'vr' && round5Input === 'touch')) throw new Error('Invalid Round5 mode/play-mode/input combination');
 const journeyFlag = String(flag('journey') ?? 'all');
 const journeys = journeyFlag === 'all' ? ALL : journeyFlag.split(',');
 // The focused camera diagnosis is opt-in, never a substitute for the full default suite.
@@ -177,6 +177,7 @@ const dailyProfile = flag('daily-profile') === true;
 if (todayDaily !== undefined && (typeof todayDaily !== 'string' || !/^\d{4}-\d{2}-\d{2}$/u.test(todayDaily)
   || !workoutAccount || (!['guest', 'admin-on'].includes(workoutAccount.kind) && !(workoutAccount.kind === 'free' && flag('feature-proof') === 'knee-lock')) || journeys.length !== 1 || round5Mode !== 'vr')) throw new Error('--today-daily=YYYY-MM-DD requires the cleared guest/admin-on workout-entitlements VR journey, or signed-free knee-lock alone');
 if (dailyProfile && !todayDaily) throw new Error('--daily-profile requires --today-daily=YYYY-MM-DD');
+if (round5PlayMode === 'mixed' && (!todayDaily || workoutAccount?.kind !== 'admin-on')) throw new Error('Mixed mode requires the approved genuine admin-on today-daily diagnostic');
 // Full natural Daily (~16min) stays within the existing20min media bound.
 const dailyFullVideo = flag('today-daily-full-video') === true;
 const dailyVideo = flag('today-daily-video') === true || dailyFullVideo;
@@ -1856,12 +1857,13 @@ function installVrSmokeResumeObserver() {
     if (disposed) return;
     try {
       const s = snapshot.session, audio = graph.audio.getStatus(), clock = graph.audio.getClockSnapshot();
-      const key = JSON.stringify([s.state, s.pauseReason ?? null, audio.state]);
+      const key = JSON.stringify([s.state, s.pauseReason ?? null, audio.state, audio.nativeStartupPending ?? null]);
       if (key === signature) return;
       signature = key;
       const ray = window.__round5RayObservation;
       observation.events.push({ ms: performance.now(), nativeMs: s.timestampMs, state: s.state,
         pauseReason: s.pauseReason ?? null, route: x.round5.route, audio: audio.state,
+        nativeStartupPending: audio.nativeStartupPending ?? null, sourceId: audio.sourceId ?? null,
         seconds: clock.positionSeconds, clockPlaying: clock.playing, audioSyncPending: Boolean(g.audioSyncPending),
         rayPressed: ray?.state?.ray?.pressed ?? null, consumed: ray?.attempt?.consumed ?? null,
         pauseButtonLatch: Boolean(g.xrPresentation?.pausePressed), resumeButtonLatch: Boolean(g.xrPresentation?.resumePressed),
@@ -3338,10 +3340,15 @@ async function round5FirstVertical(J) {
     const readRun = () => ev(() => {
       const x = window.__integration, g = x.game, r = x.state.run, a = g.graph.audio;
       const daily = x.content.playlistOfTheDay;
-      return { route: x.round5.route, mode: x.state.mode, daily: { id: daily.id, source: x.content.sources?.playlistOfTheDay,
+      const describeError = (error, depth = 0) => error == null ? null : typeof error !== 'object' ? String(error)
+        : { name: error.name, code: error.code, message: error.message, stack: error.stack,
+          cause: depth < 5 ? describeError(error.cause, depth + 1) : null };
+      return { pageTimeMs: performance.now(), lastError: describeError(g.lastError), route: x.round5.route, mode: x.state.mode, daily: { id: daily.id, source: x.content.sources?.playlistOfTheDay,
         maps: daily.maps.map(m => ({ id: m.id, provider: m.provider, mapId: m.mapId, seconds: m.seconds })) },
         run: r ? { playlist: r.playlist.id, sameDaily: r.playlist === daily, position: r.position, map: r.map.id,
-          queue: r.queue.map(m => m.id), recipe: r.recipe, preparation: r.preparation ? { status: r.preparation.status, phase: r.preparation.phase } : null } : null,
+          queue: r.queue.map(m => m.id), incomingMap: r.queue[r.position + 1]?.id ?? null, recipe: r.recipe,
+          preparation: r.preparation ? { status: r.preparation.status, phase: r.preparation.phase,
+            error: describeError(r.preparation.error), abortReason: describeError(r.preparation.operation?.signal?.reason) } : null } : null,
         packageId: g.graph.content.getSnapshot().packageId ?? null, source: a.getSource()?.id ?? null,
         state: g.graph.gameplay.getSnapshot().session?.state, pauseReason: g.graph.gameplay.getSnapshot().session?.pauseReason,
         nativeAudio: { expectedHash: a.getSource()?.expectedHash, playbackTransform: a.getSource()?.playbackTransform,
@@ -3351,6 +3358,12 @@ async function round5FirstVertical(J) {
           songs: x.state.lastResult.songs.map(s => ({ map: s.map.id, end: s.end })) } : null,
         xr: { active: x.menu.xr.active, requests: [...window.__xrRec.calls], ends: window.__xrRec.ends } };
     });
+    const observeDailyFailure = message => {
+      if (message.type() !== 'error' || !message.text().startsWith('aerobeat workout preparation failed:')) return;
+      const work = message.args()[1]?.jsonValue().then(details => { evidence.failure = details; }).catch(() => {});
+      if (work) { J.dailyPending.add(work); void work.finally(() => J.dailyPending.delete(work)); }
+    };
+    page.on('console', observeDailyFailure);
     try {
       await ev(() => window.__integration.contentReady); // Await real loader, never manufacture readiness after reload.
       await Promise.allSettled([...J.dailyPending]);
@@ -3450,10 +3463,12 @@ async function round5FirstVertical(J) {
         const row = { position: r?.position ?? null, map: r?.map.id ?? null, packageId: g.graph.content.getSnapshot().packageId ?? null,
           state: g.graph.gameplay.getSnapshot().session?.state, route: x.round5.route,
           source: g.graph.audio.getSource()?.id ?? null,
+          nativeStartupPending: g.graph.audio.getStatus().nativeStartupPending ?? null,
           clock: { playing: g.graph.audio.getClockSnapshot().playing, seconds: g.graph.audio.getClockSnapshot().positionSeconds },
           preparation: r?.preparation ? { status: r.preparation.status, phase: r.preparation.phase } : null };
         const rows = window.__todayDailyLoadingStates ??= [];
-        const signature = JSON.stringify({ ...row, clock: { ...row.clock, seconds: Math.floor(row.clock.seconds / 10) * 10 } });
+        const bucket = row.clock.seconds < 3 ? 0.25 : 10;
+        const signature = JSON.stringify({ ...row, clock: { ...row.clock, seconds: Math.floor(row.clock.seconds / bucket) * bucket } });
         if (rows.at(-1)?.signature !== signature && rows.length < 1000) {
           rows.push({ pageTimeMs: performance.now(), signature, ...row });
           if (row.state === 'playing' && row.clock.playing && !rows.some(p => p !== rows.at(-1) && p.position === row.position && p.still)) {
@@ -3503,7 +3518,7 @@ async function round5FirstVertical(J) {
         ['v2-nav-library', 'library', ['library-v2-panel', 'library-row-0', 'v2-nav-search']],
         ['v2-nav-search', 'search', ['search-filters', 'search-field', 'v2-nav-library']],
         ['v2-nav-library', 'library', ['library-v2-panel', 'library-row-0', 'back']],
-        ['back', 'home', ['daily', 'v2-nav-library']],
+        ['back', 'home', [dailyTarget.key, 'v2-nav-library']],
       ];
       for (const [key, destination, parts] of navigation) {
         await select(key);
@@ -3525,6 +3540,7 @@ async function round5FirstVertical(J) {
       await stopVideo().catch(error => { evidence.mediaError = String(error); });
       evidence.lastState = await readRun().catch(() => null);
       evidence.loadingStates = await ev(() => window.__todayDailyLoadingStates ?? []).catch(() => []);
+      page.off('console', observeDailyFailure);
       evidence.nativeAudioFacts = await ev(async () => {
         await window.__todayNativeAudioObservation?.stop();
         return window.__todayNativeAudioFacts ?? [];
