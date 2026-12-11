@@ -46,8 +46,7 @@ function previewHost({tier = 'admin', lane = 'off', mode = 'mixed', xr = true, l
     createNextSongPreparation, createSongPreparation, preparationFailureDetails, createRunRecipe, selectedApiRecipe,
     console:{error:(...args)=>diagnostics.push(args)},
     apiContent:{isApiSong:()=>true, playlistStarted(){}, prepare:(song,via,options)=>prepareApiSong(api,song,{
-      ...options, importPackages:async()=>assert.fail('denied content cannot import'),
-      acquireBeatSaverAudio:async()=>assert.fail('denied content cannot acquire audio')},()=>assert.fail('selected cannot fall back'),via)},
+      ...options, importPackages:async()=>assert.fail('denied content cannot import')},()=>assert.fail('selected cannot fall back'),via)},
     getGameSetupSnapshot:()=>setup, setGameSetupSnapshot:next=>Object.assign(setup,next), gameplayMode:()=>'flow',
     calibrationUi:{complete:true}, ONBOARDING_V2_ROUTES:[], overlays:null, kitHost:null,
     paidWorkoutAccess:undefined, starting:false, Boolean, DOMException, Date,
@@ -158,7 +157,7 @@ test('requested knees cannot silently turn into an ordinary guest workout when s
   const recipe=createRunRecipe({mode:'flow',lane:'off',knees:true});
   const api=createApiClient({signedIn:()=>false,getToken:()=>null,fetch:async()=>assert.fail('sign-in required before service request')});
   await assert.rejects(prepareApiSong(api,{provider:'beatsaver',mapId:'unit-song'},{recipe:selectedApiRecipe(recipe),
-    importPackages:async()=>assert.fail('no ordinary import'),acquireBeatSaverAudio:async()=>assert.fail('no ordinary audio')},()=>assert.fail('no silent fallback')),/Sign in to generate/);
+    importPackages:async()=>assert.fail('no ordinary import')},()=>assert.fail('no silent fallback')),/Sign in to generate/);
   assert.equal(recipe.musicalVariants.knees,true,'never silently rewrite the requested recipe');
 });
 

@@ -1,10 +1,11 @@
 // @ts-check
-// Source-only FINAL v1 synthetic Ogg fixtures, not playable audio/device proof.
+// Source-only provider ZIP and private FINAL v1 fixtures, not playable audio/device proof.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createApiContent } from '../src/integration/api-content.js';
 import { serverFinalFixture } from './server-final-fixture.js';
+import { sourceAudioFixture, providerZipResponse, sha256 } from './source-audio-fixture.js';
 import vm from 'node:vm';
 import { createNextSongPreparation } from '../src/integration/next-song.js';
 import { createRunRecipe, selectedApiRecipe } from '../src/integration/run-recipe.js';
@@ -15,10 +16,13 @@ function deferred() {
   return { promise, resolve };
 }
 const turn = () => new Promise(resolve => setImmediate(resolve));
-const map = { id: 'preview-map', provider: 'beatsaver', mapId: 'preview-map', songName: 'Preview song' };
+const map = { id: '2144', provider: 'beatsaver', mapId: '2144', songName: 'Preview song' };
 const recipe = (mode = 'flow', lane = 'off', knees = false) => ({ musicalVariants: { profile: 'selected-v1', mode, lane, knees } });
-async function harness({ fetchResponse } = {}) {
-  const { bundle, audio } = await serverFinalFixture('preview-exact-package');
+async function harness({ fetchResponse, provider = 'beatsaver' } = {}) {
+  const { bundle, audio, archive, sourceDownloadUrl } = provider === 'beatsaver'
+    ? await sourceAudioFixture('preview-exact-package', map.mapId)
+    : { ...await serverFinalFixture('preview-exact-package'), archive: null, sourceDownloadUrl: null };
+  if (provider !== 'beatsaver') bundle.audioManifest.source.provider = provider;
   const http = [], imports = [], signedUrl = 'https://audio.example/preview-final.ogg?signature=unit-signed';
   const selection = { collectionId: 'preview-exact-collection', packageId: bundle.packages[0].packageId };
   const game = { graph: { vendor: {
@@ -28,16 +32,22 @@ async function harness({ fetchResponse } = {}) {
     assert.deepEqual(received, bundle); assert.deepEqual(bytes, audio);
     imports.push({ received, bytes, identity, options }); return selection;
   } };
-  const finalFor = selected => ({ state: 'done', chartKey: 'preview-exact-chart', packageSha256: 'preview-exact-digest', selectedMusicalProfile: selected });
+  const finalFor = selected => ({ state: 'done', chartKey: 'preview-exact-chart', packageSha256: sha256(new TextEncoder().encode(JSON.stringify(bundle))), selectedMusicalProfile: selected });
   const content = createApiContent({ game, say() {}, signedIn: () => true, getToken: () => 'unit-preview-token', fetch: async (input, options = {}) => {
     const url = new URL(input), body = options.body ? JSON.parse(options.body) : null;
     http.push({ url, options, body });
-    assert.equal(options.headers.authorization, url.href === signedUrl ? undefined : 'Bearer unit-preview-token');
+    const external = url.href === signedUrl || url.href === sourceDownloadUrl;
+    assert.equal(new Headers(options.headers).get('authorization'), external ? null : 'Bearer unit-preview-token');
+    if (provider === 'beatsaver') assert.ok(!url.pathname.endsWith('/audio'), 'BeatSaver never uses the API audio proxy');
     if (fetchResponse) {
       const response = fetchResponse(url, options, body, { bundle, audio, finalFor });
       if (response !== undefined) return response;
     }
-    if (url.href === signedUrl) return new Response(audio, { headers: { 'content-length': String(audio.length) } });
+    if (archive) {
+      const response = providerZipResponse(input, options, archive);
+      if (response) return response;
+    }
+    if (url.href === signedUrl || (provider === 'youtube' && url.pathname.endsWith('/audio'))) return new Response(audio, { headers: { 'content-length': String(audio.length) } });
     if (options.method === 'POST') return Response.json(finalFor(body.recipe.musicalVariants));
     if (url.pathname.endsWith('/package')) return Response.json(bundle);
     if (url.pathname.endsWith('/audio')) {
@@ -46,9 +56,9 @@ async function harness({ fetchResponse } = {}) {
     }
     return Response.json(finalFor(JSON.parse(url.searchParams.get('musicalVariants'))));
   } });
-  return { content, bundle, audio, selection, http, imports, signedUrl };
+  return { content, bundle, audio, archive, sourceDownloadUrl, provider, selection, http, imports, signedUrl };
 }
-const prepare = (h, selected = recipe(), options = {}) => h.content.prepare(map, 'daily', { recipe: selected, background: false, ...options });
+const prepare = (h, selected = recipe(), options = {}) => h.content.prepare({ ...map, provider: h.provider }, 'daily', { recipe: selected, background: false, ...options });
 
 const app = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
 function appFunction(name) {
@@ -104,7 +114,7 @@ for (const phase of ['cached', 'inflight']) test(`actual App promotes ${phase} P
   assert.equal(h.consumed[0][1].autoSelect, false);
 });
 
-for (const phase of ['cached', 'inflight']) test(`ordinary Flow to Boxing reuses ${phase} full-family work while Workout captures Boxing`, async () => {
+for (const phase of ['cached', 'inflight']) test(`ordinary Flow to Boxing replaces ${phase} preparation while Workout captures Boxing`, async () => {
   const wait = deferred();
   const h = previewApp(async () => { if (phase === 'inflight') await wait.promise; return 'ordinary-full-family'; });
   h.c.choices = { mode: 'flow', lane: 'off', knees: false };
@@ -114,11 +124,14 @@ for (const phase of ['cached', 'inflight']) test(`ordinary Flow to Boxing reuses
   h.c.choices = { mode: 'boxing', lane: 'off', knees: false };
   if (phase === 'cached') { h.preview(); assert.equal(h.c.vertical.previewPreparation, owner); }
   const starting = h.start(); await turn(); wait.resolve(); await starting;
-  assert.equal(h.calls.length, 1); assert.equal(h.c.state.run, owner);
+  assert.equal(h.calls.length, 2); assert.equal(h.c.state.run, owner);
   assert.equal(original.musicalVariants.mode, 'flow', 'previous frozen snapshot was not mutated');
   assert.equal(h.c.state.run.recipe.musicalVariants.mode, 'boxing');
-  assert.ok(Object.isFrozen(h.c.state.run.recipe)); assert.equal(h.calls[0].options.signal.aborted, false);
-  assert.deepEqual(h.played, ['ordinary-full-family']); assert.equal(h.consumed.length, 1);
+  assert.ok(Object.isFrozen(h.c.state.run.recipe)); assert.equal(h.calls[0].options.signal.aborted, true);
+  assert.equal(h.calls[1].options.recipe, undefined, 'ordinary Boxing still omits the selected API recipe');
+  assert.equal(h.calls[1].options.background, false);
+  assert.equal(h.calls[1].options.signal.aborted, false);
+  assert.deepEqual(h.played, ['ordinary-full-family']); assert.equal(h.consumed.length, 0, 'replacement foreground prepare owns refresh');
 });
 
 for (const change of ['Back', 'playlist', 'recipe', 'settings', 'athlete', 'tier', 'auth', 'profile', 'connection', 'graph', 'host']) test(`actual App cancels Preview on ${change} and ignores its late result`, async () => {
@@ -151,7 +164,7 @@ for (const change of ['recipe', 'settings', 'profile', 'connection']) test(`actu
   await h.start();
   assert.notEqual(h.c.state.run, owner); assert.equal(h.calls.length, 2);
   assert.equal(h.calls[0].options.signal.aborted, true); assert.equal(h.calls[1].options.background, false);
-  assert.equal(h.calls[1].options.recipe, h.c.state.run.recipe); assert.equal(h.consumed.length, 0);
+  assert.equal(h.calls[1].options.recipe, selectedApiRecipe(h.c.state.run.recipe)); assert.equal(h.consumed.length, 0);
 });
 
 test('actual App failed Preview retries once in foreground without audio prewarm or stale recipe', async () => {
@@ -174,55 +187,86 @@ test('Preview reuses normal preparation without separate warming ports', async (
   const app = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
   assert.doesNotMatch(app, /\b(?:prefetchAudio|clearPreviewAudio)\b/);
   const apiSource = readFileSync(new URL('../src/integration/api-content.js', import.meta.url), 'utf8');
-  assert.doesNotMatch(apiSource, /vorbis-encoder|decodeAudio|encodeVorbis|acquireVersion/);
-  assert.match(apiSource, /renderGeneratedSong\(\{\s*bundle,\s*audio\s*\}\)/);
+  assert.doesNotMatch(apiSource, /prefetchAudio|clearPreviewAudio|acquireVersion/);
+  assert.match(apiSource, /acquireBeatSaverSourceAudio\(bundle\.audioManifest/);
+  assert.match(apiSource, /renderGeneratedSong\(\{\s*bundle,\s*audio,/);
   await turn(); assert.equal(h.http.length, 0); assert.equal(h.imports.length, 0);
 });
 
-test('Workout alone requests exact selected FINAL v1 assets without vendor or codec work', async () => {
+test('Workout alone requests exact selected source assets through the injected credential-free provider', async () => {
   const h = await harness(), selected = recipe('mixed', '360', true), progress = [];
   const result = await prepare(h, selected, { onProgress: value => progress.push(value) });
   assert.deepEqual(result, { ...h.selection, chartKey: 'preview-exact-chart' });
   assert.deepEqual(h.http[0].body, { provider: map.provider, mapId: map.mapId, via: 'daily', recipe: selected });
   for (const call of h.http.slice(1).filter(call => call.url.origin === h.http[0].url.origin)) assert.equal(call.url.searchParams.get('musicalVariants'), JSON.stringify(selected.musicalVariants));
   const audioLookup = h.http.filter(call => call.url.pathname.endsWith('/audio'));
-  assert.equal(audioLookup.length, 1);
-  assert.equal(audioLookup[0].url.searchParams.get('as'), 'url');
-  const s3 = h.http.filter(call => call.url.href === h.signedUrl);
-  assert.equal(s3.length, 1);
-  assert.equal(s3[0].options.headers.authorization, undefined);
-  assert.equal(s3[0].url.searchParams.has('musicalVariants'), false, 'selector belongs to authorized API lookup, not signed S3 query');
+  assert.equal(audioLookup.length, 0);
+  const provider = h.http.filter(call => call.url.href === h.sourceDownloadUrl);
+  assert.equal(provider.length, 1);
+  assert.equal(new Headers(provider[0].options.headers).get('authorization'), null);
+  assert.equal(provider[0].url.searchParams.has('musicalVariants'), false, 'selector belongs to API lookup, not provider ZIP');
+  assert.equal(h.http.some(call => call.url.href === h.signedUrl), false);
   assert.equal(h.imports.length, 1);
   assert.deepEqual(h.imports[0].identity, { sourceProvider: map.provider, sourceId: map.mapId, songName: h.imports[0].identity.songName });
-  assert.ok(progress.some(value => value.phase === 'download' && value.loadedBytes === 128 && !('totalBytes' in value)));
+  assert.ok(progress.some(value => value.phase === 'download' && value.loadedBytes === h.archive.length));
   assert.ok(progress.every(value => Object.isFrozen(value) && !('percent' in value)));
 });
 
-for (const phase of ['picks', 'audio-url', 'audio-bytes']) test(`Workout cancellation during ${phase} ignores late responses without retry/import`, { timeout: 2000 }, async () => {
+for (const phase of ['picks', 'metadata', 'package', 'provider-zip']) test(`Workout cancellation during ${phase} ignores late responses without retry/import`, { timeout: 2000 }, async () => {
   const entered = deferred(), response = deferred();
   const h = await harness({ fetchResponse: (url, options) => {
-    if ((phase === 'picks' && options.method === 'POST') || (phase === 'audio-url' && url.pathname.endsWith('/audio')) || (phase === 'audio-bytes' && url.origin === 'https://audio.example')) {
+    if ((phase === 'picks' && options.method === 'POST') ||
+        (phase === 'metadata' && options.method !== 'POST' && /\/maps\/beatsaver\/2144$/.test(url.pathname)) ||
+        (phase === 'package' && url.pathname.endsWith('/package')) ||
+        (phase === 'provider-zip' && url.origin === 'https://cdn.beatsaver.com')) {
       entered.resolve(); return response.promise;
     }
   } });
   const controller = new AbortController(), reason = new DOMException('cancel workout', 'AbortError');
   const pending = prepare(h, recipe(), { signal: controller.signal });
   const rejected = assert.rejects(pending, error => error === reason);
-  await entered.promise; controller.abort(reason); await rejected;
-  assert.ok(h.http.every(call => call.options.signal === controller.signal));
-  response.resolve(phase === 'audio-url' ? Response.json({ url: h.signedUrl }) : phase === 'audio-bytes' ? new Response(h.audio) : Response.json({ state: 'done', chartKey: 'late', packageSha256: 'late', selectedMusicalProfile: recipe().musicalVariants }));
-  await turn(); assert.equal(h.imports.length, 0);
-  assert.equal(h.http.length, phase === 'picks' ? 1 : phase === 'audio-url' ? 4 : 5);
+  await entered.promise;
+  if (phase === 'metadata' || phase === 'package') {
+    await turn();
+    assert.equal(h.http.some(call => call.url.href === h.sourceDownloadUrl), false, 'both package and matching metadata must finish before provider acquisition');
+  }
+  controller.abort(reason); await rejected;
+  for (const call of h.http) {
+    if (call.url.href === h.sourceDownloadUrl) {
+      assert.ok(call.options.signal instanceof AbortSignal);
+      assert.equal(call.options.signal.aborted, true, 'vendor combined timeout signal follows Workout cancellation');
+      assert.equal(call.options.signal.reason, reason);
+    } else assert.equal(call.options.signal, controller.signal);
+  }
+  const count = h.http.length;
+  assert.equal(count, phase === 'picks' ? 1 : phase === 'provider-zip' ? 4 : 3);
+  if (phase !== 'provider-zip') assert.equal(h.http.some(call => call.url.href === h.sourceDownloadUrl), false);
+  response.resolve(phase === 'provider-zip' ? new Response(h.archive) : phase === 'package' ? Response.json(h.bundle) : Response.json({ state: 'done', chartKey: 'preview-exact-chart', packageSha256: sha256(new TextEncoder().encode(JSON.stringify(h.bundle))), selectedMusicalProfile: recipe().musicalVariants }));
+  await turn(); assert.equal(h.imports.length, 0); assert.equal(h.http.length, count);
 });
 
-for (const mutation of ['legacy', 'lead', 'gain']) test(`non-final ${mutation} metadata rejects before import despite independent audio overlap`, async () => {
+for (const mutation of ['missing', 'map', 'archive', 'version', 'entry', 'audio']) test(`invalid source ${mutation} rejects before normal Content import`, async () => {
   const h = await harness();
+  if (mutation === 'missing') delete h.bundle.audioManifest.source.sourceDownloadUrl;
+  if (mutation === 'map') h.bundle.audioManifest.source.mapId = 'ffff';
+  if (mutation === 'archive') h.bundle.audioManifest.source.archiveSha256 = '0'.repeat(64);
+  if (mutation === 'version') h.bundle.audioManifest.source.sourceVersionHash = '0'.repeat(40);
+  if (mutation === 'entry') h.bundle.audioManifest.source.entry = 'decoy.ogg';
+  if (mutation === 'audio') h.bundle.audioManifest.verify.sha256 = '0'.repeat(64);
+  await assert.rejects(prepare(h), /source|SHA256|Published|entry/i);
+  assert.equal(h.http.filter(call => call.url.pathname.endsWith('/audio')).length, 0);
+  assert.equal(h.http.filter(call => call.url.href === h.sourceDownloadUrl).length, ['missing', 'map'].includes(mutation) ? 0 : 1);
+  assert.equal(h.imports.length, 0, 'invalid package never reaches normal Content preparation');
+});
+
+for (const provider of ['upload', 'youtube']) for (const mutation of ['legacy', 'lead', 'gain']) test(`private ${provider} non-final ${mutation} metadata rejects despite independent audio overlap`, async () => {
+  const h = await harness({ provider });
   if (mutation === 'legacy') h.bundle.audioManifest.source.serverDelivered = false;
   if (mutation === 'lead') h.bundle.audioManifest.edits.leadSeconds = 1;
   if (mutation === 'gain') h.bundle.audioManifest.edits.gainDb = -3;
   await assert.rejects(prepare(h), /server.final|final.audio|server.delivered|immutable/i);
-  assert.equal(h.http.filter(call => call.url.pathname.endsWith('/audio')).length, 1, 'independent authorized audio lookup may overlap package validation');
-  assert.equal(h.imports.length, 0, 'invalid package never reaches normal Content preparation');
+  assert.equal(h.http.filter(call => call.url.pathname.endsWith('/audio')).length, 1);
+  assert.equal(h.imports.length, 0);
 });
 
 test('selected denial never acquires audio/imports or retries ordinary generation', async () => {
@@ -231,9 +275,29 @@ test('selected denial never acquires audio/imports or retries ordinary generatio
   assert.equal(h.http.length, 1); assert.equal(h.imports.length, 0);
 });
 
-for (const target of ['url', 'bytes']) test(`server signed audio ${target} transport failure remains visible and permits explicit normal retry only`, async () => {
+for (const provider of ['upload', 'youtube']) test(`private ${provider} retains unchanged final audio import`, async () => {
+  const h = await harness({ provider });
+  assert.deepEqual(await prepare(h), { ...h.selection, chartKey: 'preview-exact-chart' });
+  assert.equal(h.imports.length, 1);
+  assert.equal(h.http.filter(call => call.url.pathname.endsWith('/audio')).length, 1);
+  assert.equal(h.http.some(call => call.url.hostname.endsWith('beatsaver.com')), false);
+  assert.equal(h.http.filter(call => call.url.href === h.signedUrl).length, provider === 'upload' ? 1 : 0);
+});
+
+test('source ZIP transport failure remains visible and permits explicit normal retry only', async () => {
   let attempts = 0;
   const h = await harness({ fetchResponse: url => {
+    if (url.hostname === 'cdn.beatsaver.com' && ++attempts === 1) return new Response(null, { status: 403 });
+  } });
+  await assert.rejects(prepare(h), /403|forbidden/i);
+  assert.equal(attempts, 1); assert.equal(h.imports.length, 0);
+  assert.deepEqual(await prepare(h), { ...h.selection, chartKey: 'preview-exact-chart' });
+  assert.equal(attempts, 2); assert.equal(h.imports.length, 1);
+});
+
+for (const target of ['url', 'bytes']) test(`server signed audio ${target} transport failure remains visible and permits explicit normal retry only`, async () => {
+  let attempts = 0;
+  const h = await harness({ provider: 'upload', fetchResponse: url => {
     if ((target === 'url' ? url.pathname.endsWith('/audio') : url.origin === 'https://audio.example') && ++attempts === 1) throw new TypeError('server audio network failure');
   } });
   await assert.rejects(prepare(h), /server audio network failure/);

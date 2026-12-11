@@ -4,7 +4,6 @@
 // Browser/XR responsiveness remains a separate product check.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { createAeroWebContentAuthoringService, createMemoryPersistenceAdapter, exportConvertedPackages, renderGeneratedSong, validateAuthoredPackage } from "@aerobeat/web-content-authoring";
 import { createAeroContentRuntime } from "@aerobeat/web-content";
@@ -14,43 +13,41 @@ import { buildSongPackages, createApiClient, prepareApiSong, toMenuPlaylist } fr
 import { materializeConvertedSong, prepareConvertedSongInMemory } from "../src/integration/package-import-worker.js";
 import { importConvertedSong, prepareConvertedSong } from "../src/integration/package-import-client.js";
 import { Worker as NodeWorker } from "node:worker_threads";
+import { sourceAudioFixture, providerZipResponse, sourceDownloadUrl } from './source-audio-fixture.js';
+import { serverFinalFixture } from './server-final-fixture.js';
 
-const original = JSON.parse(readFileSync(new URL("../design/integration-research/b2b-shadowboxr.json", import.meta.url), "utf8"));
 const source = { sourceProvider: "beatsaver", sourceId: "32ca9", songName: "Worker regression" };
 const hash = (bytes) => `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
 
-function fixture() {
-  const bundle = structuredClone(original);
-  const song = new Uint8Array(128);
-  song.set([0x4f, 0x67, 0x67, 0x53]);
-  song.set(new TextEncoder().encode("vorbis"), 30);
-  bundle.audioManifest.verify = { kind: "sha256", sha256: hash(song).slice(7) };
-  bundle.audioContentHash = hash(song);
+async function fixture() {
+  const { bundle, audio: song, archive } = await sourceAudioFixture('worker-original', source.sourceId);
+  // A legacy original can omit the optional audio reference. Its original hash
+  // must be genuine before the worker adds the actual rendered audio binding.
+  delete bundle.packages[0].package.song.audio;
   const second = structuredClone(bundle.packages[0]);
   second.difficulty = "Hard";
   second.package.packageId += "-hard";
   second.packageId = second.package.packageId;
   bundle.packages.push(second);
-  return { bundle, song };
+  for (const entry of bundle.packages) {
+    const validation = await validateAuthoredPackage(entry.package);
+    assert.equal(validation.valid, true);
+    entry.packageHash = validation.packageHash;
+  }
+  return { bundle, song, archive };
 }
 
 const apiMap = toMenuPlaylist({ id: "worker-regression", songs: [{ provider: source.sourceProvider, mapId: source.sourceId, title: source.songName }] }).maps[0];
-const signedAudioUrl = 'https://aerobeat-charts.example/worker-final.ogg?signature=test';
-function apiFor(bundle, song, onAudio = () => {}) {
+function apiFor(bundle, archive, onAudio = () => {}) {
   return createApiClient({ getToken: () => 'worker-api-token', fetch: async (input, options) => {
     const url = new URL(input), path = url.pathname;
-    if (String(input) === signedAudioUrl) {
-      assert.equal(options.headers.authorization, undefined);
+    if (String(input) === sourceDownloadUrl) {
+      const response = providerZipResponse(input, options, archive);
       onAudio(options);
-      return new Response(song);
+      return response;
     }
-    assert.equal(options.headers.authorization, 'Bearer worker-api-token');
-    if (path.endsWith('/audio')) {
-      assert.equal(path, '/v1/maps/beatsaver/32ca9/audio');
-      assert.equal(url.searchParams.get('as'), 'url');
-      return Response.json({ url: signedAudioUrl });
-    }
-    assert.equal(path, '/v1/maps/beatsaver/32ca9/package');
+    assert.equal(new Headers(options.headers).get('authorization'), 'Bearer worker-api-token');
+    assert.equal(path, '/v1/maps/beatsaver/32ca9/package', 'no API audio proxy/signing request');
     return new Response(JSON.stringify(bundle), { status: 200 });
   } });
 }
@@ -107,7 +104,7 @@ function fakeWorker(store, events = []) {
 // capturing store used by the narrower worker protocol tests below. Empty plans
 // are transport fixtures only: these tests do not claim playable knee/lane cues.
 async function annotatedFixture(schemaVersion) {
-  const data = fixture();
+  const data = await fixture();
   for (const entry of data.bundle.packages) {
     const validated = await validateAuthoredPackage(entry.package);
     assert.equal(validated.valid, true);
@@ -127,10 +124,10 @@ async function annotatedFixture(schemaVersion) {
   return data;
 }
 
-// Producer-side FINAL v1 fixture only; old standalone worker-finalization fixtures stay legacy.
-async function finalFixture(version = null) {
-  const data = version === null ? fixture() : await annotatedFixture(version);
-  data.bundle.audioManifest.source.serverDelivered = true;
+// Exact source fixture whose native packages already reference these no-edit bytes.
+async function boundSourceFixture(version = null) {
+  const data = version === null ? await fixture() : await annotatedFixture(version);
+  data.bundle.audioManifest.source.serverDelivered = false;
   data.bundle.audioManifest.edits = { leadSeconds: 0, gainDb: 0 };
   for (const entry of data.bundle.packages) {
     entry.package.song.audio = { filePath: data.bundle.songFilename, contentHash: hash(data.song) };
@@ -145,7 +142,7 @@ async function finalFixture(version = null) {
 }
 
 for (const version of [null, 3, 4]) test(`memory finalization v${version ?? "ordinary"} loads native wrappers with identical future cache identity`, async t => {
-  const { bundle, song } = version === null ? fixture() : await annotatedFixture(version);
+  const { bundle, song } = version === null ? await fixture() : await annotatedFixture(version);
   const before = structuredClone(bundle), audioBefore = song.slice(), sourceBefore = structuredClone(source);
   const prepared = await prepareConvertedSongInMemory(bundle, song, source);
   const store = capturingStore();
@@ -221,29 +218,23 @@ for (const when of ["before", "during"]) test(`memory cancellation ${when} publi
   assert.deepEqual(song, audioBefore);
 });
 
-function selectedBridgeApi(bundle, recipe, song) {
+function selectedBridgeApi(bundle, recipe, archive) {
   return createApiClient({ signedIn: () => true, getToken: async () => "source-test-token", fetch: async (input, options) => {
     const url = new URL(input);
-    if (String(input) === signedAudioUrl) {
-      assert.equal(options.headers.authorization, undefined);
-      return new Response(song);
-    }
-    assert.equal(options.headers.authorization, 'Bearer source-test-token');
-    if (url.pathname.endsWith('/audio')) {
-      assert.equal(url.searchParams.get('as'), 'url');
-      assert.deepEqual(JSON.parse(url.searchParams.get('musicalVariants')), recipe.musicalVariants);
-      return Response.json({ url: signedAudioUrl });
-    }
-    if (url.pathname.endsWith("/package")) return new Response(JSON.stringify(bundle));
+    const provider = providerZipResponse(input, options, archive);
+    if (provider) return provider;
+    assert.equal(new Headers(options.headers).get('authorization'), 'Bearer source-test-token');
+    assert.ok(!url.pathname.endsWith('/audio'), 'BeatSaver never requests signed API audio');
     if (url.pathname === "/v1/picks") assert.deepEqual(JSON.parse(options.body).recipe, recipe);
     else assert.deepEqual(JSON.parse(url.searchParams.get("musicalVariants")), recipe.musicalVariants);
-    return new Response(JSON.stringify({ state: "done", selectedMusicalProfile: recipe.musicalVariants, chartKey: "bridge-selected", packageSha256: "bridge-service-family" }));
+    if (url.pathname.endsWith("/package")) return new Response(JSON.stringify(bundle));
+    return Response.json({ state: "done", selectedMusicalProfile: recipe.musicalVariants, chartKey: "bridge-selected", packageSha256: hash(new TextEncoder().encode(JSON.stringify(bundle))).slice(7) });
   } });
 }
 
 for (const schemaVersion of [3, 4]) for (const deferRefresh of [false, true]) {
   test(`API/worker/official persistence/native content retains v${schemaVersion} annotations (${deferRefresh ? "prefetch" : "foreground"}) and replaces same-hash truth`, async t => {
-    const { bundle, song } = await finalFixture(schemaVersion);
+    const { bundle, song, archive } = await boundSourceFixture(schemaVersion);
     const store = createMemoryPersistenceAdapter();
     const authoring = createAeroWebContentAuthoringService({ persistence: store });
     const content = createAeroContentRuntime({ persistenceResolver: authoring });
@@ -257,9 +248,8 @@ for (const schemaVersion of [3, 4]) for (const deferRefresh of [false, true]) {
       if (stage === "ordinary") delete incoming.musicalVariants;
       if (stage === "B") incoming.musicalVariants.lateJudgementMs = 1100;
       const before = structuredClone(incoming), worker = fakeWorker(store);
-      const selection = await prepareApiSong(stage === "ordinary" ? apiFor(incoming, song) : selectedBridgeApi(incoming, recipe, song), apiMap, {
+      const selection = await prepareApiSong(stage === "ordinary" ? apiFor(incoming, archive) : selectedBridgeApi(incoming, recipe, archive), apiMap, {
         recipe: stage === "ordinary" ? null : recipe,
-        acquireBeatSaverAudio: async () => assert.fail('final API must not acquire vendor audio'),
         importPackages: null,
         importConverted: (received, audio, source) => importConvertedSong(game, received, audio, source, { deferRefresh, workerFactory: () => worker })
       }, () => assert.fail("no generation fallback"));
@@ -319,14 +309,13 @@ for (const defect of ["malformed", "wrong binding"]) test(`actual worker rejects
   assert.equal(worker.terminateCount, 1);
 });
 
-test("prepareApiSong sends verified final assets to importConverted and preserves export versus persistence failures", async () => {
-  const { bundle, song } = await finalFixture();
+test("prepareApiSong sends verified source assets to importConverted and preserves export versus persistence failures", async () => {
+  const { bundle, song, archive } = await boundSourceFixture();
   const selection = { collectionId: "collection:worker-test", packageId: "worker-test" };
   const notes = [];
   let imports = 0;
   let failure = null;
   const ports = {
-    acquireBeatSaverAudio: async () => assert.fail('final API must not acquire vendor audio'),
     importPackages: null,
     decode: async () => { throw new Error("unedited Vorbis must not decode"); },
     encodeVorbis: async () => { throw new Error("unedited Vorbis must not encode"); },
@@ -340,37 +329,35 @@ test("prepareApiSong sends verified final assets to importConverted and preserve
     }
   };
   const say = (note) => notes.push(note);
-  assert.deepEqual(await prepareApiSong(apiFor(bundle, song), apiMap, ports, say), selection);
+  assert.deepEqual(await prepareApiSong(apiFor(bundle, archive), apiMap, ports, say), selection);
   assert.equal(imports, 1);
   assert.deepEqual(notes, []);
 
   failure = Object.assign(new Error("invalid converted chart"), { stage: "export" });
-  await assert.rejects(prepareApiSong(apiFor(bundle, song), apiMap, ports, say), error => error === failure);
+  await assert.rejects(prepareApiSong(apiFor(bundle, archive), apiMap, ports, say), error => error === failure);
   assert.deepEqual(notes, [], 'invalid server charts cannot offer on-device generation');
   const persistenceError = new Error("persistence unavailable");
   failure = persistenceError;
-  await assert.rejects(prepareApiSong(apiFor(bundle, song), apiMap, ports, say), (error) => error === persistenceError);
+  await assert.rejects(prepareApiSong(apiFor(bundle, archive), apiMap, ports, say), (error) => error === persistenceError);
   assert.equal(notes.length, 0, "persistence failures must not offer local generation");
   assert.equal(imports, 3);
 
-  const mismatch = song.slice();
-  mismatch[mismatch.length - 1] ^= 1;
-  await assert.rejects(prepareApiSong(apiFor(bundle, mismatch), apiMap, ports, say), /does not match/);
+  bundle.audioManifest.verify.sha256 = '0'.repeat(64);
+  await assert.rejects(prepareApiSong(apiFor(bundle, archive), apiMap, ports, say), /audio SHA256 mismatch/);
   assert.equal(imports, 3, "audio mismatch must be refused before importConverted");
   assert.deepEqual(notes, []);
 });
 
 test("background preparation yields between acquisition/render/import and preserves the real selection", async () => {
-  const { bundle, song } = await finalFixture();
+  const { bundle, song, archive } = await boundSourceFixture();
   const events = [], store = capturingStore(events);
   const controller = new AbortController();
-  const selection = await prepareApiSong(apiFor(bundle, song, options => {
-    assert.equal(options.signal, controller.signal); events.push('acquire');
+  const selection = await prepareApiSong(apiFor(bundle, archive, options => {
+    assert.equal(options.signal.aborted, false, 'vendor composes the caller signal with its bounded transport timeout'); events.push('acquire');
   }), apiMap, {
     importPackages: null,
     signal: controller.signal,
     checkpoint: async () => { controller.signal.throwIfAborted(); events.push("yield"); await new Promise((resolve) => setImmediate(resolve)); },
-    acquireBeatSaverAudio: async () => assert.fail('final API must not acquire vendor audio'),
     importConverted: async (received, audio, source) => { events.push("import"); return materializeConvertedSong(received, audio, source, store); }
   }, () => assert.fail("must not fall back"), "daily");
   const expected = await persistPackages(capturingStore(), await exportConvertedPackages({ bundle, song }), { ...source, songName: bundle.packages[0].package.songName });
@@ -380,7 +367,8 @@ test("background preparation yields between acquisition/render/import and preser
 });
 
 test("cancel during signed upload URL lookup prevents subsequent audio acquisition", async () => {
-  const { bundle } = await finalFixture();
+  const { bundle } = await serverFinalFixture();
+  bundle.audioManifest.source.provider = 'upload';
   const controller = new AbortController(), calls = [];
   const api = createApiClient({ fetch: async (input, options) => {
     const path = new URL(input).pathname; calls.push(path);
@@ -398,7 +386,7 @@ test("cancel during signed upload URL lookup prevents subsequent audio acquisiti
 });
 
 test("background worker import leaves the current library selection untouched until advance", async () => {
-  const { bundle, song } = fixture();
+  const { bundle, song } = await fixture();
   const store = capturingStore(), worker = fakeWorker(store);
   let refreshes = 0;
   const selection = await importConvertedSong({ refreshLibrary: async () => { refreshes++; } }, bundle, song, source,
@@ -420,12 +408,11 @@ test("cancelled package worker terminates without refreshing or selecting a libr
 });
 
 test("default buildSongPackages and prepareApiSong succeed without Worker or importConverted", async () => {
-  const { bundle, song } = await finalFixture();
+  const { bundle, song, archive } = await boundSourceFixture();
   const expectedPackages = await exportConvertedPackages({ bundle, song });
   const selection = { collectionId: "collection:direct-test", packageId: "direct-test" };
   let imports = 0;
   const ports = {
-    acquireBeatSaverAudio: async () => assert.fail('final API must not acquire vendor audio'),
     async importPackages(packages, receivedSource) {
       imports += 1;
       assert.deepEqual(packages, expectedPackages);
@@ -435,16 +422,16 @@ test("default buildSongPackages and prepareApiSong succeed without Worker or imp
     }
   };
   assert.equal(typeof globalThis.Worker, "undefined", "Node run has no browser Worker fallback");
-  const built = await buildSongPackages(apiFor(bundle, song), apiMap, ports);
+  const built = await buildSongPackages(apiFor(bundle, archive), apiMap, ports);
   assert.equal(built.ok, true);
   assert.deepEqual(built.packages, expectedPackages);
   assert.equal(imports, 0, "buildSongPackages returns packages without importing");
-  assert.deepEqual(await prepareApiSong(apiFor(bundle, song), apiMap, ports, () => assert.fail("no fallback expected")), selection);
+  assert.deepEqual(await prepareApiSong(apiFor(bundle, archive), apiMap, ports, () => assert.fail("no fallback expected")), selection);
   assert.equal(imports, 1);
 });
 
 test("generated finalization preserves real package hashes, difficulty order and deduplicated audio", async () => {
-  const { bundle, song } = fixture();
+  const { bundle, song } = await fixture();
   const before = structuredClone(bundle);
   const rendered = await renderGeneratedSong({ bundle, audio: song });
   assert.deepEqual(rendered.song, song, "synthetic source audio genuinely matches its manifest");
@@ -475,7 +462,7 @@ test("generated finalization preserves real package hashes, difficulty order and
 });
 
 test("invalid second converted chart rejects at export before any collection is written", async () => {
-  const { bundle, song } = fixture();
+  const { bundle, song } = await fixture();
   bundle.packages[1].package.packageId = "";
   const store = capturingStore();
   await assert.rejects(materializeConvertedSong(bundle, song, source, store), (error) => {
@@ -487,7 +474,7 @@ test("invalid second converted chart rejects at export before any collection is 
 });
 
 test("a corrupted second AEROPKG1 export is rejected before persistence publishes anything", async () => {
-  const { bundle, song } = fixture();
+  const { bundle, song } = await fixture();
   const exported = await exportConvertedPackages({ bundle, song });
   exported[1].bytes = exported[1].bytes.slice();
   exported[1].bytes[exported[1].bytes.length - 1] ^= 1;
@@ -497,7 +484,7 @@ test("a corrupted second AEROPKG1 export is rejected before persistence publishe
 });
 
 test("client posts rendered audio for transfer, refreshes only its real committed selection and always terminates", async () => {
-  const { bundle, song } = fixture();
+  const { bundle, song } = await fixture();
   const controller = new AbortController();
   const events = [];
   const store = capturingStore(events);
@@ -521,7 +508,7 @@ test("client posts rendered audio for transfer, refreshes only its real committe
 });
 
 test("client cancellation releases a pending targeted publication after commit and terminates its worker", async () => {
-  const { bundle, song } = fixture(), controller = new AbortController();
+  const { bundle, song } = await fixture(), controller = new AbortController();
   const store = capturingStore(), worker = fakeWorker(store);
   let entered, release;
   const publishing = new Promise((resolve) => { entered = resolve; });
@@ -540,7 +527,7 @@ test("client cancellation releases a pending targeted publication after commit a
 });
 
 test("client preserves export validation errors, terminates and does not refresh", async () => {
-  const { bundle, song } = fixture();
+  const { bundle, song } = await fixture();
   bundle.packages[1].package.packageId = "";
   const store = capturingStore();
   const worker = fakeWorker(store);
@@ -558,7 +545,7 @@ test("client preserves export validation errors, terminates and does not refresh
 
 for (const eventName of ["onerror", "onmessageerror"]) {
   test(`client cleans up ${eventName} failures without refreshing the library`, async () => {
-    const { bundle, song } = fixture();
+    const { bundle, song } = await fixture();
     let refreshes = 0;
     const worker = {
       onmessage: null,
@@ -582,7 +569,7 @@ for (const eventName of ["onerror", "onmessageerror"]) {
 }
 
 test("client terminates even when the post-commit library refresh fails", async () => {
-  const { bundle, song } = fixture();
+  const { bundle, song } = await fixture();
   const store = capturingStore();
   const worker = fakeWorker(store);
   await assert.rejects(importConvertedSong({ async refreshLibrary() {
@@ -620,7 +607,7 @@ function nativeMemoryWorker(t) {
 }
 
 for (const version of [null, 3]) test(`memory client dispatches actual worker and returns shared native wrappers v${version ?? 'ordinary'} without detaching caller`, async t => {
-  const { bundle, song } = version === null ? fixture() : await annotatedFixture(version);
+  const { bundle, song } = version === null ? await fixture() : await annotatedFixture(version);
   const before = structuredClone(bundle), audio = song.slice(), worker = nativeMemoryWorker(t);
   let checkpoints = 0;
   const pending = prepareConvertedSong(bundle, song, source, { workerFactory: () => worker, checkpoint: async () => { checkpoints++; } });
@@ -654,10 +641,14 @@ for (const version of [null, 3]) test(`memory client dispatches actual worker an
   assert.deepEqual(song, audio, 'native validation does not mutate or detach original');
 });
 
-for (const defect of ['invalid chart', 'stale selected binding']) test(`memory client actual worker rejects ${defect} without mutating caller`, async t => {
-  const { bundle, song } = defect === 'invalid chart' ? fixture() : await annotatedFixture(3);
+for (const defect of ['invalid chart', 'stale ordinary hash', 'changed ordinary package', 'wrong ordinary identity', 'duplicate ordinary package', 'stale selected binding']) test(`memory client actual worker rejects ${defect} without mutating caller`, async t => {
+  const { bundle, song } = defect === 'stale selected binding' ? await annotatedFixture(3) : await fixture();
   if (defect === 'invalid chart') bundle.packages[1].package.packageId = '';
-  else bundle.musicalVariants.chartBindings[1].packageHash = `sha256:${'0'.repeat(64)}`;
+  if (defect === 'stale ordinary hash') bundle.packages[1].packageHash = `sha256:${'0'.repeat(64)}`;
+  if (defect === 'changed ordinary package') bundle.packages[1].package.songName += 'tampered';
+  if (defect === 'wrong ordinary identity') bundle.packages[1].packageId += '-wrong';
+  if (defect === 'duplicate ordinary package') bundle.packages.push(structuredClone(bundle.packages[0]));
+  if (defect === 'stale selected binding') bundle.musicalVariants.chartBindings[1].packageHash = `sha256:${'0'.repeat(64)}`;
   const before = structuredClone(bundle), audio = song.slice(), worker = nativeMemoryWorker(t);
   await assert.rejects(prepareConvertedSong(bundle, song, source, { workerFactory: () => worker }), defect === 'invalid chart' ? /invalid|validation/i : /binding|hash/i);
   assert.deepEqual(bundle, before); assert.deepEqual(song, audio);
@@ -665,7 +656,7 @@ for (const defect of ['invalid chart', 'stale selected binding']) test(`memory c
 });
 
 for (const shape of ['nonenumerable', 'accessor']) test(`memory transport preserves rejection of ${shape} musical sidecar before clone`, async () => {
-  const { bundle, song } = fixture(); let getters = 0, workers = 0;
+  const { bundle, song } = await fixture(); let getters = 0, workers = 0;
   Object.defineProperty(bundle, 'musicalVariants', shape === 'nonenumerable'
     ? { value: {}, enumerable: false }
     : { get() { getters++; return {}; }, enumerable: true });
@@ -681,7 +672,7 @@ function controlledMemoryWorker(dispatch = () => {}) {
 }
 
 test('memory client pre-abort never creates worker; pending cancellation terminates and ignores late messages', async () => {
-  const { bundle, song } = fixture(), audio = song.slice(), pre = new AbortController();
+  const { bundle, song } = await fixture(), audio = song.slice(), pre = new AbortController();
   const reason = new DOMException('native preparation cancelled', 'AbortError'); pre.abort(reason);
   await assert.rejects(prepareConvertedSong(bundle, song, source, { signal: pre.signal, workerFactory: () => assert.fail('no worker after pre-abort') }), error => error === reason);
   const controller = new AbortController(), worker = controlledMemoryWorker();
@@ -694,7 +685,7 @@ test('memory client pre-abort never creates worker; pending cancellation termina
 });
 
 for (const failure of ['reply', 'onerror', 'onmessageerror', 'postMessage']) test(`memory client ${failure} failure rejects and terminates without detaching caller`, async () => {
-  const { bundle, song } = fixture(), audio = song.slice();
+  const { bundle, song } = await fixture(), audio = song.slice();
   const worker = controlledMemoryWorker(instance => {
     if (failure === 'postMessage') throw new Error('synthetic dispatch failure');
     queueMicrotask(() => {
@@ -711,7 +702,7 @@ for (const failure of ['reply', 'onerror', 'onmessageerror', 'postMessage']) tes
 });
 
 test('memory client cancellation rejects and terminates while its native checkpoint remains unresolved', { timeout: 1000 }, async () => {
-  const { bundle, song } = fixture(), audio = song.slice(), controller = new AbortController();
+  const { bundle, song } = await fixture(), audio = song.slice(), controller = new AbortController();
   const reason = new DOMException('cancel while checkpoint is pending', 'AbortError');
   let release, entered;
   const checkpoint = new Promise(resolve => { release = resolve; });
@@ -735,7 +726,7 @@ test('memory client cancellation rejects and terminates while its native checkpo
 });
 
 for (const checkpointFailure of ['abort', 'throw']) test(`memory client honors ${checkpointFailure} after actual worker response at checkpoint`, async t => {
-  const { bundle, song } = fixture(), audio = song.slice(), worker = nativeMemoryWorker(t), controller = new AbortController();
+  const { bundle, song } = await fixture(), audio = song.slice(), worker = nativeMemoryWorker(t), controller = new AbortController();
   const reason = checkpointFailure === 'abort' ? new DOMException('late native deadline', 'AbortError') : new Error('checkpoint failure');
   await assert.rejects(prepareConvertedSong(bundle, song, source, { signal: controller.signal, workerFactory: () => worker,
     checkpoint: async () => { if (checkpointFailure === 'abort') controller.abort(reason); else throw reason; }
@@ -745,7 +736,7 @@ for (const checkpointFailure of ['abort', 'throw']) test(`memory client honors $
 });
 
 test("client preserves persistence failure message and code without mislabeling it as export", async () => {
-  const { bundle, song } = fixture();
+  const { bundle, song } = await fixture();
   const store = { async putCollection() { throw Object.assign(new Error("synthetic quota failure"), { code: "quota_test" }); } };
   const worker = fakeWorker(store);
   let refreshes = 0;
