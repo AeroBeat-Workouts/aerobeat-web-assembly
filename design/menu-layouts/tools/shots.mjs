@@ -22,8 +22,10 @@ const arg = process.argv[2]?.startsWith('http') ? process.argv[2] : null;
 const newFirst = process.argv.includes('--new-first');
 const nextReleaseOnly = process.argv.includes('--next-release-only');
 const homeV2Only = process.argv.includes('--home-v2-only');
+// Matched flat Home BEFORE/AFTER capture without an unnecessary XR fixture pass.
+const flatOnly = process.argv.includes('--flat-only');
 if (nextReleaseOnly && homeV2Only) throw new Error('Choose one focused capture flag');
-const only = process.argv.slice(arg ? 3 : 2).filter(a => !['--new-first', '--next-release-only', '--home-v2-only'].includes(a));
+const only = process.argv.slice(arg ? 3 : 2).filter(a => !['--new-first', '--next-release-only', '--home-v2-only', '--flat-only'].includes(a));
 let server = null, url = arg;
 if (!url) { const s = await serve(); server = s.server; url = s.url.replace('/components/', '/menu-layouts/'); }
 // Home v2 review launch opens first-run setup for a new player; captures start from Home itself.
@@ -1023,7 +1025,7 @@ const rows = [];
 try {
 // Pico has a ONE-context budget: finish every flat capture and close that
 // context before opening IWER. Keep every validator active in both full passes.
-for (const xr of [false, true]) {
+for (const xr of (flatOnly ? [false] : [false, true])) {
   const page = await open(xr), mode = xr ? 'VR' : 'flat';
   if (xr) {
     if (homeV2Only) {
@@ -1403,6 +1405,22 @@ for (const xr of [false, true]) {
     const over = await page.evaluate(() => { const live = new Set([...window.__ml.kit.items].filter((i) => i.alive && !i.removing).map((i) => i.key ?? i.id)); return (window.__mlOverflow ?? []).filter((r) => live.has(r.part)); });
     if (over.length) errors.push(`text overflow on ${s[0]} ${mode}: ${JSON.stringify(over.slice(0, 6))}`);
     if (!checksOnly) {
+      if (homeV2Only && s[0] === 'home-v2-free') {
+        // Actual current transforms/sizes accompany the required matched Home images.
+        // These fixture facts are geometry evidence, not native-input acceptance.
+        const facts = await page.evaluate(() => {
+          const ml = window.__ml;
+          return { viewport: { width: innerWidth, height: innerHeight, devicePixelRatio },
+            profile: ml.kit.profile, layout: ml.kit.layout,
+            items: [...ml.kit.items].filter(i => i.alive && !i.removing &&
+              /^(v2-hero|v2-workouts|v2-card-|v2-carousel-)/.test(i.key ?? '')).map(i => ({
+                key: i.key, w: i.w, h: i.h, x: i.x, y: i.y, hidden: i.hidden,
+                show: i.show, want: i.want, rootEnabled: i.root.enabled,
+                worldTransform: Array.from(i.root.getWorldTransform().data),
+              })) };
+        });
+        writeFileSync(join(out, `${id}-${xr ? 'vr' : 'flat'}-geometry.json`), JSON.stringify(facts, null, 2));
+      }
       const png = join(out, `${id}-${xr ? 'vr' : 'flat'}.png`);
       if (xr) {
         for (let i = 0; i < 30; i++) { const b = await page.screenshot({ path: png }); if (b.length > 30000) break; await page.waitForTimeout(80); }

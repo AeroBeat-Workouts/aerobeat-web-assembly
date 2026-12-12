@@ -2226,7 +2226,7 @@ if (xrPreshellOnly) {
         const frameX=ctx.worldAt(801,500,1.8).sub(ctx.worldAt(800,500,1.8)).normalize();
         return {screen:window.__screen,panel:ml.homeV2State.panel,xr:ml.menu.xr.active,engineXr:ml.menu.app.xr.active,
           session:Boolean(ml.menu.app.xr.session),sameSession:ml.menu.app.xr.session===window.__utilityRecalibrationSession,
-          busy:Boolean(ml.scrollBusy?.()),metrics:{...ml.kit.metrics},items:[...ml.kit.items].filter(i=>i.alive&&!i.removing).map(i=>{
+          sampledAt:performance.now(),settled:Boolean(ml.settled()),busy:Boolean(ml.scrollBusy?.()),metrics:{...ml.kit.metrics},items:[...ml.kit.items].filter(i=>i.alive&&!i.removing).map(i=>{
             const physical=ml.menu.hands.targets.find(t=>t.name===i.id),M=i.plate?.getWorldTransform(),p=i.root.getPosition();
             const right=M&&new V(M.data[0],M.data[1],M.data[2]).normalize(),raw=i.inputViewports??i.scrollViewports??[];
             return {key:i.key,id:i.id,x:i.x,y:i.y,w:i.w,h:i.h,kind:i.kind,hidden:Boolean(i.hidden),want:i.want,enabled:i.root.enabled,
@@ -2316,7 +2316,12 @@ if (xrPreshellOnly) {
         },{key,axis,direction});
         const before=await readLayout();await control('right','trigger',1);
         try{for(let n=1;n<=12;n++){await aimPoint(path.start.map((v,k)=>v+path.delta[k]*n/12));await page.waitForTimeout(35);}}
-        finally{await control('right','trigger',0);}await settle();const after=await captureLayout(`drag-${axis}-${direction}`);
+        finally{await control('right','trigger',0);}
+        let settleError=null;
+        try { await page.waitForFunction(()=>window.__ml.settled()&&!window.__ml.scrollBusy?.(),null,{timeout:20000}); }
+        catch(error) { settleError=String(error); }
+        ok(!settleError,`real ${axis} drag reaches genuine settled/non-busy state within existing20s: ${settleError??'settled'}`);
+        const after=await captureLayout(`drag-${axis}-${direction}`);after.settleError=settleError;
         ok(after.screen===before.screen,`real ${axis} drag scrolls without activating content`);return {before,after};
       };
       const signature=f=>JSON.stringify(f.items.filter(i=>/^(v2-(hero|card-)|preview-song-)/.test(i.key??'')).map(i=>[i.key,i.x,i.y,i.text]));
@@ -2331,7 +2336,10 @@ if (xrPreshellOnly) {
         const thumb=prev.items.find(i=>/^v2-card-/.test(i.key??'')&&available(prev,i.key));
         if(!thumb)throw new Error(`No live thumbnail drag target: ${JSON.stringify(prev.items.filter(i=>i.target))}`);
         const hd=await drag(thumb.key,'x',-1);ok(signature(hd.before)!==signature(hd.after),'real horizontal drag changes settled carousel/snap');
-        const snap=signature(hd.after);await page.waitForTimeout(400);ok(signature(await readLayout())===snap,'carousel remains naturally snapped without clock forcing');
+        const snap=signature(hd.after);await page.waitForTimeout(400);const after400=await captureLayout('carousel-after400');
+        const snapEvidence={settled:hd.after,after400,settleError:hd.after.settleError,beforeSignature:snap,afterSignature:signature(after400)};
+        writeFileSync(join(shotsOut,'xr-layout-snap.json'),JSON.stringify(snapEvidence,null,2));
+        ok(signature(after400)===snap,'carousel remains naturally snapped without clock forcing');
         await press('v2-hero');await page.waitForFunction(()=>window.__screen==='home-v2-preview',null,{timeout:10000});
         const preview=await captureLayout('preview-open'),planes=['preview-modifiers','preview-workout','preview-playlist'].map(key=>preview.items.find(i=>i.key===key));
         ok(planes.every(p=>p?.corners?.length===4&&Number.isFinite(p.width)),'actual left/center/right Preview world corners and physical widths collected');
@@ -4174,13 +4182,55 @@ async function checkPreviewContent35() {
     }, first.id);
     ok(painted.rowArt && painted.cover && painted.logo && painted.decoded, `native row/cover artwork and decoded AeroBeat logo really reach drawImage: ${JSON.stringify(painted)}`);
     await revealPreview('preview-song-preview');
-    const audioBefore = JSON.stringify((await model()).songs.find(s => s.id === first.id)?.audioPreview);
+    const audioFacts = () => page.evaluate(id => {
+      const ml=window.__ml,i=[...ml.kit.items].find(i=>i.alive&&!i.removing&&i.key==='preview-song-preview');
+      const physical=i&&ml.menu.hands.targets.find(t=>t.name===i.id);
+      return {audio:ml.previewV2Model()?.playlist?.songs?.find(s=>s.id===id)?.audioPreview,
+        model:ml.previewV2Model(),part:i&&{id:i.id,hidden:i.hidden,want:i.want,show:i.show,enabled:i.root.enabled,
+          disabled:i.disabled,selectionDisabled:i.selectionDisabled,flash:i.flash,hover:i.target?.hover,
+          logicalDisabled:i.target?.disabled,live:i.target?.live,blocked:i.target?.blocked,
+          physicalPresent:Boolean(physical),physicalDisabled:physical?.disabled,physicalHover:physical?.hovered},
+        ink:[...ml.kit.items].filter(i=>i.alive&&!i.removing&&!i.hidden&&i.root.enabled&&i.key==='v2-tooltip'
+          &&i.mats.length&&i.mats.every(m=>(m.getParameter('uAlpha')?.data??0)>.9))
+          .flatMap(i=>window.__mlDrawnText.get(i.canvas)??[])};
+    },first.id);
+    const audioBefore = await audioFacts();
+    // The reason is optional in the published contract. Its absence must not be
+    // turned into a capability or a new host requirement by this regression check.
+    const expectedAudioHover = typeof audioBefore.audio?.reason === 'string' && audioBefore.audio.reason.trim()
+      ? audioBefore.audio.reason : audioBefore.audio?.playing === true ? 'Stop Preview' : 'Preview';
     const previewPoint = await page.evaluate(() => { const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'preview-song-preview');
       if (!i) return null; const p = window.__ml.menu.context.camera.camera.worldToScreen(i.root.getPosition()), c = window.__ml.menu.app.graphicsDevice.canvas, r = c.getBoundingClientRect();
       return { x: r.left + p.x * r.width / c.width, y: r.top + p.y * r.height / c.height }; });
-    if (previewPoint) { await page.mouse.click(previewPoint.x, previewPoint.y); await page.mouse.move(-10, -10); await settle(); }
-    ok(previewPoint && !(await part('preview-song-preview'))?.interactive && audioBefore === JSON.stringify({ playing: false, enabled: false })
-      && JSON.stringify((await model()).songs.find(s => s.id === first.id)?.audioPreview) === audioBefore, 'no audio assets: native Preview remains disabled/inert, not claimed as playback');
+    if(previewPoint) await page.mouse.move(previewPoint.x,previewPoint.y);
+    await page.waitForTimeout(700);const audioHover=await audioFacts();
+    await page.evaluate(()=>{
+      const ml=window.__ml,p={frames:0,maxFlash:0,trustedClicks:0};
+      p.sample=()=>{const i=[...ml.kit.items].find(i=>i.alive&&!i.removing&&i.key==='preview-song-preview');p.frames++;p.maxFlash=Math.max(p.maxFlash,i?.flash??0);};
+      p.click=e=>{if(e.isTrusted)p.trustedClicks++;};
+      window.__mlAudioInertProbe=p;ml.menu.app.on('update',p.sample);window.addEventListener('click',p.click,true);
+    });
+    if(previewPoint) await page.mouse.click(previewPoint.x,previewPoint.y);
+    const audioImmediate=await audioFacts();await page.mouse.move(-10,-10);await settle();
+    const audioAfter=await audioFacts(),audioFeedback=await page.evaluate(()=>{
+      const p=window.__mlAudioInertProbe;window.__ml.menu.app.off('update',p.sample);window.removeEventListener('click',p.click,true);
+      return {frames:p.frames,maxFlash:p.maxFlash,trustedClicks:p.trustedClicks};
+    });
+    const audioClauses={point:Boolean(previewPoint),disabled:audioBefore.audio?.enabled===false,
+      noPlayback:[audioBefore,audioHover,audioImmediate,audioAfter].every(f=>f.audio?.playing===false),
+      selectionBlocked:audioHover.part?.selectionDisabled===true,
+      modelUnchanged:JSON.stringify(audioBefore.model)===JSON.stringify(audioAfter.model),
+      audioUnchanged:JSON.stringify(audioBefore.audio)===JSON.stringify(audioAfter.audio),
+      noFlash:audioFeedback.frames>0&&audioFeedback.maxFlash===0&&audioImmediate.part?.flash===0,
+      trustedClick:audioFeedback.trustedClicks===1,
+      paintedHover:audioHover.part?.hover===true&&audioHover.ink.join(' ').replace(/\s+/g,' ').includes(expectedAudioHover.replace(/\s+/g,' '))};
+    const audioEvidence={before:audioBefore,hover:audioHover,immediate:audioImmediate,after:audioAfter,feedback:audioFeedback,expectedHover:expectedAudioHover,clauses:audioClauses};
+    mkdirSync(shotsOut,{recursive:true});writeFileSync(join(shotsOut,'preview-audio-inert.json'),JSON.stringify(audioEvidence,null,2));
+    console.log('PREVIEW_AUDIO_INERT',JSON.stringify(audioEvidence));
+    for(const [clause,passed] of Object.entries(audioClauses))ok(passed,`no audio assets: ${clause}: ${JSON.stringify({before:audioBefore.audio,after:audioAfter.audio,part:audioHover.part,feedback:audioFeedback})}`);
+    if(!audioHover.part?.physicalPresent||typeof audioHover.part?.physicalDisabled!=='boolean'||typeof audioHover.part?.logicalDisabled!=='boolean')
+      console.log('GAP: complete logical/physical eligibility readback unavailable; missing flags are not evidence of enabled or disabled selection.');
+    console.log('GAP: audio action invocation has no published counter; unchanged actual model and sampled selection flash are observed, not proof of an unexposed callback count. Hover reason is not audio playback capability.');
     const songDesc = (await part('preview-song-description'))?.text ?? [];
     ok(songDesc.length === 2 && songDesc[1].endsWith('...') && first.description?.startsWith(songDesc[0]), `real song description has two-line summary: ${JSON.stringify(songDesc)}`);
     await change('preview-song-description'); await center('preview-description'); await retained('song Read More');
