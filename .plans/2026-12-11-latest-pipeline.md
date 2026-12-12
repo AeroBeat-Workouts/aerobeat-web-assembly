@@ -62,7 +62,7 @@ each entry records the exact commits.
 - [x] 2 Watcher builds and publishes both URLs (user systemd services `aerobeat-latest-deploy`/`-test` on pico since 13:50; hub has 4 cards since 13:30, applied by 6364)
 - [x] 3 E2E after each deploy + state-change notifications (live since 14:00; RCs too; retry-once flaky guard)
 - [x] 2b Desktop faux VR (`?view=vr-desktop`, IWER + DevUI, drag-look, Quest 3 FOV; handles hidden unless `?devui=1`)
-- [ ] 4 Proof with a real UI push, fresh reviewers, docs, report to C4
+- [x] 4 Proof with a real UI push, fresh reviewers (9 rounds, last: no further feedback), docs, report to C4
 
 ## Log
 
@@ -101,3 +101,7 @@ each entry records the exact commits.
 - Next: after 22:15 confirm `systemctl --user is-active aerobeat-latest-deploy aerobeat-latest-test`, run one more
   fresh reviewer (round 8) on the live pages and post-21:35 messages; if no further feedback, report complete to C4
   and close Bead aerobeat-web-assembly-xkerj. Branch `latest-pipeline` on aerobeat-web-assembly holds all code.
+- 22:15 Watchers resumed after the (deferred) Pico update window; both services active.
+- 22:41 Review round 8: strip observed values from mock test names (fixed). 22:50 Round 9: no further change feedback.
+- Status: complete. Real UI push proof: web-ui bc86233 pushed 16:16:43 → latest-game live 16:18:49, latest-ui live
+  16:20:36, both tested; Leads notified on state change (messages.log).
