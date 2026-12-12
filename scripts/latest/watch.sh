@@ -162,7 +162,7 @@ results_mock() {
   local d=$1 f m
   for f in "$d"/mock-*.log; do
     m=$(basename "$f" .log); m=${m#mock-}
-    sed -n -E 's/^  (ok|FAIL) +(.*)$/\1\t\2/p' "$f" | awk -F'\t' -v m="$m" '{n=$2; if (match(n, /:? +[\{\[]/)) n=substr(n,1,RSTART-1); if (length(n)>160) n=substr(n,1,157)"…"; print m "\t" n "\t" ($1=="ok"?"pass":"fail")}'
+    sed -n -E 's/^  (ok|FAIL) +(.*)$/\1\t\2/p' "$f" | awk -F'\t' -v m="$m" '{n=$2; if (match(n, /:? +[\{\[]/)) n=substr(n,1,RSTART-1); gsub(/ \((got [^)]*|-?[0-9.]+ ?(px|ms|%)[^)]*)\)/, "", n); if (length(n)>160) n=substr(n,1,157)"…"; print m "\t" n "\t" ($1=="ok"?"pass":"fail")}'
     grep -q -E '^[0-9]+ passed, [0-9]+ failed' "$f" && printf '%s\trunner completed\tpass\n' "$m" || printf '%s\trunner completed\tfail\n' "$m"
     awk '/^PAGE ERRORS/{e=1;next} e&&NF{print}' "$f" | grep -q . && printf '%s\tno page errors\tfail\n' "$m" || printf '%s\tno page errors\tpass\n' "$m"
   done

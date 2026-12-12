@@ -8,7 +8,7 @@ when a test changes state. Plan: `.plans/2026-12-11-latest-pipeline.md` (Bead `a
 | https://www.aerobeat-workouts.com/review/latest-game/integration.html | `menu-integration` branch + `aerobeat-web-ui` main |
 | https://www.aerobeat-workouts.com/review/latest-ui/ | `menu-layouts` branch + `aerobeat-web-ui` main |
 
-Both pages carry a small bottom-left label with the commits and build time. Until its tests finish, the label
+Both pages (hub cards say "untested" because a newly pushed build always starts untested) carry a small bottom-left label with the commits and build time. Until its tests finish, the label
 reads "latest, tests running or pending". After the run it shows "latest — e2e N pass / M fail (time)". Hover
 over the label to list the failing tests. Beside each entry, `latest.json` has the full SHAs of the build and
 `status.json` has the last test result.
