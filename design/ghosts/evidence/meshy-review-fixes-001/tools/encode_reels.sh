@@ -9,13 +9,18 @@ for mode in flow boxing; do
     for sex in male female; do
         name="$sex-$mode"
         folder="aerobeat-solo-equipment-001/out/v46kl/$version/$name"
-        movie="$out/$name-authored.mp4"
-        ssh dgx-spark-b "cd '$folder' && test \$(ls ????-front.png | wc -l) -eq $((fps*seconds)) && for f in ????-front.png; do dd if=\"\$f\" status=none; done" |
+        source=authored; pattern='????-front.png'
+        if [[ $version == recorded* ]]; then
+            source=recorded; folder+=/frames; pattern='frame-????-front.png'; seconds=12
+        fi
+        movie="$out/$name-$source.mp4"
+        ssh dgx-spark-b "cd '$folder' && test \$(ls $pattern | wc -l) -eq $((fps*seconds)) && for f in $pattern; do dd if=\"\$f\" status=none; done" |
         ffmpeg -nostdin -v error -y -framerate "$fps" -f image2pipe -vcodec png -i - \
-            -vf "drawtext=text='AUTHORED   /   ${sex^^}   /   ${mode^^}':fontcolor=white:fontsize=14:x=14:y=14:box=1:boxcolor=black@0.62:boxborderw=5" \
+            -vf "drawtext=text='${source^^}   /   ${sex^^}   /   ${mode^^}   /   BLENDER PREVIEW':fontcolor=white:fontsize=14:x=14:y=14:box=1:boxcolor=black@0.62:boxborderw=5" \
             -threads 3 -c:v libx264 -crf 16 -pix_fmt yuv420p -movflags +faststart "$movie"
         ffprobe -v error -show_entries stream=width,height,duration,nb_frames -of compact "$movie"
         test "$(ffprobe -v error -show_entries stream=nb_frames -of csv=p=0 "$movie")" -eq $((fps*seconds))
+        if [[ $source == recorded ]]; then continue; fi
         mkdir -p "$out/$name"
         if [[ $mode == boxing ]]; then
             times=(0.5 2.45 3.45 4.5 5.56 6.45 7.45 8.5 9.56 10.45 11.45 12.5 13.56 14.75 16.25)

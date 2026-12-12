@@ -31,6 +31,19 @@ def fit_solids(d):
         side='Right' if v.co.x>0 else 'Left'
         shoes.vertex_groups[side+'Foot'].add([v.index],1,'REPLACE')
         v.co.z=max(.008,v.co.z)
+    if d is DRESSED['male']:
+        # The decimated shoe retained thin raised lace fins. Weld coincident
+        # seam copies for smoothing only; keep every original UV split.
+        bm=bmesh.new();bm.from_mesh(shoes.data)
+        original=[v.co.copy() for v in bm.verts]
+        bmesh.ops.remove_doubles(bm,verts=bm.verts[:],dist=.0001)
+        lookup={tuple(round(c,5) for c in v.co):v for v in bm.verts}
+        for _ in range(2):
+            bmesh.ops.smooth_vert(bm,verts=[v for v in bm.verts if v.co.z>.04 and v.co.y>-.15],factor=.39,use_axis_x=True,use_axis_y=True,use_axis_z=True)
+        for v,p in zip(shoes.data.vertices,original):
+            new=lookup.get(tuple(round(c,5) for c in p))
+            if new:v.co=new.co
+        bm.free()
     shoes.data.update()
 
 def fit_liner(d,side,sign):

@@ -34,7 +34,7 @@ def build_jersey(sex,d):
     bm=bmesh.new();bm.from_mesh(mesh)
     bmesh.ops.remove_doubles(bm,verts=bm.verts[:],dist=.00001)
     # Cut perpendicular to both arms, the base of the neck and the waistband.
-    for axis,limit,sign in [(2,1.965,-1),(2,2.925,1),(0,.51,1),(0,-.51,-1)]:
+    for axis,limit,sign in [(2,1.965,-1),(2,2.997 if sex=='male' else 2.925,1),(0,.51,1),(0,-.51,-1)]:
         co=Vector();normal=Vector();co[axis]=limit;normal[axis]=sign
         bmesh.ops.bisect_plane(bm,geom=bm.verts[:]+bm.edges[:]+bm.faces[:],dist=.00001,plane_co=co,plane_no=normal,clear_outer=True)
     bmesh.ops.delete(bm,geom=[v for v in bm.verts if not v.link_faces],context='VERTS')
@@ -51,6 +51,8 @@ def build_jersey(sex,d):
         v.co.x*=1-.18*tuck
         center=.10 if sex=='female' else .015
         v.co.y=center+(v.co.y-center)*(1-.23*tuck)
+        if sex=='male' and v.co.z>2.79:
+            v.co.z+=.026*ramp(v.co.z,2.79,2.90)*ramp(abs(v.co.x),.08,.23)
     for _ in range(3):bmesh.ops.smooth_vert(bm,verts=[v for v in bm.verts if not v.is_boundary],factor=.42,use_axis_x=True,use_axis_y=True,use_axis_z=True)
     bmesh.ops.triangulate(bm,faces=bm.faces[:]);bm.to_mesh(mesh);bm.free();mesh.update()
     shirt=bpy.data.objects.new('Fitted-'+sex,mesh);bpy.context.collection.objects.link(shirt)

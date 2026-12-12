@@ -30,7 +30,7 @@ def pose_reel(d,mode,t,action='guard',side=-1,height=0,amount=0,phase=0,double=F
     idle=sin(pi*t);bob=sin(2*pi*t)
     yaw=(-.23 if boxing else 0)+.035*idle+side*amount*(.16 if knee else .46)
     dip=.095+.015*bob+(.16*amount if boxing and height<0 else 0)
-    shift=V((.035*idle-(side*.32*amount if knee else 0),(.17 if knee else .04)*amount,-dip))
+    shift=V(((.072 if boxing else .035)*idle-(side*.32*amount if knee else 0),(.17 if knee else .04)*amount,-dip))
     turn('Root',Quaternion());turn('Hips',Quaternion(Z,yaw*.48))
     for k,f in [('Spine',.63),('Spine1',.83),('Spine2',1.)]:
         turn(k,Quaternion(Z,yaw*f)@Quaternion(X,-.09+.035*idle+(.13*amount if knee else -.055*amount)))
@@ -51,8 +51,8 @@ def pose_reel(d,mode,t,action='guard',side=-1,height=0,amount=0,phase=0,double=F
         origin=skin['Spine2']@rest[prefix+'Shoulder']+q[prefix+'Shoulder']@(a-rest[prefix+'Shoulder'])
         if boxing:
             reach=(c-a).length
-            wrist=V((s*(.31+.025*idle),origin.y+.69*reach-.045*s+.02*bob,3.02-.045*s+.025*idle))
-            pole=V((s*.55,-.15,-1))
+            wrist=V((s*(.30+.035*idle),origin.y+.62*reach-.074*s+.025*bob,2.96-.075*s+.025*idle))
+            pole=V((s*(.28+.08*idle),-.35,-1))
             if knee:wrist+=amount*V((s*.07,.09,-.27))
             elif s!=side:wrist+=amount*V((s*.095,.08,-.09))
             if action in ('jab','cross'):
@@ -86,7 +86,7 @@ def pose_reel(d,mode,t,action='guard',side=-1,height=0,amount=0,phase=0,double=F
             forward=s*axis
             hand=Matrix((forward,trail,forward.cross(trail))).transposed().to_quaternion()
             # Follow through in screen space, instead of just translating a fixed V.
-            pitch=power*(.38-.51*dz*offset)
+            pitch=power*(.22-.29*dz*offset)
             hand=Quaternion(trail.cross(axis).normalized(),pitch)@hand
         for name,rot in [('Arm',upper),('ArmTwist',upper),('Elbow',upper.slerp(lower,.5)),('ForeArm',lower),('ForeArmTwist',lower.slerp(hand,.52)),('Wrist',hand),('Hand',hand)]:turn(prefix+name,rot)
     assert len(skin)==31

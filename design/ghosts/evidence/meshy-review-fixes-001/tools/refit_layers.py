@@ -44,8 +44,10 @@ def fit_layers(sex,d):
         z+=max(0,y-center)*(.46 if female else .22)*belt
         ease=1-ramp(z,1.53,1.74)
         # Contour the leg opening around its own thigh axis, not the pelvis.
-        x-=(x-math.copysign(.235,x))*(.12 if female else .04)*ease
-        y-=(y-center)*(.13 if female else .04)*ease
+        x-=(x-math.copysign(.235,x))*(.045 if female else -.045)*ease
+        y-=(y-center)*(.025 if female else -.12)*ease
+        # Long triangles above the opening need additional ease over the quad.
+        if y>center:y+=.034*ramp(y-center,.045,.145)*(1-ramp(z,1.6,1.82))
         v.co=(x,y,z)
     shorts.data.update()
     bind_nearest(shorts,body)
