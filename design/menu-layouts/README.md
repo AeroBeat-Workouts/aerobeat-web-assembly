@@ -24,6 +24,10 @@ The new default-entry correction removes the retired bubble menu and query-based
 
 The separate frozen-a868 normal build is `index-CxU6hKS1.js`,3190249bytes, SHA256 `4e41fb03f0700fad794ced019e7d8d0c0fd862453c4142cd423838e51e198698`. It also passes27/0 locally, with74/0 affected Upload checks. This is not the deployed8b artifact. Home WIP publication uses only the exact artifact pair released by C4, not an accidental SDK rebuild.
 
+The exact5630/UI8b Home WIP publication is complete; the separately built Cx/a868 reference was not substituted. Later published78a3/UI8f has an actual default-URL native Quest3 layout run with57passing checks and12uncleared diagnostics. Home carousel and long Preview gestures, Seated hover text and Settings navigation work. The Settings popup overlaps the footer, a confirmed defect assigned to the shared toolkit owner. These results do not establish overall layout acceptance. Source-only observer corrections preserve the exact0.5px alignment tolerance and actual mesh/bar clearance checks; they do not turn the historical run green.
+
+Derrick's later footer rule shows one overflowing destination directly (Settings); trailing More is reserved for2+ overflow destinations. The revised rule supersedes the tested8f single-Settings popup. The mock already mounts the common host scroll-input router. The new unified input behavior will intake the router owner's published change and the shared toolkit's zero-range owner fix; no duplicate mock router is planned. Desktop and genuine faux-VR video plus a fresh review are still required for that new slice.
+
 The RGB arrows reported in simulated VR are IWER DevUI controller handles, not a scene bug. The latest-ui publisher owns that emulator overlay and supports explicit `?devui=1`; no scene helper was deleted. The owning December11 plan records exact build-qualified results and remaining checks. No physical Quest, installed release, golden or global acceptance is claimed.
 
 ## Shared Preview and controls update (December 10) — local candidate, not published

@@ -25,7 +25,8 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const xrPreshellOnly = process.argv.includes('--xr-preshell-only');
+const xrLayoutOnly = process.argv.includes('--xr-layout-only');
+const xrPreshellOnly = process.argv.includes('--xr-preshell-only') || xrLayoutOnly;
 const textAudit34Only = process.argv.includes('--text-audit34-only');
 const exitCameraOnly = process.argv.includes('--exit-camera-only');
 const preview35HomeOnly = process.argv.includes('--preview35-home-only');
@@ -41,7 +42,7 @@ const preview35Only = process.argv.includes('--preview35-only');
 const homeV2Only = process.argv.includes('--home-v2-only') || xrPreshellOnly || preview37Only || preview35Only || preview35ReadinessOnly || preview35ContentOnly || preview35HomeOnly || exitCameraOnly || textAudit34Only;
 const nextReleaseOnly = process.argv.includes('--next-release-only');
 const betweenOnly = process.argv.includes('--between-only');
-if (['--xr-preshell-only', '--home-v2-only', '--preview37-only', '--preview35-only', '--preview35-readiness-only', '--preview35-content-only', '--preview35-home-only', '--exit-camera-only', '--text-audit34-only', '--next-release-only', '--between-only', '--discovery-only', '--test-mode-only', '--guest-reaction-only'].filter(f => process.argv.includes(f)).length > 1)
+if (['--xr-layout-only', '--xr-preshell-only', '--home-v2-only', '--preview37-only', '--preview35-only', '--preview35-readiness-only', '--preview35-content-only', '--preview35-home-only', '--exit-camera-only', '--text-audit34-only', '--next-release-only', '--between-only', '--discovery-only', '--test-mode-only', '--guest-reaction-only'].filter(f => process.argv.includes(f)).length > 1)
   throw new Error('Choose one focused suite flag');
 if (textAudit34Only) {
   console.log('SCOPE --text-audit34-only: actual native Create Playlists/New/Upload/DMCA and Recordings Library/Playback via existing mouse/nav/checkpoint helpers at1600x1000 and390x844; unchanged text overflow/cut/circular, legibility and root-retention guards, actual captures.');
@@ -1929,7 +1930,7 @@ if (xrPreshellOnly) {
   // Observational pass-through: original callback runs ONLY when native hands input invokes it.
   // Preserve this, arguments, return and exceptions. Never invoke a target to manufacture readiness/navigation.
   const traceCallback = key => page.evaluate(key => {
-    const ml = window.__ml, probe = window.__preshellXrProbe;
+    const ml = window.__ml, probe = window.__preshellXrProbe ??= { events: [], frames: [], phase: 'post-reload', sawBurst: false };
     const it = [...ml.kit.items].find(i => i.alive && !i.removing && i.key === key);
     const target = it && ml.menu.hands.targets.find(t => t.name === it.id), original = target?.onSelect;
     if (!original) { probe.events.push({ type: 'callback-target-missing', key, screen: window.__screen, at: performance.now() }); return; }
@@ -2208,6 +2209,168 @@ if (xrPreshellOnly) {
     } else console.log('GAP: bounded native Settings > Input > Camera or VR setup path unavailable; per-mode isolation and Recalibrate Back NOT proved, no fixture substitute');
     ok(phases.every(f => f.legacyRoutes.length === 0 && f.legacyRegisteredRoutes.length === 0 && f.legacyHomeTargets.length === 0),
       'all collected states have no registered legacy home/search/playlist/options/settings or next-* routes, no legacy route visits or bubble Home target');
+    if (xrLayoutOnly) {
+      stage = 'Quest3 native layout continuation';
+      const layoutRows = [], traced = new Set();
+      const readLayout = () => page.evaluate(() => {
+        const ml=window.__ml,V=ml.kit.pc.Vec3,ctx=ml.menu.context;
+        const frameX=ctx.worldAt(801,500,1.8).sub(ctx.worldAt(800,500,1.8)).normalize();
+        return {screen:window.__screen,panel:ml.homeV2State.panel,xr:ml.menu.xr.active,engineXr:ml.menu.app.xr.active,
+          session:Boolean(ml.menu.app.xr.session),sameSession:ml.menu.app.xr.session===window.__utilityRecalibrationSession,
+          busy:Boolean(ml.scrollBusy?.()),metrics:{...ml.kit.metrics},items:[...ml.kit.items].filter(i=>i.alive&&!i.removing).map(i=>{
+            const physical=ml.menu.hands.targets.find(t=>t.name===i.id),M=i.plate?.getWorldTransform(),p=i.root.getPosition();
+            const right=M&&new V(M.data[0],M.data[1],M.data[2]).normalize(),raw=i.inputViewports??i.scrollViewports??[];
+            return {key:i.key,id:i.id,x:i.x,y:i.y,w:i.w,h:i.h,kind:i.kind,hidden:Boolean(i.hidden),want:i.want,enabled:i.root.enabled,
+              disabled:i.disabled,live:i.target?.live,blocked:i.target?.blocked,logicalDisabled:i.target?.disabled,physicalDisabled:physical?.disabled,
+              hover:i.target?.hover,physicalHover:physical?.hovered,target:Boolean(i.target),viewports:Array.isArray(raw)?raw:[raw],
+              text:window.__mlDrawnText.get(i.canvas)??[],world:[p.x,p.y,p.z],width:M&&Math.hypot(M.data[0],M.data[1],M.data[2]),
+              corners:M&&[[-.5,.5],[.5,.5],[-.5,-.5],[.5,-.5]].map(([x,y])=>{const v=M.transformPoint(new V(x,y,0));return [v.x,v.y,v.z];}),
+              yaw:right&&Math.atan2(frameX.z*right.x-frameX.x*right.z,frameX.dot(right))*180/Math.PI};
+          })};
+      });
+      // Pure measurement of captured world corners, shared with the source-only R3 counterexample.
+      // Perspective-projecting a yawed center then adding an unprojected height mixes coordinates.
+      const nativePlaneAlignment = (f, geometry, tol = .5) => {
+        const keys = f.screen === 'home-v2-preview' ? ['preview-modifiers','preview-workout','preview-playlist']
+          : f.screen === 'home-v2' && f.panel === 'home' ? ['v2-stats','v2-workouts','v2-community'] : [];
+        if (!keys.length) return { keys, faces: [], violations: [] };
+        const center = f.items.find(i => i.key === keys[1]), violations = [], faces = [];
+        if (!center?.corners || center.corners.length !== 4 || !(center.h > 0) || center.hidden || !center.enabled)
+          return { keys, faces, violations: [{ panel: keys[1], measurement: 'actual center-plane corners/face height absent' }] };
+        const c = center.corners, up = c[0].map((v,n) => v-c[2][n]), height = Math.hypot(...up);
+        if (!(height > 0)) return { keys, faces, violations: [{ panel: keys[1], measurement: 'degenerate actual center plane' }] };
+        const origin = c[0].map((_,n) => c.reduce((sum,p) => sum+p[n],0)/4), unit = up.map(v=>v/height), px = height/center.h;
+        for (const key of keys) {
+          const face = f.items.find(i=>i.key===key);
+          if (!face?.corners || face.corners.length !== 4) { violations.push({ panel:key,measurement:'actual primary-plane corners absent' });continue; }
+          const ys = face.corners.map(p=>center.y-p.reduce((sum,v,n)=>sum+(v-origin[n])*unit[n],0)/px);
+          const bounds = [Math.min(...ys),Math.max(...ys)]; faces.push({ key,bounds,worldPerDesignPixel:px });
+          if (bounds[0] < geometry.centre.top-tol || bounds[1] > geometry.centre.bottom+tol)
+            violations.push({ panel:key,bounds,centre:[geometry.centre.top,geometry.centre.bottom],basis:keys[1] });
+        }
+        return { keys,faces,violations };
+      };
+      const captureLayout=async label=>{
+        const f=await readLayout(),geometry=await layoutFacts(page),alignment=nativePlaneAlignment(f,geometry);
+        // Replace ONLY the invalid coplanar primary-face containment measurement. More is a
+        // popover, not a full-height body. Keep every actual mesh rimGap/kitGap/bar finding.
+        const violations=panelViolations(geometry).filter(v=>!v.bounds||(!alignment.keys.includes(v.panel)&&v.panel!=='v2-more'));
+        violations.push(...alignment.violations);geometry.nativePlaneAlignment=alignment;
+        layoutRows.push({label,...f,geometry,violations});writeFileSync(join(shotsOut,'xr-layout.json'),JSON.stringify(layoutRows,null,2));
+        console.log('XR_LAYOUT',label,JSON.stringify({...f,items:f.items.filter(i=>i.target||i.kind==='panel'),violations}));
+        ok(f.xr&&f.engineXr&&f.session&&f.sameSession,`${label}: same genuine MetaQuest3-installed XR session remains active`);
+        ok(violations.length===0,`${label}: actual drawn panel/bar clearance: ${JSON.stringify(violations)}`);
+        await page.screenshot({path:join(shotsOut,`xr-layout-${label}.png`)});return f;
+      };
+      const available=(f,key)=>f.items.find(i=>i.key===key&&!i.hidden&&i.enabled&&!i.disabled&&i.live&&!i.blocked);
+      const press=async key=>{
+        stage=`Quest3 controller ${key}`;const f=await readLayout();
+        if(!available(f,key))throw new Error(`Native XR target unavailable ${key}; actual targets=${JSON.stringify(f.items.filter(i=>i.target))}`);
+        if(!traced.has(key)){await traceCallback(key);traced.add(key);}
+        if(!await page.evaluate(aimController,key))throw new Error(`Native XR aim unavailable ${key}`);
+        await page.waitForFunction(key=>[...window.__ml.kit.items].some(i=>i.alive&&!i.removing&&i.key===key&&i.target?.hover),key,{timeout:6000});
+        await control('right','trigger',1);try{await page.waitForTimeout(120);}finally{await control('right','trigger',0);}await settle();
+      };
+      // Observe real app updates. Never alter input guards, callbacks, route, clock or scroll state.
+      await page.evaluate(()=>{
+        const ml=window.__ml,p=window.__xrLayoutGuards={frames:0,aggregateBusyFrames:0,seen:{partial:0,masked:0,hidden:0,modal:0},bad:[],active:true};
+        p.sample=()=>{if(!p.active)return;p.frames++;
+          // Aggregate busy is a settle diagnostic, not evidence that THIS target's region moves.
+          if(ml.scrollBusy?.())p.aggregateBusyFrames++;
+          const items=[...ml.kit.items].filter(i=>i.alive&&!i.removing),modal=items.some(i=>i.key==='v2-more'&&!i.hidden&&i.root.enabled);
+          for(const i of items.filter(i=>i.target)){
+            const physical=ml.menu.hands.targets.find(t=>t.name===i.id),raw=i.inputViewports??i.scrollViewports??[],vs=Array.isArray(raw)?raw:[raw];
+            const full=v=>i.x-i.w/2>=v.x-.01&&i.x+i.w/2<=v.x+v.w+.01&&i.y-i.h/2>=v.y-.01&&i.y+i.h/2<=v.y+v.h+.01;
+            const overlap=v=>i.x+i.w/2>v.x&&i.x-i.w/2<v.x+v.w&&i.y+i.h/2>v.y&&i.y-i.h/2<v.y+v.h,categories=[];
+            if(vs.length&&!vs.every(full))categories.push(vs.some(overlap)?'partial':'masked');
+            // No public per-region motion.busy readback: do not classify unrelated targets.
+            if(i.hidden||!i.root.enabled||i.want!==1)categories.push('hidden');
+            if(modal&&/^(v2-(hero|card-)|preview-(song-|mod-))/.test(i.key??''))categories.push('modal');
+            for(const type of categories){p.seen[type]++;if(i.target.live&&!i.target.disabled&&!i.target.blocked&&!physical?.disabled&&p.bad.length<40)
+              p.bad.push({type,key:i.key,screen:window.__screen,live:i.target.live,disabled:i.disabled,physicalDisabled:physical?.disabled,viewports:vs});}
+          }
+        };ml.menu.app.on('update',p.sample);
+      });
+      const aimPoint=point=>page.evaluate(point=>{
+        const ml=window.__ml,c=window.__xrDevice.controllers.right,R=ml.menu.context.camera.parent.getPosition();
+        const o=[R.x+c.position.x,R.y+c.position.y,R.z+c.position.z],d=point.map((v,n)=>v-o[n]),L=Math.hypot(...d),q=[d[1]/L,-d[0]/L,0,1-d[2]/L],N=Math.hypot(...q);
+        c.quaternion.set(...q.map(v=>v/N));
+      },point);
+      const drag=async(key,axis,direction)=>{
+        stage=`Quest3 real controller ${axis} drag ${key}`;await page.evaluate(aimController,key);
+        await page.waitForFunction(key=>[...window.__ml.kit.items].some(i=>i.alive&&!i.removing&&i.key===key&&i.target?.hover),key,{timeout:6000});
+        const path=await page.evaluate(({key,axis,direction})=>{
+          const i=[...window.__ml.kit.items].find(i=>i.alive&&!i.removing&&i.key===key),M=i.plate.getWorldTransform(),p=i.root.getPosition(),raw=i.scrollViewports??i.inputViewports,v=Array.isArray(raw)?raw[0]:raw;
+          if(!v)throw new Error(`Native drag viewport absent: ${key}`);
+          const offset=axis==='x'?0:4,span=(axis==='x'?v.w/i.w:v.h/i.h)*.55*direction;
+          return {start:[p.x,p.y,p.z],delta:[M.data[offset]*span,M.data[offset+1]*span,M.data[offset+2]*span]};
+        },{key,axis,direction});
+        const before=await readLayout();await control('right','trigger',1);
+        try{for(let n=1;n<=12;n++){await aimPoint(path.start.map((v,k)=>v+path.delta[k]*n/12));await page.waitForTimeout(35);}}
+        finally{await control('right','trigger',0);}await settle();const after=await captureLayout(`drag-${axis}-${direction}`);
+        ok(after.screen===before.screen,`real ${axis} drag scrolls without activating content`);return {before,after};
+      };
+      const signature=f=>JSON.stringify(f.items.filter(i=>/^(v2-(hero|card-)|preview-song-)/.test(i.key??'')).map(i=>[i.key,i.x,i.y,i.text]));
+      try{
+        await grip('left',0);await grip('right',0);let home=await captureLayout('home-start');
+        if(home.screen!=='home-v2'||home.panel!=='home')throw new Error('Layout continuation requires genuine final Home');
+        if(!available(home,'v2-carousel-next'))await press('v2-carousel-prev');
+        home=await readLayout();await press('v2-carousel-next');const next=await captureLayout('home-next');
+        ok(signature(home)!==signature(next),'native carousel Next changes actual settled Home paint/positions');
+        await press('v2-carousel-prev');const prev=await captureLayout('home-prev');
+        ok(signature(prev)!==signature(next),'native carousel Prev changes actual settled Home paint/positions');
+        const thumb=prev.items.find(i=>/^v2-card-/.test(i.key??'')&&available(prev,i.key));
+        if(!thumb)throw new Error(`No live thumbnail drag target: ${JSON.stringify(prev.items.filter(i=>i.target))}`);
+        const hd=await drag(thumb.key,'x',-1);ok(signature(hd.before)!==signature(hd.after),'real horizontal drag changes settled carousel/snap');
+        const snap=signature(hd.after);await page.waitForTimeout(400);ok(signature(await readLayout())===snap,'carousel remains naturally snapped without clock forcing');
+        await press('v2-hero');await page.waitForFunction(()=>window.__screen==='home-v2-preview',null,{timeout:10000});
+        const preview=await captureLayout('preview-open'),planes=['preview-modifiers','preview-workout','preview-playlist'].map(key=>preview.items.find(i=>i.key===key));
+        ok(planes.every(p=>p?.corners?.length===4&&Number.isFinite(p.width)),'actual left/center/right Preview world corners and physical widths collected');
+        ok(Boolean(planes[1])&&Math.abs(planes[1].yaw)<.5,`actual center-plane zero yaw relative to native frame: ${JSON.stringify(planes.map(p=>p&&({key:p.key,width:p.width,yaw:p.yaw,corners:p.corners})))}`);
+        console.log('GAP: no published hinge identity; raw plate world corners/orientations retained, inner-edge hinge not claimed.');
+        await press('preview-songs-down');const down=await captureLayout('preview-down');ok(signature(preview)!==signature(down),'native Preview Down changes actual song positions');
+        await press('preview-songs-up');const up=await captureLayout('preview-up');ok(signature(up)!==signature(down),'native Preview Up changes actual song positions');
+        let dragStart=up,song=dragStart.items.find(i=>/^preview-song-\d+$/.test(i.key??'')&&available(dragStart,i.key));
+        // At the true top, metadata leaves the first song partially masked and correctly disabled.
+        // Reveal a whole row with the real registered control; never activate a partial target.
+        if(!song){await press('preview-songs-down');dragStart=await captureLayout('preview-drag-start');song=dragStart.items.find(i=>/^preview-song-\d+$/.test(i.key??'')&&available(dragStart,i.key));}
+        if(song){const vd=await drag(song.key,'y',1);ok(signature(vd.before)!==signature(vd.after),'real vertical drag changes actual Preview song positions');}
+        else ok(false,'No live actual Preview song drag target after native Down; vertical drag remains unproved');
+        const beforeHover=await readLayout();if(!await page.evaluate(aimController,'preview-mod-seated'))throw new Error(`Seated native target absent; keys=${JSON.stringify(beforeHover.items.map(i=>i.key))}`);
+        await page.waitForFunction(()=>[...window.__ml.kit.items].some(i=>i.alive&&!i.removing&&i.key==='preview-mod-seated'&&i.target?.hover),null,{timeout:6000});
+        await page.waitForTimeout(650);const seated=await captureLayout('seated-hover'),fresh=seated.items.filter(i=>i.enabled&&!i.hidden&&i.text.join(' ')!==beforeHover.items.find(b=>b.id===i.id)?.text.join(' '));
+        ok(seated.items.some(i=>i.key==='preview-mod-seated'&&i.hover)&&fresh.some(i=>/seat/i.test(i.text.join(' '))&&i.text.join(' ').length>24),`native Seated hover paints useful description, not only label: ${JSON.stringify(fresh.map(i=>({key:i.key,text:i.text})))}`);
+        await press('v2-nav-home');
+        const footer=await readLayout(),catalog=['home','search','library','lobby','create','recordings','settings'];
+        const visible=footer.items.filter(i=>/^v2-nav-(home|search|library|lobby|create|recordings|settings|more)$/.test(i.key??'')&&i.enabled&&!i.hidden&&i.want===1&&i.target).sort((a,b)=>a.x-b.x).map(i=>i.key.slice(7));
+        // Derrick19:58 (confirmed C4): one overflow is direct; only2+ overflow use More.
+        // These are explicit policy variants, not a fallback to a stale/disabled target.
+        if(available(footer,'v2-nav-more')){
+          await press('v2-nav-more');const more=await captureLayout('more-open');
+          const destinations=more.items.filter(i=>/^v2-more-(home|search|library|lobby|create|recordings|settings)$/.test(i.key??'')&&available(more,i.key)).sort((a,b)=>a.y-b.y||a.x-b.x).map(i=>i.key);
+          ok(visible.at(-1)==='more'&&destinations.length>=2,'trailing native More is used only for2+ overflowing destinations');
+          ok(JSON.stringify([...visible.filter(id=>id!=='more'),...destinations.map(key=>key.slice(8))])===JSON.stringify(catalog),'visible footer plus overflow retain complete desktop order without duplicates');
+          if(!destinations.length)throw new Error(`More has no native destinations: ${JSON.stringify(more.items.filter(i=>i.target))}`);
+          for(const key of destinations){
+            if(!(await readLayout()).items.some(i=>i.key==='v2-more'&&!i.hidden&&i.enabled))await press('v2-nav-more');
+            await press(key);const f=await captureLayout(key),id=key.slice(8),route=['create','recordings'].includes(id)?`home-v2-${id}`:'home-v2';
+            ok(f.screen===route&&(route!=='home-v2'||f.panel===id),`native ${key} opens current ${route}/${id}`);await press('v2-nav-home');
+          }
+        }else{
+          ok(available(footer,'v2-nav-settings'),'single Settings overflow is shown directly, not alone behind More');
+          ok(JSON.stringify(visible)===JSON.stringify(catalog),'direct native footer retains complete desktop order');
+          await press('v2-nav-settings');const settings=await captureLayout('direct-settings');
+          ok(settings.screen==='home-v2'&&settings.panel==='settings','native direct Settings reaches current shared Settings');await press('v2-nav-home');
+          console.log('GAP: no genuine2+ overflow More state in this native profile; popup clearance/selection not proved here.');
+        }
+      }finally{
+        const g=await page.evaluate(()=>{const p=window.__xrLayoutGuards;p.active=false;window.__ml.menu.app.off('update',p.sample);return {frames:p.frames,aggregateBusyFrames:p.aggregateBusyFrames,seen:p.seen,bad:p.bad};});
+        writeFileSync(join(shotsOut,'xr-layout-guards.json'),JSON.stringify(g,null,2));
+        for(const[type,count]of Object.entries(g.seen)){if(count)ok(!g.bad.some(b=>b.type===type),`${type}: naturally observed logical/physical guards: ${JSON.stringify(g.bad.filter(b=>b.type===type))}`);else console.log(`GAP: no genuine ${type} precondition observed; not a pass.`);}
+        console.log(`GAP: busy guards require target-to-region/motion correlation; published readback exposes only aggregate busy (${g.aggregateBusyFrames} frames). Carousel-card local-busy requirement remains unresolved, not a pass.`);
+        console.log('GAP: mask paint/fade pixels and separate guarded negative-trigger trials are not proved by flag readback; no invented viewport or forced precondition.');
+      }
+    }
   } catch (error) {
     ok(false, `preshell XR regression stopped at ${stage}: ${error.message}`);
     await snapshot(`failure: ${stage}`); await shot('failure');
