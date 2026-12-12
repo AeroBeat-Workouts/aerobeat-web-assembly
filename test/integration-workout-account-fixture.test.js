@@ -209,7 +209,7 @@ test('Search cached-ready is explicit/map-bound and cannot select mandatory cold
     assert.equal(parse({ 'beatsaver-search': 'Linkin Park', 'beatsaver-map': 'a7', 'beatsaver-expect-error': true }, paid, mode).error, true);
     assert.throws(() => parse({ 'beatsaver-search': 'Linkin Park' }, paid, mode), /explicit C4-approved/);
   }
-  assert.throws(() => parse(ready, paid, 'unsupported'), /flat\/VR/);
+  assert.throws(() => parse(ready, paid, 'unsupported'), /--beatsaver-search requires cleared paid journey or exact cached5E guest VR Flow alone/);
   const row0 = { 'beatsaver-search': 'Linkin Park', 'beatsaver-search-only': true };
   assert.equal(parse(row0, paid, 'vr').ready, false);
   for (const values of [{ ...row0, 'beatsaver-map': '5e' }, { ...row0, 'beatsaver-expect-ready': true }, { ...row0, 'beatsaver-search-only': 'false' }]) assert.throws(() => parse(values, paid, 'vr'), /requires VR Search/);
