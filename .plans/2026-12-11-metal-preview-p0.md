@@ -49,7 +49,15 @@ Verification test: real live metadata/response plus service boundary, existing l
 Related files/components: song-audio-preview.js, api-content.js, catalog.js, integration-song-audio-preview.test.js.
 Remaining uncertainty: actual built browser decode/autoplay/physical audibility; no installed acceptance yet.
 
-## Source results and handoff
+## Delegated .33 API phase-toast follow-up
+
+Parent/9f explicitly handed off only api-content.js's `say("Preparing song on server…", 0)` at19:43. The existing actual ordinary guest cache-miss test records notifications and existing queued job progress. Requiring no extra phase toast reproduces the failure: notes contains exactly that phase string instead of []. Expected behavior is unchanged preparation/poll/import and progress, without a redundant athlete toast.
+
+Cause: this direct call publishes the same internal phase already represented by songProgress/Between. No prior corrective attempt; the old test explicitly expected the redundant notification. Minimal correction is delete only this call and assert notes=[], retaining queued progress and exact request/import assertions. Keep the public prepareApiSong argument plumbing stable rather than widen a single-call deletion into coupled caller changes. Existing real preview failures still need the c0f2993d athlete-safe error and current app per-preview error callback; no generic global error mute is requested. App stays9f; index staysa6. Actual built absence of redundant phase notifications remains Parent's affected-flow check.
+
+Applied exactly the direct-call deletion. Full API + media regression run passes111, fails0, skips1 opt-in live-network case; that live case already passed explicitly in the original105/105 run. The actual ordinary guest cache-miss case now records notes=[] while still observing queued progress, final chartKey, two package reads, one pick, one poll and one verified provider ZIP. Source syntax and scoped diff checks pass. Current app1057 still publishes per-preview `vertical.error` and the safe preview error notification; this lane did not edit it or request a global mute. All foreground checks ended, no background jobs.
+
+## Initial source results and handoff (c0f2993d)
 
 Implemented only song-audio-preview.js plus its focused existing test file and this diagnosis. No API adapter, exports, app, index, supplier pins or presented UI changed. Provider previews now use the exact returned URL without crossOrigin or Web Audio; Music updates native media.volume. Hosted packages retain anonymous CORS, source dB gain, bounded excerpts and gesture-time context resume. Switching route retires/unloads the previous owner and creates an uncaptured element. Error.message is athlete-facing; the original technical error remains only as cause.
 

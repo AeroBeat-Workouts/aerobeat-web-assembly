@@ -297,7 +297,8 @@ test('ordinary guest cache miss polls actual Location then acquires one verified
   const result = await prepareApiSong(api, map, { importPackages: null, onProgress: value => events.push(value), importConverted: async () => ({ collectionId: 'c', packageId: 'p' }) }, note => notes.push(note), 'daily');
   assert.equal(result.chartKey, 'final-key'); assert.equal(packageReads, 2); assert.equal(picks, 1); assert.equal(polls, 1);
   assert.equal(calls.filter(call => String(call.url) === sourceDownloadUrl).length, 1);
-  assert.deepEqual(notes, ['Preparing song on server…']); assert.ok(events.some(event => event.phase === 'job' && event.state === 'queued'));
+  assert.deepEqual(notes, [], 'normal preparation reports its existing progress without an extra athlete phase toast');
+  assert.ok(events.some(event => event.phase === 'job' && event.state === 'queued'));
 });
 
 for (const failure of ['denied', 'failed', 'missing-location', 'missing-identity', 'still-missing']) test(`ordinary server ${failure} never invokes local conversion`, async () => {

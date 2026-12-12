@@ -501,7 +501,6 @@ export async function prepareApiSong(api, map, ports, say, via = "playlist") {
   let built = initialBuild;
   await songCheckpoint(ports);
   if (!ports.readOnly && !built.ok && built.packageMissing === true && selector === null && !ports.resumeJob && beatsaver) {
-    say("Preparing song on server…", 0);
     chartKey = await resolveOrdinarySong(api, map, ports, via, initialPick || undefined);
     await songCheckpoint(ports);
     built = await build();
