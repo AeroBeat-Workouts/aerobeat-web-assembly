@@ -138,7 +138,7 @@ build_failed() { # notify once per key that the build itself broke
   local msg="[latest] $kind BUILD FAILED at $kind $src + UI $(short "$ui"). The page still shows the previous build ($(short "${lastok%% *}") + UI $(short "${lastok##* }")).
 Error: $err
 Log: $logf"
-  [ "$(cut -d' ' -f1 "$STATE/$kind.tested" 2>/dev/null)" != "$src" ] && send "$owner" "$msg"
+  send "$owner" "$msg"   # the page owner always hears about a broken build (once per commit pair)
   local testedui; testedui=$(cut -d' ' -f2 "$STATE/$kind.tested" 2>/dev/null || true)
   [ "$ui" != "$testedui" ] && send "$LEAD_UI" "$msg"   # UI differs from the latest tested build of this page
   send "$C4" "[latest] $kind build failed at $(short "$src")/UI $(short "$ui"): $(printf '%s' "$err" | head -1 | cut -c1-160)"
