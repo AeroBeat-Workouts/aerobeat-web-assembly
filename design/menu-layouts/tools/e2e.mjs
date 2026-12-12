@@ -2276,8 +2276,21 @@ if (xrPreshellOnly) {
         stage=`Quest3 controller ${key}`;const f=await readLayout();
         if(!available(f,key))throw new Error(`Native XR target unavailable ${key}; actual targets=${JSON.stringify(f.items.filter(i=>i.target))}`);
         if(!traced.has(key)){await traceCallback(key);traced.add(key);}
-        if(!await page.evaluate(aimController,key))throw new Error(`Native XR aim unavailable ${key}`);
-        await page.waitForFunction(key=>[...window.__ml.kit.items].some(i=>i.alive&&!i.removing&&i.key===key&&i.target?.hover),key,{timeout:6000});
+        await page.evaluate(()=>{window.__xrLayoutAimStop=window.__ml.menu.hands.onState(s=>{
+          window.__xrLayoutAimNative={input:s.input,wrists:s.wrists,ray:s.ray,
+            hover:s.hover?.map(t=>t?.name??null),rects:s.rects?.map(([t,r])=>({name:t.name,disabled:t.disabled,hovered:t.hovered,rect:r}))};
+        });});
+        try {
+          if(!await page.evaluate(aimController,key))throw new Error(`Native XR aim unavailable ${key}`);
+          await page.waitForFunction(key=>[...window.__ml.kit.items].some(i=>i.alive&&!i.removing&&i.key===key&&i.target?.hover),key,{timeout:6000});
+        } catch(error) {
+          const native=await page.evaluate(()=>({state:window.__xrLayoutAimNative,
+            targets:window.__ml.menu.hands.targets.map(t=>({name:t.name,hovered:t.hovered,disabled:t.disabled,enabled:t.entity?.enabled})),
+            controller:(()=>{const c=window.__xrDevice.controllers.right;return {position:[c.position.x,c.position.y,c.position.z],quaternion:[c.quaternion.x,c.quaternion.y,c.quaternion.z,c.quaternion.w]};})()}));
+          const failure={key,error:String(error),native,layout:await readLayout()};
+          writeFileSync(join(shotsOut,'xr-layout-aim-failure.json'),JSON.stringify(failure,null,2));
+          console.log('XR_LAYOUT_AIM_FAILURE',JSON.stringify(failure));throw error;
+        } finally {await page.evaluate(()=>{window.__xrLayoutAimStop?.();delete window.__xrLayoutAimStop;});}
         await control('right','trigger',1);try{await page.waitForTimeout(120);}finally{await control('right','trigger',0);}await settle();
       };
       // Observe real app updates. Never alter input guards, callbacks, route, clock or scroll state.

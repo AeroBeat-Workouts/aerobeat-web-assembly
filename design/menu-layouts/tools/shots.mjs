@@ -1441,12 +1441,12 @@ for (const xr of (flatOnly ? [false] : [false, true])) {
 }
 if (!only.length) writeFileSync(join(out, 'index.html'), `<!doctype html><meta charset="utf-8"><title>Menu layouts: screenshots</title>
 <style>body{font:14px system-ui;background:#eef4f8;color:#0B4566;margin:20px}figure{display:inline-block;margin:6px;vertical-align:top}img{width:480px;display:block;border:1px solid #9bb}h2{margin:18px 6px 4px}</style>
-<h1>Menu layouts mockup: ${homeV2Only ? 'Home v2 candidates' : nextReleaseOnly ? 'next-release candidates' : 'every screen'}, flat and VR (IWER Quest 3)</h1>
+<h1>Menu layouts mockup: ${homeV2Only ? 'Home v2 candidates' : nextReleaseOnly ? 'next-release candidates' : 'every screen'}, ${flatOnly ? 'flat only' : 'flat and VR (IWER Quest 3)'}</h1>
 <p>Next-release anchors use explicit mock fixture setup. Captures are design candidates, not native-input, service, entitlement, camera or stored-footage proof.</p>
-${rows.map(({ id, viewport }) => `<h2>${id}</h2><figure><img src="${id}-flat.jpg"><figcaption>flat ${viewport ? `${viewport.width}×${viewport.height}` : '1600×1000'}</figcaption></figure>${viewport ? '' : `<figure><img src="${id}-vr.jpg"><figcaption>VR (IWER Quest 3 browser mirror, 1280×800)</figcaption></figure>`}`).join('\n')}`);
+${rows.map(({ id, viewport }) => `<h2>${id}</h2><figure><img src="${id}-flat.jpg"><figcaption>flat ${viewport ? `${viewport.width}×${viewport.height}` : '1600×1000'}</figcaption></figure>${flatOnly || viewport ? '' : `<figure><img src="${id}-vr.jpg"><figcaption>VR (IWER Quest 3 browser mirror, 1280×800)</figcaption></figure>`}`).join('\n')}`);
 } finally {
   try { await activeContext?.close(); }
   finally { await browser.close(); server?.close(); }
 }
 if (errors.length) { console.log('ERRORS\n' + [...new Set(errors)].join('\n')); process.exit(1); }
-console.log(`${rows.length} states: ${rows.filter(r => !r.viewport).length} flat + VR, ${rows.filter(r => r.viewport).length} narrow flat-only; no page errors`);
+console.log(`${rows.length} states: ${rows.filter(r => !r.viewport).length} ${flatOnly ? 'flat-only' : 'flat + VR'}, ${rows.filter(r => r.viewport).length} narrow flat-only; no page errors`);

@@ -483,7 +483,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
   const calls = [];
   /**
    * Extra targets added by the host (for example a theme picker); see addTarget.
-   * @typedef {{name: string, hover: boolean, arm: number, live: boolean, blocked: boolean, input: 'pointer' | 'xr' | 'webcam'}} ExtraTarget
+   * @typedef {{name: string, hover: boolean, arm: number, live: boolean, blocked: boolean, disabled: boolean, input: 'pointer' | 'xr' | 'webcam'}} ExtraTarget
    *   input: origin of the latest hover or arm (arm is only ever non-zero for webcam wrists).
    */
   /** @type {ExtraTarget[]} */
@@ -1195,13 +1195,19 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
      * @param {import("playcanvas").Entity} entity Root entity of the visual.
      * @param {{onSelect?: (input: 'pointer' | 'xr' | 'webcam') => void}} [options]
      *   input: the origin, 'pointer' (mouse, pen, touch), 'xr' (VR controller or hand) or 'webcam'.
-     * @returns {Readonly<ExtraTarget>} Live state (hover, arm 0..1, live, blocked, input) for drawing.
+     * @returns {Readonly<Omit<ExtraTarget, "disabled">> & {disabled: boolean}} Live drawing state; disabled controls the actual native hit target.
      */
     addTarget(name, entity, { onSelect } = {}) {
       if (objs.some((o) => o.name === name) || extras.some((x) => x.name === name)) throw new TypeError(`menu target ${name} already exists`);
       /** @type {ExtraTarget} */
-      const x = { name, hover: false, arm: 0, live: false, blocked: false, input: /** @type {'pointer' | 'xr' | 'webcam'} */ ("pointer") };
-      hands.register(name, entity, {
+      const x = { name, hover: false, arm: 0, live: false, blocked: false, input: /** @type {'pointer' | 'xr' | 'webcam'} */ ("pointer"),
+        get disabled() { return Boolean(native.disabled); },
+        set disabled(value) {
+          native.disabled = Boolean(value);
+          if (native.disabled) { x.hover = false; x.arm = 0; }
+        }
+      };
+      const native = hands.register(name, entity, {
         onHover: (/** @type {boolean} */ on, /** @type {'pointer' | 'xr' | 'webcam'} */ input) => { x.hover = on; x.input = input; if (!on) x.blocked = false; },
         onArm: (/** @type {number} */ p, /** @type {'webcam'} */ input) => { x.arm = x.live && !x.blocked ? p : 0; x.input = input; },
         onSelect: (/** @type {'pointer' | 'xr' | 'webcam'} */ input) => {
