@@ -139,7 +139,8 @@ build_failed() { # notify once per key that the build itself broke
 Error: $err
 Log: $logf"
   [ "${lastok%% *}" != "$src" ] && send "$owner" "$msg"
-  [ -n "$lastok" ] && [ "${lastok##* }" != "$ui" ] && send "$LEAD_UI" "$msg"
+  local prevui; prevui=$(cat "$STATE/$kind.prevui" 2>/dev/null || true)
+  [ "$ui" != "$prevui" ] && send "$LEAD_UI" "$msg"   # UI moved since the last tested build of this page
   send "$C4" "[latest] $kind build failed at $(short "$src")/UI $(short "$ui"): $(printf '%s' "$err" | head -1 | cut -c1-160)"
 }
 
