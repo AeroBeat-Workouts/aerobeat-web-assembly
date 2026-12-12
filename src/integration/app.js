@@ -907,7 +907,6 @@ function pollCalibrationSetup() {
   calibrationUi.status = framed ? snapshot.status === "restored" ? "Your calibration is restored." : "Calibration complete." : "step back into frame";
   // Full-body framing is a menu prompt/check, never an added native all-legs
   // calibration/readiness rule and never a reason to overwrite saved geometry.
-  if (!framed && !setupRoute) say("step back into frame", 1000);
   calibrationUi.complete = hasSavedSetupCalibration(snapshot);
   // A new measurement still waits for the athlete's Continue gesture.
 }
@@ -1808,8 +1807,7 @@ function onGameEvent(event) {
   // content_changed (the imported song selected) refreshes too, and so does every return to the menu.
   if (detail?.type === "library_changed" || detail?.type === "import_changed" || detail?.type === "content_changed") refreshLibraryPlace();
   if (detail?.type === "session_changed" && state.mode === "game") syncFlatGameplay(detail.payload?.snapshot);
-  // The game's drawer is hidden, so its errors are shown in the page note.
-  if (detail?.type === "error" && state.mode === "game") say(String(detail.payload?.message ?? "The game reported an error"), 8000);
+  // Native diagnostics retain their error/event ownership; they are not athlete toasts.
   // Flat and VR both finish only on aerobeat-hosted-play-end. session_changed completes before
   // hosted teardown; advancing there would finish the same song twice and race the next attachment.
 }
@@ -1835,7 +1833,6 @@ function songEnded(run, end, s) {
   dispatchEvent(new CustomEvent("aerobeat-integration-song-end", { detail: { index: run.position, map: run.map.id, result, next: next?.id ?? null } }));
   if (!next) { backToMenu(); return; }
   run.position += 1; run.map = next;
-  say(`Next: ${next.songName} (${run.position + 1} of ${run.queue.length})`, 4000);
   void playSong(run);
 }
 

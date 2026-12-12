@@ -1,0 +1,144 @@
+// @ts-check
+// SOURCE ONLY: actual public kit + Pause, runtime projection helpers and Root
+// framing attachment. Real PlayCanvas scene transforms/projection; no GPU/pixels.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { EventEmitter } from 'node:events';
+import * as pc from 'playcanvas';
+import { createKit, bindMenuTheme } from '@aerobeat/web-ui/menu-kit';
+import * as aqua from '@aerobeat/theme-frutiger-aqua/primitives';
+import { menuDesignFrame } from '@aerobeat/web-contracts/menu-theme-contracts';
+import { AeroPlayCanvasRenderer, defaultGameplayCameraPose, normalizeGameplayCameraPose } from '@aerobeat/web-renderer';
+import { renderPausedV2 } from '../src/integration/gameplay-v2.js';
+import { attachSharedMenuFraming } from '../src/integration/home-kit.js';
+
+bindMenuTheme(aqua);
+const runtime = readFileSync(new URL('../src/menu/runtime.js', import.meta.url), 'utf8');
+const helpers = runtime.slice(runtime.indexOf('  /** @param {number} sx @param {number} sy */\n  const rayAt'), runtime.indexOf('  /**\n   * Where a menu target stands.'));
+const defaults = { xr: false, busy: false, disabled: false,
+  playlist: { id: 'playlist', name: 'Playlist', songs: [{ id: 'song', title: 'Song', artist: 'Artist' }] },
+  currentIndex: 0, volume: { music: 8, sfx: 8 }, canResume: true, canRestart: true, canNextSong: true, canRecalibrate: true, canEnd: true };
+const close = (actual, expected, message) => assert.ok(Math.abs(actual - expected) < .001, `${message}: ${actual} != ${expected}`);
+function fixture(t, width, height) {
+  globalThis.innerWidth = width; globalThis.innerHeight = height;
+  const context2d = new Proxy({ measureText: s => ({ width: String(s).length * 10 }),
+    createLinearGradient: () => ({ addColorStop() {} }), createRadialGradient: () => ({ addColorStop() {} }) },
+  { get: (o, key) => key in o ? o[key] : () => {} });
+  const oldDocument = globalThis.document, oldWindow = globalThis.window, oldPath = globalThis.Path2D;
+  globalThis.document = { createElement: () => ({ width: 1, height: 1, getContext: () => context2d }) };
+  globalThis.window = new EventTarget(); globalThis.Path2D = class {};
+  const root = new pc.Entity(), rig = new pc.Entity(), camera = new pc.Entity(); root.addChild(rig); rig.addChild(camera);
+  const eye = new pc.Vec3(0, 1.6, 0), rotation = new pc.Quat().setFromEulerAngles(-8, 0, 0);
+  rig.setPosition(eye);
+  camera.setPosition(eye); camera.setRotation(rotation);
+  const projection = new pc.Camera(); projection.fov = menuDesignFrame.fovDegrees;
+  projection.aspectRatio = width / height; projection.node = camera;
+  camera.camera = projection; projection.layers = [];
+  const DW = menuDesignFrame.width, DH = menuDesignFrame.height, TAN = Math.tan(menuDesignFrame.fovDegrees * Math.PI / 360);
+  const project = Function('pc', 'CAM_ROT', 'CAM_POS', 'DW', 'DH', 'TAN', 'eyeHeight', `${helpers}; return {worldAt, pxAt};`)(pc, rotation, eye, DW, DH, TAN, eye.y);
+  const mesh = () => ({ incRefCount() {}, decRefCount() {}, destroy() {} });
+  const app = new EventEmitter(); app.root = root;
+  const worldLayer = new pc.Layer({ name: 'World' }), layers = new pc.LayerComposition(); layers.push(worldLayer);
+  app.scene = { layers }; app.graphicsDevice = { canvas: { clientWidth: width, clientHeight: height } };
+  const sky = new pc.Entity('sky'); sky.render = { meshInstances: [{ material: { getParameter: () => null } }] }; root.addChild(sky);
+  const ctx = { ...project, pc, camera, cameraPosition: eye, cameraRotation: rotation, worldLayer, quad: mesh(), mesh, time: 0,
+    texture: () => ({ destroy() {} }), addRender(entity, _mesh, material) { entity.render = { meshInstances: [{ material, drawOrder: 0 }] }; } };
+  const menu = { app, context: ctx, xr: { active: false }, hands: { targets: [], tracking: false },
+    addTarget(name, entity) { const target = { name, entity, live: true, disabled: false }; this.hands.targets.push(target); return target; },
+    removeTarget(name) { this.hands.targets = this.hands.targets.filter(p => p.name !== name); } };
+  const kit = createKit(menu, pc), screen = renderPausedV2(kit, defaults, {});
+  const host = { active: true, route: 'paused', kit, screen };
+  const off = attachSharedMenuFraming(menu, host, () => false, () => {});
+  screen.reveal();
+  const tick = (afterLayout = () => {}) => { ctx.time += .1; app.emit('update', .1); afterLayout(); app.emit('postupdate'); };
+  for (let i = 0; i < 20; i++) tick();
+  t.after(() => {
+    off(); screen.remove(); kit.dispose();
+    globalThis.document = oldDocument; globalThis.window = oldWindow; globalThis.Path2D = oldPath;
+  });
+  return { menu, host, camera, projection, kit, screen, tick, off, project };
+}
+function projected(s, point) {
+  // Fresh real camera projection: the Node fixture has no renderer to invalidate
+  // the view cache when its entity moves. No replacement projection formula.
+  const view = new pc.Camera(); view.aspectRatioMode = pc.ASPECT_MANUAL;
+  view.aspectRatio = innerWidth / innerHeight; view.fov = s.projection.fov;
+  view.node = s.camera;
+  return view.worldToScreen(point, innerWidth, innerHeight);
+}
+function assertContained(s) {
+  const panel = s.screen.parts.find(p => p.name === 'pause-panel'); assert.ok(panel);
+  const layout = s.kit.layout, fitHeight = Math.max(layout.height, layout.width / (innerWidth / innerHeight));
+  const centre = projected(s, panel.root.getPosition());
+  close(centre.x, innerWidth / 2, 'Pause horizontally centered');
+  close(centre.y, innerHeight / 2 + (panel.y - 500) * innerHeight / fitHeight, 'Pause retains public safe-band vertical position');
+  // Include the native frame's 12px outset and front face, not just centers.
+  for (const part of s.screen.parts.filter(p => !p.hidden)) {
+    for (const x of [-part.w / 2 - 12, part.w / 2 + 12]) for (const y of [-part.h / 2 - 12, part.h / 2 + 12]) {
+      const corner = part.root.getWorldTransform().transformPoint(new pc.Vec3(x, y, 12));
+      const p = projected(s, corner);
+      assert.ok(p.x >= 0 && p.x <= innerWidth && p.y >= 0 && p.y <= innerHeight, `${part.name} contained: ${p}`);
+    }
+  }
+}
+for (const [width, height] of [[1600, 1000], [1920, 1080], [648, 1000], [390, 844]]) {
+  test(`actual Pause roots fit Flow and raised/rotated Boxing at ${width}x${height}`, t => {
+    const s = fixture(t, width, height);
+    for (const [name, position, angles, fov] of [
+      ['Flow', [0, 1.6, 0], [-8, 0, 0], 60],
+      ['Boxing', [.18, 2.5, .3], [-22, 17, 6], 48],
+      ['Boxing moved', [-.15, 2.7, -.2], [-12, -9, -4], 72],
+    ]) {
+      s.camera.setPosition(...position); s.camera.setEulerAngles(...angles); s.projection.fov = fov;
+      s.tick(); assertContained(s);
+      const bases = s.screen.parts.map(p => p.base.clone()), positions = s.screen.parts.map(p => p.root.getPosition().clone());
+      for (let i = 0; i < 5; i++) s.tick();
+      s.screen.parts.forEach((p, i) => { assert.ok(p.base.equals(bases[i]), `${name}: public base unchanged`); assert.ok(p.root.getPosition().equalsApprox(positions[i], 1e-6), `${name}: no cumulative drift`); });
+    }
+    // The old menu-basis panel is genuinely offscreen with this raised camera.
+    const panel = s.screen.parts.find(p => p.name === 'pause-panel');
+    s.camera.setPosition(0, 4, 0); s.camera.setEulerAngles(0, 0, 0); s.projection.fov = 48;
+    const before = projected(s, panel.base); assert.ok(before.y > height || before.y < 0, 'unfixed placement clips');
+    s.tick(); assertContained(s);
+    s.screen.update({ ...defaults, score: 1234 }); s.tick(); assertContained(s);
+  });
+}
+test('native hosted default Flow/Boxing poses and live viewport resize retain Pause containment', t => {
+  const s = fixture(t, 1600, 1000);
+  const native = readFileSync(new URL('../src/index.js', import.meta.url), 'utf8');
+  const declaration = native.slice(native.indexOf('const defaultBoxingCameraPose ='), native.indexOf('const VISUAL_TEST_CONTENT_OPTIONS'));
+  const boxing = Function('defaultGameplayCameraPose', 'normalizeGameplayCameraPose', `${declaration}; return defaultBoxingCameraPose;`)(defaultGameplayCameraPose, normalizeGameplayCameraPose);
+  const renderer = { hosted: { rig: s.camera.parent }, app: s.menu.app, cameraEntity: s.camera,
+    hostedWorldRoot: new pc.Entity(), gameplayCameraPoses: { flow: defaultGameplayCameraPose },
+    stopHostedFlat() {}, resetProductionCameraParallax() {}, describe() {} };
+  AeroPlayCanvasRenderer.prototype.startHostedFlat.call(renderer, { onFrame() {} });
+  const offFrame = renderer.hosted.flat.offUpdate;
+  for (const pose of [defaultGameplayCameraPose, boxing]) {
+    AeroPlayCanvasRenderer.prototype.applyHostedFlatPose.call(renderer, pose);
+    const before = s.camera.getWorldTransform().clone(), fov = s.projection.fov;
+    s.tick(); assertContained(s);
+    assert.ok(s.camera.getWorldTransform().equals(before), 'framing does not change native pose');
+    assert.equal(s.projection.fov, fov, 'framing does not change native FOV');
+  }
+  globalThis.innerWidth = 390; globalThis.innerHeight = 844;
+  s.screen.update(defaults); s.tick(); assertContained(s);
+  offFrame();
+});
+
+test('XR and other routes keep public placement; teardown relinquishes roots/listeners', t => {
+  const s = fixture(t, 1600, 1000), part = s.screen.parts[0];
+  s.camera.setPosition(.3, 2.5, .2); s.camera.setEulerAngles(-20, 15, 4); s.tick();
+  assert.ok(!part.root.getPosition().equalsApprox(part.base));
+  s.menu.xr.active = true;
+  let native;
+  s.tick(() => { native = s.screen.parts.map(p => p.root.getWorldTransform().clone()); });
+  s.screen.parts.forEach((p, i) => assert.ok(p.root.getWorldTransform().equals(native[i]), 'XR public placement is untouched'));
+  const pose = s.camera.getWorldTransform().clone(), fov = s.projection.fov;
+  s.tick(); assert.ok(s.camera.getWorldTransform().equals(pose)); assert.equal(s.projection.fov, fov);
+  s.menu.xr.active = false; s.host.route = 'playing'; s.tick();
+  assert.ok(part.root.getPosition().equalsApprox(part.base, 1e-6));
+  s.host.route = 'paused'; s.tick(); s.off();
+  assert.equal(s.menu.app.listenerCount('postupdate'), 0);
+  assert.ok(part.root.getPosition().equalsApprox(part.base, 1e-6));
+});

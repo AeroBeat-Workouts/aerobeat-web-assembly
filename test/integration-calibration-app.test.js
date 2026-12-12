@@ -488,3 +488,20 @@ test('absent Canvas2D never manufactures frame or readiness', () => {
   assert.equal(h.run('calibrationDisplayFrame({source:{},width:13,height:7,frameVersion:0})'), null);
   assert.equal(h.ui.displayFeed, undefined); assert.equal(h.ui.complete, false);
 });
+for (const route of ['home', 'setup-webcam']) test(`actual framing poll retains facts without a global step-back toast on ${route}`, async () => {
+  const h = host(); await save(h); h.profile.setInputMode('webcam');
+  h.vertical.route = route; h.ui.complete = true; h.ui.returning = true; h.ui.enteredInput = 'webcam';
+  h.ui.requestKey = h.run('calibrationConfigurationKey()');
+  h.game.snapshot = { source: 'webcam', status: 'restored', fresh: true, tracking: true,
+    calibrationId: 'restored-current-owner', measuredProfile: webcam };
+  h.game.framing.fullBodyVisible = false;
+  h.poll();
+  assert.equal(h.ui.framingOk, false); assert.equal(h.ui.status, 'step back into frame');
+  assert.equal(h.ui.complete, true); assert.deepEqual(h.profile.metrics(), envelope());
+  assert.equal(h.ui.native, h.game.snapshot); assert.deepEqual(h.notices, []);
+  h.game.framing = { fresh: false, fullBodyVisible: true }; h.poll();
+  assert.equal(h.ui.framingOk, false); assert.deepEqual(h.notices, []);
+  h.game.snapshot = { ...h.game.snapshot, fresh: false, tracking: false }; h.poll();
+  assert.equal(h.ui.native.tracking, false); assert.equal(h.ui.complete, true);
+  assert.deepEqual(h.notices, []); assert.equal(h.setupRequests().length, 0);
+});

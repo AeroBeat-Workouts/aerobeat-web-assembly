@@ -49,7 +49,10 @@ function startup(kits = bundledKits()) {
   assert.ok(kitDeclaration, 'app consumes the build define');
   const worldCalls = [];
   const noop = () => {};
-  const start = vm.runInNewContext(`${kitDeclaration}\n${app.slice(bindingBegin, bindingEnd)}\nswitcher.start`, {
+  const loadingBegin = app.indexOf('function placeholderContent() {');
+  const loadingEnd = app.indexOf('\n}', loadingBegin) + 2;
+  assert.ok(loadingBegin >= 0 && loadingEnd > loadingBegin, 'actual private stock boot input exists');
+  const start = vm.runInNewContext(`${kitDeclaration}\n${app.slice(loadingBegin, loadingEnd)}\n${app.slice(bindingBegin, bindingEnd)}\nswitcher.start`, {
     __AEROBEAT_THEME_KITS__: kits, game, registry: {}, layer: {}, pc: {}, content: {}, onPlay: noop, onItem: noop,
     createThemeSwitcher: options => options,
     async createMenu(options) {
