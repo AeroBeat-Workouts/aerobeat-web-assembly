@@ -34,7 +34,9 @@ export function previewScreenModel(view) {
     audioPreview: songAudioPreviewAvailable(map, paid) ? {
       playing: view.songAudioPreview?.songId === (map.id ?? map.mapId ?? map.collectionId) && view.songAudioPreview.playing === true,
       enabled: !view.loading && view.songAudioPreview?.pending !== true,
-    } : null,
+    } : (!map.provider || map.provider === 'beatsaver') && !map.removed
+      ? { playing: false, enabled: false, reason: 'Audio preview is unavailable right now.' }
+      : null,
   }));
   const friends = view.progress?.friends;
   const progress = !view.signedIn

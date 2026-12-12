@@ -1,0 +1,51 @@
+// @ts-check
+// Root facts only. Actual disabled-hover acceptance requires the public supplier.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { previewScreenModel } from '../src/integration/preview-screen-model.js';
+
+const provider = { id: 'beatsaver:63ea', provider: 'beatsaver', songName: 'Actual provider song',
+  versionHash: 'd18d33e15faab989cc67b7a1ce0b03950295764f',
+  previewUrl: 'https://cfcdn.beatsaver.com/d18d33e15faab989cc67b7a1ce0b03950295764f.mp3' };
+function song(map, patch = {}) {
+  const view = { playlist: { id: 'actual', maps: [map] }, modifiers: { oneHanded: null, speed: 1 },
+    difficulty: 'easy', mode: 'flow', lane: 'off', paid: true, signedIn: false, loading: false,
+    imageFor: () => null, ...patch };
+  return previewScreenModel(view).playlist.songs[0];
+}
+
+test('unavailable provider metadata keeps a disabled Preview with a generic reason', () => {
+  for (const map of [
+    { ...provider, previewUrl: null },
+    { ...provider, previewUrl: 'http://example.invalid/preview.mp3' },
+    { ...provider, versionHash: null },
+    { ...provider, provider: undefined, previewUrl: null },
+  ]) {
+    assert.deepEqual(song(map).audioPreview, { playing: false, enabled: false,
+      reason: 'Audio preview is unavailable right now.' });
+    assert.equal(song(map).playEnabled, true, 'preview metadata never disables the Workout song');
+    assert.equal(song(map).unavailableReason, null, 'do not turn this into a missing chart/song claim');
+  }
+});
+
+test('present metadata is not relabeled missing after a media/network failure or while pending', () => {
+  const preview = song(provider, { songAudioPreview: { songId: provider.id, playing: false,
+    pending: false }, error: "This preview couldn't play. Please try again." }).audioPreview;
+  assert.deepEqual(preview, { playing: false, enabled: true });
+  assert.deepEqual(song(provider, { songAudioPreview: { songId: provider.id, playing: true } }).audioPreview,
+    { playing: true, enabled: true });
+  assert.deepEqual(song(provider, { songAudioPreview: { pending: true } }).audioPreview,
+    { playing: false, enabled: false });
+  assert.deepEqual(song(provider, { loading: true }).audioPreview, { playing: false, enabled: false });
+});
+
+test('copyright removal, unsupported sources and upload entitlement keep their existing behavior', () => {
+  const removed = song({ ...provider, removed: true });
+  assert.equal(removed.audioPreview, null);
+  assert.equal(removed.playEnabled, false);
+  assert.equal(removed.unavailableReason, 'Removed after a copyright notice');
+  assert.equal(song({ ...provider, provider: 'unsupported' }).audioPreview, null);
+  const upload = { id: 'upload:actual', provider: 'upload', mapId: 'actual' };
+  assert.equal(song(upload, { paid: false }).audioPreview, null);
+  assert.deepEqual(song(upload).audioPreview, { playing: false, enabled: true });
+});

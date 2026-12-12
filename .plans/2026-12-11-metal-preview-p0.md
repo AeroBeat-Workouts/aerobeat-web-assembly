@@ -4,7 +4,7 @@ Parent: .plans/2026-12-11-shared-screens-release-candidate.md. Bead aerobeat-web
 
 ## Exact observed failure
 
-Derrick reports PlaylistPreview→first song→Preview errors/toasts on actual public latest Root4452985/UI8f, built23:59:49Z. This lane has no browser playback trace or exact toast text yet; do not attribute private331/UI8b results to that public build.
+C4 relayed Derrick's19:02 report: PlaylistPreview→first song→Preview errors/toasts. The human tab's exact runtime/footer was not captured. Root4452985/UI8f built23:59:49Z was the then-reported public retest target, not verified identity for that human observation. This lane has no human browser playback trace or exact toast text; do not attribute private331/UI8b results to the public target either.
 
 At00:23Z, actual GET /v1/playlists/daily returns200, Heavy Metal Friday, daily-2026-12-11; first record is beatsaver:63ea, Sabaton - Primo Victoria. Public BeatSaver GET /maps/id/63ea returns200 with Published hash d18d33e15faab989cc67b7a1ce0b03950295764f and previewURL https://cfcdn.beatsaver.com/d18d33e15faab989cc67b7a1ce0b03950295764f.mp3. The exact URL returns206 for a256-byte range and200/162703 bytes for a full GET, audio/mpeg, valid MPEG header. Both responses have NO Access-Control-Allow-Origin. No audio was persisted.
 
@@ -76,3 +76,9 @@ Before product edit: the opt-in actual Daily/catalog/published-MP3 regression fa
 No managed/background jobs or new workers were started. All foreground checks ended. No browser, hardware, config import/archive, build, SDK pins, proxy or alternate audio source used. Network responses were inspected in memory only, not stored.
 
 Parent next: normal combined candidate build, actual Heavy Metal Friday first song Preview Play→acknowledged Stop→Stop (plus Close/song/Workout stopping and live Music control), movie and fresh review. Verify no browser CORS/media errors. Video/playing state is not physical listening proof. .12.1 remains in_progress; no source-only DONE.
+
+## Unavailable metadata display — Parent .12.2
+
+The Root model previously emitted `audioPreview:null` when provider metadata was unavailable, so the public control disappeared. Parent keeps the control disabled with a generic “Audio preview is unavailable right now.” reason for nonremoved BeatSaver/implicit-provider records. Available previews, transient media/network failures, busy state, copyright removal, unsupported providers and upload entitlement keep their existing behavior. This does not claim a missing file or turn a failed media request into missing metadata.
+
+UI92 confirmed the current8f public contract accepts only playing/enabled and is adding optional `PreviewAudio.reason` with disabled-hover support to its next coherent supplier. The Root addition is compatible display data, not a copied presenter. Source regressions cover the conditional and unchanged cases. Actual hover text/no-callback acceptance waits for that published supplier, a real affected build and the existing fresh review/video gate. No extra popup or warning is added.
