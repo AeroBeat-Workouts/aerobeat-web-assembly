@@ -19,7 +19,8 @@ Add `?view=vr-desktop` (or `?vr=emulate`) to either URL, or tap "2D VR emulator"
 runs its real WebXR code inside an emulated Quest 3, so layout, curvature and scale match the headset. The
 emulator is Meta's IWER (Immersive Web Emulation Runtime) plus its DevUI control overlay.
 
-- Enter VR the way a headset user would: pick VR on the first screen, then Enter VR (and calibrate).
+- Enter VR the way a headset user would. Mock: pick VR, Next, then Enter VR. Game: pick VR (it goes straight
+  into VR calibration).
 - Drag with the left or right mouse button to look around.
 - The right controller's laser follows the cursor. A plain click pulls its trigger.
 - "Emulator controls" (top right) shows the controller panels and handles. The small icon toolbar at the top
@@ -51,6 +52,9 @@ On a real headset, open the URL without the query.
 - Force a cycle: `scripts/latest/watch.sh deploy-once game|mock`, `scripts/latest/watch.sh test-once game|mock`.
 
 ## Rules the notifications follow
+
+- Tests always run against the newest deploy. A deploy replaced before its test run started is skipped, not
+  tested later; the label shows "tests running or pending" until the newest build's run finishes.
 
 - A test counts as failed only if it also fails on an immediate retry.
 - Messages go out only when a test changes state (pass→fail, fail→pass, or a first-ever failure). There is one

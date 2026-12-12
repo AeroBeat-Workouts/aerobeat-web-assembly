@@ -16,7 +16,8 @@ instead of finding out at a release candidate.
 | https://www.aerobeat-workouts.com/review/latest-game/integration.html | `aerobeat-web-assembly` branch `menu-integration` + `aerobeat-web-ui` `main` (replaces the branch's frozen UI pin in a throwaway clone only) | `npx vite build --config vite.integration.config.js` (owner tooling) |
 | https://www.aerobeat-workouts.com/review/latest-ui/ | `aerobeat-web-assembly` branch `menu-layouts` + `aerobeat-web-ui` `main` | `AEROBEAT_WEB_UI_ROOT=… node design/menu-layouts/build.mjs` (owner tooling) |
 
-Each page shows a small bottom-left label: `latest, untested — <commits> · built <time>`. `latest.json` beside
+Each page shows a small bottom-left label with the commits, the build time (Eastern) and the last e2e
+result (or "tests running or pending"). `latest.json` beside
 each entry records the exact commits.
 
 1. **Deploy loop** (`scripts/latest/watch.sh deploy-loop`, on pico). Every 60 s it reads the three branch heads.
@@ -83,3 +84,6 @@ each entry records the exact commits.
   at 18:05 once 813's 5630767d made the shared Home unconditional. New pipeline guard
   `scripts/latest/checks/mock-home-guard.mjs` runs on every latest-ui deploy.
 - 18:00 Fixed RC re-test loop (per-kind marker overwrote rc.tested).
+- 18:43 Review round 2 fixes: pending label, build-failure message carries the compiler error and goes only to
+  the owner of the repo that changed; faux VR no longer auto-clicks (enters via the page's own VR path).
+- 19:05 Review round 3: messages trimmed to stable test names; label moves above emulator panels; docs.
