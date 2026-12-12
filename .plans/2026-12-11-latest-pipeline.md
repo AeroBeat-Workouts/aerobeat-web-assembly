@@ -87,3 +87,8 @@ each entry records the exact commits.
 - 18:43 Review round 2 fixes: pending label, build-failure message carries the compiler error and goes only to
   the owner of the repo that changed; faux VR no longer auto-clicks (enters via the page's own VR path).
 - 19:05 Review round 3: messages trimmed to stable test names; label moves above emulator panels; docs.
+- 19:05–21:13 Review rounds 3–6 fixes: stable short test names; label clears emulator panels (measured, only in XR);
+  same-commit redeploy keeps the test result; UI Lead routing vs the latest tested build (e2e and build breaks);
+  one timestamp for label and latest.json; deploy hold file for Lead captures.
+- Shared Spark-D lock lending: `pause-until` (tests) and `hold-deploys-until` (pages) files; used for 813/f68
+  windows 15:13–22:00. 21:50–22:15 pause for the Pico update (timers aerobeat-latest-pause2200/-resume2215).
