@@ -104,7 +104,7 @@ toggle.style.cssText = 'position:fixed;top:8px;right:8px;z-index:2147483646;disp
 const applyControls = () => {
   devui.devUIContainer.classList.toggle('abx-min', !showControls);
   toggle.textContent = showControls ? 'Hide emulator controls' : 'Emulator controls';
-  const label = document.getElementById('aerobeat-latest-banner'); if (label) label.style.bottom = showControls ? `${Math.max(8, innerHeight - (Math.min(...[...devui.devUIContainer.shadowRoot.querySelectorAll('[style*="bottom: 8px"]')].map((e) => e.getBoundingClientRect().top).filter((t) => t > 0), innerHeight - 340)) + 8)}px` : '8px';
+  const label = document.getElementById('aerobeat-latest-banner'); if (label) label.style.bottom = showControls && device.activeSession ? `${Math.max(8, innerHeight - (Math.min(...[...devui.devUIContainer.shadowRoot.querySelectorAll('[style*="bottom: 8px"]')].map((e) => e.getBoundingClientRect().top).filter((t) => t > 0), innerHeight - 340)) + 8)}px` : '8px';
 };
 toggle.onclick = () => { showControls = !showControls; applyControls(); };
 applyControls();
