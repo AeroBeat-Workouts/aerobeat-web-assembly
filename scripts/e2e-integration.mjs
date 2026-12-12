@@ -3724,7 +3724,7 @@ async function round5FirstVertical(J) {
             const canvas = x.menu.app.graphicsDevice.canvas;
             const trusted = event?.isTrusted === true, nativeCanvas = Boolean(event?.composedPath().includes(canvas));
             const part = p ? { id: p.id, live: p.target?.live, blocked: p.target?.blocked,
-              show: p.show, want: p.want, hidden: p.hidden, disabled: p.disabled, removing: p.removing } : null;
+              show: p.show, want: p.want, hidden: Boolean(p.hidden), disabled: p.disabled, removing: p.removing } : null;
             events.push({ kind, ms: Math.round(entry.ms), frame: frames, route: entry.route, trusted, nativeCanvas,
               consumed: state?.consumed ?? null, part });
             if (events.length > 500) events.shift();
@@ -3830,7 +3830,7 @@ async function round5FirstVertical(J) {
           xrVisibility: x.menu.app.xr?.session?.visibilityState ?? null,
           contextLost: x.menu.app.graphicsDevice.gl?.isContextLost?.() ?? null,
           part: p ? { id: p.id, live: p.target?.live, blocked: p.target?.blocked, hovered: p.target?.hovered,
-            show: p.show, want: p.want, hidden: p.hidden, disabled: p.disabled, removing: p.removing, flash: p.flash } : null };
+            show: p.show, want: p.want, hidden: Boolean(p.hidden), disabled: p.disabled, removing: p.removing, flash: p.flash } : null };
         observation.state = state; // Latest native-only state for release readiness, even after the history cap.
         if (previousRayPressed === true && s.ray?.pressed === false) observation.record('native-ray-release', s);
         const key = JSON.stringify(state), now = performance.now();
@@ -4176,7 +4176,19 @@ async function round5FirstVertical(J) {
     }
     // Smoke selects an existing public recommendation through its genuine Home card.
     // No queue, package, entitlement or fixture is injected; network/provider errors stay failures.
-    await select(vrSmoke && flag('daily-p0') !== true && flag('aqua-track-p0') !== true ? 'foryou-recommended' : 'daily'); must(`${J.j} native card opens preview, never starts a run`, await route('preview') && (await probe('preview-open')).mode === 'menu');
+    const recommendation = vrSmoke && flag('daily-p0') !== true && flag('aqua-track-p0') !== true;
+    let homeTarget = 'foryou-recommended';
+    if (!recommendation) {
+      // Same actual-API identity lookup as the Daily journey; common Home has no legacy daily ring.
+      const dailyTarget = await ev(() => {
+        const x = window.__integration, id = x.content.playlistOfTheDay.id;
+        const p = [...x.round5.kit.items].find(p => p.alive && !p.removing && !p.hidden && p.playlist?.id === id);
+        return p ? { key: p.key, id: p.id, playlist: p.playlist.id, disabled: p.disabled } : null;
+      });
+      must(`${J.j} actual shared Home native tile matches exact API daily`, Boolean(dailyTarget?.key) && !dailyTarget.disabled, JSON.stringify(dailyTarget));
+      homeTarget = dailyTarget.key;
+    }
+    await select(homeTarget); must(`${J.j} native card opens preview, never starts a run`, await route('preview') && (await probe('preview-open')).mode === 'menu');
     await select((vrSmoke ? 'preview-mode-' : 'mode-') + round5PlayMode);
     // Public Preview paints selection from host view.mode, not the legacy part.accent field.
     // Still select through the real ray and require the exact native gameplay ruleset.

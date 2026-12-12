@@ -311,6 +311,82 @@ function resumeObserver(input = 'mouse') {
     emit(value) { snapshot = value; for (const listener of listeners) listener(value); },
   };
 }
+const dailySelectionStart = driver.indexOf('    const recommendation = vrSmoke');
+const dailySelectionEnd = driver.indexOf('\n    await select((vrSmoke', dailySelectionStart);
+function selectCurrentDaily(parts, flags = {}) {
+  const calls = [], checks = [];
+  const realm = { vrSmoke: false, flag: key => flags[key], J: { j: 'first-vertical' },
+    window: { __integration: { content: { playlistOfTheDay: { id: 'daily-2026-12-11' } }, round5: { kit: { items: parts } } } },
+    ev: fn => fn(), select: async key => calls.push(key), route: async () => true, probe: async () => ({ mode: 'menu' }),
+    must(label, result) { checks.push(label); assert.ok(result, label); } };
+  return vm.runInNewContext(`(async () => { ${driver.slice(dailySelectionStart, dailySelectionEnd)} })()`, realm).then(() => calls);
+}
+test('actual first-vertical selects live public tile for exact API Daily, never the legacy key or recommendation', async () => {
+  const parts = [
+    { key: 'daily', alive: true, playlist: { id: 'wrong-playlist' } },
+    { key: 'old-hero', alive: true, removing: true, playlist: { id: 'daily-2026-12-11' } },
+    { key: 'v2-hero', alive: true, disabled: false, playlist: { id: 'daily-2026-12-11' } },
+  ];
+  assert.deepEqual(await selectCurrentDaily(parts), ['v2-hero']);
+});
+for (const [label, overrides] of Object.entries({ absent: { alive: false }, hidden: { hidden: true },
+  retiring: { removing: true }, disabled: { disabled: true }, 'wrong API identity': { playlist: { id: 'daily-yesterday' } } })) {
+  test(`actual first-vertical rejects ${label} Daily tile rather than selecting a fallback`, async () => {
+    await assert.rejects(selectCurrentDaily([{ key: 'v2-hero', alive: true, disabled: false, playlist: { id: 'daily-2026-12-11' }, ...overrides }]), /exact API daily/);
+  });
+}
+
+// Source-boundary dispatcher regression for Ea's optional-hidden failure. Executes
+// the actual native click handler + actual driver observer, not fabricated input rows.
+const handsSource = readFileSync(new URL('../src/menu/hands.js', import.meta.url), 'utf8');
+const clickStart = handsSource.indexOf('  const onClick = (e) => {');
+const clickEnd = handsSource.indexOf("  canvas.addEventListener('pointermove'", clickStart);
+assert.ok(clickStart >= 0 && clickEnd > clickStart);
+function dispatchCamera(mutate = () => {}) {
+  const f = resumeObserver(), canvas = {}, mark = { ...checkpoint };
+  Object.assign(f.part, { id: mark.id, key: 'camera-continue', alive: true });
+  delete f.part.hidden; // Actual Ea native JSON omits this optional runtime property.
+  f.x.round5.route = 'setup-webcam'; f.x.menu.app.graphicsDevice.canvas = canvas;
+  f.observation.attempt = { id: mark.id, startedAt: mark.startedAt, consumed: false };
+  const target = { name: mark.id, disabled: false, onSelect() {
+    f.x.round5.route = 'home'; f.part.removing = true; f.part.want = 0; f.part.flash = 1;
+  } };
+  f.x.menu.hands.targets.push(target);
+  const event = { isTrusted: true, currentTarget: canvas, composedPath: () => [canvas] };
+  const state = { rects: [], consumed: null };
+  const options = { emit: true };
+  mutate({ f, mark, target, event, options });
+  f.setMs(16540); f.native({ tracked: true });
+  f.setMs(16541); f.observation.record('click', null, event);
+  const onClick = vm.runInNewContext(`${handsSource.slice(clickStart, clickEnd)}\nonClick`, {
+    pointerFromEvent: e => e, best: hits => hits[0], overlapped: () => [target], state,
+    cancelArming() {}, emit() { if (options.emit) { f.setMs(16629); f.native({ tracked: true, consumed: state.consumed }); } },
+  });
+  onClick(event); event.currentTarget = null;
+  return { ...f, mark, accepted: witnessedCameraContinue(mark, f.x.round5.route, f.observation.events) };
+}
+test('actual native click dispatcher and observer accept optional-hidden Continue with exact-generation receipt', () => {
+  const f = dispatchCamera();
+  assert.equal(f.accepted, true);
+  assert.equal(f.observation.attempt.consumed, true);
+  assert.equal(f.observation.events.find(e => e.kind === 'click').part.hidden, false);
+  assert.equal(f.observation.events.find(e => e.consumed === checkpoint.id).input, 'click');
+  f.observation.dispose();
+});
+for (const [label, mutate] of Object.entries({
+  hidden: ({ f }) => { f.part.hidden = true; },
+  disabled: ({ f }) => { f.part.disabled = true; },
+  blocked: ({ f }) => { f.part.target.blocked = true; },
+  untrusted: ({ event }) => { event.isTrusted = false; },
+  'foreign canvas': ({ event }) => { event.composedPath = () => []; },
+  'wrong consumed generation': ({ target }) => { target.name = 'camera-continue#old'; },
+  'wrong clicked generation': ({ f }) => { f.observation.attempt.id = 'camera-continue#old'; },
+  'no native emission': ({ options }) => { options.emit = false; },
+  'Home without native consumption': ({ target, options, f }) => { options.emit = false; target.onSelect = () => { f.x.round5.route = 'home'; }; },
+})) test(`actual click dispatcher observer rejects ${label}`, () => {
+  const f = dispatchCamera(mutate); assert.equal(f.accepted, false); f.observation.dispose();
+});
+
 const nativeThree = () => ({ session: { state: 'countdown', timestampMs: 1234 }, countdown: { state: 'three', value: 3 } });
 for (const input of ['mouse', 'ray']) test(`native Resume subscription retains fresh three after exact ${input} consumption beyond500 history`, () => {
   const f = resumeObserver(input);
