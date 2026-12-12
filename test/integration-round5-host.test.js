@@ -741,7 +741,11 @@ test('real Host song-center Play/Stop publishes media acknowledgement without ch
   t.after(()=>c.vertical.songAudioPreview?.dispose());
   f.part(`preview-song-${map.id}`).onSelect(f.part(`preview-song-${map.id}`),{source:'native'});
   const actual=f.part('preview-song-preview');actual.onSelect(actual,{source:'native'});
-  assert.equal(c.vertical.songAudioPreview.snapshot().playing,false);assert.equal(actual.disabled,true);assert.equal(c.vertical.previewPreparation,null);
+  assert.equal(c.vertical.songAudioPreview.snapshot().playing,false);
+  assert.equal(actual.disabled,false,'known pending/unavailable audio retains native hover');assert.equal(actual.selectionDisabled,true);
+  const pendingOwner=c.vertical.songAudioPreview.snapshot();actual.onSelect(actual,{source:'native'});
+  assert.deepEqual(c.vertical.songAudioPreview.snapshot(),pendingOwner,'hoverable pending Preview cannot start a second action');
+  assert.equal(c.vertical.previewPreparation,null);
   release(source);await new Promise(resolve=>setImmediate(resolve));
   assert.equal(c.vertical.songAudioPreview.snapshot().playing,true);assert.equal(f.part('preview-song-preview'),actual);assert.equal(actual.disabled,false);
   assert.equal(vm.runInContext('primaryView().model.playlist.songs[0].audioPreview.playing',c),true);

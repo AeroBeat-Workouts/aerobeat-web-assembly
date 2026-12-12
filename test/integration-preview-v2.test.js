@@ -34,7 +34,9 @@ test('actual public song-center target forwards native arguments and requests in
   f.press('preview-song-one');const part=f.press('preview-song-preview');
   assert.deepEqual(audio.at(-1),['one',true,part,{source:'native'}]);
   f.press('preview-song-preview');assert.equal(audio.at(-1)[1],true,'unacknowledged intent does not flip artwork/state');
-  audioState(f,{playing:false,enabled:false});assert.equal(f.find('preview-song-preview'),part);assert.equal(part.disabled,true);
+  audioState(f,{playing:false,enabled:false});assert.equal(f.find('preview-song-preview'),part);
+   assert.equal(part.disabled,false,'known unavailable retains native hover');assert.equal(part.selectionDisabled,true);
+   const blockedCalls=audio.length;f.press('preview-song-preview');assert.equal(audio.length,blockedCalls,'hoverable does not mean selectable');
   audioState(f,{playing:true,enabled:true});assert.equal(f.find('preview-song-preview'),part,'media state updates preserve native owner');
   f.press('preview-song-preview');assert.equal(audio.at(-1)[1],false);
   const before=audio.length;f.press('preview-song-play');f.press('preview-song-skip');assert.equal(audio.length,before,'queue inclusion controls never become audio');assert.equal(queue.length,2);
@@ -69,7 +71,10 @@ test('normal public layout replacement retires the clicked Play part without imp
 test('public audio widget disables unknown state and unavailable capability, and omits null capability',t=>{
   const audio=[],f=fixture(t,{songs:[{...songRecord('one'),audioPreview:{enabled:true}}],actions:{previewActions:{setSongPreview:(...args)=>audio.push(args)}}});
   f.press('preview-song-one');assert.equal(f.find('preview-song-preview').disabled,true);f.press('preview-song-preview');assert.equal(audio.length,0);
-  audioState(f,{playing:false,enabled:false});assert.equal(f.find('preview-song-preview').disabled,true);
+  audioState(f,{playing:false,enabled:false,reason:'Audio preview is unavailable right now.'});
+   const part=f.find('preview-song-preview');assert.equal(part.disabled,false,'disabled audio can expose its native hover reason');
+   assert.equal(part.selectionDisabled,true);assert.equal(part.greyed,true);
+   f.press('preview-song-preview');assert.equal(audio.length,0,'registered action remains rejected');
   audioState(f,null);assert.equal(f.find('preview-song-preview'),undefined);
 });
 test('missing audio callback keeps existing public control disabled',t=>{
