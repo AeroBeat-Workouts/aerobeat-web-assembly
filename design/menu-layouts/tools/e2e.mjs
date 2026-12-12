@@ -94,7 +94,11 @@ const browser = process.env.BROWSER_WS
   ? await pw.chromium.connect(process.env.BROWSER_WS)
   // Chromium's fake camera (a moving test pattern) lets the framing step bind a real MediaStream.
   : await pw.chromium.launch({ args: [...GPU_ARGS, '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
-const context = await browser.newContext({ viewport: { width: 1600, height: 1000 } });
+// Opt-in actual browser video for the approved desktop/faux-VR input review.
+// The existing wrapper collects OUT; no stitched screenshots or simulated motion.
+const recordedVideoDir = process.env.RECORD_VIDEO === '1' ? join(process.env.OUT ?? process.env.SHOTS_OUT ?? '/tmp', 'video') : null;
+const context = await browser.newContext({ viewport: { width: 1600, height: 1000 },
+  ...(recordedVideoDir ? { recordVideo: { dir: recordedVideoDir, size: { width: 1600, height: 1000 } } } : {}) });
 const errors = [];
 let pass = 0, fail = 0;
 try {
