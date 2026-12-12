@@ -190,7 +190,7 @@ function playingModel(view, actions) {
     position: songPosition(view), time: songTime(view), next: at === null ? null : next ? (copy(next.title) ? `Next: ${next.title}` : null) : 'Last song',
     artwork: song?.coverImage ?? null, progress: progress(view),
     difficulty: level === null ? null : { label: 'Level', dots: Array.from({ length: 5 }, (_, i) => i < level) },
-    scoreLabel: 'SCORE', score: score(view.score), comboLabel: 'Combo', combo: known(view.combo) ? `×${view.combo}` : null,
+    scoreLabel: 'SCORE', score: score(view.score), comboLabel: 'Combo', combo: known(view.combo) ? `×${view.combo}` : null, multiplier: copy(view.multiplier),
     feedback: feedback(view),
     // Retain the prior host HUD's actual glance appearance, not supplier policy.
     glance: view.glance ?? { panelOpacity: .55, pauseOpacity: .6 },

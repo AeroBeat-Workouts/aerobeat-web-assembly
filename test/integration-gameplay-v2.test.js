@@ -291,6 +291,17 @@ test('Between incoming index and ready countdown are display-only actual facts',
   } finally { f.cleanup(); }
 });
 
+test('Playing model passes the nullable native multiplier unchanged, separately from combo count', () => {
+  const source = readFileSync(new URL('../src/integration/gameplay-v2.js', import.meta.url), 'utf8');
+  const playingModel = Function(`${source.replace(/^import .*;$/gm, '').replace(/^export /gm, '')}\nreturn playingModel;`)();
+  for (const multiplier of ['x1', 'x2', 'x4', 'x8', null, undefined]) {
+    const model = playingModel({ ...base(), combo: 17, multiplier }, {});
+    assert.equal(model.multiplier, multiplier ?? null);
+    assert.equal(model.combo, '×17', 'existing combo-count formatting is unchanged');
+  }
+  assert.equal(playingModel({ ...base(), combo: 8 }, {}).multiplier, null, 'never infer a multiplier from adapter combo');
+});
+
 test('Playing public HUD keeps shared score plane, host zero/combo and native signs out of this adapter', () => {
   const f = fixture(renderPlayingV2, { score: 0, combo: 0, level: 0, canPause: true, sign: { kind: 'turn', label: 'Turn left' } });
   try {

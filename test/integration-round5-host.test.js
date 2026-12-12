@@ -1076,14 +1076,14 @@ for (const xr of [false, true]) test(`${xr ? 'XR' : 'flat'} external Pause reads
 
 for (const xr of [false, true]) test(`${xr ? 'XR' : 'flat'} actual Playing binds lightweight native HUD values and clears unknown feedback without full frame snapshots`, () => {
   const f = fixture(), c = f.context;
-  let hud = Object.freeze({ score: 8765, combo: 12, sign: Object.freeze({ kind: 'left', label: 'TURN LEFT', direction: 'left' }),
+  let hud = Object.freeze({ score: 8765, combo: 12, multiplier: 'x8', sign: Object.freeze({ kind: 'left', label: 'TURN LEFT', direction: 'left' }),
     level: 3, positionSec: 8.25, durationSec: 91, feedback: Object.freeze({ label: 'Good', ageSec: 0.23 }) });
   let reads = 0;
   c.game.getHostedGameplayHudSnapshot = () => { reads++; return hud; };
   c.game.getSnapshot = () => { throw new Error('Playing must never read the full game snapshot'); };
   runFixture(f, xr);
   const screen = gameplayScreen(f, 'playing');
-  for (const key of ['score', 'combo', 'sign', 'level', 'positionSec', 'durationSec', 'feedback']) assert.deepEqual(c.flatUi.view[key], hud[key], key);
+  for (const key of ['score', 'combo', 'multiplier', 'sign', 'level', 'positionSec', 'durationSec', 'feedback']) assert.deepEqual(c.flatUi.view[key], hud[key], key);
   assert.equal(c.game.hostedXrHudVisible, false);
   const mountReads = reads, updateCount = f.menu.updates.size;
   for (let i = 0; i < 20; i++) f.menu.tick();
@@ -1092,18 +1092,21 @@ for (const xr of [false, true]) test(`${xr ? 'XR' : 'flat'} actual Playing binds
   assert.equal(c.game.hostedXrHudVisible, false, 'XR ticks never restore the native HUD over common Playing');
   assert.equal(reads, mountReads + 20, 'existing tick reads the lightweight HUD once per frame');
   assert.equal(f.menu.updates.size, updateCount, 'no additional listener or render loop');
-  hud = { ...hud, score: 9000, positionSec: 9.75, feedback: { label: 'Good', ageSec: 0.51 } };
+  hud = { ...hud, score: 9000, multiplier: 'x2', positionSec: 9.75, feedback: { label: 'Good', ageSec: 0.51 } };
   f.menu.tick();
   assert.equal(screen.view, c.flatUi.view); assert.equal(screen.view.score, 9000); assert.equal(screen.view.positionSec, 9.75);
   assert.equal(c.flatUi.view.feedback.ageSec, 0.51, 'real age is refreshed by the existing tick, never reset');
+  assert.equal(c.flatUi.view.multiplier, 'x2'); assert.equal(c.flatUi.view.combo, 12);
+  hud = { ...hud, multiplier: null }; f.menu.tick();
+  assert.equal(c.flatUi.view.multiplier, null, 'unknown native multiplier stays null, not inferred from combo');
   hud = null;
   c.flatUi.session = { session: { state: 'playing' }, scorePartitions: [{ score: 999999 }] };
   f.menu.tick();
-  for (const key of ['score', 'positionSec', 'durationSec', 'combo', 'sign', 'level', 'feedback']) assert.ok(c.flatUi.view[key] == null, `${key} remains unknown, not synthetic or stale`);
+  for (const key of ['score', 'positionSec', 'durationSec', 'combo', 'multiplier', 'sign', 'level', 'feedback']) assert.ok(c.flatUi.view[key] == null, `${key} remains unknown, not synthetic or stale`);
   assert.notEqual(c.flatUi.view.score, 999999, 'an arbitrary native partition is not the HUD score owner');
   delete c.game.getHostedGameplayHudSnapshot;
   f.menu.tick();
-  for (const key of ['score', 'positionSec', 'durationSec', 'combo', 'sign', 'level', 'feedback']) assert.ok(screen.view[key] == null, `${key} stays unavailable when the public method is missing`);
+  for (const key of ['score', 'positionSec', 'durationSec', 'combo', 'multiplier', 'sign', 'level', 'feedback']) assert.ok(screen.view[key] == null, `${key} stays unavailable when the public method is missing`);
   assert.equal(c.game.hostedXrHudVisible, false); assert.equal(c.round5Host.active, true);
 });
 

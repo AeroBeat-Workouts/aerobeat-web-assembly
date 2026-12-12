@@ -4160,6 +4160,7 @@ export class AeroGame extends HTMLElement {
     return Object.freeze({
       score: typeof partition?.score === "number" && Number.isFinite(partition.score) ? partition.score : null,
       combo: typeof partition?.combo === "number" && Number.isFinite(partition.combo) ? partition.combo : null,
+      multiplier: typeof partition?.combo === "number" && Number.isFinite(partition.combo) ? comboMultiplierLabel(partition.combo) : null,
       sign, level: Number.isFinite(servedLevel) ? servedLevel - 1 : null,
       pauseHoldProgress: this.sessionInputKind === "camera" && session.state === "playing" ? this.webcamPauseHold?.progress ?? 0 : 0,
       positionSec: hasTime ? nowMs / 1000 : null,

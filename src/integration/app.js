@@ -393,7 +393,7 @@ function flatGameView(snapshot) {
         title: map.songName, artist: map.artist, durationSec: map.seconds, coverImage: imageFor(map.cover) })) },
     currentIndex: run.position, nextSongIndex: run.position,
     completedIndices: run.songs.flatMap((song, i) => song.end === "completed" ? [song.index ?? i] : []),
-    score: hud?.score, combo: hud?.combo, sign: hud?.sign, level: hud?.level, feedback: hud?.feedback,
+    score: hud?.score, combo: hud?.combo, multiplier: hud?.multiplier ?? null, sign: hud?.sign, level: hud?.level, feedback: hud?.feedback,
     positionSec: hud?.positionSec, durationSec: hud?.durationSec, pauseHoldProgress: hud?.pauseHoldProgress,
     disabled: false,
     canPause: session?.state === "playing" && typeof game.pause === "function",

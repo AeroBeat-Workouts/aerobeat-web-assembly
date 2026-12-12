@@ -25,12 +25,13 @@ function method(name) {
 const packageTargetStart = source.indexOf("function libraryPackageTarget(");
 const packageTargetEnd = source.indexOf("\nfunction activateLibraryCollection", packageTargetStart);
 const abortableStart = source.indexOf("function abortablePreparation("), abortableEnd = source.indexOf("\n}", abortableStart) + 2;
-const Native = vm.runInNewContext(`${source.slice(packageTargetStart, packageTargetEnd)}\n${source.slice(abortableStart, abortableEnd)}\nclass Native {
+const multiplierStart = source.indexOf("function comboMultiplierLabel(");
+const multiplierSource = source.slice(multiplierStart, source.indexOf("\n", multiplierStart));
+const Native = vm.runInNewContext(`${multiplierSource}\n${source.slice(packageTargetStart, packageTargetEnd)}\n${source.slice(abortableStart, abortableEnd)}\nclass Native {
 ${["getHostedGameplayHudSnapshot", "setHostedXrHudVisible", "releaseHostedVr", "playInHosted", "playInHostedVr", "endHostedPlay", "authoredTransitionsForContent", "syncAuthoredTransitionPresentation", "syncXrHud", "holdContentForXrEntry", "releaseMemorySongFamily", "cancelBodyTracking", "teardown", "isCurrent"].map(method).join("\n")}
 }; Native`, {
   projectHostedGameplayFeedback, authoredTransitionStateAt, difficultyLevels, AbortSignal, DOMException,
-  boundedString: (value, fallback) => typeof value === "string" ? value : fallback,
-  comboMultiplierLabel: () => "x1"
+  boundedString: (value, fallback) => typeof value === "string" ? value : fallback
 });
 const plain = (value) => structuredClone(value);
 
@@ -98,10 +99,29 @@ function fixture({ xr = false } = {}) {
   return { game, graph, snapshot, content, partition, calls, attributes, hud, signs, nativeSign, signHides: () => signHides, clock(value) { clock = value; } };
 }
 
+test("native multiplier uses the production formatter on the unique current score partition, never combo-count text", () => {
+  const f = fixture();
+  for (const [combo, multiplier] of [[0, "x1"], [1, "x1"], [2, "x2"], [3, "x2"], [4, "x4"], [7, "x4"], [8, "x8"], [17, "x8"]]) {
+    f.partition.combo = combo;
+    const hud = f.game.getHostedGameplayHudSnapshot();
+    assert.equal(hud.combo, combo); assert.equal(hud.multiplier, multiplier);
+  }
+  for (const combo of [undefined, null, "8", NaN, Infinity]) {
+    f.partition.combo = combo;
+    assert.equal(f.game.getHostedGameplayHudSnapshot().multiplier, null);
+  }
+  for (const partitions of [[], [{ ...f.partition, combo: 8, chartId: "other" }],
+    [{ ...f.partition, combo: 8 }, { ...f.partition, combo: 2, equipmentConfigIdentity: { value: "ambiguous" } }]]) {
+    f.snapshot.scorePartitions = partitions;
+    const hud = f.game.getHostedGameplayHudSnapshot();
+    assert.equal(hud.score, null); assert.equal(hud.combo, null); assert.equal(hud.multiplier, null);
+  }
+});
+
 for (const xr of [false, true]) test(`hosted ${xr ? "VR" : "2D"} HUD reads actual lightweight native sources`, () => {
   const f = fixture({ xr });
   assert.deepEqual(plain(f.game.getHostedGameplayHudSnapshot()), {
-    score: 456, combo: 7, sign: { kind: "boxing", label: "BOXING", direction: null }, level: 3,
+    score: 456, combo: 7, multiplier: "x4", sign: { kind: "boxing", label: "BOXING", direction: null }, level: 3,
     positionSec: 2, durationSec: 120, feedback: { label: "Great", ageSec: 0.1 }, pauseHoldProgress: 0
   });
   assert.equal(f.calls.gameplay, 1);
@@ -471,12 +491,14 @@ test("actual SDK live chart swap keeps its original score owner and genuine carr
     assert.equal(after.scorePartitions[0].chartId, native.easy.chartId);
     assert.equal(f.game.getHostedGameplayHudSnapshot().score, before.score);
     assert.equal(f.game.getHostedGameplayHudSnapshot().combo, before.combo);
+    assert.equal(f.game.getHostedGameplayHudSnapshot().multiplier, "x2", "multiplier shares the carried score/combo owner");
     assert.equal(f.game.getHostedGameplayHudSnapshot().level, 3, "served package comes from real latest native live-swap entry, not session's start package");
     native.advance(2516, 7000, [3000, 4000, 4500, 5000, 5500, 6000, 6500]);
     const carried = native.coordinator.getSnapshot().scorePartitions[0];
     assert.equal(carried.combo, 9);
     assert.equal(f.game.getHostedGameplayHudSnapshot().score, carried.score);
     assert.equal(f.game.getHostedGameplayHudSnapshot().combo, carried.combo);
+    assert.equal(f.game.getHostedGameplayHudSnapshot().multiplier, "x8", "carried nine-hit combo is not displayed as multiplier x9");
   } finally { native.coordinator.destroy(); }
 });
 
