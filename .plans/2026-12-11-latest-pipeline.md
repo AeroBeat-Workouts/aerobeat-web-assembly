@@ -92,3 +92,12 @@ each entry records the exact commits.
   one timestamp for label and latest.json; deploy hold file for Lead captures.
 - Shared Spark-D lock lending: `pause-until` (tests) and `hold-deploys-until` (pages) files; used for 813/f68
   windows 15:13–22:00. 21:50–22:15 pause for the Pico update (timers aerobeat-latest-pause2200/-resume2215).
+
+## Resume point (21:35, before the 22:00 Pico DSH update)
+
+- Done: milestones 1–3 live; faux VR live; fresh reviews rounds 1–7 applied (round 7: product Lead always told of a
+  build break). Watchers run as user systemd services and survive the DSH restart.
+- Timers: 21:50 stops the deploy loop and sets pause-until 22:15; 22:15 restarts it. Test loop honours pause-until.
+- Next: after 22:15 confirm `systemctl --user is-active aerobeat-latest-deploy aerobeat-latest-test`, run one more
+  fresh reviewer (round 8) on the live pages and post-21:35 messages; if no further feedback, report complete to C4
+  and close Bead aerobeat-web-assembly-xkerj. Branch `latest-pipeline` on aerobeat-web-assembly holds all code.
