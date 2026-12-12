@@ -1,6 +1,8 @@
 # Meshy equipment corrections and clothed-avatar review
 
-Status: IN PROGRESS. Parent `aerobeat-web-assembly-v46kl`. Lead pico/session-ac7c7ec8-461f-4036-a216-16f142311665 reports to C4 pico/session-43415b9f-d800-4133-977e-393b093a76a8. Audit839aed8b owns C6/C7/live acceptance rows; no duplicate matrix. No final-art, actual-game or physical Quest pass.
+Status: IN PROGRESS. Parent `aerobeat-web-assembly-v46kl`. Lead pico/session-c7b58a4a-af44-49f7-91d1-52af232a6210 reports to C4 pico/session-43415b9f-d800-4133-977e-393b093a76a8. Audit839aed8b owns C6/C7/live acceptance rows. No final-art, actual-game or physical Quest pass.
+
+**Current — 19:45 Eastern.** Auth9 critic 75e4bd5e found all motions present, elbow continuity and covered fists, but also male shirt/shorts breakthrough, shoe tips, stiff idle and bent wrists. Renderer QA independently saw the thigh issue. Pass 471 resolved the obvious male thigh patches in guard, cross and replay. Pass 472 extends the male shirt over the shoulder, smooths lace outliers and changes guard and wrist motion. Pass 473 queues the editable source save and recorded comparison. Review only after encoder jobs 133 and 134 settle. Local evidence `/tmp/v46-auth11/`, candidate GLBs `/tmp/v46-layers11/`, guard and knee angles `/tmp/v46-restart/{male,female}/auth11-*`. Next two fresh critics on actual clips, then corrected export to ox93x for renderer and physical Quest checks. Older notes below are chronological, not the current handoff.
 
 ## Active — December 11, 17:26 Eastern
 
