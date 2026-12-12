@@ -44,7 +44,19 @@ def fit_solids(d):
             new=lookup.get(tuple(round(c,5) for c in p))
             if new:v.co=new.co
         bm.free()
+        round_toes(shoes)
     shoes.data.update()
+
+def round_toes(shoes):
+    for v in shoes.data.vertices:
+        x,y,z=v.co
+        edge=.251 if x>0 else .338
+        if y<edge-.043:continue
+        center=.475 if x>0 else .484
+        outer=abs(x)-center
+        # Round the widest sole corner back behind the toe box.
+        v.co.y=min(y,edge-3.8*outer**2-1.7*(z-.06)**2)
+        if outer>.058:v.co.x=math.copysign(center+.058+(outer-.058)*.2,x)
 
 def fit_liner(d,side,sign):
     """Make the glove's missing palm lining around the actual clenched fist."""

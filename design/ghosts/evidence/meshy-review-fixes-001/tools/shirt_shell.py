@@ -51,8 +51,10 @@ def build_jersey(sex,d):
         v.co.x*=1-.18*tuck
         center=.10 if sex=='female' else .015
         v.co.y=center+(v.co.y-center)*(1-.23*tuck)
-        if sex=='male' and v.co.z>2.79:
-            v.co.z+=.026*ramp(v.co.z,2.79,2.90)*ramp(abs(v.co.x),.08,.23)
+        if v.co.z>2.79:
+            shoulder=ramp(v.co.z,2.79,2.90)*ramp(abs(v.co.x),.08,.23)
+            v.co.z+=.026*shoulder
+            if sex=='female':v.co+=v.normal*(.014*shoulder)
     for _ in range(3):bmesh.ops.smooth_vert(bm,verts=[v for v in bm.verts if not v.is_boundary],factor=.42,use_axis_x=True,use_axis_y=True,use_axis_z=True)
     bmesh.ops.triangulate(bm,faces=bm.faces[:]);bm.to_mesh(mesh);bm.free();mesh.update()
     shirt=bpy.data.objects.new('Fitted-'+sex,mesh);bpy.context.collection.objects.link(shirt)
