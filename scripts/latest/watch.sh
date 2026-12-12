@@ -81,14 +81,14 @@ publish() { # <local dir> <prefix e.g. review/latest-game> <entry html>
 }
 
 deploy() { # game|mock
-  local kind=$1 ui game mock key prev out entry prefix label
-  ui=$(gh_head aerobeat-web-ui main)
+  local kind=$1 ui game mock key prev out entry prefix label now
+  ui=$(gh_head aerobeat-web-ui main); now=$(date +%s)
   if [ "$kind" = game ]; then
     game=$(gh_head aerobeat-web-assembly menu-integration); key="$game $ui"; entry=integration.html; prefix=review/latest-game
-    label="latest, untested — game $(short "$game") · UI $(short "$ui") · built $(TZ=America/New_York date '+%b %-d, %-I:%M %p ET')"
+    label="latest, untested — game $(short "$game") · UI $(short "$ui") · built $(TZ=America/New_York date -d @$now '+%b %-d, %-I:%M %p ET')"
   else
     mock=$(gh_head aerobeat-web-assembly menu-layouts); key="$mock $ui"; entry=index.html; prefix=review/latest-ui
-    label="latest, untested — mock $(short "$mock") · UI $(short "$ui") · built $(TZ=America/New_York date '+%b %-d, %-I:%M %p ET')"
+    label="latest, untested — mock $(short "$mock") · UI $(short "$ui") · built $(TZ=America/New_York date -d @$now '+%b %-d, %-I:%M %p ET')"
   fi
   [ -n "${ui}" ] && [ -n "${key%% *}" ] || { log "$kind: could not read heads"; return 1; }
   prev=$(cat "$STATE/$kind.deployed" 2>/dev/null || true)
@@ -112,7 +112,7 @@ open(p, 'w', encoding='utf-8').write(s)
 PY
   local toggle="<a href=\"?vr=emulate\" style=\"pointer-events:auto;color:#FFD978;margin-left:8px\">2D VR emulator</a>"
   banner "$out/$entry" "$label $toggle"
-  printf '{"kind":"%s","source":"%s","ui":"%s","builtAt":"%s"}\n' "$kind" "${key%% *}" "$ui" "$(date -u +%FT%TZ)" > "$out/latest.json"
+  printf '{"kind":"%s","source":"%s","ui":"%s","builtAt":"%s"}\n' "$kind" "${key%% *}" "$ui" "$(date -u -d @$now +%FT%TZ)" > "$out/latest.json"
   # Placeholder test status so the label's fetch never 404/403s (that would show up as a page error in e2e).
   if [ "$key" = "$(cat "$STATE/$kind.tested" 2>/dev/null)" ] && curl -fsS "$SITE/$prefix/status.json" -o "$out/status.json" && grep -q '"pass"' "$out/status.json"; then :
   else printf '{"source":"%s","ui":"%s","pending":true}\n' "${key%% *}" "$ui" > "$out/status.json"; fi
@@ -138,9 +138,9 @@ build_failed() { # notify once per key that the build itself broke
   local msg="[latest] $kind BUILD FAILED at $kind $src + UI $(short "$ui"). The page still shows the previous build ($(short "${lastok%% *}") + UI $(short "${lastok##* }")).
 Error: $err
 Log: $logf"
-  [ "${lastok%% *}" != "$src" ] && send "$owner" "$msg"
-  local prevui; prevui=$(cat "$STATE/$kind.prevui" 2>/dev/null || true)
-  [ "$ui" != "$prevui" ] && send "$LEAD_UI" "$msg"   # UI moved since the last tested build of this page
+  [ "$(cut -d' ' -f1 "$STATE/$kind.tested" 2>/dev/null)" != "$src" ] && send "$owner" "$msg"
+  local testedui; testedui=$(cut -d' ' -f2 "$STATE/$kind.tested" 2>/dev/null || true)
+  [ "$ui" != "$testedui" ] && send "$LEAD_UI" "$msg"   # UI differs from the latest tested build of this page
   send "$C4" "[latest] $kind build failed at $(short "$src")/UI $(short "$ui"): $(printf '%s' "$err" | head -1 | cut -c1-160)"
 }
 
