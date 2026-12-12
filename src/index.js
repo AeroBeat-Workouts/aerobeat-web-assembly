@@ -1260,10 +1260,13 @@ export class AeroGame extends HTMLElement {
       ["playing", "countdown", "paused_manual"].includes(graph.gameplay.getSnapshot().session.state) &&
       graph.cv.running && this.activeCvSource);
     this.stopFrameLoop(); if (!keepWebcam) this.detachPrivateCameraPresentation();
+    // The current display frame can still reconcile audio after a T-pose.
+    // Publish pause before awaiting suspend so it cannot restart the song.
+    try { graph.gameplay.pause(Math.max(performance.now(), Number(graph.gameplay.getSnapshot().session.timestampMs ?? 0)), boundedString(reason, "manual")); } catch { /* not configured */ }
     await Promise.allSettled([graph.audio.pause(), ...(keepWebcam ? [] : [graph.cv.stop()])]);
     if (!this.isCurrent(generation, graph)) return this.getSnapshot();
     if (!keepWebcam) graph.video.pause(this.videoElement());
-    try { graph.gameplay.pause(Math.max(performance.now(), Number(graph.gameplay.getSnapshot().session.timestampMs ?? 0)), boundedString(reason, "manual")); if (graph.gameplay.getSnapshot().session.state === "paused_manual") this.synchronizePausedClock(graph); } catch { /* not configured */ }
+    try { if (graph.gameplay.getSnapshot().session.state === "paused_manual") this.synchronizePausedClock(graph); } catch { /* not configured */ }
     this.syncContentPlayback(); this.publish("session_changed");
     return this.getSnapshot();
   }

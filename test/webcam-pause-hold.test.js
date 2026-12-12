@@ -108,11 +108,97 @@ function pauseHarness({ hidden = false, hosted = true, inputKind = 'camera' } = 
   return { game, graph, events, doc, session };
 }
 
+test('native measured T-pose freezes the real encoded Audio owner before the same-frame transport sync can restart it', async t => {
+  const { createAeroWebAudioService } = await import('@aerobeat/web-audio');
+  const { createAeroGameplaySessionCoordinator } = await import('@aerobeat/web-gameplay');
+  const { createHash } = await import('node:crypto');
+  // Portable default exercises the encoded-media owner, not a PCM clock. The
+  // retained-original run supplies real Ogg bytes; neither port decodes sound.
+  const bytes = process.env.AEROBEAT_PAUSE_SOURCE_AUDIO
+    ? await readFile(process.env.AEROBEAT_PAUSE_SOURCE_AUDIO) : Buffer.from('OggS');
+  const digest = createHash('sha256').update(bytes).digest('hex');
+  let releaseSuspend, media, now = 3000;
+  const context = { state: 'running', currentTime: 0, destination: {},
+    async resume() { this.state = 'running'; },
+    suspend() { this.state = 'suspended'; return new Promise(resolve => { releaseSuspend = resolve; }); },
+    async decodeAudioData() { return { duration: 180, sampleRate: 48000, numberOfChannels: 2, length: 8640000 }; },
+    createMediaElementSource() { return { connect() {}, disconnect() {} }; },
+    createGain() { return { gain: { value: 1 }, connect() {}, disconnect() {} }; }
+  };
+  const audio = createAeroWebAudioService({ audioContext: context, initialLeaseActive: true,
+    hashBytes: async value => createHash('sha256').update(new Uint8Array(value)).digest('hex'),
+    mediaElementFactory() {
+      const listeners = new Map();
+      media = { currentTime: 0, playbackRate: 1, preservesPitch: true, paused: true, ended: false, seeking: false, readyState: 4,
+        async play() { this.paused = false; this.emit('playing'); }, pause() { this.paused = true; }, load() {}, removeAttribute() {},
+        addEventListener(name, listener) { if (!listeners.has(name)) listeners.set(name, new Set()); listeners.get(name).add(listener); },
+        removeEventListener(name, listener) { listeners.get(name)?.delete(listener); },
+        emit(name) { for (const listener of listeners.get(name) ?? []) listener(); }
+      }; return media;
+    }
+  });
+  const gameplay = createAeroGameplaySessionCoordinator({ sessionId: 'encoded-tpose-pause' });
+  const input = calibrated(t), f = pauseHarness(); f.graph.audio = audio; f.graph.gameplay = gameplay; f.graph.input = input;
+  t.after(() => { releaseSuspend?.(); audio.destroy(); gameplay.destroy(); });
+  const hash = value => ({ schema: 'aerobeat/content_hash', version: 1, algorithm: 'sha256', value: value.repeat(64) });
+  gameplay.configureContent({ packageId: 'original-a83b', selectedVariant: { variantId: 'flow', chartId: 'flow-chart', mode: 'flow', rulesetId: 'flow_colliders_v1', recipeId: null, ranked: false, localOnly: true, modifierIds: [], mapHash: hash('a'), scoreIdentityHash: hash('b') }, resolvedEvents: [] });
+  const readyInput = { calibration: { calibrationId: 'measured', readiness: 'countdown' }, tracking: { gameplayPaused: false, freshCalibrationRequired: false }, countdownFrozen: false, latestEvidence: null, straightQualifications: [] };
+  const frozen = { contextTimeSeconds: 0, positionSeconds: 0, playing: false };
+  gameplay.advance({ timestampMs: 0, clock: frozen, input: readyInput }); gameplay.requestStart(0);
+  for (now of [1000, 2000, 3000]) gameplay.advance({ timestampMs: now, clock: frozen });
+  assert.equal(gameplay.getSnapshot().session.state, 'playing');
+  await audio.load({ id: 'original-a83b:audio', label: 'original encoded song', kind: 'array-buffer', arrayBuffer: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), expectedHash: { algorithm: 'SHA-256', value: digest }, playbackTransform: { leadSeconds: 1.3, gainDb: -2 } });
+  await audio.seek(12); await audio.play();
+  assert.equal(media.paused, false);
+  const imports = { document: f.doc, performance: { now: () => now }, boundedString: value => value,
+    audioClockAlignedWithGameplay: (session, clock) => session.timelinePositionMs === clock.positionSeconds * 1000 };
+  f.game.pause = method('pause', imports); f.game.syncAudioForGameplay = method('syncAudioForGameplay', imports);
+  f.game.pauseAudioForGameplay = method('pauseAudioForGameplay', imports); f.game.synchronizePausedClock = method('synchronizePausedClock', imports);
+  f.game.updateWebcamPauseHold = method('updateWebcamPauseHold', { document: f.doc, createWebcamPauseHold });
+  f.game.handleError = error => { throw error; };
+  let pause;
+  const nativePause = f.game.pause;
+  f.game.pause = (...args) => { pause = nativePause.apply(f.game, args); return pause; };
+  for (now = 3100; now <= 7000 && !pause; now += 100) {
+    input.processPoseSample(frame(now)); media.currentTime = 10.7; context.currentTime += .1;
+    f.game.updateWebcamPauseHold(f.graph, now);
+    // Exact order inside runDisplayFrame: gesture starts async Pause, then
+    // gameplay/audio reconciliation runs before AudioContext.suspend settles.
+    f.game.syncAudioForGameplay();
+  }
+  assert.ok(pause, 'real measured hold must reach the actual Root pause method');
+  await new Promise(resolve => setImmediate(resolve));
+  releaseSuspend(); await pause; await f.game.audioSyncTail;
+  assert.deepEqual({ chart: gameplay.getSnapshot().session.state, audio: audio.getStatus().state, nativePaused: media.paused },
+    { chart: 'paused_manual', audio: 'paused', nativePaused: true }, 'paused chart must not coexist with the still-playing original encoded source');
+  assert.equal(audio.getClockSnapshot().positionSeconds, 12);
+  assert.equal(gameplay.getSnapshot().session.timelinePositionMs, 12000);
+  context.currentTime += 30;
+  assert.equal(audio.getClockSnapshot().positionSeconds, 12, 'wall time while paused cannot move the original-song clock');
+  const { AeroGameMediaLeaseCoordinator } = await import('../src/media-lease-coordinator.js');
+  const lease = new AeroGameMediaLeaseCoordinator();
+  f.game.resume = method('resume', { ...imports, aeroGameMediaLeaseCoordinator: {
+    snapshot: () => lease.snapshot(), requestActionResources: async () => lease.snapshot()
+  } });
+  await f.game.resume();
+  assert.equal(gameplay.getSnapshot().session.state, 'countdown');
+  assert.equal(media.paused, true, 'Resume countdown keeps the primary original-audio owner frozen');
+  for (const timestampMs of [now + 1000, now + 2000, now + 3000]) gameplay.advance({ timestampMs, clock: audio.getClockSnapshot() });
+  assert.equal(gameplay.getSnapshot().session.state, 'playing');
+  f.game.syncAudioForGameplay(); await f.game.audioSyncTail;
+  assert.equal(media.paused, false);
+  assert.equal(media.currentTime, 10.7, 'the original 1.3-second lead maps back to the same native-media position, with no rewind');
+  assert.equal(audio.getClockSnapshot().positionSeconds, 12);
+  assert.equal(gameplay.getSnapshot().session.timelinePositionMs, 12000);
+  assert.equal(createHash('sha256').update(bytes).digest('hex'), digest);
+  assert.deepEqual(audio.getSource().playbackTransform, { leadSeconds: 1.3, gainDb: -2 });
+});
+
 test('native manual and T-pose Pause retain one visible hosted raw feed; Resume never reattaches/restarts it', async () => {
   for (const reason of ['manual', 'tpose']) {
     const f = pauseHarness(); await f.game.pause(reason);
     assert.equal(f.graph.cv.running, true); assert.equal(f.session.state, 'paused_manual');
-    assert.deepEqual(f.events, ['loop.stop', 'audio.pause', ['pause', reason]]);
+    assert.deepEqual(f.events, ['loop.stop', ['pause', reason], 'audio.pause']);
     await f.game.resume(); assert.equal(f.session.state, 'playing');
     assert.deepEqual(f.events.slice(-2), ['resume', 'loop.start']);
   }
@@ -172,7 +258,7 @@ test('capture-disabled real native T-pose reaches actual Root Pause without repl
     await Promise.resolve();
   }
   assert.equal(f.session.state,'paused_manual');
-  assert.deepEqual(f.events,['loop.stop','audio.pause',['pause','tpose']],'one hold invokes the actual Root Pause once');
+  assert.deepEqual(f.events,['loop.stop',['pause','tpose'],'audio.pause'],'one hold invokes the actual Root Pause once');
   assert.equal(f.graph.cv.running,true,'same hosted raw feed remains live');
   assert.deepEqual(input.captureBodyMetrics(),metrics);
   assert.equal(input.getSnapshot().calibration.calibrationId,id);
