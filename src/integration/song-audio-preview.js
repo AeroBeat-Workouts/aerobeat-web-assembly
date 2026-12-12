@@ -52,7 +52,9 @@ export function createSongAudioPreview({ resolve, getMusicVolume, onChange, onEr
   const current = owner => active === owner && !owner.abort.signal.aborted && !disposed;
   const notify = () => onChange();
   function updateGain() {
-    if (gainNode && active) gainNode.gain.value = getMusicVolume() * 10 ** (active.gainDb / 20);
+    if (!active) return;
+    if (gainNode) gainNode.gain.value = getMusicVolume() * 10 ** (active.gainDb / 20);
+    else if (media) media.volume = getMusicVolume(); // Published provider previews have no source dB transform.
   }
   function stop() {
     const prior = active; active = null;
@@ -65,7 +67,7 @@ export function createSongAudioPreview({ resolve, getMusicVolume, onChange, onEr
   }
   function fail(owner, error) {
     if (!current(owner)) return;
-    stop(); onError?.(error);
+    stop(); onError?.(new Error("This preview couldn't play. Please try again.", { cause: error }));
   }
   async function setPlaying(map, requestedPlaying) {
     if (disposed) return;
@@ -76,13 +78,22 @@ export function createSongAudioPreview({ resolve, getMusicVolume, onChange, onEr
       gainDb: 0, maximumSeconds: 0, timer: null, listeners: [] };
     active = owner;
     try {
-      // Unlock native audio in the actual selection gesture, before metadata awaits.
-      if (!media) { media = createMedia(); media.crossOrigin = 'anonymous'; media.preload = 'none'; media.volume = 1; }
-      if (!context) {
-        context = createContext(); sourceNode = context.createMediaElementSource(media); gainNode = context.createGain();
+      const useWebAudio = map.provider === 'upload';
+      // Published BeatSaver previews need not grant CORS: play them as ordinary
+      // native media, not a CORS-tainted/silent MediaElementAudioSourceNode.
+      // That node permanently captures its element, so changing route needs a
+      // fresh element after stop() has unloaded the previous owner.
+      if (!media || Boolean(sourceNode) !== useWebAudio) {
+        sourceNode?.disconnect(); gainNode?.disconnect(); sourceNode = null; gainNode = null;
+        media = createMedia(); media.preload = 'none'; media.volume = 1;
+        if (useWebAudio) media.crossOrigin = 'anonymous';
+      }
+      if (useWebAudio && !sourceNode) {
+        context ??= createContext(); sourceNode = context.createMediaElementSource(media); gainNode = context.createGain();
         sourceNode.connect(gainNode); gainNode.connect(context.destination);
       }
-      const resumed = context.resume();
+      // Hosted package gain still unlocks in the actual gesture, before metadata.
+      const resumed = useWebAudio ? context.resume() : Promise.resolve();
       notify();
       const [source] = await Promise.all([resolve(map, owner.abort.signal), resumed]);
       if (!current(owner)) return;

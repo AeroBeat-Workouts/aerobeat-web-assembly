@@ -52,6 +52,29 @@ test('BeatSaver resolves its own preview URL with no audio fetch, Workout prepar
   const result = await resolveSongAudioPreview(map, { paid: false, api: new Proxy({}, { get() { assert.fail('No API/media byte acquisition for provider preview'); } }) });
   assert.deepEqual(result, source);
 });
+test('actual current Daily published preview uses direct native media without a CORS graph', { skip: process.env.AEROBEAT_LIVE_PREVIEW_TEST !== '1', timeout: 60000 }, async t => {
+  const dailyResponse = await fetch('https://api.aerobeat-workouts.com/v1/playlists/daily', { signal: AbortSignal.timeout(15000) });
+  assert.equal(dailyResponse.status, 200);
+  const daily = await dailyResponse.json(), first = daily.songs[0];
+  assert.equal(first.provider, 'beatsaver');
+  const catalog = await resolveCatalogEntry({ kind: 'curated', id: daily.id, maps: [first.mapId] }, fetch, AbortSignal.timeout(15000));
+  const actual = toMenuPlaylist(daily, new Map(catalog.maps.map(song => [song.id, song]))).maps[0];
+  assert.ok(actual.previewUrl); assert.ok(actual.versionHash);
+  const response = await fetch(actual.previewUrl, { headers: { Range: 'bytes=0-255' }, signal: AbortSignal.timeout(15000) });
+  assert.ok(response.status === 200 || response.status === 206);
+  assert.match(response.headers.get('content-type'), /^audio\//);
+  assert.ok((await response.arrayBuffer()).byteLength > 0);
+  t.diagnostic(JSON.stringify({ playlist: daily.id, map: actual.id, versionHash: actual.versionHash,
+    previewUrl: actual.previewUrl, status: response.status, accessControlAllowOrigin: response.headers.get('access-control-allow-origin') }));
+  const f = fixture(t, { resolve: (song, signal) => resolveSongAudioPreview(song, { paid: false, api: {}, signal }) });
+  await f.preview.setPlaying(actual, true);
+  assert.equal(f.media.src, actual.previewUrl);
+  assert.notEqual(f.media.crossOrigin, 'anonymous', 'published preview need not grant CORS for ordinary native media playback');
+  assert.equal(f.connected(), 0, 'no tainted/silent WebAudio route for the actual CDN');
+  f.music(.37); assert.equal(f.media.volume, .37);
+  f.preview.stop(); assert.equal(f.media.paused, true); assert.equal(f.preview.snapshot().playing, false);
+});
+
 test('paid hosted Create reads existing package and signed audio grant only; bounded 10 second source', async () => {
   const { bundle } = await serverFinalFixture(); bundle.audioManifest.source.provider = 'upload'; bundle.audioManifest.source.mapId = 'unit';
   const calls = [], upload = { id: 'upload:unit', provider: 'upload', mapId: 'unit' };
@@ -79,10 +102,45 @@ test('Play remains false while source/play is pending; native acknowledgement an
 });
 test('actual live music mix and positive source dB use native gain without volume clamping', async t => {
   const f = fixture(t, { resolve: async () => ({ ...source, gainDb: 6 }) });
-  await f.preview.setPlaying(map, true); assert.ok(f.gain.gain.value > 1); assert.equal(f.media.volume, 1);
+  await f.preview.setPlaying({ ...map, id: 'upload:unit', provider: 'upload', mapId: 'unit' }, true); assert.ok(f.gain.gain.value > 1); assert.equal(f.media.volume, 1);
   f.music(.75); assert.equal(f.gain.gain.value, .75 * 10 ** (6 / 20));
   f.music(0); assert.equal(f.gain.gain.value, 0);
   f.preview.dispose(); assert.equal(f.unsubscribed(), true);
+});
+test('provider preview needs neither anonymous CORS nor AudioContext and follows live native Music volume', async t => {
+  const f = fixture(t, { createContext() { assert.fail('Direct provider preview must not enter Web Audio'); } });
+  await f.preview.setPlaying(map, true);
+  assert.equal(f.preview.snapshot().playing, true); assert.equal(f.media.src, map.previewUrl);
+  assert.notEqual(f.media.crossOrigin, 'anonymous'); assert.equal(f.connected(), 0);
+  f.music(.42); assert.equal(f.media.volume, .42);
+  f.music(0); assert.equal(f.media.volume, 0);
+  f.preview.stop(); assert.equal(f.media.paused, true); assert.equal(f.media.src, '');
+});
+test('provider-to-hosted-to-provider change unloads each owner and never reuses a captured element', async t => {
+  const elements = [], captured = [], gain = { gain: { value: 1 }, connect() {}, disconnect() {} };
+  let disconnected = 0;
+  const context = { destination: {}, resume: async () => {}, close: async () => {}, createGain: () => gain,
+    createMediaElementSource(media) { captured.push(media); return { connect() {}, disconnect() { disconnected++; } }; } };
+  const f = fixture(t, { createMedia() { const media = new Media(); elements.push(media); return media; },
+    createContext: () => context, resolve: async song => ({ ...source, gainDb: song.provider === 'upload' ? 6 : 0, maximumSeconds: song.provider === 'upload' ? 10 : 0 }) });
+  await f.preview.setPlaying(map, true); assert.equal(captured.length, 0);
+  await f.preview.setPlaying({ ...map, id: 'upload:unit', provider: 'upload', mapId: 'unit' }, true);
+  assert.equal(elements.length, 2); assert.equal(elements[0].paused, true); assert.equal(elements[0].src, '');
+  assert.equal(captured[0], elements[1]); assert.equal(elements[1].crossOrigin, 'anonymous'); assert.ok(gain.gain.value > 1);
+  f.music(.4); assert.equal(gain.gain.value, .4 * 10 ** (6 / 20));
+  await f.preview.setPlaying(map, true);
+  assert.equal(elements.length, 3); assert.equal(elements[1].paused, true); assert.equal(elements[1].src, '');
+  assert.equal(disconnected, 1); assert.equal(captured.length, 1);
+  assert.notEqual(elements[2].crossOrigin, 'anonymous'); assert.equal(elements[2].volume, .4);
+  assert.equal(elements.filter(media => !media.paused).length, 1);
+});
+test('native failures keep Preview available and expose athlete text rather than raw developer errors', async t => {
+  const failure = new Error('NotSupportedError: Failed to load because no supported source was found.');
+  const f = fixture(t, { resolve: async () => { throw failure; } });
+  await f.preview.setPlaying(map, true);
+  assert.equal(f.preview.snapshot().playing, false); assert.equal(songAudioPreviewAvailable(map, false), true);
+  assert.equal(f.errors[0].message, "This preview couldn't play. Please try again.");
+  assert.equal(f.errors[0].cause, failure);
 });
 test('public Stop before pending source resolution prevents even a late play call', async t => {
   const gate = deferred(), f = fixture(t, { resolve: () => gate.promise });
@@ -98,7 +156,7 @@ test('one preview wins out-of-order resolution; stale first source cannot stop o
   const gate = deferred(), f = fixture(t, { resolve: m => m.id === map.id ? gate.promise : Promise.resolve({ ...source, url: 'https://cdn.example/second.ogg' }) });
   const first = f.preview.setPlaying(map, true); await f.preview.setPlaying({ ...map, id: 'second' }, true);
   gate.resolve(source); await first;
-  assert.equal(f.media.plays, 1); assert.equal(f.media.src, 'https://cdn.example/second.ogg'); assert.equal(f.preview.snapshot().songId, 'second'); assert.equal(f.connected(), 1);
+  assert.equal(f.media.plays, 1); assert.equal(f.media.src, 'https://cdn.example/second.ogg'); assert.equal(f.preview.snapshot().songId, 'second'); assert.equal(f.connected(), 0);
 });
 test('Stop before play promise acknowledgement cannot resurrect playback state', async t => {
   const f = fixture(t); f.media.playGate = deferred(); const request = f.preview.setPlaying(map, true); await turn();
