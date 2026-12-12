@@ -101,8 +101,12 @@ test('Play remains false while source/play is pending; native acknowledgement an
   f.preview.stop(); assert.deepEqual(f.preview.snapshot(), { songId: null, playing: false, pending: false }); assert.equal(f.media.paused, true); assert.equal(f.media.src, '');
 });
 test('actual live music mix and positive source dB use native gain without volume clamping', async t => {
-  const f = fixture(t, { resolve: async () => ({ ...source, gainDb: 6 }) });
-  await f.preview.setPlaying({ ...map, id: 'upload:unit', provider: 'upload', mapId: 'unit' }, true); assert.ok(f.gain.gain.value > 1); assert.equal(f.media.volume, 1);
+  const { bundle } = await serverFinalFixture(); bundle.audioManifest.source.provider = 'upload'; bundle.audioManifest.source.mapId = 'unit'; bundle.audioManifest.edits.gainDb = 6;
+  const upload = { id: 'upload:unit', provider: 'upload', mapId: 'unit' };
+  const api = { getJson: async path => ({ status: 200, body: path.endsWith('/package') ? bundle : { url: 'https://owned.example/existing.ogg?signature=test' } }) };
+  const f = fixture(t, { resolve: (selected, signal) => resolveSongAudioPreview(selected, { paid: true, api, signal }) });
+  await f.preview.setPlaying(upload, true); assert.ok(f.gain.gain.value > 1); assert.equal(f.media.volume, 1);
+  assert.equal(f.media.src, 'https://owned.example/existing.ogg?signature=test'); assert.equal(f.media.crossOrigin, 'anonymous');
   f.music(.75); assert.equal(f.gain.gain.value, .75 * 10 ** (6 / 20));
   f.music(0); assert.equal(f.gain.gain.value, 0);
   f.preview.dispose(); assert.equal(f.unsubscribed(), true);

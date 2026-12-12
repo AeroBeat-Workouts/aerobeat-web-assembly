@@ -21,7 +21,8 @@ import { renderIssueChooser, playlistIssueContext, issueFormUrl } from '../src/i
 import { renderSettingsV2, renderAccountV2, renderOptionsV2 } from '../src/integration/settings-v2.js';
 import { renderPreviewV2 } from '../src/integration/preview-v2.js';
 import { previewScreenModel } from '../src/integration/preview-screen-model.js';
-import { createSongAudioPreview, songAudioPreviewAvailable } from '../src/integration/song-audio-preview.js';
+import { createSongAudioPreview, resolveSongAudioPreview, songAudioPreviewAvailable } from '../src/integration/song-audio-preview.js';
+import { serverFinalFixture } from './server-final-fixture.js';
 import { renderOnboardingV2 } from '../src/integration/onboarding-v2.js';
 import { bindMenuTheme, menuMetrics, menuLayout } from '@aerobeat/web-ui/menu-kit';
 import * as primitives from '@aerobeat/theme-frutiger-aqua/primitives';
@@ -725,28 +726,34 @@ test('native preview Issue opens only the chosen canonical website form and pres
 });
 
 test('real Host song-center Play/Stop publishes media acknowledgement without changing prepared ownership; pending Close and leaving stop it', async t => {
-  const f=fixture(),c=f.context;let release;
+  const f=fixture(),c=f.context;let release,musicChanged;
   class Media extends EventTarget { paused=true;plays=0;currentTime=0;pause(){this.paused=true;}removeAttribute(){this.src='';}load(){}play(){this.plays++;this.paused=false;this.dispatchEvent(new Event('playing'));return Promise.resolve();} }
   const media=new Media(),gain={gain:{value:1},connect(){},disconnect(){}},context={destination:{},resume:async()=>{},close:async()=>{},createGain:()=>gain,createMediaElementSource:()=>({connect(){},disconnect(){}})};
-  const source={url:'https://cdn.example/exact-preview.ogg',gainDb:6,maximumSeconds:0};
-  c.songAudioPreviewAvailable=songAudioPreviewAvailable;c.subscribeAudioMix=()=>()=>{};
+  // Positive source dB belongs to existing hosted package audio, not BeatSaver's published preview.
+  const map={id:'upload:preview-source',provider:'upload',mapId:'preview-source',songName:'Preview source',cover:null};
+  const {bundle}=await serverFinalFixture();bundle.audioManifest.source.provider='upload';bundle.audioManifest.source.mapId=map.mapId;bundle.audioManifest.edits.gainDb=6;
+  const api={getJson:async path=>({status:200,body:path.endsWith('/package')?bundle:{url:'https://owned.example/existing.ogg?signature=test'}})};
+  const source=await resolveSongAudioPreview(map,{paid:true,api});assert.equal(source.gainDb,6);assert.equal(source.maximumSeconds,10);
+  c.songAudioPreviewAvailable=songAudioPreviewAvailable;c.subscribeAudioMix=listener=>{musicChanged=listener;return()=>{};};
   c.createSongAudioPreview=options=>createSongAudioPreview({...options,createMedia:()=>media,createContext:()=>context});
-  c.apiContent.previewAudioSource=()=>new Promise(resolve=>{release=resolve;});
-  const map={id:'preview-source',songName:'Preview source',cover:null,versionHash:'actual-published',previewUrl:source.url};
+  c.apiContent.previewAudioSource=(selected,paid)=>{assert.equal(selected.provider,'upload');assert.equal(selected.mapId,map.mapId);assert.equal(paid,true);return new Promise(resolve=>{release=resolve;});};
   c.probe.selectPlaylist({...f.daily,id:'preview-only',maps:[map]});c.vertical.previewPreparation=null;
   t.after(()=>c.vertical.songAudioPreview?.dispose());
-  f.part('preview-song-preview-source').onSelect(f.part('preview-song-preview-source'),{source:'native'});
+  f.part(`preview-song-${map.id}`).onSelect(f.part(`preview-song-${map.id}`),{source:'native'});
   const actual=f.part('preview-song-preview');actual.onSelect(actual,{source:'native'});
   assert.equal(c.vertical.songAudioPreview.snapshot().playing,false);assert.equal(actual.disabled,true);assert.equal(c.vertical.previewPreparation,null);
   release(source);await new Promise(resolve=>setImmediate(resolve));
   assert.equal(c.vertical.songAudioPreview.snapshot().playing,true);assert.equal(f.part('preview-song-preview'),actual);assert.equal(actual.disabled,false);
   assert.equal(vm.runInContext('primaryView().model.playlist.songs[0].audioPreview.playing',c),true);
   assert.equal(gain.gain.value,c.getAudioMixSnapshot().musicVolume*10**(6/20));assert.equal(c.vertical.previewPreparation,null,'audio acknowledgement cannot start or change prepared work');
+  assert.equal(media.crossOrigin,'anonymous');assert.equal(media.volume,1,'hosted source dB uses Web Audio, not a second media volume multiplier');
+  c.setAudioMixSnapshot({musicVolume:.75});musicChanged(c.getAudioMixSnapshot());
+  assert.equal(gain.gain.value,.75*10**(6/20));assert.ok(gain.gain.value>1,'live hosted gain must not clamp positive source dB');
   actual.onSelect(actual,{source:'native'});assert.equal(media.paused,true);assert.equal(c.vertical.songAudioPreview.snapshot().playing,false);
   actual.onSelect(actual,{source:'native'});f.part('preview-song-close').onSelect(f.part('preview-song-close'),{source:'native'});
   release(source);await new Promise(resolve=>setImmediate(resolve));assert.equal(media.plays,1,'pending Close must prevent a late native play call');
   c.apiContent.previewAudioSource=async()=>source;
-  f.part('preview-song-preview-source').onSelect(f.part('preview-song-preview-source'),{source:'native'});
+  f.part(`preview-song-${map.id}`).onSelect(f.part(`preview-song-${map.id}`),{source:'native'});
   f.part('preview-song-preview').onSelect(f.part('preview-song-preview'),{source:'native'});await new Promise(resolve=>setImmediate(resolve));
   c.probe.leaveRound5();assert.equal(media.paused,true);assert.equal(c.vertical.songAudioPreview.snapshot().playing,false);
 });
