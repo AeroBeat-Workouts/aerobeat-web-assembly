@@ -99,6 +99,11 @@ const browser = process.env.BROWSER_WS
 const recordedVideoDir = process.env.RECORD_VIDEO === '1' ? join(process.env.OUT ?? process.env.SHOTS_OUT ?? '/tmp', 'video') : null;
 const context = await browser.newContext({ viewport: { width: 1600, height: 1000 },
   ...(recordedVideoDir ? { recordVideo: { dir: recordedVideoDir, size: { width: 1600, height: 1000 } } } : {}) });
+const recordedVideos = [];
+if (recordedVideoDir) context.on('page', p => {
+  const video = p.video();
+  if (video) recordedVideos.push(video);
+});
 const errors = [];
 let pass = 0, fail = 0;
 try {
@@ -2291,7 +2296,7 @@ if (xrPreshellOnly) {
             if(i.hidden||!i.root.enabled||i.want!==1)categories.push('hidden');
             if(modal&&/^(v2-(hero|card-)|preview-(song-|mod-))/.test(i.key??''))categories.push('modal');
             for(const type of categories){p.seen[type]++;if(i.target.live&&!i.target.disabled&&!i.target.blocked&&!physical?.disabled&&p.bad.length<40)
-              p.bad.push({type,key:i.key,screen:window.__screen,live:i.target.live,disabled:i.disabled,physicalDisabled:physical?.disabled,viewports:vs});}
+              p.bad.push({type,key:i.key,screen:window.__screen,frame:p.frames,live:i.target.live,disabled:i.disabled,logicalDisabled:i.target.disabled,hidden:i.hidden,want:i.want,show:i.show,rootEnabled:i.root.enabled,physicalPresent:Boolean(physical),physicalDisabled:physical?.disabled,viewports:vs});}
           }
         };ml.menu.app.on('update',p.sample);
       });
@@ -7322,7 +7327,18 @@ ok(await page.evaluate(() => window.__mlInputClicks.some(e => e.trusted && e.but
 } // focused next-release journeys
 
 } finally {
-  try { await context.close(); }
+  try {
+    await context.close();
+    // A connected remote Browser does not automatically copy server artifacts to OUT.
+    // Save each completed actual recording before disconnecting from its server.
+    if (recordedVideoDir) {
+      mkdirSync(recordedVideoDir, { recursive: true });
+      for (const [n, video] of recordedVideos.entries()) {
+        const path = join(recordedVideoDir, `page-${n + 1}.webm`);
+        await video.saveAs(path); console.log('ACTUAL_BROWSER_VIDEO', path);
+      }
+    }
+  }
   finally { await browser.close(); server?.close(); }
 }
 const uniq = [...new Set(errors)];
