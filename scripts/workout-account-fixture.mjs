@@ -27,8 +27,12 @@ export function workoutAccountConfig(journeys, flag, env) {
 // smoke-installed-api.mjs. No import/execution of that smoke, recordings or jobs.
 // Parent calls this only after its explicit GO, then always cleanup() in finally.
 export async function createOwnedWorkoutFixtures({ parentGo = false,
+  kinds = WORKOUT_ACCOUNT_KINDS.filter(kind => kind !== 'guest'),
   vendorRoot = '/home/derrick/.dsh/projects/aerobeat/.recordings-production-vendor' } = {}) {
   if (parentGo !== true) throw new Error('Owned account creation requires explicit parent GO');
+  if (!Array.isArray(kinds) || kinds.length === 0 || new Set(kinds).size !== kinds.length ||
+      [...kinds].some(kind => kind === 'guest' || !WORKOUT_ACCOUNT_KINDS.includes(kind))) throw new Error('Owned fixture kinds must be a nonempty unique subset of signed workout account kinds');
+  const selectedKinds = [...kinds];
   const API = 'https://api.aerobeat-workouts.com', POOL = 'us-east-1_5vfqfRKzQ', region = 'us-east-1';
   const began = Date.now(), run = `workout-${began}-${randomBytes(6).toString('hex')}`, actors = [];
   const require = createRequire(`${vendorRoot}/package.json`);
@@ -109,7 +113,7 @@ export async function createOwnedWorkoutFixtures({ parentGo = false,
       if (!c.ClientSecret && c.ExplicitAuthFlows?.includes('ALLOW_USER_PASSWORD_AUTH')) { clientId = id; break; }
     }
     assert.ok(clientId, 'existing configured secretless password-auth client required');
-    for (const kind of WORKOUT_ACCOUNT_KINDS.filter(kind => kind !== 'guest')) {
+    for (const kind of selectedKinds) {
       const contract = workoutAccountContract(kind);
       const a = { kind, email: `e2e-${run}-${kind}@aerobeat-workouts.com` }; actors.push(a);
       const created = await cognito.send(new C.AdminCreateUserCommand({ UserPoolId: POOL, Username: a.email, MessageAction: 'SUPPRESS', UserAttributes: [{ Name: 'email', Value: a.email }, { Name: 'email_verified', Value: 'true' }] }));

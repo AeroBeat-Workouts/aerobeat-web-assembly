@@ -32,6 +32,28 @@ test('missing clearance, unknown case and missing token fail before any runtime'
 test('account creation is inert without parent GO', async () => {
   await assert.rejects(createOwnedWorkoutFixtures(), /explicit parent GO/);
 });
+test('invalid signed fixture subsets reject before SDK loading or any AWS/API action', async () => {
+  for (const kinds of [null, 'admin-on', [], ['guest'], ['unknown'], ['admin-on', 'guest'], ['admin-on', 'admin-on'], [undefined], [1], Array(1)]) {
+    await assert.rejects(createOwnedWorkoutFixtures({ parentGo: true, kinds, vendorRoot: '/must-not-load-fixture-sdk' }), /nonempty unique subset of signed/);
+  }
+});
+test('fixture selection keeps all six by default and only explicitly selected signed kinds before the unchanged lifecycle', async () => {
+  // Execute the actual preflight, stopping before its first SDK/local vendor load.
+  const start = helper.indexOf('export async function createOwnedWorkoutFixtures(');
+  const boundary = helper.indexOf("  const API =", start);
+  const select = vm.runInNewContext(`(${helper.slice(start, boundary).replace('export async function', 'async function')} return selectedKinds; })`, { WORKOUT_ACCOUNT_KINDS });
+  assert.deepEqual(Array.from(await select({ parentGo: true })), WORKOUT_ACCOUNT_KINDS.filter(kind => kind !== 'guest'));
+  const kinds = ['admin-on'];
+  const selected = await select({ parentGo: true, kinds });
+  kinds.push('paid');
+  assert.deepEqual(Array.from(selected), ['admin-on'], 'selection is copied before async lifecycle work');
+  for (const kind of WORKOUT_ACCOUNT_KINDS.filter(kind => kind !== 'guest')) assert.deepEqual(Array.from(await select({ parentGo: true, kinds: [kind] })), [kind]);
+  assert.deepEqual(Array.from(await select({ parentGo: true, kinds: ['admin-off', 'free'] })), ['admin-off', 'free']);
+  assert.ok(boundary < helper.indexOf('const require = createRequire', start));
+  assert.match(helper, /for \(const kind of selectedKinds\) \{/);
+  assert.match(helper, /fixtures = await createOwnedWorkoutFixtures\(\{ parentGo \}\)/, 'matrix retains default all-six creation');
+});
+
 test('existing runner reuses native setup, token hook, real targets, PNGs and actual Flow', () => {
   const branch = source.slice(source.indexOf('    if (workoutOnly) {'), source.indexOf('    if (accountOnly) {'));
   for (const contract of ['window.__integration.setApiToken(token)', "x.auth.api.request('/v1/music')", "await select('preview-workout-cta')", "session?.state === 'playing'", "await snapshot('playing-flow')", "await select('hud-pause')", "await button('b-button')", "await select(vrMode ? 'pause-exit' : 'pause-quit')", "audio.getStatus().state === 'playing'"]) assert.ok(branch.includes(contract), contract);
