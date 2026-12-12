@@ -6,7 +6,15 @@ Repository: this worktree, branch `menu-integration`. Umbrella Bead: `aerobeat-w
 
 ## Current decision and next check
 
-### Urgent Home idle failure — December 11, 19:49
+### Resumed execution — December 11,22:47 ET
+
+C4 lifted quiet at22:40. The update failed before activation and was deferred; the old Core remains in use. The goal is active at revision345. C4 explicitly renewed Spark-A under the existing claim9d6d3c88, CPUs8–15,800%,16GiB, one software browser and no GPU. Normal owned run limit remains900 seconds. The backend is unchanged: preset1.2.3, ZIPd8cca8a4, revision4dd64f7b,2048MiB. No release authority changed.
+
+The next check is an actual workout, not another driver patch. New worker6c23bd01-357e-4719-966e-2105f9e12b5f owns the single Spark-A browser and genuine P0 video attempt: actual Easy selection, natural saved-Dec11 Daily4 Flow1.25×/lanesOff, then relevant Pause/audio/no-toast and raised-Boxing checks. Use the existing coherent c5 candidate when available, verify its real loaded identity, and reuse genuine native navigation. No forced readiness, route/callback injection, seeking, forced terminal state or scripted acceptance. Record the first actual failure instead of silently retrying. Parent will assign new independent artifact reviewers after capture. The worker launch is verified as a running direct child.
+
+F68 stays paused and its actor is not needed tonight. No account or token exists. Its prepared build does not authorize starting a browser, renewing the expired D slot or running the stale one-shot broker. After the workout videos, execute the approved Report/E2E migration, then atomic knees and scrolling. Read-only resume memory search was healthy (`local-vector`); it introduced no new execution authority or changed decision.
+
+### Preserved Home idle incident — December 11,19:49 (not the current execution order)
 
 C4 reports the existing Pico Brave webcam tab lost its menu after about an hour idle. Capture is complete and the tab was not reloaded. The app-only screenshot at `/tmp/aerobeat-pico-idle-crash-Co5ZwePO/page.png` shows ocean/sky and empty glass panels, with footer Root4452985e/UI8f16fa56 built18:59 ET. This establishes missing menu content, not a memory-leak cause. Browser main RSS was141108KiB; eight renderers totaled1989568KiB without per-tab attribution. There is no existing Brave debug port or DevToolsActivePort, so heap, historical console, DOM/listener counts and context-loss status could not be read. No heap snapshot or explicit garbage collection was performed.
 
