@@ -49,6 +49,8 @@ On a real headset, open the URL without the query.
   - Run folders are under `runs/`.
 - Lend the Spark-D browser lock to another team until a given time:
   `date -d '16:25' +%s > ~/.cache/aerobeat-latest/pause-until`.
+- Freeze both pages while a Lead captures against them (deploys resume after):
+  `date -d '20:55' +%s > ~/.cache/aerobeat-latest/hold-deploys-until`.
 - Force a cycle: `scripts/latest/watch.sh deploy-once game|mock`, `scripts/latest/watch.sh test-once game|mock`.
 
 ## Rules the notifications follow

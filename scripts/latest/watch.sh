@@ -267,7 +267,11 @@ case "${1:-}" in
   test-once) test_kind "$2" "${3:-}" ;;
   deploy-loop)
     exec 9>"$STATE/deploy.lock"; flock -n 9 || { log "deploy-loop already running"; exit 0; }
-    while :; do deploy game || true; deploy mock || true; sleep 60; done ;;
+    while :; do
+      # Hold file: a Lead is capturing against the current pages; keep them frozen until the epoch inside it.
+      if [ -f "$STATE/hold-deploys-until" ] && [ "$(date +%s)" -lt "$(cat "$STATE/hold-deploys-until")" ]; then sleep 30; continue; fi
+      deploy game || true; deploy mock || true; sleep 60
+    done ;;
   test-loop)
     exec 9>"$STATE/test.lock"; flock -n 9 || { log "test-loop already running"; exit 0; }
     # A restarted loop owns no remote run: stop any test left behind by the previous loop process.
