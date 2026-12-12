@@ -28,7 +28,18 @@ tree=ast.parse((P/'tools/fit_hand_props.py').read_text());fits=next(ast.literal_
 files=sorted((P/'fitted').glob('*/*.glb'));assert len(files)==14,len(files)
 for path in files:
     d,b=glb(path.read_bytes());assert len(d['meshes'])==len(d['materials'])==1;pr=d['meshes'][0]['primitives'];assert len(pr)==1;pr=pr[0]
-    assert not d.get('skins') and not pr.get('targets');assert {'POSITION','NORMAL','TEXCOORD_0'}<=pr['attributes'].keys()
+    assert not pr.get('targets');assert {'POSITION','NORMAL','TEXCOORD_0'}<=pr['attributes'].keys()
+    if path.name.endswith('-pad.glb'):
+        assert len(d['skins'])==1 and len(d['skins'][0]['joints'])==31
+        assert {'JOINTS_0','WEIGHTS_0'}<=pr['attributes'].keys()
+        joints=[d['nodes'][i]['name'] for i in d['skins'][0]['joints']]
+        used=set()
+        for ids,weights in zip(array(d,b,pr['attributes']['JOINTS_0']),array(d,b,pr['attributes']['WEIGHTS_0'])):
+            assert abs(sum(weights)-1)<1e-5
+            used.update(joints[i] for i,w in zip(ids,weights) if w>0)
+        side='Left' if '-left-' in path.name else 'Right'
+        assert used=={side+'UpLeg',side+'Leg'},used
+    else:assert not d.get('skins')
     tag=d['asset']['extras']['aerobeatProp'];budget=1200 if tag['joint']=='Head' else 400 if tag['joint'].endswith('Leg') else 2000;tri=len(array(d,b,pr['indices']))//3;assert tri<=budget
     sex='male' if 'ghost-male-' in path.name else 'female';assert tag['body']=='ghost-'+sex+'-meshy-001';assert tag['scale']==('equipment' if 'saber' in path.name else 'body')
     sizes=[]
@@ -36,15 +47,22 @@ for path in files:
         v=d['bufferViews'][image['bufferView']];start=v.get('byteOffset',0);size=image_size(b[start:start+v['byteLength']]);assert all(512<=x<=1024 for x in size),(path,size);sizes.append(size)
     if path.parent.name=='gloves':
         side='Left' if '-left-' in path.name else 'Right';dy,dz,depth,pivot=fits[(sex,side)];relative=path.relative_to(P.parents[3]);od,ob=glb(subprocess.check_output(['git','show','38b309c6:'+str(relative)]));op=od['meshes'][0]['primitives'][0]
-        expected=[(x,pivot+depth*(y-pivot)+dz,z-dy) for x,y,z in array(od,ob,op['attributes']['POSITION'])];pd=delta(array(d,b,pr['attributes']['POSITION']),expected);assert pd<2e-5,(path,'position',pd)
-        expected=[]
-        for x,y,z in array(od,ob,op['attributes']['NORMAL']):
-            y/=depth;length=math.sqrt(x*x+y*y+z*z);expected.append((x/length,y/length,z/length))
-        # Resizing re-encodes Blender split normals; bitwise inverse-normal parity
-        # is not an export contract. Require valid unit normals; report the delta.
-        normals=array(d,b,pr['attributes']['NORMAL']);nd=delta(normals,expected)
+        # The old full affine transform displaced the knuckles. Check only the
+        # measured cuff section: its proximal position and depth must survive
+        # reserving triangles for a closed fist lining.
+        sign=1 if side=='Right' else -1
+        expected=[(sign*x,pivot+depth*(y-pivot)+dz,z-dy) for x,y,z in array(od,ob,op['attributes']['POSITION'])]
+        actual=[(sign*x,y,z) for x,y,z in array(d,b,pr['attributes']['POSITION'])]
+        def section(points):
+            edge=min(p[0] for p in points)
+            cuff=[p for p in points if p[0]<edge+.04]
+            return [tuple(fn(p[k] for p in cuff) for k in range(3)) for fn in (min,max)]
+        pd=delta(section(actual),section(expected));assert pd<.006,(path,'cuff shift',pd)
+        normals=array(d,b,pr['attributes']['NORMAL'])
         assert all(abs(math.sqrt(sum(c*c for c in normal))-1)<1e-4 for normal in normals),(path,'non-unit normal')
-        assert array(d,b,pr['attributes']['TEXCOORD_0'])==array(od,ob,op['attributes']['TEXCOORD_0']);assert array(d,b,pr['indices'])==array(od,ob,op['indices'])
-        print('MEASURED_FIT',path.name,'positionDelta',pd,'normalDelta',nd,'UV/indices exact')
+        uv=array(d,b,pr['attributes']['TEXCOORD_0'])
+        liner=[i for i,(u,v) in enumerate(uv) if abs(u-.005)<1e-5 and abs(v-.995)<1e-5]
+        assert len(liner)>3,(path,'missing fist liner')
+        print('MEASURED_FIT',path.name,'cuffDelta',pd,'lining vertices',len(liner))
     print('PASS',path.name,tri,sizes)
-print('PASS14 actual props; measured glove transforms/normals, unchanged UVs/indices, actual512–1024 images')
+print('PASS14 actual props; measured cuffs, fist linings, two-joint pads, actual 512–1024 images')

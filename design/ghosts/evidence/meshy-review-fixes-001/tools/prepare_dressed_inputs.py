@@ -18,7 +18,7 @@ def acc(doc,blob,index):
 for sex in ('male','female'):
     covers=set()
     for slot in ('shirt','shorts','shoes'):
-        name='ghost-'+sex+'-'+slot+'-meshy-001.glb';path='design/ghosts/evidence/meshy-remesh-001/bodies/'+name
+        name='ghost-'+sex+'-'+slot+'-meshy-001.glb';path=root+'/fitted/'+name
         data=subprocess.check_output(['git','show','HEAD:'+path],cwd=repo);(out/name).write_bytes(data)
         doc,_=load(data);covers.update(doc['asset']['extras']['aerobeatGarment']['covers'])
     data=subprocess.check_output(['git','show','HEAD:'+root+'/fitted/ghost-'+sex+'-meshy-001.glb'],cwd=repo)

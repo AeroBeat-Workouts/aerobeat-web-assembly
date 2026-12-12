@@ -1,6 +1,12 @@
 # Current equipment and clothed-avatar review
 
-**Rejected current-state review, not game or Quest acceptance.** At December11,16:22 Eastern C4 relayed Derrick's findings: shorts are placed incorrectly, arm bends break the model, and clothing coverage holes need fixing. HOLD further art edits until C4 switches/resumes this lane on Astra6.3medium. No artist handoff is started; `ARTIST-HANDOFF.md` remains an unused editable fallback. Checkpoint3f6aa61c preserves the exact rejected images/movies/props for comparison.
+**Current integration candidate, not approved art or Quest acceptance.** Use the two bodies and all six garments from `fitted/` together. Do not pair these bodies with the older remesh garments. The male and female bodies have 4,916 and 4,857 triangles, 31 joints and both hand targets. Shirts follow the neutral body, shorts sit at the hips, shoes follow Foot, elbows use the half-bend helpers, and the masks retain exposed skin. The four 384-triangle knee guards now use Leg and UpLeg on the shared palette; the other ten props remain rigid. Glove linings are fitted to the clenched fists. Renderer acdcbc8 imported and composed all 16 changed files for both bodies. This does not verify appearance in motion.
+
+Run `python3 tools/check_fitted_props.py` here to verify actual prop budgets, cuff dimensions, lining presence and skinned pad weights. `tools/author_reels.py` and `tools/reel_timeline.py` generate authored review motion, not tracked gameplay. Editable work remains on Spark-B in the persistent Blender workspace, not in the older adjacent source snapshots.
+
+## Historical rejected pass (3f6aa61c)
+
+The remaining notes and adjacent source snapshots below describe the previous pass only. No artist handoff was started.
 
 ## What to look at
 
