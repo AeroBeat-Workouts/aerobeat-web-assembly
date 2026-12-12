@@ -114,7 +114,8 @@ PY
   banner "$out/$entry" "$label $toggle"
   printf '{"kind":"%s","source":"%s","ui":"%s","builtAt":"%s"}\n' "$kind" "${key%% *}" "$ui" "$(date -u +%FT%TZ)" > "$out/latest.json"
   # Placeholder test status so the label's fetch never 404/403s (that would show up as a page error in e2e).
-  printf '{"source":"%s","ui":"%s","pending":true}\n' "${key%% *}" "$ui" > "$out/status.json"
+  if [ "$key" = "$(cat "$STATE/$kind.tested" 2>/dev/null)" ] && curl -fsS "$SITE/$prefix/status.json" -o "$out/status.json" && grep -q '"pass"' "$out/status.json"; then :
+  else printf '{"source":"%s","ui":"%s","pending":true}\n' "${key%% *}" "$ui" > "$out/status.json"; fi
   publish "$out" "$prefix" "$entry"
   # Wait for the edge to serve the new entry (no-cache + invalidation; usually < 60 s).
   local want got i; want=$(sha256sum "$out/$entry" | cut -c1-64)
@@ -200,7 +201,7 @@ test_kind() { # game|mock|rc [url]
   if [ "$kind" = mock ]; then results_mock "$run"; else results_game "$run"; fi |
     awk -F'\t' '{s=$1; sub(/-retry$/,"",s); k=s"\t"$2; if($1!=s){r[k]=$3}else{f[k]=$3}} END{for(k in f){v=f[k]; if(v=="fail" && (k in r) && r[k]=="pass") v="pass"; if(v=="fail" && !(k in r)) v="fail"; print k"\t"v}}' | sort -u > "$run/results.tsv"
   if [ ! -s "$run/results.tsv" ]; then log "$kind: no results (infrastructure problem?), see $run/worker.log"; send "$ME" "[latest] $kind test produced no results; see $run/worker.log"; return 1; fi
-  [ "$kind" = rc ] || echo "$key" > "$STATE/$kind.tested"
+  [ "$kind" = rc ] || { [ -f "$STATE/$kind.tested" ] && cut -d' ' -f2 "$STATE/$kind.tested" > "$STATE/$kind.prevui"; echo "$key" > "$STATE/$kind.tested"; }
   # State change per test (suite+name). First run of a test only reports failures.
   local sf=$STATE/$kind.state.tsv; [ "$kind" = rc ] && sf=$STATE/rc-$(printf %s "$url" | md5sum | cut -c1-8).state.tsv; touch "$sf"
   new_fail=$(join -t $'\t' -a2 -e new -o 2.1,2.2,1.3,2.3 <(awk -F'\t' '{print $1"\x1f"$2"\t"$1"\t"$3}' "$sf" | sort -t $'\t' -k1,1) \
@@ -246,8 +247,9 @@ notify() { # one batched message per owner per tested build
   body+=$'\n'"Logs: $run (results.tsv, *.log${shots:+, screenshots: $shots})"
   # Owners: the product's Lead always; the UI Lead when UI moved; C19 for VR gameplay failures.
   case $kind in game|rc) owners=$LEAD_GAME;; mock) owners=$LEAD_MOCK;; esac
-  [ "$kind" != rc ] && [ -n "$lg" ] && [ "$ui" != "$lgui" ] && owners+=" $LEAD_UI"
-  [ "$kind" = mock ] && [ -z "$lg" ] && owners+=" $LEAD_UI"   # the mock is mostly UI
+  # UI Lead: whenever the UI commit differs from the previously tested build of this page.
+  local prevui; prevui=$(cat "$STATE/$kind.prevui" 2>/dev/null || true)
+  [ "$kind" != rc ] && [ "$ui" != "$prevui" ] && owners+=" $LEAD_UI"
   [ "$kind" != mock ] && printf '%s\n' "$new_fail" | grep -q '^vr · ' && owners+=" $LEAD_GAMEPLAY"
   for o in $owners; do send "$o" "$body"; done
   local what="$kind $(short "$src")/UI $(short "$ui")"; [ "$kind" = rc ] && what="RC $url (driver $(short "${key##* }"))"

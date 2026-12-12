@@ -108,6 +108,7 @@ const applyControls = () => {
 };
 toggle.onclick = () => { showControls = !showControls; applyControls(); };
 applyControls();
+addEventListener('DOMContentLoaded', applyControls);  // label exists only after parse
 const addToggle = () => document.body.appendChild(toggle);
 document.body ? addToggle() : addEventListener('DOMContentLoaded', addToggle);
 setInterval(() => { toggle.style.display = device.activeSession ? 'block' : 'none'; }, 250);
