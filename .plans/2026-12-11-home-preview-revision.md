@@ -1,5 +1,15 @@
 # Home / Preview shared revision — consumer intake
 
+**Dec 13 — k8dv9, 813, runner only.** Public Latest `--preview37-only --preview37-motion-only` passed 223/0 on Pico. No UI or assertion change. Independent review PASS from 92c70166 on `eee4cc7c` → `5ec5cd6f` and R3 evidence. The listener was installed before input. The trusted second hit reversed the same live item, which returned to zero 196 ms later. The automated run `20261213-182829-mock` still used the old driver (`1cf40dcc`); the corrected automated run remains to be checked.
+
+- Final check: `../.review/vr-preshell-20261211/k8dv9-latest-r3/` contains `cmd.log`, `shots/preview37-toggle-reversal.json` and initial/mid/rest images. The first fractional sample arrived at 13.2 ms, the signal at 13.4 ms and the second trusted hit on #70 at 16 ms. The return started at the exact hit value (.01975238425). Value, target and host preference returned to rest. Syntax, native target tests (2/2) and diff checks passed.
+- Why installation is awaited: the first revision (`k8dv9-latest-r2`, 223/0) signaled on sample two, not sample one. Installing the listener before input avoids that race.
+
+- Problem / observed symptom: `native 200ms Seated toggle reversal returns to rest on SAME item` failed twice in Latest run `20261213-162218-mock`. Both trusted second clicks landed at 1 instead of strictly between 0 and 1.
+- Root cause / evidence: `tools/e2e.mjs` waits for a polling round trip before clicking again. The retry trace sampled .376 at 4.6 ms, .980 at 95.2 ms and 1 at 186.5 ms. Second clicks arrived at 275.6 / 274.8 ms. Both hit #70 and restored the preference, ruling out a missed target or lost toggle. No evidence of a UI regression.
+- Failed approaches: batching down/up and polling concurrently with the first click still missed both fractional frames. The exact split between polling and input latency is unknown.
+- Corrective action / verification: signal from the first live fractional app update, then send an ordinary Playwright click. Compare the signal and actual click times. Require the same live target, fractional second hit, matching fractional return origin, restored state and existing duration bound. If the click still arrives late, inspect dispatch latency rather than changing the gate.
+
 Status: Public Latest UI passed the focused emulated Quest 3 run (78 passed, 0 failed). Both review-index links opened Setup. Coordinator bb753827 accepted the separate `a02a698` XR fix; Root467 received the three local pins. D returned to f68 at 10:17 AM ET. No publication, physical Quest, fidelity or release verdict. Frozen Home is unchanged.
 
 **Dec 13 deployed check — 8rbt8.2 / 1fbyf:** One Pico browser ran `--xr-layout-only` with runner `558e33db`. The public loading screen independently stamped mock `558e33db`, UI `9cd56d50`, built 10:25 AM ET. Evidence: `../.review/vr-preshell-20261211/latest-558e33db-xr-r1/` (`cmd.log`, `video/page-1.webm`, `shots/`, index and destination images). Latest served `index-BRAa_UbK.js` SHA-256 `22e0c47d39290d84f03036ef343baf58652b78cdb9b6b56b3bbbb68d4fcf29f8`; frozen Home served `index-BN9rXTVq.js`. No review query was added to Latest.

@@ -5209,6 +5209,7 @@ if (preview37Only) {
       const sample = dt => {
         const row = fact(); row.ms = row.at - record.clickAt; row.appDt = dt;
         row.observedGap = row.at - (record.rows.at(-1)?.at ?? record.clickAt); record.rows.push(row);
+        record.onSample?.(row, it);
         const moving = row.value == null ? row.pose !== initial.pose : row.value > 0 && row.value < 1;
         // PNG encoding must not delay the intentional native toggle interruption.
         // Its mid image is the fractional returning leg; mode captures are unchanged.
@@ -5259,17 +5260,31 @@ if (preview37Only) {
   }
   if (point && booleanToggle) {
     await arm('preview-mod-seated');
-    // Observe while the first trusted input RPC completes, rather than spend an
-    // extra rendered frame waiting before we can notice its fractional state.
+    // Await installation, not the frame: concurrent evaluate/click can miss
+    // the first presenter update. Keep the promise even if input wins the race.
+    await page.evaluate(({ x, y }) => {
+      const r = window.__preview37Motion;
+      const { promise, resolve } = Promise.withResolvers();
+      r.fractionalFrame = promise;
+      const finish = hit => { clearTimeout(timeout); delete r.onSample; resolve(hit); };
+      const timeout = setTimeout(() => finish(false), 3000);
+      r.onSample = (s, it) => {
+        if (!(s.same && s.value > 0 && s.value < 1 && s.target !== r.initial.target
+          && it.alive && !it.removing && !it.hidden && !it.disabled && it.root.enabled && it.show >= .99)) return;
+        const rect = window.__ml.menu.hands.targetsOnScreen()[it.id];
+        if (rect && x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) {
+          r.reversalRequestedAt = performance.now();
+          finish(true);
+        }
+      };
+    }, point);
+    const fractionalFrame = page.evaluate(() => {
+      const r = window.__preview37Motion, frame = r.fractionalFrame;
+      delete r.fractionalFrame;
+      return frame;
+    });
     const firstPress = page.mouse.click(point.x, point.y);
-    const mid = await page.waitForFunction(({ x, y }) => {
-      const r = window.__preview37Motion, s = r?.rows.at(-1), ml = window.__ml;
-      const it = [...ml.kit.items].find(i => i.id === r?.initial.id), slot = it?.toggleSlots?.[0];
-      const rect = it && ml.menu.hands.targetsOnScreen()[it.id];
-      return Boolean(s?.same && s.value > 0 && s.value < 1 && slot?.value > 0 && slot.value < 1 && slot.target !== r.initial.target
-        && it.alive && !it.removing && !it.hidden && !it.disabled && it.root.enabled && it.show >= .99
-        && rect && x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom);
-    }, point, { timeout: 3000, polling: 1 }).then(() => true).catch(() => false);
+    const mid = await fractionalFrame;
     ok(mid, 'toggle has a genuine current intermediate frame on the SAME projected live target before reversal');
     // One ordinary click RPC batches its native press/release. Serial down/up
     // RPCs took 303ms in r4, so they never interrupted the 200ms leg.
