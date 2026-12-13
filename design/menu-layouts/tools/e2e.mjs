@@ -5040,6 +5040,24 @@ if (preview35HomeOnly) {
   await checkHomeMaskMotion35();
   await checkScrollPeek('Home35 native motion aftermath', 'v2-card-', 'x');
   if (shotsOut) await page.screenshot({ path: join(shotsOut, 'preview35-home-post-chevron-mask.png') });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await rebaseSharedBars();
+  const before = await centeredHomeCard();
+  const down = before.key !== 'v2-card-2-2';
+  await click(down ? 'v2-carousel-next' : 'v2-carousel-prev');
+  await settle();
+  const after = await centeredHomeCard();
+  const moved = await page.evaluate(id => {
+    const card = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.id === id);
+    return card && { x: card.x, y: card.y };
+  }, before.id);
+  ok(moved && Math.abs(moved.x - before.x) <= .5 && (moved.y - before.y) * (down ? -1 : 1) > .5 && after.key !== before.key,
+    `Portrait Home: vertical carousel step ${JSON.stringify({ before, moved, after })}`);
+  if (shotsOut) await page.screenshot({ path: join(shotsOut, 'preview35-home-portrait.png') });
+  await page.mouse.click(after.cx, after.cy); await settle();
+  const opened = await page.evaluate(() => window.__screen === 'home-v2-preview' && window.__ml.previewV2Model().playlist.id);
+  ok(after.playlistId && opened === after.playlistId, `Portrait Home: ${after.key} opens ${after.playlistId}, got ${opened}`);
+  if (shotsOut) await page.screenshot({ path: join(shotsOut, 'preview35-home-portrait-opened.png') });
   break homeV2Suite;
 }
 if (preview37Only) {
