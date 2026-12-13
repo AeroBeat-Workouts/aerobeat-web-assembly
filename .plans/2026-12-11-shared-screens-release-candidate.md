@@ -6,6 +6,14 @@ Repository: this worktree, branch `menu-integration`. Umbrella Bead: `aerobeat-w
 
 ## Current decision and next check
 
+### December 12, 20:24 ET — guest recovery worked; verify the renderer in XR
+
+Lead467 owns the next run on Spark D, CPU8–15 only, in C19’s slot until 21:00 ET. Awaiting C19’s rebuilt bytes and exclusive browser handoff. Preflight real IWER calibration before creating a no-charge synthetic paid actor. Record archived Heavy Metal Friday Flow90 Easy through the first turn and 3.5 seconds beyond. Only try ordinary 360 with confirmed warm content: Backend2 found historical a83b but no fresh confirmation. No cold generation. Coordinator renewed one comp at a time, always verify deletion. Next D users: 7941 for 60 minutes guest, then F68’s Aero ground check. Broker exactly one admin-on actor only after F68 confirms readiness, RAM only, immediate 401 and database/Cognito deletion checks.
+
+- `.40/.39`: local guest Root21441ab2+/UIc5dbdea, `.tmp/guest467-1935/attempt2/` 106s webcam movie. Lowered arms retained calibration. Home → archived Dec11 tile → Preview → Report Broken opened the proper four-song URL without submission. Flow Easy 63ea played its original song.egg through 42.54s, paused at 43.049333s with suspended context and fixed clock, resumed to 44.81s, then manual Exit → Results → Home. Not natural completion, physical listening, paid speed or IWER acceptance.
+- `.39.1` 21441ab2 replaced the v1 chooser with the public Preview Report binding. Host/issue 114 and Preview two tests passed. Combined suite 125/126: the same Home paint failure reproduced on parent 63f32201, tracked as tgjp6. `.39.2/.31` awaiting UI92’s public Preview snapshot and native XR query focus pin before driver migration.
+- `.36.1` 3f140729 routes active XR thumbstick to the innermost hovered panel, 128 tests passed. Desktop drag/throw, wheel and keys still open. `.41.1` 53e09c52 plus C19 sign renderer requires the movie above. `.41.2` 28 adaptive and five queue checks passed; broader fixture failed before Workout. No demonstrated leveling cause yet. Observe real queue, recipe, rating and next song. All these source checks remain short of acceptance.
+
 ### December 12, 19:26 ET — paid window closed; recover webcam input
 
 Route 3 (one synthetic server comp, no purchase) worked on private 113ca97a+/UIc5dbdea. OFF Easy 1.25× played 63ea, then the held webcam gesture correctly paused it at 13.526171s (`pauseReason=tpose`) for over three minutes. Broker bash-6 stopped on this fixture failure, `interrupted:true`, `passed:false`; no other case started. Deletion verified 19:24:33 ET. D unit inactive and port free; handed CPU8–15 to 7941 at 19:25 for 60 minutes, then C19. Evidence `.tmp/paid467-1212/evidence-off/` is diagnostic only. No further actor authorized. Next: guest check with a genuine lowered-arms sequence before seeking renewed scope.
