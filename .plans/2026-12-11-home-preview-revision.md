@@ -6,7 +6,7 @@ Beads: Preview A `aerobeat-web-assembly-9fm68`; later Home B `aerobeat-web-assem
 
 ## Current decision and next check
 
-- **Dec 12 resumed with Coordinator bb753827:** 467 confirmed that `3f140729` supplies native XR stick only, not the shared desktop/drag router. Await the shared release timing and obtain a new serial browser slot before recording. The passive trace is ready in `--xr-layout-only` with `RECORD_VIDEO=1`; syntax and two target-handle tests passed, but no new browser run has occurred. Do not repeat the baseline or modify the frozen WIP.
+- **Dec 12 — `aerobeat-web-assembly-8rbt8.2`:** SDK92 will supply the shared desktop wheel, arrow and drag router after `.37.30–32`, per Coordinator bb753827. Root467 retains XR stick input (`3f140729`). Wait for SDK92’s published revision and mounting instructions; do not build a second router. Integrate in the mock and obtain a serial Spark-D slot for desktop and XR recordings. The passive snap trace (`10ceac6a`, `--xr-layout-only` with `RECORD_VIDEO=1`) passed syntax checks and two target-handle tests, but has not run in a browser. Preserve the frozen WIP.
 - **Snap diagnosis:** After a real horizontal drag, the carousel should stay still. The two reads were 1,345 ms apart because the first capture includes a screenshot before the 400 ms wait. The signature changed and busy returned. The 80 ms wall-time idle check could expire between app frames, but a restart after a true stop is also possible. No motion fix attempted. Sample app updates, card position and both arrow registrations across the existing reads to distinguish those cases. Keep the original waits and equality test.
 
 ### Historical migration and repair notes (superseded)
