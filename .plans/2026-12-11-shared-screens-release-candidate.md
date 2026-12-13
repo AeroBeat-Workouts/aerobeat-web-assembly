@@ -8,7 +8,7 @@ Repository: this worktree, branch `menu-integration`. Umbrella Bead: `aerobeat-w
 
 ### December 13, 4:24 PM ET — Aero capture failed before Flow; D returned
 
-D service `i176z-ground-flow-1797190645` passed 69 of 70 checks. Aero replaced the theme in the same XR session, but the applied-world frame was black. Flow was not reached. Verified synthetic account deletion, browser and service exit and socket removal. Returned D at 2:39 PM ET. F68’s private driver `d61ebe29` now waits for the fade cover to be disabled before strict capture. Local syntax passed. Lead467 requested a new, explicitly timed Coordinator window. No staging or run until assigned.
+D service `i176z-ground-flow-1797190645` passed 69 of 70 checks. Aero replaced the theme in the same XR session, but the applied-world frame was black. Flow was not reached. Verified synthetic account deletion, browser and service exit and socket removal. Returned D at 2:39 PM ET. F68’s private driver `d61ebe29` now waits for the fade cover to be disabled before strict capture. Local syntax passed. In the next assigned window Lead467 staged and verified `d61ebe29` under lock. The launch lock then remained occupied through the last usable two-minute check at 5:02 PM ET. Returned D at 5:04 PM ET without starting a service, browser or account. No new run evidence. Await a reserved gap from the Coordinator. No D access until reassigned.
 
 Meanwhile prepare both-eye capture for Aqua `ce461d0` and the return to menu. After Derrick chooses the HUD, check the six previously reviewed Flow90 warnings and send both eyes to C19 and 7941. Send UI92 a populated VR frame and wrist binding. No release repin. Pico’s browser was occupied at 4:17 PM ET. Latest-only wrist work remains independent of the HUD decision.
 
