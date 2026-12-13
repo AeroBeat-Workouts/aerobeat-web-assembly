@@ -2381,7 +2381,48 @@ if (xrPreshellOnly) {
         if(whole.length!==1)throw new Error(`Expected one actionable snapped Home card, got ${whole.map(i=>i.key)}`);
         const [row,col]=whole[0].key.split('-').slice(-2).map(Number);
         const expectedId=await page.evaluate(n=>window.__ml.homePlaylistIds[n],row*3+col);
-        await press(whole[0].key);await page.waitForFunction(()=>window.__screen==='home-v2-preview',null,{timeout:10000});
+        // Use live XR input frames to reach the brief reveal window. Never change the target or its clock.
+        await page.evaluate(() => {
+          const ml = window.__ml, controller = window.__xrDevice.controllers.right;
+          const trace = window.__seatedEntry = { rows: [], done: false };
+          let phase = 0;
+          const trigger = value => { controller.updateButtonValue('trigger', value); phase++; };
+          trace.stop = ml.menu.hands.onState(s => {
+            if (s.input !== 'xr' || !s.ray) return;
+            const i = [...ml.kit.items].find(i => i.alive && !i.removing && i.key === 'preview-mod-seated');
+            if (!i) return;
+            const physical = ml.menu.hands.targets.find(t => t.name === i.id);
+            const hover = s.hover?.[0]?.name;
+            trace.rows.push({ phase, id: i.id, time: performance.now(), show: i.show, enabled: i.root.enabled,
+              logical: i.target ? { live: i.target.live, disabled: i.target.disabled, blocked: i.target.blocked } : null,
+              physical: physical ? { disabled: physical.disabled } : null, ray: { ...s.ray }, hover,
+              rect: s.rects.find(([t]) => t.name === i.id)?.[1] ?? null, pref: ml.state.prefs.modifiers.seated });
+            if (phase === 0) {
+              const p = i.root.getPosition(), origin = ml.menu.context.camera.parent.getPosition();
+              const d = ['x','y','z'].map(k => p[k] - origin[k] - controller.position[k]);
+              const length = Math.hypot(...d), q = [d[1]/length, -d[0]/length, 0, 1-d[2]/length];
+              controller.quaternion.set(...q.map(v => v / Math.hypot(...q)));
+              trigger(0);
+            } else if (phase === 1 && !s.ray.pressed && !i.root.enabled && i.show === 0) trigger(1);
+            else if (phase === 2 && s.ray.pressed) trigger(0);
+            else if (phase === 3 && !s.ray.pressed && i.show > .15 && i.show < .45 && hover === i.id) trigger(1);
+            else if (phase === 4 && s.ray.pressed) trigger(0);
+            if (i.show === 1 || trace.rows.length >= 80) { trace.stop(); trace.done = true; }
+          });
+        });
+        let entryRows;
+        try {
+          await press(whole[0].key);await page.waitForFunction(()=>window.__screen==='home-v2-preview',null,{timeout:10000});
+          await page.waitForFunction(() => window.__seatedEntry.done, null, { timeout: 6000 });
+        } finally {
+          entryRows = await page.evaluate(() => {
+            const trace = window.__seatedEntry;
+            if (!trace.done) trace.stop();
+            window.__xrDevice.controllers.right.updateButtonValue('trigger', 0);
+            return trace.rows;
+          });
+          writeFileSync(join(shotsOut, 'xr-layout-seated-entry.json'), JSON.stringify(entryRows, null, 2));
+        }
         ok(Boolean(expectedId)&&await page.evaluate(()=>window.__ml.previewV2Model().playlist.id)===expectedId,
           `snapped ${whole[0].key} opens its own playlist ${expectedId}`);
         const preview=await captureLayout('preview-open'),planes=['preview-modifiers','preview-workout','preview-playlist'].map(key=>preview.items.find(i=>i.key===key));
@@ -2400,6 +2441,26 @@ if (xrPreshellOnly) {
         await page.waitForFunction(()=>[...window.__ml.kit.items].some(i=>i.alive&&!i.removing&&i.key==='preview-mod-seated'&&i.target?.hover),null,{timeout:6000});
         await page.waitForTimeout(650);const seated=await captureLayout('seated-hover'),fresh=seated.items.filter(i=>i.enabled&&!i.hidden&&i.text.join(' ')!==beforeHover.items.find(b=>b.id===i.id)?.text.join(' '));
         ok(seated.items.some(i=>i.key==='preview-mod-seated'&&i.hover)&&fresh.some(i=>/seat/i.test(i.text.join(' '))&&i.text.join(' ').length>24),`native Seated hover paints useful description, not only label: ${JSON.stringify(fresh.map(i=>({key:i.key,text:i.text})))}`);
+        const readSeat = () => page.evaluate(() => {
+          const ml = window.__ml, seat = [...ml.kit.items].find(i => i.alive && !i.removing && i.key === 'preview-mod-seated');
+          return { id: seat?.id, show: seat?.show, pref: ml.state.prefs.modifiers.seated };
+        });
+        const original = await readSeat();
+        const visibleSeat = entryRows.find(r => r.show === 1 && r.enabled && r.rect && r.hover === r.id);
+        const edge = phase => entryRows.find((r,n) => r.phase === phase && r.ray.pressed && entryRows[n-1]?.ray.pressed === false);
+        const hiddenPress = edge(2), partialPress = edge(4);
+        const unchanged = typeof original.pref === 'boolean' && entryRows.every(r => r.id === original.id && r.pref === original.pref);
+        ok(unchanged && visibleSeat && hiddenPress && !hiddenPress.enabled && hiddenPress.show === 0 && !hiddenPress.rect && !hiddenPress.hover &&
+          hiddenPress.ray.x >= visibleSeat.rect.left && hiddenPress.ray.x <= visibleSeat.rect.right &&
+          hiddenPress.ray.y >= visibleSeat.rect.top && hiddenPress.ray.y <= visibleSeat.rect.bottom && entryRows.some(r => r.phase === 3 && !r.ray.pressed),
+          'Fresh trigger inside eventual Seated bounds while hidden produces no hit or preference change');
+        ok(unchanged && partialPress && partialPress.show > 0 && partialPress.show < .9 && partialPress.enabled && partialPress.rect &&
+          partialPress.hover === original.id && entryRows.some(r => r.phase === 5 && !r.ray.pressed),
+          'Fresh trigger on partially revealed Seated hovers without activation and releases');
+        await press('preview-mod-seated'); const changed = await readSeat();
+        await press('preview-mod-seated'); const restored = await readSeat();
+        ok([original, changed, restored].every(s => s.id === entryRows[0]?.id && s.show === 1) && changed.pref === !original.pref && restored.pref === original.pref,
+          `Visible Seated accepts both triggers on the same target: ${JSON.stringify([original, changed, restored])}`);
         await press('v2-nav-home');
         const footer=await readLayout(),catalog=['home','search','library','lobby','create','recordings','settings'];
         const visible=footer.items.filter(i=>/^v2-nav-(home|search|library|lobby|create|recordings|settings|more)$/.test(i.key??'')&&i.enabled&&!i.hidden&&i.want===1&&i.target).sort((a,b)=>a.x-b.x).map(i=>i.key.slice(7));
