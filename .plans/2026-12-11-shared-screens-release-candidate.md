@@ -6,6 +6,14 @@ Repository: this worktree, branch `menu-integration`. Umbrella Bead: `aerobeat-w
 
 ## Current decision and next check
 
+### December 12, 21:50 ET — Native drag moves Archive; release momentum still missing
+
+`.36.2` coder `af0e3aef-b7d3-4776-9eb1-bcadc4031416` (verified running; first pass pushed `8d806be7`, continued for SDK lifecycle) owns controller drag and tap arbitration only. Parent reviewed and repeated 11/11 source tests. Guest IWER build `integration-Cd-jPWzp.js` SHA256 `1181f5a147607a3b2979efd77cf623dd876b829d1fad06bef480d1bbef1efad8`: `.tmp/library467-2058/run6/left.webm` 21.57s, 193 frames. Tap opened Archive. Trigger moved Saturday Dance Floor by −0.21m without opening it; away stick left it still. Second stick missed its target. `scrollBy` does not invoke the public SDK throw lifecycle. Next: use beginDrag/dragBy/endDrag/cancelDrag, faster native flick and centered positive stick control. UI92 notified of adjacent art occlusion.
+
+`.41.2` `2aae595b` restores the real Preview audio hook and Home error state missing from the test fixture. Both next-song files passed 130/130 in 98.34s. No production change or claim about Auto.
+
+`.41.1` C19 confirmed scenery crossing and supplied `887ddd6`. Isolated QA only: previous private renderer plus `628df86..887ddd6` src diff, private commit `5991406`, tree `aa1e016645c6bb383dfa9426fadc93cd6296de80`. Discard dist-467b (old pin). Verified dist-467c supplier snapshot and D `/tmp/mix467c/dist-467c` integration-C2uGD3Nk.js SHA256 `b441e20f0a66c8f49fd8e8a95c16466e4ec6d1c47ab9dcdb2e1e17dbfdd609ef`. D browser lock exclusive: 7941 until 22:18:52 ET or handback, then F68 READY only, then 813 conditional, then 467 per Coordinator. No new actor started. One separate no-charge paid actor authorized for revised Flow90 and corrected a83b/b7aa only. Confirm service warmth and loaded timelines before interpreting; no cold generation. Fresh reviews and published proof pending.
+
 ### December 12, 21:15 ET — Four Archive covers visible; published checks still open
 
 Lead467 `.41.3` / `.36.1`: same local build as below (source `6f81deed`). Under `.tmp/library467-2058/`, `run4/left.webm` (11.854s) shows Library at 3.286s, Archive at 6.648s and unobstructed Saturday Dance Floor and Heavy Metal Friday at 8.892–11.534s. `run5/left.webm` (15.461s) shows hovered right-stick scrolling at 8.49–9.52s, then Seoul to Tokyo and Bass Drop at 12.71–14.94s. No trigger or route change. Parent checked `result4.jsonl` and `result5.jsonl`: all four named cards have live 256px covers. Fresh `.41.3.1` reviewer `f71231f0-baf7-497e-87fa-8cb656f55f97` (verified running, finished) requested the second pair. Independent `.41.3.2` foreground reviewer inspected both movies and requested no artwork change. Both noted the temporary hover tooltip covers adjacent artwork; refer to UI92. Only one review of stick movement. Next: non-hover, nested and boundary input, second stick review and latest-game E2E.
