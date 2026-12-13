@@ -6,6 +6,13 @@ Repository: this worktree, branch `menu-integration`. Umbrella Bead: `aerobeat-w
 
 ## Current decision and next check
 
+### December 12, 20:40 ET — first Flow90 turn captured; review in progress
+
+`.41.1` Private Root 3f140729+, UI c5dbdea, renderer af66d00 plus only cc39c39 source (local f98c468). Real Quest 2 emulation on Spark D: calibration → Home → archived Friday → Flow Easy 90° → Workout. Warm 63ea played through the first right turn. All 62 sign samples preceded the track switch. Last warning at 74.271s over destination X/Z 37.412/−21.520; track still straight. First sample after the cue at 74.324s had the track there and no sign. Still playing at 78.196s. No warm ordinary 360 confirmed; did not request it.
+
+- Movies: `.tmp/mix467/evidence-lane90/left.webm` and `video/page@544df93c246973fb327380ff0f94e5b7.webm` beneath that evidence folder. Shared with C19 and Coordinator. First fresh QA `28f17972-25d5-43b2-9a57-3989a2199050` verified running on `.41.1.1`: inspect warning visibility and track timing. Not installed acceptance. Next: reconcile feedback, fresh second review and current E2E.
+- Broker first stopped before any actor creation: default SDK profile failed client lookup. Explicit AeroBeat profile worked. One paid fixture deleted with 401, database and Cognito checks by 20:38:45 ET. D browser stopped and port free. 7941 notified for 21:00; F68 admin-on waits for its READY after guest testing. UI92 owns shared desktop scrolling; Root owns native XR axes and will mount the shared router with the next pin.
+
 ### December 12, 20:24 ET — guest recovery worked; verify the renderer in XR
 
 Lead467 owns the next run on Spark D, CPU8–15 only, in C19’s slot until 21:00 ET. Awaiting C19’s rebuilt bytes and exclusive browser handoff. Preflight real IWER calibration before creating a no-charge synthetic paid actor. Record archived Heavy Metal Friday Flow90 Easy through the first turn and 3.5 seconds beyond. Only try ordinary 360 with confirmed warm content: Backend2 found historical a83b but no fresh confirmation. No cold generation. Coordinator renewed one comp at a time, always verify deletion. Next D users: 7941 for 60 minutes guest, then F68’s Aero ground check. Broker exactly one admin-on actor only after F68 confirms readiness, RAM only, immediate 401 and database/Cognito deletion checks.
