@@ -28,7 +28,24 @@ const PANEL_RECTS = `(() => {
     // Yawed (the kit turns VR side panels toward the viewer): its left and right edges draw at different heights.
     const edgeH = q => [Math.abs(q[2][1] - q[0][1]), Math.abs(q[3][1] - q[1][1])];
     const yawed = quads.some(q => Math.abs(edgeH(q)[0] - edgeH(q)[1]) > 1);
-    return { key: it.key, keep: Boolean(it.keep), w: it.w, h: it.h, top: c.y - it.h * s / 2, bottom: c.y + it.h * s / 2, quads, yawed,
+    // In XR the bar rotates about its inner edge, not its center. Measure both
+    // ends of the nominal face there; decorative rims remain in quads above.
+    let hinge;
+    const sign = it.key === 'v2-header-bg' ? 1 : it.key === 'v2-nav-bg' ? -1 : 0;
+    if (menu.xr.active && sign) {
+      const l = ml.kit.layout, ctx = menu.context, M = it.root.getWorldTransform();
+      const wantY = sign > 0 ? l.headerY + l.headerH / 2 : l.footerY - l.footerH / 2;
+      const inv = ctx.cameraRotation.clone().invert();
+      const up = inv.transformVector(M.transformVector(new V(0, 1, 0), new V()), new V());
+      const pitch = Math.atan2(up.z, up.y) * 180 / Math.PI;
+      const ends = [-1, 1].map(side => {
+        const p = M.transformPoint(new V(side * it.w / 2, -sign * it.h / 2, 0), new V());
+        const offset = inv.transformVector(p.sub(ctx.worldAt(800, wantY, it.depth)), new V());
+        return { y: wantY - offset.y / ctx.pxAt(it.depth), depthError: offset.z / ctx.pxAt(it.depth) };
+      });
+      hinge = { ends, wantY, pitch, wantPitch: sign * 45 };
+    }
+    return { key: it.key, hinge, keep: Boolean(it.keep), w: it.w, h: it.h, top: c.y - it.h * s / 2, bottom: c.y + it.h * s / 2, quads, yawed,
       left: Math.min(...quads.flat().map(q => q[0])), right: Math.max(...quads.flat().map(q => q[0])),
       rimTop: Math.min(...quads.flat().map(q => q[1])), rimBottom: Math.max(...quads.flat().map(q => q[1])) };
   });
@@ -61,11 +78,19 @@ export function layoutFacts(page) {
 /** Rules 4 and 2: [] when the bars sit on kit.layout, every centre panel's bounds lie inside kit.layout.centre, and
  * the DRAWN rims keep at least the kit gap to both bars (so frames never touch or draw over a bar). Rim findings on
  * a yawed panel carry kitGap: the host bounds are inside the centre, the kit's VR side-panel yaw draws past them. */
+function barAligned(r, y, xr, tol = 0.5) {
+  if (!r) return false;
+  if (!xr) return Math.abs((r.top + r.bottom) / 2 - y) <= tol;
+  const h = r.hinge;
+  return h?.ends.length === 2 && Math.abs(h.pitch - h.wantPitch) <= 0.5
+    && h.ends.every(p => Math.abs(p.y - h.wantY) <= tol && Math.abs(p.depthError) <= tol);
+}
 export function panelViolations(f, tol = 0.5) {
   const out = [];
-  const headerY = f.header && (f.header.top + f.header.bottom) / 2, footerY = f.footer && (f.footer.top + f.footer.bottom) / 2;
-  if (!f.header || Math.abs(headerY - f.headerY) > tol) out.push({ bar: 'v2-header-bg', y: headerY, want: f.headerY });
-  if (!f.footer || Math.abs(footerY - f.footerY) > tol) out.push({ bar: 'v2-nav-bg', y: footerY, want: f.footerY });
+  for (const [key, r, y] of [['v2-header-bg', f.header, f.headerY], ['v2-nav-bg', f.footer, f.footerY]]) {
+    if (!barAligned(r, y, f.xr, tol)) out.push(f.xr ? { bar: key, hinge: r?.hinge ?? null }
+      : { bar: key, y: r && (r.top + r.bottom) / 2, want: y });
+  }
   for (const p of f.panels) {
     if (p.top < f.centre.top - tol || p.bottom > f.centre.bottom + tol) out.push({ panel: p.key, bounds: [Math.round(p.top), Math.round(p.bottom)], centre: [Math.round(f.centre.top), Math.round(f.centre.bottom)] });
     const top = f.header && edgeOver(p, f.header, 'top'), bottom = f.footer && edgeOver(p, f.footer, 'bottom');
@@ -84,11 +109,11 @@ export async function resizeReflow(page, size) {
     addEventListener('resize', () => { window.__mlResizeAt ??= performance.now(); }, { once: true });
   });
   await page.setViewportSize(size);
-  return page.evaluate(([size, src]) => new Promise(done => {
-    const t0 = performance.now();
+  return page.evaluate(([size, src, alignedSrc]) => new Promise(done => {
+    const aligned = (0, eval)(alignedSrc), t0 = performance.now();
     const check = () => {
       const l = window.__ml.kit.layout, rects = (0, eval)(src);
-      const bar = (key, y) => rects.some(r => r.key === key && Math.abs((r.top + r.bottom) / 2 - y) <= 0.5);
+      const bar = (key, y) => rects.some(r => r.key === key && aligned(r, y, window.__ml.menu.xr.active));
       const panels = rects.filter(r => !r.keep && r.w >= 300 && r.h >= 100);
       const out = panels.filter(r => r.top < l.centre.top - 0.5 || r.bottom > l.centre.bottom + 0.5);
       const resized = innerWidth === size.width && innerHeight === size.height && window.__mlResizeAt !== null;
@@ -99,7 +124,7 @@ export async function resizeReflow(page, size) {
       requestAnimationFrame(check);
     };
     requestAnimationFrame(check);
-  }), [size, PANEL_RECTS]);
+  }), [size, PANEL_RECTS, `(${barAligned})`]);
 }
 
 /** Rule 5: every clipped scroll list on screen (rows tagged by the host's scroll registry with it.scrollList).
