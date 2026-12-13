@@ -6,6 +6,10 @@ Repository: this worktree, branch `menu-integration`. Umbrella Bead: `aerobeat-w
 
 ## Current decision and next check
 
+### December 13, 10:33 AM ET — local webcam passed; combined Latest pending
+
+`.31.1` local `local-20261213-153053` passed 189/189 with UI `9cd56d50`, game `f6f29637`, driver `acc5274c` plus Playwright video only. First Pause #160 armed at 71035ms and consumed at 71575ms without replacement. Resume, second dwell #187, stopped Results and Home passed. Movie `.tmp/library467-2058/movie19/page@2bf8f3c2b6428a28754e5c4728e0ef86.webm` (97.16s) sent to UI92 for review. Keep separate from Latest `e39c9bf6` UI `a02a6985` (160 pass, 2 fail: old Pause Exit and VR tile checks). Recheck combined Latest and IWER after backoff for the external rate limit; do not waive no-errors. Keep settled HUD frames for both options. Correction: 7941 and F68 supply theme pins directly, not UI92. Wait for pushed pins. One replacement admin-on approved only on fresh F68 READY; D lock busy, no actor.
+
 ### December 13, 10:18 AM ET — IWER returned Home; no green run yet
 
 `.31.1` local `local-20261213-151117` reached Resume and B → shared Results while the driver waited for stock `menu.screen.id`. Reading the shared route and selecting `results-home` in `local-20261213-151527` verified stopped map 200bd, one XR session, same world and native Home return. **245/246 failed** the final error check: BeatSaver map metadata returned HTTP 429. Keep the check; defer further live requests while investigating metadata load. Source checks 355/355. Webcam `local-20261213-145828` did arm #160 at 69698ms but the target disappeared by 69784ms and #165 moved from y505.9 to 657.74. UI92 asked to stabilize Pause. No second gesture or route-only credit. Flat shared Exit/Results driver updated but not yet rerun. Picker supplier confirmed UI92 via 7941; index publishing source still pending.
