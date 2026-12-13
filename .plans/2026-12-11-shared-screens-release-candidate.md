@@ -6,6 +6,16 @@ Repository: this worktree, branch `menu-integration`. Umbrella Bead: `aerobeat-w
 
 ## Current decision and next check
 
+### December 13, 4:24 PM ET — Aero capture failed before Flow; D returned
+
+D service `i176z-ground-flow-1797190645` passed 69 of 70 checks. Aero replaced the theme in the same XR session, but the applied-world frame was black. Flow was not reached. Verified synthetic account deletion, browser and service exit and socket removal. Returned D at 2:39 PM ET. F68’s private driver `d61ebe29` now waits for the fade cover to be disabled before strict capture. Local syntax passed. Lead467 requested a new, explicitly timed Coordinator window. No staging or run until assigned.
+
+Meanwhile prepare both-eye capture for Aqua `ce461d0` and the return to menu. After Derrick chooses the HUD, check the six previously reviewed Flow90 warnings and send both eyes to C19 and 7941. Send UI92 a populated VR frame and wrist binding. No release repin. Pico’s browser was occupied at 4:17 PM ET. Latest-only wrist work remains independent of the HUD decision.
+
+Eight local Mixed packages in `/tmp/w4hsi-1212` passed the timing check. The 30 switches have 1.5-second warnings. The 52 turn leads vary from 3.777 to 4.146 seconds. All cue windows are ordered, disjoint and within the song. All tracks finish facing 12. First switch warnings: 63ea 72.787s, a83b 227.087s, b7aa 39.019s, 18cc 34.949s. This is package evidence only, not visible warning or full playback proof.
+
+Latest `142021-game` passed 287/0 on `cb6bb9d5` + UI `2576c0f9`, before `2c131647`. Webcam 192233 reached the new Continue checkpoint but never recorded a fresh measurement. Observe commit and tracking separately next time browser capacity permits.
+
 ### December 13, 2:26 PM ET — Charts timing corrected; fresh capture still needed
 
 Lead467 staged and matched `f49ad69c` on D. The lock was taken again before launch (exit 73, no browser or account). Continue nonblocking checks within the renewed window. The shared webcam driver now waits through one full render before sampling disabled Charts, as tested in run35. No XR or assertion changes. The three focused suites passed 356/356. This is not Latest acceptance.
