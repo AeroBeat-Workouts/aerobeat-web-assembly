@@ -6,6 +6,16 @@ Repository: this worktree, branch `menu-integration`. Umbrella Bead: `aerobeat-w
 
 ## Current decision and next check
 
+### December 13, 6:07 PM ET — active, no remaining execution hold
+
+Lead467 confirmed the Coordinator’s new Spark D window. The staged fade guard `d61ebe29` and launcher hashes match. The 6:06 PM ET lock check was occupied. Try nonblocking every two minutes before 7:00 PM ET. Run Home → Aero → Flow once only (20 minutes, CPUs 8–15, 8 GiB, one browser, one no-charge admin-on). Verify both 401s, database and Cognito deletion, teardown and slot return by 7:30 PM ET. No failure rerun. NY is separate: `85f31381` passed syntax, both patch hashes match and Root patch applies. Build against matching UI before a separately assigned capture.
+
+Wrist `.42`: 74/74 hands and webcam checks passed after supplying the missing Settings preview hook in the test fixture. Frozen UI lacks the Confirm export. Bind and build only against Latest; no movie or acceptance yet. Revised Aqua captures still await Derrick’s HUD choice.
+
+### December 13, 5:09 PM ET — Latest only: Wrist + Confirm
+
+Lead467 owns `aerobeat-web-assembly-0ruxr.42`. Bind the UI92 display-only Confirm region to tracked webcam input. Check primary-only hover, fresh opposite-hand entry after fill, immediate reset on loss or target change, and local persistence for both sides. Keep mouse and XR independent. Verify in the real game with both movies and fresh reviews before acceptance. Do not repin the frozen tuple or ship these edits in the RC.
+
 ### December 13, 4:24 PM ET — Aero capture failed before Flow; D returned
 
 D service `i176z-ground-flow-1797190645` passed 69 of 70 checks. Aero replaced the theme in the same XR session, but the applied-world frame was black. Flow was not reached. Verified synthetic account deletion, browser and service exit and socket removal. Returned D at 2:39 PM ET. F68’s private driver `d61ebe29` now waits for the fade cover to be disabled before strict capture. Local syntax passed. In the next assigned window Lead467 staged and verified `d61ebe29` under lock. The launch lock then remained occupied through the last usable two-minute check at 5:02 PM ET. Returned D at 5:04 PM ET without starting a service, browser or account. No new run evidence. Await a reserved gap from the Coordinator. No D access until reassigned.
