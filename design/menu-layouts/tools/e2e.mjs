@@ -2405,7 +2405,8 @@ if (xrPreshellOnly) {
               trigger(0);
             } else if (phase === 1 && !s.ray.pressed && !i.root.enabled && i.show === 0) trigger(1);
             else if (phase === 2 && s.ray.pressed) trigger(0);
-            else if (phase === 3 && !s.ray.pressed && i.show > .15 && i.show < .45 && hover === i.id) trigger(1);
+            // Request at the first released hover. The actual pressed edge must still arrive before .9 below.
+            else if (phase === 3 && !s.ray.pressed && i.show > 0 && i.show < .9 && hover === i.id) trigger(1);
             else if (phase === 4 && s.ray.pressed) trigger(0);
             if (i.show === 1 || trace.rows.length >= 80) { trace.stop(); trace.done = true; }
           });
