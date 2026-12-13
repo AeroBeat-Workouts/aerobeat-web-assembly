@@ -10,7 +10,7 @@ import { createHands, WRIST_DIAMETER } from '../src/menu/hands.js';
 import { createVerbs } from '../src/menu/verbs.js';
 
 test('native stick uses the hovered panel axis once, including at a boundary', t => {
-  const { api, source, frame, press, selected } = fixture(t);
+  const { api, input, source, frame, press, release, selected } = fixture(t);
   const axes = [0, 0, .15, 0];
   Object.assign(source, { gamepad: { axes } });
   const travel = [];
@@ -20,8 +20,47 @@ test('native stick uses the hovered panel axis once, including at a boundary', t
   frame(); axes[3] = 1; frame();
   axes[2] = .5; frame(); axes[2] = -1; frame();
   press(); frame();
+  assert.equal(selected.length, 0);
+  api.runAfterSelect(() => assert.equal(selected.length, 1));
+  input.fire('select', source);
+  release();
   assert.equal(selected.length, 1);
   assert.deepEqual(travel, [11.52, -11.52]);
+});
+
+test('controller drag captures the inner viewport past bounds and never clicks after reversal', t => {
+  const { api, input, source, frame, press, release, selected, translate } = fixture(t);
+  const travel = [], presses = [];
+  const region = { axis: 'y', rayToDesign: ({ origin }) => ({ x: 0, y: origin.x }),
+    contains: (_, y) => Math.abs(y) < 6, scrollBy(delta) { travel.push(delta); return false; } };
+  api.setScrollRegions(() => [region, { ...region, scrollBy: () => assert.fail('chained') }]);
+  api.onPress(o => presses.push(o.x));
+  frame(); press(); translate(5); frame();
+  assert.deepEqual(travel, []);
+  input.fire('select', source); release();
+  assert.deepEqual(presses, [0]);
+  translate(0); frame(); press(); translate(6); frame(); translate(10); frame(); translate(0); frame();
+  input.fire('select', source); release();
+  assert.deepEqual(travel, [-6, -4, 10]);
+  assert.equal(selected.length, 1);
+  assert.deepEqual(presses, [0]);
+  translate(10); frame(); press();
+  assert.deepEqual(presses, [0, 10]); // Outside the viewport is still immediate.
+});
+
+test('route change, source removal, pose loss and cancelled select consume pending taps', t => {
+  const { api, input, source, frame, press, release, selected, setPose } = fixture(t);
+  const region = { axis: 'x', rayToDesign: () => ({ x: 0, y: 0 }), contains: () => true,
+    scrollBy: () => assert.fail('unexpected scroll') };
+  let live = [region];
+  api.setScrollRegions(() => live);
+  frame(); press(); live = [{ ...region }]; input.fire('select', source); release();
+  press(); input.fire('remove', source); frame(); input.fire('select', source); release();
+  press(); setPose(false); frame(); setPose(true); frame(); input.fire('select', source); release();
+  press(); release(); input.fire('select', source);
+  assert.equal(selected.length, 0);
+  press(); input.fire('select', source); release();
+  assert.equal(selected.length, 1);
 });
 
 function fixture(t, withDraw = false) {

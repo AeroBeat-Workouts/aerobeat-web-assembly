@@ -140,18 +140,53 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
     clearStartup(); nativeEntry = null; settleEntry(new Error("XR entry ended before its first rendered frame"));
     mode = null;
     if (!presenting) return;
-    presenting = false; rays.clear(); primary = null; hit = null; hands.setRay(null); afterSelect = [];
+    presenting = false; rays.clear(); drags.clear(); primary = null; hit = null; hands.setRay(null); afterSelect = [];
     flatPending = !restoreFlat; onEnd(restoreFlat); restoreFlat = true; emit();
   };
   // WebXR "select" (trigger or pinch released) is a user activation on Quest: work queued with
   // runAfterSelect runs here, so it may start another XR session or play audio.
-  const onSelect = (/** @type {import("playcanvas").XrInputSource} */ src) => { if (src === INERT || !presenting) return; const fns = afterSelect; afterSelect = []; for (const fn of fns) fn(); };
+  const drags = new Map();
+  function moveDrag(src, ray) {
+    const drag = drags.get(src);
+    if (!drag) return;
+    const { region } = drag;
+    const p = ray && getScrollRegions?.().includes(region) &&
+      region.rayToDesign({ origin: ray.o, direction: ray.d });
+    if (!p) { drags.delete(src); return; }
+    // Capture continues outside the viewport, even when scrolling is clamped.
+    const delta = drag.last - p[region.axis];
+    if (!drag.moved && Math.abs(delta) < 6) return;
+    drag.moved = true;
+    drag.last = p[region.axis];
+    if (delta) region.scrollBy(delta);
+  }
+  const onSelect = (/** @type {import("playcanvas").XrInputSource} */ src) => {
+    if (src === INERT || !presenting || !xr.input.inputSources.includes(src)) return;
+    moveDrag(src, rays.get(src));
+    const drag = drags.get(src);
+    drags.delete(src);
+    // Dispatch the original press once, still inside native user activation.
+    if (drag && !drag.moved) for (const fn of pressListeners) fn(drag.o, drag.d, src);
+    const fns = afterSelect; afterSelect = []; for (const fn of fns) fn();
+  };
+  // selectend without a successful select is cancellation, not a tap.
+  const onSelectEnd = src => { drags.delete(src); };
   /** @param {import("playcanvas").XrInputSource} src */
   const onSelectStart = (src) => {
     if (src === INERT || !presenting || !xr.input.inputSources.includes(src)) return;
     primary = src; selects++;
     const ray = rays.get(src);
-    if (ray) for (const fn of pressListeners) fn(ray.o, ray.d, src);
+    drags.delete(src);
+    if (!ray) return;
+    if (!src.hand && src.targetRayMode === 'tracked-pointer' && getScrollRegions) {
+      for (const region of getScrollRegions()) {
+        const p = region.rayToDesign({ origin: ray.o, direction: ray.d });
+        if (!p || !region.contains(p.x, p.y)) continue;
+        drags.set(src, { region, last: p[region.axis], moved: false, o: ray.o.clone(), d: ray.d.clone() });
+        return;
+      }
+    }
+    for (const fn of pressListeners) fn(ray.o, ray.d, src);
   };
   /** @param {import("playcanvas").XrInputSource} src */
   const onSqueezeStart = (src) => {
@@ -160,7 +195,7 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
     if (ray) for (const fn of squeezeListeners) fn(ray.o, ray.d, src);
   };
   /** @param {import("playcanvas").XrInputSource} src */
-  const onRemove = (src) => { rays.delete(src); if (primary === src) primary = null; };
+  const onRemove = (src) => { rays.delete(src); drags.delete(src); if (primary === src) primary = null; };
   // Each source's ray comes from its WebXR target-ray pose: the browser's own pointer for a
   // controller, and for a tracked hand the steadied pinch ray (PlayCanvas's hand ray follows the
   // fingers, so it swings away from the target as the pinch closes).
@@ -177,7 +212,7 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
     const m = rig.getWorldTransform();
     for (const s of xr.input.inputSources) {
       const pose = frame.getPose(s.inputSource.targetRaySpace, space);
-      if (!pose) { rays.delete(s); continue; }
+      if (!pose) { rays.delete(s); drags.delete(s); continue; }
       const r = rays.get(s) ?? { o: new pc.Vec3(), d: new pc.Vec3() };
       const { position: p, orientation: q } = pose.transform;
       m.transformPoint(lp.set(p.x, p.y, p.z), r.o);
@@ -195,6 +230,7 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
     xr.on("end", onXrEnd);
     xr.input.on("selectstart", onSelectStart);
     xr.input.on("select", onSelect);
+    xr.input.on("selectend", onSelectEnd);
     xr.input.on("squeezestart", onSqueezeStart);
     xr.input.on("remove", onRemove);
   }
@@ -233,6 +269,8 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
         if (s === src) hands.setRay({ x: -1e5, y: -1e5, pressed: s.selecting });
         continue;
       }
+      if (s.selecting) moveDrag(s, ray);
+      else drags.delete(s);
       const { o, d } = ray;
       if (s === src) {
         scrollStick(s, o, d, dt);
@@ -270,7 +308,7 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
     get hit() { return hit; },
     /** How many trigger or pinch presses started (probe hook). */
     get selects() { return selects; },
-    setScrollRegions(provider) { getScrollRegions = provider; },
+    setScrollRegions(provider) { drags.clear(); getScrollRegions = provider; },
     update,
     /**
      * Enters the chosen native mode from a fresh user gesture. Resolves after two
@@ -395,6 +433,7 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
         xr.off("end", onXrEnd);
         xr.input.off("selectstart", onSelectStart);
         xr.input.off("select", onSelect);
+        xr.input.off("selectend", onSelectEnd);
         xr.input.off("squeezestart", onSqueezeStart);
         xr.input.off("remove", onRemove);
       }
