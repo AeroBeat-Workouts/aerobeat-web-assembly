@@ -2411,6 +2411,35 @@ if (xrPreshellOnly) {
           ok(settings.screen==='home-v2'&&settings.panel==='settings','native direct Settings reaches current shared Settings');await press('v2-nav-home');
           console.log('GAP: no genuine2+ overflow More state in this native profile; popup clearance/selection not proved here.');
         }
+        // Run last: stick motion must not change the drag/snap or Preview samples above.
+        stage='Quest3 native right thumbstick on Home';
+        await settle();
+        const strip=await readLayout();
+        const card=strip.items.find(i=>/^v2-card-/.test(i.key??'')&&available(strip,i.key));
+        const direction=available(strip,'v2-carousel-next')?1:available(strip,'v2-carousel-prev')?-1:0;
+        if(!card||!direction||strip.panel!=='home'||strip.busy||!strip.settled)throw new Error('No idle Home strip with a live card and room to scroll');
+        await page.evaluate(aimController,card.key);
+        await page.waitForFunction(id=>[...window.__ml.kit.items].some(i=>i.id===id&&i.target?.hover),card.id,{timeout:6000});
+        const stick=value=>page.evaluate(value=>window.__xrDevice.controllers.right.updateAxis('thumbstick','x-axis',value),value);
+        const sampleStick=()=>page.evaluate(id=>{
+          const ml=window.__ml,pad=ml.menu.app.xr.input.inputSources.find(s=>s.handedness==='right')?.gamepad;
+          const i=[...ml.kit.items].find(i=>i.alive&&!i.removing&&i.id===id);
+          return {frame:window.__xrLayoutGuards.frames,mapping:pad?.mapping,axis:pad?.axes[2],x:i?.x,y:i?.y,screen:window.__screen,panel:ml.homeV2State.panel};
+        },card.id);
+        const before=await sampleStick();
+        let dead,held;
+        try {
+          await stick(.1*direction);await page.waitForTimeout(400);dead=await sampleStick();
+          await stick(.7*direction);await page.waitForTimeout(650);held=await sampleStick();
+        }finally{await stick(0);}
+        await settle();
+        const released=await sampleStick(),end=await captureLayout('home-stick-release');
+        const samples={before,dead,held,released};
+        writeFileSync(join(shotsOut,'xr-layout-stick.json'),JSON.stringify({id:card.id,direction,...samples},null,2));
+        const native=(s,value)=>s.mapping==='xr-standard'&&Math.abs(s.axis-direction*value)<.01&&s.screen==='home-v2'&&s.panel==='home'&&Math.abs(s.y-before.y)<=.5;
+        ok(native(before,0)&&native(dead,.1)&&dead.frame>before.frame&&Math.abs(dead.x-before.x)<=.5,'native right thumbstick stays within deadzone without moving Home');
+        ok(native(held,.7)&&held.frame>dead.frame&&(dead.x-held.x)*direction>.5,'native right thumbstick moves the hovered strip in the requested direction');
+        ok(native(released,0)&&released.frame>held.frame&&end.settled&&!end.busy,'native right thumbstick returns to neutral and Home reports idle');
       }finally{
         const g=await page.evaluate(()=>{const p=window.__xrLayoutGuards;p.active=false;window.__ml.menu.app.off('update',p.sample);return {frames:p.frames,aggregateBusyFrames:p.aggregateBusyFrames,seen:p.seen,bad:p.bad};});
         writeFileSync(join(shotsOut,'xr-layout-guards.json'),JSON.stringify(g,null,2));
