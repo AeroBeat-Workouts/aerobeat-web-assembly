@@ -2523,7 +2523,30 @@ if (desktopScrollOnly) {
       await page.mouse.click(peek.x, peek.y); await settle();
       ok(inert && await screen() === 'home-v2' && (await centeredHomeCard()).id === center.id, `${peek.key}: clipped hover and click inert`);
     }
-    await page.mouse.click(center.cx, center.cy);
+    // Walk both category boundaries, then return to the drag selection for the short click.
+    const start = (await page.evaluate(() => window.__ml.homePlaylistIds)).indexOf(center.playlistId);
+    if (start < 0 || start > 8) throw new Error(`Unknown carousel selection ${center.key}`);
+    let current = center, index = start;
+    for (const stop of [0, 8, start]) {
+      while (index !== stop) {
+        const step = Math.sign(stop - index);
+        if (!await click(step > 0 ? 'v2-carousel-next' : 'v2-carousel-prev')) throw new Error(`Missing arrow at ${index}`);
+        await settle();
+        current = await centeredHomeCard();
+        index += step;
+        ok(current.key === `v2-card-${Math.floor(index / 3)}-${index % 3}`, `Native carousel step to ${index}: ${current.key}`);
+      }
+      if (stop === 0 || stop === 8) {
+        const blocked = await page.evaluate(key => {
+          const { kit, menu } = window.__ml;
+          const arrow = [...kit.items].find(i => i.alive && !i.removing && i.key === key);
+          return Boolean(arrow?.disabled && menu.hands.targets.find(t => t.name === arrow.id)?.disabled && !menu.hands.targetsOnScreen()[arrow.id]);
+        }, stop === 0 ? 'v2-carousel-prev' : 'v2-carousel-next');
+        ok(blocked, `Outward arrow disabled at ${stop}`);
+        await shot(`limit-${stop}`);
+      }
+    }
+    await page.mouse.click(current.cx, current.cy);
     await settle();
     const opened = await page.evaluate(() => window.__screen === 'home-v2-preview' && window.__ml.previewV2Model().playlist.id);
     ok(center.playlistId && opened === center.playlistId, `Short click on ${center.key} opens ${center.playlistId}, got ${opened}`);
