@@ -6,6 +6,14 @@ Repository: this worktree, branch `menu-integration`. Umbrella Bead: `aerobeat-w
 
 ## Current decision and next check
 
+### December 13, 11:37 AM ET — Latest passed while the UI changed
+
+Lead467 verified pipeline run `111947-game` (11:19:47–11:35:57 AM ET): 287 reported checks, zero failures. Assembly `7b7f9cc1+` in all three logs: flat 189/189, webcam startup 38/38, IWER 246/246. The pipeline published UI `986ac76` at 11:14:21 AM ET, then `86e3737` and `6c0d26b` during the run. Do not claim a frozen UI pass. Earlier `105134-game` on `14116c06+` also passed 287/0. Mock UI testing is separate.
+
+Both prior D windows ended without an actor. Coordinator order: after reporting Latest, request fresh F68 READY for one no-charge Home → Aero → Flow run. Verify both 401s and database/Cognito cleanup before a separate b7aa Flow90 actor. Compare the actual package checksum against Backend2’s local writer reference, not just the older warm summary. No cold generation.
+
+Local picker `picker24.log` on `dist-picker20` stopped at 45/46 on theme-down and logged a BeatSaver 429. Diagnose paging before claiming four previews. Publisher handoff needs five separate index cards, including the distinct Aero R3 candidate.
+
 ### December 13, 11:10 AM ET — connection recovered; continue the guest picker
 
 The WebSocket 1006 interruption cleared. Lead467 resumed the same goal. Verify pushed `14116c06` in the cleared guest Settings picker: browse all four previews without changing worlds. Check four default review buttons and a separately labeled Aero R3 with the publisher. Repeat Latest after integration; the green run below predates these pins. No RC approval.
