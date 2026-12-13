@@ -5,7 +5,6 @@
 // Shared view: {paid, signedIn, loading?, error?} (paid is an explicit boolean).
 // Playlist: {id,name,coverImage,songs:[{title,artist,length,coverImage}],total,
 //            kind?,themeNote?,themeName?,themeImage?}.
-// Home: {daily,cards:[up to three playlists]}; actions: {selectPlaylist,library,search}.
 // Preview: {playlist,page,mode,useTheme,playLocked?,playDisabled?,backLabel?,
 //           progress?:{loading?,last?,best?,friends?:[{handle,score,when}],community?}};
 // actions: {back,play,options,selectMode,setUseTheme,setPage}.
@@ -71,34 +70,6 @@ export function accountSummarySpec(kit, readView, onSelect) {
         T(g, day, 56 + i * (W - 112) / 6, 86, { size: 11, weight: 400, align: 'center', max: 32 });
       });
     } };
-}
-
-/** Three recommendation slots, no heading or prototype discovery/Mock controls. */
-export function renderHome(kit, view, actions) {
-  const s = screen(kit, view), { T, coverDisc, wrapLines } = kit.draw, SOFT = kit.tokens.soft;
-  s.add({ kind: 'ring', x: 430, y: 420, w: 500, name: 'daily',
-    onSelect: () => actions.selectPlaylist(s.view.daily), draw: (g, W) => {
-      const d = s.view.daily, r = W / 2;
-      coverDisc(g, d?.coverImage, r, 108, 74);
-      T(g, d?.name ?? status(s.view), r, 228, { size: 40, align: 'center', max: W - 60 });
-      T(g, "Today's playlist", r, 266, { size: 24, weight: 400, align: 'center', max: W - 80 });
-      T(g, d ? count(d) : '', r, 300, { size: 22, weight: 400, align: 'center', color: SOFT, max: W - 80 });
-    } }, (v) => ({ disabled: Boolean(v.loading || !v.daily) }));
-  ['recommended', 'popular', 'newToYou'].forEach((name, i) => {
-    s.add({ kind: 'bubble', x: 950 + i * 240, y: 340, w: 210, inset: 32, name: 'foryou-' + name,
-      onSelect: () => actions.selectPlaylist(s.view.cards?.[i]), draw: (g, W) => {
-        const p = s.view.cards?.[i], r = W / 2;
-        coverDisc(g, p?.coverImage, r, 46, 28);
-        const lines = wrapLines(g, p?.name ?? status(s.view), W * 0.66, { size: 20, weight: 700 }).slice(0, 2);
-        lines.forEach((line, j) => T(g, line, r, 102 + j * 22, { size: 20, align: 'center', max: W * 0.68 }));
-        T(g, p?.kind ?? '', r, 104 + lines.length * 22, { size: 14, weight: 400, align: 'center', color: SOFT, max: W * 0.56 });
-      } }, (v) => ({ locked: false, disabled: Boolean(v.loading || !v.cards?.[i]) }));
-  });
-  s.add({ kind: 'bubble', x: 300, y: 820, w: 210, label: 'Library', icon: 'library', name: 'library',
-    onSelect: () => actions.library() });
-  s.add({ kind: 'bubble', x: 1300, y: 820, w: 210, label: 'Search', icon: 'search', name: 'search',
-    onSelect: () => actions.search() });
-  return s;
 }
 
 /** Card selection never invokes play. Only the explicit native Play part does. */

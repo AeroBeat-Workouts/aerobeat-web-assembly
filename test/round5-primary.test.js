@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { readFileSync } from 'node:fs';
 import { createKit } from '../src/menu/kit/index.js';
-import { accountSummarySpec, renderHome, renderPlaylistPreview, renderOptions, renderSetupWebcam, renderSetup } from '../src/integration/round5-primary.js';
+import { accountSummarySpec, renderPlaylistPreview, renderOptions, renderSetupWebcam, renderSetup } from '../src/integration/round5-primary.js';
 
 test('production chrome binds the summary to current SDK identity and existing redraw', () => {
   const source = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
@@ -68,7 +68,6 @@ function setup(t, tokens = {}) {
 const part = (s, name) => s.parts.find((p) => p.key === name);
 const songs = Array.from({ length: 11 }, (_, i) => Object.freeze({ title: `Song ${i}`, artist: 'Artist', length: '3:00' }));
 const playlist = Object.freeze({ id: 'real-id', name: 'Real playlist', songs: Object.freeze(songs), total: '33:00', themeNote: 'Theme note', themeName: 'Aqua' });
-const home = Object.freeze({ paid: false, signedIn: true, daily: playlist, cards: Object.freeze([playlist, playlist, playlist]) });
 
 test('account chrome restores approved summary roles with real identity and blank unsupported stats', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
@@ -112,28 +111,6 @@ test('account chrome keeps unknown identity blank and guest geometry/destination
   assert.equal(first.alive,false);
   assert.deepEqual(f.labels.map(l=>l.text), ['Guest Athlete']);
   f.select(next); assert.deepEqual(calls,['account']);
-});
-
-test('Home keeps approved geometry, three actual inset registrations and selection-only Premium', (t) => {
-  const f = setup(t), selected = [];
-  const s = renderHome(f.kit, home, { selectPlaylist: (p) => selected.push(p), library() {}, search() {} });
-  f.tick();
-  assert.equal(s.parts.length, 6);
-  assert.equal(f.fills.filter(fill => fill === '#FFC93C').length, 4, 'three recommendation crowns and Search use the approved common paint');
-  assert.deepEqual([part(s, 'daily').x, part(s, 'daily').y, part(s, 'daily').w], [430, 420, 500]);
-  const cards = s.parts.filter((p) => p.key.startsWith('foryou-'));
-  assert.deepEqual(cards.map((p) => [p.x, p.y, p.w]), [[950, 340, 210], [1190, 340, 210], [1430, 340, 210]]);
-  assert.ok(cards.every((p) => f.targets.get(p.id).inset === 32));
-  assert.equal([...f.kit.items].some((p) => p.key === 'premium-tip'), false);
-  f.select(cards[0]); assert.equal(selected.length, 0);
-  assert.ok([...f.kit.items].some((p) => p.key === 'premium-tip'));
-  f.kit.hideTip(); f.tick();
-  f.select(part(s, 'daily')); assert.deepEqual(selected, [playlist]);
-  const ids = s.parts.map((p) => p.id);
-  s.update({ ...home, paid: true });
-  assert.deepEqual(s.parts.map((p) => p.id), ids);
-  f.select(cards[1]); assert.deepEqual(selected, [playlist, playlist]);
-  assert.equal(home.paid, false);
 });
 
 test('preview reports mode/theme/page requests without state mutation or implicit Play', (t) => {
@@ -213,14 +190,14 @@ test('renderer drawings use this kit typeface/palette and never invent progress'
 });
 
 test('screen retirement is scoped/idempotent; remount keeps keys with fresh native IDs', (t) => {
-  const f = setup(t), actions = { selectPlaylist() {}, library() {}, search() {} };
-  const first = renderHome(f.kit, home, actions), other = f.kit.add({ kind: 'pill', name: 'chrome', x: 0, y: 0, w: 60, onSelect() {} });
+  const f = setup(t), view = { playlist, paid: false, page: 0, mode: 'flow' };
+  const first = renderPlaylistPreview(f.kit, view, {}), other = f.kit.add({ kind: 'pill', name: 'chrome', x: 0, y: 0, w: 60, onSelect() {} });
   first.reveal({ delay: 0, stagger: 0 }); f.tick(); first.remove(); first.remove();
-  first.update({ ...home, paid: true });
+  first.update({ ...view, paid: true });
   assert.equal(first.view.paid, false);
   f.tick(); assert.equal(other.alive, true);
   assert.ok(first.parts.every((p) => !p.alive && !f.targets.has(p.id)));
-  const second = renderHome(f.kit, home, actions);
+  const second = renderPlaylistPreview(f.kit, view, {});
   assert.deepEqual(first.parts.map((p) => p.key), second.parts.map((p) => p.key));
   assert.ok(second.parts.every((p, i) => p.id !== first.parts[i].id));
   f.kit.dispose(); assert.equal(f.targets.size, 0);

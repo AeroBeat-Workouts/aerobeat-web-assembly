@@ -16,7 +16,8 @@ import { effectiveAthleteDifficulty, difficultyLevels } from '../src/athlete-ada
 import { createCameraMenuControls, CAMERA_MENU_CONTROLS_SETTING } from '../src/integration/camera-menu-controls.js';
 import { bindNativeWebcamWrists } from '../src/menu/native-webcam.js';
 import { homeCardView, feedView } from '../src/integration/friends.js';
-import { accountSummarySpec, renderHome, renderPlaylistPreview, renderOptions, renderSetup, renderSetupWebcam } from '../src/integration/round5-primary.js';
+import { renderHomeV2 } from '../src/integration/home-v2.js';
+import { accountSummarySpec, renderPlaylistPreview, renderOptions, renderSetup, renderSetupWebcam } from '../src/integration/round5-primary.js';
 import { ISSUE_CHOICES, playlistIssueContext, issueFormUrl } from '../src/integration/round5-issue.js';
 import { renderSettingsV2, renderAccountV2, renderOptionsV2 } from '../src/integration/settings-v2.js';
 import { renderPreviewV2 } from '../src/integration/preview-v2.js';
@@ -183,8 +184,7 @@ function fixture() {
       getWorkoutModifiersSnapshot() { return {...modifiers,locked:false}; },
       async setWorkoutModifiers(next) {Object.assign(modifiers,next);calls.push(['modifiers',next]);},
       async selectGameplayAxes(id) { calls.push(['axes', id]); this.lastGameplayRulesetId = id; } },
-    // This VM checks host intents, not Home artwork. Actual Home composition is checked separately.
-    createMenuKit: () => kit, attachSharedMenuFraming: (_menu, _host, _visible, refresh) => { context.framingRefresh = refresh; return () => {}; }, renderHomeV2: renderHome,
+    createMenuKit: () => kit, attachSharedMenuFraming: (_menu, _host, _visible, refresh) => { context.framingRefresh = refresh; return () => {}; }, renderHomeV2,
     ONBOARDING_V2_ROUTES,
     // Record Root's actual route/view/actions while running the real public adapter.
     // Canvas/native kit doubles provide source lifecycle proof only.
@@ -203,7 +203,7 @@ function fixture() {
     },
     homeCardView, feedView, isRemovedSong: () => false,
     createRound5Host: (o) => createRound5Host({ ...o, makeKit: o.makeSharedKit }),
-    accountSummarySpec, renderHome, renderPlaylistPreview, renderOptions, renderSetup, renderSetupWebcam, renderDeviceSignIn,
+    accountSummarySpec, renderPlaylistPreview, renderOptions, renderSetup, renderSetupWebcam, renderDeviceSignIn,
     ISSUE_CHOICES, playlistIssueContext, issueFormUrl,
     Image: class {}, HTMLVideoElement: class {},
     document: { querySelector() { return { click() { calls.push(['camera']); } }; } },
@@ -335,7 +335,10 @@ test('guest and free music Play reaches the real run boundaries; Boxing and modi
     const {context: c, daily, part, calls} = fixture();
     c.state.athleteTier = tier;
     c.probe.showRound5('home');
-    for (const id of ['library', 'search']) assert.equal(Boolean(part(id).locked), false);
+    for (const id of ['v2-nav-library', 'v2-nav-search']) {
+      assert.equal(Boolean(part(id).locked), false);
+      assert.equal(Boolean(part(id).disabled), false);
+    }
     c.myMusic = { libraryItem: () => ({title:'My Music', sub:'Sign in'}) };
     c.isRemovedSong = song => Boolean(song.removed);
     c.removedSongItem = song => ({title:'Removed', removedSong:song});
@@ -693,7 +696,7 @@ test('post-native-setup Home → preview → Options never starts; only explicit
   // hook suite. Camera permission/decoded video cannot establish calibration.
   assert.equal(c.calibrationProfile.inputMode(), 'webcam');
   assert.equal(c.camera.video.readyState, 0);
-  assert.equal(c.round5Host.route, 'home'); part('daily').onSelect();
+  assert.equal(c.round5Host.route, 'home'); part('v2-hero').onSelect();
   assert.equal(c.round5Host.route, 'preview');
   calls.findLast(row => row[0] === 'preview-v2-render')[2].options();
   assert.equal(c.round5Host.route, 'options'); part('opt-difficulty-1').onSelect(part('opt-difficulty-1'));
@@ -799,7 +802,7 @@ test('native Library stays host-owned and Library/results Back re-enter producti
   c.renderLibraryV2=(owner,view,actions)=>{calls.push(['library-render',view,actions]);
     const parts=[owner.add({key:'library-body'}),owner.add({key:'library-back',onSelect:actions.back})];
     return{parts,reveal(){},update(){},remove(){for(const p of parts)owner.remove(p);}};};
-  c.probe.showRound5('home'); part('library').onSelect();
+  c.probe.showRound5('home'); part('v2-nav-library').onSelect();
   assert.equal(c.round5Host.active,true);assert.equal(c.round5Host.route,'library');assert.equal(c.vertical.route,'library');
   assert.equal(menu.screen.id,'home','Library never enters the disabled stock renderer');menu.tick();
   assert.equal(c.round5Host.route,'library','native tick must not replace the actual Library');

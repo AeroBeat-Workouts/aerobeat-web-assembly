@@ -25,7 +25,7 @@ function fixture(t, {narrow=false,xr=false}={}) {
   const actions=Object.fromEntries(['selectPlaylist','library','friends','search','home','account','settings','calibrate','fullscreen'].map(k=>[k,(...args)=>calls.push([k,...args])]));
   const screen=renderHomeV2(kit,view,actions);
   t.after(()=>{screen.remove();[globalThis.document,globalThis.innerWidth,globalThis.innerHeight]=old;});
-  return {kit,menu,screen,view,calls,updates,find:name=>[...items].find(p=>p.name===name)};
+  return {kit,menu,screen,view,actions,calls,updates,find:name=>[...items].find(p=>p.name===name)};
 }
 test('Home actually uses public body and forwards real catalog/native identity to Root',t=>{
   const f=fixture(t),part=f.find('v2-hero')??f.find('v2-card-0-0'),input={source:'xr'};
@@ -74,13 +74,43 @@ test('all playlist sources use current records and preserve native arguments; lo
   stale.onSelect(stale,input);assert.equal(f.calls.length,count,'removed record cannot route');
   f.screen.remove();stale.onSelect(stale,input);assert.equal(f.calls.length,count,'removed screen cannot route');
 });
-test('installed public Hero starts on daily; thumbnail focus alone does not route (B only)',t=>{
-  const f=fixture(t),hero=f.find('v2-hero');
-  if(!hero){t.skip('Installed public presenter is A; B Hero behavior requires Parent normal B intake');return;}
-  const input={source:'xr'};
+test('public Hero opens daily and focused recommendations without a tier lock or automatic navigation',t=>{
+  let now=1000;
+  t.mock.method(performance,'now',()=>now);
+  const f=fixture(t),hero=f.find('v2-hero'),input={source:'xr'};
+  const ids=f.screen.parts.map(p=>p.id);
   assert.equal(hero.playlist.id,f.view.daily.id);
-  f.find('v2-card-1-0').onSelect(f.find('v2-card-1-0'),input);
-  assert.equal(f.calls.length,0,'B thumbnails focus locally, not Preview');
+  hero.target.onSelect(hero,input);
+  assert.deepEqual(f.calls,[['selectPlaylist',f.view.daily,hero,input]]);
+  for(const paid of [false,true]){
+    f.screen.update({...f.view,paid});
+    assert.deepEqual(f.screen.parts.map(p=>p.id),ids);
+    const card=f.find(`v2-card-1-${Number(paid)}`),count=f.calls.length;
+    assert.ok(!card.target.disabled);
+    card.target.onSelect(card,input);
+    for(let frame=0;frame<60;frame++){
+      now+=1000/60;
+      for(const update of f.updates) update();
+    }
+    assert.equal(f.calls.length,count,'thumbnail focus alone does not open Preview');
+    assert.equal(hero.playlist.id,f.view.cards[Number(paid)].id);
+    hero.target.onSelect(hero,input);
+    assert.deepEqual(f.calls.at(-1),['selectPlaylist',f.view.cards[Number(paid)],hero,input]);
+  }
+});
+test('public Home retires only its own parts and remounts with fresh targets',t=>{
+  const f=fixture(t),parts=[...f.screen.parts],hero=f.find('v2-hero');
+  const other=f.kit.add({name:'unrelated'});
+  f.screen.reveal({delay:0,stagger:0});
+  f.screen.remove();f.screen.remove();
+  f.screen.update({...f.view,paid:true});
+  hero.target.onSelect(hero,{source:'xr'});
+  assert.deepEqual(f.calls,[]);
+  assert.ok(other.alive && parts.every(p=>!p.alive && !f.kit.items.has(p)));
+  const next=renderHomeV2(f.kit,f.view,f.actions);
+  t.after(()=>next.remove());
+  assert.deepEqual(next.parts.map(p=>p.name),parts.map(p=>p.name));
+  assert.ok(next.parts.every((p,i)=>p.id!==parts[i].id));
 });
 test('unknown statistics/completion/presence are not fabricated',()=>{
   const model=homeScreenModel({daily:{id:'a',name:'Actual'},cards:[],library:[],friendsCard:{lines:['Private']}});
