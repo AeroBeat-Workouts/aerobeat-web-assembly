@@ -853,9 +853,11 @@ async function menuButtonToResults(J, label, expectMap, expectPurpose, how = 'mo
   if (activateNative) await activateNative();
   else if (how === 'touch') await J.page.locator('#back-to-menu').tap();
   else await J.page.locator('#back-to-menu').click();
-  const back = await waitScreen(J, 'results', null, 20000);
+  const back = activateNative
+    ? await until(J.page, () => window.__integration.round5.route === 'results' && !window.__integration.menu.moving, null, 20000)
+    : await waitScreen(J, 'results', null, 20000);
   await settle(J);
-  const r = await J.ev(() => { const x = (/** @type {any} */ (window)).__integration, g = /** @type {any} */ (document.querySelector('aero-game')); return { screen: x.menu.screen.id, hidden: x.menu.hidden, body: document.body.classList.contains('hosted'), mode: x.state.mode, lastResult: x.state.lastResult && { purpose: x.state.lastResult.purpose, map: x.state.lastResult.map.id, end: x.state.lastResult.end, hits: x.state.lastResult.hits, misses: x.state.lastResult.misses }, session: g.graph.gameplay.getSnapshot().session?.state }; });
+  const r = await J.ev((shared) => { const x = (/** @type {any} */ (window)).__integration, g = /** @type {any} */ (document.querySelector('aero-game')); return { screen: shared ? x.round5.route : x.menu.screen.id, hidden: x.menu.hidden, body: document.body.classList.contains('hosted'), mode: x.state.mode, lastResult: x.state.lastResult && { purpose: x.state.lastResult.purpose, map: x.state.lastResult.map.id, end: x.state.lastResult.end, hits: x.state.lastResult.hits, misses: x.state.lastResult.misses }, session: g.graph.gameplay.getSnapshot().session?.state }; }, Boolean(activateNative));
   must(`${J.j} ${label}`, back && r.screen === 'results' && !r.hidden && !r.body && r.mode === 'menu' && r.lastResult?.map === expectMap && r.lastResult?.purpose === expectPurpose && r.lastResult?.end === 'stopped', JSON.stringify(r));
   return r;
 }
@@ -4585,10 +4587,12 @@ async function round5FirstVertical(J) {
     if (vrMode) {
       await button('b-button');
       must(`${J.j} B genuinely pauses hosted Play`, await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'paused_manual'));
-      must(`${J.j} approved XR Pause card exposes supported actions and visible disabled reasons`, await until(page, () => {
+      must(`${J.j} shared XR Pause card exposes workout actions and both audio channels`, await until(page, () => {
         const x = window.__integration, parts = [...(x.round5.kit?.items ?? [])], part = (key) => parts.find((p) => p.key === key && !p.removing && !p.hidden && p.root.enabled);
-        return x.round5.route === 'paused' && ['pause-panel', 'pause-resume', 'pause-exitvr', 'pause-quit', 'vol-music', 'vol-sfx'].every((key) => part(key) && !part(key).disabled)
-          && ['pause-restart', 'pause-calibrate', 'pause-recenter', 'rewind', 'seek-25', 'seek-50', 'seek-75', 'pause-song-0'].every((key) => part(key)?.disabled && Boolean(part(key).sub));
+        const run = x.state.run;
+        return x.round5.route === 'paused' && ['pause-panel', 'pause-song', 'pause-resume', 'pause-restart', 'pause-recalibrate', 'pause-exit',
+          'pause-audio-0-left', 'pause-audio-0-right', 'pause-audio-1-left', 'pause-audio-1-right'].every((key) => part(key) && !part(key).disabled)
+          && part('pause-next') && Boolean(part('pause-next').disabled) === !run.queue[run.position + 1];
       }));
       await snapshot('paused');
       await select('pause-resume');
@@ -4598,7 +4602,7 @@ async function round5FirstVertical(J) {
       await button('b-button');
       must(`${J.j} second B pauses the same hosted Play with the approved card`, await until(page, () => window.__integration.round5.route === 'paused' && window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'paused_manual'));
       await button('b-button');
-      must(`${J.j} B menu returns genuine results`, await waitScreen(J, 'results', null, 20000));
+      must(`${J.j} B menu returns genuine results`, await route('results', 20000));
       const result = await ev(() => { const x = window.__integration; return { map: x.state.lastResult?.map.id, end: x.state.lastResult?.end, mode: x.state.mode, active: x.menu.xr.active, requests: window.__xrRec.calls.length, ends: window.__xrRec.ends }; });
       must(`${J.j} results preserve actual run and single XR session`, result.map === map && result.end === 'stopped' && result.mode === 'menu' && result.active && result.requests === 1 && result.ends === 0, JSON.stringify(result));
     } else {
@@ -4612,22 +4616,12 @@ async function round5FirstVertical(J) {
       must(`${J.j} native Resume reaches actual playing`, await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'playing'));
       await select('hud-pause');
       must(`${J.j} second native Pause pauses the same session`, await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'paused_manual'));
-      await menuButtonToResults(J, 'Menu returns actual stopped results', map, 'play', round5Input, () => select('pause-quit'));
+      await menuButtonToResults(J, 'Menu returns actual stopped results', map, 'play', round5Input, () => select('pause-exit'));
       inputs.push({ type: round5Input, key: 'back-to-menu' });
     }
     await snapshot('results'); await sameWorld('results return');
-    if (vrMode) {
-      // Results still use the stock runtime target. Feed its actual position to the same IWER protocol.
-      await ev(() => {
-        const m = window.__integration.menu, d = window.__xrDevice, c = d.controllers.right, t = m.targets.find((p) => p.name === 'back').hit.getPosition(), R = m.context.camera.parent.getPosition();
-        c.position.set(0.18, 1.25, -0.25);
-        const dx = t.x - R.x - c.position.x, dy = t.y - R.y - c.position.y, dz = t.z - R.z - c.position.z, L = Math.hypot(dx, dy, dz);
-        const q = [dy / L, -dx / L, 0, 1 - dz / L], norm = Math.hypot(...q); c.quaternion.set(...q.map((v) => v / norm));
-      });
-      await sleep(400); await trigger(1);
-      try { must(`${J.j} native results Back returns Home in VR`, await route('home', 6000)); } finally { await trigger(0); }
-      inputs.push({ type: 'iwer-ray-trigger', key: 'stock-results-back' });
-    } else { await press(J, 'back', round5Input); must(`${J.j} native results Back returns Home`, await route('home')); }
+    await select('results-home');
+    must(`${J.j} shared Results returns Home`, await route('home', 6000));
     await sameWorld('final Home'); await snapshot('home-return');
     noErrors(J, 'final');
   } finally {

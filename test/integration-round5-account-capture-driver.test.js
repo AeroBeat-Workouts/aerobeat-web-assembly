@@ -963,12 +963,12 @@ test('XR Pause uses genuine native Resume then preserves the original B-menu/res
   const flow = source.slice(source.lastIndexOf('    if (vrMode) {', start), source.indexOf('    } else {', start));
   assert.equal((flow.match(/await button\('b-button'\)/g) ?? []).length, 3);
   assert.equal((flow.match(/await select\('pause-resume'\)/g) ?? []).length, 1);
-  for (const key of ['pause-panel', 'pause-resume', 'pause-exitvr', 'pause-quit', 'pause-restart', 'pause-calibrate', 'pause-recenter', 'seek-25']) assert.ok(flow.includes(`'${key}'`));
-  assert.match(flow, /part\(key\)\?\.disabled && Boolean\(part\(key\)\.sub\)/);
+  for (const key of ['pause-panel', 'pause-resume', 'pause-exit', 'pause-restart', 'pause-recalibrate', 'pause-next', 'pause-audio-0-left', 'pause-audio-0-right', 'pause-audio-1-left', 'pause-audio-1-right']) assert.ok(flow.includes(`'${key}'`));
+  assert.ok(flow.includes("Boolean(part('pause-next').disabled) === !run.queue[run.position + 1]"));
   assert.ok(flow.indexOf("snapshot('paused')") < flow.indexOf("select('pause-resume')"));
   assert.ok(flow.indexOf("select('pause-resume')") < flow.indexOf('second B pauses'));
   assert.match(flow, /await sameWorld\('native XR Pause UI resumed', true\)/);
-  assert.match(flow, /await waitScreen\(J, 'results', null, 20000\)/);
+  assert.match(flow, /await route\('results', 20000\)/);
   assert.match(flow, /result\.map === map && result\.end === 'stopped'[\s\S]*?result\.requests === 1 && result\.ends === 0/);
   assert.doesNotMatch(flow, /game\.(pause|resume|stop|endHostedPlay)\(|dispatchEvent\(|\.fulfill\(/);
 });

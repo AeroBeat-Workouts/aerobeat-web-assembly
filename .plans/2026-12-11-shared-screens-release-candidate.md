@@ -6,6 +6,14 @@ Repository: this worktree, branch `menu-integration`. Umbrella Bead: `aerobeat-w
 
 ## Current decision and next check
 
+### December 13, 10:18 AM ET — IWER returned Home; no green run yet
+
+`.31.1` local `local-20261213-151117` reached Resume and B → shared Results while the driver waited for stock `menu.screen.id`. Reading the shared route and selecting `results-home` in `local-20261213-151527` verified stopped map 200bd, one XR session, same world and native Home return. **245/246 failed** the final error check: BeatSaver map metadata returned HTTP 429. Keep the check; defer further live requests while investigating metadata load. Source checks 355/355. Webcam `local-20261213-145828` did arm #160 at 69698ms but the target disappeared by 69784ms and #165 moved from y505.9 to 657.74. UI92 asked to stabilize Pause. No second gesture or route-only credit. Flat shared Exit/Results driver updated but not yet rerun. Picker supplier confirmed UI92 via 7941; index publishing source still pending.
+
+### December 13, 10:10 AM ET — shared Pause diagnosis (.31.1)
+
+Problem / symptom: guest IWER → Workout → Playing → B reaches `paused_manual` but fails “approved XR Pause card exposes supported actions and visible disabled reasons”. Expected: inspect the active shared card, then resume and return through genuine Results. Root cause: `app.js` mounts `renderPausedV2` in both modes; the driver still demands removed stock controls and disabled Restart. Evidence: `local-20261213-150207` final probe #159–174 matches SDK `pause.js` including enabled Restart, Next, Recalibrate, Exit and both audio pairs. Missing host capabilities or late mounting would not explain this exact stable set. Earlier trigger timing changes only affect selection before Pause. Verification: compare those IDs with the host capabilities and require real native Resume, unchanged B/session checks and shared Results Home. Correct the driver, not the game. Remaining uncertainty: B from Pause, and the separate webcam dwell failure.
+
 ### December 13, 10:05 AM ET — IWER reached native Pause
 
 `.31.1` local `local-20261213-150207` passed fresh Home tile consumption, Preview, Workout, real calibration, Playing and B pause. The driver now lets a single held trigger release before checking a deferred tap, still requiring native consumption from the exact same attempt. Immediate and width-exit guards remain. 355/355 source checks passed. The vertical failed 227/228 at the XR Pause action/reason contract. Compare live SDK parts before changing any assertion. Webcam Pause dwell remains open. No Latest pass yet. For `zf402`, confirm publisher source and supplier ownership for four reviewed picker images and one separately labeled R3 candidate; do not adopt private pins.
