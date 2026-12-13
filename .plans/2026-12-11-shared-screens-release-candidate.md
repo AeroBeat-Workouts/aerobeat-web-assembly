@@ -2,9 +2,18 @@
 
 Status: in progress. Owner: Lead467, `session-4672642e-3b18-4eaa-b364-1df9269fb221`. Coordinator: `pico/session-bb753827-0df8-4e8c-ab91-f9a08e21b1d1`.
 
-Repository: this worktree, branch `menu-integration`. Umbrella Bead: `aerobeat-web-assembly-0ruxr`. Goal: `goal-a1d5467c-57d5-4737-ac5d-82fda58d7364`, maximum safe integer rounds. Lead467's native acceptance tracker owns all166 required rows: the original150, six initial human-playtest P0s, five later webcam/Preview/design requirements, four approved scrolling-input checks and the urgent Home idle-stability check. This plan is not a second live matrix.
+Repository: this worktree, branch `menu-integration`. Umbrella Bead: `aerobeat-web-assembly-0ruxr`. Goal: `goal-e048073a-69b8-4583-855a-0d3a7f83f3f9`, maximum safe integer rounds. Lead467's native acceptance tracker owns all 166 required rows: the original150, six initial human-playtest P0s, five later webcam/Preview/design requirements, four approved scrolling-input checks and the urgent Home idle-stability check. This plan is not a second live matrix.
 
 ## Current decision and next check
+
+### December 12, 22:32 ET — Active again; Archive flick now coasts
+
+1. **Recovery complete.** The WebSocket 1006 failure is not recurring. The Coordinator restored the same assignment under the active goal above. Sent the missing turn review and the XR pin to 813. The F68 window expired unused: no connection, account or cleanup. Do not start on that old signal.
+2. **Local XR check complete; combined inputs next** (`.36`, `.36.1–2`). Parent inspected `c3755aa5` and repeated 21/21 controller tests. On UI `c5dbdea`, `.tmp/library467-2058/result7.jsonl` showed exactly 0.135 m travel with no coast before the fix. Rebuilt `integration-D0sPRP-A.js` SHA256 `f6d270dc13cd6fba05107976cefa65d018b07371b225ba3823a82dfc81c62fb7`: `run8/left.webm` (210 frames, recorder 22.82 s) and `result8.jsonl` show Archive tap, Saturday Dance Floor x −0.16772 → −0.30272 at release → −0.39225 m settled. Away stick stayed still. Aimed stick advanced from Heavy Metal Friday to Seoul to Tokyo without opening a card. Lead467 now mounts UI92 `7a639c72` desktop scroll, then repeats desktop and XR including boundary and nested regions before two fresh reviews. Not installed acceptance.
+3. **Pending D handback.** Coordinator scheduled a replacement F68 slot after 813 and 7941. Confirm standby, then require fresh READY before the separate admin-on run. Verify deletion (401, DB and Cognito). Check claim and lock before any actor. Compare C19 `887ddd6` scenery ordering and Backend2 corrected a83b/b7aa turns and note continuity locally. December 11 warm Flow90 data predates repairs; no verified warm ordinary 360. No cold requests or live replacement.
+4. **Pending shared RC.** Await UI92 Preview snapshot and native Search, integrate remaining Quest 2 fixes, natural playlists, audio, calibration, knees and physical checks. Wrist Confirm is Latest-only, not this RC. Require per-fix video, two fresh reviews, working index buttons, passing Latest E2E and authorized publication. Update docs, close verified Beads and push; post-RC videos and rollout follow.
+
+## Earlier checkpoints
 
 ### December 12, 21:50 ET — Native drag moves Archive; release momentum still missing
 
