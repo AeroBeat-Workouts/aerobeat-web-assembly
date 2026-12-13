@@ -6,6 +6,12 @@ Repository: this worktree, branch `menu-integration`. Umbrella Bead: `aerobeat-w
 
 ## Current decision and next check
 
+### December 12, 21:15 ET — Four Archive covers visible; published checks still open
+
+Lead467 `.41.3` / `.36.1`: same local build as below (source `6f81deed`). Under `.tmp/library467-2058/`, `run4/left.webm` (11.854s) shows Library at 3.286s, Archive at 6.648s and unobstructed Saturday Dance Floor and Heavy Metal Friday at 8.892–11.534s. `run5/left.webm` (15.461s) shows hovered right-stick scrolling at 8.49–9.52s, then Seoul to Tokyo and Bass Drop at 12.71–14.94s. No trigger or route change. Parent checked `result4.jsonl` and `result5.jsonl`: all four named cards have live 256px covers. Fresh `.41.3.1` reviewer `f71231f0-baf7-497e-87fa-8cb656f55f97` (verified running, finished) requested the second pair. Independent `.41.3.2` foreground reviewer inspected both movies and requested no artwork change. Both noted the temporary hover tooltip covers adjacent artwork; refer to UI92. Only one review of stick movement. Next: non-hover, nested and boundary input, second stick review and latest-game E2E.
+
+`.41.4` fixture worker `ddbd2beb-bbb8-471a-8588-93f2493401cc` (verified running, finished) pushed `e680f781`. Real Preview dependencies and navigation targets restored; admission is denied after rendering a live CTA. Parent inspected diff and ran navigation recovery 7/7, combined with settings, primary, host, Home and XR trigger edge 166/166 source tests. Not the acceptance count. D handed to 7941 after Flow90 cleanup. F68 next after explicit READY and claim check only; one approved temporary admin-on actor with immediate verified deletion. Meanwhile investigate the next-song fixture and continue public adapter work pending UI92 snapshot pin.
+
 ### December 12, 21:02 ET — Archive covers visible in real XR emulation
 
 `.41.3` Local d063e3d6+ UI c5dbdea `integration-Biz74w9b.js` SHA256 `93dac554bebea8cbc0f1615c9f7d53e232be09b0e2735de80b601dad7804879f`. Guest calibration → Home → Library → Archive through native controller hover/trigger. Reusing hydrated art only for the matching playlist, provider and first map gave three live cards with 256px covers. `.tmp/library467-2058/run3/left.webm` 11.94s, 106 frames. `archive.png` shows first cover; hover detail obscures other cards. Need unobstructed capture, fresh reviews and latest-game E2E. No claim for missing art, filters, For You, downloaded songs or physical Quest. Parent ran 150/150 source tests across Home, host, primary and settings/Library.
