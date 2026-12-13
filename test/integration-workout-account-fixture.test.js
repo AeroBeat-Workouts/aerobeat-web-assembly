@@ -132,7 +132,23 @@ test('shared native Play helper keeps world and DOM guards in real XR and flat h
       gameState: async () => ({ body: !xr, back: false, nativeHud: true, mode: 'game', purpose: 'play', state: 'playing' }),
       must: (_label, actual) => assert.equal(Boolean(actual), true)
     };
-    await vm.runInNewContext(`${code}; waitForRun(J, 'play', 'Search Workout')`, context);
+    const run = () => vm.runInNewContext(`${code}; waitForRun(J, 'play', 'Search Workout')`, context);
+    await run();
+    if (xr) continue;
+    const items = ['between-panel', 'between-song', 'between-exit'].map(key => ({ key, alive: true, want: 1 }));
+    context.window.__integration.round5 = { route: 'between', kit: { items } };
+    for (const state of ['calibrating', 'countdown', 'playing']) {
+      game.graph.gameplay.getSnapshot = () => ({ session: { purpose: 'play', state } });
+      context.gameState = async () => ({ body: true, back: false, nativeHud: false, mode: 'game', purpose: 'play', state });
+      if (state === 'playing') { await assert.rejects(run(), assert.AssertionError); continue; }
+      await run();
+      items[2].disabled = true;
+      await assert.rejects(run(), assert.AssertionError);
+      items[2].disabled = false;
+      menu.targets[0].root.enabled = true;
+      await assert.rejects(run(), assert.AssertionError);
+      menu.targets[0].root.enabled = false;
+    }
   }
   assert.match(code, /!scene\.gameCanvas && !scene\.environment/);
   assert.match(code, /scene\.sameApp && scene\.menuCanvas/);

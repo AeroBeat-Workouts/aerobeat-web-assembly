@@ -831,10 +831,15 @@ async function waitForRun(J, purpose, label) {
   const scene = await J.ev(() => {
     const g = document.querySelector('aero-game'), m = window.__integration.menu;
     const shown = (e) => { if (!e) return false; const b = e.getBoundingClientRect(), s = getComputedStyle(e); return b.width > 0 && b.height > 0 && s.display !== 'none' && s.visibility !== 'hidden'; };
-    return { hostedFlat: Boolean(g.hostedFlat), nativeXr: Boolean(m.xr.active && window.__integration.round5?.route === 'playing'), started: g.sessionStartRequested, sameApp: g.graph.renderer.app === m.app, menuCanvas: shown(m.app.graphicsDevice.canvas), gameCanvas: shown(g.shadowRoot.querySelector("canvas[data-role='renderer']")), environment: shown(g.shadowRoot.querySelector('.environment')), menuHidden: m.hidden, nativeGameplayUi: Boolean(['playing', 'paused'].includes(window.__integration.round5?.route) && m.targets.every((p) => !p.root.enabled && p.handle.disabled)) };
+    // syncBetween presents Up next during initial calibration and countdown, before the Pause HUD exists.
+    const host = window.__integration.round5, session = g.graph.gameplay.getSnapshot().session;
+    const upNext = Boolean(g.hostedFlat && host?.route === 'between' && ['calibrating', 'countdown'].includes(session?.state)
+      && ['between-panel', 'between-song', 'between-exit'].every(key => [...host.kit.items].some(p => p.key === key
+        && p.alive && !p.hidden && !p.removing && p.want === 1 && (key !== 'between-exit' || !p.disabled))));
+    return { upNext, hostedFlat: Boolean(g.hostedFlat), nativeXr: Boolean(m.xr.active && host?.route === 'playing'), started: g.sessionStartRequested, sameApp: g.graph.renderer.app === m.app, menuCanvas: shown(m.app.graphicsDevice.canvas), gameCanvas: shown(g.shadowRoot.querySelector("canvas[data-role='renderer']")), environment: shown(g.shadowRoot.querySelector('.environment')), menuHidden: m.hidden, nativeGameplayUi: Boolean((upNext || ['playing', 'paused'].includes(host?.route)) && m.targets.every((p) => !p.root.enabled && p.handle.disabled)) };
   });
   must(`${J.j} ${label.split(' ')[0]}a gameplay shares the menu world and canvas, with no DOM gameplay world`, (scene.hostedFlat || scene.nativeXr) && scene.started && scene.sameApp && scene.menuCanvas && !scene.gameCanvas && !scene.environment && (scene.menuHidden || scene.nativeGameplayUi), JSON.stringify({ scene, state: s }));
-  must(`${J.j} ${label}`, (s.body || scene.nativeXr) && (s.back || s.nativeHud) && s.mode === 'game' && s.purpose === purpose && !['idle', 'stopped', 'completed'].includes(s.state ?? 'idle') && (purpose !== 'visual_test' || s.state === 'playing'), `${((Date.now() - t0) / 1000).toFixed(1)} s; ${JSON.stringify(s)}`);
+  must(`${J.j} ${label}`, (s.body || scene.nativeXr) && (s.back || s.nativeHud || scene.upNext) && s.mode === 'game' && s.purpose === purpose && !['idle', 'stopped', 'completed'].includes(s.state ?? 'idle') && (purpose !== 'visual_test' || s.state === 'playing'), `${((Date.now() - t0) / 1000).toFixed(1)} s; ${JSON.stringify(s)}`);
   return s;
 }
 /** The library holds the BeatSaver map (its reimport source id) and has it selected. */

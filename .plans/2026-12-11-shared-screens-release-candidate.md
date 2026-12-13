@@ -6,6 +6,14 @@ Repository: this worktree, branch `menu-integration`. Umbrella Bead: `aerobeat-w
 
 ## Current decision and next check
 
+### December 13, 10:00 AM ET — Hosted game reached Playing
+
+Startup-only missed the initial recorded T-pose. With a longer recorded pose followed by lowered arms, `local-20261213-145828` passed the same-world check on real Up next, then native calibration and Playing for Silver Screen `200bd`. The vertical failed 170/171 at mouse dwell on `hud-pause`. Next inspect that native trace. World, account and checkpoint tests passed 354/354, including rejection of a disabled Cancel, stale Between while playing, and active old targets. Dropped a separate unconditional release-before-check XR experiment: it broke five guard tests. Keep immediate button handling and test release-time consumption only where needed.
+
+### December 13, 9:55 AM ET — Two lifecycle mismatches in the runner
+
+Latest `f6f29637` / UI `a02a6985` reported 132 pass, three repeat failures. The local Premium observer repair addresses one. For the webcam failure, `syncBetween` deliberately renders Up next during initial calibration and countdown. The local failure screenshot shows Starts in 2 on the same canvas, not a separate world. `waitForRun` checks that world too early for Playing. Check the genuine initial panel and enabled Cancel during these exact states, retaining the later actual Playing requirement. For VR, both published attempts in `20261213-094625-game` consumed the exact Home tile only after trigger release. The driver waits for consumption before releasing. Test a normal press and release with the same attempt guard; never infer success from retirement or route change. Physical timing remains unverified.
+
 ### December 13, 9:52 AM ET — Premium press verified, inspect hosted handoff
 
 `local-20261213-145017` on the same comparison build passed the four isolated Report popups, native Premium Close, restored options with no paid grant, and fresh Workout press. Normalizing the optional disabled flag in `scripts/e2e-integration.mjs` fixed the observer, not the game. Checkpoint and account driver tests passed 331/331. The full guest vertical still failed 162/163: during map `200bd` calibration the app and canvas matched, but neither hidden menu nor native Playing UI was observed. Check `waitForRun` against actual calibration presentation and target state. Preserve the single-world check.
