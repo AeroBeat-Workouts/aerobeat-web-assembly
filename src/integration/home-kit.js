@@ -1,6 +1,6 @@
 // @ts-check
 // One public supplier for the actually migrated menu routes.
-import { createKit, bindMenuTheme, attachMenuFraming, getScrollRegions } from '@aerobeat/web-ui/menu-kit';
+import { createKit, bindMenuTheme, attachMenuFraming, getScrollRegions, mountScrollInput } from '@aerobeat/web-ui/menu-kit';
 import { ONBOARDING_V2_ROUTES } from './onboarding-v2.js';
 import * as primitives from '@aerobeat/theme-frutiger-aqua/primitives';
 
@@ -52,8 +52,24 @@ export function attachSharedMenuFraming(menu, host, isMenuVisible, refresh) {
   // Both native camera and public kit layout run during update. Hit planes are
   // children of these roots, so pixels and native targets move together.
   menu.app.on('postupdate', framePause);
-  menu.xr?.setScrollRegions?.(() => host.active && isMenuVisible() ? getScrollRegions(menu) : []);
+  const canScroll = () => host.active && isMenuVisible() && !menu.destroyed && !menu.moving &&
+    !(host.route === 'preview' && host.screen?.snapshot?.()?.modal);
+  menu.xr?.setScrollRegions?.(() => canScroll() ? getScrollRegions(menu) : []);
+  const canvas = menu.app.graphicsDevice?.canvas;
+  const unmount = canvas?.ownerDocument && mountScrollInput(menu, {
+    canvas,
+    enabled: () => !menu.xr.active && canScroll(),
+    toDesign(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return null;
+      // Use the live camera FOV, including narrow framing. Captured drags may leave the canvas.
+      const point = camera.camera.screenToWorld(clientX - rect.left, clientY - rect.top, 1);
+      const projected = menu.designProject(point);
+      return projected.depth > 0 ? projected : null;
+    },
+  });
   return Object.assign(() => {
+    unmount?.();
     menu.xr?.setScrollRegions?.(null);
     menu.app.off('postupdate', framePause);
     for (const part of placed) restore(part);
