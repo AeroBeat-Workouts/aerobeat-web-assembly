@@ -6,6 +6,12 @@ Repository: this worktree, branch `menu-integration`. Umbrella Bead: `aerobeat-w
 
 ## Current decision and next check
 
+### December 13, 11:10 AM ET — connection recovered; continue the guest picker
+
+The WebSocket 1006 interruption cleared. Lead467 resumed the same goal. Verify pushed `14116c06` in the cleared guest Settings picker: browse all four previews without changing worlds. Check four default review buttons and a separately labeled Aero R3 with the publisher. Repeat Latest after integration; the green run below predates these pins. No RC approval.
+
+F68 cancelled the earlier D window without an actor. New standby 11:15 AM–12:35 PM ET only: wait for fresh READY before connecting or creating one no-charge admin-on actor. Verify both 401s and database/Cognito deletion afterward. Independently, Flow90 still needs Backend2’s b7aa checksum reconciliation and renewed scope. Continue shared-screen and finite HUD checks meanwhile.
+
 ### December 13, 10:46 AM ET — Latest journeys passed before picker intake
 
 Pipeline `20261213-103419-game`: 287 reported checks, zero failures. Confirmed flat 189/189, webcam startup 38/38 and IWER 246/246. The logs show `acc5274c+` VR and `e5dfc2b6+` flat/webcam (plan-only change), UI `9cd56d50` per pipeline. This is not a single frozen release or proof for subsequent theme changes.
