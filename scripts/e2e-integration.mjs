@@ -83,7 +83,7 @@ import { inspectBeatSaverArchive, computeBeatSaverMapHash } from '@aerobeat/web-
 import { preparationFailureDetails } from '../src/integration/song-preparation.js';
 import { installRound5CanvasObserver, captureRound5Snapshot } from './round5-capture-observation.mjs';
 import { installRound5BootObserver, assessRound5Boot } from './round5-boot-observation.mjs';
-import { witnessedCameraContinue, witnessedBetweenResume, witnessedDisabledOptions } from './round5-checkpoint-witness.mjs';
+import { witnessedCameraContinue, witnessedBetweenResume } from './round5-checkpoint-witness.mjs';
 import { workoutAccountConfig } from './workout-account-fixture.mjs';
 import { featureProofConfig, readKneeLockFeature, readPreviewViewsFeature, readPreviewFeatureIntent, observeFeatureMediaPipeRequests, installFeatureFailureSanitizer, installKneeFeatureInput, installModifierFeatureObservation, assessMirroredFeature, assessAccessibilityFeature, assessPlaybackFeature } from './feature-proof-scenarios.mjs';
 import { installFeatureProofMedia } from './feature-proof-media.mjs';
@@ -2271,7 +2271,7 @@ async function round5FirstVertical(J) {
         if (hovered) window.__round5RayObservation?.record('ray-hover');
         return hovered;
       }, p.id, 6000));
-      if (key === 'opt-difficulty') must(`${J.j} ray hover alone cannot open Premium`, await ev(() => ![...window.__integration.round5.kit.items].some((p) => p.key === 'premium-tip' && !p.removing)));
+      if (key === 'opt-difficulty' || key === 'preview-mod-noObstacles') must(`${J.j} ray hover alone cannot open Premium`, await ev(() => ![...window.__integration.round5.kit.items].some((p) => p.key === 'premium-tip' && !p.removing)));
       beforeInput?.(p);
       if (nativeBriefMenu) {
         const result = await ev(async ({ id, key, heldMove }) => {
@@ -4189,19 +4189,32 @@ async function round5FirstVertical(J) {
       homeTarget = dailyTarget.key;
     }
     await select(homeTarget); must(`${J.j} native card opens preview, never starts a run`, await route('preview') && (await probe('preview-open')).mode === 'menu');
-    await select((vrSmoke ? 'preview-mode-' : 'mode-') + round5PlayMode);
-    // Public Preview paints selection from host view.mode, not the legacy part.accent field.
-    // Still select through the real ray and require the exact native gameplay ruleset.
-    must(`${J.j} actual ${round5PlayMode} mode selected`, await until(page, ({ mode, smoke }) => {
-      const x = window.__integration, p = [...x.round5.kit.items].find(p => p.key === (smoke ? 'preview-mode-' : 'mode-') + mode && !p.removing);
-      return Boolean(p && !p.disabled && (smoke || p.accent === true)
-        && x.game.lastGameplayRulesetId === (mode === 'boxing' ? 'boxing_collider_v1' : 'flow_colliders_v1'));
-    }, { mode: round5PlayMode, smoke: vrSmoke }));
+    const selectedPlaylistId = await ev(() => window.__integration.round5.playlistId);
+    // Flow may already be selected. A snapshot alone cannot prove a fresh press.
+    const pressPreview = async (key, beforeInput = null) => {
+      const part = await select(key, false, beforeInput);
+      must(`${J.j} fresh native consumption of ${key}`, await ev(({ id, attemptStartedAt, input }) => {
+        const a = window.__round5RayObservation?.attempt;
+        return a?.id === id && Number.isFinite(attemptStartedAt) && a.startedAt === attemptStartedAt
+          && a.input === input && a.consumed === true;
+      }, { ...part, input: vrMode ? 'ray' : 'mouse' }));
+      return part;
+    };
+    const modePart = await pressPreview('preview-mode-' + round5PlayMode);
+    must(`${J.j} actual ${round5PlayMode} mode selected`, await until(page, ({ mode, playlist, id }) => {
+      const x = window.__integration, view = x.round5.previewSnapshot;
+      const part = [...x.round5.kit.items].find(p => p.id === id && p.key === 'preview-mode-' + mode);
+      return Boolean(playlist && x.round5.playlistId === playlist && x.state.mode === 'menu' && !x.state.run
+        && part?.alive && !part.removing && !part.hidden && !part.disabled && !part.locked
+        && view?.modal === null && view.modes.filter(m => m.selected === true).length === 1
+        && view.modes.some(m => m.id === mode && m.selected === true));
+    }, { mode: round5PlayMode, playlist: selectedPlaylistId, id: modePart.id }));
     await snapshot('preview');
     if (!startupOnly && !vrSmoke) {
-    const selectedPlaylistId = await ev(() => window.__integration.round5.playlistId);
-    const issuePart = (await probe('issue-affordance')).parts.find((p) => p.key === 'playlist-issue');
-    must(`${J.j} actual Issue affordance uses approved position`, issuePart?.x === 1100 && issuePart?.y === 160);
+    const issueParts = (await probe('issue-affordance')).parts;
+    const report = issueParts.find(p => p.key === 'preview-report'), share = issueParts.find(p => p.key === 'preview-share');
+    must(`${J.j} Report is the enabled trailing playlist toolbar action`, Boolean(report && share && !report.disabled
+      && (report.y > share.y || (report.y === share.y && report.x > share.x))));
     // Build the independent website expectation from only the actually selected catalog identifiers.
     const issueContext = await ev(() => {
       const x = window.__integration, p = [x.content.playlistOfTheDay, ...x.content.recommended].find((p) => p.id === x.round5.playlistId);
@@ -4218,19 +4231,41 @@ async function round5FirstVertical(J) {
       return ['premium-tip', 'premium-close'].every((key) => parts.some((p) => p.key === key && p.alive && !p.removing && !p.hidden && p.want === 1));
     });
     const closeIssuePremium = async () => {
-      await select('premium-close');
-      must(`${J.j} native Premium close retires modal and restores Issue availability`, await until(page, () => {
+      await pressPreview('premium-close');
+      must(`${J.j} native Premium close retires modal and restores Report availability`, await until(page, () => {
         const x = window.__integration, parts = [...x.round5.kit.items];
         const modal = parts.some((p) => ['premium-dim', 'premium-tip', 'premium-close', 'premium-upgrade'].includes(p.key) && p.alive);
-        const p = parts.find((p) => p.key === 'playlist-issue' && p.alive && !p.removing && !p.hidden);
+        const p = parts.find((p) => p.key === 'preview-report' && p.alive && !p.removing && !p.hidden);
         const registration = x.menu.hands.targets.find((t) => t.name === p?.id);
         return !modal && !x.menu.moving && p?.show >= 0.99 && p.want === 1 && !p.disabled
           && p.target?.live === true && registration?.disabled === false && Boolean(x.menu.hands.targetsOnScreen()[p.id]);
       }));
     };
     if (J.j === 'round5-first-vertical' && !vrMode && await issuePremiumOpen()) await closeIssuePremium();
-    await select('playlist-issue'); await target('issue-back'); await snapshot('issue');
-    await select('issue-back'); must(`${J.j} Issue Back returns to the same playlist`, await route('preview') && await ev((id) => window.__integration.round5.playlistId === id, selectedPlaylistId));
+    const expectModal = async modal => must(`${J.j} same playlist Preview modal: ${modal ?? 'closed'}`,
+      await until(page, ({ id, modal }) => {
+        const x = window.__integration;
+        return x.state.mode === 'menu' && !x.state.run && x.round5.route === 'preview'
+          && x.round5.playlistId === id && x.round5.previewSnapshot?.modal === modal;
+      }, { id: selectedPlaylistId, modal }));
+    const openReport = async () => {
+      await pressPreview('preview-report'); await expectModal('playlist-report'); await target('preview-overlay-close');
+    };
+    const closeReport = async () => {
+      await expectModal('playlist-report'); await pressPreview('preview-overlay-close'); await expectModal(null);
+      await target('preview-report');
+    };
+    // Use the actual list chevrons until the whole control is interactive, never a clipped row.
+    const reveal = async (key, list) => {
+      for (let step = 0; step < 12; step++) {
+        const ready = await ev(key => [...window.__integration.round5.kit.items].some(p => p.key === key
+          && p.alive && !p.removing && !p.hidden && !p.disabled && p.target?.live && p.show >= .99 && p.want === 1), key);
+        if (ready) return;
+        await pressPreview(list + '-down');
+      }
+      throw new Error(`No enabled ${key} in ${list}`);
+    };
+    await openReport(); await snapshot('issue'); await closeReport();
     // Diagnostics never echo an unsafe URL or unapproved query value, even on failure.
     const popupUrlDiagnostic = (href) => {
       const allowed = ['category', 'playlistId', 'playlistSource', 'songKey'];
@@ -4246,12 +4281,12 @@ async function round5FirstVertical(J) {
       } catch { return { redacted: true, queryKeys: [] }; }
     };
     for (const category of ['offensive', 'broken', 'copyright', 'other']) {
-      await select('playlist-issue');
-      await target('issue-' + category);
+      await openReport();
+      await reveal('preview-report-option-' + category, 'preview-report-options');
       const beforeUrl = page.url();
       let popupPromise;
       const diagnostic = {};
-      await select('issue-' + category, false, (p) => {
+      await select('preview-report-option-' + category, false, (p) => {
         // First page AFTER this actual input boundary; never scan for a matching later page.
         diagnostic.boundaryObservedAtEpochMs = Date.now();
         diagnostic.nativeAttempt = { id: p.id, startedAt: p.attemptStartedAt };
@@ -4286,41 +4321,65 @@ async function round5FirstVertical(J) {
         const noOpener = await popup.evaluate(() => window.opener === null);
         const allowed = ['category', 'playlistId', 'playlistSource', 'songKey'];
         const safe = [...actual.searchParams.keys()].every((key) => allowed.includes(key)) && !actual.hash && !actual.username && !actual.password;
-        const check = { category, correctCanonicalUrl: actual.href === expected.href, noOpener, safeAllowlist: safe, gameStayed: page.url() === beforeUrl };
+        const witness = diagnostic.nativeWitness, attempt = diagnostic.nativeAttempt;
+        const consumed = witness.attemptConsumed === true && witness.attemptId === attempt.id
+          && Number.isFinite(attempt.startedAt) && witness.attemptStartedAt === attempt.startedAt;
+        const check = { category, consumed, correctCanonicalUrl: actual.href === expected.href, noOpener, safeAllowlist: safe, gameStayed: page.url() === beforeUrl };
         popupChecks.push({ ...check, diagnostic });
         must(`${J.j} ${category} opens actual canonical website in isolated tab; no token/form submission`, Object.values(check).slice(1).every(Boolean), JSON.stringify({ ...check, diagnostic }));
       } finally { await popup.close(); }
-      // A website handoff may leave the chooser open or return to preview. Only native Back is used.
-      if (!(await route('preview', 300))) { await select('issue-back'); must(`${J.j} Issue closes back to preview`, await route('preview')); }
+      // A website handoff leaves the nested Report chooser on the Preview route.
+      await closeReport();
     }
-    await select('options'); must(`${J.j} Options opens natively`, await route('options')); await snapshot('options');
-    const obstaclesBefore = (await probe('options-before')).obstaclesEnabled;
-    must(`${J.j} actual game Obstacles setting is observable`, typeof obstaclesBefore === 'boolean');
-    await select('opt-obstaclesOff');
-    must(`${J.j} native Obstacles changes the real controller`, await until(page, (before) => window.__integration.game.desiredGameSetup.obstaclesEnabled === !before, obstaclesBefore));
-    await snapshot('options-obstacles-toggled');
-    await select('opt-obstaclesOff');
-    must(`${J.j} Obstacles native toggle restores actual setting`, await until(page, (before) => window.__integration.game.desiredGameSetup.obstaclesEnabled === before, obstaclesBefore));
-    // Hover/aim cannot open Premium. Only completed click/tap or controller hold may do so.
-    const difficulty = await target('opt-difficulty');
-    must(`${J.j} guest difficulty really is locked`, difficulty.locked);
-    if (!vrMode && round5Input === 'mouse') { await page.mouse.move(difficulty.x, difficulty.y); await sleep(250); }
-    must(`${J.j} Premium absent before actual selection`, !(await probe('before-premium')).parts.some((p) => p.key === 'premium-tip'));
-    await select('opt-difficulty'); await target('premium-close'); await snapshot('premium');
-    must(`${J.j} Premium selection never grants guest fixed difficulty`, (await probe('premium-open')).difficulty === 'auto');
-    await select('premium-close');
-    for (const key of ['opt-oneHanded', 'opt-seated']) {
-      const before = await probe('before-' + key); must(`${J.j} ${key} remains explicitly disabled`, before.parts.find((p) => p.key === key)?.disabled === true);
-      const disabledAttempt = await select(key, true);
-      const after = await probe('after-' + key);
-      if (vrMode) {
-        must(`${J.j} ${key} cannot mutate real options`, after.route === 'options' && after.obstaclesEnabled === before.obstaclesEnabled && after.difficulty === before.difficulty && !after.parts.some((p) => p.key === 'premium-tip'));
-      } else {
-        const native = await ev(() => ({ attempt: window.__round5RayObservation.attempt, events: window.__round5RayObservation.events }));
-        must(`${J.j} ${key} cannot mutate real options`, witnessedDisabledOptions(before, after, disabledAttempt, native.attempt, native.events));
+    // Manual difficulty and accessibility are free. Only Workout applies Preview choices.
+    const options = () => ev(() => {
+      const x = window.__integration;
+      return { difficulty: x.round5.difficulty, modifiers: x.round5.previewSnapshot.modifiers,
+        obstacles: x.game.desiredGameSetup.obstaclesEnabled, guest: !x.auth.athlete };
+    });
+    const baseline = await options();
+    must(`${J.j} guest starts Automatic with obstacles`, baseline.guest && baseline.difficulty === 'auto'
+      && baseline.obstacles === true && baseline.modifiers.find(m => m.id === 'noObstacles')?.selected === false);
+    await snapshot('options');
+    for (const level of [1, 2, 3, 4, 5, 'auto']) {
+      const choice = await pressPreview('preview-difficulty');
+      must(`${J.j} free difficulty cycles to ${level}`, !choice.locked && (await options()).difficulty === level && !await issuePremiumOpen());
+    }
+    const beforeCharts = await probe('before-charts');
+    const charts = await select('preview-charts', true);
+    const afterCharts = await probe('after-charts');
+    must(`${J.j} disabled provider charts cannot consume or change Auto options`, charts.disabled
+      && [beforeCharts, afterCharts].every(s => s.parts.some(p => p.id === charts.id && p.disabled) && s.route === 'preview')
+      && await ev(({ id, attemptStartedAt, first, last }) => {
+        const { attempt: a, events } = window.__round5RayObservation;
+        const start = events.findIndex(e => e.frame === first), end = events.findIndex(e => e.frame === last);
+        const input = a.timeline.find(e => ['click', 'touch', 'trigger-press'].includes(e.kind));
+        return a.id === id && a.startedAt === attemptStartedAt && a.consumed === false && start >= 0 && end > start
+          && input && events[end].ms >= Math.round(input.ms)
+          && events.slice(start, end + 1).every(e => e.route === 'preview' && e.consumed !== id
+            && (!e.consumed || e.consumed === events[start].consumed))
+          && a.timeline.every(e => e.ms >= attemptStartedAt && e.disabled === true && e.route === 'preview' && e.consumed === false);
+      }, { ...charts, first: beforeCharts.nativeFrame, last: afterCharts.nativeFrame })
+      && !await issuePremiumOpen() && JSON.stringify(await options()) === JSON.stringify(baseline));
+    for (const [id, values] of [['oneHanded', ['left', 'right', 'off']], ['seated', [true, false]]]) {
+      for (const value of values) {
+        const choice = await pressPreview('preview-mod-' + id);
+        const row = (await options()).modifiers.find(m => m.id === id);
+        must(`${J.j} free ${id} changes to ${value}`, !choice.locked && !await issuePremiumOpen()
+          && (id === 'oneHanded' ? row.hand === value && row.selected === (value !== 'off') : row.selected === value));
+        if (value === true) await snapshot('options-seated');
       }
     }
-    await select('opt-done'); must(`${J.j} Done returns to preview, still no implicit Play`, await route('preview') && (await probe('done')).mode === 'menu');
+    await reveal('preview-mod-noObstacles', 'preview-modifiers');
+    const locked = await target('preview-mod-noObstacles');
+    must(`${J.j} guest No obstacles really is locked`, locked.locked);
+    if (!vrMode && round5Input === 'mouse') { await page.mouse.move(locked.x, locked.y); await sleep(250); }
+    must(`${J.j} Premium absent before actual selection`, !(await probe('before-premium')).parts.some(p => p.key === 'premium-tip'));
+    await pressPreview('preview-mod-noObstacles'); await target('premium-close'); await snapshot('premium');
+    must(`${J.j} actual Premium chooser opens`, await issuePremiumOpen());
+    await pressPreview('premium-close'); await target('preview-workout-cta'); await expectModal(null);
+    must(`${J.j} no paid grant, all choices restored, no implicit Play`, !await issuePremiumOpen()
+      && JSON.stringify(await options()) === JSON.stringify(baseline));
     }
     await sameWorld(startupOnly ? 'startup preview' : 'preview/options/Issue return');
     let map = await ev(() => { const x = window.__integration, p = [x.content.playlistOfTheDay, ...x.content.recommended].find((p) => p.id === x.round5.playlistId); return p.maps[0].id; });
@@ -4333,26 +4392,37 @@ async function round5FirstVertical(J) {
         setInterval(() => console.log('DAILY-P0-STATE', JSON.stringify(pack())), 2000);
       });
     }
-    await select(vrSmoke ? 'preview-workout-cta' : 'play');
+    await pressPreview('preview-workout-cta');
     if (vrSmoke) {
       // Existing saved native setup may go straight to countdown; never demand another calibration.
       await grips([-0.8, 1.4, -0.05], [0.8, 1.4, -0.05]);
     } else if (vrMode) {
       await grips([-0.2, 1, -0.2], [0.2, 1, -0.2]);
-      must(`${J.j} genuine VR Play waits for T-pose`, await until(page, () => { const g = window.__integration.game, s = g.graph.gameplay.getSnapshot().session, xr = g.graph.renderer.describe().xr; return Boolean(g.hostedVr && xr.presenting && s?.state === 'calibrating' && xr.hud.lines.join(' ').includes('T-pose')); }, null, 150000));
+      // Setup already measured this session. A retained profile must yield a real committed countdown.
+      must(`${J.j} hosted VR shows calibration or uses measured setup`, await until(page, () => {
+        const g = window.__integration.game, s = g.graph.gameplay.getSnapshot().session, xr = g.graph.renderer.describe().xr;
+        return Boolean(g.hostedVr && xr.presenting && ((s?.state === 'calibrating' && xr.hud.lines.join(' ').includes('T-pose'))
+          || (s?.state === 'countdown' && g.xrPresentation?.bodyMetricsProfile && s.calibrationId && s.calibrationId === g.xrPresentation.playCalibrationId)));
+      }, null, 150000));
       await snapshot('calibration'); await sameWorld('VR hosted calibration', true);
       await grips([-0.8, 1.4, -0.05], [0.8, 1.4, -0.05]);
       must(`${J.j} IWER T-pose reaches real countdown`, await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'countdown', null, 10000));
       await grips([-0.25, 1.3, -0.4], [0.25, 1.3, -0.4]);
     } else {
       await waitForRun(J, 'play', 'explicit Play imports actual map and starts hosted Play');
-      must(`${J.j} real Play-time calibration is visible`, await until(page, () => {
-        const g = window.__integration.game; return g.graph.gameplay.getSnapshot().session?.state === 'calibrating' && [...g.shadowRoot.querySelectorAll('.play-calibration-checklist, .transient-cue')].some((e) => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return !e.hidden && r.width > 0 && r.height > 0 && s.display !== 'none' && s.visibility === 'visible'; });
+      must(`${J.j} real Play-time calibration is visible or already committed`, await until(page, () => {
+        const g = window.__integration.game, { session, safety } = g.graph.gameplay.getSnapshot();
+        if (['countdown', 'playing'].includes(session?.state)) return Boolean(session.calibrationId && safety?.ready === true && safety.freshCalibrationRequired === false);
+        return session?.state === 'calibrating' && [...g.shadowRoot.querySelectorAll('.play-calibration-checklist, .transient-cue')].some((e) => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return !e.hidden && r.width > 0 && r.height > 0 && s.display !== 'none' && s.visibility === 'visible'; });
       }, null, 30000));
       await snapshot('calibration');
       must(`${J.j} actual game camera CV runs after camera handoff`, await until(page, () => window.__integration.game.graph.cv.getStatus().poseFrameCount > 3, null, 120000));
     }
-    must(`${J.j} actual calibration reaches playing (never forced ready)`, await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'playing', null, 120000));
+    must(`${J.j} actual calibration reaches playing (never forced ready)`, await until(page, mode => {
+      const g = window.__integration.game, { session, safety } = g.graph.gameplay.getSnapshot();
+      return Boolean(session?.state === 'playing' && session.calibrationId && safety?.ready === true && safety.freshCalibrationRequired === false
+        && g.lastGameplayRulesetId === (mode === 'boxing' ? 'boxing_collider_v1' : 'flow_colliders_v1'));
+    }, round5PlayMode, 120000));
     if (vrSmoke) {
       // First raw rendered frame: no sameWorld/probe/angular RPC before this early V6 candidate.
       const { canvasPng, leftEyePng, ...entry } = await ev(async () => {

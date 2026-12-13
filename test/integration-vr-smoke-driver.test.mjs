@@ -170,31 +170,29 @@ test('Resume observer subscribes read-only, retains bounded cause transitions an
   assert.equal(window.__integration.game.graph.gameplay, gameplay);
 });
 
-test('actual Preview uses public keys and native Flow, not legacy accent; old mode contract remains', () => {
-  const preview = readFileSync(new URL('../src/integration/preview-v2.js', import.meta.url), 'utf8');
-  assert.ok(preview.includes('plate(`preview-mode-${key}`'));
-  assert.ok(preview.includes("plate('preview-workout-cta'"));
-  assert.ok(preview.includes('()=>request(actions.play)'));
-  assert.ok(source.includes("await select((vrSmoke ? 'preview-mode-' : 'mode-') + round5PlayMode)"));
-  assert.ok(source.includes("await select(vrSmoke ? 'preview-workout-cta' : 'play')"));
-  const start = source.indexOf('({ mode, smoke }) => {');
-  const end = source.indexOf('}, { mode: round5PlayMode, smoke: vrSmoke }', start) + 1;
-  assert.ok(start > 0 && end > start);
-  const p = { key: 'preview-mode-flow', disabled: false, removing: false, accent: false };
-  const game = { lastGameplayRulesetId: 'flow_colliders_v1' };
-  const selected = vm.runInNewContext(`(${source.slice(start, end)})`, { window: { __integration: { round5: { kit: { items: [p] } }, game } } });
-  assert.equal(selected({ mode: 'flow', smoke: true }), true, 'public Canvas selected mode has no accent');
-  game.lastGameplayRulesetId = 'boxing_collider_v1';
-  assert.equal(selected({ mode: 'flow', smoke: true }), false, 'exact native Flow remains mandatory');
-  game.lastGameplayRulesetId = 'flow_colliders_v1'; p.disabled = true;
-  assert.equal(selected({ mode: 'flow', smoke: true }), false);
-  p.disabled = false; p.removing = true;
-  assert.equal(selected({ mode: 'flow', smoke: true }), false);
-  p.removing = false; p.key = 'mode-flow';
-  assert.equal(selected({ mode: 'flow', smoke: true }), false, 'legacy key cannot satisfy public Preview');
-  assert.equal(selected({ mode: 'flow', smoke: false }), false, 'old mode still requires accent');
-  p.accent = true;
-  assert.equal(selected({ mode: 'flow', smoke: false }), true);
+test('public Preview requires exact live selection; ruleset is checked only at calibrated gameplay', () => {
+  assert.ok(source.includes("await pressPreview('preview-mode-' + round5PlayMode)"));
+  assert.ok(source.includes("await pressPreview('preview-workout-cta')"));
+  const start = source.indexOf('({ mode, playlist, id }) => {');
+  const end = source.indexOf('}, { mode: round5PlayMode, playlist:', start) + 1;
+  const p = { id: 'flow#1', key: 'preview-mode-flow', alive: true };
+  const view = { modal: null, modes: [{ id: 'flow', selected: true }] };
+  const round5 = { playlistId: 'daily', kit: { items: [p] }, previewSnapshot: view };
+  const session = { state: 'playing', calibrationId: 'native' }, safety = { ready: true, freshCalibrationRequired: false };
+  const game = { lastGameplayRulesetId: 'boxing_collider_v1', graph: { gameplay: { getSnapshot: () => ({ session, safety }) } } };
+  const context = { window: { __integration: { state: { mode: 'menu' }, round5, game } } };
+  const selected = vm.runInNewContext(`(${source.slice(start, end)})`, context);
+  const args = { mode: 'flow', playlist: 'daily', id: p.id };
+  assert.equal(selected(args), true);
+  for (const change of [{ id: 'old' }, { key: 'mode-flow' }, { alive: false }, { disabled: true }, { hidden: true }, { removing: true }, { locked: true }]) {
+    round5.kit.items = [{ ...p, ...change }]; assert.equal(selected(args), false);
+  }
+  round5.kit.items = [p]; view.modes[0].selected = false; assert.equal(selected(args), false);
+  const play = source.indexOf('mode => {', source.indexOf('actual calibration reaches playing (never forced ready)'));
+  const playing = vm.runInNewContext(`(${source.slice(play, source.indexOf('}, round5PlayMode, 120000)', play) + 1)})`, context);
+  assert.equal(playing('flow'), false); assert.equal(playing('boxing'), true);
+  game.lastGameplayRulesetId = 'flow_colliders_v1'; assert.equal(playing('flow'), true);
+  safety.ready = false; assert.equal(playing('flow'), false);
 });
 
 test('early entry uses existing raw XR capture before sameWorld/probe and never invents missing Flow cue', async () => {

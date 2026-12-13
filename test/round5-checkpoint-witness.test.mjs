@@ -147,7 +147,7 @@ const driver = readFileSync(new URL('../scripts/e2e-integration.mjs', import.met
 const selectSource = driver.slice(driver.indexOf('const select = async (key, allowDisabled = false,'), driver.indexOf('  const snapshot = async (label)'));
 const diagnosticSource = driver.slice(driver.indexOf('const popupUrlDiagnostic ='), driver.indexOf("    for (const category of ['offensive', 'broken', 'copyright', 'other'])"));
 const popupStart = driver.indexOf('const beforeUrl = page.url();', driver.indexOf("for (const category of ['offensive', 'broken', 'copyright', 'other'])"));
-const popupSource = driver.slice(popupStart, driver.indexOf('// A website handoff may leave', popupStart));
+const popupSource = driver.slice(popupStart, driver.indexOf('// A website handoff leaves', popupStart));
 assert.ok(selectSource.startsWith('const select =') && diagnosticSource.startsWith('const popupUrlDiagnostic =') && popupStart > 0);
 const popupContext = { playlistId: 'actual-list', playlistSource: 'aerobeat', songKeys: ['beatsaver:abc'] };
 function popupHref(category) {
@@ -169,7 +169,7 @@ async function runPopupBoundary(firstCategory = 'copyright', flags = {}) {
     pages.push(popup);
     if (listener) { const deliver = listener; listener = null; deliver(popup); }
   };
-  const observation = { attempt: { id: 'issue-copyright#0:109', startedAt: 47183.6, consumed: false },
+  const observation = { attempt: { id: 'issue-copyright#0:109', startedAt: flags.stale ? 47182 : 47183.6, consumed: !flags.unconsumed },
     state: { consumed: 'issue-broken#0:108' }, events: [{ consumed: 'issue-broken#0:108', ms: 47191, frame: 566 }], record() {} };
   const page = { url: () => flags.gameMoved && calls ? 'https://elsewhere.invalid/' : 'https://game.invalid/',
     mouse: { move: async () => { order.push('input:move'); calls++; emit(firstCategory); emit('copyright'); }, click: async () => { order.push('input:click'); } } };
@@ -204,6 +204,10 @@ test('Issue actual driver FAILS first wrong-category page AFTER boundary, never 
   assert.ok(error); assert.equal(checks[0].correctCanonicalUrl, false);
   assert.equal(checks[0].diagnostic.actual.href, popupHref('broken'));
   assert.equal(pages[1].closed, true); assert.equal(pages[2].closed, undefined);
+});
+for (const flag of ['stale', 'unconsumed']) test(`Report rejects ${flag} press despite correct canonical popup`, async () => {
+  const { checks, error } = await runPopupBoundary('copyright', { [flag]: true });
+  assert.ok(error); assert.equal(checks[0].correctCanonicalUrl, true); assert.equal(checks[0].consumed, false);
 });
 for (const flag of ['noOpener', 'gameMoved']) test(`Issue actual driver preserves ${flag} assertion`, async () => {
   const { checks, error } = await runPopupBoundary('copyright', { [flag]: flag === 'gameMoved' });
@@ -312,7 +316,7 @@ function resumeObserver(input = 'mouse') {
   };
 }
 const dailySelectionStart = driver.indexOf('    const recommendation = vrSmoke');
-const dailySelectionEnd = driver.indexOf('\n    await select((vrSmoke', dailySelectionStart);
+const dailySelectionEnd = driver.indexOf('\n    const selectedPlaylistId =', dailySelectionStart);
 function selectCurrentDaily(parts, flags = {}) {
   const calls = [], checks = [];
   const realm = { vrSmoke: false, flag: key => flags[key], J: { j: 'first-vertical' },

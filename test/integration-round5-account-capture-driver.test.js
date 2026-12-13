@@ -823,7 +823,7 @@ test('startup-only is opt-in and reuses actual native startup through playing, n
   const flow = source.slice(start, source.indexOf('const shot =', start));
   assert.match(flow, /startupOnly = J\.j === 'round5-startup'/);
   const skipped = flow.slice(flow.indexOf('if (!startupOnly && !vrSmoke) {'), flow.indexOf("await sameWorld(startupOnly ? 'startup preview'"));
-  assert.match(skipped, /select\('playlist-issue'\)/); assert.match(skipped, /select\('options'\)/); assert.match(skipped, /select\('opt-done'\)/);
+  assert.match(skipped, /pressPreview\('preview-report'\)/); assert.match(skipped, /pressPreview\('preview-difficulty'\)/); assert.match(skipped, /pressPreview\('preview-mod-noObstacles'\)/);
   assert.doesNotMatch(skipped, /select\('play'\)|waitForRun/);
   const cut = flow.indexOf("if (startupOnly) { noErrors(J, 'startup-only:");
   assert.ok(flow.indexOf("await waitForRun(J, 'play'") < cut && flow.indexOf('actual calibration reaches playing (never forced ready)') < cut);
