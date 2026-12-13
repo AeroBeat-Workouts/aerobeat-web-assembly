@@ -6,6 +6,12 @@ Repository: this worktree, branch `menu-integration`. Umbrella Bead: `aerobeat-w
 
 ## Current decision and next check
 
+### December 13, 12:46 PM ET — Flow reached song three; Spark D slot requested
+
+- **Complete, local only:** Archive card identity resolved through the underlying playlist ID. Run `1797182080247` stopped on a clipped card and verified deletion. Using native Next and waiting for the enabled row, `.tmp/mix467c/flow-1797182370547` matched all four live metadata hashes. Corrected local packages with real audio advanced naturally from 63ea through a83b into b7aa in IWER Easy Flow 90°. At 36.693 seconds on b7aa the session was playing. Exit 0, deletion verified. Backend2 notified. Not live package, fourth song or 1.25× proof.
+- **Spark D, 12:51 PM ET:** under the Coordinator’s standing claim, unit `1797184198` verified READY, exclusive lock and served hashes. One admin-on actor reached XR Home → Settings. The driver failed waiting for `settings-theme` (28/29, exit 1), before Aero or Flow. Evidence: `dirty-unpublished-aero-20261213-175049`. Verified deletion including both 401s, database and Cognito absence. Browser closed, PID 0, socket absent, lock free. Compare the driver with picker25’s `v2-settings-theme` before another assigned slot. Continue settled HUD and reviewed card publication independently.
+- **Ownership change:** Lead467 replaces pipeline872 for the five `zf402` review buttons via the existing Latest publisher. Verify each live target, including the separately labeled Aero R3 candidate. Picker25 and C19 movie attempts produced no reviewer verdicts; reviews remain open. Remaining release gates below are unchanged.
+
 ### December 13, 12:11 PM ET — Flow playback first; Lead467 owns the next Spark D run
 
 The session recovered from a context compaction failure. The same goal is active. Archive runs 9–12 and Latest `111947-game` are recorded below. The old F68 handoff is withdrawn: unit `1797180403` had no Lead467 SSH or actor and needed no account cleanup.
