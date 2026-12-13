@@ -1,7 +1,7 @@
 // @ts-check
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createAuthoredTransitionTimeline, authoredTransitionStateAt, authoredXrLaneState } from '../src/authored-transition-timeline.js';
+import { createAuthoredTransitionTimeline, authoredTransitionStateAt, authoredXrLaneState, authoredXrLaneFrames } from '../src/authored-transition-timeline.js';
 
 const cut = (id, cueTimeMs, cutTimeMs, state) => ({ id, sourceCandidateId: id, sourceCandidateKind: 'section', cueTimeMs, cutTimeMs, authoredBeat: cutTimeMs / 500, state });
 function annotations() {
@@ -195,6 +195,21 @@ test('adjacent cue windows are legal and null annotations preserve ordinary stat
 const base = Object.freeze({ shoulderHeightM: 1.45, armSpanM: 1.8, facingYawRad: .71, hitPlaneDistanceM: .9, cellMetres: .6, bodyCentreM: Object.freeze({ x: 2.3, z: -1.7 }) });
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-10, `${a} != ${b}`);
 // Independent point projection from xr-equipment-source.js, including baseline X shift.
+test('XR sign previews only actual turns while gameplay waits for the cut', () => {
+  const timeline = createAuthoredTransitionTimeline(annotations());
+  const frames = ms => authoredXrLaneFrames(timeline, ms, base);
+  const front = authoredXrLaneState(base, 0).lane;
+  const left = authoredXrLaneState(base, 330).lane;
+  for (const ms of [0, 1000, 5999, 11000, 14000, 20000]) {
+    assert.deepEqual(frames(ms), { gameplayLaneFrame: front });
+  }
+  for (const ms of [6000, 6999.999]) {
+    assert.deepEqual(frames(ms), { gameplayLaneFrame: front, transitionDestinationLaneFrame: left });
+  }
+  assert.deepEqual(frames(7000), { gameplayLaneFrame: left });
+  assert.deepEqual(frames(10000), { gameplayLaneFrame: left, transitionDestinationLaneFrame: front });
+});
+
 function project(cal, point) {
   const dx = point.x - cal.bodyCentreM.x, dz = point.z - cal.bodyCentreM.z;
   const c = Math.cos(cal.facingYawRad), s = Math.sin(cal.facingYawRad);

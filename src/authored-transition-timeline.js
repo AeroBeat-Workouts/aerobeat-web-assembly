@@ -112,6 +112,20 @@ export function authoredXrLaneState(baseCalibration, headingDegrees) {
 
 /** @param {number} value */
 function clean(value) { return Math.abs(value) < 1e-12 ? 0 : value; }
+
+/** Only the sign previews the destination. The track stays on the current heading until the cut.
+ * @param {ReturnType<typeof createAuthoredTransitionTimeline>} timeline
+ * @param {number} songMs
+ * @param {Calibration} calibration
+ */
+export function authoredXrLaneFrames(timeline, songMs, calibration) {
+  const { headingDegrees, cue } = authoredTransitionStateAt(timeline, songMs);
+  const gameplayLaneFrame = authoredXrLaneState(calibration, headingDegrees).lane;
+  if (cue?.kind !== 'left' && cue?.kind !== 'right') return { gameplayLaneFrame };
+  const destination = authoredTransitionStateAt(timeline, cue.endMs);
+  return { gameplayLaneFrame, transitionDestinationLaneFrame: authoredXrLaneState(calibration, destination.headingDegrees).lane };
+}
+
 /** @param {number} value */
 function nonnegative(value) { return Number.isFinite(value) && value >= 0; }
 /** @param {unknown} value @returns {'flow'|'boxing'} */
