@@ -32,8 +32,8 @@ test('controller drag captures the inner viewport past bounds and never clicks a
   const { api, input, source, frame, press, release, selected, translate } = fixture(t);
   const travel = [], presses = [];
   const region = { axis: 'y', rayToDesign: ({ origin }) => ({ x: 0, y: origin.x }),
-    contains: (_, y) => Math.abs(y) < 6, scrollBy(delta) { travel.push(delta); return false; } };
-  api.setScrollRegions(() => [region, { ...region, scrollBy: () => assert.fail('chained') }]);
+    contains: (_, y) => Math.abs(y) < 6, ...dragMethods(travel) };
+  api.setScrollRegions(() => [region, { ...region, beginDrag: () => assert.fail('chained') }]);
   api.onPress(o => presses.push(o.x));
   frame(); press(); translate(5); frame();
   assert.deepEqual(travel, []);
@@ -41,7 +41,7 @@ test('controller drag captures the inner viewport past bounds and never clicks a
   assert.deepEqual(presses, [0]);
   translate(0); frame(); press(); translate(6); frame(); translate(10); frame(); translate(0); frame();
   input.fire('select', source); release();
-  assert.deepEqual(travel, [-6, -4, 10]);
+  assert.deepEqual(travel, ['begin', -6, -4, 10, 'end']);
   assert.equal(selected.length, 1);
   assert.deepEqual(presses, [0]);
   translate(10); frame(); press();
@@ -61,6 +61,49 @@ test('route change, source removal, pose loss and cancelled select consume pendi
   assert.equal(selected.length, 0);
   press(); input.fire('select', source); release();
   assert.equal(selected.length, 1);
+});
+
+function dragMethods(log) {
+  return {
+    beginDrag(time) { assert.ok(Number.isFinite(time)); log.push('begin'); return true; },
+    dragBy(delta) { log.push(delta); return false; }, // Clamped travel still owns capture.
+    endDrag() { log.push('end'); return true; },
+    cancelDrag() { log.push('cancel'); },
+  };
+}
+
+test('second controller cannot steal or click a captured region', t => {
+  const f = fixture(t), log = [];
+  const other = { ...f.source, handedness: 'left' };
+  f.input.inputSources.push(other);
+  const region = { axis: 'x', contains: () => true, rayToDesign: ray => ray.origin, ...dragMethods(log) };
+  f.api.setScrollRegions(() => [region]);
+  f.frame(); f.press(); other.selecting = true; f.input.fire('selectstart', other);
+  f.translate(10); f.frame(); f.input.fire('select', other); other.selecting = false;
+  f.input.fire('selectend', other); f.translate(20); f.frame();
+  f.input.fire('select', f.source); f.release();
+  assert.deepEqual(log, ['begin', -10, -10, 'end']);
+  assert.deepEqual(f.selected, []);
+});
+
+for (const [reason, interrupt] of Object.entries({
+  route: f => { f.live.length = 0; f.frame(); },
+  provider: f => f.api.setScrollRegions(null),
+  source: f => f.input.fire('remove', f.source),
+  pose: f => { f.setPose(false); f.frame(); },
+  release: f => f.release(),
+  poll: f => { f.source.selecting = false; f.frame(); },
+  replacement: f => f.press(),
+  session: f => f.xr.fire('end'),
+  disposal: f => { f.xr.active = false; f.api.destroy(); },
+})) test(`active controller drag cancels once on ${reason}`, t => {
+  const f = fixture(t), log = [];
+  const live = [{ axis: 'x', contains: () => true, rayToDesign: ray => ray.origin, ...dragMethods(log) }];
+  f.api.setScrollRegions(() => live);
+  f.frame(); f.press(); f.translate(12); f.frame();
+  interrupt({ ...f, live }); f.release(); f.input.fire('select', f.source);
+  assert.deepEqual(log, ['begin', -12, 'cancel']);
+  assert.deepEqual(f.selected, []);
 });
 
 function fixture(t, withDraw = false) {
