@@ -1,6 +1,11 @@
 # Ghost Notes modifier
 
-Status: in progress. Bead `aerobeat-web-assembly-kd07u`. Lead session-06f3d9d1-7928-4bf7-9598-040351850733 reports to Coordinator pico/session-43415b9f-d800-4133-977e-393b093a76a8.
+Status: source complete; awaiting authorized integration and installed QA. Bead `aerobeat-web-assembly-kd07u` remains open. Lead session-06f3d9d1-7928-4bf7-9598-040351850733 reports to Coordinator pico/session-bb753827-0df8-4e8c-ab91-f9a08e21b1d1 (replaces the prior Coordinator).
+
+## Current checkpoint — Dec13, 5:14 PM ET
+Derrick requested a blocker recheck. The recorded context-capacity execution failure is no longer the operative blocker after compaction. Required product acceptance still cannot proceed: the assigned Coordinator confirmed Integration467 is deliberately paused pending Derrick's decision, with no QA window. Preserve OFF HARDWARE, no browser/server and no live-root changes. Retain the goal's blocked state under Derrick's explicit instruction while this hold persists; this is a dependency/human hold, not an exhausted engineering failure.
+
+Next executable product check: when the Coordinator supplies an authorized integration/QA window, exercise the final Rootaeaae763 + Renderer7c819604 build through menu/tier/locks, Ghost off/on and approach/fade, unchanged hazards/hits/score/collisions, webcam and VR. Record actual affected-build evidence in the existing tracker, then finish consumer documentation, close accepted Beads, commit/push and land. Source-only checks and unrelated supplied-image reviews do not close this acceptance gap. No repeat source suites or new proof infrastructure is needed. The hourly timer and existing scheduled wait remain enrolled; no replacement wait or job was started.
 
 ## Approved outcome
 Derrick's final content decision via C4, Dec10 12:57 ET supersedes the initial wall-fade request:
