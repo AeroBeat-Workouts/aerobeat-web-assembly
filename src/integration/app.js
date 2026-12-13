@@ -1323,6 +1323,7 @@ function showRound5(route, supplied = null, actions = null) {
       return screen;
     } else if (["library", "archive", "for-you"].includes(route)) {
       return renderLibraryV2(kit, libraryView(route), {
+        imageFor,
         home: () => showRound5("home"), search: () => showRound5("search"), library: () => showRound5("library"),
         settings: () => showRound5("settings"), account: () => { void showAccountPlace(); },
         calibrate: () => showRound5("setup"),

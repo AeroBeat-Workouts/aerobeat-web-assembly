@@ -181,6 +181,26 @@ test('Library uses public cards and re-resolves current place item/ordinal witho
   f.cleanup(); assert.equal(f.listeners.size, 0);
 });
 
+test('Library resolves playlist art on refresh without replacing the native selection', () => {
+  for (const cover of ['playlist.jpg', null]) {
+    const item = { title: 'Archive playlist', playlist: { id: 'daily', cover, maps: [{ cover: 'song.jpg' }] } };
+    const view = { title: 'Archive', items: [item] };
+    const requests = [];
+    let image = null;
+    const f = fixture(renderLibraryV2, view, { callbacks: { imageFor(url) { requests.push(url); return image; } } });
+    const card = f.find('library-row-0');
+    assert.equal(card.playlist.artwork, null);
+    image = { width: 64, height: 64 };
+    f.screen.update(view);
+    assert.deepEqual(requests, [cover ?? 'song.jpg', cover ?? 'song.jpg']);
+    assert.equal(f.find('library-row-0'), card);
+    assert.equal(card.playlist.artwork, image);
+    f.select(card.name);
+    assert.deepEqual(f.calls, [['select', item, 0, card, 'native-test']]);
+    f.cleanup();
+  }
+});
+
 test('public bodies retire only owned parts; stale callbacks, late update and reveal cannot navigate/resurrect', () => {
   for (const render of [renderSettingsV2, renderAccountV2, renderCameraMenuControlsV2, renderLibraryV2]) {
     const view = render === renderCameraMenuControlsV2 ? createCameraMenuControls({ storage: null }).model() : { groups, rows, signedIn: true, items: [{ title: 'My Music', action: 'my-music' }] };

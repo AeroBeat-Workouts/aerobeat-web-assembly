@@ -14,7 +14,9 @@ export function renderLibraryV2(kit, view, actions) {
         item.packageId ?? null, item.playlist?.id ?? null];
       const id = JSON.stringify(identity.some(value => value !== null) ? identity : ['placeholder', index]);
       itemsById.set(id, { item, index });
-      return [{ id, name: item.title ?? '', artwork: item.artwork ?? null,
+      const cover = item.playlist?.cover ?? item.playlist?.maps?.[0]?.cover;
+      const artwork = item.artwork ?? (cover ? actions.imageFor(cover) : null);
+      return [{ id, name: item.title ?? '', artwork,
         completed: typeof item.completed === 'boolean' ? item.completed : null,
         disabled: Boolean(v.loading || v.saving || item.disabled || item.locked || !actions.select),
         hover: item.sub ? { summary: item.sub, songs: [] } : null }];
