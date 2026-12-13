@@ -25,6 +25,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+const desktopScrollOnly = process.argv.includes('--desktop-scroll-only');
 const xrLayoutOnly = process.argv.includes('--xr-layout-only');
 const xrPreshellOnly = process.argv.includes('--xr-preshell-only') || xrLayoutOnly;
 const textAudit34Only = process.argv.includes('--text-audit34-only');
@@ -39,10 +40,10 @@ const preview37MotionOnly = process.argv.includes('--preview37-motion-only');
 if ((preview37XrInfoOnly || preview37ChecksOnly || preview37MotionOnly) && !preview37Only) throw new Error('Preview37 subflags require --preview37-only');
 if ([preview37XrInfoOnly, preview37ChecksOnly, preview37MotionOnly].filter(Boolean).length > 1) throw new Error('Choose one Preview37 replay subflag');
 const preview35Only = process.argv.includes('--preview35-only');
-const homeV2Only = process.argv.includes('--home-v2-only') || xrPreshellOnly || preview37Only || preview35Only || preview35ReadinessOnly || preview35ContentOnly || preview35HomeOnly || exitCameraOnly || textAudit34Only;
+const homeV2Only = desktopScrollOnly || process.argv.includes('--home-v2-only') || xrPreshellOnly || preview37Only || preview35Only || preview35ReadinessOnly || preview35ContentOnly || preview35HomeOnly || exitCameraOnly || textAudit34Only;
 const nextReleaseOnly = process.argv.includes('--next-release-only');
 const betweenOnly = process.argv.includes('--between-only');
-if (['--xr-layout-only', '--xr-preshell-only', '--home-v2-only', '--preview37-only', '--preview35-only', '--preview35-readiness-only', '--preview35-content-only', '--preview35-home-only', '--exit-camera-only', '--text-audit34-only', '--next-release-only', '--between-only', '--discovery-only', '--test-mode-only', '--guest-reaction-only'].filter(f => process.argv.includes(f)).length > 1)
+if (['--desktop-scroll-only', '--xr-layout-only', '--xr-preshell-only', '--home-v2-only', '--preview37-only', '--preview35-only', '--preview35-readiness-only', '--preview35-content-only', '--preview35-home-only', '--exit-camera-only', '--text-audit34-only', '--next-release-only', '--between-only', '--discovery-only', '--test-mode-only', '--guest-reaction-only'].filter(f => process.argv.includes(f)).length > 1)
   throw new Error('Choose one focused suite flag');
 if (textAudit34Only) {
   console.log('SCOPE --text-audit34-only: actual native Create Playlists/New/Upload/DMCA and Recordings Library/Playback via existing mouse/nav/checkpoint helpers at1600x1000 and390x844; unchanged text overflow/cut/circular, legibility and root-retention guards, actual captures.');
@@ -77,7 +78,7 @@ let server = null, url = arg;
 if (!url) { const s = await serve(); server = s.server; url = s.url.replace('/components/', '/menu-layouts/'); }
 // Local next-release review uses the existing runtime route mapping; public home-round5
 // also accepts this explicit query rather than relying on a folder-name inference.
-if (homeV2Only && !xrPreshellOnly) {
+if (homeV2Only && !xrPreshellOnly && !desktopScrollOnly) {
   const home = new URL(url); home.searchParams.set('review', 'home-v2'); home.searchParams.set('screen', 'home-v2'); url = home.href;
 }
 // Preshell regression preserves the supplied URL. Default deployment and explicit review URLs
@@ -2425,6 +2426,48 @@ if (xrPreshellOnly) {
 }
 
 homeV2Suite: if (homeV2Only && !xrPreshellOnly) {
+if (desktopScrollOnly) {
+  console.log('SCOPE: fresh webcam setup → guest Home → hovered vertical wheel, ArrowLeft and mouse drag. Other suites omitted, not passed.');
+  mkdirSync(shotsOut, { recursive: true });
+  const shot = name => page.screenshot({ path: join(shotsOut, `desktop-scroll-${name}.png`) });
+  try {
+    if (await screen() !== 'setup') throw new Error('Expected first-run setup, not a restored or fixture route');
+    await step('setup-webcam', 'setup'); await step('ob-next', 'setup-webcam');
+    await watchCalibrationLock(); await allowToTpose('desktop scroll');
+    await checkCalibrationLock('desktop scroll'); await finishFirstRunOnboarding('home-v2', 'desktop scroll');
+    if (await screen() !== 'home-v2') throw new Error('Calibration did not reach Home');
+    await shot('start');
+    for (const input of ['wheel', 'arrow', 'drag']) {
+      const before = await page.evaluate(() => {
+        const ml = window.__ml, targets = ml.menu.hands.targetsOnScreen();
+        return [...ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && i.target && !i.target.disabled && /^v2-card-0-\d+$/.test(i.key) && targets[i.id])
+          .map(i => { const r = targets[i.id]; return { id: i.id, key: i.key, x: i.x, y: i.y, cx: (r.left+r.right)/2, cy: (r.top+r.bottom)/2 }; })
+          .filter(p => p.cx > 250 && p.cx < innerWidth && p.cy > 0 && p.cy < innerHeight)
+          .sort((a,b) => Math.abs(a.cx-innerWidth/2)-Math.abs(b.cx-innerWidth/2))[0];
+      });
+      if (!before) throw new Error(`No live visible first-row card for ${input}`);
+      await page.mouse.move(before.cx, before.cy);
+      if (input === 'wheel') await page.mouse.wheel(0, 240);
+      else if (input === 'arrow') await page.keyboard.press('ArrowLeft');
+      else {
+        await page.mouse.down();
+        try { await page.mouse.move(before.cx - 240, before.cy, { steps: 12 }); }
+        finally { await page.mouse.up(); }
+      }
+      await settle();
+      const after = await page.evaluate(id => {
+        const ml = window.__ml, i = [...ml.kit.items].find(i => i.id === id && i.alive && !i.removing);
+        return { screen: window.__screen, x: i?.x, y: i?.y, idle: ml.settled() && !ml.scrollBusy?.() };
+      }, before.id);
+      ok(after.screen === 'home-v2' && after.idle && Math.abs(after.y - before.y) <= .5 && (after.x - before.x) * (input === 'arrow' ? 1 : -1) > .5,
+        `${input}: hovered strip moves horizontally without moving its parent or opening a card: ${JSON.stringify({before,after})}`);
+      await shot(input);
+    }
+  } catch (error) {
+    ok(false, `Desktop scroll journey stopped: ${error.message}`); await shot('failure');
+  }
+  break homeV2Suite;
+}
 console.log('Home v2 · fixtures initialise independent cases; journeys use native mouse targets');
 // The single mode action retains its root as input/XR changes.
 const sharedBarKeys = ['v2-top-bar', 'v2-utility-mode', 'v2-utility-calibrate', 'v2-utility-sound', ...['home', 'search', 'library', 'settings', 'create', 'recordings', 'lobby', 'more'].map(n => `v2-nav-${n}`)];
