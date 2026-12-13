@@ -6,6 +6,17 @@ Repository: this worktree, branch `menu-integration`. Umbrella Bead: `aerobeat-w
 
 ## Current decision and next check
 
+### December 13, 1:17 PM ET — goal resumed; match both HUDs on one host
+
+- The context-size interruption cleared. Latest `130150-game` (98b6b9f2/UI677cf149) passed 287/0. UI6d795623 started separately. F68 staging and a new assigned D window remain prerequisites only for the Aero workout.
+- UI92 confirmed A separate `3025a75a9aa269e4919ddf0319f61d188029b465` and B unified `9cd56d50b618c8a6093dad0ede8d12c12e8a8b91` on f6f29637+, Silver Screen. No release repin. Capture webcam and VR after Resume with the controller clear, then review both.
+- Webcam run29 missed measured T-pose. Run30 with the longer pose passed calibration and Continue but stopped at `actual shared Home native tile matches exact API daily :: null` (19/20). Home and failure probes show cards 1-3 through 1-5, not run19’s 0-0. The driver only searches visible cards. Daily map lookup returned 200; no page errors. Why Home shifted is unknown. Next: use native Previous when displaced and verify exact enabled playlist identity before Preview. Fail if it remains missing.
+
+### December 13, 1:04 PM ET — settled Score visible in the real IWER eye
+
+- `local-20261213-180053` (Root f6f29637+, UI 9cd56d50, script 98b6b9f2 with capture only): 246/246. After native Resume, the game reported unknown values at 2.924 seconds, then Score 0, Combo 0 and Multiplier x1 at 4.503–7.693 seconds. `hud.webm` has 22 decodable frames from 45 eye copies. `hud-3.png` shows the cyan controller covering part of Multiplier and lower text. Sent UI92 the movie and samples. Not visual approval. Next: matching webcam capture and preserved two-panel Root331 comparison.
+- Latest game `125452-game` (a0f5f570/UI677cf149) passed 287/0. `130150-game` for the selector fix started. Independent QA `d2a3d3df-bd5f-4e99-9153-6d9c8f52e6ba` registered ready to inspect the first C19 turn movie, then failed without a verdict. No review credit.
+
 ### December 13, 12:57 PM ET — five live previews verified; XR rerun still required
 
 - Website `5b7ee3d`: four default previews and a separately labeled Aero R3 candidate. Playwright clicked all five live review cards. Each returned HTTP 200, decoded and matched the reviewed bytes. The four prior cards remain. Screenshot: `../.review/zf402-qa/live-hub.png`. The exports had two reviews (9ee2a987, e4275971); this is not acceptance of the separate picker25 movie or switching.
