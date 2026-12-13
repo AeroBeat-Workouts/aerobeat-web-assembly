@@ -590,37 +590,36 @@ async function watchCalibrationLock() {
     const tick = () => {
       const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing), find = k => live.find(i => i.key === k);
       const b = find('ob-celebrate'), n = find('ob-next'), ring = find('tpose-ring');
+      const ready = Boolean(n && !n.hidden && !n.disabled && n.target?.live && !n.target.disabled && !n.target.blocked);
+      if (ring?.done) probe.readyAtLock ??= ready;
       if (b && !b.hidden && b.burst > 0) {
-        probe.frames.push({ text: [...(window.__mlDrawnText.get(b.canvas) || [])], next: n ? n.disabled : null, done: Boolean(ring?.done) });
-      } else if (probe.frames.length) { probe.finished = true; probe.endedHidden = Boolean(b?.hidden && ring?.done); return; }
+        probe.frames.push({ text: [...(window.__mlDrawnText.get(b.canvas) || [])], ready, done: Boolean(ring?.done) });
+      } else if (probe.frames.length) {
+        probe.finished = true; probe.endedHidden = Boolean(b?.hidden && ring?.done);
+        probe.duration = performance.now() - b?.celebratedAt;
+        probe.readyAfter = ready;
+        return;
+      }
       if (performance.now() < end) requestAnimationFrame(tick); else probe.finished = true;
     };
     requestAnimationFrame(tick);
   });
 }
-/** Calibration lock: the short celebration plays (every frame of it with the ring locked and Next
- * still disabled), then Next enables. Requires watchCalibrationLock() before calibration opened. */
+/** Next is live on the first locked frame. The independent text-free burst lasts about 0.8 s. */
 async function checkCalibrationLock(where, withNext = true) {
   await page.waitForFunction(() => window.__mlCalibrationProbe?.finished === true, null, { timeout: 25000 }).catch(() => {});
   const during = await page.evaluate(() => {
     // Consume the probe so a check without its own watchCalibrationLock() fails instead of reusing it.
-    const { frames = [], finished = false, endedHidden = false } = window.__mlCalibrationProbe ?? {};
+    const { frames = [], finished, endedHidden, duration, readyAtLock, readyAfter } = window.__mlCalibrationProbe ?? {};
     window.__mlCalibrationProbe = null;
-    return { visible: frames.length > 0, frames: frames.length, finished, endedHidden, text: [...new Set(frames.flatMap(f => f.text))],
-      done: frames.length > 0 && frames.every(f => f.done), next: frames.length ? frames.every(f => f.next === true) : null };
+    return { frames: frames.length, finished, endedHidden, duration, text: [...new Set(frames.flatMap(f => f.text))],
+      done: frames.every(f => f.done), readyAtLock, readyDuring: frames.every(f => f.ready), readyAfter };
   });
-  // Kit 041f466: with the host's caption off, the burst draws no "Locked!" pill (no text on any burst frame).
-  ok(during.visible && during.finished && during.endedHidden && during.done && during.text.length === 0 && (!withNext || during.next === true),
-    `${where}: calibration lock plays the short celebration with no text in the ring${withNext ? ' before Next enables' : ''}: ${JSON.stringify(during)}`);
-  if (!withNext) return;
-  await page.waitForFunction(() => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === 'ob-next' && !i.disabled), null, { timeout: 5000 }).catch(() => {});
-  const after = await page.evaluate(() => {
-    const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing), find = k => live.find(i => i.key === k);
-    const b = find('ob-celebrate'), n = find('ob-next');
-    return { hidden: Boolean(b?.hidden), celebratedAt: b?.celebratedAt, enabledAt: n?.enabledAt, enabled: Boolean(n && !n.disabled) };
-  });
-  ok(after.enabled && after.hidden && Number.isFinite(after.celebratedAt) && after.enabledAt - after.celebratedAt >= 700 && after.enabledAt - after.celebratedAt <= 2000,
-    `${where}: celebration lasts about0.8s, then Next is enabled: ${JSON.stringify(after)}`);
+  ok(during.frames > 0 && during.finished && during.endedHidden && during.done && during.text.length === 0
+    && during.duration >= 700 && during.duration <= 2000,
+    `${where}: locked ring plays a text-free 700–2000 ms celebration and hides it: ${JSON.stringify(during)}`);
+  if (withNext) ok(during.readyAtLock && during.readyDuring && during.readyAfter,
+    `${where}: Next is live from the first locked frame through the end of the burst: ${JSON.stringify(during)}`);
 }
 // Derrick Dec 7 18:46: Webcam setup has no subtitle and no "Tracking stays local" line.
 async function checkWebcamCopy(where) {
