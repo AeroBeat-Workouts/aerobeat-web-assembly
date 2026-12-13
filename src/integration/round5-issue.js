@@ -40,22 +40,3 @@ export function issueFormUrl(category, context) {
   for (const key of context.songKeys ?? []) url.searchParams.append('songKey', key);
   return url.href;
 }
-
-/**
- * Completed native selection delegates the external navigation to the owning host.
- * The caller owns reveal and kit/menu lifetime, as with the other Round5 presenters.
- * @param {ReturnType<typeof import('../menu/kit/index.js').createKit>} kit
- * @param {{choose:(category:string)=>void, back:()=>void}} actions
- */
-export function renderIssueChooser(kit, actions) {
-  const parts = [];
-  parts.push(kit.add({ kind: 'panel', x: 800, y: 150, w: 600, h: 100, depth: 1.9,
-    key: 'issue-heading', name: 'issue-heading', label: 'Report an issue', size: 36 }));
-  for (const [i, choice] of ISSUE_CHOICES.entries()) {
-    parts.push(kit.add({ kind: 'pill', x: 800, y: 320 + i * 110, w: 640, h: 84,
-      key: `issue-${choice.id}`, name: `issue-${choice.id}`, label: choice.label, size: 24, onSelect: () => actions.choose(choice.id) }));
-  }
-  parts.push(kit.add({ kind: 'pill', corner: true, x: 120, y: 880, w: 160, h: 90,
-    key: 'issue-back', name: 'issue-back', label: 'Back', onSelect: () => actions.back() }));
-  return { parts, update() {}, reveal: (options) => kit.reveal(parts, options), remove: () => { for (const part of parts) kit.remove(part); } };
-}

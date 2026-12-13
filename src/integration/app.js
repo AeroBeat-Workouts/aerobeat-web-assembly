@@ -58,7 +58,7 @@ import { createSearchController } from "./search-controller.js";
 import { createTextEntry, setTheme, themeList } from "@aerobeat/web-ui/menu-kit";
 import { renderOnboardingV2, ONBOARDING_V2_ROUTES } from "./onboarding-v2.js";
 import { accountSummarySpec } from "./round5-primary.js";
-import { renderIssueChooser, playlistIssueContext, issueFormUrl } from "./round5-issue.js";
+import { ISSUE_CHOICES, playlistIssueContext, issueFormUrl } from "./round5-issue.js";
 import { renderSettingsV2, renderAccountV2, renderOptionsV2, renderCameraMenuControlsV2, renderInfoAboutV2 } from "./settings-v2.js";
 import thirdPartyLicensesUrl from "../../THIRD_PARTY_LICENSES.txt?url";
 import thirdPartyLicensesText from "../../THIRD_PARTY_LICENSES.txt?raw";
@@ -1280,7 +1280,7 @@ function showRound5(route, supplied = null, actions = null) {
     const input = calibrationUi.enteredInput ?? vertical.input;
     route = input === "vr" ? "setup-vr" : input === "webcam" ? "setup-webcam" : "setup";
   }
-  if (!["home", "preview", "search", "settings", "account", "options", "more", "privacy", "themes", "camera-menu-controls", "info", "results", "library", "archive", "for-you", "issue", "sign-in", ...ONBOARDING_V2_ROUTES].includes(route)) {
+  if (!["home", "preview", "search", "settings", "account", "options", "more", "privacy", "themes", "camera-menu-controls", "info", "results", "library", "archive", "for-you", "sign-in", ...ONBOARDING_V2_ROUTES].includes(route)) {
     say(`Could not open ${route}: this page is not available.`);
     return false;
   }
@@ -1362,26 +1362,27 @@ function showRound5(route, supplied = null, actions = null) {
         options: () => { showRound5("options"); }, selectMode,
         setLane: selectPreviewLane, setKnees: selectPreviewKnees, setModifier: selectPreviewModifier,
         setDifficulty: (value) => { vertical.difficulty = value; refreshRound5(); },
-        previewActions: { setSongPreview: (id, playing, part, input) => setSongAudioPreview(id, playing, part, input) },
+        previewActions: {
+          setSongPreview: setSongAudioPreview,
+          reportPlaylist(playlistId, category) {
+            const playlist = vertical.playlist;
+            if (!round5Host?.active || vertical.route !== "preview" || vertical.busy || !playlistId ||
+                playlist?.id !== playlistId || !ISSUE_CHOICES.some(choice => choice.id === category)) return;
+            window.open(issueFormUrl(category, playlistIssueContext(playlist)), "_blank", "noopener,noreferrer");
+          },
+        },
         stopSongPreview: () => vertical.songAudioPreview?.stop(),
         setUseTheme: (on) => {
           if (!isThemePickerTier(state.athleteTier)) { say("Switching themes is a Premium feature."); return; }
           if (vertical.playlist) savePlaylistThemeToggle(pickerStorage(), { tier: state.athleteTier, playlistId: vertical.playlist.id, on }); refreshRound5();
         },
-        issue: () => showRound5("issue"), search: () => showRound5("search"), library: () => legacyPlace("library"),
+        search: () => showRound5("search"), library: () => legacyPlace("library"),
         account: () => { void showAccountPlace(); }, settings: () => showRound5("settings"), calibrate: () => showRound5("setup"),
         friends: () => { if (!auth.athlete) void showAccountPlace(); else void openFriends(); },
         fullscreen: () => { void (menu.xr.active ? menu.xr.exit() : document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch((e) => say(message(e))); },
       });
       return screen;
     }
-    else if (route === "issue") screen = renderIssueChooser(kit, {
-      back: () => showRound5("preview"),
-      choose: (category) => {
-        if (!vertical.playlist) return;
-        window.open(issueFormUrl(category, playlistIssueContext(vertical.playlist)), "_blank", "noopener,noreferrer");
-      },
-    });
     else if (["settings", "account", "options", "more", "privacy", "themes", "camera-menu-controls", "info"].includes(route)) {
       const navigation = {
         home: () => showRound5("home"), search: () => showRound5("search"), library: () => legacyPlace("library"),

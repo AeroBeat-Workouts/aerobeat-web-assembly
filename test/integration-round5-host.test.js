@@ -17,7 +17,7 @@ import { createCameraMenuControls, CAMERA_MENU_CONTROLS_SETTING } from '../src/i
 import { bindNativeWebcamWrists } from '../src/menu/native-webcam.js';
 import { homeCardView, feedView } from '../src/integration/friends.js';
 import { accountSummarySpec, renderHome, renderPlaylistPreview, renderOptions, renderSetup, renderSetupWebcam } from '../src/integration/round5-primary.js';
-import { renderIssueChooser, playlistIssueContext, issueFormUrl } from '../src/integration/round5-issue.js';
+import { ISSUE_CHOICES, playlistIssueContext, issueFormUrl } from '../src/integration/round5-issue.js';
 import { renderSettingsV2, renderAccountV2, renderOptionsV2 } from '../src/integration/settings-v2.js';
 import { renderPreviewV2 } from '../src/integration/preview-v2.js';
 import { previewScreenModel } from '../src/integration/preview-screen-model.js';
@@ -204,7 +204,7 @@ function fixture() {
     homeCardView, feedView, isRemovedSong: () => false,
     createRound5Host: (o) => createRound5Host({ ...o, makeKit: o.makeSharedKit }),
     accountSummarySpec, renderHome, renderPlaylistPreview, renderOptions, renderSetup, renderSetupWebcam, renderDeviceSignIn,
-    renderIssueChooser, playlistIssueContext, issueFormUrl,
+    ISSUE_CHOICES, playlistIssueContext, issueFormUrl,
     Image: class {}, HTMLVideoElement: class {},
     document: { querySelector() { return { click() { calls.push(['camera']); } }; } },
     nextSong: { clear() { calls.push(['next-clear']); }, start(owner, map, via) { calls.push(['preview-prepare', owner, map, via]); } },
@@ -545,13 +545,20 @@ test('actual Root Preview supplies nullable theme/save capabilities to the publi
 test('Preview host delegates Issue without overlaying legacy account/utility chrome', () => {
   const { context: c, daily, part, calls } = fixture();
   c.auth.athlete = { friends: { handle: 'ActualAthlete#1234' } }; c.probe.selectPlaylist(daily);
-  const actions = calls.findLast(row => row[0] === 'preview-v2-render')[2];
-  assert.equal(typeof actions.issue, 'function', 'Root supplies the route intent; no synthetic Issue control');
+  assert.equal(part('preview-report').disabled, false);
+  assert.deepEqual(c.primaryView().model.playlist.reportOptions, ISSUE_CHOICES);
   assert.equal(part('playlist-issue'), undefined);
   for (const key of ['account-chip','strip-fullscreen','strip-settings']) assert.equal(part(key),undefined);
   assert.equal(calls.some(call=>call[0]==='popup'),false);
-  // Host intent only: the public Preview exposes no Issue control here.
-  // This does not establish a user-reachable Issue navigation journey.
+  const { reportPlaylist } = calls.findLast(row => row[0] === 'preview-v2-render')[2].previewActions;
+  reportPlaylist('wrong', 'broken');
+  reportPlaylist(daily.id, 'unknown');
+  c.vertical.busy = true;
+  reportPlaylist(daily.id, 'broken');
+  c.vertical.busy = false;
+  c.probe.showRound5('home');
+  reportPlaylist(daily.id, 'broken');
+  assert.equal(calls.some(call => call[0] === 'popup'), false);
 });
 
 test('real Preview preserves default-Off and explicit paid knee choices through every mode/lane without fabricated readiness', async()=>{
@@ -704,10 +711,11 @@ test('native preview Issue opens only the chosen canonical website form and pres
   const { context: c, part, calls, daily, menu, kit } = fixture();
   Object.assign(daily.maps[0], { provider: 'beatsaver', mapId: 'ABC' });
   c.probe.selectPlaylist(daily);
-  calls.findLast(row => row[0] === 'preview-v2-render')[2].issue();
-  assert.equal(c.round5Host.route, 'issue');
+  const select = key => part(key).onSelect(part(key), { source: 'native' });
+  select('preview-report');
+  assert.equal(calls.some(([key]) => key === 'popup'), false);
   for (const category of ['offensive', 'broken', 'copyright', 'other']) {
-    part(`issue-${category}`).onSelect();
+    select(`preview-report-option-${category}`);
     const popup = calls.filter(([key]) => key === 'popup').at(-1);
     const url = new URL(popup[1]);
     assert.equal(url.origin, 'https://www.aerobeat-workouts.com');
@@ -717,9 +725,10 @@ test('native preview Issue opens only the chosen canonical website form and pres
     assert.equal(url.searchParams.get('playlistSource'), 'aerobeat');
     assert.deepEqual(url.searchParams.getAll('songKey'), ['beatsaver:abc']);
     assert.deepEqual(popup.slice(2), ['_blank', 'noopener,noreferrer']);
-    assert.equal(c.round5Host.route, 'issue', 'no false submitted/opened acknowledgement');
+    assert.equal(c.round5Host.route, 'preview');
   }
-  part('issue-back').onSelect();
+  select('preview-overlay-close');
+  assert.equal(calls.filter(([key]) => key === 'popup').length, 4);
   assert.equal(c.round5Host.route, 'preview'); assert.equal(c.round5Host.kit, kit);
   assert.equal(c.vertical.playlist, daily); assert.deepEqual(menu.hiddenCalls, []);
   assert.equal(calls.some(([key]) => key === 'play'), false);

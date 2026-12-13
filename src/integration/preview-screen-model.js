@@ -1,6 +1,7 @@
 // @ts-check
 // Root display adapter. The shared presenter receives actual host facts only;
 // it does not resolve charts, capabilities, readiness or account policy.
+import { ISSUE_CHOICES } from './round5-issue.js';
 import { songAudioPreviewAvailable } from './song-audio-preview.js';
 const finite = value => typeof value === 'number' && Number.isFinite(value) && value >= 0;
 const copy = value => typeof value === 'string' ? value : '';
@@ -48,6 +49,7 @@ export function previewScreenModel(view) {
     playlist: {
       id: playlist.id, name: copy(playlist.name), summary: `${maps.length} ${maps.length === 1 ? 'song' : 'songs'}`,
       artwork: view.imageFor(playlist.cover ?? maps[0]?.cover),
+      reportOptions: ISSUE_CHOICES,
       saved: null, shuffled: false, unavailableSkippedCount: 0, songs,
       creator: typeof playlist.owner === 'string' ? playlist.owner : null,
     },
