@@ -6,6 +6,10 @@ Repository: this worktree, branch `menu-integration`. Umbrella Bead: `aerobeat-w
 
 ## Current decision and next check
 
+### December 13, 10:05 AM ET — IWER reached native Pause
+
+`.31.1` local `local-20261213-150207` passed fresh Home tile consumption, Preview, Workout, real calibration, Playing and B pause. The driver now lets a single held trigger release before checking a deferred tap, still requiring native consumption from the exact same attempt. Immediate and width-exit guards remain. 355/355 source checks passed. The vertical failed 227/228 at the XR Pause action/reason contract. Compare live SDK parts before changing any assertion. Webcam Pause dwell remains open. No Latest pass yet. For `zf402`, confirm publisher source and supplier ownership for four reviewed picker images and one separately labeled R3 candidate; do not adopt private pins.
+
 ### December 13, 10:00 AM ET — Hosted game reached Playing
 
 Startup-only missed the initial recorded T-pose. With a longer recorded pose followed by lowered arms, `local-20261213-145828` passed the same-world check on real Up next, then native calibration and Playing for Silver Screen `200bd`. The vertical failed 170/171 at mouse dwell on `hud-pause`. Next inspect that native trace. World, account and checkpoint tests passed 354/354, including rejection of a disabled Cancel, stale Between while playing, and active old targets. Dropped a separate unconditional release-before-check XR experiment: it broke five guard tests. Keep immediate button handling and test release-time consumption only where needed.

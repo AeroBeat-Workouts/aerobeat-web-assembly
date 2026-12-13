@@ -2318,10 +2318,11 @@ async function round5FirstVertical(J) {
       }
       const exitBefore = widthExit ? await ev(() => ({ active: window.__integration.menu.xr.active,
         requests: window.__xrRec.calls.length, ends: window.__xrRec.ends })) : null;
+      let consumedBeforeRelease = false;
       await trigger(1);
       try {
         if (allowDisabled) await sleep(900);
-        else must(`${J.j} completed trigger hold ${key}`, await until(page, ({ id, attemptStartedAt, exitBefore }) => {
+        else consumedBeforeRelease = await until(page, ({ id, attemptStartedAt, exitBefore }) => {
           // Retirement/flash can also come from the real countdown, not this gesture.
           const attempt = window.__round5RayObservation?.attempt;
           if (attempt?.id !== id || attempt.startedAt !== attemptStartedAt) return false;
@@ -2336,9 +2337,14 @@ async function round5FirstVertical(J) {
           return Boolean(press && hover && hover.ms <= press.ms && performance.now() - press.ms >= 520
             && x.menu.xr.active === false && x.round5.route === 'home'
             && rec.calls.length === exitBefore.requests && rec.ends === exitBefore.ends + 1);
-        }, widthExit ? { ...p, exitBefore } : p, 6000));
-        await sleep(150);
+        }, widthExit ? { ...p, exitBefore } : p, widthExit ? 6000 : 550);
+        if (consumedBeforeRelease || allowDisabled) await sleep(150);
       } finally { await trigger(0); }
+      // Scroll-region taps select on release, after drag arbitration. Never re-press or infer a tap from navigation.
+      if (!allowDisabled) must(`${J.j} completed trigger hold ${key}`, consumedBeforeRelease || (!widthExit && await until(page, ({ id, attemptStartedAt }) => {
+        const attempt = window.__round5RayObservation?.attempt;
+        return attempt?.id === id && attempt.startedAt === attemptStartedAt && attempt.input === 'ray' && attempt.consumed === true;
+      }, p, 6000)));
       inputs.push({ type: 'iwer-ray-trigger', key, id: p.id, disabled: p.disabled });
     } else {
       must(`${J.j} ${key} projects inside the genuine viewport/native target`, p.inNativeHit && p.x > 0 && p.x < p.width && p.y > 0 && p.y < p.height, JSON.stringify(p));

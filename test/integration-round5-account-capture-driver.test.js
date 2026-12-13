@@ -294,7 +294,8 @@ function nativeDriver({ tracking = false, vr = false, key = vr ? 'between-pause'
       return result;
     },
     until: async (_page, fn, arg, timeout) => {
-      if (![6000, 60000].includes(timeout) || !fn.toString().includes('attempt.consumed === true')) return Boolean(fn(arg));
+      // Drive held input once; the post-release read must not synthesize a second press.
+      if ((vr && calls.at(-1) === 'trigger:0') || ![550, 6000, 60000].includes(timeout) || !fn.toString().includes('attempt.consumed === true')) return Boolean(fn(arg));
       calls.push(vr ? 'ray-wait' : 'dwell-wait'); onWait(harness);
       const result = Boolean(fn(arg));
       if (!result) { onLateRead(harness); return Boolean(fn(arg)); }
@@ -519,6 +520,23 @@ test('width-only native XR exit accepts the same fresh full ray hold plus actual
   h.context.widthWorldSmoke = false;
   await assert.rejects(h.context.runSelect('v2-utility-mode', false, null, true), /width-smoke-only/);
   assert.ok(!h.calls.includes('trigger:1'));
+});
+
+test('XR scroll tap needs exact same-attempt native consumption on release, not route change', async () => {
+  for (const outcome of ['tap', 'wrong-target', 'stale', 'navigation-only']) {
+    const h = nativeDriver({ vr: true, key: 'v2-card-0-0' });
+    const controller = h.window.__xrDevice.controllers.right, original = controller.updateButtonValue;
+    controller.updateButtonValue = (key, value) => {
+      original(key, value);
+      if (value || !h.calls.includes('trigger:1')) return;
+      h.window.__integration.round5.route = 'preview';
+      if (outcome === 'stale') h.window.__round5RayObservation.attempt.startedAt++;
+      if (outcome !== 'navigation-only') h.emit({ ray: { pressed: true }, consumed: outcome === 'wrong-target' ? 'other' : h.part.id });
+    };
+    if (outcome === 'tap') await h.run();
+    else await assert.rejects(h.run(), /completed trigger hold v2-card-0-0/);
+    assert.deepEqual(h.calls.filter(c => c.startsWith('trigger:')), ['trigger:0', 'trigger:1', 'trigger:0']);
+  }
 });
 
 test('XR target retirement without fresh native consumption cannot complete a trigger hold', async () => {
