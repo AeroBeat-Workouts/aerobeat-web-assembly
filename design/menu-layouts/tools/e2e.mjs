@@ -2298,10 +2298,21 @@ if (xrPreshellOnly) {
         const ml=window.__ml,p=window.__xrLayoutGuards={frames:0,aggregateBusyFrames:0,seen:{partial:0,masked:0,hidden:0,modal:0},bad:[],active:true};
         p.sample=()=>{if(!p.active)return;p.frames++;
           // Aggregate busy is a settle diagnostic, not evidence that THIS target's region moves.
-          if(ml.scrollBusy?.())p.aggregateBusyFrames++;
+          const busy=ml.scrollBusy?.();
+          if(busy)p.aggregateBusyFrames++;
           const items=[...ml.kit.items].filter(i=>i.alive&&!i.removing),modal=items.some(i=>i.key==='v2-more'&&!i.hidden&&i.root.enabled);
+          const sample=p.snap && {frame:p.frames,now:performance.now(),busy,card:null,arrows:{}};
+          if(sample){
+            const card=items.find(i=>i.key===p.snap.key);
+            if(card)sample.card={id:card.id,x:card.x,y:card.y};
+            p.snap.updates.push(sample);
+          }
           for(const i of items.filter(i=>i.target)){
             const physical=ml.menu.hands.targets.find(t=>t.name===i.id),raw=i.inputViewports??i.scrollViewports??[],vs=Array.isArray(raw)?raw:[raw];
+            if(sample&&(i.key==='v2-carousel-prev'||i.key==='v2-carousel-next')){
+              sample.arrows[i.key]={id:i.id,live:i.target.live,blocked:i.target.blocked,logicalDisabled:i.target.disabled,
+                physicalPresent:Boolean(physical),physicalDisabled:physical?.disabled,rootEnabled:i.root.enabled,hidden:i.hidden};
+            }
             const full=v=>i.x-i.w/2>=v.x-.01&&i.x+i.w/2<=v.x+v.w+.01&&i.y-i.h/2>=v.y-.01&&i.y+i.h/2<=v.y+v.h+.01;
             const overlap=v=>i.x+i.w/2>v.x&&i.x-i.w/2<v.x+v.w&&i.y+i.h/2>v.y&&i.y-i.h/2<v.y+v.h,categories=[];
             if(vs.length&&!vs.every(full))categories.push(vs.some(overlap)?'partial':'masked');
@@ -2324,6 +2335,7 @@ if (xrPreshellOnly) {
         const path=await page.evaluate(({key,axis,direction})=>{
           const i=[...window.__ml.kit.items].find(i=>i.alive&&!i.removing&&i.key===key),M=i.plate.getWorldTransform(),p=i.root.getPosition(),raw=i.scrollViewports??i.inputViewports,v=Array.isArray(raw)?raw[0]:raw;
           if(!v)throw new Error(`Native drag viewport absent: ${key}`);
+          if(axis==='x')window.__xrLayoutGuards.snap={key,updates:[]};
           const offset=axis==='x'?0:4,span=(axis==='x'?v.w/i.w:v.h/i.h)*.55*direction;
           return {start:[p.x,p.y,p.z],delta:[M.data[offset]*span,M.data[offset+1]*span,M.data[offset+2]*span]};
         },{key,axis,direction});
@@ -2350,7 +2362,12 @@ if (xrPreshellOnly) {
         if(!thumb)throw new Error(`No live thumbnail drag target: ${JSON.stringify(prev.items.filter(i=>i.target))}`);
         const hd=await drag(thumb.key,'x',-1);ok(signature(hd.before)!==signature(hd.after),'real horizontal drag changes settled carousel/snap');
         const snap=signature(hd.after);await page.waitForTimeout(400);const after400=await captureLayout('carousel-after400');
-        const snapEvidence={settled:hd.after,after400,settleError:hd.after.settleError,beforeSignature:snap,afterSignature:signature(after400)};
+        const motion=await page.evaluate(()=>{
+          const guards=window.__xrLayoutGuards,trace=guards.snap;
+          delete guards.snap;
+          return trace;
+        });
+        const snapEvidence={settled:hd.after,after400,motion,settleError:hd.after.settleError,beforeSignature:snap,afterSignature:signature(after400)};
         writeFileSync(join(shotsOut,'xr-layout-snap.json'),JSON.stringify(snapEvidence,null,2));
         ok(signature(after400)===snap,'carousel remains naturally snapped without clock forcing');
         await press('v2-hero');await page.waitForFunction(()=>window.__screen==='home-v2-preview',null,{timeout:10000});
