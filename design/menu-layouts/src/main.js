@@ -8,7 +8,7 @@ import './bind-theme.js'; // first: binds the theme before any screen module eva
 import * as pc from 'playcanvas';
 import { createMenu, WRIST_SPREAD } from '@aerobeat/menu';
 import { mountPreviewLook } from '@aerobeat/menu/preview-look';
-import { mountScrollInput } from '../../../src/menu/scroll-input.js';
+import { mountScrollInput } from '@aerobeat/web-ui/menu-kit';
 import theme from '@aerobeat/theme-aqua';
 import { loadBrandFonts } from '@aerobeat/web-ui/brand';
 import { NARROW, createKit, createTextEntry, getScrollRegions, isNarrow, palette, setPalette, TOKEN_SETS, T as kitT, rr as kitRr } from '@aerobeat/web-ui/menu-kit';
@@ -72,8 +72,17 @@ menu.app.on('update', () => {
   menu.exitVr.enabled = false; if (exitVrHandle) exitVrHandle.disabled = true;
 });
 const kit = createKit(menu, pc);
-// One host input router; kit scrollMotion owns all movement and region lifetimes.
-mountScrollInput(menu, getScrollRegions);
+// Only the SDK handles desktop gestures. The native XR host shares its live regions.
+const scrollEnabled = () => !menu.destroyed && !menu.hidden && !gameplayModal
+  && demoBtn.getAttribute('aria-expanded') !== 'true' && !reviewBars.isMoreOpen();
+const unmountScroll = mountScrollInput(menu, {
+  canvas, enabled: () => !menu.xr.active && scrollEnabled(),
+  toDesign(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    return menu.screenToDesign(clientX - rect.left, clientY - rect.top);
+  },
+});
+menu.xr.setScrollRegions(() => scrollEnabled() ? getScrollRegions(menu) : []);
 // Kit 59573b8 draws every menu part on its own UI layer after World. The runtime's wrist / VR ray
 // cursor markers (World, drawOrder 200, no depth test) would now sit under the menu, so move them to a
 // host-owned foreground layer directly after kit.uiLayer on the same camera (no extra camera pass).
@@ -248,6 +257,7 @@ const sharedScrollBusy = () => performance.now() - sharedMovedAt < 80;
 const reviewBars = (() => {
   let parts = [], geometry = null;
   return {
+    isMoreOpen: () => Boolean(parts.isMoreOpen?.()),
     sync(on, buildContext, pauseOnly = false) {
       const narrow = isNarrow(menu);
       // Bars rebuild when the kit profile/layout changes (narrow boundary, XR enter/exit, resize, vrScale)
@@ -456,6 +466,8 @@ syncInputMode();
 // Dispose before the runtime destroys the canvas/camera.
 const destroyMenu = menu.destroy.bind(menu);
 menu.destroy = () => {
+  unmountScroll();
+  menu.xr.setScrollRegions(null);
   detachHomeV2();
   framing();
   textEntry.dispose();

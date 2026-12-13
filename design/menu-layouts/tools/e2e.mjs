@@ -2023,6 +2023,13 @@ if (xrPreshellOnly) {
         && events.some(e => e.type === 'selectstart' && e.hand === 'right')
         && events.some(e => e.type === 'native-callback-return' && e.key === key && e.input === 'xr'),
         `genuine controller ${key} reaches ${route} uncalibrated in the SAME XR session, skipping redundant Enter VR`);
+      if (route === 'setup') {
+        await page.waitForFunction(() => window.__screen === 'setup' && window.__ml.menu.xr.active
+          && window.__ml.menu.app.xr.active && window.__ml.menu.app.xr.session === window.__preshellXrSession
+          && window.__ml.settled() && !window.__ml.scrollBusy?.(), null, { timeout: 20000 });
+        await snapshot('already-xr-setup-settled');
+        await shot('already-xr-setup');
+      }
     }
     stage = 'one grip'; await grip('right', 1);
     await page.waitForFunction(() => window.__ml.menu.app.xr.input.inputSources.some(s => s.handedness === 'right' && s.gamepad?.buttons?.[1]?.pressed), null, { timeout: 5000 });

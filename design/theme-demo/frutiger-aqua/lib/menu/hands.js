@@ -68,7 +68,6 @@ export function createHands(pc, app, cameraEntity, { project } = {}) {
     hover: [null, null],      // target per wrist
     arming: null,             // { target, startedAt } (webcam wrists only)
     consumed: null,
-    rayPressed: false,        // the ray's trigger/pinch state last frame (a press selects on its rising edge)
     /** @type {'pointer' | 'xr' | 'webcam'} */
     input: 'pointer',         // origin of the current hover/arm state
   };
@@ -139,7 +138,7 @@ export function createHands(pc, app, cameraEntity, { project } = {}) {
     target.onHover?.(value, state.input);
   }
 
-  function update() {
+  function update(freshRayPress = false) {
     const now = performance.now();
     const rects = [];
     for (const target of targets) {
@@ -149,7 +148,7 @@ export function createHands(pc, app, cameraEntity, { project } = {}) {
     }
     state.rects = rects;
 
-    if (state.enabled && state.ray) { updateRay(now, rects); return; }
+    if (state.enabled && state.ray) { updateRay(now, rects, freshRayPress === true); return; }
     let left = null, right = null;
     const tracked = Boolean(state.tracked);
     state.input = tracked ? 'webcam' : 'pointer';
@@ -199,10 +198,8 @@ export function createHands(pc, app, cameraEntity, { project } = {}) {
   }
 
   // One ray disc: hover like a wrist; a trigger or pinch press selects the target under it at once.
-  function updateRay(now, rects) {
+  function updateRay(now, rects, freshPress = false) {
     const { x, y, pressed } = state.ray;
-    const press = pressed && !state.rayPressed;
-    state.rayPressed = pressed;
     state.input = 'xr';
     state.consumed = null;
     state.wrists = [{ x, y }, null];
@@ -210,7 +207,7 @@ export function createHands(pc, app, cameraEntity, { project } = {}) {
     state.hover = [hit, null];
     for (const t of targets) setHover(t, t === hit);
     cancelArming();
-    if (press && hit) hit.onSelect?.('xr');
+    if (freshPress && pressed && hit) hit.onSelect?.('xr');
     emit();
   }
 
@@ -276,19 +273,15 @@ export function createHands(pc, app, cameraEntity, { project } = {}) {
       const copy = (w) => (w && Number.isFinite(w.x) && Number.isFinite(w.y) ? { x: w.x, y: w.y } : null);
       state.tracked = wrists ? [copy(wrists[0]), copy(wrists[1])] : null;
     },
-    /** Drive the ray pointer (VR controller or hand): canvas CSS px on the design frame, and whether the trigger or pinch is held. null hands input back to the pointer. */
-    setRay(ray) {
-      state.ray = ray ? { x: ray.x, y: ray.y, pressed: Boolean(ray.pressed) } : null;
-      if (!ray) state.rayPressed = false;
-    },
-    /** Deliberate XR click deferred by a host gesture until native select release.
-     * Uses the same hit-disc rule as updateRay; never starts webcam dwell.
-     * @param {number} x @param {number} y */
-    selectRay(x, y) {
-      if (!state.enabled) return false;
-      const hit = best(overlapped({ x, y }, (state.rects ?? []).filter(([t]) => !t.disabled)));
-      if (!hit?.onSelect) return false;
-      state.input = 'xr'; hit.onSelect('xr'); return true;
+    /** A fresh native press can arrive between frame ticks.
+     * @param {{x:number,y:number,pressed:boolean}|null} ray @param {boolean} [freshPress]
+     */
+    setRay(ray, freshPress = false) {
+      // Polls cannot distinguish reacquisition from a physical press. Only the
+      // existing native selectstart event may dispatch, including sub-frame taps.
+      const pressed = Boolean(ray?.pressed), edge = pressed && freshPress;
+      state.ray = ray ? { x: ray.x, y: ray.y, pressed } : null;
+      if (edge && state.enabled) update(true);
     },
     /** Screen rectangles of every registered target, keyed by name. */
     targetsOnScreen() {
