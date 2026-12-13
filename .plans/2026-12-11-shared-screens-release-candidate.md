@@ -6,6 +6,10 @@ Repository: this worktree, branch `menu-integration`. Umbrella Bead: `aerobeat-w
 
 ## Current decision and next check
 
+### December 13, 9:33 AM ET — Preview lifecycle observed; Flow90 reference pending
+
+Lead467 checked `dist7` in a 38-second webcam run (`.tmp/library467-2058/run11`, `result11.jsonl`). Archive returned no Preview snapshot. Heavy Metal Friday showed Flow selected, Boxing and Mixed off. Report stayed open through wheel and ArrowDown and closed normally. No page errors. The output formatter failed on click strings; the separate typed check of the complete log passed. This does not establish background scroll position or headset behavior. Coder `18671ff1-a47f-4506-9026-44d8a943550b` verified running on `.31.1`: migrate the existing vertical observer including native press, Report popup and gameplay assertions. Lead467 retains browser checks and the Flow90 package investigation.
+
 ### December 13, 9:22 AM ET — Confirm current b7aa package before playback
 
 F68’s fresh READY led to one admin-on run. Its runner exited 1. F68 owns the diagnosis. Verified deletion before the separate Coordinator-approved normal paid synthetic Flow90 attempt. Its read-only checks matched the historical selected keys and package hashes for 63ea and a83b. b7aa returned HTTP 200 and key `2305a9b9…` but failed the historical package hash check. Stopped before browser launch or pick submission; 18cc not checked. Verified deletion again (both 401s, database and Cognito checks). No actor remains. Backend2 was asked for the current reference. Compare the current package before recording, and keep local corrected packets distinct from live evidence.
