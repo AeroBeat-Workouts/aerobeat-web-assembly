@@ -22,7 +22,7 @@ import { workoutSettingsState } from './screens-settings-workout.js';
 import { socialSettingsState } from './screens-settings-social.js';
 import { formSettingsState } from './screens-settings-form.js';
 import { createDemoPicker, registerDemoStates } from './demo-picker.js';
-import { homeV2State, homeV2Activity, homeV2ActivityEvent, attachHomeV2, buildHomeV2Bars, refreshHomeV2Bars, NAV_OPTIONS, navMore } from './screens-home-v2.js';
+import { homeV2State, homePlaylistIds, homeV2Activity, homeV2ActivityEvent, attachHomeV2, buildHomeV2Bars, refreshHomeV2Bars, NAV_OPTIONS, navMore } from './screens-home-v2.js';
 import { searchV2State, searchV2Results, searchV2FilterItems, SEARCH_TIME_BUCKETS, SEARCH_CATALOG, searchScrollBusy } from './screens-search-v2.js';
 import { weeklyGoalState } from './screens-weekly-goal.js';
 import { homeV2UtilityScreens } from './screens-home-v2-utilities.js';
@@ -238,20 +238,23 @@ const nav = {
 window.__screenLog = [];
 const adopted = [];
 // The shared screens own their scroll tweens and expose no busy flag, so the e2e settle hook watches their parts:
-// a shared body is "scrolling" while any of its live parts moved within the last 80 ms.
-let sharedMovedAt = 0;
+// Slow XR frames can exceed 80 ms. Require two unchanged updates as well as the quiet interval.
+let sharedMovedAt = 0, quietUpdates = 0;
 {
   const last = new WeakMap();
   menu.app.on('update', () => {
+    let moved = false;
     for (const screen of adopted) for (const it of screen.parts) {
       if (!it.alive || it.removing) continue;
       const was = last.get(it);
-      if (was && (was[0] !== it.x || was[1] !== it.y)) sharedMovedAt = performance.now();
+      if (was && (was[0] !== it.x || was[1] !== it.y)) moved = true;
       last.set(it, [it.x, it.y]);
     }
+    if (moved) sharedMovedAt = performance.now();
+    quietUpdates = moved ? 0 : quietUpdates + 1;
   });
 }
-const sharedScrollBusy = () => performance.now() - sharedMovedAt < 80;
+const sharedScrollBusy = () => quietUpdates < 2 || performance.now() - sharedMovedAt < 80;
 
 // Home v2 bars are shared entities, not recreated for each menu body.
 const reviewBars = (() => {
@@ -522,7 +525,7 @@ nav.go(start && screens[start] ? start : returningPlayer() ? 'home-v2' : 'setup'
 // Probe hooks for shots.mjs and e2e.mjs
 window.__ml = {
   nav, kit, menu, state, discoveryState, feedbackState, discoveryPlaylists, workoutSettingsState, socialSettingsState, formSettingsState, screens: Object.keys(screens),
-  demo, registerDemoStates, homeV2State, homeV2Activity, homeV2ActivityEvent, weeklyGoalState, NAV_OPTIONS, navMore,
+  demo, registerDemoStates, homeV2State, homePlaylistIds, homeV2Activity, homeV2ActivityEvent, weeklyGoalState, NAV_OPTIONS, navMore,
   multiplayerState, multiplayerAgeBand, multiplayerPreferences, MULTIPLAYER_KEYS, resetMultiplayerRegistration,
   searchV2State, searchV2Results, searchV2FilterItems, SEARCH_TIME_BUCKETS, SEARCH_CATALOG, previewModifiers, previewV2State, previewShuffled, previewV2Model,
   /** True while a list/row scroll tween runs (e2e waits for it to land before the next click). */

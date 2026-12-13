@@ -23,8 +23,10 @@ export const homeV2State = {
 };
 // Every card opens the free Home v2 Playlist preview (Derrick 08:06: no lock on browsing or playing).
 const catalog = [...nextPlaylists, ...Object.values(PLAYLISTS), ...LIBRARY];
-// The shared screen shows every whole row the live band holds (three authored rows, more on a tall band).
-const rows = ['For You', 'Popular', 'Newest', 'Top Rated', 'New To You', 'Athlete Favourites', 'Quick Workouts', 'Low Impact'];
+// Mock categories only. The SDK flattens these three groups into one carousel.
+const rows = ['Recommended', 'Popular', 'New to you'];
+const homePlaylists = catalog.slice(0, 9);
+export const homePlaylistIds = Object.freeze(homePlaylists.map(p => p.id));
 const libraryRows = ['Saved workouts', 'Recently played', 'Your playlists', 'Favourites', 'Shared with you', 'Most played', 'Short sessions', 'Long sessions'];
 /** Cards per row: enough for two pages of the widest live column count. */
 const ROW_CARDS = 12;
@@ -83,7 +85,7 @@ function homeModel() {
   return {
     progress: { goalDays: weeklyGoalState.days, completedDays: done, level: guest() ? 0 : homeV2State.level, points: guest() ? 0 : homeV2State.points,
       days: Array.from({ length: 7 }, (_, i) => !guest() && i < done) },
-    rows: rows.map((label, r) => ({ id: `home-row-${r}`, label, cards: Array.from({ length: ROW_CARDS }, (_, i) => tileRecord(playlistFor(r, i), !guest() && i % 3 === 0)) })),
+    rows: rows.map((label, r) => ({ id: `home-row-${r}`, label, cards: homePlaylists.slice(r * 3, r * 3 + 3).map((p, i) => tileRecord(p, !guest() && i === 0)) })),
     feed: { status: homeV2State.feed },
     friends: { status: friends.length ? 'ready' : 'empty', title: 'Find your workout crew', detail: 'Add friends to get started.',
       items: friends.map(p => ({ id: p.id, name: p.name, online: p.online, joinLabel: 'JOIN', joinEnabled: true,

@@ -1193,10 +1193,11 @@ for (const xr of (flatOnly ? [false] : [false, true])) {
         if (!required.every(has) || !visible('preview-modifiers') || !visible('preview-playlist')
           || !settings || Boolean(settings.hidden) !== editor || Boolean(center) !== editor
           || mounted.some(i => i.kind === 'panel' && ['preview-description', 'preview-report'].includes(i.key))) return false;
+        const preview = mounted.find(i => i.key === 'preview-song-preview');
         if (editor && (!center || center.hidden || center.x !== settings.x || center.w !== settings.w
           || !['preview-song-editor-header', 'preview-song-cover', 'preview-song-share', 'preview-song-report', 'preview-song-preview',
             'preview-song-play', 'preview-song-skip', 'preview-song-difficulty', 'preview-song-charts', 'preview-song-reset', 'preview-song-close'].every(has)
-          || !mounted.find(i => i.key === 'preview-song-preview')?.disabled
+          || preview?.selectionDisabled !== true || preview.greyed !== true
           || ml.previewV2Model()?.playlist.songs[0]?.audioPreview?.enabled !== false
           || ml.previewV2Model()?.playlist.songs[0]?.audioPreview?.playing !== false)) return false;
         return (editor || visible('preview-mode-flow'))
