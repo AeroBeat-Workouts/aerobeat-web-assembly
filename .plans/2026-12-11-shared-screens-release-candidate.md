@@ -6,6 +6,12 @@ Repository: this worktree, branch `menu-integration`. Umbrella Bead: `aerobeat-w
 
 ## Current decision and next check
 
+### December 13, 9:48 AM ET — Premium closes visually; native selection unproved
+
+Lead467 built detached `../.hud467-dec13` at `f6f29637` with UI `a02a698` (`integration-DvHYgpmD.js`, SHA-256 `6141fc8ccc7a4fca30a6293d42b7bf074cd39ee9f865a9dbd2bc106c2c730bfb`). Comparison only. RC pin and three camera choices unchanged. Archive → Heavy Metal Friday → Report passed the same webcam checks in `.tmp/library467-2058/run12` (38 seconds).
+
+`.31.1` worker pushed the observer and reported 332 focused tests passing, eight unrelated smoke failures reproduced on baseline. Actual local guest vertical failed 154/155 at `fresh native consumption of premium-close` after genuine Silver Screen selection, Report, difficulty 1–5 → Auto, disabled Charts and free modifiers. `.tmp/integration-e2e/local-20261213-144606` shows Preview with no Premium panel after the click, but `premium-close#148` recorded `consumed:false`. Distinguish hover dismissal from missing press observation before editing; retain exact press and popup gates. No Workout proof yet. Backend2 b7aa reference still pending.
+
 ### December 13, 9:33 AM ET — Preview lifecycle observed; Flow90 reference pending
 
 Lead467 checked `dist7` in a 38-second webcam run (`.tmp/library467-2058/run11`, `result11.jsonl`). Archive returned no Preview snapshot. Heavy Metal Friday showed Flow selected, Boxing and Mixed off. Report stayed open through wheel and ArrowDown and closed normally. No page errors. The output formatter failed on click strings; the separate typed check of the complete log passed. This does not establish background scroll position or headset behavior. Coder `18671ff1-a47f-4506-9026-44d8a943550b` verified running on `.31.1`: migrate the existing vertical observer including native press, Report popup and gameplay assertions. Lead467 retains browser checks and the Flow90 package investigation.
