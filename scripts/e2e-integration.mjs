@@ -3724,7 +3724,7 @@ async function round5FirstVertical(J) {
             const canvas = x.menu.app.graphicsDevice.canvas;
             const trusted = event?.isTrusted === true, nativeCanvas = Boolean(event?.composedPath().includes(canvas));
             const part = p ? { id: p.id, live: p.target?.live, blocked: p.target?.blocked,
-              show: p.show, want: p.want, hidden: Boolean(p.hidden), disabled: p.disabled, removing: p.removing } : null;
+              show: p.show, want: p.want, hidden: Boolean(p.hidden), disabled: Boolean(p.disabled), removing: p.removing } : null;
             events.push({ kind, ms: Math.round(entry.ms), frame: frames, route: entry.route, trusted, nativeCanvas,
               consumed: state?.consumed ?? null, part });
             if (events.length > 500) events.shift();

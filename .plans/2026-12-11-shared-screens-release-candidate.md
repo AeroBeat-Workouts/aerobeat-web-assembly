@@ -6,6 +6,14 @@ Repository: this worktree, branch `menu-integration`. Umbrella Bead: `aerobeat-w
 
 ## Current decision and next check
 
+### December 13, 9:52 AM ET — Premium press verified, inspect hosted handoff
+
+`local-20261213-145017` on the same comparison build passed the four isolated Report popups, native Premium Close, restored options with no paid grant, and fresh Workout press. Normalizing the optional disabled flag in `scripts/e2e-integration.mjs` fixed the observer, not the game. Checkpoint and account driver tests passed 331/331. The full guest vertical still failed 162/163: during map `200bd` calibration the app and canvas matched, but neither hidden menu nor native Playing UI was observed. Check `waitForRun` against actual calibration presentation and target state. Preserve the single-world check.
+
+### December 13, 9:50 AM ET — `.31.1` diagnosis
+
+Problem: guest Preview → No Obstacles → Close failed the trusted mouse witness. Expected the fresh native click to close Premium and be counted once. The trusted canvas click at 51032.3 ms hit an enabled, live, unblocked close target. Native consumption named that exact target 0.6 ms later, with flash 1 and removal underway. This rules out hover dismissal and a missed click. The previous observer required `part.disabled === false`, but this SDK bubble omits that optional property, unlike the modifier. The shared kit checks its truth value. Normalize the optional flag when capturing the part; retain native eligibility, trusted dispatch, target identity and same-attempt checks. Re-run the same guest vertical and negative witness tests. Later Workout and XR behavior remain unknown.
+
 ### December 13, 9:48 AM ET — Premium closes visually; native selection unproved
 
 Lead467 built detached `../.hud467-dec13` at `f6f29637` with UI `a02a698` (`integration-DvHYgpmD.js`, SHA-256 `6141fc8ccc7a4fca30a6293d42b7bf074cd39ee9f865a9dbd2bc106c2c730bfb`). Comparison only. RC pin and three camera choices unchanged. Archive → Heavy Metal Friday → Report passed the same webcam checks in `.tmp/library467-2058/run12` (38 seconds).
