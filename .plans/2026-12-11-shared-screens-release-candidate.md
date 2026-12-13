@@ -6,6 +6,12 @@ Repository: this worktree, branch `menu-integration`. Umbrella Bead: `aerobeat-w
 
 ## Current decision and next check
 
+### December 13, 10:46 AM ET — Latest journeys passed before picker intake
+
+Pipeline `20261213-103419-game`: 287 reported checks, zero failures. Confirmed flat 189/189, webcam startup 38/38 and IWER 246/246. The logs show `acc5274c+` VR and `e5dfc2b6+` flat/webcam (plan-only change), UI `9cd56d50` per pipeline. This is not a single frozen release or proof for subsequent theme changes.
+
+`zf402`: built `dist-picker20` with four pushed preview-only supplier commits: Aero `f25b43b`, Aqua `1e205f9`, New Years `723c36d`, Winter `60dd994`. No alternate world or R3 substitution. Snapshot test first stopped at five stale non-theme expectations; verified existing pins against prior assembly commits and updated those literals. Both tests now pass including all 20 snapshots byte-for-byte. Next: verify the actual combined picker and five review targets. Keep HUD choice and RC approval separate.
+
 ### December 13, 10:33 AM ET — local webcam passed; combined Latest pending
 
 `.31.1` local `local-20261213-153053` passed 189/189 with UI `9cd56d50`, game `f6f29637`, driver `acc5274c` plus Playwright video only. First Pause #160 armed at 71035ms and consumed at 71575ms without replacement. Resume, second dwell #187, stopped Results and Home passed. Movie `.tmp/library467-2058/movie19/page@2bf8f3c2b6428a28754e5c4728e0ef86.webm` (97.16s) sent to UI92 for review. Keep separate from Latest `e39c9bf6` UI `a02a6985` (160 pass, 2 fail: old Pause Exit and VR tile checks). Recheck combined Latest and IWER after backoff for the external rate limit; do not waive no-errors. Keep settled HUD frames for both options. Correction: 7941 and F68 supply theme pins directly, not UI92. Wait for pushed pins. One replacement admin-on approved only on fresh F68 READY; D lock busy, no actor.
