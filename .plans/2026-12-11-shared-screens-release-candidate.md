@@ -6,7 +6,16 @@ Repository: this worktree, branch `menu-integration`. Umbrella Bead: `aerobeat-w
 
 ## Current decision and next check
 
-### December 13, 11:37 AM ET — Latest passed while the UI changed
+### December 13, 12:11 PM ET — Flow playback first; Lead467 owns the next Spark D run
+
+The session recovered from a context compaction failure. The same goal is active. Archive runs 9–12 and Latest `111947-game` are recorded below. The old F68 handoff is withdrawn: unit `1797180403` had no Lead467 SSH or actor and needed no account cleanup.
+
+1. **In progress:** compare all four warm Flow 90° keys and checksums to Backend2’s writer, then play through b7aa in IWER. Run `flow-1797181749390` stopped before playback: 63ea matched the new writer, not the old summary. Deletion verified. Run `flow-1797181891886` matched all four live keys and writer hashes (HTTP 200), including b7aa `ccf052a0…`. The local playback check started. This is not served-package playback proof.
+2. **Next, after verified deletion:** Lead467 claims a fresh Spark D window, checks the lock, build and browser readiness, runs one admin-on Home → Aero → Flow journey, verifies both 401s and database/Cognito deletion, then tears down and releases. No overlapping accounts. Capture the settled VR score panel for UI92, then both webcam and VR alternatives.
+3. **Picker `zf402`:** local `picker25.log` passed 51/51 after waiting for the final row to settle instead of pressing Down again. A BeatSaver 429 remains. QA child `a8dc089f-7783-4fd1-a942-35bd9cf3e5c3` registered ready for `movie25.webm` review but failed without a verdict. Fresh review still required. Supply four default cards and a distinct Aero R3 candidate to pipeline872; verify all five live after their publication.
+4. **Remaining:** C19 eye review, eight warm Mixed variants, Backend2 coordination, shared navigation and scrolling, Latest-only wrist controls, Quest P0s, original audio, calibration and knees. Require real movies, two fresh reviews per fix, working links and combined Latest before RC handoff. Finish docs and post-RC E3 videos.
+
+### Earlier results — December 13, 11:37 AM ET — Latest passed while the UI changed
 
 Lead467 verified pipeline run `111947-game` (11:19:47–11:35:57 AM ET): 287 reported checks, zero failures. Assembly `7b7f9cc1+` in all three logs: flat 189/189, webcam startup 38/38, IWER 246/246. The pipeline published UI `986ac76` at 11:14:21 AM ET, then `86e3737` and `6c0d26b` during the run. Do not claim a frozen UI pass. Earlier `105134-game` on `14116c06+` also passed 287/0. Mock UI testing is separate.
 
