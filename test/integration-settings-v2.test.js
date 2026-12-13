@@ -201,6 +201,23 @@ test('Library resolves playlist art on refresh without replacing the native sele
   }
 });
 
+test('Archive reuses hydrated artwork only for the matching playlist and opening map', () => {
+  const first = { id: '63ea', provider: 'beatsaver' };
+  const item = { title: 'Friday', playlist: { id: 'friday', maps: [first] } };
+  const view = { title: 'Archive', items: [item] };
+  const catalog = [{ id: 'other', maps: [{ ...first, cover: 'other.jpg' }] },
+    { id: 'friday', maps: [{ ...first, id: 'different', cover: 'stale.jpg' }] },
+    { id: 'friday', maps: [{ ...first, provider: 'upload', cover: 'private.jpg' }] }];
+  const image = { width: 64, height: 64 };
+  const f = fixture(renderLibraryV2, view, { callbacks: { catalog: () => catalog,
+    imageFor(url) { assert.equal(url, 'correct.jpg'); return image; } } });
+  assert.equal(f.find('library-row-0').playlist.artwork, null);
+  catalog.push({ id: 'friday', maps: [{ ...first, cover: 'correct.jpg' }] });
+  f.screen.update(view);
+  assert.equal(f.find('library-row-0').playlist.artwork, image);
+  f.cleanup();
+});
+
 test('public bodies retire only owned parts; stale callbacks, late update and reveal cannot navigate/resurrect', () => {
   for (const render of [renderSettingsV2, renderAccountV2, renderCameraMenuControlsV2, renderLibraryV2]) {
     const view = render === renderCameraMenuControlsV2 ? createCameraMenuControls({ storage: null }).model() : { groups, rows, signedIn: true, items: [{ title: 'My Music', action: 'my-music' }] };

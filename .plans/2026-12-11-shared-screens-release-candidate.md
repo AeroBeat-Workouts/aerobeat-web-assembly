@@ -6,6 +6,18 @@ Repository: this worktree, branch `menu-integration`. Umbrella Bead: `aerobeat-w
 
 ## Current decision and next check
 
+### December 12, 21:02 ET — Archive covers visible in real XR emulation
+
+`.41.3` Local d063e3d6+ UI c5dbdea `integration-Biz74w9b.js` SHA256 `93dac554bebea8cbc0f1615c9f7d53e232be09b0e2735de80b601dad7804879f`. Guest calibration → Home → Library → Archive through native controller hover/trigger. Reusing hydrated art only for the matching playlist, provider and first map gave three live cards with 256px covers. `.tmp/library467-2058/run3/left.webm` 11.94s, 106 frames. `archive.png` shows first cover; hover detail obscures other cards. Need unobstructed capture, fresh reviews and latest-game E2E. No claim for missing art, filters, For You, downloaded songs or physical Quest. Parent ran 150/150 source tests across Home, host, primary and settings/Library.
+
+### December 12, 20:50 ET — restore real Library covers and remove copied Home
+
+`.41.3` Library diagnosis: Archive and For You show blank cards instead of available playlist art. `premiumPlaces()` supplies `item.playlist` but no `item.artwork`; `library-v2.js` therefore passes null to the public screen even before any network request. Missing URLs and failed downloads can also leave individual cards blank, but cannot explain the missing lookup. No prior repair attempted. Reproduce with a playlist cover and first-map cover in the public presenter test; verify the existing Root image cache resolves the preferred source on refresh without changing card identity or selection. Then verify an actual IWER Library journey. Downloaded songs and filters are separate outstanding checks.
+
+`tgjp6` coder `9e5bd630-e87d-4c42-9d74-9378ae3a25a9` verified running then pushed 9613fe27: removed copied Home and migrated host and lifecycle coverage to public Home. Parent verified 149/149 including Library. Separate navigation fixture fails 7/7 before Library at missing calibration capture method, tracked as `.41.4`.
+
+`.41.3` d063e3d6 passed source tests but failed two guest IWER runs: `.tmp/library467-2058/run2/left.webm` shows blank Archive. All four archive entries lack both URLs. The first change only forwarded supplied artwork. `fetchPremiumPlaylists` omits hydration while `loadMenuContentFromApi` already hydrates the same archive. Images returned 200. Reuse only matching hydrated covers, without changing selection or adding network calls. Verify real native cards and movie. First Flow90 review Bead closed by its reviewer; renderer feedback pending.
+
 ### December 12, 20:40 ET — first Flow90 turn captured; review in progress
 
 `.41.1` Private Root 3f140729+, UI c5dbdea, renderer af66d00 plus only cc39c39 source (local f98c468). Real Quest 2 emulation on Spark D: calibration → Home → archived Friday → Flow Easy 90° → Workout. Warm 63ea played through the first right turn. All 62 sign samples preceded the track switch. Last warning at 74.271s over destination X/Z 37.412/−21.520; track still straight. First sample after the cue at 74.324s had the track there and no sign. Still playing at 78.196s. No warm ordinary 360 confirmed; did not request it.

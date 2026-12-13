@@ -14,7 +14,10 @@ export function renderLibraryV2(kit, view, actions) {
         item.packageId ?? null, item.playlist?.id ?? null];
       const id = JSON.stringify(identity.some(value => value !== null) ? identity : ['placeholder', index]);
       itemsById.set(id, { item, index });
-      const cover = item.playlist?.cover ?? item.playlist?.maps?.[0]?.cover;
+      // Archive summaries omit art. Reuse Home's hydrated map only for the same playlist and opener.
+      const playlist = item.playlist, first = playlist?.maps?.[0];
+      const cover = playlist?.cover ?? first?.cover ?? (first?.id && actions.catalog?.().find(p =>
+        p.id === playlist.id && p.maps[0]?.id === first.id && p.maps[0].provider === first.provider)?.maps[0].cover);
       const artwork = item.artwork ?? (cover ? actions.imageFor(cover) : null);
       return [{ id, name: item.title ?? '', artwork,
         completed: typeof item.completed === 'boolean' ? item.completed : null,
