@@ -32,6 +32,7 @@ export function renderPreviewV2(kit, initial, actions) {
     // The public presenter sends outgoing-song Stop, including pending starts.
     // Part replacement is presentation, not a Close or song-change signal.
     return { get parts() { return body.parts; }, reveal: options => body.reveal(options),
+      snapshot: () => body.snapshot?.() ?? null,
       remove() { actions.stopSongPreview?.(); body.remove(); },
       update(next) { view = next; body.update(model(next)); } };
   });

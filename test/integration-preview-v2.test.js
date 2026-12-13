@@ -29,6 +29,22 @@ function fixture(t,{busy=false,paid=true,xr=false,songs=[],actions:patch={}}={})
 }
 const songRecord=id=>({id,title:id,artist:'Actual artist',length:null,source:{kind:'provider',label:'BeatSaver',mapper:null,logo:null},settings:{difficulty:'auto',charts:'aerobeat',chartsLocked:true},skipped:false,overridden:false,playEnabled:true,unavailableReason:null,artwork:null,audioPreview:{playing:false,enabled:true}});
 function audioState(f,audioPreview){f.screen.update({...f.view,model:{...f.view.model,playlist:{...f.view.model.playlist,songs:f.view.model.playlist.songs.map(s=>({...s,audioPreview}))}}});}
+test('Preview chrome forwards detached presenter selections and live song focus until removal', t => {
+  const { screen, press } = fixture(t, { songs: [songRecord('one')] });
+  const first = screen.snapshot();
+  assert.deepEqual(first.modes.find(m => m.selected), { id: 'flow', selected: true });
+  assert.equal(first.modal, null);
+  first.modes.find(m => m.id === 'flow').selected = false;
+  first.modifiers.find(m => m.id === 'lane').lane = '360';
+  press('preview-song-one');
+  const focused = screen.snapshot();
+  assert.equal(focused.modes.find(m => m.selected).id, 'flow');
+  assert.equal(focused.modifiers.find(m => m.id === 'lane').lane, 'off');
+  assert.equal(focused.modal, 'song');
+  assert.equal(focused.songId, 'one');
+  screen.remove();
+  assert.equal(screen.snapshot(), null);
+});
 test('actual public song-center target forwards native arguments and requests inverse acknowledged state only',t=>{
   const audio=[],queue=[],f=fixture(t,{songs:[songRecord('one')],actions:{previewActions:{setSongPreview:(...args)=>audio.push(args),setSongSkipped:(...args)=>queue.push(args)}}});
   f.press('preview-song-one');const part=f.press('preview-song-preview');

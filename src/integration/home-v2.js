@@ -23,6 +23,7 @@ export function withPrimaryChrome(kit, initial, actions, selected, createBody) {
   try { body = createBody(); } catch (error) { for (const p of bars) kit.remove(p); throw error; }
   return {
     get parts() { return [...bars, ...body.parts]; },
+    snapshot() { return removed ? null : body.snapshot?.() ?? null; },
     update(view) {
       if (removed) return;
       const next = identity(view);

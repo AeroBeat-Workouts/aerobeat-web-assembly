@@ -2747,6 +2747,9 @@ function placeholderContent() {
 Object.assign(window, { __integration: { get auth() { return auth; }, get sms() { return Object.freeze({ ...sms }); }, setup, friends: friendsCtl, get kitHost() { return kitHost; }, openFriends, get menu() { return menu; }, get camera() { return camera; }, get content() { return content; }, game, state, registry, contentReady, /** Test hook: a run over `maps` (e.g. a short two-song Test run for the advance E2E). */ startRun: (/** @type {"play" | "visual_test"} */ purpose, /** @type {CatalogPlaylist} */ playlist, /** @type {CatalogMap[]} */ maps, xr = false) => startRun(purpose, playlist, maps[0], Boolean(xr), maps), contentShown, build,
   /** Read-only real native-part observations; QA selects through menu.hands, not a routing shortcut. */
   round5: { get route() { return round5Host?.active ? round5Host.route : null; }, get kit() { return round5Host?.kit; }, get difficulty() { return vertical.difficulty; }, get playlistId() { return vertical.playlist?.id ?? null; },
+    get previewSnapshot() {
+      return round5Host?.active && round5Host.route === "preview" ? round5Host.screen?.snapshot?.() ?? null : null;
+    },
     get webcamMenu() { const cv = game.graph?.cv, pose = cv?.getLatestPoseFrame(); return Object.freeze({ mode: cameraMenuControls.value,
       tracking: Boolean(menu?.hands.tracking), sourceId: pose?.sourceId ?? null, timestampMs: pose?.timestampMs ?? null,
       nativeCv: cv?.getPerformanceSample?.() ?? null }); } },
