@@ -4360,6 +4360,9 @@ async function round5FirstVertical(J) {
     }
     const beforeCharts = await probe('before-charts');
     const charts = await select('preview-charts', true);
+    // A webcam click can share the last pre-click frame. Let one complete render
+    // pass before taking the endpoint; keep the input and consumption checks strict.
+    if (!vrMode) await ev(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)))));
     const afterCharts = await probe('after-charts');
     must(`${J.j} disabled provider charts cannot consume or change Auto options`, charts.disabled
       && [beforeCharts, afterCharts].every(s => s.parts.some(p => p.id === charts.id && p.disabled) && s.route === 'preview')

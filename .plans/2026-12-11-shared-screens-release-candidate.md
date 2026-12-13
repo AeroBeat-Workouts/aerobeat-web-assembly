@@ -6,6 +6,12 @@ Repository: this worktree, branch `menu-integration`. Umbrella Bead: `aerobeat-w
 
 ## Current decision and next check
 
+### December 13, 2:26 PM ET — Charts timing corrected; fresh capture still needed
+
+Lead467 staged and matched `f49ad69c` on D. The lock was taken again before launch (exit 73, no browser or account). Continue nonblocking checks within the renewed window. The shared webcam driver now waits through one full render before sampling disabled Charts, as tested in run35. No XR or assertion changes. The three focused suites passed 356/356. This is not Latest acceptance.
+
+Private game `f6f29637` with UI `2576c0f9` built `dist-hudB37/assets/integration-CwxhXGUt.js` (SHA-256 `b1382a1775b7de35a8baa6da99edc19395bc4be583bd8d4d59cf3ad27fa5ee63`). Webcam `192233` stopped at measured T-pose, 12/13, before HUD. Other browser sessions were active on Pico. Their effect is unknown. The VR preflight detected those browsers and did not launch. Wait for capacity and inspect calibration evidence before recapture.
+
 ### December 13, 2:18 PM ET — active again; Spark D first
 
 The 2:15 PM ET slot passed without staging or an account. The Coordinator renewed D until 3:15 PM ET. Lead467 confirmed the claim and found the lock occupied at 2:17 PM ET. Check every two minutes without taking another owner's lock. Allow the full service and cleanup margin. Stage only `f49ad69c` for one Home → Aero → Flow run, CPUs 8–15, 8 GiB, one browser. Verify both unauthorized responses, database and Cognito deletion, browser shutdown and lock release.

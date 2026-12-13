@@ -16,6 +16,21 @@ const configSource = source.slice(source.indexOf('function accountCaptureConfig(
 const config = vm.runInNewContext(`(${configSource})`);
 const flags = (tier = 'free', cleared = true) => (key) => ({ 'round5-account': tier, 'round5-account-cleared': cleared })[key];
 const selected = ['round5-account-capture'];
+
+test('disabled Charts endpoint follows a completed webcam render without waiting on window frames in XR', async () => {
+  const first = source.indexOf("const charts = await select('preview-charts', true);");
+  const end = source.indexOf('must(`', first);
+  assert.ok(first >= 0 && end > first);
+  for (const vrMode of [false, true]) {
+    let frame = 931;
+    const observed = await vm.runInNewContext(`(async () => { ${source.slice(first, end)} return afterCharts; })()`, {
+      vrMode, select: async () => ({ disabled: true }), ev: fn => fn(),
+      requestAnimationFrame: fn => { assert.equal(vrMode, false); frame++; fn(); },
+      probe: label => { assert.equal(label, 'after-charts'); return frame; },
+    });
+    assert.equal(observed, vrMode ? 931 : 933);
+  }
+});
 const forbiddenEnv = new Proxy({}, { get() { throw new Error('must not read credentials'); } });
 
 test('passive BeatSaver diagnostics retain real status/CORS headers and loading failure without interception or private data', async () => {
