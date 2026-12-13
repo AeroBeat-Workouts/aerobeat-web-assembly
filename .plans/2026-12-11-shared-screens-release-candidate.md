@@ -6,6 +6,10 @@ Repository: this worktree, branch `menu-integration`. Umbrella Bead: `aerobeat-w
 
 ## Current decision and next check
 
+### December 13, 9:22 AM ET — Confirm current b7aa package before playback
+
+F68’s fresh READY led to one admin-on run. Its runner exited 1. F68 owns the diagnosis. Verified deletion before the separate Coordinator-approved normal paid synthetic Flow90 attempt. Its read-only checks matched the historical selected keys and package hashes for 63ea and a83b. b7aa returned HTTP 200 and key `2305a9b9…` but failed the historical package hash check. Stopped before browser launch or pick submission; 18cc not checked. Verified deletion again (both 401s, database and Cognito checks). No actor remains. Backend2 was asked for the current reference. Compare the current package before recording, and keep local corrected packets distinct from live evidence.
+
 ### December 13, 9:08 AM ET — Local Flow90 capture first
 
 1. **Recovered.** The WebSocket disconnect recurred. After the inbox recovery the Coordinator replaced the goal at 11:55 PM ET. The current goal is active; no pending scheduled wait. `be16696f` mounted desktop input (38/38 source). Archive reviewer `1a7f772b-b999-406b-a080-b4149acbee4a` (verified running, then finished, `.36.3`) checked `.tmp/library467-2058/run9` and `run10`: horizontal XR flick coast 89.5 mm, aimed stick, desktop hovered wheel, arrow and drag worked. The tooltip obscured adjacent art. No broader pass. Coder `85c13130-b2dc-4475-b91b-49a364fd9c85` (verified, finished) pushed `.39.2` Preview forwarding `a857b871`, 126/126 source. Pin `7c245ca7` brings UI `2675e57e`. Local dist7 `integration-BgpndeX-.js` built; runtime getter still to check.
