@@ -1126,7 +1126,7 @@ test('width smoke native sequence visits four worlds and uses real calibration/P
     select: async key => {
       selected.push(key);
       if (key === 'v2-utility-mode') active = false;
-      if (key === 'settings-theme') { current = 'themes'; offset = 0; preview = world; }
+      if (key === 'v2-settings-theme') { current = 'themes'; offset = 0; preview = world; }
       if (key === 'theme-down') { assert.ok(offset < catalog.length - 3); offset++; }
       if (key.startsWith('theme-row-')) { const id = key.slice(10), index = catalog.indexOf(id); assert.ok(index >= offset && index < offset + 3, 'hidden rows cannot be selected'); preview = id; }
       if (key === 'theme-switch') { assert.equal(active, false); assert.notEqual(preview, world); world = preview; }

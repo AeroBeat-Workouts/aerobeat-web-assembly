@@ -273,7 +273,7 @@ test('VR theme smoke is isolated and retains actual session identity without Exi
   for (const overrides of [{ round5Mode: 'flat' }, { workoutAccount: { kind: 'guest' } }, { widthWorldSmoke: true }, { beatSaverSearch: 'Linkin Park' }]) assert.throws(() => parse(overrides), /requires cleared admin-on/);
   const branch = source.slice(source.indexOf('  const runVrThemeSmoke ='), source.indexOf('  const runBeatSaverSearch ='));
   assert.ok(branch.includes("['winter-holidays', 'new-years', 'frutiger-aero', 'frutiger-aqua']"));
-  for (const control of ["select('settings-theme')", "select('theme-up')", "select('theme-down')", 'select(`theme-row-${theme}`)', "select('theme-switch')"]) assert.ok(branch.includes(control), control);
+  for (const control of ["select('v2-settings-theme')", "select('theme-up')", "select('theme-down')", 'select(`theme-row-${theme}`)', "select('theme-switch')"]) assert.ok(branch.includes(control), control);
   assert.doesNotMatch(branch, /select\('enter-vr'|select\('v2-utility-mode'|switcher\.show\(|\.switchTheme\(|\.disabled\s*=|showRound5\(/);
   const start = branch.indexOf('          return m.app === before.app');
   const predicate = branch.slice(start, branch.indexOf('\n        }, baseline)', start));

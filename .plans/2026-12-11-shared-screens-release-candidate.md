@@ -6,6 +6,11 @@ Repository: this worktree, branch `menu-integration`. Umbrella Bead: `aerobeat-w
 
 ## Current decision and next check
 
+### December 13, 12:57 PM ET — five live previews verified; XR rerun still required
+
+- Website `5b7ee3d`: four default previews and a separately labeled Aero R3 candidate. Playwright clicked all five live review cards. Each returned HTTP 200, decoded and matched the reviewed bytes. The four prior cards remain. Screenshot: `../.review/zf402-qa/live-hub.png`. The exports had two reviews (9ee2a987, e4275971); this is not acceptance of the separate picker25 movie or switching.
+- The common journey looked for `settings-theme`, but the shared screen creates `v2-settings-${entry.id}`. Picker25 reached `v2-settings-theme#80`. Updated the native lookups and matching test expectations. All 355 focused checks pass. Confirm the staged F68 driver separately before a new assigned D slot. Next independent check: settled webcam and VR score captures after Resume.
+
 ### December 13, 12:46 PM ET — Flow reached song three; Spark D slot requested
 
 - **Complete, local only:** Archive card identity resolved through the underlying playlist ID. Run `1797182080247` stopped on a clipped card and verified deletion. Using native Next and waiting for the enabled row, `.tmp/mix467c/flow-1797182370547` matched all four live metadata hashes. Corrected local packages with real audio advanced naturally from 63ea through a83b into b7aa in IWER Easy Flow 90°. At 36.693 seconds on b7aa the session was playing. Exit 0, deletion verified. Backend2 notified. Not live package, fourth song or 1.25× proof.

@@ -2420,7 +2420,7 @@ async function round5FirstVertical(J) {
           await select('v2-utility-mode', false, null, true);
           must(`${J.j} native width XR exit`, await until(page, () => !window.__integration.menu.xr.active));
         }
-        await select('v2-nav-settings'); await select('settings-theme');
+        await select('v2-nav-settings'); await select('v2-settings-theme');
         must(`${J.j} native width Themes`, await route('themes'));
         // Admin styles expand the three-row catalog; hidden rows are not inputs.
         await target('theme-down', true);
@@ -3041,7 +3041,7 @@ async function round5FirstVertical(J) {
     try {
       must(`${J.j} theme smoke starts inside real XR`, await ev(() => Boolean(window.__integration.menu.xr.active && window.__integration.menu.app.xr.session)));
       await select('v2-nav-settings'); must(`${J.j} native theme Settings`, await route('settings'));
-      await select('settings-theme'); must(`${J.j} native Themes in XR`, await route('themes'));
+      await select('v2-settings-theme'); must(`${J.j} native Themes in XR`, await route('themes'));
       for (const theme of ['winter-holidays', 'new-years', 'frutiger-aero', 'frutiger-aqua']) {
         // Reset through ordinary Up controls, then page down deterministically.
         for (let n = 0; ; n++) {
@@ -3607,7 +3607,7 @@ async function round5FirstVertical(J) {
       evidence.navigation = [];
       const navigation = [
         ['v2-nav-library', 'library', ['library-v2-panel', 'library-row-0', 'v2-nav-settings']],
-        ['v2-nav-settings', 'settings', ['settings-v2-panel', 'settings-theme', 'v2-nav-library']],
+        ['v2-nav-settings', 'settings', ['settings-v2-panel', 'v2-settings-theme', 'v2-nav-library']],
         ['v2-nav-library', 'library', ['library-v2-panel', 'library-row-0', 'v2-nav-search']],
         ['v2-nav-search', 'search', ['search-filters', 'search-field', 'v2-nav-library']],
         ['v2-nav-library', 'library', ['library-v2-panel', 'library-row-0', 'back']],
@@ -4003,7 +4003,7 @@ async function round5FirstVertical(J) {
         await runTodayDaily(); return;
       }
       await select('v2-nav-settings'); must(`${J.j} native Settings`, await route('settings'));
-      await select('settings-theme'); must(`${J.j} free theme browsing`, await route('themes'));
+      await select('v2-settings-theme'); must(`${J.j} free theme browsing`, await route('themes'));
       await select('theme-row-winter-holidays');
       const themeSwitch = await target('theme-switch', true);
       must(`${J.j} theme Switch crown matches paid access`, themeSwitch.locked === !expected.paid);
