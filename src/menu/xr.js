@@ -202,8 +202,25 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
   const far = new pc.Vec3();
   const ON = new pc.Color(1, 1, 1), OFF = new pc.Color(0.75, 0.82, 0.88);
 
+  let getScrollRegions = null;
+  function scrollStick(source, origin, direction, dt) {
+    if (!getScrollRegions || !(dt > 0) || source.selecting || source.hand) return;
+    const axes = (source.gamepad ?? source.inputSource?.gamepad)?.axes;
+    // xr-standard reserves 0/1 for the touchpad and 2/3 for the thumbstick.
+    const x = axes?.[2], y = axes?.[3];
+    if (!(Math.abs(x) > .2 || Math.abs(y) > .2)) return;
+    for (const region of getScrollRegions()) {
+      const p = region.rayToDesign({ origin, direction });
+      if (!p || !region.contains(p.x, p.y)) continue;
+      const axis = region.axis === 'x' ? x : y;
+      if (Number.isFinite(axis) && Math.abs(axis) > .2)
+        region.scrollBy(Math.sign(axis) * 720 * Math.min(dt, .05));
+      return; // Innermost owns even an orthogonal stick or a clamped end.
+    }
+  }
+
   /** Per frame while presenting: pick the active ray, map it onto the design frame, draw the rays. */
-  function update() {
+  function update(dt = 0) {
     hit = null;
     if (!presenting) return;
     const sources = xr.input.inputSources.filter((s) => s.targetRayMode === "tracked-pointer");
@@ -218,6 +235,7 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
       }
       const { o, d } = ray;
       if (s === src) {
+        scrollStick(s, o, d, dt);
         hit = rayToDesign(o, d);
         hands.setRay(hit ? { x: hit.x, y: hit.y, pressed: s.selecting } : { x: -1e5, y: -1e5, pressed: s.selecting });
       }
@@ -252,6 +270,7 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
     get hit() { return hit; },
     /** How many trigger or pinch presses started (probe hook). */
     get selects() { return selects; },
+    setScrollRegions(provider) { getScrollRegions = provider; },
     update,
     /**
      * Enters the chosen native mode from a fresh user gesture. Resolves after two

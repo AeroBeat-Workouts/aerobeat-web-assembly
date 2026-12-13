@@ -1,6 +1,6 @@
 // @ts-check
 // One public supplier for the actually migrated menu routes.
-import { createKit, bindMenuTheme, attachMenuFraming } from '@aerobeat/web-ui/menu-kit';
+import { createKit, bindMenuTheme, attachMenuFraming, getScrollRegions } from '@aerobeat/web-ui/menu-kit';
 import { ONBOARDING_V2_ROUTES } from './onboarding-v2.js';
 import * as primitives from '@aerobeat/theme-frutiger-aqua/primitives';
 
@@ -52,7 +52,9 @@ export function attachSharedMenuFraming(menu, host, isMenuVisible, refresh) {
   // Both native camera and public kit layout run during update. Hit planes are
   // children of these roots, so pixels and native targets move together.
   menu.app.on('postupdate', framePause);
+  menu.xr?.setScrollRegions?.(() => host.active && isMenuVisible() ? getScrollRegions(menu) : []);
   return Object.assign(() => {
+    menu.xr?.setScrollRegions?.(null);
     menu.app.off('postupdate', framePause);
     for (const part of placed) restore(part);
     placed.clear(); offMenu();

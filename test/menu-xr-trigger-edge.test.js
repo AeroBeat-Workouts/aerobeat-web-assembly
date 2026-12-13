@@ -9,6 +9,21 @@ import { createXr } from '../src/menu/xr.js';
 import { createHands, WRIST_DIAMETER } from '../src/menu/hands.js';
 import { createVerbs } from '../src/menu/verbs.js';
 
+test('native stick uses the hovered panel axis once, including at a boundary', t => {
+  const { api, source, frame, press, selected } = fixture(t);
+  const axes = [0, 0, .15, 0];
+  Object.assign(source, { gamepad: { axes } });
+  const travel = [];
+  const inner = { axis: 'x', rayToDesign: ray => ({ x: ray.origin.x, y: ray.direction.z }),
+    contains: (x, y) => x === 0 && y === -1, scrollBy(delta) { travel.push(delta); return false; } };
+  api.setScrollRegions(() => [inner, { ...inner, axis: 'y', scrollBy: () => assert.fail('chained') }]);
+  frame(); axes[3] = 1; frame();
+  axes[2] = .5; frame(); axes[2] = -1; frame();
+  press(); frame();
+  assert.equal(selected.length, 1);
+  assert.deepEqual(travel, [11.52, -11.52]);
+});
+
 function fixture(t, withDraw = false) {
   const canvas = Object.assign(new EventTarget(), { width: 640, height: 480,
     getBoundingClientRect: () => ({ left: 0, top: 0, width: 640, height: 480 }) });
@@ -61,7 +76,7 @@ function fixture(t, withDraw = false) {
   const frame = () => {
     xr.fire('update', { session, getPose: () => pose ? { transform: {
       position: { x: poseX, y: 0, z: 0 }, orientation: { x: 0, y: 0, z: 0, w: 1 } } } : null });
-    api.update(); app.fire('update', 0.016); moveHeld();
+    api.update(.016); app.fire('update', 0.016); moveHeld();
   };
   const press = () => { source.selecting = true; input.fire('selectstart', source); };
   const release = () => { source.selecting = false; input.fire('selectend', source); };

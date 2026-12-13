@@ -648,7 +648,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     if (changingTheme) { xr?.update(); return; }
     if (sky) theme.environment.update?.(world.context, dt);     // after environment.build
     if (ctx.readyAt < 0) { theme.update(world.context, dt, false); return; }
-    if (screen.id === "hidden") hands.setRay(null); else xr?.update();
+    if (screen.id === "hidden") hands.setRay(null); else xr?.update(dt);
 
     for (let i = calls.length - 1; i >= 0; i--) if (time >= calls[i].t) { calls[i].fn(); calls.splice(i, 1); }
 
