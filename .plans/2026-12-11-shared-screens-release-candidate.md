@@ -6,6 +6,30 @@ Repository: this worktree, branch `menu-integration`. Umbrella Bead: `aerobeat-w
 
 ## Current decision and next check
 
+### December 13, 2:18 PM ET — active again; Spark D first
+
+The 2:15 PM ET slot passed without staging or an account. The Coordinator renewed D until 3:15 PM ET. Lead467 confirmed the claim and found the lock occupied at 2:17 PM ET. Check every two minutes without taking another owner's lock. Allow the full service and cleanup margin. Stage only `f49ad69c` for one Home → Aero → Flow run, CPUs 8–15, 8 GiB, one browser. Verify both unauthorized responses, database and Cognito deletion, browser shutdown and lock release.
+
+C19 saw a note hide A's VR Score at 2.361s and notes cross both webcam song cards. B kept Score clear but had a small multiplier. Reviewer 7941 has all four movies. Recapture B on UI `2576c0f9` in both modes on the same host, then review again. No release pin change. Correct the disabled Charts observation separately.
+
+C19 verified six turn endpoints but found scenery hiding 63ea and a83b text and Score hiding the b7aa arrow. C19 owns visibility. Queue Backend2's full four-song Flow90 and 360 playback for separate authorized windows, not this D slot.
+
+### December 13, 1:38 PM ET — matched movies ready, not approved
+
+- Both private alternatives passed 189/189 webcam and 246/246 IWER. Under `.tmp/integration-e2e/local-20261213-<suffix>` use A webcam `182757` (126.28s movie, `hud-0` at 5.699s), B `181812` (4.152s). VR `hud.webm` and `hud-1` A `183016` (18 decoded frames, 4.448s), B `182433` (19, 4.939s). Both controllers clear with wrists down. A does not visibly show the x1 reported by the game; B does. UI92 received both alternatives. Preserve the separate B note-over-Pause observation.
+- A run33 failed the disabled Charts check: frame 931 first recorded 47873ms, before the 47882.8ms click. The capture driver waited two animation frames before sampling in run35; unchanged assertion passed (1195→1219). Next: address this timing in the shared driver and verify; do not weaken the input evidence.
+- Fresh movie readability QA `4543d9f2-a3e7-4d5e-82d6-8b2471cf86d0` and comparison QA `f7e81618-bbc9-4d77-8596-1885e58470ec` both registered ready then failed without a verdict. Requested reviewer assistance and a fresh D window from the Coordinator. F68 corrected private driver SHA `f49ad69c0786fb329abcc8241ffeaac0e3ff1a8e07af248465b2b690faa0f358` matches locally and passes Node syntax. D unchanged. Stage only on assignment. No release change or review credit.
+
+### December 13, 1:23 PM ET — A built; B still needs a clear VR view
+
+- Latest `131359-game` (98b6b9f2/UI6d795623) passed 287/0. This does not cover the private A/B builds.
+- B webcam anchor `181812/hud-0.png` at 4.152 seconds. Keep `hud-3.png` as evidence of a note crossing Pause. Movie `page@04610cd6291deed2c51e670e506cd55f.webm` lasts 101.84 seconds. B VR `182025` passed 246/246 but the level cyan controller still crosses Pause at waist height. Use downward wrists during countdown in both VR captures.
+- Private A `dist-hudA33/assets/integration-CmWoBbdh.js` SHA `d4cbe9eacffe111a303a6554847117dc07675c8a1c0b65ecfedeb887d2b4bb39`. Match webcam near four seconds. No candidate or release pin changed.
+
+### December 13, 1:20 PM ET — unified webcam capture passed
+
+- `local-20261213-181812` passed 189/189. Four playing samples after Resume show 0/0/x1 from 4.152 to 12.642 seconds. The exact daily was already centered, so this does not verify displaced-card recovery. Next: capture VR with both hands back at the calibrated rest pose, then build and record A privately.
+
 ### December 13, 1:17 PM ET — goal resumed; match both HUDs on one host
 
 - The context-size interruption cleared. Latest `130150-game` (98b6b9f2/UI677cf149) passed 287/0. UI6d795623 started separately. F68 staging and a new assigned D window remain prerequisites only for the Aero workout.
