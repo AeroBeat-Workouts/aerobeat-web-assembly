@@ -1,10 +1,22 @@
 # Latest shared-screen release candidate
 
-Status: in progress. Owner: Lead467, `session-4672642e-3b18-4eaa-b364-1df9269fb221`. Coordinator: `pico/session-43415b9f-d800-4133-977e-393b093a76a8`.
+Status: in progress. Owner: Lead467, `session-4672642e-3b18-4eaa-b364-1df9269fb221`. Coordinator: `pico/session-bb753827-0df8-4e8c-ab91-f9a08e21b1d1`.
 
-Repository: this worktree, branch `menu-integration`. Umbrella Bead: `aerobeat-web-assembly-0ruxr`. Goal: `goal-868445a7-8a2c-4e56-881c-98c6516909c7`, maximum safe integer rounds. Lead467's native acceptance tracker owns all166 required rows: the original150, six initial human-playtest P0s, five later webcam/Preview/design requirements, four approved scrolling-input checks and the urgent Home idle-stability check. This plan is not a second live matrix.
+Repository: this worktree, branch `menu-integration`. Umbrella Bead: `aerobeat-web-assembly-0ruxr`. Goal: `goal-a1d5467c-57d5-4737-ac5d-82fda58d7364`, maximum safe integer rounds. Lead467's native acceptance tracker owns all166 required rows: the original150, six initial human-playtest P0s, five later webcam/Preview/design requirements, four approved scrolling-input checks and the urgent Home idle-stability check. This plan is not a second live matrix.
 
 ## Current decision and next check
+
+### December 12, 19:26 ET — paid window closed; recover webcam input
+
+Route 3 (one synthetic server comp, no purchase) worked on private 113ca97a+/UIc5dbdea. OFF Easy 1.25× played 63ea, then the held webcam gesture correctly paused it at 13.526171s (`pauseReason=tpose`) for over three minutes. Broker bash-6 stopped on this fixture failure, `interrupted:true`, `passed:false`; no other case started. Deletion verified 19:24:33 ET. D unit inactive and port free; handed CPU8–15 to 7941 at 19:25 for 60 minutes, then C19. Evidence `.tmp/paid467-1212/evidence-off/` is diagnostic only. No further actor authorized. Next: guest check with a genuine lowered-arms sequence before seeking renewed scope.
+
+.41.1 coder 3c450c73 settled and pushed 53e09c52 (51 passed, one skipped); integrated sign movie still needed. .39.1 coder `f622f54e-e3fe-4a0d-aa0e-b095cfd7b22b` verified running: wire public Preview Report and remove old chooser, focused source tests only. Lead467 retains real-build checks and .31.
+
+### Resumed December 12, 19:11 ET
+
+Current goal `goal-a1d5467c-57d5-4737-ac5d-82fda58d7364` supersedes the migration stop and earlier goal. Lead467 owns .40: preflight the actual Dec11 playlist and runner on CPU-only Spark-D before consuming the renewed one-actor scope. Use the existing no-charge synthetic tier override, stop at first failure and verify deletion. In parallel .41 supplies C19 the active turn destination frame only. Two fresh reviews per fix plus real movie and latest-game E2E remain required.
+
+Coder `3c450c73-79fc-4bb0-b94b-f1f8d081b210` verified running for .41.1: Root-only active-turn destination transform and focused regression; no early track rotation or supplier edits.
 
 ### Migration quiet — December 11,23:43 ET
 
