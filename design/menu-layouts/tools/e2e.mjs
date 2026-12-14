@@ -2377,10 +2377,9 @@ if (xrPreshellOnly) {
         const snapEvidence={settled:hd.after,after400,motion,settleError:hd.after.settleError,beforeSignature:snap,afterSignature:signature(after400)};
         writeFileSync(join(shotsOut,'xr-layout-snap.json'),JSON.stringify(snapEvidence,null,2));
         ok(signature(after400)===snap,'carousel remains naturally snapped without clock forcing');
-        const whole=after400.items.filter(i=>/^v2-card-[0-2]-[0-2]$/.test(i.key)&&available(after400,i.key));
+        const whole=after400.items.filter(i=>/^v2-card-0-[0-8]$/.test(i.key)&&available(after400,i.key));
         if(whole.length!==1)throw new Error(`Expected one actionable snapped Home card, got ${whole.map(i=>i.key)}`);
-        const [row,col]=whole[0].key.split('-').slice(-2).map(Number);
-        const expectedId=await page.evaluate(n=>window.__ml.homePlaylistIds[n],row*3+col);
+        const expectedId=await page.evaluate(key=>[...window.__ml.kit.items].find(i=>i.alive&&!i.removing&&!i.hidden&&i.key===key).readPlaylist().id,whole[0].key);
         // Use live XR input frames to reach the brief reveal window. Never change the target or its clock.
         await page.evaluate(() => {
           const ml = window.__ml, controller = window.__xrDevice.controllers.right;
@@ -2562,7 +2561,7 @@ if (desktopScrollOnly) {
     const center = await centeredHomeCard();
     // Disabled peeks have no hit rect. Interpolate between the two coplanar card roots instead.
     const peeks = await page.evaluate(id => {
-      const { kit, menu } = window.__ml, items = [...kit.items].filter(i => i.alive && !i.removing && !i.hidden && i.root.enabled && /^v2-card-[0-2]-[0-2]$/.test(i.key));
+      const { kit, menu } = window.__ml, items = [...kit.items].filter(i => i.alive && !i.removing && !i.hidden && i.root.enabled && /^v2-card-0-[0-8]$/.test(i.key));
       const card = items.find(i => i.id === id), rect = menu.app.graphicsDevice.canvas.getBoundingClientRect();
       return items.filter(i => i !== card).flatMap(i => {
         const v = i.inputViewports[0], left = Math.max(i.x - i.w / 2, v.x), right = Math.min(i.x + i.w / 2, v.x + v.w);
@@ -2586,7 +2585,7 @@ if (desktopScrollOnly) {
       ok(inert && await screen() === 'home-v2' && (await centeredHomeCard()).id === center.id, `${peek.key}: clipped hover and click inert`);
     }
     // Walk both category boundaries, then return to the drag selection for the short click.
-    const start = (await page.evaluate(() => window.__ml.homePlaylistIds)).indexOf(center.playlistId);
+    const start = Number(center.key.split('-').at(-1));
     if (start < 0 || start > 8) throw new Error(`Unknown carousel selection ${center.key}`);
     let current = center, index = start;
     for (const stop of [0, 8, start]) {
@@ -2596,7 +2595,7 @@ if (desktopScrollOnly) {
         await settle();
         current = await centeredHomeCard();
         index += step;
-        ok(current.key === `v2-card-${Math.floor(index / 3)}-${index % 3}`, `Native carousel step to ${index}: ${current.key}`);
+        ok(current.key === `v2-card-0-${index}`, `Native carousel step to ${index}: ${current.key}`);
       }
       if (stop === 0 || stop === 8) {
         const blocked = await page.evaluate(key => {
@@ -2621,10 +2620,11 @@ if (desktopScrollOnly) {
 async function centeredHomeCard() {
   return page.evaluate(() => {
     const ml = window.__ml, targets = ml.menu.hands.targetsOnScreen();
-    const cards = [...ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && i.root.enabled && !i.disabled && i.target?.live && !i.target.disabled && !i.target.blocked && /^v2-card-[0-2]-[0-2]$/.test(i.key) && targets[i.id])
+    const cards = [...ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && i.root.enabled && !i.disabled && i.target?.live && !i.target.disabled && !i.target.blocked && /^v2-card-0-[0-8]$/.test(i.key) && targets[i.id])
       .map(i => {
-        const r = targets[i.id], [, , row, col] = i.key.split('-');
-        return { id: i.id, key: i.key, playlistId: ml.homePlaylistIds[3 * Number(row) + Number(col)], x: i.x, y: i.y, cx: (r.left+r.right)/2, cy: (r.top+r.bottom)/2 };
+        const r = targets[i.id], playlistId = i.readPlaylist().id;
+        if (!playlistId || playlistId === 'daily') throw new Error(`Invalid history identity: ${i.key} ${playlistId}`);
+        return { id: i.id, key: i.key, playlistId, x: i.x, y: i.y, cx: (r.left+r.right)/2, cy: (r.top+r.bottom)/2 };
       }).filter(p => p.cx > 0 && p.cx < innerWidth && p.cy > 0 && p.cy < innerHeight);
     if (cards.length !== 1) throw new Error(`Expected one live centered Home card: ${JSON.stringify(cards)}`);
     return cards[0];
@@ -4873,7 +4873,13 @@ const liveInk = () => page.evaluate(() => [...window.__ml.kit.items].filter(i =>
 async function checkGameplayV2(exitOnly = false, profile = '') {
   await setupV2({}, 'premium');
   await page.evaluate(() => { const ml = window.__ml; ml.state.input = 'vr'; ml.state.prefs.mode = 'flow'; ml.previewModifiers(); ml.state.prefs.modifiers.lane = '90'; });
-  if (exitOnly) await step((await centeredHomeCard()).key, 'home-v2-preview');
+  if (exitOnly) {
+    const center = await centeredHomeCard();
+    ok(center.key === 'v2-card-0-4', `Default history center: ${center.key}`);
+    await step(center.key, 'home-v2-preview');
+    const opened = await page.evaluate(() => window.__ml.previewV2Model().playlist.id);
+    ok(opened === center.playlistId, `Home opens ${center.playlistId}, got ${opened}`);
+  }
   else { await change('v2-nav-search'); await step('search-workout', 'home-v2-preview'); }
   if (exitOnly) {
     if ((await part('preview-tab-playlist'))?.interactive) await change('preview-tab-playlist');
@@ -5105,7 +5111,7 @@ if (preview35HomeOnly) {
   await page.setViewportSize({ width: 390, height: 844 });
   await rebaseSharedBars();
   const before = await centeredHomeCard();
-  const down = before.key !== 'v2-card-2-2';
+  const down = before.key !== 'v2-card-0-8';
   await click(down ? 'v2-carousel-next' : 'v2-carousel-prev');
   await settle();
   const after = await centeredHomeCard();
@@ -5849,7 +5855,7 @@ async function checkHomeMaskMotion35() {
   await setupV2(); await settle();
   for (const input of ['wheel', 'chevron']) {
     await page.evaluate(() => {
-      const ml = window.__ml, row = () => [...ml.kit.items].filter(i => i.alive && !i.removing && /^v2-card-[0-2]-[0-2]$/.test(i.key ?? ''));
+      const ml = window.__ml, row = () => [...ml.kit.items].filter(i => i.alive && !i.removing && /^v2-card-0-[0-8]$/.test(i.key ?? ''));
       const previous = new Map(row().map(i => [i.id, i.x]));
       const p = window.__mlHomeMotionProbe = { active: true, movingFrames: 0, movingPartialFrames: 0, busyFrames: 0, checks: 0, partialChecks: 0, bad: [], lastMovedAt: 0, movingNow: false };
       const tick = () => {
