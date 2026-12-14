@@ -6,6 +6,16 @@ Repository: this worktree, branch `menu-integration`. Umbrella Bead: `aerobeat-w
 
 ## Current decision and next check
 
+### December 13, 8:04 PM ET — Aero reached Playing; verify package identity
+
+Lead467 returned D clean at 8:03 PM ET. The replacement below passed Preview Flow/off/false, native Workout and XR Playing. It stopped at 107/108 before the notes movie. The four-map queue and recipe match, but the first Easy package was `ab-songpkg-primo-victoria-800f814d9cf2-easy` rather than the driver's `ab-songpkg-primo-victoria-bsgen-800f814d9cf2-easy`. Verify ordinary Flow identity against the warm catalog with Backend2; keep strict checks. D evidence `dirty-unpublished-aero-20261214-010129`. Actor deletion verified including both 401s, database and Cognito. Browser, unit, socket and listener gone. NY seam build `ddbd4fd8` matches all three refreshed sources. Driver `9da3e770` turns gaze 72°, moves over six rendered frames and restores gaze before the held-row check. Await assignment for visual validation. No reruns.
+
+### December 13, 8:02 PM ET — Aero replacement started; NY seam rebuild
+
+Lead467: collect the one assigned Aero Flow run and verify deletion and teardown by 9:05 PM ET. The 7:55 PM ET preflight rejected the old launcher's HTML hash before browser or actor. The Coordinator authorized a replacement after the exact HTTP check passed locally. D served `a640b2cd` / `94dda3b8` at 8:01 PM ET with driver `3a331b16`. No further retry. Private pinned UI hides the internal snapshot, so the Root observer reads detached selections from the public Preview model. Preview tests 16/16, reader cases 11/11. This is not installed acceptance.
+
+NY: F68 and 7941 found a two-pixel stripe in both oblique views (`w1d41`). The stroke was off camera despite six passing endpoint assertions. Switch reset the list, hiding NY. Rebuild F68’s corrected theme, turn gaze toward the stroke, and enter a visible alternate row without pressing. Preserve full stereo views and crops. No new capture until assigned. Separately investigate Latest `193802-game`: UI92 reports Pause frames 1650–52 then Results at 1653 on second B. Retry passed; first attempt remains unresolved.
+
 ### December 13, 7:38 PM ET — both D slots returned; correct Preview readback locally
 
 Aero e35fce6d reached Preview, 99/100. Metadata returned 200 and Back worked. The test read null mode, lane and knees before Workout because it queried retired playlist text and separate lane switches. Root 8a04d946 supplies those values to the shared screen, but its test interface lacks a Preview snapshot. Lead467 will verify live selections without changing them, retain the pre-Workout and frozen recipe assertions, then request a new window. D evidence: `dirty-unpublished-aero-20261214-002554`.
