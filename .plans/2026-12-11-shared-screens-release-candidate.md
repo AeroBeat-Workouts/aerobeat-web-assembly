@@ -6,6 +6,10 @@ Repository: this worktree, branch `menu-integration`. Umbrella Bead: `aerobeat-w
 
 ## Current decision and next check
 
+### December 13, 8:43 PM ET — Distinguish a repeated controller edge from an independent pause
+
+Latest `193802-game` first VR attempt went from Playing at frame 1648 to Pause at 1650 and Results at 1653. The retry needed a separate B press as expected. The original log records intent but not the observed button or pause reason. Lead467 added those fields and audio state to the existing native observer without changing waits or acceptance. The controller suite passed 118/118, including five held frames after Resume. This does not explain the intermittent failure. Next: inspect the next real VR run alongside the built Home check below. Pico's browser was still occupied.
+
 ### December 13, 8:37 PM ET — Verify Home metadata recovery; NY unpack check passed
 
 Lead467 remains active. The prior execution failure cleared. Both Spark D windows were spent and returned clean, with both synthetic accounts verified deleted. No rerun without a fresh assignment after R5.

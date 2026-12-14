@@ -3836,7 +3836,14 @@ async function round5FirstVertical(J) {
         lastConsumed = consumed;
         arm = s.arming ? { id: s.arming.target.name, startedAt: s.arming.startedAt, input,
           eligible: Boolean(p?.target?.live && !p.target.blocked && !p.disabled && !p.hidden && !p.removing && p.show >= 0.99 && p.want === 1) } : null;
+        // An intended B press alone cannot distinguish a second edge from an earlier automatic pause.
+        const xrPlay = x.menu.xr.active && ['playing', 'paused'].includes(x.round5.route);
+        const buttons = xrPlay ? x.game.graph.renderer.getXrButtons?.() : null;
+        const session = xrPlay ? x.game.graph.gameplay.getSnapshot().session : null;
         const state = { ray: s.ray ? { ...s.ray } : null, hover: s.hover.map((t) => t?.name ?? null),
+          ...(xrPlay ? { secondary: buttons ? Boolean(buttons.left?.secondary || buttons.right?.secondary) : null,
+            pauseLatched: x.game.xrPresentation?.pausePressed ?? null, pauseReason: session?.pauseReason ?? null,
+            gameplay: session?.state ?? null, audio: x.game.graph.audio.getStatus().state } : {}),
           input: immediateClick ? 'click' : null,
           consumed: s.consumed?.name ?? null, arming: s.arming ? { id: s.arming.target.name, startedAt: s.arming.startedAt } : null,
           route: x.round5.route, moving: Boolean(x.menu.moving), visibility: document.visibilityState,

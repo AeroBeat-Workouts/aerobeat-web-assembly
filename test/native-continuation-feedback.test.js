@@ -340,7 +340,13 @@ test("hidden hosted HUD does not bypass native B/Y, A/X, stick or held-menu poll
   assert.deepEqual(actions, ["xr_controller"]); assert.equal(f.hud.at(-1), null);
   buttons = {}; f.frame(); buttons = { left: { primary: true } }; f.frame();
   assert.deepEqual(actions, ["xr_controller", "resume"]);
-  f.snapshot.session.state = "paused_manual"; buttons = {}; f.frame();
+  f.snapshot.session.state = "playing"; buttons = {}; f.frame();
+  buttons = { right: { secondary: true } };
+  for (let i = 0; i < 5; i++) f.frame();
+  await f.flush();
+  assert.deepEqual(actions, ["xr_controller", "resume", "xr_controller"], "held B after Resume pauses once without also ending play");
+  assert.equal(f.snapshot.session.state, "paused_manual");
+  buttons = {}; f.frame();
   buttons = { right: { stick: true } }; f.frame();
   assert.equal(f.game.xrPresentation.recalibrate, true); assert.equal(actions.at(-1), "resume");
   f.snapshot.session.state = "paused_manual"; buttons = {}; f.frame();
