@@ -6,6 +6,120 @@ Repository: this worktree, branch `menu-integration`. Umbrella Bead: `aerobeat-w
 
 ## Current decision and next check
 
+### December 14, 9:09 AM ET — picker fixtures pushed; scrolling active
+
+Lead467 closed `.41.6` after verifying `81d4210f` on `menu-integration`. Only picker tests changed. `.36`: current XR input tests passed 21/21. Check the guest desktop and XR drivers against the current menu kit before arranging browser time for boundary, nested, coast and selection checks. No actor or publication. `.41.7` awaits baseline approval. Winter gameplay and Mixed timing await an authorized run.
+
+### December 14, 9:01 AM ET — Mixed countdown pushed; continue scrolling
+
+Verified `ff6eaf0d` on `menu-integration`. Corrected suite `.tmp/mixed-countdown-scoped.log`: 333/333 source tests, zero skipped, including separate `.41.6` picker fixture changes. Private build `6b23e805` passed. Fresh QA `1d4fda6c-c154-402d-8872-7434a87801d9` (verified running, returned review) inspected the built launch and cleanup gates and the harness guard. No actionable blocker. The failed-launch test observes clear; a separate test checks actual staged cancellation. No new runtime timing evidence. Next: `.36` check existing desktop and XR scroll routing and hand off picker separately.
+
+Lead467 `.41.5`: the Coordinator approved starting song 2 during song 1’s countdown after hosted startup succeeds. No Preview writes, additional picks, queue changes or early activation. The private runner now checks exact pick order and intercepts only playlist start and full completion without writing either. Unexpected requests still fail.
+
+Read-only QA `1720d7c7-7c9e-455a-96b8-290e18d3b107` (verified running, now finished) checked launch, staging, cancellation and activity against the prior run. After an initial 333/333, QA identified a staged map left on launch failure. Unconditional cleanup reached three Flow fixtures without `clear` (330/333). Limited cleanup to Mixed, the only mode with staged work, and asserted it on failed launch. Check the corrected suite and private build, push approved changes, then continue `.36` scrolling. No actor or publication. Hold `.41.7` pending baseline approval and Winter gameplay until an authorized run.
+
+### December 14, 8:10 AM ET — Mixed completed, first transition still late
+
+Private `26ef48e8` ran all four Mixed 90° songs in Aqua through Results → Home. All four package identities matched. The guard intentionally denied two playlist activity writes, failing the strict overall assertion. No HTTP or page errors. Cleanup verified both 401s, database and Cognito. Coordinator accepted playback and cleanup only. Browser released. No retry or new actor. Winter gameplay join remains due on the next authorized run.
+
+Lead467 `.41.5`: in `.tmp/mix467c/c089-90-1797252466113/events.jsonl`, ready margins were −1.193 / +110.007 / +10.982 s and gaps 6.809 / 6.118 / 5.128 s. Staging helped the last transition in this observation, not the first. Proposed moving song 2 preparation to successful hosted start of song 1, 3.494 s before the observed first playing update. Check Mixed countdown, deduplication, failed launch and cancellation locally. No Preview writes or queue changes. Hold `.41.7` with the other nav changes until Derrick approves the baseline. Continue scrolling separately.
+
+### December 14, 7:39 AM ET — five switches observed; no Mixed replay
+
+Lead467 .41.5/.41.6: private `26ef48e8` IWER switched Aqua → Winter → New Year’s → Aero → Aqua → Winter in the same app, root, game and XR session. `.tmp/mix467c/c089-90-1797251630380/` contains the 72.64 s picker movie, ten stereo stills and `events.jsonl`. Four warm GETs passed. The single actor was deleted and both 401s, database and Cognito checks passed. Coordinator and F68 informed. No retry, publication or timing claim. Continue scrolling while waiting for a separate Mixed-only decision.
+
+**Runner diagnosis:** `TimeoutError` at `xr.mjs:14` from `c089.mjs:101` after the final switch. The runner expected Home before Library, but Themes shows Back and Library instead. The last Winter still and event 39 agree: `v2-nav-home` is absent, so the lookup never reached hover or trigger. This rules out slow ray aiming; no page or HTTP error was recorded. No earlier fix attempted. Reproduction: open Themes and request that missing control. Use Library directly in future combined journeys and assert its route; for Mixed alone use the previously exercised Home → Library path. **Correction:** Derrick requires all full-width destinations. Root `settings-v2.js:19` replaces Home with Back (`NAV.slice(1)`), so this is also a product defect. Filed `.41.7` and informed the Coordinator. No picks issued in the picker run.
+
+**8:04 AM ET:** Coordinator accepted 5/5 switches and approved a separate single Mixed-only actor. F68 confirmed settled Aero at 37 s and Winter at 67 s; five dark spans align with the opaque theme cover during world loading, not a smoothness pass. The Mixed-only run started at 7:47 AM ET via Home → Library. Both warm checks passed. The guard blocked an activity POST, so the overall check cannot pass. Preserve the timing and cleanup result from `.tmp/mix467c/c089-90-1797252466113` without retry. The first gameplay clip shows Aqua, not a Winter join.
+
+### December 14, 7:04 AM ET — private runner prepared; 231/231 source checks passed
+
+Lead467 .41.5/.41.6: `.tmp/mix467c/c089.mjs` passes syntax checks. No actor created. Reserve Pico for 7941 from 7:10 to 7:30 AM ET. After that, check browser availability before the single approved sequence below. Preview newer-owner timed out twice at 3 s. Instrumentation measured 3.66 s before the second native preparation returned and the test could issue its abort. Extended only this existing two-owner watchdog to 15 s; no assertion changes. Full affected suite passed with no cancellations or skips (`.latest42-467/.tmp/c089-final-source.log`).
+
+### December 14, 6:38 AM ET — C089 verified for the private run
+
+Lead467 .41.5/.41.6: private `.latest42-467/dist-c089-mixed467` integration bundle 26ef48e8 replaces the pinned Winter test build. All 14 C089 files matched the supplier manifest (5,001,740 bytes). The nine standalone files also matched over local HTTP; Vite bundles the five modules. Three focused Mixed tests passed including real host queue wiring and native audio gating. No timing improvement claimed yet.
+
+Coordinator approved one no-charge synthetic paid actor on this build only. After 7:30 AM ET, switch themes via the XR picker, then replay warm Mixed 90° once on the same actor. Keep tokens in memory, check warm GETs, stop on failure, verify both 401s and database/Cognito deletion. No retry, generation, publication or pin changes. Share switch evidence, timings and cleanup with Coordinator and F68. Then resume scrolling checks. Wrist + Confirm still awaits publisher872.
+
+### December 14, 6:11 AM ET — private Mixed and picker candidate built; runtime checks pending
+
+Lead467 .41.5/.41.6: Mixed now begins the following song’s acquisition and source validation once the next song is ready. It waits before native audio and library publication until that song owns the next slot. This helps later transitions only. No measured improvement claimed. Local tests passed 229/229 including serial staging, promotion, cancellation and picker fixtures. The default build failed because frozen UI 2675e57 lacks createWristConfirm. Private Vite aliases to the published Latest UI f245a57b built successfully without changing pins. `.latest42-467/dist-mixed-picker467/assets/integration-CZmDO0f7.js` SHA256 904dd8ac523737757e0169e92eb2785a4c5905114e419d20ea59b00b1b6e0776. This is not Winter C089. Next: check actual host wiring, stale ownership and native gate, then local guest picker. No additional actor runs. Keep 7:10–7:30 AM ET free for 7941.
+
+### December 14, 5:35 AM ET — improve Mixed preparation margin in the local picker build
+
+Lead467 .41.5: timed replay `.tmp/mix467c/direct-90-1797242369625` finished with four picks and no next-song failure. Imports took 199–214 s. Songs were ready 27.71/87.66/6.47 s early; gaps were 5.71/5.66/4.98 s. Earlier long gaps remain unexplained. Coordinator accepted cleanup. No further actors or publish changes. Test starting the following import when the next song is ready, without parallel imports, stale picks or displaced audio. Verify local handoff, cancellation and retry behavior before testing the combined build. C19 confirmed the depth figures are metres and Score overlaps the Boxing sign in both eyes.
+
+Lead467 .41.6: picker suite improved from 44/47 to 47/47 source checks, no skips (`.latest42-467/.tmp/picker-fixed.log`). Bounded the host fixture and supplied the current menu and idle calibration entry. Both preview hashes match Git blobs at Winter 60dd9944 and New Year’s 723c36d3. No repin. F68 supplied private Winter C089 for the separate combined check. Mixed constraint: `src/index.js` has one prepared audio owner. Do not displace it with a second audio warmup; inspect the content handoff before changing scheduling. Picker test coder `4aadf978-e1fc-4ccb-94a8-204bd73c77f2` registered ready but failed compaction before claim or diff. Lead467 claimed directly. Leave Pico browser free for 7941 from 7:10–7:30 AM ET. Hold Wrist movie for publisher872 and integration UI for baseline approval.
+
+### December 14, 4:44 AM ET — Mixed completed both runs; investigate long song changes
+
+Lead467 .41/.41.5: private baseline fc143229, Easy 1×, simulated stereo Quest 2. Both Heavy Metal Friday runs completed four songs, one Results and XR Home. All eight warm identities and both plans matched. All 82 cues reached the renderer and had visible sign samples. All 30 mode changes occurred. Depth changed from 43.2 m to 29.13 m. Score covered the lower Boxing sign rim in `63ea/cue-729-boxing.png`. This is not visual or physical acceptance. No page errors. All paid test actors verified deleted. Archive rollover moved Friday to fourth, reached by two real Next clicks after diagnosing the first timeout.
+
+Evidence: `.tmp/mix467c/direct-90-1797238557525` and `direct-360-1797239829561`. The 90° run repeated three picks and waited 22.97/28.84/20.35 s. The 360° run had no repeated picks but waited 23.71/4.60/5.18 s. Research child `27e08ad3-b4d5-4f8c-87b7-9564cc05ec4d` (compare prefetch reuse with Flow) registered ready but failed compaction before claiming. Lead467 resumed directly. Next: distinguish preparation delay from lost prefetch reuse, then picker and scrolling. Wrist movie still held for publisher confirmation.
+
+### December 14, 3:33 AM ET — Mixed in progress; hold movie assets for publisher
+
+Coordinator asked pipeline872 to confirm the publication route. Keep the clip and proposed website card private until then. The edit preserves all nine existing links. Lead467 verified all eight cached Easy Mixed packages for 90° and 360°: compressed hashes, versions 1.5.3/1.2.5 and one matching Easy binding per package. The plans contain 30 switches and 52 turns. This is local cache evidence only. Next: adapt the existing Flow observer to check both Mixed and turn plans, verify warm service identities before selected requests, then capture the actual XR journey. No Home, Preview or HUD changes pending baseline approval.
+
+### December 14, 3:07 AM ET — Both reviews passed; Wrist pushed for Latest verification
+
+Lead467 .42/.42.1: F68 and 7941 inspected the 073635 movie. Both saw clear opposite corners, cancellation and rearming, and correct switches at 14.72 and 31.68 seconds. No Confirm fix requested. Edge-clipped ring, scroll fade, partial helper occlusion and abrupt synthetic movement limit reach evidence. Trim idle tail for review. UI92 confirmed no SDK source change. Coordinator authorized only assembly feature and tests. Isolated UI main 068235a build f3269633 passed 226/226 host and 42/42 tracked checks after restoring matching MediaPipe 1.0.1 and resolving Node against the isolated SDK. See `../.latest42-467/.tmp/{host2,motion}.log`. Pushed b26f8e76 on remote 2848917e at 3:07 AM ET without frozen pin, plan, HUD or design edits. Published at 3:08:36 AM ET with dynamic UI f245a57b (identical source tree to 068235a); live HTML SHA-256 matched 683fdeed…59f3d. Latest run 20261214-031247-game began at 3:12:47 AM ET. Latest passed 287/0 at 3:18 AM ET; reported build and time to Coordinator. Trimmed the reviewed movie to 34.934 seconds by stream copy; decoded first 34 seconds match. Review button still pending.
+
+### December 14, 2:40 AM ET — Both tracked gestures and reload passed locally
+
+Lead467 .42: Private build 69e42fce passed 42/42 scoped checks (`.tmp/motion42d.log`, `local-20261214-073635`). Setup allowed up to three seconds for both measured wrists together. Product freshness and error checks unchanged. Both hands armed the opposite corner, lost tracking, rearmed and switched by free-wrist entry. Reload restored left. The 449-frame 1600×1000 movie uses synthetic motion from a recorded frame through production tracking, not a physical playtest. Next: F68 and 7941 movie reviews, resolve feedback and coordinate UI92 integration. No button or Latest push yet.
+
+### December 14, 2:34 AM ET — Wrist gesture partially verified; continue locally
+
+Lead467 .42/.42.1: Five host failures fixed privately (226/226 source tests). Build 69e42fce passed Settings 36/36. With synthetic movement from a recorded frame, left-hand hover armed the lower-right Confirm, tracking loss cleared it, and the free right hand selected after rearming. Right-hand hover missed the row. After adjusting the fixture, intermittent empty wrist samples interrupted the run, including before capture. See private `.tmp/motion42{a,b,c}.log`. Next: wait briefly for both measured wrists during setup, retain the 500 ms cutoff and all gesture checks, then verify both corners and reload. Two Lead movie reviews required before a button or Latest. No RC change.
+
+### December 14, 1:40 AM ET — Native webcam Settings passed; motion check remains
+
+Lead467 .42: Local build 69e42fce includes published catalog batching after an older private build hit HTTP 429. The scoped Settings journey passed 36/36 with no page errors (`.tmp/tracked42c.log`, `local-20261214-063756` in private Wrist checkout). The production tracker measured the recorded T-pose. Mouse navigation through Settings and the down arrow selected both Wrist + Confirm modes. Both wrists were tracked and both choices were stored. This does not prove gesture activation or reload. Next: move the free wrist into each corner after arming, test tracking loss and reload, then review the movie twice before button or Latest.
+
+### December 14, 1:15 AM ET — Five failures fixed privately; tracked webcam next
+
+Lead467 .42/.42.1: 226/226 source checks passed in the private Wrist checkout (`.tmp/host42d.log`). Home tests use actual carousel cards and hover, and Settings checks the SDK panel width. Pause now retains disabled roots for flat restoration after headset exit without overwriting XR placement. Private build `integration-Clvi4ANG.js` (9710ce18) succeeded. Next use recorded camera input through Settings to verify both corners, hand roles, loss and persistence. Require two Lead movie reviews before button or Latest. Nothing published.
+
+### December 14, 12:28 AM ET — Both local Flow playlists completed; option 4 next
+
+Lead467: Easy Flow 90° and 360° each completed 63ea → a83b → b7aa → 18cc naturally, showed Results and returned Home in XR. Both temporary accounts were deleted. All eight selected metadata and package identities matched. The loaded chart IDs, audio-bound hashes and turn plans matched at playback. End-to-next-playing gaps with recording: 5.62/4.92/5.11 seconds and 5.72/5.06/4.50 seconds. Local build ac271d01+ with Home fixes, renderer af66d00, UI 2675e57. See `.tmp/mix467c/direct-90-1797223124128` and `direct-360-1797224192903`: events, traces and stereo movies. Both eyes 640×800 despite stale left-eye label. Activity writes intentionally blocked. No installed, 1.25×, visual or physical-device acceptance. C19 confirmed 35 turns at 90° but saw Score overlap the sign rim.
+
+Coordinator prioritizes .42 Wrist + Confirm before Mixed and picker. Repair five host test failures, then verify Settings, corner placement, both hand assignments, tracking loss and persistence with tracked webcam input. Two Lead movie reviews before review button or Latest push. No RC transfer. Navigation test coder `64b5bbae-39b5-4831-acd9-86880e166fa1` (.42.1, private tests 4/5/34 only) registered ready but failed compaction without edits; Lead467 takes over. No unrelated UI fixes.
+
+### December 13, 11:33 PM ET — Local playback cleared; first capture invalid
+
+Coordinator cleared local Flow 90°/360°, Mixed and picker playback at 11:10 PM ET. No integration fixes before UI92’s baseline. Lead467’s direct 90° trial reached Easy on 63ea in XR with the expected selected metadata and package. The recorder expected two eyes but the emulator defaulted to one. The observer also compared the server hash to a hash recalculated after binding original audio. No song end or usable video; fixture deletion verified. Next: check stereo before account creation, verify both hash stages and actual turn plans, then capture all four songs. New Year’s stays private. D remains closed.
+
+### December 13, 11:07 PM ET — Home batching shipped on Latest
+
+Lead467 pushed only `2848917e` after C19 and 813 reviewed the batching fix. Latest published with UI `afc7ed88` at 10:59:02 PM ET. Run `20261213-225920-game` passed 287 checks with zero failures at 11:05:09 PM ET. First attempts: VR 246, flat 189, webcam 38 steps. Each recorded four BeatSaver responses (4/20/20/4 IDs), all HTTP 200, no page errors. Second B Pause passed. No error gate or UI changed. This does not approve Home or Preview: wait for UI92’s baseline and Coordinator assignment.
+
+F68 also reviewed New Year’s: clean seam and poles, but release is not obvious on video. Metrics establish cancellation and repress. Keep private; if cleared for recapture, add lateral motion and move the ray away after release. HUD and Aqua remain held. No D window. Producer correction already shipped in 1.2.5; no pin change.
+
+Next: finish wiring direct warm Flow 90°/360° playback. Private observer imports and now compares actual metadata and Easy package response fields against the eight stored identities and playing state. No live playback claim. Keep capture on hold pending clearance. Continue Mixed, picker and Latest-only Wrist checks separately.
+
+### December 13, 10:30 PM ET — First New Year’s visual review passed
+
+7941 inspected all 42 frames, five stereo pairs and ten crops from `031131`. Both eyes are clear at the previous seam: blue-channel difference at most one on the oblique views and two looking south. Poles are intact. Frames 5–8 show a short warm stroke, not a long sweep. With Aqua targeted, New Year’s remains current and no stroke appears over the held menu. This is single-view video plus stereo stills, not headset proof. Keep private pending F68.
+
+### December 13, 10:26 PM ET — New Year’s private run passed; D window closed
+
+Lead467: `107e134c+`, repaired package with only the launch directory changed (`da92d20c`), passed 116/116 in 306 seconds with no page errors. Private evidence `../.ny467-dec13/.tmp/private-ny2207/integration-e2e/public-20261214-031131` contains a 42-frame movie, five stereo views, ten crops and held-row evidence. F68 and 7941 must both review before publication. `ny2207-terminal.log` and `.tmp/library467-2058/ny2207-result.log` confirm teardown and verified deletion (both 401s, database and Cognito). No rerun. Derrick rejected split40; HUD/Aqua remain held for a new approved design.
+
+Home `2848917e` is committed locally. QA `97e93296-6d94-45e3-ae32-606a10622965` and replacement `f11302d6-3af8-49b5-9670-869aa9927903` (registered ready) both failed compaction before reporting on batching and real IWER. No review credit. Sent diff and metrics to 813 and requested C19 review. Check first Latest attempts after intake. Meanwhile continue warm Flow metadata, direct movies, Mixed, picker and dc0ef66 rollout diff/tests without D.
+
+### December 13, 10:02 PM ET — Archive burst reduced locally; NY ready for assignment
+
+The old execution fault is gone. The goal is active and the Coordinator released the restart hold on R4. Lead467 rechecked `2e8d26c9` from a fresh local extraction (`ny2201.HvSLg5`): package.json, src, preparation export, driver imports and HTML, bundle and driver hashes passed. Requested a new D window. Use a fresh remote directory and check the window before any D access. Verify NY seam, gaze and held row, then deletion and teardown. HUD and Aqua recapture still await Derrick’s split40 approval.
+
+Home keeps daily separate and loads unique archive IDs in sequential groups of at most 20. Source tests: 113 passed, one skipped. Isolated IWER `../.catalog467-dec13/.tmp/integration-e2e/local-20261214-021848/metrics.json` passed 246/246 in 95 seconds: daily plus three archive requests, all 200, no page errors. No live 429 this time. `noErrors` is unchanged. Fresh QA `97e93296-6d94-45e3-ae32-606a10622965` (verified running at launch) reviewed scope: archive traffic, playlist semantics and actual local run; result requested again after restart. Next: integrate after review and inspect first attempts on Latest. No installed credit from this build.
+
+### December 13, 9:12 PM ET — Latest recovered the request but logged a page error
+
+Normal Latest intake is confirmed. Both `20261213-204025-game` (934d3f6e) and `20261213-204910-game` (399b64bb) reported 287/0 after retry. Both first VR attempts logged an HTTP 429 followed by 200 on the last archive batch. In the second run, eleven archive requests started in one millisecond. The last recovered after 2.252 seconds, but Chromium retained the page error. `20261213-210632-game` first VR had no errors. Next: reduce the archive burst in `src/integration/api-content.js` and verify first attempts without weakening `noErrors`. No active actor, D job or browser at the R5 handoff. NY requires a fresh assignment.
+
 ### December 13, 9:04 PM ET — Built Home and VR pause journey passed
 
 Lead467 ran the normal IWER first vertical on Pico with the isolated `ac271d01` build plus `934d3f6e` and trace `399b64bb`. All 246 checks passed in 131 seconds. `../.catalog467-dec13/.tmp/integration-e2e/local-20261214-020050/metrics.json` records zero page errors and 12 HTTP 200 batches including `13760,2144,8553,fb`. The browser did not encounter throttling; recovery from 429 is covered by the regression test only. The native trace showed manual XR controller pauses and no repeated edge failure. Keep the unchanged error gate and inspect the next Latest run for recurrence.
