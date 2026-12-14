@@ -1679,10 +1679,17 @@ function prepareNextSong() {
   const canAdvance = !run.xr || (game.hostedAdvance === true && Boolean(menu?.xr?.active));
   if (!canAdvance) return;
   const next = run.queue[run.position + 1];
-  if (!next || game.graph?.gameplay.getSnapshot().session.state !== "playing") return;
+  if (!next || run.exiting) return;
+  // The first Mixed transition needs the hosted countdown as well as song 1.
+  const firstMixed = run.position === 0 && run.recipe?.musicalVariants.mode === 'mixed';
+  const phase = game.graph?.gameplay.getSnapshot().session.state;
+  if (phase !== 'playing' && !(firstMixed && phase === 'countdown')) return;
   run.prefetchPosition = run.position;
   const via = run.playlist === content.playlistOfTheDay && content.sources?.playlistOfTheDay === "api-daily" ? "daily" : "playlist";
-  nextSong.start(run, next, via);
+  const following = run.queue[run.position + 2];
+  if (run.recipe?.musicalVariants.mode === 'mixed' && following && !following.library && following !== next) {
+    nextSong.start(run, next, via, following);
+  } else nextSong.start(run, next, via);
 }
 
 /**
@@ -1746,6 +1753,8 @@ async function playSong(run) {
     mountFlatGameplay(run);
   } catch (error) {
     if (!owns()) return;
+    // Only Mixed can leave a following map staged after take().
+    if (run.recipe?.musicalVariants.mode === 'mixed') nextSong.clear();
     const reason = preparation.operation.signal.reason ?? error;
     // A deadline ends this UI observation, not the shared queued generation.
     // Only an actually observed pending response qualifies; failed jobs and

@@ -2122,6 +2122,9 @@ export class AeroGame extends HTMLElement {
     // Existing source-family worker validates original selected bindings BEFORE
     // replacing audio, hashes the actual rendered bytes and rebinds native packages.
     const rebound = sourceAudio ? await prepareRenderedSourceFamily(bundle, song, source, { ...options, signal }) : null;
+    // Lookahead can validate source bytes early, but must not replace the next
+    // song's exclusive audio token or prepared library family before playback.
+    if (options.waitForTurn) await abortablePreparation(options.waitForTurn(), signal);
     const asset = rebound ? rebound.entries[0].wrapper.assets[0]
       : { path: name, kind: "audio", hash: `sha256:${bundle.audioManifest.verify.sha256}`, bytes: song };
     const packageIds = new Set();

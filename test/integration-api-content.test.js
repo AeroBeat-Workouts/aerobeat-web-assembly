@@ -647,6 +647,30 @@ test('mixed playlists retain provider identities and skip malformed songs', () =
   assert.deepEqual(playlist.maps.map(map => [map.id, map.provider, map.songName]), [['youtube:abc', 'youtube', 'YT']]);
 });
 
+test('warm replay intercepts only one matching playlist start and complete finish, without writes', async () => {
+  const { playlistActivityGuard } = await import('../scripts/playlist-activity-guard.mjs');
+  const playlist = toMenuPlaylist(daily), guard = playlistActivityGuard(playlist.id), aborted = [];
+  const start = activityBody({ kind: 'playlist_play', playlist });
+  const finish = activityBody({ kind: 'playlist_play', playlist, finished: { partial: false, points: 12, durationSec: 30 } });
+  const intercept = (body, path = 'activity') => guard.intercept({
+    request: () => ({ method: () => 'POST', url: () => `https://api.aerobeat-workouts.com/v1/${path}`, postDataJSON: () => body }),
+    abort: reason => aborted.push(reason)
+  });
+  assert.equal(await intercept(finish), false);
+  assert.equal(await intercept(start, 'picks'), false);
+  assert.equal(await intercept({ ...start, playlist: 'other' }), false);
+  assert.equal(await intercept({ ...start, kind: 'song_play' }), false);
+  assert.equal(await intercept(start), true);
+  assert.throws(() => guard.assertComplete(), /1 of 2/);
+  assert.equal(await intercept(start), false);
+  assert.equal(await intercept({ ...finish, partial: true }), false);
+  assert.equal(await intercept(finish), true);
+  assert.equal(await intercept(finish), false);
+  guard.assertComplete();
+  assert.equal(guard.count, 2);
+  assert.deepEqual(aborted, ['blockedbyclient', 'blockedbyclient']);
+});
+
 test('activity bodies retain completed/partial score identity; guests send nothing and signed-in failures are ignored', async () => {
   const playlist = toMenuPlaylist(daily);
   assert.deepEqual(activityBody({ kind: 'playlist_play', playlist }), { kind: 'playlist_play', playlist: daily.id });

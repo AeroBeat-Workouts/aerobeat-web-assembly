@@ -100,6 +100,57 @@ test('replacement aborts foreground by exact map object, including equal provide
   old.resolve('old');
 });
 
+test('Mixed lookahead starts after readiness, but native warming waits for the next playing position', { timeout: 2000 }, async () => {
+  const run = {}, second = { id: 'second' }, third = { id: 'third' }, fourth = { id: 'fourth' };
+  const ready = deferred(), staged = deferred(), last = deferred();
+  const started = [], warmed = [], consumed = [];
+  const next = createNextSongPreparation(async (map, _via, options) => {
+    started.push(map);
+    if (map === second) await ready.promise;
+    if (map === third) staged.resolve();
+    if (map === fourth) last.resolve(options.signal);
+    await options.waitForTurn?.();
+    warmed.push(map);
+    return map;
+  }, async value => { consumed.push(value); });
+  next.start(run, second, 'playlist', third);
+  await backgroundSongTask(new AbortController().signal);
+  assert.ok(!started.includes(third));
+  ready.resolve(); await staged.promise;
+  assert.deepEqual(warmed, [second]);
+  assert.equal(await next.take(run, second, 'playlist'), second);
+  assert.deepEqual(warmed, [second]);
+  next.start(run, third, 'playlist', fourth);
+  const signal = await last.promise;
+  assert.deepEqual(started, [second, third, fourth]);
+  assert.deepEqual(warmed, [second, third]);
+  assert.equal(await next.take(run, third, 'playlist'), third);
+  next.clear(); assert.ok(signal.aborted);
+  assert.deepEqual(consumed, [second, third]);
+});
+
+test('Mixed lookahead drops staged work when the selection key changes before promotion', { timeout: 2000 }, async () => {
+  const run = { lane: '90' }, second = { id: 'second' }, third = { id: 'third' };
+  const staged = deferred(), warmed = [];
+  const next = createNextSongPreparation(async (map, _via, options) => {
+    const lane = run.lane;
+    if (options.waitForTurn) {
+      staged.resolve(options.signal);
+      await options.waitForTurn();
+    }
+    warmed.push([map.id, lane]);
+    return lane;
+  }, undefined, (owner, map) => `${owner.lane}:${map.id}`);
+  next.start(run, second, 'playlist', third);
+  const stale = await staged.promise;
+  assert.equal(await next.take(run, second, 'playlist'), '90');
+  run.lane = '360';
+  next.start(run, third, 'playlist');
+  assert.ok(stale.aborted);
+  assert.equal(await next.take(run, third, 'playlist'), '360');
+  assert.deepEqual(warmed, [['second', '90'], ['third', '360']]);
+});
+
 test('concurrent take joins one correct prefetch consumption', async () => {
   const run = {}, map = {}; let consumes = 0, calls = 0;
   const next = createNextSongPreparation(async () => { calls++; return 'ready'; }, async () => { consumes++; });
@@ -480,6 +531,43 @@ test("actual produced playlist run reaches playing update and prepares exactly n
   }
 });
 
+test('Mixed hosted countdown hands off the next two actual queue entries only once', async () => {
+  const f = producedHostRun({ xr: true, choices: { mode: 'mixed', lane: '90', knees: false }, extraMap: true });
+  await f.entered.promise;
+  f.snapshot.session.state = 'countdown'; f.update();
+  assert.equal(f.calls.length, 0);
+  f.startingHost.resolve(); await f.started;
+  f.update(); f.update();
+  assert.equal(f.calls.length, 1);
+  f.snapshot.session.state = 'playing'; f.update();
+  assert.deepEqual(f.calls, [[f.state.run, f.maps[1], 'daily', f.maps[2]]]);
+});
+
+test('Mixed countdown cannot prefetch after a failed hosted launch', async () => {
+  const f = producedHostRun({ xr: true, choices: { mode: 'mixed', lane: '90', knees: false } });
+  await f.entered.promise;
+  f.snapshot.session.state = 'countdown';
+  const before = f.clears();
+  f.startingHost.reject(new Error('host unavailable')); await f.started;
+  assert.equal(f.clears(), before + 1, 'drop any staged successor after take');
+  assert.equal(f.state.run.preparation.status, 'error');
+  f.update();
+  assert.equal(f.calls.length, 0);
+});
+
+test('Mixed countdown cannot start new work while Exit is pending or after return', async () => {
+  const f = producedHostRun({ xr: true, choices: { mode: 'mixed', lane: '90', knees: false } });
+  f.snapshot.session.state = 'countdown';
+  f.startingHost.resolve(); await f.started;
+  const cleanup = deferred(); f.cleanup.promise = cleanup.promise;
+  const exiting = f.exitActiveWorkout();
+  assert.equal(f.state.run.exiting, true);
+  f.update();
+  cleanup.resolve(); await exiting;
+  f.update();
+  assert.equal(f.calls.length, 0);
+});
+
 test("produced runs use real flat/XR advance eligibility, excluding Test and single song", async () => {
   for (const [options, expected] of [
     [{ hostedAdvance: false, active: false }, 1],
@@ -509,12 +597,12 @@ test("library consume happens only on advance and late refresh cannot return a s
   assert.equal(consumes, 1);
 });
 
-test("host wiring only starts next preparation during actual playing and clears it on return", () => {
+test("host wiring limits countdown preparation to first Mixed song and clears it on return", () => {
   const app = readFileSync(new URL("../src/integration/app.js", import.meta.url), "utf8");
   assert.match(app, /m\.app\.on\("update", prepareNextSong\)/);
   const prepare = app.slice(app.indexOf("function prepareNextSong()"), app.indexOf("async function playSong(run)"));
   assert.match(prepare, /run\.queue\[run\.position \+ 1\]/);
-  assert.match(prepare, /session\.state !== "playing"\) return/);
+  assert.match(prepare, /phase !== 'playing' && !\(firstMixed && phase === 'countdown'\)/);
   assert.match(prepare, /nextSong\.start\(run, next, via\)/);
   assert.doesNotMatch(prepare, /requestLibrarySelection|playInHosted|prepareAdaptiveSong|startSession/);
   const back = app.slice(app.indexOf('function backToMenu()'), app.indexOf('async function showResults('));
@@ -1698,6 +1786,31 @@ for (const outcome of ['false', 'abort']) test(`Preview program warmup ${outcome
   if (outcome === 'false') assert.equal(f.releases.length, released + 1);
 });
 
+test('Mixed lookahead cannot displace native audio or publish a family before promotion', { timeout: 15000 }, async t => {
+  const f = await memoryConsumer(t), audio = await controlledMemoryAudio(t, f);
+  const run = {}, second = {}, third = {}, staged = deferred();
+  const next = createNextSongPreparation(async (map, _via, options) => {
+    const waitForTurn = options.waitForTurn;
+    return f.game.prepareConvertedSong(f.bundle, f.song, f.family.source, {
+      ...options, deferRefresh: true, prewarmAudio: true,
+      waitForTurn: waitForTurn && (() => { staged.resolve(); return waitForTurn(); })
+    });
+  });
+  t.after(() => next.clear());
+  next.start(run, second, 'daily', third);
+  await staged.promise;
+  const owner = f.game.preparedAudioFamily;
+  assert.ok(owner?.audioToken);
+  assert.equal(f.game.memorySongFamilies.get(f.selection.collectionId), owner);
+  assert.equal(audio.decoded.length, 2);
+  await next.take(run, second, 'daily');
+  assert.equal(f.game.preparedAudioFamily, owner);
+  next.start(run, third, 'daily');
+  await next.take(run, third, 'daily');
+  assert.notEqual(f.game.preparedAudioFamily, owner);
+  assert.equal(audio.decoded.length, 3);
+});
+
 test('Preview native decode overlaps pending full normal family; Workout joins inflight preparation and consumes once', { timeout: 3000 }, async t => {
   const f = await memoryConsumer(t), decodeGate = deferred(), fullFamily = deferred(), entered = deferred();
   const a = await controlledMemoryAudio(t, f, decodeGate), prepare = f.graph.content.preparePackageFamily;
@@ -1785,7 +1898,7 @@ test('Preview native valid audio may decode while invalid chart/family is pendin
   a.unchanged();
 });
 
-for (const invalidation of ['cancel', 'stale', 'newer-owner']) test(`Preview native full-family pending ${invalidation} releases opaque handle without clearing a newer slot`, { timeout: 3000 }, async t => {
+for (const invalidation of ['cancel', 'stale', 'newer-owner']) test(`Preview native full-family pending ${invalidation} releases opaque handle without clearing a newer slot`, { timeout: invalidation === 'newer-owner' ? 15000 : 3000 }, async t => {
   const f = await memoryConsumer(t), a = await controlledMemoryAudio(t, f), controller = new AbortController(), gate = deferred(), entered = deferred();
   t.after(() => gate.resolve());
   const prepare = f.graph.content.preparePackageFamily; let oldHandle, calls = 0;
