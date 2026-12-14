@@ -4882,7 +4882,7 @@ async function checkGameplayV2(exitOnly = false, profile = '') {
   await page.evaluate(() => { const ml = window.__ml; ml.state.input = 'vr'; ml.state.prefs.mode = 'flow'; ml.previewModifiers(); ml.state.prefs.modifiers.lane = '90'; });
   if (exitOnly) {
     const center = await centeredHomeCard();
-    ok(center.key === 'v2-card-0-4', `Default history center: ${center.key}`);
+    ok(center.key === 'v2-card-0-0' && center.distance < 1, `Default history center: ${center.key}, offset ${center.distance}px`);
     await step(center.key, 'home-v2-preview');
     const opened = await page.evaluate(() => window.__ml.previewV2Model().playlist.id);
     ok(opened === center.playlistId, `Home opens ${center.playlistId}, got ${opened}`);
