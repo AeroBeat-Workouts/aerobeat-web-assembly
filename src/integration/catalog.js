@@ -27,7 +27,7 @@ export const menuCatalog = Object.freeze([
 /**
  * One map as the menu and the game use it.
  * @typedef {{id: string, name: string, songName: string, artist: string, mapper: string, cover: string | null, versionHash?: string, previewUrl?: string}} CatalogMap
- * @typedef {{id: string, name: string, owner: string, source: string, cover: string | null, maps: CatalogMap[]}} CatalogPlaylist
+ * @typedef {{id: string, name: string, owner: string, source: string, date?: string, cover: string | null, maps: CatalogMap[]}} CatalogPlaylist
  */
 
 /** BeatSaver JSON, read defensively. @typedef {Record<string, unknown>} Json */

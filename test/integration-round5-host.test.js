@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
+import { priorDailies } from '../src/integration/api-content.js';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { createRound5Host } from '../src/integration/round5-host.js';
@@ -215,6 +216,7 @@ function fixture() {
     applyHomeTheme() {}, previewPlaylist: () => daily, showAccountPlace() {}, startDeviceSignIn() { calls.push(['device']); },
     message: (e) => String(e), say(s) { calls.push(['say', s]); }, isLocalBirthday: () => false,
   };
+  context.priorDailies = priorDailies;
   vm.createContext(context);
   vm.runInContext(resultsSource, context);
   vm.runInContext(`${thumbnailBinding}\n${block}\n${tierLabelSource}\n${privacyBindingsSource}\nthis.probe = {syncKitTheme, themesView, selectThemeRow, bindRound5, showRound5, selectPlaylist, playlistView, previewChoices, previewRecipe, selectMode, selectPreviewLane, selectPreviewKnees, selectPreviewModifier, syncDifficulty, refreshRound5, leaveRound5, mountFlatGameplay, flatGameView, showFlatGameplay, flatGameCommand, syncBetween, syncFlatGameplay, stopHostedForNavigation, skipPreparingSong, exitActiveWorkout, refreshSongPreparation};`, context);

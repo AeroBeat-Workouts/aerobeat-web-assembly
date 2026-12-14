@@ -26,7 +26,7 @@ import newYears from "@aerobeat/theme-new-years";
 import { createMenu, createThemeRegistry, createThemeSwitcher } from "../menu/index.js";
 import { bindNativeWebcamWrists } from "../menu/native-webcam.js";
 import { createCameraMenuControls, CAMERA_MENU_CONTROLS_SETTING } from "./camera-menu-controls.js";
-import { createApiContent, fetchPremiumPlaylists, toMenuPlaylist } from "./api-content.js";
+import { createApiContent, fetchPremiumPlaylists, priorDailies, toMenuPlaylist } from "./api-content.js";
 import { createNextSongPreparation } from "./next-song.js";
 import { createSongPreparation, preparationFailureDetails } from "./song-preparation.js";
 import { createRunRecipe, selectedApiRecipe, applyRunAuthoredSelection } from "./run-recipe.js";
@@ -1004,7 +1004,7 @@ function primaryView() {
   if (vertical.route === "home") return { ...shared, handle: auth.athlete?.friends?.handle, tierLabel: tierLabel(state.athleteTier),
     loading: content.playlistOfTheDay.source === "loading" && !contentError, error: vertical.error || contentError,
     daily: ["loading", "empty"].includes(content.playlistOfTheDay.source) ? null : playlistView(content.playlistOfTheDay),
-    cards: content.recommended.filter((p) => !["loading", "empty"].includes(p.source)).map(playlistView),
+    cards: priorDailies(content).map(playlistView),
     // Downloaded songs are Library destinations, not playlist-shaped Hero proxies.
     library: [],
     friendsCard: friendsCtl?.homeCard() ?? homeCardView(auth.athlete, null, null),

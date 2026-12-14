@@ -10,7 +10,7 @@ import { sourceAudioFixture, providerZipResponse, sourceDownloadUrl, sha256 } fr
 import { persistPackages } from '../src/integration/library-import.js';
 import { createNextSongPreparation } from '../src/integration/next-song.js';
 import { prepareConvertedSongInMemory } from '../src/integration/package-import-worker.js';
-import { activityBody, apiSongPreparationKey, buildSongPackages, createApiClient, createApiContent, fetchPremiumPlaylists, loadMenuContentFromApi, prepareApiSong, recordActivity, toMenuPlaylist } from '../src/integration/api-content.js';
+import { activityBody, apiSongPreparationKey, buildSongPackages, createApiClient, createApiContent, fetchPremiumPlaylists, loadMenuContentFromApi, prepareApiSong, priorDailies, recordActivity, toMenuPlaylist } from '../src/integration/api-content.js';
 
 const daily = JSON.parse(readFileSync(new URL('./fixtures/api-daily-playlist.json', import.meta.url), 'utf8'));
 const map = toMenuPlaylist(daily).maps[1];
@@ -546,6 +546,16 @@ function fakeFetch(routes) {
   };
   return { impl, calls };
 }
+
+test('Home shows the newest nine playable dates before today without truncating Archive', () => {
+  const day = n => toMenuPlaylist({ ...daily, id: String(n), date: `2026-12-${String(n).padStart(2, '0')}` });
+  const recommended = [1, 3, 9, 11, 2, 12, 8, 13, 6, 7, 5, 4, 10].map(day);
+  recommended[2].maps = [];
+  const original = recommended.map(p => p.id);
+  assert.deepEqual(priorDailies({ playlistOfTheDay: day(12), recommended }).map(p => p.id),
+    ['11', '10', '8', '7', '6', '5', '4', '3', '2']);
+  assert.deepEqual(recommended.map(p => p.id), original);
+});
 
 test('Home uses real daily/archive identity, service order and only returned member covers', async () => {
   const removed = { id: 'removed', title: 'Removed', songs: [], removed: { reason: 'copyright', at: '2026-12-01' }, replacement: { id: 'older', title: 'Older' } };

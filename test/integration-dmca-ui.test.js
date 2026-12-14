@@ -88,12 +88,14 @@ test("a swapped daily is still the playlist of the day, flagged swapped", async 
   assert.equal("swapped" in c2.playlistOfTheDay, false);
 });
 
-test("a removed playlist opened by link: BeatSaver content, no error note, removedReview for the card", async () => {
+test("a removed playlist opened by link retains the nonplayable API card without fallback", async () => {
   const { impl } = fakeFetch({ "/v1/playlists/2026-07-01-summer-hits": { status: 200, body: removedOne } });
   /** @type {string[]} */
   const notes = [];
   const content = await loadMenuContentFromApi({ api: createApiClient({ fetch: impl }), fetch: impl, catalog, reviewId: "2026-07-01-summer-hits", onNote: (t) => notes.push(t) });
-  assert.equal(content.sources.playlistOfTheDay, "beatsaver");
+  assert.equal(content.sources.playlistOfTheDay, "api-review");
+  assert.equal(content.playlistOfTheDay.id, removedOne.id);
+  assert.deepEqual(content.playlistOfTheDay.maps, []);
   assert.equal(content.removedReview?.name, "Summer Hits");
   assert.equal(content.removedReview?.removed.replacement?.id, "2026-11-05-cardio-classics");
   assert.deepEqual(notes, []);

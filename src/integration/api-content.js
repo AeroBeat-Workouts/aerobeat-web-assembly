@@ -164,6 +164,7 @@ export function toMenuPlaylist(playlist, beatsaverMaps = new Map()) {
   // A removed playlist (DMCA) never plays: no maps, and `removed` says why and what replaces it.
   const removed = playlistRemoval(playlist);
   return { id: String(playlist.id ?? ""), name: String(playlist.title ?? playlist.id ?? "AeroBeat"), owner: "AeroBeat", source: "aerobeat-api", cover: null, maps: removed ? [] : maps, themeId: typeof playlist.themeId === "string" && playlist.themeId ? playlist.themeId : null,
+    ...(typeof playlist.date === "string" ? { date: playlist.date } : {}),
     ...(removed ? { removed } : {}), ...(playlist.swapped === true ? { swapped: /** @type {const} */ (true) } : {}) };
 }
 
@@ -236,6 +237,15 @@ export async function loadMenuContentFromApi({ api, fetch: fetchImpl = globalThi
   const playlistOfTheDay = usable ?? { id: "", name: "Daily playlist unavailable", owner: "AeroBeat", source: "empty", cover: null, maps: [] };
   const removedReview = apiPlaylist?.removed ? /** @type {NonNullable<MenuContent["removedReview"]>} */ (apiPlaylist) : null;
   return { playlistOfTheDay, recommended, sources: { playlistOfTheDay: usable ? fromApi.source : "empty", recommended: "api-archive" }, ...(removedReview ? { removedReview } : {}) };
+}
+
+/** Home only: leave the full Archive and its removal notices in service order.
+ * @param {{playlistOfTheDay: CatalogPlaylist, recommended: CatalogPlaylist[]}} content
+ */
+export function priorDailies({ playlistOfTheDay: daily, recommended }) {
+  const before = daily.date;
+  return recommended.filter(p => p.id !== daily.id && p.maps.length && p.date && (!before || p.date < before))
+    .sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 9);
 }
 
 /**
