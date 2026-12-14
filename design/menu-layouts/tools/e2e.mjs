@@ -2624,9 +2624,16 @@ async function centeredHomeCard() {
       .map(i => {
         const r = targets[i.id], playlistId = i.readPlaylist().id;
         if (!playlistId || playlistId === 'daily') throw new Error(`Invalid history identity: ${i.key} ${playlistId}`);
-        return { id: i.id, key: i.key, playlistId, x: i.x, y: i.y, cx: (r.left+r.right)/2, cy: (r.top+r.bottom)/2 };
+        // Fully visible neighbors are tappable too. Measure in strip coordinates, not projected screen pixels.
+        const v = i.inputViewports?.find(v => i.x - i.w / 2 >= v.x - .01 && i.x + i.w / 2 <= v.x + v.w + .01
+          && i.y - i.h / 2 >= v.y - .01 && i.y + i.h / 2 <= v.y + v.h + .01);
+        if (!v) throw new Error(`Live Home card outside its input viewport: ${i.key}`);
+        const distance = Math.hypot(i.x - (v.x + v.w / 2), i.y - (v.y + v.h / 2));
+        return { id: i.id, key: i.key, playlistId, distance, x: i.x, y: i.y, cx: (r.left+r.right)/2, cy: (r.top+r.bottom)/2 };
       }).filter(p => p.cx > 0 && p.cx < innerWidth && p.cy > 0 && p.cy < innerHeight);
-    if (cards.length !== 1) throw new Error(`Expected one live centered Home card: ${JSON.stringify(cards)}`);
+    cards.sort((a, b) => a.distance - b.distance);
+    if (!cards.length || ml.scrollBusy?.() || cards[0].distance === cards[1]?.distance)
+      throw new Error(`Expected a settled Home card nearest the strip center: ${JSON.stringify(cards)}`);
     return cards[0];
   });
 }

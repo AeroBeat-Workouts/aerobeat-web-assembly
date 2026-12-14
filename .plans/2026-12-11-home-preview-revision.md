@@ -1,5 +1,11 @@
 # Home / Preview shared revision — consumer intake
 
+**Dec 14 — 499rd, SDK 3975a470 follow-up.**
+- Problem: Latest UI Home and Exit stop before input. Observed symptom: `Expected one live centered Home card` in `centeredHomeCard()` on both runs and retries (`20261214-145551-mock`).
+- Root cause: the runner equates tappable with centered. Evidence: Home now allows full neighbors; all four logs show three distinct live IDs at x≈655, 800, 945. Missing IDs or transient motion do not explain that stable set. Failed approaches: `7a38d123` corrected the key range but kept the single-target assumption.
+- Verification test: 467 reruns `--preview35-home-only` and `--exit-camera-only` on the same SDK. Expect the middle card, matching Preview IDs and intact partial/busy checks, including portrait navigation.
+- Corrective action: 813 selects the nearest fully visible live card by strip midpoint in menu coordinates. Related files/components: `e2e.mjs`, Home viewport. Remaining uncertainty: browser validation pending; separate Preview copy failures out of scope.
+
 **Dec 14 — 499rd, 813, runner only.** Both Latest UI retries on `8e6ed75e` failed with `Expected one live centered Home card: []` before Exit or wheel input. The retired 3×3 selector excludes the new middle card (0,4). The old catalog slice can include daily, unlike history. Use live card identities, preserve the separate daily hero and all input checks. Latest UI passed both focused journeys on the first corrected run: `--exit-camera-only` 160/0 (both views opened `next-public-5` from `v2-card-0-4`), `--preview35-home-only` 18/0 (portrait `v2-card-0-5` opened `next-public-6`). Logs and captures: `/tmp/813-home-UpYoO4`. Browser closed. No UI changes, broader scroll/XR rerun or Latest game acceptance.
 
 **Dec 13 — k8dv9, 813, runner only.** Public Latest `--preview37-only --preview37-motion-only` passed 223/0 on Pico. No UI or assertion change. Independent review PASS from 92c70166 on `eee4cc7c` → `5ec5cd6f` and R3 evidence. The listener was installed before input. The trusted second hit reversed the same live item, which returned to zero 196 ms later. The automated run `20261213-182829-mock` still used the old driver (`1cf40dcc`); the corrected automated run remains to be checked.
