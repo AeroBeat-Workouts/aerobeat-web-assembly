@@ -40,12 +40,12 @@ test('catalog and API playlist retain exact Published version preview, never fir
   const raw = { id: 'unit', metadata: { songName: 'Actual' }, versions: [
     { state: 'Uploaded', hash: 'draft', previewURL: 'https://cdn.example/draft.ogg' },
     { state: 'Published', hash: map.versionHash, previewURL: map.previewUrl, coverURL: 'https://cdn.example/cover.jpg' }] };
-  const playlist = await resolveCatalogEntry({ kind: 'curated', id: 'actual', name: 'Actual', owner: '', maps: ['unit'] }, async () => ({ ok: true, json: async () => ({ unit: raw }) }));
+  const playlist = await resolveCatalogEntry({ kind: 'curated', id: 'actual', name: 'Actual', owner: '', maps: ['unit'] }, async () => Response.json({ unit: raw }));
   assert.equal(playlist.maps[0].previewUrl, map.previewUrl); assert.equal(playlist.maps[0].versionHash, map.versionHash);
   const converted = toMenuPlaylist({ id: 'api', title: 'API', songs: [{ provider: 'beatsaver', mapId: 'unit' }] }, new Map([['unit', playlist.maps[0]]]));
   assert.equal(converted.maps[0].previewUrl, map.previewUrl); assert.equal(converted.maps[0].versionHash, map.versionHash);
   raw.versions = raw.versions.slice(0, 1);
-  const draft = await resolveCatalogEntry({ kind: 'curated', id: 'draft', maps: ['unit'] }, async () => ({ ok: true, json: async () => ({ unit: raw }) }));
+  const draft = await resolveCatalogEntry({ kind: 'curated', id: 'draft', maps: ['unit'] }, async () => Response.json({ unit: raw }));
   assert.equal(songAudioPreviewAvailable(draft.maps[0], true), false);
 });
 test('BeatSaver resolves its own preview URL with no audio fetch, Workout preparation or storage', async () => {

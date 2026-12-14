@@ -582,6 +582,19 @@ for (const archive of [{ status: 403 }, () => { throw new TypeError('archive off
   assert.equal(content.playlistOfTheDay.id, daily.id); assert.deepEqual(content.recommended, []);
 });
 
+test('Home retries throttled archive metadata without sending athlete credentials', async () => {
+  const { impl } = fakeFetch({ '/v1/playlists/daily': { status: 404 }, '/v1/playlists': { status: 200, body: { playlists: [daily] } } });
+  const requests = [];
+  const content = await loadMenuContentFromApi({ api: createApiClient({ fetch: impl }), fetch: async (url, init) => {
+    requests.push([String(url), init.credentials, init.referrerPolicy, new Headers(init.headers).get('authorization')]);
+    if (requests.length === 1) return new Response(null, { status: 429, headers: { 'Retry-After': '0' } });
+    return impl(url, init);
+  } });
+  const expected = ['https://api.beatsaver.com/maps/ids/13760,2144,8553,fb', 'omit', 'no-referrer', null];
+  assert.deepEqual(requests, [expected, expected]);
+  assert.equal(content.recommended[0].maps[0].cover, 'https://cdn.beatsaver.com/13760.jpg');
+});
+
 test('BeatSaver metadata failure loses artwork, not real service songs', async () => {
   const { impl } = fakeFetch({ '/v1/playlists/daily': { status: 200, body: daily } });
   const content = await loadMenuContentFromApi({ api: createApiClient({ fetch: impl }), fetch: async () => { throw new Error('provider offline'); } });

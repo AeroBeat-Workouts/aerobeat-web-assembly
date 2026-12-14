@@ -6,6 +6,8 @@
 // A BeatSaver playlist is fetched by id; an AeroBeat-authored playlist is a list of BeatSaver
 // map ids fetched in one call. Later the list comes from the AeroBeat backend.
 
+import { BeatSaverTransport } from "@aerobeat/web-vendor-beatsaver";
+
 const API = "https://api.beatsaver.com/";
 
 /**
@@ -49,9 +51,8 @@ function toMap(value) {
 
 /** @param {string} path @param {typeof fetch} fetchImpl @param {AbortSignal} [signal] @returns {Promise<Json>} */
 async function getJson(path, fetchImpl, signal) {
-  const response = await fetchImpl(new URL(path, API), { signal, credentials: "omit", referrerPolicy: "no-referrer" });
-  if (!response.ok) throw new Error(`BeatSaver ${response.status} for ${path}`);
-  return obj(await response.json());
+  const transport = new BeatSaverTransport({ fetch: fetchImpl, retryBaseMs: 2000 });
+  return obj(await transport.getJson(new URL(path, API), { signal }));
 }
 
 /**

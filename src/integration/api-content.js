@@ -176,7 +176,8 @@ async function beatsaverDetails(playlist, fetchImpl) {
   const ids = (Array.isArray(playlist.songs) ? playlist.songs.map(obj) : []).filter((s) => s.provider === "beatsaver" && typeof s.mapId === "string").map((s) => String(s.mapId));
   if (!ids.length) return new Map();
   try {
-    const resolved = await resolveCatalogEntry({ kind: "authored", id: "api", name: "", owner: "", maps: ids }, fetchImpl);
+    // Bound the whole retry sequence: optional artwork must not stall Home indefinitely.
+    const resolved = await resolveCatalogEntry({ kind: "authored", id: "api", name: "", owner: "", maps: ids }, fetchImpl, AbortSignal.timeout(8000));
     return new Map(resolved.maps.map((m) => [m.id.toLowerCase(), m]));
   } catch { return new Map(); }
 }
