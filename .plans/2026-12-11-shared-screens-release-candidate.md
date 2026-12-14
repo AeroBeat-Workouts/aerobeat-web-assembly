@@ -6,6 +6,12 @@ Repository: this worktree, branch `menu-integration`. Umbrella Bead: `aerobeat-w
 
 ## Current decision and next check
 
+### December 13, 7:38 PM ET — both D slots returned; correct Preview readback locally
+
+Aero e35fce6d reached Preview, 99/100. Metadata returned 200 and Back worked. The test read null mode, lane and knees before Workout because it queried retired playlist text and separate lane switches. Root 8a04d946 supplies those values to the shared screen, but its test interface lacks a Preview snapshot. Lead467 will verify live selections without changing them, retain the pre-Workout and frozen recipe assertions, then request a new window. D evidence: `dirty-unpublished-aero-20261214-002554`.
+
+NY bbc4961f reached XR and recorded a 40-frame movie, five stereo frames and ten 30° eye crops. F68 and 7941 received `.ny467-dec13/.tmp/public-20261214-003327` for review. The later New Years row readiness check failed (70/71). Investigate locally. Both runs verified account deletion and teardown. No reruns. Latest 135a4e0c with UI a0102a49 passed 287/287 at 7:17 PM ET, not proof for private builds. Private Wrist 96af542f passed 80/80 focused checks after ray and teardown cancellation fixes; camera proof remains open.
+
 ### December 13, 7:20 PM ET — active, two assigned D checks
 
 Lead467 started nonblocking lock checks for Aero at 7:19 PM ET (bash-15, initially occupied). Try every two minutes without disturbing Latest. Start by 7:50 PM ET and return by 8:20 PM ET. F68 driver e35fce6d follows the visible Back controls through Settings to Home. Run the existing vendor backoff before creating an actor. It does not change the page request or excuse page errors. Local preflight returned all four IDs and the simulated 429 retried successfully. Only after verified deletion and slot return, start NY by 8:40 PM ET and return by 9:10 PM ET. Each slot allows one 20-minute attempt, one browser and one no-charge admin-on. Report both outcomes separately.
