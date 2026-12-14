@@ -232,7 +232,7 @@ test('flat diagnostics retain bounded native dwell history without selecting or 
   const target = { name: 'setup-webcam#0:1', onSelect() { throw new Error('observer must not select'); } };
   const window = { __integration: {
     get auth() { throw new Error('observer must not read credentials'); },
-    menu: { hands: { onState(fn) { receive = fn; return () => {}; } }, moving: false, app: { graphicsDevice: { gl: { isContextLost: () => false } } } },
+    menu: { xr: { active: false }, hands: { onState(fn) { receive = fn; return () => {}; } }, moving: false, app: { graphicsDevice: { gl: { isContextLost: () => false } } } },
     round5: { route: 'setup', kit: { items: [] } },
   } };
   vm.runInNewContext(`(() => {${source.slice(start, end)}\n})()`, {
@@ -1147,7 +1147,7 @@ test('width smoke native sequence visits four worlds and uses real calibration/P
       if (key === 'theme-switch') { assert.equal(active, false); assert.notEqual(preview, world); world = preview; }
       if (key === 'v2-nav-home' || key === 'results-home') current = 'home';
       if (key === 'v2-nav-settings') current = 'settings';
-      if (key === 'v2-utility-calibrate') current = 'setup'; // Actual installed failure: input picker, not recalibration.
+      if (key === 'v2-utility-calibrate') current = 'setup-vr';
       if (key === 'settings-input') { assert.equal(current, 'settings'); current = 'setup-vr'; }
       if (key === 'enter-vr') {
         if (!active) assert.equal(calls.at(-1), 'tracked-input', 'native calibration input must precede FIRST XR samples');

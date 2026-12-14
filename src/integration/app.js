@@ -1315,7 +1315,7 @@ function showRound5(route, supplied = null, actions = null) {
       screen = renderHomeV2(kit, view, {
         selectPlaylist, home: () => showRound5("home"), library: () => legacyPlace("library"), search: () => showRound5("search"),
         account: () => { void showAccountPlace(); }, settings: () => showRound5("settings"),
-        calibrate: () => showRound5("setup"),
+        calibrate: requestRecalibration,
         friends: (section) => { if (!auth.athlete) void showAccountPlace(); else void openFriends(section); },
         fullscreen: () => { void (menu.xr.active ? menu.xr.exit() : document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch((e) => say(message(e))); },
       });
@@ -1326,7 +1326,7 @@ function showRound5(route, supplied = null, actions = null) {
         imageFor, catalog: () => [content.playlistOfTheDay, ...content.recommended],
         home: () => showRound5("home"), search: () => showRound5("search"), library: () => showRound5("library"),
         settings: () => showRound5("settings"), account: () => { void showAccountPlace(); },
-        calibrate: () => showRound5("setup"),
+        calibrate: requestRecalibration,
         friends: () => { if (!auth.athlete) void showAccountPlace(); else void openFriends(); },
         fullscreen: () => { void (menu.xr.active ? menu.xr.exit() : document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch((e) => say(message(e))); },
         back: () => showRound5(route === "library" ? "home" : "library"),
@@ -1346,7 +1346,7 @@ function showRound5(route, supplied = null, actions = null) {
         }, select: controller.select,
         home: () => showRound5("home"), library: () => legacyPlace("library"),
         friends: () => { if (!auth.athlete) void showAccountPlace(); else void openFriends(); },
-        account: () => { void showAccountPlace(); }, settings: () => showRound5("settings"), calibrate: () => showRound5("setup"),
+        account: () => { void showAccountPlace(); }, settings: () => showRound5("settings"), calibrate: requestRecalibration,
         fullscreen: () => { void (menu.xr.active ? menu.xr.exit() : document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch((e) => say(message(e))); },
       });
       const remove = screen.remove.bind(screen);
@@ -1378,7 +1378,7 @@ function showRound5(route, supplied = null, actions = null) {
           if (vertical.playlist) savePlaylistThemeToggle(pickerStorage(), { tier: state.athleteTier, playlistId: vertical.playlist.id, on }); refreshRound5();
         },
         search: () => showRound5("search"), library: () => legacyPlace("library"),
-        account: () => { void showAccountPlace(); }, settings: () => showRound5("settings"), calibrate: () => showRound5("setup"),
+        account: () => { void showAccountPlace(); }, settings: () => showRound5("settings"), calibrate: requestRecalibration,
         friends: () => { if (!auth.athlete) void showAccountPlace(); else void openFriends(); },
         fullscreen: () => { void (menu.xr.active ? menu.xr.exit() : document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch((e) => say(message(e))); },
       });
@@ -1388,7 +1388,7 @@ function showRound5(route, supplied = null, actions = null) {
       const navigation = {
         home: () => showRound5("home"), search: () => showRound5("search"), library: () => legacyPlace("library"),
         friends: () => { if (!auth.athlete) void showAccountPlace(); else void openFriends(); },
-        account: () => { void showAccountPlace(); }, settings: () => showRound5("settings"), calibrate: () => showRound5("setup"),
+        account: () => { void showAccountPlace(); }, settings: () => showRound5("settings"), calibrate: requestRecalibration,
         fullscreen: () => { void (menu.xr.active ? menu.xr.exit() : document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch((e) => say(message(e))); },
       };
       if (route === "camera-menu-controls") screen = renderCameraMenuControlsV2(kit, menuIdentityView(cameraMenuControls.model()), {

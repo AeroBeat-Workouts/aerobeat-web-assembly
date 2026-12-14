@@ -2442,9 +2442,7 @@ async function round5FirstVertical(J) {
           && !window.__integration.menu.moving, theme, 60000));
         await installNativeObservation();
         await select('v2-nav-home');
-        // The header calibration icon opens the input picker, NOT recalibration.
-        // Settings → Recalibrate is the existing native action that discards the
-        // restored candidate for this measurement (without writing a test profile).
+        // Exercise Settings → Recalibrate here; the webcam journey covers the header.
         await select('v2-nav-settings');
         must(`${J.j} width native Settings before recalibration`, await route('settings'));
         await select('settings-input');
@@ -3960,6 +3958,21 @@ async function round5FirstVertical(J) {
     }
     must(`${J.j} native Continue reaches Home with real content`, await route('home') && await until(page, () => { const c = window.__integration.content; return c?.recommended?.length >= 3 && c.recommended.every((p) => p.maps.length > 0 && p.source !== 'loading'); }, null, 90000));
     await sameWorld('Setup to Home'); if (!accountOnly) await snapshot('home');
+    if (J.j === 'round5-first-vertical' && round5Mode === 'flat') {
+      const previous = await ev(() => window.__integration.game.getBodyCalibrationSnapshot().calibrationId);
+      await select('v2-utility-calibrate');
+      await page.mouse.move(1, 1);
+      must(`${J.j} header opens webcam measurement directly`, await route('setup-webcam'));
+      await snapshot('webcam-redo');
+      must(`${J.j} header measures again without restoring the saved profile`, await until(page, oldId => {
+        const x = window.__integration, c = x.game.getBodyCalibrationSnapshot();
+        return x.round5.route === 'setup-webcam' && c.source === 'webcam' && c.status === 'measured'
+          && c.fresh && c.tracking && c.calibrationId && c.calibrationId !== oldId;
+      }, previous, 120000));
+      await snapshot('webcam-redo-measured');
+      await select('camera-continue');
+      must(`${J.j} explicit Continue after recalibration returns Home`, await route('home'));
+    }
     if (nativeBriefMenu) {
       must(`${J.j} native brief remains genuine guest with zero POST`, await ev(() => !window.__integration.auth.signedIn && window.__integration.auth.athlete === null && !window.__integration.state.run) && !J.briefRequests.some(r=>r.method==='POST'), JSON.stringify(J.briefRequests));
       await select('v2-nav-library', false, null, false, null, true);
