@@ -6,6 +6,12 @@ Repository: this worktree, branch `menu-integration`. Umbrella Bead: `aerobeat-w
 
 ## Current decision and next check
 
+### December 13, 9:04 PM ET — Built Home and VR pause journey passed
+
+Lead467 ran the normal IWER first vertical on Pico with the isolated `ac271d01` build plus `934d3f6e` and trace `399b64bb`. All 246 checks passed in 131 seconds. `../.catalog467-dec13/.tmp/integration-e2e/local-20261214-020050/metrics.json` records zero page errors and 12 HTTP 200 batches including `13760,2144,8553,fb`. The browser did not encounter throttling; recovery from 429 is covered by the regression test only. The native trace showed manual XR controller pauses and no repeated edge failure. Keep the unchanged error gate and inspect the next Latest run for recurrence.
+
+The eight stored Easy Flow references passed identity checks. Each map shares an ID across 90° and 360° but has different hashes; swapping hashes was rejected in all eight cases. Next: check live warm metadata before direct playback and measure the gaps through all four songs. No substitution. NY and revised HUD holds below remain in force.
+
 ### December 13, 8:43 PM ET — Distinguish a repeated controller edge from an independent pause
 
 Latest `193802-game` first VR attempt went from Playing at frame 1648 to Pause at 1650 and Results at 1653. The retry needed a separate B press as expected. The original log records intent but not the observed button or pause reason. Lead467 added those fields and audio state to the existing native observer without changing waits or acceptance. The controller suite passed 118/118, including five held frames after Resume. This does not explain the intermittent failure. Next: inspect the next real VR run alongside the built Home check below. Pico's browser was still occupied.
