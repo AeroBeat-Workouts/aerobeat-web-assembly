@@ -305,10 +305,15 @@ SHOTS.push(['home-v2-theme', 'home-v2-theme', { selected: 'winter-holidays', fro
 // Append-only webcam out-of-frame prompt (Derrick 16:53) ID 184: calibrated webcam player on Home.
 SHOTS.push(['home-v2-frame-prompt', 'home-v2', {}, { account: 'free', input: 'webcam', calibrated: true, outOfFrame: true }, v2Fixture()]);
 // Append-only 0.1.4 gameplay HUD, Pause and Between/loading (Derrick 21:37/21:43) IDs 185-188.
-// The HUD fixture sits at t=30.5 s with VR 90° lane changes on, so the mock schedule shows the V6 'left' sign.
+// Hold a mode at 24.5 seconds or the 90° left cue at 30.5. Optional canvas checks frame substitution, not playback.
+const videoFixture = process.env.BASELINE_VIDEO === '1' ? `{
+  const frame = document.createElement('canvas'); frame.width = 320; frame.height = 180;
+  const g = frame.getContext('2d'); g.fillStyle = '#007755'; g.fillRect(0, 0, 320, 180);
+  window.__mlRun.videoFrame = frame;
+}` : '';
 const runFixture = "window.__ml.state.prefs.modifiers = { ...(window.__ml.state.prefs.modifiers || {}), lane: '90' }; window.__mlStart('daily');";
 SHOTS.push(
-  ['home-v2-play-hud', 'play', { id: 'daily' }, { account: 'premium', input: 'vr', calibrated: true }, `${runFixture} window.__mlRun.t = 30.5; window.__mlRun.feedbackHold = 'Great!';`],
+  ['home-v2-play-hud', 'play', { id: 'daily' }, { account: 'premium', input: 'vr', calibrated: true }, `${runFixture} ${videoFixture} window.__mlRun.t = ${process.env.BASELINE_MODE === 'turn' ? 30.5 : 24.5}; window.__mlRun.mode = '${process.env.BASELINE_MODE === 'boxing' ? 'boxing' : 'flow'}'; window.__mlRun.feedbackHold = 'Great'; window.__mlRun.feedbackNotes = ${process.env.BASELINE_MODE === 'boxing' ? '[.3,.3,-.3]' : '[-.3,-.3,.3]'};`],
   ['home-v2-pause', 'pause', {}, { account: 'premium', input: 'vr', calibrated: true }, "window.__mlStart('daily', true);"],
   ['home-v2-between-loading', 'between', {}, { account: 'premium', input: 'vr', calibrated: true }, "window.__mlBetweenV2({ phase: 'loading', progress: 0.62, hold: true });"],
   ['home-v2-between-error', 'between', {}, { account: 'premium', input: 'vr', calibrated: true }, "window.__mlBetweenV2({ phase: 'error' });"],
@@ -1097,6 +1102,23 @@ for (const xr of (flatOnly ? [false] : [false, true])) {
     }
     const navBefore = await page.evaluate(() => window.__ml.homeV2State.navOption);
     await show(page, s);
+    if (s[0] === 'home-v2-narrow-settings') {
+      await page.addStyleTag({ content: '#demo { display: none !important; }' });
+      await page.waitForTimeout(700);
+      const target = await page.evaluate(() => {
+        const it = [...window.__ml.kit.items].find(i => i.alive && !i.removing && !i.hidden && i.key === 'v2-nav-more');
+        const r = it && window.__ml.menu.hands.targetsOnScreen()[it.id];
+        return r && { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 };
+      });
+      if (!target) throw new Error('No projected More button');
+      await page.screenshot({ path: join(out, 'narrow-closed.jpg') });
+      await page.mouse.click(target.x, target.y); await page.mouse.move(-10, -10);
+      await page.waitForTimeout(500);
+      const keys = await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && /^v2-more-/.test(i.key)).map(i => i.key));
+      console.log(keys); if (keys.length < 2) throw new Error('Missing More destinations');
+      await page.screenshot({ path: join(out, 'narrow-open.jpg') });
+      await page.mouse.click(target.x, target.y); await page.mouse.move(-10, -10);
+    }
     // A nav-option change rebuilds the bars only once a shared-bar screen shows (like a size crossing below).
     if (await page.evaluate(() => window.__ml.homeV2State.navOption) !== navBefore) pendingRebase = true;
     // Bars rebuild at a flat/narrow crossing only when a shared-bar screen shows; an onboarding
@@ -1174,7 +1196,7 @@ for (const xr of (flatOnly ? [false] : [false, true])) {
         // the rows actually shown (Knee strikes, Mirror, Playback Speed), not the hidden Lane changes row.
         // Lane Changes is one cycling pill with option authorization, never a native Pro lock.
         const paged = !live.some(i => i.key === 'preview-mod-lane');
-        const proRows = live.filter(i => /^preview-mod-(obstacles|nobombs|knees|mirror|speed)$/.test(i.key));
+        const proRows = live.filter(i => /^preview-mod-(videos|obstacles|nobombs|knees|mirror|speed)$/.test(i.key));
         const freeRows = ['preview-mod-onehanded', 'preview-mod-seated'].filter(k => live.some(i => i.key === k));
         if (freeRows.some(k => live.some(i => i.key === k && i.locked))) return false;
         const lane = live.find(i => i.key === 'preview-mod-lane'), laneModel = ml.previewV2Model()?.modifiers.find(m => m.id === 'lane');
@@ -1290,12 +1312,18 @@ for (const xr of (flatOnly ? [false] : [false, true])) {
         const ink = key => (window.__mlShotText.get(live.find(i => i.key === key)?.canvas) || []).join(' ');
         if (label === 'home-v2-play-hud') {
           const score = live.find(i => i.key === 'hud-score')?.root.getPosition(), ws = window.__mlRun.world?.sign, sign = ws?.e.enabled && ws.e.getPosition();
-          return score && sign && score.z < window.__mlRun.world.farZ && Math.abs(score.z - sign.z) < 0.1 /* VR profile layering/curve offsets ≤ 0.1 m at 20 m */ && score.y > sign.y
-            && !live.some(i => i.key === 'hud-sign') && ws.kind === 'left' && (() => { // the kit drew the V6 sign into the world sign quad: opaque pixels at its centre
+          const run = window.__mlRun, song = live.find(i => i.key === 'hud-song')?.root.getPosition();
+          const feedback = live.find(i => i.key === 'hud-feedback'), vr = window.__ml.kit.metrics.id === 'vr';
+          if (feedback?.y !== (vr && run.mode === 'boxing' ? 750 : 600)) return false;
+          if (vr && live.find(i => i.key === 'hud-song-panel')?.h !== 752) return false;
+          return score && sign && song && score.x < sign.x && song.x > sign.x && has('hud-song-panel')
+            && [score, song].every(p => p.z < run.world.farZ && Math.abs(p.z - sign.z) < 0.1)
+            && feedback && (run.mode === 'boxing' ? feedback.root.getPosition().x > sign.x : feedback.root.getPosition().x < sign.x)
+            && !live.some(i => i.key === 'hud-sign') && ws.kind === (run.t >= 30 ? 'left' : run.mode) && (() => { // the kit drew the V6 sign into the world sign quad: opaque pixels at its centre
               const c = ws.canvas, d = c.getContext('2d').getImageData(Math.floor(c.width / 2) - 4, Math.floor(c.height / 2) - 4, 8, 8).data;
               return [...d].some((v, n) => n % 4 === 3 && v > 200); })()
             && !(window.__mlShotText.get(ws.canvas) || []).includes('Turn left 90°') && has('hud-pause') && has('hud-panel') && has('hud-song')
-            && has('hud-feedback') && ink('hud-feedback').includes('Great!');
+            && has('hud-feedback') && ink('hud-feedback') === 'Great';
         }
         if (label === 'home-v2-pause') return ['pause-panel', 'pause-resume', 'pause-restart', 'pause-next', 'pause-recalibrate', 'pause-exit', 'v2-utility-mode'].every(has)
           && live.filter(i => (window.__mlShotText.get(i.canvas) || []).some(t => t === 'Exit workout')).length === 1 && !has('v2-nav-home');
@@ -1427,6 +1455,47 @@ for (const xr of (flatOnly ? [false] : [false, true])) {
         for (let i = 0; i < 30; i++) { const b = await page.screenshot({ path: png }); if (b.length > 30000) break; await page.waitForTimeout(80); }
       } else await page.screenshot({ path: png });
       jpg(png, png.replace(/\.png$/, '.jpg')); rmSync(png);
+    }
+    if (s[0] === 'home-v2-play-hud' && videoFixture) {
+      const pixel = await page.evaluate(() => {
+        const c = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'hud-song').canvas;
+        return [...c.getContext('2d').getImageData(c.width / 2, c.height / 4, 1, 1).data];
+      });
+      if (pixel.join() !== '0,119,85,255') throw new Error(`Video frame missing: ${pixel}`);
+      console.log('Sample video frame replaced cover', pixel);
+    }
+    if (['home-v2-preview-boxing', 'home-v2-preview-free'].includes(s[0])) {
+      const paid = s[3].account === 'premium';
+      const valid = await page.evaluate(paid => {
+        const ml = window.__ml, model = ml.previewV2Model();
+        const live = key => [...ml.kit.items].find(i => i.alive && !i.removing && !i.hidden && i.key === key);
+        const videos = model.modifiers.find(m => m.id === 'videos');
+        return videos.selected === paid && videos.locked === !paid && Boolean(live('preview-mod-videos').locked) === !paid
+          && live('preview-mod-videos').y > live('preview-theme').y && live('preview-playlist-description').label === 'Read More'
+          && !model.playlist.unavailableSkippedCount && !live('preview-unavailable-count');
+      }, paid);
+      if (!valid) throw new Error('Preview videos, description or count mismatch');
+      if (!xr && paid) {
+        const click = async key => {
+          const point = await page.evaluate(key => {
+            const ml = window.__ml, it = [...ml.kit.items].find(i => i.alive && !i.removing && !i.hidden && i.key === key);
+            const r = ml.menu.hands.targetsOnScreen()[it.id];
+            return [(r.left + r.right) / 2, (r.top + r.bottom) / 2];
+          }, key);
+          await page.mouse.click(...point); await page.mouse.move(-10, -10); await page.waitForTimeout(500);
+        };
+        for (const expected of [false, true]) {
+          await click('preview-mod-videos');
+          if (await page.evaluate(() => window.__ml.previewV2Model().modifiers.find(m => m.id === 'videos').selected) !== expected) throw new Error('Use Videos toggle failed');
+        }
+        await click('preview-playlist-description');
+        const full = await page.evaluate(() => {
+          const it = [...window.__ml.kit.items].find(i => i.alive && !i.removing && !i.hidden && i.key === 'preview-description-copy-text');
+          return it && window.__mlShotText.get(it.canvas).join(' ').includes('give yourself time to recover.');
+        });
+        if (!full) throw new Error('Read More did not render the end of the description');
+        console.log('Pro video off/on and Read More passed');
+      }
     }
     // Green success auto-advances after1.6s: inspect its draw immediately,
     // without show()'s settling delay, in BOTH passes (also next-only Settings).

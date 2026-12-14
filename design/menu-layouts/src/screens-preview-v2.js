@@ -43,6 +43,7 @@ export function previewModifiers() {
   const o = pref.options ??= { obstaclesOff: false, oneHanded: false, seated: false };
   const m = pref.modifiers ??= { lane: 'off', obstacles: true, noBombs: false, oneHanded: null, seated: false, knees: false, mirror: false, speed: 1 };
   if (!['off', '90', '360'].includes(m.lane)) m.lane = 'off';
+  m.videos ??= true;
   m.noBombs = Boolean(m.noBombs);
   // Mirror and Playback Speed are modifiers (Derrick Dec 9 08:55), stored with the others per athlete.
   m.mirror = Boolean(m.mirror);
@@ -66,12 +67,12 @@ export const SPEEDS = [0.75, 1, 1.25];
 const speedLabel = v => `${v}×`;
 // Rows: [id, label, detail(m), on(m), toggle(m), laneOnly, reason(m)?]. Mirror reverses the layout and cannot combine
 // with One-handed (same rule as before in Workout options); Speed is a cycling row whose detail shows its value.
-// Derrick 13:34 lock ruling: the ACCESSIBILITY modifiers One-handed and Seated are FREE (never locked) and listed FIRST;
-// every other modifier is Pro-locked for guest/free and follows in its existing relative order.
+// Use Videos follows Use Theme. One-handed and Seated remain free accessibility options.
 export const FREE_MODIFIERS = new Set(['onehanded', 'seated']);
 /** What a guest/free athlete plays and sees for each locked Pro modifier (Obstacles is ON; the rest are off). */
-export const PRO_BASELINE = Object.freeze({ lane: 'off', obstacles: true, noBombs: false, knees: false, mirror: false, speed: 1 });
+export const PRO_BASELINE = Object.freeze({ videos: false, lane: 'off', obstacles: true, noBombs: false, knees: false, mirror: false, speed: 1 });
 const MODIFIERS = [
+  ['videos', 'Use Videos', () => 'Play music videos when available', m => m.videos, m => { m.videos = !m.videos; }],
   // Game (menu-integration preview-v2.js @ 00c8b6e5): cycles Left → Right → Off; the detail shows the chosen hand, else
   // "Choose Left, Right or both hands". Mirror ⟂ One-handed: turning it on is rejected while Mirror is on (no auto-clear).
   ['onehanded', 'One-handed', m => m.oneHanded ? `${m.oneHanded === 'left' ? 'Left' : 'Right'} hand` : m.mirror ? 'Turn Mirror off first' : 'Choose Left, Right or both hands',
@@ -170,7 +171,9 @@ function previewModel(p) {
       : { kind: 'scores', last: cell('LAST', p.last), best: cell('BEST', p.best) };
   return {
     playlist: { id: p.id, name: p.name, summary: `${modeInfo(mode)[1]} · ${p.total} · ${n} song${n === 1 ? '' : 's'}`,
-      creator: p.creator ?? p.owner ?? null, length: p.total, description: p.description ?? p.themeNote ?? null,
+      creator: p.creator ?? p.owner ?? null, length: p.total, description: p.id === 'search-1'
+        ? [p.description ?? p.themeNote, 'Start with a steady warmup, then follow the beat through faster combinations. Keep your movements relaxed as the tempo builds. Take a breather between songs, or adjust the difficulty of individual tracks before you start. Finish with a smooth cooldown and give yourself time to recover.'].filter(Boolean).join(' ')
+        : p.description ?? p.themeNote ?? null,
       // Completion is an explicit review-fixture fact, never inferred from a score.
       completed: signedIn() && p.completed === true, reportOptions,
       artwork: previewCover(p), saved: searchV2State.saved.has(p.id), shuffled: isShuffled(),

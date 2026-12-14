@@ -60,7 +60,7 @@ function ensureWorld(kit) {
   const VS = `attribute vec3 aPosition; attribute vec2 aUv0; uniform mat4 matrix_model; uniform mat4 matrix_viewProjection; varying vec2 vUv;
 void main(){ vUv = aUv0; gl_Position = matrix_viewProjection * matrix_model * vec4(aPosition, 1.0); }`;
   const FS = `uniform sampler2D uTex; uniform float uAlpha; uniform float uScroll; varying vec2 vUv;
-void main(){ vec4 t = texture2D(uTex, vec2(vUv.x, fract(1.0 - vUv.y + uScroll))); float a = t.a * uAlpha; gl_FragColor = vec4(t.rgb * a, a); }`;
+void main(){ vec4 t = texture2D(uTex, vec2(vUv.x, uScroll == 0.0 ? 1.0 - vUv.y : fract(1.0 - vUv.y + uScroll))); float a = t.a * uAlpha; gl_FragColor = vec4(t.rgb * a, a); }`;
   const mat = (canvas, repeat = true) => {
     const m = new pc.ShaderMaterial({ uniqueName: 'ml-standin', vertexGLSL: VS, fragmentGLSL: FS, attributes: { aPosition: pc.SEMANTIC_POSITION, aUv0: pc.SEMANTIC_TEXCOORD0 } });
     m.blendType = pc.BLEND_PREMULTIPLIED; m.depthTest = true; m.depthWrite = false; m.cull = pc.CULLFACE_NONE;
@@ -101,7 +101,7 @@ void main(){ vec4 t = texture2D(uTex, vec2(vUv.x, fract(1.0 - vUv.y + uScroll)))
   const signE = new pc.Entity('ml-sign'); root.addChild(signE);
   ctx.addRender(signE, ctx.quad, signMat, 16);
   signE.enabled = false;
-  run.world = { root, notes, kinds, trackMat, farZ: H.far, spawnZ: -1.2 - 15.2,
+  run.world = { root, notes, kinds, trackMat, highway: H, farZ: H.far, spawnZ: -1.2 - 15.2,
     sign: { e: signE, canvas: signCanvas, g: signCanvas.getContext('2d'), tex: signMat.getParameter('uTex').data, mat: signMat, rect: null, kind: null, theme: null, drawn: null, draws: 0 } };
   root.enabled = false;
   return run.world;
@@ -437,13 +437,16 @@ function buildBetween({ kit, nav }) {
 // Derrick 22:58: LARGE. Plates are 900 design units wide (the shared Playing presenter's score plate).
 const HUD_Z = -20;
 // Sign bottom stays above the horizon (y 470) so far notes (y 1.0-1.45 m, below eye height) never cover it.
-const HUD = { sign: { x: 800, y: 405, w: 900, h: 250 } }; // V6 sign art fills the height; ends above the hit-feedback band
+const HUD = { sign: { x: 800, y: 300, w: 900, h: 250 } }; // V6 sign art fills the height; ends above the hit-feedback band
 /** Camera depth at which design point (sx, sy) lands on world plane z (default HUD_Z). */
 const depthAtZ = (ctx, sx, sy, z = HUD_Z) => z / ctx.rayAt(sx, sy).z;
 // Hit feedback (Derrick 23:58): the shared Playing presenter places the word near the note lane's far end (z -14),
 // drawn after the notes. The host keeps its timing: FB.life is the pop/hold/fade lifetime.
 const FB = { life: 0.5 };
-const FB_SEQ = ['Perfect!', 'Great!', 'Good', 'Great!', 'Miss', 'Perfect!', 'Good', 'Great!'];
+function majoritySide(xs) {
+  const left = xs.filter(x => x < 0).length, right = xs.filter(x => x > 0).length;
+  return left > xs.length / 2 ? 'left' : right > xs.length / 2 ? 'right' : null;
+}
 /** Notes judged so far: one note crosses the hit line every 1.9 m of travel (stand-in highway, 3.2 m/s). */
 const hitCount = () => Math.max(0, Math.floor((run.t * 3.2 - 1.8) / 1.9) + 1);
 /** The current transition-sign cue from the mock schedule (6 s slots): lane changes (Pro VR modifier on)
@@ -473,7 +476,9 @@ const signTheme = () => ({ 'frutiger-aqua': 'aqua', 'winter-holidays': 'winter',
 const SIGN_PX = 512;
 /** Places the world sign on the HUD plane: design rect HUD.sign, art square = its height, centre on z HUD_Z. */
 function placeSign(kit) {
-  const s = run.world.sign, r = HUD.sign, ctx = kit.ctx, d = depthAtZ(ctx, r.x, r.y), size = r.h * ctx.pxAt(d);
+  // Grow upward in VR to preserve the lower rim's clearance above the notes.
+  const r = kit.metrics.id === 'vr' ? { x: 800, y: 245, h: 360 } : HUD.sign;
+  const s = run.world.sign, ctx = kit.ctx, d = depthAtZ(ctx, r.x, r.y), size = r.h * ctx.pxAt(d);
   s.e.setPosition(ctx.worldAt(r.x, r.y, d)); s.e.setRotation(ctx.cameraRotation); s.e.setLocalScale(size, size, 1);
   s.rect = { x: r.x, y: r.y, w: r.h, h: r.h, z: s.e.getPosition().z, size };
 }
@@ -493,15 +498,15 @@ function drawSign(force = false) {
 // tick() pushes the formatted facts through playingModel() and the presenter repaints only what changed.
 const FB_TONE = { Miss: 'muted', Good: 'text' };
 function playingModel() {
-  const p = run.playlist, s = p.songs[run.song], next = p.songs[run.song + 1], k = songProgress(), fb = run.fbView;
+  const p = run.playlist, s = p.songs[run.song], k = songProgress(), fb = run.fbView;
   return {
-    playlistId: p.id, songId: `${p.id}:${run.song}`, playlist: p.name, title: s.title, artist: s.artist ?? null,
-    position: `Song ${run.song + 1} of ${p.songs.length}`, time: `${fmt(s.sec * k)} / ${s.length}`,
-    next: next ? `Next: ${next.title}` : 'Last song', artwork: cover(s.cover), progress: k,
+    playlistId: p.id, songId: `${p.id}:${run.song}`, title: s.title, artist: s.artist ?? null,
+    mode: run.mode, playfield: run.playfield, time: `${fmt(s.sec * k)} / ${s.length}`,
+    artwork: cover(s.cover), videoFrame: run.videoFrame ?? null, progress: k,
     // Difficulty name (Easy … Expert+) beside the five dots (Derrick Dec 7 18:46).
     difficulty: { label: difficultyName(run.level), dots: [0, 1, 2, 3, 4].map(d => d < run.level) },
-    scoreLabel: 'SCORE', score: (run.shownScore ?? run.score).toLocaleString('en-US'), comboLabel: 'Combo', combo: `×${run.combo}`,
-    feedback: fb ? { label: fb.label, visible: fb.visible, tone: FB_TONE[fb.label] ?? 'highlight', opacity: fb.opacity, scale: fb.scale } : null,
+    scoreLabel: 'SCORE', score: (run.shownScore ?? run.score).toLocaleString('en-US'), comboLabel: 'Combo', combo: String(hitCount()), multiplier: `×${run.combo}`,
+    feedback: fb ? { label: fb.label, side: fb.side, visible: fb.visible, tone: FB_TONE[fb.label] ?? 'highlight', opacity: fb.opacity, scale: fb.scale } : null,
     // Resting glance 0.85 (critic r4 185): at 0.55 the plate went see-through over bright water and its text was unreadable.
     glance: { panelOpacity: run.glance ?? GLANCE_REST, pauseOpacity: run.glance ?? GLANCE_REST },
     pause: { label: 'Pause workout', enabled: true, disabled: false }, busy: false, disabled: false,
@@ -515,12 +520,15 @@ function buildPlayingV2(ctx) {
   // the seconds elapsed since its cue started.
   placeSign(kit); drawSign(true);
   run.hitN = hitCount(); run.fb = null; run.fbView = null; run.glance = null; run.shownScore = run.score; run.playingKey = null;
+  // Project the sample highway edges at the first note's approach plane.
+  const half = run.world.highway.half / kit.ctx.pxAt(-run.world.notes[0].z0);
+  run.playfield = { left: 800 - half, right: 800 + half };
   const screen = mountScreen(ctx, createPlayingScreen, { model: playingModel(), actions: { pause: () => pause(nav) } });
   const find = key => screen.parts.find(it => it.key === key);
   run.playingScreen = screen;
   // Note fading behind HUD panels (hudRects) and glance read the presenter's live parts.
   run.feedbackPart = find('hud-feedback');
-  run.glanceParts = [find('hud-panel'), find('hud-pause')].filter(Boolean);
+  run.glanceParts = [find('hud-panel'), find('hud-song-panel'), find('hud-pause')].filter(Boolean);
   run.redraw = run.redrawScore = null;
   return screen.parts;
 }
@@ -792,7 +800,12 @@ export const gameplay = {
         if (run.scoreT <= 0) { run.shownScore = run.score; run.scoreT = 0.25; }
         drawSign();
         const n = hitCount();
-        if (n !== run.hitN) { run.hitN = n; run.fb = { label: FB_SEQ[(n - 1 + FB_SEQ.length) % FB_SEQ.length], age: 0 }; }
+        if (n !== run.hitN) {
+          run.hitN = n;
+          const notes = run.world.notes, note = notes[(n - 1) % notes.length];
+          // The autoplay sample lands each note on time; no scripted judgment rotation.
+          run.fb = note ? { label: 'Great', side: majoritySide([note.x]), age: 0 } : null;
+        }
       }
       // glance: the panel is semi-transparent until a pointer is over it
       const over = (run.glanceParts ?? []).some((it) => it.target?.hover);
@@ -803,8 +816,8 @@ export const gameplay = {
     if (V2 && nav.current === 'play') {
       tickFeedback(dt);
       // Push a new Playing snapshot only when a displayed fact changed (the presenter re-measures on every update).
-      const model = playingModel(), key = JSON.stringify({ ...model, artwork: run.song });
-      if (key !== run.playingKey) { run.playingKey = key; run.playingScreen?.update(model); }
+      const model = playingModel(), key = JSON.stringify({ ...model, artwork: run.song, videoFrame: Boolean(model.videoFrame) });
+      if (model.videoFrame || key !== run.playingKey) { run.playingKey = key; run.playingScreen?.update(model); }
     }
     // between songs: the countdown runs unless paused, then the next song starts
     if (nav.current === 'between' && run.between?.phase) tickBetweenV2(nav, dt);
@@ -837,13 +850,13 @@ window.__mlBetween = (opts = {}) => {
  */
 function tickFeedback(dt) {
   const hold = run.feedbackHold;
-  if (hold) run.fb = { label: hold, age: 0.2 };
+  if (['Great', 'Good', 'Almost', 'Miss'].includes(hold)) run.fb = { label: hold, side: majoritySide(run.feedbackNotes ?? []), age: 0.2 };
   else if (run.fb) run.fb.age += dt;
   const fb = run.fb, on = Boolean(fb) && fb.age < FB.life;
   if (!on) { run.fb = null; run.fbView = run.fbView && { ...run.fbView, visible: false, opacity: 0 }; return; }
   const k = Math.min(1, fb.age / 0.12), c = 1.70158;
   const pop = 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2);   // ease-out-back
-  run.fbView = { label: fb.label, visible: true, scale: 0.6 + 0.4 * pop,
+  run.fbView = { label: fb.label, side: fb.side, visible: Boolean(fb.side), scale: 0.6 + 0.4 * pop,
     opacity: fb.age < 0.3 ? 1 : Math.max(0, 1 - (fb.age - 0.3) / (FB.life - 0.3)) };
 }
 function finishDemo({ nav }) {
