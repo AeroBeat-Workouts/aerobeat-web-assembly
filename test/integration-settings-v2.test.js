@@ -133,7 +133,9 @@ test('public Data download/review capability and unknown/disabled controls remai
   assert.equal(missing.find('account-delete-confirm').disabled, true); assert.equal(missing.find('account-delete-cancel').disabled, true); missing.cleanup();
 });
 
-test('Settings camera intent remains separate from recalibration; public camera model and native input remain exact', () => {
+test('Settings camera intent remains separate from recalibration; public camera model and native input remain exact', t => {
+  let now = 1000;
+  t.mock.method(performance, 'now', () => now);
   const settings = fixture(renderSettingsV2, { groups: [...groups, CAMERA_MENU_CONTROLS_SETTING] });
   settings.select('settings-camera-menu-controls'); settings.select('settings-input');
   assert.deepEqual(settings.calls.map(c => c.slice(0, 2)), [['select', 'camera-menu-controls'], ['select', 'input']]); settings.cleanup();
@@ -142,6 +144,14 @@ test('Settings camera intent remains separate from recalibration; public camera 
   assert.ok(f.find('camera-menu-controls-panel')); assert.equal(f.find('camera-menu-controls-v2-panel'), undefined);
   for (const option of model.options) {
     const row = f.find('camera-menu-controls-' + option.id), input = { type: 'native-test', id: option.id };
+    for (let step = 0; row.disabled && step < model.options.length; step++) {
+      f.select('camera-menu-controls-down');
+      for (let frame = 0; frame < 60; frame++) {
+        now += 1000 / 60;
+        for (const tick of f.listeners) tick(1 / 60);
+      }
+    }
+    assert.ok(!row.disabled && !row.target.disabled, `${option.id} reachable after scrolling`);
     row.target.onSelect({}, input); assert.equal(f.calls.length, model.options.indexOf(option));
     f.select(row.name, input); assert.deepEqual(f.calls.at(-1), ['setCameraControls', option.id, row, input]);
     assert.equal(controls.value, 'two-hand-hold', 'no optimistic persistence');
@@ -158,7 +168,8 @@ test('public geometry and target minima follow the real profile in phone/XR and 
   for (const palette of ['light', 'dark']) for (const options of [{}, { narrow: true }, { narrow: true, xr: true }]) {
     setPalette(palette);
     for (const [render, view, name] of [[renderSettingsV2, { groups }, 'v2-settings'], [renderOptionsV2, { paid: true, difficulty: 'auto', obstaclesOff: false }, 'v2-settings'], [renderInfoAboutV2, { notices: [] }, 'info-panel'], [renderCameraMenuControlsV2, createCameraMenuControls({ storage: null }).model(), 'camera-menu-controls-panel']]) {
-      const f = fixture(render, view, options), panel = f.find(name), c = f.kit.layout.centre;
+      const f = fixture(render, view, options), panel = f.find(name);
+      const c = name === 'v2-settings' ? f.kit.layout.homeCentre : f.kit.layout.centre;
       assert.deepEqual([panel.x, panel.y, panel.w, panel.h], [c.x, c.y, c.w, c.h]);
       const back = f.find('v2-nav-back'); assert.ok(back.y - back.h / 2 > c.bottom);
       for (const p of f.kit.items) if (p.target && !p.hidden) assert.ok(p.w >= f.kit.metrics.TARGET_MIN && p.h >= f.kit.metrics.TARGET_MIN, p.name);

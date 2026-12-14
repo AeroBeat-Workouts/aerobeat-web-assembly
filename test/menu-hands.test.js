@@ -251,6 +251,56 @@ for (const mode of ['one-hand-hold', 'point-swipe']) {
   });
 }
 
+for (const primary of ['left', 'right']) {
+  test(`only a fresh opposite wrist confirms a filled ${primary} target`, t => {
+    const f = fixture(t), point = { x: 100, y: 90 }, confirm = { x: 600, y: 500 };
+    let visible = false;
+    f.hands.setWristConfirm((side, other) => {
+      visible = !!side;
+      if (visible) assert.equal(side, primary);
+      return other?.x === confirm.x;
+    });
+    f.hands.setWebcamControlMode(`wrist-confirm-${primary}`);
+    const sample = (ms, a, b) => {
+      f.hands.setWrists(primary === 'left' ? [a, b] : [b, a], ms); f.frame(ms);
+    };
+    sample(0, confirm, point); sample(600, confirm, point); assert.equal(visible, false);
+    sample(700, point, confirm); f.frame(1500); assert.equal(visible, false);
+    sample(1600, point, confirm); assert.equal(visible, true); assert.equal(f.count(), 0);
+    sample(1700, point, null); assert.equal(visible, false);
+    sample(1800, point, point); sample(1900, point, confirm); assert.equal(f.count(), 0);
+    sample(2400, point, point); assert.equal(visible, true);
+    sample(2500, point, confirm); assert.equal(visible, false);
+    sample(3300, point, point); sample(3400, point, confirm);
+    assert.deepEqual(f.inputs, ['dwell']);
+  });
+}
+
+for (const [reason, interrupt] of Object.entries({
+  mode: h => h.setWebcamControlMode('two-hand-hold'),
+  disable: h => h.setEnabled(false),
+  target: h => { h.targets[0].disabled = true; },
+  ray: h => h.setRay({ x: 100, y: 90, pressed: false }),
+  detach: h => h.setWristConfirm(null),
+  destroy: h => h.destroy(),
+})) {
+  test(`filled wrist confirmation clears immediately on ${reason}`, t => {
+    const f = fixture(t);
+    let visible = false;
+    f.hands.setWristConfirm(side => { visible = !!side; return false; });
+    f.hands.setWebcamControlMode('wrist-confirm-left');
+    for (const ms of [0, 260, HOLD_MS]) {
+      f.hands.setWrists([{ x: 100, y: 90 }, { x: 400, y: 400 }], ms);
+      f.frame(ms);
+    }
+    assert.equal(visible, true);
+    interrupt(f.hands);
+    assert.equal(visible, false);
+    assert.equal(f.arms.at(-1), 0);
+    assert.deepEqual(f.inputs, []);
+  });
+}
+
 for (const mode of WEBCAM_CONTROL_MODES) {
   test(`mouse/touch and VR retain original rules with webcam setting ${mode}`, (t) => {
     const f = fixture(t); f.hands.setWebcamControlMode(mode);

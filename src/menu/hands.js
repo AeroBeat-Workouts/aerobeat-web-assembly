@@ -34,7 +34,7 @@
 
 export const HOLD_MS = 520;
 export const ONE_HAND_HOLD_MS = 780;
-export const WEBCAM_CONTROL_MODES = Object.freeze(['two-hand-hold', 'point-swipe', 'one-hand-hold']);
+export const WEBCAM_CONTROL_MODES = Object.freeze(['two-hand-hold', 'point-swipe', 'one-hand-hold', 'wrist-confirm-left', 'wrist-confirm-right']);
 // Swipe thresholds use CSS canvas height (600 px fallback). Acquire a target first;
 // only a continuous rapid downward stroke on that same target can confirm it.
 export const SWIPE_POINT_MS = 120;
@@ -179,6 +179,15 @@ export function createHands(pc, app, cameraEntity, { project } = {}) {
     }
     state.wrists = [left, right];
 
+    if (state.tracked && state.webcamControlMode.startsWith('wrist-confirm-')) {
+      const hand = state.webcamControlMode === 'wrist-confirm-left' ? 0 : 1;
+      const target = best(overlapped(state.wrists[hand], rects));
+      state.hover = hand === 0 ? [target, null] : [null, target];
+      for (const t of targets) setHover(t, t === target);
+      updateConfirm(hand, target);
+      emit();
+      return;
+    }
     const leftHits = overlapped(left, rects);
     const rightHits = overlapped(right, rects);
     state.hover = [best(leftHits), best(rightHits)];
@@ -218,6 +227,30 @@ export function createHands(pc, app, cameraEntity, { project } = {}) {
     state.consumed = null;
     state.activeHand = null;
     state.gesture = null;
+  }
+
+  let wristConfirm = null;
+  function updateConfirm(hand, target) {
+    const other = state.wrists[1 - hand];
+    if (target !== state.consumed) state.consumed = null;
+    if (!target || !other || state.consumed || !wristConfirm) { cancelArming(); return; }
+    const now = state.trackedTimestampMs;
+    if (state.arming?.target !== target || now < state.arming.startedAt) {
+      cancelArming();
+      state.arming = { target, startedAt: now };
+    }
+    const arm = state.arming;
+    if (now <= arm.lastSample) return;
+    arm.lastSample = now;
+    const progress = Math.min(1, (now - arm.startedAt) / HOLD_MS);
+    target.onArm?.(progress);
+    if (progress < 1 || state.arming !== arm) return;
+    // A wrist resting in the corner before the pill appears is not a press.
+    const inside = wristConfirm(hand === 0 ? 'left' : 'right', other);
+    if (inside !== true || arm.inside !== false) { arm.inside = inside; return; }
+    state.consumed = target;
+    cancelArming();
+    target.onSelect?.('dwell');
   }
 
   function updateEitherWrist(now) {
@@ -294,8 +327,10 @@ export function createHands(pc, app, cameraEntity, { project } = {}) {
 
   function cancelArming() {
     if (!state.arming) return;
-    state.arming.target.onArm?.(0);
+    const arm = state.arming;
     state.arming = null;
+    if (arm.lastSample !== undefined) wristConfirm?.(null, null);
+    arm.target.onArm?.(0);
   }
 
   function emit() {
@@ -353,7 +388,12 @@ export function createHands(pc, app, cameraEntity, { project } = {}) {
     },
     /** Subscribe to state each frame: { wrists, hover, arming, rects }. Use it to draw wrist markers. */
     onState(fn) { listeners.add(fn); return () => listeners.delete(fn); },
-    setEnabled(value) { state.enabled = value; },
+    setEnabled(value) { state.enabled = value; if (!value && state.arming?.lastSample !== undefined) cancelArming(); },
+    /** Host maps the secondary CSS point to the display-only Confirm region. */
+    setWristConfirm(handler) {
+      if (state.arming?.lastSample !== undefined) cancelArming();
+      wristConfirm = handler;
+    },
     /** Drive the simulated wrists programmatically (used by the capture script). */
     setPointer(x, y) { state.pointer = x === null ? null : { x, y }; },
     /**
@@ -378,7 +418,7 @@ export function createHands(pc, app, cameraEntity, { project } = {}) {
     /**
      * Webcam only; invalid/missing values restore the default. Returns the effective mode.
      * Changing modes resets active webcam selection only; mouse/ray holds and latches are unchanged.
-     * @param {'two-hand-hold'|'point-swipe'|'one-hand-hold'} [mode]
+     * @param {'two-hand-hold'|'point-swipe'|'one-hand-hold'|'wrist-confirm-left'|'wrist-confirm-right'} [mode]
      */
     setWebcamControlMode(mode) {
       const next = WEBCAM_CONTROL_MODES.includes(mode) ? mode : 'two-hand-hold';
@@ -398,6 +438,7 @@ export function createHands(pc, app, cameraEntity, { project } = {}) {
     setRay(ray, freshPress = false) {
       // Polls cannot distinguish reacquisition from a physical press. Only the
       // existing native selectstart event may dispatch, including sub-frame taps.
+      if (ray && state.arming?.lastSample !== undefined) cancelArming();
       const pressed = Boolean(ray?.pressed), edge = pressed && freshPress;
       state.ray = ray ? { x: ray.x, y: ray.y, pressed } : null;
       if (edge && state.enabled) update(true);
@@ -411,6 +452,8 @@ export function createHands(pc, app, cameraEntity, { project } = {}) {
     get tracking() { return Boolean(state.tracked); },
     /** Removes every listener this module added (canvas events, the app update, state subscribers). */
     destroy() {
+      if (state.arming?.lastSample !== undefined) cancelArming();
+      wristConfirm = null;
       canvas.removeEventListener('pointermove', onMove);
       canvas.removeEventListener('pointerleave', onLeave);
       canvas.removeEventListener('click', onClick);

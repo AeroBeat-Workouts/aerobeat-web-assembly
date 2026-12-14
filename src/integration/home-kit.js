@@ -1,6 +1,6 @@
 // @ts-check
 // One public supplier for the actually migrated menu routes.
-import { createKit, bindMenuTheme, attachMenuFraming, getScrollRegions, mountScrollInput } from '@aerobeat/web-ui/menu-kit';
+import { createKit, createWristConfirm, bindMenuTheme, attachMenuFraming, getScrollRegions, mountScrollInput } from '@aerobeat/web-ui/menu-kit';
 import { ONBOARDING_V2_ROUTES } from './onboarding-v2.js';
 import * as primitives from '@aerobeat/theme-frutiger-aqua/primitives';
 
@@ -25,11 +25,14 @@ export function attachSharedMenuFraming(menu, host, isMenuVisible, refresh) {
     part.root.setLocalScale(part.px, part.px, part.px);
   };
   function framePause() {
-    const parts = !menu.xr.active && host.active && host.route === 'paused' ? host.screen.parts : [];
+    // Keep disabled roots for flat restoration; XR owns placement until exit.
+    if (menu.xr.active) return;
+    const parts = host.active && host.route === 'paused' ? host.screen.parts : [];
     const current = new Set(parts);
-    // XR's kit update has already installed its native panel planes. Do not
-    // overwrite those with a flat restoration on the first headset frame.
-    for (const part of placed) if (!current.has(part) && !menu.xr.active) restore(part);
+    if (parts.length && confirmKit === host.kit && confirm) {
+      for (const part of confirmKit.items) if (part.name === 'wrist-confirm' && !part.removing) current.add(part);
+    }
+    for (const part of placed) if (!current.has(part)) restore(part);
     placed = current;
     if (!parts.length) return;
     // The renderer changes this SAME camera for Flow/Boxing, including its FOV.
@@ -40,7 +43,7 @@ export function attachSharedMenuFraming(menu, host, isMenuVisible, refresh) {
     const scale = pxPerDepth / ctx.pxAt(1), rotation = camera.getRotation(), eye = camera.getPosition();
     inverse ??= ctx.cameraRotation.clone(); local ??= new pc.Vec3();
     inverse.copy(ctx.cameraRotation).invert();
-    for (const part of parts) {
+    for (const part of current) {
       inverse.transformVector(local.sub2(part.base, ctx.cameraPosition), local);
       local.x *= scale; local.y *= scale;
       rotation.transformVector(local, local).add(eye);
@@ -56,6 +59,34 @@ export function attachSharedMenuFraming(menu, host, isMenuVisible, refresh) {
     !(host.route === 'preview' && host.screen?.snapshot?.()?.modal);
   menu.xr?.setScrollRegions?.(() => canScroll() ? getScrollRegions(menu) : []);
   const canvas = menu.app.graphicsDevice?.canvas;
+  let confirm, confirmKit;
+  function clearConfirm() {
+    confirm?.remove();
+    confirm = confirmKit = null;
+  }
+  menu.hands?.setWristConfirm?.((primary, other) => {
+    if (confirmKit !== host.kit) clearConfirm();
+    if (!primary || !other || !host.active || !host.kit || menu.xr.active || menu.moving ||
+        menu.hidden || menu.destroyed || (!isMenuVisible() && host.route !== 'paused')) {
+      clearConfirm(); return null;
+    }
+    // Native wrists already use canvas-local CSS pixels. Pause uses its own fitted camera.
+    const { width, height } = canvas.getBoundingClientRect();
+    if (!width || !height) { clearConfirm(); return null; }
+    const layout = host.kit.layout;
+    const scale = Math.max(layout.width / width, layout.height / height);
+    const project = (x, y) => host.route === 'paused'
+      ? { x: layout.width / 2 + (x - width / 2) * scale, y: layout.height / 2 + (y - height / 2) * scale, depth: 1 }
+      : menu.designProject(camera.camera.screenToWorld(x, y, 1));
+    const a = project(0, 0), b = project(width, height), p = project(other.x, other.y);
+    if (!(a.depth > 0 && b.depth > 0 && p.depth > 0)) { clearConfirm(); return null; }
+    confirmKit = host.kit;
+    confirm ??= createWristConfirm(confirmKit);
+    const region = confirm.update({ primary, filled: true, bounds: {
+      left: Math.max(0, a.x), top: Math.max(0, a.y), right: Math.min(layout.width, b.x), bottom: Math.min(layout.height, b.y),
+    } });
+    return region && p.x >= region.left && p.x <= region.right && p.y >= region.top && p.y <= region.bottom;
+  });
   const unmount = canvas?.ownerDocument && mountScrollInput(menu, {
     canvas,
     enabled: () => !menu.xr.active && canScroll(),
@@ -69,10 +100,12 @@ export function attachSharedMenuFraming(menu, host, isMenuVisible, refresh) {
     },
   });
   return Object.assign(() => {
+    menu.hands?.setWristConfirm?.(null);
+    clearConfirm();
     unmount?.();
     menu.xr?.setScrollRegions?.(null);
     menu.app.off('postupdate', framePause);
-    for (const part of placed) restore(part);
+    if (!menu.xr.active) for (const part of placed) restore(part);
     placed.clear(); offMenu();
   }, { tick: offMenu.tick, reset: offMenu.reset });
 }

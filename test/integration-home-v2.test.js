@@ -18,7 +18,7 @@ function fixture(t, {narrow=false,xr=false}={}) {
   const menu={xr:{active:xr},hands:{targets:[]},context:{worldAt:(x,y)=>vector(x,y)},app:{on(e,f){updates.add(f);},off(e,f){updates.delete(f);}},
     addTarget(name,root,handlers){const target={name,...handlers};this.hands.targets.push(target);return target;}};
   const kit={menu,items,metrics:menuMetrics(menu),layout:menuLayout(menu),add(spec){
-    const p={...spec,id:`${spec.name}#${serial++}`,alive:true,show:1,want:1,mats:[],base:vector(spec.x,spec.y),root:{setPosition(){},setLocalScale(){}},inner:{setLocalEulerAngles(){}},redraw(){},set(patch){Object.assign(this,patch);}};
+    const p={...spec,id:`${spec.name}#${serial++}`,alive:true,show:1,want:1,mats:[],plate:{setLocalScale(){}},base:vector(spec.x,spec.y),root:{setPosition(){},setLocalScale(){}},inner:{setLocalEulerAngles(){}},redraw(){},set(patch){Object.assign(this,patch);}};
     if(spec.onSelect)p.target=menu.addTarget(p.id,p.root,{onSelect:spec.onSelect});items.add(p);return p;
   },remove(p){p.alive=false;items.delete(p);},reveal(){},onDispose(){}};
   const view={signedIn:false,daily:{id:'actual-daily',name:'Actual daily'},cards:Array.from({length:7},(_,i)=>({id:`actual-${i}`,name:`Actual ${i}`})),library:[{id:'actual-archive-playlist',name:'Actual archive playlist'}],friendsCard:{lines:['Friends is off']}};
@@ -74,37 +74,44 @@ test('all playlist sources use current records and preserve native arguments; lo
   stale.onSelect(stale,input);assert.equal(f.calls.length,count,'removed record cannot route');
   f.screen.remove();stale.onSelect(stale,input);assert.equal(f.calls.length,count,'removed screen cannot route');
 });
-test('public Hero opens daily and focused recommendations without a tier lock or automatic navigation',t=>{
+test('public cards open daily and recommendations without a tier lock or hover navigation',t=>{
   let now=1000;
   t.mock.method(performance,'now',()=>now);
-  const f=fixture(t),hero=f.find('v2-hero'),input={source:'xr'};
+  const f=fixture(t,{xr:true}),daily=f.find('v2-card-0-0'),input={source:'xr'};
   const ids=f.screen.parts.map(p=>p.id);
-  assert.equal(hero.playlist.id,f.view.daily.id);
-  hero.target.onSelect(hero,input);
-  assert.deepEqual(f.calls,[['selectPlaylist',f.view.daily,hero,input]]);
+  assert.equal(daily.playlist.id,f.view.daily.id);
+  daily.target.onSelect(daily,input);
+  assert.deepEqual(f.calls,[['selectPlaylist',f.view.daily,daily,input]]);
   for(const paid of [false,true]){
     f.screen.update({...f.view,paid});
     assert.deepEqual(f.screen.parts.map(p=>p.id),ids);
     const card=f.find(`v2-card-1-${Number(paid)}`),count=f.calls.length;
+    const settle=()=>{
+      for(let frame=0;frame<60;frame++){
+        now+=1000/60;
+        for(const update of f.updates) update(1/60);
+      }
+    };
+    const next=f.find('v2-carousel-next');
+    next.target.onSelect(next,input);
+    settle();
     assert.ok(!card.target.disabled);
+    card.target.live=card.target.hover=true;
+    settle();
+    assert.equal(f.calls.length,count,'hover alone does not open Preview');
+    assert.equal(card.playlist.id,f.view.cards[Number(paid)].id);
     card.target.onSelect(card,input);
-    for(let frame=0;frame<60;frame++){
-      now+=1000/60;
-      for(const update of f.updates) update();
-    }
-    assert.equal(f.calls.length,count,'thumbnail focus alone does not open Preview');
-    assert.equal(hero.playlist.id,f.view.cards[Number(paid)].id);
-    hero.target.onSelect(hero,input);
-    assert.deepEqual(f.calls.at(-1),['selectPlaylist',f.view.cards[Number(paid)],hero,input]);
+    card.target.hover=false;
+    assert.deepEqual(f.calls.at(-1),['selectPlaylist',f.view.cards[Number(paid)],card,input]);
   }
 });
 test('public Home retires only its own parts and remounts with fresh targets',t=>{
-  const f=fixture(t),parts=[...f.screen.parts],hero=f.find('v2-hero');
+  const f=fixture(t),parts=[...f.screen.parts],daily=f.find('v2-card-0-0');
   const other=f.kit.add({name:'unrelated'});
   f.screen.reveal({delay:0,stagger:0});
   f.screen.remove();f.screen.remove();
   f.screen.update({...f.view,paid:true});
-  hero.target.onSelect(hero,{source:'xr'});
+  daily.target.onSelect(daily,{source:'xr'});
   assert.deepEqual(f.calls,[]);
   assert.ok(other.alive && parts.every(p=>!p.alive && !f.kit.items.has(p)));
   const next=renderHomeV2(f.kit,f.view,f.actions);

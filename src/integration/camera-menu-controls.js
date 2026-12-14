@@ -6,7 +6,9 @@ export const CAMERA_MENU_CONTROLS_SETTING = Object.freeze({ id: 'camera-menu-con
 export const CAMERA_MENU_CONTROL_OPTIONS = Object.freeze([
   Object.freeze({ id: 'two-hand-hold', label: 'Two-Hand Hold', description: 'Hold both hands on a target to select.', enabled: true }),
   Object.freeze({ id: 'point-swipe', label: 'Point & Swipe', description: 'Point with either hand, then swipe down to select.', enabled: true }),
-  Object.freeze({ id: 'one-hand-hold', label: 'One-Hand Hold', description: 'Hold one hand a little longer to select.', enabled: true })
+  Object.freeze({ id: 'one-hand-hold', label: 'One-Hand Hold', description: 'Hold one hand a little longer to select.', enabled: true }),
+  Object.freeze({ id: 'wrist-confirm-left', label: 'Wrist + Confirm (Left)', description: 'Hold your left wrist on a target, then move your right wrist to Confirm.', enabled: true }),
+  Object.freeze({ id: 'wrist-confirm-right', label: 'Wrist + Confirm (Right)', description: 'Hold your right wrist on a target, then move your left wrist to Confirm.', enabled: true })
 ]);
 
 /** @param {unknown} value */

@@ -696,7 +696,8 @@ test('post-native-setup Home → preview → Options never starts; only explicit
   // hook suite. Camera permission/decoded video cannot establish calibration.
   assert.equal(c.calibrationProfile.inputMode(), 'webcam');
   assert.equal(c.camera.video.readyState, 0);
-  assert.equal(c.round5Host.route, 'home'); part('v2-hero').onSelect();
+  assert.equal(c.round5Host.route, 'home');
+  const daily = part('v2-card-0-0'); daily.onSelect(daily);
   assert.equal(c.round5Host.route, 'preview');
   calls.findLast(row => row[0] === 'preview-v2-render')[2].options();
   assert.equal(c.round5Host.route, 'options'); part('opt-difficulty-1').onSelect(part('opt-difficulty-1'));

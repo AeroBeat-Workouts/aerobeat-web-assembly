@@ -126,6 +126,15 @@ test('native hosted default Flow/Boxing poses and live viewport resize retain Pa
   offFrame();
 });
 
+test('disposing flat framing inside XR leaves native poses intact', t => {
+  const s = fixture(t, 1600, 1000);
+  s.camera.setPosition(.3, 2.5, .2); s.tick();
+  s.menu.xr.active = true; s.tick();
+  const native = s.screen.parts.map(p => p.root.getWorldTransform().clone());
+  s.off();
+  s.screen.parts.forEach((p, i) => assert.ok(p.root.getWorldTransform().equals(native[i])));
+});
+
 test('XR and other routes keep public placement; teardown relinquishes roots/listeners', t => {
   const s = fixture(t, 1600, 1000), part = s.screen.parts[0];
   s.camera.setPosition(.3, 2.5, .2); s.camera.setEulerAngles(-20, 15, 4); s.tick();
