@@ -563,7 +563,7 @@ test('Home uses real daily/archive identity, service order and only returned mem
   assert.equal(content.recommended[0].themeId, 'aqua');
   assert.deepEqual(content.recommended[0].maps.map(map => [map.id, map.songName, map.cover]), [['b2', 'Service title', 'https://cdn.beatsaver.com/b2.jpg'], ['upload:real-upload', 'Private', null]]);
   assert.equal(content.recommended[1].removed.replacement.id, 'older'); assert.deepEqual(content.recommended[1].maps, []);
-  assert.deepEqual(calls.map(call => new URL(call.url).pathname), ['/v1/playlists/daily', '/v1/playlists', '/maps/ids/13760,2144,8553,fb', '/maps/ids/b2', '/maps/ids/b1']);
+  assert.deepEqual(calls.map(call => new URL(call.url).pathname), ['/v1/playlists/daily', '/v1/playlists', '/maps/ids/13760,2144,8553,fb', '/maps/ids/b2,b1']);
   assert.ok(calls.every(call => call.auth === null));
 });
 
@@ -580,6 +580,29 @@ for (const archive of [{ status: 403 }, () => { throw new TypeError('archive off
   const { impl } = fakeFetch({ '/v1/playlists/daily': { status: 200, body: daily }, '/v1/playlists': archive });
   const content = await loadMenuContentFromApi({ api: createApiClient({ fetch: impl }), fetch: impl });
   assert.equal(content.playlistOfTheDay.id, daily.id); assert.deepEqual(content.recommended, []);
+});
+
+test('Home groups eleven archive cards into three sequential lookups and isolates missing artwork', async () => {
+  const ids = Array.from({ length: 44 }, (_, i) => (256 + i).toString(16));
+  const playlists = Array.from({ length: 11 }, (_, i) => ({ id: `day-${i}`, title: `Day ${i}`,
+    songs: ids.slice(i * 4, i * 4 + 4).map(mapId => ({ provider: 'beatsaver', mapId })) }));
+  playlists[10].songs.push(playlists[0].songs[0]);
+  const { impl } = fakeFetch({ '/v1/playlists/daily': { status: 404 }, '/v1/playlists': { status: 200, body: { playlists } } });
+  const batches = []; let active = 0, peak = 0;
+  const content = await loadMenuContentFromApi({ api: createApiClient({ fetch: impl }), fetch: async (url, init) => {
+    peak = Math.max(peak, ++active);
+    const batch = new URL(url).pathname.split('/').at(-1).split(','); batches.push(batch);
+    try {
+      if (batch[0] === ids[20]) return new Response(null, { status: 404 });
+      return await impl(url, init);
+    } finally { active--; }
+  } });
+  assert.equal(peak, 1);
+  assert.deepEqual(batches, [ids.slice(0, 20), ids.slice(20, 40), ids.slice(40)]);
+  assert.deepEqual(content.recommended.map(p => p.maps.map(m => m.id)), playlists.map(p => p.songs.map(s => s.mapId)));
+  assert.equal(content.recommended[5].maps[0].cover, null);
+  assert.equal(content.recommended[10].maps[0].cover, `https://cdn.beatsaver.com/${ids[40]}.jpg`);
+  assert.equal(content.recommended[10].maps[4].cover, `https://cdn.beatsaver.com/${ids[0]}.jpg`);
 });
 
 test('Home retries throttled archive metadata without sending athlete credentials', async () => {

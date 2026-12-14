@@ -168,18 +168,21 @@ export function toMenuPlaylist(playlist, beatsaverMaps = new Map()) {
 }
 
 /**
- * BeatSaver details (names, covers) for the BeatSaver songs of an API playlist, by lower-case id.
- * A BeatSaver failure only loses the covers.
- * @param {Record<string, unknown>} playlist @param {typeof fetch} fetchImpl @returns {Promise<Map<string, CatalogMap>>}
+ * Share artwork lookups across playlists instead of bursting one request per archive card.
+ * @param {Record<string, unknown>[]} playlists @param {typeof fetch} fetchImpl @returns {Promise<Map<string, CatalogMap>>}
  */
-async function beatsaverDetails(playlist, fetchImpl) {
-  const ids = (Array.isArray(playlist.songs) ? playlist.songs.map(obj) : []).filter((s) => s.provider === "beatsaver" && typeof s.mapId === "string").map((s) => String(s.mapId));
-  if (!ids.length) return new Map();
-  try {
-    // Bound the whole retry sequence: optional artwork must not stall Home indefinitely.
-    const resolved = await resolveCatalogEntry({ kind: "authored", id: "api", name: "", owner: "", maps: ids }, fetchImpl, AbortSignal.timeout(8000));
-    return new Map(resolved.maps.map((m) => [m.id.toLowerCase(), m]));
-  } catch { return new Map(); }
+async function beatsaverDetails(playlists, fetchImpl) {
+  const ids = [...new Set(playlists.flatMap((p) => !playlistRemoval(p) && Array.isArray(p.songs) ? p.songs.map(obj) : [])
+    .filter((s) => s.provider === "beatsaver" && typeof s.mapId === "string").map((s) => String(s.mapId).toLowerCase()))];
+  const details = new Map();
+  const signal = AbortSignal.timeout(8000);
+  for (let i = 0; i < ids.length && !signal.aborted; i += 20) {
+    try {
+      const resolved = await resolveCatalogEntry({ kind: "authored", id: "api", name: "", owner: "", maps: ids.slice(i, i + 20) }, fetchImpl, signal);
+      for (const map of resolved.maps) details.set(map.id.toLowerCase(), map);
+    } catch { /* Missing artwork must not discard service songs or other batches. */ }
+  }
+  return details;
 }
 
 /**
@@ -220,15 +223,15 @@ export async function loadMenuContentFromApi({ api, fetch: fetchImpl = globalThi
     fetchApiPlaylist(api, reviewId),
     api.getJson("/v1/playlists").catch(() => null)
   ]);
-  const hydrate = async (/** @type {Record<string, unknown>} */ playlist) => toMenuPlaylist(playlist,
-    playlistRemoval(playlist) ? new Map() : await beatsaverDetails(playlist, fetchImpl));
-  const apiPlaylist = fromApi.playlist ? await hydrate(fromApi.playlist) : null;
+  const apiPlaylist = fromApi.playlist ? toMenuPlaylist(fromApi.playlist, await beatsaverDetails([fromApi.playlist], fetchImpl)) : null;
   const usable = apiPlaylist && (apiPlaylist.maps.length > 0 || apiPlaylist.removed) ? apiPlaylist : null;
   if (fromApi.note) onNote(fromApi.note);
   else if (!usable) onNote(`${reviewId ? "Review" : "Daily"} playlist unavailable: no playable songs`);
   // Preserve service order, including genuine removal cards, but never repeat the daily.
   const rows = archive?.status === 200 && Array.isArray(archive.body?.playlists) ? archive.body.playlists.map(obj) : [];
-  const recommended = (await Promise.all(rows.filter((p) => p.id !== apiPlaylist?.id).map(hydrate)))
+  const archived = rows.filter((p) => p.id !== apiPlaylist?.id);
+  const details = await beatsaverDetails(archived, fetchImpl);
+  const recommended = archived.map((p) => toMenuPlaylist(p, details))
     .filter((p) => p.maps.length > 0 || p.removed);
   const playlistOfTheDay = usable ?? { id: "", name: "Daily playlist unavailable", owner: "AeroBeat", source: "empty", cover: null, maps: [] };
   const removedReview = apiPlaylist?.removed ? /** @type {NonNullable<MenuContent["removedReview"]>} */ (apiPlaylist) : null;
