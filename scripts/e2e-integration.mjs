@@ -2445,7 +2445,7 @@ async function round5FirstVertical(J) {
         // Exercise Settings → Recalibrate here; the webcam journey covers the header.
         await select('v2-nav-settings');
         must(`${J.j} width native Settings before recalibration`, await route('settings'));
-        await select('settings-input');
+        await select('v2-settings-input');
         must(`${J.j} native width calibration`, await route('setup-vr'));
         // Flat native entry uses mouse dwell, so these real tracked controller
         // inputs stay in place through XR start and the FIRST calibration samples.
@@ -3959,19 +3959,25 @@ async function round5FirstVertical(J) {
     must(`${J.j} native Continue reaches Home with real content`, await route('home') && await until(page, () => { const c = window.__integration.content; return c?.recommended?.length >= 3 && c.recommended.every((p) => p.maps.length > 0 && p.source !== 'loading'); }, null, 90000));
     await sameWorld('Setup to Home'); if (!accountOnly) await snapshot('home');
     if (J.j === 'round5-first-vertical' && round5Mode === 'flat') {
-      const previous = await ev(() => window.__integration.game.getBodyCalibrationSnapshot().calibrationId);
-      await select('v2-utility-calibrate');
-      await page.mouse.move(1, 1);
-      must(`${J.j} header opens webcam measurement directly`, await route('setup-webcam'));
-      await snapshot('webcam-redo');
-      must(`${J.j} header measures again without restoring the saved profile`, await until(page, oldId => {
-        const x = window.__integration, c = x.game.getBodyCalibrationSnapshot();
-        return x.round5.route === 'setup-webcam' && c.source === 'webcam' && c.status === 'measured'
-          && c.fresh && c.tracking && c.calibrationId && c.calibrationId !== oldId;
-      }, previous, 120000));
-      await snapshot('webcam-redo-measured');
-      await select('camera-continue');
-      must(`${J.j} explicit Continue after recalibration returns Home`, await route('home'));
+      for (const entry of ['header', 'settings']) {
+        const previous = await ev(() => window.__integration.game.getBodyCalibrationSnapshot().calibrationId);
+        if (entry === 'settings') {
+          await select('v2-nav-settings');
+          must(`${J.j} Settings opens before Recalibrate`, await route('settings'));
+        }
+        await select(entry === 'header' ? 'v2-utility-calibrate' : 'v2-settings-input');
+        await page.mouse.move(1, 1);
+        must(`${J.j} ${entry} opens webcam measurement directly`, await route('setup-webcam'));
+        await snapshot(`webcam-redo-${entry}`);
+        must(`${J.j} ${entry} measures again without restoring the saved profile`, await until(page, oldId => {
+          const x = window.__integration, c = x.game.getBodyCalibrationSnapshot();
+          return x.round5.route === 'setup-webcam' && c.source === 'webcam' && c.status === 'measured'
+            && c.fresh && c.tracking && c.calibrationId && c.calibrationId !== oldId;
+        }, previous, 120000));
+        await snapshot(`webcam-redo-${entry}-measured`);
+        await select('camera-continue');
+        must(`${J.j} explicit Continue after ${entry} recalibration returns Home`, await route('home'));
+      }
     }
     if (nativeBriefMenu) {
       must(`${J.j} native brief remains genuine guest with zero POST`, await ev(() => !window.__integration.auth.signedIn && window.__integration.auth.athlete === null && !window.__integration.state.run) && !J.briefRequests.some(r=>r.method==='POST'), JSON.stringify(J.briefRequests));
