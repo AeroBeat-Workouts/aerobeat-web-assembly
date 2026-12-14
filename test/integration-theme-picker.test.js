@@ -172,7 +172,8 @@ test('actual native-XR playlist/home paths no longer discard resolved cross-worl
   const h = themeHost('paid');
   Object.assign(h.f, { resolveTheme, readAthleteThemeId, readPlaylistThemeToggle, DEFAULT_THEME_ID });
   h.storage.setItem(ATHLETE_THEME_STORAGE_KEY, 'frutiger-aero');
-  const begin = hostSource.indexOf('async function applyPlaylistTheme('), end = hostSource.indexOf('\n/** Bind only age-confirmed', begin);
+  const begin = hostSource.indexOf('async function applyPlaylistTheme('), end = hostSource.indexOf('\nasync function applyAthlete(', begin);
+  assert.ok(begin >= 0 && end > begin, 'theme route function boundaries');
   const paths = vm.runInContext(`${hostSource.slice(begin, end)}\n({applyPlaylistTheme, applyHomeTheme})`, h.context);
   await paths.applyHomeTheme(); assert.deepEqual(h.switches, ['frutiger-aero']);
   await paths.applyPlaylistTheme({ id: 'p', themeId: 'winter-holidays' }, true, true);
@@ -182,11 +183,12 @@ test('actual native-XR playlist/home paths no longer discard resolved cross-worl
 test('actual app binding chooses the native in-place swap and applies game kit before revealing the route', async () => {
   const begin = hostSource.indexOf('  retheme: async (m, theme) => {');
   const end = hostSource.indexOf('\n  start: async', begin), events = [], theme = { id: 'frutiger-aero' }, kit = {};
+  const menu = { xr: { active: true }, async switchTheme(value, apply) { assert.equal(value, theme); events.push('native'); apply(); } };
   const retheme = vm.runInNewContext(`({${hostSource.slice(begin, end)}}).retheme`, {
+    menu, calibrationUi: { vrEntry: null },
     game: { setThemeKit(value) { assert.equal(value, kit); events.push('kit'); } }, themeKits: { 'frutiger-aero': kit },
     syncKitTheme() { events.push('style'); }, showRound5(route) { assert.equal(route, 'themes'); events.push('route'); }, vertical: { route: 'themes' }
   });
-  const menu = { xr: { active: true }, async switchTheme(value, apply) { assert.equal(value, theme); events.push('native'); apply(); } };
   assert.equal(await retheme(menu, theme), true);
   assert.deepEqual(events, ['native', 'kit', 'style', 'route']);
   menu.xr.active = false; events.length = 0;
@@ -200,8 +202,8 @@ test('pinned Aero panorama/train and picker preview exist; no missing-binary cau
 });
 
 test("catalog previews: Aqua/Aero committed JPEGs; seasonal worlds use their published package WebP (no transcode)", () => {
-  const seasonal = { "winter-holidays": [80294, "5be60557562b293d072fce1c27e00e9748e061f637d0ff6229dcfbe71d430c0b"],
-    "new-years": [45886, "208cbe0d9d4771ab703d10371ae8aa3bbfb97f1e16ed6ae86cbb75b50d992a2f"] };
+  const seasonal = { "winter-holidays": [81344, "3b38759a6ace72f1d7fe41b4abc8d0e1d387aafb8c3c1fc12fb60db7cdb0fd06"],
+    "new-years": [38052, "5cada3cb7af89d575e123b40737961422b416c08983755550b26b093ecb09ac3"] };
   for (const t of catalog.themes.filter((entry) => seasonal[entry.id])) {
     const [bytes, sha] = seasonal[t.id];
     assert.equal(t.previewUrl, `theme-previews/${t.id}.webp`);
