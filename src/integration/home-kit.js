@@ -82,9 +82,13 @@ export function attachSharedMenuFraming(menu, host, isMenuVisible, refresh) {
     if (!(a.depth > 0 && b.depth > 0 && p.depth > 0)) { clearConfirm(); return null; }
     confirmKit = host.kit;
     confirm ??= createWristConfirm(confirmKit);
-    const region = confirm.update({ primary, filled: true, bounds: {
-      left: Math.max(0, a.x), top: Math.max(0, a.y), right: Math.min(layout.width, b.x), bottom: Math.min(layout.height, b.y),
-    } });
+    const region = confirm.update({
+      primary, filled: true,
+      center: project(width * (primary === 'right' ? .30 : .70), height * .75),
+      bounds: {
+        left: Math.max(0, a.x), top: Math.max(0, a.y), right: Math.min(layout.width, b.x), bottom: Math.min(layout.height, b.y),
+      },
+    });
     return region && p.x >= region.left && p.x <= region.right && p.y >= region.top && p.y <= region.bottom;
   });
   const unmount = canvas?.ownerDocument && mountScrollInput(menu, {

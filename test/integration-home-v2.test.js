@@ -153,6 +153,38 @@ test('route host retains one shared kit and rolls back failed body replacement',
   assert.equal(host.screen,preview);assert.equal(host.kit,shared);assert.deepEqual([...shared.items],[kept]);host.dispose();
   assert.deepEqual(events,['create:legacy','create:shared','dispose:legacy','dispose:shared']);assert.equal(updates.size,0);
 });
+test('Confirm projects both shoulder positions before clipping camera bounds', () => {
+  let wrist, options;
+  const createConfirm = () => ({
+    update(value) {
+      options = value;
+      const { x, y } = value.center;
+      return { left: x - 5, right: x + 5, top: y - 5, bottom: y + 5 };
+    },
+    remove() {},
+  });
+  const attach = new Function('createWristConfirm', 'attachMenuFraming', 'ONBOARDING_V2_ROUTES',
+    `return ${attachSharedMenuFraming}`)(createConfirm, () => () => {}, []);
+  const canvas = { getBoundingClientRect: () => ({ width: 1000, height: 400 }) };
+  const menu = {
+    app: { graphicsDevice: { canvas }, on() {}, off() {} }, xr: { active: false },
+    hands: { setWristConfirm(fn) { wrist = fn; } },
+    context: { camera: { camera: { screenToWorld: (x, y, depth) => ({ x, y, depth }) } } },
+    designProject: ({ x, y, depth }) => ({ x: x - 100, y: y + 50, depth }),
+  };
+  const host = { active: true, route: 'home', kit: { layout: { width: 800, height: 600 } } };
+  const off = attach(menu, host, () => true, () => {});
+  for (const [primary, x] of [['right', 300], ['left', 700]]) {
+    assert.equal(wrist(primary, { x, y: 300 }), true);
+    assert.deepEqual(options.center, { x: x - 100, y: 350, depth: 1 });
+    assert.deepEqual(options.bounds, { left: 0, top: 50, right: 800, bottom: 450 });
+    assert.equal(wrist(primary, { x: 500, y: 300 }), false);
+  }
+  host.route = 'paused';
+  assert.equal(wrist('right', { x: 300, y: 300 }), true);
+  assert.deepEqual(options.center, { x: 100, y: 450, depth: 1 });
+  off();
+});
 test('actual shared framing never writes hidden/gameplay/XR camera',t=>{
   const f=fixture(t,{narrow:true}),previous=globalThis.window,listeners=new Set();
   globalThis.window={addEventListener(e,f){listeners.add(f);},removeEventListener(e,f){listeners.delete(f);}};
