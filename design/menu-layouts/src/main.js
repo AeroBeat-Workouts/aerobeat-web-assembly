@@ -8,7 +8,7 @@ import './bind-theme.js'; // first: binds the theme before any screen module eva
 import * as pc from 'playcanvas';
 import { createMenu, WRIST_SPREAD } from '@aerobeat/menu';
 import { mountPreviewLook } from '@aerobeat/menu/preview-look';
-import { mountScrollInput } from '@aerobeat/web-ui/menu-kit';
+import { createWristConfirm, mountScrollInput } from '@aerobeat/web-ui/menu-kit';
 import theme from '@aerobeat/theme-aqua';
 import { loadBrandFonts } from '@aerobeat/web-ui/brand';
 import { NARROW, createKit, createTextEntry, getScrollRegions, isNarrow, palette, setPalette, TOKEN_SETS, T as kitT, rr as kitRr } from '@aerobeat/web-ui/menu-kit';
@@ -366,8 +366,36 @@ const canvasPoint = (e) => {
   const r = canvas.getBoundingClientRect();
   return { x: e.clientX - r.left, y: e.clientY - r.top };
 };
-/** Two simulated webcam wrists WRIST_SPREAD apart, centred on a canvas point. */
-const simulatedWrists = (p) => [{ x: p.x - WRIST_SPREAD / 2, y: p.y }, { x: p.x + WRIST_SPREAD / 2, y: p.y }];
+// The demo has one pointer: after dwell, park the primary wrist and move the other
+// to Confirm. Leaving the canvas or lifting the touch cancels both wrists.
+const confirmPill = createWristConfirm(kit);
+let parked = null;
+function primaryHand() {
+  if (!simulateWebcam || !flat()) return null;
+  const mode = state.prefs.cameraControls;
+  return mode === 'wrist-confirm-left' ? 0 : mode === 'wrist-confirm-right' ? 1 : null;
+}
+function simulatedWrists(p) {
+  const hand = primaryHand();
+  if (hand == null) return [{ x: p.x - WRIST_SPREAD / 2, y: p.y }, { x: p.x + WRIST_SPREAD / 2, y: p.y }];
+  return hand === 0 ? [parked ?? p, p] : [p, parked ?? p];
+}
+menu.hands.setWristConfirm({
+  primary: primaryHand,
+  clear() { parked = null; confirmPill.remove(); },
+  show(hand, wrists) {
+    const other = wrists[1 - hand];
+    if (!other) return null;
+    parked = wrists[hand];
+    const { width, height } = canvas.getBoundingClientRect();
+    const project = (x, y) => menu.designProject(ctx.camera.camera.screenToWorld(x, y, 1));
+    const a = project(0, 0), b = project(width, height), p = project(other.x, other.y);
+    const region = confirmPill.update({ primary: hand === 0 ? 'left' : 'right', filled: true, bounds: {
+      left: Math.max(0, a.x), top: Math.max(0, a.y), right: Math.min(kit.layout.width, b.x), bottom: Math.min(kit.layout.height, b.y),
+    } });
+    return region && p.x >= region.left && p.x <= region.right && p.y >= region.top && p.y <= region.bottom;
+  },
+});
 function onFlatClick(e) {
   // Simulated webcam: a click must not select, so only the wrist hold does.
   if (flat() && simulateWebcam) { e.stopImmediatePropagation(); e.preventDefault(); }
