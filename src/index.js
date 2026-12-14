@@ -5907,7 +5907,7 @@ export class AeroGame extends HTMLElement {
     const publicFriendGame = typeof __AEROBEAT_PUBLIC_FRIEND_GAME__ !== "undefined" && __AEROBEAT_PUBLIC_FRIEND_GAME__ === true;
     const pendingMessage = publicFriendGame ? this.publicFriendPendingMessage() : "";
     const runtimeMessage = runtimeStatus(content, session, input);
-    const cueMessage = transientCue(this.menuOpen, this.sessionStartRequested, session, gameplay, input);
+    const cueMessage = transientCue(this.menuOpen, this.sessionStartRequested, session, gameplay, input, Boolean(this.hostedFlat));
     const action = actionableRuntimeMessage(this.lastError, this.capabilities().limitations);
     const modelDownloadProgress = publicFriendGame ? this.foregroundModelDownloadProgress() : null;
     const modelDownloadPercent = modelDownloadProgress ? Math.floor(100 * modelDownloadProgress.receivedBytes / modelDownloadProgress.totalBytes) : null;
@@ -7201,9 +7201,10 @@ function renderPlayCalibrationChecklist(root, menuOpen, sessionStartRequested, s
   if (bar) { bar.style.setProperty("--progress", `${Math.round(progress / duration * 100)}%`); bar.setAttribute("aria-label", `Hold progress ${elapsed}`); }
 }
 
-function transientCue(menuOpen, sessionStartRequested, session, gameplay, input) {
+function transientCue(menuOpen, sessionStartRequested, session, gameplay, input, hostedFlat) {
   if (menuOpen || !sessionStartRequested || session.purpose === "visual_test") return "";
-  if (Number.isFinite(gameplay.countdown?.value)) return String(gameplay.countdown.value);
+  // The shared webcam panel already presents the gameplay clock.
+  if (Number.isFinite(gameplay.countdown?.value)) return hostedFlat ? "" : String(gameplay.countdown.value);
   if (session.state === "paused_tracking") {
     // Gameplay's shared safety pause covers both accidental loss and deliberate
     // fresh calibration; only the measured input reset reason distinguishes them.

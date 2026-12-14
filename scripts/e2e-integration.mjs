@@ -4454,6 +4454,18 @@ async function round5FirstVertical(J) {
       await snapshot('calibration');
       must(`${J.j} actual game camera CV runs after camera handoff`, await until(page, () => window.__integration.game.graph.cv.getStatus().poseFrameCount > 3, null, 120000));
     }
+    if (J.j === 'round5-first-vertical' && round5Mode === 'flat') {
+      must(`${J.j} hosted webcam reaches countdown`, await until(page, () => {
+        const x = window.__integration, gameplay = x.game.graph.gameplay.getSnapshot();
+        return gameplay.session.state === 'countdown' && gameplay.countdown?.value > 0 && x.round5.route === 'between';
+      }, null, 30000));
+      const cue = await ev(() => {
+        const g = window.__integration.game, node = g.shadowRoot.querySelector('[data-role="transient-cue"]');
+        return { hidden: node?.hidden, text: node?.textContent, count: g.graph.gameplay.getSnapshot().countdown?.value };
+      });
+      await snapshot('webcam-countdown');
+      must(`${J.j} common countdown without prototype overlay`, cue.count > 0 && cue.hidden && !cue.text, JSON.stringify(cue));
+    }
     must(`${J.j} actual calibration reaches playing (never forced ready)`, await until(page, mode => {
       const g = window.__integration.game, { session, safety } = g.graph.gameplay.getSnapshot();
       return Boolean(session?.state === 'playing' && session.calibrationId && safety?.ready === true && safety.freshCalibrationRequired === false
