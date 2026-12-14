@@ -138,6 +138,7 @@ export function createHands(pc, app, cameraEntity, { project } = {}) {
     target.onHover?.(value, state.input);
   }
 
+  let confirmWrist = null;
   function update(freshRayPress = false) {
     const now = performance.now();
     const rects = [];
@@ -170,7 +171,9 @@ export function createHands(pc, app, cameraEntity, { project } = {}) {
     const leftHits = overlapped(left, rects);
     const rightHits = overlapped(right, rects);
     state.hover = [best(leftHits), best(rightHits)];
-    const agree = agreement(leftHits, rightHits);
+    const primary = tracked ? confirmWrist?.primary() : null;
+    const agree = primary == null ? agreement(leftHits, rightHits) : state.hover[primary];
+    if (primary != null) state.hover[1 - primary] = null;
 
     for (const t of targets) setHover(t, t === state.hover[0] || t === state.hover[1] || t === agree);
 
@@ -188,6 +191,14 @@ export function createHands(pc, app, cameraEntity, { project } = {}) {
     const progress = Math.min(1, (now - state.arming.startedAt) / HOLD_MS);
     agree.onArm?.(progress, 'webcam');
     if (progress >= 1) {
+      if (primary != null) {
+        const arm = state.arming;
+        const inside = confirmWrist.show(primary, state.wrists);
+        const entered = inside && arm.inside === false;
+        arm.inside = inside;
+        if (!entered) { emit(); return; }
+        confirmWrist.clear();
+      }
       const fired = agree;
       state.consumed = fired;
       state.arming = null;
@@ -213,6 +224,7 @@ export function createHands(pc, app, cameraEntity, { project } = {}) {
 
   function cancelArming() {
     if (!state.arming) return;
+    confirmWrist?.clear();
     state.arming.target.onArm?.(0, 'webcam');
     state.arming = null;
   }
@@ -262,6 +274,7 @@ export function createHands(pc, app, cameraEntity, { project } = {}) {
     /** Subscribe to state each frame: { wrists, hover, arming, rects, input }. Use it to draw wrist markers. */
     onState(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     setEnabled(value) { state.enabled = value; },
+    setWristConfirm(handler) { cancelArming(); confirmWrist = handler; },
     /** Drive the mouse hover disc programmatically (used by the capture script). */
     setPointer(x, y) { state.pointer = x === null ? null : { x, y }; },
     /**
