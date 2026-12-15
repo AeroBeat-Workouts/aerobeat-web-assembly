@@ -4100,7 +4100,7 @@ export class AeroGame extends HTMLElement {
           this.sessionStartRequested = false; this.activeSessionAction = "";
         }
         this.finishAdaptiveSong(reason === "completed" ? "completed" : "stopped");
-        const summary = graph ? (() => { const g = graph.gameplay.getSnapshot(), p = Array.isArray(g.scorePartitions) ? g.scorePartitions[0] : null; return { score: Number(p?.score ?? 0), maxCombo: Number(p?.maxCombo ?? 0), hits: Number(p?.hits ?? 0), misses: Number(p?.misses ?? 0), state: g.session.state, athlete: this.lastAthleteResult }; })() : null;
+        const summary = graph ? (() => { const g = graph.gameplay.getSnapshot(), p = Array.isArray(g.scorePartitions) ? g.scorePartitions[0] : null; return { score: Number(p?.score ?? 0), maxCombo: Number(p?.maxCombo ?? 0), hits: Number(p?.hits ?? 0), misses: Number(p?.misses ?? 0), state: g.session.state, timelinePositionMs: g.session.timelinePositionMs, athlete: this.lastAthleteResult }; })() : null;
         this.hostedPlayEndReason = reason;
         const flat = Boolean(this.hostedFlat);
         let stopFailure = null;

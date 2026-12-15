@@ -506,7 +506,17 @@ function showFlatGameplay(phase, view = flatUi.view) {
     const priorIndex = view.nextSongIndex - 1;
     const outgoing = run.songs.findLast((song, i) => (song.index ?? i) === priorIndex && song.map?.id === run.queue[priorIndex]?.id);
     const finishedCurrent = !run.preparation && ["completed", "stopped"].includes(flatUi.session?.session?.state);
-    view = { ...view, outgoingSummary: outgoing, score: outgoing?.score ?? (finishedCurrent ? view.score : undefined),
+    // Native completion dwell precedes songEnded. Include its live result once,
+    // without counting loading time, skipped songs or the incoming countdown.
+    const results = run.songs.filter(song => song.end === "completed");
+    if (finishedCurrent && flatUi.session.session.state === "completed" && !results.some(song => song.index === run.position)) {
+      results.push({ timelinePositionMs: flatUi.session.session.timelinePositionMs, hits: flatUi.session.scorePartitions?.[0]?.hits });
+    }
+    const total = key => results.length && results.every(song => Number.isFinite(song[key]) && song[key] >= 0)
+      ? results.reduce((sum, song) => sum + song[key], 0) : undefined;
+    const elapsedMs = total("timelinePositionMs");
+    view = { ...view, minutesSoFar: elapsedMs === undefined ? undefined : Math.round(elapsedMs / 6000) / 10,
+      hitsSoFar: total("hits"), outgoingSummary: outgoing, score: outgoing?.score ?? (finishedCurrent ? view.score : undefined),
       lastSong: finishedCurrent ? view.playlist.songs[run.position] : outgoing ? view.playlist.songs[priorIndex] : undefined,
       completionText: outgoing?.end === "completed" || (finishedCurrent && flatUi.session.session.state === "completed") ? view.completionText : "" };
   }
@@ -1822,7 +1832,7 @@ function onGameEvent(event) {
 function songEnded(run, end, s) {
   if (run.songEnding === run.position) return;    // completed and stopped can both arrive
   run.songEnding = run.position;
-  const result = { index: run.position, map: run.map, end, score: s.score ?? 0, hits: s.hits ?? 0, misses: s.misses ?? 0, maxCombo: s.maxCombo ?? 0 };
+  const result = { index: run.position, map: run.map, end, timelinePositionMs: s.timelinePositionMs, score: s.score ?? 0, hits: s.hits ?? 0, misses: s.misses ?? 0, maxCombo: s.maxCombo ?? 0 };
   run.songs.push(result);
   // song_play is posted by the game (setAthleteApi); the host only posts it for an older game.
   if (run.purpose === "play" && typeof game.setAthleteApi !== "function") apiContent.songEnded({ playlist: run.playlist, map: run.map, end, score: result.score, maxCombo: result.maxCombo, startedAt: run.startedAt ?? null, xr: run.xr });

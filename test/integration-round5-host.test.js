@@ -888,6 +888,27 @@ test('onboarding host view and actual Continue retain completed local geometry w
   assert.deepEqual(c.calibrationProfile.metrics(), saved); assert.equal(calls.some(call => call[0] === 'play'), false);
 });
 
+test('Workout totals survive preparation failure, retry, countdown and native completion dwell', () => {
+  const f = fixture(), c = f.context, run = runFixture(f, true);
+  run.queue.push({ id: 'second' }, { id: 'third' });
+  run.songs.push({ index: 0, map: run.map, end: 'completed', hits: 7, timelinePositionMs: 90000 },
+    { index: 1, map: run.queue[1], end: 'completed', hits: 12, timelinePositionMs: 120000 });
+  run.position = 2; run.map = run.queue[2];
+  for (const status of ['error', 'loading']) {
+    run.preparation = { status, dirty: true };
+    c.probe.refreshSongPreparation();
+    assert.equal(c.flatUi.view.minutesSoFar, 3.5); assert.equal(c.flatUi.view.hitsSoFar, 19);
+  }
+  run.preparation = null;
+  c.game.graph = { gameplay: { getSnapshot: () => ({ session: { state: 'countdown' }, countdown: { value: 3 } }) } };
+  c.probe.mountFlatGameplay(run);
+  assert.equal(c.flatUi.view.remainingSec, 3);
+  assert.equal(c.flatUi.view.minutesSoFar, 3.5); assert.equal(c.flatUi.view.hitsSoFar, 19);
+  c.probe.syncFlatGameplay({ session: { state: 'completed', timelinePositionMs: 60000 }, scorePartitions: [{ hits: 5 }] });
+  assert.equal(c.flatUi.view.minutesSoFar, 4.5); assert.equal(c.flatUi.view.hitsSoFar, 24);
+  assert.equal(run.songs.length, 2);
+});
+
 for (const xr of [false, true]) test(`${xr ? 'XR' : 'flat'} incoming subscription keeps outgoing result, native cancel/fresh three, lifetime and sole gameplay owner`, async () => {
   const f = fixture(), c = f.context; const run = runFixture(f, xr);
   const next = { id: 'next-real', songName: 'Incoming', artist: 'Incoming artist' };
@@ -899,7 +920,7 @@ for (const xr of [false, true]) test(`${xr ? 'XR' : 'flat'} incoming subscriptio
   assert.equal(c.round5Host.route, 'between'); assert.equal(c.flatUi.view.remainingSec, 3); assert.equal(c.flatUi.view.score, 987);
   assert.equal(c.game.hostedXrHudVisible, false, 'only mounted XR Between replaces the native HUD');
   assert.equal(c.flatUi.view.lastSong.title, 'Real song'); assert.equal(c.flatUi.view.nextSong.title, 'Incoming');
-  assert.equal(c.flatUi.view.minutesSoFar, undefined); assert.equal(c.flatUi.view.movesLastSong, undefined); assert.equal(c.flatUi.view.caloriesEstimate, undefined);
+  assert.equal(c.flatUi.view.minutesSoFar, undefined); assert.equal(c.flatUi.view.hitsSoFar, 7); assert.equal(c.flatUi.view.caloriesEstimate, undefined);
   const screen = gameplayScreen(f, 'between');
   for (let i = 0; i < 20; i++) { listener(snapshot('countdown', 3, i)); f.menu.tick(); }
   assert.equal(subscriptions, 1); assert.equal(c.flatUi.view.remainingSec, 3); assert.equal(gameplayScreen(f, 'between'), screen);

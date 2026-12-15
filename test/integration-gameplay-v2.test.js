@@ -13,7 +13,7 @@ const cover = Object.freeze({ width: 640, height: 360 });
 const songs = () => Array.from({ length: 8 }, (_, i) => ({ id: `host-song-${i}`, title: `Real song ${i}`, artist: `Artist ${i}`, durationSec: 120 + i, coverImage: cover }));
 const base = () => ({ xr: false, busy: false, controlsBusy: false, disabled: false, playlistId: 'host-playlist', playlist: { id: 'host-playlist', name: 'Actual playlist', songs: songs() }, currentIndex: 2,
   score: 12345, positionSec: 30, durationSec: 120, volume: { music: 8, sfx: 10 }, nextSong: songs()[3], lastSong: songs()[2], nextSongIndex: 3,
-  mode: 'flow', minutesSoFar: 4, movesLastSong: 42, caloriesEstimate: 12, remainingSec: 2,
+  mode: 'flow', minutesSoFar: 4, hitsSoFar: 42, caloriesEstimate: 12, remainingSec: 2,
   nextReady: true, canNextSong: true, canRecalibrate: true, canRetry: true, canSkip: true, canCancel: true,
   canResume: true, canRestart: true, canEnd: true, canStartNow: true, canPlayAgain: true, canHome: true });
 const freeze = obj => { if (obj && typeof obj === 'object' && !Object.isFrozen(obj)) { Object.values(obj).forEach(freeze); Object.freeze(obj); } return obj; };
@@ -204,6 +204,9 @@ test('Between uses public song/status/stat parts and retires old phase callbacks
   try {
     for (const name of ['between-panel', 'between-header', 'between-song', 'between-progress', 'between-next', 'between-exit']) assert.ok(f.find(name), name);
     assert.deepEqual(f.draw('between-song').images, [cover]); assert.ok(f.draw('between-song').painted.includes('Real song 3'));
+    f.screen.update({ ...f.view, error: 'Load failed', caloriesEstimate: undefined });
+    for (const text of ['Workout so far', 'Hits', '42', '4', 'Unavailable']) assert.ok(f.draw().painted.includes(text), text);
+    f.screen.update(f.view);
     const retired = f.find('between-next');
     f.screen.update({ ...f.view, error: 'Raw private backend failure' }); retired.onSelect(retired, 'native-test'); assert.deepEqual(f.calls, []);
     for (const name of ['between-retry', 'between-skip', 'between-exit']) assert.ok(f.find(name), name);
@@ -264,7 +267,7 @@ test('Between Start now requires explicit canStartNow, never nextReady/progress/
 test('Between full replacement preserves known zero and removes unknown song/cover/stats/progress', () => {
   const f = fixture(renderBetweenV2, { progressPercent: 42 });
   try {
-    f.screen.update({ ...f.view, minutesSoFar: 0, movesLastSong: 0, caloriesEstimate: 0 }); assert.ok(f.draw().painted.filter(s => s === '0').length >= 3);
+    f.screen.update({ ...f.view, minutesSoFar: 0, hitsSoFar: 0, caloriesEstimate: 0 }); assert.ok(f.draw().painted.filter(s => s === '0').length >= 3);
     f.screen.update({}); const p = f.draw();
     for (const stale of ['Actual playlist', 'Real song 3', 'Artist 3', '42%', '12,345']) assert.ok(!p.painted.some(s => s.includes(stale)), stale);
     assert.deepEqual(p.images, []); assert.ok(!p.painted.some(s => s.includes('%'))); guarded(f, ['between-next']);

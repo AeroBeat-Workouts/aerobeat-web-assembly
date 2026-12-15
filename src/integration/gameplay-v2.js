@@ -125,11 +125,11 @@ function betweenModel(view, actions) {
       artwork: song?.coverImage ?? null },
     phase, heading: 'Up next', positionLabel: [position, copy(view.playlist?.name)].filter(Boolean).join(' · ') || null,
     status: { label, hint: preparationHint(view), percent: pct === null ? null : `${Math.round(pct)}%`, progress: pct === null ? null : pct / 100 },
-    lastSong: view.lastSong ? { heading: copy(view.lastSong.title) ? `Last song: ${view.lastSong.title}` : null, group: null,
+    lastSong: view.lastSong || known(view.hitsSoFar) || known(view.minutesSoFar) ? { heading: 'Workout so far', group: null,
       stats: [
-        { id: 'minutes', label: 'Minutes so far', value: number(view.minutesSoFar) },
-        { id: 'moves', label: view.mode === 'boxing' ? 'Punches' : view.mode === 'flow' ? 'Swings' : 'Moves', value: number(view.movesLastSong) },
-        { id: 'calories', label: 'Calories (est.)', value: number(view.caloriesEstimate) },
+        { id: 'minutes', label: 'Minutes', value: number(view.minutesSoFar) ?? 'Unavailable' },
+        { id: 'moves', label: 'Hits', value: number(view.hitsSoFar) ?? 'Unavailable' },
+        { id: 'calories', label: 'Calories (est.)', value: number(view.caloriesEstimate) ?? 'Unavailable' },
       ] } : null,
     controls: {
       startNow: control('Start now', !loading && view.nextReady === true && enabled('next', view.canStartNow)),
