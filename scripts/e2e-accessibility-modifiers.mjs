@@ -8,6 +8,9 @@
 // AEROBEAT_MAP_ID / AEROBEAT_MAP_VERSION can pin that acquisition instead.
 // Remote browser must already have fake-camera/autoplay/WebGL flags and any Y4M file.
 // AEROBEAT_INPUTS=flat,vr AEROBEAT_MODES=flow,boxing AEROBEAT_HANDS=left,right
+// AEROBEAT_GUEST=1: normal Free Flow controls, Seated/chosen hand, speed 1.
+// Paid modes/modifiers/pitch and paid knee editing are gaps, never guest passes.
+// Set AEROBEAT_OUT to the parent's assigned output volume before executing.
 // AEROBEAT_POSE_MODE=landmarks: explicit opt-in, real fakecam+CV; synthetic CV OUTPUT only.
 // AEROBEAT_POSE_MODE=camera (default): untouched CV, parent recording must calibrate;
 // controlled missing-hand tests are reported as gaps, never simulated passes.
@@ -37,14 +40,16 @@ const env = process.env;
 const url = env.AEROBEAT_TEST_URL;
 const ws = env.AEROBEAT_E2E_BROWSER_WS ?? env.AEROBEAT_BROWSER_WS;
 const cdp = env.AEROBEAT_BROWSER_CDP;
+const guest = env.AEROBEAT_GUEST === '1';
 const inputs = (env.AEROBEAT_INPUTS ?? 'flat,vr').split(',');
-const modes = (env.AEROBEAT_MODES ?? 'flow,boxing').split(',');
+const requestedModes = (env.AEROBEAT_MODES ?? (guest ? 'flow' : 'flow,boxing')).split(',');
+const modes = guest ? requestedModes.filter(mode => mode === 'flow') : requestedModes;
 const hands = (env.AEROBEAT_HANDS ?? 'left,right').split(',');
 const poseMode = env.AEROBEAT_POSE_MODE ?? 'camera';
 const defaults = { seated: false, oneHanded: null, speed: 1, mirror: false };
 const out = path.resolve(env.AEROBEAT_OUT ?? path.join(repo, '.tmp', `accessibility-${Date.now()}`));
 mkdirSync(out, { recursive: true });
-const report = { evidence: 'unexecuted', installedAcceptance: false, url, poseMode, fixture: env.AEROBEAT_FIXTURE_ZIP ?? `beatsaver:${env.AEROBEAT_MAP_ID ?? '1dcf4'}`, cases: [], gaps: [], setupError: null };
+const report = { evidence: 'unexecuted', installedAcceptance: false, guest, url, poseMode, fixture: env.AEROBEAT_FIXTURE_ZIP ?? `beatsaver:${env.AEROBEAT_MAP_ID ?? '1dcf4'}`, cases: [], gaps: [], setupError: null };
 let browser;
 const contexts = new Set();
 const writeReport = () => writeFileSync(path.join(out, 'results.json'), JSON.stringify(report, null, 2));
@@ -222,8 +227,8 @@ function chartChecks(row, data, base, settings) {
   const c = data.content, v = c.selectedVariant, events = c.resolvedEvents ?? [];
   check(row, 'real imported nonempty chart', events.length > 0 && Boolean(c.song?.audio?.filePath), { packageId: c.packageId, variant: v, events: events.length, audio: c.song?.audio });
   check(row, 'modified identity differs, unranked and local-only', v.ranked === false && v.localOnly === true && JSON.stringify(v.scoreIdentityHash) !== JSON.stringify(base.selectedVariant.scoreIdentityHash), v);
-  const expected = ['seated', `one_handed_${settings.oneHanded}`, settings.speed === .75 ? 'speed_slow' : 'speed_fast'];
-  check(row, 'legal seated/one-hand/speed modifiers reach content without mirror', expected.every(id => v.modifierIds.includes(id)) && !v.modifierIds.includes('mirror'), v.modifierIds);
+  const expected = ['seated', `one_handed_${settings.oneHanded}`, ...(settings.speed === 1 ? [] : [settings.speed === .75 ? 'speed_slow' : 'speed_fast'])];
+  check(row, 'legal seated/one-hand/speed modifiers reach content without mirror', expected.every(id => v.modifierIds.includes(id)) && !v.modifierIds.includes('mirror') && (!guest || v.modifierIds.every(id => expected.includes(id))), v.modifierIds);
   const bad = [], times = [];
   let targetCount = 0;
   for (const e of events) {
@@ -465,6 +470,55 @@ async function observeCameraMotion(page, game, hand) {
 // Current RC menus are native kit parts, not the hidden aero-game drawer.
 // Resolve real rendered parts and route pointer/controller input through menu.hands.
 // Never invoke callbacks, change routes or call the integration startRun test hook.
+async function configurePreview(page, row, settings) {
+  await page.waitForFunction(() => window.__integration.round5.previewSnapshot && !window.__integration.menu.moving);
+  await page.waitForTimeout(650); // Let newly revealed flat-native controls finish appearing.
+  const read = () => page.evaluate(() => window.__integration.round5.previewSnapshot);
+  const choice = async id => (await read()).modifiers.find(m => m.id === id);
+  const ready = key => page.evaluate(key => {
+    const x = window.__integration;
+    return [...x.round5.kit.items].some(p => p.key === key && p.alive && !p.removing && !p.hidden && p.show >= .99 && p.want === 1 && !p.disabled && !p.locked && p.target?.live === true) && !x.menu.moving;
+  }, key);
+  const press = async id => {
+    const key = `preview-mod-${id}`;
+    for (const direction of ['up', 'down']) {
+      for (let i = 0; i < 12; i++) {
+        if (await ready(key)) { await pressMenu(page, key); return; }
+        const arrow = `preview-modifiers-${direction}`;
+        if (!await ready(arrow)) break;
+        await pressMenu(page, arrow);
+        await page.waitForTimeout(650);
+      }
+    }
+    throw new Error(`Native Preview control not reachable: ${key}`);
+  };
+  const set = async (id, field, value, limit = 3) => {
+    for (let i = 0; i < limit; i++) {
+      if ((await choice(id))?.[field] === value) return;
+      await press(id);
+      await page.waitForTimeout(650);
+    }
+    assert.equal((await choice(id))?.[field], value, `Native Preview ${id}`);
+  };
+  // Preserve a genuine editable knee choice through Seated transitions. Guest
+  // knees are tier-gated: observe preservation only, never manufacture edit proof.
+  row.seatedKnee = { before: await read() };
+  if (!guest) await set('knees', 'selected', true);
+  const kneeIntent = (await choice('knees')).selected;
+  for (const seated of [true, false, true]) {
+    await set('seated', 'selected', seated);
+    check(row, `native Seated=${seated} preserves the staged knee choice`, (await choice('knees')).selected === kneeIntent, { kneeIntent, preview: await read() });
+  }
+  if (!guest) {
+    await set('knees', 'selected', false);
+    check(row, 'native knee choice remains editable while Seated', (await choice('seated')).selected && !(await choice('knees')).selected, await read());
+  }
+  await set('oneHanded', 'hand', settings.oneHanded);
+  if (!guest) await set('speed', 'rate', settings.speed);
+  row.seatedKnee.after = await read();
+  check(row, 'normal Preview stages Seated/chosen-hand and intended speed', (await choice('seated')).selected && (await choice('oneHanded')).hand === settings.oneHanded && (await choice('speed')).rate === settings.speed, await read());
+}
+
 async function menuTarget(page, key) {
   await page.waitForFunction(key => {
     const x = window.__integration, m = x?.menu;
@@ -610,16 +664,23 @@ async function runCase(input, mode, hand, iwer) {
       await page.waitForFunction(() => document.querySelector('aero-game')?.graph);
     }
     row.menuCalibration = await setupMenuInput(page, input);
-    // Every case requests paid speed choices. Observe genuine account admission;
-    // never let a public setter stand in for menu entitlement or silently reset speed.
-    row.menuAdmission = await page.evaluate(() => ({ tier: window.__integration.state.athleteTier, route: window.__integration.round5.route }));
-    check(row, 'normal menu has genuine Premium/Admin access for requested speed choices', ['paid', 'admin'].includes(row.menuAdmission.tier), row.menuAdmission);
-    await pressMenu(page, 'daily');
+    // Default cases require paid speed choices; the explicit guest lane does not.
+    // Observe actual admission, never substitute a setter for menu entitlement.
+    row.menuAdmission = await page.evaluate(() => ({ tier: window.__integration.state.athleteTier, guest: !window.__integration.auth.athlete, route: window.__integration.round5.route }));
+    check(row, guest ? 'guest lane observes genuine Free admission without an athlete account' : 'normal menu has genuine Premium/Admin access for requested speed choices', guest ? row.menuAdmission.guest && !['paid', 'admin'].includes(row.menuAdmission.tier) : ['paid', 'admin'].includes(row.menuAdmission.tier), row.menuAdmission);
+    const dailyKey = await page.evaluate(() => {
+      const x = window.__integration, id = x.content.playlistOfTheDay.id;
+      return [...x.round5.kit.items].find(p => p.alive && !p.removing && !p.hidden && p.playlist?.id === id)?.key;
+    });
+    check(row, 'native Home exposes the actual Daily playlist', Boolean(dailyKey), dailyKey);
+    await pressMenu(page, dailyKey);
     await page.waitForFunction(() => window.__integration.round5.route === 'preview');
     await pressMenu(page, `preview-mode-${mode}`);
+    const settings = { seated: true, oneHanded: hand, speed: guest ? 1 : hand === 'left' ? .75 : 1.25, mirror: false };
+    await configurePreview(page, row, settings);
     await pressMenu(page, 'v2-nav-library');
     await page.waitForFunction(() => window.__integration.round5.route === 'library');
-    await game.evaluate((g, value) => g.setWorkoutModifiers(value), defaults);
+    if (!guest) await game.evaluate((g, value) => g.setWorkoutModifiers(value), defaults);
     await importFixture(game, page);
     const ruleset = mode === 'flow' ? 'flow_colliders_v1' : input === 'vr' ? 'boxing_collider_vr_v1' : 'boxing_collider_v1';
     const variantId = await game.evaluate((g, ruleset) => g.graph.content.getSnapshot().variants.find(v => v.rulesetId === ruleset && !(v.modifierIds?.length))?.variantId ?? null, ruleset);
@@ -628,6 +689,7 @@ async function runCase(input, mode, hand, iwer) {
     const base = (await snapshot(game)).content;
     // Exercise independent comfort choices against genuine imported authored events.
     row.hazards = [];
+    if (!guest) {
     for (const choice of [{ noObstacles: true }, { noBombs: true }, { noObstacles: true, noBombs: true }]) {
       await game.evaluate((g, value) => g.setWorkoutModifiers(value), { ...defaults, ...choice });
       const actual = (await snapshot(game)).content;
@@ -674,16 +736,12 @@ async function runCase(input, mode, hand, iwer) {
       return { error, before, after: { modifiers: g.getWorkoutModifiersSnapshot(), identity: g.graph.content.getSnapshot().selectedVariant.scoreIdentityHash, rate: g.graph.audio.getPlaybackRate() } };
     }, hand);
     check(row, 'mirror plus one-hand is rejected without partial modifier/content/rate mutation', conflict.error?.name === 'TypeError' && JSON.stringify(conflict.before) === JSON.stringify(conflict.after), conflict);
-    const settings = { seated: true, oneHanded: hand, speed: hand === 'left' ? .75 : 1.25, mirror: false };
-    const applied = await game.evaluate((g, value) => g.setWorkoutModifiers(value), settings);
-    check(row, 'public setter returns entire selected record, unlocked', !applied.locked && Object.entries(settings).every(([k, v]) => applied[k] === v), applied);
-    row.seatedKnee = await game.evaluate(g => {
-      const control = g.shadowRoot?.querySelector('[data-game-setup-field="kneeStrikesEnabled"]');
-      return { enabled: g.desiredGameSetup?.kneeStrikesEnabled, control: control ? { disabled: control.disabled, checked: control.checked, title: control.title, label: control.closest('label')?.textContent ?? null } : null };
-    });
-    check(row, 'Seated turns off real knee setting', row.seatedKnee.enabled === false, row.seatedKnee);
-    if (row.seatedKnee.control) check(row, 'existing Seated knee control is disabled with explanation', row.seatedKnee.control.disabled && !row.seatedKnee.control.checked && /seated/iu.test(`${row.seatedKnee.control.title} ${row.seatedKnee.control.label}`) && /unavailable|disabled/iu.test(`${row.seatedKnee.control.title} ${row.seatedKnee.control.label}`), row.seatedKnee.control);
-    chartChecks(row, await snapshot(game), base, settings);
+    }
+    if (!guest) {
+      const applied = await game.evaluate((g, value) => g.setWorkoutModifiers(value), settings);
+      check(row, 'public setter returns entire selected record, unlocked', !applied.locked && Object.entries(settings).every(([k, v]) => applied[k] === v), applied);
+      chartChecks(row, await snapshot(game), base, settings);
+    }
     const controlled = input === 'vr' || poseMode === 'landmarks';
     const inactive = hand === 'left' ? 'right' : 'left';
     if (controlled) await setMissing(page, input, inactive, true);
@@ -728,7 +786,8 @@ async function runCase(input, mode, hand, iwer) {
     check(row, 'real transport plays the intended input', started.session.purpose === 'play' && await game.evaluate((g, input) => g.sessionInputKind === (input === 'vr' ? 'xr' : 'camera'), input), started.session);
     row.nativeMusic = await nativeMusicSample(game);
     const actualMusic = activeMedia(row.nativeMusic);
-    check(row, 'one actual playing native music element preserves pitch at selected speed', actualMusic.length === 1 && actualMusic[0].localBlob && actualMusic[0].preservesPitch === true && Number.isFinite(actualMusic[0].duration) && actualMusic[0].duration > .01 && Math.abs(actualMusic[0].rate - settings.speed) < .001 && row.nativeMusic.apiRate === settings.speed, row.nativeMusic);
+    if (guest) check(row, 'guest native song plays at normal speed', actualMusic.length === 1 && actualMusic[0].localBlob && actualMusic[0].rate === 1 && row.nativeMusic.apiRate === 1, row.nativeMusic);
+    else check(row, 'one actual playing native music element preserves pitch at selected speed', actualMusic.length === 1 && actualMusic[0].localBlob && actualMusic[0].preservesPitch === true && Number.isFinite(actualMusic[0].duration) && actualMusic[0].duration > .01 && Math.abs(actualMusic[0].rate - settings.speed) < .001 && row.nativeMusic.apiRate === settings.speed, row.nativeMusic);
     row.media = await game.evaluate(g => ({ camera: g.graph.video.getRetainedCameraStream()?.getVideoTracks().map(t => ({ label: t.label, state: t.readyState })), cv: g.graph.cv.getStatus(), presenting: g.graph.renderer.describe().xr.presenting, lease: g.leaseSnapshotForGameplay()?.resources }));
     if (input === 'flat') {
       row.measuredPose = await game.evaluate(g => ({ frame: g.graph.cv.getLatestPoseFrame(), calibration: g.graph.input.getSnapshot().calibration, visibility: g.graph.input.getSnapshot().visibility, equipmentRoles: g.currentEquipmentPoses.map(p => p.role) }));
@@ -736,6 +795,7 @@ async function runCase(input, mode, hand, iwer) {
     }
     else check(row, 'IWER presents without camera lease', row.media.presenting && !row.media.lease.includes('camera'), row.media);
     if (controlled) check(row, 'missing inactive hand does not block calibration/play', started.session.state === 'playing', { equipment: started.equipment, inactive });
+    if (!guest) {
     const a = await nativeMusicSample(game);
     await page.waitForTimeout(1500);
     const b = await nativeMusicSample(game);
@@ -748,6 +808,7 @@ async function runCase(input, mode, hand, iwer) {
     const mediaRatio = (mediaB.mediaPositionSeconds - mediaA.mediaPositionSeconds) / (mediaB.contextTimeSeconds - mediaA.contextTimeSeconds);
     row.nativeRateObservation = { a, b, measuredRate, mediaRatio };
     check(row, 'native music position and public song clock advance together at selected speed', Number.isFinite(mediaRatio) && Number.isFinite(measuredRate) && contextDelta > .5 && a.clock.playing && b.clock.playing && Math.abs(measuredRate - settings.speed) < .03 && Math.abs(mediaRatio - settings.speed) < .03 && [a, b].every((sample, index) => { const media = index ? mediaB : mediaA; return media.preservesPitch === true && media.rate === settings.speed && sample.apiRate === settings.speed && Math.abs(sample.clock.positionSeconds - media.mediaPositionSeconds) < .05 && Math.abs(sample.clock.contextTimeSeconds - media.contextTimeSeconds) < .03; }), row.nativeRateObservation);
+    }
     await shot('playing');
     if (input === 'vr') {
       row.scoredHit = await hitSelectedVrTarget(page, game, hand);
@@ -817,6 +878,7 @@ async function runCase(input, mode, hand, iwer) {
       }
     }
     await game.evaluate(g => g.stop());
+    if (!guest) {
     const reset = await game.evaluate((g, value) => g.setWorkoutModifiers(value), defaults);
     const resetState = await snapshot(game);
     check(row, 'Stop permits full default reset and normal speed', !reset.locked && Object.entries(defaults).every(([k, v]) => reset[k] === v) && resetState.rate === 1 && !(resetState.content.selectedVariant.modifierIds ?? []).some(id => /^(seated|one_handed_|speed_|mirror)/u.test(id)), { reset, rate: resetState.rate, variant: resetState.content.selectedVariant });
@@ -848,6 +910,11 @@ async function runCase(input, mode, hand, iwer) {
         && l.playingSeekB.clock.positionSeconds - l.playingSeekA.clock.positionSeconds > .03;
     })() && [result.a, result.b].every(sample => sample.preservesPitch === true && sample.localBlob && !sample.paused && sample.contextState === 'running' && sample.rate === result.rate && sample.clock.playing && Number.isFinite(sample.mediaPositionSeconds) && Number.isFinite(sample.contextTimeSeconds) && Number.isFinite(sample.clock.contextTimeSeconds) && Number.isFinite(sample.clock.positionSeconds) && Math.abs(sample.clock.positionSeconds - sample.mediaPositionSeconds) < .05 && Math.abs(sample.clock.contextTimeSeconds - sample.contextTimeSeconds) < .03)), probe.results);
     await shot('pitch-probe-restored'); // No overlay/UI fabricated for an audio measurement.
+    } else {
+      const stopped = await snapshot(game);
+      check(row, 'guest Stop freezes native audio and releases run lock', !stopped.clock.playing && !stopped.modifiers.locked, stopped);
+      await shot('stopped');
+    }
     check(row, 'no browser page/console errors', row.errors.length === 0, row.errors);
   } catch (error) {
     row.failure = error.stack ?? String(error);
@@ -864,7 +931,13 @@ async function runCase(input, mode, hand, iwer) {
 try {
   assert.ok(url && /^https?:\/\//u.test(url), 'AEROBEAT_TEST_URL must name the actual built game; no default/dev server');
   assert.ok(Boolean(ws) !== Boolean(cdp), 'Supply exactly one remote Playwright WS or CDP endpoint; no local launch');
-  assert.ok(inputs.every(x => ['flat', 'vr'].includes(x)) && modes.every(x => ['flow', 'boxing'].includes(x)) && hands.every(x => ['left', 'right'].includes(x)) && ['camera', 'landmarks'].includes(poseMode), 'Unsupported case selection');
+  assert.ok(inputs.length && hands.length && modes.length && inputs.every(x => ['flat', 'vr'].includes(x)) && requestedModes.every(x => (guest ? ['flow', 'boxing', 'mixed'] : ['flow', 'boxing']).includes(x)) && hands.every(x => ['left', 'right'].includes(x)) && ['camera', 'landmarks'].includes(poseMode), 'Unsupported or empty case selection; guest requires Flow');
+  if (guest) report.gaps.push(
+    'Guest tier: Boxing and Mixed unavailable; neither mode is tested or passed.',
+    'Guest tier: No Obstacles/No Bombs hazard filtering, Mirror/conflict, paid speed .75/1.25 and pitch probes omitted; no paid modifier/audio acceptance.',
+    'Guest tier: knee editing is gated; Seated knee preservation observed only with the available off choice, not paid knee-on/edit coverage.',
+    'Guest lane: between-run full-record reset probe omitted; only native Stop lock/audio safety is checked.'
+  );
   const { chromium } = await import(env.AEROBEAT_PLAYWRIGHT_MODULE ? pathToFileURL(path.resolve(env.AEROBEAT_PLAYWRIGHT_MODULE)).href : 'playwright');
   const iwerPath = env.AEROBEAT_IWER ?? path.resolve(repo, '../aerobeat-theme-frutiger-aero/node_modules/iwer/build/iwer.min.js');
   assert.ok(!inputs.includes('vr') || existsSync(iwerPath), `IWER unavailable: set AEROBEAT_IWER (${iwerPath})`);
