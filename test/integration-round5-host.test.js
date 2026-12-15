@@ -240,7 +240,8 @@ function resultsFixture(xr = false, multiple = false) {
   const map = { id: 'real-result', songName: 'Actual song', cover: null }, maps = [map, { id: 'next' }];
   c.state.lastResult = { purpose: 'play', map, playlist: { id: 'actual-list', name: 'Actual playlist', source: 'aerobeat-api', maps },
     total: multiple ? 2 : 1, score: 21, hits: 8, misses: 2, end: 'stopped',
-    songs: [{ map, end: 'completed', score: 30 }, { map: maps[1], end: 'stopped', score: 21 }] };
+    songs: [{ map, end: 'completed', score: 30, hits: 5, misses: 1 },
+      { map: maps[1], end: 'stopped', score: 21, hits: 3, misses: 1 }] };
   c.myMusic = { onItem: () => false };
   c.playDownloaded = async (...args) => f.calls.push(['downloaded', ...args]);
   vm.runInContext(itemSource, c);
@@ -1166,7 +1167,7 @@ test('unified queued start binds native incoming observer only after owned ready
   const play = source.slice(source.indexOf('async function playSong('), source.indexOf('async function playDownloaded('));
   assert.match(play, /await playLibrarySong\(run, selection, options, check\);\s*check\(\);/);
   assert.match(play, /if \(!owns\(\)\) return;\s*run\.preparation = null;\s*run\.hostedStarted = true;\s*say\(""\);\s*mountFlatGameplay\(run\);/);
-  assert.match(play, /const playOptions = \{ \.\.\.options, purpose: run\.purpose, awaitReady: true \}/);
+  assert.match(play, /const playOptions = \{ \.\.\.options, purpose: run\.purpose, awaitReady: true, beforeStart: \(\) => prepareNextSong\(run, options\) \}/);
   assert.match(play, /if \(run\.xr\) await game\.playInHostedVr\(host, selection, playOptions\);\s*else await game\.playInHosted\(host, selection, playOptions\);\s*check\(\);/);
 });
 
@@ -1562,7 +1563,7 @@ test('actual Settings destination opens shared Privacy from actual two-row nativ
   assert.deepEqual(Array.from(view.rows, row => row.id), ['capture', 'region']);
   assert.equal(view.rows[0].label, 'Share my play data'); assert.equal(view.rows[1].label, 'Show my country');
   assert.equal(view.rows[0].on, true); assert.equal(view.rows[1].on, true);
-  assert.equal(f.menu.places.get('privacy').items[2].action, 'friends', 'native place retains its separately owned real Friends destination');
+  assert.deepEqual(Array.from(f.menu.places.get('privacy').items, item => item.action), ['capture', 'region']);
   for (const key of ['account-chip', 'strip-fullscreen', 'strip-settings']) assert.equal(f.part(key), undefined);
   assert.equal(f.calls.some(v => v[0] === 'privacy-api' || v[0] === 'capture-opt-out'), false, 'opening Privacy performs no save');
   call[2].back(); assert.equal(c.round5Host.route, 'settings');
