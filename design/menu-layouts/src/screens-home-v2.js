@@ -14,8 +14,12 @@ import { buildSearchV2 } from './screens-search-v2.js';
 // actions. All state here is review-local. No friend, ranking, goal or reaction service is called.
 export const homeV2State = {
   view: 'three-rows', narrow: 'tabs', bodyX: 0, panel: 'home', tab: 'workouts',
-  feed: 'ready', navOption: 'a',
-  points: 12345, level: 12, completedDays: 3,
+  community: 'friends', feed: 'ready', friends: 'mixed',
+  points: 12345, level: 12, completedDays: 3, joined: null,
+  reacted: new Set(), reactions: [
+    { heart: 12, applause: 4, fire: 8 }, { heart: 5, applause: 2, fire: 3 }, { heart: 7, applause: 1, fire: 5 },
+    { heart: 9, applause: 3, fire: 2 }, { heart: 4, applause: 2, fire: 6 },
+  ],
 };
 // Every card opens the free Home v2 Playlist preview (Derrick 08:06: no lock on browsing or playing).
 const catalog = [...nextPlaylists, ...Object.values(PLAYLISTS), ...LIBRARY];
@@ -26,6 +30,27 @@ export const homePlaylistIds = Object.freeze(homePlaylists.map(p => p.id));
 const libraryRows = ['Saved workouts', 'Recently played', 'Your playlists', 'Favourites', 'Shared with you', 'Most played', 'Short sessions', 'Long sessions'];
 /** Cards per row: enough for two pages of the widest live column count. */
 const ROW_CARDS = 12;
+const people = [
+  { id: 'sam', name: 'Sam', activity: 'In Menu', online: true, ago: 0 },
+  { id: 'rio', name: 'Rio', activity: 'Cloud Steps', online: true, ago: 1 },
+  { id: 'juno', name: 'Juno', activity: 'Night Lights', online: false, ago: 60 },
+  { id: 'pax', name: 'Pax', activity: 'Lagoon Drive', online: false, ago: 120 },
+  { id: 'lee', name: 'Lee', activity: 'Morning Mix', online: false, ago: 1440 },
+];
+// One record per completed playlist. Competing outcomes deliberately exercise
+// priority; matching a previous best is not a new all-time maximum.
+export const homeV2Activity = [
+  { name: 'Sam', title: 'Morning Mix', levelBefore: 18, levelAfter: 24, allTimeMaxBefore: 23, achievement: 'first-steps', highScore: true },
+  { name: 'Rio', title: 'Cloud Steps', levelBefore: 18, levelAfter: 24, allTimeMaxBefore: 24, achievement: 'first-steps', highScore: true },
+  { name: 'Juno', title: 'Night Lights', levelBefore: 18, levelAfter: 24, allTimeMaxBefore: 24, highScore: true },
+  { name: 'Pax', title: 'Lagoon Drive', levelBefore: 18, levelAfter: 18, allTimeMaxBefore: 24 },
+  { name: 'Lee', title: 'Morning Mix', levelBefore: 24, levelAfter: 24, allTimeMaxBefore: 24 },
+];
+export function homeV2ActivityEvent(a) {
+  if (a.levelAfter > a.allTimeMaxBefore && a.levelAfter > a.levelBefore) return `Level up ${a.levelBefore} → ${a.levelAfter}`;
+  if (a.achievement) return 'Achievement earned';
+  return a.highScore ? 'New High Score' : 'Finished playlist';
+}
 let runtime = null;
 function enter(nav, panel = 'home') { homeV2State.panel = panel; nav.go('home-v2', { panel }); }
 function demo({ kit, nav }) {
@@ -33,11 +58,16 @@ function demo({ kit, nav }) {
   for (const view of ['three-rows', 'two-rows']) change(`v2-${view}`, view === 'three-rows' ? 'Three workout rows' : 'Two visible rows + scroll', () => { homeV2State.view = view; }, 'Home layout');
   // Derrick 21:34: the mobile panel-tab strip is the locked-in narrow design (no pan/rotate comparisons).
   for (const feed of ['ready', 'loading', 'empty', 'error']) change(`v2-feed-${feed}`, `Workouts: ${feed}`, () => { homeV2State.feed = feed; }, 'Workouts');
+  for (const friends of ['mixed', 'offline', 'empty']) change(`v2-friends-${friends}`, `Friends: ${friends === 'mixed' ? 'online and offline' : friends}`, () => { homeV2State.friends = friends; }, 'Community');
   change('v2-goal-complete', 'Weekly goal reached', () => { homeV2State.completedDays = weeklyGoalState.days; }, 'Progress');
   change('v2-goal-start', 'New week', () => { homeV2State.completedDays = 0; }, 'Progress');
 }
 
 // ---- Display models (fixtures -> shared HomeModel / LibraryModel) ----------------------------------------------
+function playlistFor(row, absoluteIndex) {
+  if (row === 0 && absoluteIndex === 0) return catalog.find(p => p.id === 'next-for-you') || catalog[0];
+  return catalog[(absoluteIndex + row * 3) % catalog.length];
+}
 const clock = sec => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`;
 /** Hover-card copy for playlist p: song count, total length and one row per song. */
 function hoverFor(p) {
@@ -50,13 +80,26 @@ const tileRecord = (p, completed) => ({ id: p.id, name: p.name, artwork: cover(p
 const guest = () => state.account === 'guest';
 function homeModel() {
   const done = guest() ? 0 : homeV2State.completedDays;
+  const friends = homeV2State.friends === 'empty' ? [] : people.map(p => ({ ...p, online: homeV2State.friends === 'offline' ? false : p.online }))
+    .sort((a, b) => Number(b.online) - Number(a.online) || a.ago - b.ago);
   return {
     progress: { goalDays: weeklyGoalState.days, completedDays: done, level: guest() ? 0 : homeV2State.level, points: guest() ? 0 : homeV2State.points,
       days: Array.from({ length: 7 }, (_, i) => !guest() && i < done) },
     today: { ...tileRecord(PLAYLISTS.daily, !guest()), name: 'Playlist of the Day' },
     rows: [{ id: 'history', label: '', cards: catalog.filter(p => p.id !== 'daily').slice(0, 9).map((p, i) => ({ ...tileRecord(p, !guest() && i % 2 === 0), name: `December ${12 - i} · ${p.name}` })) }],
     feed: { status: homeV2State.feed },
-    view: homeV2State.view, initialPanel: homeV2State.tab === 'stats' ? 'stats' : 'workouts',
+    friends: { status: friends.length ? 'ready' : 'empty', title: 'Find your workout crew', detail: 'Add friends to get started.',
+      items: friends.map(p => ({ id: p.id, name: p.name, online: p.online, joinLabel: 'JOIN', joinEnabled: true,
+        status: p.online ? p.activity : p.ago < 60 ? 'Just now' : p.ago < 1440 ? `${Math.floor(p.ago / 60)}h ago` : '1 day ago' })) },
+    activity: { status: 'ready', title: 'No activity yet', detail: '', items: homeV2Activity.map((a, i) => {
+      const event = homeV2ActivityEvent(a), p = catalog.find(p => p.name === a.title) || playlistFor(0, i);
+      const reaction = type => ({ count: homeV2State.reactions[i][type], selected: homeV2State.reacted.has(`${i}-${type}`), enabled: true });
+      // The friend completed it, so its check is on. Only an earned achievement shows its star (opens Achievements).
+      return { id: String(i), name: a.name, event, playlist: tileRecord(p, true), achievementId: event === 'Achievement earned' ? a.achievement : null,
+        reactions: { heart: reaction('heart'), applause: reaction('applause'), fire: reaction('fire') } };
+    }) },
+    view: homeV2State.view, initialPanel: homeV2State.tab === 'stats' || homeV2State.tab === 'community' ? homeV2State.tab : 'workouts',
+    initialCommunity: homeV2State.community,
   };
 }
 function libraryModel() {
@@ -72,8 +115,22 @@ function buildHome(ctx) {
   const update = () => homeScreen?.update(homeModel());
   homeScreen = ctx.adopt(createHomeScreen({ kit, menu }, { model: homeModel(), actions: {
     openPlaylist: id => openPreview(nav, id, 'home'),
+    openAchievement: id => {
+      homeV2State.panel = 'settings';
+      nav.go('home-v2-achievements', { achievementId: id, animateAchievement: true, from: 'home-v2', fromParams: { panel: 'home' } });
+    },
+    joinFriend: id => { homeV2State.joined = id; enter(nav, 'lobby'); },
+    openFriends: () => nav.go('friends', { from: 'home-v2', fromParams: { panel: 'home' } }),
+    // Derrick 09:11 item 3: a reaction updates only its own item in place (count and selection).
+    react: (eventId, type) => {
+      const i = Number(eventId), key = `${i}-${type}`;
+      if (homeV2State.reacted.has(key)) { homeV2State.reacted.delete(key); homeV2State.reactions[i][type]--; }
+      else { homeV2State.reacted.add(key); homeV2State.reactions[i][type]++; }
+      update();
+    },
     retry: () => { homeV2State.feed = 'ready'; update(); },
     selectPanel: tab => { homeV2State.tab = tab; },
+    selectCommunity: tab => { homeV2State.community = tab; },
   } }));
   if (runtime) { runtime.builtWidth = kit.layout.width; runtime.kit = kit; }
   return [];
@@ -118,10 +175,9 @@ const modeIcon = menu => menu.xr.active ? 'exitvr' : state.input === 'vr' ? 'hea
 // Bottom navigation (Derrick Dec 6 00:30; comparison 08:46; Quest 3 review Dec 7 12:22 item 16): the kit's
 // measured footer shows all seven sections (Home · Search · Library · Settings · Create · Recordings · Lobby)
 // with no More menu whenever they fit at the profile's H3 label; More is only the kit's overflow fallback
-// (phones). Wide asks for the approved 960 bar (VR uses its larger centre width). Demo → Navigation sets the order.
+// (phones). Wide asks for the approved 960 bar (VR uses its larger centre width).
 export { NAV_OPTIONS };
-/** The current option's More contents (exported for E2E/shots). */
-export const navMore = () => (NAV_OPTIONS[homeV2State.navOption] ?? NAV_OPTIONS.a).more;
+export const navMore = () => NAV_OPTIONS.a.more;
 /** The kit's shared Home v2 bars, fed with review-local copy and actions. */
 export function buildHomeV2Bars(ctx) {
   const { nav, menu, kit } = ctx;
@@ -145,7 +201,7 @@ export function buildHomeV2Bars(ctx) {
   ];
   const narrow = isNarrow(menu);
   // Kit header (24px-inset account metrics, 360 two-line utility tip) and measured footer + More modal.
-  return kitBars(ctx, { account, utilities, navOption: homeV2State.navOption,
+  return kitBars(ctx, { account, utilities, navOption: 'a',
     ...(narrow ? {} : { width: 960 }), selected: homeV2State.panel, onSelect: key => {
       if (key === 'create' || key === 'recordings') { homeV2State.panel = key; nav.go(`home-v2-${key}`, { panel: key }); }
       else enter(nav, key);
@@ -160,8 +216,11 @@ function build(ctx) {
   resetCamera();
   const { nav, menu, params } = ctx;
   const narrow = isNarrow(menu);
-  const panel = params.panel || homeV2State.panel; homeV2State.panel = panel;
-  if (panel === 'home' && params.tab === 'stats') homeV2State.tab = 'stats';
+  const requested = params.panel || homeV2State.panel;
+  const panel = ['home', 'library', 'settings', 'search', 'lobby'].includes(requested) ? requested : 'home';
+  homeV2State.panel = panel;
+  if (panel === 'home' && ['workouts', 'stats', 'community'].includes(params.tab)) homeV2State.tab = params.tab;
+  if (panel === 'home' && ['friends', 'activity'].includes(params.community)) homeV2State.community = params.community;
   demo(ctx);
   // Standalone (non-shell) use builds the shared bars with the body; the shell keeps them persistent.
   const bars = ctx.sharedBars ? [] : buildHomeV2Bars(ctx);

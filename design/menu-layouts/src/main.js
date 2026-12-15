@@ -22,7 +22,7 @@ import { workoutSettingsState } from './screens-settings-workout.js';
 import { socialSettingsState } from './screens-settings-social.js';
 import { formSettingsState } from './screens-settings-form.js';
 import { createDemoPicker, registerDemoStates } from './demo-picker.js';
-import { homeV2State, homePlaylistIds, attachHomeV2, buildHomeV2Bars, refreshHomeV2Bars, NAV_OPTIONS, navMore } from './screens-home-v2.js';
+import { homeV2State, homePlaylistIds, homeV2Activity, homeV2ActivityEvent, attachHomeV2, buildHomeV2Bars, refreshHomeV2Bars, NAV_OPTIONS, navMore } from './screens-home-v2.js';
 import { searchV2State, searchV2Results, searchV2FilterItems, SEARCH_TIME_BUCKETS, SEARCH_CATALOG, searchScrollBusy } from './screens-search-v2.js';
 import { weeklyGoalState } from './screens-weekly-goal.js';
 import { homeV2UtilityScreens } from './screens-home-v2-utilities.js';
@@ -53,7 +53,7 @@ const blank = (name) => ({ name, owner: '', cover: null, maps: [{ name: 'x', son
 let menu;
 try {
   menu = await createMenu({
-    pc, canvas, theme, coverUrl: () => null,
+    pc, canvas, theme, coverUrl: () => null, nativePixelRatio: true,
     content: { playlistOfTheDay: blank('a'), recommended: [blank('b'), blank('c'), blank('d')] },
   });
 } catch (error) {
@@ -150,16 +150,18 @@ function publishRoute(id) {
   window.__screenLog.push(id);
   document.body.dataset.screen = id;
 }
+const registered = id => typeof id === 'string' && Object.hasOwn(screens, id) && typeof screens[id].build === 'function';
 const nav = {
   current: null, params: {},
   get gameplayOverlay() { return Boolean(gameplayModal); },
   /** Goes to a screen: what is shown sinks into the sea, the new screen bubbles up. */
   go(id, params = {}) {
+    if (!registered(id)) { id = returningPlayer() ? 'home-v2' : 'setup'; params = {}; }
+    if (!params || typeof params !== 'object' || Array.isArray(params)) params = {};
     // An existing immersive session needs calibration, not another Enter VR screen.
     // This does not change the saved-calibration policy or start an XR session itself.
     if (id === 'setup-vr' && menu.xr.active) id = 'tpose';
     if (id.startsWith('settings-') || id === 'home-v2-audio' || id === 'home-v2-calibration') homeV2State.panel = 'settings';
-    if (!screens[id]) { console.warn('no screen', id); return false; }
     // Legacy playlist/options/play aliases must obey the same Community entry rules.
     const communityPlaylist = discoveryPlaylists.find(p => p.id === params.id && p.source === 'community');
     if (communityPlaylist && state.account !== 'premium') { id = 'community'; params = {}; }
@@ -265,7 +267,7 @@ const reviewBars = (() => {
       // Bars rebuild when the kit profile/layout changes (narrow boundary, XR enter/exit, resize, vrScale)
       // and when Demo → Navigation switches the bottom-nav option.
       const l = kit.layout ?? {};
-      const nextGeometry = [narrow, kit.profile, l.width, l.height, l.headerY, l.footerY, l.centre?.w, l.centre?.h, homeV2State.navOption].join(':');
+      const nextGeometry = [narrow, kit.profile, l.width, l.height, l.headerY, l.footerY, l.centre?.w, l.centre?.h].join(':');
       if (on && (!parts.length || geometry !== nextGeometry)) {
         parts.dispose?.();   // kit bars: close the More modal and release its dispose hook first
         for (const it of parts) { it.hidden = true; disableReviewTarget(it, true); kit.remove(it); }
@@ -448,10 +450,6 @@ function markReturningPlayer() {
 }
 // Replays the first run from the Webcam/VR choice as a new guest. The preshell is camera + calibration
 // only (Derrick Dec 7 12:22): camera → calibration → Home. It also forgets the saved calibration.
-// Bottom-nav comparison (Derrick 08:46): Nav A / Nav B, review-local; the shared bars rebuild on change.
-registerDemoStates('*', () => Object.entries(NAV_OPTIONS).map(([key, o]) => ({ name: `nav-${key}`, group: 'Navigation',
-  label: () => `${o.label}: ${o.items.filter(i => i.key !== 'more').map(i => i.label).join(' · ')} · More${homeV2State.navOption === key ? ' · selected' : ''}`,
-  onSelect: () => { homeV2State.navOption = key; nav.refresh(); } })));
 registerDemoStates('*', () => [
   ['played', 'Played previously — last and best scores', 'daily'],
   ['unplayed', 'Not played yet', 'recommended'],
@@ -547,12 +545,16 @@ const start = Q.get('screen');
 const detachHomeV2 = attachHomeV2(menu, nav);
 // One continuous flat framing rule for every menu at every aspect (framing-fit.js). VR is untouched.
 const framing = attachFitFraming(menu, kit, nav);
-nav.go(start && screens[start] ? start : returningPlayer() ? 'home-v2' : 'setup', Q.get('params') ? JSON.parse(Q.get('params')) : {});
+let startParams = {};
+if (registered(start) && Q.has('params')) {
+  try { startParams = JSON.parse(Q.get('params')); } catch { /* Use screen defaults. */ }
+}
+nav.go(start, startParams);
 
 // Probe hooks for shots.mjs and e2e.mjs
 window.__ml = {
   nav, kit, menu, state, discoveryState, feedbackState, discoveryPlaylists, workoutSettingsState, socialSettingsState, formSettingsState, screens: Object.keys(screens),
-  demo, registerDemoStates, homeV2State, homePlaylistIds, weeklyGoalState, NAV_OPTIONS, navMore,
+  demo, registerDemoStates, homeV2State, homePlaylistIds, homeV2Activity, homeV2ActivityEvent, weeklyGoalState, NAV_OPTIONS, navMore,
   multiplayerState, multiplayerAgeBand, multiplayerPreferences, MULTIPLAYER_KEYS, resetMultiplayerRegistration,
   searchV2State, searchV2Results, searchV2FilterItems, SEARCH_TIME_BUCKETS, SEARCH_CATALOG, previewModifiers, previewV2State, previewShuffled, previewV2Model,
   /** True while a list/row scroll tween runs (e2e waits for it to land before the next click). */

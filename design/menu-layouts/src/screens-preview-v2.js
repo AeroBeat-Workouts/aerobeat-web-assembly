@@ -236,17 +236,30 @@ function build(ctx) {
     if (Object.keys(next).length) all[id] = next; else delete all[id];
     publish();
   };
-  const share = async selectedSong => {
+  let copied;
+  const share = async songId => {
+    // Use main.js's Preview entry point, never the sender's session/query flags.
     const url = new URL(window.location.pathname, window.location.origin);
     url.searchParams.set('review', 'home-v2'); url.searchParams.set('screen', 'home-v2-preview');
-    url.searchParams.set('params', JSON.stringify({ id: p.id, from: 'home-v2', fromParams: { panel: 'home' } }));
-    const payload = selectedSong
-      ? { title: selectedSong.title, text: `${selectedSong.title} — ${selectedSong.artist}` }
+    url.searchParams.set('params', JSON.stringify({ id: p.id, songId, from: 'home-v2', fromParams: { panel: 'home' } }));
+    const selected = songId === undefined ? null : p.songs[song(songId)];
+    const payload = selected
+      ? { title: selected.title, text: `${selected.title} — ${selected.artist}`, url: url.href }
       : { title: p.name, text: p.name, url: url.href };
     try {
-      if (navigator.share) await navigator.share(payload);
-      else if (navigator.clipboard?.writeText) await navigator.clipboard.writeText([payload.text, payload.url].filter(Boolean).join('\n'));
-    } catch { /* Dismissal, missing permission or browser rejection never claims a share. */ }
+      if (typeof navigator.share === 'function' && (!navigator.canShare || navigator.canShare(payload))) {
+        await navigator.share(payload);
+        return;
+      }
+      if (!navigator.clipboard?.writeText) return;
+      await navigator.clipboard.writeText(url.href);
+    } catch { return; } // Never copy after cancellation or claim success after rejection.
+    if (nav.current !== 'home-v2-preview' || nav.params !== params) return;
+    if (copied?.alive && !copied.removing) kit.remove(copied);
+    const notice = copied = kit.add({ kind: 'pill', name: 'preview-link-copied', label: 'Link copied',
+      x: 800, y: 500, w: 260, h: 64, depth: 1.2, order: 450, overlay: true });
+    kit.reveal([notice], { delay: 0 });
+    setTimeout(() => { if (notice.alive && !notice.removing) kit.remove(notice); }, 1600);
   };
   // Native XR activation is delivered on select, not the earlier controller poll.
   // Keep popup/share calls in that event, as the runtime does for Play/Item intents.
@@ -254,9 +267,11 @@ function build(ctx) {
     const invoke = () => { if (!part || (part.alive && !part.removing)) action(); };
     if (input === 'xr' && menu.xr?.active) menu.xr.runAfterSelect(invoke); else invoke();
   };
-  screen = ctx.adopt(createPreviewScreen({ kit, menu }, { model: lastModel = previewModel(p), actions: {
-    sharePlaylist: (id, part, input) => { if (id === p.id) nativeIntent(part, input, () => { void share(null); }); },
-    shareSong: (id, part, input) => { const i = song(id); if (i >= 0) nativeIntent(part, input, () => { void share(p.songs[i]); }); },
+  const model = previewModel(p);
+  if (song(params.songId) >= 0) model.initialSongId = params.songId;
+  screen = ctx.adopt(createPreviewScreen({ kit, menu }, { model: lastModel = model, actions: {
+    sharePlaylist: (id, part, input) => { if (id === p.id) nativeIntent(part, input, () => { void share(); }); },
+    shareSong: (id, part, input) => { if (song(id) >= 0) nativeIntent(part, input, () => { void share(id); }); },
     reportPlaylist: (id, option, part, input) => {
       if (id === p.id && ISSUE_CATEGORIES.includes(option)) nativeIntent(part, input, () => openIssue({ ...p, songs: p.songs.map((s, i) => ({ ...s, id: songId(p, i) })) }, option));
     },

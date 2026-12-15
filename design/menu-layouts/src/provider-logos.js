@@ -1,9 +1,9 @@
 // Host-owned decoded provider art; the shared presenter owns its slot and body font.
-import { BRAND_LOGO_URL } from '@aerobeat/web-ui/brand';
+import { BRAND_PROVIDER_LOGO_URL } from '@aerobeat/web-ui/brand';
 
 const logos = new Map();
 export const providerLogosReady = Promise.all(Object.entries({
-  aerobeat: BRAND_LOGO_URL,
+  aerobeat: BRAND_PROVIDER_LOGO_URL,
   beatsaver: new URL('./art/beatsaver.png', import.meta.url).href,
 }).map(async ([provider, url]) => {
   const image = new Image();
