@@ -15,7 +15,7 @@ def ease(x):
     return x*x*(3-2*x)
 
 
-def run(output='proof', draw=True):
+def run(output='proof', draw=True, bounce_only=False):
     out=Path(output); out.mkdir(exist_ok=True)
     bp.log=open('info','w')
     layers,_=bp.load('male','boxing',('base',1))
@@ -60,6 +60,8 @@ def run(output='proof', draw=True):
         through=ease(switch/.5)*(1-ease((switch-1.5)/.5))
         bob=sin(beat*2*pi)
         offset=V((.125*weight,.068*bob+.17*through,-.045-.026*cos(beat*2*pi)-.065*through))
+        if bounce_only:
+            offset=V((0,.008*bob,-.076-.071*cos(beat*2*pi)))
         # World-space rotations, then parent-relative rest deltas as in base_poses.stance.
         hiprest=bones['Hips'].matrix_local.to_quaternion()
         pelvis=hiprest@q['Hips']@hiprest.inverted()
@@ -94,7 +96,7 @@ def run(output='proof', draw=True):
         hits=[len(x.overlap(y)) for x,y in [(head,l),(head,r),(l,r)]]
         if error>.0001 or sole>.0001 or any(hits):print(frame,round(error,5),round(sole,5),hits,file=bp.log,flush=True)
     # Reuse the exact cyclic idle frames rather than rendering duplicate bars.
-    for frame in range(720):
+    for frame in range(30 if bounce_only else 720):
         src=frame%30 if frame<252 or 288<=frame<360 else 420+frame%30 if 420<=frame<672 or frame>=708 else frame
         if src!=frame:
             if draw:
