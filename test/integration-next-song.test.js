@@ -262,7 +262,7 @@ test("actual next preparation progresses DURING N even when idle scheduler withh
 
 // Join the ACTUAL producer and hosted-start methods to the ACTUAL update callback.
 // Do not fabricate fields on run: doing so hid the nonexistent advance flag regression.
-function producedHostRun({ xr = false, hostedAdvance = true, active = true, purpose = 'play', single = false,
+function producedHostRun({ xr = false, hostedAdvance = true, active = true, purpose = 'play', single = false, unavailable = [],
   choices = { mode: 'flow', lane: 'off', knees: true }, calibrationGate = Promise.resolve(), downloaded = false, extraMap = false } = {}) {
   const app = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
   // Execute the actual producer, preparation, native-entry ordering, recovery and
@@ -303,7 +303,7 @@ function producedHostRun({ xr = false, hostedAdvance = true, active = true, purp
     refreshLibraryPlace() {}, showRound5() {}, showResults() {}, dispatchEvent() {}, CustomEvent: class {}, backButton: { click() {} },
     round5Host: { update: view => updates.push(view) },
     apiContent: { isApiSong: () => true, clearPreviewAudio() {}, playlistStarted() {}, playlistFinished: (...args) => finishes.push(args), songEnded: event => ended.push(event) },
-    nextSong: { clear() { clears++; }, take: async (...args) => { takes.push(args); return { collectionId: 'current', packageId: 'current' }; }, start: (...args) => calls.push(args) }
+    nextSong: { clear() { clears++; }, take: async (...args) => { takes.push(args); if (unavailable.includes(args[1].id)) throw new Error('No selected package'); return { collectionId: 'current', packageId: 'current' }; }, start: (...args) => calls.push(args) }
   });
   const data = { collectionId: 'library', packageId: 'downloaded', title: 'Downloaded' };
   const started = downloaded ? api.playDownloaded(data, xr, purpose) : single ? api.startRun(purpose, playlist, maps[0], xr) : api.startRun(purpose, playlist, maps[0], xr, maps);
@@ -335,6 +335,23 @@ test('actual playlist and downloaded producers freeze choices before calibration
     f.startingHost.resolve(); await f.started;
     assert.equal(f.mounts[0], run);
   }
+});
+
+for (const xr of [false, true]) test(`unavailable middle and last songs preserve partial workout totals (xr=${xr})`, async () => {
+  const f = producedHostRun({ xr, extraMap: true, unavailable: ['next', 'fourth'] });
+  f.startingHost.resolve(); await f.started;
+  const complete = () => f.listeners['aerobeat-hosted-play-end']({ detail: { reason: 'completed', summary: { hits: 7, score: 42, timelinePositionMs: 90000 } } });
+  complete(); await tick();
+  assert.equal(f.state.run.position, 2);
+  assert.equal(f.state.run.map.id, 'not-next');
+  assert.equal(f.hostCalls.length, 2);
+  complete(); await tick();
+  assert.equal(f.state.run, null);
+  assert.equal(f.finishes.length, 1);
+  assert.equal(f.finishes[0][1].partial, true);
+  assert.equal(f.finishes[0][1].points, 84);
+  assert.equal(f.state.lastResult.songs.length, 2);
+  assert.equal(f.state.lastResult.songs.reduce((n,s) => n+s.timelinePositionMs, 0), 180000);
 });
 
 test('actual startup failure retains Between recovery and ignores outgoing native completion; Retry uses same recipe', { timeout: 2000 }, async (t) => {
