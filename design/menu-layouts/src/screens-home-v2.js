@@ -1,11 +1,9 @@
 import { isNarrow, narrowFramedScreens, buildHomeV2Bars as kitBars, NAV_OPTIONS } from '@aerobeat/web-ui/menu-kit';
-import { createHomeScreen, createLibraryScreen, createSettingsScreen } from '@aerobeat/web-ui/screens';
+import { createComingSoonScreen, createHomeScreen, createLibraryScreen, createSettingsScreen } from '@aerobeat/web-ui/screens';
 import { mountScreen } from './shared-screen.js';
-import { CENTRE } from './tokens.js';
 import { state, cover, PLAYLISTS, LIBRARY } from './data.js';
 import { nextPlaylists } from './playlist-samples.js';
 import { weeklyGoalState } from './screens-weekly-goal.js';
-import { buildComingSoon } from './coming-soon.js';
 import { demoAction } from './demo-picker.js';
 import { buildSearchV2 } from './screens-search-v2.js';
 
@@ -229,7 +227,7 @@ function build(ctx) {
   else if (panel === 'library') buildLibrary(ctx);
   else if (panel === 'settings') out.push(...settings(ctx));
   else if (panel === 'search') out.push(...buildSearchV2(ctx, narrow));
-  else out.push(...buildComingSoon({ ...ctx, title: 'Lobby', name: `v2-${panel}`, x: 800, y: CENTRE.y, w: narrow ? 600 : CENTRE.w, h: CENTRE.h, showBack: false, from: 'home-v2' }));
+  else mountScreen(ctx, createComingSoonScreen, { model: { name: 'v2-lobby', title: 'Lobby' }, actions: {} });
   out.push(...bars.filter(it => it.key?.startsWith('v2-nav-')));
   return out;
 }
