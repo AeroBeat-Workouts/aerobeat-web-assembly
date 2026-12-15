@@ -76,14 +76,17 @@ function hoverFor(p) {
 /** One playlist tile record. completed: the signed-in athlete's fixture completion (guests have none). */
 const tileRecord = (p, completed) => ({ id: p.id, name: p.name, artwork: cover(p.cover), completed, disabled: false, hover: hoverFor(p) });
 const guest = () => state.account === 'guest';
+import { liveDaily, today } from './daily.js';
 function homeModel() {
+  const daily = liveDaily ? today : PLAYLISTS.daily;
   const done = guest() ? 0 : homeV2State.completedDays;
   const friends = homeV2State.friends === 'empty' ? [] : people.map(p => ({ ...p, online: homeV2State.friends === 'offline' ? false : p.online }))
     .sort((a, b) => Number(b.online) - Number(a.online) || a.ago - b.ago);
   return {
     progress: { goalDays: weeklyGoalState.days, completedDays: done, level: guest() ? 0 : homeV2State.level, points: guest() ? 0 : homeV2State.points,
       days: Array.from({ length: 7 }, (_, i) => !guest() && i < done) },
-    today: { ...tileRecord(PLAYLISTS.daily, !guest()), name: 'Playlist of the Day' },
+    today: daily ? { ...tileRecord(daily, !guest() && daily.completed === true), name: 'Playlist of the Day' }
+      : { id: 'daily', name: 'Daily playlist unavailable', artwork: null, completed: false, disabled: true },
     rows: [{ id: 'history', label: '', cards: catalog.filter(p => p.id !== 'daily').slice(0, 9).map((p, i) => ({ ...tileRecord(p, !guest() && i % 2 === 0), name: `December ${12 - i} · ${p.name}` })) }],
     feed: { status: homeV2State.feed },
     friends: { status: friends.length ? 'ready' : 'empty', title: 'Find your workout crew', detail: 'Add friends to get started.',

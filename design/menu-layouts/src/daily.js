@@ -1,0 +1,53 @@
+// Only Latest UI follows the game's public daily. Standalone design reviews stay offline.
+export const liveDaily = /^\/review\/latest-ui(?:\/|$)/.test(globalThis.location?.pathname ?? '');
+export let today = null;
+
+async function artwork(url, signal) {
+  if (!url || signal.aborted || typeof Image === 'undefined') return null;
+  const image = new Image();
+  image.crossOrigin = 'anonymous';
+  image.referrerPolicy = 'no-referrer';
+  const cancel = () => image.removeAttribute('src');
+  signal.addEventListener('abort', cancel, { once: true });
+  try { image.src = url; await image.decode(); return image; }
+  catch { return null; }
+  finally { signal.removeEventListener('abort', cancel); }
+}
+
+export async function loadDaily(fetchImpl = fetch) {
+  const options = { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(8000) };
+  try {
+    const response = await fetchImpl('https://api.aerobeat-workouts.com/v1/playlists/daily', options);
+    if (response.status !== 200) return null;
+    const p = await response.json();
+    if (!p?.id || p.removed || !Array.isArray(p.songs)) return null;
+    const entries = p.songs.filter(s => s?.provider && s.mapId);
+    if (!entries.length) return null;
+    const ids = [...new Set(entries.filter(s => s.provider === 'beatsaver').map(s => s.mapId.toLowerCase()))];
+    const details = new Map();
+    for (let i = 0; i < ids.length && !options.signal.aborted; i += 20) {
+      try {
+        const batch = ids.slice(i, i + 20).map(encodeURIComponent).join(',');
+        const result = await fetchImpl(`https://api.beatsaver.com/maps/ids/${batch}`, options);
+        if (!result.ok) continue;
+        const data = await result.json();
+        for (const map of data.id ? [data] : Object.values(data)) {
+          if (map?.id) details.set(map.id.toLowerCase(), map);
+        }
+      } catch { /* Optional metadata must not replace or drop the service songs. */ }
+    }
+    const songs = await Promise.all(entries.map(async s => {
+      const map = s.provider === 'beatsaver' && details.get(s.mapId.toLowerCase());
+      const version = map?.versions?.find(v => v.state === 'Published') ?? map?.versions?.[0];
+      const sec = Number.isFinite(s.seconds) ? Math.floor(s.seconds) : 0;
+      return { id: s.provider === 'beatsaver' ? s.mapId : `${s.provider}:${s.mapId}`,
+        title: s.title ?? map?.metadata?.songName ?? s.mapId, artist: map?.metadata?.songAuthorName ?? '',
+        sec, length: sec ? `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}` : null,
+        cover: await artwork(version?.coverURL, options.signal) };
+    }));
+    return { id: p.id, name: p.title ?? p.id, owner: 'AeroBeat', daily: true, free: true,
+      songs, cover: songs[0].cover, theme: p.themeId, total: `${Math.round(songs.reduce((n, s) => n + s.sec, 0) / 60)} min` };
+  } catch { return null; }
+}
+
+export const dailyReady = liveDaily ? loadDaily().then(p => { today = p; }) : Promise.resolve();

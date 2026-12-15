@@ -14,6 +14,8 @@ const HUES = [[205, 190], [165, 140], [40, 18], [280, 220], [120, 180], [330, 20
 const coverCache = new Map();
 /** Procedural cover art: a soft two-colour gradient, a sun disc and a few waves. */
 export function cover(seed) {
+  // Latest's public daily already supplies decoded cover images, or null if unavailable.
+  if (seed === null || typeof seed === 'object') return seed;
   if (coverCache.has(seed)) return coverCache.get(seed);
   let s = seed * 9301 + 49297; const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
   const [h1, h2] = HUES[seed % HUES.length];

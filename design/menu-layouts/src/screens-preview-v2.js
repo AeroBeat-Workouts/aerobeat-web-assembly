@@ -2,7 +2,7 @@
 // Playlist + per-song editor). This module owns the review-local fixtures and rules the kit leaves to the host:
 // effective mode/modifiers/theme, chart source resolution (AeroBeat / BeatSaver with per-song fallback;
 // Difficulty Auto fixes AeroBeat), availability and per-athlete/playlist overrides (state.songOverrides).
-// No playlist, save, entitlement, chart or tracking service is called.
+// Latest supplies a public daily playlist. Save, entitlement, chart and tracking remain simulated.
 import { narrowFramedScreens } from '@aerobeat/web-ui/menu-kit';
 import { createPreviewScreen } from '@aerobeat/web-ui/screens';
 import { providerLogo, providerLogosReady } from './provider-logos.js';

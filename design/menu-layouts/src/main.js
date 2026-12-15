@@ -37,6 +37,7 @@ import { attachFitFraming, FRAME_MARGIN } from './framing-fit.js';
 import { syncTokens, CENTRE } from './tokens.js';
 import { savedCalibration, clearSavedCalibration, CALIBRATION_VR_COPY, SAVED_CALIBRATION_KEY, PROFILE_CALIBRATION_KEY } from './mock-calibration.js';
 import { resetTracking } from './mock-tracking.js';
+import { dailyReady, liveDaily, today } from './daily.js';
 Object.assign(screens, homeV2UtilityScreens, previewV2Screens, themeV2Screens, infoV2Screens, createV2Screens, recordingsV2Screens, avatarV2Screens, under13Screens);
 // The shared Home is the only menu family, including the ordinary no-query entry.
 
@@ -161,6 +162,11 @@ const nav = {
     // This does not change the saved-calibration policy or start an XR session itself.
     if (id === 'setup-vr' && menu.xr.active) id = 'tpose';
     if (id.startsWith('settings-') || id === 'home-v2-audio' || id === 'home-v2-calibration') homeV2State.panel = 'settings';
+    // A stale daily share must not resolve to the fixture fallback after rollover.
+    if (liveDaily && id === 'home-v2-preview' && /^daily(?:-|$)/.test(params.id)) {
+      if (today && (params.id === 'daily' || params.id === today.id)) params.id = today.id;
+      else { id = 'home-v2'; params = { panel: 'home' }; }
+    }
     // Never substitute a different workout for a retired discovery link.
     if (typeof params.id === 'string' && params.id.startsWith('discovery-')) {
       id = returningPlayer() ? 'home-v2' : 'setup'; params = {};
@@ -547,6 +553,7 @@ let startParams = {};
 if (registered(start) && Q.has('params')) {
   try { startParams = JSON.parse(Q.get('params')); } catch { /* Use screen defaults. */ }
 }
+await dailyReady;
 nav.go(start, startParams);
 
 // Probe hooks for shots.mjs and e2e.mjs
