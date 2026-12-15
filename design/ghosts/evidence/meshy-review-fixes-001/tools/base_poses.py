@@ -96,6 +96,39 @@ def garment_coverage(body, path):
             faces[index].material_index = len(body.data.materials)-1
 
 
+def side_panels(mesh):
+    # One continuous side stripe instead of the split, pre-warped print on
+    # the atlas. Measure around each leg from the outer seam in rest space.
+    uv = mesh.uv_layers.active
+    for loop in mesh.loops:
+        x,y,z = mesh.vertices[loop.vertex_index].co
+        uv.data[loop.index].uv = (.5+1.35*(y+.022), abs(x))
+    mat = mesh.materials[0] = bpy.data.materials.new('Contour shorts')
+    mat.use_nodes = True
+    tree = mat.node_tree
+    bsdf = tree.nodes.get('Principled BSDF')
+    coords = tree.nodes.new('ShaderNodeTexCoord')
+    split = tree.nodes.new('ShaderNodeSeparateXYZ')
+    stripe = tree.nodes.new('ShaderNodeValToRGB')
+    tree.links.new(coords.outputs['UV'],split.inputs[0])
+    tree.links.new(split.outputs['X'],stripe.inputs[0])
+    navy,ice,white = (.018,.029,.049,1),(.18,.71,.84,1),(.8,.85,.91,1)
+    ramp = stripe.color_ramp
+    ramp.elements[0].color = ramp.elements[1].color = navy
+    for pos,color in [(.38,navy),(.382,ice),(.397,ice),(.399,white),
+                      (.601,white),(.603,ice),(.618,ice),(.62,navy)]:
+        ramp.elements.new(pos).color = color
+    outer = tree.nodes.new('ShaderNodeMath')
+    outer.operation = 'GREATER_THAN'
+    outer.inputs[1].default_value = .17
+    tree.links.new(split.outputs['Y'],outer.inputs[0])
+    mix = tree.nodes.new('ShaderNodeMixRGB')
+    mix.inputs[1].default_value = navy
+    tree.links.new(outer.outputs[0],mix.inputs[0])
+    tree.links.new(stripe.outputs[0],mix.inputs[2])
+    tree.links.new(mix.outputs[0],bsdf.inputs['Base Color'])
+
+
 def load(style,mode):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     boxing = mode=='boxing'
@@ -137,6 +170,26 @@ def load(style,mode):
         collar = min(1,max(0,(p.z-.12)/.09)) * min(1,max(0,(.07-p.y)/.12))
         p.z += .052*collar
         p.x += .24*collar*(p.x-s*(.45 if style=='female' else .40))
+        # Pull the projecting outsole corners inside the toe cap and seat the
+        # long bottom edges on a common plane, retaining the raised toe.
+        toe = p.y - (.046 if style=='female' else 0)
+        if p.z < .1 and toe > .17:
+            reach = abs(p.x) - (.45 if style=='female' else .40)
+            if reach > .15:
+                p.x -= s*.029*min(1,(toe-.17)/.09)
+            elif reach > .125 and toe > .28:
+                p.x -= s*.015
+                p.z -= .012
+        if p.z < .036:
+            p.z = .0072 + max(0,toe-.185)*.29
+    if style == 'male':
+        # Lift the recessed cheek point out of the fold. All UV copies and
+        # all shape keys must move together to keep the face closed.
+        for v in body.data.vertices:
+            if (v.co-V((-.11759,.06922,3.25649))).length < .001:
+                v.co += V((-.004,.018,0))
+                for key in body.data.shape_keys.key_blocks:
+                    key.data[v.index].co = v.co
     shirt = layers['shirt'].data
     if style == 'female':
         for v in shirt.vertices:
@@ -162,7 +215,13 @@ def load(style,mode):
     cy, rx, ry = (0,.277,.208) if male else (.13,.286,.185)
     for v in shirt.vertices:
         p = v.co
-        w = min(1,max(0,(2.19-p.z)/.18))
+        if male:
+            w = min(1,max(0,(2.19-p.z)/.18))
+        else:
+            # Straight fall from the ribs to the hem, rather than flaring
+            # the last two rows to meet the old hip width.
+            rx = .248 + .024*min(1,max(0,(2.33-p.z)/.34))
+            w = min(1,max(0,(2.46-p.z)/.16))
         if w:
             r = ((p.x/rx)**2 + ((p.y-cy)/ry)**2)**.5
             p.y -= cy
@@ -176,14 +235,21 @@ def load(style,mode):
             p.x *= .955-.067*waist
             p.y *= .91 if p.y > 0 else .97
         # The deeper Flow crouch lifts the outer thigh into the shirt.
-        start = 1.82 if male else 1.91
-        w = min(1,max(0,(p.z-start)/.085))
+        if not male:
+            rx = .272
+            fit = min(1,max(0,(p.z-1.46)/.2))
+            p.x *= 1-.115*fit
+            p.y = .084 + (p.y-.084)*(1-.21*fit)
+        start = 1.82 if male else 1.69
+        w = min(1,max(0,(p.z-start)/(.085 if male else .25)))
         if w:
             p.y -= cy
             r = ((p.x/(rx-.031))**2 + (p.y/(ry-.027))**2)**.5
             p.xy *= 1-w*max(0,1-1/r)
             if p.y < 0: p.y *= 1-.18*w
             p.y += cy
+    if male:
+        side_panels(layers['shorts'].data)
     # Keep both overlapping edges on the pelvis, not opposing thighs.
     for garment in (layers['shirt'], layers['shorts']):
         for v in garment.data.vertices:
@@ -195,6 +261,15 @@ def load(style,mode):
                 if w == 1: group.remove([v.index])
                 else: group.add([v.index],weight*(1-w),'REPLACE')
             garment.vertex_groups['Hips'].add([v.index],w,'ADD')
+    if not male:
+        # Long thigh triangles span the coverage boundary. Tuck their upper
+        # ends inside the fitted seat without hiding exposed leg at the hem.
+        for v in body.data.vertices:
+            p = v.co
+            if 1.46 < p.z < 1.86 and .21 < abs(p.x) < .44:
+                p.x *= 1-.17*min(1,(p.z-1.46)/.135,(1.86-p.z)/.12)
+                for key in body.data.shape_keys.key_blocks:
+                    key.data[v.index].co.x = p.x
     # The fitted shorts end at 1.39–1.41. Include the neutral upper-thigh
     # triangles below the old 1.55 cutoff, retaining a band above each hem.
     for face in body.data.polygons:
@@ -232,7 +307,8 @@ def load(style,mode):
         weight = min(1,max(0,(.39-q.z)/.145))
         x = .45 if style=='female' else .40
         center = V((x if v.co.x > 0 else -x,-.055 if style=='female' else -.105,q.z))
-        offset = (center-q)*.72
+        inset = min(1,max(0,(.29-q.z)/.075))
+        offset = (center-q)*(.11+.42*inset) + V((.017 if side=='Right' else -.009,.018,0))
         if style=='male':
             # Center the shin in the asymmetric opening without collapsing it.
             offset = (center-q)*.12 + V((.009,.016,0))
