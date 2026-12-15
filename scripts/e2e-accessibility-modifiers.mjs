@@ -633,6 +633,16 @@ async function runCase(input, mode, hand, iwer) {
   contexts.add(context);
   const page = await context.newPage(), game = page.locator('aero-game');
   page.setDefaultTimeout(30000);
+  const collectCalibrationTrace = async () => {
+    if (input !== 'flat' || poseMode !== 'camera' || row.calibrationTrace) return;
+    const trace = await page.evaluate(() => {
+      const t = window.__accessibilityCalibrationTrace;
+      if (!t) return null;
+      t.unsubscribe?.(); delete window.__accessibilityCalibrationTrace;
+      return { samples: t.samples, dropped: t.dropped, error: t.error };
+    }).catch(error => ({ unavailable: String(error) }));
+    if (trace) row.calibrationTrace = trace;
+  };
   const shot = async label => { const file = path.join(out, `${row.id}-${label}.png`); await page.screenshot({ path: file }); row.screenshots.push(file); };
   page.on('pageerror', error => row.errors.push(error.stack ?? error.message));
   page.on('console', message => { if (message.type() === 'error') row.errors.push(message.text()); });
@@ -757,6 +767,31 @@ async function runCase(input, mode, hand, iwer) {
     const libraryIndex = await page.evaluate(packageId => window.__integration.libraryPlace().items.findIndex(item => item.packageId === packageId && item.collectionId), base.packageId);
     check(row, 'normal Library exposes the exact imported package', libraryIndex >= 0, { packageId: base.packageId, libraryIndex });
     if (input === 'vr') check(row, 'normal setup retains the genuine menu XR session for Library Play', await page.evaluate(() => window.__integration.menu.xr.active));
+    if (input === 'flat' && poseMode === 'camera') await game.evaluate(g => {
+      // Observe every native input publication; polling can miss disqualified CV
+      // frames. This owns only diagnostic storage, never input/capture state.
+      const trace = { samples: [], dropped: 0, error: null, unsubscribe: null };
+      window.__accessibilityCalibrationTrace = trace;
+      trace.unsubscribe = g.graph.input.subscribe(s => {
+        try {
+          if (trace.samples.length >= 4096) { trace.dropped += 1; return; }
+          const c = s.calibration, q = s.calibrationChecklist;
+          trace.samples.push({
+            observedAt: performance.now(), inputTimestampMs: s.timestampMs,
+            sourceIdentity: s.sourceIdentity, sessionState: g.graph.gameplay.getSnapshot().session.state,
+            startRequested: g.sessionStartRequested, captureEnabled: g.webcamCalibrationCaptureEnabled,
+            consumedPoseTimestampMs: g.latestPoseTimestampMs,
+            latestCvPoseTimestampMs: g.graph.cv.getLatestPoseFrame()?.timestampMs ?? null,
+            calibration: { state: c.state, readiness: c.readiness, calibrationId: c.calibrationId,
+              invalidationReason: c.invalidationReason, holdProgressMs: c.holdProgressMs, holdDurationMs: c.holdDurationMs },
+            freshCalibrationRequired: s.tracking.freshCalibrationRequired,
+            checklist: { measuredAt: q.measuredAt, activeHand: q.activeHand,
+              requiredAnchorNames: [...q.requiredAnchorNames], armsLevel: q.armsLevel,
+              elbowsStraight: q.elbowsStraight, validSpan: q.validSpan, qualified: q.qualified }
+          });
+        } catch (error) { trace.error = String(error); }
+      });
+    });
     await pressMenu(page, `library-row-${libraryIndex}`, hand);
     if (input === 'vr') await page.evaluate(() => {
       const d = window.__xrDevice;
@@ -786,7 +821,8 @@ async function runCase(input, mode, hand, iwer) {
       await page.waitForFunction(() => Boolean(document.querySelector('aero-game').graph.input.getSnapshot().calibration.calibrationId), null, { timeout: 30000 });
       await page.evaluate(() => { window.__accessibilityPose.mode = 'rest'; });
     }
-    await stateWait(page, ['playing'], 45000);
+    try { await stateWait(page, ['playing'], 45000); }
+    finally { await collectCalibrationTrace(); }
     const started = await snapshot(game);
     if (input === 'vr') {
       row.xrCalibration = await game.evaluate(g => ({ calibration: g.xrPresentation?.calibration ?? null, head: { x: window.__xrDevice.position.x, y: window.__xrDevice.position.y, z: window.__xrDevice.position.z } }));
@@ -946,6 +982,7 @@ async function runCase(input, mode, hand, iwer) {
     if (input === 'flat' && poseMode === 'camera') row.cvAtFailure = await game.evaluate(g => g.graph.cv.getStatus()).catch(e => ({ unavailable: String(e) }));
     await shot('failure').catch(e => row.errors.push(`screenshot unavailable: ${e}`));
   } finally {
+    await collectCalibrationTrace();
     writeReport();
     await context.close(); contexts.delete(context);
   }
