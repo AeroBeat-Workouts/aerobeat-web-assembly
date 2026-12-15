@@ -116,9 +116,8 @@ function fixture() {
   // Utility host intent spies only; public artwork/lifetime is covered by the15 component tests.
   const utilityIntentSpy = name => (kit, view, actions) => {
     calls.push([name + '-render', view, actions]);
-    const entries = name === 'more-v2' ? ['settings', 'library'] : view.rows.map(row => row.id);
-    const parts = entries.map(id => kit.add({ key: name === 'more-v2' ? `more-${id}` : name === 'themes-v2' ? `theme-row-${id}` : `privacy-${id}`,
-      onSelect: () => name === 'more-v2' ? actions[id]() : actions.select(id) }));
+    const parts = view.rows.map(({ id }) => kit.add({ key: name === 'themes-v2' ? `theme-row-${id}` : `privacy-${id}`,
+      onSelect: () => actions.select(id) }));
     return { parts, reveal() {}, update(next) { calls.push([name + '-update', next]); }, remove() { for (const p of parts) kit.remove(p); } };
   };
   // These spies record the current public gameplay view/actions and lifetime only.
@@ -131,7 +130,7 @@ function fixture() {
     return screen;
   };
   const context = {
-    renderMoreV2: utilityIntentSpy('more-v2'), renderPrivacyV2: utilityIntentSpy('privacy-v2'),
+    renderPrivacyV2: utilityIntentSpy('privacy-v2'),
     renderSettingsV2: settingsIntentSpy('settings-v2', renderSettingsV2),
     renderAccountV2: settingsIntentSpy('account-v2', renderAccountV2),
     renderOptionsV2: settingsIntentSpy('options-v2', renderOptionsV2),
@@ -1396,44 +1395,47 @@ test('real async Account snapshots and every patch receive current metadata; nat
   assert.equal(c.round5Host.route, 'account'); assert.equal(c.calibrationUi.native.fresh, true);
 });
 
-test('activated More/Privacy/Themes retain the same shared factory/framing', () => {
+test('activated Friends/Privacy/Themes retain the same shared factory/framing', () => {
   const menu = menuFixture(), legacy = [], shared = [];
   const factory = into => () => { const kit = kitFixture(); into.push(kit); return kit; };
   const host = createRound5Host({ menu, pc: {}, makeKit: factory(legacy), makeSharedKit: factory(shared) });
   const build = () => ({ parts: [], update() {}, remove() {}, reveal() {} });
   host.show('library', build);
-  for (const route of ['more', 'privacy', 'settings', 'account', 'options']) { host.show(route, build); assert.equal(host.kit, shared[0]); }
+  for (const route of ['friends', 'privacy', 'settings', 'account', 'options']) { host.show(route, build); assert.equal(host.kit, shared[0]); }
   assert.equal(legacy.length, 1); assert.equal(legacy[0].disposals, 1); assert.equal(shared.length, 1);
   host.show('themes', build); assert.equal(host.kit, shared[0]); assert.equal(shared[0].disposals, 0); assert.equal(legacy.length, 1);
   const framing = readFileSync(new URL('../src/integration/home-kit.js', import.meta.url), 'utf8');
-  assert.match(framing, /framedScreens: new Set\(\['home', 'preview', 'search', 'settings', 'account', 'options', 'more', 'privacy', 'themes', \.\.\.ONBOARDING_V2_ROUTES\]\)/);
+  assert.match(framing, /framedScreens: new Set\(\['home', 'preview', 'search', 'settings', 'friends', 'account', 'options', 'privacy', 'themes', \.\.\.ONBOARDING_V2_ROUTES\]\)/);
   const routes = source.match(/sharedRoutes: \[([^\]]+)\]/)?.[1];
   assert.ok(routes);
-  for (const route of ['home', 'preview', 'search', 'settings', 'account', 'options', 'more', 'privacy', 'themes', 'playing', 'paused', 'between']) assert.ok(routes.includes(`"${route}"`), `shared route ${route}`);
+  for (const route of ['home', 'preview', 'search', 'settings', 'friends', 'account', 'options', 'privacy', 'themes', 'playing', 'paused', 'between']) assert.ok(routes.includes(`"${route}"`), `shared route ${route}`);
   assert.ok(routes.includes('...ONBOARDING_V2_ROUTES'));
-  assert.match(source, /import \{ renderMoreV2, renderPrivacyV2, renderThemesV2 \} from "\.\/utilities-v2\.js"/);
+  assert.doesNotMatch(routes, /["']more["']/);
+  assert.doesNotMatch(source, /renderMoreV2|route === "more"/);
+  assert.match(source, /import \{ renderPrivacyV2, renderThemesV2 \} from "\.\/utilities-v2\.js"/);
   assert.match(source, /import \{ createTextEntry, setTheme, themeList \} from "@aerobeat\/web-ui\/menu-kit"/);
   host.dispose();
 });
 
-test('actual More preserves identity/navigation and opens the host-owned native-data Library without old chrome', () => {
+test('actual Settings preserves identity/navigation and opens the host-owned native-data Library without old chrome', () => {
   const f = fixture(), c = f.context;
   c.myMusic={libraryItem:()=>({title:'My Music',sub:'Your songs'})};c.game.libraryView={songs:[]};
   const start=source.indexOf('function libraryPlace(');vm.runInContext(source.slice(start,source.indexOf('\n}',start)+2),c);
-  // Same intent-spy boundary as the existing Settings/More presenters in this fixture.
+  // Use the real Settings footer; spy only on Library's incoming model and actions.
   c.renderLibraryV2=(owner,view,actions)=>{f.calls.push(['library-render',view,actions]);
     const parts=[owner.add({key:'library-body'}),owner.add({key:'library-home',onSelect:actions.home})];
     return{parts,reveal(){},update(){},remove(){for(const p of parts)owner.remove(p);}};};
   c.auth.athlete = { friends: { handle: 'ActualAthlete#1234' } };
-  c.probe.showRound5('more'); const call = f.calls.findLast(v => v[0] === 'more-v2-render');
+  c.probe.showRound5('settings'); const call = f.calls.findLast(v => v[0] === 'settings-v2-render');
   assert.equal(call[1].signedIn, true); assert.equal(call[1].paid, true); assert.equal(call[1].handle, 'ActualAthlete#1234');
   assert.equal(call[1].tierLabel, 'Premium'); assert.equal(c.round5Host.kit, f.kit);
   for (const key of ['account-chip', 'strip-fullscreen', 'strip-settings']) assert.equal(f.part(key), undefined);
   for (const key of ['home', 'search', 'library', 'friends', 'settings', 'account', 'calibrate', 'fullscreen', 'back']) assert.equal(typeof call[2][key], 'function');
-  f.part('more-settings').onSelect(); assert.equal(c.round5Host.route, 'settings');
-  c.probe.showRound5('more'); f.part('more-library').onSelect();
+  assert.equal(call[1].groups.some(group => group.id === 'more'), false);
+  assert.equal(c.round5Host.route, 'settings');
+  f.part('v2-nav-library').onSelect();
   assert.equal(c.round5Host.active,true);assert.equal(c.round5Host.route,'library');assert.equal(c.vertical.route,'library');
-  assert.equal(f.menu.screen.id,'home','More cannot delegate to disabled stock Library');assert.equal(c.round5Host.kit,f.kit);
+  assert.equal(f.menu.screen.id,'home','Settings cannot delegate to disabled stock Library');assert.equal(c.round5Host.kit,f.kit);
   const library=f.calls.findLast(v=>v[0]==='library-render');
   assert.equal(library[1].signedIn,true);assert.equal(library[1].handle,'ActualAthlete#1234');assert.equal(library[1].title,'Library');
   assert.ok(f.part('library-body'));f.part('library-home').onSelect();assert.equal(c.round5Host.route,'home');
@@ -1499,8 +1501,8 @@ test('actual Privacy failed native save retains old values; completion after rou
   c.probe.showRound5('privacy'); let complete;
   c.auth.api.request = (path, options) => new Promise((resolve, reject) => { f.calls.push(['privacy-api', path, options]); complete = () => reject(new Error('Native preference failed')); });
   const pending = f.calls.findLast(v => v[0] === 'privacy-v2-render')[2].select('region');
-  c.probe.showRound5('more'); complete(); await pending;
-  assert.equal(c.round5Host.route, 'more'); assert.equal(c.state.prefs.regionOptOut, false); assert.equal(c.vertical.privacySaving, false);
+  c.probe.showRound5('settings'); complete(); await pending;
+  assert.equal(c.round5Host.route, 'settings'); assert.equal(c.state.prefs.regionOptOut, false); assert.equal(c.vertical.privacySaving, false);
   c.probe.showRound5('privacy'); const view = f.calls.findLast(v => v[0] === 'privacy-v2-render')[1];
   assert.equal(view.rows[1].on, true); assert.equal(view.saving, false);
   assert.ok(f.calls.some(v => v[0] === 'say' && /Could not change the country setting/.test(v[1])));

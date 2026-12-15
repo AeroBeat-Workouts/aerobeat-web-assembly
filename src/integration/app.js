@@ -62,7 +62,7 @@ import { ISSUE_CHOICES, playlistIssueContext, issueFormUrl } from "./round5-issu
 import { renderSettingsV2, renderFriendsV2, renderAccountV2, renderOptionsV2, renderCameraMenuControlsV2, renderInfoAboutV2 } from "./settings-v2.js";
 import thirdPartyLicensesUrl from "../../THIRD_PARTY_LICENSES.txt?url";
 import thirdPartyLicensesText from "../../THIRD_PARTY_LICENSES.txt?raw";
-import { renderMoreV2, renderPrivacyV2, renderThemesV2 } from "./utilities-v2.js";
+import { renderPrivacyV2, renderThemesV2 } from "./utilities-v2.js";
 import { buildIdentityText } from "./build-identity.js";
 import { previewScreenModel } from "./preview-screen-model.js";
 import { getGameSetupSnapshot, setGameSetupSnapshot } from "../game-setup-coordinator.js";
@@ -287,13 +287,13 @@ function hideGameControls() {
 
 function bindRound5(m) {
   round5Host = createRound5Host({ menu: m, pc, makeSharedKit: createMenuKit,
-    sharedRoutes: ["home", "preview", "search", "settings", "friends", "account", "options", "more", "privacy", "themes", "camera-menu-controls", "info", "playing", "paused", "between", "results", "library", "archive", "for-you", ...ONBOARDING_V2_ROUTES] });
+    sharedRoutes: ["home", "preview", "search", "settings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "info", "playing", "paused", "between", "results", "library", "archive", "for-you", ...ONBOARDING_V2_ROUTES] });
   const host = round5Host;
   const offHomeFraming = attachSharedMenuFraming(m, host,
     () => state.mode === "menu" && !m.hidden,
     () => {
       if (state.mode !== "menu") return;
-      if (["home", "preview", "search", "settings", "account", "options", "more", "privacy", "themes", "camera-menu-controls", "info", "results", "library", "archive", "for-you"].includes(host.route)) showRound5(host.route);
+      if (["home", "preview", "search", "settings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "info", "results", "library", "archive", "for-you"].includes(host.route)) showRound5(host.route);
       else if (ONBOARDING_V2_ROUTES.includes(host.route)) host.screen?.update();
     });
   let nativeScreen = m.screen?.id, cameraFrameAt = 0, gameplayService = null, offGameplay = null, tornDown = false;
@@ -340,7 +340,7 @@ function bindRound5(m) {
     if (kitHost?.open) { host.suspend(); game.setHostedXrHudVisible(true); camera?.setVisible(true); nativeScreen = id; return; }
     camera?.setVisible(!host.active);
     // Native Back from an unported domain screen returns to this Home, not a second menu.
-    if (!host.active && id !== nativeScreen && ["home", "settings", "more", "privacy", "account", "preview"].includes(id)) {
+    if (!host.active && id !== nativeScreen && ["home", "settings", "privacy", "account", "preview"].includes(id)) {
       if (id === "preview") selectPlaylist(previewPlaylist());
       else if (id === "account") void showAccountPlace();
       else showRound5(id);
@@ -1231,7 +1231,6 @@ function refreshRound5() {
   else if (vertical.route === "friends") round5Host.update(friendsMenuView());
   else if (vertical.route === "privacy") round5Host.update(privacyMenuView());
   else if (vertical.route === "camera-menu-controls") round5Host.update(cameraMenuControls.model());
-  else if (vertical.route === "more") round5Host.update(menuIdentityView({}));
   else if (vertical.route === "themes") round5Host.update(themesView());
   else if (["library", "archive", "for-you"].includes(vertical.route)) round5Host.update(libraryView(vertical.route));
 }
@@ -1294,7 +1293,7 @@ function showRound5(route, supplied = null, actions = null) {
     const input = calibrationUi.enteredInput ?? vertical.input;
     route = input === "vr" ? "setup-vr" : input === "webcam" ? "setup-webcam" : "setup";
   }
-  if (!["home", "preview", "search", "settings", "friends", "account", "options", "more", "privacy", "themes", "camera-menu-controls", "info", "results", "library", "archive", "for-you", "sign-in", ...ONBOARDING_V2_ROUTES].includes(route)) {
+  if (!["home", "preview", "search", "settings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "info", "results", "library", "archive", "for-you", "sign-in", ...ONBOARDING_V2_ROUTES].includes(route)) {
     say(`Could not open ${route}: this page is not available.`);
     return false;
   }
@@ -1349,7 +1348,7 @@ function showRound5(route, supplied = null, actions = null) {
       const controller = getSearchController(), entry = createTextEntry(kit, menu);
       screen = renderSearchV2(kit, view, {
         requestQuery: entry.requestQuery, imageFor,
-        search: controller.search, setPage: controller.setPage, setOrder: controller.setOrder,
+        searchRoute: () => showRound5("search"), search: controller.search, setPage: controller.setPage, setOrder: controller.setOrder,
         setTags: controller.setTags, highlight: controller.highlight, selectVersion: (hash) => {
           if (hash !== controller.snapshot.selected?.versions[0]?.hash) {
             vertical.error = "Only the latest map version can currently be generated."; refreshRound5(); return;
@@ -1394,7 +1393,7 @@ function showRound5(route, supplied = null, actions = null) {
       });
       return screen;
     }
-    else if (["settings", "friends", "account", "options", "more", "privacy", "themes", "camera-menu-controls", "info"].includes(route)) {
+    else if (["settings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "info"].includes(route)) {
       const navigation = {
         home: () => showRound5("home"), search: () => showRound5("search"), library: () => legacyPlace("library"),
         friends: () => showRound5("friends"), account: () => { void showAccountPlace(); }, settings: () => showRound5("settings"), calibrate: requestRecalibration,
@@ -1404,7 +1403,6 @@ function showRound5(route, supplied = null, actions = null) {
       else if (route === "camera-menu-controls") screen = renderCameraMenuControlsV2(kit, menuIdentityView(cameraMenuControls.model()), {
         ...navigation, back: () => showRound5("settings"), setCameraControls,
       });
-      else if (route === "more") screen = renderMoreV2(kit, menuIdentityView({}), { ...navigation, back: () => showRound5("home") });
       else if (route === "themes") screen = renderThemesV2(kit, themesView(), { ...navigation, imageFor: (url) => imageFor(url),
         back: () => showRound5("settings"), select: (id) => { void selectThemeRow(id); } });
       else if (route === "privacy") screen = renderPrivacyV2(kit, privacyMenuView(), { ...navigation,
@@ -1427,18 +1425,17 @@ function showRound5(route, supplied = null, actions = null) {
         openSource: (_noticeId, sourceUrl) => window.open(sourceUrl, "_blank", "noopener,noreferrer"),
       });
       else if (route === "settings") screen = renderSettingsV2(kit, menuIdentityView({ versionText: buildIdentityText(settingsIdentity), groups: [
-        { id: "theme", label: "Theme" }, { id: "account", label: "Account", icon: "account" },
-        ...(auth.athlete ? [{ id: "privacy", label: "Privacy", icon: "settings" }] : []),
+        { id: "account", label: "Account", icon: "account" },
         CAMERA_MENU_CONTROLS_SETTING,
-        { id: "more", label: "More", icon: "settings" },
         { id: "info", label: "Info / About" },
+        ...(auth.athlete ? [{ id: "privacy", label: "Privacy", icon: "settings" }] : []),
+        { id: "theme", label: "Theme" },
       ] }), { ...navigation, back: () => showRound5("home"), select: (id) => {
         if (id === "theme") showRound5("themes");
         else if (id === "privacy") void menu.setPlace("privacy", privacyPlace()).then(() => showRound5("privacy"));
         else if (id === "account") void showAccountPlace();
         else if (id === CAMERA_MENU_CONTROLS_SETTING.id) showRound5("camera-menu-controls");
         else if (id === "info") showRound5("info");
-        else showRound5("more");
       } });
       else {
         // Retain the actual host snapshot across native viewport/XR re-framing.
@@ -1565,7 +1562,6 @@ function onItem(item) {
     if (data && playlist) selectPlaylist(playlist);
     return;
   }
-  if (item.screen === "more" && data?.title === "Settings") { void menu.goTo({ id: "settings" }); return; }
   if (item.screen === "settings" && data?.action === "themes") { showRound5("themes"); return; }
   // VR: device-code sign-in (a code + QR to approve on a phone), or "Open in browser".
   if (item.screen === "settings" && data?.action === "sign-in") { signIn(); return; }

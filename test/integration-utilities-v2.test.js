@@ -8,7 +8,8 @@ import { Vec3, BoundingBox } from 'playcanvas';
 import { createHands, HOLD_MS } from '../src/menu/hands.js';
 import { bindMenuTheme, setPalette, themeList, menuMetrics, menuLayout } from '@aerobeat/web-ui/menu-kit';
 import * as aqua from '@aerobeat/theme-frutiger-aqua/primitives';
-import { renderThemesV2, renderMoreV2, renderPrivacyV2 } from '../src/integration/utilities-v2.js';
+import { renderThemesV2, renderPrivacyV2 } from '../src/integration/utilities-v2.js';
+import { renderSettingsV2 } from '../src/integration/settings-v2.js';
 bindMenuTheme(aqua);
 const themes = () => themeList().map(row => ({ ...row, locked: false }));
 const privacy = () => [{ id: 'capture', label: 'Share my play data', sub: 'On', on: true },
@@ -48,7 +49,7 @@ function fixture(render, patch = {}, { narrow = false, xr = false, callbacks = {
 }
 
 test('public Theme/DevicePrivacy retain free navigation and exact native privacy IDs/parts/inputs without optimistic saves', () => {
-  for (const render of [renderThemesV2, renderPrivacyV2, renderMoreV2]) for (const signedIn of [false, true]) {
+  for (const render of [renderThemesV2, renderPrivacyV2, renderSettingsV2]) for (const signedIn of [false, true]) {
     const f = fixture(render, { signedIn, paid: false });
     for (const name of ['v2-nav-search', 'v2-nav-library']) { assert.equal(f.find(name).locked, false); f.press(name); }
     assert.deepEqual(f.calls, [['search'], ['library']]); f.cleanup();
@@ -204,15 +205,22 @@ test('remove owns only its parts; stale native callbacks/updates cannot resurrec
   }
 });
 
-test('More uses the actual public Settings list with honest title and only existing Root choices/native intents', () => {
+test('Settings exposes direct Library navigation and guards busy, missing and stale intents', () => {
+  const groups = [{ id: 'theme', label: 'Theme' }];
   for (const options of [{}, { narrow: true }, { narrow: true, xr: true }]) {
-    const f = fixture(renderMoreV2, {}, options); assert.ok(f.find('v2-settings')); assert.ok(f.draw().painted.includes('More'));
-    assert.equal(f.find('more-v2-panel'), undefined);
-    assert.deepEqual([...f.items].filter(p => p.settingId).map(p => p.settingId), ['settings', 'library']);
-    for (const id of ['settings', 'library']) { const p = f.find('more-' + id); f.press(p.name); assert.deepEqual(f.calls.at(-1), [id, p, 'native-test']); }
-    f.screen.update({ ...f.view, saving: true }); f.press('more-settings'); assert.equal(f.calls.length, 2);
+    const f = fixture(renderSettingsV2, { groups }, options);
+    const painted = f.draw().painted;
+    assert.ok(painted.includes('Settings'));
+    if (!options.narrow) assert.ok(!painted.includes('More'));
+    const row = f.find('settings-theme'), library = f.find('v2-nav-library');
+    f.press(row.name); f.press(library.name);
+    assert.deepEqual(f.calls, [['select', 'theme', row, 'native-test'], ['library']]);
+    f.screen.update({ ...f.view, saving: true });
+    assert.equal(library.disabled, true); f.press(row.name); f.press(library.name); assert.equal(f.calls.length, 2);
     f.screen.update({ ...f.view, error: 'Actual Root error' }); assert.ok(f.draw().painted.includes('Actual Root error'));
-    const p = f.find('more-settings'); f.screen.remove(); p.onSelect(p, 'stale'); assert.equal(f.calls.length, 2); f.cleanup();
+    assert.equal(library.disabled, false);
+    f.screen.remove(); library.onSelect(library, 'stale'); row.onSelect(row, 'stale'); assert.equal(f.calls.length, 2); f.cleanup();
   }
-  const missing = fixture(renderMoreV2, {}, { callbacks: { library: undefined } }); assert.equal(missing.find('more-library').disabled, true); missing.cleanup();
+  const missing = fixture(renderSettingsV2, { groups }, { callbacks: { library: undefined } });
+  assert.equal(missing.find('v2-nav-library').disabled, true); missing.cleanup();
 });

@@ -17,7 +17,6 @@ import { CAMERA_MENU_CONTROLS_SETTING } from '../src/integration/camera-menu-con
 import { previewScreenModel } from '../src/integration/preview-screen-model.js';
 import { renderPreviewV2 } from '../src/integration/preview-v2.js';
 import { renderSearchV2 } from '../src/integration/search-v2.js';
-import { renderMoreV2 } from '../src/integration/utilities-v2.js';
 import { renderOnboardingV2, ONBOARDING_V2_ROUTES } from '../src/integration/onboarding-v2.js';
 const source = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
 function hook(name) {
@@ -75,7 +74,7 @@ function fixture(t) {
   const pc = { Entity, Vec3, ShaderMaterial, Layer };
   let failure = null;
   const host = createRound5Host({ menu, pc, makeSharedKit: createKit,
-    sharedRoutes: ['home', 'preview', 'search', 'settings', 'more', 'library', 'archive', 'for-you', ...ONBOARDING_V2_ROUTES] });
+    sharedRoutes: ['home', 'preview', 'search', 'settings', 'friends', 'library', 'archive', 'for-you', ...ONBOARDING_V2_ROUTES] });
   const playlist = { id: 'existing', name: 'Existing playlist', maps: [{ id: 'song', songName: 'Existing song' }] };
   const vertical = { route: 'preview', playlist, busy: false }, notes = [], starts = [];
   const modifiers = { speed: 1, locked: false };
@@ -97,7 +96,7 @@ function fixture(t) {
     getGameSetupSnapshot: () => ({ obstaclesEnabled: true }),
     previewChoices: () => ({ mode: 'flow', lane: 'off', knees: true }),
     selectPlaylist() {}, selectMode() {}, selectPreviewLane() {}, selectPreviewKnees() {}, selectPreviewModifier() {},
-    renderHomeV2, renderPreviewV2, renderSettingsV2, renderSearchV2, renderMoreV2,
+    renderHomeV2, renderPreviewV2, renderSettingsV2, renderSearchV2,
     getSearchController: () => ({}), createTextEntry: () => ({ dispose() {} }), imageFor: () => null,
     renderLibraryV2(kit, view, actions) {
       const screen = renderLibraryV2(kit, view, actions);
@@ -133,13 +132,12 @@ test('actual admission-rejected Workout keeps Library and subsequent navigation 
   h.settle();
   assert.ok([...h.host.kit.items].some(p => p.name === 'library-row-1' && p.alive && p.root.enabled && p.show > .9));
   h.select('v2-nav-settings'); assert.equal(h.host.route, 'settings', h.notes.join('\n'));
-  h.select('settings-more'); assert.equal(h.host.route, 'more', h.notes.join('\n'));
   h.settle();
-  // More uses the public Settings panel; verify its own Library row too.
-  for (const name of ['v2-settings', 'more-library']) {
+  assert.ok(![...h.host.kit.items].some(p => p.name === 'settings-more' && p.alive && !p.removing));
+  for (const name of ['v2-settings', 'v2-nav-library', 'v2-nav-friends']) {
     assert.ok([...h.host.kit.items].some(p => p.name === name && p.alive && !p.removing && p.root.enabled && p.show > .9), name);
   }
-  h.select('more-library'); assert.equal(h.host.route, 'library', h.notes.join('\n'));
+  h.select('v2-nav-library'); assert.equal(h.host.route, 'library', h.notes.join('\n'));
   h.select('v2-nav-settings'); assert.equal(h.host.route, 'settings');
   h.select('v2-nav-library'); assert.equal(h.host.route, 'library');
   h.select('v2-nav-search'); assert.equal(h.host.route, 'search', h.notes.join('\n'));
