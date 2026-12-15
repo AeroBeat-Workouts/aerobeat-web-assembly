@@ -16,7 +16,6 @@ import { state, INPUT_MODE_KEY } from './data.js';
 import { screens, playlistById } from './screens.js';
 import { gameplay } from './gameplay.js';
 import { multiplayerState, multiplayerAgeBand, multiplayerPreferences, MULTIPLAYER_KEYS, resetMultiplayerRegistration } from './screens-account.js';
-import { discoveryState, discoveryPlaylists } from './screens-discovery.js';
 import { feedbackState, syncReviewSession } from './screens-feedback.js';
 import { workoutSettingsState } from './screens-settings-workout.js';
 import { socialSettingsState } from './screens-settings-social.js';
@@ -162,12 +161,9 @@ const nav = {
     // This does not change the saved-calibration policy or start an XR session itself.
     if (id === 'setup-vr' && menu.xr.active) id = 'tpose';
     if (id.startsWith('settings-') || id === 'home-v2-audio' || id === 'home-v2-calibration') homeV2State.panel = 'settings';
-    // Legacy playlist/options/play aliases must obey the same Community entry rules.
-    const communityPlaylist = discoveryPlaylists.find(p => p.id === params.id && p.source === 'community');
-    if (communityPlaylist && state.account !== 'premium') { id = 'community'; params = {}; }
-    else if (communityPlaylist && !discoveryState.acceptedWarning) {
-      params = { next: 'home-v2-preview', nextParams: { ...params, id: communityPlaylist.id } };
-      id = 'community-warning';
+    // Never substitute a different workout for a retired discovery link.
+    if (typeof params.id === 'string' && params.id.startsWith('discovery-')) {
+      id = returningPlayer() ? 'home-v2' : 'setup'; params = {};
     }
     // Gameplay Exit is a modal over the existing body, not a new view. Cancel restores
     // the exact handles/parts; other destinations still use ordinary route teardown.
@@ -553,7 +549,7 @@ nav.go(start, startParams);
 
 // Probe hooks for shots.mjs and e2e.mjs
 window.__ml = {
-  nav, kit, menu, state, discoveryState, feedbackState, discoveryPlaylists, workoutSettingsState, socialSettingsState, formSettingsState, screens: Object.keys(screens),
+  nav, kit, menu, state, feedbackState, workoutSettingsState, socialSettingsState, formSettingsState, screens: Object.keys(screens),
   demo, registerDemoStates, homeV2State, homePlaylistIds, homeV2Activity, homeV2ActivityEvent, weeklyGoalState, NAV_OPTIONS, navMore,
   multiplayerState, multiplayerAgeBand, multiplayerPreferences, MULTIPLAYER_KEYS, resetMultiplayerRegistration,
   searchV2State, searchV2Results, searchV2FilterItems, SEARCH_TIME_BUCKETS, SEARCH_CATALOG, previewModifiers, previewV2State, previewShuffled, previewV2Model,

@@ -6,9 +6,6 @@ import { PLAYLISTS, LIBRARY, MUSIC, state, INPUT_MODE_KEY } from './data.js';
 import { buildOnboardingNav } from './onboarding-nav.js';
 import { gameplay } from './gameplay.js';
 import { accountScreens } from './screens-account.js';
-import { musicScreens } from './screens-music.js';
-import { discoveryScreens, discoveryPlaylists } from './screens-discovery.js';
-import { feedbackScreens } from './screens-feedback.js';
 import { demoAction } from './demo-picker.js';
 import { mockCalibrationPanel, savedCalibration } from './mock-calibration.js';
 import { createCalibrationScreen, createSetupScreen } from '@aerobeat/web-ui/screens';
@@ -18,7 +15,7 @@ import { homeV2Screens } from './screens-home-v2.js';
 import { weeklyGoalScreens } from './screens-weekly-goal.js';
 import { socialSettingsScreens } from './screens-settings-social.js';
 
-const allPlaylists = () => ({ ...PLAYLISTS, ...Object.fromEntries([...LIBRARY, ...MUSIC.playlists, ...MUSIC.shared, ...discoveryPlaylists].map((p) => [p.id, p])) });
+const allPlaylists = () => ({ ...PLAYLISTS, ...Object.fromEntries([...LIBRARY, ...MUSIC.playlists, ...MUSIC.shared].map((p) => [p.id, p])) });
 export const playlistById = (id) => allPlaylists()[id] ?? PLAYLISTS.daily;
 /** Compatibility hook for existing simulation callers; the shared Demo owns its presentation. */
 export function mockPill(kit, x, y, label, onSelect, w = 230) {
@@ -255,9 +252,6 @@ export const screens = {
   tpose: { build: tpose, strip: false, onboarding: firstRunOnly, back: (p) => p.then ? [p.then, p.thenParams ?? {}] : state.input === 'vr' ? ['setup-vr', {}] : ['setup-tracking', {}] },
   ...gameplay.screens,
   ...accountScreens,
-  ...musicScreens,
-  ...discoveryScreens,
-  ...feedbackScreens,
   ...weeklyGoalScreens,
   ...socialSettingsScreens,
   ...homeV2Screens,
