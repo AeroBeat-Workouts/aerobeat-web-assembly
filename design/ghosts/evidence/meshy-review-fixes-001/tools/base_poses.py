@@ -498,8 +498,17 @@ def load(style,mode,pose=None):
                     relaxed = {k:points[k].lerp(sum((points[j] for j in neighbors[k]),V())/len(neighbors[k]),.5)
                                for k in changed}
                     for k,p in relaxed.items(): points[k] = p
+                if step == 4:
+                    # Keep the short thumb pad curled around the near side.
+                    for k in welded.values():
+                        q = inv @ posed[k] - origin
+                        weight = max(0,1-((q.x/.046)**2+((q.y-.004)/.032)**2+((q.z+.035)/.043)**2))
+                        if weight:
+                            target = origin + V((q.x+s*.012,q.y,min(-.049,q.z-.021)))
+                            points[k] = points[k].lerp(target,min(1,weight*1.4))
+                            changed.add(k)
                 hits = BVHTree.FromPolygons(points,faces).overlap(grip)
-                if not hits and step < 3: continue
+                if not hits and step < 4: continue
                 if not hits: break
                 moves = {}
                 for i in sorted({i for i,j in hits}):
