@@ -34,7 +34,8 @@ bindMenuTheme(primitives);
 const measure = {save(){},restore(){},measureText:s=>({width:String(s).length*8,actualBoundingBoxAscent:20})};
 globalThis.document ??= {createElement:()=>({getContext:()=>measure})};
 import { renderDeviceSignIn } from '../src/integration/round5-account-extra.js';
-import { themeList, setTheme } from '@aerobeat/web-ui/menu-kit';
+import { DEVICE_INPUT_KEY } from '../src/integration/calibration-profile.js';
+import { themeList, setTheme, modalPopup } from '@aerobeat/web-ui/menu-kit';
 import { saveAthleteThemeId, isThemePickerTier, resolveTheme, readAthleteThemeId, readPlaylistThemeToggle } from '../src/integration/theme-picker.js';
 
 const source = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
@@ -66,7 +67,7 @@ function kitFixture(menu) {
       syncTargetDisabled(){if(this.target){this.target.disabled=Boolean(this.disabled||this.hidden||this.removing||!this.alive);if(this.target.disabled){this.target.hover=false;this.target.arm=0;}}},
       set(patch) { Object.assign(this, patch); if(Object.hasOwn(patch,'disabled'))this.syncTargetDisabled(); }, redraw() {} };
       if(spec.onSelect&&menu)p.target=menu.addTarget(p.id,p.root,{onSelect:spec.onSelect});items.add(p);return p; },
-    remove(p) { p.alive = false; items.delete(p); },onDispose(){},
+    remove(p) { p.alive = false; items.delete(p); }, onDispose() { return () => {}; },
     clear() { this.clears++; for (const p of [...items]) this.remove(p); }, reveal() {},
     dispose() { this.disposals++; this.clear(); },
   };
@@ -837,12 +838,39 @@ test('host dispatch updates the same actual public onboarding adapter and dispos
   c.probe.showRound5('birthday', v, a); assert.notEqual(part('month').id, id);
 });
 
+test('Demo menu retains emulator and forgets only input across reload', () => {
+  const {context:c, part} = fixture();
+  const data = new Map([['calibration', 'saved'], [DEVICE_INPUT_KEY, '"vr"']]);
+  const storage = {getItem:key => data.get(key), removeItem:key => data.delete(key)};
+  Object.assign(c, {modalPopup, DEVICE_INPUT_KEY, pickerStorage:() => storage});
+  let launches = 0, reloads = 0;
+  c.window.location = {reload:() => reloads++};
+  c.probe.showRound5('home');
+  for (const action of ['emulator', 'setup']) {
+    const event = new Event('aerobeat:demo-menu', {cancelable:true});
+    event.detail = {openEmulator:() => launches++};
+    c.openDemoMenu(event);
+    assert.ok(event.defaultPrevented);
+    const button = part(`demo-menu-${action}`);
+    button.onSelect(button, 'click');
+    if (action === 'emulator') assert.ok(data.has(DEVICE_INPUT_KEY));
+  }
+  assert.equal(launches, 1);
+  assert.equal(reloads, 1);
+  assert.deepEqual([...data], [['calibration', 'saved']]);
+  assert.equal(createCalibrationProfile({storage, native:{}}).inputMode(), null);
+});
+
 test('Mouse enters Home without calibration, keeps browsing and blocks Preview, catalog and downloaded workouts', async () => {
   const {context:c, calls, part, daily} = fixture();
   Object.assign(c.calibrationUi, {complete:false, enteredInput:null, requestKey:null, native:null, returning:false});
   c.MOUSE_WORKOUT_NOTICE = MOUSE_WORKOUT_NOTICE;
   const notices = [];
-  c.window.alert = text => notices.push(text);
+  c.modalPopup = (ctx, options) => {
+    notices.push(options.rows[0].label);
+    modalPopup(ctx, options);
+    press('mouse-notice-ok');
+  };
   const press = name => part(name).onSelect(part(name), 'click');
   c.probe.showRound5('setup');
   press('setup-mouse');

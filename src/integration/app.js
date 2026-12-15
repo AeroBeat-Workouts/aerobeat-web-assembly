@@ -73,7 +73,8 @@ import { getAudioMixSnapshot, setAudioMixSnapshot, subscribeAudioMix } from "../
 import { createSongAudioPreview, songAudioPreviewAvailable } from "./song-audio-preview.js";
 import { isBodyMetricsProfile } from "@aerobeat/web-input";
 import { isXrBodyMetrics } from "../xr-body-metrics.js";
-import { createCalibrationProfile } from "./calibration-profile.js";
+import { createCalibrationProfile, DEVICE_INPUT_KEY } from "./calibration-profile.js";
+import { modalPopup } from "@aerobeat/web-ui/menu-kit";
 import { createFriendsOverlays, smsScreen, canStartSms } from "./friends-screens.js";
 
 /** The themes this build offers (`aerobeat/theme_catalog` v1). @type {import("./theme-picker.js").ThemeCatalog} */
@@ -991,9 +992,34 @@ function finishCalibrationSetup() {
   showRound5("home");
   if (auth.athlete) void applyAthlete();
 }
+// Latest injects both entry links and owns the emulator launch action.
+/** @param {Event} event */
+function openDemoMenu(event) {
+  if (!round5Host?.active || state.mode !== "menu") return;
+  event.preventDefault();
+  const openEmulator = /** @type {CustomEvent} */ (event).detail?.openEmulator;
+  modalPopup({ kit: round5Host.kit, menu }, { name: "demo-menu", w: 540, rows: [
+    { key: "setup", label: "Back to pre-shell" },
+    ...(typeof openEmulator === "function" ? [{ key: "emulator", label: "Enter 2D VR emulator" }] : []),
+    { key: "close", label: "Close Demo menu" },
+  ], onSelect: key => {
+    if (key === "emulator") openEmulator();
+    if (key !== "setup") return;
+    try { pickerStorage()?.removeItem(DEVICE_INPUT_KEY); }
+    catch { say("Could not clear the remembered input."); return; }
+    // A fresh page releases the camera, XR session and entered-input lock.
+    window.location.reload();
+  } });
+}
+
+function showMouseNotice() {
+  modalPopup({ kit: round5Host.kit, menu }, { name: "mouse-notice", w: 1180, labelSize: 23,
+    rows: [{ key: "message", label: MOUSE_WORKOUT_NOTICE }, { key: "ok", label: "OK" }] });
+}
+
 function requestRecalibration() {
   if (state.mode !== "menu" || calibrationUi.busy) return;
-  if (vertical.input === "mouse") { window.alert(MOUSE_WORKOUT_NOTICE); return; }
+  if (vertical.input === "mouse") { showMouseNotice(); return; }
   const input = calibrationUi.enteredInput ?? calibrationProfile.inputMode();
   if (!input) { showRound5("setup"); return; }
   try { calibrationProfile.clearMode(input === "vr" ? "xr" : "webcam"); }
@@ -1141,7 +1167,7 @@ function previewModifiers() {
 }
 // Music is free; only the requested workout features require a paid account.
 function admitWorkout(choices) {
-  if (vertical.input === "mouse") { window.alert(MOUSE_WORKOUT_NOTICE); return false; }
+  if (vertical.input === "mouse") { showMouseNotice(); return false; }
   const modifiers = previewModifiers();
   if (modifiers.locked) { say("Finish or exit the current workout before starting another."); return false; }
   // Lane charts use native XR equipment and renderer pivots. A retained Preview
@@ -1978,6 +2004,7 @@ async function installPlaces(m) {
   await m.setPlace("library", libraryPlace());
   for (const [id, spec] of premiumPlaces()) await m.setPlace(id, spec);
   bindRound5(m);
+  window.addEventListener("aerobeat:demo-menu", openDemoMenu);
 }
 
 // Function declarations (hoisted): installPlaces runs during the first switcher.show(), before
