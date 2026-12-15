@@ -30,6 +30,15 @@ CROSS = {
 }
 
 
+# Lead hook: sweep the bent arm across the centerline. Last field sets elbow height.
+HOOK = {
+    'windup': (-.10, -.08, .19, (-.61,.375,2.76), .15, -.24, -.65),
+    'contact': (-.84, -.12, .015, (-.105,.85,2.96), .85, -.46, .18),
+    'follow': (-1.13, -.15, .015, (.235,.765,2.95), 1, -.55, .20),
+    'recovery': (-.67, -.115, .14, (-.17,.56,2.84), .38, -.38, -.7),
+}
+
+
 def stance(rig, boxing, pose=None):
     bones = rig.data.bones
     rest = {b.name: b.head_local for b in bones}
@@ -46,11 +55,15 @@ def stance(rig, boxing, pose=None):
     yaw = -.13 if boxing else 0
     hip = yaw*.55
     lean = -.105 if boxing else -.045
-    cross = False
+    cross = hook = False
     if pose:
         phase, mirror = pose
         cross = phase.startswith('cross-')
-        if cross:
+        hook = phase.startswith('hook-')
+        if hook:
+            yaw, lean, drop_active, wrist, roll, hip, elbow = HOOK[phase[5:]]
+            reach = None
+        elif cross:
             yaw, lean, drop_active, wrist, reach, roll, hip = CROSS[phase[6:]]
         else:
             yaw, lean, drop_active, wrist, reach, roll = JAB[phase]
@@ -93,6 +106,11 @@ def stance(rig, boxing, pose=None):
             if active:
                 target = V(wrist)*scale
                 target.x *= mirror
+                if hook:
+                    pole = V((s, .35, elbow))
+                    # B's longer forearm needs more depth to clear the guarding glove.
+                    if not style_a:
+                        target.y += .145*scale
                 if reach:
                     target = start + (target-start).normalized()*reach*((b-a).length+(c-b).length)
             elif pose:
@@ -622,15 +640,19 @@ def cross_sheet(res=896):
     punch_sheet('cross-v1', res)
 
 
+def hook_sheet(res=896):
+    punch_sheet('lead-hook-v1', res)
+
+
 def punch_sheet(folder, res):
     global log
-    cross = folder == 'cross-v1'
+    prefix = {'jab-v2':'', 'cross-v1':'cross-', 'lead-hook-v1':'hook-'}[folder]
     Path(folder).mkdir(exist_ok=True)
     with open('info','w') as log:
         for style in ('male','female'):
             for guard, mirror in [('orthodox',1),('southpaw',-1)]:
                 for phase in JAB:
-                    key = 'cross-'+phase if cross and phase != 'base' else phase
+                    key = prefix+phase if phase != 'base' else phase
                     layers,delta = load(style,'boxing',(key,mirror))
                     if phase == 'base':
                         height = max(v.z for v in vertices(layers['headgear'])) - min(v.z for v in vertices(layers['shoes']))

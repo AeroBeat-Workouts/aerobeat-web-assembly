@@ -1,11 +1,20 @@
-"""Build the jab-v2 gallery by default, or cross-v1 with --cross."""
+"""Build the jab-v2 gallery by default, cross-v1 with --cross, or lead-hook-v1 with --hook."""
 import argparse
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--cross', action='store_true', help='Use cross-v1 frames and captions')
-if parser.parse_args().cross:
+modes = parser.add_mutually_exclusive_group()
+modes.add_argument('--cross', action='store_true', help='Use cross-v1 frames and captions')
+modes.add_argument('--hook', action='store_true', help='Use lead-hook-v1 frames and captions')
+args = parser.parse_args()
+view_tip = 'both gloves during windup and the extra reach after contact'
+if args.hook:
+    folder, punch, heading = 'lead-hook-v1', 'lead hook', 'Lead hook v1'
+    intro = ('The lead hook uses the left hand in orthodox and the right hand in southpaw. '
+             'The elbow stays bent as the glove sweeps across and the opposite shoulder retreats.')
+    view_tip = 'the arc of the glove from windup through follow-through'
+elif args.cross:
     folder, punch, heading = 'cross-v1', 'cross', 'Cross v1'
     intro = ('The cross is a rear straight: right hand in orthodox, left hand in southpaw. '
              'The lead shoulder retreats as the rear glove extends.')
@@ -19,7 +28,7 @@ labels = ['Guard', 'Windup', 'Contact', 'Follow-through', 'Recovery']
 font = ImageFont.truetype('DejaVuSans-Bold.ttf', 23)
 page = f'''<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Boxing · {heading}</title>
 ''' + '''<style>body{background:#09101e;color:white;margin:3% auto;width:94%;max-width:1500px;font:16px/1.45 system-ui}a{color:#73ecfc}img{display:block;width:100%}h2{margin-top:2em}nav{display:flex;gap:1em;flex-wrap:wrap}div{display:grid;grid-template-columns:repeat(5,1fr);text-align:center;font-size:clamp(11px,1.5vw,20px);margin-bottom:1em}</style>
-''' + f'''<h1>Boxing · {heading}</h1><p>{intro} Read each row left to right. Start with the ¾ row to see both gloves during windup and the extra reach after contact. The three-quarter and side cameras switch sides with the stance.</p>
+''' + f'''<h1>Boxing · {heading}</h1><p>{intro} Read each row left to right. Start with the ¾ row to see {view_tip}. The three-quarter and side cameras switch sides with the stance.</p>
 <a href="guards.jpg"><img src="guards.jpg" alt="Both guards, front and three-quarter views"></a><nav>'''
 guards = Image.new('RGB', (1792, 1220), '#162337')
 sections = ''

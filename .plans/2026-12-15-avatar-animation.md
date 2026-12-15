@@ -22,7 +22,9 @@ Delivered `cross-v1/index.html` to Cookie and Explorer. All 66 files matched. Re
 ## Cross animation and lead hook
 
 1. aerobeat-web-assembly-tfs4y: animate both approved crosses on both avatars with original idle and approved switch. Match jab timing, paired views and speeds. Check geometry, get fresh review and deliver cross-proof-v1 to Cookie and Explorer. Tracker: cross-proof-a, cross-proof-b. Delivered matching copies. Use `cross=True` in `run()` and `--cross` when composing each video. Both decoded 3,600 frames. Checked all distinct poses for shoe placement and glove clearance. Sampled idle and switch frames matched the jab renders pixel for pixel. First review found touching header text. Shifted the caption and re-encoded both. Fresh review passed both speeds and contacts.
-2. aerobeat-web-assembly-pgzc8: then pose the lead hook on both avatars in both stances. Repeat static gallery checks, review independently, deliver and stop before animation. Tracker: hook-a, hook-b.
+2. aerobeat-web-assembly-pgzc8: then pose the lead hook on both avatars in both stances. Repeat static gallery checks, review independently, deliver and stop before animation. Tracker: hook-a, hook-b. Delivered `lead-hook-v1/index.html`. Adjusted B’s hook depth to clear the guarding glove in southpaw follow-through. All 20 reopened scenes passed: no actions, matching base guards, contact elbow angles 93.9–96.4°, opposite shoulders retreating, sole gap at most .000003, and no tested intersections. Fresh review passed 60 views. All 66 gallery files matched on Cookie and Explorer. Rebuild with `hook_sheet()` and `python3 tools/jab_gallery.py --hook`.
+
+Derrick approved both cross videos and B’s jab at 5:32 PM ET. Stop here pending his review of the static hook.
 
 Pico session-b9d8c50b-fcea-4387-b0bd-b3d2625359d4 on ghosts/helmet-fit. Approved static work only. Stop for Derrick’s review before any in-betweens.
 
