@@ -165,6 +165,7 @@ export function toMenuPlaylist(playlist, beatsaverMaps = new Map()) {
   const removed = playlistRemoval(playlist);
   return { id: String(playlist.id ?? ""), name: String(playlist.title ?? playlist.id ?? "AeroBeat"), owner: "AeroBeat", source: "aerobeat-api", cover: null, maps: removed ? [] : maps, themeId: typeof playlist.themeId === "string" && playlist.themeId ? playlist.themeId : null,
     ...(typeof playlist.date === "string" ? { date: playlist.date } : {}),
+    ...(typeof playlist.description === "string" && playlist.description.trim() ? { description: playlist.description.trim() } : {}),
     ...(removed ? { removed } : {}), ...(playlist.swapped === true ? { swapped: /** @type {const} */ (true) } : {}) };
 }
 
