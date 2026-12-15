@@ -763,11 +763,15 @@ async function runCase(input, mode, hand, iwer) {
       d.controllers.left.quaternion.set(0, 0, 0, 1);
       d.controllers.right.quaternion.set(0, 0, 0, 1);
     });
-    await page.waitForFunction(packageId => {
-      const x = window.__integration, s = x.game.graph.gameplay.getSnapshot().session;
+    // Library preparation can expose a calibrating graph before native Start.
+    // Observe the actual commit/input, not the lock that this probe must test.
+    // RC Between has no bound Start-now action; native readiness advances it.
+    await page.waitForFunction(({ packageId, input }) => {
+      const x = window.__integration, g = x.game, s = g.graph.gameplay.getSnapshot().session;
       return x.state.mode === 'game' && x.state.run?.map?.library?.packageId === packageId
+        && g.sessionStartRequested === true && g.sessionInputKind === (input === 'vr' ? 'xr' : 'camera')
         && s?.purpose === 'play' && ['calibrating', 'countdown', 'playing'].includes(s.state);
-    }, base.packageId, { timeout: 90000 });
+    }, { packageId: base.packageId, input }, { timeout: 90000 });
     const locked = await game.evaluate(async (g, value) => { let rejected = false; try { await g.setWorkoutModifiers(value); } catch { rejected = true; } return { rejected, snapshot: g.getWorkoutModifiersSnapshot() }; }, defaults);
     check(row, 'Start locks choices through calibration/play', locked.rejected && locked.snapshot.locked, locked);
     let cameraMotionPromise = null;
