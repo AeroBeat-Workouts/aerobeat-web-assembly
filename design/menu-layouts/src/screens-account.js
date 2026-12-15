@@ -4,13 +4,14 @@
 // Contracts (main.js): no history. Each screen names its own Back target (`back(params, state)`);
 // a setting that changes re-renders only its own part (`it.redraw()`), never the whole screen.
 // Text always sits on a mat or panel and always fits its part (`T(..., { max })`).
-import { C, SOFT, T, fitText, glyph, crown, sunPill, toggle, rr, wrapLines, coverRect,
+import { C, SOFT, T, fitText, glyph, crown, sunPill, toggle, rr, wrapLines,
   onboardingPanel, onboardingButton, onboardingGeometry, setOnboardingEnabled, palette, button, disableTarget, isNarrow,
   FONT, strokeWidth } from '@aerobeat/web-ui/menu-kit';
 // Live profile tokens (src/tokens.js, synced from kit.metrics / kit.layout.centre before every build): the kit's
 // scalar exports are fixed DESKTOP defaults, so phone and VR sizes come only from here.
 import { TEXT_MIN, BODY, H1, H2, H3, TARGET_MIN, TARGET_GAP, CENTRE, LABEL_SM, liveOnboardingGeometry } from './tokens.js';
-import { state, THEMES, FRIENDS, FEED, REACTIONS, REQUESTS, isPaid, signedIn } from './data.js';
+import { themeRows } from './theme-seam.js';
+import { state, FRIENDS, FEED, REACTIONS, REQUESTS, isPaid, signedIn } from './data.js';
 import { buildOnboardingNav } from './onboarding-nav.js';
 import { mockPill } from './screens.js';
 import qrcode from './vendor/qrcode.js';
@@ -21,7 +22,7 @@ import { searchV2Scroll, listArrows, ARROW_ROW } from './screens-search-v2.js';
 import { country } from './screens-country.js';
 import { needsParentConsent, kaiConsentAge } from './kai-mock.js';
 import { savedCalibration, saveCalibration } from './mock-calibration.js';
-import { createAccountScreen, createAccountPrivacyScreen, createFriendsScreen, createThemeSwapScreen,
+import { createAccountScreen, createAccountPrivacyScreen, createFriendsScreen,
   createBirthdayScreen, createBirthdayHelloScreen, createHandleScreen, createAgeNoticeScreen } from '@aerobeat/web-ui/screens';
 import { mountScreen } from './shared-screen.js';
 export { multiplayerState, multiplayerAgeBand, multiplayerPreferences, MULTIPLAYER_KEYS, resetMultiplayerRegistration } from './screens-multiplayer.js';
@@ -211,92 +212,6 @@ function drawQrCard(g, W, L, url) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Settings: group buttons; each group is its own page
-// ---------------------------------------------------------------------------------------------
-const GROUPS = [
-  ['theme', 'Personal theme', 'crown'], ['account', 'Account', 'account'], ['comfort', 'Comfort', 'recenter'],
-  ['audio', 'Audio', 'volume'],
-  ['multiplayer', 'Multiplayer', 'friends'], ['safety', 'Safety', 'account'], ['data', 'Privacy & data', 'account'],
-];
-function settings(ctx) {
-  const { kit, nav, params } = ctx;
-  if (state.dev || state.account === 'premium') demoAction({ kit, name: 'settings-dev', label: 'Advanced controls', onSelect: () => nav.go('settings-dev') });
-  const p = page(ctx, 'settings-panel', { title: 'Settings' });
-  const items = GROUPS.map(([id, label]) => buttonItem(ctx, 'settings-' + id, label, () => nav.go(id === 'account' ? 'account' : 'settings-' + id), {}, 9999));
-  return withBack(ctx, [p, ...columns(ctx, p, 'settings-list', [items.slice(0, 4), items.slice(4)], storeFor('settings', params))]);
-}
-/** Theme cards: the preview fills the top, the name has its own line; the kit's locked crown sits in
- *  the top-right corner and "Current" in the top-left, so neither cuts the name. */
-function themePicker(ctx) {
-  const { nav, menu } = ctx, paid = isPaid(), narrow = isNarrow(menu);
-  const p = page(ctx, 'settings-theme-panel', { title: 'Personal theme', subtitle: 'Used on home and menus, and for playlists when their theme toggle is off.' });
-  const { left, inner, contentTop, contentBottom } = p.page;
-  const cols = narrow ? 2 : 4, rows = Math.ceil(THEMES.length / cols), cw = (inner - TARGET_GAP * (cols - 1)) / cols;
-  const ch = Math.min((cw - 28) * 9 / 16 + 28 + 60, (contentBottom - contentTop - TARGET_GAP * (rows - 1)) / rows), ih = ch - 28 - 60;
-  const parts = [p];
-  THEMES.forEach((t, i) => {
-    const col = i % cols, r = Math.floor(i / cols), locked = !paid && !t.free, chosen = state.personalTheme === t.id;
-    const img = new Image(); img.src = t.preview;
-    const it = card(ctx, 'theme-' + t.id, left + cw / 2 + col * (cw + TARGET_GAP), contentTop + ch / 2 + r * (ch + TARGET_GAP), cw, ch, (g, W, H) => {
-      coverRect(g, img.complete ? img : null, 14, 14, W - 28, ih, 12);
-      fitText(g, t.name, W / 2, H - 24, { size: LABEL_SM, align: 'center', color: palette.text, max: W - 28 });
-      if (chosen) {
-        const tw = textWidth('Current', TEXT_MIN) + 28;
-        rr(g, 24, 24, tw, 40, 20); g.fillStyle = palette.cta; g.fill();
-        tx(g, 'Current', 24 + tw / 2, 53, { color: 'ctaText', align: 'center' });
-      }
-    }, { selected: chosen, locked, onSelect: () => { state.personalTheme = t.id; nav.go('theme-swap', { id: t.id }); } });
-    img.onload = () => it.alive && it.redraw();
-    parts.push(it);
-  });
-  return withBack(ctx, parts);
-}
-/** The theme swap: in VR a fade to black; flat, a crossfade (the mockup has one theme, so it returns). The note is
- *  the kit's shared swap presenter; the fade, its timing and the return route stay here (host-owned). */
-function themeSwap(ctx) {
-  const { nav, params, menu } = ctx;
-  const t = THEMES.find((x) => x.id === params.id);
-  const fade = document.getElementById('fade');
-  fade.classList.add('on');
-  setTimeout(() => { fade.classList.remove('on'); if (nav.current === 'theme-swap') nav.go('settings-theme', {}, { push: false }); }, 1300);
-  return mountScreen(ctx, createThemeSwapScreen, { model: { title: t?.name ?? 'Personal theme',
-    subtitle: menu.xr.active ? 'Fade to black, then the new theme' : 'Crossfade to the new theme' }, actions: {} }).parts;
-}
-/** A single-column settings page (card width) of rows. */
-function rowsPage(ctx, name, title, items, { subtitle } = {}) {
-  const p = page(ctx, name, { title, subtitle, w: pageWidth(ctx.menu, PAGE.card) });
-  return withBack(ctx, [p, ...groupList(ctx, { id: name + '-list', owner: p, x: 800, top: p.page.contentTop, w: p.page.inner,
-    h: p.page.contentBottom - p.page.contentTop, items, store: storeFor(name, ctx.params) })]);
-}
-function comfort(ctx) {
-  const c = state.comfort;
-  return rowsPage(ctx, 'comfort-panel', 'Comfort', [
-    rowItem(ctx, 'comfort-seated', { label: 'Seated mode', sub: 'Notes stay within seated reach', on: () => c.seated, onSelect: flipRow(c, 'seated') }),
-    rowItem(ctx, 'comfort-reduced', { label: 'Reduced motion', sub: 'Still sea, shorter effects', on: () => c.reducedMotion, onSelect: flipRow(c, 'reducedMotion') }),
-    rowItem(ctx, 'comfort-recenter', { label: 'Recenter', sub: 'VR: face the menu again', value: 'Recenter ›', onSelect: () => {} })]);
-}
-function audio(ctx) {
-  const a = state.audio;
-  const bars = (key, label) => ({ h: () => TARGET_MIN, make: (x, y, w, h) => card(ctx, 'audio-' + key, x, y, w, h, (g, W, H) => {
-    const barsW = 10 * 26 - 8, size = fitSize(label, W - PAD * 2 - barsW - 16);
-    tx(g, label, PAD, H / 2 + size * 0.36, { size, max: W - PAD * 2 - barsW - 16 });
-    for (let k = 0; k < 10; k++) { rr(g, W - PAD - barsW + k * 26, H / 2 - 14, 18, 28, 5); g.fillStyle = k < a[key] ? palette.highlight : palette.divider; g.fill(); }
-  }, { onSelect: (it) => { a[key] = (a[key] + 2) % 12; it.redraw(); } }) });
-  return rowsPage(ctx, 'audio-panel', 'Audio', [bars('music', 'Music'), bars('sfx', 'Sound effects')]);
-}
-const devFlags = { fps: false, research: false };
-function dev(ctx) {
-  const { kit, nav } = ctx;
-  demoAction({ kit, name: 'dev-fps', label: `${devFlags.fps ? 'Hide' : 'Show'} frame rate`,
-    onSelect: () => { devFlags.fps = !devFlags.fps; nav.refresh(); } });
-  demoAction({ kit, name: 'dev-tier', label: 'Change account tier',
-    onSelect: () => { state.account = { guest: 'free', free: 'premium', premium: 'guest' }[state.account]; state.chrome.rebuild(); nav.refresh(); } });
-  demoAction({ kit, name: 'dev-research', label: `${devFlags.research ? 'Hide' : 'Show'} research items`,
-    onSelect: () => { devFlags.research = !devFlags.research; nav.refresh(); } });
-  return withBack(ctx, [page(ctx, 'dev-panel', { title: 'Settings', subtitle: 'Advanced controls are in Demo.', w: pageWidth(ctx.menu, PAGE.card) })]);
-}
-
-// ---------------------------------------------------------------------------------------------
 // Account: sign in/out, tier, handle, friend code, subscription, privacy, notifications, friends
 // ---------------------------------------------------------------------------------------------
 /** The avatar as already-decoded artwork for shared presenters (an offscreen canvas of the mock painter). */
@@ -314,7 +229,7 @@ function account(ctx) {
   const paid = isPaid(), teen = state.age === 'teen';
   const routes = {
     friends: () => nav.go('friends'), subscription: () => nav.go(paid ? 'manage' : 'upgrade'), privacy: () => nav.go('privacy'),
-    notifications: () => nav.go('notifications'), theme: () => nav.go('settings-theme'), birthday: () => nav.go('age', { edit: true }),
+    notifications: () => nav.go('notifications'), theme: () => nav.go('home-v2-theme'), birthday: () => nav.go('age', { edit: true }),
     signout: () => { state.account = 'guest'; state.chrome.rebuild(); nav.home(); },
   };
   const row = (id, label, extra = {}) => ({ id, label, sub: null, value: null, disabled: false, locked: false, ...extra });
@@ -330,7 +245,7 @@ function account(ctx) {
       row('privacy', 'Privacy', { sub: 'Sharing, capture, search', value: '›' }),
       row('notifications', 'Notifications', { sub: 'Email, SMS, time zone', value: '›' }),
       // Personal theme is Premium: the kit crown + Premium prompt (kit.onUpgrade), never protected selection.
-      row('theme', 'Personal theme', { sub: THEMES.find((t) => t.id === state.personalTheme)?.name ?? null, value: '›', locked: !paid }),
+      row('theme', 'Personal theme', { sub: themeRows().find(t => t.id === state.theme)?.label ?? null, value: '›', locked: !paid }),
       row('birthday', 'Birthday', { value: 'Edit ›' }),
       row('signout', 'Sign out'),
     ],
@@ -819,11 +734,6 @@ function invite(ctx) {
 const to = (id, params = {}) => () => [id, params];
 export const accountScreens = {
   ...multiplayerScreens,
-  'settings-theme': { build: themePicker, back: to('home-v2', { panel: 'settings' }) },
-  'theme-swap': { build: themeSwap, strip: false, transient: true, back: to('settings-theme') },
-  'settings-comfort': { build: comfort, back: to('home-v2', { panel: 'settings' }) },
-  'settings-audio': { build: audio, back: to('home-v2', { panel: 'settings' }) },
-  'settings-dev': { build: dev, back: to('home-v2', { panel: 'settings' }) },
   account: { build: account, back: to('home-v2', { panel: 'home' }) },
   privacy: { build: privacy, back: to('account') },
   notifications: { build: notifications, back: to('account') },
