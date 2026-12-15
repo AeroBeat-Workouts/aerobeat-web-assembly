@@ -14,13 +14,24 @@ async function artwork(url, signal) {
   finally { signal.removeEventListener('abort', cancel); }
 }
 
-export async function loadDaily(fetchImpl = fetch) {
+let shared = null;
+export function dailyById(id) {
+  if (id === 'daily' || today?.id === id) return today;
+  return shared?.id === id ? shared : null;
+}
+
+export async function loadSharedDaily(id, fetchImpl = fetch) {
+  if (typeof id !== 'string' || !/^daily-\d{4}-\d{2}-\d{2}$/.test(id) || dailyById(id)) return;
+  shared = await loadDaily(fetchImpl, id);
+}
+
+export async function loadDaily(fetchImpl = fetch, id = 'daily') {
   const options = { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(8000) };
   try {
-    const response = await fetchImpl('https://api.aerobeat-workouts.com/v1/playlists/daily', options);
+    const response = await fetchImpl(`https://api.aerobeat-workouts.com/v1/playlists/${encodeURIComponent(id)}`, options);
     if (response.status !== 200) return null;
     const p = await response.json();
-    if (!p?.id || p.removed || !Array.isArray(p.songs)) return null;
+    if (!p?.id || (id !== 'daily' && p.id !== id) || p.removed || !Array.isArray(p.songs)) return null;
     const entries = p.songs.filter(s => s?.provider && s.mapId);
     if (!entries.length) return null;
     const ids = [...new Set(entries.filter(s => s.provider === 'beatsaver').map(s => s.mapId.toLowerCase()))];

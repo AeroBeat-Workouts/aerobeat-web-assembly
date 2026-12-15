@@ -16,8 +16,8 @@ import { weeklyGoalScreens } from './screens-weekly-goal.js';
 import { socialSettingsScreens } from './screens-settings-social.js';
 
 const allPlaylists = () => ({ ...PLAYLISTS, ...Object.fromEntries([...LIBRARY, ...MUSIC.playlists, ...MUSIC.shared].map((p) => [p.id, p])) });
-import { today } from './daily.js';
-export const playlistById = (id) => today && id === today.id ? today : allPlaylists()[id] ?? PLAYLISTS.daily;
+import { dailyById } from './daily.js';
+export const playlistById = (id) => dailyById(id) ?? allPlaylists()[id] ?? PLAYLISTS.daily;
 /** Compatibility hook for existing simulation callers; the shared Demo owns its presentation. */
 export function mockPill(kit, x, y, label, onSelect, w = 230) {
   return demoAction({ kit, name: 'mock-' + label.toLowerCase().replace(/[^a-z0-9]+/g, '-'), label, onSelect });
