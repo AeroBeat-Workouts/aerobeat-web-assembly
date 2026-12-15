@@ -637,7 +637,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     sky?.setPosition(ctx.headPosition);
     if (sky) theme.environment.update?.(ctx, dt);     // after environment.build
     if (ctx.readyAt < 0) { theme.update(ctx, dt, false); return; }
-    if (screen.id === "hidden") hands.setRay(null); else xr?.update();
+    if (screen.id === "hidden") hands.setRay(null); else xr?.update(dt);
 
     for (let i = calls.length - 1; i >= 0; i--) if (time >= calls[i].t) { calls[i].fn(); calls.splice(i, 1); }
 
@@ -826,7 +826,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     if (k <= 0) return null;
     const point = new pc.Vec3().copy(d).mulScalar(k).add(o);
     designProject(point, rayS);
-    return { point, x: rayS.x, y: rayS.y, depth };
+    return { point, x: rayS.x, y: rayS.y, depth, overControl: Boolean(best) };
   }
   xr = createXr({
     pc, app, cam, rig, hands, rayToDesign,

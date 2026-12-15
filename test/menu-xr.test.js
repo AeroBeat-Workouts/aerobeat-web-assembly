@@ -117,7 +117,7 @@ function nativeSelectXr(t) {
     supported: true, input, _referenceSpace: {}, isAvailable: () => true,
     end(cb) { xr.fire("end"); cb?.(); }
   });
-  const handRays = [], activations = [], presses = [];
+  const handRays = [], activations = [], presses = [], lines = [];
   let wasPressed = false;
   const hands = { setRay(ray) {
     handRays.push(ray);
@@ -127,9 +127,9 @@ function nativeSelectXr(t) {
   const identity = { transformPoint: (v, out) => out.copy(v), transformVector: (v, out) => out.copy(v) };
   const pc = { Vec3: RayVec3, Quat: IdentityQuat, Color: class {}, XRTYPE_VR: "immersive-vr", XRSPACE_LOCALFLOOR: "local-floor", XRSPACE_LOCAL: "local" };
   const api = createXr({
-    pc, app: { xr, drawLine() {} }, hands,
+    pc, app: { xr, drawLine(o, end, color) { lines.push([o.x, end.z, color.a]); } }, hands,
     cam: { getPosition: () => new RayVec3(0, 1.6, 0) }, rig: { getWorldTransform: () => identity },
-    rayToDesign: o => ({ x: o.x * 10, y: o.y * 10, depth: 1, point: new RayVec3(o.x, o.y, o.z - 1) }),
+    rayToDesign: o => ({ overControl: o.x > 2, x: o.x * 10, y: o.y * 10, depth: 1, point: new RayVec3(o.x, o.y, o.z - 1) }),
     onStart() {}, onEnd() {}
   });
   api.onPress((o, d, source) => presses.push(source));
@@ -141,8 +141,21 @@ function nativeSelectXr(t) {
   const start = source => { source.selecting = true; input.fire("selectstart", source); };
   t.after(() => api.destroy());
   xr.fire("start"); frame();
-  return { api, xr, input, sources, frame, pose, start, handRays, activations, presses };
+  return { api, xr, input, sources, frame, pose, start, handRays, activations, presses, lines };
 }
+
+test("XR lines fade independently on controls, never on the fallback plane", t => {
+  const { api, sources: [left, right], pose, lines, handRays } = nativeSelectXr(t);
+  assert.deepEqual(lines, []);
+  left.position.x = 3; pose(); api.update(.06);
+  assert.equal(handRays.at(-1).x, 20, "secondary aim leaves primary input alone");
+  right.position.x = 4; pose(); api.update(.06);
+  assert.deepEqual(lines, [[3, 2, .5], [3, 2, 1], [4, 2, .5]]);
+  left.position.x = 1; right.position.x = 2; pose(); api.update(.06);
+  assert.equal(lines.length, 3);
+  left.position.x = 3; pose(); api.update(.06);
+  assert.deepEqual(lines.at(-1), [3, 2, .5]);
+});
 
 test("native interceptSelect reserves before hands/verbs and moves both held controller sources", t => {
   const f = nativeSelectXr(t), events = [];
