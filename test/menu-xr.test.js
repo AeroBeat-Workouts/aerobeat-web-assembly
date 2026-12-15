@@ -5,6 +5,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createXr } from "../src/menu/xr.js";
+import { createXr as createDemoXr } from "../design/theme-demo/frutiger-aqua/lib/menu/xr.js";
 
 /** A tiny event emitter like PlayCanvas's. */
 function emitter() {
@@ -107,7 +108,7 @@ class IdentityQuat {
   set(x, y, z, w) { assert.deepEqual([x, y, z, w], [0, 0, 0, 1]); return this; }
   transformVector(v, out) { return out.copy(v); }
 }
-function nativeSelectXr(t) {
+function nativeSelectXr(t, factory = createXr) {
   const sources = ["left", "right"].map((handedness, i) => ({
     handedness, targetRayMode: "tracked-pointer", selecting: false,
     inputSource: { targetRaySpace: {} }, position: new RayVec3(i + 1, 2, 3), poseAvailable: true
@@ -126,7 +127,7 @@ function nativeSelectXr(t) {
   } };
   const identity = { transformPoint: (v, out) => out.copy(v), transformVector: (v, out) => out.copy(v) };
   const pc = { Vec3: RayVec3, Quat: IdentityQuat, Color: class {}, XRTYPE_VR: "immersive-vr", XRSPACE_LOCALFLOOR: "local-floor", XRSPACE_LOCAL: "local" };
-  const api = createXr({
+  const api = factory({
     pc, app: { xr, drawLine(o, end, color) { lines.push([o.x, end.z, color.a]); } }, hands,
     cam: { getPosition: () => new RayVec3(0, 1.6, 0) }, rig: { getWorldTransform: () => identity },
     rayToDesign: o => ({ overControl: o.x > 2, x: o.x * 10, y: o.y * 10, depth: 1, point: new RayVec3(o.x, o.y, o.z - 1) }),
@@ -144,8 +145,9 @@ function nativeSelectXr(t) {
   return { api, xr, input, sources, frame, pose, start, handRays, activations, presses, lines };
 }
 
-test("XR lines fade independently on controls, never on the fallback plane", t => {
-  const { api, sources: [left, right], pose, lines, handRays } = nativeSelectXr(t);
+for (const [name, factory] of Object.entries({ menu: createXr, demo: createDemoXr }))
+test(`${name} XR lines fade independently on controls, never on the fallback plane`, t => {
+  const { api, sources: [left, right], pose, lines, handRays } = nativeSelectXr(t, factory);
   assert.deepEqual(lines, []);
   left.position.x = 3; pose(); api.update(.06);
   assert.equal(handRays.at(-1).x, 20, "secondary aim leaves primary input alone");

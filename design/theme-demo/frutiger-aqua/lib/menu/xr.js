@@ -23,6 +23,7 @@
  * @property {number} x Position on the 1600x1000 design frame (design px, as seen from the design eye).
  * @property {number} y
  * @property {number} depth Camera depth of the menu plane it met (metres).
+ * @property {boolean} overControl True for enabled controls, not fallback plane hits.
  */
 
 /**
@@ -148,7 +149,7 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
   // Each source's ray comes from its WebXR target-ray pose: the browser's own pointer for a
   // controller, and for a tracked hand the steadied pinch ray (PlayCanvas's hand ray follows the
   // fingers, so it swings away from the target as the pinch closes).
-  /** @type {Map<unknown, {o: import("playcanvas").Vec3, d: import("playcanvas").Vec3}>} */
+  /** @type {Map<unknown, {o: import("playcanvas").Vec3, d: import("playcanvas").Vec3, alpha: number}>} */
   const rays = new Map();
   const lp = new pc.Vec3(), lq = new pc.Quat();
   /** @param {XRFrame} frame */
@@ -159,7 +160,7 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
     for (const s of xr.input.inputSources) {
       const pose = frame.getPose(s.inputSource.targetRaySpace, space);
       if (!pose) { rays.delete(s); cancelDrag(s); continue; }
-      const r = rays.get(s) ?? { o: new pc.Vec3(), d: new pc.Vec3() };
+      const r = rays.get(s) ?? { o: new pc.Vec3(), d: new pc.Vec3(), alpha: 0 };
       const { position: p, orientation: q } = pose.transform;
       m.transformPoint(lp.set(p.x, p.y, p.z), r.o);
       lq.set(q.x, q.y, q.z, q.w).transformVector(r.d.set(0, 0, -1), r.d);
@@ -179,7 +180,6 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
     xr.input.on("remove", onRemove);
   }
 
-  const far = new pc.Vec3();
   const ON = new pc.Color(1, 1, 1), OFF = new pc.Color(0.75, 0.82, 0.88);
 
   let getScrollRegions = null;
@@ -221,8 +221,11 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
         hit = rayToDesign(o, d);
         hands.setRay(hit ? { x: hit.x, y: hit.y, pressed: s.selecting } : { x: -1e5, y: -1e5, pressed: s.selecting });
       }
-      far.copy(d).mulScalar(s === src && hit ? hit.point.distance(o) : o.distance(cam.getPosition()) * 4).add(o);
-      app.drawLine(o, far, s === src ? ON : OFF, false);
+      const aim = s === src ? hit : rayToDesign(o, d);
+      if (!aim?.overControl) { ray.alpha = 0; continue; }
+      const color = s === src ? ON : OFF;
+      color.a = ray.alpha = Math.min(1, ray.alpha + dt / 0.12);
+      app.drawLine(o, aim.point, color, false);
     }
     // Stay in empty native-ray input while presenting; source loss must not
     // fall back to a resting desktop pointer or camera wrists.
