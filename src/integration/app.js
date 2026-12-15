@@ -1302,7 +1302,7 @@ function libraryView(route) {
     downloads.push({ id: `library:${song.collectionId}`, source: "library", name: title, owner: "", cover: null,
       maps: [{ id: song.collectionId, name: title, songName: title, artist: song.artist ?? "", mapper: "", cover: null, library }] });
   }
-  return menuIdentityView({ downloads, libraryFeeds: { recent: [], bookmarks: [], "your-workouts": [] },
+  return menuIdentityView({ libraryFeeds: { recent: [], bookmarks: [], "your-workouts": downloads },
     libraryState: vertical.libraryStates?.[route] ?? { filter: route === "archive" ? "daily" : route === "for-you" ? route : "recent" } });
 }
 function friendsMenuView() {

@@ -121,7 +121,7 @@ function fixture(t) {
     select(name) { const p = [...host.kit.items].find(p => p.name === name && !p.removing); assert.ok(p, name); p.onSelect(p); },
   };
 }
-test('Recent opens a playable import through native Preview and Workout without adding history', t => {
+test('Your Workouts opens a playable import through native Preview and Workout without adding history', t => {
   const h = fixture(t);
   h.context.isRemovedSong = song => song.state === 'removed';
   h.run(hook('selectPlaylist'));
@@ -130,6 +130,7 @@ test('Recent opens a playable import through native Preview and Workout without 
     { ...song, collectionId: 'missing', available: false }, { collectionId: 'empty' }];
   assert.equal(h.run('libraryView("library").libraryFeeds.recent.length'), 0);
   h.run('showRound5("library")'); h.settle();
+  h.select('search-radio-5'); h.settle();
   assert.ok(![...h.host.kit.items].some(p => p.name === 'search-result-1'));
   h.select('search-result-0');
   assert.equal(h.host.route, 'preview', h.notes.join('\n'));

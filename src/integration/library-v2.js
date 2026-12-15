@@ -51,8 +51,7 @@ export function renderLibraryV2(kit, initial, actions) {
     const playlists = paths.has(filter) ? remote : view.libraryFeeds?.[filter] ?? [];
     const needle = query.trim().toLowerCase();
     visible.clear();
-    const rows = filter === 'recent' ? [...playlists, ...(view.downloads ?? [])] : playlists;
-    for (const p of rows) {
+    for (const p of playlists) {
       if (!p?.maps?.length || p.removed || p.locked || p.disabled) continue;
       if (needle && ![p.name, ...p.maps.flatMap(m => [m.songName, m.name, m.artist])]
         .some(value => value?.toLowerCase().includes(needle))) continue;
