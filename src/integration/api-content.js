@@ -268,7 +268,7 @@ export function waitForToken(tokenReady, ms) {
  * POST /v1/picks for a signed-in athlete (free for playlist songs).
  * @typedef {(song: {provider: string, mapId: string}, via: "daily" | "playlist", signal?: AbortSignal) => Promise<unknown>} Pick
  * @typedef {(bundle: Parameters<typeof exportConvertedPackages>[0]["bundle"], song: Uint8Array, source: ExportedSource, options?: {encodedFamilyJson?: string}) => Promise<{collectionId: string, packageId: string}>} ImportConverted
- * @typedef {{importPackages: ImportPackages | null, importConverted?: ImportConverted, pick?: Pick, readOnly?: boolean, recipe?: SelectedRecipe | null, resumeJob?: import('./next-song.js').SongJob, signal?: AbortSignal, checkpoint?: () => Promise<void>, onProgress?: (progress: SongProgress) => void, sourceVendor?: AeroBeatSaverVendorService, decode?: LegacyDecoder, encodeVorbis?: LegacyEncoder}} SongPorts
+ * @typedef {{importPackages: ImportPackages | null, importConverted?: ImportConverted, pick?: Pick, readOnly?: boolean, recipe?: SelectedRecipe | null, resumeJob?: import('./next-song.js').SongJob, selectedPick?: import('./next-song.js').SelectedPick, signal?: AbortSignal, checkpoint?: () => Promise<void>, onProgress?: (progress: SongProgress) => void, sourceVendor?: AeroBeatSaverVendorService, decode?: LegacyDecoder, encodeVorbis?: LegacyEncoder}} SongPorts
  */
 
 /** @typedef {{musicalVariants: {profile: "selected-v1", mode: "flow" | "boxing" | "mixed", lane: "off" | "90" | "360", knees?: boolean}}} SelectedRecipe */
@@ -351,10 +351,20 @@ async function resolveSongJob(api, song, ports, selector, via, initialPick) {
  * @param {ApiClient} api @param {{provider: string, mapId: string}} song @param {SongPorts} ports @param {string} selector @param {string} via */
 async function resolveSelectedSong(api, song, ports, selector, via) {
   if (!api.signedIn) throw new Error("Sign in to generate the selected workout");
-  const response = await resolveSongJob(api, song, ports, selector, via);
-  requireSelectedProfile(response, selector);
-  const chartKey = response.body?.chartKey, packageSha256 = response.body?.packageSha256;
-  if (typeof chartKey !== "string" || !chartKey || typeof packageSha256 !== "string" || !packageSha256) throw new Error("selected workout final identity unavailable");
+  const prior = !ports.resumeJob && ports.selectedPick?.done;
+  let chartKey, packageSha256;
+  if (prior && prior.provider === song.provider && prior.mapId === song.mapId && prior.selector === selector) {
+    ({ chartKey, packageSha256 } = prior);
+  } else {
+    const response = await resolveSongJob(api, song, ports, selector, via);
+    requireSelectedProfile(response, selector);
+    chartKey = response.body?.chartKey;
+    packageSha256 = response.body?.packageSha256;
+    if (typeof chartKey !== "string" || !chartKey || typeof packageSha256 !== "string" || !packageSha256) throw new Error("selected workout final identity unavailable");
+    if (ports.selectedPick && !response.location && !ports.resumeJob) {
+      ports.selectedPick.done = Object.freeze({ provider: song.provider, mapId: song.mapId, selector, chartKey, packageSha256 });
+    }
+  }
   await songCheckpoint(ports);
   const base = `/v1/maps/${encodeURIComponent(song.provider)}/${encodeURIComponent(song.mapId)}`;
   // Validated DONE authorizes independent package/metadata and signed audio transport.
@@ -653,14 +663,14 @@ export function createApiContent({ game, say, search = globalThis.location?.sear
     preparationKey: apiSongPreparationKey,
 
     /** @param {ApiMap} map @param {"daily" | "playlist"} [via]
-     * @param {{signal?: AbortSignal, checkpoint?: () => Promise<void>, recipe?: SelectedRecipe | null, resumeJob?: import('./next-song.js').SongJob, background?: boolean, readOnly?: boolean, prewarmAudio?: boolean, onProgress?: (progress: SongProgress) => void}} [background]
+     * @param {{signal?: AbortSignal, checkpoint?: () => Promise<void>, recipe?: SelectedRecipe | null, resumeJob?: import('./next-song.js').SongJob, selectedPick?: import('./next-song.js').SelectedPick, background?: boolean, readOnly?: boolean, prewarmAudio?: boolean, onProgress?: (progress: SongProgress) => void}} [background]
      * Foreground now has a signal too; background:false distinguishes it from prefetch. */
     prepare: async (map, via, background) => {
       const signal = background?.signal;
       const prefetch = Boolean(signal) && background?.background !== false;
       /** @type {SongPorts} */
       const selectedPorts = { ...ports, recipe: background?.recipe ?? null, signal, readOnly: background?.readOnly === true,
-        checkpoint: background?.checkpoint, onProgress: background?.onProgress, resumeJob: background?.resumeJob,
+        checkpoint: background?.checkpoint, onProgress: background?.onProgress, resumeJob: background?.resumeJob, selectedPick: background?.selectedPick,
         // Preparation validates an immutable family; it never selects/persists it.
         importConverted: (bundle, song, source, encoded) => game.prepareConvertedSong(bundle, song, source, { ...background, ...encoded, deferRefresh: prefetch })
       };

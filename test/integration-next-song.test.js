@@ -26,6 +26,32 @@ import * as gameplaySelection from "../src/gameplay-mode-selection.js";
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 function deferred() { let resolve, reject; const promise = new Promise((r, j) => { resolve = r; reject = j; }); return { promise, resolve, reject }; }
 
+for (const interruption of ['clear', 'failure', 'actor change', 'new run']) test(`selected immediate DONE survives only same-run lookahead interruption: ${interruption}`, { timeout: 2000 }, async () => {
+  const entered = deferred(), run = {}, map = { provider: 'beatsaver', mapId: '4980', songName: 'Test' };
+  const recipe = { musicalVariants: { profile: 'selected-v1', mode: 'mixed', lane: '360', knees: false } };
+  const done = { state: 'done', selectedMusicalProfile: recipe.musicalVariants, chartKey: 'a'.repeat(64), packageSha256: 'b'.repeat(64) };
+  let picks = 0, reads = 0, actor = 1;
+  const api = createApiClient({ getToken: () => `test-${actor}`, fetch: async (url, init) => {
+    if (init.method === 'POST') { picks++; return Response.json(done); }
+    if (String(url).includes('/package?')) return Response.json({});
+    if (++reads === 1) {
+      entered.resolve();
+      if (interruption !== 'failure') await new Promise(resolve => init.signal.addEventListener('abort', resolve, { once: true }));
+      throw Error('interrupted');
+    }
+    return Response.json({ ...done, packageSha256: 'c'.repeat(64) });
+  } });
+  const next = createNextSongPreparation((song, via, options) => prepareApiSong(api, song, { ...options, recipe, importPackages: null }, () => {}, via), undefined, () => actor);
+  const warm = next.start(run, map, 'daily');
+  await entered.promise;
+  if (interruption !== 'failure') next.clear();
+  await warm;
+  if (interruption === 'actor change') actor++;
+  await assert.rejects(next.take(interruption === 'new run' ? {} : run, map, 'daily'), /final identity mismatch/);
+  assert.equal(reads, 2);
+  assert.equal(picks, ['actor change', 'new run'].includes(interruption) ? 2 : 1);
+});
+
 test('cold foreground is an owned abortable slot; clear rejects without waiting for a late provider', { timeout: 1000 }, async () => {
   const entered = deferred(), late = deferred(); let signal, consumes = 0;
   const next = createNextSongPreparation(async (_map, _via, options) => { signal = options.signal; entered.resolve(); return late.promise; }, async () => { consumes++; });

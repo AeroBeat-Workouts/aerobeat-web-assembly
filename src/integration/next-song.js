@@ -2,7 +2,8 @@
 
 /** @typedef {Readonly<{location: string, provider: string, mapId: string, selector: string|null, state: string, observedAt: number}>} SongJob */
 /** @typedef {Readonly<{phase: string, loadedBytes?: number, totalBytes?: number, state?: string, job?: SongJob}>} SongProgress */
-/** @typedef {{signal: AbortSignal, checkpoint: () => Promise<void>, background: boolean, waitForTurn?: () => Promise<void>, resumeJob?: SongJob, onProgress: (progress: SongProgress) => void}} SongPreparationOptions */
+/** @typedef {{done?: Readonly<{provider: string, mapId: string, selector: string, chartKey: string, packageSha256: string}>}} SelectedPick */
+/** @typedef {{signal: AbortSignal, checkpoint: () => Promise<void>, background: boolean, waitForTurn?: () => Promise<void>, resumeJob?: SongJob, selectedPick?: SelectedPick, onProgress: (progress: SongProgress) => void}} SongPreparationOptions */
 
 /** Yield to a real host task, not a microtask or an idle-only background queue.
  * @param {AbortSignal} signal @returns {Promise<void>}
@@ -53,6 +54,10 @@ export function createNextSongPreparation(prepare, consume, identity) {
   // it must not forget or cancel the shared server generation.
   /** @type {{key: unknown, map: Map, job: SongJob}|null} */
   let retained = null;
+  // An immediate selected hit has no job URL. Hand its identity from lookahead
+  // to the matching foreground attempt only, even if clear aborted the import.
+  /** @type {{run: Run, map: Map, key: unknown, via: string, pick: SelectedPick}|null} */
+  let lookahead = null;
   const keyFor = (run, map) => identity ? identity(run, map) : run;
   const jobFor = (run, map) => retained && retained.key === keyFor(run, map) && (identity || retained.map === map) ? retained.job : undefined;
   const clear = () => {
@@ -81,7 +86,14 @@ export function createNextSongPreparation(prepare, consume, identity) {
       if (current.background) await checkpoint();
       own(current);
       const turn = current.turn;
-      return prepare(current.map, via, { signal, checkpoint, onProgress, background: current.background,
+      let selectedPick;
+      if (slot === current) {
+        const { run, map, key } = current;
+        if (current.background) lookahead = { run, map, key, via, pick: {} };
+        if (lookahead && lookahead.run === run && lookahead.map === map && lookahead.key === key && lookahead.via === via) selectedPick = lookahead.pick;
+        if (!current.background) lookahead = null;
+      }
+      return prepare(current.map, via, { signal, checkpoint, onProgress, background: current.background, selectedPick,
         ...(turn ? { waitForTurn: async () => { await songPreparationWait(turn, signal); own(current); } } : {}),
         resumeJob: current.job ?? jobFor(current.run, current.map) }, current.run);
     });
@@ -163,7 +175,9 @@ export function createNextSongPreparation(prepare, consume, identity) {
         // Keep the one actual descriptor through native startup too: a later
         // startup failure/Retry must not turn a known DONE job into another POST.
         return result.value;
-      })().finally(() => { if (slot === current) slot = null; });
+      })().finally(() => {
+        if (slot === current) { slot = null; lookahead = null; }
+      });
       try { return await songPreparationWait(current.taking, current.controller.signal); }
       finally { options.signal?.removeEventListener('abort', abort); if (options.onProgress) current.listeners.delete(options.onProgress); }
     }
