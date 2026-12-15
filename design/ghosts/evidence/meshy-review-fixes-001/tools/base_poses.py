@@ -153,7 +153,7 @@ def side_panels(mesh):
     tree.links.new(mix.outputs[0],bsdf.inputs['Base Color'])
 
 
-def grip_cover(o, side, male):
+def grip_cover(o, side):
     # In the hand's rest frame the thin loop is fused at both ends. Between
     # the two roots it is a separate strip, split again at atlas seams.
     sign = 1 if side == 'RightHand' else -1
@@ -175,15 +175,14 @@ def grip_cover(o, side, male):
     assert 20 < len(arc) < 40
     import bmesh
     inv = o.matrix_world.inverted()
-    x = (1.335 if sign<0 else 1.339) if male else (1.417 if sign<0 else 1.428)
-    z = 2.728 if male else 2.681
+    x = 1.335 if sign<0 else 1.339
+    z = 2.728
     for v,p in zip(o.data.vertices,points):
         t = p.y-start
         # Recess the remaining flared tabs into the dark end fittings.
         if t < .24 and sign*p.x > x+.034:
             p.x = sign*(x+.034+.08*(sign*p.x-x-.034))
-        if male:
-            p.y += .15+.067*max(0,1-abs(t-.19)/.14)
+        p.y += .15+.067*max(0,1-abs(t-.19)/.14)
         v.co = inv @ p
     bm = bmesh.new()
     bm.from_mesh(o.data)
@@ -193,12 +192,9 @@ def grip_cover(o, side, male):
     bm.to_mesh(o.data)
     bm.free()
 
-    # Sweep a soft, padded cross-section over the knuckles. Each profile
-    # follows the posed hand in its own rest frame (height, depth, half width).
-    profile = ([(-208,14,15),(-208,60,18),(-175,87,26),(-115,103,34),
-                (-55,107,35),(-8,102,31),(25,82,24),(42,54,18),(43,14,15)] if male else
-               [(-245,14,15),(-222,52,17),(-137,72,21),(-55,86,29),
-                (24,98,33),(89,99,33),(122,95,22),(122,74,13),(121,40,10),(119,12,9)])
+    # Both avatars use A's padded band (height, depth, half width).
+    profile = [(-208,14,15),(-208,60,18),(-175,87,26),(-115,103,34),
+               (-55,107,35),(-8,102,31),(25,82,24),(42,54,18),(43,14,15)]
     section = [(-1,0),(-.95,5),(-.78,6),(0,8),(.78,6),(.95,5),(1,0),(.94,-5),(0,-6),(-.94,-5)]
     verts,faces = [],[]
     n = len(section)
@@ -262,7 +258,9 @@ def load(style,mode,pose=None):
         key = path.stem[len('ghost-'+style+'-'):].replace('-meshy-001','')
         if key in ('boxing','meshy-001') and (key=='boxing')!=boxing: continue
         if ('glove' in key or key=='headgear') and not boxing: continue
-        if 'saber' in key and boxing: continue
+        if 'saber' in key:
+            if boxing: continue
+            path = path.with_name(path.name.replace('ghost-female-', 'ghost-male-'))
         bpy.ops.object.select_all(action='DESELECT')
         bpy.ops.import_scene.gltf(filepath=str(path.resolve()),bone_heuristic='BLENDER')
         layers[key], = [o for o in bpy.context.selected_objects if o.type=='MESH']
@@ -419,10 +417,13 @@ def load(style,mode,pose=None):
             joint = 'Head' if key=='headgear' else key.split('-')[0].title()+'Hand'
             if 'saber' in key:
                 # Restore equipment units about Hand exactly as in fit_hand_props.
-                pivot = rig.data.bones[joint].head_local
-                ratio = 2.5253 / (.9074 if style == 'male' else .9065)
-                o.matrix_world = Matrix.Translation(pivot) @ Matrix.Scale(ratio,4) @ Matrix.Translation(-pivot) @ o.matrix_world
-                grip_cover(o,joint,male)
+                # Source GLBs are authored about A's left and right hand origins.
+                left = joint == 'LeftHand'
+                pivot = V((-1.148791432,-.092714995,2.767477274) if left else (1.156397700,-.083989710,2.759865761))
+                o.matrix_world = Matrix.Translation(pivot) @ Matrix.Scale(2.5253/.9074,4) @ Matrix.Translation(-pivot) @ o.matrix_world
+                grip_cover(o,joint)
+                if not male:
+                    o.matrix_world = Matrix.Translation((-.082 if left else .089,.099,-.047)) @ o.matrix_world
             o.matrix_world = transforms[joint] @ o.matrix_world
     bpy.context.view_layer.update()
     # Tuck the bent ankle inside the rigid shoe. Keep this corrective
@@ -452,6 +453,74 @@ def load(style,mode,pose=None):
         skin = sum((transforms[body.vertex_groups[g.group].name].to_3x3()*g.weight for g in v.groups),Matrix.Identity(3)*0)
         tuck.data[v.index].co += skin.inverted_safe() @ shift
     tuck.value = 1
+    if not boxing:
+        # Open the inside of the grip morph around the shared prop. Keep the
+        # skeleton and the outer knuckle silhouette at the approved pose.
+        fit = body.shape_key_add(name='Grip clearance',from_mix=False)
+        for side,s in SIDES:
+            hand = transforms[side+'Hand']
+            inv = hand.inverted()
+            origin = V((s*(1.335 if s<0 else 1.339),0,2.728))
+            if not male:
+                origin += V((-.082 if s<0 else .089,.099,-.047))
+            prop = layers[side.lower()+'-saber']
+            grip = BVHTree.FromPolygons([inv @ p for p in vertices(prop)],
+                                         [f.vertices[:] for f in prop.data.polygons])
+            points = [inv @ p for p in posed]
+            faces = [f.vertices[:] for f in body.data.polygons if (points[f.vertices[0]]-origin).length < .4]
+            # Keep split UV vertices together while fitting the inner fingers.
+            welded = {}
+            root = {k:welded.setdefault(tuple(round(x,5) for x in points[k]),k)
+                    for face in faces for k in face}
+            faces = [tuple(root[k] for k in face) for face in faces]
+            changed = set()
+            for k in welded.values():
+                p = points[k]
+                q = p-origin
+                if not -.205 < q.y < .066: continue
+                radial = V((q.x,0,q.z))
+                radius = .045 + .009*min(1,max(0,(-q.y-.115)/.042))
+                if radial.length >= radius: continue
+                p += radial.normalized()*radius-radial
+                changed.add(k)
+
+            # A wide triangle can still bridge the cavity. Push its corners
+            # together along the shortest direction away from the grip axis.
+            def nearest(a,b):
+                edge = b-a
+                return a + edge*min(1,max(0,-a.dot(edge)/max(1e-10,edge.length_squared)))
+            # Relax tight folds at the thumb before the last clearance pass.
+            neighbors = {}
+            for face in faces:
+                for k in face: neighbors.setdefault(k,set()).update(face)
+            for step in range(40):
+                if step < 4:
+                    relaxed = {k:points[k].lerp(sum((points[j] for j in neighbors[k]),V())/len(neighbors[k]),.5)
+                               for k in changed}
+                    for k,p in relaxed.items(): points[k] = p
+                hits = BVHTree.FromPolygons(points,faces).overlap(grip)
+                if not hits and step < 3: continue
+                if not hits: break
+                moves = {}
+                for i in sorted({i for i,j in hits}):
+                    ring = [points[k]-origin for k in faces[i]]
+                    for p in ring: p.y = 0
+                    edges = zip(ring,ring[1:]+ring[:1])
+                    direction = min((nearest(a,b) for a,b in edges),key=lambda p:p.length).normalized()
+                    if direction.dot(sum(ring,V())) < 0: direction.negate()
+                    for k in faces[i]: moves[k] = moves.get(k,V()) + direction
+                for k,direction in moves.items():
+                    points[k] += direction.normalized()*.002
+                    changed.add(k)
+            else:
+                raise ValueError('Unresolved grip crossing: '+style+side)
+            for k,j in root.items():
+                if j not in changed: continue
+                v = body.data.vertices[k]
+                shift = hand.to_3x3() @ (points[j] - inv @ posed[k])
+                skin = sum((transforms[body.vertex_groups[g.group].name].to_3x3()*g.weight for g in v.groups),Matrix.Identity(3)*0)
+                fit.data[k].co += skin.inverted_safe() @ shift
+        fit.value = 1
     bpy.context.view_layer.update()
     for p in rig.pose.bones:
         assert (p.head-transforms[p.name]@p.bone.head_local).length < .0001,p.name
