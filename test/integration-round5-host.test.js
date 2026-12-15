@@ -90,7 +90,7 @@ function menuFixture() {
     destroy() { for (const fn of [...destroyed]) fn(); },
   };
 }
-function fixture() {
+function fixture({storage, search = ''} = {}) {
   const menu = menuFixture(), kit = kitFixture(menu), calls = [];
   const daily = { id: 'daily-real', name: 'Real daily', source: 'aerobeat-api', maps: [{ id: 'map-real', songName: 'Real song', artist: 'Real artist' }] };
   const snapshot = { obstaclesEnabled: true, untouched: 'existing setup' };
@@ -219,10 +219,16 @@ function fixture() {
   };
   context.priorDailies = priorDailies;
   vm.createContext(context);
+  vm.runInContext(source.match(/^const MOUSE_MENU_KEY = .*;$/m)[0], context);
   vm.runInContext(resultsSource, context);
   vm.runInContext(`${thumbnailBinding}\n${block}\n${tierLabelSource}\n${privacyBindingsSource}\nthis.probe = {syncKitTheme, themesView, selectThemeRow, bindRound5, showRound5, selectPlaylist, playlistView, previewChoices, previewRecipe, selectMode, selectPreviewLane, selectPreviewKnees, selectPreviewModifier, syncDifficulty, refreshRound5, leaveRound5, mountFlatGameplay, flatGameView, showFlatGameplay, flatGameCommand, syncBetween, syncFlatGameplay, stopHostedForNavigation, skipPreparingSong, exitActiveWorkout, refreshSongPreparation};`, context);
   vm.runInContext('calibrationUi.requestKey = calibrationConfigurationKey();', context);
   context.syncKitTheme = context.probe.syncKitTheme;
+  if (storage) {
+    Object.assign(context, {pickerStorage: () => storage, location: {search}, URLSearchParams, DEVICE_INPUT_KEY, modalPopup});
+    Object.assign(context.vertical, {route:'setup', input:null});
+    Object.assign(context.calibrationUi, {complete:false, enteredInput:null});
+  }
   context.probe.bindRound5(menu);
   const part = (name) => [...kit.items].find((p) => p.name === name || p.key === name);
   return { context, menu, kit, calls, daily, snapshot, part };
@@ -892,7 +898,9 @@ test('Demo menu retains emulator and forgets only input across reload', () => {
 });
 
 test('Mouse enters Home without calibration, keeps browsing and blocks Preview, catalog and downloaded workouts', async () => {
-  const {context:c, calls, part, daily} = fixture();
+  const data = new Map([['theme','winter'], ['calibration','saved']]);
+  const storage = {getItem:key => data.get(key), setItem:(key,value) => data.set(key,value), removeItem:key => data.delete(key)};
+  const {context:c, calls, part, daily} = fixture({storage});
   Object.assign(c.calibrationUi, {complete:false, enteredInput:null, requestKey:null, native:null, returning:false});
   c.MOUSE_WORKOUT_NOTICE = MOUSE_WORKOUT_NOTICE;
   const notices = [];
@@ -921,6 +929,17 @@ test('Mouse enters Home without calibration, keeps browsing and blocks Preview, 
   await c.startRun('play', daily, daily.maps[0], false);
   await c.playDownloaded({collectionId:'downloaded', packageId:'package', title:'Song'}, false);
   assert.deepEqual(notices, Array(3).fill(MOUSE_WORKOUT_NOTICE));
+  const fresh = fixture({storage});
+  assert.equal(fresh.context.round5Host.route, 'home');
+  assert.equal(fresh.context.vertical.input, 'mouse');
+  assert.equal(fresh.calls.some(([key,value]) => key === 'webcam-capture' && value), false);
+  assert.equal(fixture({storage, search:'?vr=emulate'}).context.round5Host.route, 'setup');
+  fresh.context.window.location = {reload() {}};
+  fresh.context.openDemoMenu(new Event('click'), 'Enter 2D VR emulator', '?vr=emulate');
+  const back = fresh.part('demo-menu-setup');
+  back.onSelect(back, 'click');
+  assert.deepEqual([...data], [['theme','winter'], ['calibration','saved']]);
+  assert.equal(fixture({storage}).context.round5Host.route, 'setup');
   assert.equal(c.round5Host.route, 'preview');
   assert.equal(c.state.mode, 'menu');
   c.probe.showRound5('home'); assert.equal(c.round5Host.route, 'home');
