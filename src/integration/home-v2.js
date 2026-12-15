@@ -49,7 +49,9 @@ export function homeScreenModel(view) {
   ];
   return { rows, initialPlaylistId: view.daily?.id ?? rows.flatMap(r => r.cards)[0]?.id ?? null, progress: { goalDays: null, completedDays: null, level: null, points: null, days: Array(7).fill(null) },
     feed: { status: view.loading ? 'loading' : view.error ? 'error' : rows.some(r => r.cards.length) ? 'ready' : 'empty', detail: view.error || '' },
-    friends: { status: 'unavailable', title: view.friendsCard?.title ?? '', detail: (view.friendsCard?.lines ?? []).join('\n'), items: [] },
+    friends: view.signedIn === false
+      ? { status: 'empty', title: 'Find your workout crew', detail: 'Sign in to see friends.', items: [] }
+      : { status: 'unavailable', title: view.friendsCard?.title ?? '', detail: (view.friendsCard?.lines ?? []).join('\n'), items: [] },
     activity: { status: 'unavailable', title: '', detail: '', items: [] } };
 }
 

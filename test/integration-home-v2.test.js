@@ -37,6 +37,17 @@ test('Home actually uses public body and forwards real catalog/native identity t
   assert.deepEqual(f.calls.slice(-3).map(c=>c[0]),['library','search','account']);
   assert.equal(f.find('daily'),undefined,'old duplicate body is gone');
 });
+test('guest Home Friends card opens the shared Friends route without exposing private data', t => {
+  const f = fixture(t), input = { source: 'webcam' };
+  const card = f.find('v2-friends-empty');
+  assert.equal(typeof card?.onSelect, 'function');
+  card.onSelect(card, input);
+  assert.deepEqual(f.calls, [['friends', undefined, card, input]]);
+  f.screen.update({ ...f.view, signedIn: true });
+  assert.equal(f.find('v2-friends-empty')?.onSelect == null, true);
+  card.onSelect(card, input);
+  assert.equal(f.calls.length, 1);
+});
 test('Home model seeds the actual daily or first supplied playlist without inventing data',()=>{
   const daily={id:'daily-api-id',name:'Daily'},card={id:'recommended-api-id',name:'Recommended'},archive={id:'archive-api-id',name:'Archive'};
   for(const [view,expected] of [
