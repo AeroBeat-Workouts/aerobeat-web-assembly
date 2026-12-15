@@ -32,9 +32,8 @@ export function createDemoPicker({ kit, menu, nav, state, backToPreShell, getWeb
     const emulator = !menu.xr.active && document.querySelector('[data-demo-options="emulator"]');
     const choices = [
       { name: 'pre-shell', label: 'Back to pre-shell', onSelect: backToPreShell },
-      ...(emulator ? [{ name: 'emulator', label: '2D emulator', onSelect: () => {
-        if (emulator.href) window.open(emulator.href, emulator.target || '_self', 'noopener');
-        else window.dispatchEvent(new Event('aerobeat:open-emulator'));
+      ...(emulator ? [{ name: 'emulator', label: emulator.textContent.trim(), onSelect: () => {
+        window.open(emulator.href, emulator.target || '_self', 'noopener');
       } }] : []),
       ...['guest', 'free', 'premium'].map((account, i) => ({ name: `account-${account}`, group: 'Athlete',
         label: `${['Guest', 'Free', 'Pro'][i]}${state.account === account ? ' · selected' : ''}`,
@@ -81,7 +80,27 @@ export function createDemoPicker({ kit, menu, nav, state, backToPreShell, getWeb
       kit.reveal([vrButton], { delay: 0 });
     }
   }
-  // Latest injects both footer links independently of the menu bundle.
+  // Latest's loader keeps only its anchor and sets the exit URL at DOMContentLoaded.
+  async function wireBanner() {
+    const banner = document.getElementById('aerobeat-latest-banner');
+    const link = banner?.querySelector('a');
+    if (!link || link.dataset.demoOptions) return;
+    link.dataset.demoOptions = 'emulator';
+    link.setAttribute('aria-expanded', String(parts.length > 0));
+    const metadata = await fetch('./latest.json', { cache: 'no-store' })
+      .then(response => response.ok ? response.json() : null).catch(() => null);
+    if (!/^[a-f0-9]{8,40}$/i.test(metadata?.source)) return;
+    const build = document.createElement('a');
+    build.href = '#demo-options';
+    build.dataset.demoOptions = 'build';
+    build.style.cssText = 'pointer-events:auto;color:inherit';
+    build.textContent = metadata.source.slice(0, 8);
+    build.setAttribute('aria-expanded', String(parts.length > 0));
+    banner.prepend(build);
+  }
+  if (document.readyState !== 'complete' && !performance.getEntriesByType('navigation')[0]?.domContentLoadedEventEnd) {
+    window.addEventListener('DOMContentLoaded', wireBanner, { once: true });
+  } else wireBanner();
   const toggle = e => {
     if (menu.xr.active || !e.target.closest?.('[data-demo-options]')) return;
     e.preventDefault();

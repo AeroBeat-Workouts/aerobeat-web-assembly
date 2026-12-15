@@ -218,8 +218,13 @@ const settle = async (target = page) => { await target.waitForTimeout(250); awai
 /** Use the approved reusable Demo instead of the superseded visible state buttons.
  * The registry is read only to locate names; every action uses real input. While Demo →
  * Selection simulates webcam wrists with the mouse, clicks are suppressed and Demo rows need the hold. */
+async function openDemo() {
+  if (await page.locator('#aerobeat-latest-banner').count()) await page.locator('[data-demo-options="build"]').click();
+  else await page.evaluate(() => window.__ml.demo.open()); // standalone runs have no Latest loader
+  await settle();
+}
 async function demoAction(name) {
-  await page.locator('#demo').click(); await settle();
+  await openDemo();
   const hold = await page.evaluate(() => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === 'demo-interaction' && i.label.includes('Webcam hold')));
   const pages = await page.evaluate(() => Number([...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'demo-title')?.label.match(/of (\d+)$/)?.[1]));
   if (!Number.isInteger(pages) || pages < 1) throw new Error('Demo pagination title is missing');
@@ -245,7 +250,7 @@ async function demoTarget(name, hold) {
   await page.mouse.move(-10, -10); await settle();
 }
 async function demoSelection() {
-  await page.locator('#demo').click(); await settle();
+  await openDemo();
   const label = await page.evaluate(() => [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'demo-interaction')?.label);
   await page.keyboard.press('Escape'); await settle();
   return label;
@@ -357,7 +362,7 @@ async function checkText(target = page) {
   const xr = await page.evaluate(() => window.__ml.menu.xr.active);
   if (xr) ok(!await page.locator('#demo').isVisible() && await page.evaluate(() => [...window.__ml.kit.items]
     .filter(i => i.alive && !i.removing && !i.hidden && i.root.enabled && i.key === 'demo-open').length === 1), `one reusable native XR Demo entry on ${s}`);
-  else ok(await page.locator('#demo').isVisible(), `one reusable flat Demo entry on ${s}`);
+  else ok(await page.evaluate(() => !!window.__ml.demo?.open && !document.getElementById('demo')), `flat Demo picker without top-left button on ${s}`);
   ok(await page.locator('#test-mode').count() === 0, 'superseded visible Test mode toggle is absent');
   await checkWebcamBounds(page, s);
   if (nextReleaseOnly || homeV2Only) await checkAccountChipBounds(page, s);
@@ -985,8 +990,6 @@ if (guestReactionOnly) {
 // always select on a click (Quest 3 rule 6); Demo → Selection only lets the mouse simulate webcam
 // wrists, the one input that holds to select. aria-pressed 'true' = Click (the default).
 const testMode = {
-  isVisible: () => page.locator('#demo').isVisible(),
-  boundingBox: () => page.locator('#demo').boundingBox(),
   click: () => demoAction('interaction'),
   getAttribute: async () => String((await demoSelection()) === 'Selection · Click'),
 };
@@ -1032,10 +1035,8 @@ async function resetView() {
 }
 console.log('Test mode and scenery look (physical input)');
 await settle();
-ok(await testMode.isVisible(), 'reusable Demo is visible in flat mode (approved replacement for Test mode toggle)');
+ok(!await page.locator('#demo').count(), 'no top-left Demo button');
 ok(await testMode.getAttribute('aria-pressed') === 'true', 'Selection defaults to Click (mouse never holds)');
-const toggleBounds = await testMode.boundingBox();
-ok(Boolean(toggleBounds) && Math.abs(toggleBounds.x - 16) <= 1 && Math.abs(toggleBounds.y - 16) <= 1, 'Test mode is at the approved top-left 16px inset');
 await checkOnboardingShell('camera', false, 'first-run choice before choosing');
 await click('setup-webcam'); await settle();
 ok(await screen() === 'setup' && await page.evaluate(() => window.__ml.state.input === 'webcam'), 'choosing Webcam selects it in place; Next proceeds');

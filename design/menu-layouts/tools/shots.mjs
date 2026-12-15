@@ -1066,7 +1066,7 @@ for (const xr of (flatOnly ? [false] : [false, true])) {
     if (await page.locator('#demo').isVisible()) throw new Error('Flat Demo button must hide in XR; world-space Demo replaces it');
     await page.waitForFunction(() => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === 'demo-open'), null, { timeout: 15000 });
     await page.evaluate(() => { const p = -6 * Math.PI / 360; window.__xrDevice.quaternion.set(Math.sin(p), 0, 0, Math.cos(p)); });
-  } else if (!await page.locator('#demo').isVisible()) throw new Error('Reusable Demo must be visible in flat view (approved Test mode UI replacement)');
+  } else if (!await page.evaluate(() => !!window.__ml.demo?.open)) throw new Error('Demo picker unavailable');
   let pendingRebase = false;
   for (const s of SHOTS) {
     if (xr && s[5]) continue;
@@ -1103,7 +1103,6 @@ for (const xr of (flatOnly ? [false] : [false, true])) {
     const navBefore = await page.evaluate(() => window.__ml.homeV2State.navOption);
     await show(page, s);
     if (s[0] === 'home-v2-narrow-settings') {
-      await page.addStyleTag({ content: '#demo { display: none !important; }' });
       await page.waitForTimeout(700);
       const target = await page.evaluate(() => {
         const it = [...window.__ml.kit.items].find(i => i.alive && !i.removing && !i.hidden && i.key === 'v2-nav-more');
