@@ -1,4 +1,4 @@
-"""Pair Avatar A's jab-v2 views at normal speed, then replay at quarter speed."""
+"""Pair jab-v2 views at normal speed, then replay at quarter speed."""
 import argparse
 from pathlib import Path
 import subprocess
@@ -24,11 +24,11 @@ def phase(b):
     return 'Southpaw idle'
 
 
-def compose(folder, frame, speed):
+def compose(folder, frame, speed, avatar):
     b = frame / 30
     image = Image.new('RGB', (1120, 720), '#09101e')
     draw = ImageDraw.Draw(image)
-    draw.text((24, 32), 'Avatar A · Jab v2', 'white', TITLE, anchor='lm')
+    draw.text((24, 32), f'Avatar {avatar} · Jab v2', 'white', TITLE, anchor='lm')
     draw.text((560, 32), phase(b), CYAN, TITLE, anchor='mm')
     draw.text((1096, 32), speed, 'white', TITLE, anchor='rm')
     draw.text((560, 74), f'120 BPM   ·   Beat {b:05.2f} / 24', 'white', LABEL, anchor='mm')
@@ -49,6 +49,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('frames', type=Path, metavar='FRAMES')
     parser.add_argument('output', metavar='OUTPUT.mp4')
+    parser.add_argument('--avatar', choices=['A','B'], default='A')
     args = parser.parse_args()
     command = ['ffmpeg', '-loglevel', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24',
                '-s', '1120x720', '-r', '60', '-i', '-', '-c:v', 'libx264', '-preset', 'veryfast',
@@ -56,7 +57,7 @@ def main():
     with subprocess.Popen(command, stdin=subprocess.PIPE) as encoder:
         for speed, repeats in [('1× normal', 1), ('¼× replay', 4)]:
             for frame in range(720):
-                data = compose(args.frames, frame, speed)
+                data = compose(args.frames, frame, speed, args.avatar)
                 for _ in range(repeats):
                     encoder.stdin.write(data)
     if encoder.returncode:

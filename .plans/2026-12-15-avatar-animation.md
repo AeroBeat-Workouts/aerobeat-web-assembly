@@ -11,8 +11,7 @@ Build from design/ghosts/evidence/meshy-review-fixes-001. In Blender execute `to
 ## Next reviews
 
 1. aerobeat-web-assembly-2zs6n: compare A orthodox idle with a knee-driven vertical bounce, both at 120 BPM, normal speed with paired front and three-quarter views. Fresh review passed 480 frames and all four bars. Shoe baselines stayed fixed; helmet travel was 8 versus 21 pixels vertically. Cookie and Explorer matched. Tracker: idle-compare.
-2. aerobeat-web-assembly-0bhmu: repeat the approved proof on B. Verify stance switch, jab and foot placement, then review and deliver. Tracker: proof-b.
-3. Resume the static cross below. No cross animation before approval.
+2. aerobeat-web-assembly-0bhmu: B repeats the approved motion, retaining the original idle. Use `run('proof-b', style='female')` and `python3 tools/jab_video.py --avatar B proof-b jab-proof-b-v1/jab-proof-b-v1.mp4`. All 3,600 frames decoded. Fresh review of 44 samples confirmed both jabs, retreating opposite shoulder, guard returns and planted switch at both speeds. Use the front view to separate the southpaw shoes. Cookie and Explorer matched. Tracker: proof-b.
 
 ## Cross review · aerobeat-web-assembly-mzas1
 
