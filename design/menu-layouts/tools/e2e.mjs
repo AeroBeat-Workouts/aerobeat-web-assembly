@@ -933,9 +933,9 @@ if (retiredOnly) {
   ok(stale.length === 0, `no retired routes registered: ${JSON.stringify(stale)}`);
   ok(['home-v2', 'home-v2-preview', 'friends'].every(id => registered.includes(id)), 'shared Home, Preview and Friends remain registered');
   mkdirSync(shotsOut, { recursive: true });
-  const workoutOnly = ['play', 'pause', 'pause-calibration', 'between', 'results'];
-  ok(workoutOnly.every(id => registered.includes(id)), 'in-session workout routes remain registered');
-  for (const id of [...retired, 'home-v2-preview', ...workoutOnly]) {
+  const sessionOnly = ['play', 'pause', 'pause-calibration', 'between', 'results', 'confirm'];
+  ok(sessionOnly.every(id => registered.includes(id)), 'in-session workout and confirmation routes remain registered');
+  for (const id of [...retired, 'home-v2-preview', ...sessionOnly]) {
     const link = new URL(url);
     link.searchParams.set('screen', id);
     link.searchParams.set('params', JSON.stringify(id === 'home-v2-preview' ? { id: 'discovery-old' } : { panel: 'library' }));
