@@ -296,9 +296,9 @@ export function reportScreen({ kit }, who, onPick, onBack) {
  * Playlist detail "Friends" block in Your progress. Placed in free space measured on the live
  * frutiger-aqua layout (design px), between the recommendations and More, and right of the song
  * bubbles on a preview. Shown only on those screens, never during play.
- * @param {{kit: Record<string, any>, ctl: ReturnType<typeof import("./friends.js").createFriendsController>, menu: Record<string, any>, content: () => Record<string, any> | null, isMenu: () => boolean, onOpen: () => void, birthdayGreeting?: () => string}} o
+ * @param {{kit: Record<string, any>, ctl: ReturnType<typeof import("./friends.js").createFriendsController>, menu: Record<string, any>, content: () => Record<string, any> | null, isMenu: () => boolean, birthdayGreeting?: () => string}} o
  */
-export function createFriendsOverlays({ kit, ctl, menu, content, isMenu, onOpen, birthdayGreeting = () => "" }) {
+export function createFriendsOverlays({ kit, ctl, menu, content, isMenu, birthdayGreeting = () => "" }) {
   /** @type {Record<string, any>[]} */ let parts = []; let key = "";
   let destroyed = false, revision = 0;
   const clear = () => { for (const p of parts) kit.remove(p); parts = []; };
@@ -315,10 +315,9 @@ export function createFriendsOverlays({ kit, ctl, menu, content, isMenu, onOpen,
     key = nextKey; clear();
     if (!want) return;
     if (want === "home") {
-      const v = ctl.homeCard();
-      parts = [kit.add({ kind: "panel", x: 1190, y: 585, w: 520, h: 150, depth: 1.85, name: "home-friends", onSelect: onOpen, draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ w) => {
-        T(g, v.title, 24, 36, { size: 22 }); if (v.seeAll) T(g, `${v.seeAll} ›`, w - 24, 36, { size: 16, weight: 400, align: "right", color: SOFT });
-        (greeting ? [greeting, ...v.lines] : v.lines).slice(0, 3).forEach((l, i) => T(g, l, 24, 70 + i * 28, { size: i ? 16 : 17, weight: i ? 400 : 700, max: w - 48 }));
+      if (!greeting) return;
+      parts = [kit.add({ kind: "panel", x: 1190, y: 585, w: 520, h: 72, depth: 1.85, name: "home-birthday", draw: (/** @type {CanvasRenderingContext2D} */ g) => {
+        T(g, greeting, 24, 36, { size: 22 });
       } })];
     } else {
       const v = await ctl.playlist(pl.id);

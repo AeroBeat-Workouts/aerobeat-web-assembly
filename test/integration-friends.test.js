@@ -405,9 +405,9 @@ test("theme replacement rebinds the shared host retained by cached screen consum
   assert.equal(nextMenu.hidden, false);
 });
 
-test("Friends overlays retire with their menu and render again on the replacement", async () => {
+test("Birthday greetings retire with their menu and render again without a Friends link", async () => {
   const oldMenu = menuFixture(), oldKit = kitFixture(oldMenu);
-  const options = { ctl: { homeCard: () => ({ title: "Friends", lines: [] }) }, content: () => ({}), isMenu: () => true, onOpen() {} };
+  const options = { ctl: {}, birthdayGreeting: () => 'Happy Birthday!', content: () => ({}), isMenu: () => true };
   const old = createFriendsOverlays({ ...options, menu: oldMenu, kit: oldKit });
   await old.sync();
   assert.equal(oldKit.added.length, 1);
@@ -420,7 +420,8 @@ test("Friends overlays retire with their menu and render again on the replacemen
   const nextMenu = menuFixture(), nextKit = kitFixture(nextMenu);
   const next = createFriendsOverlays({ ...options, menu: nextMenu, kit: nextKit });
   await next.sync();
-  assert.equal(nextKit.added[0].name, "home-friends", "Friends is not disabled by the repair");
+  assert.equal(nextKit.added[0].name, "home-birthday");
+  assert.equal(nextKit.added[0].onSelect, undefined);
 });
 
 test("birthday greeting refreshes only the current Home overlay and preserves preview rendering", async () => {
@@ -440,8 +441,8 @@ test("birthday greeting refreshes only the current Home overlay and preserves pr
   await overlays.sync();
   assert.equal(kit.added.length, 1, "unchanged greeting does not duplicate the Home card");
   greeting = "";
-  await overlays.sync(); draw();
-  assert.equal(text.includes("Happy Birthday!"), false);
+  await overlays.sync();
+  assert.equal(overlays.parts.length, 0, "no Friends card remains when the greeting retires");
   assert.equal(kit.removed.length, 1, "previous greeting is retired before replacement");
   menu.screen = { id: "preview", index: 1 };
   await overlays.sync(); draw();
@@ -478,7 +479,7 @@ test("actual integration menu start retires overlays and rebinds host before new
   const start = source.slice(source.indexOf("start: async (theme, canvas) => {") + "start: ".length, source.indexOf("\n  }\n});", source.indexOf("start: async")) + 4);
   const next = menuFixture(), calls = [];
   const context = {
-    pc: {}, content: {}, onPlay() {}, onItem() {}, prepareNextSong() {}, menu: menuFixture(), camera: null,
+    pc: {}, placeholderContent: () => ({}), onPlay() {}, onItem() {}, menu: menuFixture(), camera: null,
     overlays: { destroy() { calls.push("retire"); } }, kitHost: { setMenu(m) { assert.equal(m, next); calls.push("rebind"); } },
     createMenu: async () => next, game: { setThemeKit() {} }, themeKits: {},
     mountVrButton() { assert.fail('integration must not mount a standalone VR entry button'); },
@@ -487,7 +488,7 @@ test("actual integration menu start retires overlays and rebinds host before new
     mountDmca() {}, installPlaces: async () => {},
     URLSearchParams, location: { search: "" },
   };
-  next.app.on = (event, handler) => { assert.equal(event, "update"); assert.equal(handler, context.prepareNextSong); };
+  next.app.on = () => assert.fail('song preparation must not run from the menu update loop');
   const boot = vm.runInNewContext(`(${start})`, context);
   assert.equal(await boot({}, {}), next);
   assert.deepEqual(calls, ["retire", "rebind", "mount"]);

@@ -12,7 +12,7 @@ export function withPrimaryChrome(kit, initial, actions, selected, createBody) {
   Object.assign(account, identity(initial));
   const bars = buildHomeV2Bars({ kit, menu }, { account, selected, items: [
     { key: 'home', label: 'Home', icon: 'home' }, { key: 'search', label: 'Search', icon: 'search' },
-    { key: 'library', label: 'Library', icon: 'library' }, { key: 'friends', label: 'Friends', icon: 'friends' },
+    { key: 'library', label: 'Library', icon: 'library' },
     { key: 'settings', label: 'Settings', icon: 'settings' },
   ], utilities: [
     { id: 'mode', icon: menu.xr.active ? 'exitvr' : 'fullscreen', onSelect: actions.fullscreen },
@@ -49,8 +49,7 @@ export function homeScreenModel(view) {
   ];
   return { rows, initialPlaylistId: view.daily?.id ?? rows.flatMap(r => r.cards)[0]?.id ?? null, progress: { goalDays: null, completedDays: null, level: null, points: null, days: Array(7).fill(null) },
     feed: { status: view.loading ? 'loading' : view.error ? 'error' : rows.some(r => r.cards.length) ? 'ready' : 'empty', detail: view.error || '' },
-    friends: { status: 'unavailable', title: view.friendsCard?.title ?? '', detail: (view.friendsCard?.lines ?? []).join('\n'), items: [] },
-    activity: { status: 'unavailable', title: '', detail: '', items: [] } };
+  };
 }
 
 export function renderHomeV2(kit, initial, actions) {
@@ -62,7 +61,6 @@ export function renderHomeV2(kit, initial, actions) {
         const playlist = [view.daily, ...(view.cards ?? []), ...(view.library ?? [])].find(p => p?.id === id);
         if (playlist) actions.selectPlaylist?.(playlist, part, input);
       },
-      openFriends: (part, input) => actions.friends?.(undefined, part, input),
       ...actions.homeActions,
     } });
     return { get parts() { return body.parts; }, reveal: options => body.reveal(options), remove: () => { removed = true; body.remove(); },

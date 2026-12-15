@@ -5,7 +5,7 @@ import * as screens from '@aerobeat/web-ui/screens';
 
 const NAV = [
   { key: 'home', label: 'Home', icon: 'home' }, { key: 'search', label: 'Search', icon: 'search' },
-  { key: 'library', label: 'Library', icon: 'library' }, { key: 'friends', label: 'Friends', icon: 'friends' },
+  { key: 'library', label: 'Library', icon: 'library' },
   { key: 'settings', label: 'Settings', icon: 'settings' },
 ];
 
@@ -16,7 +16,7 @@ export function utilityScreen(kit, initial, actions, selected, createBody) {
   const busy = () => Boolean(view.saving || view.loading);
   const request = (fn, ...args) => { if (!removed && !busy()) return fn?.(...args); };
   const account = { label: '', subLabel: '', onSelect: () => request(actions.account) };
-  const navigation = [{ key: 'back', label: 'Back', icon: 'back' }, ...NAV.slice(1)];
+  const navigation = [{ key: 'back', label: 'Back', icon: 'back' }, ...NAV];
   const createBars = () => buildHomeV2Bars({ kit, menu }, { account, selected, items: navigation,
     utilities: [
       { id: 'mode', icon: menu.xr.active ? 'exitvr' : 'fullscreen', onSelect: () => request(actions.fullscreen) },

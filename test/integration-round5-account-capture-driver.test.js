@@ -1111,7 +1111,7 @@ test('width geometry measures actual public mesh and world transform, not config
 });
 
 test('width smoke native sequence visits four worlds and uses real calibration/Play/Pause/Exit without natural-run shortcuts', async () => {
-  const start = source.indexOf('  const runWidthWorldSmoke = async () => {');
+  const start = source.indexOf('  const checkSettingsThenCalibrate = async () => {');
   const code = source.slice(start, source.indexOf('  const runReturningPrelude =', start));
   assert.doesNotMatch(code, /setApiToken|startRun\(|requestSession|seek|nextSong|setSnapshot|setBody|captureBodyMetrics/);
   const selected = [], screenshots = [], calls = [];
@@ -1124,7 +1124,7 @@ test('width smoke native sequence visits four worlds and uses real calibration/P
     grips: async (l, r) => {
       assert.equal(l[0], -.85); assert.equal(r[0], .85);
       assert.equal(active, false, 'tracked calibration input is prepared BEFORE native XR entry');
-      assert.equal(current, 'setup-vr'); assert.equal(selected.at(-1), 'v2-settings-input');
+      assert.equal(current, 'setup-vr'); assert.equal(selected.at(-1), 'v2-utility-calibrate');
       calls.push('tracked-input');
     },
     snapshot: async label => screenshots.push(label), readWidthWorldGeometry: () => ({}),
@@ -1149,7 +1149,6 @@ test('width smoke native sequence visits four worlds and uses real calibration/P
       if (key === 'v2-nav-home' || key === 'results-home') current = 'home';
       if (key === 'v2-nav-settings') current = 'settings';
       if (key === 'v2-utility-calibrate') current = 'setup-vr';
-      if (key === 'v2-settings-input') { assert.equal(current, 'settings'); current = 'setup-vr'; }
       if (key === 'enter-vr') {
         if (!active) assert.equal(calls.at(-1), 'tracked-input', 'native calibration input must precede FIRST XR samples');
         if (active) current = 'home'; active = true;
@@ -1167,10 +1166,10 @@ test('width smoke native sequence visits four worlds and uses real calibration/P
   assert.equal(selected.filter(key => key === 'pause-exit').length, 4);
   assert.equal(selected.filter(key => key === 'v2-utility-mode').length, 4);
   assert.equal(calls.filter(key => key === 'tracked-input').length, 4);
-  assert.equal(selected.includes('v2-utility-calibrate'), false);
-  assert.equal(selected.filter(key => key === 'v2-settings-input').length, 4);
+  assert.equal(selected.includes('v2-settings-input'), false);
+  assert.equal(selected.filter(key => key === 'v2-utility-calibrate').length, 4);
   const appSource = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
-  assert.match(appSource, /if \(id === "input"\) requestRecalibration\(\)/);
+  assert.doesNotMatch(appSource, /if \(id === "input"\) requestRecalibration\(\)/);
   assert.match(appSource, /calibrationUi\.recalibrating = true/);
   assert.match(appSource, /!calibrationUi\.recalibrating && compatible \? calibrationProfile\.metrics\(\)/);
   assert.equal(state, 'stopped');
