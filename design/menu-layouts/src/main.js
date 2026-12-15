@@ -22,7 +22,7 @@ import { workoutSettingsState } from './screens-settings-workout.js';
 import { socialSettingsState } from './screens-settings-social.js';
 import { formSettingsState } from './screens-settings-form.js';
 import { createDemoPicker, registerDemoStates } from './demo-picker.js';
-import { homeV2State, homePlaylistIds, homeV2Activity, homeV2ActivityEvent, attachHomeV2, buildHomeV2Bars, refreshHomeV2Bars, NAV_OPTIONS, navMore } from './screens-home-v2.js';
+import { homeV2State, homePlaylistIds, attachHomeV2, buildHomeV2Bars, refreshHomeV2Bars, NAV_OPTIONS, navMore } from './screens-home-v2.js';
 import { searchV2State, searchV2Results, searchV2FilterItems, SEARCH_TIME_BUCKETS, SEARCH_CATALOG, searchScrollBusy } from './screens-search-v2.js';
 import { weeklyGoalState } from './screens-weekly-goal.js';
 import { homeV2UtilityScreens } from './screens-home-v2-utilities.js';
@@ -158,7 +158,6 @@ const nav = {
     // An existing immersive session needs calibration, not another Enter VR screen.
     // This does not change the saved-calibration policy or start an XR session itself.
     if (id === 'setup-vr' && menu.xr.active) id = 'tpose';
-    if (id === 'tpose' && params.then === 'settings-input') id = 'home-v2-calibration';
     if (id.startsWith('settings-') || id === 'home-v2-audio' || id === 'home-v2-calibration') homeV2State.panel = 'settings';
     if (!screens[id]) { console.warn('no screen', id); return false; }
     // Legacy playlist/options/play aliases must obey the same Community entry rules.
@@ -553,7 +552,7 @@ nav.go(start && screens[start] ? start : returningPlayer() ? 'home-v2' : 'setup'
 // Probe hooks for shots.mjs and e2e.mjs
 window.__ml = {
   nav, kit, menu, state, discoveryState, feedbackState, discoveryPlaylists, workoutSettingsState, socialSettingsState, formSettingsState, screens: Object.keys(screens),
-  demo, registerDemoStates, homeV2State, homePlaylistIds, homeV2Activity, homeV2ActivityEvent, weeklyGoalState, NAV_OPTIONS, navMore,
+  demo, registerDemoStates, homeV2State, homePlaylistIds, weeklyGoalState, NAV_OPTIONS, navMore,
   multiplayerState, multiplayerAgeBand, multiplayerPreferences, MULTIPLAYER_KEYS, resetMultiplayerRegistration,
   searchV2State, searchV2Results, searchV2FilterItems, SEARCH_TIME_BUCKETS, SEARCH_CATALOG, previewModifiers, previewV2State, previewShuffled, previewV2Model,
   /** True while a list/row scroll tween runs (e2e waits for it to land before the next click). */

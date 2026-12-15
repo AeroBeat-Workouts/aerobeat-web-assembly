@@ -167,5 +167,4 @@ function ghosts(ctx) {
 }
 export const socialSettingsScreens = {
   'settings-rewards': { build: themes, back: () => ['home-v2', { panel: 'settings' }] },
-  'settings-ghosts': { build: ghosts, back: () => ['home-v2', { panel: 'settings' }] },
 };

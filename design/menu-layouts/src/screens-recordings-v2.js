@@ -86,7 +86,7 @@ function model(frameSize) {
     slots: s.slots.map((slot, i) => ({ id: String(i), recordingId: slot?.id ?? null, title: slot?.title ?? `Slot ${i + 1} · Empty`,
       detail: slot ? `${slot.date} · ${slot.mode} · ${fmtTime(slot.sec)}` : 'Ready to record', selected: s.selected === i })),
     selected, slotsLabel: `${used()} of 3 slots used`,
-    emptyTitle: 'Empty slot', emptyDetail: 'Turn on Form & Record in Settings, then finish a workout. Your recording and its form feedback appear here.',
+    emptyTitle: 'Empty slot', emptyDetail: 'Your recording and its form feedback appear here after you finish a recorded workout.',
     manageTitle: 'Slots', manageDetail: 'You keep three recordings. When all three are full, the oldest is replaced only after a new one finishes saving.',
     deleteConfirmation: s.confirm && r ? { title: 'Delete it?', detail: `${r.title} from ${r.date} and its form feedback are removed for good.`, confirmLabel: 'Delete recording' } : null,
     initialLibraryPanel: s.narrowTab.library, initialPlaybackPanel: s.narrowTab.playback,

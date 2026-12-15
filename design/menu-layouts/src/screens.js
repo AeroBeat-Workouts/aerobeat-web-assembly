@@ -16,9 +16,7 @@ import { mountScreen } from './shared-screen.js';
 import { tracking, startTrackingLoad, retryTrackingLoad, trackingReady, trackingModel, onTracking, resetTracking, setTrackingInFrame } from './mock-tracking.js';
 import { homeV2Screens } from './screens-home-v2.js';
 import { weeklyGoalScreens } from './screens-weekly-goal.js';
-import { workoutSettingsScreens } from './screens-settings-workout.js';
 import { socialSettingsScreens } from './screens-settings-social.js';
-import { formSettingsScreens } from './screens-settings-form.js';
 
 const allPlaylists = () => ({ ...PLAYLISTS, ...Object.fromEntries([...LIBRARY, ...MUSIC.playlists, ...MUSIC.shared, ...discoveryPlaylists].map((p) => [p.id, p])) });
 export const playlistById = (id) => allPlaylists()[id] ?? PLAYLISTS.daily;
@@ -261,8 +259,6 @@ export const screens = {
   ...discoveryScreens,
   ...feedbackScreens,
   ...weeklyGoalScreens,
-  ...workoutSettingsScreens,
   ...socialSettingsScreens,
-  ...formSettingsScreens,
   ...homeV2Screens,
 };

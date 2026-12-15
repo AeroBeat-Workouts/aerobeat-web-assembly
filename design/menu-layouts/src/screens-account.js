@@ -10,7 +10,7 @@ import { C, SOFT, T, fitText, glyph, crown, sunPill, toggle, rr, wrapLines, cove
 // Live profile tokens (src/tokens.js, synced from kit.metrics / kit.layout.centre before every build): the kit's
 // scalar exports are fixed DESKTOP defaults, so phone and VR sizes come only from here.
 import { TEXT_MIN, BODY, H1, H2, H3, TARGET_MIN, TARGET_GAP, CENTRE, LABEL_SM, liveOnboardingGeometry } from './tokens.js';
-import { state, THEMES, FRIENDS, FEED, REACTIONS, REQUESTS, isPaid, signedIn } from './data.js';
+import { state, THEMES, isPaid, signedIn } from './data.js';
 import { buildOnboardingNav } from './onboarding-nav.js';
 import { mockPill } from './screens.js';
 import qrcode from './vendor/qrcode.js';
@@ -21,7 +21,7 @@ import { searchV2Scroll, listArrows, ARROW_ROW } from './screens-search-v2.js';
 import { country } from './screens-country.js';
 import { needsParentConsent, kaiConsentAge } from './kai-mock.js';
 import { savedCalibration, saveCalibration } from './mock-calibration.js';
-import { createAccountScreen, createAccountPrivacyScreen, createFriendsScreen, createThemeSwapScreen,
+import { createAccountScreen, createAccountPrivacyScreen, createThemeSwapScreen,
   createBirthdayScreen, createBirthdayHelloScreen, createHandleScreen, createAgeNoticeScreen } from '@aerobeat/web-ui/screens';
 import { mountScreen } from './shared-screen.js';
 export { multiplayerState, multiplayerAgeBand, multiplayerPreferences, MULTIPLAYER_KEYS, resetMultiplayerRegistration } from './screens-multiplayer.js';
@@ -215,7 +215,7 @@ function drawQrCard(g, W, L, url) {
 // ---------------------------------------------------------------------------------------------
 const GROUPS = [
   ['theme', 'Personal theme', 'crown'], ['account', 'Account', 'account'], ['comfort', 'Comfort', 'recenter'],
-  ['audio', 'Audio', 'volume'], ['input', 'Input', 'calibrate'],
+  ['audio', 'Audio', 'volume'],
   ['multiplayer', 'Multiplayer', 'friends'], ['safety', 'Safety', 'account'], ['data', 'Privacy & data', 'account'],
 ];
 function settings(ctx) {
@@ -284,15 +284,6 @@ function audio(ctx) {
   }, { onSelect: (it) => { a[key] = (a[key] + 2) % 12; it.redraw(); } }) });
   return rowsPage(ctx, 'audio-panel', 'Audio', [bars('music', 'Music'), bars('sfx', 'Sound effects')]);
 }
-function input(ctx) {
-  const { nav } = ctx;
-  return rowsPage(ctx, 'input-panel', 'Input', [
-    rowItem(ctx, 'input-recalibrate', { label: 'Recalibrate', sub: 'Hold a T-pose again', value: 'Start ›', onSelect: () => nav.go('tpose', { then: 'settings-input' }) }),
-    rowItem(ctx, 'input-setup', { label: 'Camera or VR setup', sub: 'Switch input', value: 'Open ›', onSelect: () => nav.go('setup') }),
-    rowItem(ctx, 'input-camera-framing', { label: 'Camera framing', sub: 'Upper body only · head, shoulders and playing arms', value: 'Open ›', onSelect: () => nav.go('setup-webcam', { step: 'framing', from: 'settings-input' }) }),
-    textItem(ctx, 'input-camera-note', [{ text: 'Knees are not tracked. Knee strikes become an overhead two-hand grab.', size: TEXT_MIN, color: 'mutedText' }])],
-  { subtitle: `Playing with ${state.input === 'vr' ? 'a VR headset' : 'a webcam'}` });
-}
 const devFlags = { fps: false, research: false };
 function dev(ctx) {
   const { kit, nav } = ctx;
@@ -322,7 +313,7 @@ function account(ctx) {
   const { nav } = ctx;
   const paid = isPaid(), teen = state.age === 'teen';
   const routes = {
-    friends: () => nav.go('friends'), subscription: () => nav.go(paid ? 'manage' : 'upgrade'), privacy: () => nav.go('privacy'),
+    subscription: () => nav.go(paid ? 'manage' : 'upgrade'), privacy: () => nav.go('privacy'),
     notifications: () => nav.go('notifications'), theme: () => nav.go('settings-theme'), birthday: () => nav.go('age', { edit: true }),
     signout: () => { state.account = 'guest'; state.chrome.rebuild(); nav.home(); },
   };
@@ -334,7 +325,6 @@ function account(ctx) {
     progress: { dayStreak: state.streak ?? null, weekStreak: state.weekStreak ?? 3, totalHours: state.totalHours ?? 24, weekMinutes: state.weekMinutes ?? null,
       trendPoints: paid ? TREND : null, trendsLocked: !paid, disabled: false },
     rows: [
-      row('friends', 'Friends', { sub: `${FRIENDS.length} friends · ${REQUESTS.length} requests`, value: '›' }),
       row('subscription', 'Subscription', { sub: paid ? 'Premium, renews monthly' : 'Free', value: paid ? 'Manage ›' : 'Upgrade ›' }),
       row('privacy', 'Privacy', { sub: 'Sharing, capture, search', value: '›' }),
       row('notifications', 'Notifications', { sub: 'Email, SMS, time zone', value: '›' }),
@@ -345,8 +335,8 @@ function account(ctx) {
     ],
   }, actions: {
     signIn: () => nav.go('signin', { from: 'account' }),
+    openProgress: () => nav.go('home-v2', { panel: 'home', tab: 'stats' }),
     selectAccountItem: id => routes[id]?.(),
-    openProgress: () => nav.go('friends', { sec: 'you' }),
     back: () => nav.back(),
   } }).parts;
 }
@@ -732,99 +722,6 @@ function leaveVr(ctx) {
     pageButton(ctx, 'leave-vr-cancel', 'Stay in VR', 800, y + TARGET_MIN + TARGET_GAP, w, () => nav.back())];
 }
 
-// ---------------------------------------------------------------------------------------------
-// Friends: Activity (you and your friends, newest first), You (your streaks), code, add, requests,
-// list, referrals. Times are only ever "today", "this week" or "earlier".
-// ---------------------------------------------------------------------------------------------
-const SECTIONS = [['activity', 'Activity'], ['you', 'You'], ['code', 'Your code'], ['add', 'Add friend'], ['requests', 'Requests'], ['list', 'Friend list'], ['referrals', 'Referrals']];
-const WHEN_ORDER = { today: 0, 'this week': 1, earlier: 2 };
-const newestFirst = (list) => [...list].sort((a, b) => (WHEN_ORDER[a.when] ?? 3) - (WHEN_ORDER[b.when] ?? 3));
-/** Your own workouts for the You tab (fake). */
-const YOUR_ACTIVITY = [
-  { who: 'you', what: 'finished Morning Mix · 24 min', when: 'today', reactions: { '🔥': 2 }, reactedBy: ['sam#4821', 'rio_k#1093'] },
-  ...FEED.filter((f) => f.who === 'you'),
-  { who: 'you', what: 'finished Cloud Steps · 19 min', when: 'earlier', reactions: {}, reactedBy: [] },
-];
-/** Review-local reactions you sent (activity index → reaction index); counts include yours. No service is called. */
-const sentReactions = new Set();
-/** The friend-code QR as already-decoded artwork (canvas) for the shared presenter. */
-let qrImage = null;
-function friendQr() {
-  if (qrImage) return qrImage;
-  qrImage = document.createElement('canvas'); qrImage.width = qrImage.height = 240;
-  qr(qrImage.getContext('2d'), 'https://aerobeat-workouts.com/f/K7QM2P', 0, 0, 240);
-  return qrImage;
-}
-/** Friends: the kit's shared Friends presenter. This host supplies the fake feed/friends/requests and handles each
- *  named intent (section routes, reactions, keypad entry, confirmations) with review-local state. */
-function friends(ctx) {
-  const { nav, params } = ctx;
-  const sec = params.sec ?? 'activity';
-  params.code ??= '';
-  const feed = newestFirst(FEED);
-  const activity = (f, id) => ({ id, who: f.who, what: f.what, when: f.when, isYou: f.who === 'you', reactedBy: f.reactedBy ?? [],
-    reactions: f.who === 'you' ? Object.entries(f.reactions).map(([emoji, count], k) => ({ id: String(k), emoji, count, selected: false, disabled: true }))
-      : REACTIONS.map((emoji, k) => {
-        const mine = sentReactions.has(`${id}:${k}`), base = f.reactions[emoji] ?? 0;
-        return { id: String(k), emoji, count: base + (mine ? 1 : 0), selected: mine, disabled: false };
-      }) });
-  const model = () => ({
-    signedIn: signedIn(), section: sec, sections: SECTIONS.map(([id, label]) => ({ id, label })), disabled: false, restriction: null, message: null,
-    signInDisabled: false, showBack: !ctx.sharedBars, backDisabled: false,
-    summary: `You and your friends moved ${state.weekMinutes + FRIENDS.reduce((a, f) => a + f.minutes, 0)} minutes this week`,
-    activity: feed.map((f, i) => activity(f, String(i))),
-    yourActivity: YOUR_ACTIVITY.map((f, i) => activity(f, String(i))),
-    progress: { dayStreak: state.streak ?? null, weekStreak: state.weekStreak ?? 3, weekMinutes: state.weekMinutes ?? null, days: [true, true, false, true, true, true, true] },
-    code: { value: 'K7QM-2P', qr: friendQr(), disabled: false },
-    add: { value: params.code, disabled: false, sendDisabled: params.code.length < 6, findHandleVisible: state.age === 'adult' },
-    requests: REQUESTS.map((r, i) => ({ id: String(i), text: `${r.handle} wants to be friends`, disabled: false })),
-    friends: FRIENDS.map((f, i) => ({ id: String(i), handle: f.handle, last: f.last, disabled: false })),
-    referral: { title: 'You have a free month waiting', body: 'pax#3307 joined with your code. Invite more: each friend who joins gets 30 days of Premium.' },
-  });
-  const toList = () => nav.go('friends', { sec: 'list' });
-  const handleOf = id => FRIENDS[Number(id)]?.handle;
-  const screen = mountScreen(ctx, createFriendsScreen, { model: model(), actions: {
-    guestSignIn: () => nav.go('signin', { from: 'friends' }),
-    selectSection: id => nav.go('friends', { sec: id }),
-    // A reaction toggles your own kudos on that workout and republishes its count (review-local, no optimistic UI).
-    react(activityId, reactionId) {
-      const key = `${activityId}:${reactionId}`;
-      if (!sentReactions.delete(key)) sentReactions.add(key);
-      screen.update(model());
-    },
-    invite: () => nav.go('invite'),
-    newCode: () => {},
-    enterCodeKey(key) { if (params.code.length < 6) { params.code += key; screen.update(model()); } },
-    deleteCodeKey() { params.code = params.code.slice(0, -1); screen.update(model()); },
-    sendRequest: () => {},
-    findByHandle: () => {},
-    acceptRequest: () => {},
-    declineRequest: () => {},
-    removeFriend: id => nav.go('confirm', { title: `Remove ${handleOf(id)}?`, body: 'You stop seeing each other’s workouts.', yes: 'Remove',
-      onYes: toList, onNo: toList, backTo: ['friends', { sec: 'list' }] }),
-    blockFriend: id => nav.go('safety-confirm', { handle: handleOf(id), action: 'block' }),
-    reportFriend: id => nav.go('safety-report', { handle: handleOf(id) }),
-    back: () => nav.back(),
-  } });
-  return screen.parts;
-}
-function report(ctx) {
-  const { nav, menu, params } = ctx;
-  const done = () => nav.go('friends', { sec: 'list' });
-  const p = page(ctx, 'report-panel', { title: `Report ${params.handle}`, subtitle: 'Why are you reporting them?', w: pageWidth(menu, PAGE.card) });
-  return withBack(ctx, [p, ...['Offensive handle', 'Harassment', 'Cheating'].map((r, i) => pageButton(ctx, 'report-' + i, r, 800,
-    p.page.contentTop + 24 + TARGET_MIN / 2 + i * (TARGET_MIN + TARGET_GAP), p.page.inner, done))]);
-}
-function invite(ctx) {
-  const { menu } = ctx;
-  const p = page(ctx, 'invite-panel', { title: 'Invite a friend', w: pageWidth(menu, PAGE.card) });
-  const { inner, contentTop } = p.page;
-  const L = qrLayout(inner, [{ text: 'Your code', size: TEXT_MIN, color: 'mutedText' }, { text: 'K7QM-2P', size: Math.round(H1 * 1.15), weight: 700 },
-    { text: 'aerobeat-workouts.com/f/K7QM2P', size: TEXT_MIN, weight: 700 },
-    { text: 'They get 30 days of Premium; you get a free month when they join.', size: TEXT_MIN, color: 'mutedText' }], { maxQr: 260 });
-  return withBack(ctx, [p, card(ctx, 'invite-card', 800, contentTop + 12 + L.h / 2, inner, L.h, (g, W) => drawQrCard(g, W, L, 'https://aerobeat-workouts.com/f/K7QM2P'))]);
-}
-
 const to = (id, params = {}) => () => [id, params];
 export const accountScreens = {
   ...multiplayerScreens,
@@ -832,7 +729,6 @@ export const accountScreens = {
   'theme-swap': { build: themeSwap, strip: false, transient: true, back: to('settings-theme') },
   'settings-comfort': { build: comfort, back: to('home-v2', { panel: 'settings' }) },
   'settings-audio': { build: audio, back: to('home-v2', { panel: 'settings' }) },
-  'settings-input': { build: input, back: to('home-v2', { panel: 'settings' }) },
   'settings-dev': { build: dev, back: to('home-v2', { panel: 'settings' }) },
   account: { build: account, back: to('home-v2', { panel: 'home' }) },
   privacy: { build: privacy, back: to('account') },
@@ -852,7 +748,4 @@ export const accountScreens = {
   upgrade: { build: upgrade, back: to('home-v2', { panel: 'home' }) },
   'upgrade-done': { build: upgradeDone, back: to('home-v2', { panel: 'home' }) },
   manage: { build: manage, back: to('account') },
-  friends: { build: friends, back: to('account') },
-  report: { build: report, back: to('friends', { sec: 'list' }) },
-  invite: { build: invite, back: to('friends', { sec: 'code' }) },
 };

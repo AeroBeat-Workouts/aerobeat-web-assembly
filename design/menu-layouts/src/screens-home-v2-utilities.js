@@ -47,12 +47,12 @@ function calibrate(ctx) {
   const input = state.input, ownerParams = nav.params;
   const leave = () => nav.go(...calibrationOwner(params));
   const withBack = parts => [...parts, ...buildOnboardingNav(ctx, { step: null, nextLabel: null, onBack: leave }).parts];
-  const subtitle = input === 'vr' ? CALIBRATION_VR_COPY : input === 'webcam' ? '' : 'Choose your input in Settings before calibrating.';
+  const subtitle = input === 'vr' ? CALIBRATION_VR_COPY : input === 'webcam' ? '' : 'Choose your input before calibrating.';
   const notice = (text, noticeAction) => ({ view: 'notice', title: 'Recalibrate', subtitle, notice: text, status: null, progress: null, locked: null,
     noticeAction, busy: false, disabled: false });
   if (!['vr', 'webcam'].includes(input)) {
-    return withBack(mountScreen(ctx, createCalibrationScreen, { model: notice(null, { kind: 'inputSettings', label: 'Input settings', available: true, disabled: false }),
-      actions: { inputSettings: () => nav.go('settings-input') } }).parts);
+    return withBack(mountScreen(ctx, createCalibrationScreen, { model: notice(null, { kind: 'inputSettings', label: 'Choose input', available: true, disabled: false }),
+      actions: { inputSettings: () => nav.go('setup') } }).parts);
   }
   if (input === 'vr' && !menu.xr.active) {
     const enter = menu.xr.available ? { kind: 'enterVr', label: 'Enter VR', available: true, disabled: false } : null;
