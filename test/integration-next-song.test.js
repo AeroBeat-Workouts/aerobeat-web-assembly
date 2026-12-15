@@ -310,6 +310,18 @@ function producedHostRun({ xr = false, hostedAdvance = true, active = true, purp
   return { ...api, state, snapshot, calls, maps, playlist, started, startingHost, entered, hosting, hostCalls, takes, authored, setups, views, mounts, choices, flatUi, listeners, ended, finishes, menu, cleanup, endCalls, updates, notes, clears: () => clears };
 }
 
+test('late playable selection reserves the remaining deadline for native startup, not optional lookahead', async t => {
+  let now = 0;
+  t.mock.method(performance, 'now', () => now);
+  const f = producedHostRun({ xr: true, hostedAdvance: true });
+  await f.entered.promise;
+  now = 119000;
+  f.startingHost.resolve();
+  await f.started;
+  assert.equal(f.calls.length, 0);
+  assert.equal(f.mounts[0], f.state.run);
+});
+
 test('actual playlist and downloaded producers freeze choices before calibration await and share one native-start signal', { timeout: 2000 }, async (t) => {
   for (const downloaded of [false, true]) {
     const calibration = deferred(), choices = { mode: 'mixed', lane: '360', knees: false };

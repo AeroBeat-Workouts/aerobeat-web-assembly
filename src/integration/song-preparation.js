@@ -51,6 +51,7 @@ export function createSongPreparation({ timeoutMs = SONG_PREPARATION_TIMEOUT_MS,
     /** The deadline ends only when all preparation and native startup have settled. */
     async run(task) {
       controller.signal.throwIfAborted();
+      const deadline = performance.now() + timeoutMs;
       const timer = setTimeout(() => controller.abort(new DOMException('Song preparation timed out', 'TimeoutError')), timeoutMs);
       let abort;
       const cancelled = new Promise((_, reject) => {
@@ -60,7 +61,7 @@ export function createSongPreparation({ timeoutMs = SONG_PREPARATION_TIMEOUT_MS,
       try {
         return await Promise.race([Promise.resolve().then(() => {
           controller.signal.throwIfAborted();
-          return task({ signal: controller.signal, onProgress: report });
+          return task({ signal: controller.signal, onProgress: report, remainingMs: () => deadline - performance.now() });
         }), cancelled]);
       } catch (error) {
         // Release any other in-flight stage on ordinary failure, not only timeout.

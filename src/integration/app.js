@@ -1678,9 +1678,13 @@ async function prepareNextSong(run, options) {
   const next = run.queue[run.position + 1];
   if (!next || next.library || next === run.map) return;
   const via = run.playlist === content.playlistOfTheDay && content.sources?.playlistOfTheDay === "api-daily" ? "daily" : "playlist";
+  // Never spend the last seconds of a slow first import on optional work.
+  // Leave room for native session startup under the same foreground deadline.
+  const lookaheadMs = 12000;
+  if (options.remainingMs() < lookaheadMs + 5000) return;
   options.onProgress({ phase: "Preparing next song" });
   const cancel = () => nextSong.clear();
-  const timer = setTimeout(cancel, 12000);
+  const timer = setTimeout(cancel, lookaheadMs);
   options.signal.addEventListener("abort", cancel, { once: true });
   try {
     // start resolves with a value or failure; take owns the foreground retry.
