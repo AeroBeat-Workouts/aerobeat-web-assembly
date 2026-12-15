@@ -213,6 +213,35 @@ test('Workout alone requests exact selected source assets through the injected c
   assert.ok(progress.every(value => Object.isFrozen(value) && !('percent' in value)));
 });
 
+test('Workout transfers the full ZIP off the render thread and terminates a cancelled extraction', { timeout: 3000 }, async () => {
+  const h = await harness(), posted = deferred(), controller = new AbortController();
+  const previous = globalThis.Worker;
+  let terminated = false;
+  globalThis.Worker = class {
+    constructor(url) { assert.ok(url.pathname.endsWith('/beatsaver-source-worker.js')); }
+    postMessage(message, transfer) {
+      const copy = structuredClone(message, { transfer });
+      posted.resolve({ copy, detached: message.archive.byteLength === 0 });
+    }
+    terminate() { terminated = true; }
+  };
+  try {
+    const pending = prepare(h, recipe(), { signal: controller.signal });
+    const { copy, detached } = await posted.promise;
+    assert.equal(detached, true);
+    assert.deepEqual(copy.archive, h.archive);
+    assert.equal(copy.manifest.source.mapId, map.mapId);
+    controller.abort();
+    await assert.rejects(pending, { name: 'AbortError' });
+    await turn();
+    assert.equal(terminated, true);
+    assert.equal(h.imports.length, 0);
+  } finally {
+    if (previous === undefined) delete globalThis.Worker;
+    else globalThis.Worker = previous;
+  }
+});
+
 for (const phase of ['picks', 'metadata', 'package', 'provider-zip']) test(`Workout cancellation during ${phase} ignores late responses without retry/import`, { timeout: 2000 }, async () => {
   const entered = deferred(), response = deferred();
   const h = await harness({ fetchResponse: (url, options) => {

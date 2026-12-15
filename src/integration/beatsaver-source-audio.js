@@ -1,6 +1,6 @@
 // @ts-check
 import { AeroBeatSaverVendorService } from "@aerobeat/web-vendor-beatsaver";
-import { Sha256 } from "@aerobeat/web-hash";
+import { extractSourceAudio } from "./beatsaver-source-worker.js";
 import { validateGeneratedAudioManifest } from "@aerobeat/web-content-authoring";
 
 /** Acquire ONLY the immutable source declared by the generated charts. No API audio proxy.
@@ -19,18 +19,23 @@ export async function acquireBeatSaverSourceAudio(value, { mapId, vendor = new A
   if (vendor.transport.proxyUrl) throw new Error("BeatSaver source audio does not support a proxy");
   const archive = await vendor.transport.getBytes(url, { signal, onProgress, maxBytes: vendor.maxDownloadBytes });
   await boundary();
-  if (new Sha256().update(archive).digestHex() !== source.archiveSha256) throw new Error("BeatSaver source archive SHA256 mismatch");
-  const acquired = await vendor.importLocalArchive(archive, { signal });
-  await boundary();
-  if (acquired.sourceHash !== source.sourceVersionHash) throw new Error("BeatSaver source Published version mismatch");
-  const audioPath = acquired.source.manifest.audioPath;
-  const declared = /** @type {string} */ (source.entry);
-  // A legacy basename must agree with THIS archive's Info declaration. Never
-  // search by audio extension or fall back to a different candidate song.
-  const wanted = declared.includes("/") ? audioPath : audioPath.slice(audioPath.lastIndexOf("/") + 1);
-  if (declared.toLowerCase() !== wanted.toLowerCase()) throw new Error("BeatSaver source audio entry disagrees with archive Info");
-  const audio = acquired.source.readEntry(audioPath);
-  if (manifest.verify.kind !== "sha256" || new Sha256().update(audio).digestHex() !== manifest.verify.sha256) throw new Error("BeatSaver source audio SHA256 mismatch");
-  await boundary();
-  return audio;
+  if (typeof Worker === 'undefined') return extractSourceAudio(archive, manifest, vendor, signal);
+  const worker = new Worker(new URL('./beatsaver-source-worker.js', import.meta.url), { type: 'module', name: 'aerobeat-source-audio' });
+  let abort;
+  try {
+    /** @type {Uint8Array} */
+    const audio = await new Promise((resolve, reject) => {
+      abort = () => reject(signal?.reason);
+      signal?.addEventListener('abort', abort, { once: true });
+      worker.onerror = event => reject(new Error(event.message));
+      worker.onmessageerror = () => reject(new Error('Invalid source audio worker response'));
+      worker.onmessage = ({ data }) => data.audio instanceof Uint8Array ? resolve(data.audio) : reject(new Error(data.error));
+      worker.postMessage({ archive, manifest }, [archive.buffer]);
+    });
+    await boundary();
+    return audio;
+  } finally {
+    if (abort) signal?.removeEventListener('abort', abort);
+    worker.terminate();
+  }
 }

@@ -461,7 +461,8 @@ async function renderSongAssets(api, song, ports) {
   // authoritative manifest fields for native playback, never PCM edits or encoding.
   // The native consumer must bind edits as playbackTransform on normal/prepared
   // loading and preserve that transform through official package persistence.
-  await songPreparationWait(prepareGeneratedSong({ bundle, audio }), ports.signal);
+  // BeatSaver already completed this SDK check in the archive worker.
+  if (!beatsaver) await songPreparationWait(prepareGeneratedSong({ bundle, audio }), ports.signal);
   await songCheckpoint(ports);
   const first = obj(bundle.packages?.[0]?.package);
   return { ok: true, bundle, song: audio, jsonText: pkg.jsonText, songName: String(first.songName ?? obj(first.song).songName ?? "") };
