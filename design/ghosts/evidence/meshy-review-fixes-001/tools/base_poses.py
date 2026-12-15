@@ -129,6 +129,40 @@ def side_panels(mesh):
     tree.links.new(mix.outputs[0],bsdf.inputs['Base Color'])
 
 
+def center_controller(o, side):
+    # In the hand's rest frame the thin loop is fused at both ends. Between
+    # the two roots it is a separate strip, split again at atlas seams.
+    sign = 1 if side == 'RightHand' else -1
+    points = [o.matrix_world @ v.co for v in o.data.vertices]
+    start = min(p.y for p in points)
+    keys = [tuple(round(a,5) for a in p) for p in points]
+    links = {}
+    for edge in o.data.edges:
+        a,b = (keys[i] for i in edge.vertices)
+        if all(.058 < p[1]-start < .173 for p in (a,b)):
+            links.setdefault(a,set()).add(b)
+            links.setdefault(b,set()).add(a)
+    todo = [max(links,key=lambda p: sign*p[0])]
+    arc = set()
+    while todo:
+        p = todo.pop()
+        arc.add(p)
+        todo.extend(links.pop(p,set())-arc)
+    assert 20 < len(arc) < 40
+    inv = o.matrix_world.inverted()
+    for v,p,key in zip(o.data.vertices,points,keys):
+        t = p.y-start
+        if key in arc:
+            u = (t-.058)/.115
+            p.x += sign*(.057+.017*4*u*(1-u))
+            p.y += .07*u-.02
+        # Raise the lower attachment past the little finger and spread the
+        # upper root toward the thumb. Leave both end caps at full scale.
+        p.y += .067*max(0,1-abs(t-.19)/.14)
+        v.co = inv @ p
+    o.matrix_world = Matrix.Translation((0,.15,0)) @ o.matrix_world
+
+
 def load(style,mode):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     boxing = mode=='boxing'
@@ -240,6 +274,10 @@ def load(style,mode):
             fit = min(1,max(0,(p.z-1.46)/.2))
             p.x *= 1-.115*fit
             p.y = .084 + (p.y-.084)*(1-.21*fit)
+            # The lower front flared away from the thigh below the taper.
+            # Ease off over the outer quad so the bent thigh clears the hem.
+            taper = .36-.21*min(1,max(0,(abs(p.x)-.14)/.08))
+            p.y -= taper*max(0,p.y-.14)*min(1,max(0,(1.71-p.z)/.21))
         start = 1.82 if male else 1.69
         w = min(1,max(0,(p.z-start)/(.085 if male else .25)))
         if w:
@@ -293,6 +331,7 @@ def load(style,mode):
                 pivot = rig.data.bones[joint].head_local
                 ratio = 2.5253 / (.9074 if style == 'male' else .9065)
                 o.matrix_world = Matrix.Translation(pivot) @ Matrix.Scale(ratio,4) @ Matrix.Translation(-pivot) @ o.matrix_world
+                if male: center_controller(o,joint)
             o.matrix_world = transforms[joint] @ o.matrix_world
     bpy.context.view_layer.update()
     # Tuck the bent ankle inside the rigid shoe. Keep this corrective
