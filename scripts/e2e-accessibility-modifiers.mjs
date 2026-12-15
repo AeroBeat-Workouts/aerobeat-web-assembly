@@ -638,8 +638,9 @@ async function runCase(input, mode, hand, iwer) {
     const trace = await page.evaluate(() => {
       const t = window.__accessibilityCalibrationTrace;
       if (!t) return null;
-      t.unsubscribe?.(); delete window.__accessibilityCalibrationTrace;
-      return { samples: t.samples, dropped: t.dropped, error: t.error };
+      clearTimeout(t.timer); t.unsubscribe?.(); delete window.__accessibilityCalibrationTrace;
+      return { startedAt: t.startedAt, stoppedAt: t.stoppedAt ?? performance.now(),
+        samples: t.samples, dropped: t.dropped, error: t.error };
     }).catch(error => ({ unavailable: String(error) }));
     if (trace) row.calibrationTrace = trace;
   };
@@ -770,10 +771,16 @@ async function runCase(input, mode, hand, iwer) {
     if (input === 'flat' && poseMode === 'camera') await game.evaluate(g => {
       // Observe every native input publication; polling can miss disqualified CV
       // frames. This owns only diagnostic storage, never input/capture state.
-      const trace = { samples: [], dropped: 0, error: null, unsubscribe: null };
+      const trace = { samples: [], dropped: 0, error: null, unsubscribe: null,
+        startedAt: null, stoppedAt: null, timer: null };
       window.__accessibilityCalibrationTrace = trace;
       trace.unsubscribe = g.graph.input.subscribe(s => {
         try {
+          if (!g.sessionStartRequested) return;
+          if (trace.startedAt === null) {
+            trace.startedAt = performance.now();
+            trace.timer = setTimeout(() => { trace.unsubscribe?.(); trace.stoppedAt = performance.now(); }, 13000);
+          }
           if (trace.samples.length >= 4096) { trace.dropped += 1; return; }
           const c = s.calibration, q = s.calibrationChecklist;
           trace.samples.push({
