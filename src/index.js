@@ -4766,14 +4766,14 @@ export class AeroGame extends HTMLElement {
     return { left: merged.left, right: merged.right };
   }
 
-  /**
-   * In-VR controls (edge-triggered): B / Y pauses; on the pause panel A / X resumes and
-   * B / Y leaves VR. Holding the menu button for 1 s leaves VR at any time.
-   */
+  /** Play uses explicit UI for pause and exit; keep raw shortcuts in Visual Test only. */
   pollXrButtons(graph, presentation) {
     const buttons = graph.renderer.getXrButtons?.(); if (!buttons) return;
-    const pause = Boolean(buttons.left?.secondary || buttons.right?.secondary), resume = Boolean(buttons.left?.primary || buttons.right?.primary), menu = Boolean(buttons.left?.menu || buttons.right?.menu);
     const session = graph.gameplay.getSnapshot().session, now = performance.now();
+    const visualTest = session.purpose === "visual_test";
+    const pause = visualTest && Boolean(buttons.left?.secondary || buttons.right?.secondary);
+    const menu = visualTest && Boolean(buttons.left?.menu || buttons.right?.menu);
+    const resume = Boolean(buttons.left?.primary || buttons.right?.primary);
     if (menu) { presentation.menuSinceMs ??= now; if (now - presentation.menuSinceMs >= 1000 && !presentation.exiting) { presentation.exiting = true; setTimeout(() => void this.exitVr(), 0); } } else presentation.menuSinceMs = null;
     // Thumbstick press on the pause panel: recalibrate (stand upright; Play asks for a fresh T-pose).
     const stick = Boolean(buttons.left?.stick || buttons.right?.stick);
@@ -4800,7 +4800,7 @@ export class AeroGame extends HTMLElement {
     else if (session.purpose === "play" && this.sessionInputKind === "xr" && this.sessionStartRequested) {
       if (session.state === "calibrating" || session.state === "paused_tracking") hud = { lines: [session.state === "paused_tracking" ? "Controllers lost" : "Get ready", "Hold a T-pose: arms out to the sides"] };
       else if (session.state === "countdown") hud = { lines: [String(gameplay.countdown?.value ?? ""), ...(continuation ? ["Song complete", `Score ${continuation.score}`] : [])], emphasis: "countdown" };
-      else if (session.state === "paused_manual") hud = { lines: ["Paused  " + score, "A / X: resume", "Stick click: recalibrate", this.hostedVr ? "B / Y: menu" : "B / Y: exit VR"] };
+      else if (session.state === "paused_manual") hud = { lines: ["Paused  " + score, "A / X: resume", "Stick click: recalibrate"] };
       else if (session.state === "completed") hud = { lines: ["Song complete", score] };
       else if (session.state === "playing") hud = { lines: [score, `Combo ${combo} ${comboMultiplierLabel(combo)}`] };
     } else if (session.purpose === "visual_test" && this.sessionStartRequested) hud = session.state === "paused_manual" ? { lines: [`Paused  Test  ${score}`, "A / X: resume", "Stick click: recenter", "B / Y: exit VR"] } : { lines: [`Test  ${score}`] };

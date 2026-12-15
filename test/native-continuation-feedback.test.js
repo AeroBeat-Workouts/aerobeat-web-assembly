@@ -280,7 +280,7 @@ test("host-owned XR HUD clears and restores identical Pause text through the nat
   f.frame();
   const stock = structuredClone(f.hud.at(-1));
   assert.ok(stock.lines[0].startsWith("Paused"));
-  assert.equal(stock.lines[3], "B / Y: menu");
+  assert.deepEqual(stock.lines.slice(1), ["A / X: resume", "Stick click: recalibrate"]);
   f.game.setHostedXrHudVisible(false);
   assert.equal(f.hud.at(-1), null);
   const hiddenWrites = f.hud.length;
@@ -304,7 +304,7 @@ test("initial calibration stays native and non-hosted XR ignores hosted-only HUD
   f.snapshot.session.state = "paused_manual";
   f.game.setHostedXrHudVisible(false); f.frame();
   assert.ok(f.hud.at(-1).lines[0].startsWith("Paused"));
-  assert.equal(f.hud.at(-1).lines[3], "B / Y: exit VR");
+  assert.doesNotMatch(f.hud.at(-1).lines.join(" "), /B \/ Y/);
 });
 
 test("host end/release and disconnected teardown restore default native HUD ownership", async () => {
@@ -325,8 +325,33 @@ test("host end/release and disconnected teardown restore default native HUD owne
   assert.equal(f.game.lifecycle, "destroyed");
 });
 
-test("hidden hosted HUD does not bypass native B/Y, A/X, stick or held-menu polling", async () => {
+test("Play ignores secondary and held menu while preserving paused resume and recalibration", async () => {
   const f = fixture(), actions = [];
+  delete f.game.pollXrButtons;
+  let buttons = {}, now = 0;
+  f.graph.renderer.getXrButtons = () => buttons;
+  f.game.vrEligible = () => true;
+  for (const action of ["pause", "exitVr", "endHostedPlay", "resume"]) f.game[action] = async () => { actions.push(action); };
+  f.game.setHostedXrHudVisible(false);
+  for (const state of ["countdown", "playing", "paused_manual", "paused_tracking"]) {
+    f.snapshot.session.state = state;
+    for (const side of ["left", "right"]) {
+      buttons = {}; f.frame();
+      buttons = { [side]: { secondary: true, menu: true } }; f.frame();
+      f.time(now += 1100); f.frame(); await f.flush();
+      assert.deepEqual(actions, [], `${state}: ${side}`);
+    }
+  }
+  f.snapshot.session.state = "paused_manual";
+  buttons = { left: { primary: true } }; f.frame(); f.frame();
+  buttons = { right: { stick: true } }; f.frame();
+  assert.deepEqual(actions, ["resume", "resume"]);
+  assert.equal(f.game.xrPresentation.recalibrate, true);
+});
+
+test("Visual Test retains native B/Y, A/X, stick and held-menu polling", async () => {
+  const f = fixture(), actions = [];
+  f.snapshot.session.purpose = "visual_test";
   delete f.game.pollXrButtons; // Exercise the real extracted native poller, not the default fixture stub.
   let buttons = {};
   f.graph.renderer.getXrButtons = () => buttons;
@@ -348,7 +373,7 @@ test("hidden hosted HUD does not bypass native B/Y, A/X, stick or held-menu poll
   assert.equal(f.snapshot.session.state, "paused_manual");
   buttons = {}; f.frame();
   buttons = { right: { stick: true } }; f.frame();
-  assert.equal(f.game.xrPresentation.recalibrate, true); assert.equal(actions.at(-1), "resume");
+  assert.equal(f.game.xrPresentation.recentred, false);
   f.snapshot.session.state = "paused_manual"; buttons = {}; f.frame();
   buttons = { left: { secondary: true } }; f.frame(); await f.flush();
   assert.equal(actions.at(-1), "menu");
