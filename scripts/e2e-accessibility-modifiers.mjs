@@ -514,6 +514,7 @@ async function pressMenu(page, key, hand = 'right') {
 }
 
 async function setupMenuInput(page, input) {
+  let setupObservation;
   const route = input === 'vr' ? 'setup-vr' : 'setup-webcam';
   await page.waitForFunction(() => ['setup', 'setup-webcam', 'setup-vr', 'home'].includes(window.__integration?.round5?.route), null, { timeout: 90000 });
   if (await page.evaluate(route => !['setup', 'home', route].includes(window.__integration.round5.route), route)) await pressMenu(page, 'back');
@@ -531,9 +532,11 @@ async function setupMenuInput(page, input) {
     });
     try {
       await page.waitForFunction(() => {
-        const c = window.__integration.game.getBodyCalibrationSnapshot();
-        return c.source === 'xr' && ['measured', 'restored'].includes(c.status) && c.fresh && c.tracking && Boolean(c.calibrationId);
+        const x = window.__integration, c = x.game.getBodyCalibrationSnapshot();
+        return c.source === 'xr' && ['measured', 'restored'].includes(c.status) && Boolean(c.measuredProfile)
+          && (x.round5.route === 'home' || c.fresh && c.tracking && Boolean(c.calibrationId));
       }, null, { timeout: 30000 });
+      setupObservation = await page.evaluate(() => window.__integration.game.getBodyCalibrationSnapshot());
     } finally { await page.evaluate(() => { for (const hand of ['left', 'right']) window.__xrDevice.controllers[hand].updateButtonValue('squeeze', 0); }); }
     if (!await page.evaluate(() => window.__integration.round5.route === 'home')) await pressMenu(page, 'enter-vr');
   } else {
@@ -555,12 +558,15 @@ async function setupMenuInput(page, input) {
   }
   await page.waitForFunction(input => {
     const x = window.__integration, c = x.game.getBodyCalibrationSnapshot();
-    if (x.round5.route !== 'home' || x.menu.moving || c.source !== (input === 'vr' ? 'xr' : 'webcam') || !['measured', 'restored'].includes(c.status) || !c.fresh || !c.tracking || !c.calibrationId) return false;
+    if (x.round5.route !== 'home' || x.menu.moving || c.source !== (input === 'vr' ? 'xr' : 'webcam') || !['measured', 'restored'].includes(c.status) || !c.measuredProfile) return false;
+    // Native VR Continue deliberately cancels the pre-song live owner, while
+    // retaining genuine measured geometry and the XR session for normal Play.
     if (input === 'vr') return x.menu.xr.active;
+    if (!c.fresh || !c.tracking || !c.calibrationId) return false;
     const t = x.game.getBodyTrackingSnapshot();
     return t.state === 'ready' && !t.error && t.feed?.source.readyState >= 2 && t.feed.width > 0 && t.feed.height > 0 && Number.isFinite(t.feed.frameVersion);
   }, input, { timeout: 120000 });
-  return page.evaluate(() => window.__integration.game.getBodyCalibrationSnapshot());
+  return page.evaluate(setupObservation => ({ ...window.__integration.game.getBodyCalibrationSnapshot(), ...(setupObservation ? { setupObservation } : {}) }), setupObservation);
 }
 
 async function runCase(input, mode, hand, iwer) {
