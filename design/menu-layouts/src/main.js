@@ -12,7 +12,7 @@ import { createWristConfirm, mountScrollInput } from '@aerobeat/web-ui/menu-kit'
 import theme from '@aerobeat/theme-aqua';
 import { loadBrandFonts } from '@aerobeat/web-ui/brand';
 import { NARROW, createKit, createTextEntry, getScrollRegions, isNarrow, palette, setPalette, TOKEN_SETS, T as kitT, rr as kitRr } from '@aerobeat/web-ui/menu-kit';
-import { mouseRoute } from './input-policy.js';
+import { mouseRoute, rememberedInput } from './input-policy.js';
 import { MOUSE_WORKOUT_NOTICE } from '@aerobeat/web-ui/screens';
 import { state, INPUT_MODE_KEY } from './data.js';
 import { screens, playlistById } from './screens.js';
@@ -76,7 +76,7 @@ menu.app.on('update', () => {
 const kit = createKit(menu, pc);
 // Only the SDK handles desktop gestures. The native XR host shares its live regions.
 const scrollEnabled = () => !menu.destroyed && !menu.hidden && !gameplayModal
-  && demoBtn.getAttribute('aria-expanded') !== 'true' && !reviewBars.isMoreOpen();
+  && !demo.isOpen && !reviewBars.isMoreOpen();
 const unmountScroll = mountScrollInput(menu, {
   canvas, enabled: () => !menu.xr.active && scrollEnabled(),
   toDesign(clientX, clientY) {
@@ -373,7 +373,6 @@ state.chrome = { rebuild: syncReviewBars };
 // the bump before the click can be reviewed without a camera. Selection always goes through the
 // runtime and kit's guarded callbacks, never the scratch __ml.select hook.
 // ---------------------------------------------------------------------------------------------
-const demoBtn = document.getElementById('demo');
 let simulateWebcam = false, previewLook = null;
 const flat = () => !menu.xr.active;
 const canvasPoint = (e) => {
@@ -448,7 +447,18 @@ function setAccount(account) {
     feature.account = account === 'guest' ? null : 'fixture-owner';
   }
 }
-const demo = createDemoPicker({ kit, menu, nav, state, button: demoBtn,
+const demo = createDemoPicker({ kit, menu, nav, state,
+  backToPreShell() {
+    // Empty means explicitly unset; missing keys can still migrate legacy calibration.
+    try { localStorage.setItem(INPUT_MODE_KEY, ''); } catch { /* Session only. */ }
+    const url = new URL(location.href);
+    for (const key of ['returning', 'screen', 'params']) url.searchParams.delete(key);
+    history.replaceState(history.state, '', url);
+    state.input = null;
+    state.calibrated = false;
+    resetTracking();
+    nav.go('setup');
+  },
   getWebcamHold: () => simulateWebcam,
   setWebcamHold: value => { simulateWebcam = value; syncInputMode(); },
   setAccount,
@@ -541,14 +551,8 @@ if (Q.get('returning') === '1') markReturningPlayer();
 // Legacy single-mode records supply a default only until a mode has been chosen.
 else {
   try {
-    let input = menu.xr.active ? 'vr' : localStorage.getItem(INPUT_MODE_KEY);
-    if (!['webcam', 'vr', 'mouse'].includes(input)) {
-      for (const key of [SAVED_CALIBRATION_KEY, PROFILE_CALIBRATION_KEY]) {
-        const old = JSON.parse(localStorage.getItem(key) ?? 'null');
-        if (['webcam', 'vr'].includes(old?.input)) { input = old.input; break; }
-      }
-    }
-    if (['webcam', 'vr', 'mouse'].includes(input)) state.input = input;
+    state.input = menu.xr.active ? 'vr' : rememberedInput(localStorage.getItem(INPUT_MODE_KEY), localStorage,
+      [SAVED_CALIBRATION_KEY, PROFILE_CALIBRATION_KEY]);
   } catch { /* Storage unavailable: retain the ordinary first-run choice. */ }
   const saved = savedCalibration(state);
   state.calibrated = Boolean(saved);

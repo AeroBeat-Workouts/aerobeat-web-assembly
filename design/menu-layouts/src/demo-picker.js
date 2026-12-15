@@ -17,7 +17,7 @@ export function registerDemoStates(screen, provider) {
   return () => providers.get(screen)?.delete(provider);
 }
 
-export function createDemoPicker({ kit, menu, nav, state, button, getWebcamHold, setWebcamHold, setAccount = account => { state.account = account; } }) {
+export function createDemoPicker({ kit, menu, nav, state, backToPreShell, getWebcamHold, setWebcamHold, setAccount = account => { state.account = account; } }) {
   let parts = [], muted = [], page = 0, vrButton = null, current = null;
   const text = value => typeof value === 'function' ? value() : value;
   function close() {
@@ -25,11 +25,17 @@ export function createDemoPicker({ kit, menu, nav, state, button, getWebcamHold,
     parts = [];
     for (const target of muted) if (menu.hands.targets.includes(target)) target.disabled = false;
     muted = [];
-    button.setAttribute('aria-expanded', 'false');
+    for (const link of document.querySelectorAll('[data-demo-options]')) link.setAttribute('aria-expanded', 'false');
   }
   function open(nextPage = 0) {
     close(); page = nextPage;
+    const emulator = !menu.xr.active && document.querySelector('[data-demo-options="emulator"]');
     const choices = [
+      { name: 'pre-shell', label: 'Back to pre-shell', onSelect: backToPreShell },
+      ...(emulator ? [{ name: 'emulator', label: '2D emulator', onSelect: () => {
+        if (emulator.href) window.open(emulator.href, emulator.target || '_self', 'noopener');
+        else window.dispatchEvent(new Event('aerobeat:open-emulator'));
+      } }] : []),
       ...['guest', 'free', 'premium'].map((account, i) => ({ name: `account-${account}`, group: 'Athlete',
         label: `${['Guest', 'Free', 'Pro'][i]}${state.account === account ? ' · selected' : ''}`,
         onSelect: () => { setAccount(account); state.chrome?.rebuild(); nav.refresh(); } })),
@@ -63,10 +69,9 @@ export function createDemoPicker({ kit, menu, nav, state, button, getWebcamHold,
     muted = menu.hands.targets.filter(t => !t.disabled && !parts.some(p => p.id === t.name));
     for (const target of muted) target.disabled = true;
     kit.reveal(parts, { delay: 0, stagger: 0 });
-    button.setAttribute('aria-expanded', 'true');
+    for (const link of document.querySelectorAll('[data-demo-options]')) link.setAttribute('aria-expanded', 'true');
   }
   function sync() {
-    button.hidden = menu.xr.active;
     if (vrButton) kit.remove(vrButton);
     vrButton = null;
     if (menu.xr.active) {
@@ -76,9 +81,14 @@ export function createDemoPicker({ kit, menu, nav, state, button, getWebcamHold,
       kit.reveal([vrButton], { delay: 0 });
     }
   }
-  const toggle = () => parts.length ? close() : open();
+  // Latest injects both footer links independently of the menu bundle.
+  const toggle = e => {
+    if (menu.xr.active || !e.target.closest?.('[data-demo-options]')) return;
+    e.preventDefault();
+    if (parts.length) close(); else open();
+  };
   const escape = e => { if (e.key === 'Escape') close(); };
-  button.addEventListener('click', toggle);
+  document.addEventListener('click', toggle);
   window.addEventListener('keydown', escape);
   const offXr = menu.xr.onChange(() => { close(); sync(); });
   sync();
@@ -91,6 +101,7 @@ export function createDemoPicker({ kit, menu, nav, state, button, getWebcamHold,
     },
     open, close,
     get actions() { return [...actions.values()]; },
-    destroy() { close(); offXr(); if (vrButton) kit.remove(vrButton); button.removeEventListener('click', toggle); window.removeEventListener('keydown', escape); },
+    get isOpen() { return parts.length > 0; },
+    destroy() { close(); offXr(); if (vrButton) kit.remove(vrButton); document.removeEventListener('click', toggle); window.removeEventListener('keydown', escape); },
   };
 }

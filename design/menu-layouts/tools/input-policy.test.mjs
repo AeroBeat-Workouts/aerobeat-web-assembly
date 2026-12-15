@@ -1,6 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { inputReady, mouseRoute } from '../src/input-policy.js';
+import { inputReady, mouseRoute, rememberedInput } from '../src/input-policy.js';
+
+test('Back to pre-shell survives refresh without losing legacy calibration', () => {
+  const storage = { getItem: () => JSON.stringify({ input: 'webcam' }) };
+  const restore = mode => rememberedInput(mode, storage, ['calibration']);
+  assert.equal(restore(null), 'webcam');
+  assert.equal(restore(''), null);
+  assert.equal(restore('mouse'), 'mouse');
+  assert.equal(restore('vr'), 'vr');
+});
 
 test('Mouse can enter Home without a calibration; workout inputs still require one', () => {
   assert.equal(inputReady({ input: 'mouse', calibrated: false }), true);
