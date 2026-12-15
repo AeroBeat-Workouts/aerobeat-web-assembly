@@ -61,6 +61,14 @@ export function createRound5Host({ menu, pc, makeKit = createKit, makeSharedKit 
         throw error;
       }
       screen?.remove();
+      // Once Home has staged successfully, don't fade camera/setup surfaces over it.
+      // The kit still owns exit cleanup; leave retained and newly staged parts alone.
+      if (candidate === kit && id === 'home' && (route === 'setup-webcam' || route === 'setup-vr')) {
+        for (const part of previousParts) if (part.removing) {
+          part.hidden = true;
+          part.root.enabled = false;
+        }
+      }
       if (candidate !== kit) kit?.dispose();
       kit = candidate; kitFactory = factory; route = id; screen = next;
       suppressStock();

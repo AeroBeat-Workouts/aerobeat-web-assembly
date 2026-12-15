@@ -52,6 +52,23 @@ const privacyBindingsSource = ['function privacyPlace()', 'async function toggle
 import { defaultWorkoutModifiers } from '../src/workout-modifiers.js';
 import {createNextSongPreparation} from '../src/integration/next-song.js';
 import {createSongPreparation} from '../src/integration/song-preparation.js';
+test('Home hides retiring setup surfaces only after successful staging', () => {
+  const menu = { targets: [], app: { on() {}, off() {} }, onDestroy: () => () => {} };
+  for (const route of ['setup-webcam', 'setup-vr']) {
+    const old = { root: { enabled: true }, hidden: false, removing: false };
+    const retained = { root: { enabled: true }, hidden: false, removing: false };
+    const kit = { items: new Set([old, retained]), clear() {}, dispose() {} };
+    const host = createRound5Host({ menu, pc: {}, makeKit: () => kit });
+    host.show(route, () => ({ reveal() {}, remove() { old.removing = true; } }));
+    assert.throws(() => host.show('home', () => { throw Error('staging failed'); }), /staging failed/);
+    assert.equal(old.root.enabled, true);
+    host.show('home', () => ({ reveal() {}, remove() {} }));
+    assert.equal(old.root.enabled, false);
+    assert.equal(old.hidden, true);
+    assert.equal(retained.root.enabled, true);
+    host.dispose();
+  }
+});
 let kitSerial = 0;
 function vector(x=0,y=0,z=0){return {x,y,z,clone(){return vector(this.x,this.y,this.z);},sub(v){this.x-=v.x;this.y-=v.y;this.z-=v.z;return this;},set(x,y,z){Object.assign(this,{x,y,z});}};}
 function kitFixture(menu) {
