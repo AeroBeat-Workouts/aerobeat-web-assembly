@@ -4184,7 +4184,7 @@ export class AeroGame extends HTMLElement {
 
   /**
    * Let a mounted hosted card own score HUD in VR or 2D without changing native V6 signs, input or target effects.
-   * Native feedback text is suppressed only when the renderer exposes optional setFeedbackTextVisible.
+   * The shared flat HUD owns feedback words. In VR the renderer keeps them on the two sides of the lane.
    * Native UI is visible by default. Pass false only while the shared HUD is mounted, true when it leaves.
    * Non-hosted presentation is unaffected; host release/disconnect restores the default.
    * @param {boolean} [visible=true]
@@ -4193,7 +4193,7 @@ export class AeroGame extends HTMLElement {
     const next = Boolean(visible), changed = this.hostedXrHudVisible !== next;
     this.hostedXrHudVisible = next;
     this.toggleAttribute?.("data-hosted-native-hud-hidden", Boolean((this.hostedVr || this.hostedFlat) && !next));
-    this.graph?.renderer?.setFeedbackTextVisible?.(!((this.hostedVr || this.hostedFlat) && !next));
+    this.graph?.renderer?.setFeedbackTextVisible?.(!this.hostedFlat || next);
     if (this.graph) this.syncAuthoredTransitionPresentation?.(this.authoredTransitionsForContent?.() ?? null);
     if (changed && (this.hostedVr || this.hostedFlat) && this.xrPresentation && this.graph) this.syncXrHud(this.graph);
   }

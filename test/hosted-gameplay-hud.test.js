@@ -400,12 +400,14 @@ test("host attaches actual published menu.theme with the same app/camera/rig", a
 for (const xr of [false, true]) test(`optional feedback-text consumer toggles and restores defaults in ${xr ? "VR" : "2D"}`, () => {
   const f = fixture({ xr }), visibility = [];
   f.graph.renderer.setFeedbackTextVisible = (value) => visibility.push(value);
-  f.game.setHostedXrHudVisible(false); assert.equal(visibility.at(-1), false);
+  f.game.setHostedXrHudVisible(false); assert.equal(visibility.at(-1), xr);
+  assert.equal(f.game.hostedXrHudVisible, false, "native score stays hidden even with VR words");
   f.game.setHostedXrHudVisible(true); assert.equal(visibility.at(-1), true);
   f.game.setHostedXrHudVisible(false); f.game.releaseHostedVr(); assert.equal(visibility.at(-1), true);
   f.game.setHostedXrHudVisible(false); assert.equal(visibility.at(-1), true, "non-hosted presentation cannot be hidden");
   if (xr) f.game.hostedVr = {}; else f.game.hostedFlat = {};
-  f.game.setHostedXrHudVisible(false); assert.equal(visibility.at(-1), false);
+  f.game.setHostedXrHudVisible(false); assert.equal(visibility.at(-1), xr);
+  assert.equal(f.game.hostedXrHudVisible, false, "native score stays hidden even with VR words");
   f.game.lifecycle = "detached"; f.game.teardown("disconnected");
   assert.equal(visibility.at(-1), true, "teardown restores optional capability before disposal/early return");
 });
@@ -471,7 +473,7 @@ for (const xr of [false, true]) test(`stale ${xr ? "VR" : "2D"} end cannot resto
   f.game.setHostedXrHudVisible(false);
   finishStop(); await ending;
   assert.equal(f.game.hostedVr ?? f.game.hostedFlat, replacement);
-  assert.deepEqual(visibility, [false, false], "old cleanup never calls release/default restore on the replacement");
+  assert.deepEqual(visibility, [xr, xr], "old cleanup never calls release/default restore on the replacement");
 });
 
 test("actual SDK live chart swap keeps its original score owner and genuine carried combo", () => {
