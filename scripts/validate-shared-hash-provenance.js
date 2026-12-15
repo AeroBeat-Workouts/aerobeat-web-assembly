@@ -105,8 +105,8 @@ for (const pin of releaseDependencyPins) {
 assert.deepEqual(provenance, releaseDependencyPins.map(({ name, commit, tree }) => ({ name, commit, tree })));
 
 const inputs = listReleaseFingerprintInputs(root).map((path) => relative(root, path).replaceAll("\\", "/"));
-const hashInputs = inputs.filter((path) => path.startsWith("../aerobeat-web-hash/"));
-assert.deepEqual(hashInputs, ["../aerobeat-web-hash/package.json", "../aerobeat-web-hash/src/index.d.ts", "../aerobeat-web-hash/src/index.js"]);
+const hashInputs = inputs.filter((path) => path.startsWith(`${hashSnapshot}/`));
+assert.deepEqual(hashInputs, [`${hashSnapshot}/package.json`, `${hashSnapshot}/src/index.d.ts`, `${hashSnapshot}/src/index.js`]);
 const fingerprintSource = readFileSync(resolve(root, "scripts", "release-fingerprint.js"), "utf8");
 assert.match(fingerprintSource, /aerobeat-release-dependency-provenance-v1/u);
 assert.match(fingerprintSource, /readReleaseDependencyProvenance\(absoluteRoot\)/u);
