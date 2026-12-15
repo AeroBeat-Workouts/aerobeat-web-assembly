@@ -58,7 +58,7 @@ const SEARCH_CREATORS = [...new Set(SEARCH_CATALOG.map(p => p.creator))].sort();
 /** Review-local Search state. Filters combine; results are always most popular first. */
 export const searchV2State = {
   source: 'all', tab: 'genre', genre: null, artist: null, creator: null, tag: null, time: null,
-  query: { search: '' },
+  query: { search: '' }, row: 0,
   selected: null, saved: new Set(),
   typing: false, narrowTab: 'results',
 };
@@ -190,7 +190,7 @@ function searchModel() {
       creator: `By ${p.creator}`, provider: `${p.genre} · ${providerName(p)}`, description: p.description, bookmarked: searchV2State.saved.has(p.id),
       items: p.songs.map((s, i) => ({ id: `${p.id}-${i}`, title: s.title, artist: s.artist, length: s.length })) },
     feed: { status: n ? 'ready' : 'empty', summary: `${n} workout${n === 1 ? '' : 's'} · Popular first` },
-    initialPanel: searchV2State.narrowTab, initialFilter: searchV2State.tab,
+    initialPanel: searchV2State.narrowTab, initialFilter: searchV2State.tab, initialRow: searchV2State.row,
   };
 }
 let screen = null;
@@ -233,7 +233,11 @@ export function buildSearchV2(ctx) {
       publish();
     },
     // Select always opens the Playlist preview first; only the preview's Workout starts gameplay.
-    openResult: id => nav.go('home-v2-preview', { id, from: 'home-v2', fromParams: { panel: 'search' } }),
+    rememberPosition(filter, row) { Object.assign(searchV2State, { tab: filter, row }); },
+    openResult: id => {
+      searchV2State.narrowTab = 'results';
+      nav.go('home-v2-preview', { id, from: 'home-v2', fromParams: { panel: 'search' } });
+    },
   } }));
   const mounted = screen;
   providerLogosReady.then(() => {
