@@ -366,6 +366,7 @@ async function observeCameraMotion(page, game, hand) {
       clearTimeout(timeout);
       try { unsubscribe(); } catch (error) { result.observerError = String(error); }
       try { if (callbackId !== null && video) video.cancelVideoFrameCallback(callbackId); } catch (error) { result.pixelError = String(error); }
+      result.firstMiss ??= { unavailable: 'No new native miss observed during this motion observer' };
       result.elapsedMs = performance.now() - started;
       resolve(result);
     };
@@ -447,6 +448,16 @@ async function observeCameraMotion(page, game, hand) {
       const safePhase = current.media.safePhase;
       const observation = { judgement, firstSeenAtMs: current.observedAtMs, evidenceAgeMs, committedAgeMs, selectedTarget, fresh, media: current.media, score: current.score, previousScore };
       result.observations.push(observation);
+      if (judgement.result === 'miss' && !result.firstMiss) {
+        try {
+          const s = g.graph.input.getSnapshot();
+          result.firstMiss = structuredClone({ ...observation, session: current.session, clock: current.clock,
+            selectedWrist: s.anchors?.filter(a => a.anchor === `${hand}_wrist`) ?? null,
+            evidence: s.latestEvidence, equipment: current.equipment?.filter(p => p.role === `${hand}_wrist`) ?? null,
+            target: g.graph.content.getSnapshot().resolvedEvents.find(e => e.eventId === judgement.eventId) ?? null,
+            contactLimitation: 'Snapshot at native miss publication, not historical contact geometry; rejected contact/swept samples are not exposed by this observer.' });
+        } catch (error) { result.firstMiss = { unavailable: String(error) }; }
+      }
       if (judgement.result === 'hit') {
         const captured = structuredClone({ ...observation, cv: current.cv, input: current.input, equipment: current.equipment, session: current.session, clock: current.clock });
         observation.hitEvidence = captured; // Preserve genuine hits even if freshness/phase fails.
@@ -771,6 +782,48 @@ async function runCase(input, mode, hand, iwer) {
     if (input === 'flat' && poseMode === 'camera') await game.evaluate(g => {
       // Observe every native input publication; polling can miss disqualified CV
       // frames. This owns only diagnostic storage, never input/capture state.
+      // Separate bounded lifecycle diagnostics survive the calibration trace's
+      // collection at playing, so same-frame pause errors remain observable.
+      const d = { startedAtMs: performance.now(), sessions: [], errors: [], dropped: 0,
+        diagnosticError: null, firstTrackingTransition: null, previousInput: null, sawPlaying: false, cleanups: [] };
+      window.__accessibilityNativeDiagnostics = d;
+      const inputFlags = s => ({ observedAtMs: performance.now(), inputTimestampMs: s.timestampMs,
+        tracking: s.tracking, calibration: s.calibration,
+        checklist: s.calibrationChecklist ?? { unavailable: 'calibrationChecklist absent' },
+        visibility: s.visibility ?? { unavailable: 'input.visibility absent; use checklist.visible and tracking' },
+        evidence: s.latestEvidence ? { measurementTimestampMs: s.latestEvidence.measurementTimestampMs, provenance: s.latestEvidence.provenance } : null });
+      const capture = fn => { try { fn(); } catch (error) { d.diagnosticError = String(error); } };
+      let sessionKey = null;
+      d.cleanups.push(g.graph.gameplay.subscribe(s => capture(() => {
+        const key = JSON.stringify([s.session.state, s.session.pauseReason]);
+        if (key !== sessionKey) {
+          sessionKey = key;
+          if (d.sessions.length < 32) d.sessions.push(structuredClone({ observedAtMs: performance.now(),
+            session: s.session, clock: g.graph.audio.getClockSnapshot(), error: s.error ?? null,
+            lastError: g.lastError ?? null, input: inputFlags(g.graph.input.getSnapshot()) }));
+          else d.dropped += 1;
+        }
+        if (s.session.state === 'playing') d.sawPlaying = true;
+      })));
+      d.cleanups.push(g.graph.input.subscribe(s => capture(() => {
+        if (!d.sawPlaying || d.firstTrackingTransition) return;
+        const flags = inputFlags(s), t = s.tracking;
+        if (t.gameplayPaused || t.freshCalibrationRequired || t.anchorsFrozen || t.allRequiredAnchorsVisible === false) {
+          d.firstTrackingTransition = structuredClone({ previous: d.previousInput, current: flags,
+            session: g.graph.gameplay.getSnapshot().session,
+            limitation: 'First degraded native input publication after observed playing, not an inferred causal anchor.' });
+        }
+        d.previousInput = structuredClone(flags);
+      })));
+      const onEvent = event => capture(() => {
+        if (event.detail?.type !== 'error') return;
+        if (d.errors.length >= 16) { d.dropped += 1; return; }
+        d.errors.push(structuredClone({ observedAtMs: performance.now(), event: event.detail,
+          session: g.graph.gameplay.getSnapshot().session, clock: g.graph.audio.getClockSnapshot(),
+          input: inputFlags(g.graph.input.getSnapshot()) }));
+      });
+      g.addEventListener('aero-game-event', onEvent);
+      d.cleanups.push(() => g.removeEventListener('aero-game-event', onEvent));
       const trace = { samples: [], dropped: 0, error: null, unsubscribe: null,
         startedAt: null, stoppedAt: null, timer: null };
       window.__accessibilityCalibrationTrace = trace;
@@ -990,6 +1043,17 @@ async function runCase(input, mode, hand, iwer) {
     await shot('failure').catch(e => row.errors.push(`screenshot unavailable: ${e}`));
   } finally {
     await collectCalibrationTrace();
+    if (input === 'flat' && poseMode === 'camera') row.nativeDiagnostics = await game.evaluate(g => {
+      const d = window.__accessibilityNativeDiagnostics;
+      if (!d) return { unavailable: 'Native diagnostic observer was not installed before failure' };
+      for (const cleanup of d.cleanups) { try { cleanup(); } catch (error) { d.diagnosticError = String(error); } }
+      delete window.__accessibilityNativeDiagnostics;
+      return { startedAtMs: d.startedAtMs, stoppedAtMs: performance.now(), sessions: d.sessions,
+        errors: d.errors, dropped: d.dropped, diagnosticError: d.diagnosticError,
+        firstTrackingTransition: d.firstTrackingTransition ?? { unavailable: 'No degraded native input publication observed after playing' },
+        final: { observedAtMs: performance.now(), session: g.graph.gameplay.getSnapshot().session, lastError: g.lastError ?? null },
+        limitation: 'Native error events and state changes only; no thrown stack or historical collision/contact internals exposed.' };
+    }).catch(error => ({ unavailable: String(error) }));
     writeReport();
     await context.close(); contexts.delete(context);
   }
