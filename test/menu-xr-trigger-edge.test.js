@@ -19,8 +19,9 @@ test('native stick uses the hovered panel axis once, including at a boundary', t
   api.setScrollRegions(() => [inner, { ...inner, axis: 'y', scrollBy: () => assert.fail('chained') }]);
   frame(); axes[3] = 1; frame();
   axes[2] = .5; frame(); axes[2] = -1; frame();
-  press(); frame();
-  assert.equal(selected.length, 0);
+  press();
+  assert.deepEqual(selected, ['ray']);
+  frame();
   api.runAfterSelect(() => assert.equal(selected.length, 1));
   input.fire('select', source);
   release();
@@ -28,39 +29,35 @@ test('native stick uses the hovered panel axis once, including at a boundary', t
   assert.deepEqual(travel, [11.52, -11.52]);
 });
 
-test('controller drag captures the inner viewport past bounds and never clicks after reversal', t => {
-  const { api, input, source, frame, press, release, selected, translate } = fixture(t);
-  const travel = [], presses = [];
+test('grip tap never selects; grip drag captures past bounds and reverses without clicking', t => {
+  const { api, frame, grip, drop, selected, translate } = fixture(t);
+  const travel = [];
   const region = { axis: 'y', rayToDesign: ({ origin }) => ({ x: 0, y: origin.x }),
     contains: (_, y) => Math.abs(y) < 6, ...dragMethods(travel) };
   api.setScrollRegions(() => [region, { ...region, beginDrag: () => assert.fail('chained') }]);
-  api.onPress(o => presses.push(o.x));
-  frame(); press(); translate(5); frame();
+  api.onSqueeze(() => assert.fail('captured grip reached the world'));
+  frame(); grip(); translate(5); frame(); drop();
   assert.deepEqual(travel, []);
-  input.fire('select', source); release();
-  assert.deepEqual(presses, [0]);
-  translate(0); frame(); press(); translate(6); frame(); translate(10); frame(); translate(0); frame();
-  input.fire('select', source); release();
+  assert.deepEqual(selected, []);
+  translate(0); frame(); grip(); translate(6); frame(); translate(10); frame(); translate(0); frame();
+  drop();
   assert.deepEqual(travel, ['begin', -6, -4, 10, 'end']);
-  assert.equal(selected.length, 1);
-  assert.deepEqual(presses, [0]);
-  translate(10); frame(); press();
-  assert.deepEqual(presses, [0, 10]); // Outside the viewport is still immediate.
+  assert.deepEqual(selected, []);
 });
 
-test('route change, source removal, pose loss and cancelled select consume pending taps', t => {
-  const { api, input, source, frame, press, release, selected, setPose } = fixture(t);
-  const region = { axis: 'x', rayToDesign: () => ({ x: 0, y: 0 }), contains: () => true,
-    scrollBy: () => assert.fail('unexpected scroll') };
-  let live = [region];
-  api.setScrollRegions(() => live);
-  frame(); press(); live = [{ ...region }]; input.fire('select', source); release();
-  press(); input.fire('remove', source); frame(); input.fire('select', source); release();
-  press(); setPose(false); frame(); setPose(true); frame(); input.fire('select', source); release();
-  press(); release(); input.fire('select', source);
-  assert.equal(selected.length, 0);
-  press(); input.fire('select', source); release();
-  assert.equal(selected.length, 1);
+test('trigger activates immediately without dragging; off-region grip reaches the world', t => {
+  const f = fixture(t), travel = [], world = [];
+  const region = { axis: 'x', rayToDesign: ray => ray.origin, contains: x => x === 0, ...dragMethods(travel) };
+  f.api.setScrollRegions(() => [region]);
+  f.api.onSqueeze((o, d, source) => world.push([o.x, source]));
+  f.frame(); f.press();
+  assert.deepEqual(f.selected, ['ray']);
+  f.translate(12); f.frame(); f.input.fire('select', f.source); f.release();
+  f.grip();
+  assert.deepEqual(world, [[12, f.source]]);
+  f.translate(0); f.frame(); f.drop();
+  assert.deepEqual(travel, []);
+  assert.deepEqual(f.selected, ['ray']);
 });
 
 function dragMethods(log) {
@@ -78,10 +75,10 @@ test('second controller cannot steal or click a captured region', t => {
   f.input.inputSources.push(other);
   const region = { axis: 'x', contains: () => true, rayToDesign: ray => ray.origin, ...dragMethods(log) };
   f.api.setScrollRegions(() => [region]);
-  f.frame(); f.press(); other.selecting = true; f.input.fire('selectstart', other);
-  f.translate(10); f.frame(); f.input.fire('select', other); other.selecting = false;
-  f.input.fire('selectend', other); f.translate(20); f.frame();
-  f.input.fire('select', f.source); f.release();
+  f.api.onSqueeze(() => assert.fail('locked region leaked a grip to the world'));
+  f.frame(); f.grip(); f.grip(other);
+  f.translate(10); f.frame(); f.drop(other);
+  f.translate(20); f.frame(); f.drop();
   assert.deepEqual(log, ['begin', -10, -10, 'end']);
   assert.deepEqual(f.selected, []);
 });
@@ -91,17 +88,19 @@ for (const [reason, interrupt] of Object.entries({
   provider: f => f.api.setScrollRegions(null),
   source: f => f.input.fire('remove', f.source),
   pose: f => { f.setPose(false); f.frame(); },
-  release: f => f.release(),
-  poll: f => { f.source.selecting = false; f.frame(); },
-  replacement: f => f.press(),
+  squeezeend: f => f.cancelGrip(),
+  poll: f => { f.source.squeezing = false; f.frame(); },
+  replacement: f => f.grip(),
   session: f => f.xr.fire('end'),
   disposal: f => { f.xr.active = false; f.api.destroy(); },
 })) test(`active controller drag cancels once on ${reason}`, t => {
   const f = fixture(t), log = [];
   const live = [{ axis: 'x', contains: () => true, rayToDesign: ray => ray.origin, ...dragMethods(log) }];
   f.api.setScrollRegions(() => live);
-  f.frame(); f.press(); f.translate(12); f.frame();
-  interrupt({ ...f, live }); f.release(); f.input.fire('select', f.source);
+  f.frame(); f.grip(); f.translate(12); f.frame();
+  interrupt({ ...f, live });
+  assert.deepEqual(log, ['begin', -12, 'cancel']);
+  f.cancelGrip(); f.input.fire('squeeze', f.source);
   assert.deepEqual(log, ['begin', -12, 'cancel']);
   assert.deepEqual(f.selected, []);
 });
@@ -110,7 +109,7 @@ function fixture(t, withDraw = false) {
   const canvas = Object.assign(new EventTarget(), { width: 640, height: 480,
     getBoundingClientRect: () => ({ left: 0, top: 0, width: 640, height: 480 }) });
   const device = new pc.NullGraphicsDevice(canvas);
-  const source = { inputSource: { targetRaySpace: {} }, targetRayMode: 'tracked-pointer', handedness: 'right', selecting: false };
+  const source = { inputSource: { targetRaySpace: {} }, targetRayMode: 'tracked-pointer', handedness: 'right', selecting: false, squeezing: false };
   const input = Object.assign(new pc.EventHandler(), { inputSources: [source] });
   const session = new EventTarget();
   const xr = Object.assign(new pc.EventHandler(), { supported: true, active: true, type: pc.XRTYPE_VR,
@@ -162,9 +161,12 @@ function fixture(t, withDraw = false) {
   };
   const press = () => { source.selecting = true; input.fire('selectstart', source); };
   const release = () => { source.selecting = false; input.fire('selectend', source); };
+  const grip = (src = source) => { src.squeezing = true; input.fire('squeezestart', src); };
+  const cancelGrip = (src = source) => { src.squeezing = false; input.fire('squeezeend', src); };
+  const drop = (src = source) => { input.fire('squeeze', src); cancelGrip(src); };
   t.after(() => { verbs.destroy(); api.destroy(); hands.destroy(); device.destroy(); });
   return { api, xr, input, source, target, selected, arms, states, screen, frame, press, release,
-    events, verbs, setEmpty(value) { empty = value; }, translate(x) { poseX = x; },
+    grip, drop, cancelGrip, events, verbs, setEmpty(value) { empty = value; }, translate(x) { poseX = x; },
     setVisible(value) { visible = value; }, setPose(value) { pose = value; } };
 }
 
