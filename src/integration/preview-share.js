@@ -1,3 +1,4 @@
+// @ts-check
 // Only service playlists can be resolved by the game's ?playlist= entry point.
 export function previewShareActions({ playlist, menu, current, copied, browser = navigator, page = location }) {
   if (playlist?.source !== 'aerobeat-api' || !playlist.id || !playlist.maps.length ||
