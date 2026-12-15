@@ -3623,7 +3623,11 @@ export class AeroGame extends HTMLElement {
           || (audioStatus.state === "playing" && audioStatus.nativeStartupPending === true && audioClock.playing === false));
         const awaitingAudioFreeze = ["calibrating", "paused_tracking", "countdown"].includes(beforeAdvance.state) && (this.audioSyncPending || !audioClockAlignedWithGameplay(beforeAdvance, audioClock));
         let frameEquipmentPoses = null;
-        if (!awaitingAudioStart && !awaitingAudioFreeze) {
+        // A T-pose can synchronously pause at a newer timestamp. Discard the
+        // pre-pause frame, but still reconcile audio and render the paused state.
+        const pausedDuringHold = this.sessionInputKind === "camera" && beforeAdvance.state === "playing"
+          && graph.gameplay.getSnapshot().session.state === "paused_manual";
+        if (!pausedDuringHold && !awaitingAudioStart && !awaitingAudioFreeze) {
           const prospectiveSession = this.authoredSessionAt(beforeAdvance, authoredFrameSongMs(beforeAdvance, audioClock));
           const sampledTestFrame = visualTest ? (this.xrPresentation ? this.xrTestProductionFrame(graph, prospectiveSession, audioClock, frameNow) : this.visualTestProductionFrame(prospectiveSession, audioClock, frameNow)) : null;
           // Sampling affects the visible Test webcam even when feedback is synthetic.
