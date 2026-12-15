@@ -774,10 +774,37 @@ async function runCase(input, mode, hand, iwer) {
     const controlled = input === 'vr' || poseMode === 'landmarks';
     const inactive = hand === 'left' ? 'right' : 'left';
     if (controlled) await setMissing(page, input, inactive, true);
-    // Select exactly the imported package through its real Library card. Do not
-    // substitute a Daily song, invoke playDownloaded, or use hidden legacy buttons.
-    const libraryIndex = await page.evaluate(packageId => window.__integration.libraryPlace().items.findIndex(item => item.packageId === packageId && item.collectionId), base.packageId);
-    check(row, 'normal Library exposes the exact imported package', libraryIndex >= 0, { packageId: base.packageId, libraryIndex });
+    // Latest keeps imports under Your Workouts, separate from Recent activity.
+    // Reach the actual native filter through its scroll arrows, not a route/state write.
+    for (let step = 0; step < 12; step++) {
+      const reachable = await page.evaluate(() => {
+        const x = window.__integration;
+        const p = [...x.round5.kit.items].find(p => p.key === 'search-radio-5' && p.alive && !p.removing && !p.hidden);
+        return Boolean(p && p.show >= .99 && p.want === 1 && !p.disabled && !p.locked && p.target?.live === true && !x.menu.moving);
+      });
+      if (reachable) break;
+      await pressMenu(page, 'search-filter-down', hand);
+      await page.waitForTimeout(650);
+    }
+    await pressMenu(page, 'search-radio-5', hand);
+    await menuTarget(page, 'search-result-0');
+    row.nativeLibrarySelection = await page.evaluate(packageId => {
+      const x = window.__integration;
+      const source = x.game.libraryView.songs.find(s => (s.activePackageId ?? s.difficulties?.[0]?.packageId) === packageId);
+      const part = [...x.round5.kit.items].find(p => p.key === 'search-result-0' && p.alive && !p.removing && !p.hidden);
+      return { packageId, source: source ? { collectionId: source.collectionId,
+        packageId: source.activePackageId ?? source.difficulties?.[0]?.packageId, title: source.songName || source.collectionId } : null,
+        visible: part?.readPlaylist?.() ?? null };
+    }, base.packageId);
+    const selected = row.nativeLibrarySelection;
+    check(row, 'Your Workouts visible card matches the exact imported package source',
+      selected.source?.packageId === base.packageId && Boolean(selected.source.collectionId)
+        && selected.visible?.name === selected.source.title && selected.visible?.hover?.songs?.length === 1
+        && selected.visible.hover.songs[0].id === selected.source.collectionId, selected);
+    await pressMenu(page, 'search-result-0', hand);
+    await page.waitForFunction(() => window.__integration.round5.route === 'preview');
+    check(row, 'native Preview retains the exact imported Library selection',
+      await page.evaluate(collectionId => window.__integration.round5.playlistId === `library:${collectionId}`, selected.source.collectionId), selected);
     if (input === 'vr') check(row, 'normal setup retains the genuine menu XR session for Library Play', await page.evaluate(() => window.__integration.menu.xr.active));
     if (input === 'flat' && poseMode === 'camera') await game.evaluate(g => {
       // Observe every native input publication; polling can miss disqualified CV
@@ -852,7 +879,7 @@ async function runCase(input, mode, hand, iwer) {
         } catch (error) { trace.error = String(error); }
       });
     });
-    await pressMenu(page, `library-row-${libraryIndex}`, hand);
+    await pressMenu(page, 'preview-workout-cta', hand);
     if (input === 'vr') await page.evaluate(() => {
       const d = window.__xrDevice;
       d.controllers.left.position.set(-.7, .95, -.05);
