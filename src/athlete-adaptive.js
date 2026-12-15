@@ -14,7 +14,7 @@
 // Guests keep their four ratings in sessionStorage; signed-in rating storage (slice 4) replaces the
 // store through AeroGame.setAthleteRatingStore().
 
-import { athleteRatingKeys, athleteScore, blendScore, chartSeamRules, createDifficultyController, findChartSeam, newRating } from "@aerobeat/web-gameplay";
+import { athleteRatingKeys, athleteScore, blendScore, chartSeamRules, createDifficultyController, findChartSeam, newRating, songSummary, updateRating } from "@aerobeat/web-gameplay";
 
 /** Chart stars of each BeatSaver difficulty (bsgen: Easy 2 .. ExpertPlus 6). */
 export const difficultyLevels = Object.freeze({ Easy: 2, Normal: 3, Hard: 4, Expert: 5, ExpertPlus: 6 });
@@ -178,7 +178,7 @@ export function planAdaptiveSong({ store, nowMs, mode, input, collection, diffic
 /**
  * One live adaptive song. `deps` gives the run the live services (the element's content runtime and
  * gameplay coordinator) and the current visible note lead.
- * @param {Exclude<ReturnType<typeof planAdaptiveSong>, {disabled: true}>} plan
+ * @param {Exclude<ReturnType<typeof planAdaptiveSong>, {disabled: true}> & {packageBound?: boolean}} plan
  * @param {{
  *   content: AdaptiveContentService, gameplay: AdaptiveGameplayService,
  *   visibleLeadMs: () => number,
@@ -206,6 +206,18 @@ export function createAdaptiveSongRun(plan, deps) {
   let disabledReason = /** @type {string | null} */ (null);
   let nextSwitch = /** @type {{to: string, switchAtMs: number} | null} */ (null);
   const modeAtStart = plan.mode;
+  // Authored Mixed keeps the controller's section boundaries and hit weights,
+  // but its suggested level changes never reach the package-bound timeline.
+  const boundStars = difficultyLevels[/** @type {keyof typeof difficultyLevels} */ (served)];
+  let boundRating = plan.ratingBefore, closed = 0;
+  /** @param {number} seconds */
+  function rateBoundSections(seconds) {
+    const sections = controller?.getSnapshot().sections ?? [];
+    for (; closed < sections.length; closed += 1) {
+      const section = sections[closed];
+      if (section.counted) boundRating = updateRating(boundRating, { ...section, stars: boundStars }, { sessionMinutes: plan.sessionMinutesAtStart + seconds / 60 });
+    }
+  }
 
   /** Collect new judgements and hazard/wall contacts from the gameplay snapshot. @param {AdaptiveGameplaySnapshot} snapshot */
   function collect(snapshot) {
@@ -251,6 +263,11 @@ export function createAdaptiveSongRun(plan, deps) {
       const boundaryMs = deps.timing.offsetMs + boundaryIndex * msPerBoundary;
       feed(boundaryMs);
       const decision = controller.decide({ bar: boundaryIndex * adaptiveBarsPerCheck, songSeconds: boundaryMs / 1000 });
+      if (plan.packageBound) {
+        rateBoundSections(boundaryMs / 1000);
+        boundaryIndex += 1;
+        continue;
+      }
       if (!/ hold at /u.test(` ${decision.reason.replace(/^bar \d+: /u, "")}`) || decision.reason.includes("stopped")) log.push(decision.reason);
       crossed = { beat: boundaryIndex * adaptiveBarsPerCheck * beatsPerBar, bar: boundaryIndex * adaptiveBarsPerCheck };
       boundaryIndex += 1;
@@ -313,9 +330,15 @@ export function createAdaptiveSongRun(plan, deps) {
       return { counted: true, songSeconds, summary: { accuracy: notes.length ? weighted / notes.length * 100 : 0, avgStars: notes.length ? difficultyLevels[served] : 0, rating: plan.ratingBefore }, sections: [] };
     }
     feed(Infinity);
-    const summary = controller.finishSong(songSeconds);
+    let summary = controller.finishSong(songSeconds);
+    let sections = controller.getSnapshot().sections;
+    if (plan.packageBound) {
+      rateBoundSections(songSeconds);
+      sections = sections.map(section => ({ ...section, stars: boundStars, singleLevel: boundStars }));
+      summary = { ...songSummary(sections), rating: boundRating };
+    }
     log.push(`song ${reason} at ${songSeconds.toFixed(1)} s: accuracy ${summary.accuracy.toFixed(1)}%, avg stars ${summary.avgStars.toFixed(2)}, rating ${plan.ratingBefore.R.toFixed(2)} -> ${summary.rating.R.toFixed(2)}`);
-    return { counted: true, songSeconds, summary, sections: controller.getSnapshot().sections.filter((x) => x.counted).map((x) => ({ stars: x.stars, notes: x.notes, s: x.s })) };
+    return { counted: true, songSeconds, summary, sections: sections.filter((x) => x.counted).map((x) => ({ stars: x.stars, notes: x.notes, s: x.s })) };
   }
 
   return Object.freeze({

@@ -1031,7 +1031,9 @@ export class AeroGame extends HTMLElement {
     if (purpose === "play") this.lastAthleteResult = null;
     const difficulty = this.athleteDifficulty;
     let adaptivePrepareError = null;
-    const adaptivePrepare = purpose === "play" && !this.recordedTestPrepared && this.authoredTransitionSelection?.packageId !== graph.content.getSnapshot().packageId ? this.enqueueLifecycleIntent("adaptive-prepare", (owner) => this.prepareAdaptiveSong(owner, xrInput ? "xr" : "camera", difficulty).catch((error) => { this.adaptivePrepared = null; if (difficulty.mode === "fixed") adaptivePrepareError = error; console.warn("Adaptive difficulty off for this song:", error instanceof Error ? error.message : String(error)); return null; })) : this.adaptiveContentDirty ? this.enqueueLifecycleIntent("adaptive-restore", (owner) => this.restoreSplicedContent(owner).catch((error) => { this.handleError(error); return null; })) : null;
+    const authored = this.authoredTransitionSelection?.packageId === graph.content.getSnapshot().packageId ? this.authoredTransitionSelection : null;
+    const mixedAuto = authored?.mode === "mixed" && difficulty.mode === "automatic" && !this.forcedDifficultyPackageId;
+    const adaptivePrepare = purpose === "play" && !this.recordedTestPrepared && (!authored || mixedAuto) ? this.enqueueLifecycleIntent("adaptive-prepare", (owner) => this.prepareAdaptiveSong(owner, xrInput ? "xr" : "camera", difficulty).catch((error) => { this.adaptivePrepared = null; if (mixedAuto || difficulty.mode === "fixed") adaptivePrepareError = error; console.warn("Adaptive difficulty off for this song:", error instanceof Error ? error.message : String(error)); return null; })) : this.adaptiveContentDirty ? this.enqueueLifecycleIntent("adaptive-restore", (owner) => this.restoreSplicedContent(owner).catch((error) => { this.handleError(error); return null; })) : null;
     if (!adaptivePrepare) this.adaptivePrepared = null;
     const intent = this.enqueueLifecycleIntent(`session-${action}`, async (owner) => {
       if (this.bodyCalibration?.running) await this.cancelBodyCalibration();
@@ -1112,8 +1114,8 @@ export class AeroGame extends HTMLElement {
         }
         this.syncAuthoredTransitionPresentation(this.authoredTransitionsForContent());
         const adaptivePlan = purpose === "play" ? this.adaptivePrepared : null; this.adaptivePrepared = null;
-        let adaptiveSiblings = adaptivePlan?.difficulty.mode === "fixed" ? new Map() : null;
-        if (adaptivePlan && adaptivePlan.difficulty.mode !== "fixed" && graph.content.getSnapshot().siblingCharts) {
+        let adaptiveSiblings = adaptivePlan?.packageBound || adaptivePlan?.difficulty.mode === "fixed" ? new Map() : null;
+        if (adaptivePlan && !adaptiveSiblings && graph.content.getSnapshot().siblingCharts) {
           try {
             adaptiveSiblings = new Map();
             for (const entry of adaptivePlan.collection.difficulties) {
@@ -4379,6 +4381,14 @@ export class AeroGame extends HTMLElement {
       this.libraryView = Object.freeze({ ...this.libraryView, selectedCollectionId: target.collectionId, selectedPackageId: target.packageId, collections, songs: publicLibrarySongs(collections) });
       await this.selectLibraryPackage(target, selectionGeneration, owner, true);
       if (!this.isLifecycleIntentOwner(owner) || graph.content.getSnapshot().packageId !== plan.start.packageId) return null;
+    }
+    // Mixed binds its timeline to one package. Choose after the previous result,
+    // then let normal authored preparation validate that sibling; never splice it.
+    const authored = this.authoredTransitionSelection;
+    if (authored?.mode === "mixed" && authored.packageId === content.packageId && difficulty.mode === "automatic") {
+      this.authoredTransitionSelection = Object.freeze({ ...authored, packageId: plan.start.packageId });
+      this.adaptivePrepared = Object.freeze({ ...plan, packageBound: true });
+      return this.adaptivePrepared;
     }
     // Fixed uses the ordinary library chart, not a second override or sibling/splice path.
     if (plan.difficulty.mode === "fixed") {

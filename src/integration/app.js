@@ -231,6 +231,8 @@ const switcher = createThemeSwitcher({
     // Stock UI is off, but its runtime still requires a three-slot texture input.
     // Keep that boot-only loading shape isolated from real shared-screen content.
     const m = await createMenu({ pc, canvas, theme, content: placeholderContent(), coverUrl: (p) => p, stockUi: false, onPlay, onItem,
+      equipmentRayOrigin: (hand) => gameRunActive() && state.run.xr && state.run.hostedStarted && flatUi.phase === 'playing'
+        ? game.graph?.renderer?.getXrEquipmentRayOrigin?.(hand) ?? null : null,
       onXrEntry: () => game.holdContentForXrEntry() });
     // The switcher has destroyed the old menu/app. Retire its overlays (including pending
     // playlist reads) and rebind the shared host before any new-menu update can draw Friends.

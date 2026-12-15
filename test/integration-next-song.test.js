@@ -10,7 +10,7 @@ import { backgroundSongTask, createNextSongPreparation, songPreparationWait } fr
 import { createRunRecipe, selectedApiRecipe, applyRunAuthoredSelection } from '../src/integration/run-recipe.js';
 import { createSongPreparation, preparationFailureDetails } from '../src/integration/song-preparation.js';
 import { defaultWorkoutModifiers } from '../src/workout-modifiers.js';
-import { createGuestAthleteRatingStore, effectiveAthleteDifficulty, emptyAthleteRatingState, initialPreparedDifficulty, planAdaptiveSong } from "../src/athlete-adaptive.js";
+import { createAdaptiveSongRun, recordAdaptiveSong, createGuestAthleteRatingStore, effectiveAthleteDifficulty, emptyAthleteRatingState, initialPreparedDifficulty, planAdaptiveSong } from "../src/athlete-adaptive.js";
 import { storedKneeAnalysis } from "../src/import-knee-analysis.js";
 import { canonicalJson, exportConvertedPackages, prefixedSha256, validateAuthoredPackage, validateGeneratedAudioManifest, verifyGeneratedAudio, generatedAudioManifestEntry } from "@aerobeat/web-content-authoring";
 import { unzipSync, zipSync } from 'fflate';
@@ -625,6 +625,7 @@ function familyConsumer(audio = null, preparedSong = null, sourceProvider = "bea
     between('  async reprocessSelectedBoxing(', '  async performSelectContent('),
     between('  async selectLibraryPackage(', '  async clearStaleLibrarySelection('),
     between('  async prepareAdaptiveSong(', '  /** Before a run'),
+    between('  finishAdaptiveSong(reason) {', '  postAthletePlay(result, finished, reason) {'),
     between('  async refreshLibrary(', '  async exportLibraryPackage('),
     between('  syncContentPlayback()', '  synchronizePausedClock('),
     between('  async prepareConvertedSong(', '  /** @param {unknown} source */'),
@@ -680,7 +681,7 @@ function familyConsumer(audio = null, preparedSong = null, sourceProvider = "bea
   const projections = between('function productLibraryPackages(', 'function currentDpr(');
   const scalars = source.split('\n').filter((line) => line.startsWith('function boundedString(') || line.startsWith('function dataValue(') || line.startsWith('function packageFromEnvelope(')).join('\n');
   const { Consumer } = vm.runInNewContext(`${scalars}\n${projections}\n${between('const preparedNextFamilies =', 'export class AeroGame')}\nclass Consumer {${methods}}; ({Consumer});`, {
-    Symbol, WeakMap, JSON, DOMException, AbortSignal, performance, Date, initialPreparedDifficulty, planAdaptiveSong, storedKneeAnalysis,
+    Symbol, WeakMap, JSON, DOMException, AbortSignal, performance, Date, initialPreparedDifficulty, planAdaptiveSong, recordAdaptiveSong, storedKneeAnalysis,
     Uint8Array, abortablePreparation: songPreparationWait,
     canonicalJson: value => canonicalJson(structuredClone(value)), prefixedSha256, validateGeneratedAudioManifest, verifyGeneratedAudio, generatedAudioManifestEntry, TextDecoder, TextEncoder,
     // Existing unit seam executes the production worker body; browser transport is
@@ -787,6 +788,40 @@ test('server-origin policy does not swallow invalid or missing persisted content
   f.graph.authoring.loadPackage = async () => { throw new Error('package hash mismatch'); };
   await assert.rejects(f.game.selectLibraryPackage({ collectionId: 'next', ...f.entries[0] }, 1, f.owner), /package hash mismatch/);
   await assert.rejects(f.warm(), /package hash mismatch/);
+});
+
+test('Mix 360 Auto binds the late earned sibling without enabling live chart swaps', async () => {
+  const f = familyConsumer();
+  await f.warm();
+  const first = f.entries[0];
+  f.game.authoredTransitionSelection = Object.freeze({ packageId: first.packageId, mode: 'mixed', direction: 'full-circle' });
+  await f.game.selectLibraryPackage({ collectionId: 'next', ...first }, 1, f.owner);
+  const now = Date.now();
+  const store = f.game.athleteRatingStore;
+  store.save({ ...emptyAthleteRatingState(), ratings: { 'flow-vr': { R: 2.99, sigma: 0.6, sections: 10 } }, mostRecentKey: 'flow-vr', sessionStartedAtMs: now - 600000, lastPlayedAtMs: now, songsThisSession: 2 });
+  const plan = await f.game.prepareAdaptiveSong(f.owner, 'xr', effectiveAthleteDifficulty('auto'));
+  assert.equal(plan.start.difficultyId, 'Easy');
+  const judgements = Array.from({ length: 128 }, (_, i) => ({ beatCenterTimestampMs: i * 1000, tier: 'great' }));
+  const run = createAdaptiveSongRun(plan, { content: f.graph.content, siblings: new Map(), timing: { bpm: 120, offsetMs: 0 },
+    gameplay: { getSnapshot: () => ({ session: { state: 'playing', timelinePositionMs: 128000 }, judgements }) } });
+  run.frame();
+  let finished;
+  f.game.adaptiveRun = run;
+  f.game.postAthletePlay = (_, posted) => { finished = posted; };
+  const result = f.game.finishAdaptiveSong('completed');
+  assert.ok(plan.controller.getLevel() > 2);
+  assert.deepEqual(run.snapshot().swaps, []);
+  assert.equal(finished.summary.avgStars, 2);
+  assert.equal(finished.sections.length, 8);
+  assert.ok(finished.sections.every(section => section.stars === 2));
+  assert.equal(result.ratingKey, 'flow-vr');
+  assert.ok(result.rating.after > result.rating.before);
+  await f.game.prepareAdaptiveSong(f.owner, 'xr', effectiveAthleteDifficulty('auto'));
+  const selected = f.graph.content.getSnapshot().packageId;
+  assert.notEqual(selected, first.packageId);
+  assert.deepEqual({ ...f.game.authoredTransitionSelection }, { packageId: selected, mode: 'mixed', direction: 'full-circle' });
+  assert.equal(f.game.adaptivePrepared.packageBound, true);
+  assert.ok(!f.events.includes('siblings'));
 });
 
 test("actual assembly warms without changing current content; late rating chooses a cached sibling through normal selection", async () => {

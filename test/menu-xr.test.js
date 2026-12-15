@@ -78,8 +78,12 @@ test("runAfterSelect runs inside the next XR select event while presenting, else
   api.runAfterSelect(() => log.push("vr"));
   assert.deepEqual(log, ["flat"], "waits for the select event");
   xr.input.fire("select", {}, {});
+  assert.deepEqual(log, ["flat"], "unknown source cannot consume pending work");
+  const src = { inputSource: {} };
+  xr.input.inputSources.push(src);
+  xr.input.fire("select", src, {});
   assert.deepEqual(log, ["flat", "vr"]);
-  xr.input.fire("select", {}, {});
+  xr.input.fire("select", src, {});
   assert.deepEqual(log, ["flat", "vr"], "runs once");
   api.runAfterSelect(() => log.push("dropped"));
   xr.fire("end");

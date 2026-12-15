@@ -94,6 +94,7 @@ function detectSoftware() {
  * @param {MenuContentData} options.content Playlist data.
  * @param {(path: string) => string} options.coverUrl Resolves content cover paths.
  * @param {boolean} [options.nativePixelRatio] Keep the real devicePixelRatio under software rendering (alignment probe).
+ * @param {(hand: string) => {x:number,y:number,z:number} | null} [options.equipmentRayOrigin]
  * @param {boolean} [options.stockUi] Build the theme's stock menu targets. False when a host owns every screen.
  * @param {() => (() => void)} [options.onXrEntry] Synchronously hold host content work until native startup settles.
  * @param {(item: MenuPlayItem) => void} [options.onPlay] Called once each time Play is selected on a
@@ -103,7 +104,7 @@ function detectSoftware() {
  * @param {(item: MenuItemSelection) => void} [options.onItem] Called once each time a song item is
  *   selected on a preview or place (it still dips and flashes). In VR it runs inside the XR select event.
  */
-export async function createMenu({ pc, canvas, theme, content, coverUrl, nativePixelRatio = false, stockUi = true, onPlay, onItem, onXrEntry }) {
+export async function createMenu({ pc, canvas, theme, content, coverUrl, nativePixelRatio = false, stockUi = true, onPlay, onItem, onXrEntry, equipmentRayOrigin }) {
   assertMenuTheme(theme);
   if (!String(pc.version).startsWith("2.21.")) console.warn(`menu runtime expects PlayCanvas 2.21.x, got ${pc.version}`);
   let lists = prepareMenuContent(content, coverUrl);
@@ -855,10 +856,10 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     if (k <= 0) return null;
     const point = new pc.Vec3().copy(d).mulScalar(k).add(o);
     designProject(point, rayS);
-    return { point, x: rayS.x, y: rayS.y, depth };
+    return { point, x: rayS.x, y: rayS.y, depth, overControl: Boolean(best) && !changingTheme && !busy() };
   }
   xr = createXr({
-    pc, app, cam, rig, hands, rayToDesign, onEntry: onXrEntry,
+    pc, app, cam, rig, hands, rayToDesign, equipmentRayOrigin, onEntry: onXrEntry,
     prepare: () => prewarmMenuXrParticipants({ pc, app, camera, roots: [exitVr, ...marks.map((mk) => mk.entity)] }),
     onStart: (/** @type {string} */ space) => {
       // local-floor: the reference space origin is the real floor under the head, so the rig stands
