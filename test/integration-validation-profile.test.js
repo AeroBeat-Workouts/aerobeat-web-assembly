@@ -124,6 +124,7 @@ test('actual npm dry-run excludes local DB and QA runner without relaxing exact 
   // Names only: never open the unrelated local session database or emit its metadata.
   const packed = JSON.parse(execFileSync('npm', ['--cache', resolve(root, '.tmp/014-profile-pack-cache'), 'pack', '--dry-run', '--json', '--ignore-scripts'], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 }));
   const packedPaths = packed[0].files.map(file => file.path);
+  assert.ok(packedPaths.includes('THIRD_PARTY_LICENSES.txt'), 'codec notices must ship');
   for (const name of [':memory:.ses', 'tools/menu-kit-e2e.mjs', 'integration.html', 'vite.integration.config.js']) assert.equal(packedPaths.includes(name), false, `${name} must remain repository-only`);
   const start = environment.indexOf('assert.equal(packedPaths.every(');
   assert.notEqual(start, -1, 'actual environment pack policy is present');

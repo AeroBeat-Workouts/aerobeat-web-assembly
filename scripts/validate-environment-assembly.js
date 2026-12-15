@@ -223,7 +223,7 @@ assert.equal(packedPaths.some((path) => forbiddenPackageRoots.some((prefix) => p
 // scripts/validate-favicon-provenance.js).
 assert.equal(packedPaths.some((path) => path.startsWith("assets/favicon/") && !path.endsWith("favicon.ico")), false, "npm package contains unexpected favicon payload");
 assert.equal(packedPaths.filter((path) => path.startsWith("assets/favicon/")).length, 1, "npm package must contain exactly one favicon asset");
-assert.equal(packedPaths.every((path) => ["assets/environments/", "assets/gameplay/0.0.11/", "assets/gameplay/0.0.12/", "assets/gameplay/0.0.13/", "assets/favicon/", "scripts/", "src/"].some((prefix) => path.startsWith(prefix)) || ["index.html", "vite.config.js", "README.md", "LICENSE", "LICENSE-ASSETS.md", "package.json"].includes(path)), true, "npm package escaped exact runtime/tooling roots");
+assert.equal(packedPaths.every((path) => ["assets/environments/", "assets/gameplay/0.0.11/", "assets/gameplay/0.0.12/", "assets/gameplay/0.0.13/", "assets/favicon/", "scripts/", "src/"].some((prefix) => path.startsWith(prefix)) || ["index.html", "vite.config.js", "README.md", "LICENSE", "LICENSE-ASSETS.md", "THIRD_PARTY_LICENSES.txt", "package.json"].includes(path)), true, "npm package escaped exact runtime/tooling roots");
 const fingerprintEnvironment = listReleaseFingerprintInputs(root).map((path) => relative(root, path)).filter((path) => path.startsWith("assets/environments/")).sort();
 assert.deepEqual(fingerprintEnvironment, expectedPaths);
 assert.equal(expectedPaths.some((path) => /(?:\.ply$|(?:^|\/)(?:pos|neg)_[xyz]\.png$|\.ya?ml$)/iu.test(path)), false);
