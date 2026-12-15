@@ -7,6 +7,35 @@ import vm from 'node:vm';
 
 const source = readFileSync(new URL('../scripts/e2e-integration.mjs', import.meta.url), 'utf8');
 const driver = source.slice(source.indexOf('function installVrSmokeSwings()'), source.indexOf('// Round5 observes the production kit;'));
+test('Round5 observes real secondary edges on both hands and rejects pause, quit or missing input', async () => {
+  const start = source.indexOf('  const checkSecondaryButtons =');
+  const driver = source.slice(start, source.indexOf('  const select =', start));
+  async function run(expected, fault = '') {
+    const events = [], buttons = { left: { secondary: false }, right: { secondary: false } };
+    const session = { purpose: 'play', state: expected }, state = { run: { xr: true, exiting: false } };
+    const graph = { gameplay: { getSnapshot: () => ({ session }) }, renderer: { getXrButtons: () => buttons } };
+    const controller = hand => ({ updateButtonValue(key, value) {
+      events.push([hand, key, value]);
+      if (fault !== 'missing') buttons[hand].secondary = Boolean(value);
+      if (hand === 'left' && value && fault === 'pause') session.state = 'paused_manual';
+      if (!value && fault === 'quit') state.run.exiting = true;
+    } });
+    const window = { __xrDevice: { controllers: { left: controller('left'), right: controller('right') } },
+      __integration: { game: { graph }, state, menu: { xr: { active: true } }, round5: { route: expected === 'playing' ? 'playing' : 'paused' } } };
+    await vm.runInNewContext(`${driver}\ncheckSecondaryButtons(expected)`, { window, expected, inputs: [], J: { j: 'VR' },
+      ev: (fn, arg) => fn(arg), sleep: async () => {}, must: (name, ok) => assert.ok(ok, name) });
+    return events;
+  }
+  for (const state of ['playing', 'paused_manual']) assert.deepEqual(await run(state), [
+    ['right', 'b-button', 1], ['right', 'b-button', 0], ['left', 'y-button', 1], ['left', 'y-button', 0]]);
+  await assert.rejects(run('playing', 'missing'), /tracked b-button/);
+  await assert.rejects(run('playing', 'pause'), /tracked y-button/);
+  await assert.rejects(run('paused_manual', 'quit'), /b-button release/);
+  const journey = source.slice(source.lastIndexOf("await checkSecondaryButtons('playing')"), source.indexOf('results preserve actual run and single XR session'));
+  assert.deepEqual([...journey.matchAll(/await select\('([^']+)'\)/g)].map(m => m[1]), ['hud-pause', 'pause-resume', 'hud-pause', 'pause-exit']);
+  assert.match(journey, /await checkSecondaryButtons\('paused_manual'\)/);
+});
+
 function harness() {
   let tick, render, disposed = false;
   const poses = [], quaternions = [];

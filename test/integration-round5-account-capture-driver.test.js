@@ -961,27 +961,28 @@ test('source-only final native sample retains owner/Input/freshness and CSS butt
   assert.equal(g.lastCameraIdentity, 'camera-current'); assert.equal(owner.running, false, 'passive sampling does not restart an owner');
 });
 
-test('natural Between drive admits XR through unchanged native selection, checks fresh three and restores stock XR owner', () => {
+test('natural Between drive admits XR through unchanged native selection, checks fresh three and restores the shared XR HUD', () => {
   const start = source.indexOf("    if (process.argv.includes('--round5-between')) {");
-  const flow = source.slice(start, source.indexOf("      await button('b-button');", start));
+  const flow = source.slice(start, source.indexOf("      await checkSecondaryButtons('playing');", start));
   assert.doesNotMatch(flow, /!vrMode\s*&&|game\.(pause|resume)\(|startRun\(|dispatchEvent\(|\.fulfill\(/);
   assert.equal((flow.match(/await select\('between-pause'\)/g) ?? []).length, 2);
   assert.match(flow, /g\.countdown\?\.value === 3/);
   assert.match(flow, /await sameWorld\('native Between paused', true\)/);
   assert.match(flow, /next\.position === 1 && next\.map !== outgoingMap && next\.outgoing === outgoingMap/);
-  assert.match(flow, /x\.round5\.route === null && x\.menu\.hidden && x\.menu\.xr\.active/);
+  assert.match(flow, /x\.round5\.route === 'playing' && x\.menu\.xr\.active/);
   assert.match(flow, /window\.__xrRec\.calls\.length === 1 && window\.__xrRec\.ends === 0/);
 });
 
-test('XR Pause uses genuine native Resume then preserves the original B-menu/results checks', () => {
-  const start = source.indexOf('B genuinely pauses hosted Play');
+test('XR Pause uses genuine native Resume and explicit Exit to Results', () => {
+  const start = source.indexOf('HUD genuinely pauses hosted Play');
   const flow = source.slice(source.lastIndexOf('    if (vrMode) {', start), source.indexOf('    } else {', start));
-  assert.equal((flow.match(/await button\('b-button'\)/g) ?? []).length, 3);
+  assert.equal((flow.match(/await select\('hud-pause'\)/g) ?? []).length, 2);
+  assert.match(flow, /await select\('pause-exit'\)/);
   assert.equal((flow.match(/await select\('pause-resume'\)/g) ?? []).length, 1);
   for (const key of ['pause-panel', 'pause-resume', 'pause-exit', 'pause-restart', 'pause-recalibrate', 'pause-next', 'pause-audio-0-left', 'pause-audio-0-right', 'pause-audio-1-left', 'pause-audio-1-right']) assert.ok(flow.includes(`'${key}'`));
   assert.ok(flow.includes("Boolean(part('pause-next').disabled) === !run.queue[run.position + 1]"));
   assert.ok(flow.indexOf("snapshot('paused')") < flow.indexOf("select('pause-resume')"));
-  assert.ok(flow.indexOf("select('pause-resume')") < flow.indexOf('second B pauses'));
+  assert.ok(flow.indexOf("select('pause-resume')") < flow.indexOf('second HUD Pause holds'));
   assert.match(flow, /await sameWorld\('native XR Pause UI resumed', true\)/);
   assert.match(flow, /await route\('results', 20000\)/);
   assert.match(flow, /result\.map === map && result\.end === 'stopped'[\s\S]*?result\.requests === 1 && result\.ends === 0/);
@@ -1242,23 +1243,23 @@ test('feature read sanitizes native preparation signal reason and admission stop
   assert.equal(calls, 1); assert.equal(result.settled, true); assert.equal(result.playing, false, 'error is never admission or playing');
 });
 
-test('feature refusal uses real Preview Back and failed Between Exit; only playing runs press B to pause', async () => {
+test('feature refusal uses real Preview Back and failed Between Exit; only playing runs select HUD Pause', async () => {
   const start=source.indexOf('    const returnHome = async () => {',source.indexOf('  const runFeatureProof ='));
   const code=source.slice(start,source.indexOf('\n    await ev(() => window.__integration.contentReady)',start));
   assert.ok(start>0);
   for(const initial of ['preview','results','playing','between']) {
     const state={route:initial,run:['playing','between'].includes(initial),calls:[]};
     const realm={ev:async()=>state.run,route:async name=>state.route===name, page: {}, until: async()=>['home','results'].includes(state.route),
-      button:async key=>{assert.equal(key,'b-button');state.calls.push(key);state.route='pause';},
       target:async key=>assert.equal(key,'pause-exit'),
       select:async key=>{
+        if(state.route==='playing'){assert.equal(key,'hud-pause');state.calls.push(key);state.route='pause';return;}
         const expected={preview:'preview-back',results:'results-home',pause:'pause-exit',between:'between-exit'}[state.route];
         assert.equal(key,expected,'only an actual native control can recover this route');
         state.calls.push(key);state.route=key==='pause-exit'?'results':'home';state.run=false;
       }};
     const home=vm.runInNewContext(`(()=>{${code};return returnHome;})()`,realm);
     await home(); assert.equal(state.route,'home');
-    assert.deepEqual(state.calls,initial==='playing'?['b-button','pause-exit','results-home']:[initial==='between'?'between-exit':initial==='preview'?'preview-back':'results-home']);
+    assert.deepEqual(state.calls,initial==='playing'?['hud-pause','pause-exit','results-home']:[initial==='between'?'between-exit':initial==='preview'?'preview-back':'results-home']);
   }
 });
 
@@ -1841,7 +1842,7 @@ test('feature scenario preserves refusal media, checks same-song actual Mixed mo
   assert.match(code, /b\.key === a\.key/);
   assert.match(code, /window\.__featureProofMedia\.stop\(\)/);
   assert.match(code, /finalStillError/);
-  assert.match(code, /await button\('b-button'\)/);
+  assert.match(code, /await select\('hud-pause'\)/);
   assert.match(code, /await select\('pause-exit'\)/);
   assert.doesNotMatch(code, /endWorkout\(|startRun\(|setGameSetup|setWorkoutModifiers|\.seek\(/);
 });

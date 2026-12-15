@@ -2235,10 +2235,23 @@ async function round5FirstVertical(J) {
     d.controllers.left.position.set(...left); d.controllers.right.position.set(...right);
     d.controllers.left.quaternion.set(0, 0, 0, 1); d.controllers.right.quaternion.set(0, 0, 0, 1);
   }, [left, right]);
-  const button = async (key) => {
-    await ev((key) => window.__xrDevice.controllers.right.updateButtonValue(key, 1), key); await sleep(250);
-    await ev((key) => window.__xrDevice.controllers.right.updateButtonValue(key, 0), key); await sleep(300);
-    inputs.push({ type: 'iwer-button', key });
+  const checkSecondaryButtons = async (expected) => {
+    for (const [hand, key] of [['right', 'b-button'], ['left', 'y-button']]) {
+      const press = value => ev(([hand, key, value]) => window.__xrDevice.controllers[hand].updateButtonValue(key, value), [hand, key, value]);
+      const unchanged = pressed => ev(({ hand, pressed, expected }) => {
+        const x = window.__integration, graph = x.game.graph, session = graph.gameplay.getSnapshot().session;
+        return graph.renderer.getXrButtons()[hand]?.secondary === pressed && x.menu.xr.active && x.state.run?.xr && !x.state.run.exiting
+          && session?.purpose === 'play' && session.state === expected && x.round5.route === (expected === 'playing' ? 'playing' : 'paused');
+      }, { hand, pressed, expected });
+      must(`${J.j} ${key} starts released during ${expected}`, await unchanged(false));
+      try {
+        await press(1); await sleep(250);
+        must(`${J.j} tracked ${key} cannot pause or quit ${expected}`, await unchanged(true));
+      } finally { await press(0); }
+      await sleep(300);
+      must(`${J.j} ${key} release preserves ${expected}`, await unchanged(false));
+      inputs.push({ type: 'iwer-button', hand, key, expected });
+    }
   };
   const select = async (key, allowDisabled = false, beforeInput = null, widthExit = false, widthThemeSwap = null, briefHeldMove = false) => {
     if (widthThemeSwap && (!widthWorldSmoke || key !== 'theme-switch' || allowDisabled || widthExit)) throw new Error('Native theme-swap postcondition is width-smoke-only');
@@ -2471,7 +2484,7 @@ async function round5FirstVertical(J) {
         must(`${J.j} actual width world and track enabled`, geometry.world === theme && geometry.trackEnabled && geometry.trackMeshes.length > 0);
         // Unknown metric boundaries remain honest rather than being manufactured.
         if (geometry.widthMetres !== null) must(`${J.j} live calibrated track width at least 2.52m`, geometry.widthMetres >= 2.52 - 0.001, JSON.stringify(geometry));
-        await button('b-button'); await target('pause-exit'); await select('pause-exit');
+        await select('hud-pause'); await target('pause-exit'); await select('pause-exit');
         must(`${J.j} width brief run genuinely stopped`, await route('results') && await ev(() => window.__integration.state.lastResult?.end === 'stopped'));
         await select('results-home'); must(`${J.j} width stopped Home`, await route('home'));
       }
@@ -2522,7 +2535,7 @@ async function round5FirstVertical(J) {
     if (!guest) must(`${J.j} returning prelude applies native knee preference only after Workout`, await ev(expected =>
       window.__integration.game.desiredGameSetup.kneeStrikesEnabled === expected, expectedKnees));
     await snapshot('returning-prelude-playing');
-    await button('b-button'); must(`${J.j} returning prelude genuine Pause`, await route('paused'));
+    await select('hud-pause'); must(`${J.j} returning prelude genuine Pause`, await route('paused'));
     await select('pause-exit'); must(`${J.j} returning prelude explicit Exit Results (NOT main completion)`, await route('results'));
     const saved = await observe(); returningEvidence.states.push({ label: 'prior-workout-saved', ...saved.public });
     must(`${J.j} returning actor actually has saved ${guest ? 'local' : 'remote'} XR profile and prior workout`, (guest
@@ -2605,7 +2618,7 @@ async function round5FirstVertical(J) {
         await select('between-exit');
         if (!await until(page, () => ['home', 'results'].includes(window.__integration.round5.route), null, 15000)) throw new Error('Native feature Between Exit did not reach Home/Results');
       } else if (await ev(() => Boolean(window.__integration.state.run))) {
-        await button('b-button'); await target('pause-exit'); await select('pause-exit');
+        await select('hud-pause'); await target('pause-exit'); await select('pause-exit');
         if (!await route('results')) throw new Error('Native feature Exit did not reach Results');
       }
       if (await route('results', 200)) await select('results-home');
@@ -3834,7 +3847,7 @@ async function round5FirstVertical(J) {
         lastConsumed = consumed;
         arm = s.arming ? { id: s.arming.target.name, startedAt: s.arming.startedAt, input,
           eligible: Boolean(p?.target?.live && !p.target.blocked && !p.disabled && !p.hidden && !p.removing && p.show >= 0.99 && p.want === 1) } : null;
-        // An intended B press alone cannot distinguish a second edge from an earlier automatic pause.
+        // Observe actual controller edges alongside native pause state.
         const xrPlay = x.menu.xr.active && ['playing', 'paused'].includes(x.round5.route);
         const buttons = xrPlay ? x.game.graph.renderer.getXrButtons?.() : null;
         const session = xrPlay ? x.game.graph.gameplay.getSnapshot().session : null;
@@ -4130,7 +4143,7 @@ async function round5FirstVertical(J) {
         return audio.getStatus().state === 'playing' && audio.getClockSnapshot().playing && audio.getClockSnapshot().positionSeconds > start + .25;
       }, audioStart, 15000));
       await snapshot('playing-flow');
-      if (vrMode) await button('b-button'); else await select('hud-pause');
+      await select('hud-pause');
       must(`${J.j} native Pause`, await route('paused'));
       await select(vrMode ? 'pause-exit' : 'pause-quit'); must(`${J.j} native Exit returns Results`, await route('results'));
       await snapshot('results'); noErrors(J, expected.kind); return;
@@ -4558,8 +4571,9 @@ async function round5FirstVertical(J) {
         && ['Great', 'Good', 'Almost'].includes(hit.label) && hit.nativeWordsVisible === false && hit.nativeWordRootsVisible === 0, JSON.stringify(hit));
       await snapshot('after-hit');
       await ev(installVrSmokeResumeObserver);
-      await button('b-button');
-      must(`${J.j} B opens genuine common-kit held Pause`, await route('paused') && await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'paused_manual'));
+      await checkSecondaryButtons('playing');
+      await select('hud-pause');
+      must(`${J.j} HUD opens genuine common-kit held Pause`, await route('paused') && await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'paused_manual'));
       await target('pause-resume'); await target('pause-exit');
       const held = await native(); await snapshot('paused'); await sleep(1200); const still = await native();
       must(`${J.j} Pause holds same native song and stopped audio clock`, still.session === 'paused_manual' && still.generation === playing.generation
@@ -4572,7 +4586,8 @@ async function round5FirstVertical(J) {
         && resumedLater.sessionId === playing.sessionId && resumedLater.audioSource === playing.audioSource
         && resumedLater.audio === 'playing' && resumedLater.seconds > resumed.seconds + .25, JSON.stringify({ resumed, resumedLater }));
       await sameWorld('smoke Resume', true); await snapshot('resumed');
-      await button('b-button'); must(`${J.j} second Pause is genuine`, await route('paused'));
+      await select('hud-pause'); must(`${J.j} second Pause is genuine`, await route('paused'));
+      await checkSecondaryButtons('paused_manual');
       await select('pause-exit');
       must(`${J.j} Exit reaches common-kit Results with no run`, await route('results') && await until(page, () => {
         const x = window.__integration;
@@ -4595,7 +4610,7 @@ async function round5FirstVertical(J) {
         for (let i = 0; i < 4; i++) {
           must(`${J.j} daily song ${i} has real advancing clock and correct map`, await until(page, index => { const x = window.__integration, r = x.state.run, a = x.game.graph.audio.getClockSnapshot(); return r?.position === index && x.game.graph.gameplay.getSnapshot().session?.state === 'playing' && a.playing === true && a.positionSeconds > 3; }, i, 120000));
           await snapshot(`daily-song-${i}`);
-          await button('b-button');
+          await select('hud-pause');
           must(`${J.j} daily song ${i} genuine Pause`, await route('paused'));
           await select(i === 3 ? 'pause-exit' : 'pause-next');
         }
@@ -4623,11 +4638,12 @@ async function round5FirstVertical(J) {
       must(`${J.j} queued song advances once and preserves outgoing identity`, next.position === 1 && next.map !== outgoingMap && next.outgoing === outgoingMap, JSON.stringify(next));
       map = next.map;
       await sameWorld('natural next song', true);
-      if (vrMode) must(`${J.j} native Between retires to stock XR gameplay in the original session`, await until(page, () => { const x = window.__integration; return x.round5.route === null && x.menu.hidden && x.menu.xr.active && window.__xrRec.calls.length === 1 && window.__xrRec.ends === 0; }));
+      if (vrMode) must(`${J.j} native Between returns to the shared XR HUD in the original session`, await until(page, () => { const x = window.__integration; return x.round5.route === 'playing' && x.menu.xr.active && window.__xrRec.calls.length === 1 && window.__xrRec.ends === 0; }));
     }
     if (vrMode) {
-      await button('b-button');
-      must(`${J.j} B genuinely pauses hosted Play`, await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'paused_manual'));
+      await checkSecondaryButtons('playing');
+      await select('hud-pause');
+      must(`${J.j} HUD genuinely pauses hosted Play`, await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'paused_manual'));
       must(`${J.j} shared XR Pause card exposes workout actions and both audio channels`, await until(page, () => {
         const x = window.__integration, parts = [...(x.round5.kit?.items ?? [])], part = (key) => parts.find((p) => p.key === key && !p.removing && !p.hidden && p.root.enabled);
         const run = x.state.run;
@@ -4640,10 +4656,11 @@ async function round5FirstVertical(J) {
       must(`${J.j} genuine XR Pause Resume starts native countdown/playing`, await until(page, () => ['countdown', 'playing'].includes(window.__integration.game.graph.gameplay.getSnapshot().session?.state)));
       must(`${J.j} genuine XR Pause Resume reaches actual playing`, await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'playing'));
       await sameWorld('native XR Pause UI resumed', true);
-      await button('b-button');
-      must(`${J.j} second B pauses the same hosted Play with the approved card`, await until(page, () => window.__integration.round5.route === 'paused' && window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'paused_manual'));
-      await button('b-button');
-      must(`${J.j} B menu returns genuine results`, await route('results', 20000));
+      await select('hud-pause');
+      must(`${J.j} second HUD Pause holds the same hosted Play with the approved card`, await until(page, () => window.__integration.round5.route === 'paused' && window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'paused_manual'));
+      await checkSecondaryButtons('paused_manual');
+      await select('pause-exit');
+      must(`${J.j} Exit returns genuine results`, await route('results', 20000));
       const result = await ev(() => { const x = window.__integration; return { map: x.state.lastResult?.map.id, end: x.state.lastResult?.end, mode: x.state.mode, active: x.menu.xr.active, requests: window.__xrRec.calls.length, ends: window.__xrRec.ends }; });
       must(`${J.j} results preserve actual run and single XR session`, result.map === map && result.end === 'stopped' && result.mode === 'menu' && result.active && result.requests === 1 && result.ends === 0, JSON.stringify(result));
     } else {
