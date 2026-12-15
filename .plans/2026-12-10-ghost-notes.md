@@ -2,7 +2,12 @@
 
 Status: source complete; authorized RC 0.1.4 QA in progress. Bead `aerobeat-web-assembly-kd07u` remains open. Lead session-06f3d9d1-7928-4bf7-9598-040351850733 reports to Coordinator pico/session-bb753827-0df8-4e8c-ab91-f9a08e21b1d1 (replaces the prior Coordinator).
 
-## Latest resume — Dec15, 3:29 PM ET
+## Latest resume — Dec15, 4:02 PM ET
+Integration467 explicitly reported D CLEAR at4:01 PM ET; Coordinator then instructed replay now, ending the earlier reservation. Exact candidate confirmed: https://www.aerobeat-workouts.com/review/release/0.1.5/, game6a341cc46393acc5ae14fa6c92ac06d5c18ae55c, SDK9fdab487d755c9b06f8bd40170db53925742c571, integration-CN1Wj_OZ.js. Current assigned claim0a05cc7a231a417287875581b3cd7d84 reconfirmed4:01. Isolated browser bash-120 launched4:02, launcher1911439/browser1911454, loopback34445, automatic stop4:22; both affinities4–7/12–15 and nice10 verified. Never touch shared pipeline processes.
+
+Unchanged runner797762b9 verified local/remote SHA25637cb6d706c65bd266d50a0c1661a0c7d994e4a750ef8e4bff6311b992fb66b6b; genuine fixture remains b8c743bcfb77f26ecff4c01d4be15d733460ff26d62d53d8b37adb661009c307. Actual guest webcam-left bash-121 running to Spark-D rc015-flat-left-1602; right follows serially in fresh context. Current tracker329348 targets RC0.1.5,0/11; old evidence stale, no new result claimed. Pro slot remains closed. Collect each real result, share with Coordinator/467/C19, and close owned browser/report CLEAR.
+
+## Candidate handoff — Dec15, 3:29 PM ET
 RC 0.1.5 is staged, not yet exercised by this Lead: game6a341cc4, SDK9fdab48, integration-CN1Wj_OZ.js, including C19's k3rix fix ed628d0ddeda3d14041ff4fe92dbef6e6b8028fc. Coordinator directs webcam Free Flow left/right replay only after Integration467 explicitly reports CLEAR following its Spark-D performance window, 3:45–4:15 PM ET. Do not launch on D during that window or treat elapsed time as clearance. Exact authorized candidate URL requested from467 with its CLEAR. Pro slot remains closed.
 
 Next acceptance check remains unchanged runner797762b9 plus genuine camera fixture, both hands and Seated, after candidate/clearance and assigned claim recheck. Share actual results with Coordinator,467 andC19. No new product run or installed credit; tracker322177 remains0/11. Hourly inventory3:28: clean deliveryHEAD967a0bb3, no live jobs, all worker results collected. Scheduled wait4:16 PM ET retains explicit CLEAR condition; hourly timer armed.
