@@ -924,6 +924,18 @@ async function runCase(input, mode, hand, iwer) {
   } catch (error) {
     row.failure = error.stack ?? String(error);
     row.lastState = await snapshot(game).catch(e => ({ unavailable: String(e) }));
+    // Preserve the actual native setup predicates; graph calibration alone cannot
+    // explain a pre-song owner or preparation/feed readiness failure.
+    row.menuInputAtFailure = await page.evaluate(() => {
+      const x = window.__integration, g = x.game;
+      const t = g.getBodyTrackingSnapshot(), feed = t.feed;
+      return {
+        calibration: g.getBodyCalibrationSnapshot(),
+        tracking: { ...t, feed: feed ? { frameVersion: feed.frameVersion, width: feed.width, height: feed.height, readyState: feed.source.readyState } : null },
+        route: x.round5.route, menuMoving: x.menu.moving, xrActive: x.menu.xr.active,
+        documentHidden: document.hidden, webcamCalibrationCaptureEnabled: g.webcamCalibrationCaptureEnabled
+      };
+    }).catch(e => ({ unavailable: String(e) }));
     // Early Start failures can precede the normal post-playing CV snapshot.
     if (input === 'flat' && poseMode === 'camera') row.cvAtFailure = await game.evaluate(g => g.graph.cv.getStatus()).catch(e => ({ unavailable: String(e) }));
     await shot('failure').catch(e => row.errors.push(`screenshot unavailable: ${e}`));
