@@ -22,6 +22,21 @@ test('one signal and deadline cover package work and later native readiness', as
   assert.equal(preparation.signal.aborted, true);
 });
 
+test('new import milestones renew the deadline, repeated observations cannot mask a stall', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const operation = createSongPreparation({ timeoutMs: 120 });
+  await assert.rejects(operation.run(({ signal, onProgress }) => {
+    t.mock.timers.tick(90);
+    onProgress({ phase: 'import', state: 'rebound' });
+    t.mock.timers.tick(90);
+    assert.equal(signal.aborted, false);
+    onProgress({ phase: 'import', state: 'rebound' });
+    t.mock.timers.tick(30);
+    assert.equal(signal.aborted, true);
+    return new Promise(() => {});
+  }), { name: 'TimeoutError' });
+});
+
 test('cancel immediately releases a caller even if a stage never settles', async () => {
   const preparation = createSongPreparation();
   let actualSignal;

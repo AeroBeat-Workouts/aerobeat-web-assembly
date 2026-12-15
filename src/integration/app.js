@@ -1722,7 +1722,6 @@ async function playSong(run) {
   // Keep the same world's real Between parts visible through ALL awaits.
   refreshSongPreparation();
   const via = run.playlist === content.playlistOfTheDay && content.sources?.playlistOfTheDay === "api-daily" ? "daily" : "playlist";
-  let acquiring = false;
   try {
     await preparation.operation.run(async (options) => {
       const check = () => {
@@ -1746,9 +1745,7 @@ async function playSong(run) {
       const setup = getGameSetupSnapshot();
       const obstaclesEnabled = run.settings ? !run.settings.modifiers.noObstacles : setup.obstaclesEnabled;
       if ((setup.kneeStrikesEnabled === true) !== knees || setup.obstaclesEnabled !== obstaclesEnabled) setGameSetupSnapshot({ ...setup, kneeStrikesEnabled: knees, obstaclesEnabled });
-      acquiring = true;
       const selection = await nextSong.take(run, map, via, options);
-      acquiring = false;
       check();
       await playLibrarySong(run, selection, options, check);
       check();
@@ -1767,13 +1764,7 @@ async function playSong(run) {
     // Only an actually observed pending response qualifies; failed jobs and
     // package/audio/native startup errors remain ordinary errors.
     const pending = reason?.name === "TimeoutError" && ["queued", "leased"].includes(preparation.job?.state);
-    // An unavailable package must not strand the rest of a workout. Keep
-    // queued generation, cancellation and native start recovery separate.
-    if (acquiring && !pending && reason?.name !== "AbortError" && run.purpose === "play" && run.queue.length > 1 && gameRunActive(run, map)) {
-      console.warn("aerobeat skipping unavailable song:", preparationFailureDetails(reason, preparation.phase));
-      await skipPreparingSong();
-      return;
-    }
+    // Keep the current slot until the athlete chooses Retry, Skip or Exit.
     if (!pending) console.error("aerobeat workout preparation failed:", preparationFailureDetails(reason, preparation.phase));
     preparation.status = pending ? "pending" : "error";
     if (pending) say(""); // Do not leave an active-preparation toast after detaching.

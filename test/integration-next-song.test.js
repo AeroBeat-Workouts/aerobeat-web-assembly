@@ -354,10 +354,17 @@ for (const xr of [false, true]) test(`unavailable middle and last songs preserve
   f.startingHost.resolve(); await f.started;
   const complete = () => f.listeners['aerobeat-hosted-play-end']({ detail: { reason: 'completed', summary: { hits: 7, score: 42, timelinePositionMs: 90000 } } });
   complete(); await tick();
+  assert.equal(f.state.run.position, 1);
+  assert.equal(f.state.run.preparation.status, 'error');
+  assert.equal(f.hostCalls.length, 1);
+  await f.skipPreparingSong(); await tick();
   assert.equal(f.state.run.position, 2);
   assert.equal(f.state.run.map.id, 'not-next');
   assert.equal(f.hostCalls.length, 2);
   complete(); await tick();
+  assert.equal(f.state.run.position, 3);
+  assert.equal(f.state.run.preparation.status, 'error');
+  await f.skipPreparingSong(); await tick();
   assert.equal(f.state.run, null);
   assert.equal(f.finishes.length, 1);
   assert.equal(f.finishes[0][1].partial, true);

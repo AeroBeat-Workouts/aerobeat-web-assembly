@@ -24,15 +24,28 @@ export function preparationFailureDetails(error, phase) {
 
 /**
  * The caller owns run/map identity and the visible Between state. Every actual
- * preparation stage receives this same signal; no timeout restarts between stages.
+ * preparation stage receives this same signal; only real import steps renew it.
  * @param {{timeoutMs?: number, onProgress?: (progress: {phase: string, loadedBytes: number | null, totalBytes: number | null, job?: import('./next-song.js').SongJob}) => void}} [options]
  */
 export function createSongPreparation({ timeoutMs = SONG_PREPARATION_TIMEOUT_MS, onProgress = () => {} } = {}) {
   const controller = new AbortController();
   const progress = { phase: 'Preparing song', loadedBytes: /** @type {number | null} */ (null), totalBytes: /** @type {number | null} */ (null) };
-  let settled = false;
+  let settled = false, deadline = 0;
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let timer;
+  const importSteps = new Set();
+  const arm = () => {
+    clearTimeout(timer);
+    deadline = performance.now() + timeoutMs;
+    timer = setTimeout(() => controller.abort(new DOMException('Song preparation timed out', 'TimeoutError')), timeoutMs);
+  };
   const report = (next) => {
     if (settled || controller.signal.aborted) return;
+    // A new import milestone proves forward motion. Polls and replayed events do not.
+    if (next.phase === 'import' && !importSteps.has(next.state)) {
+      importSteps.add(next.state);
+      arm();
+    }
     // Producer completion only means its save committed. Package loading,
     // hosted attachment and native calibration still belong to this operation.
     const phase = next.phase === 'complete' ? 'Loading saved song'
@@ -51,8 +64,7 @@ export function createSongPreparation({ timeoutMs = SONG_PREPARATION_TIMEOUT_MS,
     /** The deadline ends only when all preparation and native startup have settled. */
     async run(task) {
       controller.signal.throwIfAborted();
-      const deadline = performance.now() + timeoutMs;
-      const timer = setTimeout(() => controller.abort(new DOMException('Song preparation timed out', 'TimeoutError')), timeoutMs);
+      arm();
       let abort;
       const cancelled = new Promise((_, reject) => {
         abort = () => reject(controller.signal.reason);

@@ -2124,6 +2124,7 @@ export class AeroGame extends HTMLElement {
     // Existing source-family worker validates original selected bindings BEFORE
     // replacing audio, hashes the actual rendered bytes and rebinds native packages.
     const rebound = sourceAudio ? await prepareRenderedSourceFamily(bundle, song, source, { ...options, signal }) : null;
+    if (rebound) options.onProgress?.({ phase: 'import', state: 'rebound' });
     // Lookahead can validate source bytes early, but must not replace the next
     // song's exclusive audio token or prepared library family before playback.
     if (options.waitForTurn) await abortablePreparation(options.waitForTurn(), signal);
@@ -2172,6 +2173,7 @@ export class AeroGame extends HTMLElement {
       family.contentHandle = await (encodedFamilyJson === undefined
         ? graph.content.preparePackageFamily(entries.map((entry) => entry.wrapper), { signal })
         : graph.content.prepareEncodedPackageFamily(encodedFamilyJson, { assets: [asset], signal }));
+      options.onProgress?.({ phase: 'import', state: 'content-ready' });
       signal?.throwIfAborted();
       const identity = { sourceProvider: source.sourceProvider, sourceId: source.sourceId, packageHashes: entries.map(entry => entry.wrapper.packageHash) };
       family.collectionId = `collection:${(await prefixedSha256(canonicalJson(identity))).slice(7)}`;
