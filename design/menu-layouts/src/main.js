@@ -23,7 +23,7 @@ import { workoutSettingsState } from './screens-settings-workout.js';
 import { socialSettingsState } from './screens-settings-social.js';
 import { formSettingsState } from './screens-settings-form.js';
 import { createDemoPicker, registerDemoStates } from './demo-picker.js';
-import { homeV2State, homePlaylistIds, homeV2Activity, homeV2ActivityEvent, attachHomeV2, buildHomeV2Bars, refreshHomeV2Bars, NAV_OPTIONS, navMore } from './screens-home-v2.js';
+import { homeV2State, libraryPlaylist, homePlaylistIds, homeV2Activity, homeV2ActivityEvent, attachHomeV2, buildHomeV2Bars, refreshHomeV2Bars, NAV_OPTIONS, navMore } from './screens-home-v2.js';
 import { searchV2State, searchV2Results, searchV2FilterItems, SEARCH_TIME_BUCKETS, SEARCH_CATALOG, searchScrollBusy } from './screens-search-v2.js';
 import { weeklyGoalState } from './screens-weekly-goal.js';
 import { homeV2UtilityScreens } from './screens-home-v2-utilities.js';
@@ -173,7 +173,7 @@ const nav = {
     if (id.startsWith('settings-') || id === 'home-v2-audio' || id === 'home-v2-calibration') homeV2State.panel = 'settings';
     // A stale daily share must not resolve to the fixture fallback after rollover.
     if (liveDaily && id === 'home-v2-preview' && /^daily(?:-|$)/.test(params.id)) {
-      const daily = dailyById(params.id);
+      const daily = dailyById(params.id) ?? libraryPlaylist(params.id);
       if (daily) params.id = daily.id;
       else { id = 'home-v2'; params = { panel: 'home' }; }
     }
