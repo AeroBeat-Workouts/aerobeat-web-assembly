@@ -173,6 +173,44 @@ test('pre-song webcam measures native T-pose without content/gameplay/audio or H
   assert.equal(h.game.getBodyCalibrationSnapshot().tracking,false);assert.equal(h.game.getBodyCalibrationSnapshot().status,'measured');assert.equal(h.game.getBodyFramingSnapshot().fresh,false);
 });
 
+for (const hand of ['left','right',null]) test(`camera Play measures after rejected ${hand ?? 'Seated'} change and closes on commit or stop`,async t=>{
+  const {game,input,tick,imports}=harness(t);
+  await game.requestBodyCalibration({source:'webcam'});
+  for(let n=0;n<=2000;n+=250)tick(n,frame(n,{tpose:true,full:true}));
+  await game.cancelBodyCalibration();
+  const prior=input.getCalibrationModel().calibrationId;
+  assert.ok(prior);
+  game.workoutModifiers={...defaultWorkoutModifiers,oneHanded:hand,seated:hand===null};
+  if(hand)input.setActiveHand(hand);else input.resetCalibration('explicit_reset');
+  assert.equal(game.restoreBodyCalibrationForPlay(),false);
+  Object.assign(game,{hostedFlat:{},sessionGeneration:1,stopPrivatePlayEquipmentCounts(){},stopFpsCounter(){},
+    startFrameLoop:method('startFrameLoop',imports),stopFrameLoop:method('stopFrameLoop',imports)});
+  // Execute the camera decision, ownership commit and native pose block from Play.
+  const decision=source.slice(source.indexOf('          needsWebcamMeasurement ='),source.indexOf('          options.onProgress?.({ phase: "tracking-model"'));
+  const commit=source.slice(source.indexOf('        sessionCommitted = true;'),source.indexOf('        if (adaptivePlan && adaptiveSiblings) this.beginAdaptiveSong'));
+  Function('sessionGeneration',`let needsWebcamMeasurement=false, sessionCommitted=false; ${decision} ${commit}`).call(game,game.sessionGeneration);
+  const block=source.indexOf('          if (!this.menuOpen) {',source.indexOf('  runDisplayFrame('));
+  const end=source.indexOf('        } else if (!this.menuOpen && frameNow',block);
+  assert.ok(block>0&&end>block);
+  const consume=Function('graph','frame','surface',`let freshPlayPose; ${source.slice(block,end)}`);
+  game.startFrameLoop();
+  assert.equal(game.webcamCalibrationCaptureEnabled,true);
+  game.stopFrameLoop();
+  assert.equal(game.webcamCalibrationCaptureEnabled,false);
+  game.startFrameLoop();
+  for(let n=2250;n<=4250;n+=250){
+    consume.call(game,game.graph,frame(n,{tpose:true,full:true}),{sourceAspectRatio:4/3});
+    if(n===2500)assert.equal(game.webcamCalibrationCaptureEnabled,true);
+  }
+  const model=input.getCalibrationModel();
+  assert.equal(model.freshCalibrationRequired,false);
+  assert.equal(model.calibrationMethod,'measured_t_pose');
+  assert.notEqual(model.calibrationId,prior);
+  assert.equal(game.webcamCalibrationCaptureEnabled,false);
+  game.startFrameLoop();
+  assert.equal(game.webcamCalibrationCaptureEnabled,false);
+});
+
 test('webcam reload restore queues until new native torso/arms; no T-pose or restored recapture',async t=>{
   const h=harness(t), profile=webcamProfile();
   await h.game.requestBodyCalibration({source:'webcam',profile});

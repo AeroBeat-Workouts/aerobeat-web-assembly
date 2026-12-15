@@ -1042,6 +1042,7 @@ export class AeroGame extends HTMLElement {
       const previousTransportTail = this.transportIntentTail; const previousTerminalTail = this.terminalServiceTail; const previousMenuPauseTail = this.menuPauseTail; const previousAudioSyncTail = this.audioSyncTail;
       // Atomic mode swap: the outgoing mode's transport truth (sessionStartRequested/activeSessionAction) is NOT cleared here — it flips only at the commit point below, so the old transport stays visible until the new session commits.
       this.stopPreview(); this.menuTransitionGeneration += 1; this.menuPauseTail = Promise.resolve(); this.desiredTransportSeekMs = null; this.transportSeekQueued = false; this.transportIntentTail = Promise.resolve(); this.terminalReconciledSessionGeneration = -1; this.menuDisposition = "none"; this.menuPauseArmed = false;
+      let needsWebcamMeasurement = false;
       let mediaLeaseGeneration = null; let mediaLeaseAcquired = false; let retainedCameraBefore = null; let cameraAcquisitionAttempted = false; let videoPlayAttempted = false; let cvStartAttempted = false; let gameplayStartAttempted = false; let sessionCommitted = false; let operationError = null; let ownershipBailed = false;
       // Ownership bails: a SUPERSEDED action (a newer ordinal was accepted) is a clean no-op. But the NEWEST accepted action must never silently abandon an in-flight restart — UNLESS it was deliberately invalidated by a user intent (profile/gesture selection calls invalidatePendingSessionStart, which clears pendingSessionActionOrdinal and menuStarting); that path already restored coherent idle truth, so we honor it as a clean no-op too. A genuine ownership race on the newest still-active action sets ownershipBailed=true so its finally rolls back media and restores actionable idle.
       const deliberatelyInvalidated = () => this.pendingSessionActionOrdinal !== actionIntentOrdinal && !this.menuStarting;
@@ -1157,7 +1158,8 @@ export class AeroGame extends HTMLElement {
           if (ownershipBailed || checkOwnership()) return this.getSnapshot();
           videoPlayAttempted = true; await wait(graph.video.play(this.videoElement()));
           if (ownershipBailed || checkOwnership()) return this.getSnapshot();
-          if (this.bodyCalibration?.source === "webcam") this.restoreBodyCalibrationForPlay();
+          // Setup closes capture. Only a compatible profile can replace a fresh Play measurement.
+          needsWebcamMeasurement = this.bodyCalibration?.source !== "webcam" || !this.restoreBodyCalibrationForPlay();
           options.onProgress?.({ phase: "tracking-model" });
           if (ownershipBailed || checkOwnership()) return this.getSnapshot();
           cvStartAttempted = true;
@@ -1190,6 +1192,7 @@ export class AeroGame extends HTMLElement {
         else await this.commitInitialAudioForAction(owner, sessionGeneration, actionGeneration);
         if (ownershipBailed || checkOwnership()) return this.getSnapshot();
         sessionCommitted = true;
+        this.webcamPlayCaptureGeneration = needsWebcamMeasurement ? sessionGeneration : null;
         if (adaptivePlan && adaptiveSiblings) this.beginAdaptiveSong(graph, adaptivePlan, adaptiveSiblings, sessionGeneration);
         if (purpose === "play" && !xrInput) this.beginPlayMovementRecording(graph);
         else { this.endPlayMovementRecording("stopped", true); this.playMovementRecorder = null; this.playMovementRecordingSessionGeneration = -1; }
@@ -3484,6 +3487,7 @@ export class AeroGame extends HTMLElement {
 
   startFrameLoop() {
     this.stopFrameLoop();
+    if (this.webcamPlayCaptureGeneration != null && this.webcamPlayCaptureGeneration === this.sessionGeneration) this.setWebcamCalibrationCaptureEnabled(true);
     // While presenting VR the XR session calls runDisplayFrame once per XRFrame; in flat hosted play the host's update does.
     if (this.xrPresentation || this.hostedFlat) { this.frameTimer = 1; return; }
     const generation = this.connectedGeneration; const graph = this.graph;
@@ -3584,7 +3588,17 @@ export class AeroGame extends HTMLElement {
         const frame = graph.cv.getLatestPoseFrame();
         if (frame && frame.timestampMs !== this.latestPoseTimestampMs) {
           this.latestPoseTimestampMs = frame.timestampMs; this.lastFreshPoseAtMs = frameNow; this.lastInputAdvanceAtMs = frameNow; this.freshPoseConsumptionCount += 1;
-          if (!this.menuOpen) { graph.input.processPoseSample(frame, { sourceAspectRatio: surface.sourceAspectRatio, sourceChangeId: this.lastCameraIdentity }); freshPlayPose = true; }
+          if (!this.menuOpen) {
+            graph.input.processPoseSample(frame, { sourceAspectRatio: surface.sourceAspectRatio, sourceChangeId: this.lastCameraIdentity });
+            freshPlayPose = true;
+            if (this.webcamPlayCaptureGeneration != null && this.webcamPlayCaptureGeneration === this.sessionGeneration) {
+              const model = graph.input.getCalibrationModel();
+              if (!model.freshCalibrationRequired && model.calibrationMethod === "measured_t_pose" && graph.input.captureBodyMetrics() !== null) {
+                this.webcamPlayCaptureGeneration = null;
+                this.setWebcamCalibrationCaptureEnabled(false);
+              }
+            }
+          }
         } else if (!this.menuOpen && frameNow - this.lastFreshPoseAtMs >= 100 && frameNow - this.lastInputAdvanceAtMs >= 1000 / 15) {
           this.lastInputAdvanceAtMs = frameNow; this.inputAdvanceCount += 1; graph.input.advanceTime(frameNow);
         }
@@ -4884,7 +4898,9 @@ export class AeroGame extends HTMLElement {
     return { input: frame.input };
   }
 
-  stopFrameLoop() { this.stopPrivatePlayEquipmentCounts(); this.stopFpsCounter(); const loop = this.frameLoop; this.frameLoop = null; this.frameTimer = 0; loop?.stop();if(typeof this.graph?.renderer?.resetProductionCameraParallax==="function")this.graph.renderer.resetProductionCameraParallax(); }
+  stopFrameLoop() {
+    if (this.webcamPlayCaptureGeneration != null && !this.bodyCalibration?.running) this.setWebcamCalibrationCaptureEnabled(false);
+    this.stopPrivatePlayEquipmentCounts(); this.stopFpsCounter(); const loop = this.frameLoop; this.frameLoop = null; this.frameTimer = 0; loop?.stop();if(typeof this.graph?.renderer?.resetProductionCameraParallax==="function")this.graph.renderer.resetProductionCameraParallax(); }
 
   /** Quiesce a completed run exactly once without mutating terminal gameplay truth. */
   reconcileTerminalServices(graph = this.graph) {
