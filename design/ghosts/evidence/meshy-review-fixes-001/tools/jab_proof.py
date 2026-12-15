@@ -1,4 +1,4 @@
-"""Run in Blender from the fitted asset directory. Preview uses the approved static jab deltas."""
+"""Run in Blender from the fitted asset directory. Preview uses the approved static jab or cross deltas."""
 from pathlib import Path
 import sys
 import bpy
@@ -15,13 +15,14 @@ def ease(x):
     return x*x*(3-2*x)
 
 
-def run(output='proof', draw=True, bounce_only=False, style='male'):
+def run(output='proof', draw=True, bounce_only=False, style='male', cross=False):
     out=Path(output); out.mkdir(exist_ok=True)
     bp.log=open('info','w')
     layers,_=bp.load(style,'boxing',('base',1))
     rig=layers['boxing'].find_armature()
     bones=rig.data.bones
-    poses={(m,p):bp.stance(rig,True,(p,m)) for m in (1,-1) for p in bp.JAB}
+    poses={(m,p):bp.stance(rig,True,('cross-'+p if cross and p!='base' else p,m))
+           for m in (1,-1) for p in bp.JAB}
     arms=set(); gear={}
     for key,obj in layers.items():
         arm=obj.find_armature()

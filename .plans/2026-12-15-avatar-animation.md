@@ -17,7 +17,12 @@ Derrick chose the original forward/back bob on December 15 at 5:03 PM ET. Use it
 
 ## Cross review · aerobeat-web-assembly-mzas1
 
-Delivered `cross-v1/index.html` to Cookie and Explorer. All 66 files matched. Reduced hip rotation to correct a .00844-unit sole lift on A. Reopened all 20 static scenes: maximum sole gap .000004, ankle depth within .0001 of guard, no actions or tested intersections. Both shoulders and the rear wrist progressed as intended. All four base poses matched jab-v2. Fresh review passed all 60 views and gallery navigation. Use `cross_sheet()` then `python3 tools/jab_gallery.py --cross` to rebuild. Await Derrick’s decision on the poses before animating.
+Delivered `cross-v1/index.html` to Cookie and Explorer. All 66 files matched. Reduced hip rotation to correct a .00844-unit sole lift on A. Reopened all 20 static scenes: maximum sole gap .000004, ankle depth within .0001 of guard, no actions or tested intersections. Both shoulders and the rear wrist progressed as intended. All four base poses matched jab-v2. Fresh review passed all 60 views and gallery navigation. Use `cross_sheet()` then `python3 tools/jab_gallery.py --cross` to rebuild. Derrick approved the sheets at 5:06 PM ET.
+
+## Cross animation and lead hook
+
+1. aerobeat-web-assembly-tfs4y: animate both approved crosses on both avatars with original idle and approved switch. Match jab timing, paired views and speeds. Check geometry, get fresh review and deliver cross-proof-v1 to Cookie and Explorer. Tracker: cross-proof-a, cross-proof-b. Delivered matching copies. Use `cross=True` in `run()` and `--cross` when composing each video. Both decoded 3,600 frames. Checked all distinct poses for shoe placement and glove clearance. Sampled idle and switch frames matched the jab renders pixel for pixel. First review found touching header text. Shifted the caption and re-encoded both. Fresh review passed both speeds and contacts.
+2. aerobeat-web-assembly-pgzc8: then pose the lead hook on both avatars in both stances. Repeat static gallery checks, review independently, deliver and stop before animation. Tracker: hook-a, hook-b.
 
 Pico session-b9d8c50b-fcea-4387-b0bd-b3d2625359d4 on ghosts/helmet-fit. Approved static work only. Stop for Derrick’s review before any in-betweens.
 
