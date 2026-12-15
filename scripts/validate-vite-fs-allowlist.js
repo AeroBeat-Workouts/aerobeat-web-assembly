@@ -16,7 +16,8 @@ assert.deepEqual(viteAllowedFileSystemRoots, expectedRoots, "Vite roots must der
 assert.equal(viteAllowedFileSystemRoots.includes(parentRoot), false, "the broad AeroBeat parent root must never be allowed");
 assert.equal(new Set(viteAllowedFileSystemRoots).size, viteAllowedFileSystemRoots.length, "allow roots must be unique");
 for (const [index, root] of viteAllowedFileSystemRoots.entries()) {
-  assert.equal(path.dirname(root), index === 0 ? parentRoot : parentRoot, `allow root escaped the exact AeroBeat package ownership boundary: ${root}`);
+  const expected = index === 0 ? assemblyRoot : path.join(assemblyRoot, '.tmp', 'theme-snapshots', linkedDependencies[index - 1][0].replace(/^@aerobeat\//u, 'aerobeat-'), '/');
+  assert.equal(root, expected, `allow root escaped the exact AeroBeat package ownership boundary: ${root}`);
   assert.equal(existsSync(root), true, `required allow root is missing: ${root}`);
 }
 
@@ -50,7 +51,7 @@ try {
   }
 
   await expectAllowed(origin, path.join(assemblyRoot, "assets/environments/alpine-river-valley-photosphere/1.0.0/alpine-river-valley-photosphere.jpg"), "approved environment asset");
-  const gameplayRoot = path.join(parentRoot, "aerobeat-web-renderer/assets/gameplay/0.0.13");
+  const gameplayRoot = path.join(assemblyRoot, ".tmp/theme-snapshots/aerobeat-web-renderer/assets/gameplay/0.0.13");
   const inventory = JSON.parse(readFileSync(path.join(gameplayRoot, "inventory.v1.json"), "utf8"));
   const gameplayGlb = inventory.payload.find((entry) => entry.path.endsWith(".glb"));
   assert.ok(gameplayGlb);
