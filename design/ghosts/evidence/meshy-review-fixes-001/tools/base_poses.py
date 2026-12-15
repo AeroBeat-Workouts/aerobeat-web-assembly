@@ -39,6 +39,15 @@ HOOK = {
 }
 
 
+# Rear arm starts deeper. Keep the same elbow arc without reversing the feet.
+REAR_HOOK = {
+    'windup': (-.58, -.075, .23, (.59,.205,2.76), .15, -.4, -.65),
+    'contact': (.72, -.14, .015, (.105,.85,2.96), .85, -.09, .18),
+    'follow': (1.01, -.17, .015, (-.235,.78,2.95), 1, -.015, .20),
+    'recovery': (.04, -.115, .14, (.25,.56,2.84), .38, -.18, -.7),
+}
+
+
 def stance(rig, boxing, pose=None):
     bones = rig.data.bones
     rest = {b.name: b.head_local for b in bones}
@@ -55,16 +64,18 @@ def stance(rig, boxing, pose=None):
     yaw = -.13 if boxing else 0
     hip = yaw*.55
     lean = -.105 if boxing else -.045
-    cross = hook = False
+    rear = hook = False
     if pose:
         phase, mirror = pose
-        cross = phase.startswith('cross-')
-        hook = phase.startswith('hook-')
+        kind, _, key = phase.rpartition('-')
+        rear = kind in ('cross', 'rear-hook')
+        hook = kind in ('hook', 'rear-hook')
         if hook:
-            yaw, lean, drop_active, wrist, roll, hip, elbow = HOOK[phase[5:]]
+            table = REAR_HOOK if rear else HOOK
+            yaw, lean, drop_active, wrist, roll, hip, elbow = table[key]
             reach = None
-        elif cross:
-            yaw, lean, drop_active, wrist, reach, roll, hip = CROSS[phase[6:]]
+        elif rear:
+            yaw, lean, drop_active, wrist, reach, roll, hip = CROSS[key]
         else:
             yaw, lean, drop_active, wrist, reach, roll = JAB[phase]
             hip = -.32
@@ -96,7 +107,7 @@ def stance(rig, boxing, pose=None):
         turn(prefix+'Foot',foot)
         turn(prefix+'ToeBase',foot)
         a,b,c = [rest[prefix+k] for k in ('Arm','ForeArm','Hand')]
-        active = not lead if cross else lead
+        active = not lead if rear else lead
         drop = drop_active if active else (.325 if style_a else .235)
         turn(prefix+'Shoulder', Quaternion(Z,yaw+s*(.245 if boxing else .06)) @ Quaternion(Y,s*(drop if boxing else 0)))
         start = transforms[prefix+'Shoulder'] @ a
@@ -644,9 +655,13 @@ def hook_sheet(res=896):
     punch_sheet('lead-hook-v1', res)
 
 
+def rear_hook_sheet(res=896):
+    punch_sheet('rear-hook-v1', res)
+
+
 def punch_sheet(folder, res):
     global log
-    prefix = {'jab-v2':'', 'cross-v1':'cross-', 'lead-hook-v1':'hook-'}[folder]
+    prefix = {'jab-v2':'', 'cross-v1':'cross-', 'lead-hook-v1':'hook-', 'rear-hook-v1':'rear-hook-'}[folder]
     Path(folder).mkdir(exist_ok=True)
     with open('info','w') as log:
         for style in ('male','female'):

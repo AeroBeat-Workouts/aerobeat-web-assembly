@@ -29,7 +29,7 @@ Derrick approved both cross videos and B’s jab at 5:32 PM ET. He approved the 
 ## Hook proofs
 
 1. aerobeat-web-assembly-4odqe: animate the approved lead hook from both stances on A and B with the same bob, switch, views and speeds as the cross. Verify the poses, review independently and deliver lead-hook-proof-v1. Tracker: lead-proof-a, lead-proof-b. Delivered matching copies on Cookie and Explorer. Use `hook=True` in `run()` and `--hook` in the video composer. Both videos decoded 3,600 frames. All distinct poses passed shoe and glove checks. Sampled idle and switch frames matched the approved cross exactly. Fresh review passed 34 timestamps per avatar.
-2. aerobeat-web-assembly-z2r91: then render the rear hook pose sheet for both stances and avatars. Check the static scenes and gallery, review independently and deliver. Stop before animation. Tracker: rear-hook-a, rear-hook-b.
+2. aerobeat-web-assembly-z2r91: then render the rear hook pose sheet for both stances and avatars. Check the static scenes and gallery, review independently and deliver. Stop before animation. Tracker: rear-hook-a, rear-hook-b. Delivered `rear-hook-v1/index.html`. All 66 files matched. Reopened all 20 scenes: approved guards, no actions or tested intersections, sole gaps at most .000004, lead shoulders retreating and contact elbow angles 95.4–98.4°. Fresh review passed all four sheets. Use front and three-quarter views to see the sweep clearly. Rebuild with `rear_hook_sheet()` and `python3 tools/jab_gallery.py --rear-hook`. Await Derrick’s approval before animation.
 
 Pico session-b9d8c50b-fcea-4387-b0bd-b3d2625359d4 on ghosts/helmet-fit. Approved static work only. Stop for Derrick’s review before any in-betweens.
 

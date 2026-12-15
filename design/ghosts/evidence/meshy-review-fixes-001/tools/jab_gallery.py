@@ -1,4 +1,4 @@
-"""Build the jab-v2 gallery by default, cross-v1 with --cross, or lead-hook-v1 with --hook."""
+"""Build the jab-v2 gallery by default, or select a cross, lead hook or rear hook."""
 import argparse
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
@@ -7,13 +7,18 @@ parser = argparse.ArgumentParser(description=__doc__)
 modes = parser.add_mutually_exclusive_group()
 modes.add_argument('--cross', action='store_true', help='Use cross-v1 frames and captions')
 modes.add_argument('--hook', action='store_true', help='Use lead-hook-v1 frames and captions')
+modes.add_argument('--rear-hook', action='store_true', help='Use rear-hook-v1 frames and captions')
 args = parser.parse_args()
-view_tip = 'both gloves during windup and the extra reach after contact'
-if args.hook:
+view_tip = ('the arc of the glove from windup through follow-through' if args.hook or args.rear_hook
+            else 'both gloves during windup and the extra reach after contact')
+if args.rear_hook:
+    folder, punch, heading = 'rear-hook-v1', 'rear hook', 'Rear hook v1'
+    intro = ('The rear hook uses the right hand in orthodox and the left hand in southpaw. '
+             'The elbow stays bent as the glove sweeps across and the lead shoulder retreats.')
+elif args.hook:
     folder, punch, heading = 'lead-hook-v1', 'lead hook', 'Lead hook v1'
     intro = ('The lead hook uses the left hand in orthodox and the right hand in southpaw. '
              'The elbow stays bent as the glove sweeps across and the opposite shoulder retreats.')
-    view_tip = 'the arc of the glove from windup through follow-through'
 elif args.cross:
     folder, punch, heading = 'cross-v1', 'cross', 'Cross v1'
     intro = ('The cross is a rear straight: right hand in orthodox, left hand in southpaw. '
