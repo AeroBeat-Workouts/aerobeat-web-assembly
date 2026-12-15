@@ -271,10 +271,13 @@ for(const schemaVersion of [2,3,4]) test(`native knee compositor uses schema${sc
   assert.equal(await h.host.composeSelectedKneeContent(base),base,'zero safe musical drops never creates a percentage-based knee');
 });
 
+import { effectiveAthleteDifficulty } from '../src/athlete-adaptive.js';
+
 function installStart(host, graph) {
   const noop = () => {};
   Object.assign(host, { hostedVr: true, lifecycle: 'connected', connectedGeneration: 1, sessionActionGeneration: 0, sessionActionIntentOrdinal: 0,
     menuTransitionGeneration: 0, transportIntentTail: Promise.resolve(), terminalServiceTail: Promise.resolve(), menuPauseTail: Promise.resolve(), audioSyncTail: Promise.resolve(),
+    athleteDifficulty: effectiveAthleteDifficulty(2),
     authoredTransitionSelection: { packageId: graph.content.getSnapshot().packageId, mode: 'mixed', direction: 'ninety' },
     assertConnected: noop, renderPresenters: noop, finishAdaptiveSong: noop, stopPreview: noop, stopFrameLoop: noop, detachPrivateCameraPresentation: noop,
     videoElement: () => null, ensureEquipmentConfigIdentity: async () => {}, invalidateVisualTestInteraction: noop,
