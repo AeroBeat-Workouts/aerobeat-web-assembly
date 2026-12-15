@@ -1,0 +1,19 @@
+# Avatar animation
+
+Derrick’s decision, December 15 at 4:18 PM ET: jab-v2 is the boxing animation base. VR replay preserves the player’s real hand timing. Premade poses supply a clean guard and contact. Webcam replay uses premade animation only. This is a design decision, not a runtime implementation.
+
+## Animated jab proof · aerobeat-web-assembly-5jxpu
+
+Derrick approved jab-v2. Proof on A first, then B only after review. At 120 BPM show two bars of forward/back idle, an orthodox jab, return to idle, a two-beat switch, two bars in southpaw, a right jab and recovery. Approved switch: shift left, step right forward, transfer weight, step left back. Pin the supporting shoe with inverse kinematics. Only turn a lifted shoe. Hips lead shoulders; keep guard up. Render matched front and three-quarter views at normal and quarter speed with a footwork caption. Check contact, review independently and deliver to Cookie and Explorer. Owner Pico session-b9d8c50b-fcea-4387-b0bd-b3d2625359d4. Tracker keys proof-left, proof-switch, proof-right.
+
+Build from design/ghosts/evidence/meshy-review-fixes-001. In Blender execute `tools/jab_proof.py` and call `run()` with an empty output directory, then `python3 tools/jab_video.py proof jab-proof-v1/jab-proof-v1.mp4`. Only authored poses drive the proof. The 12-second sequence runs at 60 fps and repeats at quarter speed. Switch at 0:06 and 0:36. The beat counter starts at zero. In 192 distinct poses the ankle target and planted sole errors stayed below .0001 scene units. No glove/helmet or glove/glove intersections; both camera views stayed in frame. All 3,600 video frames decoded. Fresh review of 43 samples passed. The fixed three-quarter camera nearly superimposes southpaw shoes, so judge that plant in the paired front view. Cookie and Explorer copies matched. Await Derrick’s review of A.
+
+## Cross review · aerobeat-web-assembly-mzas1
+
+Paused until jab proof review. Draft rendered but not delivered. A orthodox lead sole lifts .00844 scene units on follow; reduce hip excursion and repeat checks when resumed.
+
+Pico session-b9d8c50b-fcea-4387-b0bd-b3d2625359d4 on ghosts/helmet-fit. Approved static work only. Stop for Derrick’s review before any in-betweens.
+
+1. Start from each jab-v2 guard. Drive the rear hand forward and rotate the opposite shoulder away. Keep orthodox and southpaw only on both A and B. Preserve prior art.
+2. Render guard, windup, contact, follow and recovery in the same three views. Reopen scenes to check feet, rotations, clearance and absence of actions. Tracker keys cross-orthodox-a, cross-southpaw-a, cross-orthodox-b, cross-southpaw-b.
+3. Document in the gallery, inspect the sheets, obtain fresh review, push the static art and deliver to Cookie and Explorer. No runtime or release changes.
