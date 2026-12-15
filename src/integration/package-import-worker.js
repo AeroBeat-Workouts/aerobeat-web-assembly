@@ -92,9 +92,10 @@ export async function materializeConvertedSong(bundle, song, source, store) {
 
 // The exported operation also runs in Node source tests without constructing a Worker.
 if (typeof self !== "undefined" && typeof document === "undefined") {
-  self.onmessage = async ({ data: { operation, bundle, song, source } }) => {
+  self.onmessage = async ({ data: { operation, bundle: input, cacheJson, song, source } }) => {
     let store;
     try {
+      const bundle = cacheJson === undefined ? input : JSON.parse(cacheJson);
       if (operation === "prepare-memory") {
         const { bundle: _bundle, source: _source, ...family } = await prepareConvertedSongInMemory(bundle, song, source);
         // All wrappers and family.song share this buffer; transfer it back only once.
@@ -102,7 +103,14 @@ if (typeof self !== "undefined" && typeof document === "undefined") {
       } else {
         store = createIndexedDbPersistenceAdapter();
         const selection = await materializeConvertedSong(bundle, song, source, store);
-        self.postMessage({ ok: true, selection });
+        // IndexedDB collection read-back validates every chart. Keep this work
+        // here rather than deserializing every difficulty on the playing thread.
+        const stored = await store.getCollection(selection.collectionId);
+        if (!stored) throw new Error("Cached song collection is unavailable");
+        const { collectionId, songName, createdAtMs } = stored;
+        const packages = stored.packages.map(({ packageKey, packageId, difficultyId, difficultyLabel }) =>
+          ({ packageKey, packageId, difficultyId, difficultyLabel }));
+        self.postMessage({ ok: true, selection: { ...selection, collection: { collectionId, songName, createdAtMs, packages } } });
       }
     } catch (error) {
       self.postMessage({ ok: false, error: { message: error instanceof Error ? error.message : String(error), code: error?.code, stage: error?.stage } });

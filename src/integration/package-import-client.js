@@ -45,7 +45,7 @@ export async function prepareConvertedSong(bundle, song, source, options = {}) {
  * @param {Parameters<typeof import("@aerobeat/web-content-authoring").exportConvertedPackages>[0]["bundle"]} bundle
  * @param {Uint8Array} song Verified, rendered audio owned by this import; transferred, not copied back.
  * @param {import("./api-content.js").ExportedSource} source
- * @param {{workerFactory?: () => Worker, signal?: AbortSignal, checkpoint?: () => Promise<void>, deferRefresh?: boolean}} [options]
+ * @param {{workerFactory?: () => Worker, signal?: AbortSignal, checkpoint?: () => Promise<void>, deferRefresh?: boolean, cacheJson?: string}} [options]
  */
 export async function importConvertedSong(game, bundle, song, source, options = {}) {
   options.signal?.throwIfAborted();
@@ -61,7 +61,9 @@ export async function importConvertedSong(game, bundle, song, source, options = 
       };
       worker.onerror = (event) => { event.preventDefault?.(); reject(new Error(event.message || "Package import worker failed")); };
       worker.onmessageerror = () => reject(new Error("Package import worker response could not be read"));
-      worker.postMessage({ bundle, song, source }, [song.buffer]);
+      // Avoid walking the entire chart graph on the first playing frame.
+      const payload = options.cacheJson === undefined ? { bundle } : { cacheJson: options.cacheJson };
+      worker.postMessage({ ...payload, song, source }, [song.buffer]);
     });
     await options.checkpoint?.();
     options.signal?.throwIfAborted();

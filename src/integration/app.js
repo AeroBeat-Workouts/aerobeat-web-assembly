@@ -239,8 +239,6 @@ const switcher = createThemeSwitcher({
     overlays?.destroy(); overlays = null;
     kitHost?.setMenu(m);
     menu = m;
-    // Observe the real host playback, not a timer or a fabricated song duration.
-    m.app.on("update", prepareNextSong);
     // Shared calibration owns integration XR entry; standalone toolbar is not mounted.
     // Webcam pointers borrow the game's sole native CV in bindRound5; no standalone camera factory.
     mountPlaylistThemeToggle(m);
@@ -1671,27 +1669,26 @@ async function startRun(purpose, playlist, map, xr, queue = [map]) {
   }
 }
 
-/** Prepare only the next queue entry once the current song is actually playing.
- * No library selection, adaptive planning, audio lease or scene attachment occurs here.
- */
-function prepareNextSong() {
-  const run = state.run;
-  if (state.mode !== "game" || run?.purpose !== "play" || !run.hostedStarted || run.prefetchPosition === run.position) return;
-  // Match songEnded: flat advances, VR requires the reusable host and its live session.
-  const canAdvance = !run.xr || (game.hostedAdvance === true && Boolean(menu?.xr?.active));
-  if (!canAdvance) return;
+/** Prepare the next entry after current selection, before countdown. A slow
+ * generation must not prevent playing the current song or run during play. */
+async function prepareNextSong(run, options) {
+  if (state.mode !== "game" || state.run !== run || run.purpose !== "play" || run.exiting) return;
+  if (run.xr && !(game.hostedAdvance === true && menu?.xr?.active)) return;
   const next = run.queue[run.position + 1];
-  if (!next || run.exiting) return;
-  // The first Mixed transition needs the hosted countdown as well as song 1.
-  const firstMixed = run.position === 0 && run.recipe?.musicalVariants.mode === 'mixed';
-  const phase = game.graph?.gameplay.getSnapshot().session.state;
-  if (phase !== 'playing' && !(firstMixed && phase === 'countdown')) return;
-  run.prefetchPosition = run.position;
+  if (!next || next.library || next === run.map) return;
   const via = run.playlist === content.playlistOfTheDay && content.sources?.playlistOfTheDay === "api-daily" ? "daily" : "playlist";
-  const following = run.queue[run.position + 2];
-  if (run.recipe?.musicalVariants.mode === 'mixed' && following && !following.library && following !== next) {
-    nextSong.start(run, next, via, following);
-  } else nextSong.start(run, next, via);
+  options.onProgress({ phase: "Preparing next song" });
+  const cancel = () => nextSong.clear();
+  const timer = setTimeout(cancel, 12000);
+  options.signal.addEventListener("abort", cancel, { once: true });
+  try {
+    // start resolves with a value or failure; take owns the foreground retry.
+    await nextSong.start(run, next, via);
+    options.signal.throwIfAborted();
+  } finally {
+    clearTimeout(timer);
+    options.signal.removeEventListener("abort", cancel);
+  }
 }
 
 /**
@@ -1755,8 +1752,8 @@ async function playSong(run) {
     mountFlatGameplay(run);
   } catch (error) {
     if (!owns()) return;
-    // Only Mixed can leave a following map staged after take().
-    if (run.recipe?.musicalVariants.mode === 'mixed') nextSong.clear();
+    // A failed native start may leave the next package staged.
+    nextSong.clear();
     const reason = preparation.operation.signal.reason ?? error;
     // A deadline ends this UI observation, not the shared queued generation.
     // Only an actually observed pending response qualifies; failed jobs and
@@ -1782,7 +1779,7 @@ async function playLibrarySong(run, selection, options, check) {
   // Only normal native Play selects/validates the incoming package. No outgoing
   // snapshot gate or early package activation is used to approve this selector.
   const host = { app: menu.app, camera: menu.context.camera, parent: menu.rig, theme: menu.theme };
-  const playOptions = { ...options, purpose: run.purpose, awaitReady: true };
+  const playOptions = { ...options, purpose: run.purpose, awaitReady: true, beforeStart: () => prepareNextSong(run, options) };
   options.onProgress({ phase: "Starting workout" });
   if (run.xr) await game.playInHostedVr(host, selection, playOptions);
   else await game.playInHosted(host, selection, playOptions);

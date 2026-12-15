@@ -120,6 +120,7 @@ export function createNextSongPreparation(prepare, consume, identity) {
         if ('value' in result && slot === current && !following && !current.taking &&
             !current.controller.signal.aborted && current.key === keyFor(run, map)) create(run, ahead, via, true, true);
       });
+      return current.promise;
     },
     /** Join cached/in-flight work, or own a fresh foreground slot. An ordinary
      * background failure gets exactly one foreground retry, never cancellation.

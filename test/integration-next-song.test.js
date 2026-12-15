@@ -282,7 +282,7 @@ function producedHostRun({ xr = false, hostedAdvance = true, active = true, purp
   const snapshot = { session: { state: 'playing', purpose } }, startingHost = deferred(), entered = deferred(), hosting = { promise: startingHost.promise };
   const flatUi = {}, listeners = {}, cleanup = { promise: Promise.resolve() }, endCalls = [], updates = [], notes = [];
   let clears = 0;
-  const host = async (host, selection, options) => { hostCalls.push({ host, selection, options }); entered.resolve(); await hosting.promise; };
+  const host = async (host, selection, options) => { hostCalls.push({ host, selection, options }); entered.resolve(); await hosting.promise; await options.beforeStart(); };
   const menu = { xr: { active: xr && active }, app: {}, context: { camera: {} }, rig: {}, hidden: false, setHidden(value) { this.hidden = value; } };
   const game = { setWebcamCalibrationCaptureEnabled(enabled){assert.equal(enabled,false,'ordinary workout transitions never enable body measurement');}, hostedAdvance, graph: { gameplay: { getSnapshot: () => snapshot } }, playInHosted: host, playInHostedVr: host,
     setAthleteDifficulty() {}, getWorkoutModifiersSnapshot: () => ({ ...defaultWorkoutModifiers, locked: false }),
@@ -290,8 +290,8 @@ function producedHostRun({ xr = false, hostedAdvance = true, active = true, purp
     endHostedPlay: async reason => { endCalls.push(reason); await cleanup.promise; },
     addEventListener: (name, callback) => { listeners[name] = callback; } };
   const api = vm.runInNewContext(`let starting = false; ${closeCalibration}; ${source}; ${recovery}; ${sync}; ${ending}; ${back}; ${endHandler};
-    ({startRun, playDownloaded, playSong, retrySongPreparation, skipPreparingSong, stopHostedForNavigation, exitActiveWorkout, endWorkout, backToMenu, refreshSongPreparation, flatGameView, syncBetween, syncFlatGameplay, update: prepareNextSong});`, {
-    createRunRecipe, selectedApiRecipe, applyRunAuthoredSelection, createSongPreparation, preparationFailureDetails, DOMException,
+    ({startRun, playDownloaded, playSong, retrySongPreparation, skipPreparingSong, stopHostedForNavigation, exitActiveWorkout, endWorkout, backToMenu, refreshSongPreparation, flatGameView, syncBetween, syncFlatGameplay});`, {
+    setTimeout, clearTimeout, createRunRecipe, selectedApiRecipe, applyRunAuthoredSelection, createSongPreparation, preparationFailureDetails, DOMException,
     auth: { athlete: null }, vertical: { difficulty: 'auto' }, isThemePickerTier: () => false, readPlaylistThemeToggle: () => true, pickerStorage: () => null,
     calibrationUi: { busy: false, complete: true }, calibrationProfile: { inputMode: () => xr ? 'vr' : 'webcam' },
     state, game, Date, content: { playlistOfTheDay: playlist, sources: { playlistOfTheDay: 'api-daily' } }, menu,
@@ -510,37 +510,28 @@ test('actual delayed old Exit cleanup cannot dismiss a newer real producer run',
   assert.equal(f.mounts.length, 2); assert.equal(f.mounts[1], newRun);
 });
 
-test("actual produced playlist run reaches playing update and prepares exactly next once", async () => {
+test("actual playlist prepares next exactly once after selection and before hosted start", async () => {
   for (const xr of [false, true]) {
     const f = producedHostRun({ xr });
     await f.entered.promise;
     const run = f.state.run;
-    f.update();
-    assert.equal(f.calls.length, 0, "old playing session cannot warm a run before hosted start completes");
+    assert.equal(f.calls.length, 0, "do not replace the current song's warm token");
     f.startingHost.resolve(); await f.started;
-    assert.equal(run.hostedStarted, true, "actual hosted-start method supplies this state");
-    for (const phase of ["calibrating", "countdown", "paused_manual", "completed"]) { f.snapshot.session.state = phase; f.update(); }
-    assert.equal(f.calls.length, 0);
-    f.snapshot.session.state = "playing";
-    f.update(); f.update();
-    assert.deepEqual(f.calls, [[run, f.maps[1], "daily"]], "real-produced run must reach nextSong.start, once only");
-    assert.equal(f.clears(), 1, "actual producer clears old preparation before assigning the new run");
-    f.state.mode = "menu"; f.update();
-    f.state.run = null; f.state.mode = "game"; f.update();
+    assert.equal(run.hostedStarted, true);
+    assert.deepEqual(f.calls, [[run, f.maps[1], "daily"]]);
+    assert.equal(f.clears(), 1);
+    f.state.mode = "menu"; f.state.run = null;
+    await f.hostCalls[0].options.beforeStart();
     assert.equal(f.calls.length, 1, "retired run cannot trigger more preparation");
   }
 });
 
-test('Mixed hosted countdown hands off the next two actual queue entries only once', async () => {
+test('Mixed prepares the next entry before countdown without launching another import during playback', async () => {
   const f = producedHostRun({ xr: true, choices: { mode: 'mixed', lane: '90', knees: false }, extraMap: true });
   await f.entered.promise;
-  f.snapshot.session.state = 'countdown'; f.update();
   assert.equal(f.calls.length, 0);
   f.startingHost.resolve(); await f.started;
-  f.update(); f.update();
-  assert.equal(f.calls.length, 1);
-  f.snapshot.session.state = 'playing'; f.update();
-  assert.deepEqual(f.calls, [[f.state.run, f.maps[1], 'daily', f.maps[2]]]);
+  assert.deepEqual(f.calls, [[f.state.run, f.maps[1], 'daily']]);
 });
 
 test('Mixed countdown cannot prefetch after a failed hosted launch', async () => {
@@ -551,7 +542,6 @@ test('Mixed countdown cannot prefetch after a failed hosted launch', async () =>
   f.startingHost.reject(new Error('host unavailable')); await f.started;
   assert.equal(f.clears(), before + 1, 'drop any staged successor after take');
   assert.equal(f.state.run.preparation.status, 'error');
-  f.update();
   assert.equal(f.calls.length, 0);
 });
 
@@ -562,10 +552,10 @@ test('Mixed countdown cannot start new work while Exit is pending or after retur
   const cleanup = deferred(); f.cleanup.promise = cleanup.promise;
   const exiting = f.exitActiveWorkout();
   assert.equal(f.state.run.exiting, true);
-  f.update();
+  await f.hostCalls[0].options.beforeStart();
   cleanup.resolve(); await exiting;
-  f.update();
-  assert.equal(f.calls.length, 0);
+  await f.hostCalls[0].options.beforeStart();
+  assert.equal(f.calls.length, 1, 'only the original pre-start lookahead ran');
 });
 
 test("produced runs use real flat/XR advance eligibility, excluding Test and single song", async () => {
@@ -579,7 +569,6 @@ test("produced runs use real flat/XR advance eligibility, excluding Test and sin
   ]) {
     const f = producedHostRun(options);
     f.startingHost.resolve(); await f.started;
-    f.update(); f.update();
     assert.equal(f.calls.length, expected, JSON.stringify(options));
   }
 });
@@ -597,12 +586,12 @@ test("library consume happens only on advance and late refresh cannot return a s
   assert.equal(consumes, 1);
 });
 
-test("host wiring limits countdown preparation to first Mixed song and clears it on return", () => {
+test("host wiring prepares before Start rather than on playing frames and clears on return", () => {
   const app = readFileSync(new URL("../src/integration/app.js", import.meta.url), "utf8");
-  assert.match(app, /m\.app\.on\("update", prepareNextSong\)/);
-  const prepare = app.slice(app.indexOf("function prepareNextSong()"), app.indexOf("async function playSong(run)"));
+  assert.doesNotMatch(app, /m\.app\.on\("update", prepareNextSong\)/);
+  const prepare = app.slice(app.indexOf("async function prepareNextSong("), app.indexOf("async function playSong(run)"));
   assert.match(prepare, /run\.queue\[run\.position \+ 1\]/);
-  assert.match(prepare, /phase !== 'playing' && !\(firstMixed && phase === 'countdown'\)/);
+  assert.match(app, /beforeStart: \(\) => prepareNextSong\(run, options\)/);
   assert.match(prepare, /nextSong\.start\(run, next, via\)/);
   assert.doesNotMatch(prepare, /requestLibrarySelection|playInHosted|prepareAdaptiveSong|startSession/);
   const back = app.slice(app.indexOf('function backToMenu()'), app.indexOf('async function showResults('));

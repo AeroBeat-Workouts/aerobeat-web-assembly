@@ -2138,7 +2138,8 @@ export class AeroGame extends HTMLElement {
     });
     if (rebound) for (const entry of entries) packageIds.add(entry.packageId);
     const initialEntry = initialPreparedDifficulty(entries, options.difficulty);
-    const family = { packageId: initialEntry.packageId, entries, bundle, song, source,
+    // Keep the original API JSON for storage only. Native playback uses the validated entries.
+    const family = { packageId: initialEntry.packageId, entries, bundle, song, source, cacheJson: options.encodedFamilyJson,
       graph, generation, signal, cacheState: "pending", published: false, contentHandle: null, audioToken: null, collectionId: "", collection: null };
     try {
       if (options.checkpoint) await abortablePreparation(Promise.resolve().then(options.checkpoint), signal);
@@ -2257,10 +2258,10 @@ export class AeroGame extends HTMLElement {
     family.cachePromise = Promise.resolve().then(async () => {
       family.signal?.throwIfAborted();
       if (!this.isCurrent(family.generation, graph) || this.activeMemorySongFamily !== family) throw new DOMException("Song cache stale", "AbortError");
-      const selection = await importConvertedSong(this, family.bundle, family.song.slice(), family.source, { signal: family.signal, deferRefresh: true });
+      const selection = await importConvertedSong(this, family.bundle, family.song.slice(), family.source, { signal: family.signal, deferRefresh: true, cacheJson: family.cacheJson });
       if (selection.collectionId !== family.collectionId) throw new Error("Cached song identity mismatch");
       family.cacheState = "stored";
-      const collection = await graph.authoring.getCollection(family.collectionId);
+      const collection = selection.collection;
       if (this.isCurrent(family.generation, graph) && this.memorySongFamilies?.get(family.collectionId) === family) {
         const persisted = productLibraryCollections([{ ...collection, sourceProvider: family.collection.sourceProvider }], this.libraryView.selectedCollectionId, this.libraryView.selectedPackageId)[0];
         if (!persisted) throw new Error("Cached song collection is unavailable");
@@ -3764,7 +3765,7 @@ export class AeroGame extends HTMLElement {
         } finally { if (!options.hostedOwner || this.hostedVr === options.hostedOwner) this.xrLoadingLabel = null; }
       }
       if (!active() || !this.isCurrent(generation, graph)) return;
-      await wait(this.startWhenPlayable("play", { input: "xr", onProgress: options.onProgress, ...(signal ? { signal } : {}) }, generation, graph, target, active));
+      await wait(this.startWhenPlayable("play", { input: "xr", beforeStart: options.beforeStart, onProgress: options.onProgress, ...(signal ? { signal } : {}) }, generation, graph, target, active));
       if (active() && this.isCurrent(generation, graph) && this.sessionStartRequested && this.activeSessionAction === "start") {
         if (options.hostedOwner) options.hostedOwner.preparing = false;
         this.setMenuOpen(false, { freshSession: true });
@@ -3817,7 +3818,7 @@ export class AeroGame extends HTMLElement {
    * Hosted start (flat and VR): start the session only once the selection is settled and playable, and
    * start again when the selection moved under a start that had not committed yet (a library selection
    * cancels a pending start; the content it replaces fails "Download Music first."). Bounded.
-   * @param {"play"|"visual_test"} purpose @param {{input?:"camera"|"xr",signal?:AbortSignal,onProgress?:(progress:object)=>void}} options @param {number} generation @param {AeroGame["graph"]} graph
+   * @param {"play"|"visual_test"} purpose @param {{input?:"camera"|"xr",signal?:AbortSignal,onProgress?:(progress:object)=>void,beforeStart?:()=>Promise<void>}} options @param {number} generation @param {AeroGame["graph"]} graph
    * @param {{collectionId:string,packageId?:string}|null} target @param {() => boolean} active
    */
   async startWhenPlayable(purpose, options, generation, graph, target, active) {
@@ -3829,6 +3830,12 @@ export class AeroGame extends HTMLElement {
       await this.settlePlayableSelection(generation, graph, target, deadline, active, options.signal);
       options.signal?.throwIfAborted();
       if (!this.isCurrent(generation, graph) || !active()) return;
+      // Current audio has been selected. Lookahead can now own the next token safely.
+      if (attempt === 1 && options.beforeStart) {
+        await options.beforeStart();
+        options.signal?.throwIfAborted();
+        if (!this.isCurrent(generation, graph) || !active()) return;
+      }
       const moved = () => attempt < 3 && performance.now() < deadline && this.isCurrent(generation, graph) && active() && (Boolean(this.pendingLibrarySelection) || !this.downloadedPlayable());
       try { options.onProgress?.({ phase: "session-start" }); options.signal?.throwIfAborted(); await this.startSession(purpose, { ...options, requireDownloaded: true }); }
       catch (error) { if (error instanceof Error && error.message === "Download Music first." && moved()) continue; throw error; }
@@ -3850,7 +3857,7 @@ export class AeroGame extends HTMLElement {
    * recalibrate from the pause panel).
    * @param {{app:any,camera:any,parent?:any,theme?:{id:string}}} host Shared menu theme identifies the actual world for native signs.
    * @param {Parameters<AeroGame["playInVr"]>[0]} [selection]
-   * @param {{signal?:AbortSignal,awaitReady?:boolean,onProgress?:(progress:object)=>void}} [options] By default resolves at Start commit; awaitReady waits native countdown/playing under the caller's whole-preparation deadline. Abort parks only this owner, never the host XR session.
+   * @param {{signal?:AbortSignal,awaitReady?:boolean,beforeStart?:()=>Promise<void>,onProgress?:(progress:object)=>void}} [options] By default resolves at Start commit; awaitReady waits native countdown/playing under the caller's whole-preparation deadline. Abort parks only this owner, never the host XR session.
    */
   async playInHostedVr(host, selection = {}, options = {}) {
     const signal = options.signal ? AbortSignal.any([options.signal, this.activeAbort.signal]) : this.activeAbort.signal;
@@ -3868,7 +3875,7 @@ export class AeroGame extends HTMLElement {
     this.hostedVr = owner; this.hostedAttachSessionGeneration = this.sessionGeneration;
     let readinessOwner = null;
     try {
-      await abortablePreparation(this.playInVr(selection, { signal, hostedOwner: owner, onProgress: options.onProgress }), signal);
+      await abortablePreparation(this.playInVr(selection, { signal, hostedOwner: owner, beforeStart: options.beforeStart, onProgress: options.onProgress }), signal);
       signal.throwIfAborted();
       if (options.awaitReady === true) {
         readinessOwner = { sessionGeneration: this.sessionGeneration, actionGeneration: this.sessionActionGeneration };
@@ -3899,7 +3906,7 @@ export class AeroGame extends HTMLElement {
    * { reason, summary, hosted: "flat" } fires; the host camera's pose comes back.
    * @param {{app:any,camera:any,parent?:any,theme?:{id:string}}} host Shared menu theme identifies the actual world for native signs.
    * @param {Parameters<AeroGame["playInVr"]>[0]} [selection]
-   * @param {{purpose?:"play"|"visual_test",signal?:AbortSignal,awaitReady?:boolean,onProgress?:(progress:object)=>void}} [options] By default resolves at Start commit; awaitReady waits native countdown/playing under the caller's whole-preparation deadline.
+   * @param {{purpose?:"play"|"visual_test",signal?:AbortSignal,awaitReady?:boolean,beforeStart?:()=>Promise<void>,onProgress?:(progress:object)=>void}} [options] By default resolves at Start commit; awaitReady waits native countdown/playing under the caller's whole-preparation deadline.
    */
   async playInHosted(host, selection = {}, options = {}) {
     const signal = options.signal ? AbortSignal.any([options.signal, this.activeAbort.signal]) : this.activeAbort.signal;
@@ -3939,7 +3946,7 @@ export class AeroGame extends HTMLElement {
       if (target) await abortablePreparation(this.requestLibrarySelection(target.collectionId, target.packageId), signal);
       signal.throwIfAborted();
       if (!active() || !this.isCurrent(generation, graph)) return;
-      await abortablePreparation(this.startWhenPlayable(purpose, { signal, onProgress: options.onProgress }, generation, graph, target, active), signal);
+      await abortablePreparation(this.startWhenPlayable(purpose, { signal, beforeStart: options.beforeStart, onProgress: options.onProgress }, generation, graph, target, active), signal);
       signal.throwIfAborted();
       if (!active() || !this.isCurrent(generation, graph)) return;
       if (this.sessionStartRequested) { owner.preparing = false; this.setMenuOpen(false, { freshSession: true }); }
