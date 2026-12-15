@@ -15,7 +15,7 @@ const approved = {
   "@aerobeat/web-api": "3789129", "@aerobeat/web-audio": "6b1c170", "@aerobeat/web-content": "c36e4d7",
   "@aerobeat/web-content-authoring": "a937b99", "@aerobeat/web-contracts": "5b6e536", "@aerobeat/web-cv": "c76057d",
   "@aerobeat/web-gameplay": "44bcfcd", "@aerobeat/web-hash": "60de87b", "@aerobeat/web-input": "862f506",
-  "@aerobeat/web-renderer": "322e78b", "@aerobeat/web-style": "c6f11dc", "@aerobeat/web-ui": "f886cca",
+  "@aerobeat/web-renderer": "322e78b", "@aerobeat/web-style": "c6f11dc", "@aerobeat/web-ui": "6db6e8d",
   "@aerobeat/web-vendor-beatsaver": "86f9883", "@aerobeat/web-vendor-cognito": "5730d85",
   "@aerobeat/web-vendor-mediapipe": "8514747", "@aerobeat/web-video": "eb48431"
 };
