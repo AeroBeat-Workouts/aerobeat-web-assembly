@@ -816,15 +816,22 @@ test('server-origin policy does not swallow invalid or missing persisted content
   await assert.rejects(f.warm(), /package hash mismatch/);
 });
 
-test('Mix 360 Auto binds the late earned sibling without enabling live chart swaps', async () => {
-  const f = familyConsumer();
+for (const [mode, direction, ratingKey] of [['mixed', 'full-circle', 'flow-vr'], ['boxing', null, 'boxing-vr']]) test(`${mode} Auto binds the late earned sibling without enabling live chart swaps`, async () => {
+  const { boxingGameplayRulesetIds, isBoxingColliderRulesetId, preferredBoxingColliderVariant } = await import('../src/gameplay-mode-selection.js');
+  const f = familyConsumer(null, null, 'aerobeat-api-beatsaver', { boxingGameplayRulesetIds, isBoxingColliderRulesetId, preferredBoxingColliderVariant });
+  if (mode === 'boxing') {
+    f.game.lastGameplayRulesetId = 'boxing_collider_v1';
+    const snapshot = f.graph.content.getSnapshot();
+    snapshot.selectedVariant = { variantId: 'boxing', mode, rulesetId: 'boxing_collider_v1', recipeId: null };
+    snapshot.variants.push(snapshot.selectedVariant);
+  }
   await f.warm();
   const first = f.entries[0];
-  f.game.authoredTransitionSelection = Object.freeze({ packageId: first.packageId, mode: 'mixed', direction: 'full-circle' });
-  await f.game.selectLibraryPackage({ collectionId: 'next', ...first }, 1, f.owner);
+  f.game.authoredTransitionSelection = Object.freeze({ packageId: first.packageId, mode, direction });
+  await f.game.selectLibraryPackage({ collectionId: 'next', ...first }, 1, f.owner, true);
   const now = Date.now();
   const store = f.game.athleteRatingStore;
-  store.save({ ...emptyAthleteRatingState(), ratings: { 'flow-vr': { R: 2.99, sigma: 0.6, sections: 10 } }, mostRecentKey: 'flow-vr', sessionStartedAtMs: now - 600000, lastPlayedAtMs: now, songsThisSession: 2 });
+  store.save({ ...emptyAthleteRatingState(), ratings: { [ratingKey]: { R: 2.99, sigma: 0.6, sections: 10 } }, mostRecentKey: ratingKey, sessionStartedAtMs: now - 600000, lastPlayedAtMs: now, songsThisSession: 2 });
   const plan = await f.game.prepareAdaptiveSong(f.owner, 'xr', effectiveAthleteDifficulty('auto'));
   assert.equal(plan.start.difficultyId, 'Easy');
   const judgements = Array.from({ length: 128 }, (_, i) => ({ beatCenterTimestampMs: i * 1000, tier: 'great' }));
@@ -840,12 +847,12 @@ test('Mix 360 Auto binds the late earned sibling without enabling live chart swa
   assert.equal(finished.summary.avgStars, 2);
   assert.equal(finished.sections.length, 8);
   assert.ok(finished.sections.every(section => section.stars === 2));
-  assert.equal(result.ratingKey, 'flow-vr');
+  assert.equal(result.ratingKey, ratingKey);
   assert.ok(result.rating.after > result.rating.before);
   await f.game.prepareAdaptiveSong(f.owner, 'xr', effectiveAthleteDifficulty('auto'));
   const selected = f.graph.content.getSnapshot().packageId;
   assert.notEqual(selected, first.packageId);
-  assert.deepEqual({ ...f.game.authoredTransitionSelection }, { packageId: selected, mode: 'mixed', direction: 'full-circle' });
+  assert.deepEqual({ ...f.game.authoredTransitionSelection }, { packageId: selected, mode, direction });
   assert.equal(f.game.adaptivePrepared.packageBound, true);
   assert.ok(!f.events.includes('siblings'));
 });

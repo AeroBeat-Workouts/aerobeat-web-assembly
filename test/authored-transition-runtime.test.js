@@ -581,6 +581,30 @@ test('native authored heading admission accepts adjacent 10/11/12/1/2 routes, ke
   content.destroy();
 });
 
+test('Boxing Off binds stance only to native Boxing without a heading or mode cut', async t => {
+  const data = await fixture(), bundle = structuredClone(data.bundle);
+  const annotations = bundle.musicalVariants;
+  annotations.plans = [{ variant: 'mixed', initialState: { mode: 'boxing' }, transitions: [] }];
+  const [exported] = await exportConvertedPackages({ bundle, song: data.audio });
+  const content = await load(exported.bytes, data.packageId);
+  t.after(() => content.destroy());
+  const selection = normalizeAuthoredTransitionSelection({ packageId: data.packageId, mode: 'boxing', direction: null });
+  await assert.rejects(prepareAuthoredTransitionContent(content, { selection }), /native Boxing/);
+  for (const xr of [false, true]) {
+    const variant = content.getSnapshot().variants.find(v => v.rulesetId === (xr ? 'boxing_collider_vr_v1' : 'boxing_collider_v1'));
+    await content.selectVariant(variant.variantId, { modifierIds: [] });
+    const { timeline, modePlan, headingPlan, initial } = await prepareAuthoredTransitionContent(content, { selection, xr });
+    assert.equal(initial.selectedVariant.variantId, variant.variantId);
+    assert.equal(modePlan, null); assert.equal(headingPlan, null);
+    const [action] = annotations.stanceActions;
+    assert.equal(authoredTransitionStateAt(timeline, action.startTimeMs - 1).cue, null);
+    assert.equal(authoredTransitionStateAt(timeline, action.startTimeMs).cue.kind, 'stance');
+    const after = authoredTransitionStateAt(timeline, action.endTimeMs);
+    assert.equal(after.mode, 'boxing'); assert.equal(after.headingDegrees, 0);
+    assert.equal(after.cue, null); assert.equal(after.targetStance, 'right_front');
+  }
+});
+
 test('independent selections retain real native base stream, modifiers and forward-only Mixed on webcam', async t => {
   const data = await fixture();
   for (const rulesetId of ['flow_colliders_v1', 'boxing_collider_v1', 'boxing_collider_vr_v1']) {

@@ -2,7 +2,7 @@
 
 /** @typedef {{mode: 'flow'|'boxing'|'mixed', lane: 'off'|'90'|'360', knees?: boolean}} PreviewChoices */
 /** @typedef {Readonly<{musicalVariants: Readonly<{profile: 'selected-v1', mode: PreviewChoices['mode'], lane: PreviewChoices['lane'], knees: boolean}>}>} RunRecipe */
-/** @typedef {Readonly<{packageId: string, mode: null|'mixed', direction: null|'lane-turns'|'full-circle'}>} AuthoredSelection */
+/** @typedef {Readonly<{packageId: string, mode: null|'mixed'|'boxing', direction: null|'lane-turns'|'full-circle'}>} AuthoredSelection */
 /** @typedef {{packageId?: string}|null|undefined} PreparedSelection */
 /** @typedef {{setAuthoredTransitionSelection?: (selection: AuthoredSelection|null) => Promise<AuthoredSelection|null>}} AuthoredGame */
 
@@ -24,14 +24,14 @@ function variants(recipe) {
 }
 
 /** Knee content is a genuine selected package feature, not just a native toggle.
- * Only ordinary Flow/Boxing + lanes Off + knees Off may omit the API selector.
+ * Only Flow + lanes Off + knees Off omits the selector. Boxing needs authored stances.
  * Service sign-in and paid admission remain authoritative; never drop a requested
  * knee profile to make an ordinary package appear playable.
  * @param {RunRecipe} recipe @returns {RunRecipe|undefined}
  */
 export function selectedApiRecipe(recipe) {
   const value = variants(recipe);
-  return value.mode === 'mixed' || value.lane !== 'off' || value.knees ? recipe : undefined;
+  return value.mode !== 'flow' || value.lane !== 'off' || value.knees ? recipe : undefined;
 }
 
 /** Map the same run recipe to its genuine prepared package, never a provider id.
@@ -41,10 +41,11 @@ export function selectedApiRecipe(recipe) {
 export function authoredSelectionForRun(recipe, prepared) {
   const value = variants(recipe);
   // Knee-only packages use canonical composition, never a fake heading carrier.
-  if (value.mode !== 'mixed' && value.lane === 'off') return null;
+  const stanceOnly = value.mode === 'boxing' && value.lane === 'off' && !value.knees;
+  if (!stanceOnly && value.mode !== 'mixed' && value.lane === 'off') return null;
   const packageId = prepared?.packageId;
   if (typeof packageId !== 'string' || !packageId.trim() || packageId.length > 512) throw new Error('Selected workout requires a prepared packageId');
-  return Object.freeze({ packageId, mode: value.mode === 'mixed' ? 'mixed' : null,
+  return Object.freeze({ packageId, mode: stanceOnly ? 'boxing' : value.mode === 'mixed' ? 'mixed' : null,
     direction: value.lane === '90' ? 'lane-turns' : value.lane === '360' ? 'full-circle' : null });
 }
 

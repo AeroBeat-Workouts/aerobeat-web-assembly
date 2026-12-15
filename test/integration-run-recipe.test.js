@@ -31,10 +31,10 @@ test('recipe copies only independent Preview axes and deeply freezes selected-v1
 
 for (const mode of ['flow', 'boxing', 'mixed']) for (const lane of ['off', '90', '360']) for (const knees of [true, false]) {
   test(`independent ${mode}/${lane}/knees=${knees}: API boundary and exact native contract`, async () => {
-    const recipe = recipeFor(mode, lane, knees), baseline = mode !== 'mixed' && lane === 'off';
+    const recipe = recipeFor(mode, lane, knees), baseline = lane === 'off' && (mode === 'flow' || (mode === 'boxing' && knees));
     assert.equal(recipe.musicalVariants.knees, knees);
     assert.equal(selectedApiRecipe(recipe), baseline && !knees ? undefined : recipe, 'requested knees retains the exact selector even without authored transitions');
-    const expected = baseline ? null : { packageId: prepared.packageId, mode: mode === 'mixed' ? 'mixed' : null,
+    const expected = baseline ? null : { packageId: prepared.packageId, mode: mode === 'mixed' || lane === 'off' ? mode : null,
       direction: lane === '90' ? 'lane-turns' : lane === '360' ? 'full-circle' : null };
     const selection = authoredSelectionForRun(recipe, prepared);
     assert.deepEqual(selection, expected);
@@ -79,7 +79,7 @@ test('baseline guest explicitly clears stale selector without prepared package o
   assert.equal(selectedApiRecipe(recipeFor('flow', 'off', true)).musicalVariants.knees, true, 'default-On must actually request canonical knee content');
   assert.equal(await applyRunAuthoredSelection(game, recipeFor('flow', 'off'), null), null);
   assert.equal(stale, null);
-  assert.equal(await applyRunAuthoredSelection(game, recipeFor('boxing', 'off', false), undefined), null);
+  await assert.rejects(applyRunAuthoredSelection(game, recipeFor('boxing', 'off', false), undefined), /prepared packageId/);
 });
 
 test('selected workout requires genuine prepared package identity, never mapId, collectionId or fake fallback', async () => {

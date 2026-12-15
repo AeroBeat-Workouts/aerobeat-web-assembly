@@ -11,7 +11,7 @@ export function normalizeAuthoredTransitionSelection(value) {
   if (Reflect.ownKeys(fields).length !== 3 || !["packageId", "mode", "direction"].every(key => fields[key]?.enumerable && "value" in fields[key])) throw new TypeError("Authored transition selection requires packageId, mode and direction");
   const packageId = fields.packageId.value;
   const mode = fields.mode.value, direction = fields.direction.value;
-  if (typeof packageId !== "string" || !packageId || packageId.length > 512 || ![null, "mixed"].includes(mode) || ![null, "ninety", "full-circle", "lane-turns"].includes(direction) || (mode === null && direction === null)) throw new TypeError("Expected one package's selected authored mode and/or direction plans");
+  if (typeof packageId !== "string" || !packageId || packageId.length > 512 || ![null, "mixed", "boxing"].includes(mode) || (mode === "boxing" && direction !== null) || ![null, "ninety", "full-circle", "lane-turns"].includes(direction) || (mode === null && direction === null)) throw new TypeError("Expected one package's selected authored mode and/or direction plans");
   return Object.freeze({ packageId, mode, direction });
 }
 
@@ -25,19 +25,27 @@ export async function prepareAuthoredTransitionContent(content, options) {
   assertAuthoredTransitionInput(options.selection, options.xr === true);
   if (typeof content.getMusicalVariants !== "function") throw new Error("Content runtime does not support authored transition annotations");
   const annotations = content.getMusicalVariants();
-  if (!annotations) throw new Error("The selected package has no loaded musical annotations");
+  const stanceOnly = options.selection.mode === "boxing";
+  if (!annotations && !stanceOnly) throw new Error("The selected package has no loaded musical annotations");
+  // Previously generated Boxing Off packages have no annotations. Never invent cues.
+  if (stanceOnly && annotations) {
+    const [plan] = annotations.plans;
+    if (annotations.plans.length !== 1 || plan.variant !== "mixed" || plan.initialState.mode !== "boxing" || plan.transitions.length) throw new Error("Boxing Off requires a constant Boxing plan");
+  }
   // Both current lane choices receive the closed V4 lane-turns packet. The
   // existing 360 selection name remains compatible with genuinely stored V3.
   const direction = options.selection.direction === "full-circle" && annotations.schemaVersion === 4 ? "lane-turns" : options.selection.direction;
-  const modePlan = options.selection.mode === null ? null : annotations.plans.find(plan => plan.variant === options.selection.mode);
+  const mode = stanceOnly ? null : options.selection.mode;
+  const modePlan = mode === null ? null : annotations.plans.find(plan => plan.variant === mode);
   const headingPlan = direction === null ? null : annotations.plans.find(plan => plan.variant === direction);
-  if (options.selection.mode !== null && !modePlan || options.selection.direction !== null && !headingPlan) throw new Error("The selected package is missing a selected authored plan");
+  if (mode !== null && !modePlan || options.selection.direction !== null && !headingPlan) throw new Error("The selected package is missing a selected authored plan");
   const flow = modePlan ? exactGameplayVariant(original.variants, gameplayRulesetIds.flow, null) : null;
   const boxing = modePlan ? preferredBoxingColliderVariant(original.variants, false, options.xr === true) : null;
   if (modePlan && (!flow || !boxing)) throw new Error("Authored Mixed requires native Flow and Boxing charts");
   const selected = original.selectedVariant;
   if (!modePlan && (!selected || ![gameplayRulesetIds.flow, gameplayRulesetIds.boxingCollider, gameplayRulesetIds.boxingColliderVr].includes(selected.rulesetId))) throw new Error("Authored heading requires the selected native Flow or Boxing chart");
-  const timeline = createAuthoredTransitionTimeline(annotations, { mode: options.selection.mode, direction, initialMode: selected?.mode });
+  if (stanceOnly && selected.mode !== "boxing") throw new Error("Boxing Off requires native Boxing");
+  const timeline = createAuthoredTransitionTimeline(annotations, { mode, direction, initialMode: selected?.mode });
   const requested = original.selectedVariant?.provenance?.requestedModifierIds ?? original.selectedVariant?.modifierIds ?? [];
   const choices = options.workoutModifiers ?? defaultWorkoutModifiers;
   const streams = {}, renderStreams = {}, kneeStreams = {};
