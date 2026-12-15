@@ -81,14 +81,12 @@ publish() { # <local dir> <prefix e.g. review/latest-game> <entry html>
 }
 
 deploy() { # game|mock
-  local kind=$1 ui game mock key prev out entry prefix label now
+  local kind=$1 ui game mock key prev out entry prefix now
   ui=$(gh_head aerobeat-web-ui main); now=$(date +%s)
   if [ "$kind" = game ]; then
     game=$(gh_head aerobeat-web-assembly menu-integration); key="$game $ui"; entry=integration.html; prefix=review/latest-game
-    label="latest, untested — game $(short "$game") · UI $(short "$ui") · built $(TZ=America/New_York date -d @$now '+%b %-d, %-I:%M %p ET')"
   else
     mock=$(gh_head aerobeat-web-assembly menu-layouts); key="$mock $ui"; entry=index.html; prefix=review/latest-ui
-    label="latest, untested — mock $(short "$mock") · UI $(short "$ui") · built $(TZ=America/New_York date -d @$now '+%b %-d, %-I:%M %p ET')"
   fi
   [ -n "${ui}" ] && [ -n "${key%% *}" ] || { log "$kind: could not read heads"; return 1; }
   prev=$(cat "$STATE/$kind.deployed" 2>/dev/null || true)
@@ -111,9 +109,9 @@ i = s.find('<head>') + len('<head>'); s = s[:i] + home + '\n<script src="./loade
 open(p, 'w', encoding='utf-8').write(s)
 PY
   local toggle="<a href=\"?vr=emulate\" style=\"pointer-events:auto;color:#FFD978;margin-left:8px\">2D VR emulator</a>"
-  banner "$out/$entry" "$label $toggle"
+  banner "$out/$entry" "$toggle"
   printf '{"kind":"%s","source":"%s","ui":"%s","builtAt":"%s"}\n' "$kind" "${key%% *}" "$ui" "$(date -u -d @$now +%FT%TZ)" > "$out/latest.json"
-  # Placeholder test status so the label's fetch never 404/403s (that would show up as a page error in e2e).
+  # Preserve machine-readable test status independently of the athlete-facing page.
   if [ "$key" = "$(cat "$STATE/$kind.tested" 2>/dev/null)" ] && curl -fsS "$SITE/$prefix/status.json" -o "$out/status.json" && grep -q '"pass"' "$out/status.json"; then :
   else printf '{"source":"%s","ui":"%s","pending":true}\n' "${key%% *}" "$ui" > "$out/status.json"; fi
   publish "$out" "$prefix" "$entry"
