@@ -1495,9 +1495,24 @@ test("actual API preparation uses the native memory family port without persiste
 });
 
 // Actual Root methods + public SDK; only audio hardware and worker/storage are boundaries.
-async function memoryConsumer(t, schemaVersion = null, difficulties = ['Easy', 'Normal', 'Hard', 'Expert', 'ExpertPlus']) {
+function previewConsumer(t, schemaVersion = null) {
+  return memoryConsumer(t, schemaVersion, undefined, { compactBoxing: true });
+}
+
+async function memoryConsumer(t, schemaVersion = null, difficulties = ['Easy', 'Normal', 'Hard', 'Expert', 'ExpertPlus'], { compactBoxing = false } = {}) {
   const { bundle, audio: song } = await serverFinalFixture('memory-Expert');
   const original = bundle.packages[0];
+  // Timed Preview tests need every chart and difficulty, not a full song of Boxing beats.
+  if (compactBoxing) {
+    const boxing = original.package.charts.filter(chart => chart.prototype);
+    for (const [index, chart] of boxing.entries()) {
+      chart.beats = chart.beats.slice(0, 16);
+      const { sourceHash, rulesetId } = chart.prototype;
+      const contentHash = await prefixedSha256(canonicalJson({ beats: chart.beats, sourceHash, rulesetId }));
+      chart.prototype.contentHash = contentHash;
+      original.package.conversionTrace.boxing[index].contentHash = contentHash;
+    }
+  }
   bundle.packages = await Promise.all(difficulties.map(async difficulty => {
     const row = structuredClone(original); row.difficulty = difficulty;
     row.packageId = row.package.packageId = `memory-${difficulty}`;
@@ -1832,7 +1847,7 @@ async function controlledMemoryAudio(t, f, decodeGate = null) {
 }
 
 test('Preview encoded native family uses original response text and joins one renderer warmup before publication', { timeout: 3000 }, async t => {
-  const f = await memoryConsumer(t, 3);
+  const f = await previewConsumer(t, 3);
   const audio = await controlledMemoryAudio(t, f), controller = new AbortController();
   t.after(() => controller.abort());
   const jsonText = ` \n${JSON.stringify(f.originalBundle)}\n `;
@@ -1867,7 +1882,7 @@ test('Preview encoded native family uses original response text and joins one re
 });
 
 for (const outcome of ['false', 'abort']) test(`Preview program warmup ${outcome} refuses publication and releases prepared family`, { timeout: 3000 }, async t => {
-  const f = await memoryConsumer(t), controller = new AbortController(), warm = deferred(), entered = deferred();
+  const f = await previewConsumer(t), controller = new AbortController(), warm = deferred(), entered = deferred();
   t.after(() => controller.abort());
   const previous = f.game.memorySongFamilies.get(f.selection.collectionId), released = f.releases.length;
   f.graph.renderer = { prepareGameplayPrograms() { entered.resolve(); return warm.promise; } };
@@ -1906,7 +1921,7 @@ test('Mixed lookahead cannot displace native audio or publish a family before pr
 });
 
 test('Preview native decode overlaps pending full normal family; Workout joins inflight preparation and consumes once', { timeout: 3000 }, async t => {
-  const f = await memoryConsumer(t), decodeGate = deferred(), fullFamily = deferred(), entered = deferred();
+  const f = await previewConsumer(t), decodeGate = deferred(), fullFamily = deferred(), entered = deferred();
   const a = await controlledMemoryAudio(t, f, decodeGate), prepare = f.graph.content.preparePackageFamily;
   t.after(() => { decodeGate.resolve(); fullFamily.resolve(); });
   let validated = false;
@@ -1952,7 +1967,7 @@ test('Preview native decode overlaps pending full normal family; Workout joins i
 });
 
 test('Preview native invalid audio refuses malformed/missing/wrong manifest SHA, corrupt bytes and bad identity before decode', { timeout: 5000 }, async t => {
-  const f = await memoryConsumer(t), a = await controlledMemoryAudio(t, f);
+  const f = await previewConsumer(t), a = await controlledMemoryAudio(t, f);
   const defects = {
     'missing manifest SHA': bundle => { delete bundle.audioManifest.verify.sha256; },
     'malformed manifest SHA': bundle => { bundle.audioManifest.verify.sha256 = 'not-a-sha'; },
@@ -1976,7 +1991,7 @@ test('Preview native invalid audio refuses malformed/missing/wrong manifest SHA,
 });
 
 test('Preview native valid audio may decode while invalid chart/family is pending but never activates or publishes', { timeout: 3000 }, async t => {
-  const f = await memoryConsumer(t), a = await controlledMemoryAudio(t, f), gate = deferred(), entered = deferred();
+  const f = await previewConsumer(t), a = await controlledMemoryAudio(t, f), gate = deferred(), entered = deferred();
   t.after(() => gate.resolve());
   const prepare = f.graph.content.preparePackageFamily;
   f.graph.content.preparePackageFamily = async (...args) => { entered.resolve(); await gate.promise; return prepare(...args); };
@@ -1993,7 +2008,7 @@ test('Preview native valid audio may decode while invalid chart/family is pendin
 });
 
 for (const invalidation of ['cancel', 'stale', 'newer-owner']) test(`Preview native full-family pending ${invalidation} releases opaque handle without clearing a newer slot`, { timeout: invalidation === 'newer-owner' ? 15000 : 3000 }, async t => {
-  const f = await memoryConsumer(t), a = await controlledMemoryAudio(t, f), controller = new AbortController(), gate = deferred(), entered = deferred();
+  const f = await previewConsumer(t), a = await controlledMemoryAudio(t, f), controller = new AbortController(), gate = deferred(), entered = deferred();
   t.after(() => gate.resolve());
   const prepare = f.graph.content.preparePackageFamily; let oldHandle, calls = 0;
   f.graph.content.preparePackageFamily = async (...args) => {
