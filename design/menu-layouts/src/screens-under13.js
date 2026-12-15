@@ -106,7 +106,7 @@ export function becomeParent(children = Math.max(1, u13State.linked.length)) {
   u13State.linked = children > 1 ? [CHILD.id, SIBLING.id] : [CHILD.id];
   state.chrome?.rebuild();
 }
-const playAsGuest = nav => { state.account = 'guest'; state.chrome?.rebuild(); state.input && state.calibrated ? nav.go('home-v2', { panel: 'home' }) : nav.go('setup', {}); };
+const playAsGuest = nav => { state.account = 'guest'; state.chrome?.rebuild(); state.inputReady ? nav.go('home-v2', { panel: 'home' }) : nav.go('setup', {}); };
 // Every body below is a kit presenter (@aerobeat/web-ui/screens) mounted through shared-screen.js. This host supplies
 // the copy, the review-local consent facts and capabilities, and keeps routing, the onboarding shell (tracker,
 // Back/Next), text entry, Kai Family Connect and every outcome. Local changes publish a new model (screen.update);

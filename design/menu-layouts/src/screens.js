@@ -44,7 +44,7 @@ export function heading(kit, x, y, text, sub, maxW = 1100) {
 // after calibration from the main menu. Calibration is one-time (Derrick 16:53): a returning
 // player starts at Home (main.js) and only reaches this choice again from Settings.
 // The body is the kit's shared Setup presenter (@aerobeat/web-ui/screens createSetupScreen, view 'input'); this host
-// supplies the Webcam/VR choices and selection, and owns the step tracker, Next and the body-tracking load.
+// supplies the Webcam/VR/Mouse choices and selection, and owns the step tracker, Next and the body-tracking load.
 function setup(ctx) {
   const { nav, params, state: st } = ctx;
   const previousInput = st.input;
@@ -52,7 +52,7 @@ function setup(ctx) {
   const choice = (id, label, detail) => ({ id, kind: id, label, detail, selected: st.input === id, available: true, disabled: false });
   const model = () => ({ view: 'input', title: known ? `Welcome Back, ${st.handle.split('#')[0]}` : 'Welcome To AeroBeat',
     subtitle: 'How are you working out today?', busy: false, disabled: false, account: null,
-    choices: [choice('webcam', 'Webcam', 'Play with your camera'), choice('vr', 'VR', 'Play in your headset')] });
+    choices: [choice('webcam', 'Webcam', 'Play with your camera'), choice('vr', 'VR', 'Play in your headset'), choice('mouse', 'Mouse', null)] });
   // Choosing Webcam starts the body-tracking load at once (Derrick Dec 9 11:13); VR never loads it.
   const screen = mountScreen(ctx, createSetupScreen, { model: model(), actions: { selectInput(id) {
     if (nav.current !== 'setup' || nav.params !== params) return;
@@ -62,8 +62,13 @@ function setup(ctx) {
   const ob = buildOnboardingNav(ctx, { step: 'camera', canNext: Boolean(st.input),
     // Back exists only when re-choosing input after calibration (Settings > Input).
     // Selecting is only a draft until Next; cancel must retain the active mode and its calibration.
-    onBack: st.input && st.calibrated ? () => { st.input = previousInput; nav.back(); } : null,
+    onBack: st.inputReady ? () => { st.input = previousInput; nav.back(); } : null,
     onNext: () => {
+      if (st.input === 'mouse') {
+        st.input = previousInput;
+        nav.go('setup-mouse');
+        return;
+      }
       if (!['webcam', 'vr'].includes(st.input)) return;
       try { localStorage.setItem(INPUT_MODE_KEY, st.input); } catch { /* Browser-local preference unavailable. */ }
       // A different input starts with a fresh page/session, never an in-place XR swap.
@@ -245,7 +250,23 @@ export function previewImg(themeId, onload) {
 // ---------------------------------------------------------------------------------------------
 // 4-5. Gameplay, pause, results (gameplay.js owns the stand-in highway and the panels)
 // ---------------------------------------------------------------------------------------------
+function setupMouse(ctx) {
+  const { nav, state: st } = ctx;
+  const screen = mountScreen(ctx, createSetupScreen, {
+    model: { view: 'mouse', title: 'Mouse', subtitle: null, busy: false, disabled: false }, actions: {},
+  });
+  const ob = buildOnboardingNav(ctx, { step: 'mouse', canNext: true, onBack: () => nav.back(), onNext: () => {
+    if (nav.current !== 'setup-mouse') return;
+    try { localStorage.setItem(INPUT_MODE_KEY, 'mouse'); } catch { /* Session only. */ }
+    st.input = 'mouse'; st.calibrated = false;
+    resetTracking();
+    nav.home();
+  } });
+  return [...screen.parts, ...ob.parts];
+}
+
 export const screens = {
+  'setup-mouse': { build: setupMouse, strip: false, onboarding: true, back: () => ['setup', {}] },
   setup: { build: setup, strip: false, onboarding: true },
   'setup-webcam': { build: setupWebcam, strip: false, onboarding: firstRunOnly, back: (p) => [p.from ?? 'setup', p.fromParams ?? {}] },
   'setup-vr': { ...setupVrScreen, back: () => ['setup', {}] },

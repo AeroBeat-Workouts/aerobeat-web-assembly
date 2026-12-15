@@ -262,7 +262,7 @@ function options(ctx) {
   if (!(signup ? mayChoose(params) : signedIn()) || !band || band === 'under13') {
     restrictMultiplayer();
     const action = () => {
-      if (band === 'under13') { state.account = 'guest'; state.chrome?.rebuild(); state.input && state.calibrated ? nav.go('home-v2', { panel: 'home' }) : nav.go('setup'); }
+      if (band === 'under13') { state.account = 'guest'; state.chrome?.rebuild(); state.inputReady ? nav.go('home-v2', { panel: 'home' }) : nav.go('setup'); }
       else nav.go('age', { ...params, edit: !signup });
     };
     const subtitle = band === 'under13' ? 'AeroBeat accounts are for ages 13 and over.' : 'Complete your birthday before choosing multiplayer options.';

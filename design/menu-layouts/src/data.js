@@ -1,5 +1,6 @@
 // Fake data for the menu layouts mockup. Generic names and procedural covers only (no real bands,
 // games or songs), so screenshots can be shared. Nothing here calls an API.
+import { inputReady } from './input-policy.js';
 import { makeCanvas } from '@aerobeat/web-ui/menu-kit';
 
 // Browser-local selected input survives the required refresh when switching modes.
@@ -126,7 +127,8 @@ export const REQUESTS = [{ handle: 'mika#2204' }, { handle: 'tess_o#8150' }];
 
 /** Mockup state: who is playing, how, and what they have chosen. Persisted per page load only. */
 export const state = {
-  input: null,           // 'webcam' | 'vr' (set on setup)
+  input: null,           // 'webcam' | 'vr' | 'mouse' (set on setup)
+  get inputReady() { return inputReady(this); },
   calibrated: false,     // one-time: set on first-run calibration (or Settings > Recalibrate); with input, launch opens Home
   account: 'guest',      // 'guest' | 'free' | 'premium'
   handle: 'sam_e#4821', score: 54, streak: 6, weekMinutes: 112,

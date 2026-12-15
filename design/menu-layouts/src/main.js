@@ -12,6 +12,8 @@ import { createWristConfirm, mountScrollInput } from '@aerobeat/web-ui/menu-kit'
 import theme from '@aerobeat/theme-aqua';
 import { loadBrandFonts } from '@aerobeat/web-ui/brand';
 import { NARROW, createKit, createTextEntry, getScrollRegions, isNarrow, palette, setPalette, TOKEN_SETS, T as kitT, rr as kitRr } from '@aerobeat/web-ui/menu-kit';
+import { mouseRoute } from './input-policy.js';
+import { MOUSE_WORKOUT_NOTICE } from '@aerobeat/web-ui/screens';
 import { state, INPUT_MODE_KEY } from './data.js';
 import { screens, playlistById } from './screens.js';
 import { gameplay } from './gameplay.js';
@@ -156,6 +158,13 @@ const nav = {
   get gameplayOverlay() { return Boolean(gameplayModal); },
   /** Goes to a screen: what is shown sinks into the sea, the new screen bubbles up. */
   go(id, params = {}) {
+    id = mouseRoute(state.input, id);
+    if (id === 'mouse-notice') {
+      if (!nav.current) return nav.home();
+      if (gameplayModal) return false;
+      return nav.go('confirm', { mouseNotice: true, title: 'Mouse', body: MOUSE_WORKOUT_NOTICE,
+        yes: 'OK', onYes: () => nav.back() });
+    }
     if (!registered(id)) { id = returningPlayer() ? 'home-v2' : 'setup'; params = {}; }
     if (!params || typeof params !== 'object' || Array.isArray(params)) params = {};
     // An existing immersive session needs calibration, not another Enter VR screen.
@@ -186,7 +195,8 @@ const nav = {
         return true;
       }
     }
-    const overlay = id === 'confirm' && params.retainGameplayView === true && ['pause', 'between'].includes(nav.current);
+    const overlay = id === 'confirm' && (params.mouseNotice === true ||
+      (params.retainGameplayView === true && ['pause', 'between'].includes(nav.current)));
     if (overlay) {
       gameplayModal = { id: nav.current, params: nav.params, adoptedCount: adopted.length,
         parts: new Set(kit.items), disabled: [...kit.items].filter(it => it.alive && !it.removing).map(it => [it, it.disabled]) };
@@ -445,7 +455,7 @@ const demo = createDemoPicker({ kit, menu, nav, state, button: demoBtn,
 });
 // Calibration is one-time (Derrick 16:53): the Webcam/VR choice and calibration happen on first
 // run or from Settings > Recalibrate. A returning player (input chosen and calibrated) starts at Home.
-const returningPlayer = () => Boolean(state.input && state.calibrated);
+const returningPlayer = () => state.inputReady;
 /** Review fixture for a player who finished first run earlier: webcam, calibrated, birthday and country. */
 function markReturningPlayer() {
   Object.assign(state, { input: 'webcam', calibrated: true, birthday: state.birthday ?? { y: 1994, m: 4, d: 1 }, age: state.age ?? 'adult',
@@ -532,13 +542,13 @@ if (Q.get('returning') === '1') markReturningPlayer();
 else {
   try {
     let input = menu.xr.active ? 'vr' : localStorage.getItem(INPUT_MODE_KEY);
-    if (!['webcam', 'vr'].includes(input)) {
+    if (!['webcam', 'vr', 'mouse'].includes(input)) {
       for (const key of [SAVED_CALIBRATION_KEY, PROFILE_CALIBRATION_KEY]) {
         const old = JSON.parse(localStorage.getItem(key) ?? 'null');
         if (['webcam', 'vr'].includes(old?.input)) { input = old.input; break; }
       }
     }
-    if (['webcam', 'vr'].includes(input)) state.input = input;
+    if (['webcam', 'vr', 'mouse'].includes(input)) state.input = input;
   } catch { /* Storage unavailable: retain the ordinary first-run choice. */ }
   const saved = savedCalibration(state);
   state.calibrated = Boolean(saved);
@@ -595,6 +605,7 @@ window.__ml = {
 };
 /** Starts a run on a playlist without navigating (shots); `paused` freezes it at 40% of song 2. */
 window.__mlStart = (id, paused = false) => {
+  if (state.input === 'mouse') return nav.go('play');
   const p = playlistById(id); gameplay.start(p, 'flow'); gameplay.run.song = 1; gameplay.run.t = p.songs[1].sec * 0.4; gameplay.run.score = 18420; gameplay.run.combo = 3;
   if (!paused) nav.go('play', { id }); else { gameplay.run.paused = true; nav.go('play', { id }); }
 };

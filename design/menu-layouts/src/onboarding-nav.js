@@ -18,6 +18,7 @@ export const ACCOUNT_STEPS = Object.freeze([
 ]);
 /** The tracker for a step. A child signup ends with its own last step (Parent) in place of Multiplayer. */
 export function trackerSteps(step, steps) {
+  if (step === 'mouse') return [{ id: 'camera', label: 'Input' }, { id: 'mouse', label: 'Mouse' }];
   if (PRESHELL_STEPS.some(s => s.id === step)) return PRESHELL_STEPS;
   const last = steps?.at(-1);
   return last && last.id !== 'multiplayer' && !ACCOUNT_STEPS.some(s => s.id === last.id) ? [...ACCOUNT_STEPS.slice(0, -1), last] : ACCOUNT_STEPS;

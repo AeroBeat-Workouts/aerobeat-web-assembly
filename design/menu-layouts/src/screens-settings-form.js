@@ -39,6 +39,7 @@ function resetCapture() {
   s.compare = false; s.playing = false; s.recording = null; s.pending = null; s.deleting = false;
 }
 function start(nav, source) {
+  if (state.input === 'mouse') return nav.go('settings-form-recording');
   if (!canPlay()) { s.notice = 'New capture requires Pro, explicit Enable and allowed Front (plus Side if selected).'; nav.refresh(); return; }
   s.recording = { started: Date.now(), offset: 0, paused: false, gap: false, source,
     setup: actualSetup(), views: s.side ? ['Front', 'Side'] : ['Front'], compare: s.compare && matches(), unavailable: false };

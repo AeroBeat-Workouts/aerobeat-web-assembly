@@ -652,6 +652,7 @@ function tickBetweenV2(nav, dt) {
 }
 /** Review hook (Demo, shots, E2E): end the current song and show Between in `phase` (loading | error). */
 function showBetweenV2(nav, { phase = 'loading', progress = phase === 'error' ? 0.45 : 0, hold = false } = {}) {
+  if (state.input === 'mouse') return nav.go('between');
   if (!run.playlist || !run.playing) gameplay.start(PLAYLISTS.daily, state.prefs?.mode ?? 'flow');
   if (run.song >= run.playlist.songs.length - 1) run.song = 0;
   run.score = Math.max(run.score, 9200); run.paused = false; run.playing = true;
@@ -771,6 +772,7 @@ function buildResults({ kit, nav, params }) {
 export const gameplay = {
   run,
   start(playlist, mode) {
+    if (state.input === 'mouse') return false;
     Object.assign(run, { playlist, mode, song: 0, t: 0, playing: true, paused: false, score: 0, songStartScore: 0, combo: 1, level: fixedLevel() ?? 3, skipped: false, rewound: false, feedbackHold: null, fb: null });
   },
   screens: {

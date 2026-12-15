@@ -382,12 +382,12 @@ function signinDone({ nav, params }) {
   }, 30);
   return [];
 }
-const signinReturn = (params) => !state.input || !state.calibrated ? ['setup', {}] : [params.from ?? 'home-v2', params.fromParams ?? { panel: 'home' }];
+const signinReturn = (params) => !state.inputReady ? ['setup', {}] : [params.from ?? 'home-v2', params.fromParams ?? { panel: 'home' }];
 // Birthday remains editable from Account. Gregorian day limits include century leap-year rules.
 const daysInMonth = (m, y) => m === 1 ? (y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0) ? 29 : 28) : [3, 5, 8, 10].includes(m) ? 30 : 31;
 const clampDay = (p) => { p.d = Math.max(1, Math.min(p.d, daysInMonth(p.m, p.y))); };
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-const signinBack = () => state.input && state.calibrated ? ['home-v2', { panel: 'home' }] : ['setup', {}];
+const signinBack = () => state.inputReady ? ['home-v2', { panel: 'home' }] : ['setup', {}];
 const creationBack = () => { state.account = 'guest'; state.chrome.rebuild(); return signinBack(); };
 // Derrick Quest 3 review (Dec 7 12:22, item 8): no separate confirm step. Back/Next in the bottom bar
 // handle the picker; after Next a "Happy Birthday!" screen shows the chosen date, then Next continues.
