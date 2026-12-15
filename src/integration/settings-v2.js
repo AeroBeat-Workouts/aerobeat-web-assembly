@@ -5,7 +5,7 @@ import * as screens from '@aerobeat/web-ui/screens';
 
 const NAV = [
   { key: 'home', label: 'Home', icon: 'home' }, { key: 'search', label: 'Search', icon: 'search' },
-  { key: 'library', label: 'Library', icon: 'library' },
+  { key: 'library', label: 'Library', icon: 'library' }, { key: 'friends', label: 'Friends', icon: 'friends' },
   { key: 'settings', label: 'Settings', icon: 'settings' },
 ];
 
@@ -60,6 +60,11 @@ export function publicUtility(kit, view, actions, selected, factory, model, inte
       update(next) { body.update(model(next)); aliases(body.parts); } };
   });
 }
+export const renderFriendsV2 = (kit, view, actions) => publicUtility(kit, view, actions, 'friends', screens.createFriendsScreen,
+  v => ({ signedIn: v.signedIn, section: 'list', sections: [{ id: 'list', label: 'Friends' }], showBack: false,
+    signInDisabled: false, message: v.message, friends: v.friends }),
+  request => ({ guestSignIn: () => request(actions.account) }));
+
 const message = v => v.error || (v.loading ? 'Loading…' : v.saving ? 'Saving…' : null);
 const entry = (r, busy) => ({ id: r.id, label: r.label, disabled: busy || Boolean(r.disabled), locked: Boolean(r.locked) });
 export const renderSettingsV2 = (kit, view, actions) => publicUtility(kit, view, actions, 'settings', screens.createSettingsScreen,

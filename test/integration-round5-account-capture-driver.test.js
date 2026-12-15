@@ -1148,6 +1148,7 @@ test('width smoke native sequence visits four worlds and uses real calibration/P
       if (key === 'theme-switch') { assert.equal(active, false); assert.notEqual(preview, world); world = preview; }
       if (key === 'v2-nav-home' || key === 'results-home') current = 'home';
       if (key === 'v2-nav-settings') current = 'settings';
+      if (key === 'v2-nav-friends') current = 'friends';
       if (key === 'v2-utility-calibrate') current = 'setup-vr';
       if (key === 'enter-vr') {
         if (!active) assert.equal(calls.at(-1), 'tracked-input', 'native calibration input must precede FIRST XR samples');

@@ -59,7 +59,7 @@ import { createTextEntry, setTheme, themeList } from "@aerobeat/web-ui/menu-kit"
 import { renderOnboardingV2, ONBOARDING_V2_ROUTES } from "./onboarding-v2.js";
 import { accountSummarySpec } from "./round5-primary.js";
 import { ISSUE_CHOICES, playlistIssueContext, issueFormUrl } from "./round5-issue.js";
-import { renderSettingsV2, renderAccountV2, renderOptionsV2, renderCameraMenuControlsV2, renderInfoAboutV2 } from "./settings-v2.js";
+import { renderSettingsV2, renderFriendsV2, renderAccountV2, renderOptionsV2, renderCameraMenuControlsV2, renderInfoAboutV2 } from "./settings-v2.js";
 import thirdPartyLicensesUrl from "../../THIRD_PARTY_LICENSES.txt?url";
 import thirdPartyLicensesText from "../../THIRD_PARTY_LICENSES.txt?raw";
 import { renderMoreV2, renderPrivacyV2, renderThemesV2 } from "./utilities-v2.js";
@@ -287,7 +287,7 @@ function hideGameControls() {
 
 function bindRound5(m) {
   round5Host = createRound5Host({ menu: m, pc, makeSharedKit: createMenuKit,
-    sharedRoutes: ["home", "preview", "search", "settings", "account", "options", "more", "privacy", "themes", "camera-menu-controls", "info", "playing", "paused", "between", "results", "library", "archive", "for-you", ...ONBOARDING_V2_ROUTES] });
+    sharedRoutes: ["home", "preview", "search", "settings", "friends", "account", "options", "more", "privacy", "themes", "camera-menu-controls", "info", "playing", "paused", "between", "results", "library", "archive", "for-you", ...ONBOARDING_V2_ROUTES] });
   const host = round5Host;
   const offHomeFraming = attachSharedMenuFraming(m, host,
     () => state.mode === "menu" && !m.hidden,
@@ -1215,6 +1215,11 @@ function preparePreviewSong() {
 function libraryView(route) {
   return menuIdentityView(route === "library" ? libraryPlace() : premiumPlaces().find(([id]) => id === route)?.[1]);
 }
+function friendsMenuView() {
+  const enabled = auth.athlete && !auth.athlete.ageRequired && friendsCtl?.state.me?.enabled;
+  const friends = enabled ? friendsCtl.friends().map(({ id, handle }) => ({ id, handle, disabled: true })) : [];
+  return menuIdentityView({ friends, message: friends.length ? null : friendsCtl?.state.note || friendsCtl?.homeCard()?.title || null });
+}
 function refreshRound5() {
   if (!round5Host?.active) return;
   preparePreviewSong();
@@ -1223,6 +1228,7 @@ function refreshRound5() {
   else if (["home", "preview", "search", "options"].includes(vertical.route)) round5Host.update(primaryView());
   else if (vertical.route === "setup-webcam") round5Host.update(onboardingView("setup-webcam", webcamView()));
   else if (vertical.route === "setup-vr") round5Host.update(vrSetupView());
+  else if (vertical.route === "friends") round5Host.update(friendsMenuView());
   else if (vertical.route === "privacy") round5Host.update(privacyMenuView());
   else if (vertical.route === "camera-menu-controls") round5Host.update(cameraMenuControls.model());
   else if (vertical.route === "more") round5Host.update(menuIdentityView({}));
@@ -1288,7 +1294,7 @@ function showRound5(route, supplied = null, actions = null) {
     const input = calibrationUi.enteredInput ?? vertical.input;
     route = input === "vr" ? "setup-vr" : input === "webcam" ? "setup-webcam" : "setup";
   }
-  if (!["home", "preview", "search", "settings", "account", "options", "more", "privacy", "themes", "camera-menu-controls", "info", "results", "library", "archive", "for-you", "sign-in", ...ONBOARDING_V2_ROUTES].includes(route)) {
+  if (!["home", "preview", "search", "settings", "friends", "account", "options", "more", "privacy", "themes", "camera-menu-controls", "info", "results", "library", "archive", "for-you", "sign-in", ...ONBOARDING_V2_ROUTES].includes(route)) {
     say(`Could not open ${route}: this page is not available.`);
     return false;
   }
@@ -1322,7 +1328,7 @@ function showRound5(route, supplied = null, actions = null) {
     } else if (route === "home") {
       screen = renderHomeV2(kit, view, {
         selectPlaylist, home: () => showRound5("home"), library: () => legacyPlace("library"), search: () => showRound5("search"),
-        account: () => { void showAccountPlace(); }, settings: () => showRound5("settings"),
+        friends: () => showRound5("friends"), account: () => { void showAccountPlace(); }, settings: () => showRound5("settings"),
         calibrate: requestRecalibration,
         fullscreen: () => { void (menu.xr.active ? menu.xr.exit() : document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch((e) => say(message(e))); },
       });
@@ -1332,7 +1338,7 @@ function showRound5(route, supplied = null, actions = null) {
       return renderLibraryV2(kit, libraryView(route), {
         imageFor, catalog: () => [content.playlistOfTheDay, ...content.recommended],
         home: () => showRound5("home"), search: () => showRound5("search"), library: () => showRound5("library"),
-        settings: () => showRound5("settings"), account: () => { void showAccountPlace(); },
+        settings: () => showRound5("settings"), friends: () => showRound5("friends"), account: () => { void showAccountPlace(); },
         calibrate: requestRecalibration,
         fullscreen: () => { void (menu.xr.active ? menu.xr.exit() : document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch((e) => say(message(e))); },
         back: () => showRound5(route === "library" ? "home" : "library"),
@@ -1351,7 +1357,7 @@ function showRound5(route, supplied = null, actions = null) {
           controller.selectVersion(hash);
         }, select: controller.select,
         home: () => showRound5("home"), library: () => legacyPlace("library"),
-        account: () => { void showAccountPlace(); }, settings: () => showRound5("settings"), calibrate: requestRecalibration,
+        friends: () => showRound5("friends"), account: () => { void showAccountPlace(); }, settings: () => showRound5("settings"), calibrate: requestRecalibration,
         fullscreen: () => { void (menu.xr.active ? menu.xr.exit() : document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch((e) => say(message(e))); },
       });
       const remove = screen.remove.bind(screen);
@@ -1383,18 +1389,19 @@ function showRound5(route, supplied = null, actions = null) {
           if (vertical.playlist) savePlaylistThemeToggle(pickerStorage(), { tier: state.athleteTier, playlistId: vertical.playlist.id, on }); refreshRound5();
         },
         search: () => showRound5("search"), library: () => legacyPlace("library"),
-        account: () => { void showAccountPlace(); }, settings: () => showRound5("settings"), calibrate: requestRecalibration,
+        friends: () => showRound5("friends"), account: () => { void showAccountPlace(); }, settings: () => showRound5("settings"), calibrate: requestRecalibration,
         fullscreen: () => { void (menu.xr.active ? menu.xr.exit() : document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch((e) => say(message(e))); },
       });
       return screen;
     }
-    else if (["settings", "account", "options", "more", "privacy", "themes", "camera-menu-controls", "info"].includes(route)) {
+    else if (["settings", "friends", "account", "options", "more", "privacy", "themes", "camera-menu-controls", "info"].includes(route)) {
       const navigation = {
         home: () => showRound5("home"), search: () => showRound5("search"), library: () => legacyPlace("library"),
-        account: () => { void showAccountPlace(); }, settings: () => showRound5("settings"), calibrate: requestRecalibration,
+        friends: () => showRound5("friends"), account: () => { void showAccountPlace(); }, settings: () => showRound5("settings"), calibrate: requestRecalibration,
         fullscreen: () => { void (menu.xr.active ? menu.xr.exit() : document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch((e) => say(message(e))); },
       };
-      if (route === "camera-menu-controls") screen = renderCameraMenuControlsV2(kit, menuIdentityView(cameraMenuControls.model()), {
+      if (route === "friends") screen = renderFriendsV2(kit, friendsMenuView(), { ...navigation, back: () => showRound5("home") });
+      else if (route === "camera-menu-controls") screen = renderCameraMenuControlsV2(kit, menuIdentityView(cameraMenuControls.model()), {
         ...navigation, back: () => showRound5("settings"), setCameraControls,
       });
       else if (route === "more") screen = renderMoreV2(kit, menuIdentityView({}), { ...navigation, back: () => showRound5("home") });
