@@ -157,7 +157,7 @@ function fixture(t, { loading = false, tier = 'admin', guest = false, mode = 'bo
     auth: { athlete: guest ? null : { id: 'returning-athlete', tier, friends: { handle: 'returning_admin#1234' } } },
     pickerStorage: () => storage, readPlaylistThemeToggle, isThemePickerTier, tierLabel: value => value,
     themeCatalog: { themes: [] }, registry: { current: () => ({ id: 'frutiger-aqua' }) }, round5ThemePreviews: {}, imageFor: () => null,
-    previewChoices: () => choices, previewScreenModel, game,
+    previewChoices: () => choices, previewScreenModel, game, BRAND_PROVIDER_LOGO_URL: 'provider.svg',
     getGameSetupSnapshot: () => ({ obstaclesEnabled: true }), say: value => notes.push(value),
     refreshRound5() {}, message: String,
     startRun: (...args) => { starts.push(args); return Promise.resolve(); } });

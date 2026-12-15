@@ -25,7 +25,7 @@ export function previewScreenModel(view) {
   const songs = maps.map(map => ({
     id: map.id ?? map.mapId ?? map.collectionId,
     title: copy(map.songName), artist: copy(map.artist), length: length(map.seconds),
-    source: { kind: 'aerobeat', label: 'AeroBeat', mapper: null, logo: null },
+    source: { kind: 'aerobeat', label: 'AeroBeat', mapper: null, logo: view.providerLogo ?? null },
     settings: { ...settings },
     // Root has no per-song override or skip owner: the actual queue contains
     // every supplied map in its original order and uses the captured recipe.
@@ -48,6 +48,8 @@ export function previewScreenModel(view) {
   return {
     playlist: {
       id: playlist.id, name: copy(playlist.name), summary: `${maps.length} ${maps.length === 1 ? 'song' : 'songs'}`,
+      length: maps.length && maps.every(map => finite(map.seconds))
+        ? `${Math.round(maps.reduce((sum, map) => sum + map.seconds, 0) / 60)} min` : null,
       artwork: view.imageFor(playlist.cover ?? maps[0]?.cover),
       reportOptions: ISSUE_CHOICES,
       saved: null, shuffled: false, unavailableSkippedCount: 0, songs,

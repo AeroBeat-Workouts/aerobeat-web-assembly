@@ -83,6 +83,7 @@ function fixture(t) {
     calibrationUi: { complete: true, enteredInput: 'vr' },
     setSongAudioPreview() {}, clearPreviewPreparation() {},
     ONBOARDING_V2_ROUTES, renderOnboardingV2, overlays: null, kitHost: null,
+    pendingPreview: false, previewShareActions: () => ({}),
     beginCalibrationSetup() {}, cancelCalibrationSetup() {}, finishCalibrationSetup() {},
     vrSetupView: () => ({ xrActive: false, busy: false, continueEnabled: false }),
     auth: { athlete: null }, game: { libraryView: { songs: [] },

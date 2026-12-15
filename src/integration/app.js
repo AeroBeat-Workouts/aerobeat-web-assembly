@@ -65,6 +65,8 @@ import thirdPartyLicensesText from "../../THIRD_PARTY_LICENSES.txt?raw";
 import { renderPrivacyV2, renderThemesV2 } from "./utilities-v2.js";
 import { buildIdentityText } from "./build-identity.js";
 import { previewScreenModel } from "./preview-screen-model.js";
+import { BRAND_PROVIDER_LOGO_URL } from "@aerobeat/web-ui/brand";
+import { previewShareActions, sharedPreview } from "./preview-share.js";
 import { getGameSetupSnapshot, setGameSetupSnapshot } from "../game-setup-coordinator.js";
 import { getAudioMixSnapshot, setAudioMixSnapshot, subscribeAudioMix } from "../audio-mix-coordinator.js";
 import { createSongAudioPreview, songAudioPreviewAvailable } from "./song-audio-preview.js";
@@ -147,6 +149,7 @@ const myMusic = createMyMusic({
   play: (p, xr) => startRun("play", p, p.maps[0], xr, p.maps), onChange: () => refreshLibraryPlace()
 });
 const authReady = auth.ready();
+let pendingPreview = new URLSearchParams(location.search).get("screen") === "home-v2-preview" && apiContent.reviewId;
 const contentReady = apiContent.load().then((c) => { content = c; contentError = ""; return c; }, (error) => {
   contentError = `Could not load playlists: ${error instanceof Error ? error.message : String(error)}`;
   say(contentError, 0);
@@ -1032,7 +1035,7 @@ function primaryView() {
       useTheme: isThemePickerTier(state.athleteTier) ? readPlaylistThemeToggle(pickerStorage(), vertical.playlist?.id) !== false : Boolean(vertical.playlist?.themeId), progress: vertical.progress };
     const theme = themeCatalog.themes.find(entry => entry.id === vertical.playlist?.themeId);
     return { ...view, model: previewScreenModel({ ...view, playlist: vertical.playlist,
-      imageFor, theme, themeAllowed: isThemePickerTier(state.athleteTier),
+      imageFor, providerLogo: imageFor(BRAND_PROVIDER_LOGO_URL), theme, themeAllowed: isThemePickerTier(state.athleteTier),
       themeImage: imageFor(round5ThemePreviews[theme?.id] ?? theme?.previewUrl),
       songAudioPreview: vertical.songAudioPreview?.snapshot() }) };
   }
@@ -1079,7 +1082,7 @@ function selectSearchResult({ provider, mapId, versionHash, map, version }) {
   selectPlaylist({ id: `beatsaver:${mapId}@${versionHash}`, name: selected.songName,
     owner: selected.mapper, source: "beatsaver-search", cover: selected.cover, maps: [selected] });
 }
-function selectPlaylist(playlist) {
+function selectPlaylist(playlist, initialSongId = null) {
   if (!playlist) return;
   // Presenters return their view object; only the catalog/controller owns playable maps.
   if (!Array.isArray(playlist.maps)) playlist = [content.playlistOfTheDay, ...content.recommended,
@@ -1089,7 +1092,7 @@ function selectPlaylist(playlist) {
   if (vertical.playlist !== playlist) vertical.songAudioPreview?.stop();
   vertical.playlist = playlist; vertical.page = 0; vertical.error = "";
   vertical.progress = undefined; vertical.progressMine = null;
-  showRound5("preview");
+  showRound5("preview", typeof initialSongId === "string" ? { initialSongId } : null);
   void loadPlaylistProgress(playlist);
 }
 async function loadPlaylistProgress(playlist) {
@@ -1297,6 +1300,16 @@ function showRound5(route, supplied = null, actions = null) {
     say(`Could not open ${route}: this page is not available.`);
     return false;
   }
+  // Consume a shared link only once, after normal setup, without starting a workout.
+  if (route === "home" && pendingPreview) {
+    pendingPreview = false;
+    void contentReady.then(c => {
+      if (!round5Host?.active || vertical.route !== "home" || state.mode !== "menu" || c.removedReview) return;
+      const target = sharedPreview(location.search, c.playlistOfTheDay);
+      if (target) selectPlaylist(target.playlist, target.songId);
+      else say("This shared preview is unavailable.");
+    }, () => {}); // The content loader already reports service failures.
+  }
   if (route !== "setup-webcam") game.setWebcamCalibrationCaptureEnabled(false);
   const previousRoute = vertical.route;
   if (route !== "preview") { vertical.songAudioPreview?.stop(); clearPreviewPreparation(); }
@@ -1313,6 +1326,7 @@ function showRound5(route, supplied = null, actions = null) {
   if (menu.hidden) menu.setHidden(false);
   vertical.route = route;
   const view = route === "results" ? supplied ?? resultsView() : primaryView();
+  if (route === "preview" && supplied?.initialSongId) view.model.initialSongId = supplied.initialSongId;
   round5Host.show(route, (kit) => {
     kit.onUpgrade = () => say("This choice is part of AeroBeat Premium.");
     const destinations = {
@@ -1377,6 +1391,10 @@ function showRound5(route, supplied = null, actions = null) {
         setLane: selectPreviewLane, setKnees: selectPreviewKnees, setModifier: selectPreviewModifier,
         setDifficulty: (value) => { vertical.difficulty = value; refreshRound5(); },
         previewActions: {
+          ...previewShareActions({ playlist: vertical.playlist, menu,
+            current: () => round5Host?.active && vertical.route === "preview" && !vertical.busy &&
+              vertical.playlist?.id === view.model.playlist.id,
+            copied: () => say("Link copied", 1600) }),
           setSongPreview: setSongAudioPreview,
           reportPlaylist(playlistId, category) {
             const playlist = vertical.playlist;

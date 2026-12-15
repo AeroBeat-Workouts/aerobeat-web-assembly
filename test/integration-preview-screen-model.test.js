@@ -7,12 +7,32 @@ import { previewScreenModel } from '../src/integration/preview-screen-model.js';
 const provider = { id: 'beatsaver:63ea', provider: 'beatsaver', songName: 'Actual provider song',
   versionHash: 'd18d33e15faab989cc67b7a1ce0b03950295764f',
   previewUrl: 'https://cfcdn.beatsaver.com/d18d33e15faab989cc67b7a1ce0b03950295764f.mp3' };
-function song(map, patch = {}) {
-  const view = { playlist: { id: 'actual', maps: [map] }, modifiers: { oneHanded: null, speed: 1 },
+function playlist(maps, patch = {}) {
+  const view = { playlist: { id: 'actual', maps }, modifiers: { oneHanded: null, speed: 1 },
     difficulty: 'easy', mode: 'flow', lane: 'off', paid: true, signedIn: false, loading: false,
     imageFor: () => null, ...patch };
-  return previewScreenModel(view).playlist.songs[0];
+  return previewScreenModel(view).playlist;
 }
+function song(map, patch = {}) {
+  return playlist([map], patch).songs[0];
+}
+
+test('guest daily forwards the decoded logo and rounds the total once', () => {
+  const providerLogo = {};
+  const daily = playlist([210, 210, 270, 272].map(seconds => ({ ...provider, seconds })),
+    { paid: false, providerLogo });
+  assert.equal(daily.length, '16 min');
+  for (const row of daily.songs) assert.equal(row.source.logo, providerLogo);
+  assert.equal(song(provider).source.logo, null);
+  assert.equal(playlist([{ seconds: 0 }, { seconds: 90 }]).length, '2 min');
+});
+
+test('empty or partially known playlists do not claim a total', () => {
+  assert.equal(playlist([]).length, null);
+  for (const seconds of [undefined, null, -1, NaN, Infinity, '120']) {
+    assert.equal(playlist([{ seconds: 120 }, { seconds }]).length, null);
+  }
+});
 
 test('unavailable provider metadata keeps a disabled Preview with a generic reason', () => {
   for (const map of [
