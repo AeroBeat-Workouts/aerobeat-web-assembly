@@ -838,18 +838,48 @@ test('host dispatch updates the same actual public onboarding adapter and dispos
   c.probe.showRound5('birthday', v, a); assert.notEqual(part('month').id, id);
 });
 
+test('Demo menu uses the Latest banner after loader entry and exit changes', () => {
+  for (const exit of [false, true]) {
+    const {context:c} = fixture();
+    c.probe.showRound5('home');
+    const link = {textContent:'2D VR emulator', href:'?vr=emulate'};
+    const banner = new EventTarget();
+    let version;
+    banner.querySelector = selector => selector === 'a' && link;
+    banner.prepend = button => { assert.equal(version, undefined); version = button; };
+    c.document = {readyState:'interactive', createElement:() => ({style:{}}),
+      querySelector:selector => selector === '#aerobeat-latest-banner' && banner};
+    const urls = [];
+    c.window = Object.assign(new EventTarget(), {location:{assign:url => urls.push(url)}});
+    c.window.addEventListener('DOMContentLoaded', () => {
+      if (exit) Object.assign(link, {textContent:'Exit 2D VR emulator', href:'/latest/'});
+    });
+    c.bindLatestBanner();
+    assert.equal(version, undefined);
+    c.window.dispatchEvent(new Event('DOMContentLoaded'));
+    c.window.dispatchEvent(new Event('load'));
+    assert.equal(version.textContent, 'Version 0.1.3 (build b9c341d6)');
+    assert.match(version.style.cssText, /pointer-events:auto/);
+    c.modalPopup = (_, options) => {
+      assert.equal(options.rows[1].label, exit ? 'Exit 2D VR emulator' : 'Enter 2D VR emulator');
+      options.onSelect('emulator');
+    };
+    assert.equal(banner.dispatchEvent(new Event('click', {cancelable:true})), false);
+    assert.deepEqual(urls, [exit ? '/latest/' : '?vr=emulate']);
+  }
+});
+
 test('Demo menu retains emulator and forgets only input across reload', () => {
   const {context:c, part} = fixture();
   const data = new Map([['calibration', 'saved'], [DEVICE_INPUT_KEY, '"vr"']]);
   const storage = {getItem:key => data.get(key), removeItem:key => data.delete(key)};
   Object.assign(c, {modalPopup, DEVICE_INPUT_KEY, pickerStorage:() => storage});
   let launches = 0, reloads = 0;
-  c.window.location = {reload:() => reloads++};
+  c.window.location = {assign:href => { assert.equal(href, '?vr=emulate'); launches++; }, reload:() => reloads++};
   c.probe.showRound5('home');
   for (const action of ['emulator', 'setup']) {
-    const event = new Event('aerobeat:demo-menu', {cancelable:true});
-    event.detail = {openEmulator:() => launches++};
-    c.openDemoMenu(event);
+    const event = new Event('click', {cancelable:true});
+    c.openDemoMenu(event, 'Enter 2D VR emulator', '?vr=emulate');
     assert.ok(event.defaultPrevented);
     const button = part(`demo-menu-${action}`);
     button.onSelect(button, 'click');

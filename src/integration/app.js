@@ -992,18 +992,44 @@ function finishCalibrationSetup() {
   showRound5("home");
   if (auth.athlete) void applyAthlete();
 }
-// Latest injects both entry links and owns the emulator launch action.
-/** @param {Event} event */
-function openDemoMenu(event) {
+function bindLatestBanner() {
+  // The loader replaces the banner children and sets the exit URL at DOMContentLoaded.
+  function attach() {
+    window.removeEventListener("load", attach);
+    const banner = document.querySelector("#aerobeat-latest-banner");
+    const link = banner?.querySelector("a");
+    if (!banner || !link) return;
+    const text = link.textContent.trim();
+    const label = text === "2D VR emulator" ? `Enter ${text}` : text;
+    const href = link.href;
+    const identity = buildIdentityText(settingsIdentity);
+    if (identity) {
+      const version = document.createElement("button");
+      version.type = "button";
+      version.style.cssText = "pointer-events:auto;background:none;border:0;padding:0;color:inherit;font:inherit;cursor:pointer";
+      version.textContent = identity;
+      banner.prepend(version, " · ");
+    }
+    banner.addEventListener("click", event => openDemoMenu(event, label, href));
+  }
+  if (document.readyState === "complete") attach();
+  else {
+    window.addEventListener("DOMContentLoaded", attach, { once: true });
+    // Async startup can finish between DOMContentLoaded and load.
+    window.addEventListener("load", attach, { once: true });
+  }
+}
+
+/** @param {Event} event @param {string} label @param {string} href */
+function openDemoMenu(event, label, href) {
   if (!round5Host?.active || state.mode !== "menu") return;
   event.preventDefault();
-  const openEmulator = /** @type {CustomEvent} */ (event).detail?.openEmulator;
   modalPopup({ kit: round5Host.kit, menu }, { name: "demo-menu", w: 540, rows: [
     { key: "setup", label: "Back to pre-shell" },
-    ...(typeof openEmulator === "function" ? [{ key: "emulator", label: "Enter 2D VR emulator" }] : []),
+    { key: "emulator", label },
     { key: "close", label: "Close Demo menu" },
   ], onSelect: key => {
-    if (key === "emulator") openEmulator();
+    if (key === "emulator") window.location.assign(href);
     if (key !== "setup") return;
     try { pickerStorage()?.removeItem(DEVICE_INPUT_KEY); }
     catch { say("Could not clear the remembered input."); return; }
@@ -2004,7 +2030,7 @@ async function installPlaces(m) {
   await m.setPlace("library", libraryPlace());
   for (const [id, spec] of premiumPlaces()) await m.setPlace(id, spec);
   bindRound5(m);
-  window.addEventListener("aerobeat:demo-menu", openDemoMenu);
+  bindLatestBanner();
 }
 
 // Function declarations (hoisted): installPlaces runs during the first switcher.show(), before
