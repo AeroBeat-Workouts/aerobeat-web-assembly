@@ -129,7 +129,7 @@ def side_panels(mesh):
     tree.links.new(mix.outputs[0],bsdf.inputs['Base Color'])
 
 
-def center_controller(o, side):
+def grip_cover(o, side, male):
     # In the hand's rest frame the thin loop is fused at both ends. Between
     # the two roots it is a separate strip, split again at atlas seams.
     sign = 1 if side == 'RightHand' else -1
@@ -149,18 +149,85 @@ def center_controller(o, side):
         arc.add(p)
         todo.extend(links.pop(p,set())-arc)
     assert 20 < len(arc) < 40
+    import bmesh
     inv = o.matrix_world.inverted()
-    for v,p,key in zip(o.data.vertices,points,keys):
+    x = (1.335 if sign<0 else 1.339) if male else (1.417 if sign<0 else 1.428)
+    z = 2.728 if male else 2.681
+    for v,p in zip(o.data.vertices,points):
         t = p.y-start
-        if key in arc:
-            u = (t-.058)/.115
-            p.x += sign*(.057+.017*4*u*(1-u))
-            p.y += .07*u-.02
-        # Raise the lower attachment past the little finger and spread the
-        # upper root toward the thumb. Leave both end caps at full scale.
-        p.y += .067*max(0,1-abs(t-.19)/.14)
+        # Recess the remaining flared tabs into the dark end fittings.
+        if t < .24 and sign*p.x > x+.034:
+            p.x = sign*(x+.034+.08*(sign*p.x-x-.034))
+        if male:
+            p.y += .15+.067*max(0,1-abs(t-.19)/.14)
         v.co = inv @ p
-    o.matrix_world = Matrix.Translation((0,.15,0)) @ o.matrix_world
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    bmesh.ops.delete(bm,geom=[v for v in bm.verts if keys[v.index] in arc],context='VERTS')
+    bmesh.ops.remove_doubles(bm,verts=list(bm.verts),dist=.000001)
+    bmesh.ops.holes_fill(bm,edges=[e for e in bm.edges if e.is_boundary],sides=24)
+    bm.to_mesh(o.data)
+    bm.free()
+
+    # Sweep a soft, padded cross-section over the knuckles. Each profile
+    # follows the posed hand in its own rest frame (height, depth, half width).
+    profile = ([(-208,14,15),(-208,60,18),(-175,87,26),(-115,103,34),
+                (-55,107,35),(-8,102,31),(25,82,24),(42,54,18),(43,14,15)] if male else
+               [(-245,14,15),(-222,52,17),(-137,72,21),(-55,86,29),
+                (24,98,33),(89,99,33),(122,95,22),(122,74,13),(121,40,10),(119,12,9)])
+    section = [(-1,0),(-.95,5),(-.78,6),(0,8),(.78,6),(.95,5),(1,0),(.94,-5),(0,-6),(-.94,-5)]
+    verts,faces = [],[]
+    n = len(section)
+    for i,(y,h,w) in enumerate(profile):
+        a,b = profile[max(i-1,0)],profile[min(i+1,len(profile)-1)]
+        normal = V((0,a[1]-b[1],b[0]-a[0])).normalized()
+        for u,v in section:
+            p = V((sign*x+u*w*.001,y*.001,z+h*.001))+normal*(v*.001)
+            verts.append(inv @ p)
+        if i:
+            for j in range(n):
+                k = (i-1)*n+j
+                l = (i-1)*n+(j+1)%n
+                faces.append((k,l,l+n,k+n))
+    faces.extend([tuple(reversed(range(n))),tuple(range(len(verts)-n,len(verts)))])
+    mesh = bpy.data.meshes.new('Padded webbing')
+    mesh.from_pydata(verts,[],faces)
+    strap = bpy.data.objects.new(side+' strap',mesh)
+    bpy.context.collection.objects.link(strap)
+    strap.parent = o
+    for face in mesh.polygons: face.use_smooth=True
+    smooth = strap.modifiers.new('Rolled edges','SUBSURF')
+    smooth.levels = smooth.render_levels = 2
+    mat = bpy.data.materials.new('Black woven fabric')
+    mesh.materials.append(mat)
+    mat.use_nodes = True
+    tree = mat.node_tree
+    shader = tree.nodes.get('Principled BSDF')
+    shader.inputs['Base Color'].default_value = (.008,.009,.012,1)
+    shader.inputs['Roughness'].default_value = .88
+    shader.inputs['Sheen Weight'].default_value = .24
+    # Bound selvedges and a cross-grain visible at hand-review distance.
+    trim = mat.copy()
+    trim.name = 'Webbing edge'
+    mesh.materials.append(trim)
+    edge = trim.node_tree.nodes.get('Principled BSDF')
+    edge.inputs['Base Color'].default_value = (.034,.038,.046,1)
+    for face in mesh.polygons:
+        if face.index % n in (1,4): face.material_index = 1
+    noise = tree.nodes.new('ShaderNodeTexWave')
+    noise.bands_direction = 'Y'
+    noise.inputs['Scale'].default_value = 19
+    noise.inputs['Distortion'].default_value = 1.2
+    yarn = tree.nodes.new('ShaderNodeMixRGB')
+    yarn.inputs[1].default_value = (.002,.002,.003,1)
+    yarn.inputs[2].default_value = (.026,.028,.031,1)
+    tree.links.new(noise.outputs['Fac'],yarn.inputs[0])
+    tree.links.new(yarn.outputs[0],shader.inputs['Base Color'])
+    bump = tree.nodes.new('ShaderNodeBump')
+    bump.inputs['Strength'].default_value = .35
+    bump.inputs['Distance'].default_value = .001
+    tree.links.new(noise.outputs['Fac'],bump.inputs['Height'])
+    tree.links.new(bump.outputs['Normal'],shader.inputs['Normal'])
 
 
 def load(style,mode):
@@ -331,7 +398,7 @@ def load(style,mode):
                 pivot = rig.data.bones[joint].head_local
                 ratio = 2.5253 / (.9074 if style == 'male' else .9065)
                 o.matrix_world = Matrix.Translation(pivot) @ Matrix.Scale(ratio,4) @ Matrix.Translation(-pivot) @ o.matrix_world
-                if male: center_controller(o,joint)
+                grip_cover(o,joint,male)
             o.matrix_world = transforms[joint] @ o.matrix_world
     bpy.context.view_layer.update()
     # Tuck the bent ankle inside the rigid shoe. Keep this corrective
