@@ -12,7 +12,8 @@ export function searchScreenModel(view, imageFor, query = view.query ?? '', typi
   const version = map?.versions?.find(v => v.hash === view.versionHash);
   const tags = [...new Set([...(view.tags ?? []), ...(view.results ?? []).flatMap(m => m.tags ?? [])])];
   const unavailable = { options: [], disabled: true };
-  return { query, typing, queryDisabled: Boolean(view.loading), disabled: Boolean(view.loading), initialFilter: 'tag',
+  return { query, typing, queryDisabled: Boolean(view.loading), disabled: Boolean(view.loading), initialPanel: 'results',
+    initialFilter: view.searchPosition?.filter ?? 'tag', initialRow: view.searchPosition?.row ?? 0,
     filters: { genre: unavailable, artist: unavailable, creator: unavailable, time: unavailable,
       tag: { options: [{ id: '', label: 'Any tag', selected: !view.tags?.length }, ...tags.map(tag => ({ id: tag, label: tag, selected: Boolean(view.tags?.includes(tag)) }))] },
       source: { options: [{ id: 'all', label: 'All providers', selected: false, disabled: true },

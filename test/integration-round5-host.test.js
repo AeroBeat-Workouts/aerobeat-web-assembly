@@ -818,8 +818,13 @@ test('native Library stays host-owned and Library/results Back re-enter producti
   assert.equal(menu.screen.id,'home','Library never enters the disabled stock renderer');menu.tick();
   assert.equal(c.round5Host.route,'library','native tick must not replace the actual Library');
   const library=calls.findLast(call=>call[0]==='library-render')[1];
-  assert.equal(library.title,'Library');assert.equal(library.lines[0],'No downloaded songs yet');
-  assert.equal(library.items[0].title,'Empty');assert.equal(library.items[1].title,'My Music');
+  assert.equal(library.libraryState.filter,'recent');
+  assert.deepEqual(Object.values(library.libraryFeeds).map(feed=>feed.length),[0,0,0]);
+  const actions=calls.findLast(call=>call[0]==='library-render')[2];
+  const saved={query:'artist',filter:'daily',row:3};
+  actions.rememberLibrary(saved);
+  c.probe.showRound5('home');part('v2-nav-library').onSelect();
+  assert.equal(calls.findLast(call=>call[0]==='library-render')[1].libraryState,saved);
   part('library-back').onSelect();menu.tick();assert.equal(c.round5Host.route,'home');
   c.probe.leaveRound5(); menu.goTo({ id: 'results' }); menu.tick();
   menu.goTo({ id: 'home' }); menu.tick(); assert.equal(c.round5Host.route, 'home');
@@ -1547,7 +1552,7 @@ test('actual Settings preserves identity/navigation and opens the host-owned nat
   assert.equal(c.round5Host.active,true);assert.equal(c.round5Host.route,'library');assert.equal(c.vertical.route,'library');
   assert.equal(f.menu.screen.id,'home','Settings cannot delegate to disabled stock Library');assert.equal(c.round5Host.kit,f.kit);
   const library=f.calls.findLast(v=>v[0]==='library-render');
-  assert.equal(library[1].signedIn,true);assert.equal(library[1].handle,'ActualAthlete#1234');assert.equal(library[1].title,'Library');
+  assert.equal(library[1].signedIn,true);assert.equal(library[1].handle,'ActualAthlete#1234');assert.equal(library[1].libraryState.filter,'recent');
   assert.ok(f.part('library-body'));f.part('library-home').onSelect();assert.equal(c.round5Host.route,'home');
   assert.equal(f.calls.some(v => v[0] === 'privacy-api' || v[0] === 'capture-opt-out' || v[0] === 'body-calibration'), false);
 });

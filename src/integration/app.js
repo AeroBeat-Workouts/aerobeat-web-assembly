@@ -1093,6 +1093,7 @@ function primaryView() {
     // Downloaded songs are Library destinations, not playlist-shaped Hero proxies.
     library: [] };
   if (vertical.route === "search") return { ...shared, ...getSearchController().snapshot,
+    searchPosition: vertical.searchPosition?.results === getSearchController().snapshot.results ? vertical.searchPosition : null,
     error: vertical.error || getSearchController().snapshot.error,
     handle: auth.athlete?.friends?.handle, tierLabel: tierLabel(state.athleteTier) };
   if (vertical.route === "preview") {
@@ -1162,10 +1163,11 @@ function selectPlaylist(playlist, initialSongId = null) {
   if (!playlist || playlist.source === "loading") return;
   if (playlist.removed) { leaveRound5(); void openRemovedPlaylist(playlist); return; }
   if (vertical.playlist !== playlist) vertical.songAudioPreview?.stop();
+  vertical.previewReturn = ["search", "library", "archive", "for-you"].includes(vertical.route) ? vertical.route : "home";
   vertical.playlist = playlist; vertical.page = 0; vertical.error = "";
   vertical.progress = undefined; vertical.progressMine = null;
   showRound5("preview", typeof initialSongId === "string" ? { initialSongId } : null);
-  void loadPlaylistProgress(playlist);
+  if (playlist.id && !playlist.generated) void loadPlaylistProgress(playlist);
 }
 async function loadPlaylistProgress(playlist) {
   const athlete = auth.athlete;
@@ -1289,7 +1291,9 @@ function preparePreviewSong() {
   nextSong.start(owner, map, via);
 }
 function libraryView(route) {
-  return menuIdentityView(route === "library" ? libraryPlace() : premiumPlaces().find(([id]) => id === route)?.[1]);
+  // No personal history, bookmark or authored-workout store is available here.
+  return menuIdentityView({ libraryFeeds: { recent: [], bookmarks: [], "your-workouts": [] },
+    libraryState: vertical.libraryStates?.[route] ?? { filter: route === "archive" ? "daily" : route === "for-you" ? route : "recent" } });
 }
 function friendsMenuView() {
   const enabled = auth.athlete && !auth.athlete.ageRequired && friendsCtl?.state.me?.enabled;
@@ -1424,20 +1428,35 @@ function showRound5(route, supplied = null, actions = null) {
       // Home supplies the common bars; do not overlay the old account/utility chrome.
       return screen;
     } else if (["library", "archive", "for-you"].includes(route)) {
-      return renderLibraryV2(kit, libraryView(route), {
+      let entry;
+      screen = renderLibraryV2(kit, libraryView(route), {
+        requestQuery: options => (entry ??= createTextEntry(kit, menu)).requestQuery(options),
+        request: path => auth.api.request(path),
+        rememberLibrary(next) { (vertical.libraryStates ??= {})[route] = next; },
+        openPlaylist: playlist => selectPlaylist(playlist),
         imageFor, catalog: () => [content.playlistOfTheDay, ...content.recommended],
         home: () => showRound5("home"), search: () => showRound5("search"), library: () => showRound5("library"),
         settings: () => showRound5("settings"), ...destinations, friends: () => showRound5("friends"), account: () => { void showAccountPlace(); },
         calibrate: requestRecalibration,
         fullscreen: () => { void (menu.xr.active ? menu.xr.exit() : document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch((e) => say(message(e))); },
         back: () => showRound5(route === "library" ? "home" : "library"),
-        select: (data, index) => onItem({ screen: route, data, index, xr: Boolean(menu.xr.active) }),
       });
+      if (typeof screen?.remove !== "function") return screen;
+      const remove = screen.remove.bind(screen);
+      screen.remove = () => { remove(); entry?.dispose(); };
+      return screen;
     } else if (route === "search") {
       vertical.searchXr = Boolean(menu.xr.active);
       const controller = getSearchController(), entry = createTextEntry(kit, menu);
       screen = renderSearchV2(kit, view, {
         requestQuery: entry.requestQuery, imageFor,
+        searchActions: {
+          rememberPosition(filter, row) { vertical.searchPosition = { filter, row, results: controller.snapshot.results }; },
+          async openResult(id) {
+            await controller.highlight(id);
+            if (round5Host?.active && vertical.route === "search" && controller.snapshot.selected?.mapId === id) controller.select();
+          },
+        },
         searchRoute: () => showRound5("search"), search: controller.search, setPage: controller.setPage, setOrder: controller.setOrder,
         setTags: controller.setTags, highlight: controller.highlight, selectVersion: (hash) => {
           if (hash !== controller.snapshot.selected?.versions[0]?.hash) {
@@ -1454,7 +1473,7 @@ function showRound5(route, supplied = null, actions = null) {
     } else if (route === "preview") {
       // Normal background preparation never selects content or starts a session.
       screen = renderPreviewV2(kit, view, {
-        back: () => { showRound5("home"); void applyHomeTheme(); }, home: () => { showRound5("home"); void applyHomeTheme(); },
+        back: () => { showRound5(vertical.previewReturn ?? "home"); void applyHomeTheme(); }, home: () => { showRound5("home"); void applyHomeTheme(); },
         play: () => { const p = vertical.playlist, choices = previewChoices();
           if (vertical.busy) return;
           if (!p?.maps?.length) { vertical.error = "This playlist has no available songs. Choose another playlist."; refreshRound5(); return; }
