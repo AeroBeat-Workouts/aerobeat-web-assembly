@@ -45,7 +45,7 @@ def stance(rig, boxing):
         turn(prefix+'Shoulder', Quaternion(Z,yaw+s*(.245 if boxing else .06)) @ Quaternion(Y,s*(drop if boxing else 0)))
         start = transforms[prefix+'Shoulder'] @ a
         if boxing:
-            target = V((s*.228,.413-s*.011,2.739-s*.01))*scale
+            target = V((s*(.24 if style_a else .263),.413-s*.011,2.739-s*.01))*scale
             pole = V((s*.74,-.35,-1))
         else:
             target = V((s*.754,.205,2.224))*scale
@@ -54,7 +54,8 @@ def stance(rig, boxing):
         upper,lower = align(b-a,mid-start),align(c-b,end-mid)
         axis = (end-mid).normalized()
         if boxing:
-            hand = Quaternion(axis,s*.23) @ lower
+            hand = Quaternion(axis,s*(2.52 if style_a else 2.75)) @ lower
+            lower = Quaternion(axis,s*.85) @ lower
         else:
             trail = V((s*.38,.13,.916)).normalized()
             forward = s*(axis-trail*trail.dot(axis)).normalized()
@@ -111,6 +112,44 @@ def load(style,mode):
     body.data.shape_keys.key_blocks['fist' if boxing else 'grip'].value = 1
     garment_coverage(body,Path('fitted')/('ghost-'+style+('-boxing' if boxing else '')+'-meshy-001.glb'))
     rig = body.find_armature()
+    # Fit in neutral space so both endpoints use identical equipment.
+    shoes = layers['shoes']
+    if style == 'male':
+        # A's baked shoe has folded triangular fins across the toe. Fit the
+        # intact 496-triangle trainer to A's own armature and asymmetric feet.
+        bpy.ops.object.select_all(action='DESELECT')
+        existing = set(bpy.data.objects)
+        path = Path('fitted/ghost-female-shoes-meshy-001.glb')
+        bpy.ops.import_scene.gltf(filepath=str(path.resolve()),bone_heuristic='BLENDER')
+        source, = [o for o in bpy.context.selected_objects if o.type=='MESH']
+        assert [g.name for g in source.vertex_groups] == [g.name for g in shoes.vertex_groups]
+        shoes.data = source.data
+        # The importer also creates a hidden, unselected bone widget.
+        for obj in set(bpy.data.objects) - existing:
+            bpy.data.objects.remove(obj, do_unlink=True)
+    for v in shoes.data.vertices:
+        p = v.co
+        s = 1 if p.x > 0 else -1
+        p.y = .82*p.y + (.046 if style == 'female' else (-.008 if s > 0 else .004))
+        p.x = s*(.45 if style == 'female' else .40) + .91*(p.x-s*.45)
+        p.z *= .9
+        # Lift and open the rear collar around the bent ankle, not the toe.
+        collar = min(1,max(0,(p.z-.12)/.09)) * min(1,max(0,(.07-p.y)/.12))
+        p.z += .052*collar
+        p.x += .24*collar*(p.x-s*(.45 if style=='female' else .40))
+    if style == 'male':
+        for v in layers['shorts'].data.vertices:
+            p = v.co
+            waist = min(1,max(0,(p.z-1.76)/.27))
+            p.x *= .955-.067*waist
+            p.y *= .91 if p.y > 0 else .97
+    # The fitted shorts end at 1.39–1.41. Include the neutral upper-thigh
+    # triangles below the old 1.55 cutoff, retaining a band above each hem.
+    for face in body.data.polygons:
+        pts = [body.data.vertices[i].co for i in face.vertices]
+        hem = 1.41 if style == 'female' and abs(face.center.x) < .10 else 1.425
+        if 1.49 < face.center.z < 1.70 and all(p.z > hem and abs(p.x) < .43 for p in pts):
+            face.material_index = len(body.data.materials)-1
     transforms,delta = stance(rig,boxing)
     for key,o in layers.items():
         arm = o.find_armature()
@@ -120,7 +159,32 @@ def load(style,mode):
                 p.rotation_quaternion=delta[p.name]
         else:
             joint = 'Head' if key=='headgear' else key.split('-')[0].title()+'Hand'
+            if 'saber' in key:
+                # Restore equipment units about Hand exactly as in fit_hand_props.
+                pivot = rig.data.bones[joint].head_local
+                ratio = 2.5253 / (.9074 if style == 'male' else .9065)
+                o.matrix_world = Matrix.Translation(pivot) @ Matrix.Scale(ratio,4) @ Matrix.Translation(-pivot) @ o.matrix_world
             o.matrix_world = transforms[joint] @ o.matrix_world
+    bpy.context.view_layer.update()
+    # Tuck the bent ankle inside the rigid shoe. Keep this corrective
+    # separate from the imported shape keys and fade out above the collar.
+    posed = vertices(body)
+    tuck = body.shape_key_add(name='Ankle fit',from_mix=False)
+    for v,world in zip(body.data.vertices,posed):
+        if not .12 < v.co.z < .43: continue
+        side = 'Right' if v.co.x > 0 else 'Left'
+        foot = transforms[side+'Foot']
+        q = foot.inverted() @ world
+        weight = min(1,max(0,(.39-q.z)/.145))
+        x = .45 if style=='female' else .40
+        center = V((x if v.co.x > 0 else -x,-.055 if style=='female' else -.105,q.z))
+        if style=='male' and side=='Left':
+            center.x += .015
+            center.y += .045
+        shift = foot.to_3x3() @ ((center-q)*(.72*weight))
+        skin = sum((transforms[body.vertex_groups[g.group].name].to_3x3()*g.weight for g in v.groups),Matrix.Identity(3)*0)
+        tuck.data[v.index].co += skin.inverted_safe() @ shift
+    tuck.value = 1
     bpy.context.view_layer.update()
     for p in rig.pose.bones:
         assert (p.head-transforms[p.name]@p.bone.head_local).length < .0001,p.name
