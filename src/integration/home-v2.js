@@ -10,17 +10,15 @@ export function withPrimaryChrome(kit, initial, actions, selected, createBody) {
   const identity = view => ({ label: view.signedIn ? view.handle?.split('#')[0] ?? '' : 'Guest',
     subLabel: view.signedIn ? view.tierLabel ?? '' : 'Login To Save Progress' });
   Object.assign(account, identity(initial));
-  const bars = buildHomeV2Bars({ kit, menu }, { account, selected, items: [
-    { key: 'home', label: 'Home', icon: 'home' }, { key: 'search', label: 'Search', icon: 'search' },
-    { key: 'library', label: 'Library', icon: 'library' }, { key: 'friends', label: 'Friends', icon: 'friends' },
-    { key: 'settings', label: 'Settings', icon: 'settings' },
-  ], utilities: [
+  const bars = buildHomeV2Bars({ kit, menu }, { account, selected, navOption: 'a',
+    ...(kit.metrics.id === 'mobile' ? {} : { width: 960 }), utilities: [
     { id: 'mode', icon: menu.xr.active ? 'exitvr' : 'fullscreen', onSelect: actions.fullscreen },
     { id: 'calibrate', icon: 'calibrate', tip: 'Calibrate', onSelect: actions.calibrate },
     { id: 'settings', icon: 'settings', tip: 'Settings', onSelect: actions.settings },
   ], onSelect: key => actions[key === 'search' && selected === 'search' ? 'searchRoute' : key]?.() });
+  const removeBars = () => { bars.dispose?.(); for (const p of bars) kit.remove(p); };
   let body, removed = false;
-  try { body = createBody(); } catch (error) { for (const p of bars) kit.remove(p); throw error; }
+  try { body = createBody(); } catch (error) { removeBars(); throw error; }
   return {
     get parts() { return [...bars, ...body.parts]; },
     snapshot() { return removed ? null : body.snapshot?.() ?? null; },
@@ -33,7 +31,7 @@ export function withPrimaryChrome(kit, initial, actions, selected, createBody) {
       body.update(view);
     },
     reveal(options) { if (!removed) { kit.reveal(bars, options); body.reveal(options); } },
-    remove() { if (!removed) { removed = true; body.remove(); for (const p of bars) kit.remove(p); } },
+    remove() { if (!removed) { removed = true; body.remove(); removeBars(); } },
   };
 }
 
@@ -51,7 +49,9 @@ export function homeScreenModel(view) {
     feed: { status: view.loading ? 'loading' : view.error ? 'error' : rows.some(r => r.cards.length) ? 'ready' : 'empty', detail: view.error || '' },
     friends: view.signedIn === false
       ? { status: 'empty', title: 'Find your workout crew', detail: 'Sign in to see friends.', items: [] }
-      : { status: 'unavailable', title: view.friendsCard?.title ?? '', detail: (view.friendsCard?.lines ?? []).join('\n'), items: [] },
+      : view.signedIn === true
+        ? { status: 'ready', title: 'Your workout crew', detail: 'View friends', items: [] }
+        : { status: 'unavailable', title: '', detail: '', items: [] },
     activity: { status: 'unavailable', title: '', detail: '', items: [] } };
 }
 

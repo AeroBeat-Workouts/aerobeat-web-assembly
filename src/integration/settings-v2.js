@@ -3,11 +3,24 @@
 import { buildHomeV2Bars, disableTarget } from '@aerobeat/web-ui/menu-kit';
 import * as screens from '@aerobeat/web-ui/screens';
 
-const NAV = [
-  { key: 'home', label: 'Home', icon: 'home' }, { key: 'search', label: 'Search', icon: 'search' },
-  { key: 'library', label: 'Library', icon: 'library' }, { key: 'friends', label: 'Friends', icon: 'friends' },
-  { key: 'settings', label: 'Settings', icon: 'settings' },
-];
+// The game has no playlist editor or recordings service yet. Use the SDK's
+// capability-off states rather than populating either screen with demo data.
+export function renderDestinationV2(kit, view, actions, route) {
+  if (route === 'create') return publicUtility(kit, view, actions, route, screens.createCreateScreen,
+    () => ({ title: 'Create', subtitle: null, capable: false, enabled: false, query: null,
+      queryControl: { label: 'Search', enabled: false }, typing: false,
+      providerTitle: null, providerId: null, providers: [], resultsTitle: null,
+      resultsMessage: 'Playlist creation is not available yet.', resultsStatus: 'unavailable', results: [],
+      playlist: { id: null, name: null, summary: null, message: null, songs: [], rename: null, save: null } }), () => ({}));
+  if (route === 'recordings') return publicUtility(kit, view, actions, route, screens.createRecordingsScreen,
+    () => ({ capability: 'unavailable', status: 'unavailable', disabled: true, tab: 'library',
+      slots: [], selected: null, slotsLabel: null, emptyTitle: 'Recordings',
+      emptyDetail: 'Recordings are not available yet.', manageTitle: 'Manage', manageDetail: null,
+      deleteConfirmation: null }), () => ({}));
+  if (route === 'lobby') return publicUtility(kit, view, actions, route, screens.createComingSoonScreen,
+    () => ({ name: 'v2-lobby', title: 'Lobby' }), () => ({}));
+  throw new Error('This destination is not available yet.');
+}
 
 // Shared host chrome/lifetime only; no body drawing or fallback renderer.
 export function utilityScreen(kit, initial, actions, selected, createBody) {
@@ -16,12 +29,12 @@ export function utilityScreen(kit, initial, actions, selected, createBody) {
   const busy = () => Boolean(view.saving || view.loading);
   const request = (fn, ...args) => { if (!removed && !busy()) return fn?.(...args); };
   const account = { label: '', subLabel: '', onSelect: () => request(actions.account) };
-  const navigation = [{ key: 'back', label: 'Back', icon: 'back' }, ...NAV];
-  const createBars = () => buildHomeV2Bars({ kit, menu }, { account, selected, items: navigation,
+  const createBars = () => buildHomeV2Bars({ kit, menu }, { account, selected, navOption: 'a',
+    ...(kit.metrics.id === 'mobile' ? {} : { width: 960 }),
     utilities: [
       { id: 'mode', icon: menu.xr.active ? 'exitvr' : 'fullscreen', onSelect: () => request(actions.fullscreen) },
       { id: 'calibrate', icon: 'calibrate', tip: 'Calibrate', onSelect: () => request(actions.calibrate) },
-      { id: 'settings', icon: 'settings', tip: 'Settings', onSelect: () => request(actions.settings) },
+      { id: 'back', icon: 'back', tip: 'Back', onSelect: () => request(actions.back) },
     ], onSelect: key => request(actions[key]) });
   const barFrame = () => JSON.stringify([kit.metrics, kit.layout, menu.xr.active]);
   let bars = createBars(), frame = barFrame(), body;
@@ -36,8 +49,14 @@ export function utilityScreen(kit, initial, actions, selected, createBody) {
     account.label = view.signedIn === true ? view.handle?.split('#')[0] || 'Your account' : view.signedIn === false ? 'Guest' : '—';
     account.subLabel = view.signedIn === true ? view.tierLabel || '' : view.signedIn === false ? 'Login To Save Progress' : '';
     parts.splice(0, parts.length, ...bars, ...body.parts);
-    for (const item of navigation) { const p = bars.find(p => p.name === 'v2-nav-' + item.key); p.set({ locked: false }); disableTarget(menu, p, busy() || !actions[item.key]); }
-    for (const [name, action] of [['v2-top-bar', 'account'], ['v2-utility-mode', 'fullscreen'], ['v2-utility-calibrate', 'calibrate'], ['v2-utility-settings', 'settings']])
+    if (busy()) bars.closeMore?.();
+    for (const p of bars) {
+      if (!p.name.startsWith('v2-nav-') || p.name === 'v2-nav-bg') continue;
+      const key = p.name.slice('v2-nav-'.length);
+      p.set({ locked: false });
+      disableTarget(menu, p, busy() || (key !== 'more' && !actions[key]));
+    }
+    for (const [name, action] of [['v2-top-bar', 'account'], ['v2-utility-mode', 'fullscreen'], ['v2-utility-calibrate', 'calibrate'], ['v2-utility-back', 'back']])
       disableTarget(menu, bars.find(p => p.name === name), busy() || !actions[action]);
     for (const p of bars) p.redraw();
   }

@@ -44,9 +44,15 @@ test('guest Home Friends card opens the shared Friends route without exposing pr
   card.onSelect(card, input);
   assert.deepEqual(f.calls, [['friends', undefined, card, input]]);
   f.screen.update({ ...f.view, signedIn: true });
-  assert.equal(f.find('v2-friends-empty')?.onSelect == null, true);
+  const signedCard = f.find('v2-friends-empty');
   card.onSelect(card, input);
-  assert.equal(f.calls.length, 1);
+  assert.equal(f.calls.length, 1, 'stale guest target is inactive');
+  signedCard.onSelect(signedCard, input);
+  assert.deepEqual(f.calls[1], ['friends', undefined, signedCard, input]);
+  f.screen.update({ ...f.view, signedIn: undefined });
+  assert.equal(f.find('v2-friends-empty')?.onSelect == null, true);
+  signedCard.onSelect(signedCard, input);
+  assert.equal(f.calls.length, 2);
 });
 test('Home model seeds the actual daily or first supplied playlist without inventing data',()=>{
   const daily={id:'daily-api-id',name:'Daily'},card={id:'recommended-api-id',name:'Recommended'},archive={id:'archive-api-id',name:'Archive'};
@@ -160,7 +166,7 @@ test('route host retains one shared kit and rolls back failed body replacement',
   host.show('setup',build);const prior=host.screen;
   failShared=true;assert.throws(()=>host.show('home',build),/supplier unavailable/);assert.equal(host.screen,prior);assert.equal(removed,0);
   failShared=false;host.show('home',build);host.show('preview',build);const preview=host.screen,shared=host.kit,kept={};shared.items.add(kept);
-  assert.throws(()=>host.show('more',kit=>{kit.items.add({partial:true});throw new Error('renderer failed');}),/renderer failed/);
+  assert.throws(()=>host.show('settings',kit=>{kit.items.add({partial:true});throw new Error('renderer failed');}),/renderer failed/);
   assert.equal(host.screen,preview);assert.equal(host.kit,shared);assert.deepEqual([...shared.items],[kept]);host.dispose();
   assert.deepEqual(events,['create:legacy','create:shared','dispose:legacy','dispose:shared']);assert.equal(updates.size,0);
 });

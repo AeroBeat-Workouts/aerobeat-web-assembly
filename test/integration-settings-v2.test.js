@@ -78,7 +78,7 @@ test('Account public guest/signed-in body preserves unknown facts, real handle, 
   assert.ok(drawn.includes('— total hours')); assert.ok(!drawn.some(t => /\b0 total hours|\b0-day|Premium trends/.test(t)));
   for (const id of ['download-data', 'delete-account']) { const p = f.find('account-' + id); f.select(p.name); assert.deepEqual(f.calls.at(-1), ['select', id, p, 'native-test']); }
   assert.equal(f.find('account-delete-confirm'), undefined, 'no locally invented confirmation');
-  f.screen.update({ signedIn: true, rows, saving: true }); f.select('account-delete-account'); f.select('v2-nav-back'); assert.equal(f.calls.length, 3);
+  f.screen.update({ signedIn: true, rows, saving: true }); f.select('account-delete-account'); f.select('v2-utility-back'); assert.equal(f.calls.length, 3);
   assert.equal(f.find('account-delete-account').target.disabled, true); f.cleanup();
 });
 
@@ -105,7 +105,7 @@ test('Account switches only from explicit dataRights snapshot; SDK data body pre
   assert.ok(f.draw().join(' ').includes(rights.explanation[0].text), 'warning survives a failed deletion');
   f.select('account-delete-confirm'); assert.equal(f.calls.length, 2, 'genuine retry stays enabled');
   f.screen.update({ signedIn: true, saving: true, dataRights: { ...rights, status } });
-  f.select('account-delete-confirm'); f.select('account-delete-cancel'); f.select('v2-nav-back'); assert.equal(f.calls.length, 2);
+  f.select('account-delete-confirm'); f.select('account-delete-cancel'); f.select('v2-utility-back'); assert.equal(f.calls.length, 2);
   assert.equal(f.find('account-delete-confirm').target.disabled, true);
   f.screen.update({ signedIn: true, dataRights: rights }); const cancel = f.find('account-delete-cancel'); f.select(cancel.name);
   assert.deepEqual(f.calls.at(-1), ['select', 'delete-cancel', cancel, 'native-test']);
@@ -159,7 +159,7 @@ test('Settings camera intent remains separate from recalibration; public camera 
   f.screen.update({ ...model, enabled: false }); assert.equal(f.find('camera-menu-controls-point-swipe').target.disabled, true);
   f.screen.update({ ...model, options: model.options.map(o => ({ ...o, enabled: o.id !== 'point-swipe' })) });
   f.select('camera-menu-controls-point-swipe'); assert.equal(f.calls.length, model.options.length);
-  f.select('v2-nav-back'); assert.deepEqual(f.calls.at(-1), ['back']); assert.equal(f.find('back'), undefined); f.cleanup();
+  f.select('v2-utility-back'); assert.deepEqual(f.calls.at(-1), ['back']); assert.equal(f.find('back'), undefined); f.cleanup();
   const missing = fixture(renderCameraMenuControlsV2, model, { callbacks: { setCameraControls: undefined } });
   assert.equal(missing.find('camera-menu-controls-point-swipe').target.disabled, true); missing.cleanup();
 });
@@ -171,7 +171,7 @@ test('public geometry and target minima follow the real profile in phone/XR and 
       const f = fixture(render, view, options), panel = f.find(name);
       const c = name === 'v2-settings' ? f.kit.layout.homeCentre : f.kit.layout.centre;
       assert.deepEqual([panel.x, panel.y, panel.w, panel.h], [c.x, c.y, c.w, c.h]);
-      const back = f.find('v2-nav-back'); assert.ok(back.y - back.h / 2 > c.bottom);
+      const back = f.find('v2-utility-back'); assert.ok(back.y + back.h / 2 < c.y - c.h / 2);
       for (const p of f.kit.items) if (p.target && !p.hidden) assert.ok(p.w >= f.kit.metrics.TARGET_MIN && p.h >= f.kit.metrics.TARGET_MIN, p.name);
       f.cleanup();
     }
@@ -334,7 +334,7 @@ test('Info does not invent source destinations or callbacks; null fields and com
   const f = fixture(renderInfoAboutV2, { notices: [notice] });
   assert.ok(f.draw().includes('Different supplied library')); assert.equal(f.find('info-source-other'), undefined); assert.equal(f.calls.length, 0); f.cleanup();
   const missing = fixture(renderInfoAboutV2, { notices: [{ ...notice, sourceUrl: 'https://example.test/actual-source' }] }, { callbacks: { openSource: undefined, back: undefined } });
-  assert.equal(missing.find('info-source-other'), undefined); assert.equal(missing.find('info-back'), undefined); assert.equal(missing.find('v2-nav-back').disabled, true);
+  assert.equal(missing.find('info-source-other'), undefined); assert.equal(missing.find('info-back'), undefined); assert.equal(missing.find('v2-utility-back').disabled, true);
   missing.cleanup();
 });
 

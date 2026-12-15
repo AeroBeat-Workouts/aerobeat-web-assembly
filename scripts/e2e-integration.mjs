@@ -2426,12 +2426,14 @@ async function round5FirstVertical(J) {
     await select('v2-nav-settings');
     must(`${J.j} native Settings opens`, await route('settings'));
     await target('v2-settings-theme');
-    must(`${J.j} Settings omits Input and includes common Friends navigation`, await ev(() => {
+    must(`${J.j} Settings omits Input and uses the common footer`, await ev(() => {
       const keys = [...window.__integration.round5.kit.items].filter(p => p.alive && !p.removing && !p.hidden).map(p => p.key);
-      return keys.includes('v2-settings-theme') && !keys.includes('v2-settings-input') && keys.includes('v2-nav-friends');
+      return keys.includes('v2-settings-theme') && !keys.includes('v2-settings-input') && keys.includes('v2-nav-home') && !keys.includes('v2-nav-friends');
     }));
-    await select('v2-nav-friends');
-    must(`${J.j} Settings opens common Friends`, await route('friends'));
+    await select('v2-nav-home');
+    must(`${J.j} Settings returns to the Home Friends card`, await route('home'));
+    await select('v2-friends-empty');
+    must(`${J.j} Home opens common Friends`, await route('friends'));
     await select('v2-nav-settings');
     must(`${J.j} Friends returns to Settings`, await route('settings'));
     await select('v2-nav-home');

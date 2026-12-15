@@ -12,7 +12,7 @@ import * as primitives from '@aerobeat/theme-frutiger-aqua/primitives';
 import { createRound5Host } from '../src/integration/round5-host.js';
 import { renderLibraryV2 } from '../src/integration/library-v2.js';
 import { renderHomeV2 } from '../src/integration/home-v2.js';
-import { renderSettingsV2 } from '../src/integration/settings-v2.js';
+import { renderDestinationV2, renderSettingsV2 } from '../src/integration/settings-v2.js';
 import { CAMERA_MENU_CONTROLS_SETTING } from '../src/integration/camera-menu-controls.js';
 import { previewScreenModel } from '../src/integration/preview-screen-model.js';
 import { renderPreviewV2 } from '../src/integration/preview-v2.js';
@@ -74,7 +74,7 @@ function fixture(t) {
   const pc = { Entity, Vec3, ShaderMaterial, Layer };
   let failure = null;
   const host = createRound5Host({ menu, pc, makeSharedKit: createKit,
-    sharedRoutes: ['home', 'preview', 'search', 'settings', 'friends', 'library', 'archive', 'for-you', ...ONBOARDING_V2_ROUTES] });
+    sharedRoutes: ['home', 'preview', 'search', 'settings', 'friends', 'lobby', 'create', 'recordings', 'library', 'archive', 'for-you', ...ONBOARDING_V2_ROUTES] });
   const playlist = { id: 'existing', name: 'Existing playlist', maps: [{ id: 'song', songName: 'Existing song' }] };
   const vertical = { route: 'preview', playlist, busy: false }, notes = [], starts = [];
   const modifiers = { speed: 1, locked: false };
@@ -96,7 +96,7 @@ function fixture(t) {
     getGameSetupSnapshot: () => ({ obstaclesEnabled: true }),
     previewChoices: () => ({ mode: 'flow', lane: 'off', knees: true }),
     selectPlaylist() {}, selectMode() {}, selectPreviewLane() {}, selectPreviewKnees() {}, selectPreviewModifier() {},
-    renderHomeV2, renderPreviewV2, renderSettingsV2, renderSearchV2,
+    renderHomeV2, renderPreviewV2, renderSettingsV2, renderSearchV2, renderDestinationV2,
     getSearchController: () => ({}), createTextEntry: () => ({ dispose() {} }), imageFor: () => null,
     renderLibraryV2(kit, view, actions) {
       const screen = renderLibraryV2(kit, view, actions);
@@ -134,7 +134,7 @@ test('actual admission-rejected Workout keeps Library and subsequent navigation 
   h.select('v2-nav-settings'); assert.equal(h.host.route, 'settings', h.notes.join('\n'));
   h.settle();
   assert.ok(![...h.host.kit.items].some(p => p.name === 'settings-more' && p.alive && !p.removing));
-  for (const name of ['v2-settings', 'v2-nav-library', 'v2-nav-friends']) {
+  for (const name of ['v2-settings', 'v2-nav-home', 'v2-nav-search', 'v2-nav-library', 'v2-nav-lobby', 'v2-nav-create', 'v2-nav-recordings', 'v2-nav-settings']) {
     assert.ok([...h.host.kit.items].some(p => p.name === name && p.alive && !p.removing && p.root.enabled && p.show > .9), name);
   }
   h.select('v2-nav-library'); assert.equal(h.host.route, 'library', h.notes.join('\n'));
@@ -142,7 +142,18 @@ test('actual admission-rejected Workout keeps Library and subsequent navigation 
   h.select('v2-nav-library'); assert.equal(h.host.route, 'library');
   h.select('v2-nav-search'); assert.equal(h.host.route, 'search', h.notes.join('\n'));
   h.select('v2-nav-library'); assert.equal(h.host.route, 'library');
-  h.select('v2-nav-back'); assert.equal(h.host.route, 'home', h.notes.join('\n'));
+  h.select('v2-utility-back'); assert.equal(h.host.route, 'home', h.notes.join('\n'));
+});
+test('wide Home opens shared capability-off destinations and returns without a second More page', t => {
+  const h = fixture(t); h.run('showRound5("home")');
+  for (const route of ['lobby', 'create', 'recordings']) {
+    h.settle();
+    assert.ok(![...h.host.kit.items].some(p => p.name === 'v2-nav-more' && p.alive && !p.removing));
+    h.select('v2-nav-' + route); assert.equal(h.host.route, route, h.notes.join('\n'));
+    h.settle();
+    h.select('v2-utility-back'); assert.equal(h.host.route, 'home', h.notes.join('\n'));
+  }
+  assert.deepEqual(h.starts, []);
 });
 for (const failure of ['build', 'reveal', 'null', 'unrenderable']) test(`actual ${failure} failure preserves previous screen, route and targets; retry works`, t => {
   const h = fixture(t); h.run('showRound5("preview")');
