@@ -2382,15 +2382,13 @@ for (const outcome of ['success', 'failure']) test(`actual playing caches once w
   assert.deepEqual(f.graph.content.readAsset(f.bundle.songFilename), before);
   assert.equal(f.caches[0].options.deferRefresh, true);
   if (outcome === 'success') {
-    // The worker commit is complete; expose its ordinary targeted storage summary.
-    f.graph.authoring = { async getCollection(id) {
-      assert.equal(id, f.family.collectionId);
-      return { collectionId: id, songName: f.family.collection.songName,
-        packages: f.family.entries.map(entry => ({ packageId: entry.packageId,
-          packageKey: `${entry.packageId}@${entry.wrapper.packageHash.slice(7, 19)}`,
-          difficultyId: entry.difficultyId, difficultyLabel: entry.label })) };
-    } };
-    f.cacheResult.resolve(f.selection);
+    // The worker returns its validated summary with the selection, not via a host read.
+    f.cacheResult.resolve({ ...f.selection, collection: {
+      collectionId: f.family.collectionId, songName: f.family.collection.songName,
+      packages: f.family.entries.map(entry => ({ packageId: entry.packageId,
+        packageKey: `${entry.packageId}@${entry.wrapper.packageHash.slice(7, 19)}`,
+        difficultyId: entry.difficultyId, difficultyLabel: entry.label }))
+    } });
   } else f.cacheResult.reject(new Error('synthetic storage failure'));
   await f.family.cachePromise;
   assert.equal(f.family.cacheState, outcome === 'success' ? 'stored' : 'failed');
