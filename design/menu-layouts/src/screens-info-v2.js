@@ -23,7 +23,12 @@ export const infoV2Model = Object.freeze({ title: 'Info', notices: Object.freeze
 ]) });
 
 narrowFramedScreens.add('home-v2-info');
-registerSettingsEntries(({ nav }) => [['info', 'Info', () => nav.go('home-v2-info')]]);
+import { accountLegalUrls } from './issue-links.js';
+registerSettingsEntries(({ nav }) => [
+  ['info', 'Info', () => nav.go('home-v2-info')],
+  ...[['terms', 'Terms of Service'], ['privacy', 'Privacy Policy'], ['copyright', 'Copyright / DMCA']]
+    .map(([id, label]) => [id, label, () => window.open(accountLegalUrls[id], '_blank', 'noopener,noreferrer')]),
+]);
 export const infoV2Screens = {
   'home-v2-info': {
     build(ctx) {

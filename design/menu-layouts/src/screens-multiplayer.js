@@ -358,12 +358,8 @@ function safetyScreen(view) {
     return screen.parts;
   };
 }
-// Existing canonical destinations confirmed by the website owner.
-export const accountLegalUrls = {
-  terms: 'https://www.aerobeat-workouts.com/legal/terms/',
-  copyright: 'https://www.aerobeat-workouts.com/help/copyright/',
-  privacy: 'https://www.aerobeat-workouts.com/legal/privacy/',
-};
+import { accountLegalUrls } from './issue-links.js';
+export { accountLegalUrls };
 const POLICY = ['Choose what you share in Multiplayer Options. You can change these choices in Settings.',
   'Presence is for accepted friends. Your avatar and voice are for people in your lobby, who may include friends of friends. Saving a preference does not grant device permissions or start sharing.',
   'Microphone access needs a separate local action and device permission when entering a room. You can continue muted.',

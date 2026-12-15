@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Copyright notices and removals — AeroBeat</title>
+<link rel="stylesheet" href="../../legal/legal.css">
+<link rel="stylesheet" href="./form.css">
+<script type="module" src="./form.mjs"></script>
+<meta name="referrer" content="no-referrer">
+</head>
+<body>
+<main>
+<p class="brand"><a href="../../">AeroBeat</a></p>
+<h1>Copyright notices and removals</h1>
+<p class="meta">Updated December 14, 2026. AeroBeat is operated by Gambit Games LLC.</p>
+
+<section aria-labelledby="submit-notice">
+<h2 id="submit-notice">Choose the host, then submit a copyright notice</h2>
+<p>AeroBeat reviews claims about content it controls: themes, athlete-uploaded songs,
+videos and covers stored on AeroBeat servers, and athlete playlists. For a claim about a
+BeatSaver-hosted song, including a song in the Playlist of the Day, contact
+<a href="https://beatsaver.com/">BeatSaver</a> as the host. An AeroBeat playlist containing a
+BeatSaver song does not make AeroBeat the host of that song. Identify whether your claim
+concerns the playlist itself or the externally hosted song.</p>
+<p>The game's ! report action covers songs and playlists. Ordinary community reports are
+separate from this copyright notice process. A report link may prefill editable playlist
+and song IDs; these are location hints, not a finding about ownership or infringement.</p>
+<p>Copyright owners and their authorized agents can submit a notice by email without an
+AeroBeat account. This form is for copyright claims, not ordinary community reports.
+Submission means pending review, not automatic removal or a decision about infringement.</p>
+<p>This is general information, not legal advice or a guarantee of statutory safe-harbor
+protection. Notices have legal consequences; consider legal advice before submitting.</p>
+<p id="privacy-warning"><strong>Include only the information needed for your claim.</strong>
+Your notice and contact details may be shared with the person whose material is identified.
+Do not include passwords, payment details, identity documents or unrelated sensitive data.
+We do not use these contact details for marketing or SMS.</p>
+<noscript><p>The online form requires JavaScript. Please use the email instructions below instead.</p></noscript>
+<form id="copyright-form" aria-describedby="privacy-warning" hidden>
+<p>All fields are required except the optional playlist and song context.
+The complete notice must fit within 64 KiB of text; keep descriptions focused.</p>
+<fieldset><legend>Your contact details</legend>
+<p id="profile-status" role="status"></p>
+<label for="claimant-name">Full legal name</label>
+<input id="claimant-name" name="name" autocomplete="name" maxlength="200" required>
+<label for="claimant-email">Email address</label>
+<input id="claimant-email" name="email" type="email" autocomplete="email" maxlength="320" required>
+<label for="claimant-address">Postal address</label>
+<textarea id="claimant-address" name="address" autocomplete="street-address" rows="3" maxlength="2000" required></textarea>
+<label for="claimant-phone">Telephone number (include country code)</label>
+<input id="claimant-phone" name="phone" type="tel" autocomplete="tel" maxlength="80" required>
+</fieldset>
+<fieldset><legend>Work and material to review</legend>
+<label for="work">Identify the copyrighted work you own or represent</label>
+<textarea id="work" name="work" rows="4" maxlength="8000" required></textarea>
+<label for="locations">Identify the alleged infringing material and where it appears</label>
+<p id="locations-help">Include specific links, song titles, playlist details or other information
+that lets us locate it. Internal song IDs are not required. Selected songs below are added to this description.</p>
+<textarea id="locations" name="locations" rows="5" maxlength="12000" aria-describedby="locations-help" required></textarea>
+</fieldset>
+<fieldset><legend>Optional playlist and song context</legend>
+<p id="host-routing" role="status"></p>
+<label for="playlist-source">Playlist source (optional)</label>
+<select id="playlist-source" name="playlistSource"><option value="aerobeat">AeroBeat</option><option value="beatsaver">BeatSaver</option></select>
+<label for="playlist-id">Playlist ID (optional)</label>
+<input id="playlist-id" name="playlistId" maxlength="256">
+<label for="song-key">Song IDs (optional, one per line)</label>
+<textarea id="song-key" name="songKey" rows="3" maxlength="25700" aria-describedby="song-help"></textarea>
+<p id="song-help">If supplied by AeroBeat, these have the form provider:ID.
+At most 100 IDs, each up to 256 characters. Otherwise leave this blank.</p>
+<button id="load-playlist" type="button">Load playlist songs</button>
+<p id="playlist-status" role="status"></p>
+<div id="playlist-songs"></div>
+</fieldset>
+<fieldset><legend>Required statements and signature</legend>
+<label class="affirmation"><input name="goodFaith" type="checkbox" required>
+<span>I have a good-faith belief that use of the material in the manner complained of
+is not authorized by the copyright owner, its agent, or the law.</span></label>
+<label class="affirmation"><input name="accuracyAuthority" type="checkbox" required>
+<span>The information in this notice is accurate and, under penalty of perjury, I am
+the owner, or am authorized to act on behalf of the owner, of an exclusive right that is allegedly infringed.</span></label>
+<label for="signature">Electronic signature (type your full legal name)</label>
+<input id="signature" name="signature" autocomplete="off" maxlength="200" required>
+</fieldset>
+<p id="form-error" role="alert" tabindex="-1"></p>
+<p>This form checks your notice without sending it. To submit it, use the email instructions below.</p>
+<button id="submit-button" type="submit">Check copyright notice</button>
+<p id="form-status" role="status" tabindex="-1"></p>
+</form>
+</section>
+
+<h2>When an AeroBeat-hosted song is removed</h2>
+<p>The following process applies to songs hosted by AeroBeat, not BeatSaver-hosted songs.
+A claim about an AeroBeat theme, uploaded video or cover, or athlete playlist should
+identify that specific material for review; it is not automatically a claim against every song in a playlist.</p>
+<p>If we act on a copyright notice for an AeroBeat-hosted song, the song cannot be played or uploaded again
+as the same file while the removal is in effect. We remove its audio and generated
+charts from active service, keeping inaccessible copies for eligible counter-notice
+restoration. Affected playlists show a removal message. Where a suitable archive playlist is available, we offer a
+replacement and update affected daily playlists.</p>
+<p>If your library is affected, we tell you in your AeroBeat inbox. An email may also
+be sent when email delivery is available. The message identifies the claimant and
+explains how to dispute the removal. A removal notice is not a court decision that
+you infringed copyright.</p>
+
+<h2 id="counter-notice">How to send a counter-notice</h2>
+<p>If you believe your material was removed by mistake or misidentification, you may
+send a counter-notice. Only do this if you have a good-faith basis for disputing the
+removal. A counter-notice has legal consequences; consider getting legal advice.</p>
+<p>Contact our designated agent at
+<a href="mailto:gambitgamesllc@gmail.com">gambitgamesllc@gmail.com</a>
+with the subject “Copyright counter-notice”. Include:</p>
+<ul>
+<li>Your physical or electronic signature.</li>
+<li>The material that was removed and where it appeared before removal. Include the
+notice ID from your inbox, the song or playlist link, and your AeroBeat account identifier.</li>
+<li>Your name, address and telephone number, and an email address where we can reach you.</li>
+<li>A statement, under penalty of perjury, that you have a good-faith belief the
+material was removed or disabled because of a mistake or misidentification.</li>
+<li>A statement that you consent to the jurisdiction of the Federal District Court
+for the judicial district in which your address is located, or, if your address is
+outside the United States, any judicial district in which the service provider may
+be found; and that you will accept service of process from the person who sent the
+original notice or that person's agent.</li>
+</ul>
+<p>We review the counter-notice before accepting it. A copy, including your contact
+details, is forwarded to the claimant. Do not include unrelated sensitive information.</p>
+<p>After an accepted counter-notice, we restore access in 10–14 business days
+unless the claimant tells us they have filed a court action seeking to restrain
+the alleged infringement. The related strike is paused during this process;
+restoration removes that strike. We count business days using Coordinated Universal
+Time (UTC), excluding weekends and U.S. federal observed holidays. During a removal,
+we retain the affected content in restricted storage so access can be restored
+without requiring another upload. If an account was terminated, reinstatement
+also requires a separate human review of the updated record.</p>
+
+<h2>Repeat-infringer policy</h2>
+<p>Three active, confirmed infringements within 365 days result in account
+termination after human review. An allegation or an unreviewed notice alone is
+not a confirmed infringement. Our operator reviews the evidence before confirming
+a strike and records the decision. One notice affecting several of your copies
+counts as one strike for that notice, not one strike per copy. An accepted
+counter-notice pauses its strike while the dispute is reviewed; restoration
+removes that strike. A recorded court action can keep the removal and strike in
+place. Contact our designated agent if you believe your record is wrong.
+Do not try to evade a termination by creating another account or changing a file.</p>
+
+<h2>Human review of notices</h2>
+<p>Notices, including suspicious or disputed notices, are reviewed by our
+designated agent within two business days. Submission alone does not remove
+content or create a strike. If you have not heard from us, contact the designated
+agent below with your notice ID.</p>
+
+<h2>Reporting copyright infringement</h2>
+<p>If you cannot use the form, email our designated agent at
+<a href="mailto:gambitgamesllc@gmail.com">gambitgamesllc@gmail.com</a> with the
+subject “Copyright notice”. Include your name, email, postal address, telephone number,
+the copyrighted work, the specific material and locations to review, both statements
+shown in the form above, and your physical or electronic signature. We review notices
+before taking action. Keep a copy of your notice for your records.</p>
+
+<h2>Designated agent contact</h2>
+<p>Our registered designated agent is <strong>Derrick Barra, Gambit Games LLC</strong>.
+Email: <a href="mailto:gambitgamesllc@gmail.com">gambitgamesllc@gmail.com</a>.
+US Copyright Office registration: <strong>DMCA-1088185</strong>.
+The designation is active, effective December 2, 2026. See the
+<a href="https://dmca.copyright.gov/osp/">public DMCA Designated Agent Directory</a>
+(search for “Gambit Games LLC” or “aerobeat-workouts.com”).</p>
+<p><a href="../../legal/terms/index.html">Terms of Service</a> · <a href="../../legal/privacy/index.html">Privacy Policy</a></p>
+</main>
+</body>
+</html>

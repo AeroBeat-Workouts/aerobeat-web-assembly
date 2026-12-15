@@ -50,10 +50,10 @@ function setup() {
   document.querySelector('#playlist-context').textContent = playlistName || (params.has('playlist') ? `Playlist: ${playlist}` : 'Morning Mix');
   document.querySelector('#song-context').textContent = `${songs.length} song${songs.length === 1 ? '' : 's'}`;
 
-  const other = new URL(copyright ? 'report.html' : 'copyright.html', window.location.href);
-  other.searchParams.set('playlist', playlist);
-  songs.forEach((song) => other.searchParams.append('song', song.id));
-  other.searchParams.set('category', copyright ? 'other' : 'copyright');
+  const other = new URL(copyright ? 'report.html' : './help/copyright/index.html', window.location.href);
+  other.searchParams.set(copyright ? 'playlist' : 'playlistId', playlist);
+  songs.forEach((song) => other.searchParams.append(copyright ? 'song' : 'songKey', song.id));
+  if (copyright) other.searchParams.set('category', 'other');
   document.querySelector('#other-form').href = other.href;
 
   let checks = [];
