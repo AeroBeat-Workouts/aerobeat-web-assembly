@@ -24,7 +24,12 @@ Delivered `cross-v1/index.html` to Cookie and Explorer. All 66 files matched. Re
 1. aerobeat-web-assembly-tfs4y: animate both approved crosses on both avatars with original idle and approved switch. Match jab timing, paired views and speeds. Check geometry, get fresh review and deliver cross-proof-v1 to Cookie and Explorer. Tracker: cross-proof-a, cross-proof-b. Delivered matching copies. Use `cross=True` in `run()` and `--cross` when composing each video. Both decoded 3,600 frames. Checked all distinct poses for shoe placement and glove clearance. Sampled idle and switch frames matched the jab renders pixel for pixel. First review found touching header text. Shifted the caption and re-encoded both. Fresh review passed both speeds and contacts.
 2. aerobeat-web-assembly-pgzc8: then pose the lead hook on both avatars in both stances. Repeat static gallery checks, review independently, deliver and stop before animation. Tracker: hook-a, hook-b. Delivered `lead-hook-v1/index.html`. Adjusted B’s hook depth to clear the guarding glove in southpaw follow-through. All 20 reopened scenes passed: no actions, matching base guards, contact elbow angles 93.9–96.4°, opposite shoulders retreating, sole gap at most .000003, and no tested intersections. Fresh review passed 60 views. All 66 gallery files matched on Cookie and Explorer. Rebuild with `hook_sheet()` and `python3 tools/jab_gallery.py --hook`.
 
-Derrick approved both cross videos and B’s jab at 5:32 PM ET. Stop here pending his review of the static hook.
+Derrick approved both cross videos and B’s jab at 5:32 PM ET. He approved the lead hook sheet at 5:35 PM ET.
+
+## Hook proofs
+
+1. aerobeat-web-assembly-4odqe: animate the approved lead hook from both stances on A and B with the same bob, switch, views and speeds as the cross. Verify the poses, review independently and deliver lead-hook-proof-v1. Tracker: lead-proof-a, lead-proof-b. Delivered matching copies on Cookie and Explorer. Use `hook=True` in `run()` and `--hook` in the video composer. Both videos decoded 3,600 frames. All distinct poses passed shoe and glove checks. Sampled idle and switch frames matched the approved cross exactly. Fresh review passed 34 timestamps per avatar.
+2. aerobeat-web-assembly-z2r91: then render the rear hook pose sheet for both stances and avatars. Check the static scenes and gallery, review independently and deliver. Stop before animation. Tracker: rear-hook-a, rear-hook-b.
 
 Pico session-b9d8c50b-fcea-4387-b0bd-b3d2625359d4 on ghosts/helmet-fit. Approved static work only. Stop for Derrick’s review before any in-betweens.
 
