@@ -1167,7 +1167,7 @@ function selectPlaylist(playlist, initialSongId = null) {
   vertical.playlist = playlist; vertical.page = 0; vertical.error = "";
   vertical.progress = undefined; vertical.progressMine = null;
   showRound5("preview", typeof initialSongId === "string" ? { initialSongId } : null);
-  if (playlist.id && !playlist.generated) void loadPlaylistProgress(playlist);
+  if (playlist.id && !playlist.generated && playlist.source !== "library") void loadPlaylistProgress(playlist);
 }
 async function loadPlaylistProgress(playlist) {
   const athlete = auth.athlete;
@@ -1291,8 +1291,18 @@ function preparePreviewSong() {
   nextSong.start(owner, map, via);
 }
 function libraryView(route) {
-  // No personal history, bookmark or authored-workout store is available here.
-  return menuIdentityView({ libraryFeeds: { recent: [], bookmarks: [], "your-workouts": [] },
+  // Downloads are local selections, not server playlists or play history.
+  const downloads = [];
+  for (const song of game.libraryView?.songs ?? []) {
+    if (!song?.collectionId || isRemovedSong(song) || song.removed || song.state === "unavailable" || song.available === false || song.unavailable) continue;
+    const packageId = song.activePackageId ?? song.difficulties?.[0]?.packageId;
+    if (!packageId) continue;
+    const title = song.songName || song.collectionId;
+    const library = { title, collectionId: song.collectionId, packageId };
+    downloads.push({ id: `library:${song.collectionId}`, source: "library", name: title, owner: "", cover: null,
+      maps: [{ id: song.collectionId, name: title, songName: title, artist: song.artist ?? "", mapper: "", cover: null, library }] });
+  }
+  return menuIdentityView({ downloads, libraryFeeds: { recent: [], bookmarks: [], "your-workouts": [] },
     libraryState: vertical.libraryStates?.[route] ?? { filter: route === "archive" ? "daily" : route === "for-you" ? route : "recent" } });
 }
 function friendsMenuView() {

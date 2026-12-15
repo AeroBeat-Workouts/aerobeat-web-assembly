@@ -121,6 +121,23 @@ function fixture(t) {
     select(name) { const p = [...host.kit.items].find(p => p.name === name && !p.removing); assert.ok(p, name); p.onSelect(p); },
   };
 }
+test('Recent opens a playable import through native Preview and Workout without adding history', t => {
+  const h = fixture(t);
+  h.context.isRemovedSong = song => song.state === 'removed';
+  h.run(hook('selectPlaylist'));
+  const song = { collectionId: '06f3', songName: 'Imported', difficulties: [{ label: 'Easy', packageId: 'easy' }] };
+  h.context.game.libraryView.songs = [song, { ...song, collectionId: 'gone', state: 'removed' },
+    { ...song, collectionId: 'missing', available: false }, { collectionId: 'empty' }];
+  assert.equal(h.run('libraryView("library").libraryFeeds.recent.length'), 0);
+  h.run('showRound5("library")'); h.settle();
+  assert.ok(![...h.host.kit.items].some(p => p.name === 'search-result-1'));
+  h.select('search-result-0');
+  assert.equal(h.host.route, 'preview', h.notes.join('\n'));
+  h.select('preview-workout-cta');
+  assert.equal(h.starts[0][2].library.collectionId, '06f3');
+  assert.equal(h.starts[0][2].library.packageId, 'easy');
+});
+
 test('actual admission-rejected Workout keeps Library and subsequent navigation usable', t => {
   const h = fixture(t);
   h.run('showRound5("preview")'); assert.equal(h.host.route, 'preview', h.notes.join('\n'));

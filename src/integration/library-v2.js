@@ -32,7 +32,7 @@ function result(id, playlist, actions) {
   const { maps, name, completed } = playlist;
   const first = maps[0];
   const cover = playlist.cover ?? first.cover ?? actions.catalog?.().find(p =>
-    p.id === playlist.id && p.maps[0]?.id === first.id && p.maps[0].provider === first.provider)?.maps[0].cover;
+    p?.id === playlist.id && p.maps[0]?.id === first.id && p.maps[0].provider === first.provider)?.maps[0].cover;
   const total = playlist.totalSeconds ?? (maps.every(m => time(m.seconds))
     ? maps.reduce((sum, m) => sum + m.seconds, 0) : null);
   return { id, name, artwork: playlist.coverImage ?? (cover ? actions.imageFor?.(cover) : null) ?? null,
@@ -51,7 +51,8 @@ export function renderLibraryV2(kit, initial, actions) {
     const playlists = paths.has(filter) ? remote : view.libraryFeeds?.[filter] ?? [];
     const needle = query.trim().toLowerCase();
     visible.clear();
-    for (const p of playlists) {
+    const rows = filter === 'recent' ? [...playlists, ...(view.downloads ?? [])] : playlists;
+    for (const p of rows) {
       if (!p?.maps?.length || p.removed || p.locked || p.disabled) continue;
       if (needle && ![p.name, ...p.maps.flatMap(m => [m.songName, m.name, m.artist])]
         .some(value => value?.toLowerCase().includes(needle))) continue;
