@@ -1,8 +1,15 @@
 # Ghost Notes modifier
 
-Status: source complete; authorized RC 0.1.4 QA in progress. Bead `aerobeat-web-assembly-kd07u` remains open. Lead session-06f3d9d1-7928-4bf7-9598-040351850733 reports to Coordinator pico/session-bb753827-0df8-4e8c-ab91-f9a08e21b1d1 (replaces the prior Coordinator).
+Status: source complete; RC 0.1.5 webcam scoring diagnosis in progress. Bead `aerobeat-web-assembly-kd07u` remains open. Lead session-06f3d9d1-7928-4bf7-9598-040351850733 reports to Coordinator pico/session-bb753827-0df8-4e8c-ab91-f9a08e21b1d1 (replaces the prior Coordinator).
 
-## Latest resume — Dec15, 4:41 PM ET
+## Latest resume — Dec15, 4:49 PM ET
+Existing contact APIs were inspected against pinned gameplay44bcfcd7 and exact RC0.1.5 dependencies. They expose no historical evaluated saber sweep or rejected direction samples. The existing onRejectedContact callback fires after real geometry is touched but fails direction; it discards contact time. Therefore actual events8/9 wrong_direction establish some contact, not measured provenance, safe contact time or why direction failed. Full findings: SD rc015-contact-observability.md; parent read callback and coordinator source directly.
+
+Coordinator explicitly authorizes one local-only diagnostic: temporary read-only bounded observer on an isolated gameplay44bcfcd7 copy, no additional judge calls/state writes/threshold or scoring changes; NEVER publish RC/Latest. Run one genuine LEFT check on assigned D lane, then discard patch. Child2d873b48 owns isolated SD contact-diagnostic-source implementation/build; parent owns temporary SD contact-diagnostic-runner, adding only final readback of window.__aerobeatContactDiagnostics, static server/browser and actual check. No browser/server launched yet. Preserve original pixels/settings/assertions; correlate real contact times with that run's pixel-cut-safe interval. No product fix is implied.
+
+C19 separately handed pause correction RC32ba5c15/Latestcaf39ef4 to467; await integrated candidate intake before that genuine pause replay. Do not mix the fix into this exact-baseline contact diagnostic. Required installed0/11 (tracker342667). All prior jobs/browsers closed; hourly timer armed.
+
+## Pause ownership — Dec15, 4:41 PM ET
 Read completed SD rc015-left-diagnostic-analysis.md against actual evidence. All16 misses precede native T-pose pause, which precedes the sole rollback by1.4ms observation time. Exact source supports a stale same-frame advance after synchronous gesture pause. Coordinator explicitly assigns C19 the isolated RC0.1.5 correction and Latest port; C19 received diagnosis and authority. This is not a scoring fix. Score0 remains this Lead's separate investigation; neither collider dimensions nor safety/assertions may be changed to force a hit.
 
 Next concrete scoring step started: child2d873b48 now inspects existing exact-RC gameplay/contact/sweep observability for one cut-safe event, without edits/browser/framework. Output SD rc015-contact-observability.md must name a real getter/subscription or the smallest temporary source-owner observation at rejection. Prior firstMiss is publication-time only; later cut-safe events7–9 miss too. No unchanged replay. Current plan/Bead retain all installed gaps and0/11 required; no live browser/jobs. Hourlytimer armed.
