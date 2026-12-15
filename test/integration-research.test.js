@@ -113,16 +113,49 @@ test("bundle -> decoded AEROPKG1 retains the calibrated times and valid hashes",
   assert.equal(metadata.packageHash, exported.packageHash);
 });
 
+/** Model the current vendor boundary without downloading the research archive.
+ * @param {Uint8Array} audio */
+function researchSource(audio) {
+  const charts = structuredClone(bundle);
+  const archive = new TextEncoder().encode("32ca9 test archive");
+  const version = "a".repeat(40);
+  const url = `https://cdn.beatsaver.com/${version}.zip`;
+  Object.assign(charts.audioManifest.source, {
+    archiveSha256: sha256(archive), sourceVersionHash: version, sourceDownloadUrl: url
+  });
+  /** @type {string[]} */
+  const asked = [];
+  const vendor = {
+    transport: { getBytes: async (/** @type {URL} */ request) => {
+      assert.equal(request.href, url);
+      return archive;
+    } },
+    importLocalArchive: async (/** @type {Uint8Array} */ bytes) => {
+      assert.deepEqual(bytes, archive);
+      return { sourceHash: version, source: {
+        manifest: { audioPath: "song.egg" },
+        readEntry(/** @type {string} */ entry) {
+          asked.push(`${charts.audioManifest.source.mapId}/${entry}`);
+          return audio;
+        }
+      } };
+    }
+  };
+  const sourceVendor = /** @type {import('@aerobeat/web-vendor-beatsaver').AeroBeatSaverVendorService} */ (/** @type {unknown} */ (vendor));
+  return { charts, sourceVendor, asked };
+}
+
 test("audio that is not the original song.egg is refused", async () => {
-  await assert.rejects(buildResearchPackages(bundle, { acquireBeatSaverAudio: async () => fakeOgg(), importPackages: null }), /does not match/u);
+  const { charts, sourceVendor, asked } = researchSource(fakeOgg());
+  await assert.rejects(buildResearchPackages(charts, { sourceVendor, importPackages: null }), /BeatSaver source audio SHA256 mismatch/u);
+  assert.deepEqual(asked, ["32ca9/song.egg"]);
 });
 
 test("the original song.egg rebuilds the package", { skip: !existsSync(localSong) && "no local research copy of song.egg" }, async () => {
-  /** @type {string[]} */
-  const asked = [];
   const originalAudio = new Uint8Array(readFileSync(localSong));
-  const built = await buildResearchPackages(bundle, {
-    acquireBeatSaverAudio: async (mapId, entry) => { asked.push(`${mapId}/${entry}`); return originalAudio; },
+  const { charts, sourceVendor, asked } = researchSource(originalAudio);
+  const built = await buildResearchPackages(charts, {
+    sourceVendor,
     importPackages: null,
     decode: async () => { throw new Error("unedited original audio must not be decoded"); },
     encodeVorbis: async () => { throw new Error("unedited original audio must not be re-encoded"); }

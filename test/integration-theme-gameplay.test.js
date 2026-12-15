@@ -175,7 +175,7 @@ for (const id of ids) test(`${id}: actual startup track contains real outer note
     const rig = xrRendererRig(xrModeCalibration(createXrCalibration({ armSpanM }), mode));
     const join = xrTrackJoinGeometry(f.renderer.floor, rig);
     assert.ok(join);
-    const xrTrackJoin = { nearZ: join.nearZ, edgeZ: join.edgeZ, floorTopY: join.floorTopY, trackY: join.trackY, joinWidth: join.joinWidthWU };
+    const xrTrackJoin = { nearZ: join.nearZ, edgeZ: join.edgeZ, floorTopY: join.floorTopY, trackY: join.trackY, joinWidth: join.joinWidthWU, depthWU: join.depthWU };
     const theme = { ...defaultRendererThemeTokens, leftHandColor: f.renderer.theme.noteColors.left, rightHandColor: f.renderer.theme.noteColors.right };
     const model = buildGameplaySceneModel({ presentation: mode === 'flow' ? 'flow' : 'boxing_collider', nowMs: 10000, targets, xrTrackJoin }, theme);
     const track = model.objects.find(o => o.kind === 'track');

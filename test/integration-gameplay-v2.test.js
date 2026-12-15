@@ -313,7 +313,10 @@ test('Playing public HUD keeps shared score plane, host zero/combo and native si
   try {
     for (const name of ['hud-score', 'hud-feedback', 'hud-panel', 'hud-song', 'hud-pause']) assert.ok(f.find(name), name);
     const p = f.find('hud-score'), ray = f.kit.ctx.rayAt(p.x, p.y);
-    assert.ok(Math.abs(p.depth * ray.z + 20) < 1e-10); assert.equal(p.order, 16);
+    assert.ok(Math.abs(p.depth * ray.z + 20) < 1e-10);
+    assert.equal(p.kind, 'plate'); assert.equal(p.hudPlate, true);
+    assert.equal(p.panel, f.find('hud-panel')); assert.equal(p.depth, p.panel.depth);
+    assert.equal(p.order, undefined, 'shared score plate uses kit ordering');
     assert.ok(f.draw('hud-score').painted.includes('0')); assert.ok(f.draw('hud-score').painted.includes('×0'));
     assert.ok(!f.draw().painted.includes('Turn left')); assert.equal(f.find('hud-panel').fade, .55); assert.equal(f.find('hud-pause').fade, .6);
     assert.deepEqual(f.calls, []);

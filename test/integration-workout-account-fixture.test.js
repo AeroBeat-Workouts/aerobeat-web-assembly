@@ -56,7 +56,8 @@ test('fixture selection keeps all six by default and only explicitly selected si
 
 test('existing runner reuses native setup, token hook, real targets, PNGs and actual Flow', () => {
   const branch = source.slice(source.indexOf('    if (workoutOnly) {'), source.indexOf('    if (accountOnly) {'));
-  for (const contract of ['window.__integration.setApiToken(token)', "x.auth.api.request('/v1/music')", "await select('preview-workout-cta')", "session?.state === 'playing'", "await snapshot('playing-flow')", "await select('hud-pause')", "await button('b-button')", "await select(vrMode ? 'pause-exit' : 'pause-quit')", "audio.getStatus().state === 'playing'"]) assert.ok(branch.includes(contract), contract);
+  for (const contract of ['window.__integration.setApiToken(token)', "x.auth.api.request('/v1/music')", "await select('preview-workout-cta')", "session?.state === 'playing'", "await snapshot('playing-flow')", "await select('hud-pause')", "await route('paused')", "await select(vrMode ? 'pause-exit' : 'pause-quit')", "audio.getStatus().state === 'playing'"]) assert.ok(branch.includes(contract), contract);
+  assert.doesNotMatch(branch, /await button\('[by]-button'\)/u, 'workout Pause must use the HUD, not retired controller shortcuts');
   const setupEnd = source.indexOf('    must(`${J.j} native Continue reaches Home');
   assert.ok(setupEnd >= 0 && setupEnd < source.indexOf('    if (workoutOnly) {') && setupEnd < source.indexOf('    if (accountOnly) {'));
 
