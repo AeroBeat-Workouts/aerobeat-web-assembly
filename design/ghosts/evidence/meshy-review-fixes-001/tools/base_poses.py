@@ -137,12 +137,64 @@ def load(style,mode):
         collar = min(1,max(0,(p.z-.12)/.09)) * min(1,max(0,(.07-p.y)/.12))
         p.z += .052*collar
         p.x += .24*collar*(p.x-s*(.45 if style=='female' else .40))
-    if style == 'male':
-        for v in layers['shorts'].data.vertices:
+    shirt = layers['shirt'].data
+    if style == 'female':
+        for v in shirt.vertices:
             p = v.co
+            if abs(p.x) < .07 and p.y > .13 and p.z > 2.91:
+                p.z = 2.889 + .12*abs(p.x)
+    else:
+        # The V-neck has a disconnected-looking two-triangle tongue in rest.
+        import bmesh
+        bm = bmesh.new()
+        bm.from_mesh(shirt)
+        tip = [v for v in bm.verts if abs(v.co.x)<.03 and v.co.y>0 and v.co.z>2.98]
+        assert len(tip)==2
+        bmesh.ops.delete(bm,geom=tip,context='VERTS')
+        bm.to_mesh(shirt)
+        bm.free()
+        for v in shirt.vertices:
+            p = v.co
+            if abs(p.x)<.08 and p.y>0 and p.z>2.921:
+                p.z = 2.923 + .39*abs(p.x)
+    # Ease the lower shirt into a smooth oval outside the waistband.
+    male = style == 'male'
+    cy, rx, ry = (0,.277,.208) if male else (.13,.286,.185)
+    for v in shirt.vertices:
+        p = v.co
+        w = min(1,max(0,(2.19-p.z)/.18))
+        if w:
+            r = ((p.x/rx)**2 + ((p.y-cy)/ry)**2)**.5
+            p.y -= cy
+            p.xy *= 1+w*(1/r-1)
+            p.y += cy
+            if p.z < 1.99: p.z = 1.985
+    for v in layers['shorts'].data.vertices:
+        p = v.co
+        if male:
             waist = min(1,max(0,(p.z-1.76)/.27))
             p.x *= .955-.067*waist
             p.y *= .91 if p.y > 0 else .97
+        # The deeper Flow crouch lifts the outer thigh into the shirt.
+        start = 1.82 if male else 1.91
+        w = min(1,max(0,(p.z-start)/.085))
+        if w:
+            p.y -= cy
+            r = ((p.x/(rx-.031))**2 + (p.y/(ry-.027))**2)**.5
+            p.xy *= 1-w*max(0,1-1/r)
+            if p.y < 0: p.y *= 1-.18*w
+            p.y += cy
+    # Keep both overlapping edges on the pelvis, not opposing thighs.
+    for garment in (layers['shirt'], layers['shorts']):
+        for v in garment.data.vertices:
+            blend = (v.co.z-1.67)/.25 if male else (v.co.z-1.87)/.105
+            w = min(1,blend,(2.32-v.co.z)/.18)
+            if w <= 0: continue
+            for index,weight in [(g.group,g.weight) for g in v.groups]:
+                group = garment.vertex_groups[index]
+                if w == 1: group.remove([v.index])
+                else: group.add([v.index],weight*(1-w),'REPLACE')
+            garment.vertex_groups['Hips'].add([v.index],w,'ADD')
     # The fitted shorts end at 1.39–1.41. Include the neutral upper-thigh
     # triangles below the old 1.55 cutoff, retaining a band above each hem.
     for face in body.data.polygons:
@@ -150,6 +202,8 @@ def load(style,mode):
         hem = 1.41 if style == 'female' and abs(face.center.x) < .10 else 1.425
         if 1.49 < face.center.z < 1.70 and all(p.z > hem and abs(p.x) < .43 for p in pts):
             face.material_index = len(body.data.materials)-1
+        if male and abs(face.center.x) > .14 and 1.36 < face.center.z < 1.61 and min(p.z for p in pts) < 1.47:
+            face.material_index = 0
     transforms,delta = stance(rig,boxing)
     for key,o in layers.items():
         arm = o.find_armature()
@@ -178,10 +232,17 @@ def load(style,mode):
         weight = min(1,max(0,(.39-q.z)/.145))
         x = .45 if style=='female' else .40
         center = V((x if v.co.x > 0 else -x,-.055 if style=='female' else -.105,q.z))
-        if style=='male' and side=='Left':
-            center.x += .015
-            center.y += .045
-        shift = foot.to_3x3() @ ((center-q)*(.72*weight))
+        offset = (center-q)*.72
+        if style=='male':
+            # Center the shin in the asymmetric opening without collapsing it.
+            offset = (center-q)*.12 + V((.009,.016,0))
+            if side=='Left':
+                # The rear panel is shallower on this side. Only tighten the
+                # part below the rim; translating it alone clips the tongue.
+                center.x, center.y = -.371, -.066
+                inset = min(1,max(0,(.32-q.z)/.09))
+                offset = (center-q)*(.12+.29*inset) + V((.027,.025,0))
+        shift = foot.to_3x3() @ (offset*weight)
         skin = sum((transforms[body.vertex_groups[g.group].name].to_3x3()*g.weight for g in v.groups),Matrix.Identity(3)*0)
         tuck.data[v.index].co += skin.inverted_safe() @ shift
     tuck.value = 1
