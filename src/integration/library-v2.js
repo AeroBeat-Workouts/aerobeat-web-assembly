@@ -1,39 +1,115 @@
 // @ts-check
-// Existing place items map to public display IDs. Root still owns every item action.
 import { createLibraryScreen } from '@aerobeat/web-ui/screens';
-import { publicUtility } from './settings-v2.js';
+import { toMenuPlaylist } from './api-content.js';
+import { withPrimaryChrome } from './home-v2.js';
 
-export function renderLibraryV2(kit, view, actions) {
-  let itemsById = new Map();
-  const model = v => {
-    itemsById = new Map();
-    const cards = (v.items ?? []).flatMap((item, index) => {
-      // Empty-place copy is not a saved playlist. Keep actual Root action ordinals.
-      if (!(item.action || item.collectionId || item.playlist)) return [];
-      const identity = [item.id ?? null, item.action ?? null, item.place ?? null, item.collectionId ?? null,
-        item.packageId ?? null, item.playlist?.id ?? null];
-      const id = JSON.stringify(identity.some(value => value !== null) ? identity : ['placeholder', index]);
-      itemsById.set(id, { item, index });
-      // Archive summaries omit art. Reuse Home's hydrated map only for the same playlist and opener.
-      const playlist = item.playlist, first = playlist?.maps?.[0];
-      const cover = playlist?.cover ?? first?.cover ?? (first?.id && actions.catalog?.().find(p =>
-        p.id === playlist.id && p.maps[0]?.id === first.id && p.maps[0].provider === first.provider)?.maps[0].cover);
-      const artwork = item.artwork ?? (cover ? actions.imageFor(cover) : null);
-      return [{ id, name: item.title ?? '', artwork,
-        completed: typeof item.completed === 'boolean' ? item.completed : null,
-        disabled: Boolean(v.loading || v.saving || item.disabled || item.locked || !actions.select),
-        hover: item.sub ? { summary: item.sub, songs: [] } : null }];
-    });
-    return { view: 'three-rows', feed: { status: v.error ? 'error' : v.loading ? 'loading' : cards.length ? 'ready' : 'empty',
-      title: v.error || v.title || 'Library', detail: (v.lines ?? []).join(' · ') },
-      rows: cards.length ? [{ id: 'place-items', label: v.title || 'Library', cards }] : [] };
+const paths = new Map([
+  ['daily', '/v1/playlists'], ['popular', '/v1/playlists/popular'],
+  ['for-you', '/v1/workouts/for-you'],
+]);
+const time = seconds => Number.isFinite(seconds) && seconds > 0
+  ? `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}` : null;
+
+function playlistFromApi(record) {
+  const playlist = toMenuPlaylist(record);
+  if (!playlist.maps.length || playlist.maps.length !== record.songs.length) return null;
+  playlist.maps.forEach((map, index) => { map.artist = record.songs[index].artist ?? map.artist; });
+  return { ...playlist, totalSeconds: record.totalSeconds, completed: record.completed };
+}
+
+function feed(filter, body, today) {
+  if (filter === 'for-you') {
+    if (body?.state !== 'ready' || !body.workout?.songs?.length) return [];
+    const playlist = playlistFromApi(body.workout);
+    // The UI key is not an archive ID. Preview receives the ordered maps directly.
+    return playlist ? [{ ...playlist, generated: true }] : [];
+  }
+  return (body?.playlists ?? []).filter(p => p?.id && (filter !== 'daily' || (p.date && p.date < today)))
+    .map(playlistFromApi).filter(Boolean);
+}
+
+function result(id, playlist, actions) {
+  const { maps, name, completed } = playlist;
+  const first = maps[0];
+  const cover = playlist.cover ?? first.cover ?? actions.catalog?.().find(p =>
+    p.id === playlist.id && p.maps[0]?.id === first.id && p.maps[0].provider === first.provider)?.maps[0].cover;
+  const total = playlist.totalSeconds ?? (maps.every(m => time(m.seconds))
+    ? maps.reduce((sum, m) => sum + m.seconds, 0) : null);
+  return { id, name, artwork: playlist.coverImage ?? (cover ? actions.imageFor?.(cover) : null) ?? null,
+    duration: time(total) ?? undefined, completed: typeof completed === 'boolean' ? completed : undefined,
+    songs: maps.map(m => ({ id: m.id, title: m.songName || m.name, length: time(m.seconds) })),
+    disabled: !actions.openPlaylist };
+}
+
+export function renderLibraryV2(kit, initial, actions) {
+  let view = initial, state = { query: '', filter: 'recent', row: 0, ...initial.libraryState };
+  let body, removed = false, epoch = 0, loading = false, error = '', remote = [];
+  const visible = new Map();
+  const model = () => {
+    const { filter, query } = state;
+    // Personal feeds are menu playlists in host order (latest activity first).
+    const playlists = paths.has(filter) ? remote : view.libraryFeeds?.[filter] ?? [];
+    const needle = query.trim().toLowerCase();
+    visible.clear();
+    for (const p of playlists) {
+      if (!p?.maps?.length || p.removed || p.locked || p.disabled) continue;
+      if (needle && ![p.name, ...p.maps.flatMap(m => [m.songName, m.name, m.artist])]
+        .some(value => value?.toLowerCase().includes(needle))) continue;
+      const id = p.id || (p.generated ? JSON.stringify(p.maps.map(m => [m.provider, m.mapId])) : null);
+      if (id && !visible.has(id)) visible.set(id, p);
+    }
+    const results = Array.from(visible, ([id, p]) => result(id, p, actions));
+    return { ...state, results, loading, error };
   };
-  return publicUtility(kit, view, actions, 'library', createLibraryScreen, model,
-    request => ({ selectLibraryItem: actions.select && ((id, p, input) => {
-      const record = itemsById.get(id);
-      if (record) return request(actions.select, record.item, record.index, p, input);
-    }), retry: actions.retry && ((p, input) => request(actions.retry, p, input)) }),
-    parts => { for (const p of parts) if (p.playlist?.id) {
-      const record = itemsById.get(p.playlist.id); if (record) p.name = 'library-row-' + record.index;
+  const refresh = () => { if (!removed) body?.update(model()); };
+  const remember = patch => {
+    state = { ...state, ...patch };
+    actions.rememberLibrary?.({ ...state });
+  };
+  async function load() {
+    const token = ++epoch, filter = state.filter, path = paths.get(filter);
+    remote = []; error = ''; loading = Boolean(path);
+    refresh();
+    if (!path) return;
+    try {
+      const response = await actions.request(path);
+      if (removed || token !== epoch) return;
+      if (response.status !== 200) throw new Error('Library request failed');
+      remote = feed(filter, response.body, view.today ?? new Date().toISOString().slice(0, 10))
+        .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
+    } catch {
+      if (removed || token !== epoch) return;
+      error = 'Could not load workouts.';
+    }
+    loading = false; refresh();
+  }
+  return withPrimaryChrome(kit, initial, actions, 'library', () => {
+    loading = paths.has(state.filter);
+    body = createLibraryScreen({ kit, menu: kit.menu }, { model: model(), actions: {
+      requestQuery: actions.requestQuery,
+      setQuery(query) {
+        if (removed || query === state.query) return;
+        remember({ query, row: 0 }); refresh();
+      },
+      setFilter(filter) {
+        if (removed || (filter === state.filter && !error)) return;
+        remember({ filter, row: 0 }); void load();
+      },
+      rememberPosition(filter, row) {
+        if (!removed && !loading && filter === state.filter && row !== state.row) remember({ row });
+      },
+      openResult(id, part, input) {
+        const playlist = visible.get(id);
+        if (!removed && !loading && playlist) return actions.openPlaylist?.(playlist, part, input);
+      },
     } });
+    if (loading) void load();
+    return { get parts() { return body.parts; }, reveal: options => body.reveal(options),
+      update(next) {
+        const changed = next.signedIn !== view.signedIn || next.handle !== view.handle;
+        view = next;
+        if (changed) void load(); else refresh();
+      },
+      remove() { removed = true; epoch++; visible.clear(); body.remove(); } };
+  });
 }

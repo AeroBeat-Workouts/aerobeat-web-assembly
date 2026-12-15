@@ -51,11 +51,12 @@ export function previewScreenModel(view) {
       length: maps.length && maps.every(map => finite(map.seconds))
         ? `${Math.round(maps.reduce((sum, map) => sum + map.seconds, 0) / 60)} min` : null,
       artwork: view.imageFor(playlist.cover ?? maps[0]?.cover),
+      description: copy(playlist.description).trim() || null,
       reportOptions: ISSUE_CHOICES,
       saved: null, shuffled: false, unavailableSkippedCount: 0, songs,
       creator: typeof playlist.owner === 'string' ? playlist.owner : null,
     },
-    modes: [['flow', 'Flow'], ['boxing', 'Boxing'], ['mixed', 'Mixed']].map(([id, label]) => ({
+    modes: [['flow', 'Flow'], ['boxing', 'Boxing'], ['mixed', 'Mix']].map(([id, label]) => ({
       id, label, selected: view.mode === id, locked: id !== 'flow' && !paid, disabled: locked,
     })),
     mode: view.mode,
