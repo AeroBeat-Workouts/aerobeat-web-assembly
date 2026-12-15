@@ -617,8 +617,10 @@ async function setupMenuInput(page, input) {
     // retaining genuine measured geometry and the XR session for normal Play.
     if (input === 'vr') return x.menu.xr.active;
     if (!c.fresh || !c.tracking || !c.calibrationId) return false;
+    // Native webcam calibration takes over the camera and retires the
+    // preparation feed; c.fresh/tracking above observe the current owner.
     const t = x.game.getBodyTrackingSnapshot();
-    return t.state === 'ready' && !t.error && t.feed?.source.readyState >= 2 && t.feed.width > 0 && t.feed.height > 0 && Number.isFinite(t.feed.frameVersion);
+    return t.state === 'ready' && !t.error;
   }, input, { timeout: 120000 });
   return page.evaluate(setupObservation => ({ ...window.__integration.game.getBodyCalibrationSnapshot(), ...(setupObservation ? { setupObservation } : {}) }), setupObservation);
 }
