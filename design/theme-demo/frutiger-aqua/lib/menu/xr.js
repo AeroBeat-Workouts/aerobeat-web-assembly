@@ -109,20 +109,26 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
   }
   const onSelect = (/** @type {import("playcanvas").XrInputSource} */ src) => {
     if (src === INERT || !presenting || !xr.input.inputSources.includes(src)) return;
-    moveDrag(src, rays.get(src));
-    const drag = drags.get(src);
-    drags.delete(src);
-    if (drag?.moved && !drag.region.endDrag()) drag.region.cancelDrag();
-    // Dispatch the original press once, still inside native user activation.
-    if (drag && !drag.moved) for (const fn of pressListeners) fn(drag.o, drag.d, src);
     const fns = afterSelect; afterSelect = []; for (const fn of fns) fn();
   };
-  // selectend without a successful select is cancellation, not a tap.
-  const onSelectEnd = src => { cancelDrag(src); };
   /** @param {import("playcanvas").XrInputSource} src */
   const onSelectStart = (src) => {
     if (src === INERT || !presenting || !xr.input.inputSources.includes(src)) return;
     primary = src; selects++;
+    const ray = rays.get(src);
+    if (ray) for (const fn of pressListeners) fn(ray.o, ray.d, src);
+  };
+  // Only a completed grip tosses the list. A grip tap never activates a row.
+  const onSqueeze = (src) => {
+    if (!drags.has(src)) return;
+    moveDrag(src, rays.get(src));
+    const drag = drags.get(src);
+    drags.delete(src);
+    if (drag?.moved && !drag.region.endDrag()) drag.region.cancelDrag();
+  };
+  /** @param {import("playcanvas").XrInputSource} src */
+  const onSqueezeStart = (src) => {
+    if (src === INERT || !presenting || !xr.input.inputSources.includes(src)) return;
     const ray = rays.get(src);
     cancelDrag(src);
     if (!ray) return;
@@ -131,18 +137,12 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
         const p = region.rayToDesign({ origin: ray.o, direction: ray.d });
         if (!p || !region.contains(p.x, p.y)) continue;
         for (const capture of drags.values()) if (capture.region === region) return;
-        drags.set(src, { region, started: performance.now(), last: p[region.axis], moved: false,
-          o: ray.o.clone(), d: ray.d.clone() });
+        primary = src;
+        drags.set(src, { region, started: performance.now(), last: p[region.axis], moved: false });
         return;
       }
     }
-    for (const fn of pressListeners) fn(ray.o, ray.d, src);
-  };
-  /** @param {import("playcanvas").XrInputSource} src */
-  const onSqueezeStart = (src) => {
-    if (src === INERT || !presenting) return;
-    const ray = rays.get(src);
-    if (ray) for (const fn of squeezeListeners) fn(ray.o, ray.d, src);
+    for (const fn of squeezeListeners) fn(ray.o, ray.d, src);
   };
   /** @param {import("playcanvas").XrInputSource} src */
   const onRemove = (src) => { rays.delete(src); cancelDrag(src); if (primary === src) primary = null; };
@@ -175,7 +175,8 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
     xr.on("end", onXrEnd);
     xr.input.on("selectstart", onSelectStart);
     xr.input.on("select", onSelect);
-    xr.input.on("selectend", onSelectEnd);
+    xr.input.on("squeeze", onSqueeze);
+    xr.input.on("squeezeend", cancelDrag);
     xr.input.on("squeezestart", onSqueezeStart);
     xr.input.on("remove", onRemove);
   }
@@ -184,7 +185,7 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
 
   let getScrollRegions = null;
   function scrollStick(source, origin, direction, dt) {
-    if (!getScrollRegions || !(dt > 0) || source.selecting || source.hand) return;
+    if (!getScrollRegions || !(dt > 0) || source.selecting || source.squeezing || source.hand) return;
     const axes = (source.gamepad ?? source.inputSource?.gamepad)?.axes;
     // xr-standard reserves 0/1 for the touchpad and 2/3 for the thumbstick.
     const x = axes?.[2], y = axes?.[3];
@@ -213,7 +214,7 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
         if (s === src) hands.setRay({ x: -1e5, y: -1e5, pressed: s.selecting });
         continue;
       }
-      if (s.selecting) moveDrag(s, ray);
+      if (s.squeezing) moveDrag(s, ray);
       else cancelDrag(s);
       const { o, d } = ray;
       if (s === src) {
@@ -327,7 +328,8 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
         xr.off("end", onXrEnd);
         xr.input.off("selectstart", onSelectStart);
         xr.input.off("select", onSelect);
-        xr.input.off("selectend", onSelectEnd);
+        xr.input.off("squeeze", onSqueeze);
+        xr.input.off("squeezeend", cancelDrag);
         xr.input.off("squeezestart", onSqueezeStart);
         xr.input.off("remove", onRemove);
       }
