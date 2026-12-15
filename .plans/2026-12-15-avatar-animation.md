@@ -8,7 +8,9 @@ Derrick approved jab-v2. Proof on A first, then B only after review. At 120 BPM 
 
 Build from design/ghosts/evidence/meshy-review-fixes-001. In Blender execute `tools/jab_proof.py` and call `run()` with an empty output directory, then `python3 tools/jab_video.py proof jab-proof-v1/jab-proof-v1.mp4`. Only authored poses drive the proof. The 12-second sequence runs at 60 fps and repeats at quarter speed. Switch at 0:06 and 0:36. The beat counter starts at zero. In 192 distinct poses the ankle target and planted sole errors stayed below .0001 scene units. No glove/helmet or glove/glove intersections; both camera views stayed in frame. All 3,600 video frames decoded. Fresh review of 43 samples passed. The fixed three-quarter camera nearly superimposes southpaw shoes, so judge that plant in the paired front view. Cookie and Explorer copies matched. Derrick approved the jab and switch at 4:40 PM ET.
 
-## Next reviews
+## Idle decision and proof results
+
+Derrick chose the original forward/back bob on December 15 at 5:03 PM ET. Use it as the standard idle for both avatars in orthodox and southpaw. The vertical bounce is comparison-only. Both existing jab proofs already use the chosen idle.
 
 1. aerobeat-web-assembly-2zs6n: compare A orthodox idle with a knee-driven vertical bounce, both at 120 BPM, normal speed with paired front and three-quarter views. Fresh review passed 480 frames and all four bars. Shoe baselines stayed fixed; helmet travel was 8 versus 21 pixels vertically. Cookie and Explorer matched. Tracker: idle-compare.
 2. aerobeat-web-assembly-0bhmu: B repeats the approved motion, retaining the original idle. Use `run('proof-b', style='female')` and `python3 tools/jab_video.py --avatar B proof-b jab-proof-b-v1/jab-proof-b-v1.mp4`. All 3,600 frames decoded. Fresh review of 44 samples confirmed both jabs, retreating opposite shoulder, guard returns and planted switch at both speeds. Use the front view to separate the southpaw shoes. Cookie and Explorer matched. Tracker: proof-b.
