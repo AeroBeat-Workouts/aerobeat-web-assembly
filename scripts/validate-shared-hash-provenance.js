@@ -50,24 +50,48 @@ for (const [name, mutate] of [
 const packageJson = JSON.parse(readFileSync(resolve(root, "package.json"), "utf8"));
 const packageLock = JSON.parse(readFileSync(resolve(root, "package-lock.json"), "utf8"));
 assert.match(packageJson.version, /^\d+\.\d+\.\d+$/u, "package version must be semver");
-assert.equal(packageJson.dependencies["@aerobeat/web-hash"], "file:../aerobeat-web-hash");
-assert.equal(packageLock.packages[""].dependencies["@aerobeat/web-hash"], "file:../aerobeat-web-hash");
-assert.equal(packageLock.packages["../aerobeat-web-hash"].name, "@aerobeat/web-hash");
-assert.deepEqual(packageLock.packages["../aerobeat-web-hash"].dependencies, undefined);
-assert.equal(packageLock.packages["node_modules/@aerobeat/web-hash"].resolved, "../aerobeat-web-hash");
+const hashSnapshot = ".tmp/theme-snapshots/aerobeat-web-hash";
+assert.equal(packageJson.dependencies["@aerobeat/web-hash"], `file:${hashSnapshot}`);
+assert.equal(packageLock.packages[""].dependencies["@aerobeat/web-hash"], `file:${hashSnapshot}`);
+assert.equal(packageLock.packages[hashSnapshot].name, "@aerobeat/web-hash");
+assert.deepEqual(packageLock.packages[hashSnapshot].dependencies, undefined);
+assert.equal(packageLock.packages["node_modules/@aerobeat/web-hash"].resolved, hashSnapshot);
 assert.equal(packageLock.packages["node_modules/@aerobeat/web-hash"].link, true);
 const installedHash = resolve(root, "node_modules", "@aerobeat", "web-hash");
 assert.equal(lstatSync(installedHash).isSymbolicLink(), true, "assembly hash dependency must be a committed file link");
-assert.equal(realpathSync(installedHash), resolve(parent, "aerobeat-web-hash"));
+assert.equal(realpathSync(installedHash), resolve(root, hashSnapshot));
 
+const tuplePath = process.env.AEROBEAT_RC_TUPLE;
+const tuple = tuplePath ? JSON.parse(readFileSync(tuplePath, 'utf8')) : null;
+if (tuplePath) {
+  assert.equal(tuple.product, packageJson.version);
+  assert.equal(tuple.assembly.commit, git(root, 'rev-parse', 'HEAD'));
+  assert.equal(tuple.components.length, 20);
+  const expected = new Set(Object.keys(packageJson.dependencies).filter(name => packageJson.dependencies[name].startsWith('file:')));
+  for (const { name, directory, upstreamRef, commit, tree } of tuple.components) {
+    assert.ok(expected.delete(name), `Unexpected or duplicate supplier: ${name}`);
+    assert.equal(directory, name.replace(/^@aerobeat\//u, 'aerobeat-'));
+    assert.match(upstreamRef, /^refs\/heads\/[\w./-]+$/u);
+    const repo = resolve(parent, directory);
+    assert.equal(git(repo, 'remote', 'get-url', 'origin'), `git@github.com:AeroBeat-Workouts/${directory}.git`);
+    assert.equal(git(repo, 'rev-parse', 'HEAD'), commit);
+    assert.equal(git(repo, 'rev-parse', 'HEAD^{tree}'), tree);
+    const tip = git(repo, 'ls-remote', '--exit-code', 'origin', upstreamRef).split('\t')[0];
+    assert.match(tip, /^[0-9a-f]{40}$/u);
+    git(repo, 'merge-base', '--is-ancestor', commit, tip);
+  }
+  assert.equal(expected.size, 0);
+}
 const provenance = readReleaseDependencyProvenance(root);
 assert.equal(provenance.length, releaseDependencyPins.length);
 for (const pin of releaseDependencyPins) {
   const repository = resolve(parent, pin.directory);
   assert.equal(git(repository, "rev-parse", "HEAD"), pin.commit, `${pin.name} commit drifted`);
   assert.equal(git(repository, "rev-parse", "HEAD^{tree}"), pin.tree, `${pin.name} tree drifted`);
-  assert.equal(git(repository, "rev-parse", "origin/main"), pin.commit, `${pin.name} is not synchronized with public main`);
-  assert.equal(git(repository, "ls-remote", "origin", "refs/heads/main").split("\t")[0], pin.commit, `${pin.name} current public main drifted`);
+  if (!tuplePath) {
+    assert.equal(git(repository, "rev-parse", "origin/main"), pin.commit, `${pin.name} is not synchronized with public main`);
+    assert.equal(git(repository, "ls-remote", "origin", "refs/heads/main").split("\t")[0], pin.commit, `${pin.name} current public main drifted`);
+  }
   validateReleaseDependencyStatus(gitRaw(repository, "status", "--porcelain=v1", "-z", "--untracked-files=all"), pin.name);
   assert.equal(git(repository, "remote", "get-url", "origin"), `git@github.com:AeroBeat-Workouts/${pin.directory}.git`, `${pin.name} public origin drifted`);
   const manifest = JSON.parse(readFileSync(resolve(repository, "package.json"), "utf8"));
