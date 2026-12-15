@@ -350,6 +350,7 @@ for (const xr of [false, true]) test(`unavailable middle and last songs preserve
   assert.equal(f.finishes.length, 1);
   assert.equal(f.finishes[0][1].partial, true);
   assert.equal(f.finishes[0][1].points, 84);
+  assert.equal(f.finishes[0][1].durationSec, 180);
   assert.equal(f.state.lastResult.songs.length, 2);
   assert.equal(f.state.lastResult.songs.reduce((n,s) => n+s.timelinePositionMs, 0), 180000);
 });

@@ -1884,7 +1884,10 @@ function backToMenu() {
   // ended early). Friends' playlist bests come only from a non-partial one.
   if (run && run.purpose === "play") {
     const partial = run.songs.length < run.queue.length || run.songs.some((/** @type {Record<string, any>} */ r) => r.end !== "completed");
-    apiContent.playlistFinished(run.playlist, { partial, points: run.songs.reduce((/** @type {number} */ t, /** @type {Record<string, any>} */ r) => t + (r.score ?? 0), 0), durationSec: run.startedAt ? (Date.now() - run.startedAt) / 1000 : null });
+    // Each load resets startedAt, including a failed last song. Count only played time.
+    const durationSec = run.songs.length && run.songs.every(song => Number.isFinite(song.timelinePositionMs) && song.timelinePositionMs >= 0)
+      ? run.songs.reduce((ms, song) => ms + song.timelinePositionMs, 0) / 1000 : null;
+    apiContent.playlistFinished(run.playlist, { partial, points: run.songs.reduce((/** @type {number} */ t, /** @type {Record<string, any>} */ r) => t + (r.score ?? 0), 0), durationSec });
   }
   if (run) dispatchEvent(new CustomEvent("aerobeat-integration-run-end", { detail: { end: run.songs.at(-1)?.end ?? "stopped", songs: run.songs.map((r) => ({ map: r.map.id, end: r.end, score: r.score })), playlist: run.playlist.id } }));
   showHosted(false);
