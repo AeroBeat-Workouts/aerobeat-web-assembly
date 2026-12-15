@@ -21,9 +21,8 @@
 //     wrist discs, each null when unseen. Default: existing both-wrist 520ms hold.
 //     Optional modes: stable point then rapid downward on-target swipe, or either-wrist 780ms hold.
 //     Either-wrist modes reject conflicting targets and never transfer time between hands.
-//     While set, tracked wrists replace the mouse wrists.
-//   - mouse: the pointer is the midpoint between two simulated wrists WRIST_SPREAD apart
-//     (hover, then hold); a click selects directly.
+//     While set, tracked wrists take precedence over pointer hover.
+//   - mouse: hover only highlights; a click selects directly.
 //   - touch: a tap selects (click); touch never hovers or arms.
 //   - ray (VR controller or hand): setRay({x, y, pressed}) puts one wrist-sized disc where the
 //     ray meets the menu band. It hovers like a wrist; a fresh trigger or pinch press
@@ -164,10 +163,15 @@ export function createHands(pc, app, cameraEntity, { project } = {}) {
     if (state.enabled && state.ray) { updateRay(now, rects, freshRayPress === true); return; }
     let left = null, right = null;
     if (state.tracked) [left, right] = state.tracked;
-    else if (state.pointer) {
-      const { x, y } = state.pointer;
-      left = { x: x - WRIST_SPREAD / 2, y };
-      right = { x: x + WRIST_SPREAD / 2, y };
+    else if (state.enabled && state.pointer) {
+      // Desktop browsing never arms a webcam gesture, even before input selection.
+      const target = best(overlapped(state.pointer, rects));
+      state.wrists = [null, null];
+      state.hover = [target, null];
+      for (const t of targets) setHover(t, t === target);
+      resetSelection();
+      emit();
+      return;
     }
     if (!state.enabled || (!left && !right)) {
       state.wrists = [null, null];
@@ -342,7 +346,7 @@ export function createHands(pc, app, cameraEntity, { project } = {}) {
     return { x: event.clientX - r.left, y: event.clientY - r.top };
   }
 
-  // Touch has no hover: a finger only taps (click). Mouse and pen move the simulated wrists.
+  // Touch has no hover. Mouse and pen highlight the target under the pointer.
   const onMove = (e) => { if (e.pointerType !== 'touch') state.pointer = pointerFromEvent(e); };
   const onLeave = () => { state.pointer = null; };
   // Mouse and touch stay a parallel path: a real click selects the target under it.
@@ -350,8 +354,7 @@ export function createHands(pc, app, cameraEntity, { project } = {}) {
     const p = pointerFromEvent(e);
     const hit = best(overlapped(p, state.rects ?? []));
     if (!hit?.onSelect) return;
-    // Direct selection also consumes the resting hold on this target. Otherwise
-    // the same pointer's emulated wrists can select it again after HOLD_MS.
+    // A click also consumes any concurrent tracked-camera hold on this target.
     state.consumed = hit;
     cancelArming();
     hit.onSelect('click');

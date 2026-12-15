@@ -65,20 +65,26 @@ test('Demo menu Close does not dwell-select the restored Home card before footer
   f.frame(16); f.frame(600);
   assert.deepEqual(f.inputs, []);
   f.event('pointermove', 105); f.frame(620); f.frame(620 + HOLD_MS);
-  assert.deepEqual(f.inputs, ['dwell']);
+  assert.deepEqual(f.inputs, [], 'moving over the restored card cannot select it');
+  f.event('click'); assert.deepEqual(f.inputs, ['click']);
 });
 
-test('selection origin distinguishes passive pointer/camera dwell from mouse/touch click and pressed ray', (t) => {
+test('pre-shell hover highlights without arming; only tracked wrists can dwell-select', (t) => {
   const f = fixture(t);
-  f.event('pointermove'); f.frame(0); f.frame(HOLD_MS);
+  const states = [];
+  f.hands.onState(({ hover, arming }) => states.push({ target: hover[0], arming }));
+  f.event('pointermove'); f.frame(0); f.frame(HOLD_MS); f.frame(ONE_HAND_HOLD_MS);
+  assert.equal(states.at(-1).target, f.hands.targets[0]);
+  assert.ok(states.every(s => s.arming === null));
+  assert.deepEqual(f.inputs, []);
   f.event('click'); f.event('click', 100, 100, 'touch');
   f.hands.setWrists([{ x: 400, y: 400 }, { x: 440, y: 400 }]); f.frame(2 * HOLD_MS);
   f.hands.setWrists([{ x: 80, y: 100 }, { x: 120, y: 100 }]);
   f.frame(3 * HOLD_MS); f.frame(4 * HOLD_MS);
   f.hands.setRay({ x: 100, y: 100, pressed: false }); f.frame(5 * HOLD_MS);
-  assert.deepEqual(f.inputs, ['dwell', 'click', 'click', 'dwell']);
+  assert.deepEqual(f.inputs, ['click', 'click', 'dwell']);
   f.hands.setRay({ x: 100, y: 100, pressed: true }, true); f.frame(6 * HOLD_MS); f.frame(7 * HOLD_MS);
-  assert.deepEqual(f.inputs, ['dwell', 'click', 'click', 'dwell', 'ray']);
+  assert.deepEqual(f.inputs, ['click', 'click', 'dwell', 'ray']);
 });
 
 test('tracked-camera click synchronously emits real consumption and the route after its callback', (t) => {
@@ -139,7 +145,7 @@ test('state unsubscribe and disposal remove click notifications and dispatch', (
   assert.equal(emissions, 1); assert.equal(f.count(), 2);
 });
 
-test('direct click consumes the pending pointer hold without suppressing a second explicit click', (t) => {
+test('Mouse requires deliberate clicks even after leaving and returning', (t) => {
   const f = fixture(t);
   f.event('pointermove'); f.frame(0); f.frame(100);
   f.event('click'); assert.equal(f.count(), 1);
@@ -149,7 +155,8 @@ test('direct click consumes the pending pointer hold without suppressing a secon
   f.frame(4 * HOLD_MS); assert.equal(f.count(), 2);
   f.event('pointermove', 400, 400); f.frame(5 * HOLD_MS);
   f.event('pointermove'); f.frame(6 * HOLD_MS); f.frame(7 * HOLD_MS + 1);
-  assert.equal(f.count(), 3, 'leaving then returning still permits a genuine pointer hold');
+  assert.equal(f.count(), 2, 'returning and hovering cannot select');
+  f.event('click'); assert.deepEqual(f.inputs, ['click', 'click', 'click']);
 });
 
 test('tracked two-wrist hold remains once until release and direct clicks remain parallel', (t) => {
@@ -331,13 +338,15 @@ for (const mode of WEBCAM_CONTROL_MODES) {
   test(`mouse/touch and VR retain original rules with webcam setting ${mode}`, (t) => {
     const f = fixture(t); f.hands.setWebcamControlMode(mode);
     f.event('pointermove'); f.frame(0); f.frame(HOLD_MS - 1); assert.equal(f.count(), 0);
-    f.frame(HOLD_MS); f.event('click'); f.event('click', 100, 100, 'touch');
-    assert.deepEqual(f.inputs, ['dwell', 'click', 'click']);
+    f.frame(HOLD_MS); f.frame(ONE_HAND_HOLD_MS);
+    assert.deepEqual(f.inputs, [], 'desktop hover cannot use webcam dwell');
+    f.event('click'); f.event('click', 100, 100, 'touch');
+    assert.deepEqual(f.inputs, ['click', 'click']);
     f.hands.setRay({ x: 100, y: 100, pressed: false }); f.frame(1000); f.frame(2000);
-    assert.equal(f.count(), 3);
+    assert.equal(f.count(), 2);
     f.hands.setRay({ x: 100, y: 100, pressed: true }, true); f.frame(2100); f.frame(2100 + HOLD_MS - 1);
-    assert.equal(f.count(), 4); f.frame(2100 + HOLD_MS);
-    assert.deepEqual(f.inputs, ['dwell', 'click', 'click', 'ray']);
+    assert.equal(f.count(), 3); f.frame(2100 + HOLD_MS);
+    assert.deepEqual(f.inputs, ['click', 'click', 'ray']);
   });
 }
 
@@ -379,15 +388,15 @@ test('fresh stationary measurement cancels a partial stroke', (t) => {
   f.wrist(180, 95); f.wrist(200, 110); assert.equal(f.count(), 0);
 });
 
-test('webcam preference changes preserve an in-flight mouse hold and consumed latch', (t) => {
+test('webcam preference changes and exit cannot turn Mouse hover into dwell', (t) => {
   const f = fixture(t);
   f.event('pointermove'); f.frame(0); f.frame(100);
-  f.hands.setWebcamControlMode('point-swipe'); f.frame(HOLD_MS - 1);
-  assert.equal(f.count(), 0); f.frame(HOLD_MS); assert.equal(f.count(), 1);
+  f.hands.setWebcamControlMode('point-swipe'); f.frame(HOLD_MS);
   f.hands.setWebcamControlMode('one-hand-hold'); f.frame(600); f.frame(2000);
-  assert.equal(f.count(), 1, 'webcam preferences cannot release mouse consumption');
-  f.hands.setWrists(null); f.frame(3000);
-  assert.equal(f.count(), 1, 'no-op webcam exit cannot release mouse consumption');
+  assert.deepEqual(f.inputs, []);
+  f.hands.setWrists(null); f.frame(3000); f.frame(4000);
+  assert.deepEqual(f.inputs, []);
+  f.event('click'); assert.deepEqual(f.inputs, ['click']);
 });
 
 for (const updateWebcam of ['mode-only', 'exit', 'missing', 'loss']) {
