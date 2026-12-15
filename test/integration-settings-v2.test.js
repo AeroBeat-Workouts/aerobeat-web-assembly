@@ -32,7 +32,7 @@ function fixture(render, initial, { narrow = false, xr = false, callbacks = {} }
     reveal(parts, options) { reveals.push({ parts: [...parts], options }); },
   };
   Object.defineProperties(kit, { metrics: { get: () => menuMetrics(menu) }, layout: { get: () => menuLayout(menu) } });
-  const actions = Object.fromEntries(['back', 'select', 'signIn', 'done', 'setDifficulty', 'setOption', 'home', 'search', 'library', 'friends', 'settings', 'account', 'calibrate', 'fullscreen', 'setCameraControls', 'openSource']
+  const actions = Object.fromEntries(['back', 'select', 'openPlaylist', 'signIn', 'done', 'setDifficulty', 'setOption', 'home', 'search', 'library', 'friends', 'settings', 'account', 'calibrate', 'fullscreen', 'setCameraControls', 'openSource']
     .map(name => [name, (...args) => calls.push([name, ...args])]));
   Object.assign(actions, callbacks);
   const screen = render(kit, initial, actions);
@@ -179,59 +179,74 @@ test('public geometry and target minima follow the real profile in phone/XR and 
   setPalette('dark');
 });
 
-test('Library uses public cards and re-resolves current place item/ordinal without synthetic completion or playback', () => {
-  const item = { title: 'Actual saved song', collectionId: 'real-collection', packageId: 'real-package', sub: 'Expert' };
-  const f = fixture(renderLibraryV2, { title: 'Library', items: [item], lines: ['1 downloaded'] });
-  assert.ok(f.find('v2-workouts')); assert.equal(f.find('library-v2-panel'), undefined);
-  const card = f.find('library-row-0'); assert.equal(card.playlist.completed, null); assert.equal(card.playlist.artwork, null);
-  f.select(card.name); assert.deepEqual(f.calls, [['select', item, 0, card, 'native-test']]);
-  const next = { ...item, title: 'Current title' }; f.screen.update({ title: 'Library', items: [next] });
+const recent = (...playlists) => ({ libraryFeeds: { recent: playlists } });
+function paintTile(card) {
+  const images = [], strokes = [];
+  const ctx = new Proxy({ measureText: s => ({ width: s.length * 7 }), drawImage: image => images.push(image),
+    stroke() { strokes.push(this.strokeStyle); } }, { get: (obj, key) => key in obj ? obj[key] : () => {} });
+  card.draw(ctx, card.w, card.h, card);
+  return { images, strokes };
+}
+
+test('Library grid opens the current playlist without synthetic completion or playback', () => {
+  const item = { id: 'saved', name: 'Saved', maps: [{ id: 'real', songName: 'Actual saved song' }] };
+  const f = fixture(renderLibraryV2, recent(item));
+  assert.equal(f.find('library-v2-panel'), undefined);
+  const card = f.find('search-result-0'), unknown = paintTile(card);
+  assert.deepEqual(unknown.images, []);
+  f.select(card.name); assert.deepEqual(f.calls, [['openPlaylist', item, card, 'native-test']]);
+  f.screen.update(recent({ ...item, completed: false }));
+  assert.deepEqual(paintTile(card).strokes, unknown.strokes);
+  const next = { ...item, name: 'Current title', completed: true }; f.screen.update(recent(next));
+  assert.notDeepEqual(paintTile(card).strokes, unknown.strokes);
+  assert.equal(card.readPlaylist().name, next.name);
   f.select(card.name); assert.equal(f.calls.at(-1)[1], next);
-  f.screen.update({ title: 'Library', items: [{ title: 'Empty', sub: 'Nothing downloaded' }] });
-  assert.equal(f.find('library-row-0'), undefined, 'empty-place copy is not a synthetic saved playlist'); assert.equal(f.calls.length, 2);
+  f.screen.update(recent({ id: 'empty', name: 'Empty', maps: [] }));
+  card.onSelect(card, 'stale');
+  assert.equal(f.find(card.name), undefined); assert.equal(f.calls.length, 2);
   f.cleanup(); assert.equal(f.listeners.size, 0);
 });
 
 test('Library resolves playlist art on refresh without replacing the native selection', () => {
   for (const cover of ['playlist.jpg', null]) {
-    const item = { title: 'Archive playlist', playlist: { id: 'daily', cover, maps: [{ cover: 'song.jpg' }] } };
-    const view = { title: 'Archive', items: [item] };
+    const item = { name: 'Archive playlist', id: 'daily', cover, maps: [{ id: 'song', songName: 'Song', cover: 'song.jpg' }] };
+    const view = recent(item);
     const requests = [];
     let image = null;
     const f = fixture(renderLibraryV2, view, { callbacks: { imageFor(url) { requests.push(url); return image; } } });
-    const card = f.find('library-row-0');
-    assert.equal(card.playlist.artwork, null);
+    const card = f.find('search-result-0');
+    assert.deepEqual(paintTile(card).images, []);
     image = { width: 64, height: 64 };
     f.screen.update(view);
     assert.deepEqual(requests, [cover ?? 'song.jpg', cover ?? 'song.jpg']);
-    assert.equal(f.find('library-row-0'), card);
-    assert.equal(card.playlist.artwork, image);
+    assert.equal(f.find(card.name), card);
+    assert.deepEqual(paintTile(card).images, [image]);
     f.select(card.name);
-    assert.deepEqual(f.calls, [['select', item, 0, card, 'native-test']]);
+    assert.deepEqual(f.calls, [['openPlaylist', item, card, 'native-test']]);
     f.cleanup();
   }
 });
 
 test('Archive reuses hydrated artwork only for the matching playlist and opening map', () => {
   const first = { id: '63ea', provider: 'beatsaver' };
-  const item = { title: 'Friday', playlist: { id: 'friday', maps: [first] } };
-  const view = { title: 'Archive', items: [item] };
+  const view = recent({ name: 'Friday', id: 'friday', maps: [{ ...first, songName: 'Song' }] });
   const catalog = [{ id: 'other', maps: [{ ...first, cover: 'other.jpg' }] },
     { id: 'friday', maps: [{ ...first, id: 'different', cover: 'stale.jpg' }] },
     { id: 'friday', maps: [{ ...first, provider: 'upload', cover: 'private.jpg' }] }];
   const image = { width: 64, height: 64 };
   const f = fixture(renderLibraryV2, view, { callbacks: { catalog: () => catalog,
     imageFor(url) { assert.equal(url, 'correct.jpg'); return image; } } });
-  assert.equal(f.find('library-row-0').playlist.artwork, null);
+  assert.deepEqual(paintTile(f.find('search-result-0')).images, []);
   catalog.push({ id: 'friday', maps: [{ ...first, cover: 'correct.jpg' }] });
   f.screen.update(view);
-  assert.equal(f.find('library-row-0').playlist.artwork, image);
+  assert.deepEqual(paintTile(f.find('search-result-0')).images, [image]);
   f.cleanup();
 });
 
 test('public bodies retire only owned parts; stale callbacks, late update and reveal cannot navigate/resurrect', () => {
   for (const render of [renderSettingsV2, renderAccountV2, renderCameraMenuControlsV2, renderLibraryV2]) {
-    const view = render === renderCameraMenuControlsV2 ? createCameraMenuControls({ storage: null }).model() : { groups, rows, signedIn: true, items: [{ title: 'My Music', action: 'my-music' }] };
+    const view = render === renderLibraryV2 ? recent({ id: 'saved', name: 'Saved', maps: [{ id: 'song', songName: 'Song' }] })
+      : render === renderCameraMenuControlsV2 ? createCameraMenuControls({ storage: null }).model() : { groups, rows, signedIn: true };
     const f = fixture(render, view), old = [...f.kit.items].filter(p => p.target), foreign = f.kit.add({ name: 'foreign' });
     f.screen.reveal(); f.screen.remove(); const count = f.removed.length;
     f.screen.remove(); f.screen.update(view); f.screen.reveal(); for (const p of old) p.onSelect(p, 'stale');

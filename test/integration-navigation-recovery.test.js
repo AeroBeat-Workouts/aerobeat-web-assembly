@@ -131,7 +131,7 @@ test('actual admission-rejected Workout keeps Library and subsequent navigation 
   h.select('v2-nav-library');
   assert.equal(h.host.route, 'library', h.notes.join('\n')); assert.equal(h.vertical.route, 'library');
   h.settle();
-  assert.ok([...h.host.kit.items].some(p => p.name === 'library-row-1' && p.alive && p.root.enabled && p.show > .9));
+  assert.ok([...h.host.kit.items].some(p => p.name === 'search-radio-1' && !p.disabled && p.alive && p.root.enabled && p.show > .9));
   h.select('v2-nav-settings'); assert.equal(h.host.route, 'settings', h.notes.join('\n'));
   h.settle();
   assert.ok(![...h.host.kit.items].some(p => p.name === 'settings-more' && p.alive && !p.removing));
@@ -143,7 +143,7 @@ test('actual admission-rejected Workout keeps Library and subsequent navigation 
   h.select('v2-nav-library'); assert.equal(h.host.route, 'library');
   h.select('v2-nav-search'); assert.equal(h.host.route, 'search', h.notes.join('\n'));
   h.select('v2-nav-library'); assert.equal(h.host.route, 'library');
-  h.select('v2-utility-back'); assert.equal(h.host.route, 'home', h.notes.join('\n'));
+  h.select('v2-nav-home'); assert.equal(h.host.route, 'home', h.notes.join('\n'));
 });
 test('wide Home opens shared capability-off destinations and returns without a second More page', t => {
   const h = fixture(t); h.run('showRound5("home")');

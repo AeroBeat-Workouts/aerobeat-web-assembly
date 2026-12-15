@@ -16,6 +16,7 @@ function fixture(t,{xr=false,narrow=false,input=true,synchronous=null}={}){
   const results=Array.from({length:9},(_,i)=>({mapId:`actual-${i}`,providerId:'beatsaver',songName:`Actual song ${i}`,songAuthorName:'Actual artist',levelAuthorName:'Actual mapper',durationSeconds:181,tags:['dance'],versions:[{hash:`hash-${i}`,coverUrl:'actual-cover',state:'Published',createdAt:'actual date'}]}));
   const view={query:'Actual query',page:1,pages:4,order:'Relevance',results,selected:results[0],versionHash:'hash-0',canPrevious:true,canNext:true,tags:[],signedIn:false};
   const actions={...Object.fromEntries(['search','setPage','setTags','highlight','selectVersion','select'].map(k=>[k,(...args)=>calls.push([k,...args])])),imageFor:url=>({url})};
+  actions.searchActions={openResult:(...args)=>calls.push(['openResult',...args])};
   if(input)actions.requestQuery=request=>{const session={request,cleanups:0};sessions.push(session);synchronous?.(request);return()=>session.cleanups++;};
   const screen=renderSearchV2(kit,view,actions),find=name=>[...items].find(p=>p.name===name);
   t.after(()=>{screen.remove();[globalThis.document,globalThis.innerWidth,globalThis.innerHeight]=old;});
@@ -26,8 +27,9 @@ test('public Search formats genuine provider facts, unknown bookmark and unsuppo
   assert.equal(model.results[0].id,'actual-0');assert.equal(model.results[0].summary,'3:01 · beatsaver');
   assert.equal(model.detail.bookmarked,null);assert.equal(model.detail.bookmarkDisabled,true);
   for(const key of ['genre','artist','creator','time'])assert.deepEqual(model.filters[key],{options:[],disabled:true});
-  const part=f.press('search-result-0');assert.deepEqual(f.calls.at(-1),['highlight','actual-0',part,{source:'native'}]);
-  f.press('search-song-0');assert.equal(f.calls.at(-1)[1],'hash-0');f.press('search-workout');assert.equal(f.calls.at(-1)[0],'select');
+  assert.equal(model.detail.items.find(item=>item.selected).id,'hash-0');
+  const part=f.press('search-result-0');assert.deepEqual(f.calls,[['openResult','actual-0',part,{source:'native'}]]);
+  assert.equal(f.find('search-song-0'),undefined);assert.equal(f.find('search-workout'),undefined);
   assert.equal(f.find('search-version-0'),undefined,'no legacy row aliases');assert.equal(f.find('search-submit'),undefined,'native keyboard submit is the only submission control');
 });
 test('public paging and tag intents preserve current host page/filter facts',t=>{
