@@ -195,11 +195,12 @@ test('actual Settings dispatch opens camera controls separately and synchronous 
   assert.deepEqual(notices, []);
   const entry = rendered.model.groups.find(row => row.id === 'camera-menu-controls');
   assert.ok(entry); assert.equal(entry.disabled, false); assert.equal(entry.locked, false);
-  assert.ok(rendered.model.groups.some(row => row.id === 'input' && row.label === 'Recalibrate'));
+  assert.equal(rendered.model.groups.some(row => row.id === 'input' || row.label === 'Recalibrate'), false);
   rendered.actions.calibrate();
   assert.equal(recalibrations, 1, 'header requests fresh measurement, not the input picker');
   rendered.actions.select('input');
-  assert.equal(recalibrations, 2, 'Settings uses the same fresh measurement');
+  assert.equal(recalibrations, 1, 'retired Settings input action cannot start measurement');
+  assert.equal(host.route, 'settings');
   rendered.actions.select(entry.id); assert.equal(host.route, 'camera-menu-controls');
   assert.equal(rendered.model.title, 'Camera Menu Controls'); assert.equal(rendered.model.value, 'two-hand-hold');
   assert.equal(rendered.model.options, CAMERA_MENU_CONTROL_OPTIONS);

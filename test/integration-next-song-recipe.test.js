@@ -6,7 +6,7 @@ import {createNextSongPreparation} from '../src/integration/next-song.js';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {createRunRecipe, selectedApiRecipe} from '../src/integration/run-recipe.js';
-import {createApiClient, prepareApiSong} from '../src/integration/api-content.js';
+import {createApiClient, prepareApiSong, priorDailies} from '../src/integration/api-content.js';
 import {createSongPreparation, preparationFailureDetails} from '../src/integration/song-preparation.js';
 import {defaultAeroGameSetupSnapshot} from '../src/game-setup-coordinator.js';
 import {previewScreenModel} from '../src/integration/preview-screen-model.js';
@@ -42,7 +42,7 @@ function previewHost({tier = 'admin', lane = 'off', mode = 'mixed', xr = true, l
       assert.notEqual(mode,'mixed','Mixed must not be renamed to a single-mode ruleset');
       assert.ok(['flow_colliders_v1','boxing_collider_v1'].includes(ruleset));
     }};
-  const context = vm.createContext({state, vertical, game, flatUi:{}, auth:{athlete:{}}, content:{playlistOfTheDay:playlist,recommended:[]}, contentError:'', friendsCtl:null, homeCardView:()=>null,
+  const context = vm.createContext({state, vertical, game, flatUi:{}, auth:{athlete:{}}, content:{playlistOfTheDay:playlist,recommended:[]}, contentError:'', friendsCtl:null, priorDailies,
     menu:{xr:{active:xr}, app:{}, context:{camera:{}}, rig:{}, hidden:false},
     createNextSongPreparation, createSongPreparation, preparationFailureDetails, createRunRecipe, selectedApiRecipe,
     console:{error:(...args)=>diagnostics.push(args)},
@@ -62,7 +62,7 @@ function previewHost({tier = 'admin', lane = 'off', mode = 'mixed', xr = true, l
     selectPreviewLane(){}, selectPreviewKnees(){}, selectPreviewModifier(){}, selectMode(){},
   });
   const binding = appSource.slice(appSource.indexOf('const nextSong = createNextSongPreparation('), appSource.indexOf('/** GET /v1/inbox'));
-  vm.runInContext(['setSongAudioPreview','previewChoices','paidWorkoutAccess','requirePaidWorkout','previewModifiers','admitWorkout','selectPreviewKnees','primaryView','clearPreviewPreparation','workoutPreparationSnapshot','matchingPreviewPreparation','preparePreviewSong','showRound5','startRun','playSong'].map(appHook).join('\n')+'\n'+binding,context);
+  vm.runInContext(['requestRecalibration','setSongAudioPreview','previewChoices','paidWorkoutAccess','requirePaidWorkout','previewModifiers','admitWorkout','selectPreviewKnees','primaryView','clearPreviewPreparation','workoutPreparationSnapshot','matchingPreviewPreparation','preparePreviewSong','showRound5','startRun','playSong'].map(appHook).join('\n')+'\n'+binding,context);
   vm.runInContext('showRound5("preview")',context);
   assert.ok(actions, `Preview did not render: ${notices.join('; ')}`);
   return {state,vertical,setup,requests,notices,routes,diagnostics,choices:()=>context.previewChoices(),chooseKnees:value=>context.selectPreviewKnees(value),get view(){return view;},play:()=>actions.play(),back:()=>actions.back()};
@@ -198,7 +198,7 @@ test('actual app API miss never converts locally, in foreground or prefetch for 
     await assert.rejects(f.next.take(run,map,'daily'),/server could not prepare/);
     assert.equal(f.requests[0].map.provider,'beatsaver');
     assert.equal(f.requests[0].map.mapId,map.id);
-    assert.equal(f.requests[0].options.recipe,knees ? run.recipe : undefined);
+    assert.equal(f.requests[0].options.recipe,mode === 'boxing' || knees ? run.recipe : undefined);
     assert.equal(f.warm.length,0,'server miss cannot start native generation');
     assert.equal(f.consumed.length,0,'failed preparation cannot publish a pretend selection');
     assert.equal(run.recipe,recipe);assert.equal(recipe.musicalVariants.knees,knees);

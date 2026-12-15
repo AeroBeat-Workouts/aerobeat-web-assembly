@@ -24,6 +24,7 @@ import { boxingColliderRowY } from "@aerobeat/web-contracts/gameplay-contracts";
 // spawn at the NOTE'S rendered position, which is the presentation grid, NOT the
 // judge-plane column convention (placement % 4).
 import { gameplayWorldGrid } from "@aerobeat/web-renderer";
+import { feedbackTargetSide } from "./session-render-projection.js";
 
 /**
  * Latest committed tier caption, on the SAME song clock as rendererFrame.
@@ -36,9 +37,10 @@ import { gameplayWorldGrid } from "@aerobeat/web-renderer";
  * @param {{session?:{purpose?:string},judgements?:readonly {sessionPurpose?:string,shadow?:boolean,result?:string,tier?:string,committedTimelinePositionMs?:unknown}[]}} gameplay
  * @param {number} nowMs
  * @param {boolean} [recordedReplay=false]
- * @returns {Readonly<{label:string,ageSec:number}>|null}
+ * @param {Parameters<typeof feedbackTargetSide>[0] | null} [flatIndex]
+ * @returns {Readonly<{label:string,ageSec:number,side?:'left'|'right'}>|null}
  */
-export function projectHostedGameplayFeedback(gameplay, nowMs, recordedReplay = false) {
+export function projectHostedGameplayFeedback(gameplay, nowMs, recordedReplay = false, flatIndex = null) {
   const purpose = gameplay?.session?.purpose;
   if ((purpose !== "play" && !(recordedReplay && purpose === "visual_test")) || !Number.isFinite(nowMs) || nowMs < 0) return null;
   const judgement = Array.isArray(gameplay.judgements) ? gameplay.judgements.at(-1) : null;
@@ -50,7 +52,8 @@ export function projectHostedGameplayFeedback(gameplay, nowMs, recordedReplay = 
   // Caption the actual scoring tier, not the legacy renderer's non-Flow Almost→Good alias.
   const label = judgement.tier === "great" ? "Great" : judgement.tier === "good" ? "Good" :
     judgement.tier === "almost" ? "Almost" : judgement.tier === "miss" ? "Miss" : null;
-  return label === null ? null : Object.freeze({ label, ageSec: ageMs / 1000 });
+  const side = flatIndex && judgement.eventId ? feedbackTargetSide(flatIndex, judgement.eventId) : null;
+  return label === null ? null : Object.freeze({ label, ageSec: ageMs / 1000, ...(side ? { side } : {}) });
 }
 
 /** p5pr: live aftermath entries retained per frame (the 7-beat FIFO cap). */

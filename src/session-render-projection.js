@@ -236,6 +236,24 @@ function targetArrivalIdentity(timestampMs){const bytes=new Uint8Array(8);new Da
 function isRenderableFeedbackType(type) { return type === "note" || type === "guard" || type === "knee_left" || type === "knee_right" || Object.hasOwn(BOXING_PUNCH_TYPES,type); }
 /** @param {Record<string, unknown>} event */
 function authoredBeatFor(event) { const value = recordValue(event, "authoredBeat"); return isRecord(value) ? value : {}; }
+
+/** @param {ReturnType<typeof createSessionTargetIndex>} index @param {string} id */
+export function feedbackTargetSide(index, id) {
+  const positions = index.eventIndices.get(id);
+  if (positions?.length !== 1) return null;
+  const beat = authoredBeatFor(index.orderedEntries[positions[0]].event);
+  const type = String(beat.type ?? '');
+  const guard = beat.guardTarget;
+  const cells = type === 'guard' ? [recordValue(guard, 'leftCell'), recordValue(guard, 'rightCell')]
+    : type === 'note' ? [beat.placement]
+    : Object.hasOwn(BOXING_PUNCH_TYPES, type) ? [recordValue(beat.spatialTarget, 'targetCell')] : [];
+  let x = 0;
+  for (const cell of cells) {
+    if (typeof cell !== 'number' || !Number.isInteger(cell) || cell < 0 || cell > 11) return null;
+    x += cell % 4 - 1.5;
+  }
+  return x < 0 ? 'left' : x > 0 ? 'right' : null;
+}
 /** @param {unknown} value */
 function flowDirection(value) { if (Number.isInteger(value) && Number(value) >= 0 && Number(value) < FLOW_DIRECTIONS.length) return FLOW_DIRECTIONS[Number(value)] ?? null; return typeof value === "string" && FLOW_DIRECTIONS.includes(value) ? value : null; }
 /** @param {unknown} value */

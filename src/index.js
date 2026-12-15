@@ -4180,7 +4180,7 @@ export class AeroGame extends HTMLElement {
       positionSec: hasTime ? nowMs / 1000 : null,
       durationSec: typeof duration === "number" && Number.isFinite(duration) && duration >= 0 ? duration : null,
       feedback: hasTime && session.state === "playing" && (!replay || (replay.playing && !replay.rebuilding && !replay.complete && replay.frame))
-        ? projectHostedGameplayFeedback(gameplay, nowMs, Boolean(replay)) : null
+        ? projectHostedGameplayFeedback(gameplay, nowMs, Boolean(replay), host === this.hostedFlat ? this.renderEventIndex : null) : null
     });
   }
 

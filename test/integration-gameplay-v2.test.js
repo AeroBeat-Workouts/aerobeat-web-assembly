@@ -7,6 +7,8 @@ import { readFileSync } from 'node:fs';
 import { bindMenuTheme, setPalette, palette, menuMetrics, menuLayout, TEXT_MIN } from '@aerobeat/web-ui/menu-kit';
 import * as aqua from '@aerobeat/theme-frutiger-aqua/primitives';
 import { renderPausedV2, renderBetweenV2, renderPlayingV2, renderResultsV2 } from '../src/integration/gameplay-v2.js';
+import { createSessionTargetIndex } from '../src/session-render-projection.js';
+import { projectHostedGameplayFeedback } from '../src/gameplay-frame-effects.js';
 bindMenuTheme(aqua);
 const renderers = [renderPausedV2, renderBetweenV2, renderPlayingV2, renderResultsV2];
 const cover = Object.freeze({ width: 640, height: 360 });
@@ -21,6 +23,7 @@ let now = 0;
 mock.method(performance, 'now', () => now);
 function vector(x = 0, y = 0, z = 0) {
   return { x, y, z, setCalls: [], clone() { return vector(this.x, this.y, this.z); },
+    copy(v) { this.x = v.x; this.y = v.y; this.z = v.z; return this; },
     sub(v) { this.x -= v.x; this.y -= v.y; this.z -= v.z; return this; },
     set(x, y, z) { this.setCalls.push([x, y, z]); Object.assign(this, { x, y, z }); return this; } };
 }
@@ -337,9 +340,22 @@ test('Playing Pause strictly requires actual capability/handler, rejects raw bus
   } finally { f.cleanup(); }
 });
 
+test('flat committed grades appear on the authored target side through the frozen public screen', () => {
+  for (const placement of [0, 3]) {
+    const index = createSessionTargetIndex([{ eventId: 'n', centerTimestampMs: 1000, authoredBeat: { type: 'note', placement } }]);
+    const feedback = projectHostedGameplayFeedback({ session: { purpose: 'play' }, judgements: [{ eventId: 'n', sessionPurpose: 'play', shadow: false, result: 'hit', tier: 'great', committedTimelinePositionMs: 1000 }] }, 1050, false, index);
+    assert.equal(feedback?.side, placement === 0 ? 'left' : 'right');
+    const f = fixture(renderPlayingV2, { feedback });
+    try {
+      assert.equal(f.find('hud-feedback').hidden, false);
+      assert.ok(f.draw('hud-feedback').painted.includes('Great'));
+    } finally { f.cleanup(); }
+  }
+});
+
 test('feedback remains an unselectable unplated public word with actual host tone/outline', () => {
   for (const [label, ink] of [['Miss', palette.mutedText], ['Good', palette.text], ['Host grade', palette.highlight]]) {
-    const f = fixture(renderPlayingV2, { feedback: { label, ageSec: 0 } }, {}, { eager: true });
+    const f = fixture(renderPlayingV2, { feedback: { label, side: 'left', ageSec: 0 } }, {}, { eager: true });
     try {
       const p = f.find('hud-feedback'), out = f.draw(p.name);
       assert.equal(p.kind, 'plate'); assert.equal(p.noMat, true); assert.equal(p.hudPlate, true); assert.equal(p.order, 21);
@@ -351,11 +367,11 @@ test('feedback remains an unselectable unplated public word with actual host ton
 });
 
 test('feedback age stays host-owned: exact pop/fade, same word restart and age-only changes never redraw', () => {
-  const f = fixture(renderPlayingV2, { feedback: { label: 'Native word', ageSec: 0 } });
+  const f = fixture(renderPlayingV2, { feedback: { label: 'Native word', side: 'right', ageSec: 0 } });
   try {
     const p = f.find('hud-feedback');
     for (const ageSec of [0, .06, .12, .3, .4, .5, 0]) {
-      const before = f.counts(); f.screen.update({ ...f.view, feedback: { label: 'Native word', ageSec } }); unchanged(f, before);
+      const before = f.counts(); f.screen.update({ ...f.view, feedback: { label: 'Native word', side: 'right', ageSec } }); unchanged(f, before);
       const active = ageSec < .5; assert.equal(p.hidden, !active);
       assert.ok(Math.abs(p.fade - (!active ? 0 : ageSec < .3 ? 1 : 1 - (ageSec - .3) / .2)) < 1e-10);
       if (active) { const k = Math.min(1, ageSec / .12), c = 1.70158, expected = .6 + .4 * (1 + (c + 1) * (k - 1) ** 3 + c * (k - 1) ** 2);

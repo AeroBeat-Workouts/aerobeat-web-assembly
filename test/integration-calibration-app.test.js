@@ -221,7 +221,7 @@ test('VR entry, measurement and completion never enable webcam capture', async (
 });
 function resultsHome(h) {
   const actions = {};
-  Object.assign(h.context, { ONBOARDING_V2_ROUTES: ['setup', 'setup-webcam', 'setup-vr'], overlays: null, kitHost: null,
+  Object.assign(h.context, { pendingPreview: false, ONBOARDING_V2_ROUTES: ['setup', 'setup-webcam', 'setup-vr'], overlays: null, kitHost: null,
     primaryView: () => ({}), resultsView: () => ({}), vrSetupView: () => ({}), selectPlaylist() {}, preparePreviewSong() {}, signIn() {},
     renderResultsV2: (_kit, _view, callbacks) => { Object.assign(actions, callbacks); return {}; },
     renderHomeV2: () => ({}), renderOnboardingV2: () => ({}),
