@@ -537,7 +537,9 @@ else {
   state.calibrated = Boolean(saved);
   if (saved) state.input = saved.input;
 }
-const start = Q.get('screen');
+// A cold link has no workout to resume. Only in-app navigation can enter these screens.
+const requested = Q.get('screen');
+const start = ['play', 'pause', 'pause-calibration', 'between', 'results'].includes(requested) ? null : requested;
 const detachHomeV2 = attachHomeV2(menu, nav);
 // One continuous flat framing rule for every menu at every aspect (framing-fit.js). VR is untouched.
 const framing = attachFitFraming(menu, kit, nav);

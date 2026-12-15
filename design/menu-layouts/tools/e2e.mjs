@@ -43,7 +43,8 @@ const preview35Only = process.argv.includes('--preview35-only');
 const homeV2Only = desktopScrollOnly || process.argv.includes('--home-v2-only') || xrPreshellOnly || preview37Only || preview35Only || preview35ReadinessOnly || preview35ContentOnly || preview35HomeOnly || exitCameraOnly || textAudit34Only;
 const nextReleaseOnly = process.argv.includes('--next-release-only');
 const betweenOnly = process.argv.includes('--between-only');
-if (['--desktop-scroll-only', '--xr-layout-only', '--xr-preshell-only', '--home-v2-only', '--preview37-only', '--preview35-only', '--preview35-readiness-only', '--preview35-content-only', '--preview35-home-only', '--exit-camera-only', '--text-audit34-only', '--next-release-only', '--between-only', '--discovery-only', '--test-mode-only', '--guest-reaction-only'].filter(f => process.argv.includes(f)).length > 1)
+const retiredOnly = process.argv.includes('--retired-routes-only');
+if (['--desktop-scroll-only', '--xr-layout-only', '--xr-preshell-only', '--home-v2-only', '--preview37-only', '--preview35-only', '--preview35-readiness-only', '--preview35-content-only', '--preview35-home-only', '--exit-camera-only', '--text-audit34-only', '--next-release-only', '--between-only', '--retired-routes-only', '--discovery-only', '--test-mode-only', '--guest-reaction-only'].filter(f => process.argv.includes(f)).length > 1)
   throw new Error('Choose one focused suite flag');
 if (textAudit34Only) {
   console.log('SCOPE --text-audit34-only: actual native Create Playlists/New/Upload/DMCA and Recordings Library/Playback via existing mouse/nav/checkpoint helpers at1600x1000 and390x844; unchanged text overflow/cut/circular, legibility and root-retention guards, actual captures.');
@@ -916,6 +917,37 @@ async function betweenStatsChoices() {
     ok((await part('between-panel'))?.text.includes(title), `native Demo statistics ${option} actually draws ${title}`);
   }
 }
+if (retiredOnly) {
+  // Real cold links in a fresh context. Do not set calibration, force a route, or click a fixture.
+  const retired = [
+    'settings-theme', 'theme-swap', 'settings-comfort', 'settings-audio', 'settings-dev',
+    'library', 'music-copyright', 'music-share', 'music-new', 'official', 'community',
+    'community-warning', 'community-creator', 'community-create', 'discovery-search',
+    'discovery-name', 'playlist-issue', 'discovery-alternatives',
+    'home', 'search', 'playlist', 'options', 'settings', 'next-home', 'aqua', 'aqua-friends',
+    'home-v2-search', 'home-v2-library', 'lobby', 'create', 'recordings', 'settings-workout',
+    'settings-form', 'settings-form-recording', 'settings-form-feedback',
+  ];
+  const registered = await page.evaluate(() => window.__ml.screens);
+  const stale = registered.filter(id => retired.includes(id) || /^(next-|aqua)/.test(id));
+  ok(stale.length === 0, `no retired routes registered: ${JSON.stringify(stale)}`);
+  ok(['home-v2', 'home-v2-preview', 'friends'].every(id => registered.includes(id)), 'shared Home, Preview and Friends remain registered');
+  mkdirSync(shotsOut, { recursive: true });
+  const workoutOnly = ['play', 'pause', 'pause-calibration', 'between', 'results'];
+  ok(workoutOnly.every(id => registered.includes(id)), 'in-session workout routes remain registered');
+  for (const id of [...retired, 'home-v2-preview', ...workoutOnly]) {
+    const link = new URL(url);
+    link.searchParams.set('screen', id);
+    link.searchParams.set('params', JSON.stringify(id === 'home-v2-preview' ? { id: 'discovery-old' } : { panel: 'library' }));
+    await page.goto(link.href, { waitUntil: 'load' });
+    await page.waitForFunction(() => window.__mlReady === true && window.__ml.settled(), null, { timeout: 90000 });
+    const result = await page.evaluate(() => ({ screen: window.__screen, visits: window.__screenLog,
+      params: window.__ml.nav.params, setup: [...window.__ml.kit.items].some(i => i.key === 'setup-vr' && i.alive && !i.removing && !i.hidden && i.root.enabled && i.show > .9) }));
+    const clean = result.screen === 'setup' && result.setup && result.visits.length > 0 && result.visits.every(route => route === 'setup') && !result.params.panel && !result.params.id;
+    ok(clean, `cold ${id} → first-run setup without stale parameters ${JSON.stringify(result)}`);
+    if (!clean || id === 'aqua-friends') await page.screenshot({ path: join(shotsOut, `retired-${id}.png`) });
+  }
+}
 if (betweenOnly) {
   // Existing screenshot/E2E setup hook establishes a held interstitial, never selects a choice.
   await page.evaluate(() => window.__mlBetween({ paused: true, option: 'A' }));
@@ -940,7 +972,7 @@ const testMode = {
   click: () => demoAction('interaction'),
   getAttribute: async () => String((await demoSelection()) === 'Selection · Click'),
 };
-if (!homeV2Only && !nextReleaseOnly && !betweenOnly && !discoveryOnly && !guestReactionOnly) {
+if (!retiredOnly && !homeV2Only && !nextReleaseOnly && !betweenOnly && !discoveryOnly && !guestReactionOnly) {
 console.log('Setup');
 ok(await screen() === 'setup', 'opens on setup');
 // Exercise the actual flat input path before the retained journeys. All gestures below are
@@ -1079,7 +1111,7 @@ ok(await testMode.getAttribute('aria-pressed') === 'true', 'real Demo toggles re
 } // retained physical input checks (skipped only by --discovery-only)
 
 // Focus flags never alter the default full old + new gate.
-if (!homeV2Only && !nextReleaseOnly && !betweenOnly && !testModeOnly && !discoveryOnly && !guestReactionOnly) {
+if (!retiredOnly && !homeV2Only && !nextReleaseOnly && !betweenOnly && !testModeOnly && !discoveryOnly && !guestReactionOnly) {
 await settle(); await checkText();
 console.log('Onboarding shell (first run)');
 ok(await part('setup-signin') === null && await part('setup-switch') === null
@@ -1480,7 +1512,7 @@ await playlistPreview('music-shared-play-1', 'shared-2', 'shared');
 await step('play', 'play');
 } // full retained journeys
 
-if (!homeV2Only && !nextReleaseOnly && !betweenOnly && !testModeOnly && !guestReactionOnly) {
+if (!retiredOnly && !homeV2Only && !nextReleaseOnly && !betweenOnly && !testModeOnly && !guestReactionOnly) {
 console.log('Official / Community discovery (physical native targets)');
 if (discoveryOnly) {
   await step('setup-webcam', 'setup'); await step('ob-next', 'setup-webcam');
