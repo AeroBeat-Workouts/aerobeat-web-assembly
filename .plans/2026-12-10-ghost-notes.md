@@ -2,7 +2,12 @@
 
 Status: source complete; authorized RC 0.1.4 QA in progress. Bead `aerobeat-web-assembly-kd07u` remains open. Lead session-06f3d9d1-7928-4bf7-9598-040351850733 reports to Coordinator pico/session-bb753827-0df8-4e8c-ab91-f9a08e21b1d1 (replaces the prior Coordinator).
 
-## Latest resume — Dec15, 4:36 PM ET
+## Latest resume — Dec15, 4:41 PM ET
+Read completed SD rc015-left-diagnostic-analysis.md against actual evidence. All16 misses precede native T-pose pause, which precedes the sole rollback by1.4ms observation time. Exact source supports a stale same-frame advance after synchronous gesture pause. Coordinator explicitly assigns C19 the isolated RC0.1.5 correction and Latest port; C19 received diagnosis and authority. This is not a scoring fix. Score0 remains this Lead's separate investigation; neither collider dimensions nor safety/assertions may be changed to force a hit.
+
+Next concrete scoring step started: child2d873b48 now inspects existing exact-RC gameplay/contact/sweep observability for one cut-safe event, without edits/browser/framework. Output SD rc015-contact-observability.md must name a real getter/subscription or the smallest temporary source-owner observation at rejection. Prior firstMiss is publication-time only; later cut-safe events7–9 miss too. No unchanged replay. Current plan/Bead retain all installed gaps and0/11 required; no live browser/jobs. Hourlytimer armed.
+
+## Actual diagnostic — Dec15, 4:36 PM ET
 Actual LEFT diagnostic1633 completed, jobbash-153 exit1: native calibration succeeds again, score0/no qualifying hit. New bounded native evidence records rollback at108915.3ms after native manual/T-pose pause timestamp108873.1ms at song18.5067s. Tracking is healthy at that error. This strengthens the same-frame pause/advance ordering hypothesis, not a collider diagnosis or explanation for earlier misses. First miss event0 at song3.872s is wrong_collider, but publication is outside the cut-safe window with frozen input evidence; historical contact remains unexposed. Actual motion-observed PNG shows retained arrow obstructing the pause menu before assertion cleanup.
 
 All JSON/3PNGs copied to SD rc015-flat-left-diagnostic-1633. Browserbash-152 closed exit0/OWNED_BROWSER_CLOSED collected; exact1969553/1969616 and PIDfiles independently absent4:36. D CLEAR and actual milestone reported to Coordinator/C19. Child2d873b48 verifiedrunning for read-only exact-source/evidence diagnosis to SD rc015-left-diagnostic-analysis.md, no edits/browser. Next collect report and choose causally supported smallest product-owner correction or genuine check; no unchanged rerun. Paid slot remains missing; required installed0/11 unchanged.
