@@ -35,6 +35,13 @@ export function attachFitFraming(menu, kit, nav) {
   // Design-frame tan(fov/2): pxAt(d) = 2·d·TAN / 1000.
   const TAN = menu.context.pxAt(1) * 500;
   const aspect = () => innerWidth / Math.max(1, innerHeight);
+  // The flat Demo button lives outside the kit. Read its CSS bounds only on layout changes.
+  function demoInset() {
+    const button = document.getElementById('demo');
+    const gap = button && parseFloat(getComputedStyle(button).getPropertyValue('--frame-gap'));
+    return gap ? button.getBoundingClientRect().bottom + gap : 0;
+  }
+  let inset = demoInset();
   let half = 500, target = 500;
   function measure() {
     if (GAMEPLAY.has(nav.current)) return 500 * Math.max(1, 1.6 / aspect());
@@ -46,7 +53,10 @@ export function attachFitFraming(menu, kit, nav) {
       dy = Math.max(dy, Math.abs(r.top - 500), Math.abs(r.bottom - 500));
     }
     // Visible design half-height covers dy + margin; half-height × aspect covers dx + margin.
-    return Math.max(dy + FRAME_MARGIN, (dx + FRAME_MARGIN) / aspect());
+    const fit = Math.max(dy + FRAME_MARGIN, (dx + FRAME_MARGIN) / aspect());
+    // Keep the projected panel edge below Demo, without adding the inset to existing sky.
+    const available = Math.max(1, innerHeight - 2 * inset);
+    return Math.max(fit, dy * innerHeight / available);
   }
   const apply = () => { camera.fov = 2 * Math.atan(TAN * half / 500) * 180 / Math.PI; };
   /** Jump straight to the fitted frame (resize, tests). */
@@ -61,7 +71,7 @@ export function attachFitFraming(menu, kit, nav) {
   }
   // Rebuilding on resize, including across the narrow breakpoint (one centre panel ↔ three), belongs to main.js's
   // live resize (debounced, instant reveal); a second refresh here would replay the slow navigation reveal.
-  function onResize() { snap(); }
+  function onResize() { inset = demoInset(); snap(); }
   menu.app.on('update', tick);
   addEventListener('resize', onResize);
   return Object.assign(() => { menu.app.off('update', tick); removeEventListener('resize', onResize); }, {
