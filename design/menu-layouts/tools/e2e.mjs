@@ -947,6 +947,24 @@ if (retiredOnly) {
     ok(clean, `cold ${id} → first-run setup without stale parameters ${JSON.stringify(result)}`);
     if (!clean || id === 'aqua-friends') await page.screenshot({ path: join(shotsOut, `retired-${id}.png`) });
   }
+  // URL rejection must not break the same screens reached through a real workout.
+  const homeLink = new URL(url);
+  homeLink.searchParams.set('screen', 'home-v2');
+  await page.goto(homeLink.href, { waitUntil: 'load' });
+  await page.waitForFunction(() => window.__mlReady === true && window.__ml.settled());
+  await step('v2-hero', 'home-v2-preview');
+  await step('preview-workout-cta', 'play');
+  await step('hud-pause', 'pause');
+  await step('pause-exit', 'confirm');
+  const question = await part('confirm-title');
+  const explanation = await part('confirm-body');
+  ok(question && !question.hidden && question.text.join(' ').includes('Exit this workout?'), 'Exit confirmation draws the workout question');
+  ok(explanation && !explanation.hidden && explanation.text.join(' ').includes('Songs you did not play are not counted.'), 'Exit explains what counts toward Results');
+  await page.screenshot({ path: join(shotsOut, 'workout-exit-confirm.png') });
+  await step('confirm-no', 'pause');
+  await step('pause-exit', 'confirm');
+  await step('confirm-yes', 'results');
+  await page.screenshot({ path: join(shotsOut, 'workout-exit-results.png') });
 }
 if (betweenOnly) {
   // Existing screenshot/E2E setup hook establishes a held interstitial, never selects a choice.
