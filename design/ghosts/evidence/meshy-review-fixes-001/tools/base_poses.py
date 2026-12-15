@@ -9,7 +9,16 @@ sys.path.insert(0, str(Path('tools').resolve()))
 from author_reels import V, X, Y, Z, Quaternion, Matrix, SIDES, two_bone, align, sin, cos, pi
 
 
-def stance(rig, boxing):
+# Static silhouettes: torso yaw, lean, lead shoulder drop, wrist, reach, roll.
+JAB = {
+    'windup': (.045, -.045, .27, (-.345,.308,2.665), None, 0),
+    'contact': (-.34, -.12, .02, (-.13,2,3.01), .926, .85),
+    'follow': (-.635, -.22, -.025, (-.09,2,3.035), .994, 1.05),
+    'recovery': (-.235, -.124, .165, (-.225,.745,2.818), None, .25),
+}
+
+
+def stance(rig, boxing, pose=None):
     bones = rig.data.bones
     rest = {b.name: b.head_local for b in bones}
     transforms, rotations = {}, {}
@@ -24,8 +33,12 @@ def stance(rig, boxing):
     yaw = -.13 if boxing else 0
     turn('Root', Quaternion())
     turn('Hips', Quaternion(Z, yaw*.55))
-    for joint in ('Spine', 'Spine1', 'Spine2'):
-        turn(joint, Quaternion(Z, yaw) @ Quaternion(X, -.105 if boxing else -.045))
+    lean = -.105 if boxing else -.045
+    if pose:
+        yaw, lean, lead_drop, wrist, reach, roll = JAB[pose]
+    for joint, weight in zip(('Spine', 'Spine1', 'Spine2'), (.25,.65,1)):
+        twist = -.13 + (yaw+.13)*weight if pose else yaw
+        turn(joint, Quaternion(Z, twist) @ Quaternion(X, lean))
     turn('Neck', Quaternion(X, -.16 if boxing else -.04))
     turn('Head', Quaternion(Z, .075 if boxing else 0) @ Quaternion(X, -.15 if boxing else -.035))
     scale = rest['Neck'].z / 2.88
@@ -41,12 +54,21 @@ def stance(rig, boxing):
         turn(prefix+'Foot',foot)
         turn(prefix+'ToeBase',foot)
         a,b,c = [rest[prefix+k] for k in ('Arm','ForeArm','Hand')]
-        drop = .325 if style_a else .235
+        lead = pose and s < 0
+        drop = lead_drop if lead else (.325 if style_a else .235)
         turn(prefix+'Shoulder', Quaternion(Z,yaw+s*(.245 if boxing else .06)) @ Quaternion(Y,s*(drop if boxing else 0)))
         start = transforms[prefix+'Shoulder'] @ a
         if boxing:
             target = V((s*(.24 if style_a else .263),.413-s*.011,2.739-s*.01))*scale
             pole = V((s*.74,-.35,-1))
+            if lead:
+                target = V(wrist)*scale
+                if reach:
+                    target = start + (target-start).normalized()*reach*((b-a).length+(c-b).length)
+            elif pose == 'follow':
+                target += V((.055 if style_a else .117, -.018 if style_a else .085, .04))*scale
+            elif pose:
+                target += V((.028, -.105-lean, .015))*scale
         else:
             target = V((s*.754,.205,2.224))*scale
             pole = V((-s*.05,-.62,-1)) if style_a else V((s*.14,-.85,-1))
@@ -55,6 +77,8 @@ def stance(rig, boxing):
         axis = (end-mid).normalized()
         if boxing:
             hand = Quaternion(axis,s*(2.52 if style_a else 2.75)) @ lower
+            if lead:
+                hand = Quaternion(axis,roll) @ hand
             lower = Quaternion(axis,s*.85) @ lower
         else:
             trail = V((s*.38,.13,.916)).normalized()
@@ -230,7 +254,7 @@ def grip_cover(o, side, male):
     tree.links.new(bump.outputs['Normal'],shader.inputs['Normal'])
 
 
-def load(style,mode):
+def load(style,mode,pose=None):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     boxing = mode=='boxing'
     layers = {}
@@ -384,7 +408,7 @@ def load(style,mode):
             face.material_index = len(body.data.materials)-1
         if male and abs(face.center.x) > .14 and 1.36 < face.center.z < 1.61 and min(p.z for p in pts) < 1.47:
             face.material_index = 0
-    transforms,delta = stance(rig,boxing)
+    transforms,delta = stance(rig,boxing,pose)
     for key,o in layers.items():
         arm = o.find_armature()
         if arm:
@@ -439,7 +463,7 @@ def vertices(o):
     return [obj.matrix_world@v.co for v in obj.data.vertices]
 
 
-def render(label,layers,delta,res,views,save):
+def render(label,layers,delta,res,views,save,frame_height=None):
     scene=bpy.context.scene
     scene.render.engine='CYCLES'
     scene.cycles.device='CPU'
@@ -456,7 +480,7 @@ def render(label,layers,delta,res,views,save):
     def aim(obj,point):
         obj.rotation_euler=(point-obj.location).to_track_quat('-Z','Y').to_euler()
     lo=min(v.z for v in vertices(layers['shoes']))
-    hi=max(v.z for o in layers.values() for v in vertices(o))
+    hi=lo+frame_height if frame_height else max(v.z for o in layers.values() for v in vertices(o))
     center=V((0,0,(lo+hi)/2))
     for loc,power in [((4,4,6),550),((-3,3,4),260),((0,-4,5),640)]:
         bpy.ops.object.light_add(type='AREA',location=loc)
@@ -482,6 +506,19 @@ def render(label,layers,delta,res,views,save):
         def tree(o):return BVHTree.FromPolygons(vertices(o),[p.vertices[:] for p in o.data.polygons])
         head=tree(layers['headgear'])
         print(label,[len(head.overlap(tree(layers[k]))) for k in ('left-glove','right-glove')],file=log)
+
+
+def jab_sheet(res=896):
+    global log
+    Path('jab-v1').mkdir(exist_ok=True)
+    with open('info','w') as log:
+        for style in ('male','female'):
+            for pose in (None,*JAB):
+                layers,delta = load(style,'boxing',pose)
+                if pose is None:
+                    height = max(v.z for v in vertices(layers['headgear'])) - min(v.z for v in vertices(layers['shoes']))
+                label = 'jab-v1/'+style+'-boxing-'+(pose or 'base')
+                render(label,layers,delta,res,('front','quarter','side'),True,height)
 
 
 def run(styles,modes,res=384,views=('front','quarter','side','back','top'),save=False):
