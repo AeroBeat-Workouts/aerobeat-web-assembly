@@ -668,6 +668,11 @@ async function runCase(input, mode, hand, iwer) {
     // Observe actual admission, never substitute a setter for menu entitlement.
     row.menuAdmission = await page.evaluate(() => ({ tier: window.__integration.state.athleteTier, guest: !window.__integration.auth.athlete, route: window.__integration.round5.route }));
     check(row, guest ? 'guest lane observes genuine Free admission without an athlete account' : 'normal menu has genuine Premium/Admin access for requested speed choices', guest ? row.menuAdmission.guest && !['paid', 'admin'].includes(row.menuAdmission.tier) : ['paid', 'admin'].includes(row.menuAdmission.tier), row.menuAdmission);
+    await page.waitForFunction(() => {
+      const x = window.__integration, daily = x.content.playlistOfTheDay;
+      return daily?.id && !['loading', 'empty'].includes(daily.source)
+        && [...x.round5.kit.items].some(p => p.alive && !p.removing && !p.hidden && p.playlist?.id === daily.id);
+    }, null, { timeout: 60000 });
     const dailyKey = await page.evaluate(() => {
       const x = window.__integration, id = x.content.playlistOfTheDay.id;
       return [...x.round5.kit.items].find(p => p.alive && !p.removing && !p.hidden && p.playlist?.id === id)?.key;
