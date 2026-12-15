@@ -263,9 +263,9 @@ test('flat pointer observation is bounded and preserves real pointer identity wi
   assert.equal(actual.epochMs, 1000520); assert.equal(actual.buttons, 0); assert.equal(actual.route, 'setup');
   assert.equal(actual.x, 610); assert.equal(actual.y, 480);
 });
-test('eligible mouse requires fresh dwell only, while tracked/disabled mouse retains native click', () => {
+test('desktop mouse requires passive hover then a fresh click, while tracked/disabled mouse retains native click', () => {
   const select = source.slice(source.indexOf('  const select = async (key,'), source.indexOf('  const snapshot = async (label)'));
-  for (const phase of ['mouse-move-start', 'mouse-move-resolved', 'tracking-read-start', 'tracking-read-resolved', 'dwell-wait-start', 'native-dwell-consumed']) assert.ok(select.includes(`mark('${phase}')`));
+  for (const phase of ['mouse-move-start', 'mouse-move-resolved', 'tracking-read-start', 'tracking-read-resolved', 'mouse-click-start', 'native-click-consumed']) assert.ok(select.includes(`mark('${phase}')`));
   assert.ok(select.includes('} : p, widthThemeSwap ? 60000 : 6000)'));
   assert.ok(select.includes("attempt.startedAt === attemptStartedAt && attempt.input === 'mouse' && attempt.consumed === true"));
   assert.ok(select.includes('if (allowDisabled || tracking) await page.mouse.click(p.x, p.y, { delay: 80 })'));
@@ -311,14 +311,14 @@ function nativeDriver({ tracking = false, vr = false, key = vr ? 'between-pause'
     until: async (_page, fn, arg, timeout) => {
       // Drive held input once; the post-release read must not synthesize a second press.
       if ((vr && calls.at(-1) === 'trigger:0') || ![550, 6000, 60000].includes(timeout) || !fn.toString().includes('attempt.consumed === true')) return Boolean(fn(arg));
-      calls.push(vr ? 'ray-wait' : 'dwell-wait'); onWait(harness);
+      calls.push(vr ? 'ray-wait' : 'click-wait'); onWait(harness);
       const result = Boolean(fn(arg));
       if (!result) { onLateRead(harness); return Boolean(fn(arg)); }
       return result;
     },
     must: (name, value) => { if (!value) throw new Error(name); }, sleep: async (ms) => onSleep(ms, harness),
     rest: async () => { calls.push('rest'); },
-    page: { mouse: { move: async () => { calls.push('move'); onMove(harness); }, click: async () => { calls.push('click'); onClick(harness); } } },
+    page: { mouse: { move: async () => { calls.push('move'); target.hovered = true; onMove(harness); }, click: async () => { calls.push('click'); onClick(harness); } } },
   });
   const marker = source.indexOf('// Observe actual hands/runtime state in both modes.');
   const start = source.indexOf('      const events = [], x = window.__integration;', marker);
@@ -330,6 +330,12 @@ function nativeDriver({ tracking = false, vr = false, key = vr ? 'between-pause'
   const triggerSource = source.slice(source.indexOf('  const trigger =', targetStart), source.indexOf('  const grips =', targetStart));
   vm.runInContext(`${targetSource}\n${triggerSource}\n${selectSource}\nglobalThis.runSelect = select; globalThis.readTarget = target;`, context);
   return { ...harness, context, run: (disabled = false) => context.runSelect(key, disabled) };
+}
+
+function dispatchClick({ window, emit, part }) {
+  const canvas = window.__integration.menu.app.graphicsDevice.canvas;
+  window.__round5RayObservation.record('click', null, { isTrusted: true, currentTarget: canvas, composedPath: () => [canvas] });
+  emit({ consumed: part.id });
 }
 
 test('tracked-camera native click attribution requires trusted current exact eligible dispatch and actual emitted consumption', async () => {
@@ -371,9 +377,9 @@ test('tracked-camera native click attribution requires trusted current exact eli
 test('width-only flat theme swap retains actual full consume across kit teardown and requires the new world without XR requests', async () => {
   for (const failure of [null, 'wrong-world', 'short-hold', 'requests-changed', 'wrong-id', 'stale-attempt', 'no-consume']) {
     let now = 100, world = 'frutiger-aqua';
-    const h = nativeDriver({ key: 'theme-switch', clock: () => now, onWait(h) {
-      h.emit({ armedAt: 100 }); now = failure === 'short-hold' ? 200 : 750;
-      h.emit({ consumed: h.part.id });
+    const h = nativeDriver({ key: 'theme-switch', clock: () => now, onClick(h) {
+      now = failure === 'short-hold' ? 200 : 750;
+      dispatchClick(h);
       const a = h.window.__round5RayObservation.attempt;
       if (failure === 'wrong-id') a.id = 'old-theme-switch';
       if (failure === 'stale-attempt') a.startedAt--;
@@ -387,9 +393,9 @@ test('width-only flat theme swap retains actual full consume across kit teardown
     h.window.__integration.registry = { current: () => ({ id: world }) };
     h.window.__xrRec = { calls: ['immersive-vr'], ends: 1 };
     const run = () => h.context.runSelect('theme-switch', false, null, false, 'frutiger-aero');
-    if (failure) await assert.rejects(run(), /fresh native mouse dwell selects theme-switch/);
+    if (failure) await assert.rejects(run(), /fresh native mouse click selects theme-switch/);
     else { await run(); assert.ok(h.calls.includes('rest')); }
-    assert.ok(!h.calls.includes('click'), 'never retry with a parallel click');
+    assert.equal(h.calls.filter(c => c === 'click').length, 1);
   }
   const ordinary = nativeDriver({ key: 'theme-switch' });
   ordinary.context.widthWorldSmoke = false;
@@ -607,10 +613,10 @@ test('fresh native mouse and XR evidence cannot satisfy the other input branch',
     const h = nativeDriver({ vr, onWait({ emit, part }) {
       emit({ armedAt: h.context.performance.now(), ray }); emit({ consumed: part.id, ray });
     } });
-    await assert.rejects(h.run(), vr ? /completed trigger hold between-pause/ : /fresh native mouse dwell selects setup-webcam/);
+    await assert.rejects(h.run(), vr ? /completed trigger hold between-pause/ : /fresh native mouse click selects setup-webcam/);
     assert.equal(h.window.__round5RayObservation.attempt.consumed, true);
     assert.equal(h.window.__round5RayObservation.attempt.input, vr ? 'mouse' : 'ray');
-    assert.ok(!h.calls.includes('click'));
+    assert.equal(h.calls.includes('click'), !vr);
   }
 });
 
@@ -707,11 +713,12 @@ test('last attempt retains bounded consume/read/click state after frame cap with
     const before = snapshotReads();
     for (let i = 0; i < 510; i++) { window.__integration.round5.route = `sample-${i}`; emit(); }
     assert.equal(snapshotReads(), before, 'ordinary frames must not read gameplay snapshots');
-  }, onWait({ emit }) { emit({ armedAt: 110 }); emit({ consumed: 'setup-webcam#0:1' }); } });
+  }, onClick: dispatchClick });
   await h.run();
   const attempt = h.window.__round5RayObservation.attempt;
   assert.equal(h.window.__round5RayObservation.events.length, 500);
-  assert.equal(attempt.timeline[0].kind, 'consume');
+  assert.equal(attempt.timeline[0].kind, 'click');
+  assert.equal(attempt.timeline[1].kind, 'consume');
   assert.equal(attempt.timeline[0].session, 'countdown');
   assert.equal(attempt.timeline[0].countdown.value, 3);
   assert.equal(attempt.timeline[0].countdown.state, 'running');
@@ -744,17 +751,17 @@ test('last attempt retains bounded consume/read/click state after frame cap with
   assert.match(source, /attempt: o\?\.attempt \?\? null/);
 });
 
-test('fresh intended mouse dwell retires target and skips obsolete click even after history cap', async () => {
+test('unexpected hover consumption rejects before click even after history cap', async () => {
   const h = nativeDriver({ onMove({ emit, window, part, hands }) {
     for (let i = 0; i < 510; i++) { window.__integration.round5.route = `sample-${i}`; emit(); }
     emit({ armedAt: 110 });
     part.removing = true; part.flash = 1; window.__integration.round5.route = 'setup-webcam';
     hands.targets.length = 0; emit({ consumed: part.id });
   } });
-  await h.run();
+  await assert.rejects(h.run(), /mouse hovers/);
   assert.equal(h.window.__round5RayObservation.events.length, 500);
   assert.equal(h.window.__round5RayObservation.attempt.consumed, true);
-  assert.deepEqual(h.calls, ['move', 'dwell-wait', 'rest']);
+  assert.deepEqual(h.calls, ['move']);
 });
 
 test('stale, wrong-ID, pre-attempt arm, absent and same held consumption reject retired-target gate', async () => {
@@ -767,7 +774,7 @@ test('stale, wrong-ID, pre-attempt arm, absent and same held consumption reject 
       hands.targets.length = 0; window.__integration.round5.route = 'setup-webcam'; // Route alone is insufficient.
     } });
     if (scenario === 'held') { h.emit({ armedAt: 90 }); h.emit({ consumed: h.part.id }); }
-    await assert.rejects(h.run(), /fresh native mouse dwell selects setup-webcam/, scenario);
+    await assert.rejects(h.run(), /mouse hovers setup-webcam/, scenario);
     assert.ok(!h.calls.includes('click'), scenario);
   }
 });
@@ -776,25 +783,25 @@ test('late native consumption after a false read cannot be followed by an obsole
   let selections = 0;
   const h = nativeDriver({
     onMove({ target, emit }) { target.hovered = true; emit({ armedAt: 110 }); },
-    onLateRead({ emit, part }) { selections++; emit({ consumed: part.id }); },
+    onSleep(ms, { emit, part }) { if (ms === 650) { selections++; emit({ consumed: part.id }); } },
     onClick() { selections++; },
   });
-  await h.run();
+  await assert.rejects(h.run(), /passive mouse hover/);
   assert.equal(selections, 1, 'one test intent must not become a native dwell plus a later click');
   assert.ok(!h.calls.includes('click'));
 });
 
 test('live hover alone never counts as a selection or falls back to a second gesture', async () => {
   const h = nativeDriver({ onMove({ target }) { target.hovered = true; } });
-  await assert.rejects(h.run(), /fresh native mouse dwell selects setup-webcam/);
-  assert.deepEqual(h.calls, ['move', 'dwell-wait']);
+  await assert.rejects(h.run(), /fresh native mouse click selects setup-webcam/);
+  assert.deepEqual(h.calls, ['move', 'click', 'click-wait']);
 });
 
-test('fresh consumption during dwell wait selects without a click', async () => {
+test('dwell consumption after click cannot substitute for native click dispatch', async () => {
   const h = nativeDriver({ onWait({ emit, part, hands }) {
     emit({ armedAt: 110 }); part.removing = true; hands.targets.length = 0; emit({ consumed: part.id });
   } });
-  await h.run(); assert.ok(!h.calls.includes('click'));
+  await assert.rejects(h.run(), /fresh native mouse click selects setup-webcam/);
 });
 
 test('disabled and camera-tracking branches preserve parallel click without hover requirement', async () => {
@@ -817,7 +824,7 @@ test('blocked, disabled, hidden, removing, not-live and ray/tracked arms cannot 
       emit({ consumed: part.id, ray: guard === 'ray' ? {} : null, tracked: guard === 'tracked' ? [] : null });
       hands.targets.length = 0;
     } });
-    await assert.rejects(h.run(), /fresh native mouse dwell selects setup-webcam/, guard);
+    await assert.rejects(h.run(), /mouse hovers setup-webcam/, guard);
     assert.equal(h.window.__round5RayObservation.attempt.consumed, false, guard);
   }
 });

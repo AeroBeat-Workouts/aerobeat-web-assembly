@@ -298,7 +298,7 @@ function resumeObserver(input = 'mouse') {
     game: { graph: { gameplay: {
       getSnapshot() { reads++; return snapshot; },
       subscribe(listener) { listeners.add(listener); listener(snapshot); return () => listeners.delete(listener); },
-    } } }, menu: { hands: { targets: [], onState(listener) { handsListener = listener; return () => { handsListener = null; }; } },
+    } } }, menu: { xr: { active: false }, hands: { targets: [], onState(listener) { handsListener = listener; return () => { handsListener = null; }; } },
       app: { xr: {}, graphicsDevice: { gl: { isContextLost: () => false } } } } };
   const realm = { window: { __integration: x }, performance: { now: () => ms }, Date: { now: () => 1 }, document: { visibilityState: 'visible' } };
   const start = driver.indexOf('      const events = [], x = window.__integration;');

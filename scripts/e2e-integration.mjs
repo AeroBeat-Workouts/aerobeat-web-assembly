@@ -2368,7 +2368,7 @@ async function round5FirstVertical(J) {
       else {
         const mark = (phase) => inputAttempts.push({ key, id: p.id, phase, epochMs: Date.now() });
         mark('mouse-move-start');
-        // Mouse movement itself can start native dwell; arm without an intervening await.
+        // Observe the whole gesture, including passive hover before the click.
         beforeInput?.(p);
         await page.mouse.move(p.x, p.y);
         mark('mouse-move-resolved');
@@ -2382,10 +2382,21 @@ async function round5FirstVertical(J) {
           });
           mark('tracking-read-resolved');
           if (!tracking) {
-            // One genuine gesture: never queue a click after a non-atomic dwell read.
-            mark('dwell-wait-start');
-            must(`${J.j} fresh native mouse dwell selects ${key}`, await until(page, ({ id, attemptStartedAt, widthThemeSwap, themeBefore }) => {
+            // Stay over the live target beyond the former 520 ms dwell threshold.
+            const passive = ({ id, attemptStartedAt }) => {
+              const a = window.__round5RayObservation?.attempt;
+              const hit = window.__integration.menu.hands.targets.find(t => t.name === id);
+              return a?.id === id && a.startedAt === attemptStartedAt && !a.consumed && !a.nativeConsumption
+                && hit?.hovered && !hit.disabled;
+            };
+            must(`${J.j} mouse hovers ${key}`, await until(page, passive, p, 6000));
+            await sleep(650);
+            must(`${J.j} passive mouse hover leaves ${key} unselected`, await ev(passive, p));
+            mark('mouse-click-start');
+            await page.mouse.click(p.x, p.y, { delay: 80 });
+            must(`${J.j} fresh native mouse click selects ${key}`, await until(page, ({ id, attemptStartedAt, widthThemeSwap, themeBefore }) => {
               const observation = window.__round5RayObservation, attempt = observation?.attempt;
+              if (!attempt?.clicked) return false;
               if (widthThemeSwap) {
                 // Native theme application tears down kit synchronously. Reading its
                 // diagnostic record then throws; retain ONLY this full native consume
@@ -2400,7 +2411,7 @@ async function round5FirstVertical(J) {
               observation?.record('last-read');
               return attempt?.id === id && attempt.startedAt === attemptStartedAt && attempt.input === 'mouse' && attempt.consumed === true;
             }, widthThemeSwap ? { ...p, widthThemeSwap, themeBefore } : p, widthThemeSwap ? 60000 : 6000));
-            mark('native-dwell-consumed');
+            mark('native-click-consumed');
           }
         }
         if (allowDisabled || tracking) await page.mouse.click(p.x, p.y, { delay: 80 });
@@ -2475,7 +2486,7 @@ async function round5FirstVertical(J) {
         await select('v2-nav-home');
         await checkSettingsThenCalibrate();
         must(`${J.j} native width calibration`, await route('setup-vr'));
-        // Flat native entry uses mouse dwell, so these real tracked controller
+        // Flat native entry uses a mouse click, so these real tracked controller
         // inputs stay in place through XR start and the FIRST calibration samples.
         await grips([-0.85, 1.4, -0.05], [0.85, 1.4, -0.05]);
         if (!await ev(() => window.__integration.menu.xr.active)) await select('enter-vr');
@@ -3825,7 +3836,7 @@ async function round5FirstVertical(J) {
         if (consumed && consumed !== lastConsumed && attempt?.id === consumed && input
           && (immediateRay || immediateClick || (arm?.id === consumed && arm.startedAt >= attempt.startedAt && arm.eligible && arm.input === input))) {
           offGameplay?.(); offGameplay = null;
-          attempt.consumed = true; attempt.input = input;
+          attempt.consumed = true; attempt.input = input; attempt.clicked = Boolean(immediateClick);
           const entry = observation.record('consume', s);
           if (p?.key === 'between-pause' && entry.route === 'between' && entry.label === 'Resume'
             && entry.session === 'paused_manual' && entry.ms >= attempt.startedAt) {
