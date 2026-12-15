@@ -3,6 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
 // Minimal projection/bounds input; selection logic is the imported production module.
 class Vec3 {
   constructor(x = 0, y = 0, z = 0) { this.set(x, y, z); }
@@ -41,6 +43,30 @@ function fixture(t, onSelect) {
   };
   return { hands, event, frame, wrist, inputs, arms, canvas, count: () => selections };
 }
+
+test('Demo menu Close does not dwell-select the restored Home card before footer input', t => {
+  const f = fixture(t);
+  const card = f.hands.targets[0];
+  const source = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
+  const open = vm.runInNewContext(`(${source.slice(source.indexOf('function openDemoMenu('), source.indexOf('function showMouseNotice('))})`, {
+    menu: { hands: f.hands }, round5Host: { active: true }, state: { mode: 'menu' },
+    modalPopup(_, options) {
+      card.disabled = true;
+      const close = f.hands.register('close', card.entity, { onSelect() {
+        close.disabled = true;
+        card.disabled = false;
+        options.onSelect('close');
+      } });
+    },
+  });
+  open(new Event('click'));
+  f.event('pointermove'); f.frame(0); f.event('click');
+  assert.equal(card.disabled, false);
+  f.frame(16); f.frame(600);
+  assert.deepEqual(f.inputs, []);
+  f.event('pointermove', 105); f.frame(620); f.frame(620 + HOLD_MS);
+  assert.deepEqual(f.inputs, ['dwell']);
+});
 
 test('selection origin distinguishes passive pointer/camera dwell from mouse/touch click and pressed ray', (t) => {
   const f = fixture(t);

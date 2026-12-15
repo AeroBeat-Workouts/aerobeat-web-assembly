@@ -1029,6 +1029,8 @@ function openDemoMenu(event, label, href) {
     { key: "emulator", label },
     { key: "close", label: "Close Demo menu" },
   ], onSelect: key => {
+    // Don't let resting simulated wrists dwell on the card revealed under Close.
+    if (key === "close") menu.hands.setPointer(null, null);
     if (key === "emulator") window.location.assign(href);
     if (key !== "setup") return;
     try { pickerStorage()?.removeItem(DEVICE_INPUT_KEY); }
