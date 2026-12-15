@@ -28,11 +28,15 @@ export function wristsOnShoulderCanvas(pose, { videoWidth, videoHeight, width, h
   const wrist = (name, shoulder, leftReach) => {
     const point = landmark(name);
     if (!valid(point)) return null;
-    // In player-facing pixels, left X=[-.85R,+.15R], right X=[-.15R,+.85R].
-    // Both Y=[-.6R,+.7R]. Subtraction cancels any cover-fit translation/scale.
+    const dy = Math.max(-0.6, Math.min(0.7, (point.y - shoulder.y) * videoHeight / reach));
+    const dx = -(point.x - shoulder.x) * videoWidth / reach;
+    // Fit the outward edge to a shoulder arc with 10% reach in reserve.
+    // Keep the original horizontal range at shoulder height and across the body.
+    const outward = Math.min(0.85, Math.sqrt(0.9 ** 2 - dy ** 2));
+    const sameSide = name === 'left_wrist' ? dx < 0 : dx > 0;
     return {
-      x: clamp(leftReach - (point.x - shoulder.x) * videoWidth / reach) * width,
-      y: clamp(((point.y - shoulder.y) * videoHeight / reach + 0.6) / 1.3) * height
+      x: clamp(leftReach + dx * (sameSide ? 0.85 / outward : 1)) * width,
+      y: (dy + 0.6) / 1.3 * height
     };
   };
   return [wrist("left_wrist", left, 0.85), wrist("right_wrist", right, 0.15)];

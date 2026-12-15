@@ -29,7 +29,9 @@ for (const side of ['left', 'right']) {
       const shoulder = get(frame, `${side}_shoulder`);
       const wrist = get(frame, `${side}_wrist`);
       // S=200px, fallback R=320px. Raw x reverses the player-facing box.
-      const rawX = side === 'left' ? [272, -48] : [48, -272];
+      // Both diagonals fit within 91% of R, unlike the old 272px horizontal fixture.
+      const outward = y === 0 ? 216 : 184;
+      const rawX = side === 'left' ? [outward, -48] : [48, -outward];
       wrist.x = shoulder.x + rawX[x] / 1000;
       wrist.y = shoulder.y + (y === 0 ? -192 : 224) / 500;
       const expected = atShoulders.map((p) => ({ ...p }));
