@@ -1,14 +1,25 @@
-"""Run with Pillow after base_poses.jab_sheet()."""
+"""Build the jab-v2 gallery by default, or cross-v1 with --cross."""
+import argparse
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
-root = Path(__file__).resolve().parents[1] / 'jab-v2'
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--cross', action='store_true', help='Use cross-v1 frames and captions')
+if parser.parse_args().cross:
+    folder, punch, heading = 'cross-v1', 'cross', 'Cross v1'
+    intro = ('The cross is a rear straight: right hand in orthodox, left hand in southpaw. '
+             'The lead shoulder retreats as the rear glove extends.')
+else:
+    folder, punch, heading = 'jab-v2', 'jab', 'Jab v2'
+    intro = ('Orthodox leads with the left foot and glove. Southpaw leads with the right. '
+             'The opposite shoulder turns back as the jab extends.')
+root = Path(__file__).resolve().parents[1] / folder
 phases = ['base', 'windup', 'contact', 'follow', 'recovery']
 labels = ['Guard', 'Windup', 'Contact', 'Follow-through', 'Recovery']
 font = ImageFont.truetype('DejaVuSans-Bold.ttf', 23)
-page = '''<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Boxing · Jab v2</title>
-<style>body{background:#09101e;color:white;margin:3% auto;width:94%;max-width:1500px;font:16px/1.45 system-ui}a{color:#73ecfc}img{display:block;width:100%}h2{margin-top:2em}nav{display:flex;gap:1em;flex-wrap:wrap}div{display:grid;grid-template-columns:repeat(5,1fr);text-align:center;font-size:clamp(11px,1.5vw,20px);margin-bottom:1em}</style>
-<h1>Boxing · Jab v2</h1><p>Orthodox leads with the left foot and glove. Southpaw leads with the right. The opposite shoulder turns back as the jab extends. Read each row left to right. Start with the ¾ row to see both gloves during windup and the extra reach after contact. The three-quarter and side cameras switch sides with the stance.</p>
+page = f'''<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Boxing · {heading}</title>
+''' + '''<style>body{background:#09101e;color:white;margin:3% auto;width:94%;max-width:1500px;font:16px/1.45 system-ui}a{color:#73ecfc}img{display:block;width:100%}h2{margin-top:2em}nav{display:flex;gap:1em;flex-wrap:wrap}div{display:grid;grid-template-columns:repeat(5,1fr);text-align:center;font-size:clamp(11px,1.5vw,20px);margin-bottom:1em}</style>
+''' + f'''<h1>Boxing · {heading}</h1><p>{intro} Read each row left to right. Start with the ¾ row to see both gloves during windup and the extra reach after contact. The three-quarter and side cameras switch sides with the stance.</p>
 <a href="guards.jpg"><img src="guards.jpg" alt="Both guards, front and three-quarter views"></a><nav>'''
 guards = Image.new('RGB', (1792, 1220), '#162337')
 sections = ''
@@ -17,7 +28,7 @@ for row, (style, avatar) in enumerate([('male', 'A'), ('female', 'B')]):
         key = f'{style}-{guard}'
         name = f'{avatar} · {guard.title()}'
         page += f'<a href="#{key}">{name}</a>'
-        sections += f'<h2 id="{key}">{name}</h2><a href="{key}.jpg"><img src="{key}.jpg" alt="{name} jab sequence"></a><p>Open an original frame:</p>'
+        sections += f'<h2 id="{key}">{name}</h2><a href="{key}.jpg"><img src="{key}.jpg" alt="{name} {punch} sequence"></a><p>Open an original frame:</p>'
         out = Image.new('RGB', (2120, 1830), '#131d30')
         draw = ImageDraw.Draw(out)
         for j, view in enumerate(['front', 'quarter', 'side']):

@@ -19,6 +19,17 @@ JAB = {
 }
 
 
+# Rear straight, orthodox signs. Keep jab-v2's guard and foot placement.
+# Yaw, lean, punching shoulder drop, wrist, reach, roll, hip yaw.
+CROSS = {
+    'windup': (-.59, -.065, .32, (.429,.215,2.81), None, 0, -.4),
+    # Keep the front leg within reach of its planted ankle on both rigs.
+    'contact': (.57, -.15, .025, (.105,2,3.01), .935, .85, -.09),
+    'follow': (.805, -.21, -.025, (.055,2,3.035), .994, 1.05, -.015),
+    'recovery': (-.14, -.125, .19, (.295,.665,2.84), None, .24, -.20),
+}
+
+
 def stance(rig, boxing, pose=None):
     bones = rig.data.bones
     rest = {b.name: b.head_local for b in bones}
@@ -35,11 +46,17 @@ def stance(rig, boxing, pose=None):
     yaw = -.13 if boxing else 0
     hip = yaw*.55
     lean = -.105 if boxing else -.045
+    cross = False
     if pose:
         phase, mirror = pose
-        yaw, lean, lead_drop, wrist, reach, roll = JAB[phase]
+        cross = phase.startswith('cross-')
+        if cross:
+            yaw, lean, drop_active, wrist, reach, roll, hip = CROSS[phase[6:]]
+        else:
+            yaw, lean, drop_active, wrist, reach, roll = JAB[phase]
+            hip = -.32
         yaw *= mirror
-        hip = -.32*mirror
+        hip *= mirror
     turn('Root', Quaternion())
     turn('Hips', Quaternion(Z, hip))
     for joint, weight in zip(('Spine', 'Spine1', 'Spine2'), (.25,.65,1)):
@@ -66,13 +83,14 @@ def stance(rig, boxing, pose=None):
         turn(prefix+'Foot',foot)
         turn(prefix+'ToeBase',foot)
         a,b,c = [rest[prefix+k] for k in ('Arm','ForeArm','Hand')]
-        drop = lead_drop if lead else (.325 if style_a else .235)
+        active = not lead if cross else lead
+        drop = drop_active if active else (.325 if style_a else .235)
         turn(prefix+'Shoulder', Quaternion(Z,yaw+s*(.245 if boxing else .06)) @ Quaternion(Y,s*(drop if boxing else 0)))
         start = transforms[prefix+'Shoulder'] @ a
         if boxing:
             target = V((s*(.24 if style_a else .263),.413-s*.011,2.739-s*.01))*scale
             pole = V((s*.74,-.35,-1))
-            if lead:
+            if active:
                 target = V(wrist)*scale
                 target.x *= mirror
                 if reach:
@@ -87,8 +105,8 @@ def stance(rig, boxing, pose=None):
         axis = (end-mid).normalized()
         if boxing:
             hand = Quaternion(axis,s*(2.52 if style_a else 2.75)) @ lower
-            if lead:
-                hand = Quaternion(axis,mirror*roll) @ hand
+            if active:
+                hand = Quaternion(axis,-s*roll) @ hand
             lower = Quaternion(axis,s*.85) @ lower
         else:
             trail = V((s*.38,.13,.916)).normalized()
@@ -597,16 +615,26 @@ def render(label,layers,delta,res,views,save,frame_height=None,mirror=1):
 
 
 def jab_sheet(res=896):
+    punch_sheet('jab-v2', res)
+
+
+def cross_sheet(res=896):
+    punch_sheet('cross-v1', res)
+
+
+def punch_sheet(folder, res):
     global log
-    Path('jab-v2').mkdir(exist_ok=True)
+    cross = folder == 'cross-v1'
+    Path(folder).mkdir(exist_ok=True)
     with open('info','w') as log:
         for style in ('male','female'):
             for guard, mirror in [('orthodox',1),('southpaw',-1)]:
                 for phase in JAB:
-                    layers,delta = load(style,'boxing',(phase,mirror))
+                    key = 'cross-'+phase if cross and phase != 'base' else phase
+                    layers,delta = load(style,'boxing',(key,mirror))
                     if phase == 'base':
                         height = max(v.z for v in vertices(layers['headgear'])) - min(v.z for v in vertices(layers['shoes']))
-                    label = f'jab-v2/{style}-{guard}-boxing-{phase}'
+                    label = f'{folder}/{style}-{guard}-boxing-{phase}'
                     render(label,layers,delta,res,('front','quarter','side'),True,height,mirror)
 
 

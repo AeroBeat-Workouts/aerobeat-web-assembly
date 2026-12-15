@@ -15,7 +15,7 @@ Build from design/ghosts/evidence/meshy-review-fixes-001. In Blender execute `to
 
 ## Cross review · aerobeat-web-assembly-mzas1
 
-Paused until jab proof review. Draft rendered but not delivered. A orthodox lead sole lifts .00844 scene units on follow; reduce hip excursion and repeat checks when resumed.
+Delivered `cross-v1/index.html` to Cookie and Explorer. All 66 files matched. Reduced hip rotation to correct a .00844-unit sole lift on A. Reopened all 20 static scenes: maximum sole gap .000004, ankle depth within .0001 of guard, no actions or tested intersections. Both shoulders and the rear wrist progressed as intended. All four base poses matched jab-v2. Fresh review passed all 60 views and gallery navigation. Use `cross_sheet()` then `python3 tools/jab_gallery.py --cross` to rebuild. Await Derrick’s decision on the poses before animating.
 
 Pico session-b9d8c50b-fcea-4387-b0bd-b3d2625359d4 on ghosts/helmet-fit. Approved static work only. Stop for Derrick’s review before any in-betweens.
 
