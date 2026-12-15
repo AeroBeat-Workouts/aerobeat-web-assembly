@@ -108,6 +108,42 @@ function pauseHarness({ hidden = false, hosted = true, inputKind = 'camera' } = 
   return { game, graph, events, doc, session };
 }
 
+test('display frame renders a synchronous webcam T-pose pause without advancing the stale frame, then advances after resume', t => {
+  const { game, graph, session, doc } = pauseHarness();
+  const input = calibrated(t), calls = [], noop = () => {};
+  let now = 2100;
+  Object.assign(graph, { input });
+  Object.assign(graph.cv, { getLatestPoseFrame: () => frame(now), getStatus: () => graph.cv });
+  Object.assign(graph.video, { describeSurface: () => ({}) });
+  Object.assign(graph.audio, { getClockSnapshot: () => ({ playing: true }), getStatus: () => ({ state: 'playing' }) });
+  Object.assign(graph.gameplay, {
+    getSnapshot: () => ({ session: { ...session } }),
+    advance: ({ timestampMs }) => calls.push(['advance', timestampMs])
+  });
+  Object.assign(game, {
+    updateWebcamPauseHold: method('updateWebcamPauseHold', { document: doc, createWebcamPauseHold }),
+    async pause(reason) { session.state = 'paused_manual'; session.timestampMs = now + 1; calls.push(['pause', reason]); },
+    syncKneeCalibrationRequirement: noop, updateCameraIdentity: noop, adaptiveFrame: noop,
+    authoredSessionAt: s => s, bindPreparedKneeContent: noop, rendererFrame: noop, resolveEquipmentPoses: () => [],
+    equipmentModeForSession: () => null, leaseSnapshotForGameplay: noop, playMovementFrameContext: noop,
+    observeEnvironmentLoad: noop, syncCameraPresentation: noop, privatePerformance: { record: noop },
+    renderGameplay: () => calls.push(['render', session.state]), handleError(error) { throw error; },
+    syncDebugCameraControlState: noop, renderVisualTestTransport: noop, syncAbDownloadButton: noop,
+    container: { devicePixelRatio: 1 }, renderRuntimePresentation: noop, syncAthleteDevOverlay: noop
+  });
+  const display = method('runDisplayFrame', { performance: { now: () => now }, currentDpr: () => 1,
+    cameraPerformanceFormat: noop, authoredFrameSongMs: () => 0, workoutEquipmentPosesMatch: () => false,
+    createFrameSplineEquipmentProjector: noop });
+  const deadline = now + input.getSnapshot().calibration.holdDurationMs;
+  for (; now < deadline; now += 100) display.call(game);
+  calls.length = 0;
+  display.call(game);
+  assert.deepEqual(calls, [['pause', 'tpose'], ['render', 'paused_manual']]);
+  session.state = 'playing'; now += 100; calls.length = 0;
+  display.call(game);
+  assert.deepEqual(calls, [['advance', now], ['render', 'playing']]);
+});
+
 test('native measured T-pose freezes the real encoded Audio owner before the same-frame transport sync can restart it', async t => {
   const { createAeroWebAudioService } = await import('@aerobeat/web-audio');
   const { createAeroGameplaySessionCoordinator } = await import('@aerobeat/web-gameplay');
