@@ -32,6 +32,11 @@ export async function loadDaily(fetchImpl = fetch, id = 'daily') {
     if (response.status !== 200) return null;
     const p = await response.json();
     if (!p?.id || (id !== 'daily' && p.id !== id) || p.removed || !Array.isArray(p.songs)) return null;
+    return await hydratePlaylist(p, options, fetchImpl);
+  } catch { return null; }
+}
+
+async function hydratePlaylist(p, options, fetchImpl) {
     const entries = p.songs.filter(s => s?.provider && s.mapId);
     if (!entries.length) return null;
     const ids = [...new Set(entries.filter(s => s.provider === 'beatsaver').map(s => s.mapId.toLowerCase()))];
@@ -56,9 +61,23 @@ export async function loadDaily(fetchImpl = fetch, id = 'daily') {
         sec, length: sec ? `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}` : null,
         cover: await artwork(version?.coverURL, options.signal) };
     }));
-    return { id: p.id, name: p.title ?? p.id, owner: 'AeroBeat', daily: true, free: true,
+    return { id: p.id ?? JSON.stringify(entries.map(s => [s.provider, s.mapId])), name: p.title ?? p.id,
+      description: p.description?.trim() || null, date: p.date, owner: 'AeroBeat', daily: Boolean(p.date), free: true,
       songs, cover: songs[0].cover, theme: p.themeId, total: `${Math.round(songs.reduce((n, s) => n + s.sec, 0) / 60)} min` };
-  } catch { return null; }
+}
+
+export async function loadLibrary(filter, fetchImpl = fetch) {
+  const path = { daily: 'playlists', popular: 'playlists/popular', 'for-you': 'workouts/for-you' }[filter];
+  if (!liveDaily || !path) return [];
+  const options = { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(12000) };
+  const response = await fetchImpl(`https://api.aerobeat-workouts.com/v1/${path}`, options);
+  if (!response.ok) throw new Error('Library unavailable');
+  const data = await response.json();
+  const records = filter === 'for-you' ? (data.state === 'ready' ? [data.workout] : []) : data.playlists;
+  const cutoff = today?.date ?? new Date().toISOString().slice(0, 10);
+  const available = records.filter(p => p?.songs?.length && !p.removed && (filter !== 'daily' || p.date < cutoff))
+    .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
+  return (await Promise.all(available.map(p => hydratePlaylist(p, options, fetchImpl)))).filter(Boolean);
 }
 
 export const dailyReady = liveDaily ? loadDaily().then(p => { today = p; }) : Promise.resolve();

@@ -25,9 +25,9 @@ const catalog = [...nextPlaylists, ...Object.values(PLAYLISTS), ...LIBRARY];
 const rows = ['Recommended', 'Popular', 'New to you'];
 const homePlaylists = catalog.slice(0, 9);
 export const homePlaylistIds = Object.freeze(homePlaylists.map(p => p.id));
-const libraryRows = ['Saved workouts', 'Recently played', 'Your playlists', 'Favourites', 'Shared with you', 'Most played', 'Short sessions', 'Long sessions'];
-/** Cards per row: enough for two pages of the widest live column count. */
-const ROW_CARDS = 12;
+const library = { query: '', filter: 'recent', row: 0 };
+let selectedLibraryPlaylist = null;
+export const libraryPlaylist = id => selectedLibraryPlaylist?.id === id ? selectedLibraryPlaylist : null;
 const people = [
   { id: 'sam', name: 'Sam', activity: 'In Menu', online: true, ago: 0 },
   { id: 'rio', name: 'Rio', activity: 'Cloud Steps', online: true, ago: 1 },
@@ -74,9 +74,10 @@ function hoverFor(p) {
   return { summary: `${songs.length} songs · ${p.total ?? `${Math.max(1, Math.round(total / 60))} min`}`, songs: songs.map((s, i) => ({ id: `${p.id}-${i}`, title: s.title, length: s.length ?? clock(s.sec ?? 0) })) };
 }
 /** One playlist tile record. completed: the signed-in athlete's fixture completion (guests have none). */
-const tileRecord = (p, completed) => ({ id: p.id, name: p.name, artwork: cover(p.cover), completed, disabled: false, hover: hoverFor(p) });
+const tileRecord = (p, completed) => ({ id: p.id, name: p.name, artwork: cover(p.cover), completed, disabled: false, hover: hoverFor(p),
+  minutes: Number.parseInt(p.total, 10) || null });
 const guest = () => state.account === 'guest';
-import { liveDaily, today } from './daily.js';
+import { liveDaily, today, loadLibrary } from './daily.js';
 function homeModel() {
   const daily = liveDaily ? today : PLAYLISTS.daily;
   const done = guest() ? 0 : homeV2State.completedDays;
@@ -85,7 +86,7 @@ function homeModel() {
   return {
     progress: { goalDays: weeklyGoalState.days, completedDays: done, level: guest() ? 0 : homeV2State.level, points: guest() ? 0 : homeV2State.points,
       days: Array.from({ length: 7 }, (_, i) => !guest() && i < done) },
-    today: daily ? { ...tileRecord(daily, !guest() && daily.completed === true), name: 'Playlist of the Day' }
+    today: daily ? tileRecord(daily, !guest() && daily.completed === true)
       : { id: 'daily', name: 'Daily playlist unavailable', artwork: null, completed: false, disabled: true },
     rows: [{ id: 'history', label: '', cards: catalog.filter(p => p.id !== 'daily').slice(0, 9).map((p, i) => ({ ...tileRecord(p, !guest() && i % 2 === 0), name: `December ${12 - i} · ${p.name}` })) }],
     feed: { status: homeV2State.feed },
@@ -103,10 +104,12 @@ function homeModel() {
     initialCommunity: homeV2State.community,
   };
 }
-function libraryModel() {
-  return { view: homeV2State.view, feed: { status: homeV2State.feed },
-    rows: libraryRows.map((label, r) => ({ id: `library-row-${r}`, label,
-      cards: Array.from({ length: ROW_CARDS }, (_, i) => tileRecord(LIBRARY[(i + r) % LIBRARY.length], !guest() && i % 3 === 0)) })) };
+function libraryModel(playlists, loading, error) {
+  const needle = library.query.trim().toLowerCase();
+  const matches = playlists.filter(p => [p.name, ...p.songs.flatMap(s => [s.title, s.artist])]
+    .some(value => value?.toLowerCase().includes(needle)));
+  return { ...library, loading, error, results: matches.map(p => ({ id: p.id, name: p.name,
+    artwork: cover(p.cover), duration: p.total, completed: p.completed, ...hoverFor(p) })) };
 }
 const openPreview = (nav, id, panel) => nav.go('home-v2-preview', { id, from: 'home-v2', fromParams: { panel } });
 /** The live shared Home screen (for in-place updates such as reactions and resize relayout). */
@@ -138,10 +141,35 @@ function buildHome(ctx) {
 }
 function buildLibrary(ctx) {
   const { kit, menu, nav } = ctx;
-  ctx.adopt(createLibraryScreen({ kit, menu }, { model: libraryModel(), actions: {
-    selectLibraryItem: id => openPreview(nav, id, 'library'),
-    retry: () => { homeV2State.feed = 'ready'; nav.refresh(); },
-  } }));
+  let playlists = [], generation = 0, loading = true, error = '';
+  const refresh = () => screen.update(libraryModel(playlists, loading, error));
+  async function load() {
+    const token = ++generation;
+    playlists = []; loading = true; error = ''; refresh();
+    try {
+      const data = await loadLibrary(library.filter);
+      if (token !== generation) return;
+      playlists = data;
+    } catch {
+      if (token !== generation) return;
+      error = 'Could not load workouts.';
+    }
+    loading = false; refresh();
+  }
+  const screen = createLibraryScreen({ kit, menu }, { model: libraryModel([], true, ''), actions: {
+    requestQuery: entry => ctx.textEntry.requestQuery({ ...entry, label: 'Search', maxLength: 32 }),
+    setQuery(query) { Object.assign(library, { query, row: 0 }); refresh(); },
+    setFilter(filter) { Object.assign(library, { filter, row: 0 }); void load(); },
+    rememberPosition(filter, row) { Object.assign(library, { filter, row }); },
+    openResult(id) {
+      selectedLibraryPlaylist = playlists.find(p => p.id === id);
+      if (selectedLibraryPlaylist) openPreview(nav, id, 'library');
+    },
+  } });
+  const remove = screen.remove;
+  screen.remove = () => { generation++; remove(); };
+  ctx.adopt(screen);
+  void load();
   return [];
 }
 // Settings: the kit's shared Settings list (@aerobeat/web-ui/screens createSettingsScreen): native columns, clipped

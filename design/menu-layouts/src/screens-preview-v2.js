@@ -8,7 +8,7 @@ import { createPreviewScreen } from '@aerobeat/web-ui/screens';
 import { providerLogo, providerLogosReady } from './provider-logos.js';
 import { state, cover, isPaid, signedIn } from './data.js';
 import { gameplay } from './gameplay.js';
-import { homeV2State } from './screens-home-v2.js';
+import { homeV2State, libraryPlaylist } from './screens-home-v2.js';
 import { SEARCH_CATALOG, searchV2State } from './screens-search-v2.js';
 import { playlistById, previewImg } from './screens.js';
 import { nextPlaylists } from './playlist-samples.js';
@@ -28,7 +28,7 @@ export const previewV2State = { narrowTab: 'workout' };
 narrowFramedScreens.add('home-v2-preview');
 
 /** Same data source as Search, then every other review playlist by id. */
-export function previewPlaylist(id) { return SEARCH_CATALOG.find(p => p.id === id) ?? nextPlaylists.find(p => p.id === id) ?? playlistById(id); }
+export function previewPlaylist(id) { return libraryPlaylist(id) ?? SEARCH_CATALOG.find(p => p.id === id) ?? nextPlaylists.find(p => p.id === id) ?? playlistById(id); }
 // Free content (Derrick 08:06, binding): guests and free accounts get full Search, Library and song
 // play; Flow is free and difficulty is free (Charts package item 1). Only Boxing (and Mixed, which includes Boxing)
 // and the gameplay modifiers are Pro; non-Pro sees the kit crown/lock there and plays Flow with no modifiers.
