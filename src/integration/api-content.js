@@ -158,12 +158,12 @@ export function toMenuPlaylist(playlist, beatsaverMaps = new Map()) {
       provider, mapId, bpm: typeof s.bpm === "number" ? s.bpm : null, seconds: typeof s.seconds === "number" ? s.seconds : null
     });
   }
-  // The service publicPlaylist DTO has no playlist cover field; artwork comes from actual
-  // BeatSaver member coverURL metadata, not guessed API cover/coverUrl properties.
+  // Public playlists may include the published opener. Keep member artwork as fallback.
+  const cover = typeof playlist.cover === 'string' && /^https:\/\/[^/\s]+\/\S+$/iu.test(playlist.cover) ? playlist.cover : null;
   // themeId: the playlist's catalog theme (theme kit contract playlistThemeFieldName), when it names one.
   // A removed playlist (DMCA) never plays: no maps, and `removed` says why and what replaces it.
   const removed = playlistRemoval(playlist);
-  return { id: String(playlist.id ?? ""), name: String(playlist.title ?? playlist.id ?? "AeroBeat"), owner: "AeroBeat", source: "aerobeat-api", cover: null, maps: removed ? [] : maps, themeId: typeof playlist.themeId === "string" && playlist.themeId ? playlist.themeId : null,
+  return { id: String(playlist.id ?? ""), name: String(playlist.title ?? playlist.id ?? "AeroBeat"), owner: "AeroBeat", source: "aerobeat-api", cover: removed ? null : cover, maps: removed ? [] : maps, themeId: typeof playlist.themeId === "string" && playlist.themeId ? playlist.themeId : null,
     ...(typeof playlist.date === "string" ? { date: playlist.date } : {}),
     ...(typeof playlist.description === "string" && playlist.description.trim() ? { description: playlist.description.trim() } : {}),
     ...(removed ? { removed } : {}), ...(playlist.swapped === true ? { swapped: /** @type {const} */ (true) } : {}) };

@@ -14,6 +14,16 @@ import { activityBody, apiSongPreparationKey, buildSongPackages, createApiClient
 
 const daily = JSON.parse(readFileSync(new URL('./fixtures/api-daily-playlist.json', import.meta.url), 'utf8'));
 const map = toMenuPlaylist(daily).maps[1];
+
+test('Library keeps the public HTTPS opener without replacing song artwork', () => {
+  const cover = 'https://cdn.beatsaver.com/opener.jpg';
+  const playlist = toMenuPlaylist({ ...daily, cover });
+  assert.equal(playlist.cover, cover);
+  assert.equal(playlist.maps[0].cover, null);
+  for (const value of [undefined, null, '', 'http://example.org/opener.jpg']) {
+    assert.equal(toMenuPlaylist({ ...daily, cover: value }).cover, null);
+  }
+});
 const upload = { ...map, id: 'upload:unit', provider: 'upload', mapId: 'unit' };
 const youtube = { ...map, id: 'youtube:unit', provider: 'youtube', mapId: 'unit' };
 const signedAudioUrl = 'https://aerobeat-charts.example/unit-final.ogg?signature=test';
