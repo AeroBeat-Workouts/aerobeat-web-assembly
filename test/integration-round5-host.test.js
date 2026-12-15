@@ -10,6 +10,7 @@ import { createRound5Host } from '../src/integration/round5-host.js';
 import { isBodyMetricsProfile } from '@aerobeat/web-input';
 import { isXrBodyMetrics } from '../src/xr-body-metrics.js';
 import { createCalibrationProfile, GUEST_CALIBRATION_KEY } from '../src/integration/calibration-profile.js';
+import { MOUSE_WORKOUT_NOTICE } from '@aerobeat/web-ui/screens';
 import { ONBOARDING_V2_ROUTES } from '../src/integration/onboarding-v2.js';
 import { buildIdentityText } from '../src/integration/build-identity.js';
 import { createRunRecipe, selectedApiRecipe } from '../src/integration/run-recipe.js';
@@ -836,12 +837,43 @@ test('host dispatch updates the same actual public onboarding adapter and dispos
   c.probe.showRound5('birthday', v, a); assert.notEqual(part('month').id, id);
 });
 
-test('host binds all six public onboarding routes to actual actions without manufacturing native readiness', () => {
+test('Mouse enters Home without calibration, keeps browsing and blocks Preview, catalog and downloaded workouts', async () => {
+  const {context:c, calls, part, daily} = fixture();
+  Object.assign(c.calibrationUi, {complete:false, enteredInput:null, requestKey:null, native:null, returning:false});
+  c.MOUSE_WORKOUT_NOTICE = MOUSE_WORKOUT_NOTICE;
+  const notices = [];
+  c.window.alert = text => notices.push(text);
+  const press = name => part(name).onSelect(part(name), 'click');
+  c.probe.showRound5('setup');
+  press('setup-mouse');
+  assert.equal(c.round5Host.route, 'setup-mouse');
+  press('back');
+  assert.equal(c.round5Host.route, 'setup');
+  press('setup-mouse'); press('mouse-next');
+  assert.equal(c.round5Host.route, 'home');
+  assert.equal(c.calibrationUi.complete, false);
+  assert.equal(c.calibrationProfile.inputMode(), 'webcam', 'remembered device remains untouched');
+  assert.equal(calls.some(([key,value]) => key === 'webcam-capture' && value), false);
+  for (const prefix of ['async function startRun(', 'async function playDownloaded(']) {
+    const start = source.indexOf(prefix);
+    vm.runInContext(source.slice(start, source.indexOf('\n}', start) + 2), c);
+  }
+  c.vertical.playlist = daily;
+  c.probe.showRound5('preview'); press('preview-workout-cta');
+  await c.startRun('play', daily, daily.maps[0], false);
+  await c.playDownloaded({collectionId:'downloaded', packageId:'package', title:'Song'}, false);
+  assert.deepEqual(notices, Array(3).fill(MOUSE_WORKOUT_NOTICE));
+  assert.equal(c.round5Host.route, 'preview');
+  assert.equal(c.state.mode, 'menu');
+  c.probe.showRound5('home'); assert.equal(c.round5Host.route, 'home');
+});
+
+test('host binds all seven public onboarding routes to actual actions without manufacturing native readiness', () => {
   const { context: c, calls } = fixture();
   const actions = { action() {}, cancel() {}, pick() {}, more() {}, toggle() {}, save() {} };
   const view = { month: 1, day: null, year: 2000, names: ['Existing#1234'], checked: false };
   const expected = { setup: ['selectInput', 'signIn', 'switchAccount'], 'setup-webcam': ['allowCamera', 'retry', 'back', 'continue'],
-    'setup-vr': ['enterVr', 'back'], birthday: ['action', 'cancel'], handle: ['pick', 'more', 'cancel'], rights: ['toggle', 'save', 'cancel'] };
+    'setup-vr': ['enterVr', 'back'], 'setup-mouse': ['back', 'continue'], birthday: ['action', 'cancel'], handle: ['pick', 'more', 'cancel'], rights: ['toggle', 'save', 'cancel'] };
   for (const route of ONBOARDING_V2_ROUTES) {
     c.probe.showRound5(route, view, actions);
     const rendered = calls.filter(call => call[0] === 'onboarding-render' && call[1] === route).at(-1);

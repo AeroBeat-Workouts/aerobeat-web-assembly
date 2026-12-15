@@ -4,7 +4,7 @@ import {buildOnboarding,onboardingGeometry,onboardingButton,setOnboardingEnabled
 import {createSetupScreen,createCalibrationScreen,createBirthdayScreen,createHandleScreen,
   createMusicRightsScreen,createAgeNoticeScreen} from '@aerobeat/web-ui/screens';
 
-export const ONBOARDING_V2_ROUTES=Object.freeze(['setup','setup-webcam','setup-vr','birthday','handle','rights']);
+export const ONBOARDING_V2_ROUTES=Object.freeze(['setup','setup-webcam','setup-vr','setup-mouse','birthday','handle','rights']);
 const STEPS=Object.freeze([{id:'birthday',label:'Birthday'},{id:'handle',label:'Handle'},{id:'rights',label:'Music rights'}]);
 const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
 
@@ -23,7 +23,9 @@ export function renderOnboardingV2(kit,route,initial,actions) {
     if(kind==='setup')return {...base,view:'input',title:view.signedIn?`Welcome Back, ${(view.handle??'').split('#')[0]}`:'Welcome To AeroBeat',
       subtitle:'How are you working out today?',account:null,choices:['webcam','vr'].map(id=>({id,kind:id,label:id==='webcam'?'Webcam':'VR',
         detail:view.lockedInput&&view.lockedInput!==id?'Refresh this page to change input mode.':id==='webcam'?'Play with your camera':'Play in your headset',
-        selected:view.input==null?null:view.input===id,available:true,disabled:busy()||Boolean(view.lockedInput&&view.lockedInput!==id)}))};
+        selected:view.input==null?null:view.input===id,available:true,disabled:busy()||Boolean(view.lockedInput&&view.lockedInput!==id)})).concat({
+          id:'mouse',kind:'mouse',label:'Mouse',detail:null,selected:view.input==null?null:view.input==='mouse',available:true,disabled:false})};
+    if(kind==='setup-mouse')return {...base,view:'mouse',title:'Mouse',subtitle:null};
     if(kind==='camera')return {...base,view:'camera',title:'Webcam setup',subtitle:view.returning?'Confirm your saved calibration, or choose Recalibrate.':null,
       camera:{state:view.step,label:view.step==='blocked'?'The camera is blocked':'AeroBeat needs your camera',
         guidance:'Video stays on this device. Nothing is recorded.',status:view.error||view.status||null,
@@ -76,7 +78,8 @@ export function renderOnboardingV2(kit,route,initial,actions) {
     // Public contracts leave all step chrome to Root; redo uses the existing native request, not another body.
     if(view.returning&&route==='setup-webcam'&&view.step==='framing')
       button('calibration-redo','Recalibrate',()=>invoke(actions.recalibrate),()=>enabled()&&typeof actions.recalibrate==='function','centre');
-    if(route==='setup-webcam')button('camera-continue',view.step==='tracking'?'Next':'Continue',()=>invoke(actions.continue),()=>['tracking','framing'].includes(view.step)&&view.continueEnabled===true&&!busy());
+    if(route==='setup-mouse')button('mouse-next','Next',()=>invoke(actions.continue));
+    else if(route==='setup-webcam')button('camera-continue',view.step==='tracking'?'Next':'Continue',()=>invoke(actions.continue),()=>['tracking','framing'].includes(view.step)&&view.continueEnabled===true&&!busy());
     else if(route==='setup-vr'&&view.xrActive)button('enter-vr','Continue',()=>invoke(actions.enterVr),()=>view.continueEnabled===true&&!busy());
     else if(route==='birthday'){
       if(view.confirming){button('age-change','Change',()=>invoke(actions.action,'edit'),enabled,'centre');button('age-yes',view.saving?'Saving…':'Yes',()=>invoke(actions.action,'confirm'),()=>!busy()&&!view.invalidDate);}
@@ -88,9 +91,9 @@ export function renderOnboardingV2(kit,route,initial,actions) {
   function signature(){const g=onboardingGeometry(kit.menu);return JSON.stringify([mode(),g.w,g.navY,view.returning,view.step,view.accountCreation,view.editing,view.confirming,view.under13Notice,view.saving]);}
   function install(){
     body?.remove();
-    const kind=mode(),factory=['setup','camera','vr'].includes(kind)?createSetupScreen:['tracking','calibration'].includes(kind)?createCalibrationScreen:
+    const kind=mode(),factory=['setup','setup-mouse','camera','vr'].includes(kind)?createSetupScreen:['tracking','calibration'].includes(kind)?createCalibrationScreen:
       kind==='notice'?createAgeNoticeScreen:kind==='birthday'?createBirthdayScreen:kind==='handle'?createHandleScreen:createMusicRightsScreen;
-    body=factory(ctx,{model:model(),actions:bodyActions});buildChrome();shape=signature();
+    body=factory(ctx,{model:model(),actions:kind==='setup-mouse'?{}:bodyActions});buildChrome();shape=signature();
     if(revealed){body.reveal(revealOptions);kit.reveal(chrome,revealOptions);}
   }
   install();

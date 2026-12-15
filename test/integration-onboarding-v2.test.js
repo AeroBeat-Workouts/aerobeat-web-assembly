@@ -3,12 +3,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {MOUSE_WORKOUT_NOTICE} from '@aerobeat/web-ui/screens';
 import {bindMenuTheme,menuMetrics,menuLayout} from '@aerobeat/web-ui/menu-kit';
 import * as primitives from '@aerobeat/theme-frutiger-aqua/primitives';
 import {ONBOARDING_V2_ROUTES,renderOnboardingV2} from '../src/integration/onboarding-v2.js';
 bindMenuTheme(primitives);
 const defaults={setup:{signedIn:false},'setup-webcam':{step:'permission',busy:false,continueEnabled:false},
-  'setup-vr':{xrActive:false,busy:false},birthday:{month:12,day:5,year:2000,invalidDate:false},
+  'setup-vr':{xrActive:false,busy:false},'setup-mouse':{},birthday:{month:12,day:5,year:2000,invalidDate:false},
   handle:{names:['HostOne#0123','HostTwo#2345','HostThree#4567']},rights:{checked:false}};
 function vector(x=0,y=0,z=0){return {x,y,z,clone(){return vector(this.x,this.y,this.z);},sub(v){this.x-=v.x;this.y-=v.y;this.z-=v.z;return this;},set(x,y,z){Object.assign(this,{x,y,z});}};}
 function fixture(route,patch={},viewport={width:1600,height:1000}){
@@ -36,7 +37,19 @@ function text(f,name){const result=[],noop=()=>{},g=new Proxy({measureText:s=>({
   try{for(const p of name?[f.find(name)]:f.items)p?.draw?.(g,p.w,p.h??p.w,p);}finally{globalThis.Path2D=old;}return result.join('\n');}
 function disabled(f,name,value){const p=f.find(name);assert.ok(p,name);assert.equal(Boolean(p.disabled),value,name);if(p.target)assert.equal(Boolean(p.target.disabled),value,`${name} target`);}
 
-test('six actual routes use public bodies, no duplicate drawing or service ownership',()=>{
+test('Mouse is the third input and its shared notice offers host Back and Next only',()=>{
+  const setup=fixture('setup');
+  try {
+    setup.press('setup-mouse');assert.deepEqual(setup.calls,[['selectInput','mouse']]);
+  } finally {setup.cleanup();}
+  const f=fixture('setup-mouse');
+  try {
+    assert.ok(text(f).replace(/\s+/g,' ').includes(MOUSE_WORKOUT_NOTICE));
+    assert.match(text(f,'mouse-next'),/Next/);
+    f.press('back');f.press('mouse-next');assert.deepEqual(f.calls,[['back'],['continue']]);
+  } finally {f.cleanup();}
+});
+test('seven actual routes use public bodies, no duplicate drawing or service ownership',()=>{
   assert.deepEqual(ONBOARDING_V2_ROUTES,Object.keys(defaults));assert.ok(Object.isFrozen(ONBOARDING_V2_ROUTES));
   const source=readFileSync(new URL('../src/integration/onboarding-v2.js',import.meta.url),'utf8');
   assert.doesNotMatch(source,/\bdraw\s*\(|\bfetch\s*\(|getUserMedia|localStorage|setInterval|calibrationPanel/);
@@ -51,7 +64,7 @@ test('Setup always omits preshell account and ceremony; actual synchronous input
 test('entered-page mode lock uses the existing per-choice disabled/detail contract; refreshed remembered choice stays changeable',t=>{
   const f=fixture('setup',{input:'webcam',lockedInput:'webcam'});t.after(()=>f.cleanup());
   disabled(f,'setup-webcam',false);disabled(f,'setup-vr',true);
-  assert.match(text(f),/Refresh this page to change input mode/);
+  assert.match(text(f).replace(/\s+/g,' '),/Refresh this page to change input mode/);
   f.press('setup-vr');assert.deepEqual(f.calls,[]);f.press('setup-webcam');assert.deepEqual(f.calls,[['selectInput','webcam']]);
   f.screen.update({...f.view,lockedInput:null});disabled(f,'setup-vr',false);f.press('setup-vr');assert.deepEqual(f.calls.at(-1),['selectInput','vr']);
 });

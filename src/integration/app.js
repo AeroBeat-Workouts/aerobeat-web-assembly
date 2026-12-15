@@ -56,6 +56,7 @@ import { renderSearchV2 } from "./search-v2.js";
 import { renderLibraryV2 } from "./library-v2.js";
 import { createSearchController } from "./search-controller.js";
 import { createTextEntry, setTheme, themeList } from "@aerobeat/web-ui/menu-kit";
+import { MOUSE_WORKOUT_NOTICE } from "@aerobeat/web-ui/screens";
 import { renderOnboardingV2, ONBOARDING_V2_ROUTES } from "./onboarding-v2.js";
 import { accountSummarySpec } from "./round5-primary.js";
 import { ISSUE_CHOICES, playlistIssueContext, issueFormUrl } from "./round5-issue.js";
@@ -307,7 +308,7 @@ function bindRound5(m) {
     // Clearing tracked wrists alone restores simulated mouse wrists. Hide the
     // artwork explicitly during Play, without disabling the mouse Pause target.
     m.setSelectorsVisible?.(m.xr.active || visible);
-    return visible && !m.xr.active && calibrationProfile.inputMode() === "webcam";
+    return visible && !m.xr.active && vertical.input !== "mouse" && calibrationProfile.inputMode() === "webcam";
   });
   const disposeHost = host.dispose.bind(host);
   host.dispose = () => {
@@ -861,7 +862,7 @@ async function persistCurrentBodyCalibration() {
 }
 function pollCalibrationSetup() {
   if (state.mode !== "menu") { calibrationUi.inGame = true; return; }
-  if (starting) return;
+  if (starting || vertical.input === "mouse") return;
   if (calibrationUi.busy || Date.now() - calibrationUi.lastPoll < 66) return;
   calibrationUi.lastPoll = Date.now();
   const input = calibrationProfile.inputMode();
@@ -924,7 +925,9 @@ function pollCalibrationSetup() {
   // A new measurement still waits for the athlete's Continue gesture.
 }
 function chooseCalibrationInput(input) {
-  if (!["webcam", "vr"].includes(input) || calibrationUi.busy) return;
+  if (calibrationUi.busy) return;
+  if (input === "mouse") { showRound5("setup-mouse"); return; }
+  if (!["webcam", "vr"].includes(input)) return;
   if (calibrationUi.enteredInput && calibrationUi.enteredInput !== input) { say("Refresh this page to change input mode."); return; }
   ++calibrationUi.generation;
   calibrationUi.tracking = false; calibrationUi.trackingPassed = false;
@@ -990,6 +993,7 @@ function finishCalibrationSetup() {
 }
 function requestRecalibration() {
   if (state.mode !== "menu" || calibrationUi.busy) return;
+  if (vertical.input === "mouse") { window.alert(MOUSE_WORKOUT_NOTICE); return; }
   const input = calibrationUi.enteredInput ?? calibrationProfile.inputMode();
   if (!input) { showRound5("setup"); return; }
   try { calibrationProfile.clearMode(input === "vr" ? "xr" : "webcam"); }
@@ -1137,6 +1141,7 @@ function previewModifiers() {
 }
 // Music is free; only the requested workout features require a paid account.
 function admitWorkout(choices) {
+  if (vertical.input === "mouse") { window.alert(MOUSE_WORKOUT_NOTICE); return false; }
   const modifiers = previewModifiers();
   if (modifiers.locked) { say("Finish or exit the current workout before starting another."); return false; }
   // Lane charts use native XR equipment and renderer pivots. A retained Preview
@@ -1194,7 +1199,7 @@ function matchingPreviewPreparation(owner, playlist, map, snapshot) {
 function preparePreviewSong() {
   if (starting || state.mode !== "menu") return;
   const playlist = vertical.playlist, map = playlist?.maps?.[0];
-  if (vertical.route !== "preview" || !round5Host?.active || !map || map.library || game.isConnected === false) {
+  if (vertical.input === "mouse" || vertical.route !== "preview" || !round5Host?.active || !map || map.library || game.isConnected === false) {
     clearPreviewPreparation(); return;
   }
   const choices = previewChoices(), modifiers = previewModifiers();
@@ -1261,7 +1266,7 @@ function round5Heading(kit, label, sub = "", y = 150) {
 }
 function round5Back(to = "home") { return { kind: "pill", name: "back", corner: true, x: 300, y: 830, w: 320, h: 120, label: "Back", icon: "back", onSelect: () => showRound5(to) }; }
 function chromeParts(kit) {
-  if (["setup", "setup-webcam", "setup-vr", "birthday", "handle", "rights"].includes(vertical.route)) return [];
+  if (ONBOARDING_V2_ROUTES.includes(vertical.route)) return [];
   return [
     { kind: "pill", name: "strip-fullscreen", x: 696, y: 958, w: 190, h: 58, depth: 1.6, size: 21,
       label: menu.xr.active ? "Exit VR" : "Fullscreen", icon: menu.xr.active ? "exitvr" : "fullscreen",
@@ -1292,7 +1297,7 @@ function privacyMenuView() {
 }
 function showRound5(route, supplied = null, actions = null) {
   if (!round5Host || state.mode !== "menu") return;
-  if (route === "home" && !calibrationUi.complete) {
+  if (route === "home" && !calibrationUi.complete && vertical.input !== "mouse") {
     const input = calibrationUi.enteredInput ?? vertical.input;
     route = input === "vr" ? "setup-vr" : input === "webcam" ? "setup-webcam" : "setup";
   }
@@ -1483,6 +1488,15 @@ function showRound5(route, supplied = null, actions = null) {
       selectInput: chooseCalibrationInput,
       signIn, switchAccount: () => { void showAccountPlace(); },
     });
+    else if (route === "setup-mouse") return renderOnboardingV2(kit, route, {}, {
+      back: () => showRound5("setup"),
+      continue: () => {
+        // Mouse is a page-local menu choice, never a saved calibration mode.
+        vertical.input = "mouse";
+        showRound5("home");
+        if (auth.athlete) void applyAthlete();
+      },
+    });
     else if (route === "setup-webcam") return renderOnboardingV2(kit, route, onboardingView(route, webcamView()), {
       allowCamera: () => { beginCameraTracking(); },
       retry: () => { if (calibrationUi.tracking) beginCameraTracking({ retry: true }); else void beginCalibrationSetup(); },
@@ -1518,7 +1532,7 @@ function showRound5(route, supplied = null, actions = null) {
   }
 }
 function signIn() {
-  if (!calibrationUi.complete) { say("Finish calibration before signing in."); return; }
+  if (!calibrationUi.complete && vertical.input !== "mouse") { say("Finish calibration before signing in."); return; }
   calibrationUi.explicitSignIn = true;
   if (menu.xr.active) { leaveRound5(); void startDeviceSignIn(); }
   else {
@@ -2104,7 +2118,7 @@ async function applyAthlete() {
   void friendsCtl.refresh().then(() => { overlays?.reset(); syncFriendsOverlays(); refreshRound5(); });
   if (!auth.athlete && sms.open) { closeSms(); kitHost?.close(); }
   if (!auth.athlete && !setup.under13Notice && (setup.ageOpen || setup.handleOpen || setup.rightsOpen)) { setup.ageOpen = false; setup.handleOpen = false; setup.rightsOpen = false; setup.editing = false; resetBirthdayDraft(); kitHost?.close(); showRound5("home"); }
-  if (auth.athlete && menu && !menu.destroyed && !setup.ageSaving && calibrationUi.complete) {
+  if (auth.athlete && menu && !menu.destroyed && !setup.ageSaving && (calibrationUi.complete || vertical.input === "mouse")) {
     if (auth.athlete.ageRequired) await showAgePlace();
     else {
       const profile = await auth.api.friends.me();
