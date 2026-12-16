@@ -568,11 +568,14 @@ async function observeGhostFade(page, game, row) {
     });
     row.ghostFade.samples.push(sample);
     if (sample.unavailable) { row.ghostFade.limitation = sample.unavailable; break; }
+    if (sample.assets === 'error') check(row, 'Ghost fade observation has no terminal renderer asset error', false, sample);
     if (sample.state !== 'playing') { row.ghostFade.limitation = 'Native play ended/paused before fade observation completed'; break; }
+    // Keep loading samples diagnostic, never as either endpoint of a fade pair.
+    if (sample.assets !== 'ready') { await page.waitForTimeout(50); continue; }
     for (const icon of sample.icons) {
       const before = seen.get(icon.id);
       if (before && icon.alpha < before.icon.alpha - .05 && sample.clock.positionSeconds > before.clock.positionSeconds) {
-        row.ghostFade.pair = { before, after: { icon, clock: sample.clock, frameCount: sample.frameCount } };
+        row.ghostFade.pair = { before, after: { icon, clock: sample.clock, assets: sample.assets, frameCount: sample.frameCount } };
         const a = before.icon.materials, b = icon.materials;
         check(row, 'Ghost approach reduces the same live note model alpha and every actual mesh material opacity',
           sample.assets === 'ready' && sample.frameCount > before.frameCount && a.length > 0 && a.length === b.length
@@ -583,11 +586,13 @@ async function observeGhostFade(page, game, row) {
                 : m.opacity < a[index].opacity && Math.abs(m.opacity / a[index].opacity - icon.alpha / before.icon.alpha) < .001)), row.ghostFade.pair);
         return;
       }
-      if (icon.materials.length && (!before || icon.alpha > before.icon.alpha)) seen.set(icon.id, { icon, clock: sample.clock, frameCount: sample.frameCount });
+      if (icon.materials.length && (!before || icon.alpha > before.icon.alpha)) seen.set(icon.id, { icon, clock: sample.clock, assets: sample.assets, frameCount: sample.frameCount });
     }
     await page.waitForTimeout(50);
   }
-  row.ghostFade.limitation ??= 'No same live note with two decreasing alpha/material samples in the bounded natural-clock window; fade is not proven';
+  row.ghostFade.limitation ??= row.ghostFade.samples.some(sample => sample.assets === 'ready')
+    ? 'No same live note with two ready decreasing alpha/material samples in the bounded natural-clock window; fade is not proven'
+    : `No ready renderer asset sample in the bounded natural-clock window (observed statuses: ${[...new Set(row.ghostFade.samples.map(sample => sample.assets))].join(', ')}); fade is not proven`;
   report.gaps.push(`${row.id}: ${row.ghostFade.limitation}`);
 }
 
@@ -1218,7 +1223,7 @@ try {
       'Ghost Notes: Flow/Boxing only; Mixed sections are not exercised by this runner.',
       'Ghost Notes: paid admission/editing only; Free refusal/Pro-only enforcement is not exercised in this opt-in paid lane.',
       'Ghost Notes: Seated/one-hand removes guards, knees and hazards. Guard/all knee geometry fade, unchanged rendered walls/bombs and hazard collisions remain unproven.',
-      'Ghost Notes: real hit/rising-score checks run with Ghost on; no matched OFF/ON judgement or collision parity run is performed.',
+      'Ghost Notes: intended real hit/rising-score checks run with Ghost on only if reached after fade observation; see each case checks for reached coverage. No matched OFF/ON judgement or collision parity run is performed.',
       'Ghost Notes: paired model/material decrease does not prove the full fade timing envelope or complete disappearance; not pixel-golden or fairness/comfort acceptance.'
     );
   }
