@@ -6,6 +6,8 @@ Repository: this worktree, branch `menu-integration`. Umbrella Bead: `aerobeat-w
 
 ## Current decision and next check
 
+7:03 AM ET — Keep RC019 staged and Live 0.1.2 held. Lead467 verified Dec 15 Guest Flow (turns and knees off) on RC019 `integration-DhVc6xm4.js`: all five difficulties reached Results with 20/20 completed songs. Each report has four matching completion events and a completed playlist. Last samples were within 0.236 s of duration. ExpertPlus entry page was black, but the rendered eye shows the fade and then Indie Energy, 7,200, 4/4. This is emulated playback only. Evidence: `/media/derrick/gambit-sdxc/aerobeat-4a82/rc019-d05` through `rc019-d09`, including `journey-aXZYTR/results-eye.png`. Release owner 839 retains the full matrix. Next: reconcile remaining release checks with 839, keeping physical headset and wireless checks separate. No restage.
+
 6:37 AM ET — Both Latest hosts serve the 3he fix. Lead467 verified SDK 657caa11 in both manifests and page banners. The served game f2d0e975 (`integration-DPbWUEuX.js`) and Demo 2ca040aa (`index-C36h4A_O.js`) both select 12 m for the flat song panel and 20 m for VR. This proves installation, not gameplay.
 
 6:53 AM ET — 3he settled clipping check passed on both hosts. UI92 returned CLEAR after the single paired Guest run. Game startup passed 40/40 with recorded webcam and CDN audio. Lead467 checked both later frames and logs. Fresh QA 7c8a11be-d3ea-44a3-b80a-b344a6e452b4 (verified running, now finished) checked all four settled frames. Level 1/5 in game and Hard 3/5 in Demo retain all dots and rounded backing. The tracked hand overlaps the game artist line, not the difficulty row. No full workout, golden, RC or Live credit.
