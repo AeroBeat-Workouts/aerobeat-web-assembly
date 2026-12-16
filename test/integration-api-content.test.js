@@ -149,7 +149,27 @@ for (const phase of ['archive', 'import']) test(`cancelled source ${phase} rejec
   assert.equal(imports, phase === 'archive' ? 0 : 1);
 });
 
-for (const status of [403, 410, 422, 500]) test(`package denial ${status} never acquires speculative BeatSaver audio`, async () => {
+for (const outcome of ['recover', 'exhaust', 'cancel']) test(`retryable package 503: ${outcome}`, async () => {
+  const fixture = await sourceAudioFixture(), controller = new AbortController();
+  const reads = []; let imports = 0;
+  const { api, calls } = sourceTransport(fixture, { token: null, override: input => {
+    if (!new URL(input).pathname.endsWith('/package')) return;
+    reads.push(String(input));
+    if (outcome === 'recover' && reads.length === 2) return;
+    if (outcome === 'cancel') setTimeout(() => controller.abort(), 20);
+    return Response.json({ retryable: true, message: 'availability timeout' }, { status: 503 });
+  } });
+  const pending = prepareApiSong(api, map, { signal: controller.signal, importPackages: null,
+    importConverted: async () => { imports++; return { collectionId: 'c', packageId: 'p' }; } }, noFallback);
+  if (outcome === 'recover') assert.equal((await pending).packageId, 'p');
+  else await assert.rejects(pending, outcome === 'cancel' ? { name: 'AbortError' } : /availability timeout/);
+  assert.equal(reads.length, outcome === 'cancel' ? 1 : 2);
+  assert.equal(new Set(reads).size, 1);
+  assert.equal(imports, Number(outcome === 'recover'));
+  assert.ok(calls.every(call => call.method === 'GET'));
+});
+
+for (const status of [403, 410, 422, 500, 503]) test(`package denial ${status} never acquires speculative BeatSaver audio`, async () => {
   const fixture = await sourceAudioFixture();
   const { api, calls } = sourceTransport(fixture, { override: () => Response.json({ code: `code_${status}` }, { status }) });
   await assert.rejects(prepareApiSong(api, map, { importPackages: noFallback }, noFallback), new RegExp(`code_${status}`));
