@@ -4471,9 +4471,12 @@ async function checkPreviewContent35() {
       const ml = window.__ml, song = ml.previewV2Model().playlist.songs.find(s => s.id === id);
       const header = [...ml.kit.items].find(i => i.alive && !i.removing && !i.hidden && i.key === 'preview-song-editor-header');
       const image = song.source.logo, profile = ml.kit.metrics.id;
-      const size = profile === 'mobile' && header?.h === 150 ? 30 : { desktop: 18, mobile: 22, vr: 38 }[profile];
+      // Both mobile layouts can be 150 high. Only the compact title starts at the canvas origin, beside a separate cover.
+      const titleX = window.__mlDrawnInk.get(header?.canvas)?.[0]?.x;
+      const size = profile === 'mobile' && titleX === 0 ? 30 : { desktop: 18, mobile: 22, vr: 38 }[profile];
       const calls = window.__mlDrawnImages.get(header?.canvas) ?? [];
-      return { id, profile, size, kind: song.source.kind, mapper: song.source.mapper, text: window.__mlDrawnText.get(header?.canvas) ?? [],
+      const drawnSizes = calls.filter(r => r.image === image).map(r => r.args.slice(2));
+      return { id, profile, titleX, size, drawnSizes, kind: song.source.kind, mapper: song.source.mapper, text: window.__mlDrawnText.get(header?.canvas) ?? [],
         decoded: Boolean(image?.complete && image.naturalWidth && image.naturalHeight),
         logo: Boolean(header?.root.enabled && calls.some(({ image: drawn, args: [x, y, w, h] }) => drawn === image &&
           Math.abs(Math.min(w, h) - size) < .01 && x >= -.01 && y >= -.01 && x + w <= header.w + .01 && y + h <= header.h + .01)) };
