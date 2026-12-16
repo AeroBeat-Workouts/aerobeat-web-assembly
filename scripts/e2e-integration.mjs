@@ -3165,14 +3165,15 @@ async function round5FirstVertical(J) {
     try {
       await select('v2-nav-search'); must(`${J.j} normal Search route`, await route('search'));
       await select('search-field');
-      if (vrMode) {
-        // The existing XR keyboard uses lowercase letters and _ for a space.
-        for (const ch of evidence.query) await select(ch === ' ' ? 'key-_' : `key-${ch}`);
-        await select('search-keyboard-done');
-      } else {
-        await page.locator('#search-v2-input').fill(beatSaverSearch);
-        await page.locator('#search-v2-input').press('Enter');
-      }
+      // Quest and flat Search both focus the native input. Locator.fill would
+      // focus it for us, concealing a failed XR selection.
+      const field = page.locator('#search-v2-input');
+      must(`${J.j} Search selection focuses native input`, await field.evaluate(el => el === document.activeElement));
+      await page.keyboard.press('Control+a');
+      await page.keyboard.insertText(evidence.query);
+      must(`${J.j} focused Search retains the typed draft`, await field.inputValue() === evidence.query);
+      await snapshot('beatsaver-search-draft');
+      await page.keyboard.press('Enter');
       must(`${J.j} live BeatSaver search returns actual provider results`, await until(page, () => {
         const x = window.__integration;
         return [...x.round5.kit.items].some(p => p.key === 'search-result-0' && p.alive && !p.removing && !p.hidden);
