@@ -110,6 +110,12 @@ const errors = [];
 let pass = 0, fail = 0;
 try {
 const page = await context.newPage();
+// Observe the same public response as Home, without a second request or a date assumption.
+let dailyResponse;
+page.on('response', response => {
+  if (response.url() === 'https://api.aerobeat-workouts.com/v1/playlists/daily' && response.ok())
+    dailyResponse = response.json().catch(() => null);
+});
 page.on('pageerror', (e) => errors.push(e.message));
 if (homeV2Only) { await installLegibilityHooks(page); await installOverlapHooks(page); }
 page.on('console', (m) => { if (m.type() === 'error') errors.push(`${m.text()} @ ${m.location().url || '(unknown resource URL)'}`); });
@@ -4374,7 +4380,9 @@ async function checkPreviewV2() {
 // Producer35 native local presentation. Preserve actual entity/root identity, not just reused part names.
 async function checkPreviewContent35() {
   await setupV2({}, 'premium');
-  await demoAction('preview-progress-played'); await checkpoint(); // existing rich daily/song fixtures
+  const liveDaily = /^\/review\/latest-ui(?:\/|$)/.test(new URL(page.url()).pathname);
+  const todayId = await page.evaluate(() => [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'v2-hero')?.playlist?.id);
+  await change('v2-hero'); // Latest opens the public Daily; history samples are separate.
   const panel = name => page.evaluate(name => { const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === name && i.kind === 'panel');
     return i && { id: i.id, x: i.x, y: i.y, w: i.w, h: i.h, hidden: i.hidden, enabled: i.root.enabled }; }, name);
   const save = async () => page.evaluate(() => {
@@ -4440,23 +4448,35 @@ async function checkPreviewContent35() {
     await retained(`Preview Bookmark ${saved ? 'save' : 'remove'} retains Settings/header`);
     bookmarkBefore = painted;
   }
-  await completionHeader('daily', true);
+  ok(liveDaily ? /^daily-\d{4}-\d{2}-\d{2}$/.test(todayId) : todayId === 'sample-morning-mix', `Home exposes the expected Daily: ${todayId}`);
+  await completionHeader(todayId, !liveDaily);
   const header = (await part('preview-playlist-header'))?.text ?? [], desc = (await part('preview-playlist-description'))?.text ?? [];
-  ok(header.includes(subject.name) && header.includes(subject.creator) && header.includes(subject.length), `real playlist header has title/creator/duration: ${JSON.stringify(header)}`);
-  ok(desc.length === 2 && desc[1].endsWith('...') && subject.description.startsWith(desc[0]), `long playlist copy is exactly two lines with ellipsis and native Read More hover: ${JSON.stringify(desc)}`);
-  await revealPreview('preview-playlist-description'); await hoverTooltip('preview-playlist-description', 'Read More', 'preview-playlist');
-  await change('preview-playlist-description'); await center('preview-description'); await retained('playlist Read More');
-  ok((await part('preview-description-copy-text'))?.text.join(' ') === subject.description, 'native description CENTER renders the full real playlist copy');
-  await change('preview-overlay-close'); await retained('playlist description Close');
-  ok(!(await panel('preview-description')) && !(await panel('preview-workout'))?.hidden, 'description Close restores original Settings');
+  ok(header.includes(subject.name) && header.includes(`${subject.creator} • ${subject.length}`), `real playlist header has title/creator/duration: ${JSON.stringify(header)}`);
+  const teaser = (lines, copy) => lines.length === 3 && lines[0] && lines[1].endsWith('...') && lines[2] === 'Read More'
+    && copy?.startsWith(`${lines[0]} ${lines[1].slice(0, -3)}`);
+  async function checkPlaylistCopy(lines, copy) {
+    ok(teaser(lines, copy), `long playlist copy is exactly two lines with ellipsis and separate Read More: ${JSON.stringify(lines)}`);
+    await revealPreview('preview-playlist-description'); await hoverTooltip('preview-playlist-description', 'Read More', 'preview-playlist');
+    await change('preview-playlist-description'); await center('preview-description'); await retained('playlist Read More');
+    ok((await part('preview-description-copy-text'))?.text.join(' ') === copy, 'native description CENTER renders the full real playlist copy');
+    await change('preview-overlay-close'); await retained('playlist description Close');
+    ok(!(await panel('preview-description')) && !(await panel('preview-workout'))?.hidden, 'description Close restores original Settings');
+  }
+  const daily = liveDaily ? await dailyResponse : null;
+  if (liveDaily) ok(daily?.id === todayId && subject.description === (daily?.description?.trim() || null), 'Preview matches the public Daily and its optional copy');
+  if (desc.length > 2) await checkPlaylistCopy(desc, subject.description);
+  else ok(desc.join(' ') === (subject.description ?? ''), 'short or absent Daily copy is complete without a teaser');
   const issueCount = () => page.evaluate(() => window.__mlOpenedIssues.length);
   const beforeReport = await issueCount(); await change('preview-report'); await center('preview-report'); await retained('playlist Report');
   ok(await issueCount() === beforeReport, 'Report opens only local CENTER choices, not an external form before category selection');
   await change('preview-report-option-copyright');
   const playlistIssue = await page.evaluate(() => window.__mlOpenedIssues.at(-1)?.url);
-  const issue = playlistIssue ? new URL(playlistIssue) : null;
-  ok(await issueCount() === beforeReport + 1 && issue?.pathname.endsWith('/copyright.html') && issue.searchParams.get('category') === 'copyright'
-    && issue.searchParams.get('playlist') === subject.id && JSON.stringify(issue.searchParams.getAll('song')) === JSON.stringify(subject.songs.map(s => s.id)),
+  const copyright = new URL('./help/copyright/index.html', page.url());
+  copyright.searchParams.set('playlistSource', 'aerobeat'); copyright.searchParams.set('playlistId', subject.id);
+  const keys = liveDaily ? (daily?.songs ?? []).filter(s => s.provider && s.mapId)
+    .map(s => `${s.provider}:${s.provider === 'beatsaver' ? s.mapId.toLowerCase() : s.mapId}`) : subject.songs.map(s => s.id);
+  for (const key of keys) copyright.searchParams.append('songKey', key);
+  ok(keys.length === subject.songs.length && await issueCount() === beforeReport + 1 && playlistIssue === copyright.href,
     `native playlist category forwards exact playlist/all song IDs to real host issue boundary: ${playlistIssue}`);
   await change('preview-overlay-close'); await retained('playlist Report Close');
   // Reject at the browser boundary: inspect real host intent, never fabricate successful native sharing/copying.
@@ -4546,11 +4566,9 @@ async function checkPreviewContent35() {
     if(!audioHover.part?.physicalPresent||typeof audioHover.part?.physicalDisabled!=='boolean'||typeof audioHover.part?.logicalDisabled!=='boolean')
       console.log('GAP: complete logical/physical eligibility readback unavailable; missing flags are not evidence of enabled or disabled selection.');
     console.log('GAP: audio action invocation has no published counter; unchanged actual model and sampled selection flash are observed, not proof of an unexposed callback count. Hover reason is not audio playback capability.');
-    const songDesc = (await part('preview-song-description'))?.text ?? [];
-    ok(songDesc.length === 2 && songDesc[1].endsWith('...') && first.description?.startsWith(songDesc[0]), `real song description has two-line summary: ${JSON.stringify(songDesc)}`);
-    await change('preview-song-description'); await center('preview-description'); await retained('song Read More');
-    ok((await part('preview-description-copy-text'))?.text.join(' ') === first.description, 'song description full copy is the selected real song');
-    await change('preview-overlay-close'); await center('preview-song-editor');
+    if (liveDaily) ok(first.description === null && !(await part('preview-song-description')) && !(await panel('preview-description'))
+      && !(await part('preview-overlay-close')), 'public Daily song without copy exposes neither Read More nor a phantom overlay/Close');
+    else await checkSongCopy(first);
     await change('preview-song-share');
     const beforeSongReport = await issueCount(); await change('preview-song-report'); await center('preview-report');
     ok(await issueCount() === beforeSongReport, 'song Report also stays local until a category is selected');
@@ -4567,21 +4585,35 @@ async function checkPreviewContent35() {
     });
     await change('preview-share');
     const requests = await page.evaluate(() => window.__mlPreview35Boundary.requests);
-    const sharedUrl = requests[0]?.url ? new URL(requests[0].url) : null;
-    const sharedParams = JSON.parse(sharedUrl?.searchParams.get('params') ?? 'null');
+    const previewUrl = songId => {
+      const url = new URL(page.url()); url.hash = ''; url.search = '?review=home-v2&screen=home-v2-preview';
+      url.searchParams.set('params', JSON.stringify({ id: subject.id, songId, from: 'home-v2', fromParams: { panel: 'home' } }));
+      return url.href;
+    };
     ok(requests.length === 3 && requests[0].kind === 'share' && requests[0].title === subject.name && requests[0].text === subject.name
-      && sharedUrl?.searchParams.get('review') === 'home-v2' && sharedUrl.searchParams.get('screen') === 'home-v2-preview'
-      && [...sharedUrl.searchParams.keys()].sort().join(',') === 'params,review,screen' && sharedUrl.hash === ''
-      && sharedParams?.id === subject.id && sharedParams.from === 'home-v2' && sharedParams.fromParams?.panel === 'home'
-      && Object.keys(sharedParams).sort().join(',') === 'from,fromParams,id' && Object.keys(sharedParams.fromParams).join(',') === 'panel'
-      && requests[1].kind === 'share' && requests[1].title === first.title && requests[1].text === `${first.title} — ${first.artist}` && !('url' in requests[1])
-      && requests[2].kind === 'clipboard' && requests[2].text === `${subject.name}\n${requests[0].url}`
+      && requests[0].url === previewUrl() && requests[1].kind === 'share' && requests[1].title === first.title
+      && requests[1].text === `${first.title} — ${first.artist}` && requests[1].url === previewUrl(first.id)
+      && requests[2].kind === 'clipboard' && requests[2].text === requests[0].url
       && requests.every(r => r.outcome.startsWith('rejected:')), `real host share and clipboard fallback INTENTS observed (both rejected, no successful share/copy claimed): ${JSON.stringify(requests)}`);
   } finally {
     await page.evaluate(() => { const b = window.__mlPreview35Boundary; for (const key of ['share', 'clipboard']) {
       if (b[key]) Object.defineProperty(navigator, key, b[key]); else delete navigator[key]; } delete window.__mlPreview35Boundary; });
   }
-  // Real source switch: Sunrise Run has NO provider chart (native hash % 3 === 0).
+  async function checkSongCopy(song) {
+    const lines = (await part('preview-song-description'))?.text ?? [];
+    ok(teaser(lines, song.description), `real song description has two-line summary and Read More: ${JSON.stringify(lines)}`);
+    await change('preview-song-description'); await center('preview-description'); await retained('song Read More');
+    ok((await part('preview-description-copy-text'))?.text.join(' ') === song.description, 'song description full copy is the selected real song');
+    await change('preview-overlay-close'); await center('preview-song-editor');
+  }
+  // The rotating Daily cannot guarantee scores, long descriptions or a provider chart.
+  await backToHome(); await demoAction('preview-progress-played'); await checkpoint(); await save();
+  await checkHistoryProgress('played'); await completionHeader('sample-morning-mix', true);
+  const played = await model(), sample = played.songs[0], sampleKey = `preview-song-${sample.id}`;
+  await checkPlaylistCopy((await part('preview-playlist-description'))?.text ?? [], played.description);
+  await change(sampleKey); await center('preview-song-editor'); await checkSongCopy(sample);
+  await change('preview-song-close'); await retained('completed sample Close returns Settings');
+  // The first song need not have a provider chart.
   // Keep its AeroBeat fallback valid; physically open an actual resolved provider row instead.
   await change('preview-difficulty'); await change('preview-charts');
   const selection = await page.evaluate(() => { const v = window.__ml.previewV2Model();
@@ -4599,11 +4631,16 @@ async function checkPreviewContent35() {
   try {
     await page.setViewportSize({ width: 390, height: 844 }); await rebaseSharedBars(); await checkpoint(); await save();
     await change('preview-tab-playlist'); await retained('mobile local Playlist tab', false);
-    await change(songKey); await center('preview-song-editor'); await retained('mobile song editor', false);
-    const mobile = await previewBrand(first.id);
+    await change(sampleKey); await center('preview-song-editor'); await retained('mobile song editor', false);
+    const mobile = await previewBrand(sample.id);
     ok(mobile.profile === 'mobile' && mobile.decoded && mobile.logo && mobile.text.join(' ').includes(mobile.kind === 'provider' ? 'BeatSaver' : 'AeroBeat'),
       `mobile Preview shows the selected provider label and decoded profile-sized logo: ${JSON.stringify(mobile)}`);
-    ok(!(await part('preview-tab-workout'))?.interactive, 'mobile local tabs cannot select suspended base through CENTER editor');
+    const tab = await part('preview-tab-workout'), body = await part(sampleKey), difficulty = await part('preview-difficulty');
+    ok(tab?.interactive && !tab.hidden && body?.hidden && !body.interactive && difficulty?.hidden && !difficulty.interactive,
+      'mobile switcher stays live while Settings and Playlist controls are hidden and disabled behind the editor');
+    await change('preview-tab-workout'); await retained('mobile Settings tab dismisses the editor', false);
+    ok(!(await panel('preview-song-editor')) && (await panel('preview-workout'))?.hidden === false, 'mobile switcher restores Settings from the editor');
+    await change('preview-tab-playlist'); await change(sampleKey); await center('preview-song-editor');
     await change('preview-song-close'); await retained('mobile Close restores SAME Settings', false);
     ok((await part('preview-tab-workout'))?.interactive && !(await panel('preview-workout'))?.hidden && !(await panel('preview-song-editor')), 'mobile Close returns Settings, not a discarded Playlist editor');
     await change('preview-tab-modifiers'); await retained('mobile Modifiers tab', false);
@@ -4698,7 +4735,7 @@ async function checkPreviewHistoryDemo() {
   // Exercise the returning-player guard without navigating through first-run setup.
   await page.evaluate(() => { window.__ml.state.input = null; window.__ml.state.calibrated = false; });
   const prefsBefore = await page.evaluate(() => JSON.stringify(window.__ml.state.prefs));
-  for (const [entry, id] of [['played', 'daily'], ['unplayed', 'recommended']]) {
+  for (const [entry, id] of [['played', 'sample-morning-mix'], ['unplayed', 'recommended']]) {
     const returningBefore = await page.evaluate(() => ({ input: window.__ml.state.input, calibrated: window.__ml.state.calibrated }));
     await demoAction(`preview-progress-${entry}`); await checkpoint();
     const route = await page.evaluate(() => ({ screen: window.__screen, params: window.__ml.nav.params, panel: window.__ml.homeV2State.panel,
@@ -4708,6 +4745,14 @@ async function checkPreviewHistoryDemo() {
       && route.input === (entry === 'played' ? 'webcam' : returningBefore.input) && route.calibrated === true
       && route.prefs === prefsBefore,
       `native Demo Workout history ${entry} opens ${id}, preserves prefs/Home return route and handles guest/returning player: ${JSON.stringify(route)}`);
+    await checkHistoryProgress(entry);
+    mkdirSync(shotsOut, { recursive: true });
+    await page.screenshot({ path: join(shotsOut, `preview35-history-${entry}.png`) });
+    await backToHome();
+    ok(await page.evaluate(() => JSON.stringify(window.__ml.state.prefs)) === prefsBefore, `${entry} history returns through native Home without changing preferences`);
+  }
+}
+async function checkHistoryProgress(entry) {
     // Progress may be below the Settings clip viewport. Reveal it through its own native chevron.
     let visible = false;
     for (let n = 0; n <= 12; n++) {
@@ -4733,11 +4778,6 @@ async function checkPreviewHistoryDemo() {
         && !ink.some(t => ['LAST', 'BEST', '46,800', '48,900'].includes(t)),
         `Demo Not played yet displays shared empty progress, not stale scores: ${JSON.stringify({ visible, progress, ink })}`);
     }
-    mkdirSync(shotsOut, { recursive: true });
-    await page.screenshot({ path: join(shotsOut, `preview35-history-${entry}.png`) });
-    await backToHome();
-    ok(await page.evaluate(() => JSON.stringify(window.__ml.state.prefs)) === prefsBefore, `${entry} history returns through native Home without changing preferences`);
-  }
 }
 // Settings > Theme (Derrick 16:07, 0.1.4 mockup): list of themes, preview + Switch theme,
 // switching only through the theme seam (window.__ml.applyTheme / state.theme).
@@ -5298,7 +5338,7 @@ if (preview37Only) {
         if (moving && !record.midCaptured && (row.value == null || row.target === initial.target)) {
           Object.assign(record.images, images('mid')); record.midCaptured = true;
         }
-        if (row.ms >= 950) { ml.menu.app.off('update', sample); window.removeEventListener('click', onTrustedClick, true);
+        if (row.ms >= (key.startsWith('preview-mode-') ? 2400 + 950 : 950)) { ml.menu.app.off('update', sample); window.removeEventListener('click', onTrustedClick, true);
           Object.assign(record.images, images('rest')); record.done = true; }
       };
       // Registered after the existing native presenter tick; read delivered draws,
@@ -5390,17 +5430,36 @@ if (preview37Only) {
     await arm(key); await page.mouse.click(p.x, p.y); await page.mouse.move(-10, -10);
     const label = `mode-${mode}${reselect ? '-reselect' : ''}`, r = await collect(label), end = r.rows.at(-1);
     const moving = r.rows.filter(s => s.pose !== r.initial.pose), gap = Math.max(...r.rows.slice(1).map((s, i) => s.ms - r.rows[i].ms));
-    const episodes = r.rows.filter((s, i) => s.pose !== r.initial.pose && (!i || r.rows[i - 1].pose === r.initial.pose)).length;
-    const finite = moving.length > 0 && episodes === 1 && moving.at(-1).ms >= 380 - 2 * gap && moving.at(-1).ms <= 380 + gap;
+    // One 2400ms sign: Flow crosses by phase .70; Boxing returns to guard between jabs.
+    const finiteSign = flank => {
+      const sibling = `preview-mode-${flank}`, pose = s => JSON.stringify(JSON.parse(s.pose)[sibling]);
+      const rest = pose(r.initial), bursts = [];
+      let active = false;
+      for (const s of r.rows) {
+        const current = pose(s);
+        if (current === rest) { active = false; continue; }
+        if (!active) bursts.push({ first: s.ms, poses: new Set() });
+        active = true;
+        bursts.at(-1).poses.add(current); bursts.at(-1).last = s.ms;
+      }
+      if (mode !== 'mixed' && mode !== flank) return bursts.length === 0;
+      const windows = flank === 'boxing' ? [[192, 768], [1320, 1896]] : [[0, 1680]];
+      return JSON.parse(rest).length === 2 && bursts.length === windows.length && windows.every(([start, stop], i) => {
+        const { first, last, poses } = bursts[i];
+        return poses.size > 1 && first >= start - gap && first <= start + gap && last >= stop - 2 * gap && last <= stop + gap;
+      });
+    };
+    const signs = { flow: finiteSign('flow'), boxing: finiteSign('boxing') };
+    const finite = signs.flow && signs.boxing;
     ok(Object.values(JSON.parse(r.initial.pose)).some(paths => paths.length > 0) && end.pose === r.initial.pose && end.mode === mode && end.selected
       && r.rows.every(s => s.same && (s.pose === r.initial.pose || s.selected && s.mode === mode))
-      && (reselect ? (moving.length === 0 || finite) && r.rows.every(s => s.mode === r.initial.mode && s.selected) : finite),
-      `${label}: real host acknowledgement, ${reselect ? 'current reselect records rest or one finite replay' : 'finite380ms motion then rest'}, no loop/SAME item: ${JSON.stringify({ initial: r.initial, firstMoving: moving[0], lastMoving: moving.at(-1), end, gap, episodes })}`);
+      && finite && (!reselect || r.rows.every(s => s.mode === r.initial.mode && s.selected)),
+      `${label}: real host acknowledgement, ${reselect ? 'current reselect records one finite replay' : 'one 2400ms sign sequence then rest'}, no loop/SAME item: ${JSON.stringify({ initial: r.initial, firstMoving: moving[0], lastMoving: moving.at(-1), end, gap, signs })}`);
     if (mode === 'mixed') for (const flank of ['flow', 'boxing']) {
       const sibling = `preview-mode-${flank}`, initial = JSON.stringify(JSON.parse(r.initial.pose)[sibling]);
       const moves = s => JSON.stringify(JSON.parse(s.pose)[sibling]) !== initial;
       const frames = r.rows.filter(moves), bursts = r.rows.filter((s, i) => moves(s) && (!i || !moves(r.rows[i - 1]))).length;
-      ok(frames.length > 0 && bursts === 1 && frames.at(-1).ms >= 380 - 2 * gap && frames.at(-1).ms <= 380 + gap
+      ok(signs[flank] && end.mode === 'mixed'
         && JSON.stringify(JSON.parse(end.pose)[sibling]) === initial
         && r.rows.filter(s => s.mode === 'mixed').every(s => s.selectedInk[sibling]),
         `native Mix keeps host mixed and selects + animates sibling ${flank} once then rests: ${JSON.stringify({ bursts, first: frames[0]?.ms, last: frames.at(-1)?.ms, endSelectedInk: end.selectedInk[sibling] })}`);
@@ -5953,14 +6012,14 @@ async function checkHomeMaskMotion35() {
           if (partial) { p.partialChecks++; if (moved) movingPartial = true; }
           // Read only this frame's CURRENT native canvas; natural mask clipping is allowed.
           const texts = window.__mlDrawnText.get(i.canvas) ?? [], arcs = window.__mlDrawnArcs.get(i.canvas) ?? [], name = i.playlist?.name;
-          // Native clipped(name) may ellipsize; match the real name/prefix, never arbitrary duration text.
-          const title = typeof name === 'string' && name.length > 0 && texts.some(t => t === name || (t.endsWith('…') && t.length > 2 && name.startsWith(t.slice(0, -1))));
+          const cover = typeof name === 'string' && name.length > 0 && !texts.length && !!i.playlist.artwork &&
+            (window.__mlDrawnImages.get(i.canvas) ?? []).some(r => r.image === i.playlist.artwork);
           const badge = [15, 11].every(radius => arcs.some(a => Math.abs(a[2] - radius) < .01 && Math.abs(a[4] - a[3] - Math.PI * 2) < .01));
           const target = ml.menu.hands.targets.find(t => t.name === i.id), partDisabled = Boolean(i.disabled), nativeDisabled = Boolean(target?.disabled);
           // C4 Dec10 20:04: final-position delta is still paint-checked, but ready/inside targets may activate.
           const needsDisabled = partial || busy;
-          if ((!title || !badge || (needsDisabled && (!partDisabled || !nativeDisabled))) && p.bad.length < 20)
-            p.bad.push({ key: i.key, name, texts, title, badge, partial, moved, busy, partDisabled, nativeDisabled });
+          if ((!cover || !badge || (needsDisabled && (!partDisabled || !nativeDisabled))) && p.bad.length < 20)
+            p.bad.push({ key: i.key, name, texts, cover, badge, partial, moved, busy, partDisabled, nativeDisabled });
         }
         if (movingPartial) p.movingPartialFrames++;
         requestAnimationFrame(tick);
@@ -5987,7 +6046,7 @@ async function checkHomeMaskMotion35() {
       const result = await page.evaluate(() => { const p = window.__mlHomeMotionProbe; p.active = false;
         return { movingFrames: p.movingFrames, movingPartialFrames: p.movingPartialFrames, busyFrames: p.busyFrames, checks: p.checks, partialChecks: p.partialChecks, bad: p.bad }; });
       ok(idle && result.movingFrames >= 2 && result.movingPartialFrames >= 2 && result.busyFrames > 0 && result.checks > 0 && result.partialChecks > 0 && result.bad.length === 0,
-        `Home ${input}: EVERY position-changing/busy CURRENT canvas retains real playlist.name and completion arcs; partial/public-busy targets disabled, including paint on the final ready frame: ${JSON.stringify(result)}`);
+        `Home ${input}: EVERY position-changing/busy CURRENT canvas retains unlabeled playlist artwork and completion arcs; partial/public-busy targets disabled, including paint on the final ready frame: ${JSON.stringify(result)}`);
     } finally { await page.evaluate(() => { window.__mlHomeMotionProbe.active = false; }); }
   }
 }
@@ -5997,7 +6056,13 @@ async function checkScrollPeek(label, prefix, axis) {
     const parts = [...ml.kit.items].filter(i => i.alive && !i.removing && i.key?.startsWith(prefix) && i.inputViewports);
     if (!parts.length) return null;
     const carousel = prefix === 'v2-card-';
-    const out = { peeking: [], partialLive: [], inside: 0, peek: carousel ? 18 : parts[0].peek, carousel };
+    const out = { peeking: [], partialLive: [], inside: 0, peek: parts[0].peek, carousel };
+    if (carousel) {
+      const hero = [...ml.kit.items].find(i => i.alive && !i.removing && !i.hidden && i.key === 'v2-hero');
+      const center = parts.find(i => !i.hidden && Math.abs(i.x - i.inputViewports[0].x - i.inputViewports[0].w / 2) < .01)?.playlist;
+      out.caption = !!center?.name && hero?.playlist?.id === center.id &&
+        (window.__mlDrawnText.get(hero?.canvas) ?? []).join(' ') === `${center.name} ● ${center.minutes} min`;
+    }
     for (const i of parts.filter(i => !i.hidden && i.root.enabled)) {
       const v = i.inputViewports.find(v => axis === 'x' ? Math.abs(i.y - (v.y + v.h / 2)) < v.h / 2 : Math.abs(i.x - (v.x + v.w / 2)) < v.w / 2);
       if (!v) continue;
@@ -6005,14 +6070,14 @@ async function checkScrollPeek(label, prefix, axis) {
       if (inside) { out.inside++; continue; }
       const native = ml.menu.hands.targets.find(t => t.name === i.id);
       if (carousel ? !i.disabled || !native?.disabled : i.target && !i.disabled && rects[i.id] && !native?.disabled) out.partialLive.push(i.key);
-      // Home fades inside the mask; Activity extends beyond the input window.
+      // Both Home and Activity fade beyond the input window.
       const c = i.canvas, d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, s = c.width / i.w;
       // C4 Dec10 20:26: choose boundary AND outward direction from the same clipped side.
       const towardEnd = axis === 'x' ? i.x > v.x + v.w / 2 : i.y > v.y + v.h / 2;
       const edge = axis === 'x' ? (towardEnd ? v.x + v.w : v.x) : (towardEnd ? v.y + v.h : v.y), sign = towardEnd ? 1 : -1;
       const geometry = { x: i.x, y: i.y, w: i.w, h: i.h, plateSize: i.plateSize, canvas: [c.width, c.height], viewport: { ...v }, side: towardEnd ? 'end' : 'start', edge, sign, scale: s, outerDesign: edge + sign * Math.ceil(i.peek), outerCanvasPixel: Math.floor((edge + sign * Math.ceil(i.peek) - (axis === 'x' ? l : t)) * s), firstPart: parts[0] && { key: parts[0].key, x: parts[0].x, y: parts[0].y, w: parts[0].w, h: parts[0].h } };
       // Every design px across the peek band (the first CARD_GAP/row gap is empty spacing before the neighbour's ink).
-      const alpha = Array.from({ length: Math.ceil(out.peek) }, (_, n) => carousel ? n + .5 - out.peek : n + 1).map(dist => {
+      const alpha = Array.from({ length: Math.ceil(out.peek) }, (_, n) => carousel ? Math.min(n + .5, out.peek - .01) : n + 1).map(dist => {
         let max = 0;
         for (let k = 0.1; k < 0.9; k += 0.05) {
           const px = axis === 'x' ? edge + sign * dist - l : i.w * k, py = axis === 'y' ? edge + sign * dist - t : i.h * k;
@@ -6023,21 +6088,22 @@ async function checkScrollPeek(label, prefix, axis) {
       });
       // Native kit.redraw -> makeCanvas allocates a NEW canvas per paint (kit.js:29–35,517–560).
       // These WeakMap lookups use i.canvas, not the part: old full-card paint records have a different key.
-      // They prove this native paint emits title/badge; current getImageData alpha above proves mask/fade,
-      // not that naturally clipped title/badge texels must all remain visible. No hook reset/repaint is needed.
-      const homeTitle = (window.__mlDrawnText.get(c) ?? []).some(t => t.trim()), arcs = window.__mlDrawnArcs.get(c) ?? [];
-      const homeBadge = [15, 11].every(radius => arcs.some(a => Math.abs(a[2] - radius) < .01));
-      out.peeking.push({ key: i.key, alpha, homeTitle, homeBadge, geometry });
+      // Artwork and badge draws can be naturally clipped; alpha separately proves mask/fade.
+      const homeCover = carousel && !!i.playlist?.artwork && !(window.__mlDrawnText.get(c) ?? []).length &&
+        (window.__mlDrawnImages.get(c) ?? []).some(r => r.image === i.playlist.artwork);
+      const arcs = window.__mlDrawnArcs.get(c) ?? [];
+      const homeBadge = [15, 11].every(radius => arcs.some(a => Math.abs(a[2] - radius) < .01 && Math.abs(a[4] - a[3] - Math.PI * 2) < .01));
+      out.peeking.push({ key: i.key, alpha, homeCover, homeBadge, geometry });
     }
     return out;
   }, { prefix, axis });
   // Visible: some painted ink inside the peek band. Faded: the outermost pixel is weaker than the band's strongest.
   const shown = r?.peeking.filter(p => Math.max(...p.alpha) > 8) ?? [];
-  ok(!!r && r.peek > 0 && (r.carousel ? r.inside === 1 && new Set(shown.map(p => p.geometry.side)).size === 2 : r.inside > 0 && shown.length > 0) && shown.every(p => p.alpha.at(-1) < Math.max(...p.alpha)),
-    `${label}: hidden content visibly peeks (${r?.peek}px band) ${r?.carousel ? 'inside' : 'past'} the input window with a fade toward the outer edge: ${JSON.stringify(r && { peek: r.peek, inside: r.inside, peeking: r.peeking.slice(0, 3).map(p => ({ key: p.key, max: Math.max(...p.alpha), outer: p.alpha.at(-1), geometry: p.geometry, allSamples: p.alpha })) })}`);
+  ok(!!r && r.peek > 0 && (r.carousel ? r.inside === 3 && shown.length === 2 && new Set(shown.map(p => p.geometry.side)).size === 2 : r.inside > 0 && shown.length > 0) && shown.every(p => p.alpha.at(-1) < Math.max(...p.alpha)),
+    `${label}: hidden content visibly peeks (${r?.peek}px band) past the input window with a fade toward the outer edge: ${JSON.stringify(r && { peek: r.peek, inside: r.inside, peeking: r.peeking.slice(0, 3).map(p => ({ key: p.key, max: Math.max(...p.alpha), outer: p.alpha.at(-1), geometry: p.geometry, allSamples: p.alpha })) })}`);
   ok(!!r && r.partialLive.length === 0, `${label}: every peeking/partial item keeps its native target disabled: ${JSON.stringify(r?.partialLive)}`);
-  if (/^v2-card-/.test(prefix)) ok(shown.length > 0 && shown.every(p => p.homeTitle && p.homeBadge),
-    `${label}: fresh current native paint emits title text and completion badge (not historical part draws); current raster/mask fade is checked separately above: ${JSON.stringify(shown.map(({ key, homeTitle, homeBadge }) => ({ key, homeTitle, homeBadge })))}`);
+  if (/^v2-card-/.test(prefix)) ok(r?.caption && shown.length === 2 && shown.every(p => p.homeCover && p.homeBadge),
+    `${label}: fresh current native paint emits selected Hero caption (${r?.caption}), unlabeled covers and completion badges: ${JSON.stringify(shown.map(({ key, homeCover, homeBadge }) => ({ key, homeCover, homeBadge })))}`);
 }
 await checkHomeMaskMotion35();
 await checkScrollPeek('1600x1000 For You row', 'v2-card-', 'x');
