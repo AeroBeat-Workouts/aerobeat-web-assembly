@@ -2130,8 +2130,8 @@ function libraryPlace() {
   }
   if (state.inbox) extras.push(inboxItem(state.inbox));
   // A song removed after a copyright notice (My Music: `removed`) is a removed row, not playable.
-  const songItems = songs.slice(0, 4 - extras.length).map((/** @type {Record<string, any>} */ s) => isRemovedSong(s) ? removedSongItem(s) : ({ title: s.songName, sub: s.difficulties?.[0]?.label ?? null, collectionId: s.collectionId, packageId: s.activePackageId ?? s.difficulties?.[0]?.packageId }));
-  if (!songs.length) return { title: "Library", lines: ["No downloaded songs yet", "Play a playlist first"], items: [{ title: "Empty", sub: "Nothing downloaded" }, ...extras].slice(0, 4), more: true };
+  const songItems = songs.map((/** @type {Record<string, any>} */ s) => isRemovedSong(s) ? removedSongItem(s) : ({ title: s.songName, sub: s.difficulties?.[0]?.label ?? null, collectionId: s.collectionId, packageId: s.activePackageId ?? s.difficulties?.[0]?.packageId }));
+  if (!songs.length) return { title: "Library", lines: ["No downloaded songs yet", "Play a playlist first"], items: [{ title: "Empty", sub: "Nothing downloaded" }, ...extras], more: true };
   return { title: "Library", lines: [`${songs.length} downloaded`, "Hold a song to play"], more: true, items: [...songItems, ...extras] };
 }
 
