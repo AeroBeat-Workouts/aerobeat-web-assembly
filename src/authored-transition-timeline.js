@@ -91,6 +91,24 @@ export function authoredTransitionStateAt(timeline, songMs) {
   return Object.freeze({ mode: currentMode, clockPosition: currentHeading.clockPosition, headingDegrees: currentHeading.headingDegrees, targetStance, cue });
 }
 
+/** Turn the HUD along the short arc during the last 350 ms of a turn warning.
+ * Derive the pose from song time so pause and seek never accumulate drift.
+ * @param {ReturnType<typeof createAuthoredTransitionTimeline>} timeline
+ * @param {number} songMs
+ */
+export function authoredHudYawAt(timeline, songMs) {
+  const { headingDegrees, cue } = authoredTransitionStateAt(timeline, songMs);
+  let heading = headingDegrees;
+  if (cue?.kind === 'left' || cue?.kind === 'right') {
+    const duration = Math.min(350, cue.endMs - cue.startMs);
+    const t = Math.max(0, 1 - (cue.endMs - songMs) / duration);
+    const next = authoredTransitionStateAt(timeline, cue.endMs).headingDegrees;
+    const delta = (next - headingDegrees + 540) % 360 - 180;
+    heading += delta * t * t * (3 - 2 * t);
+  }
+  return clean((540 - heading) % 360 - 180);
+}
+
 /** Derive both judge axes and the lane presentation from the SAME committed body.
  * Heading degrees are clockwise in the authored clock; XR +Y yaw turns left.
  * The XR rig/head/world remain in the baseline calibration frame. Only the lane
