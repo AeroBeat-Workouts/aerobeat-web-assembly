@@ -2,12 +2,12 @@
 // Source-only actual public Search/body and native text-entry lifecycle.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bindMenuTheme, menuMetrics, menuLayout } from '@aerobeat/web-ui/menu-kit';
+import { bindMenuTheme, createTextEntry, menuMetrics, menuLayout } from '@aerobeat/web-ui/menu-kit';
 import * as primitives from '@aerobeat/theme-frutiger-aqua/primitives';
 import { renderSearchV2, searchScreenModel } from '../src/integration/search-v2.js';
 bindMenuTheme(primitives);
 function vector(x=0,y=0,z=0){return{x,y,z,clone(){return vector(this.x,this.y,this.z);},sub(){return this;},copy(v){Object.assign(this,v);return this;},set(x,y,z){Object.assign(this,{x,y,z});}};}
-function fixture(t,{xr=false,narrow=false,input=true,synchronous=null}={}){
+function fixture(t,{xr=false,narrow=false,input=true,sdk=false,synchronous=null}={}){
   const old=[globalThis.document,globalThis.innerWidth,globalThis.innerHeight];
   globalThis.document={createElement:()=>({getContext:()=>({measureText:s=>({width:String(s).length*7,actualBoundingBoxAscent:20})})})};globalThis.innerWidth=narrow?390:1600;globalThis.innerHeight=narrow?844:1000;
   const items=new Set(),updates=new Set(),calls=[],sessions=[];let serial=0;
@@ -18,7 +18,8 @@ function fixture(t,{xr=false,narrow=false,input=true,synchronous=null}={}){
   const actions={...Object.fromEntries(['search','setPage','setTags','highlight','selectVersion','select'].map(k=>[k,(...args)=>calls.push([k,...args])])),imageFor:url=>({url})};
   actions.searchActions={openResult:(...args)=>calls.push(['openResult',...args]),
     rememberPosition(filter,row,facets){view.searchPosition={filter,row,facets};}};
-  if(input)actions.requestQuery=request=>{const session={request,cleanups:0};sessions.push(session);synchronous?.(request);return()=>session.cleanups++;};
+  if(sdk) actions.requestQuery=createTextEntry(kit,menu).requestQuery;
+  else if(input)actions.requestQuery=request=>{const session={request,cleanups:0};sessions.push(session);synchronous?.(request);return()=>session.cleanups++;};
   const screen=renderSearchV2(kit,view,actions),find=name=>[...items].find(p=>p.name===name);
   t.after(()=>{screen.remove();[globalThis.document,globalThis.innerWidth,globalThis.innerHeight]=old;});
   return{kit,menu,screen,view,actions,calls,sessions,find,press(name){const p=find(name);assert.ok(p,name);p.onSelect(p,{source:'native'});return p;}};
@@ -86,6 +87,37 @@ for(const xr of [false,true])test(`native typing lifetime survives topology chan
   session.request.onSubmit('linkin park');assert.equal(session.cleanups,1);assert.deepEqual(f.calls.at(-1),['search','linkin park']);
   session.request.onSubmit('duplicate');assert.equal(f.calls.length,1);
   f.screen.remove();assert.equal(session.cleanups,1);
+});
+test('XR SDK input redraws the Search draft and commits the final system value once', t => {
+  const f = fixture(t, { xr: true, sdk: true });
+  const create = document.createElement;
+  class Input extends EventTarget {
+    style = {};
+    setAttribute() {}
+    focus() { document.activeElement = this; }
+    remove() { document.activeElement = null; }
+  }
+  document.createElement = tag => tag === 'input' ? new Input() : create(tag);
+  document.body = { appendChild() {} };
+  const painted = [];
+  const canvas = new Proxy({
+    measureText: s => ({ width: s.length * 7, actualBoundingBoxAscent: 20 }),
+    fillText: s => painted.push(s),
+  }, { get: (obj, key) => obj[key] ?? (() => {}) });
+  const field = f.find('search-field');
+  field.redraw = () => field.draw(canvas, field.w, field.h, field);
+  f.press('search-field');
+  const input = document.activeElement;
+  assert.equal(input.id, 'search-v2-input');
+  input.value = 'linkin park';
+  input.dispatchEvent(new Event('input'));
+  assert.equal(painted.at(-1), input.value);
+  assert.deepEqual(f.calls, []);
+  input.value = 'linkin park live';
+  input.dispatchEvent(new Event('blur'));
+  input.dispatchEvent(new Event('blur'));
+  assert.deepEqual(f.calls, [['search', 'linkin park live']]);
+  assert.equal(document.activeElement, null);
 });
 test('remove closes native input once and late callbacks are inert',t=>{
   const f=fixture(t);f.press('search-field');const s=f.sessions[0];f.screen.remove();f.screen.remove();

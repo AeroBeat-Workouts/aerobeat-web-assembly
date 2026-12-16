@@ -56,7 +56,9 @@ test('fixture selection keeps all six by default and only explicitly selected si
 
 test('existing runner reuses native setup, token hook, real targets, PNGs and actual Flow', () => {
   const branch = source.slice(source.indexOf('    if (workoutOnly) {'), source.indexOf('    if (accountOnly) {'));
-  for (const contract of ['window.__integration.setApiToken(token)', "x.auth.api.request('/v1/music')", "await select('preview-workout-cta')", "session?.state === 'playing'", "await snapshot('playing-flow')", "await select('hud-pause')", "await button('b-button')", "await select(vrMode ? 'pause-exit' : 'pause-quit')", "audio.getStatus().state === 'playing'"]) assert.ok(branch.includes(contract), contract);
+  for (const contract of ['window.__integration.setApiToken(token)', "x.auth.api.request('/v1/music')", "await select('preview-workout-cta')", "session?.state === 'playing'", "await snapshot('playing-flow')", "await select('hud-pause')", "await route('paused')", "await select(vrMode ? 'pause-exit' : 'pause-quit')", "audio.getStatus().state === 'playing'"]) assert.ok(branch.includes(contract), contract);
+  // B/Y must preserve play and pause. The XR vertical checks them independently of the entitlement run.
+  for (const contract of ["['right', 'b-button']", "['left', 'y-button']", "await checkSecondaryButtons('playing')", "await checkSecondaryButtons('paused_manual')"]) assert.ok(source.includes(contract), contract);
   const setupEnd = source.indexOf('    must(`${J.j} native Continue reaches Home');
   assert.ok(setupEnd >= 0 && setupEnd < source.indexOf('    if (workoutOnly) {') && setupEnd < source.indexOf('    if (accountOnly) {'));
 
@@ -185,21 +187,29 @@ test('Search scrolls actual arrows until the requested cropped row is eligible',
   assert.doesNotMatch(code, /onSelect\(|\.highlight\(|\.disabled\s*=/);
 });
 
-test('Search uses genuine world keyboard in XR and DOM input only outside XR', async () => {
-  const start = source.indexOf('      if (vrMode) {', source.indexOf("      await select('search-field');", source.indexOf('const runBeatSaverSearch')));
+test('Search requires native focus and a retained draft before Enter in XR and flat', async () => {
+  const start = source.indexOf("      await select('search-field');", source.indexOf('const runBeatSaverSearch'));
   const code = source.slice(start, source.indexOf('      must(`${J.j} live BeatSaver search', start));
-  const keys = [];
-  await vm.runInNewContext(`(async()=>{${code}})()`, {
-    vrMode: true, evidence: { query: 'linkin park' }, beatSaverSearch: 'Linkin Park',
-    select: async key => keys.push(key), page: { locator() { throw new Error('XR has no DOM search input'); } }
-  });
-  assert.deepEqual(keys, ['key-l','key-i','key-n','key-k','key-i','key-n','key-_','key-p','key-a','key-r','key-k','search-keyboard-done']);
-  const dom = [];
-  await vm.runInNewContext(`(async()=>{${code}})()`, {
-    vrMode: false, beatSaverSearch: 'Linkin Park', select() { throw new Error('Flat must use native DOM entry'); },
-    page: { locator: selector => ({ fill: async text => dom.push([selector, text]), press: async key => dom.push([selector, key]) }) }
-  });
-  assert.deepEqual(dom, [['#search-v2-input','Linkin Park'],['#search-v2-input','Enter']]);
+  for (const vrMode of [true, false]) {
+    const query = vrMode ? 'linkin park' : 'Linkin Park';
+    const events = [], field = {}, document = { activeElement: null };
+    const run = () => vm.runInNewContext(`(async()=>{${code}})()`, {
+      vrMode, document, J: { j: 'unit' }, evidence: { query },
+      must: (label, ok) => assert.ok(ok, label), select: key => events.push(key), snapshot: key => events.push(key),
+      page: { locator(selector) {
+        assert.equal(selector, '#search-v2-input');
+        return { evaluate: fn => fn(field), inputValue: () => field.value };
+      }, keyboard: { press: key => events.push(key), insertText: text => events.push(text) } }
+    });
+    await assert.rejects(run(), /focuses native input/);
+    assert.deepEqual(events, ['search-field']);
+    document.activeElement = field;
+    await assert.rejects(run(), /retains the typed draft/);
+    assert.ok(!events.includes('Enter'));
+    events.length = 0; field.value = query;
+    await run();
+    assert.deepEqual(events, ['search-field', 'Control+a', query, 'beatsaver-search-draft', 'Enter']);
+  }
   const branch = source.slice(source.indexOf('const runBeatSaverSearch'), source.indexOf('const runTodayDaily'));
   assert.ok(branch.includes("await select(vrMode ? 'pause-exit' : 'pause-quit')"));
   assert.doesNotMatch(code, /\.fulfill\(|requestQuery\(|\.search\(|onSelect\(|showRound5\(|startRun\(/);
@@ -295,7 +305,14 @@ test('native row0-only refuses cropping without scroll and returns before Workou
     });
     if (disabled) await assert.rejects(run()); else await run();
   }
-  const block = source.slice(source.indexOf('      if (beatSaverSearchOnly) {'), source.indexOf("      await select('search-workout');", source.indexOf('      if (beatSaverSearchOnly) {')));
+  const selected = source.indexOf('      await select(`search-result-${index}`)', start);
+  const stop = source.indexOf('      if (beatSaverSearchOnly) {', selected);
+  const workout = source.indexOf("      await select('preview-mode-flow');", stop);
+  assert.ok(selected > start && stop > selected && workout > stop);
+  assert.doesNotMatch(source.slice(selected, workout), /search-workout/);
+  assert.match(source.slice(selected, stop), /await route\('preview'\)/);
+  assert.match(source.slice(selected, stop), /playlistId\.toLowerCase/);
+  const block = source.slice(stop, workout);
   assert.match(block, /row0Selection = true/); assert.match(block, /return;/); assert.match(block, /\/v1\/picks/);
 });
 

@@ -3165,14 +3165,15 @@ async function round5FirstVertical(J) {
     try {
       await select('v2-nav-search'); must(`${J.j} normal Search route`, await route('search'));
       await select('search-field');
-      if (vrMode) {
-        // The existing XR keyboard uses lowercase letters and _ for a space.
-        for (const ch of evidence.query) await select(ch === ' ' ? 'key-_' : `key-${ch}`);
-        await select('search-keyboard-done');
-      } else {
-        await page.locator('#search-v2-input').fill(beatSaverSearch);
-        await page.locator('#search-v2-input').press('Enter');
-      }
+      // Quest and flat Search both focus the native input. Locator.fill would
+      // focus it for us, concealing a failed XR selection.
+      const field = page.locator('#search-v2-input');
+      must(`${J.j} Search selection focuses native input`, await field.evaluate(el => el === document.activeElement));
+      await page.keyboard.press('Control+a');
+      await page.keyboard.insertText(evidence.query);
+      must(`${J.j} focused Search retains the typed draft`, await field.inputValue() === evidence.query);
+      await snapshot('beatsaver-search-draft');
+      await page.keyboard.press('Enter');
       must(`${J.j} live BeatSaver search returns actual provider results`, await until(page, () => {
         const x = window.__integration;
         return [...x.round5.kit.items].some(p => p.key === 'search-result-0' && p.alive && !p.removing && !p.hidden);
@@ -3191,21 +3192,22 @@ async function round5FirstVertical(J) {
         if (eligible) break;
         await select('search-results-down');
       }
-      await select(`search-result-${index}`); await target('search-workout');
+      await select(`search-result-${index}`);
+      must(`${J.j} selected result opens Preview`, await route('preview'));
       await Promise.all([...pending]);
       evidence.source = providerDetail;
       must(`${J.j} full selected map detail retains actual latest version`, providerDetail?.mapId.toLowerCase() === providerResults[index].mapId.toLowerCase() && /^[a-f0-9]{40}$/iu.test(providerDetail?.versionHash));
+      must(`${J.j} selected result opens one-song Preview, not gameplay`, await ev(({ mapId, versionHash }) => {
+        const x = window.__integration;
+        return x.state.mode === 'menu' && !x.state.run && x.round5.playlistId.toLowerCase() === `beatsaver:${mapId}@${versionHash}`.toLowerCase();
+      }, providerDetail));
       await snapshot('beatsaver-search-selected');
       if (beatSaverSearchOnly) {
+        await Promise.all([...J.dailyPending]);
         must(`${J.j} native keyboard and row0 proof never submits model work`, index === 0 && !J.dailyNetwork.requests.some(row => row.method === 'POST' && row.path === '/v1/picks'));
         evidence.case = 'native-search-row0-only'; evidence.coverage.row0Selection = true;
         noErrors(J, 'native Search row0'); evidence.passed = true; return;
       }
-      await select('search-workout');
-      must(`${J.j} selected result opens one-song Preview, not gameplay`, await route('preview') && await ev(({ mapId, versionHash }) => {
-        const x = window.__integration;
-        return x.state.mode === 'menu' && !x.state.run && x.round5.playlistId.toLowerCase() === `beatsaver:${mapId}@${versionHash}`.toLowerCase();
-      }, providerDetail));
       await select('preview-mode-flow');
       evidence.difficultyChoices = [];
       for (let n = 0; ; n++) {
@@ -3274,7 +3276,7 @@ async function round5FirstVertical(J) {
       const trafficAfterCancel = J.dailyNetwork.requests.length;
       await sleep(1500); await Promise.all([...J.dailyPending]);
       must(`${J.j} detached conversion stops polling, never deletes server work`, !J.dailyNetwork.requests.slice(trafficAfterCancel).some(row => /\/v1\/(requests|jobs)\//u.test(row.path)));
-      await select('v2-nav-search'); await select(`search-result-${index}`); await target('search-workout'); await select('search-workout');
+      await select('v2-nav-search'); await select(`search-result-${index}`);
       must(`${J.j} normal re-entry returns Preview`, await route('preview'));
       for (let n = 0; n < 6 && await ev(() => window.__integration.round5.difficulty !== 4); n++) await select('preview-difficulty');
       await select('preview-workout-cta');
