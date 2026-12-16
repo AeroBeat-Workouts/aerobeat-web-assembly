@@ -121,6 +121,28 @@ function fixture(t) {
     select(name) { const p = [...host.kit.items].find(p => p.name === name && !p.removing); assert.ok(p, name); p.onSelect(p); },
   };
 }
+for (const [clock, source, date, first] of [
+  ['2026-12-15T22:26:00-05:00', 'api-daily', '2026-12-15', 'Arena Anthems'],
+  ['2026-12-16T00:35:00-05:00', 'api-daily', '2026-12-16', 'Indie Energy'],
+  ['2026-12-15T22:26:00-05:00', 'api-review', '2026-12-14', 'Indie Energy'],
+  ['2026-12-15T22:26:00-05:00', 'api-daily', '', 'Indie Energy'],
+]) {
+  test(`Library Daily excludes the published workout or falls back to UTC: ${clock} ${source} ${date || 'undated'}`, async t => {
+    t.mock.timers.enable({ apis: ['Date'], now: Date.parse(clock) });
+    const h = fixture(t);
+    h.context.content = { sources: { playlistOfTheDay: source }, playlistOfTheDay: { date }, recommended: [] };
+    const playlists = ['Arena Anthems', 'Indie Energy', 'Alt Rock Rush'].map((title, i) => ({
+      title, id: `daily-${14 + i}`, date: `2026-12-${14 + i}`, songs: [{ provider: 'beatsaver', mapId: '63ea' }],
+    }));
+    h.context.auth.api = { request: async () => ({ status: 200, body: { playlists } }) };
+    h.run('showRound5("library")'); h.settle();
+    h.select('search-radio-2');
+    await new Promise(resolve => setImmediate(resolve)); h.settle();
+    const tile = [...h.host.kit.items].find(p => p.name === 'search-result-0' && !p.removing);
+    assert.equal(tile?.readPlaylist().name, first);
+  });
+}
+
 test('Your Workouts opens a playable import through native Preview and Workout without adding history', t => {
   const h = fixture(t);
   h.context.isRemovedSong = song => song.state === 'removed';
