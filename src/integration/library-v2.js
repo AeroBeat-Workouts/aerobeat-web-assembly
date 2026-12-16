@@ -28,6 +28,19 @@ function feed(filter, body, today) {
     .map(playlistFromApi).filter(Boolean);
 }
 
+// Keep the selected service queue authoritative. Home may already have display
+// details for these songs, even when the Library response only includes titles.
+function withCatalogDetails(playlist, actions) {
+  if (!playlist.id || playlist.generated || playlist.source !== 'aerobeat-api') return playlist;
+  const cached = actions.catalog?.().find(p => p?.id === playlist.id && !p.removed);
+  if (!cached) return playlist;
+  return { ...playlist, maps: playlist.maps.map(map => {
+    const detail = cached.maps.find(m => m.provider === map.provider && m.id === map.id);
+    if (!detail) return map;
+    return { ...map, cover: map.cover ?? detail.cover, artist: map.artist || detail.artist, mapper: map.mapper || detail.mapper };
+  }) };
+}
+
 function result(id, playlist, actions) {
   const { maps, name, completed } = playlist;
   const first = maps[0];
@@ -100,7 +113,7 @@ export function renderLibraryV2(kit, initial, actions) {
       },
       openResult(id, part, input) {
         const playlist = visible.get(id);
-        if (!removed && !loading && playlist) return actions.openPlaylist?.(playlist, part, input);
+        if (!removed && !loading && playlist) return actions.openPlaylist?.(withCatalogDetails(playlist, actions), part, input);
       },
     } });
     if (loading) void load();

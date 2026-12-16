@@ -9,6 +9,7 @@ import { createCameraMenuControls, CAMERA_MENU_CONTROLS_SETTING } from '../src/i
 import * as aqua from '@aerobeat/theme-frutiger-aqua/primitives';
 import { renderSettingsV2, renderAccountV2, renderOptionsV2, renderCameraMenuControlsV2, renderInfoAboutV2 } from '../src/integration/settings-v2.js';
 import { renderLibraryV2 } from '../src/integration/library-v2.js';
+import { previewScreenModel } from '../src/integration/preview-screen-model.js';
 bindMenuTheme(aqua);
 
 function fixture(render, initial, { narrow = false, xr = false, callbacks = {} } = {}) {
@@ -225,6 +226,39 @@ test('Library resolves playlist art on refresh without replacing the native sele
     assert.deepEqual(f.calls, [['openPlaylist', item, card, 'native-test']]);
     f.cleanup();
   }
+});
+
+test('Popular selection fills missing Preview artwork by playlist, provider and map without replacing service songs', async () => {
+  const id = 'daily-2026-12-11', provider = 'beatsaver', cover = 'https://example.org/friday.jpg';
+  const songs = [{ provider, mapId: '63ea', title: 'First', artist: 'Service' },
+    { provider, mapId: 'a83b', title: 'Second' }, { provider, mapId: '18cc', title: 'Third' }];
+  const catalog = [{ id: 'other', maps: [{ provider, id: 'a83b', cover: 'other.jpg' }] },
+    { id, maps: [{ provider, id: 'a83b', artist: 'Artist', mapper: 'Mapper', cover: 'second.jpg' },
+      { provider, id: '63ea', artist: 'Old', cover: 'first.jpg' }, { provider: 'upload', id: '18cc', cover: 'wrong.jpg' }] }];
+  const requests = [];
+  const f = fixture(renderLibraryV2, { libraryState: { filter: 'popular' } }, { callbacks: {
+    catalog: () => catalog, request: async path => {
+      requests.push(path);
+      return { status: 200, body: { playlists: [{ id, title: 'Heavy Metal Friday', cover, songs }] } };
+    },
+  } });
+  await new Promise(resolve => setImmediate(resolve));
+  f.select('search-result-0');
+  const playlist = f.calls[0][1];
+  const preview = previewScreenModel({ playlist, modifiers: {}, imageFor: url => url }).playlist;
+  assert.equal(preview.id, id); assert.equal(preview.artwork, cover);
+  assert.deepEqual(preview.songs.map(s => [s.id, s.title, s.artist, s.artwork]), [
+    ['63ea', 'First', 'Service', 'first.jpg'], ['a83b', 'Second', 'Artist', 'second.jpg'], ['18cc', 'Third', '', null],
+  ]);
+  assert.equal(playlist.maps[1].mapper, 'Mapper');
+  assert.deepEqual(requests, ['/v1/playlists/popular']);
+  f.cleanup();
+
+  const saved = { ...playlist, maps: [{ ...playlist.maps[1], cover: 'supplied.jpg' }] };
+  const recentView = fixture(renderLibraryV2, recent(saved), { callbacks: { catalog: () => catalog } });
+  recentView.select('search-result-0');
+  assert.equal(recentView.calls[0][1].maps[0].cover, 'supplied.jpg');
+  recentView.cleanup();
 });
 
 test('Archive reuses hydrated artwork only for the matching playlist and opening map', () => {
