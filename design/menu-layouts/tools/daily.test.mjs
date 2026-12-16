@@ -36,6 +36,14 @@ test('Latest uses public daily identity and service order, not the demo or metad
   assert.deepEqual(daily.songs.map(s => [s.title, s.artist, s.length]), [['First', '', '2:55'], ['Second', 'Artist', '1:05']]);
 });
 
+test('copyright keys retain provider identity when Preview replaces local song IDs', async () => {
+  const daily = await loadDaily(async url => url.endsWith('/daily')
+    ? Response.json({ ...playlist, songs: [{ provider: 'beatsaver', mapId: 'AbC' }, { provider: 'youtube', mapId: 'AbC' }] })
+    : new Response(null, { status: 429 }));
+  assert.deepEqual(daily.songs.map(s => s.id), ['AbC', 'youtube:AbC']);
+  assert.deepEqual(daily.songs.map(s => s.songKey), ['beatsaver:abc', 'youtube:AbC']);
+});
+
 test('playlist artwork survives a BeatSaver 429 without becoming song artwork', async t => {
   const original = globalThis.Image;
   t.after(() => { if (original === undefined) delete globalThis.Image; else globalThis.Image = original; });
