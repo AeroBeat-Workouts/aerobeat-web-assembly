@@ -6,6 +6,10 @@ Repository: this worktree, branch `menu-integration`. Umbrella Bead: `aerobeat-w
 
 ## Current decision and next check
 
+6:28 AM ET — 3he local clipping check passed. UI92 returned CLEAR. With nav42 and SDK 657caa11 on f2d0e975+, genuine calibration reached Playing. Lead467 and fresh QA d9ff6884-663b-4152-a890-2cbed6fbd090 (verified running, now finished) checked the Level row, five dots and both rounded lower corners. Water did not clip them. The 0:00 Up next fade does not prove settled contrast. Startup overall failed 39/40: localhost media policy blocked the remote trial video. No policy change or retry. Evidence: `/media/derrick/gambit-sdxc/aerobeat-92/hudbuild92/local-20261216-111915/round5-startup-flat-flow-mouse-playing.png` and `hudbuild92/corrected.log:41–46`.
+
+Lead467 gave UI92 paired clearance for Coordinator-approved SDK 657caa11 alone. Next: verify automatic publication on both Latest hosts, then check settled gameplay under an assigned browser window. No RC or Live changes.
+
 6:08 AM ET — 3he offline diagnosis complete. The run used `person-shifted.y4m` (native JSON line 10016). All 207 frames show overhead raises or lowered arms, never a held lateral T. It is unsuitable for this check. This does not establish a webcam regression. RC014’s passing startup trace `public-20261215-182624` line 7092 names `nav42.y4m`. The local `.latest42-467/.tmp/nav42.y4m` shows extended arms in each of the first 30 one-second samples. The route includes Playing. No retry performed.
 
 UI92’s SDK candidate 657caa11 atop aa76f9ac changes only the flat song card and its backing from 20 m to 12 m. Lead467 checked the diff, syntax and predicted water intersection (y590 → y650 at 1600×1000). VR and score stay at 20 m. Source only. At 6:12 AM ET Lead467 passed Coordinator’s slot to UI92 for one local changed-build comparison with nav42, Guest CDN only, no retry. Require the full Level row, dots and rounded backing above water in actual Playing. Collect CLEAR and review evidence before SDK intake. No depth bypass or release change.
