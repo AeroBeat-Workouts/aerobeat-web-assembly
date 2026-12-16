@@ -6,6 +6,10 @@ Repository: this worktree, branch `menu-integration`. Umbrella Bead: `aerobeat-w
 
 ## Current decision and next check
 
+December 16, 1:18 PM ET — **Latest game watcher passed 335/335; Demo passed 269/290.** The watcher’s tested pins match game `39c2f706`, Demo `2ca040aa` and UI `353fac36`. Under `~/.cache/aerobeat-latest/runs`, `20261216-102834-game/results.tsv` has 162 VR, 134 flat and 39 webcam passes. `20261216-085309-mock/results.tsv` has 11 Preview content, four Home motion and six mode animation failures. Next: reconcile these with the Demo owner’s current requirements and `wl0bg` before classifying as product or test failures. These are watcher assertions, not full acceptance rows. The historical demo assessment `p0-dec9-knee-demo-validity` is complete: published `index-Cpc16yJG.js` exposes chance-based knees, while `integration-AR4UJ6U4.js` selects prepared plans by hands. No knees-on playback claim.
+
+**RC 0.1.10 D04:** `rc0110-d04/journey-GX9BzT` on `integration-dvRaTBLC.js` completed all four Alt Rock Rush songs in order at Flow ExpertPlus, turns and knees off. The settled emulated eye shows 4 of 4 and 10,350. No physical or manual gate credit. No new run, restage or Live change.
+
 December 16, 1:13 PM ET — **Latest navigation and calibration now pass 64/64** with C19’s test-only `3d8a4351` against `39c2f706`. Backend integrated the retirement of both callback-resetting scripts (`uxwmw`). Lead467 confirmed remote vendor main `8547009` and the filesystem test passed 2/2. No live authentication or account action.
 
 The historical knee prototype is stale (`79yee`): the old leg-based review cannot represent current hand sequences from prepared musical plans. Latest source tests passed 35/36, including retired-rule rejection and native Flow and Boxing scoring. The Ghost test accidentally extracts an adjacent HUD statement without its `authored` binding (`04ea4`). No installed knee verdict. Next: reconcile current game and Demo evidence separately from the historical review. Derrick owns 14c. RC and Live holds remain.
