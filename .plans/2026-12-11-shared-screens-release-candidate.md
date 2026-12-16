@@ -6,6 +6,10 @@ Repository: this worktree, branch `menu-integration`. Umbrella Bead: `aerobeat-w
 
 ## Current decision and next check
 
+December 16, 2:26 PM ET — **Demo `23ec721f` is published.** The public bundle `index-CqF_uj5t.js` matches the local preflight bytes (SHA-256 `5017bebe8080d952d202be8b37d236b4f2172863257c604ae621e2aff656a460`). Game `39c2f706` remains 335/335. Both use UI `353fac36`. Lead467 will check the normal Demo run `20261216-141754-mock` when results arrive, including the mobile return, played scores and copyright link. No additional run. The tracker now targets the published pair; earlier build evidence is stale pending review.
+
+RC 0.1.10 (`rdwmv`): D09 `journey-BNbLvi` completed all four Indie Energy songs on ExpertPlus. Lead467 verified the entry bundle, completion events and settled XR image showing 7,000 and 4 of 4. The settled page capture `658bf3e9` is unusable. This completes the Dec 15 Guest Flow set with turns and knees off in emulation only. Release checks remain with 839, phone GPU and webcam/wireless checks with Derrick. No restage. Live remains 0.1.2.
+
 December 16, 2:15 PM ET — **Demo pushed to `menu-layouts`; watcher result pending.** Lead467 verified remote `23ec721f` matches UI92’s `c523933e` tree. Only the mobile watcher changed after preflight. It now requires an enabled, non-hidden Settings panel and no live editor, while retaining the original Settings identities. Syntax and whitespace passed. Fresh QA `e108bdb0-20c9-446d-8bc4-81def8a7756f` (verified running, then finished) reviewed the change against the prior log, bundle and UI source. Static clearance only. Next: compare published pins, settled counts and actual mobile, Played and copyright logs. No local retry.
 
 December 16, 2:03 PM ET — **Demo preflight 776/777.** Content 534/535, Home 18/18 and motion 224/224. The real Daily copyright link carried `beatsaver:860`, `beatsaver:1d742`, `beatsaver:5062`, `beatsaver:2005` in order. Played showed LAST 46,800 and BEST 48,900. No local retry.
