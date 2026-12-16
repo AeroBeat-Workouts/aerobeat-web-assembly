@@ -10,6 +10,7 @@ import { createRound5Host } from '../src/integration/round5-host.js';
 import { isBodyMetricsProfile } from '@aerobeat/web-input';
 import { isXrBodyMetrics } from '../src/xr-body-metrics.js';
 import { createCalibrationProfile, GUEST_CALIBRATION_KEY } from '../src/integration/calibration-profile.js';
+import * as activity from '../src/activity-calories.js';
 import { MOUSE_WORKOUT_NOTICE } from '@aerobeat/web-ui/screens';
 import { ONBOARDING_V2_ROUTES } from '../src/integration/onboarding-v2.js';
 import { buildIdentityText } from '../src/integration/build-identity.js';
@@ -166,7 +167,7 @@ function fixture({storage, search = ''} = {}) {
     // Real public kit style API and real picker storage rules; the switcher spy records world swaps only.
     themeList, setTheme, saveAthleteThemeId, isThemePickerTier, renderThemesV2: utilityIntentSpy('themes-v2'),
     switcher: { async show(id) { calls.push(['world', id]); context.currentThemeId = id; context.syncKitTheme(); } },
-    pickerStorage: () => null, readPlaylistThemeToggle: () => true,
+    ...activity, pickerStorage: () => null, readPlaylistThemeToggle: () => true,
     savePlaylistThemeToggle(...args) { calls.push(['theme-toggle', ...args]); },
     getGameSetupSnapshot: () => snapshot, setGameSetupSnapshot(value) { Object.assign(snapshot, value); calls.push(['setup', value]); },
     game: { setWebcamCalibrationCaptureEnabled(enabled) { calls.push(['webcam-capture',enabled]); }, videoElement() { return null; }, getHostedGameplayHudSnapshot() { return { score: 4321, positionSec: 12.34, durationSec: 90 }; },
@@ -220,6 +221,7 @@ function fixture({storage, search = ''} = {}) {
   context.priorDailies = priorDailies;
   vm.createContext(context);
   vm.runInContext(source.match(/^const MOUSE_MENU_KEY = .*;$/m)[0], context);
+  vm.runInContext(source.slice(source.indexOf('function dataAccountId()'), source.indexOf('function updateAccountDataView(')), context);
   vm.runInContext(resultsSource, context);
   vm.runInContext(`${thumbnailBinding}\n${block}\n${tierLabelSource}\n${privacyBindingsSource}\nthis.probe = {syncKitTheme, themesView, selectThemeRow, bindRound5, showRound5, selectPlaylist, playlistView, previewChoices, previewRecipe, selectMode, selectPreviewLane, selectPreviewKnees, selectPreviewModifier, syncDifficulty, refreshRound5, leaveRound5, mountFlatGameplay, flatGameView, showFlatGameplay, flatGameCommand, syncBetween, syncFlatGameplay, stopHostedForNavigation, skipPreparingSong, exitActiveWorkout, refreshSongPreparation};`, context);
   vm.runInContext('calibrationUi.requestKey = calibrationConfigurationKey();', context);
@@ -1000,6 +1002,40 @@ test('onboarding host view and actual Continue retain completed local geometry w
   assert.equal(c.round5Host.route, 'home'); assert.equal(c.calibrationUi.complete, true);
   assert.equal(pending.fresh, false); assert.equal(pending.tracking, false);
   assert.deepEqual(c.calibrationProfile.metrics(), saved); assert.equal(calls.some(call => call[0] === 'play'), false);
+});
+
+test('Workout calories include live completion once; only song end credits the same athlete', async () => {
+  const f = fixture(), c = f.context, run = runFixture(f, true);
+  const values = new Map();
+  c.pickerStorage = () => ({ getItem: key => values.get(key), setItem: (key, value) => values.set(key, value) });
+  c.auth.athlete = { athleteId: 'one', ageRequired: false, friends: { ageBand: 'adult' } };
+  c.auth.api = { friends: { async me() { return { ageBand: 'adult' }; } } };
+  c.game.sessionInputKind = 'xr';
+  run.calorieOwner = 'one';
+  run.queue.push({ id: 'second' });
+  run.songs.push({ index: 0, map: run.map, end: 'completed', caloriesEstimate: 2.45 });
+  run.position = 1; run.map = run.queue[1];
+  c.probe.mountFlatGameplay(run);
+  const completed = { session: { purpose: 'play', state: 'completed' }, scorePartitions: [{ hits: 30 }] };
+  for (let i = 0; i < 2; i++) {
+    c.probe.syncFlatGameplay(completed);
+    assert.equal(c.flatUi.view.caloriesEstimate, 5);
+    assert.equal(values.size, 0);
+  }
+  c.CustomEvent = CustomEvent; c.dispatchEvent = () => {}; c.game.setAthleteApi = () => {};
+  vm.runInContext(source.slice(source.indexOf('function songEnded(run,'), source.indexOf('// Flat and VR: hosted teardown')), c);
+  const summary = activity.songActivity(completed.session, 'xr', completed.scorePartitions[0]);
+  c.songEnded(run, 'completed', summary); c.songEnded(run, 'stopped', summary);
+  assert.equal(run.songs.length, 2);
+  assert.equal(activity.calorieTotal(c.pickerStorage(), 'one'), 2);
+  c.auth.athlete.athleteId = 'two';
+  c.songEnded({ ...run, songEnding: null, songs: [] }, 'stopped', summary);
+  assert.equal(activity.calorieTotal(c.pickerStorage(), 'one'), 2);
+  assert.equal(activity.calorieTotal(c.pickerStorage(), 'two'), undefined);
+  c.auth.athlete.athleteId = 'one'; c.state.mode = 'menu'; c.state.run = null;
+  vm.runInContext(source.slice(source.indexOf('async function showAccountPlace()'), source.indexOf('function saveAccountJson(')), c);
+  await c.showAccountPlace();
+  assert.equal(f.calls.findLast(v => v[0] === 'account-v2-update')[1].progress.totalCalories, 2);
 });
 
 test('Workout totals survive preparation failure, retry, countdown and native completion dwell', () => {

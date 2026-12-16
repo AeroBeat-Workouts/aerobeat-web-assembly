@@ -286,6 +286,8 @@ test("actual next preparation progresses DURING N even when idle scheduler withh
   assert.equal(consumes, 1);
 });
 
+import * as activity from '../src/activity-calories.js';
+
 // Join the ACTUAL producer and hosted-start methods to the ACTUAL update callback.
 // Do not fabricate fields on run: doing so hid the nonexistent advance flag regression.
 function producedHostRun({ xr = false, hostedAdvance = true, active = true, purpose = 'play', single = false, unavailable = [],
@@ -315,10 +317,11 @@ function producedHostRun({ xr = false, hostedAdvance = true, active = true, purp
     cancelBodyCalibration: async () => calibrationGate, setAuthoredTransitionSelection: async value => { authored.push(value); return value; },
     endHostedPlay: async reason => { endCalls.push(reason); await cleanup.promise; },
     addEventListener: (name, callback) => { listeners[name] = callback; } };
-  const api = vm.runInNewContext(`let starting = false; ${closeCalibration}; ${source}; ${recovery}; ${sync}; ${ending}; ${back}; ${endHandler};
+  const identity = app.slice(app.indexOf('function dataAccountId()'), app.indexOf('function updateAccountDataView('));
+  const api = vm.runInNewContext(`let starting = false; ${identity}; ${closeCalibration}; ${source}; ${recovery}; ${sync}; ${ending}; ${back}; ${endHandler};
     ({startRun, playDownloaded, playSong, retrySongPreparation, skipPreparingSong, stopHostedForNavigation, exitActiveWorkout, endWorkout, backToMenu, refreshSongPreparation, flatGameView, syncBetween, syncFlatGameplay});`, {
     setTimeout, clearTimeout, createRunRecipe, selectedApiRecipe, applyRunAuthoredSelection, createSongPreparation, preparationFailureDetails, DOMException,
-    auth: { athlete: null }, vertical: { difficulty: 'auto' }, isThemePickerTier: () => false, readPlaylistThemeToggle: () => true, pickerStorage: () => null,
+    ...activity, auth: { athlete: null }, vertical: { difficulty: 'auto' }, isThemePickerTier: () => false, readPlaylistThemeToggle: () => true, pickerStorage: () => null,
     calibrationUi: { busy: false, complete: true }, calibrationProfile: { inputMode: () => xr ? 'vr' : 'webcam' },
     state, game, Date, content: { playlistOfTheDay: playlist, sources: { playlistOfTheDay: 'api-daily' } }, menu,
     previewChoices: () => choices, gameplayMode: () => 'flow', getGameSetupSnapshot: () => ({ kneeStrikesEnabled: choices.knees }), setGameSetupSnapshot: setup => setups.push(setup),

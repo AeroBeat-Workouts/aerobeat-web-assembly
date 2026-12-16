@@ -32,6 +32,7 @@ import { createTestPresentationConfig, defaultGameplayCameraPose, defaultTestPre
 import { aeroUiIntentEventName, defineAeroUiElements, snapVisualTestVolume } from "@aerobeat/web-ui";
 import { createLiveCameraSourceDescriptor } from "@aerobeat/web-video";
 import { appMetadata } from "./release-metadata.js";
+import { songActivity } from "./activity-calories.js";
 import { abCaptureFilename, abCaptureReadiness, buildAbJudgementCapture } from "./ab-judgement-capture.js";
 import { createPlayMovementRecorder } from "./play-movement-recording.js";
 import { parsePlayMovementFile } from "./play-movement-replay.js";
@@ -4121,7 +4122,7 @@ export class AeroGame extends HTMLElement {
           this.sessionStartRequested = false; this.activeSessionAction = "";
         }
         this.finishAdaptiveSong(reason === "completed" ? "completed" : "stopped");
-        const summary = graph ? (() => { const g = graph.gameplay.getSnapshot(), p = Array.isArray(g.scorePartitions) ? g.scorePartitions[0] : null; return { score: Number(p?.score ?? 0), maxCombo: Number(p?.maxCombo ?? 0), hits: Number(p?.hits ?? 0), misses: Number(p?.misses ?? 0), state: g.session.state, timelinePositionMs: g.session.timelinePositionMs, athlete: this.lastAthleteResult }; })() : null;
+        const summary = graph ? (() => { const g = graph.gameplay.getSnapshot(), p = Array.isArray(g.scorePartitions) ? g.scorePartitions[0] : null; return { score: Number(p?.score ?? 0), maxCombo: Number(p?.maxCombo ?? 0), hits: Number(p?.hits ?? 0), misses: Number(p?.misses ?? 0), state: g.session.state, timelinePositionMs: g.session.timelinePositionMs, athlete: this.lastAthleteResult, ...songActivity(g.session, this.sessionInputKind, p) }; })() : null;
         this.hostedPlayEndReason = reason;
         const flat = Boolean(this.hostedFlat);
         let stopFailure = null;

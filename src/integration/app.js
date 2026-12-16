@@ -39,6 +39,7 @@ import { HELP_COPYRIGHT_PATH } from "./dmca-ui.js";
 import { browserRegion } from "@aerobeat/web-api";
 import { runDeviceSignIn } from "./device-sign-in.js";
 import { renderPlayingV2, renderPausedV2, renderBetweenV2, renderResultsV2 } from "./gameplay-v2.js";
+import { songActivity, calorieTotal, addCalories, clearCalories } from "../activity-calories.js";
 import { renderDeviceSignIn } from "./round5-account-extra.js";
 import { DEFAULT_THEME_ID, isThemePickerTier, readAthleteThemeId, readPlaylistThemeToggle, resolveTheme, saveAthleteThemeId, savePlaylistThemeToggle, settingsPlaceSpec } from "./theme-picker.js";
 import themeCatalogJson from "./theme-catalog.json";
@@ -507,8 +508,10 @@ async function exitActiveWorkout() {
   const run = state.run;
   if (!gameRunActive() || run.exiting) return;
   const preparing = Boolean(run.preparation);
-  const scores = game.graph?.gameplay.getSnapshot().scorePartitions;
-  const partition = Array.isArray(scores) ? scores.at(-1) : null;
+  const snapshot = game.graph?.gameplay.getSnapshot();
+  const scores = snapshot?.scorePartitions;
+  const raw = Array.isArray(scores) ? scores.at(-1) : null;
+  const partition = raw && { ...raw, ...songActivity(snapshot.session, game.sessionInputKind, raw) };
   if (!await stopHostedForNavigation(run)) return;
   if (preparing) backToMenu();
   else songEnded(run, "stopped", partition ?? {});
@@ -528,12 +531,15 @@ function showFlatGameplay(phase, view = flatUi.view) {
     // without counting loading time, skipped songs or the incoming countdown.
     const results = run.songs.filter(song => song.end === "completed");
     if (finishedCurrent && flatUi.session.session.state === "completed" && !results.some(song => song.index === run.position)) {
-      results.push({ timelinePositionMs: flatUi.session.session.timelinePositionMs, hits: flatUi.session.scorePartitions?.[0]?.hits });
+      const partition = flatUi.session.scorePartitions?.[0];
+      results.push({ timelinePositionMs: flatUi.session.session.timelinePositionMs, hits: partition?.hits,
+        ...songActivity(flatUi.session.session, game.sessionInputKind, partition) });
     }
     const total = key => results.length && results.every(song => Number.isFinite(song[key]) && song[key] >= 0)
       ? results.reduce((sum, song) => sum + song[key], 0) : undefined;
-    const elapsedMs = total("timelinePositionMs");
+    const elapsedMs = total("timelinePositionMs"), calories = total("caloriesEstimate");
     view = { ...view, minutesSoFar: elapsedMs === undefined ? undefined : Math.round(elapsedMs / 6000) / 10,
+      caloriesEstimate: calories === undefined ? undefined : Math.round(calories),
       hitsSoFar: total("hits"), outgoingSummary: outgoing, score: outgoing?.score ?? (finishedCurrent ? view.score : undefined),
       lastSong: finishedCurrent ? view.playlist.songs[run.position] : outgoing ? view.playlist.songs[priorIndex] : undefined,
       completionText: outgoing?.end === "completed" || (finishedCurrent && flatUi.session.session.state === "completed") ? view.completionText : "" };
@@ -1822,7 +1828,7 @@ async function startRun(purpose, playlist, map, xr, queue = [map]) {
       matchingPreviewPreparation(preview, playlist, map, workoutPreparationSnapshot(playlist));
     if (!reusable) nextSong.clear();
     vertical.previewPreparation = null;
-    state.run = Object.assign(reusable ? preview : {}, { purpose, map, playlist, xr,
+    state.run = Object.assign(reusable ? preview : {}, { purpose, calorieOwner: dataAccountId(), map, playlist, xr,
       recipe: reusable && JSON.stringify(preview.recipe) === JSON.stringify(recipe) ? preview.recipe : recipe, settings: reusable ? preview.settings : settings,
       queue: songs, position: Math.max(0, songs.indexOf(map)), songs: [] });
     if (purpose === "play" && songs.length === playlist.maps.length) apiContent.playlistStarted(playlist);
@@ -1969,7 +1975,7 @@ async function playDownloaded(data, xr, purpose = "play") {
     state.lastResult = null;
     nextSong.clear();
     const map = { id: "", name: data.title, songName: data.title, artist: "", mapper: "", cover: null, library: data };
-    state.run = { purpose, map, playlist: { id: "library", name: "Library", owner: "", source: "library", cover: null, maps: [map] }, xr, recipe, settings, queue: [map], position: 0, songs: [] };
+    state.run = { purpose, calorieOwner: dataAccountId(), map, playlist: { id: "library", name: "Library", owner: "", source: "library", cover: null, maps: [map] }, xr, recipe, settings, queue: [map], position: 0, songs: [] };
     await playSong(state.run);
   } finally { starting = false; }
 }
@@ -2000,6 +2006,10 @@ function songEnded(run, end, s) {
   if (run.songEnding === run.position) return;    // completed and stopped can both arrive
   run.songEnding = run.position;
   const result = { index: run.position, map: run.map, end, timelinePositionMs: s.timelinePositionMs, score: s.score ?? 0, hits: s.hits ?? 0, misses: s.misses ?? 0, maxCombo: s.maxCombo ?? 0 };
+  if (run.purpose === "play" && Number.isFinite(s.caloriesEstimate) && s.caloriesEstimate >= 0) {
+    result.caloriesEstimate = s.caloriesEstimate;
+    if (run.calorieOwner && run.calorieOwner === dataAccountId()) addCalories(pickerStorage(), run.calorieOwner, s.caloriesEstimate);
+  }
   run.songs.push(result);
   // song_play is posted by the game (setAthleteApi); the host only posts it for an older game.
   if (run.purpose === "play" && typeof game.setAthleteApi !== "function") apiContent.songEnded({ playlist: run.playlist, map: run.map, end, score: result.score, maxCombo: result.maxCombo, startedAt: run.startedAt ?? null, xr: run.xr });
@@ -2289,7 +2299,7 @@ async function showAccountPlace() {
   const profile = await auth.api.friends.me().catch(() => null);
   if (auth.athlete !== athlete || vertical.route !== "account" || !round5Host?.active) return;
   const adult = profile?.ageBand === "adult";
-  vertical.account = { signedIn: true, handle: profile?.handle, tierLabel: tierLabel(state.athleteTier), friendCode: profile?.code,
+  vertical.account = { signedIn: true, progress: { totalCalories: calorieTotal(pickerStorage(), dataAccountId()) }, handle: profile?.handle, tierLabel: tierLabel(state.athleteTier), friendCode: profile?.code,
     rows: [{ id: "birthday", label: "Edit birthday", sub: "Age band and optional month/day" },
       ...(adult ? [{ id: "sms", label: "SMS text alerts", sub: "Optional friend alerts" }] : []),
       ...(dataAccountId() ? [{ id: "download-data", label: "Download my data", sub: "JSON and private file links" },
@@ -2381,6 +2391,7 @@ async function deleteAccountData() {
     // Both accepted results invalidate account use. 202 is not final identity closure.
     try { globalThis.sessionStorage?.setItem(ACCOUNT_DELETION_NOTICE_KEY, pending ? "pending" : "deleted"); } catch { /* best effort notice across hosted logout */ }
     calibrationUi.explicitSignIn = false; // Browser-local body metrics are not account data.
+    clearCalories(pickerStorage(), id);
     vertical.account = null; vertical.deletionAthleteId = null;
     say(pending ? "Account deletion accepted; final identity closure is pending. Signing out…" : "Account deleted. Signing out…", 15000);
     await auth.signOut().catch(() => say("Account deletion was accepted. Browser sign-out could not finish; reload to continue as a guest.", 15000));
