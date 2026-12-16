@@ -16,6 +16,7 @@
 
 import { assertMenuTheme, menuDesignFrame, menuPlacementProblems } from "@aerobeat/web-contracts/menu-theme-contracts";
 import { createHands, WRIST_DIAMETER } from "./hands.js";
+import { createXrBeam } from "./xr-beam.js";
 import { createXr } from "./xr.js";
 import { prewarmMenuXrParticipants } from "./xr-prewarm.js";
 import { createVerbs } from "./verbs.js";
@@ -636,8 +637,15 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
   /** @type {{entity: import("playcanvas").Entity, rim: number}[]} */
   let marks = [];
 
+  /** @type {ReturnType<typeof createXrBeam>[]} */
+  const beams = [];
+  let beamCount = 0;
   app.on("update", () => {
     if (destroyed) return;
+    beamCount = 0;
+    if (loadingTheme || changingTheme || ctx.readyAt < 0) {
+      for (const beam of beams) beam.entity.enabled = false;
+    }
     const now = performance.now() / 1000;
     const elapsed = now - last; last = now;
     const dt = Math.min(0.1, elapsed); // Keep physics and smoothing bounded, not animation deadlines.
@@ -763,7 +771,11 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
    * @param {number} dt
    */
   function placeWrists(dt) {
-    if (!selectorsVisible || screen.id === "hidden") { for (const mk of marks) mk.entity.enabled = false; return; }
+    if (!selectorsVisible || screen.id === "hidden") {
+      for (const mk of marks) mk.entity.enabled = false;
+      for (const beam of beams) beam.entity.enabled = false;
+      return;
+    }
     // Public kits own dynamic panel layers, which may follow standard UI.
     // Reuse the actual camera-visible target painter domain, including after a
     // kit replacement. Layer IDs and target draw orders are not fixed constants.
@@ -774,6 +786,12 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     const cursorOrder = Math.max(1000, ...targetRenders.filter(render => render.layers.includes(cursorLayer))
       .flatMap(render => render.meshInstances.map(mi => mi.drawOrder + 1)));
     const painter = `${cursorLayer}:${cursorOrder}`;
+    for (let i = beamCount; i < beams.length; i++) beams[i].entity.enabled = false;
+    for (let i = 0; i < beamCount; i++) {
+      const render = beams[i].entity.render;
+      if (render.layers[0] !== cursorLayer) render.layers = [cursorLayer];
+      render.meshInstances[0].drawOrder = cursorOrder;
+    }
     for (const mk of marks) if (wristLayers.get(mk) !== painter) {
       for (const render of mk.entity.findComponents("render")) {
         render.layers = [cursorLayer];
@@ -860,6 +878,11 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
   }
   xr = createXr({
     pc, app, cam, rig, hands, rayToDesign, equipmentRayOrigin, onEntry: onXrEntry,
+    drawRay(origin, point, color) {
+      if (!selectorsVisible) return;
+      const beam = beams[beamCount++] ??= createXrBeam(pc, app);
+      beam.show(ctx.headPosition, origin, point, color);
+    },
     prepare: () => prewarmMenuXrParticipants({ pc, app, camera, roots: [exitVr, ...marks.map((mk) => mk.entity)] }),
     onStart: (/** @type {string} */ space) => {
       // local-floor: the reference space origin is the real floor under the head, so the rig stands
@@ -1356,6 +1379,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
       if (destroyed) return;
       destroyed = true;
       xr?.destroy();
+      for (const beam of beams) beam.destroy();
       for (const fn of onDestroy.splice(0)) fn();
       removeEventListener("resize", fitView);
       removeEventListener("orientationchange", onOrientation);

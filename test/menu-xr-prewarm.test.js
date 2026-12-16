@@ -5,7 +5,31 @@ import assert from "node:assert/strict";
 import * as pc from "playcanvas";
 import { prewarmMenuXrParticipants } from "../src/menu/xr-prewarm.js";
 
+import { createXrBeam } from '../src/menu/xr-beam.js';
+
 let fixtureId = 0;
+
+test('XR control beam keeps visible angular width from equipment tip to distant HUD', () => {
+  const f = fixture();
+  const beam = createXrBeam(pc, f.app);
+  try {
+    const eye = new pc.Vec3(0, 1.6, 0), tip = new pc.Vec3(-0.2, 1.97, -0.75);
+    const hit = new pc.Vec3(-8, 3, -20);
+    assert.equal(beam.entity.enabled, false);
+    beam.show(eye, tip, hit, new pc.Color(1, 1, 1, 0.75));
+    const mi = beam.entity.render.meshInstances[0];
+    assert.equal(beam.entity.enabled, true);
+    assert.equal(mi.material.opacity, 0.75);
+    assert.equal(mi.material.depthTest, false);
+    const positions = [];
+    assert.equal(mi.mesh.getPositions(positions), 4);
+    for (const [i, point] of [[0, tip], [6, hit]]) {
+      const a = new pc.Vec3(positions.slice(i, i+3)), b = new pc.Vec3(positions.slice(i+3, i+6));
+      assert.ok(Math.abs(a.distance(b) / point.distance(eye) - 0.005) < 1e-6);
+      assert.ok(a.lerp(a, b, 0.5).distance(point) < 1e-5);
+    }
+  } finally { beam.destroy(); f.cleanup(); }
+});
 function fixture() {
   const canvas = { id: `xr-prewarm-${++fixtureId}`, width: 640, height: 480, style: {} };
   const device = new pc.NullGraphicsDevice(canvas), app = new pc.AppBase(canvas);

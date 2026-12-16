@@ -146,13 +146,13 @@ function fixture(t, withDraw = false, equipmentRayOrigin = undefined) {
   let visible = true, pose = true, empty = false, poseX = 0;
   // Even an empty menu region has a nearer design-plane projection.
   const lines = [];
-  app.drawLine = (start, end) => lines.push([start.x, end.x]);
+  const drawRay = (start, end) => lines.push([start.x, end.x]);
   const rayToDesign = o => {
     const miss = empty || (equipmentRayOrigin && o.x !== 1);
     return visible ? { x: miss ? 400 : 100, y: miss ? 300 : 100, overControl: !miss,
       point: new pc.Vec3(o.x, 0, -1), depth: 1 } : null;
   };
-  const api = createXr({ pc, app, hands, rayToDesign, equipmentRayOrigin,
+  const api = createXr({ pc, app, hands, rayToDesign, drawRay, equipmentRayOrigin,
     cam: { camera: {}, getPosition: () => new pc.Vec3() },
     rig: { getWorldTransform: () => new pc.Mat4() }, onStart() {}, onEnd() {} });
   const screen = { id: 'home' };
