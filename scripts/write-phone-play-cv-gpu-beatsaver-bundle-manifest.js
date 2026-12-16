@@ -89,7 +89,7 @@ async function run() {
     const installed = realpathSync(path.join(root, "node_modules", name));
     if (installed !== expected || expected === root || JSON.parse(readFileSync(path.join(expected, "package.json"), "utf8")).name !== name) fail(`linked package mismatch: ${name}`);
     // The installed archive has no .git; record its pinned supplier checkout as Vite does.
-    return [name, realpathSync(path.resolve(root, "..", directory))];
+    return [name, realpathSync(path.resolve(root, "..", directory)), expected];
   })];
   const sources = snapshot(packages);
   const source = sourceManifest(pkg.version, sources);
@@ -132,7 +132,7 @@ async function run() {
   };
   if (JSON.stringify(snapshot(packages)) !== JSON.stringify(sources)) fail("source changed during hashing");
   for (const [name, spec] of linked) {
-    const expected = packages.find(([packageName]) => packageName === name)?.[1];
+    const expected = packages.find(([packageName]) => packageName === name)?.[2];
     if (realpathSync(path.resolve(root, spec.slice(5))) !== expected || realpathSync(path.join(root, "node_modules", name)) !== expected) fail(`linked path changed during hashing: ${name}`);
   }
   if (JSON.stringify(JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"))) !== JSON.stringify(pkg)) fail("assembly package changed during hashing");
