@@ -469,15 +469,16 @@ function previewChoices(page, hand = 'right') {
     }
     assert.equal((await choice(id))?.[field], value, `Native Preview ${id}`);
   };
+  const difficulty = () => page.evaluate(() => window.__integration.round5.difficulty);
   const setDifficultyAuto = async () => {
     for (let i = 0; i < 6; i++) {
-      if ((await read()).settings?.difficulty === 'auto') return;
+      if (await difficulty() === 'auto') return;
       await press('difficulty', true);
       await page.waitForTimeout(650);
     }
-    assert.equal((await read()).settings?.difficulty, 'auto', 'Native Preview difficulty Auto');
+    assert.equal(await difficulty(), 'auto', 'Native Preview difficulty Auto');
   };
-  return { read, choice, set, setDifficultyAuto };
+  return { read, choice, set, difficulty, setDifficultyAuto };
 }
 
 async function configurePreview(page, row, settings) {
@@ -821,19 +822,21 @@ async function runCase(input, mode, hand, iwer) {
     const settings = { seated: true, oneHanded: hand, speed: guest || nativeProBoxing ? 1 : hand === 'left' ? .75 : 1.25, mirror: false };
     if (nativeProBoxing) {
       const choices = previewChoices(page);
-      row.nativeProPreview = { before: await choices.read() };
-      const lane = row.nativeProPreview.before.modifiers.find(choice => choice.kind === 'lane-changes');
-      check(row, 'native Preview exposes Lane Changes selection and difficulty', Boolean(lane?.id)
-        && Object.hasOwn(lane, 'selection') && row.nativeProPreview.before.settings?.difficulty !== undefined, row.nativeProPreview.before);
-      await choices.set(lane.id, 'selection', null, 4);
+      row.nativeProPreview = { before: await choices.read(), difficultyBefore: await choices.difficulty() };
+      const lane = row.nativeProPreview.before.modifiers.find(choice => choice.id === 'lanes');
+      check(row, 'native Preview exposes Lane Changes and difficulty', lane?.kind === 'lane-changes'
+        && ['off', '90', '360'].includes(lane.lane)
+        && ['auto', 1, 2, 3, 4, 5].includes(row.nativeProPreview.difficultyBefore), row.nativeProPreview);
+      await choices.set('lanes', 'lane', 'off');
       await choices.setDifficultyAuto();
       await choices.set('seated', 'selected', true);
       await choices.set('oneHanded', 'hand', hand);
       await choices.set('speed', 'rate', settings.speed);
       row.nativeProPreview.after = await choices.read();
+      row.nativeProPreview.difficultyAfter = await choices.difficulty();
       check(row, 'native Daily stages Lane Changes Off and difficulty Auto',
-        row.nativeProPreview.after.modifiers.find(choice => choice.id === lane.id)?.selection === null
-          && row.nativeProPreview.after.settings.difficulty === 'auto', row.nativeProPreview.after);
+        row.nativeProPreview.after.modifiers.find(choice => choice.id === 'lanes')?.lane === 'off'
+          && row.nativeProPreview.difficultyAfter === 'auto', row.nativeProPreview);
     } else await configurePreview(page, row, settings);
     if (ghostNotes) {
       const choices = previewChoices(page);
