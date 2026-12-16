@@ -12,20 +12,25 @@ const sha256 = bytes => createHash("sha256").update(bytes).digest("hex");
 const git = (cwd, ...args) => execFileSync("git", ["-C", cwd, ...args], { encoding: "utf8" }).trim();
 const pkg = JSON.parse(readFileSync(new URL("package.json", root), "utf8"));
 if (pkg.name !== "@aerobeat/web-assembly") throw new Error("Play CV assembly package mismatch");
-const linked = gameLinkedDependencies(pkg.dependencies);
+// Registry codecs are not linked suppliers. Keep rejecting unknown dependencies.
+const linked = gameLinkedDependencies(pkg.dependencies).filter(([name, spec]) =>
+  spec.startsWith("file:") || !["@wasm-audio-decoders/ogg-vorbis", "wasm-media-encoders"].includes(name));
 if (linked.length !== 14) throw new Error("Play CV requires exactly fourteen linked repositories");
 const packages = linked.map(([name, spec]) => {
   const siblingName = `aerobeat-${name.slice("@aerobeat/".length)}`;
-  if (!name.startsWith("@aerobeat/web-") || spec !== `file:../${siblingName}`) throw new Error(`Play CV linked specification drifted: ${name}`);
-  const expected = realpathSync(fileURLToPath(new URL(`../${siblingName}/`, root)));
+  if (!name.startsWith("@aerobeat/web-") || spec !== `file:.tmp/theme-snapshots/${siblingName}`) throw new Error(`Play CV linked specification drifted: ${name}`);
+  const expected = realpathSync(fileURLToPath(new URL(`.tmp/theme-snapshots/${siblingName}/`, root)));
   const linkedPath = realpathSync(fileURLToPath(new URL(`${spec.slice(5)}/`, root)));
   const installed = realpathSync(fileURLToPath(new URL(`node_modules/${name}/`, root)));
   if (linkedPath !== expected || installed !== expected || expected === rootPath) throw new Error(`Play CV linked realpath mismatch: ${name}`);
-  const owned = JSON.parse(readFileSync(new URL(`../${siblingName}/package.json`, root), "utf8"));
+  const owned = JSON.parse(readFileSync(new URL(`.tmp/theme-snapshots/${siblingName}/package.json`, root), "utf8"));
   if (owned.name !== name) throw new Error(`Play CV package ownership mismatch: ${name}`);
   return { name, path: expected, exports: owned.exports ?? {} };
 });
-const sourceRoots = [{ name: pkg.name, path: rootPath }, ...packages];
+// Snapshots contain no Git metadata. Read provenance from the pinned supplier checkouts.
+const sourceRoots = [{ name: pkg.name, path: rootPath }, ...packages.map(({ name }) => ({
+  name, path: realpathSync(fileURLToPath(new URL(`../${name.replace("@aerobeat/", "aerobeat-")}/`, root)))
+}))];
 function sourceManifest() {
   return {
     schema: "aerobeat/private_phone_play_cv_gpu_beatsaver_source_manifest", version: 1, packageVersion: pkg.version,
@@ -47,7 +52,7 @@ const aliases = packages.flatMap(({ name, path, exports: exported }) => {
     { find: new RegExp(`^${escaped}$`, "u"), replacement: `${path}/src/index.js` }
   ];
 });
-const gameplayRoot = new URL("../aerobeat-web-renderer/assets/gameplay/0.0.12/", root);
+const gameplayRoot = new URL(".tmp/theme-snapshots/aerobeat-web-renderer/assets/gameplay/0.0.12/", root);
 const inventoryBytes = readFileSync(new URL("inventory.v1.json", gameplayRoot));
 const proofBytes = readFileSync(new URL("proof.v1.json", gameplayRoot));
 if (sha256(inventoryBytes) !== "a7a4902e7aa0bf92da8179dd4149e4e241e04ac64d0b9887d66151dacbf30231" ||
@@ -62,7 +67,7 @@ function checked(url, bytes, digest) {
 const favicon = readFileSync(new URL("assets/favicon/favicon.ico", root));
 if (sha256(favicon) !== "5e8ac126cbef7a8a82b00b86c91ea656b61ea34d2afb1bd445c3edfe594ddc65") throw new Error("Play CV favicon drifted");
 const model = new URL("../aerobeat-vendor-mediapipe-python/models/pose_landmarker_lite.task", root);
-const mediaRoot = new URL("../aerobeat-web-vendor-mediapipe/node_modules/@mediapipe/tasks-vision/", root);
+const mediaRoot = new URL("node_modules/@mediapipe/tasks-vision/", root);
 const mediaFiles = [
   ["assets/mediapipe/pose_landmarker_lite.task", model],
   ["assets/mediapipe/vision_bundle.js", new URL("vision_bundle.js", mediaRoot)],
