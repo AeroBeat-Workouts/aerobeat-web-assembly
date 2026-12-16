@@ -894,18 +894,17 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
   xr.onPress((o, d, source) => {
     if (destroyed || changingTheme || !xr.active || screen.id === "hidden") return;
     const t = verbs.nearestOnRay(o, d);
-    const target = rayToDesign(o, d);
-    const p = rayPointer(o, d);
+    const target = rayToDesign(xr.menuOrigin(source, o), d);
     // An empty fallback design plane is not UI. Test the current ray's actual menu band,
     // not a previous frame's hover, before consuming a finite draw hit or open sky.
-    if (target && p.inBand && (t === null || target.point.distance(o) <= t)) {
+    if (target && inBand(target.x, target.y) && (t === null || target.point.distance(o) <= t)) {
       // This is the actual native selectstart, not a synthesized pointer click.
       hands.setRay({ x: target.x, y: target.y, pressed: true }, true);
       return;
     }
     if (t === null) return;
     if (verbs.popAlong(o, d)) return;
-    verbs.press(source, { ...p, onTarget: false }, { launch: true });
+    verbs.press(source, { ...rayPointer(o, d), onTarget: false }, { launch: true });
     if (verbs.pressed(source)) vrPresses.set(source, { source, squeeze: false });
   });
   // A squeeze (grip) grabs the nearest spinnable along the ray, unless a hovered menu target is nearer.

@@ -105,7 +105,25 @@ for (const [reason, interrupt] of Object.entries({
   assert.deepEqual(f.selected, []);
 });
 
-function fixture(t, withDraw = false) {
+test('equipment origin determines hover, line and trigger hit without moving the world ray', t => {
+  let tip = 1;
+  const f = fixture(t, false, () => ({ x: tip, y: 0, z: 0 }));
+  f.frame();
+  assert.equal(f.states.at(-1).hover, 'current-target');
+  assert.deepEqual(f.lines, [[1, 1]]);
+  assert.equal(f.api.ray(f.source).o.x, 0);
+  f.press();
+  assert.deepEqual(f.selected, ['ray']);
+  f.release(); f.frame();
+  tip = 0;
+  f.frame();
+  assert.equal(f.states.at(-1).hover, undefined);
+  assert.equal(f.lines.length, 2);
+  f.press();
+  assert.deepEqual(f.selected, ['ray']);
+});
+
+function fixture(t, withDraw = false, equipmentRayOrigin = undefined) {
   const canvas = Object.assign(new EventTarget(), { width: 640, height: 480,
     getBoundingClientRect: () => ({ left: 0, top: 0, width: 640, height: 480 }) });
   const device = new pc.NullGraphicsDevice(canvas);
@@ -127,9 +145,14 @@ function fixture(t, withDraw = false) {
   { onSelect: origin => selected.push(origin), onArm: progress => arms.push(progress) });
   let visible = true, pose = true, empty = false, poseX = 0;
   // Even an empty menu region has a nearer design-plane projection.
-  const rayToDesign = () => visible ? { x: empty ? 400 : 100, y: empty ? 300 : 100,
-    point: new pc.Vec3(0, 0, -1), depth: 1 } : null;
-  const api = createXr({ pc, app, hands, rayToDesign,
+  const lines = [];
+  app.drawLine = (start, end) => lines.push([start.x, end.x]);
+  const rayToDesign = o => {
+    const miss = empty || (equipmentRayOrigin && o.x !== 1);
+    return visible ? { x: miss ? 400 : 100, y: miss ? 300 : 100, overControl: !miss,
+      point: new pc.Vec3(o.x, 0, -1), depth: 1 } : null;
+  };
+  const api = createXr({ pc, app, hands, rayToDesign, equipmentRayOrigin,
     cam: { camera: {}, getPosition: () => new pc.Vec3() },
     rig: { getWorldTransform: () => new pc.Mat4() }, onStart() {}, onEnd() {} });
   const screen = { id: 'home' };
@@ -148,8 +171,8 @@ function fixture(t, withDraw = false) {
   const pointerStart = runtime.indexOf('  function rayPointer(');
   const rayPointer = new Function('hands', 'rayToDesign', 'inBand', `${runtime.slice(pointerStart, start)}\nreturn rayPointer;`)(hands, rayToDesign, inBand);
   new Function('xr', 'hands', 'rayToDesign', 'verbs', 'screen', 'destroyed', 'changingTheme',
-    'vrPresses', 'rayPointer', runtime.slice(start, end))(
-    api, hands, rayToDesign, verbs, screen, false, false, vrPresses, rayPointer);
+    'vrPresses', 'rayPointer', 'inBand', runtime.slice(start, end))(
+    api, hands, rayToDesign, verbs, screen, false, false, vrPresses, rayPointer, inBand);
   const heldStart = runtime.indexOf('  function updateVrStrokes() {');
   const heldEnd = runtime.indexOf('\n\n  // ---', heldStart);
   const moveHeld = new Function('xr', 'verbs', 'vrPresses', 'rayPointer', `${runtime.slice(heldStart, heldEnd)}\nreturn updateVrStrokes;`)(api, verbs, vrPresses, rayPointer);
@@ -165,7 +188,7 @@ function fixture(t, withDraw = false) {
   const cancelGrip = (src = source) => { src.squeezing = false; input.fire('squeezeend', src); };
   const drop = (src = source) => { input.fire('squeeze', src); cancelGrip(src); };
   t.after(() => { verbs.destroy(); api.destroy(); hands.destroy(); device.destroy(); });
-  return { api, xr, input, source, target, selected, arms, states, screen, frame, press, release,
+  return { api, xr, input, source, target, selected, arms, states, screen, frame, press, release, lines,
     grip, drop, cancelGrip, events, verbs, setEmpty(value) { empty = value; }, translate(x) { poseX = x; },
     setVisible(value) { visible = value; }, setPose(value) { pose = value; } };
 }

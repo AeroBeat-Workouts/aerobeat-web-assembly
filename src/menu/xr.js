@@ -253,7 +253,12 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, equipmentRayOr
     xr.input.on("remove", onRemove);
   }
 
+  // Project and draw from the same tip. Keep native poses intact for world verbs and grip.
   const equipment = new pc.Vec3();
+  function menuOrigin(source, nativeOrigin) {
+    const tip = equipmentRayOrigin?.(source.handedness);
+    return tip ? equipment.set(tip.x, tip.y, tip.z) : nativeOrigin;
+  }
   const ON = new pc.Color(1, 1, 1), OFF = new pc.Color(0.75, 0.82, 0.88);
 
   let getScrollRegions = null;
@@ -290,18 +295,18 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, equipmentRayOr
       if (s.squeezing) moveDrag(s, ray);
       else cancelDrag(s);
       const { o, d } = ray;
+      if (s === src) scrollStick(s, o, d, dt);
+      const origin = menuOrigin(s, o);
+      const aim = rayToDesign(origin, d);
       if (s === src) {
-        scrollStick(s, o, d, dt);
-        hit = rayToDesign(o, d);
+        hit = aim;
         hands.setRay(hit ? { x: hit.x, y: hit.y, pressed: s.selecting } : { x: -1e5, y: -1e5, pressed: s.selecting });
       }
       // Keep both visuals independent of the primary pointer's input ownership.
-      const aim = s === src ? hit : rayToDesign(o, d);
       if (!aim?.overControl) { ray.alpha = 0; continue; }
-      const origin = equipmentRayOrigin?.(s.handedness);
       const color = s === src ? ON : OFF;
       color.a = ray.alpha = Math.min(1, ray.alpha + dt / 0.12);
-      app.drawLine(origin ? equipment.set(origin.x, origin.y, origin.z) : o, aim.point, color, false);
+      app.drawLine(origin, aim.point, color, false);
     }
     // Stay in empty native-ray input while presenting; source loss must not
     // fall back to a resting desktop pointer or camera wrists.
@@ -309,6 +314,7 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, equipmentRayOr
   }
 
   return {
+    menuOrigin,
     /** Whether WebXR is present at all (secure context and a WebXR browser). */
     get supported() { return supported; },
     /** Legacy VR availability; AR support is independent. */
