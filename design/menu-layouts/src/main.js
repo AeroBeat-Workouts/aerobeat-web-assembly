@@ -474,7 +474,7 @@ function markReturningPlayer() {
 // Replays the first run from the Webcam/VR choice as a new guest. The preshell is camera + calibration
 // only (Derrick Dec 7 12:22): camera → calibration → Home. It also forgets the saved calibration.
 registerDemoStates('*', () => [
-  ['played', 'Played previously — last and best scores', 'daily'],
+  ['played', 'Played previously — last and best scores', 'sample-morning-mix'],
   ['unplayed', 'Not played yet', 'recommended'],
 ].map(([name, label, id]) => ({ name: `preview-progress-${name}`, group: 'Workout history', label,
   onSelect: () => {
