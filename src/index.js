@@ -4650,7 +4650,8 @@ export class AeroGame extends HTMLElement {
   syncAthleteDevOverlay(graph, frameNow) {
     const session = graph.gameplay.getSnapshot().session;
     const show = this.devModeEnabled && this.sessionStartRequested && session?.purpose === "play" && !["idle", "stopped", "completed"].includes(session.state);
-    if (!show) { this.hideAthleteDevOverlay(); return; }
+    const xrGameplay = this.xrPresentation && (session?.state === "countdown" || session?.state === "playing");
+    if (!show || xrGameplay) { this.hideAthleteDevOverlay(); return; }
     // In VR the DOM is invisible to the athlete (and drawn over the emulated eye view): the world-space panel shows it instead.
     if (this.athleteDevOverlay) this.athleteDevOverlay.hidden = Boolean(this.xrPresentation);
     if (frameNow - this.athleteDevOverlayAtMs < 250 && this.athleteDevOverlay) return;

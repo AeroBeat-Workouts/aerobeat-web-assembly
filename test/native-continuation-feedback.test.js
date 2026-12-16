@@ -17,6 +17,29 @@ const between = (start, end) => {
   assert.notEqual(stop, -1, end);
   return source.slice(index, stop);
 };
+test('VR countdown and gameplay clear the dev panel immediately without disabling flat diagnostics', () => {
+  const session = { purpose: 'play', state: 'calibrating' };
+  const panels = [];
+  const graph = { gameplay: { getSnapshot: () => ({ session }) }, renderer: { setXrDevPanel: panel => panels.push(panel) } };
+  const game = vm.runInNewContext(`new class { ${between('  syncAthleteDevOverlay(', '  get athleteScoreDebug()')} }`, {
+    athleteDevOverlayLines: () => ['DEV'],
+    document: { createElement: () => ({ dataset: {}, setAttribute() {}, remove() {} }) }
+  });
+  Object.assign(game, { graph, devModeEnabled: true, sessionStartRequested: true, xrPresentation: true });
+  game.syncAthleteDevOverlay(graph, 300);
+  assert.equal(panels[0].lines[0], 'DEV');
+  session.state = 'countdown';
+  game.syncAthleteDevOverlay(graph, 301);
+  assert.equal(panels[1], null);
+  session.state = 'playing';
+  game.syncAthleteDevOverlay(graph, 700);
+  assert.equal(panels.length, 2);
+  assert.equal(game.athleteDevOverlay, null);
+  game.xrPresentation = false;
+  game.syncAthleteDevOverlay(graph, 701);
+  assert.equal(game.athleteDevOverlay.hidden, false);
+});
+
 function fixture({ xr = true, prepared: hasPrepared = true } = {}) {
   const tasks = [], events = [], hud = [];
   let now = 100, freshnessCalls = 0, freshness = async () => true;
