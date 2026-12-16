@@ -15,7 +15,7 @@ import { homeV2Screens } from './screens-home-v2.js';
 import { weeklyGoalScreens } from './screens-weekly-goal.js';
 import { socialSettingsScreens } from './screens-settings-social.js';
 
-const allPlaylists = () => ({ ...PLAYLISTS, ...Object.fromEntries([...LIBRARY, ...MUSIC.playlists, ...MUSIC.shared].map((p) => [p.id, p])) });
+const allPlaylists = () => Object.fromEntries([...Object.values(PLAYLISTS), ...LIBRARY, ...MUSIC.playlists, ...MUSIC.shared].map(p => [p.id, p]));
 import { dailyById } from './daily.js';
 export const playlistById = (id) => dailyById(id) ?? allPlaylists()[id] ?? PLAYLISTS.daily;
 /** Compatibility hook for existing simulation callers; the shared Demo owns its presentation. */

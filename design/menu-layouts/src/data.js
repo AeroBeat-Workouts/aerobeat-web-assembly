@@ -53,7 +53,7 @@ function playlist(id, name, owner, n, k, extra = {}) {
 }
 
 export const PLAYLISTS = {
-  daily: playlist('daily', 'Morning Mix', 'AeroBeat', 20, 0, { daily: true, free: true, completed: true, theme: 'frutiger-aqua', themeName: 'Frutiger Aqua',
+  daily: playlist('sample-morning-mix', 'Morning Mix', 'AeroBeat', 20, 0, { daily: true, free: true, completed: true, theme: 'frutiger-aqua', themeName: 'Frutiger Aqua',
     description: 'Start with a bright, steady warm-up, then build into longer phrases and a livelier finish. Morning Mix brings short songs together for a complete session, with room to settle into the rhythm before the final sprint. Choose a comfortable difficulty and make this workout your own.',
     themeNote: 'Bright and steady: a warm-up that builds to a sprint.', community: '1,240 athletes · 52k punches this week',
     last: { score: 46800, accuracy: 91, when: 'today' }, best: { score: 48900, accuracy: 94, when: 'this week' } }),
