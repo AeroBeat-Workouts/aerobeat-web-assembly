@@ -527,15 +527,36 @@ const beatSaverNetwork = [];
 // Passive CDP ExtraInfo retains HTTP status even when CORS hides Playwright's response event.
 async function observeBeatSaverNetwork(context, page, journey, rows) {
   const cdp = await context.newCDPSession(page), requests = new Map();
+  const bounded = beatSaverSearchOnly && workoutAccount?.standingPro;
+  const provider = u => /(^|\.)beatsaver\.com$/i.test(u.hostname);
+  let stopped = false, searched = false;
+  if (bounded) await context.route('**/*', route => {
+    const request = route.request(), u = new URL(request.url()), p = u.pathname;
+    const deny = () => route.abort('blockedbyclient');
+    if (/\.zip$|^\/v1\/(maps|picks|jobs)(\/|$)/i.test(p)) return deny();
+    if (!provider(u)) return route.continue();
+    if (stopped || request.method() !== 'GET') return deny();
+    if (u.hostname === 'api.beatsaver.com') {
+      if (!searched && p === '/search/text/0' && u.searchParams.get('q') === beatSaverSearch.toLowerCase()) searched = true;
+      else if (context.allowedDetail && p.toLowerCase() === context.allowedDetail) context.allowedDetail = null;
+      else return deny();
+    } else if (!/\.(jpg|jpeg|webp|png|mp3)$/i.test(p)) return deny();
+    return route.continue();
+  });
   cdp.on('Network.requestWillBeSent', e => {
     const u = new URL(e.request.url);
-    if (u.origin !== 'https://api.beatsaver.com' || rows.length >= 200) return;
+    if (bounded ? !provider(u) : u.origin !== 'https://api.beatsaver.com' || rows.length >= 200) return;
     const row = { journey, at: Date.now(), path: u.pathname, method: e.request.method,
       status: null, acao: null, server: null, retryAfter: null, failure: null };
     requests.set(e.requestId, row); rows.push(row);
   });
   cdp.on('Network.responseReceivedExtraInfo', e => {
     const row = requests.get(e.requestId); if (!row) return;
+    if (bounded && e.statusCode === 429 && !stopped) {
+      stopped = true;
+      context.searchStopped = true;
+      step('BeatSaver 429: stop without retry', false);
+    }
     const headers = Object.fromEntries(Object.entries(e.headers).map(([k, v]) => [k.toLowerCase(), v]));
     Object.assign(row, { status: e.statusCode, acao: headers['access-control-allow-origin'] ?? null,
       server: headers.server ?? null, retryAfter: headers['retry-after'] ?? null });
@@ -2254,6 +2275,7 @@ async function round5FirstVertical(J) {
     }
   };
   const select = async (key, allowDisabled = false, beforeInput = null, widthExit = false, widthThemeSwap = null, briefHeldMove = false) => {
+    if (J.context.searchStopped) throw new StepFailure('BeatSaver 429: stop without retry');
     if (widthThemeSwap && (!widthWorldSmoke || key !== 'theme-switch' || allowDisabled || widthExit)) throw new Error('Native theme-swap postcondition is width-smoke-only');
     if (widthExit && (!widthWorldSmoke || key !== 'v2-utility-mode' || allowDisabled)) throw new Error('Native XR-exit postcondition is width-smoke-only');
     const p = await target(key, allowDisabled);
@@ -3208,6 +3230,10 @@ async function round5FirstVertical(J) {
         if (beatSaverSearchOnly) must(`${J.j} row0 is enabled and fully contained before any scroll`, eligible);
         if (eligible) break;
         await select('search-results-down');
+      }
+      if (beatSaverSearchOnly && J.proSession) {
+        if (J.context.searchStopped) throw new StepFailure('BeatSaver 429: stop without retry');
+        J.context.allowedDetail = `/maps/id/${providerResults[0].mapId.toLowerCase()}`;
       }
       await select(`search-result-${index}`);
       must(`${J.j} selected result opens Preview`, await route('preview'));
