@@ -59,7 +59,7 @@ if (preview35HomeOnly) {
   console.log('OMITTED: already-proven input/anchor/drag/profiles, Preview/content/Charts/History/share/Search, IWER and full crawls. Existing anchors remain separate evidence; omissions are NOT new passes or waivers.');
 }
 if (preview35ContentOnly) {
-  console.log('SCOPE --preview35-content-only: ONLY existing checkPreviewContent35 (native header Bookmark/completion, content/editor/description/report/share/art/provider render, native Search provider-logo slots and phone Close/identity flow), then existing cleanup/count/exit.');
+  console.log('SCOPE --preview35-content-only: ONLY existing checkPreviewContent35 (native header Bookmark/completion, content/editor/description/report/share/art/provider render, native Search square tile captions and completion rings and phone Close/identity flow), then existing cleanup/count/exit.');
   console.log('OMITTED: all other Home/Preview/Charts/Shuffle/readiness/Free/History/startup/profile/IWER journeys, Create/Recordings/privacy/calibration/library/gallery crawls. Omitted phases are NOT passes or waivers; all Content35 gates retained.');
 }
 if (preview35ReadinessOnly) {
@@ -4466,11 +4466,27 @@ async function checkPreviewContent35() {
     Object.defineProperty(navigator, 'share', { configurable: true, value: data => { window.__mlPreview35Boundary.requests.push({ kind: 'share', ...data, outcome: 'rejected:AbortError' });
       return Promise.reject(new DOMException('Diagnostic user cancellation', 'AbortError')); } });
   });
+  function previewBrand(id) {
+    return page.evaluate(id => {
+      const ml = window.__ml, song = ml.previewV2Model().playlist.songs.find(s => s.id === id);
+      const header = [...ml.kit.items].find(i => i.alive && !i.removing && !i.hidden && i.key === 'preview-song-editor-header');
+      const image = song.source.logo, profile = ml.kit.metrics.id;
+      const size = profile === 'mobile' && header?.h === 150 ? 30 : { desktop: 18, mobile: 22, vr: 38 }[profile];
+      const calls = window.__mlDrawnImages.get(header?.canvas) ?? [];
+      return { id, profile, size, kind: song.source.kind, mapper: song.source.mapper, text: window.__mlDrawnText.get(header?.canvas) ?? [],
+        decoded: Boolean(image?.complete && image.naturalWidth && image.naturalHeight),
+        logo: Boolean(header?.root.enabled && calls.some(({ image: drawn, args: [x, y, w, h] }) => drawn === image &&
+          Math.abs(Math.min(w, h) - size) < .01 && x >= -.01 && y >= -.01 && x + w <= header.w + .01 && y + h <= header.h + .01)) };
+    }, id);
+  }
   try {
     await change('preview-share');
     await change(songKey); await center('preview-song-editor'); await retained('native song opens CENTER without recreating wide sides');
     const details = (await part('preview-song-editor-header'))?.text ?? [];
-    ok([first.title, first.artist, first.length, 'AeroBeat'].every(t => details.includes(t)), `song metadata is real title/artist/source/duration: ${JSON.stringify(details)}`);
+    ok([first.title, `${first.artist} • ${first.length} min`, 'AeroBeat'].every(t => details.includes(t)), `song metadata is real title/artist/source/duration: ${JSON.stringify(details)}`);
+    const aero = await previewBrand(first.id);
+    ok(aero.kind === 'aerobeat' && aero.decoded && aero.logo && aero.text.includes('AeroBeat'),
+      `AeroBeat label and decoded profile-sized logo are visible in Preview: ${JSON.stringify(aero)}`);
     const painted = await page.evaluate(id => { const v = window.__ml.previewV2Model(), s = v.playlist.songs.find(s => s.id === id), live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing);
       const seen = (key, image) => live.filter(i => i.key === key).some(i => (window.__mlDrawnImages.get(i.canvas) ?? []).some(r => r.image === image));
       return { rowArt: seen(`preview-song-${id}`, s.artwork) || seen(`preview-song-${id}-copy`, s.artwork), cover: seen('preview-song-cover', s.artwork),
@@ -4571,9 +4587,7 @@ async function checkPreviewContent35() {
     `native fixed-difficulty BeatSaver selection MUST resolve a real provider fixture: ${JSON.stringify(selection)}`);
   if (selection.providerId !== null) {
     await change(`preview-song-${selection.providerId}`);
-    const bs = await page.evaluate(id => { const s = window.__ml.previewV2Model().playlist.songs.find(s => s.id === id), i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'preview-song-editor-header');
-      return { id: s.id, kind: s.source.kind, mapper: s.source.mapper, text: window.__mlDrawnText.get(i?.canvas) ?? [],
-        decoded: Boolean(s.source.logo && s.source.logo.width > 0), logo: Boolean(s.source.logo && (window.__mlDrawnImages.get(i?.canvas) ?? []).some(r => r.image === s.source.logo)) }; }, selection.providerId);
+    const bs = await previewBrand(selection.providerId);
     ok(bs.kind === 'provider' && bs.decoded && bs.logo && typeof bs.mapper === 'string' && bs.mapper.length > 0 && bs.text.join(' ').includes('BeatSaver') && bs.text.join(' ').includes(bs.mapper),
       `BeatSaver decoded logo and real mapper are drawn after native provider selection: ${JSON.stringify(bs)}`);
     await change('preview-song-close');
@@ -4583,6 +4597,9 @@ async function checkPreviewContent35() {
     await page.setViewportSize({ width: 390, height: 844 }); await rebaseSharedBars(); await checkpoint(); await save();
     await change('preview-tab-playlist'); await retained('mobile local Playlist tab', false);
     await change(songKey); await center('preview-song-editor'); await retained('mobile song editor', false);
+    const mobile = await previewBrand(first.id);
+    ok(mobile.profile === 'mobile' && mobile.decoded && mobile.logo && mobile.text.join(' ').includes(mobile.kind === 'provider' ? 'BeatSaver' : 'AeroBeat'),
+      `mobile Preview shows the selected provider label and decoded profile-sized logo: ${JSON.stringify(mobile)}`);
     ok(!(await part('preview-tab-workout'))?.interactive, 'mobile local tabs cannot select suspended base through CENTER editor');
     await change('preview-song-close'); await retained('mobile Close restores SAME Settings', false);
     ok((await part('preview-tab-workout'))?.interactive && !(await panel('preview-workout'))?.hidden && !(await panel('preview-song-editor')), 'mobile Close returns Settings, not a discarded Playlist editor');
@@ -4595,18 +4612,16 @@ async function checkPreviewContent35() {
   await backToHome();
   await change('v2-nav-search'); // Existing native Search footer/body, no model or route seam.
   const searchBrandRows = () => page.evaluate(() => {
-    const ml = window.__ml, results = ml.searchV2Results(), preview = ml.previewV2Model();
+    const ml = window.__ml, results = ml.searchV2Results();
     return [...ml.kit.items].filter(i => i.alive && !i.removing && /^search-result-\d+$/.test(i.key ?? '')).map(i => {
-      const p = results[Number(i.key.replace('search-result-', ''))], provider = p?.source, label = provider === 'beatsaver' ? 'BeatSaver' : 'AeroBeat';
-      // The same host-owned decoded image is supplied to Preview and Search; observe identity, never expose/replace its model.
-      const image = preview?.playlist.songs.find(s => s.source.kind === (provider === 'beatsaver' ? 'provider' : 'aerobeat'))?.source.logo;
-      const calls = window.__mlDrawnImages.get(i.canvas) ?? [], text = window.__mlDrawnText.get(i.canvas) ?? [];
-      return { provider, id: p?.id, name: p?.name, key: i.key, label, text,
+      const p = results[Number(i.key.replace('search-result-', ''))];
+      // Dec 15 square tiles carry the playlist caption and completion ring. Source branding lives in Preview.
+      const ink = window.__mlDrawnInk.get(i.canvas) ?? [], arcs = window.__mlDrawnArcs.get(i.canvas) ?? [];
+      const caption = ink.filter(t => t.y > i.h / 2 && t.y <= i.h).map(t => t.text).join(' ');
+      return { provider: p?.source, id: p?.id, name: p?.name, total: p?.total, key: i.key, caption,
         visible: !i.hidden && i.root.enabled && i.show >= .99 && Boolean(i.scrollViewports?.some(v => i.x - i.w / 2 >= v.x - .01 && i.x + i.w / 2 <= v.x + v.w + .01
           && i.y - i.h / 2 >= v.y - .01 && i.y + i.h / 2 <= v.y + v.h + .01)),
-        decoded: Boolean(image && image.complete && image.naturalWidth > 0 && image.naturalHeight > 0), srcPrefix: String(image?.currentSrc || image?.src || '').slice(0, 160),
-        logo: Boolean(image && calls.some(r => r.image === image && r.args.length === 4 && r.args[1] === 72 && r.args[2] === 22 && r.args[3] === 22
-          && r.args[0] >= 0 && r.args[0] + 22 <= i.w + .01 && r.args[1] + 22 <= i.h + .01)) };
+        square: i.w === i.h, ring: arcs.some(([x, y, radius]) => x === i.w - 20 && y === 20 && radius === 11) };
     }).filter(r => r.visible);
   });
   let searchBrands = await searchBrandRows();
@@ -4620,8 +4635,8 @@ async function checkPreviewContent35() {
   }
   for (const provider of ['aerobeat', 'beatsaver']) {
     const row = searchBrands.find(r => r.provider === provider);
-    ok(Boolean(row && row.decoded && row.logo && row.text.includes(row.name) && row.text.join(' ').includes(row.label)),
-      `native Search ${provider} visible result MUST draw its decoded provider logo in existing 22px slot with real labels: ${JSON.stringify(row ?? { missing: true, visible: searchBrands })}`);
+    ok(Boolean(row?.square && row.ring && row.name && row.total && row.caption === `${row.name} • ${row.total}`),
+      `native Search ${provider} visible square tile shows bottom name and duration with top-right completion ring: ${JSON.stringify(row ?? { missing: true, visible: searchBrands })}`);
   }
   mkdirSync(shotsOut, { recursive: true });
   await page.screenshot({ path: join(shotsOut, 'preview35-search-provider-logos.png') });
