@@ -59,6 +59,7 @@ async function hydratePlaylist(p, options, fetchImpl) {
       return { id: s.provider === 'beatsaver' ? s.mapId : `${s.provider}:${s.mapId}`,
         title: s.title ?? map?.metadata?.songName ?? s.mapId, artist: map?.metadata?.songAuthorName ?? '',
         sec, length: sec ? `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}` : null,
+        video: typeof s.video === 'string' && /^https:\/\//i.test(s.video) ? s.video : null,
         cover: await artwork(version?.coverURL, options.signal) };
     }));
     return { id: p.id ?? JSON.stringify(entries.map(s => [s.provider, s.mapId])), name: p.title ?? p.id,

@@ -16,6 +16,9 @@ import { createPauseScreen, createResultsScreen, createPlayingScreen, createBetw
 import { mountScreen } from './shared-screen.js';
 import { mockCalibrationPanel, CALIBRATION_VR_COPY } from './mock-calibration.js';
 import { difficultyName } from './difficulty.js';
+import { songVideo } from './song-video.js';
+
+const video = songVideo();
 
 // The canonical Home uses the current shared HUD, Pause and Between/loading on every entry URL.
 const V2 = true;
@@ -499,6 +502,7 @@ function drawSign(force = false) {
 const FB_TONE = { Miss: 'muted', Good: 'text' };
 function playingModel() {
   const p = run.playlist, s = p.songs[run.song], k = songProgress(), fb = run.fbView;
+  run.videoFrame = video.frame(s, run.t, run.playing && !run.paused);
   return {
     playlistId: p.id, songId: `${p.id}:${run.song}`, title: s.title, artist: s.artist ?? null,
     mode: run.mode, playfield: run.playfield, time: `${fmt(s.sec * k)} / ${s.length}`,
@@ -788,6 +792,11 @@ export const gameplay = {
   },
   /** Called every frame by main.js: the song clock, score, notes, panel redraws, glance fade. */
   tick(kit, nav, dt) {
+    if (nav.current !== 'play' || !run.world?.root.enabled) {
+      if (run.playing && run.paused && nav.current === 'pause') video.frame(run.playlist.songs[run.song], run.t, false);
+      else video.release();
+      run.videoFrame = null;
+    }
     if (!run.world || !run.world.root.enabled) return;
     run.world.sign.e.enabled = V2 && nav.current === 'play';
     if (run.playing && !run.paused && nav.current === 'play') {

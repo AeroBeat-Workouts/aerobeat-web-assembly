@@ -36,6 +36,14 @@ test('Latest uses public daily identity and service order, not the demo or metad
   assert.deepEqual(daily.songs.map(s => [s.title, s.artist, s.length]), [['First', '', '2:55'], ['Second', 'Artist', '1:05']]);
 });
 
+test('Daily preserves optional HTTPS song video without requiring artwork', async () => {
+  const video = 'https://example.org/song.mp4';
+  const daily = await loadDaily(async url => Response.json(url.endsWith('/daily') ? {
+    ...playlist, songs: [{ ...songs[0], video }, songs[1], { ...songs[0], video: 'not media' }],
+  } : {}));
+  assert.deepEqual(daily.songs.map(s => s.video), [video, null, null]);
+});
+
 test('missing artwork preserves the daily; unavailable or removed playlists never yield sample content', async () => {
   const daily = await loadDaily(async url => {
     if (url.endsWith('/daily')) return Response.json(playlist);
