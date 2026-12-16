@@ -1046,7 +1046,11 @@ async function runCase(input, mode, hand, iwer) {
       check(row, 'untouched camera records a new <=500ms selected-hand authored hit with rising positive score', Boolean(row.cameraMotion.freshHit), row.cameraMotion);
       check(row, 'authored hit occurs .75–4.5s after actual pixel-observed held-image cut, excluding recording seam', Boolean(row.cameraMotion.continuousMotionHit), { phaseLimitation: row.cameraMotion.phaseLimitation, hit: row.cameraMotion.continuousMotionHit });
     } else report.gaps.push(`${row.id}: no webcam hit driver; untouched recording is not assumed to hit authored targets`);
-    await game.evaluate(g => g.pause());
+    if (nativeComfort) {
+      await pressMenu(page, 'hud-pause', hand);
+      await stateWait(page, ['paused_manual'], 30000);
+      row.nativeComfort.pauseControl = { key: 'hud-pause', hand };
+    } else await game.evaluate(g => g.pause());
     const paused = nativeComfort
       ? await snapshot(game)
       : await game.evaluate(async (g, value) => { let rejected = false; try { await g.setWorkoutModifiers(value); } catch { rejected = true; } return { rejected, clock: g.graph.audio.getClockSnapshot(), modifiers: g.getWorkoutModifiersSnapshot() }; }, defaults);
@@ -1059,8 +1063,11 @@ async function runCase(input, mode, hand, iwer) {
       check(row, 'paused run rejects Ghost-off reset and retains Ghost-on choice', paused.rejected && paused.modifiers.locked && paused.modifiers.ghostNotes === true, paused);
       await shot('ghost-paused');
     }
-    // Start/resume uses the real lifecycle, not a session snapshot injection.
-    await game.evaluate(g => g.resume());
+    // Native comfort uses the same selected controller after opposite-hand loss.
+    if (nativeComfort) {
+      await pressMenu(page, 'pause-resume', hand);
+      row.nativeComfort.resumeControl = { key: 'pause-resume', hand };
+    } else await game.evaluate(g => g.resume());
     await stateWait(page, ['playing'], 30000);
     if (controlled) {
       await setMissing(page, input, hand, true);
@@ -1107,6 +1114,12 @@ async function runCase(input, mode, hand, iwer) {
           report.gaps.push(`${row.id}: native camera track ended/unavailable before restoration; no full-camera loss proof`);
         }
       }
+    }
+    if (nativeComfort) {
+      // Both controllers are now disconnected. Do not reconnect one just to
+      // reach the native between-exit Cancel control or imply loss recovery.
+      row.nativeComfort.stopControl = { method: 'public stop API', limitation: 'Both IWER controllers disconnected after selected-hand-loss check; native Cancel is not reachable by the existing ray/trigger helper.' };
+      report.gaps.push(`${row.id}: ${row.nativeComfort.stopControl.limitation} Stop retention uses the public lifecycle API, not a native button.`);
     }
     await game.evaluate(g => g.stop());
     if (ghostNotes) {
