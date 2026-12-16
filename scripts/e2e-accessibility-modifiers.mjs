@@ -58,6 +58,9 @@ const nativeComfort = env.AEROBEAT_NATIVE_COMFORT === '1';
 // Off + difficulty Auto. No imports, modifier API writes or progression driver.
 const nativeProBoxing = env.AEROBEAT_NATIVE_PRO_BOXING === '1';
 const nativeDaily = nativeComfort || nativeProBoxing;
+// AEROBEAT_NATIVE_STOP=1: Free native comfort LEFT only. Stop through the paused
+// menu before selected-controller loss; no API fallback, reconnect or recovery claim.
+const nativeStop = env.AEROBEAT_NATIVE_STOP === '1';
 // AEROBEAT_VIDEO=1: CDP JPEG screencast -> local ffmpeg silent MP4. Starts after
 // genuine Pro sign-in (or verified unauthenticated Free admission), never login.
 // No audio source/track is captured. Fixed 10fps encoding is visual evidence only,
@@ -71,7 +74,7 @@ const poseMode = env.AEROBEAT_POSE_MODE ?? 'camera';
 const defaults = { seated: false, oneHanded: null, speed: 1, mirror: false };
 const out = path.resolve(env.AEROBEAT_OUT ?? path.join(repo, '.tmp', `accessibility-${Date.now()}`));
 mkdirSync(out, { recursive: true });
-const report = { evidence: 'unexecuted', installedAcceptance: false, guest, nativeComfort, nativeProBoxing, videoRequested, url, poseMode, fixture: nativeDaily ? 'native API Daily; original CDN source audio' : env.AEROBEAT_FIXTURE_ZIP ?? `beatsaver:${env.AEROBEAT_MAP_ID ?? '1dcf4'}`, cases: [], gaps: [], setupError: null };
+const report = { evidence: 'unexecuted', installedAcceptance: false, guest, nativeComfort, nativeProBoxing, nativeStop, videoRequested, url, poseMode, fixture: nativeDaily ? 'native API Daily; original CDN source audio' : env.AEROBEAT_FIXTURE_ZIP ?? `beatsaver:${env.AEROBEAT_MAP_ID ?? '1dcf4'}`, cases: [], gaps: [], setupError: null };
 let browser;
 const contexts = new Set();
 const writeReport = () => writeFileSync(path.join(out, 'results.json'), JSON.stringify(report, null, 2));
@@ -1200,7 +1203,10 @@ async function runCase(input, mode, hand, iwer) {
       if (nativeProBoxing) await observeNativeVisuals(game, row, 'resumed');
       await shot('native-comfort-resumed');
     }
-    if (controlled) {
+    if (nativeStop) {
+      row.nativeComfort.selectedHandLoss = 'NOT exercised (native Stop slice)';
+      report.gaps.push(`${row.id}: selected-hand loss NOT exercised; selected controller stays connected for native Stop. Recovery NOT exercised.`);
+    } else if (controlled) {
       await setMissing(page, input, hand, true);
       await stateWait(page, ['paused_tracking', 'calibrating'], 15000);
       const missing = await snapshot(game);
@@ -1246,13 +1252,54 @@ async function runCase(input, mode, hand, iwer) {
         }
       }
     }
-    if (nativeDaily) {
-      // Both controllers are now disconnected. Do not reconnect one just to
-      // reach the native between-exit Cancel control or imply loss recovery.
-      row.nativeComfort.stopControl = { method: 'public stop API', limitation: 'Both IWER controllers disconnected after selected-hand-loss check; native Cancel is not reachable by the existing ray/trigger helper.' };
-      report.gaps.push(`${row.id}: ${row.nativeComfort.stopControl.limitation} Stop retention uses the public lifecycle API, not a native button.`);
+    if (nativeStop) {
+      const connections = () => page.evaluate(() => Object.fromEntries(['left', 'right'].map(h => [h, window.__xrDevice.controllers[h].connected])));
+      row.nativeComfort.stopControl = { method: 'native ray/trigger', keys: ['hud-pause', 'pause-exit'], hand, before: await connections() };
+      check(row, 'native Stop begins with selected controller connected and opposite disconnected',
+        row.nativeComfort.stopControl.before[hand] === true && row.nativeComfort.stopControl.before[inactive] === false,
+        row.nativeComfort.stopControl.before);
+      check(row, 'native Stop pause uses active XR ray/trigger', await page.evaluate(() => window.__integration.menu.xr.active));
+      await pressMenu(page, 'hud-pause', hand);
+      await stateWait(page, ['paused_manual'], 30000);
+      await shot('native-stop-paused');
+      // Observe actual integration events; never invoke lifecycle callbacks. These
+      // listeners survive hosted unmount, where the gameplay session may disappear.
+      await page.evaluate(() => {
+        const events = [];
+        const listeners = ['aerobeat-integration-song-end', 'aerobeat-integration-run-end'].map(type => {
+          const listener = event => events.push({ type, observedAtMs: performance.now(), end: type.endsWith('song-end') ? event.detail?.result?.end : event.detail?.end, index: event.detail?.index, map: event.detail?.map, playlist: event.detail?.playlist });
+          window.addEventListener(type, listener);
+          return () => window.removeEventListener(type, listener);
+        });
+        window.__accessibilityStopObserver = { events, cleanup: () => listeners.forEach(remove => remove()) };
+      });
+      check(row, 'native Stop exit uses active XR ray/trigger', await page.evaluate(() => window.__integration.menu.xr.active));
+      await pressMenu(page, 'pause-exit', hand);
+      await page.waitForFunction(() => {
+        const events = window.__accessibilityStopObserver.events;
+        return ['aerobeat-integration-song-end', 'aerobeat-integration-run-end'].every(type => events.some(event => event.type === type));
+      }, null, { timeout: 30000 });
+      await page.waitForFunction(() => window.__integration.round5.route === 'results', null, { timeout: 30000 });
+      row.nativeComfort.nativeStop = await page.evaluate(() => ({
+        events: window.__accessibilityStopObserver.events,
+        route: window.__integration.round5.route,
+        connections: Object.fromEntries(['left', 'right'].map(h => [h, window.__xrDevice.controllers[h].connected])),
+        media: (window.__accessibilityMedia ?? []).map(record => ({ paused: record.element.paused, ended: record.element.ended, contextState: record.context.state }))
+      }));
+      const terminal = row.nativeComfort.nativeStop;
+      check(row, 'native Stop emits stopped song and run end events and reaches actual results route',
+        terminal.route === 'results' && ['aerobeat-integration-song-end', 'aerobeat-integration-run-end'].every(type => terminal.events.some(event => event.type === type && event.end === 'stopped')), terminal);
+      check(row, 'native Stop keeps selected controller connected, opposite disconnected and native media off',
+        terminal.connections[hand] === true && terminal.connections[inactive] === false && terminal.media.length > 0 && activeMedia(terminal).length === 0, terminal);
+    } else {
+      if (nativeDaily) {
+        // Both controllers are now disconnected. Do not reconnect one just to
+        // reach the native between-exit Cancel control or imply loss recovery.
+        row.nativeComfort.stopControl = { method: 'public stop API', limitation: 'Both IWER controllers disconnected after selected-hand-loss check; native Cancel is not reachable by the existing ray/trigger helper.' };
+        report.gaps.push(`${row.id}: ${row.nativeComfort.stopControl.limitation} Stop retention uses the public lifecycle API, not a native button.`);
+      }
+      await game.evaluate(g => g.stop());
     }
-    await game.evaluate(g => g.stop());
     if (ghostNotes) {
       row.ghostNotes.stopped = await snapshot(game);
       const stopped = row.ghostNotes.stopped;
@@ -1301,6 +1348,16 @@ async function runCase(input, mode, hand, iwer) {
     await shot('failure').catch(e => row.errors.push(`screenshot unavailable: ${e}`));
   } finally {
     try {
+      if (nativeStop) {
+        const observed = await page.evaluate(() => {
+          const observer = window.__accessibilityStopObserver;
+          if (!observer) return null;
+          observer.cleanup();
+          delete window.__accessibilityStopObserver;
+          return observer.events;
+        }).catch(() => null);
+        if (observed) row.nativeComfort.stopEvents = observed;
+      }
       // End pixels before sign-out; recording failure must never skip auth cleanup.
       try { if (stopVideo) await stopVideo(); }
       catch { row.failure ??= 'Optional silent video shutdown failed'; }
@@ -1331,6 +1388,11 @@ async function runCase(input, mode, hand, iwer) {
 }
 
 try {
+  if (nativeStop) assert.ok(nativeComfort && !nativeProBoxing && guest && !ghostNotes
+    && env.AEROBEAT_STANDING_PRO !== '1' && !env.AEROBEAT_STORAGE_STATE
+    && inputs.length === 1 && inputs[0] === 'vr' && requestedModes.length === 1 && requestedModes[0] === 'flow'
+    && hands.length === 1 && hands[0] === 'left' && poseMode === 'camera',
+  'Native Stop requires explicit Free native comfort VR Flow LEFT only; no other lanes/auth/injection');
   if (videoRequested) assert.ok(nativeDaily && !env.DEBUG && !env.PWDEBUG && !env.AEROBEAT_STORAGE_STATE,
     'Silent video is opt-in native Daily only; no debug/trace/storage state');
   if (nativeProBoxing) {
