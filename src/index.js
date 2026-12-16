@@ -5406,7 +5406,11 @@ export class AeroGame extends HTMLElement {
     const validNose = nose?.valid === true && Number.isFinite(nose.x) && nose.x >= 0 && nose.x <= 1 && Number.isFinite(nose.y) && nose.y >= 0 && nose.y <= 1 && Number.isFinite(nose.confidence) && nose.confidence >= 0.5;
     const cursors = visualSetup.noseMarkerVisible && validNose ? Object.freeze([Object.freeze({ role: "nose", x: nose.x, y: nose.y, confidence: nose.confidence })]) : Object.freeze([]);
     const cursorOptions = { grid: GAMEPLAY_CURSOR_GRID, minConfidence: 0.5, sizeCssPx: 32, noseMarkerVisible: visualSetup.noseMarkerVisible, noseMarkerScale: visualSetup.noseMarkerScale };
-    return graph.renderer.renderGameplayFrameWithCursorsAndEquipment(frame, cursors, cursorOptions, equipment, { grid: GAMEPLAY_CURSOR_GRID });
+    // Submit an empty target layer while the hosted VR menu covers the frozen song.
+    // Keep the original projection for equipment resolution and resume.
+    const menuVisible = this.hostedVr && xrPlaySession && ['paused_manual', 'paused_tracking', 'completed', 'stopped'].includes(session.state);
+    const displayFrame = menuVisible ? { ...frame, targets: [], kneeHandSequences: [], aftermath: [] } : frame;
+    return graph.renderer.renderGameplayFrameWithCursorsAndEquipment(displayFrame, cursors, cursorOptions, equipment, { grid: GAMEPLAY_CURSOR_GRID });
   }
 
   /** @param {ReturnType<typeof createAeroGameServiceGraph>} [graph] */

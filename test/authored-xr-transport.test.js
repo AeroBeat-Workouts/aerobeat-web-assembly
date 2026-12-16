@@ -97,6 +97,24 @@ function harness(t) {
   return { host, graph, game, body, grips, head, samples, rigs, renders, calibrationId };
 }
 
+test('hosted VR pause and completion retire targets without losing equipment or resume content', t => {
+  const { host, graph, game, renders } = harness(t);
+  host.hostedVr = {};
+  const snapshot = game.getSnapshot();
+  const targets = [{ eventId: 'visible-arrow' }];
+  host.rendererFrame = () => ({ presentation: 'flow', targets, kneeHandSequences: targets, aftermath: targets });
+  for (const state of ['playing', 'paused_tracking', 'paused_manual', 'playing', 'completed', 'stopped']) {
+    const gameplay = { getSnapshot: () => ({ ...snapshot, session: { ...snapshot.session, state } }) };
+    host.renderGameplay({ ...graph, gameplay });
+    const { frame, equipment } = renders.at(-1);
+    for (const key of ['targets', 'kneeHandSequences', 'aftermath']) {
+      assert.deepEqual(frame[key], state === 'playing' ? targets : [], `${state}: ${key}`);
+    }
+    assert.equal(equipment.length, 2);
+    assert.equal(targets.length, 1);
+  }
+});
+
 test('production configure paths clear previous heading and Mixed state on the next run', t => {
   const { host, graph, game } = harness(t);
   const prepared = host.preparedAuthoredTransitions;
