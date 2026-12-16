@@ -55,7 +55,7 @@ function host(rows = new Map()) {
     // Unrelated auth boundaries remain doubles; applyAthlete itself is real.
     clearPreviewPreparation() {}, paidWorkoutAccess: () => true, syncDifficulty() {}, syncKitTheme() {},
     applyCaptureAccount: async () => {}, fetchPremiumPlaylists: async () => [], inbox: { load: async () => [] },
-    settingsPlace: () => ({}), libraryPlace: () => ({}), premiumPlaces: () => [], privacyPlace: () => ({}),
+    settingsPlace: () => ({}), compactLibraryPlace: () => ({}), premiumPlaces: () => [], privacyPlace: () => ({}),
     myMusic: { refresh: async () => {} }, applyHomeTheme: async () => {}, refreshOwnBirthday: async () => {},
     friendsCtl: { state: { me: null }, refresh: async () => {} }, overlays: null, syncFriendsOverlays() {}, sms: { open: false }, setup: {},
     checkRightsSetup: async () => {}, showAgePlace: async () => {}, showHandlePlace: async () => {},
