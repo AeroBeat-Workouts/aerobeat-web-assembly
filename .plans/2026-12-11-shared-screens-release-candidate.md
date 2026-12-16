@@ -6,6 +6,12 @@ Repository: this worktree, branch `menu-integration`. Umbrella Bead: `aerobeat-w
 
 ## Current decision and next check
 
+December 16, 11:23 AM ET — **D17 passed on RC 0.1.10. Live remains held.** Lead467 verified 4a82’s single Spark-D emulated Guest run for `mwfaq` / `9qn7g`. On `integration-dvRaTBLC.js`, December 12 Flow Hard with turns and knees off completed 473a → 133b → 13e9 → bd3 in order. All four completion events matched Results, with no error or skip. The settled eye showed Saturday Dance Floor, 4 of 4, score 11,350. Both 133b requests returned 200 (1,919 and 2,323 ms). This run did not exercise the retry; Latest did. Evidence: `/media/derrick/gambit-sdxc/aerobeat-4a82/rc0110-d17/journey-Wf3ByV` and sibling `requests.jsonl`. No replay or restage. This clears only D17, not every combination or real headset testing.
+
+Lead467 also checked the Library Daily presenter with the published date one day ahead of and behind UTC. Both source-only cases showed and opened only earlier dates, newest first. Installed split-date behavior remains unverified. Next: continue Latest checks within authorization and reconcile 839’s remaining release checks. Paid runs remain stopped. Derrick owns webcam, wireless and 14c checks.
+
+### Prior decisions
+
 December 16, 10:52 AM ET — **0.1.10 staged once for QA, not Live.** `bbd632e9` passed 228/228 tests with the frozen snapshots restored. All 20 component pins match 0.1.9. Check, tuple verification and build passed (`local-20261216-154157`). Served index, version, `integration-dvRaTBLC.js` and `api-content-CAxm_jBI.js` matched local bytes. Fresh foreground QA inspected the 860 request timing, actual eye image, playback, candidate diff and compiled retry. No product defect found. The recorded response-to-retry delay confirms the backoff independently of the runner’s request-start assertion.
 
 Backend owner confirmed the default 133b chart matches all five Flow charts, including 872 Hard beats. The earlier comparison used a different recipe. Lead467 handed one Dec 12 Guest Flow Hard run to 4a82 at 10:46 AM ET. Await ordered 473a → 133b → 13e9 → bd3 completions through Results or the first failure. No Lead467 rerun or restage. 839 updated the release checklist and matrix; earlier evidence retains its original build attribution.
