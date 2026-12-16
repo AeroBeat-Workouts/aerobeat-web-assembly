@@ -8,7 +8,7 @@ import { createPrivateBeatSaverFetch, requirePrivateBeatSaverUrl } from '../src/
 // Execute the actual source factories under a simulated Vite define, not a duplicate implementation.
 const source = readFileSync(new URL('../src/service-graph.js', import.meta.url), 'utf8');
 const declarations = source.replace(/^import .*;\n/gmu, '').replace(/^export \{ lockedProductionCvProfile \};\n/mu, '').replaceAll('export function ', 'function ');
-function graph(flag, origin = 'https://friend.example') {
+async function graph(flag, origin = 'https://friend.example') {
   const adapters = [], cvServices = [], vendors = [];
   const constructors = {
     createAeroWebContentAuthoringService: () => ({loadPackage(){}, readAsset(){}, exportPackage(){}}),
@@ -25,12 +25,17 @@ function graph(flag, origin = 'https://friend.example') {
     URL, URLSearchParams, globalThis: {location: {origin,pathname:'/',search:''},fetch:async () => new Response('{}')}
   };
   const context = vm.createContext({...constructors,...(flag === undefined ? {} : {__AEROBEAT_PUBLIC_FRIEND_GAME__:flag})});
-  const factory = vm.runInContext(`${declarations}\ncreateAeroGameServiceGraph`,context);
+  // Supply the same vendor double at the lazy import boundary.
+  const factories = declarations.replace('import("@aerobeat/web-vendor-mediapipe")', 'Promise.resolve(vendorModule)');
+  context.vendorModule = constructors;
+  const factory = vm.runInContext(`${factories}\ncreateAeroGameServiceGraph`,context);
   factory();
+  assert.equal(adapters.length, 0, 'graph construction must not start webcam work');
+  await cvServices[0].createPoseAdapter();
   return {adapter:adapters[0],cv:cvServices[0],vendor:vendors[0]};
 }
 const origin = 'https://friend.example';
-const publicGame = graph(true);
+const publicGame = await graph(true);
 assert.equal(publicGame.adapter.delegate,'cpu-wasm');
 assert.equal(publicGame.cv.submissionCadenceTargetFps,15,'keep production fixed scheduling');
 assert.equal(publicGame.adapter.modelUrl,`${origin}/assets/mediapipe/pose_landmarker_lite.task`);
@@ -42,7 +47,7 @@ assert.equal(publicGame.adapter.wasmRootUrl,`${origin}/assets/mediapipe/wasm`);
 assert.equal(publicGame.adapter.tasksVisionScriptUrl,`${origin}/assets/mediapipe/vision_bundle.js`);
 assert.equal(typeof publicGame.vendor.fetch,'function');
 for (const disabled of [undefined,false,'true',1]) {
-  const normal=graph(disabled);
+  const normal=await graph(disabled);
   assert.equal(normal.adapter.modelUrl,undefined,'default graph must retain vendor model URL');
   assert.equal(normal.adapter.bufferModelDownload,undefined,'private/default graph must not opt into buffering');
   assert.equal(normal.adapter.streamModelDownload,undefined,'private/default graph must not opt into streaming');
@@ -52,7 +57,7 @@ for (const disabled of [undefined,false,'true',1]) {
   assert.equal(normal.cv.submissionCadenceTargetFps,15);
 }
 for (const invalidOrigin of ['null','file://','https://user@example.com','https://friend.example/path','https://friend.example/','http://'])
-  assert.throws(() => graph(true,invalidOrigin),/requires a browser origin/u,`invalid origin: ${invalidOrigin}`);
+  await assert.rejects(() => graph(true,invalidOrigin),/requires a browser origin/u,`invalid origin: ${invalidOrigin}`);
 const hash = 'a'.repeat(40);
 const api = 'https://api.beatsaver.com/search/text/0?q=friend';
 const zip = `https://r2cdn.beatsaver.com/${hash}.zip`;

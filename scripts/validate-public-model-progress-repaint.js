@@ -10,7 +10,7 @@ const startSequence = source.match(/          cvStartAttempted = true;[\s\S]*?\n
 assert.ok(startSequence, 'extract actual Play CV start and watcher order');
 async function runStartSequence(instance, owner, fail = false) {
   const operation = new Function('owner', 'sessionGeneration', 'actionGeneration', 'actionIntentOrdinal',
-    `return async function() { ${startSequence.replace('cvStartAttempted = true;', 'this.cvStartAttempted = true;')} }`)(owner, 9, 3, 7);
+    'wait', `return async function() { ${startSequence.replace('cvStartAttempted = true;', 'this.cvStartAttempted = true;')} }`)(owner, 9, 3, 7, operation => operation);
   instance.cvStartAttempted = false;
   const pending = operation.call(instance);
   if (fail) { await assert.rejects(pending, /load failed/u); return; }
