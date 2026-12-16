@@ -490,7 +490,7 @@ async function observeCameraMotion(page, game, hand) {
 // Current RC menus are native kit parts, not the hidden aero-game drawer.
 // Resolve real rendered parts and route pointer/controller input through menu.hands.
 // Never invoke callbacks, change routes or call the integration startRun test hook.
-function previewChoices(page) {
+function previewChoices(page, hand = 'right') {
   const read = () => page.evaluate(() => window.__integration.round5.previewSnapshot);
   const choice = async id => (await read()).modifiers.find(m => m.id === id);
   const ready = key => page.evaluate(key => {
@@ -501,10 +501,10 @@ function previewChoices(page) {
     const key = `preview-mod-${id}`;
     for (const direction of ['up', 'down']) {
       for (let i = 0; i < 12; i++) {
-        if (await ready(key)) { await pressMenu(page, key); return; }
+        if (await ready(key)) { await pressMenu(page, key, hand); return; }
         const arrow = `preview-modifiers-${direction}`;
         if (!await ready(arrow)) break;
-        await pressMenu(page, arrow);
+        await pressMenu(page, arrow, hand);
         await page.waitForTimeout(650);
       }
     }
@@ -888,7 +888,8 @@ async function runCase(input, mode, hand, iwer) {
     check(row, 'native Preview retains the exact imported Library selection',
       await page.evaluate(collectionId => window.__integration.round5.playlistId === `library:${collectionId}`, selected.source.collectionId), selected);
     if (ghostNotes) {
-      const choices = previewChoices(page);
+      // Library navigation already uses the chosen hand; the other is disconnected.
+      const choices = previewChoices(page, hand);
       const before = await snapshot(game);
       await choices.set('ghostNotes', 'selected', true);
       const after = await snapshot(game);
