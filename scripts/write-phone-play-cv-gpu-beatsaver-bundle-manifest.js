@@ -79,14 +79,17 @@ async function run() {
       ["/assets/worker.js", "/no-such-page", "/index.html/", "/INDEX.html", "/assets/mediapipe/vision_bundle.js"].some(name => previewCspForPath(name) !== expectedOtherCsp)) fail("split document/Worker response policy drifted");
   const pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
   if (pkg.name !== "@aerobeat/web-assembly" || typeof pkg.version !== "string") fail("unexpected assembly package");
-  const linked = gameLinkedDependencies(pkg.dependencies);
-  if (linked.length !== 14 || linked.some(([name, spec]) => !name.startsWith("@aerobeat/web-") || spec !== `file:../aerobeat-${name.slice("@aerobeat/".length)}`)) fail("unexpected linked dependency inventory");
+  const linked = gameLinkedDependencies(pkg.dependencies).filter(([name, spec]) =>
+    spec.startsWith("file:") || !["@wasm-audio-decoders/ogg-vorbis", "wasm-media-encoders"].includes(name));
+  if (linked.length !== 14) fail("unexpected linked dependency inventory");
   const packages = [[pkg.name, root], ...linked.map(([name, spec]) => {
-    const expected = realpathSync(path.resolve(root, "..", `aerobeat-${name.slice("@aerobeat/".length)}`));
-    const sibling = realpathSync(path.resolve(root, spec.slice(5)));
+    const directory = `aerobeat-${name.slice("@aerobeat/".length)}`;
+    if (!name.startsWith("@aerobeat/web-") || spec !== `file:.tmp/theme-snapshots/${directory}`) fail(`unexpected linked dependency: ${name}`);
+    const expected = realpathSync(path.resolve(root, spec.slice(5)));
     const installed = realpathSync(path.join(root, "node_modules", name));
-    if (sibling !== expected || installed !== expected || expected === root || JSON.parse(readFileSync(path.join(expected, "package.json"), "utf8")).name !== name) fail(`linked package mismatch: ${name}`);
-    return [name, expected];
+    if (installed !== expected || expected === root || JSON.parse(readFileSync(path.join(expected, "package.json"), "utf8")).name !== name) fail(`linked package mismatch: ${name}`);
+    // The installed archive has no .git; record its pinned supplier checkout as Vite does.
+    return [name, realpathSync(path.resolve(root, "..", directory))];
   })];
   const sources = snapshot(packages);
   const source = sourceManifest(pkg.version, sources);
