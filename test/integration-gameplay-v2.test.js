@@ -236,9 +236,14 @@ test('Between uses public song/status/stat parts and retires old phase callbacks
   try {
     for (const name of ['between-panel', 'between-header', 'between-song', 'between-progress', 'between-next', 'between-exit']) assert.ok(f.find(name), name);
     assert.deepEqual(f.draw('between-song').images, [cover]); assert.ok(f.draw('between-song').painted.includes('Real song 3'));
-    f.screen.update({ ...f.view, error: 'Load failed', caloriesEstimate: undefined });
-    for (const text of ['Workout so far', 'Hits', '42', '4', 'Unavailable']) assert.ok(f.draw().painted.includes(text), text);
+    for (const caloriesEstimate of [undefined, null, -1, NaN, Infinity]) {
+      f.screen.update({ ...f.view, error: 'Load failed', caloriesEstimate });
+      const { painted } = f.draw();
+      for (const text of ['Workout so far', 'Hits', '42', '4']) assert.ok(painted.includes(text), text);
+      assert.ok(!painted.some(text => /Calories|Unavailable/.test(text)));
+    }
     f.screen.update(f.view);
+    assert.ok(f.draw().painted.includes('Calories (est.)'));
     const retired = f.find('between-next');
     f.screen.update({ ...f.view, error: 'Raw private backend failure' }); retired.onSelect(retired, 'native-test'); assert.deepEqual(f.calls, []);
     for (const name of ['between-retry', 'between-skip', 'between-exit']) assert.ok(f.find(name), name);

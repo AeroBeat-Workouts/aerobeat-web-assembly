@@ -145,7 +145,7 @@ test('unknown Between data remains unknown without a default timer, inferred cal
   // One lagoon fill is the kit's empty cover placeholder, not a played dot.
   assert.equal(f.fills.filter((color) => color === f.kit.tokens.palette.lagoon).length, 1);
   assert.equal(f.text.some((t) => t.value === 'Played'), false);
-  assert.deepEqual(f.text.filter((t) => t.y === 398).map((t) => t.value), ['', '', '']);
+  assert.deepEqual(f.text.filter((t) => t.y === 398).map((t) => t.value), ['', '']);
 });
 
 test('C4 hides Start now without a real skip capability, retaining future callback support', (t) => {
@@ -167,11 +167,11 @@ test('C4 hides Start now without a real skip capability, retaining future callba
 test('C4 Between unknown stats are blank while measured zero remains visible', (t) => {
   const f = fixture(t), s = renderBetween(f.kit, { minutesSoFar: null, movesLastSong: NaN }, {});
   const stats = () => f.text.filter((t) => t.y === 398).map((t) => t.value);
-  assert.deepEqual(stats(), ['', '', '']);
+  assert.deepEqual(stats(), ['', '']);
   f.clear(); s.update({ minutesSoFar: 0, movesLastSong: 0, caloriesEstimate: 0 });
   assert.deepEqual(stats(), ['0', '0', '0']);
   f.clear(); s.update({ minutesSoFar: Infinity, movesLastSong: -1, caloriesEstimate: null });
-  assert.deepEqual(stats(), ['', '', '']);
+  assert.deepEqual(stats(), ['', '']);
 });
 
 test('C4 cancelled countdown resumes via host despite null remaining, without freezing old time', (t) => {

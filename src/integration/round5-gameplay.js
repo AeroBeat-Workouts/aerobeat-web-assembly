@@ -190,11 +190,13 @@ export function renderBetween(kit, view, actions) {
     hairline(g, 26, 284, W - 52);
     T(g, `Last song: ${v.lastSong?.title ?? '—'}`, 32, 316, { size: 17, max: W - 310 });
     T(g, 'Stats option A · Workout', W - 32, 316, { size: 14, weight: 400, align: 'right', color: SOFT, max: 240 });
-    const rows = [['Minutes so far', v.minutesSoFar], [v.mode === 'boxing' ? 'Punches this song' : v.mode === 'flow' ? 'Swings this song' : 'Moves this song', v.movesLastSong], ['Calories (estimate)', v.caloriesEstimate]];
+    const rows = [['Minutes so far', v.minutesSoFar], [v.mode === 'boxing' ? 'Punches this song' : v.mode === 'flow' ? 'Swings this song' : 'Moves this song', v.movesLastSong]];
+    if (known(v.caloriesEstimate)) rows.push(['Calories (estimate)', v.caloriesEstimate]);
+    const column = (W - 64) / rows.length;
     rows.forEach(([label, value], i) => {
-      const x = 32 + i * ((W - 64) / 3);
-      T(g, label, x, 352, { size: 15, weight: 400, color: SOFT, max: (W - 64) / 3 - 16 });
-      T(g, display(value), x, 398, { size: 34, max: (W - 64) / 3 - 16 });
+      const x = 32 + i * column;
+      T(g, label, x, 352, { size: 15, weight: 400, color: SOFT, max: column - 16 });
+      T(g, display(value), x, 398, { size: 34, max: column - 16 });
     });
     T(g, v.completionText ?? 'Workout numbers only: no hits or misses here.', 32, H - 24, { size: 14, weight: 400, color: SOFT, max: W - 64 });
   } });
