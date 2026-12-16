@@ -4059,7 +4059,13 @@ async function round5FirstVertical(J) {
       // This branch shares the actual first-run camera/XR setup above. No route,
       // calibration, scene, entitlement or modifier state is injected.
       const expected = workoutAccount;
-      if (expected.token) await ev(token => window.__integration.setApiToken(token), expected.token);
+      if (expected.standingPro) {
+        const entry = new URL(page.url());
+        if (entry.origin !== 'https://www.aerobeat-workouts.com' || entry.pathname !== '/review/latest-game/integration.html')
+          throw new Error('Standing Pro Search requires the installed Latest game');
+        const { signInStandingPro } = await import('./standing-pro-auth.mjs');
+        J.proSession = await signInStandingPro(page);
+      } else if (expected.token) await ev(token => window.__integration.setApiToken(token), expected.token);
       const account = await ev(async () => {
         const x = window.__integration, a = x.auth.athlete;
         const rights = a ? await x.auth.api.request('/v1/music') : null;
@@ -4068,9 +4074,9 @@ async function round5FirstVertical(J) {
           rights: !a || (rights?.status === 200 && Boolean(rights.body?.rightsAcceptedAt)) };
       });
       must(`${J.j} ${expected.kind} genuine server identity and completed owned setup`, account.tier === expected.tier
-        && account.signedIn === Boolean(expected.token) && (!expected.role || account.roles.includes(expected.role))
+        && account.signedIn === (expected.kind !== 'guest') && (!expected.role || account.roles.includes(expected.role))
         && account.devMode === Boolean(expected.role) && !account.ageRequired && !account.overlay && account.rights
-        && (!expected.token || account.handle), JSON.stringify(account));
+        && (expected.kind === 'guest' || account.handle), JSON.stringify(account));
       if (vrMode && await ev(() => window.__integration.round5.route === 'setup-vr')) {
         // A fresh signed-in identity must measure its own profile, not inherit the guest's.
         await grips([-0.8, 1.4, -0.05], [0.8, 1.4, -0.05]);
@@ -4823,6 +4829,10 @@ try {
       else if (!results.some((r) => r.name === error.message)) step(`${journey} aborted`, false, error.message);
       if (J && journey !== 'quest2-legibility') { const buf = await J.page.screenshot().catch(() => null); if (buf) writeFileSync(path.join(outDir, `failure-${journey}.png`), buf); }
     } finally {
+      if (J?.proSession) {
+        const closed = await J.proSession.close().catch(() => null);
+        step('Standing Pro page and Cognito sign-out', closed?.signedOut === true && closed?.globalSignedOut === true);
+      }
       if (J) { pageErrors.push(...J.errors.map((e) => journey === 'quest2-legibility' ? '[quest2-legibility] NATIVE_PAGE_ERROR' : `[${journey}] ${e}`)); await J.context.__dailyStopTrace?.(); await J.context.close().catch(() => {}); }
       journeyTimes[journey] = Math.round((Date.now() - started) / 1000);
     }

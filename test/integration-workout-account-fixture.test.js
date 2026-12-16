@@ -29,6 +29,16 @@ test('missing clearance, unknown case and missing token fail before any runtime'
   assert.throws(() => workoutAccountConfig(['workout-entitlements'], flags('paid'), {}), /Missing owned genuine/);
   assert.throws(() => workoutAccountConfig(['workout-entitlements'], flags('paid'), { AEROBEAT_WORKOUT_ACCOUNT_TOKEN: ' ' }), /Missing owned genuine/);
 });
+test('standing Pro is opt-in for isolated paid Search only, without a fixture token', () => {
+  const config = (overrides = {}, journeys = ['workout-entitlements']) => workoutAccountConfig(journeys,
+    key => ({ 'workout-account': 'paid', 'workout-account-cleared': true, 'standing-pro': true,
+      'beatsaver-search-only': true, ...overrides })[key], forbidden);
+  assert.deepEqual(config(), { ...workoutAccountContract('paid'), token: null, standingPro: true });
+  for (const invalid of [{ 'workout-account': 'guest' }, { 'beatsaver-search-only': false }, { 'standing-pro': 'false' }])
+    assert.throws(() => config(invalid), /isolated paid Search/);
+  assert.throws(() => config({}, ['workout-entitlements', 'home']), /isolated paid Search/);
+  assert.throws(() => config({ 'workout-account-cleared': false }), /requires --workout-account/);
+});
 test('account creation is inert without parent GO', async () => {
   await assert.rejects(createOwnedWorkoutFixtures(), /explicit parent GO/);
 });

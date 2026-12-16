@@ -18,6 +18,11 @@ export function workoutAccountConfig(journeys, flag, env) {
   if (!journeys.includes('workout-entitlements')) return null;
   const kind = flag('workout-account');
   if (!WORKOUT_ACCOUNT_KINDS.includes(kind) || flag('workout-account-cleared') !== true) throw new Error('workout-entitlements requires --workout-account=guest|free|paid|dev-free|dev-paid|admin-on|admin-off and --workout-account-cleared after parent GO');
+  if (flag('standing-pro') !== undefined) {
+    if (flag('standing-pro') !== true || kind !== 'paid' || flag('beatsaver-search-only') !== true || journeys.length !== 1)
+      throw new Error('Standing Pro requires the isolated paid Search-only journey');
+    return { ...workoutAccountContract(kind), token: null, standingPro: true };
+  }
   const token = kind === 'guest' ? null : env.AEROBEAT_WORKOUT_ACCOUNT_TOKEN;
   if (kind !== 'guest' && (typeof token !== 'string' || !token.trim())) throw new Error('Missing owned genuine AEROBEAT_WORKOUT_ACCOUNT_TOKEN');
   return { ...workoutAccountContract(kind), token };
