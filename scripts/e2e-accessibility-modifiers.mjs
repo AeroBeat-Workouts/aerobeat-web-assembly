@@ -50,6 +50,9 @@ const ws = env.AEROBEAT_E2E_BROWSER_WS ?? env.AEROBEAT_BROWSER_WS;
 const cdp = env.AEROBEAT_BROWSER_CDP;
 const guest = env.AEROBEAT_GUEST === '1';
 const ghostNotes = env.AEROBEAT_GHOST_NOTES === '1';
+// AEROBEAT_NATIVE_COMFORT=1: one Guest/Free Flow VR hand, native Daily Preview
+// straight to Start. No fixture import or modifier API writes, including lock probes.
+const nativeComfort = env.AEROBEAT_NATIVE_COMFORT === '1';
 const inputs = (env.AEROBEAT_INPUTS ?? 'flat,vr').split(',');
 const requestedModes = (env.AEROBEAT_MODES ?? (guest ? 'flow' : 'flow,boxing')).split(',');
 const modes = guest ? requestedModes.filter(mode => mode === 'flow') : requestedModes;
@@ -58,7 +61,7 @@ const poseMode = env.AEROBEAT_POSE_MODE ?? 'camera';
 const defaults = { seated: false, oneHanded: null, speed: 1, mirror: false };
 const out = path.resolve(env.AEROBEAT_OUT ?? path.join(repo, '.tmp', `accessibility-${Date.now()}`));
 mkdirSync(out, { recursive: true });
-const report = { evidence: 'unexecuted', installedAcceptance: false, guest, url, poseMode, fixture: env.AEROBEAT_FIXTURE_ZIP ?? `beatsaver:${env.AEROBEAT_MAP_ID ?? '1dcf4'}`, cases: [], gaps: [], setupError: null };
+const report = { evidence: 'unexecuted', installedAcceptance: false, guest, nativeComfort, url, poseMode, fixture: nativeComfort ? 'native API Daily; original CDN source audio' : env.AEROBEAT_FIXTURE_ZIP ?? `beatsaver:${env.AEROBEAT_MAP_ID ?? '1dcf4'}`, cases: [], gaps: [], setupError: null };
 let browser;
 const contexts = new Set();
 const writeReport = () => writeFileSync(path.join(out, 'results.json'), JSON.stringify(report, null, 2));
@@ -76,7 +79,10 @@ const snapshot = (game) => game.evaluate(g => ({
 }));
 const stateWait = (page, states, timeout = 30000) => page.waitForFunction(expected => expected.includes(document.querySelector('aero-game')?.graph?.gameplay.getSnapshot().session?.state), states, { timeout });
 const nativeMusicSample = game => game.evaluate(g => ({
+  observedAtMs: performance.now(), session: g.graph.gameplay.getSnapshot().session,
+  modifiers: g.getWorkoutModifiersSnapshot(),
   clock: g.graph.audio.getClockSnapshot(), apiRate: g.graph.audio.getPlaybackRate(), sourceId: g.graph.audio.getSource()?.id,
+  playbackTransform: g.graph.audio.getSource()?.playbackTransform ?? null,
   media: (window.__accessibilityMedia ?? []).map((record, index) => ({ index,
     contextTimeSeconds: record.context.currentTime, contextState: record.context.state,
     mediaPositionSeconds: record.element.currentTime, rate: record.element.playbackRate,
@@ -86,6 +92,31 @@ const nativeMusicSample = game => game.evaluate(g => ({
   }))
 }));
 const activeMedia = sample => sample.media.filter(media => !media.paused && !media.ended && media.contextState === 'running');
+
+// Five read-only samples over one second; retain the existing .005s freeze
+// tolerance (full-camera loss check below), also applied to the real media element.
+async function observeComfortFreeze(page, game, row, label, states, settings) {
+  const samples = row.nativeComfort[label] = [];
+  const mediaIndex = activeMedia(row.nativeMusic)[0]?.index;
+  for (let i = 0; i < 5; i++) {
+    if (i) await page.waitForTimeout(250);
+    samples.push(await nativeMusicSample(game));
+  }
+  const first = samples[0], mediaStart = first.media.find(m => m.index === mediaIndex);
+  check(row, `${label}: sustained native session, song clock and audio position freeze`,
+    samples.at(-1).observedAtMs - first.observedAtMs >= 1000 && Boolean(mediaStart) && Boolean(first.sourceId)
+      && samples.every(sample => {
+        const media = sample.media.find(m => m.index === mediaIndex);
+        return states.includes(sample.session.state) && !sample.clock.playing
+          && sample.modifiers.locked && Object.entries(settings).every(([key, value]) => sample.modifiers[key] === value)
+          && sample.sourceId === first.sourceId && activeMedia(sample).length === 0
+          && [sample.clock.positionSeconds, sample.session.timelinePositionMs, media?.mediaPositionSeconds].every(Number.isFinite)
+          && media.paused && !media.ended && !media.errorCode
+          && Math.abs(sample.clock.positionSeconds - first.clock.positionSeconds) <= .005
+          && Math.abs(sample.session.timelinePositionMs - first.session.timelinePositionMs) <= 5
+          && Math.abs(media.mediaPositionSeconds - mediaStart.mediaPositionSeconds) <= .005;
+      }), samples);
+}
 
 // This is NOT a replacement camera/CV/audio/content service. Only getLatestPoseFrame
 // is adapted at the existing runner's CV-output seam. Missing wrists are omitted,
@@ -143,8 +174,9 @@ async function importFixture(game, page) {
 
 function chartChecks(row, data, base, settings) {
   const c = data.content, v = c.selectedVariant, events = c.resolvedEvents ?? [];
-  check(row, 'real imported nonempty chart', events.length > 0 && Boolean(c.song?.audio?.filePath), { packageId: c.packageId, variant: v, events: events.length, audio: c.song?.audio });
-  check(row, 'modified identity differs, unranked and local-only', v.ranked === false && v.localOnly === true && JSON.stringify(v.scoreIdentityHash) !== JSON.stringify(base.selectedVariant.scoreIdentityHash), v);
+  check(row, nativeComfort ? 'native Daily provides a real nonempty chart' : 'real imported nonempty chart', events.length > 0 && Boolean(c.song?.audio?.filePath), { packageId: c.packageId, variant: v, events: events.length, audio: c.song?.audio });
+  if (nativeComfort) check(row, 'native comfort chart is unranked and local-only', v.ranked === false && v.localOnly === true, v);
+  else check(row, 'modified identity differs, unranked and local-only', v.ranked === false && v.localOnly === true && JSON.stringify(v.scoreIdentityHash) !== JSON.stringify(base.selectedVariant.scoreIdentityHash), v);
   const expected = ['seated', `one_handed_${settings.oneHanded}`, ...(settings.speed === 1 ? [] : [settings.speed === .75 ? 'speed_slow' : 'speed_fast'])];
   check(row, 'legal seated/one-hand/speed modifiers reach content without mirror', expected.every(id => v.modifierIds.includes(id)) && !v.modifierIds.includes('mirror') && (!guest || v.modifierIds.every(id => expected.includes(id))), v.modifierIds);
   const bad = [], times = [];
@@ -703,6 +735,24 @@ async function runCase(input, mode, hand, iwer) {
       check(row, 'native Ghost Notes choice is editable in both directions', on?.selected === true && off?.selected === false, row.ghostNotes.editability);
       await shot('ghost-default-off');
     }
+    const controlled = input === 'vr' || poseMode === 'landmarks';
+    const inactive = hand === 'left' ? 'right' : 'left';
+    let base;
+    if (nativeComfort) {
+      row.nativeComfort = { preview: await page.evaluate(() => ({
+        playlistId: window.__integration.round5.playlistId,
+        daily: window.__integration.content.playlistOfTheDay,
+        source: window.__integration.content.sources?.playlistOfTheDay,
+        choices: window.__integration.round5.previewSnapshot,
+        modifiers: window.__integration.game.getWorkoutModifiersSnapshot()
+      })) };
+      check(row, 'native comfort Preview is the actual API Daily',
+        row.nativeComfort.preview.source === 'api-daily'
+          && row.nativeComfort.preview.playlistId === row.nativeComfort.preview.daily.id,
+        row.nativeComfort.preview);
+      await shot('native-comfort-preview');
+      if (controlled) await setMissing(page, input, inactive, true);
+    } else {
     await pressMenu(page, 'v2-nav-library');
     await page.waitForFunction(() => window.__integration.round5.route === 'library');
     if (!guest) await game.evaluate((g, value) => g.setWorkoutModifiers(value), defaults);
@@ -711,7 +761,7 @@ async function runCase(input, mode, hand, iwer) {
     const variantId = await game.evaluate((g, ruleset) => g.graph.content.getSnapshot().variants.find(v => v.rulesetId === ruleset && !(v.modifierIds?.length))?.variantId ?? null, ruleset);
     check(row, 'fixture offers requested real input/mode variant (no fallback)', Boolean(variantId), { ruleset });
     await game.evaluate((g, id) => g.selectVariant(id), variantId);
-    const base = (await snapshot(game)).content;
+    base = (await snapshot(game)).content;
     // Exercise independent comfort choices against genuine imported authored events.
     row.hazards = [];
     if (!guest) {
@@ -767,8 +817,6 @@ async function runCase(input, mode, hand, iwer) {
       check(row, 'public setter returns entire selected record, unlocked', !applied.locked && Object.entries(settings).every(([k, v]) => applied[k] === v), applied);
       chartChecks(row, await snapshot(game), base, settings);
     }
-    const controlled = input === 'vr' || poseMode === 'landmarks';
-    const inactive = hand === 'left' ? 'right' : 'left';
     if (controlled) await setMissing(page, input, inactive, true);
     // Latest keeps imports under Your Workouts, separate from Recent activity.
     // Reach the actual native filter through its scroll arrows, not a route/state write.
@@ -814,6 +862,7 @@ async function runCase(input, mode, hand, iwer) {
           && JSON.stringify(before.content.resolvedEvents) === JSON.stringify(after.content.resolvedEvents)
           && JSON.stringify(before.content.selectedVariant) === JSON.stringify(after.content.selectedVariant), row.ghostNotes.enabled);
       await shot('ghost-enabled-preview');
+    }
     }
     if (input === 'vr') check(row, 'normal setup retains the genuine menu XR session for Library Play', await page.evaluate(() => window.__integration.menu.xr.active));
     if (input === 'flat' && poseMode === 'camera') await game.evaluate(g => {
@@ -900,14 +949,26 @@ async function runCase(input, mode, hand, iwer) {
     // Library preparation can expose a calibrating graph before native Start.
     // Observe the actual commit/input, not the lock that this probe must test.
     // RC Between has no bound Start-now action; native readiness advances it.
-    await page.waitForFunction(({ packageId, input }) => {
+    await page.waitForFunction(({ packageId, input, nativeComfort, dailyId }) => {
       const x = window.__integration, g = x.game, s = g.graph.gameplay.getSnapshot().session;
-      return x.state.mode === 'game' && x.state.run?.map?.library?.packageId === packageId
+      const selected = nativeComfort
+        ? x.state.run?.playlist?.id === dailyId && x.state.run?.map?.id === x.state.run?.playlist?.maps?.[0]?.id
+          && Boolean(s.packageId) && s.packageId === g.graph.content.getSnapshot().packageId
+        : x.state.run?.map?.library?.packageId === packageId;
+      return x.state.mode === 'game' && selected
         && g.sessionStartRequested === true && g.sessionInputKind === (input === 'vr' ? 'xr' : 'camera')
         && s?.purpose === 'play' && ['calibrating', 'countdown', 'playing'].includes(s.state);
-    }, { packageId: base.packageId, input }, { timeout: 90000 });
-    const locked = await game.evaluate(async (g, value) => { let rejected = false; try { await g.setWorkoutModifiers(value); } catch { rejected = true; } return { rejected, snapshot: g.getWorkoutModifiersSnapshot() }; }, defaults);
-    check(row, 'Start locks choices through calibration/play', locked.rejected && locked.snapshot.locked, locked);
+    }, { packageId: base?.packageId ?? null, input, nativeComfort, dailyId: row.nativeComfort?.preview.daily.id ?? null }, { timeout: 90000 });
+    const locked = nativeComfort
+      ? { snapshot: await game.evaluate(g => g.getWorkoutModifiersSnapshot()) }
+      : await game.evaluate(async (g, value) => { let rejected = false; try { await g.setWorkoutModifiers(value); } catch { rejected = true; } return { rejected, snapshot: g.getWorkoutModifiersSnapshot() }; }, defaults);
+    check(row, 'Start locks choices through calibration/play', (nativeComfort || locked.rejected) && locked.snapshot.locked, locked);
+    if (nativeComfort) {
+      row.nativeComfort.start = await snapshot(game);
+      check(row, 'native Start propagates every staged comfort choice without API reapply',
+        Object.entries(settings).every(([key, value]) => locked.snapshot[key] === value), locked.snapshot);
+      await shot('native-comfort-start');
+    }
     if (ghostNotes) check(row, 'Start rejects Ghost-off reset and retains frozen Ghost-on choice', locked.rejected && locked.snapshot.locked && locked.snapshot.ghostNotes === true, locked);
     let cameraMotionPromise = null;
     if (input === 'flat' && poseMode === 'camera' && env.AEROBEAT_CAMERA_MOTION === '1') {
@@ -922,6 +983,15 @@ async function runCase(input, mode, hand, iwer) {
     try { await stateWait(page, ['playing'], 45000); }
     finally { await collectCalibrationTrace(); }
     const started = await snapshot(game);
+    if (nativeComfort) {
+      row.nativeComfort.playing = started;
+      row.nativeComfort.run = await page.evaluate(() => {
+        const run = window.__integration.state.run;
+        return { playlistId: run.playlist.id, map: run.map, settings: run.settings, recipe: run.recipe };
+      });
+      check(row, 'playing retains native Preview comfort choices and run lock',
+        started.modifiers.locked && Object.entries(settings).every(([key, value]) => started.modifiers[key] === value), started.modifiers);
+    }
     if (input === 'vr') {
       row.xrCalibration = await game.evaluate(g => ({ calibration: g.xrPresentation?.calibration ?? null, head: { x: window.__xrDevice.position.x, y: window.__xrDevice.position.y, z: window.__xrDevice.position.z } }));
       const shoulder = row.xrCalibration.calibration?.shoulderHeightM;
@@ -940,7 +1010,7 @@ async function runCase(input, mode, hand, iwer) {
     }
     else check(row, 'IWER presents without camera lease', row.media.presenting && !row.media.lease.includes('camera'), row.media);
     if (controlled) check(row, 'missing inactive hand does not block calibration/play', started.session.state === 'playing', { equipment: started.equipment, inactive });
-    if (!guest) {
+    if (!guest || nativeComfort) {
     const a = await nativeMusicSample(game);
     await page.waitForTimeout(1500);
     const b = await nativeMusicSample(game);
@@ -952,7 +1022,7 @@ async function runCase(input, mode, hand, iwer) {
     const measuredRate = (b.clock.positionSeconds - a.clock.positionSeconds) / contextDelta;
     const mediaRatio = (mediaB.mediaPositionSeconds - mediaA.mediaPositionSeconds) / (mediaB.contextTimeSeconds - mediaA.contextTimeSeconds);
     row.nativeRateObservation = { a, b, measuredRate, mediaRatio };
-    check(row, 'native music position and public song clock advance together at selected speed', Number.isFinite(mediaRatio) && Number.isFinite(measuredRate) && contextDelta > .5 && a.clock.playing && b.clock.playing && Math.abs(measuredRate - settings.speed) < .03 && Math.abs(mediaRatio - settings.speed) < .03 && [a, b].every((sample, index) => { const media = index ? mediaB : mediaA; return media.preservesPitch === true && media.rate === settings.speed && sample.apiRate === settings.speed && Math.abs(sample.clock.positionSeconds - media.mediaPositionSeconds) < .05 && Math.abs(sample.clock.contextTimeSeconds - media.contextTimeSeconds) < .03; }), row.nativeRateObservation);
+    check(row, 'native music position and public song clock advance together at selected speed', Number.isFinite(mediaRatio) && Number.isFinite(measuredRate) && contextDelta > .5 && a.clock.playing && b.clock.playing && Math.abs(measuredRate - settings.speed) < .03 && Math.abs(mediaRatio - settings.speed) < .03 && [a, b].every((sample, index) => { const media = index ? mediaB : mediaA; const lead = nativeComfort ? sample.playbackTransform?.leadSeconds ?? 0 : 0; return Number.isFinite(lead) && media.preservesPitch === true && media.rate === settings.speed && sample.apiRate === settings.speed && Math.abs(sample.clock.positionSeconds - (media.mediaPositionSeconds + lead)) < .05 && Math.abs(sample.clock.contextTimeSeconds - media.contextTimeSeconds) < .03; }), row.nativeRateObservation);
     }
     await shot('playing');
     if (ghostNotes) {
@@ -977,8 +1047,14 @@ async function runCase(input, mode, hand, iwer) {
       check(row, 'authored hit occurs .75–4.5s after actual pixel-observed held-image cut, excluding recording seam', Boolean(row.cameraMotion.continuousMotionHit), { phaseLimitation: row.cameraMotion.phaseLimitation, hit: row.cameraMotion.continuousMotionHit });
     } else report.gaps.push(`${row.id}: no webcam hit driver; untouched recording is not assumed to hit authored targets`);
     await game.evaluate(g => g.pause());
-    const paused = await game.evaluate(async (g, value) => { let rejected = false; try { await g.setWorkoutModifiers(value); } catch { rejected = true; } return { rejected, clock: g.graph.audio.getClockSnapshot(), modifiers: g.getWorkoutModifiersSnapshot() }; }, defaults);
-    check(row, 'manual pause retains run lock and freezes clock', paused.rejected && paused.modifiers.locked && !paused.clock.playing, paused);
+    const paused = nativeComfort
+      ? await snapshot(game)
+      : await game.evaluate(async (g, value) => { let rejected = false; try { await g.setWorkoutModifiers(value); } catch { rejected = true; } return { rejected, clock: g.graph.audio.getClockSnapshot(), modifiers: g.getWorkoutModifiersSnapshot() }; }, defaults);
+    check(row, 'manual pause retains run lock and freezes clock', (nativeComfort || paused.rejected) && paused.modifiers.locked && !paused.clock.playing, paused);
+    if (nativeComfort) {
+      await observeComfortFreeze(page, game, row, 'manualPause', ['paused_manual'], settings);
+      await shot('native-comfort-paused');
+    }
     if (ghostNotes) {
       check(row, 'paused run rejects Ghost-off reset and retains Ghost-on choice', paused.rejected && paused.modifiers.locked && paused.modifiers.ghostNotes === true, paused);
       await shot('ghost-paused');
@@ -991,6 +1067,7 @@ async function runCase(input, mode, hand, iwer) {
       await stateWait(page, ['paused_tracking', 'calibrating'], 15000);
       const missing = await snapshot(game);
       check(row, 'selected-hand loss pauses safety and audio', missing.session.state !== 'playing' && !missing.clock.playing, { session: missing.session, clock: missing.clock, equipment: missing.equipment });
+      if (nativeComfort) await observeComfortFreeze(page, game, row, 'selectedHandLoss', ['paused_tracking', 'calibrating'], settings);
       await shot('selected-hand-missing');
     } else {
       report.gaps.push(`${row.id}: untouched-camera fixture cannot deterministically remove only the selected wrist; isolated selected-hand loss remains unproven`);
@@ -1051,6 +1128,11 @@ async function runCase(input, mode, hand, iwer) {
     } else {
       const stopped = await snapshot(game);
       check(row, 'guest Stop freezes native audio and releases run lock', !stopped.clock.playing && !stopped.modifiers.locked, stopped);
+      if (nativeComfort) {
+        row.nativeComfort.stopped = stopped;
+        check(row, 'native Daily Stop retains every comfort choice and unlocks',
+          Object.entries(settings).every(([key, value]) => stopped.modifiers[key] === value), stopped.modifiers);
+      }
       await shot('stopped');
     }
     check(row, 'no browser page/console errors', row.errors.length === 0, row.errors);
@@ -1101,6 +1183,13 @@ async function runCase(input, mode, hand, iwer) {
 }
 
 try {
+  if (nativeComfort) {
+    assert.ok(guest && !ghostNotes && env.AEROBEAT_STANDING_PRO !== '1' && !env.AEROBEAT_STORAGE_STATE
+      && inputs.length === 1 && inputs[0] === 'vr' && requestedModes.length === 1 && requestedModes[0] === 'flow'
+      && hands.length === 1 && poseMode === 'camera',
+    'Native comfort requires explicit Guest, one VR Flow mode and one chosen hand; no Pro/Ghost/auth/landmark lane');
+    report.gaps.push('Native comfort: observes one Daily song only, not full-song/playlist completion, recovery, first-ever one-controller setup, paid modifiers or physical-headset acceptance. No API reset/rejection probe is attempted.');
+  }
   report.gaps.push('Measured pitch is not proven by this native journey; the existing isolated audio regression owns that check. Imported-song clock/rate/preservesPitch observations are not measured pitch evidence.');
   if (ghostNotes) {
     assert.ok(!guest && poseMode !== 'landmarks', 'Ghost coverage requires genuine paid admission and no landmark injection');
