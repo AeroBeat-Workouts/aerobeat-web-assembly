@@ -105,6 +105,36 @@ for (const [reason, interrupt] of Object.entries({
   assert.deepEqual(f.selected, []);
 });
 
+test('XR panel pose, cursor projection and tip hit agree through both turns and return to menu', () => {
+  const runtime = readFileSync(new URL('../src/menu/runtime.js', import.meta.url), 'utf8');
+  const part = (start, end) => runtime.slice(runtime.indexOf(start), runtime.indexOf(end, runtime.indexOf(start)));
+  const make = new Function('pc', 'hands', 'WRIST_DIAMETER', `
+    const DW=1600, DH=1000, TAN=.5, FOCAL=1000, PITCH=-6, CAM_POS=new pc.Vec3(0,1.6,0);
+    const cam={getRotation:()=>new pc.Quat().setFromEulerAngles(PITCH,0,0)}, changingTheme=false, busy=()=>false;
+    ${part('  const CAM_ROT =', '  const worldLayer =')}
+    ${part('  function setPanelYaw(', '  if (hudYaw)')}
+    ${part('  const targetDepths =', '  xr = createXr(')}
+    return {setPanelYaw, worldAt, rayAt, rayToDesign};`);
+  let center;
+  const panel = make(pc, { targets: [{ name: 'pause', entity: { getPosition: () => center } }],
+    targetsOnScreen: () => ({ pause: { left: 190, right: 410, top: 280, bottom: 320 } }) }, WRIST_DIAMETER);
+  const depth = -20 / panel.rayAt(300, 300).z;
+  const tip = new pc.Vec3(.2, 1.3, -.6);
+  const forward = panel.worldAt(300, 300, depth);
+  for (const yaw of [0, 15, 90, 180, -135, -90, 0]) {
+    panel.setPanelYaw(yaw);
+    assert.equal(-20 / panel.rayAt(300, 300).z, depth);
+    center = panel.worldAt(300, 300, depth);
+    const angle = yaw * Math.PI / 180;
+    const expected = new pc.Vec3(forward.x * Math.cos(angle) + forward.z * Math.sin(angle),
+      forward.y, forward.z * Math.cos(angle) - forward.x * Math.sin(angle));
+    assert.ok(center.distance(expected) < 1e-5, `world position at ${yaw} degrees`);
+    const hit = panel.rayToDesign(tip, center.clone().sub(tip).normalize());
+    assert.ok(hit.overControl && hit.point.distance(center) < 1e-5);
+    assert.ok(Math.abs(hit.x - 300) < 1e-5 && Math.abs(hit.y - 300) < 1e-5);
+  }
+});
+
 test('equipment origin determines hover, line and trigger hit without moving the world ray', t => {
   let tip = 1;
   const f = fixture(t, false, () => ({ x: tip, y: 0, z: 0 }));
