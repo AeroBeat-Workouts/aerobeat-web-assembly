@@ -25,15 +25,22 @@ const configure = method("configureGameplayFromContent", "gameplayContentPurpose
 const selectVariant = method("performSelectVariant", "selectGameplayAxes");
 const selectContent = source.slice(source.indexOf("  async performSelectContent("), source.indexOf("\n  async selectVariant(", source.indexOf("  async performSelectContent(")));
 const recover = method("recoverFailedContentConfiguration", "gameplayContentPurpose");
+const preparedKnee = method("preparedKneeForContent", "bindPreparedKneeContent");
+const authoredTransitions = method("authoredTransitionsForContent", "authoredSessionAt");
+const composeKnee = method("composeSelectedKneeContent", "bindKneeRuntimeContent");
+const futureKnee = method("prepareFutureKneeContent", "constructor");
+import { defaultWorkoutModifiers, workoutModifierIds, workoutRuntimeModifierIds } from "../src/workout-modifiers.js";
 const methods = new Function(
+  "defaultWorkoutModifiers", "workoutModifierIds", "workoutRuntimeModifierIds",
   "gameplayRulesetIds",
   "gameplayFlowColliderSettings",
   "gameplayBoxingColliderSettings",
   "VISUAL_TEST_CONTENT_OPTIONS",
   "conversionRecipeIds",
   "isBoxingColliderRulesetId",
-  `return ({${extendScoringClock},${configure},${selectVariant},${selectContent.replace(/\n  async recoverFailedContentConfiguration\(/u, ",\n  async recoverFailedContentConfiguration(")}})`
+  `return ({${authoredTransitions},${preparedKnee},${composeKnee},${futureKnee},${extendScoringClock},${configure},${selectVariant},${selectContent.replace(/\n  async recoverFailedContentConfiguration\(/u, ",\n  async recoverFailedContentConfiguration(")}})`
 )(
+  defaultWorkoutModifiers, workoutModifierIds, workoutRuntimeModifierIds,
   { flow: "flow_colliders_v1", boxingCollider: "boxing_collider_v1" },
   () => defaultFlowColliderSettings,
   () => ({}),
@@ -62,7 +69,8 @@ const judgedIds = new Set();
 const activeIds = new Set();
 const content = {
   state: "ready", packageId: "song",
-  getSnapshot: () => ({ state: "ready", packageId: "song", selectedVariant: selected, resolvedEvents: resolved }),
+  getMusicalVariants: () => null,
+  getSnapshot: () => ({ state: "ready", packageId: "song", variants: [flowVariant, boxingVariant], selectedVariant: selected, resolvedEvents: resolved }),
   setPlaybackState({ state, positionMs, judgedEventIds = [], activeEventIds = [] }) {
     playbackState = state; playbackPositionMs = positionMs;
     judgedIds.clear(); activeIds.clear();
