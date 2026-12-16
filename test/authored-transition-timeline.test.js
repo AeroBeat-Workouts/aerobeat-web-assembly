@@ -1,7 +1,15 @@
 // @ts-check
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createAuthoredTransitionTimeline, authoredTransitionStateAt, authoredXrLaneState, authoredXrLaneFrames } from '../src/authored-transition-timeline.js';
+import { createAuthoredTransitionTimeline, authoredTransitionStateAt, authoredXrLaneState, authoredXrLaneFrames, authoredHudYawAt } from '../src/authored-transition-timeline.js';
+
+test('HUD turns both ways across north, reaches the lane at cut and rewinds with audio', () => {
+  const timeline = createAuthoredTransitionTimeline(annotations());
+  for (const [ms, yaw] of [[4000, 0], [6650, 0], [6825, 15], [7000, 30], [10650, 30], [10825, 15], [11000, 0], [14500, 0], [6825, 15]]) {
+    assert.equal(authoredHudYawAt(timeline, ms), yaw);
+  }
+  assert.equal(authoredTransitionStateAt(timeline, 6825).headingDegrees, 0, 'judge stays on departing lane');
+});
 
 const cut = (id, cueTimeMs, cutTimeMs, state) => ({ id, sourceCandidateId: id, sourceCandidateKind: 'section', cueTimeMs, cutTimeMs, authoredBeat: cutTimeMs / 500, state });
 function annotations() {
