@@ -4639,7 +4639,9 @@ async function checkPreviewContent35() {
     ok(tab?.interactive && !tab.hidden && body?.hidden && !body.interactive && difficulty?.hidden && !difficulty.interactive,
       'mobile switcher stays live while Settings and Playlist controls are hidden and disabled behind the editor');
     await change('preview-tab-workout'); await retained('mobile Settings tab dismisses the editor', false);
-    ok(!(await panel('preview-song-editor')) && (await panel('preview-workout'))?.hidden === false, 'mobile switcher restores Settings from the editor');
+    const workout = await panel('preview-workout'), editor = await panel('preview-song-editor');
+    ok(workout?.enabled && !workout.hidden && !editor,
+      `mobile switcher restores Settings from the editor: ${JSON.stringify({ workout, editor })}`);
     await change('preview-tab-playlist'); await change(sampleKey); await center('preview-song-editor');
     await change('preview-song-close'); await retained('mobile Close restores SAME Settings', false);
     ok((await part('preview-tab-workout'))?.interactive && !(await panel('preview-workout'))?.hidden && !(await panel('preview-song-editor')), 'mobile Close returns Settings, not a discarded Playlist editor');
