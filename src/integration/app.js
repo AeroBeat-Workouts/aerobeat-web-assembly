@@ -112,8 +112,8 @@ const pick = (/** @type {{provider: string, mapId: string}} */ song, /** @type {
 const apiContent = createApiContent({ game, say, getToken: auth.getToken, signedIn: () => auth.signedIn, tokenReady: auth.tokenReady, pick });
 // Preparation belongs to the exact run, not mutable Preview choices at a later poll.
 const nextSong = createNextSongPreparation(async (map, via, options, run) => {
+  const difficulty = run.settings?.songEdits?.get(map)?.difficulty ?? run.settings?.difficulty;
   if (map.library) {
-    const difficulty = run.settings?.difficulty;
     if (effectiveAthleteDifficulty(difficulty).mode === "automatic") return map.library;
     const song = game.libraryView.songs.find((song) => song.collectionId === map.library.collectionId);
     return { ...map.library, packageId: initialPreparedDifficulty(song?.difficulties ?? [], difficulty).packageId };
@@ -122,7 +122,7 @@ const nextSong = createNextSongPreparation(async (map, via, options, run) => {
   // Catalog-only BeatSaver cards use the same server preparation as API cards.
   // A cache miss must never generate charts on the athlete's XR render thread.
   const song = apiContent.isApiSong(map) ? map : { ...map, provider: "beatsaver", mapId: map.id };
-  const selection = await apiContent.prepare(song, via, { ...options, recipe, difficulty: run.settings?.difficulty, deferRefresh: options.background,
+  const selection = await apiContent.prepare(song, via, { ...options, recipe, difficulty, deferRefresh: options.background,
     // Preview owners have no run purpose until actual Workout promotion.
     // Authorized next-song prefetch already belongs to a real playing run.
     readOnly: options.background && !run.purpose,
@@ -133,7 +133,7 @@ const nextSong = createNextSongPreparation(async (map, via, options, run) => {
 }, async (selection, { signal }) => {
   if (selection) await game.refreshLibrary(undefined, { autoSelect: false, preparedSelection: selection, signal });
 }, (run, map) => JSON.stringify([map.provider ?? 'beatsaver', map.mapId ?? map.id, map.versionHash ?? null,
-  run.recipe, run.settings, vertical.previewAuthGeneration, state.athleteTier,
+  run.recipe, run.settings, run.settings?.songEdits?.get(map)?.difficulty, vertical.previewAuthGeneration, state.athleteTier,
   calibrationUi.generation, game.connectedGeneration]));
 /** GET /v1/inbox, POST /v1/inbox/:id/read (signed in; null = no inbox shown). */
 const inbox = createInbox({ request: (path, o) => auth.api.request(path, o), signedIn: () => auth.signedIn });
@@ -1110,7 +1110,7 @@ function primaryView() {
       error: vertical.error || (needsVr ? "Lane changes require VR. Enter VR or choose lanes Off." : ""),
       useTheme: isThemePickerTier(state.athleteTier) ? readPlaylistThemeToggle(pickerStorage(), vertical.playlist?.id) !== false : Boolean(vertical.playlist?.themeId), progress: vertical.progress };
     const theme = themeCatalog.themes.find(entry => entry.id === vertical.playlist?.themeId);
-    return { ...view, model: previewScreenModel({ ...view, playlist: vertical.playlist,
+    return { ...view, model: previewScreenModel({ ...view, playlist: vertical.playlist, songEdits: vertical.songEdits,
       imageFor, providerLogo: imageFor(BRAND_PROVIDER_LOGO_URL), theme, themeAllowed: isThemePickerTier(state.athleteTier),
       themeImage: imageFor(round5ThemePreviews[theme?.id] ?? theme?.previewUrl),
       songAudioPreview: vertical.songAudioPreview?.snapshot() }) };
@@ -1167,7 +1167,7 @@ function selectPlaylist(playlist, initialSongId = null) {
   if (playlist.removed) { leaveRound5(); void openRemovedPlaylist(playlist); return; }
   if (vertical.playlist !== playlist) vertical.songAudioPreview?.stop();
   vertical.previewReturn = ["search", "library", "archive", "for-you"].includes(vertical.route) ? vertical.route : "home";
-  vertical.playlist = playlist; vertical.page = 0; vertical.error = "";
+  vertical.playlist = playlist; vertical.songEdits = undefined; vertical.page = 0; vertical.error = "";
   vertical.progress = undefined; vertical.progressMine = null;
   showRound5("preview", typeof initialSongId === "string" ? { initialSongId } : null);
   if (playlist.id && !playlist.generated && playlist.source !== "library") void loadPlaylistProgress(playlist);
@@ -1256,13 +1256,14 @@ function workoutPreparationSnapshot(playlist, choices = previewChoices()) {
   const { locked, ...modifiers } = previewModifiers();
   return { recipe: createRunRecipe(choices), settings: Object.freeze({ modifiers: Object.freeze(modifiers),
     difficulty: vertical.difficulty,
+    ...(playlist === vertical.playlist && vertical.songEdits && { songEdits: vertical.songEdits }),
     useTheme: isThemePickerTier(state.athleteTier) ? readPlaylistThemeToggle(pickerStorage(), playlist.id) !== false : true }),
     athlete: auth.athlete, tier: state.athleteTier, authGeneration: vertical.previewAuthGeneration,
     graph: game.graph, connectionGeneration: game.connectedGeneration, menu, profileGeneration: calibrationUi.generation,
     profileCommit: calibrationUi.savedCommit };
 }
 function matchingPreviewPreparation(owner, playlist, map, snapshot) {
-  return owner?.playlist === playlist && owner.map === map &&
+  return owner?.playlist === playlist && owner.map === map && owner.settings.songEdits === snapshot.settings.songEdits &&
     ["athlete", "tier", "authGeneration", "graph", "connectionGeneration", "menu", "profileGeneration", "profileCommit"]
       .every((key) => owner[key] === snapshot[key]) &&
     // Ordinary Flow/Boxing share the same complete family; only selected API axes
@@ -1271,7 +1272,7 @@ function matchingPreviewPreparation(owner, playlist, map, snapshot) {
 }
 function preparePreviewSong() {
   if (starting || state.mode !== "menu") return;
-  const playlist = vertical.playlist, map = playlist?.maps?.[0];
+  const playlist = vertical.playlist, map = playlist?.maps?.find(m => !m.removed && !vertical.songEdits?.get(m)?.skipped);
   if (vertical.input === "mouse" || vertical.route !== "preview" || !round5Host?.active || !map || map.library || game.isConnected === false) {
     clearPreviewPreparation(); return;
   }
@@ -1486,14 +1487,29 @@ function showRound5(route, supplied = null, actions = null) {
       const remove = screen.remove.bind(screen);
       return { ...screen, remove() { remove(); entry.dispose(); } };
     } else if (route === "preview") {
+      const playlist = vertical.playlist;
+      const editSong = (id, patch) => {
+        if (!round5Host?.active || vertical.route !== "preview" || vertical.playlist !== playlist || vertical.busy || starting) return;
+        const map = playlist.maps.find(m => (m.id ?? m.mapId ?? m.collectionId) === id);
+        if (!map || map.removed) return;
+        // Copy on edit: preparation and admitted runs retain their exact choices.
+        const edits = new Map(vertical.songEdits);
+        if (patch) edits.set(map, { ...edits.get(map), ...patch });
+        else edits.delete(map);
+        vertical.songEdits = edits.size ? edits : undefined;
+        vertical.error = ""; refreshRound5();
+      };
       // Normal background preparation never selects content or starts a session.
       screen = renderPreviewV2(kit, { ...view, previewReturn: vertical.previewReturn }, {
         back: () => { showRound5(vertical.previewReturn ?? "home"); void applyHomeTheme(); }, home: () => { showRound5("home"); void applyHomeTheme(); },
         play: () => { const p = vertical.playlist, choices = previewChoices();
           if (vertical.busy) return;
           if (!p?.maps?.length) { vertical.error = "This playlist has no available songs. Choose another playlist."; refreshRound5(); return; }
+          const included = p.maps.filter(m => !m.removed && !vertical.songEdits?.get(m)?.skipped);
+          if (!included.length) return;
+          const queue = included.length === p.maps.length ? p.maps : included;
           if (!admitWorkout(choices)) return;
-          void startRun("play", p, p.maps[0], Boolean(menu.xr.active), p.maps).catch((error) => { vertical.error = message(error); refreshRound5(); say(`Could not start: ${message(error)}`); }); },
+          void startRun("play", p, queue[0], Boolean(menu.xr.active), queue).catch((error) => { vertical.error = message(error); refreshRound5(); say(`Could not start: ${message(error)}`); }); },
         options: () => { showRound5("options"); }, selectMode,
         setLane: selectPreviewLane, setKnees: selectPreviewKnees, setModifier: selectPreviewModifier,
         setDifficulty: (value) => { vertical.difficulty = value; refreshRound5(); },
@@ -1503,6 +1519,9 @@ function showRound5(route, supplied = null, actions = null) {
               vertical.playlist?.id === view.model.playlist.id,
             copied: () => say("Link copied", 1600) }),
           setSongPreview: setSongAudioPreview,
+          setSongSkipped: (id, skipped) => { if (typeof skipped === "boolean") editSong(id, { skipped }); },
+          setSongDifficulty: (id, difficulty) => { if (["auto", 1, 2, 3, 4, 5].includes(difficulty)) editSong(id, { difficulty }); },
+          usePlaylistSettings: id => editSong(id, null),
           reportPlaylist(playlistId, category) {
             const playlist = vertical.playlist;
             if (!round5Host?.active || vertical.route !== "preview" || vertical.busy || !playlistId ||
@@ -1845,7 +1864,7 @@ async function prepareNextSong(run, options) {
  */
 async function playSong(run) {
   if (state.run !== run) return;
-  if (run.settings) game.setAthleteDifficulty(run.settings.difficulty, { paid: paidWorkoutAccess() });
+  if (run.settings) game.setAthleteDifficulty(run.settings.songEdits?.get(run.map)?.difficulty ?? run.settings.difficulty, { paid: paidWorkoutAccess() });
   else syncDifficulty();
   run.preparation?.operation.cancel();
   const map = run.map;

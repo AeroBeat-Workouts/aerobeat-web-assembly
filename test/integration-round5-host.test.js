@@ -802,7 +802,7 @@ test('manual difficulty is free for every tier; public options preserve native I
   // Account-profile binding now precedes the existing reset; the synchronous
   // tier normalizer above and the playSong guard below retain their coverage.
   assert.match(source, /async function applyAthlete\(\) \{\s*vertical.songAudioPreview\?\.stop\(\);\s*clearPreviewPreparation\(\);\s*vertical.previewAuthGeneration = [^\n]+;\s*state.athleteTier = auth.tier;\s*if \(!paidWorkoutAccess\(\)\) \{ previewChoices\(\); previewModifiers\(\); \}\s*vertical.progress = undefined; vertical.progressMine = null;\s*syncDifficulty\(\);/);
-  assert.match(source, /if \(run.settings\) game.setAthleteDifficulty\(run.settings.difficulty, \{ paid: paidWorkoutAccess\(\) \}\);/);
+  assert.match(source, /if \(run.settings\) game.setAthleteDifficulty\(run.settings.songEdits\?\.get\(run.map\)\?\.difficulty \?\? run.settings.difficulty, \{ paid: paidWorkoutAccess\(\) \}\);/);
 });
 
 test('native Library stays host-owned and Library/results Back re-enter production Home without another world', () => {

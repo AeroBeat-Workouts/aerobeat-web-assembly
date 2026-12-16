@@ -22,23 +22,25 @@ export function previewScreenModel(view) {
     disabled: locked, ...extra,
   });
   const theme = playlist?.themeId ? view.theme : null;
-  const songs = maps.map(map => ({
-    id: map.id ?? map.mapId ?? map.collectionId,
-    title: copy(map.songName), artist: copy(map.artist), length: length(map.seconds),
-    source: { kind: 'aerobeat', label: 'AeroBeat', mapper: null, logo: view.providerLogo ?? null },
-    settings: { ...settings },
-    // Root has no per-song override or skip owner: the actual queue contains
-    // every supplied map in its original order and uses the captured recipe.
-    skipped: false, overridden: false, playEnabled: !map.removed,
-    unavailableReason: map.removed ? 'Removed after a copyright notice' : null,
-    artwork: view.imageFor(map.cover),
-    audioPreview: songAudioPreviewAvailable(map, paid) ? {
-      playing: view.songAudioPreview?.songId === (map.id ?? map.mapId ?? map.collectionId) && view.songAudioPreview.playing === true,
-      enabled: !view.loading && view.songAudioPreview?.pending !== true,
-    } : (!map.provider || map.provider === 'beatsaver') && !map.removed
-      ? { playing: false, enabled: false, reason: 'Audio preview is unavailable right now.' }
-      : null,
-  }));
+  const songs = maps.map(map => {
+    const edit = view.songEdits?.get(map);
+    return {
+      id: map.id ?? map.mapId ?? map.collectionId,
+      title: copy(map.songName), artist: copy(map.artist), length: length(map.seconds),
+      source: { kind: 'aerobeat', label: 'AeroBeat', mapper: null, logo: view.providerLogo ?? null },
+      settings: { ...settings, difficulty: edit?.difficulty ?? settings.difficulty },
+      skipped: Boolean(map.removed || edit?.skipped), overridden: Boolean(edit), playEnabled: !map.removed,
+      unavailableReason: map.removed ? 'Removed after a copyright notice' : null,
+      artwork: view.imageFor(map.cover),
+      audioPreview: songAudioPreviewAvailable(map, paid) ? {
+        playing: view.songAudioPreview?.songId === (map.id ?? map.mapId ?? map.collectionId) && view.songAudioPreview.playing === true,
+        enabled: !view.loading && view.songAudioPreview?.pending !== true,
+      } : (!map.provider || map.provider === 'beatsaver') && !map.removed
+        ? { playing: false, enabled: false, reason: 'Audio preview is unavailable right now.' }
+        : null,
+    };
+  });
+  const skippedCount = songs.filter(song => song.skipped).length;
   const friends = view.progress?.friends;
   const progress = !view.signedIn
     ? { kind: 'copy', label: 'Progress', detail: 'Sign in from Home to see your progress.' }
@@ -53,7 +55,7 @@ export function previewScreenModel(view) {
       artwork: view.imageFor(playlist.cover ?? maps[0]?.cover),
       description: copy(playlist.description).trim() || null,
       reportOptions: ISSUE_CHOICES,
-      saved: null, shuffled: false, unavailableSkippedCount: 0, songs,
+      saved: null, shuffled: false, unavailableSkippedCount: skippedCount, songs,
       creator: typeof playlist.owner === 'string' ? playlist.owner : null,
     },
     modes: [['flow', 'Flow'], ['boxing', 'Boxing'], ['mixed', 'Mix']].map(([id, label]) => ({
@@ -80,7 +82,7 @@ export function previewScreenModel(view) {
     theme: theme ? { available: true, enabled: view.useTheme === true, locked: !view.themeAllowed,
       name: theme.name, artwork: view.themeImage, disabled: locked } : null,
     progress,
-    start: { label: 'Workout', enabled: maps.length > 0 && !view.playDisabled && !view.playLocked && !view.loading,
+    start: { label: 'Workout', enabled: maps.length > skippedCount && !view.playDisabled && !view.playLocked && !view.loading,
       reason: view.playLocked ? 'This workout uses Premium features.' : view.error || null },
     busy: view.loading === true, message: view.error || null,
   };
