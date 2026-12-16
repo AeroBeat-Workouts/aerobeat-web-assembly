@@ -24,6 +24,10 @@
 // AEROBEAT_STANDING_PRO=1: exclusively assigned Pico account, fresh genuine login
 // and verified sign-out per case; caller holds .standing-pro.lock + .browser.lock.
 // Use RAM browser temp profile; no DEBUG/PWDEBUG, trace or disk storageState.
+// AEROBEAT_GHOST_NOTES=1: optional paid Flow/Boxing native Ghost toggle + run-lock,
+// Stop retention and read-only live model/material fade observation. Mixed, guards,
+// knees and hazards remain explicit gaps in this seated/one-hand chart journey.
+// Missing live fade evidence reports INCOMPLETE (exit 2), never PASS.
 // AEROBEAT_STORAGE_STATE: optional existing Playwright storage-state file supplied
 // by the authorized account owner. Never writes it or records its contents.
 // The public menu still enforces sign-in/setup/tier requirements; no entitlement injection.
@@ -45,6 +49,7 @@ const url = env.AEROBEAT_TEST_URL;
 const ws = env.AEROBEAT_E2E_BROWSER_WS ?? env.AEROBEAT_BROWSER_WS;
 const cdp = env.AEROBEAT_BROWSER_CDP;
 const guest = env.AEROBEAT_GUEST === '1';
+const ghostNotes = env.AEROBEAT_GHOST_NOTES === '1';
 const inputs = (env.AEROBEAT_INPUTS ?? 'flat,vr').split(',');
 const requestedModes = (env.AEROBEAT_MODES ?? (guest ? 'flow' : 'flow,boxing')).split(',');
 const modes = guest ? requestedModes.filter(mode => mode === 'flow') : requestedModes;
@@ -485,9 +490,7 @@ async function observeCameraMotion(page, game, hand) {
 // Current RC menus are native kit parts, not the hidden aero-game drawer.
 // Resolve real rendered parts and route pointer/controller input through menu.hands.
 // Never invoke callbacks, change routes or call the integration startRun test hook.
-async function configurePreview(page, row, settings) {
-  await page.waitForFunction(() => window.__integration.round5.previewSnapshot && !window.__integration.menu.moving);
-  await page.waitForTimeout(650); // Let newly revealed flat-native controls finish appearing.
+function previewChoices(page) {
   const read = () => page.evaluate(() => window.__integration.round5.previewSnapshot);
   const choice = async id => (await read()).modifiers.find(m => m.id === id);
   const ready = key => page.evaluate(key => {
@@ -515,6 +518,13 @@ async function configurePreview(page, row, settings) {
     }
     assert.equal((await choice(id))?.[field], value, `Native Preview ${id}`);
   };
+  return { read, choice, set };
+}
+
+async function configurePreview(page, row, settings) {
+  await page.waitForFunction(() => window.__integration.round5.previewSnapshot && !window.__integration.menu.moving);
+  await page.waitForTimeout(650); // Let newly revealed flat-native controls finish appearing.
+  const { read, choice, set } = previewChoices(page);
   // Preserve a genuine editable knee choice through Seated transitions. Guest
   // knees are tier-gated: observe preservation only, never manufacture edit proof.
   row.seatedKnee = { before: await read() };
@@ -532,6 +542,53 @@ async function configurePreview(page, row, settings) {
   if (!guest) await set('speed', 'rate', settings.speed);
   row.seatedKnee.after = await read();
   check(row, 'normal Preview stages Seated/chosen-hand and intended speed', (await choice('seated')).selected && (await choice('oneHanded')).hand === settings.oneHanded && (await choice('speed')).rate === settings.speed, await read());
+}
+
+// Existing renderer state used by the native renderer checks: lastModel plus
+// enabled asset-pool instances and their actual mesh materials. Never render,
+// seek, replace materials or install a product observer to obtain a sample.
+async function observeGhostFade(page, game, row) {
+  const seen = new Map();
+  row.ghostFade = { samples: [], pair: null, limitation: null };
+  for (let i = 0; i < 100; i++) {
+    const sample = await game.evaluate(g => {
+      const r = g.graph.renderer, status = r.describe();
+      if (!r.lastModel?.objects || !r.assetPools?.get || !r.assetMaterials?.get)
+        return { unavailable: 'Existing renderer lastModel/assetPools/assetMaterials read boundary unavailable' };
+      const objects = r.lastModel.objects.filter(o => o.kind === 'icon' && !o.removal && o.assetId !== 'bomb/urchin-v1');
+      return { clock: g.graph.audio.getClockSnapshot(), state: g.graph.gameplay.getSnapshot().session.state,
+        assets: status.gameplayAssets.state, frameCount: status.frameCount,
+        icons: objects.map(o => {
+          const entity = (r.assetPools.get(o.assetId) ?? []).find(e => e.enabled && e.name === o.id);
+          return { id: o.id, targetId: o.targetId, assetId: o.assetId, alpha: o.alpha,
+            materials: entity ? (r.assetMaterials.get(entity) ?? []).map(record => ({ name: record.name,
+              baseOpacity: record.opacity, opacity: record.meshInstance.material.opacity,
+              transparent: record.meshInstance.material.transparent, depthWrite: record.meshInstance.material.depthWrite })) : [] };
+        }) };
+    });
+    row.ghostFade.samples.push(sample);
+    if (sample.unavailable) { row.ghostFade.limitation = sample.unavailable; break; }
+    if (sample.state !== 'playing') { row.ghostFade.limitation = 'Native play ended/paused before fade observation completed'; break; }
+    for (const icon of sample.icons) {
+      const before = seen.get(icon.id);
+      if (before && icon.alpha < before.icon.alpha - .05 && sample.clock.positionSeconds > before.clock.positionSeconds) {
+        row.ghostFade.pair = { before, after: { icon, clock: sample.clock, frameCount: sample.frameCount } };
+        const a = before.icon.materials, b = icon.materials;
+        check(row, 'Ghost approach reduces the same live note model alpha and every actual mesh material opacity',
+          sample.assets === 'ready' && sample.frameCount > before.frameCount && a.length > 0 && a.length === b.length
+            && a.some(m => Number.isFinite(m.opacity) && m.opacity > 0)
+            && b.every((m, index) => m.name === a[index].name && m.baseOpacity === a[index].baseOpacity
+              && m.transparent === true && m.depthWrite === false
+              && Number.isFinite(m.opacity) && (a[index].opacity === 0 ? m.opacity === 0
+                : m.opacity < a[index].opacity && Math.abs(m.opacity / a[index].opacity - icon.alpha / before.icon.alpha) < .001)), row.ghostFade.pair);
+        return;
+      }
+      if (icon.materials.length && (!before || icon.alpha > before.icon.alpha)) seen.set(icon.id, { icon, clock: sample.clock, frameCount: sample.frameCount });
+    }
+    await page.waitForTimeout(50);
+  }
+  row.ghostFade.limitation ??= 'No same live note with two decreasing alpha/material samples in the bounded natural-clock window; fade is not proven';
+  report.gaps.push(`${row.id}: ${row.ghostFade.limitation}`);
 }
 
 async function menuTarget(page, key) {
@@ -717,6 +774,12 @@ async function runCase(input, mode, hand, iwer) {
     await pressMenu(page, `preview-mode-${mode}`);
     const settings = { seated: true, oneHanded: hand, speed: guest ? 1 : hand === 'left' ? .75 : 1.25, mirror: false };
     await configurePreview(page, row, settings);
+    if (ghostNotes) {
+      const choice = await previewChoices(page).choice('ghostNotes');
+      row.ghostNotes = { initial: choice };
+      check(row, 'genuine paid native Ghost Notes choice defaults off and is editable', row.menuAdmission.tier === 'paid' && choice?.selected === false && choice.locked === false && choice.disabled === false, choice);
+      await shot('ghost-default-off');
+    }
     await pressMenu(page, 'v2-nav-library');
     await page.waitForFunction(() => window.__integration.round5.route === 'library');
     if (!guest) await game.evaluate((g, value) => g.setWorkoutModifiers(value), defaults);
@@ -815,6 +878,19 @@ async function runCase(input, mode, hand, iwer) {
     await page.waitForFunction(() => window.__integration.round5.route === 'preview');
     check(row, 'native Preview retains the exact imported Library selection',
       await page.evaluate(collectionId => window.__integration.round5.playlistId === `library:${collectionId}`, selected.source.collectionId), selected);
+    if (ghostNotes) {
+      const choices = previewChoices(page);
+      const before = await snapshot(game);
+      await choices.set('ghostNotes', 'selected', true);
+      const after = await snapshot(game);
+      row.ghostNotes.enabled = { choice: await choices.choice('ghostNotes'), modifiers: after.modifiers };
+      check(row, 'native Ghost toggle stages true without changing authored chart, timing or score identity',
+        row.ghostNotes.enabled.choice?.selected === true && !after.modifiers.locked
+          && JSON.stringify(before.modifiers) === JSON.stringify(after.modifiers)
+          && JSON.stringify(before.content.resolvedEvents) === JSON.stringify(after.content.resolvedEvents)
+          && JSON.stringify(before.content.selectedVariant) === JSON.stringify(after.content.selectedVariant), row.ghostNotes.enabled);
+      await shot('ghost-enabled-preview');
+    }
     if (input === 'vr') check(row, 'normal setup retains the genuine menu XR session for Library Play', await page.evaluate(() => window.__integration.menu.xr.active));
     if (input === 'flat' && poseMode === 'camera') await game.evaluate(g => {
       // Observe every native input publication; polling can miss disqualified CV
@@ -908,6 +984,7 @@ async function runCase(input, mode, hand, iwer) {
     }, { packageId: base.packageId, input }, { timeout: 90000 });
     const locked = await game.evaluate(async (g, value) => { let rejected = false; try { await g.setWorkoutModifiers(value); } catch { rejected = true; } return { rejected, snapshot: g.getWorkoutModifiersSnapshot() }; }, defaults);
     check(row, 'Start locks choices through calibration/play', locked.rejected && locked.snapshot.locked, locked);
+    if (ghostNotes) check(row, 'Start rejects Ghost-off reset and retains frozen Ghost-on choice', locked.rejected && locked.snapshot.locked && locked.snapshot.ghostNotes === true, locked);
     let cameraMotionPromise = null;
     if (input === 'flat' && poseMode === 'camera' && env.AEROBEAT_CAMERA_MOTION === '1') {
       await page.waitForFunction(() => { const g = document.querySelector('aero-game'); return g?.graph?.cv.getStatus().running && g.videoElement?.()?.readyState >= 2; }, null, { timeout: 45000 });
@@ -954,6 +1031,11 @@ async function runCase(input, mode, hand, iwer) {
     check(row, 'native music position and public song clock advance together at selected speed', Number.isFinite(mediaRatio) && Number.isFinite(measuredRate) && contextDelta > .5 && a.clock.playing && b.clock.playing && Math.abs(measuredRate - settings.speed) < .03 && Math.abs(mediaRatio - settings.speed) < .03 && [a, b].every((sample, index) => { const media = index ? mediaB : mediaA; return media.preservesPitch === true && media.rate === settings.speed && sample.apiRate === settings.speed && Math.abs(sample.clock.positionSeconds - media.mediaPositionSeconds) < .05 && Math.abs(sample.clock.contextTimeSeconds - media.contextTimeSeconds) < .03; }), row.nativeRateObservation);
     }
     await shot('playing');
+    if (ghostNotes) {
+      check(row, 'playing run retains Ghost Notes on', started.modifiers.ghostNotes === true && started.modifiers.locked, started.modifiers);
+      await observeGhostFade(page, game, row);
+      await shot('ghost-approach-observed');
+    }
     if (input === 'vr') {
       row.scoredHit = await hitSelectedVrTarget(page, game, hand);
       const xrScore = partitions => partitions.filter(p => p.partitionId.endsWith('|input:xr')).reduce((sum, p) => sum + p.score, 0);
@@ -973,6 +1055,10 @@ async function runCase(input, mode, hand, iwer) {
     await game.evaluate(g => g.pause());
     const paused = await game.evaluate(async (g, value) => { let rejected = false; try { await g.setWorkoutModifiers(value); } catch { rejected = true; } return { rejected, clock: g.graph.audio.getClockSnapshot(), modifiers: g.getWorkoutModifiersSnapshot() }; }, defaults);
     check(row, 'manual pause retains run lock and freezes clock', paused.rejected && paused.modifiers.locked && !paused.clock.playing, paused);
+    if (ghostNotes) {
+      check(row, 'paused run rejects Ghost-off reset and retains Ghost-on choice', paused.rejected && paused.modifiers.locked && paused.modifiers.ghostNotes === true, paused);
+      await shot('ghost-paused');
+    }
     // Start/resume uses the real lifecycle, not a session snapshot injection.
     await game.evaluate(g => g.resume());
     await stateWait(page, ['playing'], 30000);
@@ -1022,10 +1108,19 @@ async function runCase(input, mode, hand, iwer) {
       }
     }
     await game.evaluate(g => g.stop());
+    if (ghostNotes) {
+      row.ghostNotes.stopped = await snapshot(game);
+      const stopped = row.ghostNotes.stopped;
+      check(row, 'Stop unlocks and retains Ghost-on and every staged comfort choice before reset',
+        !stopped.clock.playing && !stopped.modifiers.locked && stopped.modifiers.ghostNotes === true
+          && Object.entries(settings).every(([key, value]) => stopped.modifiers[key] === value), stopped.modifiers);
+      await shot('ghost-stopped-retained');
+    }
     if (!guest) {
     const reset = await game.evaluate((g, value) => g.setWorkoutModifiers(value), defaults);
     const resetState = await snapshot(game);
     check(row, 'Stop permits full default reset and normal speed', !reset.locked && Object.entries(defaults).every(([k, v]) => reset[k] === v) && resetState.rate === 1 && !(resetState.content.selectedVariant.modifierIds ?? []).some(id => /^(seated|one_handed_|speed_|mirror)/u.test(id)), { reset, rate: resetState.rate, variant: resetState.content.selectedVariant });
+    if (ghostNotes) check(row, 'between-run full reset returns Ghost Notes to default off', reset.ghostNotes === false && resetState.modifiers.ghostNotes === false, resetState.modifiers);
     await shot('reset');
     // Reset reconfigures content into calibration; establish the probe's real stopped state.
     await game.evaluate(g => g.stop());
@@ -1107,6 +1202,16 @@ async function runCase(input, mode, hand, iwer) {
 }
 
 try {
+  if (ghostNotes) {
+    assert.ok(!guest && poseMode !== 'landmarks', 'Ghost coverage requires genuine paid admission and no landmark injection');
+    report.gaps.push(
+      'Ghost Notes: Flow/Boxing only; Mixed sections are not exercised by this runner.',
+      'Ghost Notes: paid admission/editing only; Free refusal/Pro-only enforcement is not exercised in this opt-in paid lane.',
+      'Ghost Notes: Seated/one-hand removes guards, knees and hazards. Guard/all knee geometry fade, unchanged rendered walls/bombs and hazard collisions remain unproven.',
+      'Ghost Notes: real hit/rising-score checks run with Ghost on; no matched OFF/ON judgement or collision parity run is performed.',
+      'Ghost Notes: paired model/material decrease does not prove the full fade timing envelope or complete disappearance; not pixel-golden or fairness/comfort acceptance.'
+    );
+  }
   if (env.AEROBEAT_STANDING_PRO === '1') assert.ok(!guest && !env.AEROBEAT_STORAGE_STATE && !env.DEBUG && !env.PWDEBUG, 'Standing Pro requires fresh paid contexts without debug/storage state');
   assert.ok(url && /^https?:\/\//u.test(url), 'AEROBEAT_TEST_URL must name the actual built game; no default/dev server');
   assert.ok(Boolean(ws) !== Boolean(cdp), 'Supply exactly one remote Playwright WS or CDP endpoint; no local launch');
@@ -1132,5 +1237,6 @@ try {
   writeReport();
 }
 const failed = report.setupError || report.cases.some(row => row.failure);
-console.log(JSON.stringify({ result: failed ? 'FAIL' : 'PASS', cases: report.cases.length, gaps: report.gaps, results: path.join(out, 'results.json') }));
-process.exitCode = failed ? 1 : 0;
+const ghostIncomplete = ghostNotes && (!report.cases.length || report.cases.some(row => !row.ghostFade?.pair || row.ghostFade.limitation));
+console.log(JSON.stringify({ result: failed ? 'FAIL' : ghostIncomplete ? 'INCOMPLETE' : 'PASS', ghostNotesRequested: ghostNotes, cases: report.cases.length, gaps: report.gaps, results: path.join(out, 'results.json') }));
+process.exitCode = failed ? 1 : ghostIncomplete ? 2 : 0;
