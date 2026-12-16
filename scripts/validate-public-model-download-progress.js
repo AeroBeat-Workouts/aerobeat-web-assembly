@@ -58,20 +58,22 @@ await Promise.all([third, disposing]);
 const index = readFileSync(new URL('../src/index.js', import.meta.url), 'utf8');
 const methodSource = index.match(/  foregroundModelDownloadProgress\(\) \{[\s\S]*?\n  \}\n  sessionActionsSnapshot\([^]*?\n  \}/u)?.[0];
 assert.ok(methodSource, 'extract production action snapshot methods');
+const modelBytes = 5_777_746; // Pinned Lite model, excluding the runtime download.
+const aggregateBytes = modelBytes + 7_500_000;
 function fixture(publicFlag) {
-  const methods = vm.runInNewContext(`({${methodSource.replace('\n  sessionActionsSnapshot(', '\n  ,sessionActionsSnapshot(')}})`, { __AEROBEAT_PUBLIC_FRIEND_GAME__: publicFlag, mediaPipeDefaultModelSizeBytes: 100, Number, Object });
+  const methods = vm.runInNewContext(`({${methodSource.replace('\n  sessionActionsSnapshot(', '\n  ,sessionActionsSnapshot(')}})`, { __AEROBEAT_PUBLIC_FRIEND_GAME__: publicFlag, Number, Object });
   const current = { menuOpen: true, menuStarting: true, lastError: null, pendingSessionAction: 'start',
     pendingSessionActionOrdinal: 1, sessionActionIntentOrdinal: 1, lifecycleIntentActiveGeneration: 1,
     lifecycleIntentGeneration: 1, activeSessionAction: '', downloadedPlayable: () => true,
     publicFriendPendingMessage: () => 'Preparing Play', graph: { cv: {
-      getStatus: () => ({ lifecycleState: 'loading' }), getModelDownloadProgress: () => ({ receivedBytes: 43, totalBytes: 230, verified: true })
+      getStatus: () => ({ lifecycleState: 'loading' }), getModelDownloadProgress: () => ({ receivedBytes: 43, totalBytes: aggregateBytes, verified: true })
     } }, publicModelDownloadAlmostReady: false };
   return Object.assign(current, methods);
 }
 const game = fixture(true);
-assert.deepEqual(JSON.parse(JSON.stringify(game.sessionActionsSnapshot().modelDownloadProgress)), { receivedBytes: 43, totalBytes: 100 }, 'present only signed model bytes, not the opaque WASM aggregate');
-game.graph.cv.getModelDownloadProgress = () => ({ receivedBytes: 100, totalBytes: 230, verified: true, modelVerified: true });
-assert.deepEqual(JSON.parse(JSON.stringify(game.sessionActionsSnapshot().modelDownloadProgress)), { receivedBytes: 100, totalBytes: 100, modelVerified: true }, 'actual final model chunk gives 100%, not aggregate 43%');
+assert.deepEqual(JSON.parse(JSON.stringify(game.sessionActionsSnapshot().modelDownloadProgress)), { receivedBytes: 43, totalBytes: modelBytes }, 'present only signed model bytes, not the opaque WASM aggregate');
+game.graph.cv.getModelDownloadProgress = () => ({ receivedBytes: modelBytes, totalBytes: aggregateBytes, verified: true, modelVerified: true });
+assert.deepEqual(JSON.parse(JSON.stringify(game.sessionActionsSnapshot().modelDownloadProgress)), { receivedBytes: modelBytes, totalBytes: modelBytes, modelVerified: true }, 'actual final model chunk gives 100%, not aggregate 43%');
 game.publicModelDownloadAlmostReady = true;
 assert.equal(game.sessionActionsSnapshot().modelDownloadProgress.almostReady, true, 'only verified model can progress to same-slot Almost Ready');
 game.pendingSessionAction = 'test';
