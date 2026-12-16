@@ -131,7 +131,7 @@ function betweenModel(view, actions) {
       stats: [
         { id: 'minutes', label: 'Minutes', value: number(view.minutesSoFar) ?? 'Unavailable' },
         { id: 'moves', label: 'Hits', value: number(view.hitsSoFar) ?? 'Unavailable' },
-        { id: 'calories', label: 'Calories (est.)', value: number(view.caloriesEstimate) ?? 'Unavailable' },
+        ...(known(view.caloriesEstimate) ? [{ id: 'calories', label: 'Calories (est.)', value: number(view.caloriesEstimate) }] : []),
       ] } : null,
     controls: {
       startNow: control('Start now', !loading && view.nextReady === true && enabled('next', view.canStartNow)),
