@@ -6,6 +6,10 @@ Repository: this worktree, branch `menu-integration`. Umbrella Bead: `aerobeat-w
 
 ## Current decision and next check
 
+December 16, 5:53 PM ET — **Next Latest check: compare Daily dates (`gtf`).** Lead467 will keep Pico’s browser free for UI92 from 7:05–7:25 PM ET. Only if the published date differs from UTC and the lock is available, UI92 may check Guest Home → Library → Daily once per Latest host. Await CLEAR with dates, builds and evidence or skip reason. No retry, account or RC access. The previous navigation pass covers mouse and emulated touch only; Daily history, narrow navigation and 14c remain open.
+
+Separately, Lead467 verified RC 0.1.10 emulated Flow with turns and knees off: December 12 all five difficulties (20 song completions) and December 11 Easy (`Z9wav7`, 63ea → a83b → b7aa → 18cc). All six runs reached Results. No physical or Live credit.
+
 December 16, 5:08 PM ET — **Awaiting owner checks.** Lead467 closed `0ruxr.41.26.1`: offline QA verified that interrupted preparation does not duplicate the song request. The saved installed Mixed 360 Normal run `pq76H3` on `Chj9JzF9` completed all four songs with one request each. It did not deliberately interrupt playback. The paid session ended; no further authorization for Boxing or Auto. For RC 0.1.10, verified 4a82’s `kL30dg` Flow Expert run: four matching completions and the emulated VR Results panel showed Saturday Dance Floor, 8,400 points, 4 of 4. No change to physical or Latest acceptance.
 
 December 16, 4:53 PM ET — **Device checks remain open; Live stays held.** Lead467 closed `zuwzg` for the superseded 0.1.9 staging handoff and `0ruxr.41.27` / `.29` for the 7b0b startup and 4980 end-of-song regressions. Verified all 12 track clocks and matching completion events across 4a82’s installed emulation runs `LKQFUO`, `137VrK` and `9Zphds`. These are historical fixes, not new Latest passes. Separately, RC 0.1.10 run `8oZThI` completed December 12 Flow Normal with turns and knees off. Settled Results showed Saturday Dance Floor, 650 points, 4 of 4. Next: collect the outstanding owner checks below, without replaying spent journeys.
