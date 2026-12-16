@@ -35,8 +35,8 @@
 // controls below; real frames/poses must qualify. No readiness/profile injection.
 // AEROBEAT_IWER points at the project's iwer.min.js; screenshots/results in AEROBEAT_OUT.
 // Adapted from e2e-vr-visual-test.mjs (IWER setup, genuine map import, webcam CV seam).
-// Requires native pitch-preserving graph audio. A separate stopped-session 440Hz
-// Blob probe measures the real graph service; it is not imported-song pitch/scoring proof.
+// Observes native imported-song clocks, playback rate and preservesPitch only.
+// Measured pitch belongs to the existing isolated audio regression, not this journey.
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -86,97 +86,6 @@ const nativeMusicSample = game => game.evaluate(g => ({
   }))
 }));
 const activeMedia = sample => sample.media.filter(media => !media.paused && !media.ended && media.contextState === 'running');
-
-// Separate stopped-session service probe, adapted from the real audio package's
-// 440Hz regression. Uses THIS graph's public audio API/context, never a replacement
-// AudioContext or service. This is not a BeatSaver chart, score or pitch-quality test.
-async function pitchProbe(game) {
-  return game.evaluate(async g => {
-    const audio = g.graph.audio;
-    const evidence = { kind: 'actual graph audio; local original 440Hz WAV, client-only Blob; no gameplay proof', results: [], error: null, restorationError: null };
-    const before = { session: g.graph.gameplay.getSnapshot().session?.state, status: audio.getStatus(), source: audio.getSource(), rate: audio.getPlaybackRate(), packageId: g.graph.content.getSnapshot().packageId, variantId: g.graph.content.getSnapshot().selectedVariant?.variantId };
-    evidence.before = before;
-    let restoreBytes = null, changedSource = false;
-    const analysers = [];
-    const bounded = async operation => {
-      let timer;
-      try { return await Promise.race([operation, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('Native graph-audio operation exceeded 20s')), 20000); })]); }
-      finally { clearTimeout(timer); }
-    };
-    try {
-      if (!['stopped', 'completed'].includes(before.session)) throw new Error('Pitch probe requires a genuinely terminal gameplay session');
-      const content = g.graph.content.getSnapshot();
-      if (before.source?.kind !== 'array-buffer' || !content.song?.audio?.filePath) throw new Error('Imported source cannot be restored through public content asset/audio APIs');
-      const asset = g.graph.content.readAsset(content.song.audio.filePath);
-      restoreBytes = asset.buffer.slice(asset.byteOffset, asset.byteOffset + asset.byteLength);
-      const sampleRate = 44100, length = sampleRate * 4;
-      const wav = new ArrayBuffer(44 + length * 2), view = new DataView(wav);
-      const text = (offset, value) => { for (let i = 0; i < value.length; i++) view.setUint8(offset + i, value.charCodeAt(i)); };
-      text(0, 'RIFF'); view.setUint32(4, 36 + length * 2, true); text(8, 'WAVE'); text(12, 'fmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true); view.setUint32(24, sampleRate, true); view.setUint32(28, sampleRate * 2, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true); text(36, 'data'); view.setUint32(40, length * 2, true);
-      for (let i = 0; i < length; i++) view.setInt16(44 + i * 2, Math.round(Math.sin(2 * Math.PI * 440 * i / sampleRate) * 12000), true);
-      // Public audio lease lifecycle only, in this isolated stopped game context.
-      // This service probe does not stand in for the preceding real XR lease test.
-      if (before.status.leaseState !== 'active') await bounded(audio.activateLease());
-      for (const rate of [.75, 1.25]) {
-        await bounded(audio.stop());
-        audio.setPlaybackRate(rate);
-        const mark = window.__accessibilityMedia.length;
-        changedSource = true;
-        const loaded = await bounded(audio.load({ id: `accessibility-pitch-${rate}`, kind: 'blob', label: 'Local original 440Hz WAV', blob: new Blob([wav], { type: 'audio/wav' }), contentType: 'audio/wav' }));
-        if (loaded.status.state !== 'ready') throw new Error(`Pitch WAV load failed: ${JSON.stringify(loaded.status)}`);
-        const created = window.__accessibilityMedia.slice(mark);
-        if (created.length !== 1) throw new Error(`Expected exactly one actual native media source, got ${created.length}`);
-        const record = created[0], analyser = record.context.createAnalyser();
-        analysers.push(analyser);
-        analyser.fftSize = 32768; analyser.smoothingTimeConstant = 0;
-        record.source.connect(analyser); // Observe real audio samples, without rerouting the Music bus.
-        const playing = await bounded(audio.play());
-        if (playing.status.state !== 'playing') throw new Error(`Pitch WAV play failed: ${JSON.stringify(playing.status)}`);
-        const sample = () => ({ clock: audio.getClockSnapshot(), wallTimeMs: performance.now(), leaseState: audio.getStatus().leaseState, contextTimeSeconds: record.context.currentTime, mediaPositionSeconds: record.element.currentTime, rate: record.element.playbackRate, preservesPitch: record.element.preservesPitch, localBlob: record.element.src.startsWith('blob:'), paused: record.element.paused, contextState: record.context.state, sourceId: audio.getSource()?.id, sourceCount: window.__accessibilityMedia.length, sameNativeSource: window.__accessibilityMedia.at(-1)?.element === record.element && window.__accessibilityMedia.at(-1)?.source === record.source });
-        const a = sample();
-        await new Promise(resolve => setTimeout(resolve, 1500));
-        const b = sample(), bins = new Float32Array(analyser.frequencyBinCount);
-        analyser.getFloatFrequencyData(bins);
-        let peakDb = -Infinity, peakIndex = 0;
-        for (let i = Math.floor(200 * analyser.fftSize / record.context.sampleRate); i < Math.ceil(800 * analyser.fftSize / record.context.sampleRate); i++) if (bins[i] > peakDb) { peakDb = bins[i]; peakIndex = i; }
-        evidence.results.push({ rate, a, b, sourceId: audio.getSource()?.id, peakDb: Number.isFinite(peakDb) ? peakDb : null, peakHz: peakIndex * record.context.sampleRate / analyser.fftSize, contextDelta: b.contextTimeSeconds - a.contextTimeSeconds, mediaRatio: (b.mediaPositionSeconds - a.mediaPositionSeconds) / (b.contextTimeSeconds - a.contextTimeSeconds), clockRatio: (b.clock.positionSeconds - a.clock.positionSeconds) / (b.clock.contextTimeSeconds - a.clock.contextTimeSeconds) });
-        const lifecycle = evidence.results.at(-1).lifecycle = {};
-        lifecycle.stallA = sample();
-        const stallStart = performance.now();
-        while (performance.now() - stallStart < 500) { /* actual main-thread stall; native audio is untouched */ }
-        // Media time can be stable within a task: observe it only after a real task yield.
-        await new Promise(resolve => setTimeout(resolve, 0));
-        lifecycle.stallB = sample();
-        await bounded(audio.pause()); lifecycle.pausedA = sample();
-        await new Promise(resolve => setTimeout(resolve, 200)); lifecycle.pausedB = sample();
-        await bounded(audio.seek(.5)); lifecycle.pausedSeekA = sample();
-        await new Promise(resolve => setTimeout(resolve, 150)); lifecycle.pausedSeekB = sample();
-        // Paused decoder seeking may be deferred until play; retain both real positions.
-        await bounded(audio.play()); lifecycle.resumedA = sample();
-        await new Promise(resolve => setTimeout(resolve, 200)); lifecycle.resumedB = sample();
-        await bounded(audio.seek(1)); lifecycle.playingSeekA = sample();
-        await new Promise(resolve => setTimeout(resolve, 200)); lifecycle.playingSeekB = sample();
-        // No waiting/stall events are dispatched or assumed.
-        await bounded(audio.stop()); analyser.disconnect();
-      }
-    } catch (error) { evidence.error = error.stack ?? String(error); }
-    finally {
-      try {
-        if (changedSource) {
-          await bounded(audio.stop()); audio.setPlaybackRate(before.rate);
-          const restored = await bounded(audio.load({ ...before.source, arrayBuffer: restoreBytes }, Number.isFinite(before.status.durationSeconds) ? { minimumDurationSeconds: before.status.durationSeconds } : {}));
-          if (restored.status.state !== 'ready') throw new Error(`Original imported audio restore failed: ${JSON.stringify(restored.status)}`);
-          await bounded(audio.stop());
-        }
-        if (before.status.leaseState === 'released') await audio.releaseLease();
-        else if (before.status.leaseState === 'inactive') await audio.pauseForLease();
-      } catch (error) { evidence.restorationError = error.stack ?? String(error); }
-      for (const analyser of analysers) analyser.disconnect();
-    }
-    evidence.after = { session: g.graph.gameplay.getSnapshot().session?.state, status: audio.getStatus(), source: audio.getSource(), rate: audio.getPlaybackRate(), packageId: g.graph.content.getSnapshot().packageId, variantId: g.graph.content.getSnapshot().selectedVariant?.variantId };
-    return evidence;
-  });
-}
 
 // This is NOT a replacement camera/CV/audio/content service. Only getLatestPoseFrame
 // is adapted at the existing runner's CV-output seam. Missing wrists are omitted,
@@ -735,7 +644,7 @@ async function runCase(input, mode, hand, iwer) {
         if (typeof original !== 'function') continue;
         prototype.createMediaElementSource = function (...args) {
           const source = Reflect.apply(original, this, args);
-          window.__accessibilityMedia.push({ context: this, element: args[0], source });
+          window.__accessibilityMedia.push({ context: this, element: args[0] });
           return source;
         };
       }
@@ -1137,33 +1046,8 @@ async function runCase(input, mode, hand, iwer) {
     check(row, 'Stop permits full default reset and normal speed', !reset.locked && Object.entries(defaults).every(([k, v]) => reset[k] === v) && resetState.rate === 1 && !(resetState.content.selectedVariant.modifierIds ?? []).some(id => /^(seated|one_handed_|speed_|mirror)/u.test(id)), { reset, rate: resetState.rate, variant: resetState.content.selectedVariant });
     if (ghostNotes) check(row, 'between-run full reset returns Ghost Notes to default off', reset.ghostNotes === false && resetState.modifiers.ghostNotes === false, resetState.modifiers);
     await shot('reset');
-    // Reset reconfigures content into calibration; establish the probe's real stopped state.
+    // Reset reconfigures content into calibration; retain the terminal Stop.
     await game.evaluate(g => g.stop());
-    row.pitchProbe = await pitchProbe(game);
-    const probe = row.pitchProbe;
-    check(row, 'between-run graph audio probe restores genuine imported source, lease, defaults and stopped session', !probe.error && !probe.restorationError && ['stopped', 'completed'].includes(probe.before.session) && probe.after.session === probe.before.session && probe.before.source?.id === probe.after.source?.id && probe.before.packageId === probe.after.packageId && probe.before.variantId === probe.after.variantId && probe.before.rate === probe.after.rate && probe.before.status.leaseState === probe.after.status.leaseState && probe.after.status.state === 'stopped' && probe.after.status.positionSeconds === 0, probe);
-    check(row, 'actual graph native audio preserves a measured 440Hz tone at .75x and 1.25x with finite matching clocks', probe.results.length === 2 && [.75, 1.25].every(rate => probe.results.some(result => result.rate === rate)) && probe.results.every(result => Number.isFinite(result.peakDb) && result.peakDb > -80 && Math.abs(result.peakHz - 440) <= 12 && result.contextDelta > .5 && Number.isFinite(result.mediaRatio) && Number.isFinite(result.clockRatio) && Math.abs(result.mediaRatio - result.rate) < .03 && Math.abs(result.clockRatio - result.rate) < .03 && result.sourceId === `accessibility-pitch-${result.rate}` && (() => {
-      const l = result.lifecycle;
-      if (!l || Object.keys(l).length !== 10) return false;
-      const wallDelta = (l.stallB.wallTimeMs - l.stallA.wallTimeMs) / 1000;
-      const stallContextDelta = l.stallB.contextTimeSeconds - l.stallA.contextTimeSeconds;
-      const stallMediaDelta = l.stallB.mediaPositionSeconds - l.stallA.mediaPositionSeconds;
-      const stallClockDelta = l.stallB.clock.positionSeconds - l.stallA.clock.positionSeconds;
-      if (!(wallDelta >= .5 && stallContextDelta > .4 && Math.abs(stallContextDelta / wallDelta - 1) < .08 && [stallMediaDelta, stallClockDelta].every(delta => Number.isFinite(delta) && Math.abs(delta / stallContextDelta - result.rate) < .08 && Math.abs(delta / wallDelta - result.rate) < .08))) return false;
-      const frozen = (a, b) => Math.abs(a.mediaPositionSeconds - b.mediaPositionSeconds) < .005 && Math.abs(a.clock.positionSeconds - b.clock.positionSeconds) < .005;
-      const paused = s => s.paused && !s.clock.playing;
-      const running = s => !s.paused && s.clock.playing && s.contextState === 'running' && Math.abs(s.mediaPositionSeconds - s.clock.positionSeconds) < .05;
-      return Object.values(l).every(s => s.sameNativeSource && s.leaseState === 'active' && s.leaseState === result.a.leaseState && s.sourceCount === result.a.sourceCount && s.sourceId === result.sourceId && s.preservesPitch === true && s.rate === result.rate && s.localBlob && Number.isFinite(s.mediaPositionSeconds) && Number.isFinite(s.clock.positionSeconds) && Number.isFinite(s.contextTimeSeconds) && Number.isFinite(s.clock.contextTimeSeconds) && Math.abs(s.contextTimeSeconds - s.clock.contextTimeSeconds) < .03)
-        && [l.pausedA, l.pausedB, l.pausedSeekA, l.pausedSeekB].every(paused)
-        && frozen(l.pausedA, l.pausedB) && frozen(l.pausedSeekA, l.pausedSeekB)
-        && Math.abs(l.pausedSeekA.clock.positionSeconds - .5) < .005
-        && [l.stallA, l.stallB, l.resumedA, l.resumedB, l.playingSeekA, l.playingSeekB].every(running)
-        && Math.abs(l.resumedA.clock.positionSeconds - .5) < .08
-        && Math.abs(l.playingSeekA.clock.positionSeconds - 1) < .08
-        && l.resumedB.clock.positionSeconds - l.resumedA.clock.positionSeconds > .03
-        && l.playingSeekB.clock.positionSeconds - l.playingSeekA.clock.positionSeconds > .03;
-    })() && [result.a, result.b].every(sample => sample.preservesPitch === true && sample.localBlob && !sample.paused && sample.contextState === 'running' && sample.rate === result.rate && sample.clock.playing && Number.isFinite(sample.mediaPositionSeconds) && Number.isFinite(sample.contextTimeSeconds) && Number.isFinite(sample.clock.contextTimeSeconds) && Number.isFinite(sample.clock.positionSeconds) && Math.abs(sample.clock.positionSeconds - sample.mediaPositionSeconds) < .05 && Math.abs(sample.clock.contextTimeSeconds - sample.contextTimeSeconds) < .03)), probe.results);
-    await shot('pitch-probe-restored'); // No overlay/UI fabricated for an audio measurement.
     } else {
       const stopped = await snapshot(game);
       check(row, 'guest Stop freezes native audio and releases run lock', !stopped.clock.playing && !stopped.modifiers.locked, stopped);
@@ -1217,6 +1101,7 @@ async function runCase(input, mode, hand, iwer) {
 }
 
 try {
+  report.gaps.push('Measured pitch is not proven by this native journey; the existing isolated audio regression owns that check. Imported-song clock/rate/preservesPitch observations are not measured pitch evidence.');
   if (ghostNotes) {
     assert.ok(!guest && poseMode !== 'landmarks', 'Ghost coverage requires genuine paid admission and no landmark injection');
     report.gaps.push(
@@ -1233,7 +1118,7 @@ try {
   assert.ok(inputs.length && hands.length && modes.length && inputs.every(x => ['flat', 'vr'].includes(x)) && requestedModes.every(x => (guest ? ['flow', 'boxing', 'mixed'] : ['flow', 'boxing']).includes(x)) && hands.every(x => ['left', 'right'].includes(x)) && ['camera', 'landmarks'].includes(poseMode), 'Unsupported or empty case selection; guest requires Flow');
   if (guest) report.gaps.push(
     'Guest tier: Boxing and Mixed unavailable; neither mode is tested or passed.',
-    'Guest tier: No Obstacles/No Bombs hazard filtering, Mirror/conflict, paid speed .75/1.25 and pitch probes omitted; no paid modifier/audio acceptance.',
+    'Guest tier: No Obstacles/No Bombs hazard filtering, Mirror/conflict and paid speed .75/1.25 omitted; no paid modifier/audio acceptance.',
     'Guest tier: knee editing is gated; Seated knee preservation observed only with the available off choice, not paid knee-on/edit coverage.',
     'Guest lane: between-run full-record reset probe omitted; only native Stop lock/audio safety is checked.'
   );
