@@ -16,11 +16,12 @@ function fixture(t,{xr=false,narrow=false,input=true,synchronous=null}={}){
   const results=Array.from({length:9},(_,i)=>({mapId:`actual-${i}`,providerId:'beatsaver',songName:`Actual song ${i}`,songAuthorName:'Actual artist',levelAuthorName:'Actual mapper',durationSeconds:181,tags:['dance'],versions:[{hash:`hash-${i}`,coverUrl:'actual-cover',state:'Published',createdAt:'actual date'}]}));
   const view={query:'Actual query',page:1,pages:4,order:'Relevance',results,selected:results[0],versionHash:'hash-0',canPrevious:true,canNext:true,tags:[],signedIn:false};
   const actions={...Object.fromEntries(['search','setPage','setTags','highlight','selectVersion','select'].map(k=>[k,(...args)=>calls.push([k,...args])])),imageFor:url=>({url})};
-  actions.searchActions={openResult:(...args)=>calls.push(['openResult',...args])};
+  actions.searchActions={openResult:(...args)=>calls.push(['openResult',...args]),
+    rememberPosition(filter,row,facets){view.searchPosition={filter,row,facets};}};
   if(input)actions.requestQuery=request=>{const session={request,cleanups:0};sessions.push(session);synchronous?.(request);return()=>session.cleanups++;};
   const screen=renderSearchV2(kit,view,actions),find=name=>[...items].find(p=>p.name===name);
   t.after(()=>{screen.remove();[globalThis.document,globalThis.innerWidth,globalThis.innerHeight]=old;});
-  return{kit,menu,screen,view,calls,sessions,find,press(name){const p=find(name);assert.ok(p,name);p.onSelect(p,{source:'native'});return p;}};
+  return{kit,menu,screen,view,actions,calls,sessions,find,press(name){const p=find(name);assert.ok(p,name);p.onSelect(p,{source:'native'});return p;}};
 }
 test('public Search formats genuine provider facts, unknown bookmark and unsupported facets honestly',t=>{
   const f=fixture(t),model=searchScreenModel(f.view,url=>url);
@@ -46,6 +47,32 @@ test('XR page filters intersect, preserve provider IDs and reset for a new page'
   f.press('search-result-0');assert.deepEqual(f.calls.map(c=>c.slice(0,2)),[['openResult','actual-2']]);
   f.press('search-radio-0');assert.ok(f.find('search-result-1'));
   f.screen.update({...f.view,page:2,results:[...results]});assert.ok(f.find('search-result-2'));
+});
+test('XR Search remount restores genre, creator and exact Preview map',t=>{
+  const f=fixture(t,{xr:true});
+  const results=f.view.results.slice(0,3).map((m,i)=>({...m,tags:[i===0?'rock':'dance'],levelAuthorName:i===1?'Other':'Actual mapper'}));
+  f.screen.update({...f.view,results});
+  f.press('search-tab-genre');f.press('search-radio-2');
+  f.press('search-tab-creator');f.press('search-radio-1');
+  f.press('search-result-0');
+  assert.equal(f.calls.at(-1)[1],'actual-2');
+  assert.deepEqual(f.view.searchPosition,{filter:'creator',row:0,facets:{genre:'dance',creator:'Actual mapper'}});
+  f.screen.remove();
+  const back=renderSearchV2(f.kit,{...f.view,results,selected:results[2],versionHash:'hash-2'},f.actions);
+  try {
+    assert.equal(f.find('search-result-1'),undefined);
+    f.press('search-result-0');assert.equal(f.calls.at(-1)[1],'actual-2');
+    f.press('search-radio-0');assert.ok(f.find('search-result-1'));
+  } finally { back.remove(); }
+});
+test('missing metadata disables only unsupported filters; empty intersections report zero',t=>{
+  const f=fixture(t,{xr:true});
+  const results=[{mapId:'sparse',tags:['challenge'],durationSeconds:0}];
+  f.screen.update({...f.view,results,selected:null});
+  for(const key of ['genre','artist','creator','time'])assert.equal(f.find(`search-tab-${key}`).target.disabled,true,key);
+  assert.equal(f.find('search-tab-tag').target.disabled,false);
+  const empty=searchScreenModel(f.view,null,'',false,{creator:'Other'});
+  assert.equal(empty.feed.status,'empty');assert.match(empty.feed.summary,/^0 on this page/);
 });
 test('public paging and tag intents preserve current host page/filter facts',t=>{
   const f=fixture(t);f.press('search-page-next');assert.equal(f.calls.at(-1)[1],2);
