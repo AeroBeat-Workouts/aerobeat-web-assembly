@@ -1961,7 +1961,7 @@ async function installPlaces(m) {
   // Every world start (picker, home or playlist theme) restyles the kit for that world before any route renders.
   syncKitTheme();
   await m.setPlace("settings", settingsPlace());
-  await m.setPlace("library", libraryPlace());
+  await m.setPlace("library", compactLibraryPlace());
   for (const [id, spec] of premiumPlaces()) await m.setPlace(id, spec);
   bindRound5(m);
 }
@@ -2030,12 +2030,18 @@ function premiumPlaces() {
   ];
 }
 
+/** Only the compact menu has a four-slot limit, not the scrolling Library. */
+function compactLibraryPlace() {
+  const place = libraryPlace();
+  return { ...place, items: place.items.slice(0, 4) };
+}
+
 let libraryTimer = 0;
 function refreshLibraryPlace() {
   clearTimeout(libraryTimer);
   libraryTimer = setTimeout(() => {
     if (!menu || menu.destroyed) return;
-    void menu.setPlace("library", libraryPlace());
+    void menu.setPlace("library", compactLibraryPlace());
     if (round5Host?.active && vertical.route === "library") refreshRound5();
   }, 200);
 }
@@ -2093,7 +2099,7 @@ async function applyAthlete() {
   ]);
   if (menu && !menu.destroyed) {
     await menu.setPlace("settings", settingsPlace());
-    await menu.setPlace("library", libraryPlace());
+    await menu.setPlace("library", compactLibraryPlace());
     for (const [id, spec] of premiumPlaces()) await menu.setPlace(id, spec);
     if (state.athleteTier !== null) await menu.setPlace("privacy", privacyPlace());
   }
