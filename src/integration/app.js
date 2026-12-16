@@ -1487,7 +1487,7 @@ function showRound5(route, supplied = null, actions = null) {
       return { ...screen, remove() { remove(); entry.dispose(); } };
     } else if (route === "preview") {
       // Normal background preparation never selects content or starts a session.
-      screen = renderPreviewV2(kit, view, {
+      screen = renderPreviewV2(kit, { ...view, previewReturn: vertical.previewReturn }, {
         back: () => { showRound5(vertical.previewReturn ?? "home"); void applyHomeTheme(); }, home: () => { showRound5("home"); void applyHomeTheme(); },
         play: () => { const p = vertical.playlist, choices = previewChoices();
           if (vertical.busy) return;

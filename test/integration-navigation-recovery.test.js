@@ -7,7 +7,7 @@ import { EventEmitter } from 'node:events';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { Layer, LayerComposition, Vec3 } from 'playcanvas';
-import { createKit, bindMenuTheme } from '@aerobeat/web-ui/menu-kit';
+import { createKit, bindMenuTheme, palette } from '@aerobeat/web-ui/menu-kit';
 import * as primitives from '@aerobeat/theme-frutiger-aqua/primitives';
 import { createRound5Host } from '../src/integration/round5-host.js';
 import { renderLibraryV2 } from '../src/integration/library-v2.js';
@@ -48,7 +48,8 @@ const mesh = () => ({ incRefCount() {}, decRefCount() {}, destroy() {} });
 function fixture(t) {
   const globals = ['document', 'innerWidth', 'innerHeight', 'Path2D'].map(key => [key, globalThis[key]]);
   globalThis.Path2D = class {};
-  const drawing = () => new Proxy({ measureText: s => ({ width: String(s).length * 6,
+  const ink = new Map();
+  const drawing = () => new Proxy({ fillText(label) { ink.set(label, this.fillStyle); }, measureText: s => ({ width: String(s).length * 6,
     actualBoundingBoxLeft: 0, actualBoundingBoxRight: String(s).length * 6,
     actualBoundingBoxAscent: 15, actualBoundingBoxDescent: 4 }),
     createLinearGradient: () => ({ addColorStop() {} }) }, { get: (o, key) => key in o ? o[key] : () => {} });
@@ -115,7 +116,7 @@ function fixture(t) {
   vm.runInContext(['menuIdentityView', 'libraryView', 'libraryPlace', 'premiumPlaces', 'paidWorkoutAccess',
     'previewModifiers', 'requirePaidWorkout', 'admitWorkout', 'leaveRound5', 'legacyPlace', 'showRound5'].map(hook).join('\n'), context);
   t.after(() => { host.dispose(); for (const [key, value] of globals) { if (value === undefined) delete globalThis[key]; else globalThis[key] = value; } });
-  return { host, vertical, modifiers, notes, starts, targets, context,
+  return { host, vertical, modifiers, notes, starts, targets, context, ink,
     run: code => vm.runInContext(code, context), fail: value => { failure = value; },
     settle() { for (let i = 0; i < 30; i++) { menu.context.time += .1; app.emit('update', .1); } },
     select(name) { const p = [...host.kit.items].find(p => p.name === name && !p.removing); assert.ok(p, name); p.onSelect(p); },
@@ -142,6 +143,19 @@ for (const [clock, source, date, first] of [
     assert.equal(tile?.readPlaylist().name, first);
   });
 }
+
+test('Preview highlights Library only when opened from Library', t => {
+  const h = fixture(t);
+  h.run(hook('selectPlaylist'));
+  for (const origin of ['library', 'home', 'search', 'archive', 'for-you']) {
+    h.vertical.route = origin;
+    h.ink.clear();
+    h.run('selectPlaylist({ ...vertical.playlist, generated: true })'); h.settle();
+    assert.equal(h.host.route, 'preview', h.notes.join('\n'));
+    assert.equal(h.ink.get('Library'), origin === 'library' ? palette.highlight : palette.text, origin);
+    assert.equal(h.ink.get('Home'), origin === 'library' ? palette.text : palette.highlight, origin);
+  }
+});
 
 test('Your Workouts opens a playable import through native Preview and Workout without adding history', t => {
   const h = fixture(t);

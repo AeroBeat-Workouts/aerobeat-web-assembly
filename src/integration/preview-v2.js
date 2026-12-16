@@ -10,7 +10,8 @@ export function renderPreviewV2(kit, initial, actions) {
     return snapshot.model;
   };
   const initialModel = model(initial);
-  return withPrimaryChrome(kit, initial, actions, 'home', () => {
+  const selected = initial.previewReturn === 'library' ? 'library' : 'home';
+  return withPrimaryChrome(kit, initial, actions, selected, () => {
     const body = createPreviewScreen({ kit }, { model: initialModel, actions: {
       ...(actions.selectMode && { selectMode: (id, part, input) => actions.selectMode(id, part, input) }),
       ...(actions.setModifier && {
