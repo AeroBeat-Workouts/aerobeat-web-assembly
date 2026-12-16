@@ -59,7 +59,7 @@ function songProgress(ports, progress) {
 /**
  * A song of an API playlist, as the menu and the run use it. `id` is the BeatSaver map id for
  * BeatSaver songs (for the vendor's original-audio lookup) and `provider:mapId` otherwise.
- * @typedef {CatalogMap & {provider: string, mapId: string, bpm: number | null, seconds: number | null}} ApiMap
+ * @typedef {CatalogMap & {provider: string, mapId: string, bpm: number | null, seconds: number | null, video?: string}} ApiMap
  * @typedef {{playlistOfTheDay: CatalogPlaylist, recommended: CatalogPlaylist[], sources: {playlistOfTheDay: "api-daily" | "api-review" | "empty", recommended: "api-archive"}, removedReview?: CatalogPlaylist & {removed: import("./dmca-ui.js").PlaylistRemoval}}} MenuContent
  * @typedef {{status: number, body: Record<string, unknown> | null, jsonText?: string, location?: string | null}} ApiResponse
  */
@@ -151,9 +151,11 @@ export function toMenuPlaylist(playlist, beatsaverMaps = new Map()) {
     if (!provider || !mapId) continue;
     const bs = provider === "beatsaver" ? beatsaverMaps.get(mapId.toLowerCase()) : undefined;
     const title = String(s.title ?? bs?.songName ?? mapId);
+    const video = typeof s.video === 'string' && /^https:\/\/[^/\s]+\/\S+$/iu.test(s.video) && URL.canParse(s.video) ? s.video : null;
     maps.push({
       id: provider === "beatsaver" ? mapId : `${provider}:${mapId}`, name: bs?.name ?? title, songName: title,
       artist: bs?.artist ?? "", mapper: bs?.mapper ?? "", cover: bs?.cover ?? null,
+      ...(video ? { video } : {}),
       ...(bs?.versionHash && bs.previewUrl ? { versionHash: bs.versionHash, previewUrl: bs.previewUrl } : {}),
       provider, mapId, bpm: typeof s.bpm === "number" ? s.bpm : null, seconds: typeof s.seconds === "number" ? s.seconds : null
     });

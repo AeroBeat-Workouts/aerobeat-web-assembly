@@ -31,7 +31,9 @@ const identities = view => Boolean(id(view.playlist?.id) && id(current(view)?.id
 function present(factory, kit, initial, actions, model, intents, playing = false) {
   let view = initial ?? {}, removed = false, lockedParts = [], lockedXr, unlock = () => {};
   const getView = () => view;
-  const shared = factory({ kit, menu: kit.menu }, { model: model(view, actions), actions: intents(getView, actions) });
+  const video = playing ? songVideo() : null;
+  const snapshot = () => model(view, actions, video);
+  const shared = factory({ kit, menu: kit.menu }, { model: snapshot(), actions: intents(getView, actions) });
   const syncHudLock = () => {
     if (!playing) return;
     // Keep every left HUD/scroll part screen-stable regardless of hudPlate.
@@ -49,10 +51,10 @@ function present(factory, kit, initial, actions, model, intents, playing = false
     update(next) {
       if (removed) return;
       view = next ?? view;
-      shared.update(model(view, actions));
+      shared.update(snapshot());
       syncHudLock();
     },
-    remove() { if (!removed) { removed = true; unlock(); shared.remove(); } },
+    remove() { if (!removed) { removed = true; video?.release(); unlock(); shared.remove(); } },
   };
 }
 
@@ -180,7 +182,50 @@ function feedback(view) {
   return { label, visible, tone: label === 'Miss' ? 'muted' : label === 'Good' ? 'text' : 'highlight',
     opacity: !visible ? 0 : age < .3 ? 1 : Math.max(0, 1 - (age - .3) / .2), scale: .6 + .4 * pop };
 }
-function playingModel(view, actions) {
+// The Playing screen owns the decoder, never the clock. Removing it (including
+// manual Pause) cancels downloads; resume rejoins at the native HUD position.
+function songVideo() {
+  let element, source, index, failed = false;
+  function release() {
+    if (!element) return;
+    element.pause();
+    element.removeAttribute('src');
+    element.load();
+    element = null;
+  }
+  function frame(url, at, seconds, playing) {
+    if (url !== source || at !== index) {
+      release();
+      source = url; index = at; failed = false;
+    }
+    if (!url || failed) return null;
+    if (!element) {
+      element = document.createElement('video');
+      element.crossOrigin = 'anonymous';
+      element.muted = true;
+      element.playsInline = true;
+      element.preload = 'auto';
+      element.src = url;
+    }
+    const media = element;
+    if (media.error) { failed = true; release(); return null; }
+    if (!known(seconds) || seconds >= media.duration) {
+      if (!media.paused) media.pause();
+      return null;
+    }
+    if (!playing && !media.paused) media.pause();
+    if (!media.readyState || media.seeking) return null;
+    // Let the decoder run between corrections rather than seeking every tick.
+    if (Math.abs(media.currentTime - seconds) > (playing ? .2 : .04)) media.currentTime = seconds;
+    if (playing && media.paused) media.play().catch(error => {
+      if (element === media && error.name !== 'AbortError') { failed = true; release(); }
+    });
+    return !media.seeking && media.readyState >= 2 && media.videoWidth && media.videoHeight ? media : null;
+  }
+  return { frame, release };
+}
+
+function playingModel(view, actions, video) {
   const song = current(view), at = index(view), next = at === null ? null : songs(view)[at + 1];
   const level = Number.isInteger(view.level) && view.level >= 0 && view.level <= 5 ? view.level : null;
   const enabled = identities(view) && available(view, actions, 'pause', view.canPause);
@@ -189,6 +234,7 @@ function playingModel(view, actions) {
   return { playlistId: id(view.playlist?.id), songId: id(song?.id), playlist: copy(view.playlist?.name), title: copy(song?.title), artist: copy(song?.artist),
     position: songPosition(view), time: songTime(view), next: at === null ? null : next ? (copy(next.title) ? `Next: ${next.title}` : null) : 'Last song',
     artwork: song?.coverImage ?? null, progress: progress(view),
+    videoFrame: video?.frame(song?.video, at, view.positionSec, view.playing === true) ?? null,
     difficulty: level === null ? null : { label: 'Level', dots: Array.from({ length: 5 }, (_, i) => i < level) },
     scoreLabel: 'SCORE', score: score(view.score), comboLabel: 'Combo', combo: known(view.combo) ? `×${view.combo}` : null, multiplier: copy(view.multiplier),
     feedback: feedback(view),

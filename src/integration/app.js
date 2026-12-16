@@ -405,7 +405,8 @@ function flatGameView(snapshot) {
     (!run.xr || game.hostedAdvance === true) && !run.preparation && !run.exiting;
   return { xr: Boolean(run.xr), playlist: { id: run.playlist.id, name: run.playlist.name,
       songs: run.queue.map((map) => ({ id: map.id ?? map.mapId ?? map.collectionId,
-        title: map.songName, artist: map.artist, durationSec: map.seconds, coverImage: imageFor(map.cover) })) },
+        title: map.songName, artist: map.artist, durationSec: map.seconds, coverImage: imageFor(map.cover), video: map.video })) },
+    playing: session?.state === "playing",
     currentIndex: run.position, nextSongIndex: run.position,
     completedIndices: run.songs.flatMap((song, i) => song.end === "completed" ? [song.index ?? i] : []),
     score: hud?.score, combo: hud?.combo, multiplier: hud?.multiplier ?? null, sign: hud?.sign, level: hud?.level, feedback: hud?.feedback,

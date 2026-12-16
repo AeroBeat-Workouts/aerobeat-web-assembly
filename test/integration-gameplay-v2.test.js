@@ -17,10 +17,42 @@ const base = () => ({ xr: false, busy: false, controlsBusy: false, disabled: fal
   nextReady: true, canNextSong: true, canRecalibrate: true, canRetry: true, canSkip: true, canCancel: true,
   canResume: true, canRestart: true, canEnd: true, canStartNow: true, canPlayAgain: true, canHome: true });
 const freeze = obj => { if (obj && typeof obj === 'object' && !Object.isFrozen(obj)) { Object.values(obj).forEach(freeze); Object.freeze(obj); } return obj; };
+test('Playing paints a muted clock-following video in hud-song and releases it on change and exit', t => {
+  const f = fixture(renderPlayingV2), videos = [], create = document.createElement;
+  t.after(() => { document.createElement = create; });
+  document.createElement = tag => {
+    if (tag !== 'video') return create(tag);
+    const media = { readyState: 0, videoWidth: 640, videoHeight: 360, currentTime: 0, paused: true, duration: 90,
+      play() { this.paused = false; return Promise.resolve(); }, pause() { this.paused = true; },
+      removeAttribute(key) { delete this[key]; }, load() { this.released = true; } };
+    videos.push(media); return media;
+  };
+  const list = songs().map((song, i) => ({ ...song, video: `https://media.example.org/${i}.mp4` }));
+  const view = { ...f.view, playlist: { ...f.view.playlist, songs: list }, playing: true };
+  const images = () => f.draw('hud-song').images;
+  f.screen.update(view);
+  const [first] = videos;
+  assert.equal(first.src, list[2].video);
+  assert.ok(first.muted && first.playsInline && first.crossOrigin === 'anonymous');
+  assert.deepEqual(images(), [cover]);
+  first.readyState = 3; f.screen.update(view);
+  assert.equal(first.currentTime, 30); assert.equal(first.paused, false); assert.equal(images()[0], first);
+  f.screen.update({ ...view, playing: false, positionSec: 12 });
+  assert.equal(first.paused, true); assert.equal(first.currentTime, 12);
+  f.screen.update({ ...view, positionSec: 1 });
+  assert.equal(first.paused, false); assert.equal(first.currentTime, 1);
+  f.screen.update({ ...view, currentIndex: 3 });
+  assert.ok(first.paused && first.released && !first.src); assert.deepEqual(images(), [cover]);
+  videos[1].error = {}; f.screen.update({ ...view, currentIndex: 3 });
+  assert.ok(videos[1].released); assert.deepEqual(images(), [cover]);
+  f.screen.update(view); f.screen.remove(); assert.ok(videos[2].released);
+});
+
 let now = 0;
 mock.method(performance, 'now', () => now);
 function vector(x = 0, y = 0, z = 0) {
   return { x, y, z, setCalls: [], clone() { return vector(this.x, this.y, this.z); },
+    copy(v) { this.x = v.x; this.y = v.y; this.z = v.z; return this; },
     sub(v) { this.x -= v.x; this.y -= v.y; this.z -= v.z; return this; },
     set(x, y, z) { this.setCalls.push([x, y, z]); Object.assign(this, { x, y, z }); return this; } };
 }

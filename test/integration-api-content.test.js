@@ -15,6 +15,13 @@ import { activityBody, apiSongPreparationKey, buildSongPackages, createApiClient
 const daily = JSON.parse(readFileSync(new URL('./fixtures/api-daily-playlist.json', import.meta.url), 'utf8'));
 const map = toMenuPlaylist(daily).maps[1];
 
+test('only valid HTTPS song videos follow their individual playlist entries', () => {
+  const url = 'https://media.example.org/cut.mp4?version=2';
+  const values = [url, undefined, null, 'http://example.org/cut', '/cut', 'https://bad:port/cut', {}];
+  const playlist = toMenuPlaylist({ songs: values.map(video => ({ ...daily.songs[0], video })) });
+  assert.deepEqual(playlist.maps.map(song => song.video), values.map(value => value === url ? url : undefined));
+});
+
 test('Library keeps the public HTTPS opener without replacing song artwork', () => {
   const cover = 'https://cdn.beatsaver.com/opener.jpg';
   const playlist = toMenuPlaylist({ ...daily, cover });
