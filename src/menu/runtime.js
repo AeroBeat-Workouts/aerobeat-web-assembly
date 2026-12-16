@@ -95,6 +95,7 @@ function detectSoftware() {
  * @param {MenuContentData} options.content Playlist data.
  * @param {(path: string) => string} options.coverUrl Resolves content cover paths.
  * @param {boolean} [options.nativePixelRatio] Keep the real devicePixelRatio under software rendering (alignment probe).
+ * @param {() => number} [options.hudYaw] Hosted gameplay yaw in degrees; zero outside play.
  * @param {(hand: string) => {x:number,y:number,z:number} | null} [options.equipmentRayOrigin]
  * @param {boolean} [options.stockUi] Build the theme's stock menu targets. False when a host owns every screen.
  * @param {() => (() => void)} [options.onXrEntry] Synchronously hold host content work until native startup settles.
@@ -105,7 +106,7 @@ function detectSoftware() {
  * @param {(item: MenuItemSelection) => void} [options.onItem] Called once each time a song item is
  *   selected on a preview or place (it still dips and flashes). In VR it runs inside the XR select event.
  */
-export async function createMenu({ pc, canvas, theme, content, coverUrl, nativePixelRatio = false, stockUi = true, onPlay, onItem, onXrEntry, equipmentRayOrigin }) {
+export async function createMenu({ pc, canvas, theme, content, coverUrl, nativePixelRatio = false, stockUi = true, onPlay, onItem, onXrEntry, equipmentRayOrigin, hudYaw }) {
   assertMenuTheme(theme);
   if (!String(pc.version).startsWith("2.21.")) console.warn(`menu runtime expects PlayCanvas 2.21.x, got ${pc.version}`);
   let lists = prepareMenuContent(content, coverUrl);
@@ -160,11 +161,16 @@ export async function createMenu({ pc, canvas, theme, content, coverUrl, nativeP
   visualViewport?.addEventListener("resize", fitView);
   fitView();
   const CAM_ROT = cam.getRotation().clone();
+  const baseRotation = CAM_ROT.clone();
+  let panelYaw = 0;
 
+  // Keep SDK depth calculations in the forward design frame, even when facing sideways.
   /** @param {number} sx @param {number} sy */
-  const rayAt = (sx, sy) => CAM_ROT.transformVector(new pc.Vec3((sx / DW * 2 - 1) * TAN * (DW / DH), (1 - sy / DH * 2) * TAN, -1), new pc.Vec3());
+  const localRay = (sx, sy) => new pc.Vec3((sx / DW * 2 - 1) * TAN * (DW / DH), (1 - sy / DH * 2) * TAN, -1);
+  /** @param {number} sx @param {number} sy */
+  const rayAt = (sx, sy) => baseRotation.transformVector(localRay(sx, sy), new pc.Vec3());
   /** @param {number} sx @param {number} sy @param {number} d */
-  const worldAt = (sx, sy, d) => CAM_POS.clone().add(rayAt(sx, sy).mulScalar(d));
+  const worldAt = (sx, sy, d) => CAM_ROT.transformVector(localRay(sx, sy), new pc.Vec3()).mulScalar(d).add(CAM_POS);
   /** @param {number} sx @param {number} sy */
   const groundDepth = (sx, sy) => -eyeHeight / rayAt(sx, sy).y;
   /** @param {number} d */
@@ -450,8 +456,19 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     show0: 0, segs: [], key: null, glide: null, blocked: false, flashRaw: 0
   });
 
-  // Hit areas are measured with the scene camera on screens (wrist alignment 0 px) and with the
-  // fixed design camera in VR, where the scene camera follows the head.
+  // Rotate the design frame, never the tracked head or gameplay rig. The kit, cursor,
+  // inverse projection and control-plane intersections all share these mutable axes.
+  /** @param {number} yaw */
+  function setPanelYaw(yaw) {
+    panelYaw = yaw;
+    CAM_ROT.setFromEulerAngles(PITCH, yaw, 0);
+    CAM_ROT_INV.copy(CAM_ROT).invert();
+    CAM_ROT.transformVector(new pc.Vec3(0, 0, -1), FWD);
+  }
+  if (hudYaw) app.on('update', () => {
+    const yaw = xr?.active ? hudYaw() : 0;
+    if (yaw !== panelYaw) setPanelYaw(yaw);
+  });
   const hands = createHands(pc, app, cam, {
     project: (p, out) => (xr?.active ? designProject(p, out) : camera.worldToScreen(p, out))
   });
@@ -1027,9 +1044,8 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     ({ eyeHeight, horizonY, clearColor, farClip } = theme.view);
     PITCH = -Math.atan((DH / 2 - horizonY) / FOCAL) / DEG;
     CAM_POS.y = eyeHeight;
-    CAM_ROT.setFromEulerAngles(PITCH, 0, 0);
-    CAM_ROT_INV.copy(CAM_ROT).invert();
-    CAM_ROT.transformVector(new pc.Vec3(0, 0, -1), FWD);
+    baseRotation.setFromEulerAngles(PITCH, 0, 0);
+    setPanelYaw(panelYaw);
     camera.farClip = farClip;
     const [r, g, b] = hex(clearColor); camera.clearColor.set(r, g, b, 1);
     if (!xr?.active) { rig.setPosition(CAM_POS); cam.setLocalEulerAngles(PITCH, 0, 0); }

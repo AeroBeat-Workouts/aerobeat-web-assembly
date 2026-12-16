@@ -26,7 +26,7 @@ import { createKneeHandSequenceRuntimeConfig, createXrKneeHandSequenceRuntimeCon
 import { activeWorkoutHand, defaultWorkoutModifiers, normalizeWorkoutModifiers, workoutEquipmentPosesMatch, workoutModifierIds, workoutRuntimeModifierIds } from "./workout-modifiers.js";
 import { importKneeAnalysis, storedKneeAnalysis } from "./import-knee-analysis.js";
 import { normalizeAuthoredTransitionSelection, prepareAuthoredTransitionContent, bindAuthoredTransitionContent, authoredContentAt, authoredRenderEventsAt, authoredFrameSongMs, assertAuthoredTransitionInput, authoredTransitionCapabilities } from "./authored-transition-runtime.js";
-import { authoredTransitionStateAt, authoredXrLaneState, authoredXrLaneFrames } from "./authored-transition-timeline.js";
+import { authoredTransitionStateAt, authoredXrLaneState, authoredXrLaneFrames, authoredHudYawAt } from "./authored-transition-timeline.js";
 import { sha256Hex } from "@aerobeat/web-hash";
 import { createTestPresentationConfig, defaultGameplayCameraPose, defaultTestPresentationConfig, gameplayCameraPoseBounds, gameplayWorldGrid, maximumTestPresentationConfigBytes, normalizeGameplayCameraPose, normalizeTestPresentationConfig, parseTestPresentationConfig, serializeTestPresentationConfig, testPresentationConfigArtifactFilename, testPresentationConfigArtifactMimeType } from "@aerobeat/web-renderer";
 import { aeroUiIntentEventName, defineAeroUiElements, snapVisualTestVolume } from "@aerobeat/web-ui";
@@ -5188,6 +5188,7 @@ export class AeroGame extends HTMLElement {
     // acquisition. Contact is already lead-adjusted: never infer time from progress.
     const kneeHandSequences = !this.menuOpen && !document.hidden ? (gameplay.kneeHandSequences ?? []).map(({eventId,phases,trails,view}) => Object.freeze({eventId,beatCenterMs:phases.contactMs,ghostStartMs:phases.prepareStartMs,trails,view})) : [];
     const kneeEnabled = kneeHandSequences.length > 0;
+    this.hostedHudYaw = authored && this.hostedVr && this.xrPresentation ? authoredHudYawAt(authored.timeline, nowMs) : 0;
     return {
       presentation, nowMs, targets,
       ghostNotes: (this.workoutModifiers ?? defaultWorkoutModifiers).ghostNotes === true,
