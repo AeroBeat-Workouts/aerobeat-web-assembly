@@ -1035,6 +1035,7 @@ export class AeroGame extends HTMLElement {
     const packageAuto = (authored?.mode === "mixed" || authored?.mode === "boxing") && difficulty.mode === "automatic" && !this.forcedDifficultyPackageId;
     const adaptivePrepare = purpose === "play" && !this.recordedTestPrepared && (!authored || packageAuto) ? this.enqueueLifecycleIntent("adaptive-prepare", (owner) => this.prepareAdaptiveSong(owner, xrInput ? "xr" : "camera", difficulty).catch((error) => { this.adaptivePrepared = null; if (packageAuto || difficulty.mode === "fixed") adaptivePrepareError = error; console.warn("Adaptive difficulty off for this song:", error instanceof Error ? error.message : String(error)); return null; })) : this.adaptiveContentDirty ? this.enqueueLifecycleIntent("adaptive-restore", (owner) => this.restoreSplicedContent(owner).catch((error) => { this.handleError(error); return null; })) : null;
     if (!adaptivePrepare) this.adaptivePrepared = null;
+    if (!packageAuto || purpose !== 'play' || this.recordedTestPrepared) this.authoredAutoCarry = null;
     const intent = this.enqueueLifecycleIntent(`session-${action}`, async (owner) => {
       if (this.bodyCalibration?.running) await this.cancelBodyCalibration();
       const participant = this.leaseParticipant; const sessionGeneration = ++this.sessionGeneration;
@@ -4396,7 +4397,16 @@ export class AeroGame extends HTMLElement {
       await this.selectLibraryPackage(target, selectionGeneration, owner, true);
       return null;
     }
-    const plan = planAdaptiveSong({ store: this.athleteRatingStore, nowMs: Date.now(), mode, input, collection, difficulty });
+    const carry = this.authoredAutoCarry;
+    this.authoredAutoCarry = null;
+    const authored = this.authoredTransitionSelection;
+    const packageBound = (authored?.mode === 'mixed' || authored?.mode === 'boxing') && authored.packageId === content.packageId && difficulty.mode === 'automatic';
+    let plan = planAdaptiveSong({ store: this.athleteRatingStore, nowMs: Date.now(), mode, input, collection, difficulty });
+    if (packageBound && !plan.disabled && !plan.firstSongOfSession && carry?.store === this.athleteRatingStore && carry.ratingKey === plan.ratingKey && carry.mode === authored.mode) {
+      // Apply one deferred step only when the exact next chart is available.
+      const next = plan.collection.difficulties.find(entry => entry.difficultyId === carry.next);
+      if (next && plan.start.difficultyId === carry.from) plan = Object.freeze({ ...plan, start: next });
+    }
     if (plan.disabled) { this.adaptiveNote = `adaptive difficulty off: ${plan.reason}`; return null; }
     const startedAtMs = performance.now();
     if (plan.start.packageId !== content.packageId || this.adaptiveContentDirty) {
@@ -4411,8 +4421,7 @@ export class AeroGame extends HTMLElement {
     }
     // Mixed and Boxing Off bind their timelines to one package. Choose after the previous result,
     // then let normal authored preparation validate that sibling; never splice it.
-    const authored = this.authoredTransitionSelection;
-    if ((authored?.mode === "mixed" || authored?.mode === "boxing") && authored.packageId === content.packageId && difficulty.mode === "automatic") {
+    if (packageBound) {
       this.authoredTransitionSelection = Object.freeze({ ...authored, packageId: plan.start.packageId });
       this.adaptivePrepared = Object.freeze({ ...plan, packageBound: true });
       return this.adaptivePrepared;
@@ -4558,6 +4567,15 @@ export class AeroGame extends HTMLElement {
     let result = null, finished = null;
     try { finished = run.finish(reason); result = recordAdaptiveSong(this.athleteRatingStore, run.plan, finished, Date.now(), reason); }
     catch (error) { console.warn("Athlete score:", error instanceof Error ? error.message : String(error)); return null; }
+    this.authoredAutoCarry = null;
+    if (reason === 'completed' && result.counted && run.plan.packageBound) {
+      const { servedLevel, servedDifficulty, controllerLevel } = run.snapshot();
+      if (controllerLevel > servedLevel) {
+        this.authoredAutoCarry = { store: this.athleteRatingStore, ratingKey: result.ratingKey,
+          mode: this.authoredTransitionSelection?.mode, from: servedDifficulty,
+          next: Object.keys(difficultyLevels).find(id => difficultyLevels[id] === servedLevel + 1) };
+      }
+    }
     this.lastAthleteResult = result;
     this.postAthletePlay(result, finished, reason);
     if (this.lifecycle === "connected") this.emitGameEvent("athlete_score_changed", { result });
