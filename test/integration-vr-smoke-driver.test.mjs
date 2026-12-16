@@ -118,7 +118,7 @@ test('smoke is opt-in guest Flow only and preserves default journeys', () => {
   assert.throws(() => run({ urlArg: '' }), /no local server\/browser fallback/);
   assert.throws(() => run({ process: { env: {} } }), /no local server\/browser fallback/);
   assert.doesNotThrow(() => run({ flag: () => undefined, round5Mode: 'flat' }));
-  assert.match(source, /const y4m = vrSmoke \? null : fakeCamera\(\)/);
+  assert.match(source, /const y4m = vrSmoke \|\| nativeBriefMenu \? null : fakeCamera\(\)/);
 });
 
 function frameHarness({ black = false, leftBlack = false, readError = false, webgl2 = true, defaultLayer = false } = {}) {
@@ -266,9 +266,10 @@ test('opt-in never calls camera fixture generation; default still calls its orig
   const start = source.indexOf('const y4m =');
   const declaration = source.slice(start, source.indexOf(';', start) + 1);
   let calls = 0;
-  const evaluate = vrSmoke => vm.runInNewContext(`${declaration}\ny4m`, { vrSmoke,
-    fakeCamera: () => { calls++; if (vrSmoke) throw new Error('camera must not run in VR smoke'); return 'existing-default-fixture'; } });
+  const evaluate = (vrSmoke, nativeBriefMenu = false) => vm.runInNewContext(`${declaration}\ny4m`, { vrSmoke, nativeBriefMenu,
+    fakeCamera: () => { calls++; if (vrSmoke || nativeBriefMenu) throw new Error('camera must not run in VR-only checks'); return 'existing-default-fixture'; } });
   assert.equal(evaluate(true), null); assert.equal(calls, 0);
+  assert.equal(evaluate(false, true), null); assert.equal(calls, 0);
   assert.equal(evaluate(false), 'existing-default-fixture'); assert.equal(calls, 1);
 });
 
@@ -277,10 +278,12 @@ test('smoke keeps genuine input, no writes/mocks, current Results and candidate-
   assert.match(smoke, /await ev\(installVrSmokeSwings\)/);
   assert.match(smoke, /await select\('pause-resume'\)/);
   const gameplay = readFileSync(new URL('../src/integration/gameplay-v2.js', import.meta.url), 'utf8');
-  assert.ok(gameplay.includes("['resume', 'Resume'"));
-  assert.ok(gameplay.includes("name: 'pause-exit'"));
-  assert.ok(gameplay.includes("name: 'results-panel'"));
-  assert.ok(gameplay.includes("['home', 'Back Home', 'home']"));
+  assert.ok(gameplay.includes("resume: control('Resume'"));
+  assert.ok(gameplay.includes("named(host, 'exitWorkout', 'end')"));
+  assert.ok(gameplay.includes('present(createResultsScreen,'));
+  assert.ok(gameplay.includes("label: 'Back Home'"));
+  assert.ok(gameplay.includes("named(host, 'home')"));
+  assert.ok(smoke.includes("p.key === 'results-panel' && p.alive && !p.removing && !p.hidden"));
   assert.match(smoke, /await select\('pause-exit'\)/);
   assert.doesNotMatch(smoke, /pause-quit/);
   assert.match(smoke, /await select\('results-home'\)/);
