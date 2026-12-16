@@ -2274,16 +2274,28 @@ async function round5FirstVertical(J) {
         if (clear) observation.record('ray-clear');
         return clear;
       }, undefined, 6000));
-      await ev((id) => {
-        const m = window.__integration.menu, d = window.__xrDevice, c = d.controllers.right;
-        const part = [...window.__integration.round5.kit.items].find((p) => p.id === id);
-        const R = m.context.camera.parent.getPosition(), h = d.position;
+      const aimController = ({ id, fromTip }) => {
+        const x = window.__integration, d = window.__xrDevice, c = d.controllers.right;
+        const part = [...x.round5.kit.items].find((p) => p.id === id);
+        const R = x.menu.context.camera.parent.getPosition(), h = d.position;
         c.position.set(h.x + 0.18, h.y - 0.35, h.z - 0.25);
-        const t = part.root.getPosition(), o = { x: R.x + c.position.x, y: R.y + c.position.y, z: R.z + c.position.z };
+        const t = part.root.getPosition(), o = fromTip ? x.game.graph.renderer.getXrEquipmentRayOrigin('right')
+          : { x: R.x + c.position.x, y: R.y + c.position.y, z: R.z + c.position.z };
+        if (!o) return;
         const dx = t.x - o.x, dy = t.y - o.y, dz = t.z - o.z, L = Math.hypot(dx, dy, dz);
         let q = [dy / L, -dx / L, 0, 1 - dz / L]; const norm = Math.hypot(...q); q = q.map((v) => v / norm);
         c.quaternion.set(...q);
-      }, p.id);
+      };
+      await ev(aimController, { id: p.id, fromTip: false });
+      // Turning the controller moves the saber tip too. Re-aim from the rendered pose,
+      // never by changing the hit target, hover state or native trigger sequence.
+      if (key === 'hud-pause' && !allowDisabled) {
+        for (let i = 0; i < 8; i++) {
+          await sleep(150);
+          if (await ev(id => window.__integration.menu.hands.targets.some(t => t.name === id && t.hovered), p.id)) break;
+          await ev(aimController, { id: p.id, fromTip: true });
+        }
+      }
       // Disabled probes intentionally have no eligible hover; keep their native timing.
       if (allowDisabled) await sleep(400);
       else must(`${J.j} ray hovers ${key}`, await until(page, (id) => {
