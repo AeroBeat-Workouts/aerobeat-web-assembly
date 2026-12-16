@@ -6,7 +6,8 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
 const source = readFileSync(new URL('../scripts/e2e-integration.mjs', import.meta.url), 'utf8');
-const driver = source.slice(source.indexOf('function installVrSmokeSwings()'), source.indexOf('// Round5 observes the production kit;'));
+const swingsStart = source.indexOf('function installVrSmokeSwings(');
+const driver = source.slice(swingsStart, source.indexOf('// --daily-profile:', swingsStart));
 test('Round5 observes real secondary edges on both hands and rejects pause, quit or missing input', async () => {
   const start = source.indexOf('  const checkSecondaryButtons =');
   const driver = source.slice(start, source.indexOf('  const select =', start));
@@ -186,7 +187,7 @@ test('Resume observer subscribes read-only, retains bounded cause transitions an
   const audio = Object.freeze({ getStatus: () => ({ state: 'paused' }), getClockSnapshot: () => ({ positionSeconds: 8, playing: false }) });
   const window = { __integration: { game: Object.freeze({ graph: Object.freeze({ gameplay, audio }), audioSyncPending: true }),
     round5: { route: 'playing' }, menu: { app: { xr: { session: { visibilityState: 'visible' } } } } } };
-  const start = source.indexOf('function installVrSmokeResumeObserver()'), end = source.indexOf('function installVrSmokeSwings()', start);
+  const start = source.indexOf('function installVrSmokeResumeObserver()'), end = swingsStart;
   vm.runInNewContext(`${source.slice(start, end)}\ninstallVrSmokeResumeObserver();`, { window, document: { visibilityState: 'visible' }, performance: { now: () => 12 } });
   const o = window.__vrSmokeResumeBoundary; listener(snapshot); assert.equal(o.events.length, 1);
   listener(Object.freeze({ session: Object.freeze({ state: 'paused_manual', pauseReason: 'audio_clock_not_playing', timestampMs: 11 }) }));
