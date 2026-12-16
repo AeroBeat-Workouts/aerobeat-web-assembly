@@ -775,9 +775,18 @@ async function runCase(input, mode, hand, iwer) {
     const settings = { seated: true, oneHanded: hand, speed: guest ? 1 : hand === 'left' ? .75 : 1.25, mirror: false };
     await configurePreview(page, row, settings);
     if (ghostNotes) {
-      const choice = await previewChoices(page).choice('ghostNotes');
+      const choices = previewChoices(page);
+      const choice = await choices.choice('ghostNotes');
       row.ghostNotes = { initial: choice };
-      check(row, 'genuine paid native Ghost Notes choice defaults off and is editable', row.menuAdmission.tier === 'paid' && choice?.selected === false && choice.locked === false && choice.disabled === false, choice);
+      check(row, 'genuine paid native Ghost Notes choice defaults off', row.menuAdmission.tier === 'paid' && choice?.selected === false, choice);
+      // previewSnapshot projects selections only, not disabled/locked flags.
+      // Prove editability through the live native kit target, then restore off.
+      await choices.set('ghostNotes', 'selected', true);
+      const on = await choices.choice('ghostNotes');
+      await choices.set('ghostNotes', 'selected', false);
+      const off = await choices.choice('ghostNotes');
+      row.ghostNotes.editability = { on, off };
+      check(row, 'native Ghost Notes choice is editable in both directions', on?.selected === true && off?.selected === false, row.ghostNotes.editability);
       await shot('ghost-default-off');
     }
     await pressMenu(page, 'v2-nav-library');
