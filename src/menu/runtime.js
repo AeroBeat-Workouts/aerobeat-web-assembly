@@ -897,7 +897,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     const target = rayToDesign(xr.menuOrigin(source, o), d);
     // An empty fallback design plane is not UI. Test the current ray's actual menu band,
     // not a previous frame's hover, before consuming a finite draw hit or open sky.
-    if (target && inBand(target.x, target.y) && (t === null || target.point.distance(o) <= t)) {
+    if (target?.overControl && inBand(target.x, target.y) && (t === null || target.point.distance(o) <= t)) {
       // This is the actual native selectstart, not a synthesized pointer click.
       hands.setRay({ x: target.x, y: target.y, pressed: true }, true);
       return;

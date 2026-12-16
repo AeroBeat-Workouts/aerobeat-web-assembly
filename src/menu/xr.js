@@ -299,7 +299,8 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, equipmentRayOr
       const origin = menuOrigin(s, o);
       const aim = rayToDesign(origin, d);
       if (s === src) {
-        hit = aim;
+        // A fallback projection is useful for world verbs, not a control cursor or hover.
+        hit = aim?.overControl ? aim : null;
         hands.setRay(hit ? { x: hit.x, y: hit.y, pressed: s.selecting } : { x: -1e5, y: -1e5, pressed: s.selecting });
       }
       // Keep both visuals independent of the primary pointer's input ownership.

@@ -202,6 +202,7 @@ test('native finite drawing behind an empty design plane starts, follows a hold 
   assert.equal(f.events[0].point.z, -4, 'the finite draw plane is behind the empty projection');
   assert.deepEqual(f.selected, []);
   f.translate(0.25); f.frame();
+  assert.equal(f.api.hit, null, 'no detached XR cursor on an empty fallback plane');
   assert.equal(f.events.at(-1).phase, 'move');
   assert.equal(f.events.at(-1).point.x, 0.25);
   f.release(); f.frame();
