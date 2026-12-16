@@ -1466,7 +1466,7 @@ function showRound5(route, supplied = null, actions = null) {
       screen = renderSearchV2(kit, view, {
         requestQuery: entry.requestQuery, imageFor,
         searchActions: {
-          rememberPosition(filter, row) { vertical.searchPosition = { filter, row, results: controller.snapshot.results }; },
+          rememberPosition(filter, row, facets) { vertical.searchPosition = { filter, row, facets, results: controller.snapshot.results }; },
           async openResult(id) {
             await controller.highlight(id);
             if (round5Host?.active && vertical.route === "search" && controller.snapshot.selected?.mapId === id) controller.select();

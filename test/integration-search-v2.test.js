@@ -26,11 +26,26 @@ test('public Search formats genuine provider facts, unknown bookmark and unsuppo
   const f=fixture(t),model=searchScreenModel(f.view,url=>url);
   assert.equal(model.results[0].id,'actual-0');assert.equal(model.results[0].summary,'3:01 · beatsaver');
   assert.equal(model.detail.bookmarked,null);assert.equal(model.detail.bookmarkDisabled,true);
-  for(const key of ['genre','artist','creator','time'])assert.deepEqual(model.filters[key],{options:[],disabled:true});
+  for(const [key,label] of Object.entries({genre:'dance',artist:'Actual artist',creator:'Actual mapper',time:'Under 5 min'})) {
+    assert.equal(model.filters[key].options[1].label,label);
+    assert.equal(f.find(`search-tab-${key}`).target.disabled,false);
+  }
   assert.equal(model.detail.items.find(item=>item.selected).id,'hash-0');
   const part=f.press('search-result-0');assert.deepEqual(f.calls,[['openResult','actual-0',part,{source:'native'}]]);
   assert.equal(f.find('search-song-0'),undefined);assert.equal(f.find('search-workout'),undefined);
   assert.equal(f.find('search-version-0'),undefined,'no legacy row aliases');assert.equal(f.find('search-submit'),undefined,'native keyboard submit is the only submission control');
+});
+test('XR page filters intersect, preserve provider IDs and reset for a new page',t=>{
+  const f=fixture(t,{xr:true});
+  const results=f.view.results.slice(0,3).map((m,i)=>({...m,songAuthorName:i===1?'Other':'Actual artist',durationSeconds:i===0?300:299}));
+  f.screen.update({...f.view,results});
+  f.press('search-tab-artist');f.press('search-radio-1');
+  assert.equal(f.find('search-result-2'),undefined);
+  f.press('search-tab-time');f.press('search-radio-1');
+  assert.equal(f.find('search-result-1'),undefined);
+  f.press('search-result-0');assert.deepEqual(f.calls.map(c=>c.slice(0,2)),[['openResult','actual-2']]);
+  f.press('search-radio-0');assert.ok(f.find('search-result-1'));
+  f.screen.update({...f.view,page:2,results:[...results]});assert.ok(f.find('search-result-2'));
 });
 test('public paging and tag intents preserve current host page/filter facts',t=>{
   const f=fixture(t);f.press('search-page-next');assert.equal(f.calls.at(-1)[1],2);

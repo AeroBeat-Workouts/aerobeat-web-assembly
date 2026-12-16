@@ -6,20 +6,38 @@ import { withPrimaryChrome } from './home-v2.js';
 const time = seconds => Number.isFinite(seconds) && seconds > 0
   ? `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}` : '';
 
-export function searchScreenModel(view, imageFor, query = view.query ?? '', typing = false) {
+// BeatSaver returns a page of maps, not a catalog-wide facet index.
+const genres = new Set(['pop', 'electronic', 'hip-hop', 'rock', 'latin', 'dance', 'indie', 'metal', 'j-pop', 'k-pop', 'classical', 'jazz', 'house', 'dubstep', 'drum-and-bass', 'techno', 'trance', 'alternative']);
+const lengths = ['Under 5 min', '5–15 min', '15–30 min', '30–45 min', '45+ min'];
+const lengthOf = ({ durationSeconds: s }) => Number.isFinite(s) && s > 0
+  ? lengths[[300, 900, 1800, 2700, Infinity].findIndex(end => s < end)] : '';
+
+export function searchScreenModel(view, imageFor, query = view.query ?? '', typing = false, facets = {}) {
   const image = url => url ? imageFor?.(url) ?? null : null;
   const map = view.selected;
   const version = map?.versions?.find(v => v.hash === view.versionHash);
   const tags = [...new Set([...(view.tags ?? []), ...(view.results ?? []).flatMap(m => m.tags ?? [])])];
-  const unavailable = { options: [], disabled: true };
+  const page = view.results ?? [];
+  const results = page.filter(m => (!facets.genre || m.tags?.includes(facets.genre))
+    && (!facets.artist || m.songAuthorName === facets.artist)
+    && (!facets.creator || m.levelAuthorName === facets.creator)
+    && (!facets.time || lengthOf(m) === facets.time));
+  function facet(key, label, values) {
+    const options = [...new Set(values.filter(Boolean))];
+    return { disabled: !options.length, options: [{ id: '', label, selected: !facets[key] },
+      ...options.map(id => ({ id, label: id, selected: facets[key] === id }))] };
+  }
   return { query, typing, queryDisabled: Boolean(view.loading), disabled: Boolean(view.loading), initialPanel: 'results',
     initialFilter: view.searchPosition?.filter ?? 'tag', initialRow: view.searchPosition?.row ?? 0,
-    filters: { genre: unavailable, artist: unavailable, creator: unavailable, time: unavailable,
+    filters: { genre: facet('genre', 'All genres', page.flatMap(m => m.tags ?? []).filter(tag => genres.has(tag.toLowerCase()))),
+      artist: facet('artist', 'Any artist', page.map(m => m.songAuthorName)),
+      creator: facet('creator', 'Any creator', page.map(m => m.levelAuthorName)),
+      time: facet('time', 'Any length', lengths.filter(label => page.some(m => lengthOf(m) === label))),
       tag: { options: [{ id: '', label: 'Any tag', selected: !view.tags?.length }, ...tags.map(tag => ({ id: tag, label: tag, selected: Boolean(view.tags?.includes(tag)) }))] },
       source: { options: [{ id: 'all', label: 'All providers', selected: false, disabled: true },
         { id: 'aerobeat', label: 'AeroBeat', selected: false, disabled: true },
         { id: 'beatsaver', label: 'BeatSaver', selected: true, disabled: true }] } },
-    results: (view.results ?? []).map(m => ({ id: m.mapId, name: m.songName || m.mapName,
+    results: results.map(m => ({ id: m.mapId, name: m.songName || m.mapName,
       subtitle: [m.songAuthorName, m.levelAuthorName].filter(Boolean).join(' · '),
       summary: [time(m.durationSeconds), m.providerId].filter(Boolean).join(' · '), artwork: image(m.versions?.[0]?.coverUrl) })),
     selectedId: map?.mapId ?? null,
@@ -28,14 +46,15 @@ export function searchScreenModel(view, imageFor, query = view.query ?? '', typi
       description: map.description ?? '', bookmarked: null, bookmarkDisabled: true,
       selectDisabled: !version || Boolean(view.loading), items: (map.versions ?? []).map(v => ({ id: v.hash,
         title: v.hash, artist: [v.state, v.createdAt].filter(Boolean).join(' · '), length: '', selected: v.hash === view.versionHash })) } : null,
-    feed: { status: view.loading ? 'loading' : view.error ? 'error' : view.results?.length ? 'ready' : 'empty',
-      detail: view.error || '', summary: view.error || (view.loading ? 'Loading…' : `${view.results?.length ?? 0} on this page · ${view.order ?? 'Relevance'} · ${(view.page ?? 0) + 1}${view.pages > 0 ? `/${view.pages}` : ''}`) },
+    feed: { status: view.loading ? 'loading' : view.error ? 'error' : results.length ? 'ready' : 'empty',
+      detail: view.error || '', summary: view.error || (view.loading ? 'Loading…' : `${results.length} on this page · ${view.order ?? 'Relevance'} · ${(view.page ?? 0) + 1}${view.pages > 0 ? `/${view.pages}` : ''}`) },
     paging: { id: String(view.page ?? 0), canPrevious: Boolean(view.canPrevious), canNext: Boolean(view.canNext) } };
 }
 
 export function renderSearchV2(kit, initial, actions) {
   let view = initial, draft = initial.query ?? '', typing = false, removed = false, epoch = 0, body;
-  const model = () => view.model ?? searchScreenModel(view, actions.imageFor, draft, typing);
+  let facets = initial.searchPosition?.facets ?? {};
+  const model = () => view.model ?? searchScreenModel(view, actions.imageFor, draft, typing, facets);
   const refresh = () => { if (!removed) body?.update(model()); };
   const requestQuery = actions.requestQuery && ((value, part, input) => {
     const token = ++epoch; typing = true; draft = value; refresh();
@@ -63,18 +82,25 @@ export function renderSearchV2(kit, initial, actions) {
   return withPrimaryChrome(kit, initial, actions, 'search', () => {
     body = createSearchScreen({ kit }, { model: model(), actions: {
       requestQuery,
-      ...(actions.setTags && { selectFilter(key, id, part, input) {
-        if (key === 'tag') actions.setTags(id === '' ? [] : view.tags?.includes(id) ? view.tags.filter(t => t !== id) : [...(view.tags ?? []), id], part, input);
-      } }),
+      selectFilter(key, id, part, input) {
+        if (key === 'tag') return actions.setTags?.(id === '' ? [] : view.tags?.includes(id) ? view.tags.filter(t => t !== id) : [...(view.tags ?? []), id], part, input);
+        if (!['genre', 'artist', 'creator', 'time'].includes(key)) return;
+        facets = { ...facets, [key]: id };
+        refresh();
+      },
       ...(actions.highlight && { selectResult: (id, part, input) => actions.highlight(id, part, input) }),
       ...(actions.selectVersion && { selectDetailItem: (_id, hash, part, input) => actions.selectVersion(hash, part, input) }),
       ...(actions.select && { openResult: (_id, part, input) => actions.select(part, input) }),
       ...(actions.setPage && { previousPage: (_id, part, input) => actions.setPage(view.page - 1, part, input),
         nextPage: (_id, part, input) => actions.setPage(view.page + 1, part, input) }),
       ...actions.searchActions,
+      rememberPosition(filter, row) { actions.searchActions?.rememberPosition?.(filter, row, facets); },
     } });
     return { get parts() { return body.parts; }, reveal: options => body.reveal(options),
-      update(next) { view = next; if (!typing) draft = view.query ?? ''; refresh(); },
+      update(next) {
+        if (next.results !== view.results) facets = {};
+        view = next; if (!typing) draft = view.query ?? ''; refresh();
+      },
       remove() { if (!removed) { removed = true; epoch++; body.remove(); } } };
   });
 }
