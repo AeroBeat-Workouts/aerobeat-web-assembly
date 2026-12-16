@@ -21,6 +21,9 @@
 // held5-then-real-opposite-swings6.y4m (11s loop). No pose/clock injection.
 // MediaStream modulo time is NOT file phase. A tiny raw-pixel/RVFC observer
 // requires >=1.5s unchanged frames then a cut; only .75–4.5s after that cut qualifies.
+// AEROBEAT_STANDING_PRO=1: exclusively assigned Pico account, fresh genuine login
+// and verified sign-out per case; caller holds .standing-pro.lock + .browser.lock.
+// Use RAM browser temp profile; no DEBUG/PWDEBUG, trace or disk storageState.
 // AEROBEAT_STORAGE_STATE: optional existing Playwright storage-state file supplied
 // by the authorized account owner. Never writes it or records its contents.
 // The public menu still enforces sign-in/setup/tier requirements; no entitlement injection.
@@ -35,6 +38,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import { signInStandingPro } from './standing-pro-auth.mjs';
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const env = process.env;
 const url = env.AEROBEAT_TEST_URL;
@@ -642,6 +646,7 @@ async function runCase(input, mode, hand, iwer) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, permissions: ['camera'],
     ...(env.AEROBEAT_STORAGE_STATE ? { storageState: path.resolve(env.AEROBEAT_STORAGE_STATE) } : {}) });
   contexts.add(context);
+  let standingPro;
   const page = await context.newPage(), game = page.locator('aero-game');
   page.setDefaultTimeout(30000);
   const collectCalibrationTrace = async () => {
@@ -686,6 +691,11 @@ async function runCase(input, mode, hand, iwer) {
     if (input === 'flat' && poseMode === 'landmarks') {
       await installLandmarkFeed(game);
       await page.waitForFunction(() => document.querySelector('aero-game')?.graph);
+    }
+    if (env.AEROBEAT_STANDING_PRO === '1') {
+      assert.ok(!guest && !env.AEROBEAT_STORAGE_STATE, 'Standing Pro requires paid, fresh contexts');
+      standingPro = await signInStandingPro(page);
+      row.authentication = { genuinePaidNonDeveloper: true };
     }
     row.menuCalibration = await setupMenuInput(page, input);
     // Default cases require paid speed choices; the explicit guest lane does not.
@@ -1051,6 +1061,7 @@ async function runCase(input, mode, hand, iwer) {
     }
     check(row, 'no browser page/console errors', row.errors.length === 0, row.errors);
   } catch (error) {
+    if (error.code === 'STANDING_PRO_STOP') { row.failure = error.message; throw error; }
     row.failure = error.stack ?? String(error);
     row.lastState = await snapshot(game).catch(e => ({ unavailable: String(e) }));
     // Preserve the actual native setup predicates; graph calibration alone cannot
@@ -1069,6 +1080,13 @@ async function runCase(input, mode, hand, iwer) {
     if (input === 'flat' && poseMode === 'camera') row.cvAtFailure = await game.evaluate(g => g.graph.cv.getStatus()).catch(e => ({ unavailable: String(e) }));
     await shot('failure').catch(e => row.errors.push(`screenshot unavailable: ${e}`));
   } finally {
+    try {
+      try {
+        if (standingPro) row.authentication.cleanup = await standingPro.close();
+      } catch {
+        row.failure = 'Standing Pro cleanup verification failed; account use stopped';
+        throw new Error(row.failure);
+      }
     await collectCalibrationTrace();
     if (input === 'flat' && poseMode === 'camera') row.nativeDiagnostics = await game.evaluate(g => {
       const d = window.__accessibilityNativeDiagnostics;
@@ -1081,12 +1099,15 @@ async function runCase(input, mode, hand, iwer) {
         final: { observedAtMs: performance.now(), session: g.graph.gameplay.getSnapshot().session, lastError: g.lastError ?? null },
         limitation: 'Native error events and state changes only; no thrown stack or historical collision/contact internals exposed.' };
     }).catch(error => ({ unavailable: String(error) }));
-    writeReport();
-    await context.close(); contexts.delete(context);
+    } finally {
+      writeReport();
+      await context.close(); contexts.delete(context);
+    }
   }
 }
 
 try {
+  if (env.AEROBEAT_STANDING_PRO === '1') assert.ok(!guest && !env.AEROBEAT_STORAGE_STATE && !env.DEBUG && !env.PWDEBUG, 'Standing Pro requires fresh paid contexts without debug/storage state');
   assert.ok(url && /^https?:\/\//u.test(url), 'AEROBEAT_TEST_URL must name the actual built game; no default/dev server');
   assert.ok(Boolean(ws) !== Boolean(cdp), 'Supply exactly one remote Playwright WS or CDP endpoint; no local launch');
   assert.ok(inputs.length && hands.length && modes.length && inputs.every(x => ['flat', 'vr'].includes(x)) && requestedModes.every(x => (guest ? ['flow', 'boxing', 'mixed'] : ['flow', 'boxing']).includes(x)) && hands.every(x => ['left', 'right'].includes(x)) && ['camera', 'landmarks'].includes(poseMode), 'Unsupported or empty case selection; guest requires Flow');
