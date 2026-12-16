@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
+import { addCalories, calorieTotal, clearCalories } from '../src/activity-calories.js';
 import { isBodyMetricsProfile } from '@aerobeat/web-input';
 import { isXrBodyMetrics } from '../src/xr-body-metrics.js';
 import { createCalibrationProfile } from '../src/integration/calibration-profile.js';
@@ -29,8 +30,8 @@ const envelope = () => ({ schemaVersion: 1, profiles: { webcam: structuredClone(
 const flush = async () => { for (let i = 0; i < 16; i++) await Promise.resolve(); };
 function host(rows = new Map()) {
   const calls = [], routes = [], requests = [], notices = [], capture = [];
-  const profile = createCalibrationProfile({ storage: { getItem: k => rows.get(k) ?? null,
-    setItem: (k, v) => rows.set(k, v), removeItem: k => rows.delete(k) }, native: { webcam: isBodyMetricsProfile, xr: isXrBodyMetrics } });
+  const storage = { getItem: k => rows.get(k) ?? null, setItem: (k, v) => rows.set(k, v), removeItem: k => rows.delete(k) };
+  const profile = createCalibrationProfile({ storage, native: { webcam: isBodyMetricsProfile, xr: isXrBodyMetrics } });
   const ui = { complete: false, busy: false, recalibrating: false, error: '', status: '', generation: 0,
     savedCommit: null, native: null, requestKey: null, returning: false, framingOk: false, inGame: false,
     lastPoll: 0, tracking: false, trackingPassed: false, enteredInput: null };
@@ -65,7 +66,7 @@ function host(rows = new Map()) {
     'persistCurrentBodyCalibration', 'pollCalibrationSetup', 'chooseCalibrationInput', 'enterCalibrationVr', 'releaseCalibrationVrEntry',
     'finishCalibrationSetup', 'requestRecalibration', 'cancelCalibrationSetup', 'closeCalibrationForPlay', 'applyAthlete'];
   vm.runInContext(names.map(hook).join('\n'), context);
-  return { rows, ui, game, profile, auth, vertical, menu, calls, requests, routes, notices, capture, context,
+  return { rows, storage, ui, game, profile, auth, vertical, menu, calls, requests, routes, notices, capture, context,
     run: code => vm.runInContext(code, context), poll() { ui.lastPoll = 0; vm.runInContext('pollCalibrationSetup()', context); },
     setupRequests: () => calls.filter(c => c && typeof c === 'object' && !Array.isArray(c)) };
 }
@@ -247,7 +248,10 @@ test('Results Home never bypasses unfinished first setup or treats remembered ch
 function accountHost() {
   const h = host(), transient = new Map(), downloads = [];
   h.auth.signOut = async () => { h.calls.push('sign-out'); h.auth.athlete = null; };
-  Object.assign(h.context, { ACCOUNT_DELETION_NOTICE_KEY: 'aerobeat.account.deletion-notice.v1',
+  const picker = source.match(/^const pickerStorage = .*;$/m);
+  assert.ok(picker);
+  vm.runInContext(picker[0], h.context);
+  Object.assign(h.context, { localStorage: h.storage, clearCalories, ACCOUNT_DELETION_NOTICE_KEY: 'aerobeat.account.deletion-notice.v1',
     sessionStorage: { getItem: k => transient.get(k) ?? null, setItem: (k, v) => transient.set(k, v), removeItem: k => transient.delete(k) },
     saveAccountJson: data => downloads.push(data) });
   vm.runInContext(['dataAccountId', 'updateAccountDataView', 'downloadAccountData', 'confirmAccountDeletion', 'showAccountDeletionNotice', 'deleteAccountData'].map(hook).join('\n'), h.context);
@@ -257,8 +261,13 @@ function accountHost() {
 for (const status of [200, 202]) test(`confirmed account DELETE ${status} signs out without resetting browser metrics or input`, async () => {
   const h = accountHost(); await save(h); h.profile.setInputMode('webcam'); h.ui.complete = true;
   const requests = []; h.auth.api.request = async (...args) => { requests.push(args); return { status, body: status === 200 ? { deleted: true } : { deleted: false, deletionPending: true } }; };
+  addCalories(h.storage, 'adult', 12);
+  addCalories(h.storage, 'other', 7);
   await h.run('deleteAccountData()'); assert.equal(requests.length, 0);
+  assert.equal(calorieTotal(h.storage, 'adult'), 12);
   h.run('confirmAccountDeletion()'); await h.run('deleteAccountData()');
+  assert.equal(calorieTotal(h.storage, 'adult'), undefined);
+  assert.equal(calorieTotal(h.storage, 'other'), 7);
   assert.equal(requests.length, 1); assert.equal(requests[0][0], '/v1/me'); assert.equal(requests[0][1].method, 'DELETE');
   assert.equal(h.auth.athlete, null); assert.ok(h.calls.includes('sign-out')); assert.equal(h.ui.complete, true);
   assert.deepEqual(h.profile.metrics(), envelope()); assert.equal(h.profile.inputMode(), 'webcam');
@@ -279,6 +288,7 @@ test('account download preserves real JSON/private-file links and retry UI, with
 });
 test('failed account DELETE preserves identity/metrics and guarded retry after finally', async () => {
   const h = accountHost(); await save(h); h.ui.complete = true; const athlete = h.auth.athlete; let fail, requests = 0;
+  addCalories(h.storage, 'adult', 12);
   h.run('confirmAccountDeletion()'); assert.match(h.vertical.account.dataRights.explanation[0].text, /cannot be undone/);
   assert.equal(h.vertical.account.dataRights.status, null);
   h.auth.api.request = () => { requests++; return new Promise((_resolve, reject) => { fail = reject; }); };
@@ -286,6 +296,7 @@ test('failed account DELETE preserves identity/metrics and guarded retry after f
   assert.equal(h.vertical.account.dataRights.confirm.disabled, true); fail(new Error('genuine service failure')); await pending;
   assert.equal(h.auth.athlete, athlete); assert.deepEqual(h.profile.metrics(), envelope()); assert.equal(h.ui.complete, true);
   assert.equal(h.vertical.accountBusy, false); assert.equal(h.vertical.account.dataRights.confirm.disabled, false);
+  assert.equal(calorieTotal(h.storage, 'adult'), 12);
   assert.match(h.vertical.account.error, /can retry/); assert.equal(h.calls.includes('sign-out'), false);
 });
 test('account actions reject under13/admin-token and off-route or wrong-identity deletion', async () => {
