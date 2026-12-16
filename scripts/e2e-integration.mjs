@@ -1935,6 +1935,10 @@ function installVrSmokeSwings({ oneHanded = null } = {}) {
   })) : null;
   let attempt = null, expected = 'miss', finishedAt = null, identity = null;
   const score = native => native.scorePartitions.reduce((n, p) => n + Number(p.score ?? 0), 0);
+  const baseline = oneHanded ? null : g.graph.gameplay.getSnapshot();
+  const seenHits = new Set(baseline?.judgements.filter(j => j.result === 'hit').map(j => j.eventId));
+  let previousScore = baseline ? score(baseline) : 0;
+  observation.scoredHit = null;
   const place = (hand, right, up, f, c) => {
     const sn = Math.sin(c.facingYawRad), co = Math.cos(c.facingYawRad), controller = window.__xrDevice.controllers[hand];
     controller.position.set(c.bodyCentreM.x + right * co - f * sn, up, c.bodyCentreM.z - right * sn - f * co);
@@ -2014,15 +2018,29 @@ function installVrSmokeSwings({ oneHanded = null } = {}) {
       return;
     }
     if (observation.hit || observation.captureError) return;
-    const s = g.graph.gameplay.getSnapshot(), hit = s.judgements.find(j => !j.shadow && j.result === 'hit');
-    const hud = [...x.round5.kit.items].find(p => p.key === 'hud-feedback' && p.alive && !p.removing && !p.hidden && p.show > 0);
-    if (!hit || !['Great', 'Good', 'Almost'].includes(hud?.feedbackLabel)) return;
+    if (!observation.scoredHit) {
+      const s = g.graph.gameplay.getSnapshot(), total = score(s), scoreDelta = total - previousScore;
+      previousScore = total;
+      for (const j of s.judgements) {
+        if (j.shadow || j.result !== 'hit' || !j.eventId || seenHits.has(j.eventId)) continue;
+        seenHits.add(j.eventId);
+        if (scoreDelta > 0 && s.session?.state === 'playing') {
+          observation.scoredHit = { eventId: j.eventId, result: j.result, score: total, scoreDelta };
+          break;
+        }
+      }
+    }
+    const hit = observation.scoredHit;
+    if (!hit) return;
+    // XR draws the grade on the event's native quad. The flat canvas must stay hidden.
     const renderer = g.graph.renderer;
+    const words = renderer.feedbackPool.filter(row => row.root.enabled && row.root.name === `${hit.eventId}:feedback:0`);
+    if (!words.length) return;
     try {
+      const hud = [...x.round5.kit.items].find(p => p.key === 'hud-feedback' && p.alive && !p.removing);
       const { canvasPng, leftEyePng, ...frame } = window.__captureVrSmokeFrame(true);
-      observation.hit = { eventId: hit.eventId, result: hit.result, score: s.scorePartitions.reduce((n, p) => n + Number(p.score ?? 0), 0),
-        label: hud.feedbackLabel, nativeWordsVisible: renderer.describe().feedbackTextVisible,
-        nativeWordRootsVisible: renderer.feedbackPool.filter(row => row.root.enabled).length,
+      observation.hit = { ...hit, label: words[0].text, nativeWordsVisible: renderer.describe().feedbackTextVisible,
+        nativeWordRootsVisible: words.length, flatWordVisible: !hud.hidden && hud.show > 0,
         canvasPng, leftEyePng, frame, feedbackCanvasPng: hud.canvas.toDataURL('image/png') };
     } catch (error) { observation.captureError = String(error); }
   };
@@ -4610,7 +4628,9 @@ async function round5FirstVertical(J) {
         && advanced.audio === 'playing' && advanced.clockPlaying && advanced.seconds > playing.seconds + .25
         && advanced.active && advanced.requests === 1 && advanced.ends === 0, JSON.stringify({ playing, advanced }));
       await ev(installVrSmokeSwings);
-      must(`${J.j} genuine IWER controller hit reaches common-kit feedback`, await until(page, () => Boolean(window.__vrSmokeSwings.hit || window.__vrSmokeSwings.captureError), null, 90000));
+      must(`${J.j} genuine IWER controller hit increases score`, await until(page, () => Boolean(window.__vrSmokeSwings.scoredHit), null, 90000));
+      must(`${J.j} scored event reaches native VR feedback`, await until(page, () => Boolean(window.__vrSmokeSwings.hit || window.__vrSmokeSwings.captureError), null, 3000),
+        JSON.stringify(await ev(() => window.__vrSmokeSwings.scoredHit)));
       must(`${J.j} native hit XR readback succeeded`, await ev(() => !window.__vrSmokeSwings.captureError), await ev(() => window.__vrSmokeSwings.captureError ?? ''));
       const hitAngular = await captureVrLegibility(page, quest2Thresholds);
       J.legibility.push({ checkpoint: `${prefix}-hit-feedback`, ...hitAngular });
@@ -4618,8 +4638,8 @@ async function round5FirstVertical(J) {
       for (const key of ['canvasPng', 'leftEyePng', 'feedbackCanvasPng']) {
         writeFileSync(path.join(outDir, `${prefix}-hit-${key}.png`), Buffer.from(hit[key].split(',')[1], 'base64')); delete hit[key];
       }
-      must(`${J.j} scored native hit has one common feedback word and no duplicate native words`, hit.result === 'hit' && hit.score > 0
-        && ['Great', 'Good', 'Almost'].includes(hit.label) && hit.nativeWordsVisible === false && hit.nativeWordRootsVisible === 0, JSON.stringify(hit));
+      must(`${J.j} scored hit has one native VR grade for its event and no flat duplicate`, hit.result === 'hit' && hit.score > 0 && hit.scoreDelta > 0
+        && ['Great', 'Good', 'Almost'].includes(hit.label) && hit.nativeWordsVisible === true && hit.nativeWordRootsVisible === 1 && hit.flatWordVisible === false, JSON.stringify(hit));
       await snapshot('after-hit');
       await ev(installVrSmokeResumeObserver);
       await checkSecondaryButtons('playing');

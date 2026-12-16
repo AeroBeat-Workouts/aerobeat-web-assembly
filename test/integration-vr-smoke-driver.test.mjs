@@ -44,8 +44,8 @@ function harness() {
   const state = { session: { state: 'playing' }, judgements: [], scorePartitions: [{ score: 0 }] };
   const chart = Object.freeze({ resolvedEvents: Object.freeze([Object.freeze({ centerTimestampMs: 1000,
     authoredBeat: Object.freeze({ type: 'note', hand: 'right', placement: 6, direction: 'up' }) })]) });
-  const renderer = { describe: () => ({ feedbackTextVisible: false }), feedbackPool: [{ root: { enabled: false } }] };
-  const hud = { key: 'hud-feedback', alive: true, removing: false, hidden: false, show: 1, feedbackLabel: '', canvas: { toDataURL: () => 'data:image/png;base64,aHVk' } };
+  const renderer = { describe: () => ({ feedbackTextVisible: true }), feedbackPool: [{ root: { enabled: true, name: 'native:feedback:0' }, text: 'Good' }] };
+  const hud = { key: 'hud-feedback', alive: true, removing: false, hidden: true, show: 1, feedbackLabel: '', canvas: { toDataURL: () => 'data:image/png;base64,aHVk' } };
   const app = { graphicsDevice: { canvas: { toDataURL: () => 'data:image/png;base64,eHI=' } },
     on: (name, fn) => { assert.equal(name, 'postrender'); render = fn; },
     off: (name, fn) => { assert.equal(name, 'postrender'); assert.equal(fn, render); disposed = true; } };
@@ -72,18 +72,17 @@ test('existing Flow formula moves only IWER controllers using real chart/audio/c
   assert.equal(h.poses.length, 1, 'paused ticks cannot move controllers');
 });
 
-test('hit observation needs a real non-shadow hit AND visible common feedback', () => {
-  const h = harness(); h.hud.feedbackLabel = 'Good'; h.render();
-  assert.equal(h.window.__vrSmokeSwings.hit, null);
-  h.state.judgements.push({ eventId: 'shadow', result: 'hit', shadow: true }); h.render();
-  assert.equal(h.window.__vrSmokeSwings.hit, null);
-  h.state.judgements.push({ eventId: 'native-note', result: 'hit', shadow: false });
-  h.hud.hidden = true; h.render(); assert.equal(h.window.__vrSmokeSwings.hit, null);
-  h.hud.hidden = false; h.state.scorePartitions[0].score = 100; h.render();
-  const hit = h.window.__vrSmokeSwings.hit;
-  assert.equal(hit.eventId, 'native-note'); assert.equal(hit.score, 100);
-  assert.equal(hit.label, 'Good'); assert.equal(hit.nativeWordsVisible, false);
-  assert.equal(hit.nativeWordRootsVisible, 0);
+test('score and event-matched VR feedback are independent of the hidden flat HUD', () => {
+  const h = harness(), o = h.window.__vrSmokeSwings;
+  h.renderer.feedbackPool[0].root.enabled = false;
+  h.state.judgements.push({ eventId: 'native', result: 'hit', shadow: false });
+  h.state.scorePartitions[0].score = 100; h.render();
+  assert.equal(o.scoredHit.scoreDelta, 100); assert.equal(o.hit, null);
+  h.renderer.feedbackPool[0].root.enabled = true; h.render();
+  const hit = o.hit;
+  assert.equal(hit.eventId, 'native'); assert.equal(hit.score, 100);
+  assert.equal(hit.label, 'Good'); assert.equal(hit.nativeWordsVisible, true);
+  assert.equal(hit.nativeWordRootsVisible, 1); assert.equal(hit.flatWordVisible, false);
   assert.equal(hit.canvasPng, 'data:image/png;base64,eHI=');
   assert.equal(hit.feedbackCanvasPng, 'data:image/png;base64,aHVk');
   h.state.scorePartitions[0].score = 200; h.render();
@@ -91,11 +90,21 @@ test('hit observation needs a real non-shadow hit AND visible common feedback', 
   h.window.__vrSmokeSwings.dispose(); assert.equal(h.disposed(), true);
 });
 
-test('native duplicate-word state is reported honestly, never coerced to hidden', () => {
-  const h = harness(); h.renderer.describe = () => ({ feedbackTextVisible: true });
-  h.renderer.feedbackPool[0].root.enabled = true;
-  h.hud.feedbackLabel = 'Great'; h.state.judgements.push({ eventId: 'note', result: 'hit' }); h.render();
-  assert.equal(h.window.__vrSmokeSwings.hit.nativeWordsVisible, true);
+test('miss, shadow, stale and unscored judgements cannot establish a scored hit', () => {
+  for (const [result, shadow, score] of [['miss', false, 100], ['hit', true, 100], ['hit', false, 0]]) {
+    const h = harness(); h.state.judgements.push({ eventId: 'native', result, shadow });
+    h.state.scorePartitions[0].score = score; h.render();
+    h.state.scorePartitions[0].score += 50; h.render();
+    assert.equal(h.window.__vrSmokeSwings.scoredHit, null); assert.equal(h.window.__vrSmokeSwings.hit, null);
+  }
+});
+
+test('unrelated grades cannot satisfy the hit and duplicate words remain observable', () => {
+  const h = harness(); h.hud.hidden = false; h.hud.feedbackLabel = 'Great';
+  h.state.judgements.push({ eventId: 'note', result: 'hit' }); h.state.scorePartitions[0].score = 100; h.render();
+  assert.equal(h.window.__vrSmokeSwings.hit, null);
+  h.renderer.feedbackPool.push({ root: { enabled: true, name: 'note:feedback:0' }, text: 'Great' }); h.render();
+  assert.equal(h.window.__vrSmokeSwings.hit.flatWordVisible, true);
   assert.equal(h.window.__vrSmokeSwings.hit.nativeWordRootsVisible, 1);
 });
 
@@ -175,7 +184,7 @@ test('missing rendered XR frames fail and retire the one-shot listener', async (
 test('transient hit capture errors are surfaced once, not retried or replaced with a Canvas screenshot', () => {
   const h = harness(); let calls = 0;
   h.window.__captureVrSmokeFrame = () => { calls++; throw new Error('all black'); };
-  h.hud.feedbackLabel = 'Great'; h.state.judgements.push({ eventId: 'native', result: 'hit' });
+  h.state.scorePartitions[0].score = 100; h.state.judgements.push({ eventId: 'native', result: 'hit' });
   h.render(); h.render(); assert.equal(calls, 1); assert.match(h.window.__vrSmokeSwings.captureError, /all black/);
   assert.equal(h.window.__vrSmokeSwings.hit, null);
 });
