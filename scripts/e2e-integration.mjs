@@ -3148,7 +3148,8 @@ async function round5FirstVertical(J) {
       const work = response.json().then(body => {
         if (u.pathname.startsWith('/search/text/') && u.searchParams.get('q') === evidence.query) {
           evidence.submittedQuery = u.searchParams.get('q');
-          providerResults = (body.docs ?? []).map(m => ({ mapId: m.id, versionHash: m.versions?.[0]?.hash }));
+          providerResults = (body.docs ?? []).map(m => ({ mapId: m.id, versionHash: m.versions?.[0]?.hash,
+            creator: m.metadata?.levelAuthorName?.trim(), title: m.metadata?.songName?.trim() || m.name?.trim() }));
         }
         if (u.pathname.startsWith('/maps/id/')) providerDetail = { mapId: body.id, versionHash: body.versions?.[0]?.hash };
       }).catch(() => {});
@@ -3182,6 +3183,22 @@ async function round5FirstVertical(J) {
       must(`${J.j} actual submitted provider query retains the typed space`, evidence.submittedQuery === evidence.query);
       const index = beatSaverMap ? providerResults?.findIndex(m => m.mapId.toLowerCase() === beatSaverMap.toLowerCase()) : 0;
       must(`${J.j} requested map belongs to real first search page`, Number.isInteger(index) && index >= 0 && Boolean(providerResults?.[index]));
+      if (beatSaverSearchOnly && vrMode) {
+        const creator = providerResults.find(m => m.creator)?.creator;
+        const matches = providerResults.filter(m => m.creator === creator);
+        must(`${J.j} live page has a creator that narrows the results`, Boolean(creator) && matches.length < providerResults.length);
+        const shows = maps => until(page, titles => {
+          const rows = [...window.__integration.round5.kit.items].filter(p => p.alive && !p.removing && /^search-result-\d+$/.test(p.key));
+          return rows.length === titles.length && rows.every(p => p.readPlaylist().name === titles[Number(p.key.slice('search-result-'.length))])
+            && rows.some(p => p.key === 'search-result-0' && p.show >= .99 && p.target?.live === true);
+        }, maps.map(m => m.title), 10000);
+        await select('search-tab-creator'); await select('search-radio-1');
+        must(`${J.j} Creator shows only matching provider songs in page order`, await shows(matches));
+        await snapshot('beatsaver-search-creator');
+        await select('search-radio-0');
+        must(`${J.j} Any creator restores the complete provider page`, await shows(providerResults));
+        evidence.creatorFilter = { creator, matching: matches.length, restored: providerResults.length };
+      }
       // Native result rows scroll, never bypass selection with a callback/route hook.
       // Partially cropped rows are visible but intentionally disabled. Scroll via
       // the real arrow until THIS row is eligible, not by a visible-row count.
