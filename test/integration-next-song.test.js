@@ -10,7 +10,7 @@ import { backgroundSongTask, createNextSongPreparation, songPreparationWait } fr
 import { createRunRecipe, selectedApiRecipe, applyRunAuthoredSelection } from '../src/integration/run-recipe.js';
 import { createSongPreparation, preparationFailureDetails } from '../src/integration/song-preparation.js';
 import { defaultWorkoutModifiers } from '../src/workout-modifiers.js';
-import { createAdaptiveSongRun, recordAdaptiveSong, createGuestAthleteRatingStore, effectiveAthleteDifficulty, emptyAthleteRatingState, initialPreparedDifficulty, planAdaptiveSong } from "../src/athlete-adaptive.js";
+import { difficultyLevels, createAdaptiveSongRun, recordAdaptiveSong, createGuestAthleteRatingStore, effectiveAthleteDifficulty, emptyAthleteRatingState, initialPreparedDifficulty, planAdaptiveSong } from "../src/athlete-adaptive.js";
 import { storedKneeAnalysis } from "../src/import-knee-analysis.js";
 import { canonicalJson, exportConvertedPackages, prefixedSha256, validateAuthoredPackage, validateGeneratedAudioManifest, verifyGeneratedAudio, generatedAudioManifestEntry } from "@aerobeat/web-content-authoring";
 import { unzipSync, zipSync } from 'fflate';
@@ -733,7 +733,7 @@ function familyConsumer(audio = null, preparedSong = null, sourceProvider = "bea
   const projections = between('function productLibraryPackages(', 'function currentDpr(');
   const scalars = source.split('\n').filter((line) => line.startsWith('function boundedString(') || line.startsWith('function dataValue(') || line.startsWith('function packageFromEnvelope(')).join('\n');
   const { Consumer } = vm.runInNewContext(`${scalars}\n${projections}\n${between('const preparedNextFamilies =', 'export class AeroGame')}\nclass Consumer {${methods}}; ({Consumer});`, {
-    Symbol, WeakMap, JSON, DOMException, AbortSignal, performance, Date, initialPreparedDifficulty, planAdaptiveSong, recordAdaptiveSong, storedKneeAnalysis,
+    Symbol, WeakMap, JSON, DOMException, AbortSignal, performance, Date, difficultyLevels, initialPreparedDifficulty, planAdaptiveSong, recordAdaptiveSong, storedKneeAnalysis,
     Uint8Array, abortablePreparation: songPreparationWait,
     canonicalJson: value => canonicalJson(structuredClone(value)), prefixedSha256, validateGeneratedAudioManifest, verifyGeneratedAudio, generatedAudioManifestEntry, TextDecoder, TextEncoder,
     // Existing unit seam executes the production worker body; browser transport is
@@ -881,6 +881,31 @@ for (const [mode, direction, ratingKey] of [['mixed', 'full-circle', 'flow-vr'],
   assert.deepEqual({ ...f.game.authoredTransitionSelection }, { packageId: selected, mode, direction });
   assert.equal(f.game.adaptivePrepared.packageBound, true);
   assert.ok(!f.events.includes('siblings'));
+});
+
+test('fresh Mixed Auto earns Normal by song two without crediting an unplayed chart', async () => {
+  const f = familyConsumer();
+  await f.warm();
+  const first = f.entries[0];
+  f.game.authoredTransitionSelection = { packageId: first.packageId, mode: 'mixed', direction: 'full-circle' };
+  await f.game.selectLibraryPackage({ collectionId: 'next', ...first }, 1, f.owner, true);
+  f.game.postAthletePlay = () => {};
+  const starts = [];
+  for (let song = 0; song < 4; song++) {
+    const plan = await f.game.prepareAdaptiveSong(f.owner, 'xr', effectiveAthleteDifficulty('auto'));
+    starts.push(plan.start.difficultyId);
+    assert.equal(f.graph.content.getSnapshot().packageId, plan.start.packageId);
+    const judgements = Array.from({ length: 180 }, (_, i) => ({ beatCenterTimestampMs: i * 1000, tier: 'great' }));
+    const run = createAdaptiveSongRun(plan, { content: f.graph.content, siblings: new Map(), timing: { bpm: 120, offsetMs: 0 },
+      gameplay: { getSnapshot: () => ({ session: { state: 'playing', timelinePositionMs: 180000 }, judgements }) } });
+    run.frame();
+    f.game.adaptiveRun = run;
+    const result = f.game.finishAdaptiveSong('completed');
+    assert.deepEqual(run.snapshot().swaps, []);
+    assert.equal(result.avgStars, 2 + f.entries.findIndex(entry => entry.packageId === plan.start.packageId));
+    if (!song) assert.ok(result.rating.after < 3);
+  }
+  assert.deepEqual(starts.slice(0, 2), ['Easy', 'Normal']);
 });
 
 test("actual assembly warms without changing current content; late rating chooses a cached sibling through normal selection", async () => {
