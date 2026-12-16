@@ -4295,22 +4295,18 @@ async function round5FirstVertical(J) {
       await target('settings-version', true); await snapshot('settings-version-remount');
       await sameWorld('Settings remount'); noErrors(J, 'settings-version'); return;
     }
-    // Smoke selects an existing public recommendation through its genuine Home card.
-    // No queue, package, entitlement or fixture is injected; network/provider errors stay failures.
-    const recommendation = vrSmoke && flag('daily-p0') !== true && flag('aqua-track-p0') !== true;
-    let homeTarget = 'foryou-recommended';
-    if (!recommendation) {
-      // Same actual-API identity lookup as the Daily journey; common Home has no legacy daily ring.
-      const dailyTarget = await ev(() => {
-        const x = window.__integration, id = x.content.playlistOfTheDay.id;
-        const p = [...x.round5.kit.items].find(p => p.alive && !p.removing && !p.hidden && p.playlist?.id === id);
-        return p ? { key: p.key, id: p.id, playlist: p.playlist.id, disabled: p.disabled } : null;
-      });
-      must(`${J.j} actual shared Home native tile matches exact API daily`, Boolean(dailyTarget?.key) && !dailyTarget.disabled, JSON.stringify(dailyTarget));
-      homeTarget = dailyTarget.key;
-    }
-    await select(homeTarget); must(`${J.j} native card opens preview, never starts a run`, await route('preview') && (await probe('preview-open')).mode === 'menu');
+    // Resolve the current Daily by identity, not a fixed card name or carousel position.
+    const dailyTarget = await ev(smoke => {
+      const x = window.__integration, id = x.content.playlistOfTheDay?.id;
+      if (!id || (smoke && x.content.sources?.playlistOfTheDay !== 'api-daily')) return null;
+      const tile = [...x.round5.kit.items].find(p => p.alive && !p.removing && !p.hidden && !p.disabled
+        && (!smoke || p.target?.live) && p.playlist?.id === id);
+      return tile ? { key: tile.key, playlist: id } : null;
+    }, vrSmoke);
+    must(`${J.j} actual shared Home native tile matches exact API daily`, Boolean(dailyTarget?.key), JSON.stringify(dailyTarget));
+    await select(dailyTarget.key); must(`${J.j} native card opens preview, never starts a run`, await route('preview') && (await probe('preview-open')).mode === 'menu');
     const selectedPlaylistId = await ev(() => window.__integration.round5.playlistId);
+    if (vrSmoke) must(`${J.j} Preview matches the selected Daily`, selectedPlaylistId === dailyTarget.playlist);
     // Flow may already be selected. A snapshot alone cannot prove a fresh press.
     const pressPreview = async (key, beforeInput = null) => {
       const part = await select(key, false, beforeInput);

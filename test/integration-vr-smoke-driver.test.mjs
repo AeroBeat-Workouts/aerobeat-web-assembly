@@ -6,6 +6,27 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
 const source = readFileSync(new URL('../scripts/e2e-integration.mjs', import.meta.url), 'utf8');
+test('Guest smoke selects only a live API Daily and checks Preview identity', async () => {
+  const start = source.indexOf('\n    }', source.indexOf("await sameWorld('Settings remount')")) + 6;
+  const selection = source.slice(start, source.indexOf('// Flow may already be selected.', start));
+  const tile = { alive: true, key: 'current', playlist: { id: 'today' }, target: { live: true } };
+  async function run(origin = 'api-daily', playlistId = 'today') {
+    const items = [{ ...tile, key: 'old', playlist: { id: 'yesterday' } }, ...[
+      { hidden: true }, { removing: true }, { disabled: true }, { alive: false }, { target: { live: false } }
+    ].map(change => ({ ...tile, key: 'invalid', ...change })), tile];
+    const content = { playlistOfTheDay: tile.playlist, sources: { playlistOfTheDay: origin } };
+    const selected = [];
+    await vm.runInNewContext(`(async () => {${selection}})()`, {
+      window: { __integration: { content, round5: { kit: { items }, playlistId } } }, vrSmoke: true, flag: () => undefined,
+      ev: (fn, arg) => fn(arg), J: { j: 'guest' }, must: (label, ok) => assert.ok(ok, label),
+      select: key => selected.push(key), route: () => true, probe: () => ({ mode: 'menu' })
+    });
+    assert.deepEqual(selected, ['current']);
+  }
+  await run();
+  await assert.rejects(run('api-review'), /exact API daily/);
+  await assert.rejects(run('api-daily', 'yesterday'), /Preview matches/);
+});
 const swingsStart = source.indexOf('function installVrSmokeSwings(');
 const driver = source.slice(swingsStart, source.indexOf('// --daily-profile:', swingsStart));
 test('Round5 observes real secondary edges on both hands and rejects pause, quit or missing input', async () => {
