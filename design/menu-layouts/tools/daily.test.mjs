@@ -36,6 +36,26 @@ test('Latest uses public daily identity and service order, not the demo or metad
   assert.deepEqual(daily.songs.map(s => [s.title, s.artist, s.length]), [['First', '', '2:55'], ['Second', 'Artist', '1:05']]);
 });
 
+test('playlist artwork survives a BeatSaver 429 without becoming song artwork', async t => {
+  const original = globalThis.Image;
+  t.after(() => { if (original === undefined) delete globalThis.Image; else globalThis.Image = original; });
+  globalThis.Image = class { async decode() { if (this.src.endsWith('/broken')) throw new Error('bad image'); } };
+  const cover = 'https://example.org/rock.jpg';
+  const limited = await loadDaily(async url => url.endsWith('/daily')
+    ? Response.json({ ...playlist, cover }) : new Response(null, { status: 429 }));
+  assert.equal(limited.cover?.src, cover);
+  assert.equal(limited.songs[0].cover, null);
+
+  const opener = 'https://example.org/song.jpg';
+  for (const supplied of [undefined, 'https://example.org/broken', cover, opener]) {
+    const result = await loadDaily(async url => Response.json(url.endsWith('/daily')
+      ? { ...playlist, cover: supplied } : { id: 'b', versions: [{ coverURL: opener }] }));
+    assert.equal(result.songs[0].cover.src, opener);
+    assert.equal(result.cover.src, supplied === cover ? cover : opener);
+    if (supplied === opener) assert.equal(result.cover, result.songs[0].cover);
+  }
+});
+
 test('Daily preserves optional HTTPS song video without requiring artwork', async () => {
   const video = 'https://example.org/song.mp4';
   const daily = await loadDaily(async url => Response.json(url.endsWith('/daily') ? {

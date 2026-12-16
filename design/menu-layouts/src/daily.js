@@ -39,6 +39,8 @@ export async function loadDaily(fetchImpl = fetch, id = 'daily') {
 async function hydratePlaylist(p, options, fetchImpl) {
     const entries = p.songs.filter(s => s?.provider && s.mapId);
     if (!entries.length) return null;
+    // Start the supplied cover independently of optional BeatSaver metadata.
+    const cover = typeof p.cover === 'string' && /^https:\/\//i.test(p.cover) ? artwork(p.cover, options.signal) : null;
     const ids = [...new Set(entries.filter(s => s.provider === 'beatsaver').map(s => s.mapId.toLowerCase()))];
     const details = new Map();
     for (let i = 0; i < ids.length && !options.signal.aborted; i += 20) {
@@ -60,11 +62,11 @@ async function hydratePlaylist(p, options, fetchImpl) {
         title: s.title ?? map?.metadata?.songName ?? s.mapId, artist: map?.metadata?.songAuthorName ?? '',
         sec, length: sec ? `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}` : null,
         video: typeof s.video === 'string' && /^https:\/\//i.test(s.video) ? s.video : null,
-        cover: await artwork(version?.coverURL, options.signal) };
+        cover: await (cover && version?.coverURL === p.cover ? cover : artwork(version?.coverURL, options.signal)) };
     }));
     return { id: p.id ?? JSON.stringify(entries.map(s => [s.provider, s.mapId])), name: p.title ?? p.id,
       description: p.description?.trim() || null, date: p.date, owner: 'AeroBeat', daily: Boolean(p.date), free: true,
-      songs, cover: songs[0].cover, theme: p.themeId, total: `${Math.round(songs.reduce((n, s) => n + s.sec, 0) / 60)} min` };
+      songs, cover: (await cover) ?? songs[0].cover, theme: p.themeId, total: `${Math.round(songs.reduce((n, s) => n + s.sec, 0) / 60)} min` };
 }
 
 export async function loadLibrary(filter, fetchImpl = fetch) {
