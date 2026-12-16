@@ -61,10 +61,11 @@ const page = { evaluate: async fn => fn() }; // Node fake browser boundary; no b
 
 test('public threshold loader uses injection and rejects missing/stale metrics without fallback', async () => {
   let calls = 0;
-  assert.deepEqual(await loadPublicVrThresholds(async () => { calls++; return publicMetrics; }), thresholds);
+  assert.deepEqual(await loadPublicVrThresholds(async () => { calls++; return { BODY: 24, SIZE_PROFILES: { VR: publicMetrics } }; }), thresholds);
   assert.equal(calls, 1);
+  await assert.rejects(loadPublicVrThresholds(async () => publicMetrics), /NOT PROVEN/);
   for (const metrics of [{}, { ...publicMetrics, BODY: 37 }, { ...publicMetrics, TARGET_HAND: undefined }]) {
-    await assert.rejects(loadPublicVrThresholds(async () => metrics), /NOT PROVEN/);
+    await assert.rejects(loadPublicVrThresholds(async () => ({ SIZE_PROFILES: { VR: metrics } })), /NOT PROVEN/);
   }
   const failure = new Error('supplier unavailable');
   await assert.rejects(loadPublicVrThresholds(async () => { throw failure; }), error => error === failure);

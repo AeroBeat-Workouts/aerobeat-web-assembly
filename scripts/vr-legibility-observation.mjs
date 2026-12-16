@@ -3,7 +3,7 @@ import { angularDegrees, canvasTextSegment, angularTargetSize, assessLegibility 
 
 /** Normal public import, resolved through this checkout's installed supplier pin. */
 export async function loadPublicVrThresholds(load = () => import('@aerobeat/web-ui/menu-kit')) {
-  const metrics = await load();
+  const metrics = (await load()).SIZE_PROFILES?.VR ?? {};
   // Final Dec6 00:40 approval. Reject an old supplier rather than silently testing old limits.
   const expected = { TEXT_MIN: 25, BODY: 38, H3: 40, H2: 45, H1: 55, TARGET_MIN: 75, TARGET_HAND: 94, TARGET_GAP: 25 };
   if (Object.entries(expected).some(([key, value]) => metrics[key] !== value)) throw new Error('Quest2 legibility NOT PROVEN: final public menu-kit metrics await normal pin intake');
