@@ -80,7 +80,7 @@ function controller(band = 'adult', status = 200) {
   const reset = app.slice(app.indexOf('function resetBirthdayDraft()'), app.indexOf('async function editBirthday()'));
   const cancel = app.slice(app.indexOf('async function cancelSetup()'), app.indexOf('/** @param {boolean} [goHome] */'));
   const age = app.slice(app.indexOf('async function showAgePlace()'), app.indexOf('async function showHandlePlace()'));
-  const apply = app.slice(app.indexOf('async function applyAthlete()'), app.indexOf('// Friends tab (glass kit'));
+  const apply = app.slice(app.indexOf('async function applyAthlete('), app.indexOf('// Friends tab (glass kit'));
   const runtime = vm.runInNewContext(`${setupLine}\n${reset}\n${cancel}\n${age}\n${apply}\n({setup,ageAction,showAgePlace,cancelSetup,applyAthlete})`, context);
   Object.assign(runtime.setup, { year: 2000, month: 2, day: 29, editing: true, ageOpen: true });
   return { ...runtime, writes, views, events };
