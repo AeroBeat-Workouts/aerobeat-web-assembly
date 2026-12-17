@@ -6,6 +6,10 @@ Repository: this worktree, branch `menu-integration`. Umbrella Bead: `aerobeat-w
 
 ## Current decision and next check
 
+December 17, 6:50 AM ET — `rrnur` #1544 capture handed to Lead7941 for review and Lead839 for tracking. One staged 0.1.12 manual Flow90 level 3 run, Bon Jovi – It's My Life (49f2). Both eyes in 130 frames at `/media/derrick/gambit-sdxc/aerobeat-467/rc0112/pro-aqua`. Aqua was already active. Its saved preference stayed absent. Pause → Exit → Results → Home and both sign-outs verified. Directional notes crossed the song panel at 0:32–34. A turn sign appeared separately. Exact sign overlap unconfirmed; no retries.
+
+Next: finish the staged menu scope for #1212 and #1206. Fresh Guest reviewer `12c55bdd-b653-4b1a-9729-75cd108ecb28` verified running then finished: One-handed cycled, Seated toggled both ways, all six paid rows crowned, five opened Premium. Lanes stayed Off without a dialog as designed. No Obstacles dismissal not shown. Review bright right-edge strip on Premium and distinguish installed menu evidence from unrun privileged scenarios.
+
 December 17, 6:25 AM ET — Lead839 accepted J3 (red wall shadow at 86 seconds in `guest-walls`, reviewer N). Staged 0.1.12 video handoff `woed4` #1818 finished at 18/105, steward revision 109824. No further matrix requests. A16 is on headset checklist 7b; A9 art size awaits Derrick. Guest Mirror opened Premium and dismissed to Preview (`guest-mirror`, #1212). Check staged menu scenarios only for #1206; no Admin or Mixed.
 
 Next: Coordinator authorized exactly one staged manual Pro Flow90 run for `rrnur` #1544. Capture both eyes around the Aqua glass and turn cue and the same menu heading on return. Restore and verify any saved theme change, verify both sign-outs, then send evidence to Lead7941 and Lead839. No retries, Auto, devices or Live. Research child `0aa881e5-c64b-4a95-86e6-965bf03f981c` verified running and finished. Pinned source shows Aqua is the default. Verify Current theme via Settings → Theme, not a highlighted preview. Leave active Aqua unchanged. Preference is browser-local; use a fresh context.
