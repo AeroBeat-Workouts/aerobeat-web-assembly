@@ -86,6 +86,7 @@ const themeCatalog = /** @type {import("./theme-picker.js").ThemeCatalog} */ (th
 const round5ThemePreviews = { "frutiger-aqua": round5AquaPreview, "frutiger-aero": round5AeroPreview };
 /* global __AEROBEAT_THEME_KITS__ */
 const themeKits = __AEROBEAT_THEME_KITS__;
+import { fullPlaylistRun, guestProgress, saveGuestScore } from './playlist-scores.js';
 /** @returns {import("./theme-picker.js").PickerStorage | null} */
 const pickerStorage = () => { try { return globalThis.localStorage ?? null; } catch { return null; } };
 
@@ -459,6 +460,7 @@ async function navigateWorkoutSong(command) {
   if (!gameRunActive(run, map) || run.position !== position) return;
   // Intentional navigation is not completion. Retain every prior actual result;
   // the existing play path reuses this SAME immutable recipe and shared world.
+  run.navigated = true;
   run.position = nextPosition; run.map = next;
   delete run.songEnding;
   await playSong(run);
@@ -1214,7 +1216,8 @@ function selectPlaylist(playlist, initialSongId = null) {
   }
   vertical.previewReturn = ["search", "library", "archive", "for-you"].includes(vertical.route) ? vertical.route : "home";
   vertical.playlist = playlist; vertical.charts = 'aerobeat'; vertical.previewOrder = undefined; vertical.songEdits = undefined; vertical.page = 0; vertical.error = "";
-  vertical.progress = undefined; vertical.progressMine = null;
+  vertical.progress = auth.athlete ? undefined : guestProgress(pickerStorage(), playlist.id);
+  vertical.progressMine = null;
   showRound5("preview", typeof initialSongId === "string" ? { initialSongId } : null);
   if (playlist.id && !playlist.generated && playlist.source !== "library") void loadPlaylistProgress(playlist);
 }
@@ -1223,9 +1226,12 @@ async function loadPlaylistProgress(playlist) {
   // Same real Friends endpoint and privacy gate used by the existing overlay.
   if (!athlete || athlete.ageRequired || !friendsCtl?.state.me?.enabled) return;
   vertical.progress = { loading: true }; refreshRound5();
+  const current = () => auth.athlete === athlete && vertical.playlist === playlist && round5Host?.active && vertical.route === 'preview';
+  if (vertical.playlistPost?.id === playlist.id) await vertical.playlistPost.pending;
+  if (!current()) return;
   const progress = await auth.api.friends.playlist(playlist.id).catch(() => null);
-  if (auth.athlete !== athlete || vertical.playlist !== playlist || !round5Host?.active) return;
-  vertical.progress = progress ? { friends: (progress.friends ?? []).map((f) => ({ handle: f.handle, score: f.points, when: f.when })) } : undefined;
+  if (!current()) return;
+  vertical.progress = progress ? { mine: progress.mine, friends: progress.friends ?? [] } : undefined;
   vertical.progressMine = progress?.mine ?? null;
   refreshRound5();
 }
@@ -1898,7 +1904,7 @@ async function startRun(purpose, playlist, map, xr, queue = [map]) {
     vertical.previewPreparation = null;
     state.run = Object.assign(reusable ? preview : {}, { purpose, video: videoEnabled(), calorieOwner: dataAccountId(), map, playlist, xr,
       recipe: reusable && JSON.stringify(preview.recipe) === JSON.stringify(recipe) ? preview.recipe : recipe, settings: reusable ? preview.settings : settings,
-      queue: songs, position: Math.max(0, songs.indexOf(map)), songs: [] });
+      guest: !auth.athlete, queue: songs, position: Math.max(0, songs.indexOf(map)), songs: [] });
     if (purpose === "play" && songs.length === playlist.maps.length) apiContent.playlistStarted(playlist);
     await playSong(state.run);
   } finally {
@@ -2120,11 +2126,17 @@ function backToMenu() {
   // Activity v3: the finished playlist (total points; partial when any song was stopped or the run
   // ended early). Friends' playlist bests come only from a non-partial one.
   if (run && run.purpose === "play") {
-    const partial = run.songs.length < run.queue.length || run.songs.some((/** @type {Record<string, any>} */ r) => r.end !== "completed");
+    const partial = !fullPlaylistRun(run);
     // Each load resets startedAt, including a failed last song. Count only played time.
     const durationSec = run.songs.length && run.songs.every(song => Number.isFinite(song.timelinePositionMs) && song.timelinePositionMs >= 0)
       ? run.songs.reduce((ms, song) => ms + song.timelinePositionMs, 0) / 1000 : null;
-    apiContent.playlistFinished(run.playlist, { partial, points: run.songs.reduce((/** @type {number} */ t, /** @type {Record<string, any>} */ r) => t + (r.score ?? 0), 0), durationSec });
+    const points = run.songs.reduce((t, song) => t + (song.score ?? 0), 0);
+    const pending = apiContent.playlistFinished(run.playlist, { partial, points, durationSec });
+    const { id, source, generated } = run.playlist;
+    if (!partial && id && !generated && source !== 'library' && source !== 'my-music') {
+      if (auth.athlete) vertical.playlistPost = { id, pending };
+      else if (run.guest) saveGuestScore(pickerStorage(), id, points);
+    }
   }
   if (run) dispatchEvent(new CustomEvent("aerobeat-integration-run-end", { detail: { end: run.songs.at(-1)?.end ?? "stopped", songs: run.songs.map((r) => ({ map: r.map.id, end: r.end, score: r.score })), playlist: run.playlist.id } }));
   showHosted(false);

@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
+import * as playlistScores from '../src/integration/playlist-scores.js';
 import { priorDailies } from '../src/integration/api-content.js';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -172,7 +173,7 @@ function fixture({storage, search = ''} = {}) {
     previewQueue, shufflePreview,
     themeWorlds, setTheme, saveAthleteThemeId, isThemePickerTier, renderThemesV2: utilityIntentSpy('themes-v2'),
     switcher: { async show(id) { calls.push(['world', id]); context.currentThemeId = id; context.syncKitTheme(); } },
-    ...activity, pickerStorage: () => null, readPlaylistThemeToggle: () => true,
+    ...activity, ...playlistScores, pickerStorage: () => null, readPlaylistThemeToggle: () => true,
     savePlaylistThemeToggle(...args) { calls.push(['theme-toggle', ...args]); },
     getGameSetupSnapshot: () => snapshot, setGameSetupSnapshot(value) { Object.assign(snapshot, value); calls.push(['setup', value]); },
     game: { setWebcamCalibrationCaptureEnabled(enabled) { calls.push(['webcam-capture',enabled]); }, videoElement() { return null; }, getHostedGameplayHudSnapshot() { return { score: 4321, positionSec: 12.34, durationSec: 90 }; },
