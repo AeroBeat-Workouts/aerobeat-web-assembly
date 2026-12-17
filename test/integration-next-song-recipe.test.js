@@ -9,6 +9,7 @@ import {createRunRecipe, selectedApiRecipe} from '../src/integration/run-recipe.
 import {createApiClient, prepareApiSong} from '../src/integration/api-content.js';
 import {createSongPreparation, preparationFailureDetails} from '../src/integration/song-preparation.js';
 import {defaultAeroGameSetupSnapshot} from '../src/game-setup-coordinator.js';
+import {previewQueue} from '../src/integration/preview-order.js';
 import {previewScreenModel} from '../src/integration/preview-screen-model.js';
 test('native setup owner defaults knee strikes Off',()=>assert.equal(defaultAeroGameSetupSnapshot.kneeStrikesEnabled,false));
 
@@ -42,7 +43,7 @@ function previewHost({tier = 'admin', lane = 'off', mode = 'mixed', xr = true, l
       assert.notEqual(mode,'mixed','Mixed must not be renamed to a single-mode ruleset');
       assert.ok(['flow_colliders_v1','boxing_collider_v1'].includes(ruleset));
     }};
-  const context = vm.createContext({state, vertical, game, flatUi:{}, auth:{athlete:{}}, content:{playlistOfTheDay:playlist,recommended:[]}, contentError:'', friendsCtl:null, homeCardView:()=>null,
+  const context = vm.createContext({state, vertical, game, previewQueue, videoEnabled:()=>false, flatUi:{}, auth:{athlete:{}}, content:{playlistOfTheDay:playlist,recommended:[]}, contentError:'', friendsCtl:null, homeCardView:()=>null,
     menu:{xr:{active:xr}, app:{}, context:{camera:{}}, rig:{}, hidden:false},
     createNextSongPreparation, createSongPreparation, preparationFailureDetails, createRunRecipe, selectedApiRecipe,
     console:{error:(...args)=>diagnostics.push(args)},
@@ -67,7 +68,7 @@ function previewHost({tier = 'admin', lane = 'off', mode = 'mixed', xr = true, l
     selectPreviewLane(){}, selectPreviewKnees(){}, selectPreviewModifier(){}, selectMode(){},
   });
   const binding = appSource.slice(appSource.indexOf('const nextSong = createNextSongPreparation('), appSource.indexOf('/** GET /v1/inbox'));
-  vm.runInContext(['setSongAudioPreview','previewChoices','paidWorkoutAccess','requirePaidWorkout','previewModifiers','admitWorkout','selectPreviewKnees','primaryView','clearPreviewPreparation','workoutPreparationSnapshot','matchingPreviewPreparation','preparePreviewSong','showRound5','startRun','playSong'].map(appHook).join('\n')+'\n'+binding,context);
+  vm.runInContext(['dataAccountId','setSongAudioPreview','previewChoices','paidWorkoutAccess','requirePaidWorkout','previewModifiers','admitWorkout','selectPreviewKnees','primaryView','clearPreviewPreparation','workoutPreparationSnapshot','matchingPreviewPreparation','preparePreviewSong','showRound5','startRun','playSong'].map(appHook).join('\n')+'\n'+binding,context);
   vm.runInContext('showRound5("preview")',context);
   assert.ok(actions, `Preview did not render: ${notices.join('; ')}`);
   return {state,vertical,setup,requests,notices,routes,diagnostics,game,prepared,actions:actions.previewActions,

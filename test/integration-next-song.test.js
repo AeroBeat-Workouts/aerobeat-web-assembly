@@ -321,7 +321,7 @@ function producedHostRun({ xr = false, hostedAdvance = true, active = true, purp
   const api = vm.runInNewContext(`let starting = false; ${identity}; ${closeCalibration}; ${source}; ${recovery}; ${sync}; ${ending}; ${back}; ${endHandler};
     ({startRun, playDownloaded, playSong, retrySongPreparation, skipPreparingSong, stopHostedForNavigation, exitActiveWorkout, endWorkout, backToMenu, refreshSongPreparation, flatGameView, syncBetween, syncFlatGameplay});`, {
     setTimeout, clearTimeout, createRunRecipe, selectedApiRecipe, applyRunAuthoredSelection, createSongPreparation, preparationFailureDetails, DOMException,
-    ...activity, auth: { athlete: null }, vertical: { difficulty: 'auto' }, isThemePickerTier: () => false, readPlaylistThemeToggle: () => true, pickerStorage: () => null,
+    ...activity, videoEnabled: () => false, auth: { athlete: null }, vertical: { difficulty: 'auto' }, isThemePickerTier: () => false, readPlaylistThemeToggle: () => true, pickerStorage: () => null,
     calibrationUi: { busy: false, complete: true }, calibrationProfile: { inputMode: () => xr ? 'vr' : 'webcam' },
     state, game, Date, content: { playlistOfTheDay: playlist, sources: { playlistOfTheDay: 'api-daily' } }, menu,
     previewChoices: () => choices, gameplayMode: () => 'flow', getGameSetupSnapshot: () => ({ kneeStrikesEnabled: choices.knees }), setGameSetupSnapshot: setup => setups.push(setup),
