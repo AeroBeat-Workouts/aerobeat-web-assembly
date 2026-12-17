@@ -36,7 +36,7 @@ function fixture(render, patch = {}, { narrow = false, xr = false, callbacks = {
     reveal() {},
   };
   Object.defineProperties(kit, { metrics: { get: () => menuMetrics(menu) }, layout: { get: () => menuLayout(menu) } });
-  const actions = Object.fromEntries(['select', 'back', 'home', 'search', 'library', 'friends', 'settings', 'account', 'calibrate', 'fullscreen']
+  const actions = Object.fromEntries(['select', 'theme', 'camera-menu-controls', 'privacy', 'back', 'home', 'search', 'library', 'friends', 'settings', 'account', 'calibrate', 'fullscreen']
     .map(name => [name, (...args) => calls.push([name, ...args])])); Object.assign(actions, callbacks);
   const view = freeze({ rows: render === renderThemesV2 ? themes() : privacy(), currentId: 'frutiger-aqua',
     signedIn: true, handle: 'Actual#1234', tierLabel: 'Premium', me: { tier: 'paid' }, switchLocked: false, ...patch });
@@ -95,12 +95,14 @@ test('public Theme literal error/message paging preserves retry, busy and unrela
   }
 });
 
-test('public themes expose only supplied public bases unless genuine me.tier admin; withdrawal removes variants', () => {
+test('public themes expose only four bases even to admins and reject stale variant selections', () => {
   for (const patch of [{}, { admin: true, tier: 'admin' }, { me: null }]) {
     const f = fixture(renderThemesV2, patch); assert.equal([...f.items].filter(p => p.themeId).length, 4); f.cleanup();
   }
-  const f = fixture(renderThemesV2, { me: { tier: 'admin' } }); assert.equal([...f.items].filter(p => p.themeId).length, 13);
-  f.screen.update({ ...f.view, selectedId: 'winter-holidays--peppermint' }); assert.ok(f.draw('theme-preview').painted.some(s => /Peppermint/.test(s)));
+  const f = fixture(renderThemesV2, { me: { tier: 'admin' } });
+  assert.deepEqual([...f.items].filter(p => p.themeId).map(p => p.themeId).sort(), ['frutiger-aero', 'frutiger-aqua', 'new-years', 'winter-holidays']);
+  f.screen.update({ ...f.view, selectedId: 'winter-holidays--peppermint' });
+  assert.equal(f.find('theme-switch').disabled, true); assert.ok(!f.draw('theme-preview').painted.some(s => /Peppermint/.test(s)));
   f.screen.update({ ...f.view, me: { tier: 'paid' } }); assert.equal([...f.items].filter(p => p.themeId).length, 4);
   assert.equal(f.find('theme-switch').disabled, true); assert.ok(f.draw('theme-preview').painted.includes('—')); f.cleanup();
 });
@@ -130,7 +132,9 @@ test('guest/free previews are free; only explicit Switch carries supplied paid l
 
 test('actual public scroll keeps clipped rows unpickable and makes fourth world reachable through native ray holds', t => {
   let now = 0; t.mock.method(performance, 'now', () => now);
-  const f = fixture(renderThemesV2, { me: { tier: 'admin' } }, { xr: true }), originalHands = f.menu.hands;
+  // The desktop list clips the fourth world; the taller XR list fits all four.
+  for (const xr of [false, true]) {
+  const f = fixture(renderThemesV2, { me: { tier: 'admin' } }, { xr }), originalHands = f.menu.hands;
   const app = new EventEmitter(), canvas = new EventTarget(); canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 1600, height: 1000 }); app.graphicsDevice = { canvas };
   const hands = createHands({ Vec3, BoundingBox }, app, null, { project: (point, out) => out.copy(point) }); f.menu.hands = hands;
   const inputs = [];
@@ -141,14 +145,19 @@ test('actual public scroll keeps clipped rows unpickable and makes fourth world 
   }
   const frame = (ms = 16) => { now += ms; app.emit('update'); for (const tick of f.listeners) tick(); };
   const rayHold = name => { const p = f.find(name); assert.ok(p && !p.hidden && !p.disabled && !p.target.disabled, name);
-    hands.setRay({ x: p.x, y: p.y, pressed: false }); frame(); hands.setRay({ x: p.x, y: p.y, pressed: true }); frame(); frame(HOLD_MS);
+    hands.setRay({ x: p.x, y: p.y, pressed: false }); frame(); hands.setRay({ x: p.x, y: p.y, pressed: true }, true); frame(); frame(HOLD_MS);
     hands.setRay({ x: p.x, y: p.y, pressed: false }); frame(); };
   try {
-    assert.equal(f.find('theme-row-frutiger-aero').target.disabled, true);
-    while (f.find('theme-row-frutiger-aero').target.disabled) { rayHold('theme-down'); for (let i = 0; i < 30; i++) frame(); }
+    assert.equal(f.find('theme-row-frutiger-aero').target.disabled, !xr);
+    for (let step = 0; step < f.view.rows.length && f.find('theme-row-frutiger-aero').target.disabled; step++) {
+      rayHold('theme-down'); for (let i = 0; i < 30; i++) frame();
+    }
+    assert.equal(f.find('theme-row-frutiger-aero').target.disabled, false, `Aero unreachable after scrolling: ${JSON.stringify(inputs)}`);
     rayHold('theme-row-frutiger-aero'); rayHold('theme-switch');
-    assert.ok(inputs.some(([id, input]) => id === 'theme-down' && input === 'ray')); assert.equal(f.calls.at(-1)[1], 'frutiger-aero');
+    assert.equal(inputs.some(([id, input]) => id === 'theme-down' && input === 'ray'), !xr);
+    assert.equal(f.calls.at(-1)[1], 'frutiger-aero');
   } finally { hands.destroy(); f.menu.hands = originalHands; f.cleanup(); }
+  }
 });
 
 test('public profile geometry replaces fixed phone constants; common Back never overlaps Theme or DevicePrivacy body', () => {
@@ -206,21 +215,20 @@ test('remove owns only its parts; stale native callbacks/updates cannot resurrec
 });
 
 test('Settings exposes direct Library navigation and guards busy, missing and stale intents', () => {
-  const groups = [{ id: 'theme', label: 'Theme' }];
   for (const options of [{}, { narrow: true }, { narrow: true, xr: true }]) {
-    const f = fixture(renderSettingsV2, { groups }, options);
+    const f = fixture(renderSettingsV2, {}, options);
     const painted = f.draw().painted;
     assert.ok(painted.includes('Settings'));
     if (!options.narrow) assert.ok(!painted.includes('More'));
     const row = f.find('settings-theme'), library = f.find('v2-nav-library');
     f.press(row.name); f.press(library.name);
-    assert.deepEqual(f.calls, [['select', 'theme', row, 'native-test'], ['library']]);
+    assert.deepEqual(f.calls, [['theme', row, 'native-test'], ['library']]);
     f.screen.update({ ...f.view, saving: true });
     assert.equal(library.disabled, true); f.press(row.name); f.press(library.name); assert.equal(f.calls.length, 2);
     f.screen.update({ ...f.view, error: 'Actual Root error' }); assert.ok(f.draw().painted.includes('Actual Root error'));
     assert.equal(library.disabled, false);
     f.screen.remove(); library.onSelect(library, 'stale'); row.onSelect(row, 'stale'); assert.equal(f.calls.length, 2); f.cleanup();
   }
-  const missing = fixture(renderSettingsV2, { groups }, { callbacks: { library: undefined } });
+  const missing = fixture(renderSettingsV2, {}, { callbacks: { library: undefined } });
   assert.equal(missing.find('v2-nav-library').disabled, true); missing.cleanup();
 });

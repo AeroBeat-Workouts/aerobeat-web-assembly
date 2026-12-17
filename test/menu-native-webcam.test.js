@@ -193,14 +193,13 @@ test('actual Settings dispatch opens camera controls separately and synchronous 
   }
   vm.runInContext('showRound5("settings")', context);
   assert.deepEqual(notices, []);
-  const entry = rendered.model.groups.find(row => row.id === 'camera-menu-controls');
-  assert.ok(entry); assert.equal(entry.disabled, false); assert.equal(entry.locked, false);
-  assert.ok(rendered.model.groups.some(row => row.id === 'input' && row.label === 'Recalibrate'));
+  assert.equal(typeof rendered.actions['camera-menu-controls'], 'function');
+  assert.equal(rendered.actions.input, undefined);
+  assert.equal(rendered.model.groups, undefined);
   rendered.actions.calibrate();
   assert.equal(recalibrations, 1, 'header requests fresh measurement, not the input picker');
-  rendered.actions.select('input');
-  assert.equal(recalibrations, 2, 'Settings uses the same fresh measurement');
-  rendered.actions.select(entry.id); assert.equal(host.route, 'camera-menu-controls');
+  rendered.actions['camera-menu-controls'](); assert.equal(host.route, 'camera-menu-controls');
+  assert.equal(recalibrations, 1, 'opening controls does not recalibrate twice');
   assert.equal(rendered.model.title, 'Camera Menu Controls'); assert.equal(rendered.model.value, 'two-hand-hold');
   assert.equal(rendered.model.options, CAMERA_MENU_CONTROL_OPTIONS);
   const nativePart = {}, input = { type: 'native-test' }, camera = rendered;

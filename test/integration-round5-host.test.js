@@ -676,7 +676,7 @@ for(const warm of ['deferred','rejected','stale'])test(`Workout snapshots latest
   c.nextSong.clear();
 });
 
-test('host binds existing build identity to the same noninteractive Settings footer in flat and XR', () => {
+test('shared Settings root has no host footer or Back in flat and XR', () => {
   for (const xr of [false, true]) {
     const f = fixture(), c = f.context;
     c.menu.xr.active = xr;
@@ -684,7 +684,8 @@ test('host binds existing build identity to the same noninteractive Settings foo
     const panel = f.part('v2-settings');
     assert.ok(panel && !panel.hidden, `public settings body present for xr=${xr}`);
     assert.equal(panel.onSelect, undefined);
-    assert.equal(f.calls.findLast(row=>row[0]==='settings-v2-render')[1].versionText,'Version 0.1.3 (build b9c341d6)');
+    assert.equal(f.calls.findLast(row=>row[0]==='settings-v2-render')[1].versionText, undefined);
+    assert.equal(f.part('v2-utility-back'), undefined);
     c.probe.showRound5('home');
     assert.equal(panel.alive, false); assert.equal(f.part('v2-settings'), undefined);
     assert.equal(c.menu.hiddenCalls.length, 0);
@@ -1512,9 +1513,9 @@ test('actual Settings/Account/Options bindings pass real identity/intents and re
     for (const key of ['account-chip', 'strip-fullscreen', 'strip-settings']) assert.equal(f.part(key), undefined);
     for (const name of ['home', 'search', 'library', 'friends', 'account', 'settings', 'calibrate', 'fullscreen']) assert.equal(typeof actions[name], 'function');
     if (route === 'settings') {
-      assert.ok(view.groups.some(v => v.id === 'privacy')); assert.equal(view.error, undefined);
-      const themeEntry = view.groups.find(v => v.id === 'theme');
-      assert.equal(themeEntry.label, 'Theme'); assert.notEqual(themeEntry.icon, 'crown'); assert.ok(!themeEntry.locked);
+      assert.equal(view.groups, undefined); assert.equal(view.error, undefined);
+      for (const key of ['theme', 'camera-menu-controls', 'privacy']) assert.equal(typeof actions[key], 'function');
+      assert.equal(actions.select, undefined);
     }
     if (route === 'account') { assert.equal(view.rows[0].id, 'download-data'); assert.equal(view.error, undefined); }
   }
@@ -1522,7 +1523,8 @@ test('actual Settings/Account/Options bindings pass real identity/intents and re
   const updated = f.calls.findLast(v => v[0] === 'options-v2-update')[1];
   assert.equal(updated.handle, 'ActualAthlete#1234'); assert.equal(updated.tierLabel, 'Premium');
   c.auth.athlete = null; c.probe.showRound5('settings');
-  assert.equal(f.calls.findLast(v => v[0] === 'settings-v2-render')[1].groups.some(v => v.id === 'privacy'), false);
+  assert.equal(f.calls.findLast(v => v[0] === 'settings-v2-render')[2].privacy, undefined);
+  assert.equal(f.part('settings-privacy'), undefined);
 });
 
 test('real async Account snapshots and every patch receive current metadata; native reframe retains actual rows', async () => {
@@ -1583,8 +1585,10 @@ test('actual Settings preserves identity/navigation and opens the host-owned nat
   assert.equal(call[1].signedIn, true); assert.equal(call[1].paid, true); assert.equal(call[1].handle, 'ActualAthlete#1234');
   assert.equal(call[1].tierLabel, 'Premium'); assert.equal(c.round5Host.kit, f.kit);
   for (const key of ['account-chip', 'strip-fullscreen', 'strip-settings']) assert.equal(f.part(key), undefined);
-  for (const key of ['home', 'search', 'library', 'friends', 'settings', 'account', 'calibrate', 'fullscreen', 'back']) assert.equal(typeof call[2][key], 'function');
-  assert.equal(call[1].groups.some(group => group.id === 'more'), false);
+  for (const key of ['home', 'search', 'library', 'friends', 'settings', 'account', 'calibrate', 'fullscreen']) assert.equal(typeof call[2][key], 'function');
+  assert.equal(call[2].data, undefined);
+  assert.equal(call[2].back, undefined);
+  assert.equal(f.part('settings-data'), undefined);
   assert.equal(c.round5Host.route, 'settings');
   f.part('v2-nav-library').onSelect();
   assert.equal(c.round5Host.active,true);assert.equal(c.round5Host.route,'library');assert.equal(c.vertical.route,'library');
@@ -1599,7 +1603,8 @@ test('actual Settings destination opens shared Privacy from actual two-row nativ
   const f = fixture(), c = f.context;
   c.auth.athlete = { ageRequired: false, friends: { handle: 'ActualAthlete#1234' } };
   c.probe.showRound5('settings');
-  f.calls.findLast(v => v[0] === 'settings-v2-render')[2].select('privacy'); await flush();
+  const privacy = f.part('settings-privacy');
+  privacy.onSelect(privacy, {}); await flush();
   assert.equal(c.round5Host.route, 'privacy'); assert.equal(c.round5Host.kit, f.kit);
   const call = f.calls.findLast(v => v[0] === 'privacy-v2-render'), view = call[1];
   assert.equal(view.signedIn, true); assert.equal(view.paid, true); assert.equal(view.handle, 'ActualAthlete#1234');
@@ -1733,7 +1738,11 @@ test('Themes source binding: four registered default imports, shared route, Sett
     assert.match(source, new RegExp(`import ${name} from "@aerobeat/${id}";`));
     assert.match(source, new RegExp(`registry\\.register\\(${name}\\);`));
   }
-  assert.match(source, /if \(id === "theme"\) showRound5\("themes"\);/);
+  const f = fixture();
+  f.context.probe.showRound5('settings');
+  const theme = f.part('settings-theme');
+  theme.onSelect(theme, {});
+  assert.equal(f.context.round5Host.route, 'themes');
   assert.doesNotMatch(source, /legacyPlace\("themes"\)|setPlace\("themes"/);
   const start = source.indexOf('async function applyPlaylistTheme(');
   const themeAction = source.slice(start, source.indexOf('\n}', start) + 2);

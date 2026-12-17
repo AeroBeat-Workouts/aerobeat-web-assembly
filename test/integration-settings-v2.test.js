@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { bindMenuTheme, setPalette, menuMetrics, menuLayout } from '@aerobeat/web-ui/menu-kit';
 import { Vec3 } from 'playcanvas';
-import { createCameraMenuControls, CAMERA_MENU_CONTROLS_SETTING } from '../src/integration/camera-menu-controls.js';
+import { createCameraMenuControls } from '../src/integration/camera-menu-controls.js';
 import * as aqua from '@aerobeat/theme-frutiger-aqua/primitives';
 import { renderSettingsV2, renderAccountV2, renderOptionsV2, renderCameraMenuControlsV2, renderInfoAboutV2 } from '../src/integration/settings-v2.js';
 import { renderLibraryV2 } from '../src/integration/library-v2.js';
@@ -33,7 +33,7 @@ function fixture(render, initial, { narrow = false, xr = false, callbacks = {} }
     reveal(parts, options) { reveals.push({ parts: [...parts], options }); },
   };
   Object.defineProperties(kit, { metrics: { get: () => menuMetrics(menu) }, layout: { get: () => menuLayout(menu) } });
-  const actions = Object.fromEntries(['back', 'select', 'openPlaylist', 'signIn', 'done', 'setDifficulty', 'setOption', 'home', 'search', 'library', 'friends', 'settings', 'account', 'calibrate', 'fullscreen', 'setCameraControls', 'openSource']
+  const actions = Object.fromEntries(['back', 'select', 'theme', 'camera-menu-controls', 'privacy', 'openPlaylist', 'signIn', 'done', 'setDifficulty', 'setOption', 'home', 'search', 'library', 'friends', 'settings', 'account', 'calibrate', 'fullscreen', 'setCameraControls', 'openSource']
     .map(name => [name, (...args) => calls.push([name, ...args])]));
   Object.assign(actions, callbacks);
   const screen = render(kit, initial, actions);
@@ -44,30 +44,31 @@ function fixture(render, initial, { narrow = false, xr = false, callbacks = {} }
     draw() { text.length = 0; for (const p of items) if (!p.hidden) p.draw?.(context, p.w, p.h || p.w, p); return [...text]; },
   };
 }
-const groups = [{ id: 'theme', label: 'Personal theme' }, { id: 'account', label: 'Account' }, { id: 'input', label: 'Recalibrate' }, { id: 'more', label: 'More' }];
 const rows = [{ id: 'download-data', label: 'Download my data', sub: 'JSON and private file links' }, { id: 'delete-account', label: 'Delete my account', sub: 'Account and saved data' }, { id: 'sign-out', label: 'Sign out' }];
 
 test('actual public Settings and Account bodies keep guest/free Search and Library navigation free', () => {
   for (const render of [renderSettingsV2, renderAccountV2, renderOptionsV2]) for (const signedIn of [false, true]) {
-    const f = fixture(render, { groups, rows, paid: false, signedIn });
+    const f = fixture(render, { rows, paid: false, signedIn });
     for (const name of ['v2-nav-search', 'v2-nav-library']) { assert.equal(f.find(name).locked, false); f.select(name); }
     assert.deepEqual(f.calls, [['search'], ['library']]); f.cleanup();
   }
 });
 
-test('Settings uses actual public panel and forwards exact IDs/native part/input, with version and current locks', () => {
-  const f = fixture(renderSettingsV2, { groups, versionText: '0.1.4 · actual-source' });
-  const panel = f.find('v2-settings'), c = f.kit.layout.centre;
-  assert.deepEqual([panel.x, panel.y, panel.w, panel.h], [c.x, c.y, c.w, c.h]);
-  assert.equal(f.find('settings-v2-panel'), undefined);
-  const row = f.find('settings-theme'); f.select(row.name);
-  assert.deepEqual(f.calls, [['select', 'theme', row, 'native-test']]);
-  assert.ok(f.draw().includes('0.1.4 · actual-source'));
-  f.screen.update({ groups: groups.map(r => r.id === 'theme' ? { ...r, label: 'Actual label', locked: true } : r), versionText: '0.1.4 · actual-source' });
-  assert.equal(f.find(row.name), row); f.select(row.name); assert.equal(f.calls.length, 1); assert.ok(f.draw().includes('Actual label'));
-  f.screen.update({ groups: [{ id: 'privacy', label: 'Privacy' }, { id: 'admin', label: 'Actual admin', disabled: true }] });
-  assert.equal(f.find(row.name), undefined); row.onSelect(row, 'stale'); f.select('settings-admin'); assert.equal(f.calls.length, 1);
-  f.select('settings-privacy'); assert.equal(f.calls.at(-1)[1], 'privacy'); f.cleanup();
+test('Settings uses SDK destinations, forwards native parts and opens Account only from the header', () => {
+  for (const signedIn of [false, true]) {
+    const f = fixture(renderSettingsV2, { signedIn });
+    const ids = signedIn ? ['camera-menu-controls', 'privacy', 'theme'] : ['camera-menu-controls', 'theme'];
+    assert.deepEqual([...f.kit.items].filter(p => p.settingId).map(p => p.settingId), ids);
+    assert.equal(f.find('settings-account'), undefined);
+    assert.equal(f.find('v2-utility-back'), undefined);
+    for (const id of ids) {
+      const row = f.find('settings-' + id), input = { type: 'native-test', id };
+      f.select(row.name, input);
+      assert.deepEqual(f.calls.at(-1), [id, row, input]);
+    }
+    f.select('v2-top-bar'); assert.deepEqual(f.calls.at(-1), ['account']);
+    assert.equal(f.calls.length, ids.length + 1); f.cleanup();
+  }
 });
 
 test('Account public guest/signed-in body preserves unknown facts, real handle, export/delete intents and native gates', () => {
@@ -137,9 +138,10 @@ test('public Data download/review capability and unknown/disabled controls remai
 test('Settings camera intent remains separate from recalibration; public camera model and native input remain exact', t => {
   let now = 1000;
   t.mock.method(performance, 'now', () => now);
-  const settings = fixture(renderSettingsV2, { groups: [...groups, CAMERA_MENU_CONTROLS_SETTING] });
-  settings.select('settings-camera-menu-controls'); settings.select('settings-input');
-  assert.deepEqual(settings.calls.map(c => c.slice(0, 2)), [['select', 'camera-menu-controls'], ['select', 'input']]); settings.cleanup();
+  const settings = fixture(renderSettingsV2, { signedIn: false });
+  const camera = settings.find('settings-camera-menu-controls');
+  settings.select(camera.name); settings.select('v2-utility-calibrate');
+  assert.deepEqual(settings.calls, [['camera-menu-controls', camera, 'native-test'], ['calibrate']]); settings.cleanup();
   const controls = createCameraMenuControls({ storage: null }), model = controls.model();
   const f = fixture(renderCameraMenuControlsV2, { ...model, signedIn: false }); f.screen.reveal();
   assert.ok(f.find('camera-menu-controls-panel')); assert.equal(f.find('camera-menu-controls-v2-panel'), undefined);
@@ -168,11 +170,13 @@ test('Settings camera intent remains separate from recalibration; public camera 
 test('public geometry and target minima follow the real profile in phone/XR and both palettes, Back stays outside body', () => {
   for (const palette of ['light', 'dark']) for (const options of [{}, { narrow: true }, { narrow: true, xr: true }]) {
     setPalette(palette);
-    for (const [render, view, name] of [[renderSettingsV2, { groups }, 'v2-settings'], [renderOptionsV2, { paid: true, difficulty: 'auto', obstaclesOff: false }, 'v2-settings'], [renderInfoAboutV2, { notices: [] }, 'info-panel'], [renderCameraMenuControlsV2, createCameraMenuControls({ storage: null }).model(), 'camera-menu-controls-panel']]) {
+    for (const [render, view, name] of [[renderSettingsV2, { signedIn: true }, 'v2-settings'], [renderOptionsV2, { paid: true, difficulty: 'auto', obstaclesOff: false }, 'v2-settings'], [renderInfoAboutV2, { notices: [] }, 'info-panel'], [renderCameraMenuControlsV2, createCameraMenuControls({ storage: null }).model(), 'camera-menu-controls-panel']]) {
       const f = fixture(render, view, options), panel = f.find(name);
       const c = name === 'v2-settings' ? f.kit.layout.homeCentre : f.kit.layout.centre;
       assert.deepEqual([panel.x, panel.y, panel.w, panel.h], [c.x, c.y, c.w, c.h]);
-      const back = f.find('v2-utility-back'); assert.ok(back.y + back.h / 2 < c.y - c.h / 2);
+      const back = f.find('v2-utility-back');
+      if (render === renderSettingsV2) assert.equal(back, undefined);
+      else assert.ok(back.y + back.h / 2 < c.y - c.h / 2);
       for (const p of f.kit.items) if (p.target && !p.hidden) assert.ok(p.w >= f.kit.metrics.TARGET_MIN && p.h >= f.kit.metrics.TARGET_MIN, p.name);
       f.cleanup();
     }
@@ -280,7 +284,7 @@ test('Archive reuses hydrated artwork only for the matching playlist and opening
 test('public bodies retire only owned parts; stale callbacks, late update and reveal cannot navigate/resurrect', () => {
   for (const render of [renderSettingsV2, renderAccountV2, renderCameraMenuControlsV2, renderLibraryV2]) {
     const view = render === renderLibraryV2 ? recent({ id: 'saved', name: 'Saved', maps: [{ id: 'song', songName: 'Song' }] })
-      : render === renderCameraMenuControlsV2 ? createCameraMenuControls({ storage: null }).model() : { groups, rows, signedIn: true };
+      : render === renderCameraMenuControlsV2 ? createCameraMenuControls({ storage: null }).model() : { rows, signedIn: true };
     const f = fixture(render, view), old = [...f.kit.items].filter(p => p.target), foreign = f.kit.add({ name: 'foreign' });
     f.screen.reveal(); f.screen.remove(); const count = f.removed.length;
     f.screen.remove(); f.screen.update(view); f.screen.reveal(); for (const p of old) p.onSelect(p, 'stale');

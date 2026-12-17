@@ -1603,19 +1603,12 @@ function showRound5(route, supplied = null, actions = null) {
         ...navigation, back: () => showRound5("settings"),
         openSource: (_noticeId, sourceUrl) => window.open(sourceUrl, "_blank", "noopener,noreferrer"),
       });
-      else if (route === "settings") screen = renderSettingsV2(kit, menuIdentityView({ versionText: buildIdentityText(settingsIdentity), groups: [
-        { id: "account", label: "Account", icon: "account" },
-        CAMERA_MENU_CONTROLS_SETTING,
-        { id: "info", label: "Info / About" },
-        ...(auth.athlete ? [{ id: "privacy", label: "Privacy", icon: "settings" }] : []),
-        { id: "theme", label: "Theme" },
-      ] }), { ...navigation, back: () => showRound5("home"), select: (id) => {
-        if (id === "theme") showRound5("themes");
-        else if (id === "privacy") void menu.setPlace("privacy", privacyPlace()).then(() => showRound5("privacy"));
-        else if (id === "account") void showAccountPlace();
-        else if (id === CAMERA_MENU_CONTROLS_SETTING.id) showRound5("camera-menu-controls");
-        else if (id === "info") showRound5("info");
-      } });
+      else if (route === "settings") screen = renderSettingsV2(kit, menuIdentityView({}), {
+        ...navigation,
+        theme: () => showRound5("themes"),
+        [CAMERA_MENU_CONTROLS_SETTING.id]: () => showRound5("camera-menu-controls"),
+        privacy: auth.athlete ? () => { void menu.setPlace("privacy", privacyPlace()).then(() => showRound5("privacy")); } : undefined,
+      });
       else {
         // Retain the actual host snapshot across native viewport/XR re-framing.
         vertical.account = supplied ?? vertical.account ?? { signedIn: false };

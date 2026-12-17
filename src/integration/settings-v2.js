@@ -23,7 +23,7 @@ export function renderDestinationV2(kit, view, actions, route) {
 }
 
 // Shared host chrome/lifetime only; no body drawing or fallback renderer.
-export function utilityScreen(kit, initial, actions, selected, createBody) {
+export function utilityScreen(kit, initial, actions, selected, createBody, showBack = true) {
   const menu = kit.menu, parts = [];
   let view = initial ?? {}, removed = false;
   const busy = () => Boolean(view.saving || view.loading);
@@ -34,7 +34,7 @@ export function utilityScreen(kit, initial, actions, selected, createBody) {
     utilities: [
       { id: 'mode', icon: menu.xr.active ? 'exitvr' : 'fullscreen', onSelect: () => request(actions.fullscreen) },
       { id: 'calibrate', icon: 'calibrate', tip: 'Calibrate', onSelect: () => request(actions.calibrate) },
-      { id: 'back', icon: 'back', tip: 'Back', onSelect: () => request(actions.back) },
+      ...(!showBack ? [] : [{ id: 'back', icon: 'back', tip: 'Back', onSelect: () => request(actions.back) }]),
     ], onSelect: key => request(actions[key]) });
   const barFrame = () => JSON.stringify([kit.metrics, kit.layout, menu.xr.active]);
   let bars = createBars(), frame = barFrame(), body;
@@ -56,8 +56,10 @@ export function utilityScreen(kit, initial, actions, selected, createBody) {
       p.set({ locked: false });
       disableTarget(menu, p, busy() || (key !== 'more' && !actions[key]));
     }
-    for (const [name, action] of [['v2-top-bar', 'account'], ['v2-utility-mode', 'fullscreen'], ['v2-utility-calibrate', 'calibrate'], ['v2-utility-back', 'back']])
-      disableTarget(menu, bars.find(p => p.name === name), busy() || !actions[action]);
+    for (const [name, action] of [['v2-top-bar', 'account'], ['v2-utility-mode', 'fullscreen'], ['v2-utility-calibrate', 'calibrate'], ['v2-utility-back', 'back']]) {
+      const target = bars.find(p => p.name === name);
+      if (target) disableTarget(menu, target, busy() || !actions[action]);
+    }
     for (const p of bars) p.redraw();
   }
   refresh();
@@ -77,7 +79,7 @@ export function publicUtility(kit, view, actions, selected, factory, model, inte
     aliases(body.parts);
     return { get parts() { return body.parts; }, reveal: options => body.reveal(options), remove: () => body.remove(),
       update(next) { body.update(model(next)); aliases(body.parts); } };
-  });
+  }, selected !== 'settings' || factory !== screens.createSettingsScreen);
 }
 export const renderFriendsV2 = (kit, view, actions) => publicUtility(kit, view, actions, 'friends', screens.createFriendsScreen,
   v => ({ signedIn: v.signedIn, section: 'list', sections: [{ id: 'list', label: 'Friends' }], showBack: false,
@@ -87,9 +89,12 @@ export const renderFriendsV2 = (kit, view, actions) => publicUtility(kit, view, 
 const message = v => v.error || (v.loading ? 'Loading…' : v.saving ? 'Saving…' : null);
 const entry = (r, busy) => ({ id: r.id, label: r.label, disabled: busy || Boolean(r.disabled), locked: Boolean(r.locked) });
 export const renderSettingsV2 = (kit, view, actions) => publicUtility(kit, view, actions, 'settings', screens.createSettingsScreen,
-  v => ({ title: 'Settings', message: message(v), versionText: v.versionText ?? null,
-    entries: (v.groups ?? []).map(r => entry(r, Boolean(v.loading || v.saving))) }),
-  request => ({ selectSetting: actions.select && ((id, p, input) => request(actions.select, id, p, input)) }),
+  v => ({ disabled: Boolean(v.loading || v.saving), message: message(v) }),
+  request => ({
+    theme: actions.theme && ((part, input) => request(actions.theme, part, input)),
+    'camera-menu-controls': actions['camera-menu-controls'] && ((part, input) => request(actions['camera-menu-controls'], part, input)),
+    privacy: view.signedIn && actions.privacy && ((part, input) => request(actions.privacy, part, input)),
+  }),
   parts => { for (const p of parts) if (p.settingId) p.name = 'settings-' + p.settingId; });
 
 const accountModel = v => ({ signedIn: v.signedIn === true, account: { handle: v.handle ?? null, initial: v.initial ?? null,
@@ -158,8 +163,8 @@ export function renderOptionsV2(kit, view, actions) {
       { id: 'done', label: 'Done', disabled: intents.get('done').disabled, locked: false },
     ] };
   };
-  return publicUtility(kit, view, actions, null, screens.createSettingsScreen, model,
-    request => ({ selectSetting(id, p, input) {
+  return publicUtility(kit, view, actions, null, screens.createOptionsScreen, model,
+    request => ({ selectOption(id, p, input) {
       const intent = intents.get(id);
       if (intent && !intent.disabled) return request(intent.action, ...intent.args, p, input);
     } }), parts => { for (const p of parts) if (p.settingId) p.name = 'opt-' + p.settingId; });

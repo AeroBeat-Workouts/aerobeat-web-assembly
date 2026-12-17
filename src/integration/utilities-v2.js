@@ -6,7 +6,7 @@ import { publicUtility } from './settings-v2.js';
 export function renderThemesV2(kit, initial, actions) {
   let selected = initial?.selectedId ?? initial?.currentId, shell, lastView;
   const model = v => {
-    const rows = (v.rows ?? []).filter(r => r?.id && (!r.adminOnly || v.me?.tier === 'admin'));
+    const rows = (v.rows ?? []).filter(r => r?.id && !r.adminOnly && (!r.baseId || r.id === r.baseId));
     if (v !== lastView && Object.hasOwn(v, 'selectedId')) selected = v.selectedId;
     lastView = v;
     if (!rows.some(r => r.id === selected)) selected = undefined;
