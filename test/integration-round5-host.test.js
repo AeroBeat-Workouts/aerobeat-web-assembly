@@ -649,6 +649,14 @@ test('actual Root Preview supplies nullable theme/save capabilities to the publi
   assert.equal(f.calls.some(row => row[0] === 'play'), false, 'background preparation is not Play');
 });
 
+test('private downloads explain why there is no Share link on both Preview panels', () => {
+  const { context: c, daily } = fixture();
+  c.probe.selectPlaylist({ ...daily, source: 'library' });
+  const { playlist } = c.primaryView().model;
+  assert.match(playlist.description, /No public link to share/);
+  assert.equal(playlist.songs[0].description, playlist.description);
+});
+
 test('Guest Preview Bookmark uses the account destination only for the active selection', () => {
   const { context: c, daily, calls } = fixture();
   let visits = 0;

@@ -33,11 +33,13 @@ export function previewScreenModel(view) {
     aerobeat: view.providerLogo ?? null,
     beatsaver: view.imageFor(BEATSAVER_LOGO_URL),
   };
+  const privateNotice = playlist.source === 'library' ? 'Private download. No public link to share.' : null;
   const songs = maps.map(map => {
     const edit = view.songEdits?.get(map);
     return {
       id: map.id ?? map.mapId ?? map.collectionId,
       title: copy(map.songName), artist: copy(map.artist), length: length(map.seconds),
+      description: privateNotice,
       source: (edit?.charts ?? settings.charts) === 'beatsaver'
         ? { kind: 'beatsaver', label: 'BeatSaver', mapper: map.mapper ?? null, logo: null }
         : { kind: 'aerobeat', label: 'AeroBeat', mapper: null, logo: view.providerLogo ?? null },
@@ -86,7 +88,7 @@ export function previewScreenModel(view) {
       length: maps.length && maps.every(map => finite(map.seconds))
         ? `${Math.round(maps.reduce((sum, map) => sum + map.seconds, 0) / 60)} min` : null,
       artwork: view.imageFor(playlist.cover ?? maps[0]?.cover),
-      description: copy(playlist.description).trim() || null,
+      description: privateNotice || copy(playlist.description).trim() || null,
       reportOptions: ISSUE_CHOICES,
       saved: view.signedIn ? null : false, shuffled: Boolean(view.previewOrder), unavailableSkippedCount: skippedCount, songs,
       creator: typeof playlist.owner === 'string' ? playlist.owner : null,
