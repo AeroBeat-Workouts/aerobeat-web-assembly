@@ -2588,7 +2588,7 @@ async function cancelSetup() {
 }
 
 /** @param {boolean} [goHome] */
-async function checkRightsSetup(goHome = false) {
+async function checkRightsSetup(goHome = false, toast = '') {
   try {
     const { body: music, status } = await auth.api.request("/v1/music");
     if (status !== 200 || !music) throw new Error("Music account unavailable");
@@ -2596,15 +2596,15 @@ async function checkRightsSetup(goHome = false) {
     setup.rightsAcceptedAt = music.rightsAcceptedAt ?? null;
     if (!setup.rightsAcceptedAt) {
       setup.rightsChecked = false; setup.rightsError = "";
-      showRightsSetup();
+      showRightsSetup(toast);
     } else if (goHome) { setup.handleOpen = false; kitHost?.close(); showRound5("home"); }
   } catch (error) { say(`Could not check music rights. Please sign in again to retry (${message(error)}).`, 10000); }
 }
-function showRightsSetup() {
+function showRightsSetup(toast = '') {
   myMusic.close();
   setup.ageOpen = false; setup.handleOpen = false; setup.rightsOpen = true;
   overlays?.reset();
-  showRound5("rights", { checked: setup.rightsChecked, saving: setup.rightsSaving, error: setup.rightsError }, {
+  showRound5("rights", { checked: setup.rightsChecked, saving: setup.rightsSaving, error: setup.rightsError, toast }, {
     toggle: () => { if (setup.rightsSaving) return; setup.rightsChecked = !setup.rightsChecked; showRightsSetup(); },
     save: () => { void saveRightsSetup(); }, cancel: () => { void cancelSetup(); },
   });
@@ -2706,16 +2706,16 @@ async function showHandlePlace(birthday) {
     if (!current() || view.saving || view.typing) return;
     const handle = view.draft;
     if (!/^[a-zA-Z0-9_]{3,16}$/.test(handle)) {
-      view.error = "Use 3–16 letters, numbers or underscores."; paint(); return;
+      view.error = "Use 3–16 letters, digits or _."; paint(); return;
     }
     view.saving = true; view.error = ""; paint();
     try {
       const me = await auth.api.friends.update({ handle });
       if (!current()) return;
-      say(`You're ${me.handle}`, 4000);
-      await checkRightsSetup(true);
+      await checkRightsSetup(true, `You're ${me.handle}`);
     } catch (error) {
-      view.error = error?.status === 409 || error?.code === "handle_taken" ? "That handle is taken. Choose another." : "Could not save that handle. Try another or retry.";
+      view.error = error?.status === 409 || error?.code === "handle_taken" ? "Handle taken. Try another."
+        : error?.status === 400 ? "Choose another handle." : "Could not save. Try again.";
     } finally { view.saving = false; paint(); }
   }
   paint();

@@ -17,7 +17,7 @@ function fixture(route,patch={},viewport={width:1600,height:1000}){
   globalThis.document={createElement:()=>({getContext:()=>({save(){},restore(){},measureText:s=>({width:String(s).length*6,actualBoundingBoxAscent:20})})})};
   globalThis.innerWidth=viewport.width;globalThis.innerHeight=viewport.height;
   const items=new Set(),ticks=new Set(),calls=[],removed=[];let serial=0;
-  const menu={xr:{active:false},hands:{targets:[]},context:{worldAt:(x,y)=>vector(x,y)},app:{on(_e,fn){ticks.add(fn);},off(_e,fn){ticks.delete(fn);}},
+  const menu={xr:{active:viewport.xr===true},hands:{targets:[]},context:{worldAt:(x,y)=>vector(x,y)},app:{on(_e,fn){ticks.add(fn);},off(_e,fn){ticks.delete(fn);}},
     addTarget(name,_root,handlers){const target={name,...handlers};this.hands.targets.push(target);return target;}};
   const kit={menu,items,get metrics(){return menuMetrics(menu);},get layout(){return menuLayout(menu);},add(spec){
     const p={...spec,id:`${spec.name}#${serial++}`,alive:true,show:1,want:1,mats:[],glassMats:[],base:vector(spec.x,spec.y),root:{enabled:true,setPosition(){}},inner:{setLocalEulerAngles(){}},
@@ -26,7 +26,7 @@ function fixture(route,patch={},viewport={width:1600,height:1000}){
     if(spec.onSelect)p.target=menu.addTarget(p.id,p.root,{onSelect:spec.onSelect});items.add(p);return p;
   },remove(p){p.alive=false;items.delete(p);removed.push(p);},reveal(){},onDispose(){}};
   const view=Object.freeze({...defaults[route],...patch});
-  const actions=Object.fromEntries(['selectInput','signIn','switchAccount','allowCamera','retry','back','continue','enterVr','recalibrate','action','cancel','pick','more','toggle','save'].map(id=>[id,(...args)=>calls.push([id,...args])]));
+  const actions=Object.fromEntries(['selectInput','signIn','switchAccount','allowCamera','retry','back','continue','enterVr','recalibrate','action','cancel','change','pick','more','toggle','save'].map(id=>[id,(...args)=>calls.push([id,...args])]));
   const screen=renderOnboardingV2(kit,route,view,actions);screen.reveal({delay:0});
   const find=name=>[...items].find(p=>p.name===name);
   return {screen,view,kit,menu,items,calls,ticks,removed,find,press(name){const p=find(name);assert.ok(p,`${name} exists`);p.onSelect?.(p,'click');},scroll(prefix,target){const prior=globalThis.performance;let now=prior.now();globalThis.performance={now:()=>now};try{for(let i=0;i<12;i++){if(!find(target)?.disabled)break;const p=find(`${prefix}-down`);if(!p||p.disabled)break;p.onSelect(p,'click');for(let j=1;j<=20;j++){now+=50;for(const fn of ticks)fn();}}}finally{globalThis.performance=prior;}},
@@ -148,6 +148,29 @@ test('signup has one Confirm; account edits retain confirmation and date guards'
 test('under-13 actual notice only continues through existing guest/cancel intent',t=>{
   const f=fixture('birthday',{under13Notice:true});t.after(()=>f.cleanup());assert.match(text(f),/13 or older/);assert.equal(f.find('month'),undefined);f.press('age-guest-continue');assert.deepEqual(f.calls,[['cancel']]);
 });
+test('VR signup mirrors native composition and change without saving; flat and VR edit keep name entry',()=>{
+  for(const [xr,editing] of [[true,false],[false,false],[true,true]]){
+    const h=fixture('handle',{draft:'Sky',editing},{width:1600,height:1000,xr});
+    try{
+      const input=Object.assign(new EventTarget(),{style:{},setAttribute(){},focus(){this.focused=true;},remove(){this.removed=true;}});
+      const create=document.createElement;
+      document.createElement=tag=>tag==='input'?input:create(tag);
+      document.body={appendChild(){}};
+      h.press('handle-field');
+      if(editing){assert.ok(h.find('name-keyboard-done'));assert.ok(!input.focused);continue;}
+      assert.equal(input.focused,true);assert.equal(input.maxLength,16);
+      assert.equal(input.type,xr?'search':'text');assert.equal(h.find('key-q'),undefined);
+      if(!xr){assert.deepEqual(h.calls,[['change','Sky',false]]);continue;}
+      input.dispatchEvent(new Event('compositionstart'));
+      input.dispatchEvent(Object.assign(new Event('compositionupdate'),{data:'_'}));
+      assert.deepEqual(h.calls.at(-1),['change','Sky_',true]);
+      input.value='Sky_7';input.dispatchEvent(new Event('change'));
+      assert.equal(input.removed,true);
+      assert.deepEqual(h.calls,[['change','Sky',true],['change','Sky_',true],['change','Sky_7',false]]);
+    }finally{h.cleanup();}
+  }
+});
+
 test('suggestions fill the handle draft; only Confirm saves; rights remain request-only',()=>{
   const h=fixture('handle');try{
     assert.equal(h.find('handle-more'),undefined);disabled(h,'handle-field',false);disabled(h,'handle-confirm',true);
