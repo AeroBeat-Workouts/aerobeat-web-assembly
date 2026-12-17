@@ -4,6 +4,12 @@ Deployable composition shell for the full-parent, reconnectable `<aero-game>` We
 
 ## Menu integration build (branch `menu-integration`)
 
+### Home → My Goal
+
+Select My Goal to change your weekly target from one to seven days. Choices save immediately. Use Home to see the new target. The default is three days. Guests keep their target and current week in this browser. Signing in uses the account's own target and workout history instead.
+
+Finishing a full catalog workout counts once per local day, Monday through Sunday. Stopped, skipped and Test runs do not count. The game refreshes the account week after the service accepts the workout. This requires the service's weekly goal preference support and the shared Weekly Goal screen. Level and Points remain unavailable when the service supplies no values.
+
 ### December 11: original-audio release candidate in progress
 
 The published 0.1.4 rc1 cannot start today's Daily Flow: the first song, 63ea / Primo Victoria, fails client PCM validation before playback. A real IWER video and fresh independent review confirm the failure; successful package downloads do not make it playable. The remaining three songs were not attempted on rc1.

@@ -1,8 +1,27 @@
 # Restore Home weekly workout progress
 
-Active · aerobeat-web-ui-4oux / aerobeat-web-assembly-p1zgo · owner session-1916e207-b959-47b5-9d19-a0b68fb43901 · Maximum safe integer goal rounds.
+Local assignment complete; installed check pending release authority · aerobeat-web-ui-4oux / aerobeat-web-assembly-p1zgo · owner session-1916e207-b959-47b5-9d19-a0b68fb43901 · Maximum safe integer goal rounds.
 
-Decision: repair the game data path on fix/4oux-home-progress from menu-integration 7d85fec6. No redesign, account use or deployment. Next: test a completed catalog workout against the service contract, then verify refresh while Home is open. Coordinate overlapping #1555 with 467.
+Decision: repair the game data path on fix/4oux-home-progress from menu-integration 7d85fec6. No redesign, live account use or deployment. Assembly c58cd754 and service 40561c3e pushed and verified on matching topics. Next for integration: combine with the current shared screen and repeat the signed-in workout on Latest only when authorized.
+
+## Guest recording and review
+
+First reviewer aaf87fad-b6a1-4113-b1b7-f5fde7db6551 verified running, then reported the phone editor shrank to 146px at c9b4f534. The new route was absent from the shared camera framing list. Added it and extended the existing resize regression. Rebuilt, repeated both Chip journeys under the shared lock and reran the focused tests. Fresh reviewer 22d17219-c3d8-4470-a4dc-3c5a1c95c4b7 verified running, then independently confirmed all ten current screenshots and the input log. No actionable change remains. Desktop mouse and phone touch changed 0/3 to 0/5, checked browser storage and reopened with 5 selected. Empty week, no fabricated Level or Points. Not a reload or live workout recording.
+
+Pico evidence: /media/derrick/gambit-sdxc/aerobeat-home-left/framed/ (game-check.log, evidence/game-*.png, {desktop,phone}-editor-diff.png). Cookie: /home/derrick/aerobeat-review/home-left-panel/ (home-left-desktop.mp4, home-left-phone.mp4 and ten PNGs; all checksums matched).
+
+| Editor token | Demo Guest | Game Guest |
+|---|---|---|
+| Heading / ring | Goal, 0 of 3 DAYS | Same |
+| Choices | Desktop seven across, phone 4+3 | Same |
+| Selection | Gold outline and check, no Save | Same |
+| Phone body / day target | 348px / 73×52 | 362px / 76×54 |
+
+Panel-only mean absolute RGB delta after resizing to the reference body: 0.19% desktop and 1.07% phone. Desktop 1280×720 versus 1600×1000 is structural comparison, not pixel identity. Phone 390×844 both. Residuals: game framing, hand cursors, antialiasing. Host chrome highlights Home rather than Settings because My Goal is the entry. Live scene and bars are outside the panel metric.
+
+Tracker under the owner above: workout, account, guest, editor. Source checks passed: Home 18/18, focused activity / goal / workout 8/8. Service coder finished; reviewer 3db94877-57ac-4d49-8d5e-0d57a45e4d68 found no action needed. Lead rerun confirmed all seven achievements checks, including synthetic loopback HTTP, day deduplication, profile isolation and preference preservation. The service runner imports unrelated suites too: 420/427 passed, seven failures reproduced on main (referrals and music metadata). No signed-in game or installed claim.
+
+UI reference: UI92 Demo b8af9861 #409 Guest edit with immediate choices. Reuse the public presenter, not a custom rendering. Compare the editor at desktop and phone sizes against measure-selected-{1600,390}-goal409-guest.png in Pico's aerobeat-92 SD directory, allowing the game's live scene and device framing. Shared UI build 56ed431 includes the separate right-panel repair.
 
 1. Traced repeat and source. Research child a005b25b-78e1-41b2-b7d9-e5a9e1942836 verified running then finished: search previous reports and designs. Quest playtest Dec 16, Assembly #1555, UI #205 and #228; #1856 implemented server read. Settings #409 / #288 cover saved goal and star. Do not invent Level/Points (#1556) or add unapproved Calories/Time (#277).
 2. Repair activity and week refresh in src/integration and extend existing tests. Preserve Guest privacy, partial exclusion and current menu ownership.
