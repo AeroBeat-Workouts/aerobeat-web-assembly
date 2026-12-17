@@ -32,9 +32,9 @@ export function utilityScreen(kit, initial, actions, selected, createBody, showB
   const createBars = () => buildHomeV2Bars({ kit, menu }, { account, selected, navOption: 'a',
     ...(kit.metrics.id === 'mobile' ? {} : { width: 960 }),
     utilities: [
+      ...(!showBack ? [] : [{ id: 'back', icon: 'back', tip: 'Back', onSelect: () => request(actions.back) }]),
       { id: 'mode', icon: menu.xr.active ? 'exitvr' : 'fullscreen', onSelect: () => request(actions.fullscreen) },
       { id: 'calibrate', icon: 'calibrate', tip: 'Calibrate', onSelect: () => request(actions.calibrate) },
-      ...(!showBack ? [] : [{ id: 'back', icon: 'back', tip: 'Back', onSelect: () => request(actions.back) }]),
     ], onSelect: key => request(actions[key]) });
   const barFrame = () => JSON.stringify([kit.metrics, kit.layout, menu.xr.active]);
   let bars = createBars(), frame = barFrame(), body;
@@ -178,6 +178,5 @@ export const renderMoreV2 = (kit, view, actions) => publicUtility(kit, view, act
 
 export const renderInfoAboutV2 = (kit, view, actions) => publicUtility(kit, view, actions, 'settings', screens.createInfoScreen,
   v => ({ title: v.title, notices: v.notices }),
-  request => ({ back: actions.back && ((p, input) => request(actions.back, p, input)),
-    openSource: actions.openSource && ((id, url, p, input) => request(actions.openSource, id, url, p, input)) }),
+  request => ({ openSource: actions.openSource && ((id, url, p, input) => request(actions.openSource, id, url, p, input)) }),
   parts => { for (const p of parts) if (p.noticeId) p.name = 'info-source-' + p.noticeId; });

@@ -1617,7 +1617,8 @@ test('Guest Settings opens build identity and third-party notices and returns to
   assert.equal(c.round5Host.route, 'info');
   const notice = f.calls.findLast(v => v[0] === 'info-v2-render')[1].notices[0];
   assert.equal(notice.body, `Build: ${buildIdentityText(c.settingsIdentity)}\n\nExample license\n\nFull notices file: https://example.test/notices.txt`);
-  const back = f.part('info-back'); back.onSelect(back, {});
+  assert.equal(f.part('info-back'), undefined);
+  const back = f.part('v2-utility-back'); back.onSelect(back, {});
   assert.equal(c.round5Host.route, 'settings-more');
   const parent = f.part('v2-utility-back'); parent.onSelect(parent, {});
   assert.equal(c.round5Host.route, 'settings');
