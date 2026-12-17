@@ -2,7 +2,7 @@
 
 Status: APPROVED implementation slice, Derrick via Coordinator December3 16:32,16:42 and16:44 ET. No rollout approval. All current product-policy questions settled.
 Owner: Achievements Lead session-53427342-c9e4-4297-bb43-5ed2d7b4ba29.
-Coordinator: session-43415b9f-d800-4133-977e-393b093a76a8 (pico).
+Coordinator: session-bb753827-0df8-4e8c-ab91-f9a08e21b1d1 (pico), current native assignment revision1. Birth Coordinator: session-43415b9f-d800-4133-977e-393b093a76a8.
 Beads: parent aerobeat-web-assembly-n6g0; client fwsz; QA3uo58. Beads close only after live-release acceptance.
 
 ## Current decision and next check
@@ -11,9 +11,11 @@ Every account earns achievements free. Using earned cosmetic rewards requires cu
 
 Coordinator18:27: achievements ship with the **new Home/Pro release, not0.1.3**. Stay queued until Integration467's0.1.3 lane clears; nothing more is needed from this Lead now. API6364 may deploy the additive API when convenient. Source client318db017 and backend4690541/vendor1a81875 are ready; paired real local HTTP passes. Integration467 retains actual run completion and all picker wiring for that later cutline. Do not edit the live/frozen candidate or start release QA before its owner handoff. Product acceptance remains0/4; source/local API checks are not actual game acceptance.
 
-### December 14, 6:33 PM ET recovery checkpoint
+### December 17, 7:45 AM ET recovery checkpoint
 
-The native goal recorded execution-failed: fetch failed (revision14), replacing the earlier WebSocket1006 failure. Current tools, memory lookup and Git remote read succeed; the fetch failure is not reproduced in this recheck, though that does not prove provider transport health. Resume the same goal under Derrick's blocker-recheck instruction; no product code or build changed. The release dependency remains: no Integration467 owner handoff has been received, and the Coordinator's explicit new Home/Pro queue still applies. Dependency waiting is not terminal blocking. Keep the hourly timer armed and defer automatic goal rounds while queued; the next product action remains the owner-integrated build check, not another source-only validation pass.
+The native goal revision17 records execution-failed: WebSocket closed1006. This human-requested recheck runs successfully, including tools, local-vector memory and Git remote reads; it does not independently prove provider transport stability. Resume the same goal under Derrick's instruction, rather than treating the earlier transport error as a current product blocker. No product code or build changed. Client318db017 remains clean and matches the remote feature branch; both completed workers are stored/ready and no jobs remain.
+
+Native assignment revision1 now names Coordinator session-bb753827-0df8-4e8c-ab91-f9a08e21b1d1. Sent that owner the release-queue/handoff question (e45fe7f4-b96f-4ccb-a662-0fd492d1f9df). No Integration467 owner handoff has been received. Preserve the existing new Home/Pro queue, not0.1.3, pending an authorized update. Dependency waiting is not terminal blocking. Keep the hourly timer armed and defer automatic goal rounds while queued. Next product action is the owner-integrated account/completion/picker build check, not another source-only validation pass. Required acceptance remains0/4. QA Bead3uo58 retains its existing assignee; its steward note is not an integration handoff.
 
 Client318db017 remains clean and matches the pushed feature branch. Both workers are stored/ready; no jobs are running. API deployment and source checks are complete supporting evidence; actual game acceptance remains0/4. Next executable product check, after the owner handoff, is the integrated account/completion/picker flow on the affected build, followed by webcam/IWER and authorized public journeys. No code or build changed during this checkpoint. The December3 API freeze19:33–57 was historical, not a current freeze; this Lead still has no live/profile-write assignment.
 
