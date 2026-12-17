@@ -351,11 +351,9 @@ const chartsState = (charts, overrides = {}) => ({ ...previewState('vr', 'flow')
 // Append-only bottom-nav comparison (Derrick 08:46): Nav A / Nav B on Home with More open, flat + VR.
 const navFixture = option => v2Fixture({ navOption: option });
 SHOTS.push(['home-v2-nav-a', 'home-v2', {}, { account: 'free' }, navFixture('a')], ['home-v2-nav-b', 'home-v2', {}, { account: 'free' }, navFixture('b')]);
-// Append-only Settings > Avatar (Derrick Dec 6 12:19) IDs 219-220: Avatar tab and Icon tab (scrolled to Paid +
-// Achievements), free account. The ghost loop is frozen at one pose (hold) so flat and VR match.
-const avatarFixture = patch => `Object.assign(window.__ml.homeV2State, { navOption: 'a' }); window.__ml.resetAvatarV2(); Object.assign(window.__ml.avatarV2State, ${JSON.stringify({ hold: 0.6, ...patch })}); window.__ml.nav.go('home-v2-avatar', { from: 'home-v2', fromParams: { panel: 'settings' } });`;
-SHOTS.push(['home-v2-avatar', 'home-v2-avatar', {}, { account: 'free', input: 'webcam', calibrated: true }, avatarFixture({})],
-  ['home-v2-avatar-icons', 'home-v2-avatar', {}, { account: 'free', input: 'webcam', calibrated: true }, avatarFixture({})]);
+// #291: title only until mockup approval. Reserve retired ID 220 to preserve later capture numbers.
+SHOTS.push(['home-v2-avatar', 'home-v2-avatar', { from: 'home-v2', fromParams: { panel: 'settings' } }, { account: 'free', input: 'webcam', calibrated: true }],
+  ['home-v2-avatar-icons']);
 // Append-only under-13 child accounts with parental consent (plan 2026-12-04 under13; Bead z16y6) IDs 221-225:
 // parent email, waiting, all set, the parent's dashboard and the child's Settings with parent-managed locks.
 const u13Fixture = (consent, who, route, params = {}, patch = {}) => `Object.assign(window.__ml.homeV2State, { navOption: 'a' }); window.__ml.resetU13();
@@ -565,7 +563,7 @@ SHOTS.push(
   ['home-v2-narrow-calibrate-vr', 'home-v2-calibration', settingsFrom, { account: 'free', input: 'vr', calibrated: true }, undefined, adoptPhone],
 );
 const ALL = SHOTS.map(([l]) => l);
-const RETIRED = /^home-v2-narrow-(pan|rotate)-/;
+const RETIRED = /^home-v2-(narrow-(pan|rotate)-|avatar-icons$)/;
 SHOTS.splice(0, SHOTS.length, ...SHOTS.filter(([l]) => !RETIRED.test(l) && (!homeV2Only || l.startsWith('home-v2-')) && (!nextReleaseOnly || l.startsWith('next-')) && (!only.length || only.includes(l))));
 if (!SHOTS.length) throw new Error('No matching capture states');
 // Legacy labels must NEVER silently capture the replacement Home/Settings.
@@ -643,8 +641,6 @@ const SCROLL_PRESSES = {
   'home-v2-preview-modifiers-guest': [['preview-modifiers-down', 'end', 'preview-mod-']],
 };
 const END_PRESS_CAP = 12;
-// Presses after OPEN_PRESSES (a list inside a presenter-local tab, e.g. Avatar's Icon list).
-const LATE_SCROLL_PRESSES = { 'home-v2-avatar-icons': [['avatar-icons-down', 2]] };
 async function scrollPresses(page, label, presses = SCROLL_PRESSES, mode = '') {
   for (const [key, count, rowPrefix] of presses[label] ?? []) {
     const toEnd = count === 'end';
@@ -710,7 +706,7 @@ async function scrollPresses(page, label, presses = SCROLL_PRESSES, mode = '') {
   if (presses[label]) await page.waitForTimeout(100);
 }
 // Pre-capture presses through real native controls (state the shared screens keep local, e.g. the open song editor).
-const OPEN_PRESSES = { 'home-v2-preview-song-editor': ['preview-song-0'], 'home-v2-avatar-icons': ['avatar-tab-icon'],
+const OPEN_PRESSES = { 'home-v2-preview-song-editor': ['preview-song-0'],
   'home-v2-u13-dashboard-features-phone': ['u13-dash-tab-perms'], 'home-v2-u13-dashboard-data-phone': ['u13-dash-tab-data'] };
 async function openPresses(page, label) {
   if (label === 'home-v2-preview-song-editor' || label === 'home-v2-narrow-preview-workout') {
@@ -891,7 +887,6 @@ async function show(page, [label, screen, params, patch, js]) {
   }
   await scrollPresses(page, label, SCROLL_PRESSES, await page.evaluate(() => window.__ml.menu.xr.active) ? 'VR' : 'flat');
   await openPresses(page, label);
-  await scrollPresses(page, label, LATE_SCROLL_PRESSES);
   if (label === 'music-add-form') {
     const r = await page.evaluate(() => {
       const it = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'music-add-open');
@@ -1283,16 +1278,12 @@ for (const xr of (flatOnly ? [false] : [false, true])) {
       }, [want, s[0].endsWith('-phone')]);
       if (!valid) throw new Error(`Under-13 capture contract mismatch: ${s[0]} ${mode}`);
     }
-    if (s[0].startsWith('home-v2-avatar')) {
-      const icons = s[0] === 'home-v2-avatar-icons';
-      const valid = await page.evaluate(icons => {
-        const ml = window.__ml, live = [...ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
-        const has = key => live.some(i => i.key === key);
-        // The Avatar/Icon tab is presenter-local: the Icon tab shows its section headers, the Avatar tab its models.
-        return ml.homeV2State.panel === 'settings'
-          && (ml.isNarrow() || ['avatar-edit', 'avatar-ghost', 'avatar-profile', 'avatar-fig-head'].every(has))
-          && (icons ? ['avatar-sec-paid', 'avatar-sec-achievements'].every(has) : ['avatar-model-male', 'avatar-colour-0-0'].every(has));
-      }, icons);
+    if (s[0] === 'home-v2-avatar') {
+      const valid = await page.evaluate(() => {
+        const ml = window.__ml, body = [...ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden
+          && i.root.enabled && !i.key?.startsWith('v2-'));
+        return ml.homeV2State.panel === 'settings' && body.length === 1 && body[0].key === 'avatar-panel';
+      });
       if (!valid) throw new Error(`Avatar capture contract mismatch: ${s[0]} ${mode}`);
     }
     if (s[0] === 'home-v2-frame-prompt') {
