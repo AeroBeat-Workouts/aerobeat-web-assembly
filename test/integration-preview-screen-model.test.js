@@ -5,6 +5,25 @@ import assert from 'node:assert/strict';
 import { previewScreenModel } from '../src/integration/preview-screen-model.js';
 
 import { previewQueue, shufflePreview } from '../src/integration/preview-order.js';
+import { videoPreference } from '../src/integration/video-preference.js';
+
+test('Video defaults on, is free and persists separately for each athlete and guest', () => {
+  const data = new Map();
+  const storage = { getItem: k => data.get(k), setItem: (k, v) => data.set(k, v), removeItem: k => data.delete(k) };
+  const prefs = videoPreference(storage);
+  const row = video => previewScreenModel({ playlist: { maps: [] }, imageFor: () => null, modifiers: {}, paid: false, video }).modifiers.find(m => m.id === 'video');
+  assert.deepEqual(row(undefined), { id: 'video', kind: 'video', label: 'Video', selected: true, locked: false, disabled: false });
+  prefs.set('a', false);
+  const reload = videoPreference(storage);
+  assert.equal(row(reload.enabled('a')).selected, false);
+  assert.equal(reload.enabled('b'), true);
+  assert.equal(reload.enabled(), true);
+  reload.clear('a');
+  assert.equal(reload.enabled('a'), true);
+  const session = videoPreference(null);
+  session.set(undefined, false);
+  assert.equal(session.enabled(), false);
+});
 
 test('Shuffle changes Preview and Workout together without moving edits or mutating the catalog', () => {
   const maps = Object.freeze(['a', 'b', 'c', 'd'].map(id => ({ id, removed: id === 'c' })));

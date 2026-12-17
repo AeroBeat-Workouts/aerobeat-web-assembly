@@ -55,6 +55,7 @@ import { renderHomeV2 } from "./home-v2.js";
 import { renderPreviewV2 } from "./preview-v2.js";
 import { renderSearchV2 } from "./search-v2.js";
 import { playlistSearchResults } from "./search-playlists.js";
+import { videoPreference } from "./video-preference.js";
 import { renderLibraryV2 } from "./library-v2.js";
 import { createSearchController } from "./search-controller.js";
 import { createTextEntry, setTheme, themeList } from "@aerobeat/web-ui/menu-kit";
@@ -110,6 +111,8 @@ let content = placeholderContent();
 let contentError = "";
 // Sign-in: finishes a hosted-page redirect, then loads the athlete (tier). Never blocks the menu.
 const auth = createAuth();
+const videos = videoPreference(pickerStorage());
+const videoEnabled = () => videos.enabled(auth.athlete?.athleteId);
 /** POST /v1/picks for a playlist song (bounded: a slow pick must not hold the song). */
 const pick = (/** @type {{provider: string, mapId: string}} */ song, /** @type {"daily" | "playlist"} */ via, /** @type {AbortSignal | undefined} */ signal) => Promise.race([auth.api.request("/v1/picks", { method: "POST", body: { ...song, via }, signal }), new Promise((resolve) => setTimeout(resolve, 10000))]);
 const apiContent = createApiContent({ game, say, getToken: auth.getToken, signedIn: () => auth.signedIn, tokenReady: auth.tokenReady, pick });
@@ -411,7 +414,7 @@ function flatGameView(snapshot) {
     (!run.xr || game.hostedAdvance === true) && !run.preparation && !run.exiting;
   return { xr: Boolean(run.xr), playlist: { id: run.playlist.id, name: run.playlist.name,
       songs: run.queue.map((map) => ({ id: map.id ?? map.mapId ?? map.collectionId,
-        title: map.songName, artist: map.artist, durationSec: map.seconds, coverImage: imageFor(map.cover), video: map.video })) },
+        title: map.songName, artist: map.artist, durationSec: map.seconds, coverImage: imageFor(map.cover), video: run.video === false ? null : map.video })) },
     playing: session?.state === "playing",
     currentIndex: run.position, nextSongIndex: run.position,
     completedIndices: run.songs.flatMap((song, i) => song.end === "completed" ? [song.index ?? i] : []),
@@ -1113,7 +1116,7 @@ function primaryView() {
   if (vertical.route === "preview") {
     const choices = previewChoices(), modifiers = previewModifiers();
     const needsVr = choices.lane !== "off" && !menu.xr.active;
-    const view = { ...shared, ...choices, modifiers, difficulty: vertical.difficulty, xr: Boolean(menu.xr.active),
+    const view = { ...shared, ...choices, modifiers, video: videoEnabled(), difficulty: vertical.difficulty, xr: Boolean(menu.xr.active),
       handle: auth.athlete?.friends?.handle, tierLabel: tierLabel(state.athleteTier),
       obstaclesOff: modifiers.noObstacles ?? !getGameSetupSnapshot().obstaclesEnabled,
       playlist: playlistView(vertical.playlist), page: vertical.page, playDisabled: needsVr || modifiers.locked,
@@ -1251,7 +1254,13 @@ function selectPreviewKnees(on) {
   vertical.previewKnees = on === true; refreshRound5();
 }
 function selectPreviewModifier(key, value) {
-  if (vertical.busy || state.mode !== "menu" || game.getWorkoutModifiersSnapshot().locked || !["noObstacles", "noBombs", "oneHanded", "seated", "mirror", "speed", "ghostNotes"].includes(key)) return;
+  if (vertical.busy || state.mode !== "menu" || game.getWorkoutModifiersSnapshot().locked) return;
+  if (key === "video") {
+    videos.set(auth.athlete?.athleteId, value);
+    refreshRound5();
+    return;
+  }
+  if (!["noObstacles", "noBombs", "oneHanded", "seated", "mirror", "speed", "ghostNotes"].includes(key)) return;
   if (key !== "oneHanded" && key !== "seated" && !requirePaidWorkout()) return;
   const { locked, ...current } = previewModifiers();
   vertical.previewModifiers = { ...current, [key]: value };
@@ -1844,7 +1853,7 @@ async function startRun(purpose, playlist, map, xr, queue = [map]) {
       matchingPreviewPreparation(preview, playlist, map, workoutPreparationSnapshot(playlist));
     if (!reusable) nextSong.clear();
     vertical.previewPreparation = null;
-    state.run = Object.assign(reusable ? preview : {}, { purpose, calorieOwner: dataAccountId(), map, playlist, xr,
+    state.run = Object.assign(reusable ? preview : {}, { purpose, video: videoEnabled(), calorieOwner: dataAccountId(), map, playlist, xr,
       recipe: reusable && JSON.stringify(preview.recipe) === JSON.stringify(recipe) ? preview.recipe : recipe, settings: reusable ? preview.settings : settings,
       queue: songs, position: Math.max(0, songs.indexOf(map)), songs: [] });
     if (purpose === "play" && songs.length === playlist.maps.length) apiContent.playlistStarted(playlist);
@@ -1991,7 +2000,7 @@ async function playDownloaded(data, xr, purpose = "play") {
     state.lastResult = null;
     nextSong.clear();
     const map = { id: "", name: data.title, songName: data.title, artist: "", mapper: "", cover: null, library: data };
-    state.run = { purpose, calorieOwner: dataAccountId(), map, playlist: { id: "library", name: "Library", owner: "", source: "library", cover: null, maps: [map] }, xr, recipe, settings, queue: [map], position: 0, songs: [] };
+    state.run = { purpose, video: videoEnabled(), calorieOwner: dataAccountId(), map, playlist: { id: "library", name: "Library", owner: "", source: "library", cover: null, maps: [map] }, xr, recipe, settings, queue: [map], position: 0, songs: [] };
     await playSong(state.run);
   } finally { starting = false; }
 }
@@ -2408,6 +2417,7 @@ async function deleteAccountData() {
     try { globalThis.sessionStorage?.setItem(ACCOUNT_DELETION_NOTICE_KEY, pending ? "pending" : "deleted"); } catch { /* best effort notice across hosted logout */ }
     calibrationUi.explicitSignIn = false; // Browser-local body metrics are not account data.
     clearCalories(pickerStorage(), id);
+    videos.clear(id);
     vertical.account = null; vertical.deletionAthleteId = null;
     say(pending ? "Account deletion accepted; final identity closure is pending. Signing out…" : "Account deleted. Signing out…", 15000);
     await auth.signOut().catch(() => say("Account deletion was accepted. Browser sign-out could not finish; reload to continue as a guest.", 15000));
