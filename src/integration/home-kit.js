@@ -14,7 +14,7 @@ export function attachSharedMenuFraming(menu, host, isMenuVisible, refresh) {
   const offMenu = attachMenuFraming(menu, {
     get current() { return host.active ? host.route : null; },
     refresh,
-  }, { isMenuVisible, framedScreens: new Set(['home', 'preview', 'search', 'library', 'archive', 'for-you', 'settings', 'friends', 'account', 'options', 'privacy', 'themes', ...ONBOARDING_V2_ROUTES]) });
+  }, { isMenuVisible, framedScreens: new Set(['home', 'preview', 'search', 'library', 'archive', 'for-you', 'settings', 'settings-more', 'info', 'friends', 'account', 'options', 'privacy', 'themes', ...ONBOARDING_V2_ROUTES]) });
   const ctx = menu.context, camera = ctx.camera, pc = ctx.pc;
   let inverse, local;
   let placed = new Set();

@@ -242,7 +242,7 @@ test('Confirm projects both shoulder positions before clipping camera bounds', (
   assert.deepEqual(options.center, { x: 100, y: 450, depth: 1 });
   off();
 });
-test('Library routes reframe and rebuild when resized to portrait', t => {
+test('Library and nested Settings routes reframe and rebuild when resized to portrait', t => {
   const f = fixture(t, { narrow: true }), previous = globalThis.window;
   let resize, refreshed;
   globalThis.window = {
@@ -254,7 +254,7 @@ test('Library routes reframe and rebuild when resized to portrait', t => {
   const host = { active: true, route: 'library' };
   const off = attachSharedMenuFraming(f.menu, host, () => true, () => { refreshed = host.route; });
   t.after(() => { off(); globalThis.window = previous; });
-  for (const route of ['library', 'archive', 'for-you']) {
+  for (const route of ['library', 'archive', 'for-you', 'settings-more', 'info']) {
     host.route = route;
     camera.fov = 45;
     resize();
