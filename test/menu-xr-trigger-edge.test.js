@@ -212,10 +212,12 @@ function fixture(t, withDraw = false, equipmentRayOrigin = undefined) {
   const option = host.match(/^\s*showXrBeam: (.*),$/m);
   assert.ok(option);
   const showXrBeam = new Function('state', 'flatUi', `return ${option[1]};`)(state, flatUi);
-  const drawStart = runtime.indexOf('    drawRay(origin, point, color) {');
+  const drawStart = runtime.indexOf('    drawRay(origin,');
+  assert.ok(drawStart >= 0);
   const drawEnd = runtime.indexOf('    prepare:', drawStart);
   const drawRay = new Function('screen', 'showXrBeam', 'createXrBeam', 'pc', 'app', `
-    const selectorsVisible = true, beams = [], ctx = {}; let beamCount = 0;
+    const selectorsVisible = true, beams = [], ctx = {}, theme = { id: 'new-years' }; let beamCount = 0;
+    ${runtime.slice(runtime.indexOf('  const goldRay ='), runtime.indexOf('  xr = createXr('))}
     return ({${runtime.slice(drawStart, drawEnd)}}).drawRay;`)(screen, showXrBeam,
     () => ({ show: (_, start, end) => lines.push([start.x, end.x]) }), pc, app);
   const rayToDesign = o => {
