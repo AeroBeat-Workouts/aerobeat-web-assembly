@@ -12,6 +12,7 @@ export function renderThemesV2(kit, initial, actions) {
     if (!rows.some(r => r.id === selected)) selected = undefined;
     const chosen = rows.find(r => r.id === selected), busy = Boolean(v.saving || v.loading);
     return { themes: rows.map(r => ({ id: r.id, label: r.label, description: r.description ?? undefined,
+      focusY: r.focusY, fallbackColors: r.fallbackColors,
       decodedCover: r.previewImage ? actions.imageFor?.(r.previewImage, () => shell?.update()) ?? null : null,
       selected: r.id === selected, current: r.id === v.currentId, disabled: Boolean(r.disabled) })),
       disabled: busy, switchLocked: v.switchLocked === true,

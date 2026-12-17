@@ -72,6 +72,23 @@ test('public privacy renders unknown/restricted ON honestly and respects save/er
   const missing = fixture(renderPrivacyV2, {}, { callbacks: { select: undefined } }); assert.equal(missing.find('privacy-capture').disabled, true); missing.cleanup();
 });
 
+test('Theme row crop follows the shared art focus instead of always centering', () => {
+  const cover = { width: 1000, height: 600 };
+  const offsets = [0.25, 0.78].map(focusY => {
+    const rows = [{ id: 'frutiger-aqua', label: 'Aqua', previewImage: 'sea', focusY }];
+    const f = fixture(renderThemesV2, { rows }, { callbacks: { imageFor: () => cover } });
+    const row = f.find('theme-row-frutiger-aqua');
+    let offset;
+    const g = new Proxy({ drawImage(img, x, y) { if (img === cover) offset = y; },
+      measureText: () => ({ width: 40 }) }, { get: (o, k) => o[k] ?? (() => {}) });
+    row.draw(g, row.w, row.h, row);
+    f.cleanup();
+    assert.ok(Number.isFinite(offset));
+    return offset;
+  });
+  assert.ok(offsets[1] < offsets[0], `lower focus should lift the cover: ${offsets}`);
+});
+
 test('public Theme literal error/message paging preserves retry, busy and unrelated premium gates', t => {
   let now = 0; t.mock.method(performance, 'now', () => now);
   for (const options of [{}, { narrow: true }, { narrow: true, xr: true }]) {
