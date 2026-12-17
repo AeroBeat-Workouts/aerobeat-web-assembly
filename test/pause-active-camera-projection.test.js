@@ -86,7 +86,8 @@ test('XR Pause and Resume targets stay with the score after a 180 degree turn', 
     assert.ok(position(part).z > 0 && part.root.forward.z > 0, `${part.name} follows turned lane`);
     close(part.target.entity.getPosition().distance(position(part)), 0, 'hit centered on control');
   };
-  checkTarget(pause);
+  assert.ok(pause.root.forward.z > 0, 'stick indicator follows turned lane');
+  assert.ok(!pause.target, 'VR gameplay does not register a pause ray target');
   playing.remove();
   phase.phase = 'paused';
   const paused = renderPausedV2(kit, view, { resume() {} });

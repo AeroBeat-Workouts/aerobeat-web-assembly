@@ -37,6 +37,16 @@ function text(f,name){const result=[],noop=()=>{},g=new Proxy({measureText:s=>({
   try{for(const p of name?[f.find(name)]:f.items)p?.draw?.(g,p.w,p.h??p.w,p);}finally{globalThis.Path2D=old;}return result.join('\n');}
 function disabled(f,name,value){const p=f.find(name);assert.ok(p,name);assert.equal(Boolean(p.disabled),value,name);if(p.target)assert.equal(Boolean(p.target.disabled),value,`${name} target`);}
 
+for(const route of ['setup-vr','setup-webcam'])test(`${route} automatic ceremony omits navigation only during measurement`,t=>{
+  const f=fixture(route,{autoReturn:true});t.after(()=>f.cleanup());
+  assert.ok(f.find('back'));
+  const measuring={...f.view,xrActive:true,step:'framing'};
+  f.screen.update(measuring);
+  for(const name of ['back','camera-continue','enter-vr','calibration-redo'])assert.equal(f.find(name),undefined,name);
+  assert.ok(f.screen.parts.length);
+  f.screen.update({...measuring,autoReturn:false});
+  assert.ok(f.find('back'));assert.ok(f.find(route==='setup-vr'?'enter-vr':'camera-continue'));
+});
 test('Mouse is the third input and its shared notice offers host Back and Next only',()=>{
   const setup=fixture('setup');
   try {

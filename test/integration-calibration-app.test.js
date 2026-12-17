@@ -74,7 +74,7 @@ function host(rows = new Map()) {
     checkRightsSetup: async () => {}, showAgePlace: async () => {}, showHandlePlace: async () => {},
   });
   const names = ['nativeCalibrationIsCurrent', 'hasSavedSetupCalibration', 'calibrationDisplayFrame', 'onboardingView', 'webcamView',
-    'calibrationSource', 'calibrationConfigurationKey', 'beginCameraTracking', 'continueCameraSetup', 'beginCalibrationSetup',
+    'calibrationSource', 'calibrationPrompt', 'calibrationConfigurationKey', 'beginCameraTracking', 'continueCameraSetup', 'beginCalibrationSetup',
     'persistCurrentBodyCalibration', 'pollCalibrationSetup', 'chooseCalibrationInput', 'enterCalibrationVr', 'releaseCalibrationVrEntry',
     'finishCalibrationSetup', 'requestRecalibration', 'cancelCalibrationSetup', 'closeCalibrationForPlay', 'applyAthlete'];
   vm.runInContext(names.map(hook).join('\n'), context);
@@ -152,6 +152,23 @@ for (const mode of ['webcam', 'vr']) test(`genuine completed/saved ${mode} remai
   if (mode === 'webcam') assert.equal(h.run('webcamView().continueEnabled'), true);
   h.run('finishCalibrationSetup()'); await flush(); assert.equal(h.vertical.route, 'home');
   assert.equal(h.game.snapshot.tracking, false, 'Continue must not manufacture readiness');
+});
+for (const mode of ['webcam', 'vr']) test(`${mode} returns directly only from preshell and Home after saving`, async () => {
+  for (const origin of ['setup', 'home', 'library']) {
+    const h = host(); h.vertical.route = origin;
+    if (origin === 'setup') h.run(`chooseCalibrationInput('${mode}')`);
+    else {
+      await save(h); h.profile.setInputMode(mode); h.menu.xr.active = mode === 'vr';
+      h.run('requestRecalibration()');
+    }
+    await flush();
+    assert.equal(h.ui.autoReturn, origin !== 'library');
+    assert.equal(h.routes.includes('home'), false);
+    await measure(h, mode);
+    assert.equal(h.ui.complete, true);
+    assert.deepEqual(h.routes.filter(route => route === 'home'), origin === 'library' ? [] : ['home']);
+    assert.equal(h.ui.autoReturn, false);
+  }
 });
 test('a pending unsaved native candidate never grants completion', async () => {
   const h = host(); h.run('chooseCalibrationInput("webcam")'); await flush();
@@ -359,6 +376,8 @@ for (const mode of ['webcam', 'vr']) test(`paused ${mode} saves first completed 
   const saves = [], saveMeasured = h.profile.saveMeasured;
   h.profile.saveMeasured = (...args) => { saves.push(args[0]); return saveMeasured(...args); };
   h.run('pollPausedCalibration()'); await flush();
+  assert.deepEqual(p.returned, ['paused'], 'returns on save without another frame');
+  assert.equal(h.context.state.run, p.run); assert.equal(p.flatUi.session.session.state, 'paused_manual');
   assert.equal(saves.length, 1); assert.deepEqual(h.profile.metrics().profiles[modeKey], candidate);
   assert.equal(h.capture.at(-1), false); assert.equal(h.game.snapshot.calibrationId, null); assert.equal(h.game.snapshot.tracking, false);
   h.game.snapshot = { ...h.game.snapshot, calibrationId: 'transient-reanchor' };

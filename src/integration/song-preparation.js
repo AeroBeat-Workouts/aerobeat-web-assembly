@@ -33,6 +33,15 @@ export function createSongPreparation({ timeoutMs = SONG_PREPARATION_TIMEOUT_MS,
   /** @type {ReturnType<typeof setTimeout> | undefined} */
   let timer;
   const importSteps = new Set();
+  // Ordered checkpoints, not an estimate of remaining time. Cached songs skip
+  // stages; repeated polls and secondary downloads must not rewind the bar.
+  // Reserve the final step for native readiness, when Between is removed.
+  const stages = [
+    ['request', 'job', 'metadata'], ['package'], ['download'], ['convert'], ['import', 'complete'],
+    ['Applying prepared chart'], ['Starting workout'], ['host-attach'], ['selection-settling'],
+    ['Preparing next song'], ['session-start'], ['body-readiness'],
+  ];
+  let loadingProgress = 0, loadingProgressLimit = 0;
   let pausedBudget = 0;
   const remainingMs = () => progress.phase === 'body-readiness' ? pausedBudget : deadline - performance.now();
   const arm = (budget = timeoutMs) => {
@@ -65,10 +74,20 @@ export function createSongPreparation({ timeoutMs = SONG_PREPARATION_TIMEOUT_MS,
     if (next.job) progress.job = Object.freeze({ ...next.job });
     if (Number.isFinite(next.loadedBytes) && next.loadedBytes >= 0) progress.loadedBytes = next.loadedBytes;
     if (Number.isFinite(next.totalBytes) && next.totalBytes >= 0) progress.totalBytes = next.totalBytes;
+    const stage = stages.findIndex(names => names.includes(next.phase ?? progress.phase)) + 1;
+    const { loadedBytes, totalBytes } = progress;
+    const fraction = progress.phase === 'download' && totalBytes != null && totalBytes > 0 && loadedBytes != null && loadedBytes <= totalBytes
+      ? loadedBytes / totalBytes : 0;
+    // One payload finishing need not finish all downloads. Reserve the other
+    // half of this interval until the producer actually moves on.
+    loadingProgress = Math.max(loadingProgress, (stage + fraction / 2) / (stages.length + 1));
+    loadingProgressLimit = Math.max(loadingProgressLimit, (stage + 1) / (stages.length + 1));
     onProgress({ ...progress });
   };
   return {
     signal: controller.signal,
+    get loadingProgress() { return loadingProgress; },
+    get loadingProgressLimit() { return loadingProgressLimit; },
     cancel(reason = new DOMException('Song preparation cancelled', 'AbortError')) { controller.abort(reason); },
     /** The deadline ends only when all preparation and native startup have settled. */
     async run(task) {

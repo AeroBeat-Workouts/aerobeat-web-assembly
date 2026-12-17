@@ -34,7 +34,7 @@ export function renderOnboardingV2(kit,route,initial,actions) {
     if(kind==='vr')return {...base,view:'vr',title:'VR setup',subtitle:view.error||view.status||'Put on your headset and press Enter VR.',
       entry:{label:'Enter VR',detail:'Start your headset session',available:true,disabled:busy()}};
     if(route==='setup-vr'&&kind==='calibration')return {...base,busy:false,view:'calibration',title:'VR setup',
-      subtitle:'Hold a T-pose with both controllers. Hold trigger or grip on each controller for one second. Release and hold again to remeasure.',
+      subtitle:view.autoReturn?null:'Hold a T-pose with both controllers. Hold trigger or grip on each controller for one second. Release and hold again to remeasure.',
       status:view.error||view.status||null,notice:null,progress:view.progress??null,
       locked:view.continueEnabled===true&&view.progress===1,noticeAction:null};
     if(kind==='tracking'||kind==='calibration')return {...base,view:kind,title:route==='setup-vr'?'VR setup':'Webcam setup',subtitle:null,
@@ -89,9 +89,10 @@ export function renderOnboardingV2(kit,route,initial,actions) {
     const message=route==='handle'?view.error:view.toast;
     if(message)shell?.toast(message);
   }
+  const ceremony=()=>mode()==='calibration'&&view.autoReturn===true&&!view.error;
   function buildChrome(){
     chrome.forEach(p=>kit.remove(p));chrome=[];controls=[];
-    if(route==='setup')return;
+    if(route==='setup'||ceremony())return;
     const step=account&&!view.editing&&(view.accountCreation===true||immersiveSignup())?route:null;
     shell=buildOnboarding(ctx,{step,steps:STEPS,nextLabel:null});
     kit.remove(shell.back);chrome.push(...shell.parts.filter(p=>p!==shell.back));
@@ -111,7 +112,7 @@ export function renderOnboardingV2(kit,route,initial,actions) {
     else if(route==='rights')button('rights-continue',view.saving?'Saving…':'Continue',()=>invoke(actions.save),()=>view.checked===true&&!busy());
     controls.forEach(([p,allowed])=>setOnboardingEnabled(kit,p,allowed()));
   }
-  function signature(){const g=onboardingGeometry(kit.menu);return JSON.stringify([mode(),g.w,g.navY,view.returning,view.step,view.accountCreation,view.editing,view.confirming,view.under13Notice,view.saving]);}
+  function signature(){const g=onboardingGeometry(kit.menu);return JSON.stringify([mode(),ceremony(),g.w,g.navY,view.returning,view.step,view.accountCreation,view.editing,view.confirming,view.under13Notice,view.saving]);}
   function install(){
     body?.remove();
     // Use the tracker's native VR column for the body and nav without mutating the shared kit.

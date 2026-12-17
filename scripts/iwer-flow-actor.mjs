@@ -39,9 +39,9 @@ export function installIwerFlowActor({ intent = 'good' } = {}) {
       const seen = observed.get(key);
       row.lastSongMs = now;
       if (!row.variants.includes(config.selectedVariant.variantId)) row.variants.push(config.selectedVariant.variantId);
-      // Resolved runtime placement/hand/direction are authoritative, NOT authoredBeat
-      // (which can still describe the pre-accessibility/mirror source chart).
-      const all = config.resolvedEvents;
+      // Content v3 wraps the selected variant's beat with its resolved ID and time.
+      // Keep any explicit runtime overrides (e.g. mirrored placement) authoritative.
+      const all = config.resolvedEvents.map(e => ({ ...e.authoredBeat, ...e }));
       const unsupported = {};
       for (const e of all) {
         const reason = e.type !== 'note' ? e.type : !['left', 'right'].includes(e.hand) || !Number.isInteger(e.placement) || e.placement < 0 || e.placement > 11 ? 'malformed-note' : null;

@@ -131,7 +131,7 @@ function fixture(render, patch = {}, callbacks = {}, { eager = false, camera = f
   Object.assign(actions, callbacks);
   const view = freeze({ ...base(), ...patch }), screen = render(kit, view, actions);
   const find = name => [...items].find(p => p.name === name);
-  const tick = () => { now += 16; for (const { fn } of [...listeners]) fn(); };
+  const tick = (ms = 16) => { now += ms; for (const { fn } of [...listeners]) fn(); };
   // Traverse the actual public scroll controls; never force a clipped target enabled.
   function expose(name) {
     for (let n = 0; n < 20; n++) {
@@ -180,6 +180,27 @@ test('adapters consume actual public screens, not a parallel renderer or private
   assert.doesNotMatch(source, /function\s+(?:progressBar|screen)\s*\(/, 'no old body implementation');
 });
 
+for (const xr of [false, true]) test(`${xr ? 'XR' : 'flat'} Resume replaces Pause with one non-interactive filling circle`, () => {
+  const f = fixture(renderPausedV2, { xr }), old = f.find('pause-resume');
+  try {
+    const update = (label, progress) => f.screen.update({ ...base(), xr, busy: true, resumeCountdown: { label, progress } });
+    update(null, 0);
+    const circle = f.find('resume-countdown');
+    assert.deepEqual([...f.items], [circle]); assert.equal(circle.target, undefined);
+    assert.deepEqual(f.draw().painted, []);
+    old.onSelect(old, 'stale'); assert.deepEqual(f.calls, []);
+    for (const [label, progress] of [['3', .15], ['2', .5], ['1', .95]]) {
+      update(label, progress);
+      assert.equal(f.find('resume-countdown'), circle);
+      const { painted, arcs } = f.draw();
+      assert.deepEqual(painted, [label]);
+      assert.ok(arcs.some(([, , , start, end]) => Math.abs(end - start - 2 * Math.PI * progress) < 1e-6));
+    }
+    f.screen.update({ ...base(), xr });
+    assert.ok(f.find('pause-resume')); assert.equal(f.find('resume-countdown'), undefined);
+  } finally { f.cleanup(); }
+});
+
 test('Pause uses public split header/song/audio parts and real host copy/artwork', () => {
   for (const xr of [false, true]) {
     const f = fixture(renderPausedV2, { xr });
@@ -218,11 +239,11 @@ test('Pause requires strict host capabilities, clear busy/unavailable and actual
   }
 });
 
-test('Music/SFX public arrows request host step2 clamped0..10 without local value mutation', () => {
+test('Music/SFX public arrows request one host step within 0..10 without local value mutation', () => {
   const f = fixture(renderPausedV2, { volume: { music: 1, sfx: 9 } });
   try {
-    f.press(audio[0]); f.press(audio[3]); f.press(audio[1]);
-    assert.deepEqual(f.calls, [['volume', 'music', 0], ['volume', 'sfx', 10], ['volume', 'music', 3]]);
+    f.press(audio[0]); f.press(audio[3]); f.press(audio[1]); f.press(audio[2]);
+    assert.deepEqual(f.calls, [['volume', 'music', 0], ['volume', 'sfx', 10], ['volume', 'music', 2], ['volume', 'sfx', 8]]);
     assert.ok(f.draw('pause-audio-0-value').painted.includes('1')); assert.ok(f.draw('pause-audio-1-value').painted.includes('9'));
     f.calls.length = 0; f.screen.update({ ...f.view, volume: { music: 0, sfx: 10 } }); guarded(f, [audio[0], audio[3]]);
     f.screen.update({ ...f.view, volume: { music: undefined, sfx: NaN } }); guarded(f, audio);
@@ -281,10 +302,96 @@ test('Between explains XR tracking and gives T-pose and grip instructions only w
   } finally { f.cleanup(); }
 });
 
-test('Between progress uses only explicit finite0..100 percent, never bytes or timer as readiness', () => {
-  const f = fixture(renderBetweenV2, { preparing: true, loadingPhase: 'Downloading', loadedBytes: 0, totalBytes: 12345 });
+test('Between keeps moving below the next milestone during long imports and resets for retry', async () => {
+  const { createSongPreparation } = await import('../src/integration/song-preparation.js');
+  const f = fixture(renderBetweenV2, { preparing: true, loadingProgress: 0 });
+  const bar = () => {
+    const [track, fill] = f.draw('between-progress').fills;
+    return fill ? fill.shape[2] / track.shape[2] : 0;
+  };
+  const op = createSongPreparation({ onProgress: p => f.screen.update({ ...f.view, loadingPhase: p.phase,
+    loadingProgress: op.loadingProgress, loadingProgressLimit: op.loadingProgressLimit }) });
   try {
-    const p = f.draw('between-progress'); assert.ok(p.painted.includes('Downloading')); assert.ok(p.painted.some(s => /\b0\b/.test(s) && s.replaceAll(',', '').includes('12345')));
+    await op.run(({ onProgress }) => {
+      onProgress({ phase: 'request' });
+      const first = op.loadingProgress;
+      f.tick(); assert.ok(bar() > 0 && bar() < first);
+      for (const phase of ['package', 'download', 'convert', 'import']) {
+        const mid = bar(), limit = op.loadingProgressLimit;
+        onProgress({ phase });
+        assert.equal(op.loadingProgress, limit);
+        assert.equal(bar(), mid);
+        for (let frame = 0; frame < 11; frame++) f.tick(100);
+        assert.ok(bar() > limit && bar() < op.loadingProgressLimit, phase);
+        if (phase === 'download') {
+          onProgress({ loadedBytes: 50, totalBytes: 100 });
+          assert.ok(op.loadingProgress > limit);
+          onProgress({ loadedBytes: 100 });
+          f.tick(5000);
+          assert.ok(bar() > op.loadingProgress && bar() < op.loadingProgressLimit);
+        }
+      }
+      const observed = op.loadingProgress;
+      for (let second = 2; second <= 74; second += 2) {
+        const previous = bar();
+        onProgress({ phase: 'import' });
+        f.tick(2000);
+        assert.ok(bar() > previous && bar() < op.loadingProgressLimit, `${second}s`);
+        assert.equal(op.loadingProgress, observed);
+      }
+      assert.ok(!f.draw().painted.some(s => s.includes('%')));
+      assert.ok(f.find('between-next').disabled);
+      const previous = bar();
+      onProgress({ phase: 'Preparing next song' });
+      f.tick(123);
+      assert.ok(bar() > previous && bar() < op.loadingProgress);
+      assert.ok(bar() - previous <= 0.062, 'Batched stages must not leap across the bar in 123 ms');
+      const beforeStall = bar();
+      f.tick(530);
+      assert.ok(bar() > beforeStall && bar() - beforeStall <= .04001, 'Bound the first paint after a blocked frame');
+      f.kit.reducedMotion = true;
+      f.tick(5000); assert.ok(Math.abs(bar() - op.loadingProgress) < 1e-6);
+      const before = f.counts(); f.tick(5000); unchanged(f, before, () => true);
+      f.kit.reducedMotion = false;
+      onProgress({ phase: 'body-readiness' });
+      f.tick(5000); assert.ok(Math.abs(bar() - op.loadingProgress) < 1e-6 && bar() < 1);
+      assert.ok(f.find('between-next').disabled);
+      f.screen.update(f.view); f.tick(); assert.equal(bar(), 0);
+    });
+  } finally { f.cleanup(); }
+});
+
+test('Between translates XR package and other technical phases without exposing raw tags', () => {
+  const f = fixture(renderBetweenV2, { preparing: true, xr: true, loadingPhase: 'package' });
+  try {
+    const labels = () => f.draw('between-progress').painted;
+    assert.ok(labels().includes('Opening your song') && !labels().includes('package'));
+    for (const [expected, phases] of [
+      ['Getting your song ready', ['Preparing song', 'Preparing next song', 'unknown-internal-phase']],
+      ['Preparing your workout', ['Preparing song on server…', 'queued']],
+      ['Loading your song', ['Loading saved song', 'download', 'metadata', 'acquiring']],
+      ['Opening your song', ['import', 'inspecting']],
+      ['Creating your moves', ['convert', 'converting', 'validating', 'persisting']],
+      ['Setting your workout mode', ['Applying workout mode']],
+      ['Loading your moves', ['Applying prepared chart']],
+      ['Starting your workout', ['Starting workout', 'host-attach', 'xr-presentation', 'selection-settling',
+        'session-start', 'camera-acquisition', 'video-readiness', 'tracking-model']],
+    ]) {
+      for (const loadingPhase of phases) {
+        f.screen.update({ ...f.view, loadingPhase });
+        const text = labels();
+        assert.ok(text.includes(expected) && !text.includes(loadingPhase), loadingPhase);
+      }
+    }
+    f.screen.update({ ...f.view, xr: false, loadingPhase: 'body-readiness' });
+    assert.ok(labels().includes('Step into camera view'));
+  } finally { f.cleanup(); }
+});
+
+test('Between progress uses only explicit finite0..100 percent, never bytes or timer as readiness', () => {
+  const f = fixture(renderBetweenV2, { preparing: true, loadingPhase: 'download', loadedBytes: 0, totalBytes: 12345 });
+  try {
+    const p = f.draw('between-progress'); assert.ok(p.painted.includes('Loading your song')); assert.ok(p.painted.some(s => /\b0\b/.test(s) && s.replaceAll(',', '').includes('12345')));
     assert.ok(!p.painted.some(s => s.includes('%')));
     for (const progressPercent of [0, 25, 100]) { f.screen.update({ ...f.view, progressPercent }); assert.ok(f.draw('between-progress').painted.includes(`${progressPercent}%`)); }
     for (const progressPercent of [-1, 101, NaN, Infinity, undefined]) { f.screen.update({ ...f.view, progressPercent }); assert.ok(!f.draw('between-progress').painted.some(s => s.includes('%'))); }
@@ -490,11 +597,22 @@ test('webcam Playing uses public pause caption with actual hold percentage, keep
   const f = fixture(renderPlayingV2, { canPause: true, pauseHoldProgress: .5 });
   try {
     assert.ok(f.draw('hud-pause').painted.includes('Hold T-pose to pause · 50%'));
+    assert.equal(f.find('hud-pause').gestureHold, .5);
     f.press('hud-pause'); assert.deepEqual(f.calls, [['pause']]);
     f.screen.update({ ...f.view, pauseHoldProgress: undefined });
     assert.ok(f.draw('hud-pause').painted.includes('Hold T-pose to pause'));
     assert.ok(!f.draw('hud-pause').painted.some(s => s.includes('%')));
-    f.screen.update({ ...f.view, xr: true }); assert.ok(f.draw('hud-pause').painted.includes('Pause workout'));
+    const vr = fixture(renderPlayingV2, { xr: true, canPause: true, pauseHoldProgress: 0 });
+    try {
+      const hint = vr.find('hud-pause');
+      assert.equal(hint.target, undefined);
+      assert.ok(vr.draw('hud-pause').painted.includes('Click stick to pause'));
+      assert.equal(hint.gestureHold, 0);
+      vr.screen.update({ ...vr.view, pauseHoldProgress: .5 });
+      assert.equal(hint.gestureHold, .5);
+      vr.screen.update({ ...vr.view, pauseHoldProgress: 0 });
+      assert.equal(hint.gestureHold, 0);
+    } finally { vr.cleanup(); }
   } finally { f.cleanup(); }
 });
 

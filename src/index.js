@@ -82,6 +82,7 @@ import { squareRadialSaberTarget } from "./saber-zone-direction.js";
 import { createFrameSplineEquipmentProjector, reprojectSplineEquipmentPose } from "./spline-equipment-projection.js";
 import { createTestWebcamSampler, normalizeTestWebcamFps } from "./test-webcam-sampler.js";
 import { createWebcamPauseHold } from "./webcam-pause-hold.js";
+import { createStickPauseHold } from "./stick-pause-hold.js";
 import { canonicalEquipmentConfigIdentityInput, canonicalEquipmentConfigJson, serializeEquipmentConfigYaml, validateEquipmentConfig } from "./equipment-config.js";
 import { equipmentConfigDefaults } from "./equipment-config-defaults.js";
 import { testEquipmentInput, testEquipmentMouseHands, visualTestProductionInput } from "./test-equipment-authoring.js";
@@ -3621,7 +3622,15 @@ export class AeroGame extends HTMLElement {
           this.midGameRecalibrationDisabled = midGameActive;
           if (typeof graph.input.setMidGameRecalibrationEnabled === "function") graph.input.setMidGameRecalibrationEnabled(!midGameActive);
         }
-        this.updateWebcamPauseHold(graph, frameNow);
+        if (xrPlay) {
+          const xr = this.hostedVr?.app?.xr;
+          this.stickPauseHold ??= createStickPauseHold();
+          const enabled = xr?.active && beforeAdvance.purpose === "play" && beforeAdvance.state === "playing" &&
+            !this.hostedPlayEnding && !this.menuOpen && !document.hidden && xr.session?.visibilityState === "visible";
+          if (this.stickPauseHold.advance(xr?.session?.inputSources, enabled, frameNow)) {
+            void this.pause().catch(error => this.handleError(error));
+          }
+        } else this.updateWebcamPauseHold(graph, frameNow);
         const audioStatus = graph.audio.getStatus();
         // A native lead handoff freezes the real clock while metadata/seek/play
         // settle. Keep the existing advance barrier without inventing playing
@@ -4205,7 +4214,7 @@ export class AeroGame extends HTMLElement {
       combo: typeof partition?.combo === "number" && Number.isFinite(partition.combo) ? partition.combo : null,
       multiplier: typeof partition?.combo === "number" && Number.isFinite(partition.combo) ? comboMultiplierLabel(partition.combo) : null,
       sign, level: Number.isFinite(servedLevel) ? servedLevel - 1 : null,
-      pauseHoldProgress: this.sessionInputKind === "camera" && session.state === "playing" ? this.webcamPauseHold?.progress ?? 0 : 0,
+      pauseHoldProgress: session.state === "playing" ? (this.sessionInputKind === "xr" ? this.stickPauseHold : this.webcamPauseHold)?.progress ?? 0 : 0,
       positionSec: hasTime ? nowMs / 1000 : null,
       beatPhase: hasTime && session.state === "playing" ? guidanceBeatPhase(this.renderEventIndex, nowMs) : null,
       durationSec: typeof duration === "number" && Number.isFinite(duration) && duration >= 0 ? duration : null,
