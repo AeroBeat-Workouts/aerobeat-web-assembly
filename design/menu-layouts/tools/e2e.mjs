@@ -2760,7 +2760,7 @@ async function checkpoint(target = page) {
   }
 }
 async function change(name) { await click(name); await checkpoint(); }
-async function pickDifficulty(provider, level, song = false) {
+async function pickDifficulty(provider, level, song = false, capture = null) {
   const row = song ? 'preview-song-difficulty' : 'preview-difficulty';
   await change(row);
   ok(!await part('beatsaver-0') && !await part('beatsaver-1')
@@ -2769,6 +2769,12 @@ async function pickDifficulty(provider, level, song = false) {
   for (const n of [2, 3, 4, 5]) {
     const coming = await part(`beatsaver-${n}`);
     ok(coming && !coming.interactive, `BeatSaver ${n} is disabled under Coming header`);
+  }
+  if (capture) {
+    mkdirSync(shotsOut, { recursive: true });
+    await page.screenshot({ path: join(shotsOut, `${capture}.png`) });
+    console.log('PREVIEW35_PICKER_CAPTURE', JSON.stringify({ capture, row,
+      aerobeat: await part('provider-aerobeat'), beatsaver: await part('provider-beatsaver') }));
   }
   const before = await page.evaluate(() => JSON.stringify({ prefs: window.__ml.state.prefs, overrides: window.__ml.state.songOverrides }));
   const blockedPoint = await page.evaluate(() => {
@@ -4415,6 +4421,11 @@ async function checkPreviewContent35() {
       description: s.description, audioPreview: s.audioPreview, source: { kind: s.source.kind, label: s.source.label, mapper: s.source.mapper } })) }; });
   const subject = await model(), first = subject.songs[0], songKey = `preview-song-${first.id}`;
   await save();
+  mkdirSync(shotsOut, { recursive: true });
+  console.log('PREVIEW35_CAPTURE_CONTEXT', JSON.stringify(await page.evaluate(() => ({
+    url: location.href, viewport: [innerWidth, innerHeight], dpr: devicePixelRatio, metrics: window.__ml.kit.metrics }))));
+  await page.screenshot({ path: join(shotsOut, 'preview35-desktop-settings-top.png') });
+  console.log('PREVIEW35_SETTINGS_CAPTURE', JSON.stringify(await part('preview-difficulty')));
   const completionScoreboard = async (id, completed) => {
     await revealPreview('preview-bookmark'); await settle(); // Its native header stop also reveals the cover.
     const paint = await page.evaluate(() => {
@@ -4635,8 +4646,11 @@ async function checkPreviewContent35() {
   const played = await model(), sample = played.songs[0], sampleKey = `preview-song-${sample.id}`;
   await checkPlaylistCopy((await part('preview-playlist-description'))?.text ?? [], played.description);
   await change(sampleKey); await center('preview-song-editor'); await checkSongCopy(sample);
+  await page.screenshot({ path: join(shotsOut, 'preview35-desktop-song-editor.png') });
+  await pickDifficulty('aerobeat', 3, true, 'preview35-desktop-song-picker');
+  await change('preview-song-reset');
   await change('preview-song-close'); await retained('completed sample Close returns Settings');
-  await pickDifficulty('aerobeat', 2);
+  await pickDifficulty('aerobeat', 2, false, 'preview35-desktop-settings-picker');
   const selection = await page.evaluate(() => { const v = window.__ml.previewV2Model();
     return { settings: { ...v.settings }, songs: v.playlist.songs }; });
   ok(selection.settings.difficulty === 2 && selection.settings.charts === 'aerobeat' && selection.settings.beatsaverAvailable === false
@@ -4645,6 +4659,10 @@ async function checkPreviewContent35() {
   const viewport = page.viewportSize();
   try {
     await page.setViewportSize({ width: 390, height: 844 }); await rebaseSharedBars(); await checkpoint(); await save();
+    console.log('PREVIEW35_PHONE_CAPTURE_CONTEXT', JSON.stringify(await page.evaluate(() => ({
+      url: location.href, viewport: [innerWidth, innerHeight], dpr: devicePixelRatio, metrics: window.__ml.kit.metrics }))));
+    await page.screenshot({ path: join(shotsOut, 'preview35-phone-settings.png') });
+    console.log('PREVIEW35_PHONE_SETTINGS_CAPTURE', JSON.stringify(await part('preview-difficulty')));
     await change('preview-tab-playlist'); await retained('mobile local Playlist tab', false);
     await change(sampleKey); await center('preview-song-editor'); await retained('mobile song editor', false);
     const mobile = await previewBrand(sample.id);
@@ -4663,11 +4681,16 @@ async function checkPreviewContent35() {
     await change('preview-tab-results'); await change('preview-results-personal'); await retained('mobile Scoreboard tab', false);
     ok(!(await panel('preview-results'))?.hidden && (await panel('preview-workout'))?.hidden,
       'mobile Scoreboard is the current panel while retained Settings is hidden');
+    await page.screenshot({ path: join(shotsOut, 'preview35-phone-scoreboard.png') });
+    console.log('PREVIEW35_PHONE_SCOREBOARD_CAPTURE', JSON.stringify(await part('preview-results-board')));
     await change('preview-tab-workout'); await retained('mobile Settings tab', false);
-    await pickDifficulty('aerobeat', 1);
+    await pickDifficulty('aerobeat', 1, false, 'preview35-phone-settings-picker');
     await change('preview-tab-playlist'); await change(sampleKey);
-    await pickDifficulty('aerobeat', 3, true);
+    await page.screenshot({ path: join(shotsOut, 'preview35-phone-song-editor.png') });
+    await pickDifficulty('aerobeat', 3, true, 'preview35-phone-song-picker');
     ok(await page.evaluate(() => window.__ml.previewV2Model().settings.difficulty === 1), 'phone song choice preserves playlist Easy');
+    await page.screenshot({ path: join(shotsOut, 'preview35-phone-song-override.png') });
+    console.log('PREVIEW35_PHONE_OVERRIDE_CAPTURE', JSON.stringify(await part('preview-song-difficulty')));
     await change('preview-song-reset'); await change('preview-song-close');
   } finally { await page.setViewportSize(viewport); await rebaseSharedBars(); await checkpoint(); }
   await backToHome();
