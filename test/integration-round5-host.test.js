@@ -25,6 +25,7 @@ import { ISSUE_CHOICES, playlistIssueContext, issueFormUrl } from '../src/integr
 import { renderSettingsV2, renderAccountV2, renderOptionsV2, renderMoreV2, renderInfoAboutV2 } from '../src/integration/settings-v2.js';
 import { renderPreviewV2 } from '../src/integration/preview-v2.js';
 import { previewScreenModel } from '../src/integration/preview-screen-model.js';
+import { videoPreference } from '../src/integration/video-preference.js';
 import { createSongAudioPreview, resolveSongAudioPreview, songAudioPreviewAvailable } from '../src/integration/song-audio-preview.js';
 import { serverFinalFixture } from './server-final-fixture.js';
 import { renderOnboardingV2 } from '../src/integration/onboarding-v2.js';
@@ -62,6 +63,7 @@ function kitFixture(menu) {
   const items = new Set(), serial = kitSerial++;
   let next = 0;
   return { menu, items, clears: 0, disposals: 0, get metrics(){return menuMetrics(menu);},get layout(){return menuLayout(menu);},
+    deferInitialPaint(build) { return build(); }, // Only texture uploads are deferred, not part creation.
     tokens: { soft: '#4E7A93', palette: { ink: '#0B4566' }, typeface: 'Aqua Sans' },
     draw: { makeCanvas(_w, _h, draw) { draw(measure); }, T() {}, coverDisc() {}, wrapLines: (_g, s) => [s] },
     add(spec) { const p = { ...spec, key:spec.key??spec.name, id: `${spec.name??spec.key}#${serial}:${next++}`, alive: true,show:1,want:1,mats:[],glassMats:[],
@@ -225,6 +227,8 @@ function fixture({storage, search = ''} = {}) {
   vm.createContext(context);
   vm.runInContext(source.match(/^const MOUSE_MENU_KEY = .*;$/m)[0], context);
   vm.runInContext(source.slice(source.indexOf('function dataAccountId()'), source.indexOf('function updateAccountDataView(')), context);
+  context.videoPreference = videoPreference;
+  vm.runInContext(source.match(/^const videos = .*;\nconst videoEnabled = .*;$/m)[0], context);
   vm.runInContext(resultsSource, context);
   vm.runInContext(`${thumbnailBinding}\n${block}\n${tierLabelSource}\n${privacyBindingsSource}\nthis.probe = {syncKitTheme, themesView, selectThemeRow, bindRound5, showRound5, selectPlaylist, playlistView, previewChoices, previewRecipe, selectMode, selectPreviewLane, selectPreviewKnees, selectPreviewModifier, syncDifficulty, refreshRound5, leaveRound5, mountFlatGameplay, flatGameView, showFlatGameplay, flatGameCommand, syncBetween, syncFlatGameplay, stopHostedForNavigation, skipPreparingSong, exitActiveWorkout, refreshSongPreparation};`, context);
   vm.runInContext('calibrationUi.requestKey = calibrationConfigurationKey();', context);
@@ -1567,7 +1571,8 @@ test('activated Friends/Privacy/Themes retain the same shared factory/framing', 
   for (const route of ['home', 'preview', 'search', 'settings', 'friends', 'account', 'options', 'privacy', 'themes', 'playing', 'paused', 'between']) assert.ok(routes.includes(`"${route}"`), `shared route ${route}`);
   assert.ok(routes.includes('...ONBOARDING_V2_ROUTES'));
   assert.doesNotMatch(routes, /["']more["']/);
-  assert.doesNotMatch(source, /renderMoreV2|route === "more"/);
+  assert.doesNotMatch(source, /route === "more"/); // No standalone More destination.
+  assert.match(source, /route === "settings-more"/);
   assert.match(source, /import \{ renderPrivacyV2, renderThemesV2 \} from "\.\/utilities-v2\.js"/);
   assert.match(source, /import \{ createTextEntry, setTheme, themeWorlds \} from "@aerobeat\/web-ui\/menu-kit"/);
   host.dispose();
