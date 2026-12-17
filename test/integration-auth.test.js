@@ -3,6 +3,7 @@
 // every API call (Cognito session or the E2E override), and the athlete tier. Fakes only; the
 // hosted page itself is exercised by scripts/e2e-integration.mjs (navigation) and aerobeat-web-api.
 import test from "node:test";
+import { createCognitoSignIn } from "@aerobeat/web-vendor-cognito";
 import assert from "node:assert/strict";
 import { FALLBACK_REDIRECT, authRedirect, createAuth } from "../src/integration/auth.js";
 
@@ -52,6 +53,55 @@ test('accepted deletion clears the session without hosted navigation; ordinary l
   assert.deepEqual(assigned, []);
   await auth.signOut();
   assert.deepEqual(assigned, [logout]);
+});
+
+test("accepted deletion: fresh Latest boot stays Guest despite a retained hosted session", async () => {
+  const f = fakes({ tiers: { synthetic: "free" } });
+  const page = new URL("https://www.aerobeat-workouts.com/review/latest-game/integration.html");
+  const entries = new Map([["aerobeat.auth.cognito", JSON.stringify({
+    idToken: "synthetic", refreshToken: "synthetic-refresh", expiresAt: Date.now() + 3600000
+  })]]);
+  const storage = {
+    getItem: (/** @type {string} */ key) => entries.get(key) ?? null,
+    setItem: (/** @type {string} */ key, /** @type {string} */ value) => { entries.set(key, value); },
+    removeItem: (/** @type {string} */ key) => { entries.delete(key); }
+  };
+  // The hosted cookie belongs to Cognito, not game storage. Only hosted logout
+  // would clear it; any automatic authorize trip could silently sign back in.
+  let hostedSession = true;
+  const boot = () => createAuth({
+    location: { href: page.href, origin: page.origin, pathname: page.pathname, search: page.search,
+      assign(url) {
+        const path = new URL(url).pathname;
+        if (path === "/logout") hostedSession = false;
+        f.calls.push(`navigate ${path}`);
+      } },
+    history: { replaceState() { f.calls.push("replace"); } }, fetch: f.fetchImpl,
+    createSignIn: options => createCognitoSignIn({ ...options, storage, session: storage,
+      async fetch(input, init) {
+        f.calls.push(`${init?.method} ${new URL(String(input)).pathname}`);
+        return new Response(null, { status: 200 });
+      } })
+  });
+  const auth = boot();
+  await auth.ready(1000);
+  assert.equal(auth.tier, "free");
+  await auth.signOutAfterDeletion();
+  assert.equal(entries.size, 0);
+  assert.equal(await auth.getToken(), null);
+  assert.equal(auth.signedIn, false);
+  assert.deepEqual(f.calls, ["/v1/me auth", "POST /oauth2/revoke"]);
+
+  const fresh = boot();
+  await fresh.ready(1000);
+  await fresh.api.ready(); // Surface any startup error swallowed by the menu timeout wrapper.
+  assert.equal(fresh.signedIn, false);
+  assert.equal(fresh.athlete, null);
+  assert.equal(fresh.tier, null);
+  assert.equal(await fresh.getToken(), null);
+  assert.equal(fresh.completedRedirect, false);
+  assert.equal(hostedSession, true);
+  assert.deepEqual(f.calls, ["/v1/me auth", "POST /oauth2/revoke"]);
 });
 
 test("guest: no token, no /v1/me, tier null", async () => {
