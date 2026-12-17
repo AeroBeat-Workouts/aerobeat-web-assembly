@@ -32,6 +32,7 @@ import { themeV2Screens, themeV2State } from './screens-theme-v2.js';
 import { infoV2Screens } from './screens-info-v2.js';
 import { createV2Screens, createV2State, resetCreateV2, mixedDraftV2, ALLOW_BEATSAVER_MIX } from './screens-create-v2.js';
 import { recordingsV2Screens, recordingsV2State, resetRecordingsV2 } from './screens-recordings-v2.js';
+import { iconV2Screens } from './screens-icon-v2.js';
 import { avatarV2Screens, avatarV2State, resetAvatarV2, AVATAR_ICONS } from './screens-avatar-v2.js';
 import { under13Screens, u13State, resetU13, becomeChild, becomeParent, parentAllows, childAccount, SAMPLE_GRANTS, CHILD_MARKETS } from './screens-under13.js';
 import { applyTheme, bindThemeRefresh, themeRows } from './theme-seam.js';
@@ -40,7 +41,7 @@ import { syncTokens, CENTRE } from './tokens.js';
 import { savedCalibration, clearSavedCalibration, CALIBRATION_VR_COPY, SAVED_CALIBRATION_KEY, PROFILE_CALIBRATION_KEY } from './mock-calibration.js';
 import { resetTracking } from './mock-tracking.js';
 import { dailyReady, liveDaily, dailyById, loadSharedDaily } from './daily.js';
-Object.assign(screens, homeV2UtilityScreens, previewV2Screens, themeV2Screens, infoV2Screens, createV2Screens, recordingsV2Screens, avatarV2Screens, under13Screens);
+Object.assign(screens, homeV2UtilityScreens, previewV2Screens, themeV2Screens, infoV2Screens, createV2Screens, recordingsV2Screens, avatarV2Screens, iconV2Screens, under13Screens);
 // The shared Home is the only menu family, including the ordinary no-query entry.
 
 const canvas = document.getElementById('c');

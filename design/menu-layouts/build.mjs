@@ -15,6 +15,8 @@ await build({
   root: resolve(here, 'src'), base: './', logLevel: 'warn', configFile: false,
   publicDir: resolve(here, 'src/public'),
   resolve: { alias: [
+    { find: '@aerobeat/web-renderer/avatar-preview', replacement: resolve(process.env.AEROBEAT_WEB_RENDERER_ROOT || resolve(here, '../../../aerobeat-web-renderer'), 'src/avatar/preview.js') },
+    ...['equipment-contracts', 'equipment-pose-contracts'].map(name => ({ find: `@aerobeat/web-contracts/${name}`, replacement: resolve(here, `../../../aerobeat-web-contracts/src/${name}.js`) })),
     { find: /^@aerobeat\/web-ui\/menu-kit$/, replacement: resolve(webUi, 'src/menu-kit/index.js') },
     // Shared native screen bodies (package export './screens'); they import the same menu-kit module instance.
     { find: /^@aerobeat\/web-ui\/screens$/, replacement: resolve(webUi, 'src/screens/menu/index.js') },

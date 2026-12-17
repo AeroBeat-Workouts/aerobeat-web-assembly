@@ -184,6 +184,7 @@ function settings(ctx) {
     avatar: () => open('home-v2-avatar'),
     'camera-menu-controls': () => open('home-v2-camera-controls'),
     family: familyAction?.(ctx),
+    icon: () => open('home-v2-icon'),
     data: () => open('settings-data'),
     multiplayer: () => open('settings-multiplayer'),
     privacy: state.account === 'guest' ? undefined : () => open('privacy'),
