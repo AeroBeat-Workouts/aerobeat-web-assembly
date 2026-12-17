@@ -16,7 +16,7 @@ export function withPrimaryChrome(kit, initial, actions, selected, createBody) {
     ...(kit.metrics.id === 'mobile' ? {} : { width: 960 }), utilities: [
     { id: 'mode', icon: menu.xr.active ? 'exitvr' : 'fullscreen', onSelect: whileActive(actions.fullscreen) },
     { id: 'calibrate', icon: 'calibrate', tip: 'Calibrate', onSelect: whileActive(actions.calibrate) },
-    { id: 'settings', icon: 'settings', tip: 'Settings', onSelect: whileActive(actions.settings) },
+    { id: 'sound', icon: 'volume', onSelect: whileActive(actions.audio) },
   ], onSelect: whileActive(key => actions[key === 'search' && selected === 'search' ? 'searchRoute' : key]?.()) });
   const removeBars = () => { bars.dispose?.(); for (const p of bars) kit.remove(p); };
   try { body = createBody(); } catch (error) { removed = true; removeBars(); throw error; }
