@@ -180,9 +180,16 @@ function previewModel(p) {
   const n = songs.length, playable = songs.filter(s => !s.skipped && s.playEnabled).length;
   const fmt = v => v.toLocaleString('en-US');
   const cell = (label, r) => r ? { label, value: fmt(r.score), detail: `${r.accuracy}% · ${r.when}` } : null;
-  const progress = !signedIn() ? { label: 'Sign in to keep your progress', detail: 'Guest workouts are not saved.' }
-    : !p.last ? { label: 'Not played yet', detail: 'Your last and best scores will appear here.' }
-      : { kind: 'scores', last: cell('LAST', p.last), best: cell('BEST', p.best) };
+  // Signed-in scores are review fixtures, not completed workouts or persisted Guest scores.
+  const progress = {
+    kind: 'scores', last: signedIn() ? cell('LAST', p.last) : null, best: signedIn() ? cell('BEST', p.best) : null,
+    audienceCopy: {
+      friends: signedIn()
+        ? { label: 'No shared scores', detail: 'Friends scores are not connected in this demo.' }
+        : { label: 'Sign in to see Friends scores', detail: 'Friends scores require an account.' },
+      global: { label: 'Global scores unavailable', detail: 'Global rankings are not available.' },
+    },
+  };
   return {
     playlist: { id: p.id, name: p.name, summary: `${modeInfo(mode)[1]} · ${p.total} · ${n} song${n === 1 ? '' : 's'}`,
       creator: p.creator ?? p.owner ?? null, length: p.total, description: p.id === 'search-1'
