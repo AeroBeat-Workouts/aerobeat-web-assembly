@@ -40,6 +40,54 @@ const finalIdentity = (recipe, bundle) => ({ state: 'done', chartKey: `exact-cha
 const deferred = () => { let resolve; const promise = new Promise(r => { resolve = r; }); return { promise, resolve }; };
 const turn = () => new Promise(resolve => setImmediate(resolve));
 const noFallback = () => assert.fail('no device conversion or ordinary fallback');
+test('stored BeatSaver preparation isolates levels and fetches only the exact package and original ZIP', async () => {
+  const keys = new Set([apiSongPreparationKey(map)]);
+  for (const [level, difficulty] of [[2, 'Normal'], [3, 'Hard'], [4, 'Expert'], [5, 'ExpertPlus']]) {
+    const fixture = await sourceAudioFixture();
+    const { bundle, audio } = fixture;
+    const source = { provider: 'beatsaver', sourceId: map.mapId, difficulty, sourceVersionHash: bundle.audioManifest.source.sourceVersionHash };
+    Object.assign(bundle, { chartOrigin: 'beatsaver', chartFallback: false, packages: [{ difficulty, package: { source } }] });
+    const { fetch, calls } = sourceTransport(fixture);
+    const game = { prepareConvertedSong(actual, bytes) {
+      assert.deepEqual(actual, bundle);
+      assert.deepEqual(bytes, audio);
+      return { packageId: difficulty };
+    } };
+    const content = createApiContent({ game, fetch, signedIn: () => true, getToken: () => 'unit-token', pick: noFallback, say: noFallback });
+    keys.add(content.preparationKey(map, null, level));
+    const result = await content.prepare(map, 'playlist', { beatsaverDifficulty: level });
+    assert.equal(result.packageId, difficulty);
+    assert.deepEqual(calls.map(c => c.method), ['GET', 'GET']);
+    assert.equal(calls[0].url.pathname + calls[0].url.search, `/v1/maps/beatsaver/${map.mapId}/package?charts=beatsaver&difficulty=${level}`);
+    assert.equal(calls[1].url.href, sourceDownloadUrl);
+  }
+  assert.equal(keys.size, 5);
+});
+
+test('stored BeatSaver never picks, generates, accepts fallback or consumes a cached ordinary response', async () => {
+  const fixture = await sourceAudioFixture();
+  const ports = { beatsaverDifficulty: 4, pick: noFallback, importConverted: noFallback, importPackages: null };
+  const { api, calls } = sourceTransport(fixture);
+  for (const beatsaverDifficulty of [null, 1, 6, 2.5, '4']) {
+    await assert.rejects(prepareApiSong(api, map, { ...ports, beatsaverDifficulty }, noFallback), /Invalid stored/);
+  }
+  await assert.rejects(prepareApiSong(api, upload, ports, noFallback), /Invalid stored/);
+  await assert.rejects(prepareApiSong(api, map, { ...ports, recipe: selectedRecipe() }, noFallback), /Invalid stored/);
+  assert.equal(calls.length, 0);
+  const source = { provider: 'beatsaver', sourceId: map.mapId, difficulty: 'Expert', sourceVersionHash: fixture.bundle.audioManifest.source.sourceVersionHash };
+  const entry = { difficulty: 'Expert', package: { source } };
+  const exact = { ...fixture.bundle, chartOrigin: 'beatsaver', chartFallback: false, packages: [entry] };
+  for (const body of [null, fixture.bundle, { ...exact, chartFallback: true }, { ...exact, packages: [entry, entry] },
+    { ...exact, packages: [{ ...entry, difficulty: 'Hard' }] }, { ...exact, packages: [{ ...entry, package: { source: { ...source, sourceId: 'wrong' } } }] }]) {
+    const transport = sourceTransport(fixture, { override: () => body ? Response.json(body) : Response.json({ message: 'missing' }, { status: 404 }) });
+    await assert.rejects(prepareApiSong(transport.api, map, ports, noFallback), /missing|Stored BeatSaver/);
+    assert.deepEqual(transport.calls.map(c => c.method), ['GET']);
+  }
+  const result = await buildSongPackages(api, map, { ...ports, packageResponse: { status: 200, body: exact } });
+  assert.equal(result.ok, false);
+  assert.equal(calls.length, 1);
+});
+
 async function privateFixture(provider = 'upload') {
   const fixture = await serverFinalFixture();
   fixture.bundle.audioManifest.source.provider = provider;

@@ -53,6 +53,25 @@ function song(map, patch = {}) {
   return playlist([map], patch).songs[0];
 }
 
+test('Guest mapper levels come from stored songs, not generated readiness, and intersect across the playlist', () => {
+  const first = { ...provider, beatsaverDifficulties: [2, 4] };
+  const second = { ...provider, id: 'second', beatsaverDifficulties: [3, 4] };
+  const view = { playlist: { maps: [first, second] }, mode: 'flow', lane: 'off', difficulty: 4,
+    charts: 'beatsaver', modifiers: {}, imageFor: () => null,
+    songEdits: new Map([[second, { difficulty: 'auto', charts: 'aerobeat' }]]) };
+  const model = previewScreenModel(view);
+  assert.deepEqual(model.settings.beatsaverDifficulties, [4]);
+  assert.equal(model.settings.beatsaverAvailable, true);
+  assert.deepEqual(model.playlist.songs[0].settings.beatsaverDifficulties, [2, 4]);
+  assert.equal(model.playlist.songs[0].source.kind, 'beatsaver');
+  assert.equal(model.playlist.songs[1].source.kind, 'aerobeat');
+  assert.equal(model.playlist.songs[1].settings.difficulty, 'auto');
+  assert.equal(song({ ...provider, aerobeatReady: true }).settings.beatsaverAvailable, false);
+  for (const axes of [{ knees: true }, { mode: 'boxing' }, { lane: '90' }]) {
+    assert.equal(previewScreenModel({ ...view, ...axes }).settings.beatsaverAvailable, false);
+  }
+});
+
 test('guest daily forwards the decoded logo and rounds the total once', () => {
   const providerLogo = {};
   const daily = playlist([210, 210, 270, 272].map(seconds => ({ ...provider, seconds })),

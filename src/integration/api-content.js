@@ -156,6 +156,9 @@ export function toMenuPlaylist(playlist, beatsaverMaps = new Map()) {
       id: provider === "beatsaver" ? mapId : `${provider}:${mapId}`, name: bs?.name ?? title, songName: title,
       artist: bs?.artist ?? "", mapper: bs?.mapper ?? "", cover: bs?.cover ?? null,
       ...(video ? { video } : {}),
+      ...(provider === 'beatsaver' && Array.isArray(s.beatsaverDifficulties) && {
+        beatsaverDifficulties: [2, 3, 4, 5].filter(level => s.beatsaverDifficulties.includes(level)),
+      }),
       ...(bs?.versionHash && bs.previewUrl ? { versionHash: bs.versionHash, previewUrl: bs.previewUrl } : {}),
       provider, mapId, bpm: typeof s.bpm === "number" ? s.bpm : null, seconds: typeof s.seconds === "number" ? s.seconds : null
     });
@@ -271,7 +274,7 @@ export function waitForToken(tokenReady, ms) {
  * POST /v1/picks for a signed-in athlete (free for playlist songs).
  * @typedef {(song: {provider: string, mapId: string}, via: "daily" | "playlist", signal?: AbortSignal) => Promise<unknown>} Pick
  * @typedef {(bundle: Parameters<typeof exportConvertedPackages>[0]["bundle"], song: Uint8Array, source: ExportedSource, options?: {encodedFamilyJson?: string}) => Promise<{collectionId: string, packageId: string}>} ImportConverted
- * @typedef {{importPackages: ImportPackages | null, importConverted?: ImportConverted, pick?: Pick, readOnly?: boolean, recipe?: SelectedRecipe | null, resumeJob?: import('./next-song.js').SongJob, selectedPick?: import('./next-song.js').SelectedPick, signal?: AbortSignal, checkpoint?: () => Promise<void>, onProgress?: (progress: SongProgress) => void, sourceVendor?: AeroBeatSaverVendorService, decode?: LegacyDecoder, encodeVorbis?: LegacyEncoder}} SongPorts
+ * @typedef {{importPackages: ImportPackages | null, importConverted?: ImportConverted, pick?: Pick, readOnly?: boolean, recipe?: SelectedRecipe | null, beatsaverDifficulty?: number, resumeJob?: import('./next-song.js').SongJob, selectedPick?: import('./next-song.js').SelectedPick, signal?: AbortSignal, checkpoint?: () => Promise<void>, onProgress?: (progress: SongProgress) => void, sourceVendor?: AeroBeatSaverVendorService, decode?: LegacyDecoder, encodeVorbis?: LegacyEncoder}} SongPorts
  */
 
 /** @typedef {{musicalVariants: {profile: "selected-v1", mode: "flow" | "boxing" | "mixed", lane: "off" | "90" | "360", knees?: boolean}}} SelectedRecipe */
@@ -285,11 +288,22 @@ function selectedSelector(recipe) {
   return JSON.stringify({ profile: value.profile, mode: value.mode, lane: value.lane, knees: value.knees ?? true });
 }
 
+/** @param {{provider: string}} song @param {{beatsaverDifficulty?: number, recipe?: SelectedRecipe | null, resumeJob?: import('./next-song.js').SongJob}} ports */
+function storedDifficulty(song, ports) {
+  const level = ports.beatsaverDifficulty;
+  if (level === undefined) return null;
+  if (song.provider !== 'beatsaver' || !Number.isInteger(level) || level < 2 || level > 5 || ports.recipe || ports.resumeJob) {
+    throw new Error('Invalid stored BeatSaver difficulty or incompatible generation request');
+  }
+  return ['Normal', 'Hard', 'Expert', 'ExpertPlus'][level - 2];
+}
+
 /** Request/prewarm key only, NOT a generated chart or persisted package identity.
  * Parent must bind a run's immutable recipe to its normal next-song slot.
- * @param {{provider: string, mapId: string}} song @param {SelectedRecipe | null} [recipe] */
-export function apiSongPreparationKey(song, recipe = null) {
-  return JSON.stringify([songKey(song.provider, song.mapId), selectedSelector(recipe)]);
+ * @param {{provider: string, mapId: string}} song @param {SelectedRecipe | null} [recipe] @param {number} [beatsaverDifficulty] */
+export function apiSongPreparationKey(song, recipe = null, beatsaverDifficulty = undefined) {
+  const stored = storedDifficulty(song, { recipe, beatsaverDifficulty });
+  return JSON.stringify([songKey(song.provider, song.mapId), stored ? `beatsaver:${stored}` : selectedSelector(recipe)]);
 }
 
 /** @param {string} path @param {string | null} selector */
@@ -463,7 +477,10 @@ async function renderSongAssets(api, song, ports) {
   const base = `/v1/maps/${encodeURIComponent(song.provider)}/${encodeURIComponent(song.mapId)}`;
   const selector = selectedSelector(ports.recipe);
   songProgress(ports, { phase: "package" });
-  const packageRequest = ports.packageResponse ?? getSongPackage(api, selectedPath(`${base}/package`, selector), ports.signal);
+  const stored = storedDifficulty(song, ports);
+  const packageRequest = stored
+    ? getSongPackage(api, `${base}/package?charts=beatsaver&difficulty=${ports.beatsaverDifficulty}`, ports.signal)
+    : ports.packageResponse ?? getSongPackage(api, selectedPath(`${base}/package`, selector), ports.signal);
   const beatsaver = song.provider === "beatsaver";
   const audioResponse = beatsaver ? null : ports.audioResponse ?? acquireSongAudio(api, song, ports, selector);
   void audioResponse?.catch(() => {});
@@ -472,6 +489,14 @@ async function renderSongAssets(api, song, ports) {
   const bundle = /** @type {Parameters<typeof exportConvertedPackages>[0]["bundle"]} */ (/** @type {unknown} */ (pkg.body));
   if (selector !== null && (!Array.isArray(bundle.packages) || !bundle.packages.length)) return { ok: false, status: 422, reason: "selected workout package family unavailable" };
   const manifest = obj(bundle.audioManifest), source = obj(manifest.source), edits = obj(manifest.edits);
+  if (stored) {
+    const entry = Array.isArray(bundle.packages) && bundle.packages.length === 1 ? bundle.packages[0] : null;
+    const chart = obj(obj(entry?.package).source);
+    if (pkg.body.chartOrigin !== 'beatsaver' || pkg.body.chartFallback !== false || entry?.difficulty !== stored ||
+        chart.provider !== 'beatsaver' || chart.sourceId !== song.mapId || chart.difficulty !== stored || chart.sourceVersionHash !== source.sourceVersionHash) {
+      return { ok: false, status: 422, reason: 'Stored BeatSaver chart mismatch or unavailable' };
+    }
+  }
   if (!beatsaver && (source.serverDelivered !== true || edits.leadSeconds !== 0 || edits.gainDb !== 0)) {
     return { ok: false, status: 422, reason: "server_final_audio_required" };
   }
@@ -511,6 +536,7 @@ async function renderSongAssets(api, song, ports) {
  * @returns {Promise<{collectionId: string, packageId: string, chartKey?: string}>}
  */
 export async function prepareApiSong(api, map, ports, say, via = "playlist") {
+  if (storedDifficulty(map, ports)) ports = { ...ports, readOnly: true };
   await songCheckpoint(ports);
   const beatsaver = map.provider === "beatsaver";
   const selector = selectedSelector(ports.recipe);
@@ -685,13 +711,13 @@ export function createApiContent({ game, say, search = globalThis.location?.sear
     preparationKey: apiSongPreparationKey,
 
     /** @param {ApiMap} map @param {"daily" | "playlist"} [via]
-     * @param {{signal?: AbortSignal, checkpoint?: () => Promise<void>, recipe?: SelectedRecipe | null, resumeJob?: import('./next-song.js').SongJob, selectedPick?: import('./next-song.js').SelectedPick, background?: boolean, readOnly?: boolean, prewarmAudio?: boolean, onProgress?: (progress: SongProgress) => void}} [background]
+     * @param {{signal?: AbortSignal, checkpoint?: () => Promise<void>, recipe?: SelectedRecipe | null, beatsaverDifficulty?: number, resumeJob?: import('./next-song.js').SongJob, selectedPick?: import('./next-song.js').SelectedPick, background?: boolean, readOnly?: boolean, prewarmAudio?: boolean, onProgress?: (progress: SongProgress) => void}} [background]
      * Foreground now has a signal too; background:false distinguishes it from prefetch. */
     prepare: async (map, via, background) => {
       const signal = background?.signal;
       const prefetch = Boolean(signal) && background?.background !== false;
       /** @type {SongPorts} */
-      const selectedPorts = { ...ports, recipe: background?.recipe ?? null, signal, readOnly: background?.readOnly === true,
+      const selectedPorts = { ...ports, beatsaverDifficulty: background?.beatsaverDifficulty, recipe: background?.recipe ?? null, signal, readOnly: background?.readOnly === true,
         checkpoint: background?.checkpoint, onProgress: background?.onProgress, resumeJob: background?.resumeJob, selectedPick: background?.selectedPick,
         // Preparation validates an immutable family; it never selects/persists it.
         importConverted: (bundle, song, source, encoded) => game.prepareConvertedSong(bundle, song, source, { ...background, ...encoded, deferRefresh: prefetch })

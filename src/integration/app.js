@@ -119,7 +119,12 @@ const pick = (/** @type {{provider: string, mapId: string}} */ song, /** @type {
 const apiContent = createApiContent({ game, say, getToken: auth.getToken, signedIn: () => auth.signedIn, tokenReady: auth.tokenReady, pick });
 // Preparation belongs to the exact run, not mutable Preview choices at a later poll.
 const nextSong = createNextSongPreparation(async (map, via, options, run) => {
-  const difficulty = run.settings?.songEdits?.get(map)?.difficulty ?? run.settings?.difficulty;
+  const edit = run.settings?.songEdits?.get(map);
+  const difficulty = edit?.difficulty ?? run.settings?.difficulty;
+  const stored = (edit?.charts ?? run.settings?.charts) === 'beatsaver';
+  if (stored && (map.library || !map.beatsaverDifficulties?.includes(difficulty) || selectedApiRecipe(run.recipe))) {
+    throw new Error('This BeatSaver chart is unavailable for the selected workout.');
+  }
   if (map.library) {
     if (effectiveAthleteDifficulty(difficulty).mode === "automatic") return map.library;
     const song = game.libraryView.songs.find((song) => song.collectionId === map.library.collectionId);
@@ -130,6 +135,7 @@ const nextSong = createNextSongPreparation(async (map, via, options, run) => {
   // A cache miss must never generate charts on the athlete's XR render thread.
   const song = apiContent.isApiSong(map) ? map : { ...map, provider: "beatsaver", mapId: map.id };
   const selection = await apiContent.prepare(song, via, { ...options, recipe, difficulty, deferRefresh: options.background,
+    ...(stored && { beatsaverDifficulty: difficulty }),
     // Preview owners have no run purpose until actual Workout promotion.
     // Authorized next-song prefetch already belongs to a real playing run.
     readOnly: options.background && !run.purpose,
@@ -140,7 +146,7 @@ const nextSong = createNextSongPreparation(async (map, via, options, run) => {
 }, async (selection, { signal }) => {
   if (selection) await game.refreshLibrary(undefined, { autoSelect: false, preparedSelection: selection, signal });
 }, (run, map) => JSON.stringify([map.provider ?? 'beatsaver', map.mapId ?? map.id, map.versionHash ?? null,
-  run.recipe, run.settings, run.settings?.songEdits?.get(map)?.difficulty, vertical.previewAuthGeneration, state.athleteTier,
+  run.recipe, run.settings, run.settings?.songEdits?.get(map), vertical.previewAuthGeneration, state.athleteTier,
   calibrationUi.generation, game.connectedGeneration]));
 /** GET /v1/inbox, POST /v1/inbox/:id/read (signed in; null = no inbox shown). */
 const inbox = createInbox({ request: (path, o) => auth.api.request(path, o), signedIn: () => auth.signedIn });
@@ -1141,7 +1147,7 @@ function primaryView() {
       error: vertical.error || (needsVr ? "Lane changes require VR. Enter VR or choose lanes Off." : ""),
       useTheme: isThemePickerTier(state.athleteTier) ? readPlaylistThemeToggle(pickerStorage(), vertical.playlist?.id) !== false : Boolean(vertical.playlist?.themeId), progress: vertical.progress };
     const theme = themeCatalog.themes.find(entry => entry.id === vertical.playlist?.themeId);
-    return { ...view, model: previewScreenModel({ ...view, playlist: vertical.playlist, songEdits: vertical.songEdits, previewOrder: vertical.previewOrder,
+    return { ...view, model: previewScreenModel({ ...view, charts: vertical.charts, playlist: vertical.playlist, songEdits: vertical.songEdits, previewOrder: vertical.previewOrder,
       imageFor, providerLogo: imageFor(BRAND_PROVIDER_LOGO_URL), theme, themeAllowed: isThemePickerTier(state.athleteTier),
       themeImage: imageFor(round5ThemePreviews[theme?.id] ?? theme?.previewUrl),
       songAudioPreview: vertical.songAudioPreview?.snapshot() }) };
@@ -1198,7 +1204,7 @@ function selectPlaylist(playlist, initialSongId = null) {
   if (playlist.removed) { leaveRound5(); void openRemovedPlaylist(playlist); return; }
   if (vertical.playlist !== playlist) vertical.songAudioPreview?.stop();
   vertical.previewReturn = ["search", "library", "archive", "for-you"].includes(vertical.route) ? vertical.route : "home";
-  vertical.playlist = playlist; vertical.previewOrder = undefined; vertical.songEdits = undefined; vertical.page = 0; vertical.error = "";
+  vertical.playlist = playlist; vertical.charts = 'aerobeat'; vertical.previewOrder = undefined; vertical.songEdits = undefined; vertical.page = 0; vertical.error = "";
   vertical.progress = undefined; vertical.progressMine = null;
   showRound5("preview", typeof initialSongId === "string" ? { initialSongId } : null);
   if (playlist.id && !playlist.generated && playlist.source !== "library") void loadPlaylistProgress(playlist);
@@ -1293,6 +1299,7 @@ function workoutPreparationSnapshot(playlist, choices = previewChoices()) {
   const { locked, ...modifiers } = previewModifiers();
   return { recipe: createRunRecipe(choices), settings: Object.freeze({ modifiers: Object.freeze(modifiers),
     difficulty: vertical.difficulty,
+    ...(playlist === vertical.playlist && vertical.charts === 'beatsaver' && { charts: vertical.charts }),
     ...(playlist === vertical.playlist && vertical.songEdits && { songEdits: vertical.songEdits }),
     useTheme: isThemePickerTier(state.athleteTier) ? readPlaylistThemeToggle(pickerStorage(), playlist.id) !== false : true }),
     athlete: auth.athlete, tier: state.athleteTier, authGeneration: vertical.previewAuthGeneration,
@@ -1532,8 +1539,16 @@ function showRound5(route, supplied = null, actions = null) {
       return { ...screen, remove() { remove(); entry.dispose(); } };
     } else if (route === "preview") {
       const playlist = vertical.playlist;
+      const current = () => round5Host?.active && vertical.route === 'preview' && vertical.playlist === playlist && !vertical.busy && !starting;
+      const accepts = (settings, difficulty, charts) => {
+        if (!current()) return false;
+        if (charts === 'aerobeat') return ['auto', 1, 2, 3, 4, 5].includes(difficulty);
+        const axes = previewChoices();
+        return charts === 'beatsaver' && axes.mode === 'flow' && axes.lane === 'off' && !axes.knees &&
+          settings?.beatsaverDifficulties?.includes(difficulty);
+      };
       const editSong = (id, patch) => {
-        if (!round5Host?.active || vertical.route !== "preview" || vertical.playlist !== playlist || vertical.busy || starting) return;
+        if (!current()) return;
         const map = playlist.maps.find(m => (m.id ?? m.mapId ?? m.collectionId) === id);
         if (!map || map.removed) return;
         // Copy on edit: preparation and admitted runs retain their exact choices.
@@ -1569,7 +1584,17 @@ function showRound5(route, supplied = null, actions = null) {
           } : undefined,
           setSongPreview: setSongAudioPreview,
           setSongSkipped: (id, skipped) => { if (typeof skipped === "boolean") editSong(id, { skipped }); },
-          setSongDifficulty: (id, difficulty) => { if (["auto", 1, 2, 3, 4, 5].includes(difficulty)) editSong(id, { difficulty }); },
+          setChoice(difficulty, charts) {
+            if (!accepts(view.model.settings, difficulty, charts)) return;
+            vertical.difficulty = difficulty;
+            vertical.charts = charts;
+            vertical.error = '';
+            refreshRound5();
+          },
+          setSongChoice(id, difficulty, charts) {
+            const song = view.model.playlist.songs.find(item => item.id === id);
+            if (song && accepts(song.settings, difficulty, charts)) editSong(id, { difficulty, charts });
+          },
           usePlaylistSettings: id => editSong(id, null),
           reportPlaylist(playlistId, category) {
             const playlist = vertical.playlist;
