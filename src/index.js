@@ -69,7 +69,7 @@ import { requirePrivateBeatSaverUrl } from "./private-beatsaver-access.js";
 import { createAeroDisplayLoop } from "./runtime-cadence.js";
 import { createPrivatePerformanceRecorder } from "./private-performance-recorder.js";
 import { createAeroGameServiceGraph, lockedProductionCvProfile } from "./service-graph.js";
-import { createSessionTargetIndex, guidanceBeatTimestamps, projectSessionTargets } from "./session-render-projection.js";
+import { createSessionTargetIndex, guidanceBeatPhase, guidanceBeatTimestamps, projectSessionTargets } from "./session-render-projection.js";
 import { scoringClockMinimumDurationSeconds } from "./scoring-clock-minimum.js";
 import { canonicalWorldUnitsPerMs, gameplayBoxingColliderSettings, gameplayFlowColliderSettings, rendererGameplayVisualConfig, rendererVisualScales, rendererVisualScalesId, sanitizedNoseCameraDeflection, selectedNormalSpawnDistanceWorldUnits } from "./gameplay-visual-runtime.js";
 import { effectivePortraitTrackExtensionWorldUnits } from "./portrait-track-coverage.js";
@@ -4204,6 +4204,7 @@ export class AeroGame extends HTMLElement {
       sign, level: Number.isFinite(servedLevel) ? servedLevel - 1 : null,
       pauseHoldProgress: this.sessionInputKind === "camera" && session.state === "playing" ? this.webcamPauseHold?.progress ?? 0 : 0,
       positionSec: hasTime ? nowMs / 1000 : null,
+      beatPhase: hasTime && session.state === "playing" ? guidanceBeatPhase(this.renderEventIndex, nowMs) : null,
       durationSec: typeof duration === "number" && Number.isFinite(duration) && duration >= 0 ? duration : null,
       feedback: hasTime && session.state === "playing" && (!replay || (replay.playing && !replay.rebuilding && !replay.complete && replay.frame))
         ? projectHostedGameplayFeedback(gameplay, nowMs, Boolean(replay)) : null
