@@ -244,6 +244,13 @@ const switcher = createThemeSwitcher({
     // Keep that boot-only loading shape isolated from real shared-screen content.
     const m = await createMenu({ pc, canvas, theme, content: placeholderContent(), coverUrl: (p) => p, stockUi: false, onPlay, onItem,
       showXrBeam: () => state.mode !== 'game' || flatUi.phase !== 'playing',
+      xrBeamCeiling: layer => {
+        const kit = round5Host?.kit;
+        if (kit?.uiLayer.id !== layer) return;
+        for (const part of kit.items) if (part.key === 'v2-tooltip' && !part.hidden) {
+          return Math.min(...part.renders.map(({ instance }) => instance.drawOrder));
+        }
+      },
       hudYaw: () => gameRunActive() && state.run.xr && state.run.hostedStarted && (flatUi.phase === 'playing' || flatUi.phase === 'paused')
         ? game.hostedHudYaw ?? 0 : 0,
       equipmentRayOrigin: (hand) => gameRunActive() && state.run.xr && state.run.hostedStarted && flatUi.phase === 'playing'
