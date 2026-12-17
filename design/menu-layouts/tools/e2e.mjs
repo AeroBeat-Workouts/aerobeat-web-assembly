@@ -4678,14 +4678,40 @@ async function checkPreviewContent35() {
     ok((await part('preview-description-copy-text'))?.text.join(' ') === song.description, 'song description full copy is the selected real song');
     await change('preview-overlay-close'); await center('preview-song-editor');
   }
+  // Read actual native geometry, not CSS/screenshot estimates. The compact SDK editor
+  // uses TARGET_GAP between header, toolbar and each option; spare room precedes Close.
+  const songEditorGeometry = () => page.evaluate(() => {
+    const ml = window.__ml, live = [...ml.kit.items].filter(i => i.alive && !i.removing);
+    const box = key => { const i = live.find(i => i.key === key && i.kind !== 'panel');
+      return i && { x: i.x, y: i.y, w: i.w, h: i.h, visible: !i.hidden && i.root.enabled && i.show >= .99 }; };
+    return { profile: ml.kit.metrics.id, gap: ml.kit.metrics.TARGET_GAP,
+      rows: ['preview-song-editor-header', 'preview-song-share', 'preview-song-description', 'preview-song-play', 'preview-song-difficulty'].map(box),
+      close: box('preview-song-close') };
+  });
+  const checkPhoneSongPacking = async label => {
+    await settle();
+    const r = await songEditorGeometry(), rows = r.rows, close = r.close;
+    const gaps = rows.slice(1).map((row, i) => row && rows[i] ? row.y - row.h / 2 - rows[i].y - rows[i].h / 2 : null);
+    const bottomSpace = rows.at(-1) && close ? close.y - close.h / 2 - rows.at(-1).y - rows.at(-1).h / 2 : null;
+    ok(r.profile === 'mobile' && rows.every(row => row?.visible) && close?.visible
+      && gaps.every(g => Number.isFinite(g) && Math.abs(g - r.gap) < .01)
+      && bottomSpace > r.gap,
+      `${label}: native phone options retain original TARGET_GAP, unused space stays below options: ${JSON.stringify({ ...r, gaps, bottomSpace })}`);
+    console.log('PREVIEW35_PHONE_SONG_PACKING', JSON.stringify({ label, ...r, gaps, bottomSpace }));
+  };
   // The rotating Daily cannot guarantee scores, long descriptions or a provider chart.
   await backToHome(); await demoAction('preview-progress-played'); await checkpoint(); await save();
   await checkHistoryProgress('played'); await completionScoreboard('sample-morning-mix', true);
   const played = await model(), sample = played.songs[0], sampleKey = `preview-song-${sample.id}`;
   await checkPlaylistCopy((await part('preview-playlist-description'))?.text ?? [], played.description);
   await change(sampleKey); await center('preview-song-editor'); await checkSongCopy(sample);
+  const desktopEditor = await songEditorGeometry();
   await page.screenshot({ path: join(shotsOut, 'preview35-desktop-song-editor.png') });
   await pickDifficulty('aerobeat', 3, true, 'preview35-desktop-song-picker');
+  const desktopOverride = await songEditorGeometry();
+  ok(desktopEditor.profile === 'desktop' && desktopEditor.rows.every(Boolean) && desktopEditor.close
+    && JSON.stringify(desktopOverride) === JSON.stringify(desktopEditor),
+    `desktop native editor geometry is unchanged by song override: ${JSON.stringify({ before: desktopEditor, after: desktopOverride })}`);
   ok(!await part('preview-song-reset') && !(await liveText()).includes('Reset to playlist settings'), 'song editor has no retired Reset action');
   await change('preview-song-close'); await retained('completed sample Close returns Settings');
   await pickDifficulty('aerobeat', 2, false, 'preview35-desktop-settings-picker');
@@ -4725,9 +4751,11 @@ async function checkPreviewContent35() {
     await change('preview-tab-workout'); await retained('mobile Settings tab', false);
     await pickDifficulty('aerobeat', 1, false, 'preview35-phone-settings-picker');
     await change('preview-tab-playlist'); await change(sampleKey);
+    await checkPhoneSongPacking('phone song editor');
     await page.screenshot({ path: join(shotsOut, 'preview35-phone-song-editor.png') });
     await pickDifficulty('aerobeat', 3, true, 'preview35-phone-song-picker');
     ok(await page.evaluate(() => window.__ml.previewV2Model().settings.difficulty === 1), 'phone song choice preserves playlist Easy');
+    await checkPhoneSongPacking('phone song override');
     await page.screenshot({ path: join(shotsOut, 'preview35-phone-song-override.png') });
     console.log('PREVIEW35_PHONE_OVERRIDE_CAPTURE', JSON.stringify(await part('preview-song-difficulty')));
     ok(!await part('preview-song-reset') && !(await liveText()).includes('Reset to playlist settings'), 'phone song editor has no retired Reset action');
