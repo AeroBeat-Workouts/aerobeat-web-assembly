@@ -166,11 +166,11 @@ const policy = { cueLeadMs: 3000, recoveryMs: 500, maximumShiftMs: 0, minimumSpa
 let fixturePromise, manualFixturePromise;
 function fixture() { return fixturePromise ??= makeFixture(); }
 function manualFixture() { return manualFixturePromise ??= makeFixture(true); }
-async function makeFixture(manual = false, kneeVersion = null, difficulty = 'Hard') {
+async function makeFixture(manual = false, kneeVersion = null, difficulty = 'Hard', beats = [2, 28, 92], cuts = [10, 40]) {
   const sourceHash = `sha256:${'7'.repeat(64)}`;
   // Every ordinary note survives conversion. Both mode charts carry all three;
   // the authored native SDK selects the applicable demand in each segment.
-  const source = { colorNotes: [2, 28, 92].map((start, sourceIndex) => ({ start, cell: 5, hand: 'left', direction: 1, angleOffset: 0, sourceIndex })), bombNotes: [], obstacles: [], sliders: [], burstSliders: [] };
+  const source = { colorNotes: beats.map((start, sourceIndex) => ({ start, cell: 5, hand: 'left', direction: 1, angleOffset: 0, sourceIndex })), bombNotes: [], obstacles: [], sliders: [], burstSliders: [] };
   const converted = await convertDifficulty(source, {
     difficulty, songToken: 'assembly-authored-runtime', songName: 'Synthetic Authored Runtime', bpm: 120,
     noteJumpMovementSpeed: 10, noteJumpStartBeatOffset: 1, spawnTiming: deriveBeatSaberSpawnTiming(120, 10, 1),
@@ -182,9 +182,9 @@ async function makeFixture(manual = false, kneeVersion = null, difficulty = 'Har
   const plan = (variant, seconds) => bakeMusicalVariantPlan({ variant, timing, durationMs, occupiedIntervalsMs: [], policy,
     analysis: { schema: 'bsgen.musical-analysis', schemaVersion: 1, sections: [], drops: seconds.map((chartSeconds, i) => ({ id: `${variant}-${i}`, chartSeconds, strength: .8, confidence: .7, reasons: ['sustained_energy_release'] })) } });
   const authoredPlan = (variant, seconds, cueLeadMs) => bakeAuthoredVariantPlan({ variant, timing, durationMs, occupiedIntervalsMs: [], policy: { ...policy, cueLeadMs }, actions: seconds.map((seconds, index) => ({ id: `${variant}-manual-${index}`, authoredBeat: seconds * 2 })) });
-  const mixed = manual ? authoredPlan('mixed', [10, 40], 2400) : plan('mixed', [10, 40]);
+  const mixed = manual ? authoredPlan('mixed', cuts, 2400) : plan('mixed', cuts);
   const ninety = manual ? authoredPlan('ninety', [18, 24], 600) : plan('ninety', [18, 24, 30, 36]);
-  assert.equal(mixed.transitions.length, 2);
+  assert.equal(mixed.transitions.length, cuts.length);
   assert.equal(ninety.transitions.length, manual ? 2 : 4);
   const stanceActions = bakeAuthoredStanceActions({ timing, durationMs, actions: [{ id: 'authored-stance', authoredBeat: 39, targetStance: 'right-front' }], mixedPlan: mixed, occupiedIntervalsMs: [], transitionPlans: [{ plan: mixed, recoveryMs: policy.recoveryMs }, { plan: ninety, recoveryMs: policy.recoveryMs }] });
   assert.equal(stanceActions.length, 1);
@@ -212,7 +212,9 @@ async function makeFixture(manual = false, kneeVersion = null, difficulty = 'Har
 
 test('Mixed Auto commits the same future sibling to real gameplay and renderer, never on refusal', async t => {
   const { scheduleMixedChart } = await import('../src/authored-transition-runtime.js');
-  const charts = [await makeFixture(false, null, 'Easy'), await makeFixture(false, null, 'Normal')];
+  // Boxing source index 3 falls before the second cut on Normal, after the third on Easy.
+  const cuts = [10, 40, 49];
+  const charts = [await makeFixture(false, null, 'Easy', [2, 28, 88, 108], cuts), await makeFixture(false, null, 'Normal', [2, 28, 42, 54, 88, 108], cuts)];
   const content = await load(charts[0].exported.bytes, charts[0].packageId);
   const game = createAeroGameplaySessionCoordinator({ countdownStepMs: 1 });
   t.after(() => { content.destroy(); game.destroy(); });
@@ -238,12 +240,26 @@ test('Mixed Auto commits the same future sibling to real gameplay and renderer, 
   assert.equal(switchAtMs, 10000);
   assert.equal(replacement.segments[0], prepared.segments[0]);
   assert.equal(replacement.timeline, prepared.timeline);
-  for (const ms of [14000, 46000]) {
+  for (const ms of [14000, 27000]) {
     game.seekTo(ms);
     const rendered = authoredContentAt(replacement, ms);
     assert.equal(rendered.packageId, charts[1].packageId);
     assert.equal(game.getSnapshot().selectedVariant.variantId, rendered.selectedVariant.variantId);
     assert.deepEqual(authoredRenderEventsAt(replacement, ms).map(e => e.eventId), rendered.resolvedEvents.map(e => e.eventId));
+  }
+  const down = scheduleMixedChart(replacement, 'Easy', 30000, stream => stream, ({ flow, boxing }, switchAtMs) => game.applyAuthoredChartSwap({ flowConfiguration: configuration(flow), boxingConfiguration: configuration(boxing), switchAtMs, spawnLeadMs: 2000 }));
+  assert.equal(down.switchAtMs, 40000);
+  const ids = down.replacement.segments.flatMap(segment => segment.renderEvents.map(event => event.eventId));
+  assert.equal(new Set(ids).size, ids.length);
+  const [last] = authoredRenderEventsAt(down.replacement, 54000);
+  assert.notEqual(last.eventId, prepared.boxing.resolvedEvents.at(-1).eventId);
+  assert.equal(last.authoredBeat.eventId, last.eventId);
+  assert.equal(last.eventId, authoredContentAt(down.replacement, 54000).resolvedEvents[0].eventId);
+  for (const ms of [44000, 54000]) {
+    game.seekTo(ms);
+    const rendered = authoredContentAt(down.replacement, ms);
+    assert.equal(rendered.packageId, charts[0].packageId);
+    assert.equal(game.getSnapshot().selectedVariant.variantId, rendered.selectedVariant.variantId);
   }
 });
 

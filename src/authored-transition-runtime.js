@@ -120,8 +120,28 @@ export function scheduleMixedChart(prepared, difficulty, notBeforeMs, bind, comm
   const first = prepared.segments.findIndex(segment => segment.startMs >= notBeforeMs);
   if (first <= 0) return null;
   const switchAtMs = prepared.segments[first].startMs;
-  const flow = bind(pair.flow), boxing = bind(pair.boxing);
-  if (!flow || !boxing) return null;
+  const boundFlow = bind(pair.flow), boundBoxing = bind(pair.boxing);
+  if (!boundFlow || !boundBoxing) return null;
+  // Recipe/source IDs can name different Boxing notes on a denser chart.
+  // As in Content's single-mode swap, keep past IDs and rename both copies
+  // of a colliding future ID before scoring and rendering see the streams.
+  const retained = new Set(prepared.segments.slice(0, first).flatMap(segment => segment.content.resolvedEvents.map(event => event.eventId)));
+  const taken = new Set(retained);
+  for (const stream of [boundFlow, boundBoxing]) for (const event of stream.resolvedEvents) taken.add(event.eventId);
+  const reconcile = stream => {
+    const resolvedEvents = stream.resolvedEvents.map(event => {
+      if (event.centerTimestampMs < switchAtMs || !retained.has(event.eventId)) return event;
+      const base = `${event.eventId}~${difficulty}`;
+      let eventId = base;
+      for (let suffix = 2; taken.has(eventId); suffix++) eventId = `${base}~${suffix}`;
+      taken.add(eventId);
+      const authoredBeat = typeof event.authoredBeat?.eventId === 'string'
+        ? Object.freeze({ ...event.authoredBeat, eventId }) : event.authoredBeat;
+      return Object.freeze({ ...event, eventId, authoredBeat });
+    });
+    return Object.freeze({ ...stream, resolvedEvents: Object.freeze(resolvedEvents) });
+  };
+  const flow = reconcile(boundFlow), boxing = reconcile(boundBoxing);
   const next = preparedFamily(prepared, { flow, boxing }, { flow: flow.resolvedEvents, boxing: boxing.resolvedEvents });
   const suffix = next.segments.slice(first);
   if (!suffix.some(segment => segment.content.resolvedEvents.length)) return null;
