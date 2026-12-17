@@ -56,6 +56,16 @@ test('serialized entry writes only poses; native mapping contacts real resolved 
   assert.equal(r.stats().rows[0].judgements.length, 0, 'input attempt is NEVER reported as a hit');
 });
 
+test('v3 content wrappers use the nested note and resolved clock and identity', () => {
+  const r = realm();
+  const event = { schema: 'aerobeat/resolved_content_event', version: 3, eventId: 'wrapped', centerTimestampMs: 1000,
+    authoredBeat: { type: 'note', placement: 5, hand: 'left', direction: 1 } };
+  r.replace({ selectedVariant: { variantId: 'wrapped-chart', rulesetId: 'flow_colliders_v1' }, resolvedEvents: [event] });
+  r.step(990);
+  assert.equal(r.stats().rows[0].attempted[0], 'wrapped');
+  assert.equal(resolvedSaberCapsuleContactsFlowTarget(r.event, equipment(r, 990).equipmentPoses[0], 990, 180, {scale:0.5}), true);
+});
+
 test('all native direction indices and dot use the actual cell under translated/yawed calibration', () => {
   for (let direction = 0; direction <= 8; direction++) {
     const r = realm();

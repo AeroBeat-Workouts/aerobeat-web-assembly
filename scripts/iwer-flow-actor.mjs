@@ -39,9 +39,10 @@ export function installIwerFlowActor({ intent = 'good' } = {}) {
       const seen = observed.get(key);
       row.lastSongMs = now;
       if (!row.variants.includes(config.selectedVariant.variantId)) row.variants.push(config.selectedVariant.variantId);
-      // Resolved runtime placement/hand/direction are authoritative, NOT authoredBeat
-      // (which can still describe the pre-accessibility/mirror source chart).
-      const all = config.resolvedEvents;
+      // Plain v3 content wraps note geometry in authoredBeat. Preserve runtime
+      // overrides (including mirror/accessibility), identity and resolved time.
+      const all = config.resolvedEvents.map(e => e.schema === 'aerobeat/resolved_content_event' && e.version === 3 && !e.type
+        ? { ...e.authoredBeat, ...e } : e);
       const unsupported = {};
       for (const e of all) {
         const reason = e.type !== 'note' ? e.type : !['left', 'right'].includes(e.hand) || !Number.isInteger(e.placement) || e.placement < 0 || e.placement > 11 ? 'malformed-note' : null;
