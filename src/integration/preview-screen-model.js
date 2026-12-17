@@ -113,6 +113,7 @@ export function previewScreenModel(view) {
     theme: theme ? { available: true, enabled: view.useTheme === true, locked: !view.themeAllowed,
       name: theme.name, artwork: view.themeImage, disabled: locked } : null,
     progress,
+    ...(view.sessionBoard ? { sessionBoard: view.sessionBoard } : {}),
     start: { label: 'Workout', enabled: maps.length > skippedCount && !view.playDisabled && !view.playLocked && !view.loading,
       reason: view.playLocked ? 'This workout uses Premium features.' : view.error || null },
     busy: view.loading === true, message: view.error || null,

@@ -273,6 +273,7 @@ function fixture({storage, search = ''} = {}) {
   vm.createContext(context);
   vm.runInContext(source.match(/^const MOUSE_MENU_KEY = .*;$/m)[0], context);
   vm.runInContext(source.slice(source.indexOf('function dataAccountId()'), source.indexOf('function updateAccountDataView(')), context);
+  vm.runInContext(source.match(/^const sessionBoards = .*;\nfunction boardKey\(playlist\) \{[\s\S]*?^\}/m)[0], context);
   context.videoPreference = videoPreference;
   vm.runInContext(source.match(/^const videos = .*;\nconst videoEnabled = .*;$/m)[0], context);
   vm.runInContext(resultsSource, context);
@@ -1611,7 +1612,7 @@ test('activated Friends/Privacy/Themes retain the same shared factory/framing', 
   assert.equal(legacy.length, 1); assert.equal(legacy[0].disposals, 1); assert.equal(shared.length, 1);
   host.show('themes', build); assert.equal(host.kit, shared[0]); assert.equal(shared[0].disposals, 0); assert.equal(legacy.length, 1);
   const framing = readFileSync(new URL('../src/integration/home-kit.js', import.meta.url), 'utf8');
-  assert.match(framing, /framedScreens: new Set\(\['home', 'preview', 'search', 'library', 'archive', 'for-you', 'settings', 'settings-more', 'info', 'friends', 'account', 'options', 'privacy', 'themes', 'camera-menu-controls', \.\.\.ONBOARDING_V2_ROUTES\]\)/);
+  assert.match(framing, /framedScreens: new Set\(\['home', 'preview', 'results', 'search', 'library', 'archive', 'for-you', 'settings', 'settings-more', 'info', 'friends', 'account', 'options', 'privacy', 'themes', 'camera-menu-controls', \.\.\.ONBOARDING_V2_ROUTES\]\)/);
   const routes = source.match(/sharedRoutes: \[([^\]]+)\]/)?.[1];
   assert.ok(routes);
   for (const route of ['home', 'preview', 'search', 'settings', 'friends', 'account', 'options', 'privacy', 'themes', 'playing', 'paused', 'between']) assert.ok(routes.includes(`"${route}"`), `shared route ${route}`);

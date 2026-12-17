@@ -47,6 +47,15 @@ function scores(progress, signedIn = false) {
   return previewScreenModel({ playlist: { maps: [] }, modifiers: {}, imageFor: () => null, signedIn, progress });
 }
 
+test('A lower graded session best does not replace an earlier device personal best', () => {
+  const sessionBoard = { kind: 'scores', best: { label: 'Best', value: '1,500', detail: 'E' } };
+  const model = previewScreenModel({ playlist: { maps: [] }, modifiers: {}, imageFor: () => null,
+    signedIn: false, sessionBoard, progress: { mine: { points: 2400, when: 'Monday' } } });
+  assert.deepEqual(model.sessionBoard, sessionBoard);
+  assert.deepEqual(model.progress.best, { label: 'Personal Best', value: '2,400', detail: 'Monday' });
+  assert.deepEqual(model.progress.friends, []);
+});
+
 test('Guest keeps local best separate from latest completion and sees no social scores', () => {
   const model = scores({ mine: { points: 1250, when: 'Monday' }, last: { points: 0, when: 'Tuesday' },
     completions: 2, friends: [{ handle: 'Hidden', points: 300, when: 'Monday' }] });
