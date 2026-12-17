@@ -202,6 +202,26 @@ test('Confirm projects both shoulder positions before clipping camera bounds', (
   assert.deepEqual(options.center, { x: 100, y: 450, depth: 1 });
   off();
 });
+test('Library routes reframe and rebuild when resized to portrait', t => {
+  const f = fixture(t, { narrow: true }), previous = globalThis.window;
+  let resize, refreshed;
+  globalThis.window = {
+    addEventListener(type, fn) { if (type === 'resize') resize = fn; },
+    removeEventListener() {},
+  };
+  const camera = { fov: 45 };
+  f.menu.context.camera = { camera };
+  const host = { active: true, route: 'library' };
+  const off = attachSharedMenuFraming(f.menu, host, () => true, () => { refreshed = host.route; });
+  t.after(() => { off(); globalThis.window = previous; });
+  for (const route of ['library', 'archive', 'for-you']) {
+    host.route = route;
+    camera.fov = 45;
+    resize();
+    assert.equal(refreshed, route);
+    assert.notEqual(camera.fov, 45);
+  }
+});
 test('actual shared framing never writes hidden/gameplay/XR camera',t=>{
   const f=fixture(t,{narrow:true}),previous=globalThis.window,listeners=new Set();
   globalThis.window={addEventListener(e,f){listeners.add(f);},removeEventListener(e,f){listeners.delete(f);}};
