@@ -6,6 +6,8 @@ import { join } from 'node:path';
 
 const compact = text => text.replace(/\s/gu, '');
 const project = readFileSync(new URL('../../../LICENSE', import.meta.url), 'utf8');
+const engine = readFileSync(new URL('../../theme-demo/frutiger-aqua/lib/PLAYCANVAS-LICENSE', import.meta.url), 'utf8');
+const codecs = readFileSync(new URL('../../../THIRD_PARTY_LICENSES.txt', import.meta.url), 'utf8');
 const gpl = readFileSync(new URL('../src/info-gpl-3.txt', import.meta.url), 'utf8');
 const adapter = readFileSync(new URL('../src/screens-info-v2.js', import.meta.url), 'utf8');
 const longUrl = adapter.match(/export const INFO_SOURCE_URL = '([^']+)'/)?.[1];
@@ -34,7 +36,8 @@ function coverage(expected, fragments) {
 export async function checkInfo({ page, ok, change, checkpoint, navSettings, shotsOut, label = 'wide' }) {
   mkdirSync(shotsOut, { recursive: true });
   await navSettings();
-  await change('v2-settings-info');
+  await change('v2-settings-data');
+  await change('data-info');
   await checkpoint();
   const read = () => page.evaluate(() => {
     const ml = window.__ml, live = [...ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
@@ -91,7 +94,8 @@ export async function checkInfo({ page, ok, change, checkpoint, navSettings, sho
     if (step === 599) throw new Error('Info Down never reached final page');
   }
   await capture('final');
-  const results = { project: coverage(project, fragments), gpl: coverage(gpl, fragments), longUrl: coverage(longUrl, fragments),
+  const results = { project: coverage(project, fragments), engine: coverage(engine, fragments),
+    codecs: coverage(codecs, fragments), gpl: coverage(gpl, fragments), longUrl: coverage(longUrl, fragments),
     gplUrl: coverage('https://www.gnu.org/licenses/gpl-3.0.txt', fragments) };
   for (const [name, result] of Object.entries(results)) ok(result.complete, `${label}: entire supplied ${name} painted through native paging${result.complete ? '' : `; missing ${result.missingText}`}`);
   ok(middle && !last.down && last.up, `${label}: middle capture and final native paging boundary reached`);

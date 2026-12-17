@@ -1,25 +1,23 @@
-// Thin review-host adapter. This is supplied review fixture copy, NOT a runtime
-// dependency inventory. Root467 owns live decoder notices and legal copy.
-// The project notice is verbatim from this repository's LICENSE. GPL-3 is a
-// verbatim reference document (including its own copying notice), not a claim
-// that this app or a named decoder is GPL licensed. No service is called.
+// Credit the Demo engine separately from the game's reference notices.
+// The Assembly codec inventory already includes the full GPL and LGPL texts.
 import { narrowFramedScreens } from '@aerobeat/web-ui/menu-kit';
 import { createInfoScreen } from '@aerobeat/web-ui/screens';
 import projectLicense from '../../../LICENSE?raw';
-import gplReference from './info-gpl-3.txt?raw';
+import engineLicense from '../../theme-demo/frutiger-aqua/lib/PLAYCANVAS-LICENSE?raw';
+import gameNotices from '../../../THIRD_PARTY_LICENSES.txt?raw';
 import { homeV2State } from './screens-home-v2.js';
 import { mountScreen } from './shared-screen.js';
 
-// A genuine project source destination with a deliberately long unbroken
-// fragment for wrapping coverage. Opening is optional: this review supplies no
-// openSource action and never reports a fabricated navigation success.
-export const INFO_SOURCE_URL = 'https://github.com/AeroBeat-Workouts/aerobeat-web-assembly/blob/menu-layouts/LICENSE#project-license-reference-full-notice-copyright-permission-conditions-and-warranty';
+// Pin the reference to the Assembly revision that supplied these notices.
+export const INFO_SOURCE_URL = 'https://github.com/AeroBeat-Workouts/aerobeat-web-assembly/blob/9209782993fbec16d4df8c47c5cad17dab157df4/THIRD_PARTY_LICENSES.txt';
 export const infoV2Model = Object.freeze({ title: 'Info', notices: Object.freeze([
   Object.freeze({ id: 'project', name: 'AeroBeat Web Assembly', license: 'MIT License',
-    copyright: null, body: projectLicense.replace(/^MIT License\r?\n\r?\n/, ''), sourceUrl: INFO_SOURCE_URL }),
-  Object.freeze({ id: 'gpl-reference', name: 'GNU General Public License — reference document',
-    license: 'Version 3, 29 June 2007', copyright: null,
-    body: gplReference, sourceUrl: 'https://www.gnu.org/licenses/gpl-3.0.txt' }),
+    copyright: null, body: projectLicense.replace(/^MIT License\r?\n\r?\n/, ''), sourceUrl: 'https://github.com/AeroBeat-Workouts/aerobeat-web-assembly/blob/menu-layouts/LICENSE' }),
+  Object.freeze({ id: 'engine', name: 'PlayCanvas Engine', license: 'MIT License',
+    copyright: null, body: engineLicense, sourceUrl: 'https://github.com/playcanvas/engine' }),
+  Object.freeze({ id: 'game-codecs', name: 'Game codec notices (reference only; not bundled in Demo)',
+    license: 'Ogg Vorbis · includes GPL and LGPL version 3', copyright: null,
+    body: `${gameNotices}\nGPL v3: https://www.gnu.org/licenses/gpl-3.0.txt`, sourceUrl: INFO_SOURCE_URL }),
 ]) });
 
 narrowFramedScreens.add('home-v2-info');

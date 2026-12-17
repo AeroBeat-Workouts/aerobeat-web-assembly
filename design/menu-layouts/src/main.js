@@ -34,7 +34,7 @@ import { createV2Screens, createV2State, resetCreateV2, mixedDraftV2, ALLOW_BEAT
 import { recordingsV2Screens, recordingsV2State, resetRecordingsV2 } from './screens-recordings-v2.js';
 import { iconV2Screens } from './screens-icon-v2.js';
 import { avatarV2Screens, avatarV2State, resetAvatarV2, AVATAR_ICONS } from './screens-avatar-v2.js';
-import { under13Screens, u13State, resetU13, becomeChild, becomeParent, parentAllows, childAccount, SAMPLE_GRANTS, CHILD_MARKETS } from './screens-under13.js';
+import { under13Screens, familyRouteAllowed, u13State, resetU13, becomeChild, becomeParent, parentAllows, childAccount, SAMPLE_GRANTS, CHILD_MARKETS } from './screens-under13.js';
 import { applyTheme, bindThemeRefresh, themeRows } from './theme-seam.js';
 import { attachFitFraming, FRAME_MARGIN } from './framing-fit.js';
 import { syncTokens, CENTRE } from './tokens.js';
@@ -170,6 +170,13 @@ const nav = {
     }
     if (!registered(id)) { id = returningPlayer() ? 'home-v2' : 'setup'; params = {}; }
     if (!params || typeof params !== 'object' || Array.isArray(params)) params = {};
+    if (state.account === 'guest' && ['account-data-download', 'account-data-delete'].includes(id)) {
+      id = 'settings-data'; params = {};
+    }
+    const friendsRoute = id === 'settings-friends' || (params.origin === 'settings-friends' && ['safety-confirm', 'safety-report'].includes(id));
+    if (!familyRouteAllowed(id, params) || (friendsRoute && (state.account === 'guest' || !['adult', 'teen'].includes(state.age)))) {
+      id = 'home-v2'; params = { panel: 'settings' };
+    }
     // An existing immersive session needs calibration, not another Enter VR screen.
     // This does not change the saved-calibration policy or start an XR session itself.
     if (id === 'setup-vr' && menu.xr.active) id = 'tpose';

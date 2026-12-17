@@ -656,7 +656,7 @@ const YOUR_ACTIVITY = [
 const sentReactions = new Set();
 /** The friend-code QR as already-decoded artwork (canvas) for the shared presenter. */
 let qrImage = null;
-function friendQr() {
+export function friendQr() {
   if (qrImage) return qrImage;
   qrImage = document.createElement('canvas'); qrImage.width = qrImage.height = 240;
   qr(qrImage.getContext('2d'), 'https://aerobeat-workouts.com/f/K7QM2P', 0, 0, 240);

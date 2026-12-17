@@ -188,7 +188,7 @@ function settings(ctx) {
     data: () => open('settings-data'),
     multiplayer: () => open('settings-multiplayer'),
     privacy: state.account === 'guest' ? undefined : () => open('privacy'),
-    safety: () => open('settings-safety'),
+    friends: state.account !== 'guest' && ['adult', 'teen'].includes(state.age) ? () => open('settings-friends') : undefined,
     theme: () => open('home-v2-theme'),
     themes: () => open('settings-rewards'),
     weekly: () => nav.go('weekly-goal', { edit: true, from: 'home-v2', fromParams: { panel: 'settings' }, next: 'home-v2', nextParams: { panel: 'settings' } }),

@@ -2729,7 +2729,7 @@ const cards = row => page.evaluate(row => [...window.__ml.kit.items].filter(i =>
 // drawn text >= TEXT_MIN, live targets >= TARGET_MIN, >= TARGET_GAP between adjacent targets and strokes >= STROKE_MIN,
 // all from the live kit profile (kit.metrics: desktop 14/44/12, phone 22/75/16, VR 25/75/25; tools/legibility.mjs).
 const LINT_ROUTES = new Set(['home-v2', 'home-v2-info', 'home-v2-preview', 'home-v2-theme', 'home-v2-audio', 'home-v2-camera-controls', 'home-v2-achievements', 'home-v2-calibration',
-  'home-v2-create', 'home-v2-recordings', 'home-v2-avatar', 'settings-multiplayer', 'settings-safety', 'settings-data', 'safety-confirm', 'safety-report',
+  'home-v2-create', 'home-v2-recordings', 'home-v2-avatar', 'settings-multiplayer', 'settings-friends', 'settings-data', 'safety-confirm', 'safety-report',
   'account-data-download', 'account-data-delete', 'privacy-policy', 'pause', 'pause-calibration', 'between', 'confirm',
   'setup', 'setup-webcam', 'setup-vr', 'tpose', 'age', 'country', 'multiplayer-options', 'signin', 'handle', 'avatar',
   'u13-parent', 'u13-pending', 'u13-approved', 'u13-parent-dashboard', 'u13-parent-confirm']);
@@ -3510,32 +3510,49 @@ async function checkMultiplayer() {
 }
 async function checkSafetyAndData() {
   await setupV2(); await navSettings();
-  await step('v2-settings-safety', 'settings-safety'); await checkpoint();
-  const before = (await part('safety-mute'))?.label;
-  await change('safety-mute'); ok((await part('safety-mute'))?.label !== before, 'native Mute changes the selected athlete only');
-  await change('safety-mute'); ok((await part('safety-mute'))?.label === before, 'native Unmute restores the selected athlete');
-  await step('safety-block', 'safety-confirm'); await step('safety-confirm-cancel', 'settings-safety');
-  ok((await part('safety-block'))?.label === 'Block', 'cancelled Block leaves athlete unblocked');
-  await step('safety-block', 'safety-confirm'); await step('safety-confirm-yes', 'settings-safety');
-  ok((await part('safety-block'))?.label === 'Unblock', 'confirmed Block updates the review-local athlete');
-  await step('safety-report', 'safety-report'); await step('safety-reason-1', 'safety-confirm');
+  ok(!await part('v2-settings-safety'), 'Friends replaces Safety');
+  await step('v2-settings-friends', 'settings-friends'); await checkpoint();
+  const choose = async key => {
+    if (await part('social-tab-options') && !await part(`social-${key}`)) await change('social-tab-options');
+    await change(`social-${key}`);
+  };
+  const openFirst = async () => { if (!await part('social-card-0')) await choose('friends'); await change('social-card-0'); };
+  await choose('show'); ok(!!await part('social-qr') && !await part('social-entry'), 'Show friend code displays the QR only');
+  await choose('scan'); ok(!!await part('social-entry') && !await part('social-qr'), 'Scan has separate manual entry');
+  await choose('friends'); await openFirst(); await change('social-mute-0');
+  await change('social-card-1'); ok(!!await part('social-mute-1'), 'Mute leaves other athletes unchanged'); await change('social-close');
+  await openFirst(); await change('social-unmute-0'); await openFirst();
+  ok(!!await part('social-mute-0'), 'Unmute restores the selected athlete');
+  await step('social-block-0', 'safety-confirm'); await step('safety-confirm-cancel', 'settings-friends');
+  await openFirst(); ok(!!await part('social-block-0'), 'cancelled Block leaves athlete unblocked');
+  await step('social-block-0', 'safety-confirm'); await step('safety-confirm-yes', 'settings-friends');
+  await choose('blocked'); await change('social-card-0');
+  ok(!!await part('social-unblock-0'), 'confirmed Block updates the review-local athlete');
+  await step('social-unblock-0', 'safety-confirm'); await step('safety-confirm-yes', 'settings-friends');
+  await openFirst(); await step('social-flag-0', 'safety-report'); await step('safety-reason-1', 'safety-confirm');
   ok((await part('safety-confirm-body'))?.text.includes('Harassment'), 'Report confirmation retains the selected reason');
-  await step('safety-confirm-yes', 'settings-safety');
-  ok(await page.evaluate(() => window.__ml.multiplayerState.reports.some(r => r.reason === 'Harassment')) && (await part('safety-history'))?.text.some(t => t.includes('could not be sent')), 'review-local report retains the reason and honestly reports it was not sent');
+  await change('safety-confirm-yes');
+  ok(await page.evaluate(() => window.__ml.multiplayerState.reports.some(r => r.reason === 'Harassment')) && (await part('safety-confirm-body'))?.text.some(t => t.includes('could not be sent')), 'review-local report retains the reason and honestly reports it was not sent');
+  await step('safety-confirm-cancel', 'settings-friends');
   await navSettings(); await step('v2-settings-data', 'settings-data');
   await step('data-download', 'account-data-download');
   ok((await part('account-rights-explanation'))?.text.some(t => t.includes('Account download is unavailable')), 'Download my data honestly reports the unavailable account archive');
   await step('account-rights-done', 'settings-data'); await step('data-delete', 'account-data-delete');
   ok(await part('data-delete-confirm') === null, 'Delete requires a separate native review before confirmation');
+  await step('data-delete-review', 'account-data-delete');
+  await step('account-rights-done', 'settings-data');
+  ok(await page.evaluate(() => window.__ml.state.account === 'free'), 'Keep my account returns to More without deleting');
+  await step('data-delete', 'account-data-delete');
+  ok(await part('data-delete-confirm') === null, 'Cancellation clears confirmation on reopen');
   await step('data-delete-review', 'account-data-delete'); await change('data-delete-confirm');
   ok(!!await part('data-delete-unavailable') && await page.evaluate(() => window.__ml.state.account === 'free'), 'confirmed review deletion reports unavailable and never deletes the real account');
   await step('account-rights-done', 'settings-data'); await backToHome();
 }
 async function checkMoreLegal() {
   const links = [
-    ['data-terms', 'https://www.aerobeat-workouts.com/legal/terms/', /Terms/i],
-    ['data-policy', 'https://www.aerobeat-workouts.com/legal/privacy/', /Privacy/i],
-    ['data-copyright', 'https://www.aerobeat-workouts.com/help/copyright/', /Copyright/i],
+    ['data-terms', new URL('./legal/terms/index.html', page.url()).href, /Terms/i],
+    ['data-policy', new URL('./legal/privacy/index.html', page.url()).href, /Privacy/i],
+    ['data-copyright', new URL('./help/copyright/index.html', page.url()).href, /Copyright/i],
   ];
   for (const [label, account, years] of [['guest', 'guest', null], ['teen', 'free', 15], ['subscriber', 'premium', 30]]) {
     await setupV2({}, account);
@@ -3564,7 +3581,10 @@ async function checkMoreLegal() {
       if (key === 'data-policy') await step('privacy-policy-done', 'settings-data');
       ok(await screen() === 'settings-data', `${label} legal navigation preserves More as its return context`);
     }
-    ok(!!await part('data-download') && !!await part('data-delete'), `${label} legal entries sit alongside existing data-rights entries`);
+    for (const id of ['data-download', 'data-delete', 'data-sharing']) {
+      const entry = await part(id);
+      ok(!!entry && Boolean(entry.disabled) === (account === 'guest'), `${label} ${id} requires an account without blocking legal links`);
+    }
     ok(await page.evaluate(before => window.__ml.state.account === before.account
       && JSON.stringify(window.__ml.multiplayerState.preferences) === before.preferences
       && window.__mlMediaRequests.length === before.media, before), `${label} legal navigation does not sign in, change sharing choices or open microphone/camera`);
