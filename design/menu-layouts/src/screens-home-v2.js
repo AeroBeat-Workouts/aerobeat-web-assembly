@@ -212,6 +212,7 @@ export function buildHomeV2Bars(ctx) {
   };
   const openSettings = route => { homeV2State.panel = 'settings'; nav.go(route, { from: 'home-v2', fromParams: { panel: 'settings' } }); };
   const utilities = [
+    ...(ctx.settingsBack ? [{ id: 'back', icon: 'back', tip: 'Back', onSelect: () => nav.back() }] : []),
     { id: 'mode', icon: modeIcon(menu), onSelect: () => {
       const action = menu.xr.active ? menu.xr.exit() : state.input === 'vr' ? menu.xr.enter()
         : document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
