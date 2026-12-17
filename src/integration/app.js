@@ -57,7 +57,7 @@ import { renderSearchV2 } from "./search-v2.js";
 import { playlistSearchResults } from "./search-playlists.js";
 import { videoPreference } from "./video-preference.js";
 import { renderLibraryV2 } from "./library-v2.js";
-import { createSearchController } from "./search-controller.js";
+import { chartReadiness, createSearchController } from "./search-controller.js";
 import { createTextEntry, setTheme, themeWorlds } from "@aerobeat/web-ui/menu-kit";
 import { MOUSE_WORKOUT_NOTICE } from "@aerobeat/web-ui/screens";
 import { renderOnboardingV2, ONBOARDING_V2_ROUTES } from "./onboarding-v2.js";
@@ -1204,6 +1204,18 @@ function selectPlaylist(playlist, initialSongId = null) {
   if (!playlist || playlist.source === "loading") return;
   if (playlist.removed) { leaveRound5(); void openRemovedPlaylist(playlist); return; }
   if (vertical.playlist !== playlist) vertical.songAudioPreview?.stop();
+  // Resolve only the selected daily/archive; preserve the map identities used by song edits.
+  if (playlist.source === 'aerobeat-api') {
+    const pending = playlist.maps.filter(map => map.provider === 'beatsaver' && map.versionHash && !map.beatsaverDifficulties);
+    if (pending.length) void chartReadiness((path, options) => auth.api.request(path, options), pending).then(rows => {
+      if (vertical.playlist !== playlist || vertical.route !== 'preview' || vertical.busy || starting || state.mode !== 'menu') return;
+      for (const map of pending) {
+        const levels = rows.get(`${map.mapId.toLowerCase()}:${map.versionHash.toLowerCase()}`)?.beatsaverDifficulties;
+        if (levels) map.beatsaverDifficulties = levels;
+      }
+      if (rows.size) refreshRound5();
+    });
+  }
   vertical.previewReturn = ["search", "library", "archive", "for-you"].includes(vertical.route) ? vertical.route : "home";
   vertical.playlist = playlist; vertical.charts = 'aerobeat'; vertical.previewOrder = undefined; vertical.songEdits = undefined; vertical.page = 0; vertical.error = "";
   vertical.progress = undefined; vertical.progressMine = null;
@@ -1586,14 +1598,15 @@ function showRound5(route, supplied = null, actions = null) {
           setSongPreview: setSongAudioPreview,
           setSongSkipped: (id, skipped) => { if (typeof skipped === "boolean") editSong(id, { skipped }); },
           setChoice(difficulty, charts) {
-            if (!accepts(view.model.settings, difficulty, charts)) return;
+            if (!current() || !accepts(primaryView().model.settings, difficulty, charts)) return;
             vertical.difficulty = difficulty;
             vertical.charts = charts;
             vertical.error = '';
             refreshRound5();
           },
           setSongChoice(id, difficulty, charts) {
-            const song = view.model.playlist.songs.find(item => item.id === id);
+            if (!current()) return;
+            const song = primaryView().model.playlist.songs.find(item => item.id === id);
             if (song && accepts(song.settings, difficulty, charts)) editSong(id, { difficulty, charts });
           },
           usePlaylistSettings: id => editSong(id, null),
