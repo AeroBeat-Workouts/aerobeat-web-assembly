@@ -20,10 +20,34 @@ function observe() {
   if (!x?.round5?.kit || !x.game.graph || !x.menu) return {};
   const { menu, game, state, round5 } = x;
   const canvas = menu.app.graphicsDevice.canvas, bounds = canvas.getBoundingClientRect();
-  const hits = menu.hands.targetsOnScreen(), targets = {}, parts = [], disabled = [];
+  const hits = menu.hands.targetsOnScreen(), targets = {}, parts = [], disabled = [], playlists = {};
+  let paint;
+  // between.js paints a 16-unit track below the wrapped label on a transparent
+  // plate. Find its opaque band, then measure the highlight on the centre row.
+  function measureTrack(p) {
+    const { width, height } = p.canvas, ctx = p.canvas.getContext('2d');
+    const scale = width / p.canvasSize[0], left = Math.round(20 * scale);
+    const column = ctx.getImageData(width >> 1, 0, 1, height).data;
+    let run = 0;
+    for (let y = Math.floor(64 * scale); y < height; y++) {
+      run = column[y * 4 + 3] === 255 ? run + 1 : 0;
+      if (run < 15 * scale) continue;
+      const row = y - Math.round(7 * scale), total = width - 2 * left;
+      const pixels = ctx.getImageData(left, row, total, 1).data;
+      let filled = 0, track = 0;
+      for (let i = 0; i < pixels.length; i += 4) {
+        const rgb = pixels[i] * 65536 + pixels[i + 1] * 256 + pixels[i + 2];
+        if (rgb === 0x385360 || rgb === 0xd3e2eb) track++;
+        else if (pixels[i + 3] === 255) filled++;
+      }
+      if (filled + track >= total - 4) return { row, filled, total, fraction: filled / total };
+    }
+  }
   for (const p of round5.kit.items) {
     if (!p.alive || p.removing || p.hidden || p.want !== 1) continue;
     if (p.show >= .5) parts.push(p.key);
+    if (p.key === 'between-progress' && p.show >= .5 && p.canvas && p.betweenPhase === 'loading') paint = measureTrack(p);
+    if (p.playlist?.id) playlists[p.key] = p.playlist.id;
     if (p.disabled) disabled.push(p.key);
     const hit = hits[p.id];
     if (!hit || !p.target?.live || p.disabled || p.show < .99 || menu.moving) continue;
@@ -35,7 +59,7 @@ function observe() {
   }
   const g = game.graph.gameplay?.getSnapshot(), c = game.getBodyCalibrationSnapshot();
   const tracking = game.getBodyTrackingSnapshot(), prep = state.run?.preparation;
-  return { ms: performance.now(), route: round5.route, parts, disabled, targets,
+  return { ms: performance.now(), route: round5.route, parts, disabled, targets, playlists, paint,
     guest: !x.auth.signedIn && !x.auth.athlete, song: state.run?.map?.id, position: state.run?.position,
     session: g?.session?.state, time: g?.session?.timelinePositionMs,
     reason: g?.countdown?.reason, digit: g?.countdown?.value,
@@ -54,9 +78,16 @@ async function journey(browser, profile) {
   const page = await browser.newPage({ viewport, deviceScaleFactor: 1, hasTouch: phone, isMobile: phone });
   const report = { url, viewport, video: path.basename(video), steps: [], errors: [] };
   page.on('pageerror', e => report.errors.push(e.message));
-  page.on('framenavigated', frame => { if (frame === page.mainFrame()) console.log(profile, 'navigation', frame.url().split('?')[0]); });
+  const origin = new URL(url).origin;
+  page.on('framenavigated', frame => {
+    if (frame === page.mainFrame()) report.steps.push({ navigation: new URL(frame.url()).origin });
+  });
+  const inApp = () => new URL(page.url()).origin === origin;
   page.on('crash', () => console.error(profile, 'renderer crash'));
-  const read = () => page.evaluate(observe);
+  const read = () => {
+    assert(inApp(), 'Left Guest app; refusing further interaction');
+    return page.evaluate(observe);
+  };
   const capture = async (name, sample) => {
     console.log(profile, name, sample.route, sample.session, sample.time);
     report.steps.push({ name, ...sample });
@@ -76,13 +107,17 @@ async function journey(browser, profile) {
     throw Error(`Timed out waiting for ${label}`);
   }
   async function click(key, scroll) {
-    const s = await wait(key, s => s.targets[key] || (scroll && s.targets[scroll] && !s.parts.includes(key)));
+    const s = await wait(key, s => s.targets[key] || (scroll && s.targets[scroll]
+      && (!s.parts.includes(key) || s.disabled.includes(key))));
     if (!s.targets[key]) {
       await click(scroll);
       await page.waitForTimeout(500);
       return click(key);
     }
-    report.steps.push({ click: key, ms: s.ms, route: s.route });
+    if (key === 'v2-card-0-0') {
+      assert(s.playlists[key] && s.playlists[key] === s.playlists['v2-hero'], 'Daily thumbnail must match hero');
+    }
+    report.steps.push({ click: key, point: s.targets[key], ms: s.ms, route: s.route });
     if (phone) await page.touchscreen.tap(...s.targets[key]);
     else {
       await page.mouse.click(...s.targets[key], { delay: 80 });
@@ -111,21 +146,47 @@ async function journey(browser, profile) {
     await ceremony('cal-first', 'home');
     await click('v2-utility-calibrate');
     await ceremony('cal-home', 'home');
-    await click('v2-hero');
+    if (phone) {
+      // Observe the browser event and hands.js's actual consumed target; no synthetic dispatch.
+      page.on('console', msg => {
+        if (msg.text().startsWith('flat-input:')) report.steps.push(JSON.parse(msg.text().slice(11)));
+      });
+      await page.evaluate(() => {
+        const app = window.__integration;
+        const log = data => console.debug('flat-input:' + JSON.stringify({ ms: performance.now(), route: app.round5.route, ...data }));
+        for (const type of ['pointerdown', 'click']) window.addEventListener(type, e => {
+          log({ type, trusted: e.isTrusted, point: [e.clientX, e.clientY], element: e.composedPath()[0].tagName });
+        }, { capture: true, passive: true });
+        let last;
+        app.menu.hands.onState(s => {
+          if (s.consumed && s.consumed !== last) log({ consumed: s.consumed.name });
+          last = s.consumed;
+        });
+      });
+    }
+    // Same openPlaylist action, without tapping the phone hero that redirected to login.
+    await click(phone ? 'v2-card-0-0' : 'v2-hero');
+    if (phone) await click('preview-tab-playlist');
     await capture('preview', await wait('Daily Preview', s => s.route === 'preview' && s.targets['preview-workout-cta']));
     await click('preview-workout-cta');
     const loading = await wait('Up Next', s => s.route === 'between' && s.loading === 'loading'
       && Number.isFinite(s.progress) && s.parts.includes('between-progress'), 90000);
-    await capture('loading', loading);
-    let progress = loading.progress;
-    const playing = await wait('first song', s => {
-      if (s.loading === 'loading' && s.progress !== progress) {
-        assert(s.progress >= progress && s.progress <= 1, 'Invalid loading progress');
-        progress = s.progress;
-        report.steps.push({ ms: s.ms, phase: s.phase, progress });
-      }
+    const fills = report.fills = [];
+    function sample({ ms, phase, progress, paint }) {
+      const last = fills.at(-1);
+      assert(progress >= (last?.progress ?? 0) && progress <= 1, 'Invalid loading progress');
+      if (paint) assert(paint.fraction <= progress + 3 / paint.total, 'Paint exceeds reported work');
+      if (!last || last.phase !== phase || last.progress !== progress || last.paint?.filled !== paint?.filled)
+        fills.push({ ms, phase, progress, paint });
+    }
+    sample(loading);
+    // Poll during screenshot capture too: a paint transition lasts just 240 ms.
+    const [, playing] = await Promise.all([capture('loading', loading), wait('first song', s => {
+      if (s.route === 'between' && s.loading === 'loading') sample(s);
       return s.route === 'playing' && s.session === 'playing' && s.time > 0;
-    }, 150000);
+    }, 150000)]);
+    const painted = fills.filter(s => s.paint);
+    assert(painted.at(-1)?.paint.fraction > painted[0]?.paint.fraction, 'No visible loading fill advance sampled');
     assert.equal(playing.position, 0);
     await capture('playing', playing);
     // A continuous recorded T-pose can trigger the native hold before the mouse gets there.
@@ -134,10 +195,25 @@ async function journey(browser, profile) {
     const held = await wait('manual pause', s => s.route === 'paused' && s.session === 'paused_manual' && s.targets['pause-resume']);
     await capture('pause', held);
     const run = await page.evaluateHandle(() => window.__integration.state.run);
-    await click('pause-audio-0-right', 'pause-body-down');
-    await wait('Music 6 / SFX 5', s => s.mix?.musicVolume === .6 && s.mix.sfxVolume === .5);
-    await click('pause-audio-1-left', 'pause-body-down');
-    await capture('volume', await wait('Music 6 / SFX 4', s => s.mix?.musicVolume === .6 && s.mix.sfxVolume === .4));
+    const levels = [5, 5];
+    async function adjust(i, goal) {
+      const prefix = `pause-audio-${i}-`;
+      while (levels[i] !== goal) {
+        const step = Math.sign(goal - levels[i]);
+        const arrow = prefix + (step > 0 ? 'right' : 'left');
+        await click(arrow, 'pause-body-down');
+        levels[i] += step;
+        const endpoint = levels[i] === 0 || levels[i] === 10;
+        const s = await wait(`Music/SFX ${levels.join('/')}`, s => s.mix?.musicVolume === levels[0] / 10
+          && s.mix.sfxVolume === levels[1] / 10 && (!endpoint || (s.disabled.includes(arrow)
+            && s.targets[prefix + (step > 0 ? 'left' : 'right')])));
+        assert.equal(s.time, held.time);
+        if (endpoint) await capture(`${i ? 'sfx' : 'music'}-${goal}`, s);
+      }
+    }
+    for (const goal of [0, 10, 6]) await adjust(0, goal);
+    for (const goal of [10, 0, 4]) await adjust(1, goal);
+    await capture('volume', await read());
     await click('pause-recalibrate', 'pause-body-up');
     const returned = await ceremony('cal-pause', 'paused');
     assert.equal(returned.session, 'paused_manual');
@@ -156,7 +232,7 @@ async function journey(browser, profile) {
     assert.deepEqual(report.errors, []);
   } catch (error) {
     report.failure = error.message;
-    await capture('failure', await read().catch(() => ({}))).catch(() => {});
+    if (inApp()) await capture('failure', await read().catch(() => ({}))).catch(() => {});
     throw error;
   } finally {
     await writeFile(path.join(dir, 'journey.json'), JSON.stringify(report, null, 2));
