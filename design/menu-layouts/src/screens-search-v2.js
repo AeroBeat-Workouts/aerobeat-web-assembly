@@ -210,7 +210,8 @@ export function buildSearchV2(ctx) {
       const end = () => { if (searchV2State.typing) { searchV2State.typing = false; publish(); } };
       searchV2State.typing = true; publish();
       const cancel = textEntry.requestQuery({ value, label: 'Search', maxLength: 32,
-        onChange: v => { searchV2State.query.search = v.slice(0, 32); publish(); }, onSubmit: end, onCancel: end });
+        onChange: v => { searchV2State.query.search = v.slice(0, 32); publish(); },
+        onSubmit: v => { searchV2State.query.search = v; end(); }, onCancel: end });
       return () => { cancel?.(); end(); };
     },
     selectFilter: (tab, id) => {
