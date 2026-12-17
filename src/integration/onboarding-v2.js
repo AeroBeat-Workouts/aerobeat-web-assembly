@@ -1,7 +1,7 @@
 // @ts-check
 // Public bodies; Root retains authentication, policy, calibration and persistence.
 import {buildOnboarding,onboardingGeometry,onboardingButton,setOnboardingEnabled} from '@aerobeat/web-ui/menu-kit';
-import {createSetupScreen,createCalibrationScreen,createBirthdayScreen,createHandleScreen,
+import {createSetupScreen,setupInputModel,createCalibrationScreen,createBirthdayScreen,createHandleScreen,
   createMusicRightsScreen,createAgeNoticeScreen} from '@aerobeat/web-ui/screens';
 
 export const ONBOARDING_V2_ROUTES=Object.freeze(['setup','setup-webcam','setup-vr','setup-mouse','birthday','handle','rights']);
@@ -20,11 +20,8 @@ export function renderOnboardingV2(kit,route,initial,actions) {
     route==='setup-vr'?(view.xrActive?'calibration':'vr'):route==='birthday'&&(view.under13Notice||view.confirming)?'notice':route;
   function model() {
     const base={busy:busy(),disabled:false},kind=mode();
-    if(kind==='setup')return {...base,view:'input',title:view.signedIn?`Welcome Back, ${(view.handle??'').split('#')[0]}`:'Welcome To AeroBeat',
-      subtitle:'How are you working out today?',account:null,choices:['webcam','vr'].map(id=>({id,kind:id,label:id==='webcam'?'Webcam':'VR',
-        detail:view.lockedInput&&view.lockedInput!==id?'Refresh this page to change input mode.':id==='webcam'?'Play with your camera':'Play in your headset',
-        selected:view.input==null?null:view.input===id,available:true,disabled:busy()||Boolean(view.lockedInput&&view.lockedInput!==id)})).concat({
-          id:'mouse',kind:'mouse',label:'Mouse',detail:null,selected:view.input==null?null:view.input==='mouse',available:true,disabled:false})};
+    if(kind==='setup')return setupInputModel({available:['webcam','vr','mouse'],input:view.input,
+      handle:view.signedIn?view.handle:null,lockedInput:view.lockedInput,busy:busy()});
     if(kind==='setup-mouse')return {...base,view:'mouse',title:'Mouse',subtitle:null};
     if(kind==='camera')return {...base,view:'camera',title:'Webcam setup',subtitle:view.returning?'Confirm your saved calibration, or choose Recalibrate.':null,
       camera:{state:view.step,label:view.step==='blocked'?'The camera is blocked':'AeroBeat needs your camera',
