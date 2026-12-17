@@ -32,7 +32,7 @@ import { createXrStartupGuard } from "../integration/xr-startup-guard.js";
 
 /**
  * @param {Object} o
- * @param {(origin: import('playcanvas').Vec3, point: import('playcanvas').Vec3, color: import('playcanvas').Color) => void} o.drawRay
+ * @param {(origin: import('playcanvas').Vec3, point: import('playcanvas').Vec3, color: import('playcanvas').Color, active: boolean) => void} o.drawRay
  * @param {(hand: string) => {x:number,y:number,z:number} | null} [o.equipmentRayOrigin]
  * @param {typeof import("playcanvas")} o.pc
  * @param {import("playcanvas").AppBase} o.app
@@ -308,7 +308,7 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, drawRay, equip
       const end = aim?.overControl ? aim.point : freeEnd.copy(d).mulScalar(1.75).add(origin);
       const color = s === src ? ON : OFF;
       color.a = ray.alpha = Math.min(1, ray.alpha + dt / 0.12);
-      drawRay(origin, end, color);
+      drawRay(origin, end, color, s === src);
     }
     // Stay in empty native-ray input while presenting; source loss must not
     // fall back to a resting desktop pointer or camera wrists.

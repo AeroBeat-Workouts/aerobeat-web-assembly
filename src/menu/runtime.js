@@ -898,12 +898,17 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     designProject(point, rayS);
     return { point, x: rayS.x, y: rayS.y, depth, overControl: Boolean(best) && !changingTheme && !busy() };
   }
+  // On the cream New Year's panels, use the selected ink and slate instead of white.
+  const goldRay = new pc.Color(137 / 255, 97 / 255, 0);
+  const slateRay = new pc.Color(52 / 255, 69 / 255, 101 / 255);
   xr = createXr({
     pc, app, cam, rig, hands, rayToDesign, equipmentRayOrigin, onEntry: onXrEntry,
-    drawRay(origin, point, color) {
+    drawRay(origin, point, color, active) {
       if (!selectorsVisible || screen.id === 'hidden' || showXrBeam?.() === false) return;
       const beam = beams[beamCount++] ??= createXrBeam(pc, app);
-      beam.show(ctx.headPosition, origin, point, color);
+      const ink = theme.id === 'new-years' ? (active ? goldRay : slateRay) : color;
+      ink.a = color.a;
+      beam.show(ctx.headPosition, origin, point, ink);
     },
     prepare: () => prewarmMenuXrParticipants({ pc, app, camera, roots: [exitVr, ...marks.map((mk) => mk.entity)] }),
     onStart: (/** @type {string} */ space) => {
