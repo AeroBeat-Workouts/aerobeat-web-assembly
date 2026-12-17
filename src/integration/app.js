@@ -2254,8 +2254,8 @@ async function applyAthlete() {
     if (vertical.route === "account") void showAccountPlace();
     else showRound5(vertical.route);
   }
-  // Only the signed-in account's explicit API flag enables the read-only developer panel.
-  game.setDevMode(auth.athlete?.devMode === true);
+  // Account permission alone is not a request to display diagnostics.
+  game.setDevMode(auth.athlete?.devMode === true && new URLSearchParams(location.search).get("dev") === "1");
   await applyCaptureAccount();
   [state.premium, state.inbox] = await Promise.all([
     fetchPremiumPlaylists((path) => auth.api.request(path), { signedIn: auth.signedIn }),

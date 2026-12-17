@@ -27,6 +27,19 @@ const webcam = { version: 1, units: 'projected_world', shoulderWidthWorldUnits: 
 const xr = { version: 1, units: 'metres', armSpanM: 1.6, shoulderHeightM: 1.4, eyeToShoulderM: .25, spanMeasurement: 'both' };
 const envelope = () => ({ schemaVersion: 1, profiles: { webcam: structuredClone(webcam), xr: structuredClone(xr) } });
 const flush = async () => { for (let i = 0; i < 16; i++) await Promise.resolve(); };
+test('signed-in admin starts with athlete score dev off unless explicitly requested and authorized', async () => {
+  const { game, auth, context } = host();
+  const modes = [];
+  game.setDevMode = enabled => { modes.push(enabled); };
+  Object.assign(auth, { signedIn: true, tier: 'admin', athlete: { devMode: true } });
+  await context.applyAthlete();
+  context.location.search = '?dev=1';
+  await context.applyAthlete();
+  auth.athlete.devMode = false;
+  await context.applyAthlete();
+  assert.deepEqual(modes, [false, true, false]);
+});
+
 function host(rows = new Map()) {
   const calls = [], routes = [], requests = [], notices = [], capture = [];
   const profile = createCalibrationProfile({ storage: { getItem: k => rows.get(k) ?? null,
