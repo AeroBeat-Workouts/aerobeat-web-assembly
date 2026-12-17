@@ -2729,7 +2729,7 @@ const cards = row => page.evaluate(row => [...window.__ml.kit.items].filter(i =>
 // drawn text >= TEXT_MIN, live targets >= TARGET_MIN, >= TARGET_GAP between adjacent targets and strokes >= STROKE_MIN,
 // all from the live kit profile (kit.metrics: desktop 14/44/12, phone 22/75/16, VR 25/75/25; tools/legibility.mjs).
 const LINT_ROUTES = new Set(['home-v2', 'home-v2-info', 'home-v2-preview', 'home-v2-theme', 'home-v2-audio', 'home-v2-camera-controls', 'home-v2-achievements', 'home-v2-calibration',
-  'home-v2-create', 'home-v2-recordings', 'home-v2-avatar', 'settings-multiplayer', 'settings-friends', 'settings-data', 'safety-confirm', 'safety-report',
+  'home-v2-create', 'home-v2-recordings', 'home-v2-avatar', 'home-v2-icon', 'settings-multiplayer', 'settings-friends', 'settings-data', 'safety-confirm', 'safety-report',
   'account-data-download', 'account-data-delete', 'privacy-policy', 'pause', 'pause-calibration', 'between', 'confirm',
   'setup', 'setup-webcam', 'setup-vr', 'tpose', 'age', 'country', 'multiplayer-options', 'signin', 'handle', 'avatar',
   'u13-parent', 'u13-pending', 'u13-approved', 'u13-parent-dashboard', 'u13-parent-confirm']);
@@ -6725,21 +6725,63 @@ async function checkNavOptions(panelsShown) {
   // Nav switches and resizes rebuild the persistent bars (new geometry); rebase identities on the default option A.
   await rebaseSharedBars();
 }
-// #291: do not expose the new editor before mockup approval, even for Premium.
+// On a fresh reopen there is no prior gear frame to mistake for the edited actor.
+async function checkAvatarDrag() {
+  const frame = () => {
+    const figure = [...window.__ml.kit.items].find(i => i.key === 'avatar-figure' && i.alive && !i.removing && !i.hidden);
+    if (!figure) return null;
+    const c = figure.canvas, pixels = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let count = 0, hash = 0;
+    for (let j = 3; j < pixels.length; j += 4) if (pixels[j] > 16) {
+      count++; hash = (hash * 31 + j + pixels[j - 1]) >>> 0;
+    }
+    return count > 500 ? { hash } : null;
+  };
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  try {
+    const first = await (await page.waitForFunction(frame, null, { polling: 200, timeout: 15000 })).jsonValue();
+    await page.waitForTimeout(400);
+    ok((await page.evaluate(frame))?.hash === first.hash, 'Reduced motion holds the reopened actor still');
+    const { x, y } = await projected('avatar-figure');
+    await page.mouse.move(x, y); await page.mouse.down();
+    try { await page.mouse.move(x + 90, y, { steps: 12 }); } finally { await page.mouse.up(); }
+    await page.waitForTimeout(400);
+    const turned = await page.evaluate(frame);
+    ok(turned && turned.hash !== first.hash, 'Dragging turns the rendered actor');
+    await page.mouse.move(x - 75, y, { steps: 6 }); await page.waitForTimeout(400);
+    ok((await page.evaluate(frame))?.hash === turned.hash, 'Moving after release no longer turns the actor');
+  } finally { await page.emulateMedia({ reducedMotion: null }); }
+}
+// #412–413: the approved editor replaces the title-only hold. Icons remain separate.
 async function checkAvatar() {
-  const body = () => page.evaluate(() => [...window.__ml.kit.items]
-    .filter(i => i.alive && !i.removing && !i.hidden && i.root.enabled && !i.key?.startsWith('v2-'))
-    .map(i => i.key));
+  const readAvatar = () => page.evaluate(() => structuredClone(window.__ml.avatarV2State));
   for (const tier of ['free', 'premium']) {
     await setupV2({}, tier); await navSettings();
-    const before = await page.evaluate(() => JSON.stringify(window.__ml.avatarV2State));
     await step('v2-settings-avatar', 'home-v2-avatar'); await checkpoint();
-    ok((await v2()).panel === 'settings' && (await part('avatar-panel'))?.text.includes('Avatar')
-      && (await body()).join(',') === 'avatar-panel', `${tier}: Avatar title only, no editor or selectable icons`);
+    const before = await readAvatar(), style = before.value.style === 'A' ? 'B' : 'A';
+    await change(`avatar-style-${style}`); await change('avatar-tab-1'); await change('avatar-helmet');
+    const edited = await readAvatar();
+    ok(edited.value.style === style && edited.value.helmet === !before.value.helmet && edited.icon === before.icon,
+      `${tier}: style and helmet commit independently of Icon`);
+    if (await part('avatar-tab-preview')) await change('avatar-tab-preview');
+    ok(!!(await part('avatar-figure'))?.interactive, `${tier}: preview exposes a drag target`);
+    const mode = before.mode === 'flow' ? 'boxing' : 'flow';
+    await change(`avatar-${mode}`); await returnToSettings();
+    await step('v2-settings-avatar', 'home-v2-avatar'); await checkpoint();
+    const reopened = await readAvatar();
+    ok(reopened.mode === mode && reopened.value.style === style && reopened.value.helmet === edited.value.helmet,
+      `${tier}: editor retains style, gear and preview mode on reopen`);
+    if (await part('avatar-tab-preview')) await change('avatar-tab-preview');
+    await checkAvatarDrag();
+    await returnToSettings(); await step('v2-settings-icon', 'home-v2-icon'); await checkpoint();
+    const paid = await part('icon-premium-0');
+    ok(paid && !paid.hidden && paid.disabled === (tier === 'free') && paid.interactive === (tier === 'premium'),
+      `${tier}: paid icon availability matches entitlement`);
+    const previous = (await readAvatar()).icon;
+    await change(tier === 'premium' ? 'icon-premium-0' : 'icon-free-1');
+    const selected = await readAvatar();
+    ok(selected.icon !== previous && selected.value.style === style, `${tier}: selecting an icon preserves the editor`);
     await returnToSettings(); await checkpoint();
-    ok((await v2()).panel === 'settings' && !(await body()).includes('avatar-panel'), 'Avatar returns to Settings via navigation');
-    ok(await page.evaluate(() => JSON.stringify(window.__ml.avatarV2State)) === before,
-      `${tier}: no change to model, colours, Premium or achievement icon selection`);
   }
 }
 // Under-13 child accounts with parental consent (plan 2026-12-04 under13 §2–7, Bead z16y6; mockup):
