@@ -283,6 +283,17 @@ test('XR held buttons without genuine T-pose cannot fill ring or capture',async 
   h.tick(5100);assert.equal(h.game.getBodyCalibrationSnapshot().status,'measured');
 });
 
+test('returning VR setup closes before first XR update without dropping proportions or granting readiness',async t=>{
+  const h=harness(t),saved=xrProfile();
+  const pending=await h.game.requestBodyCalibration({source:'xr',host:h.host,profile:saved});
+  assert.equal(pending.status,'pending');assert.equal(pending.tracking,false);
+  await h.game.cancelBodyCalibration(); // pre-shell auto-continue before any host tick
+  const kept=h.game.hostedVrCalibration;
+  assert.equal(kept?.bodyMetricsProfile,saved);
+  assert.equal(kept.session,h.host.app.xr.session);
+  assert.equal(kept.body,null);assert.equal(h.game.getBodyCalibrationSnapshot().calibrationId,null);
+});
+
 test('XR release/rehold replaces saved and then measured geometry only after each new genuine capture',async t=>{
   const h=harness(t),saved=xrProfile();await h.game.requestBodyCalibration({source:'xr',host:h.host,profile:saved});h.tick(0);
   assert.equal(h.game.getBodyCalibrationSnapshot().status,'restored');
@@ -402,7 +413,8 @@ test('XR first-run commits actual same-frame native T-pose only after hold; fres
   h.buttons();
   await h.game.requestBodyCalibration({source:'xr',host:h.host,profile:JSON.parse(JSON.stringify(first.measuredProfile))});
   assert.equal(h.game.getBodyCalibrationSnapshot().status,'pending');
-  assert.equal(h.game.hostedVrCalibration,null);
+  assert.deepEqual(h.game.hostedVrCalibration.bodyMetricsProfile,first.measuredProfile);
+  assert.equal(h.game.hostedVrCalibration.body,null,'no previous placement before live tracking');
   const relaxed={head:pose(4,1.1,-2),grips:{left:pose(3.8,.8,-2),right:pose(4.2,.8,-2)}};
   assert.equal(xrTposeCalibration(relaxed.grips,relaxed.head),null);h.xr(relaxed);h.tick(1100);
   const returned=h.game.getBodyCalibrationSnapshot();

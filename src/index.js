@@ -1809,7 +1809,10 @@ export class AeroGame extends HTMLElement {
           };
           state.frameHandle = requestAnimationFrame(tick);
         } else {
-          this.hostedVrCalibration = null;
+          // Returning setup can close before the first update. Keep validated
+          // proportions now, not a body pose or a live calibration ID.
+          this.hostedVrCalibration = profile ? { session: state.xrSession, body: null, mode: "flow", seq: 0,
+            bodyMetricsProfile: profile, activeHand: state.activeHand, seated: state.seated } : null;
           state.onFrame = () => this.runBodyCalibrationFrame(state, performance.now());
           host.app.on("update", state.onFrame);
         }
@@ -4010,7 +4013,10 @@ export class AeroGame extends HTMLElement {
             finish(new DOMException("Hosted preparation was superseded", "AbortError")); return;
           }
           const state = snapshot.session.state;
-          if (state !== lastState) { lastState = state; onProgress?.({ phase: "body-readiness", state }); }
+          const xr = this.xrPresentation;
+          const needsPose = Boolean(xr && !xr.playCalibrationId && !xr.keptCalibration);
+          const key = `${state}:${needsPose}`;
+          if (key !== lastState) { lastState = key; onProgress?.({ phase: "body-readiness", state, needsPose }); }
           if (state === "countdown" || state === "playing") finish();
           else if (["idle", "stopped", "completed", "destroyed", "error"].includes(state)) finish(new Error(`hosted_start_not_ready: ${state}`));
         } catch (error) { finish(error); }
@@ -4254,7 +4260,15 @@ export class AeroGame extends HTMLElement {
     const presentation = { generation, body: createXrCalibration(), mode: startMode, calibration: xrModeCalibration(createXrCalibration(), startMode), recentred: false, automaticFeedback: this.testAutomaticFeedbackEnabled, playCalibrationId: null, playCalibrationSeq: 0, tposeSinceMs: null, lostSinceMs: null, pausePressed: false, resumePressed: false, stickPressed: false, recalibrate: false, menuSinceMs: null, exiting: false, fadeInFromMs: options.fadeIn === true ? -1 : null };
     // Next song in the same hosted session: keep the athlete's T-pose (no new prompt).
     const kept = this.hostedVr && this.hostedVrCalibration && this.hostedVrCalibration.session === (this.hostedVr.app?.xr?.session ?? null) ? this.hostedVrCalibration : null;
-    if (kept) { presentation.body = kept.body; presentation.mode = kept.mode; presentation.calibration = xrModeCalibration(kept.body, kept.mode); presentation.recentred = true; presentation.playCalibrationSeq = kept.seq; presentation.keptCalibration = true; presentation.bodyMetricsProfile = kept.bodyMetricsProfile ?? null; presentation.bodyMetricsHand = kept.activeHand; presentation.bodyMetricsSeated = kept.seated; }
+    if (kept) {
+      if (kept.body) {
+        presentation.body = kept.body; presentation.mode = kept.mode;
+        presentation.calibration = xrModeCalibration(kept.body, kept.mode);
+      }
+      presentation.recentred = true; presentation.playCalibrationSeq = kept.seq; presentation.keptCalibration = true;
+      presentation.bodyMetricsProfile = kept.bodyMetricsProfile ?? null;
+      presentation.bodyMetricsHand = kept.activeHand; presentation.bodyMetricsSeated = kept.seated;
+    }
     else this.hostedVrCalibration = null;
     this.xrHudKey = ""; this.xrDevPanelKey = "";
     this.xrPresentation = presentation;
