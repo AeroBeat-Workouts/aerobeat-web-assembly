@@ -33,6 +33,7 @@ import { aeroUiIntentEventName, defineAeroUiElements, snapVisualTestVolume } fro
 import { createLiveCameraSourceDescriptor } from "@aerobeat/web-video";
 import { appMetadata } from "./release-metadata.js";
 import { songActivity } from "./activity-calories.js";
+import { createSongFever } from "./song-fever.js";
 import { abCaptureFilename, abCaptureReadiness, buildAbJudgementCapture } from "./ab-judgement-capture.js";
 import { createPlayMovementRecorder } from "./play-movement-recording.js";
 import { parsePlayMovementFile } from "./play-movement-replay.js";
@@ -1194,6 +1195,7 @@ export class AeroGame extends HTMLElement {
         else await this.commitInitialAudioForAction(owner, sessionGeneration, actionGeneration);
         if (ownershipBailed || checkOwnership()) return this.getSnapshot();
         sessionCommitted = true;
+        this.songFever = purpose === "play" ? createSongFever(this.activeGameplayConfiguration?.resolvedEvents) : null;
         this.webcamPlayCaptureGeneration = needsWebcamMeasurement ? sessionGeneration : null;
         if (adaptivePlan && adaptiveSiblings) this.beginAdaptiveSong(graph, adaptivePlan, adaptiveSiblings, sessionGeneration);
         if (purpose === "play" && !xrInput) this.beginPlayMovementRecording(graph);
@@ -3665,6 +3667,7 @@ export class AeroGame extends HTMLElement {
           try {
             graph.gameplay.advance({ timestampMs:advanceTimestampMs, clock:audioClock, ...(visualTest ? (productionTestFrame === null ? {} : {input:productionTestFrame.input,interaction:productionTestFrame.interaction}) : xrPlay ? (input ? {input} : {}) : {input}), ...(equipmentMode === null || advanceEquipmentPoses === null ? {} : {equipmentPoses:advanceEquipmentPoses}), lease:this.leaseSnapshotForGameplay() });
           } finally { this.scoringFrameEquipmentProjector = null; }
+          this.songFever?.observe(graph.gameplay.getSnapshot());
           if (this.xrPresentation) this.pulseXrHits(graph, judgementsBefore);
           if (!visualTest && !xrPlay) {
             const resultState = graph.gameplay.getSnapshot().session.state;
@@ -4128,7 +4131,7 @@ export class AeroGame extends HTMLElement {
           this.sessionStartRequested = false; this.activeSessionAction = "";
         }
         this.finishAdaptiveSong(reason === "completed" ? "completed" : "stopped");
-        const summary = graph ? (() => { const g = graph.gameplay.getSnapshot(), p = Array.isArray(g.scorePartitions) ? g.scorePartitions[0] : null; return { score: Number(p?.score ?? 0), maxCombo: Number(p?.maxCombo ?? 0), hits: Number(p?.hits ?? 0), misses: Number(p?.misses ?? 0), state: g.session.state, timelinePositionMs: g.session.timelinePositionMs, athlete: this.lastAthleteResult, ...songActivity(g.session, this.sessionInputKind, p) }; })() : null;
+        const summary = graph ? (() => { const g = graph.gameplay.getSnapshot(), p = Array.isArray(g.scorePartitions) ? g.scorePartitions[0] : null; return { score: Number(p?.score ?? 0), maxCombo: Number(p?.maxCombo ?? 0), hits: Number(p?.hits ?? 0), misses: Number(p?.misses ?? 0), state: g.session.state, timelinePositionMs: g.session.timelinePositionMs, athlete: this.lastAthleteResult, ...songActivity(g.session, this.sessionInputKind, p), ...this.songFever?.finish(g) }; })() : null;
         this.hostedPlayEndReason = reason;
         const flat = Boolean(this.hostedFlat);
         let stopFailure = null;

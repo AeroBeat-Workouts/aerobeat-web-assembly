@@ -54,15 +54,31 @@ export function previewScreenModel(view) {
     };
   });
   const skippedCount = songs.filter(song => song.skipped).length;
-  const friends = view.progress?.friends;
-  const progress = !view.signedIn
-    ? { kind: 'copy', label: 'Progress', detail: 'Sign in to see your progress.' }
-    : { kind: 'copy', label: 'Progress', detail: view.progress?.loading === true ? 'Loading progress'
-      : Array.isArray(friends) && friends.length ? friends.map(friend => `${friend.handle}: ${friend.score}`).join(' · ')
-        : 'No progress is available.' };
+  const { mine, last, friends = [], completions, loading } = view.progress ?? {};
+  const points = value => value.toLocaleString('en-US');
+  const score = (label, result) => finite(result?.points)
+    ? { label, value: points(result.points), detail: copy(result.when) } : null;
+  const best = score('Personal Best', mine);
+  const latest = score('Last', last);
+  const board = view.signedIn ? friends.filter(friend => finite(friend.points) && copy(friend.handle).trim()) : [];
+  if (view.signedIn && best && board.length) board.push({ handle: 'You', points: mine.points, self: true });
+  const progress = {
+    kind: 'scores', best, last: latest,
+    completions: finite(completions) ? `${completions} ${completions === 1 ? 'completion' : 'completions'}` : null,
+    friends: board.sort((a, b) => b.points - a.points)
+      .map(row => [row.handle, points(row.points), row.self === true]),
+    global: [],
+    audienceCopy: {
+      friends: { label: 'Friends', detail: !view.signedIn ? 'Sign in to see friend scores.'
+        : loading ? 'Loading friend scores…' : 'No friend scores yet.' },
+      global: { label: 'Global', detail: 'Global scores are unavailable.' },
+    },
+  };
   return {
     playlist: {
       providerIcons,
+      completed: Boolean(latest || best || (finite(completions) && completions > 0)),
+      completedOn: latest?.detail || best?.detail || null,
       id: playlist.id, name: copy(playlist.name), summary: `${maps.length} ${maps.length === 1 ? 'song' : 'songs'}`,
       length: maps.length && maps.every(map => finite(map.seconds))
         ? `${Math.round(maps.reduce((sum, map) => sum + map.seconds, 0) / 60)} min` : null,
@@ -97,6 +113,7 @@ export function previewScreenModel(view) {
     theme: theme ? { available: true, enabled: view.useTheme === true, locked: !view.themeAllowed,
       name: theme.name, artwork: view.themeImage, disabled: locked } : null,
     progress,
+    ...(view.sessionBoard ? { sessionBoard: view.sessionBoard } : {}),
     start: { label: 'Workout', enabled: maps.length > skippedCount && !view.playDisabled && !view.playLocked && !view.loading,
       reason: view.playLocked ? 'This workout uses Premium features.' : view.error || null },
     busy: view.loading === true, message: view.error || null,

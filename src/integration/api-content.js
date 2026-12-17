@@ -664,7 +664,7 @@ export function activityBody(event) {
 export function recordActivity(api, event) {
   if (!api.signedIn) return;
   const body = activityBody(event);
-  if (body) api.postJson("/v1/activity", body).catch(() => {});
+  if (body) return api.postJson("/v1/activity", body).catch(() => {});
 }
 
 // ---------------------------------------------------------------------------

@@ -43,6 +43,57 @@ test('Shuffle changes Preview and Workout together without moving edits or mutat
 const provider = { id: 'beatsaver:63ea', provider: 'beatsaver', songName: 'Actual provider song',
   versionHash: 'd18d33e15faab989cc67b7a1ce0b03950295764f',
   previewUrl: 'https://cfcdn.beatsaver.com/d18d33e15faab989cc67b7a1ce0b03950295764f.mp3' };
+function scores(progress, signedIn = false) {
+  return previewScreenModel({ playlist: { maps: [] }, modifiers: {}, imageFor: () => null, signedIn, progress });
+}
+
+test('A lower graded session best does not replace an earlier device personal best', () => {
+  const sessionBoard = { kind: 'scores', best: { label: 'Best', value: '1,500', detail: 'E' } };
+  const model = previewScreenModel({ playlist: { maps: [] }, modifiers: {}, imageFor: () => null,
+    signedIn: false, sessionBoard, progress: { mine: { points: 2400, when: 'Monday' } } });
+  assert.deepEqual(model.sessionBoard, sessionBoard);
+  assert.deepEqual(model.progress.best, { label: 'Personal Best', value: '2,400', detail: 'Monday' });
+  assert.deepEqual(model.progress.friends, []);
+});
+
+test('Guest keeps local best separate from latest completion and sees no social scores', () => {
+  const model = scores({ mine: { points: 1250, when: 'Monday' }, last: { points: 0, when: 'Tuesday' },
+    completions: 2, friends: [{ handle: 'Hidden', points: 300, when: 'Monday' }] });
+  assert.equal(model.progress.kind, 'scores');
+  assert.deepEqual(model.progress.best, { label: 'Personal Best', value: '1,250', detail: 'Monday' });
+  assert.deepEqual(model.progress.last, { label: 'Last', value: '0', detail: 'Tuesday' });
+  assert.equal(model.progress.completions, '2 completions');
+  assert.equal(model.playlist.completed, true);
+  assert.equal(model.playlist.completedOn, 'Tuesday');
+  assert.deepEqual(model.progress.friends, []);
+  assert.match(model.progress.audienceCopy.friends.detail, /sign in/i);
+});
+
+test('Friends ranks real bests by numeric points, not recency, without changing source order', () => {
+  const friends = Object.freeze([{ handle: 'Recent', points: 90, when: 'Today' },
+    { handle: 'Higher', points: 2000, when: 'Yesterday' }]);
+  const model = scores({ mine: { points: 400, when: 'Monday' }, friends }, true);
+  assert.deepEqual(model.progress.friends, [['Higher', '2,000', false], ['You', '400', true], ['Recent', '90', false]]);
+  assert.equal(model.progress.last, null);
+  assert.equal(model.playlist.completedOn, 'Monday');
+  assert.equal(friends[0].handle, 'Recent');
+  assert.deepEqual(model.progress.global, []);
+  assert.match(model.progress.audienceCopy.global.detail, /unavailable/i);
+  assert.equal(scores({ friends }, true).playlist.completed, false);
+});
+
+test('Missing and loading scores never imply completion or a ranking', () => {
+  for (const input of [undefined, { loading: true, mine: null, last: null, friends: [] }]) {
+    const model = scores(input, true);
+    assert.equal(model.playlist.completed, false);
+    assert.equal(model.playlist.completedOn, null);
+    assert.equal(model.progress.best, null);
+    assert.equal(model.progress.last, null);
+    assert.deepEqual(model.progress.friends, []);
+    assert.match(model.progress.audienceCopy.friends.detail, input ? /loading/i : /no friend/i);
+  }
+});
+
 function playlist(maps, patch = {}) {
   const view = { playlist: { id: 'actual', maps }, modifiers: { oneHanded: null, speed: 1 },
     difficulty: 'easy', mode: 'flow', lane: 'off', paid: true, signedIn: false, loading: false,

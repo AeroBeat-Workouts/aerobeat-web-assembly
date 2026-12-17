@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
+import * as playlistScores from '../src/integration/playlist-scores.js';
 import { priorDailies } from '../src/integration/api-content.js';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -94,6 +95,51 @@ function menuFixture() {
     destroy() { for (const fn of [...destroyed]) fn(); },
   };
 }
+test('completed Guest run returns to the same Preview with its own score, never a signed-in score', () => {
+  const { context: c, daily } = fixture();
+  const values = new Map();
+  c.pickerStorage = () => ({ getItem: key => values.get(key), setItem: (key, value) => values.set(key, value) });
+  c.probe.selectPlaylist(daily);
+  assert.equal(c.primaryView().progress, undefined);
+  const start = source.indexOf('function backToMenu()');
+  vm.runInContext(source.slice(start, source.indexOf('\n}', start) + 2), c);
+  c.showHosted = c.menu.setHidden = c.refreshLibraryPlace = c.dispatchEvent = () => {};
+  c.CustomEvent = class {};
+  c.apiContent.playlistFinished = (playlist, summary) => {
+    assert.equal(playlist, daily);
+    assert.equal(summary.partial, false);
+    assert.equal(summary.points, 2718);
+  };
+  c.state.run = { purpose: 'play', guest: true, playlist: daily, queue: daily.maps,
+    songs: [{ map: daily.maps[0], index: 0, end: 'completed', score: 2718 }] };
+  c.backToMenu();
+  c.probe.selectPlaylist(daily);
+  assert.equal(c.primaryView().progress.mine.points, 2718);
+  c.auth.athlete = { id: 'other' };
+  c.probe.selectPlaylist(daily);
+  assert.equal(c.primaryView().progress, undefined);
+});
+
+test('signed-in Preview waits for the matching score post and drops a late read after sign-out', async () => {
+  const { context: c, daily } = fixture();
+  const post = Promise.withResolvers(), read = Promise.withResolvers();
+  const requests = [];
+  c.auth.athlete = { id: 'player' };
+  c.friendsCtl = { state: { me: { enabled: true } } };
+  c.auth.api.friends = { playlist: id => { requests.push(id); return read.promise; } };
+  c.vertical.playlistPost = { id: daily.id, pending: post.promise };
+  c.probe.selectPlaylist(daily);
+  assert.deepEqual(requests, []);
+  post.resolve();
+  await new Promise(setImmediate);
+  assert.deepEqual(requests, [daily.id]);
+  c.auth.athlete = null;
+  c.probe.selectPlaylist(daily);
+  read.resolve({ mine: { points: 500 }, friends: [] });
+  await new Promise(setImmediate);
+  assert.equal(c.primaryView().progress, undefined);
+});
+
 function fixture({storage, search = ''} = {}) {
   const menu = menuFixture(), kit = kitFixture(menu), calls = [];
   const daily = { id: 'daily-real', name: 'Real daily', source: 'aerobeat-api', maps: [{ id: 'map-real', songName: 'Real song', artist: 'Real artist' }] };
@@ -172,7 +218,7 @@ function fixture({storage, search = ''} = {}) {
     previewQueue, shufflePreview,
     themeWorlds, setTheme, saveAthleteThemeId, isThemePickerTier, renderThemesV2: utilityIntentSpy('themes-v2'),
     switcher: { async show(id) { calls.push(['world', id]); context.currentThemeId = id; context.syncKitTheme(); } },
-    ...activity, pickerStorage: () => null, readPlaylistThemeToggle: () => true,
+    ...activity, ...playlistScores, pickerStorage: () => null, readPlaylistThemeToggle: () => true,
     savePlaylistThemeToggle(...args) { calls.push(['theme-toggle', ...args]); },
     getGameSetupSnapshot: () => snapshot, setGameSetupSnapshot(value) { Object.assign(snapshot, value); calls.push(['setup', value]); },
     game: { setWebcamCalibrationCaptureEnabled(enabled) { calls.push(['webcam-capture',enabled]); }, videoElement() { return null; }, getHostedGameplayHudSnapshot() { return { score: 4321, positionSec: 12.34, durationSec: 90 }; },
@@ -227,6 +273,7 @@ function fixture({storage, search = ''} = {}) {
   vm.createContext(context);
   vm.runInContext(source.match(/^const MOUSE_MENU_KEY = .*;$/m)[0], context);
   vm.runInContext(source.slice(source.indexOf('function dataAccountId()'), source.indexOf('function updateAccountDataView(')), context);
+  vm.runInContext(source.match(/^const sessionBoards = .*;\nfunction boardKey\(playlist\) \{[\s\S]*?^\}/m)[0], context);
   context.videoPreference = videoPreference;
   vm.runInContext(source.match(/^const videos = .*;\nconst videoEnabled = .*;$/m)[0], context);
   vm.runInContext(resultsSource, context);
@@ -1565,7 +1612,7 @@ test('activated Friends/Privacy/Themes retain the same shared factory/framing', 
   assert.equal(legacy.length, 1); assert.equal(legacy[0].disposals, 1); assert.equal(shared.length, 1);
   host.show('themes', build); assert.equal(host.kit, shared[0]); assert.equal(shared[0].disposals, 0); assert.equal(legacy.length, 1);
   const framing = readFileSync(new URL('../src/integration/home-kit.js', import.meta.url), 'utf8');
-  assert.match(framing, /framedScreens: new Set\(\['home', 'preview', 'search', 'library', 'archive', 'for-you', 'settings', 'settings-more', 'info', 'friends', 'account', 'options', 'privacy', 'themes', 'camera-menu-controls', \.\.\.ONBOARDING_V2_ROUTES\]\)/);
+  assert.match(framing, /framedScreens: new Set\(\['home', 'preview', 'results', 'search', 'library', 'archive', 'for-you', 'settings', 'settings-more', 'info', 'friends', 'account', 'options', 'privacy', 'themes', 'camera-menu-controls', \.\.\.ONBOARDING_V2_ROUTES\]\)/);
   const routes = source.match(/sharedRoutes: \[([^\]]+)\]/)?.[1];
   assert.ok(routes);
   for (const route of ['home', 'preview', 'search', 'settings', 'friends', 'account', 'options', 'privacy', 'themes', 'playing', 'paused', 'between']) assert.ok(routes.includes(`"${route}"`), `shared route ${route}`);
