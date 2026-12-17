@@ -59,7 +59,7 @@ if (preview35HomeOnly) {
   console.log('OMITTED: already-proven input/anchor/drag/profiles, Preview/content/Charts/History/share/Search, IWER and full crawls. Existing anchors remain separate evidence; omissions are NOT new passes or waivers.');
 }
 if (preview35ContentOnly) {
-  console.log('SCOPE --preview35-content-only: ONLY existing checkPreviewContent35 (native header Bookmark/completion, content/editor/description/report/share/art/provider render, native Search square tile captions and completion rings and phone Close/identity flow), then existing cleanup/count/exit.');
+  console.log('SCOPE --preview35-content-only: ONLY existing checkPreviewContent35 (native header Bookmark/art and Personal Scoreboard completion, content/editor/description/report/share/art/provider render, native Search square tile captions and completion rings and phone Close/identity flow), then existing cleanup/count/exit.');
   console.log('OMITTED: all other Home/Preview/Charts/Shuffle/readiness/Free/History/startup/profile/IWER journeys, Create/Recordings/privacy/calibration/library/gallery crawls. Omitted phases are NOT passes or waivers; all Content35 gates retained.');
 }
 if (preview35ReadinessOnly) {
@@ -286,15 +286,16 @@ async function revealModifier(name) {
 }
 // Producer35's taller real header/editor uses the existing native list chevrons. Never invoke callbacks to reveal.
 async function revealPreview(name) {
-  if (!/^preview-/.test(name) || /-(up|down)$/.test(name) || /^preview-(tab|mod)-/.test(name)) return;
-  const owner = /^preview-report-option-/.test(name) ? 'preview-report-options'
+  const difficultyOption = /^(?:(?:aerobeat|beatsaver)-\d|provider-(?:aerobeat|beatsaver))$/.test(name);
+  if ((!/^preview-/.test(name) && !difficultyOption) || /-(up|down)$/.test(name) || /^preview-(tab|mod)-/.test(name)) return;
+  const owner = difficultyOption ? 'preview-difficulty-options' : /^preview-report-option-/.test(name) ? 'preview-report-options'
     : /^preview-song-(?!\d+$)/.test(name) ? 'preview-editor'
       : name === 'preview-theme' ? 'preview-modifiers'
         : /^(preview-difficulty|preview-charts|preview-progress)$/.test(name) ? 'preview-workout' : 'preview-songs';
   for (let n = 0; n < 30; n++) {
     await settle();
     const state = await page.evaluate(name => {
-      const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === name && (i.target || name === 'preview-unavailable-count')), v = i?.scrollViewports?.[0];
+      const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === name && (i.target || name === 'preview-unavailable-count' || /^provider-(aerobeat|beatsaver)$/.test(name))), v = i?.scrollViewports?.[0];
       if (!i || !v) return null;
       // The native list crops each spec item independently, including header toolbar subtargets.
       const full = i.x - i.w / 2 >= v.x - .01 && i.x + i.w / 2 <= v.x + v.w + .01
@@ -2752,11 +2753,74 @@ async function checkpoint(target = page) {
         && live.some(i => i.key === b.key && i.id === b.id && i.root === b.root));
     }), 'all nine shared bar items retain root identity across actual menu transitions');
     ok(await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden)
-      .every(i => i.key?.startsWith('v2-nav-') || (!['Back', 'Home'].includes(i.label) && !/-(back|home)$/.test(i.key)))), 'shared menus omit redundant per-screen Back/Home targets');
+      .every(i => i.key?.startsWith('v2-nav-')
+        || (window.__screen === 'home-v2-preview' && i.key === 'difficulty-back'
+          && [...window.__ml.kit.items].some(p => p.alive && !p.removing && !p.hidden && p.key === 'difficulty' && p.kind === 'panel' && p.root.enabled))
+        || (!['Back', 'Home'].includes(i.label) && !/-(back|home)$/.test(i.key)))), 'shared menus omit redundant per-screen Back/Home targets (Preview picker local Back is dismissal)');
     ok(await part('account-chip', page) === null, 'Home review has no duplicate legacy account chip');
   }
 }
 async function change(name) { await click(name); await checkpoint(); }
+async function pickDifficulty(provider, level, song = false, capture = null) {
+  const row = song ? 'preview-song-difficulty' : 'preview-difficulty';
+  await change(row);
+  ok(!await part('beatsaver-0') && !await part('beatsaver-1')
+    && !!await part('provider-aerobeat') && !!await part('provider-beatsaver'), 'picker has provider headers and no BeatSaver Auto/Easy');
+  ok(!(await part('provider-beatsaver'))?.text.join(' ').includes('Coming'), 'BeatSaver provider has no retired Coming label');
+  const supplied = await page.evaluate(song => {
+    const model = window.__ml.previewV2Model();
+    return song ? model.playlist.songs.map(s => s.settings) : [model.settings];
+  }, song);
+  // Demo has no real stored-map binding. Read host capability/mask; never fabricate playable BeatSaver data.
+  // The editor selection is SDK-local, so only infer song blocking shared by every actual song.
+  ok(supplied.length > 0 && supplied.every(Boolean), 'picker has authoritative host settings');
+  const blockedLevels = [2, 3, 4, 5].filter(n => supplied.length > 0 && supplied.every(s => s && (s.beatsaverAvailable !== true
+    || (s.beatsaverDifficulties !== undefined && !s.beatsaverDifficulties.includes(n)))));
+  for (const n of blockedLevels) {
+    const cell = await part(`beatsaver-${n}`);
+    ok(cell && !cell.interactive, `BeatSaver ${n} is disabled by host capability/package mask`);
+  }
+  // The native list remembers its page. Capture the AeroBeat start, then physically page to BeatSaver.
+  await revealPreview('provider-aerobeat'); await checkpoint();
+  if (capture) {
+    mkdirSync(shotsOut, { recursive: true });
+    await page.screenshot({ path: join(shotsOut, `${capture}.png`) });
+    console.log('PREVIEW35_PICKER_CAPTURE', JSON.stringify({ capture, row,
+      aerobeat: await part('provider-aerobeat'), beatsaver: await part('provider-beatsaver') }));
+  }
+  if (blockedLevels.length) {
+    const blockedKey = `beatsaver-${blockedLevels[0]}`;
+    const before = await page.evaluate(() => JSON.stringify({ prefs: window.__ml.state.prefs, overrides: window.__ml.state.songOverrides }));
+    await revealPreview(blockedKey); await checkpoint();
+    const blockedPoint = await page.evaluate(key => {
+      const ml = window.__ml, i = [...ml.kit.items].find(i => i.alive && !i.removing && i.key === key);
+      const v = i?.scrollViewports?.[0];
+      // Disabled cells have no hands hit rectangle. Require the whole native cell, not a clipped projection.
+      if (!i || !v || i.hidden || !i.root.enabled || i.show < .99 || ml.scrollBusy?.()
+        || i.x - i.w / 2 < v.x - .01 || i.x + i.w / 2 > v.x + v.w + .01
+        || i.y - i.h / 2 < v.y - .01 || i.y + i.h / 2 > v.y + v.h + .01) return null;
+      const p = ml.menu.context.camera.camera.worldToScreen(i.root.getPosition()), c = ml.menu.app.graphicsDevice.canvas, r = c.getBoundingClientRect();
+      const x = r.left + p.x * r.width / c.width, y = r.top + p.y * r.height / c.height;
+      return Number.isFinite(x) && Number.isFinite(y) && p.z > 0
+        && x >= Math.max(0, r.left) && x <= Math.min(innerWidth, r.right)
+        && y >= Math.max(0, r.top) && y <= Math.min(innerHeight, r.bottom) ? { x, y } : null;
+    }, blockedKey);
+    ok(!!blockedPoint, 'host-disabled cell is whole and projected for physical press');
+    if (capture && blockedPoint) {
+      await page.screenshot({ path: join(shotsOut, `${capture}-beatsaver.png`) });
+      console.log('PREVIEW35_PICKER_BEATSAVER_CAPTURE', JSON.stringify({ capture: `${capture}-beatsaver`, row,
+        point: blockedPoint, beatsaver: await part('provider-beatsaver'), cell: await part(blockedKey), supplied }));
+    }
+    if (blockedPoint) {
+      await page.mouse.click(blockedPoint.x, blockedPoint.y); await page.mouse.move(-10, -10); await checkpoint();
+      ok(await page.evaluate(() => JSON.stringify({ prefs: window.__ml.state.prefs, overrides: window.__ml.state.songOverrides })) === before
+        && !!await part('provider-aerobeat') && !await part('premium-tip'), 'physical host-disabled BeatSaver press is inert and keeps picker open');
+    }
+  }
+  await change(`${provider}-${level}`);
+  const label = ['Auto', 'Easy', 'Medium', 'Hard', 'Expert', 'Expert+'][level];
+  ok((await part(row))?.text.includes(`${label} ● ${provider === 'beatsaver' ? 'BeatSaver' : 'AeroBeat'}`), 'atomic difficulty/provider choice is displayed');
+}
 async function checkpointNoBars() { await settle(); await checkText(); await checkLegibility(); }
 /** Settings from the bottom nav: its own nav item (desktop/VR), else More where a phone's kit overflow holds it.
  * Declared beside checkpoint(): both live in the Home v2 block scope. */
@@ -3837,8 +3901,8 @@ async function checkFreeContent() {
     // Charts package item 1: difficulty is FREE for every account (no lock, the press changes it). Rebuild after the
     // direct pref reset so the screen draws (and steps from) Auto, not a value left by an earlier check.
     await page.evaluate(() => { window.__ml.state.prefs.options.difficulty = 'auto'; window.__ml.nav.refresh(); }); await checkpoint();
-    await change('preview-difficulty');
-    ok(await page.evaluate(() => window.__ml.state.prefs.options.difficulty === 1) && (await part('preview-difficulty'))?.text.includes('Easy') && !(await part('preview-difficulty'))?.locked,
+    await pickDifficulty('aerobeat', 1);
+    ok(await page.evaluate(() => window.__ml.state.prefs.options.difficulty === 1) && (await part('preview-difficulty'))?.text.includes('Easy ● AeroBeat') && !(await part('preview-difficulty'))?.locked,
       `${account} chooses a fixed difficulty for free (Auto → Easy, no lock)`);
     await page.evaluate(() => { window.__ml.state.prefs.options.difficulty = 'auto'; window.__ml.nav.refresh(); }); await checkpoint();
     await change('preview-mode-boxing');
@@ -3887,9 +3951,8 @@ async function checkPreviewShuffleReady() {
         // require enabled input when fully visible, and authoritative readiness on EVERY frame regardless of scroll.
         const full = i => { const v = i?.scrollViewports?.[0]; return i && !i.hidden && i.root.enabled && (!v || (i.y - i.h / 2 >= v.y - .01 && i.y + i.h / 2 <= v.y + v.h + .01)); };
         const editor = live.some(i => i.key === 'preview-song-editor' && !i.hidden), model = window.__ml.previewV2Model();
-        const autoDifficulty = live.some(i => i.key === 'preview-song-difficulty' && (window.__mlDrawnText.get(i.canvas) || []).includes('Auto'));
-        const editorBusy = editor && live.filter(i => /^preview-song-(skip|difficulty|charts|reset)$/.test(i.key) && full(i))
-          .some(i => i.disabled && !(i.key === 'preview-song-charts' && autoDifficulty && (window.__mlDrawnText.get(i.canvas) || []).includes('AeroBeat')));
+        const editorBusy = editor && live.filter(i => /^preview-song-(skip|difficulty|reset)$/.test(i.key) && full(i))
+          .some(i => i.disabled);
         const scrolling = Boolean(window.__ml.scrollBusy?.());
         if (!cta || !text?.includes('Workout') || (!scrolling && full(cta) && cta.disabled) || model.busy || !model.start.enabled || (!scrolling && editorBusy) || loading.length) {
           // OBSERVATION ONLY: retain the original full()/failure gate above, including every bad frame.
@@ -3926,7 +3989,7 @@ async function checkPreviewShuffleReady() {
   const shuffled = await order();
   ok(shuffled.join() !== base.join() && [...shuffled].sort().join() === [...base].sort().join() && await shuffledFact() === true, `Shuffle reorders the same songs and sets shuffled:true: ${JSON.stringify(shuffled)}`);
   await readyWhile('changing mode', () => change('preview-mode-mixed'));
-  await readyWhile('changing difficulty', () => change('preview-difficulty'));
+  await readyWhile('changing difficulty', () => pickDifficulty('aerobeat', 1));
   await readyWhile('changing a modifier', () => change('preview-mod-obstacles'));
   await readyWhile('changing the theme', () => change('preview-theme'));
   ok(JSON.stringify(await order()) === JSON.stringify(shuffled), 'settings changes keep the shuffled order (no reload)');
@@ -3967,16 +4030,11 @@ async function checkPreviewCharts() {
   };
   await page.evaluate(() => { const ml = window.__ml; ml.state.prefs.mode = 'flow'; ml.state.prefs.charts = 'auto'; ml.state.prefs.options.difficulty = 'auto'; ml.state.songOverrides = {}; ml.nav.refresh(); });
   await checkpoint();
-  const charts = await part('preview-charts');
-  ok(JSON.stringify(charts?.text) === JSON.stringify(['Charts', 'AeroBeat']) && !charts.interactive
-    && await page.evaluate(() => window.__ml.previewV2Model().settings.chartsLocked === true), `Auto difficulty forces AeroBeat and disables Charts without subtext: ${JSON.stringify(charts?.text)}`);
-  const beforeAuto = await page.evaluate(() => window.__ml.state.prefs.charts);
-  // Disabled native targets still receive a physical click at their projected centre.
-  const chartsPoint = await page.evaluate(() => { const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'preview-charts');
-    const p = window.__ml.menu.context.camera.camera.worldToScreen(i.root.getPosition()), c = window.__ml.menu.app.graphicsDevice.canvas, r = c.getBoundingClientRect();
-    return { x: r.left + p.x * r.width / c.width, y: r.top + p.y * r.height / c.height }; });
-  await page.mouse.click(chartsPoint.x, chartsPoint.y); await page.mouse.move(-10, -10); await checkpoint();
-  ok(await page.evaluate(() => window.__ml.state.prefs.charts) === beforeAuto && !await part('premium-tip'), 'native Auto-difficulty Charts press is inert, not a Pro upsell');
+  ok(!await part('preview-charts') && await page.evaluate(() => {
+    const v = window.__ml.previewV2Model();
+    return v.settings.chartsLocked === true && v.settings.charts === 'aerobeat' && v.settings.beatsaverAvailable === false
+      && v.playlist.songs.every(s => s.settings.beatsaverAvailable === false);
+  }), 'Auto uses AeroBeat, no separate Charts row, and playlist/every song explicitly disable BeatSaver');
   const rows0 = await songRows();
   const rowSources = await page.evaluate(() => window.__ml.previewV2Model().playlist.songs.map(s => ({ id: s.id, source: s.source.kind === 'aerobeat' ? 'AeroBeat' : s.source.label, mapper: s.source.mapper })));
   ok(rows0.length > 0 && rows0.every(r => { const source = rowSources.find(s => `preview-song-${s.id}` === r.key), copy = r.text.join(' ');
@@ -3985,33 +4043,22 @@ async function checkPreviewCharts() {
   ok(await header() === '0 songs unavailable / skipped', `count reads 0 with Auto: ${await header()}`);
   await revealPreview(rows0.find(r => !r.hidden).key);
   await hoverTooltip(rows0.find(r => !r.hidden).key, 'Click to change', 'preview-playlist');
-  // Only AeroBeat ↔ BeatSaver. Fixed difficulty unlocks Charts; missing exact charts fall back per song.
+  // First slice exposes only AeroBeat; provider fixture metadata cannot enable BeatSaver.
   const records = () => page.evaluate(() => window.__ml.previewV2Model().playlist.songs.map(s => ({
     id: s.id, title: s.title, settings: { ...s.settings }, source: { kind: s.source.kind, label: s.source.label, mapper: s.source.mapper },
     playEnabled: s.playEnabled, skipped: s.skipped, unavailableReason: s.unavailableReason,
   })));
-  await change('preview-difficulty'); // Easy
-  ok((await part('preview-charts'))?.interactive, 'fixed difficulty enables Charts');
-  await change('preview-charts');
+  await pickDifficulty('aerobeat', 1);
   const easy = await records();
-  ok(await page.evaluate(() => window.__ml.state.prefs.charts) === 'beatsaver' && easy.some(s => s.source.kind === 'provider' && s.playEnabled), 'explicit BeatSaver uses available Easy human charts');
-  for (let n = 0; n < 4; n++) await change('preview-difficulty'); // Expert+
-  const beat = await records(), fallback = beat.filter(s => s.source.kind === 'aerobeat');
-  ok(fallback.some(s => easy.find(e => e.id === s.id)?.source.kind === 'provider') && fallback.every(s => s.playEnabled && !s.skipped && !s.unavailableReason)
-    && beat.every(s => s.unavailableReason === 'Removed from BeatSaver' || s.playEnabled),
-    `missing exact BeatSaver difficulty falls back to playable AeroBeat: ${JSON.stringify(beat)}`);
+  ok(easy.every(s => s.settings.chartsLocked && s.settings.charts === 'aerobeat'), 'Easy is AeroBeat-only');
+  await pickDifficulty('aerobeat', 5);
   for (const mode of ['boxing', 'mixed']) {
     await change(`preview-mode-${mode}`);
-    ok((await part('preview-charts'))?.interactive && (await part('preview-charts'))?.text.includes('BeatSaver')
-      && (await records()).filter(s => s.playEnabled).every(s => s.source.kind === 'aerobeat' && !s.skipped), `${mode} falls back per song without a mode-wide Charts lock`);
-    await change('preview-charts');
-    ok(await page.evaluate(() => window.__ml.state.prefs.charts) === 'aerobeat', `${mode} allows choosing AeroBeat`);
-    await change('preview-charts');
-    ok(await page.evaluate(() => window.__ml.state.prefs.charts) === 'beatsaver', `${mode} allows choosing BeatSaver (no Auto option)`);
+    ok((await records()).filter(s => s.playEnabled).every(s => s.source.kind === 'aerobeat' && !s.skipped), `${mode} keeps playable AeroBeat charts`);
   }
   await change('preview-mode-flow');
-  await change('preview-difficulty'); // Expert+ → Auto; stored BeatSaver remains but effective source is AeroBeat.
-  ok(!(await part('preview-charts'))?.interactive && (await records()).filter(s => s.playEnabled).every(s => s.source.kind === 'aerobeat'), 'returning to Auto difficulty forces AeroBeat again');
+  await pickDifficulty('aerobeat', 0);
+  ok((await records()).filter(s => s.playEnabled).every(s => s.source.kind === 'aerobeat'), 'returning to Auto keeps AeroBeat');
   // Per-song editor: open the first row.
   const first = await page.evaluate(() => `preview-song-${window.__ml.previewV2Model().playlist.songs[0].id}`), id = first.replace('preview-song-', '');
   await change(first);
@@ -4020,8 +4067,8 @@ async function checkPreviewCharts() {
       const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing), editor = live.find(i => i.key === 'preview-song-editor' && i.kind === 'panel');
       const settings = live.find(i => i.key === 'preview-workout' && i.kind === 'panel');
       return editor && settings && Math.abs(editor.x - settings.x) < .01 && settings.hidden
-        && ['preview-song-play', 'preview-song-skip', 'preview-song-difficulty', 'preview-song-charts', 'preview-song-reset'].every(k => live.some(i => i.key === k));
-    }), 'a song row opens its CENTER editor (Play/Skip, difficulty, Charts/reset), retaining wide Modifiers/Playlist and suspended Settings');
+        && ['preview-song-play', 'preview-song-skip', 'preview-song-difficulty', 'preview-song-reset'].every(k => live.some(i => i.key === k));
+    }), 'a song row opens its CENTER editor (Play/Skip, combined difficulty/provider, reset), retaining wide Modifiers/Playlist and suspended Settings');
   const descriptionFixture = await page.evaluate(() => { const p = window.__ml.previewV2Model().playlist;
     return { playlist: p.id, song: p.songs[0].id, description: p.songs[0].description }; });
   ok(descriptionFixture.playlist === 'search-1' && descriptionFixture.song === id && typeof descriptionFixture.description === 'string' && descriptionFixture.description.trim().length > 0,
@@ -4039,37 +4086,24 @@ async function checkPreviewCharts() {
   } else console.log('  NOT EXERCISED: search-1 native song Read More/Close; mandatory fixture/control assertions FAILED above (no waiver)');
   await change('preview-song-skip');
   ok((await overrides())[athlete]?.[playlistId]?.[id]?.skipped === true, `Skip persists for this athlete and playlist: ${JSON.stringify(await overrides())}`);
-  ok(!(await part('preview-song-charts'))?.interactive && (await part('preview-song-charts'))?.text.includes('AeroBeat'), 'per-song Auto difficulty also disables Charts at AeroBeat');
-  await change('preview-song-difficulty');
-  ok((await overrides())[athlete][playlistId][id].difficulty === 1 && (await part('preview-song-difficulty'))?.text.includes('Easy'), 'per-song difficulty is free and persists (Auto → Easy)');
-  // Playlist Auto exposes effective AeroBeat to songs. An Easy-only override inherits that value,
-  // not the playlist's stored BeatSaver preference; native cycling starts at the displayed AeroBeat.
-  const inheritedSong = (await records()).find(s => s.id === id);
-  ok(inheritedSong?.settings.charts === 'aerobeat' && inheritedSong.settings.chartsLocked === false
-    && JSON.stringify((await part('preview-song-charts'))?.text) === JSON.stringify(['Charts', 'AeroBeat'])
-    && (await part('preview-song-charts'))?.interactive,
-    `per-song Easy inherits effective AeroBeat from playlist Auto, with Charts unlocked: ${JSON.stringify(inheritedSong)}`);
-  for (const charts of ['beatsaver', 'aerobeat', 'beatsaver']) {
-    await change('preview-song-charts');
-    const saved = (await overrides())[athlete][playlistId][id], actual = (await records()).find(s => s.id === id);
-    const text = (await part('preview-song-charts'))?.text;
-    ok(saved.charts === charts && actual?.settings.charts === charts && actual.settings.chartsLocked === false
-      && JSON.stringify(text) === JSON.stringify(['Charts', charts === 'aerobeat' ? 'AeroBeat' : 'BeatSaver']),
-      `native per-song Charts cycle stores and displays explicit ${charts} (no Auto): ${JSON.stringify({ saved, actual, text })}`);
-  }
-  for (let n = 0; n < 4; n++) await change('preview-song-difficulty'); // Expert+
+  ok(!await part('preview-song-charts'), 'song editor has no separate Charts control');
+  await pickDifficulty('aerobeat', 1, true);
+  const saved = (await overrides())[athlete][playlistId][id];
+  ok(saved.difficulty === 1 && saved.charts === 'aerobeat' && saved.skipped, 'song choice stores difficulty/provider together without losing skip');
+  ok(await page.evaluate(() => window.__ml.state.prefs.options.difficulty === 'auto' && window.__ml.state.prefs.charts === 'aerobeat'), 'song choice does not mutate playlist choice');
+  await pickDifficulty('aerobeat', 5, true);
   const song = (await records()).find(s => s.id === id);
-  ok(song?.id === id && song.settings.charts === 'beatsaver' && song.playEnabled && !song.unavailableReason
-    && song.title === easy.find(s => s.id === id)?.title, 'explicit per-song BeatSaver preserves song identity and availability at the chosen difficulty');
+  ok(song?.id === id && song.settings.charts === 'aerobeat' && song.playEnabled && !song.unavailableReason
+    && song.title === easy.find(s => s.id === id)?.title, 'per-song choice preserves song identity and availability');
   await change('preview-song-close');
   const marked = (await songRows()).find(r => r.key === first);
   ok(marked?.greyed && marked.baseFade === .5 && marked.text.some(t => t.startsWith('• ')) && await header() === '1 songs unavailable / skipped',
     `the skipped song is greyed with an override marker and counted: ${JSON.stringify(marked)} ${await header()}`);
   await change('preview-mode-boxing');
   const boxedSong = (await records()).find(s => s.id === id);
-  ok(boxedSong?.settings.charts === 'beatsaver' && !boxedSong.settings.chartsLocked && boxedSong.source.kind === 'aerobeat'
+  ok(boxedSong?.settings.charts === 'aerobeat' && !boxedSong.settings.chartsLocked && boxedSong.source.kind === 'aerobeat'
     && boxedSong.playEnabled && boxedSong.skipped && boxedSong.title === song.title,
-    'explicit per-song BeatSaver falls back in Boxing without losing identity, skip override or availability');
+    'per-song choice survives Boxing without losing identity, skip override or availability');
   await change('preview-mode-flow');
   ok(JSON.stringify((await records()).map(s => [s.id, s.title])) === JSON.stringify(easy.map(s => [s.id, s.title])), 'provider, mode and per-song changes preserve the playlist song identities and order');
   // Persistence: per athlete (another athlete sees playlist settings) and per playlist (rebuild keeps it).
@@ -4188,7 +4222,7 @@ async function checkPreviewV2() {
     await hoverTooltip('preview-mode-flow', 'Sweep through the notes in smooth arcs.', 'preview-workout');
   }
   // Charts package item 2: no 'Automatic - follows your score' subtext on the difficulty row.
-  ok(!((await part('preview-difficulty'))?.text ?? []).some(t => /Automatic|follows your score/.test(t)) && (await part('preview-difficulty'))?.text.includes('Auto'),
+  ok(!((await part('preview-difficulty'))?.text ?? []).some(t => /Automatic|follows your score/.test(t)) && (await part('preview-difficulty'))?.text.includes('Auto ● AeroBeat'),
     `Difficulty row reads Auto with no Automatic subtext: ${JSON.stringify((await part('preview-difficulty'))?.text)}`);
   const centeredSettings = await page.evaluate(() => ['preview-difficulty', 'preview-charts'].map(key => {
     const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === key);
@@ -4198,18 +4232,14 @@ async function checkPreviewV2() {
     return { key, H, text: ink.map(t => t.text), centered: ink.length === 2 && ink.every(t => Math.abs(t.y - (H / 2 + parseFloat(t.font.match(/([\d.]+)px/)?.[1]) * .36)) < .5)
       && Math.abs(ink[0].y - ink[1].y) < .5 };
   }));
-  ok(centeredSettings.every(r => r.centered) && JSON.stringify(centeredSettings[1]?.text) === JSON.stringify(['Charts', 'AeroBeat']),
-    `Settings label/value pairs share the centered row baseline and Charts has no subtext: ${JSON.stringify(centeredSettings)}`);
-  await change('preview-difficulty');
-  ok((await prefs()).options.difficulty === 1 && (await part('preview-difficulty'))?.text.includes('Easy'), 'Pro Difficulty steps from Automatic to Easy');
-  // Derrick Dec 7 18:46: difficulty names, never "Level #", through the whole cycle.
-  const names = [];
-  for (let k = 2; k <= 5; k++) { await change('preview-difficulty'); names.push(((await part('preview-difficulty'))?.text ?? []).find(t => /^(Easy|Medium|Hard|Expert\+?)$/.test(t)) ?? null); }
-  ok(JSON.stringify(names) === JSON.stringify(['Medium', 'Hard', 'Expert', 'Expert+'])
-    && !((await part('preview-difficulty'))?.text ?? []).some(t => /Level \d/.test(t)), `Preview difficulty reads Easy, Medium, Hard, Expert, Expert+ (no "Level #"): ${JSON.stringify(names)}`);
-  await change('preview-difficulty');
-  ok((await prefs()).options.difficulty === 'auto', 'Preview difficulty cycles back to Automatic after Expert+');
-  await change('preview-difficulty');
+  ok(centeredSettings[0]?.centered && centeredSettings[1]?.missing,
+    `combined difficulty/provider row is centered with no separate Charts row: ${JSON.stringify(centeredSettings)}`);
+  await pickDifficulty('aerobeat', 1);
+  for (let k = 2; k <= 5; k++) await pickDifficulty('aerobeat', k);
+  ok(!((await part('preview-difficulty'))?.text ?? []).some(t => /Level \d/.test(t)), 'difficulty picker uses named levels');
+  await pickDifficulty('aerobeat', 0);
+  ok((await prefs()).options.difficulty === 'auto', 'Preview picker returns to Auto');
+  await pickDifficulty('aerobeat', 1);
   // Derrick 09:04: Premium can turn the playlist theme off and back on.
   ok((await part('preview-theme'))?.locked === false && (await prefs()).useTheme === true, 'Premium Use Theme starts ON and unlocked');
   await change('preview-theme');
@@ -4424,7 +4454,22 @@ async function checkPreviewContent35() {
       description: s.description, audioPreview: s.audioPreview, source: { kind: s.source.kind, label: s.source.label, mapper: s.source.mapper } })) }; });
   const subject = await model(), first = subject.songs[0], songKey = `preview-song-${first.id}`;
   await save();
-  const completionHeader = async (id, completed) => {
+  mkdirSync(shotsOut, { recursive: true });
+  console.log('PREVIEW35_CAPTURE_CONTEXT', JSON.stringify(await page.evaluate(() => ({
+    url: location.href, viewport: [innerWidth, innerHeight], dpr: devicePixelRatio, metrics: window.__ml.kit.metrics }))));
+  await page.screenshot({ path: join(shotsOut, 'preview35-desktop-settings-top.png') });
+  console.log('PREVIEW35_SETTINGS_CAPTURE', JSON.stringify(await part('preview-difficulty')));
+  const captureModifiersEnd = async width => {
+    // Settings owns modifiers in v3. Page only through its physical native chevrons.
+    for (let n = 0; n < 30 && (await part('preview-workout-down'))?.interactive; n++) await change('preview-workout-down');
+    ok(!(await part('preview-workout-down'))?.interactive, `${width} Settings reaches the native final modifier page`);
+    await page.screenshot({ path: join(shotsOut, `preview35-${width}-modifiers-bottom.png`) });
+    console.log('PREVIEW35_MODIFIERS_END_CAPTURE', JSON.stringify({ width, theme: await part('preview-theme'), knees: await part('preview-mod-knees') }));
+    for (let n = 0; n < 30 && (await part('preview-workout-up'))?.interactive; n++) await change('preview-workout-up');
+    ok(!(await part('preview-workout-up'))?.interactive, `${width} Settings returns to native first page`);
+  };
+  await captureModifiersEnd('desktop');
+  const completionScoreboard = async (id, completed, capture = id) => {
     await revealPreview('preview-bookmark'); await settle(); // Its native header stop also reveals the cover.
     const paint = await page.evaluate(() => {
       const ml = window.__ml, p = ml.previewV2Model().playlist, i = [...ml.kit.items].find(i => i.alive && !i.removing && i.key === 'preview-cover');
@@ -4438,11 +4483,28 @@ async function checkPreviewContent35() {
         highlight: strokes.filter(c => c === norm(ml.palette.highlight)).length, muted: strokes.filter(c => c === norm(ml.palette.mutedText)).length,
         circles: [16, 11].every(radius => arcs.some(a => Math.abs(a[2] - radius) < .01 && Math.abs(a[4] - a[3] - Math.PI * 2) < .01)) };
     });
-    ok(paint.id === id && paint.completed === completed && paint.visible && paint.art && paint.circles
-      && paint.highlight === (completed ? 2 : 0) && paint.muted === (completed ? 0 : 1),
-      `native Preview header ${id} completed:${completed} paints ${completed ? 'highlight circle + check' : 'muted empty ring'} on CURRENT cover canvas: ${JSON.stringify(paint)}`);
+    ok(paint.id === id && paint.completed === completed && paint.visible && paint.art && !paint.circles,
+      `native Preview header ${id} retains visible CURRENT cover artwork without retired completion badge: ${JSON.stringify(paint)}`);
     mkdirSync(shotsOut, { recursive: true });
-    await page.screenshot({ path: join(shotsOut, `preview35-header-${id}.png`) });
+    await page.screenshot({ path: join(shotsOut, `preview35-header-${capture}.png`) });
+    if (await part('preview-tab-results')) await change('preview-tab-results');
+    await change('preview-results-personal');
+    const board = await page.evaluate(() => {
+      const ml = window.__ml, v = ml.previewV2Model(), i = [...ml.kit.items].find(i => i.alive && !i.removing && i.key === 'preview-results-board');
+      const norm = c => String(c).replace(/\s/g, '').toLowerCase(), strokes = window.__mlDrawnStrokes.get(i?.canvas) ?? [], arcs = window.__mlDrawnArcs.get(i?.canvas) ?? [];
+      return { id: v.playlist.id, completed: v.playlist.completed, progress: v.progress,
+        visible: Boolean(i && !i.hidden && i.root.enabled && i.show >= .99), ink: (window.__mlDrawnInk.get(i?.canvas) ?? []).map(t => t.text),
+        highlight: strokes.filter(c => c === norm(ml.palette.highlight)).length,
+        check: strokes.filter(c => c === norm(ml.palette.panelFill)).length,
+        circles: [16, 11].every(radius => arcs.some(a => Math.abs(a[2] - radius) < .01 && Math.abs(a[4] - a[3] - Math.PI * 2) < .01)) };
+    });
+    ok(board.id === id && board.completed === completed && board.visible
+      && (completed ? board.circles && board.highlight === 1 && board.check >= 1 && board.ink.includes(board.progress.best?.value ?? 'Completed')
+        : board.highlight === 0 && (board.progress.kind === 'scores' || board.progress.empty ? board.circles : board.ink.includes(board.progress.label))),
+      `Personal Scoreboard ${id} preserves completed:${completed} truth on CURRENT canvas: ${JSON.stringify(board)}`);
+    mkdirSync(shotsOut, { recursive: true });
+    await page.screenshot({ path: join(shotsOut, `preview35-scoreboard-${capture}.png`) });
+    if (await part('preview-tab-workout')) await change('preview-tab-workout');
   };
   await revealPreview('preview-bookmark'); await settle();
   await page.evaluate(() => { const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'preview-bookmark');
@@ -4464,7 +4526,7 @@ async function checkPreviewContent35() {
     bookmarkBefore = painted;
   }
   ok(liveDaily ? /^daily-\d{4}-\d{2}-\d{2}$/.test(todayId) : todayId === 'sample-morning-mix', `Home exposes the expected Daily: ${todayId}`);
-  await completionHeader(todayId, !liveDaily);
+  await completionScoreboard(todayId, !liveDaily);
   const header = (await part('preview-playlist-header'))?.text ?? [], desc = (await part('preview-playlist-description'))?.text ?? [];
   ok(header.includes(subject.name) && header.includes(`${subject.creator} • ${subject.length}`), `real playlist header has title/creator/duration: ${JSON.stringify(header)}`);
   const teaser = (lines, copy) => lines.length === 3 && lines[0] && lines[1].endsWith('...') && lines[2] === 'Read More'
@@ -4623,28 +4685,28 @@ async function checkPreviewContent35() {
   }
   // The rotating Daily cannot guarantee scores, long descriptions or a provider chart.
   await backToHome(); await demoAction('preview-progress-played'); await checkpoint(); await save();
-  await checkHistoryProgress('played'); await completionHeader('sample-morning-mix', true);
+  await checkHistoryProgress('played'); await completionScoreboard('sample-morning-mix', true);
   const played = await model(), sample = played.songs[0], sampleKey = `preview-song-${sample.id}`;
   await checkPlaylistCopy((await part('preview-playlist-description'))?.text ?? [], played.description);
   await change(sampleKey); await center('preview-song-editor'); await checkSongCopy(sample);
+  await page.screenshot({ path: join(shotsOut, 'preview35-desktop-song-editor.png') });
+  await pickDifficulty('aerobeat', 3, true, 'preview35-desktop-song-picker');
+  ok(!await part('preview-song-reset') && !(await liveText()).includes('Reset to playlist settings'), 'song editor has no retired Reset action');
   await change('preview-song-close'); await retained('completed sample Close returns Settings');
-  // The first song need not have a provider chart.
-  // Keep its AeroBeat fallback valid; physically open an actual resolved provider row instead.
-  await change('preview-difficulty'); await change('preview-charts');
+  await pickDifficulty('aerobeat', 2, false, 'preview35-desktop-settings-picker');
   const selection = await page.evaluate(() => { const v = window.__ml.previewV2Model();
-    return { settings: { ...v.settings }, providerId: v.playlist.songs.find(s => s.source.kind === 'provider' && s.playEnabled)?.id ?? null }; });
-  ok(selection.settings.difficulty !== 'auto' && selection.settings.charts === 'beatsaver' && selection.settings.chartsLocked === false && selection.providerId !== null,
-    `native fixed-difficulty BeatSaver selection MUST resolve a real provider fixture: ${JSON.stringify(selection)}`);
-  if (selection.providerId !== null) {
-    await change(`preview-song-${selection.providerId}`);
-    const bs = await previewBrand(selection.providerId);
-    ok(bs.kind === 'provider' && bs.decoded && bs.logo && typeof bs.mapper === 'string' && bs.mapper.length > 0 && bs.text.join(' ').includes('BeatSaver') && bs.text.join(' ').includes(bs.mapper),
-      `BeatSaver decoded logo and real mapper are drawn after native provider selection: ${JSON.stringify(bs)}`);
-    await change('preview-song-close');
-  } else console.log('  NOT EXERCISED: native BeatSaver decoded-logo/mapper render; mandatory provider fixture assertion FAILED above (no waiver)');
+    return { settings: { ...v.settings }, songs: v.playlist.songs }; });
+  ok(selection.settings.difficulty === 2 && selection.settings.charts === 'aerobeat' && selection.settings.beatsaverAvailable === false
+    && selection.songs.every(s => s.settings.beatsaverAvailable === false) && selection.songs.filter(s => s.playEnabled).every(s => s.source.kind === 'aerobeat'),
+    'native combined picker publishes AeroBeat Medium with BeatSaver unavailable on playlist and songs');
   const viewport = page.viewportSize();
   try {
     await page.setViewportSize({ width: 390, height: 844 }); await rebaseSharedBars(); await checkpoint(); await save();
+    console.log('PREVIEW35_PHONE_CAPTURE_CONTEXT', JSON.stringify(await page.evaluate(() => ({
+      url: location.href, viewport: [innerWidth, innerHeight], dpr: devicePixelRatio, metrics: window.__ml.kit.metrics }))));
+    await page.screenshot({ path: join(shotsOut, 'preview35-phone-settings.png') });
+    console.log('PREVIEW35_PHONE_SETTINGS_CAPTURE', JSON.stringify(await part('preview-difficulty')));
+    await captureModifiersEnd('phone');
     await change('preview-tab-playlist'); await retained('mobile local Playlist tab', false);
     await change(sampleKey); await center('preview-song-editor'); await retained('mobile song editor', false);
     const mobile = await previewBrand(sample.id);
@@ -4660,12 +4722,28 @@ async function checkPreviewContent35() {
     await change('preview-tab-playlist'); await change(sampleKey); await center('preview-song-editor');
     await change('preview-song-close'); await retained('mobile Close restores SAME Settings', false);
     ok((await part('preview-tab-workout'))?.interactive && !(await panel('preview-workout'))?.hidden && !(await panel('preview-song-editor')), 'mobile Close returns Settings, not a discarded Playlist editor');
-    await change('preview-tab-modifiers'); await retained('mobile Modifiers tab', false);
+    await change('preview-tab-results'); await change('preview-results-personal'); await retained('mobile Scoreboard tab', false);
+    ok(!(await panel('preview-results'))?.hidden && (await panel('preview-workout'))?.hidden,
+      'mobile Scoreboard is the current panel while retained Settings is hidden');
+    await page.screenshot({ path: join(shotsOut, 'preview35-phone-scoreboard.png') });
+    console.log('PREVIEW35_PHONE_SCOREBOARD_CAPTURE', JSON.stringify(await part('preview-results-board')));
     await change('preview-tab-workout'); await retained('mobile Settings tab', false);
+    await pickDifficulty('aerobeat', 1, false, 'preview35-phone-settings-picker');
+    await change('preview-tab-playlist'); await change(sampleKey);
+    await page.screenshot({ path: join(shotsOut, 'preview35-phone-song-editor.png') });
+    await pickDifficulty('aerobeat', 3, true, 'preview35-phone-song-picker');
+    ok(await page.evaluate(() => window.__ml.previewV2Model().settings.difficulty === 1), 'phone song choice preserves playlist Easy');
+    await page.screenshot({ path: join(shotsOut, 'preview35-phone-song-override.png') });
+    console.log('PREVIEW35_PHONE_OVERRIDE_CAPTURE', JSON.stringify(await part('preview-song-difficulty')));
+    ok(!await part('preview-song-reset') && !(await liveText()).includes('Reset to playlist settings'), 'phone song editor has no retired Reset action');
+    await change('preview-song-close');
+    await backToHome(); await demoAction('preview-progress-unplayed'); await checkpoint();
+    await change('preview-tab-playlist');
+    await completionScoreboard('recommended', false, 'phone-empty-personal');
   } finally { await page.setViewportSize(viewport); await rebaseSharedBars(); await checkpoint(); }
   await backToHome();
   await demoAction('preview-progress-unplayed'); await checkpoint();
-  await completionHeader('recommended', false);
+  await completionScoreboard('recommended', false);
   await backToHome();
   await change('v2-nav-search'); // Existing native Search footer/body, no model or route seam.
   const searchBrandRows = () => page.evaluate(() => {
@@ -4770,30 +4848,26 @@ async function checkPreviewHistoryDemo() {
   }
 }
 async function checkHistoryProgress(entry) {
-    // Progress may be below the Settings clip viewport. Reveal it through its own native chevron.
-    let visible = false;
-    for (let n = 0; n <= 12; n++) {
-      visible = await page.evaluate(() => {
-        const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'preview-progress'), v = i?.scrollViewports?.[0];
-        return Boolean(i && !i.hidden && i.root.enabled && i.show >= .99 && v
-          && i.x - i.w / 2 >= v.x - .01 && i.x + i.w / 2 <= v.x + v.w + .01
-          && i.y - i.h / 2 >= v.y - .01 && i.y + i.h / 2 <= v.y + v.h + .01);
-      });
-      if (visible || n === 12 || !(await part('preview-workout-down'))?.interactive) break;
-      await change('preview-workout-down');
-    }
-    const progress = await page.evaluate(() => window.__ml.previewV2Model()?.progress), ink = (await part('preview-progress'))?.text ?? [];
+    // Revision 3 presents Personal Best in Scoreboard; actual last/best history remains host truth.
+    if (await part('preview-tab-results')) await change('preview-tab-results');
+    await change('preview-results-personal');
+    const visible = await page.evaluate(() => {
+      const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'preview-results-board');
+      return Boolean(i && !i.hidden && i.root.enabled && i.show >= .99);
+    });
+    const progress = await page.evaluate(() => window.__ml.previewV2Model()?.progress), ink = (await part('preview-results-board'))?.text ?? [];
     if (entry === 'played') {
       ok(visible && progress?.kind === 'scores' && progress.last?.label === 'LAST' && progress.last.value === '46,800'
-        && progress.best?.label === 'BEST' && progress.best.value === '48,900'
-        && ['LAST', '46,800', 'BEST', '48,900'].every(t => ink.includes(t))
-        && ['91% · today', '94% · this week'].every(t => ink.join(' ').includes(t)) && !ink.includes('Not played yet'),
-        `Demo Played previously displays real shared LAST/BEST scores and details: ${JSON.stringify({ visible, progress, ink })}`);
+        && progress.last.detail === '91% · today' && progress.best?.label === 'BEST' && progress.best.value === '48,900'
+        && progress.best.detail === '94% · this week'
+        && ink.some(t => t.includes('Personal Best')) && ink.includes('48,900')
+        && ink.join(' ').includes('94% · this week') && !ink.includes('Not played yet'),
+        `Demo Played previously retains actual LAST/BEST history and displays Personal Best in Scoreboard: ${JSON.stringify({ visible, progress, ink })}`);
     } else {
       ok(visible && progress?.kind !== 'scores' && progress?.label === 'Not played yet'
         && ink.join(' ').includes('Not played yet') && ink.join(' ').includes('Your last and best scores will appear here.')
         && !ink.some(t => ['LAST', 'BEST', '46,800', '48,900'].includes(t)),
-        `Demo Not played yet displays shared empty progress, not stale scores: ${JSON.stringify({ visible, progress, ink })}`);
+        `Demo Not played yet displays shared empty Scoreboard, not stale scores: ${JSON.stringify({ visible, progress, ink })}`);
     }
 }
 // Settings > Theme (Derrick 16:07, 0.1.4 mockup): list of themes, preview + Switch theme,

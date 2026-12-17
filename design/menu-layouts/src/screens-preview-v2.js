@@ -1,7 +1,7 @@
 // Home v2 Playlist preview: the shared @aerobeat/web-ui/screens createPreviewScreen body (Modifiers, Workout,
 // Playlist + per-song editor). This module owns the review-local fixtures and rules the kit leaves to the host:
-// effective mode/modifiers/theme, chart source resolution (AeroBeat / BeatSaver with per-song fallback;
-// Difficulty Auto fixes AeroBeat), availability and per-athlete/playlist overrides (state.songOverrides).
+// effective mode/modifiers/theme, atomic difficulty/provider choice (AeroBeat-only first slice;
+// BeatSaver Coming-disabled), availability and per-athlete/playlist overrides (state.songOverrides).
 // Latest supplies a public daily playlist. Save, entitlement, chart and tracking remain simulated.
 import { narrowFramedScreens } from '@aerobeat/web-ui/menu-kit';
 import { createPreviewScreen } from '@aerobeat/web-ui/screens';
@@ -104,6 +104,12 @@ const MODIFIERS = [
 const MODIFIER_KINDS = { video: 'video', onehanded: 'one-handed', lane: 'lane-changes', obstacles: 'obstacles', knees: 'knee-strikes', speed: 'playback-speed' };
 
 // ---- Charts (Derrick 11:40 items 3–5) ---------------------------------------------------------------------------
+// First slice has no approved pre-baked BeatSaver assets. Never infer availability from fixture metadata.
+const validChoice = (difficulty, provider) => ['auto', 1, 2, 3, 4, 5].includes(difficulty) && provider === 'aerobeat';
+function chartSettings(difficulty) {
+  const chartsLocked = ![2, 3, 4, 5].includes(difficulty);
+  return { difficulty, charts: 'aerobeat', chartsLocked, beatsaverAvailable: false };
+}
 // Fixture provider catalogue: which songs have a human (BeatSaver) chart, its mapper and the exact difficulties it
 // covers. Provider charts are Flow-only and have no lane changes, so Boxing/Mixed and lane modifiers fall back to
 // AeroBeat. Deterministic by song title so the same song resolves the same way in every playlist.
@@ -112,8 +118,8 @@ const hash = s => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
 function providerChart(song, playlist) {
   const h = hash(song.title), provider = playlist.source === 'beatsaver' || h % 3 !== 0;
   if (!provider) return null;
-  // Every chart covers Easy..Hard; some also Expert / Expert+.
-  return { mapper: MAPPERS[h % MAPPERS.length], difficulties: new Set([1, 2, 3, ...(h % 2 ? [4] : []), ...(h % 5 === 0 ? [5] : [])]) };
+  // Future provider charts begin at Medium; fixture metadata does not enable them.
+  return { mapper: MAPPERS[h % MAPPERS.length], difficulties: new Set([2, 3, ...(h % 2 ? [4] : []), ...(h % 5 === 0 ? [5] : [])]) };
 }
 const AUTO_LEVEL = 3; // Automatic difficulty resolves to the athlete's current level (mock: Hard)
 const reportOptions = ISSUE_CATEGORIES.map(id => ({ id, label: id === 'copyright' ? 'Copyright' : id === 'offensive/profanity' ? 'Offensive content' : id === 'broken map/song' ? 'Broken map or song' : 'Other' }));
@@ -128,10 +134,9 @@ const songId = (p, i) => String(i);
 /** One song's effective display record: resolved settings, chart source, availability and override truth. */
 function songRecord(p, s, i, playlistSettings, mode) {
   const id = songId(p, i), o = overridesFor(p.id)[id] ?? {};
-  // Difficulty Auto always uses AeroBeat. Explicit provider choices fall back per song, never disable it.
-  const difficulty = o.difficulty ?? playlistSettings.difficulty, chartsLocked = difficulty === 'auto';
-  const requested = o.charts ?? playlistSettings.charts;
-  const charts = chartsLocked || requested === 'auto' ? 'aerobeat' : requested;
+  const difficulty = o.difficulty ?? playlistSettings.difficulty;
+  const settings = chartSettings(difficulty);
+  const { charts } = settings;
   const level = difficulty === 'auto' ? AUTO_LEVEL : difficulty;
   const lane = isPaid() && state.input === 'vr' && previewModifiers().lane !== 'off';
   const chart = providerChart(s, p);
@@ -145,7 +150,7 @@ function songRecord(p, s, i, playlistSettings, mode) {
     : { kind: 'aerobeat', label: 'AeroBeat', mapper: null, logo: providerLogo('aerobeat') };
   const playEnabled = !unavailableReason;
   return { id, title: s.title, artist: s.artist, length: s.length ?? null, artwork: cover(s.cover),
-    description: s.description ?? null, audioPreview: { playing: false, enabled: false }, reportOptions, source, settings: { difficulty, charts, chartsLocked },
+    description: s.description ?? null, audioPreview: { playing: false, enabled: false }, reportOptions, source, settings,
     skipped: o.skipped ?? !playEnabled, overridden: ['skipped', 'difficulty', 'charts'].some(k => k in o), playEnabled, unavailableReason };
 }
 // ---- Shuffle (Derrick Dec 9 10:17) --------------------------------------------------------------------------------
@@ -170,8 +175,7 @@ function previewModel(p) {
   const pref = state.prefs, o = pref.options, paid = isPaid(), mode = effectiveMode(), m = previewModifiers(), webcam = state.input !== 'vr';
   o.difficulty ??= 'auto';
   if (!pref.charts || pref.charts === 'auto') pref.charts = 'aerobeat';
-  const settings = { difficulty: o.difficulty, charts: o.difficulty === 'auto' ? 'aerobeat' : pref.charts,
-    chartsLocked: o.difficulty === 'auto' };
+  const settings = chartSettings(o.difficulty);
   const songs = songOrder(p).map(i => songRecord(p, p.songs[i], i, settings, mode));
   const n = songs.length, playable = songs.filter(s => !s.skipped && s.playEnabled).length;
   const fmt = v => v.toLocaleString('en-US');
@@ -186,6 +190,7 @@ function previewModel(p) {
         : p.description ?? p.themeNote ?? null,
       // Completion is an explicit review-fixture fact, never inferred from a score.
       completed: signedIn() && p.completed === true, reportOptions,
+      providerIcons: { aerobeat: providerLogo('aerobeat'), beatsaver: providerLogo('beatsaver') },
       artwork: previewCover(p), saved: searchV2State.saved.has(p.id), shuffled: isShuffled(),
       unavailableSkippedCount: songs.filter(s => s.skipped || !s.playEnabled).length, songs },
     modes: MODES.map(([id, label, detail]) => ({ id, label, detail, selected: mode === id, locked: !paid && PAID_MODES.has(id), disabled: false })),
@@ -320,10 +325,11 @@ function build(ctx) {
       if (id !== 'speed' || !SPEEDS.includes(value) || !isPaid()) return;
       previewModifiers().speed = value; publish();
     },
-    setDifficulty: value => { state.prefs.options.difficulty = value; publish(); },
-    setCharts: value => {
-      if (state.prefs.options.difficulty === 'auto' || !['aerobeat', 'beatsaver'].includes(value)) return;
-      state.prefs.charts = value; publish();
+    setChoice: (difficulty, provider, part, input) => {
+      if (!validChoice(difficulty, provider)) return;
+      state.prefs.options.difficulty = difficulty;
+      state.prefs.charts = provider;
+      publish();
     },
     setUseTheme: enabled => { if (isPaid()) { state.prefs.useTheme = enabled; publish(); } },
     setSaved: (id, saved) => {
@@ -341,11 +347,9 @@ function build(ctx) {
     // Shuffle randomizes this Preview's song order only; no loading or readiness change (Workout stays ready).
     shuffle: () => { shuffleOrder(p); publish(); },
     setSongSkipped: (id, skipped) => override(id, { skipped }),
-    setSongDifficulty: (id, difficulty) => override(id, { difficulty }),
-    setSongCharts: (id, charts) => {
-      const difficulty = overridesFor(p.id)[id]?.difficulty ?? state.prefs.options.difficulty;
-      if (difficulty === 'auto' || !['aerobeat', 'beatsaver'].includes(charts)) return;
-      override(id, { charts });
+    setSongChoice: (id, difficulty, provider, part, input) => {
+      if (!validChoice(difficulty, provider)) return;
+      override(id, { difficulty, charts: provider });
     },
     usePlaylistSettings: id => { if (song(id) >= 0) { delete overridesFor(p.id)[id]; publish(); } },
   } }));
