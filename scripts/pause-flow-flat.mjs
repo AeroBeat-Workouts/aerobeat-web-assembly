@@ -60,7 +60,7 @@ async function journey(browser, profile) {
   const capture = async (name, sample) => {
     console.log(profile, name, sample.route, sample.session, sample.time);
     report.steps.push({ name, ...sample });
-    await page.screenshot({ path: path.join(dir, `${name}.png`), timeout: 15000 });
+    await page.screenshot({ path: path.join(dir, `${name}.png`), timeout: 60000 });
   };
   async function wait(label, test, timeout = 20000) {
     const until = Date.now() + timeout;
