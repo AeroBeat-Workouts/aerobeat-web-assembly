@@ -141,7 +141,8 @@ function betweenModel(view, actions) {
       subtitle: [copy(song?.artist), copy(song?.length) ?? time(song?.durationSec)].filter(Boolean).join(' · ') || null,
       artwork: song?.coverImage ?? null },
     phase, heading: 'Up next', positionLabel: [position, copy(view.playlist?.name)].filter(Boolean).join(' · ') || null,
-    status: { label, hint: waiting && view.xr && view.needsPose ? 'Arms out · hold both grips for 1 second' : preparationHint(view), percent: pct === null ? null : `${Math.round(pct)}%`, progress: pct === null ? fill : pct / 100 },
+    status: { label, hint: waiting && view.xr && view.needsPose ? 'Arms out · hold both grips for 1 second' : preparationHint(view), percent: pct === null ? null : `${Math.round(pct)}%`, progress: pct === null ? fill : pct / 100,
+      progressLimit: pct === null && fill !== null && !waiting ? view.loadingProgressLimit : null },
     lastSong: view.lastSong || known(view.hitsSoFar) || known(view.minutesSoFar) ? { heading: 'Workout so far', group: null,
       stats: [
         { id: 'minutes', label: 'Minutes', value: number(view.minutesSoFar) ?? 'Unavailable' },

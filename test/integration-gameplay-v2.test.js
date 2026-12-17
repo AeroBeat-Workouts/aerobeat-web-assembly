@@ -131,7 +131,7 @@ function fixture(render, patch = {}, callbacks = {}, { eager = false, camera = f
   Object.assign(actions, callbacks);
   const view = freeze({ ...base(), ...patch }), screen = render(kit, view, actions);
   const find = name => [...items].find(p => p.name === name);
-  const tick = () => { now += 16; for (const { fn } of [...listeners]) fn(); };
+  const tick = (ms = 16) => { now += ms; for (const { fn } of [...listeners]) fn(); };
   // Traverse the actual public scroll controls; never force a clipped target enabled.
   function expose(name) {
     for (let n = 0; n < 20; n++) {
@@ -302,32 +302,54 @@ test('Between explains XR tracking and gives T-pose and grip instructions only w
   } finally { f.cleanup(); }
 });
 
-test('Between eases toward observed preparation milestones, stops on stalls and resets for retry', async () => {
+test('Between keeps moving below the next milestone during long imports and resets for retry', async () => {
   const { createSongPreparation } = await import('../src/integration/song-preparation.js');
   const f = fixture(renderBetweenV2, { preparing: true, loadingProgress: 0 });
   const bar = () => {
     const [track, fill] = f.draw('between-progress').fills;
     return fill ? fill.shape[2] / track.shape[2] : 0;
   };
-  const op = createSongPreparation({ onProgress: p => f.screen.update({ ...f.view, loadingPhase: p.phase, loadingProgress: op.loadingProgress }) });
+  const op = createSongPreparation({ onProgress: p => f.screen.update({ ...f.view, loadingPhase: p.phase,
+    loadingProgress: op.loadingProgress, loadingProgressLimit: op.loadingProgressLimit }) });
   try {
     await op.run(({ onProgress }) => {
       onProgress({ phase: 'request' });
       const first = op.loadingProgress;
       f.tick(); assert.ok(bar() > 0 && bar() < first);
-      const mid = bar();
-      onProgress({ phase: 'download', loadedBytes: 0, totalBytes: 100 });
-      const download = op.loadingProgress;
-      assert.equal(bar(), mid);
-      onProgress({ loadedBytes: 50 });
-      assert.ok(op.loadingProgress > download);
-      for (let i = 0; i < 20; i++) f.tick();
-      assert.ok(Math.abs(bar() - op.loadingProgress) < 1e-6);
-      const before = f.counts(); f.tick(); unchanged(f, before, () => true);
-      onProgress({ phase: 'job' }); assert.ok(op.loadingProgress > download);
+      for (const phase of ['package', 'download', 'convert', 'import']) {
+        const mid = bar(), limit = op.loadingProgressLimit;
+        onProgress({ phase });
+        assert.equal(op.loadingProgress, limit);
+        assert.equal(bar(), mid);
+        f.tick(1100);
+        assert.ok(bar() > limit && bar() < op.loadingProgressLimit, phase);
+        if (phase === 'download') {
+          onProgress({ loadedBytes: 50, totalBytes: 100 });
+          assert.ok(op.loadingProgress > limit);
+          onProgress({ loadedBytes: 100 });
+          f.tick(5000);
+          assert.ok(bar() > op.loadingProgress && bar() < op.loadingProgressLimit);
+        }
+      }
+      const observed = op.loadingProgress;
+      for (let second = 2; second <= 74; second += 2) {
+        const previous = bar();
+        onProgress({ phase: 'import' });
+        f.tick(2000);
+        assert.ok(bar() > previous && bar() < op.loadingProgressLimit, `${second}s`);
+        assert.equal(op.loadingProgress, observed);
+      }
+      assert.ok(!f.draw().painted.some(s => s.includes('%')));
+      assert.ok(f.find('between-next').disabled);
+      const previous = bar();
+      onProgress({ phase: 'Preparing next song' });
+      f.tick(); assert.ok(bar() > previous && bar() < op.loadingProgress);
       f.kit.reducedMotion = true;
+      f.tick(5000); assert.ok(Math.abs(bar() - op.loadingProgress) < 1e-6);
+      const before = f.counts(); f.tick(5000); unchanged(f, before, () => true);
+      f.kit.reducedMotion = false;
       onProgress({ phase: 'body-readiness' });
-      assert.ok(bar() > download && bar() < 1 && !f.draw().painted.some(s => s.includes('%')));
+      f.tick(5000); assert.ok(Math.abs(bar() - op.loadingProgress) < 1e-6 && bar() < 1);
       assert.ok(f.find('between-next').disabled);
       f.screen.update(f.view); f.tick(); assert.equal(bar(), 0);
     });

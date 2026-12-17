@@ -37,11 +37,11 @@ export function createSongPreparation({ timeoutMs = SONG_PREPARATION_TIMEOUT_MS,
   // stages; repeated polls and secondary downloads must not rewind the bar.
   // Reserve the final step for native readiness, when Between is removed.
   const stages = [
-    ['request', 'job', 'metadata'], ['download'], ['convert', 'package', 'import', 'complete'],
+    ['request', 'job', 'metadata'], ['package'], ['download'], ['convert'], ['import', 'complete'],
     ['Applying prepared chart'], ['Starting workout'], ['host-attach'], ['selection-settling'],
     ['Preparing next song'], ['session-start'], ['body-readiness'],
   ];
-  let loadingProgress = 0;
+  let loadingProgress = 0, loadingProgressLimit = 0;
   let pausedBudget = 0;
   const remainingMs = () => progress.phase === 'body-readiness' ? pausedBudget : deadline - performance.now();
   const arm = (budget = timeoutMs) => {
@@ -78,12 +78,16 @@ export function createSongPreparation({ timeoutMs = SONG_PREPARATION_TIMEOUT_MS,
     const { loadedBytes, totalBytes } = progress;
     const fraction = progress.phase === 'download' && totalBytes != null && totalBytes > 0 && loadedBytes != null && loadedBytes <= totalBytes
       ? loadedBytes / totalBytes : 0;
-    loadingProgress = Math.max(loadingProgress, (stage + fraction) / (stages.length + 1));
+    // One payload finishing need not finish all downloads. Reserve the other
+    // half of this interval until the producer actually moves on.
+    loadingProgress = Math.max(loadingProgress, (stage + fraction / 2) / (stages.length + 1));
+    loadingProgressLimit = Math.max(loadingProgressLimit, (stage + 1) / (stages.length + 1));
     onProgress({ ...progress });
   };
   return {
     signal: controller.signal,
     get loadingProgress() { return loadingProgress; },
+    get loadingProgressLimit() { return loadingProgressLimit; },
     cancel(reason = new DOMException('Song preparation cancelled', 'AbortError')) { controller.abort(reason); },
     /** The deadline ends only when all preparation and native startup have settled. */
     async run(task) {

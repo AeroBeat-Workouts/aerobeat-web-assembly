@@ -63,7 +63,7 @@ function observe() {
     guest: !x.auth.signedIn && !x.auth.athlete, song: state.run?.map?.id, position: state.run?.position,
     session: g?.session?.state, time: g?.session?.timelinePositionMs,
     reason: g?.countdown?.reason, digit: g?.countdown?.value,
-    loading: prep?.status, phase: prep?.phase, progress: prep?.operation?.loadingProgress,
+    loading: prep?.status, phase: prep?.phase, progress: prep?.operation?.loadingProgress, limit: prep?.operation?.loadingProgressLimit,
     mix: JSON.parse(localStorage.getItem('aerobeat.audio-mix.v1')),
     saved: Boolean(JSON.parse(localStorage.getItem('aerobeat.calibration.guest.v1'))?.profiles?.webcam),
     source: c.source, calibration: c.status, calibrationId: c.calibrationId,
@@ -172,12 +172,12 @@ async function journey(browser, profile) {
     const loading = await wait('Up Next', s => s.route === 'between' && s.loading === 'loading'
       && Number.isFinite(s.progress) && s.parts.includes('between-progress'), 90000);
     const fills = report.fills = [];
-    function sample({ ms, phase, progress, paint }) {
+    function sample({ ms, phase, progress, limit, paint }) {
       const last = fills.at(-1);
-      assert(progress >= (last?.progress ?? 0) && progress <= 1, 'Invalid loading progress');
-      if (paint) assert(paint.fraction <= progress + 3 / paint.total, 'Paint exceeds reported work');
+      assert(progress >= (last?.progress ?? 0) && progress <= limit && limit <= 1, 'Invalid loading progress');
+      if (paint) assert(paint.fraction <= limit + 3 / paint.total, 'Paint exceeds next checkpoint');
       if (!last || last.phase !== phase || last.progress !== progress || last.paint?.filled !== paint?.filled)
-        fills.push({ ms, phase, progress, paint });
+        fills.push({ ms, phase, progress, limit, paint });
     }
     sample(loading);
     // Poll during screenshot capture too: a paint transition lasts just 240 ms.
