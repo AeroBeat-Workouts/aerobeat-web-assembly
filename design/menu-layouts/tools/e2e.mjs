@@ -419,6 +419,20 @@ const part = (name, target = page) => target.evaluate((n) => {
   return it ? { kind: it.kind, h: it.h, label: it.label, sub: it.sub, icon: it.icon, hidden: Boolean(it.hidden), x: it.x, y: it.y, accent: Boolean(it.accent), locked: Boolean(it.locked), disabled: Boolean(it.disabled), interactive: Boolean(it.target && !it.target.disabled && !it.disabled),
     text: window.__mlDrawnText.get(it.canvas) ?? [], fills: window.__mlDrawnFills.get(it.canvas) ?? [] } : null;
 }, name);
+// Text probes keep paint history, so pair the latest draw with actual header visibility.
+const premiumNotice = 'Part of AeroBeat Premium';
+const headerMatches = message => {
+  const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
+  const bg = live.find(i => i.key === 'v2-header-bg'), profile = live.find(i => i.key === 'v2-top-bar');
+  if (!bg?.root.enabled || !profile || live.some(i => /^(premium-(tip|dim|close|upgrade)|mouse-notice)/.test(i.key))) return false;
+  return message ? !profile.root.enabled && window.__mlDrawnText.get(bg.canvas)?.at(-1) === message
+    : profile.root.enabled && profile.show >= .9;
+};
+const hasToast = (message = premiumNotice) => page.evaluate(headerMatches, message);
+const normalHeader = () => page.evaluate(headerMatches, '');
+async function waitForHeader() {
+  await page.waitForFunction(headerMatches, '', { timeout: 6500 });
+}
 // Onboarding shell (src/onboarding-shell.js): tracker, one centre panel and Back/Next bars
 // on the Home v2 frames, with no Home shared bars or side panels. Reads live parts only.
 // Derrick Quest 3 review (Dec 7 12:22): the preshell is camera + calibration ONLY; Birthday, Country and
@@ -707,10 +721,10 @@ async function checkHome(signedIn) {
 async function checkLockedHomeCard(id, tier) {
   const start = await page.evaluate(() => window.__screenLog.length);
   await click('foryou-' + id); await settle();
-  ok(Boolean(await part('premium-tip')) && await screen() === 'home'
+  ok(await hasToast() && await screen() === 'home'
     && await page.evaluate((n) => window.__screenLog.length === n, start), `${tier} ${id} card opens Premium feedback without navigating to a paid preview or gameplay`);
-  await click('premium-close'); await settle();
-  ok(await part('premium-tip') === null, `${tier} card Premium feedback closes`);
+  await waitForHeader();
+  ok(await normalHeader(), `${tier} card Premium feedback closes`);
 }
 async function checkPaidHomePreviews() {
   for (const [id, title] of [['recommended', 'Lagoon Drive'], ['popular', 'Cloud Steps'], ['newToYou', 'Night Lights']]) {
@@ -1235,34 +1249,35 @@ ok(Boolean(lockedSearch), 'locked Search has a real projected target');
 if (lockedSearch) {
   await page.mouse.move(lockedSearch.x, lockedSearch.y);
   await page.waitForTimeout(150);
-  ok(await part('premium-tip') === null, 'mouse hover without a click does not open Premium');
+  ok(await normalHeader(), 'mouse hover without a click does not open Premium');
   await page.mouse.move(-10, -10);
 }
 await click('search'); await settle();
-ok(await page.evaluate(() => [...window.__ml.kit.items].some((i) => i.key === 'premium-tip' && i.alive)), 'clicking crowned Search shows "Part of AeroBeat Premium"');
-await click('premium-close'); await settle();
-ok(await page.evaluate(() => ![...window.__ml.kit.items].some((i) => i.key === 'premium-tip' && i.alive && !i.removing)), 'Premium tip closes');
+ok(await hasToast() && await screen() === 'home', 'clicking crowned Search replaces the header with "Part of AeroBeat Premium" without navigating');
+await waitForHeader();
 await testMode.click(); await page.mouse.move(-10, -10);
 ok(await testMode.getAttribute('aria-pressed') === 'false', 'Demo → Selection switches the mouse to simulated webcam wrists (hold path)');
 if (lockedSearch) {
   await page.mouse.click(lockedSearch.x, lockedSearch.y);
   await page.mouse.move(2, 2); await page.mouse.move(-10, -10);
-  ok(await part('premium-tip') === null, 'simulated webcam suppresses an actual short native click');
+  ok(await normalHeader(), 'simulated webcam suppresses an actual short native click');
   await page.mouse.move(lockedSearch.x, lockedSearch.y);
   await page.waitForTimeout(150);
-  ok(await part('premium-tip') === null, 'simulated webcam hover alone does not select before the hold completes');
+  ok(await normalHeader(), 'simulated webcam hover alone does not select before the hold completes');
   await page.mouse.move(-10, -10); await page.waitForTimeout(100);
   await page.mouse.move(lockedSearch.x, lockedSearch.y);
   await page.waitForTimeout(1000);
   await page.mouse.move(-10, -10); await settle();
-  ok(Boolean(await part('premium-tip')), 'a completed simulated webcam wrist hold opens Premium');
+  ok(await normalHeader() && await screen() === 'home', 'a completed webcam hold neither shows a pointer-only Premium notice nor enters Search');
 }
 await testMode.click(); await page.mouse.move(-10, -10);
 ok(await testMode.getAttribute('aria-pressed') === 'true', 'Selection toggles back to Click after the webcam hold regression');
-if (lockedSearch) { await click('premium-close'); await settle(); }
-await click('search'); await page.waitForTimeout(6000);
-ok(await page.evaluate(() => [...window.__ml.kit.items].some((i) => i.key === 'premium-tip' && i.alive && !i.removing)), 'a tapped tip stays open');
-await step('premium-upgrade', 'upgrade');
+await click('search'); await settle();
+ok(await hasToast(), 'a second click shows the Premium toast again');
+await waitForHeader();
+// The toast has no Upgrade button. Set up the separate guest upgrade journey directly.
+await page.evaluate(() => window.__ml.nav.go('upgrade')); await settle();
+ok(await screen() === 'upgrade', 'guest upgrade screen is available independently of the toast');
 await step('upgrade-signin', 'signin');
 await returningSignin('code', 'upgrade');
 await step('back', 'home');
@@ -1276,8 +1291,8 @@ ok(await page.evaluate((n) => window.__screenLog.length === n, plBuilds), 'Flow/
 await step('options', 'options');
 ok((await part('opt-difficulty'))?.locked === true && (await part('opt-difficulty'))?.text.includes('Automatic'), 'guest difficulty defaults to Automatic; fixed levels are Premium-locked');
 await click('opt-difficulty'); await settle();
-ok(Boolean(await part('premium-tip')) && await page.evaluate(() => window.__ml.state.prefs.options.difficulty === 'auto'), 'locked fixed difficulty opens Premium without changing Automatic');
-await click('premium-close'); await settle();
+ok(await hasToast() && await page.evaluate(() => window.__ml.state.prefs.options.difficulty === 'auto'), 'locked fixed difficulty opens Premium without changing Automatic');
+await waitForHeader();
 await step('opt-seated', 'options');
 await step('opt-done', 'playlist');
 await step('back', 'home');
@@ -1401,8 +1416,8 @@ ok(await page.evaluate(() => { const live = (n) => [...window.__ml.kit.items].fi
   return live('music-tab-shared')?.accent === true && ['songs', 'add', 'playlists'].every((t) => live('music-tab-' + t)?.locked === true) && !live('music-tab-shared').locked; }),
   'free: Shared with me is open; Songs, Add song and My playlists are crowned');
 await click('music-tab-songs'); await settle();
-ok(await page.evaluate(() => window.__screen === 'library' && [...window.__ml.kit.items].some((i) => i.key === 'premium-tip' && i.alive && !i.removing)), 'free: a crowned tab shows the Premium tip');
-await click('premium-close'); await settle();
+ok(await screen() === 'library' && await hasToast(), 'free: a crowned tab shows the Premium toast without leaving Library');
+await waitForHeader();
 await playlistPreview('music-shared-0', 'shared-1', 'shared');
 await step('back', 'library');
 ok(await page.evaluate(() => window.__ml.nav.params.tab === 'shared'), 'shared preview Back returns to Shared with me');
@@ -1614,9 +1629,9 @@ const reaction = () => page.evaluate(() => {
 });
 async function lockedCommunity(tier) {
   await click('discovery-community'); await settle();
-  ok(Boolean(await part('premium-tip')) && !['community-warning', 'community-create', 'discovery-preview'].includes(await screen()), `${tier} Community entry uses native Premium feedback, not browse/create/preview`);
+  ok(await hasToast() && !['community-warning', 'community-create', 'discovery-preview'].includes(await screen()), `${tier} Community entry uses native Premium feedback, not browse/create/preview`);
   ok(await page.evaluate(() => !window.__ml.discoveryState.acceptedWarning), `${tier} cannot accept the Community warning`);
-  await click('premium-close'); await settle();
+  await waitForHeader();
 }
 await lockedCommunity('guest');
 await step('discovery-official', 'official');
@@ -3862,7 +3877,7 @@ async function checkFreeContent() {
       for (let n = 0; n < 3; n++) { await change('preview-mod-onehanded'); oh.push(await page.evaluate(() => window.__ml.previewModifiers().oneHanded)); }
       await change('preview-mod-seated'); const seatOn = await page.evaluate(() => window.__ml.previewModifiers().seated);
       await change('preview-mod-seated'); const seatOff = await page.evaluate(() => window.__ml.previewModifiers().seated);
-      ok(JSON.stringify(oh) === JSON.stringify(['left', 'right', null]) && seatOn === true && seatOff === false && !await part('premium-tip'),
+      ok(JSON.stringify(oh) === JSON.stringify(['left', 'right', null]) && seatOn === true && seatOff === false && await normalHeader(),
         `${account} One-handed (Off → Left → Right → Off) and Seated work without Pro: ${JSON.stringify({ oh, seatOn, seatOff })}`);
       // Seated / One-handed never flip the paid Obstacles row (it stays locked ON, prefs untouched).
       await change('preview-mod-seated'); await change('preview-mod-onehanded');
@@ -3883,7 +3898,7 @@ async function checkFreeContent() {
         `${account} Knee strikes is locked OFF with the crown: ${JSON.stringify({ locked: k?.locked, text: k?.text, toggles })}`);
       await click('preview-mod-knees'); await settle();
       ok(await page.evaluate(() => window.__ml.state.prefs.modifiers.knees === false), `${account} a press on locked Knee strikes leaves it OFF`);
-      await page.evaluate(() => window.__ml.kit.hideTip()); await settle();
+      await waitForHeader();
       for (let n = 0; n < 4 && (await part('preview-modifiers-up'))?.interactive; n++) await change('preview-modifiers-up');
     }
     ok(expected.every(k => locks.includes(k)) && locks.every(k => /^preview-(mode-(boxing|mixed)|mod-|theme$)/.test(k))
@@ -3894,9 +3909,9 @@ async function checkFreeContent() {
     await page.evaluate(() => { window.__ml.state.prefs.useTheme = true; });
     await click('preview-theme'); await settle();
     const themeRow = await part('preview-theme');
-    ok(Boolean(await part('premium-tip')) && await page.evaluate(() => window.__ml.state.prefs.useTheme === true) && themeRow?.text.includes('Use Theme'),
-      `${account} cannot turn Use Theme off: the press shows the Premium tip and the playlist theme stays ON`);
-    await page.evaluate(() => window.__ml.kit.hideTip()); await settle();
+    ok(await hasToast() && await page.evaluate(() => window.__ml.state.prefs.useTheme === true) && themeRow?.text.includes('Use Theme'),
+      `${account} cannot turn Use Theme off: the press shows the Premium toast and the playlist theme stays ON`);
+    await waitForHeader();
     await hoverTooltip('preview-theme', 'Premium can turn off playlist themes', 'preview-workout');
     // Charts package item 1: difficulty is FREE for every account (no lock, the press changes it). Rebuild after the
     // direct pref reset so the screen draws (and steps from) Auto, not a value left by an earlier check.
@@ -3906,10 +3921,21 @@ async function checkFreeContent() {
       `${account} chooses a fixed difficulty for free (Auto → Easy, no lock)`);
     await page.evaluate(() => { window.__ml.state.prefs.options.difficulty = 'auto'; window.__ml.nav.refresh(); }); await checkpoint();
     await change('preview-mode-boxing');
-    { const tip = await part('premium-tip');
-      ok(Boolean(tip) && tip.text.join(' ').replace(/\s+/g, ' ').includes('Part of AeroBeat Premium') && await page.evaluate(() => window.__ml.state.prefs.mode) !== 'boxing',
-        `${account} Boxing shows the full "Part of AeroBeat Premium" tip and does not change the mode: ${JSON.stringify(tip?.text)}`); }
-    await page.evaluate(() => window.__ml.kit.hideTip()); await settle();
+    ok(await hasToast() && await page.evaluate(() => window.__ml.state.prefs.mode) !== 'boxing',
+      `${account} Boxing shows the full "Part of AeroBeat Premium" toast and does not change the mode`);
+    await waitForHeader();
+    if (account === 'guest') {
+      await page.evaluate(() => { Object.assign(window.__ml.state, { input: 'mouse', calibrated: false }); window.__ml.nav.refresh(); });
+      await checkpoint();
+      const before = await page.evaluate(() => window.__screenLog.length);
+      await click('preview-workout-cta'); await settle();
+      ok(await hasToast('Workouts require webcam or VR') && await screen() === 'home-v2-preview'
+        && await page.evaluate(n => window.__screenLog.length === n && !window.__ml.nav.gameplayOverlay, before),
+        'mouse Workout shows a header notice without opening a modal or starting gameplay');
+      await waitForHeader();
+      await page.evaluate(() => { Object.assign(window.__ml.state, { input: 'webcam', calibrated: true }); window.__ml.nav.refresh(); });
+      await checkpoint();
+    }
     await step('preview-workout-cta', 'play');
     ok(await page.evaluate(() => window.__mlRun.mode === 'flow'), `${account} Workout CTA plays the song in Flow (free)`);
     await step('hud-pause', 'pause'); await step('pause-exit', 'confirm'); await step('confirm-yes', 'results');
@@ -4035,6 +4061,7 @@ async function checkPreviewCharts() {
     return v.settings.chartsLocked === true && v.settings.charts === 'aerobeat' && v.settings.beatsaverAvailable === false
       && v.playlist.songs.every(s => s.settings.beatsaverAvailable === false);
   }), 'Auto uses AeroBeat, no separate Charts row, and playlist/every song explicitly disable BeatSaver');
+  ok(await normalHeader(), 'Auto difficulty does not trigger a Pro upsell');
   const rows0 = await songRows();
   const rowSources = await page.evaluate(() => window.__ml.previewV2Model().playlist.songs.map(s => ({ id: s.id, source: s.source.kind === 'aerobeat' ? 'AeroBeat' : s.source.label, mapper: s.source.mapper })));
   ok(rows0.length > 0 && rows0.every(r => { const source = rowSources.find(s => `preview-song-${s.id}` === r.key), copy = r.text.join(' ');
@@ -4143,7 +4170,7 @@ async function checkWebcamLanes(label) {
       const row = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === k);
       const probe = window.__mlLaneFlash = { max: row?.flash ?? null, premium: false, frames: 0, stop: false };
       const tick = () => { if (probe.stop) return; probe.frames++; probe.max = Math.max(probe.max ?? 0, row?.flash ?? 0);
-        probe.premium ||= [...window.__ml.kit.items].some(i => i.alive && !i.removing && !i.hidden && (i.key === 'premium-tip' || i.key === 'premium-dim'));
+        probe.premium ||= [...window.__ml.kit.items].some(i => i.alive && !i.removing && !i.hidden && (i.key === 'premium-tip' || i.key === 'premium-dim' || (i.key === 'v2-top-bar' && i.toastMuted)));
         requestAnimationFrame(tick); };
       requestAnimationFrame(tick);
     }, key);
@@ -4154,7 +4181,7 @@ async function checkWebcamLanes(label) {
       && model?.id === 'lane' && model.kind === 'lane-changes' && model.lane === 'off' && model.selected === false
       && JSON.stringify(model.options) === JSON.stringify(['off', '90', '360'].map(value => ({ value, disabled: value !== 'off', locked: value !== 'off' && locked })))
       && JSON.stringify(await modifierCopy('lane')) === JSON.stringify(['Lane Changes', 'Off'])
-      && point && after === before && await modToggle(key) === null && await part('premium-tip') === null
+      && point && after === before && await modToggle(key) === null && await normalHeader()
       && flash.frames > 0 && flash.max === 0 && !flash.premium && await screen() === 'home-v2-preview',
       `${label} ${input}: ${key} is greyed (baseFade 0.5, drawn alpha ≤ 0.5) and a real native press does nothing (no lane/prefs change, no flash, no Premium, same screen): ${JSON.stringify({ grey, model, flash })}`);
     // C4 decision (Dec 9 23:55): the disabled lane row stays non-selectable but MUST still show the kit's hover copy.
@@ -4243,7 +4270,7 @@ async function checkPreviewV2() {
   // Derrick 09:04: Premium can turn the playlist theme off and back on.
   ok((await part('preview-theme'))?.locked === false && (await prefs()).useTheme === true, 'Premium Use Theme starts ON and unlocked');
   await change('preview-theme');
-  ok((await prefs()).useTheme === false && !(await part('premium-tip')), 'Premium turns Use Theme off natively');
+  ok((await prefs()).useTheme === false && await normalHeader(), 'Premium turns Use Theme off natively');
   await change('preview-theme');
   ok((await prefs()).useTheme === true, 'Premium turns Use Theme back on');
   await page.evaluate(() => { window.__ml.state.prefs.options.difficulty = 'auto'; });
@@ -4890,7 +4917,7 @@ async function themeSetup() {
   await step('v2-settings-theme', 'home-v2-theme'); await checkpoint();
 }
 async function checkThemeFree() {
-  // Derrick 08:46: guests/free view and preview ALL themes; only Switch theme is Premium (crown + Premium tip).
+  // Derrick 08:46: guests/free view and preview ALL themes; only Switch theme is Premium (crown + Premium toast).
   for (const account of ['guest', 'free']) {
     await setupV2({}, account);
     await page.evaluate(() => { const ml = window.__ml; ml.state.admin = false; ml.state.theme = 'frutiger-aqua'; Object.assign(ml.themeV2State, { selected: 'frutiger-aqua' }); });
@@ -4900,8 +4927,8 @@ async function checkThemeFree() {
     await change('theme-row-winter-holidays');
     ok(await previewShows(await kitLabel('winter-holidays')) && JSON.stringify(await locked()) === JSON.stringify(['theme-switch']), `${account} previews Winter; only Switch theme is locked: ${JSON.stringify(await locked())}`);
     await click('theme-switch'); await settle();
-    ok(Boolean(await part('premium-tip')) && await page.evaluate(() => window.__ml.state.theme) === 'frutiger-aqua', `${account} Switch theme shows the Premium tip and keeps the current theme`);
-    await page.evaluate(() => window.__ml.kit.hideTip()); await settle();
+    ok(await hasToast() && await page.evaluate(() => window.__ml.state.theme) === 'frutiger-aqua', `${account} Switch theme shows the Premium toast and keeps the current theme`);
+    await waitForHeader();
   }
 }
 // Derrick Dec 9 14:21/14:28: Settings > Camera Menu Controls (kit createCameraMenuControlsScreen). The host default is
@@ -7479,7 +7506,7 @@ async function checkNoLegacyRenderer() {
   } });
   ok(r.states > 100 && screens.size > 40, `style audit crawled ${r.states} Home v2 states over ${screens.size} screens`);
   ok(offenders.size === 0, `no legacy renderer on any reachable Home v2 state${offenders.size ? ': ' + JSON.stringify(Object.fromEntries(offenders)) : ''}`);
-  // Named states the crawl cannot reach by replay: real hover tooltip, locked Premium tip, phone More modal, a list
+  // Named states the crawl cannot reach by replay: real hover tooltip, locked Premium toast, phone More modal, a list
   // mid scroll tween, a screen transition mid fade, and a theme reskin in place (and back). XR keyboards: VR block.
   const extra = [];
   const walk = async label => { const w = await meshWalk(page); extra.push(label); meshNote(label, w); return w; };
@@ -7488,14 +7515,13 @@ async function checkNoLegacyRenderer() {
   const tab = await page.evaluate(() => { const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'search-tab-artist'); const r = i && window.__ml.menu.hands.targetsOnScreen()[i.id]; return r && { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 }; });
   if (tab) { await page.mouse.move(tab.x, tab.y); await page.waitForTimeout(600); await walk('search · hover tooltip'); await page.mouse.move(-10, -10); }
   // Free account (fixture 'theme'): Switch theme is Premium-locked (Derrick 08:46). Reset the current theme first, or
-  // the selected Winter row is already current and its CTA is inactive (disabled), not locked. Real click → Premium tip.
+  // the selected Winter row is already current and its CTA is inactive (disabled), not locked. Real click → Premium toast.
   await page.evaluate(() => window.__ml.applyTheme('frutiger-aqua')); await at('theme');
   await click('theme-switch'); await page.waitForTimeout(300);
   const lock = await page.evaluate(() => ({ account: window.__ml.state.account, theme: window.__ml.state.theme,
-    locked: Boolean([...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'theme-switch')?.locked),
-    tip: [...window.__ml.kit.items].some(i => i.alive && !i.removing && !i.hidden && i.key === 'premium-tip') }));
-  ok(lock.account !== 'premium' && lock.locked && lock.tip && lock.theme === 'frutiger-aqua', `free account: Switch theme is Premium-locked (Premium tip, theme unchanged): ${JSON.stringify(lock)}`);
-  await walk('theme · locked Premium tip'); await page.evaluate(() => window.__ml.kit.hideTip?.()); await settle();
+    locked: Boolean([...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'theme-switch')?.locked) }));
+  ok(lock.account !== 'premium' && lock.locked && await hasToast() && lock.theme === 'frutiger-aqua', `free account: Switch theme is Premium-locked (Premium toast, theme unchanged): ${JSON.stringify(lock)}`);
+  await walk('theme · locked Premium toast'); await waitForHeader();
   await page.evaluate(() => window.__ml.applyTheme('winter-holidays')); await walk('theme · reskin to Winter Holidays (in place)'); await settle(); await walk('theme · Winter Holidays settled');
   await page.evaluate(() => window.__ml.applyTheme('frutiger-aqua')); await walk('theme · reskin back to Frutiger Aqua'); await settle();
   await at('home'); await page.evaluate(() => window.__ml.nav.go('home-v2', { panel: 'search' })); await walk('home → search mid transition');
