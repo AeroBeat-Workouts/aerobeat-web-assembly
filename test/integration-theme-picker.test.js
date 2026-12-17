@@ -167,6 +167,21 @@ test('actual native-XR and desktop host selections admit Aero only for paid/admi
   }
 });
 
+test('Home reverts an Admin theme on loss of access without deleting the saved preference', async () => {
+  for (const tier of ['paid', 'free', null]) {
+    const h = themeHost('admin');
+    Object.assign(h.f, { resolveTheme, readAthleteThemeId, DEFAULT_THEME_ID });
+    const begin = hostSource.indexOf('async function applyHomeTheme(');
+    const applyHome = vm.runInContext(`${hostSource.slice(begin, hostSource.indexOf('\n}', begin) + 2)}\napplyHomeTheme`, h.context);
+    await h.selectThemeRow('frutiger-aero');
+    h.f.state.athleteTier = tier;
+    await applyHome();
+    assert.equal(h.f.registry.current().id, tier === 'paid' ? 'frutiger-aero' : DEFAULT_THEME_ID);
+    assert.equal(h.storage.getItem(ATHLETE_THEME_STORAGE_KEY), 'frutiger-aero');
+    assert.equal(h.themesView().switchLocked, tier !== 'paid');
+  }
+});
+
 test('actual native-XR playlist/home paths no longer discard resolved cross-world selections', async () => {
   const h = themeHost('paid');
   Object.assign(h.f, { resolveTheme, readAthleteThemeId, readPlaylistThemeToggle, DEFAULT_THEME_ID });
