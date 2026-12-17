@@ -6,6 +6,10 @@ Repository: this worktree, branch `menu-integration`. Umbrella Bead: `aerobeat-w
 
 ## Current decision and next check
 
+December 17, 10:47 AM ET — `7i64e` #1811 and `4a6v4` #1882 pushed to menu-integration at `92097829`. Next: verify the served build and walk Guest Settings once after UI92 releases the browser. 813 released; c19 now targets local B only. Synthetic reload QA/coder `50da8b2e-8bfe-4fcc-befe-db41cbc8fcaf` verified running, then settled. Auth and app tests 60/60: revocation followed by same-page Guest boot with no automatic hosted login or error loop. No real deletion. UI92 restores ten groups plus Audio alphabetically, full Avatar and Friends instead of Safety; Lead467 wires Game including top-nav Audio and retains bottom Settings. `0ruxr.41.9` #1626: e5a4 confirmed the Admin role. Verify it at sign-in for one Latest four-theme check with an isolated runner and verified sign-out.
+
+`dc445` #1883: readiness deployed; 198f3 stored and hash verified by e5a4. Batch readiness and Search tests 36/36 locally. Show sign-in only on actual authorization failure. bb75 permits one Guest Search → Spider Dance → Preview → ordinary Flow (lanes and knees off) on Latest with normal BeatSaver audio download only. Stop on picks, generation or recovery; no Pro or Mixed.
+
 December 17, 10:34 AM ET — `08024f54` includes Settings and the account fix. Local synthetic auth and host checks 59/59 after supplying missing window and cleanup doubles. Deletion keeps token clearing and revocation but skips hosted logout navigation; ordinary logout unchanged. No real deletion. Hold Latest until c19 clears or bb75 revises pin. Guest #29 and 813 finished; helper handed off; Fever next while #1563 waits for e5a4 variant confirmation. Search coder settled 16/16 locally. Next bind readiness before publishing results, then test Guest prompt.
 
 December 17, 10:28 AM ET — Lead467, additional Derrick fixes via bb75. Settings `7c317309` passed 116 host tests and local build. Bundle `4a6v4` with Settings after c19 sign-out. Browser order: finish already-running Guest #29, then 813, c19 #1563, Fever, UI92, 467. Each reports CLEAR to 467. No real deletion test.
