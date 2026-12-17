@@ -29,6 +29,32 @@ function harness(responder) {
 }
 const json = (value) => Response.json(value);
 
+test('Guest readiness matches exact latest hashes, batches new rows and ignores mismatches', async () => {
+  const { vendor } = harness((_, n) => json(n === 3 ? map('beef') : collection(n === 1 ? [map('198f3'), map('ab12')] : [map('198f3'), map('beef')], n - 1)));
+  const requests = [];
+  const controller = createSearchController({ vendor, request: async (path, options) => {
+    requests.push({ path, options });
+    return { status: 200, body: { maps: options.body.maps.map((m, i) => ({ ...m, sourceVersionHash: i ? HASH_B : HASH_A, ready: m.mapId !== 'beef', beatsaverDifficulties: m.mapId === '198f3' ? [] : [4, 4, '5', 1] })) } };
+  } });
+  await controller.searchInput('Spider Dance');
+  await controller.loadMore();
+  assert.deepEqual(requests, [['198f3', 'ab12'], ['beef']].map(ids => ({ path: '/v1/charts/readiness', options: {
+    method: 'POST', auth: false, body: { maps: ids.map(mapId => ({ mapId, sourceVersionHash: HASH_A })) } } })));
+  assert.deepEqual(controller.snapshot.results.map(m => m.aerobeatReady), [true, undefined, false]);
+  assert.deepEqual(controller.snapshot.results.map(m => m.beatsaverDifficulties), [[], undefined, [4]]);
+  await controller.highlight('beef');
+  assert.deepEqual(controller.select().map.beatsaverDifficulties, [4]);
+});
+
+test('readiness outage keeps search results and does not claim missing charts', async () => {
+  const { vendor } = harness(() => json(collection()));
+  const controller = createSearchController({ vendor, request: async () => { throw new Error('unavailable'); } });
+  await controller.start();
+  assert.equal(controller.snapshot.error, '');
+  assert.equal(controller.snapshot.results.length, 1);
+  assert.equal(Object.hasOwn(controller.snapshot.results[0], 'aerobeatReady'), false);
+});
+
 test('Popular starts once, scrolling appends unique maps and a new query resets order', async () => {
   const h = harness((_, n) => json(collection(n === 2 ? [map(), map('beef')] : [map()], n === 2 ? 1 : 0)));
   await h.controller.start(); await h.controller.start();
