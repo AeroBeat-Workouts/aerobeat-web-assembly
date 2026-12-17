@@ -112,7 +112,10 @@ export function renderSearchV2(kit, initial, actions) {
         nextPage: (_id, part, input) => actions.setPage(view.page + 1, part, input) }),
       ...(actions.loadMore && { async loadMore(id) {
         const count = model().results.length;
-        while (!removed && !view.loading && !view.error && model().paging.id === id && model().paging.canNext) {
+        // A sparse local filter must not drain the entire remote catalog in one scroll.
+        for (let attempt = 0; attempt < 3 && !removed && !view.loading && !view.error; attempt++) {
+          const { paging } = model();
+          if (paging.id !== id || !paging.canNext) break;
           const page = view.page;
           await actions.loadMore();
           if (view.page === page || model().results.length > count) break;

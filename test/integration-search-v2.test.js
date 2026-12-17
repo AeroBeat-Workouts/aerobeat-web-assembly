@@ -7,7 +7,7 @@ import * as primitives from '@aerobeat/theme-frutiger-aqua/primitives';
 import { renderSearchV2, searchScreenModel } from '../src/integration/search-v2.js';
 bindMenuTheme(primitives);
 function vector(x=0,y=0,z=0){return{x,y,z,clone(){return vector(this.x,this.y,this.z);},sub(){return this;},copy(v){Object.assign(this,v);return this;},set(x,y,z){Object.assign(this,{x,y,z});}};}
-function fixture(t,{xr=false,narrow=false,input=true,sdk=false,synchronous=null}={}){
+function fixture(t,{xr=false,narrow=false,input=true,sdk=false,synchronous=null,loadMore=null}={}){
   const old=[globalThis.document,globalThis.innerWidth,globalThis.innerHeight];
   globalThis.document={createElement:()=>({getContext:()=>({measureText:s=>({width:String(s).length*7,actualBoundingBoxAscent:20})})})};globalThis.innerWidth=narrow?390:1600;globalThis.innerHeight=narrow?844:1000;
   const items=new Set(),updates=new Set(),calls=[],sessions=[];let serial=0;
@@ -20,9 +20,10 @@ function fixture(t,{xr=false,narrow=false,input=true,sdk=false,synchronous=null}
     rememberPosition(filter,row,facets){view.searchPosition={filter,row,facets};}};
   if(sdk) actions.requestQuery=createTextEntry(kit,menu).requestQuery;
   else if(input)actions.requestQuery=request=>{const session={request,cleanups:0};sessions.push(session);synchronous?.(request);return()=>session.cleanups++;};
+  if(loadMore){actions.loadMore=loadMore;view.infinite=true;view.results=[];view.pages=30;}
   const screen=renderSearchV2(kit,view,actions),find=name=>[...items].find(p=>p.name===name);
   t.after(()=>{screen.remove();[globalThis.document,globalThis.innerWidth,globalThis.innerHeight]=old;});
-  return{kit,menu,screen,view,actions,calls,sessions,find,press(name){const p=find(name);assert.ok(p,name);p.onSelect(p,{source:'native'});return p;}};
+  return{kit,menu,screen,view,actions,calls,sessions,find,tick(){for(const update of updates)update(0.016);},press(name){const p=find(name);assert.ok(p,name);p.onSelect(p,{source:'native'});return p;}};
 }
 test('public Search formats genuine provider facts, unknown bookmark and unsupported facets honestly',t=>{
   const f=fixture(t),model=searchScreenModel(f.view,url=>url);
@@ -92,6 +93,17 @@ test('missing metadata disables only unsupported filters; empty intersections re
   assert.equal(f.find('search-tab-tag').target.disabled,false);
   const empty=searchScreenModel(f.view,null,'',false,{creator:'Other'});
   assert.equal(empty.feed.status,'empty');assert.match(empty.feed.summary,/^0 on this page/);
+});
+test('infinite Search bounds automatic scans when successive pages add no visible results',async t=>{
+  let requests=0;
+  const f=fixture(t,{loadMore(){
+    requests++;
+    f.screen.update({...f.view,page:f.view.page+requests,canNext:requests<29});
+  }});
+  f.tick();
+  await new Promise(resolve=>setImmediate(resolve));
+  f.tick();
+  assert.equal(requests,3);
 });
 test('public paging and tag intents preserve current host page/filter facts',t=>{
   const f=fixture(t);f.press('search-page-next');assert.equal(f.calls.at(-1)[1],2);
