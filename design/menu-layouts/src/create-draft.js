@@ -8,15 +8,15 @@ export function createDraft({ catalog, playlists, textEntry, cover, refresh }) {
 
   function track({ id, title, artist, source, mapper }) {
     const provider = source === 'beatsaver' ? 'BeatSaver' : 'AeroBeat';
-    return { id, title, subtitle: [artist, provider, mapper && `Mapped by ${mapper}`].filter(Boolean).join(' · ') };
+    return { id, title, artist, sourceLabel: mapper ? `${provider} · Mapped by ${mapper}` : provider };
   }
 
   function samples() {
     if (state.task === 0) return [];
     if (state.task <= 2) return playlists.map(p => ({ title: p.name, subtitle: `${p.songs.length} songs` }));
     if (state.task === 3) return [
-      { title: 'harbour-run.mp3', subtitle: 'Upload unavailable' },
-      { title: 'morning-tide.wav', subtitle: 'Upload unavailable' },
+      { title: 'harbour-run.mp3' },
+      { title: 'morning-tide.wav' },
     ];
     const mine = playlists.flatMap(p => p.songs).filter(s => s.source !== 'beatsaver');
     return [...new Map(mine.map(s => [s.id, s])).values()].map(s => ({ title: s.title, subtitle: s.artist }));
