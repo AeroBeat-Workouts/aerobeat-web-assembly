@@ -13,7 +13,7 @@
 // Every renderer returns {parts,update(nextView),reveal(options),remove()}.
 // update replaces the view (not a patch), preserving native identities; it does not
 // optimistically change product state. remove retires only this screen's parts.
-// Host owns kit.onUpgrade, route lifetimes and kit.dispose before menu/theme rebind.
+// Host owns kit.onPremiumNotice, route lifetimes and kit.dispose before menu/theme rebind.
 
 function screen(kit, initial) {
   let view = initial, removed = false;
