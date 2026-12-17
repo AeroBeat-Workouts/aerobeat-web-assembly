@@ -6,7 +6,11 @@ Repository: this worktree, branch `menu-integration`. Umbrella Bead: `aerobeat-w
 
 ## Current decision and next check
 
-December 17, 7:55 AM ET — Lead467 closed `xem9i` #1813 and `otrav` #1817 on Latest game `9acd74d9`. UI92 can now integrate #286. Active `7i64e` #1811: move nested Back ahead of Mode and Calibrate in `settings-v2.js`, check for duplicate Info Back, and verify Theme navigation in both hosts. Later: `ljsbf` #1819 and portrait Mouse startup `v8p5c` #1820. No release changes.
+December 17, 8:26 AM ET — Lead467 started `ljsbf` #1819. In frame `review-rc0112-lanes-H/e_277.png`, the other controller ray crosses the Playback Speed tooltip. Trace the ray and tooltip drawing order, then verify readability and targeting with both controllers. Next: portrait Mouse startup `v8p5c` #1820. No SDK or release changes.
+
+Closed `7i64e` #1811 on Latest game `149b95ec` and Demo `0537ed43` with SDK `5cd656fc`. All 116 host tests passed. Guest Mouse at 1600×1000 confirmed no root Back and one nested Back before Mode and Calibrate. Theme returned to Settings and Info to More. Sound remains Demo-only. Fresh independent QA found no actionable issues in the installed screenshots or logs. Evidence: `header-local-1797513613487`, `header-demo-1797513808228`, `header-game-1797513874661` under the rc0112 evidence directory. No headset or release credit.
+
+December 17, 7:55 AM ET — Lead467 closed `xem9i` #1813 and `otrav` #1817 on Latest game `9acd74d9`. UI92 subsequently published #286.
 
 Fresh foreground QA checked 15 images and both published logs, with no actionable feedback on the fixes. The 390×844 banner now fits between Settings and navigation (y729.36–746.95). Guest Mouse changed Point & Swipe and Two-Hand Hold, returned via Back and opened and closed the emulator menu. All five choices and the heading were clear with the pointer off Guest. Desktop controls were readable. Demo `a1217a44` showed both selections. See `phone-game2.log` and `phone-game-1797512012619` below. No emulator launch, gesture, reload persistence or portrait startup claim.
 
