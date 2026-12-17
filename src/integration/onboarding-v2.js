@@ -52,7 +52,7 @@ export function renderOnboardingV2(kit,route,initial,actions) {
         error:view.error||null,disabled:frozen,saveDisabled:busy()||Boolean(view.invalidDate),showBack:false};
     }
     if(kind==='handle')return {name:view.draft??'',suffix:'',subtitle:'Pick a suggestion, or set your own',placeholder:'Enter a handle',typing:Boolean(view.typing),disabled:busy(),
-      capabilities:{textEntry:true,keyboard:true,speech:false},status:view.error?{label:view.error,tone:'error'}:null,
+      capabilities:{textEntry:true,keyboard:false,speech:false},status:null,
       suggestions:(view.names??[]).slice(0,3).map(name=>({id:name,label:name,disabled:busy()}))};
     return {...base,title:'Music rights',subtitle:'One last account step',statement:'I have the rights to upload the music I add',
       guidance:view.error||'Required. Confirm only if this is true for music you add.',checked:view.checked??null,available:true};
@@ -65,8 +65,10 @@ export function renderOnboardingV2(kit,route,initial,actions) {
       const xr=Boolean(kit.menu.xr?.active),centre=ctx.kit.layout.centre;
       entry??=createTextEntry(kit,kit.menu);
       invoke(actions.change,value,xr);
-      return entry.requestName({value,label:'Handle',maxLength:16,
-        bounds:xr?{...centre,y:centre.bottom-212,h:424}:undefined,
+      // Only query mode focuses the native input and mirrors composition in XR.
+      const request=immersiveSignup()?entry.requestQuery:entry.requestName;
+      return request({value,label:'Handle',maxLength:16,
+        bounds:xr&&view.editing?{...centre,y:centre.bottom-212,h:424}:undefined,
         onChange:name=>invoke(actions.change,name,xr),onSubmit:name=>invoke(actions.change,name,false),
         onCancel:()=>invoke(actions.change,value,false)});
     },
@@ -82,11 +84,16 @@ export function renderOnboardingV2(kit,route,initial,actions) {
       ()=>{if(!removed&&chrome.includes(p)&&allowed())fn?.();},{primary:side==='right'});
     chrome.push(p);controls.push([p,allowed]);
   }
+  let shell;
+  function showFeedback(){
+    const message=route==='handle'?view.error:view.toast;
+    if(message)shell?.toast(message);
+  }
   function buildChrome(){
     chrome.forEach(p=>kit.remove(p));chrome=[];controls=[];
     if(route==='setup')return;
     const step=account&&!view.editing&&(view.accountCreation===true||immersiveSignup())?route:null;
-    const shell=buildOnboarding(ctx,{step,steps:STEPS,nextLabel:null});
+    shell=buildOnboarding(ctx,{step,steps:STEPS,nextLabel:null});
     kit.remove(shell.back);chrome.push(...shell.parts.filter(p=>p!==shell.back));
     if(view.under13Notice){button('age-guest-continue','Continue as guest',()=>invoke(actions.cancel));return;}
     if(route==='handle')button('back','Back',()=>invoke(actions.back),()=>enabled()&&!view.typing,'left');
@@ -120,7 +127,7 @@ export function renderOnboardingV2(kit,route,initial,actions) {
   }
   install();
   return {get parts(){return [...body.parts,...chrome];},update(next){if(removed)return;view=next??view;
-      if(signature()!==shape)install();else{body.update(model());controls.forEach(([p,allowed])=>setOnboardingEnabled(kit,p,allowed()));}},
-    reveal(options){if(!removed){revealed=true;revealOptions=options;body.reveal(options);kit.reveal(chrome,options);}},
+      if(signature()!==shape)install();else{body.update(model());controls.forEach(([p,allowed])=>setOnboardingEnabled(kit,p,allowed()));}showFeedback();},
+    reveal(options){if(!removed){revealed=true;revealOptions=options;body.reveal(options);kit.reveal(chrome,options);showFeedback();}},
     remove(){if(removed)return;removed=true;body.remove();chrome.forEach(p=>kit.remove(p));chrome=[];controls=[];}};
 }
