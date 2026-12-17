@@ -1052,6 +1052,9 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     baseRotation.setFromEulerAngles(PITCH, 0, 0);
     setPanelYaw(panelYaw);
     camera.farClip = farClip;
+    // PlayCanvas 2.21.4 snapshots the clip range on XR entry. Its camera
+    // setter doesn't notify the live session when we replace the world.
+    if (xr?.active) app.xr.session?.updateRenderState({ depthFar: farClip });
     const [r, g, b] = hex(clearColor); camera.clearColor.set(r, g, b, 1);
     if (!xr?.active) { rig.setPosition(CAM_POS); cam.setLocalEulerAngles(PITCH, 0, 0); }
     await theme.load(world.context);
