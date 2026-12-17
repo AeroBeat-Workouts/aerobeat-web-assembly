@@ -6,6 +6,10 @@ Repository: this worktree, branch `menu-integration`. Umbrella Bead: `aerobeat-w
 
 ## Current decision and next check
 
+December 17, 11:57 AM ET — Email publication `trv6c` #1887 complete. UI `ljri` is #422, not duplicate #407. 0431 independently confirmed all seven live files. Fresh QA matched the captures to originals and Website `75d6ea1` and verified sync protection. Cross-origin fonts may fall back; no infrastructure changes authorized.
+
+Avatar `cba7c8fa` pushed to `review/467-settings-avatar` only. XR, Settings and host checks passed 237/237. Build sources match SDK `2277a23` and renderer preview `9d1f7edf`. Game controls still need browser verification. Next: Preview `0ruxr.44` SDK `5d7e777`, local GET packages in `/tmp/b05ce-run-2QH9FvSR/` for `198f3` ExpertPlus and `570` Expert, matching original ZIPs, Flow with turns and knees off. Do not generate or use fallback. Resume browser handoffs after 12:30 PM ET with 4e22 Demo IWER, c19 Guest, Avatar Game, Fever R2, UI92 and registration baseline. Registration released before maintenance.
+
 December 17, 11:53 AM ET — Active. Lead467 owns additive email publication `trv6c` (UI `ljri` #407). Derrick approved mail-r1 via bb75. Website `75d6ea1` protects `email/v1/` from sync deletion. Seven create-only uploads to the empty prefix returned HTTP 200 and identical bytes on public GET (`rc0112/email407-5DxK4lE7`). Independent verification requested from 0431. No game deploy. Preview `0ruxr.44`: bind SDK `5d7e777` to e5a4’s local stored chart packages. Capture Guest Flow Spider Dance Expert+ and Mr. Blue Sky separately from the single Latest Search run. No fallback or generation.
 
 UI92 reports paired phone navigation passed (`nav204-phone2.log`). Audio `821d9074` and Search `a54ada9e` pushed for review only. Search host/API suite passed 282/282; isolated fixture restored, API 16/16. Avatar built locally (`integration-qv1qVWYk.js`); coder `1719377f-45df-4bd4-a384-20a1836dd1e4` verified running then finished the route and owner-isolation tests, 121/121. Next verify actual Game controls with 4e22 after the noon–12:30 PM ET browser hold. No further Admin run.
