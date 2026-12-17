@@ -23,7 +23,7 @@ import { demoAction, registerDemoStates } from './demo-picker.js';
 import { multiplayerScreens, restrictMultiplayer, resetMultiplayerRegistration } from './screens-multiplayer.js';
 import { drawMockAvatar } from './screens-account.js';
 import { strokeFloored } from './screens-avatar-v2.js';
-import { homeV2State, registerSettingsEntries } from './screens-home-v2.js';
+import { homeV2State, registerFamilyAction } from './screens-home-v2.js';
 import { CHILD_STEPS } from './screens-country.js';
 export { CHILD_STEPS, CHILD_MARKETS } from './screens-country.js';
 import { needsParentConsent } from './kai-mock.js';
@@ -318,9 +318,9 @@ function confirmScreen(ctx) {
     back();
   } } }).parts;
 }
-// Settings > Family appears only for a signed-in parent with linked children (first, before Audio).
-registerSettingsEntries(({ nav }) => isLinkedParent()
-  ? [['family', 'Family', () => { homeV2State.panel = 'settings'; nav.go(FAMILY, { from: 'home-v2', fromParams: { panel: 'settings' } }); }]] : []);
+// Settings > Family appears only for a signed-in parent with linked children.
+registerFamilyAction(({ nav }) => isLinkedParent()
+  ? () => { homeV2State.panel = 'settings'; nav.go(FAMILY, { from: 'home-v2', fromParams: { panel: 'settings' } }); } : undefined);
 
 // ---- Child Settings > Multiplayer Options: parent-managed rows are locked ---------------------------
 /** Host policy: the parent's permission is a ceiling, so a choice the parent does not allow is off. */

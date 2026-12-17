@@ -172,33 +172,25 @@ function buildLibrary(ctx) {
   void load();
   return [];
 }
-// Settings: the kit's shared Settings list (@aerobeat/web-ui/screens createSettingsScreen): native columns, clipped
-// scrolling and the centred Up/Down pair beneath the list. This host supplies the ordered entries and maps each
-// stable ID to its review route (no route registry crosses into the kit).
-/** Extra Settings rows supplied by other review modules (e.g. Family for a parent with linked children).
- * provider(ctx) returns [[id, label, onSelect], ...]; rows appear first, before Audio. */
-const settingsProviders = new Set();
-export function registerSettingsEntries(provider) { settingsProviders.add(provider); return () => settingsProviders.delete(provider); }
+// Family policy lives in the parent module; the SDK owns labels and order.
+let familyAction;
+export function registerFamilyAction(provider) { familyAction = provider; }
 function settings(ctx) {
   const { nav } = ctx;
   const open = route => { homeV2State.panel = 'settings'; nav.go(route, { from: 'home-v2', fromParams: { panel: 'settings' } }); };
-  const entries = [
-    ...[...settingsProviders].flatMap(provider => provider(ctx) ?? []),
-    ['audio', 'Audio', () => open('home-v2-audio')],
-    ['theme', 'Theme', () => open('home-v2-theme')],
-    ['avatar', 'Avatar', () => open('home-v2-avatar')],
-    ['multiplayer', 'Multiplayer', () => open('settings-multiplayer')],
-    ['safety', 'Safety', () => open('settings-safety')],
-    ['data', 'More', () => open('settings-data')],
-    ['weekly', 'Weekly goal', () => nav.go('weekly-goal', { edit: true, from: 'home-v2', fromParams: { panel: 'settings' }, next: 'home-v2', nextParams: { panel: 'settings' } })],
-    ['camera-menu-controls', 'Camera Menu Controls', () => open('home-v2-camera-controls')],
-    ['themes', 'Themes & achievements', () => open('settings-rewards')],
-  ];
-  const routes = new Map(entries.map(([id, , onSelect]) => [id, onSelect]));
-  return mountScreen(ctx, createSettingsScreen, {
-    model: { entries: entries.map(([id, label]) => ({ id, label, disabled: false, locked: false })) },
-    actions: { selectSetting: id => routes.get(id)?.() },
-  }).parts;
+  return mountScreen(ctx, createSettingsScreen, { model: {}, actions: {
+    audio: () => open('home-v2-audio'),
+    avatar: () => open('home-v2-avatar'),
+    'camera-menu-controls': () => open('home-v2-camera-controls'),
+    family: familyAction?.(ctx),
+    data: () => open('settings-data'),
+    multiplayer: () => open('settings-multiplayer'),
+    privacy: state.account === 'guest' ? undefined : () => open('privacy'),
+    safety: () => open('settings-safety'),
+    theme: () => open('home-v2-theme'),
+    themes: () => open('settings-rewards'),
+    weekly: () => nav.go('weekly-goal', { edit: true, from: 'home-v2', fromParams: { panel: 'settings' }, next: 'home-v2', nextParams: { panel: 'settings' } }),
+  } }).parts;
 }
 const modeIcon = menu => menu.xr.active ? 'exitvr' : state.input === 'vr' ? 'headset' : 'fullscreen';
 // Bottom navigation (Derrick Dec 6 00:30; comparison 08:46; Quest 3 review Dec 7 12:22 item 16): the kit's

@@ -61,7 +61,7 @@ function build(ctx) {
       focusY: t.focusY, fallbackColors: t.gradient, selected: t.id === themeV2State.selected, current: t.id === state.theme })),
     switchDisabled: false, switchLocked: !isPaid(),
     // Reactive theme (kit 8da439f7): host-owned preference, default ON, stored in state.prefs.reactiveTheme.
-    reactive: { value: state.prefs.reactiveTheme, enabled: true },
+    reactive: { value: state.prefs.reactiveTheme, enabled: true, description: 'The scene pulses to the beat.' },
   });
   const screen = mountScreen(ctx, createThemeScreen, { model: model(), actions: {
     selectTheme(id) { themeV2State.selected = id; screen.update(model()); },

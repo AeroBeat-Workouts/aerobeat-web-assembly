@@ -366,13 +366,13 @@ const POLICY = ['Choose what you share in Multiplayer Options. You can change th
   'Find Download my data and Delete my account in Settings, under More. Read the full privacy policy in your browser for more about your account information.'];
 const control = (id, label, available = true) => ({ id, label, available });
 function dataModel(route, params, menu) {
-  if (route === 'settings-data') return { view: 'more', title: 'More', subtitle: 'Privacy, legal information and account data, in one place.',
+  if (route === 'settings-data') return { view: 'more', title: 'More',
     legalTitle: 'Legal', personalTitle: 'Your data',
-    legal: [{ ...control('data-terms', 'Terms', Boolean(accountLegalUrls.terms)), kind: 'legal' }, { ...control('data-policy', 'Privacy Policy'), kind: 'policy' },
-      { ...control('data-copyright', 'Copyright / DMCA', Boolean(accountLegalUrls.copyright)), kind: 'legal' }],
-    personal: [{ ...control('data-sharing', 'Sharing & privacy'), kind: 'sharing' }, { ...control('data-download', 'Download my data'), kind: 'download' },
-      { ...control('data-delete', 'Delete my account'), kind: 'deletion' }],
-    note: 'Your sharing preferences and device permissions are separate. You control what you share in Multiplayer Options.' };
+    legal: [{ ...control('data-copyright', 'Copyright / DMCA', Boolean(accountLegalUrls.copyright)), kind: 'legal' },
+      { ...control('data-info', 'Info'), kind: 'legal' }, { ...control('data-policy', 'Privacy Policy'), kind: 'policy' },
+      { ...control('data-terms', 'Terms', Boolean(accountLegalUrls.terms)), kind: 'legal' }],
+    personal: [{ ...control('data-delete', 'Delete my account'), kind: 'deletion' }, { ...control('data-download', 'Download my data'), kind: 'download' },
+      { ...control('data-sharing', 'Sharing & privacy'), kind: 'sharing' }], note: null };
   if (route === 'privacy-policy') return { view: 'policy', title: 'Privacy policy', subtitle: 'Understand your sharing choices and device permissions.',
     paragraphs: POLICY.map((text, i) => ({ id: i ? `privacy-policy-copy-${i}` : 'privacy-policy-copy', text })),
     fullPolicy: control('privacy-policy-open', isNarrow(menu) ? 'Full policy' : 'Read full privacy policy'), done: control('privacy-policy-done', 'Done') };
@@ -391,7 +391,8 @@ function dataScreen(ctx) {
   const { nav, menu, params = {} } = ctx, route = nav.current;
   const open = url => { if (url) window.open(url, '_blank', 'noopener,noreferrer'); };
   const screen = mountScreen(ctx, createDataScreen, { model: dataModel(route, params, menu), actions: {
-    openLegal: id => open(id === 'data-terms' ? accountLegalUrls.terms : accountLegalUrls.copyright),
+    openLegal: id => id === 'data-info' ? nav.go('home-v2-info', { from: 'settings-data' })
+      : open(id === 'data-terms' ? accountLegalUrls.terms : accountLegalUrls.copyright),
     openPolicy: id => id === 'privacy-policy-open' ? open(accountLegalUrls.privacy) : nav.go('privacy-policy', { from: 'settings-data' }),
     openSharing: () => nav.go('privacy'),
     openDownload: () => nav.go('account-data-download'),

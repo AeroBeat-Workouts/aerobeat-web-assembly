@@ -7,7 +7,7 @@ import { narrowFramedScreens } from '@aerobeat/web-ui/menu-kit';
 import { createInfoScreen } from '@aerobeat/web-ui/screens';
 import projectLicense from '../../../LICENSE?raw';
 import gplReference from './info-gpl-3.txt?raw';
-import { homeV2State, registerSettingsEntries } from './screens-home-v2.js';
+import { homeV2State } from './screens-home-v2.js';
 import { mountScreen } from './shared-screen.js';
 
 // A genuine project source destination with a deliberately long unbroken
@@ -23,12 +23,6 @@ export const infoV2Model = Object.freeze({ title: 'Info', notices: Object.freeze
 ]) });
 
 narrowFramedScreens.add('home-v2-info');
-import { accountLegalUrls } from './issue-links.js';
-registerSettingsEntries(({ nav }) => [
-  ['info', 'Info', () => nav.go('home-v2-info')],
-  ...[['terms', 'Terms of Service'], ['privacy', 'Privacy Policy'], ['copyright', 'Copyright / DMCA']]
-    .map(([id, label]) => [id, label, () => window.open(accountLegalUrls[id], '_blank', 'noopener,noreferrer')]),
-]);
 export const infoV2Screens = {
   'home-v2-info': {
     build(ctx) {
@@ -37,6 +31,6 @@ export const infoV2Screens = {
       // Omitting optional callbacks means no inert Open source or duplicate Back.
       return mountScreen(ctx, createInfoScreen, { model: infoV2Model, actions: {} }).parts;
     },
-    back: () => ['home-v2', { panel: 'settings' }],
+    back: () => ['settings-data', {}],
   },
 };
