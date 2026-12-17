@@ -63,7 +63,7 @@ Every item has a Bead and a GitHub issue on the AeroBeat board. The Bead is the 
 |---|---|---|---|---|
 | 1 | Pre-shell title is too small, and the old subtext still shows. | aerobeat-web-ui-45yt | aerobeat-web-ui#201 | UI92 |
 | 2 | Menu ray disappears when pointing at empty space. | aerobeat-web-renderer-efh.9 | aerobeat-web-renderer#24 | c19 |
-| 3 | Search: typing a query does nothing, filters don't work, no playlists show. Replace page buttons with infinite scroll. | aerobeat-web-ui-ulk7 (submit + scroll); aerobeat-web-assembly-0ruxr.44.1 (real playlists); aerobeat-web-assembly-0ruxr.41.35 (filters) | ui#202; assembly#1553; assembly#1554 | UI92 + 467 |
+| 3 | Search: typing a query does nothing, filters don't work, no playlists show. Replace page buttons with infinite scroll. | aerobeat-web-ui-ulk7 (submit, Search-page filters, infinite scroll); aerobeat-web-assembly-0ruxr.44.1 (real playlists). Library shared filters stay in aerobeat-web-assembly-0ruxr.41.35 (assembly#1554). | ui#202; assembly#1553 | UI92 + 467 |
 | 4 | Library > Daily must include today's playlist. | aerobeat-web-ui-92ap | aerobeat-web-ui#203 | UI92 |
 | 5 | Settings shows UI that was never approved, and a Back button sits in the nav. | aerobeat-web-ui-drbp | aerobeat-web-ui#204 | UI92 |
 | 6 | My Goal stats are blank. The Level and Points formula is still undecided. | aerobeat-web-assembly-0ruxr.44.2 + aerobeat-web-ui-iowh (stats); aerobeat-web-assembly-ifioq (formula decision) | assembly#1555, ui#205; assembly#1556 | 467 + e5a4; Derrick decides formula |
