@@ -886,6 +886,39 @@ for (const [mode, direction, ratingKey] of [['mixed', 'full-circle', 'flow-vr'],
   assert.ok(!f.events.includes('siblings'));
 });
 
+test('sparse Mixed/360 Auto pools presented notes across turns and ignores unplayed targets', async () => {
+  const { createAuthoredTransitionTimeline, authoredTransitionStateAt } = await import('../src/authored-transition-timeline.js');
+  const timeline = createAuthoredTransitionTimeline({ schema: 'aerobeat.musical-variants', schemaVersion: 4, plannerVersion: '4.0.0', durationMs: 128000,
+    plans: [
+      { variant: 'mixed', initialState: { mode: 'flow' }, transitions: Array.from({ length: 7 }, (_, i) => ({ id: `mode${i}`, cueTimeMs: (i + 1) * 16000 - 2400, cutTimeMs: (i + 1) * 16000, state: { mode: i % 2 ? 'flow' : 'boxing' } })) },
+      { variant: 'lane-turns', initialState: { clockPosition: 12, headingDegrees: 0 }, transitions: [{ id: 'turn', cueTimeMs: 23400, cutTimeMs: 24000, state: { clockPosition: 1, headingDegrees: 30 } }] }
+    ] }, { mode: 'mixed', direction: 'lane-turns' });
+  for (const boxingTier of ['great', 'miss']) {
+    const f = familyConsumer();
+    await f.warm();
+    const first = f.entries[0];
+    f.game.authoredTransitionSelection = { packageId: first.packageId, mode: 'mixed', direction: 'full-circle' };
+    await f.game.selectLibraryPackage({ collectionId: 'next', ...first }, 1, f.owner, true);
+    const plan = await f.game.prepareAdaptiveSong(f.owner, 'xr', effectiveAthleteDifficulty('auto'));
+    const session = { state: 'playing', timelinePositionMs: 0 }, judgements = [];
+    const run = createAdaptiveSongRun(plan, { content: f.graph.content, siblings: new Map(), timing: { bpm: 120, offsetMs: 0 },
+      gameplay: { getSnapshot: () => ({ session, judgements }) } });
+    for (let start = 0; start < timeline.durationMs; start += 16000) {
+      for (const offset of [1000, 5000, 11000]) {
+        const beatCenterTimestampMs = start + offset;
+        const { mode } = authoredTransitionStateAt(timeline, beatCenterTimestampMs);
+        judgements.push({ beatCenterTimestampMs, tier: mode === 'boxing' ? boxingTier : 'great' },
+          { beatCenterTimestampMs, tier: 'miss', shadow: true }, { beatCenterTimestampMs, tier: 'ignored' });
+      }
+      session.timelinePositionMs = start + 16000;
+      run.frame();
+    }
+    const sections = plan.controller.getSnapshot().sections;
+    assert.deepEqual(sections.map(s => [s.notes, s.s, s.counted]), Array(4).fill([6, boxingTier === 'great' ? 1 : 0.5, true]));
+    assert.equal(plan.controller.getLevel() > 2, boxingTier === 'great');
+  }
+});
+
 test('fresh Mixed Auto earns Normal by song two without crediting an unplayed chart', async () => {
   const f = familyConsumer();
   await f.warm();
