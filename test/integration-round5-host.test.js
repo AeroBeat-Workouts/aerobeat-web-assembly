@@ -22,7 +22,7 @@ import { homeCardView, feedView } from '../src/integration/friends.js';
 import { renderHomeV2 } from '../src/integration/home-v2.js';
 import { accountSummarySpec, renderPlaylistPreview, renderOptions, renderSetup, renderSetupWebcam } from '../src/integration/round5-primary.js';
 import { ISSUE_CHOICES, playlistIssueContext, issueFormUrl } from '../src/integration/round5-issue.js';
-import { renderAudioV2, renderSettingsV2, renderAccountV2, renderOptionsV2, renderMoreV2, renderInfoAboutV2 } from '../src/integration/settings-v2.js';
+import { renderAudioV2, renderAvatarV2, renderSettingsV2, renderAccountV2, renderOptionsV2, renderMoreV2, renderInfoAboutV2 } from '../src/integration/settings-v2.js';
 import { renderPreviewV2 } from '../src/integration/preview-v2.js';
 import { previewScreenModel } from '../src/integration/preview-screen-model.js';
 import { videoPreference } from '../src/integration/video-preference.js';
@@ -1586,7 +1586,7 @@ test('activated Friends/Privacy/Themes retain the same shared factory/framing', 
   assert.equal(legacy.length, 1); assert.equal(legacy[0].disposals, 1); assert.equal(shared.length, 1);
   host.show('themes', build); assert.equal(host.kit, shared[0]); assert.equal(shared[0].disposals, 0); assert.equal(legacy.length, 1);
   const framing = readFileSync(new URL('../src/integration/home-kit.js', import.meta.url), 'utf8');
-  assert.match(framing, /framedScreens: new Set\(\['home', 'preview', 'search', 'library', 'archive', 'for-you', 'settings', 'audio', 'settings-more', 'info', 'friends', 'account', 'options', 'privacy', 'themes', 'camera-menu-controls', \.\.\.ONBOARDING_V2_ROUTES\]\)/);
+  assert.match(framing, /framedScreens: new Set\(\['home', 'preview', 'search', 'library', 'archive', 'for-you', 'settings', 'audio', 'avatar', 'settings-more', 'info', 'friends', 'account', 'options', 'privacy', 'themes', 'camera-menu-controls', \.\.\.ONBOARDING_V2_ROUTES\]\)/);
   const routes = source.match(/sharedRoutes: \[([^\]]+)\]/)?.[1];
   assert.ok(routes);
   for (const route of ['home', 'preview', 'search', 'settings', 'friends', 'account', 'options', 'privacy', 'themes', 'playing', 'paused', 'between']) assert.ok(routes.includes(`"${route}"`), `shared route ${route}`);
@@ -1779,6 +1779,49 @@ test('Themes: only four registered worlds for every tier, including admin and XR
   assert.equal(storage.get('aerobeat.athleteThemeId'), 'new-years');
   assert.equal(calls.filter(call => call[0] === 'world').length, 3);
   menu.xr.active = false; setTheme('frutiger-aqua');
+});
+
+test('Settings → Avatar retains selections on reopen and isolates retired controls and owners', () => {
+  const f = fixture(), c = f.context, frames = [];
+  const click = id => { const part = f.part(id); assert.ok(part, id); part.onSelect(part, {}); };
+  f.menu.app.graphicsDevice.canvas.addEventListener = () => {};
+  f.menu.xr.onPress = () => () => {};
+  c.renderAvatarV2 = renderAvatarV2;
+  // Keep the SDK controls and host live; observe only the renderer boundary.
+  let destroyed = 0;
+  c.createActorPreview = () => ({
+    update(value, mode) { frames.push([value.style, mode]); },
+    destroy() { destroyed++; },
+  });
+  c.probe.showRound5('settings');
+  click('settings-avatar');
+  assert.equal(c.round5Host.route, 'avatar');
+  assert.deepEqual(frames.at(-1), ['A', 'flow']);
+  click('avatar-style-B');
+  click('avatar-boxing');
+  assert.deepEqual(frames.slice(1), [['B', 'flow'], ['B', 'boxing']]);
+  const staleStyle = f.part('avatar-style-A'), staleMode = f.part('avatar-flow');
+  click('v2-nav-settings');
+  assert.equal(destroyed, 1);
+  staleStyle.onSelect(staleStyle, {});
+  staleMode.onSelect(staleMode, {});
+  assert.equal(frames.length, 3);
+  click('settings-avatar');
+  assert.deepEqual(frames[3], ['B', 'boxing']);
+
+  for (const athleteId of ['first', 'second', null]) {
+    click('v2-nav-settings');
+    c.auth.athlete = athleteId ? { athleteId, displayName: athleteId } : null;
+    click('settings-avatar');
+    assert.equal(c.vertical.avatar.owner, athleteId);
+    assert.deepEqual(frames.at(-1), ['A', 'flow']);
+    click('avatar-style-B');
+    staleMode.onSelect(staleMode, {});
+    assert.equal(c.vertical.avatar.owner, athleteId);
+    assert.equal(c.vertical.avatar.value.style, 'B');
+  }
+  click('v2-nav-settings');
+  assert.equal(destroyed, 5);
 });
 
 test('Audio opens from the primary bar and Settings, and updates the actual shared mix', () => {

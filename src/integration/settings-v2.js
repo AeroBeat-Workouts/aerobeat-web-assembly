@@ -92,6 +92,7 @@ export const renderSettingsV2 = (kit, view, actions) => publicUtility(kit, view,
   v => ({ disabled: Boolean(v.loading || v.saving), message: message(v) }),
   request => ({
     audio: actions.audio && ((part, input) => request(actions.audio, part, input)),
+    avatar: actions.avatar && ((part, input) => request(actions.avatar, part, input)),
     theme: actions.theme && ((part, input) => request(actions.theme, part, input)),
     data: actions.data && ((part, input) => request(actions.data, part, input)),
     'camera-menu-controls': actions['camera-menu-controls'] && ((part, input) => request(actions['camera-menu-controls'], part, input)),
@@ -135,6 +136,14 @@ export function renderAccountV2(kit, view, actions) {
     };
   });
 }
+
+export const renderAvatarV2 = (kit, view, actions) => utilityScreen(kit, view, actions, 'settings', request => {
+  // Avatar owns its live controls and actor; identity refreshes only update the bars.
+  const body = screens.createAvatarScreen({ kit, menu: kit.menu }, { model: view.avatar, actions: {
+    createPreview: actions.createPreview, change: (value, mode) => request(actions.change, value, mode),
+  } });
+  return { get parts() { return body.parts; }, reveal: options => body.reveal(options), remove: () => body.remove(), update() {} };
+}, false);
 
 export const renderAudioV2 = (kit, view, actions) => publicUtility(kit, view, actions, 'settings', screens.createAudioScreen,
   v => {

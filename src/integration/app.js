@@ -63,7 +63,8 @@ import { MOUSE_WORKOUT_NOTICE } from "@aerobeat/web-ui/screens";
 import { renderOnboardingV2, ONBOARDING_V2_ROUTES } from "./onboarding-v2.js";
 import { accountSummarySpec } from "./round5-primary.js";
 import { ISSUE_CHOICES, playlistIssueContext, issueFormUrl } from "./round5-issue.js";
-import { renderDestinationV2, renderAudioV2, renderSettingsV2, renderFriendsV2, renderAccountV2, renderOptionsV2, renderCameraMenuControlsV2, renderMoreV2, renderInfoAboutV2 } from "./settings-v2.js";
+import { createActorPreview } from "@aerobeat/web-renderer/avatar-preview";
+import { renderDestinationV2, renderAudioV2, renderAvatarV2, renderSettingsV2, renderFriendsV2, renderAccountV2, renderOptionsV2, renderCameraMenuControlsV2, renderMoreV2, renderInfoAboutV2 } from "./settings-v2.js";
 import thirdPartyLicensesUrl from "../../THIRD_PARTY_LICENSES.txt?url";
 import thirdPartyLicensesText from "../../THIRD_PARTY_LICENSES.txt?raw";
 import { renderPrivacyV2, renderThemesV2 } from "./utilities-v2.js";
@@ -318,13 +319,13 @@ function bindRound5(m) {
     } catch { /* Storage unavailable: keep the selector. */ }
   }
   round5Host = createRound5Host({ menu: m, pc, makeSharedKit: createMenuKit,
-    sharedRoutes: ["home", "preview", "search", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "settings-more", "info", "playing", "paused", "between", "results", "library", "archive", "for-you", ...ONBOARDING_V2_ROUTES] });
+    sharedRoutes: ["home", "preview", "search", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "settings-more", "info", "playing", "paused", "between", "results", "library", "archive", "for-you", ...ONBOARDING_V2_ROUTES] });
   const host = round5Host;
   const offHomeFraming = attachSharedMenuFraming(m, host,
     () => state.mode === "menu" && !m.hidden,
     () => {
       if (state.mode !== "menu") return;
-      if (["home", "preview", "search", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "settings-more", "info", "results", "library", "archive", "for-you"].includes(host.route)) showRound5(host.route);
+      if (["home", "preview", "search", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "settings-more", "info", "results", "library", "archive", "for-you"].includes(host.route)) showRound5(host.route);
       else if (ONBOARDING_V2_ROUTES.includes(host.route)) host.screen?.update();
     });
   let nativeScreen = m.screen?.id, cameraFrameAt = 0, gameplayService = null, offGameplay = null, tornDown = false;
@@ -1425,7 +1426,7 @@ function showRound5(route, supplied = null, actions = null) {
     const input = calibrationUi.enteredInput ?? vertical.input;
     route = input === "vr" ? "setup-vr" : input === "webcam" ? "setup-webcam" : "setup";
   }
-  if (!["home", "preview", "search", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "settings-more", "info", "results", "library", "archive", "for-you", "sign-in", ...ONBOARDING_V2_ROUTES].includes(route)) {
+  if (!["home", "preview", "search", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "settings-more", "info", "results", "library", "archive", "for-you", "sign-in", ...ONBOARDING_V2_ROUTES].includes(route)) {
     say(`Could not open ${route}: this page is not available.`);
     return false;
   }
@@ -1588,13 +1589,22 @@ function showRound5(route, supplied = null, actions = null) {
       });
       return screen;
     }
-    else if (["settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "settings-more", "info"].includes(route)) {
+    else if (["settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "settings-more", "info"].includes(route)) {
       const navigation = {
         home: () => showRound5("home"), search: () => showRound5("search"), library: () => legacyPlace("library"),
         ...destinations, friends: () => showRound5("friends"), account: () => { void showAccountPlace(); }, settings: () => showRound5("settings"), calibrate: requestRecalibration,
         fullscreen: () => { void (menu.xr.active ? menu.xr.exit() : document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch((e) => say(message(e))); },
       };
-      if (route === "audio") screen = renderAudioV2(kit, menuIdentityView(getAudioMixSnapshot()), {
+      if (route === "avatar") {
+        const owner = auth.athlete?.athleteId ?? null;
+        if (vertical.avatar?.owner !== owner) vertical.avatar = { owner, mode: "flow",
+          value: { style: "A", helmet: true, shoes: true, pads: true, color: "#ffffff", effect: "none" } };
+        screen = renderAvatarV2(kit, menuIdentityView({ avatar: vertical.avatar }), {
+          ...navigation, createPreview: createActorPreview,
+          change(value, mode) { vertical.avatar = { owner, value, mode }; },
+        });
+      }
+      else if (route === "audio") screen = renderAudioV2(kit, menuIdentityView(getAudioMixSnapshot()), {
         ...navigation, adjustVolume(key, delta) {
           const mix = getAudioMixSnapshot(), channel = key === "music" ? "musicVolume" : "sfxVolume";
           const value = Math.max(0, Math.min(10, Math.round(mix[channel] * 10) + delta));
@@ -1633,6 +1643,7 @@ function showRound5(route, supplied = null, actions = null) {
       });
       else if (route === "settings") screen = renderSettingsV2(kit, menuIdentityView({}), {
         ...navigation,
+        avatar: () => showRound5("avatar"),
         theme: () => showRound5("themes"),
         data: () => showRound5("settings-more"),
         [CAMERA_MENU_CONTROLS_SETTING.id]: () => showRound5("camera-menu-controls"),
