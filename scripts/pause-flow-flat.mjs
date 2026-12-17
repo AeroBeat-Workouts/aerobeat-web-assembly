@@ -106,13 +106,14 @@ async function journey(browser, profile) {
     } while (Date.now() < until);
     throw Error(`Timed out waiting for ${label}`);
   }
-  async function click(key, scroll) {
+  async function click(key, scroll, remaining = 8) {
     const s = await wait(key, s => s.targets[key] || (scroll && s.targets[scroll]
       && (!s.parts.includes(key) || s.disabled.includes(key))));
     if (!s.targets[key]) {
+      assert(remaining > 0, `${key} still unavailable after scrolling`);
       await click(scroll);
       await page.waitForTimeout(500);
-      return click(key);
+      return click(key, scroll, remaining - 1);
     }
     if (key === 'v2-card-0-0') {
       assert(s.playlists[key] && s.playlists[key] === s.playlists['v2-hero'], 'Daily thumbnail must match hero');
