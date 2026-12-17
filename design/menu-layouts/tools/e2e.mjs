@@ -4684,7 +4684,8 @@ async function checkPreviewContent35() {
     const ml = window.__ml, live = [...ml.kit.items].filter(i => i.alive && !i.removing);
     const box = key => { const i = live.find(i => i.key === key && i.kind !== 'panel');
       return i && { x: i.x, y: i.y, w: i.w, h: i.h, visible: !i.hidden && i.root.enabled && i.show >= .99 }; };
-    return { profile: ml.kit.metrics.id, gap: ml.kit.metrics.TARGET_GAP,
+    const panel = live.find(i => i.key === 'preview-song-editor' && i.kind === 'panel');
+    return { profile: ml.kit.metrics.id, gap: ml.kit.metrics.TARGET_GAP, top: panel && panel.y - panel.h / 2,
       rows: ['preview-song-editor-header', 'preview-song-share', 'preview-song-description', 'preview-song-play', 'preview-song-difficulty'].map(box),
       close: box('preview-song-close') };
   });
@@ -4694,6 +4695,7 @@ async function checkPreviewContent35() {
     const gaps = rows.slice(1).map((row, i) => row && rows[i] ? row.y - row.h / 2 - rows[i].y - rows[i].h / 2 : null);
     const bottomSpace = rows.at(-1) && close ? close.y - close.h / 2 - rows.at(-1).y - rows.at(-1).h / 2 : null;
     ok(r.profile === 'mobile' && rows.every(row => row?.visible) && close?.visible
+      && Math.abs(rows[0].y - rows[0].h / 2 - r.top - 24) < .01
       && gaps.every(g => Number.isFinite(g) && Math.abs(g - r.gap) < .01)
       && bottomSpace > r.gap,
       `${label}: native phone options retain original TARGET_GAP, unused space stays below options: ${JSON.stringify({ ...r, gaps, bottomSpace })}`);
