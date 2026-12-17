@@ -1618,9 +1618,8 @@ test('Guest Settings opens build identity and third-party notices and returns to
   const notice = f.calls.findLast(v => v[0] === 'info-v2-render')[1].notices[0];
   assert.equal(notice.body, `Build: ${buildIdentityText(c.settingsIdentity)}\n\nExample license\n\nFull notices file: https://example.test/notices.txt`);
   assert.equal(f.part('info-back'), undefined);
-  const back = f.part('v2-utility-back'); back.onSelect(back, {});
-  assert.equal(c.round5Host.route, 'settings-more');
-  const parent = f.part('v2-utility-back'); parent.onSelect(parent, {});
+  assert.equal(f.part('v2-utility-back'), undefined);
+  const settings = f.part('v2-nav-settings'); settings.onSelect(settings, {});
   assert.equal(c.round5Host.route, 'settings');
   assert.ok(f.part('settings-data'));
 });
@@ -1769,6 +1768,7 @@ test('Themes source binding: four registered default imports, shared route, Sett
   const theme = f.part('settings-theme');
   theme.onSelect(theme, {});
   assert.equal(f.context.round5Host.route, 'themes');
+  assert.equal(f.part('v2-utility-back'), undefined);
   assert.doesNotMatch(source, /legacyPlace\("themes"\)|setPlace\("themes"/);
   const start = source.indexOf('async function applyPlaylistTheme(');
   const themeAction = source.slice(start, source.indexOf('\n}', start) + 2);

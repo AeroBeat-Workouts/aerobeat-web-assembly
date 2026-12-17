@@ -79,7 +79,7 @@ export function publicUtility(kit, view, actions, selected, factory, model, inte
     aliases(body.parts);
     return { get parts() { return body.parts; }, reveal: options => body.reveal(options), remove: () => body.remove(),
       update(next) { body.update(model(next)); aliases(body.parts); } };
-  }, selected !== 'settings' || factory !== screens.createSettingsScreen);
+  }, selected !== 'settings' || ![screens.createSettingsScreen, screens.createThemeScreen, screens.createInfoScreen].includes(factory));
 }
 export const renderFriendsV2 = (kit, view, actions) => publicUtility(kit, view, actions, 'friends', screens.createFriendsScreen,
   v => ({ signedIn: v.signedIn, section: 'list', sections: [{ id: 'list', label: 'Friends' }], showBack: false,
