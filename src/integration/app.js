@@ -606,9 +606,12 @@ function pausedCalibrationIntentCurrent(intent) {
     gameRunActive(intent.run, intent.map) && !intent.run.exiting && !intent.run.preparation &&
     flatUi.session?.session?.state === "paused_manual";
 }
+function calibrationPrompt(xr) {
+  return xr ? "T-pose: hold trigger or grip on each controller for 1 second." : "Hold a T-pose to calibrate.";
+}
 function pausedCalibrationView(intent) {
   return { autoReturn: true, recalibrating: true, firstRun: false, returning: false, xrActive: Boolean(intent.run.xr),
-    step: "framing", busy: true, continueEnabled: false, status: "Hold a T-pose to calibrate.", error: "" };
+    step: "framing", busy: true, continueEnabled: false, status: calibrationPrompt(intent.run.xr), error: "" };
 }
 async function beginPausedCalibration(run = state.run, map = run?.map) {
   if (!gameRunActive(run, map) || flatUi.busy || run.exiting || run.preparation ||
@@ -893,7 +896,7 @@ async function beginCalibrationSetup() {
     const profile = !calibrationUi.recalibrating && compatible ? calibrationProfile.metrics()?.profiles[source] ?? null : null;
     calibrationUi.returning = profile !== null;
     if (profile === null && !["setup-webcam", "setup-vr"].includes(vertical.route)) showRound5(input === "vr" ? "setup-vr" : "setup-webcam");
-    calibrationUi.status = profile ? "Checking your position…" : "Hold a T-pose to calibrate.";
+    calibrationUi.status = profile ? "Checking your position…" : calibrationPrompt(input === "vr" && calibrationUi.autoReturn);
     calibrationUi.requestKey = calibrationConfigurationKey();
     game.setWebcamCalibrationCaptureEnabled(source === "webcam" && profile === null);
     const snapshot = await game.requestBodyCalibration({ source, ...(profile === null ? {} : { profile }),
