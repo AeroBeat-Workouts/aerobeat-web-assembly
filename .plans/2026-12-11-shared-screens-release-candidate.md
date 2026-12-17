@@ -6,6 +6,10 @@ Repository: this worktree, branch `menu-integration`. Umbrella Bead: `aerobeat-w
 
 ## Current decision and next check
 
+December 17, 3:30 AM ET — Lead467 checking `.44` playtest coverage on Latest `b5cd13d1` before RC 0.1.11. Watcher 335/335 on predecessor `c7805055` includes measured calibration and flat/XR Pause and Resume, not specific proof of turned Pause, beam visibility, debug permissions, sparse Mixed, judgement height, signed-in My Goal or lyric video timing. Next: check current Guest controls and XR owner evidence, report gaps before RC. Auto and Live held, Preview v3 excluded. Demo free text matches titles, not genres: “paper” six tiles, Genre Rock two. No Search defect there.
+
+Closed `b3f47` #1812. Installed Chromium Guest 390×844 shows 362px More and Info panels. Center Down moves the notices ~37px without leaving Info, Up restores, Back twice returns to Settings. Fresh QA `0096382e-b76c-43d7-9bff-3fbcbb8b1af4` verified running then passed review of six `search44/installed-b3f47-*.png` captures and the native-click log. UI92 confirmed independently and checked Demo `50ff602d`. No physical touch claim. Nonblocking `xem9i`: lift phone build label above nav without losing the emulator link; `7i64e` #1811 remains separate.
+
 December 17, 3:22 AM ET — Priority `b3f47` #1812. UI92 found the game phone More and Info panels shrank to 150px at 390×844 and Down returned to More. `home-kit.js` omitted both camera routes. Resize regression failed before, 16/16 passed after. Local native Down scrolled, Up restored and Back returned twice (`search44/local-b3f47-*.png`). Lead467 pushed `b5cd13d1` to Latest. Confirm installed phone before playtest QA. Nonblocking `7i64e` #1811: hosts supply utility order. UI92 recommends Back first on nested screens only, then Mode, Calibrate and actionable Sound.
 
 Demo text matches playlist and song titles, not genre. Installed Rock genre gave two results and “paper” gave six; “rock” as text has no title match. Game typing “queen” issued one query after initial load, but timing precision did not establish 400ms (`search44/query0317.log`).
