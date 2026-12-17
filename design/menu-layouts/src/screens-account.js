@@ -376,7 +376,7 @@ function signinDone({ nav, params }) {
     if (nav.current !== 'signin-done' || nav.params !== params) return;
     if (params.newAccount === true) {
       state.birthday = null; state.age = null; state.country = null; resetMultiplayerRegistration();
-      nav.go('handle', { from: params.from, fromParams: params.fromParams });
+      nav.go('signup', { step: 'birthday', month: 1, year: new Date().getUTCFullYear() - 34, day: null });
     }
     else { const [id, p] = signinReturn(params); nav.go(id, p); }
   }, 30);
@@ -733,7 +733,68 @@ function invite(ctx) {
 }
 
 const to = (id, params = {}) => () => [id, params];
+// Use the Game adapter for new accounts only. Demo supplies local data instead of API writes.
+import { renderOnboardingV2 } from '../../../src/integration/onboarding-v2.js';
+import { stepBirthdayDay } from '../../../src/integration/birthday.js';
+
+function signup({ kit, nav, params, adopt }) {
+  const year = new Date().getUTCFullYear();
+  const view = { accountCreation: true, names: SUGGEST, checked: false, ...params };
+  const update = patch => {
+    if (nav.params !== params) return;
+    Object.assign(view, patch);
+    screen.update(view);
+  };
+  const change = (draft, typing = false) => update({ draft, typing, error: '' });
+  const date = () => ({ year: view.year, month: view.month, day: view.day });
+  function setDate(patch) {
+    const next = { ...date(), ...patch };
+    if (next.day !== null) next.day = Math.min(next.day, daysInMonth(next.month - 1, next.year));
+    Object.assign(params, next);
+    update(next);
+  }
+  function action(id) {
+    if (id === 'save') {
+      const birthday = { y: view.year, m: view.month - 1, d: view.day };
+      const years = birthdayYears(birthday);
+      if (years < 13) {
+        state.account = 'guest'; state.age = 'under13'; restrictMultiplayer(); state.chrome.rebuild();
+        update({ under13Notice: true });
+        return;
+      }
+      state.birthday = birthday; state.age = years < 18 ? 'teen' : 'adult';
+      nav.go('signup', { ...date(), step: 'handle' });
+      return;
+    }
+    const delta = id.includes('down') ? -1 : 1;
+    if (id.startsWith('month')) setDate({ month: (view.month + delta + 11) % 12 + 1 });
+    else if (id.startsWith('day')) setDate({ day: stepBirthdayDay(view.day, delta, view.year, view.month) });
+    else setDate({ year: Math.max(year - 100, Math.min(year, view.year + delta * (id.endsWith('-10') ? 10 : 1))) });
+  }
+  function save() {
+    if (view.step === 'rights') {
+      if (view.checked) nav.go('home-v2', { panel: 'home' });
+      return;
+    }
+    const name = view.draft;
+    if (!/^[A-Za-z0-9_]{3,16}$/.test(name)) return update({ error: 'Use 3–16 letters, digits or _.' });
+    if (/bad|rude|^admin$/i.test(name)) return update({ error: 'Choose another handle.' });
+    if (/^local_legacy$/i.test(name)) return update({ error: 'Handle taken. Try another.' });
+    state.handle = name + '#4821'; state.chrome.rebuild();
+    nav.go('signup', { step: 'rights', toast: `You're ${state.handle}` });
+  }
+  const screen = adopt(renderOnboardingV2(kit, view.step, view, {
+    action, save, change, pick: change,
+    selectValue: (key, index) => setDate({ [key]: key === 'year' ? year - index : key === 'month' ? index + 1 : index || null }),
+    toggle: () => update({ checked: !view.checked, toast: '' }),
+    back: () => nav.go('signup', { ...date(), step: 'birthday' }),
+    cancel: () => nav.go(...creationBack()),
+  }));
+  return screen.parts;
+}
+
 export const accountScreens = {
+  signup: { build: signup, strip: false, onboarding: true, back: p => p.step === 'handle' ? ['signup', { ...p, step: 'birthday' }] : creationBack() },
   ...multiplayerScreens,
   account: { build: account, back: to('home-v2', { panel: 'home' }) },
   privacy: { build: privacy, back: p => [p.from || 'account', p.fromParams || {}] },
