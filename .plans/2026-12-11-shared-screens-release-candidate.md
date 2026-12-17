@@ -6,7 +6,7 @@ Repository: this worktree, branch `menu-integration`. Umbrella Bead: `aerobeat-w
 
 ## Current decision and next check
 
-December 17, 12:33 PM ET — Active. Derrick excluded Chroma/Noodle maps. Cancel the Spider Dance capture; no run started. Hold the separate Latest Search #1883 run pending bb75 clarification. For Preview #1566, Lead467 will bind the stored choice and capture only Mr. Blue Sky (570), Guest Flow Expert, original audio, turns and knees off. No upload, generation, picks or fallback. Coder `886c75e7-11fb-4b01-b401-71b4ac899c49` verified running on the read-only package selector and API tests. Maintenance ended; the single browser queue resumed with 4e22 Demo Guest IWER.
+December 17, 12:33 PM ET — Active. Derrick excluded Chroma/Noodle maps. Cancel the Spider Dance capture; no run started. At 12:36 PM ET bb75 confirmed the separate Latest Search #1883 playback check is retired too, with no replacement. The package selector coder reported 110/110 offline API tests; host integration and real playback remain open. For Preview #1566, Lead467 will bind the stored choice and capture only Mr. Blue Sky (570), Guest Flow Expert, original audio, turns and knees off. No upload, generation, picks or fallback. Coder `886c75e7-11fb-4b01-b401-71b4ac899c49` verified running on the read-only package selector and API tests. Maintenance ended; the single browser queue resumed with 4e22 Demo Guest IWER.
 
 December 17, 11:57 AM ET — Email publication `trv6c` #1887 complete. UI `ljri` is #422, not duplicate #407. 0431 independently confirmed all seven live files. Fresh QA matched the captures to originals and Website `75d6ea1` and verified sync protection. Cross-origin fonts may fall back; no infrastructure changes authorized.
 
