@@ -95,6 +95,7 @@ function detectSoftware() {
  * @param {MenuContentData} options.content Playlist data.
  * @param {(path: string) => string} options.coverUrl Resolves content cover paths.
  * @param {boolean} [options.nativePixelRatio] Keep the real devicePixelRatio under software rendering (alignment probe).
+ * @param {() => boolean} [options.showXrBeam] Hide the beam during play without disabling Pause input.
  * @param {() => number} [options.hudYaw] Hosted gameplay yaw in degrees; zero outside play.
  * @param {(hand: string) => {x:number,y:number,z:number} | null} [options.equipmentRayOrigin]
  * @param {boolean} [options.stockUi] Build the theme's stock menu targets. False when a host owns every screen.
@@ -106,7 +107,7 @@ function detectSoftware() {
  * @param {(item: MenuItemSelection) => void} [options.onItem] Called once each time a song item is
  *   selected on a preview or place (it still dips and flashes). In VR it runs inside the XR select event.
  */
-export async function createMenu({ pc, canvas, theme, content, coverUrl, nativePixelRatio = false, stockUi = true, onPlay, onItem, onXrEntry, equipmentRayOrigin, hudYaw }) {
+export async function createMenu({ pc, canvas, theme, content, coverUrl, nativePixelRatio = false, stockUi = true, onPlay, onItem, onXrEntry, equipmentRayOrigin, hudYaw, showXrBeam }) {
   assertMenuTheme(theme);
   if (!String(pc.version).startsWith("2.21.")) console.warn(`menu runtime expects PlayCanvas 2.21.x, got ${pc.version}`);
   let lists = prepareMenuContent(content, coverUrl);
@@ -896,7 +897,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
   xr = createXr({
     pc, app, cam, rig, hands, rayToDesign, equipmentRayOrigin, onEntry: onXrEntry,
     drawRay(origin, point, color) {
-      if (!selectorsVisible) return;
+      if (!selectorsVisible || screen.id === 'hidden' || showXrBeam?.() === false) return;
       const beam = beams[beamCount++] ??= createXrBeam(pc, app);
       beam.show(ctx.headPosition, origin, point, color);
     },
