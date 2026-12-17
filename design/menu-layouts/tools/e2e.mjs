@@ -59,7 +59,7 @@ if (preview35HomeOnly) {
   console.log('OMITTED: already-proven input/anchor/drag/profiles, Preview/content/Charts/History/share/Search, IWER and full crawls. Existing anchors remain separate evidence; omissions are NOT new passes or waivers.');
 }
 if (preview35ContentOnly) {
-  console.log('SCOPE --preview35-content-only: ONLY existing checkPreviewContent35 (native header Bookmark/completion, content/editor/description/report/share/art/provider render, native Search square tile captions and completion rings and phone Close/identity flow), then existing cleanup/count/exit.');
+  console.log('SCOPE --preview35-content-only: ONLY existing checkPreviewContent35 (native header Bookmark/art and Personal Scoreboard completion, content/editor/description/report/share/art/provider render, native Search square tile captions and completion rings and phone Close/identity flow), then existing cleanup/count/exit.');
   console.log('OMITTED: all other Home/Preview/Charts/Shuffle/readiness/Free/History/startup/profile/IWER journeys, Create/Recordings/privacy/calibration/library/gallery crawls. Omitted phases are NOT passes or waivers; all Content35 gates retained.');
 }
 if (preview35ReadinessOnly) {
@@ -2752,7 +2752,10 @@ async function checkpoint(target = page) {
         && live.some(i => i.key === b.key && i.id === b.id && i.root === b.root));
     }), 'all nine shared bar items retain root identity across actual menu transitions');
     ok(await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden)
-      .every(i => i.key?.startsWith('v2-nav-') || (!['Back', 'Home'].includes(i.label) && !/-(back|home)$/.test(i.key)))), 'shared menus omit redundant per-screen Back/Home targets');
+      .every(i => i.key?.startsWith('v2-nav-')
+        || (window.__screen === 'home-v2-preview' && i.key === 'difficulty-back'
+          && [...window.__ml.kit.items].some(p => p.alive && !p.removing && !p.hidden && p.key === 'difficulty' && p.kind === 'panel' && p.root.enabled))
+        || (!['Back', 'Home'].includes(i.label) && !/-(back|home)$/.test(i.key)))), 'shared menus omit redundant per-screen Back/Home targets (Preview picker local Back is dismissal)');
     ok(await part('account-chip', page) === null, 'Home review has no duplicate legacy account chip');
   }
 }
@@ -4412,7 +4415,7 @@ async function checkPreviewContent35() {
       description: s.description, audioPreview: s.audioPreview, source: { kind: s.source.kind, label: s.source.label, mapper: s.source.mapper } })) }; });
   const subject = await model(), first = subject.songs[0], songKey = `preview-song-${first.id}`;
   await save();
-  const completionHeader = async (id, completed) => {
+  const completionScoreboard = async (id, completed) => {
     await revealPreview('preview-bookmark'); await settle(); // Its native header stop also reveals the cover.
     const paint = await page.evaluate(() => {
       const ml = window.__ml, p = ml.previewV2Model().playlist, i = [...ml.kit.items].find(i => i.alive && !i.removing && i.key === 'preview-cover');
@@ -4426,11 +4429,28 @@ async function checkPreviewContent35() {
         highlight: strokes.filter(c => c === norm(ml.palette.highlight)).length, muted: strokes.filter(c => c === norm(ml.palette.mutedText)).length,
         circles: [16, 11].every(radius => arcs.some(a => Math.abs(a[2] - radius) < .01 && Math.abs(a[4] - a[3] - Math.PI * 2) < .01)) };
     });
-    ok(paint.id === id && paint.completed === completed && paint.visible && paint.art && paint.circles
-      && paint.highlight === (completed ? 2 : 0) && paint.muted === (completed ? 0 : 1),
-      `native Preview header ${id} completed:${completed} paints ${completed ? 'highlight circle + check' : 'muted empty ring'} on CURRENT cover canvas: ${JSON.stringify(paint)}`);
+    ok(paint.id === id && paint.completed === completed && paint.visible && paint.art && !paint.circles,
+      `native Preview header ${id} retains visible CURRENT cover artwork without retired completion badge: ${JSON.stringify(paint)}`);
     mkdirSync(shotsOut, { recursive: true });
     await page.screenshot({ path: join(shotsOut, `preview35-header-${id}.png`) });
+    if (await part('preview-tab-results')) await change('preview-tab-results');
+    await change('preview-results-personal');
+    const board = await page.evaluate(() => {
+      const ml = window.__ml, v = ml.previewV2Model(), i = [...ml.kit.items].find(i => i.alive && !i.removing && i.key === 'preview-results-board');
+      const norm = c => String(c).replace(/\s/g, '').toLowerCase(), strokes = window.__mlDrawnStrokes.get(i?.canvas) ?? [], arcs = window.__mlDrawnArcs.get(i?.canvas) ?? [];
+      return { id: v.playlist.id, completed: v.playlist.completed, progress: v.progress,
+        visible: Boolean(i && !i.hidden && i.root.enabled && i.show >= .99), ink: (window.__mlDrawnInk.get(i?.canvas) ?? []).map(t => t.text),
+        highlight: strokes.filter(c => c === norm(ml.palette.highlight)).length,
+        check: strokes.filter(c => c === norm(ml.palette.panelFill)).length,
+        circles: [16, 11].every(radius => arcs.some(a => Math.abs(a[2] - radius) < .01 && Math.abs(a[4] - a[3] - Math.PI * 2) < .01)) };
+    });
+    ok(board.id === id && board.completed === completed && board.visible
+      && (completed ? board.circles && board.highlight === 1 && board.check >= 1 && board.ink.includes(board.progress.best?.value ?? 'Completed')
+        : board.highlight === 0 && (board.progress.kind === 'scores' || board.progress.empty ? board.circles : board.ink.includes(board.progress.label))),
+      `Personal Scoreboard ${id} preserves completed:${completed} truth on CURRENT canvas: ${JSON.stringify(board)}`);
+    mkdirSync(shotsOut, { recursive: true });
+    await page.screenshot({ path: join(shotsOut, `preview35-scoreboard-${id}.png`) });
+    if (await part('preview-tab-workout')) await change('preview-tab-workout');
   };
   await revealPreview('preview-bookmark'); await settle();
   await page.evaluate(() => { const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'preview-bookmark');
@@ -4452,7 +4472,7 @@ async function checkPreviewContent35() {
     bookmarkBefore = painted;
   }
   ok(liveDaily ? /^daily-\d{4}-\d{2}-\d{2}$/.test(todayId) : todayId === 'sample-morning-mix', `Home exposes the expected Daily: ${todayId}`);
-  await completionHeader(todayId, !liveDaily);
+  await completionScoreboard(todayId, !liveDaily);
   const header = (await part('preview-playlist-header'))?.text ?? [], desc = (await part('preview-playlist-description'))?.text ?? [];
   ok(header.includes(subject.name) && header.includes(`${subject.creator} • ${subject.length}`), `real playlist header has title/creator/duration: ${JSON.stringify(header)}`);
   const teaser = (lines, copy) => lines.length === 3 && lines[0] && lines[1].endsWith('...') && lines[2] === 'Read More'
@@ -4611,7 +4631,7 @@ async function checkPreviewContent35() {
   }
   // The rotating Daily cannot guarantee scores, long descriptions or a provider chart.
   await backToHome(); await demoAction('preview-progress-played'); await checkpoint(); await save();
-  await checkHistoryProgress('played'); await completionHeader('sample-morning-mix', true);
+  await checkHistoryProgress('played'); await completionScoreboard('sample-morning-mix', true);
   const played = await model(), sample = played.songs[0], sampleKey = `preview-song-${sample.id}`;
   await checkPlaylistCopy((await part('preview-playlist-description'))?.text ?? [], played.description);
   await change(sampleKey); await center('preview-song-editor'); await checkSongCopy(sample);
@@ -4640,7 +4660,9 @@ async function checkPreviewContent35() {
     await change('preview-tab-playlist'); await change(sampleKey); await center('preview-song-editor');
     await change('preview-song-close'); await retained('mobile Close restores SAME Settings', false);
     ok((await part('preview-tab-workout'))?.interactive && !(await panel('preview-workout'))?.hidden && !(await panel('preview-song-editor')), 'mobile Close returns Settings, not a discarded Playlist editor');
-    await change('preview-tab-modifiers'); await retained('mobile Modifiers tab', false);
+    await change('preview-tab-results'); await change('preview-results-personal'); await retained('mobile Scoreboard tab', false);
+    ok(!(await panel('preview-results'))?.hidden && (await panel('preview-workout'))?.hidden,
+      'mobile Scoreboard is the current panel while retained Settings is hidden');
     await change('preview-tab-workout'); await retained('mobile Settings tab', false);
     await pickDifficulty('aerobeat', 1);
     await change('preview-tab-playlist'); await change(sampleKey);
@@ -4650,7 +4672,7 @@ async function checkPreviewContent35() {
   } finally { await page.setViewportSize(viewport); await rebaseSharedBars(); await checkpoint(); }
   await backToHome();
   await demoAction('preview-progress-unplayed'); await checkpoint();
-  await completionHeader('recommended', false);
+  await completionScoreboard('recommended', false);
   await backToHome();
   await change('v2-nav-search'); // Existing native Search footer/body, no model or route seam.
   const searchBrandRows = () => page.evaluate(() => {
@@ -4755,30 +4777,26 @@ async function checkPreviewHistoryDemo() {
   }
 }
 async function checkHistoryProgress(entry) {
-    // Progress may be below the Settings clip viewport. Reveal it through its own native chevron.
-    let visible = false;
-    for (let n = 0; n <= 12; n++) {
-      visible = await page.evaluate(() => {
-        const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'preview-progress'), v = i?.scrollViewports?.[0];
-        return Boolean(i && !i.hidden && i.root.enabled && i.show >= .99 && v
-          && i.x - i.w / 2 >= v.x - .01 && i.x + i.w / 2 <= v.x + v.w + .01
-          && i.y - i.h / 2 >= v.y - .01 && i.y + i.h / 2 <= v.y + v.h + .01);
-      });
-      if (visible || n === 12 || !(await part('preview-workout-down'))?.interactive) break;
-      await change('preview-workout-down');
-    }
-    const progress = await page.evaluate(() => window.__ml.previewV2Model()?.progress), ink = (await part('preview-progress'))?.text ?? [];
+    // Revision 3 presents Personal Best in Scoreboard; actual last/best history remains host truth.
+    if (await part('preview-tab-results')) await change('preview-tab-results');
+    await change('preview-results-personal');
+    const visible = await page.evaluate(() => {
+      const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'preview-results-board');
+      return Boolean(i && !i.hidden && i.root.enabled && i.show >= .99);
+    });
+    const progress = await page.evaluate(() => window.__ml.previewV2Model()?.progress), ink = (await part('preview-results-board'))?.text ?? [];
     if (entry === 'played') {
       ok(visible && progress?.kind === 'scores' && progress.last?.label === 'LAST' && progress.last.value === '46,800'
-        && progress.best?.label === 'BEST' && progress.best.value === '48,900'
-        && ['LAST', '46,800', 'BEST', '48,900'].every(t => ink.includes(t))
-        && ['91% · today', '94% · this week'].every(t => ink.join(' ').includes(t)) && !ink.includes('Not played yet'),
-        `Demo Played previously displays real shared LAST/BEST scores and details: ${JSON.stringify({ visible, progress, ink })}`);
+        && progress.last.detail === '91% · today' && progress.best?.label === 'BEST' && progress.best.value === '48,900'
+        && progress.best.detail === '94% · this week'
+        && ink.some(t => t.includes('Personal Best')) && ink.includes('48,900')
+        && ink.join(' ').includes('94% · this week') && !ink.includes('Not played yet'),
+        `Demo Played previously retains actual LAST/BEST history and displays Personal Best in Scoreboard: ${JSON.stringify({ visible, progress, ink })}`);
     } else {
       ok(visible && progress?.kind !== 'scores' && progress?.label === 'Not played yet'
         && ink.join(' ').includes('Not played yet') && ink.join(' ').includes('Your last and best scores will appear here.')
         && !ink.some(t => ['LAST', 'BEST', '46,800', '48,900'].includes(t)),
-        `Demo Not played yet displays shared empty progress, not stale scores: ${JSON.stringify({ visible, progress, ink })}`);
+        `Demo Not played yet displays shared empty Scoreboard, not stale scores: ${JSON.stringify({ visible, progress, ink })}`);
     }
 }
 // Settings > Theme (Derrick 16:07, 0.1.4 mockup): list of themes, preview + Switch theme,

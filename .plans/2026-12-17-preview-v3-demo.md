@@ -42,3 +42,37 @@ Corrective action: normalize test data only.
 Verification test: final 27/0 source suite.
 Related file: tools/preview-choice.test.mjs.
 Remaining uncertainty: paired SDK browser/fidelity acceptance.
+
+## Actual-run e2e migration diagnosis (before code edits)
+### Exact observed failure and expected behavior
+Parent's actual SDK dcf19ef / Demo 134d7e71 content-only run logs `FAIL native Preview header sample-morning-mix completed:true paints highlight circle + check on CURRENT cover canvas` (run.log:48,309,669). Model completion is true but cover strokes/arcs are empty. Approved revision 3 moves completion into Personal Scoreboard. Line308 also seeks retired preview-progress LAST/BEST ink; line503 clicks removed preview-tab-modifiers. Lines397/413/532/548/586/602 reject the new difficulty-back control as redundant navigation.
+
+### Execution path and root cause
+Content35 opens the real Home playlist and Demo Played/Unplayed fixtures. completionHeader reads preview-cover; checkHistoryProgress scrolls Settings looking for preview-progress. SDK preview.js now paints completion on preview-results-board and only Personal Best, while retaining actual last/best history in the model. Mobile tabs are Scoreboard, Settings and Playlist; modifiers are within Settings. The combined picker has a local difficulty-back dismissal, not global navigation. These are stale structural test assumptions, not evidence of lost completion/history. The centered two-text combined row check matches current SDK and needs no change.
+
+### Alternatives, prior attempts and unknowns
+A host history regression is contradicted by logged actual scores (46,800 last and48,900 best) and completed:true. Missing cover art is contradicted by art:true. Hidden Scoreboard or stale paint remains possible and must still fail the replacement visibility/current-canvas assertions. No previous fix of these actual-run failures was attempted. Source inspection cannot prove browser interaction or fidelity; parent rerun resolves this.
+
+### Minimal reproduction and proposed verification
+Run the existing --preview35-content-only journey against the paired build. Read real Personal Scoreboard canvas after native audience selection; assert completion truth/ring paint, actual best value/detail, preserved actual last history, and empty-history copy without stale scores. Preserve cover artwork/visibility separately. On phone use native Scoreboard then Settings and verify retained Settings identity. Permit only difficulty-back inside the live Preview difficulty overlay; retain all other Back/Home exclusions.
+
+### Recommended minimal fix and retained real failures
+Change only e2e.mjs and this plan. Do not relax legibility or text-fit checks: run.log394/529 reports picker header target height and cell gaps below minimum; line662 reports clipped unplayed Scoreboard detail. SDK source supports these as real layout concerns (H2*1.6 hover headers/computed cell spacing and unwrapped detail). Reported to parent for SDK ownership; no product edits here. Parent-generated dirty bundles/images remain untouched. Share/Report, song history, native input and entity identity checks remain unchanged. No builds, browsers, installs or reviewer launches in this lane.
+
+Problem: retired Preview structural assertions.
+Observed symptom: cover rings, old progress row, removed mobile tab and local picker Back fail.
+Root cause: approved revision-3 structure differs from pre-r3 tests.
+Evidence: actual run.log48/308/309/397/503/669 and SDK preview.js327–439,639–690.
+Failed approaches: none for this run.
+Corrective action: migrate assertions to Personal Scoreboard and current local navigation only.
+Verification test: focused source/node, syntax and diff checks here; paired browser rerun by parent.
+Related components: tools/e2e.mjs; sibling SDK Preview read-only reference.
+Remaining uncertainty: actual rerun, real picker legibility and Scoreboard clipping stay parent-owned.
+
+### Follow-up source-ready result
+- Migrated cover completion assertion into Personal Scoreboard current-canvas ring/check paint; preserved real cover artwork/visibility and header capture. Added Scoreboard capture. Empty histories assert their real label without fabricating a completion ring.
+- Migrated retired preview-progress presentation to native Personal Scoreboard. Actual LAST46,800/91%today and BEST48,900/94%this week remain exact model assertions; only Personal Best is required in visible ink. Empty history still rejects stale scores.
+- Replaced removed phone Modifiers tab with native Scoreboard/Personal then Settings, retaining original Settings identity assertions. Allowed only difficulty-back when its actual Preview difficulty panel is live; all other redundant Back/Home checks remain.
+- Left centered combined row assertion unchanged because SDK matches it. Left picker legibility and Scoreboard text-fit failures unchanged for parent SDK investigation. No Share/Report or product changes.
+- Verification: focused six-file Node suite27pass/0fail; e2e syntax and git diff --check pass. These checks do not execute e2e assertions. Parent must rerun --preview35-content-only against its real paired build and obtain fresh review/captures. No browser/build/install/reviewer jobs started here.
+- Only this plan and tools/e2e.mjs belong to the follow-up commit. Parent's generated bundle/index/previews changes were present at startup and are intentionally excluded.
