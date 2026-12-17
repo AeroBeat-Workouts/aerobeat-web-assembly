@@ -2,7 +2,7 @@
 
 In progress. Owner and tracker: session-c99ab301-b2fd-439d-a9ca-7dc301f546f6. Goal cap: Maximum safe integer.
 
-Build on Latest assembly 7d85fec6 and UI e3307663 in sibling pause-flow-dec17 worktrees. Next check: trace the live menu host and SDK, verify each fix in focused tests and then the integrated Guest build. No publication or baseline changes.
+Ready for combined integration on pause-flow-dec17: assembly 12e1a465 and UI 42ec5fe (bases 7d85fec6 and e3307663). Steps 1–5 and 7 verified; loading motion verified. Only mtoza #1893 remains open for Derrick’s Up Next wording via Coordinator bb75. Compare the decision with the provisional text. If changed, update the host labels, rebuild and review the affected Guest loading screen. Then finish the tracker, close the ticket and hand off. No publication or baseline changes.
 
 ## Work (assembly Beads)
 1. Checkpoint topics and quoted playtest reports.
@@ -10,8 +10,10 @@ Build on Latest assembly 7d85fec6 and UI e3307663 in sibling pause-flow-dec17 wo
 3. ysir1: both volumes use Audio's whole steps, default 5 and range 0–10.
 4. raeuh: remove paused panel during resume, show 3–2–1 with circular fill.
 5. 7ulia: no bottom navigation in pause, Home or first-run ceremonies. Return automatically to pause or Home.
-6. mtoza: recover approved words and smoothly fill Up Next from real progress.
-7. Update relevant docs, run Guest journeys on Chip under shared lock and copy captures to Cookie for review. Fresh review before final handoff. Push only owned topic changes; Latest requires Derrick.
+6. mtoza: smoothly fill Up Next between real milestones and limit jumps after delayed frames.
+7. nqn3f: capture earned score, combo and multiplier during an XR hold.
+8. Update docs, run Guest journeys on Chip, copy captures to Cookie, review and hand off both topics.
+9. mtoza: confirm the final words and close #1893 after verification. Latest requires Derrick.
 
 ## Execution
 Checkpoint 01de8a65 pushed. #1889–1893 mirror tasks 2–6 respectively. Coder prompts: diagnose, narrowly implement and run focused node tests; Lead owns commits and real builds. Verified running: volume b5aaa2cf-bee4-4053-b120-cc2df5329485, ceremony dc1fe20e-3170-4705-92c4-e6b64fab2f83, countdown 467e5760-7693-4e9c-bacf-cdeb5c0d9d9e, progress only 3daa4ead-41db-4e90-9bdb-63d287c8ddbb. Copy sent to Coordinator for decision (0ruxr.44.4).
@@ -36,5 +38,12 @@ The Guest track stayed at 442 of 1620 pixels across long preparation work. Per b
 ## Dec 17 4:30 PM ET feedback
 Derrick asked for matching hold borders, not an under-label bar (tmlpw), and real score, combo and multiplier in XR (nqn3f). The existing T-pose label includes a percent. Use the kit's webcam pointer border for both gestures. c5846442 investigates the score path; ffdd8e21 adapts the real Guest controller journey. UI92 owns the 8y4kr shared-input fix a43d1b90 and its phone check; include it at integration. Reviewer c18e2710 measured 88 import paints in 91.48 seconds in flat10 but a 32-point jump in 123 ms afterward. UI 2dad068 limits catch-up speed. Retest all in the next build.
 
+## Current Guest results — 12e1a465 / 42ec5fe
+Cookie /home/derrick/aerobeat-review/pause-flow/ holds xr12 and flat13/desktop. The VR stick and webcam T-pose now share a filling border. The earlier zero score reflected misses. With genuine controller hits, xr12/holding.png shows 1,000, ×4 combo and x4 multiplier without covering the stick. A short press cancelled, the hold paused and the ring counted down before playback resumed. Desktop saved 6/4 after testing both volume limits. All calibration routes returned automatically, including Pause at the unchanged 1747.302 ms. Closed tmlpw, ysir1, raeuh, 7ulia and nqn3f for this Guest scope.
+
+Reviewer 315104cd confirmed the border and score but found a 17-point jump after a delayed frame in flat11. The UI now limits catch-up per redraw. In flat13, 163 samples never ran backwards. Import painted 92 widths over 98.23 seconds; the next preparation step took nine increments of at most 65/1620 pixels. These are samples, not every frame. Reviewer db4a7198 found no remaining actionable motion issue. Focused tests passed 33/33 and the menu kit passed. Proposed package text is “Opening your song”, not approved yet.
+
+Phone flat12 passed using 2327f7f7 with UI92’s separate input fix a43d1b90. Include 8y4kr in integration to avoid tapping Exit instead of scrolling. Track three reproducible base failures separately in e014j: score ordering and flat hit feedback checks need investigation, not a change to XR scoring. No Latest or physical verification.
+
 ## References and checks
-Derrick Dec 17 3:02 PM ET (quotes on Beads), verification standard Nov 30, Dec 1 release process and theme kit. Tracker keys stick, volume, resume, cal-pause, cal-home, cal-first, loading; seven local-built checks initially unverified. Test desktop, phone and emulated Quest; no installed or physical claim. Use UI .plans/approved-baseline flat/VR gameplay and Home anchors for unchanged content (5% tolerance); requested changes have no new approved mockup. Check proportions, readability and interactions, retain candidate captures separately. No new gate.
+Derrick Dec 17 3:02 PM ET (quotes on Beads), verification standard Nov 30, Dec 1 release process and theme kit. Tracker keys stick, volume, resume, cal-pause, cal-home, cal-first, loading and score (added at 4:30 PM ET); local-built Guest checks. Test desktop, phone and emulated Quest; no installed or physical claim. Use UI .plans/approved-baseline flat/VR gameplay and Home anchors for unchanged content (5% tolerance); requested changes have no new approved mockup. Check proportions, readability and interactions, retain candidate captures separately. No new gate.
