@@ -2035,6 +2035,7 @@ function songEnded(run, end, s) {
   if (run.songEnding === run.position) return;    // completed and stopped can both arrive
   run.songEnding = run.position;
   const result = { index: run.position, map: run.map, end, timelinePositionMs: s.timelinePositionMs, score: s.score ?? 0, hits: s.hits ?? 0, misses: s.misses ?? 0, maxCombo: s.maxCombo ?? 0 };
+  result.feverIntervals = s.feverIntervals ?? [];
   if (run.purpose === "play" && Number.isFinite(s.caloriesEstimate) && s.caloriesEstimate >= 0) {
     result.caloriesEstimate = s.caloriesEstimate;
     if (run.calorieOwner && run.calorieOwner === dataAccountId()) addCalories(pickerStorage(), run.calorieOwner, s.caloriesEstimate);

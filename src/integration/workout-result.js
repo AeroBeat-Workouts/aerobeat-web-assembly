@@ -1,3 +1,5 @@
+const FEVER_SHARE_REQUIRED = .50;
+
 // Grade only complete plays. The game has already applied difficulty changes
 // to the hit/miss counts; neither points nor the multiplier is a hit count.
 export function completedWorkout(run, grade) {
@@ -8,11 +10,15 @@ export function completedWorkout(run, grade) {
         Number.isFinite(s.timelinePositionMs) && s.timelinePositionMs >= 0 && s.hits + s.misses > 0)) return null;
   const rows = songs.map(s => {
     const accuracy = 100 * s.hits / (s.hits + s.misses);
-    return { title: s.map.songName, accuracy, grade: grade(accuracy) };
+    const feverIntervals = s.feverIntervals ?? [];
+    const share = feverIntervals.reduce((sum, [start, end]) => sum + (end - start), 0);
+    return { title: s.map.songName, score: s.score, accuracy, feverIntervals,
+      keptFever: share + Number.EPSILON >= FEVER_SHARE_REQUIRED };
   });
   const sum = key => songs.reduce((total, s) => total + s[key], 0);
   const accuracy = rows.reduce((total, s) => total + s.accuracy, 0) / rows.length;
-  return { name: playlist.name, songs: rows, grade: grade(accuracy), accuracy,
+  const allFever = rows.every(row => row.keptFever);
+  return { name: playlist.name, songs: rows, grade: grade(accuracy, allFever), accuracy, allFever,
     score: sum('score'), seconds: sum('timelinePositionMs') / 1000,
     maxCombo: Math.max(...songs.map(s => s.maxCombo)), hits: sum('hits'), misses: sum('misses'),
     calories: songs.every(s => Number.isFinite(s.caloriesEstimate)) ? Math.round(sum('caloriesEstimate')) : null };
