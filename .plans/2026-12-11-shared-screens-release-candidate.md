@@ -6,6 +6,10 @@ Repository: this worktree, branch `menu-integration`. Umbrella Bead: `aerobeat-w
 
 ## Current decision and next check
 
+December 17, 5:40 PM ET — Hold Auto and B. Auto opened Search but redirected before field entry. Both sign-outs verified. Guest stayed in Search. All six filtered pool accounts have birthday and handle set but no My Music rights acceptance. Game requires confirmation and Cancel signs out. This explains a possible redirect; exact destination unconfirmed. Await Coordinator direction. No consent or account changes.
+
+fz8cg.9 #1212 Guest check passed in two parts. No Bombs extended 3.34 layout units past the viewport and was disabled. Scrolling brought it fully into view and enabled hover. No Bombs, Knees, Speed and Mirror opened Premium, closed without changes and returned to Home without page errors. Runner correction only. Evidence: rc0112/modifiers1212-{latest,remaining}.log and hover1212.md. Independent review next; no paid or physical headset claim.
+
 December 17, 5:32 PM ET — Lead467: C19 released Pico after B timed out at Search navigation before the field appeared. No gameplay or retry. Both sign-outs verified. C19 then proved synchronized Search navigation through Clarity Preview locally as Guest. Auto cleared at 5:33 PM ET. bb75 approved fresh B after Auto release and verified sign-outs: pool only, filter live, 242c9 parts then 860, Easy, knees off. Failures require a local Guest fix and proof first.
 
 fz8cg.9 #1212: installed Guest IWER on Game 7d85fec6 / UI 94d71c0 cycled Left, Right, Off and Seated on/off. Lanes remained disabled. Obstacles opened the paid prompt and stayed unchanged after Close. Hover timed out before pressing No Bombs. Diagnose from rc0112/modifiers1212-latest.log and tooltip-1797546746668 before continuing remaining controls. UI92 moved Family and Friends to Chip. Scoreboard + Results R4 stays unpublished pending Derrick’s review.
