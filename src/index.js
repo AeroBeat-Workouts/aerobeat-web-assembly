@@ -25,7 +25,7 @@ import { composeKneeTimedActions, transformMusicalKneeCues } from "@aerobeat/web
 import { createKneeHandSequenceRuntimeConfig, createXrKneeHandSequenceRuntimeConfig } from "./knee-hand-sequence-runtime.js";
 import { activeWorkoutHand, defaultWorkoutModifiers, normalizeWorkoutModifiers, workoutEquipmentPosesMatch, workoutModifierIds, workoutRuntimeModifierIds } from "./workout-modifiers.js";
 import { importKneeAnalysis, storedKneeAnalysis } from "./import-knee-analysis.js";
-import { normalizeAuthoredTransitionSelection, prepareAuthoredTransitionContent, bindAuthoredTransitionContent, authoredContentAt, authoredRenderEventsAt, authoredFrameSongMs, assertAuthoredTransitionInput, authoredTransitionCapabilities } from "./authored-transition-runtime.js";
+import { normalizeAuthoredTransitionSelection, prepareAuthoredTransitionContent, scheduleMixedChart, bindAuthoredTransitionContent, authoredContentAt, authoredRenderEventsAt, authoredFrameSongMs, assertAuthoredTransitionInput, authoredTransitionCapabilities } from "./authored-transition-runtime.js";
 import { authoredTransitionStateAt, authoredXrLaneState, authoredXrLaneFrames, authoredHudYawAt } from "./authored-transition-timeline.js";
 import { sha256Hex } from "@aerobeat/web-hash";
 import { createTestPresentationConfig, defaultGameplayCameraPose, defaultTestPresentationConfig, gameplayCameraPoseBounds, gameplayWorldGrid, maximumTestPresentationConfigBytes, normalizeGameplayCameraPose, normalizeTestPresentationConfig, parseTestPresentationConfig, serializeTestPresentationConfig, testPresentationConfigArtifactFilename, testPresentationConfigArtifactMimeType } from "@aerobeat/web-renderer";
@@ -991,6 +991,7 @@ export class AeroGame extends HTMLElement {
     if (prepared.modePlan && typeof graph.gameplay.configureAuthoredModePlan !== "function" || prepared.headingPlan && typeof graph.gameplay.configureAuthoredHeadingPlan !== "function") throw new Error("Gameplay runtime does not support the selected authored transition plans");
     const configure = (content) => ({ packageId: content.packageId, selectedVariant: content.selectedVariant, resolvedEvents: content.resolvedEvents, profileIdentity: scoring.identity, scoringSettings: scoring.settings, obstaclesEnabled: setup.obstaclesEnabled,
       ...(content.selectedVariant.mode === "flow" ? { flowColliderSettings: gameplayFlowColliderSettings(setup) } : { boxingColliderSettings: gameplayBoxingColliderSettings(setup) }) });
+    this.mixedChartConfiguration = prepared.mixedCharts?.size ? configure : null;
     const initialConfiguration = configure(prepared.initial);
     this.activeSessionSetup = setup;
     this.applyGameSetup(graph, setup);
@@ -1110,6 +1111,7 @@ export class AeroGame extends HTMLElement {
         this.authoredEquipmentFrameKey = null;
         if (contentPlayable && this.authoredTransitionSelection?.packageId === graph.content.getSnapshot().packageId) {
           const prepared = await prepareAuthoredTransitionContent(graph.content, { selection: this.authoredTransitionSelection, xr: xrInput,
+            mixedDifficulties: purpose === 'play' && this.adaptivePrepared?.packageBound ? this.adaptivePrepared.collection.difficulties : undefined,
             workoutModifiers: this.workoutModifiers ?? defaultWorkoutModifiers,
             ...(purpose === "play" ? { composeKneeContent: (content) => this.composeSelectedKneeContent(content) } : {}) });
           if (ownershipBailed || checkOwnership()) return this.getSnapshot();
@@ -4434,12 +4436,14 @@ export class AeroGame extends HTMLElement {
       await this.selectLibraryPackage(target, selectionGeneration, owner, true);
       if (!this.isLifecycleIntentOwner(owner) || graph.content.getSnapshot().packageId !== plan.start.packageId) return null;
     }
-    // Mixed and Boxing Off bind their timelines to one package. Choose after the previous result,
-    // then let normal authored preparation validate that sibling; never splice it.
+    // Keep the selected package's cuts. Only the paired Mixed API may replace future segments.
     if (packageBound) {
       this.authoredTransitionSelection = Object.freeze({ ...authored, packageId: plan.start.packageId });
-      this.adaptivePrepared = Object.freeze({ ...plan, packageBound: true });
-      return this.adaptivePrepared;
+      plan = Object.freeze({ ...plan, packageBound: true });
+      if (authored.mode !== 'mixed' || typeof graph.gameplay?.applyAuthoredChartSwap !== 'function') {
+        this.adaptivePrepared = plan;
+        return plan;
+      }
     }
     // Fixed uses the ordinary library chart, not a second override or sibling/splice path.
     if (plan.difficulty.mode === "fixed") {
@@ -4551,6 +4555,20 @@ export class AeroGame extends HTMLElement {
     };
     this.adaptiveRun = createAdaptiveSongRun(plan, {
       content, gameplay, siblings, sessionGeneration,
+      ...(plan.packageBound && this.preparedAuthoredTransitions?.mixedCharts?.size ? {
+        scheduleMixedStep: (difficulty, notBeforeMs, spawnLeadMs) => {
+          const current = this.authoredTransitionsForContent(), configure = this.mixedChartConfiguration;
+          if (!current || !configure || this.sessionGeneration !== sessionGeneration) return null;
+          const bind = stream => !stream.resolvedEvents.some(event => event.type === 'knee_drop_left' || event.type === 'knee_drop_right') ? stream :
+            this.bindKneeRuntimeContent(stream, this.sessionInputKind, [], this.sessionInputKind === 'xr' ? xrModeCalibration(this.xrPresentation.body, stream.selectedVariant.mode) : undefined);
+          const step = scheduleMixedChart(current, difficulty, notBeforeMs, bind, ({ flow, boxing }, switchAtMs) => {
+            graph.gameplay.applyAuthoredChartSwap({ flowConfiguration: configure(flow), boxingConfiguration: configure(boxing), switchAtMs, spawnLeadMs });
+          });
+          if (!step) return null;
+          this.preparedAuthoredTransitions = step.replacement;
+          return step.switchAtMs;
+        }
+      } : {}),
       timing: { bpm: Number(tempo?.[0]?.bpm) || 120, offsetMs: Number(timing?.anchorMs) || 0, beatsPerBar },
       // Everything already drawn must stay: switch beyond the longest presentation lead (spawn + sky prelude).
       visibleLeadMs: () => Math.max(Number(this.renderEventIndex?.maximumPresentationLeadMs) || 0, (this.renderSpawnDistanceWorldUnits ?? 0) / canonicalWorldUnitsPerMs, 1000),

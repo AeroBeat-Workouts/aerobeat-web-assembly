@@ -71,6 +71,59 @@ function run(/** @type {ReturnType<typeof song>} */ s, /** @type {ReturnType<typ
   return createAdaptiveSongRun(p, { content: s.content, gameplay: s.gameplay, siblings, timing: { bpm: BPM, offsetMs: 0 }, sessionGeneration: 1, visibleLeadMs: () => LEAD, syncContentPlayback() {} });
 }
 
+/** @param {Parameters<typeof createAdaptiveSongRun>[1]['scheduleMixedStep']} scheduleMixedStep */
+function mixedRun(scheduleMixedStep) {
+  const s = song(() => true);
+  const plan = live(planAdaptiveSong({ store: createGuestAthleteRatingStore(null), nowMs: 0, mode: "flow", input: "xr", collection: s.collection }));
+  s.start(plan.start.difficultyId);
+  const runner = createAdaptiveSongRun({ ...plan, packageBound: true }, {
+    content: s.content, gameplay: s.gameplay, siblings: new Map(), timing: { bpm: BPM, offsetMs: 0 },
+    sessionGeneration: 1, visibleLeadMs: () => LEAD, syncContentPlayback() {}, scheduleMixedStep
+  });
+  return { s, runner };
+}
+
+test("Mixed waits for the exact delayed cut and weights a split section by note time", async () => {
+  const calls = [];
+  const { s, runner } = mixedRun((to, earliest, lead) => {
+    calls.push({ to, earliest, lead, now: s.t });
+    return calls.length === 1 ? 104000 : null;
+  });
+  await s.playTo(runner, 103984);
+  assert.equal(calls.length, 1);
+  assert.deepEqual(calls[0], { to: "Normal", earliest: calls[0].now + LEAD + 250, lead: LEAD, now: calls[0].now });
+  assert.equal(runner.servedDifficulty, "Easy");
+  assert.equal(runner.snapshot().nextSwitch?.switchAtMs, 104000);
+  await s.playTo(runner, 104000);
+  assert.equal(runner.servedDifficulty, "Normal");
+  await s.playTo(runner, 112000);
+  assert.equal(runner.snapshot().sections.at(-1)?.singleLevel, null);
+  const result = runner.finish("completed");
+  assert.equal(result.sections?.at(-1)?.stars, 2.5);
+  assert.equal(result.summary?.avgStars, 2 + 8 / 110);
+  assert.equal(s.swaps.length, 0);
+});
+
+test("Mixed missing, deferred and refused steps keep actual stars and never skip a level", async () => {
+  for (const mode of ["missing", "deferred", "refused"]) {
+    const calls = [];
+    const { s, runner } = mixedRun(mode === "missing" ? undefined : to => {
+      calls.push(to);
+      if (mode === "refused") throw new Error("incompatible cuts");
+      return null;
+    });
+    await s.playTo(runner, 144000);
+    if (mode !== "missing") assert.ok(calls.length > 1 && calls.every(to => to === "Normal"));
+    const snap = runner.snapshot();
+    assert.ok(snap.controllerLevel > 3);
+    assert.equal(snap.nextSwitch, null);
+    assert.equal(snap.swaps.length, 0);
+    assert.equal(snap.servedDifficulty, "Easy");
+    assert.equal(runner.finish("completed").summary?.avgStars, 2);
+    if (mode === "refused") assert.match(snap.log.join(" "), /refused.*incompatible cuts/u);
+  }
+});
+
 test("rating keys per mode and input", () => {
   assert.equal(athleteRatingKeyFor("flow", "xr"), "flow-vr");
   assert.equal(athleteRatingKeyFor("boxing", "camera"), "boxing-webcam");

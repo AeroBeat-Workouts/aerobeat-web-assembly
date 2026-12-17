@@ -166,13 +166,13 @@ const policy = { cueLeadMs: 3000, recoveryMs: 500, maximumShiftMs: 0, minimumSpa
 let fixturePromise, manualFixturePromise;
 function fixture() { return fixturePromise ??= makeFixture(); }
 function manualFixture() { return manualFixturePromise ??= makeFixture(true); }
-async function makeFixture(manual = false, kneeVersion = null) {
+async function makeFixture(manual = false, kneeVersion = null, difficulty = 'Hard') {
   const sourceHash = `sha256:${'7'.repeat(64)}`;
   // Every ordinary note survives conversion. Both mode charts carry all three;
   // the authored native SDK selects the applicable demand in each segment.
   const source = { colorNotes: [2, 28, 92].map((start, sourceIndex) => ({ start, cell: 5, hand: 'left', direction: 1, angleOffset: 0, sourceIndex })), bombNotes: [], obstacles: [], sliders: [], burstSliders: [] };
   const converted = await convertDifficulty(source, {
-    difficulty: 'Hard', songToken: 'assembly-authored-runtime', songName: 'Synthetic Authored Runtime', bpm: 120,
+    difficulty, songToken: 'assembly-authored-runtime', songName: 'Synthetic Authored Runtime', bpm: 120,
     noteJumpMovementSpeed: 10, noteJumpStartBeatOffset: 1, spawnTiming: deriveBeatSaberSpawnTiming(120, 10, 1),
     sourceProvider: 'synthetic', sourceId: 'assembly-authored-runtime', sourceVersionHash: 'runtime-v1',
     sourceInfoFormat: 'v2', sourceInfoVersion: '2.1.0', sourceInfoHash: sourceHash,
@@ -200,7 +200,7 @@ async function makeFixture(manual = false, kneeVersion = null) {
     }));
     assert.ok(musicalVariants.kneePlans.every(plan => plan.cues.length === 3));
   }
-  const bundle = { schema: 'aerobeat/generated-converted-charts', version: 1, songFilename: 'song.ogg', audioManifest: null, packages: [{ difficulty: 'Hard', packageId: pkg.packageId, packageHash: converted.packageHash, package: pkg }], musicalVariants };
+  const bundle = { schema: 'aerobeat/generated-converted-charts', version: 1, songFilename: 'song.ogg', audioManifest: null, packages: [{ difficulty, packageId: pkg.packageId, packageHash: converted.packageHash, package: pkg }], musicalVariants };
   const audio = new Uint8Array([79, 103, 103, 83, 1, 2, 3]);
   const before = structuredClone(bundle);
   const [exported] = await exportConvertedPackages({ bundle, song: audio });
@@ -209,6 +209,43 @@ async function makeFixture(manual = false, kneeVersion = null) {
   assert.equal((await inspectAuthoredPackageExport(exported.bytes)).version, 2, 'v3 sidecar travels inside the existing metadata-v2 binary');
   return { exported, packageId: pkg.packageId, originalSidecar: musicalVariants, audio, bundle };
 }
+
+test('Mixed Auto commits the same future sibling to real gameplay and renderer, never on refusal', async t => {
+  const { scheduleMixedChart } = await import('../src/authored-transition-runtime.js');
+  const charts = [await makeFixture(false, null, 'Easy'), await makeFixture(false, null, 'Normal')];
+  const content = await load(charts[0].exported.bytes, charts[0].packageId);
+  const game = createAeroGameplaySessionCoordinator({ countdownStepMs: 1 });
+  t.after(() => { content.destroy(); game.destroy(); });
+  await content.loadSiblingPackages(charts.map(({ exported: { bytes } }) => {
+    const length = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(8, true);
+    return JSON.parse(new TextDecoder().decode(bytes.subarray(12, 12 + length))).package;
+  }));
+  const prepared = await prepareAuthoredTransitionContent(content, { selection: selection(charts[0].packageId), xr: true,
+    mixedDifficulties: charts.map(({ packageId }, i) => ({ packageId, difficultyId: i ? 'Normal' : 'Easy' })) });
+  const configuration = ({ packageId, selectedVariant, resolvedEvents }) => ({ packageId, selectedVariant, resolvedEvents });
+  game.configureAuthoredModePlan({ plan: prepared.modePlan, flowConfiguration: configuration(prepared.flow), boxingConfiguration: configuration(prepared.boxing), equipmentConfigIdentities: identities });
+  game.configureAuthoredHeadingPlan(prepared.headingPlan);
+  const request = { schema: 'aerobeat/gameplay_session_start', version: 1, purpose: 'play', input: 'xr' };
+  game.requestStart(0, request);
+  const input = { sourceIdentity: 'synthetic-runtime-input', calibration: { calibrationId: 'runtime-calibration', readiness: 'countdown' }, tracking: { gameplayPaused: false, freshCalibrationRequired: false }, countdownFrozen: false, latestEvidence: null, straightQualifications: [] };
+  game.advance({ timestampMs: 0, clock: clock(0, false), input });
+  assert.equal(game.requestStart(0, request).accepted, true);
+  for (const timestampMs of [1, 2, 3]) game.advance({ timestampMs, clock: clock(0, false) });
+  const swap = spawnLeadMs => scheduleMixedChart(prepared, 'Normal', 5000, stream => stream, ({ flow, boxing }, switchAtMs) => game.applyAuthoredChartSwap({ flowConfiguration: configuration(flow), boxingConfiguration: configuration(boxing), switchAtMs, spawnLeadMs }));
+  assert.throws(() => swap(11000), { code: 'live_chart_swap_inside_lead_window' });
+  assert.equal(authoredContentAt(prepared, 14000).packageId, charts[0].packageId);
+  const { replacement, switchAtMs } = swap(2000);
+  assert.equal(switchAtMs, 10000);
+  assert.equal(replacement.segments[0], prepared.segments[0]);
+  assert.equal(replacement.timeline, prepared.timeline);
+  for (const ms of [14000, 46000]) {
+    game.seekTo(ms);
+    const rendered = authoredContentAt(replacement, ms);
+    assert.equal(rendered.packageId, charts[1].packageId);
+    assert.equal(game.getSnapshot().selectedVariant.variantId, rendered.selectedVariant.variantId);
+    assert.deepEqual(authoredRenderEventsAt(replacement, ms).map(e => e.eventId), rendered.resolvedEvents.map(e => e.eventId));
+  }
+});
 
 async function load(bytes, packageId) {
   // The public persistence resolver is binary transport only, never a fake

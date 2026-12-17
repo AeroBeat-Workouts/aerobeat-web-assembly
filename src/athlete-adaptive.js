@@ -186,6 +186,7 @@ export function planAdaptiveSong({ store, nowMs, mode, input, collection, diffic
  *   siblings: ReadonlyMap<string, {difficulty: string, packageId: string, resolvedEvents: readonly AdaptiveChartEvent[]}>,
  *   timing: {bpm: number, offsetMs: number, beatsPerBar?: number},
  *   sessionGeneration: number,
+ *   scheduleMixedStep?: (difficultyId: string, notBeforeMs: number, spawnLeadMs: number) => number | null,
  *   onContentSpliced?: () => void
  * }} deps
  */
@@ -206,16 +207,53 @@ export function createAdaptiveSongRun(plan, deps) {
   let disabledReason = /** @type {string | null} */ (null);
   let nextSwitch = /** @type {{to: string, switchAtMs: number} | null} */ (null);
   const modeAtStart = plan.mode;
-  // Authored Mixed keeps the controller's section boundaries and hit weights,
-  // but its suggested level changes never reach the package-bound timeline.
-  const boundStars = difficultyLevels[/** @type {keyof typeof difficultyLevels} */ (served)];
-  let boundRating = plan.ratingBefore, closed = 0;
+  // Controller suggestions may run ahead of the accepted Mixed cuts. Rate the
+  // actual note times, retaining the open section across sparse boundaries.
+  /** @param {string} id */
+  const starsOf = id => difficultyLevels[/** @type {keyof typeof difficultyLevels} */ (id)];
+  let boundRating = plan.ratingBefore, starSum = 0;
+  const levels = new Set();
+  /** @type {Array<ReturnType<NonNullable<typeof controller>['getSnapshot']>['sections'][number]>} */
+  const boundSections = [];
+
+  /** @param {number} nowMs */
+  function advanceMixed(nowMs) {
+    if (plan.packageBound && nextSwitch && nowMs >= nextSwitch.switchAtMs) {
+      served = nextSwitch.to;
+      nextSwitch = null;
+    }
+  }
+
+  /** @param {number} bar @param {number} nowMs */
+  function tryMixedStep(bar, nowMs) {
+    if (!controller || !deps.scheduleMixedStep || nextSwitch) return;
+    const current = starsOf(served);
+    const direction = Math.sign(controller.getLevel() - current);
+    if (!direction) return;
+    const to = plan.collection.difficulties.find(d => starsOf(d.difficultyId) === current + direction)?.difficultyId;
+    if (!to) return;
+    const leadMs = Math.max(1, deps.visibleLeadMs());
+    const notBeforeMs = nowMs + leadMs + adaptiveSwitchMarginMs;
+    try {
+      const switchAtMs = deps.scheduleMixedStep(to, notBeforeMs, leadMs);
+      if (switchAtMs === null || !Number.isFinite(switchAtMs) || switchAtMs < notBeforeMs) return;
+      nextSwitch = Object.freeze({ to, switchAtMs });
+      const beat = (switchAtMs - deps.timing.offsetMs) * deps.timing.bpm / 60000;
+      swaps.push({ bar, from: served, to, switchAtMs, beat, decidedAtMs: nowMs });
+      log.push(`bar ${bar}: scheduled ${served} -> ${to} at ${switchAtMs} ms`);
+    } catch (error) {
+      log.push(`bar ${bar}: switch to ${to} refused (${String(error)})`);
+    }
+  }
   /** @param {number} seconds */
   function rateBoundSections(seconds) {
     const sections = controller?.getSnapshot().sections ?? [];
-    for (; closed < sections.length; closed += 1) {
-      const section = sections[closed];
-      if (section.counted) boundRating = updateRating(boundRating, { ...section, stars: boundStars }, { sessionMinutes: plan.sessionMinutesAtStart + seconds / 60 });
+    for (const section of sections.slice(boundSections.length)) {
+      const actual = Object.freeze({ ...section, stars: starSum / section.notes, singleLevel: levels.size === 1 ? [...levels][0] : null });
+      boundSections.push(actual);
+      if (actual.counted) boundRating = updateRating(boundRating, actual, { sessionMinutes: plan.sessionMinutesAtStart + seconds / 60 });
+      starSum = 0;
+      levels.clear();
     }
   }
 
@@ -244,7 +282,14 @@ export function createAdaptiveSongRun(plan, deps) {
   function feed(beforeMs) {
     const due = pending.filter((entry) => entry.timeMs < beforeMs).sort((a, b) => a.timeMs - b.timeMs);
     pending = pending.filter((entry) => entry.timeMs >= beforeMs);
-    for (const entry of due) controller?.recordJudgement(/** @type {import("@aerobeat/web-gameplay").AthleteJudgementTier} */ (entry.tier));
+    for (const entry of due) {
+      controller?.recordJudgement(/** @type {import("@aerobeat/web-gameplay").AthleteJudgementTier} */ (entry.tier));
+      if (!plan.packageBound || entry.tier === "ignored") continue;
+      const cut = swaps.findLast(swap => swap.switchAtMs <= entry.timeMs);
+      const stars = starsOf(cut?.to ?? plan.start.difficultyId);
+      starSum += stars;
+      levels.add(stars);
+    }
   }
 
   /** Called every display frame while Play is running. */
@@ -258,6 +303,7 @@ export function createAdaptiveSongRun(plan, deps) {
     collect(snapshot);
     if (snapshot.session?.state !== "playing") return;
     const nowMs = Number(snapshot.session.timelinePositionMs);
+    advanceMixed(nowMs);
     let crossed = null;
     while (deps.timing.offsetMs + boundaryIndex * msPerBoundary <= nowMs) {
       const boundaryMs = deps.timing.offsetMs + boundaryIndex * msPerBoundary;
@@ -265,6 +311,7 @@ export function createAdaptiveSongRun(plan, deps) {
       const decision = controller.decide({ bar: boundaryIndex * adaptiveBarsPerCheck, songSeconds: boundaryMs / 1000 });
       if (plan.packageBound) {
         rateBoundSections(boundaryMs / 1000);
+        if (boundaryMs + msPerBoundary > nowMs) tryMixedStep(boundaryIndex * adaptiveBarsPerCheck, nowMs);
         boundaryIndex += 1;
         continue;
       }
@@ -321,6 +368,7 @@ export function createAdaptiveSongRun(plan, deps) {
   function finish(reason) {
     const snapshot = deps.gameplay.getSnapshot();
     collect(snapshot);
+    advanceMixed(Number(snapshot.session?.timelinePositionMs));
     const songSeconds = Math.max(0, Number(snapshot.session?.timelinePositionMs ?? 0) / 1000);
     if (disabledReason) return { counted: false, why: disabledReason, songSeconds };
     if (reason !== "completed" && songSeconds < adaptiveMinimumCountedSeconds) { log.push(`song ${reason} at ${songSeconds.toFixed(1)} s: not counted`); return { counted: false, why: `${reason} before ${adaptiveMinimumCountedSeconds} s`, songSeconds }; }
@@ -334,7 +382,7 @@ export function createAdaptiveSongRun(plan, deps) {
     let sections = controller.getSnapshot().sections;
     if (plan.packageBound) {
       rateBoundSections(songSeconds);
-      sections = sections.map(section => ({ ...section, stars: boundStars, singleLevel: boundStars }));
+      sections = boundSections;
       summary = { ...songSummary(sections), rating: boundRating };
     }
     log.push(`song ${reason} at ${songSeconds.toFixed(1)} s: accuracy ${summary.accuracy.toFixed(1)}%, avg stars ${summary.avgStars.toFixed(2)}, rating ${plan.ratingBefore.R.toFixed(2)} -> ${summary.rating.R.toFixed(2)}`);
@@ -349,10 +397,10 @@ export function createAdaptiveSongRun(plan, deps) {
       return Object.freeze({
         ratingKey: plan.ratingKey, mode: plan.mode, input: plan.input,
         servedDifficulty: served, servedLevel: difficultyLevels[/** @type {keyof typeof difficultyLevels} */ (served)],
-        controllerLevel: c.level, rating: c.rating, ratingBefore: plan.ratingBefore,
+        controllerLevel: c.level, rating: plan.packageBound ? boundRating : c.rating, ratingBefore: plan.ratingBefore,
         sessionMinutesAtStart: plan.sessionMinutesAtStart, firstSongOfSession: plan.firstSongOfSession, siblingLoadMs: /** @type {{siblingLoadMs?: number}} */ (plan).siblingLoadMs ?? null,
         difficulty: plan.difficulty, siblings: Object.freeze([...deps.siblings.keys()]), nextSwitch, nextCheck: controller ? Object.freeze({ bar: boundaryIndex * adaptiveBarsPerCheck, atMs: deps.timing.offsetMs + boundaryIndex * msPerBoundary }) : null, swaps: Object.freeze([...swaps]),
-        sections: c.sections, controllerDecisions: c.decisions, log: Object.freeze([...log]), disabled: disabledReason
+        sections: plan.packageBound ? Object.freeze([...boundSections]) : c.sections, controllerDecisions: c.decisions, log: Object.freeze([...log]), disabled: disabledReason
       });
     }
   });

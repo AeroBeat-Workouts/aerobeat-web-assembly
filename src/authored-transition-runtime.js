@@ -17,7 +17,7 @@ export function normalizeAuthoredTransitionSelection(value) {
 
 /** Select only required real native streams while transport is idle. No chart is invented or rewritten.
  * @param {ReturnType<import('@aerobeat/web-content').createAeroContentRuntime>} content
- * @param {{selection:NonNullable<ReturnType<typeof normalizeAuthoredTransitionSelection>>,xr?:boolean,workoutModifiers?:ReturnType<typeof import('./workout-modifiers.js').normalizeWorkoutModifiers>,composeKneeContent?:(snapshot:any)=>Promise<any>}} options
+ * @param {{selection:NonNullable<ReturnType<typeof normalizeAuthoredTransitionSelection>>,xr?:boolean,mixedDifficulties?:readonly {difficultyId:string,packageId:string}[],workoutModifiers?:ReturnType<typeof import('./workout-modifiers.js').normalizeWorkoutModifiers>,composeKneeContent?:(snapshot:any)=>Promise<any>}} options
  */
 export async function prepareAuthoredTransitionContent(content, options) {
   const original = content.getSnapshot();
@@ -49,6 +49,7 @@ export async function prepareAuthoredTransitionContent(content, options) {
   const requested = original.selectedVariant?.provenance?.requestedModifierIds ?? original.selectedVariant?.modifierIds ?? [];
   const choices = options.workoutModifiers ?? defaultWorkoutModifiers;
   const streams = {}, renderStreams = {}, kneeStreams = {};
+  const mixedCharts = new Map();
   const renderProjection = content[Symbol.for("aerobeat.web-content.internal-render-projection")];
   try {
     for (const [mode, variant] of modePlan ? [["flow", flow], ["boxing", boxing]] : [[selected.mode, selected]]) {
@@ -59,6 +60,26 @@ export async function prepareAuthoredTransitionContent(content, options) {
       streams[mode] = snapshot;
       renderStreams[mode] = typeof renderProjection === "function" ? renderProjection.call(content) : snapshot.resolvedEvents;
       kneeStreams[mode] = options.composeKneeContent ? await options.composeKneeContent(snapshot) : snapshot;
+      // Resolve each sibling while its mode, input and modifiers are selected. Never
+      // mutate Content's selection during play or load a second song clock.
+      if (modePlan && timeline.modeTransitions.length && original.siblingCharts) {
+        for (const { difficultyId, packageId } of options.mixedDifficulties ?? []) {
+          const pair = mixedCharts.get(difficultyId) ?? {};
+          if (packageId === original.packageId) pair[mode] = kneeStreams[mode];
+          else {
+            try {
+              const chart = await content.getSiblingChartEvents(difficultyId);
+              if (chart.packageId !== packageId || chart.variant.mode !== mode) continue;
+              const base = { ...snapshot, packageId, selectedVariant: chart.variant, resolvedEvents: chart.resolvedEvents };
+              pair[mode] = options.composeKneeContent ? await options.composeKneeContent(base) : base;
+            } catch (error) {
+              if (error?.code === 'operation_aborted') throw error;
+              continue; // One unavailable sibling must not discard the playable original.
+            }
+          }
+          mixedCharts.set(difficultyId, pair);
+        }
+      }
       if (content.getSnapshot().packageId !== original.packageId || content.getSnapshot().generation !== original.generation) throw new Error("Content changed during authored transition preparation");
     }
   } finally {
@@ -69,7 +90,7 @@ export async function prepareAuthoredTransitionContent(content, options) {
     }
   }
   const kneeContent = Object.keys(streams).some(mode => kneeStreams[mode] !== streams[mode]) ? Object.freeze(kneeStreams) : null;
-  return preparedFamily({ packageId: original.packageId, generation: original.generation, timeline, annotations, modePlan, headingPlan, kneesBound: false, ...(kneeContent ? { kneeContent } : {}) }, streams, Object.freeze(renderStreams));
+  return preparedFamily({ packageId: original.packageId, generation: original.generation, timeline, annotations, modePlan, headingPlan, mixedCharts, kneesBound: false, ...(kneeContent ? { kneeContent } : {}) }, streams, Object.freeze(renderStreams));
 }
 
 /** Bind every canonical mode atomically after calibration; never admit a partial family.
@@ -87,6 +108,29 @@ export function bindAuthoredTransitionContent(prepared, bind) {
     renderStreams[mode] = Object.freeze(bound.resolvedEvents.map(event => Object.freeze({ ...ordinary.get(event.eventId), ...event })));
   }
   return preparedFamily({ ...prepared, kneesBound: true }, streams, Object.freeze(renderStreams));
+}
+
+// Build the replacement projection before asking gameplay to commit. The original
+// clock, cue timeline, calibration and package identity stay locked to this run.
+/** @param {any} prepared @param {string} difficulty @param {number} notBeforeMs
+ * @param {(stream:any)=>any} bind @param {(pair:any, switchAtMs:number)=>void} commit */
+export function scheduleMixedChart(prepared, difficulty, notBeforeMs, bind, commit) {
+  const pair = prepared.mixedCharts?.get(difficulty);
+  if (!pair?.flow || !pair.boxing) return null;
+  const first = prepared.segments.findIndex(segment => segment.startMs >= notBeforeMs);
+  if (first <= 0) return null;
+  const switchAtMs = prepared.segments[first].startMs;
+  const flow = bind(pair.flow), boxing = bind(pair.boxing);
+  if (!flow || !boxing) return null;
+  const next = preparedFamily(prepared, { flow, boxing }, { flow: flow.resolvedEvents, boxing: boxing.resolvedEvents });
+  const suffix = next.segments.slice(first);
+  if (!suffix.some(segment => segment.content.resolvedEvents.length)) return null;
+  const segments = Object.freeze([...prepared.segments.slice(0, first), ...suffix]);
+  // Gameplay validates both streams against all remaining cut spans and refuses
+  // duplicate event IDs. No renderer state changes on a refused swap.
+  const replacement = { ...prepared, segments };
+  commit({ flow, boxing }, switchAtMs);
+  return { replacement, switchAtMs };
 }
 
 // Shared once-per-family construction for both ordinary preparation and bound knees.
