@@ -558,6 +558,11 @@ function showFlatGameplay(phase, view = flatUi.view) {
       lastSong: finishedCurrent ? view.playlist.songs[run.position] : outgoing ? view.playlist.songs[priorIndex] : undefined,
       completionText: outgoing?.end === "completed" || (finishedCurrent && flatUi.session.session.state === "completed") ? view.completionText : "" };
   }
+  // Use the same mapped beat and multiplier as the Playing HUD in both modes.
+  const playing = phase === "playing" && view.playing === true;
+  const active = playing && (view.multiplier === "x8" || view.multiplier === "×8");
+  menu.context.gameplayFever = playing ? { active, beatPhase: view.beatPhase, positionSec: view.positionSec } : null;
+  game.graph?.renderer?.setFever?.(active, view.beatPhase);
   flatUi.phase = phase; flatUi.view = view;
   // The mounted public host owns presentation in BOTH modes. Native gameplay,
   // controls, notes, field and the existing scene remain the authoritative owners.
@@ -2066,6 +2071,8 @@ backButton.addEventListener("click", () => { void exitActiveWorkout(); });
 
 function backToMenu() {
   const run = state.run;
+  if (menu?.context) menu.context.gameplayFever = null;
+  game.graph?.renderer?.setFever?.(false, null);
   state.mode = "menu"; state.run = null;
   run?.preparation?.operation.cancel();
   nextSong.clear();
