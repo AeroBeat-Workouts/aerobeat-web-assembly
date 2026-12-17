@@ -96,7 +96,7 @@ export async function checkInfo({ page, ok, change, checkpoint, navSettings, sho
   await capture('final');
   const results = { project: coverage(project, fragments), engine: coverage(engine, fragments),
     codecs: coverage(codecs, fragments), gpl: coverage(gpl, fragments), longUrl: coverage(longUrl, fragments),
-    gplUrl: coverage('https://www.gnu.org/licenses/gpl-3.0.txt', fragments) };
+    gplUrl: coverage('GPL v3: https://www.gnu.org/licenses/gpl-3.0.txt', fragments) };
   for (const [name, result] of Object.entries(results)) ok(result.complete, `${label}: entire supplied ${name} painted through native paging${result.complete ? '' : `; missing ${result.missingText}`}`);
   ok(middle && !last.down && last.up, `${label}: middle capture and final native paging boundary reached`);
   await navSettings(); await checkpoint();
