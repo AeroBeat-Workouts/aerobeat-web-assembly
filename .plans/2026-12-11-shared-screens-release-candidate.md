@@ -6,6 +6,32 @@ Repository: this worktree, branch `menu-integration`. Umbrella Bead: `aerobeat-w
 
 ## Current decision and next check
 
+December 17, 6:09 PM ET — #1883 local Guest Search passed fresh review. Pair Assembly ed0022cf and UI 4d4d75a (both `review/467-search-latest`). Hold for Coordinator direction before Latest. C19’s separate onboarding fix s4nit 6244b8ed is also held. Pro rights and R4 design decisions remain outstanding.
+
+The host now sends a separate chart label. Search tests passed 16/16. The first rebuild used the archived e3307663 SDK and showed no label. The private build pin selected 4d4d75a instead; never promote the test pin. Corrected `integration-CcZSp4xs.js` painted “Mr. Blue Sky” above “AeroBeat chart • 3:42 min”. Fresh foreground QA inspected both stereo captures and the runner log: plain cards unchanged, 20 mixed results to 10 chart results, no play, writes or page errors. Evidence: rc0112/search1883-pair-browser.log and results1883-1797548846267/{all,filtered}.png. No live 401, headset or installed claim.
+
+December 17, 6:02 PM ET — Local Guest Search on 60112f03 (`integration-B8wlUMS2.js`) showed 20 results for “mr blue sky”. Selecting AeroBeat showed 10 chart-labelled results. The exact 570 version returned ready. No song selected, writes or page errors. Browser released. Evidence: rc0112/search1883-browser.log and results1883-1797548409545/{all,filtered}.png. QA 7396c24f-2818-4538-96f6-f98e04ea4a3a verified running: review both emulated Quest frames, filter, title clipping and 401-only source handling. The prefix leaves “Mr. Blue…” visible. No live 401 or Latest claim.
+
+6:03 PM ET — QA 7396c24f confirmed clipping in both frames. Next: keep the title on line one and put chart availability beside duration.
+
+- Exact observed failure / expected behavior: “AeroBeat chart · Mr. Blue…” instead of an identifiable “Mr. Blue Sky” plus availability.
+- Execution path / root cause: Search maps ready songs to prefixed names. The SDK grid wraps only duration and clips the name to tile width. The full name reached hover, ruling out provider truncation. Filter state is also unlikely because both frames show the same problem.
+- Why the previous fix failed: the prefix made readiness visible but consumed the title’s space. Unknown: how much fits in the second line on the narrowest tiles.
+- Minimal reproduction / verification: Guest → Search → mr blue sky → AeroBeat. Compare actual painted name and duration against the complete hover record before and after filtering. Check plain results retain their original labels.
+- Recommended fix: place availability with duration, without changing song identity, hover or filter behavior. Verify the two lines in the local build before any promotion.
+
+```text
+Problem: dc445 ready titles
+Observed symptom: Mr. Blue…
+Root cause: fixed single-line name budget
+Evidence: both 1797548409545 frames
+Failed approaches: title prefix
+Corrective action: separate metadata
+Verification test: real Guest grid before and after filtering
+Related files/components: search-v2.js, search-grid.js
+Remaining uncertainty: small tile width
+```
+
 December 17, 5:58 PM ET — Lead467 pushed private Search #1883 (`dc445`, `review/467-search-latest` 60112f03 on 7d85fec6). Guest play stays open. Only a service 401 during Guest Search preparation offers sign-in, never a provider ZIP refusal. The build succeeded and 259/259 focused tests passed. The wider run passed 291/294; the same three HUD failures reproduced without this patch. Evidence: rc0112/search1883-{core,pinned,hud-base,build}.log. Next: inspect Guest chart labels and source filtering on the local build without selecting a song. No playback or promotion. Hold Scoreboard and Results R4 for design review. C19 confirmed the mandatory rights step in both builds; Pro remains held pending affirmative authority and an eligible slot.
 
 December 17, 5:40 PM ET — Hold Auto and B. Auto opened Search but redirected before field entry. Both sign-outs verified. Guest stayed in Search. All six filtered pool accounts have birthday and handle set but no My Music rights acceptance. Game requires confirmation and Cancel signs out. This explains a possible redirect; exact destination unconfirmed. Await Coordinator direction. No consent or account changes.
