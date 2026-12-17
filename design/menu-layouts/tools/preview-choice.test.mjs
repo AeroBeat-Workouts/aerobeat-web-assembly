@@ -4,15 +4,15 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
-function setup() {
+function setup(playlistFacts = {}) {
   const source = readFileSync(new URL('../src/screens-preview-v2.js', import.meta.url), 'utf8');
   const state = { account: 'pro', handle: 'athlete', input: 'webcam', prefs: { options: { difficulty: 'auto' }, charts: 'aerobeat' } };
-  const playlist = { id: 'fixture', name: 'Fixture', total: '3:00', songs: [{ title: 'First', artist: 'Artist' }, { title: 'Second', artist: 'Artist' }] };
+  const playlist = { id: 'fixture', name: 'Fixture', total: '3:00', songs: [{ title: 'First', artist: 'Artist' }, { title: 'Second', artist: 'Artist' }], ...playlistFacts };
   let model, actions;
   const updates = [];
   const context = vm.createContext({
     state, narrowFramedScreens: new Set(), providerLogo: x => x, providerLogosReady: { then() {} },
-    cover: x => x, isPaid: () => true, signedIn: () => true, gameplay: {}, homeV2State: {},
+    cover: x => x, isPaid: () => state.account === 'pro', signedIn: () => state.account !== 'guest', gameplay: {}, homeV2State: {},
     libraryPlaylist: () => playlist, SEARCH_CATALOG: [], searchV2State: { saved: new Set() },
     playlistById: () => playlist, previewImg: x => x, nextPlaylists: [], ISSUE_CATEGORIES: [],
     createPreviewScreen: (_, options) => {
@@ -29,6 +29,51 @@ function setup() {
   open(playlist.id);
   return { state, get actions() { return actions; }, updates, model: () => model, open };
 }
+
+test('Scoreboard keeps signed-in fixture scores separate from Guest and social empty states', () => {
+  const h = setup({ completed: true,
+    last: { score: 46800, accuracy: 91, when: 'today' },
+    best: { score: 48900, accuracy: 94, when: 'this week' } });
+  const fixture = h.model();
+  assert.equal(fixture.progress.kind, 'scores');
+  assert.deepEqual(JSON.parse(JSON.stringify(fixture.progress.last)), { label: 'LAST', value: '46,800', detail: '91% · today' });
+  assert.deepEqual(JSON.parse(JSON.stringify(fixture.progress.best)), { label: 'BEST', value: '48,900', detail: '94% · this week' });
+  assert.equal(fixture.playlist.completed, true);
+  assert.equal(fixture.progress.friends, undefined);
+  assert.equal(fixture.progress.global, undefined);
+  assert.match(fixture.progress.audienceCopy.friends.detail, /not connected in this demo/);
+  assert.match(fixture.progress.audienceCopy.global.label, /unavailable/);
+
+  h.state.account = 'guest'; h.open('fixture');
+  const guest = h.model();
+  assert.equal(guest.progress.kind, 'scores');
+  assert.equal(guest.progress.last, null);
+  assert.equal(guest.progress.best, null);
+  assert.equal(guest.playlist.completed, false);
+  assert.equal(guest.progress.label, undefined);
+  assert.equal(guest.progress.detail, undefined);
+  assert.match(guest.progress.audienceCopy.friends.label, /Sign in/);
+  assert.match(guest.progress.audienceCopy.global.label, /unavailable/);
+  assert.notEqual(guest.progress.audienceCopy.friends.label, guest.progress.audienceCopy.global.label);
+  assert.equal(fixture.progress.last.value, '46,800'); // Reopening must not mutate an earlier model.
+
+  h.state.account = 'free'; h.open('fixture');
+  assert.equal(h.model().progress.best.value, '48,900');
+  assert.equal(h.model().playlist.completed, true);
+});
+
+test('Scoreboard publishes empty Personal cells without inventing completion or ranking data', () => {
+  const h = setup();
+  assert.equal(h.model().progress.kind, 'scores');
+  assert.equal(h.model().progress.last, null);
+  assert.equal(h.model().progress.best, null);
+  assert.equal(h.model().playlist.completed, false);
+  // A score alone is not the explicit completed fixture fact.
+  const scored = setup({ best: { score: 48900, accuracy: 94, when: 'this week' } });
+  assert.equal(scored.model().progress.last, null);
+  assert.equal(scored.model().progress.best.value, '48,900');
+  assert.equal(scored.model().playlist.completed, false);
+});
 
 test('playlist and every song explicitly publish unavailable BeatSaver, including stale preferences', () => {
   const h = setup();

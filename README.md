@@ -733,6 +733,16 @@ npm run test:live-catalyst
 
 Chromium validation covers direct embedding, exact parent sizing, stable surfaces, child fullscreen, all six gameplay identities, resource-aware lease transfer, hidden policy, reconnect/teardown, canonical atlas pixels and stale-upload suppression, exact real-judgement feedback boundaries, immediate audio-only unscored Test with alternating synthetic outcomes, Test menu resume, generation-safe cross-song Test→Play restart, legacy/exact host start routing, strict cross-origin handshake/origin/source validation, unsafe payload rejection, and zero unexpected console warnings/errors. Completed Visual Test and completed Play additionally drive held physical pointerdown/dwell/pointerup/change timing while playback truth continues publishing: song, downloaded Difficulty, Gameplay, and Conversion intents must reach the same connected native control, retain drawer scroll through the hold, and commit the exact selected package/ruleset/recipe without playback-only full-menu reconstruction. The normal network-independent gate also drives an independently hard-coded v4 provider-hash golden through the actual vendor, authoring, persistence, library, and selection path; rejects tampered v4 bytes; and preserves v2/v3 local ZIP imports. The optional live gate fetches exact current map/version `53F26` / `addd9d6f8e7340ad6f5633947136d8475a7a99b5`, persists and selects all five authored variants without requesting camera, verifies bounded public data, then deletes its ephemeral package. A final physical Chromium/Android secure-context camera/calibration/playability handoff remains part of the cross-repo QA task.
 
+## Menu review Scoreboard fixtures
+
+The home-v2 Preview review uses sample signed-in last/best scores and an explicit
+sample completion flag. Guest Personal starts empty and never inherits those
+signed-in samples. Friends asks Guests to sign in; signed-in Friends has no
+connected scores, and Global rankings are unavailable. These independent tab
+states exercise the shared Scoreboard, not real workout completion or score
+persistence. This Demo does not prove the game's device-local Guest scores,
+signed-in score submission or social score service.
+
 ## Menu review Info fixture
 
 The home-v2 review's Settings > Info shows the repository's full MIT notice and an unmodified GPL-3 reference document to exercise long-copy paging. The GPL sample is a reference fixture, not a claim that AeroBeat or a decoder is GPL-licensed, and not a live dependency inventory. Its long source URL is read-only; no source-opening action or successful external navigation is fabricated. Existing native Settings navigation provides the exit. Actual wide, phone and IWER checks remain separate from source/build validation.
