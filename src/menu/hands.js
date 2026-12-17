@@ -115,6 +115,15 @@ export function createHands(pc, app, cameraEntity, { project } = {}) {
     return { left: left + inset, top: top + inset, right: right - inset, bottom: bottom - inset };
   }
 
+  // Direct pointers have a precise location. A wrist-sized area can let a
+  // large adjacent button steal a click on a smaller control.
+  function pointerTarget({ x, y }, rects) {
+    for (const [target, rect] of rects) {
+      if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) return target;
+    }
+    return null;
+  }
+
   function overlapped(wrist, rects) {
     if (!wrist) return [];
     const disc = discRect(wrist.x, wrist.y);
@@ -165,7 +174,7 @@ export function createHands(pc, app, cameraEntity, { project } = {}) {
     if (state.tracked) [left, right] = state.tracked;
     else if (state.enabled && state.pointer) {
       // Desktop browsing never arms a webcam gesture, even before input selection.
-      const target = best(overlapped(state.pointer, rects));
+      const target = pointerTarget(state.pointer, rects);
       state.wrists = [null, null];
       state.hover = [target, null];
       for (const t of targets) setHover(t, t === target);
@@ -352,7 +361,7 @@ export function createHands(pc, app, cameraEntity, { project } = {}) {
   // Mouse and touch stay a parallel path: a real click selects the target under it.
   const onClick = (e) => {
     const p = pointerFromEvent(e);
-    const hit = best(overlapped(p, state.rects ?? []));
+    const hit = pointerTarget(p, state.rects ?? []);
     if (!hit?.onSelect) return;
     // A click also consumes any concurrent tracked-camera hold on this target.
     state.consumed = hit;

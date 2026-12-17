@@ -87,6 +87,24 @@ test('pre-shell hover highlights without arming; only tracked wrists can dwell-s
   assert.deepEqual(f.inputs, ['click', 'click', 'dwell', 'ray']);
 });
 
+test('phone Pause arrow tap cannot select the larger Exit control below it', t => {
+  const f = fixture(t), selected = [];
+  function register(id, left, top, right, bottom) {
+    const aabb = { min: new Vec3(left, top, 0.9), max: new Vec3(right, bottom, 1.1) };
+    const entity = { findComponents: () => [{ enabled: true, entity: { enabled: true }, meshInstances: [{ aabb }] }] };
+    f.hands.register(id, entity, { onSelect: () => selected.push(id) });
+  }
+  register('pause-exit', 161, 494, 229, 514);
+  register('pause-body-down', 202, 475, 212, 485);
+  f.frame(0);
+  f.event('click', 207, 480, 'touch');
+  assert.deepEqual(selected, ['pause-body-down']);
+  f.event('click', 207, 490, 'touch'); // gap
+  assert.deepEqual(selected, ['pause-body-down']);
+  f.event('click', 195, 504, 'touch');
+  assert.deepEqual(selected, ['pause-body-down', 'pause-exit']);
+});
+
 test('tracked-camera click synchronously emits real consumption and the route after its callback', (t) => {
   let route = 'setup-webcam';
   const order = [];
