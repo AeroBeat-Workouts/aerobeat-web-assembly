@@ -343,7 +343,9 @@ test('Between keeps moving below the next milestone during long imports and rese
       assert.ok(f.find('between-next').disabled);
       const previous = bar();
       onProgress({ phase: 'Preparing next song' });
-      f.tick(); assert.ok(bar() > previous && bar() < op.loadingProgress);
+      f.tick(123);
+      assert.ok(bar() > previous && bar() < op.loadingProgress);
+      assert.ok(bar() - previous <= 0.062, 'Batched stages must not leap across the bar in 123 ms');
       f.kit.reducedMotion = true;
       f.tick(5000); assert.ok(Math.abs(bar() - op.loadingProgress) < 1e-6);
       const before = f.counts(); f.tick(5000); unchanged(f, before, () => true);
@@ -592,6 +594,7 @@ test('webcam Playing uses public pause caption with actual hold percentage, keep
   const f = fixture(renderPlayingV2, { canPause: true, pauseHoldProgress: .5 });
   try {
     assert.ok(f.draw('hud-pause').painted.includes('Hold T-pose to pause · 50%'));
+    assert.equal(f.find('hud-pause').gestureHold, .5);
     f.press('hud-pause'); assert.deepEqual(f.calls, [['pause']]);
     f.screen.update({ ...f.view, pauseHoldProgress: undefined });
     assert.ok(f.draw('hud-pause').painted.includes('Hold T-pose to pause'));
@@ -601,9 +604,11 @@ test('webcam Playing uses public pause caption with actual hold percentage, keep
       const hint = vr.find('hud-pause');
       assert.equal(hint.target, undefined);
       assert.ok(vr.draw('hud-pause').painted.includes('Click stick to pause'));
-      const before = hint.redraws;
+      assert.equal(hint.gestureHold, 0);
       vr.screen.update({ ...vr.view, pauseHoldProgress: .5 });
-      assert.ok(hint.redraws > before);
+      assert.equal(hint.gestureHold, .5);
+      vr.screen.update({ ...vr.view, pauseHoldProgress: 0 });
+      assert.equal(hint.gestureHold, 0);
     } finally { vr.cleanup(); }
   } finally { f.cleanup(); }
 });

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
+import { installIwerFlowActor, stopIwerFlowActor } from './iwer-flow-actor.mjs';
 
 const [, , url, out] = process.argv;
 const iwer = readFileSync(process.env.AEROBEAT_IWER || new URL(import.meta.resolve('iwer/build/iwer.min.js')), 'utf8');
@@ -63,12 +64,14 @@ function observer() {
     const snap = g.graph.gameplay.getSnapshot(), clock = g.graph.audio.getClockSnapshot();
     const parts = [...x.round5.kit.items].filter(p => p.alive && !p.hidden && p.show > 0 && p.root.enabled);
     const hud = parts.find(p => p.key === 'hud-pause');
+    const stats = g.getHostedGameplayHudSnapshot();
     const pad = Array.from(xr.inputSources).find(s => s.handedness === 'right' && s.gamepad?.mapping === 'xr-standard')?.gamepad;
     return { ms: performance.now(), guest: !x.auth.signedIn, sameXR: app.xr.active && app.xr.session === xr,
       route: x.round5.route, visible: parts.map(p => p.key), state: snap.session?.state,
       digit: snap.countdown?.value, reason: snap.countdown?.reason, map: x.state.run?.map?.id,
       session: snap.session?.sessionId, source: g.graph.audio.getSource()?.id,
       audio: clock.playing, seconds: clock.positionSeconds, pressed: pad?.buttons[3]?.pressed,
+      score: stats?.score, combo: stats?.combo, multiplier: stats?.multiplier,
       progress: g.stickPauseHold?.progress, preparation: x.state.run?.preparation?.status,
       hudInteractive: hud && (typeof hud.onSelect === 'function' || !!hud.target?.live || x.menu.hands.targets.some(t => t.name === hud.id)) };
   }
@@ -153,6 +156,14 @@ try {
   const initial = await shot('playing');
   assert(initial.state === 'playing' && initial.session && initial.map && initial.source, 'Daily playback unavailable');
   assert.equal(initial.hudInteractive, false, 'XR pause indicator still accepts ray input');
+  // Keep swinging through both stick gestures so intervening notes can score too.
+  await page.evaluate(installIwerFlowActor);
+  const waitForCombo = () => wait(o => {
+    const s = o.read();
+    return s.state === 'playing' && s.score > 0 && s.combo >= 2 && /^[x×][248]$/.test(s.multiplier);
+  }, probe, 90000);
+  await waitForCombo();
+  report.scored = await probe.evaluate(o => o.read());
   await button('thumbstick', 1);
   await wait(o => o.read().pressed && o.read().progress > 0, probe, 1500);
   report.short = await probe.evaluate(o => o.read());
@@ -160,11 +171,16 @@ try {
   await page.waitForTimeout(1100);
   const cancelled = await shot('released');
   assert(cancelled.pressed === false && cancelled.progress === 0 && cancelled.state === 'playing' && cancelled.seconds > initial.seconds);
+  await waitForCombo();
   await button('thumbstick', 1);
   await wait(o => o.read().progress >= .25, probe, 4000);
   const holding = await shot('holding');
   assert(holding.pressed && holding.progress > 0 && holding.progress < 1 && holding.state === 'playing');
+  assert(holding.score > 0 && holding.combo >= 2 && /^[x×][248]$/.test(holding.multiplier), 'Missing earned combo in holding frame');
   await wait(o => o.read().state === 'paused_manual', probe, 8000);
+  report.actor = await page.evaluate(stopIwerFlowActor);
+  assert(!report.actor.error && report.actor.rows.some(row => row.map === initial.map &&
+    row.judgements.some(j => j.result === 'hit' && row.attempted.includes(j.eventId))), 'No confirmed controller hit');
   await button('thumbstick', 0);
   await wait(o => o.read().route === 'paused' && o.read().visible.includes('pause-resume'), probe);
   await page.waitForTimeout(600);
@@ -191,6 +207,7 @@ try {
   report.passed = true;
 } catch (error) {
   report.failure = String(error);
+  report.actor ??= await page.evaluate(stopIwerFlowActor).catch(() => null);
   if (probe) await shot('failure').catch(() => {});
   else await page.screenshot({ path: join(out, 'failure.png'), timeout: 5000 }).catch(() => {});
   throw error;
