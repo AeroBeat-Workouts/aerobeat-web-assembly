@@ -3729,6 +3729,13 @@ async function checkFreeContent() {
     await change('v2-nav-search');
     ok((await v2()).panel === 'search' && (await lockedLive()).length === 0, `${account} Search is open with no crown/lock: ${JSON.stringify(await lockedLive())}`);
     await step('search-workout', 'home-v2-preview');
+    const video = () => page.evaluate(() => window.__ml.previewV2Model()?.modifiers.find(m => m.id === 'video'));
+    const initial = await video();
+    ok(initial?.kind === 'video' && initial.label === 'Video' && initial.selected === true && initial.locked === false && initial.disabled === false, `${account} Video defaults on and is free`);
+    await change('preview-mod-video');
+    ok((await video())?.selected === false, `${account} Video switches off`);
+    await change('preview-mod-video');
+    ok((await video())?.selected === true, `${account} Video switches back on`);
     const locks = await lockedLive();
     // Mirror/Speed are Pro modifiers like the others (Derrick Dec 9 08:55); they may sit below the visible rows.
     // The ORDER pass checks every row, including those outside the live scroll viewport.

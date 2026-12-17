@@ -43,7 +43,7 @@ export function previewModifiers() {
   const o = pref.options ??= { obstaclesOff: false, oneHanded: false, seated: false };
   const m = pref.modifiers ??= { lane: 'off', obstacles: true, noBombs: false, oneHanded: null, seated: false, knees: false, mirror: false, speed: 1 };
   if (!['off', '90', '360'].includes(m.lane)) m.lane = 'off';
-  m.videos ??= true;
+  m.video = pref.videoByAthlete?.[videoKey()] !== false;
   m.noBombs = Boolean(m.noBombs);
   // Mirror and Playback Speed are modifiers (Derrick Dec 9 08:55), stored with the others per athlete.
   m.mirror = Boolean(m.mirror);
@@ -67,12 +67,12 @@ export const SPEEDS = [0.75, 1, 1.25];
 const speedLabel = v => `${v}×`;
 // Rows: [id, label, detail(m), on(m), toggle(m), laneOnly, reason(m)?]. Mirror reverses the layout and cannot combine
 // with One-handed (same rule as before in Workout options); Speed is a cycling row whose detail shows its value.
-// Use Videos follows Use Theme. One-handed and Seated remain free accessibility options.
-export const FREE_MODIFIERS = new Set(['onehanded', 'seated']);
+const videoKey = () => state.account === 'guest' ? 'guest' : `athlete:${state.handle}`;
+export const FREE_MODIFIERS = new Set(['video', 'onehanded', 'seated']);
 /** What a guest/free athlete plays and sees for each locked Pro modifier (Obstacles is ON; the rest are off). */
-export const PRO_BASELINE = Object.freeze({ videos: false, lane: 'off', obstacles: true, noBombs: false, knees: false, mirror: false, speed: 1 });
+export const PRO_BASELINE = Object.freeze({ lane: 'off', obstacles: true, noBombs: false, knees: false, mirror: false, speed: 1 });
 const MODIFIERS = [
-  ['videos', 'Use Videos', () => 'Play music videos when available', m => m.videos, m => { m.videos = !m.videos; }],
+  ['video', 'Video', null, m => m.video !== false, m => { (state.prefs.videoByAthlete ??= {})[videoKey()] = !m.video; }],
   // Game (menu-integration preview-v2.js @ 00c8b6e5): cycles Left → Right → Off; the detail shows the chosen hand, else
   // "Choose Left, Right or both hands". Mirror ⟂ One-handed: turning it on is rejected while Mirror is on (no auto-clear).
   ['onehanded', 'One-handed', m => m.oneHanded ? `${m.oneHanded === 'left' ? 'Left' : 'Right'} hand` : m.mirror ? 'Turn Mirror off first' : 'Choose Left, Right or both hands',
@@ -91,7 +91,7 @@ const MODIFIERS = [
 // Producer PreviewModifier `kind` (Derrick 18:49 Preview design). The kit owns those rows' cycles, controls, hover copy
 // and titles; One-handed reports through setOneHanded and Playback Speed through setPlaybackRate, the other kinds keep
 // selectModifier. Rows without a kind (Seated, No Bombs, Mirror) are unchanged. The current kit ignores these fields.
-const MODIFIER_KINDS = { onehanded: 'one-handed', lane: 'lane-changes', obstacles: 'obstacles', knees: 'knee-strikes', speed: 'playback-speed' };
+const MODIFIER_KINDS = { video: 'video', onehanded: 'one-handed', lane: 'lane-changes', obstacles: 'obstacles', knees: 'knee-strikes', speed: 'playback-speed' };
 
 // ---- Charts (Derrick 11:40 items 3–5) ---------------------------------------------------------------------------
 // Fixture provider catalogue: which songs have a human (BeatSaver) chart, its mapper and the exact difficulties it
