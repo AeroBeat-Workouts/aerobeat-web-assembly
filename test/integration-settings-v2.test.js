@@ -33,7 +33,7 @@ function fixture(render, initial, { narrow = false, xr = false, callbacks = {} }
     reveal(parts, options) { reveals.push({ parts: [...parts], options }); },
   };
   Object.defineProperties(kit, { metrics: { get: () => menuMetrics(menu) }, layout: { get: () => menuLayout(menu) } });
-  const actions = Object.fromEntries(['back', 'select', 'theme', 'camera-menu-controls', 'privacy', 'openPlaylist', 'signIn', 'done', 'setDifficulty', 'setOption', 'home', 'search', 'library', 'friends', 'settings', 'account', 'calibrate', 'fullscreen', 'setCameraControls', 'openSource']
+  const actions = Object.fromEntries(['back', 'select', 'theme', 'camera-menu-controls', 'privacy', 'data', 'openPlaylist', 'signIn', 'done', 'setDifficulty', 'setOption', 'home', 'search', 'library', 'friends', 'settings', 'account', 'calibrate', 'fullscreen', 'setCameraControls', 'openSource']
     .map(name => [name, (...args) => calls.push([name, ...args])]));
   Object.assign(actions, callbacks);
   const screen = render(kit, initial, actions);
@@ -57,7 +57,7 @@ test('actual public Settings and Account bodies keep guest/free Search and Libra
 test('Settings uses SDK destinations, forwards native parts and opens Account only from the header', () => {
   for (const signedIn of [false, true]) {
     const f = fixture(renderSettingsV2, { signedIn });
-    const ids = signedIn ? ['camera-menu-controls', 'privacy', 'theme'] : ['camera-menu-controls', 'theme'];
+    const ids = signedIn ? ['camera-menu-controls', 'data', 'privacy', 'theme'] : ['camera-menu-controls', 'data', 'theme'];
     assert.deepEqual([...f.kit.items].filter(p => p.settingId).map(p => p.settingId), ids);
     assert.equal(f.find('settings-account'), undefined);
     assert.equal(f.find('v2-utility-back'), undefined);

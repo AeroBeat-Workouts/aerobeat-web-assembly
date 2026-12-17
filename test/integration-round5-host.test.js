@@ -22,7 +22,7 @@ import { homeCardView, feedView } from '../src/integration/friends.js';
 import { renderHomeV2 } from '../src/integration/home-v2.js';
 import { accountSummarySpec, renderPlaylistPreview, renderOptions, renderSetup, renderSetupWebcam } from '../src/integration/round5-primary.js';
 import { ISSUE_CHOICES, playlistIssueContext, issueFormUrl } from '../src/integration/round5-issue.js';
-import { renderSettingsV2, renderAccountV2, renderOptionsV2 } from '../src/integration/settings-v2.js';
+import { renderSettingsV2, renderAccountV2, renderOptionsV2, renderMoreV2, renderInfoAboutV2 } from '../src/integration/settings-v2.js';
 import { renderPreviewV2 } from '../src/integration/preview-v2.js';
 import { previewScreenModel } from '../src/integration/preview-screen-model.js';
 import { createSongAudioPreview, resolveSongAudioPreview, songAudioPreviewAvailable } from '../src/integration/song-audio-preview.js';
@@ -136,6 +136,7 @@ function fixture({storage, search = ''} = {}) {
   const context = {
     renderPrivacyV2: utilityIntentSpy('privacy-v2'),
     renderSettingsV2: settingsIntentSpy('settings-v2', renderSettingsV2),
+    renderMoreV2, renderInfoAboutV2: settingsIntentSpy('info-v2', renderInfoAboutV2),
     renderAccountV2: settingsIntentSpy('account-v2', renderAccountV2),
     renderOptionsV2: settingsIntentSpy('options-v2', renderOptionsV2),
     previewScreenModel, BRAND_PROVIDER_LOGO_URL: 'provider.svg', pendingPreview: false, previewShareActions: () => ({}),
@@ -1586,9 +1587,9 @@ test('actual Settings preserves identity/navigation and opens the host-owned nat
   assert.equal(call[1].tierLabel, 'Premium'); assert.equal(c.round5Host.kit, f.kit);
   for (const key of ['account-chip', 'strip-fullscreen', 'strip-settings']) assert.equal(f.part(key), undefined);
   for (const key of ['home', 'search', 'library', 'friends', 'settings', 'account', 'calibrate', 'fullscreen']) assert.equal(typeof call[2][key], 'function');
-  assert.equal(call[2].data, undefined);
+  assert.equal(typeof call[2].data, 'function');
   assert.equal(call[2].back, undefined);
-  assert.equal(f.part('settings-data'), undefined);
+  assert.ok(f.part('settings-data'));
   assert.equal(c.round5Host.route, 'settings');
   f.part('v2-nav-library').onSelect();
   assert.equal(c.round5Host.active,true);assert.equal(c.round5Host.route,'library');assert.equal(c.vertical.route,'library');
@@ -1597,6 +1598,25 @@ test('actual Settings preserves identity/navigation and opens the host-owned nat
   assert.equal(library[1].signedIn,true);assert.equal(library[1].handle,'ActualAthlete#1234');assert.equal(library[1].libraryState.filter,'recent');
   assert.ok(f.part('library-body'));f.part('library-home').onSelect();assert.equal(c.round5Host.route,'home');
   assert.equal(f.calls.some(v => v[0] === 'privacy-api' || v[0] === 'capture-opt-out' || v[0] === 'body-calibration'), false);
+});
+
+test('Guest Settings opens build identity and third-party notices and returns to Settings', () => {
+  const f = fixture(), c = f.context;
+  Object.assign(c, { URL, window: { location: { href: 'https://example.test/integration.html' } },
+    thirdPartyLicensesText: 'Example license', thirdPartyLicensesUrl: './notices.txt' });
+  c.probe.showRound5('settings');
+  const more = f.part('settings-data'); more.onSelect(more, {});
+  assert.equal(c.round5Host.route, 'settings-more');
+  const info = f.part('data-info');
+  assert.ok(info); info.onSelect(info, {});
+  assert.equal(c.round5Host.route, 'info');
+  const notice = f.calls.findLast(v => v[0] === 'info-v2-render')[1].notices[0];
+  assert.equal(notice.body, `Build: ${buildIdentityText(c.settingsIdentity)}\n\nExample license\n\nFull notices file: https://example.test/notices.txt`);
+  const back = f.part('info-back'); back.onSelect(back, {});
+  assert.equal(c.round5Host.route, 'settings-more');
+  const parent = f.part('v2-utility-back'); parent.onSelect(parent, {});
+  assert.equal(c.round5Host.route, 'settings');
+  assert.ok(f.part('settings-data'));
 });
 
 test('actual Settings destination opens shared Privacy from actual two-row native place, never Friends privacy', async () => {

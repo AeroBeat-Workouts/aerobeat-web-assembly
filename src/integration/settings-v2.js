@@ -92,6 +92,7 @@ export const renderSettingsV2 = (kit, view, actions) => publicUtility(kit, view,
   v => ({ disabled: Boolean(v.loading || v.saving), message: message(v) }),
   request => ({
     theme: actions.theme && ((part, input) => request(actions.theme, part, input)),
+    data: actions.data && ((part, input) => request(actions.data, part, input)),
     'camera-menu-controls': actions['camera-menu-controls'] && ((part, input) => request(actions['camera-menu-controls'], part, input)),
     privacy: view.signedIn && actions.privacy && ((part, input) => request(actions.privacy, part, input)),
   }),
@@ -169,6 +170,11 @@ export function renderOptionsV2(kit, view, actions) {
       if (intent && !intent.disabled) return request(intent.action, ...intent.args, p, input);
     } }), parts => { for (const p of parts) if (p.settingId) p.name = 'opt-' + p.settingId; });
 }
+
+export const renderMoreV2 = (kit, view, actions) => publicUtility(kit, view, actions, 'settings', screens.createDataScreen,
+  () => ({ view: 'more', title: 'More', legalTitle: 'Legal', personalTitle: '', personal: [], note: null,
+    legal: [{ id: 'data-info', kind: 'legal', label: 'Info / About', available: true }] }),
+  request => ({ openLegal: (id, part, input) => { if (id === 'data-info') request(actions.info, part, input); } }));
 
 export const renderInfoAboutV2 = (kit, view, actions) => publicUtility(kit, view, actions, 'settings', screens.createInfoScreen,
   v => ({ title: v.title, notices: v.notices }),
