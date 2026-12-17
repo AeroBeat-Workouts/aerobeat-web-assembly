@@ -6,7 +6,13 @@ Repository: this worktree, branch `menu-integration`. Umbrella Bead: `aerobeat-w
 
 ## Current decision and next check
 
-December 17, 12:55 AM ET — Guest IWER Quest 3 preflight reached measured calibration but the enabled Continue target `enter-vr#19` did not hover within nine seconds. The right ray points through its center; equipment tip and menu hit were both null. No Play pressed. Next: isolate controller selection versus control projection in `src/menu/{xr,runtime}.js` before spending the paired gameplay run. See `ab-vr-diagnosis.md` beside the local captures. This is an active investigation, not an external blocker.
+December 17, 1:03 AM ET — Search and Settings first. Guest Creator → AeroBeat returned playlists. Creator → Swifter fetched nine pages (0–8, HTTP 200) without scrolling and left four cards. The local browser check failed: `7372c2e8` bounds each empty batch, not repeated SDK requests after new matches. UI92 asked to bound automatic requests at unchanged scroll position and retain manual continuation. Retest with their SDK. Captures `sparse-creator.png`, `sparse-swifter.png` in the directory below.
+
+Guest XR preflight recovered: select the right controller with a trigger press away from the panel, then aim at Continue. Measured Setup reached Home twice. `v2-hero` opened Flow Preview on `integration-BDm-oZnk.js` (see `ab-hero.log`). **Hold .44.5 before Play**: Guest defaults to Auto, manual difficulty is paid. Coordinator confirmed Auto hold for all modes; Derrick to decide if this comparison is exempt. Recorded in .44.5. Next owned work: verify Settings routes and matched Demo captures. No installed credit.
+
+### Earlier checks — superseded instructions, not a run queue
+
+December 17, 12:55 AM ET — The Guest IWER Quest 3 Continue hover timeout was resolved above. See `ab-vr-diagnosis.md`. The gameplay comparison remains on hold.
 
 December 17, 12:50 AM ET — Active. Lead467 pushed `7372c2e8` to `review/467-settings44`: sparse Search now stops after three empty pages instead of scanning 29. Focused Search tests passed 30/30. UI92 has the manual continuation request. Paired local builds with UI `dcc8591` are ready (`integration-BDm-oZnk.js` normal and `integration-D1cLO_wb.js` forced off). Guest preflight confirmed all four video tracks on `daily-2026-12-16`; the new daily has none. Next: use the native VR setup and measure matching Guest gameplay windows, not a synthetic release fixture. Chromium exposes SwiftShader without a GPU timer. Report XR intervals and main-thread work separately; physical GPU cost remains unknown. No gameplay measured or Latest promotion yet.
 
