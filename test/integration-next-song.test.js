@@ -290,7 +290,7 @@ import * as activity from '../src/activity-calories.js';
 
 // Join the ACTUAL producer and hosted-start methods to the ACTUAL update callback.
 // Do not fabricate fields on run: doing so hid the nonexistent advance flag regression.
-function producedHostRun({ xr = false, hostedAdvance = true, active = true, purpose = 'play', single = false, unavailable = [],
+function producedHostRun({ auth = { athlete: null }, posted, xr = false, hostedAdvance = true, active = true, purpose = 'play', single = false, unavailable = [],
   choices = { mode: 'flow', lane: 'off', knees: true }, calibrationGate = Promise.resolve(), downloaded = false, extraMap = false } = {}) {
   const app = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
   // Execute the actual producer, preparation, native-entry ordering, recovery and
@@ -318,10 +318,12 @@ function producedHostRun({ xr = false, hostedAdvance = true, active = true, purp
     endHostedPlay: async reason => { endCalls.push(reason); await cleanup.promise; },
     addEventListener: (name, callback) => { listeners[name] = callback; } };
   const identity = app.slice(app.indexOf('function dataAccountId()'), app.indexOf('function updateAccountDataView('));
-  const api = vm.runInNewContext(`let starting = false; ${identity}; ${closeCalibration}; ${source}; ${recovery}; ${sync}; ${ending}; ${back}; ${endHandler};
+  const week = app.slice(app.indexOf('async function refreshHomeWeek('), app.indexOf('function primaryView('));
+  const vertical = { difficulty: 'auto' };
+  const api = vm.runInNewContext(`let starting = false; ${week}; ${identity}; ${closeCalibration}; ${source}; ${recovery}; ${sync}; ${ending}; ${back}; ${endHandler};
     ({startRun, playDownloaded, playSong, retrySongPreparation, skipPreparingSong, stopHostedForNavigation, exitActiveWorkout, endWorkout, backToMenu, refreshSongPreparation, flatGameView, syncBetween, syncFlatGameplay});`, {
     setTimeout, clearTimeout, createRunRecipe, selectedApiRecipe, applyRunAuthoredSelection, createSongPreparation, preparationFailureDetails, DOMException,
-    ...activity, auth: { athlete: null }, vertical: { difficulty: 'auto' }, isThemePickerTier: () => false, readPlaylistThemeToggle: () => true, pickerStorage: () => null,
+    ...activity, auth, vertical, crypto: globalThis.crypto, videoEnabled: () => false, refreshRound5: () => updates.push(vertical.homeWeek), isThemePickerTier: () => false, readPlaylistThemeToggle: () => true, pickerStorage: () => null,
     calibrationUi: { busy: false, complete: true }, calibrationProfile: { inputMode: () => xr ? 'vr' : 'webcam' },
     state, game, Date, content: { playlistOfTheDay: playlist, sources: { playlistOfTheDay: 'api-daily' } }, menu,
     previewChoices: () => choices, gameplayMode: () => 'flow', getGameSetupSnapshot: () => ({ kneeStrikesEnabled: choices.knees }), setGameSetupSnapshot: setup => setups.push(setup),
@@ -331,12 +333,12 @@ function producedHostRun({ xr = false, hostedAdvance = true, active = true, purp
     showFlatGameplay: (phase, view) => { flatUi.phase = phase; flatUi.view = view; views.push({ phase, view }); },
     refreshLibraryPlace() {}, showRound5() {}, showResults() {}, dispatchEvent() {}, CustomEvent: class {}, backButton: { click() {} },
     round5Host: { update: view => updates.push(view) },
-    apiContent: { isApiSong: () => true, clearPreviewAudio() {}, playlistStarted() {}, playlistFinished: (...args) => finishes.push(args), songEnded: event => ended.push(event) },
+    apiContent: { isApiSong: () => true, clearPreviewAudio() {}, playlistStarted() {}, playlistFinished: (...args) => { finishes.push(args); return posted; }, songEnded: event => ended.push(event) },
     nextSong: { clear() { clears++; }, take: async (...args) => { takes.push(args); if (unavailable.includes(args[1].id)) throw new Error('No selected package'); return { collectionId: 'current', packageId: 'current' }; }, start: (...args) => calls.push(args) }
   });
   const data = { collectionId: 'library', packageId: 'downloaded', title: 'Downloaded' };
   const started = downloaded ? api.playDownloaded(data, xr, purpose) : single ? api.startRun(purpose, playlist, maps[0], xr) : api.startRun(purpose, playlist, maps[0], xr, maps);
-  return { ...api, state, snapshot, calls, maps, playlist, started, startingHost, entered, hosting, hostCalls, takes, authored, setups, views, mounts, choices, flatUi, listeners, ended, finishes, menu, cleanup, endCalls, updates, notes, clears: () => clears };
+  return { ...api, vertical, state, snapshot, calls, maps, playlist, started, startingHost, entered, hosting, hostCalls, takes, authored, setups, views, mounts, choices, flatUi, listeners, ended, finishes, menu, cleanup, endCalls, updates, notes, clears: () => clears };
 }
 
 test('late playable selection reserves the remaining deadline for native startup, not optional lookahead', async t => {
@@ -375,6 +377,34 @@ test('actual playlist and downloaded producers freeze choices before calibration
     assert.equal(f.hostCalls[0].host.parent, f.menu.rig);
     f.startingHost.resolve(); await f.started;
     assert.equal(f.mounts[0], run);
+  }
+});
+
+test('a finished workout refreshes Home only after acceptance and only for its athlete', async () => {
+  for (const switched of [false, true]) {
+    const posted = deferred(), response = deferred(), paths = [];
+    const auth = { athlete: { athleteId: 'a' }, api: { request(path) { paths.push(path); return response.promise; } } };
+    const f = producedHostRun({ auth, posted: posted.promise });
+    f.startingHost.resolve(); await f.started;
+    const id = f.state.run.completionId;
+    assert.match(id, /^[a-f0-9-]{36}$/);
+    for (const map of f.maps) {
+      assert.equal(f.state.run.map, map);
+      f.listeners['aerobeat-hosted-play-end']({ detail: { reason: 'completed', summary: { hits: 7, score: 42, timelinePositionMs: 90000 } } });
+      await tick();
+    }
+    assert.equal(f.finishes.length, 1);
+    assert.equal(f.finishes[0][1].partial, false);
+    assert.equal(f.finishes[0][1].completionId, id);
+    assert.equal(paths.length, 0);
+    f.vertical.route = 'home';
+    posted.resolve(201); await tick();
+    assert.deepEqual(paths, [`/v1/me?tz=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`]);
+    if (switched) auth.athlete = null;
+    const progress = { completedDays: 1, days: [true,false,false,false,false,false,false] };
+    response.resolve({ body: { athleteId: 'a', progress } }); await tick();
+    assert.equal(f.vertical.homeWeek?.progress, switched ? undefined : progress);
+    assert.equal(f.updates.at(-1)?.progress, switched ? undefined : progress);
   }
 });
 

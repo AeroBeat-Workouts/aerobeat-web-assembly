@@ -1175,9 +1175,24 @@ async function cancelCalibrationSetup() {
   calibrationUi.autoReturn = false; calibrationUi.recalibrating = false; calibrationUi.complete = false; calibrationUi.requestKey = null;
   showRound5("setup"); // Back leaves measurement; a cleared mode is never silently restored.
 }
+// Read only the current week. A full auth refresh would also restart account setup.
+async function refreshHomeWeek() {
+  const athlete = auth.athlete;
+  if (!athlete || athlete.ageRequired) return;
+  const request = vertical.weekRequest = {};
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (!tz) return;
+    const { body } = await auth.api.request(`/v1/me?tz=${encodeURIComponent(tz)}`);
+    if (request !== vertical.weekRequest || auth.athlete !== athlete || body?.athleteId !== athlete.athleteId || !body.progress) return;
+    vertical.homeWeek = { athlete, progress: body.progress };
+    if (vertical.route === "home") refreshRound5();
+  } catch { /* Keep the last known week if offline. */ }
+}
+
 function primaryView() {
   const shared = { paid: paidWorkoutAccess(), signedIn: Boolean(auth.athlete), loading: vertical.busy, error: vertical.error };
-  if (vertical.route === "home") return { ...shared, progress: auth.athlete?.progress ?? null, handle: auth.athlete?.friends?.handle, tierLabel: tierLabel(state.athleteTier),
+  if (vertical.route === "home") return { ...shared, progress: vertical.homeWeek && vertical.homeWeek.athlete === auth.athlete ? vertical.homeWeek.progress : auth.athlete?.progress ?? null, handle: auth.athlete?.friends?.handle, tierLabel: tierLabel(state.athleteTier),
     loading: content.playlistOfTheDay.source === "loading" && !contentError, error: vertical.error || contentError,
     daily: ["loading", "empty"].includes(content.playlistOfTheDay.source) ? null : playlistView(content.playlistOfTheDay),
     cards: priorDailies(content).map(playlistView),
@@ -1574,6 +1589,7 @@ function showRound5(route, supplied = null, actions = null) {
         home: () => { if (current()) showRound5("home"); },
       });
     } else if (route === "home") {
+      void refreshHomeWeek();
       screen = renderHomeV2(kit, view, {
         selectPlaylist, home: () => showRound5("home"), library: () => legacyPlace("library"), search: () => showRound5("search"),
         ...destinations, friends: () => showRound5("friends"), account: () => { void showAccountPlace(); }, settings: () => showRound5("settings"),
