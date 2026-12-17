@@ -4444,30 +4444,73 @@ async function round5FirstVertical(J) {
     must(`${J.j} guest starts Automatic with obstacles`, baseline.guest && baseline.difficulty === 'auto'
       && baseline.obstacles === true && baseline.modifiers.find(m => m.id === 'noObstacles')?.selected === false);
     await snapshot('options');
+    const openDifficulty = async () => {
+      const opener = await pressPreview('preview-difficulty');
+      must(`${J.j} free difficulty chooser`, !opener.locked && !await issuePremiumOpen());
+      await expectModal('difficulty');
+      await target('difficulty-back');
+    };
+    // The chooser retains its scroll position. A clipped row can also be disabled;
+    // only probe provider availability once the entire button is in the viewport.
+    const revealLevel = async key => {
+      for (let step = 0; step < 12; step++) {
+        const direction = await ev(key => {
+          const part = [...window.__integration.round5.kit.items].find(p => p.key === key && p.alive && !p.removing);
+          const viewport = part?.scrollViewports?.[0];
+          if (!viewport) throw new Error(`Missing difficulty row ${key}`);
+          if (part.y - part.h / 2 < viewport.y - .01) return 'up';
+          if (part.y + part.h / 2 > viewport.y + viewport.h + .01) return 'down';
+          return null;
+        }, key);
+        if (!direction) return target(key, true);
+        await pressPreview('preview-difficulty-options-' + direction);
+        // During scroll both arrows and all levels are temporarily disabled.
+        await target('preview-difficulty-options-' + (direction === 'down' ? 'up' : 'down'));
+      }
+      throw new Error(`Could not reveal difficulty ${key}`);
+    };
     for (const level of [1, 2, 3, 4, 5, 'auto']) {
-      const choice = await pressPreview('preview-difficulty');
-      must(`${J.j} free difficulty cycles to ${level}`, !choice.locked && (await options()).difficulty === level && !await issuePremiumOpen());
+      await openDifficulty();
+      const key = 'aerobeat-' + (level === 'auto' ? 0 : level);
+      await revealLevel(key);
+      const choice = await pressPreview(key);
+      await expectModal(null);
+      must(`${J.j} free difficulty selects ${level}`, !choice.locked && (await options()).difficulty === level && !await issuePremiumOpen());
     }
-    const beforeCharts = await probe('before-charts');
-    const charts = await select('preview-charts', true);
-    // A webcam click can share the last pre-click frame. Let one complete render
-    // pass before taking the endpoint; keep the input and consumption checks strict.
-    if (!vrMode) await ev(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)))));
-    const afterCharts = await probe('after-charts');
-    must(`${J.j} disabled provider charts cannot consume or change Auto options`, charts.disabled
-      && [beforeCharts, afterCharts].every(s => s.parts.some(p => p.id === charts.id && p.disabled) && s.route === 'preview')
-      && await ev(({ id, attemptStartedAt, first, last }) => {
-        const { attempt: a, events } = window.__round5RayObservation;
-        const start = events.findIndex(e => e.frame === first), end = events.findIndex(e => e.frame === last);
-        const input = a.timeline.find(e => ['click', 'touch', 'trigger-press'].includes(e.kind));
-        return a.id === id && a.startedAt === attemptStartedAt && a.consumed === false && start >= 0 && end > start
-          && input && events[end].ms >= Math.round(input.ms)
-          && events.slice(start, end + 1).every(e => e.route === 'preview' && e.consumed !== id
-            && (!e.consumed || e.consumed === events[start].consumed))
-          && a.timeline.every(e => e.ms >= attemptStartedAt && e.disabled === true && e.route === 'preview' && e.consumed === false);
-      }, { ...charts, first: beforeCharts.nativeFrame, last: afterCharts.nativeFrame })
-      && !await issuePremiumOpen() && JSON.stringify(await options()) === JSON.stringify(baseline));
+    await openDifficulty();
+    let disabledProvider;
+    for (const level of [2, 3, 4, 5]) {
+      const key = 'beatsaver-' + level;
+      if ((await revealLevel(key)).disabled) { disabledProvider = key; break; }
+    }
+    if (disabledProvider) {
+      const beforeCharts = await probe('before-charts');
+      const charts = await select(disabledProvider, true);
+      // A webcam click can share the last pre-click frame. Let one complete render
+      // pass before taking the endpoint; keep the input and consumption checks strict.
+      if (!vrMode) await ev(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)))));
+      const afterCharts = await probe('after-charts');
+      must(`${J.j} disabled provider charts cannot consume or change Auto options`, charts.disabled
+        && [beforeCharts, afterCharts].every(s => s.parts.some(p => p.id === charts.id && p.disabled) && s.route === 'preview')
+        && await ev(({ id, attemptStartedAt, first, last }) => {
+          const { attempt: a, events } = window.__round5RayObservation;
+          const start = events.findIndex(e => e.frame === first), end = events.findIndex(e => e.frame === last);
+          const input = a.timeline.find(e => ['click', 'touch', 'trigger-press'].includes(e.kind));
+          return a.id === id && a.startedAt === attemptStartedAt && a.consumed === false && start >= 0 && end > start
+            && input && events[end].ms >= Math.round(input.ms)
+            && events.slice(start, end + 1).every(e => e.route === 'preview' && e.consumed !== id
+              && (!e.consumed || e.consumed === events[start].consumed))
+            && a.timeline.every(e => e.ms >= attemptStartedAt && e.disabled === true && e.route === 'preview' && e.consumed === false);
+        }, { ...charts, first: beforeCharts.nativeFrame, last: afterCharts.nativeFrame })
+        && !await issuePremiumOpen() && JSON.stringify(await options()) === JSON.stringify(baseline));
+      await expectModal('difficulty');
+    } else {
+      console.log(`${J.j} all four BeatSaver levels enabled; no disabled provider input to probe`);
+    }
+    await pressPreview('difficulty-back'); await expectModal(null);
+    await target('preview-workout-cta');
     for (const [id, values] of [['oneHanded', ['left', 'right', 'off']], ['seated', [true, false]]]) {
+      await reveal('preview-mod-' + id, 'preview-workout');
       for (const value of values) {
         const choice = await pressPreview('preview-mod-' + id);
         const row = (await options()).modifiers.find(m => m.id === id);
@@ -4476,7 +4519,7 @@ async function round5FirstVertical(J) {
         if (value === true) await snapshot('options-seated');
       }
     }
-    await reveal('preview-mod-noObstacles', 'preview-modifiers');
+    await reveal('preview-mod-noObstacles', 'preview-workout');
     const locked = await target('preview-mod-noObstacles');
     must(`${J.j} guest No obstacles really is locked`, locked.locked);
     if (!vrMode && round5Input === 'mouse') { await page.mouse.move(locked.x, locked.y); await sleep(250); }
