@@ -6,7 +6,9 @@ Repository: this worktree, branch `menu-integration`. Umbrella Bead: `aerobeat-w
 
 ## Current decision and next check
 
-December 17, 7:45 AM ET — Lead467 pushed `da70e21e` to `menu-integration` for `xem9i` #1813 and `otrav` #1817. Next: verify the published game shows the links above phone navigation without covering More, opens the emulator menu, and still supports preference changes and Back. Then independent review, `7i64e` #1811 and `ljsbf` #1819. No release changes.
+December 17, 7:51 AM ET — Lead467 pushed `9acd74d9` after `da70e21e` to `menu-integration` for `xem9i` #1813 and `otrav` #1817. Next: check the published banner against expanded More, then clear UI92's #286 integration window and review the final captures. Later: `7i64e` #1811, `ljsbf` #1819 and portrait Mouse startup `v8p5c` #1820. No release changes.
+
+Fresh QA `49355e1f-84f7-4dbd-81a4-daa2c63a6e93` verified running then finished. Compared both published hosts for phone navigation, emulator access, controls and desktop. On `da70e21e` all five options fit, both selections changed, Back worked, and the emulator menu opened and closed. The banner cleared navigation but covered the bottom 9 pixels of More → Settings. `9acd74d9` reduces vertical padding to fit the gap. A Guest hover tip also crossed the Controls heading and Home tabs with the pointer at (1,1); check with the pointer off Guest. Evidence: `phone-game1.log` and `phone-game-1797511622492` in the evidence directory below.
 
 Local host tests passed 116/116. Guest Mouse setup at desktop size followed by 390×844 showed five full-size options. Point & Swipe and Two-Hand Hold changed the saved value. Back returned to Settings. Published Demo `a1217a44` showed both selection changes. Evidence: `/media/derrick/gambit-sdxc/aerobeat-467/rc0112/phone-local4.log` and `phone-demo1.log`. Local build lacks the Latest banner and its older UI supplier placed a hover tip over part of the heading. Check the actual Latest supplier before judging that issue. Portrait-only startup clipped Mouse; this run does not verify startup at phone size.
 
