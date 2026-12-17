@@ -67,7 +67,7 @@ test('atomic playlist choice publishes once; invalid and all BeatSaver callbacks
   assert.equal(h.updates.length, 1);
 });
 
-test('song choice preserves skip and playlist choice, stays athlete/playlist-local, and resets', () => {
+test('song choice stays athlete/playlist-local; unused host reset helper remains harmless', () => {
   const h = setup();
   h.actions.setSongSkipped('0', true);
   h.actions.setSongChoice('0', 5, 'aerobeat', {}, 'xr');
@@ -89,8 +89,14 @@ test('song choice preserves skip and playlist choice, stays athlete/playlist-loc
   h.open('fixture');
   assert.equal(h.model().playlist.songs[0].settings.difficulty, 5);
   assert.equal(h.state.songOverrides.athlete.other['0'].difficulty, 2);
+  h.actions.setChoice(2, 'aerobeat');
+  assert.equal(h.model().settings.difficulty, 2);
+  assert.equal(h.model().playlist.songs[0].settings.difficulty, 5);
+  assert.equal(h.model().playlist.songs[0].overridden, true);
+  assert.equal(h.model().playlist.songs[1].settings.difficulty, 2);
+  // Retained host API coverage only: the SDK no longer exposes a Reset control.
   h.actions.usePlaylistSettings('0');
   assert.equal(h.state.songOverrides.athlete.fixture['0'], undefined);
   assert.equal(h.model().playlist.songs[0].overridden, false);
-  assert.equal(h.model().playlist.songs[0].settings.difficulty, 'auto');
+  assert.equal(h.model().playlist.songs[0].settings.difficulty, 2);
 });
