@@ -1,7 +1,7 @@
 // @ts-check
 
 /** @typedef {import('@aerobeat/web-vendor-beatsaver').AeroBeatSaverVendorService} Vendor */
-/** @typedef {Awaited<ReturnType<Vendor['getMapById']>>} MapRecord */
+/** @typedef {Awaited<ReturnType<Vendor['getMapById']>> & {readonly aerobeatReady?:boolean}} MapRecord */
 /** @typedef {Readonly<{query:string, tags:readonly string[], order:string, page:number, pages:number, total:number|null, results:readonly MapRecord[], selected:MapRecord|null, versionHash:string|null, loading:boolean, error:string, canNext:boolean, canPrevious:boolean}>} SearchSnapshot */
 /** @typedef {{provider:'beatsaver', mapId:string, versionHash:string, map:MapRecord, version:MapRecord['versions'][number]}} Selection */
 
@@ -11,9 +11,32 @@ const ORDERS = new Set(['Relevance', 'Latest', 'Rating', 'Curated', 'Random', 'D
  * Inject Root's normal graph.vendor. This controller only reads provider metadata;
  * explicit select() is the sole handoff to the host. Pages are zero-based.
  * No requests or initial notification occur until an action is taken.
- * @param {{vendor:Vendor, onSelect?:(selection:Selection)=>unknown, onChange?:(snapshot:SearchSnapshot)=>void}} options
+ * @param {{vendor:Vendor, request?:ReturnType<typeof import('@aerobeat/web-api').createAeroWebApi>['request'], onSelect?:(selection:Selection)=>unknown, onChange?:(snapshot:SearchSnapshot)=>void}} options
  */
-export function createSearchController({ vendor, onSelect, onChange }) {
+export function createSearchController({ vendor, request, onSelect, onChange }) {
+  /** Only annotate the version that Game actually plays. @param {readonly MapRecord[]} records */
+  async function withReadiness(records) {
+    if (!request || !records.length) return records;
+    const maps = records.map(m => ({ mapId: m.mapId.toLowerCase(), sourceVersionHash: m.versions[0]?.hash?.toLowerCase() }))
+      .filter(m => /^[a-f0-9]+$/.test(m.mapId) && /^[a-f0-9]{40}$/.test(m.sourceVersionHash ?? ''));
+    const ready = new Map();
+    for (let i = 0; i < maps.length; i += 50) {
+      const batch = maps.slice(i, i + 50);
+      try {
+        const { status, body } = await request('/v1/charts/readiness', { method: 'POST', auth: false, body: { maps: batch } });
+        if (status !== 200 || !Array.isArray(body?.maps)) continue;
+        batch.forEach(({ mapId, sourceVersionHash }, index) => {
+          const row = body.maps[index];
+          if (row?.mapId === mapId && row.sourceVersionHash === sourceVersionHash && typeof row.ready === 'boolean')
+            ready.set(`${mapId}:${sourceVersionHash}`, row.ready);
+        });
+      } catch { /* Readiness is unknown; keep provider search usable. */ }
+    }
+    return Object.freeze(records.map(m => {
+      const available = ready.get(`${m.mapId.toLowerCase()}:${m.versions[0]?.hash?.toLowerCase()}`);
+      return available === undefined ? m : Object.freeze({ ...m, aerobeatReady: available });
+    }));
+  }
   /** @type {SearchSnapshot} */
   let state = Object.freeze({ query: '', tags: Object.freeze([]), order: 'Relevance', page: 0, pages: 0,
     total: null, results: Object.freeze([]), selected: null, versionHash: null,
@@ -56,8 +79,10 @@ export function createSearchController({ vendor, onSelect, onChange }) {
     try {
       const collection = await vendor.searchMaps({ text: query, order, page, tags }, { signal: abort.signal });
       if (disposed || generation !== searchGeneration) return;
+      const results = await withReadiness(collection.maps);
+      if (disposed || generation !== searchGeneration) return;
       searchAbort = null;
-      publish({ results: collection.maps, pages: collection.pages, total: collection.total });
+      publish({ results, pages: collection.pages, total: collection.total });
     } catch (error) {
       if (disposed || generation !== searchGeneration) return;
       searchAbort = null;
@@ -93,7 +118,9 @@ export function createSearchController({ vendor, onSelect, onChange }) {
         const next = await vendor.searchMaps({ text: query, order, page: page + 1, tags }, { signal: abort.signal });
         if (disposed || generation !== searchGeneration) return;
         const merged = new Map(results.map(m => [m.mapId, m]));
-        for (const map of next.maps) if (!merged.has(map.mapId)) merged.set(map.mapId, map);
+        const incoming = await withReadiness(next.maps.filter(m => !merged.has(m.mapId)));
+        if (disposed || generation !== searchGeneration) return;
+        for (const map of incoming) if (!merged.has(map.mapId)) merged.set(map.mapId, map);
         searchAbort = null;
         publish({ page: page + 1, pages: next.pages, total: next.total, results: Object.freeze([...merged.values()]) });
       } catch (error) {
