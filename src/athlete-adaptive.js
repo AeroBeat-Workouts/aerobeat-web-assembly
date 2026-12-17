@@ -154,10 +154,11 @@ export function blendedAthleteScore(state) {
  * Plan one Play song: the rating key, the controller and the starting chart.
  * @param {{
  *   store: AthleteRatingStore, nowMs: number, mode: "flow" | "boxing", input: "xr" | "camera", difficulty?: AthleteDifficulty,
+ *   carry?: { ratingKey: string, from: string, next: string } | null,
  *   collection: {collectionId: string, difficulties: readonly {difficultyId: string, packageId: string, packageKey: string}[]} | null
  * }} options
  */
-export function planAdaptiveSong({ store, nowMs, mode, input, collection, difficulty = { mode: "automatic" } }) {
+export function planAdaptiveSong({ store, nowMs, mode, input, collection, carry = null, difficulty = { mode: "automatic" } }) {
   const ratingKey = athleteRatingKeyFor(mode, input);
   const known = (collection?.difficulties ?? []).filter((entry) => Object.hasOwn(difficultyLevels, entry.difficultyId));
   if (difficulty.mode === "fixed") {
@@ -170,8 +171,16 @@ export function planAdaptiveSong({ store, nowMs, mode, input, collection, diffic
   const begun = beginAthleteSong(store.load(), nowMs);
   store.save(begun.state);
   const before = begun.state.ratings[ratingKey] ?? newRating();
-  const controller = createDifficultyController({ rating: before, sessionMinutesAtStart: begun.sessionMinutesAtStart, firstSongOfSession: begun.firstSongOfSession });
-  const start = /** @type {NonNullable<ReturnType<typeof nearestDifficulty>>} */ (nearestDifficulty(known, controller.getLevel()));
+  const options = { rating: before, sessionMinutesAtStart: begun.sessionMinutesAtStart, firstSongOfSession: begun.firstSongOfSession };
+  let controller = createDifficultyController(options);
+  let start = /** @type {NonNullable<ReturnType<typeof nearestDifficulty>>} */ (nearestDifficulty(known, controller.getLevel()));
+  if (!begun.firstSongOfSession && carry?.ratingKey === ratingKey && carry.from === start.difficultyId) {
+    const next = known.find(entry => entry.difficultyId === carry.next);
+    if (next && difficultyLevels[next.difficultyId] === difficultyLevels[start.difficultyId] + 1) {
+      start = next;
+      controller = createDifficultyController({ ...options, carriedLevel: difficultyLevels[next.difficultyId] });
+    }
+  }
   return Object.freeze({ disabled: false, difficulty, ratingKey, mode, input, collection: Object.freeze({ collectionId: collection.collectionId, difficulties: Object.freeze(known) }), controller, ratingBefore: before, scoreBefore: blendedAthleteScore(begun.state), sessionMinutesAtStart: begun.sessionMinutesAtStart, firstSongOfSession: begun.firstSongOfSession, start });
 }
 

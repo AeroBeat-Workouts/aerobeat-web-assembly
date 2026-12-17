@@ -4418,12 +4418,8 @@ export class AeroGame extends HTMLElement {
     this.authoredAutoCarry = null;
     const authored = this.authoredTransitionSelection;
     const packageBound = (authored?.mode === 'mixed' || authored?.mode === 'boxing') && authored.packageId === content.packageId && difficulty.mode === 'automatic';
-    let plan = planAdaptiveSong({ store: this.athleteRatingStore, nowMs: Date.now(), mode, input, collection, difficulty });
-    if (packageBound && !plan.disabled && !plan.firstSongOfSession && carry?.store === this.athleteRatingStore && carry.ratingKey === plan.ratingKey && carry.mode === authored.mode) {
-      // Apply one deferred step only when the exact next chart is available.
-      const next = plan.collection.difficulties.find(entry => entry.difficultyId === carry.next);
-      if (next && plan.start.difficultyId === carry.from) plan = Object.freeze({ ...plan, start: next });
-    }
+    let plan = planAdaptiveSong({ store: this.athleteRatingStore, nowMs: Date.now(), mode, input, collection, difficulty,
+      carry: packageBound && carry?.store === this.athleteRatingStore && carry.mode === authored.mode ? carry : null });
     if (plan.disabled) { this.adaptiveNote = `adaptive difficulty off: ${plan.reason}`; return null; }
     const startedAtMs = performance.now();
     if (plan.start.packageId !== content.packageId || this.adaptiveContentDirty) {

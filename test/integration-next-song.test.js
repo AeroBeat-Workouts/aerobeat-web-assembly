@@ -930,6 +930,7 @@ test('fresh Mixed Auto earns Normal by song two without crediting an unplayed ch
   for (let song = 0; song < 4; song++) {
     const plan = await f.game.prepareAdaptiveSong(f.owner, 'xr', effectiveAthleteDifficulty('auto'));
     starts.push(plan.start.difficultyId);
+    if (song === 1) assert.equal(plan.controller.getLevel(), 3, 'earned Normal carry starts the controller at Normal, not Easy');
     assert.equal(f.graph.content.getSnapshot().packageId, plan.start.packageId);
     const judgements = Array.from({ length: 180 }, (_, i) => ({ beatCenterTimestampMs: i * 1000, tier: 'great' }));
     const run = createAdaptiveSongRun(plan, { content: f.graph.content, siblings: new Map(), timing: { bpm: 120, offsetMs: 0 },
