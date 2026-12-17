@@ -180,6 +180,27 @@ test('adapters consume actual public screens, not a parallel renderer or private
   assert.doesNotMatch(source, /function\s+(?:progressBar|screen)\s*\(/, 'no old body implementation');
 });
 
+for (const xr of [false, true]) test(`${xr ? 'XR' : 'flat'} Resume replaces Pause with one non-interactive filling circle`, () => {
+  const f = fixture(renderPausedV2, { xr }), old = f.find('pause-resume');
+  try {
+    const update = (label, progress) => f.screen.update({ ...base(), xr, busy: true, resumeCountdown: { label, progress } });
+    update(null, 0);
+    const circle = f.find('resume-countdown');
+    assert.deepEqual([...f.items], [circle]); assert.equal(circle.target, undefined);
+    assert.deepEqual(f.draw().painted, []);
+    old.onSelect(old, 'stale'); assert.deepEqual(f.calls, []);
+    for (const [label, progress] of [['3', .15], ['2', .5], ['1', .95]]) {
+      update(label, progress);
+      assert.equal(f.find('resume-countdown'), circle);
+      const { painted, arcs } = f.draw();
+      assert.deepEqual(painted, [label]);
+      assert.ok(arcs.some(([, , , start, end]) => Math.abs(end - start - 2 * Math.PI * progress) < 1e-6));
+    }
+    f.screen.update({ ...base(), xr });
+    assert.ok(f.find('pause-resume')); assert.equal(f.find('resume-countdown'), undefined);
+  } finally { f.cleanup(); }
+});
+
 test('Pause uses public split header/song/audio parts and real host copy/artwork', () => {
   for (const xr of [false, true]) {
     const f = fixture(renderPausedV2, { xr });
@@ -218,11 +239,11 @@ test('Pause requires strict host capabilities, clear busy/unavailable and actual
   }
 });
 
-test('Music/SFX public arrows request host step2 clamped0..10 without local value mutation', () => {
+test('Music/SFX public arrows request one host step within 0..10 without local value mutation', () => {
   const f = fixture(renderPausedV2, { volume: { music: 1, sfx: 9 } });
   try {
-    f.press(audio[0]); f.press(audio[3]); f.press(audio[1]);
-    assert.deepEqual(f.calls, [['volume', 'music', 0], ['volume', 'sfx', 10], ['volume', 'music', 3]]);
+    f.press(audio[0]); f.press(audio[3]); f.press(audio[1]); f.press(audio[2]);
+    assert.deepEqual(f.calls, [['volume', 'music', 0], ['volume', 'sfx', 10], ['volume', 'music', 2], ['volume', 'sfx', 8]]);
     assert.ok(f.draw('pause-audio-0-value').painted.includes('1')); assert.ok(f.draw('pause-audio-1-value').painted.includes('9'));
     f.calls.length = 0; f.screen.update({ ...f.view, volume: { music: 0, sfx: 10 } }); guarded(f, [audio[0], audio[3]]);
     f.screen.update({ ...f.view, volume: { music: undefined, sfx: NaN } }); guarded(f, audio);
@@ -278,6 +299,38 @@ test('Between explains XR tracking and gives T-pose and grip instructions only w
     assert.match(tracking, /controllers/i); assert.doesNotMatch(tracking, /T-pose|body-readiness/);
     f.screen.update({ ...f.view, needsPose: true });
     assert.match(f.draw('between-progress').painted.join(' '), /T-pose.*grips/i);
+  } finally { f.cleanup(); }
+});
+
+test('Between eases toward observed preparation milestones, stops on stalls and resets for retry', async () => {
+  const { createSongPreparation } = await import('../src/integration/song-preparation.js');
+  const f = fixture(renderBetweenV2, { preparing: true, loadingProgress: 0 });
+  const bar = () => {
+    const [track, fill] = f.draw('between-progress').fills;
+    return fill ? fill.shape[2] / track.shape[2] : 0;
+  };
+  const op = createSongPreparation({ onProgress: p => f.screen.update({ ...f.view, loadingPhase: p.phase, loadingProgress: op.loadingProgress }) });
+  try {
+    await op.run(({ onProgress }) => {
+      onProgress({ phase: 'request' });
+      const first = op.loadingProgress;
+      f.tick(); assert.ok(bar() > 0 && bar() < first);
+      const mid = bar();
+      onProgress({ phase: 'download', loadedBytes: 0, totalBytes: 100 });
+      const download = op.loadingProgress;
+      assert.equal(bar(), mid);
+      onProgress({ loadedBytes: 50 });
+      assert.ok(op.loadingProgress > download);
+      for (let i = 0; i < 20; i++) f.tick();
+      assert.ok(Math.abs(bar() - op.loadingProgress) < 1e-6);
+      const before = f.counts(); f.tick(); unchanged(f, before, () => true);
+      onProgress({ phase: 'job' }); assert.ok(op.loadingProgress > download);
+      f.kit.reducedMotion = true;
+      onProgress({ phase: 'body-readiness' });
+      assert.ok(bar() > download && bar() < 1 && !f.draw().painted.some(s => s.includes('%')));
+      assert.ok(f.find('between-next').disabled);
+      f.screen.update(f.view); f.tick(); assert.equal(bar(), 0);
+    });
   } finally { f.cleanup(); }
 });
 
@@ -494,7 +547,15 @@ test('webcam Playing uses public pause caption with actual hold percentage, keep
     f.screen.update({ ...f.view, pauseHoldProgress: undefined });
     assert.ok(f.draw('hud-pause').painted.includes('Hold T-pose to pause'));
     assert.ok(!f.draw('hud-pause').painted.some(s => s.includes('%')));
-    f.screen.update({ ...f.view, xr: true }); assert.ok(f.draw('hud-pause').painted.includes('Pause workout'));
+    const vr = fixture(renderPlayingV2, { xr: true, canPause: true, pauseHoldProgress: 0 });
+    try {
+      const hint = vr.find('hud-pause');
+      assert.equal(hint.target, undefined);
+      assert.ok(vr.draw('hud-pause').painted.includes('Click stick to pause'));
+      const before = hint.redraws;
+      vr.screen.update({ ...vr.view, pauseHoldProgress: .5 });
+      assert.ok(hint.redraws > before);
+    } finally { vr.cleanup(); }
   } finally { f.cleanup(); }
 });
 

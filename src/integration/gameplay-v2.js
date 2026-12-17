@@ -68,6 +68,7 @@ function pauseModel(view, actions) {
     song: { id: id(song?.id), title: copy(song?.title), artist: copy(song?.artist), artwork: song?.coverImage ?? null,
       time: songTime(view), position: songPosition(view), progress: progress(view) },
     pausedLabel: 'Paused', score: score(view.score),
+    resumeCountdown: view.resumeCountdown && { label: view.resumeCountdown.label, progress: view.resumeCountdown.progress },
     controls: {
       resume: control('Resume', enabled('resume', view.canResume)),
       restartSong: control('Restart song', enabled('restart', view.canRestart)),
@@ -86,8 +87,6 @@ function pauseModel(view, actions) {
 
 export function renderPausedV2(kit, view, actions = {}) {
   return present(createPauseScreen, kit, view, actions, pauseModel, (getView, host) => {
-    // Retain the existing host's two-unit audio step and clamp. The supplier
-    // requests a direction/channel only and never mutates the host's mix.
     const audio = delta => channelId => {
       if (!['music', 'sfx'].includes(channelId)) return;
       const value = volume(getView(), channelId);
@@ -95,7 +94,7 @@ export function renderPausedV2(kit, view, actions = {}) {
     };
     return { ...named(host, 'resume'), ...named(host, 'restartSong', 'restart'), ...named(host, 'nextSong'),
       ...named(host, 'recalibrate'), ...named(host, 'exitWorkout', 'end'),
-      ...(has(host, 'volume') ? { decreaseAudio: audio(-2), increaseAudio: audio(2) } : {}) };
+      ...(has(host, 'volume') ? { decreaseAudio: audio(-1), increaseAudio: audio(1) } : {}) };
   });
 }
 
@@ -116,6 +115,7 @@ function betweenModel(view, actions) {
   const phase = error ? 'error' : loading ? 'loading' : view.nextReady === true ? 'ready' : null;
   const enabled = (key, capability) => identity && available(view, actions, key, capability);
   const pct = known(view.progressPercent) && view.progressPercent <= 100 ? view.progressPercent : null;
+  const fill = phase === 'loading' && known(view.loadingProgress) && view.loadingProgress <= 1 ? view.loadingProgress : null;
   const waiting = !error && view.loadingPhase === 'body-readiness';
   let label = error ?? copy(view.loadingPhase);
   if (waiting) label = !view.xr ? 'Step into camera view' : view.needsPose ? 'Hold a T-pose' : 'Keep controllers in view';
@@ -128,7 +128,7 @@ function betweenModel(view, actions) {
       subtitle: [copy(song?.artist), copy(song?.length) ?? time(song?.durationSec)].filter(Boolean).join(' · ') || null,
       artwork: song?.coverImage ?? null },
     phase, heading: 'Up next', positionLabel: [position, copy(view.playlist?.name)].filter(Boolean).join(' · ') || null,
-    status: { label, hint: waiting && view.xr && view.needsPose ? 'Arms out · hold both grips for 1 second' : preparationHint(view), percent: pct === null ? null : `${Math.round(pct)}%`, progress: pct === null ? null : pct / 100 },
+    status: { label, hint: waiting && view.xr && view.needsPose ? 'Arms out · hold both grips for 1 second' : preparationHint(view), percent: pct === null ? null : `${Math.round(pct)}%`, progress: pct === null ? fill : pct / 100 },
     lastSong: view.lastSong || known(view.hitsSoFar) || known(view.minutesSoFar) ? { heading: 'Workout so far', group: null,
       stats: [
         { id: 'minutes', label: 'Minutes', value: number(view.minutesSoFar) ?? 'Unavailable' },
@@ -240,7 +240,7 @@ function playingModel(view, actions, video) {
   const level = Number.isInteger(view.level) && view.level >= 0 && view.level <= 5 ? view.level : null;
   const enabled = identities(view) && available(view, actions, 'pause', view.canPause);
   const hold = known(view.pauseHoldProgress) && view.pauseHoldProgress <= 1 ? view.pauseHoldProgress : null;
-  const pauseLabel = view.xr === false ? `Hold T-pose to pause${hold === null ? '' : ` · ${Math.round(hold * 100)}%`}` : 'Pause workout';
+  const pauseLabel = view.xr === false ? `Hold T-pose to pause${hold === null ? '' : ` · ${Math.round(hold * 100)}%`}` : 'Click stick to pause';
   return { playlistId: id(view.playlist?.id), songId: id(song?.id), playlist: copy(view.playlist?.name), title: copy(song?.title), artist: copy(song?.artist),
     position: songPosition(view), time: songTime(view), next: at === null ? null : next ? (copy(next.title) ? `Next: ${next.title}` : null) : 'Last song',
     artwork: song?.coverImage ?? null, progress: progress(view),
@@ -251,7 +251,7 @@ function playingModel(view, actions, video) {
     feedback: feedback(view),
     // Retain the prior host HUD's actual glance appearance, not supplier policy.
     glance: view.glance ?? { panelOpacity: .55, pauseOpacity: .6 },
-    pause: control(pauseLabel, enabled), busy: view.busy, disabled: view.disabled };
+    pause: { ...control(pauseLabel, enabled), holdProgress: hold ?? 0 }, busy: view.busy, disabled: view.disabled };
 }
 
 export function renderPlayingV2(kit, view, actions = {}) {

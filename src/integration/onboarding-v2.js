@@ -64,9 +64,10 @@ export function renderOnboardingV2(kit,route,initial,actions) {
       ()=>{if(!removed&&chrome.includes(p)&&allowed())fn?.();},{primary:side==='right'});
     chrome.push(p);controls.push([p,allowed]);
   }
+  const ceremony=()=>mode()==='calibration'&&view.autoReturn===true&&!view.error;
   function buildChrome(){
     chrome.forEach(p=>kit.remove(p));chrome=[];controls=[];
-    if(route==='setup')return;
+    if(route==='setup'||ceremony())return;
     const account=['birthday','handle','rights'].includes(route),step=account&&view.accountCreation===true&&!view.editing?route:null;
     const shell=buildOnboarding(ctx,{step,steps:STEPS,nextLabel:null});
     kit.remove(shell.back);chrome.push(...shell.parts.filter(p=>p!==shell.back));
@@ -85,7 +86,7 @@ export function renderOnboardingV2(kit,route,initial,actions) {
     else if(route==='rights')button('rights-continue',view.saving?'Saving…':'Continue',()=>invoke(actions.save),()=>view.checked===true&&!busy());
     controls.forEach(([p,allowed])=>setOnboardingEnabled(kit,p,allowed()));
   }
-  function signature(){const g=onboardingGeometry(kit.menu);return JSON.stringify([mode(),g.w,g.navY,view.returning,view.step,view.accountCreation,view.editing,view.confirming,view.under13Notice,view.saving]);}
+  function signature(){const g=onboardingGeometry(kit.menu);return JSON.stringify([mode(),ceremony(),g.w,g.navY,view.returning,view.step,view.accountCreation,view.editing,view.confirming,view.under13Notice,view.saving]);}
   function install(){
     body?.remove();
     const kind=mode(),factory=['setup','setup-mouse','camera','vr'].includes(kind)?createSetupScreen:['tracking','calibration'].includes(kind)?createCalibrationScreen:

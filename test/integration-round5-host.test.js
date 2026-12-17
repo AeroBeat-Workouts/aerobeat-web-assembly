@@ -1187,6 +1187,44 @@ function gameplayScreen(f, phase) {
 }
 function gameplayActions(f, phase) { return gameplayScreen(f, phase).actions; }
 
+for (const xr of [false, true]) test(`${xr ? 'XR' : 'flat'} manual Resume fills from native 3–2–1 snapshots, never Up Next`, async () => {
+  const f = fixture(), { context: c } = f;
+  const frame = (value, timestampMs) => ({ session: { state: 'countdown' }, countdown: { reason: 'manual_resume', value, timestampMs } });
+  c.game.resume = async () => ({ services: { gameplay: frame(3, 100) } });
+  runFixture(f, xr);
+  c.probe.syncFlatGameplay({ session: { state: 'paused_manual' } });
+  gameplayActions(f, 'paused').resume();
+  assert.equal(c.flatUi.view.resumeCountdown.label, null);
+  await flush();
+  for (const [digit, at, progress] of [[3, 100, 0], [3, 600, 1/6], [2, 1100, 1/3], [2, 1600, .5], [1, 2100, 2/3], [1, 3000, 2.9/3]]) {
+    c.probe.syncFlatGameplay(frame(digit, at)); f.menu.tick();
+    assert.equal(c.round5Host.route, 'paused'); assert.equal(c.game.hostedXrHudVisible, false);
+    assert.equal(c.flatUi.view.resumeCountdown.label, String(digit));
+    assert.equal(c.flatUi.view.resumeCountdown.progress, progress);
+  }
+  c.probe.syncFlatGameplay({ session: { state: 'playing' } });
+  assert.equal(c.round5Host.route, 'playing'); assert.equal(c.flatUi.view.resumeCountdown, undefined);
+});
+
+test('Pause projects whole audio steps without rewriting saved gains and round-trips each channel', () => {
+  const f = fixture(), { context: c } = f;
+  runFixture(f, false);
+  assert.deepEqual({ ...c.probe.flatGameView().volume }, { music: 5, sfx: 5 });
+  const saved = { musicVolume: 0.51, sfxVolume: 0.36 };
+  c.setAudioMixSnapshot(saved);
+  c.probe.syncFlatGameplay({ session: { state: 'paused_manual' } });
+  assert.deepEqual({ ...c.flatUi.view.volume }, { music: 5, sfx: 4 });
+  assert.deepEqual(c.getAudioMixSnapshot(), saved);
+  const actions = gameplayActions(f, 'paused');
+  actions.volume('music', 6);
+  assert.deepEqual(c.getAudioMixSnapshot(), { musicVolume: 0.6, sfxVolume: 0.36 });
+  assert.deepEqual({ ...c.flatUi.view.volume }, { music: 6, sfx: 4 });
+  actions.volume('sfx', 3);
+  assert.deepEqual(c.getAudioMixSnapshot(), { musicVolume: 0.6, sfxVolume: 0.3 });
+  actions.volume('music', -1); actions.volume('sfx', 11);
+  assert.deepEqual({ ...c.probe.flatGameView().volume }, { music: 0, sfx: 10 });
+});
+
 test('XR Pause binds supported public intents, never camera recovery, and resumes into shared Playing', async () => {
   const f = fixture(), { context: c, menu, calls } = f;
   c.game.forceCalibrate = () => { throw new Error('camera recovery must never run in XR'); };

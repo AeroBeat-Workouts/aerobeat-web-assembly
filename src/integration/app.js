@@ -416,6 +416,10 @@ function bindRound5(m) {
 function gameRunActive(run = state.run, map = run?.map) {
   return state.mode === "game" && run && state.run === run && run.map === map && Boolean(run.xr) === Boolean(menu?.xr?.active);
 }
+// Project saved gains onto menu steps without rewriting unedited channels.
+function menuVolume(mix) {
+  return { music: Math.round(mix.musicVolume * 10), sfx: Math.round(mix.sfxVolume * 10) };
+}
 function flatGameView(snapshot) {
   const run = state.run, gameplay = snapshot?.services?.gameplay ?? flatUi.session;
   const session = gameplay?.session, mix = getAudioMixSnapshot();
@@ -445,7 +449,7 @@ function flatGameView(snapshot) {
     canRecalibrate: paused && !flatUi.busy && !run.exiting && !run.preparation &&
       typeof game.requestPausedBodyCalibration === "function" && typeof game.advancePausedBodyCalibration === "function" &&
       typeof game.cancelPausedBodyCalibration === "function" && game.canRequestPausedBodyCalibration?.() === true,
-    volume: { music: mix.musicVolume * 10, sfx: mix.sfxVolume * 10 },
+    volume: menuVolume(mix),
     busy: Boolean(flatUi.busy || run.exiting || !["playing", "countdown", "paused_manual"].includes(session?.state)) };
 }
 
@@ -476,6 +480,7 @@ function refreshSongPreparation() {
     conversionPending: preparation.status === "pending", detached: preparation.status === "pending",
     pendingState: preparation.job?.state, pendingObservedAt: preparation.job?.observedAt,
     error: preparation.status === "error" ? "Couldn't load the next song." : undefined,
+    loadingProgress: preparation.status === "loading" ? preparation.operation?.loadingProgress : undefined,
     loadingPhase: preparation.phase, needsPose: preparation.needsPose, loadedBytes: preparation.loadedBytes ?? undefined, totalBytes: preparation.totalBytes ?? undefined,
     status: preparation.status === "pending" ? "Server conversion pending (last observed)" : preparation.status === "error" ? "Couldn't load the next song." : "Preparing song",
     remainingSec: undefined, countdownPaused: undefined, score: outgoing?.score,
@@ -589,8 +594,8 @@ function showFlatGameplay(phase, view = flatUi.view) {
     volume: (key, value) => {
       if (!gameRunActive(run, map) || flatUi.busy || run.exiting || !["music", "sfx"].includes(key) || !Number.isFinite(value)) return;
       const mix = getAudioMixSnapshot();
-      setAudioMixSnapshot({ ...mix, [key === "music" ? "musicVolume" : "sfxVolume"]: Math.max(0, Math.min(10, value)) / 10 });
-      flatUi.view = { ...flatUi.view, volume: { music: getAudioMixSnapshot().musicVolume * 10, sfx: getAudioMixSnapshot().sfxVolume * 10 } };
+      setAudioMixSnapshot({ ...mix, [key === "music" ? "musicVolume" : "sfxVolume"]: Math.max(0, Math.min(10, Math.round(value))) / 10 });
+      flatUi.view = { ...flatUi.view, volume: menuVolume(getAudioMixSnapshot()) };
       round5Host.update(flatUi.view);
     },
   }) : renderPlayingV2(kit, view, { pause: typeof game.pause === "function" ? () => { void flatGameCommand("pause"); } : undefined }));
@@ -602,13 +607,13 @@ function pausedCalibrationIntentCurrent(intent) {
     flatUi.session?.session?.state === "paused_manual";
 }
 function pausedCalibrationView(intent) {
-  return { recalibrating: true, firstRun: false, returning: false, xrActive: Boolean(intent.run.xr),
+  return { autoReturn: true, recalibrating: true, firstRun: false, returning: false, xrActive: Boolean(intent.run.xr),
     step: "framing", busy: true, continueEnabled: false, status: "Hold a T-pose to calibrate.", error: "" };
 }
 async function beginPausedCalibration(run = state.run, map = run?.map) {
   if (!gameRunActive(run, map) || flatUi.busy || run.exiting || run.preparation ||
       !flatGameView().canRecalibrate) return;
-  const intent = { run, map, menu, host: round5Host, preparing: true, saving: false, savedProfile: null, closing: false };
+  const intent = { run, map, menu, host: round5Host, preparing: true, saving: false, closing: false };
   flatUi.calibration = intent; flatUi.busy = true;
   const route = run.xr ? "setup-vr" : "setup-webcam";
   intent.host.show(route, (kit) => renderOnboardingV2(kit, route, pausedCalibrationView(intent), {
@@ -652,8 +657,6 @@ function pollPausedCalibration() {
   if (snapshot.status === "cancelled") { void closePausedCalibration(intent, new Error("Calibration was interrupted.")); return; }
   if (snapshot.source !== (intent.run.xr ? "xr" : "webcam")) { void closePausedCalibration(intent, new Error("Calibration input changed.")); return; }
   intent.host.update({ ...pausedCalibrationView(intent), progress: snapshot.progress ?? null });
-  // The same NEW, durably saved candidate stays complete after arms lower.
-  if (intent.savedProfile && intent.savedProfile === snapshot.measuredProfile) { void closePausedCalibration(intent); return; }
   if (snapshot.status !== "measured" || !snapshot.measuredProfile || intent.saving) return;
   game.setWebcamCalibrationCaptureEnabled(false);
   // Browser-local only, just like Setup; never adopt a restored or cached candidate.
@@ -662,7 +665,8 @@ function pollPausedCalibration() {
   void persistCurrentBodyCalibration().then((saved) => {
     if (pausedCalibrationIntentCurrent(intent) && !intent.closing) {
       if (!saved) throw new Error("Measured calibration could not be saved.");
-      intent.savedProfile = measuredProfile;
+      calibrationUi.savedCommit = measuredProfile; calibrationUi.complete = true;
+      void closePausedCalibration(intent);
     }
   }).catch((error) => { if (pausedCalibrationIntentCurrent(intent)) void closePausedCalibration(intent, error); })
     .finally(() => { intent.saving = false; });
@@ -681,7 +685,10 @@ async function flatGameCommand(command) {
   const run = state.run, map = run?.map, session = flatUi.session?.session;
   if (!["pause", "resume"].includes(command) || !gameRunActive(run, map) || flatUi.busy || run.exiting || run.preparation ||
       typeof game[command] !== "function" || (command === "resume" ? session?.state !== "paused_manual" : !["playing", "countdown"].includes(session?.state))) return;
-  flatUi.busy = true; round5Host.update({ ...flatUi.view, busy: true });
+  flatUi.busy = true;
+  // Retire pause targets immediately; wait for native Resume before displaying a number.
+  if (command === "resume") showFlatGameplay("paused", { ...flatUi.view, busy: true, resumeCountdown: { label: null, progress: 0 } });
+  else round5Host.update({ ...flatUi.view, busy: true });
   try {
     // Public actions return their authoritative full snapshot once. The frame
     // path consumes only native lightweight HUD + observed session snapshots.
@@ -701,6 +708,16 @@ function syncBetween(gameplay) {
   const counting = session?.state === "countdown";
   if (!counting && !["calibrating", "paused_tracking"].includes(session?.state)) return false;
   const value = counting && typeof countdown?.value === "number" && Number.isFinite(countdown.value) && countdown.value >= 0 ? countdown.value : undefined;
+  if (countdown?.reason === "manual_resume" && [3, 2, 1].includes(value)) {
+    // The coordinator publishes a timestamp each frame and advances one second per digit.
+    // Interpolate only within that digit; a stalled native clock freezes the fill too.
+    const label = String(value), prior = flatUi.view?.resumeCountdown;
+    const stepAt = prior?.label === label ? prior.stepAt : countdown.timestampMs;
+    const fraction = Math.max(0, Math.min(1, (countdown.timestampMs - stepAt) / 1000 || 0));
+    showFlatGameplay("paused", { ...flatGameView(), busy: true,
+      resumeCountdown: { label, stepAt, progress: (3 - value + fraction) / 3 } });
+    return true;
+  }
   const outgoing = run.songs.findLast((song, i) => (song.index ?? i) === run.position - 1 && song.map?.id === run.queue[run.position - 1]?.id);
   const view = flatGameView();
   // This also covers INITIAL, restarted and skipped-to songs. Only actual native
@@ -946,7 +963,13 @@ function pollCalibrationSetup() {
         calibrationUi.status = "Calibration complete.";
       }
     }).catch((error) => { if (owner === calibrationUi.generation) calibrationUi.error = message(error); })
-      .finally(() => { if (owner === calibrationUi.generation) { calibrationUi.busy = false; refreshRound5(); } });
+      .finally(() => {
+        if (owner !== calibrationUi.generation) return;
+        calibrationUi.busy = false;
+        if (calibrationUi.autoReturn && calibrationUi.savedCommit === snapshot.measuredProfile &&
+            state.mode === "menu" && vertical.route === (input === "vr" ? "setup-vr" : "setup-webcam")) finishCalibrationSetup();
+        else refreshRound5();
+      });
     return;
   }
   if (!nativeCalibrationIsCurrent(snapshot)) {
@@ -979,6 +1002,7 @@ function chooseCalibrationInput(input) {
   void game.cancelBodyTracking().catch(() => {});
   if (input === "vr") void game.cancelBodyCalibration().catch(() => {});
   calibrationProfile.setInputMode(input);
+  calibrationUi.autoReturn = vertical.route === "setup";
   vertical.input = input;
   calibrationUi.complete = false; calibrationUi.savedCommit = null; calibrationUi.returning = false;
   calibrationUi.error = ""; calibrationUi.native = null; calibrationUi.requestKey = null;
@@ -1031,7 +1055,7 @@ function finishCalibrationSetup() {
     calibrationUi.requestKey = null; calibrationUi.native = null;
     void game.cancelBodyCalibration().catch((error) => say(message(error)));
   }
-  calibrationUi.recalibrating = false;
+  calibrationUi.autoReturn = false; calibrationUi.recalibrating = false;
   calibrationUi.vrEntry = null; // Successful setup transfers the live session to the normal menu.
   showRound5("home");
   if (auth.athlete) void applyAthlete();
@@ -1100,6 +1124,7 @@ function requestRecalibration() {
   if (!input) { showRound5("setup"); return; }
   try { calibrationProfile.clearMode(input === "vr" ? "xr" : "webcam"); }
   catch (error) { say(message(error)); return; }
+  calibrationUi.autoReturn = vertical.route === "home";
   calibrationUi.recalibrating = true; calibrationUi.returning = false; calibrationUi.savedCommit = null;
   calibrationUi.complete = false; calibrationUi.native = null; calibrationUi.error = "";
   if (input) { vertical.input = input; showRound5(input === "vr" ? "setup-vr" : "setup-webcam"); void beginCalibrationSetup(); }
@@ -1115,7 +1140,7 @@ async function cancelCalibrationSetup() {
   await game.cancelBodyCalibration().catch((error) => say(message(error)));
   calibrationUi.busy = false; calibrationUi.error = ""; calibrationUi.native = null;
   // Cancel never changes saved metrics or claims that the reset generation is ready.
-  calibrationUi.recalibrating = false; calibrationUi.complete = false; calibrationUi.requestKey = null;
+  calibrationUi.autoReturn = false; calibrationUi.recalibrating = false; calibrationUi.complete = false; calibrationUi.requestKey = null;
   showRound5("setup"); // Back leaves measurement; a cleared mode is never silently restored.
 }
 function primaryView() {
@@ -1385,7 +1410,7 @@ function refreshRound5() {
 }
 function onboardingView(route, data = {}) {
   data ??= {};
-  return { ...data, returning: calibrationUi.returning, recalibrating: calibrationUi.recalibrating, lockedInput: calibrationUi.enteredInput,
+  return { ...data, autoReturn: calibrationUi.autoReturn, returning: calibrationUi.returning, recalibrating: calibrationUi.recalibrating, lockedInput: calibrationUi.enteredInput,
     accountCreation: ["birthday", "handle", "rights"].includes(route) && !data.editing && calibrationUi.explicitSignIn === true,
     firstRun: !data.editing && !calibrationUi.returning && !calibrationUi.recalibrating &&
       (["setup", "setup-webcam", "setup-vr"].includes(route) || calibrationUi.complete) };
