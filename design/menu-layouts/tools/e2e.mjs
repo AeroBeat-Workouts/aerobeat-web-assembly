@@ -2761,6 +2761,11 @@ async function checkpointNoBars() { await settle(); await checkText(); await che
 /** Settings from the bottom nav: its own nav item (desktop/VR), else More where a phone's kit overflow holds it.
  * Declared beside checkpoint(): both live in the Home v2 block scope. */
 async function navSettings() { await openNavSection('settings'); await checkpoint(); }
+async function returnToSettings() {
+  ok(await part('v2-utility-back') === null, 'Settings descendants omit header Back');
+  await stepSettings('home-v2');
+  ok((await v2()).panel === 'settings', 'Settings navigation restores the grid');
+}
 async function hoverTooltip(key, expected, panelKey) {
   await revealModifier(key); await settle(); // a Modifiers row may be paged off the visible rows
   const before = (await part(panelKey))?.text;
@@ -3412,7 +3417,7 @@ async function checkMultiplayer() {
     if (band === 'teen') await change('multiplayer-voice');
     const selected = await draft();
     await checkMultiplayerCopy(`${band} Settings Multiplayer`, 'multiplayer-panel');
-    await step('v2-utility-back', 'home-v2'); await checkpoint();
+    await returnToSettings(); await checkpoint();
     ok(await page.evaluate(n => window.__mlMediaRequests.length === n, media), 'saving multiplayer preferences opens neither microphone nor camera');
     await step('v2-settings-multiplayer', 'settings-multiplayer');
     ok(JSON.stringify(await draft()) === JSON.stringify(selected), `${band} saved choices including explicit false survive reopening`);
@@ -3421,13 +3426,13 @@ async function checkMultiplayer() {
     await change('multiplayer-presence');
     ok(await part('multiplayer-save-error') === null && (await saved()).presence === !selected.presence, 'retry saves the preference and clears the error');
     await change('multiplayer-presence');
-    await step('v2-utility-back', 'home-v2');
+    await returnToSettings();
     if (band === 'teen') {
       // Explicit fixture age correction tests the no-automatic18-opt-in rule, not a clock claim.
       await page.evaluate(() => { window.__ml.state.birthday.y -= 3; });
       await step('v2-settings-multiplayer', 'settings-multiplayer');
       ok(JSON.stringify(await draft()) === JSON.stringify(selected), 'turning18 never changes saved teen preferences');
-      await step('v2-utility-back', 'home-v2');
+      await returnToSettings();
     }
     await backToHome();
   }
@@ -5652,11 +5657,11 @@ await checkUtilities();
 await setupV2();
 await navSettings();
 await step('v2-settings-privacy', 'privacy');
-await step('v2-utility-back', 'home-v2');
+await returnToSettings();
 ok(await page.evaluate(() => window.__ml.nav.params.panel === 'settings'), 'Privacy returns to Settings');
 await step('v2-top-bar', 'account');
 await step('account-privacy', 'privacy');
-await step('v2-utility-back', 'account');
+await step('v2-top-bar', 'account');
 await checkMultiplayer();
 await checkSafetyAndData();
 await checkMoreLegal();
@@ -5917,7 +5922,7 @@ for (const panel of ['search', 'library', 'lobby', 'settings']) {
   if (panel === 'settings') {
     await step('v2-settings-weekly', 'weekly-goal'); await change('weekly-goal-4');
     ok(await part('weekly-goal-save') === null && await page.evaluate(() => window.__ml.weeklyGoalState.days === 4), 'Settings goal commits immediately without Save');
-    await step('v2-utility-back', 'home-v2');
+    await returnToSettings();
     await step('v2-settings-weekly', 'weekly-goal'); await change('weekly-goal-7'); await stepSettings('home-v2');
     ok((await v2()).panel === 'settings' && await page.evaluate(() => window.__ml.weeklyGoalState.days === 7), 'shared Settings retains the changed goal and restores Settings origin');
     await step('v2-settings-camera', 'setup-webcam');
@@ -5938,8 +5943,8 @@ await change('weekly-goal-5');
 ok(await page.evaluate(() => window.__ml.nav.params.days === 5 && window.__ml.weeklyGoalState.days === 5 &&
   [...window.__ml.kit.items].some(i => i.alive && !i.hidden && !i.removing && i.key === 'weekly-goal-5' && i.accent)) &&
   await part('weekly-goal-save') === null, 'five days highlights and commits on choice without a Save button');
-await step('v2-utility-back', 'home-v2');
-ok((await v2()).panel === 'settings', 'weekly Back restores Settings rather than statistics');
+await returnToSettings();
+ok((await v2()).panel === 'settings', 'weekly goal returns to Settings rather than statistics');
 await step('v2-settings-weekly', 'weekly-goal');
 ok(await page.evaluate(() => window.__ml.nav.params.days === 5), 'reopening Settings retains five days');
 await change('weekly-goal-2'); await stepSettings('home-v2');
@@ -6637,8 +6642,8 @@ async function checkAvatar() {
     await step('v2-settings-avatar', 'home-v2-avatar'); await checkpoint();
     ok((await v2()).panel === 'settings' && (await part('avatar-panel'))?.text.includes('Avatar')
       && (await body()).join(',') === 'avatar-panel', `${tier}: Avatar title only, no editor or selectable icons`);
-    await step('v2-utility-back', 'home-v2'); await checkpoint();
-    ok((await v2()).panel === 'settings' && !(await body()).includes('avatar-panel'), 'Avatar Back restores Settings');
+    await returnToSettings(); await checkpoint();
+    ok((await v2()).panel === 'settings' && !(await body()).includes('avatar-panel'), 'Avatar returns to Settings via navigation');
     ok(await page.evaluate(() => JSON.stringify(window.__ml.avatarV2State)) === before,
       `${tier}: no change to model, colours, Premium or achievement icon selection`);
   }

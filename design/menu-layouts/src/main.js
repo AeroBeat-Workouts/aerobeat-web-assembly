@@ -280,13 +280,11 @@ const reviewBars = (() => {
       // Bars rebuild when the kit profile/layout changes (narrow boundary, XR enter/exit, resize, vrScale)
       // and when Demo → Navigation switches the bottom-nav option.
       const l = kit.layout ?? {};
-      // Nested Settings pages need one more header slot than the root grid.
-      const settingsBack = !pauseOnly && nav.current !== 'home-v2' && homeV2State.panel === 'settings';
-      const nextGeometry = [settingsBack, narrow, kit.profile, l.width, l.height, l.headerY, l.footerY, l.centre?.w, l.centre?.h].join(':');
+      const nextGeometry = [narrow, kit.profile, l.width, l.height, l.headerY, l.footerY, l.centre?.w, l.centre?.h].join(':');
       if (on && (!parts.length || geometry !== nextGeometry)) {
         parts.dispose?.();   // kit bars: close the More modal and release its dispose hook first
         for (const it of parts) { it.hidden = true; disableReviewTarget(it, true); kit.remove(it); }
-        parts = buildHomeV2Bars({ ...buildContext, settingsBack });
+        parts = buildHomeV2Bars(buildContext);
         for (const it of parts) it.keep = true;
         geometry = nextGeometry;
         kit.reveal(parts, { delay: 0, stagger: 0.04 });
