@@ -9,15 +9,28 @@ import { createRequire } from 'node:module';
 export function leaseProSlot(slot, owner, directory = '/home/derrick/.dsh/projects/aerobeat') {
   if (!Number.isInteger(slot) || slot < 1 || slot > 6) throw new Error('Expected numeric Pro slot 1–6');
   if (slot === 6 && owner !== 'session-c19cd218-3f85-4a64-bfcb-ac617b1fc6bc') throw new Error('Slot 6 reserved for C19');
-  const fd = openSync(`${directory}/.standing-pro-${slot}.lock`, 'a', 0o600);
+  return leaseSlot(directory, 'Pro', slot);
+}
+
+function checkSignupSlot(slot) {
+  if (slot !== 1 && slot !== 2) throw new Error('Expected numeric signup slot 1–2');
+}
+
+export function leaseSignupSlot(slot, directory = '/home/derrick/.dsh/projects/aerobeat') {
+  checkSignupSlot(slot);
+  return leaseSlot(directory, 'Signup', slot);
+}
+
+function leaseSlot(directory, pool, slot) {
+  const fd = openSync(`${directory}/.standing-${pool.toLowerCase()}-${slot}.lock`, 'a', 0o600);
   // flock runs on the shared open file description, not an independent path open.
   const { status } = spawnSync('/usr/bin/flock', ['-n', '3'], { stdio: ['ignore', 'ignore', 'ignore', fd] });
   if (status !== 0) {
     closeSync(fd);
-    throw new Error('Pro slot unavailable');
+    throw new Error(`${pool} slot unavailable`);
   }
   let released = false;
-  return { prefix: `AEROBEAT_PRO_TEST_${slot}`, release() {
+  return { prefix: `AEROBEAT_${pool.toUpperCase()}_TEST_${slot}`, release() {
     if (!released) closeSync(fd);
     released = true;
   } };
@@ -25,7 +38,17 @@ export function leaseProSlot(slot, owner, directory = '/home/derrick/.dsh/projec
 
 export async function signInStandingPro(page, slot, owner) {
   if (arguments.length === 1) return signInStanding(page, false);
-  const lease = leaseProSlot(slot, owner);
+  return signInLeased(page, leaseProSlot(slot, owner));
+}
+
+const latestGame = 'https://www.aerobeat-workouts.com/review/latest-game/integration.html';
+export async function signInStandingSignup(page, slot) {
+  checkSignupSlot(slot);
+  if (new URL(page.url()).href !== latestGame) throw new Error('Expected Latest Game');
+  return signInLeased(page, leaseSignupSlot(slot));
+}
+
+async function signInLeased(page, lease) {
   try {
     const session = await signInStanding(page, false, lease.prefix);
     let closing;
@@ -38,7 +61,8 @@ export async function signInStandingPro(page, slot, owner) {
 export const signInStandingAdmin = page => signInStanding(page, true);
 
 async function signInStanding(page, admin, prefix = admin ? 'AEROBEAT_ADMIN' : 'AEROBEAT_PRO') {
-  if (admin && new URL(page.url()).href !== 'https://www.aerobeat-workouts.com/review/latest-game/integration.html') throw new Error('Expected Latest Game');
+  const signup = prefix.startsWith('AEROBEAT_SIGNUP_TEST_');
+  if ((admin || signup) && new URL(page.url()).href !== latestGame) throw new Error('Expected Latest Game');
   if (process.env.DEBUG || process.env.PWDEBUG || process.env.AEROBEAT_STORAGE_STATE) throw new Error('Standing account forbids debug and disk storage state');
   const require = createRequire('/home/derrick/.dsh/projects/aerobeat/aerobeat-vendor-aws/package.json');
   const { CognitoIdentityProviderClient, InitiateAuthCommand, GlobalSignOutCommand } = require('@aws-sdk/client-cognito-identity-provider');
@@ -81,15 +105,17 @@ async function signInStanding(page, admin, prefix = admin ? 'AEROBEAT_ADMIN' : '
     if (!response.ok) { await response.body?.cancel(); throw new Error('Standing account identity request failed'); }
     const me = await response.json();
     const id = me.athleteId;
-    const allowed = admin ? Array.isArray(me.roles) && me.roles.includes('admin') : me.tier === 'paid' && me.devMode === false;
-    if (!id || !allowed || !await page.evaluate(async ({ token, id, admin }) => {
+    const tier = signup ? 'free' : 'paid';
+    const allowed = admin ? Array.isArray(me.roles) && me.roles.includes('admin') : me.tier === tier && me.devMode === false;
+    if (signup && new URL(page.url()).href !== latestGame) throw new Error('Expected Latest Game');
+    if (!id || !allowed || !await page.evaluate(async ({ token, id, admin, tier }) => {
       const x = window.__integration;
       await x.setApiToken(token);
       const athlete = x.auth.athlete;
       return x.auth.signedIn && athlete?.athleteId === id && (admin
         ? Array.isArray(athlete.roles) && athlete.roles.includes('admin')
-        : x.auth.tier === 'paid' && athlete.devMode === false);
-    }, { token, id, admin })) throw new Error('Standing identity mismatch');
+        : x.auth.tier === tier && athlete.devMode === false);
+    }, { token, id, admin, tier })) throw new Error('Standing identity mismatch');
     return { close };
   } catch {
     let message = 'Standing account login failed; genuine sign-out verified';
