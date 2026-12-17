@@ -8,7 +8,7 @@ import { gameplay } from './gameplay.js';
 import { accountScreens } from './screens-account.js';
 import { demoAction } from './demo-picker.js';
 import { mockCalibrationPanel, savedCalibration } from './mock-calibration.js';
-import { createCalibrationScreen, createSetupScreen } from '@aerobeat/web-ui/screens';
+import { createCalibrationScreen, createSetupScreen, setupInputModel } from '@aerobeat/web-ui/screens';
 import { mountScreen } from './shared-screen.js';
 import { tracking, startTrackingLoad, retryTrackingLoad, trackingReady, trackingModel, onTracking, resetTracking, setTrackingInFrame } from './mock-tracking.js';
 import { homeV2Screens } from './screens-home-v2.js';
@@ -43,16 +43,13 @@ export function heading(kit, x, y, text, sub, maxW = 1100) {
 // bars when present, otherwise a Back-only shell bar. Sign-in is not offered here: it happens
 // after calibration from the main menu. Calibration is one-time (Derrick 16:53): a returning
 // player starts at Home (main.js) and only reaches this choice again from Settings.
-// The body is the kit's shared Setup presenter (@aerobeat/web-ui/screens createSetupScreen, view 'input'); this host
-// supplies the Webcam/VR/Mouse choices and selection, and owns the step tracker, Next and the body-tracking load.
+// The kit owns the input choices and copy. Demo supplies available routes and the draft selection,
+// and owns the step tracker, Next and the body-tracking load.
 function setup(ctx) {
   const { nav, params, state: st } = ctx;
   const previousInput = st.input;
-  const known = st.account !== 'guest';
-  const choice = (id, label, detail) => ({ id, kind: id, label, detail, selected: st.input === id, available: true, disabled: false });
-  const model = () => ({ view: 'input', title: known ? `Welcome Back, ${st.handle.split('#')[0]}` : 'Welcome To AeroBeat',
-    subtitle: 'How are you working out today?', busy: false, disabled: false, account: null,
-    choices: [choice('webcam', 'Webcam', 'Play with your camera'), choice('vr', 'VR', 'Play in your headset'), choice('mouse', 'Mouse', null)] });
+  const model = () => setupInputModel({ available: ['webcam', 'vr', 'mouse'], input: st.input,
+    handle: st.account === 'guest' ? null : st.handle, busy: false });
   // Choosing Webcam starts the body-tracking load at once (Derrick Dec 9 11:13); VR never loads it.
   const screen = mountScreen(ctx, createSetupScreen, { model: model(), actions: { selectInput(id) {
     if (nav.current !== 'setup' || nav.params !== params) return;
