@@ -4,13 +4,15 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
-function setup(playlistFacts = {}) {
+function setup(playlistFacts = {}, account = 'pro') {
   const source = readFileSync(new URL('../src/screens-preview-v2.js', import.meta.url), 'utf8');
-  const state = { account: 'pro', handle: 'athlete', input: 'webcam', prefs: { options: { difficulty: 'auto' }, charts: 'aerobeat' } };
+  const state = { account, handle: 'athlete', input: 'webcam', prefs: { options: { difficulty: 'auto' }, charts: 'aerobeat' } };
   const playlist = { id: 'fixture', name: 'Fixture', total: '3:00', songs: [{ title: 'First', artist: 'Artist' }, { title: 'Second', artist: 'Artist' }], ...playlistFacts };
   let model, actions;
-  const updates = [];
+  const updates = [], accounts = [], shares = [], nav = { current: 'home-v2-preview' };
   const context = vm.createContext({
+    URL, window: { location: new URL('https://example.org/demo/?account=guest&returning=1') },
+    navigator: { share: payload => shares.push(payload) }, openAccount: router => accounts.push(router),
     state, narrowFramedScreens: new Set(), providerLogo: x => x, providerLogosReady: { then() {} },
     cover: x => x, isPaid: () => state.account === 'pro', signedIn: () => state.account !== 'guest', gameplay: {}, homeV2State: {},
     libraryPlaylist: () => playlist, SEARCH_CATALOG: [], searchV2State: { saved: new Set() },
@@ -24,10 +26,48 @@ function setup(playlistFacts = {}) {
   vm.runInContext(source.replace(/^import .*;\n/gm, '').replace(/\bexport /g, '') + '\nglobalThis.buildPreview = build;', context);
   const open = id => {
     playlist.id = id;
-    context.buildPreview({ kit: {}, menu: {}, nav: {}, params: { id }, adopt: x => x });
+    nav.params = { id };
+    context.buildPreview({ kit: {}, menu: {}, nav, params: nav.params, adopt: x => x });
   };
   open(playlist.id);
-  return { state, get actions() { return actions; }, updates, model: () => model, open };
+  return { state, get actions() { return actions; }, updates, model: () => model, open, nav, accounts, shares, saved: context.searchV2State.saved };
+}
+
+test('Bookmark uses the header account action for Guest and only saves the active signed-in playlist', () => {
+  const h = setup({}, 'guest');
+  h.actions.setSaved('fixture', true);
+  assert.deepEqual(h.accounts, [h.nav]);
+  assert.equal(h.saved.size, 0);
+  h.state.account = 'free';
+  h.actions.setSaved('other', true);
+  assert.equal(h.saved.size, 0);
+  for (const value of [true, false]) {
+    h.actions.setSaved('fixture', value);
+    assert.equal(h.model().playlist.saved, value);
+    assert.equal(h.saved.has('fixture'), value);
+  }
+  const stale = h.actions;
+  h.open('fixture');
+  stale.setSaved('fixture', true);
+  assert.equal(h.saved.size, 0);
+  assert.equal(h.accounts.length, 1);
+});
+
+for (const account of ['guest', 'free']) for (const provider of ['aerobeat', 'beatsaver']) {
+  test(`${account} shares the selected ${provider} playlist and song without session flags`, () => {
+    const h = setup({ source: provider }, account);
+    h.actions.sharePlaylist('other');
+    h.actions.shareSong('missing');
+    h.actions.sharePlaylist('fixture');
+    h.actions.shareSong('1');
+    assert.deepEqual(h.shares.map(s => s.title), ['Fixture', 'Second']);
+    for (const [i, payload] of h.shares.entries()) {
+      const q = new URL(payload.url).searchParams;
+      assert.deepEqual([...q.keys()], ['review', 'screen', 'params']);
+      assert.equal(q.get('screen'), 'home-v2-preview');
+      assert.deepEqual(JSON.parse(q.get('params')), { id: 'fixture', ...(i ? { songId: '1' } : {}), from: 'home-v2', fromParams: { panel: 'home' } });
+    }
+  });
 }
 
 test('Scoreboard keeps signed-in Personal scores separate from Guest and public Global ranks', () => {
