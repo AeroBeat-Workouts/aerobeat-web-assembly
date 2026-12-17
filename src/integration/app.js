@@ -39,6 +39,7 @@ import { HELP_COPYRIGHT_PATH } from "./dmca-ui.js";
 import { browserRegion } from "@aerobeat/web-api";
 import { runDeviceSignIn } from "./device-sign-in.js";
 import { renderPlayingV2, renderPausedV2, renderBetweenV2, renderResultsV2 } from "./gameplay-v2.js";
+import { createFeverEnvelope } from "./fever.js";
 import { songActivity, calorieTotal, addCalories, clearCalories } from "../activity-calories.js";
 import { renderDeviceSignIn } from "./round5-account-extra.js";
 import { DEFAULT_THEME_ID, isThemePickerTier, readAthleteThemeId, readPlaylistThemeToggle, resolveTheme, saveAthleteThemeId, savePlaylistThemeToggle, settingsPlaceSpec } from "./theme-picker.js";
@@ -227,6 +228,7 @@ const build = typeof __AEROBEAT_INTEGRATION_SOURCES__ === "undefined" ? null : _
 const settingsIdentity = { product: typeof __AEROBEAT_PACKAGE_VERSION__ === "undefined" ? null : __AEROBEAT_PACKAGE_VERSION__, commit: build?.["@aerobeat/web-assembly"] };
 const covers = new Map();
 // Only flat gameplay uses these parts. The game's existing XR B/A pause owner is unchanged.
+const feverEnvelope = createFeverEnvelope();
 const flatUi = { phase: null, run: null, map: null, session: null, view: null, busy: false };
 /** A run is starting (its playlist theme may be switching in). Initialised before menu update hooks. */
 let starting = false;
@@ -567,8 +569,10 @@ function showFlatGameplay(phase, view = flatUi.view) {
   // Use the same mapped beat and multiplier as the Playing HUD in both modes.
   const playing = phase === "playing" && view.playing === true;
   const active = playing && (view.multiplier === "x8" || view.multiplier === "×8");
-  menu.context.gameplayFever = playing ? { active, beatPhase: view.beatPhase, positionSec: view.positionSec } : null;
-  game.graph?.renderer?.setFever?.(active, view.beatPhase);
+  const intensity = feverEnvelope(playing, active);
+  view = { ...view, feverIntensity: intensity };
+  menu.context.gameplayFever = playing ? { active, intensity, beatPhase: view.beatPhase, positionSec: view.positionSec } : null;
+  game.graph?.renderer?.setFever?.(active, view.beatPhase, intensity);
   flatUi.phase = phase; flatUi.view = view;
   // The mounted public host owns presentation in BOTH modes. Native gameplay,
   // controls, notes, field and the existing scene remain the authoritative owners.
@@ -2111,7 +2115,8 @@ backButton.addEventListener("click", () => { void exitActiveWorkout(); });
 function backToMenu() {
   const run = state.run;
   if (menu?.context) menu.context.gameplayFever = null;
-  game.graph?.renderer?.setFever?.(false, null);
+  feverEnvelope(false, false);
+  game.graph?.renderer?.setFever?.(false, null, 0);
   state.mode = "menu"; state.run = null;
   run?.preparation?.operation.cancel();
   nextSong.clear();
