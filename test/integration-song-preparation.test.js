@@ -37,6 +37,42 @@ test('new import milestones renew the deadline, repeated observations cannot mas
   }), { name: 'TimeoutError' });
 });
 
+test('body readiness pauses the remaining load budget until another phase starts', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1000 });
+  t.mock.method(performance, 'now', () => Date.now());
+  const preparation = createSongPreparation({ timeoutMs: 120 });
+  let report, remaining;
+  const pending = preparation.run(({ onProgress, remainingMs }) => {
+    report = onProgress; remaining = remainingMs;
+    return new Promise(() => {});
+  });
+  await Promise.resolve();
+  t.mock.timers.tick(90);
+  report({ phase: 'body-readiness' });
+  t.mock.timers.tick(300);
+  report({ phase: 'body-readiness' });
+  report({ loadedBytes: 1 });
+  assert.equal(remaining(), 30);
+  report({ phase: 'video-readiness' });
+  t.mock.timers.tick(29);
+  assert.equal(preparation.signal.aborted, false);
+  t.mock.timers.tick(1);
+  await assert.rejects(pending, { name: 'TimeoutError' });
+});
+
+test('body readiness stays cancellable beyond the load timeout', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const preparation = createSongPreparation({ timeoutMs: 120 });
+  const pending = preparation.run(({ onProgress }) => {
+    onProgress({ phase: 'body-readiness' });
+    return new Promise(() => {});
+  });
+  await Promise.resolve();
+  t.mock.timers.tick(300);
+  preparation.cancel();
+  await assert.rejects(pending, { name: 'AbortError' });
+});
+
 test('cancel immediately releases a caller even if a stage never settles', async () => {
   const preparation = createSongPreparation();
   let actualSignal;

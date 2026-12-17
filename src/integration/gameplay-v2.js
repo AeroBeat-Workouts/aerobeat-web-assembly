@@ -116,7 +116,9 @@ function betweenModel(view, actions) {
   const phase = error ? 'error' : loading ? 'loading' : view.nextReady === true ? 'ready' : null;
   const enabled = (key, capability) => identity && available(view, actions, key, capability);
   const pct = known(view.progressPercent) && view.progressPercent <= 100 ? view.progressPercent : null;
+  const waiting = !error && view.loadingPhase === 'body-readiness';
   let label = error ?? copy(view.loadingPhase);
+  if (waiting) label = !view.xr ? 'Step into camera view' : view.needsPose ? 'Hold a T-pose' : 'Keep controllers in view';
   if (label === null && phase === 'ready') label = `Ready${view.countdownPaused === true ? ' · paused'
     : view.countdownPaused === false && known(view.remainingSec) ? ` · starting in ${Math.ceil(view.remainingSec)}` : ''}`;
   if (label === null && phase === 'loading') label = 'Loading next song…';
@@ -126,7 +128,7 @@ function betweenModel(view, actions) {
       subtitle: [copy(song?.artist), copy(song?.length) ?? time(song?.durationSec)].filter(Boolean).join(' · ') || null,
       artwork: song?.coverImage ?? null },
     phase, heading: 'Up next', positionLabel: [position, copy(view.playlist?.name)].filter(Boolean).join(' · ') || null,
-    status: { label, hint: preparationHint(view), percent: pct === null ? null : `${Math.round(pct)}%`, progress: pct === null ? null : pct / 100 },
+    status: { label, hint: waiting && view.xr && view.needsPose ? 'Arms out · hold both grips for 1 second' : preparationHint(view), percent: pct === null ? null : `${Math.round(pct)}%`, progress: pct === null ? null : pct / 100 },
     lastSong: view.lastSong || known(view.hitsSoFar) || known(view.minutesSoFar) ? { heading: 'Workout so far', group: null,
       stats: [
         { id: 'minutes', label: 'Minutes', value: number(view.minutesSoFar) ?? 'Unavailable' },

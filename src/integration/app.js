@@ -459,7 +459,7 @@ function refreshSongPreparation() {
     conversionPending: preparation.status === "pending", detached: preparation.status === "pending",
     pendingState: preparation.job?.state, pendingObservedAt: preparation.job?.observedAt,
     error: preparation.status === "error" ? "Couldn't load the next song." : undefined,
-    loadingPhase: preparation.phase, loadedBytes: preparation.loadedBytes ?? undefined, totalBytes: preparation.totalBytes ?? undefined,
+    loadingPhase: preparation.phase, needsPose: preparation.needsPose, loadedBytes: preparation.loadedBytes ?? undefined, totalBytes: preparation.totalBytes ?? undefined,
     status: preparation.status === "pending" ? "Server conversion pending (last observed)" : preparation.status === "error" ? "Couldn't load the next song." : "Preparing song",
     remainingSec: undefined, countdownPaused: undefined, score: outgoing?.score,
     nextSong: view.playlist.songs[run.position], lastSong: outgoing ? view.playlist.songs[outgoingIndex] : undefined,

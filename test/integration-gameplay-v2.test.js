@@ -271,6 +271,16 @@ test('Between uses public song/status/stat parts and retires old phase callbacks
   } finally { f.cleanup(); }
 });
 
+test('Between explains XR tracking and gives T-pose and grip instructions only when needed', () => {
+  const f = fixture(renderBetweenV2, { preparing: true, xr: true, loadingPhase: 'body-readiness', needsPose: false });
+  try {
+    const tracking = f.draw('between-progress').painted.join(' ');
+    assert.match(tracking, /controllers/i); assert.doesNotMatch(tracking, /T-pose|body-readiness/);
+    f.screen.update({ ...f.view, needsPose: true });
+    assert.match(f.draw('between-progress').painted.join(' '), /T-pose.*grips/i);
+  } finally { f.cleanup(); }
+});
+
 test('Between progress uses only explicit finite0..100 percent, never bytes or timer as readiness', () => {
   const f = fixture(renderBetweenV2, { preparing: true, loadingPhase: 'Downloading', loadedBytes: 0, totalBytes: 12345 });
   try {

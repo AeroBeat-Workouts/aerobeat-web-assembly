@@ -1,7 +1,6 @@
 // @ts-check
 
-// One deadline covers the complete foreground operation, including native tracking
-// readiness. A fetch-only timeout cannot bound response bodies or later imports.
+// Bound foreground loading and native startup, excluding time waiting for the athlete.
 export const SONG_PREPARATION_TIMEOUT_MS = 120_000;
 
 /** Console details for a caught failure; never include request objects or signed URL queries.
@@ -25,7 +24,7 @@ export function preparationFailureDetails(error, phase) {
 /**
  * The caller owns run/map identity and the visible Between state. Every actual
  * preparation stage receives this same signal; only real import steps renew it.
- * @param {{timeoutMs?: number, onProgress?: (progress: {phase: string, loadedBytes: number | null, totalBytes: number | null, job?: import('./next-song.js').SongJob}) => void}} [options]
+ * @param {{timeoutMs?: number, onProgress?: (progress: {phase: string, needsPose?: boolean, loadedBytes: number | null, totalBytes: number | null, job?: import('./next-song.js').SongJob}) => void}} [options]
  */
 export function createSongPreparation({ timeoutMs = SONG_PREPARATION_TIMEOUT_MS, onProgress = () => {} } = {}) {
   const controller = new AbortController();
@@ -34,10 +33,12 @@ export function createSongPreparation({ timeoutMs = SONG_PREPARATION_TIMEOUT_MS,
   /** @type {ReturnType<typeof setTimeout> | undefined} */
   let timer;
   const importSteps = new Set();
-  const arm = () => {
+  let pausedBudget = 0;
+  const remainingMs = () => progress.phase === 'body-readiness' ? pausedBudget : deadline - performance.now();
+  const arm = (budget = timeoutMs) => {
     clearTimeout(timer);
-    deadline = performance.now() + timeoutMs;
-    timer = setTimeout(() => controller.abort(new DOMException('Song preparation timed out', 'TimeoutError')), timeoutMs);
+    deadline = performance.now() + budget;
+    timer = setTimeout(() => controller.abort(new DOMException('Song preparation timed out', 'TimeoutError')), budget);
   };
   const report = (next) => {
     if (settled || controller.signal.aborted) return;
@@ -45,6 +46,13 @@ export function createSongPreparation({ timeoutMs = SONG_PREPARATION_TIMEOUT_MS,
     if (next.phase === 'import' && !importSteps.has(next.state)) {
       importSteps.add(next.state);
       arm();
+    } else if (typeof next.phase === 'string' && next.phase !== progress.phase) {
+      if (next.phase === 'body-readiness') {
+        pausedBudget = Math.max(0, remainingMs());
+        clearTimeout(timer);
+      } else if (progress.phase === 'body-readiness') {
+        arm(pausedBudget);
+      }
     }
     // Producer completion only means its save committed. Package loading,
     // hosted attachment and native calibration still belong to this operation.
@@ -53,6 +61,7 @@ export function createSongPreparation({ timeoutMs = SONG_PREPARATION_TIMEOUT_MS,
     if (typeof phase === 'string' && phase !== progress.phase) {
       progress.phase = phase; progress.loadedBytes = null; progress.totalBytes = null;
     }
+    if (typeof next.needsPose === 'boolean') progress.needsPose = next.needsPose;
     if (next.job) progress.job = Object.freeze({ ...next.job });
     if (Number.isFinite(next.loadedBytes) && next.loadedBytes >= 0) progress.loadedBytes = next.loadedBytes;
     if (Number.isFinite(next.totalBytes) && next.totalBytes >= 0) progress.totalBytes = next.totalBytes;
@@ -73,7 +82,7 @@ export function createSongPreparation({ timeoutMs = SONG_PREPARATION_TIMEOUT_MS,
       try {
         return await Promise.race([Promise.resolve().then(() => {
           controller.signal.throwIfAborted();
-          return task({ signal: controller.signal, onProgress: report, remainingMs: () => deadline - performance.now() });
+          return task({ signal: controller.signal, onProgress: report, remainingMs });
         }), cancelled]);
       } catch (error) {
         // Release any other in-flight stage on ordinary failure, not only timeout.
