@@ -281,7 +281,7 @@ function options(ctx) {
     restrictMultiplayer();
     const action = () => {
       if (band === 'under13') { state.account = 'guest'; state.chrome?.rebuild(); state.inputReady ? nav.go('home-v2', { panel: 'home' }) : nav.go('setup'); }
-      else nav.go('age', { ...params, edit: !signup });
+      else nav.go('age', { ...params, edit: !signup, multiplayerGuard: !signup });
     };
     const subtitle = band === 'under13' ? 'AeroBeat accounts are for ages 13 and over.' : 'Complete your birthday before choosing multiplayer options.';
     const label = band === 'under13' ? 'Keep playing as a guest' : 'Continue to birthday';

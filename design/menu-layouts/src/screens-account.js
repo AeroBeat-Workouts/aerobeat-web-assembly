@@ -450,6 +450,7 @@ function birthdayPicker(ctx, { edit = false } = {}) {
   const known = (label) => ({ label, ready: true, previousDisabled: false, nextDisabled: false });
   const model = () => ({ mode: edit ? 'edit' : 'signup', month: known(MONTHS[params.m]), day: known(String(params.d)),
     year: { ...known(String(params.y)), decreaseTenDisabled: false, increaseTenDisabled: false },
+    saveLabel: params.multiplayerGuard ? 'Continue' : undefined,
     disabled: false, saveDisabled: false, showBack: edit && !ctx.sharedBars, backDisabled: false });
   const step = (fn) => (delta) => { fn(delta); clampDay(params); screen.update(model()); };
   const screen = mountScreen(ctx, createBirthdayScreen, { model: model(), actions: {
