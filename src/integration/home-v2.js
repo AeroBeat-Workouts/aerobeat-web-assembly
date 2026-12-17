@@ -39,6 +39,7 @@ export function withPrimaryChrome(kit, initial, actions, selected, createBody) {
 export function homeScreenModel(view) {
   if (view.model) return view.model;
   const tile = (p, disabled) => ({ id: p.id, name: p.name, artwork: p.coverImage ?? null,
+    ...(p.coverLarge ? { coverLarge: p.coverLarge } : {}),
     completed: null, disabled, hover: { summary: p.total ?? null,
       songs: (p.songs ?? []).map(s => ({ id: s.id, title: s.title, length: s.length ?? null })) } });
   const rows = [

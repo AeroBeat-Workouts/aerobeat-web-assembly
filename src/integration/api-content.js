@@ -55,7 +55,7 @@ function songProgress(ports, progress) {
 }
 
 /** @typedef {import("./catalog.js").CatalogMap} CatalogMap */
-/** @typedef {import("./catalog.js").CatalogPlaylist} CatalogPlaylist */
+/** @typedef {import("./catalog.js").CatalogPlaylist & {coverLarge?: {webp?: string, ktx2?: string}}} CatalogPlaylist */
 /**
  * A song of an API playlist, as the menu and the run use it. `id` is the BeatSaver map id for
  * BeatSaver songs (for the vendor's original-audio lookup) and `provider:mapId` otherwise.
@@ -165,10 +165,17 @@ export function toMenuPlaylist(playlist, beatsaverMaps = new Map()) {
   }
   // Public playlists may include the published opener. Keep member artwork as fallback.
   const cover = typeof playlist.cover === 'string' && /^https:\/\/[^/\s]+\/\S+$/iu.test(playlist.cover) ? playlist.cover : null;
+  const large = obj(playlist.coverLarge);
+  const coverLarge = {};
+  for (const format of ['webp', 'ktx2']) {
+    const url = large[format];
+    if (typeof url === 'string' && /^https:\/\/[^/\s]\S*$/iu.test(url) && URL.canParse(url)) coverLarge[format] = url;
+  }
   // themeId: the playlist's catalog theme (theme kit contract playlistThemeFieldName), when it names one.
   // A removed playlist (DMCA) never plays: no maps, and `removed` says why and what replaces it.
   const removed = playlistRemoval(playlist);
   return { id: String(playlist.id ?? ""), name: String(playlist.title ?? playlist.id ?? "AeroBeat"), owner: "AeroBeat", source: "aerobeat-api", cover: removed ? null : cover, maps: removed ? [] : maps, themeId: typeof playlist.themeId === "string" && playlist.themeId ? playlist.themeId : null,
+    ...(!removed && Object.keys(coverLarge).length ? { coverLarge } : {}),
     ...(typeof playlist.date === "string" ? { date: playlist.date } : {}),
     ...(typeof playlist.description === "string" && playlist.description.trim() ? { description: playlist.description.trim() } : {}),
     ...(removed ? { removed } : {}), ...(playlist.swapped === true ? { swapped: /** @type {const} */ (true) } : {}) };

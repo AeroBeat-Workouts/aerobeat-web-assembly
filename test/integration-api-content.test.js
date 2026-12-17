@@ -22,6 +22,21 @@ test('only valid HTTPS song videos follow their individual playlist entries', ()
   assert.deepEqual(playlist.maps.map(song => song.video), values.map(value => value === url ? url : undefined));
 });
 
+test('playlist large covers retain only available HTTPS variants, never removed artwork', () => {
+  const webp = 'https://cdn.example.org/daily.webp?v=2', ktx2 = 'https://cdn.example.org/daily.ktx2';
+  const cover = 'https://cdn.example.org/thumb.jpg';
+  const playlist = toMenuPlaylist({ ...daily, cover, coverLarge: { webp, ktx2, extra: webp } });
+  assert.deepEqual(playlist.coverLarge, { webp, ktx2 });
+  assert.equal(playlist.cover, cover);
+  for (const bad of [undefined, null, {}, '/daily', 'http://cdn.example.org/daily', 'https://bad:port/daily']) {
+    assert.deepEqual(toMenuPlaylist({ coverLarge: { webp, ktx2: bad } }).coverLarge, { webp });
+    assert.deepEqual(toMenuPlaylist({ coverLarge: { webp: bad, ktx2 } }).coverLarge, { ktx2 });
+    assert.equal(toMenuPlaylist({ coverLarge: { webp: bad } }).coverLarge, undefined);
+  }
+  const removed = { reason: 'copyright', at: '2026-12-01' };
+  assert.equal(toMenuPlaylist({ ...daily, removed, coverLarge: { webp, ktx2 } }).coverLarge, undefined);
+});
+
 test('Library keeps the public HTTPS opener without replacing song artwork', () => {
   const cover = 'https://cdn.beatsaver.com/opener.jpg';
   const playlist = toMenuPlaylist({ ...daily, cover });

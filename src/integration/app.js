@@ -763,6 +763,7 @@ function playlistView(p) {
   if (!p) return null;
   const theme = themeCatalog.themes.find((t) => t.id === (p.themeId ?? registry.current().id));
   return { id: p.id, name: p.name, owner: p.owner, coverImage: imageFor(p.cover ?? p.maps[0]?.cover),
+    ...(p.coverLarge ? { coverLarge: p.coverLarge } : {}),
     songs: p.maps.map((m) => ({ id: m.id, title: m.songName, artist: m.artist, coverImage: imageFor(m.cover),
       length: Number.isFinite(m.seconds) ? `${Math.floor(m.seconds / 60)}:${String(Math.floor(m.seconds % 60)).padStart(2, "0")}` : null })),
     themeName: theme?.name ?? "", themeImage: imageFor(round5ThemePreviews[theme?.id] ?? theme?.previewUrl),
