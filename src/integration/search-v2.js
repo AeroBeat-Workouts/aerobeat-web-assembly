@@ -44,9 +44,8 @@ export function searchScreenModel(view, imageFor, query = view.query ?? '', typi
         { id: 'aerobeat', label: 'AeroBeat', selected: source === 'aerobeat', disabled: !page.some(matchesAeroBeat) },
         { id: 'beatsaver', label: 'BeatSaver', selected: source === 'beatsaver', disabled: !page.some(m => m.providerId === 'beatsaver') }] } },
     results: results.map(m => {
-      const ready = hasChart(m), title = m.songName || m.mapName;
-      // The grid clips the name and shows only duration; full summary is hover-only.
-      return { id: m.mapId, name: ready ? `AeroBeat chart · ${title}` : title,
+      const ready = hasChart(m);
+      return { id: m.mapId, name: m.songName || m.mapName, chartLabel: ready ? 'AeroBeat chart' : undefined,
         subtitle: [m.songAuthorName, m.levelAuthorName].filter(Boolean).join(' · '),
         summary: [time(m.durationSeconds), m.providerId, ready && 'AeroBeat chart available'].filter(Boolean).join(' · '),
         artwork: image(m.versions?.[0]?.coverUrl) };
