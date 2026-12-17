@@ -1,12 +1,43 @@
 // Genuine standing Pro login for the exclusively assigned Pico test slot.
-// Import is inert. Caller holds .standing-pro.lock; never persist storageState/trace.
-import { readFileSync } from 'node:fs';
+// Caller holds .browser.lock and, for non-pool accounts, .standing-pro.lock.
+// Never persist storageState/trace. Always await close() before closing the page.
+import { closeSync, openSync, readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 
-export const signInStandingPro = page => signInStanding(page, false);
+// Pico only. The kernel drops the lock on process exit. Never unlink lock files.
+export function leaseProSlot(slot, owner, directory = '/home/derrick/.dsh/projects/aerobeat') {
+  if (!Number.isInteger(slot) || slot < 1 || slot > 6) throw new Error('Expected numeric Pro slot 1–6');
+  if (slot === 6 && owner !== 'session-c19cd218-3f85-4a64-bfcb-ac617b1fc6bc') throw new Error('Slot 6 reserved for C19');
+  const fd = openSync(`${directory}/.standing-pro-${slot}.lock`, 'a', 0o600);
+  // flock runs on the shared open file description, not an independent path open.
+  const { status } = spawnSync('/usr/bin/flock', ['-n', '3'], { stdio: ['ignore', 'ignore', 'ignore', fd] });
+  if (status !== 0) {
+    closeSync(fd);
+    throw new Error('Pro slot unavailable');
+  }
+  let released = false;
+  return { prefix: `AEROBEAT_PRO_TEST_${slot}`, release() {
+    if (!released) closeSync(fd);
+    released = true;
+  } };
+}
+
+export async function signInStandingPro(page, slot, owner) {
+  if (arguments.length === 1) return signInStanding(page, false);
+  const lease = leaseProSlot(slot, owner);
+  try {
+    const session = await signInStanding(page, false, lease.prefix);
+    let closing;
+    return { close: () => closing ??= session.close().finally(lease.release) };
+  } catch (error) {
+    lease.release();
+    throw error;
+  }
+}
 export const signInStandingAdmin = page => signInStanding(page, true);
 
-async function signInStanding(page, admin) {
+async function signInStanding(page, admin, prefix = admin ? 'AEROBEAT_ADMIN' : 'AEROBEAT_PRO') {
   if (admin && new URL(page.url()).href !== 'https://www.aerobeat-workouts.com/review/latest-game/integration.html') throw new Error('Expected Latest Game');
   if (process.env.DEBUG || process.env.PWDEBUG || process.env.AEROBEAT_STORAGE_STATE) throw new Error('Standing account forbids debug and disk storage state');
   const require = createRequire('/home/derrick/.dsh/projects/aerobeat/aerobeat-vendor-aws/package.json');
@@ -31,8 +62,7 @@ async function signInStanding(page, admin) {
   try {
     await page.waitForFunction(() => window.__integration?.authReady);
     if (!await page.evaluate(async () => { const x = window.__integration; await x.authReady; return !x.auth.signedIn && !x.auth.athlete; })) throw new Error('Fresh guest context required');
-    const keys = admin ? ['AEROBEAT_ADMIN_EMAIL', 'AEROBEAT_ADMIN_PASSWORD', 'AEROBEAT_PRO_CLIENT_ID']
-      : ['AEROBEAT_PRO_EMAIL', 'AEROBEAT_PRO_PASSWORD', 'AEROBEAT_PRO_CLIENT_ID'];
+    const keys = [`${prefix}_EMAIL`, `${prefix}_PASSWORD`, 'AEROBEAT_PRO_CLIENT_ID'];
     const selected = {};
     for (const line of readFileSync('/home/derrick/.dsh/.env', 'utf8').split(/\r?\n/u)) {
       const match = line.match(/^\s*(?:export\s+)?(AEROBEAT_\w+)\s*=\s*(.*?)\s*$/u);
