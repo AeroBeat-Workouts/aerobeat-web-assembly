@@ -66,7 +66,7 @@ import thirdPartyLicensesUrl from "../../THIRD_PARTY_LICENSES.txt?url";
 import thirdPartyLicensesText from "../../THIRD_PARTY_LICENSES.txt?raw";
 import { renderPrivacyV2, renderThemesV2 } from "./utilities-v2.js";
 import { buildIdentityText } from "./build-identity.js";
-import { previewScreenModel } from "./preview-screen-model.js";
+import { chartSettings, previewScreenModel } from "./preview-screen-model.js";
 import { BRAND_PROVIDER_LOGO_URL } from "@aerobeat/web-ui/brand";
 import { previewShareActions, sharedPreview } from "./preview-share.js";
 import { getGameSetupSnapshot, setGameSetupSnapshot } from "../game-setup-coordinator.js";
@@ -113,7 +113,8 @@ const pick = (/** @type {{provider: string, mapId: string}} */ song, /** @type {
 const apiContent = createApiContent({ game, say, getToken: auth.getToken, signedIn: () => auth.signedIn, tokenReady: auth.tokenReady, pick });
 // Preparation belongs to the exact run, not mutable Preview choices at a later poll.
 const nextSong = createNextSongPreparation(async (map, via, options, run) => {
-  const difficulty = run.settings?.songEdits?.get(map)?.difficulty ?? run.settings?.difficulty;
+  const edit = run.settings?.songEdits?.get(map);
+  const { difficulty, charts } = chartSettings(edit?.difficulty ?? run.settings?.difficulty, edit?.charts ?? run.settings?.charts);
   if (map.library) {
     if (effectiveAthleteDifficulty(difficulty).mode === "automatic") return map.library;
     const song = game.libraryView.songs.find((song) => song.collectionId === map.library.collectionId);
@@ -123,7 +124,7 @@ const nextSong = createNextSongPreparation(async (map, via, options, run) => {
   // Catalog-only BeatSaver cards use the same server preparation as API cards.
   // A cache miss must never generate charts on the athlete's XR render thread.
   const song = apiContent.isApiSong(map) ? map : { ...map, provider: "beatsaver", mapId: map.id };
-  const selection = await apiContent.prepare(song, via, { ...options, recipe, difficulty, deferRefresh: options.background,
+  const selection = await apiContent.prepare(song, via, { ...options, recipe, difficulty, charts, deferRefresh: options.background,
     // Preview owners have no run purpose until actual Workout promotion.
     // Authorized next-song prefetch already belongs to a real playing run.
     readOnly: options.background && !run.purpose,
@@ -134,7 +135,7 @@ const nextSong = createNextSongPreparation(async (map, via, options, run) => {
 }, async (selection, { signal }) => {
   if (selection) await game.refreshLibrary(undefined, { autoSelect: false, preparedSelection: selection, signal });
 }, (run, map) => JSON.stringify([map.provider ?? 'beatsaver', map.mapId ?? map.id, map.versionHash ?? null,
-  run.recipe, run.settings, run.settings?.songEdits?.get(map)?.difficulty, vertical.previewAuthGeneration, state.athleteTier,
+  run.recipe, run.settings, run.settings?.songEdits?.get(map), vertical.previewAuthGeneration, state.athleteTier,
   calibrationUi.generation, game.connectedGeneration]));
 /** GET /v1/inbox, POST /v1/inbox/:id/read (signed in; null = no inbox shown). */
 const inbox = createInbox({ request: (path, o) => auth.api.request(path, o), signedIn: () => auth.signedIn });
@@ -1108,7 +1109,7 @@ function primaryView() {
   if (vertical.route === "preview") {
     const choices = previewChoices(), modifiers = previewModifiers();
     const needsVr = choices.lane !== "off" && !menu.xr.active;
-    const view = { ...shared, ...choices, modifiers, difficulty: vertical.difficulty, xr: Boolean(menu.xr.active),
+    const view = { ...shared, ...choices, modifiers, difficulty: vertical.difficulty, charts: vertical.charts, xr: Boolean(menu.xr.active),
       handle: auth.athlete?.friends?.handle, tierLabel: tierLabel(state.athleteTier),
       obstaclesOff: modifiers.noObstacles ?? !getGameSetupSnapshot().obstaclesEnabled,
       playlist: playlistView(vertical.playlist), page: vertical.page, playDisabled: needsVr || modifiers.locked,
@@ -1261,7 +1262,7 @@ function clearPreviewPreparation() {
 function workoutPreparationSnapshot(playlist, choices = previewChoices()) {
   const { locked, ...modifiers } = previewModifiers();
   return { recipe: createRunRecipe(choices), settings: Object.freeze({ modifiers: Object.freeze(modifiers),
-    difficulty: vertical.difficulty,
+    difficulty: vertical.difficulty, charts: chartSettings(vertical.difficulty, vertical.charts).charts,
     ...(playlist === vertical.playlist && vertical.songEdits && { songEdits: vertical.songEdits }),
     useTheme: isThemePickerTier(state.athleteTier) ? readPlaylistThemeToggle(pickerStorage(), playlist.id) !== false : true }),
     athlete: auth.athlete, tier: state.athleteTier, authGeneration: vertical.previewAuthGeneration,
@@ -1494,6 +1495,8 @@ function showRound5(route, supplied = null, actions = null) {
       return { ...screen, remove() { remove(); entry.dispose(); } };
     } else if (route === "preview") {
       const playlist = vertical.playlist;
+      const validChoice = (difficulty, charts) => ["auto", 1, 2, 3, 4, 5].includes(difficulty) &&
+        chartSettings(difficulty, charts).charts === charts;
       const editSong = (id, patch) => {
         if (!round5Host?.active || vertical.route !== "preview" || vertical.playlist !== playlist || vertical.busy || starting) return;
         const map = playlist.maps.find(m => (m.id ?? m.mapId ?? m.collectionId) === id);
@@ -1518,15 +1521,28 @@ function showRound5(route, supplied = null, actions = null) {
           void startRun("play", p, queue[0], Boolean(menu.xr.active), queue).catch((error) => { vertical.error = message(error); refreshRound5(); say(`Could not start: ${message(error)}`); }); },
         options: () => { showRound5("options"); }, selectMode,
         setLane: selectPreviewLane, setKnees: selectPreviewKnees, setModifier: selectPreviewModifier,
-        setDifficulty: (value) => { vertical.difficulty = value; refreshRound5(); },
+        setDifficulty: (value) => {
+          vertical.difficulty = value;
+          vertical.charts = chartSettings(value, vertical.charts).charts;
+          refreshRound5();
+        },
         previewActions: {
           ...previewShareActions({ playlist: vertical.playlist, menu,
             current: () => round5Host?.active && vertical.route === "preview" && !vertical.busy &&
               vertical.playlist?.id === view.model.playlist.id,
             copied: () => say("Link copied", 1600) }),
+          setChoice: (difficulty, charts) => {
+            if (!round5Host?.active || vertical.route !== 'preview' || vertical.playlist !== playlist || vertical.busy || starting) return;
+            if (!validChoice(difficulty, charts)) return;
+            vertical.difficulty = difficulty;
+            vertical.charts = charts;
+            refreshRound5();
+          },
+          setSongChoice: (id, difficulty, charts) => {
+            if (validChoice(difficulty, charts)) editSong(id, { difficulty, charts });
+          },
           setSongPreview: setSongAudioPreview,
           setSongSkipped: (id, skipped) => { if (typeof skipped === "boolean") editSong(id, { skipped }); },
-          setSongDifficulty: (id, difficulty) => { if (["auto", 1, 2, 3, 4, 5].includes(difficulty)) editSong(id, { difficulty }); },
           usePlaylistSettings: id => editSong(id, null),
           reportPlaylist(playlistId, category) {
             const playlist = vertical.playlist;
@@ -1568,7 +1584,11 @@ function showRound5(route, supplied = null, actions = null) {
         } });
       else if (route === "options") screen = renderOptionsV2(kit, menuIdentityView(view), { ...navigation,
         back: () => showRound5("preview"), done: () => showRound5("preview"),
-        setDifficulty: (value) => { vertical.difficulty = value; refreshRound5(); },
+        setDifficulty: (value) => {
+          vertical.difficulty = value;
+          vertical.charts = chartSettings(value, vertical.charts).charts;
+          refreshRound5();
+        },
         setOption: (key, on) => { if (key === "obstaclesOff") selectPreviewModifier("noObstacles", on); } });
       else if (route === "info") screen = renderInfoAboutV2(kit, menuIdentityView({ title: "Info / About", notices: [{
         id: "third-party-notices", name: "Third-party notices", license: "Full license texts", copyright: null,

@@ -17,6 +17,18 @@ function song(map, patch = {}) {
   return playlist([map], patch).songs[0];
 }
 
+test('free manual chart choice follows each song difficulty, not the playlist lock', () => {
+  for (const difficulty of ['auto', 1, 2, 3, 4, 5]) {
+    const locked = difficulty === 'auto' || difficulty === 1;
+    const model = previewScreenModel({ playlist: { maps: [provider] }, modifiers: {}, paid: false,
+      imageFor: () => null, difficulty, charts: 'beatsaver',
+      songEdits: new Map([[provider, { difficulty: locked ? 3 : 1, charts: 'beatsaver' }]]) });
+    assert.deepEqual(model.settings, { difficulty, charts: locked ? 'aerobeat' : 'beatsaver', chartsLocked: locked });
+    assert.deepEqual(model.playlist.songs[0].settings, { difficulty: locked ? 3 : 1,
+      charts: locked ? 'beatsaver' : 'aerobeat', chartsLocked: !locked });
+  }
+});
+
 test('guest daily forwards the decoded logo and rounds the total once', () => {
   const providerLogo = {};
   const daily = playlist([210, 210, 270, 272].map(seconds => ({ ...provider, seconds })),

@@ -7,12 +7,16 @@ const finite = value => typeof value === 'number' && Number.isFinite(value) && v
 const copy = value => typeof value === 'string' ? value : '';
 const length = seconds => finite(seconds) ? `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}` : null;
 
+// Preference is distinct from the actual source of a prepared chart.
+export function chartSettings(difficulty, preference) {
+  const chartsLocked = ![2, 3, 4, 5].includes(difficulty);
+  return { difficulty, charts: !chartsLocked && preference === 'beatsaver' ? 'beatsaver' : 'aerobeat', chartsLocked };
+}
+
 /** @param {object} view Complete actual Root preview snapshot, including raw playlist. */
 export function previewScreenModel(view) {
   const playlist = view.playlist, maps = playlist?.maps ?? [];
-  const settings = { difficulty: view.difficulty, charts: 'aerobeat', chartsLocked: true };
-  // This host currently prepares AeroBeat charts only. No original-provider
-  // chart-selection capability or saved-playlist store is invented for the UI.
+  const settings = chartSettings(view.difficulty, view.charts);
   const hand = view.modifiers.oneHanded === null ? 'off'
     : ['left', 'right'].includes(view.modifiers.oneHanded) ? view.modifiers.oneHanded : null;
   const rate = [1, 1.25, 0.75].includes(view.modifiers.speed) ? view.modifiers.speed : null;
@@ -28,7 +32,7 @@ export function previewScreenModel(view) {
       id: map.id ?? map.mapId ?? map.collectionId,
       title: copy(map.songName), artist: copy(map.artist), length: length(map.seconds),
       source: { kind: 'aerobeat', label: 'AeroBeat', mapper: null, logo: view.providerLogo ?? null },
-      settings: { ...settings, difficulty: edit?.difficulty ?? settings.difficulty },
+      settings: chartSettings(edit?.difficulty ?? settings.difficulty, edit?.charts ?? settings.charts),
       skipped: Boolean(map.removed || edit?.skipped), overridden: Boolean(edit), playEnabled: !map.removed,
       unavailableReason: map.removed ? 'Removed after a copyright notice' : null,
       artwork: view.imageFor(map.cover),

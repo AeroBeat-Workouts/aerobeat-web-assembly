@@ -35,6 +35,65 @@ const upload = { ...map, id: 'upload:unit', provider: 'upload', mapId: 'unit' };
 const youtube = { ...map, id: 'youtube:unit', provider: 'youtube', mapId: 'unit' };
 const signedAudioUrl = 'https://aerobeat-charts.example/unit-final.ogg?signature=test';
 const selectedRecipe = (lane = '90', mode = 'flow', knees = true) => ({ musicalVariants: { profile: 'selected-v1', mode, lane, knees } });
+
+test('manual BeatSaver chart choices isolate package requests and prewarm keys', async () => {
+  const keys = new Set([apiSongPreparationKey(map)]);
+  for (const [difficulty, expected] of [['auto', null], [1, null], [2, 'Normal'], [3, 'Hard'], [4, 'Expert'], [5, 'ExpertPlus']]) {
+    const choice = { charts: 'beatsaver', difficulty };
+    const requests = [];
+    const api = createApiClient({ fetch: async input => {
+      const url = new URL(input);
+      requests.push([url.pathname, url.searchParams.get('originalDifficulty')]);
+      return Response.json({ message: 'unit cache miss' }, { status: 404 });
+    } });
+    await assert.rejects(prepareApiSong(api, map, { ...choice, readOnly: true, importPackages: noFallback }, noFallback), /unit cache miss/);
+    assert.deepEqual(requests, [[`/v1/maps/beatsaver/${map.mapId}/package`, expected]]);
+    keys.add(apiSongPreparationKey(map, null, choice));
+    assert.equal(apiSongPreparationKey(map, null, { charts: 'aerobeat', difficulty }), apiSongPreparationKey(map));
+    assert.equal(apiSongPreparationKey(upload, null, choice), apiSongPreparationKey(upload));
+  }
+  assert.equal(keys.size, 5);
+});
+for (const variant of ['original', 'fallback', 'cold', 'bad digest', 'missing', 'neighbor', 'wrong binding']) test(`manual package provenance: ${variant}`, async () => {
+  const fixture = await sourceAudioFixture(), recipe = selectedRecipe();
+  const bundle = fixture.bundle;
+  if (variant !== 'missing') {
+    bundle.chartOrigin = variant === 'fallback' ? 'aerobeat' : 'beatsaver';
+    bundle.chartFallback = variant === 'fallback';
+    if (!bundle.chartFallback) {
+      bundle.packages = [{ ...bundle.packages[0], difficulty: variant === 'neighbor' ? 'Expert' : 'Hard', packageId: 'exact-hard' }];
+      bundle.musicalVariants = { chartBindings: [{ packageId: variant === 'wrong binding' ? 'other' : 'exact-hard' }] };
+    }
+  }
+  const digest = sha256(new TextEncoder().encode(JSON.stringify(bundle)));
+  const location = `/v1/jobs/cold?musicalVariants=${encodeURIComponent(JSON.stringify(recipe.musicalVariants))}`;
+  const transport = sourceTransport(fixture, { recipe, override(input, options) {
+    const url = new URL(input);
+    if (!url.pathname.endsWith('/package')) {
+      assert.equal(url.searchParams.has('originalDifficulty'), false);
+      if (variant === 'cold' && options.method === 'POST') {
+        assert.deepEqual(JSON.parse(options.body), { provider: map.provider, mapId: map.mapId, via: 'playlist', recipe });
+        return Response.json({ state: 'queued' }, { status: 202, headers: { location } });
+      }
+      return;
+    }
+    assert.equal(url.searchParams.get('originalDifficulty'), 'Hard');
+    assert.equal(url.searchParams.get('musicalVariants'), JSON.stringify(recipe.musicalVariants));
+    if (variant === 'cold') return Response.json(bundle);
+    return Response.json(bundle, { headers: { 'x-aerobeat-sha256': variant === 'bad digest' ? '0'.repeat(64) : digest } });
+  } });
+  const pending = prepareApiSong(transport.api, map, { recipe, charts: 'beatsaver', difficulty: 3, importPackages: null,
+    importConverted: async () => ({ collectionId: 'c', packageId: 'p' }) }, noFallback);
+  if (['original', 'fallback', 'cold'].includes(variant)) {
+    assert.deepEqual(await pending, { collectionId: 'c', packageId: 'p', chartOrigin: bundle.chartOrigin, chartFallback: bundle.chartFallback, packageSha256: digest });
+    if (variant === 'cold') {
+      const poll = transport.calls[1];
+      assert.equal(poll.method, 'GET');
+      assert.equal(poll.url.pathname + poll.url.search, location);
+    }
+  } else await assert.rejects(pending, /origin unavailable|difficulty mismatch|binding mismatch|digest mismatch/);
+});
+
 // Metadata echoes the digest of the actual synthetic response, not an invented hash.
 const finalIdentity = (recipe, bundle) => ({ state: 'done', chartKey: `exact-chart-${recipe.musicalVariants.mode}-${recipe.musicalVariants.lane}-${recipe.musicalVariants.knees}`, packageSha256: sha256(new TextEncoder().encode(JSON.stringify(bundle))), selectedMusicalProfile: recipe.musicalVariants });
 const deferred = () => { let resolve; const promise = new Promise(r => { resolve = r; }); return { promise, resolve }; };
@@ -304,7 +363,8 @@ for (const cached of [true, false]) test(`actual app Preview caller refresh/diff
   // Execute the real app callback, not a duplicate forwarding implementation.
   const app = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
   const callback = app.split('const nextSong = createNextSongPreparation(')[1].split('}, async (selection, { signal }) =>')[0] + '}';
-  const prepare = new Function('apiContent', 'selectedApiRecipe', `return (${callback});`)(content, () => null);
+  const { chartSettings } = await import('../src/integration/preview-screen-model.js');
+  const prepare = new Function('apiContent', 'selectedApiRecipe', 'chartSettings', `return (${callback});`)(content, () => null, chartSettings);
   let completed = deferred();
   const owner = createNextSongPreparation(async (...args) => { try { return await prepare(...args); } finally { completed.resolve(); } });
   let preview;
