@@ -10,7 +10,7 @@ import { applyTheme, themeRows } from './theme-seam.js';
 import { mountScreen } from './shared-screen.js';
 
 /** Mockup-only copy and loading/fallback gradients per base theme. Rows, ids, labels, admin
- * flags and preview images come from the shared kit's themeList() via the theme seam. */
+ * flags and preview images come from the shared kit's themeWorlds() via the theme seam. */
 const BASE_ART = {
   // focusY: which part of a wide preview a short list row shows (0 top … 1 bottom). Aqua's centre is its pale, hazy
   // horizon, so the row shows the bright sea instead (critic r1 183: washed out).
@@ -20,7 +20,7 @@ const BASE_ART = {
   'frutiger-aero': { description: 'Green meadows, glass towers and floating bubbles.', gradient: ['#8FD3F4', '#5DBB3F'] },
 };
 const FALLBACK_ART = { description: '', gradient: ['#7CC8F0', '#2EC9CF'] };
-/** Themes this athlete can see: the kit rows (admin-only rows need state.admin), with local art copy. */
+/** The kit's base worlds with local art copy. */
 export const visibleThemes = () => themeRows().map(row => ({ ...row, name: row.label, ...(BASE_ART[row.baseId] ?? FALLBACK_ART) }));
 /** Review-local Settings > Theme state: the browsed (highlighted) row. List offset and mobile tab are the
  * presenter's own presentation state. */

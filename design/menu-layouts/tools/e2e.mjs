@@ -4939,23 +4939,21 @@ async function checkThemeSelector() {
   ok((await page.evaluate(() => window.__ml.state.theme)) === 'frutiger-aqua' && (await page.evaluate(() => window.__ml.palette.name === 'dark' && window.__ml.palette.panelFill.toLowerCase() === '#0b4566')) && (await part('theme-switch'))?.text.includes('Current theme'),
     'switching back to Frutiger Aqua restores the current Dark look and Current theme');
   for (const [panel, content] of groups) await checkInnerPadding(panel, content);
-  // Admin athletes (Demo → Athlete: Admin) also get every kit border variant as its own row.
+  // Admin sees the same four worlds as every other athlete, never border studies.
   await demoAction('account-admin'); await checkpoint();
   const adminRows = await themeRows();
-  const kitRows = await page.evaluate(() => window.__ml.themeRows().map(r => ({ id: r.id, label: r.label, adminOnly: r.adminOnly })));
-  ok(await page.evaluate(() => window.__ml.state.admin === true) && kitRows.some(r => r.adminOnly) && JSON.stringify(adminRows.map(r => r.key)) === JSON.stringify(kitRows.map(r => `theme-row-${r.id}`)),
-    `native Demo Admin: Theme lists every kit themeList() row, variants included: ${JSON.stringify(adminRows.map(r => r.key))}`);
-  const aurora = kitRows.findIndex(r => r.id === 'frutiger-aero--aero-aurora'), auroraLabel = kitRows[aurora]?.label;
-  // Rows visible above the centred chevron pair (live: depends on the band); scroll until Aurora is the last one.
-  const shownRows = await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && !i.disabled && /^theme-row-/.test(i.key)).length);
-  for (let n = 0; n < aurora - shownRows + 1; n++) await change('theme-down');
-  ok((await themeOffset()) === aurora - shownRows + 1 && (await part('theme-row-frutiger-aero--aero-aurora'))?.interactive
-    && (await part('theme-row-frutiger-aero--aero-aurora'))?.text.includes(auroraLabel) && !(await part('theme-row-frutiger-aero--aero-aurora'))?.text.some(t => t.includes('--')), `admin rows scroll into view and show only their kit labels: ${auroraLabel}`);
-  await change('theme-row-frutiger-aero--aero-aurora');
-  ok(await previewShows(auroraLabel), 'admin variant row updates the preview');
+  const worldIds = ['frutiger-aqua', 'winter-holidays', 'new-years', 'frutiger-aero'];
+  ok(await page.evaluate(() => window.__ml.state.admin === true) && JSON.stringify(adminRows.map(r => r.key)) === JSON.stringify(worldIds.map(id => `theme-row-${id}`)),
+    `native Demo Admin lists only four worlds: ${JSON.stringify(adminRows.map(r => r.key))}`);
+  const shownRows = adminRows.filter(r => r.interactive).length;
+  for (let n = shownRows; n < worldIds.length; n++) await change('theme-down');
+  const aero = await part('theme-row-frutiger-aero');
+  ok((await themeOffset()) === worldIds.length - shownRows && aero?.interactive && aero.text.includes('Frutiger Aero'), 'Admin can scroll to Frutiger Aero');
+  await change('theme-row-frutiger-aero');
+  ok(await previewShows('Frutiger Aero'), 'Admin world selection updates the preview');
   await change('theme-switch');
-  ok((await page.evaluate(() => window.__ml.state.theme)) === 'frutiger-aero--aero-aurora' && (await part('theme-switch'))?.text.includes('Current theme'), 'admin Switch theme records the canonical variant id frutiger-aero--aero-aurora');
-  ok(await page.evaluate(() => window.__ml.applyTheme('not-a-theme') === false && window.__ml.state.theme === 'frutiger-aero--aero-aurora'), 'seam rejects an unknown id without changing the theme');
+  ok((await page.evaluate(() => window.__ml.state.theme)) === 'frutiger-aero' && (await part('theme-switch'))?.text.includes('Current theme'), 'Admin applies the base world');
+  ok(await page.evaluate(() => window.__ml.applyTheme('not-a-theme') === false && window.__ml.state.theme === 'frutiger-aero'), 'seam rejects an unknown id without changing the theme');
   await change('theme-up');
   await page.evaluate(() => window.__ml.applyTheme('frutiger-aqua')); await checkpoint();
   await demoAction('account-admin'); await checkpoint();
