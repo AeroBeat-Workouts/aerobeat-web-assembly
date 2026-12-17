@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**Dec 17, 6:25 PM ET — Latest only.** Derrick approved six batches through bb75. Start with sign-up #420, then Fever R3, Scoreboard and end-of-playlist R4 with the Goal fix, Pause with Up Next, Themes R2 and the global leaderboard when ready. Verify both build labels and Guest desktop, phone and IWER on each batch before reporting. No RC or Live. Keep Search dc445, setup order s4nit and other review-only changes out.
+
+Sign-up is pushed privately on Game `7d85fec6` through `432421fa` and SDK `94d71c0` through `e478e8e` (both `review/467-signup-latest`). Game onboarding passed 20/20 and the SDK API validator passed. Only the shared top-nav handle error toast is included, not the mouse or Premium replacements. Demo adapter `5ccd7870` on `70440b9f` needs the new-account journey checked against this SDK. Wait for that check and e5a4's verified custom-handle deployment before publishing. The separate My Music blocker is resolved on all six synthetic accounts per e5a4. C19 started one local Auto slot 6 check; B needs separate browser clearance.
+
 Status: in progress. Owner: Lead467, `session-4672642e-3b18-4eaa-b364-1df9269fb221`. Coordinator: `pico/session-bb753827-0df8-4e8c-ab91-f9a08e21b1d1`.
 
 Repository: this worktree, branch `menu-integration`. Umbrella Bead: `aerobeat-web-assembly-0ruxr`. Goal: `goal-51b6805c-db76-482b-ab03-37e5b7171bc2`, maximum safe integer rounds. Lead467's native acceptance tracker owns all 166 required rows: the original150, six initial human-playtest P0s, five later webcam/Preview/design requirements, four approved scrolling-input checks and the urgent Home idle-stability check. This plan is not a second live matrix.
