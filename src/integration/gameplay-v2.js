@@ -185,7 +185,7 @@ function feedback(view) {
 // The Playing screen owns the decoder, never the clock. Removing it (including
 // manual Pause) cancels downloads; resume rejoins at the native HUD position.
 function songVideo() {
-  let element, source, index, failed = false;
+  let element, source, index, failed = false, lastCheckSec = -Infinity;
   function release() {
     if (!element) return;
     element.pause();
@@ -215,8 +215,16 @@ function songVideo() {
     }
     if (!playing && !media.paused) media.pause();
     if (!media.readyState || media.seeking) return null;
-    // Let the decoder run between corrections rather than seeking every tick.
-    if (Math.abs(media.currentTime - seconds) > (playing ? .2 : .04)) media.currentTime = seconds;
+    // Start at the latest native position, including a nonzero cut or resume.
+    // Don't chase a moving target while the decoder is still buffering.
+    if (media.paused) {
+      if (playing || Math.abs(media.currentTime - seconds) > .04) media.currentTime = seconds;
+      lastCheckSec = -Infinity;
+    } else if (media.readyState >= 2 && (seconds < lastCheckSec || seconds - lastCheckSec >= .5)) {
+      // Check the first decoded frame, then twice per song second.
+      lastCheckSec = seconds;
+      if (Math.abs(media.currentTime - seconds) > .1) media.currentTime = seconds;
+    }
     if (playing && media.paused) media.play().catch(error => {
       if (element === media && error.name !== 'AbortError') { failed = true; release(); }
     });
