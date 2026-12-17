@@ -83,7 +83,7 @@ import { inspectBeatSaverArchive, computeBeatSaverMapHash } from '@aerobeat/web-
 import { preparationFailureDetails } from '../src/integration/song-preparation.js';
 import { installRound5CanvasObserver, captureRound5Snapshot } from './round5-capture-observation.mjs';
 import { installRound5BootObserver, assessRound5Boot } from './round5-boot-observation.mjs';
-import { witnessedCameraContinue, witnessedBetweenResume } from './round5-checkpoint-witness.mjs';
+import { menuToastMatches, witnessedCameraContinue, witnessedBetweenResume } from './round5-checkpoint-witness.mjs';
 import { workoutAccountConfig } from './workout-account-fixture.mjs';
 import { featureProofConfig, readKneeLockFeature, readPreviewViewsFeature, readPreviewFeatureIntent, observeFeatureMediaPipeRequests, installFeatureFailureSanitizer, installKneeFeatureInput, installModifierFeatureObservation, assessMirroredFeature, assessAccessibilityFeature, assessPlaybackFeature } from './feature-proof-scenarios.mjs';
 import { installFeatureProofMedia } from './feature-proof-media.mjs';
@@ -2146,6 +2146,9 @@ async function round5FirstVertical(J) {
   const inputs = [], inputAttempts = [], probes = [], popupChecks = [];
   let world = null, installNativeObservation = null, returningEvidence = null;
   const route = (id, timeout = 20000) => until(page, (wanted) => window.__integration?.round5.route === wanted && !window.__integration.menu.moving, id, timeout);
+  const premiumMessage = 'Part of AeroBeat Premium';
+  const premiumVisible = () => ev(menuToastMatches, premiumMessage);
+  const expectPremium = async () => must(`${J.j} Premium replaces the top bar`, await until(page, menuToastMatches, premiumMessage, 2500));
   const probe = async (label) => {
     const state = await ev(() => {
       const x = window.__integration, g = x.game, session = g.graph?.gameplay.getSnapshot().session;
@@ -2158,7 +2161,7 @@ async function round5FirstVertical(J) {
           status: x.camera?.status ?? null, controllerButtons: document.querySelectorAll('.aerobeat-camera-button').length },
         xrSessions: window.__xrRec ? { requests: window.__xrRec.calls.length, ends: window.__xrRec.ends } : null,
         parts: [...(x.round5.kit?.items ?? [])].filter((p) => p.alive && !p.removing && !p.hidden)
-          .map((p) => ({ key: p.key, id: p.id, disabled: Boolean(p.disabled), locked: Boolean(p.locked), x: p.x, y: p.y, w: p.w, h: p.h ?? p.w })) };
+          .map((p) => ({ key: p.key, id: p.id, disabled: Boolean(p.disabled), locked: Boolean(p.locked), toastMuted: Boolean(p.toastMuted), x: p.x, y: p.y, w: p.w, h: p.h ?? p.w })) };
     });
     if (label === 'final-or-failure') {
       const actual = await gameState(J, true);
@@ -2303,7 +2306,7 @@ async function round5FirstVertical(J) {
         if (hovered) window.__round5RayObservation?.record('ray-hover');
         return hovered;
       }, p.id, 6000));
-      if (key === 'opt-difficulty' || key === 'preview-mod-noObstacles') must(`${J.j} ray hover alone cannot open Premium`, await ev(() => ![...window.__integration.round5.kit.items].some((p) => p.key === 'premium-tip' && !p.removing)));
+      if (key === 'opt-difficulty' || key === 'preview-mod-noObstacles') must(`${J.j} ray hover alone cannot open Premium`, !await premiumVisible());
       beforeInput?.(p);
       if (nativeBriefMenu) {
         const result = await ev(async ({ id, key, heldMove }) => {
@@ -2810,12 +2813,12 @@ async function round5FirstVertical(J) {
       await ev(label => window.__featureProofMedia.still(label), 'knee-lock-off-crown');
       const held = await select('preview-mod-knees', true); row.blockedAttempt = { channel: 'native IWER ray hold', ...await activation(held) };
       row.afterAttempt = await observe('knee-lock-after-attempt');
-      row.premiumHint = await ev(() => [...window.__integration.round5.kit.items].some(p => ['premium-close', 'premium-tip'].includes(p.key) && p.alive && !p.removing && !p.hidden));
+      row.premiumHint = await premiumVisible();
       await ev(label => window.__featureProofMedia.still(label), 'knee-lock-native-attempt');
       // A consumed hold may legitimately show Premium. Never require consumed=false.
       if (!row.blockedAttempt.sameAttempt || row.afterAttempt.knees !== false || row.afterAttempt.run || !row.afterAttempt.row.locked
         || JSON.stringify(row.afterAttempt.modifiers) !== JSON.stringify(row.before.modifiers)) throw new Error('Native locked knee attempt changed genuine settings or started a run');
-      if (await until(page, () => [...window.__integration.round5.kit.items].some(p => p.key === 'premium-close' && p.alive && !p.removing && !p.hidden), null, 300)) await select('premium-close');
+      if (row.blockedAttempt.consumed) await expectPremium();
       row.lockRequests = J.dailyNetwork.requests.slice(boundary);
       if (row.lockRequests.some(r => r.musicalVariants || r.invalidSelector)) throw new Error('Locked knee attempt requested paid profile');
       const startBoundary = J.dailyNetwork.requests.length, play = await select('preview-workout-cta'); row.activation = await activation(play);
@@ -4102,7 +4105,7 @@ async function round5FirstVertical(J) {
         const before = await ev(() => window.__integration.registry.current().id);
         await select('theme-switch', true);
         must(`${J.j} locked theme Switch cannot change real world`, await ev(id => window.__integration.registry.current().id === id, before));
-        if (await until(page, () => [...window.__integration.round5.kit.items].some(p => p.key === 'premium-close' && p.alive && !p.removing && !p.hidden), null, 300)) await select('premium-close');
+        if (!themeSwitch.disabled) await expectPremium();
       }
       await select('back'); must(`${J.j} Themes Back`, await route('settings'));
       await select('back'); must(`${J.j} Settings Back`, await route('home'));
@@ -4115,9 +4118,9 @@ async function round5FirstVertical(J) {
           difficulty: x.round5.difficulty, run: Boolean(x.state.run) };
       });
       const choose = async key => {
-        await select(key);
-        const premium = await until(page, () => [...window.__integration.round5.kit.items].some(p => p.key === 'premium-close' && p.alive && !p.removing && !p.hidden), null, 300);
-        if (premium) { must(`${J.j} Premium appears only for non-paid access`, !expected.paid); await select('premium-close'); }
+        const choice = await select(key);
+        if (expected.paid) must(`${J.j} paid ${key} has no Premium toast`, !await premiumVisible());
+        else if (choice.locked && !choice.disabled) await expectPremium();
       };
       const baseline = await settings();
       must(`${J.j} native free Flow Workout is selectable`, !(await target('preview-workout-cta')).disabled && !(await target('preview-workout-cta')).locked);
@@ -4255,11 +4258,11 @@ async function round5FirstVertical(J) {
       const downgraded = await applyAccount('free', 'options');
       must(`${J.j} real free account switch clears paid Fixed and locks the native control`, downgraded.difficulty === 'auto'
         && downgraded.effectiveMode === 'automatic' && downgraded.locked === true, JSON.stringify(downgraded));
-      await select('opt-difficulty'); await target('premium-close');
+      await select('opt-difficulty'); await expectPremium();
       const locked = await accountState();
       must(`${J.j} completed locked selection cannot restore paid Fixed or start gameplay`, locked.difficulty === 'auto'
         && locked.effectiveMode === 'automatic' && locked.mode === 'menu' && !locked.run && locked.session === 'idle', JSON.stringify(locked));
-      await select('premium-close'); noErrors(J, 'paid-options-and-free-switch'); return;
+      noErrors(J, 'paid-options-and-free-switch'); return;
     }
     if (settingsOnly) {
       await select('strip-settings'); must(`${J.j} native Settings opens`, await route('settings'));
@@ -4327,24 +4330,15 @@ async function round5FirstVertical(J) {
       return { ...(source ? { playlistId: p.id, playlistSource: source } : {}), songKeys };
     });
     must(`${J.j} Issue has genuine canonical selected identifiers`, Boolean(issueContext?.songKeys.length || issueContext?.playlistId));
-    // Retain the historical A42 initial native close path. Category actions
-    // below have no late Premium recovery or retry.
-    const issuePremiumOpen = () => ev(() => {
-      const parts = [...window.__integration.round5.kit.items];
-      return ['premium-tip', 'premium-close'].every((key) => parts.some((p) => p.key === key && p.alive && !p.removing && !p.hidden && p.want === 1));
-    });
-    const closeIssuePremium = async () => {
-      await pressPreview('premium-close');
-      must(`${J.j} native Premium close retires modal and restores Report availability`, await until(page, () => {
+    if (J.j === 'round5-first-vertical' && !vrMode) {
+      must(`${J.j} Report available without dismissing Premium`, await until(page, () => {
         const x = window.__integration, parts = [...x.round5.kit.items];
-        const modal = parts.some((p) => ['premium-dim', 'premium-tip', 'premium-close', 'premium-upgrade'].includes(p.key) && p.alive);
         const p = parts.find((p) => p.key === 'preview-report' && p.alive && !p.removing && !p.hidden);
         const registration = x.menu.hands.targets.find((t) => t.name === p?.id);
-        return !modal && !x.menu.moving && p?.show >= 0.99 && p.want === 1 && !p.disabled
+        return !x.menu.moving && p?.show >= 0.99 && p.want === 1 && !p.disabled
           && p.target?.live === true && registration?.disabled === false && Boolean(x.menu.hands.targetsOnScreen()[p.id]);
       }));
-    };
-    if (J.j === 'round5-first-vertical' && !vrMode && await issuePremiumOpen()) await closeIssuePremium();
+    }
     const expectModal = async modal => must(`${J.j} same playlist Preview modal: ${modal ?? 'closed'}`,
       await until(page, ({ id, modal }) => {
         const x = window.__integration;
@@ -4446,7 +4440,7 @@ async function round5FirstVertical(J) {
     await snapshot('options');
     for (const level of [1, 2, 3, 4, 5, 'auto']) {
       const choice = await pressPreview('preview-difficulty');
-      must(`${J.j} free difficulty cycles to ${level}`, !choice.locked && (await options()).difficulty === level && !await issuePremiumOpen());
+      must(`${J.j} free difficulty cycles to ${level}`, !choice.locked && (await options()).difficulty === level && !await premiumVisible());
     }
     const beforeCharts = await probe('before-charts');
     const charts = await select('preview-charts', true);
@@ -4466,12 +4460,12 @@ async function round5FirstVertical(J) {
             && (!e.consumed || e.consumed === events[start].consumed))
           && a.timeline.every(e => e.ms >= attemptStartedAt && e.disabled === true && e.route === 'preview' && e.consumed === false);
       }, { ...charts, first: beforeCharts.nativeFrame, last: afterCharts.nativeFrame })
-      && !await issuePremiumOpen() && JSON.stringify(await options()) === JSON.stringify(baseline));
+      && !await premiumVisible() && JSON.stringify(await options()) === JSON.stringify(baseline));
     for (const [id, values] of [['oneHanded', ['left', 'right', 'off']], ['seated', [true, false]]]) {
       for (const value of values) {
         const choice = await pressPreview('preview-mod-' + id);
         const row = (await options()).modifiers.find(m => m.id === id);
-        must(`${J.j} free ${id} changes to ${value}`, !choice.locked && !await issuePremiumOpen()
+        must(`${J.j} free ${id} changes to ${value}`, !choice.locked && !await premiumVisible()
           && (id === 'oneHanded' ? row.hand === value && row.selected === (value !== 'off') : row.selected === value));
         if (value === true) await snapshot('options-seated');
       }
@@ -4480,11 +4474,12 @@ async function round5FirstVertical(J) {
     const locked = await target('preview-mod-noObstacles');
     must(`${J.j} guest No obstacles really is locked`, locked.locked);
     if (!vrMode && round5Input === 'mouse') { await page.mouse.move(locked.x, locked.y); await sleep(250); }
-    must(`${J.j} Premium absent before actual selection`, !(await probe('before-premium')).parts.some(p => p.key === 'premium-tip'));
-    await pressPreview('preview-mod-noObstacles'); await target('premium-close'); await snapshot('premium');
-    must(`${J.j} actual Premium chooser opens`, await issuePremiumOpen());
-    await pressPreview('premium-close'); await target('preview-workout-cta'); await expectModal(null);
-    must(`${J.j} no paid grant, all choices restored, no implicit Play`, !await issuePremiumOpen()
+    await probe('before-premium');
+    must(`${J.j} top bar visible before actual selection`, await ev(menuToastMatches, null));
+    await pressPreview('preview-mod-noObstacles'); await expectPremium(); await snapshot('premium');
+    await target('preview-workout-cta'); await expectModal(null);
+    must(`${J.j} top bar returns without dismissal`, await until(page, menuToastMatches, null, 6500));
+    must(`${J.j} no paid grant, all choices restored, no implicit Play`, !await premiumVisible()
       && JSON.stringify(await options()) === JSON.stringify(baseline));
     }
     await sameWorld(startupOnly ? 'startup preview' : 'preview/options/Issue return');

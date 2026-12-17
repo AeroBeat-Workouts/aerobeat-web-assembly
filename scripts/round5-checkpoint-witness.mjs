@@ -44,6 +44,22 @@ export function witnessedBetweenResume(expected, attempt) {
     && event.session === 'countdown' && event.countdown?.state === 'three' && event.countdown.value === 3));
 }
 
+// Playwright serializes this predicate. Read the live header's draw callback on
+// a detached canvas, without redrawing or changing the native kit.
+export function menuToastMatches(message) {
+  const parts = [...window.__integration.round5.kit.items].filter(p => p.alive && !p.removing && !p.hidden);
+  const bar = parts.find(p => p.key === 'v2-top-bar');
+  const header = parts.find(p => p.key === 'v2-header-bg');
+  if (!header?.root.enabled || !bar) return false;
+  if (message === null) return !bar.toastMuted && bar.root.enabled;
+  if (!bar.toastMuted || bar.root.enabled) return false;
+  const ctx = document.createElement('canvas').getContext('2d');
+  const labels = [];
+  ctx.fillText = text => labels.push(text);
+  header.draw(ctx, header.w, header.h, header);
+  return labels.includes(message);
+}
+
 // A43: a disabled Seated click overlapped one enabled native Obstacles toggle.
 export function witnessedDisabledOptions(before, after, expected, attempt, events) {
   if (!['opt-oneHanded', 'opt-seated'].includes(expected?.key) || !expected.id || expected.disabled !== true
@@ -60,7 +76,7 @@ export function witnessedDisabledOptions(before, after, expected, attempt, event
   if (disabledBefore?.id !== expected.id || disabledAfter?.id !== expected.id
     || disabledBefore.disabled !== true || disabledAfter.disabled !== true || !obstacles?.id
     || obstaclesAfter?.id !== obstacles.id || obstacles.disabled !== false || obstaclesAfter.disabled !== false
-    || after.parts.some((p) => p.key === 'premium-tip')
+    || after.parts.some((p) => p.toastMuted || p.key === 'premium-tip')
     || attempt?.id !== expected.id || attempt.startedAt !== expected.attemptStartedAt || attempt.consumed !== false
     || attempt.input != null || attempt.lastRead?.disabled !== true || attempt.lastRead.consumed !== false
     || attempt.lastRead.route !== 'options' || !Number.isFinite(attempt.lastRead.ms)

@@ -3,6 +3,7 @@
 // Uses its cleared account, native input, waits, captures and ordinary workout.
 // Import is inert. No provisioning, credentials, forceTier, routing or state writes.
 import assert from 'node:assert/strict';
+import { menuToastMatches } from './round5-checkpoint-witness.mjs';
 
 const UTILITY = 'v2-utility-surroundings';
 export function surroundingsJourneyConfig(flag, { journeys, account, mode }) {
@@ -33,7 +34,7 @@ export function readSurroundingsState() {
     phase: m.arEnvironment?.phase ?? null, clearAlpha: m.context.camera.camera.clearColor.a,
     sky: layer('Sky')?.enabled ?? null, environment: layer('Menu AR Environment')?.enabled ?? null,
     utility: part ? { locked: Boolean(part.locked), disabled: Boolean(part.disabled) } : null,
-    upgrade: parts.some(p => ['premium-close', 'premium-tip'].includes(p.key)),
+    toastMuted: [...x.round5.kit.items].some(p => p.key === 'v2-top-bar' && p.alive && !p.removing && p.toastMuted),
     nativeState: native?.state ?? null, lane,
     calls: [...(window.__xrRec?.calls ?? [])], ends: window.__xrRec?.ends ?? null,
   };
@@ -131,13 +132,17 @@ export function createSurroundingsJourney({ J, expected, target, select, selectX
       assert(before.available && before.mode === 'vr' && before.active, 'supported native VR Home is the real starting point');
       assert(before.utility && !before.utility.disabled && before.utility.locked === !paid, 'supported shared top-nav utility has actual entitlement lock');
       if (!paid) {
+        assert(!before.toastMuted, 'top bar is available before selecting Surroundings');
         await select(UTILITY);
-        await wait('locked utility reaches existing Upgrade UI', () => [...window.__integration.round5.kit.items]
-          .some(p => ['premium-close', 'premium-tip'].includes(p.key) && p.alive && !p.removing && !p.hidden && p.root.enabled));
-        const locked = await observe('locked-upgrade');
+        assert(await until(page, menuToastMatches, 'Part of AeroBeat Premium', 2500), 'locked utility shows Premium in the header');
+        const locked = await observe('locked-toast');
         assert.deepEqual(locked.calls, before.calls, 'guest/free activation must never request AR');
         assert.equal(locked.ends, before.ends); assert.equal(locked.mode, 'vr');
-        await capture('surroundings-locked-upgrade'); await select('premium-close');
+        await capture('surroundings-locked-toast');
+        assert(await until(page, menuToastMatches, null, 6500), 'top bar returns without dismissal');
+        const restored = await observe('locked-restored');
+        assert(restored.utility?.locked && !restored.utility.disabled && restored.active && restored.mode === 'vr');
+        assert.deepEqual(restored.calls, before.calls); assert.equal(restored.ends, before.ends);
         return;
       }
       await selectXrEnd(UTILITY);
