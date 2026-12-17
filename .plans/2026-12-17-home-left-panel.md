@@ -8,7 +8,7 @@ Decision: repair the game data path on fix/4oux-home-progress from menu-integrat
 
 First reviewer aaf87fad-b6a1-4113-b1b7-f5fde7db6551 verified running, then reported the phone editor shrank to 146px at c9b4f534. The new route was absent from the shared camera framing list. Added it and extended the existing resize regression. Rebuilt, repeated both Chip journeys under the shared lock and reran the focused tests. Fresh reviewer 22d17219-c3d8-4470-a4dc-3c5a1c95c4b7 verified running, then independently confirmed all ten current screenshots and the input log. No actionable change remains. Desktop mouse and phone touch changed 0/3 to 0/5, checked browser storage and reopened with 5 selected. Empty week, no fabricated Level or Points. Not a reload or live workout recording.
 
-Pico evidence: /media/derrick/gambit-sdxc/aerobeat-home-left/framed/ (game-check.log, evidence/game-*.png, {desktop,phone}-editor-diff.png). Cookie: /home/derrick/aerobeat-review/home-left-panel/ (home-left-desktop.mp4, home-left-phone.mp4 and ten PNGs; all checksums matched).
+Pico evidence: /media/derrick/gambit-sdxc/aerobeat-home-left/framed/ (game-check.log, evidence/game-*.png, {desktop,phone}-editor-diff.png). Cookie: /home/derrick/aerobeat-review/home-left-panel/ (home-left-desktop.webm, home-left-phone.webm and ten PNGs; both VP9 files decoded fully and all checksums matched. These replace MP4 for Explorer compatibility).
 
 | Editor token | Demo Guest | Game Guest |
 |---|---|---|
