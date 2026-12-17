@@ -6,7 +6,9 @@ Repository: this worktree, branch `menu-integration`. Umbrella Bead: `aerobeat-w
 
 ## Current decision and next check
 
-December 17, 7:51 AM ET — Lead467 pushed `9acd74d9` after `da70e21e` to `menu-integration` for `xem9i` #1813 and `otrav` #1817. Next: check the published banner against expanded More, then clear UI92's #286 integration window and review the final captures. Later: `7i64e` #1811, `ljsbf` #1819 and portrait Mouse startup `v8p5c` #1820. No release changes.
+December 17, 7:55 AM ET — Lead467 closed `xem9i` #1813 and `otrav` #1817 on Latest game `9acd74d9`. UI92 can now integrate #286. Active `7i64e` #1811: move nested Back ahead of Mode and Calibrate in `settings-v2.js`, check for duplicate Info Back, and verify Theme navigation in both hosts. Later: `ljsbf` #1819 and portrait Mouse startup `v8p5c` #1820. No release changes.
+
+Fresh foreground QA checked 15 images and both published logs, with no actionable feedback on the fixes. The 390×844 banner now fits between Settings and navigation (y729.36–746.95). Guest Mouse changed Point & Swipe and Two-Hand Hold, returned via Back and opened and closed the emulator menu. All five choices and the heading were clear with the pointer off Guest. Desktop controls were readable. Demo `a1217a44` showed both selections. See `phone-game2.log` and `phone-game-1797512012619` below. No emulator launch, gesture, reload persistence or portrait startup claim.
 
 Fresh QA `49355e1f-84f7-4dbd-81a4-daa2c63a6e93` verified running then finished. Compared both published hosts for phone navigation, emulator access, controls and desktop. On `da70e21e` all five options fit, both selections changed, Back worked, and the emulator menu opened and closed. The banner cleared navigation but covered the bottom 9 pixels of More → Settings. `9acd74d9` reduces vertical padding to fit the gap. A Guest hover tip also crossed the Controls heading and Home tabs with the pointer at (1,1); check with the pointer off Guest. Evidence: `phone-game1.log` and `phone-game-1797511622492` in the evidence directory below.
 
