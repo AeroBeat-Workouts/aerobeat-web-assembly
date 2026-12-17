@@ -14,10 +14,9 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const shippedPath = resolve(root, "assets", "favicon", "favicon.ico");
 const brandingRepo = resolve(root, "../aerobeat-branding");
 const brandingPath = resolve(brandingRepo, "derived", "favicon.ico");
-// Branding anchor (aerobeat-branding 5b57036): multi-image ICO, 12,114 B,
-// PNG-encoded 16/32/48/64 entries at 32bpp.
-const expectedSha256 = "5e8ac126cbef7a8a82b00b86c91ea656b61ea34d2afb1bd445c3edfe594ddc65";
-const expectedBytes = 12_114;
+// Wrist trace (aerobeat-branding f64ff8d): PNG-encoded 16/32/48/64 entries at 32bpp.
+const expectedSha256 = "4039dd3d798052f234da1bb1005c6f5a749f5855940d8fc0553df1bc8cf13431";
+const expectedBytes = 9_151;
 
 function hash(bytes) { return createHash("sha256").update(bytes).digest("hex"); }
 

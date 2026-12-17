@@ -31,7 +31,7 @@ const cacheBust = `${packageJson.version}-${sourceFingerprint.slice(0, 16)}`;
 /** kl80: read + hash-anchor the branding-derived favicon (single source of truth). */
 function readFavicon() {
   const bytes = readFileSync(new URL("./assets/favicon/favicon.ico", import.meta.url));
-  if (createHash("sha256").update(bytes).digest("hex") !== "5e8ac126cbef7a8a82b00b86c91ea656b61ea34d2afb1bd445c3edfe594ddc65") throw new Error("Favicon bytes drifted from the branding anchor");
+  if (createHash("sha256").update(bytes).digest("hex") !== "4039dd3d798052f234da1bb1005c6f5a749f5855940d8fc0553df1bc8cf13431") throw new Error("Favicon bytes drifted from the branding anchor");
   return bytes;
 }
 

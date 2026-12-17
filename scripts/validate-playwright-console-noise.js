@@ -268,8 +268,8 @@ try {
   });
   assert(faviconResponse.ok === true, `kl80: /favicon.ico must serve 200 over the dev server: ${JSON.stringify(faviconResponse)}`);
   assert.equal(faviconResponse.status, 200, "favicon status must be 200");
-  assert.equal(faviconResponse.byteLength, 12114, `kl80: favicon byte length drifted from branding anchor: ${faviconResponse.byteLength} != 12114`);
-  assert.equal(faviconResponse.sha256, "5e8ac126cbef7a8a82b00b86c91ea656b61ea34d2afb1bd445c3edfe594ddc65", `kl80: favicon SHA-256 drifted from branding anchor: ${faviconResponse.sha256}`);
+  assert.equal(faviconResponse.byteLength, 9151, `kl80: favicon byte length drifted from branding anchor: ${faviconResponse.byteLength} != 9151`);
+  assert.equal(faviconResponse.sha256, "4039dd3d798052f234da1bb1005c6f5a749f5855940d8fc0553df1bc8cf13431", `kl80: favicon SHA-256 drifted from branding anchor: ${faviconResponse.sha256}`);
   assert((faviconResponse.type ?? "").includes("image/x-icon") || (faviconResponse.type ?? "").includes("image/vnd.microsoft.icon"), `kl80: favicon content-type must be an ICO mime: ${faviconResponse.type}`);
 }
 const faviconFailureRequests = [];
