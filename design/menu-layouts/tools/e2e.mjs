@@ -3268,7 +3268,7 @@ async function observeAchievementFlash() {
       return t / (d.length / 4);
     };
     const sample = () => {
-      const cards = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && /^v2-achievement-[^-]/.test(i.key ?? '') && i.key !== 'v2-achievements-panel');
+      const cards = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && ['settings-achievements-first-steps', 'settings-achievements-aero'].includes(i.key));
       if (cards.length) window.__mlAchievementSamples.push({ t: performance.now(), rows: cards.map(i => ({ key: i.key, show: i.show, lum: lum(i) })) });
       if (performance.now() < end) requestAnimationFrame(sample);
     };
@@ -3277,7 +3277,7 @@ async function observeAchievementFlash() {
 }
 async function checkAchievementFlash(label) {
   const samples = await page.evaluate(() => window.__mlAchievementSamples || []);
-  const SELECTED = 'v2-achievement-first-steps', THRESHOLD = 4; // mean luminance units (0–255)
+  const SELECTED = 'settings-achievements-first-steps', THRESHOLD = 4; // mean luminance units (0–255)
   const series = key => samples.map(s => s.rows.find(r => r.key === key)).filter(r => r && r.lum !== null && r.show > 0);
   const settled = rows => rows.length ? rows[rows.length - 1].lum : null; // after the 0.4 s decay the card is at rest
   const sel = series(SELECTED), selRest = settled(sel), selPeak = sel.length ? Math.max(...sel.map(r => r.lum)) : null;
@@ -5891,7 +5891,7 @@ await observeAchievementFlash();
 await step('v2-activity-achievement-1', 'home-v2-achievements'); await checkpoint();
 ok(await page.evaluate(() => window.__ml.nav.params.achievementId === 'first-steps'), 'native achievement icon opens Achievements with the specific earned item');
 await checkAchievementFlash('native Activity entry');
-await checkInnerPadding('v2-achievements-panel', ['v2-achievement-first-steps', 'v2-achievement-aero']);
+await checkInnerPadding('settings-achievements', ['settings-achievements-first-steps', 'settings-achievements-aero']);
 await backToHome(); await change('v2-community-activity');
 if (!(await part('v2-activity-up'))?.disabled) await change('v2-activity-up');
 await scrollFeed('activity');

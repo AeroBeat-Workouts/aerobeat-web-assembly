@@ -3,6 +3,8 @@
 // owns the unsaved draft (nav.params.days), the saved goal (weeklyGoalState) and routing.
 import { createWeeklyGoalScreen } from '@aerobeat/web-ui/screens';
 import { mountScreen } from './shared-screen.js';
+import { state } from './data.js';
+import { homeV2State } from './screens-home-v2.js';
 
 export const weeklyGoalState = { days: 3 };
 const validDays = value => Number.isInteger(value) && value >= 1 && value <= 7;
@@ -17,7 +19,8 @@ function buildWeeklyGoal(ctx) {
   const { nav, params = {} } = ctx;
   if (!validDays(params.days)) params.days = validDays(weeklyGoalState.days) ? weeklyGoalState.days : 3;
   // In Settings the day itself commits the preference. Only onboarding needs Continue.
-  const model = () => ({ selectedDays: params.days, disabled: false, saveDisabled: false, saveLabel: params.edit ? null : 'Continue',
+  const model = () => ({ selectedDays: params.days, completedDays: state.account === 'guest' ? 0 : homeV2State.completedDays,
+    disabled: false, saveDisabled: false, saveLabel: params.edit ? null : 'Continue',
     showBack: !ctx.sharedBars, backDisabled: false });
   const screen = mountScreen(ctx, createWeeklyGoalScreen, { model: model(), actions: {
     chooseDays(days) {

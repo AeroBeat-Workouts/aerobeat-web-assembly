@@ -179,6 +179,7 @@ function settings(ctx) {
   const { nav } = ctx;
   const open = route => { homeV2State.panel = 'settings'; nav.go(route, { from: 'home-v2', fromParams: { panel: 'settings' } }); };
   return mountScreen(ctx, createSettingsScreen, { model: {}, actions: {
+    achievements: () => open('home-v2-achievements'),
     audio: () => open('home-v2-audio'),
     avatar: () => open('home-v2-avatar'),
     'camera-menu-controls': () => open('home-v2-camera-controls'),

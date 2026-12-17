@@ -1,4 +1,4 @@
-import { createAudioScreen, createAchievementsScreen, createCalibrationScreen, createCameraMenuControlsScreen } from '@aerobeat/web-ui/screens';
+import { createAudioScreen, createSettingsAchievementsScreen, createCalibrationScreen, createCameraMenuControlsScreen } from '@aerobeat/web-ui/screens';
 import { mountScreen } from './shared-screen.js';
 import { state } from './data.js';
 import { mockCalibrationPanel, CALIBRATION_VR_COPY } from './mock-calibration.js';
@@ -79,9 +79,12 @@ const ACHIEVEMENTS = [
 function achievements(ctx) {
   const { params } = ctx;
   homeV2State.panel = 'settings';
-  // The linked milestone is highlighted; its kit flash celebrates it (it does not grant it to this account).
-  return mountScreen(ctx, createAchievementsScreen, { model: { achievements: ACHIEVEMENTS.map(a => ({ ...a,
-    selected: params.achievementId === a.id, animate: params.achievementId === a.id && Boolean(params.animateAchievement) })) }, actions: {} }).parts;
+  // A friend link highlights a row without changing the SDK's Earned and Unearned groups.
+  const achievements = ACHIEVEMENTS.map(a => {
+    const selected = params.achievementId === a.id;
+    return { ...a, selected, animate: selected && Boolean(params.animateAchievement) };
+  });
+  return mountScreen(ctx, createSettingsAchievementsScreen, { model: { achievements }, actions: {} }).parts;
 }
 const back = () => ['home-v2', { panel: 'settings' }];
 export const homeV2UtilityScreens = {
