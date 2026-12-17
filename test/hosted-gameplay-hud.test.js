@@ -9,6 +9,7 @@ import { createRecordedTestPlayback, prepareRecordedTest } from "../src/recorded
 import { createFrameSplineEquipmentProjector } from "../src/spline-equipment-projection.js";
 import { difficultyLevels } from "../src/athlete-adaptive.js";
 import { projectHostedGameplayFeedback } from "../src/gameplay-frame-effects.js";
+import { guidanceBeatPhase } from "../src/session-render-projection.js";
 import { authoredTransitionStateAt, createAuthoredTransitionTimeline } from "../src/authored-transition-timeline.js";
 import { createXrContentWorkGate } from "../src/xr-content-work-gate.js";
 
@@ -31,6 +32,7 @@ const Native = vm.runInNewContext(`${multiplierSource}\n${source.slice(packageTa
 ${["getHostedGameplayHudSnapshot", "setHostedXrHudVisible", "releaseHostedVr", "playInHosted", "playInHostedVr", "endHostedPlay", "authoredTransitionsForContent", "syncAuthoredTransitionPresentation", "syncXrHud", "holdContentForXrEntry", "releaseMemorySongFamily", "cancelBodyTracking", "teardown", "isCurrent"].map(method).join("\n")}
 }; Native`, {
   projectHostedGameplayFeedback, authoredTransitionStateAt, difficultyLevels, AbortSignal, DOMException,
+  guidanceBeatPhase,
   boundedString: (value, fallback) => typeof value === "string" ? value : fallback
 });
 const plain = (value) => structuredClone(value);
@@ -122,7 +124,7 @@ for (const xr of [false, true]) test(`hosted ${xr ? "VR" : "2D"} HUD reads actua
   const f = fixture({ xr });
   assert.deepEqual(plain(f.game.getHostedGameplayHudSnapshot()), {
     score: 456, combo: 7, multiplier: "x4", sign: { kind: "boxing", label: "BOXING", direction: null }, level: 3,
-    positionSec: 2, durationSec: 120, feedback: { label: "Great", ageSec: 0.1 }, pauseHoldProgress: 0
+    positionSec: 2, beatPhase: null, durationSec: 120, feedback: { label: "Great", ageSec: 0.1 }, pauseHoldProgress: 0
   });
   assert.equal(f.calls.gameplay, 1);
   assert.equal(f.calls.audio, 1);
