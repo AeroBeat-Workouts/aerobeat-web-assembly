@@ -22,7 +22,7 @@ import { homeCardView, feedView } from '../src/integration/friends.js';
 import { renderHomeV2 } from '../src/integration/home-v2.js';
 import { accountSummarySpec, renderPlaylistPreview, renderOptions, renderSetup, renderSetupWebcam } from '../src/integration/round5-primary.js';
 import { ISSUE_CHOICES, playlistIssueContext, issueFormUrl } from '../src/integration/round5-issue.js';
-import { renderSettingsV2, renderAccountV2, renderOptionsV2, renderMoreV2, renderInfoAboutV2 } from '../src/integration/settings-v2.js';
+import { renderAudioV2, renderSettingsV2, renderAccountV2, renderOptionsV2, renderMoreV2, renderInfoAboutV2 } from '../src/integration/settings-v2.js';
 import { renderPreviewV2 } from '../src/integration/preview-v2.js';
 import { previewScreenModel } from '../src/integration/preview-screen-model.js';
 import { videoPreference } from '../src/integration/video-preference.js';
@@ -138,7 +138,7 @@ function fixture({storage, search = ''} = {}) {
   const context = {
     renderPrivacyV2: utilityIntentSpy('privacy-v2'),
     renderSettingsV2: settingsIntentSpy('settings-v2', renderSettingsV2),
-    renderMoreV2, renderInfoAboutV2: settingsIntentSpy('info-v2', renderInfoAboutV2),
+    renderAudioV2, renderMoreV2, renderInfoAboutV2: settingsIntentSpy('info-v2', renderInfoAboutV2),
     renderAccountV2: settingsIntentSpy('account-v2', renderAccountV2),
     renderOptionsV2: settingsIntentSpy('options-v2', renderOptionsV2),
     previewScreenModel, BRAND_PROVIDER_LOGO_URL: 'provider.svg', pendingPreview: false, previewShareActions: () => ({}),
@@ -1586,7 +1586,7 @@ test('activated Friends/Privacy/Themes retain the same shared factory/framing', 
   assert.equal(legacy.length, 1); assert.equal(legacy[0].disposals, 1); assert.equal(shared.length, 1);
   host.show('themes', build); assert.equal(host.kit, shared[0]); assert.equal(shared[0].disposals, 0); assert.equal(legacy.length, 1);
   const framing = readFileSync(new URL('../src/integration/home-kit.js', import.meta.url), 'utf8');
-  assert.match(framing, /framedScreens: new Set\(\['home', 'preview', 'search', 'library', 'archive', 'for-you', 'settings', 'settings-more', 'info', 'friends', 'account', 'options', 'privacy', 'themes', 'camera-menu-controls', \.\.\.ONBOARDING_V2_ROUTES\]\)/);
+  assert.match(framing, /framedScreens: new Set\(\['home', 'preview', 'search', 'library', 'archive', 'for-you', 'settings', 'audio', 'settings-more', 'info', 'friends', 'account', 'options', 'privacy', 'themes', 'camera-menu-controls', \.\.\.ONBOARDING_V2_ROUTES\]\)/);
   const routes = source.match(/sharedRoutes: \[([^\]]+)\]/)?.[1];
   assert.ok(routes);
   for (const route of ['home', 'preview', 'search', 'settings', 'friends', 'account', 'options', 'privacy', 'themes', 'playing', 'paused', 'between']) assert.ok(routes.includes(`"${route}"`), `shared route ${route}`);
@@ -1779,6 +1779,34 @@ test('Themes: only four registered worlds for every tier, including admin and XR
   assert.equal(storage.get('aerobeat.athleteThemeId'), 'new-years');
   assert.equal(calls.filter(call => call[0] === 'world').length, 3);
   menu.xr.active = false; setTheme('frutiger-aqua');
+});
+
+test('Audio opens from the primary bar and Settings, and updates the actual shared mix', () => {
+  const f = fixture(), c = f.context;
+  const click = id => { const part = f.part(id); assert.ok(part, id); part.onSelect(part, {}); };
+  c.probe.showRound5('home');
+  assert.equal(f.part('v2-utility-settings'), undefined);
+  click('v2-utility-sound');
+  assert.equal(c.round5Host.route, 'audio');
+  assert.equal(f.part('v2-utility-back'), undefined);
+  click('v2-audio-music-next');
+  assert.equal(c.getAudioMixSnapshot().musicVolume, 0.7);
+  const stale = f.part('v2-audio-music-next');
+  click('v2-nav-settings');
+  stale.onSelect(stale, {});
+  assert.equal(c.getAudioMixSnapshot().musicVolume, 0.7);
+  click('settings-audio');
+  click('v2-audio-sfx-prev');
+  assert.equal(c.getAudioMixSnapshot().sfxVolume, 0.3);
+  assert.equal(c.getAudioMixSnapshot().musicVolume, 0.7);
+  for (let i = 0; i < 2; i++) {
+    click('v2-audio-music-next');
+    click('v2-audio-sfx-prev');
+  }
+  assert.equal(c.getAudioMixSnapshot().musicVolume, 1);
+  assert.equal(c.getAudioMixSnapshot().sfxVolume, 0);
+  assert.equal(f.part('v2-audio-music-next').target.disabled, true);
+  assert.equal(f.part('v2-audio-sfx-prev').target.disabled, true);
 });
 
 test('Themes source binding: four registered default imports, shared route, Settings entry and no legacy theme place', () => {

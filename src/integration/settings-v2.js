@@ -91,6 +91,7 @@ const entry = (r, busy) => ({ id: r.id, label: r.label, disabled: busy || Boolea
 export const renderSettingsV2 = (kit, view, actions) => publicUtility(kit, view, actions, 'settings', screens.createSettingsScreen,
   v => ({ disabled: Boolean(v.loading || v.saving), message: message(v) }),
   request => ({
+    audio: actions.audio && ((part, input) => request(actions.audio, part, input)),
     theme: actions.theme && ((part, input) => request(actions.theme, part, input)),
     data: actions.data && ((part, input) => request(actions.data, part, input)),
     'camera-menu-controls': actions['camera-menu-controls'] && ((part, input) => request(actions['camera-menu-controls'], part, input)),
@@ -134,6 +135,12 @@ export function renderAccountV2(kit, view, actions) {
     };
   });
 }
+
+export const renderAudioV2 = (kit, view, actions) => publicUtility(kit, view, actions, 'settings', screens.createAudioScreen,
+  v => {
+    const channel = gain => ({ value: Math.round(gain * 10), ready: Number.isFinite(gain), previousDisabled: gain <= 0, nextDisabled: gain >= 1 });
+    return { music: channel(v.musicVolume), sfx: channel(v.sfxVolume), disabled: false, showBack: false };
+  }, request => ({ adjustVolume: (key, delta) => request(actions.adjustVolume, key, delta) }));
 
 export const renderCameraMenuControlsV2 = (kit, view, actions) => publicUtility(kit, view, actions, 'settings', screens.createCameraMenuControlsScreen,
   v => { const { title, subtitle, value, enabled, options, error } = v; return { title, subtitle, value, enabled, options, error }; },
