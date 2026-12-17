@@ -163,7 +163,7 @@ function resultsModel(view, actions) {
   const again = Boolean(id(view.playlistId)) && available(view, actions, 'again', view.canPlayAgain);
   const home = available(view, actions, 'home', view.canHome);
   return { playlistId: id(view.playlistId), title: copy(view.title), status: view.end === 'completed' ? 'Completed' : view.end === 'stopped' ? 'Stopped' : null,
-    stats, accountLine: copy(view.accountLine), friendLine: copy(view.friendLine),
+    ...(view.workout ? { workout: view.workout } : {}), stats, accountLine: copy(view.accountLine), friendLine: copy(view.friendLine),
     playAgain: { available: again, disabled: !again, label: 'Play again' },
     home: { available: home, disabled: !home, label: 'Back Home' }, busy: view.busy, disabled: view.disabled };
 }

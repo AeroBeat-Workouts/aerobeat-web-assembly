@@ -227,6 +227,7 @@ function fixture({storage, search = ''} = {}) {
   vm.createContext(context);
   vm.runInContext(source.match(/^const MOUSE_MENU_KEY = .*;$/m)[0], context);
   vm.runInContext(source.slice(source.indexOf('function dataAccountId()'), source.indexOf('function updateAccountDataView(')), context);
+  vm.runInContext(source.match(/^const sessionBoards = .*;\nfunction boardKey\(playlist\) \{[\s\S]*?^\}/m)[0], context);
   context.videoPreference = videoPreference;
   vm.runInContext(source.match(/^const videos = .*;\nconst videoEnabled = .*;$/m)[0], context);
   vm.runInContext(resultsSource, context);
