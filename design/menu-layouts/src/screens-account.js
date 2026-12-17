@@ -244,7 +244,7 @@ function account(ctx) {
       row('subscription', 'Subscription', { sub: paid ? 'Premium, renews monthly' : 'Free', value: paid ? 'Manage ›' : 'Upgrade ›' }),
       row('privacy', 'Privacy', { sub: 'Sharing, capture, search', value: '›' }),
       row('notifications', 'Notifications', { sub: 'Email, SMS, time zone', value: '›' }),
-      // Personal theme is Premium: the kit crown + Premium prompt (kit.onUpgrade), never protected selection.
+      // Personal theme is Premium: the kit crown + top-nav toast, never protected selection.
       row('theme', 'Personal theme', { sub: themeRows().find(t => t.id === state.theme)?.label ?? null, value: '›', locked: !paid }),
       row('birthday', 'Birthday', { value: 'Edit ›' }),
       row('signout', 'Sign out'),
