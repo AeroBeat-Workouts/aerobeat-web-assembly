@@ -54,6 +54,7 @@ import { createMenuKit, attachSharedMenuFraming } from "./home-kit.js";
 import { renderHomeV2 } from "./home-v2.js";
 import { renderPreviewV2 } from "./preview-v2.js";
 import { renderSearchV2 } from "./search-v2.js";
+import { playlistSearchResults } from "./search-playlists.js";
 import { renderLibraryV2 } from "./library-v2.js";
 import { createSearchController } from "./search-controller.js";
 import { createTextEntry, setTheme, themeList } from "@aerobeat/web-ui/menu-kit";
@@ -1097,13 +1098,15 @@ async function cancelCalibrationSetup() {
 }
 function primaryView() {
   const shared = { paid: paidWorkoutAccess(), signedIn: Boolean(auth.athlete), loading: vertical.busy, error: vertical.error };
-  if (vertical.route === "home") return { ...shared, handle: auth.athlete?.friends?.handle, tierLabel: tierLabel(state.athleteTier),
+  if (vertical.route === "home") return { ...shared, progress: auth.athlete?.progress ?? null, handle: auth.athlete?.friends?.handle, tierLabel: tierLabel(state.athleteTier),
     loading: content.playlistOfTheDay.source === "loading" && !contentError, error: vertical.error || contentError,
     daily: ["loading", "empty"].includes(content.playlistOfTheDay.source) ? null : playlistView(content.playlistOfTheDay),
     cards: priorDailies(content).map(playlistView),
     // Downloaded songs are Library destinations, not playlist-shaped Hero proxies.
     library: [] };
   if (vertical.route === "search") return { ...shared, ...getSearchController().snapshot,
+    playlists: getSearchController().snapshot.tags.length ? [] : playlistSearchResults(content, getSearchController().snapshot.query),
+    infinite: true,
     searchPosition: vertical.searchPosition?.results === getSearchController().snapshot.results ? vertical.searchPosition : null,
     error: vertical.error || getSearchController().snapshot.error,
     handle: auth.athlete?.friends?.handle, tierLabel: tierLabel(state.athleteTier) };
@@ -1472,16 +1475,22 @@ function showRound5(route, supplied = null, actions = null) {
     } else if (route === "search") {
       vertical.searchXr = Boolean(menu.xr.active);
       const controller = getSearchController(), entry = createTextEntry(kit, menu);
+      queueMicrotask(() => { if (vertical.route === 'search') void controller.start(); });
       screen = renderSearchV2(kit, view, {
-        requestQuery: entry.requestQuery, imageFor,
+        requestQuery: entry.requestQuery, imageFor, loadMore: controller.loadMore,
         searchActions: {
           rememberPosition(filter, row, facets) { vertical.searchPosition = { filter, row, facets, results: controller.snapshot.results }; },
           async openResult(id) {
+            if (id.startsWith('playlist:')) {
+              const row = playlistSearchResults(content, controller.snapshot.query).find(p => p.mapId === id);
+              if (row) selectPlaylist(row.playlist);
+              return;
+            }
             await controller.highlight(id);
             if (round5Host?.active && vertical.route === "search" && controller.snapshot.selected?.mapId === id) controller.select();
           },
         },
-        searchRoute: () => showRound5("search"), search: controller.search, setPage: controller.setPage, setOrder: controller.setOrder,
+        searchRoute: () => showRound5("search"), search: controller.searchInput, setPage: controller.setPage, setOrder: controller.setOrder,
         setTags: controller.setTags, highlight: controller.highlight, selectVersion: (hash) => {
           if (hash !== controller.snapshot.selected?.versions[0]?.hash) {
             vertical.error = "Only the latest map version can currently be generated."; refreshRound5(); return;

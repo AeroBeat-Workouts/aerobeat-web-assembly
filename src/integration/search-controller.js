@@ -67,6 +67,12 @@ export function createSearchController({ vendor, onSelect, onChange }) {
 
   return {
     get snapshot() { return state; },
+    start() { if (!searchGeneration) return load('', 'Rating', 0); },
+    /** @param {string} query */
+    searchInput(query) {
+      const text = query.trim().slice(0, 256);
+      return load(text, text ? 'Relevance' : 'Rating', 0);
+    },
     /** @param {string} query */
     search(query) { return load(String(query).trim().slice(0, 256), state.order, 0); },
     /** Real provider tags, not local genre facets. @param {readonly string[]} tags */
@@ -75,6 +81,26 @@ export function createSearchController({ vendor, onSelect, onChange }) {
       if (!Array.isArray(tags) || tags.some((tag) => typeof tag !== 'string')) throw new TypeError('Tags must be an array of strings');
       const normalized = Object.freeze(tags.map((tag) => tag.trim().slice(0, 64)).filter(Boolean).slice(0, 16));
       return load(state.query, state.order, 0, normalized);
+    },
+    async loadMore() {
+      if (disposed || state.loading || !state.canNext || state.error) return;
+      const { query, order, page, tags, results } = state;
+      const generation = ++searchGeneration;
+      const abort = new AbortController();
+      searchAbort = abort;
+      publish({});
+      try {
+        const next = await vendor.searchMaps({ text: query, order, page: page + 1, tags }, { signal: abort.signal });
+        if (disposed || generation !== searchGeneration) return;
+        const merged = new Map(results.map(m => [m.mapId, m]));
+        for (const map of next.maps) if (!merged.has(map.mapId)) merged.set(map.mapId, map);
+        searchAbort = null;
+        publish({ page: page + 1, pages: next.pages, total: next.total, results: Object.freeze([...merged.values()]) });
+      } catch (error) {
+        if (disposed || generation !== searchGeneration) return;
+        searchAbort = null;
+        publish({ error: message(error) });
+      }
     },
     /** @param {number} page */
     setPage(page) {

@@ -17,7 +17,7 @@ export function searchScreenModel(view, imageFor, query = view.query ?? '', typi
   const map = view.selected;
   const version = map?.versions?.find(v => v.hash === view.versionHash);
   const tags = [...new Set([...(view.tags ?? []), ...(view.results ?? []).flatMap(m => m.tags ?? [])])];
-  const page = view.results ?? [];
+  const page = [...(view.playlists ?? []), ...(view.results ?? [])];
   const source = facets.source ?? 'all';
   const results = page.filter(m => (source === 'all' || m.providerId === source)
     && (!facets.genre || m.tags?.includes(facets.genre))
@@ -29,7 +29,7 @@ export function searchScreenModel(view, imageFor, query = view.query ?? '', typi
     return { disabled: !options.length, options: [{ id: '', label, selected: !facets[key] },
       ...options.map(id => ({ id, label: id, selected: facets[key] === id }))] };
   }
-  return { query, typing, queryDisabled: Boolean(view.loading), disabled: Boolean(view.loading), initialPanel: 'results',
+  return { query, typing, queryDisabled: false, disabled: Boolean(view.loading), initialPanel: 'results',
     initialFilter: view.searchPosition?.filter ?? 'tag', initialRow: view.searchPosition?.row ?? 0,
     filters: { genre: facet('genre', 'All genres', page.flatMap(m => m.tags ?? []).filter(tag => genres.has(tag.toLowerCase()))),
       artist: facet('artist', 'Any artist', page.map(m => m.songAuthorName)),
@@ -50,7 +50,9 @@ export function searchScreenModel(view, imageFor, query = view.query ?? '', typi
         title: v.hash, artist: [v.state, v.createdAt].filter(Boolean).join(' · '), length: '', selected: v.hash === view.versionHash })) } : null,
     feed: { status: view.loading ? 'loading' : view.error ? 'error' : results.length ? 'ready' : 'empty',
       detail: view.error || '', summary: view.error || (view.loading ? 'Loading…' : `${results.length} on this page · ${view.order ?? 'Relevance'} · ${(view.page ?? 0) + 1}${view.pages > 0 ? `/${view.pages}` : ''}`) },
-    paging: { id: String(view.page ?? 0), canPrevious: Boolean(view.canPrevious), canNext: Boolean(view.canNext) } };
+    paging: { id: view.infinite ? JSON.stringify([view.query, view.order, view.tags, facets]) : String(view.page ?? 0),
+      loading: Boolean(view.loading && view.results?.length), canPrevious: Boolean(view.canPrevious),
+      canNext: source !== 'aerobeat' && Boolean(view.canNext) } };
 }
 
 export function renderSearchV2(kit, initial, actions) {
@@ -60,20 +62,33 @@ export function renderSearchV2(kit, initial, actions) {
   const refresh = () => { if (!removed) body?.update(model()); };
   const requestQuery = actions.requestQuery && ((value, part, input) => {
     const token = ++epoch; typing = true; draft = value; refresh();
+    let timer, sent;
+    function send(query) {
+      clearTimeout(timer);
+      if (query === sent && !view.error) return;
+      sent = query;
+      actions.search?.(query);
+    }
     const active = () => !removed && token === epoch && typing;
     let cleanup = null, closed = false;
     const close = () => {
       if (closed) return; closed = true;
+      clearTimeout(timer);
       if (token === epoch) { epoch++; typing = false; draft = view.query ?? ''; }
       cleanup?.(); refresh();
     };
     try {
       const result = actions.requestQuery({ value, part, input,
-        onChange(value) { if (active() && typeof value === 'string') { draft = value.slice(0, 256); refresh(); } },
+        onChange(value) {
+          if (!active() || typeof value !== 'string') return;
+          draft = value.slice(0, 256); refresh();
+          clearTimeout(timer);
+          timer = setTimeout(() => { if (active()) send(draft); }, 400);
+        },
         onSubmit(value) {
           if (!active()) return;
           const query = typeof value === 'string' ? value.slice(0, 256) : draft;
-          close(); actions.search?.(query);
+          close(); send(query);
         },
         onCancel() { if (active()) close(); },
       });
@@ -95,12 +110,20 @@ export function renderSearchV2(kit, initial, actions) {
       ...(actions.select && { openResult: (_id, part, input) => actions.select(part, input) }),
       ...(actions.setPage && { previousPage: (_id, part, input) => actions.setPage(view.page - 1, part, input),
         nextPage: (_id, part, input) => actions.setPage(view.page + 1, part, input) }),
+      ...(actions.loadMore && { async loadMore(id) {
+        const count = model().results.length;
+        while (!removed && !view.loading && !view.error && model().paging.id === id && model().paging.canNext) {
+          const page = view.page;
+          await actions.loadMore();
+          if (view.page === page || model().results.length > count) break;
+        }
+      } }),
       ...actions.searchActions,
       rememberPosition(filter, row) { actions.searchActions?.rememberPosition?.(filter, row, facets); },
     } });
     return { get parts() { return body.parts; }, reveal: options => body.reveal(options),
       update(next) {
-        if (next.results !== view.results) facets = {};
+        if (next.results !== view.results && !(next.infinite && next.page > view.page)) facets = {};
         view = next; if (!typing) draft = view.query ?? ''; refresh();
       },
       remove() { if (!removed) { removed = true; epoch++; body.remove(); } } };

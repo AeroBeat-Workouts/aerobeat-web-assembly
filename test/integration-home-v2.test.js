@@ -27,6 +27,35 @@ function fixture(t, {narrow=false,xr=false}={}) {
   t.after(()=>{screen.remove();[globalThis.document,globalThis.innerWidth,globalThis.innerHeight]=old;});
   return {kit,menu,screen,view,actions,calls,updates,find:name=>[...items].find(p=>p.name===name)};
 }
+test('My Goal paints signed-in weekly history, level and points and clears them for guests', t => {
+  const f = fixture(t);
+  const progress = { goalDays: 5, level: 12, points: 876, days: [true,false,true,false,false,false,true] };
+  function paint() {
+    const labels = [], checks = [];
+    const g = new Proxy({
+      fillText: value => labels.push(String(value)),
+      measureText: value => ({ width: String(value).length * 7 }),
+      arc: (_x, _y, radius) => { if (radius === 16) checks.push(false); },
+      moveTo: () => { if (checks.length) checks[checks.length - 1] = true; },
+    }, { get: (target, key) => target[key] ?? (() => {}) });
+    for (const name of ['v2-stats', 'v2-points']) {
+      const part = f.find(name);
+      part.draw(g, part.w, part.h, part);
+    }
+    return { labels, checks };
+  }
+  f.screen.update({ ...f.view, signedIn: true, progress });
+  const { labels, checks } = paint();
+  assert.deepEqual(labels.slice(0, 8), ['My Goal','3','of','5','DAYS','LEVEL','12','POINTS']);
+  assert.deepEqual(labels.slice(8), ['M','T','W','T','F','S','S','876']);
+  assert.deepEqual(checks, progress.days);
+  assert.deepEqual(homeScreenModel({ signedIn: true, progress: { days: [true], points: 0 } }).progress,
+    { goalDays: null, completedDays: null, level: null, points: 0, days: [true,null,null,null,null,null,null] });
+  f.screen.update({ ...f.view, progress });
+  const guest = paint();
+  assert.equal(guest.labels.filter(label => label === '—').length, 11);
+  assert.deepEqual(guest.checks, []);
+});
 test('My Goal opens Account progress through the existing account action', t => {
   const f = fixture(t), goal = f.find('v2-stats'), input = { source: 'xr' };
   goal.onSelect(goal, input);

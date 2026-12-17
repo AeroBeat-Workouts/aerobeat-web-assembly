@@ -29,6 +29,19 @@ function harness(responder) {
 }
 const json = (value) => Response.json(value);
 
+test('Popular starts once, scrolling appends unique maps and a new query resets order', async () => {
+  const h = harness((_, n) => json(collection(n === 2 ? [map(), map('beef')] : [map()], n === 2 ? 1 : 0)));
+  await h.controller.start(); await h.controller.start();
+  assert.equal(h.calls[0].url.searchParams.get('order'), 'Rating');
+  await Promise.all([h.controller.loadMore(), h.controller.loadMore()]);
+  assert.equal(h.calls.length, 2);
+  assert.deepEqual(h.controller.snapshot.results.map(m => m.mapId), ['AB12', 'BEEF']);
+  await h.controller.searchInput('queen');
+  assert.equal(h.controller.snapshot.order, 'Relevance');
+  assert.equal(h.controller.snapshot.page, 0);
+  assert.equal(h.controller.snapshot.results.length, 1);
+});
+
 test('initial state is idle and has no fetch or selection side effects', () => {
   const h = harness(() => { throw new Error('unexpected fetch'); });
   assert.deepEqual(h.controller.snapshot, { query: '', tags: [], order: 'Relevance', page: 0, pages: 0, total: null, results: [], selected: null, versionHash: null, loading: false, error: '', canNext: false, canPrevious: false });

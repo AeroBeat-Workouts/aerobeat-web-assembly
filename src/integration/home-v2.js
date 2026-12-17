@@ -46,7 +46,17 @@ export function homeScreenModel(view) {
     { id: 'recommended', label: 'Recommended', cards: (view.cards ?? []).map(p => tile(p, Boolean(view.loading))) },
     { id: 'library', label: 'Library', cards: (view.library ?? []).map(p => tile(p, false)) },
   ];
-  return { rows, initialPlaylistId: view.daily?.id ?? rows.flatMap(r => r.cards)[0]?.id ?? null, progress: { goalDays: null, completedDays: null, level: null, points: null, days: Array(7).fill(null) },
+  // Only the signed-in athlete's current Monday–Sunday history counts. An
+  // incomplete week of observations is not evidence of zero workouts.
+  const progress = view.signedIn === true ? view.progress : null;
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const day = progress?.days?.[i];
+    return typeof day === 'boolean' ? day : null;
+  });
+  const completedDays = progress?.completedDays ?? (days.includes(null) ? null : days.filter(Boolean).length);
+  return { rows, initialPlaylistId: view.daily?.id ?? rows.flatMap(r => r.cards)[0]?.id ?? null,
+    progress: { goalDays: progress?.goalDays ?? null, completedDays, level: progress?.level ?? null,
+      points: progress?.points ?? null, days },
     feed: { status: view.loading ? 'loading' : view.error ? 'error' : rows.some(r => r.cards.length) ? 'ready' : 'empty', detail: view.error || '' },
     friends: view.signedIn === false
       ? { status: 'empty', title: 'Find your workout crew', detail: 'Sign in to see friends.', items: [] }

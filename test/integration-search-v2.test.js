@@ -137,6 +137,17 @@ test('XR SDK input redraws the Search draft and commits the final system value o
   assert.deepEqual(f.calls, [['search', 'linkin park live']]);
   assert.equal(document.activeElement, null);
 });
+test('XR typing searches after a pause and commit does not duplicate the query', async t => {
+  const f = fixture(t, { xr: true });
+  f.press('search-field');
+  const { request } = f.sessions[0];
+  request.onChange('que'); request.onChange('queen');
+  assert.deepEqual(f.calls, []);
+  await new Promise(resolve => setTimeout(resolve, 450));
+  assert.deepEqual(f.calls, [['search', 'queen']]);
+  request.onSubmit('queen');
+  assert.equal(f.calls.length, 1);
+});
 test('remove closes native input once and late callbacks are inert',t=>{
   const f=fixture(t);f.press('search-field');const s=f.sessions[0];f.screen.remove();f.screen.remove();
   assert.equal(s.cleanups,1);s.request.onChange('late');s.request.onSubmit('late');assert.deepEqual(f.calls,[]);
