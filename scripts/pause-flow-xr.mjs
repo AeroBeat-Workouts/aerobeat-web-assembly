@@ -1,0 +1,200 @@
+// node scripts/pause-flow-xr.mjs <built integration.html URL> <capture directory>
+// Guest, IWER Quest 2. Adapted from e2e-integration.mjs (native kit selection and XR readback).
+import assert from 'node:assert/strict';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { chromium } from 'playwright';
+
+const [, , url, out] = process.argv;
+const iwer = readFileSync(process.env.AEROBEAT_IWER || new URL(import.meta.resolve('iwer/build/iwer.min.js')), 'utf8');
+if (url === '--check') {
+  assert(chromium && iwer.includes('IWER'));
+  console.log('Playwright and IWER bundle resolved');
+  process.exit(0);
+}
+assert(url && out, 'Supply built integration.html URL and output directory');
+mkdirSync(out, { recursive: true });
+const ws = process.env.AEROBEAT_E2E_BROWSER_WS;
+const browser = ws ? await chromium.connect(ws) : await chromium.launch({
+  executablePath: process.env.CHROMIUM_PATH,
+  args: ['--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'],
+});
+const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
+const report = { url, profile: 'IWER Quest 2', frames: {}, errors: [] };
+page.on('pageerror', e => report.errors.push(e.message));
+const wait = (fn, arg, timeout = 30000) => page.waitForFunction(fn, arg, { timeout, polling: 40 });
+const button = (name, value) => page.evaluate(([key, v]) => {
+  window.__xrDevice.controllers.right.updateButtonValue(key, v);
+}, [name, value]);
+
+async function select(key) {
+  console.log('Selecting', key);
+  const hit = await (await wait(key => {
+    const x = window.__integration, m = x.menu;
+    const p = [...x.round5.kit.items].find(p => p.key === key && p.alive && !p.removing && !p.hidden);
+    if (m.moving || !p?.target?.live || p.disabled || p.show < .99 || p.want !== 1) return false;
+    if (m.xr.active) return { id: p.id };
+    const canvas = m.app.graphicsDevice.canvas, b = canvas.getBoundingClientRect();
+    const t = m.context.camera.camera.worldToScreen(p.root.getPosition()), r = m.hands.targetsOnScreen()[p.id];
+    if (r && t.x >= r.left && t.x <= r.right && t.y >= r.top && t.y <= r.bottom)
+      return { x: b.left + t.x * b.width / canvas.width, y: b.top + t.y * b.height / canvas.height };
+  }, key)).jsonValue();
+  if (!hit.id) return page.mouse.click(hit.x, hit.y, { delay: 100 });
+  await page.evaluate(id => {
+    const x = window.__integration, d = window.__xrDevice, c = d.controllers.right;
+    const r = x.menu.context.camera.parent.getPosition(), h = d.position;
+    c.position.set(h.x + .18, h.y - .35, h.z - .25);
+    const t = [...x.round5.kit.items].find(p => p.id === id).root.getPosition();
+    const dx = t.x - r.x - c.position.x, dy = t.y - r.y - c.position.y, dz = t.z - r.z - c.position.z;
+    const q = [dy, -dx, 0, Math.hypot(dx, dy, dz) - dz], norm = Math.hypot(...q);
+    c.quaternion.set(...q.map(v => v / norm));
+  }, hit.id);
+  await wait(id => window.__integration.menu.hands.targets.some(t => t.name === id && t.hovered), hit.id, 8000);
+  await button('trigger', 1);
+  await page.waitForTimeout(130);
+  await button('trigger', 0);
+  await page.evaluate(() => { window.__xrDevice.controllers.right.quaternion.set(0, 1, 0, 0); });
+}
+
+// Keep the observer in a Playwright handle, not on the product or page globals.
+function observer() {
+  const x = window.__integration, g = x.game, app = x.menu.app, xr = app.xr.session;
+  function read() {
+    const snap = g.graph.gameplay.getSnapshot(), clock = g.graph.audio.getClockSnapshot();
+    const parts = [...x.round5.kit.items].filter(p => p.alive && !p.hidden && p.show > 0 && p.root.enabled);
+    const hud = parts.find(p => p.key === 'hud-pause');
+    const pad = Array.from(xr.inputSources).find(s => s.handedness === 'right' && s.gamepad?.mapping === 'xr-standard')?.gamepad;
+    return { ms: performance.now(), guest: !x.auth.signedIn, sameXR: app.xr.active && app.xr.session === xr,
+      route: x.round5.route, visible: parts.map(p => p.key), state: snap.session?.state,
+      digit: snap.countdown?.value, reason: snap.countdown?.reason, map: x.state.run?.map?.id,
+      session: snap.session?.sessionId, source: g.graph.audio.getSource()?.id,
+      audio: clock.playing, seconds: clock.positionSeconds, pressed: pad?.buttons[3]?.pressed,
+      progress: g.stickPauseHold?.progress, preparation: x.state.run?.preparation?.status,
+      hudInteractive: hud && (typeof hud.onSelect === 'function' || !!hud.target?.live || x.menu.hands.targets.some(t => t.name === hud.id)) };
+  }
+  function capture() {
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => { app.off('postrender', frame); reject(Error('Missing XR frame')); }, 10000);
+      function frame() {
+        clearTimeout(timer);
+        try {
+          const state = read(), gl = app.graphicsDevice.gl, layer = xr.renderState.baseLayer;
+          const { x, y, z: w, w: h } = app.xr.views.list.find(v => v.eye === 'left').viewport;
+          const pixels = new Uint8Array(w * h * 4), previous = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING);
+          const pack = gl.getParameter(gl.PIXEL_PACK_BUFFER_BINDING);
+          try {
+            gl.bindFramebuffer(gl.READ_FRAMEBUFFER, layer.framebuffer);
+            gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+            gl.readPixels(x, y, w, h, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+          } finally {
+            gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pack);
+            gl.bindFramebuffer(gl.READ_FRAMEBUFFER, previous);
+          }
+          if (!pixels.some((v, i) => i % 4 !== 3 && v > 3)) throw Error('Blank XR eye');
+          const canvas = document.createElement('canvas'); canvas.width = w; canvas.height = h;
+          const ctx = canvas.getContext('2d'), image = ctx.createImageData(w, h), row = w * 4;
+          for (let i = 0; i < h; i++) image.data.set(pixels.subarray(i * row, (i + 1) * row), (h - 1 - i) * row);
+          ctx.putImageData(image, 0, 0);
+          resolve({ state, png: canvas.toDataURL().split(',')[1] });
+        } catch (e) { reject(e); }
+      }
+      app.once('postrender', frame);
+    });
+  }
+  return { read, capture };
+}
+let probe;
+async function shot(name) {
+  const { state, png } = await probe.evaluate(o => o.capture());
+  writeFileSync(join(out, `${name}.png`), Buffer.from(png, 'base64'));
+  report.frames[name] = state;
+  console.log(name, state.route, state.state, state.seconds);
+  assert(state.sameXR && state.guest, 'Lost Guest XR context');
+  return state;
+}
+try {
+  await page.addInitScript({ content: `${iwer}\n;(() => { const d = new IWER.XRDevice(IWER.metaQuest2); d.installRuntime({forceInstall:true}); window.__xrDevice=d; })();` });
+  assert((await page.goto(url, { waitUntil: 'load', timeout: 90000 }))?.ok());
+  await wait(() => window.__integration?.round5?.route === 'setup' && window.__integration.menu.xr.available, null, 90000);
+  report.build = await page.evaluate(() => window.__integration.build);
+  await select('setup-vr'); // Trusted click also requests the session. No second entry or Continue.
+  await wait(() => window.__integration.menu.app.xr.active && window.__integration.round5.route === 'setup-vr');
+  await page.evaluate(() => {
+    const d = window.__xrDevice;
+    d.position.set(0, 1.6, 0); d.quaternion.set(0, 0, 0, 1);
+    for (const hand of ['left', 'right']) {
+      const c = d.controllers[hand]; c.position.set(hand === 'left' ? -.8 : .8, 1.4, -.05); c.quaternion.set(0, 0, 0, 1);
+    }
+  });
+  probe = await page.evaluateHandle(observer);
+  await page.waitForTimeout(600);
+  await shot('calibration');
+  await page.evaluate(() => { for (const hand of ['left', 'right']) window.__xrDevice.controllers[hand].updateButtonValue('squeeze', 1); });
+  await wait(() => {
+    const c = window.__integration.game.getBodyCalibrationSnapshot();
+    return c.source === 'xr' && c.status === 'measured' && c.fresh && c.tracking && !!c.calibrationId;
+  });
+  await page.evaluate(() => { for (const hand of ['left', 'right']) window.__xrDevice.controllers[hand].updateButtonValue('squeeze', 0); });
+  await wait(() => {
+    const x = window.__integration, p = x.content?.playlistOfTheDay;
+    return x.round5.route === 'home' && !x.menu.moving && p?.source !== 'loading' && p?.maps?.length > 0;
+  }, null, 90000);
+  await page.waitForTimeout(1500);
+  await shot('home');
+  await select('v2-hero');
+  await wait(() => window.__integration.round5.route === 'preview' && !window.__integration.menu.moving);
+  await shot('preview');
+  await select('preview-workout-cta');
+  await wait(o => ['between', 'playing'].includes(o.read().route), probe);
+  await shot('workout-start');
+  await wait(o => {
+    const s = o.read(); return s.preparation === 'error' || (s.state === 'playing' && s.audio && s.visible.includes('hud-pause'));
+  }, probe, 180000);
+  const initial = await shot('playing');
+  assert(initial.state === 'playing' && initial.session && initial.map && initial.source, 'Daily playback unavailable');
+  assert.equal(initial.hudInteractive, false, 'XR pause indicator still accepts ray input');
+  await button('thumbstick', 1);
+  await wait(o => o.read().pressed && o.read().progress > 0, probe, 1500);
+  report.short = await probe.evaluate(o => o.read());
+  await button('thumbstick', 0);
+  await page.waitForTimeout(1100);
+  const cancelled = await shot('released');
+  assert(cancelled.pressed === false && cancelled.progress === 0 && cancelled.state === 'playing' && cancelled.seconds > initial.seconds);
+  await button('thumbstick', 1);
+  await wait(o => o.read().progress >= .25, probe, 4000);
+  const holding = await shot('holding');
+  assert(holding.pressed && holding.progress > 0 && holding.progress < 1 && holding.state === 'playing');
+  await wait(o => o.read().state === 'paused_manual', probe, 8000);
+  await button('thumbstick', 0);
+  await wait(o => o.read().route === 'paused' && o.read().visible.includes('pause-resume'), probe);
+  await page.waitForTimeout(600);
+  const paused = await shot('paused');
+  await page.waitForTimeout(600);
+  const still = report.still = await probe.evaluate(o => o.read());
+  assert(paused.state === 'paused_manual' && still.state === 'paused_manual' && !paused.audio && !still.audio && Math.abs(still.seconds - paused.seconds) < .05);
+  await select('pause-resume');
+  for (const n of [3, 2, 1]) {
+    await wait(([o, n]) => { const s = o.read(); return s.digit === n && s.visible.includes('resume-countdown'); }, [probe, n], 5000);
+    const s = await shot(`resume-${n}`);
+    assert(s.digit === n && s.state === 'countdown' && s.reason === 'manual_resume' && s.visible.includes('resume-countdown'));
+    assert(!s.visible.some(k => k === 'pause-panel' || k === 'pause-resume'), 'Pause panel overlaps countdown');
+  }
+  await wait(([o, before]) => { const s = o.read(); return s.state === 'playing' && s.audio && s.seconds > before; }, [probe, paused.seconds]);
+  const resumed = await shot('resumed');
+  await page.waitForTimeout(800);
+  const later = report.later = await probe.evaluate(o => o.read());
+  for (const s of [cancelled, holding, paused, still, resumed, later]) {
+    assert(s.sameXR && s.guest && s.map === initial.map && s.session === initial.session && s.source === initial.source, 'Workout identity changed');
+  }
+  assert(later.audio && later.state === 'playing' && later.seconds > resumed.seconds + .25 && later.seconds > paused.seconds);
+  assert.deepEqual(report.errors, []);
+  report.passed = true;
+} catch (error) {
+  report.failure = String(error);
+  if (probe) await shot('failure').catch(() => {});
+  else await page.screenshot({ path: join(out, 'failure.png'), timeout: 5000 }).catch(() => {});
+  throw error;
+} finally {
+  writeFileSync(join(out, 'pause-flow.json'), JSON.stringify(report, null, 2));
+  await browser.close();
+}

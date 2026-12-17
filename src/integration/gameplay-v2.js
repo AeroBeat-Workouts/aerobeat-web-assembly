@@ -107,6 +107,19 @@ function preparationHint(view) {
   }
   return known(view.loadedBytes) ? `${view.loadedBytes.toLocaleString('en-US')}${known(view.totalBytes) ? ` / ${view.totalBytes.toLocaleString('en-US')}` : ''} bytes` : null;
 }
+function preparationLabel(phase) {
+  if (!phase) return null;
+  if (phase === 'Preparing song on server…' || phase === 'queued') return 'Preparing your workout';
+  if (['Loading saved song', 'download', 'metadata', 'acquiring'].includes(phase)) return 'Loading your song';
+  if (['package', 'import', 'inspecting'].includes(phase)) return 'Opening your song';
+  if (['convert', 'converting', 'validating', 'persisting'].includes(phase)) return 'Creating your moves';
+  if (phase === 'Applying workout mode') return 'Setting your workout mode';
+  if (phase === 'Applying prepared chart') return 'Loading your moves';
+  if (['Starting workout', 'host-attach', 'xr-presentation', 'selection-settling', 'session-start',
+    'camera-acquisition', 'video-readiness', 'tracking-model'].includes(phase)) return 'Starting your workout';
+  // Initial preparation and unrecognized producer phases must never expose internal tags.
+  return 'Getting your song ready';
+}
 function betweenModel(view, actions) {
   const song = view.nextSong, playlistId = id(view.playlist?.id), songId = id(song?.id);
   const identity = Boolean(playlistId && songId), error = preparationError(view), loading = preparing(view);
@@ -117,7 +130,7 @@ function betweenModel(view, actions) {
   const pct = known(view.progressPercent) && view.progressPercent <= 100 ? view.progressPercent : null;
   const fill = phase === 'loading' && known(view.loadingProgress) && view.loadingProgress <= 1 ? view.loadingProgress : null;
   const waiting = !error && view.loadingPhase === 'body-readiness';
-  let label = error ?? copy(view.loadingPhase);
+  let label = error ?? preparationLabel(copy(view.loadingPhase));
   if (waiting) label = !view.xr ? 'Step into camera view' : view.needsPose ? 'Hold a T-pose' : 'Keep controllers in view';
   if (label === null && phase === 'ready') label = `Ready${view.countdownPaused === true ? ' · paused'
     : view.countdownPaused === false && known(view.remainingSec) ? ` · starting in ${Math.ceil(view.remainingSec)}` : ''}`;

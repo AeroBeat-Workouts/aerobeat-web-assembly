@@ -334,10 +334,37 @@ test('Between eases toward observed preparation milestones, stops on stalls and 
   } finally { f.cleanup(); }
 });
 
-test('Between progress uses only explicit finite0..100 percent, never bytes or timer as readiness', () => {
-  const f = fixture(renderBetweenV2, { preparing: true, loadingPhase: 'Downloading', loadedBytes: 0, totalBytes: 12345 });
+test('Between translates XR package and other technical phases without exposing raw tags', () => {
+  const f = fixture(renderBetweenV2, { preparing: true, xr: true, loadingPhase: 'package' });
   try {
-    const p = f.draw('between-progress'); assert.ok(p.painted.includes('Downloading')); assert.ok(p.painted.some(s => /\b0\b/.test(s) && s.replaceAll(',', '').includes('12345')));
+    const labels = () => f.draw('between-progress').painted;
+    assert.ok(labels().includes('Opening your song') && !labels().includes('package'));
+    for (const [expected, phases] of [
+      ['Getting your song ready', ['Preparing song', 'Preparing next song', 'unknown-internal-phase']],
+      ['Preparing your workout', ['Preparing song on server…', 'queued']],
+      ['Loading your song', ['Loading saved song', 'download', 'metadata', 'acquiring']],
+      ['Opening your song', ['import', 'inspecting']],
+      ['Creating your moves', ['convert', 'converting', 'validating', 'persisting']],
+      ['Setting your workout mode', ['Applying workout mode']],
+      ['Loading your moves', ['Applying prepared chart']],
+      ['Starting your workout', ['Starting workout', 'host-attach', 'xr-presentation', 'selection-settling',
+        'session-start', 'camera-acquisition', 'video-readiness', 'tracking-model']],
+    ]) {
+      for (const loadingPhase of phases) {
+        f.screen.update({ ...f.view, loadingPhase });
+        const text = labels();
+        assert.ok(text.includes(expected) && !text.includes(loadingPhase), loadingPhase);
+      }
+    }
+    f.screen.update({ ...f.view, xr: false, loadingPhase: 'body-readiness' });
+    assert.ok(labels().includes('Step into camera view'));
+  } finally { f.cleanup(); }
+});
+
+test('Between progress uses only explicit finite0..100 percent, never bytes or timer as readiness', () => {
+  const f = fixture(renderBetweenV2, { preparing: true, loadingPhase: 'download', loadedBytes: 0, totalBytes: 12345 });
+  try {
+    const p = f.draw('between-progress'); assert.ok(p.painted.includes('Loading your song')); assert.ok(p.painted.some(s => /\b0\b/.test(s) && s.replaceAll(',', '').includes('12345')));
     assert.ok(!p.painted.some(s => s.includes('%')));
     for (const progressPercent of [0, 25, 100]) { f.screen.update({ ...f.view, progressPercent }); assert.ok(f.draw('between-progress').painted.includes(`${progressPercent}%`)); }
     for (const progressPercent of [-1, 101, NaN, Infinity, undefined]) { f.screen.update({ ...f.view, progressPercent }); assert.ok(!f.draw('between-progress').painted.some(s => s.includes('%'))); }

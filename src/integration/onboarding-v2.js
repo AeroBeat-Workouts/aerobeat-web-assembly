@@ -31,7 +31,7 @@ export function renderOnboardingV2(kit,route,initial,actions) {
     if(kind==='vr')return {...base,view:'vr',title:'VR setup',subtitle:view.error||view.status||'Put on your headset and press Enter VR.',
       entry:{label:'Enter VR',detail:'Start your headset session',available:true,disabled:busy()}};
     if(route==='setup-vr'&&kind==='calibration')return {...base,busy:false,view:'calibration',title:'VR setup',
-      subtitle:'Hold a T-pose with both controllers. Hold trigger or grip on each controller for one second. Release and hold again to remeasure.',
+      subtitle:view.autoReturn?'Hold trigger or grip on each controller for one second.':'Hold a T-pose with both controllers. Hold trigger or grip on each controller for one second. Release and hold again to remeasure.',
       status:view.error||view.status||null,notice:null,progress:view.progress??null,
       locked:view.continueEnabled===true&&view.progress===1,noticeAction:null};
     if(kind==='tracking'||kind==='calibration')return {...base,view:kind,title:route==='setup-vr'?'VR setup':'Webcam setup',subtitle:null,
