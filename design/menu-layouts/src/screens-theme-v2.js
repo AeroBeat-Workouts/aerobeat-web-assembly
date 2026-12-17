@@ -9,19 +9,7 @@ import { homeV2State } from './screens-home-v2.js';
 import { applyTheme, themeRows } from './theme-seam.js';
 import { mountScreen } from './shared-screen.js';
 
-/** Mockup-only copy and loading/fallback gradients per base theme. Rows, ids, labels, admin
- * flags and preview images come from the shared kit's themeWorlds() via the theme seam. */
-const BASE_ART = {
-  // focusY: which part of a wide preview a short list row shows (0 top … 1 bottom). Aqua's centre is its pale, hazy
-  // horizon, so the row shows the bright sea instead (critic r1 183: washed out).
-  'frutiger-aqua': { description: 'Clear water and bright clouds over a calm sea.', gradient: ['#7CC8F0', '#2EC9CF'], focusY: 0.78 },
-  'winter-holidays': { description: 'Snowy pines, cabin lights and a glowing tree.', gradient: ['#0E4C6B', '#DCEAF2'] },
-  'new-years': { description: 'Fireworks over a city skyline on the night sea.', gradient: ['#141B4D', '#4A2E7A'] },
-  'frutiger-aero': { description: 'Green meadows, glass towers and floating bubbles.', gradient: ['#8FD3F4', '#5DBB3F'] },
-};
-const FALLBACK_ART = { description: '', gradient: ['#7CC8F0', '#2EC9CF'] };
-/** The kit's base worlds with local art copy. */
-export const visibleThemes = () => themeRows().map(row => ({ ...row, name: row.label, ...(BASE_ART[row.baseId] ?? FALLBACK_ART) }));
+export const visibleThemes = () => themeRows().map(row => ({ ...row, name: row.label }));
 /** Review-local Settings > Theme state: the browsed (highlighted) row. List offset and mobile tab are the
  * presenter's own presentation state. */
 export const themeV2State = { selected: 'frutiger-aqua' };

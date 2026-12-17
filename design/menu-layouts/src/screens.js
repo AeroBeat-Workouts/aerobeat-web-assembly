@@ -2,7 +2,7 @@
 // Layout is on the 1600x1000 design frame. The system strip sits bottom centre (y 930-990) and the
 // account chip top right; screens keep clear of both.
 import { T, firstRunOnly } from '@aerobeat/web-ui/menu-kit';
-import { PLAYLISTS, LIBRARY, MUSIC, state, INPUT_MODE_KEY } from './data.js';
+import { PLAYLISTS, LIBRARY, MUSIC, state, INPUT_MODE_KEY, THEMES } from './data.js';
 import { buildOnboardingNav } from './onboarding-nav.js';
 import { gameplay } from './gameplay.js';
 import { accountScreens } from './screens-account.js';
@@ -238,9 +238,9 @@ export function tpose(ctx) {
 
 const previews = new Map();
 export function previewImg(themeId, onload) {
-  const t = { 'frutiger-aqua': 1, 'frutiger-aero': 1, 'winter-holidays': 1, 'new-years': 1 }[themeId] ? themeId : 'frutiger-aqua';
-  if (previews.has(t)) return previews.get(t).complete ? previews.get(t) : null;
-  const img = new Image(); img.src = `./previews/${t}.jpg`; img.onload = () => onload?.(); previews.set(t, img);
+  const { id, preview } = THEMES.find(theme => theme.id === themeId) ?? THEMES[0];
+  if (previews.has(id)) return previews.get(id).complete ? previews.get(id) : null;
+  const img = new Image(); img.src = preview; img.onload = () => onload?.(); previews.set(id, img);
   return null;
 }
 

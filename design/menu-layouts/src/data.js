@@ -72,9 +72,9 @@ for (const p of LIBRARY) Object.assign(p, { theme: 'frutiger-aqua', themeName: '
 
 export const THEMES = [
   { id: 'frutiger-aqua', name: 'Frutiger Aqua', preview: './previews/frutiger-aqua.jpg', free: true },
-  { id: 'frutiger-aero', name: 'Frutiger Aero', preview: './previews/frutiger-aero.jpg', note: 'stand-in preview (a flat screenshot)' },
-  { id: 'winter-holidays', name: 'Winter Holidays', preview: './previews/winter-holidays.jpg' },
-  { id: 'new-years', name: "New Year's", preview: './previews/new-years.jpg' },
+  { id: 'frutiger-aero', name: 'Frutiger Aero', preview: './previews/frutiger-aero.jpg' },
+  { id: 'winter-holidays', name: 'Winter Holidays', preview: './previews/winter-holidays.webp' },
+  { id: 'new-years', name: "New Year's", preview: './previews/new-years.webp' },
 ];
 
 export const FRIENDS = [

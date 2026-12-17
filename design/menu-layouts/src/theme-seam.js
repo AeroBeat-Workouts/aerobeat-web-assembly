@@ -7,14 +7,12 @@
 //
 // A real host enforces its account policy when saving ids.
 import { setTheme, themeWorlds } from '@aerobeat/web-ui/menu-kit';
-import { state } from './data.js';
+import { state, THEMES } from './data.js';
 
 state.theme ??= 'frutiger-aqua';
 let refresh = null;
-// This host's own no-UI preview images (public/previews, made by tools/previews.mjs). Variant
-// rows inherit their base theme's preview from the kit; a missing image stays null.
-const PREVIEWS = ['frutiger-aqua', 'winter-holidays', 'new-years', 'frutiger-aero']
-  .map(id => ({ id, previewImage: `./previews/${id}.jpg` }));
+// Unmodified published world previews, including the two seasonal WebPs.
+const PREVIEWS = THEMES.map(({ id, preview }) => ({ id, previewImage: preview }));
 
 /** main.js passes its screen refresh (the current screen rebuilds for its own labels). */
 export function bindThemeRefresh(fn) { refresh = fn; }
