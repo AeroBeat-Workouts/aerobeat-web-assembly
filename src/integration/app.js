@@ -2282,6 +2282,7 @@ async function applyAthlete() {
   if (!auth.athlete && sms.open) { closeSms(); kitHost?.close(); }
   if (!auth.athlete && !setup.under13Notice && (setup.ageOpen || setup.handleOpen || setup.rightsOpen)) { setup.ageOpen = false; setup.handleOpen = false; setup.rightsOpen = false; setup.editing = false; resetBirthdayDraft(); kitHost?.close(); showRound5("home"); }
   if (auth.athlete && menu && !menu.destroyed && !setup.ageSaving && (calibrationUi.complete || vertical.input === "mouse")) {
+    if (note.textContent === "Opening sign-in…") say("");
     if (auth.athlete.ageRequired) await showAgePlace();
     else {
       const profile = await auth.api.friends.me();
@@ -2626,14 +2627,16 @@ async function ageAction(action) {
     await auth.api.refresh();
     await refreshOwnBirthday();
     setup.confirming = false; setup.ageOpen = false;
+    const birthday = { month: setup.month, day: setup.day, year: setup.year };
     resetBirthdayDraft();
     overlays?.reset();
     if (setup.editing) { setup.editing = false; await showAccountPlace(); }
-    else await showHandlePlace();
+    else await showHandlePlace(birthday);
   } catch (error) { setup.ageError = `Could not save your birthday (${message(error)}).`; }
   finally { setup.ageSaving = false; if (setup.ageOpen) await showAgePlace(); }
 }
-async function showHandlePlace() {
+/** @param {{month:number,day:number|null,year:number}} [birthday] */
+async function showHandlePlace(birthday) {
   if (setup.handleOpen) return;
   const athleteId = auth.athlete?.athleteId;
   const view = { names: handleSuggestions(), draft: "", typing: false, saving: false, error: "" };
@@ -2649,6 +2652,7 @@ async function showHandlePlace() {
   }
   function back() {
     if (!current() || view.saving || view.typing) return;
+    if (birthday) Object.assign(setup, birthday);
     void showAgePlace();
   }
   async function save() {
