@@ -10,8 +10,8 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const approved = {
-  "@aerobeat/theme-frutiger-aero": "f25b43b", "@aerobeat/theme-frutiger-aqua": "1e205f9",
-  "@aerobeat/theme-new-years": "723c36d", "@aerobeat/theme-winter-holidays": "60dd994",
+  "@aerobeat/theme-frutiger-aero": "fd940b7", "@aerobeat/theme-frutiger-aqua": "ce461d0",
+  "@aerobeat/theme-new-years": "2335971", "@aerobeat/theme-winter-holidays": "1d8b5d3",
   "@aerobeat/web-api": "3789129", "@aerobeat/web-audio": "07a8773", "@aerobeat/web-content": "c36e4d7",
   "@aerobeat/web-content-authoring": "54e0e17", "@aerobeat/web-contracts": "5b6e536", "@aerobeat/web-cv": "c76057d",
   "@aerobeat/web-gameplay": "44bcfcd", "@aerobeat/web-hash": "60de87b", "@aerobeat/web-input": "862f506",
@@ -22,8 +22,8 @@ const approved = {
 
 // The two seasonal themes are taken from their published commits/trees, never the owners' worktrees.
 const publishedThemes = {
-  "@aerobeat/theme-new-years": { id: "new-years", tree: "d48a6c02114508686f8a4f7da23a0167bb4d84b4", sky: ["assets/sky/new-years-360-4k.webp", 327672], fonts: ["fonts/aqua-sans-regular.otf", "fonts/aqua-sans-bold.otf"] },
-  "@aerobeat/theme-winter-holidays": { id: "winter-holidays", tree: "935e2569ada3c2c59c3194c6c2f4396a7b1c6ac4", sky: ["assets/sky/winter-holidays-360-4k.webp", 258424], fonts: ["fonts/selawk.woff2", "fonts/selawksb.woff2", "fonts/selawkb.woff2"] }
+  "@aerobeat/theme-new-years": { id: "new-years", tree: "881bbe24eccc887213f29138bff02c8094f95e17", sky: ["assets/sky/midnight.webp", 2758036], fonts: ["fonts/aqua-sans-regular.otf", "fonts/aqua-sans-bold.otf"] },
+  "@aerobeat/theme-winter-holidays": { id: "winter-holidays", tree: "be9b09b8cee2bce1d8c39147ab852bfd8cfcd413", sky: ["assets/sky/blue-hour.webp", 2891034], fonts: ["fonts/selawk.woff2", "fonts/selawksb.woff2", "fonts/selawkb.woff2"] }
 };
 
 test("seasonal themes: normal default import is a MenuTheme v2 whose real sky and fonts exist in the snapshot", async () => {

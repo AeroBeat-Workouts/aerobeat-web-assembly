@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { readFileSync, statSync } from "node:fs";
 import vm from 'node:vm';
-import { themeList } from '@aerobeat/web-ui/menu-kit';
+import { themeWorlds } from '@aerobeat/web-ui/menu-kit';
 import { createThemeRegistry } from '../src/menu/themes.js';
 import aero from '@aerobeat/theme-frutiger-aero';
 import aqua from '@aerobeat/theme-frutiger-aqua';
@@ -138,7 +138,7 @@ function themeHost(tier, xr = true) {
   const storage = memoryStorage(), switches = [];
   const begin = hostSource.indexOf('function publishedThemeRows()');
   const end = hostSource.indexOf('\n// ---------------------------------------------------------------------------', begin);
-  const f = { themeList, themeCatalog: catalog, registry, vertical: { route: 'themes' }, state: { athleteTier: tier, mode: 'menu' },
+  const f = { themeWorlds, themeCatalog: catalog, registry, vertical: { route: 'themes' }, state: { athleteTier: tier, mode: 'menu' },
     menu: { xr: { active: xr } }, starting: false, isThemePickerTier, saveAthleteThemeId, pickerStorage: () => storage,
     menuIdentityView: value => value, setTheme: () => true, refreshRound5() {}, message: String,
     switcher: { async show(id) { switches.push(id); registry.choose(id); } } };
@@ -201,8 +201,8 @@ test('pinned Aero panorama/train and picker preview exist; no missing-binary cau
 });
 
 test("catalog previews: Aqua/Aero committed JPEGs; seasonal worlds use their published package WebP (no transcode)", () => {
-  const seasonal = { "winter-holidays": [81344, "3b38759a6ace72f1d7fe41b4abc8d0e1d387aafb8c3c1fc12fb60db7cdb0fd06"],
-    "new-years": [38052, "5cada3cb7af89d575e123b40737961422b416c08983755550b26b093ecb09ac3"] };
+  const seasonal = { "winter-holidays": [83906, "516104d933c8e5e366ef591db944e8c7b103f8c31206a85b6daa46e8d349a4fa"],
+    "new-years": [106184, "e5ee4beed725001a89c51177cc07f9709e88e2a9301984fe7533834381ce7ba8"] };
   for (const t of catalog.themes.filter((entry) => seasonal[entry.id])) {
     const [bytes, sha] = seasonal[t.id];
     assert.equal(t.previewUrl, `theme-previews/${t.id}.webp`);
@@ -214,7 +214,7 @@ test("catalog previews: Aqua/Aero committed JPEGs; seasonal worlds use their pub
     assert.equal(image.subarray(8, 12).toString("latin1"), "WEBP");
   }
   for (const t of catalog.themes.filter((entry) => !seasonal[entry.id])) {
-    const bytes = readFileSync(new URL(`../src/integration/${t.previewUrl}`, import.meta.url));
+    const bytes = readFileSync(new URL(`../node_modules/@aerobeat/theme-${t.id}/assets/preview.jpg`, import.meta.url));
     assert.equal(t.previewUrl, `theme-previews/${t.id}.jpg`);
     assert.deepEqual([...bytes.subarray(0, 3)], [0xff, 0xd8, 0xff], `${t.previewUrl} is a JPEG`);
     assert.ok(bytes.length < 300 * 1024, `${t.previewUrl} under the 300 KB preview limit`);

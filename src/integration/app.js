@@ -58,7 +58,7 @@ import { playlistSearchResults } from "./search-playlists.js";
 import { videoPreference } from "./video-preference.js";
 import { renderLibraryV2 } from "./library-v2.js";
 import { createSearchController } from "./search-controller.js";
-import { createTextEntry, setTheme, themeList } from "@aerobeat/web-ui/menu-kit";
+import { createTextEntry, setTheme, themeWorlds } from "@aerobeat/web-ui/menu-kit";
 import { MOUSE_WORKOUT_NOTICE } from "@aerobeat/web-ui/screens";
 import { renderOnboardingV2, ONBOARDING_V2_ROUTES } from "./onboarding-v2.js";
 import { accountSummarySpec } from "./round5-primary.js";
@@ -1691,7 +1691,7 @@ function signIn() {
 // Only published worlds are selectable, including for admins. Retired styles are not worlds.
 function publishedThemeRows() {
   const metadata = themeCatalog.themes.map((t) => ({ id: t.id, previewImage: t.previewUrl }));
-  return themeList(metadata).filter((row) => row.id === row.baseId && !row.adminOnly &&
+  return themeWorlds(metadata).filter((row) => !row.adminOnly &&
     metadata.some((t) => t.id === row.id) && registry.get(row.id));
 }
 function syncKitTheme() {

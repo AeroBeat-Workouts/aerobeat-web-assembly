@@ -36,7 +36,7 @@ const measure = {save(){},restore(){},measureText:s=>({width:String(s).length*8,
 globalThis.document ??= {createElement:()=>({getContext:()=>measure})};
 import { renderDeviceSignIn } from '../src/integration/round5-account-extra.js';
 import { DEVICE_INPUT_KEY } from '../src/integration/calibration-profile.js';
-import { themeList, setTheme, modalPopup } from '@aerobeat/web-ui/menu-kit';
+import { themeWorlds, setTheme, modalPopup } from '@aerobeat/web-ui/menu-kit';
 import { previewQueue, shufflePreview } from '../src/integration/preview-order.js';
 import { saveAthleteThemeId, isThemePickerTier, resolveTheme, readAthleteThemeId, readPlaylistThemeToggle } from '../src/integration/theme-picker.js';
 
@@ -167,7 +167,7 @@ function fixture({storage, search = ''} = {}) {
       get: (id) => ['frutiger-aqua', 'frutiger-aero', 'winter-holidays', 'new-years'].includes(id) ? { id } : null },
     // Real public kit style API and real picker storage rules; the switcher spy records world swaps only.
     previewQueue, shufflePreview,
-    themeList, setTheme, saveAthleteThemeId, isThemePickerTier, renderThemesV2: utilityIntentSpy('themes-v2'),
+    themeWorlds, setTheme, saveAthleteThemeId, isThemePickerTier, renderThemesV2: utilityIntentSpy('themes-v2'),
     switcher: { async show(id) { calls.push(['world', id]); context.currentThemeId = id; context.syncKitTheme(); } },
     ...activity, pickerStorage: () => null, readPlaylistThemeToggle: () => true,
     savePlaylistThemeToggle(...args) { calls.push(['theme-toggle', ...args]); },
@@ -1568,7 +1568,7 @@ test('activated Friends/Privacy/Themes retain the same shared factory/framing', 
   assert.doesNotMatch(routes, /["']more["']/);
   assert.doesNotMatch(source, /renderMoreV2|route === "more"/);
   assert.match(source, /import \{ renderPrivacyV2, renderThemesV2 \} from "\.\/utilities-v2\.js"/);
-  assert.match(source, /import \{ createTextEntry, setTheme, themeList \} from "@aerobeat\/web-ui\/menu-kit"/);
+  assert.match(source, /import \{ createTextEntry, setTheme, themeWorlds \} from "@aerobeat\/web-ui\/menu-kit"/);
   host.dispose();
 });
 
