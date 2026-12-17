@@ -473,6 +473,7 @@ function refreshSongPreparation() {
   const outgoingIndex = outgoing?.index ?? (run.position - 1);
   showFlatGameplay("between", { ...view, preparing: true, busy: preparation.status === "loading",
     canCancel: true, canSkip: true, canRetry: ["error", "pending"].includes(preparation.status),
+    signInRequired: preparation.signInRequired === true,
     conversionPending: preparation.status === "pending", detached: preparation.status === "pending",
     pendingState: preparation.job?.state, pendingObservedAt: preparation.job?.observedAt,
     error: preparation.status === "error" ? "Couldn't load the next song." : undefined,
@@ -485,6 +486,14 @@ function refreshSongPreparation() {
 function retrySongPreparation() {
   const run = state.run;
   if (!gameRunActive() || run.exiting || !["error", "pending"].includes(run.preparation?.status)) return;
+  if (run.preparation.signInRequired && !auth.signedIn) {
+    void stopHostedForNavigation(run).then(stopped => {
+      if (!stopped || !gameRunActive(run)) return;
+      backToMenu();
+      if (!auth.signedIn) signIn();
+    });
+    return;
+  }
   run.preparation.operation.cancel();
   nextSong.clear();
   void playSong(run);
@@ -2003,6 +2012,7 @@ async function playSong(run) {
     // Keep the current slot until the athlete chooses Retry, Skip or Exit.
     if (!pending) console.error("aerobeat workout preparation failed:", preparationFailureDetails(reason, preparation.phase));
     preparation.status = pending ? "pending" : "error";
+    preparation.signInRequired = !pending && reason?.signInRequired === true && !auth.signedIn && run.playlist.source === "beatsaver-search";
     if (pending) say(""); // Do not leave an active-preparation toast after detaching.
     preparation.dirty = true;
     // The original error remains at signal.reason; UI copy contains no private URLs.

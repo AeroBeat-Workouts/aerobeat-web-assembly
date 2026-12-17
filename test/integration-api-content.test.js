@@ -191,10 +191,10 @@ for (const failure of ['malformed-zip', 'missing-info-audio', 'changed-info-audi
   assert.equal(calls.filter(call => String(call.url) === sourceDownloadUrl).length, 1);
 });
 
-for (const status of [403, 410]) test(`provider ZIP ${status} remains fatal, with no bearer, retry generation or API audio fallback`, async () => {
+for (const status of [401, 403, 410]) test(`provider ZIP ${status} remains fatal, with no sign-in, bearer, retry generation or API audio fallback`, async () => {
   const fixture = await sourceAudioFixture();
   const { api, calls } = sourceTransport(fixture, { override: input => String(input) === sourceDownloadUrl ? new Response(null, { status }) : null });
-  await assert.rejects(prepareApiSong(api, map, { importPackages: null, importConverted: noFallback }, noFallback), error => error.code !== 'ERR_ASSERTION');
+  await assert.rejects(prepareApiSong(api, map, { importPackages: null, importConverted: noFallback }, noFallback), error => error.code !== 'ERR_ASSERTION' && error.signInRequired !== true);
   assert.equal(calls.filter(call => String(call.url) === sourceDownloadUrl).length, 1);
   assert.ok(calls.every(call => call.method === 'GET'));
 });
@@ -234,10 +234,12 @@ for (const outcome of ['recover', 'exhaust', 'cancel']) test(`retryable package 
   assert.ok(calls.every(call => call.method === 'GET'));
 });
 
-for (const status of [403, 410, 422, 500, 503]) test(`package denial ${status} never acquires speculative BeatSaver audio`, async () => {
+for (const status of [401, 403, 410, 422, 500, 503]) test(`package denial ${status} never acquires speculative BeatSaver audio`, async () => {
   const fixture = await sourceAudioFixture();
   const { api, calls } = sourceTransport(fixture, { override: () => Response.json({ code: `code_${status}` }, { status }) });
-  await assert.rejects(prepareApiSong(api, map, { importPackages: noFallback }, noFallback), new RegExp(`code_${status}`));
+  await assert.rejects(prepareApiSong(api, map, { importPackages: noFallback }, noFallback), {
+    message: new RegExp(`code_${status}`), signInRequired: status === 401,
+  });
   assert.equal(calls.length, 1); assert.equal(calls[0].method, 'GET');
 });
 
@@ -394,7 +396,7 @@ for (const failure of ['denied', 'failed', 'missing-location', 'missing-identity
     if (failure === 'missing-location') return Response.json({ state: 'queued' }, { status: 202 });
     return Response.json({ state: 'done', chartKey: 'key', ...(failure === 'missing-identity' ? {} : { packageSha256: 'digest' }) });
   } });
-  await assert.rejects(prepareApiSong(api, map, { importPackages: noFallback }, () => {}), failure === 'denied' ? /unauthenticated/ : failure === 'failed' ? /unit generation failed/ : failure === 'missing-location' ? /Location unavailable/ : failure === 'missing-identity' ? /identity unavailable/ : /provider_not_found/);
+  await assert.rejects(prepareApiSong(api, map, { importPackages: noFallback }, () => {}), failure === 'denied' ? { message: /unauthenticated/, signInRequired: true } : failure === 'failed' ? /unit generation failed/ : failure === 'missing-location' ? /Location unavailable/ : failure === 'missing-identity' ? /identity unavailable/ : /provider_not_found/);
 });
 
 test('ordinary queued cancellation issues only package plus required pick, not speculative signing', async () => {
