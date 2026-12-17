@@ -10,6 +10,14 @@ The last correction tightens only the three Home hit regions through the existin
 
 **Only the webcam holds to select** (Quest 3 review rule 6). Mouse clicks and touch taps do not require a hold. Outside scroll regions, VR trigger/pinch presses select at once. Inside a scroll region, a VR press waits until release: a tap selects the initial target, while a drag scrolls without selecting. Webcam wrists keep the 520 ms hold with its filling stroke and the small bump before the click. Right-mouse drag or touch drag on empty scenery rotates the camera; double-click empty scenery resets it. **Demo → Selection** lets the mouse stand in for two webcam wrists (clicks are then ignored), so the webcam hold can be reviewed without a camera. VR keeps tracked-input control rather than exposing a flat-input toggle. Historical public pins may still show the older Test mode button.
 
+## Create — local design review (UI #432)
+
+Build this topic branch with `AEROBEAT_WEB_UI_ROOT` pointing at the matching `create/8qdh-first-review` UI checkout. Run `node design/menu-layouts/build.mjs` from the assembly root. Serve the built menu locally and open `index.html?review=home-v2&screen=home-v2-create&create=review`.
+
+Choose Create Playlist. Search the sample AeroBeat and BeatSaver catalogs under Songs. Use Playlist to move or remove tracks and toggle the sample video setting. Details lets you name the playlist, choose a cover and theme, and change visibility. On a phone, switch between Create and Workspace. The other five tasks are read-only examples.
+
+The draft lasts only until the page reloads. Private is selected initially. Public and Unlisted illustrate future sharing choices only: this review never uploads, publishes, creates links or changes access to real playlists.
+
 ## VR entry and calibration repair (December 11) — default flow verified
 
 The source no longer creates a floating bottom-right Enter VR button. Fresh VR entry belongs to the native preshell card; an already-active XR session does not need another Enter VR step. The host now enables Next when calibration locks, independently of the visual celebration. VR uses either trigger or grip on each hand with a1s fill and.25s visual drain. Lowering the arms does not revoke the completed result or disable Next.
