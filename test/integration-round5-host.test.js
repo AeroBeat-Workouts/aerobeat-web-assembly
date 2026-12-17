@@ -8,6 +8,7 @@ import { priorDailies } from '../src/integration/api-content.js';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { createRound5Host } from '../src/integration/round5-host.js';
+import { createFeverEnvelope } from '../src/integration/fever.js';
 import { isBodyMetricsProfile } from '@aerobeat/web-input';
 import { isXrBodyMetrics } from '../src/xr-body-metrics.js';
 import { createCalibrationProfile, GUEST_CALIBRATION_KEY } from '../src/integration/calibration-profile.js';
@@ -182,6 +183,7 @@ function fixture({storage, search = ''} = {}) {
     return screen;
   };
   const context = {
+    feverEnvelope: createFeverEnvelope(),
     renderPrivacyV2: utilityIntentSpy('privacy-v2'),
     renderSettingsV2: settingsIntentSpy('settings-v2', renderSettingsV2),
     renderMoreV2, renderInfoAboutV2: settingsIntentSpy('info-v2', renderInfoAboutV2),
