@@ -1524,6 +1524,7 @@ function showRound5(route, supplied = null, actions = null) {
             current: () => round5Host?.active && vertical.route === "preview" && !vertical.busy &&
               vertical.playlist?.id === view.model.playlist.id,
             copied: () => say("Link copied", 1600) }),
+          signIn: view.signedIn ? undefined : signIn,
           setSongPreview: setSongAudioPreview,
           setSongSkipped: (id, skipped) => { if (typeof skipped === "boolean") editSong(id, { skipped }); },
           setSongDifficulty: (id, difficulty) => { if (["auto", 1, 2, 3, 4, 5].includes(difficulty)) editSong(id, { difficulty }); },

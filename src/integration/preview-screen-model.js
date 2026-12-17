@@ -43,7 +43,7 @@ export function previewScreenModel(view) {
   const skippedCount = songs.filter(song => song.skipped).length;
   const friends = view.progress?.friends;
   const progress = !view.signedIn
-    ? { kind: 'copy', label: 'Progress', detail: 'Sign in from Home to see your progress.' }
+    ? { kind: 'copy', label: 'Progress', detail: 'Sign in to see your progress.' }
     : { kind: 'copy', label: 'Progress', detail: view.progress?.loading === true ? 'Loading progress'
       : Array.isArray(friends) && friends.length ? friends.map(friend => `${friend.handle}: ${friend.score}`).join(' · ')
         : 'No progress is available.' };

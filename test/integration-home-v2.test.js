@@ -27,6 +27,11 @@ function fixture(t, {narrow=false,xr=false}={}) {
   t.after(()=>{screen.remove();[globalThis.document,globalThis.innerWidth,globalThis.innerHeight]=old;});
   return {kit,menu,screen,view,actions,calls,updates,find:name=>[...items].find(p=>p.name===name)};
 }
+test('My Goal opens Account progress through the existing account action', t => {
+  const f = fixture(t), goal = f.find('v2-stats'), input = { source: 'xr' };
+  goal.onSelect(goal, input);
+  assert.deepEqual(f.calls, [['account', goal, input]]);
+});
 test('Home actually uses public body and forwards real catalog/native identity to Root',t=>{
   const f=fixture(t),part=f.find('v2-hero')??f.find('v2-card-0-0'),input={source:'xr'};
   assert.ok(part);part.onSelect(part,input);assert.deepEqual(f.calls[0],['selectPlaylist',f.view.daily,part,input]);

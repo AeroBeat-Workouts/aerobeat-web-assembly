@@ -12,7 +12,7 @@ function fixture(t,{busy=false,paid=true,xr=false,songs=[],actions:patch={}}={})
   globalThis.document={createElement:()=>({getContext:()=>({save(){},restore(){},measureText:s=>({width:String(s).length*7,actualBoundingBoxAscent:20})})})};globalThis.innerWidth=1600;globalThis.innerHeight=1000;
   const items=new Set(),updates=new Set(),calls=[];let serial=0;
   const menu={xr:{active:xr},hands:{targets:[]},context:{worldAt:(x,y)=>vector(x,y)},app:{on(e,f){updates.add(f);},off(e,f){updates.delete(f);}},addTarget(name,root,handlers){const target={name,...handlers};this.hands.targets.push(target);return target;}};
-  const kit={menu,items,metrics:menuMetrics(menu),layout:menuLayout(menu),add(spec){const p={...spec,id:`${spec.name}#${serial++}`,alive:true,show:1,want:1,mats:[],base:vector(spec.x,spec.y),root:{setPosition(){},setLocalScale(){}},redraw(){},set(patch){Object.assign(this,patch);}};if(spec.onSelect)p.target=menu.addTarget(p.id,p.root,{onSelect:spec.onSelect});items.add(p);return p;},remove(p){p.alive=false;items.delete(p);},reveal(){},onDispose(){}};
+  const kit={menu,items,metrics:menuMetrics(menu),layout:menuLayout(menu),deferInitialPaint(build){build();},add(spec){const p={...spec,id:`${spec.name}#${serial++}`,alive:true,show:1,want:1,mats:[],base:vector(spec.x,spec.y),root:{setPosition(){},setLocalScale(){}},redraw(){},set(patch){Object.assign(this,patch);}};if(spec.onSelect)p.target=menu.addTarget(p.id,p.root,{onSelect:spec.onSelect});items.add(p);return p;},remove(p){p.alive=false;items.delete(p);},reveal(){},onDispose(){}};
   const model={playlist:{id:'actual',name:'Actual playlist',summary:'',artwork:null,saved:null,unavailableSkippedCount:0,songs},
     modes:[{id:'flow',label:'Flow',selected:true,locked:false,disabled:false},{id:'boxing',label:'Boxing',selected:false,locked:!paid,disabled:false}],mode:'flow',
     modifiers:[{id:'oneHanded',kind:'one-handed',label:'One-handed',hand:'off',selected:false,locked:false,disabled:false},
@@ -27,6 +27,14 @@ function fixture(t,{busy=false,paid=true,xr=false,songs=[],actions:patch={}}={})
   t.after(()=>{screen.remove();[globalThis.document,globalThis.innerWidth,globalThis.innerHeight]=old;});
   return{kit,screen,view,calls,find,tick(){for(const update of updates)update(1/60);},press(name){const p=find(name);assert.ok(p,name);p.onSelect(p,{source:'native'});return p;}};
 }
+test('Guest progress dispatches sign-in; score cells stay passive', t => {
+  const calls = [];
+  const f = fixture(t, { paid: false, actions: { previewActions: { signIn: (...args) => calls.push(args) } } });
+  assert.ok(!f.find('preview-progress').target);
+  f.screen.update({ ...f.view, model: { ...f.view.model, progress: { kind: 'copy', label: 'Progress', detail: 'Sign in' } } });
+  const prompt = f.press('preview-progress');
+  assert.deepEqual(calls, [[prompt, { source: 'native' }]]);
+});
 const songRecord=id=>({id,title:id,artist:'Actual artist',length:null,source:{kind:'provider',label:'BeatSaver',mapper:null,logo:null},settings:{difficulty:'auto',charts:'aerobeat',chartsLocked:true},skipped:false,overridden:false,playEnabled:true,unavailableReason:null,artwork:null,audioPreview:{playing:false,enabled:true}});
 function audioState(f,audioPreview){f.screen.update({...f.view,model:{...f.view.model,playlist:{...f.view.model.playlist,songs:f.view.model.playlist.songs.map(s=>({...s,audioPreview}))}}});}
 test('Preview chrome forwards detached presenter selections and live song focus until removal', t => {

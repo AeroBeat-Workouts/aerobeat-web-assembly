@@ -66,6 +66,7 @@ export function renderHomeV2(kit, initial, actions) {
         if (playlist) actions.selectPlaylist?.(playlist, part, input);
       },
       openFriends: (part, input) => actions.friends?.(undefined, part, input),
+      openProgress: actions.account,
       ...actions.homeActions,
     } });
     return { get parts() { return body.parts; }, reveal: options => body.reveal(options), remove: () => { removed = true; body.remove(); },
