@@ -5,7 +5,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { bindMenuTheme, menuMetrics, menuLayout } from '@aerobeat/web-ui/menu-kit';
 import * as primitives from '@aerobeat/theme-frutiger-aqua/primitives';
-import { renderHomeV2, homeScreenModel } from '../src/integration/home-v2.js';
+import vm from 'node:vm';
+import { guestWeek } from '../src/integration/guest-week.js';
+import { renderHomeV2, renderWeeklyGoal, homeScreenModel } from '../src/integration/home-v2.js';
 import { createRound5Host } from '../src/integration/round5-host.js';
 import { attachSharedMenuFraming } from '../src/integration/home-kit.js';
 bindMenuTheme(primitives);
@@ -22,7 +24,7 @@ function fixture(t, {narrow=false,xr=false}={}) {
     if(spec.onSelect)p.target=menu.addTarget(p.id,p.root,{onSelect:spec.onSelect});items.add(p);return p;
   },remove(p){p.alive=false;items.delete(p);},reveal(){},onDispose(){}};
   const view={signedIn:false,daily:{id:'actual-daily',name:'Actual daily'},cards:Array.from({length:7},(_,i)=>({id:`actual-${i}`,name:`Actual ${i}`})),library:[{id:'actual-archive-playlist',name:'Actual archive playlist'}],friendsCard:{lines:['Friends is off']}};
-  const actions=Object.fromEntries(['selectPlaylist','library','friends','search','home','account','settings','calibrate','fullscreen'].map(k=>[k,(...args)=>calls.push([k,...args])]));
+  const actions=Object.fromEntries(['selectPlaylist','library','friends','search','home','goal','chooseDays','account','settings','calibrate','fullscreen'].map(k=>[k,(...args)=>calls.push([k,...args])]));
   const screen=renderHomeV2(kit,view,actions);
   t.after(()=>{screen.remove();[globalThis.document,globalThis.innerWidth,globalThis.innerHeight]=old;});
   return {kit,menu,screen,view,actions,calls,updates,find:name=>[...items].find(p=>p.name===name)};
@@ -62,10 +64,53 @@ test('My Goal paints signed-in weekly history, level and points and clears them 
   assert.equal(guest.labels.filter(label => label === '—').length, 11);
   assert.deepEqual(guest.checks, []);
 });
-test('My Goal opens Account progress through the existing account action', t => {
+test('My Goal opens the shared immediate-choice editor instead of Account', t => {
   const f = fixture(t), goal = f.find('v2-stats'), input = { source: 'xr' };
   goal.onSelect(goal, input);
-  assert.deepEqual(f.calls, [['account', goal, input]]);
+  assert.deepEqual(f.calls, [['goal', goal, input]]);
+  f.screen.remove();
+  const editor = renderWeeklyGoal(f.kit, f.view, f.actions);
+  const choice = f.find('weekly-goal-5');
+  choice.onSelect(choice, input);
+  assert.equal(f.calls[1][1], 5);
+  editor.update({ ...f.view, guestWeek: { goalDays: 5, completedDays: 0 } });
+  assert.equal(f.find('weekly-goal-5').accent, true);
+  editor.remove();
+});
+test('My Goal keeps Guest days distinct, resetting Monday but retaining the device goal', () => {
+  let value;
+  const storage = { getItem: () => value, setItem: (_, v) => { value = v; } };
+  const sunday = new Date(2026, 11, 13);
+  guestWeek(storage, { goalDays: 5 }, sunday);
+  guestWeek(storage, { completed: true }, sunday);
+  const week = guestWeek(storage, { completed: true }, sunday);
+  assert.equal(week.completedDays, 1);
+  assert.equal(week.days[6], true);
+  const next = guestWeek(storage, {}, new Date(2026, 11, 14));
+  assert.equal(next.completedDays, 0);
+  assert.equal(next.goalDays, 5);
+});
+test('My Goal patches only the account, rolls back failures and rejects late identity changes', async () => {
+  const source = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
+  const athlete = { athleteId: 'a', progress: { goalDays: 4, completedDays: 2 } };
+  const calls = [], errors = [], vertical = { route: 'weekly-goal' };
+  const auth = { athlete, api: { request: async (path, options) => {
+    if (!options) return {};
+    calls.push([path, options]);
+    return options.body.goalDays === 6 ? { status: 500 } : { status: 200, body: { prefs: options.body } };
+  } } };
+  const api = vm.runInNewContext(source.slice(source.indexOf('async function refreshHomeWeek('), source.indexOf('function primaryView(')) + '\n({chooseGoal, weekView})',
+    { auth, vertical, say: text => errors.push(text), refreshRound5() {} });
+  await api.chooseGoal(5);
+  assert.deepEqual(JSON.parse(JSON.stringify(calls)), [['/v1/me/prefs', { method: 'PUT', body: { goalDays: 5 } }]]);
+  await api.chooseGoal(6);
+  assert.equal(errors.length, 1);
+  assert.equal(api.weekView().progress.goalDays, 5);
+  const pending = api.chooseGoal(7);
+  auth.athlete = { athleteId: 'b' };
+  await pending;
+  assert.equal(api.weekView().progress.goalDays, 3);
+  assert.equal(vertical.homeWeek.progress.goalDays, 5);
 });
 test('Home actually uses public body and forwards real catalog/native identity to Root',t=>{
   const f=fixture(t),part=f.find('v2-hero')??f.find('v2-card-0-0'),input={source:'xr'};
