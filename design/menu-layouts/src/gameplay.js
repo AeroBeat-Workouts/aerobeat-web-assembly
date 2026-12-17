@@ -17,6 +17,7 @@ import { mountScreen } from './shared-screen.js';
 import { mockCalibrationPanel, CALIBRATION_VR_COPY } from './mock-calibration.js';
 import { difficultyName } from './difficulty.js';
 import { songVideo } from './song-video.js';
+import { completedResults } from './completed-results.js';
 
 const video = songVideo();
 
@@ -707,13 +708,12 @@ function buildConfirm({ kit, nav, params }) {
 function finish(nav, quit = false) {
   run.playing = false; run.paused = false;
   const played = run.song + (quit ? songProgress() : 1);
-  nav.go('results', { quit, played: Math.max(0.3, played) });
+  nav.go('results', { quit, played: Math.max(0.3, played), completed: completedResults(run, quit) });
 }
 
-// Results body (Home v2): the kit's shared Results presenter (@aerobeat/web-ui/screens createResultsScreen). The host
-// formats the mock run's stats and account/friend lines; Play again restarts the same playlist and Home leaves the
-// workout. With Home v2's shared bars their Home is the way back, so the Home capability is omitted there.
+// Completed workouts own Home. Partial runs retain stats, Play again and shared navigation.
 function resultsModel({ params, sharedBars }) {
+  if (params.completed) return params.completed;
   const p = run.playlist, partial = params.quit || run.skipped || run.rewound;
   const minutes = Math.round(p.songs.slice(0, Math.ceil(params.played)).reduce((a, s) => a + s.sec, 0) / 60 * (params.quit ? 0.8 : 1));
   return {

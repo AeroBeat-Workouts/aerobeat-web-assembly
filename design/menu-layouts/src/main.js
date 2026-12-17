@@ -111,7 +111,9 @@ menu.app.on('update', (dt) => gameplay.tick(kit, nav, Math.min(0.1, dt)));
 // First-run onboarding routes (screen `onboarding: true | (params) => boolean`) replace the
 // shared bars with their own step tracker and Back/Next bars (src/onboarding-shell.js).
 const onboardingRoute = (id, params = {}) => { const o = screens[id]?.onboarding; return typeof o === 'function' ? o(params) : Boolean(o); };
-const reviewMenu = (id, params) => !['play', 'pause', 'pause-calibration', 'between', 'confirm'].includes(id) && !onboardingRoute(id, params);
+// Playlist Complete supplies its own Home action. Partial Results still use the menu bars.
+const reviewMenu = (id, params) => !(id === 'results' && params?.completed) &&
+  !['play', 'pause', 'pause-calibration', 'between', 'confirm'].includes(id) && !onboardingRoute(id, params);
 // Pause (0.1.4): only the shared top bar stays, so its mode utility is the ONE Fullscreen / Exit VR
 // action. Calibrate/Sound utilities and footer navigation hide (Pause owns Recalibrate and Audio).
 // Critic r1 186/257: the bar keeps its normal look — the account shows (inert: no leaving a paused run) and
