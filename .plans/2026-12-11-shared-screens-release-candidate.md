@@ -6,7 +6,9 @@ Repository: this worktree, branch `menu-integration`. Umbrella Bead: `aerobeat-w
 
 ## Current decision and next check
 
-December 17, 6:59 AM ET — Lead467 resumed after context recovery. Active Latest game fixes: `xem9i` #1813 and `otrav` #1817. Check phone navigation clearance, emulator access and Camera Menu Controls size and clicks against Demo, then desktop. Next: `7i64e` #1811 and `ljsbf` #1819. No release changes.
+December 17, 7:45 AM ET — Lead467 pushed `da70e21e` to `menu-integration` for `xem9i` #1813 and `otrav` #1817. Next: verify the published game shows the links above phone navigation without covering More, opens the emulator menu, and still supports preference changes and Back. Then independent review, `7i64e` #1811 and `ljsbf` #1819. No release changes.
+
+Local host tests passed 116/116. Guest Mouse setup at desktop size followed by 390×844 showed five full-size options. Point & Swipe and Two-Hand Hold changed the saved value. Back returned to Settings. Published Demo `a1217a44` showed both selection changes. Evidence: `/media/derrick/gambit-sdxc/aerobeat-467/rc0112/phone-local4.log` and `phone-demo1.log`. Local build lacks the Latest banner and its older UI supplier placed a hover tip over part of the heading. Check the actual Latest supplier before judging that issue. Portrait-only startup clipped Mouse; this run does not verify startup at phone size.
 
 Staged menu review returned. Pro reviewer `121b96d2-69f1-409d-b82e-6d10c0b4a20c` checked 16 crops and event logs. Seated, No Obstacles, No Bombs and Knee Strikes toggled both ways. Lane Changes and Playback Speed cycled back to defaults. Menu evidence only for #1212/#1206, not gameplay, persistence or release video credit. Lead7941 confirmed play111 at 1:19 shows a readable turn cue through the song panel in both eyes. #1544 remains open for side glass only. No retry.
 
