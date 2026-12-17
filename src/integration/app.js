@@ -238,6 +238,7 @@ const switcher = createThemeSwitcher({
     // Stock UI is off, but its runtime still requires a three-slot texture input.
     // Keep that boot-only loading shape isolated from real shared-screen content.
     const m = await createMenu({ pc, canvas, theme, content: placeholderContent(), coverUrl: (p) => p, stockUi: false, onPlay, onItem,
+      showXrBeam: () => state.mode !== 'game' || flatUi.phase !== 'playing',
       hudYaw: () => gameRunActive() && state.run.xr && state.run.hostedStarted && flatUi.phase === 'playing'
         ? game.hostedHudYaw ?? 0 : 0,
       equipmentRayOrigin: (hand) => gameRunActive() && state.run.xr && state.run.hostedStarted && flatUi.phase === 'playing'

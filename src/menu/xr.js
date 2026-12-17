@@ -255,7 +255,7 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, drawRay, equip
   }
 
   // Project and draw from the same tip. Keep native poses intact for world verbs and grip.
-  const equipment = new pc.Vec3();
+  const equipment = new pc.Vec3(), freeEnd = new pc.Vec3();
   function menuOrigin(source, nativeOrigin) {
     const tip = equipmentRayOrigin?.(source.handedness);
     return tip ? equipment.set(tip.x, tip.y, tip.z) : nativeOrigin;
@@ -304,11 +304,11 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, drawRay, equip
         hit = aim?.overControl ? aim : null;
         hands.setRay(hit ? { x: hit.x, y: hit.y, pressed: s.selecting } : { x: -1e5, y: -1e5, pressed: s.selecting });
       }
-      // Keep both visuals independent of the primary pointer's input ownership.
-      if (!aim?.overControl) { ray.alpha = 0; continue; }
+      // Keep a finite menu beam even when pointing parallel to or away from the panel.
+      const end = aim?.overControl ? aim.point : freeEnd.copy(d).mulScalar(1.75).add(origin);
       const color = s === src ? ON : OFF;
       color.a = ray.alpha = Math.min(1, ray.alpha + dt / 0.12);
-      drawRay(origin, aim.point, color);
+      drawRay(origin, end, color);
     }
     // Stay in empty native-ray input while presenting; source loss must not
     // fall back to a resting desktop pointer or camera wrists.

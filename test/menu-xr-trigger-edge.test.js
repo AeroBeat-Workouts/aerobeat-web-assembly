@@ -148,9 +148,39 @@ test('equipment origin determines hover, line and trigger hit without moving the
   tip = 0;
   f.frame();
   assert.equal(f.states.at(-1).hover, undefined);
-  assert.equal(f.lines.length, 2);
+  assert.deepEqual(f.lines.at(-1), [0, 0], 'the menu beam follows the tip off target');
   f.press();
   assert.deepEqual(f.selected, ['ray']);
+});
+
+test('tracked menu beam survives empty space and off-panel aim; only targets hover', t => {
+  const f = fixture(t);
+  f.setEmpty(true); f.frame();
+  assert.equal(f.lines.length, 1);
+  assert.equal(f.api.hit, null);
+  assert.equal(f.states.at(-1).hover, undefined);
+  f.setVisible(false); f.frame();
+  assert.equal(f.lines.length, 2);
+  assert.equal(f.api.hit, null);
+  f.setVisible(true); f.setEmpty(false); f.frame();
+  assert.equal(f.lines.length, 3);
+  assert.equal(f.states.at(-1).hover, 'current-target');
+  f.setPose(false); f.frame();
+  assert.equal(f.lines.length, 3, 'lost tracking must not draw a stale beam');
+});
+
+test('hosted play hides the beam even on a Pause target; paused menus restore it', t => {
+  const f = fixture(t);
+  f.frame();
+  f.state.mode = 'game'; f.flatUi.phase = 'playing'; f.frame();
+  assert.equal(f.lines.length, 1);
+  assert.equal(f.states.at(-1).hover, 'current-target');
+  f.press(); f.release();
+  assert.deepEqual(f.selected, ['ray']);
+  f.setEmpty(true); f.frame();
+  assert.equal(f.lines.length, 1);
+  f.flatUi.phase = 'paused'; f.frame();
+  assert.equal(f.lines.length, 2);
 });
 
 function fixture(t, withDraw = false, equipmentRayOrigin = undefined) {
@@ -176,7 +206,18 @@ function fixture(t, withDraw = false, equipmentRayOrigin = undefined) {
   let visible = true, pose = true, empty = false, poseX = 0;
   // Even an empty menu region has a nearer design-plane projection.
   const lines = [];
-  const drawRay = (start, end) => lines.push([start.x, end.x]);
+  const screen = { id: 'home' }, state = { mode: 'menu' }, flatUi = { phase: null };
+  const runtime = readFileSync(new URL('../src/menu/runtime.js', import.meta.url), 'utf8');
+  const host = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
+  const option = host.match(/^\s*showXrBeam: (.*),$/m);
+  assert.ok(option);
+  const showXrBeam = new Function('state', 'flatUi', `return ${option[1]};`)(state, flatUi);
+  const drawStart = runtime.indexOf('    drawRay(origin, point, color) {');
+  const drawEnd = runtime.indexOf('    prepare:', drawStart);
+  const drawRay = new Function('screen', 'showXrBeam', 'createXrBeam', 'pc', 'app', `
+    const selectorsVisible = true, beams = [], ctx = {}; let beamCount = 0;
+    return ({${runtime.slice(drawStart, drawEnd)}}).drawRay;`)(screen, showXrBeam,
+    () => ({ show: (_, start, end) => lines.push([start.x, end.x]) }), pc, app);
   const rayToDesign = o => {
     const miss = empty || (equipmentRayOrigin && o.x !== 1);
     return visible ? { x: miss ? 400 : 100, y: miss ? 300 : 100, overControl: !miss,
@@ -185,8 +226,6 @@ function fixture(t, withDraw = false, equipmentRayOrigin = undefined) {
   const api = createXr({ pc, app, hands, rayToDesign, drawRay, equipmentRayOrigin,
     cam: { camera: {}, getPosition: () => new pc.Vec3() },
     rig: { getWorldTransform: () => new pc.Mat4() }, onStart() {}, onEnd() {} });
-  const screen = { id: 'home' };
-  const runtime = readFileSync(new URL('../src/menu/runtime.js', import.meta.url), 'utf8');
   const start = runtime.indexOf('  xr.onPress((o, d, source) => {');
   const end = runtime.indexOf('  // A squeeze', start);
   assert.ok(start >= 0 && end > start);
@@ -218,7 +257,7 @@ function fixture(t, withDraw = false, equipmentRayOrigin = undefined) {
   const cancelGrip = (src = source) => { src.squeezing = false; input.fire('squeezeend', src); };
   const drop = (src = source) => { input.fire('squeeze', src); cancelGrip(src); };
   t.after(() => { verbs.destroy(); api.destroy(); hands.destroy(); device.destroy(); });
-  return { api, xr, input, source, target, selected, arms, states, screen, frame, press, release, lines,
+  return { api, xr, input, source, target, selected, arms, states, screen, state, flatUi, frame, press, release, lines,
     grip, drop, cancelGrip, events, verbs, setEmpty(value) { empty = value; }, translate(x) { poseX = x; },
     setVisible(value) { visible = value; }, setPose(value) { pose = value; } };
 }
