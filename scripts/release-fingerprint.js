@@ -18,7 +18,7 @@ export const releaseDependencyPins = Object.freeze([
   Object.freeze({ name: "@aerobeat/web-ui", directory: "aerobeat-web-ui", commit: "2675e57e46c30525f6f8f6ef650b977ddb11923a", tree: "73dd1a607627b83cc39d73cdd0435d84a7224dad" }),
   Object.freeze({ name: "@aerobeat/theme-frutiger-aqua", directory: "aerobeat-theme-frutiger-aqua", commit: "1e205f97f386b140d954bbbf272f5bc3b78f3dd1", tree: "54120adffac355a767a118305f419e27d8b7572a" }),
   Object.freeze({ name: "@aerobeat/theme-frutiger-aero", directory: "aerobeat-theme-frutiger-aero", commit: "f25b43b0c766520dfee1c4f10d2394f8040511c1", tree: "26aa917880260c31633cbdc682e084b5d99e6e38" }),
-  Object.freeze({ name: "@aerobeat/web-api", directory: "aerobeat-web-api", commit: "37891297c4ead3ae8d36bc430dcf38f4c277d56e", tree: "1e5243b2717fc21ce3e0ba9d09bb9cf20209a055" }),
+  Object.freeze({ name: "@aerobeat/web-api", directory: "aerobeat-web-api", commit: "9d803d1c444ec8c4df6c9e2a61b7c7ec46574359", tree: "1633cbdd2fd6eb6645f2d61461f56ef683167bb5" }),
   Object.freeze({ name: "@aerobeat/web-vendor-cognito", directory: "aerobeat-web-vendor-cognito", commit: "5730d8567456e2dc5e3e160caf42a82d72f4c7c5", tree: "659bb42f9e099db2fdc241d96b1a9587a891445b" })
 ]);
 

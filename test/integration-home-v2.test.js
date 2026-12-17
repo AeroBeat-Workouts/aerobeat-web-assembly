@@ -49,6 +49,12 @@ test('My Goal paints signed-in weekly history, level and points and clears them 
   assert.deepEqual(labels.slice(0, 8), ['My Goal','3','of','5','DAYS','LEVEL','12','POINTS']);
   assert.deepEqual(labels.slice(8), ['M','T','W','T','F','S','S','876']);
   assert.deepEqual(checks, progress.days);
+  const weekly = { completedDays: 3, days: progress.days, goalDays: null, level: null, points: null };
+  f.screen.update({ ...f.view, signedIn: true, progress: weekly });
+  const partial = paint();
+  assert.deepEqual(partial.checks, weekly.days);
+  assert.ok(partial.labels.includes('3'));
+  assert.ok(!partial.labels.some(label => ['5', '12', '876', '0'].includes(label)));
   assert.deepEqual(homeScreenModel({ signedIn: true, progress: { days: [true], points: 0 } }).progress,
     { goalDays: null, completedDays: null, level: null, points: 0, days: [true,null,null,null,null,null,null] });
   f.screen.update({ ...f.view, progress });
