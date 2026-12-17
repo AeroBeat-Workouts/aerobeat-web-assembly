@@ -735,7 +735,7 @@ const to = (id, params = {}) => () => [id, params];
 export const accountScreens = {
   ...multiplayerScreens,
   account: { build: account, back: to('home-v2', { panel: 'home' }) },
-  privacy: { build: privacy, back: to('account') },
+  privacy: { build: privacy, back: p => [p.from || 'account', p.fromParams || {}] },
   notifications: { build: notifications, back: to('account') },
   signin: { build: signin, back: signinBack },
   'signin-done': { build: signinDone, transient: true, strip: false, back: (p) => p.newAccount === true ? creationBack() : signinBack() },
