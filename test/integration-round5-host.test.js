@@ -1732,12 +1732,20 @@ test('actual Settings preserves identity/navigation and opens the host-owned nat
 
 test('Guest Settings opens the shared weekly goal without a Back button and survives reframing', () => {
   const f = fixture(), c = f.context;
+  const entries = [];
+  c.renderWeeklyGoal = (kit, view, actions) => {
+    entries.push(view.goalEntry);
+    return renderWeeklyGoal(kit, view, actions);
+  };
   c.probe.showRound5('settings');
   const goal = f.part('settings-weekly'); goal.onSelect(goal, {});
   assert.equal(c.round5Host.route, 'weekly-goal');
   assert.equal(f.part('v2-utility-back'), undefined);
   c.framingRefresh();
   assert.equal(c.round5Host.route, 'weekly-goal');
+  c.probe.showRound5('home');
+  c.probe.showRound5('weekly-goal');
+  assert.deepEqual(entries, ['settings', 'settings', 'home']);
 });
 
 test('Guest Settings opens build identity and third-party notices and returns to Settings', () => {
