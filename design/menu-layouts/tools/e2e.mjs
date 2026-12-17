@@ -3399,32 +3399,35 @@ async function checkMultiplayer() {
     }, years);
     await navSettings(); await step('v2-settings-multiplayer', 'settings-multiplayer'); await checkpoint();
     await checkAccountPanelPadding();
+    const saved = () => page.evaluate(() => ({ ...window.__ml.multiplayerState.preferences }));
     const initial = await draft();
+    ok(await part('multiplayer-save') === null && await part('multiplayer-cancel') === null, `${band} Settings has no batch actions`);
     ok(keys.every(key => initial[key] === expected), `${band} starts with four independent ${expected ? 'ON' : 'OFF'} preferences`);
     const media = await page.evaluate(() => window.__mlMediaRequests.length);
     for (const key of keys) {
       const before = await draft(); await change(`multiplayer-${key}`); const after = await draft();
-      ok(keys.every(k => after[k] === (k === key ? !before[k] : before[k])), `${band} ${key} toggle changes only its own choice`);
+      const committed = await saved();
+      ok(keys.every(k => after[k] === (k === key ? !before[k] : before[k]) && committed[k] === after[k]), `${band} ${key} immediately commits only its own choice`);
     }
     if (band === 'teen') await change('multiplayer-voice');
     const selected = await draft();
     await checkMultiplayerCopy(`${band} Settings Multiplayer`, 'multiplayer-panel');
-    await step('multiplayer-save', 'home-v2'); await checkpoint();
+    await step('v2-utility-back', 'home-v2'); await checkpoint();
     ok(await page.evaluate(n => window.__mlMediaRequests.length === n, media), 'saving multiplayer preferences opens neither microphone nor camera');
     await step('v2-settings-multiplayer', 'settings-multiplayer');
     ok(JSON.stringify(await draft()) === JSON.stringify(selected), `${band} saved choices including explicit false survive reopening`);
-    await change('multiplayer-presence'); await step('multiplayer-cancel', 'home-v2');
-    await step('v2-settings-multiplayer', 'settings-multiplayer');
-    ok(JSON.stringify(await draft()) === JSON.stringify(selected), 'Cancel discards the unsaved preference change');
-    await demoAction('multiplayer-save-failure'); await checkpoint();
-    ok(await screen() === 'settings-multiplayer' && !!await part('multiplayer-save-error') && JSON.stringify(await draft()) === JSON.stringify(selected), 'save error retains draft and stays on preferences');
-    await step('multiplayer-save', 'home-v2');
+    await demoAction('multiplayer-save-failure'); await change('multiplayer-presence'); await checkpoint();
+    ok(await screen() === 'settings-multiplayer' && !!await part('multiplayer-save-error') && JSON.stringify(await draft()) === JSON.stringify(selected) && JSON.stringify(await saved()) === JSON.stringify(selected), 'failed click keeps the previous preference and reports the error');
+    await change('multiplayer-presence');
+    ok(await part('multiplayer-save-error') === null && (await saved()).presence === !selected.presence, 'retry saves the preference and clears the error');
+    await change('multiplayer-presence');
+    await step('v2-utility-back', 'home-v2');
     if (band === 'teen') {
       // Explicit fixture age correction tests the no-automatic18-opt-in rule, not a clock claim.
       await page.evaluate(() => { window.__ml.state.birthday.y -= 3; });
       await step('v2-settings-multiplayer', 'settings-multiplayer');
       ok(JSON.stringify(await draft()) === JSON.stringify(selected), 'turning18 never changes saved teen preferences');
-      await step('multiplayer-cancel', 'home-v2');
+      await step('v2-utility-back', 'home-v2');
     }
     await backToHome();
   }
@@ -5904,10 +5907,11 @@ for (const panel of ['search', 'library', 'lobby', 'settings']) {
   if (panel === 'lobby') ok((await liveText()).includes('COMING SOON'), 'Lobby displays its reusable Coming Soon state');
   if (panel === 'library') ok(await part('v2-stats') === null && await part('v2-community') === null, 'Library omits Home-only statistics and community sidebars');
   if (panel === 'settings') {
-    await step('v2-settings-weekly', 'weekly-goal'); await change('weekly-goal-4'); await step('weekly-goal-save', 'home-v2');
-    ok((await v2()).panel === 'settings' && await page.evaluate(() => window.__ml.weeklyGoalState.days === 4), 'Settings goal Save commits and returns to Settings');
+    await step('v2-settings-weekly', 'weekly-goal'); await change('weekly-goal-4');
+    ok(await part('weekly-goal-save') === null && await page.evaluate(() => window.__ml.weeklyGoalState.days === 4), 'Settings goal commits immediately without Save');
+    await step('v2-utility-back', 'home-v2');
     await step('v2-settings-weekly', 'weekly-goal'); await change('weekly-goal-7'); await stepSettings('home-v2');
-    ok((await v2()).panel === 'settings' && await page.evaluate(() => window.__ml.weeklyGoalState.days === 4), 'shared Settings cancels the unsaved goal and restores Settings origin');
+    ok((await v2()).panel === 'settings' && await page.evaluate(() => window.__ml.weeklyGoalState.days === 7), 'shared Settings retains the changed goal and restores Settings origin');
     await step('v2-settings-camera', 'setup-webcam');
     ok((await part('setup-camera-action'))?.interactive && (await part('setup-camera-action'))?.label === 'Allow camera', 'Settings camera retains permission before framing');
     ok(await part('ob-tracker') === null && await part('ob-next') === null && Boolean(await part('v2-nav-settings')), 'Settings camera re-entry keeps the Home shared bars, not the first-run tracker');
@@ -5922,15 +5926,16 @@ await change('v2-nav-home');
 ok((await v2()).panel === 'home', 'native Home navigation selects Home');
 await navSettings();
 await step('v2-settings-weekly', 'weekly-goal');
-const committedDays = await page.evaluate(() => window.__ml.weeklyGoalState.days);
 await change('weekly-goal-5');
-ok(await page.evaluate(() => window.__ml.nav.params.days === 5) && (await liveText()).includes('5 of 7 days'), 'goal selection displays five days without committing');
-ok(await page.evaluate(days => window.__ml.weeklyGoalState.days === days, committedDays), 'unsaved weekly goal leaves shared value unchanged');
-await step('weekly-goal-save', 'home-v2');
-ok(await page.evaluate(() => window.__ml.weeklyGoalState.days === 5), 'native Save commits the shared five-day goal');
-ok((await v2()).panel === 'settings', 'weekly Save restores Settings rather than statistics');
-await step('v2-settings-weekly', 'weekly-goal'); await change('weekly-goal-2'); await stepSettings('home-v2');
-ok((await v2()).panel === 'settings' && await page.evaluate(() => window.__ml.weeklyGoalState.days === 5), 'shared Settings cancels an unsaved weekly change without committing it');
+ok(await page.evaluate(() => window.__ml.nav.params.days === 5 && window.__ml.weeklyGoalState.days === 5 &&
+  [...window.__ml.kit.items].some(i => i.alive && !i.hidden && !i.removing && i.key === 'weekly-goal-5' && i.accent)) &&
+  await part('weekly-goal-save') === null, 'five days highlights and commits on choice without a Save button');
+await step('v2-utility-back', 'home-v2');
+ok((await v2()).panel === 'settings', 'weekly Back restores Settings rather than statistics');
+await step('v2-settings-weekly', 'weekly-goal');
+ok(await page.evaluate(() => window.__ml.nav.params.days === 5), 'reopening Settings retains five days');
+await change('weekly-goal-2'); await stepSettings('home-v2');
+ok((await v2()).panel === 'settings' && await page.evaluate(() => window.__ml.weeklyGoalState.days === 2), 'shared Settings retains the last weekly choice');
 await change('v2-nav-home');
 // Hover is genuine input; the same shared tooltip serves Points and Search.
 ok((await part('v2-points'))?.text.includes('12K'), 'compact points retain12K before hover');
@@ -7639,10 +7644,11 @@ await checkWebcamBounds(page, 'Settings green success');
 await page.waitForFunction(() => window.__screen === 'tpose', null, { timeout: 10000 }); await checkpoint();
 await page.waitForFunction(() => window.__screen === 'next-settings', null, { timeout: 15000 }); await checkpoint();
 ok(await screen() === 'next-settings', 'Settings recalibration returns to Settings, not unrelated Home');
-await step('next-settings-4', 'weekly-goal'); await change('weekly-goal-4'); await step('weekly-goal-save', 'next-settings');
-ok(await page.evaluate(() => window.__ml.weeklyGoalState.days === 4), 'retained next Settings weekly Save commits shared goal and preserves its origin');
+await step('next-settings-4', 'weekly-goal'); await change('weekly-goal-4');
+ok(await part('weekly-goal-save') === null && await page.evaluate(() => window.__ml.weeklyGoalState.days === 4), 'retained next Settings commits immediately without Save');
+await step('weekly-goal-back', 'next-settings');
 await step('next-settings-4', 'weekly-goal'); await change('weekly-goal-1'); await step('weekly-goal-back', 'next-settings');
-ok(await page.evaluate(() => window.__ml.weeklyGoalState.days === 4), 'retained next Settings weekly Back cancels without changing shared goal');
+ok(await page.evaluate(() => window.__ml.weeklyGoalState.days === 1), 'retained next Settings weekly Back preserves the last choice');
 await step('next-settings-1', 'next-themes');
 ok(await textHas('next-themes-status', 'Current: Aqua') && (await shown('next-themes-aqua'))?.label === 'Current theme', 'Aqua is default without an achievement');
 ok(await textHas('next-themes-rules', 'Annual Return') && await textHas('next-themes-rules', 'same UTC window next year'), 'holiday Annual Return window is explicit');

@@ -9,18 +9,23 @@ const validDays = value => Number.isInteger(value) && value >= 1 && value <= 7;
 const backTarget = (params = {}) => [params.from || 'home-v2', params.fromParams || { panel: 'home' }];
 
 /**
- * Params: from/fromParams = explicit Back destination; edit = Save rather than Continue;
- * next/nextParams = destination after committing (defaults to the Back destination).
- * days is the unsaved selection, kept in nav.params across a redraw, never a separate store.
+ * Params: from/fromParams = explicit Back destination; edit commits each choice immediately.
+ * next/nextParams = onboarding destination after Continue (defaults to the Back destination).
+ * days keeps the current selection across redraws; only onboarding has an unsaved draft.
  */
 function buildWeeklyGoal(ctx) {
   const { nav, params = {} } = ctx;
   if (!validDays(params.days)) params.days = validDays(weeklyGoalState.days) ? weeklyGoalState.days : 3;
-  // Home v2: the shared bars are Back. Retained reviews keep the presenter's paired Back beside Save.
-  const model = () => ({ selectedDays: params.days, disabled: false, saveDisabled: false, saveLabel: params.edit ? 'Save' : 'Continue',
+  // In Settings the day itself commits the preference. Only onboarding needs Continue.
+  const model = () => ({ selectedDays: params.days, disabled: false, saveDisabled: false, saveLabel: params.edit ? null : 'Continue',
     showBack: !ctx.sharedBars, backDisabled: false });
   const screen = mountScreen(ctx, createWeeklyGoalScreen, { model: model(), actions: {
-    chooseDays(days) { params.days = days; screen.update(model()); },
+    chooseDays(days) {
+      if (!validDays(days)) return;
+      params.days = days;
+      if (params.edit) weeklyGoalState.days = days;
+      screen.update(model());
+    },
     save(days) {
       if (!validDays(days)) return;
       weeklyGoalState.days = days;

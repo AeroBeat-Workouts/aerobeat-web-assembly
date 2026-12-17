@@ -191,11 +191,29 @@ function toggleRow(ctx, params, busy, [key, label, sub], x, y, w, h) {
       names.forEach((line, n) => T(g, line, PAD, r.name0 + n * r.nameStep, { size: r.BODY, color: palette.text, max: labelRoom(W, r) }));
       wrap(sub, W - PAD * 2, r.TEXT_MIN).forEach((line, n) => T(g, line, PAD, subTop + n * r.subStep, { size: r.TEXT_MIN, weight: 400, color: palette.mutedText, max: W - PAD * 2 }));
       toggle(g, W - PAD - 54 * r.sw, r.name0 - r.BODY * 0.34 - 15 * r.sw, params.draft[key], { scale: r.sw });
-    }, onSelect: () => { if (!busy) { params.draft[key] = !params.draft[key]; it.redraw(); } } });
+    }, onSelect: () => {
+      if (busy || ctx.nav.params !== params) return;
+      const next = !params.draft[key];
+      if (ctx.nav.current === 'settings-multiplayer') {
+        if (!signedIn() || !['adult', 'teen'].includes(multiplayerAgeBand())) {
+          restrictMultiplayer(); ctx.nav.refresh(); return;
+        }
+        if (multiplayerState.failNextSave) {
+          multiplayerState.failNextSave = false; params.status = 'error'; ctx.nav.refresh(); return;
+        }
+        multiplayerState.preferences[key] = next;
+      }
+      params.draft[key] = next;
+      if (params.status === 'error' && ctx.nav.current === 'settings-multiplayer') {
+        params.status = null; ctx.nav.refresh();
+      } else it.redraw();
+    } });
   disableTarget(ctx.menu, it, busy);
   return it;
 }
-const saveError = ctx => [{ text: 'Could not save. Your changes are still here. Try again.', size: tokens(ctx).TEXT_MIN, weight: 700, color: 'error' }];
+const saveError = ctx => [{ text: ctx.nav.current === 'settings-multiplayer'
+  ? 'Could not save. Tap the option again to retry.'
+  : 'Could not save. Your changes are still here. Try again.', size: tokens(ctx).TEXT_MIN, weight: 700, color: 'error' }];
 /** List items for the clipped toggle list: the four rows, then the save error when a save failed. */
 function optionItems(ctx, params, busy) {
   const r = rowMetrics(tokens(ctx)), err = saveError(ctx);
@@ -256,7 +274,7 @@ function signupOptions(ctx, band) {
 const countryParams = (p) => ({ ageParams: p.ageParams || {}, next: p.next, nextParams: p.nextParams, firstRun: p.firstRun });
 function options(ctx) {
   const { kit, nav, menu, params = {} } = ctx;
-  const signup = nav.current === 'multiplayer-options', route = nav.current;
+  const signup = nav.current === 'multiplayer-options';
   const band = multiplayerAgeBand();
   // Settings keeps the signed-in guard; only the signup route admits the first-run guest.
   if (!(signup ? mayChoose(params) : signedIn()) || !band || band === 'under13') {
@@ -283,27 +301,11 @@ function options(ctx) {
   // (critic r2 161: the old 1400 overran every other Settings page). 'Join Workouts' fits one line in a half column.
   const p = page(ctx, 'multiplayer-panel', { title: 'Multiplayer Options', subtitle: subtitleFor(band) });
   const parts = [p], { left, inner, contentTop } = p.page;
-  const save = () => {
-    if (params.status === 'saving') return;
-    params.status = 'saving'; nav.refresh();
-    setTimeout(() => {
-      if (nav.current !== route || nav.params !== params) return;
-      if (!signedIn() || !['adult', 'teen'].includes(multiplayerAgeBand())) { restrictMultiplayer(); nav.refresh(); return; }
-      if (multiplayerState.failNextSave) { multiplayerState.failNextSave = false; params.status = 'error'; nav.refresh(); return; }
-      for (const key of MULTIPLAYER_KEYS) multiplayerState.preferences[key] = params.draft[key] === true;
-      nav.go(...target(params));
-    }, 350);
-  };
-  const cancel = ['multiplayer-cancel', 'Cancel', () => nav.go(...target(params))];
-  const saveSpec = ['multiplayer-save', busy ? 'Saving…' : 'Save', save, { primary: true, disabled: busy }];
   if (isNarrow(menu)) {
-    // Phone: the toggles (and any save error) scroll above Cancel · Save.
-    const m = tokens(ctx), actionY = BAND.bottom - PAD - m.TARGET_MIN / 2;
-    parts.push(...scrollList(ctx, { id: 'multiplayer-list', owner: p, x: 800, top: contentTop, w: inner, h: actionY - m.TARGET_MIN / 2 - m.TARGET_GAP - contentTop,
+    parts.push(...scrollList(ctx, { id: 'multiplayer-list', owner: p, x: 800, top: contentTop, w: inner, h: BAND.bottom - PAD - contentTop,
       items: optionItems(ctx, params, busy), store: listStore, busy }));
-    parts.push(...actionRow(ctx, p, [cancel, saveSpec]));
   } else {
-    // Wide: a 2×2 toggle grid, the save error when a save failed, then Cancel · Save.
+    // Wide: a 2×2 toggle grid followed by any save error.
     const m = rowMetrics(tokens(ctx)), gap = m.TARGET_GAP, colW = (inner - gap) / 2;
     const rowH = [0, 1].map(r => Math.max(...OPTIONS.slice(r * 2, r * 2 + 2).map(o => rowHeight(colW, o[1], o[2], m))));
     OPTIONS.forEach((option, i) => {
@@ -311,9 +313,8 @@ function options(ctx) {
       parts.push(toggleRow(ctx, params, busy, option, left + colW / 2 + c * (colW + gap), y, colW, rowH[r]));
     });
     if (params.status === 'error') parts.push(textPlate(ctx, 'multiplayer-save-error', 800, contentTop + rowH[0] + rowH[1] + gap + 20, inner, saveError(ctx)));
-    parts.push(...actionRow(ctx, p, [cancel, saveSpec]));
   }
-  demoAction({ kit, name: 'multiplayer-save-failure', label: 'Save unavailable', onSelect: () => { multiplayerState.failNextSave = true; save(); } });
+  demoAction({ kit, name: 'multiplayer-save-failure', label: 'Save unavailable', onSelect: () => { multiplayerState.failNextSave = true; } });
   return parts;
 }
 // ---- Safety and More (account data): the kit's shared Safety / Data presenters ----------------------------------
