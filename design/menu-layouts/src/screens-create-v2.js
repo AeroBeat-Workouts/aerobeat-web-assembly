@@ -7,7 +7,8 @@
 export const ALLOW_BEATSAVER_MIX = true;
 import { coverRect, palette, panelSwitcher, isNarrow, narrowFramedScreens, rowBackground, rr, text, FONT,
   checkbox, progressBar, arrowScrollList, disableTarget, PANEL_FRAME_OUTSET } from '@aerobeat/web-ui/menu-kit';
-import { createCreateScreen } from '@aerobeat/web-ui/screens';
+import { createCreateScreen, createAuthoringScreen } from '@aerobeat/web-ui/screens';
+import { createDraft } from './create-draft.js';
 import { TEXT_MIN, BODY, TARGET_MIN, TARGET_GAP, CENTRE, onTokens } from './tokens.js';
 import { mountScreen } from './shared-screen.js';
 import { cover, MUSIC } from './data.js';
@@ -462,8 +463,16 @@ function demo({ kit, nav, menu }, views) {
   change('create-reset', 'Create: reset playlists and strikes', resetCreateV2);
   if (ALLOW_BEATSAVER_MIX) change('create-mixed-draft', 'New playlist: AeroBeat + BeatSaver songs', mixedDraftV2);
 }
+let draft, authoring;
 function build(ctx) {
   const { menu, nav } = ctx, s = createV2State, narrow = isNarrow(menu);
+  if (new URLSearchParams(location.search).get('create') === 'review') {
+    homeV2State.panel = 'create';
+    draft ??= createDraft({ catalog: CREATE_CATALOG, playlists: s.playlists, textEntry: ctx.textEntry, cover,
+      refresh: () => authoring?.update(draft.model()) });
+    authoring = mountScreen(ctx, createAuthoringScreen, { model: draft.model(), actions: draft.actions });
+    return authoring.parts;
+  }
   stopEntry(); stopUpload();
   homeV2State.panel = 'create';
   if (!PAGES[s.tab] && s.tab !== 'new') s.tab = 'playlists';
