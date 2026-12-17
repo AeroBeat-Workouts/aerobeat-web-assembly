@@ -13,7 +13,7 @@ import theme from '@aerobeat/theme-aqua';
 import { loadBrandFonts } from '@aerobeat/web-ui/brand';
 import { NARROW, createKit, createTextEntry, getScrollRegions, isNarrow, palette, setPalette, TOKEN_SETS, T as kitT, rr as kitRr } from '@aerobeat/web-ui/menu-kit';
 import { mouseRoute, rememberedInput } from './input-policy.js';
-import { MOUSE_WORKOUT_NOTICE } from '@aerobeat/web-ui/screens';
+import { showMenuToast, MOUSE_WORKOUT_TOAST } from '@aerobeat/web-ui/menu-kit';
 import { state, INPUT_MODE_KEY } from './data.js';
 import { screens, playlistById } from './screens.js';
 import { gameplay } from './gameplay.js';
@@ -164,8 +164,8 @@ const nav = {
     if (id === 'mouse-notice') {
       if (!nav.current) return nav.home();
       if (gameplayModal) return false;
-      return nav.go('confirm', { mouseNotice: true, title: 'Mouse', body: MOUSE_WORKOUT_NOTICE,
-        yes: 'OK', onYes: () => nav.back() });
+      showMenuToast(kit, MOUSE_WORKOUT_TOAST);
+      return false;
     }
     if (!registered(id)) { id = returningPlayer() ? 'home-v2' : 'setup'; params = {}; }
     if (!params || typeof params !== 'object' || Array.isArray(params)) params = {};
@@ -197,8 +197,7 @@ const nav = {
         return true;
       }
     }
-    const overlay = id === 'confirm' && (params.mouseNotice === true ||
-      (params.retainGameplayView === true && ['pause', 'between'].includes(nav.current)));
+    const overlay = id === 'confirm' && params.retainGameplayView === true && ['pause', 'between'].includes(nav.current);
     if (overlay) {
       gameplayModal = { id: nav.current, params: nav.params, adoptedCount: adopted.length,
         parts: new Set(kit.items), disabled: [...kit.items].filter(it => it.alive && !it.removing).map(it => [it, it.disabled]) };
@@ -365,7 +364,7 @@ menu.xr.onChange(() => {
   if (profileChanged && nav.current && !['play', 'pause', 'pause-calibration', 'between', 'confirm'].includes(nav.current) && nav.params?.typing !== true) nav.refresh();
 });
 document.addEventListener('fullscreenchange', () => { syncReviewBars(); });
-kit.onUpgrade = () => nav.go('upgrade');
+kit.onPremiumNotice = message => showMenuToast(kit, message);
 state.chrome = { rebuild: syncReviewBars };
 
 // ---------------------------------------------------------------------------------------------
