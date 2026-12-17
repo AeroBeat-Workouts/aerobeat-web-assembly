@@ -1666,9 +1666,10 @@ function showRound5(route, supplied = null, actions = null) {
         setLane: selectPreviewLane, setKnees: selectPreviewKnees, setModifier: selectPreviewModifier,
         setDifficulty: (value) => { vertical.difficulty = value; refreshRound5(); },
         previewActions: {
-          ...previewShareActions({ playlist: vertical.playlist, menu,
-            current: () => round5Host?.active && vertical.route === "preview" && !vertical.busy &&
-              vertical.playlist?.id === view.model.playlist.id,
+          setSaved: view.signedIn ? undefined : id => {
+            if (current() && id === playlist.id && !auth.athlete) void showAccountPlace();
+          },
+          ...previewShareActions({ playlist, menu, current,
             copied: () => say("Link copied", 1600) }),
           signIn: view.signedIn ? undefined : signIn,
           shuffle: playlist.maps.length > 1 ? id => {

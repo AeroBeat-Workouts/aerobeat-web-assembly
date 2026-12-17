@@ -88,7 +88,7 @@ export function previewScreenModel(view) {
       artwork: view.imageFor(playlist.cover ?? maps[0]?.cover),
       description: copy(playlist.description).trim() || null,
       reportOptions: ISSUE_CHOICES,
-      saved: null, shuffled: Boolean(view.previewOrder), unavailableSkippedCount: skippedCount, songs,
+      saved: view.signedIn ? null : false, shuffled: Boolean(view.previewOrder), unavailableSkippedCount: skippedCount, songs,
       creator: typeof playlist.owner === 'string' ? playlist.owner : null,
     },
     modes: [['flow', 'Flow'], ['boxing', 'Boxing'], ['mixed', 'Mix']].map(([id, label]) => ({
