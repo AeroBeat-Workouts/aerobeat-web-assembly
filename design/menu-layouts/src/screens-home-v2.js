@@ -199,6 +199,9 @@ const modeIcon = menu => menu.xr.active ? 'exitvr' : state.input === 'vr' ? 'hea
 // (phones). Wide asks for the approved 960 bar (VR uses its larger centre width).
 export { NAV_OPTIONS };
 export const navMore = () => NAV_OPTIONS.a.more;
+export function openAccount(nav) {
+  nav.go(state.account === 'guest' ? 'signin' : 'account', { from: nav.current || 'home-v2', fromParams: { ...nav.params } });
+}
 /** The kit's shared Home v2 bars, fed with review-local copy and actions. */
 export function buildHomeV2Bars(ctx) {
   const { nav, menu, kit } = ctx;
@@ -208,7 +211,7 @@ export function buildHomeV2Bars(ctx) {
     get label() { return name(); },
     get initial() { return name().slice(0, 1).toUpperCase(); },
     get subLabel() { return state.account === 'guest' ? 'Log in to save' : state.account === 'premium' ? 'Pro Athlete' : 'Free Athlete'; },
-    onSelect: () => nav.go(state.account === 'guest' ? 'signin' : 'account', { from: nav.current || 'home-v2', fromParams: { ...nav.params } }),
+    onSelect: () => openAccount(nav),
   };
   const openSettings = route => { homeV2State.panel = 'settings'; nav.go(route, { from: 'home-v2', fromParams: { panel: 'settings' } }); };
   const utilities = [
