@@ -2418,8 +2418,12 @@ async function deleteAccountData() {
     videos.clear(id);
     vertical.account = null; vertical.deletionAthleteId = null;
     say(pending ? "Account deletion accepted; final identity closure is pending. Signing out…" : "Account deleted. Signing out…", 15000);
-    await auth.signOut().catch(() => say("Account deletion was accepted. Browser sign-out could not finish; reload to continue as a guest.", 15000));
-    showRound5("home");
+    try {
+      await auth.signOutAfterDeletion();
+      window.location.reload();
+    } catch {
+      say("Account deletion was accepted. Browser sign-out could not finish; reload to continue as a guest.", 15000);
+    }
   } catch (error) {
     // A failed DELETE leaves the current credential/account state intact for retry.
     if (dataAccountId() === id) {

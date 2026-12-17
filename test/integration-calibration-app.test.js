@@ -259,8 +259,11 @@ test('Results Home never bypasses unfinished first setup or treats remembered ch
 });
 function accountHost() {
   const h = host(), transient = new Map(), downloads = [];
-  h.auth.signOut = async () => { h.calls.push('sign-out'); h.auth.athlete = null; };
-  Object.assign(h.context, { ACCOUNT_DELETION_NOTICE_KEY: 'aerobeat.account.deletion-notice.v1',
+  h.auth.signOutAfterDeletion = async () => { h.calls.push('sign-out'); h.auth.athlete = null; };
+  h.context.window = { location: { reload: () => h.calls.push('reload') } };
+  Object.assign(h.context, { pickerStorage: () => h.rows,
+    clearCalories: (_, id) => h.calls.push(`calories:${id}`), videos: { clear: id => h.calls.push(`videos:${id}`) },
+    ACCOUNT_DELETION_NOTICE_KEY: 'aerobeat.account.deletion-notice.v1',
     sessionStorage: { getItem: k => transient.get(k) ?? null, setItem: (k, v) => transient.set(k, v), removeItem: k => transient.delete(k) },
     saveAccountJson: data => downloads.push(data) });
   vm.runInContext(['dataAccountId', 'updateAccountDataView', 'downloadAccountData', 'confirmAccountDeletion', 'showAccountDeletionNotice', 'deleteAccountData'].map(hook).join('\n'), h.context);
@@ -273,7 +276,7 @@ for (const status of [200, 202]) test(`confirmed account DELETE ${status} signs 
   await h.run('deleteAccountData()'); assert.equal(requests.length, 0);
   h.run('confirmAccountDeletion()'); await h.run('deleteAccountData()');
   assert.equal(requests.length, 1); assert.equal(requests[0][0], '/v1/me'); assert.equal(requests[0][1].method, 'DELETE');
-  assert.equal(h.auth.athlete, null); assert.ok(h.calls.includes('sign-out')); assert.equal(h.ui.complete, true);
+  assert.equal(h.auth.athlete, null); assert.deepEqual(h.calls.slice(-2), ['sign-out', 'reload']); assert.equal(h.ui.complete, true);
   assert.deepEqual(h.profile.metrics(), envelope()); assert.equal(h.profile.inputMode(), 'webcam');
   h.run('showAccountDeletionNotice()'); assert.equal(h.transient.size, 0);
   assert.match(h.notices.at(-1), status === 202 ? /still pending/ : /was deleted/);
@@ -300,6 +303,7 @@ test('failed account DELETE preserves identity/metrics and guarded retry after f
   assert.equal(h.auth.athlete, athlete); assert.deepEqual(h.profile.metrics(), envelope()); assert.equal(h.ui.complete, true);
   assert.equal(h.vertical.accountBusy, false); assert.equal(h.vertical.account.dataRights.confirm.disabled, false);
   assert.match(h.vertical.account.error, /can retry/); assert.equal(h.calls.includes('sign-out'), false);
+  assert.equal(h.calls.includes('reload'), false);
 });
 test('account actions reject under13/admin-token and off-route or wrong-identity deletion', async () => {
   for (const athlete of [{ athleteId: 'child', ageRequired: false, friends: { ageBand: 'under13' } }, { athleteId: 'admin-token', ageRequired: false, friends: { ageBand: 'adult' } }]) {

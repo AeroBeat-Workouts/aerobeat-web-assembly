@@ -51,7 +51,7 @@ export function authRedirect(loc) {
  * The page's sign-in: web-api over the Cognito provider, plus the E2E token override.
  * @param {{location?: {href: string, origin: string, pathname: string, assign(url: string): void},
  *   history?: {replaceState(d: unknown, t: string, u: string): void}, fetch?: typeof fetch,
- *   createSignIn?: (o: {domain: string, clientId: string, redirectUri: string, logoutUri: string}) => CognitoSignIn,
+ *   createSignIn?: (o: {domain: string, clientId: string, redirectUri: string, logoutUri: string, navigate:(url:string)=>void}) => CognitoSignIn,
  *   createApi?: typeof createAeroWebApi, device?: import("./device-sign-in.js").DeviceSessionStore}} [options]
  */
 export function createAuth({ location = globalThis.location, history = globalThis.history, fetch: fetchImpl, createSignIn = createCognitoSignIn, createApi = createAeroWebApi, device = createDeviceSession(fetchImpl ? { fetch: fetchImpl } : {}) } = {}) {
@@ -64,7 +64,11 @@ export function createAuth({ location = globalThis.location, history = globalThi
   // True only after this adapter's genuine callback exchange succeeds, never
   // merely because a prior browser/device session is present.
   let completedRedirect = false;
-  const cognito = createSignIn({ ...AEROBEAT_COGNITO, redirectUri: redirect.redirectUri, logoutUri: redirect.logoutUri });
+  let deleting = false;
+  const cognito = createSignIn({ ...AEROBEAT_COGNITO, redirectUri: redirect.redirectUri, logoutUri: redirect.logoutUri,
+    // Keep token clearing and revocation, but don't leave the game after deletion.
+    navigate: url => { if (!deleting || new URL(url).pathname !== '/logout') location.assign(url); }
+  });
   const provider = {
     /** @param {{provider?: string}} [o] */
     // Unregistered pages (release paths): the shared /auth/callback forwarder finishes the sign-in on
@@ -112,6 +116,10 @@ export function createAuth({ location = globalThis.location, history = globalThi
     onChange: (fn) => api.onChange(fn),
     signIn: () => api.signIn(),
     signOut: () => api.signOut(),
+    async signOutAfterDeletion() {
+      deleting = true;
+      try { await api.signOut(); } finally { deleting = false; }
+    },
     /**
      * E2E only: use this ID token for every API call (memory only, never persisted or logged),
      * then reload the athlete. Resolves to the tier.

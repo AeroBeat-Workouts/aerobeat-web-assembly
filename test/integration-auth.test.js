@@ -35,6 +35,25 @@ function fakes({ stored = /** @type {string | null} */ (null), tiers = /** @type
   return { created, calls, createSignIn, fetchImpl, location, history };
 }
 
+test('accepted deletion clears the session without hosted navigation; ordinary logout still navigates', async () => {
+  const f = fakes({ stored: 'synthetic', tiers: { synthetic: 'free' } });
+  const assigned = /** @type {string[]} */ ([]);
+  const logout = 'https://auth.example/logout?logout_uri=https://example.org/';
+  const auth = createAuth({ location: { ...f.location, pathname: '/review/latest-game/integration.html', assign: url => assigned.push(url) },
+    history: f.history, fetch: f.fetchImpl, createSignIn: options => {
+      const fake = f.createSignIn(options);
+      return { ...fake, async signOut() { await fake.signOut(); options.navigate(logout); } };
+    } });
+  await auth.ready(1000);
+  assert.equal(auth.signedIn, true);
+  await auth.signOutAfterDeletion();
+  assert.equal(auth.signedIn, false);
+  assert.equal(auth.athlete, null);
+  assert.deepEqual(assigned, []);
+  await auth.signOut();
+  assert.deepEqual(assigned, [logout]);
+});
+
 test("guest: no token, no /v1/me, tier null", async () => {
   const f = fakes();
   const auth = createAuth({ location: f.location, history: f.history, fetch: f.fetchImpl, createSignIn: f.createSignIn });
@@ -43,7 +62,7 @@ test("guest: no token, no /v1/me, tier null", async () => {
   assert.equal(auth.signedIn, false);
   assert.equal(await auth.getToken(), null);
   assert.ok(!f.calls.some((c) => c.startsWith("/v1/me")));
-  assert.deepEqual(f.created[0], { domain: "aerobeat-workouts.auth.us-east-1.amazoncognito.com", clientId: "5muqonff85cduklpdd0941qftn", redirectUri: "http://localhost:5173/review/integration/", logoutUri: "http://localhost:5173/review/integration/" });
+  assert.deepEqual(f.created[0], { navigate: f.created[0].navigate, domain: "aerobeat-workouts.auth.us-east-1.amazoncognito.com", clientId: "5muqonff85cduklpdd0941qftn", redirectUri: "http://localhost:5173/review/integration/", logoutUri: "http://localhost:5173/review/integration/" });
 });
 
 test("signed in (stored session): tier from /v1/me; the token goes on API calls", async () => {
