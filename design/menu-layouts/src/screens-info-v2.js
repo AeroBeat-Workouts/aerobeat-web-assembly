@@ -16,7 +16,7 @@ import { mountScreen } from './shared-screen.js';
 export const INFO_SOURCE_URL = 'https://github.com/AeroBeat-Workouts/aerobeat-web-assembly/blob/menu-layouts/LICENSE#project-license-reference-full-notice-copyright-permission-conditions-and-warranty';
 export const infoV2Model = Object.freeze({ title: 'Info', notices: Object.freeze([
   Object.freeze({ id: 'project', name: 'AeroBeat Web Assembly', license: 'MIT License',
-    copyright: null, body: projectLicense, sourceUrl: INFO_SOURCE_URL }),
+    copyright: null, body: projectLicense.replace(/^MIT License\r?\n\r?\n/, ''), sourceUrl: INFO_SOURCE_URL }),
   Object.freeze({ id: 'gpl-reference', name: 'GNU General Public License — reference document',
     license: 'Version 3, 29 June 2007', copyright: null,
     body: gplReference, sourceUrl: 'https://www.gnu.org/licenses/gpl-3.0.txt' }),
@@ -29,7 +29,10 @@ export const infoV2Screens = {
       homeV2State.panel = 'settings';
       // Shared persistent navigation owns Back/Settings, as on other v2 pages.
       // Omitting optional callbacks means no inert Open source or duplicate Back.
-      return mountScreen(ctx, createInfoScreen, { model: infoV2Model, actions: {} }).parts;
+      // Reuse the validated Latest identifier already shown by the Demo picker.
+      const build = document.querySelector('[data-demo-options="build"]')?.textContent;
+      const model = build ? { ...infoV2Model, title: `Info / About · Demo ${build}` } : infoV2Model;
+      return mountScreen(ctx, createInfoScreen, { model, actions: {} }).parts;
     },
     back: () => ['settings-data', {}],
   },
