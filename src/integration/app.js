@@ -1118,9 +1118,24 @@ async function cancelCalibrationSetup() {
   calibrationUi.recalibrating = false; calibrationUi.complete = false; calibrationUi.requestKey = null;
   showRound5("setup"); // Back leaves measurement; a cleared mode is never silently restored.
 }
+// Read only the current week. A full auth refresh would also restart account setup.
+async function refreshHomeWeek() {
+  const athlete = auth.athlete;
+  if (!athlete || athlete.ageRequired) return;
+  const request = vertical.weekRequest = {};
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (!tz) return;
+    const { body } = await auth.api.request(`/v1/me?tz=${encodeURIComponent(tz)}`);
+    if (request !== vertical.weekRequest || auth.athlete !== athlete || body?.athleteId !== athlete.athleteId || !body.progress) return;
+    vertical.homeWeek = { athlete, progress: body.progress };
+    if (vertical.route === "home") refreshRound5();
+  } catch { /* Keep the last known week if offline. */ }
+}
+
 function primaryView() {
   const shared = { paid: paidWorkoutAccess(), signedIn: Boolean(auth.athlete), loading: vertical.busy, error: vertical.error };
-  if (vertical.route === "home") return { ...shared, progress: auth.athlete?.progress ?? null, handle: auth.athlete?.friends?.handle, tierLabel: tierLabel(state.athleteTier),
+  if (vertical.route === "home") return { ...shared, progress: vertical.homeWeek && vertical.homeWeek.athlete === auth.athlete ? vertical.homeWeek.progress : auth.athlete?.progress ?? null, handle: auth.athlete?.friends?.handle, tierLabel: tierLabel(state.athleteTier),
     loading: content.playlistOfTheDay.source === "loading" && !contentError, error: vertical.error || contentError,
     daily: ["loading", "empty"].includes(content.playlistOfTheDay.source) ? null : playlistView(content.playlistOfTheDay),
     cards: priorDailies(content).map(playlistView),
@@ -1488,6 +1503,7 @@ function showRound5(route, supplied = null, actions = null) {
         home: () => { if (current()) showRound5("home"); },
       });
     } else if (route === "home") {
+      void refreshHomeWeek();
       screen = renderHomeV2(kit, view, {
         selectPlaylist, home: () => showRound5("home"), library: () => legacyPlace("library"), search: () => showRound5("search"),
         ...destinations, friends: () => showRound5("friends"), account: () => { void showAccountPlace(); }, settings: () => showRound5("settings"),
@@ -1899,7 +1915,13 @@ async function startRun(purpose, playlist, map, xr, queue = [map]) {
     state.run = Object.assign(reusable ? preview : {}, { purpose, video: videoEnabled(), calorieOwner: dataAccountId(), map, playlist, xr,
       recipe: reusable && JSON.stringify(preview.recipe) === JSON.stringify(recipe) ? preview.recipe : recipe, settings: reusable ? preview.settings : settings,
       queue: songs, position: Math.max(0, songs.indexOf(map)), songs: [] });
-    if (purpose === "play" && songs.length === playlist.maps.length) apiContent.playlistStarted(playlist);
+    if (purpose === "play" && songs.length === playlist.maps.length) {
+      if (auth.athlete?.athleteId) {
+        state.run.workoutOwner = auth.athlete.athleteId;
+        state.run.completionId = crypto.randomUUID();
+      }
+      apiContent.playlistStarted(playlist);
+    }
     await playSong(state.run);
   } finally {
     starting = false;
@@ -2124,7 +2146,15 @@ function backToMenu() {
     // Each load resets startedAt, including a failed last song. Count only played time.
     const durationSec = run.songs.length && run.songs.every(song => Number.isFinite(song.timelinePositionMs) && song.timelinePositionMs >= 0)
       ? run.songs.reduce((ms, song) => ms + song.timelinePositionMs, 0) / 1000 : null;
-    apiContent.playlistFinished(run.playlist, { partial, points: run.songs.reduce((/** @type {number} */ t, /** @type {Record<string, any>} */ r) => t + (r.score ?? 0), 0), durationSec });
+    if (!run.workoutOwner || run.workoutOwner === auth.athlete?.athleteId) {
+      const points = run.songs.reduce((/** @type {number} */ t, /** @type {Record<string, any>} */ r) => t + (r.score ?? 0), 0);
+      const posted = apiContent.playlistFinished(run.playlist, { partial, completionId: run.completionId, points, durationSec });
+      if (!partial && run.completionId) {
+        void posted?.then(status => {
+          if (status === 201 && auth.athlete?.athleteId === run.workoutOwner) void refreshHomeWeek();
+        });
+      }
+    }
   }
   if (run) dispatchEvent(new CustomEvent("aerobeat-integration-run-end", { detail: { end: run.songs.at(-1)?.end ?? "stopped", songs: run.songs.map((r) => ({ map: r.map.id, end: r.end, score: r.score })), playlist: run.playlist.id } }));
   showHosted(false);

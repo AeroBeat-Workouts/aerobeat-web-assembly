@@ -636,14 +636,16 @@ export const isApiPlaylist = (playlist) => playlist?.source === "aerobeat-api";
  * completed, input, score {points, combo}).
  * Activity v3: a finished playlist sends a second playlist_play with completed, partial (a song
  * stopped or skipped) and the run's total points; only that sets a friends' playlist best.
- * @param {{kind: "playlist_play", playlist: CatalogPlaylist, finished?: {partial: boolean, points: number, durationSec: number | null}} | {kind: "song_play", playlist: CatalogPlaylist, map: CatalogMap & {provider?: string, mapId?: string}, end: string, score: number, maxCombo: number, durationSec: number | null, xr: boolean}} event
+ * @param {{kind: "playlist_play", playlist: CatalogPlaylist, finished?: {partial: boolean, completionId?: string, points: number, durationSec: number | null}} | {kind: "song_play", playlist: CatalogPlaylist, map: CatalogMap & {provider?: string, mapId?: string}, end: string, score: number, maxCombo: number, durationSec: number | null, xr: boolean}} event
  * @returns {Record<string, unknown> | null}
  */
 export function activityBody(event) {
   if (event.kind === "playlist_play") {
     if (!isApiPlaylist(event.playlist)) return null;
     const f = event.finished;
-    return f ? { kind: "playlist_play", playlist: event.playlist.id, completed: true, partial: f.partial, score: { points: f.points }, ...(f.durationSec !== null ? { durationSec: Math.max(0, Math.round(f.durationSec)) } : {}) }
+    return f ? { kind: "playlist_play", playlist: event.playlist.id, completed: true, partial: f.partial,
+      ...(!f.partial && f.completionId ? { completionId: f.completionId, context: "workout" } : {}),
+      score: { points: f.points }, ...(f.durationSec !== null ? { durationSec: Math.max(0, Math.round(f.durationSec)) } : {}) }
       : { kind: "playlist_play", playlist: event.playlist.id };
   }
   const provider = event.map.provider ?? (event.map.id ? "beatsaver" : "");
@@ -664,7 +666,7 @@ export function activityBody(event) {
 export function recordActivity(api, event) {
   if (!api.signedIn) return;
   const body = activityBody(event);
-  if (body) api.postJson("/v1/activity", body).catch(() => {});
+  if (body) return api.postJson("/v1/activity", body).catch(() => null);
 }
 
 // ---------------------------------------------------------------------------
@@ -723,7 +725,7 @@ export function createApiContent({ game, say, search = globalThis.location?.sear
     },
     /** @param {CatalogPlaylist} playlist */
     playlistStarted: (playlist) => recordActivity(api, { kind: "playlist_play", playlist }),
-    /** @param {CatalogPlaylist} playlist @param {{partial: boolean, points: number, durationSec: number | null}} finished */
+    /** @param {CatalogPlaylist} playlist @param {{partial: boolean, completionId?: string, points: number, durationSec: number | null}} finished */
     playlistFinished: (playlist, finished) => recordActivity(api, { kind: "playlist_play", playlist, finished }),
     /** @param {{playlist: CatalogPlaylist, map: CatalogMap, end: string, score: number, maxCombo: number, startedAt: number | null, xr: boolean}} e */
     songEnded: (e) => recordActivity(api, { kind: "song_play", playlist: e.playlist, map: e.map, end: e.end, score: e.score, maxCombo: e.maxCombo, durationSec: e.startedAt ? (Date.now() - e.startedAt) / 1000 : null, xr: e.xr })

@@ -18,4 +18,9 @@ Failed approaches: read-only week support alone cannot produce history. A redraw
 Corrective action: identify full workouts consistently, refresh after acknowledgement without blocking Results or leaking across accounts.
 Verification test: submit a full run via the real activity builder, check day counted once and reflected by Home; contrast partial and Guest. Exercise Guest build separately.
 Related files/components: integration activity, auth, Home presenter, service achievements and web API.
-Remaining uncertainty: deployed service and SDK pins, concurrent goal work and real signed-in acceptance; Guest captures cannot prove account updates.
+Remaining uncertainty: deployed service and real signed-in acceptance; Guest captures cannot prove account updates. Local SDK pin confirmed timezone support.
+
+## Dec 17 decision and progress
+467 confirmed no competing work. The new regression failed on missing context and completionId; all six focused activity, Home, flat and XR producer tests now pass. Game Vite build succeeded. The broader suite exposed an outdated videoEnabled fixture (corrected), plus unrelated Mixed and Preview tests under review.
+
+Coordinator approved opening the shared Weekly Goal editor from My Goal. Persist Guest choice on device and signed-in choice in account. Use real weekly completions only. Reuse UI92 shared screen unchanged. Service task aerobeat-web-assembly-z5xtk: coder d3423b8f-be32-4c7e-bd54-cf8b71152d51 verified running to add account preference and HTTP tests. Next: wire game host and prove Guest change and reopen on both sizes; tracker adds account and editor checks.
