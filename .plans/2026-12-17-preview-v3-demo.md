@@ -3,7 +3,7 @@
 Status: source-ready for paired integration; browser/fidelity acceptance belongs to parent.
 Parent: ../preview-v3-sdk/.plans/2026-12-17-preview-v3-port.md (7f82311).
 Owner: Demo coder under session-06f3d9d1-7928-4bf7-9598-040351850733.
-Ledger: hqvv / #207 transfer pending; do not claim or force.
+Ledger: aerobeat-web-ui-hqvv / #207 is assigned to parent session-06f3d9d1-7928-4bf7-9598-040351850733 and in progress. Closed design s1d / #298 is linked. No ownership transfer remains pending.
 Branch: review/06f3-preview-v3-demo, base 8d16f7e0.
 
 ## Decision and next check
