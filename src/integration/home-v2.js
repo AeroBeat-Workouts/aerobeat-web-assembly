@@ -10,7 +10,7 @@ export function withPrimaryChrome(kit, initial, actions, selected, createBody) {
   const whileActive = action => action && ((...args) => removed ? undefined : action(...args));
   const account = { onSelect: whileActive(actions.account) };
   const identity = view => ({ label: view.signedIn ? view.handle?.split('#')[0] ?? '' : 'Guest',
-    subLabel: view.signedIn ? view.tierLabel ?? '' : 'Login To Save Progress' });
+    subLabel: view.signedIn ? view.tierLabel ?? '' : 'Log in to save' });
   Object.assign(account, identity(initial));
   const bars = buildHomeV2Bars({ kit, menu }, { account, selected, navOption: 'a',
     ...(kit.metrics.id === 'mobile' ? {} : { width: 960 }), utilities: [

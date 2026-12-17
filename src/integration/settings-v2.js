@@ -47,7 +47,7 @@ export function utilityScreen(kit, initial, actions, selected, createBody, showB
       bars = createBars(); frame = nextFrame; kit.reveal(bars, { delay: 0 });
     }
     account.label = view.signedIn === true ? view.handle?.split('#')[0] || 'Your account' : view.signedIn === false ? 'Guest' : '—';
-    account.subLabel = view.signedIn === true ? view.tierLabel || '' : view.signedIn === false ? 'Login To Save Progress' : '';
+    account.subLabel = view.signedIn === true ? view.tierLabel || '' : view.signedIn === false ? 'Log in to save' : '';
     parts.splice(0, parts.length, ...bars, ...body.parts);
     if (busy()) bars.closeMore?.();
     for (const p of bars) {
