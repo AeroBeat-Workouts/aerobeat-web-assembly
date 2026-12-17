@@ -73,9 +73,11 @@ test('Guest mapper levels come from stored songs, not generated readiness, and i
 });
 
 test('guest daily forwards the decoded logo and rounds the total once', () => {
-  const providerLogo = {};
+  const providerLogo = {}, beatsaver = {};
   const daily = playlist([210, 210, 270, 272].map(seconds => ({ ...provider, seconds })),
-    { paid: false, providerLogo });
+    { paid: false, providerLogo, imageFor: url => url?.endsWith('/beatsaver.png') ? beatsaver : null });
+  assert.equal(daily.providerIcons.aerobeat, providerLogo);
+  assert.equal(daily.providerIcons.beatsaver, beatsaver);
   assert.equal(daily.length, '16 min');
   for (const row of daily.songs) assert.equal(row.source.logo, providerLogo);
   assert.equal(song(provider).source.logo, null);

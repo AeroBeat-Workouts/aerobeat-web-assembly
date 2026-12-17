@@ -3,6 +3,7 @@
 // it does not resolve charts, capabilities, readiness or account policy.
 import { ISSUE_CHOICES } from './round5-issue.js';
 import { songAudioPreviewAvailable } from './song-audio-preview.js';
+const BEATSAVER_LOGO_URL = new URL('./beatsaver.png', import.meta.url).href;
 const finite = value => typeof value === 'number' && Number.isFinite(value) && value >= 0;
 const copy = value => typeof value === 'string' ? value : '';
 const length = seconds => finite(seconds) ? `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}` : null;
@@ -28,6 +29,10 @@ export function previewScreenModel(view) {
     disabled: locked, ...extra,
   });
   const theme = playlist?.themeId ? view.theme : null;
+  const providerIcons = {
+    aerobeat: view.providerLogo ?? null,
+    beatsaver: view.imageFor(BEATSAVER_LOGO_URL),
+  };
   const songs = maps.map(map => {
     const edit = view.songEdits?.get(map);
     return {
@@ -57,6 +62,7 @@ export function previewScreenModel(view) {
         : 'No progress is available.' };
   return {
     playlist: {
+      providerIcons,
       id: playlist.id, name: copy(playlist.name), summary: `${maps.length} ${maps.length === 1 ? 'song' : 'songs'}`,
       length: maps.length && maps.every(map => finite(map.seconds))
         ? `${Math.round(maps.reduce((sum, map) => sum + map.seconds, 0) / 60)} min` : null,
