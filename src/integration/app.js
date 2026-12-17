@@ -2577,7 +2577,18 @@ async function showAgePlace() {
   setup.ageOpen = true; setup.handleOpen = false; setup.rightsOpen = false;
   overlays?.reset();
   const dateError = birthdayDateError(setup);
-  showRound5("birthday", { ...setup, happyBirthday: setup.day !== null && isLocalBirthday({ month: setup.month, day: setup.day }), invalidDate: Boolean(dateError), saving: setup.ageSaving, error: setup.ageError || dateError }, { action: (id) => { void ageAction(id); }, cancel: () => { void cancelSetup(); } });
+  showRound5("birthday", { ...setup, happyBirthday: setup.day !== null && isLocalBirthday({ month: setup.month, day: setup.day }), invalidDate: Boolean(dateError), saving: setup.ageSaving, error: setup.ageError || dateError }, {
+    action: (id) => { void ageAction(id); }, cancel: () => { void cancelSetup(); },
+    selectValue: (key, index) => {
+      if (!setup.ageOpen || setup.ageSaving || setup.editing || setup.under13Notice || !Number.isInteger(index) || index < 0) return;
+      if (key === "month" && index < 12) setup.month = index + 1;
+      else if (key === "day" && index <= 31) setup.day = index || null;
+      else if (key === "year" && index <= 100) setup.year = new Date().getUTCFullYear() - index;
+      else return;
+      setup.ageError = "";
+      void showAgePlace();
+    },
+  });
 }
 /** @param {string} action */
 async function ageAction(action) {
@@ -2595,7 +2606,8 @@ async function ageAction(action) {
   setup.year = ageView(setup).year;
   if (action === "day-down" || action === "day-up") setup.day = stepBirthdayDay(setup.day, action === "day-down" ? -1 : 1, setup.year, setup.month);
   if ((action === "save" || action === "confirm") && birthdayDateError(setup)) { await showAgePlace(); return; }
-  if (action === "save") setup.confirming = true;
+  if (action === "save" && !setup.editing) action = "confirm";
+  else if (action === "save") setup.confirming = true;
   if (action === "edit") setup.confirming = false;
   if (action !== "confirm") { await showAgePlace(); return; }
   setup.ageSaving = true; await showAgePlace();
@@ -2622,15 +2634,40 @@ async function ageAction(action) {
   finally { setup.ageSaving = false; if (setup.ageOpen) await showAgePlace(); }
 }
 async function showHandlePlace() {
-  const names = handleSuggestions();
+  if (setup.handleOpen) return;
+  const athleteId = auth.athlete?.athleteId;
+  const view = { names: handleSuggestions(), draft: "", typing: false, saving: false, error: "" };
   setup.ageOpen = false; setup.handleOpen = true;
   overlays?.reset();
-  showRound5("handle", { names }, { pick: (handle) => { void chooseHandle(handle); }, more: () => { void showHandlePlace(); }, cancel: () => { void cancelSetup(); } });
-}
-/** @param {string} handle */
-async function chooseHandle(handle) {
-  try { const me = await auth.api.friends.update({ handle }); say(`You're ${me.handle}`, 4000); await checkRightsSetup(true); }
-  catch (error) { say(`That handle isn't available (${message(error)}).`); await showHandlePlace(); }
+  const current = () => setup.handleOpen && auth.athlete?.athleteId === athleteId;
+  function paint() {
+    if (current()) showRound5("handle", { ...view }, { pick: change, change, save, back });
+  }
+  function change(name, typing = false) {
+    if (!current() || view.saving) return;
+    view.draft = name; view.typing = typing; view.error = ""; paint();
+  }
+  function back() {
+    if (!current() || view.saving || view.typing) return;
+    void showAgePlace();
+  }
+  async function save() {
+    if (!current() || view.saving || view.typing) return;
+    const handle = view.draft;
+    if (!/^[a-zA-Z0-9_]{3,16}$/.test(handle)) {
+      view.error = "Use 3–16 letters, numbers or underscores."; paint(); return;
+    }
+    view.saving = true; view.error = ""; paint();
+    try {
+      const me = await auth.api.friends.update({ handle });
+      if (!current()) return;
+      say(`You're ${me.handle}`, 4000);
+      await checkRightsSetup(true);
+    } catch (error) {
+      view.error = error?.status === 409 || error?.code === "handle_taken" ? "That handle is taken. Choose another." : "Could not save that handle. Try another or retry.";
+    } finally { view.saving = false; paint(); }
+  }
+  paint();
 }
 
 /**

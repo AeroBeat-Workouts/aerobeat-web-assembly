@@ -136,19 +136,30 @@ test('restored confirmation/redo chrome updates from tracking and remains non-ov
     }finally{f.cleanup();}
   }
 });
-test('birthday exact delta adapters preserve Save/confirm separation, invalid/saving and unknown date guards',t=>{
+test('signup has one Confirm; account edits retain confirmation and date guards',t=>{
   const f=fixture('birthday');t.after(()=>f.cleanup());
   for(const [name,id] of [['month-prev','month-down'],['month-next','month'],['year-prev','year-down'],['year-next','year-up'],['day-prev','day-down'],['day-next','day-up'],['year-dec','year-down-10'],['year-inc','year-up-10'],['age-save','save']]){
     f.press(name);assert.deepEqual(f.calls.at(-1),['action',id]);}
-  f.screen.update({...f.view,confirming:true});assert.match(text(f),/December 5, 2000/);f.press('age-change');f.press('age-yes');f.press('age-cancel');assert.deepEqual(f.calls.slice(-3),[['action','edit'],['action','confirm'],['cancel']]);
+  assert.equal(f.find('age-cancel'),undefined);assert.equal(f.find('age-yes'),undefined);assert.match(text(f,'age-save'),/Confirm/);
+  f.screen.update({...f.view,editing:true,confirming:true});assert.match(text(f),/December 5, 2000/);f.press('age-change');f.press('age-yes');f.press('age-cancel');assert.deepEqual(f.calls.slice(-3),[['action','edit'],['action','confirm'],['cancel']]);
   for(const confirming of [false,true]){f.screen.update({...f.view,confirming,invalidDate:true,saving:true});const name=confirming?'age-yes':'age-save';disabled(f,name,true);const n=f.calls.length;f.press(name);assert.equal(f.calls.length,n);}
   f.screen.update({...f.view,day:null});assert.match(text(f,'day'),/Day/);disabled(f,'day-next',false);f.press('day-next');assert.deepEqual(f.calls.at(-1),['action','day-up']);
 });
 test('under-13 actual notice only continues through existing guest/cancel intent',t=>{
   const f=fixture('birthday',{under13Notice:true});t.after(()=>f.cleanup());assert.match(text(f),/13 or older/);assert.equal(f.find('month'),undefined);f.press('age-guest-continue');assert.deepEqual(f.calls,[['cancel']]);
 });
-test('suggestions preserve actual full handles, no invented entry capability; rights remain request-only',()=>{
-  const h=fixture('handle');try{h.press('suggest-0');h.press('handle-more');assert.deepEqual(h.calls,[['pick',h.view.names[0]],['more']]);h.screen.update({...h.view,names:['Updated#9876']});h.press('suggest-0');assert.deepEqual(h.calls.at(-1),['pick','Updated#9876']);h.screen.update({...h.view,saving:true});h.press('suggest-0');assert.equal(h.calls.length,3);}finally{h.cleanup();}
+test('suggestions fill the handle draft; only Confirm saves; rights remain request-only',()=>{
+  const h=fixture('handle');try{
+    assert.equal(h.find('handle-more'),undefined);disabled(h,'handle-field',false);disabled(h,'handle-confirm',true);
+    h.press('suggest-0');assert.deepEqual(h.calls,[['pick',h.view.names[0]]]);
+    h.screen.update({...h.view,names:['Updated#9876']});h.press('suggest-0');assert.deepEqual(h.calls.at(-1),['pick','Updated#9876']);
+    h.screen.update({...h.view,draft:'Sky_7'});assert.match(text(h,'handle-field'),/Sky_7/);
+    h.press('back');h.press('handle-confirm');assert.deepEqual(h.calls.slice(-2),[['back'],['save']]);
+    for(const guard of [{saving:true},{typing:true}]){
+      h.screen.update({...h.view,draft:'Sky_7',...guard});disabled(h,'handle-confirm',true);disabled(h,'back',true);
+      h.press('handle-confirm');h.press('back');if(guard.saving)h.press('suggest-0');assert.equal(h.calls.length,4);
+    }
+  }finally{h.cleanup();}
   const f=fixture('rights');try{disabled(f,'rights-continue',true);const check=f.find('rights-checkbox');assert.ok(check);f.scroll('rights',check.name);f.press(check.name);assert.deepEqual(f.calls,[['toggle']]);assert.equal(f.view.checked,false);f.screen.update({...f.view,checked:true});f.press('rights-continue');assert.deepEqual(f.calls.at(-1),['save']);f.screen.update({...f.view,saving:true,checked:true});disabled(f,'rights-continue',true);}finally{f.cleanup();}
 });
 const tracking={state:'ready',guidance:'Actual guidance',label:'Actual model status',error:null,feed:null,retry:null,framing:{inFrame:false,label:'Keep in frame'}};
