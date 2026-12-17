@@ -1,16 +1,9 @@
-// Home v2 Settings > Avatar (Derrick Dec 6 12:19): the kit's shared Avatar presenter (@aerobeat/web-ui/screens
-// createAvatarScreen): Customise (model, suit/accent/glow; Icon: FREE, PAID (crown + Premium tip), ACHIEVEMENTS),
-// "Your ghost" (decorative figure loop) and "What others see". This host supplies the review-local catalogue,
-// selection, Premium/earned facts, profile copy and the loop time; the presenter owns tabs and list scrolling.
-// Product intent (not built here): the ghost binds to the live pose. The review only animates a fixed loop.
+// Home v2 Settings > Avatar. Keep the sample catalogue and icon art available to other screens.
 import { strokeWidth, text, palette, narrowFramedScreens } from '@aerobeat/web-ui/menu-kit';
-import { createAvatarScreen } from '@aerobeat/web-ui/screens';
+import { page } from './screens-multiplayer.js';
 import { TEXT_MIN } from './tokens.js';
-import { state, isPaid } from './data.js';
 import { homeV2State } from './screens-home-v2.js';
 import { drawMockAvatar } from './screens-account.js';
-import { demoAction } from './demo-picker.js';
-import { mountScreen } from './shared-screen.js';
 
 const ROUTE = 'home-v2-avatar';
 narrowFramedScreens.add(ROUTE);
@@ -41,7 +34,6 @@ export const avatarV2State = {
 export function resetAvatarV2() {
   Object.assign(avatarV2State, { model: 'male', suit: 'aqua', accent: 'sun', glow: 'cyan', icon: 'cat', hold: null });
 }
-const colour = key => AVATAR_COLOURS[key].options.find(([id]) => id === avatarV2State[key])?.[2] ?? AVATAR_COLOURS[key].options[0][2];
 const paidIds = new Set(AVATAR_ICONS.paid.map(([id]) => id));
 const achievement = id => AVATAR_ICONS.achievements.find(a => a.id === id);
 
@@ -94,59 +86,9 @@ function medal(g, a, cx, cy, r) {
   g.restore();
 }
 
-// ---- Shared Avatar presenter adapter -------------------------------------------------------------
-const FREE_ART = new Set(['cat', 'dog', 'bolt', 'star', 'orb', 'diamond', 'leaf', 'flower']);
-const icon = (id, label, extra = {}) => ({ id, label, art: FREE_ART.has(id) || paidIds.has(id) ? id : 'orb', selected: avatarV2State.icon === id, ...extra });
-const medalIcon = a => ({ id: a.id, label: a.title, art: 'medal', badge: a.badge, detail: a.detail, earned: a.earned === true, selected: avatarV2State.icon === a.id });
-const selectedIcon = () => { const a = achievement(avatarV2State.icon); return a ? medalIcon(a) : icon(avatarV2State.icon, avatarV2State.icon); };
-const RECENT = [['Finished Morning Mix', '2 hours ago'], ['New High Score · Cloud Steps', 'Yesterday'], ['Achievement earned · Aero', 'Dec 3']];
-const reducedMotion = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-/** Seconds into the decorative ghost loop (hold freezes it for screenshots). */
-const loopTime = () => avatarV2State.hold ?? (reducedMotion() ? 0.6 : performance.now() / 1000);
-function avatarModel() {
-  const s = avatarV2State, guest = state.account === 'guest', paid = isPaid();
-  return {
-    models: AVATAR_MODELS.map(([id, label]) => ({ id, label, style: id, selected: s.model === id })),
-    colours: Object.entries(AVATAR_COLOURS).map(([id, { label, options }]) => ({ id, label,
-      options: options.map(([oid, olabel, color]) => ({ id: oid, label: olabel, color, selected: s[id] === oid })) })),
-    sections: [
-      { id: 'free', label: 'Free', kind: 'free', icons: AVATAR_ICONS.free.map(([id, label]) => icon(id, label)) },
-      { id: 'paid', label: 'Paid', kind: 'paid', ...(paid ? {} : { note: 'With Premium' }),
-        icons: AVATAR_ICONS.paid.map(([id, label]) => icon(id, label, { locked: !paid })) },
-      { id: 'achievements', label: 'Achievements', kind: 'achievements', icons: AVATAR_ICONS.achievements.map(medalIcon) },
-    ],
-    figure: { style: s.model, suit: colour('suit'), accent: colour('accent'), glow: colour('glow') },
-    previewTime: loopTime(),
-    ghostTitle: 'Your ghost',
-    ghostCaption: state.input === 'vr' ? 'Follows your headset and controllers as you play.'
-      : state.input === 'webcam' ? 'Mirrors your moves from the camera as you play.' : 'Mirrors your moves as you play.',
-    profile: { title: 'What others see', name: guest ? 'Guest' : state.handle.split('#')[0], tier: guest ? 'Guest Athlete' : paid ? 'Pro Athlete' : 'Free Athlete',
-      icon: selectedIcon(), glow: colour('glow'),
-      stats: [{ id: 'level', label: `Level ${guest ? 1 : homeV2State.level}` }, { id: 'points', label: `${guest ? 0 : homeV2State.points.toLocaleString('en-US')} points` }],
-      activityTitle: 'Recent activity',
-      activity: (guest ? [['No workouts shared yet', 'Sign in to share your progress']] : RECENT).map(([title, detail], i) => ({ id: String(i), title, detail })) },
-  };
-}
-function demo({ nav }) {
-  demoAction({ name: 'avatar-reset', label: 'Avatar: default look', group: 'Avatar', onSelect: () => { resetAvatarV2(); nav.refresh(); } });
-}
 function build(ctx) {
-  const { menu, nav } = ctx, s = avatarV2State;
   homeV2State.panel = 'settings';
-  demo(ctx);
-  const screen = mountScreen(ctx, createAvatarScreen, { model: avatarModel(), actions: {
-    chooseModel(id) { s.model = id; screen.update(avatarModel()); },
-    chooseColour(group, id) { s[group] = id; screen.update(avatarModel()); },
-    // The presenter gates locked (Premium prompt) and unearned achievement choices; this only records the pick.
-    chooseIcon(id) { s.icon = id; screen.update(avatarModel()); },
-  } });
-  // The ghost loop: publish the next loop time each frame while this route shows (pose-only, no repaint).
-  const route = nav.current, params = nav.params;
-  const tick = () => {
-    if (nav.current !== route || nav.params !== params || !screen.parts.some(it => it.alive && !it.removing)) { menu.app.off('update', tick); return; }
-    if (s.hold == null) screen.update(avatarModel());
-  };
-  menu.app.on('update', tick);
-  return screen.parts;
+  // Even disabled, the shared editor displays controls still awaiting mockup approval (#291).
+  return [page(ctx, 'avatar-panel', { title: 'Avatar' })];
 }
 export const avatarV2Screens = { [ROUTE]: { build, back: () => ['home-v2', { panel: 'settings' }] } };

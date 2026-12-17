@@ -175,10 +175,7 @@ export const FIXTURES = {
   'settings-data': endRun + st(signedIn) + v2({ panel: 'settings' }) + go('settings-data', settings),
   'safety-confirm': endRun + st(signedIn) + v2({ panel: 'settings' }) + go('safety-confirm', { action: 'block', handle: 'sam#4821', fromParams: { panel: 'settings' } }),
   'data-delete': endRun + st(signedIn) + v2({ panel: 'settings' }) + go('account-data-delete', { confirm: true, fromParams: { panel: 'settings' } }),
-  'settings-avatar': endRun + st(signedIn) + v2({ panel: 'settings' }) + `window.__ml.resetAvatarV2(); window.__ml.avatarV2State.hold = 0.6;` + go('home-v2-avatar', settings),
-  // Narrow (MOBILE, incl. tablets): the Ghost tab carries the figure, glow and floor ring (wide shows all three panels).
-  'settings-avatar-ghost': endRun + st(signedIn) + v2({ panel: 'settings' }) + `window.__ml.resetAvatarV2(); window.__ml.avatarV2State.hold = 0.6;` + go('home-v2-avatar', settings) + selectAfter(['avatar-tab-ghost']),
-  'settings-avatar-icons': endRun + st(signedIn) + v2({ panel: 'settings' }) + `window.__ml.resetAvatarV2(); window.__ml.avatarV2State.hold = 0.6;` + go('home-v2-avatar', settings) + selectAfter(['avatar-tab-icon']),
+  'settings-avatar': endRun + st(signedIn) + v2({ panel: 'settings' }) + go('home-v2-avatar', settings),
   recordings: endRun + st({ ...signedIn, account: 'premium' }) + `window.__ml.resetRecordingsV2();` + go('home-v2-recordings', {}),
   pause: endRun + st({ ...signedIn, account: 'premium', input: 'vr' }) + `window.__mlStart('daily', true); window.__ml.nav.go('pause', {});`,
   between: endRun + st({ ...signedIn, account: 'premium', input: 'vr' }) + `window.__mlBetweenV2({ phase: 'loading', progress: 0.62, hold: true });`,
@@ -296,7 +293,7 @@ export const STYLE_ONLY = new Set();
 /** The approved legibility scope (the e2e lint fails on any of these). */
 export const LINT_SCREENS = Object.keys(FIXTURES).filter(n => !STYLE_ONLY.has(n));
 /** Framing sweep screens: Home, Search, Preview, Theme, Settings, Pause, Between, every ceremony screen and the next-release Settings pages. */
-export const SWEEP_SCREENS = ['home', 'home-nav-b', 'search', 'preview', 'theme', 'settings', 'settings-avatar', 'settings-avatar-ghost', 'settings-avatar-icons', 'pause', 'between',
+export const SWEEP_SCREENS = ['home', 'home-nav-b', 'search', 'preview', 'theme', 'settings', 'settings-avatar', 'pause', 'between',
   'ob-choice', 'ob-camera', 'ob-framing', 'ob-vr', 'ob-calibrate', 'ob-calibrate-vr', 'ob-birthday', 'ob-birthday-hello', 'ob-under13', 'ob-country', 'ob-multiplayer', 'ob-ready', 'signin', 'handle', 'avatar',
   'u13-parent-email', 'u13-pending', 'u13-expired', 'u13-declined', 'u13-approved', 'u13-parent-dashboard', 'u13-parent-dashboard-data', 'u13-parent-confirm', 'u13-child-settings', 'u13-not-ready', 'u13-family', 'u13-family-two', 'u13-dashboard-sibling', 'u13-teen-parent-email',
   'next-options', 'next-options-free-comfort', 'next-options-summary', 'next-themes', 'next-themes-rules', 'next-ghosts', 'next-ghosts-manage',

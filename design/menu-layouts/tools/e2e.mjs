@@ -6626,73 +6626,22 @@ async function checkNavOptions(panelsShown) {
   // Nav switches and resizes rebuild the persistent bars (new geometry); rebase identities on the default option A.
   await rebaseSharedBars();
 }
-// Settings > Avatar (Derrick Dec 6 12:19, discussion mockup): reached from the Settings grid; Avatar/Icon
-// tabs switch; icon sections FREE → PAID → ACHIEVEMENTS; paid icons are crowned and open the Premium tip;
-// locked achievements show their requirement and cannot be chosen; the ghost moves; the profile card updates.
+// #291: do not expose the new editor before mockup approval, even for Premium.
 async function checkAvatar() {
-  console.log('Home v2 · Settings > Avatar');
-  const shown = key => page.evaluate(key => [...window.__ml.kit.items].some(i => i.alive && !i.removing && !i.hidden && i.root.enabled && i.key === key), key);
-  const av = () => page.evaluate(() => ({ ...window.__ml.avatarV2State }));
-  await setupV2({}, 'free');
-  await page.evaluate(() => window.__ml.resetAvatarV2());
-  await navSettings();
-  ok((await part('v2-settings-avatar'))?.text.includes('Avatar'), 'Settings grid has a native Avatar entry');
-  await step('v2-settings-avatar', 'home-v2-avatar'); await checkpoint();
-  ok((await v2()).panel === 'settings' && await shown('avatar-edit') && await shown('avatar-ghost') && await shown('avatar-profile'),
-    'Avatar opens with Customise, Your ghost and What others see panels, Settings highlighted');
-  ok(await shown('avatar-model-male') && await shown('avatar-model-female') && await shown('avatar-colour-0-2') && await shown('avatar-colour-2-1'),
-    'Avatar tab shows male/female athlete models and suit/accent/glow swatches');
-  // The ghost is animated (idle/mirroring loop): a hand moves between two frames.
-  const hand = () => page.evaluate(() => { const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'avatar-fig-hand-l'); return i && [i.x, i.y]; });
-  const h0 = await hand(); await page.waitForTimeout(400); const h1 = await hand();
-  ok(h0 && h1 && Math.hypot(h1[0] - h0[0], h1[1] - h0[1]) > 0.5, `the ghost figure moves on its idle loop (${JSON.stringify([h0, h1])})`);
-  await change('avatar-model-female');
-  ok((await av()).model === 'female' && await shown('avatar-fig-hair'), 'Female athlete selects the female ghost model');
-  // Shared presenter swatch keys are avatar-colour-<group index>-<option index>: suit coral = 0-2, glow pink = 2-1.
-  await change('avatar-colour-0-2'); await change('avatar-colour-2-1');
-  ok(await page.evaluate(() => window.__ml.avatarV2State.suit === 'coral' && window.__ml.avatarV2State.glow === 'pink'), 'suit and glow swatches change the look');
-  await change('avatar-tab-icon');
-  ok(await shown('avatar-sec-free') && !await shown('avatar-model-male'), 'Icon tab replaces the model and colour choices');
-  const order = await page.evaluate(() => ['free', 'paid', 'achievements'].map(k => [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === `avatar-sec-${k}`)?.y));
-  ok(order.every(Number.isFinite) && order[0] < order[1] && order[1] < order[2], `icon sections in order FREE → PAID → ACHIEVEMENTS (${order.join(' < ')})`);
-  await change('avatar-icon-bolt');
-  ok((await av()).icon === 'bolt', 'a free icon is chosen with a native click');
-  // Scroll the list with its chevrons until the paid row is fully in view.
-  for (let n = 0; n < 4 && !(await part('avatar-icon-rocket'))?.interactive; n++) await change('avatar-icons-down');
-  const rocket = await part('avatar-icon-rocket');
-  ok(rocket?.locked && rocket.interactive, 'paid icons carry the Premium crown for a free account');
-  await click('avatar-icon-rocket'); await settle();
-  ok(Boolean(await part('premium-tip')) && (await av()).icon === 'bolt', 'selecting a paid icon opens "Part of AeroBeat Premium" and keeps the current icon');
-  await click('premium-close'); await settle();
-  ok(await part('premium-tip') === null, 'Premium tip closes');
-  // Click Down only while it is live: the list may already rest at its end (avoids a click on a disabled arrow).
-  for (let n = 0; n < 6 && !(await part('avatar-ach-first-steps'))?.interactive; n++) { if ((await part('avatar-icons-down'))?.interactive) await change('avatar-icons-down'); else await settle(); }
-  ok((await part('avatar-ach-first-steps'))?.interactive === true, 'an earned achievement icon is selectable');
-  await click('avatar-ach-first-steps'); await checkpoint();
-  ok((await av()).icon === 'first-steps', 'an earned achievement icon becomes your icon');
-  for (let n = 0; n < 6 && (await part('avatar-icons-down'))?.interactive; n++) await change('avatar-icons-down');
-  const locked = await page.evaluate(() => { const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'avatar-ach-ten-down');
-    return i && { hidden: Boolean(i.hidden), live: Boolean(i.target && !i.disabled), text: window.__mlDrawnText.get(i.canvas) || [] }; });
-  // The shared presenter keeps a disabled native target on unearned rows (earned !== true gates chooseIcon).
-  const iconBefore = (await av()).icon;
-  { // A real mouse press on the row's drawn centre (its native target is disabled, so click() would refuse it).
-    const at = await page.evaluate(() => { const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'avatar-ach-ten-down');
-      const c = document.getElementById('c'), p = i && window.__ml.menu.context.camera.camera.worldToScreen(i.root.getPosition());
-      return p && { x: c.getBoundingClientRect().left + p.x, y: c.getBoundingClientRect().top + p.y }; });
-    if (at) { await page.mouse.click(at.x, at.y); await page.mouse.move(-10, -10); }
-    await settle();
+  const body = () => page.evaluate(() => [...window.__ml.kit.items]
+    .filter(i => i.alive && !i.removing && !i.hidden && i.root.enabled && !i.key?.startsWith('v2-'))
+    .map(i => i.key));
+  for (const tier of ['free', 'premium']) {
+    await setupV2({}, tier); await navSettings();
+    const before = await page.evaluate(() => JSON.stringify(window.__ml.avatarV2State));
+    await step('v2-settings-avatar', 'home-v2-avatar'); await checkpoint();
+    ok((await v2()).panel === 'settings' && (await part('avatar-panel'))?.text.includes('Avatar')
+      && (await body()).join(',') === 'avatar-panel', `${tier}: Avatar title only, no editor or selectable icons`);
+    await step('v2-utility-back', 'home-v2'); await checkpoint();
+    ok((await v2()).panel === 'settings' && !(await body()).includes('avatar-panel'), 'Avatar Back restores Settings');
+    ok(await page.evaluate(() => JSON.stringify(window.__ml.avatarV2State)) === before,
+      `${tier}: no change to model, colours, Premium or achievement icon selection`);
   }
-  ok(locked && !locked.hidden && !locked.live && locked.text.includes('Finish 10 workouts') && (await av()).icon === iconBefore,
-    `a locked achievement shows its requirement and cannot be chosen: ${JSON.stringify(locked)}`);
-  ok((await part('avatar-profile'))?.text.some(t => t.includes('sam_e')) && (await part('avatar-profile'))?.text.includes('What others see')
-    && (await part('avatar-profile'))?.text.some(t => /^Level \d+/.test(t)), 'What others see shows handle, tier, level and recent activity');
-  await change('avatar-tab-avatar');
-  ok(await shown('avatar-model-male') && !await shown('avatar-sec-free'), 'Avatar tab switches back');
-  // Premium: paid icons are unlocked.
-  await page.evaluate(() => window.__ml.resetAvatarV2());
-  await setupV2({}, 'premium'); await navSettings(); await step('v2-settings-avatar', 'home-v2-avatar'); await change('avatar-tab-icon');
-  ok((await part('avatar-icon-rocket'))?.locked === false, 'Premium sees paid icons without a crown');
-  await page.evaluate(() => window.__ml.resetAvatarV2());
 }
 // Under-13 child accounts with parental consent (plan 2026-12-04 under13 §2–7, Bead z16y6; mockup):
 // Birthday (under 13) → Country → Ask a parent (email, Send) → Waiting (Check again / Resend / Change email /
@@ -7358,10 +7307,9 @@ async function checkPreviewXrIntents35(xp) {
 // (c) every scroll list hides its chevrons when all items fit (shows them otherwise) and fills its panel.
 // VR (IWER, world-fixed): (b) and (c) on the same screens at the VR layout.
 async function checkLayoutRules(p, mode) {
-  // Vertical lists in Search, Playlist preview, Theme and Avatar (fix-b's files). Home, Create, Recordings, Account,
-  // Country, Multiplayer and next-kit lists belong to other owners and are reported separately.
-  const MINE_LISTS = '^(search-(filter|results|songs)|preview-(modifiers|songs)|theme|avatar-icons)-(up|down)$';
-  const SCREENS = ['home', 'home-activity', 'home-community', 'search', 'preview', 'preview-modifiers', 'settings', 'theme', 'library', 'settings-avatar-icons'];
+  // Vertical lists in Search, Playlist preview and Theme. Avatar is title-only pending review.
+  const MINE_LISTS = '^(search-(filter|results|songs)|preview-(modifiers|songs)|theme)-(up|down)$';
+  const SCREENS = ['home', 'home-activity', 'home-community', 'search', 'preview', 'preview-modifiers', 'settings', 'theme', 'library', 'settings-avatar'];
   const VIEWPORTS = [[390, 844], [768, 1024], [1280, 800], [1600, 1000], [2560, 1080]].map(([width, height]) => ({ width, height }));
   const settled = () => p.waitForFunction(() => window.__ml.settled() && !window.__ml.scrollBusy?.(), null, { timeout: 20000 }).catch(() => {});
   const rules = async label => {
