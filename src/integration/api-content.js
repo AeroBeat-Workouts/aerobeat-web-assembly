@@ -38,7 +38,7 @@ import { resolveSongAudioPreview } from "./song-audio-preview.js";
 import { resolveCatalogEntry } from "./catalog.js";
 import { songPreparationWait } from "./next-song.js";
 import { playlistRemoval } from "./dmca-ui.js";
-import { songKey } from "./leaderboard-run.js";
+
 
 /** @typedef {import('./next-song.js').SongProgress} SongProgress */
 /** Check cancellation even at boundaries where no cooperative callback was supplied.
@@ -134,7 +134,10 @@ export function createApiClient({ fetch: fetchImpl = globalThis.fetch.bind(globa
 }
 /** @typedef {ReturnType<typeof createApiClient>} ApiClient */
 
-/** @typedef {{partial: boolean, points: number, durationSec: number | null, leaderboard?: ReturnType<typeof import('./leaderboard-run.js').leaderboardRun>}} PlaylistFinish */
+/** @param {string} provider @param {string} mapId */
+const songKey = (provider, mapId) => `${provider}:${provider === "beatsaver" ? mapId.toLowerCase() : mapId}`;
+
+/** @typedef {{partial: boolean, points: number, durationSec: number | null, completionId?: string, leaderboard?: ReturnType<typeof import('./leaderboard-run.js').leaderboardRun>}} PlaylistFinish */
 
 /**
  * An API playlist ({id, title, songs: [{provider, mapId, title, bpm, seconds}]}) as a menu playlist.
@@ -645,10 +648,12 @@ export function activityBody(event) {
     const f = event.finished;
     const start = { kind: "playlist_play", playlist: event.playlist.id };
     if (!f) return start;
+    const ranked = f.partial === false && typeof f.completionId === 'string' && /^[A-Za-z0-9_.:-]{1,128}$/.test(f.completionId) &&
+      f.leaderboard?.songs.reduce((sum, song) => sum + song.points, 0) === f.points;
     return {
       ...start, completed: true, partial: f.partial, score: { points: f.points },
       ...(f.durationSec !== null ? { durationSec: Math.max(0, Math.round(f.durationSec)) } : {}),
-      ...(f.partial === false && f.leaderboard ? { leaderboard: f.leaderboard } : {})
+      ...(ranked ? { completionId: f.completionId, leaderboard: f.leaderboard } : {})
     };
   }
   const provider = event.map.provider ?? (event.map.id ? "beatsaver" : "");

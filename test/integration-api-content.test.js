@@ -780,8 +780,9 @@ test('activity bodies retain completed/partial score identity; guests send nothi
 
 test('playlistFinished posts leaderboard only on complete signed-in activity', async () => {
   const playlist = toMenuPlaylist({ id: 'unit', songs: [{ provider: 'beatsaver', mapId: 'F2' }] });
-  const leaderboard = { mode: 'mixed', difficulty: 'auto', provider: 'aerobeat', songs: [{ id: 'beatsaver:f2', points: 35 }] };
-  const finish = { partial: false, points: 35, durationSec: 10.4, leaderboard };
+  const leaderboard = { mode: 'mixed', difficulty: 'auto', provider: 'aerobeat', songs: [{ id: 'F2', points: 35, difficulty: '3' }] };
+  const completionId = 'finish-42';
+  const finish = { partial: false, points: 35, durationSec: 10.4, leaderboard, completionId };
   const transport = fakeFetch({ '/v1/activity': { status: 200, body: {} } });
   const options = { game: {}, say() {}, fetch: transport.impl };
   await createApiContent(options).playlistFinished(playlist, finish);
@@ -790,7 +791,12 @@ test('playlistFinished posts leaderboard only on complete signed-in activity', a
   await api.playlistFinished(playlist, finish);
   await api.playlistFinished(playlist, { ...finish, partial: true });
   const base = { kind: 'playlist_play', playlist: 'unit', completed: true, score: { points: 35 }, durationSec: 10 };
-  assert.deepEqual(transport.calls.map(call => call.body), [{ ...base, partial: false, leaderboard }, { ...base, partial: true }]);
+  await api.playlistFinished(playlist, finish);
+  await api.playlistFinished(playlist, { ...finish, points: 36 });
+  await api.playlistFinished(playlist, { ...finish, completionId: undefined });
+  const ranked = { ...base, partial: false, leaderboard, completionId };
+  assert.deepEqual(transport.calls.map(call => call.body), [ranked, { ...base, partial: true }, ranked,
+    { ...base, partial: false, score: { points: 36 } }, { ...base, partial: false }]);
 });
 
 test('premium archive sorts newest first; private For You is not requested for guests; errors stay empty', async () => {
