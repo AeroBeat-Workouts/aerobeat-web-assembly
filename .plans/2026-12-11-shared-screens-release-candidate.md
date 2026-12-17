@@ -6,7 +6,7 @@ Repository: this worktree, branch `menu-integration`. Umbrella Bead: `aerobeat-w
 
 ## Current decision and next check
 
-December 17, 8:26 AM ET — Lead467 started `ljsbf` #1819. In frame `review-rc0112-lanes-H/e_277.png`, the other controller ray crosses the Playback Speed tooltip. Trace the ray and tooltip drawing order, then verify readability and targeting with both controllers. Next: portrait Mouse startup `v8p5c` #1820. No SDK or release changes.
+December 17, 8:32 AM ET — Lead467 built a local fix for `ljsbf` #1819. In `review-rc0112-lanes-H/e_277.png`, the other controller ray crosses Playback Speed help. The game now draws both rays just below visible help on its layer. XR and host tests passed 213/213 and `dist-tooltip1819` built with local suppliers. Guest emulated VR reached Home with two rays on layer 15. Local Home offered no playlists (`tooltip-1797514493547/failure.png`), so the Preview check did not run. Next: check the same overlay on Guest Personal Settings with both hands, then seek a Latest window for Preview if clean. See `tooltip1819.md` in the rc0112 evidence directory. Portrait Mouse startup `v8p5c` #1820 follows. No SDK or release changes.
 
 Closed `7i64e` #1811 on Latest game `149b95ec` and Demo `0537ed43` with SDK `5cd656fc`. All 116 host tests passed. Guest Mouse at 1600×1000 confirmed no root Back and one nested Back before Mode and Calibrate. Theme returned to Settings and Info to More. Sound remains Demo-only. Fresh independent QA found no actionable issues in the installed screenshots or logs. Evidence: `header-local-1797513613487`, `header-demo-1797513808228`, `header-game-1797513874661` under the rc0112 evidence directory. No headset or release credit.
 
