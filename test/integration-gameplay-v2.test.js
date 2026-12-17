@@ -321,7 +321,7 @@ test('Between keeps moving below the next milestone during long imports and rese
         onProgress({ phase });
         assert.equal(op.loadingProgress, limit);
         assert.equal(bar(), mid);
-        f.tick(1100);
+        for (let frame = 0; frame < 11; frame++) f.tick(100);
         assert.ok(bar() > limit && bar() < op.loadingProgressLimit, phase);
         if (phase === 'download') {
           onProgress({ loadedBytes: 50, totalBytes: 100 });
@@ -346,6 +346,9 @@ test('Between keeps moving below the next milestone during long imports and rese
       f.tick(123);
       assert.ok(bar() > previous && bar() < op.loadingProgress);
       assert.ok(bar() - previous <= 0.062, 'Batched stages must not leap across the bar in 123 ms');
+      const beforeStall = bar();
+      f.tick(530);
+      assert.ok(bar() > beforeStall && bar() - beforeStall <= .04001, 'Bound the first paint after a blocked frame');
       f.kit.reducedMotion = true;
       f.tick(5000); assert.ok(Math.abs(bar() - op.loadingProgress) < 1e-6);
       const before = f.counts(); f.tick(5000); unchanged(f, before, () => true);

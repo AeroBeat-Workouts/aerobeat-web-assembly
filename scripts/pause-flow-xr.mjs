@@ -135,7 +135,10 @@ try {
   await page.evaluate(() => { for (const hand of ['left', 'right']) window.__xrDevice.controllers[hand].updateButtonValue('squeeze', 1); });
   await wait(() => {
     const c = window.__integration.game.getBodyCalibrationSnapshot();
-    return c.source === 'xr' && c.status === 'measured' && c.fresh && c.tracking && !!c.calibrationId;
+    // Auto-return can release the live tracker before the next observer poll.
+    const saved = JSON.parse(localStorage.getItem('aerobeat.calibration.guest.v1'))?.profiles?.xr;
+    return (c.source === 'xr' && c.status === 'measured' && c.fresh && c.tracking && !!c.calibrationId)
+      || (window.__integration.round5.route === 'home' && !!saved);
   });
   await page.evaluate(() => { for (const hand of ['left', 'right']) window.__xrDevice.controllers[hand].updateButtonValue('squeeze', 0); });
   await wait(() => {
