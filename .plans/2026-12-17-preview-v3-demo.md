@@ -13,7 +13,7 @@ Port only the Preview binding and focused existing e2e assertions from f9d66e104
 1. Complete: read repository README, menu-layouts README, parent plan and reference diff. Checkpoint this note before source edits.
 2. Complete: updated screens-preview-v2.js and Preview-only portions of tools/e2e.mjs; added focused source regression preview-choice.test.mjs. No Share/Report changes, SDK, game, generated bundles or shared-tree edits.
 3. Complete: 27 source/node checks pass; affected syntax and diff checks pass. No browser or new build outputs on Pico. Parent owns paired both-width browser/fidelity/review acceptance.
-4. In progress: documentation updated; commit explicit owned files and push only feature branch, then report exact commits/checks/gaps and shortest existing browser command.
+4. Complete: documentation updated; owned implementation committed as 134d7e71 and pushed only to origin/review/06f3-preview-v3-demo. Plan checkpoint: 2f3be284. Clean upstream-aware status verified. Parent handoff includes checks, gaps and shortest existing both-width browser command.
 
 ## Acceptance boundary
 The parent owns the declared exact-tier design revision 3 and live acceptance rows. This lane supplies source-only checks, not local-built, visual, installed or Latest acceptance. No reviewers spawned in this lane per assignment. No new framework or gates. Existing Share/Report assertions remain unchanged; deferred provider behavior is not credited as working.
