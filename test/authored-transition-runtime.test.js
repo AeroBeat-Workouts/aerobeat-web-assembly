@@ -210,6 +210,65 @@ async function makeFixture(manual = false, kneeVersion = null, difficulty = 'Har
   return { exported, packageId: pkg.packageId, originalSidecar: musicalVariants, audio, bundle };
 }
 
+test('Root Mixed Auto schedules a native scoring and render step but serves Easy until the cut', async t => {
+  const adaptive = await import('../src/athlete-adaptive.js');
+  const { scheduleMixedChart } = await import('../src/authored-transition-runtime.js');
+  const source = await readFile(new URL('../src/index.js', import.meta.url), 'utf8');
+  const methods = source.slice(source.indexOf('  async prepareAdaptiveSong('), source.indexOf('  finishAdaptiveSong(reason) {'));
+  const Root = Function('planAdaptiveSong', 'createAdaptiveSongRun', 'scheduleMixedChart', 'playableContent', 'canonicalWorldUnitsPerMs', `return class Root {${methods}}`)(adaptive.planAdaptiveSong, adaptive.createAdaptiveSongRun, scheduleMixedChart, snapshot => snapshot.state === 'ready', 1);
+  const root = new Root();
+  const beats = [2, 4, 6, 8, 10, 12, 14, 26, 28, 30, 40, 42, 44, 52, 54, 56, 88, 108];
+  const charts = await Promise.all(['Easy', 'Normal'].map(level => makeFixture(false, null, level, beats)));
+  const content = await load(charts[0].exported.bytes, charts[0].packageId);
+  const game = createAeroGameplaySessionCoordinator({ countdownStepMs: 1 });
+  t.after(() => { content.destroy(); game.destroy(); });
+  const entries = charts.map(({ packageId }, i) => ({ packageId, difficultyId: i ? 'Normal' : 'Easy' }));
+  const contentHandle = charts.map(({ exported: { bytes } }) => {
+    const length = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(8, true);
+    return JSON.parse(new TextDecoder().decode(bytes.subarray(12, 12 + length))).package;
+  });
+  // Supply only performance and clock input; use native Content and Gameplay for both chart changes.
+  const judgements = [];
+  const graph = { content, gameplay: { getSnapshot: () => ({ ...game.getSnapshot(), judgements }), applyAuthoredChartSwap: request => game.applyAuthoredChartSwap(request) } };
+  const configuration = ({ packageId, selectedVariant, resolvedEvents }) => ({ packageId, selectedVariant, resolvedEvents });
+  Object.assign(root, { graph, connectedGeneration: 1, sessionGeneration: 1, athleteRatingStore: adaptive.createGuestAthleteRatingStore(null),
+    libraryView: { selectedCollectionId: 'song', collections: [{ collectionId: 'song', difficulties: entries }] },
+    activeMemorySongFamily: { collectionId: 'song', generation: 1, graph, entries, contentHandle },
+    authoredTransitionSelection: selection(entries[0].packageId), mixedChartConfiguration: configuration,
+    isLifecycleIntentOwner: owner => owner.graph === graph, preparedKneeForContent: () => null,
+    authoredTransitionsForContent: () => root.preparedAuthoredTransitions, renderEventIndex: { maximumPresentationLeadMs: 2000 } });
+  const plan = await root.prepareAdaptiveSong({ graph }, 'xr', adaptive.effectiveAthleteDifficulty('auto'));
+  assert.ok(plan?.packageBound, root.adaptiveNote);
+  const prepared = root.preparedAuthoredTransitions = await prepareAuthoredTransitionContent(content, { selection: root.authoredTransitionSelection, xr: true, mixedDifficulties: plan.collection.difficulties });
+  game.configureAuthoredModePlan({ plan: prepared.modePlan, flowConfiguration: configuration(prepared.flow), boxingConfiguration: configuration(prepared.boxing), equipmentConfigIdentities: identities });
+  game.configureAuthoredHeadingPlan(prepared.headingPlan);
+  const request = { schema: 'aerobeat/gameplay_session_start', version: 1, purpose: 'play', input: 'xr' };
+  game.requestStart(0, request);
+  const input = { sourceIdentity: 'synthetic-runtime-input', calibration: { calibrationId: 'runtime-calibration', readiness: 'countdown' }, tracking: { gameplayPaused: false, freshCalibrationRequired: false }, countdownFrozen: false, latestEvidence: null, straightQualifications: [] };
+  game.advance({ timestampMs: 0, clock: clock(0, false), input });
+  assert.equal(game.requestStart(0, request).accepted, true);
+  for (const timestampMs of [1, 2, 3]) game.advance({ timestampMs, clock: clock(0, false) });
+  root.beginAdaptiveSong(graph, plan, new Map(), 1);
+  assert.ok(root.adaptiveRun, root.adaptiveNote);
+  for (const beat of beats.filter(b => b < 64)) judgements.push({ beatCenterTimestampMs: beat * 500, tier: 'great' });
+  for (const ms of [32000, 39999, 40000, 44000]) {
+    game.seekTo(ms);
+    root.adaptiveFrame(graph);
+    const state = root.adaptiveRun.snapshot();
+    assert.equal(state.swaps[0]?.switchAtMs, 40000, JSON.stringify(state));
+    assert.equal(state.servedDifficulty, ms < 40000 ? 'Easy' : 'Normal');
+    const rendered = authoredContentAt(root.preparedAuthoredTransitions, ms);
+    assert.equal(rendered.packageId, entries[Number(ms >= 40000)].packageId);
+    assert.equal(game.getSnapshot().selectedVariant.variantId, rendered.selectedVariant.variantId);
+    assert.equal(content.getSnapshot().packageId, entries[0].packageId);
+  }
+  for (const beat of beats.slice(-2)) judgements.push({ beatCenterTimestampMs: beat * 500, tier: 'great' });
+  game.seekTo(55000);
+  const result = root.adaptiveRun.finish('completed');
+  assert.equal(result.summary.accuracy, 100);
+  assert.equal(result.summary.avgStars, (16 * 2 + 2 * 3) / 18);
+});
+
 test('Mixed Auto commits the same future sibling to real gameplay and renderer, never on refusal', async t => {
   const { scheduleMixedChart } = await import('../src/authored-transition-runtime.js');
   // Boxing source index 3 falls before the second cut on Normal, after the third on Easy.
