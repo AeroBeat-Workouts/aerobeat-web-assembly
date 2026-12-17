@@ -28,6 +28,17 @@ test('playlist copy reports success only after write and reopens without sender 
   assert.equal(sharedPreview('?playlist=other', playlist), null);
 });
 
+test('BeatSaver Search shares the map, not the synthetic playlist; catalog shares the selected entity', () => {
+  const map = { id: 'abcd', mapId: 'abcd', songName: 'Vandalize' };
+  for (const source of ['beatsaver-search', 'beatsaver']) {
+    const id = source === 'beatsaver-search' ? 'beatsaver:abcd@hash' : '42';
+    const { actions, events } = fixture({ playlist: { source, id, maps: [map] } });
+    actions.sharePlaylist(id);
+    actions.shareSong(map.id);
+    assert.deepEqual(events, [source === 'beatsaver-search' ? 'https://beatsaver.com/maps/abcd' : 'https://beatsaver.com/playlists/42', 'https://beatsaver.com/maps/abcd']);
+  }
+});
+
 test('native song share stays in the gesture and preserves the exact song', async () => {
   const { actions, events, browser } = fixture();
   let payload;
