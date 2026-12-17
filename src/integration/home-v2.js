@@ -71,7 +71,7 @@ export function renderWeeklyGoal(kit, initial, actions) {
     return { selectedDays: progress?.goalDays ?? 3, completedDays: progress?.completedDays ?? null,
       disabled: Boolean(view.savingGoal), saveDisabled: false, saveLabel: null, showBack: false, backDisabled: false };
   };
-  return withPrimaryChrome(kit, initial, actions, 'home', () => {
+  return withPrimaryChrome(kit, initial, actions, initial.goalEntry ?? 'home', () => {
     const body = createWeeklyGoalScreen({ kit }, { model: model(initial), actions: { chooseDays: actions.chooseDays } });
     return { get parts() { return body.parts; }, reveal: options => body.reveal(options), remove: () => body.remove(),
       update: view => body.update(model(view)) };
