@@ -6,7 +6,9 @@ Repository: this worktree, branch `menu-integration`. Umbrella Bead: `aerobeat-w
 
 ## Current decision and next check
 
-December 17, 5:16 PM ET — Lead467: continue local chooser checks. Scoreboard + Results R4 stays unpublished pending Derrick’s review. UI92 released Pico. Give C19 browser clearance only after e5a4 confirms live activity exclusions and health checks. No browser interception.
+December 17, 5:23 PM ET — Lead467: e5a4 confirmed live exclusions for all six accounts, health checks passed and Popular and For You stayed unchanged. C19 cleared for B only, without browser interception. Check release and sign-outs before separate Auto clearance, then hand off to UI92 for synthetic Family and Friends. Scoreboard + Results R4 stays unpublished pending Derrick’s review.
+
+0ruxr.44: local Guest desktop passed on integration-BHBIeEql. The track chooser retained scroll after Back. One Up exposed Easy; selecting it returned to the editor and Close worked. The phone check already passed. Evidence: rc0112/fever-pair-pvelBw6A/{chooser-up-desktop,logos-run}.log. This fixes the test assumption, not the product. Full flat and VR journeys remain unverified.
 
 0ruxr / 0o2q1: RAM-only helper `review/467-pro-pool` `307509dc` passed 3/3 tests and independent retest, including cross-process exclusion and release on exit. On Pico use `signInStandingPro(page, slot, ownerSessionId)` with numeric 1–6; 6 reserved for C19. Keep the separate browser lock. Await `close()` before page shutdown. Failure releases the lease, not permission to reuse: stop and report any cleanup error. C19 has instructions. New helper login and both sign-outs await the permitted run.
 
