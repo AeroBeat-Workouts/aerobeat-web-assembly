@@ -6,11 +6,15 @@ Repository: this worktree, branch `menu-integration`. Umbrella Bead: `aerobeat-w
 
 ## Current decision and next check
 
-December 17, 5:23 PM ET — Lead467: e5a4 confirmed live exclusions for all six accounts, health checks passed and Popular and For You stayed unchanged. C19 cleared for B only, without browser interception. Check release and sign-outs before separate Auto clearance. UI92 moved synthetic Family and Friends to Chip; no Pico slot needed. Scoreboard + Results R4 stays unpublished pending Derrick’s review.
+December 17, 5:32 PM ET — Lead467: C19 released Pico after B timed out at Search navigation before the field appeared. No gameplay or retry. Both sign-outs verified. C19 then proved synchronized Search navigation through Clarity Preview locally as Guest. Auto cleared at 5:33 PM ET. bb75 approved fresh B after Auto release and verified sign-outs: pool only, filter live, 242c9 parts then 860, Easy, knees off. Failures require a local Guest fix and proof first.
+
+fz8cg.9 #1212: installed Guest IWER on Game 7d85fec6 / UI 94d71c0 cycled Left, Right, Off and Seated on/off. Lanes remained disabled. Obstacles opened the paid prompt and stayed unchanged after Close. Hover timed out before pressing No Bombs. Diagnose from rc0112/modifiers1212-latest.log and tooltip-1797546746668 before continuing remaining controls. UI92 moved Family and Friends to Chip. Scoreboard + Results R4 stays unpublished pending Derrick’s review.
+
+0o2q1: e5a4 confirmed live exclusions for all six accounts. Health checks passed and Popular and For You stayed unchanged. No browser interception. The first slot 6 run verified cleanup, not gameplay.
 
 0ruxr.44: local Guest desktop passed on integration-BHBIeEql. The track chooser retained scroll after Back. One Up exposed Easy; selecting it returned to the editor and Close worked. The phone check already passed. Evidence: rc0112/fever-pair-pvelBw6A/{chooser-up-desktop,logos-run}.log. This fixes the test assumption, not the product. Full flat and VR journeys remain unverified.
 
-0ruxr / 0o2q1: RAM-only helper `review/467-pro-pool` `307509dc` passed 3/3 tests and independent retest, including cross-process exclusion and release on exit. On Pico use `signInStandingPro(page, slot, ownerSessionId)` with numeric 1–6; 6 reserved for C19. Keep the separate browser lock. Await `close()` before page shutdown. Failure releases the lease, not permission to reuse: stop and report any cleanup error. C19 has instructions. New helper login and both sign-outs await the permitted run.
+0ruxr / 0o2q1: RAM-only helper `review/467-pro-pool` `307509dc` passed 3/3 tests and independent retest, including cross-process exclusion and release on exit. On Pico use `signInStandingPro(page, slot, ownerSessionId)` with numeric 1–6; 6 reserved for C19. Keep the separate browser lock. Await `close()` before page shutdown. Failure releases the lease, not permission to reuse: stop and report any cleanup error. C19 confirmed both sign-outs after the permitted run.
 
 Derrick approved mj4k only. SDK `94d71c0` is live with Game `7d85fec6` and Demo `70440b9f`. Guest Quest emulator passed composition, change-only Vandalize and Enter Believer on both. Build labels identify Assembly; see `rc0112/mj4k-{game,demo}.log`. Physical Quest remains separate. Independent local 570 review passed via 06f3.
 
