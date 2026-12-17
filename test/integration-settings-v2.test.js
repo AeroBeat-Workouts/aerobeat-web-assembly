@@ -7,7 +7,7 @@ import { bindMenuTheme, setPalette, menuMetrics, menuLayout } from '@aerobeat/we
 import { Vec3 } from 'playcanvas';
 import { createCameraMenuControls } from '../src/integration/camera-menu-controls.js';
 import * as aqua from '@aerobeat/theme-frutiger-aqua/primitives';
-import { renderSettingsV2, renderAccountV2, renderOptionsV2, renderCameraMenuControlsV2, renderInfoAboutV2 } from '../src/integration/settings-v2.js';
+import { renderMoreV2, renderSettingsV2, renderAccountV2, renderOptionsV2, renderCameraMenuControlsV2, renderInfoAboutV2 } from '../src/integration/settings-v2.js';
 import { renderLibraryV2 } from '../src/integration/library-v2.js';
 import { previewScreenModel } from '../src/integration/preview-screen-model.js';
 bindMenuTheme(aqua);
@@ -20,6 +20,7 @@ function fixture(render, initial, { narrow = false, xr = false, callbacks = {} }
   globalThis.document = { createElement(tag) { assert.equal(tag, 'canvas'); return { getContext: () => context }; } };
   globalThis.Path2D = class { constructor(path) { this.path = path; } };
   const menu = { xr: { active: xr }, hands: { targets: [] }, context: { worldAt: (x, y, depth) => new Vec3(x, y, -depth) },
+    addTarget(name, _root, handlers) { const target = { name, ...handlers }; this.hands.targets.push(target); return target; },
     app: { on(_e, f) { listeners.add(f); }, off(_e, f) { listeners.delete(f); } } };
   const kit = { menu, items, onDispose(fn) { disposals.push(fn); },
     add(spec) {
@@ -45,6 +46,46 @@ function fixture(render, initial, { narrow = false, xr = false, callbacks = {} }
   };
 }
 const rows = [{ id: 'download-data', label: 'Download my data', sub: 'JSON and private file links' }, { id: 'delete-account', label: 'Delete my account', sub: 'Account and saved data' }, { id: 'sign-out', label: 'Sign out' }];
+
+test('Settings and More keep the Audio shortcut after calibration without Back', () => {
+  for (const render of [renderSettingsV2, renderMoreV2]) for (const narrow of [false, true]) {
+    let opens = 0;
+    const f = fixture(render, { signedIn: false }, { narrow, callbacks: { audio: () => opens++ } });
+    const utilities = f.screen.parts.filter(p => p.name.startsWith('v2-utility-')).map(p => p.name);
+    assert.deepEqual(utilities, ['v2-utility-mode', 'v2-utility-calibrate', 'v2-utility-sound']);
+    f.select('v2-utility-sound'); assert.equal(opens, 1);
+    f.screen.update({ signedIn: false, saving: true });
+    f.select('v2-utility-sound'); assert.equal(opens, 1);
+    f.cleanup();
+  }
+});
+
+test('More respects account eligibility and opens review, never deletion itself', () => {
+  for (const [signedIn, dataEligible] of [[false, false], [true, false], [true, true]]) {
+    const calls = [];
+    const callbacks = Object.fromEntries(['reviewDeletion', 'download', 'sharing'].map(key => [key, () => calls.push(key)]));
+    const f = fixture(renderMoreV2, { signedIn, dataEligible }, { callbacks });
+    for (const id of ['data-delete', 'data-download', 'data-sharing']) f.select(id);
+    assert.deepEqual(calls, dataEligible ? ['reviewDeletion', 'download', 'sharing'] : signedIn ? ['sharing'] : []);
+    f.cleanup();
+  }
+});
+
+test('More legal controls and policy use public SDK actions without Back', () => {
+  for (const signedIn of [false, true]) {
+    const calls = [];
+    const callbacks = Object.fromEntries(['copyright', 'info', 'policy', 'terms', 'fullPolicy', 'done'].map(key =>
+      [key, () => calls.push(key)]));
+    const f = fixture(renderMoreV2, { signedIn }, { callbacks });
+    assert.equal(f.find('v2-utility-back'), undefined);
+    for (const id of ['data-copyright', 'data-info', 'data-policy', 'data-terms']) f.select(id);
+    f.screen.update({ signedIn, policy: true });
+    assert.equal(f.find('v2-utility-back'), undefined);
+    f.select('privacy-policy-open'); f.select('privacy-policy-done');
+    assert.deepEqual(calls, ['copyright', 'info', 'policy', 'terms', 'fullPolicy', 'done']);
+    f.cleanup();
+  }
+});
 
 test('actual public Settings and Account bodies keep guest/free Search and Library navigation free', () => {
   for (const render of [renderSettingsV2, renderAccountV2, renderOptionsV2]) for (const signedIn of [false, true]) {
@@ -162,7 +203,7 @@ test('Settings camera intent remains separate from recalibration; public camera 
   f.screen.update({ ...model, enabled: false }); assert.equal(f.find('camera-menu-controls-point-swipe').target.disabled, true);
   f.screen.update({ ...model, options: model.options.map(o => ({ ...o, enabled: o.id !== 'point-swipe' })) });
   f.select('camera-menu-controls-point-swipe'); assert.equal(f.calls.length, model.options.length);
-  f.select('v2-utility-back'); assert.deepEqual(f.calls.at(-1), ['back']); assert.equal(f.find('back'), undefined); f.cleanup();
+  assert.equal(f.find('v2-utility-back'), undefined); assert.equal(f.find('back'), undefined); f.cleanup();
   const missing = fixture(renderCameraMenuControlsV2, model, { callbacks: { setCameraControls: undefined } });
   assert.equal(missing.find('camera-menu-controls-point-swipe').target.disabled, true); missing.cleanup();
 });
@@ -175,7 +216,7 @@ test('public geometry and target minima follow the real profile in phone/XR and 
       const c = name === 'v2-settings' ? f.kit.layout.homeCentre : f.kit.layout.centre;
       assert.deepEqual([panel.x, panel.y, panel.w, panel.h], [c.x, c.y, c.w, c.h]);
       const back = f.find('v2-utility-back');
-      if (render === renderSettingsV2) assert.equal(back, undefined);
+      if (render !== renderOptionsV2) assert.equal(back, undefined);
       else assert.ok(back.y + back.h / 2 < c.y - c.h / 2);
       for (const p of f.kit.items) if (p.target && !p.hidden) assert.ok(p.w >= f.kit.metrics.TARGET_MIN && p.h >= f.kit.metrics.TARGET_MIN, p.name);
       f.cleanup();
@@ -351,7 +392,7 @@ test('unknown Options values stay unknown; absent callbacks never enable difficu
   assert.equal(missing.find('opt-difficulty-1').disabled, true); assert.equal(missing.find('opt-obstaclesOff').disabled, true); missing.cleanup();
 });
 
-test('public Info preserves all supplied notice lines through native paging and forwards exact source/back intents', t => {
+test('public Info preserves all supplied notice lines through native paging and forwards exact source and Home intents without Back', t => {
   let now = 0; t.mock.method(performance, 'now', () => now);
   const lines = Array.from({ length: 80 }, (_, i) => 'LEGAL-CLAUSE-' + String(i).padStart(3, '0') + '-BOUNDARY');
   const url = 'https://example.test/versioned-source/' + 'a'.repeat(80);
@@ -373,11 +414,12 @@ test('public Info preserves all supplied notice lines through native paging and 
     assert.equal(f.calls.length, 1, 'only an explicit source request runs');
     for (const line of lines) assert.ok(seen.has(line), 'full supplied body readable: ' + line);
     for (const copy of [notice.name, notice.license, notice.copyright]) assert.ok(seen.has(copy));
-    const back = f.find('info-back'); f.select(back.name); assert.deepEqual(f.calls.at(-1), ['back', back, 'native-test']);
+    assert.equal(f.find('info-back'), undefined); assert.equal(f.find('v2-utility-back'), undefined);
+    const home = f.find('v2-nav-home'); f.select(home.name); assert.deepEqual(f.calls.at(-1), ['home']);
     f.screen.update({ title: 'Updated host title', notices: [{ ...notice, body: 'Actual updated body', sourceUrl: null, copyright: null }] });
     assert.equal(f.find(source.name), undefined); source.onSelect(source, 'stale'); assert.equal(f.calls.length, 2);
     assert.equal(notice.body, lines.join('\n'), 'host snapshot untouched');
-    f.screen.remove(); back.onSelect(back, 'stale'); f.screen.update({ notices: [notice] }); assert.equal(f.calls.length, 2);
+    f.screen.remove(); home.onSelect(home, 'stale'); f.screen.update({ notices: [notice] }); assert.equal(f.calls.length, 2);
     f.cleanup(); assert.equal(f.listeners.size, 0);
   }
 });
@@ -387,7 +429,7 @@ test('Info does not invent source destinations or callbacks; null fields and com
   const f = fixture(renderInfoAboutV2, { notices: [notice] });
   assert.ok(f.draw().includes('Different supplied library')); assert.equal(f.find('info-source-other'), undefined); assert.equal(f.calls.length, 0); f.cleanup();
   const missing = fixture(renderInfoAboutV2, { notices: [{ ...notice, sourceUrl: 'https://example.test/actual-source' }] }, { callbacks: { openSource: undefined, back: undefined } });
-  assert.equal(missing.find('info-source-other'), undefined); assert.equal(missing.find('info-back'), undefined); assert.equal(missing.find('v2-utility-back').disabled, true);
+  assert.equal(missing.find('info-source-other'), undefined); assert.equal(missing.find('info-back'), undefined); assert.equal(missing.find('v2-utility-back'), undefined);
   missing.cleanup();
 });
 
