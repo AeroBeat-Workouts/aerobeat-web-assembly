@@ -6,6 +6,16 @@ Repository: this worktree, branch `menu-integration`. Umbrella Bead: `aerobeat-w
 
 ## Current decision and next check
 
+December 17, 5:16 PM ET — Lead467: continue local chooser checks. Scoreboard + Results R4 stays unpublished pending Derrick’s review. UI92 released Pico. Give C19 browser clearance only after e5a4 confirms live activity exclusions and health checks. No browser interception.
+
+0ruxr / 0o2q1: RAM-only helper `review/467-pro-pool` `307509dc` passed 3/3 tests and independent retest, including cross-process exclusion and release on exit. On Pico use `signInStandingPro(page, slot, ownerSessionId)` with numeric 1–6; 6 reserved for C19. Keep the separate browser lock. Await `close()` before page shutdown. Failure releases the lease, not permission to reuse: stop and report any cleanup error. C19 has instructions. New helper login and both sign-outs await the permitted run.
+
+Derrick approved mj4k only. SDK `94d71c0` is live with Game `7d85fec6` and Demo `70440b9f`. Guest Quest emulator passed composition, change-only Vandalize and Enter Believer on both. Build labels identify Assembly; see `rc0112/mj4k-{game,demo}.log`. Physical Quest remains separate. Independent local 570 review passed via 06f3.
+
+7i64e `de993774` fixed Goal entry selection, 267/267 passed. Fresh QA `f01181d4-af8c-4c45-af88-7615c6de0b0b` (verified ready, finished) reviewed `v3-1797544894762` and `settings-v3-319fOyb7/goal-context-browser.log`: Settings highlighted desktop, More phone, three Guest data actions disabled. Live resize covered only by source-level reframing. No further promotion approved.
+
+### Earlier checks
+
 December 17, 4:59 PM ET — Local Guest Expert 570 finished at 34,450. Results → Home → Search → same Preview rendered Personal Best 34,450 and one completion. No service writes or page errors. Assembly `review/467-results-scores` `e9579c5c` pairs Results with UI `a0ead42d`; 142/142 focused tests passed. See `rc0112/score570-driver.log` and `live570-1797544358791/preview.webm` (119 emulator frames, `integration-CHP9Eplj.js`). This is not installed or headset proof. Independent score review remains.
 
 Local `BgaE5uVd` passed desktop and phone Audio, Goal, More, Policy and Avatar navigation. Fresh QA `5ee956a2-0ca1-486a-b7af-f4d4c3aa0812` (verified ready, finished) reviewed all 12 requested screenshots in `rc0112/v3-1797544260609` and `settings-v3-319fOyb7/settings-browser2.log`. Audio persisted and no clipping was visible. Goal incorrectly highlights Home from Settings. UI92 confirmed Demo keeps the entry tab. Fix the hardcoded Home in `renderWeeklyGoal`, preserve context on resize, log disabled Guest data targets explicitly and recheck both widths. Do not invoke deletion or download.
