@@ -222,6 +222,45 @@ async function load(bytes, packageId) {
   assert.equal(runtime.getSnapshot().state, 'ready');
   return runtime;
 }
+test('Mixed finish keeps scoring and render mode with no false cue in the final ten seconds', async t => {
+  const data = await fixture();
+  for (const [endMs, expected] of [[50001, 'flow'], [50000, 'boxing'], [48000, 'boxing']]) {
+    const bundle = structuredClone(data.bundle);
+    bundle.musicalVariants.durationMs = endMs;
+    const [binary] = await exportConvertedPackages({ bundle, song: data.audio });
+    const content = await load(binary.bytes, data.packageId), game = createAeroGameplaySessionCoordinator();
+    t.after(() => { content.destroy(); game.destroy(); });
+    const prepared = await prepareAuthoredTransitionContent(content, { selection: selection(data.packageId), xr: true });
+    const configuration = ({ packageId, selectedVariant, resolvedEvents }) => ({ packageId, selectedVariant, resolvedEvents });
+    game.configureAuthoredModePlan({ plan: prepared.modePlan, flowConfiguration: configuration(prepared.flow), boxingConfiguration: configuration(prepared.boxing), equipmentConfigIdentities: identities });
+    game.seekTo(46000);
+    assert.equal(game.getSnapshot().selectedVariant.mode, expected);
+    assert.equal(authoredContentAt(prepared, 46000).selectedVariant.mode, expected);
+    assert.equal(authoredTransitionStateAt(prepared.timeline, 38000).cue?.kind, expected === 'flow' ? 'flow' : undefined);
+    assert.equal(prepared.timeline.headingTransitions.length, 4);
+    assert.equal(content.getMusicalVariants().plans[0].transitions.length, 2);
+  }
+});
+
+test('Mixed finish cancels a late first Boxing entry and its dependent stance prompt', async t => {
+  const data = await fixture(), bundle = structuredClone(data.bundle);
+  const annotations = bundle.musicalVariants, mixed = annotations.plans[0];
+  mixed.transitions = [{ ...mixed.transitions[0], authoredBeat: 104, cueTimeMs: 49000, cutTimeMs: 52000 }];
+  annotations.stanceActions = bakeAuthoredStanceActions({ timing, durationMs, actions: [{ id: 'late', authoredBeat: 112, targetStance: 'right-front' }], mixedPlan: mixed, occupiedIntervalsMs: [], transitionPlans: [{ plan: mixed, recoveryMs: policy.recoveryMs }] });
+  assert.equal(annotations.stanceActions.length, 1);
+  const [binary] = await exportConvertedPackages({ bundle, song: data.audio });
+  const content = await load(binary.bytes, data.packageId), game = createAeroGameplaySessionCoordinator();
+  t.after(() => { content.destroy(); game.destroy(); });
+  const prepared = await prepareAuthoredTransitionContent(content, { selection: selection(data.packageId), xr: true });
+  const configuration = ({ packageId, selectedVariant, resolvedEvents }) => ({ packageId, selectedVariant, resolvedEvents });
+  game.configureAuthoredModePlan({ plan: prepared.modePlan, flowConfiguration: configuration(prepared.flow), boxingConfiguration: configuration(prepared.boxing), equipmentConfigIdentities: identities });
+  game.seekTo(57000);
+  assert.equal(game.getSnapshot().selectedVariant.mode, 'flow');
+  assert.deepEqual(prepared.timeline.modeTransitions, []);
+  assert.deepEqual(prepared.timeline.stanceActions, []);
+  assert.equal(authoredTransitionStateAt(prepared.timeline, 49500).cue, null);
+});
+
 function frozenTree(value) {
   if (value && typeof value === 'object') {
     assert.ok(Object.isFrozen(value));

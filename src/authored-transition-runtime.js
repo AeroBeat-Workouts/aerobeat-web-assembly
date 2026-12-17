@@ -24,7 +24,25 @@ export async function prepareAuthoredTransitionContent(content, options) {
   if (original.state !== "ready" || original.packageId !== options.selection.packageId) throw new Error("Authored selection does not match the selected package");
   assertAuthoredTransitionInput(options.selection, options.xr === true);
   if (typeof content.getMusicalVariants !== "function") throw new Error("Content runtime does not support authored transition annotations");
-  const annotations = content.getMusicalVariants();
+  let annotations = content.getMusicalVariants();
+  // Apply once before scoring, render segments and cues diverge. Stored packages
+  // can contain late cuts, so this must also cover songs already in the library.
+  if (options.selection.mode === 'mixed' && annotations) {
+    const mixed = annotations.plans.find(plan => plan.variant === 'mixed');
+    const cutoff = annotations.durationMs - 10_000;
+    const firstLate = mixed?.transitions.find(cut => cut.cutTimeMs >= cutoff);
+    if (firstLate) {
+      const transitions = Object.freeze(mixed.transitions.filter(cut => cut.cutTimeMs < cutoff));
+      const retained = Object.freeze({ ...mixed, transitions });
+      const plans = Object.freeze(annotations.plans.map(plan => plan === mixed ? retained : plan));
+      // A cancelled entry into Boxing must not leave a stance prompt in Flow.
+      const finishMode = transitions.at(-1)?.state.mode ?? mixed.initialState.mode;
+      const stanceActions = finishMode === 'flow' && annotations.stanceActions
+        ? Object.freeze(annotations.stanceActions.filter(action => action.startTimeMs < firstLate.cutTimeMs))
+        : annotations.stanceActions;
+      annotations = Object.freeze({ ...annotations, plans, ...(stanceActions ? { stanceActions } : {}) });
+    }
+  }
   const stanceOnly = options.selection.mode === "boxing";
   if (!annotations && !stanceOnly) throw new Error("The selected package has no loaded musical annotations");
   // Previously generated Boxing Off packages have no annotations. Never invent cues.
