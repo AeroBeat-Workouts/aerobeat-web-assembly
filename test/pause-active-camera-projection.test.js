@@ -10,12 +10,12 @@ import { createKit, bindMenuTheme } from '@aerobeat/web-ui/menu-kit';
 import * as aqua from '@aerobeat/theme-frutiger-aqua/primitives';
 import { menuDesignFrame } from '@aerobeat/web-contracts/menu-theme-contracts';
 import { AeroPlayCanvasRenderer, defaultGameplayCameraPose, normalizeGameplayCameraPose } from '@aerobeat/web-renderer';
-import { renderPausedV2 } from '../src/integration/gameplay-v2.js';
+import { renderPlayingV2, renderPausedV2 } from '../src/integration/gameplay-v2.js';
 import { attachSharedMenuFraming } from '../src/integration/home-kit.js';
 
 bindMenuTheme(aqua);
 const runtime = readFileSync(new URL('../src/menu/runtime.js', import.meta.url), 'utf8');
-const helpers = runtime.slice(runtime.indexOf('  /** @param {number} sx @param {number} sy */\n  const rayAt'), runtime.indexOf('  /**\n   * Where a menu target stands.'));
+const helpers = runtime.slice(runtime.indexOf('  const baseRotation ='), runtime.indexOf('  /**\n   * Where a menu target stands.'));
 const defaults = { xr: false, busy: false, disabled: false,
   playlist: { id: 'playlist', name: 'Playlist', songs: [{ id: 'song', title: 'Song', artist: 'Artist' }] },
   currentIndex: 0, volume: { music: 8, sfx: 8 }, canResume: true, canRestart: true, canNextSong: true, canRecalibrate: true, canEnd: true };
@@ -28,7 +28,8 @@ function fixture(t, width, height) {
   const oldDocument = globalThis.document, oldWindow = globalThis.window, oldPath = globalThis.Path2D;
   globalThis.document = { createElement: () => ({ width: 1, height: 1, getContext: () => context2d }) };
   globalThis.window = new EventTarget(); globalThis.Path2D = class {};
-  const root = new pc.Entity(), rig = new pc.Entity(), camera = new pc.Entity(); root.addChild(rig); rig.addChild(camera);
+  const root = new pc.Entity(), rig = new pc.Entity(), camera = new pc.Entity(); root._enabledInHierarchy = true; // Match an attached PlayCanvas app root.
+  root.addChild(rig); rig.addChild(camera);
   const eye = new pc.Vec3(0, 1.6, 0), rotation = new pc.Quat().setFromEulerAngles(-8, 0, 0);
   rig.setPosition(eye);
   camera.setPosition(eye); camera.setRotation(rotation);
@@ -36,7 +37,7 @@ function fixture(t, width, height) {
   projection.aspectRatio = width / height; projection.node = camera;
   camera.camera = projection; projection.layers = [];
   const DW = menuDesignFrame.width, DH = menuDesignFrame.height, TAN = Math.tan(menuDesignFrame.fovDegrees * Math.PI / 360);
-  const project = Function('pc', 'CAM_ROT', 'CAM_POS', 'DW', 'DH', 'TAN', 'eyeHeight', `${helpers}; return {worldAt, pxAt};`)(pc, rotation, eye, DW, DH, TAN, eye.y);
+  const project = Function('pc', 'CAM_ROT', 'CAM_POS', 'DW', 'DH', 'TAN', 'eyeHeight', `${helpers}; return {worldAt, pxAt, rayAt};`)(pc, rotation, eye, DW, DH, TAN, eye.y);
   const mesh = () => ({ incRefCount() {}, decRefCount() {}, destroy() {} });
   const app = new EventEmitter(); app.root = root;
   const worldLayer = new pc.Layer({ name: 'World' }), layers = new pc.LayerComposition(); layers.push(worldLayer);
@@ -59,6 +60,44 @@ function fixture(t, width, height) {
   });
   return { menu, host, camera, projection, kit, screen, tick, off, project };
 }
+test('XR Pause and Resume targets stay with the score after a 180 degree turn', t => {
+  const { menu, kit, screen, tick } = fixture(t, 1600, 1000);
+  screen.remove();
+  menu.xr.active = true;
+  const app = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
+  const phase = { phase: 'playing' }, game = { hostedHudYaw: 0 };
+  const yaw = Function('gameRunActive', 'state', 'flatUi', 'game',
+    `return ${app.slice(app.indexOf('hudYaw: ') + 8, app.indexOf(',\n      equipmentRayOrigin:'))}`)(
+    () => true, { run: { xr: true, hostedStarted: true } }, phase, game);
+  const frame = () => { menu.context.cameraRotation.setFromEulerAngles(-8, yaw(), 0); tick(); };
+  const view = { ...defaults, xr: true, canPause: true };
+  const playing = renderPlayingV2(kit, view, { pause() {} });
+  playing.reveal();
+  for (let i = 0; i < 20; i++) frame();
+  const score = playing.parts.find(p => p.name === 'hud-score');
+  const pause = playing.parts.find(p => p.name === 'hud-pause');
+  game.hostedHudYaw = 180;
+  frame();
+  const position = p => p.root.getPosition();
+  assert.ok(position(score).z > 0 && position(pause).y < position(score).y);
+  close(position(pause).x, position(score).x, 'aligned under score');
+  close(position(pause).clone().sub(position(score)).dot(score.root.forward), 0, 'same score plane');
+  const checkTarget = part => {
+    assert.ok(position(part).z > 0 && part.root.forward.z > 0, `${part.name} follows turned lane`);
+    close(part.target.entity.getPosition().distance(position(part)), 0, 'hit centered on control');
+  };
+  checkTarget(pause);
+  playing.remove();
+  phase.phase = 'paused';
+  const paused = renderPausedV2(kit, view, { resume() {} });
+  paused.reveal();
+  for (let i = 0; i < 20; i++) frame();
+  const resume = paused.parts.find(p => p.name === 'pause-resume');
+  checkTarget(resume);
+  paused.remove();
+  phase.phase = null;
+  assert.equal(yaw(), 0);
+});
 function projected(s, point) {
   // Fresh real camera projection: the Node fixture has no renderer to invalidate
   // the view cache when its entity moves. No replacement projection formula.
