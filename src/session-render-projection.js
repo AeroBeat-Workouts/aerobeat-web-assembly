@@ -61,6 +61,16 @@ export function createSessionTargetIndex(events, options = {}) {
   return Object.freeze({ [sessionTargetIndexIdentity]:true, events, orderedEntries:Object.freeze(orderedEntries), eventIndices, intervalTree:buildIntervalTree(intervals), normalSpawnLeadMs, spawnTimingAvailable, skyMode, skyPreludeDurationMs, timingMismatchCount, timingMapperUnavailableCount, leadLimited, maximumPresentationLeadMs, guidanceTimeline:Object.freeze(guidanceTimeline) });
 }
 
+/** Fraction between the same mapped song beats used by track guidance. */
+export function guidanceBeatPhase(index, nowMs) {
+  const beats = index?.guidanceTimeline;
+  if (!beats?.length || !Number.isFinite(nowMs)) return null;
+  const next = lowerBoundNumber(beats, nowMs);
+  if (beats[next] === nowMs) return 0;
+  if (!next || next === beats.length) return null;
+  return (nowMs - beats[next - 1]) / (beats[next] - beats[next - 1]);
+}
+
 /** Return only the bounded mapped whole-beat timestamps needed by the current private renderer frame. */
 export function guidanceBeatTimestamps(index,nowMs,leadMs){if(!validSessionTargetIndex(index,index?.events)||!Array.isArray(index.guidanceTimeline)||!Number.isFinite(nowMs)||!Number.isFinite(leadMs)||leadMs<0)return Object.freeze([]);const minimum=Math.max(0,nowMs),maximum=Math.min(86_400_000,minimum+leadMs),start=lowerBoundNumber(index.guidanceTimeline,minimum),values=[];for(let cursor=start;cursor<index.guidanceTimeline.length&&values.length<MAXIMUM_GUIDANCE_BEAT_TIMESTAMPS;cursor+=1){const value=index.guidanceTimeline[cursor];if(value>maximum)break;values.push(value);}return Object.freeze(values);}
 

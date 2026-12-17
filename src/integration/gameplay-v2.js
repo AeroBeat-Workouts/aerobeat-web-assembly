@@ -247,6 +247,7 @@ function playingModel(view, actions, video) {
     videoFrame: video?.frame(song?.video, at, view.positionSec, view.playing === true) ?? null,
     difficulty: level === null ? null : { label: 'Level', dots: Array.from({ length: 5 }, (_, i) => i < level) },
     scoreLabel: 'SCORE', score: score(view.score), comboLabel: 'Combo', combo: known(view.combo) ? `×${view.combo}` : null, multiplier: copy(view.multiplier),
+    beatPhase: view.playing === true && known(view.beatPhase) && view.beatPhase < 1 ? view.beatPhase : null,
     feedback: feedback(view),
     // Retain the prior host HUD's actual glance appearance, not supplier policy.
     glance: view.glance ?? { panelOpacity: .55, pauseOpacity: .6 },
