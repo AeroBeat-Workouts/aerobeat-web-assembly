@@ -43,7 +43,12 @@ export function previewModifiers() {
   const o = pref.options ??= { obstaclesOff: false, oneHanded: false, seated: false };
   const m = pref.modifiers ??= { lane: 'off', obstacles: true, noBombs: false, oneHanded: null, seated: false, knees: false, mirror: false, speed: 1 };
   if (!['off', '90', '360'].includes(m.lane)) m.lane = 'off';
-  m.video = pref.videoByAthlete?.[videoKey()] !== false;
+  const key = videoKey(), saved = pref.videoByAthlete ??= {};
+  if (!(key in saved)) {
+    saved[key] = true;
+    try { saved[key] = localStorage.getItem(key) !== 'false'; } catch { /* Session only. */ }
+  }
+  m.video = saved[key];
   m.noBombs = Boolean(m.noBombs);
   // Mirror and Playback Speed are modifiers (Derrick Dec 9 08:55), stored with the others per athlete.
   m.mirror = Boolean(m.mirror);
@@ -67,12 +72,17 @@ export const SPEEDS = [0.75, 1, 1.25];
 const speedLabel = v => `${v}×`;
 // Rows: [id, label, detail(m), on(m), toggle(m), laneOnly, reason(m)?]. Mirror reverses the layout and cannot combine
 // with One-handed (same rule as before in Workout options); Speed is a cycling row whose detail shows its value.
-const videoKey = () => state.account === 'guest' ? 'guest' : `athlete:${state.handle}`;
+const videoKey = () => `aerobeat.demo.video:${state.account === 'guest' ? 'guest' : `athlete:${state.handle}`}`;
+function toggleVideo(m) {
+  const key = videoKey();
+  state.prefs.videoByAthlete[key] = !m.video;
+  try { localStorage.setItem(key, String(!m.video)); } catch { /* Session only. */ }
+}
 export const FREE_MODIFIERS = new Set(['video', 'onehanded', 'seated']);
 /** What a guest/free athlete plays and sees for each locked Pro modifier (Obstacles is ON; the rest are off). */
 export const PRO_BASELINE = Object.freeze({ lane: 'off', obstacles: true, noBombs: false, knees: false, mirror: false, speed: 1 });
 const MODIFIERS = [
-  ['video', 'Video', null, m => m.video !== false, m => { (state.prefs.videoByAthlete ??= {})[videoKey()] = !m.video; }],
+  ['video', 'Video', null, m => m.video, toggleVideo],
   // Game (menu-integration preview-v2.js @ 00c8b6e5): cycles Left → Right → Off; the detail shows the chosen hand, else
   // "Choose Left, Right or both hands". Mirror ⟂ One-handed: turning it on is rejected while Mirror is on (no auto-clear).
   ['onehanded', 'One-handed', m => m.oneHanded ? `${m.oneHanded === 'left' ? 'Left' : 'Right'} hand` : m.mirror ? 'Turn Mirror off first' : 'Choose Left, Right or both hands',
