@@ -48,7 +48,7 @@ const aliases = packages.flatMap(({ name, path, exports: exported }) => {
   ];
 });
 const favicon = readFileSync(new URL("assets/favicon/favicon.ico", root));
-if (sha256(favicon) !== "5e8ac126cbef7a8a82b00b86c91ea656b61ea34d2afb1bd445c3edfe594ddc65") throw new Error("CV GPU experiment favicon drifted");
+if (sha256(favicon) !== "4039dd3d798052f234da1bb1005c6f5a749f5855940d8fc0553df1bc8cf13431") throw new Error("CV GPU experiment favicon drifted");
 const model = new URL("../aerobeat-vendor-mediapipe-python/models/pose_landmarker_lite.task", root);
 const mediaRoot = new URL("../aerobeat-web-vendor-mediapipe/node_modules/@mediapipe/tasks-vision/", root);
 const mediaFiles = [
