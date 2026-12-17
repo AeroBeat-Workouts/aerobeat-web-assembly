@@ -1612,6 +1612,7 @@ test('Guest Settings opens build identity and third-party notices and returns to
   c.probe.showRound5('settings');
   const more = f.part('settings-data'); more.onSelect(more, {});
   assert.equal(c.round5Host.route, 'settings-more');
+  assert.equal(f.part('v2-utility-back'), undefined);
   const info = f.part('data-info');
   assert.ok(info); info.onSelect(info, {});
   assert.equal(c.round5Host.route, 'info');
@@ -1631,6 +1632,7 @@ test('actual Settings destination opens shared Privacy from actual two-row nativ
   const privacy = f.part('settings-privacy');
   privacy.onSelect(privacy, {}); await flush();
   assert.equal(c.round5Host.route, 'privacy'); assert.equal(c.round5Host.kit, f.kit);
+  assert.equal(f.part('v2-utility-back'), undefined);
   const call = f.calls.findLast(v => v[0] === 'privacy-v2-render'), view = call[1];
   assert.equal(view.signedIn, true); assert.equal(view.paid, true); assert.equal(view.handle, 'ActualAthlete#1234');
   assert.deepEqual(Array.from(view.rows, row => row.id), ['capture', 'region']);
