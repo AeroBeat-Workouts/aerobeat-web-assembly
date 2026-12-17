@@ -1189,6 +1189,7 @@ function selectSearchResult({ provider, mapId, versionHash, map, version }) {
     refreshRound5(); return;
   }
   const selected = { id: mapId, provider, mapId, versionHash,
+    ...(map.beatsaverDifficulties && { beatsaverDifficulties: map.beatsaverDifficulties }),
     name: map.mapName, songName: map.songName, artist: map.songAuthorName,
     mapper: map.levelAuthorName, cover: version.coverUrl, bpm: map.bpm, seconds: map.durationSeconds,
     ...(version.state === "Published" && typeof version.previewUrl === "string" ? { previewUrl: version.previewUrl } : {}) };

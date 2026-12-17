@@ -1,7 +1,7 @@
 // @ts-check
 
 /** @typedef {import('@aerobeat/web-vendor-beatsaver').AeroBeatSaverVendorService} Vendor */
-/** @typedef {Awaited<ReturnType<Vendor['getMapById']>> & {readonly aerobeatReady?:boolean}} MapRecord */
+/** @typedef {Awaited<ReturnType<Vendor['getMapById']>> & {readonly aerobeatReady?:boolean, readonly beatsaverDifficulties?:readonly number[]}} MapRecord */
 /** @typedef {Readonly<{query:string, tags:readonly string[], order:string, page:number, pages:number, total:number|null, results:readonly MapRecord[], selected:MapRecord|null, versionHash:string|null, loading:boolean, error:string, canNext:boolean, canPrevious:boolean}>} SearchSnapshot */
 /** @typedef {{provider:'beatsaver', mapId:string, versionHash:string, map:MapRecord, version:MapRecord['versions'][number]}} Selection */
 
@@ -28,13 +28,18 @@ export function createSearchController({ vendor, request, onSelect, onChange }) 
         batch.forEach(({ mapId, sourceVersionHash }, index) => {
           const row = body.maps[index];
           if (row?.mapId === mapId && row.sourceVersionHash === sourceVersionHash && typeof row.ready === 'boolean')
-            ready.set(`${mapId}:${sourceVersionHash}`, row.ready);
+            ready.set(`${mapId}:${sourceVersionHash}`, {
+              aerobeatReady: row.ready,
+              ...(Array.isArray(row.beatsaverDifficulties) && {
+                beatsaverDifficulties: Object.freeze([2, 3, 4, 5].filter(level => row.beatsaverDifficulties.includes(level))),
+              }),
+            });
         });
       } catch { /* Readiness is unknown; keep provider search usable. */ }
     }
     return Object.freeze(records.map(m => {
       const available = ready.get(`${m.mapId.toLowerCase()}:${m.versions[0]?.hash?.toLowerCase()}`);
-      return available === undefined ? m : Object.freeze({ ...m, aerobeatReady: available });
+      return available === undefined ? m : Object.freeze({ ...m, ...available });
     }));
   }
   /** @type {SearchSnapshot} */
@@ -153,7 +158,10 @@ export function createSearchController({ vendor, request, onSelect, onChange }) 
         const map = await vendor.getMapById(mapId, { signal: abort.signal });
         if (disposed || generation !== detailGeneration) return;
         detailAbort = null;
-        publish({ selected: map, versionHash: map.versions[0]?.hash ?? null });
+        const versionHash = map.versions[0]?.hash ?? null;
+        const row = state.results.find(m => m.mapId === map.mapId && m.versions[0]?.hash === versionHash);
+        const selected = row?.beatsaverDifficulties ? Object.freeze({ ...map, beatsaverDifficulties: row.beatsaverDifficulties }) : map;
+        publish({ selected, versionHash });
       } catch (error) {
         if (disposed || generation !== detailGeneration) return;
         detailAbort = null;
