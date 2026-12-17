@@ -6,7 +6,11 @@ Repository: this worktree, branch `menu-integration`. Umbrella Bead: `aerobeat-w
 
 ## Current decision and next check
 
-December 17, 8:55 AM ET — Closed `ljsbf` #1819 on Latest Game. After UI92 cleared the window, Lead467 published `149b95ec` → `33f7c0798675ef696e95fe741a011f2e8e22e12c`. The served build at 8:48 AM ET used SDK `90147e31` and `integration-CQ8gc7el.js`. One Guest emulated VR check passed: right selected the daily playlist, both rays drew behind Playback Speed help (56.5 below 57 on layer 17), and left returned Home with no page errors. Fresh independent review of Preview, clear, crossing and Home captures confirmed readable text in both eyes. Evidence: `rc0112/tooltip-1797515597796` and `rc0112/tooltip-game1.log`. No physical Quest or design-fidelity claim. No SDK, candidate or Live changes. Next: confirm the steward’s issue update and reconcile outstanding `a8ih1` and `qronm` evidence without publishing again.
+December 17, 8:55 AM ET — Closed `ljsbf` #1819 on Latest Game. After UI92 cleared the window, Lead467 published `149b95ec` → `33f7c0798675ef696e95fe741a011f2e8e22e12c`. The served build at 8:48 AM ET used SDK `90147e31` and `integration-CQ8gc7el.js`. One Guest emulated VR check passed: right selected the daily playlist, both rays drew behind Playback Speed help (56.5 below 57 on layer 17), and left returned Home with no page errors. Fresh independent review of Preview, clear, crossing and Home captures confirmed readable text in both eyes. Evidence: `rc0112/tooltip-1797515597796` and `rc0112/tooltip-game1.log`. No physical Quest or design-fidelity claim. No SDK, candidate or Live changes. The steward confirmed GitHub sync; #1819 remains In review/QA until shipped.
+
+December 17, 8:56 AM ET — Coordinator priority: hand off the browser to XR for renderer #29 and UI92 for Demo Settings, then Lead467 checks Latest only for `fz8cg.9` #1212 and `fz8cg.3` #1206. Verify Guest free controls and paid restrictions on Preview. Separate Knees menu evidence from optional installed gameplay scenarios. No Admin, Mixed, workout, RC or Live run. Defer `a8ih1` and `qronm` reconciliation.
+
+At 8:59 AM ET, Latest `33f7c079` includes `30cad698`. The account capture driver and observation tests passed 158/158 (`rc0112/latest1206-tests.log`). Source only: the optional feature video runner needs privileged VR and cannot be replaced by Guest menu evidence. Guest modifier checks are prepared for the next browser slot.
 
 ### Earlier checks
 
