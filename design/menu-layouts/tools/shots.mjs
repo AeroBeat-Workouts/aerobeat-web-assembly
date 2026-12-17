@@ -92,7 +92,7 @@ export const SHOTS = [
   ['home-guest', 'home', {}, { account: 'guest' }],
   ['home-free', 'home', {}, { account: 'free', score: 54, handle: 'tidal_fox#4821' }],
   ['home-premium', 'home', {}, { account: 'premium', score: 54, handle: 'tidal_fox#4821' }],
-  ['premium-tip', 'home', {}, { account: 'free' }, "window.__ml.nav.go('home', {}); setTimeout(() => { const it = [...window.__ml.kit.items].find(i => i.key === 'search' && !i.removing); window.__ml.kit.showTip(it, true); }, 1500)"],
+  ['premium-toast', 'home-v2-preview', { id: 'daily', from: 'home-v2', fromParams: { panel: 'home' } }, { account: 'free', input: 'webcam', calibrated: true }],
   ['playlist', 'playlist', { id: 'daily' }, { account: 'premium' }],
   ['playlist-free-locked', 'playlist', { id: 'popular' }, { account: 'free' }],
   ['options', 'options', { id: 'daily' }, { account: 'free', score: 54, handle: 'tidal_fox#4821' }],
@@ -562,6 +562,7 @@ SHOTS.push(
     `window.__ml.previewV2State.narrowTab = 'workout'; window.__ml.nav.go('home-v2-preview', ${JSON.stringify(previewParams)});`, adoptPhone],
   ['home-v2-narrow-calibrate-vr', 'home-v2-calibration', settingsFrom, { account: 'free', input: 'vr', calibrated: true }, undefined, adoptPhone],
 );
+SHOTS.push(['mouse-workout-toast', 'home-v2-preview', previewParams, { ...previewState('mouse', 'flow'), account: 'guest', calibrated: false }, undefined, { width: 1600, height: 1000 }]);
 const ALL = SHOTS.map(([l]) => l);
 const RETIRED = /^home-v2-(narrow-(pan|rotate)-|avatar-icons$)/;
 SHOTS.splice(0, SHOTS.length, ...SHOTS.filter(([l]) => !RETIRED.test(l) && (!homeV2Only || l.startsWith('home-v2-')) && (!nextReleaseOnly || l.startsWith('next-')) && (!only.length || only.includes(l))));
@@ -854,26 +855,41 @@ async function show(page, [label, screen, params, patch, js]) {
       && i.mats.every(m => (m.getParameter('uAlpha')?.data ?? 0) > 0.9)), null, { timeout: 5000 })
       .catch(() => { throw new Error('Header tooltip did not show'); });
   }
-  if (label === 'home-v2-playlist-hover') {
-    // Genuine hover: the mouse (flat) or the IWER controller ray (VR) rests on a tile; no state is injected.
+  if (label === 'home-v2-playlist-hover' || label === 'premium-toast' || label === 'mouse-workout-toast') {
+    const key = label === 'premium-toast' ? 'preview-mode-boxing' : label === 'mouse-workout-toast' ? 'preview-workout-cta' : 'v2-card-1-1';
     const xr = await page.evaluate(() => window.__ml.menu.xr.active);
     if (xr) {
       rayAimed = true;
-      await page.evaluate(() => {
-        const ml = window.__ml, dev = window.__xrDevice, it = [...ml.kit.items].find(i => i.alive && !i.removing && !i.hidden && !i.disabled && i.key === 'v2-card-1-1');
+      await page.evaluate(key => {
+        const ml = window.__ml, dev = window.__xrDevice, it = [...ml.kit.items].find(i => i.alive && !i.removing && !i.hidden && !i.disabled && i.key === key);
         const c = dev.controllers.right, R = ml.menu.context.camera.parent.getPosition(), head = dev.position;
         c.position.set(head.x + 0.15, head.y - 0.3, head.z - 0.2);
         const t = it.root.getPosition(), o = { x: R.x + c.position.x, y: R.y + c.position.y, z: R.z + c.position.z };
         const L = Math.hypot(t.x - o.x, t.y - o.y, t.z - o.z), d = [(t.x - o.x) / L, (t.y - o.y) / L, (t.z - o.z) / L];
         const q = [d[1], -d[0], 0, 1 - d[2]], n = Math.hypot(...q); c.quaternion.set(...q.map(v => v / n));
-      });
+      }, key);
+      if (label === 'premium-toast') {
+        await page.waitForTimeout(300);
+        await page.evaluate(() => window.__xrDevice.controllers.right.updateButtonValue('trigger', 1));
+        await page.waitForTimeout(150);
+        await page.evaluate(() => { const c = window.__xrDevice.controllers.right; c.updateButtonValue('trigger', 0); c.quaternion.set(0, 1, 0, 0); });
+      }
     } else {
-      const r = await page.evaluate(() => { const it = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'v2-card-1-1');
-        const r = it && window.__ml.menu.hands.targetsOnScreen()[it.id]; return r && { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 }; });
-      if (!r) throw new Error('Playlist hover tile not projected');
-      await page.mouse.move(r.x, r.y); rayAimed = true;
+      const r = await page.evaluate(key => { const it = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === key);
+        const r = it && window.__ml.menu.hands.targetsOnScreen()[it.id]; return r && { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 }; }, key);
+      if (!r) throw new Error(`${key} not projected`);
+      if (label.endsWith('-toast')) { await page.mouse.click(r.x, r.y); await page.mouse.move(-10, -10); }
+      else { await page.mouse.move(r.x, r.y); rayAimed = true; }
     }
-    await page.waitForFunction(() => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === 'v2-playlist-card' && !i.hidden
+    if (label.endsWith('-toast')) {
+      await page.waitForFunction(message => {
+        const ml = window.__ml, live = [...ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
+        const bg = live.find(i => i.key === 'v2-header-bg');
+        return ml.nav.current === 'home-v2-preview' && bg?.root.enabled && bg.show >= .9
+          && live.some(i => i.key === 'v2-top-bar' && !i.root.enabled)
+          && window.__mlShotText.get(bg.canvas)?.at(-1) === message;
+      }, label === 'premium-toast' ? 'Part of AeroBeat Premium' : 'Workouts require webcam or VR', { timeout: 3000 });
+    } else await page.waitForFunction(() => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === 'v2-playlist-card' && !i.hidden
       && i.mats.every(m => (m.getParameter('uAlpha')?.data ?? 0) > 0.9)), null, { timeout: 5000 })
       .catch(() => { throw new Error(`Playlist hover card did not show (${xr ? 'VR' : 'flat'})`); });
   }
@@ -1446,6 +1462,9 @@ for (const xr of (flatOnly ? [false] : [false, true])) {
       } else await page.screenshot({ path: png });
       jpg(png, png.replace(/\.png$/, '.jpg')); rmSync(png);
     }
+    // The shared header persists across routes; do not leak a notice into the next shot.
+    if (s[0].endsWith('-toast')) await page.waitForFunction(() => [...window.__ml.kit.items].some(i =>
+      i.alive && !i.removing && i.key === 'v2-top-bar' && i.root.enabled && i.show >= .9), null, { timeout: 6500 });
     if (s[0] === 'home-v2-play-hud' && videoFixture) {
       const pixel = await page.evaluate(() => {
         const c = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'hud-song').canvas;
