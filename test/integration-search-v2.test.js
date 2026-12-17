@@ -37,6 +37,24 @@ test('public Search formats genuine provider facts, unknown bookmark and unsuppo
   assert.equal(f.find('search-song-0'),undefined);assert.equal(f.find('search-workout'),undefined);
   assert.equal(f.find('search-version-0'),undefined,'no legacy row aliases');assert.equal(f.find('search-submit'),undefined,'native keyboard submit is the only submission control');
 });
+test('Provider matches only explicit map origins and All preserves the artist', t => {
+  const f = fixture(t, { xr: true });
+  const results = f.view.results.slice(0, 3).map((m, i) => ({ ...m,
+    providerId: i === 0 ? undefined : m.providerId, songAuthorName: i === 1 ? 'Other' : m.songAuthorName }));
+  f.screen.update({ ...f.view, results });
+  f.press('search-tab-artist'); f.press('search-radio-1');
+  f.press('search-tab-source');
+  assert.equal(f.find('search-radio-1').target.disabled, true);
+  assert.equal(f.find('search-radio-2').target.disabled, false);
+  f.press('search-radio-2');
+  assert.equal(f.find('search-result-1'), undefined);
+  f.press('search-result-0');
+  assert.equal(f.calls.at(-1)[1], 'actual-2');
+  assert.deepEqual(f.view.searchPosition.facets, { artist: 'Actual artist', source: 'beatsaver' });
+  f.press('search-radio-0');
+  assert.ok(f.find('search-result-1'));
+  assert.equal(f.find('search-result-2'), undefined);
+});
 test('XR page filters intersect, preserve provider IDs and reset for a new page',t=>{
   const f=fixture(t,{xr:true});
   const results=f.view.results.slice(0,3).map((m,i)=>({...m,songAuthorName:i===1?'Other':'Actual artist',durationSeconds:i===0?300:299}));

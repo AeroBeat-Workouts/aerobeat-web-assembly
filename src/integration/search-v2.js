@@ -18,7 +18,9 @@ export function searchScreenModel(view, imageFor, query = view.query ?? '', typi
   const version = map?.versions?.find(v => v.hash === view.versionHash);
   const tags = [...new Set([...(view.tags ?? []), ...(view.results ?? []).flatMap(m => m.tags ?? [])])];
   const page = view.results ?? [];
-  const results = page.filter(m => (!facets.genre || m.tags?.includes(facets.genre))
+  const source = facets.source ?? 'all';
+  const results = page.filter(m => (source === 'all' || m.providerId === source)
+    && (!facets.genre || m.tags?.includes(facets.genre))
     && (!facets.artist || m.songAuthorName === facets.artist)
     && (!facets.creator || m.levelAuthorName === facets.creator)
     && (!facets.time || lengthOf(m) === facets.time));
@@ -34,9 +36,9 @@ export function searchScreenModel(view, imageFor, query = view.query ?? '', typi
       creator: facet('creator', 'Any creator', page.map(m => m.levelAuthorName)),
       time: facet('time', 'Any length', lengths.filter(label => page.some(m => lengthOf(m) === label))),
       tag: { options: [{ id: '', label: 'Any tag', selected: !view.tags?.length }, ...tags.map(tag => ({ id: tag, label: tag, selected: Boolean(view.tags?.includes(tag)) }))] },
-      source: { options: [{ id: 'all', label: 'All providers', selected: false, disabled: true },
-        { id: 'aerobeat', label: 'AeroBeat', selected: false, disabled: true },
-        { id: 'beatsaver', label: 'BeatSaver', selected: true, disabled: true }] } },
+      source: { options: [{ id: 'all', label: 'All providers', selected: source === 'all' },
+        { id: 'aerobeat', label: 'AeroBeat', selected: source === 'aerobeat', disabled: !page.some(m => m.providerId === 'aerobeat') },
+        { id: 'beatsaver', label: 'BeatSaver', selected: source === 'beatsaver', disabled: !page.some(m => m.providerId === 'beatsaver') }] } },
     results: results.map(m => ({ id: m.mapId, name: m.songName || m.mapName,
       subtitle: [m.songAuthorName, m.levelAuthorName].filter(Boolean).join(' · '),
       summary: [time(m.durationSeconds), m.providerId].filter(Boolean).join(' · '), artwork: image(m.versions?.[0]?.coverUrl) })),
@@ -84,7 +86,7 @@ export function renderSearchV2(kit, initial, actions) {
       requestQuery,
       selectFilter(key, id, part, input) {
         if (key === 'tag') return actions.setTags?.(id === '' ? [] : view.tags?.includes(id) ? view.tags.filter(t => t !== id) : [...(view.tags ?? []), id], part, input);
-        if (!['genre', 'artist', 'creator', 'time'].includes(key)) return;
+        if (!['genre', 'artist', 'creator', 'time', 'source'].includes(key)) return;
         facets = { ...facets, [key]: id };
         refresh();
       },
