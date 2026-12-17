@@ -6,6 +6,10 @@ Repository: this worktree, branch `menu-integration`. Umbrella Bead: `aerobeat-w
 
 ## Current decision and next check
 
+December 16, 7:33 PM ET — **Latest only: fix portrait Library (`0ruxr.43`).** Both Guest hosts matched Daily #1–12 after one scroll, including Retro Groove, Level Up, Winter Nights and Rock Arena. At 390×844 Demo opened More → Settings. Game `39c2f706` instead shrank seven desktop buttons; no More appeared in 20 seconds. QA `1492ebac` confirmed `.review/archive467.log` and `/media/derrick/gambit-sdxc/aerobeat-467/archive467-dec16`. No retry. This supersedes the eight-title limit below, not the history requirement.
+
+Isolated `951527fd` enables existing responsive framing on Library, Archive and For You. The new resize test failed before and passed after; Home suite 14/14. Baseline and patch share nine unrelated Preview/Pause failures (113/122 each). Next: align local BeatSaver dependency with provenance checks, build and verify portrait layout, obtain fresh review, integrate through Latest and run once after installation. No RC or Live changes.
+
 December 16, 7:08 PM ET — **Latest Daily cutoff matched (`gtf`).** UI92 released the browser at 7:07 PM ET. Lead467 reviewed `.review/gtf92-evening-dec16.log` and both Daily screenshots in `/media/derrick/gambit-sdxc/aerobeat-92/mouse92-KXIca4`. Demo `23ec721f` and game `39c2f706` published December 16 Alt Rock Rush while UTC was December 17. Both showed the same eight prior titles, December 15–8, excluding Alt Rock Rush. The ninth title was not visible. Full history, narrow navigation and 14c remain open. Next: collect those owner checks and Derrick’s phone, webcam and wireless results. No retry or Live release.
 
 **RC 0.1.10 emulated Flow: 40 songs completed across ten workouts.** With turns and knees off, Lead467 verified December 11 and 12 on all five difficulties. December 11 Easy through ExpertPlus (`Z9wav7`, `KTO7Li`, `RDatjy`, `ATJIFu`, `2jUoLB`) followed 63ea → a83b → b7aa → 18cc. All ten reached Results. Exclude the black ExpertPlus entry-page capture from visual evidence. No Latest or physical credit.
