@@ -136,7 +136,7 @@ function themeHost(tier, xr = true) {
   const registry = createThemeRegistry({ defaultId: DEFAULT_THEME_ID, storage: null });
   for (const theme of [aqua, aero, winter, newYears]) registry.register(theme);
   const storage = memoryStorage(), switches = [];
-  const begin = hostSource.indexOf('function themeBase(id)');
+  const begin = hostSource.indexOf('function publishedThemeRows()');
   const end = hostSource.indexOf('\n// ---------------------------------------------------------------------------', begin);
   const f = { themeList, themeCatalog: catalog, registry, vertical: { route: 'themes' }, state: { athleteTier: tier, mode: 'menu' },
     menu: { xr: { active: xr } }, starting: false, isThemePickerTier, saveAthleteThemeId, pickerStorage: () => storage,
@@ -150,9 +150,8 @@ function themeHost(tier, xr = true) {
 test('actual host includes Aero for every tier and preserves the supplied navigable order', () => {
   for (const tier of [null, 'free', 'paid', 'admin']) {
     const h = themeHost(tier), rows = h.themesView().rows;
-    assert.deepEqual(Array.from(rows, row => row.id), themeList().filter(row => !row.adminOnly || tier === 'admin').map(row => row.id));
-    assert.ok(rows.some(row => row.id === 'frutiger-aero'));
-    assert.ok(rows.every(row => !row.adminOnly || tier === 'admin'));
+    assert.deepEqual(Array.from(rows, row => row.id), ['frutiger-aqua', 'winter-holidays', 'new-years', 'frutiger-aero']);
+    assert.ok(rows.every(row => row.id === row.baseId && !row.adminOnly));
     assert.equal(h.themesView().switchLocked, !isThemePickerTier(tier));
   }
 });

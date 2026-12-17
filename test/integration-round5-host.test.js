@@ -37,6 +37,7 @@ globalThis.document ??= {createElement:()=>({getContext:()=>measure})};
 import { renderDeviceSignIn } from '../src/integration/round5-account-extra.js';
 import { DEVICE_INPUT_KEY } from '../src/integration/calibration-profile.js';
 import { themeList, setTheme, modalPopup } from '@aerobeat/web-ui/menu-kit';
+import { previewQueue, shufflePreview } from '../src/integration/preview-order.js';
 import { saveAthleteThemeId, isThemePickerTier, resolveTheme, readAthleteThemeId, readPlaylistThemeToggle } from '../src/integration/theme-picker.js';
 
 const source = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
@@ -165,6 +166,7 @@ function fixture({storage, search = ''} = {}) {
     currentThemeId: 'frutiger-aqua', registry: { current: () => ({ id: context.currentThemeId }),
       get: (id) => ['frutiger-aqua', 'frutiger-aero', 'winter-holidays', 'new-years'].includes(id) ? { id } : null },
     // Real public kit style API and real picker storage rules; the switcher spy records world swaps only.
+    previewQueue, shufflePreview,
     themeList, setTheme, saveAthleteThemeId, isThemePickerTier, renderThemesV2: utilityIntentSpy('themes-v2'),
     switcher: { async show(id) { calls.push(['world', id]); context.currentThemeId = id; context.syncKitTheme(); } },
     ...activity, pickerStorage: () => null, readPlaylistThemeToggle: () => true,
@@ -1659,7 +1661,7 @@ test('actual Privacy failed native save retains old values; completion after rou
   assert.ok(f.calls.some(v => v[0] === 'say' && /Could not change the country setting/.test(v[1])));
 });
 
-test('Themes: four real catalog worlds via the existing picker/world switch; admin variants only for genuine admin tier', async () => {
+test('Themes: only four registered worlds for every tier, including admin and XR', async () => {
   const storage = new Map();
   const { context: c, calls, menu } = fixture();
   c.pickerStorage = () => ({ getItem: (k) => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v) });
@@ -1696,21 +1698,18 @@ test('Themes: four real catalog worlds via the existing picker/world switch; adm
   // Paid cannot apply an admin style even by id.
   await c.probe.selectThemeRow('winter-holidays--peppermint');
   assert.equal(c.probe.themesView().currentId, 'winter-holidays');
-  // Genuine admin: variants appear (mapped by public baseId); same-base style never rebuilds the world.
+  // Retired variants cannot be selected even by an admin with a stale ID.
   c.state.athleteTier = 'admin';
-  const admin = c.probe.themesView().rows;
-  assert.equal(admin.length, themeList().length);
-  assert.ok(admin.filter(row => row.adminOnly).every(row => bases.includes(row.baseId) && row.locked === false));
-  await c.probe.selectThemeRow('winter-holidays--peppermint');
-  assert.equal(calls.filter(call => call[0] === 'world').length, 1, 'same-base variant restyles only');
-  assert.equal(c.probe.themesView().currentId, 'winter-holidays--peppermint');
-  assert.equal(storage.get('aerobeat.athleteThemeId'), 'winter-holidays', 'only the base world is persisted');
-  // A cross-base variant: one existing world switch, then the public style on the new world.
-  await c.probe.selectThemeRow('frutiger-aero--aero-aurora');
+  assert.deepEqual(ids(), bases);
+  for (const id of ['winter-holidays--peppermint', 'frutiger-aero--aero-aurora']) {
+    await c.probe.selectThemeRow(id);
+    assert.equal(calls.filter(call => call[0] === 'world').length, 1);
+    assert.equal(c.probe.themesView().currentId, 'winter-holidays');
+    assert.equal(storage.get('aerobeat.athleteThemeId'), 'winter-holidays');
+  }
+  await c.probe.selectThemeRow('frutiger-aero');
   assert.deepEqual(calls.filter(call => call[0] === 'world').map(call => call[1]), ['winter-holidays', 'frutiger-aero']);
-  assert.equal(c.probe.themesView().currentId, 'frutiger-aero--aero-aurora');
   assert.equal(storage.get('aerobeat.athleteThemeId'), 'frutiger-aero');
-  // Losing the real admin tier withdraws the variant at once; the base world stays.
   c.state.athleteTier = 'paid'; c.probe.syncKitTheme();
   assert.equal(c.probe.themesView().currentId, 'frutiger-aero');
   assert.deepEqual(ids(), bases);
@@ -1723,7 +1722,9 @@ test('Themes: four real catalog worlds via the existing picker/world switch; adm
   assert.equal(c.probe.themesView().error, '');
   assert.equal(menu.xr, xrOwner); assert.equal(menu.xr.active, true);
   await c.probe.selectThemeRow('frutiger-aero--chrome-cobalt');
-  assert.equal(c.probe.themesView().currentId, 'frutiger-aero--chrome-cobalt');
+  assert.equal(c.probe.themesView().currentId, 'new-years');
+  assert.equal(storage.get('aerobeat.athleteThemeId'), 'new-years');
+  assert.equal(calls.filter(call => call[0] === 'world').length, 3);
   menu.xr.active = false; setTheme('frutiger-aqua');
 });
 

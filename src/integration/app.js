@@ -1695,42 +1695,36 @@ function signIn() {
   }
 }
 
-// Themes: the four published worlds through the existing registry/picker storage, plus the
-// public kit's admin-only style variants (presentation, never an entitlement). One world: a
-// same-base variant only restyles the kit; a base change is the existing world switch.
-function themeBase(id) { return themeList().find((row) => row.id === id)?.baseId ?? null; }
-/** Kit style follows the running world; an admin variant is kept only on its base for a real admin. */
+// Only published worlds are selectable, including for admins. Retired styles are not worlds.
+function publishedThemeRows() {
+  const metadata = themeCatalog.themes.map((t) => ({ id: t.id, previewImage: t.previewUrl }));
+  return themeList(metadata).filter((row) => row.id === row.baseId && !row.adminOnly &&
+    metadata.some((t) => t.id === row.id) && registry.get(row.id));
+}
 function syncKitTheme() {
-  const base = registry.current().id, wanted = vertical.kitThemeId;
-  const id = wanted && themeBase(wanted) === base && (wanted === base || state.athleteTier === "admin") ? wanted : base;
-  if (setTheme(id)) vertical.kitThemeId = id;
+  setTheme(registry.current().id);
 }
 function themesView() {
-  const picker = isThemePickerTier(state.athleteTier), admin = state.athleteTier === "admin";
-  const metadata = themeCatalog.themes.map((t) => ({ id: t.id, previewImage: t.previewUrl }));
-  const rows = themeList(metadata).filter((row) => (!row.adminOnly || admin) && themeCatalog.themes.some((t) => t.id === row.baseId) && registry.get(row.baseId))
-    .map((row) => ({ ...row, locked: false, sub: row.adminOnly ? "Admin style" : "" }));
-  return menuIdentityView({ rows, switchLocked: !picker, currentId: vertical.kitThemeId ?? registry.current().id,
+  const picker = isThemePickerTier(state.athleteTier);
+  const rows = publishedThemeRows().map((row) => ({ ...row, locked: false, sub: "" }));
+  return menuIdentityView({ rows, switchLocked: !picker, currentId: registry.current().id,
     me: state.athleteTier === null ? null : { tier: state.athleteTier },
     saving: Boolean(vertical.themeSaving), error: vertical.themeError || "" });
 }
 async function selectThemeRow(id) {
-  const row = themeList().find((r) => r.id === id);
-  if (!row || vertical.themeSaving || state.mode !== "menu" || (row.adminOnly && state.athleteTier !== "admin")) return;
+  if (vertical.themeSaving || state.mode !== "menu" || !publishedThemeRows().some((row) => row.id === id)) return;
   vertical.themeError = "";
   if (!isThemePickerTier(state.athleteTier)) {
     vertical.themeError = "Switching themes is a Premium feature."; refreshRound5(); return;
   }
-  if (row.baseId === registry.current().id) {
-    if (setTheme(row.id)) vertical.kitThemeId = row.id;
-    refreshRound5(); return;
+  if (id === registry.current().id) {
+    syncKitTheme(); refreshRound5(); return;
   }
-  if (!saveAthleteThemeId(pickerStorage(), { tier: state.athleteTier, themeId: row.baseId, catalog: themeCatalog })) {
+  if (!saveAthleteThemeId(pickerStorage(), { tier: state.athleteTier, themeId: id, catalog: themeCatalog })) {
     vertical.themeError = "Switching themes is a Premium feature."; refreshRound5(); return;
   }
-  vertical.themeSaving = true; vertical.kitThemeId = row.id; refreshRound5();
-  // The new world's menu re-enters vertical.route (Themes) itself; syncKitTheme applies the row.
-  try { await switcher.show(row.baseId); }
+  vertical.themeSaving = true; refreshRound5();
+  try { await switcher.show(id); }
   catch (error) { vertical.themeError = message(error); }
   finally { vertical.themeSaving = false; syncKitTheme(); refreshRound5(); }
 }
@@ -2258,7 +2252,7 @@ async function applyAthlete() {
   if (!paidWorkoutAccess()) { previewChoices(); previewModifiers(); }
   vertical.progress = undefined; vertical.progressMine = null;
   syncDifficulty();
-  syncKitTheme();   // A real admin tier gates variants; a lost admin tier withdraws one at once.
+  syncKitTheme();
   if (round5Host?.active && ["home", "preview", "options", "settings", "account", "themes"].includes(vertical.route)) {
     if (vertical.route === "account") void showAccountPlace();
     else showRound5(vertical.route);
