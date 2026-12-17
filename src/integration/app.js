@@ -67,6 +67,7 @@ import thirdPartyLicensesText from "../../THIRD_PARTY_LICENSES.txt?raw";
 import { renderPrivacyV2, renderThemesV2 } from "./utilities-v2.js";
 import { buildIdentityText } from "./build-identity.js";
 import { previewScreenModel } from "./preview-screen-model.js";
+import { previewQueue, shufflePreview } from "./preview-order.js";
 import { BRAND_PROVIDER_LOGO_URL } from "@aerobeat/web-ui/brand";
 import { previewShareActions, sharedPreview } from "./preview-share.js";
 import { getGameSetupSnapshot, setGameSetupSnapshot } from "../game-setup-coordinator.js";
@@ -1116,7 +1117,7 @@ function primaryView() {
       error: vertical.error || (needsVr ? "Lane changes require VR. Enter VR or choose lanes Off." : ""),
       useTheme: isThemePickerTier(state.athleteTier) ? readPlaylistThemeToggle(pickerStorage(), vertical.playlist?.id) !== false : Boolean(vertical.playlist?.themeId), progress: vertical.progress };
     const theme = themeCatalog.themes.find(entry => entry.id === vertical.playlist?.themeId);
-    return { ...view, model: previewScreenModel({ ...view, playlist: vertical.playlist, songEdits: vertical.songEdits,
+    return { ...view, model: previewScreenModel({ ...view, playlist: vertical.playlist, songEdits: vertical.songEdits, previewOrder: vertical.previewOrder,
       imageFor, providerLogo: imageFor(BRAND_PROVIDER_LOGO_URL), theme, themeAllowed: isThemePickerTier(state.athleteTier),
       themeImage: imageFor(round5ThemePreviews[theme?.id] ?? theme?.previewUrl),
       songAudioPreview: vertical.songAudioPreview?.snapshot() }) };
@@ -1173,7 +1174,7 @@ function selectPlaylist(playlist, initialSongId = null) {
   if (playlist.removed) { leaveRound5(); void openRemovedPlaylist(playlist); return; }
   if (vertical.playlist !== playlist) vertical.songAudioPreview?.stop();
   vertical.previewReturn = ["search", "library", "archive", "for-you"].includes(vertical.route) ? vertical.route : "home";
-  vertical.playlist = playlist; vertical.songEdits = undefined; vertical.page = 0; vertical.error = "";
+  vertical.playlist = playlist; vertical.previewOrder = undefined; vertical.songEdits = undefined; vertical.page = 0; vertical.error = "";
   vertical.progress = undefined; vertical.progressMine = null;
   showRound5("preview", typeof initialSongId === "string" ? { initialSongId } : null);
   if (playlist.id && !playlist.generated && playlist.source !== "library") void loadPlaylistProgress(playlist);
@@ -1278,7 +1279,7 @@ function matchingPreviewPreparation(owner, playlist, map, snapshot) {
 }
 function preparePreviewSong() {
   if (starting || state.mode !== "menu") return;
-  const playlist = vertical.playlist, map = playlist?.maps?.find(m => !m.removed && !vertical.songEdits?.get(m)?.skipped);
+  const playlist = vertical.playlist, map = previewQueue(vertical.previewOrder ?? playlist?.maps ?? [], vertical.songEdits)[0];
   if (vertical.input === "mouse" || vertical.route !== "preview" || !round5Host?.active || !map || map.library || game.isConnected === false) {
     clearPreviewPreparation(); return;
   }
@@ -1511,9 +1512,8 @@ function showRound5(route, supplied = null, actions = null) {
         play: () => { const p = vertical.playlist, choices = previewChoices();
           if (vertical.busy) return;
           if (!p?.maps?.length) { vertical.error = "This playlist has no available songs. Choose another playlist."; refreshRound5(); return; }
-          const included = p.maps.filter(m => !m.removed && !vertical.songEdits?.get(m)?.skipped);
-          if (!included.length) return;
-          const queue = included.length === p.maps.length ? p.maps : included;
+          const queue = previewQueue(vertical.previewOrder ?? p.maps, vertical.songEdits);
+          if (!queue.length) return;
           if (!admitWorkout(choices)) return;
           void startRun("play", p, queue[0], Boolean(menu.xr.active), queue).catch((error) => { vertical.error = message(error); refreshRound5(); say(`Could not start: ${message(error)}`); }); },
         options: () => { showRound5("options"); }, selectMode,
@@ -1525,6 +1525,11 @@ function showRound5(route, supplied = null, actions = null) {
               vertical.playlist?.id === view.model.playlist.id,
             copied: () => say("Link copied", 1600) }),
           signIn: view.signedIn ? undefined : signIn,
+          shuffle: playlist.maps.length > 1 ? id => {
+            if (!round5Host?.active || vertical.route !== "preview" || vertical.playlist !== playlist || playlist.id !== id || vertical.busy || starting) return;
+            vertical.previewOrder = shufflePreview(vertical.previewOrder ?? playlist.maps);
+            refreshRound5();
+          } : undefined,
           setSongPreview: setSongAudioPreview,
           setSongSkipped: (id, skipped) => { if (typeof skipped === "boolean") editSong(id, { skipped }); },
           setSongDifficulty: (id, difficulty) => { if (["auto", 1, 2, 3, 4, 5].includes(difficulty)) editSong(id, { difficulty }); },

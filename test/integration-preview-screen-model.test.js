@@ -4,6 +4,23 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { previewScreenModel } from '../src/integration/preview-screen-model.js';
 
+import { previewQueue, shufflePreview } from '../src/integration/preview-order.js';
+
+test('Shuffle changes Preview and Workout together without moving edits or mutating the catalog', () => {
+  const maps = Object.freeze(['a', 'b', 'c', 'd'].map(id => ({ id, removed: id === 'c' })));
+  const songEdits = new Map([[maps[1], { skipped: true }], [maps[3], { difficulty: 4 }]]);
+  const previewOrder = shufflePreview(maps, () => .999);
+  const shown = playlist(maps, { previewOrder, songEdits });
+  assert.equal(shown.shuffled, true);
+  assert.deepEqual(shown.songs.map(s => s.id), ['b', 'c', 'd', 'a']);
+  assert.equal(shown.songs[2].settings.difficulty, 4);
+  const queue = previewQueue(previewOrder, songEdits);
+  assert.equal(queue[0], maps[3]);
+  assert.deepEqual(queue.map(m => m.id), shown.songs.filter(s => !s.skipped).map(s => s.id));
+  assert.notDeepEqual(shufflePreview(previewOrder, () => 0), previewOrder);
+  assert.deepEqual(playlist(maps).songs.map(s => s.id), ['a', 'b', 'c', 'd']);
+});
+
 const provider = { id: 'beatsaver:63ea', provider: 'beatsaver', songName: 'Actual provider song',
   versionHash: 'd18d33e15faab989cc67b7a1ce0b03950295764f',
   previewUrl: 'https://cfcdn.beatsaver.com/d18d33e15faab989cc67b7a1ce0b03950295764f.mp3' };

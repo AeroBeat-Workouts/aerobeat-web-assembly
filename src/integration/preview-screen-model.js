@@ -9,7 +9,7 @@ const length = seconds => finite(seconds) ? `${Math.floor(seconds / 60)}:${Strin
 
 /** @param {object} view Complete actual Root preview snapshot, including raw playlist. */
 export function previewScreenModel(view) {
-  const playlist = view.playlist, maps = playlist?.maps ?? [];
+  const playlist = view.playlist, maps = view.previewOrder ?? playlist?.maps ?? [];
   const settings = { difficulty: view.difficulty, charts: 'aerobeat', chartsLocked: true };
   // This host currently prepares AeroBeat charts only. No original-provider
   // chart-selection capability or saved-playlist store is invented for the UI.
@@ -55,7 +55,7 @@ export function previewScreenModel(view) {
       artwork: view.imageFor(playlist.cover ?? maps[0]?.cover),
       description: copy(playlist.description).trim() || null,
       reportOptions: ISSUE_CHOICES,
-      saved: null, shuffled: false, unavailableSkippedCount: skippedCount, songs,
+      saved: null, shuffled: Boolean(view.previewOrder), unavailableSkippedCount: skippedCount, songs,
       creator: typeof playlist.owner === 'string' ? playlist.owner : null,
     },
     modes: [['flow', 'Flow'], ['boxing', 'Boxing'], ['mixed', 'Mix']].map(([id, label]) => ({
