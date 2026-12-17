@@ -1,6 +1,7 @@
 // @ts-check
 // Public bodies; Root retains authentication, policy, calibration and persistence.
-import {buildOnboarding,onboardingGeometry,onboardingButton,setOnboardingEnabled} from '@aerobeat/web-ui/menu-kit';
+import {daysInMonth} from './birthday.js';
+import {buildOnboarding,onboardingGeometry,onboardingButton,setOnboardingEnabled,createTextEntry} from '@aerobeat/web-ui/menu-kit';
 import {createSetupScreen,setupInputModel,createCalibrationScreen,createBirthdayScreen,createHandleScreen,
   createMusicRightsScreen,createAgeNoticeScreen} from '@aerobeat/web-ui/screens';
 
@@ -12,6 +13,8 @@ const MONTHS=['January','February','March','April','May','June','July','August',
 export function renderOnboardingV2(kit,route,initial,actions) {
   if(!ONBOARDING_V2_ROUTES.includes(route))throw new Error(`Unported onboarding route: ${route}`);
   const ctx={kit,menu:kit.menu};
+  const account=STEPS.some(step=>step.id===route);
+  const immersiveSignup=()=>account&&!view.editing&&kit.menu.xr?.active===true;
   let view=initial??{},body,chrome=[],controls=[],shape,removed=false,revealed=false,revealOptions;
   const busy=()=>Boolean(view.busy||view.saving);
   const invoke=(fn,...args)=>{if(!removed)return fn?.(...args);};
@@ -41,37 +44,53 @@ export function renderOnboardingV2(kit,route,initial,actions) {
       {headline:view.happyBirthday===true?'Happy Birthday!':'Is this date correct?',detail:[`${MONTHS[view.month-1]??''}${view.day==null?'':` ${view.day},`} ${view.year??''}`,view.error].filter(Boolean).join('\n')};
     if(kind==='birthday') {
       const frozen=busy()||Boolean(view.confirming),value=label=>({label,ready:label!=null,previousDisabled:frozen,nextDisabled:frozen});
-      return {mode:view.editing?'edit':'signup',month:value(MONTHS[view.month-1]??null),day:value(view.day==null?'Day':String(view.day)),
-        // 'Day' is Root's existing optional-day placeholder, not a fabricated date.
-        year:{...value(view.year==null?null:String(view.year)),decreaseTenDisabled:frozen,increaseTenDisabled:frozen},
-        disabled:frozen,saveDisabled:busy()||Boolean(view.invalidDate),showBack:false};
+      const year=new Date().getUTCFullYear();
+      const choice=(label,options,selectedIndex)=>view.editing||kit.menu.xr?.active?value(label):{...value(label),options,selectedIndex};
+      return {mode:view.editing?'edit':'signup',month:choice(MONTHS[view.month-1]??null,MONTHS,view.month-1),
+        day:choice(view.day==null?'Day':String(view.day),['Day',...Array.from({length:daysInMonth(view.year,view.month)},(_,i)=>String(i+1))],view.day??0),
+        year:{...choice(view.year==null?null:String(view.year),Array.from({length:101},(_,i)=>String(year-i)),year-view.year),decreaseTenDisabled:frozen,increaseTenDisabled:frozen},
+        error:view.error||null,disabled:frozen,saveDisabled:busy()||Boolean(view.invalidDate),showBack:false};
     }
-    if(kind==='handle')return {name:'',suffix:'',subtitle:'Pick a suggestion, or ask for more',placeholder:'',typing:false,disabled:busy(),
-      capabilities:{textEntry:false,keyboard:false,speech:false},status:view.error?{label:view.error,tone:'error'}:null,
+    if(kind==='handle')return {name:view.draft??'',suffix:'',subtitle:'Pick a suggestion, or set your own',placeholder:'Enter a handle',typing:Boolean(view.typing),disabled:busy(),
+      capabilities:{textEntry:true,keyboard:true,speech:false},status:view.error?{label:view.error,tone:'error'}:null,
       suggestions:(view.names??[]).slice(0,3).map(name=>({id:name,label:name,disabled:busy()}))};
     return {...base,title:'Music rights',subtitle:'One last account step',statement:'I have the rights to upload the music I add',
       guidance:view.error||'Required. Confirm only if this is true for music you add.',checked:view.checked??null,available:true};
   }
+  let entry;
   const bodyActions={selectInput:id=>invoke(actions.selectInput,id),allowCamera:()=>invoke(actions.allowCamera),retryCamera:()=>invoke(actions.retry),
     enterVr:()=>invoke(actions.enterVr),retry:()=>invoke(actions.retry),
+    selectValue:(key,index)=>invoke(actions.selectValue,key,index),
+    requestEntry:value=>{
+      const xr=Boolean(kit.menu.xr?.active),centre=ctx.kit.layout.centre;
+      entry??=createTextEntry(kit,kit.menu);
+      invoke(actions.change,value,xr);
+      return entry.requestName({value,label:'Handle',maxLength:16,
+        bounds:xr?{...centre,y:centre.bottom-212,h:424}:undefined,
+        onChange:name=>invoke(actions.change,name,xr),onSubmit:name=>invoke(actions.change,name,false),
+        onCancel:()=>invoke(actions.change,value,false)});
+    },
     adjustMonth:d=>invoke(actions.action,d<0?'month-down':'month'),adjustDay:d=>invoke(actions.action,d<0?'day-down':'day-up'),
     adjustYear:d=>invoke(actions.action,d===-10?'year-down-10':d===10?'year-up-10':d<0?'year-down':'year-up'),
     editSave:()=>invoke(actions.action,'save'),chooseSuggestion:id=>invoke(actions.pick,id),setChecked:()=>invoke(actions.toggle)};
   function button(name,label,fn,allowed=enabled,side='right') {
     const geo=onboardingGeometry(kit.menu),three=Boolean(view.confirming||view.returning&&route==='setup-webcam'&&view.step==='framing'),
-      w=geo.narrow?(three?Math.min(160,(geo.w-64)/3):200):220;
-    const p=onboardingButton(kit,name,side==='left'?800-geo.w/2+24+w/2:side==='centre'?800:800+geo.w/2-24-w/2,geo.navY,w,64,label,
+      vr=immersiveSignup(),barWidth=vr?ctx.kit.layout.centre.w:geo.w,
+      w=vr?340:geo.narrow?(three?Math.min(160,(geo.w-64)/3):200):220,
+      dx=barWidth/2-24-w/2;
+    const p=onboardingButton(kit,name,side==='left'?800-dx:side==='centre'?800:800+dx,geo.navY,w,vr?150:64,label,
       ()=>{if(!removed&&chrome.includes(p)&&allowed())fn?.();},{primary:side==='right'});
     chrome.push(p);controls.push([p,allowed]);
   }
   function buildChrome(){
     chrome.forEach(p=>kit.remove(p));chrome=[];controls=[];
     if(route==='setup')return;
-    const account=['birthday','handle','rights'].includes(route),step=account&&view.accountCreation===true&&!view.editing?route:null;
+    const step=account&&!view.editing&&(view.accountCreation===true||immersiveSignup())?route:null;
     const shell=buildOnboarding(ctx,{step,steps:STEPS,nextLabel:null});
     kit.remove(shell.back);chrome.push(...shell.parts.filter(p=>p!==shell.back));
     if(view.under13Notice){button('age-guest-continue','Continue as guest',()=>invoke(actions.cancel));return;}
-    button(route==='birthday'?'age-cancel':'back',account?'Cancel':'Back',()=>invoke(account?actions.cancel:actions.back),account?enabled:()=>true,'left');
+    if(route==='handle')button('back','Back',()=>invoke(actions.back),()=>enabled()&&!view.typing,'left');
+    else if(route!=='birthday'||view.editing)button(route==='birthday'?'age-cancel':'back',account?'Cancel':'Back',()=>invoke(account?actions.cancel:actions.back),account?enabled:()=>true,'left');
     // Public contracts leave all step chrome to Root; redo uses the existing native request, not another body.
     if(view.returning&&route==='setup-webcam'&&view.step==='framing')
       button('calibration-redo','Recalibrate',()=>invoke(actions.recalibrate),()=>enabled()&&typeof actions.recalibrate==='function','centre');
@@ -80,14 +99,20 @@ export function renderOnboardingV2(kit,route,initial,actions) {
     else if(route==='setup-vr'&&view.xrActive)button('enter-vr','Continue',()=>invoke(actions.enterVr),()=>view.continueEnabled===true&&!busy());
     else if(route==='birthday'){
       if(view.confirming){button('age-change','Change',()=>invoke(actions.action,'edit'),enabled,'centre');button('age-yes',view.saving?'Saving…':'Yes',()=>invoke(actions.action,'confirm'),()=>!busy()&&!view.invalidDate);}
-      else if(!view.editing)button('age-save',view.saving?'Saving…':'Save',()=>invoke(actions.action,'save'),()=>!busy()&&!view.invalidDate);
-    }else if(route==='handle')button('handle-more',view.saving?'Saving…':'More',()=>invoke(actions.more));
+      else if(!view.editing)button('age-save',view.saving?'Saving…':'Confirm',()=>invoke(actions.action,'save'),()=>!busy()&&!view.invalidDate);
+    }else if(route==='handle')button('handle-confirm',view.saving?'Saving…':'Confirm',()=>invoke(actions.save),()=>enabled()&&!view.typing&&Boolean(view.draft));
     else if(route==='rights')button('rights-continue',view.saving?'Saving…':'Continue',()=>invoke(actions.save),()=>view.checked===true&&!busy());
     controls.forEach(([p,allowed])=>setOnboardingEnabled(kit,p,allowed()));
   }
   function signature(){const g=onboardingGeometry(kit.menu);return JSON.stringify([mode(),g.w,g.navY,view.returning,view.step,view.accountCreation,view.editing,view.confirming,view.under13Notice,view.saving]);}
   function install(){
     body?.remove();
+    // Use the tracker's native VR column for the body and nav without mutating the shared kit.
+    ctx.kit=kit;
+    if(immersiveSignup()){
+      const layout=kit.layout;
+      ctx.kit=Object.create(kit,{layout:{value:{...layout,centre:layout.homeCentre}}});
+    }
     const kind=mode(),factory=['setup','setup-mouse','camera','vr'].includes(kind)?createSetupScreen:['tracking','calibration'].includes(kind)?createCalibrationScreen:
       kind==='notice'?createAgeNoticeScreen:kind==='birthday'?createBirthdayScreen:kind==='handle'?createHandleScreen:createMusicRightsScreen;
     body=factory(ctx,{model:model(),actions:kind==='setup-mouse'?{}:bodyActions});buildChrome();shape=signature();
