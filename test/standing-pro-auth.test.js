@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { leaseProSlot, signInStandingPro, leaseSignupSlot, signInStandingSignup } from '../scripts/standing-pro-auth.mjs';
 
 test('signup requires an explicit numeric slot and exact Latest Game page', async () => {
-  for (const slot of [undefined, null, 0, 1.5, 3, 6, '1']) {
+  for (const slot of [undefined, null, 0, 1.5, 4, 6, '1', '3']) {
     assert.throws(() => leaseSignupSlot(slot), /numeric/);
     await assert.rejects(signInStandingSignup(null, slot), /numeric/);
   }
@@ -15,7 +15,7 @@ test('signup requires an explicit numeric slot and exact Latest Game page', asyn
 
 test('signup slots lock independently from each other and Pro', t => {
   const dir = temp(t);
-  const leases = [1, 2].map(slot => leaseSignupSlot(slot, dir));
+  const leases = [1, 2, 3].map(slot => leaseSignupSlot(slot, dir));
   for (const [i, lease] of leases.entries()) {
     const slot = i + 1;
     assert.equal(lease.prefix, `AEROBEAT_SIGNUP_TEST_${slot}`);

@@ -13,7 +13,7 @@ export function leaseProSlot(slot, owner, directory = '/home/derrick/.dsh/projec
 }
 
 function checkSignupSlot(slot) {
-  if (slot !== 1 && slot !== 2) throw new Error('Expected numeric signup slot 1–2');
+  if (!Number.isInteger(slot) || slot < 1 || slot > 3) throw new Error('Expected numeric signup slot 1–3');
 }
 
 export function leaseSignupSlot(slot, directory = '/home/derrick/.dsh/projects/aerobeat') {
