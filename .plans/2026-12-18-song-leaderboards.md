@@ -20,6 +20,10 @@ Task 2b, xyquq.2: bb75 decided that private and unlisted uploads show only the a
 
 The existing My Music source check drops uploaded songs. Use the same eligibility rule for Preview and Play, and enforce visibility on the server. Coordinate storage and access lookup with e5a4 and map fields with c5fe. Verify two copies of the same audio, unrelated users, visibility changes, score submission and readback. Check the SDK and Game audience controls. Update the README. Keep this change separate from the catalog pins below.
 
+### Dec 18, 4:20 PM ET — upload integration checks
+
+Tracker keys upload-access and upload-preview remain pending. Service 2db469f passed 14 tests using an injected access lookup. It denies file hash requests and keeps private finishes out of Friends and Global even after publication. e5a4 needs to connect the music store. Combined source check with c5fe adapter cdbb3abb preserved separate upload IDs, Personal-only requests, public audiences and missing-ID handling. Two copies of one file showed the same title despite separate scores. Sent the example to c5fe. No installed credit. Catalog health and release remain separate.
+
 ### Dec 18, 4:11 PM ET — upload client ready for integration
 
 Game c88d17dc routes Preview, Play and completion through the same upload ID. Missing IDs do not score. Missing visibility means Personal only. The focused Game checks passed 29/29 plus 3/3 playback regressions. SDK worker ace5cb16-7d4c-4e65-b1fd-5a861bae65b1 finished the Personal-only controls. I reviewed and pushed SDK 10263bc. The validator passed the Preview transitions and stopped at the known unrelated HUD extra video target. No installed credit. c5fe is adding the ID and visibility to maps. Next: confirm the server resolver with e5a4 and verify access, including visibility changes. The catalog release still uses the earlier pins.
