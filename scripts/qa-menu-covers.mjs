@@ -100,7 +100,9 @@ function observe() {
       const urls = [model?.cover, model?.maps?.[0]?.cover, model?.coverVariants?.png,
         model?.maps?.[0]?.coverVariants?.png, card?.artwork?.src, card?.heroArtwork?.src];
       const paintedArt = urls.some(url => url && canvas?.images?.has(new URL(url, location.href).href));
-      const png = (model?.coverVariants ?? model?.maps?.[0]?.coverVariants)?.png;
+      // Roulette cards expose their current artwork directly, not the Daily model.
+      const png = (model?.coverVariants ?? model?.maps?.[0]?.coverVariants)?.png ??
+        (key?.startsWith('v2-card-') && /\.png(?:[?#]|$)/i.test(card?.artwork?.src) ? card.artwork.src : null);
       const pngUploaded = !!(png && canvas?.base?.canvas && canvas.images?.has(new URL(png, location.href).href));
       // Grid readers expose hover text, not URLs. Standalone rows also paint a
       // provider logo, so require the selected BeatSaver version's actual cover.
