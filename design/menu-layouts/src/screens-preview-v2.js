@@ -204,7 +204,7 @@ function previewModel(p) {
   const board = sampleBoard(song, p);
   const cell = (label, r) => signedIn() && r ? { label, value: fmt(r.score), detail: r.when } : null;
   const progress = {
-    kind: 'scores', boardTitle: song?.title ?? 'Playlist', boardCanCycle: canCycle(p),
+    kind: 'scores', boardTitle: song?.title ?? 'Playlist', boardCanCycle: canCycle(p), playlistBoard: !song,
     last: cell('LAST', board.last), best: cell('BEST', board.best), global: board.global,
     friends: signedIn() ? board.friends : undefined,
     audienceCopy: signedIn() && board.friends ? {} : {
