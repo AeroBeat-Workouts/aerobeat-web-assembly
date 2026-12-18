@@ -65,6 +65,7 @@ function host(rows = new Map()) {
     state: { mode: 'menu' }, starting: false, Date, JSON, Error, message: e => e.message,
     round5Host: { active: true, update() {} }, stopMenuCamera() {}, refreshRound5() {}, gameplayMode: () => 'flow',
     showRound5(route) { routes.push(route); vertical.route = route; }, say: text => notices.push(text),
+    note: { textContent: '' },
     // Unrelated auth boundaries remain doubles; applyAthlete itself is real.
     clearPreviewPreparation() {}, paidWorkoutAccess: () => true, syncDifficulty() {}, syncKitTheme() {},
     applyCaptureAccount: async () => {}, fetchPremiumPlaylists: async () => [], inbox: { load: async () => [] },
@@ -380,16 +381,18 @@ test('late save cannot complete a cancelled setup generation', async () => {
   h.game.measured = webcam; h.poll(); await h.run('cancelCalibrationSetup()'); await finish(); await flush();
   assert.equal(h.ui.complete, false); assert.equal(h.ui.savedCommit, null); assert.equal(h.routes.includes('home'), false);
 });
-test('actual onboarding account ceremony remains explicit post-Home intent, not calibration', () => {
+test('authenticated signup retains the tracker after reload, never for Guest, edits or calibration', () => {
   const h = host();
-  for (const explicitSignIn of [false, true]) for (const complete of [false, true]) {
-    Object.assign(h.ui, { explicitSignIn, complete });
+  for (const signedIn of [false, true]) for (const complete of [false, true]) {
+    h.auth.signedIn = signedIn;
+    h.ui.complete = complete;
     for (const route of ['setup', 'setup-webcam', 'setup-vr'])
       assert.equal(h.run(`onboardingView('${route}', {firstRun:true,accountCreation:true}).accountCreation`), false);
+    for (const route of ['handle', 'birthday', 'rights']) {
+      assert.equal(h.run(`onboardingView('${route}').accountCreation`), signedIn, route);
+      assert.equal(h.run(`onboardingView('${route}', {editing:true,accountCreation:true}).accountCreation`), false);
+    }
   }
-  h.ui.explicitSignIn = true; h.ui.complete = true;
-  assert.equal(h.run('onboardingView("birthday").accountCreation'), true);
-  assert.equal(h.run('onboardingView("birthday", {editing:true,accountCreation:true}).accountCreation'), false);
 });
 for (const action of ['dispose', 'destroy']) test(`actual current Host ${action} disables webcam calibration capture`, () => {
   const h = host(); let destroy, disposed = 0;
