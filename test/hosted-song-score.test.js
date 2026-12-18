@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { hostedSongScore } from '../src/integration/hosted-song-score.js';
 import { songPlayEvent } from '../src/athlete-adaptive.js';
+import { activeWorkoutHand } from '../src/workout-modifiers.js';
 
 const packages = [
   { packageId: 'easy', scoreMetadata: {
@@ -36,15 +37,18 @@ const source = readFileSync(new URL('../src/index.js', import.meta.url), 'utf8')
 const methods = source.slice(source.indexOf('  finishAdaptiveSong(reason) {'), source.indexOf('  /** Host playlist option for the next Play'));
 const end = source.slice(source.indexOf('  endHostedPlay(reason ='), source.indexOf('  /** The PlayCanvas module'));
 const Native = vm.runInNewContext(`class Native { ${methods} ${end} }; Native`, {
-  hostedSongScore, crypto, songPlayEvent, console, CustomEvent,
+  hostedSongScore, activeWorkoutHand, crypto, songPlayEvent, console, CustomEvent,
   libraryPackageTarget: () => ({ difficultyId: 'Easy' }), difficultyLevels: { Easy: 2 }, songActivity: () => ({}),
   recordAdaptiveSong: () => ({ counted: true, ratingKey: 'flow-vr', songSeconds: 90, accuracy: 90, avgStars: 3, rating: { before: 1, after: 2 } }),
 });
-function finish({ metadata = packages, signedIn = true, eligible = true, adaptive = true } = {}) {
+function finish({ metadata = packages, signedIn = true, eligible = true, adaptive = true, selectedVariant, kneePlans } = {}) {
   const posts = [], game = new Native();
   game.setSongLeaderboard(eligible ? { id: '570', context: 'workout' } : null);
   Object.assign(game, {
-    graph: { gameplay: { getSnapshot: () => gameplay }, content: { getSnapshot: () => ({ resolvedEvents: [], lineage: { sourceId: '570' } }) } },
+    graph: { gameplay: { getSnapshot: () => ({ ...gameplay, selectedVariant }) }, content: {
+      getSnapshot: () => ({ resolvedEvents: [], lineage: { sourceId: '570' } }), getMusicalVariants: () => ({ kneePlans }),
+    } },
+    activeSessionSetup: { kneeStrikesEnabled: Boolean(kneePlans) },
     activeMemorySongFamily: { bundle: { packages: metadata } }, sessionInputKind: 'xr', hostedVr: {},
     adaptiveRun: adaptive ? { plan: {}, finish: () => ({ counted: true }) } : null, songLeaderboard: game.nextSongLeaderboard,
     athleteApi: signedIn ? { postPlay: async event => posts.push(event) } : null,
@@ -53,6 +57,34 @@ function finish({ metadata = packages, signedIn = true, eligible = true, adaptiv
   game.finishAdaptiveSong('completed'); // hosted retirement
   return { posts, game };
 }
+
+test('base Boxing uses its input schedule while selected Boxing and Mix keep the selected totals', () => {
+  const selectedVariant = { mode: 'boxing' };
+  const metadata = [{ package: { packageId: 'easy' }, scoreMetadata: {
+    ...packages[0].scoreMetadata, boxing: { xr: { forward: 3, selected: 4 } },
+  } }];
+  assert.equal(finish({ metadata, selectedVariant }).game.songAward.score, 75);
+  assert.equal(finish({ metadata, selectedVariant: { mode: 'flow' } }).game.songAward.score, 150);
+  assert.equal(finish({ selectedVariant }).game.songAward.score, 150);
+  assert.equal(hostedSongScore(gameplay, metadata, 'camera', {}, selectedVariant).songRankable, false);
+});
+
+test('host replaces both-hand knees with the chosen singleton and requires its plan', () => {
+  const selectedVariant = { mode: 'flow', modifierIds: ['one_handed_right'] };
+  const metadata = [{ packageId: 'easy', scoreMetadata: { xr: { forward: 3, selected: 5, kneeMs: [5, 10] } } }];
+  const kneePlans = [{ hands: ['left'], cues: [] }, { hands: ['right'], cues: [{ phases: { contactMs: 7 } }] }];
+  assert.equal(finish({ metadata, selectedVariant, kneePlans }).posts[0].score.points, 75);
+  assert.equal(finish({ metadata, selectedVariant, kneePlans: [] }).game.songAward.songRankable, false);
+  assert.equal(finish({ metadata, kneePlans }).game.songAward.score, 60);
+});
+
+test('Auto replaces knees once across a seam without removing simultaneous non-knee targets', () => {
+  const swapped = { ...gameplay, chartSwaps: [{ switchAtMs: 10, toPackageId: 'hard' }] };
+  const metadata = packages.map(({ packageId, scoreMetadata: { xr } }) => ({ package: { packageId }, scoreMetadata: {
+    xr: { ...xr, selected: 4, selectedMs: [...xr.selectedMs, 5, 10], kneeMs: [5, 10] },
+  } }));
+  assert.deepEqual(hostedSongScore(swapped, metadata, 'xr', {}, { singletonKneeMs: [10] }), { score: 100, songRankable: true });
+});
 
 test('one authenticated completed song, one pending post, unique per play, no mixed API mode', async () => {
   const { posts, game } = finish();
