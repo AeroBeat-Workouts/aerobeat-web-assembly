@@ -33,7 +33,7 @@
 
 export const HOLD_MS = 520;
 export const ONE_HAND_HOLD_MS = 780;
-export const WEBCAM_CONTROL_MODES = Object.freeze(['two-hand-hold', 'point-swipe', 'one-hand-hold', 'wrist-confirm-left', 'wrist-confirm-right']);
+export const WEBCAM_CONTROL_MODES = Object.freeze(['mouse-only', 'two-hand-hold', 'point-swipe', 'one-hand-hold', 'wrist-confirm-left', 'wrist-confirm-right']);
 // Swipe thresholds use CSS canvas height (600 px fallback). Acquire a target first;
 // only a continuous rapid downward stroke on that same target can confirm it.
 export const SWIPE_POINT_MS = 120;
@@ -416,6 +416,7 @@ export function createHands(pc, app, cameraEntity, { project } = {}) {
      * @param {number} [timestampMs] genuine measurement time; omitted/invalid uses performance.now()
      */
     setWrists(wrists, timestampMs) {
+      if (state.webcamControlMode === 'mouse-only') wrists = null;
       const copy = (w) => (w && Number.isFinite(w.x) && Number.isFinite(w.y) ? { x: w.x, y: w.y } : null);
       const next = wrists ? [copy(wrists[0]), copy(wrists[1])] : null;
       if (Boolean(next) !== Boolean(state.tracked)
@@ -430,7 +431,7 @@ export function createHands(pc, app, cameraEntity, { project } = {}) {
     /**
      * Webcam only; invalid/missing values restore the default. Returns the effective mode.
      * Changing modes resets active webcam selection only; mouse/ray holds and latches are unchanged.
-     * @param {'two-hand-hold'|'point-swipe'|'one-hand-hold'|'wrist-confirm-left'|'wrist-confirm-right'} [mode]
+     * @param {'mouse-only'|'two-hand-hold'|'point-swipe'|'one-hand-hold'|'wrist-confirm-left'|'wrist-confirm-right'} [mode]
      */
     setWebcamControlMode(mode) {
       const next = WEBCAM_CONTROL_MODES.includes(mode) ? mode : 'two-hand-hold';
@@ -439,6 +440,7 @@ export function createHands(pc, app, cameraEntity, { project } = {}) {
         else { state.activeHand = null; state.gesture = null; }
       }
       state.webcamControlMode = next;
+      if (next === 'mouse-only') api.setWrists(null);
       return next;
     },
     /** Effective webcam preference; observe activeHand/gesture through the existing onState callback. */

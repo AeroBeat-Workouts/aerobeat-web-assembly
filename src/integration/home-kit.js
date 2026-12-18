@@ -84,10 +84,7 @@ export function attachSharedMenuFraming(menu, host, isMenuVisible, refresh) {
     confirm ??= createWristConfirm(confirmKit);
     const region = confirm.update({
       primary, filled: true,
-      center: project(width * (primary === 'right' ? .30 : .70), height * .75),
-      bounds: {
-        left: Math.max(0, a.x), top: Math.max(0, a.y), right: Math.min(layout.width, b.x), bottom: Math.min(layout.height, b.y),
-      },
+      bounds: { left: a.x, top: a.y, right: b.x, bottom: b.y },
     });
     return region && p.x >= region.left && p.x <= region.right && p.y >= region.top && p.y <= region.bottom;
   });

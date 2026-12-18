@@ -362,7 +362,8 @@ function bindRound5(m) {
     // Clearing tracked wrists alone restores simulated mouse wrists. Hide the
     // artwork explicitly during Play, without disabling the mouse Pause target.
     m.setSelectorsVisible?.(m.xr.active || visible);
-    return visible && !m.xr.active && vertical.input !== "mouse" && calibrationProfile.inputMode() === "webcam";
+    return visible && !m.xr.active && cameraMenuControls.value !== "mouse-only" &&
+      vertical.input !== "mouse" && calibrationProfile.inputMode() === "webcam";
   });
   const disposeHost = host.dispose.bind(host);
   host.dispose = () => {

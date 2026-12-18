@@ -265,12 +265,13 @@ test('route host retains one shared kit and rolls back failed body replacement',
   assert.equal(host.screen,preview);assert.equal(host.kit,shared);assert.deepEqual([...shared.items],[kept]);host.dispose();
   assert.deepEqual(events,['create:legacy','create:shared','dispose:legacy','dispose:shared']);assert.equal(updates.size,0);
 });
-test('Confirm projects both shoulder positions before clipping camera bounds', () => {
+test('Confirm uses the full projected canvas for either wrist and Pause', () => {
   let wrist, options;
   const createConfirm = () => ({
     update(value) {
       options = value;
-      const { x, y } = value.center;
+      const { left, right, bottom } = value.bounds;
+      const x = value.primary === 'right' ? right - 100 : left + 100, y = bottom - 100;
       return { left: x - 5, right: x + 5, top: y - 5, bottom: y + 5 };
     },
     remove() {},
@@ -286,15 +287,16 @@ test('Confirm projects both shoulder positions before clipping camera bounds', (
   };
   const host = { active: true, route: 'home', kit: { layout: { width: 800, height: 600 } } };
   const off = attach(menu, host, () => true, () => {});
-  for (const [primary, x] of [['right', 300], ['left', 700]]) {
+  for (const [primary, x] of [['right', 900], ['left', 100]]) {
     assert.equal(wrist(primary, { x, y: 300 }), true);
-    assert.deepEqual(options.center, { x: x - 100, y: 350, depth: 1 });
-    assert.deepEqual(options.bounds, { left: 0, top: 50, right: 800, bottom: 450 });
+    assert.equal(options.primary, primary);
+    assert.equal(options.center, undefined);
+    assert.deepEqual(options.bounds, { left: -100, top: 50, right: 900, bottom: 450 });
     assert.equal(wrist(primary, { x: 500, y: 300 }), false);
   }
   host.route = 'paused';
-  assert.equal(wrist('right', { x: 300, y: 300 }), true);
-  assert.deepEqual(options.center, { x: 100, y: 450, depth: 1 });
+  assert.equal(wrist('right', { x: 933, y: 333 }), true);
+  assert.deepEqual(options.bounds, { left: -350, top: 0, right: 1150, bottom: 600 });
   off();
 });
 test('Library and nested Settings routes reframe and rebuild when resized to portrait', t => {
