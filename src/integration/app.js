@@ -740,7 +740,7 @@ function syncBetween(gameplay) {
   const counting = session?.state === "countdown";
   if (!counting && !["calibrating", "paused_tracking"].includes(session?.state)) return false;
   const value = counting && typeof countdown?.value === "number" && Number.isFinite(countdown.value) && countdown.value >= 0 ? countdown.value : undefined;
-  if (countdown?.reason === "manual_resume" && [3, 2, 1].includes(value)) {
+  if (["initial_start", "manual_resume"].includes(countdown?.reason) && [3, 2, 1].includes(value)) {
     // The coordinator publishes a timestamp each frame and advances one second per digit.
     // Interpolate only within that digit; a stalled native clock freezes the fill too.
     const label = String(value), prior = flatUi.view?.resumeCountdown;

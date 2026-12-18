@@ -1272,15 +1272,17 @@ function gameplayScreen(f, phase) {
 }
 function gameplayActions(f, phase) { return gameplayScreen(f, phase).actions; }
 
-for (const xr of [false, true]) test(`${xr ? 'XR' : 'flat'} manual Resume fills from native 3–2–1 snapshots, never Up Next`, async () => {
+for (const xr of [false, true]) for (const reason of ['initial_start', 'manual_resume']) test(`${xr ? 'XR' : 'flat'} ${reason} fills from native 3–2–1 snapshots, never Up Next`, async () => {
   const f = fixture(), { context: c } = f;
-  const frame = (value, timestampMs) => ({ session: { state: 'countdown' }, countdown: { reason: 'manual_resume', value, timestampMs } });
-  c.game.resume = async () => ({ services: { gameplay: frame(3, 100) } });
+  const frame = (value, timestampMs) => ({ session: { state: 'countdown' }, countdown: { reason, value, timestampMs } });
   runFixture(f, xr);
-  c.probe.syncFlatGameplay({ session: { state: 'paused_manual' } });
-  gameplayActions(f, 'paused').resume();
-  assert.equal(c.flatUi.view.resumeCountdown.label, null);
-  await flush();
+  if (reason === 'manual_resume') {
+    c.game.resume = async () => ({ services: { gameplay: frame(3, 100) } });
+    c.probe.syncFlatGameplay({ session: { state: 'paused_manual' } });
+    gameplayActions(f, 'paused').resume();
+    assert.equal(c.flatUi.view.resumeCountdown.label, null);
+    await flush();
+  }
   for (const [digit, at, progress] of [[3, 100, 0], [3, 600, 1/6], [2, 1100, 1/3], [2, 1600, .5], [1, 2100, 2/3], [1, 3000, 2.9/3]]) {
     c.probe.syncFlatGameplay(frame(digit, at)); f.menu.tick();
     assert.equal(c.round5Host.route, 'paused'); assert.equal(c.game.hostedXrHudVisible, false);
