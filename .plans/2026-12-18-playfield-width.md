@@ -2,7 +2,9 @@
 
 Derrick approved the repair on December 18. Assembly Bead aerobeat-web-assembly-zbbtp. Lead and acceptance tracker: session-e8f34bda-89ce-4de0-b650-c54ed198ea65. Goal cap: Maximum safe integer. Worker 997e14de-0fd7-44f1-a9ca-5ae8d2ee14c2 owns Guest runner discovery. Both topic worktrees use fix/zbbtp-width under /media/derrick/gambit-sdxc/aerobeat-zbbtp.
 
-1. Source reproduction on Latest (Assembly 25c0a28f, renderer 48928d57) complete. Next compare the real Guest path, lane transforms and calibrated obstacle edges.
+Current: #1926 remains open for installed checks. The Coordinator confirmed that only Latest Game renders the track. Check width there and Guest entry to the gameplay display in the Demo. The provider limit cleared; requested Coordinator recovery of automatic continuation after native resume was refused. Continue installed checks under the assigned Spark-D browser lock.
+
+1. Source reproduction on Latest (Assembly 25c0a28f, renderer 48928d57) complete.
 
 ### Diagnosis, before edits
 
@@ -15,6 +17,8 @@ First fix: enforce both minima and test actual edges rather than only width equa
 Worker 2972e80f-c0a6-4aab-879e-9799e5afbb0b supplied the Assembly matrix. Run npm run test:playfield-width with the updated renderer, also part of test:unit. The old renderer fails on a Boxing bomb at −1.89 versus −1.8. Candidate supplier snapshots pass 120 combinations, 60 required webcam turn rejections, 1,260 frames and 17,760 visible objects. These are source fixtures, not streamed songs: five difficulty samples from the Expert fixture, Flow/Boxing/Mixed, turns off/90/360, knees on/off, webcam and VR, default and wide calibration, before and at cuts. Authored transitions: 58 passed, one skipped.
 
 3. Passed on combined B (Game 2609a820 plus 1a589146, renderer f40eea65, UI 4a9e8d42). Reviewer fab4c923 flagged a loading overlay. Recaptured settled Guest webcam playback on Spark-D. Reviewer 22192a99 verified the new pair and Chip emulated Quest 2 captures. All 50 objects in 15 samples fit. Glass stayed 2.52 m wide through the sampled Mixed turn and Boxing cut. Against tNgLTvkj, desktop changed 4.161% and the frame matched at 9.088 seconds changed 0.214% (5% limit). Other dynamic frames differ in song time and are not matched goldens. Cookie: ~/aerobeat-review/playfield-width/CGy7uFwK/evidence. Wide calibration and 200% sizing are fixture checks, not headset runs.
-4. Active: handed off to 467. Compare settled Guest webcam on the subsequent top-video pair c1737c37 and 82c427f1, then verify Latest Game and latest-ui on the deployed candidate before closing.
+4. Captured the top-aligned pair DrP28Lka and IX6vrs2Y (renderer c1737c37 and 82c427f1). Settled Guest webcam changed 3.784%; all three objects fit with 0.21 units to spare. Both local Mixed runs contained all 28 objects across 11 samples. Before and after Boxing, the stills changed 1.814% and 2.114%. Five other pairs exceed 5%; song times differ, so review them separately rather than claiming matched goldens.
+5. Installed checks underway. Latest Game eab954d2 / BWHDxULs: Guest webcam reached gameplay and all three objects fit within 4.2 units (minimum margin 0.21). Next: emulated Quest Daily, Demo Cx-GFeMn Guest journey and fresh independent review. The earlier Demo attempt exited 1 without a diagnostic.
+6. Pending: record review and evidence, push results and close the Bead. Release owner 467 handles integration.
 
 Tracker keys: variants, desktop, iwer, latest-game, latest-ui. References: Assembly verification standard (Nov 30), release process and theme kit (Dec 1), quarter-note playfield (Oct 19), generated-chart-service-api December 12 decisions. No release, chart regeneration or new controls.
