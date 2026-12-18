@@ -4615,10 +4615,11 @@ export class AeroGame extends HTMLElement {
         const variant = gameplay.selectedVariant ?? this.graph.content.getSnapshot().selectedVariant;
         const hand = activeWorkoutHand(variant?.modifierIds ?? []);
         const singleton = hand && (this.activeSessionSetup ?? this.desiredGameSetup)?.kneeStrikesEnabled;
-        const annotations = singleton ? this.graph.content.getMusicalVariants?.() ?? family?.bundle?.musicalVariants : null;
-        const plan = annotations?.kneePlans?.find(entry => entry.hands.length === 1 && entry.hands[0] === hand);
+        const mixed = this.authoredTransitionSelection?.mode === 'mixed';
+        const annotations = singleton || mixed ? this.graph.content.getMusicalVariants?.() ?? family?.bundle?.musicalVariants : null;
+        const plan = singleton && annotations?.kneePlans?.find(entry => entry.hands.length === 1 && entry.hands[0] === hand);
         this.songAward = hostedSongScore(gameplay, packages, this.sessionInputKind, this.workoutModifiers, {
-          mode: variant?.mode, singletonKneeMs: singleton ? plan?.cues.map(cue => cue.phases.contactMs) ?? null : undefined,
+          mode: mixed ? 'mixed' : variant?.mode, annotations, singletonKneeMs: singleton ? plan?.cues.map(cue => cue.phases.contactMs) ?? null : undefined,
         });
         // Authored fixed charts can play without an adaptive rating run.
         if (!this.adaptiveRun && this.songAward.songRankable && this.songLeaderboard && this.athleteApi) {

@@ -38,6 +38,12 @@ The local service initially rejected 13 requests because the dev entry point omi
 
 Worker 4f262d48 found the historical screenshots incomparable: different states and rendering contexts, missing same-load layout measurements. All three comparisons invalid. Re-captured Game c863deef on Pico with native dimensions at screenshot time (xyquq-game4); Guest cycling and Search 570 passed. Compare to the corresponding shared menu-kit Demo on Pico next. Keep the original baseline unchanged.
 
+### Dec 18, 2:01 PM ET
+
+The shared Demo and Game matched all 220 native position and size values. Secondary captures (xyquq-ink-demo and xyquq-ink-game) confirmed centered bold Aqua Sans in #f6f9fc. Search used 32px on both. Game wrapped the longer daily title over two lines at 18px desktop and 22px phone. Both journeys entered via Search, but Game highlighted Home while Demo highlighted Search. Historical comparisons remain invalid. Independent QA 52da1cf8-ca41-4e83-9b03-f8f30a833f76 verified running: inspect current captures, completion indicators, privacy and Search behavior before integration.
+
+Backend reports 25 unchanged Clarity wrappers apart from metadata and 2,280 levels checked through cached retrieval. Catalog work continues. Next: verify actual award and submission from hosted gameplay and resolve review findings before sending ranges to 467.
+
 ## UI Fidelity
 
 ```yaml

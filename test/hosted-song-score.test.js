@@ -30,7 +30,15 @@ test('only applied partition modifiers affect the active input and Mix sum', () 
   const choices = { speed: 1.25, ghostNotes: true, noBombs: true, noObstacles: true };
   assert.equal(hostedSongScore(gameplay, packages, 'camera', choices).score, 119);
   const active = { ...gameplay, scorePartitions: gameplay.scorePartitions.map(part => ({ ...part, modifierIds: ['no_obstacles', 'no_bombs'] })) };
-  assert.equal(hostedSongScore(active, packages, 'xr', choices).score, 156);
+  const song = { timing: { anchorMs: 0, tempoSegments: [{ startBeat: 0, bpm: 120 }], stopSegments: [], timeSignatureSegments: [{ startBeat: 0, numerator: 4, denominator: 4 }] } };
+  const withHazards = beats => [{ ...packages[0], package: { song, charts: [{ mode: 'flow', beats }] } }, packages[1]];
+  assert.equal(hostedSongScore(active, withHazards([{ type: 'note', start: 0 }]), 'xr', choices).score, 179);
+  const charts = withHazards([{ type: 'bomb', start: 1 }, { type: 'obstacle', start: 2 }]);
+  assert.equal(hostedSongScore(active, charts, 'xr', choices).score, 156);
+  const annotations = { durationMs: 30000, plans: [{ variant: 'mixed', initialState: { mode: 'flow' }, transitions: [{ cutTimeMs: 1000, state: { mode: 'boxing' } }] }] };
+  assert.equal(hostedSongScore(active, charts, 'xr', choices, { mode: 'mixed', annotations }).score, 164);
+  const swapped = { ...active, chartSwaps: [{ switchAtMs: 10, toPackageId: 'hard' }] };
+  assert.equal(hostedSongScore(swapped, charts, 'xr', choices).score, 159);
 });
 
 const source = readFileSync(new URL('../src/index.js', import.meta.url), 'utf8');
