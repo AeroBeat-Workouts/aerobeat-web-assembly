@@ -27,7 +27,7 @@ import { renderHomeV2, renderWeeklyGoal } from '../src/integration/home-v2.js';
 import { guestWeek } from '../src/integration/guest-week.js';
 import { accountSummarySpec, renderPlaylistPreview, renderOptions, renderSetup, renderSetupWebcam } from '../src/integration/round5-primary.js';
 import { ISSUE_CHOICES, playlistIssueContext, issueFormUrl } from '../src/integration/round5-issue.js';
-import { renderAudioV2, renderAvatarV2, renderSettingsV2, renderAccountV2, renderOptionsV2, renderMoreV2, renderInfoAboutV2 } from '../src/integration/settings-v2.js';
+import { renderAudioV2, renderAvatarV2, renderIconV2, renderSettingsV2, renderAccountV2, renderOptionsV2, renderMoreV2, renderInfoAboutV2 } from '../src/integration/settings-v2.js';
 import { renderPreviewV2 } from '../src/integration/preview-v2.js';
 import { previewScreenModel } from '../src/integration/preview-screen-model.js';
 import { videoPreference } from '../src/integration/video-preference.js';
@@ -1718,7 +1718,7 @@ test('activated Friends/Privacy/Themes retain the same shared factory/framing', 
   assert.equal(legacy.length, 1); assert.equal(legacy[0].disposals, 1); assert.equal(shared.length, 1);
   host.show('themes', build); assert.equal(host.kit, shared[0]); assert.equal(shared[0].disposals, 0); assert.equal(legacy.length, 1);
   const framing = readFileSync(new URL('../src/integration/home-kit.js', import.meta.url), 'utf8');
-  assert.match(framing, /framedScreens: new Set\(\['home', 'weekly-goal', 'preview', 'results', 'search', 'library', 'create', 'archive', 'for-you', 'settings', 'audio', 'avatar', 'settings-more', 'privacy-policy', 'info', 'friends', 'account', 'options', 'privacy', 'themes', 'camera-menu-controls', \.\.\.ONBOARDING_V2_ROUTES\]\)/);
+  assert.match(framing, /framedScreens: new Set\(\['home', 'weekly-goal', 'preview', 'results', 'search', 'library', 'create', 'archive', 'for-you', 'settings', 'audio', 'avatar', 'icon', 'settings-more', 'privacy-policy', 'info', 'friends', 'account', 'options', 'privacy', 'themes', 'camera-menu-controls', \.\.\.ONBOARDING_V2_ROUTES\]\)/);
   const routes = source.match(/sharedRoutes: \[([^\]]+)\]/)?.[1];
   assert.ok(routes);
   for (const route of ['home', 'preview', 'search', 'settings', 'friends', 'account', 'options', 'privacy', 'themes', 'playing', 'paused', 'between']) assert.ok(routes.includes(`"${route}"`), `shared route ${route}`);
@@ -1933,6 +1933,33 @@ test('Themes: only four registered worlds for every tier, including admin and XR
   assert.equal(storage.get('aerobeat.athleteThemeId'), 'new-years');
   assert.equal(calls.filter(call => call[0] === 'world').length, 3);
   menu.xr.active = false; setTheme('frutiger-aqua');
+});
+
+test('Settings → Icon retains Guest choice, gates Premium and rejects retired controls', () => {
+  const f = fixture(), c = f.context;
+  c.renderIconV2 = renderIconV2;
+  c.auth.athlete = null;
+  const click = id => { const part = f.part(id); assert.ok(part, id); part.onSelect(part, {}); };
+  c.probe.showRound5('settings');
+  click('settings-icon');
+  assert.equal(c.round5Host.route, 'icon');
+  assert.ok(f.part('icon-premium-0').disabled);
+  click('icon-free-1');
+  assert.equal(c.vertical.icon.id, 'tide-daybreak');
+  const retired = f.part('icon-free-2');
+  click('v2-nav-settings');
+  click('settings-icon');
+  retired.onSelect(retired, {});
+  assert.equal(c.vertical.icon.id, 'tide-daybreak');
+  click('v2-nav-settings');
+  c.auth.athlete = { athleteId: 'paid-user' };
+  c.state.athleteTier = 'paid';
+  click('settings-icon');
+  click('icon-premium-0');
+  assert.equal(c.vertical.icon.id, 'tide-aurora');
+  c.state.athleteTier = 'free';
+  click('icon-premium-1');
+  assert.equal(c.vertical.icon.id, 'tide-aurora');
 });
 
 test('Settings → Avatar retains selections on reopen and isolates retired controls and owners', () => {
