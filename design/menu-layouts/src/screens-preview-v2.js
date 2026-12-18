@@ -8,7 +8,7 @@ import { createPreviewScreen } from '@aerobeat/web-ui/screens';
 import { providerLogo, providerLogosReady } from './provider-logos.js';
 import { state, cover, isPaid, signedIn } from './data.js';
 import { gameplay } from './gameplay.js';
-import { homeV2State, libraryPlaylist } from './screens-home-v2.js';
+import { homeV2State, libraryPlaylist, openAccount } from './screens-home-v2.js';
 import { SEARCH_CATALOG, searchV2State } from './screens-search-v2.js';
 import { playlistById, previewImg } from './screens.js';
 import { nextPlaylists } from './playlist-samples.js';
@@ -353,7 +353,8 @@ function build(ctx) {
     setUseTheme: enabled => { if (isPaid()) { state.prefs.useTheme = enabled; publish(); } },
     signIn: signedIn() ? undefined : signIn,
     setSaved: (id, saved) => {
-      if (!signedIn()) return signIn();
+      if (id !== p.id || nav.current !== 'home-v2-preview' || nav.params !== params) return;
+      if (!signedIn()) return openAccount(nav);
       if (saved) searchV2State.saved.add(id); else searchV2State.saved.delete(id);
       publish();
     },
