@@ -1,5 +1,11 @@
 # Latest shared-screen release candidate
 
+**Dec 17, 7:31 PM ET — R4 served; playtest freeze continues.** Both manifests confirmed at 7:30 PM ET: Game `f1290cc2`, Demo `b7621de4`, shared UI `c8d188ba`. bb75 directed no rollback. Lead 467 started read-only Guest QA on Spark-D under the shared CPU-only claim and lock. Next check desktop, phone and emulated stereo Home on both hosts, then Demo completion versus early exit. Review captures independently. No new publishes, Pico browser, Quest 3 or signed tests. Keep Pause, Themes and Global private; defer the single shared 570 run until Global lands.
+
+**Dec 17, 7:26 PM ET — human playtest freeze.** No more Latest changes, Pico browser work or clearances, Quest 3 access or Pro runs until bb75 releases the hold. R4 was pushed immediately before the freeze arrived. Remote heads verified: Game `f1290cc2`, Demo `b7621de4`, SDK `c8d188ba`. Notified bb75 of pending automatic deployment. Do not roll back or touch the publisher. Verify both manifests read-only; use only assigned remote claims for Guest checks. Pause, Themes and Global stay private.
+
+Fever Game reached Flow with 341 notes, max combo 2; ×8 not demonstrated. Demo stopped before Playing; follow-up redirected to Spark-D. Pico released. R4 Demo built from source via `build.mjs` (`index-CaDsDbNX.js`), not the historical bundled index. The full/partial journey driver passed syntax validation only. Next: Guest desktop, phone, stereo emulator and Demo completion/exit on the confirmed pair.
+
 **Dec 17, 7:19 PM ET — Fever R3 on both Latest hosts.** Labels `3bf9de2b` / `5ccd7870`, SDK `c8aa5cd9`. Six Guest Home checks passed. Game desktop sampled before Next became interactive; failure screenshot shows the correct panel. Replaced the one-time target lookup with a bounded readiness wait and reran only desktop successfully (`guest467-1797552990966`, `guest467-1797553140957`). ca01 cleared for separate Guest gameplay QA. Hold the next publication until release.
 
 R4 `f1290cc2` / `b7621de4` / `c8d188ba`: merged Game build, SDK validation, 164 Game and two Demo completion tests passed. Next verify full and partial Demo journeys. Global handoff now Game through `36b6188e`, Demo `1c353cef`, SDK `cc14df78` with Guest contrast fix.
