@@ -12,6 +12,10 @@ const lengths = ['Under 5 min', '5–15 min', '15–30 min', '30–45 min', '45+
 const lengthOf = ({ durationSeconds: s }) => Number.isFinite(s) && s > 0
   ? lengths[[300, 900, 1800, 2700, Infinity].findIndex(end => s < end)] : '';
 
+// Readiness belongs to the displayed first version, not the map's origin.
+const hasChart = m => m.providerId === 'beatsaver' && m.aerobeatReady === true && Boolean(m.versions?.[0]?.hash);
+const matchesAeroBeat = m => m.providerId === 'aerobeat' || hasChart(m);
+
 export function searchScreenModel(view, imageFor, query = view.query ?? '', typing = false, facets = {}) {
   const image = url => url ? imageFor?.(url) ?? null : null;
   const map = view.selected;
@@ -19,7 +23,7 @@ export function searchScreenModel(view, imageFor, query = view.query ?? '', typi
   const tags = [...new Set([...(view.tags ?? []), ...(view.results ?? []).flatMap(m => m.tags ?? [])])];
   const page = [...(view.playlists ?? []), ...(view.results ?? [])];
   const source = facets.source ?? 'all';
-  const results = page.filter(m => (source === 'all' || m.providerId === source)
+  const results = page.filter(m => (source === 'aerobeat' ? matchesAeroBeat(m) : source === 'all' || m.providerId === source)
     && (!facets.genre || m.tags?.includes(facets.genre))
     && (!facets.artist || m.songAuthorName === facets.artist)
     && (!facets.creator || m.levelAuthorName === facets.creator)
@@ -37,11 +41,15 @@ export function searchScreenModel(view, imageFor, query = view.query ?? '', typi
       time: facet('time', 'Any length', lengths.filter(label => page.some(m => lengthOf(m) === label))),
       tag: { options: [{ id: '', label: 'Any tag', selected: !view.tags?.length }, ...tags.map(tag => ({ id: tag, label: tag, selected: Boolean(view.tags?.includes(tag)) }))] },
       source: { options: [{ id: 'all', label: 'All providers', selected: source === 'all' },
-        { id: 'aerobeat', label: 'AeroBeat', selected: source === 'aerobeat', disabled: !page.some(m => m.providerId === 'aerobeat') },
+        { id: 'aerobeat', label: 'AeroBeat', selected: source === 'aerobeat', disabled: !page.some(matchesAeroBeat) },
         { id: 'beatsaver', label: 'BeatSaver', selected: source === 'beatsaver', disabled: !page.some(m => m.providerId === 'beatsaver') }] } },
-    results: results.map(m => ({ id: m.mapId, name: m.songName || m.mapName,
-      subtitle: [m.songAuthorName, m.levelAuthorName].filter(Boolean).join(' · '),
-      summary: [time(m.durationSeconds), m.providerId].filter(Boolean).join(' · '), artwork: image(m.versions?.[0]?.coverUrl) })),
+    results: results.map(m => {
+      const ready = hasChart(m);
+      return { id: m.mapId, name: m.songName || m.mapName, chartLabel: ready ? 'AeroBeat chart' : undefined,
+        subtitle: [m.songAuthorName, m.levelAuthorName].filter(Boolean).join(' · '),
+        summary: [time(m.durationSeconds), m.providerId, ready && 'AeroBeat chart available'].filter(Boolean).join(' · '),
+        artwork: image(m.versions?.[0]?.coverUrl) };
+    }),
     selectedId: map?.mapId ?? null,
     detail: map ? { id: map.mapId, name: map.songName || map.mapName, artwork: image(version?.coverUrl),
       summary: time(map.durationSeconds), creator: map.levelAuthorName ?? '', provider: map.providerId,
@@ -52,7 +60,7 @@ export function searchScreenModel(view, imageFor, query = view.query ?? '', typi
       detail: view.error || '', summary: view.error || (view.loading ? 'Loading…' : `${results.length} on this page · ${view.order ?? 'Relevance'} · ${(view.page ?? 0) + 1}${view.pages > 0 ? `/${view.pages}` : ''}`) },
     paging: { id: view.infinite ? JSON.stringify([view.query, view.order, view.tags, facets]) : String(view.page ?? 0),
       loading: Boolean(view.loading && view.results?.length), canPrevious: Boolean(view.canPrevious),
-      canNext: source !== 'aerobeat' && Boolean(view.canNext) } };
+      canNext: Boolean(view.canNext) } };
 }
 
 export function renderSearchV2(kit, initial, actions) {

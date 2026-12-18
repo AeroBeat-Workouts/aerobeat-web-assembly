@@ -38,6 +38,30 @@ test('public Search formats genuine provider facts, unknown bookmark and unsuppo
   assert.equal(f.find('search-song-0'),undefined);assert.equal(f.find('search-workout'),undefined);
   assert.equal(f.find('search-version-0'),undefined,'no legacy row aliases');assert.equal(f.find('search-submit'),undefined,'native keyboard submit is the only submission control');
 });
+test('AeroBeat includes first-hash charts without changing BeatSaver origin or hiding playlists', t => {
+  const f = fixture(t, { xr: true });
+  const results = [true, false, undefined, 'true', true].map((aerobeatReady, i) => ({
+    ...f.view.results[i], aerobeatReady, versions: i === 4 ? [] : f.view.results[i].versions,
+  }));
+  const view = { ...f.view, results };
+  const filter = source => searchScreenModel(view, null, '', false, { source });
+  const charts = filter('aerobeat');
+  assert.equal(charts.filters.source.options[1].disabled, false);
+  assert.equal(charts.paging.canNext, true);
+  assert.deepEqual(charts.results.map(r => r.id), ['actual-0']);
+  assert.equal(charts.results[0].name, 'Actual song 0');
+  assert.equal(charts.results[0].chartLabel, 'AeroBeat chart');
+  assert.ok(filter('all').results.slice(1).every(row => !row.chartLabel));
+  assert.equal(charts.results[0].summary, '3:01 · beatsaver · AeroBeat chart available');
+  assert.deepEqual(filter('beatsaver').results.map(r => r.id), results.map(m => m.mapId));
+  for (const row of filter('all').results.slice(1)) assert.doesNotMatch(row.name + row.summary, /AeroBeat/);
+  f.screen.update(view);
+  f.press('search-tab-source'); f.press('search-radio-1'); f.press('search-result-0');
+  assert.equal(f.calls.at(-1)[1], 'actual-0');
+  const playlists = [{ mapId: 'daily', providerId: 'aerobeat', mapName: 'Daily' }];
+  const mixed = searchScreenModel({ ...view, playlists }, null, '', false, { source: 'aerobeat' });
+  assert.deepEqual(mixed.results.map(r => r.name), ['Daily', 'Actual song 0']);
+});
 test('Provider matches only explicit map origins and All preserves the artist', t => {
   const f = fixture(t, { xr: true });
   const results = f.view.results.slice(0, 3).map((m, i) => ({ ...m,

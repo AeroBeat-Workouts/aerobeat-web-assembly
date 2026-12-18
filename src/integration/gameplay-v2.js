@@ -99,6 +99,7 @@ export function renderPausedV2(kit, view, actions = {}) {
 }
 
 const preparationError = view => view.conversionPending === true ? 'Server conversion pending'
+  : view.signInRequired === true ? 'Sign in to play this song.'
   : copy(view.error) ? "Couldn't load the next song." : null;
 const preparing = view => view.preparing === true || Boolean(preparationError(view) || copy(view.loadingPhase));
 function preparationHint(view) {
@@ -151,7 +152,7 @@ function betweenModel(view, actions) {
       ] } : null,
     controls: {
       startNow: control('Start now', !loading && view.nextReady === true && enabled('next', view.canStartNow)),
-      retry: control(view.conversionPending === true ? 'Check' : 'Retry', enabled('retry', view.canRetry)),
+      retry: control(view.conversionPending === true ? 'Check' : view.signInRequired === true ? 'Sign in' : 'Retry', enabled('retry', view.canRetry)),
       skipSong: control('Skip song', enabled('skip', view.canSkip)),
       exitWorkout: control(loading ? 'Cancel' : 'Exit workout', enabled('end', loading ? view.canCancel : view.canEnd)),
     },

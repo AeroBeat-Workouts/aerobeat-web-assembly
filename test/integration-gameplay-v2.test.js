@@ -411,6 +411,18 @@ test('Between pending displays genuine last-observed state/time and Check/Cancel
   } finally { f.cleanup(); }
 });
 
+test('Between offers explicit sign-in only for an authentication refusal', () => {
+  const f = fixture(renderBetweenV2, { preparing: true, error: 'private', signInRequired: true });
+  try {
+    assert.ok(f.draw().painted.includes('Sign in to play this song.'));
+    assert.ok(f.draw('between-retry').painted.includes('Sign in'));
+    assert.deepEqual(f.calls, []);
+    f.press('between-retry'); assert.deepEqual(f.calls, [['retry']]);
+    f.screen.update({ ...f.view, signInRequired: false });
+    assert.ok(f.draw('between-retry').painted.includes('Retry'));
+  } finally { f.cleanup(); }
+});
+
 test('Between error uses generic copy and public Retry/Skip/Exit with strict native guards', () => {
   const f = fixture(renderBetweenV2, { error: 'Secret raw error details', remainingSec: 5 });
   try {

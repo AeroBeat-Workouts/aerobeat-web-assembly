@@ -1543,6 +1543,27 @@ test('native stop rejection preserves current map/history, clears single-flight 
   assert.ok(f.calls.some(v => v[0] === 'say' && /Could not/.test(v[1])));
 });
 
+for (const outcome of ['success', 'stale', 'rejected']) test(`Guest preparation sign-in waits for explicit action and hosted stop: ${outcome}`, async () => {
+  const f = navigationFixture(false), c = f.context;
+  let finish;
+  c.game.endHostedPlay = () => new Promise((resolve, reject) => {
+    f.calls.push(['stop']);
+    finish = () => outcome === 'rejected' ? reject(new Error('stop failed')) : resolve();
+  });
+  f.run.preparation = { status: 'error', dirty: true, signInRequired: true, operation: { cancel() {} } };
+  c.probe.refreshSongPreparation();
+  assert.equal(c.flatUi.view.signInRequired, true);
+  const events = () => f.calls.map(call => call[0]).filter(name => ['stop', 'back-to-menu', 'sign-in', 'play-song'].includes(name));
+  assert.deepEqual(events(), []);
+  const actions = gameplayActions(f, 'between');
+  actions.retry(); actions.retry();
+  assert.deepEqual(events(), ['stop']);
+  if (outcome === 'stale') c.state.run = null;
+  finish(); await flush();
+  assert.deepEqual(events(), outcome === 'success' ? ['stop', 'back-to-menu', 'sign-in'] : ['stop']);
+  if (outcome === 'rejected') assert.equal(c.flatUi.view.canRetry, true);
+});
+
 for (const xr of [false, true]) test(`${xr ? 'XR' : 'flat'} actual preparation Skip cancels once and routes the next native countdown through Between`, async () => {
   const f = navigationFixture(xr), c = f.context, recipe = f.run.recipe;
   let cancelled = 0;
