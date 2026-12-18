@@ -94,7 +94,7 @@ export function previewScreenModel(view) {
       ...(variants && view.largeArtwork && { largeArtwork: () => view.largeArtwork(variants) }),
       description: privateNotice || copy(playlist.description).trim() || null,
       reportOptions: ISSUE_CHOICES,
-      saved: view.signedIn ? null : false, shuffled: Boolean(view.previewOrder), unavailableSkippedCount: skippedCount, songs,
+      saved: view.signedIn ? view.saved ?? null : false, shuffled: Boolean(view.previewOrder), unavailableSkippedCount: skippedCount, songs,
       creator: typeof playlist.owner === 'string' ? playlist.owner : null,
     },
     modes: [['flow', 'Flow'], ['boxing', 'Boxing'], ['mixed', 'Mix']].map(([id, label]) => ({

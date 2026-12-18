@@ -242,6 +242,13 @@ const feverEnvelope = createFeverEnvelope();
 const flatUi = { phase: null, run: null, map: null, session: null, view: null, busy: false };
 /** A run is starting (its playlist theme may be switching in). Initialised before menu update hooks. */
 let starting = false;
+// Only a saved non-default world needs the bounded tier lookup before first paint.
+const savedThemeId = readAthleteThemeId(pickerStorage());
+if (savedThemeId && savedThemeId !== DEFAULT_THEME_ID && registry.get(savedThemeId)) await authReady;
+state.athleteTier = auth.tier;
+state.homeTheme = resolveHomeTheme(savedThemeId);
+registry.choose(state.homeTheme.themeId);
+
 const switcher = createThemeSwitcher({
   registry, container: layer,
   retheme: async (m, theme) => {
@@ -1255,6 +1262,18 @@ async function chooseGoal(goalDays) {
   }
 }
 
+// Browser-local only. Keep stable playlist IDs, never cached songs or access decisions.
+function bookmarkKey(playlist) {
+  const owner = auth.athlete?.athleteId;
+  return owner && isApiPlaylist(playlist) && playlist.id && !playlist.generated && !playlist.removed
+    ? `aerobeat.bookmark.v1:${JSON.stringify([owner, playlist.id])}` : null;
+}
+function playlistSaved(playlist) {
+  const key = bookmarkKey(playlist), storage = pickerStorage();
+  if (!key || !storage) return null;
+  try { return storage.getItem(key) === '1'; } catch { return null; }
+}
+
 function primaryView() {
   const shared = { paid: paidWorkoutAccess(), signedIn: Boolean(auth.athlete), loading: vertical.busy, error: vertical.error };
   if (["home", "weekly-goal"].includes(vertical.route)) return { ...shared, ...weekView(), handle: auth.athlete?.friends?.handle, tierLabel: tierLabel(state.athleteTier),
@@ -1285,7 +1304,7 @@ function primaryView() {
     const globalScores = publicBoard.select(vertical.playlist, selection,
       vertical.playlistPost?.id === vertical.playlist.id ? vertical.playlistPost.pending : undefined);
     return { ...view, model: previewScreenModel({ ...view, globalScores, charts: vertical.charts, sessionBoard: sessionBoards.get(boardKey(vertical.playlist)),
-      playlist: vertical.playlist, songEdits: vertical.songEdits, previewOrder: vertical.previewOrder,
+      playlist: vertical.playlist, saved: playlistSaved(vertical.playlist), songEdits: vertical.songEdits, previewOrder: vertical.previewOrder,
       largeArtwork: largeMenuArtwork,
       imageFor: menuArtwork, providerLogo: imageFor(BRAND_PROVIDER_LOGO_URL), theme, themeAllowed: isThemePickerTier(state.athleteTier),
       themeImage: imageFor(round5ThemePreviews[theme?.id] ?? theme?.previewUrl),
@@ -1518,7 +1537,9 @@ function libraryView(route) {
   }
   // UTC can roll over before Home's published Daily changes.
   const today = content?.sources?.playlistOfTheDay === "api-daily" ? content.playlistOfTheDay?.date : undefined;
-  return menuIdentityView({ today: today || undefined, libraryFeeds: { recent: [], bookmarks: [], "your-workouts": downloads },
+  const bookmarks = [content.playlistOfTheDay, ...content.recommended, ...state.premium.archive,
+    ...state.premium.forYou.map(entry => entry.playlist)].filter(playlistSaved);
+  return menuIdentityView({ today: today || undefined, libraryFeeds: { recent: [], bookmarks, "your-workouts": downloads },
     libraryState: vertical.libraryStates?.[route] ?? { filter: route === "archive" ? "daily" : route === "for-you" ? route : "recent" } });
 }
 function friendsMenuView() {
@@ -1733,6 +1754,7 @@ function showRound5(route, supplied = null, actions = null) {
       return { ...screen, remove() { remove(); entry.dispose(); } };
     } else if (route === "preview") {
       const playlist = vertical.playlist;
+      const savedKey = bookmarkKey(playlist);
       const current = () => round5Host?.active && vertical.route === 'preview' && vertical.playlist === playlist && !vertical.busy && !starting;
       const accepts = (settings, difficulty, charts) => {
         if (!current()) return false;
@@ -1766,8 +1788,16 @@ function showRound5(route, supplied = null, actions = null) {
         setLane: selectPreviewLane, setKnees: selectPreviewKnees, setModifier: selectPreviewModifier,
         setDifficulty: (value) => { vertical.difficulty = value; refreshRound5(); },
         previewActions: {
-          setSaved: view.signedIn ? undefined : id => {
+          setSaved: !view.signedIn ? id => {
             if (current() && id === playlist.id && !auth.athlete) void showAccountPlace();
+          } : !savedKey ? undefined : (id, saved) => {
+            if (!current() || id !== playlist.id || savedKey !== bookmarkKey(playlist) || typeof saved !== 'boolean') return;
+            try {
+              const storage = pickerStorage();
+              if (saved) storage.setItem(savedKey, '1');
+              else storage.removeItem(savedKey);
+            } catch { say("Couldn't update this bookmark. Please try again."); return; }
+            refreshRound5();
           },
           ...previewShareActions({ playlist, menu, current,
             copied: () => say("Link copied", 1600) }),
@@ -2567,9 +2597,14 @@ async function applyPlaylistTheme(playlist, xr, useTheme) {
   await switcher.show(resolved.themeId);
 }
 
+/** @param {string | null} athleteThemeId */
+function resolveHomeTheme(athleteThemeId) {
+  return resolveTheme({ context: "home", athleteTier: state.athleteTier, athleteThemeId, catalog: themeCatalog, defaultThemeId: DEFAULT_THEME_ID });
+}
+
 /** Home and menus: a paid athlete's personal theme, else the default; never replace an active run. */
 async function applyHomeTheme() {
-  const resolved = resolveTheme({ context: "home", athleteTier: state.athleteTier, athleteThemeId: readAthleteThemeId(pickerStorage()), catalog: themeCatalog, defaultThemeId: DEFAULT_THEME_ID });
+  const resolved = resolveHomeTheme(readAthleteThemeId(pickerStorage()));
   state.homeTheme = resolved;
   if (state.mode !== "menu" || starting || resolved.themeId === registry.current().id || !registry.get(resolved.themeId)) return;
   await switcher.show(resolved.themeId);
