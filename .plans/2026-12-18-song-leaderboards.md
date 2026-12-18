@@ -32,6 +32,12 @@ Automatic continuation restored. Verified running QA workers: 4f262d48-c5b4-4918
 
 At 1:11 PM ET, three focused native preparation tests and 15 scoring tests passed. For the current API play, the original bundle remains on the active family even after a successful cache write removes the lookup entry. Both cache outcomes retained the 3:2 fixture ratio (100 → 150). This does not prove a separate play reopened from storage.
 
+### Dec 18, 1:32 PM ET
+
+The local service initially rejected 13 requests because the dev entry point omitted the activity and leaderboard stores. Service 7706302d wires them in. Worker 84234e63 passed 23/23 HTTP requests including Best 100, Latest 60, ignored duplicate 999, mutual Friends, Guest limits, consent withdrawal and no revival. Lead confirmed a 150-point write and both Personal entries plus 12/12 focused service tests. No deployment.
+
+Worker 4f262d48 found the historical screenshots incomparable: different states and rendering contexts, missing same-load layout measurements. All three comparisons invalid. Re-captured Game c863deef on Pico with native dimensions at screenshot time (xyquq-game4); Guest cycling and Search 570 passed. Compare to the corresponding shared menu-kit Demo on Pico next. Keep the original baseline unchanged.
+
 ## UI Fidelity
 
 ```yaml
