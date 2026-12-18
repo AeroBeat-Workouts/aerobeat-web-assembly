@@ -2039,7 +2039,7 @@ async function startRun(purpose, playlist, map, xr, queue = [map]) {
     vertical.previewPreparation = null;
     state.run = Object.assign(reusable ? preview : {}, { purpose, video: videoEnabled(), calorieOwner: dataAccountId(), map, playlist, xr,
       recipe: reusable && JSON.stringify(preview.recipe) === JSON.stringify(recipe) ? preview.recipe : recipe, settings: reusable ? preview.settings : settings,
-      guest: !auth.athlete, completionId: auth.athlete && purpose === 'play' ? crypto.randomUUID?.() : undefined,
+      guest: !auth.athlete, workoutOwner: auth.athlete?.athleteId, completionId: auth.athlete && purpose === 'play' ? crypto.randomUUID?.() : undefined,
       boardOwner: boardKey(playlist), queue: songs, position: Math.max(0, songs.indexOf(map)), songs: [] });
     if (purpose === "play" && songs.length === playlist.maps.length) apiContent.playlistStarted(playlist);
     await playSong(state.run);
@@ -2273,9 +2273,18 @@ function backToMenu() {
     const durationSec = run.songs.length && run.songs.every(song => Number.isFinite(song.timelinePositionMs) && song.timelinePositionMs >= 0)
       ? run.songs.reduce((ms, song) => ms + song.timelinePositionMs, 0) / 1000 : null;
     const points = run.songs.reduce((t, song) => t + (song.score ?? 0), 0);
-    const leaderboard = !partial && auth.athlete && !run.guest && run.calorieOwner === dataAccountId() ? leaderboardRun(run) : undefined;
-    const pending = apiContent.playlistFinished(run.playlist, { partial, points, durationSec,
-      ...(leaderboard && { leaderboard, completionId: run.completionId }) });
+    const sameOwner = run.guest ? !auth.athlete : auth.athlete && run.workoutOwner === auth.athlete?.athleteId;
+    const workout = !partial && sameOwner && !run.guest && run.completionId;
+    const pending = sameOwner ? apiContent.playlistFinished(run.playlist, { partial, points, durationSec,
+      ...(workout && { leaderboard: leaderboardRun(run), completionId: run.completionId }) }) : undefined;
+    if (workout) {
+      void pending?.then(status => {
+        if (status === 201 && run.workoutOwner === auth.athlete?.athleteId) void refreshHomeWeek();
+      });
+    } else if (run.guest && sameOwner && !partial && isApiPlaylist(run.playlist)) {
+      try { guestWeek(pickerStorage(), { completed: true }); }
+      catch { say("Couldn't save this workout on this device."); }
+    }
     publicBoard.reset();
     const { id, source, generated } = run.playlist;
     if (!partial && id && !generated && source !== 'library' && source !== 'my-music') {

@@ -2,6 +2,12 @@
 
 Deployable composition shell for the full-parent, reconnectable `<aero-game>` Web Component.
 
+## Home → My Goal
+
+Choose a weekly target of one to seven days. Choices save immediately. Guests keep the target and current week in this browser. Signing in uses the account's own target and workout history. The default is three days.
+
+Full catalog workouts count once per local day, Monday through Sunday. Stopped, skipped and Test runs do not count. The game refreshes the account week after the service accepts the workout. This requires the service's weekly goal preference support and shared Weekly Goal screen. Level and Points remain unavailable when the service supplies no values.
+
 ## Playlist Preview → Scoreboard → Global
 
 Guests can read the top ten for the selected playlist, mode, difficulty and chart provider. Each athlete contributes one best full-playlist score. Ties share a rank. Skipped songs and incomplete runs do not qualify. Standalone Search songs have no Global board. Playlists using BeatSaver charts still qualify.

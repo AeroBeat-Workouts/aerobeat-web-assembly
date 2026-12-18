@@ -287,6 +287,10 @@ test("actual next preparation progresses DURING N even when idle scheduler withh
 });
 
 import * as activity from '../src/activity-calories.js';
+import { fullPlaylistRun, saveGuestScore } from '../src/integration/playlist-scores.js';
+import { leaderboardRun } from '../src/integration/leaderboard-run.js';
+import { completedWorkout, workoutBoard } from '../src/integration/workout-result.js';
+import { workoutGrade } from '@aerobeat/web-ui/screens';
 
 // Join the ACTUAL producer and hosted-start methods to the ACTUAL update callback.
 // Do not fabricate fields on run: doing so hid the nonexistent advance flag regression.
@@ -323,6 +327,8 @@ function producedHostRun({ auth = { athlete: null }, posted, xr = false, hostedA
   const api = vm.runInNewContext(`let starting = false; ${week}; ${identity}; ${closeCalibration}; ${source}; ${recovery}; ${sync}; ${ending}; ${back}; ${endHandler};
     ({startRun, playDownloaded, playSong, retrySongPreparation, skipPreparingSong, stopHostedForNavigation, exitActiveWorkout, endWorkout, backToMenu, refreshSongPreparation, flatGameView, syncBetween, syncFlatGameplay});`, {
     setTimeout, clearTimeout, createRunRecipe, selectedApiRecipe, applyRunAuthoredSelection, createSongPreparation, preparationFailureDetails, DOMException,
+    fullPlaylistRun, saveGuestScore, leaderboardRun, completedWorkout, workoutBoard, workoutGrade, sessionBoards: new Map(),
+    boardKey: playlist => playlist.id, publicBoard: { reset() {} }, feverEnvelope() {},
     ...activity, auth, vertical, isApiPlaylist: p => p.source === 'aerobeat-api', crypto: globalThis.crypto, videoEnabled: () => false, refreshRound5: () => updates.push(vertical.homeWeek), isThemePickerTier: () => false, readPlaylistThemeToggle: () => true, pickerStorage: () => null,
     calibrationUi: { busy: false, complete: true }, calibrationProfile: { inputMode: () => xr ? 'vr' : 'webcam' },
     state, game, Date, content: { playlistOfTheDay: playlist, sources: { playlistOfTheDay: 'api-daily' } }, menu,

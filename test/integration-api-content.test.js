@@ -794,9 +794,10 @@ test('playlistFinished posts leaderboard only on complete signed-in activity', a
   await api.playlistFinished(playlist, finish);
   await api.playlistFinished(playlist, { ...finish, points: 36 });
   await api.playlistFinished(playlist, { ...finish, completionId: undefined });
-  const ranked = { ...base, partial: false, leaderboard, completionId };
+  const workout = { ...base, partial: false, context: 'workout', completionId };
+  const ranked = { ...workout, leaderboard };
   assert.deepEqual(transport.calls.map(call => call.body), [ranked, { ...base, partial: true }, ranked,
-    { ...base, partial: false, score: { points: 36 } }, { ...base, partial: false }]);
+    { ...workout, score: { points: 36 } }, { ...base, partial: false }]);
 });
 
 test('premium archive sorts newest first; private For You is not requested for guests; errors stay empty', async () => {

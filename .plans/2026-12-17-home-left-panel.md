@@ -1,8 +1,22 @@
 # Restore Home weekly workout progress
 
-Local assignment complete; installed check pending release authority · aerobeat-web-ui-4oux / aerobeat-web-assembly-p1zgo · owner session-1916e207-b959-47b5-9d19-a0b68fb43901 · Maximum safe integer goal rounds.
+Dec 18 · Assembly 5xrbr #1929: rebase both panels on Game 2609a820 / UI 4a9e8d42. Retest Guest goals, workout acceptance and tab isolation, document and push. Coordinator requests Latest through 467 and service 40561c3e via e5a4, then served checks. Spark-D CPU scratch /tmp/home-b1916. Media QA b80da003-e965-4f3f-94b2-c730dd367449 verified running then finished: original clips converted to VP8 and played to ended with zero dropped frames in Chromium, hashes matched on Cookie. Right panel coder d42cc1c8-0cad-4c5d-b9de-29e945873ba4 verified running: rebase #425 and test tab isolation.
+
+Original local assignment complete · aerobeat-web-ui-4oux / aerobeat-web-assembly-p1zgo · owner session-1916e207-b959-47b5-9d19-a0b68fb43901 · Maximum safe integer goal rounds.
 
 Decision: repair the game data path on fix/4oux-home-progress from menu-integration 7d85fec6. No redesign, live account use or deployment. Assembly c58cd754 and service 40561c3e pushed and verified on matching topics. Next for integration: combine with the current shared screen and repeat the signed-in workout on Latest only when authorized.
+
+## Latest B integration diagnosis
+
+Problem: the finished workout and two partial checks must reach the activity boundary.
+Observed symptom: ReferenceError: boardKey is not defined, startRun in the test VM.
+Root cause: producedHostRun extracts startRun and backToMenu but misses the new global leaderboard imports and boardKey helper. The real app defines it at line 79, outside the extracted slice.
+Evidence: running the focused next-song tests fails before gameplay; Vite builds the complete module. A runtime import failure is therefore less likely than the missing VM bindings.
+Failed approaches: preparing supplier snapshots fixed module resolution, not the VM scope.
+Corrective action: supply the real score helpers and stub only unrelated UI boundaries.
+Verification test: rerun the same finished and unavailable-song tests; require the 201 refresh, same-athlete check and partial totals to execute.
+Related files/components: integration-next-song.test.js, app.js, playlist-scores.js.
+Remaining uncertainty: installed account save and completion need an authorized test identity.
 
 ## Guest recording and review
 
