@@ -2,7 +2,13 @@
 
 Additional Coordinator assignment aerobeat-web-assembly-23riq (Derrick 4:20 PM ET), same owner. After the VR slice, reset webcam framing after Boxing for loading, Up Next and Results. Remove the stale Release cue and restore webcam selection of Resume after recalibration. Exercise with fake camera on Spark-D, hand to 467, verify Latest and document review here. Tracker keys boxing-panels, release, webcam-resume. No new UI.
 
-## Delivery status — December 18, 5:35 PM ET
+## Delivery status — December 18, 5:43 PM ET
+
+Both fixes are with 467. Latest UI Demo exposes menu components but not hosted gameplay or calibration, so these checks apply to Latest Game only. The original session error is cleared. No product blocker is recorded.
+
+Next after 6:00 PM ET: use the prepared Guest camera scan on Spark-D to find a recorded hold inside Resume. Previous holds missed the button. Run the real paused journey, require tracked selection and advancing playback in the same song and run. Then test the combined publication, collect fresh review and close both tickets. Do not count fixture results as live catalog checks.
+
+### Earlier checkpoint — 5:35 PM ET
 
 VR passed Latest Guest 0d0a1983, integration-B-iRL7aV.js. Reviewer 98addc30-3985-4754-8a42-1866628ae7b5 verified centered start, same session paused at 0.455983 seconds, manual Resume to 1.061694 seconds. Emulated, not physical Quest. Cookie: latest-xr-dec18 under the review folder below.
 
