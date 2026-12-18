@@ -825,7 +825,7 @@ function imageFor(url, fallback) {
 function playlistView(p) {
   if (!p) return null;
   const theme = themeCatalog.themes.find((t) => t.id === (p.themeId ?? registry.current().id));
-  const variants = p.coverVariants ?? p.maps[0]?.coverVariants;
+  const variants = p.coverVariants ?? (p.cover ? undefined : p.maps[0]?.coverVariants);
   return { id: p.id, name: p.name, owner: p.owner, coverImage: menuArtwork(p.cover ?? p.maps[0]?.cover, variants),
     heroArtwork: vertical.route === 'home' ? state.coverCache?.hero(variants) : null,
     songs: p.maps.map((m) => ({ id: m.id, title: m.songName, artist: m.artist,
@@ -1654,7 +1654,7 @@ function showRound5(route, supplied = null, actions = null) {
         goal: () => showRound5("weekly-goal"), chooseDays: chooseGoal,
         homeActions: { heroChanged(id) {
           const p = [content.playlistOfTheDay, ...priorDailies(content)].find(item => item?.id === id);
-          state.coverCache?.select(p?.coverVariants ?? p?.maps[0]?.coverVariants);
+          state.coverCache?.select(p?.coverVariants ?? (p?.cover ? undefined : p?.maps[0]?.coverVariants));
         } },
         selectPlaylist, home: () => showRound5("home"), library: () => legacyPlace("library"), search: () => showRound5("search"),
         ...destinations, friends: () => showRound5("friends"), account: () => { void showAccountPlace(); }, settings: () => showRound5("settings"),

@@ -33,6 +33,8 @@ export function previewScreenModel(view) {
     aerobeat: view.providerLogo ?? null,
     beatsaver: view.imageFor(BEATSAVER_LOGO_URL),
   };
+  const opener = playlist.maps?.[0];
+  const variants = playlist.coverVariants ?? (playlist.cover ? undefined : opener?.coverVariants);
   const privateNotice = playlist.source === 'library' ? 'Private download. No public link to share.' : null;
   const songs = maps.map(map => {
     const edit = view.songEdits?.get(map);
@@ -88,8 +90,8 @@ export function previewScreenModel(view) {
       id: playlist.id, name: copy(playlist.name), summary: `${maps.length} ${maps.length === 1 ? 'song' : 'songs'}`,
       length: maps.length && maps.every(map => finite(map.seconds))
         ? `${Math.round(maps.reduce((sum, map) => sum + map.seconds, 0) / 60)} min` : null,
-      artwork: view.imageFor(playlist.cover ?? maps[0]?.cover, playlist.coverVariants ?? maps[0]?.coverVariants),
-      ...(view.largeArtwork && { largeArtwork: () => view.largeArtwork(playlist.coverVariants ?? maps[0]?.coverVariants) }),
+      artwork: view.imageFor(playlist.cover ?? opener?.cover, variants),
+      ...(variants && view.largeArtwork && { largeArtwork: () => view.largeArtwork(variants) }),
       description: privateNotice || copy(playlist.description).trim() || null,
       reportOptions: ISSUE_CHOICES,
       saved: view.signedIn ? null : false, shuffled: Boolean(view.previewOrder), unavailableSkippedCount: skippedCount, songs,
