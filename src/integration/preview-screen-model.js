@@ -72,7 +72,8 @@ export function previewScreenModel(view) {
     audienceCopy: {
       friends: { label: 'Friends', detail: !view.signedIn ? 'Sign in to see friend scores.'
         : loading ? 'Loading friend scores…' : 'No friend scores yet.' },
-      global: { label: 'Global', detail: view.globalScores?.loading ? 'Loading global scores…'
+      global: { label: 'Global', detail: view.globalScores?.playlistOnly ? 'Global boards are for playlists.'
+        : view.globalScores?.loading ? 'Loading global scores…'
         : view.globalScores?.rows ? 'No global scores yet.' : 'Global scores are unavailable.' },
     },
   };

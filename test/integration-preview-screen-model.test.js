@@ -47,6 +47,14 @@ function scores(progress, signedIn = false) {
   return previewScreenModel({ playlist: { maps: [] }, modifiers: {}, imageFor: () => null, signedIn, progress });
 }
 
+test('Search explains the playlist-only Global board without hiding Personal Best', () => {
+  const view = { playlist: { source: 'beatsaver-search', maps: [] }, modifiers: {}, imageFor: () => null,
+    globalScores: { playlistOnly: true }, progress: { mine: { points: 46650 } } };
+  const { progress } = previewScreenModel(view);
+  assert.equal(progress.audienceCopy.global.detail, 'Global boards are for playlists.');
+  assert.equal(progress.best.value, '46,650');
+});
+
 test('A lower graded session best does not replace an earlier device personal best', () => {
   const sessionBoard = { kind: 'scores', best: { label: 'Best', value: '1,500', detail: 'E' } };
   const model = previewScreenModel({ playlist: { maps: [] }, modifiers: {}, imageFor: () => null,

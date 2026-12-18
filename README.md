@@ -4,7 +4,7 @@ Deployable composition shell for the full-parent, reconnectable `<aero-game>` We
 
 ## Playlist Preview → Scoreboard → Global
 
-Guests can read the top ten for the selected playlist, mode, difficulty and chart provider. Each athlete contributes one best full-playlist score. Ties share a rank. Skipped songs and incomplete runs do not qualify.
+Guests can read the top ten for the selected playlist, mode, difficulty and chart provider. Each athlete contributes one best full-playlist score. Ties share a rank. Skipped songs and incomplete runs do not qualify. Standalone Search songs have no Global board. Playlists using BeatSaver charts still qualify.
 
 Public sharing starts off. Eligible signed-in adults can enable **Global leaderboard** in Settings → Privacy to share their handle and points. Turning it off removes their public entries. Friends sharing is separate. Test accounts do not appear.
 
