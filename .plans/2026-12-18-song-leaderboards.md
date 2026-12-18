@@ -14,7 +14,13 @@ Dec 18, 2026 · aerobeat-web-assembly-xyquq #1933 · owner session-a6479cff-da53
 
 Owner tracker keys: chart-counts, conversion, create, catalog, song-score, song-api, song-desktop, song-phone, song-search, song-latest-ui, song-latest-game. Prior 12 rows preserved. Reference: feia6 design commit 2d296422 and /media/derrick/gambit-sdxc/aerobeat-leaderboard/song-leaderboards/{README,multipliers}.md. Keep verification and release process gates. No client variant generation.
 
-## Dec 18, 3:08 PM ET — resume here
+## Dec 18, 3:56 PM ET — separate upload work, not a catalog release hold
+
+Task 2b, xyquq.2: bb75 decided that private and unlisted uploads show only the athlete’s Personal board. Public uploads use normal Friends and Global consent. Each upload must have its own AeroBeat song ID, never its audio hash. Preserve these scores for Library and My Music without creating catalog playlist posts. The CPU Create retry passed both modes and inputs on every level (backend notes 265e01b). This does not prove installed playback.
+
+The existing My Music source check drops uploaded songs. Use the same eligibility rule for Preview and Play, and enforce visibility on the server. Coordinate storage and access lookup with e5a4 and map fields with c5fe. Verify two copies of the same audio, unrelated users, visibility changes, score submission and readback. Check the SDK and Game audience controls. Update the README. Keep this change separate from the catalog pins below.
+
+## Dec 18, 3:08 PM ET — catalog handoff
 
 The corrected local comparison covers all three structural states on Game 5bad5295, Demo 99d55229 and SDK 96b7158. Reviewer 0bf0ed30 confirmed the Playlist rings and Search behavior. All 220 position and size values match. Masked pixel differences exceed 5% in every state; this is not pixel parity. See `.ui-fidelity/evidence/xyquq/corrected/README.md` for the differences including the Home highlight on Search entry. Service 7706302d passed 12 focused tests and 23 isolated HTTP checks. No installed score evidence yet.
 
