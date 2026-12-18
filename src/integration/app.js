@@ -1715,7 +1715,12 @@ function showRound5(route, supplied = null, actions = null) {
         ...destinations, friends: () => showRound5("friends"), account: () => { void showAccountPlace(); }, settings: () => showRound5("settings"), calibrate: requestRecalibration,
         fullscreen: () => { void (menu.xr.active ? menu.xr.exit() : document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch((e) => say(message(e))); },
       };
-      if (Object.hasOwn(destinations, route)) screen = renderDestinationV2(kit, menuIdentityView({}), { ...navigation, back: () => showRound5("home") }, route);
+      if (Object.hasOwn(destinations, route)) {
+        let entry;
+        screen = renderDestinationV2(kit, menuIdentityView({}), { ...navigation, back: () => showRound5("home"),
+          requestQuery: options => (entry ??= createTextEntry(kit, menu)).requestQuery(options),
+        }, route);
+      }
       else if (route === "friends") screen = renderFriendsV2(kit, friendsMenuView(), { ...navigation, back: () => showRound5("home") });
       else if (route === "camera-menu-controls") screen = renderCameraMenuControlsV2(kit, menuIdentityView(cameraMenuControls.model()), {
         ...navigation, back: () => showRound5("settings"), setCameraControls,
