@@ -26,7 +26,7 @@ export { sha256Hex };
  * @typedef {{status: number, body: Record<string, unknown> | null}} ApiAnswer
  * @typedef {(path: string, options?: {method?: string, body?: unknown}) => Promise<ApiAnswer>} Request
  * @typedef {{sha: string, provider: string, mapId: string, title: string, artist: string, state: string, removed?: unknown, source?: string, youtubeId?: string, error?: string}} MusicSong
- * @typedef {{id: string, owner: string, title: string, songs: {provider: string, mapId: string}[], shares?: string[], ownerHandle?: string | null}} MusicPlaylist
+ * @typedef {{id: string, owner: string, title: string, songs: {provider: string, mapId: string}[], visibility?: string, shares?: string[], ownerHandle?: string | null}} MusicPlaylist
  * @typedef {{tier: string, limits: Record<string, number>, usage: {songs: number, bytes: number}, rightsAcceptedAt: string | null, songs: MusicSong[], playlists: MusicPlaylist[], sharedWithMe: MusicPlaylist[]}} MusicView
  * @typedef {{title: string, sub: string | null, mm?: string, locked?: boolean, playlistId?: string, owner?: string}} PlaceItem
  */
@@ -53,7 +53,7 @@ export const titleFromFileName = (name) => String(name).replace(/\.[^.]+$/u, "")
 export function readView(body) {
   const b = obj(body);
   const list = (/** @type {unknown} */ v) => (Array.isArray(v) ? v.map(obj) : []);
-  const playlist = (/** @type {Record<string, unknown>} */ p) => ({ id: String(p.id ?? ""), owner: String(p.owner ?? ""), title: String(p.title ?? "Playlist"), songs: list(p.songs).map((s) => ({ provider: String(s.provider ?? ""), mapId: String(s.mapId ?? "") })), shares: Array.isArray(p.shares) ? p.shares.filter((x) => typeof x === "string") : [], ownerHandle: typeof p.ownerHandle === "string" ? p.ownerHandle : null });
+  const playlist = (/** @type {Record<string, unknown>} */ p) => ({ id: String(p.id ?? ""), owner: String(p.owner ?? ""), ...(typeof p.visibility === "string" ? { visibility: p.visibility } : {}), title: String(p.title ?? "Playlist"), songs: list(p.songs).map((s) => ({ provider: String(s.provider ?? ""), mapId: String(s.mapId ?? "") })), shares: Array.isArray(p.shares) ? p.shares.filter((x) => typeof x === "string") : [], ownerHandle: typeof p.ownerHandle === "string" ? p.ownerHandle : null });
   return {
     tier: String(b.tier ?? ""), limits: /** @type {Record<string, number>} */ (obj(b.limits)), usage: { songs: Number(obj(b.usage).songs ?? 0), bytes: Number(obj(b.usage).bytes ?? 0) },
     rightsAcceptedAt: typeof b.rightsAcceptedAt === "string" ? b.rightsAcceptedAt : null,
@@ -69,7 +69,7 @@ export const readySongs = (view) => (view?.songs ?? []).filter((s) => s.state ==
  * A My Music playlist as a menu playlist. API songs get their title and artist from the athlete's
  * library; a friend's shared song is not in it, so it is "Song n" (the API sends no titles).
  * `source` is "my-music", so the host records no playlist_play for it (not an API catalog playlist).
- * @param {{id: string, title: string, songs: {provider: string, mapId: string}[]}} playlist @param {MusicSong[]} library
+ * @param {{id: string, title: string, owner?: string, visibility?: string, songs: {provider: string, mapId: string}[]}} playlist @param {MusicSong[]} library
  * @returns {CatalogPlaylist}
  */
 export function toMusicPlaylist(playlist, library) {
@@ -77,7 +77,8 @@ export function toMusicPlaylist(playlist, library) {
   const songs = playlist.songs.map((s, i) => ({ ...s, title: bySha.get(s.mapId)?.title ?? `Song ${i + 1}` }));
   const menu = toMenuPlaylist({ id: playlist.id, title: playlist.title, songs });
   for (const map of menu.maps) { const own = bySha.get(/** @type {{mapId: string}} */ (/** @type {unknown} */ (map)).mapId); if (own) map.artist = own.artist; }
-  return { ...menu, owner: "My Music", source: "my-music" };
+  return { ...menu, owner: "My Music", source: "my-music",
+    ...(playlist.owner ? { musicOwner: playlist.owner, visibility: playlist.visibility ?? "private" } : {}) };
 }
 
 /** The athlete's ready songs as one playlist ("Songs"). @param {MusicView | null} view */

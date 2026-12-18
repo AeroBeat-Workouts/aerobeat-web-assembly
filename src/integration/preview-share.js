@@ -1,10 +1,18 @@
-// Only service playlists can be resolved by the game's ?playlist= entry point.
+// Personal playlists resolve through the signed music API, never the daily catalog.
+export function musicLink(search) {
+  const params = new URLSearchParams(search);
+  const owner = params.get('musicOwner'), id = params.get('musicPlaylist');
+  if (!owner || !id || [owner, id].some(x => x === '.' || x === '..')) return null;
+  return `/v1/music/shared/${encodeURIComponent(owner)}/${encodeURIComponent(id)}`;
+}
 export function previewShareActions({ playlist, menu, current, copied, browser = navigator, page = location }) {
-  if (playlist?.source !== 'aerobeat-api' || !playlist.id || !playlist.maps.length ||
+  const music = playlist?.source === 'my-music' && playlist.musicOwner && ['unlisted', 'public'].includes(playlist.visibility);
+  if ((!music && playlist?.source !== 'aerobeat-api') || !playlist.id || !playlist.maps.length ||
       (!browser.share && !browser.clipboard?.writeText)) return {};
   function send(song, part, input) {
     const url = new URL(page.pathname, page.origin);
-    url.searchParams.set('playlist', playlist.id);
+    if (music) url.searchParams.set('musicOwner', playlist.musicOwner);
+    url.searchParams.set(music ? 'musicPlaylist' : 'playlist', playlist.id);
     url.searchParams.set('screen', 'home-v2-preview');
     if (song) url.searchParams.set('songId', song.id);
     const title = song?.songName || playlist.name;
@@ -34,8 +42,11 @@ export function previewShareActions({ playlist, menu, current, copied, browser =
 
 export function sharedPreview(search, playlist) {
   const params = new URLSearchParams(search);
-  if (params.get('screen') !== 'home-v2-preview' || !playlist?.id || params.get('playlist') !== playlist.id ||
-      playlist.removed || !playlist.maps.length) return null;
+  if (params.get('screen') !== 'home-v2-preview' || !playlist?.id || playlist.removed || !playlist.maps.length) return null;
+  if (playlist.source === 'my-music') {
+    if (!musicLink(search) || params.get('musicOwner') !== playlist.musicOwner || params.get('musicPlaylist') !== playlist.id ||
+        !['unlisted', 'public'].includes(playlist.visibility)) return null;
+  } else if (params.get('playlist') !== playlist.id) return null;
   const songId = params.get('songId');
   if (songId !== null && !playlist.maps.some(map => map.id === songId)) return null;
   return { playlist, songId };

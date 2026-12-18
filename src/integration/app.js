@@ -33,7 +33,7 @@ import { createRunRecipe, selectedApiRecipe, applyRunAuthoredSelection } from ".
 import { effectiveAthleteDifficulty, initialPreparedDifficulty } from "../athlete-adaptive.js";
 import { DAILY_SWAPPED_TEXT, captionCanvas, cardCanvas, createInbox, inboxItem, inboxPlace, isRemovedSong, markReadLocally, messagePageCard, messagePlace, mountMenuQuad, removedPlaylistCard, removedPlaylistItem, removedPlaylistPlace, removedSongCard, removedSongItem, removedSongPlace, withIconArt } from "./dmca-ui.js";
 import { createAuth } from "./auth.js";
-import { createMyMusic } from "./my-music.js";
+import { createMyMusic, readView, toMusicPlaylist } from "./my-music.js";
 import { createMusicKit } from "./my-music-kit.js";
 import { HELP_COPYRIGHT_PATH } from "./dmca-ui.js";
 import { browserRegion } from "@aerobeat/web-api";
@@ -80,7 +80,7 @@ function boardKey(playlist) {
 }
 import { previewQueue, shufflePreview } from "./preview-order.js";
 import { BRAND_PROVIDER_LOGO_URL } from "@aerobeat/web-ui/brand";
-import { previewShareActions, sharedPreview } from "./preview-share.js";
+import { musicLink, previewShareActions, sharedPreview } from "./preview-share.js";
 import { getGameSetupSnapshot, setGameSetupSnapshot } from "../game-setup-coordinator.js";
 import { getAudioMixSnapshot, setAudioMixSnapshot, subscribeAudioMix } from "../audio-mix-coordinator.js";
 import { createSongAudioPreview, songAudioPreviewAvailable } from "./song-audio-preview.js";
@@ -173,7 +173,9 @@ const myMusic = createMyMusic({
   play: (p, xr) => startRun("play", p, p.maps[0], xr, p.maps), onChange: () => refreshLibraryPlace()
 });
 const authReady = auth.ready();
-let pendingPreview = new URLSearchParams(location.search).get("screen") === "home-v2-preview" && apiContent.reviewId;
+const previewRequested = new URLSearchParams(location.search).get("screen") === "home-v2-preview";
+let pendingMusic = previewRequested ? musicLink(location.search) : null;
+let pendingPreview = previewRequested && !pendingMusic && apiContent.reviewId;
 const contentReady = apiContent.load().then((c) => { content = c; contentError = ""; return c; }, (error) => {
   contentError = `Could not load playlists: ${error instanceof Error ? error.message : String(error)}`;
   say(contentError, 0);
@@ -1533,6 +1535,25 @@ function showRound5(route, supplied = null, actions = null) {
     return false;
   }
   // Consume a shared link only once, after normal setup, without starting a workout.
+  if (route === "home" && pendingMusic) {
+    void authReady.then(async () => {
+      const atHome = () => round5Host?.active && vertical.route === "home" && state.mode === "menu";
+      if (!pendingMusic || !atHome()) return;
+      if (!auth.signedIn) return say("Sign in to open this shared playlist.");
+      const path = pendingMusic;
+      pendingMusic = null;
+      const generation = vertical.previewAuthGeneration;
+      const current = () => atHome() && auth.signedIn && generation === vertical.previewAuthGeneration;
+      try {
+        const { body } = await auth.api.request(path);
+        if (!current()) return;
+        const [playlist] = readView({ playlists: [body] }).playlists;
+        const target = sharedPreview(location.search, toMusicPlaylist(playlist, []));
+        if (target) return selectPlaylist(target.playlist, target.songId);
+      } catch { /* Removed or no longer shared. */ }
+      if (current()) say("This shared preview is unavailable.");
+    });
+  }
   if (route === "home" && pendingPreview) {
     pendingPreview = false;
     void contentReady.then(c => {
