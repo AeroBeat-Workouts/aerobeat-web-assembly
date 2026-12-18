@@ -1,5 +1,7 @@
 # Latest shared-screen release candidate
 
+**Dec 17, 9:51 PM ET — 0ruxr / 55fdl.** Local Game `224b4303` with UI `1128c9a1` passed the Guest 1600×1000 Search → Mr. Blue Sky → Global check. “Global boards are for playlists.” was visible. No leaderboard requests, workout, unexpected writes or page errors (`rc0112/search-copy-1797562200742/global.png` and `result.json`). Not published. New Year completed fresh. Aero as the second Daily showed Retry. Both sign-outs passed. Aero/Aqua and Demo are queued with preparation diagnostics.
+
 **Dec 17, 9:44 PM ET — 0ruxr / 55fdl.** Closed sz2x0 and 76akm. Latest host tests passed 121/121 and native difficulty tests 32/32. Independent review confirmed all 825 Guest judgments used Expert and the level survived re-entry. Four unrelated Settings Back and Info assertions failed in the broader run. The #436 reviewer confirmed playback, completion and Personal Best, not Global. The provider changed from BeatSaver to AeroBeat; 06f3 owns retention.
 
 Global applies to playlists, not standalone Search songs. Private Game `224b4303` integrates `8f0fcb46` over Latest, builds with UI `1128c9a1` and passes 138/138 focused tests. After Themes releases, check “Global boards are for playlists.” and zero leaderboard requests for the Search ID without playback. Check catalog Global on the next authorized playlist re-entry only. Game Winter returned Home; New Year stopped before verified play and Demo Winter stopped after Apply. Both sign-outs passed. Remaining Themes checks are underway.
