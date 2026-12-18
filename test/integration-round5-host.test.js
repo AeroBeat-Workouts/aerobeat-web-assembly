@@ -1959,16 +1959,16 @@ test('Audio opens from the primary bar and Settings, and updates the actual shar
   assert.equal(c.round5Host.route, 'audio');
   assert.equal(f.part('v2-utility-back'), undefined);
   click('v2-audio-music-next');
-  assert.equal(c.getAudioMixSnapshot().musicVolume, 0.7);
+  assert.equal(c.getAudioMixSnapshot().musicVolume, 0.6);
   const stale = f.part('v2-audio-music-next');
   click('v2-nav-settings');
   stale.onSelect(stale, {});
-  assert.equal(c.getAudioMixSnapshot().musicVolume, 0.7);
+  assert.equal(c.getAudioMixSnapshot().musicVolume, 0.6);
   click('settings-audio');
   click('v2-audio-sfx-prev');
-  assert.equal(c.getAudioMixSnapshot().sfxVolume, 0.3);
-  assert.equal(c.getAudioMixSnapshot().musicVolume, 0.7);
-  for (let i = 0; i < 2; i++) {
+  assert.equal(c.getAudioMixSnapshot().sfxVolume, 0.4);
+  assert.equal(c.getAudioMixSnapshot().musicVolume, 0.6);
+  for (let i = 0; i < 4; i++) {
     click('v2-audio-music-next');
     click('v2-audio-sfx-prev');
   }
