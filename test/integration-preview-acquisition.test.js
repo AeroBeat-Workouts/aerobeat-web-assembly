@@ -9,6 +9,7 @@ import { sourceAudioFixture, providerZipResponse, sha256 } from './source-audio-
 import vm from 'node:vm';
 import { createNextSongPreparation } from '../src/integration/next-song.js';
 import { createRunRecipe, selectedApiRecipe } from '../src/integration/run-recipe.js';
+import { previewQueue } from '../src/integration/preview-order.js';
 
 function deferred() {
   let resolve;
@@ -70,7 +71,7 @@ function previewApp(prepareResult = async () => ({ collectionId: 'normal-family'
   const calls = [], consumed = [], played = [];
   const playlist = { id: 'daily', maps: [map] };
   const c = vm.createContext({
-    createNextSongPreparation, createRunRecipe, selectedApiRecipe,
+    createNextSongPreparation, createRunRecipe, selectedApiRecipe, previewQueue, videoEnabled: () => false, boardKey: value => value?.id ?? null, dataAccountId: () => 'athlete', crypto: globalThis.crypto,
     state: { mode: 'menu', run: null, athleteTier: 'admin' },
     vertical: { route: 'preview', playlist, difficulty: 'auto' },
     calibrationUi: { generation: 1, accountId: 'athlete', savedCommit: 'profile' },
@@ -89,8 +90,8 @@ function previewApp(prepareResult = async () => ({ collectionId: 'normal-family'
     playSong: async run => { played.push(await vm.runInContext('nextSong.take(state.run, state.run.map, "daily")', c)); },
   });
   const binding = app.slice(app.indexOf('const nextSong = createNextSongPreparation('), app.indexOf('/** GET /v1/inbox'));
-  vm.runInContext(binding + '\n' + ['clearPreviewPreparation', 'workoutPreparationSnapshot', 'matchingPreviewPreparation', 'preparePreviewSong', 'startRun'].map(appFunction).join('\n'), c);
-  return { c, calls, consumed, played, preview: () => c.preparePreviewSong(),
+  vm.runInContext(binding + '\n' + ['clearPreviewPreparation', 'workoutPreparationSnapshot', 'matchingPreviewPreparation', 'speculativeFirstSong', 'preparePreviewSong', 'startRun'].map(appFunction).join('\n'), c);
+  return { c, calls, consumed, played, playlist, preview: () => c.preparePreviewSong(),
     start: () => c.startRun('play', playlist, map, true, playlist.maps),
     clear: () => c.clearPreviewPreparation() };
 }
@@ -112,6 +113,55 @@ for (const phase of ['cached', 'inflight']) test(`actual App promotes ${phase} P
   assert.equal(h.c.state.run, owner); assert.equal(h.calls.length, 1);
   assert.deepEqual(h.played, ['normal-selection']); assert.equal(h.consumed.length, 1);
   assert.equal(h.consumed[0][1].autoSelect, false);
+});
+
+// Home starts the Daily's first song for a Guest who has not opened Preview yet.
+function homeApp(prepareResult) {
+  const h = previewApp(prepareResult);
+  Object.assign(h.c.vertical, { route: 'home', playlist: null });
+  h.c.choices = { mode: 'flow', lane: 'off', knees: false };
+  // What selectPlaylist() sets when the Daily's Preview opens.
+  h.openPreview = () => Object.assign(h.c.vertical, { route: 'preview', playlist: h.playlist, charts: h.c.vertical.charts ?? 'aerobeat', previewOrder: undefined, songEdits: undefined });
+  return h;
+}
+
+for (const phase of ['cached', 'inflight']) test(`Home prepares the Daily's first song once and Start reuses it (${phase})`, async () => {
+  const wait = deferred();
+  const h = homeApp(async () => { if (phase === 'inflight') await wait.promise; return 'home-selection'; });
+  h.preview(); const owner = h.c.vertical.previewPreparation;
+  assert.ok(owner, 'Home starts the speculative Daily song');
+  for (let i = 0; i < 8; i++) await turn();
+  assert.equal(h.calls.length, 1); assert.equal(h.calls[0].song, map); assert.equal(h.calls[0].via, 'daily');
+  assert.equal(h.calls[0].options.background, true);
+  h.preview(); assert.equal(h.c.vertical.previewPreparation, owner, 'Home ticks keep one owner');
+  h.openPreview(); h.preview();
+  assert.equal(h.c.vertical.previewPreparation, owner, 'opening the Daily Preview reuses the Home owner');
+  assert.equal(h.calls[0].options.signal.aborted, false);
+  const running = h.start(); await turn(); wait.resolve(); await running;
+  assert.equal(h.c.state.run, owner); assert.equal(h.calls.length, 1, 'Start reuses the Home preparation');
+  assert.deepEqual(h.played, ['home-selection']); assert.equal(h.consumed.length, 1);
+});
+
+test('Home prep is replaced when another playlist opens and skipped for removed or inadmissible choices', async () => {
+  const wait = deferred(); const h = homeApp(async () => wait.promise);
+  h.preview(); for (let i = 0; i < 8; i++) await turn();
+  const signal = h.calls[0].options.signal;
+  const other = { id: 'other', maps: [{ ...map, id: 'other-song' }] };
+  Object.assign(h.c.vertical, { route: 'preview', playlist: other, charts: 'aerobeat' });
+  h.preview(); for (let i = 0; i < 8; i++) await turn();
+  assert.equal(signal.aborted, true, 'one speculative song at a time');
+  assert.equal(h.calls.length, 2); assert.equal(h.calls[1].song.id, 'other-song');
+  wait.resolve('late');
+  for (const block of ['removed', 'loading', 'mouse', 'disconnected', 'unpaid-recipe']) {
+    const g = homeApp();
+    if (block === 'removed') g.playlist.removed = true;
+    if (block === 'loading') g.playlist.source = 'loading';
+    if (block === 'mouse') g.c.vertical.input = 'mouse';
+    if (block === 'disconnected') g.c.game.isConnected = false;
+    if (block === 'unpaid-recipe') { g.c.paidWorkoutAccess = () => false; g.c.choices = { mode: 'boxing', lane: 'off', knees: false }; }
+    g.preview(); for (let i = 0; i < 8; i++) await turn();
+    assert.equal(g.c.vertical.previewPreparation ?? null, null, block); assert.equal(g.calls.length, 0, block);
+  }
 });
 
 for (const phase of ['cached', 'inflight']) test(`ordinary Flow to Boxing replaces ${phase} preparation while Workout captures Boxing`, async () => {

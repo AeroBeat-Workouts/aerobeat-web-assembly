@@ -1522,18 +1522,20 @@ function selectPreviewModifier(key, value) {
   vertical.previewModifiers = { ...current, [key]: value };
   vertical.error = ""; refreshRound5();
 }
-/** Preview owns only the existing preparation slot, never native selection or Play. */
+/** Home/Preview own only the existing preparation slot, never native selection or Play. */
 function clearPreviewPreparation() {
   if (!vertical.previewPreparation) return;
   vertical.previewPreparation = null;
   nextSong.clear();
 }
-function workoutPreparationSnapshot(playlist, choices = previewChoices()) {
+// `selected` is the opened playlist's Preview song choices, if any.
+function workoutPreparationSnapshot(playlist, choices = previewChoices(),
+  selected = playlist === vertical.playlist ? { charts: vertical.charts, songEdits: vertical.songEdits } : null) {
   const { locked, ...modifiers } = previewModifiers();
   return { recipe: createRunRecipe(choices), settings: Object.freeze({ modifiers: Object.freeze(modifiers),
     difficulty: vertical.difficulty,
-    ...(playlist === vertical.playlist && { charts: vertical.charts }),
-    ...(playlist === vertical.playlist && vertical.songEdits && { songEdits: vertical.songEdits }),
+    ...(selected && { charts: selected.charts }),
+    ...(selected?.songEdits && { songEdits: selected.songEdits }),
     useTheme: isThemePickerTier(state.athleteTier) ? readPlaylistThemeToggle(pickerStorage(), playlist.id) !== false : true }),
     athlete: auth.athlete, tier: state.athleteTier, authGeneration: vertical.previewAuthGeneration,
     graph: game.graph, connectionGeneration: game.connectedGeneration, menu, profileGeneration: calibrationUi.generation,
@@ -1547,10 +1549,22 @@ function matchingPreviewPreparation(owner, playlist, map, snapshot) {
     // change acquired data. Native mode is still captured/applied by Workout.
     JSON.stringify(selectedApiRecipe(owner.recipe)) === JSON.stringify(selectedApiRecipe(snapshot.recipe)) && JSON.stringify(owner.settings) === JSON.stringify(snapshot.settings);
 }
+/** The one speculative first song: the open playlist's on Preview, else the Daily's on Home. */
+function speculativeFirstSong() {
+  if (vertical.route === "preview") {
+    const playlist = vertical.playlist;
+    return { playlist, map: previewQueue(vertical.previewOrder ?? playlist?.maps ?? [], vertical.songEdits)[0] };
+  }
+  const playlist = content.playlistOfTheDay;
+  if (vertical.route !== "home" || !playlist || ["loading", "empty"].includes(playlist.source) || playlist.removed) return null;
+  // Match what opening the Daily's Preview selects: catalog order, no song edits.
+  return { playlist, map: previewQueue(playlist.maps ?? [])[0], selected: { charts: vertical.charts ?? "aerobeat" } };
+}
 function preparePreviewSong() {
   if (starting || state.mode !== "menu") return;
-  const playlist = vertical.playlist, map = previewQueue(vertical.previewOrder ?? playlist?.maps ?? [], vertical.songEdits)[0];
-  if (vertical.input === "mouse" || vertical.route !== "preview" || !round5Host?.active || !map || map.library || game.isConnected === false) {
+  const target = vertical.input === "mouse" || !round5Host?.active || game.isConnected === false ? null : speculativeFirstSong();
+  const { playlist, map } = target ?? {};
+  if (!target || !map || map.library) {
     clearPreviewPreparation(); return;
   }
   const choices = previewChoices(), modifiers = previewModifiers();
@@ -1560,7 +1574,7 @@ function preparePreviewSong() {
       (!paidWorkoutAccess() && (choices.mode !== "flow" || choices.lane !== "off" || choices.knees || modified))) {
     clearPreviewPreparation(); return;
   }
-  const snapshot = workoutPreparationSnapshot(playlist, choices);
+  const snapshot = workoutPreparationSnapshot(playlist, choices, target.selected);
   if (matchingPreviewPreparation(vertical.previewPreparation, playlist, map, snapshot)) {
     if (JSON.stringify(vertical.previewPreparation.recipe) !== JSON.stringify(snapshot.recipe)) vertical.previewPreparation.recipe = snapshot.recipe;
     return;
@@ -1725,7 +1739,9 @@ function showRound5(route, supplied = null, actions = null) {
   }
   if (route !== "setup-webcam") game.setWebcamCalibrationCaptureEnabled(false);
   const previousRoute = vertical.route;
-  if (route !== "preview") { vertical.songAudioPreview?.stop(); clearPreviewPreparation(); }
+  if (route !== "preview") vertical.songAudioPreview?.stop();
+  // Home keeps the Daily's speculative first song; Preview may reuse it.
+  if (route !== "preview" && route !== "home") clearPreviewPreparation();
   if (calibrationUi.tracking && route !== "setup-webcam") {
     ++calibrationUi.generation;
     calibrationUi.tracking = false; calibrationUi.trackingPassed = false;
