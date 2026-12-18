@@ -7,8 +7,8 @@ import { state } from './data.js';
 
 export const socialSettingsState = {
   themes: {
-    fixture: 'unearned-free', tier: 'free', account: 'fixture-owner', collection: 'ready',
-    earnedThemeIds: [], completedWorkouts: 0, savedThemeId: 'aqua',
+    fixture: 'first-steps', tier: 'free', account: 'fixture-owner', collection: 'ready',
+    earnedThemeIds: [], completedWorkouts: 1, savedThemeId: 'aqua',
   },
   ghosts: {
     fixture: 'guest-local', tier: 'guest', account: null, source: 'off', localBest: true,
@@ -18,18 +18,7 @@ export const socialSettingsState = {
   },
 };
 const paid = tier => tier === 'paid' || tier === 'pro' || tier === 'premium' || tier === 'admin';
-const themeCatalog = [
-  { id: 'aqua', title: 'Aqua', requirement: 'Default · no achievement required' },
-  { id: 'frutiger-aero', title: 'Aero', requirement: 'Aero · complete 5 workouts' },
-  { id: 'winter-holidays', title: 'Winter Holidays', requirement: 'Winter Visitor · any workout Dec 18–26 UTC inclusive' },
-  { id: 'new-years', title: 'New Year’s', requirement: 'Midnight Mover · any workout Dec 28–Jan 2 UTC inclusive' },
-];
-function effectiveEarned(s) {
-  return s.account && s.collection === 'ready' ? s.earnedThemeIds : [];
-}
-function effectiveTheme(s) {
-  return s.savedThemeId === 'aqua' || (paid(s.tier) && effectiveEarned(s).includes(s.savedThemeId)) ? s.savedThemeId : 'aqua';
-}
+import { buildThemeCollection, themeRewardCatalog as themeCatalog } from '@aerobeat/web-ui/screens';
 // Common kit pages (settings-page.js) at the VR legibility tokens. Buttons keep their keys and the legacy pill
 // fields; a selection applies, then refreshes the page (tab/page are kept in nav params).
 function pill(nav, name, label, action, disabled = false, accent = false) {
@@ -55,23 +44,7 @@ function setThemeFixture(name) {
 }
 function themes(ctx) {
   const { kit, nav } = ctx;
-  const s = socialSettingsState.themes, earned = effectiveEarned(s), current = effectiveTheme(s);
-  const rows = [{ key: 'next-themes-status',
-    title: `Current: ${themeCatalog.find(t => t.id === current)?.title ?? 'Aqua'} · Your choice: ${themeCatalog.find(t => t.id === s.savedThemeId)?.title ?? 'Aqua'}`,
-    detail: [`${!s.account ? 'Signed out' : paid(s.tier) ? 'Pro Athlete' : 'Free Athlete'} · ${s.collection === 'loading' ? 'Loading rewards…' : s.collection === 'failed' ? 'Unable to load rewards' : 'Your rewards'} · First Steps: ${s.account && s.collection === 'ready' && s.completedWorkouts >= 1 ? 'Earned' : 'Not earned'} (1 workout)`] }];
-  themeCatalog.forEach(theme => {
-    const unlocked = theme.id === 'aqua' || earned.includes(theme.id);
-    const allowed = theme.id === 'aqua' || (unlocked && paid(s.tier));
-    const label = !unlocked ? 'Not earned' : !allowed ? 'Earned / Pro required' : current === theme.id ? 'Current theme' : 'Switch theme';
-    rows.push({ key: 'next-themes-row-' + theme.id, title: theme.title, detail: [theme.requirement],
-      choices: [pill(nav, 'next-themes-' + theme.id, label,
-        () => { if (theme.id === 'aqua' || (effectiveEarned(s).includes(theme.id) && paid(s.tier))) s.savedThemeId = theme.id; }, !allowed, current === theme.id)] });
-  });
-  const rules = [{ key: 'next-themes-rules', title: 'Annual Return', detail: [
-    'Missed a holiday? Earn it in the same UTC window next year.',
-    'No paid Vault bypass. Downgrade keeps your saved preference; Aqua is effective while ineligible.',
-    'Playlist themes are separate from your personal collection.',
-  ] }];
+  const s = socialSettingsState.themes;
   const labels = ['Free · no rewards yet', 'Pro · no rewards yet', 'First workout completed', 'Free · rewards earned',
     'Pro · rewards earned', 'Admin · rewards earned', 'Changed to Free', 'Rewards loading', 'Rewards unavailable', 'Signed out', 'Different athlete'];
   themeFixtures.forEach((name, i) => demoAction({ kit, name: 'next-themes-fixture-' + name,
@@ -80,9 +53,11 @@ function themes(ctx) {
       state.account = !s.account ? 'guest' : paid(s.tier) ? 'premium' : 'free';
       state.chrome?.rebuild(); nav.refresh();
     } }));
-  const tabs = [{ key: 'collection', label: 'Collection' }, { key: 'rules', label: 'Rules' }];
-  const tab = nav.params?.nkTab === 'rules' ? 'rules' : 'collection';
-  return nkPage(ctx, { prefix: 'settings-rewards', title: 'Themes', tabs, tab, rows: tab === 'rules' ? rules : rows, back: back(nav) }).parts;
+  return buildThemeCollection(ctx, { ...s, signedIn: Boolean(s.account), paid: paid(s.tier) }, id => {
+    if (id !== 'aqua' && !(s.account && s.collection === 'ready' && paid(s.tier) && s.earnedThemeIds.includes(id))) return;
+    s.savedThemeId = id;
+    nav.refresh();
+  }, back(nav));
 }
 const ghostFixtures = ['guest-local', 'free-completed', 'pro-friend', 'downgraded-owner', 'friend-revoked', 'friend-unavailable', 'no-eligible-run', 'busy', 'already-shared', 'withdrawn'];
 function setGhostFixture(name) {

@@ -6,7 +6,7 @@ import { state, FRIENDS, signedIn } from './data.js';
 import { buildOnboardingNav } from './onboarding-nav.js';
 import { demoAction } from './demo-picker.js';
 import { searchV2Scroll, listArrows, ARROW_ROW } from './screens-search-v2.js';
-import { createSafetyScreen, createDataScreen, createMultiplayerScreen, multiplayerOptionItems } from '@aerobeat/web-ui/screens';
+import { createSafetyScreen, createDataScreen, createSettingsMultiplayerScreen, multiplayerOptionItems } from '@aerobeat/web-ui/screens';
 import { mountScreen } from './shared-screen.js';
 import { socialScreen } from './settings-social.js';
 
@@ -246,20 +246,19 @@ function options(ctx) {
       if (band === 'under13') { state.account = 'guest'; state.chrome?.rebuild(); state.inputReady ? nav.go('home-v2', { panel: 'home' }) : nav.go('setup'); }
       else nav.go('age', { ...params, edit: !signup, multiplayerGuard: !signup });
     };
+    if (!signup) return mountScreen(ctx, createSettingsMultiplayerScreen, {
+      model: { signedIn: signedIn(), ageBand: band }, actions: { birthday: action, keepGuest: action },
+    }).parts;
     const subtitle = band === 'under13' ? 'AeroBeat accounts are for ages 13 and over.' : 'Complete your birthday before choosing multiplayer options.';
     const label = band === 'under13' ? 'Keep playing as a guest' : 'Continue to birthday';
-    if (signup) {
-      // Ceremony rule: the guard's action is the bottom-right Next ("Continue"); the subtitle says where it goes.
-      return [onboardingPanel(kit, 'ob-panel', null, { title: 'Multiplayer Options', subtitle: `${subtitle} ${label}.` }),
-        ...buildOnboardingNav(ctx, { step: 'multiplayer', canNext: true, nextLabel: 'Continue', onNext: action, onBack: () => nav.back() }).parts];
-    }
-    const p = page(ctx, 'multiplayer-panel', { title: 'Multiplayer Options', subtitle, w: pageWidth(menu, PAGE.card) });
-    return [p, pageButton(ctx, 'multiplayer-age', label, 800, p.page.contentTop + 24 + tokens(ctx).TARGET_MIN / 2, Math.min(p.page.inner, 520), action, { primary: true })];
+    // Ceremony rule: the guard's action is the bottom-right Next ("Continue"); the subtitle says where it goes.
+    return [onboardingPanel(kit, 'ob-panel', null, { title: 'Multiplayer Options', subtitle: `${subtitle} ${label}.` }),
+      ...buildOnboardingNav(ctx, { step: 'multiplayer', canNext: true, nextLabel: 'Continue', onNext: action, onBack: () => nav.back() }).parts];
   }
   if (signup) return signupOptions(ctx, band);
   const model = () => ({ signedIn: signedIn(), ageBand: multiplayerAgeBand(), preferences: multiplayerPreferences(),
     busy: params.status === 'saving', error: params.status === 'error' });
-  const screen = mountScreen(ctx, createMultiplayerScreen, { model: model(), actions: {
+  const screen = mountScreen(ctx, createSettingsMultiplayerScreen, { model: model(), actions: {
     setPreference(key, value) {
       if (nav.current !== 'settings-multiplayer' || nav.params !== params) return;
       if (!signedIn() || !['adult', 'teen'].includes(multiplayerAgeBand())) {
