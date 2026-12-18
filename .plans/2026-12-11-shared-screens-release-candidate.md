@@ -1,5 +1,7 @@
 # Latest shared-screen release candidate
 
+**Dec 17, 10:10 PM ET — 0ruxr / 55fdl / 0ruxr.46.** Latest served Game `a3701e21` with UI `1128c9a1`. Guest Search 570 → Global displayed “Global boards are for playlists.” No leaderboard requests, unexpected writes, page errors or active workout (`rc0112/search-copy-1797563217314`). Provider re-entry is with 06f3. After release, clear 7941 for one slot 5 Aqua run extended to a second Daily. Capture only JavaScript filename, line and column on failure, then sign out. Match against deployed `integration-DoZ9XUrB.js` before changing code.
+
 **Dec 17, 10:03 PM ET — 0ruxr / 55fdl / 685l #441.** At 9:54 PM ET the Coordinator cleared these two fixes together for Latest Game only after provider review. Provider review passed on `9d9f760f`. Combined Game `a3701e21` passed 139/139 focused tests and was pushed to `menu-integration`. Demo and UI unchanged. Verify the served build, then check Guest Search Global and Expert BeatSaver re-entry without starting a workout.
 
 **0ruxr.46 — second Daily.** Aero worked fresh. Aqua after Results and Home failed twice at `host-attach` with TypeError, including native Retry. No pending job. Inspect repeat webcam attachment before changing code. This investigation is separate from the publish. Both sign-outs passed. Demo reached Home in all four journeys; visual review and fresh Game Aqua remain with Themes.
