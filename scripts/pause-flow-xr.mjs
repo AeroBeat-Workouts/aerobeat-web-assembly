@@ -25,7 +25,9 @@ const browser = ws ? await chromium.connect(ws) : await chromium.launch({
 // For the panel check, use the map image URL reported by e2e-desktop-song-panel.mjs.
 const missingCover = process.env.VR_BLOCK_COVER_URL;
 const panelCheck = !!missingCover || process.env.VR_PANEL_COVER === '1';
-const candidate = panelCheck || process.env.VR_CALIBRATION_JOURNEY === '1';
+// VR_SCORE_START=1: measured Guest Daily → Pause → Restart, without calibration fault injection.
+const scoreCheck = process.env.VR_SCORE_START === '1';
+const candidate = scoreCheck || panelCheck || process.env.VR_CALIBRATION_JOURNEY === '1';
 const viewport = { width: 1280, height: 720 };
 const context = await browser.newContext({ viewport, deviceScaleFactor: 1,
   recordVideo: process.env.VR_RECORD_VIDEO === '1' ? { dir: out, size: viewport } : undefined });
@@ -70,7 +72,25 @@ async function select(key) {
 }
 
 // Keep the observer in a Playwright handle, not on the product or page globals.
-function observer(candidate) {
+function observer({ candidate, scoreCheck }) {
+  // Keep only the current paint, not text left over from a previous redraw.
+  const paints = new WeakMap();
+  if (scoreCheck) {
+    const proto = CanvasRenderingContext2D.prototype;
+    const { clearRect, fillText } = proto;
+    proto.clearRect = function (...args) {
+      clearRect.apply(this, args);
+      paints.delete(this.canvas);
+    };
+    proto.fillText = function (value, ...args) {
+      fillText.call(this, value, ...args);
+      if (this.globalAlpha > 0) {
+        const text = String(value);
+        if (text.toUpperCase() === 'SCORE') paints.set(this.canvas, []);
+        paints.get(this.canvas)?.push(text);
+      }
+    };
+  }
   const x = window.__integration, g = x.game, app = x.menu.app, xr = app.xr.session;
   let injectedProfile, violation = null;
   function calibration() {
@@ -104,6 +124,7 @@ function observer(candidate) {
       session: snap.session?.sessionId, source: g.graph.audio.getSource()?.id,
       audio: clock.playing, seconds: clock.positionSeconds, pressed: pad?.buttons[3]?.pressed,
       score: stats?.score, combo: stats?.combo, multiplier: stats?.multiplier,
+      ...(scoreCheck && { scorePaint: paints.get(parts.find(p => p.key === 'hud-score' && !p.removing && p.show >= .99 && p.want === 1)?.canvas) ?? [] }),
       progress: g.stickPauseHold?.progress, preparation: x.state.run?.preparation?.status,
       hudInteractive: hud && (typeof hud.onSelect === 'function' || !!hud.target?.live || x.menu.hands.targets.some(t => t.name === hud.id)) };
   }
@@ -204,6 +225,27 @@ async function candidateJourney() {
   await select('v2-hero');
   const preview = await screen('preview', 'preview', 'preview-workout-cta');
   assert(preview.daily && preview.playlist === preview.daily, 'Not the daily playlist');
+  if (scoreCheck) {
+    assert(!panelCheck, 'Run VR_SCORE_START separately from panel checks');
+    await select('preview-workout-cta');
+    // Wait for the panel, never for the expected values: blank paint must fail.
+    const first = await screen('score-start', 'playing', 'hud-panel');
+    await button('thumbstick', 1);
+    await wait(o => o.read().state === 'paused_manual', probe, 8000);
+    await button('thumbstick', 0);
+    const paused = await screen('score-paused', 'paused', 'pause-restart');
+    assert(paused.state === 'paused_manual' && !paused.audio && paused.map === first.map);
+    await select('pause-restart');
+    const restart = await screen('score-restart', 'playing', 'hud-panel');
+    assert(restart.map === first.map && restart.seconds < paused.seconds, 'Expected the same song to rewind');
+    for (const s of [first, restart]) {
+      assert(s.retained && s.tracking && s.audio && s.state === 'playing' && s.map && s.session);
+      assert(s.settled.includes('hud-score'), 'Missing score plate at song start');
+      assert.deepEqual(s.scorePaint, ['SCORE', '0', 'Combo', '0', 'Multiplier', '1x'],
+        `Unexpected ${s === first ? 'first play' : 'restart'} HUD paint: ${JSON.stringify(s.scorePaint)}`);
+    }
+    return;
+  }
   if (panelCheck) {
     await select('preview-workout-cta');
     const playing = await screen(missingCover ? 'playing-no-cover' : 'playing-cover', 'playing', 'hud-song');
@@ -266,7 +308,7 @@ try {
       c.quaternion.set(0, 0, 0, 1);
     }
   }, candidate);
-  probe = await page.evaluateHandle(observer, candidate);
+  probe = await page.evaluateHandle(observer, { candidate, scoreCheck });
   if (candidate) await candidateJourney();
   else await pauseJourney();
   assert.deepEqual(report.errors, []);
