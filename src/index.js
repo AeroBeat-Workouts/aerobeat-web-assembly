@@ -23,6 +23,7 @@ import { canonicalJson, prefixedSha256, validateGeneratedAudioManifest, verifyGe
 import { pulseXrJudgement } from "./xr-hit-haptics.js";
 import { composeKneeTimedActions, transformMusicalKneeCues } from "@aerobeat/web-content";
 import { createKneeHandSequenceRuntimeConfig, createXrKneeHandSequenceRuntimeConfig } from "./knee-hand-sequence-runtime.js";
+import { hostedSongScore } from "./integration/hosted-song-score.js";
 import { activeWorkoutHand, defaultWorkoutModifiers, normalizeWorkoutModifiers, workoutEquipmentPosesMatch, workoutModifierIds, workoutRuntimeModifierIds } from "./workout-modifiers.js";
 import { importKneeAnalysis, storedKneeAnalysis } from "./import-knee-analysis.js";
 import { normalizeAuthoredTransitionSelection, prepareAuthoredTransitionContent, bindAuthoredTransitionContent, authoredContentAt, authoredRenderEventsAt, authoredFrameSongMs, assertAuthoredTransitionInput, authoredTransitionCapabilities } from "./authored-transition-runtime.js";
@@ -1031,6 +1032,10 @@ export class AeroGame extends HTMLElement {
     // and hold all its sibling charts. Its own intent, so a different start package is selected
     // exactly like a library selection before this session's generation is taken.
     this.finishAdaptiveSong("restart");
+    this.songLeaderboard = purpose === "play" ? this.nextSongLeaderboard : null;
+    this.nextSongLeaderboard = null;
+    this.songAward = null;
+    this.songPost = null;
     if (purpose === "play") this.lastAthleteResult = null;
     const difficulty = this.athleteDifficulty;
     let adaptivePrepareError = null;
@@ -4077,7 +4082,7 @@ export class AeroGame extends HTMLElement {
           if (await freshNextFamily(this) !== prepared) return;
           if (!ready() || owner.ending) return;
           owner.ending = true;
-          this.hostedContinuationFeedback = { graph, generation, countdownGeneration: null, host, prepared, score: Number(graph.gameplay.getSnapshot().scorePartitions?.[0]?.score ?? 0) };
+          this.hostedContinuationFeedback = { graph, generation, countdownGeneration: null, host, prepared, score: 0 };
           void this.endHostedPlay("completed");
         } catch {} // Missing/failed freshness retains the normal terminal dwell.
       }, 0);
@@ -4147,8 +4152,11 @@ export class AeroGame extends HTMLElement {
           const g = graph.gameplay.getSnapshot(), p = Array.isArray(g.scorePartitions) ? g.scorePartitions[0] : null;
           const packageId = g.chartSwaps?.at(-1)?.toPackageId ?? g.session.packageId;
           const difficulty = libraryPackageTarget(this.libraryView?.collections ?? [], packageId)?.difficultyId;
-          return { servedLevel: difficultyLevels[difficulty], missingScore: p?.score == null,
-            score: Number(p?.score ?? 0), maxCombo: Number(p?.maxCombo ?? 0), hits: Number(p?.hits ?? 0), misses: Number(p?.misses ?? 0), state: g.session.state, timelinePositionMs: g.session.timelinePositionMs, athlete: this.lastAthleteResult, ...songActivity(g.session, this.sessionInputKind, p), ...this.songFever?.finish(g) }; })() : null;
+          const award = reason === "completed" ? this.songAward : null;
+          const score = award?.score ?? Number(p?.score ?? 0);
+          if (this.hostedContinuationFeedback) this.hostedContinuationFeedback.score = score;
+          return { servedLevel: difficultyLevels[difficulty], missingScore: p?.score == null || g.scorePartitions.some(part => part?.score == null),
+            score, songRankable: Boolean(award?.songRankable && this.songLeaderboard), songPost: this.songPost, maxCombo: Number(p?.maxCombo ?? 0), hits: Number(p?.hits ?? 0), misses: Number(p?.misses ?? 0), state: g.session.state, timelinePositionMs: g.session.timelinePositionMs, athlete: this.lastAthleteResult, ...songActivity(g.session, this.sessionInputKind, p), ...this.songFever?.finish(g) }; })() : null;
         this.hostedPlayEndReason = reason;
         const flat = Boolean(this.hostedFlat);
         let stopFailure = null;
@@ -4598,6 +4606,20 @@ export class AeroGame extends HTMLElement {
    * @param {"completed"|"stopped"|"restart"} reason
    */
   finishAdaptiveSong(reason) {
+    if (reason === "completed" && !this.songAward && (this.hostedVr || this.hostedFlat)) {
+      const gameplay = this.graph.gameplay.getSnapshot();
+      if (gameplay.session.purpose === "play" && gameplay.session.state === "completed") {
+        const family = this.activeMemorySongFamily;
+        const collection = this.libraryView?.collections?.find(entry => entry.collectionId === this.libraryView.selectedCollectionId);
+        const packages = family?.bundle?.packages ?? collection?.difficulties;
+        this.songAward = hostedSongScore(gameplay, packages, this.sessionInputKind, this.workoutModifiers);
+        // Authored fixed charts can play without an adaptive rating run.
+        if (!this.adaptiveRun && this.songAward.songRankable && this.songLeaderboard && this.athleteApi) {
+          this.submitSongPlay({ kind: "song_play", completed: true, input: this.sessionInputKind === "xr" ? "vr" : "webcam",
+            durationSec: Math.round(gameplay.session.timelinePositionMs / 1000), score: { points: this.songAward.score } });
+        }
+      }
+    }
     const run = this.adaptiveRun; if (!run) return null;
     this.adaptiveRun = null; this.adaptiveLastRun = run;
     let result = null, finished = null;
@@ -4631,10 +4653,21 @@ export class AeroGame extends HTMLElement {
       const provider = lineage?.sourceProvider ?? lineage?.provider ?? "beatsaver", sourceId = lineage?.sourceId ?? null;
       const eventTypes = new Map(content.resolvedEvents.map((event) => [String(event.eventId), String(event.authoredBeat?.type ?? "")]));
       const region = typeof this.athleteRegion === "function" ? this.athleteRegion() : this.athleteRegion;
-      const event = songPlayEvent({ result, sections: finished.sections ?? [], song: sourceId ? `${provider}:${sourceId}` : null, completed: reason === "completed", mode: result.ratingKey.startsWith("boxing") ? "boxing" : "flow", input: result.ratingKey.endsWith("-vr") ? "xr" : "camera", score: { points: Number(partition?.score ?? 0), combo: Number(partition?.maxCombo ?? 0) }, judgements: gameplay.judgements, eventTypes, region });
-      if (!event) return;
-      this.lastAthletePlayEvent = event;
-      void Promise.resolve(api.postPlay(event)).catch((error) => console.warn("Athlete activity:", error instanceof Error ? error.message : String(error)));
+      const event = songPlayEvent({ result, sections: finished.sections ?? [], song: sourceId ? `${provider}:${sourceId}` : null, completed: reason === "completed", mode: result.ratingKey.startsWith("boxing") ? "boxing" : "flow", input: result.ratingKey.endsWith("-vr") ? "xr" : "camera", score: { points: this.songAward?.score ?? Number(partition?.score ?? 0), combo: Number(partition?.maxCombo ?? 0) }, judgements: gameplay.judgements, eventTypes, region });
+      if (event) this.submitSongPlay(event);
+    } catch (error) { console.warn("Athlete activity:", error instanceof Error ? error.message : String(error)); }
+  }
+
+  submitSongPlay(event) {
+    const api = this.athleteApi;
+    if (!api) return;
+    try {
+      const board = event.completed && this.songAward?.songRankable ? this.songLeaderboard : null;
+      const submission = board ? Object.freeze({ ...event, song: `beatsaver:${board.id}`, context: board.context,
+        partial: false, completionId: crypto.randomUUID(), leaderboard: { id: board.id } }) : event;
+      this.lastAthletePlayEvent = submission;
+      const pending = Promise.resolve(api.postPlay(submission)).catch((error) => console.warn("Athlete activity:", error instanceof Error ? error.message : String(error)));
+      if (board) this.songPost = { id: board.id, pending };
     } catch (error) { console.warn("Athlete activity:", error instanceof Error ? error.message : String(error)); }
   }
 
@@ -4648,6 +4681,11 @@ export class AeroGame extends HTMLElement {
     if (api !== null && (!api || typeof api.postPlay !== "function")) throw new TypeError("athlete_api_invalid");
     this.athleteApi = api; this.athleteRegion = options.region;
     if (api === null) this.setAthleteDifficulty(null);
+  }
+
+  /** Host eligibility for one song only. @param {{id:string, context:string}|null} board */
+  setSongLeaderboard(board) {
+    this.nextSongLeaderboard = board?.id ? { id: board.id, context: board.context } : null;
   }
 
   /** Host playlist option for the next Play: 'auto' or 1..5 (Easy..ExpertPlus), returns effective value.
