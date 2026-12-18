@@ -1,5 +1,21 @@
 # Latest shared-screen release candidate
 
+**Dec 18, 1:30 PM ET — Pro attempt used. Do not repeat.** The single reserved emulated Quest 2 run on `eab954d2` stopped at `search-result-0` before Preview or playback. The recorded stage cannot distinguish selection failure from a later wait. Application and global sign-outs verified. Release reported to API; bb75 and c19 notified. No stereo proof of sign size, reduction or note clearance. No retry or substitute workout.
+
+**Next for 467:** Verify the isolated logo, Create, Home, Bookmark and toast batch (`622d2713` / `1f706b90` / `a08e2d73`). All three diffs passed whitespace checks. Verify Latest Guest and report served IDs, then separately reserve the My Goal session. The combined Settings/Avatar candidate `1b2fc18d` / `ffda8452` / `cbbe9676` with renderer `789a7f2b` built privately. The exact framing test passed after restoring all routes. Combined source tests passed 316/326; only the ten prior Preview hold failures remain. Keep Settings private while bb75 clarifies 7i64e and UI92 prepares Icon. Incoming yk7c0 #1944 `ed8d7e57` is not yet included.
+
+**Dec 18, 1:10 PM ET — 8qdh / 5xrbr framing diagnosis.**
+
+- Problem: shared framing must include Create and the weekly goal editor without dropping existing routes.
+- Observed symptom: `activated Friends/Privacy/Themes retain the same shared factory/framing` reports “The input did not match the regular expression” at the exact route assertion.
+- Root cause: after factory checks, the test reads `home-kit.js` as text. Its route list jumps from library to archive; Create now sits between them. Home also adds weekly-goal after home.
+- Evidence: matching SDK gives 167/172 vs 168/172 on unchanged Latest. Only the framing assertion is new. Factory failure is unlikely because those assertions passed first.
+- Failed approaches: linked SDK lacked createAuthoringScreen; selecting the matching SDK fixed imports, not the stale assertion.
+- Corrective action: preserve the full union in the merge and exact assertion. Do not relax matching.
+- Verification test: `node --test --test-name-pattern='activated Friends/Privacy/Themes' test/integration-round5-host.test.js` fails on `ca4c5176`. Repeat with merged routes and run Home, Settings, host and Search suites.
+- Related files/components: `src/integration/home-kit.js`, `test/integration-round5-host.test.js`.
+- Remaining uncertainty: four Settings failures also occur without Create. Verify separately with Settings integration and inspect served navigation.
+
 **Dec 18, 1:07 PM ET — Latest work resumed.** The subscription limit cleared on the replacement account. Verified both remote and served heads: Game `eab954d2` (width and restart, renderer `82c427f1`), Demo `adb14347`, UI `9a77d359`. Guest setup and recalibration returned Home and playback advanced 0.682→2.592 seconds. The saved Guest data does not establish the song or lane selection. The separate squeeze check may sample after calibration teardown; c19 is following up.
 
 **Next for 467:** API reserved slot 5 at 1:06 PM ET. Reconfirm Pico availability, then use the single cached Pro 860 Easy Mixed+360 attempt with knees off. Verify both sign-outs and independently review stereo sign size and note clearance. No retry. Logo and Create are staged privately (`ca4c5176`, UI `5c0539f5`, Demo `836ce9a3`), not served. Verify these and batch compatible Home, Bookmark and toast changes. Keep Latest stable during Pro. Report served builds to bb75; no RC or Live changes.
