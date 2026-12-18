@@ -1,34 +1,13 @@
 // Source-only predicates over the driver's existing passive native observations.
 // These witnesses do not drive input, change readiness or establish game acceptance.
-export function witnessedCameraContinue(checkpoint, route, events) {
-  if (checkpoint?.route !== 'setup-webcam' || !checkpoint.id
-    || !Number.isFinite(checkpoint.startedAt) || route !== 'home' || !Array.isArray(events)) return false;
-  let armed = null, clicked = null;
-  for (const event of events) {
-    const p = event.part;
-    if (event.kind === 'click') {
-      clicked = event.trusted === true && event.nativeCanvas === true && event.route === 'setup-webcam'
-        && event.consumed === null && event.ms >= checkpoint.startedAt && p?.id === checkpoint.id
-        && p.live === true && p.blocked === false && p.hidden === false && p.disabled === false
-        && !p.removing && p.show >= 0.99 && p.want === 1 ? event : null;
-    }
-    // input:click is published only when the existing onState sees the actual
-    // SAME-target consumption during that trusted DOM dispatch, after callback.
-    if (clicked && event.input === 'click' && event.route === 'home' && event.consumed === checkpoint.id
-      && event.ms >= clicked.ms && event.frame > clicked.frame && p?.id === checkpoint.id
-      && p.live === true && p.blocked === false && p.hidden === false && p.disabled === false) return true;
-    if (event.route === 'setup-webcam' && event.consumed === null
-      && event.arming?.id === checkpoint.id && event.arming.startedAt >= checkpoint.startedAt
-      && event.ms >= checkpoint.startedAt && p?.id === checkpoint.id
-      && p.live === true && !p.blocked && p.hidden === false && p.disabled === false
-      && !p.removing && p.show >= 0.99 && p.want === 1) armed = event;
-    if (armed && event.route === 'home' && event.consumed === checkpoint.id
-      && event.ms >= armed.ms && event.frame > armed.frame && p?.id === checkpoint.id
-      && p.live === true && !p.blocked && p.hidden === false && p.disabled === false) return true;
-    // Consumed parts legitimately retire with want=0/removing=true; eligibility
-    // comes from the preceding native arming sample, not their post-select want.
-  }
-  return false;
+export function witnessedCameraNext(nextId, attempt) {
+  if (!nextId || attempt?.id !== nextId || !Number.isFinite(attempt.startedAt)
+    || attempt.consumed !== true || attempt.input !== 'mouse' || !Array.isArray(attempt.timeline)) return false;
+  // Only the observer's trusted click or eligible mouse arm can latch this consume.
+  // Next may already be retiring; measurement and automatic Home happen later.
+  return attempt.timeline.some(event => event.kind === 'consume' && event.route === 'setup-webcam'
+    && Number.isFinite(event.ms) && event.ms >= attempt.startedAt && event.consumed === true
+    && event.input === attempt.input && event.currentHold?.consumedTargetId === nextId);
 }
 
 export function witnessedBetweenResume(expected, attempt) {
