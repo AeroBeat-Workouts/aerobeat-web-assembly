@@ -21,6 +21,7 @@ import { createXr } from "./xr.js";
 import { prewarmMenuXrParticipants } from "./xr-prewarm.js";
 import { createVerbs } from "./verbs.js";
 import { createThemeWorld, fadeTheme } from "./theme-world.js";
+import { createArEnvironment } from "./ar-environment.js";
 import { prepareMenuContent, normalizeMenuPlace } from "./content.js";
 
 /** @typedef {import("@aerobeat/web-contracts/menu-theme-contracts").MenuTheme} MenuTheme */
@@ -114,7 +115,7 @@ export async function createMenu({ pc, canvas, theme, content, coverUrl, nativeP
   let lists = prepareMenuContent(content, coverUrl);
 
   const SOFTWARE = detectSoftware();
-  const app = new pc.Application(canvas, { graphicsDeviceOptions: { antialias: !SOFTWARE, alpha: false } });
+  const app = new pc.Application(canvas, { graphicsDeviceOptions: { antialias: !SOFTWARE, alpha: true } });
   app.setCanvasFillMode(pc.FILLMODE_FILL_WINDOW);
   app.setCanvasResolution(pc.RESOLUTION_AUTO);
   const device = app.graphicsDevice;
@@ -836,7 +837,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
       mk.entity.setPosition(CAM_POS.x + dir.x * dist, CAM_POS.y + dir.y * dist, CAM_POS.z + dir.z * dist);
       mk.entity.setRotation(CAM_ROT);
       mk.entity.setLocalScale(size, size, 1);
-      theme.wrist.update(world.context, mk, { active: Boolean(armingName), x: w.x, y: w.y, dir, forward: fwd, dt, xr: false });
+      theme.wrist.update(world.foreground, mk, { active: Boolean(armingName), x: w.x, y: w.y, dir, forward: fwd, dt, xr: false });
     });
   }
 
@@ -856,7 +857,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     mk.entity.setRotation(CAM_ROT);
     mk.entity.setLocalScale(size, size, 1);
     const dir = new pc.Vec3().sub2(hit.point, CAM_POS).normalize();
-    theme.wrist.update(world.context, mk, { active: Boolean(armingName), x: hit.x, y: hit.y, dir, forward: FWD, dt, xr: true });
+    theme.wrist.update(world.foreground, mk, { active: Boolean(armingName), x: hit.x, y: hit.y, dir, forward: FWD, dt, xr: true });
   }
 
   // -------------------------------------------------------------------------
@@ -1050,6 +1051,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     Promise.all(ls.map((p) => Promise.all(p.artUrls.map(loadImage)))),
     Promise.all(ls.map((p) => Promise.all(p.songs.map((s) => loadImage(s.coverUrl)))))
   ]);
+  const arEnvironment = createArEnvironment({ pc, composition: app.scene.layers, camera, skyLayer, getWorld: () => world });
   async function loadWorld() {
     ({ eyeHeight, horizonY, clearColor, farClip } = theme.view);
     PITCH = -Math.atan((DH / 2 - horizonY) / FOCAL) / DEG;
@@ -1060,11 +1062,11 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     // PlayCanvas 2.21.4 snapshots the clip range on XR entry. Its camera
     // setter doesn't notify the live session when we replace the world.
     if (xr?.active) app.xr.session?.updateRenderState({ depthFar: farClip });
-    const [r, g, b] = hex(clearColor); camera.clearColor.set(r, g, b, 1);
+    const [r, g, b] = hex(clearColor); arEnvironment.loadWorld(r, g, b);
     if (!xr?.active) { rig.setPosition(CAM_POS); cam.setLocalEulerAngles(PITCH, 0, 0); }
     await theme.load(world.context);
     if (destroyed) { world.dispose(); return; }
-    marks = [0, 1].map((i) => /** @type {{entity: import("playcanvas").Entity, rim: number}} */ (theme.wrist.build(world.context, i)));
+    marks = [0, 1].map((i) => /** @type {{entity: import("playcanvas").Entity, rim: number}} */ (theme.wrist.build(world.foreground, i)));
     for (const mk of marks) mk.entity.enabled = false;
     sky = world.context.entity("sky");
     sky.setLocalScale(SKY_RADIUS, SKY_RADIUS, SKY_RADIUS);
@@ -1105,9 +1107,14 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     if (next.id === theme.id) return;
     const session = app.xr.session, previous = theme;
     const valid = () => !destroyed && xr.active && app.xr.session === session;
-    const cover = themeFade(); changingTheme = true; cover.root.enabled = true;
+    // In AR the menu already hides scenery; never black out the room.
+    const cover = xr.mode === 'ar' ? null : themeFade();
+    changingTheme = true;
     try {
-      await fadeTheme(app, cover.material, 0, 1, valid);
+      if (cover) {
+        cover.root.enabled = true;
+        await fadeTheme(app, cover.material, 0, 1, valid);
+      }
       if (!valid()) throw Object.assign(new Error('Theme switch cancelled'), { name: 'AbortError' });
       loadingTheme = true;
       verbs.destroy(); world.dispose(); marks = []; sky = null;
@@ -1123,13 +1130,13 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
       loadingTheme = false;
       // Exit during loading commits the completed world to the normal desktop view.
       // Never roll the registry back after a world has already been installed.
-      if (valid()) {
+      if (cover && valid()) {
         await fadeTheme(app, cover.material, 1, 1, () => !destroyed, 0);
         await fadeTheme(app, cover.material, 1, 0, () => !destroyed);
       }
     } finally {
       loadingTheme = false; changingTheme = false;
-      cover.material.setParameter('uOpacity', 0); cover.root.enabled = false;
+      if (cover) { cover.material.setParameter('uOpacity', 0); cover.root.enabled = false; }
     }
   }
 
@@ -1299,7 +1306,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
   await frames(2);
 
   return {
-    app, hands, get theme() { return theme; }, targets: objs, switchTheme,
+    app, hands, arEnvironment, get theme() { return theme; }, targets: objs, switchTheme,
     /** Changes screen: `{ id: "home" }`, `{ id: "preview", index }`, `{ id: "library" | "more" | <setPlace id> }`. Unknown ids are ignored (returns false). */
     goTo: goToScreen,
     /**
