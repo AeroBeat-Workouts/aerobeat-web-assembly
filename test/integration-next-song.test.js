@@ -9,6 +9,7 @@ import { collectionBatch } from "../src/integration/library-import.js";
 import { backgroundSongTask, createNextSongPreparation, songPreparationWait } from "../src/integration/next-song.js";
 import { createRunRecipe, selectedApiRecipe, applyRunAuthoredSelection } from '../src/integration/run-recipe.js';
 import { createSongPreparation, preparationFailureDetails } from '../src/integration/song-preparation.js';
+import { playCountdown } from '../src/play-countdown.js';
 import { defaultWorkoutModifiers } from '../src/workout-modifiers.js';
 import { difficultyLevels, createAdaptiveSongRun, recordAdaptiveSong, createGuestAthleteRatingStore, effectiveAthleteDifficulty, emptyAthleteRatingState, initialPreparedDifficulty, planAdaptiveSong } from "../src/athlete-adaptive.js";
 import { storedKneeAnalysis } from "../src/import-knee-analysis.js";
@@ -323,10 +324,11 @@ function producedHostRun({ auth = { athlete: null }, posted, xr = false, hostedA
     addEventListener: (name, callback) => { listeners[name] = callback; } };
   const identity = app.slice(app.indexOf('function dataAccountId()'), app.indexOf('function updateAccountDataView('));
   const week = app.slice(app.indexOf('async function refreshHomeWeek('), app.indexOf('function primaryView('));
+  const artwork = app.slice(app.indexOf('function menuArtwork('), app.indexOf('function imageFor('));
   const vertical = { difficulty: 'auto' };
-  const api = vm.runInNewContext(`let starting = false; ${week}; ${identity}; ${closeCalibration}; ${source}; ${recovery}; ${sync}; ${ending}; ${back}; ${endHandler};
+  const api = vm.runInNewContext(`let starting = false; ${artwork}; ${week}; ${identity}; ${closeCalibration}; ${source}; ${recovery}; ${sync}; ${ending}; ${back}; ${endHandler};
     ({startRun, playDownloaded, playSong, retrySongPreparation, skipPreparingSong, stopHostedForNavigation, exitActiveWorkout, endWorkout, backToMenu, refreshSongPreparation, flatGameView, syncBetween, syncFlatGameplay});`, {
-    setTimeout, clearTimeout, createRunRecipe, selectedApiRecipe, applyRunAuthoredSelection, createSongPreparation, preparationFailureDetails, DOMException,
+    setTimeout, clearTimeout, playCountdown, createRunRecipe, selectedApiRecipe, applyRunAuthoredSelection, createSongPreparation, preparationFailureDetails, DOMException,
     fullPlaylistRun, saveGuestScore, leaderboardRun, completedWorkout, workoutBoard, workoutGrade, sessionBoards: new Map(),
     boardKey: playlist => playlist.id, publicBoard: { reset() {} }, feverEnvelope() {},
     ...activity, auth, vertical, isApiPlaylist: p => p.source === 'aerobeat-api', crypto: globalThis.crypto, videoEnabled: () => false, refreshRound5: () => updates.push(vertical.homeWeek), isThemePickerTier: () => false, readPlaylistThemeToggle: () => true, pickerStorage: () => null,
