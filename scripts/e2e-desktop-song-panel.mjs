@@ -107,7 +107,7 @@ async function checkScoreReset(page) {
   console.log('PASS desktop Guest starting score and Pause > Restart');
 }
 
-async function checkCountdown(page) {
+async function checkCountdown(page, reason, prefix) {
   let map;
   for (const digit of [3, 2, 1]) {
     const frame = await (await page.waitForFunction(digit => {
@@ -120,21 +120,31 @@ async function checkCountdown(page) {
       const plate = parts.find(p => p.key === 'resume-countdown');
       if (!plate || window.songPaint(plate.canvas)?.text.at(-1) !== String(digit)) return false;
       return { digit, reason: countdown.reason, map: x.state.run.map.id, visible: parts.map(p => p.key) };
-    }, digit, { timeout: digit === 3 ? 180000 : 6000 })).jsonValue();
-    const path = join(out, `desktop-countdown-${digit}.png`);
+    }, digit, { timeout: digit === 3 && reason === 'initial_start' ? 180000 : 6000 })).jsonValue();
+    const path = join(out, `${prefix}-${digit}.png`);
     await page.screenshot({ path });
     console.log(JSON.stringify({ path, frame }));
-    assert.equal(frame.reason, 'initial_start');
+    assert.equal(frame.reason, reason);
     assert(!frame.visible.includes('pause-panel') && !frame.visible.includes('pause-resume'), 'Pause UI overlaps countdown');
     if (digit === 3) map = frame.map;
     assert.equal(frame.map, map);
   }
   const hud = await (await page.waitForFunction(playingHud, true, { timeout: 6000 })).jsonValue();
-  const path = join(out, 'desktop-countdown-gameplay.png');
+  const path = join(out, `${prefix}-gameplay.png`);
   await page.screenshot({ path });
   console.log(JSON.stringify({ path, hud }));
   assert(hud.guest && hud.desktop && hud.purpose === 'play' && hud.map, 'Expected desktop Guest play');
   assert.equal(hud.map, map);
+  return hud;
+}
+
+async function compareCountdown(page) {
+  const first = await checkCountdown(page, 'initial_start', 'desktop-countdown');
+  // The held T-pose triggers a real manual pause.
+  await select(page, 'pause-resume');
+  const resumed = await checkCountdown(page, 'manual_resume', 'desktop-resume');
+  assert.equal(resumed.map, first.map);
+  assert(resumed.seconds > first.seconds, 'Expected playback to continue');
 }
 
 async function capture(browser, blockedCover) {
@@ -173,7 +183,7 @@ async function capture(browser, blockedCover) {
     await page.screenshot({ path: join(out, 'calibration.png') });
     await select(page, 'v2-hero');
     await select(page, 'preview-workout-cta');
-    if (countdown) return await checkCountdown(page);
+    if (countdown) return await compareCountdown(page);
     if (scoreReset) return await checkScoreReset(page);
     await page.waitForFunction(playingHud, null, { timeout: 180000 });
     const path = join(out, `${label}.png`);
