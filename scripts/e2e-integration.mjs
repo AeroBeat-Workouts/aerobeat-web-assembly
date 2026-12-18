@@ -83,7 +83,7 @@ import { inspectBeatSaverArchive, computeBeatSaverMapHash } from '@aerobeat/web-
 import { preparationFailureDetails } from '../src/integration/song-preparation.js';
 import { installRound5CanvasObserver, captureRound5Snapshot } from './round5-capture-observation.mjs';
 import { installRound5BootObserver, assessRound5Boot } from './round5-boot-observation.mjs';
-import { menuToastMatches, witnessedCameraContinue, witnessedBetweenResume } from './round5-checkpoint-witness.mjs';
+import { menuToastMatches, witnessedBetweenResume } from './round5-checkpoint-witness.mjs';
 import { workoutAccountConfig } from './workout-account-fixture.mjs';
 import { featureProofConfig, readKneeLockFeature, readPreviewViewsFeature, readPreviewFeatureIntent, observeFeatureMediaPipeRequests, installFeatureFailureSanitizer, installKneeFeatureInput, installModifierFeatureObservation, assessMirroredFeature, assessAccessibilityFeature, assessPlaybackFeature } from './feature-proof-scenarios.mjs';
 import { installFeatureProofMedia } from './feature-proof-media.mjs';
@@ -3829,20 +3829,6 @@ async function round5FirstVertical(J) {
         } };
       const off = x.menu.hands.onState((s) => {
         frames++;
-        const setup = observation.cameraSetup;
-        if (setup && x.round5.route === 'setup-webcam') {
-          const part = [...x.round5.kit.items].find(p => p.key === 'camera-continue' && p.alive && !p.removing && p.id !== setup.nextId);
-          // Observe the NEW final Continue before native dwell can consume it.
-          if (part && !setup.checkpoint && s.consumed?.name !== part.id) setup.checkpoint = {
-            route: x.round5.route, id: part.id,
-            startedAt: s.arming?.target.name === part.id ? s.arming.startedAt : performance.now()
-          };
-          const c = x.game.getBodyCalibrationSnapshot();
-          if (part && part.id === setup.checkpoint?.id && c.source === 'webcam' && c.status === 'measured'
-            && c.fresh === true && c.tracking === true && c.calibrationId) setup.measured = {
-              source: c.source, status: c.status, fresh: c.fresh, tracking: c.tracking, calibrationId: c.calibrationId
-            };
-        }
         window.__round5DiagnosticRects = s.rects.map(([t, r]) => ({ name: t.name, ...r }));
         const id = s.consumed?.name ?? s.arming?.target.name ?? s.hover[0]?.name;
         const p = [...x.round5.kit.items].find((p) => p.id === id);
@@ -4002,34 +3988,20 @@ async function round5FirstVertical(J) {
         must(`${J.j} camera-only capture remains native tracking, not Home`, await route('setup-webcam'));
         await sameWorld('camera tracking'); noErrors(J, 'camera-only'); return;
       }
-      // Next and final Continue are different native generations at the same
-      // location. Arm the existing passive observer BEFORE selecting Next.
-      const nextId = await ev(() => {
-        const x = window.__integration;
-        const p = [...x.round5.kit.items].find(p => p.key === 'camera-continue' && p.alive && !p.removing);
-        window.__round5RayObservation.cameraSetup = { nextId: p?.id ?? null, checkpoint: null, measured: null };
-        return p?.id ?? null;
-      });
-      must(`${J.j} current native Next generation exists before calibration`, Boolean(nextId));
+      // Initial setup saves the measurement and opens Home without another click.
       await select('camera-continue');
-      await page.mouse.move(1, 1); // Leave Next's location before final Continue becomes enabled.
-      must(`${J.j} native webcam T-pose is genuinely measured and current`, await until(page, () => {
-        const x = window.__integration, setup = window.__round5RayObservation.cameraSetup;
-        if (!setup?.checkpoint || !setup.measured) return false;
-        if (x.round5.route === 'home') return true; // Exact native consumption is checked below.
+      await page.mouse.move(1, 1);
+      must(`${J.j} native webcam T-pose is genuinely measured and current on Home with a saved Guest profile`, await until(page, () => {
+        const x = window.__integration;
+        if (x.round5.route !== 'home') return false;
         const c = x.game.getBodyCalibrationSnapshot();
+        const saved = JSON.parse(localStorage.getItem('aerobeat.calibration.guest.v1') ?? 'null');
         return c.source === 'webcam' && c.status === 'measured' && c.fresh === true && c.tracking === true
-          && Boolean(c.calibrationId) && c.calibrationId === setup.measured.calibrationId;
+          && Boolean(c.calibrationId) && saved?.schemaVersion === 1 && c.measuredProfile?.units === 'projected_world'
+          && JSON.stringify(saved.profiles?.webcam) === JSON.stringify(c.measuredProfile);
       }, null, 120000));
-      const completion = await ev(() => ({ ...window.__round5RayObservation.cameraSetup, route: window.__integration.round5.route }));
-      const cameraCheckpoint = completion.checkpoint;
-      must(`${J.j} final Continue generation captured before native consumption`, cameraCheckpoint?.id && cameraCheckpoint.id !== nextId);
-      await snapshot(completion.route === 'home' ? 'home-before-continue' : 'webcam-calibrated');
-      if (completion.route !== 'home') await select('camera-continue');
-      const consumed = await ev(() => ({ route: window.__integration.round5.route, events: window.__round5RayObservation.events }));
-      must(`${J.j} exact-generation native Continue reaches Home`, witnessedCameraContinue(cameraCheckpoint, consumed.route, consumed.events));
     }
-    must(`${J.j} native Continue reaches Home with real content`, await route('home') && await until(page, () => { const c = window.__integration.content; return c?.recommended?.length >= 3 && c.recommended.every((p) => p.maps.length > 0 && p.source !== 'loading'); }, null, 90000));
+    must(`${J.j} native setup reaches Home with real content`, await route('home') && await until(page, () => { const c = window.__integration.content; return c?.recommended?.length >= 3 && c.recommended.every((p) => p.maps.length > 0 && p.source !== 'loading'); }, null, 90000));
     await sameWorld('Setup to Home'); if (!accountOnly) await snapshot('home');
     if (J.j === 'round5-first-vertical' && round5Mode === 'flat') {
       const previous = await ev(() => window.__integration.game.getBodyCalibrationSnapshot().calibrationId);
@@ -4761,11 +4733,10 @@ async function round5FirstVertical(J) {
       if (boundary) writeFileSync(path.join(outDir, `${prefix}-resume-boundary.json`), JSON.stringify(boundary, null, 2));
     }
     await world?.dispose();
-    const { events: rayEvents, attempt: lastAttempt, betweenReadiness, cameraSetup } = await ev(() => { const o = window.__round5RayObservation; o?.dispose(); return { events: o?.events ?? [], attempt: o?.attempt ?? null,
-      cameraSetup: o?.cameraSetup ?? null,
-      betweenReadiness: (window.__round5BetweenReadiness ?? []).map(({ id, samples, last, truncated }) => ({ id, samples, last, truncated })) }; }).catch(() => ({ events: [], attempt: null, betweenReadiness: [], cameraSetup: null }));
+    const { events: rayEvents, attempt: lastAttempt, betweenReadiness } = await ev(() => { const o = window.__round5RayObservation; o?.dispose(); return { events: o?.events ?? [], attempt: o?.attempt ?? null,
+      betweenReadiness: (window.__round5BetweenReadiness ?? []).map(({ id, samples, last, truncated }) => ({ id, samples, last, truncated })) }; }).catch(() => ({ events: [], attempt: null, betweenReadiness: [] }));
     const cameraEvents = await ev(() => { const o = window.__round5CameraObservation; o?.dispose(); return [...(o?.events ?? []), ...(window.__round5ClickEvents ?? [])]; }).catch(() => []);
-    if (J.j !== 'quest2-legibility' && !vrSmoke) writeFileSync(path.join(outDir, `${prefix}-native.json`), JSON.stringify({ scope: cameraOnly ? 'camera-only' : settingsOnly ? 'settings-version-only' : accountOnly ? 'fixture-account-capture' : startupOnly ? 'startup-only' : 'first-vertical', cameraLaunch, cameraEvents, cameraSetup, rayEvents, lastAttempt, betweenReadiness, mode: round5Mode, playMode: round5PlayMode, input: round5Input, cameraFixture: y4m, mediaPipeRequests: J.mediaPipeRequests, physicalHeadset: false, graphicsCoverage: 'IWER does not emulate opaque XR multisample framebuffers; physical Quest deleted-framebuffer/MSAA errors remain unproved here', fidelityVerdict: 'not assessed: PNG captures need registered reference comparison/token checks', inputs, inputAttempts, probes, popupChecks }, null, 2));
+    if (J.j !== 'quest2-legibility' && !vrSmoke) writeFileSync(path.join(outDir, `${prefix}-native.json`), JSON.stringify({ scope: cameraOnly ? 'camera-only' : settingsOnly ? 'settings-version-only' : accountOnly ? 'fixture-account-capture' : startupOnly ? 'startup-only' : 'first-vertical', cameraLaunch, cameraEvents, rayEvents, lastAttempt, betweenReadiness, mode: round5Mode, playMode: round5PlayMode, input: round5Input, cameraFixture: y4m, mediaPipeRequests: J.mediaPipeRequests, physicalHeadset: false, graphicsCoverage: 'IWER does not emulate opaque XR multisample framebuffers; physical Quest deleted-framebuffer/MSAA errors remain unproved here', fidelityVerdict: 'not assessed: PNG captures need registered reference comparison/token checks', inputs, inputAttempts, probes, popupChecks }, null, 2));
   }
 }
 
