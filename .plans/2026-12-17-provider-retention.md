@@ -2,6 +2,16 @@
 
 Owner: pico/session-06f3d9d1-7928-4bf7-9598-040351850733. Coordinator: pico/session-bb753827-0df8-4e8c-ab91-f9a08e21b1d1. Bead: aerobeat-web-ui-685l. Approved bounded repair assigned December 17 at 9:37 PM ET. Game integrator467 requests this isolated topic from published57ece3e8; no shared-tree edits or publication by this Lead.
 
+## Current decision — December 17, 10:13 PM ET
+The source repair is pushed at9d9f760ff7b50aab9fb088b9c7320962261f364c and integrated into authorized Latest Game a3701e21cd5394f4df987cb29c15529e78c81707, SDK1128c9a1751842228bcb0d461f0c59a6da9f979a, entry integration-DoZ9XUrB.js. Actual installed native Guest reentry passes. Fresh installed artifact review is the final open check before closing685l/#441. No SDK change or competing release.
+
+Installed Spark-D native desktop1600×1000 Search570→Expert/BeatSaver→Home→Search/same570→Preview exits0 with no page errors. Read-only observations retain difficulty4 and exact beatsaver:570@236173d5ba7dc379d480b9cb5fb6b4fa5abe77da. Actual before/after canvases paint Expert ● BeatSaver; parent opened after.png. Manifest source/UI guard passes. Evidence: ../provider685l-installed-a3701e21/{latest.json,before.png,after.png,before.json,after.json,result.json}; log ../provider685l-installed.log; runner ../provider685l-native.cjs. No playback was repeated; earlier natural completion exposed this same host reset path. Browser closed and shared flock released after bash-569 exit0;467 received explicit release for queued7941.
+
+Fresh QA e3667cb0-18cf-483f-957a-977e896bd00f completed GO at10:14 PM ET after opening BOTH actual installed PNGs and reading manifest, full JSON/log/runner and source regression. No demonstrated mismatch or actionable complexity. This is installed artifact review, not another browser run, served-byte hash verification, full playback, post-Results rerun, reload persistence or VR claim. Default/later AeroBeat are covered by source regression only. Acceptance row preview-provider-retention is PASS installed; all19 required rows retained,1/19 current verified and6/19 ever-proven.685l/#441 is complete; close owning Bead and commit/push final records. Other Preview/Scoreboard acceptance remains separate.
+
+## Final result
+Minimal session-provider retention shipped and verified on authorized Latest. Product repair9d9f760f;122/122 focused source checks, normal build, local native flow/fresh review, installed native flow/fresh review all pass. No new user-facing option or documentation change is needed; this plan records scope and limitations. No new findings or follow-up Beads were required by this repair. Historical execution notes below retain their original timing; the current decision above supersedes their old pending states.
+
 ## Diagnosis before edits
 
 ### Exact observed failure
