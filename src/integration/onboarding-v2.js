@@ -57,7 +57,9 @@ export function renderOnboardingV2(kit,route,initial,actions) {
     return {...base,title:'Music rights',subtitle:'One last account step',statement:'I have the rights to upload the music I add',
       guidance:view.error||'Required. Confirm only if this is true for music you add.',checked:view.checked??null,available:true};
   }
-  let entry;
+  let entry,stopEntry;
+  // A press on a suggestion or Confirm also leaves the VR keyboard; end it first so the hide cannot restore the typed draft.
+  const endEntry=()=>{const stop=stopEntry;stopEntry=null;stop?.();};
   const bodyActions={selectInput:id=>invoke(actions.selectInput,id),allowCamera:()=>invoke(actions.allowCamera),retryCamera:()=>invoke(actions.retry),
     enterVr:()=>invoke(actions.enterVr),retry:()=>invoke(actions.retry),
     selectValue:(key,index)=>invoke(actions.selectValue,key,index),
@@ -65,16 +67,16 @@ export function renderOnboardingV2(kit,route,initial,actions) {
       const xr=Boolean(kit.menu.xr?.active),centre=ctx.kit.layout.centre;
       entry??=createTextEntry(kit,kit.menu);
       invoke(actions.change,value,xr);
-      // Only query mode focuses the native input and mirrors composition in XR.
-      const request=immersiveSignup()?entry.requestQuery:entry.requestName;
-      return request({value,label:'Handle',maxLength:16,
-        bounds:xr&&view.editing?{...centre,y:centre.bottom-212,h:424}:undefined,
+      // XR uses the in-world Quest-style keyboard below the field (Quest's system keyboard delivers no text).
+      // Its slab (1125 wide) carries its own 25 px key padding, so it fills the 1140 panel with no extra inset.
+      return stopEntry=entry.requestName({value,label:'Handle',maxLength:16,
+        bounds:xr?{...centre,y:centre.bottom-283,h:566,inner:0}:undefined,
         onChange:name=>invoke(actions.change,name,xr),onSubmit:name=>invoke(actions.change,name,false),
-        onCancel:()=>invoke(actions.change,value,false)});
+        onCancel:name=>invoke(actions.change,name,false)});
     },
     adjustMonth:d=>invoke(actions.action,d<0?'month-down':'month'),adjustDay:d=>invoke(actions.action,d<0?'day-down':'day-up'),
     adjustYear:d=>invoke(actions.action,d===-10?'year-down-10':d===10?'year-up-10':d<0?'year-down':'year-up'),
-    editSave:()=>invoke(actions.action,'save'),chooseSuggestion:id=>invoke(actions.pick,id),setChecked:()=>invoke(actions.toggle)};
+    editSave:()=>invoke(actions.action,'save'),chooseSuggestion:id=>{endEntry();invoke(actions.pick,id);},setChecked:()=>invoke(actions.toggle)};
   function button(name,label,fn,allowed=enabled,side='right') {
     const geo=onboardingGeometry(kit.menu),three=Boolean(view.confirming||view.returning&&route==='setup-webcam'&&view.step==='framing'),
       vr=immersiveSignup(),barWidth=vr?ctx.kit.layout.centre.w:geo.w,
@@ -108,7 +110,7 @@ export function renderOnboardingV2(kit,route,initial,actions) {
     else if(route==='birthday'){
       if(view.confirming){button('age-change','Change',()=>invoke(actions.action,'edit'),enabled,'centre');button('age-yes',view.saving?'Saving…':'Yes',()=>invoke(actions.action,'confirm'),()=>!busy()&&!view.invalidDate);}
       else if(!view.editing)button('age-save',view.saving?'Saving…':'Confirm',()=>invoke(actions.action,'save'),()=>!busy()&&!view.invalidDate);
-    }else if(route==='handle')button('handle-confirm',view.saving?'Saving…':'Confirm',()=>invoke(actions.save),()=>enabled()&&!view.typing&&Boolean(view.draft));
+    }else if(route==='handle')button('handle-confirm',view.saving?'Saving…':'Confirm',()=>{endEntry();if(view.typing)invoke(actions.change,view.draft,false);invoke(actions.save);},()=>enabled()&&Boolean(view.draft));
     else if(route==='rights')button('rights-continue',view.saving?'Saving…':'Continue',()=>invoke(actions.save),()=>view.checked===true&&!busy());
     controls.forEach(([p,allowed])=>setOnboardingEnabled(kit,p,allowed()));
   }

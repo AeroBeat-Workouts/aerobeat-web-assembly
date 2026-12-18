@@ -394,7 +394,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
   const onVerbDown = (/** @type {PointerEvent} */ e) => {
     if (!flatInput() || (e.pointerType === "mouse" && e.button !== 0)) return;
     const { x, y } = canvasPoint(e);
-    verbs.press("p" + e.pointerId, { ...screenPointer(x, y), t: e.timeStamp });
+    verbs.press("p" + e.pointerId, { ...screenPointer(x, y), inBand: false, t: e.timeStamp });
   };
   const onVerbMove = (/** @type {PointerEvent} */ e) => {
     const id = "p" + e.pointerId;
@@ -403,7 +403,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     const { x, y } = canvasPoint(e);
     // event times: Chromium hands pointer moves over once per frame, so the flick speed uses
     // when each move happened, not when it arrived
-    verbs.move(id, { ...screenPointer(x, y), t: e.timeStamp });
+    verbs.move(id, { ...screenPointer(x, y), inBand: false, t: e.timeStamp });
   };
   const onVerbUp = (/** @type {PointerEvent} */ e) => verbs.release("p" + e.pointerId, e.timeStamp);
   canvas.addEventListener("click", onVerbClick);
@@ -958,20 +958,21 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     verbs.press(source, { ...rayPointer(o, d), onTarget: false }, { launch: true });
     if (verbs.pressed(source)) vrPresses.set(source, { source, squeeze: false });
   });
-  // A squeeze (grip) grabs the nearest spinnable along the ray, unless a hovered menu target is nearer.
+  // A squeeze uses this controller's actual beam. Scroll grips are captured in xr.js.
+  /** @param {unknown} source @param {import('playcanvas').Vec3} o @param {import('playcanvas').Vec3} d */
+  function gripPointer(source, o, d) {
+    const origin = xr.menuOrigin(source, o);
+    const menu = rayToDesign(origin, d);
+    return { x: menu?.x ?? 0, y: menu?.y ?? 0, o, d, onTarget: Boolean(menu?.overControl),
+      inBand: Boolean(menu && inBand(menu.x, menu.y)), endpoint: xr.beamTip(origin, d).clone() };
+  }
   /** @type {Map<unknown, {source: unknown, squeeze: true}>} */
   const squeezeIds = new Map();      // source -> its grab's press id (a source can hold trigger and squeeze at once)
   xr.onSqueeze((o, d, source) => {
-    if (screen.id === "hidden") return;
-    const sp = verbs.spinnableOnRay(o, d);
-    if (!sp) return;
-    if (hands.targets.some((h) => h.hovered && !h.disabled)) {
-      const menu = rayToDesign(o, d);
-      if (menu && menu.point.distance(o) <= sp.t) return;
-    }
+    if (!xr.active || !verbs.active) return;
     const id = squeezeIds.get(source) ?? { source, squeeze: /** @type {const} */ (true) };
     squeezeIds.set(source, id);
-    if (verbs.grab(id, { ...rayPointer(o, d), onTarget: false })) vrPresses.set(id, id);
+    if (verbs.grab(id, gripPointer(source, o, d))) vrPresses.set(id, id);
   });
   /** @type {Map<unknown, {source: unknown, squeeze: boolean}>} press id -> its source, and whether squeeze holds it */
   const vrPresses = new Map();
@@ -981,7 +982,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
       const ray = xr?.ray(source);
       if (!verbs.pressed(id)) vrPresses.delete(id);
       else if (!ray || !(squeeze ? ray.squeezing : ray.selecting)) { verbs.release(id); vrPresses.delete(id); }
-      else verbs.move(id, rayPointer(ray.o, ray.d));
+      else verbs.move(id, squeeze ? gripPointer(source, ray.o, ray.d) : rayPointer(ray.o, ray.d));
     }
   }
 
@@ -1351,6 +1352,15 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     onDestroy(fn) {
       onDestroy.push(fn);
       return () => { const index = onDestroy.indexOf(fn); if (index >= 0) onDestroy.splice(index, 1); };
+    },
+    // Drag stays on the starting panel plane even when the ray crosses another target.
+    screenToDesign(x, y) { return designProject(camera.screenToWorld(x, y, 1), new pc.Vec3()); },
+    rayToDesign(o, d, depth) {
+      const forward = d.dot(FWD);
+      if (forward <= 1e-4) return null;
+      const distance = (depth - rayO.sub2(o, CAM_POS).dot(FWD)) / forward;
+      if (distance <= 0) return null;
+      return designProject(rayP.copy(d).mulScalar(distance).add(o), new pc.Vec3());
     },
     /** Design-camera projection of a world point onto the 1600x1000 design frame (VR probe hook). */
     designProject: (/** @type {import("playcanvas").Vec3} */ p) => { const v = designProject(p, new pc.Vec3()); return { x: v.x, y: v.y, depth: v.z }; },

@@ -19,7 +19,7 @@ export function withPrimaryChrome(kit, initial, actions, selected, createBody) {
     ...ar.utilities(),
     ar.mode(whileActive(actions.fullscreen)),
     { id: 'calibrate', icon: 'calibrate', tip: 'Calibrate', onSelect: whileActive(actions.calibrate) },
-    { id: 'settings', icon: 'settings', tip: 'Settings', onSelect: whileActive(actions.settings) },
+    { id: 'sound', icon: 'volume', onSelect: whileActive(actions.audio) },
   ], onSelect: whileActive(key => actions[key === 'search' && selected === 'search' ? 'searchRoute' : key]?.()) });
   const removeBars = () => { bars.dispose?.(); for (const p of bars) kit.remove(p); };
   try { body = createBody(); } catch (error) { removed = true; removeBars(); throw error; }
@@ -43,7 +43,7 @@ export function withPrimaryChrome(kit, initial, actions, selected, createBody) {
 
 export function homeScreenModel(view) {
   if (view.model) return view.model;
-  const tile = (p, disabled) => ({ id: p.id, name: p.name, artwork: p.coverImage ?? null,
+  const tile = (p, disabled) => ({ id: p.id, name: p.name, artwork: p.coverImage ?? null, ...(p.heroArtwork && { heroArtwork: p.heroArtwork }),
     completed: null, disabled, hover: { summary: p.total ?? null,
       songs: (p.songs ?? []).map(s => ({ id: s.id, title: s.title, length: s.length ?? null })) } });
   const rows = [
@@ -78,7 +78,7 @@ export function renderWeeklyGoal(kit, initial, actions) {
     return { selectedDays: progress?.goalDays ?? 3, completedDays: progress?.completedDays ?? null,
       disabled: Boolean(view.savingGoal), saveDisabled: false, saveLabel: null, showBack: false, backDisabled: false };
   };
-  return withPrimaryChrome(kit, initial, actions, 'home', () => {
+  return withPrimaryChrome(kit, initial, actions, initial.goalEntry ?? 'home', () => {
     const body = createWeeklyGoalScreen({ kit }, { model: model(initial), actions: { chooseDays: actions.chooseDays } });
     return { get parts() { return body.parts; }, reveal: options => body.reveal(options), remove: () => body.remove(),
       update: view => body.update(model(view)) };
@@ -95,7 +95,6 @@ export function renderHomeV2(kit, initial, actions) {
         if (playlist) actions.selectPlaylist?.(playlist, part, input);
       },
       openFriends: (part, input) => actions.friends?.(undefined, part, input),
-      openProgress: actions.goal,
       ...actions.homeActions,
     } });
     return { get parts() { return body.parts; }, reveal: options => body.reveal(options), remove: () => { removed = true; body.remove(); },

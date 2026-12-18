@@ -30,7 +30,7 @@
 // rays into pointer samples ({x, y, o, d, onTarget, inBand}) and calls it.
 
 /** Verb name -> highest version this client supports (the theme kit's `clientVerbs`). */
-export const VERB_VERSIONS = Object.freeze({ pop: 1, draw: 1, launch: 1, spin: 1 });
+export const VERB_VERSIONS = Object.freeze({ pop: 1, draw: 2, launch: 1, spin: 1 });
 /** A webcam wrist held still this long (ms) over a draw surface starts a stroke. */
 export const DRAW_DWELL_MS = 300;
 /** A webcam wrist raised into the sky and held this long (ms) launches. */
@@ -50,7 +50,7 @@ export const SPIN_MAX_RAD_S = 12;
  * One pointer position, prepared by the runtime: x/y in the same pixels as hands.js (canvas CSS px
  * on screens, design px in VR), its world ray (o, unit d), and whether it is on a menu target or
  * inside the menu band; t: when it was there (ms, the `now` clock; a pointer event's timeStamp), else now.
- * @typedef {{x: number, y: number, o: Vec3, d: Vec3, onTarget: boolean, inBand: boolean, t?: number}} VerbPointer
+ * @typedef {{x: number, y: number, o: Vec3, d: Vec3, onTarget: boolean, inBand: boolean, endpoint?: Vec3, t?: number}} VerbPointer
  */
 /** @typedef {{point: Vec3 | null}} PopHit */
 /** @typedef {{phase: "start" | "move" | "end", point: Vec3, uv: [number, number]}} StrokeEvent */
@@ -68,6 +68,7 @@ export const SPIN_MAX_RAD_S = 12;
  * @typedef {Object} DrawSurfaceOptions
  * @property {{point?: VecLike, normal?: VecLike}} [plane] The surface plane (world). `point` defaults to
  *   the entity's live world position, `normal` to up (0, 1, 0).
+ * @property {'ray-endpoint'} [vr] Use grip at the beam tip instead of trigger on the plane.
  * @property {number} [radius] A disc of this radius (m) around the point, or
  * @property {readonly [number, number]} [extent] a width x height rectangle (m): width along u, height along v.
  * @property {(e: StrokeEvent) => void} onStroke Stroke start, move and end, with the world point and
@@ -152,7 +153,7 @@ export function createVerbs({ pc, now = () => performance.now(), paused = () => 
   // ---------------------------------------------------------------------------------------------
   /**
    * @typedef {{entity: import("playcanvas").Entity, point: Vec3 | null, normal: Vec3, u: Vec3, v: Vec3,
-   *   radius: number, width: number, height: number, onStroke: (e: StrokeEvent) => void, enabled: boolean, removed: boolean}} Surface
+   *   endpoint: boolean, radius: number, width: number, height: number, onStroke: (e: StrokeEvent) => void, enabled: boolean, removed: boolean}} Surface
    */
   /** @type {Surface[]} */
   const surfaces = [];
@@ -160,7 +161,7 @@ export function createVerbs({ pc, now = () => performance.now(), paused = () => 
    * @param {import("playcanvas").Entity} entity The surface's visual (drawing stops while it is disabled).
    * @param {DrawSurfaceOptions} options
    */
-  function addDrawSurface(entity, { plane = {}, radius, extent, onStroke }) {
+  function addDrawSurface(entity, { plane = {}, radius, extent, vr, onStroke }) {
     if (typeof onStroke !== "function") throw new TypeError("addDrawSurface needs onStroke");
     const hasRadius = typeof radius === "number" && radius > 0;
     const hasExtent = Array.isArray(extent) && extent.length === 2 && extent[0] > 0 && extent[1] > 0;
@@ -172,7 +173,7 @@ export function createVerbs({ pc, now = () => performance.now(), paused = () => 
     const v = new pc.Vec3().cross(normal, u).normalize();
     /** @type {Surface} */
     const s = {
-      entity, point: plane.point ? vec(plane.point) : null, normal, u, v,
+      entity, endpoint: vr === 'ray-endpoint', point: plane.point ? vec(plane.point) : null, normal, u, v,
       radius: hasRadius ? /** @type {number} */ (radius) : 0,
       width: hasExtent ? /** @type {readonly [number, number]} */ (extent)[0] : 0,
       height: hasExtent ? /** @type {readonly [number, number]} */ (extent)[1] : 0,
@@ -210,11 +211,11 @@ export function createVerbs({ pc, now = () => performance.now(), paused = () => 
     return { s, t, point, uv: [a / s.width + 0.5, b / s.height + 0.5] };
   }
   /** The nearest draw surface under a pointer that may use verbs, or null. @param {VerbPointer} p */
-  function surfaceAt(p) {
+  function surfaceAt(p, trigger = false) {
     if (p.onTarget || p.inBand) return null;
     /** @type {ReturnType<typeof surfaceHit>} */
     let best = null;
-    for (const s of surfaces) { const h = surfaceHit(s, p.o, p.d); if (h && (!best || h.t < best.t)) best = h; }
+    for (const s of surfaces) { if (trigger && s.endpoint) continue; const h = surfaceHit(s, p.o, p.d); if (h && (!best || h.t < best.t)) best = h; }
     return best;
   }
   /** @typedef {{s: Surface, point: Vec3, uv: [number, number]}} Stroke */
@@ -406,7 +407,7 @@ export function createVerbs({ pc, now = () => performance.now(), paused = () => 
    */
   function nearestOnRay(o, d) {
     let t = Math.min(poppableOnRay(o, d)?.t ?? Infinity, spinnableOnRay(o, d)?.t ?? Infinity);
-    for (const s of surfaces) { const h = surfaceHit(s, o, d); if (h && h.t < t) t = h.t; }
+    for (const s of surfaces) { if (s.endpoint) continue; const h = surfaceHit(s, o, d); if (h && h.t < t) t = h.t; }
     if (t < Infinity) return t;
     return skies.some((k) => k.enabled && d.y >= k.minSin) ? Infinity : null;
   }
@@ -428,7 +429,7 @@ export function createVerbs({ pc, now = () => performance.now(), paused = () => 
     release(id);
     lastStroked = false;
     if (!active() || p.onTarget || p.inBand) return;
-    const sp = spinnableOnRay(p.o, p.d), pop = poppableOnRay(p.o, p.d), h = surfaceAt(p);
+    const sp = spinnableOnRay(p.o, p.d), pop = poppableOnRay(p.o, p.d), h = surfaceAt(p, launchNow);
     if (sp && (!pop || sp.t < pop.t) && (!h || sp.t < h.t)) {
       // VR trigger on a spinnable does nothing (it spins with squeeze)
       if (!launchNow) presses.set(id, { stroke: null, spin: startGrab(sp, p), stroked: true });
@@ -440,12 +441,20 @@ export function createVerbs({ pc, now = () => performance.now(), paused = () => 
     if (launchNow) { const k = skyAt(p); if (k) launch(k, p); }
   }
   /**
-   * A grab-only press (VR squeeze): takes the nearest spinnable on the ray, else nothing.
+   * A VR squeeze grabs a spinnable or draws at the free beam endpoint.
    * @param {unknown} id @param {VerbPointer} p @returns {boolean} whether it grabbed
    */
   function grab(id, p) {
     release(id);
-    const sp = active() ? spinnableAt(p) : null;
+    if (!active() || p.onTarget || p.inBand) return false;
+    const sp = spinnableAt(p);
+    if (!sp && p.endpoint) {
+      const s = surfaces.find((s) => s.endpoint && s.enabled && s.entity.enabled);
+      if (!s || [...presses.values()].some((r) => r.stroke?.s === s)) return false;
+      const stroke = startStroke({ s, point: p.endpoint, uv: [0.5, 0.5], t: 0 });
+      presses.set(id, { stroke, spin: null, stroked: true });
+      return true;
+    }
     const g = sp ? startGrab(sp, p) : null;
     if (g) presses.set(id, { stroke: null, spin: g, stroked: true });
     return Boolean(g);
@@ -463,7 +472,9 @@ export function createVerbs({ pc, now = () => performance.now(), paused = () => 
       else { endGrab(r.spin); r.spin = null; }
     }
     if (!r?.stroke) return;
-    const h = ok ? surfaceHit(r.stroke.s, p.o, p.d) : null;
+    const { s } = r.stroke;
+    const h = !ok ? null : p.endpoint && s.endpoint && s.entity.enabled
+      ? { s, point: p.endpoint, uv: r.stroke.uv, t: 0 } : surfaceHit(s, p.o, p.d);
     if (h) moveStroke(r.stroke, h);
     else { endStroke(r.stroke); r.stroke = null; }
   }

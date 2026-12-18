@@ -17,7 +17,8 @@ function fixture(route,patch={},viewport={width:1600,height:1000}){
   globalThis.document={createElement:()=>({getContext:()=>({save(){},restore(){},measureText:s=>({width:String(s).length*6,actualBoundingBoxAscent:20})})})};
   globalThis.innerWidth=viewport.width;globalThis.innerHeight=viewport.height;
   const items=new Set(),ticks=new Set(),calls=[],removed=[];let serial=0;
-  const menu={xr:{active:viewport.xr===true},hands:{targets:[]},context:{worldAt:(x,y)=>vector(x,y)},app:{on(_e,fn){ticks.add(fn);},off(_e,fn){ticks.delete(fn);}},
+  const handListeners=new Set();
+  const menu={xr:{active:viewport.xr===true},hands:{targets:[],onState(fn){handListeners.add(fn);return()=>handListeners.delete(fn);}},context:{worldAt:(x,y)=>vector(x,y)},app:{on(_e,fn){ticks.add(fn);},off(_e,fn){ticks.delete(fn);}},
     addTarget(name,_root,handlers){const target={name,...handlers};this.hands.targets.push(target);return target;}};
   const kit={menu,items,get metrics(){return menuMetrics(menu);},get layout(){return menuLayout(menu);},add(spec){
     const p={...spec,id:`${spec.name}#${serial++}`,alive:true,show:1,want:1,mats:[],glassMats:[],base:vector(spec.x,spec.y),root:{enabled:true,setPosition(){}},inner:{setLocalEulerAngles(){}},
@@ -29,7 +30,7 @@ function fixture(route,patch={},viewport={width:1600,height:1000}){
   const actions=Object.fromEntries(['selectInput','signIn','switchAccount','allowCamera','retry','back','continue','enterVr','recalibrate','action','cancel','change','pick','more','toggle','save'].map(id=>[id,(...args)=>calls.push([id,...args])]));
   const screen=renderOnboardingV2(kit,route,view,actions);screen.reveal({delay:0});
   const find=name=>[...items].find(p=>p.name===name);
-  return {screen,view,kit,menu,items,calls,ticks,removed,find,press(name){const p=find(name);assert.ok(p,`${name} exists`);p.onSelect?.(p,'click');},scroll(prefix,target){const prior=globalThis.performance;let now=prior.now();globalThis.performance={now:()=>now};try{for(let i=0;i<12;i++){if(!find(target)?.disabled)break;const p=find(`${prefix}-down`);if(!p||p.disabled)break;p.onSelect(p,'click');for(let j=1;j<=20;j++){now+=50;for(const fn of ticks)fn();}}}finally{globalThis.performance=prior;}},
+  return {screen,view,kit,menu,items,calls,ticks,removed,find,consume(id){for(const fn of [...handListeners])fn({consumed:id?{name:id}:null});},press(name){const p=find(name);assert.ok(p,`${name} exists`);p.onSelect?.(p,'click');},scroll(prefix,target){const prior=globalThis.performance;let now=prior.now();globalThis.performance={now:()=>now};try{for(let i=0;i<12;i++){if(!find(target)?.disabled)break;const p=find(`${prefix}-down`);if(!p||p.disabled)break;p.onSelect(p,'click');for(let j=1;j<=20;j++){now+=50;for(const fn of ticks)fn();}}}finally{globalThis.performance=prior;}},
     cleanup(){screen.remove();[globalThis.document,globalThis.innerWidth,globalThis.innerHeight]=previous;}};
 }
 function text(f,name){const result=[],noop=()=>{},g=new Proxy({measureText:s=>({width:String(s).length*6,actualBoundingBoxAscent:20}),fillText:s=>result.push(String(s)),createLinearGradient:()=>({addColorStop(){}})},
@@ -158,7 +159,7 @@ test('signup has one Confirm; account edits retain confirmation and date guards'
 test('under-13 actual notice only continues through existing guest/cancel intent',t=>{
   const f=fixture('birthday',{under13Notice:true});t.after(()=>f.cleanup());assert.match(text(f),/13 or older/);assert.equal(f.find('month'),undefined);f.press('age-guest-continue');assert.deepEqual(f.calls,[['cancel']]);
 });
-test('VR signup mirrors native composition and change without saving; flat and VR edit keep name entry',()=>{
+test('VR signup and edit use the Quest-style keyboard; flat uses the native name input (gtj6w)',()=>{
   for(const [xr,editing] of [[true,false],[false,false],[true,true]]){
     const h=fixture('handle',{draft:'Sky',editing},{width:1600,height:1000,xr});
     try{
@@ -167,18 +168,39 @@ test('VR signup mirrors native composition and change without saving; flat and V
       document.createElement=tag=>tag==='input'?input:create(tag);
       document.body={appendChild(){}};
       h.press('handle-field');
-      if(editing){assert.ok(h.find('name-keyboard-done'));assert.ok(!input.focused);continue;}
-      assert.equal(input.focused,true);assert.equal(input.maxLength,16);
-      assert.equal(input.type,xr?'search':'text');assert.equal(h.find('key-q'),undefined);
-      if(!xr){assert.deepEqual(h.calls,[['change','Sky',false]]);continue;}
-      input.dispatchEvent(new Event('compositionstart'));
-      input.dispatchEvent(Object.assign(new Event('compositionupdate'),{data:'_'}));
-      assert.deepEqual(h.calls.at(-1),['change','Sky_',true]);
-      input.value='Sky_7';input.dispatchEvent(new Event('change'));
-      assert.equal(input.removed,true);
-      assert.deepEqual(h.calls,[['change','Sky',true],['change','Sky_',true],['change','Sky_7',false]]);
+      if(!xr){
+        assert.equal(input.focused,true);assert.equal(input.maxLength,16);assert.equal(input.type,'text');
+        assert.equal(h.find('key-q'),undefined);assert.deepEqual(h.calls,[['change','Sky',false]]);continue;
+      }
+      assert.ok(!input.focused,'XR never focuses a DOM input');assert.equal(h.find('keyboard-slab').text,'Sky');
+      const field=h.find('handle-field'),slab=h.find('keyboard-slab');
+      assert.ok(slab.y-slab.h/2>=field.y+field.h/2,'The keyboard sits below the handle field');
+      h.press('key-symbols');h.press('key-shift');h.press('key-q');
+      assert.deepEqual(h.calls.at(-1),['change','Sky_1',true],'Handle keeps a literal underscore');
+      h.press('key-enter');
+      assert.deepEqual(h.calls.at(-1),['change','Sky_1',false]);assert.equal(h.find('keyboard-slab'),undefined);
     }finally{h.cleanup();}
   }
+});
+
+test('VR Handle: a picked suggestion or Confirm wins over the keyboard hiding on that same press (gtj6w F1/F3)',()=>{
+  const h=fixture('handle',{draft:'Sky'},{width:1600,height:1000,xr:true});
+  // Like the host: change/pick repaint the body with the new draft/typing state.
+  const apply=(name,typing)=>h.screen.update({...h.view,draft:name,typing});
+  const open=()=>{h.press('handle-field');const id=h.find('handle-field').id;h.consume(id);h.consume(null);assert.ok(h.find('keyboard-slab'));};
+  try{
+    open();h.press('key-q');apply('Skyq',true);
+    // F1: the hands call onSelect first, then report the pressed suggestion as the consumed target.
+    const pick=h.find('suggest-0');h.press('suggest-0');apply(h.view.names[0],false);h.consume(pick.id);
+    assert.equal(h.find('keyboard-slab'),undefined,'Picking a suggestion hides the keyboard');
+    assert.deepEqual(h.calls.slice(-2),[['change','Skyq',true],['pick',h.view.names[0]]],'The pick is the last word; no hide restores the typed draft');
+    // F3: one Confirm press with the keyboard open ends typing and saves the current value.
+    open();h.press('key-z');apply('Skyz',true);
+    const confirm=h.find('handle-confirm');disabled(h,'handle-confirm',false);
+    const before=h.calls.length;h.press('handle-confirm');h.consume(confirm.id);
+    assert.equal(h.find('keyboard-slab'),undefined,'Confirm hides the keyboard');
+    assert.deepEqual(h.calls.slice(before),[['change','Skyz',false],['save']]);
+  }finally{h.cleanup();}
 });
 
 test('suggestions fill the handle draft; only Confirm saves; rights remain request-only',()=>{
@@ -188,10 +210,11 @@ test('suggestions fill the handle draft; only Confirm saves; rights remain reque
     h.screen.update({...h.view,names:['Updated#9876']});h.press('suggest-0');assert.deepEqual(h.calls.at(-1),['pick','Updated#9876']);
     h.screen.update({...h.view,draft:'Sky_7'});assert.match(text(h,'handle-field'),/Sky_7/);
     h.press('back');h.press('handle-confirm');assert.deepEqual(h.calls.slice(-2),[['back'],['save']]);
-    for(const guard of [{saving:true},{typing:true}]){
-      h.screen.update({...h.view,draft:'Sky_7',...guard});disabled(h,'handle-confirm',true);disabled(h,'back',true);
-      h.press('handle-confirm');h.press('back');if(guard.saving)h.press('suggest-0');assert.equal(h.calls.length,4);
-    }
+    h.screen.update({...h.view,draft:'Sky_7',saving:true});disabled(h,'handle-confirm',true);disabled(h,'back',true);
+    h.press('handle-confirm');h.press('back');h.press('suggest-0');assert.equal(h.calls.length,4);
+    // Typing leaves Confirm live (one press ends typing and saves) but still blocks Back.
+    h.screen.update({...h.view,draft:'Sky_7',typing:true});disabled(h,'handle-confirm',false);disabled(h,'back',true);
+    h.press('back');assert.equal(h.calls.length,4);
   }finally{h.cleanup();}
   const f=fixture('rights');try{disabled(f,'rights-continue',true);const check=f.find('rights-checkbox');assert.ok(check);f.scroll('rights',check.name);f.press(check.name);assert.deepEqual(f.calls,[['toggle']]);assert.equal(f.view.checked,false);f.screen.update({...f.view,checked:true});f.press('rights-continue');assert.deepEqual(f.calls.at(-1),['save']);f.screen.update({...f.view,saving:true,checked:true});disabled(f,'rights-continue',true);}finally{f.cleanup();}
 });

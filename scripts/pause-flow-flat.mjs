@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { access, mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { chromium } from 'playwright';
+import { observeCovers } from './observe-play-covers.mjs';
 
 const [url, out, mode = 'both'] = process.argv.slice(2);
 const video = process.env.AEROBEAT_E2E_CAMERA_Y4M;
@@ -15,6 +16,10 @@ if (!url || !out || !video || !['both', ...Object.keys(sizes)].includes(mode)) {
   throw Error('Set AEROBEAT_E2E_CAMERA_Y4M; supply built integration URL, output directory and optionally desktop|phone|both');
 }
 await access(video);
+
+// CHECK_PLAY_COVERS=1 adds cover samples to journey.json alongside existing
+// loading, playing, pause and resumed stills. Uploads may predate the workout.
+const checkCovers = process.env.CHECK_PLAY_COVERS === '1';
 
 // Project live kit targets exactly as in e2e-integration's flat Guest journey.
 function observe() {
@@ -139,6 +144,7 @@ async function journey(browser, profile) {
     return returned;
   }
   try {
+    if (checkCovers) await page.addInitScript(observeCovers);
     const response = await page.goto(url, { waitUntil: 'load', timeout: 90000 });
     assert(response?.ok(), `Entry HTTP ${response?.status()}`);
     const setup = await wait('fresh Guest setup', s => s.route === 'setup' && s.targets['setup-webcam'], 90000);
@@ -261,6 +267,7 @@ async function journey(browser, profile) {
     if (inApp()) await capture('failure', await read().catch(() => ({}))).catch(() => {});
     throw error;
   } finally {
+    if (checkCovers && inApp()) report.covers = await page.evaluate(() => window.__playCovers()).catch(() => null);
     await writeFile(path.join(dir, 'journey.json'), JSON.stringify(report, null, 2));
     await page.close();
   }

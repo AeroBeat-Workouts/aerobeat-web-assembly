@@ -256,6 +256,8 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, drawRay, equip
 
   // Project and draw from the same tip. Keep native poses intact for world verbs and grip.
   const equipment = new pc.Vec3(), freeEnd = new pc.Vec3();
+  /** @param {import('playcanvas').Vec3} origin @param {import('playcanvas').Vec3} d */
+  const beamTip = (origin, d) => freeEnd.copy(d).mulScalar(1.75).add(origin);
   function menuOrigin(source, nativeOrigin) {
     const tip = equipmentRayOrigin?.(source.handedness);
     return tip ? equipment.set(tip.x, tip.y, tip.z) : nativeOrigin;
@@ -305,7 +307,7 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, drawRay, equip
         hands.setRay(hit ? { x: hit.x, y: hit.y, pressed: s.selecting } : { x: -1e5, y: -1e5, pressed: s.selecting });
       }
       // Keep a finite menu beam even when pointing parallel to or away from the panel.
-      const end = aim?.overControl ? aim.point : freeEnd.copy(d).mulScalar(1.75).add(origin);
+      const end = aim?.overControl ? aim.point : beamTip(origin, d);
       const color = s === src ? ON : OFF;
       color.a = ray.alpha = Math.min(1, ray.alpha + dt / 0.12);
       drawRay(origin, end, color, s === src);
@@ -316,7 +318,7 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, drawRay, equip
   }
 
   return {
-    menuOrigin,
+    menuOrigin, beamTip,
     /** Whether WebXR is present at all (secure context and a WebXR browser). */
     get supported() { return supported; },
     /** Legacy VR availability; AR support is independent. */

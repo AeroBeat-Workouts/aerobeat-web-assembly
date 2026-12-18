@@ -1,4 +1,5 @@
 // @ts-check
+import { artwork } from './cover-variants.js';
 // API-backed playlists for the integration build (AeroBeat API, contract: aerobeat-docs
 // docs/architecture/generated-chart-service-api.md at 6c6bd1f).
 //
@@ -157,7 +158,7 @@ export function toMenuPlaylist(playlist, beatsaverMaps = new Map()) {
     const video = typeof s.video === 'string' && /^https:\/\/[^/\s]+\/\S+$/iu.test(s.video) && URL.canParse(s.video) ? s.video : null;
     maps.push({
       id: provider === "beatsaver" ? mapId : `${provider}:${mapId}`, name: bs?.name ?? title, songName: title,
-      artist: bs?.artist ?? "", mapper: bs?.mapper ?? "", cover: bs?.cover ?? null,
+      artist: bs?.artist ?? "", mapper: bs?.mapper ?? "", cover: bs?.cover ?? null, ...artwork(s.coverVariants),
       ...(video ? { video } : {}),
       ...(provider === 'beatsaver' && Array.isArray(s.beatsaverDifficulties) && {
         beatsaverDifficulties: [2, 3, 4, 5].filter(level => s.beatsaverDifficulties.includes(level)),
@@ -171,7 +172,7 @@ export function toMenuPlaylist(playlist, beatsaverMaps = new Map()) {
   // themeId: the playlist's catalog theme (theme kit contract playlistThemeFieldName), when it names one.
   // A removed playlist (DMCA) never plays: no maps, and `removed` says why and what replaces it.
   const removed = playlistRemoval(playlist);
-  return { id: String(playlist.id ?? ""), name: String(playlist.title ?? playlist.id ?? "AeroBeat"), owner: "AeroBeat", source: "aerobeat-api", cover: removed ? null : cover, maps: removed ? [] : maps, themeId: typeof playlist.themeId === "string" && playlist.themeId ? playlist.themeId : null,
+  return { id: String(playlist.id ?? ""), name: String(playlist.title ?? playlist.id ?? "AeroBeat"), owner: "AeroBeat", source: "aerobeat-api", cover: removed ? null : cover, ...(!removed && artwork(playlist.coverVariants)), maps: removed ? [] : maps, themeId: typeof playlist.themeId === "string" && playlist.themeId ? playlist.themeId : null,
     ...(typeof playlist.date === "string" ? { date: playlist.date } : {}),
     ...(typeof playlist.description === "string" && playlist.description.trim() ? { description: playlist.description.trim() } : {}),
     ...(removed ? { removed } : {}), ...(playlist.swapped === true ? { swapped: /** @type {const} */ (true) } : {}) };
@@ -352,6 +353,11 @@ function requireSelectedProfile(response, selector) {
   if (Object.keys(profile).length !== 4 || !Object.keys(requested).every(key => profile[key] === requested[key])) throw new Error("selected workout profile mismatch or unavailable");
 }
 
+/** @param {ApiResponse} response */
+function preparationServiceError(response) {
+  return Object.assign(new Error(serviceReason(response)), { signInRequired: response.status === 401 });
+}
+
 /** Observe only the exact returned job, retaining its last real response for UI detachment.
  * Re-entry is GET-only: never resubmit a known generation.
  * @param {ApiClient} api @param {{provider: string, mapId: string}} song @param {SongPorts} ports @param {string|null} selector @param {string} via @param {ApiResponse} [initialPick] */
@@ -364,11 +370,11 @@ async function resolveSongJob(api, song, ports, selector, via, initialPick) {
     : initialPick ?? await api.submitPick({ provider: song.provider, mapId: song.mapId, via, ...(selector === null ? {} : { recipe: { musicalVariants: JSON.parse(selector) } }) }, ports.signal);
   const location = resume?.location ?? response.location;
   for (let polls = 0; ; polls++) {
-    if (response.status !== 200 && response.status !== 202) throw new Error(serviceReason(response));
+    if (response.status !== 200 && response.status !== 202) throw preparationServiceError(response);
     const state = String(response.body?.state);
     if (location) songProgress(ports, { phase: 'job', state,
       job: Object.freeze({ location, provider: song.provider, mapId: song.mapId, selector, state, observedAt: Date.now() }) });
-    if (state === 'failed') throw new Error(serviceReason(response));
+    if (state === 'failed') throw preparationServiceError(response);
     if (selector !== null && response.body?.selectedMusicalProfile !== undefined) requireSelectedProfile(response, selector);
     if (state === 'done') return response;
     if (!['queued', 'leased'].includes(state) || !location) throw new Error(selector === null ? 'server workout job Location unavailable' : 'selected workout job Location unavailable');
@@ -377,7 +383,7 @@ async function resolveSongJob(api, song, ports, selector, via, initialPick) {
     await pollDelay(ports.signal);
     await songCheckpoint(ports);
     response = await api.getJson(location, { signal: ports.signal });
-    if (response.status !== 200) throw new Error(serviceReason(response));
+    if (response.status !== 200) throw preparationServiceError(response);
   }
 }
 
@@ -433,7 +439,7 @@ async function resolveOrdinarySong(api, song, ports, via, initialPick) {
 /**
  * Builds the AEROPKG1 packages for one API song, or says why it cannot.
  * @param {ApiClient} api @param {{provider: string, mapId: string}} song @param {SongPorts & {packageResponse?: ApiResponse, audioResponse?: ReturnType<typeof acquireSongAudio>}} ports
- * @returns {Promise<{ok: true, packages: ExportedPackage[], songName: string} | {ok: false, status: number, reason: string, packageMissing?: boolean}>}
+ * @returns {Promise<{ok: true, packages: ExportedPackage[], songName: string} | {ok: false, status: number, reason: string, signInRequired?: boolean, packageMissing?: boolean}>}
  */
 export async function buildSongPackages(api, song, ports) {
   const rendered = await renderSongAssets(api, song, ports);
@@ -483,7 +489,7 @@ async function renderSongAssets(api, song, ports) {
   const audioResponse = beatsaver ? null : ports.audioResponse ?? acquireSongAudio(api, song, ports, selector);
   void audioResponse?.catch(() => {});
   const pkg = await packageRequest;
-  if (pkg.status !== 200 || !pkg.body) return { ok: false, status: pkg.status, reason: serviceReason(pkg), packageMissing: pkg.status === 404 };
+  if (pkg.status !== 200 || !pkg.body) return { ok: false, status: pkg.status, reason: serviceReason(pkg), signInRequired: pkg.status === 401, packageMissing: pkg.status === 404 };
   const bundle = /** @type {Parameters<typeof exportConvertedPackages>[0]["bundle"]} */ (/** @type {unknown} */ (pkg.body));
   if (selector !== null && (!Array.isArray(bundle.packages) || !bundle.packages.length)) return { ok: false, status: 422, reason: "selected workout package family unavailable" };
   const manifest = obj(bundle.audioManifest), source = obj(manifest.source), edits = obj(manifest.edits);
@@ -577,7 +583,7 @@ export async function prepareApiSong(api, map, ports, say, via = "playlist") {
     built = await build();
     await songCheckpoint(ports);
   }
-  if (!built.ok) throw new Error(built.reason);
+  if (!built.ok) throw Object.assign(new Error(built.reason), { signInRequired: 'signInRequired' in built && built.signInRequired === true });
   const source = { sourceProvider: map.provider, sourceId: map.mapId, songName: built.songName || map.songName };
   if (ports.importConverted && "bundle" in built) {
     try {

@@ -1,7 +1,8 @@
 // @ts-check
+import { artwork } from './cover-variants.js';
 
 /** @typedef {import('@aerobeat/web-vendor-beatsaver').AeroBeatSaverVendorService} Vendor */
-/** @typedef {Awaited<ReturnType<Vendor['getMapById']>> & {readonly aerobeatReady?:boolean, readonly beatsaverDifficulties?:readonly number[]}} MapRecord */
+/** @typedef {Awaited<ReturnType<Vendor['getMapById']>> & {readonly aerobeatReady?:boolean, readonly coverVariants?:import('./cover-variants.js').CoverVariants, readonly beatsaverDifficulties?:readonly number[]}} MapRecord */
 /** @typedef {Readonly<{query:string, tags:readonly string[], order:string, page:number, pages:number, total:number|null, results:readonly MapRecord[], selected:MapRecord|null, versionHash:string|null, loading:boolean, error:string, canNext:boolean, canPrevious:boolean}>} SearchSnapshot */
 /** @typedef {{provider:'beatsaver', mapId:string, versionHash:string, map:MapRecord, version:MapRecord['versions'][number]}} Selection */
 
@@ -21,7 +22,7 @@ export async function chartReadiness(request, records) {
         const row = body.maps[index];
         if (row?.mapId === mapId && row.sourceVersionHash === sourceVersionHash && typeof row.ready === 'boolean')
           ready.set(`${mapId}:${sourceVersionHash}`, {
-            aerobeatReady: row.ready,
+            aerobeatReady: row.ready, ...artwork(row.coverVariants),
             ...(Array.isArray(row.beatsaverDifficulties) && {
               beatsaverDifficulties: Object.freeze([2, 3, 4, 5].filter(level => row.beatsaverDifficulties.includes(level))),
             }),
@@ -168,7 +169,9 @@ export function createSearchController({ vendor, request, onSelect, onChange }) 
         detailAbort = null;
         const versionHash = map.versions[0]?.hash ?? null;
         const row = state.results.find(m => m.mapId === map.mapId && m.versions[0]?.hash === versionHash);
-        const selected = row?.beatsaverDifficulties ? Object.freeze({ ...map, beatsaverDifficulties: row.beatsaverDifficulties }) : map;
+        const selected = row?.beatsaverDifficulties || row?.coverVariants ? Object.freeze({ ...map,
+          ...(row.beatsaverDifficulties && { beatsaverDifficulties: row.beatsaverDifficulties }),
+          ...(row.coverVariants && { coverVariants: row.coverVariants }) }) : map;
         publish({ selected, versionHash });
       } catch (error) {
         if (disposed || generation !== detailGeneration) return;

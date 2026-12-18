@@ -6,6 +6,10 @@ import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { installIwerFlowActor, stopIwerFlowActor } from './iwer-flow-actor.mjs';
 
+import { observeCovers } from './observe-play-covers.mjs';
+
+// CHECK_PLAY_COVERS=1 adds throttled workout texture and network samples to pause-flow.json.
+const checkCovers = process.env.CHECK_PLAY_COVERS === '1';
 const [, , url, out] = process.argv;
 const iwer = readFileSync(process.env.AEROBEAT_IWER || new URL(import.meta.resolve('iwer/build/iwer.min.js')), 'utf8');
 if (url === '--check') {
@@ -18,7 +22,8 @@ mkdirSync(out, { recursive: true });
 const ws = process.env.AEROBEAT_E2E_BROWSER_WS;
 const browser = ws ? await chromium.connect(ws) : await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH,
-  args: ['--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'],
+  args: ['--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required',
+    ...(checkCovers ? ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] : [])],
 });
 // Measure twice, then inject missing native geometry at Preview. VR_RECORD_VIDEO=1 records either journey.
 const candidate = process.env.VR_CALIBRATION_JOURNEY === '1';
@@ -96,6 +101,9 @@ function observer(candidate) {
       ...(candidate && { ...calibration(), violation, playlist: x.round5.playlistId, daily: x.content?.playlistOfTheDay?.id,
         settled: parts.filter(p => !p.removing && p.show >= .99 && p.want === 1).map(p => p.key),
         tracking: snap.safety?.ready === true && snap.safety.freshCalibrationRequired === false && g.xrPresentation?.lostSinceMs === null }),
+      visibility: xr.visibilityState, facing: g.xrPresentation?.body?.facingYawRad,
+      lane: g.graph.renderer.gameplayRoot?.getLocalEulerAngles()?.y,
+      world: g.graph.renderer.worldRoot?.getLocalEulerAngles()?.y,
       digit: snap.countdown?.value, reason: snap.countdown?.reason, map: x.state.run?.map?.id,
       session: snap.session?.sessionId, source: g.graph.audio.getSource()?.id,
       audio: clock.playing, seconds: clock.positionSeconds, pressed: pad?.buttons[3]?.pressed,
@@ -219,10 +227,24 @@ async function candidateJourney() {
   assert(later.seconds > start.seconds + .5, 'Song clock did not advance');
 }
 try {
+  if (checkCovers) {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+    report.cpuRate = 4;
+    await page.addInitScript(observeCovers);
+  }
   await page.addInitScript({ content: `${iwer}\n;(() => { const d = new IWER.XRDevice(IWER.metaQuest2); d.installRuntime({forceInstall:true}); window.__xrDevice=d; })();` });
   assert((await page.goto(url, { waitUntil: 'load', timeout: 90000 }))?.ok());
   await wait(() => window.__integration?.round5?.route === 'setup' && window.__integration.menu.xr.available, null, 90000);
   report.build = await page.evaluate(() => window.__integration.build);
+  if (checkCovers) {
+    report.renderer = await page.evaluate(() => {
+      const gl = window.__integration.menu.app.graphicsDevice.gl;
+      const debug = gl.getExtension('WEBGL_debug_renderer_info');
+      return gl.getParameter(debug?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER);
+    });
+    assert.match(report.renderer, /SwiftShader/i, 'Cover capture requires SwiftShader, including on connected browsers');
+  }
   await select('setup-vr'); // Trusted click also requests the session. No second entry or Continue.
   await wait(() => window.__integration.menu.app.xr.active && window.__integration.round5.route === 'setup-vr');
   await page.evaluate(candidate => {
@@ -247,6 +269,13 @@ try {
   else await page.screenshot({ path: join(out, 'failure.png'), timeout: 5000 }).catch(() => {});
   throw error;
 } finally {
+  if (checkCovers) {
+    // Keep partial evidence on journey failures. A pause-flow pass isn't a cover verdict.
+    report.covers = await page.evaluate(() => window.__playCovers()).catch(() => null);
+    report.missingCompressedCovers = ['between', 'playing', 'paused'].filter(route =>
+      !report.covers?.samples.some(s => s.route === route && s.visible && s.upload?.calls > 0 &&
+        s.width === s.expectedEdge && s.height === s.expectedEdge));
+  }
   try {
     await context.close();
     if (video) {
@@ -282,14 +311,55 @@ async function pauseJourney() {
   await wait(() => window.__integration.round5.route === 'preview' && !window.__integration.menu.moving);
   await shot('preview');
   await select('preview-workout-cta');
-  await wait(o => ['between', 'playing'].includes(o.read().route), probe);
+  await wait(([o, covers]) => {
+    const s = o.read();
+    return s.route === 'playing' || (s.route === 'between' && (!covers || s.visible.includes('between-song')));
+  }, [probe, checkCovers]);
   await shot('workout-start');
+  if (process.env.VR_SYSTEM_MENU) {
+    await wait(o => o.read().reason === 'initial_start', probe, 180000);
+    await page.evaluate(() => {
+      const a = -Math.PI / 8;
+      const d = window.__xrDevice;
+      d.quaternion.set(0, Math.sin(a), 0, Math.cos(a));
+      for (const side of [-1, 1]) {
+        const c = d.controllers[side < 0 ? 'left' : 'right'];
+        c.position.set((.3 + side * .2) / Math.SQRT2, 1.1, (-.3 + side * .2) / Math.SQRT2);
+      }
+    });
+    await shot('turned');
+  }
   await wait(o => {
     const s = o.read(); return s.preparation === 'error' || (s.state === 'playing' && s.audio && s.visible.includes('hud-pause'));
   }, probe, 180000);
   const initial = await shot('playing');
   assert(initial.state === 'playing' && initial.session && initial.map && initial.source, 'Daily playback unavailable');
   assert.equal(initial.hudInteractive, false, 'XR pause indicator still accepts ray input');
+  if (process.env.VR_SYSTEM_MENU) {
+    const interrupted = [];
+    for (const state of ['visible-blurred', 'visible']) {
+      await page.evaluate(v => window.__xrDevice.updateVisibilityState(v), state);
+      await page.waitForTimeout(2000);
+      interrupted.push(await shot(state));
+    }
+    await page.waitForTimeout(2500);
+    const after = await shot('returned');
+    assert.equal(after.visibility, 'visible');
+    for (const s of [...interrupted, after]) {
+      assert(s.sameXR && s.session === initial.session && !s.audio && s.state === 'paused_manual');
+      assert(!s.visible.includes('between-progress') && s.visible.includes('pause-resume'));
+      assert(Math.abs(s.seconds - after.seconds) < .05);
+    }
+    assert(Math.abs(initial.world + initial.lane + 45) < 2, 'Playfield not ahead at song start');
+    await select('pause-resume');
+    await wait(o => o.read().reason === 'manual_resume', probe);
+    await page.evaluate(() => window.__xrDevice.quaternion.set(0, 0, 0, 1));
+    await wait(([o, seconds]) => { const s = o.read(); return s.state === 'playing' && s.audio && s.seconds > seconds + .5; }, [probe, after.seconds]);
+    const resumed = await shot('resumed');
+    assert(resumed.sameXR && resumed.session === initial.session && resumed.source === initial.source);
+    assert(!resumed.visible.includes('between-progress') && Math.abs(resumed.world - initial.world) < .1);
+    return;
+  }
   // Keep swinging through both stick gestures so intervening notes can score too.
   await page.evaluate(installIwerFlowActor);
   const waitForCombo = () => wait(o => {

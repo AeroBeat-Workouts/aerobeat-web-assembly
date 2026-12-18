@@ -48,7 +48,8 @@ function result(id, playlist, actions) {
     p?.id === playlist.id && p.maps[0]?.id === first.id && p.maps[0].provider === first.provider)?.maps[0].cover;
   const total = playlist.totalSeconds ?? (maps.every(m => time(m.seconds))
     ? maps.reduce((sum, m) => sum + m.seconds, 0) : null);
-  return { id, name, artwork: playlist.coverImage ?? (cover ? actions.imageFor?.(cover) : null) ?? null,
+  const variants = playlist.coverVariants ?? (playlist.cover ? undefined : first.coverVariants);
+  return { id, name, artwork: playlist.coverImage ?? (cover || variants ? actions.imageFor?.(cover, variants) : null) ?? null,
     duration: time(total) ?? undefined, completed: typeof completed === 'boolean' ? completed : undefined,
     songs: maps.map(m => ({ id: m.id, title: m.songName || m.name, length: time(m.seconds) })),
     disabled: !actions.openPlaylist };

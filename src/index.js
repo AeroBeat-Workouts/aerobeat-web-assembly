@@ -1,6 +1,7 @@
 // @ts-check
 
 import "@aerobeat/web-style/aero-theme.css";
+import { playCountdown } from './play-countdown.js';
 import {
   conversionRecipeIds,
   createEquipmentConfigIdentity,
@@ -444,7 +445,7 @@ export class AeroGame extends HTMLElement {
     this.xrLoadingLabel = null;
     /** VR presentation (slice 1): the XR session drives display frames instead of window rAF. @type {{generation:number,body:ReturnType<typeof createXrCalibration>,mode:"flow"|"boxing"|null,calibration:ReturnType<typeof createXrCalibration>,recentred:boolean,automaticFeedback:boolean,playCalibrationId:string|null,playCalibrationSeq:number,hostedStart?:boolean,estimatedBody?:boolean,tposeSinceMs:number|null,lostSinceMs:number|null,pausePressed:boolean,resumePressed:boolean,stickPressed:boolean,recalibrate:boolean,menuSinceMs:number|null,exiting:boolean,fadeInFromMs:number|null}|null} */
     this.xrPresentation = null;
-    /** @type {{app:any,camera:any,parent?:any}|null} Host scene while playing inside a VR menu's session (playInHostedVr). */
+    /** @type {{app:any,camera:any,parent?:any,removeVisibility?:()=>void}|null} Host scene while playing inside a VR menu's session (playInHostedVr). */
     this.hostedVr = null;
     this.hostedPlayEnding = false; /** @type {Promise<void>|null} */ this.hostedPlayEndPromise = null; /** @type {object|null} */ this.hostedPlayEndOwner = null;
     /** @type {string|null} */ this.hostedPlayEndReason = null; /** @type {number|null} */ this.hostedCompletedAtMs = null;
@@ -3617,7 +3618,7 @@ export class AeroGame extends HTMLElement {
         }
       }
       try {
-        const beforeAdvance = graph.gameplay.getSnapshot().session; const audioClock = graph.audio.getClockSnapshot();
+        const { session: beforeAdvance, countdown } = graph.gameplay.getSnapshot(); const audioClock = graph.audio.getClockSnapshot();
         // Disable the mid-game T-pose recalibration gesture while the session is in
         // active gameplay (playing/countdown) so a T-pose held during a move never
         // commits a new calibration generation that would pause the game. Initial
@@ -3681,6 +3682,17 @@ export class AeroGame extends HTMLElement {
           try {
             graph.gameplay.advance({ timestampMs:advanceTimestampMs, clock:audioClock, ...(visualTest ? (productionTestFrame === null ? {} : {input:productionTestFrame.input,interaction:productionTestFrame.interaction}) : xrPlay ? (input ? {input} : {}) : {input}), ...(equipmentMode === null || advanceEquipmentPoses === null ? {} : {equipmentPoses:advanceEquipmentPoses}), lease:this.leaseSnapshotForGameplay() });
           } finally { this.scoringFrameEquipmentProjector = null; }
+          // Lock the lane to the athlete at the end of the initial count, not
+          // while selecting the song. Later glances and resumes must not steer it.
+          if (xrPlay && this.hostedVr && beforeAdvance.state === "countdown" && countdown?.reason === "initial_start" && graph.gameplay.getSnapshot().session.state === "playing") {
+            const head = graph.renderer.getXrViewerPose(), rig = this.xrPresentation;
+            if (head && rig?.mode) {
+              const { facingYawRad } = xrCalibrationFromHead(head);
+              rig.body = createXrCalibration({ ...rig.body, facingYawRad });
+              rig.calibration = xrModeCalibration(rig.body, rig.mode);
+              graph.renderer.setXrRig(xrRendererRig(rig.calibration));
+            }
+          }
           this.songFever?.observe(graph.gameplay.getSnapshot());
           if (this.xrPresentation) this.pulseXrHits(graph, judgementsBefore);
           if (!visualTest && !xrPlay) {
@@ -3912,7 +3924,14 @@ export class AeroGame extends HTMLElement {
     this.hostedXrHudVisible = true;
     graph.renderer.setFeedbackTextVisible?.(true);
     this.removeAttribute?.("data-hosted-native-hud-hidden");
-    const owner = { ...host, preparing: true };
+    const xrSession = host.app.xr.session;
+    const onVisibility = () => {
+      if (this.hostedVr !== owner || owner.preparing || this.hostedPlayEnding || xrSession.visibilityState === "visible") return;
+      const session = graph.gameplay.getSnapshot().session;
+      if (session.purpose === "play" && session.state === "playing") void this.pause("xr_visibility").catch(error => this.handleError(error));
+    };
+    const owner = { ...host, preparing: true, removeVisibility: () => xrSession?.removeEventListener?.("visibilitychange", onVisibility) };
+    xrSession?.addEventListener?.("visibilitychange", onVisibility, { signal: this.activeAbort.signal });
     this.hostedVr = owner; this.hostedAttachSessionGeneration = this.sessionGeneration;
     let readinessOwner = null;
     try {
@@ -4270,6 +4289,7 @@ export class AeroGame extends HTMLElement {
     this.graph?.renderer?.setFeedbackTextVisible?.(true);
     this.removeAttribute?.("data-hosted-native-hud-hidden");
     if (!this.hostedVr && !this.hostedFlat) return;
+    this.hostedVr?.removeVisibility?.();
     this.hostedVr = null; this.hostedFlat = null; this.hostedCompletedAtMs = null; this.hostedCompletion = null;
     this.syncVrButton();
   }
@@ -4902,7 +4922,11 @@ export class AeroGame extends HTMLElement {
     if (this.xrLoadingLabel && !continuation) hud = { lines: ["Loading song", this.xrLoadingLabel] };
     else if (session.purpose === "play" && this.sessionInputKind === "xr" && this.sessionStartRequested) {
       if (session.state === "calibrating" || session.state === "paused_tracking") hud = { lines: [session.state === "paused_tracking" ? "Controllers lost" : "Get ready", "Hold a T-pose: arms out to the sides"] };
-      else if (session.state === "countdown") hud = { lines: [String(gameplay.countdown?.value ?? ""), ...(continuation ? ["Song complete", `Score ${continuation.score}`] : [])], emphasis: "countdown" };
+      else if (session.state === "countdown") {
+        const result = continuation ? ["Song complete", `Score ${continuation.score}`] : [];
+        if (!this.signCountdown) hud = { lines: [String(gameplay.countdown?.value ?? ""), ...result], emphasis: "countdown" };
+        else if (result.length) hud = { lines: result };
+      }
       else if (session.state === "paused_manual") hud = { lines: ["Paused  " + score, "A / X: resume", "Stick click: recalibrate"] };
       else if (session.state === "completed") hud = { lines: ["Song complete", score] };
       else if (session.state === "playing") hud = { lines: [score, `Combo ${combo} ${comboMultiplierLabel(combo)}`] };
@@ -4970,6 +4994,11 @@ export class AeroGame extends HTMLElement {
       return { input: Object.freeze({ sourceIdentity, calibration: Object.freeze({ calibrationId: null, readiness: "calibration_required" }), tracking: Object.freeze({ gameplayPaused: false, freshCalibrationRequired: true }), countdownFrozen: false, latestEvidence: null, straightQualifications: empty }) };
     }
     if (!frame) {
+      // Render-only frames can lack grips until the system menu releases input.
+      if (session.state === "paused_manual" && session.pauseReason === "xr_visibility") {
+        presentation.lostSinceMs = null;
+        return { input: null };
+      }
       if (presentation.lostSinceMs === null) presentation.lostSinceMs = frameNow;
       if (frameNow - presentation.lostSinceMs < XR_LOSS_PAUSE_MS) return { input: null };
       const lostCalibrationId = presentation.playCalibrationId;
@@ -5249,7 +5278,8 @@ export class AeroGame extends HTMLElement {
     // acquisition. Contact is already lead-adjusted: never infer time from progress.
     const kneeHandSequences = !this.menuOpen && !document.hidden ? (gameplay.kneeHandSequences ?? []).map(({eventId,phases,trails,view}) => Object.freeze({eventId,beatCenterMs:phases.contactMs,ghostStartMs:phases.prepareStartMs,trails,view})) : [];
     const kneeEnabled = kneeHandSequences.length > 0;
-    this.hostedHudYaw = authored && this.hostedVr && this.xrPresentation ? authoredHudYawAt(authored.timeline, nowMs) : 0;
+    this.hostedHudYaw = this.hostedVr && this.xrPresentation
+      ? (this.xrPresentation.body?.facingYawRad ?? 0) * 180 / Math.PI + (authored ? authoredHudYawAt(authored.timeline, nowMs) : 0) : 0;
     return {
       presentation, nowMs, targets,
       ghostNotes: (this.workoutModifiers ?? defaultWorkoutModifiers).ghostNotes === true,
@@ -5472,7 +5502,9 @@ export class AeroGame extends HTMLElement {
     // Submit an empty target layer while the hosted VR menu covers the frozen song.
     // Keep the original projection for equipment resolution and resume.
     const menuVisible = this.hostedVr && xrPlaySession && ['paused_manual', 'paused_tracking', 'completed', 'stopped'].includes(session.state);
-    const displayFrame = menuVisible ? { ...frame, targets: [], kneeHandSequences: [], aftermath: [] } : frame;
+    this.signCountdown = xrPlaySession && this.xrPresentation ? playCountdown(snapshot, this.signCountdown) : null;
+    const displayFrame = menuVisible ? { ...frame, targets: [], kneeHandSequences: [], aftermath: [] }
+      : this.signCountdown ? { ...frame, signCountdown: this.signCountdown } : frame;
     const result = graph.renderer.renderGameplayFrameWithCursorsAndEquipment(displayFrame, cursors, cursorOptions, equipment, { grid: GAMEPLAY_CURSOR_GRID });
     if (this.xrPresentation && this.hostedVr?.app?.xr?.type === "immersive-ar") {
       // Use the submitted lane, never the approaching turn's preview or HUD yaw.

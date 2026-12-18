@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import vm from 'node:vm';
 import * as pc from 'playcanvas';
+import { playCountdown } from '../src/play-countdown.js';
 import { arThemeWindowForLane } from '../src/ar-theme-window.js';
 import { authoredXrLaneState } from '../src/authored-transition-timeline.js';
 
@@ -20,7 +21,7 @@ const Game = vm.runInNewContext(`(class Game {
   ${method('renderGameplay')}
   ${method('getHostedArThemeWindow')}
 })`, {
-  arThemeWindowForLane, authoredXrLaneState, CustomEvent: class {},
+  arThemeWindowForLane, authoredXrLaneState, playCountdown, CustomEvent: class {},
   createXrCalibration: () => calibration, xrModeCalibration: body => body, xrRendererRig: () => ({}),
   rendererVisualScalesId: () => '', equipmentColliderAnchors: () => [], GAMEPLAY_CURSOR_GRID: {}
 });

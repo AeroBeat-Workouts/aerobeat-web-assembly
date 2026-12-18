@@ -99,6 +99,7 @@ export function renderPausedV2(kit, view, actions = {}) {
 }
 
 const preparationError = view => view.conversionPending === true ? 'Server conversion pending'
+  : view.signInRequired === true ? 'Sign in to play this song.'
   : copy(view.error) ? "Couldn't load the next song." : null;
 const preparing = view => view.preparing === true || Boolean(preparationError(view) || copy(view.loadingPhase));
 function preparationHint(view) {
@@ -151,7 +152,7 @@ function betweenModel(view, actions) {
       ] } : null,
     controls: {
       startNow: control('Start now', !loading && view.nextReady === true && enabled('next', view.canStartNow)),
-      retry: control(view.conversionPending === true ? 'Check' : 'Retry', enabled('retry', view.canRetry)),
+      retry: control(view.conversionPending === true ? 'Check' : view.signInRequired === true ? 'Sign in' : 'Retry', enabled('retry', view.canRetry)),
       skipSong: control('Skip song', enabled('skip', view.canSkip)),
       exitWorkout: control(loading ? 'Cancel' : 'Exit workout', enabled('end', loading ? view.canCancel : view.canEnd)),
     },
@@ -257,7 +258,7 @@ function playingModel(view, actions, video) {
   const pauseLabel = view.xr === false ? `Hold T-pose to pause${hold === null ? '' : ` · ${Math.round(hold * 100)}%`}` : 'Click stick to pause';
   return { playlistId: id(view.playlist?.id), songId: id(song?.id), playlist: copy(view.playlist?.name), title: copy(song?.title), artist: copy(song?.artist),
     position: songPosition(view), time: songTime(view), next: at === null ? null : next ? (copy(next.title) ? `Next: ${next.title}` : null) : 'Last song',
-    artwork: song?.coverImage ?? null, progress: progress(view),
+    artwork: song?.largeArtwork?.() ?? song?.coverImage ?? null, progress: progress(view),
     videoFrame: video?.frame(song?.video, at, view.positionSec, view.playing === true) ?? null,
     difficulty: level === null ? null : { label: 'Level', dots: Array.from({ length: 5 }, (_, i) => i < level) },
     scoreLabel: 'SCORE', score: score(view.score), comboLabel: 'Combo',

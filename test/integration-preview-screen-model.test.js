@@ -25,6 +25,28 @@ test('Video defaults on, is free and persists separately for each athlete and gu
   assert.equal(session.enabled(), false);
 });
 
+test('Preview requests large covers lazily and keeps the original playlist art through shuffle', () => {
+  const maps = ['a', 'b'].map(id => ({ id, coverVariants: { ktx256: id + '-small', ktx512: id + '-large' } }));
+  const calls = [];
+  const { playlist } = previewScreenModel({ playlist: { maps }, previewOrder: [...maps].reverse(), modifiers: {},
+    imageFor: (_, variants) => variants?.ktx256, largeArtwork: variants => calls.push(variants.ktx512) });
+  assert.equal(playlist.artwork, 'a-small');
+  assert.equal(playlist.songs[0].artwork, 'b-small');
+  assert.deepEqual(calls, []);
+  playlist.largeArtwork();
+  playlist.songs[0].largeArtwork();
+  assert.deepEqual(calls, ['a-large', 'b-large']);
+});
+
+test('A distinct playlist cover without variants never upgrades to a song cover', () => {
+  const maps = [{ cover: 'song.jpg', coverVariants: { ktx256: 'song-small', ktx512: 'song-large' } }];
+  const { playlist } = previewScreenModel({ playlist: { cover: 'playlist.jpg', maps }, modifiers: {},
+    imageFor: (url, variants) => variants?.ktx256 ?? url, largeArtwork: variants => variants?.ktx512 });
+  assert.equal(playlist.artwork, 'playlist.jpg');
+  assert.equal(playlist.largeArtwork?.(), undefined);
+  assert.equal(playlist.songs[0].largeArtwork(), 'song-large');
+});
+
 test('Shuffle changes Preview and Workout together without moving edits or mutating the catalog', () => {
   const maps = Object.freeze(['a', 'b', 'c', 'd'].map(id => ({ id, removed: id === 'c' })));
   const songEdits = new Map([[maps[1], { skipped: true }], [maps[3], { difficulty: 4 }]]);

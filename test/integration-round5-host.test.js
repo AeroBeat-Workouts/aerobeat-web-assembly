@@ -1,10 +1,11 @@
 // @ts-check
 // Source-boundary regression tests, not browser/input/fidelity acceptance.
 import test from 'node:test';
+import { playCountdown } from '../src/play-countdown.js';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import * as playlistScores from '../src/integration/playlist-scores.js';
-import { priorDailies } from '../src/integration/api-content.js';
+import { isApiPlaylist, priorDailies } from '../src/integration/api-content.js';
 import { readFileSync } from 'node:fs';
 import { createHash, webcrypto } from 'node:crypto';
 import { createGlobalScores, leaderboardPreference, publicSharing } from '../src/integration/global-scores.js';
@@ -23,10 +24,11 @@ import { effectiveAthleteDifficulty, difficultyLevels } from '../src/athlete-ada
 import { createCameraMenuControls, CAMERA_MENU_CONTROLS_SETTING } from '../src/integration/camera-menu-controls.js';
 import { bindNativeWebcamWrists } from '../src/menu/native-webcam.js';
 import { homeCardView, feedView } from '../src/integration/friends.js';
-import { renderHomeV2 } from '../src/integration/home-v2.js';
+import { renderHomeV2, renderWeeklyGoal } from '../src/integration/home-v2.js';
+import { guestWeek } from '../src/integration/guest-week.js';
 import { accountSummarySpec, renderPlaylistPreview, renderOptions, renderSetup, renderSetupWebcam } from '../src/integration/round5-primary.js';
 import { ISSUE_CHOICES, playlistIssueContext, issueFormUrl } from '../src/integration/round5-issue.js';
-import { renderSettingsV2, renderAccountV2, renderOptionsV2, renderMoreV2, renderInfoAboutV2 } from '../src/integration/settings-v2.js';
+import { renderAudioV2, renderAvatarV2, renderIconV2, renderSettingsV2, renderAccountV2, renderOptionsV2, renderMoreV2, renderInfoAboutV2 } from '../src/integration/settings-v2.js';
 import { renderPreviewV2 } from '../src/integration/preview-v2.js';
 import { previewScreenModel } from '../src/integration/preview-screen-model.js';
 import { videoPreference } from '../src/integration/video-preference.js';
@@ -216,7 +218,7 @@ function fixture({storage, search = ''} = {}) {
     createGlobalScores, leaderboardPreference, publicSharing, leaderboardBoard, leaderboardRun, crypto: webcrypto,
     renderPrivacyV2: utilityIntentSpy('privacy-v2'),
     renderSettingsV2: settingsIntentSpy('settings-v2', renderSettingsV2),
-    renderMoreV2, renderInfoAboutV2: settingsIntentSpy('info-v2', renderInfoAboutV2),
+    renderAudioV2, renderMoreV2, renderInfoAboutV2: settingsIntentSpy('info-v2', renderInfoAboutV2),
     renderAccountV2: settingsIntentSpy('account-v2', renderAccountV2),
     renderOptionsV2: settingsIntentSpy('options-v2', renderOptionsV2),
     previewScreenModel, BRAND_PROVIDER_LOGO_URL: 'provider.svg', pendingPreview: false, previewShareActions: () => ({}),
@@ -232,7 +234,7 @@ function fixture({storage, search = ''} = {}) {
     calibrationUi: { complete: true, busy: false, recalibrating: false, error: '', status: '', generation: 0,
       lastPoll: 0, requestKey: null, native: nativeCalibration, enteredInput: 'webcam',
       returning: true, framingOk: false, inGame: false },
-    menu, pc: {}, round5Host: null, vertical: { route: 'home', difficulty: 'auto', error: '', busy: false, page: 0 },
+    playCountdown, menu, pc: {}, round5Host: null, vertical: { route: 'home', difficulty: 'auto', error: '', busy: false, page: 0 },
     buildIdentityText, settingsIdentity: { product: '0.1.3', commit: 'b9c341d6392355f158a83e942d43a17e02a0d360' },
     flatUi: { phase: null, run: null, map: null, session: null, view: null, busy: false },
     backButton: { hidden: false, click() { calls.push(['menu']); } },
@@ -246,7 +248,7 @@ function fixture({storage, search = ''} = {}) {
         calls.push(['leaderboard-read', path]);
         return { status: 200, body: { eligible: true, enabled: false } };
       }
-      calls.push(['privacy-api', path, options]);
+      calls.push([path.startsWith('/v1/me?tz=') && !options ? 'week-read' : 'privacy-api', path, options]);
     } } },
     themeCatalog: JSON.parse(readFileSync(new URL('../src/integration/theme-catalog.json', import.meta.url), 'utf8')),
     ...Object.fromEntries(thumbnailImports.map(([, name, path]) => [name, new URL(path, new URL('../src/integration/app.js', import.meta.url)).href])),
@@ -276,7 +278,7 @@ function fixture({storage, search = ''} = {}) {
       getWorkoutModifiersSnapshot() { return {...modifiers,locked:false}; },
       async setWorkoutModifiers(next) {Object.assign(modifiers,next);calls.push(['modifiers',next]);},
       async selectGameplayAxes(id) { calls.push(['axes', id]); this.lastGameplayRulesetId = id; } },
-    createMenuKit: () => kit, attachSharedMenuFraming: (_menu, _host, _visible, refresh) => { context.framingRefresh = refresh; return () => {}; }, renderHomeV2,
+    createMenuKit: () => kit, attachSharedMenuFraming: (_menu, _host, _visible, refresh) => { context.framingRefresh = refresh; return () => {}; }, renderHomeV2, renderWeeklyGoal, guestWeek,
     ONBOARDING_V2_ROUTES,
     // Record Root's actual route/view/actions while running the real public adapter.
     // Canvas/native kit doubles provide source lifecycle proof only.
@@ -307,9 +309,9 @@ function fixture({storage, search = ''} = {}) {
     applyHomeTheme() {}, previewPlaylist: () => daily, showAccountPlace() {}, startDeviceSignIn() { calls.push(['device']); },
     message: (e) => String(e), say(s) { calls.push(['say', s]); }, isLocalBirthday: () => false,
   };
+  context.isApiPlaylist = isApiPlaylist;
   context.priorDailies = priorDailies;
   vm.createContext(context);
-  vm.runInContext(source.match(/^const MOUSE_MENU_KEY = .*;$/m)[0], context);
   vm.runInContext(source.slice(source.indexOf('function dataAccountId()'), source.indexOf('function updateAccountDataView(')), context);
   vm.runInContext(source.match(/^const sessionBoards = .*;\nfunction boardKey\(playlist\) \{[\s\S]*?^\}/m)[0], context);
   context.videoPreference = videoPreference;
@@ -923,7 +925,7 @@ test('manual difficulty is free for every tier; public options preserve native I
   }
   // Account-profile binding now precedes the existing reset; the synchronous
   // tier normalizer above and the playSong guard below retain their coverage.
-  assert.match(source, /async function applyAthlete\(\) \{\s*vertical.songAudioPreview\?\.stop\(\);\s*clearPreviewPreparation\(\);\s*vertical.previewAuthGeneration = [^\n]+;\s*state.athleteTier = auth.tier;\s*if \(!paidWorkoutAccess\(\)\) \{ previewChoices\(\); previewModifiers\(\); \}\s*vertical.progress = undefined; vertical.progressMine = null;\s*syncDifficulty\(\);/);
+  assert.match(source, /async function applyAthlete\(finish = null\) \{\s*vertical.songAudioPreview\?\.stop\(\);\s*clearPreviewPreparation\(\);\s*vertical.previewAuthGeneration = [^\n]+;\s*state.athleteTier = auth.tier;\s*if \(!paidWorkoutAccess\(\)\) \{ previewChoices\(\); previewModifiers\(\); \}\s*vertical.progress = undefined; vertical.progressMine = null;\s*syncDifficulty\(\);/);
   assert.match(source, /if \(run.settings\) game.setAthleteDifficulty\(run.settings.songEdits\?\.get\(run.map\)\?\.difficulty \?\? run.settings.difficulty, \{ paid: paidWorkoutAccess\(\) \}\);/);
 });
 
@@ -1058,9 +1060,12 @@ test('Mouse enters Home without calibration, keeps browsing and blocks Preview, 
   await c.playDownloaded({collectionId:'downloaded', packageId:'package', title:'Song'}, false);
   assert.deepEqual(notices, Array(3).fill('Workouts require webcam or VR'));
   assert.equal(c.round5Host.route, 'preview');
+  assert.equal(data.has('aerobeat.mouseMenu.v1'), false);
+  data.set('aerobeat.mouseMenu.v1', '1'); // Existing browsers may still have the old flag.
   const fresh = fixture({storage});
-  assert.equal(fresh.context.round5Host.route, 'home');
-  assert.equal(fresh.context.vertical.input, 'mouse');
+  assert.equal(fresh.context.round5Host.route, 'setup');
+  assert.equal(fresh.context.vertical.input, null);
+  data.delete('aerobeat.mouseMenu.v1');
   assert.equal(fresh.calls.some(([key,value]) => key === 'webcam-capture' && value), false);
   assert.equal(fixture({storage, search:'?vr=emulate'}).context.round5Host.route, 'setup');
   fresh.context.window.location = {reload() {}};
@@ -1300,20 +1305,26 @@ function gameplayScreen(f, phase) {
 }
 function gameplayActions(f, phase) { return gameplayScreen(f, phase).actions; }
 
-for (const xr of [false, true]) test(`${xr ? 'XR' : 'flat'} manual Resume fills from native 3–2–1 snapshots, never Up Next`, async () => {
+for (const xr of [false, true]) for (const reason of ['initial_start', 'manual_resume']) test(`${xr ? 'XR' : 'flat'} ${reason} fills from native 3–2–1 snapshots, never Up Next`, async () => {
   const f = fixture(), { context: c } = f;
-  const frame = (value, timestampMs) => ({ session: { state: 'countdown' }, countdown: { reason: 'manual_resume', value, timestampMs } });
-  c.game.resume = async () => ({ services: { gameplay: frame(3, 100) } });
+  const frame = (value, timestampMs) => ({ session: { state: 'countdown' }, countdown: { reason, value, timestampMs } });
   runFixture(f, xr);
-  c.probe.syncFlatGameplay({ session: { state: 'paused_manual' } });
-  gameplayActions(f, 'paused').resume();
-  assert.equal(c.flatUi.view.resumeCountdown.label, null);
-  await flush();
+  if (reason === 'manual_resume') {
+    c.game.resume = async () => ({ services: { gameplay: frame(3, 100) } });
+    c.probe.syncFlatGameplay({ session: { state: 'paused_manual' } });
+    gameplayActions(f, 'paused').resume();
+    assert.equal(c.flatUi.view.resumeCountdown.label, null);
+    await flush();
+  }
   for (const [digit, at, progress] of [[3, 100, 0], [3, 600, 1/6], [2, 1100, 1/3], [2, 1600, .5], [1, 2100, 2/3], [1, 3000, 2.9/3]]) {
     c.probe.syncFlatGameplay(frame(digit, at)); f.menu.tick();
-    assert.equal(c.round5Host.route, 'paused'); assert.equal(c.game.hostedXrHudVisible, false);
-    assert.equal(c.flatUi.view.resumeCountdown.label, String(digit));
-    assert.equal(c.flatUi.view.resumeCountdown.progress, progress);
+    assert.equal(c.round5Host.route, xr ? 'playing' : 'paused');
+    assert.equal(c.game.hostedXrHudVisible, false);
+    if (xr) assert.equal(c.flatUi.view.resumeCountdown, undefined, 'no duplicate pause plate');
+    else {
+      assert.equal(c.flatUi.view.resumeCountdown.label, String(digit));
+      assert.equal(c.flatUi.view.resumeCountdown.progress, progress);
+    }
   }
   c.probe.syncFlatGameplay({ session: { state: 'playing' } });
   assert.equal(c.round5Host.route, 'playing'); assert.equal(c.flatUi.view.resumeCountdown, undefined);
@@ -1539,6 +1550,27 @@ test('native stop rejection preserves current map/history, clears single-flight 
   assert.ok(f.calls.some(v => v[0] === 'say' && /Could not/.test(v[1])));
 });
 
+for (const outcome of ['success', 'stale', 'rejected']) test(`Guest preparation sign-in waits for explicit action and hosted stop: ${outcome}`, async () => {
+  const f = navigationFixture(false), c = f.context;
+  let finish;
+  c.game.endHostedPlay = () => new Promise((resolve, reject) => {
+    f.calls.push(['stop']);
+    finish = () => outcome === 'rejected' ? reject(new Error('stop failed')) : resolve();
+  });
+  f.run.preparation = { status: 'error', dirty: true, signInRequired: true, operation: { cancel() {} } };
+  c.probe.refreshSongPreparation();
+  assert.equal(c.flatUi.view.signInRequired, true);
+  const events = () => f.calls.map(call => call[0]).filter(name => ['stop', 'back-to-menu', 'sign-in', 'play-song'].includes(name));
+  assert.deepEqual(events(), []);
+  const actions = gameplayActions(f, 'between');
+  actions.retry(); actions.retry();
+  assert.deepEqual(events(), ['stop']);
+  if (outcome === 'stale') c.state.run = null;
+  finish(); await flush();
+  assert.deepEqual(events(), outcome === 'success' ? ['stop', 'back-to-menu', 'sign-in'] : ['stop']);
+  if (outcome === 'rejected') assert.equal(c.flatUi.view.canRetry, true);
+});
+
 for (const xr of [false, true]) test(`${xr ? 'XR' : 'flat'} actual preparation Skip cancels once and routes the next native countdown through Between`, async () => {
   const f = navigationFixture(xr), c = f.context, recipe = f.run.recipe;
   let cancelled = 0;
@@ -1716,7 +1748,7 @@ test('activated Friends/Privacy/Themes retain the same shared factory/framing', 
   assert.equal(legacy.length, 1); assert.equal(legacy[0].disposals, 1); assert.equal(shared.length, 1);
   host.show('themes', build); assert.equal(host.kit, shared[0]); assert.equal(shared[0].disposals, 0); assert.equal(legacy.length, 1);
   const framing = readFileSync(new URL('../src/integration/home-kit.js', import.meta.url), 'utf8');
-  assert.match(framing, /framedScreens: new Set\(\['home', 'weekly-goal', 'preview', 'results', 'search', 'library', 'create', 'archive', 'for-you', 'settings', 'settings-more', 'info', 'friends', 'account', 'options', 'privacy', 'themes', 'camera-menu-controls', \.\.\.ONBOARDING_V2_ROUTES\]\)/);
+  assert.match(framing, /framedScreens: new Set\(\['home', 'weekly-goal', 'preview', 'results', 'search', 'library', 'create', 'archive', 'for-you', 'settings', 'audio', 'avatar', 'icon', 'achievements', 'multiplayer', 'settings-rewards', 'settings-more', 'privacy-policy', 'info', 'friends', 'account', 'options', 'privacy', 'themes', 'camera-menu-controls', \.\.\.ONBOARDING_V2_ROUTES\]\)/);
   const routes = source.match(/sharedRoutes: \[([^\]]+)\]/)?.[1];
   assert.ok(routes);
   for (const route of ['home', 'preview', 'search', 'settings', 'friends', 'account', 'options', 'privacy', 'themes', 'playing', 'paused', 'between']) assert.ok(routes.includes(`"${route}"`), `shared route ${route}`);
@@ -1754,6 +1786,24 @@ test('actual Settings preserves identity/navigation and opens the host-owned nat
   assert.equal(library[1].signedIn,true);assert.equal(library[1].handle,'ActualAthlete#1234');assert.equal(library[1].libraryState.filter,'recent');
   assert.ok(f.part('library-body'));f.part('library-home').onSelect();assert.equal(c.round5Host.route,'home');
   assert.equal(f.calls.some(v => v[0] === 'privacy-api' || v[0] === 'capture-opt-out' || v[0] === 'body-calibration'), false);
+});
+
+test('Guest Settings opens the shared weekly goal without a Back button and survives reframing', () => {
+  const f = fixture(), c = f.context;
+  const entries = [];
+  c.renderWeeklyGoal = (kit, view, actions) => {
+    entries.push(view.goalEntry);
+    return renderWeeklyGoal(kit, view, actions);
+  };
+  c.probe.showRound5('settings');
+  const goal = f.part('settings-weekly'); goal.onSelect(goal, {});
+  assert.equal(c.round5Host.route, 'weekly-goal');
+  assert.equal(f.part('v2-utility-back'), undefined);
+  c.framingRefresh();
+  assert.equal(c.round5Host.route, 'weekly-goal');
+  c.probe.showRound5('home');
+  c.probe.showRound5('weekly-goal');
+  assert.deepEqual(entries, ['settings', 'settings', 'home']);
 });
 
 test('Guest Settings opens build identity and third-party notices and returns to Settings', () => {
@@ -1913,6 +1963,104 @@ test('Themes: only four registered worlds for every tier, including admin and XR
   assert.equal(storage.get('aerobeat.athleteThemeId'), 'new-years');
   assert.equal(calls.filter(call => call[0] === 'world').length, 3);
   menu.xr.active = false; setTheme('frutiger-aqua');
+});
+
+test('Settings → Icon retains Guest choice, gates Premium and rejects retired controls', () => {
+  const f = fixture(), c = f.context;
+  c.renderIconV2 = renderIconV2;
+  c.auth.athlete = null;
+  const click = id => { const part = f.part(id); assert.ok(part, id); part.onSelect(part, {}); };
+  c.probe.showRound5('settings');
+  click('settings-icon');
+  assert.equal(c.round5Host.route, 'icon');
+  assert.ok(f.part('icon-premium-0').disabled);
+  click('icon-free-1');
+  assert.equal(c.vertical.icon.id, 'tide-daybreak');
+  const retired = f.part('icon-free-2');
+  click('v2-nav-settings');
+  click('settings-icon');
+  retired.onSelect(retired, {});
+  assert.equal(c.vertical.icon.id, 'tide-daybreak');
+  click('v2-nav-settings');
+  c.auth.athlete = { athleteId: 'paid-user' };
+  c.state.athleteTier = 'paid';
+  click('settings-icon');
+  click('icon-premium-0');
+  assert.equal(c.vertical.icon.id, 'tide-aurora');
+  c.state.athleteTier = 'free';
+  click('icon-premium-1');
+  assert.equal(c.vertical.icon.id, 'tide-aurora');
+});
+
+test('Settings → Avatar retains selections on reopen and isolates retired controls and owners', () => {
+  const f = fixture(), c = f.context, frames = [];
+  const click = id => { const part = f.part(id); assert.ok(part, id); part.onSelect(part, {}); };
+  f.menu.app.graphicsDevice.canvas.addEventListener = () => {};
+  f.menu.xr.onPress = () => () => {};
+  c.renderAvatarV2 = renderAvatarV2;
+  // Keep the SDK controls and host live; observe only the renderer boundary.
+  let destroyed = 0;
+  c.createActorPreview = () => ({
+    update(value, mode) { frames.push([value.style, mode]); },
+    destroy() { destroyed++; },
+  });
+  c.probe.showRound5('settings');
+  click('settings-avatar');
+  assert.equal(c.round5Host.route, 'avatar');
+  assert.deepEqual(frames.at(-1), ['A', 'flow']);
+  click('avatar-style-B');
+  click('avatar-boxing');
+  assert.deepEqual(frames.slice(1), [['B', 'flow'], ['B', 'boxing']]);
+  const staleStyle = f.part('avatar-style-A'), staleMode = f.part('avatar-flow');
+  click('v2-nav-settings');
+  assert.equal(destroyed, 1);
+  staleStyle.onSelect(staleStyle, {});
+  staleMode.onSelect(staleMode, {});
+  assert.equal(frames.length, 3);
+  click('settings-avatar');
+  assert.deepEqual(frames[3], ['B', 'boxing']);
+
+  for (const athleteId of ['first', 'second', null]) {
+    click('v2-nav-settings');
+    c.auth.athlete = athleteId ? { athleteId, displayName: athleteId } : null;
+    click('settings-avatar');
+    assert.equal(c.vertical.avatar.owner, athleteId);
+    assert.deepEqual(frames.at(-1), ['A', 'flow']);
+    click('avatar-style-B');
+    staleMode.onSelect(staleMode, {});
+    assert.equal(c.vertical.avatar.owner, athleteId);
+    assert.equal(c.vertical.avatar.value.style, 'B');
+  }
+  click('v2-nav-settings');
+  assert.equal(destroyed, 5);
+});
+
+test('Audio opens from the primary bar and Settings, and updates the actual shared mix', () => {
+  const f = fixture(), c = f.context;
+  const click = id => { const part = f.part(id); assert.ok(part, id); part.onSelect(part, {}); };
+  c.probe.showRound5('home');
+  assert.equal(f.part('v2-utility-settings'), undefined);
+  click('v2-utility-sound');
+  assert.equal(c.round5Host.route, 'audio');
+  assert.equal(f.part('v2-utility-back'), undefined);
+  click('v2-audio-music-next');
+  assert.equal(c.getAudioMixSnapshot().musicVolume, 0.6);
+  const stale = f.part('v2-audio-music-next');
+  click('v2-nav-settings');
+  stale.onSelect(stale, {});
+  assert.equal(c.getAudioMixSnapshot().musicVolume, 0.6);
+  click('settings-audio');
+  click('v2-audio-sfx-prev');
+  assert.equal(c.getAudioMixSnapshot().sfxVolume, 0.4);
+  assert.equal(c.getAudioMixSnapshot().musicVolume, 0.6);
+  for (let i = 0; i < 4; i++) {
+    click('v2-audio-music-next');
+    click('v2-audio-sfx-prev');
+  }
+  assert.equal(c.getAudioMixSnapshot().musicVolume, 1);
+  assert.equal(c.getAudioMixSnapshot().sfxVolume, 0);
+  assert.equal(f.part('v2-audio-music-next').target.disabled, true);
+  assert.equal(f.part('v2-audio-sfx-prev').target.disabled, true);
 });
 
 test('Themes source binding: four registered default imports, shared route, Settings entry and no legacy theme place', () => {
