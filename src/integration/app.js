@@ -86,6 +86,7 @@ import { getGameSetupSnapshot, setGameSetupSnapshot } from "../game-setup-coordi
 import { getAudioMixSnapshot, setAudioMixSnapshot, subscribeAudioMix } from "../audio-mix-coordinator.js";
 import { createSongAudioPreview, songAudioPreviewAvailable } from "./song-audio-preview.js";
 import { isBodyMetricsProfile } from "@aerobeat/web-input";
+import { playCountdown } from "../play-countdown.js";
 import { isXrBodyMetrics } from "../xr-body-metrics.js";
 import { createCalibrationProfile, DEVICE_INPUT_KEY } from "./calibration-profile.js";
 import { modalPopup, showMenuToast } from "@aerobeat/web-ui/menu-kit";
@@ -750,14 +751,17 @@ function syncBetween(gameplay) {
   const counting = session?.state === "countdown";
   if (!counting && !["calibrating", "paused_tracking"].includes(session?.state)) return false;
   const value = counting && typeof countdown?.value === "number" && Number.isFinite(countdown.value) && countdown.value >= 0 ? countdown.value : undefined;
-  if (["initial_start", "manual_resume"].includes(countdown?.reason) && [3, 2, 1].includes(value)) {
-    // The coordinator publishes a timestamp each frame and advances one second per digit.
-    // Interpolate only within that digit; a stalled native clock freezes the fill too.
-    const label = String(value), prior = flatUi.view?.resumeCountdown;
-    const stepAt = prior?.label === label ? prior.stepAt : countdown.timestampMs;
-    const fraction = Math.max(0, Math.min(1, (countdown.timestampMs - stepAt) / 1000 || 0));
-    showFlatGameplay("paused", { ...flatGameView(), busy: true,
-      resumeCountdown: { label, stepAt, progress: (3 - value + fraction) / 3 } });
+  const resumeCountdown = playCountdown(gameplay, flatUi.view?.resumeCountdown);
+  if (resumeCountdown) {
+    // XR draws the digit on the lane sign, not on a second pause plate.
+    if (run.xr) {
+      showFlatGameplay("playing", { ...flatGameView(), busy: true });
+      // The outgoing menu normally fades through the first digit. Hide only
+      // retiring panels now; the kit still owns their disposal.
+      for (const part of round5Host.kit.items) {
+        if (part.removing) { part.hidden = true; part.root.enabled = false; }
+      }
+    } else showFlatGameplay("paused", { ...flatGameView(), busy: true, resumeCountdown });
     return true;
   }
   const outgoing = run.songs.findLast((song, i) => (song.index ?? i) === run.position - 1 && song.map?.id === run.queue[run.position - 1]?.id);

@@ -1,6 +1,7 @@
 // @ts-check
 
 import "@aerobeat/web-style/aero-theme.css";
+import { playCountdown } from './play-countdown.js';
 import {
   conversionRecipeIds,
   createEquipmentConfigIdentity,
@@ -4893,7 +4894,11 @@ export class AeroGame extends HTMLElement {
     if (this.xrLoadingLabel && !continuation) hud = { lines: ["Loading song", this.xrLoadingLabel] };
     else if (session.purpose === "play" && this.sessionInputKind === "xr" && this.sessionStartRequested) {
       if (session.state === "calibrating" || session.state === "paused_tracking") hud = { lines: [session.state === "paused_tracking" ? "Controllers lost" : "Get ready", "Hold a T-pose: arms out to the sides"] };
-      else if (session.state === "countdown") hud = { lines: [String(gameplay.countdown?.value ?? ""), ...(continuation ? ["Song complete", `Score ${continuation.score}`] : [])], emphasis: "countdown" };
+      else if (session.state === "countdown") {
+        const result = continuation ? ["Song complete", `Score ${continuation.score}`] : [];
+        if (!this.signCountdown) hud = { lines: [String(gameplay.countdown?.value ?? ""), ...result], emphasis: "countdown" };
+        else if (result.length) hud = { lines: result };
+      }
       else if (session.state === "paused_manual") hud = { lines: ["Paused  " + score, "A / X: resume", "Stick click: recalibrate"] };
       else if (session.state === "completed") hud = { lines: ["Song complete", score] };
       else if (session.state === "playing") hud = { lines: [score, `Combo ${combo} ${comboMultiplierLabel(combo)}`] };
@@ -5463,7 +5468,9 @@ export class AeroGame extends HTMLElement {
     // Submit an empty target layer while the hosted VR menu covers the frozen song.
     // Keep the original projection for equipment resolution and resume.
     const menuVisible = this.hostedVr && xrPlaySession && ['paused_manual', 'paused_tracking', 'completed', 'stopped'].includes(session.state);
-    const displayFrame = menuVisible ? { ...frame, targets: [], kneeHandSequences: [], aftermath: [] } : frame;
+    this.signCountdown = xrPlaySession && this.xrPresentation ? playCountdown(snapshot, this.signCountdown) : null;
+    const displayFrame = menuVisible ? { ...frame, targets: [], kneeHandSequences: [], aftermath: [] }
+      : this.signCountdown ? { ...frame, signCountdown: this.signCountdown } : frame;
     return graph.renderer.renderGameplayFrameWithCursorsAndEquipment(displayFrame, cursors, cursorOptions, equipment, { grid: GAMEPLAY_CURSOR_GRID });
   }
 
