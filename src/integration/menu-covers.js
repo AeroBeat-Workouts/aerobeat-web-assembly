@@ -1,3 +1,5 @@
+import { loadKtx2Texture } from '../menu/ktx2-texture.js';
+
 // The menu kit borrows handles; only this graphics device's cache destroys them.
 export function menuCovers(menu, imageFor, refresh) {
   const { app, context: { pc } } = menu;
@@ -5,7 +7,7 @@ export function menuCovers(menu, imageFor, refresh) {
   const supported = device && pc?.basisInitialize && globalThis.Worker && globalThis.WebAssembly &&
     (device.extCompressedTextureASTC || device.extCompressedTextureS3TC || device.extCompressedTextureETC);
   const entries = new Map(), queue = [];
-  let active = 0, initialized = false, disposed = false, frame = 0;
+  let active = 0, disposed = false, frame = 0;
   let heroUrl, settle, route = 0, heroRoute;
   function release(entry) {
     clearTimeout(entry.timer);
@@ -72,16 +74,7 @@ export function menuCovers(menu, imageFor, refresh) {
     // A missing worker module or malformed header can leave the callback pending.
     entry.timer = setTimeout(() => finish(true, null, true), 6000);
     try {
-      if (!initialized) {
-        // Basis is a PlayCanvas singleton. Use the same shipped decoder and
-        // target order as the Aero cliffs, whichever screen initializes first.
-        const glueUrl = new URL('assets/rock/basis/basis.wasm.js', document.baseURI).href;
-        pc.basisInitialize({ numWorkers: 1, glueUrl, fallbackUrl: glueUrl,
-          wasmUrl: new URL('assets/rock/basis/basis.wasm.wasm', document.baseURI).href,
-          rgbPriority: ['etc2', 'dxt', 'etc1'], rgbaPriority: ['astc', 'dxt', 'etc2'] });
-        initialized = true;
-      }
-      app.loader.load(url, 'texture', (error, texture) => finish(error, texture));
+      loadKtx2Texture(app, pc, url, (error, texture) => finish(error, texture));
     } catch { finish(true); }
   }
   function request(url, size) {
