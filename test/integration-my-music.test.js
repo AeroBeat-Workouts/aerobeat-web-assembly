@@ -307,7 +307,7 @@ test("free DOM Add/Create/Share open normally; guest submissions and stale owner
   const renderer = { show() {}, refresh() {}, close() {} };
   const ctl = createMyMusic({ document: doc, tier: () => tier, getMenu: () => ({ xr: { active: false } }),
     say: (text) => notes.push(text), play() {}, learnCopyright() {}, createRenderer: (c) => { callbacks = c; return renderer; },
-    request: async (path, options) => { calls.push([path, options]); return { status: 200, body }; } });
+    request: async (path, options) => { calls.push([path, options]); return { status: 200, body: path === '/v1/music/youtube' ? { sha: SHA_A } : body }; } });
   await ctl.refresh(); ctl.onItem({ data: { mm: "open" }, screen: "library", xr: false });
   await new Promise((resolve) => setImmediate(resolve));
   const find = (key) => doc.body.querySelector(`[data-mm=${key}]`);
@@ -318,7 +318,13 @@ test("free DOM Add/Create/Share open normally; guest submissions and stale owner
   find("link").events.input(); assert.equal(find("submit").disabled, true, "rights are still required");
   find("rights").checked = true; find("rights").events.change(); assert.equal(find("submit").disabled, false);
   tier = null; const before = calls.length; submit(); assert.equal(calls.length, before, "guest Add cannot submit");
-  tier = "free"; callbacks.onNewPlaylist(); find("playlist-title").value = "Free mix"; find("playlist-title").events.input(); submit();
+  tier = "free"; submit();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.match(find("progress").textContent, /^Ready:/);
+  assert.equal(find("submit").disabled, true, "cannot re-add the finished song");
+  assert.equal(find("submit").hidden, true);
+  const finished = calls.length; submit(); assert.equal(calls.length, finished);
+  callbacks.onNewPlaylist(); find("playlist-title").value = "Free mix"; find("playlist-title").events.input(); submit();
   await new Promise((resolve) => setImmediate(resolve));
   assert.ok(calls.some(([path, o]) => path === "/v1/music/playlists" && o?.method === "POST"));
   const own = ctl.state.view.playlists[0];

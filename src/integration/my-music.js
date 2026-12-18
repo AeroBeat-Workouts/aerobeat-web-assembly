@@ -351,7 +351,12 @@ export function createMyMusic({ request: accountRequest, identity, say, getMenu,
     el(check, "span", {}, "I have the rights to upload this");
     const line = el(c, "p", { class: "mm-progress", role: "status", "data-mm": "progress" });
     const add = buttons(c, "Add");
-    const update = () => { add.disabled = state.busy || !rights.checked || !(file.files?.length || link.value.trim()); };
+    let finished = false;
+    const update = () => {
+      for (const input of [file, link, title, artist, rights]) input.disabled = state.busy || finished;
+      add.disabled = finished || state.busy || !rights.checked || !(file.files?.length || link.value.trim());
+      add.hidden = finished;
+    };
     file.addEventListener("change", () => { const f = file.files?.[0]; if (f && !title.value) title.value = titleFromFileName(f.name); update(); });
     for (const e of [link, rights]) { e.addEventListener("input", update); e.addEventListener("change", update); }
     update();
@@ -375,7 +380,8 @@ export function createMyMusic({ request: accountRequest, identity, say, getMenu,
             match = (s) => Boolean(s.sha) && (s.youtubeId === r.youtubeId || s.sha === r.sha);
           }
           if (state.progress !== "Already in your library.") progress(line, "Making your maps…");
-          await waitAndShow(match);
+          await waitAndShow(match, line, c);
+          finished = true;
         } catch (error) { state.error = error instanceof Error ? error.message : String(error); progress(line, state.error); }
         finally { state.busy = false; update(); }
       })();
@@ -387,7 +393,7 @@ export function createMyMusic({ request: accountRequest, identity, say, getMenu,
    * (POST /v1/music/:sha/retry), which polls again.
    * @param {(s: MusicSong) => boolean} match @param {HTMLElement} line @param {HTMLElement} form
    */
-  async function waitAndShow(match, line = /** @type {HTMLElement} */ (overlay?.querySelector("[data-mm=progress]")), form = /** @type {HTMLElement} */ (overlay?.querySelector("form"))) {
+  async function waitAndShow(match, line, form) {
     form.querySelector("[data-mm=retry]")?.remove();
     const song = await waitForSong({ request, match, onView: (v) => { state.view = v; void draw(); } });
     await draw();
