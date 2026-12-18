@@ -1,11 +1,13 @@
 # Latest shared-screen release candidate
 
-**Dec 18, 7:29 AM ET — Latest Game queue reopened for two fixes.** Derrick’s 7:23 AM ET direction via bb75 authorizes 467 to integrate, publish and verify each fix after its owner passes private captures. Start at Game `7751b173` and UI `1128c9a1`. No Pro account, unrelated changes or additional workout.
+**Dec 18, 7:29 AM ET — Latest Game queue reopened for two fixes.** Derrick’s 7:23 AM ET direction via bb75 authorizes 467 to integrate, publish and verify each fix after its owner passes private captures. Start at Game `7751b173` and UI `1128c9a1`. No unrelated changes. The only Pro exception is the combined check below.
 
 1. `gu1uj` #1920 (c99a, expected after 8:15 AM ET): confirm playlist loading no longer forces calibration or strands the athlete. Keep voluntary calibration and no Skip button.
 2. `4tko4` (c19, expected after 8:35 AM ET): apply only the sign size and depth fix to the then-current Game. Preserve sign height. Check lane and mode signs against moving notes.
 
-For each, review the isolated diff and owner evidence, build and test, publish Latest Game, verify the served Guest flow, and send bb75 the served pins and any gaps. Distinguish emulated or injected conditions from physical headset evidence. Prior Settings and playback holds remain in place.
+For each, review the isolated diff and owner evidence, build and test, publish Latest Game, verify the served Guest flow, and send bb75 the served pins and any gaps. Guest cannot show both signs. Keep c19’s synthetic Mixed+360 check local only.
+
+**7:31 AM ET clarification from bb75:** After both fixes ship and Guest regression checks pass, combine VR calibration and sign verification in one served Pro attempt. Use Pico queue CLEAR and an approved pool slot, song 860, Mixed+360, lanes on, manual difficulty (not Auto), emulated Quest 2. Check both signs are equal in apparent size, 25% smaller than before and clear of notes. Verify Integration and Cognito sign-outs even on failure. No retry, served injection or physical headset claim. Report the result to bb75. Other Settings and playback holds remain in place.
 
 **Dec 17, 11:32 PM ET — #1722 picker comparison complete; parent open.** Fresh foreground QA inspected eight desktop Guest captures and `dec16/search44/guest-scroll0314.log`. Game `c7805055` and Demo `50ff602d` showed the same four worlds and correct chevron stops. UI #204 later confirmed desktop and phone navigation on `92097829` / `6cc437ca`. This is historical functional evidence, not current visual acceptance. Settings children #1724–1727 remain open and held. Reactive is separate under `zekyw`. Reserve #436, catalog refresh and Fever ×8 for eligible authorized playback.
 
