@@ -20,6 +20,10 @@ Task 2b, xyquq.2: bb75 decided that private and unlisted uploads show only the a
 
 The existing My Music source check drops uploaded songs. Use the same eligibility rule for Preview and Play, and enforce visibility on the server. Coordinate storage and access lookup with e5a4 and map fields with c5fe. Verify two copies of the same audio, unrelated users, visibility changes, score submission and readback. Check the SDK and Game audience controls. Update the README. Keep this change separate from the catalog pins below.
 
+### Dec 18, 5:12 PM ET — music lookup available locally
+
+Backend 2 pushed 2829dc4 with the upload lookup and reported 22 passing tests plus a signed retry through Personal readback of 12,345. Reviewed the resolver and fixture wiring. This was a synthetic HTTP finish, not a played song. c5fe fixed the duplicate title in 23925f18. The combined runner now checks the same upload across Private → Unlisted → Public → Private before playing it and comparing Results, one score post and refreshed Personal. Syntax checks passed; no browser run yet. Wait for Backend 2’s Lambda revision and health before using Spark-D under the shared browser lock. Use isolated loopback writes only. Pico remains reserved for Derrick.
+
 ### Dec 18, 4:20 PM ET — upload integration checks
 
 Tracker keys upload-access and upload-preview remain pending. Service 2db469f passed 14 tests using an injected access lookup. It denies file hash requests and keeps private finishes out of Friends and Global even after publication. e5a4 needs to connect the music store. Combined source check with c5fe adapter cdbb3abb preserved separate upload IDs, Personal-only requests, public audiences and missing-ID handling. Two copies of one file showed the same title despite separate scores. Sent the example to c5fe. No installed credit. Catalog health and release remain separate.
