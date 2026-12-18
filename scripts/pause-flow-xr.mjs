@@ -96,6 +96,9 @@ function observer(candidate) {
       ...(candidate && { ...calibration(), violation, playlist: x.round5.playlistId, daily: x.content?.playlistOfTheDay?.id,
         settled: parts.filter(p => !p.removing && p.show >= .99 && p.want === 1).map(p => p.key),
         tracking: snap.safety?.ready === true && snap.safety.freshCalibrationRequired === false && g.xrPresentation?.lostSinceMs === null }),
+      visibility: xr.visibilityState, facing: g.xrPresentation?.body?.facingYawRad,
+      lane: g.graph.renderer.gameplayRoot?.getLocalEulerAngles()?.y,
+      world: g.graph.renderer.worldRoot?.getLocalEulerAngles()?.y,
       digit: snap.countdown?.value, reason: snap.countdown?.reason, map: x.state.run?.map?.id,
       session: snap.session?.sessionId, source: g.graph.audio.getSource()?.id,
       audio: clock.playing, seconds: clock.positionSeconds, pressed: pad?.buttons[3]?.pressed,
@@ -284,12 +287,50 @@ async function pauseJourney() {
   await select('preview-workout-cta');
   await wait(o => ['between', 'playing'].includes(o.read().route), probe);
   await shot('workout-start');
+  if (process.env.VR_SYSTEM_MENU) {
+    await wait(o => o.read().reason === 'initial_start', probe, 180000);
+    await page.evaluate(() => {
+      const a = -Math.PI / 8;
+      const d = window.__xrDevice;
+      d.quaternion.set(0, Math.sin(a), 0, Math.cos(a));
+      for (const side of [-1, 1]) {
+        const c = d.controllers[side < 0 ? 'left' : 'right'];
+        c.position.set((.3 + side * .2) / Math.SQRT2, 1.1, (-.3 + side * .2) / Math.SQRT2);
+      }
+    });
+    await shot('turned');
+  }
   await wait(o => {
     const s = o.read(); return s.preparation === 'error' || (s.state === 'playing' && s.audio && s.visible.includes('hud-pause'));
   }, probe, 180000);
   const initial = await shot('playing');
   assert(initial.state === 'playing' && initial.session && initial.map && initial.source, 'Daily playback unavailable');
   assert.equal(initial.hudInteractive, false, 'XR pause indicator still accepts ray input');
+  if (process.env.VR_SYSTEM_MENU) {
+    const interrupted = [];
+    for (const state of ['visible-blurred', 'visible']) {
+      await page.evaluate(v => window.__xrDevice.updateVisibilityState(v), state);
+      await page.waitForTimeout(2000);
+      interrupted.push(await shot(state));
+    }
+    await page.waitForTimeout(2500);
+    const after = await shot('returned');
+    assert.equal(after.visibility, 'visible');
+    for (const s of [...interrupted, after]) {
+      assert(s.sameXR && s.session === initial.session && !s.audio && s.state === 'paused_manual');
+      assert(!s.visible.includes('between-progress') && s.visible.includes('pause-resume'));
+      assert(Math.abs(s.seconds - after.seconds) < .05);
+    }
+    assert(Math.abs(initial.world + initial.lane + 45) < 2, 'Playfield not ahead at song start');
+    await select('pause-resume');
+    await wait(o => o.read().reason === 'manual_resume', probe);
+    await page.evaluate(() => window.__xrDevice.quaternion.set(0, 0, 0, 1));
+    await wait(([o, seconds]) => { const s = o.read(); return s.state === 'playing' && s.audio && s.seconds > seconds + .5; }, [probe, after.seconds]);
+    const resumed = await shot('resumed');
+    assert(resumed.sameXR && resumed.session === initial.session && resumed.source === initial.source);
+    assert(!resumed.visible.includes('between-progress') && Math.abs(resumed.world - initial.world) < .1);
+    return;
+  }
   // Keep swinging through both stick gestures so intervening notes can score too.
   await page.evaluate(installIwerFlowActor);
   const waitForCombo = () => wait(o => {
