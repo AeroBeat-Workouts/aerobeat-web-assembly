@@ -1728,9 +1728,12 @@ export class AeroGame extends HTMLElement {
           state.graph.input.resetCalibration("explicit_reset");
           if (restorePrior && state.priorCameraIdentity === this.lastCameraIdentity) state.graph.input.restoreBodyMetrics(state.priorProfile);
         }
-        this.detachPrivateCameraPresentation();
-        await state.graph.cv.stop();
-        if (current()) state.graph.video.pause(this.videoElement());
+        // The visible Pause menu still borrows raw wrist frames after capture ends.
+        if (!this.hostedFlat || this.hostedFlat.preparing || this.menuOpen || !state.graph.cv.running || !this.activeCvSource) {
+          this.detachPrivateCameraPresentation();
+          await state.graph.cv.stop();
+          if (current()) state.graph.video.pause(this.videoElement());
+        }
       }
       return this.getBodyCalibrationSnapshot();
     }
@@ -7355,7 +7358,7 @@ function transientCue(menuOpen, sessionStartRequested, session, gameplay, input,
     }
     return "Tracking lost";
   }
-  if (input.calibration?.state === "cooldown") return "Release";
+  if (input.calibration?.state === "cooldown") return hostedFlat ? "" : "Release";
   if (session.state !== "calibrating") return "";
   if (input.calibration?.state === "holding") return "Hold T-pose";
   return "T-pose";

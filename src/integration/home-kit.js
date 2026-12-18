@@ -24,9 +24,17 @@ export function attachSharedMenuFraming(menu, host, isMenuVisible, refresh) {
     part.root.setRotation(ctx.cameraRotation);
     part.root.setLocalScale(part.px, part.px, part.px);
   };
-  function framePause() {
+  function frameFlatUi() {
     // Keep disabled roots for flat restoration; XR owns placement until exit.
     if (menu.xr.active) return;
+    // Between still runs in game mode. Reclaim the menu view after hosted updates.
+    if (host.active && (host.route === 'between' || host.route === 'results')) {
+      camera.setPosition(ctx.cameraPosition);
+      camera.setRotation(ctx.cameraRotation);
+      const layout = host.kit.layout;
+      const fitHeight = Math.max(layout.height, layout.width / (innerWidth / innerHeight));
+      camera.camera.fov = 2 * Math.atan(ctx.pxAt(1) * fitHeight / 2) * 180 / Math.PI;
+    }
     const parts = host.active && host.route === 'paused' ? host.screen.parts : [];
     const current = new Set(parts);
     if (parts.length && confirmKit === host.kit && confirm) {
@@ -54,7 +62,7 @@ export function attachSharedMenuFraming(menu, host, isMenuVisible, refresh) {
   }
   // Both native camera and public kit layout run during update. Hit planes are
   // children of these roots, so pixels and native targets move together.
-  menu.app.on('postupdate', framePause);
+  menu.app.on('postupdate', frameFlatUi);
   const canScroll = () => host.active && isMenuVisible() && !menu.destroyed && !menu.moving &&
     !(host.route === 'preview' && host.screen?.snapshot?.()?.modal);
   menu.xr?.setScrollRegions?.(() => canScroll() ? getScrollRegions(menu) : []);
@@ -108,7 +116,7 @@ export function attachSharedMenuFraming(menu, host, isMenuVisible, refresh) {
     clearConfirm();
     unmount?.();
     menu.xr?.setScrollRegions?.(null);
-    menu.app.off('postupdate', framePause);
+    menu.app.off('postupdate', frameFlatUi);
     if (!menu.xr.active) for (const part of placed) restore(part);
     placed.clear(); offMenu();
   }, { tick: offMenu.tick, reset: offMenu.reset });

@@ -61,7 +61,7 @@ function harness(t, { cold = false, audioOnly = false } = {}) {
   video.injectCameraStream({getVideoTracks:()=>tracks,getTracks:()=>tracks},{source:createLiveCameraSourceDescriptor({sourceId:'camera',mirrored:true})});
   const participant={instanceId:'pre-song',pauseForLease(){},activateLease(context){assert.deepEqual(context.resources,audioOnly?['audio']:['camera','audio']);},releaseLease(){}};
   const unregister=lease.register(participant);
-  const graph={input,video,cv:{async start(){started++;},async stop(){stopped++;},getLatestPoseFrame:()=>latest}};
+  const graph={input,video,cv:{running:false,async start(){started++;this.running=true;},async stop(){stopped++;this.running=false;},getLatestPoseFrame:()=>latest}};
   for(const name of ['audio','content','gameplay']) Object.defineProperty(graph,name,{configurable:true,get(){assert.fail(`pre-song flow touched ${name}`);}});
   const app={xr:{active:true,session:{},views:{list:[{}]},input:{inputSources:[]}},on:(event,callback)=>updates.set(event,callback),off:(event)=>updates.delete(event)};
   let current=structuredClone(tpose);
@@ -546,7 +546,22 @@ test('paused webcam requests a NEW native hold on existing resources, remains pa
   assert.equal(h.session.state,'paused_manual');assert.equal(h.session.timelinePositionMs,12340);
   assert.equal(h.callbacks.size,0);assert.equal(h.updates.size,0);assert.deepEqual(h.lease.snapshot(),lease);
   h.clock(5250);assert.equal(game.getBodyCalibrationSnapshot().fresh,false,'unchanged750ms freshness');
-  await game.cancelPausedBodyCalibration();assert.equal(game.webcamCalibrationCaptureEnabled,false);assert.equal(h.stopped,1);assert.deepEqual(h.lease.snapshot(),lease,'borrowed lease is never released');
+  const calls=installExplicitResumePorts(h,false);
+  await game.cancelPausedBodyCalibration();assert.equal(game.webcamCalibrationCaptureEnabled,false);
+  assert.equal(game.graph.cv.running,true,'Pause still needs live wrist frames');
+  assert.equal(h.stopped,0);assert.deepEqual(h.lease.snapshot(),lease,'borrowed lease is never released');
+  assert.equal(h.session.state,'paused_manual');assert.deepEqual(calls,[]);
+  await game.resume();assert.deepEqual(calls,['resume','audio','loop']);
+});
+
+test('hosted webcam cooldown never overlays Pause or Resume with legacy Release',()=>{
+  const start=source.indexOf('function transientCue(');
+  const cue=Function(`return ${source.slice(start,source.indexOf('\n}',start)+2)}`)();
+  const input={calibration:{state:'cooldown'}};
+  for(const state of ['paused_manual','playing']){
+    assert.equal(cue(false,true,{state},{},input,true),'');
+    assert.equal(cue(false,true,{state},{},input,false),'Release');
+  }
 });
 
 test('paused XR uses only current native host poses/hold and applies to SAME presentation/world without any camera call',async t=>{

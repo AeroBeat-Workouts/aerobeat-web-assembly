@@ -107,6 +107,29 @@ function projected(s, point) {
   view.node = s.camera;
   return view.worldToScreen(point, innerWidth, innerHeight);
 }
+test('flat Between and Results recover the menu frame after late Boxing camera updates', t => {
+  const s = fixture(t, 1600, 1000);
+  const boxing = () => {
+    s.camera.setPosition(0, 2, 0); s.camera.setEulerAngles(-5, 0, 0); s.projection.fov = 48;
+  };
+  for (const route of ['between', 'playing', 'results']) {
+    s.host.route = route;
+    s.tick(boxing);
+    if (route === 'playing') {
+      close(s.camera.getPosition().y, 2, 'gameplay eye');
+      close(s.projection.fov, 48, 'gameplay FOV');
+      continue;
+    }
+    for (const [x, y] of [[0, 0], [1600, 1000]]) {
+      const p = projected(s, s.project.worldAt(x, y, 1));
+      close(p.x, x, `${route} horizontal edge`);
+      close(p.y, y, `${route} vertical edge`);
+    }
+  }
+  s.menu.xr.active = true; s.tick(boxing);
+  close(s.camera.getPosition().y, 2, 'XR eye');
+  close(s.projection.fov, 48, 'XR FOV');
+});
 function assertContained(s) {
   const panel = s.screen.parts.find(p => p.name === 'pause-panel'); assert.ok(panel);
   const layout = s.kit.layout, fitHeight = Math.max(layout.height, layout.width / (innerWidth / innerHeight));
