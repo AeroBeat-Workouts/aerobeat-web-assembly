@@ -1206,13 +1206,13 @@ function primaryView() {
     const boards = boardChoices(vertical.playlist);
     const board = boards.find(item => item.id === vertical.boardSongId) ?? boards[0];
     const song = songBoards.select(board?.id, auth.athlete, friendsCtl?.state.me?.enabled,
-      songPosts.get(board?.id), board?.personalOnly);
-    const globalScores = song ? { rows: song.global, loading: song.loading } : publicBoard.select(vertical.playlist, selection,
+      songPosts.get(board?.id));
+    const globalScores = !board ? null : song ? { rows: song.global, loading: song.loading } : publicBoard.select(vertical.playlist, selection,
       vertical.playlistPost?.id === vertical.playlist.id ? vertical.playlistPost.pending : undefined);
     const songProgress = song && (auth.athlete ? { mine: song.personal?.[0], last: song.personal?.[1],
       friends: song.friends, loading: song.loading } : guestProgress(pickerStorage(), `song:${board.id}`) ?? {});
     return { ...view, model: previewScreenModel({ ...view, globalScores, songProgress, boardTitle: board?.title,
-      personalOnly: board?.personalOnly ?? !board, boardCanCycle: boards.length > 1, charts: vertical.charts, sessionBoard: !song && sessionBoards.get(boardKey(vertical.playlist)),
+      boardCanCycle: boards.length > 1, charts: vertical.charts, sessionBoard: board && !song && sessionBoards.get(boardKey(vertical.playlist)),
       playlist: vertical.playlist, songEdits: vertical.songEdits, previewOrder: vertical.previewOrder,
       imageFor, providerLogo: imageFor(BRAND_PROVIDER_LOGO_URL), theme, themeAllowed: isThemePickerTier(state.athleteTier),
       themeImage: imageFor(round5ThemePreviews[theme?.id] ?? theme?.previewUrl),

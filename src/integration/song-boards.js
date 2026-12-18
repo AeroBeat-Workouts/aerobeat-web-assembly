@@ -4,7 +4,7 @@ export function songBoard(playlist, map) {
   const upload = map.provider === 'upload' || ['library', 'my-music'].includes(playlist?.source);
   const id = upload ? map.songId : map.mapId ?? map.id;
   if (!id || (upload && (id === map.mapId || /[a-f0-9]{64}/i.test(id)))) return null;
-  return { id, title: map.songName || id, ...(upload && { personalOnly: map.visibility !== 'public' }) };
+  return { id, title: map.songName || id };
 }
 
 // The board cursor is independent of the selected workout and audio preview.
@@ -20,16 +20,15 @@ export function createSongBoards(request, refresh) {
   let current;
   return {
     reset() { current = undefined; },
-    select(id, athlete, friendsEnabled, pending, personalOnly = false) {
+    select(id, athlete, friendsEnabled, pending) {
       if (!id) { current = undefined; return null; }
-      if (current?.id === id && current.athlete === athlete && current.friendsEnabled === friendsEnabled &&
-          current.personalOnly === personalOnly) return current;
-      const audiences = personalOnly ? [] : ['global'];
+      if (current?.id === id && current.athlete === athlete && current.friendsEnabled === friendsEnabled) return current;
+      const audiences = ['global'];
       if (athlete && !athlete.ageRequired) {
         audiences.push('personal');
-        if (!personalOnly && friendsEnabled) audiences.push('friends');
+        if (friendsEnabled) audiences.push('friends');
       }
-      const board = current = { id, athlete, friendsEnabled, personalOnly, loading: true };
+      const board = current = { id, athlete, friendsEnabled, loading: true };
       Promise.resolve(pending).catch(() => {}).then(async () => {
         if (current !== board) return;
         await Promise.allSettled(audiences.map(async audience => {

@@ -10,30 +10,48 @@ test('My Music and Library use separate upload IDs, never the package SHA or pla
     { ...audio, songId: 'upload-b', visibility: 'unlisted' }, { ...audio, songId: 'upload-c', visibility: 'public' }];
   for (const source of ['my-music', 'library']) {
     assert.deepEqual(boardChoices({ id: 'list', source, visibility: 'public', maps }), [
-      { title: 'Song', id: 'upload-a', personalOnly: true },
-      { title: 'Song', id: 'upload-b', personalOnly: true },
-      { title: 'Song', id: 'upload-c', personalOnly: false },
+      { title: 'Song', id: 'upload-a' },
+      { title: 'Song', id: 'upload-b' },
+      { title: 'Song', id: 'upload-c' },
     ]);
   }
 });
 
-test('reselecting a now-private upload discards public results and requests Personal only', async () => {
+test('upload scores survive visibility changes and follow normal athlete consent', async () => {
   const calls = [];
   const athlete = {};
   const boards = createSongBoards(async path => {
     calls.push(path.split('=').at(-1));
     return { status: 200, body: { rows: [{ points: 100 }] } };
   }, () => {});
-  boards.select('upload-a', athlete, true);
+  for (const visibility of ['private', 'unlisted', 'public', 'private']) {
+    const maps = [{ provider: 'upload', songId: 'upload-a', visibility }];
+    const [choice] = boardChoices({ id: 'list', source: 'my-music', visibility, maps });
+    assert.deepEqual(choice, { id: 'upload-a', title: 'upload-a' });
+    const current = boards.select(choice.id, athlete, true);
+    await tick();
+    for (const audience of ['global', 'personal', 'friends']) assert.equal(current[audience][0].points, 100);
+  }
+  assert.deepEqual(calls, ['global', 'personal', 'friends']);
+  boards.select('upload-a', athlete, false);
   await tick();
-  const current = boards.select('upload-a', athlete, true, undefined, true);
+  boards.select('upload-a', null, true);
   await tick();
-  assert.equal(current.global, undefined);
-  assert.equal(current.friends, undefined);
-  assert.equal(current.personal[0].points, 100);
-  boards.select('upload-a', null, true, undefined, true);
+  assert.deepEqual(calls.slice(3), ['global', 'personal', 'global']);
+});
+
+test('an upload without an opaque ID has no board or score requests', async () => {
+  const calls = [];
+  const boards = createSongBoards(path => calls.push(path), () => {});
+  const mapId = 'a'.repeat(64);
+  for (const songId of [undefined, mapId, 'upload-' + mapId]) {
+    const maps = [{ provider: 'upload', mapId, songId }];
+    const choices = boardChoices({ id: 'list', source: 'library', maps });
+    assert.deepEqual(choices, []);
+    assert.equal(boards.select(choices[0]?.id, {}, true), null);
+  }
   await tick();
-  assert.deepEqual(calls, ['global', 'personal', 'friends', 'personal']);
+  assert.deepEqual(calls, []);
 });
 
 test('Search uses the same stable song id, not a playlist or version hash', () => {

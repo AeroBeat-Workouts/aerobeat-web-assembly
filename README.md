@@ -8,7 +8,7 @@ Preview opens on the first song. Use the arrows beside its title to cycle throug
 
 Each song has one board across playlists, chart edits, modes and difficulties. Hover over a score to see its date. A completed song counts even if you stop the workout later. The Playlist board still requires a complete run and matches the selected modes, difficulties and chart providers. Global shows one best per athlete, up to ten entries. Ties share a rank.
 
-My Music uses each upload’s own AeroBeat song ID, not the audio file hash. Private and unlisted uploads have only Personal scores. Public uploads have the usual Friends and Global options. An upload without a song ID cannot record a score.
+My Music uses each upload’s own AeroBeat song ID, not the audio file hash. Every upload with a valid song ID has Personal, Friends and Global boards under the usual sharing settings. Changing playlist visibility does not hide or reset scores. An upload without a valid song ID has no board and cannot record a score.
 
 Public sharing starts off. Eligible signed-in adults can enable **Global leaderboard** in Settings → Privacy to share their handle and points. Turning it off removes their public entries. Friends sharing is separate. Test accounts do not appear.
 
