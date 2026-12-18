@@ -3158,7 +3158,16 @@ Object.assign(window, { __integration: { get auth() { return auth; }, get sms() 
   /** Read-only real native-part observations; QA selects through menu.hands, not a routing shortcut. */
   round5: { get route() { return round5Host?.active ? round5Host.route : null; }, get kit() { return round5Host?.kit; },
     /** E2E hook: open the shared Name/Email text entry on the live menu (those screens need a signed-in account). */
-    requestText: (options) => createTextEntry(round5Host.kit, menu).requestQuery(options), get difficulty() { return vertical.difficulty; }, get playlistId() { return vertical.playlist?.id ?? null; },
+    requestText: (options) => createTextEntry(round5Host.kit, menu).requestQuery(options),
+    /** E2E hook: the real Handle screen over a local draft (signup needs an account). Save keeps the real typing guard. */
+    showHandle() {
+      const view = { names: ["SkyOne_1", "SkyTwo_2", "SkyThree_3"], draft: "", typing: false, saving: false, error: "", saves: [] };
+      const change = (name, typing = false) => { view.draft = name; view.typing = typing; paint(); };
+      const save = () => { if (!view.typing) view.saves.push(view.draft); paint(); };
+      const paint = () => showRound5("handle", { ...view }, { pick: change, change, save, back() {} });
+      paint(); return view;
+    },
+    get difficulty() { return vertical.difficulty; }, get playlistId() { return vertical.playlist?.id ?? null; },
     get previewSnapshot() {
       return round5Host?.active && round5Host.route === "preview" ? round5Host.screen?.snapshot?.() ?? null : null;
     },

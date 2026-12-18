@@ -8,6 +8,7 @@
 //   (b) re-select -> keyboard has the value; hide key -> hidden, value kept, no search.
 //   (c) re-select -> press another target -> hidden, value kept, no search.
 //   (d) Name and (e) Email through the same shared text entry: type, Enter, value.
+//   (f) Handle: a suggestion or Confirm pressed while the keyboard is open wins (suggestion kept; one Confirm saves).
 // document.activeElement is never a text input while the VR session is active.
 //
 // Usage: AEROBEAT_E2E_BROWSER_WS=ws://... node scripts/e2e-vr-search-key-panel.mjs <built integration URL>
@@ -305,6 +306,28 @@ try {
     await shot(`${mode === 'name' ? 'd' : 'e'}2-${mode}-done.png`);
     await ev(() => { for (const t of window.__muted ?? []) t.disabled = false; window.__muted = []; });
   }
+  // (f) Handle (review F1/F3): the real Handle screen; a suggestion or Confirm pressed while the keyboard is open wins.
+  await ev(() => { window.__handle = window.__integration.round5.showHandle(); });
+  must('(f) Handle route in VR', await route('handle'));
+  await sleep(800);
+  await vrSelect('handle-field');
+  must('(f) Handle: keyboard appears on field select', await ready('key-enter', 5000));
+  await vrSelect('key-z'); await vrSelect('key-z');
+  must('(f) Handle: typed draft', (await ev(() => window.__handle.draft)) === 'zz', JSON.stringify(await ev(() => window.__handle)));
+  await shot('f1-handle-typed.png');
+  await vrSelect('suggest-0');
+  must('(f) Handle: suggestion press hides the keyboard', await hidden());
+  await sleep(500);
+  must('(f) Handle: picked suggestion is kept (not the typed draft)', await ev(() => window.__handle.draft === 'SkyOne_1' && !window.__handle.typing), JSON.stringify(await ev(() => window.__handle)));
+  await shot('f2-handle-suggestion-kept.png');
+  await vrSelect('handle-field');
+  must('(f) Handle: keyboard reopens with the suggestion', await ready('key-enter', 5000) && (await slab())?.text === 'SkyOne_1', JSON.stringify(await slab()));
+  await vrSelect('key-q');
+  await vrSelect('handle-confirm');
+  must('(f) Handle: Confirm hides the keyboard', await hidden());
+  await sleep(500);
+  must('(f) Handle: one Confirm press saves the current value', await ev(() => JSON.stringify(window.__handle.saves) === '["SkyOne_1q"]'), JSON.stringify(await ev(() => window.__handle)));
+  await shot('f3-handle-confirm-saved.png');
   const focus = await ev(() => { window.__watchFocus = false; return window.__textFocus; });
   must('document.activeElement was never a text input during the VR flow', focus.length === 0, JSON.stringify(focus.slice(0, 5)));
   must('no page errors', errors.length === 0, JSON.stringify(errors.slice(0, 5)));
