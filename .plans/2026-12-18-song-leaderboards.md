@@ -14,6 +14,10 @@ Dec 18, 2026 · aerobeat-web-assembly-xyquq #1933 · owner session-a6479cff-da53
 
 Owner tracker keys: chart-counts, conversion, create, catalog, song-score, song-api, song-desktop, song-phone, song-search, song-latest-ui, song-latest-game. Prior 12 rows preserved. Reference: feia6 design commit 2d296422 and /media/derrick/gambit-sdxc/aerobeat-leaderboard/song-leaderboards/{README,multipliers}.md. Keep verification and release process gates. No client variant generation.
 
+## Implementation checkpoint
+
+Step 1 complete. Steps 2–4 underway. e5a4 owns pipeline, storage, CPU backfill and release. Service topic review/xyquq-song from fbd2c0e owns count export, API and local adapter. Sent c5fe exact count and reuse contract. Verified running coders: SDK selector 01718e8e-436c-41d1-adde-67605cf44f43, Demo adapter 806d37be-c909-4850-918a-141541389a12, score arithmetic 49a5631c-49f8-4cf6-9bc7-b7bf7db0d1c1, chart counts b65707a8-ad38-4cf0-88b1-603cfda8d60e, API 4a1329f4-4237-4279-b9cb-697d150a95db. Lead owns Game integration. `node --test test/song-boards.test.js` passed 2/2 source checks for shared IDs, Guest scope and stale selection. Next wire Preview and completion paths; check Auto served span changes.
+
 ## UI Fidelity
 
 ```yaml
