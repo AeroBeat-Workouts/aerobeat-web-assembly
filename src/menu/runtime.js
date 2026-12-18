@@ -1345,6 +1345,15 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
       onDestroy.push(fn);
       return () => { const index = onDestroy.indexOf(fn); if (index >= 0) onDestroy.splice(index, 1); };
     },
+    // Drag stays on the starting panel plane even when the ray crosses another target.
+    screenToDesign(x, y) { return designProject(camera.screenToWorld(x, y, 1), new pc.Vec3()); },
+    rayToDesign(o, d, depth) {
+      const forward = d.dot(FWD);
+      if (forward <= 1e-4) return null;
+      const distance = (depth - rayO.sub2(o, CAM_POS).dot(FWD)) / forward;
+      if (distance <= 0) return null;
+      return designProject(rayP.copy(d).mulScalar(distance).add(o), new pc.Vec3());
+    },
     /** Design-camera projection of a world point onto the 1600x1000 design frame (VR probe hook). */
     designProject: (/** @type {import("playcanvas").Vec3} */ p) => { const v = designProject(p, new pc.Vec3()); return { x: v.x, y: v.y, depth: v.z }; },
 
