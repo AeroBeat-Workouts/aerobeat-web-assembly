@@ -1,6 +1,8 @@
 # Preview Global leaderboard
 
-Status: In progress for Latest review. At 6:13 PM ET bb75 relayed Derrick: “global leaderboard design, I haven't seen it yet, but put it on latest and I'll review.” This supersedes the earlier wait. Local product work here; e5a4 owns API and 467 owns Latest. No independent releases.
+Status: Both Latest builds are ready for Derrick’s design review. At 6:13 PM ET bb75 relayed Derrick: “global leaderboard design, I haven't seen it yet, but put it on latest and I'll review.” e5a4 owns the API and 467 owns Latest. No independent releases.
+
+Next: collect 467’s shared Guest 570 workout through Results and Preview re-entry (Personal best and fresh Global response). Preparation timed out before playback. Per bb75, 467 was asked to check read-only Privacy on Pico with both sign-outs. No independent play, sign-in or Spark retry.
 
 Assembly 7fdfc53c, SDK c8d188ba. Children 55fdl.2 Preview, 55fdl.3 completion. Tracker keys ranking, consent, guest, desktop, phone, latest-ui, latest-game. Existing Preview v3 layout is unchanged; Global content has no approved golden yet.
 
@@ -57,7 +59,11 @@ Estimate: under $1/month extra for 10,000 views and 1,000 finishes if existing A
 
 Global is ready for Derrick’s review. Spark D ran `scripts/global-preview.cjs` on both published builds without fixtures. Guest opened Global directly, switched to Friends (sign-in required), then returned to Global and Personal. Desktop and phone passed on both builds. Demo adb14347 showed ten readable samples with ties at 2 and 7. Game 57ece3e8+ returned HTTP 200 for daily-2026-12-17, Flow, Auto, AeroBeat. Both views correctly said “No global scores yet.” Cookie holds the four captures in `~/aerobeat-review/global-leaderboard/{latest-ui,latest-game}/`.
 
-The browser and shared lock were released. Wait for 467’s single Guest 570 workout and Preview re-entry result. Do not repeat playback. Keep the read-only flagged Privacy check on hold until 467 separately clears it. No signed-in test or eligible installed score is claimed here.
+The browser and shared lock were released. No eligible installed score is claimed here.
+
+At 9:15 PM ET the separate approved Privacy run stopped before login. Chromium exited with `Trace/breakpoint trap` before the launcher could start the sign-in controller. Kernel logs show an AppArmor capability denial at startup; browser stderr was unavailable, so causation is not confirmed. The launcher warns on any nonzero SSH exit. Independent checks confirmed the browser gone, both tunnel ports closed, temporary profile absent and lock free. The slot was returned unused; neither sign-out applied. No protections were changed. Verify through 467’s existing Pico session instead: expect a disabled row and a successful preference read with both flags false.
+
+Fresh QA c1c00c89-12a2-44ef-9b10-73e2f5e8ea7b (verified running, now complete) reviewed the four installed captures and Guest route. No actionable visual defects. All ten demo scores fit, including ties, and the game empty state was legible. The runner clicks Personal without asserting selection. It observes a response, not necessarily a new fetch after a click. Neither Personal selection nor a post-workout refresh is credited from this run.
 
 ## Delivery after approval — 55fdl
 
