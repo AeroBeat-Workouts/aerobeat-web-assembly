@@ -58,6 +58,27 @@ test('small handles are shared and the center upgrades only after settling', t =
   assert.deepEqual(destroyed, [variants.ktx512, variants.ktx256]);
 });
 
+test('late hero responses never replace the current selection or evict its thumbnail', t => {
+  const { cache, finish, dispose } = setup(t);
+  const previous = { ktx512: 'previous' };
+  cache.select(previous);
+  t.mock.timers.tick(100);
+  cache.select(variants);
+  cache.small('original', variants);
+  finish(variants.ktx256, 256);
+  const thumbnail = cache.small('original', variants);
+  t.mock.timers.tick(100);
+  finish(previous.ktx512, 512);
+  assert.equal(cache.hero(previous), undefined);
+  assert.equal(cache.hero(variants) ?? thumbnail, thumbnail);
+  assert.equal(cache.small('original', variants), thumbnail);
+  t.mock.timers.tick(6001);
+  finish(variants.ktx512, 512);
+  assert.equal(cache.hero(variants) ?? thumbnail, thumbnail);
+  assert.equal(cache.small('original', variants), thumbnail);
+  dispose();
+});
+
 test('failed and timed-out loads fall back; late textures are destroyed', t => {
   const { cache, loads, finish, destroyed, dispose } = setup(t);
   cache.small('original', variants);
