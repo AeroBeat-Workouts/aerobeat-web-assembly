@@ -1,0 +1,54 @@
+# Retain Preview chart provider (685l)
+
+Owner: pico/session-06f3d9d1-7928-4bf7-9598-040351850733. Coordinator: pico/session-bb753827-0df8-4e8c-ab91-f9a08e21b1d1. Bead: aerobeat-web-ui-685l. Approved bounded repair assigned December 17 at 9:37 PM ET. Game integrator467 requests this isolated topic from published57ece3e8; no shared-tree edits or publication by this Lead.
+
+## Diagnosis before edits
+
+### Exact observed failure
+Actual installed570 Expert Flow46,650 completion evidence shows Expert · BeatSaver before playback and Expert · AeroBeat after Results → Home → Search → same map Preview. Fresh922dd5c9 independently confirms those real frames. This report does not claim a fresh reproduction yet.
+
+### Expected behavior
+The explicit playlist chart-provider choice survives leaving and reopening Preview, including after a workout, just as the selected difficulty already does.
+
+### Execution path
+Preview setChoice in src/integration/app.js1664–1669 validates and writes both vertical.difficulty and vertical.charts. Search reselect constructs a new playlist object with the same stable ID (1229–1241), then selectPlaylist1264 unconditionally assigns charts='aerobeat' while retaining difficulty. primaryView1189–1197 projects those changed host facts into leaderboard selection and previewScreenModel. The SDK paints supplied settings.charts and has no provider-reset write on removal or reentry.
+
+### Most likely root cause
+Host navigation treats the chosen provider as disposable playlist state, but retains the paired difficulty. The unconditional assignment occurs on every selection, even the same map, directly explaining Expert · AeroBeat. This is not a SDK acknowledgement or paint defect.
+
+### Alternative hypotheses
+1. Missing/invalid host charts also paints AeroBeat in SDK; contradicted here by the explicit reset assignment on the exact reentry path.
+2. SDK cached choice: contradicted by stateless settings rendering and update/removal source inspected by child527d54a4.
+3. Song override differs from playlist: possible separately, but the demonstrated incorrect row is the playlist setting. Per-song overrides intentionally remain playlist-scoped; no change proposed to their reset semantics.
+
+### Why previous fixes failed
+No provider repair has been attempted. Earlier completion/Scoreboard work exposed this separate navigation defect.
+
+### Unknowns
+Real repaired built/installed model and label remain to be captured. Actual browser test must inspect both model.settings and painted labels. Cross-reload preference persistence is not requested and will not be added.
+
+### Minimal reproduction
+Open a map with stored Expert available; choose Expert/BeatSaver; leave Preview; select the same map again. No full song is needed to trigger selectPlaylist's reset. Existing natural completion proves that the longer workout journey reaches this same path.
+
+### Proposed verification
+Add regression to existing integration-round5-host.test.js using actual host callbacks: select Expert/BeatSaver, navigate Home, reselect a cloned playlist with same ID, assert vertical state and projected playlist/song settings. Verify initial AeroBeat default and an explicit later AeroBeat choice. Run affected host/model/navigation tests, normal build, then native affected navigation on assigned Spark-D/sharedlock and fresh actual-artifact review. Installed Latest verification follows authorized integrator publication.
+
+### Recommended fix
+Default charts only when no explicit choice exists, retaining the same session-level provider preference as difficulty. Keep order, song edits, page and progress reset behavior unchanged. Do not introduce storage, per-playlist caches, SDK changes, Global-query changes or new UI.
+
+### Debugging record
+Problem: Preview loses selected provider on reentry.
+Observed symptom: Expert · BeatSaver becomes Expert · AeroBeat.
+Root cause: selectPlaylist unconditionally resets only the provider half of the chosen pair.
+Evidence: installed real before/after frames; app.js1264 and1664–1669; SDK read-only diagnosis.
+Failed approaches: none.
+Corrective action: initialize missing provider rather than overwrite explicit choice.
+Verification test: host callback/reentry regression plus actual built native flow and fresh review.
+Related files/components: app.js, existing host test, Preview model and SDK presenter.
+Remaining uncertainty: repaired built/installed behavior until actual check.
+
+## Execution
+1. Complete: isolated baseline and causal diagnosis; SDK source worker collected.
+2. In progress: minimal host fix and existing regression.
+3. Pending: affected checks/build; assigned Spark-D native flow; fresh artifact review.
+4. Pending: push review pin to467; authorized installed verification; update owning Bead and parent plan.
