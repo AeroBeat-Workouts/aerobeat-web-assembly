@@ -96,17 +96,19 @@ export const readySongs = (view) => (view?.songs ?? []).filter((s) => s.state ==
  */
 export function toMusicPlaylist(playlist, library) {
   const byMap = new Map(library.map((s) => [s.mapId, s]));
-  const songs = playlist.songs.map((s, i) => ({ ...s, title: byMap.get(s.mapId)?.title ?? `Song ${i + 1}` }))
-    .filter((s) => s.provider && s.mapId);
+  const bySong = new Map(library.map((s) => [s.songId, s]));
+  const songs = playlist.songs.map((ref, i) => {
+    // A listener can own the same audio under a different title and song ID.
+    const candidate = ref.songId ? bySong.get(ref.songId) : playlist.shared ? undefined : byMap.get(ref.mapId);
+    const own = candidate?.provider === ref.provider && candidate.mapId === ref.mapId ? candidate : undefined;
+    return { ...ref, own, title: own?.title ?? `Song ${i + 1}` };
+  }).filter((s) => s.provider && s.mapId);
   const menu = toMenuPlaylist({ id: playlist.id, title: playlist.title, songs });
   for (const [i, map] of menu.maps.entries()) {
     const ref = songs[i];
-    const own = byMap.get(ref.mapId);
-    if (own) map.artist = own.artist;
+    if (ref.own) map.artist = ref.own.artist;
     if (ref.provider !== "upload") continue;
-    // Shared refs can use the same package as a different song in the listener's library.
-    const match = !playlist.shared && own && (!ref.songId || ref.songId === own.songId);
-    Object.assign(map, match ? songMetadata(own) : {}, songMetadata(ref));
+    Object.assign(map, !playlist.shared && ref.own ? songMetadata(ref.own) : {}, songMetadata(ref));
   }
   return { ...menu, owner: "My Music", source: "my-music",
     ...(playlist.owner ? { musicOwner: playlist.owner, visibility: playlist.visibility ?? "private" } : {}) };

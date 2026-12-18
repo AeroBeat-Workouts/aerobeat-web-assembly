@@ -69,7 +69,7 @@ test("songs become API maps: provider upload, mapId = sha, title from the librar
   assert.equal(p.source, "my-music");
   // A friend's shared songs are not in this library: numbered titles.
   const shared = toMusicPlaylist(v.sharedWithMe[0], v.songs);
-  assert.deepEqual(shared.maps.map((m) => m.songName), ["Gone", "Song 2"]);
+  assert.deepEqual(shared.maps.map((m) => m.songName), ["Song 1", "Song 2"]);
   assert.equal(shared.name, "Friend mix");
 });
 
@@ -81,6 +81,14 @@ test("owner uploads retain server song identity and visibility separately from p
   for (const p of [songsPlaylist(v), toMusicPlaylist(v.playlists[0], v.songs)]) {
     assert.partialDeepStrictEqual(p.maps[0], { provider: "upload", mapId: SHA_A, id: `upload:${SHA_A}`, songId: "Owner+42", visibility: "private" });
   }
+});
+
+test("same-package uploads keep labels tied to their server song IDs", () => {
+  const v = readView({ songs: [
+    { ...body.songs[0], songId: "upload-a", visibility: "private", title: "Owner copy", artist: "A" },
+    { ...body.songs[0], songId: "upload-b", visibility: "public", title: "Public copy", artist: "B" }
+  ] });
+  assert.deepEqual(songsPlaylist(v).maps.map((m) => [m.songName, m.artist]), [["Owner copy", "A"], ["Public copy", "B"]]);
 });
 
 test("shared upload refs retain per-song metadata without borrowing a listener's matching package", () => {
@@ -95,6 +103,8 @@ test("shared upload refs retain per-song metadata without borrowing a listener's
   for (const library of [v.songs, []]) {
     const { maps } = toMusicPlaylist(v.sharedWithMe[0], library);
     assert.equal(maps.length, 3);
+    assert.deepEqual(maps.map((m) => m.songName), ["Song 1", "Song 3", "Song 4"]);
+    assert.ok(maps.every((m) => m.artist !== "Me"));
     assert.partialDeepStrictEqual(maps[0], { mapId: SHA_A, songId: "opaque:A", visibility: "unlisted" });
     assert.partialDeepStrictEqual(maps[1], { mapId: SHA_A, songId: "opaque:B", visibility: "public" });
     assert.equal("songId" in maps[2], false);
