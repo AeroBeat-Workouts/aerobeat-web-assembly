@@ -1,5 +1,13 @@
 # Latest shared-screen release candidate
 
+**Dec 18, 6:34 PM ET — 467, 0ruxr #1380.** bb75 confirmed the restart finished. Hold Latest until 6:40 PM ET, then proceed unless rollback is announced. Keep at least 4 GiB available and one Pico browser at a time. Remote heads match n8emn. Notify 5ba9 before each publish and report each served build to bb75.
+
+1. Publish gohz #442 UI `52a0f31` only, keeping Game `4eaf7174`. Verify both entries, phone Home and Progress with 1916, and Guest filter dc445 #1883.
+2. Then publish Game `caf8d03a` from `.batch467-game`. It includes wlqrg #1964 fixture `e6d0a3b4` and 1916's lhn2l #1962 `160cacc5` Preview bookmarks and saved first theme. Host/theme 149/149 and focused next-song 1/1 passed locally. No signed test.
+3. Follow with wybyi, 8vf55 and 23riq #1954 as each is ready, then pqbf #443 only after combined QA.
+
+Run `20261218-181507-game` on n8emn recorded 42 passes and three failures: VR squeeze and two webcam T-pose assertions. Await c19's f2bk9 #1945 and 1916's webcam runner reviews. These failures alone do not establish a tracking regression.
+
 **Dec 18, 6:02 PM ET — 467, 0ruxr. Hold further Latest publishes for Pico R7.6 maintenance.** n8emn served before the hold: Game `4eaf7174` entry `aBRMH0nz`, Demo `091d21df` entry `NtFJu0O9`, UI `2259312`, renderer `5696ff2`. Verified both public manifests and bundle theme markers; not a visual pass. Reported to bb75. Sent VR automation details to c19 for f2bk9. After maintenance confirm the hold is lifted and remote heads match. Notify 5ba9 before gohz UI `52a0f31b0f5a7eec3789ebc774e24210dbdfe22a` in `.batch467-ui`. Keep Game `4eaf7174` for this UI-only publish, not local fixture HEAD `e6d0a3b4`. Verify both surfaces, then phone Home and Guest filter. No active child or test job needed for recovery.
 
 **Dec 18, 5:59 PM ET — 467, 0ruxr. Settings served; theme update pushed.** Verified gtj6w Game `5ddbcc97` entry `BjI_cCJ0` and Demo `ffda8452` entry `D2zqA4Ag`, UI `1379f0a`. Owner 9d8e removed the temporary input page and confirmed 403. Branch IWER 167/167 is not installed proof; physical Quest still unverified. Parent Email is not wired in Assembly. Verified gc1s Game `4eaf7174` entry `tpQX9WGa` and Demo `091d21df` entry `CIrq88Ll`, UI `47a8181`, renderer `5696ff2`. Reported both to bb75 and owners. Sent 5ba9 each triple before publishing. Verify both Latest entries for n8emn UI `2259312` next. No cleared stu7m delta per 7941. Then gohz UI `52a0f31` (validator passed), phone Home and filter checks. Skies excluded.
