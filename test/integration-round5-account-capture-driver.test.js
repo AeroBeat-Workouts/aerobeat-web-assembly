@@ -18,13 +18,15 @@ const flags = (tier = 'free', cleared = true) => (key) => ({ 'round5-account': t
 const selected = ['round5-account-capture'];
 
 test('disabled Charts endpoint follows a completed webcam render without waiting on window frames in XR', async () => {
-  const first = source.indexOf("const charts = await select('preview-charts', true);");
+  const first = source.indexOf('const charts = await select(unavailable.key, true);');
   const end = source.indexOf('must(`', first);
   assert.ok(first >= 0 && end > first);
   for (const vrMode of [false, true]) {
     let frame = 931;
     const observed = await vm.runInNewContext(`(async () => { ${source.slice(first, end)} return afterCharts; })()`, {
-      vrMode, select: async () => ({ disabled: true }), ev: fn => fn(),
+      vrMode, unavailable: { key: 'beatsaver-2' }, select: async (key, allowDisabled) => {
+        assert.equal(key, 'beatsaver-2'); assert.equal(allowDisabled, true); return { disabled: true };
+      }, ev: fn => fn(),
       requestAnimationFrame: fn => { assert.equal(vrMode, false); frame++; fn(); },
       probe: label => { assert.equal(label, 'after-charts'); return frame; },
     });

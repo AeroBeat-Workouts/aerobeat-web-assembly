@@ -4433,12 +4433,24 @@ async function round5FirstVertical(J) {
     must(`${J.j} guest starts Automatic with obstacles`, baseline.guest && baseline.difficulty === 'auto'
       && baseline.obstacles === true && baseline.modifiers.find(m => m.id === 'noObstacles')?.selected === false);
     await snapshot('options');
+    const openDifficulty = async () => {
+      const opener = await pressPreview('preview-difficulty');
+      must(`${J.j} free difficulty picker opens`, !opener.locked && await until(page, () =>
+        window.__integration.round5.previewSnapshot?.modal === 'difficulty') && !await issuePremiumOpen());
+    };
     for (const level of [1, 2, 3, 4, 5, 'auto']) {
-      const choice = await pressPreview('preview-difficulty');
-      must(`${J.j} free difficulty cycles to ${level}`, !choice.locked && (await options()).difficulty === level && !await issuePremiumOpen());
+      await openDifficulty();
+      const choice = await pressPreview(`aerobeat-${level === 'auto' ? 0 : level}`);
+      must(`${J.j} free difficulty selects ${level}`, !choice.locked && await until(page, expected => {
+        const r = window.__integration.round5;
+        return r.previewSnapshot?.modal === null && r.difficulty === expected;
+      }, level) && !await issuePremiumOpen());
     }
+    await openDifficulty();
     const beforeCharts = await probe('before-charts');
-    const charts = await select('preview-charts', true);
+    const unavailable = beforeCharts.parts.find(p => /^beatsaver-[2-5]$/.test(p.key) && p.disabled && !p.hidden && !p.removing);
+    must(`${J.j} unavailable BeatSaver difficulty is disabled`, Boolean(unavailable));
+    const charts = await select(unavailable.key, true);
     // A webcam click can share the last pre-click frame. Let one complete render
     // pass before taking the endpoint; keep the input and consumption checks strict.
     if (!vrMode) await ev(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)))));
@@ -4456,6 +4468,7 @@ async function round5FirstVertical(J) {
           && a.timeline.every(e => e.ms >= attemptStartedAt && e.disabled === true && e.route === 'preview' && e.consumed === false);
       }, { ...charts, first: beforeCharts.nativeFrame, last: afterCharts.nativeFrame })
       && !await issuePremiumOpen() && JSON.stringify(await options()) === JSON.stringify(baseline));
+    await pressPreview('difficulty-back');
     for (const [id, values] of [['oneHanded', ['left', 'right', 'off']], ['seated', [true, false]]]) {
       for (const value of values) {
         const choice = await pressPreview('preview-mod-' + id);

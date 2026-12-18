@@ -310,7 +310,7 @@ function dispatchCamera(mutate = () => {}) {
   f.setMs(16540); f.native({ tracked: true });
   f.setMs(16541); f.observation.record('click', null, event);
   const onClick = vm.runInNewContext(`${handsSource.slice(clickStart, clickEnd)}\nonClick`, {
-    pointerFromEvent: e => e, best: hits => hits[0], overlapped: () => [target], state,
+    pointerFromEvent: e => e, pointerTarget: () => target, state,
     cancelArming() {}, emit() { if (options.emit) { f.setMs(16629); f.native({ tracked: true, consumed: state.consumed }); } },
   });
   onClick(event); event.currentTarget = null;
