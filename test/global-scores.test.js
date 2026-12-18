@@ -39,6 +39,23 @@ test('unavailable is distinct from empty and local music has no board', async ()
   assert.equal(scores.select({ ...playlist, source: 'my-music' }, selection), null);
 });
 
+test('standalone Search skips Global but a one-song playlist with BeatSaver charts still loads', async () => {
+  const calls = [];
+  const scores = createGlobalScores(async path => {
+    calls.push(path);
+    return { status: 200, body: { rows: [] } };
+  }, () => {});
+  const expert = { mode: 'flow', difficulty: '4', provider: 'beatsaver' };
+  const search = { id: 'beatsaver:570@hash', source: 'beatsaver-search', maps: [{ id: '570' }] };
+  const board = scores.select(search, expert);
+  await flush();
+  assert.deepEqual(calls, []);
+  assert.equal(board.playlistOnly, true);
+  scores.select({ ...playlist, maps: search.maps }, expert);
+  await flush();
+  assert.deepEqual(calls, ['/v1/leaderboards/a%2Fb?mode=flow&difficulty=4&provider=beatsaver']);
+});
+
 test('only server-confirmed adult consent enables public sharing', async () => {
   for (const value of [undefined, { eligible: false, enabled: true }, { error: true }]) {
     assert.equal(leaderboardPreference(value).disabled, true);
