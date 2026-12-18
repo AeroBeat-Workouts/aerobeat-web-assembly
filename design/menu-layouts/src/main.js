@@ -384,16 +384,17 @@ state.chrome = { rebuild: syncReviewBars };
 // ---------------------------------------------------------------------------------------------
 let simulateWebcam = false, previewLook = null;
 const flat = () => !menu.xr.active;
+const webcamActive = () => simulateWebcam && flat() && state.prefs.cameraControls !== 'mouse-only';
 const canvasPoint = (e) => {
   const r = canvas.getBoundingClientRect();
   return { x: e.clientX - r.left, y: e.clientY - r.top };
 };
 // The demo has one pointer: after dwell, park the primary wrist and move the other
 // to Confirm. Leaving the canvas or lifting the touch cancels both wrists.
-const confirmPill = createWristConfirm(kit);
+const confirmPanel = createWristConfirm(kit);
 let parked = null;
 function primaryHand() {
-  if (!simulateWebcam || !flat()) return null;
+  if (!webcamActive()) return null;
   const mode = state.prefs.cameraControls;
   return mode === 'wrist-confirm-left' ? 0 : mode === 'wrist-confirm-right' ? 1 : null;
 }
@@ -404,7 +405,7 @@ function simulatedWrists(p) {
 }
 menu.hands.setWristConfirm({
   primary: primaryHand,
-  clear() { parked = null; confirmPill.remove(); },
+  clear() { parked = null; confirmPanel.remove(); },
   show(hand, wrists) {
     const other = wrists[1 - hand];
     if (!other) return null;
@@ -412,40 +413,40 @@ menu.hands.setWristConfirm({
     const { width, height } = canvas.getBoundingClientRect();
     const project = (x, y) => menu.designProject(ctx.camera.camera.screenToWorld(x, y, 1));
     const a = project(0, 0), b = project(width, height), p = project(other.x, other.y);
-    const region = confirmPill.update({ primary: hand === 0 ? 'left' : 'right', filled: true, bounds: {
-      left: Math.max(0, a.x), top: Math.max(0, a.y), right: Math.min(kit.layout.width, b.x), bottom: Math.min(kit.layout.height, b.y),
+    const region = confirmPanel.update({ primary: hand === 0 ? 'left' : 'right', filled: true, bounds: {
+      left: a.x, top: a.y, right: b.x, bottom: b.y,
     } });
     return region && p.x >= region.left && p.x <= region.right && p.y >= region.top && p.y <= region.bottom;
   },
 });
 function onFlatClick(e) {
   // Simulated webcam: a click must not select, so only the wrist hold does.
-  if (flat() && simulateWebcam) { e.stopImmediatePropagation(); e.preventDefault(); }
+  if (webcamActive()) { e.stopImmediatePropagation(); e.preventDefault(); }
 }
 function onFlatMove(e) {
-  if (!flat() || !simulateWebcam || e.target !== canvas) return;
+  if (!webcamActive() || e.target !== canvas) return;
   if (e.pointerType === 'touch' && !e.buttons) return;
   menu.hands.setWrists(simulatedWrists(canvasPoint(e)));
 }
 function onFlatLeave() {
-  if (flat() && simulateWebcam) menu.hands.setWrists([null, null]);
+  if (webcamActive()) menu.hands.setWrists([null, null]);
 }
 function onTouchDown(e) {
-  if (!flat() || !simulateWebcam || e.pointerType !== 'touch' || !e.isPrimary) return;
+  if (!webcamActive() || e.pointerType !== 'touch' || !e.isPrimary) return;
   menu.hands.setWrists(simulatedWrists(canvasPoint(e)));
 }
 function onTouchEnd(e) {
-  if (flat() && simulateWebcam && e.pointerType === 'touch') menu.hands.setWrists([null, null]);
+  if (webcamActive() && e.pointerType === 'touch') menu.hands.setWrists([null, null]);
 }
 function syncInputMode() {
   menu.hands.setPointer(null);
   // Simulated webcam owns the wrists (hands.tracking) until switched back; null returns to the mouse.
-  menu.hands.setWrists(simulateWebcam && flat() ? [null, null] : null);
+  menu.hands.setWrists(webcamActive() ? [null, null] : null);
   previewLook?.dispose(); previewLook = null;
   // Always mount the shared helper before the click gate: it suppresses the tap generated
   // after a camera drag before that tap can reach any actual menu target.
   canvas.removeEventListener('click', onFlatClick, true);
-  if (!simulateWebcam && flat()) previewLook = mountPreviewLook(menu);
+  if (flat() && !webcamActive()) previewLook = mountPreviewLook(menu);
   canvas.addEventListener('click', onFlatClick, true);
 }
 function setAccount(account) {
@@ -521,6 +522,7 @@ window.addEventListener('blur', onFlatLeave);
 window.addEventListener('pointermove', onFlatMove);
 window.addEventListener('pointerup', onTouchEnd);
 window.addEventListener('pointercancel', onTouchEnd);
+menu.app.on('camera-controls:change', syncInputMode);
 const offTestXr = menu.xr.onChange(syncInputMode);
 syncInputMode();
 // Dispose before the runtime destroys the canvas/camera.
@@ -532,6 +534,7 @@ menu.destroy = () => {
   framing();
   textEntry.dispose();
   previewLook?.dispose(); previewLook = null;
+  menu.app.off('camera-controls:change', syncInputMode);
   offTestXr();
   demo.destroy();
   window.removeEventListener('resize', syncReviewBars);
@@ -572,7 +575,8 @@ const requested = Q.get('screen');
 const start = ['play', 'pause', 'pause-calibration', 'between', 'results', 'confirm'].includes(requested) ? null : requested;
 const detachHomeV2 = attachHomeV2(menu, nav);
 // One continuous flat framing rule for every menu at every aspect (framing-fit.js). VR is untouched.
-const framing = attachFitFraming(menu, kit, nav);
+const framing = attachFitFraming(menu, kit, nav, () =>
+  primaryHand() != null && isNarrow(menu) ? confirmPanel.clearance : 0);
 let startParams = {};
 if (registered(start) && Q.has('params')) {
   try { startParams = JSON.parse(Q.get('params')); } catch { /* Use screen defaults. */ }

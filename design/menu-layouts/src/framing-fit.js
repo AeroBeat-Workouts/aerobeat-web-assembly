@@ -10,7 +10,7 @@
 export const FRAME_MARGIN = 24;
 /** Only parts on the menu plane count; world HUD plates (z -20) do not. */
 const MENU_DEPTH = 2.5;
-const OVERLAY = /^(demo-|premium-|v2-tooltip$|v2-more($|-)|frame-prompt$|ob-celebrate$|ob-ready-celebrate$|hud-)/;
+const OVERLAY = /^(wrist-confirm$|demo-|premium-|v2-tooltip$|v2-more($|-)|frame-prompt$|ob-celebrate$|ob-ready-celebrate$|hud-)/;
 const GAMEPLAY = new Set(['play']);
 
 /** Design-frame rectangles (including glass padding) of the parts that define the frame. */
@@ -30,7 +30,7 @@ export function activeRects(kit, menu) {
   return out;
 }
 
-export function attachFitFraming(menu, kit, nav) {
+export function attachFitFraming(menu, kit, nav, bottomClearance = () => 0) {
   const camera = menu.context.camera.camera;
   // Design-frame tan(fov/2): pxAt(d) = 2·d·TAN / 1000.
   const TAN = menu.context.pxAt(1) * 500;
@@ -53,7 +53,7 @@ export function attachFitFraming(menu, kit, nav) {
       dy = Math.max(dy, Math.abs(r.top - 500), Math.abs(r.bottom - 500));
     }
     // Visible design half-height covers dy + margin; half-height × aspect covers dx + margin.
-    const fit = Math.max(dy + FRAME_MARGIN, (dx + FRAME_MARGIN) / aspect());
+    const fit = Math.max(dy + Math.max(FRAME_MARGIN, bottomClearance()), (dx + FRAME_MARGIN) / aspect());
     // Keep the projected panel edge below Demo, without adding the inset to existing sky.
     const available = Math.max(1, innerHeight - 2 * inset);
     return Math.max(fit, dy * innerHeight / available);
