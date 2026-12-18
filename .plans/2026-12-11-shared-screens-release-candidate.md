@@ -1,5 +1,11 @@
 # Latest shared-screen release candidate
 
+**Dec 18, 1:55 PM ET — 0ruxr active. Latest only.** Provider blocker cleared. Home 5xrbr, totals fg2h and Bookmark fd27 served on Game `65a02659`, Demo `9371326b`, UI `2bcbd1dd`. Owners notified. Source 161/161. Latest Game 44/46: VR squeeze now passes; both webcam freshness checks still fail. Phone Guest setup timed out before Mouse selection. Verify the editor before separately reserving signed My Goal save/reload, totals observation and both sign-outs.
+
+**Next for 467:** Publish approved logo `84d564bc`, Create 8qdh and notices 29t5. Include Settings/Avatar but exclude 7i64e header order: inspect the volume shortcut replacement before promotion. Then countdown `ed8d7e57` only, s4nit and dc445. Confirm served manifests and notify owners and bb75. UI92 requested six minutes for Guest checks. No RC or Live.
+
+**Pro 860 offline finding:** c19 confirmed Search V2 opens Preview directly. The helper waits for a nonexistent search-workout control if still on Search after two seconds. The last stage spans multiple waits; the discarded exception prevents identifying the exact failure. Reported to bb75. No retry; any future attempt requires fresh clearance.
+
 **Dec 18, 1:30 PM ET — Pro attempt used. Do not repeat.** The single reserved emulated Quest 2 run on `eab954d2` stopped at `search-result-0` before Preview or playback. The recorded stage cannot distinguish selection failure from a later wait. Application and global sign-outs verified. Release reported to API; bb75 and c19 notified. No stereo proof of sign size, reduction or note clearance. No retry or substitute workout.
 
 **Next for 467:** Verify the isolated logo, Create, Home, Bookmark and toast batch (`622d2713` / `1f706b90` / `a08e2d73`). All three diffs passed whitespace checks. Verify Latest Guest and report served IDs, then separately reserve the My Goal session. The combined Settings/Avatar candidate `1b2fc18d` / `ffda8452` / `cbbe9676` with renderer `789a7f2b` built privately. The exact framing test passed after restoring all routes. Combined source tests passed 316/326; only the ten prior Preview hold failures remain. Keep Settings private while bb75 clarifies 7i64e and UI92 prepares Icon. Incoming yk7c0 #1944 `ed8d7e57` is not yet included.
