@@ -70,6 +70,9 @@ import { renderDestinationV2, renderAudioV2, renderAvatarV2, renderIconV2, rende
 import thirdPartyLicensesUrl from "../../THIRD_PARTY_LICENSES.txt?url";
 import thirdPartyLicensesText from "../../THIRD_PARTY_LICENSES.txt?raw";
 import { renderPrivacyV2, renderThemesV2 } from "./utilities-v2.js";
+import { renderThemeCollectionV2 } from "./settings-v2.js";
+import { renderSettingsAchievementsV2 } from "./settings-achievements-v2.js";
+import { renderSettingsMultiplayerV2 } from "./settings-multiplayer-v2.js";
 import { buildIdentityText } from "./build-identity.js";
 import { previewScreenModel } from "./preview-screen-model.js";
 import { createGlobalScores, leaderboardPreference, publicSharing } from './global-scores.js';
@@ -335,13 +338,13 @@ function hideGameControls() {
 
 function bindRound5(m) {
   round5Host = createRound5Host({ menu: m, pc, makeSharedKit: createMenuKit,
-    sharedRoutes: ["home", "weekly-goal", "preview", "search", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "settings-more", "privacy-policy", "info", "playing", "paused", "between", "results", "library", "archive", "for-you", ...ONBOARDING_V2_ROUTES] });
+    sharedRoutes: ["home", "weekly-goal", "preview", "search", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "privacy-policy", "info", "playing", "paused", "between", "results", "library", "archive", "for-you", ...ONBOARDING_V2_ROUTES] });
   const host = round5Host;
   const offHomeFraming = attachSharedMenuFraming(m, host,
     () => state.mode === "menu" && !m.hidden,
     () => {
       if (state.mode !== "menu") return;
-      if (["home", "weekly-goal", "preview", "search", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "settings-more", "privacy-policy", "info", "results", "library", "archive", "for-you"].includes(host.route)) showRound5(host.route);
+      if (["home", "weekly-goal", "preview", "search", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "privacy-policy", "info", "results", "library", "archive", "for-you"].includes(host.route)) showRound5(host.route);
       else if (ONBOARDING_V2_ROUTES.includes(host.route)) host.screen?.update();
     });
   let nativeScreen = m.screen?.id, cameraFrameAt = 0, gameplayService = null, offGameplay = null, tornDown = false;
@@ -1628,7 +1631,7 @@ function showRound5(route, supplied = null, actions = null) {
     if (input === "vr") calibrationUi.autoReturn = true;
     route = input === "vr" ? "setup-vr" : input === "webcam" ? "setup-webcam" : "setup";
   }
-  if (!["home", "weekly-goal", "preview", "search", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "settings-more", "privacy-policy", "info", "results", "library", "archive", "for-you", "sign-in", ...ONBOARDING_V2_ROUTES].includes(route)) {
+  if (!["home", "weekly-goal", "preview", "search", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "privacy-policy", "info", "results", "library", "archive", "for-you", "sign-in", ...ONBOARDING_V2_ROUTES].includes(route)) {
     say(`Could not open ${route}: this page is not available.`);
     return false;
   }
@@ -1821,13 +1824,33 @@ function showRound5(route, supplied = null, actions = null) {
       });
       return screen;
     }
-    else if (["settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "settings-more", "privacy-policy", "info"].includes(route)) {
+    else if (["settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "privacy-policy", "info"].includes(route)) {
       const navigation = {
         home: () => showRound5("home"), search: () => showRound5("search"), library: () => legacyPlace("library"),
         ...destinations, friends: () => showRound5("friends"), account: () => { void showAccountPlace(); }, settings: () => showRound5("settings"), calibrate: requestRecalibration,
         fullscreen: () => { void (menu.xr.active ? menu.xr.exit() : document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch((e) => say(message(e))); },
       };
-      if (route === "icon") {
+      if (route === "achievements") screen = renderSettingsAchievementsV2(kit, menuIdentityView({}), navigation);
+      else if (route === "settings-rewards") {
+        const current = registry.current().id;
+        screen = renderThemeCollectionV2(kit, menuIdentityView({
+          currentThemeId: current === DEFAULT_THEME_ID ? 'aqua' : current,
+          collection: 'unavailable',
+        }), navigation);
+      }
+      else if (route === "multiplayer") {
+        const athlete = auth.athlete;
+        screen = renderSettingsMultiplayerV2(kit, menuIdentityView({
+          ageBand: athlete?.ageRequired === false ? athlete.friends?.ageBand : undefined,
+        }), { ...navigation, keepGuest: navigation.home,
+          birthday: () => {
+            if (auth.athlete !== athlete) return;
+            if (!athlete) return navigation.account();
+            return athlete.ageRequired ? showAgePlace() : editBirthday();
+          },
+        });
+      }
+      else if (route === "icon") {
         const owner = auth.athlete?.athleteId ?? null;
         const premium = () => Boolean(auth.athlete) && paidWorkoutAccess();
         const iconView = () => menuIdentityView({ premium: premium(),
@@ -1916,8 +1939,11 @@ function showRound5(route, supplied = null, actions = null) {
       else if (route === "settings") screen = renderSettingsV2(kit, menuIdentityView({}), {
         ...navigation,
         avatar: () => showRound5("avatar"),
+        achievements: () => showRound5("achievements"),
+        multiplayer: () => showRound5("multiplayer"),
         icon: () => showRound5("icon"),
         weekly: () => showRound5("weekly-goal"),
+        themes: () => showRound5("settings-rewards"),
         theme: () => showRound5("themes"),
         data: () => showRound5("settings-more"),
         [CAMERA_MENU_CONTROLS_SETTING.id]: () => showRound5("camera-menu-controls"),

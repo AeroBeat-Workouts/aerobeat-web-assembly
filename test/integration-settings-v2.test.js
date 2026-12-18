@@ -47,6 +47,20 @@ function fixture(render, initial, { narrow = false, xr = false, callbacks = {} }
 }
 const rows = [{ id: 'download-data', label: 'Download my data', sub: 'JSON and private file links' }, { id: 'delete-account', label: 'Delete my account', sub: 'Account and saved data' }, { id: 'sign-out', label: 'Sign out' }];
 
+test('Guest Settings forwards Achievements, Multiplayer and collection separately from the theme picker', () => {
+  for (const narrow of [false, true]) {
+    const selected = [];
+    const names = ['achievements', 'multiplayer', 'themes', 'theme'];
+    const callbacks = Object.fromEntries(names.map(id => [id, () => selected.push(id)]));
+    const f = fixture(renderSettingsV2, { signedIn: false }, { narrow, callbacks });
+    try {
+      for (const id of names) f.select('settings-' + id);
+      assert.deepEqual(selected, names);
+      assert.equal(f.find('settings-privacy'), undefined);
+    } finally { f.cleanup(); }
+  }
+});
+
 test('Settings and More keep the Audio shortcut after calibration without Back', () => {
   for (const render of [renderSettingsV2, renderMoreV2]) for (const narrow of [false, true]) {
     let opens = 0;
