@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**Dec 18, 1:07 PM ET — Latest work resumed.** The subscription limit cleared on the replacement account. Verified both remote and served heads: Game `eab954d2` (width and restart, renderer `82c427f1`), Demo `adb14347`, UI `9a77d359`. Guest setup and recalibration returned Home and playback advanced 0.682→2.592 seconds. The saved Guest data does not establish the song or lane selection. The separate squeeze check may sample after calibration teardown; c19 is following up.
+
+**Next for 467:** API reserved slot 5 at 1:06 PM ET. Reconfirm Pico availability, then use the single cached Pro 860 Easy Mixed+360 attempt with knees off. Verify both sign-outs and independently review stereo sign size and note clearance. No retry. Logo and Create are staged privately (`ca4c5176`, UI `5c0539f5`, Demo `836ce9a3`), not served. Verify these and batch compatible Home, Bookmark and toast changes. Keep Latest stable during Pro. Report served builds to bb75; no RC or Live changes.
+
 **Dec 18, 11:39 AM ET — aligned correction served.** Game `d02e526c`, Demo `adb14347`, UI `9a77d359`, renderer `c1737c37` include the reviewed compact panel. Turn and Boxing stills show aligned tops, a gap below the video and arrows in front. Guest setup and recalibration returned Home, then audio advanced 0.595→2.662 seconds. Separate automated squeeze failure referred to c19. This is not Pro sign proof.
 
 **Next:** Width comparison passed at 3.784% changed pixels. Restart and width pushed as `eab954d2` with renderer `82c427f1` (71/74 HUD tests; same three inherited failures). Verify served Guest, reserve one Pro 860 slot under Pico CLEAR, sign out and review stereo evidence. No attempt used yet. Then batch clean merges in bb75 order: logo, Create, Home, Bookmark, toasts. Verify Guest and report each served build. Hold xyquq until final handoff.
