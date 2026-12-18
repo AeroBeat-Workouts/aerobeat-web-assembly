@@ -4,9 +4,17 @@ Every Game page load or refresh opens the input chooser. Mouse browsing lasts on
 
 Deployable composition shell for the full-parent, reconnectable `<aero-game>` Web Component.
 
+## Menu cover textures
+
+Use `python3 scripts/bake-menu-cover.py MAP.zip OUTPUT_STEM` on a pinned BeatSaver archive with Pillow 10.2 and Khronos KTX 4.4.2 (`ktx` on PATH). It produces `.256.png`, `.256.ktx2` and `.512.ktx2` siblings with a square crop. Both textures have full mip chains. Small originals are enlarged for consistent dimensions, not extra detail. Preserve the originals.
+
+Playlist, song and version-matched readiness records may advertise `coverVariants` with absolute HTTPS links `png`, `ktx256` and `ktx512`. Small cards and song rows, including Search, Library, Pause and Up Next, sample the 256 texture directly. Home's settled center, the large Preview cover and Playing artwork request 512, retaining the small cover until it succeeds. The integration build shares the Aero theme's Basis decoder. If GPU compression or decoding is unavailable, the menu uses the PNG and then the original image. To roll back, omit `coverVariants` without changing `cover` or removing stored files.
+
+Run `node --test test/integration-menu-covers.test.js` for selection and fallback. For built Guest comparisons use `node scripts/qa-menu-covers.mjs BEFORE_ENTRY REVIEW_ENTRY NEW_OUTPUT_DIR both 2` with Playwright Chromium and `AEROBEAT_IWER` pointing to the Quest emulator script. Supply clean integration entry URLs. Report emulation separately from real headset measurements.
+
 ## Home → My Goal
 
-Choose a weekly target of one to seven days. Choices save immediately. Guests keep the target and current week in this browser. Signing in uses the account's own target and workout history. The default is three days.
+Home shows weekly progress without opening an editor. The panel has no hover or click actions. Guests see this browser’s progress. Signed-in athletes see their account’s target and workout history. The default target is three days.
 
 Full catalog workouts count once per local day, Monday through Sunday. Stopped, skipped and Test runs do not count. The game refreshes the account week after the service accepts the workout. This requires the service's weekly goal preference support and shared Weekly Goal screen. Level and Points remain unavailable when the service supplies no values.
 
@@ -114,7 +122,7 @@ This branch puts the shared menu (`src/menu`) in front of the real game. main ke
 
 ### Home workout totals
 
-The row below My Goal shows Monday through Sunday. For signed-in athletes, CALORIES and TIME below Level and Points show account totals from counted songs, not the current week. TIME is in minutes. Hover over CALORIES for “Estimated calories burned”. Each tile stays hidden until the service has data for it. A counted song reports its played seconds and, when available, the same unrounded active calorie estimate used in the workout. Playlist summaries do not add a second copy.
+The row below My Goal shows Monday through Sunday. For signed-in athletes, CALORIES and TIME below Level and Points show account totals from counted songs, not the current week. TIME shows hours and minutes. CALORIES is an estimate. The panel is read-only. Missing values show a dash. A counted song reports its played seconds and, when available, the same unrounded active calorie estimate used in the workout. Playlist summaries do not add a second copy.
 
 ### Estimated active calories
 

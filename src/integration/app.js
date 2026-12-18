@@ -52,6 +52,7 @@ import { ownBirthday, birthdayDateError, birthdayPayload, stepBirthdayDay, isLoc
 import { createKitHost } from "./kit/adapter.js";
 import { createRound5Host } from "./round5-host.js";
 import { createMenuKit, attachSharedMenuFraming } from "./home-kit.js";
+import { menuCovers } from './menu-covers.js';
 import { renderHomeV2, renderWeeklyGoal } from "./home-v2.js";
 import { guestWeek } from "./guest-week.js";
 import { renderPreviewV2 } from "./preview-v2.js";
@@ -278,6 +279,7 @@ const switcher = createThemeSwitcher({
     overlays?.destroy(); overlays = null;
     kitHost?.setMenu(m);
     menu = m;
+    state.coverCache = menuCovers(m, imageFor, refreshRound5);
     // A flat theme switch replaces the app. Free parked gameplay textures while
     // their graphics device is still alive, not when the next workout attaches.
     m.app.on('destroy', () => {
@@ -447,7 +449,9 @@ function flatGameView(snapshot) {
     (!run.xr || game.hostedAdvance === true) && !run.preparation && !run.exiting;
   return { xr: Boolean(run.xr), playlist: { id: run.playlist.id, name: run.playlist.name,
       songs: run.queue.map((map) => ({ id: map.id ?? map.mapId ?? map.collectionId,
-        title: map.songName, artist: map.artist, durationSec: map.seconds, coverImage: imageFor(map.cover), video: run.video === false ? null : map.video })) },
+        title: map.songName, artist: map.artist, durationSec: map.seconds,
+        coverImage: menuArtwork(map.cover, map.coverVariants),
+        largeArtwork: () => largeMenuArtwork(map.coverVariants), video: run.video === false ? null : map.video })) },
     playing: session?.state === "playing",
     currentIndex: run.position, nextSongIndex: run.position,
     completedIndices: run.songs.flatMap((song, i) => song.end === "completed" ? [song.index ?? i] : []),
@@ -788,6 +792,7 @@ function leaveRound5() {
   vertical.songAudioPreview?.stop();
   clearPreviewPreparation();
   round5Host?.suspend(); game.setHostedXrHudVisible(true); overlays?.reset();
+  state.coverCache?.beginRoute()();
 }
 function legacyPlace(id) {
   if (["library", "archive", "for-you"].includes(id)) return showRound5(id);
@@ -796,23 +801,34 @@ function legacyPlace(id) {
   say(`Could not open ${id}: this page is not available.`);
   return false;
 }
-function imageFor(url) {
+function largeMenuArtwork(variants) {
+  state.coverCache?.select(variants);
+  return state.coverCache?.hero(variants);
+}
+function menuArtwork(url, variants) {
+  return state.coverCache ? state.coverCache.small(url, variants) : imageFor(url);
+}
+function imageFor(url, fallback) {
   if (!url) return null;
   if (typeof url !== "string") return url;
   if (!covers.has(url)) {
     const image = new Image(); image.crossOrigin = "anonymous";
     covers.set(url, null);
     image.onload = () => { covers.set(url, image); refreshRound5(); };
-    image.onerror = () => {};
+    image.onerror = () => { covers.set(url, false); refreshRound5(); };
     image.src = url;
   }
-  return covers.get(url);
+  const loaded = covers.get(url);
+  return loaded === false ? (fallback && fallback !== url ? imageFor(fallback) : null) : loaded;
 }
 function playlistView(p) {
   if (!p) return null;
   const theme = themeCatalog.themes.find((t) => t.id === (p.themeId ?? registry.current().id));
-  return { id: p.id, name: p.name, owner: p.owner, coverImage: imageFor(p.cover ?? p.maps[0]?.cover),
-    songs: p.maps.map((m) => ({ id: m.id, title: m.songName, artist: m.artist, coverImage: imageFor(m.cover),
+  const variants = p.coverVariants ?? (p.cover ? undefined : p.maps[0]?.coverVariants);
+  return { id: p.id, name: p.name, owner: p.owner, coverImage: menuArtwork(p.cover ?? p.maps[0]?.cover, variants),
+    heroArtwork: vertical.route === 'home' ? state.coverCache?.hero(variants) : null,
+    songs: p.maps.map((m) => ({ id: m.id, title: m.songName, artist: m.artist,
+      coverImage: vertical.route === 'home' ? null : menuArtwork(m.cover, m.coverVariants),
       length: Number.isFinite(m.seconds) ? `${Math.floor(m.seconds / 60)}:${String(Math.floor(m.seconds % 60)).padStart(2, "0")}` : null })),
     themeName: theme?.name ?? "", themeImage: imageFor(round5ThemePreviews[theme?.id] ?? theme?.previewUrl),
     themeNote: p.swapped ? DAILY_SWAPPED_TEXT : "" };
@@ -1270,7 +1286,8 @@ function primaryView() {
       vertical.playlistPost?.id === vertical.playlist.id ? vertical.playlistPost.pending : undefined);
     return { ...view, model: previewScreenModel({ ...view, globalScores, charts: vertical.charts, sessionBoard: sessionBoards.get(boardKey(vertical.playlist)),
       playlist: vertical.playlist, songEdits: vertical.songEdits, previewOrder: vertical.previewOrder,
-      imageFor, providerLogo: imageFor(BRAND_PROVIDER_LOGO_URL), theme, themeAllowed: isThemePickerTier(state.athleteTier),
+      largeArtwork: largeMenuArtwork,
+      imageFor: menuArtwork, providerLogo: imageFor(BRAND_PROVIDER_LOGO_URL), theme, themeAllowed: isThemePickerTier(state.athleteTier),
       themeImage: imageFor(round5ThemePreviews[theme?.id] ?? theme?.previewUrl),
       songAudioPreview: vertical.songAudioPreview?.snapshot() }) };
   }
@@ -1311,12 +1328,14 @@ function selectSearchResult({ provider, mapId, versionHash, map, version }) {
     refreshRound5(); return;
   }
   const selected = { id: mapId, provider, mapId, versionHash,
+    ...(map.coverVariants && { coverVariants: map.coverVariants }),
     ...(map.beatsaverDifficulties && { beatsaverDifficulties: map.beatsaverDifficulties }),
     name: map.mapName, songName: map.songName, artist: map.songAuthorName,
     mapper: map.levelAuthorName, cover: version.coverUrl, bpm: map.bpm, seconds: map.durationSeconds,
     ...(version.state === "Published" && typeof version.previewUrl === "string" ? { previewUrl: version.previewUrl } : {}) };
   selectPlaylist({ id: `beatsaver:${mapId}@${versionHash}`, name: selected.songName,
-    owner: selected.mapper, source: "beatsaver-search", cover: selected.cover, maps: [selected] });
+    owner: selected.mapper, source: "beatsaver-search", cover: selected.cover,
+    ...(selected.coverVariants && { coverVariants: selected.coverVariants }), maps: [selected] });
 }
 function selectPlaylist(playlist, initialSongId = null) {
   if (!playlist) return;
@@ -1509,6 +1528,12 @@ function friendsMenuView() {
 }
 function refreshRound5() {
   if (!round5Host?.active) return;
+  // The workout tick owns its views. A late image must not rebuild Preview
+  // (vertical.route still names the menu page we started from).
+  if (state.mode === 'game') {
+    if (state.run?.preparation) state.run.preparation.dirty = true;
+    return;
+  }
   preparePreviewSong();
   if (vertical.route === "search" && vertical.searchXr !== Boolean(menu.xr.active)) { showRound5("search"); return; }
   if (vertical.route === "results") round5Host.update(resultsView());
@@ -1622,6 +1647,7 @@ function showRound5(route, supplied = null, actions = null) {
   if (menu.hidden) menu.setHidden(false);
   if (route === "weekly-goal" && previousRoute !== route) vertical.goalEntry = previousRoute === "settings" ? "settings" : "home";
   vertical.route = route;
+  const commitCovers = state.coverCache?.beginRoute();
   const view = route === "results" ? supplied ?? resultsView() : primaryView();
   if (route === "weekly-goal") view.goalEntry = vertical.goalEntry;
   if (route === "preview" && supplied?.initialSongId) view.model.initialSongId = supplied.initialSongId;
@@ -1645,6 +1671,10 @@ function showRound5(route, supplied = null, actions = null) {
       const render = route === "home" ? renderHomeV2 : renderWeeklyGoal;
       screen = render(kit, view, {
         goal: () => showRound5("weekly-goal"), chooseDays: chooseGoal,
+        homeActions: { heroChanged(id) {
+          const p = [content.playlistOfTheDay, ...priorDailies(content)].find(item => item?.id === id);
+          state.coverCache?.select(p?.coverVariants ?? (p?.cover ? undefined : p?.maps[0]?.coverVariants));
+        } },
         selectPlaylist, home: () => showRound5("home"), library: () => legacyPlace("library"), search: () => showRound5("search"),
         ...destinations, friends: () => showRound5("friends"), account: () => { void showAccountPlace(); }, settings: () => showRound5("settings"),
         calibrate: requestRecalibration,
@@ -1659,7 +1689,7 @@ function showRound5(route, supplied = null, actions = null) {
         request: path => auth.api.request(path),
         rememberLibrary(next) { (vertical.libraryStates ??= {})[route] = next; },
         openPlaylist: playlist => selectPlaylist(playlist),
-        imageFor, catalog: () => [content.playlistOfTheDay, ...content.recommended],
+        imageFor: menuArtwork, catalog: () => [content.playlistOfTheDay, ...content.recommended],
         home: () => showRound5("home"), search: () => showRound5("search"), library: () => showRound5("library"),
         settings: () => showRound5("settings"), ...destinations, friends: () => showRound5("friends"), account: () => { void showAccountPlace(); },
         calibrate: requestRecalibration,
@@ -1675,7 +1705,7 @@ function showRound5(route, supplied = null, actions = null) {
       const controller = getSearchController(), entry = createTextEntry(kit, menu);
       queueMicrotask(() => { if (vertical.route === 'search') void controller.start(); });
       screen = renderSearchV2(kit, view, {
-        requestQuery: entry.requestQuery, imageFor, loadMore: controller.loadMore,
+        requestQuery: entry.requestQuery, imageFor: menuArtwork, loadMore: controller.loadMore,
         searchActions: {
           rememberPosition(filter, row, facets) { vertical.searchPosition = { filter, row, facets, results: controller.snapshot.results }; },
           async openResult(id) {
@@ -1947,6 +1977,7 @@ function showRound5(route, supplied = null, actions = null) {
       update(next) { update(next); for (const p of extras) p.redraw(); chrome.find((p) => p.key === "account-chip")?.redraw(); },
       reveal(o) { reveal(o); kit.reveal(chrome, o); }, remove() { remove(); for (const p of chrome) kit.remove(p); } };
   });
+  commitCovers?.();
   preparePreviewSong();
   } catch (error) {
     vertical.route = previousRoute;
@@ -2173,8 +2204,11 @@ async function playSong(run) {
   state.mode = "game";
   stopMenuCamera();
   if (!run.xr) showHosted(true);
+  // Between, Playing and Pause share all queue covers for the workout.
+  const commitCovers = state.coverCache?.beginRoute();
   // Keep the same world's real Between parts visible through ALL awaits.
   refreshSongPreparation();
+  commitCovers?.();
   const via = run.playlist === content.playlistOfTheDay && content.sources?.playlistOfTheDay === "api-daily" ? "daily" : "playlist";
   try {
     await preparation.operation.run(async (options) => {
@@ -2390,7 +2424,7 @@ function resultsView() {
   return { playlistId: r.playlist?.id ?? null, workout: r.workout,
     canPlayAgain: state.mode === "menu" && Boolean(r.playlist?.id && r.map),
     canHome: state.mode === "menu", busy: Boolean(vertical.busy), disabled: false,
-    title: r.total > 1 ? r.playlist.name : r.map.songName, coverImage: imageFor(r.map.cover), end: r.end,
+    title: r.total > 1 ? r.playlist.name : r.map.songName, end: r.end,
     score: r.total > 1 ? r.songs.reduce((t, song) => t + (song.score ?? 0), 0) : r.score,
     hits: r.songs.reduce((t, song) => t + (song.hits ?? 0), 0),
     misses: r.songs.reduce((t, song) => t + (song.misses ?? 0), 0), total: r.total,

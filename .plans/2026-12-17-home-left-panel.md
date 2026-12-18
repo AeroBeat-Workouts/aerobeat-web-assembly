@@ -1,5 +1,9 @@
 # Restore Home weekly workout progress
 
+Dec 18, 2:56 PM ET · aerobeat-web-assembly-egxgb supersedes prior Home click and hover requirements. Owner session-1916e207-b959-47b5-9d19-a0b68fb43901. Tracker: panel, totals, panel-vr, panel-served. Remove the Home editor action and tile backgrounds. Leave space below weekdays. Keep Time below Level and Calories below Points, including missing-data dashes. Use short values. Update tests and docs, check desktop, mobile and emulated VR, copy reviewed captures to Cookie and hand both topics to 467 for Latest.
+
+Dec 18, 3:23 PM ET · Local build passed. Assembly home-v2.js 829ccd50 + UI home.js b55d9e69: 52/52 tests, desktop and phone Guest clicks, populated local examples and Quest 2 emulation. Reviewer cdfd82af found no product mismatch. The emulated ray crosses the Calories dash; VR verifies visible parts and no targets, not a physical headset click. Pico evidence: /tmp/home-b1916/egxgb. Next: integrate both fix/egxgb-home tips through 467 and repeat Guest checks on Latest. Signed reload and totals remain with 467.
+
 Dec 18 · Assembly 5xrbr #1929: rebase both panels on Game 2609a820 / UI 4a9e8d42. Retest Guest goals, workout acceptance and tab isolation, document and push. Coordinator requests Latest through 467 and service 40561c3e via e5a4, then served checks. Spark-D CPU scratch /tmp/home-b1916. Media QA b80da003-e965-4f3f-94b2-c730dd367449 verified running then finished: original clips converted to VP8 and played to ended with zero dropped frames in Chromium, hashes matched on Cookie. Right panel coder d42cc1c8-0cad-4c5d-b9de-29e945873ba4 verified running: rebase #425 and test tab isolation.
 
 Original local assignment complete · aerobeat-web-ui-4oux / aerobeat-web-assembly-p1zgo · owner session-1916e207-b959-47b5-9d19-a0b68fb43901 · Maximum safe integer goal rounds.

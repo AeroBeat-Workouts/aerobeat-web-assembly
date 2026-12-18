@@ -131,6 +131,48 @@ for (const profile of [null, { version: -1 }]) test(`hosted VR starts from live 
   assert.equal(input(350).calibration.readiness, 'calibration_required');
 });
 
+test('hosted XR system menu pauses without losing calibration or auto-resuming', async t => {
+  const { host, graph, game, grips, calibrationId } = harness(t);
+  const session = Object.assign(new EventTarget(), { visibilityState: 'visible' });
+  const visibility = state => { session.visibilityState = state; session.dispatchEvent(new Event('visibilitychange')); };
+  const presentation = host.xrPresentation;
+  const initialBody = presentation.body;
+  let pauses = 0;
+  graph.renderer.attachHosted = () => {};
+  Object.assign(host, {
+    activeAbort: new AbortController(), xrPresentation: null, syncVrButton() {},
+    async playInVr(_, { hostedOwner }) { host.xrPresentation = presentation; hostedOwner.preparing = false; },
+    async pause(reason) { pauses++; game.pause(9, reason); }
+  });
+  await method('playInHostedVr', { abortablePreparation: task => task }).call(host, { app: { xr: { active: true, session } } });
+  game.resume(5);
+  for (const timestampMs of [6, 7, 8]) game.advance({ timestampMs, clock: { positionSeconds: 0, contextTimeSeconds: 0, playing: false } });
+  assert.equal(game.getSnapshot().session.state, 'playing');
+  visibility('visible-blurred');
+  assert.equal(game.getSnapshot().session.state, 'paused_manual');
+  visibility('hidden');
+  host.xrInputPoses = () => ({ left: null, right: null });
+  const sample = now => host.xrPlayFrame(graph, game.getSnapshot().session, now);
+  sample(10); sample(400);
+  visibility('visible');
+  sample(800);
+  assert.equal(game.getSnapshot().session.state, 'paused_manual');
+  assert.equal(presentation.playCalibrationId, calibrationId);
+  host.xrInputPoses = () => grips;
+  game.resume(801);
+  assert.equal(game.getSnapshot().countdown.reason, 'manual_resume');
+  for (const timestampMs of [802, 803, 804]) {
+    const { input } = sample(timestampMs);
+    assert.equal(input.calibration.calibrationId, calibrationId);
+    game.advance({ timestampMs, input, clock: { positionSeconds: 0, contextTimeSeconds: 0, playing: false } });
+  }
+  assert.equal(game.getSnapshot().session.state, 'playing');
+  assert.equal(presentation.body, initialBody, 'resume keeps the original body and facing');
+  method('releaseHostedVr', {}).call(host);
+  visibility('hidden');
+  assert.equal(pauses, 1);
+});
+
 test('hosted VR pause and completion retire targets without losing equipment or resume content', t => {
   const { host, graph, game, renders } = harness(t);
   host.hostedVr = {};
