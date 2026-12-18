@@ -1771,7 +1771,7 @@ function showRound5(route, supplied = null, actions = null) {
         const athleteId = auth.athlete?.athleteId;
         screen = renderDestinationV2(kit, menuIdentityView({}), { ...navigation, back: () => showRound5("home"),
           music: route === 'create' && auth.signedIn && athleteId ? {
-            library: myMusic,
+            library: myMusic, content, preview: selectPlaylist,
             current: () => auth.signedIn && athleteId === auth.athlete?.athleteId,
             request: (path, options) => auth.api.request(path, options),
           } : null,

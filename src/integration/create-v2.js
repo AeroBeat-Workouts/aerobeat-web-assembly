@@ -1,5 +1,5 @@
 // Guest drafts use samples. Signed-in drafts use the athlete’s AeroBeat library.
-import { readySongs, saveMusicPlaylist } from './my-music.js';
+import { readySongs, saveMusicPlaylist, toMusicPlaylist } from './my-music.js';
 import { createAuthoringScreen, createDraft } from '@aerobeat/web-ui/screens';
 
 const catalog = [
@@ -34,6 +34,11 @@ export function createReviewBody(kit, textEntry) {
   const live = music && {
     status: 'Loading music…', uploads: [],
     upload() { if (music.current()) music.library.upload(); },
+    preview(id) {
+      const view = music.library.state.view;
+      const playlist = view?.playlists.find(p => p.id === id);
+      if (!removed && music.current() && playlist?.songs.length) music.preview(toMusicPlaylist(playlist, view.songs));
+    },
     retry(id) {
       if (music.current() && live.uploads.some(s => s.id === id && s.state === 'failed')) return music.library.retry(id);
     },
@@ -62,7 +67,17 @@ export function createReviewBody(kit, textEntry) {
     live.uploads = (view?.songs ?? []).filter(s => !s.removed).map(s => ({ ...s, id: s.sha }));
     for (const s of readySongs(view)) tracks.push({ id: `upload:${s.sha}`, title: s.title, artist: s.artist,
       source: 'aerobeat', ref: { provider: 'upload', mapId: s.sha } });
-    for (const p of view?.playlists ?? []) lists.push({ name: p.title, songs: p.songs });
+    const seen = new Set();
+    for (const list of [music.content?.playlistOfTheDay, ...(music.content?.recommended ?? [])]) {
+      if (!view || list?.source !== 'aerobeat-api' || list.removed) continue;
+      for (const map of list.maps) {
+        if (map.provider !== 'beatsaver' || !map.mapId || seen.has(map.mapId)) continue;
+        seen.add(map.mapId);
+        tracks.push({ id: `beatsaver:${map.mapId}`, source: 'beatsaver', title: map.songName,
+          artist: map.artist, mapper: map.mapper, ref: { provider: 'beatsaver', mapId: map.mapId } });
+      }
+    }
+    for (const p of view?.playlists ?? []) lists.push({ id: p.id, name: p.title, songs: p.songs });
     if (!view) live.status = 'Music unavailable';
     else if (live.status === 'Loading music…' || live.status === 'Music unavailable') live.status = '';
     refresh();
