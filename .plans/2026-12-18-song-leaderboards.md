@@ -20,6 +20,10 @@ Task 2b, xyquq.2: bb75 decided that private and unlisted uploads show only the a
 
 The existing My Music source check drops uploaded songs. Use the same eligibility rule for Preview and Play, and enforce visibility on the server. Coordinate storage and access lookup with e5a4 and map fields with c5fe. Verify two copies of the same audio, unrelated users, visibility changes, score submission and readback. Check the SDK and Game audience controls. Update the README. Keep this change separate from the catalog pins below.
 
+### Dec 18, 4:11 PM ET — upload client ready for integration
+
+Game c88d17dc routes Preview, Play and completion through the same upload ID. Missing IDs do not score. Missing visibility means Personal only. The focused Game checks passed 29/29 plus 3/3 playback regressions. SDK worker ace5cb16-7d4c-4e65-b1fd-5a861bae65b1 finished the Personal-only controls. I reviewed and pushed SDK 10263bc. The validator passed the Preview transitions and stopped at the known unrelated HUD extra video target. No installed credit. c5fe is adding the ID and visibility to maps. Next: confirm the server resolver with e5a4 and verify access, including visibility changes. The catalog release still uses the earlier pins.
+
 ## Dec 18, 3:08 PM ET — catalog handoff
 
 The corrected local comparison covers all three structural states on Game 5bad5295, Demo 99d55229 and SDK 96b7158. Reviewer 0bf0ed30 confirmed the Playlist rings and Search behavior. All 220 position and size values match. Masked pixel differences exceed 5% in every state; this is not pixel parity. See `.ui-fidelity/evidence/xyquq/corrected/README.md` for the differences including the Home highlight on Search entry. Service 7706302d passed 12 focused tests and 23 isolated HTTP checks. No installed score evidence yet.
