@@ -4203,7 +4203,9 @@ export class AeroGame extends HTMLElement {
       entry.profileId === profile.profileId && entry.profileVersion === profile.profileVersion && entry.profileHash === profile.contentHash &&
       entry.profileClass === profile.class && entry.regenerationRequired === profile.regenerationRequired &&
       ["hitPoints", "missPenalty", "comboBonusPerHit"].every((key) => entry.scoringSettings?.[key] === settings[key])) : [];
-    const partition = candidates.length === 1 ? candidates[0] : null;
+    // Before the first judgement the SDK has not created a score partition yet.
+    const partition = Array.isArray(gameplay.scorePartitions) && gameplay.scorePartitions.length === 0
+      ? { score: 0, combo: 0 } : candidates.length === 1 ? candidates[0] : null;
     const nowMs = session.timelinePositionMs, hasTime = typeof nowMs === "number" && Number.isFinite(nowMs) && nowMs >= 0;
     const content = graph.content.getSnapshot(), clock = graph.audio.getClockSnapshot?.();
     const metadataDuration = content.packageId === session.packageId ? content.song?.durationSec : null;

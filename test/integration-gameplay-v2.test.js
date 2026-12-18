@@ -478,13 +478,25 @@ test('Playing model passes the nullable native multiplier unchanged, separately 
   assert.equal(playingModel({ ...base(), combo: 8 }, {}).multiplier, null, 'never infer a multiplier from adapter combo');
 });
 
+test('Playing paints initial score, combo and multiplier on start and restart', () => {
+  const f = fixture(renderPlayingV2, { score: 0, combo: 0, multiplier: 'x1' });
+  try {
+    const initial = ['SCORE', '0', 'Combo', '0', 'Multiplier', '1x'];
+    assert.deepEqual(f.draw('hud-score').painted, initial);
+    f.screen.update({ ...f.view, score: 456, combo: 7, multiplier: 'x4' });
+    assert.ok(f.draw('hud-score').painted.includes('456'));
+    f.screen.update(f.view);
+    assert.deepEqual(f.draw('hud-score').painted, initial);
+  } finally { f.cleanup(); }
+});
+
 test('Playing public HUD keeps shared score plane, host zero/combo and native signs out of this adapter', () => {
-  const f = fixture(renderPlayingV2, { score: 0, combo: 0, level: 0, canPause: true, sign: { kind: 'turn', label: 'Turn left' } });
+  const f = fixture(renderPlayingV2, { score: 0, combo: 0, multiplier: 'x1', level: 0, canPause: true, sign: { kind: 'turn', label: 'Turn left' } });
   try {
     for (const name of ['hud-score', 'hud-feedback', 'hud-panel', 'hud-song', 'hud-pause']) assert.ok(f.find(name), name);
     const p = f.find('hud-score'), ray = f.kit.ctx.rayAt(p.x, p.y);
     assert.ok(Math.abs(p.depth * ray.z + 20) < 1e-10); assert.equal(p.order, 16);
-    assert.ok(f.draw('hud-score').painted.includes('0')); assert.ok(f.draw('hud-score').painted.includes('×0'));
+    assert.deepEqual(f.draw('hud-score').painted, ['SCORE', '0', 'Combo', '0', 'Multiplier', '1x']);
     assert.ok(!f.draw().painted.includes('Turn left')); assert.equal(f.find('hud-panel').fade, .55); assert.equal(f.find('hud-pause').fade, .6);
     assert.deepEqual(f.calls, []);
   } finally { f.cleanup(); }
