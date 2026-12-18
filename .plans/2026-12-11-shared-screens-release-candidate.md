@@ -1,5 +1,7 @@
 # Latest shared-screen release candidate
 
+**Dec 18, 7:55 AM ET — calibration shipped.** `gu1uj` #1920 passed 75/75 focused tests and the build. Latest Game `25c0a28f` with UI `1128c9a1` passed the measured Guest Quest 2 emulation. Both setup and voluntary calibration returned Home automatically without Skip. Daily loaded without another pose. Tracking stayed active and audio advanced 0.438 → 2.357 seconds. Fresh foreground QA found no functional mismatch in the six reviewed frames and telemetry (`rc0112/guest-25c0a28f`). Missing geometry was tested privately by c99a only. Reported to bb75 and c99a. Browser released. Next: `4tko4` atop this build after c19 passes; Pro attempt unused.
+
 **Dec 18, 7:29 AM ET — Latest Game queue reopened for two fixes.** Derrick’s 7:23 AM ET direction via bb75 authorizes 467 to integrate, publish and verify each fix after its owner passes private captures. Start at Game `7751b173` and UI `1128c9a1`. No unrelated changes. The only Pro exception is the combined check below.
 
 1. `gu1uj` #1920 (c99a, expected after 8:15 AM ET): confirm playlist loading no longer forces calibration or strands the athlete. Keep voluntary calibration and no Skip button.
