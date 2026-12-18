@@ -56,7 +56,9 @@ async function select(key) {
     const q = [dy, -dx, 0, Math.hypot(dx, dy, dz) - dz], norm = Math.hypot(...q);
     c.quaternion.set(...q.map(v => v / norm));
   }, hit.id);
-  await wait(id => window.__integration.menu.hands.targets.some(t => t.name === id && t.hovered), hit.id, 8000);
+  // Only the primary hand hovers. A fresh trigger makes the right hand primary.
+  if (candidate && key === 'v2-utility-calibrate') await page.waitForTimeout(500);
+  else await wait(id => window.__integration.menu.hands.targets.some(t => t.name === id && t.hovered), hit.id, 8000);
   await button('trigger', 1);
   await page.waitForTimeout(130);
   await button('trigger', 0);
@@ -101,13 +103,17 @@ function observer(candidate) {
       progress: g.stickPauseHold?.progress, preparation: x.state.run?.preparation?.status,
       hudInteractive: hud && (typeof hud.onSelect === 'function' || !!hud.target?.live || x.menu.hands.targets.some(t => t.name === hud.id)) };
   }
-  function capture() {
+  function capture(name) {
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => { app.off('postrender', frame); reject(Error('Missing XR frame')); }, 10000);
       function frame() {
-        clearTimeout(timer);
         try {
           const state = read(), gl = app.graphicsDevice.gl, layer = xr.renderState.baseLayer;
+          // Progress changes may replace the panel between the wait and this frame.
+          if (candidate && name === 'loading' && state.preparation === 'loading' && !state.settled.includes('between-progress')) {
+            app.once('postrender', frame); return;
+          }
+          clearTimeout(timer);
           const { x, y, z: w, w: h } = app.xr.views.list.find(v => v.eye === 'left').viewport;
           const pixels = new Uint8Array(w * h * 4), previous = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING);
           const pack = gl.getParameter(gl.PIXEL_PACK_BUFFER_BINDING);
@@ -143,7 +149,7 @@ function observer(candidate) {
 }
 let probe;
 async function shot(name) {
-  const { state, png } = await probe.evaluate(o => o.capture());
+  const { state, png } = await probe.evaluate((o, name) => o.capture(name), name);
   writeFileSync(join(out, `${name}.png`), Buffer.from(png, 'base64'));
   report.frames[name] = state;
   console.log(name, state.route, state.state, state.seconds);
@@ -179,6 +185,8 @@ async function candidateJourney() {
       for (const hand of ['left', 'right']) {
         const c = window.__xrDevice.controllers[hand];
         c.updateButtonValue('squeeze', 0);
+        // Keep the resting hand from stealing hover from the pointing hand.
+        c.quaternion.set(0, 1, 0, 0);
         c.position.set(hand === 'left' ? -.18 : .18, 1.25, -.25);
       }
     });
