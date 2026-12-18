@@ -158,7 +158,7 @@ test('signup has one Confirm; account edits retain confirmation and date guards'
 test('under-13 actual notice only continues through existing guest/cancel intent',t=>{
   const f=fixture('birthday',{under13Notice:true});t.after(()=>f.cleanup());assert.match(text(f),/13 or older/);assert.equal(f.find('month'),undefined);f.press('age-guest-continue');assert.deepEqual(f.calls,[['cancel']]);
 });
-test('VR signup and edit use the world key panel; flat uses the native name input (gtj6w)',()=>{
+test('VR signup and edit use the Quest-style keyboard; flat uses the native name input (gtj6w)',()=>{
   for(const [xr,editing] of [[true,false],[false,false],[true,true]]){
     const h=fixture('handle',{draft:'Sky',editing},{width:1600,height:1000,xr});
     try{
@@ -171,11 +171,13 @@ test('VR signup and edit use the world key panel; flat uses the native name inpu
         assert.equal(input.focused,true);assert.equal(input.maxLength,16);assert.equal(input.type,'text');
         assert.equal(h.find('key-q'),undefined);assert.deepEqual(h.calls,[['change','Sky',false]]);continue;
       }
-      assert.ok(!input.focused,'XR never focuses a DOM input');assert.ok(h.find('name-keyboard-done'));
-      h.press('key-_');h.press('key-digits');h.press('key-q');
+      assert.ok(!input.focused,'XR never focuses a DOM input');assert.equal(h.find('keyboard-slab').text,'Sky');
+      const field=h.find('handle-field'),slab=h.find('keyboard-slab');
+      assert.ok(slab.y-slab.h/2>=field.y+field.h/2,'The keyboard sits below the handle field');
+      h.press('key-symbols');h.press('key-shift');h.press('key-q');
       assert.deepEqual(h.calls.at(-1),['change','Sky_1',true],'Handle keeps a literal underscore');
-      h.press('name-keyboard-done');
-      assert.deepEqual(h.calls.at(-1),['change','Sky_1',false]);
+      h.press('key-enter');
+      assert.deepEqual(h.calls.at(-1),['change','Sky_1',false]);assert.equal(h.find('keyboard-slab'),undefined);
     }finally{h.cleanup();}
   }
 });

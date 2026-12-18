@@ -1,16 +1,17 @@
 // @ts-check
-// IWER (Meta Quest 3) check for VR Search on AeroBeat's own key panel (gtj6w).
-// The Quest system keyboard delivers no text to the page, so in VR Search must
-// never focus a DOM input: the world key panel types into the VR field instead.
-//   VR setup -> Home -> Exit VR -> flat Search: type a 2D query (real keyboard)
-//   -> Calibrate -> Enter VR -> Home -> Search by ray: the field shows the 2D query
-//   -> open the key panel by ray: it starts from that query
-//   -> clear, type "linkin park" (l, i, n and Search by real ray + trigger)
-//   -> exactly one BeatSaver search with the final query; results render in VR.
-// document.activeElement is never a text input while the second VR session is active.
+// IWER (Meta Quest 3) check for VR text entry on AeroBeat's in-world Quest-style keyboard (gtj6w).
+// The Quest system keyboard delivers no text to the page, so VR never focuses a DOM input.
+// Show/hide follows the Quest system keyboard. Every key and field press below is a real
+// controller-ray trigger press unless marked API (the key's own registered XR select handler).
+//   (a) 2D query -> VR Search: field shows it; select field -> keyboard starts from it;
+//       type, delete with backspace, Enter -> exactly one BeatSaver search; keyboard hidden.
+//   (b) re-select -> keyboard has the value; hide key -> hidden, value kept, no search.
+//   (c) re-select -> press another target -> hidden, value kept, no search.
+//   (d) Name and (e) Email through the same shared text entry: type, Enter, value.
+// document.activeElement is never a text input while the VR session is active.
 //
 // Usage: AEROBEAT_E2E_BROWSER_WS=ws://... node scripts/e2e-vr-search-key-panel.mjs <built integration URL>
-//   Optional: --query="linkin park" --flat-query="daft punk" --out=<screenshot dir>
+//   Optional: --query="linkin park" --flat-query="daft punk" --out=<dir> (screenshots + video)
 // The URL must be served at localhost:5173 (API CORS). AEROBEAT_IWER points at iwer.min.js.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -34,7 +35,7 @@ const must = (name, pass, detail = '') => { if (!step(name, pass, detail)) throw
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const browser = await chromium.connect(process.env.AEROBEAT_E2E_BROWSER_WS);
-const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, recordVideo: { dir: path.join(outDir, 'video-tmp'), size: { width: 1280, height: 800 } } });
 const page = await context.newPage();
 const ev = (fn, arg) => page.evaluate(fn, arg);
 const until = async (fn, arg, timeout = 20000) => {
@@ -133,7 +134,6 @@ async function apiKey(key) {
   }, key);
   await sleep(120);
 }
-const panelKey = (ch) => `key-${ch === ' ' ? '_' : ch}`;
 const inXr = () => ev(() => window.__integration.menu.xr.active);
 
 /** First VR setup or recalibration: T-pose, hold both grips, return Home in VR. */
@@ -186,7 +186,7 @@ try {
   must('flat 2D query searched', searches.some((s) => s.q === flatQuery), JSON.stringify(searches.map((s) => s.q)));
   must('flat input closed after Enter', await until(() => !document.getElementById('search-v2-input'), undefined, 3000));
   await sleep(800);
-  await shot('flat-2d-query.png');
+  await shot('a0-flat-2d-query.png');
 
   // Re-enter VR from flat the way a player does: Calibrate -> Enter VR.
   await click('v2-utility-calibrate');
@@ -200,46 +200,111 @@ try {
   must('VR Search field shows the 2D query', await drawnSince(flatQuery, searchAt, 8000));
   must('initial VR Search results loaded', await until(() => [...window.__integration.round5.kit.items].some((p) => p.key === 'search-result-0' && p.alive && !p.removing), undefined, 30000));
   await sleep(1500);
-  await shot('vr-search-2d-query-carried.png');
+  await shot('a0-vr-search-2d-query-carried.png');
   const before = searches.length;
 
-  // Open the key panel by real ray; it must start from the carried-over query.
+  const slab = () => ev(() => { const p = [...window.__integration.round5.kit.items].find((p) => p.name === 'keyboard-slab' && p.alive && !p.removing); return p ? { text: p.text } : null; });
+  const hidden = () => until(() => ![...window.__integration.round5.kit.items].some((p) => p.name === 'keyboard-slab' && p.alive && !p.removing), undefined, 5000);
+  const typeKeys = async (text, rayCount) => {
+    for (let i = 0; i < text.length; i++) { const key = text[i] === ' ' ? 'key-space' : `key-${text[i]}`; if (i < rayCount) await vrSelect(key); else await apiKey(key); }
+  };
+
+  // (a) Select the field by ray: the keyboard appears and starts from the carried-over query.
   await vrSelect('search-field');
-  must('key panel opens (Search key shown)', await ready('search-keyboard-done', 5000));
-  must('no DOM input in VR Search', await ev(() => !document.getElementById('search-v2-input') && !document.querySelector('input:focus,textarea:focus')));
-  let at = await now();
-  await apiKey('key-back');
-  must('key panel starts from the 2D query (Backspace edits it)', await drawnSince(flatQuery.slice(0, -1), at), JSON.stringify((await ev(() => window.__drawn.slice(-8).map((d) => d.t)))));
+  must('(a) keyboard appears when the field is selected', await ready('key-enter', 5000));
+  must('(a) no DOM input in VR Search', await ev(() => !document.getElementById('search-v2-input') && !document.querySelector('input:focus,textarea:focus')));
+  must('(a) keyboard starts from the 2D query', (await slab())?.text === flatQuery, JSON.stringify(await slab()));
+  await shot('a1-keyboard-open-2d-query.png');
+  await vrSelect('key-back');
+  must('(a) ray backspace edits the carried query', (await slab())?.text === flatQuery.slice(0, -1));
   for (let i = 1; i < flatQuery.length; i++) await apiKey('key-back');
-
-  // l, i, n by real ray + trigger; the rest through the key handlers.
-  for (let i = 0; i < query.length; i++) {
-    const key = panelKey(query[i]);
-    at = await now();
-    if (i < 3) await vrSelect(key); else await apiKey(key);
-    if (i < 3) must(`ray-typed "${query.slice(0, i + 1)}" shows in the VR field`, await drawnSince(query.slice(0, i + 1), at));
-  }
-  must('VR field shows the typed query', await drawnSince(query, at));
-  must('no search while typing on the key panel', searches.length === before, JSON.stringify(searches.slice(before).map((s) => s.q)));
-  await shot('vr-key-panel-open.png');
-
-  // Search key by real ray.
+  let at = await now();
+  await typeKeys(query + 'x', 3);
+  must('(a) ray-typed keys reach the VR field', await drawnSince(query + 'x', at));
+  await vrSelect('key-back');
+  must('(a) ray backspace deletes the extra key', (await slab())?.text === query, JSON.stringify(await slab()));
+  must('(a) no search while typing', searches.length === before, JSON.stringify(searches.slice(before).map((s) => s.q)));
+  await shot('a2-keyboard-typed.png');
   at = await now();
-  await vrSelect('search-keyboard-done');
-  must('key panel closes after Search', await until(() => ![...window.__integration.round5.kit.items].some((p) => p.key === 'search-keyboard-done' && p.alive && !p.removing), undefined, 5000));
-  must('VR field keeps the final query', await drawnSince(query, at));
-  must('results for the final query render in VR', await until(() => window.__integration.menu.xr.active && [...window.__integration.round5.kit.items].some((p) => p.key === 'search-result-0' && p.alive && !p.removing && !p.hidden && p.show >= 0.99), undefined, 30000));
+  await vrSelect('key-enter');
+  must('(a) Enter hides the keyboard', await hidden());
+  must('(a) VR field keeps the final query', await drawnSince(query, at));
+  must('(a) results for the final query render in VR', await until(() => window.__integration.menu.xr.active && [...window.__integration.round5.kit.items].some((p) => p.key === 'search-result-0' && p.alive && !p.removing && !p.hidden && p.show >= 0.99), undefined, 30000));
   await sleep(2500); // let any stray debounced or duplicate request surface
   const sent = searches.slice(before).map((s) => s.q);
-  must('exactly one search request, with the final query', sent.length === 1 && sent[0] === query, JSON.stringify(sent));
+  must('(a) exactly one BeatSaver search, with the final query', sent.length === 1 && sent[0] === query, JSON.stringify(sent));
   const shown = await ev(() => {
     const x = window.__integration;
     const rows = [...x.round5.kit.items].filter((p) => p.alive && !p.removing && /^search-result-\d+$/.test(p.key));
     return { route: x.round5.route, rows: rows.slice(0, 6).map((p) => p.readPlaylist?.().name ?? null) };
   });
   const titles = provider.get(query) ?? [];
-  must('VR Search lists the provider results for the final query', shown.route === 'search' && titles.length > 0 && titles.slice(0, 3).every((t) => shown.rows.some((r) => String(r).trim() === t)), JSON.stringify({ shown: shown.rows, provider: titles.slice(0, 5) }));
-  await shot('vr-search-results.png');
+  must('(a) VR Search lists the provider results for the final query', shown.route === 'search' && titles.length > 0 && titles.slice(0, 3).every((t) => shown.rows.some((r) => String(r).trim() === t)), JSON.stringify({ shown: shown.rows, provider: titles.slice(0, 5) }));
+  await shot('a3-enter-results.png');
+
+  // (b) Re-select: the keyboard reopens with the current value; the hide key keeps it, no search.
+  await vrSelect('search-field');
+  must('(b) keyboard reopens on re-select', await ready('keyboard-hide', 5000));
+  must('(b) reopened keyboard has the current value', (await slab())?.text === query, JSON.stringify(await slab()));
+  await vrSelect('key-s');
+  await shot('b1-reopened.png');
+  at = await now();
+  await vrSelect('keyboard-hide');
+  must('(b) hide key hides the keyboard', await hidden());
+  must('(b) value kept after hide', await drawnSince(query + 's', at));
+  await sleep(1500);
+  must('(b) hide does not search', searches.length === before + 1, JSON.stringify(searches.slice(before).map((s) => s.q)));
+  await shot('b2-hidden-by-close-key.png');
+
+  // (c) Re-select, then a trigger press on a target that is not a keyboard key: focus leaves, hidden.
+  await vrSelect('search-field');
+  must('(c) keyboard reopens on re-select', await ready('key-enter', 5000));
+  must('(c) reopened keyboard has the kept value', (await slab())?.text === query + 's', JSON.stringify(await slab()));
+  await vrSelect('key-back');
+  await shot('c1-reopened.png');
+  at = await now();
+  await vrSelect('search-tab-genre');
+  must('(c) pressing another target hides the keyboard', await hidden());
+  must('(c) value kept after focus leaves', await drawnSince(query, at));
+  await sleep(1500);
+  must('(c) leaving the field does not search', searches.length === before + 1, JSON.stringify(searches.slice(before).map((s) => s.q)));
+  await shot('c2-hidden-by-other-target.png');
+
+  // (d) Name and (e) Email: the same shared text entry the Handle/Email screens use.
+  // Leave Search first so its result tiles do not sit under the Handle-sized keyboard.
+  await vrSelect('v2-nav-home');
+  must('Home route before Name/Email', await route('home'));
+  await sleep(800);
+  for (const [label, mode, text, rays] of [['(d) Name', 'name', 'skyler', 3], ['(e) Email', 'email', 'ab@cd.ef', 3]]) {
+    await ev((mode) => {
+      const L = window.__integration.round5.kit.layout;
+      window.__entry = { changes: [], submits: [], cancels: [] };
+      window.__entryStop = window.__integration.round5.requestText({ mode, value: '', maxLength: mode === 'email' ? 128 : 16,
+        bounds: { x: 800, w: 1140, y: L.centre.bottom - 283, h: 566, inner: 0 },
+        onChange: (v) => window.__entry.changes.push(v), onSubmit: (v) => window.__entry.submits.push(v), onCancel: (v) => window.__entry.cancels.push(v) });
+    }, mode);
+    must(`${label}: keyboard appears`, await ready('key-enter', 5000));
+    // The hook has no screen of its own: like the Handle/Email screens (whose controls are
+    // disabled while typing), mute the Home targets behind the keyboard; keys stay live.
+    await ev(() => {
+      const x = window.__integration, keys = new Set([...x.round5.kit.items].filter((p) => p.alive && /^key-|^keyboard-/.test(p.key ?? '')).map((p) => p.id));
+      window.__muted = x.menu.hands.targets.filter((t) => !t.disabled && !keys.has(t.name));
+      for (const t of window.__muted) t.disabled = true;
+    });
+    if (mode === 'email') must(`${label}: @ and . keys flank the space bar`, Boolean(await live('key-email-at') && await live('key-email-dot')));
+    for (let i = 0; i < text.length; i++) {
+      const key = text[i] === '@' ? 'key-email-at' : text[i] === '.' ? 'key-email-dot' : `key-${text[i]}`;
+      if (i < rays || text[i] === '@') await vrSelect(key); else await apiKey(key);
+    }
+    must(`${label}: typed value on the keyboard`, (await slab())?.text === text, JSON.stringify(await slab()));
+    await shot(`${mode === 'name' ? 'd' : 'e'}1-${mode}-typed.png`);
+    await vrSelect('key-enter');
+    must(`${label}: Enter hides the keyboard`, await hidden());
+    const result = await ev(() => window.__entry);
+    must(`${label}: Enter submits the value once`, result.submits.length === 1 && result.submits[0] === text && result.changes.at(-1) === text && result.cancels.length === 0, JSON.stringify(result));
+    await shot(`${mode === 'name' ? 'd' : 'e'}2-${mode}-done.png`);
+    await ev(() => { for (const t of window.__muted ?? []) t.disabled = false; window.__muted = []; });
+  }
   const focus = await ev(() => { window.__watchFocus = false; return window.__textFocus; });
   must('document.activeElement was never a text input during the VR flow', focus.length === 0, JSON.stringify(focus.slice(0, 5)));
   must('no page errors', errors.length === 0, JSON.stringify(errors.slice(0, 5)));
@@ -248,8 +313,11 @@ try {
   await page.screenshot({ path: path.join(outDir, 'failure.png') }).catch(() => {});
 } finally {
   writeFileSync(path.join(outDir, 'result.json'), JSON.stringify({ url, query, flatQuery, results, searches, errors, failure: failure ? String(failure) : null }, null, 2));
-  await context.close().catch(() => {}); await browser.close().catch(() => {});
+  const video = page.video();
+  await context.close().catch(() => {});
+  if (video) await video.saveAs(path.join(outDir, 'vr-keyboard.webm')).catch((e) => console.log('video save failed', String(e)));
+  await browser.close().catch(() => {});
 }
 const ok = !failure && results.every((r) => r.pass);
-console.log(`ORACLE vr-search-key-panel ${ok ? 'PASS' : 'FAIL'} (${results.filter((r) => r.pass).length}/${results.length}; out ${outDir})`);
+console.log(`ORACLE vr-quest-keyboard ${ok ? 'PASS' : 'FAIL'} (${results.filter((r) => r.pass).length}/${results.length}; out ${outDir})`);
 process.exit(ok ? 0 : 1);

@@ -61,7 +61,7 @@ export function renderSearchV2(kit, initial, actions) {
   const model = () => view.model ?? searchScreenModel(view, actions.imageFor, draft, typing, facets);
   const refresh = () => { if (!removed) body?.update(model()); };
   const requestQuery = actions.requestQuery && ((value, part, input, bounds) => {
-    // The VR key panel searches only from its Search key; flat typing searches after a pause.
+    // The VR keyboard searches only from Enter; flat typing searches after a pause.
     const live = !kit.menu?.xr?.active;
     const token = ++epoch; typing = true; draft = value; refresh();
     let timer, sent;
@@ -76,7 +76,8 @@ export function renderSearchV2(kit, initial, actions) {
     const close = () => {
       if (closed) return; closed = true;
       clearTimeout(timer);
-      if (token === epoch) { epoch++; typing = false; draft = view.query ?? ''; }
+      // Like the system keyboard, hiding keeps the typed value without searching.
+      if (token === epoch) { epoch++; typing = false; }
       cleanup?.(); refresh();
     };
     try {
@@ -129,7 +130,8 @@ export function renderSearchV2(kit, initial, actions) {
     return { get parts() { return body.parts; }, reveal: options => body.reveal(options),
       update(next) {
         if (next.results !== view.results && !(next.infinite && next.page > view.page)) facets = {};
-        view = next; if (!typing) draft = view.query ?? ''; refresh();
+        if (!typing && next.query !== view.query) draft = next.query ?? '';
+        view = next; refresh();
       },
       remove() { if (!removed) { removed = true; epoch++; body.remove(); } } };
   });

@@ -65,11 +65,12 @@ export function renderOnboardingV2(kit,route,initial,actions) {
       const xr=Boolean(kit.menu.xr?.active),centre=ctx.kit.layout.centre;
       entry??=createTextEntry(kit,kit.menu);
       invoke(actions.change,value,xr);
-      // XR uses the world key panel below the field (Quest's system keyboard delivers no text).
+      // XR uses the in-world Quest-style keyboard below the field (Quest's system keyboard delivers no text).
+      // Its slab (1125 wide) carries its own 25 px key padding, so it fills the 1140 panel with no extra inset.
       return entry.requestName({value,label:'Handle',maxLength:16,
-        bounds:xr?{...centre,y:centre.bottom-212,h:424}:undefined,
+        bounds:xr?{...centre,y:centre.bottom-283,h:566,inner:0}:undefined,
         onChange:name=>invoke(actions.change,name,xr),onSubmit:name=>invoke(actions.change,name,false),
-        onCancel:()=>invoke(actions.change,value,false)});
+        onCancel:name=>invoke(actions.change,name,false)});
     },
     adjustMonth:d=>invoke(actions.action,d<0?'month-down':'month'),adjustDay:d=>invoke(actions.action,d<0?'day-down':'day-up'),
     adjustYear:d=>invoke(actions.action,d===-10?'year-down-10':d===10?'year-up-10':d<0?'year-down':'year-up'),
