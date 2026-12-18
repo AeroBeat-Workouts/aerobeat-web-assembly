@@ -26,18 +26,20 @@ def artwork(archive):
             rgb = ImageOps.exif_transpose(src).convert('RGB')
             profile = rgb.info.get('icc_profile')
             if profile:
-                rgb = ImageCms.profileToProfile(rgb, io.BytesIO(profile), ImageCms.createProfile('sRGB'))
+                try:
+                    rgb = ImageCms.profileToProfile(rgb, io.BytesIO(profile), ImageCms.createProfile('sRGB'))
+                except ImageCms.PyCMSError:
+                    # Some map art embeds an incompatible profile. Keep decoded RGB.
+                    pass
             rgb.info.clear()
             return rgb
 
 
-def bake(source, stem, hero):
+def bake(source, stem):
     result = {'source': source.size, 'files': {}}
     stem.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=stem.parent) as tmp:
-        for size in (256, 512, 1024):
-            if size > 256 and (not hero or min(source.size) < size):
-                continue
+        for size in (256, 512):
             png = Path(tmp) / f'{stem.name}.{size}.png'
             target = png.with_suffix('.ktx2')
             ImageOps.fit(source, (size, size), Image.Resampling.LANCZOS).save(png)
@@ -58,6 +60,5 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('archive', type=Path)
     parser.add_argument('output_stem', type=Path)
-    parser.add_argument('--hero', action='store_true')
     args = parser.parse_args()
-    print(json.dumps(bake(artwork(args.archive), args.output_stem, args.hero)))
+    print(json.dumps(bake(artwork(args.archive), args.output_stem)))
