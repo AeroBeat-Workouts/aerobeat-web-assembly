@@ -183,9 +183,11 @@ function sampleBoard(song, playlist) {
   const score = value => value + seed * 3;
   const date = i => `Dec ${1 + (seed + i * 5) % 17}, 2026`;
   const global = points.map((value, i) => [handles[(seed + i) % handles.length], fmt(score(value)), false, points.indexOf(value) + 1, date(i)]);
-  if (!song) return { global, last: playlist.last, best: playlist.best };
-  const best = { score: score(87420), accuracy: 96, when: date(10) };
-  const last = { score: score(85100), accuracy: 93, when: 'Dec 18, 2026' };
+  if (!song) return { global,
+    last: playlist.last && { score: playlist.last.score, when: 'Dec 18, 2026' },
+    best: playlist.best && { score: playlist.best.score, when: 'Dec 15, 2026' } };
+  const best = { score: score(87420), when: date(10) };
+  const last = { score: score(85100), when: 'Dec 18, 2026' };
   const friends = [global[0], global[1], global[2], [state.handle, fmt(best.score), true, 4, best.when]];
   return { global, last, best, friends };
 }
@@ -200,7 +202,7 @@ function previewModel(p) {
   const n = songs.length, playable = songs.filter(s => !s.skipped && s.playEnabled).length;
   const song = p.songs[session.boardSong];
   const board = sampleBoard(song, p);
-  const cell = (label, r) => signedIn() && r ? { label, value: fmt(r.score), detail: song ? `${r.accuracy}%` : `${r.accuracy}% · ${r.when}` } : null;
+  const cell = (label, r) => signedIn() && r ? { label, value: fmt(r.score), detail: r.when } : null;
   const progress = {
     kind: 'scores', boardTitle: song?.title ?? 'Playlist', boardCanCycle: canCycle(p),
     last: cell('LAST', board.last), best: cell('BEST', board.best), global: board.global,

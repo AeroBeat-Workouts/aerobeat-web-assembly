@@ -38,8 +38,8 @@ test('Scoreboard keeps signed-in Personal scores separate from Guest and public 
   const fixture = h.model();
   assert.equal(fixture.progress.boardTitle, 'Playlist');
   assert.equal(fixture.progress.kind, 'scores');
-  assert.deepEqual(JSON.parse(JSON.stringify(fixture.progress.last)), { label: 'LAST', value: '46,800', detail: '91% · today' });
-  assert.deepEqual(JSON.parse(JSON.stringify(fixture.progress.best)), { label: 'BEST', value: '48,900', detail: '94% · this week' });
+  assert.deepEqual(JSON.parse(JSON.stringify(fixture.progress.last)), { label: 'LAST', value: '46,800', detail: 'Dec 18, 2026' });
+  assert.deepEqual(JSON.parse(JSON.stringify(fixture.progress.best)), { label: 'BEST', value: '48,900', detail: 'Dec 15, 2026' });
   assert.equal(fixture.playlist.completed, true);
   assert.equal(fixture.progress.friends, undefined);
   assert.equal(fixture.progress.global.length, 10);
@@ -86,6 +86,9 @@ test('board cycle follows the displayed order, preserves settings and resets on 
   assert.equal(first.boardTitle, 'First');
   assert.equal(first.boardCanCycle, true);
   assert.notEqual(first.best.value, first.last.value);
+  assert.match(first.best.detail, /^Dec \d{1,2}, 2026$/);
+  assert.equal(first.last.detail, 'Dec 18, 2026');
+  assert.equal(first.friends[3][4], first.best.detail);
   assert.equal(first.friends[3][1], first.best.value);
   assert.equal(first.friends[3][2], true);
   h.actions.onBoardStep(1);
