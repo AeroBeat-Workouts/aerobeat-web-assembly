@@ -236,7 +236,8 @@ async function capture(page, dir, route, size, screen, input) {
     if (screen === 'global' && !s.globalBoard) return false;
     const square = (p, edge) => p.compressed && p.width === edge && p.height === edge;
     if (route === 'library' || route === 'search') {
-      if (screen === 'search' && s.parts[0]?.provider !== 'aerobeat') return false;
+      // A provider song must not satisfy the local playlist KTX check.
+      if (screen === 'search') return s.parts.some(p => p.provider === 'aerobeat' && p.ready && (!size || square(p, 256)));
       if (screen === 'songs') return s.parts.every(p => p.provider === 'beatsaver') && s.parts.some(p => p.key === 'search-result-0' && p.ready);
       return s.parts.some(p => p.ready && (!size || square(p, 256)));
     }
