@@ -152,12 +152,13 @@ test('Home prep is replaced when another playlist opens and skipped for removed 
   assert.equal(signal.aborted, true, 'one speculative song at a time');
   assert.equal(h.calls.length, 2); assert.equal(h.calls[1].song.id, 'other-song');
   wait.resolve('late');
-  for (const block of ['removed', 'loading', 'mouse', 'disconnected', 'unpaid-recipe']) {
+  for (const block of ['removed', 'loading', 'mouse', 'disconnected', 'unpaid-recipe', 'beatsaver-charts']) {
     const g = homeApp();
     if (block === 'removed') g.playlist.removed = true;
     if (block === 'loading') g.playlist.source = 'loading';
     if (block === 'mouse') g.c.vertical.input = 'mouse';
     if (block === 'disconnected') g.c.game.isConnected = false;
+    if (block === 'beatsaver-charts') g.c.vertical.charts = 'beatsaver';
     if (block === 'unpaid-recipe') { g.c.paidWorkoutAccess = () => false; g.c.choices = { mode: 'boxing', lane: 'off', knees: false }; }
     g.preview(); for (let i = 0; i < 8; i++) await turn();
     assert.equal(g.c.vertical.previewPreparation ?? null, null, block); assert.equal(g.calls.length, 0, block);
