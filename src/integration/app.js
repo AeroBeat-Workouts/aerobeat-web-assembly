@@ -72,7 +72,7 @@ import { buildIdentityText } from "./build-identity.js";
 import { previewScreenModel } from "./preview-screen-model.js";
 import { createGlobalScores, leaderboardPreference, publicSharing } from './global-scores.js';
 import { leaderboardBoard, leaderboardRun } from './leaderboard-run.js';
-import { boardChoices, createSongBoards } from './song-boards.js';
+import { boardChoices, createSongBoards, songBoard } from './song-boards.js';
 import { completedWorkout, workoutBoard } from "./workout-result.js";
 import { workoutGrade } from "@aerobeat/web-ui/screens";
 const sessionBoards = new Map();
@@ -1206,13 +1206,13 @@ function primaryView() {
     const boards = boardChoices(vertical.playlist);
     const board = boards.find(item => item.id === vertical.boardSongId) ?? boards[0];
     const song = songBoards.select(board?.id, auth.athlete, friendsCtl?.state.me?.enabled,
-      songPosts.get(board?.id));
+      songPosts.get(board?.id), board?.personalOnly);
     const globalScores = song ? { rows: song.global, loading: song.loading } : publicBoard.select(vertical.playlist, selection,
       vertical.playlistPost?.id === vertical.playlist.id ? vertical.playlistPost.pending : undefined);
     const songProgress = song && (auth.athlete ? { mine: song.personal?.[0], last: song.personal?.[1],
       friends: song.friends, loading: song.loading } : guestProgress(pickerStorage(), `song:${board.id}`) ?? {});
     return { ...view, model: previewScreenModel({ ...view, globalScores, songProgress, boardTitle: board?.title,
-      boardCanCycle: boards.length > 1, charts: vertical.charts, sessionBoard: !song && sessionBoards.get(boardKey(vertical.playlist)),
+      personalOnly: board?.personalOnly ?? !board, boardCanCycle: boards.length > 1, charts: vertical.charts, sessionBoard: !song && sessionBoards.get(boardKey(vertical.playlist)),
       playlist: vertical.playlist, songEdits: vertical.songEdits, previewOrder: vertical.previewOrder,
       imageFor, providerLogo: imageFor(BRAND_PROVIDER_LOGO_URL), theme, themeAllowed: isThemePickerTier(state.athleteTier),
       themeImage: imageFor(round5ThemePreviews[theme?.id] ?? theme?.previewUrl),
@@ -2136,8 +2136,8 @@ async function playLibrarySong(run, selection, options, check) {
   // snapshot gate or early package activation is used to approve this selector.
   const host = { app: menu.app, camera: menu.context.camera, parent: menu.rig, theme: menu.theme };
   const playOptions = { ...options, purpose: run.purpose, awaitReady: true, beforeStart: () => prepareNextSong(run, options) };
-  const songId = run.map.mapId ?? run.map.id;
-  const eligible = run.purpose === 'play' && songId && !['library', 'my-music'].includes(run.playlist.source) &&
+  const songId = songBoard(run.playlist, run.map)?.id;
+  const eligible = run.purpose === 'play' && songId &&
     (run.guest ? !auth.athlete : auth.athlete && run.calorieOwner === dataAccountId());
   game.setSongLeaderboard?.(eligible ? { id: songId, provider: run.map.provider, context: 'workout' } : null);
   options.onProgress({ phase: "Starting workout" });
@@ -2203,9 +2203,9 @@ function songEnded(run, end, s) {
   }
   run.songs.push(result);
   if (run.purpose === 'play' && end === 'completed' && s.songRankable) {
-    const id = run.map.mapId ?? run.map.id;
-    if (run.guest && !auth.athlete) saveGuestScore(pickerStorage(), `song:${id}`, result.score);
-    if (s.songPost?.id === id) {
+    const id = songBoard(run.playlist, run.map)?.id;
+    if (id && run.guest && !auth.athlete) saveGuestScore(pickerStorage(), `song:${id}`, result.score);
+    if (id && s.songPost?.id === id) {
       const pending = s.songPost.pending;
       songPosts.set(id, pending);
       const clear = () => { if (songPosts.get(id) === pending) songPosts.delete(id); };
