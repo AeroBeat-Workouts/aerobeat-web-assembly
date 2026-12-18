@@ -46,7 +46,7 @@ function apiFor(bundle, archive, onAudio = () => {}) {
       onAudio(options);
       return response;
     }
-    assert.equal(new Headers(options.headers).get('authorization'), 'Bearer worker-api-token');
+    assert.equal(new Headers(options.headers).get('authorization'), null, 'public package GET is CDN-cacheable: no bearer');
     assert.equal(path, '/v1/maps/beatsaver/32ca9/package', 'no API audio proxy/signing request');
     return new Response(JSON.stringify(bundle), { status: 200 });
   } });
@@ -223,7 +223,8 @@ function selectedBridgeApi(bundle, recipe, archive) {
     const url = new URL(input);
     const provider = providerZipResponse(input, options, archive);
     if (provider) return provider;
-    assert.equal(new Headers(options.headers).get('authorization'), 'Bearer source-test-token');
+    // The public package GET is CDN-cacheable and never carries the bearer.
+    assert.equal(new Headers(options.headers).get('authorization'), url.pathname.endsWith('/package') ? null : 'Bearer source-test-token');
     assert.ok(!url.pathname.endsWith('/audio'), 'BeatSaver never requests signed API audio');
     if (url.pathname === "/v1/picks") assert.deepEqual(JSON.parse(options.body).recipe, recipe);
     else assert.deepEqual(JSON.parse(url.searchParams.get("musicalVariants")), recipe.musicalVariants);
