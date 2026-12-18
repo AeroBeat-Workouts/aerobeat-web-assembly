@@ -225,7 +225,7 @@ const ACCOUNT_DELETION_NOTICE_KEY = "aerobeat.account.deletion-notice.v1";
 // These flags describe menu flow only; native input alone commits calibration/readiness.
 const calibrationUi = { complete: false, busy: false, recalibrating: false, error: "", status: "", generation: 0,
   // savedCommit retains the actual measured candidate, never a transient live ID.
-  explicitSignIn: false, savedCommit: null, native: null, enteredInput: null,
+  savedCommit: null, native: null, enteredInput: null,
   requestKey: null, returning: false, framingOk: false, inGame: false, lastPoll: 0,
   tracking: false, trackingPassed: false,
   vrEntry: /** @type {{host: NonNullable<typeof menu>, pending: boolean, session: XRSession | null, promise: Promise<void> | null} | null} */ (null) };
@@ -1403,7 +1403,7 @@ function refreshRound5() {
 function onboardingView(route, data = {}) {
   data ??= {};
   return { ...data, returning: calibrationUi.returning, recalibrating: calibrationUi.recalibrating, lockedInput: calibrationUi.enteredInput,
-    accountCreation: ["birthday", "handle", "rights"].includes(route) && !data.editing && calibrationUi.explicitSignIn === true,
+    accountCreation: ["birthday", "handle", "rights"].includes(route) && !data.editing && auth.signedIn === true,
     firstRun: !data.editing && !calibrationUi.returning && !calibrationUi.recalibrating &&
       (["setup", "setup-webcam", "setup-vr"].includes(route) || calibrationUi.complete) };
 }
@@ -1753,11 +1753,10 @@ function showRound5(route, supplied = null, actions = null) {
 }
 function signIn() {
   if (!calibrationUi.complete && vertical.input !== "mouse") { say("Finish calibration before signing in."); return; }
-  calibrationUi.explicitSignIn = true;
   if (menu.xr.active) { leaveRound5(); void startDeviceSignIn(); }
   else {
     say("Opening sign-in…", 0);
-    void auth.signIn().catch((error) => { calibrationUi.explicitSignIn = false; say(`Sign-in failed: ${message(error)}`); });
+    void auth.signIn().catch((error) => say(`Sign-in failed: ${message(error)}`));
   }
 }
 
@@ -2493,7 +2492,6 @@ async function deleteAccountData() {
     if (!(status === 200 && body?.deleted === true) && !pending) throw new Error("Account deletion was not accepted");
     // Both accepted results invalidate account use. 202 is not final identity closure.
     try { globalThis.sessionStorage?.setItem(ACCOUNT_DELETION_NOTICE_KEY, pending ? "pending" : "deleted"); } catch { /* best effort notice across hosted logout */ }
-    calibrationUi.explicitSignIn = false; // Browser-local body metrics are not account data.
     clearCalories(pickerStorage(), id);
     videos.clear(id);
     vertical.account = null; vertical.deletionAthleteId = null;
