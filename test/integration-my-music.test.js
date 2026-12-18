@@ -73,6 +73,35 @@ test("songs become API maps: provider upload, mapId = sha, title from the librar
   assert.equal(shared.name, "Friend mix");
 });
 
+test("owner uploads retain server song identity and visibility separately from package and playlist", () => {
+  const v = readView({
+    songs: [{ ...body.songs[0], songId: "Owner+42", visibility: "private" }],
+    playlists: [{ ...body.playlists[0], visibility: "public" }]
+  });
+  for (const p of [songsPlaylist(v), toMusicPlaylist(v.playlists[0], v.songs)]) {
+    assert.partialDeepStrictEqual(p.maps[0], { provider: "upload", mapId: SHA_A, id: `upload:${SHA_A}`, songId: "Owner+42", visibility: "private" });
+  }
+});
+
+test("shared upload refs retain per-song metadata without borrowing a listener's matching package", () => {
+  const ref = { provider: "upload", mapId: SHA_A };
+  const v = readView({
+    songs: [{ ...body.songs[0], songId: "listener", visibility: "public" }],
+    sharedWithMe: [{ ...body.sharedWithMe[0], visibility: "public", songs: [
+      { ...ref, songId: "opaque:A", visibility: "unlisted" }, {},
+      { ...ref, songId: "opaque:B", visibility: "public" }, ref
+    ] }]
+  });
+  for (const library of [v.songs, []]) {
+    const { maps } = toMusicPlaylist(v.sharedWithMe[0], library);
+    assert.equal(maps.length, 3);
+    assert.partialDeepStrictEqual(maps[0], { mapId: SHA_A, songId: "opaque:A", visibility: "unlisted" });
+    assert.partialDeepStrictEqual(maps[1], { mapId: SHA_A, songId: "opaque:B", visibility: "public" });
+    assert.equal("songId" in maps[2], false);
+    assert.equal("visibility" in maps[2], false);
+  }
+});
+
 test("Library item: guests see Sign in without a paid crown; signed-in tiers see ready count", () => {
   const v = readView(body);
   assert.deepEqual(libraryItem(null, null), { title: "My Music", sub: "Sign in", mm: "open" });

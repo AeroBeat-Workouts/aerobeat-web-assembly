@@ -25,8 +25,9 @@ export { sha256Hex };
  * @typedef {import("./catalog.js").CatalogPlaylist} CatalogPlaylist
  * @typedef {{status: number, body: Record<string, unknown> | null}} ApiAnswer
  * @typedef {(path: string, options?: {method?: string, body?: unknown}) => Promise<ApiAnswer>} Request
- * @typedef {{sha: string, provider: string, mapId: string, title: string, artist: string, state: string, removed?: unknown, source?: string, youtubeId?: string, error?: string}} MusicSong
- * @typedef {{id: string, owner: string, title: string, songs: {provider: string, mapId: string}[], visibility?: string, shares?: string[], ownerHandle?: string | null}} MusicPlaylist
+ * @typedef {{provider: string, mapId: string, songId?: string, visibility?: string}} MusicRef
+ * @typedef {MusicRef & {sha: string, title: string, artist: string, state: string, removed?: unknown, source?: string, youtubeId?: string, error?: string}} MusicSong
+ * @typedef {{id: string, owner: string, title: string, songs: MusicRef[], shared?: boolean, visibility?: string, shares?: string[], ownerHandle?: string | null}} MusicPlaylist
  * @typedef {{tier: string, limits: Record<string, number>, usage: {songs: number, bytes: number}, rightsAcceptedAt: string | null, songs: MusicSong[], playlists: MusicPlaylist[], sharedWithMe: MusicPlaylist[]}} MusicView
  * @typedef {{title: string, sub: string | null, mm?: string, locked?: boolean, playlistId?: string, owner?: string}} PlaceItem
  */
@@ -49,16 +50,23 @@ export function audioExt(file) {
 /** A title from a file name ("my_song-01.mp3" → "my song-01"). @param {string} name */
 export const titleFromFileName = (name) => String(name).replace(/\.[^.]+$/u, "").replace(/_/gu, " ").trim();
 
+/** Only the server identifies a song; the package hash is not a song ID.
+ * @param {{songId?: unknown, visibility?: unknown}} song */
+const songMetadata = (song) => ({
+  ...(typeof song.songId === "string" ? { songId: song.songId } : {}),
+  ...(typeof song.visibility === "string" ? { visibility: song.visibility } : {})
+});
+
 /** GET /v1/music as a typed view (missing parts empty). @param {Record<string, unknown> | null} body @returns {MusicView} */
 export function readView(body) {
   const b = obj(body);
   const list = (/** @type {unknown} */ v) => (Array.isArray(v) ? v.map(obj) : []);
-  const playlist = (/** @type {Record<string, unknown>} */ p) => ({ id: String(p.id ?? ""), owner: String(p.owner ?? ""), ...(typeof p.visibility === "string" ? { visibility: p.visibility } : {}), title: String(p.title ?? "Playlist"), songs: list(p.songs).map((s) => ({ provider: String(s.provider ?? ""), mapId: String(s.mapId ?? "") })), shares: Array.isArray(p.shares) ? p.shares.filter((x) => typeof x === "string") : [], ownerHandle: typeof p.ownerHandle === "string" ? p.ownerHandle : null });
+  const playlist = (/** @type {Record<string, unknown>} */ p) => ({ id: String(p.id ?? ""), owner: String(p.owner ?? ""), ...(typeof p.visibility === "string" ? { visibility: p.visibility } : {}), title: String(p.title ?? "Playlist"), songs: list(p.songs).map((s) => ({ provider: String(s.provider ?? ""), mapId: String(s.mapId ?? ""), ...songMetadata(s) })), shares: Array.isArray(p.shares) ? p.shares.filter((x) => typeof x === "string") : [], ownerHandle: typeof p.ownerHandle === "string" ? p.ownerHandle : null });
   return {
     tier: String(b.tier ?? ""), limits: /** @type {Record<string, number>} */ (obj(b.limits)), usage: { songs: Number(obj(b.usage).songs ?? 0), bytes: Number(obj(b.usage).bytes ?? 0) },
     rightsAcceptedAt: typeof b.rightsAcceptedAt === "string" ? b.rightsAcceptedAt : null,
-    songs: list(b.songs).map((s) => ({ sha: String(s.sha ?? ""), provider: String(s.provider ?? "upload"), mapId: String(s.mapId ?? s.sha ?? ""), title: String(s.title ?? "Song"), artist: String(s.artist ?? ""), state: String(s.state ?? ""), ...(s.source ? { source: String(s.source) } : {}), ...(s.youtubeId ? { youtubeId: String(s.youtubeId) } : {}), ...(s.error ? { error: String(s.error) } : {}), ...(s.removed ? { removed: s.removed } : {}) })),
-    playlists: list(b.playlists).map(playlist), sharedWithMe: list(b.sharedWithMe).map(playlist)
+    songs: list(b.songs).map((s) => ({ ...songMetadata(s), sha: String(s.sha ?? ""), provider: String(s.provider ?? "upload"), mapId: String(s.mapId ?? s.sha ?? ""), title: String(s.title ?? "Song"), artist: String(s.artist ?? ""), state: String(s.state ?? ""), ...(s.source ? { source: String(s.source) } : {}), ...(s.youtubeId ? { youtubeId: String(s.youtubeId) } : {}), ...(s.error ? { error: String(s.error) } : {}), ...(s.removed ? { removed: s.removed } : {}) })),
+    playlists: list(b.playlists).map(playlist), sharedWithMe: list(b.sharedWithMe).map((p) => ({ ...playlist(p), shared: true }))
   };
 }
 
@@ -83,20 +91,29 @@ export const readySongs = (view) => (view?.songs ?? []).filter((s) => s.state ==
  * A My Music playlist as a menu playlist. API songs get their title and artist from the athlete's
  * library; a friend's shared song is not in it, so it is "Song n" (the API sends no titles).
  * `source` is "my-music", so the host records no playlist_play for it (not an API catalog playlist).
- * @param {{id: string, title: string, owner?: string, visibility?: string, songs: {provider: string, mapId: string}[]}} playlist @param {MusicSong[]} library
+ * @param {{id: string, title: string, owner?: string, visibility?: string, shared?: boolean, songs: MusicRef[]}} playlist @param {MusicSong[]} library
  * @returns {CatalogPlaylist}
  */
 export function toMusicPlaylist(playlist, library) {
-  const bySha = new Map(library.map((s) => [s.sha, s]));
-  const songs = playlist.songs.map((s, i) => ({ ...s, title: bySha.get(s.mapId)?.title ?? `Song ${i + 1}` }));
+  const byMap = new Map(library.map((s) => [s.mapId, s]));
+  const songs = playlist.songs.map((s, i) => ({ ...s, title: byMap.get(s.mapId)?.title ?? `Song ${i + 1}` }))
+    .filter((s) => s.provider && s.mapId);
   const menu = toMenuPlaylist({ id: playlist.id, title: playlist.title, songs });
-  for (const map of menu.maps) { const own = bySha.get(/** @type {{mapId: string}} */ (/** @type {unknown} */ (map)).mapId); if (own) map.artist = own.artist; }
+  for (const [i, map] of menu.maps.entries()) {
+    const ref = songs[i];
+    const own = byMap.get(ref.mapId);
+    if (own) map.artist = own.artist;
+    if (ref.provider !== "upload") continue;
+    // Shared refs can use the same package as a different song in the listener's library.
+    const match = !playlist.shared && own && (!ref.songId || ref.songId === own.songId);
+    Object.assign(map, match ? songMetadata(own) : {}, songMetadata(ref));
+  }
   return { ...menu, owner: "My Music", source: "my-music",
     ...(playlist.owner ? { musicOwner: playlist.owner, visibility: playlist.visibility ?? "private" } : {}) };
 }
 
 /** The athlete's ready songs as one playlist ("Songs"). @param {MusicView | null} view */
-export const songsPlaylist = (view) => toMusicPlaylist({ id: "my-music-songs", title: "My songs", songs: readySongs(view).map((s) => ({ provider: "upload", mapId: s.sha })) }, view?.songs ?? []);
+export const songsPlaylist = (view) => toMusicPlaylist({ id: "my-music-songs", title: "My songs", songs: readySongs(view).map((s) => ({ provider: "upload", mapId: s.mapId, ...songMetadata(s) })) }, view?.songs ?? []);
 
 /**
  * The My Music item on the Library place.
