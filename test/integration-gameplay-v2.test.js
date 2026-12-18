@@ -102,7 +102,7 @@ function fixture(render, patch = {}, callbacks = {}, { eager = false, camera = f
     { get: (o, key) => key in o ? o[key] : () => {} }) }) };
   const items = new Set(), calls = [], removed = [], reveals = [], disposals = [], listeners = new Set(); let serial = 0;
   const eye = vector(0, 0, 0), position = vector(0, 0, 0);
-  const ctx = { worldAt: (x, y) => vector(x, y), rayAt(x, y) {
+  const ctx = { cameraRotation: { x: 0, y: 0, z: 0, w: 1 }, worldAt: (x, y) => vector(x, y), rayAt(x, y) {
     const vx = (x - 800) / 1000, vy = (500 - y) / 1000, length = Math.hypot(vx, vy, 1);
     return vector(vx / length, vy / length, -1 / length);
   }, ...(camera ? { cameraPosition: eye, camera: { getPosition: () => position } } : {}) };
@@ -116,7 +116,7 @@ function fixture(render, patch = {}, callbacks = {}, { eager = false, camera = f
         set(next) { this.sets++; Object.assign(this, next); },
         base: vector(spec.x, spec.y), inner: { scaleCalls: [], scale: [1, 1, 1],
           setLocalScale(x, y, z) { this.scale = [x, y, z]; this.scaleCalls.push(this.scale); } },
-        root: { enabled: true, positionCalls: [], position: null, setPosition(x, y, z) {
+        root: { enabled: true, setRotation(q) { this.rotation = { ...q }; }, positionCalls: [], position: null, setPosition(x, y, z) {
           this.position = typeof x === 'object' ? [x.x, x.y, x.z] : [x, y, z]; this.positionCalls.push(this.position);
         } } };
       if (spec.onSelect) { p.target = { name: p.id, onSelect: spec.onSelect }; menu.hands.targets.push(p.target); }
