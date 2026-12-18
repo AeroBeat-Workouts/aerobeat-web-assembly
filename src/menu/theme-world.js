@@ -16,6 +16,7 @@ export function createThemeWorld(pc, ctx) {
     entity(name, parent) { const e = ctx.entity(name, parent); if (disposed) e.destroy(); else entities.add(e); return e; },
     mesh(...args) { return own(ctx.mesh(...args)); },
     texture(...args) { return own(ctx.texture(...args)); },
+    loadTexture: ctx.loadTexture && (async (...args) => own(await ctx.loadTexture(...args))),
   });
   return {
     context, own,

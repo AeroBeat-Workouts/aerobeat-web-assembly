@@ -2,6 +2,10 @@
 
 Deployable composition shell for the full-parent, reconnectable `<aero-game>` Web Component.
 
+## Menu scenery
+
+Themes can load full-resolution KTX2 textures through `ctx.loadTexture`. The menu shares one Basis decoder across themes and covers. If decoding fails or produces an uncompressed texture, the theme uses its original image instead. Some themes also need that image to draw reflections or blurred panels.
+
 ## Playlist Preview → Scoreboard → Global
 
 Guests can read the top ten for the selected playlist, mode, difficulty and chart provider. Each athlete contributes one best full-playlist score. Ties share a rank. Skipped songs and incomplete runs do not qualify. Standalone Search songs have no Global board. Playlists using BeatSaver charts still qualify.
