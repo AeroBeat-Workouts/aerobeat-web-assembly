@@ -28,6 +28,10 @@ Steps 1 and 4 complete locally. Game c863deef, SDK 30b326b and Demo 8dd79938 pus
 
 The context-size failure cleared after compaction. Asked bb75 to restore automatic continuation because native self-resume was declined. Steps 2, 3, 5 and 6 remain open. Trace importConverted to finishAdaptiveSong next, then verify score submission and privacy. Check fidelity and independent review before handoff to 467. Await e5a4 conversion/backfill, c5fe uploader and 467 scheduled playlist proof. Step 7 pending.
 
+Automatic continuation restored. Verified running QA workers: 4f262d48-c5b4-4918-8c25-35cdadff143b compares the three structural Preview states on Game c863deef; 84234e63-1f85-4a62-8b5f-04beec38edf2 exercises local HTTP score and consent behavior on service 231d9fd5.
+
+At 1:11 PM ET, three focused native preparation tests and 15 scoring tests passed. For the current API play, the original bundle remains on the active family even after a successful cache write removes the lookup entry. Both cache outcomes retained the 3:2 fixture ratio (100 → 150). This does not prove a separate play reopened from storage.
+
 ## UI Fidelity
 
 ```yaml
