@@ -2138,7 +2138,7 @@ async function playLibrarySong(run, selection, options, check) {
   const songId = run.map.mapId ?? run.map.id;
   const eligible = run.purpose === 'play' && songId && !['library', 'my-music'].includes(run.playlist.source) &&
     (run.guest ? !auth.athlete : auth.athlete && run.calorieOwner === dataAccountId());
-  game.setSongLeaderboard?.(eligible ? { id: songId, context: 'workout' } : null);
+  game.setSongLeaderboard?.(eligible ? { id: songId, provider: run.map.provider, context: 'workout' } : null);
   options.onProgress({ phase: "Starting workout" });
   if (run.xr) await game.playInHostedVr(host, selection, playOptions);
   else await game.playInHosted(host, selection, playOptions);

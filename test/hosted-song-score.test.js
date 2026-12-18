@@ -41,9 +41,9 @@ const Native = vm.runInNewContext(`class Native { ${methods} ${end} }; Native`, 
   libraryPackageTarget: () => ({ difficultyId: 'Easy' }), difficultyLevels: { Easy: 2 }, songActivity: () => ({}),
   recordAdaptiveSong: () => ({ counted: true, ratingKey: 'flow-vr', songSeconds: 90, accuracy: 90, avgStars: 3, rating: { before: 1, after: 2 } }),
 });
-function finish({ metadata = packages, signedIn = true, eligible = true, adaptive = true, selectedVariant, kneePlans } = {}) {
+function finish({ metadata = packages, signedIn = true, eligible = true, adaptive = true, selectedVariant, kneePlans, provider } = {}) {
   const posts = [], game = new Native();
-  game.setSongLeaderboard(eligible ? { id: '570', context: 'workout' } : null);
+  game.setSongLeaderboard(eligible ? { id: '570', provider, context: 'workout' } : null);
   Object.assign(game, {
     graph: { gameplay: { getSnapshot: () => ({ ...gameplay, selectedVariant }) }, content: {
       getSnapshot: () => ({ resolvedEvents: [], lineage: { sourceId: '570' } }), getMusicalVariants: () => ({ kneePlans }),
@@ -94,6 +94,9 @@ test('one authenticated completed song, one pending post, unique per play, no mi
   assert.equal(event.kind, 'song_play');
   assert.equal(event.mode, 'flow');
   assert.equal(event.song, 'beatsaver:570');
+  const created = finish({ provider: 'aerobeat' }).posts[0];
+  assert.equal(created.song, 'aerobeat:570');
+  assert.equal(created.leaderboard.id, event.leaderboard.id);
   assert.equal(event.context, 'workout');
   assert.equal(event.completed, true);
   assert.equal(event.partial, false);

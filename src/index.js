@@ -4670,7 +4670,7 @@ export class AeroGame extends HTMLElement {
     if (!api) return;
     try {
       const board = event.completed && this.songAward?.songRankable ? this.songLeaderboard : null;
-      const submission = board ? Object.freeze({ ...event, song: `beatsaver:${board.id}`, context: board.context,
+      const submission = board ? Object.freeze({ ...event, song: `${board.provider}:${board.id}`, context: board.context,
         partial: false, completionId: crypto.randomUUID(), leaderboard: { id: board.id } }) : event;
       this.lastAthletePlayEvent = submission;
       const pending = Promise.resolve(api.postPlay(submission)).catch((error) => console.warn("Athlete activity:", error instanceof Error ? error.message : String(error)));
@@ -4690,9 +4690,9 @@ export class AeroGame extends HTMLElement {
     if (api === null) this.setAthleteDifficulty(null);
   }
 
-  /** Host eligibility for one song only. @param {{id:string, context:string}|null} board */
+  /** Host eligibility for one song only. @param {{id:string, provider?:string, context:string}|null} board */
   setSongLeaderboard(board) {
-    this.nextSongLeaderboard = board?.id ? { id: board.id, context: board.context } : null;
+    this.nextSongLeaderboard = board?.id ? { id: board.id, provider: board.provider ?? 'beatsaver', context: board.context } : null;
   }
 
   /** Host playlist option for the next Play: 'auto' or 1..5 (Easy..ExpertPlus), returns effective value.
