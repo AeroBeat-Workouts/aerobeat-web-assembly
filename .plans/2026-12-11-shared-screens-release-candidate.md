@@ -1,5 +1,20 @@
 # Latest shared-screen release candidate
 
+**Dec 17, 7:02 PM ET — #420 correction submitted.** Signed handle regression failed before the fix (`false !== true`). Game `aad9a7d7` built with SDK `e478e8e`, passed 187/187 and is on `menu-integration`. Wait for the served label, then run six Guest checks and give ca2d a separate slot 3 window. C19 B exited 0 with both sign-outs; Auto remains separate. Private cumulative Game commits now Fever `3bf9de2b`, R4 `f1290cc2`, Pause `ab012e58` (311/314, only the three known HUD failures).
+
+**Dec 17, 6:58 PM ET — fix sign-up before Fever.** Both Latest labels confirmed (`432421fa` / `5ccd7870`, SDK `e478e8e`). Guest desktop and phone passed on both. XR evidence invalid: identical Game eyes and Demo entry timeout. Capture and input corrections await the browser. ca2d reached Home on both, with Game saves 200 / conflict 409 / distinct save 200 and both sign-outs confirmed. Next: 467 correct Game and verify Guest; ca2d retest slot 3 separately. Helper `9f435637` passed 5 synthetic tests.
+
+Fever `d3ebc2b9` supplies the missing test envelope. R4 `7fdfc53c` passed 164/164 locally. Demo `b7621de4` needs combined validation. Pause built, 310/314: three known HUD failures and missing `note` in the calibration fixture, reproduced on sign-up (50/51). Goal remains dependent on held Settings.
+
+### #420 diagnosis
+
+- Problem / observed symptom: signed handle conflict on Latest Game shows neither tracker nor expected top notice.
+- Root cause / evidence: a fresh authenticated document has no prior in-memory sign-in click. `onboardingView` gates account creation on that click. The flat adapter passes a null step and the shared shell suppresses notices without a tracker. An API failure is unlikely (409 observed); timing alone cannot explain the missing tracker.
+- Failed approaches: no prior correction. The local Demo journey did not exercise Game authentication.
+- Verification test: reproduce with signed state and no click in the host test, contrast Guest, calibration and editing; then check a real duplicate handle on a fresh synthetic sign-up.
+- Corrective action / related files: use authenticated non-edit account routes in `app.js`; supply the missing DOM note to `integration-calibration-app.test.js`.
+- Remaining uncertainty: verify actual notice rendering and recovery on Latest. The helper does not prove hosted redirect behavior.
+
 **Dec 17, 6:40 PM ET — sign-up submitted to Latest.** API owner verified deployment `88e74939-4391-4153-bd9d-451ef22cb954`. Game built with 136/136 checks. Demo passed 27/27 and the local Guest journey through date selection, Back, three handle errors, consent and Home. Fresh review f086f722 found no actionable issue; captures did not independently prove exact date retention or disabled activation. Pushed Game `432421fa`, Demo `5ccd7870`, SDK `e478e8e`. Both served manifests still showed the prior pair at 6:40 PM ET. Next: verify both labels and six Guest checks, then separate sign-up test slots for ca2d. C19 released both Pro checks with both sign-outs verified; manual B stopped before Play.
 
 Fever private pair `bb62bd46` + `c8aa5cd` built and passed 55 focused checks. R4 `83b6e226` + `c8d188b` built, but 59/164 checks failed; the host fixture lacks `feverEnvelope`. Fix in the Fever batch first. Goal tab change `de993774` depends on the held Settings route and presenter, both absent on Latest. Do not pull in its parent. Demo Results needs a host model; requested from 8139.
