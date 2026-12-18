@@ -1,6 +1,7 @@
 // @ts-check
 // Source-boundary regression tests, not browser/input/fidelity acceptance.
 import test from 'node:test';
+import { playCountdown } from '../src/play-countdown.js';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import * as playlistScores from '../src/integration/playlist-scores.js';
@@ -233,7 +234,7 @@ function fixture({storage, search = ''} = {}) {
     calibrationUi: { complete: true, busy: false, recalibrating: false, error: '', status: '', generation: 0,
       lastPoll: 0, requestKey: null, native: nativeCalibration, enteredInput: 'webcam',
       returning: true, framingOk: false, inGame: false },
-    menu, pc: {}, round5Host: null, vertical: { route: 'home', difficulty: 'auto', error: '', busy: false, page: 0 },
+    playCountdown, menu, pc: {}, round5Host: null, vertical: { route: 'home', difficulty: 'auto', error: '', busy: false, page: 0 },
     buildIdentityText, settingsIdentity: { product: '0.1.3', commit: 'b9c341d6392355f158a83e942d43a17e02a0d360' },
     flatUi: { phase: null, run: null, map: null, session: null, view: null, busy: false },
     backButton: { hidden: false, click() { calls.push(['menu']); } },
@@ -1317,9 +1318,13 @@ for (const xr of [false, true]) for (const reason of ['initial_start', 'manual_r
   }
   for (const [digit, at, progress] of [[3, 100, 0], [3, 600, 1/6], [2, 1100, 1/3], [2, 1600, .5], [1, 2100, 2/3], [1, 3000, 2.9/3]]) {
     c.probe.syncFlatGameplay(frame(digit, at)); f.menu.tick();
-    assert.equal(c.round5Host.route, 'paused'); assert.equal(c.game.hostedXrHudVisible, false);
-    assert.equal(c.flatUi.view.resumeCountdown.label, String(digit));
-    assert.equal(c.flatUi.view.resumeCountdown.progress, progress);
+    assert.equal(c.round5Host.route, xr ? 'playing' : 'paused');
+    assert.equal(c.game.hostedXrHudVisible, false);
+    if (xr) assert.equal(c.flatUi.view.resumeCountdown, undefined, 'no duplicate pause plate');
+    else {
+      assert.equal(c.flatUi.view.resumeCountdown.label, String(digit));
+      assert.equal(c.flatUi.view.resumeCountdown.progress, progress);
+    }
   }
   c.probe.syncFlatGameplay({ session: { state: 'playing' } });
   assert.equal(c.round5Host.route, 'playing'); assert.equal(c.flatUi.view.resumeCountdown, undefined);
