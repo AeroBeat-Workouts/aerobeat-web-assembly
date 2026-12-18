@@ -1542,7 +1542,9 @@ function showRound5(route, supplied = null, actions = null) {
     void authReady.then(async () => {
       const atHome = () => round5Host?.active && vertical.route === "home" && state.mode === "menu";
       if (!pendingMusic || !atHome()) return;
-      if (!auth.signedIn) return say("Sign in to open this shared playlist.");
+      const signInPrompt = "Sign in to open this shared playlist.";
+      if (!auth.signedIn) return say(signInPrompt);
+      if (note.textContent === signInPrompt) say("");
       const path = pendingMusic;
       pendingMusic = null;
       // Sign-in can apply the same athlete twice while the shared request is in flight.
