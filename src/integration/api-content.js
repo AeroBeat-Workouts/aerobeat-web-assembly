@@ -39,6 +39,7 @@ import { resolveCatalogEntry } from "./catalog.js";
 import { songPreparationWait } from "./next-song.js";
 import { playlistRemoval } from "./dmca-ui.js";
 
+
 /** @typedef {import('./next-song.js').SongProgress} SongProgress */
 /** Check cancellation even at boundaries where no cooperative callback was supplied.
  * @param {SongPorts} ports */
@@ -135,6 +136,8 @@ export function createApiClient({ fetch: fetchImpl = globalThis.fetch.bind(globa
 
 /** @param {string} provider @param {string} mapId */
 const songKey = (provider, mapId) => `${provider}:${provider === "beatsaver" ? mapId.toLowerCase() : mapId}`;
+
+/** @typedef {{partial: boolean, points: number, durationSec: number | null, completionId?: string, leaderboard?: ReturnType<typeof import('./leaderboard-run.js').leaderboardRun>}} PlaylistFinish */
 
 /**
  * An API playlist ({id, title, songs: [{provider, mapId, title, bpm, seconds}]}) as a menu playlist.
@@ -636,15 +639,22 @@ export const isApiPlaylist = (playlist) => playlist?.source === "aerobeat-api";
  * completed, input, score {points, combo}).
  * Activity v3: a finished playlist sends a second playlist_play with completed, partial (a song
  * stopped or skipped) and the run's total points; only that sets a friends' playlist best.
- * @param {{kind: "playlist_play", playlist: CatalogPlaylist, finished?: {partial: boolean, points: number, durationSec: number | null}} | {kind: "song_play", playlist: CatalogPlaylist, map: CatalogMap & {provider?: string, mapId?: string}, end: string, score: number, maxCombo: number, durationSec: number | null, xr: boolean}} event
+ * @param {{kind: "playlist_play", playlist: CatalogPlaylist, finished?: PlaylistFinish} | {kind: "song_play", playlist: CatalogPlaylist, map: CatalogMap & {provider?: string, mapId?: string}, end: string, score: number, maxCombo: number, durationSec: number | null, xr: boolean}} event
  * @returns {Record<string, unknown> | null}
  */
 export function activityBody(event) {
   if (event.kind === "playlist_play") {
     if (!isApiPlaylist(event.playlist)) return null;
     const f = event.finished;
-    return f ? { kind: "playlist_play", playlist: event.playlist.id, completed: true, partial: f.partial, score: { points: f.points }, ...(f.durationSec !== null ? { durationSec: Math.max(0, Math.round(f.durationSec)) } : {}) }
-      : { kind: "playlist_play", playlist: event.playlist.id };
+    const start = { kind: "playlist_play", playlist: event.playlist.id };
+    if (!f) return start;
+    const ranked = f.partial === false && typeof f.completionId === 'string' && /^[A-Za-z0-9_.:-]{1,128}$/.test(f.completionId) &&
+      f.leaderboard?.songs.reduce((sum, song) => sum + song.points, 0) === f.points;
+    return {
+      ...start, completed: true, partial: f.partial, score: { points: f.points },
+      ...(f.durationSec !== null ? { durationSec: Math.max(0, Math.round(f.durationSec)) } : {}),
+      ...(ranked ? { completionId: f.completionId, leaderboard: f.leaderboard } : {})
+    };
   }
   const provider = event.map.provider ?? (event.map.id ? "beatsaver" : "");
   const mapId = event.map.mapId ?? event.map.id;
@@ -723,7 +733,7 @@ export function createApiContent({ game, say, search = globalThis.location?.sear
     },
     /** @param {CatalogPlaylist} playlist */
     playlistStarted: (playlist) => recordActivity(api, { kind: "playlist_play", playlist }),
-    /** @param {CatalogPlaylist} playlist @param {{partial: boolean, points: number, durationSec: number | null}} finished */
+    /** @param {CatalogPlaylist} playlist @param {PlaylistFinish} finished */
     playlistFinished: (playlist, finished) => recordActivity(api, { kind: "playlist_play", playlist, finished }),
     /** @param {{playlist: CatalogPlaylist, map: CatalogMap, end: string, score: number, maxCombo: number, startedAt: number | null, xr: boolean}} e */
     songEnded: (e) => recordActivity(api, { kind: "song_play", playlist: e.playlist, map: e.map, end: e.end, score: e.score, maxCombo: e.maxCombo, durationSec: e.startedAt ? (Date.now() - e.startedAt) / 1000 : null, xr: e.xr })

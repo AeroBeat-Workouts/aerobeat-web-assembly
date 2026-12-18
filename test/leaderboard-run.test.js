@@ -1,0 +1,70 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { leaderboardBoard, leaderboardRun } from '../src/integration/leaderboard-run.js';
+
+const choices = { mode: 'mixed', difficulty: 'auto', charts: 'aerobeat', maps: [{}, {}] };
+function run() {
+  const maps = [{ id: 'display', mapId: 'a1' }, { id: 'f2' }];
+  const queue = [...maps].reverse();
+  return {
+    purpose: 'play', playlist: { source: 'aerobeat-api', maps }, queue,
+    settings: { difficulty: 'auto', charts: 'aerobeat' }, recipe: { musicalVariants: { mode: 'mixed' } },
+    songs: queue.map((map, index) => ({ index, map, score: index * 100, end: 'completed', difficulty: index + 2 }))
+  };
+}
+
+test('Preview and gameplay use explicit board axes, including Mixed, Auto and fixed levels', () => {
+  for (const mode of ['flow', 'boxing', 'mixed']) for (const charts of ['aerobeat', 'beatsaver']) {
+    for (const difficulty of ['auto', 1, 2, 3, 4, 5, '3']) {
+      assert.deepEqual(leaderboardBoard({ ...choices, mode, difficulty, charts }), { mode, difficulty: String(difficulty), provider: charts });
+    }
+  }
+  for (const patch of [{ mode: undefined }, { mode: 'other' }, { charts: undefined }, { charts: 'youtube' },
+    { difficulty: undefined }, { difficulty: 'automatic' }, { difficulty: 0 }, { difficulty: 6 }, { difficulty: [1] }]) {
+    assert.equal(leaderboardBoard({ ...choices, ...patch }), undefined);
+  }
+});
+
+test('edits serialize in playlist order even when shuffled; equal dimensions collapse independently', () => {
+  const r = run(), maps = r.playlist.maps, songEdits = r.settings.songEdits = new Map();
+  songEdits.set(maps[1], { difficulty: 4, charts: 'beatsaver' });
+  songEdits.set(maps[0], { skipped: false });
+  const board = { mode: 'mixed', difficulty: 'auto,4', provider: 'aerobeat,beatsaver' };
+  assert.deepEqual(leaderboardBoard({ ...choices, maps, songEdits }), board);
+  assert.deepEqual(leaderboardRun(r), { ...board, songs: [{ id: 'a1', points: 100, difficulty: 3 }, { id: 'f2', points: 0 }] });
+  songEdits.set(maps[0], { difficulty: 4 });
+  assert.equal(leaderboardRun(r).difficulty, '4');
+  songEdits.set(maps[0], { skipped: true });
+  assert.equal(leaderboardRun(r), undefined);
+  songEdits.clear();
+  assert.deepEqual(leaderboardRun(r), { ...leaderboardBoard(choices), songs: [{ id: 'a1', points: 100, difficulty: 3 }, { id: 'f2', points: 0, difficulty: 2 }] });
+});
+
+test('Auto needs a resolved chart for each Auto song, not for fixed selections', () => {
+  const r = run();
+  for (const difficulty of [undefined, null, 'auto', 0, 6]) {
+    r.songs[0].difficulty = difficulty;
+    assert.equal(leaderboardRun(r), undefined);
+  }
+  r.settings.difficulty = 3;
+  assert.deepEqual(leaderboardRun(r).songs, [{ id: 'a1', points: 100 }, { id: 'f2', points: 0 }]);
+});
+
+test('incomplete, navigated, duplicate and unknown songs never contribute', () => {
+  for (const change of [r => r.songs.pop(), r => r.songs[0].end = 'stopped', r => r.navigated = true,
+    r => r.purpose = 'visual_test', r => r.queue[1].mapId = 'f2', r => delete r.queue[0].id,
+    r => delete r.settings.charts, r => delete r.recipe, r => r.missingScore = true]) {
+    const r = run(); change(r);
+    assert.equal(leaderboardRun(r), undefined);
+  }
+});
+
+test('song points must be known nonnegative integers and total must fit activity limits', () => {
+  const r = run();
+  for (const score of [null, undefined, NaN, Infinity, -1, '10', 0.2, 1e9]) {
+    r.songs[0].score = score;
+    assert.equal(leaderboardRun(r), undefined);
+  }
+  r.songs[0].score = 1e9 - 100;
+  assert.equal(leaderboardRun(r).songs[1].points, 1e9 - 100);
+});

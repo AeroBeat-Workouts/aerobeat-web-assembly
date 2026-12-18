@@ -31,7 +31,7 @@ export function renderThemesV2(kit, initial, actions) {
 
 export const renderPrivacyV2 = (kit, view, actions) => publicUtility(kit, view, actions, 'settings', screens.createDevicePrivacyScreen,
   v => ({ title: 'Privacy', message: v.error || (v.loading ? 'Loading…' : v.saving ? 'Saving…' : null),
-    preferences: (v.rows ?? []).filter(r => ['capture', 'region'].includes(r.id)).map(r => ({
+    preferences: (v.rows ?? []).filter(r => ['capture', 'region', 'leaderboard'].includes(r.id)).map(r => ({
       id: r.id, label: r.label ?? null, sub: r.sub ?? null, value: r.value ?? null,
       on: typeof r.on === 'boolean' ? r.on : null, restricted: Boolean(r.locked), restriction: r.restriction ?? null,
       available: typeof actions.select === 'function', disabled: Boolean(r.disabled),

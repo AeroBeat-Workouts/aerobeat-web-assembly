@@ -6,7 +6,9 @@ import vm from 'node:vm';
 import * as playlistScores from '../src/integration/playlist-scores.js';
 import { priorDailies } from '../src/integration/api-content.js';
 import { readFileSync } from 'node:fs';
-import { createHash } from 'node:crypto';
+import { createHash, webcrypto } from 'node:crypto';
+import { createGlobalScores, leaderboardPreference, publicSharing } from '../src/integration/global-scores.js';
+import { leaderboardBoard, leaderboardRun } from '../src/integration/leaderboard-run.js';
 import { createRound5Host } from '../src/integration/round5-host.js';
 import { createFeverEnvelope } from '../src/integration/fever.js';
 import { isBodyMetricsProfile } from '@aerobeat/web-input';
@@ -184,6 +186,7 @@ function fixture({storage, search = ''} = {}) {
   };
   const context = {
     feverEnvelope: createFeverEnvelope(),
+    createGlobalScores, leaderboardPreference, publicSharing, leaderboardBoard, leaderboardRun, crypto: webcrypto,
     renderPrivacyV2: utilityIntentSpy('privacy-v2'),
     renderSettingsV2: settingsIntentSpy('settings-v2', renderSettingsV2),
     renderMoreV2, renderInfoAboutV2: settingsIntentSpy('info-v2', renderInfoAboutV2),
@@ -211,7 +214,13 @@ function fixture({storage, search = ''} = {}) {
     camera: { session: null, video: { readyState: 0 }, busy: false, status: '', setVisible(on) { calls.push(['camera-visible', on]); } },
     friendsCtl: null, kitHost: null, overlays: { reset() {} },
     window: { open(...args) { calls.push(['popup', ...args]); } }, stopMenuCamera() { calls.push(['camera-stop']); },
-    auth: { athlete: null, async signIn() { calls.push(['sign-in']); }, api: { async request(path, options) { calls.push(['privacy-api', path, options]); } } },
+    auth: { athlete: null, async signIn() { calls.push(['sign-in']); }, api: { async request(path, options) {
+      if (path === '/v1/me/leaderboard' && !options?.method) {
+        calls.push(['leaderboard-read', path]);
+        return { status: 200, body: { eligible: true, enabled: false } };
+      }
+      calls.push(['privacy-api', path, options]);
+    } } },
     themeCatalog: JSON.parse(readFileSync(new URL('../src/integration/theme-catalog.json', import.meta.url), 'utf8')),
     ...Object.fromEntries(thumbnailImports.map(([, name, path]) => [name, new URL(path, new URL('../src/integration/app.js', import.meta.url)).href])),
     currentThemeId: 'frutiger-aqua', registry: { current: () => ({ id: context.currentThemeId }),
@@ -1722,7 +1731,11 @@ test('actual Settings destination opens shared Privacy from actual two-row nativ
   assert.equal(f.part('v2-utility-back'), undefined);
   const call = f.calls.findLast(v => v[0] === 'privacy-v2-render'), view = call[1];
   assert.equal(view.signedIn, true); assert.equal(view.paid, true); assert.equal(view.handle, 'ActualAthlete#1234');
-  assert.deepEqual(Array.from(view.rows, row => row.id), ['capture', 'region']);
+  assert.deepEqual(Array.from(view.rows, row => row.id), ['capture', 'region', 'leaderboard']);
+  assert.equal(view.rows[2].disabled, true, 'loading never assumes consent');
+  assert.equal(f.calls.filter(v => v[0] === 'leaderboard-read').length, 1);
+  const sharing = f.calls.findLast(v => v[0] === 'privacy-v2-update')[1].rows[2];
+  assert.equal(sharing.disabled, false); assert.equal(sharing.on, false);
   assert.equal(view.rows[0].label, 'Share my play data'); assert.equal(view.rows[1].label, 'Show my country');
   assert.equal(view.rows[0].on, true); assert.equal(view.rows[1].on, true);
   assert.deepEqual(Array.from(f.menu.places.get('privacy').items, item => item.action), ['capture', 'region']);
