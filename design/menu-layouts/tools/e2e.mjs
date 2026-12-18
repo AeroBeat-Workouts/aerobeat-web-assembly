@@ -4848,9 +4848,11 @@ async function checkPreviewHistoryDemo() {
   }
 }
 async function checkHistoryProgress(entry) {
-    // Revision 3 presents Personal Best in Scoreboard; actual last/best history remains host truth.
+    // Preview opens on song one. Workout history belongs to the preceding Playlist board.
     if (await part('preview-tab-results')) await change('preview-tab-results');
     await change('preview-results-personal');
+    await change('preview-results-left');
+    ok(await page.evaluate(() => window.__ml.previewV2Model()?.progress.boardTitle === 'Playlist'), 'History selects the Playlist board');
     const visible = await page.evaluate(() => {
       const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'preview-results-board');
       return Boolean(i && !i.hidden && i.root.enabled && i.show >= .99);
