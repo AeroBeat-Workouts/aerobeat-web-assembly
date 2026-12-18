@@ -1288,11 +1288,12 @@ function selectPlaylist(playlist, initialSongId = null) {
   vertical.playlist = playlist; vertical.previewOrder = undefined; vertical.songEdits = undefined; vertical.page = 0; vertical.error = "";
   vertical.progress = auth.athlete ? undefined : guestProgress(pickerStorage(), playlist.id);
   vertical.progressMine = null;
-  vertical.boardSongId = boardChoices(playlist).find(item => item.id)?.id;
+  const boards = boardChoices(playlist);
+  vertical.boardSongId = boards.find(item => item.id)?.id;
   songBoards.reset();
   publicBoard.reset();
   showRound5("preview", typeof initialSongId === "string" ? { initialSongId } : null);
-  if (playlist.id && !playlist.generated && playlist.source !== "library") void loadPlaylistProgress(playlist);
+  if (boards.some(item => !item.id)) void loadPlaylistProgress(playlist);
 }
 const requestScores = (path, options) => auth.api.request(path, options);
 function refreshScores() {

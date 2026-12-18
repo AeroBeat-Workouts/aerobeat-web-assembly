@@ -70,7 +70,7 @@ export function previewScreenModel(view) {
   const playlistBest = score('Personal Best', view.progress?.mine);
   const playlistLatest = score('Last', view.progress?.last);
   const progress = {
-    ...(view.boardTitle && { boardTitle: view.boardTitle, boardCanCycle: Boolean(view.boardCanCycle) }),
+    ...(view.boardTitle && { boardTitle: view.boardTitle, boardCanCycle: Boolean(view.boardCanCycle), playlistBoard: !view.songProgress }),
     kind: 'scores', best, last: latest,
     completions: finite(completions) ? `${completions} ${completions === 1 ? 'completion' : 'completions'}` : null,
     friends: board.sort((a, b) => b.points - a.points)
