@@ -72,6 +72,7 @@ import { buildIdentityText } from "./build-identity.js";
 import { previewScreenModel } from "./preview-screen-model.js";
 import { createGlobalScores, leaderboardPreference, publicSharing } from './global-scores.js';
 import { leaderboardBoard, leaderboardRun } from './leaderboard-run.js';
+import { boardChoices, createSongBoards } from './song-boards.js';
 import { completedWorkout, workoutBoard } from "./workout-result.js";
 import { workoutGrade } from "@aerobeat/web-ui/screens";
 const sessionBoards = new Map();
@@ -1202,9 +1203,16 @@ function primaryView() {
     const theme = themeCatalog.themes.find(entry => entry.id === vertical.playlist?.themeId);
     const selection = leaderboardBoard({ mode: choices.mode, difficulty: vertical.difficulty, charts: vertical.charts,
       maps: vertical.playlist.maps, songEdits: vertical.songEdits });
-    const globalScores = publicBoard.select(vertical.playlist, selection,
+    const boards = boardChoices(vertical.playlist);
+    const board = boards.find(item => item.id === vertical.boardSongId) ?? boards[0];
+    const song = songBoards.select(board?.id, auth.athlete, friendsCtl?.state.me?.enabled,
+      songPosts.get(board?.id));
+    const globalScores = song ? { rows: song.global, loading: song.loading } : publicBoard.select(vertical.playlist, selection,
       vertical.playlistPost?.id === vertical.playlist.id ? vertical.playlistPost.pending : undefined);
-    return { ...view, model: previewScreenModel({ ...view, globalScores, charts: vertical.charts, sessionBoard: sessionBoards.get(boardKey(vertical.playlist)),
+    const songProgress = song && (auth.athlete ? { mine: song.personal?.[0], last: song.personal?.[1],
+      friends: song.friends, loading: song.loading } : guestProgress(pickerStorage(), `song:${board.id}`) ?? {});
+    return { ...view, model: previewScreenModel({ ...view, globalScores, songProgress, boardTitle: board?.title,
+      boardCanCycle: boards.length > 1, charts: vertical.charts, sessionBoard: !song && sessionBoards.get(boardKey(vertical.playlist)),
       playlist: vertical.playlist, songEdits: vertical.songEdits, previewOrder: vertical.previewOrder,
       imageFor, providerLogo: imageFor(BRAND_PROVIDER_LOGO_URL), theme, themeAllowed: isThemePickerTier(state.athleteTier),
       themeImage: imageFor(round5ThemePreviews[theme?.id] ?? theme?.previewUrl),
@@ -1280,15 +1288,20 @@ function selectPlaylist(playlist, initialSongId = null) {
   vertical.playlist = playlist; vertical.previewOrder = undefined; vertical.songEdits = undefined; vertical.page = 0; vertical.error = "";
   vertical.progress = auth.athlete ? undefined : guestProgress(pickerStorage(), playlist.id);
   vertical.progressMine = null;
+  vertical.boardSongId = boardChoices(playlist).find(item => item.id)?.id;
+  songBoards.reset();
   publicBoard.reset();
   showRound5("preview", typeof initialSongId === "string" ? { initialSongId } : null);
   if (playlist.id && !playlist.generated && playlist.source !== "library") void loadPlaylistProgress(playlist);
 }
 const requestScores = (path, options) => auth.api.request(path, options);
-const publicBoard = createGlobalScores(requestScores, () => {
+function refreshScores() {
   // Score reads must not start song preparation through refreshRound5.
   if (vertical.route === 'preview' && round5Host?.active) round5Host.update(primaryView());
-});
+}
+const publicBoard = createGlobalScores(requestScores, refreshScores);
+const songPosts = new Map();
+const songBoards = createSongBoards(requestScores, refreshScores);
 async function loadPlaylistProgress(playlist) {
   const athlete = auth.athlete;
   // Same real Friends endpoint and privacy gate used by the existing overlay.
@@ -1511,7 +1524,7 @@ async function syncPublicSharing(enabled) {
   const pref = await publicSharing(requestScores, enabled);
   if (athlete !== auth.athlete) return;
   vertical.publicSharing = pref;
-  if (enabled !== undefined) publicBoard.reset();
+  if (enabled !== undefined) { publicBoard.reset(); songBoards.reset(); }
   if (vertical.route === 'privacy') refreshRound5();
 }
 function privacyMenuView() {
@@ -1666,6 +1679,14 @@ function showRound5(route, supplied = null, actions = null) {
         setLane: selectPreviewLane, setKnees: selectPreviewKnees, setModifier: selectPreviewModifier,
         setDifficulty: (value) => { vertical.difficulty = value; refreshRound5(); },
         previewActions: {
+          onBoardStep(delta) {
+            if (!current() || ![-1, 1].includes(delta)) return;
+            const boards = boardChoices(playlist);
+            if (boards.length < 2) return;
+            const index = boards.findIndex(item => item.id === vertical.boardSongId);
+            vertical.boardSongId = boards[(index + delta + boards.length) % boards.length].id;
+            refreshScores();
+          },
           ...previewShareActions({ playlist: vertical.playlist, menu,
             current: () => round5Host?.active && vertical.route === "preview" && !vertical.busy &&
               vertical.playlist?.id === view.model.playlist.id,
@@ -2114,6 +2135,10 @@ async function playLibrarySong(run, selection, options, check) {
   // snapshot gate or early package activation is used to approve this selector.
   const host = { app: menu.app, camera: menu.context.camera, parent: menu.rig, theme: menu.theme };
   const playOptions = { ...options, purpose: run.purpose, awaitReady: true, beforeStart: () => prepareNextSong(run, options) };
+  const songId = run.map.mapId ?? run.map.id;
+  const eligible = run.purpose === 'play' && songId && !['library', 'my-music'].includes(run.playlist.source) &&
+    (run.guest ? !auth.athlete : auth.athlete && run.calorieOwner === dataAccountId());
+  game.setSongLeaderboard?.(eligible ? { id: songId, context: 'workout' } : null);
   options.onProgress({ phase: "Starting workout" });
   if (run.xr) await game.playInHostedVr(host, selection, playOptions);
   else await game.playInHosted(host, selection, playOptions);
@@ -2176,6 +2201,17 @@ function songEnded(run, end, s) {
     if (run.calorieOwner && run.calorieOwner === dataAccountId()) addCalories(pickerStorage(), run.calorieOwner, s.caloriesEstimate);
   }
   run.songs.push(result);
+  if (run.purpose === 'play' && end === 'completed' && s.songRankable) {
+    const id = run.map.mapId ?? run.map.id;
+    if (run.guest && !auth.athlete) saveGuestScore(pickerStorage(), `song:${id}`, result.score);
+    if (s.songPost?.id === id) {
+      const pending = s.songPost.pending;
+      songPosts.set(id, pending);
+      const clear = () => { if (songPosts.get(id) === pending) songPosts.delete(id); };
+      Promise.resolve(pending).then(clear, clear);
+    }
+    songBoards.reset();
+  }
   // song_play is posted by the game (setAthleteApi); the host only posts it for an older game.
   if (run.purpose === "play" && typeof game.setAthleteApi !== "function") apiContent.songEnded({ playlist: run.playlist, map: run.map, end, score: result.score, maxCombo: result.maxCombo, startedAt: run.startedAt ?? null, xr: run.xr });
   state.lastResult = { purpose: run.purpose, map: run.map, playlist: run.playlist, ...result, songs: run.songs, total: run.queue.length };

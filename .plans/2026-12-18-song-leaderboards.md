@@ -18,6 +18,10 @@ Owner tracker keys: chart-counts, conversion, create, catalog, song-score, song-
 
 Step 1 complete. Steps 2–4 underway. e5a4 owns pipeline, storage, CPU backfill and release. Service topic review/xyquq-song from fbd2c0e owns count export, API and local adapter. Sent c5fe exact count and reuse contract. Verified running coders: SDK selector 01718e8e-436c-41d1-adde-67605cf44f43, Demo adapter 806d37be-c909-4850-918a-141541389a12, score arithmetic 49a5631c-49f8-4cf6-9bc7-b7bf7db0d1c1, chart counts b65707a8-ad38-4cf0-88b1-603cfda8d60e, API 4a1329f4-4237-4279-b9cb-697d150a95db. Lead owns Game integration. `node --test test/song-boards.test.js` passed 2/2 source checks for shared IDs, Guest scope and stale selection. Next wire Preview and completion paths; check Auto served span changes.
 
+### Dec 18, 11:21 AM ET
+
+Steps 2–5 in progress. SDK and API workers stopped during context recovery. Lead inspected and preserved their changes, ran Preview source checks and 8/8 API tests, pushed UI 30b326b and service 9ccb92e. SDK validator later fails an unrelated HUD assertion reproduced on untouched 4a9e8d42. Timing worker f103d149-a082-4e2c-b200-172aede158f1 replaced interrupted helper work after confirming no pending edits. Service 231d9fd5 adds sorted timelines, including knee contact times, to count export 22b68bd. Sent e5a4 range. Demo pushed 8dd79938. Game 701a938 posts from index.js, not the menu; 12/12 arithmetic and hosted tests passed. Singleton knees and base Boxing selection still under work. Game Preview uses stable IDs and preserves playlist completion when changing boards. 140 focused tests passed. First Vite build with a temporary local UI pin succeeded; restored pin. Guest browser reached an empty Home on localhost:18483, not a scoreboard. README requires localhost:5173 for API CORS. Next check: run Guest on the registered origin and verify both arrows with actual requests. No installed claims.
+
 ## UI Fidelity
 
 ```yaml

@@ -50,7 +50,7 @@ test('standalone Search skips Global but a one-song playlist with BeatSaver char
   const board = scores.select(search, expert);
   await flush();
   assert.deepEqual(calls, []);
-  assert.equal(board.playlistOnly, true);
+  assert.equal(board, null);
   scores.select({ ...playlist, maps: search.maps }, expert);
   await flush();
   assert.deepEqual(calls, ['/v1/leaderboards/a%2Fb?mode=flow&difficulty=4&provider=beatsaver']);

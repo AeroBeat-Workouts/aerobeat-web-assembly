@@ -54,34 +54,42 @@ export function previewScreenModel(view) {
     };
   });
   const skippedCount = songs.filter(song => song.skipped).length;
-  const { mine, last, friends = [], completions, loading } = view.progress ?? {};
+  const { mine, last, friends = [], completions, loading } = view.songProgress ?? view.progress ?? {};
   const points = value => value.toLocaleString('en-US');
+  const date = result => {
+    const value = copy(result.achievedAt ?? result.when);
+    return view.boardTitle && Number.isFinite(Date.parse(value))
+      ? new Date(value).toLocaleDateString('en-US', { dateStyle: 'medium' }) : value;
+  };
   const score = (label, result) => finite(result?.points)
-    ? { label, value: points(result.points), detail: copy(result.when) } : null;
+    ? { label, value: points(result.points), detail: date(result) } : null;
   const best = score('Personal Best', mine);
   const latest = score('Last', last);
   const board = view.signedIn ? friends.filter(friend => finite(friend.points) && copy(friend.handle).trim()) : [];
-  if (view.signedIn && best && board.length) board.push({ handle: 'You', points: mine.points, self: true });
+  if (!view.songProgress && view.signedIn && best && board.length) board.push({ handle: 'You', points: mine.points, self: true });
+  const playlistBest = score('Personal Best', view.progress?.mine);
+  const playlistLatest = score('Last', view.progress?.last);
   const progress = {
+    ...(view.boardTitle && { boardTitle: view.boardTitle, boardCanCycle: Boolean(view.boardCanCycle) }),
     kind: 'scores', best, last: latest,
     completions: finite(completions) ? `${completions} ${completions === 1 ? 'completion' : 'completions'}` : null,
     friends: board.sort((a, b) => b.points - a.points)
-      .map(row => [row.handle, points(row.points), row.self === true]),
+      .map(row => view.songProgress ? [row.handle, points(row.points), row.handle === 'You', row.rank, date(row)]
+        : [row.handle, points(row.points), row.self === true]),
     global: (view.globalScores?.rows ?? []).filter(row => finite(row?.points) && copy(row.handle).trim() && Number.isInteger(row.rank) && row.rank > 0)
-      .slice(0, 10).map(row => [row.handle, points(row.points), false, row.rank]),
+      .slice(0, 10).map(row => [row.handle, points(row.points), false, row.rank, ...(row.achievedAt ? [date(row)] : [])]),
     audienceCopy: {
       friends: { label: 'Friends', detail: !view.signedIn ? 'Sign in to see friend scores.'
         : loading ? 'Loading friend scores…' : 'No friend scores yet.' },
-      global: { label: 'Global', detail: view.globalScores?.playlistOnly ? 'Global boards are for playlists.'
-        : view.globalScores?.loading ? 'Loading global scores…'
+      global: { label: 'Global', detail: view.globalScores?.loading ? 'Loading global scores…'
         : view.globalScores?.rows ? 'No global scores yet.' : 'Global scores are unavailable.' },
     },
   };
   return {
     playlist: {
       providerIcons,
-      completed: Boolean(latest || best || (finite(completions) && completions > 0)),
-      completedOn: latest?.detail || best?.detail || null,
+      completed: Boolean(playlistLatest || playlistBest || (finite(view.progress?.completions) && view.progress.completions > 0)),
+      completedOn: playlistLatest?.detail || playlistBest?.detail || null,
       id: playlist.id, name: copy(playlist.name), summary: `${maps.length} ${maps.length === 1 ? 'song' : 'songs'}`,
       length: maps.length && maps.every(map => finite(map.seconds))
         ? `${Math.round(maps.reduce((sum, map) => sum + map.seconds, 0) / 60)} min` : null,

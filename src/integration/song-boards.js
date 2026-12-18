@@ -1,5 +1,6 @@
 // The board cursor is independent of the selected workout and audio preview.
 export function boardChoices(playlist) {
+  if (['library', 'my-music'].includes(playlist?.source)) return [];
   const songs = (playlist?.maps ?? []).filter(map => !map.removed && (map.mapId ?? map.id))
     .map(map => ({ id: map.mapId ?? map.id, title: map.songName || map.mapId || map.id }));
   if (playlist?.id && !playlist.generated && !['beatsaver-search', 'library', 'my-music'].includes(playlist.source)) {
