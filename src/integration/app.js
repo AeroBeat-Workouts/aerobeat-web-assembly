@@ -1261,7 +1261,9 @@ function selectPlaylist(playlist, initialSongId = null) {
     });
   }
   vertical.previewReturn = ["search", "library", "archive", "for-you"].includes(vertical.route) ? vertical.route : "home";
-  vertical.playlist = playlist; vertical.charts = 'aerobeat'; vertical.previewOrder = undefined; vertical.songEdits = undefined; vertical.page = 0; vertical.error = "";
+  // Provider and difficulty are paired session choices, not navigation defaults.
+  vertical.charts ??= 'aerobeat';
+  vertical.playlist = playlist; vertical.previewOrder = undefined; vertical.songEdits = undefined; vertical.page = 0; vertical.error = "";
   vertical.progress = auth.athlete ? undefined : guestProgress(pickerStorage(), playlist.id);
   vertical.progressMine = null;
   publicBoard.reset();
