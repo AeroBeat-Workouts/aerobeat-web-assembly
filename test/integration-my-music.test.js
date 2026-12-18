@@ -91,6 +91,15 @@ test("same-package uploads keep labels tied to their server song IDs", () => {
   assert.deepEqual(songsPlaylist(v).maps.map((m) => [m.songName, m.artist]), [["Owner copy", "A"], ["Public copy", "B"]]);
 });
 
+test("linked Preview uses authorized upload labels rather than a listener's same-file copy", () => {
+  const ref = { provider: "upload", mapId: SHA_A, songId: "upload-owner", visibility: "unlisted", title: "Owner track", artist: "Owner artist" };
+  const view = readView({ playlists: [{ id: "linked", owner: "other", songs: [ref] }] });
+  for (const library of [[], readView(body).songs]) {
+    const [map] = toMusicPlaylist(view.playlists[0], library).maps;
+    assert.deepEqual([map.songName, map.artist, map.songId, map.visibility], [ref.title, ref.artist, ref.songId, ref.visibility]);
+  }
+});
+
 test("shared upload refs retain per-song metadata without borrowing a listener's matching package", () => {
   const ref = { provider: "upload", mapId: SHA_A };
   const v = readView({
