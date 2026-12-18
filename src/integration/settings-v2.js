@@ -66,6 +66,23 @@ export function utilityScreen(kit, initial, actions, selected, createBody, showB
   };
 }
 
+// The collection is not the published theme picker. Game has no reward write service.
+export function renderThemeCollectionV2(kit, view, actions) {
+  const nav = { current: 'settings-rewards', params: {}, go(_route, params) {
+    nav.params = params;
+    screen.update();
+  } };
+  const screen = utilityScreen(kit, view, actions, 'settings', () => {
+    const build = model => screens.buildThemeCollection({ kit, menu: kit.menu, nav }, model);
+    let parts = build(view);
+    const remove = () => { for (const part of parts) kit.remove(part); };
+    return { get parts() { return parts; }, remove,
+      reveal(options) { kit.reveal(parts, options); },
+      update(next) { remove(); parts = build(next); kit.reveal(parts, { delay: 0 }); } };
+  }, false);
+  return screen;
+}
+
 // Map supplied models once on each complete snapshot, retaining SDK update/lifecycle.
 export function publicUtility(kit, view, actions, selected, factory, model, intents, aliases = () => {}) {
   if (typeof factory !== 'function') throw new Error('Required public utility screen is not available in the pinned UI supplier.');
@@ -89,6 +106,9 @@ export const renderSettingsV2 = (kit, view, actions) => publicUtility(kit, view,
   request => ({
     audio: actions.audio && ((part, input) => request(actions.audio, part, input)),
     avatar: actions.avatar && ((part, input) => request(actions.avatar, part, input)),
+    achievements: actions.achievements && ((part, input) => request(actions.achievements, part, input)),
+    multiplayer: actions.multiplayer && ((part, input) => request(actions.multiplayer, part, input)),
+    themes: actions.themes && ((part, input) => request(actions.themes, part, input)),
     icon: actions.icon && ((part, input) => request(actions.icon, part, input)),
     weekly: actions.weekly && ((part, input) => request(actions.weekly, part, input)),
     theme: actions.theme && ((part, input) => request(actions.theme, part, input)),
