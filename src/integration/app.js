@@ -237,13 +237,12 @@ const build = typeof __AEROBEAT_INTEGRATION_SOURCES__ === "undefined" ? null : _
 /** @type {import("./build-identity.js").BuildIdentity} */
 const settingsIdentity = { product: typeof __AEROBEAT_PACKAGE_VERSION__ === "undefined" ? null : __AEROBEAT_PACKAGE_VERSION__, commit: build?.["@aerobeat/web-assembly"] };
 const covers = new Map();
-let coverCache;
 function largeMenuArtwork(variants) {
-  coverCache?.select(variants);
-  return coverCache?.hero(variants);
+  state.coverCache?.select(variants);
+  return state.coverCache?.hero(variants);
 }
 function menuArtwork(url, variants) {
-  return coverCache ? coverCache.small(url, variants) : imageFor(url);
+  return state.coverCache ? state.coverCache.small(url, variants) : imageFor(url);
 }
 // Only flat gameplay uses these parts. The game's existing XR B/A pause owner is unchanged.
 const feverEnvelope = createFeverEnvelope();
@@ -287,7 +286,7 @@ const switcher = createThemeSwitcher({
     overlays?.destroy(); overlays = null;
     kitHost?.setMenu(m);
     menu = m;
-    coverCache = menuCovers(m, imageFor, refreshRound5);
+    state.coverCache = menuCovers(m, imageFor, refreshRound5);
     // A flat theme switch replaces the app. Free parked gameplay textures while
     // their graphics device is still alive, not when the next workout attaches.
     m.app.on('destroy', () => {
@@ -792,6 +791,7 @@ function leaveRound5() {
   vertical.songAudioPreview?.stop();
   clearPreviewPreparation();
   round5Host?.suspend(); game.setHostedXrHudVisible(true); overlays?.reset();
+  state.coverCache?.beginRoute()();
 }
 function legacyPlace(id) {
   if (["library", "archive", "for-you"].includes(id)) return showRound5(id);
@@ -818,7 +818,7 @@ function playlistView(p) {
   const theme = themeCatalog.themes.find((t) => t.id === (p.themeId ?? registry.current().id));
   const variants = p.coverVariants ?? p.maps[0]?.coverVariants;
   return { id: p.id, name: p.name, owner: p.owner, coverImage: menuArtwork(p.cover ?? p.maps[0]?.cover, variants),
-    heroArtwork: vertical.route === 'home' ? coverCache?.hero(variants) : null,
+    heroArtwork: vertical.route === 'home' ? state.coverCache?.hero(variants) : null,
     songs: p.maps.map((m) => ({ id: m.id, title: m.songName, artist: m.artist,
       coverImage: vertical.route === 'home' ? null : menuArtwork(m.cover, m.coverVariants),
       length: Number.isFinite(m.seconds) ? `${Math.floor(m.seconds / 60)}:${String(Math.floor(m.seconds % 60)).padStart(2, "0")}` : null })),
@@ -1455,6 +1455,12 @@ function friendsMenuView() {
 }
 function refreshRound5() {
   if (!round5Host?.active) return;
+  // The workout tick owns its views. A late image must not rebuild Preview
+  // (vertical.route still names the menu page we started from).
+  if (state.mode === 'game') {
+    if (state.run?.preparation) state.run.preparation.dirty = true;
+    return;
+  }
   preparePreviewSong();
   if (vertical.route === "search" && vertical.searchXr !== Boolean(menu.xr.active)) { showRound5("search"); return; }
   if (vertical.route === "results") round5Host.update(resultsView());
@@ -1566,6 +1572,7 @@ function showRound5(route, supplied = null, actions = null) {
   if (kitHost?.open) kitHost.close();
   if (menu.hidden) menu.setHidden(false);
   vertical.route = route;
+  const commitCovers = state.coverCache?.beginRoute();
   const view = route === "results" ? supplied ?? resultsView() : primaryView();
   if (route === "preview" && supplied?.initialSongId) view.model.initialSongId = supplied.initialSongId;
   round5Host.show(route, (kit) => {
@@ -1586,7 +1593,7 @@ function showRound5(route, supplied = null, actions = null) {
       screen = renderHomeV2(kit, view, {
         homeActions: { heroChanged(id) {
           const p = [content.playlistOfTheDay, ...priorDailies(content)].find(item => item?.id === id);
-          coverCache?.select(p?.coverVariants ?? p?.maps[0]?.coverVariants);
+          state.coverCache?.select(p?.coverVariants ?? p?.maps[0]?.coverVariants);
         } },
         selectPlaylist, home: () => showRound5("home"), library: () => legacyPlace("library"), search: () => showRound5("search"),
         ...destinations, friends: () => showRound5("friends"), account: () => { void showAccountPlace(); }, settings: () => showRound5("settings"),
@@ -1834,6 +1841,7 @@ function showRound5(route, supplied = null, actions = null) {
       update(next) { update(next); for (const p of extras) p.redraw(); chrome.find((p) => p.key === "account-chip")?.redraw(); },
       reveal(o) { reveal(o); kit.reveal(chrome, o); }, remove() { remove(); for (const p of chrome) kit.remove(p); } };
   });
+  commitCovers?.();
   preparePreviewSong();
   } catch (error) {
     vertical.route = previousRoute;
@@ -2061,8 +2069,11 @@ async function playSong(run) {
   state.mode = "game";
   stopMenuCamera();
   if (!run.xr) showHosted(true);
+  // Between, Playing and Pause share all queue covers for the workout.
+  const commitCovers = state.coverCache?.beginRoute();
   // Keep the same world's real Between parts visible through ALL awaits.
   refreshSongPreparation();
+  commitCovers?.();
   const via = run.playlist === content.playlistOfTheDay && content.sources?.playlistOfTheDay === "api-daily" ? "daily" : "playlist";
   try {
     await preparation.operation.run(async (options) => {

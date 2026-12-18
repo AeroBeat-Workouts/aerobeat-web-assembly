@@ -6,10 +6,30 @@ export function menuCovers(menu, imageFor, refresh) {
     (device.extCompressedTextureASTC || device.extCompressedTextureS3TC || device.extCompressedTextureETC);
   const entries = new Map(), queue = [];
   let active = 0, initialized = false, disposed = false, frame = 0;
-  let heroUrl, settle;
+  let heroUrl, settle, route = 0, heroRoute;
   function release(entry) {
     clearTimeout(entry.timer);
+    clearTimeout(entry.fade);
     entry.handle?.coverTexture.destroy();
+  }
+  function retain(entry) {
+    if (entry.fade) clearTimeout(entry.fade);
+    entry.fade = null;
+    entry.unused = false;
+    entry.route = route;
+    return entry;
+  }
+  function retire(entry) {
+    if (!entry || entry.fade || entry.unused) return;
+    entry.fade = setTimeout(() => {
+      entry.unused = true;
+      // PlayCanvas coalesces callbacks onto the same texture. Keep the URL
+      // reserved until its real callback, even if our fallback timed out.
+      if (!entry.loading) {
+        entries.delete(entry.url);
+        release(entry);
+      }
+    }, 750);
   }
   menu.onDestroy(() => {
     disposed = true;
@@ -28,8 +48,13 @@ export function menuCovers(menu, imageFor, refresh) {
   function load(entry) {
     const { url, size } = entry;
     active++;
-    function finish(error, texture) {
-      if (!disposed) app.loader.clearCache(url, 'texture');
+    entry.loading = true;
+    function finish(error, texture, timedOut = false) {
+      if (!timedOut) {
+        entry.loading = false;
+        if (!disposed) app.loader.clearCache(url, 'texture');
+        if (entry.unused) entries.delete(url);
+      }
       if (entry.done || disposed) { texture?.destroy(); return; }
       entry.done = true;
       clearTimeout(entry.timer);
@@ -45,7 +70,7 @@ export function menuCovers(menu, imageFor, refresh) {
       pump();
     }
     // A missing worker module or malformed header can leave the callback pending.
-    entry.timer = setTimeout(() => finish(true), 6000);
+    entry.timer = setTimeout(() => finish(true, null, true), 6000);
     try {
       if (!initialized) {
         // Basis is a PlayCanvas singleton. Use the same shipped decoder and
@@ -56,12 +81,12 @@ export function menuCovers(menu, imageFor, refresh) {
           rgbPriority: ['etc2', 'dxt', 'etc1'], rgbaPriority: ['astc', 'dxt', 'etc2'] });
         initialized = true;
       }
-      app.loader.load(url, 'texture', finish);
+      app.loader.load(url, 'texture', (error, texture) => finish(error, texture));
     } catch { finish(true); }
   }
   function request(url, size) {
-    if (entries.has(url)) return entries.get(url);
-    const entry = { url, size, handle: null, failed: false, done: false };
+    if (entries.has(url)) return retain(entries.get(url));
+    const entry = { url, size, route, handle: null, failed: false, done: false };
     entries.set(url, entry);
     if (size === 512) queue.unshift(entry);
     else queue.push(entry);
@@ -69,6 +94,17 @@ export function menuCovers(menu, imageFor, refresh) {
     return entry;
   }
   return {
+    // Build the next view first: a failed host.show keeps the previous page.
+    beginRoute() {
+      const next = ++route;
+      return () => {
+        if (route !== next) return;
+        if (heroRoute !== route) this.select(null);
+        for (const entry of entries.values()) {
+          if (entry.size === 256 && entry.route !== route) retire(entry);
+        }
+      };
+    },
     small(original, variants) {
       if (supported && variants?.ktx256) {
         const entry = request(variants.ktx256, 256);
@@ -78,20 +114,19 @@ export function menuCovers(menu, imageFor, refresh) {
     },
     select(variants) {
       const url = supported && variants?.ktx512;
+      heroRoute = route;
       if (url === heroUrl) return;
       clearTimeout(settle);
-      const previous = heroUrl;
+      retire(entries.get(heroUrl));
       heroUrl = url;
-      // Keep borrowed artwork alive through the outgoing card's fade. Let an
-      // outstanding request finish before releasing its slot and loader cache.
-      if (previous) setTimeout(() => {
-        const old = entries.get(previous);
-        if (previous !== heroUrl && old) { entries.delete(previous); if (old.done) release(old); }
-      }, 750);
+      if (entries.has(url)) retain(entries.get(url));
       if (url) settle = setTimeout(() => { if (request(url, 512).handle) refresh(); }, 100);
     },
     hero(variants) {
-      if (heroUrl && heroUrl === variants?.ktx512) return entries.get(heroUrl)?.handle;
+      if (heroUrl && heroUrl === variants?.ktx512) {
+        heroRoute = route;
+        return entries.get(heroUrl)?.handle;
+      }
     }
   };
 }
