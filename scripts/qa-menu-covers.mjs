@@ -1,5 +1,6 @@
 // node scripts/qa-menu-covers.mjs BEFORE_ENTRY REVIEW_ENTRY NEW_OUTPUT_DIR [desktop|iwer|both] [repeats]
 // Clean built integration.html URLs. Only the separate fault context intercepts KTX2.
+// CHECK_CAROUSEL_ONLY=1 runs the rapid Home selection check without timing the other routes.
 import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -342,6 +343,25 @@ async function journey(context, url, dir, xr, size, fault = false) {
       evidence.screens.push(screen);
     }
     await record('home', await onboard(page, xr));
+    if (process.env.CHECK_CAROUSEL_ONLY === '1') {
+      evidence.inputs = [await select(page, 'v2-carousel-next'), await select(page, 'v2-carousel-next')];
+      const selected = await page.waitForFunction(daily => {
+        const hero = [...window.__integration.round5.kit.items].find(i => i.alive && !i.removing && i.key === 'v2-hero');
+        const card = hero?.readPlaylist(), texture = card?.heroArtwork?.coverTexture;
+        const part = window.__coverQA.current?.parts.find(p => p.key === 'v2-hero');
+        if (card?.id !== daily && texture && texture === (hero.plateMat?.getParameter('uCover')?.data ?? hero.coverTexture) &&
+            part?.compressed && part.width === 512 && part.name === card.name && performance.now() - window.__coverQA.current.ms > 600) return card.id;
+        return false;
+      }, evidence.home.daily);
+      evidence.carouselId = await selected.jsonValue();
+      evidence.carousel = await page.evaluate(() => window.__coverQA.snapshot());
+      await page.screenshot({ path: join(dir, 'carousel.png') });
+      await select(page, 'v2-hero');
+      await page.waitForFunction(id => window.__integration.round5.route === 'preview' && window.__integration.round5.playlistId === id, evidence.carouselId);
+      assert.equal(evidence.pageErrors, 0);
+      evidence.completed = true;
+      return evidence;
+    }
     if (fault === 'delay') {
       const dailyLarge = await page.evaluate(() => {
         const daily = window.__integration.content.playlistOfTheDay;
@@ -491,6 +511,12 @@ await mkdir(root);
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] });
 try {
   for (const lane of mode === 'both' ? ['desktop', 'iwer'] : [mode]) {
+    if (process.env.CHECK_CAROUSEL_ONLY === '1') {
+      const context = await browser.newContext({ viewport, serviceWorkers: 'block', recordVideo: { dir: root, size: viewport } });
+      try { await journey(context, entries[1], join(root, `${lane}-carousel`), lane === 'iwer', 512); }
+      finally { await context.close(); }
+      continue;
+    }
     for (let run = 1; run <= Number(repeats); run++) {
       let catalog;
       for (const size of [0, 512]) {
