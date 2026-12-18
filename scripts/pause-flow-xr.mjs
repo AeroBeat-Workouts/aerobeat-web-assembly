@@ -18,10 +18,14 @@ mkdirSync(out, { recursive: true });
 const ws = process.env.AEROBEAT_E2E_BROWSER_WS;
 const browser = ws ? await chromium.connect(ws) : await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH,
-  args: ['--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'],
+  args: ['--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required',
+    ...(process.env.AEROBEAT_VULKAN === '1' ? ['--use-angle=vulkan'] : [])],
 });
 // Measure twice, then inject missing native geometry at Preview. VR_RECORD_VIDEO=1 records either journey.
-const candidate = process.env.VR_CALIBRATION_JOURNEY === '1';
+// For the panel check, use the map image URL reported by e2e-desktop-song-panel.mjs.
+const missingCover = process.env.VR_BLOCK_COVER_URL;
+const panelCheck = !!missingCover || process.env.VR_PANEL_COVER === '1';
+const candidate = panelCheck || process.env.VR_CALIBRATION_JOURNEY === '1';
 const viewport = { width: 1280, height: 720 };
 const context = await browser.newContext({ viewport, deviceScaleFactor: 1,
   recordVideo: process.env.VR_RECORD_VIDEO === '1' ? { dir: out, size: viewport } : undefined });
@@ -200,6 +204,28 @@ async function candidateJourney() {
   await select('v2-hero');
   const preview = await screen('preview', 'preview', 'preview-workout-cta');
   assert(preview.daily && preview.playlist === preview.daily, 'Not the daily playlist');
+  if (panelCheck) {
+    await select('preview-workout-cta');
+    const playing = await screen(missingCover ? 'playing-no-cover' : 'playing-cover', 'playing', 'hud-song');
+    const hud = report.hud = await page.evaluate(() => {
+      const x = window.__integration;
+      const bounds = key => {
+        const p = [...x.round5.kit.items].find(p => p.key === key && p.alive && !p.removing && !p.hidden && p.show >= .99);
+        return { top: p.y - p.h / 2, height: p.h, width: p.w };
+      };
+      return { cover: new URL(x.state.run.map.cover, document.baseURI).href, score: bounds('hud-panel'),
+        song: bounds('hud-song-panel'), plate: bounds('hud-song'), video: bounds('hud-center-video') };
+    });
+    assert(playing.retained && playing.audio && playing.tracking && playing.map && playing.session);
+    assert.equal(hud.song.top, hud.score.top);
+    assert.deepEqual(hud.plate, hud.song);
+    assert.equal(hud.video.top, hud.score.top - 332, 'Raised player shifted');
+    if (missingCover) {
+      assert(report.blocked && hud.cover === missingCover, 'Did not block the active song artwork');
+      assert.equal(hud.song.height, 320, 'Artwork gap remains');
+    } else assert(hud.song.height > 320, 'Expected full artwork panel');
+    return;
+  }
   report.faultInjection = await probe.evaluate(o => o.dropNativeGeometry());
   console.log(report.faultInjection.description);
   const { after } = report.faultInjection;
@@ -220,6 +246,11 @@ async function candidateJourney() {
 }
 try {
   await page.addInitScript({ content: `${iwer}\n;(() => { const d = new IWER.XRDevice(IWER.metaQuest2); d.installRuntime({forceInstall:true}); window.__xrDevice=d; })();` });
+  if (missingCover) await page.route(u => u.href === missingCover, route => {
+    if (route.request().resourceType() !== 'image') return route.continue();
+    report.blocked = true;
+    return route.abort('blockedbyclient');
+  });
   assert((await page.goto(url, { waitUntil: 'load', timeout: 90000 }))?.ok());
   await wait(() => window.__integration?.round5?.route === 'setup' && window.__integration.menu.xr.available, null, 90000);
   report.build = await page.evaluate(() => window.__integration.build);
