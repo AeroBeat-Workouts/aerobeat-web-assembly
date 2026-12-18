@@ -1,5 +1,7 @@
 # Latest shared-screen release candidate
 
+**Dec 18, 9:03 AM ET — publication held for placement selection.** Reject `2c88dc0`: both source validators passed, but c19 saw the centered sign overlap moving notes in current gameplay. c19 is testing a higher position. Wait for Derrick’s selection, bb75 clearance and the matching full-interface capture and renderer commit. Do not publish either rejected candidate. Game stays `25c0a28f`; the one Pro 860 check remains unused.
+
 **Dec 18, 8:35 AM ET — Derrick superseded the side placement.** Hold `7068f14d`. c19’s private run matched size and depth and cleared the notes, but the cyan blade crossed TURN RIGHT. Latest stays `25c0a28f`. c19 will capture the replacement with the full current interface, not the hosted fallback. One shared sign must sit centered below the video and above the playfield for both turn and mode changes. Check equal size, 25% reduction and moving-note clearance. Report blade overlap separately. After c19 hands off the new commit and captures, 467 will review, build, publish and check Guest before the single reserved Pro 860 attempt. No slot or attempt used.
 
 **Dec 18, 8:26 AM ET — cache confirmed; waiting for c19’s private sign check and published renderer commit.** Latest Game is still `25c0a28f`. At 8:08 AM ET e5a4 verified song 860 (`d0457c1d`), Mixed/360°, knees off, package `595dbac7`. Easy includes six mode changes and 15 turns. This was a read-only cache check, not a Pro run. After c19 passes, 467 will build and publish the sign pin, then check Guest before reserving a Pro slot.
