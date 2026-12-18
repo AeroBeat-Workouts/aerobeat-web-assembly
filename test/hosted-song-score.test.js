@@ -49,11 +49,12 @@ const Native = vm.runInNewContext(`class Native { ${methods} ${end} }; Native`, 
   libraryPackageTarget: () => ({ difficultyId: 'Easy' }), difficultyLevels: { Easy: 2 }, songActivity: () => ({}),
   recordAdaptiveSong: () => ({ counted: true, ratingKey: 'flow-vr', songSeconds: 90, accuracy: 90, avgStars: 3, rating: { before: 1, after: 2 } }),
 });
-function finish({ metadata = packages, signedIn = true, eligible = true, adaptive = true, selectedVariant, kneePlans, provider } = {}) {
+function finish({ metadata = packages, signedIn = true, eligible = true, adaptive = true, selectedVariant, kneePlans, provider, chartSwaps, mixed = false } = {}) {
   const posts = [], game = new Native();
   game.setSongLeaderboard(eligible ? { id: '570', provider, context: 'workout' } : null);
   Object.assign(game, {
-    graph: { gameplay: { getSnapshot: () => ({ ...gameplay, selectedVariant }) }, content: {
+    authoredTransitionSelection: mixed ? { mode: 'mixed' } : undefined,
+    graph: { gameplay: { getSnapshot: () => ({ ...gameplay, selectedVariant, chartSwaps }) }, content: {
       getSnapshot: () => ({ resolvedEvents: [], lineage: { sourceId: '570' } }), getMusicalVariants: () => ({ kneePlans }),
     } },
     activeSessionSetup: { kneeStrikesEnabled: Boolean(kneePlans) },
@@ -118,14 +119,18 @@ test('one authenticated completed song, one pending post, unique per play, no mi
   assert.equal(fixed.posts[0].mode, undefined);
 });
 
-test('hosted retirement, next countdown and pending activity all share the same result', async () => {
-  const { game, posts } = finish();
+test('Auto Mix retirement, next countdown and pending activity share one rounded result', async () => {
+  const { game, posts } = finish({ mixed: true, selectedVariant: { mode: 'boxing' },
+    chartSwaps: [{ switchAtMs: 10, toPackageId: 'hard' }] });
   let summary;
   game.graph.renderer = {};
   Object.assign(game, { hostedContinuationFeedback: {}, reconcileTerminalServices() {}, releaseHostedVr() {},
     dispatchEvent(event) { summary = event.detail.summary; } });
   await game.endHostedPlay('completed');
   assert.equal(posts.length, 1);
+  assert.equal(summary.score, 133); // (60 Flow + 40 Boxing) × 4 forward / 3 selected
+  assert.equal(posts[0].leaderboard.id, '570');
+  assert.equal(posts[0].mode, 'flow');
   assert.equal(summary.score, posts[0].score.points);
   assert.equal(summary.score, game.hostedContinuationFeedback.score);
   assert.equal(summary.songPost.pending, game.songPost.pending);
