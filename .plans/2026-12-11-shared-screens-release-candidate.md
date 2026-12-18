@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**Dec 18, 10:47 AM ET — queue intake, not publication.** The width owner verified both geometry matrices and copied both builds to Chip. Wait for reviewed panel captures and width Guest results. Toast `29t5` #424 (Game `6c8fa1af`, Demo `a092dbf6`, UI `0b16aea`) merges cleanly with the panel and Bookmark/Share `fd27` #423 (Game `79296958`, Demo `9371326b`). Check final toast fixture and Demo Guest handoffs before integration. Logo `5vep` #426 `84d564bc` passed provenance against `f64ff8da`; Search `dc445` #1883 passed 252 focused tests. Recheck each against its actual queue head.
+
+**Home `5xrbr`:** After Home reaches Latest and Guest passes, bb75 assigned 467 one signed My Goal check on Pico with a reserved pool test account. Set a goal through the UI, reload, verify persistence and both sign-outs. Report to bb75 and 1916e207. Backend reported at `92d3150b`. Separate from the single Pro 860 run; no other account changes.
+
 **Dec 18, 10:27 AM ET — Option B is on Latest.** Both manifests serve UI `4a9e8d42`: Game `2609a820` (renderer `79197eb0`) and Demo `adb14347`. The fixture-only rotation change restored 143/146 tests, matching the baseline’s three failures without changing assertions. This verifies deployment, not gameplay. The session resumed after context recovery; placement is cleared.
 
 **Dec 18, 10:32 AM ET — Latest is for demonstrating work and obtaining approval.** Per Derrick via bb75, use release candidates for final QA and only approved candidates for Live. Neither is authorized here. After the panel and width, integrate rebased changes one at a time without flags and check Guest after each: toasts #424, Home panels, Bookmark/Share, Create, logo, covers `z0vt`, Avatar editor, Settings including Goal, BeatSaver Search `dc445` #1883 (467), then setup order `s4nit`. This supersedes earlier review-only holds for these changes, not account or paid-action restrictions.
