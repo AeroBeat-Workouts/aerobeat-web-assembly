@@ -67,9 +67,12 @@ function observe() {
   }
   const recordOf = texture => textures.get(texture?.impl?._glTexture);
   const timeline = {}, first = {}, seen = new Set();
-  let previous, current, selectedImages = new Set();
+  const frameGaps = [];
+  let previous, current, lastFrame, selectedImages = new Set();
   function sample() {
     const x = window.__integration, r = x.round5, route = r.route, ms = performance.now();
+    if (ms - lastFrame > 500) frameGaps.push({ route, startMs: lastFrame, durationMs: ms - lastFrame });
+    lastFrame = ms;
     if (route && !(route in timeline)) timeline[route] = ms;
     const grid = route === 'library' || route === 'search';
     if ((!grid && route !== 'home' && route !== 'preview') || !r.kit) return;
@@ -101,7 +104,7 @@ function observe() {
       const pngUploaded = !!(png && canvas?.base?.canvas && canvas.images?.has(new URL(png, location.href).href));
       // Grid readers expose hover text, not URLs. Standalone rows also paint a
       // provider logo, so require the selected BeatSaver version's actual cover.
-      if (route === 'search' && key === 'search-result-0' && canvas?.images?.size) selectedImages = canvas.images;
+      if (route === 'search' && card?.name === 'Crawling' && canvas?.images?.size) selectedImages = canvas.images;
       const tileImage = [...(canvas?.images ?? [])].some(url => grid ? /^https?:/.test(url) :
         route === 'preview' && standalone && selectedImages.has(url));
       const ready = !!(canvas?.base && (direct?.base || paintedArt || tileImage));
@@ -157,7 +160,7 @@ function observe() {
         return [{ path, startMs: e.startTime, durationMs: e.duration, endMs: e.responseEnd,
           transferBytes: e.transferSize, encodedBytes: e.encodedBodySize, decodedBytes: e.decodedBodySize }];
       });
-      return { timeline, first, traces, resources, uploads: uploads.filter(c => c.canvas || c.compressed || seen.has(c.id) || c.method === 'generateMipmap') };
+      return { timeline, first, traces, frameGaps, resources, uploads: uploads.filter(c => c.canvas || c.compressed || seen.has(c.id) || c.method === 'generateMipmap') };
     }
   };
 }
@@ -238,7 +241,8 @@ async function capture(page, dir, route, size, screen, input) {
     if (route === 'library' || route === 'search') {
       // A provider song must not satisfy the local playlist KTX check.
       if (screen === 'search') return s.parts.some(p => p.provider === 'aerobeat' && p.ready && (!size || square(p, 256)));
-      if (screen === 'songs') return s.parts.every(p => p.provider === 'beatsaver') && s.parts.some(p => p.key === 'search-result-0' && p.ready);
+      if (screen === 'songs') return s.parts.every(p => p.provider === 'beatsaver' && p.ready) &&
+        s.parts.some(p => p.name === 'Crawling' && (!size || square(p, 256)));
       return s.parts.some(p => p.ready && (!size || square(p, 256)));
     }
     if (screen === 'editor') return s.parts.some(p => p.key === 'preview-song-cover' && p.ready && (!size || square(p, size)));
@@ -396,13 +400,13 @@ async function journey(context, url, dir, xr, size, fault = false) {
     assert(docs?.length, 'No BeatSaver search results');
     await select(page, 'search-tab-source');
     await select(page, 'search-radio-2'); // BeatSaver only, even if a Daily also matched.
-    await record('songs', queryStart, 'search', 0);
-    const row = evidence.songs.parts.find(p => p.key === 'search-result-0');
-    assert(row && row.name === (docs[0].metadata?.songName?.trim() || docs[0].name.trim()));
-    // Readiness is version-specific. A provider result may have only its original.
-    if (size && !row.compressed) evidence.gaps.push({ screen: 'songs', reason: 'Row 0 has no observed compressed texture' });
-    await record('standalone', await select(page, row.key), 'preview', row.compressed ? size : 0);
-    assert.equal(evidence.standalone.selected.toLowerCase(), `beatsaver:${docs[0].id}@${docs[0].versions[0].hash}`.toLowerCase());
+    // Crawling has a converted version; the first result only had provider art.
+    await record('songs', queryStart, 'search');
+    const row = evidence.songs.parts.find(p => p.name === 'Crawling');
+    const doc = docs[Number(row.key.slice('search-result-'.length))];
+    assert.equal(row.name, doc.metadata?.songName?.trim() || doc.name.trim());
+    await record('standalone', await select(page, row.key), 'preview');
+    assert.equal(evidence.standalone.selected.toLowerCase(), `beatsaver:${doc.id}@${doc.versions[0].hash}`.toLowerCase());
     assert.equal(evidence.pageErrors, 0);
     evidence.completed = true;
   } finally {
