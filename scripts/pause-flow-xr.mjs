@@ -20,7 +20,13 @@ const browser = ws ? await chromium.connect(ws) : await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH,
   args: ['--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'],
 });
-const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
+// Measure twice, then inject missing native geometry at Preview. VR_RECORD_VIDEO=1 records either journey.
+const candidate = process.env.VR_CALIBRATION_JOURNEY === '1';
+const viewport = { width: 1280, height: 720 };
+const context = await browser.newContext({ viewport, deviceScaleFactor: 1,
+  recordVideo: process.env.VR_RECORD_VIDEO === '1' ? { dir: out, size: viewport } : undefined });
+const page = await context.newPage();
+const video = page.video();
 const report = { url, profile: 'IWER Quest 2', frames: {}, errors: [] };
 page.on('pageerror', e => report.errors.push(e.message));
 const wait = (fn, arg, timeout = 30000) => page.waitForFunction(fn, arg, { timeout, polling: 40 });
@@ -58,8 +64,25 @@ async function select(key) {
 }
 
 // Keep the observer in a Playwright handle, not on the product or page globals.
-function observer() {
+function observer(candidate) {
   const x = window.__integration, g = x.game, app = x.menu.app, xr = app.xr.session;
+  let injectedProfile, violation = null;
+  function calibration() {
+    const c = g.getBodyCalibrationSnapshot(), rig = g.xrPresentation;
+    const saved = JSON.parse(localStorage.getItem('aerobeat.calibration.guest.v1'))?.profiles?.xr;
+    return { setup: c.source === 'xr' && c.status === 'pending' && g.bodyCalibration?.running === true,
+      sequence: g.bodyCalibrationSequence ?? 0, saved: !!saved, retained: !!g.hostedVrCalibration?.body,
+      retainedSequence: g.hostedVrCalibration?.seq, measuredRig: !!rig?.bodyMetricsProfile,
+      profileUnchanged: injectedProfile && injectedProfile === JSON.stringify(saved),
+      estimated: rig?.estimatedBody === true, needsPose: !!x.state.run?.preparation?.needsPose };
+  }
+  // Catch even a transient return to setup while the song is preparing.
+  if (candidate) app.on('postrender', () => {
+    if (!injectedProfile || violation) return;
+    const c = calibration();
+    if (!c.profileUnchanged || c.retained || c.measuredRig || c.setup || c.needsPose || x.round5.route === 'setup-vr')
+      violation = { route: x.round5.route, ...c };
+  });
   function read() {
     const snap = g.graph.gameplay.getSnapshot(), clock = g.graph.audio.getClockSnapshot();
     const parts = [...x.round5.kit.items].filter(p => p.alive && !p.hidden && p.show > 0 && p.root.enabled);
@@ -68,6 +91,9 @@ function observer() {
     const pad = Array.from(xr.inputSources).find(s => s.handedness === 'right' && s.gamepad?.mapping === 'xr-standard')?.gamepad;
     return { ms: performance.now(), guest: !x.auth.signedIn, sameXR: app.xr.active && app.xr.session === xr,
       route: x.round5.route, visible: parts.map(p => p.key), state: snap.session?.state,
+      ...(candidate && { ...calibration(), violation, playlist: x.round5.playlistId, daily: x.content?.playlistOfTheDay?.id,
+        settled: parts.filter(p => !p.removing && p.show >= .99 && p.want === 1).map(p => p.key),
+        tracking: snap.safety?.ready === true && snap.safety.freshCalibrationRequired === false && g.xrPresentation?.lostSinceMs === null }),
       digit: snap.countdown?.value, reason: snap.countdown?.reason, map: x.state.run?.map?.id,
       session: snap.session?.sessionId, source: g.graph.audio.getSource()?.id,
       audio: clock.playing, seconds: clock.positionSeconds, pressed: pad?.buttons[3]?.pressed,
@@ -97,6 +123,8 @@ function observer() {
           const canvas = document.createElement('canvas'); canvas.width = w; canvas.height = h;
           const ctx = canvas.getContext('2d'), image = ctx.createImageData(w, h), row = w * 4;
           for (let i = 0; i < h; i++) image.data.set(pixels.subarray(i * row, (i + 1) * row), (h - 1 - i) * row);
+          // The opaque headset ignores framebuffer alpha; PNG viewers do not.
+          if (candidate) for (let i = 3; i < image.data.length; i += 4) image.data[i] = 255;
           ctx.putImageData(image, 0, 0);
           resolve({ state, png: canvas.toDataURL().split(',')[1] });
         } catch (e) { reject(e); }
@@ -104,7 +132,14 @@ function observer() {
       app.once('postrender', frame);
     });
   }
-  return { read, capture };
+  return { read, capture, dropNativeGeometry() {
+    const before = read();
+    if (before.route !== 'preview' || !before.saved || !before.retained || g.hostedVrCalibration.session !== xr)
+      throw Error('Expected measured Guest XR geometry at Preview');
+    injectedProfile = JSON.stringify(JSON.parse(localStorage.getItem('aerobeat.calibration.guest.v1')).profiles.xr);
+    g.hostedVrCalibration = null;
+    return { description: 'Fault injection at Preview: cleared only game.hostedVrCalibration', before, after: read() };
+  } };
 }
 let probe;
 async function shot(name) {
@@ -115,6 +150,66 @@ async function shot(name) {
   assert(state.sameXR && state.guest, 'Lost Guest XR context');
   return state;
 }
+async function candidateJourney() {
+  async function screen(name, route, key) {
+    await wait(([o, route, key]) => {
+      const s = o.read(), x = window.__integration;
+      return s.violation || s.preparation === 'error' || (s.route === route && !x.menu.moving && s.settled.includes(key)
+        && (route !== 'setup-vr' || s.setup) && (route !== 'home' || x.content?.playlistOfTheDay?.maps?.length)
+        && (route !== 'playing' || (s.state === 'playing' && s.audio && s.tracking)));
+    }, [probe, route, key], route === 'playing' ? 180000 : 90000);
+    const s = await shot(name);
+    assert.equal(s.violation, null, 'Unexpected calibration or profile change after fault injection');
+    assert(s.route === route && s.settled.includes(key), `Expected ${route} with ${key}`);
+    assert.equal(s.setup, route === 'setup-vr');
+    return s;
+  }
+  async function measure(name, home, key) {
+    const before = await screen(name, 'setup-vr', 'calibration-header');
+    await page.evaluate(() => {
+      for (const hand of ['left', 'right']) {
+        const c = window.__xrDevice.controllers[hand];
+        c.position.set(hand === 'left' ? -.8 : .8, 1.4, -.05);
+        c.quaternion.set(0, 0, 0, 1);
+        c.updateButtonValue('squeeze', 1);
+      }
+    });
+    await wait(seq => window.__integration.game.bodyCalibrationSequence > seq, before.sequence);
+    await page.evaluate(() => {
+      for (const hand of ['left', 'right']) {
+        const c = window.__xrDevice.controllers[hand];
+        c.updateButtonValue('squeeze', 0);
+        c.position.set(hand === 'left' ? -.18 : .18, 1.25, -.25);
+      }
+    });
+    const after = await screen(home, 'home', key);
+    assert(after.saved && after.retained && after.retainedSequence === after.sequence && after.sequence > before.sequence,
+      'Expected a new measurement and automatic Home');
+  }
+  await measure('calibration', 'home', 'v2-utility-calibrate');
+  await select('v2-utility-calibrate');
+  await measure('recalibration', 'home-return', 'v2-hero');
+  await select('v2-hero');
+  const preview = await screen('preview', 'preview', 'preview-workout-cta');
+  assert(preview.daily && preview.playlist === preview.daily, 'Not the daily playlist');
+  report.faultInjection = await probe.evaluate(o => o.dropNativeGeometry());
+  console.log(report.faultInjection.description);
+  const { after } = report.faultInjection;
+  assert(!after.retained && after.profileUnchanged && after.route === 'preview');
+  await select('preview-workout-cta');
+  const loading = await screen('loading', 'between', 'between-progress');
+  assert.equal(loading.preparation, 'loading');
+  const start = await screen('playing', 'playing', 'hud-pause');
+  assert(start.session && start.map && start.source && Number.isFinite(start.seconds));
+  await page.waitForTimeout(1500);
+  const later = await screen('playing-later', 'playing', 'hud-pause');
+  for (const s of [start, later]) {
+    assert(s.audio && s.state === 'playing' && s.estimated && !s.measuredRig && s.tracking, 'Expected live unmeasured VR playback');
+    assert(!s.retained && s.profileUnchanged, 'Expected missing native geometry and unchanged Guest profile');
+    assert(s.session === start.session && s.map === start.map && s.source === start.source, 'Workout identity changed');
+  }
+  assert(later.seconds > start.seconds + .5, 'Song clock did not advance');
+}
 try {
   await page.addInitScript({ content: `${iwer}\n;(() => { const d = new IWER.XRDevice(IWER.metaQuest2); d.installRuntime({forceInstall:true}); window.__xrDevice=d; })();` });
   assert((await page.goto(url, { waitUntil: 'load', timeout: 90000 }))?.ok());
@@ -122,14 +217,42 @@ try {
   report.build = await page.evaluate(() => window.__integration.build);
   await select('setup-vr'); // Trusted click also requests the session. No second entry or Continue.
   await wait(() => window.__integration.menu.app.xr.active && window.__integration.round5.route === 'setup-vr');
-  await page.evaluate(() => {
+  await page.evaluate(candidate => {
     const d = window.__xrDevice;
     d.position.set(0, 1.6, 0); d.quaternion.set(0, 0, 0, 1);
     for (const hand of ['left', 'right']) {
-      const c = d.controllers[hand]; c.position.set(hand === 'left' ? -.8 : .8, 1.4, -.05); c.quaternion.set(0, 0, 0, 1);
+      const c = d.controllers[hand], side = hand === 'left' ? -1 : 1;
+      if (candidate) c.position.set(side * .18, 1.25, -.25);
+      else c.position.set(side * .8, 1.4, -.05);
+      c.quaternion.set(0, 0, 0, 1);
     }
-  });
-  probe = await page.evaluateHandle(observer);
+  }, candidate);
+  probe = await page.evaluateHandle(observer, candidate);
+  if (candidate) await candidateJourney();
+  else await pauseJourney();
+  assert.deepEqual(report.errors, []);
+  report.passed = true;
+} catch (error) {
+  report.failure = String(error);
+  if (!candidate) report.actor ??= await page.evaluate(stopIwerFlowActor).catch(() => null);
+  if (probe) await shot('failure').catch(() => {});
+  else await page.screenshot({ path: join(out, 'failure.png'), timeout: 5000 }).catch(() => {});
+  throw error;
+} finally {
+  try {
+    await context.close();
+    if (video) {
+      report.video = join(out, candidate ? 'vr-calibration-journey.webm' : 'pause-flow.webm');
+      await video.saveAs(report.video);
+      await video.delete();
+    }
+  } finally {
+    writeFileSync(join(out, 'pause-flow.json'), JSON.stringify(report, null, 2));
+    await browser.close();
+  }
+}
+
+async function pauseJourney() {
   await page.waitForTimeout(600);
   await shot('calibration');
   await page.evaluate(() => { for (const hand of ['left', 'right']) window.__xrDevice.controllers[hand].updateButtonValue('squeeze', 1); });
@@ -206,15 +329,4 @@ try {
     assert(s.sameXR && s.guest && s.map === initial.map && s.session === initial.session && s.source === initial.source, 'Workout identity changed');
   }
   assert(later.audio && later.state === 'playing' && later.seconds > resumed.seconds + .25 && later.seconds > paused.seconds);
-  assert.deepEqual(report.errors, []);
-  report.passed = true;
-} catch (error) {
-  report.failure = String(error);
-  report.actor ??= await page.evaluate(stopIwerFlowActor).catch(() => null);
-  if (probe) await shot('failure').catch(() => {});
-  else await page.screenshot({ path: join(out, 'failure.png'), timeout: 5000 }).catch(() => {});
-  throw error;
-} finally {
-  writeFileSync(join(out, 'pause-flow.json'), JSON.stringify(report, null, 2));
-  await browser.close();
 }

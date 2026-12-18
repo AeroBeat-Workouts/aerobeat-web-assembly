@@ -406,9 +406,17 @@ function bindRound5(m) {
     }
   };
   m.app.on("update", tick);
+  let presenting = m.xr.active;
   const offXr = m.xr.onChange(() => {
     if (tornDown || menu !== m || round5Host !== host || m.destroyed) return;
+    const entering = !presenting && m.xr.active;
+    presenting = m.xr.active;
     if (state.mode === "game") { tick(); return; }
+    // Re-entry can start from an existing menu, not just the input picker.
+    if (entering && !starting && vertical.route !== "setup-vr" && vertical.input === "vr") {
+      chooseCalibrationInput("vr");
+      return;
+    }
     if (host.active) {
       if (["setup-webcam", "setup-vr"].includes(vertical.route)) refreshRound5();
       else if (ONBOARDING_V2_ROUTES.includes(vertical.route)) host.screen?.update();
@@ -1026,7 +1034,7 @@ function chooseCalibrationInput(input) {
   void game.cancelBodyTracking().catch(() => {});
   if (input === "vr") void game.cancelBodyCalibration().catch(() => {});
   calibrationProfile.setInputMode(input);
-  calibrationUi.autoReturn = vertical.route === "setup";
+  calibrationUi.autoReturn = input === "vr" || vertical.route === "setup";
   vertical.input = input;
   calibrationUi.complete = false; calibrationUi.savedCommit = null; calibrationUi.returning = false;
   calibrationUi.error = ""; calibrationUi.native = null; calibrationUi.requestKey = null;
@@ -1148,7 +1156,7 @@ function requestRecalibration() {
   if (!input) { showRound5("setup"); return; }
   try { calibrationProfile.clearMode(input === "vr" ? "xr" : "webcam"); }
   catch (error) { say(message(error)); return; }
-  calibrationUi.autoReturn = vertical.route === "home";
+  calibrationUi.autoReturn = input === "vr" || vertical.route === "home";
   calibrationUi.recalibrating = true; calibrationUi.returning = false; calibrationUi.savedCommit = null;
   calibrationUi.complete = false; calibrationUi.native = null; calibrationUi.error = "";
   if (input) { vertical.input = input; showRound5(input === "vr" ? "setup-vr" : "setup-webcam"); void beginCalibrationSetup(); }
@@ -1517,6 +1525,7 @@ function showRound5(route, supplied = null, actions = null) {
   if (!round5Host || state.mode !== "menu") return;
   if (route === "home" && !calibrationUi.complete && vertical.input !== "mouse") {
     const input = calibrationUi.enteredInput ?? vertical.input;
+    if (input === "vr") calibrationUi.autoReturn = true;
     route = input === "vr" ? "setup-vr" : input === "webcam" ? "setup-webcam" : "setup";
   }
   if (!["home", "preview", "search", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "settings-more", "info", "results", "library", "archive", "for-you", "sign-in", ...ONBOARDING_V2_ROUTES].includes(route)) {
@@ -1926,15 +1935,14 @@ function previewPlaylist() {
 }
 
 async function closeCalibrationForPlay(xr) {
+  // VR setup releases its own tracker after measurement. Never reopen it from Play.
+  if (xr) return true;
   if (calibrationUi.busy) return false;
   game.setWebcamCalibrationCaptureEnabled(false);
-  const input = xr ? "vr" : "webcam";
-  if (calibrationProfile.inputMode() !== input) { chooseCalibrationInput(input); return false; }
-  // This is a first-setup/configuration gate, NOT per-playlist recalibration.
-  // Native Play retains the committed body and owns all live safety checks.
+  if (calibrationProfile.inputMode() !== "webcam") { chooseCalibrationInput("webcam"); return false; }
   if (!calibrationUi.complete) {
     calibrationUi.requestKey = null;
-    showRound5(xr ? "setup-vr" : "setup-webcam");
+    showRound5("setup-webcam");
     return false;
   }
   // Native retains committed geometry, releases pre-song media ownership and

@@ -10,6 +10,12 @@ Public sharing starts off. Eligible signed-in adults can enable **Global leaderb
 
 ## Menu integration build (branch `menu-integration`)
 
+### December 18: VR calibration review candidate
+
+When the headset has no compatible calibration, complete the pose before Home. The top navigation’s Calibrate button repeats the same steps. Both return to Home automatically after saving.
+
+Playlist loading never asks for another pose. If the session has lost its measured proportions, the game uses a temporary estimate from the tracked headset for that song. It still requires live controller or hand tracking and never saves the estimate as a measurement.
+
 ### December 11: original-audio release candidate in progress
 
 The published 0.1.4 rc1 cannot start today's Daily Flow: the first song, 63ea / Primo Victoria, fails client PCM validation before playback. A real IWER video and fresh independent review confirm the failure; successful package downloads do not make it playable. The remaining three songs were not attempted on rc1.

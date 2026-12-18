@@ -17,7 +17,9 @@ import { bindAuthoredTransitionContent, authoredRenderEventsAt } from '../src/au
 import { isBoxingColliderRulesetId, preferredBoxingColliderVariant } from '../src/gameplay-mode-selection.js';
 import { gameplayRulesetIds, flowGameplayRulesetIds, boxingGameplayRulesetIds } from '../src/gameplay-mode-selection.js';
 import { equipmentColliderAnchors } from '../src/equipment-collider-anchors.js';
-import { createXrCalibration, xrEquipmentFrame, xrRenderEquipmentPoses, xrModeCalibration, xrRendererRig, xrTposeCalibration } from '../src/xr-equipment-source.js';
+import { createSongFever } from '../src/song-fever.js';
+import { restoreXrBodyMetrics } from '../src/xr-body-metrics.js';
+import { createXrCalibration, xrCalibrationFromHead, xrEquipmentFrame, xrRenderEquipmentPoses, xrModeCalibration, xrRendererRig, xrTposeCalibration } from '../src/xr-equipment-source.js';
 
 const production = await readFile(new URL('../src/index.js', import.meta.url), 'utf8');
 // Class methods end at column two. Execute each complete production method
@@ -76,7 +78,7 @@ function harness(t) {
   };
   const timeline = createAuthoredTransitionTimeline({ schema: 'aerobeat.musical-variants', schemaVersion: 3, plannerVersion: '3.0.0', durationMs: 60000, plans: [modePlan, headingPlan], stanceActions: [] });
   const prepared = { graph, packageId: flow.packageId, generation: 1, flow, boxing, timeline, segments: [{ startMs: 0, endMs: 10000, content: flow }, { startMs: 10000, endMs: 40000, content: boxing }, { startMs: 40000, endMs: Infinity, content: flow }] };
-  const imports = { authoredContentAt, authoredFrameSongMs, authoredTransitionStateAt, authoredXrLaneState, activeWorkoutHand, gameplayRulesetIds, flowGameplayRulesetIds, boxingGameplayRulesetIds, equipmentColliderAnchors, xrRenderEquipmentPoses, xrModeCalibration, xrRendererRig, xrTposeCalibration,
+  const imports = { xrCalibrationFromHead, restoreXrBodyMetrics, authoredContentAt, authoredFrameSongMs, authoredTransitionStateAt, authoredXrLaneState, activeWorkoutHand, gameplayRulesetIds, flowGameplayRulesetIds, boxingGameplayRulesetIds, equipmentColliderAnchors, xrRenderEquipmentPoses, xrModeCalibration, xrRendererRig, xrTposeCalibration,
     xrEquipmentFrame: options => { samples.push(options); return xrEquipmentFrame(options); },
     XR_TPOSE_HOLD_MS: 1000, XR_LOSS_PAUSE_MS: 300,
     // Unrelated visual tuning/UI adapters have no bearing on gear construction.
@@ -96,6 +98,38 @@ function harness(t) {
   for (const name of ['authoredTransitionsForContent', 'authoredSessionAt', 'authoredXrCalibrationForFrame', 'equipmentModeForSession', 'resolveEquipmentPoses', 'xrPlayFrame', 'renderGameplay']) host[name] = method(name, imports);
   return { host, graph, game, body, grips, head, samples, rigs, renders, calibrationId };
 }
+
+for (const profile of [null, { version: -1 }]) test(`hosted VR starts from live tracking with ${profile ? 'stale' : 'no'} metrics, only once`, async t => {
+  const { host, graph, game, head, grips } = harness(t);
+  const xr = host.xrPresentation;
+  Object.assign(xr, { hostedStart: true, playCalibrationId: null, playCalibrationSeq: 0, tposeSinceMs: null,
+    keptCalibration: Boolean(profile), bodyMetricsProfile: profile, bodyMetricsHand: null, bodyMetricsSeated: false });
+  host.hostedVr = {};
+  host.isCurrent = () => true;
+  const progress = [];
+  const gameplay = { subscribe(notify) {
+    for (const state of ['calibrating', 'countdown']) notify({ session: { state } });
+    return () => {};
+  } };
+  await method('awaitHostedGameplayReady', {}).call(host, { gameplay }, 1, host.hostedVr, { onProgress: p => progress.push(p) });
+  assert.equal(progress[0].needsPose, false);
+  const input = now => host.xrPlayFrame(graph, game.getSnapshot().session, now).input;
+  graph.renderer.getXrViewerPose = () => null;
+  assert.equal(input(10).calibration.calibrationId, null);
+  graph.renderer.getXrViewerPose = () => head;
+  host.xrInputPoses = () => ({ left: grips.left, right: null });
+  assert.equal(input(20).calibration.calibrationId, null);
+  host.xrInputPoses = () => grips;
+  assert.equal(input(30).calibration.readiness, 'countdown');
+  assert.deepEqual(xr.body, xrCalibrationFromHead(head));
+  assert.equal(xr.bodyMetricsProfile, null);
+  assert.equal(host.hostedVrCalibration, null);
+  host.xrInputPoses = () => ({ left: null, right: null });
+  assert.equal(input(40), null);
+  assert.equal(input(341).calibration.readiness, 'paused_tracking');
+  host.xrInputPoses = () => grips;
+  assert.equal(input(350).calibration.readiness, 'calibration_required');
+});
 
 test('hosted VR pause and completion retire targets without losing equipment or resume content', t => {
   const { host, graph, game, renders } = harness(t);
@@ -302,7 +336,7 @@ function installStart(host, graph) {
     syncAuthoredTransitionPresentation: noop, beginXrCapture: noop, commitInitialAudioForAction: async () => {}, endPlayMovementRecording: noop,
     startFrameLoop: noop, syncContentPlayback: noop, publish: noop, isActionIntentOwner: () => true, isSessionCurrent: () => true, isCurrent: () => true,
     getSnapshot: () => graph.gameplay.getSnapshot(), enqueueLifecycleIntent: (_name, callback) => callback({ graph }) });
-  host.startSession = method('startSession', { assertAuthoredTransitionInput, playableContent: content => content.state === 'ready',
+  host.startSession = method('startSession', { createSongFever, assertAuthoredTransitionInput, playableContent: content => content.state === 'ready',
     isBoxingColliderRulesetId, preferredBoxingColliderVariant, defaultWorkoutModifiers, workoutModifierIds, workoutRuntimeModifierIds, activeWorkoutHand, prepareAuthoredTransitionContent,
     XR_PLAY_START_REQUEST: xrStartRequest, aeroGameMediaLeaseCoordinator: { snapshot: () => ({ schema: 'aerobeat/media_lease_snapshot', version: 1, generation: 1, ownerInstanceId: 'root-test', state: 'owned', resources: ['audio'] }), async requestActionResources() { return { generation: 1 }; } } });
 }
@@ -341,6 +375,8 @@ test('actual Root T-pose commits before atomic native family binding, mode-speci
   await host.startSession('play', { input: 'xr' });
   const ordinary = host.preparedAuthoredTransitions;
   assert.equal(host.xrPresentation.playCalibrationId, null, 'Start clears the outgoing calibration');
+  assert.equal(host.xrPresentation.hostedStart, true);
+  host.xrPresentation.recalibrate = true; // Explicit measurement still requires a held pose.
   let configured = 0, boundEvents = 0;
   const configure = host.configureGameplayFromContent, bind = host.bindKneeRuntimeContent;
   host.configureGameplayFromContent = function(...args) { configured++; return configure.apply(this, args); };

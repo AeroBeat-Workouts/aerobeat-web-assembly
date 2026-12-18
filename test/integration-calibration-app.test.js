@@ -154,7 +154,16 @@ for (const mode of ['webcam', 'vr']) test(`genuine completed/saved ${mode} remai
   h.run('finishCalibrationSetup()'); await flush(); assert.equal(h.vertical.route, 'home');
   assert.equal(h.game.snapshot.tracking, false, 'Continue must not manufacture readiness');
 });
-for (const mode of ['webcam', 'vr']) test(`${mode} returns directly only from preshell and Home after saving`, async () => {
+test('VR Play never requests setup or waits on missing configuration', async () => {
+  const h = host(); h.vertical.route = 'preview';
+  for (const busy of [false, true]) {
+    h.ui.busy = busy;
+    assert.equal(await h.run('closeCalibrationForPlay(true)'), true);
+    assert.deepEqual(h.routes, []); assert.deepEqual(h.calls, []);
+    assert.equal(h.ui.complete, false);
+  }
+});
+for (const mode of ['webcam', 'vr']) test(`${mode} returns automatically after saving from supported routes`, async () => {
   for (const origin of ['setup', 'home', 'library']) {
     const h = host(); h.vertical.route = origin;
     if (origin === 'setup') h.run(`chooseCalibrationInput('${mode}')`);
@@ -163,11 +172,12 @@ for (const mode of ['webcam', 'vr']) test(`${mode} returns directly only from pr
       h.run('requestRecalibration()');
     }
     await flush();
-    assert.equal(h.ui.autoReturn, origin !== 'library');
+    const automatic = mode === 'vr' || origin !== 'library';
+    assert.equal(h.ui.autoReturn, automatic);
     assert.equal(h.routes.includes('home'), false);
     await measure(h, mode);
     assert.equal(h.ui.complete, true);
-    assert.deepEqual(h.routes.filter(route => route === 'home'), origin === 'library' ? [] : ['home']);
+    assert.deepEqual(h.routes.filter(route => route === 'home'), automatic ? ['home'] : []);
     assert.equal(h.ui.autoReturn, false);
   }
 });
@@ -261,15 +271,27 @@ function resultsHome(h) {
   h.run('showRound5("results")'); assert.equal(h.vertical.route, 'results'); return actions;
 }
 for (const mode of ['webcam', 'vr']) for (const signedIn of [false, true]) test(`completed ${mode} ${signedIn ? 'account' : 'guest'} Results Home retains saved setup after released native owner`, async () => {
-  const h = host(); h.run(`chooseCalibrationInput('${mode}')`); await flush(); await measure(h, mode); h.run('finishCalibrationSetup()');
+  const h = host(); h.run(`chooseCalibrationInput('${mode}')`); await flush();
+  // VR releases native setup on automatic return, before Play is pressed.
+  h.game.cancelBodyCalibration = async () => { h.calls.push('cancel'); h.game.snapshot = { source: mode === 'vr' ? 'xr' : 'webcam', status: 'cancelled', fresh: false, tracking: false, calibrationId: null, measuredProfile: null }; };
+  await measure(h, mode);
+  if (mode === 'vr') assert.equal(h.game.snapshot.status, 'cancelled');
   const saved = h.profile.metrics(), requests = h.setupRequests().length;
   if (signedIn) h.auth.athlete = { athleteId: 'other-account', ageRequired: false, friends: { ageBand: 'adult' } };
-  h.game.cancelBodyCalibration = async () => { h.calls.push('cancel'); h.game.snapshot = { source: mode === 'vr' ? 'xr' : 'webcam', status: 'cancelled', fresh: false, tracking: false, calibrationId: null, measuredProfile: null }; };
   await h.run(`closeCalibrationForPlay(${mode === 'vr'})`); h.run('state.mode = "game"'); h.poll(); h.run('state.mode = "menu"');
   const actions = resultsHome(h); h.poll(); actions.home();
   assert.equal(h.vertical.route, 'home'); assert.equal(h.ui.complete, true); assert.deepEqual(h.profile.metrics(), saved);
   assert.equal(h.setupRequests().length, requests); assert.equal(h.game.snapshot.tracking, false); assert.equal(h.game.snapshot.fresh, false);
   h.run('state.lastResult = null'); actions.home(); assert.equal(h.vertical.route, 'home', 'retired Results action is inert');
+});
+test('Home recovery requires missing VR setup and returns only after measurement', async () => {
+  const h = host(); h.profile.setInputMode('vr'); h.menu.xr.active = true;
+  h.vertical.input = h.ui.enteredInput = 'vr';
+  resultsHome(h).home(); h.poll(); await flush();
+  assert.equal(h.vertical.route, 'setup-vr'); assert.equal(h.ui.complete, false);
+  assert.equal(h.setupRequests().length, 1);
+  await measure(h, 'vr');
+  assert.equal(h.vertical.route, 'home'); assert.equal(h.ui.complete, true);
 });
 test('Results Home never bypasses unfinished first setup or treats remembered choice as real entry', () => {
   const h = host(); h.profile.setInputMode('webcam'); const actions = resultsHome(h); actions.home();

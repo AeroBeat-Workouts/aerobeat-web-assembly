@@ -441,7 +441,7 @@ export class AeroGame extends HTMLElement {
     this.hostedXrHudVisible = true;
     /** @type {string|null} */
     this.xrLoadingLabel = null;
-    /** VR presentation (slice 1): the XR session drives display frames instead of window rAF. @type {{generation:number,body:ReturnType<typeof createXrCalibration>,mode:"flow"|"boxing"|null,calibration:ReturnType<typeof createXrCalibration>,recentred:boolean,automaticFeedback:boolean,playCalibrationId:string|null,playCalibrationSeq:number,tposeSinceMs:number|null,lostSinceMs:number|null,pausePressed:boolean,resumePressed:boolean,stickPressed:boolean,recalibrate:boolean,menuSinceMs:number|null,exiting:boolean,fadeInFromMs:number|null}|null} */
+    /** VR presentation (slice 1): the XR session drives display frames instead of window rAF. @type {{generation:number,body:ReturnType<typeof createXrCalibration>,mode:"flow"|"boxing"|null,calibration:ReturnType<typeof createXrCalibration>,recentred:boolean,automaticFeedback:boolean,playCalibrationId:string|null,playCalibrationSeq:number,hostedStart?:boolean,estimatedBody?:boolean,tposeSinceMs:number|null,lostSinceMs:number|null,pausePressed:boolean,resumePressed:boolean,stickPressed:boolean,recalibrate:boolean,menuSinceMs:number|null,exiting:boolean,fadeInFromMs:number|null}|null} */
     this.xrPresentation = null;
     /** @type {{app:any,camera:any,parent?:any}|null} Host scene while playing inside a VR menu's session (playInHostedVr). */
     this.hostedVr = null;
@@ -1181,7 +1181,10 @@ export class AeroGame extends HTMLElement {
         graph.gameplay.setLeaseSnapshot(aeroGameMediaLeaseCoordinator.snapshot());
         this.sessionStartRequested = true; this.activeSessionAction = action; gameplayStartAttempted = true;
         this.sessionInputKind = xrInput ? "xr" : "camera";
-        if (this.xrPresentation) { this.xrPresentation.playCalibrationId = null; this.xrPresentation.tposeSinceMs = null; this.xrPresentation.lostSinceMs = null; }
+        if (this.xrPresentation) {
+          this.xrPresentation.playCalibrationId = null; this.xrPresentation.tposeSinceMs = null; this.xrPresentation.lostSinceMs = null;
+          this.xrPresentation.hostedStart = Boolean(this.hostedVr && xrInput);
+        }
         if (action === "test") { this.testEquipmentVisible = true; this.resetTestEquipmentAuthoringState({ render:false }); }
         if (action === "test") this.visualTestTransportArmedOrdinal = this.sessionActionIntentOrdinal;
         if (purpose === "visual_test" && this.recordedTestPrepared) this.beginRecordedTestPlayback(graph);
@@ -2011,6 +2014,7 @@ export class AeroGame extends HTMLElement {
         ["measured", "restored"].includes(snapshot.status) && snapshot.fresh && snapshot.tracking && this.isPausedBodyCalibrationCurrent(state)) {
       const presentation = state.pausedOwner.presentation, body = this.hostedVrCalibration.body;
       const mode = this.equipmentModeForSession(state.graph.gameplay.getSnapshot().session);
+      presentation.estimatedBody = false;
       presentation.body = body; presentation.mode = mode; presentation.calibration = xrModeCalibration(body, mode);
       presentation.playCalibrationSeq += 1;
       presentation.playCalibrationId = `xr-play-calibration:${this.sessionGeneration}:${presentation.playCalibrationSeq}`;
@@ -3889,9 +3893,8 @@ export class AeroGame extends HTMLElement {
    * session ends (Exit VR) or the start fails, the gameplay world is parked (hidden in the host scene)
    * and aerobeat-xr-change { presenting: false } fires.
    * Playlist advance (m5ix.20): call it again in the same host session after aerobeat-hosted-play-end
-   * (e.g. {reason:"completed"}): the parked world comes back as it was (no rebuild) and the T-pose
-   * calibration of the previous song is kept (a new T-pose only after Exit VR, a new session or a
-   * recalibrate from the pause panel).
+   * (e.g. {reason:"completed"}): the parked world comes back without a rebuild. Reuse measured
+   * calibration when available; otherwise derive the rig from live tracking for this song only.
    * @param {{app:any,camera:any,parent?:any,theme?:{id:string}}} host Shared menu theme identifies the actual world for native signs.
    * @param {Parameters<AeroGame["playInVr"]>[0]} [selection]
    * @param {{signal?:AbortSignal,awaitReady?:boolean,beforeStart?:()=>Promise<void>,onProgress?:(progress:object)=>void}} [options] By default resolves at Start commit; awaitReady waits native countdown/playing under the caller's whole-preparation deadline. Abort parks only this owner, never the host XR session.
@@ -4026,7 +4029,7 @@ export class AeroGame extends HTMLElement {
           }
           const state = snapshot.session.state;
           const xr = this.xrPresentation;
-          const needsPose = Boolean(xr && !xr.playCalibrationId && !xr.keptCalibration);
+          const needsPose = Boolean(xr && !xr.hostedStart && !xr.playCalibrationId && !xr.keptCalibration);
           const key = `${state}:${needsPose}`;
           if (key !== lastState) { lastState = key; onProgress?.({ phase: "body-readiness", state, needsPose }); }
           if (state === "countdown" || state === "playing") finish();
@@ -4155,7 +4158,7 @@ export class AeroGame extends HTMLElement {
         if (this.graph !== graph || (this.hostedVr ?? this.hostedFlat) !== hostedOwner) return;
         // Keep the T-pose for the next song in this host session (playlist advance).
         const presentation = this.xrPresentation, xrSession = this.hostedVr?.app?.xr?.session ?? null;
-        if (presentation && presentation.playCalibrationId !== null && xrSession) this.hostedVrCalibration = { session: xrSession, body: presentation.body, mode: presentation.mode, seq: presentation.playCalibrationSeq };
+        if (presentation && !presentation.estimatedBody && presentation.playCalibrationId !== null && xrSession) this.hostedVrCalibration = { session: xrSession, body: presentation.body, mode: presentation.mode, seq: presentation.playCalibrationSeq };
         if (flat) this.stopFrameLoop();
         this.graph?.renderer.parkHosted?.();
         this.releaseHostedVr();
@@ -4899,9 +4902,9 @@ export class AeroGame extends HTMLElement {
   }
 
   /**
-   * Camera-free Play input from the controllers (slice 3). Until a controller
-   * T-pose is held for a second the run stays calibrating; controller loss for
-   * longer than 300 ms pauses it for a fresh T-pose, like webcam tracking loss.
+   * Camera-free Play can start from live tracking without a measured profile when hosted.
+   * Standalone entry, explicit recalibration and sustained tracking loss
+   * still require a held pose.
    */
   xrPlayFrame(graph, session, frameNow, audioClock = null) {
     const presentation = this.xrPresentation, mode = this.equipmentModeForSession(session);
@@ -4911,22 +4914,36 @@ export class AeroGame extends HTMLElement {
     const activeHand = activeWorkoutHand(modifiers), seated = modifiers.includes("seated");
     const sourceIdentity = `xr-play-source:${this.sessionGeneration}`;
     const empty = Object.freeze([]);
-    if (presentation.recalibrate) { presentation.recalibrate = false; if (presentation.playCalibrationId !== null) { const lost = presentation.playCalibrationId; presentation.playCalibrationId = null; presentation.tposeSinceMs = null; this.xrEquipment = null; return { input: Object.freeze({ sourceIdentity, calibration: Object.freeze({ calibrationId: lost, readiness: "paused_tracking" }), tracking: Object.freeze({ gameplayPaused: true, freshCalibrationRequired: true }), countdownFrozen: false, latestEvidence: null, straightQualifications: empty }) }; } }
+    if (presentation.recalibrate) {
+      presentation.recalibrate = false; presentation.hostedStart = false; presentation.keptCalibration = false;
+      if (presentation.playCalibrationId !== null) { const lost = presentation.playCalibrationId; presentation.playCalibrationId = null; presentation.tposeSinceMs = null; this.xrEquipment = null; return { input: Object.freeze({ sourceIdentity, calibration: Object.freeze({ calibrationId: lost, readiness: "paused_tracking" }), tracking: Object.freeze({ gameplayPaused: true, freshCalibrationRequired: true }), countdownFrozen: false, latestEvidence: null, straightQualifications: empty }) }; } }
     // Next song in the same hosted session (m5ix.20): the previous song's T-pose is the calibration.
     if (presentation.bodyMetricsProfile && (presentation.bodyMetricsHand !== activeHand || presentation.bodyMetricsSeated !== seated)) { presentation.keptCalibration = false; presentation.bodyMetricsProfile = null; }
     const restoredBody = presentation.keptCalibration && presentation.bodyMetricsProfile ? restoreXrBodyMetrics(presentation.bodyMetricsProfile, { head, grips, activeHand }) : null;
-    if (presentation.playCalibrationId === null && presentation.keptCalibration && (!presentation.bodyMetricsProfile || restoredBody)) {
-      if (restoredBody) presentation.body = restoredBody.calibration;
+    const canRestore = presentation.keptCalibration && (!presentation.bodyMetricsProfile || restoredBody);
+    // xrInputPoses already rejects invalid controller/hand poses. Wait for the
+    // required live inputs, not a particular arm position, on hosted entry only.
+    const tracked = head && (activeHand ? grips[activeHand] : grips.left && grips.right);
+    if (presentation.playCalibrationId === null && (presentation.hostedStart ? tracked : canRestore)) {
+      presentation.hostedStart = false;
+      presentation.estimatedBody = !canRestore;
+      if (!canRestore) {
+        presentation.body = xrCalibrationFromHead(head);
+        presentation.bodyMetricsProfile = null;
+        this.hostedVrCalibration = null;
+      } else if (restoredBody) presentation.body = restoredBody.calibration;
+      presentation.recentred = true;
       presentation.keptCalibration = false; presentation.mode = mode; presentation.calibration = xrModeCalibration(presentation.body, mode); presentation.playCalibrationSeq += 1; presentation.tposeSinceMs = null; presentation.lostSinceMs = null;
       presentation.playCalibrationId = `xr-play-calibration:${this.sessionGeneration}:${presentation.playCalibrationSeq}`;
-      console.info(`[aerobeat] VR calibration restored from saved proportions; ${mode}`);
+      if (canRestore) console.info(`[aerobeat] VR calibration restored from saved proportions; ${mode}`);
       graph.renderer.setXrRig(xrRendererRig(presentation.calibration));
     }
-    if (presentation.playCalibrationId === null) {
+    if (presentation.playCalibrationId === null && !presentation.hostedStart) {
       const tposeBody = xrTposeCalibration(grips, head, { activeHand, seated }), tpose = tposeBody && xrModeCalibration(tposeBody, mode);
       if (!tpose) presentation.tposeSinceMs = null;
       else if (presentation.tposeSinceMs === null) presentation.tposeSinceMs = frameNow;
       else if (frameNow - presentation.tposeSinceMs >= XR_TPOSE_HOLD_MS) {
+        presentation.estimatedBody = false;
         console.info(`[aerobeat] VR calibration measured from the current held pose; ${mode}`);
         presentation.body = /** @type {NonNullable<typeof tposeBody>} */ (tposeBody); presentation.mode = mode; presentation.calibration = tpose; presentation.recentred = true; presentation.playCalibrationSeq += 1; presentation.tposeSinceMs = null; presentation.lostSinceMs = null;
         presentation.playCalibrationId = `xr-play-calibration:${this.sessionGeneration}:${presentation.playCalibrationSeq}`;
