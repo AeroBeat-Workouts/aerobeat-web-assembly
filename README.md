@@ -2,6 +2,12 @@
 
 Deployable composition shell for the full-parent, reconnectable `<aero-game>` Web Component.
 
+## Webcam Boxing and No Hop
+
+In webcam Boxing, each glove has a timing ring. It brightens when an incoming target reaches the glove’s depth. You still need to line up with the target and move your hand to land a punch. The hit area extends at least four glove lengths back toward the athlete. This does not extend the scoring window or change VR glove reach.
+
+In Preview, scroll down in workout modifiers to **No Hop** (Premium). Turn it on to keep notes and guards steady as they approach in webcam or VR. Obstacles and bombs already travel without this bounce. VR Boxing stays steady with either setting. No Hop does not change scoring or the initial sky entrance.
+
 ## Home → My Goal
 
 Choose a weekly target of one to seven days. Choices save immediately. Guests keep the target and current week in this browser. Signing in uses the account's own target and workout history. The default is three days.

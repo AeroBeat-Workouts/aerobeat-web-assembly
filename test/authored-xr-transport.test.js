@@ -33,6 +33,26 @@ function method(name, imports) {
   const text = production.slice(start, end + 5).trim();
   return Function(...Object.keys(imports), `return ({${text}}).${name};`)(...Object.values(imports));
 }
+test('No Hop binds trusted zero bounce only for selected workouts; VR Boxing stays steady', async () => {
+  const { createTestPresentationConfig, defaultTestPresentationConfig: authored, normalizeTestPresentationConfig } = await import('@aerobeat/web-renderer');
+  const sync = method('syncXrBoxingPresentationConfig', { createTestPresentationConfig, rendererPresentationForVariant: value => value });
+  for (const xrPresentation of [null, {}]) for (const selectedVariant of ['flow', 'boxing_collider']) {
+    let actual = authored;
+    const renderer = { get testPresentationConfig() { return actual; }, setTestPresentationConfig(value) { actual = normalizeTestPresentationConfig(value); } };
+    const graph = { renderer, content: { getSnapshot: () => ({ selectedVariant }) } };
+    const state = { xrPresentation, testPresentationConfig: authored, workoutModifiers: normalizeWorkoutModifiers({ noHop: true }), recordedTestPlayback: false };
+    sync.call(state, graph);
+    assert.deepEqual(actual, { ...authored, bounceHeightWorldUnits: 0 });
+    assert.deepEqual(workoutModifierIds(state.workoutModifiers, 'flow'), []);
+    state.workoutModifiers = defaultWorkoutModifiers;
+    sync.call(state, graph);
+    assert.equal(actual.bounceHeightWorldUnits, xrPresentation && selectedVariant === 'boxing_collider' ? 0 : authored.bounceHeightWorldUnits);
+    state.recordedTestPlayback = true;
+    state.workoutModifiers = normalizeWorkoutModifiers({ noHop: true });
+    sync.call(state, graph);
+    assert.equal(actual, authored);
+  }
+});
 const identity = { schema: 'aerobeat/equipment_config_identity', version: 1, algorithm: 'sha256', value: 'c'.repeat(64) };
 const hash = { schema: 'aerobeat/content_hash', version: 1, algorithm: 'sha256', value: 'a'.repeat(64) };
 const variant = mode => ({ variantId: `transport-${mode}`, chartId: `transport-${mode}`, mode, rulesetId: mode === 'flow' ? 'flow_colliders_v1' : 'boxing_collider_vr_v1', recipeId: null, modifierIds: [], ranked: false, localOnly: true, mapHash: hash, scoreIdentityHash: hash, provenance: { kind: 'authored' } });

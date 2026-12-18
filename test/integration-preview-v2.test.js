@@ -5,7 +5,29 @@ import assert from 'node:assert/strict';
 import { bindMenuTheme, menuMetrics, menuLayout } from '@aerobeat/web-ui/menu-kit';
 import * as primitives from '@aerobeat/theme-frutiger-aqua/primitives';
 import { renderPreviewV2 } from '../src/integration/preview-v2.js';
+import { previewScreenModel } from '../src/integration/preview-screen-model.js';
 bindMenuTheme(primitives);
+
+for (const xr of [false, true]) test(`No Hop toggles independently in the full ${xr ? 'VR' : 'webcam'} modifier list`, t => {
+  let now = 0;
+  t.mock.method(performance, 'now', () => now);
+  const f = fixture(t, { xr });
+  for (const noHop of [false, true]) {
+    f.view.model.modifiers = previewScreenModel({ playlist: { maps: [] }, imageFor: () => null, xr, paid: true,
+      modifiers: { oneHanded: null, speed: 1, ghostNotes: true, noHop } }).modifiers;
+    f.screen.update(f.view);
+    const row = f.view.model.modifiers.find(m => m.id === 'noHop');
+    assert.equal(row.label, 'No Hop');
+    assert.equal(row.selected, noHop);
+    for (let i = 0; i < 32 && f.find('preview-mod-noHop').disabled; i++) {
+      f.press('preview-workout-down');
+      now += 1000;
+      f.tick();
+    }
+    const part = f.press('preview-mod-noHop');
+    assert.deepEqual(f.calls.at(-1), ['setModifier', 'noHop', !noHop, part, { source: 'native' }]);
+  }
+});
 function vector(x=0,y=0,z=0){return{x,y,z,clone(){return vector(this.x,this.y,this.z);},sub(){return this;},copy(v){Object.assign(this,v);return this;},set(x,y,z){Object.assign(this,{x,y,z});}};}
 function fixture(t,{busy=false,paid=true,xr=false,songs=[],actions:patch={}}={}){
   const old=[globalThis.document,globalThis.innerWidth,globalThis.innerHeight];

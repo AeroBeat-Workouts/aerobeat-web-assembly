@@ -1140,7 +1140,7 @@ export class AeroGame extends HTMLElement {
         }
         this.invalidateVisualTestInteraction();
         if (!this.recordedTestPrepared && typeof graph.input.setActiveHand === "function") graph.input.setActiveHand(activeWorkoutHand(graph.content.getSnapshot().selectedVariant?.modifierIds ?? []));
-        if (contentPlayable) this.configureGameplayFromContent(false, purpose,true);
+        if (contentPlayable) this.configureGameplayFromContent(false, purpose, true, purpose === "play" && !xrInput);
         if (ownershipBailed || checkOwnership()) return this.getSnapshot();
         const resources = purpose === "visual_test" || xrInput ? Object.freeze(["audio"]) : Object.freeze(["camera", "audio"]);
         const leaseBefore = aeroGameMediaLeaseCoordinator.snapshot();
@@ -3202,12 +3202,19 @@ export class AeroGame extends HTMLElement {
     this.graph.audio.ensureMinimumDurationSeconds(minimum);
   }
 
-  /** Configure content for the explicit action purpose, preserving active Visual Test truth without entering Play calibration. @param {boolean} futureOnly @param {"play"|"visual_test"} [purpose] @param {boolean} [bindDesiredSetup] */
-  configureGameplayFromContent(futureOnly, purpose = this.gameplayContentPurpose(),bindDesiredSetup=false) {
+  /** Configure content for the explicit action purpose, preserving active Visual Test truth without entering Play calibration. @param {boolean} futureOnly @param {"play"|"visual_test"} [purpose] @param {boolean} [bindDesiredSetup] @param {boolean} [webcamPlay] */
+  configureGameplayFromContent(futureOnly, purpose = this.gameplayContentPurpose(), bindDesiredSetup=false, webcamPlay=false) {
+    // Bind once at Play start. Scoring, recording, projection and the timing rings
+    // must all see the same reach without changing saved Test or XR settings.
+    const desired = this.desiredGameSetup;
+    const playSetup = webcamPlay ? Object.freeze({ ...desired, boxingColliderVolume: Object.freeze({
+      ...desired.boxingColliderVolume, colliderDepthBackward: Math.max(4, desired.boxingColliderVolume.colliderDepthBackward),
+      colliderDepthBackwardAthleteFacing: true
+    }) }) : desired;
     const authored = this.authoredTransitionsForContent();
     if (authored) {
       if (futureOnly) throw new Error("Authored transition streams are locked for the run");
-      this.configureAuthoredTransitionGameplay(authored, purpose, bindDesiredSetup || !this.activeSessionSetup ? this.desiredGameSetup : this.activeSessionSetup);
+      this.configureAuthoredTransitionGameplay(authored, purpose, bindDesiredSetup || !this.activeSessionSetup ? playSetup : this.activeSessionSetup);
       return;
     }
     const baseContent = this.graph.content.getSnapshot();
@@ -3228,7 +3235,7 @@ export class AeroGame extends HTMLElement {
     const session=this.graph.gameplay.getSnapshot().session;
     const newSong = Boolean(session?.packageId) && session.packageId !== content.packageId;
     if (newSong) purpose = "play"; // Never preserve an outgoing Test while installing a different song.
-    const runActive=Boolean(session?.packageId)&&!newSong&&!["idle","stopped","completed"].includes(session?.state),scoring = this.graph.profiles.getActive("between_run_ruleset"),setup=bindDesiredSetup||!runActive||!this.activeSessionSetup?this.desiredGameSetup:this.activeSessionSetup;
+    const runActive=Boolean(session?.packageId)&&!newSong&&!["idle","stopped","completed"].includes(session?.state),scoring = this.graph.profiles.getActive("between_run_ruleset"),setup=bindDesiredSetup||!runActive||!this.activeSessionSetup?playSetup:this.activeSessionSetup;
     // Fresh configureContent clears run truth and binds the selected Game Setup.
     // Future-only swaps retain the coordinator's immutable collider identities,
     // including defaults for a ruleset the current run never configured.
@@ -5073,17 +5080,23 @@ export class AeroGame extends HTMLElement {
   /**
    * VR Boxing (m5ix.26): no approach bounce. The flat-screen bounce lifts each target up to 0.4 WU (6-15 cm in VR)
    * above the height it is judged at while the athlete aims; in VR targets fly straight in at their judged height.
-   * Uses the renderer's existing presentation-config seam with a zero-bounce copy of the authored config; the
-   * authored config (Flow, webcam, flat Test and the presentation authoring panel) is restored when not presenting
-   * VR Boxing. Only the renderer's visual offset changes; target timing and judging are untouched.
+   * No Hop extends this to other VR and webcam workouts. Only approach bounce changes;
+   * sky entry, judging and target timing are untouched. Restore authored motion otherwise.
    * @param {ReturnType<typeof createAeroGameServiceGraph>} graph
    */
   syncXrBoxingPresentationConfig(graph) {
     if (typeof graph?.renderer?.setTestPresentationConfig !== "function") return;
     const vrBoxing = Boolean(this.xrPresentation) && !this.recordedTestPlayback && rendererPresentationForVariant(graph.content.getSnapshot().selectedVariant) === "boxing_collider";
     const authored = this.testPresentationConfig;
-    if (vrBoxing && this.xrBoxingPresentationSource !== authored) { const c = authored; this.xrBoxingPresentationSource = c; this.xrBoxingPresentationConfig = createTestPresentationConfig(c.bounceLeadBeats, 0, c.bounceApexFraction, c.bounceRiseEasing, c.bounceFallEasing, c.normalSpawnDistanceWorldUnits, c.skyMode, c.skyPreludeHeightWorldUnits, c.skyPreludeDurationMs, c.skyPreludeEasing, c.boxingLaneSeparationWorldUnits); }
-    const wanted = vrBoxing ? this.xrBoxingPresentationConfig : authored;
+    const noHop = vrBoxing || (!this.recordedTestPlayback && this.workoutModifiers?.noHop === true);
+    if (noHop && this.noHopSource !== authored) {
+      this.noHopConfig = createTestPresentationConfig(authored.bounceLeadBeats, 0, authored.bounceApexFraction,
+        authored.bounceRiseEasing, authored.bounceFallEasing, authored.normalSpawnDistanceWorldUnits,
+        authored.skyMode, authored.skyPreludeHeightWorldUnits, authored.skyPreludeDurationMs,
+        authored.skyPreludeEasing, authored.boxingLaneSeparationWorldUnits);
+      this.noHopSource = authored;
+    }
+    const wanted = noHop ? this.noHopConfig : authored;
     // Compare with the renderer's own config: other paths (connect, the authoring panel) also set it.
     if (graph.renderer.testPresentationConfig !== wanted) graph.renderer.setTestPresentationConfig(wanted);
   }
@@ -5248,6 +5261,7 @@ export class AeroGame extends HTMLElement {
     this.hostedHudYaw = authored && this.hostedVr && this.xrPresentation ? authoredHudYawAt(authored.timeline, nowMs) : 0;
     return {
       presentation, nowMs, targets,
+      webcamBoxing: presentation === "boxing_collider" && session.purpose === "play" && this.sessionInputKind === "camera" && !this.recordedTestPlayback,
       ghostNotes: (this.workoutModifiers ?? defaultWorkoutModifiers).ghostNotes === true,
       ...(authored && this.xrPresentation ? authoredXrLaneFrames(authored.timeline, nowMs, this.xrPresentation.calibration) : {}),
       kneeEnabled, kneeHandSequences,
