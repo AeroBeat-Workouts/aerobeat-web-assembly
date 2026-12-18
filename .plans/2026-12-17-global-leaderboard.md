@@ -2,7 +2,9 @@
 
 Status: Both Latest builds are ready for Derrick’s design review. At 6:13 PM ET bb75 relayed Derrick: “global leaderboard design, I haven't seen it yet, but put it on latest and I'll review.” e5a4 owns the API and 467 owns Latest. No independent releases.
 
-Next: collect 467’s shared Guest 570 workout through Results and Preview re-entry (Personal best and fresh Global response). Preparation timed out before playback. 467 is diagnosing preparation before replay. No independent play, sign-in or Spark retry.
+Next: reconcile the Global request with 467’s existing evidence. No replay or sign-in. At 9:32 PM ET 467 reported that Guest 570 finished with 46,650 and Personal Best matched on re-entry. The exact Global request assertion failed without retaining request details. Refresh is unverified, not a confirmed product defect.
+
+Opening the playlist again clears song edits and restores the AeroBeat provider. Preview requests Global for the current mode and difficulty before the Global tab is clicked. Selecting BeatSaver Expert before playing does not imply BeatSaver on a fresh open. Compare the original assertion with any retained post-workout network evidence.
 
 Privacy passed at 9:26 PM ET. On Latest Game 57ece3e8 / UI 1128c9a1, 467 corrected Pico navigation after the first attempt stopped in Settings. The flagged signup account reached Privacy. The preference read returned HTTP 200, eligible false and enabled false. The leaderboard row was disabled. There were no preference writes. Page and global sign-out were confirmed after each attempt. This verifies exclusion, not an eligible score or opt-in.
 
