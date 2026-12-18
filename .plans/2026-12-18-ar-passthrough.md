@@ -15,6 +15,10 @@ The shipping gap was host wiring. Assembly 56003eac already provided the guard a
 
 Resume: 1 done (host wiring pushed through d92fa8dc). 2 active: replace mountain and resolve flat entry. 3 active: initial Pro IWER ended VR, but the next selection made no AR request. Use isolated port 48291 under Spark-D’s shared lock; port 5173 is occupied by another owner. Pro fixture integration-BmGpObBR.js built with Assembly 55c66f71 (separate Enter VR action) and UI 65d23846. Guest and Pro checks queued. The focused AR suite passed 117/117. Merged suite: 140 passed, three pre-existing pointer dwell failures. 4 pending verified Game handoff.
 
+## Second-click fix and Latest alignment
+
+The switch prompt covered its own target. A trusted click inside the button hit the paragraph instead of the canvas. Assembly e10ac8df moved the prompt below the controls and made it ignore pointer input. Spark-D stereo emulation now enters immersive-ar after the second click. Both eyes have transparent Home backgrounds. Daily was empty on port 48291; rerun with the supported browser origin routed to our own loopback server. The headset dots looked too faint in the actual capture. Worker 51b3960d-cd72-4609-be80-27b4686a7a34 owns contrast and UI alignment after the previous worker stopped without edits. Assembly 1c7d9763 includes served Game 4eaf7174, keeps the countdown, and passes 117 focused tests. Next: play, return to VR, verify updated Guest and Pro visuals, review and hand off.
+
 Verified worker launches and results:
 - d1cb4016-1a69-4592-b222-612bb345b0ef: dotted headset SVG and canvas path in 65d23846. Menu kit validation passed 1/1. Visual confirmation pending.
 - 8d510cd8-0e28-433b-9710-55ef4b97315f: lane transform and mode, 7 focused tests passed, 5dc2ef4a.
