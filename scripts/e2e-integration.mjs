@@ -4447,8 +4447,15 @@ async function round5FirstVertical(J) {
       }, level) && !await issuePremiumOpen());
     }
     await openDifficulty();
+    const disabledChart = p => /^beatsaver-[2-5]$/.test(p.key) && p.disabled && !p.hidden && !p.removing;
+    // Flat Preview may show only the provider heading above the fold.
+    for (let step = 0; step < 4; step++) {
+      const { parts } = await probe('chart-visibility');
+      if (parts.some(disabledChart) || !parts.some(p => p.key === 'preview-difficulty-options-down' && !p.disabled && !p.hidden && !p.removing)) break;
+      await pressPreview('preview-difficulty-options-down');
+    }
     const beforeCharts = await probe('before-charts');
-    const unavailable = beforeCharts.parts.find(p => /^beatsaver-[2-5]$/.test(p.key) && p.disabled && !p.hidden && !p.removing);
+    const unavailable = beforeCharts.parts.find(disabledChart);
     must(`${J.j} unavailable BeatSaver difficulty is disabled`, Boolean(unavailable));
     const charts = await select(unavailable.key, true);
     // A webcam click can share the last pre-click frame. Let one complete render
