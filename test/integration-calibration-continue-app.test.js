@@ -46,7 +46,7 @@ async function host({ xr = false, cancelError = null, saved = true } = {}) {
     beginCalibrationSetup: () => { throw new Error('unexpected new calibration'); },
     applyAthlete() {}, say: text => calls.push(['say', text]), message: String });
   vm.runInContext(['persistCurrentBodyCalibration', 'nativeCalibrationIsCurrent', 'hasSavedSetupCalibration', 'calibrationDisplayFrame', 'webcamView',
-    'pollCalibrationSetup', 'finishCalibrationSetup', 'releaseCalibrationVrEntry', 'cancelCalibrationSetup'].map(actual).join('\n'), context);
+    'pollCalibrationSetup', 'finishCalibrationSetup', 'finishInputSetup', 'releaseCalibrationVrEntry', 'cancelCalibrationSetup'].map(actual).join('\n'), context);
   const call = name => vm.runInContext(`${name}()`, context);
   return { ui, vertical, routes, calls, capture, saves, profile, call, changeConfiguration() { key = 'new-current'; },
     set: patch => { snapshot = { ...snapshot, ...patch }; }, snapshot: () => snapshot,
