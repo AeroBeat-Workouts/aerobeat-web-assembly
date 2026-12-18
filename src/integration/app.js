@@ -26,7 +26,7 @@ import newYears from "@aerobeat/theme-new-years";
 import { createMenu, createThemeRegistry, createThemeSwitcher } from "../menu/index.js";
 import { bindNativeWebcamWrists } from "../menu/native-webcam.js";
 import { createCameraMenuControls, CAMERA_MENU_CONTROLS_SETTING } from "./camera-menu-controls.js";
-import { createApiContent, fetchPremiumPlaylists, priorDailies, toMenuPlaylist } from "./api-content.js";
+import { createApiContent, fetchPremiumPlaylists, isApiPlaylist, priorDailies, toMenuPlaylist } from "./api-content.js";
 import { createNextSongPreparation } from "./next-song.js";
 import { createSongPreparation, preparationFailureDetails } from "./song-preparation.js";
 import { createRunRecipe, selectedApiRecipe, applyRunAuthoredSelection } from "./run-recipe.js";
@@ -52,7 +52,8 @@ import { ownBirthday, birthdayDateError, birthdayPayload, stepBirthdayDay, isLoc
 import { createKitHost } from "./kit/adapter.js";
 import { createRound5Host } from "./round5-host.js";
 import { createMenuKit, attachSharedMenuFraming } from "./home-kit.js";
-import { renderHomeV2 } from "./home-v2.js";
+import { renderHomeV2, renderWeeklyGoal } from "./home-v2.js";
+import { guestWeek } from "./guest-week.js";
 import { renderPreviewV2 } from "./preview-v2.js";
 import { renderSearchV2 } from "./search-v2.js";
 import { playlistSearchResults } from "./search-playlists.js";
@@ -341,13 +342,13 @@ function bindRound5(m) {
     } catch { /* Storage unavailable: keep the selector. */ }
   }
   round5Host = createRound5Host({ menu: m, pc, makeSharedKit: createMenuKit,
-    sharedRoutes: ["home", "preview", "search", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "settings-more", "info", "playing", "paused", "between", "results", "library", "archive", "for-you", ...ONBOARDING_V2_ROUTES] });
+    sharedRoutes: ["home", "weekly-goal", "preview", "search", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "settings-more", "info", "playing", "paused", "between", "results", "library", "archive", "for-you", ...ONBOARDING_V2_ROUTES] });
   const host = round5Host;
   const offHomeFraming = attachSharedMenuFraming(m, host,
     () => state.mode === "menu" && !m.hidden,
     () => {
       if (state.mode !== "menu") return;
-      if (["home", "preview", "search", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "settings-more", "info", "results", "library", "archive", "for-you"].includes(host.route)) showRound5(host.route);
+      if (["home", "weekly-goal", "preview", "search", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "settings-more", "info", "results", "library", "archive", "for-you"].includes(host.route)) showRound5(host.route);
       else if (ONBOARDING_V2_ROUTES.includes(host.route)) host.screen?.update();
     });
   let nativeScreen = m.screen?.id, cameraFrameAt = 0, gameplayService = null, offGameplay = null, tornDown = false;
@@ -1175,9 +1176,55 @@ async function cancelCalibrationSetup() {
   calibrationUi.autoReturn = false; calibrationUi.recalibrating = false; calibrationUi.complete = false; calibrationUi.requestKey = null;
   showRound5("setup"); // Back leaves measurement; a cleared mode is never silently restored.
 }
+// Read only the current week. A full auth refresh would also restart account setup.
+async function refreshHomeWeek() {
+  const athlete = auth.athlete;
+  if (!athlete || athlete.ageRequired) return;
+  const request = vertical.weekRequest = {};
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (!tz) return;
+    const { body } = await auth.api.request(`/v1/me?tz=${encodeURIComponent(tz)}`);
+    if (request !== vertical.weekRequest || auth.athlete !== athlete || body?.athleteId !== athlete.athleteId || !body.progress) return;
+    vertical.homeWeek = { athlete, progress: body.progress };
+    if (["home", "weekly-goal"].includes(vertical.route)) refreshRound5();
+  } catch { /* Keep the last known week if offline. */ }
+}
+
+function weekView() {
+  const athlete = auth.athlete;
+  if (!athlete) return { guestWeek: guestWeek(pickerStorage()) };
+  const week = vertical.homeWeek?.athlete === athlete ? vertical.homeWeek.progress : athlete.progress;
+  const saving = vertical.goalSave?.athlete === athlete;
+  return { savingGoal: saving, progress: { ...week, goalDays: saving ? vertical.goalSave.goalDays : week?.goalDays ?? athlete.prefs?.goalDays ?? 3 } };
+}
+
+async function chooseGoal(goalDays) {
+  const athlete = auth.athlete;
+  if (!Number.isInteger(goalDays) || goalDays < 1 || goalDays > 7 || (athlete && vertical.goalSave?.athlete === athlete)) return;
+  try {
+    if (!athlete) guestWeek(pickerStorage(), { goalDays });
+    else {
+      vertical.goalSave = { athlete, goalDays };
+      refreshRound5();
+      const { status, body } = await auth.api.request("/v1/me/prefs", { method: "PUT", body: { goalDays } });
+      if (auth.athlete !== athlete) return;
+      if (status !== 200 || body?.prefs?.goalDays !== goalDays) throw new Error("Goal not saved");
+      vertical.weekRequest = null;
+      vertical.homeWeek = { athlete, progress: weekView().progress };
+      void refreshHomeWeek();
+    }
+  } catch {
+    if (auth.athlete === athlete) say("Couldn't save your weekly goal. Please try again.");
+  } finally {
+    if (vertical.goalSave?.athlete === athlete) vertical.goalSave = null;
+    if (auth.athlete === athlete && ["home", "weekly-goal"].includes(vertical.route)) refreshRound5();
+  }
+}
+
 function primaryView() {
   const shared = { paid: paidWorkoutAccess(), signedIn: Boolean(auth.athlete), loading: vertical.busy, error: vertical.error };
-  if (vertical.route === "home") return { ...shared, progress: auth.athlete?.progress ?? null, handle: auth.athlete?.friends?.handle, tierLabel: tierLabel(state.athleteTier),
+  if (["home", "weekly-goal"].includes(vertical.route)) return { ...shared, ...weekView(), handle: auth.athlete?.friends?.handle, tierLabel: tierLabel(state.athleteTier),
     loading: content.playlistOfTheDay.source === "loading" && !contentError, error: vertical.error || contentError,
     daily: ["loading", "empty"].includes(content.playlistOfTheDay.source) ? null : playlistView(content.playlistOfTheDay),
     cards: priorDailies(content).map(playlistView),
@@ -1448,7 +1495,7 @@ function refreshRound5() {
   preparePreviewSong();
   if (vertical.route === "search" && vertical.searchXr !== Boolean(menu.xr.active)) { showRound5("search"); return; }
   if (vertical.route === "results") round5Host.update(resultsView());
-  else if (["home", "preview", "search", "options"].includes(vertical.route)) round5Host.update(primaryView());
+  else if (["home", "weekly-goal", "preview", "search", "options"].includes(vertical.route)) round5Host.update(primaryView());
   else if (vertical.route === "setup-webcam") round5Host.update(onboardingView("setup-webcam", webcamView()));
   else if (vertical.route === "setup-vr") round5Host.update(vrSetupView());
   else if (vertical.route === "friends") round5Host.update(friendsMenuView());
@@ -1528,7 +1575,7 @@ function showRound5(route, supplied = null, actions = null) {
     if (input === "vr") calibrationUi.autoReturn = true;
     route = input === "vr" ? "setup-vr" : input === "webcam" ? "setup-webcam" : "setup";
   }
-  if (!["home", "preview", "search", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "settings-more", "info", "results", "library", "archive", "for-you", "sign-in", ...ONBOARDING_V2_ROUTES].includes(route)) {
+  if (!["home", "weekly-goal", "preview", "search", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "settings-more", "info", "results", "library", "archive", "for-you", "sign-in", ...ONBOARDING_V2_ROUTES].includes(route)) {
     say(`Could not open ${route}: this page is not available.`);
     return false;
   }
@@ -1573,8 +1620,11 @@ function showRound5(route, supplied = null, actions = null) {
         test: () => { if (current()) onItem({ screen: "results", data: { action: "test" }, xr: Boolean(menu.xr.active) }); },
         home: () => { if (current()) showRound5("home"); },
       });
-    } else if (route === "home") {
-      screen = renderHomeV2(kit, view, {
+    } else if (route === "home" || route === "weekly-goal") {
+      void refreshHomeWeek();
+      const render = route === "home" ? renderHomeV2 : renderWeeklyGoal;
+      screen = render(kit, view, {
+        goal: () => showRound5("weekly-goal"), chooseDays: chooseGoal,
         selectPlaylist, home: () => showRound5("home"), library: () => legacyPlace("library"), search: () => showRound5("search"),
         ...destinations, friends: () => showRound5("friends"), account: () => { void showAccountPlace(); }, settings: () => showRound5("settings"),
         calibrate: requestRecalibration,
@@ -1994,7 +2044,7 @@ async function startRun(purpose, playlist, map, xr, queue = [map]) {
     vertical.previewPreparation = null;
     state.run = Object.assign(reusable ? preview : {}, { purpose, video: videoEnabled(), calorieOwner: dataAccountId(), map, playlist, xr,
       recipe: reusable && JSON.stringify(preview.recipe) === JSON.stringify(recipe) ? preview.recipe : recipe, settings: reusable ? preview.settings : settings,
-      guest: !auth.athlete, completionId: auth.athlete && purpose === 'play' ? crypto.randomUUID?.() : undefined,
+      guest: !auth.athlete, workoutOwner: auth.athlete?.athleteId, completionId: auth.athlete && purpose === 'play' ? crypto.randomUUID?.() : undefined,
       boardOwner: boardKey(playlist), queue: songs, position: Math.max(0, songs.indexOf(map)), songs: [] });
     if (purpose === "play" && songs.length === playlist.maps.length) apiContent.playlistStarted(playlist);
     await playSong(state.run);
@@ -2228,9 +2278,18 @@ function backToMenu() {
     const durationSec = run.songs.length && run.songs.every(song => Number.isFinite(song.timelinePositionMs) && song.timelinePositionMs >= 0)
       ? run.songs.reduce((ms, song) => ms + song.timelinePositionMs, 0) / 1000 : null;
     const points = run.songs.reduce((t, song) => t + (song.score ?? 0), 0);
-    const leaderboard = !partial && auth.athlete && !run.guest && run.calorieOwner === dataAccountId() ? leaderboardRun(run) : undefined;
-    const pending = apiContent.playlistFinished(run.playlist, { partial, points, durationSec,
-      ...(leaderboard && { leaderboard, completionId: run.completionId }) });
+    const sameOwner = run.guest ? !auth.athlete : auth.athlete && run.workoutOwner === auth.athlete?.athleteId;
+    const workout = !partial && sameOwner && !run.guest && run.completionId;
+    const pending = sameOwner ? apiContent.playlistFinished(run.playlist, { partial, points, durationSec,
+      ...(workout && { leaderboard: leaderboardRun(run), completionId: run.completionId }) }) : undefined;
+    if (workout) {
+      void pending?.then(status => {
+        if (status === 201 && run.workoutOwner === auth.athlete?.athleteId) void refreshHomeWeek();
+      });
+    } else if (run.guest && sameOwner && !partial && isApiPlaylist(run.playlist)) {
+      try { guestWeek(pickerStorage(), { completed: true }); }
+      catch { say("Couldn't save this workout on this device."); }
+    }
     publicBoard.reset();
     const { id, source, generated } = run.playlist;
     if (!partial && id && !generated && source !== 'library' && source !== 'my-music') {
@@ -2423,7 +2482,7 @@ async function applyAthlete() {
   vertical.progress = undefined; vertical.progressMine = null;
   syncDifficulty();
   syncKitTheme();
-  if (round5Host?.active && ["home", "preview", "options", "settings", "account", "themes"].includes(vertical.route)) {
+  if (round5Host?.active && ["home", "weekly-goal", "preview", "options", "settings", "account", "themes"].includes(vertical.route)) {
     if (vertical.route === "account") void showAccountPlace();
     else showRound5(vertical.route);
   }
