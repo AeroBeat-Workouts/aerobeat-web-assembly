@@ -30,7 +30,7 @@ import { homeV2UtilityScreens } from './screens-home-v2-utilities.js';
 import { previewV2Screens, previewModifiers, previewV2State, previewShuffled, previewV2Model } from './screens-preview-v2.js';
 import { themeV2Screens, themeV2State } from './screens-theme-v2.js';
 import { infoV2Screens } from './screens-info-v2.js';
-import { createV2Screens, createV2State, resetCreateV2, mixedDraftV2, ALLOW_BEATSAVER_MIX } from './screens-create-v2.js';
+import { createV2Screens } from './screens-create-v2.js';
 import { recordingsV2Screens, recordingsV2State, resetRecordingsV2 } from './screens-recordings-v2.js';
 import { avatarV2Screens, avatarV2State, resetAvatarV2, AVATAR_ICONS } from './screens-avatar-v2.js';
 import { under13Screens, u13State, resetU13, becomeChild, becomeParent, parentAllows, childAccount, SAMPLE_GRANTS, CHILD_MARKETS } from './screens-under13.js';
@@ -596,7 +596,7 @@ window.__ml = {
   /** Settings > Theme: the single theme seam (theme-seam.js) and its review-local list state. */
   applyTheme, themeV2State, themeRows,
   /** Home v2 CREATE / RECORDINGS discussion mockups (review-local fixtures). */
-  createV2State, resetCreateV2, mixedDraftV2, ALLOW_BEATSAVER_MIX, recordingsV2State, resetRecordingsV2,
+  recordingsV2State, resetRecordingsV2,
   /** Home v2 Settings > Avatar discussion mockup (review-local). */
   avatarV2State, resetAvatarV2, AVATAR_ICONS,
   /** Under-13 child accounts with parental consent (review-local mockup, no provider or service). */
