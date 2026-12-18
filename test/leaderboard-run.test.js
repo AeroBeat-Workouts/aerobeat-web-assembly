@@ -31,13 +31,13 @@ test('edits serialize in playlist order even when shuffled; equal dimensions col
   songEdits.set(maps[0], { skipped: false });
   const board = { mode: 'mixed', difficulty: 'auto,4', provider: 'aerobeat,beatsaver' };
   assert.deepEqual(leaderboardBoard({ ...choices, maps, songEdits }), board);
-  assert.deepEqual(leaderboardRun(r), { ...board, songs: [{ id: 'a1', points: 100, difficulty: '3' }, { id: 'f2', points: 0 }] });
+  assert.deepEqual(leaderboardRun(r), { ...board, songs: [{ id: 'a1', points: 100, difficulty: 3 }, { id: 'f2', points: 0 }] });
   songEdits.set(maps[0], { difficulty: 4 });
   assert.equal(leaderboardRun(r).difficulty, '4');
   songEdits.set(maps[0], { skipped: true });
   assert.equal(leaderboardRun(r), undefined);
   songEdits.clear();
-  assert.deepEqual(leaderboardRun(r), { ...leaderboardBoard(choices), songs: [{ id: 'a1', points: 100, difficulty: '3' }, { id: 'f2', points: 0, difficulty: '2' }] });
+  assert.deepEqual(leaderboardRun(r), { ...leaderboardBoard(choices), songs: [{ id: 'a1', points: 100, difficulty: 3 }, { id: 'f2', points: 0, difficulty: 2 }] });
 });
 
 test('Auto needs a resolved chart for each Auto song, not for fixed selections', () => {

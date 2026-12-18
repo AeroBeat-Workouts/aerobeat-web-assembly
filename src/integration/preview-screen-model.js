@@ -67,11 +67,13 @@ export function previewScreenModel(view) {
     completions: finite(completions) ? `${completions} ${completions === 1 ? 'completion' : 'completions'}` : null,
     friends: board.sort((a, b) => b.points - a.points)
       .map(row => [row.handle, points(row.points), row.self === true]),
-    global: [],
+    global: (view.globalScores?.rows ?? []).filter(row => finite(row?.points) && copy(row.handle).trim() && Number.isInteger(row.rank) && row.rank > 0)
+      .slice(0, 10).map(row => [row.handle, points(row.points), false, row.rank]),
     audienceCopy: {
       friends: { label: 'Friends', detail: !view.signedIn ? 'Sign in to see friend scores.'
         : loading ? 'Loading friend scores…' : 'No friend scores yet.' },
-      global: { label: 'Global', detail: 'Global scores are unavailable.' },
+      global: { label: 'Global', detail: view.globalScores?.loading ? 'Loading global scores…'
+        : view.globalScores?.rows ? 'No global scores yet.' : 'Global scores are unavailable.' },
     },
   };
   return {

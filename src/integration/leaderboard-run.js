@@ -41,7 +41,7 @@ export function leaderboardRun(run) {
     if ((run.settings.songEdits?.get(map)?.difficulty ?? run.settings.difficulty) === 'auto') {
       const resolved = level(result.difficulty);
       if (!resolved || resolved === 'auto') return;
-      song.difficulty = resolved;
+      song.difficulty = Number(resolved);
     }
     songs.push(song);
   }
