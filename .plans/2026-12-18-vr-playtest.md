@@ -2,7 +2,17 @@
 
 Additional Coordinator assignment aerobeat-web-assembly-23riq (Derrick 4:20 PM ET), same owner. After the VR slice, reset webcam framing after Boxing for loading, Up Next and Results. Remove the stale Release cue and restore webcam selection of Resume after recalibration. Exercise with fake camera on Spark-D, hand to 467, verify Latest and document review here. Tracker keys boxing-panels, release, webcam-resume. No new UI.
 
-## Delivery status — December 18, 5:06 PM ET
+## Delivery status — December 18, 5:35 PM ET
+
+VR passed Latest Guest 0d0a1983, integration-B-iRL7aV.js. Reviewer 98addc30-3985-4754-8a42-1866628ae7b5 verified centered start, same session paused at 0.455983 seconds, manual Resume to 1.061694 seconds. Emulated, not physical Quest. Cookie: latest-xr-dec18 under the review folder below.
+
+Boxing passed locally on integration-D8jye5gK.js. PlayCanvas did not emit the app event used for framing. Use prerender instead and drive the regression with real AppBase.render (10/10 with matching UI). Both 90-second songs completed. Up Next and Results now fit, including footer controls (cam-box-five/desktop). Next: prove tracked Resume after recalibration, review and verify the published build. Spark-D reserved for Home soak until 6:00 PM ET.
+
+### Earlier checkpoint — 5:26 PM ET
+
+467 published the VR changes at 5:22 PM ET. Latest Guest verification started on Spark-D. The combined local build passed both VR checks again. The signed-out webcam fixture ran two full Boxing songs through normal completion. Results fits, but Up Next still extends below the screen (cam-box-four/desktop/settled-0.png). Reopened framing with e7bd58fb. Correct this and rerun before integration. Tracked Resume remains under test.
+
+### Earlier checkpoint — 5:06 PM ET
 
 1. Done locally: VR fixes, emulated playback, independent review and integration handoff.
 2. Done in source: webcam fixes and camera projection regressions pushed in 34d689f2. Spark-D Guest build integration-JiP5QmF1.js shows no Release and real wrist controls returned. The first hold selected Next Song, not Resume.

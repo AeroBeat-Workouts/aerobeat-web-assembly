@@ -62,7 +62,7 @@ export function attachSharedMenuFraming(menu, host, isMenuVisible, refresh) {
   }
   // Both native camera and public kit layout run during update. Hit planes are
   // children of these roots, so pixels and native targets move together.
-  menu.app.on('postupdate', frameFlatUi);
+  menu.app.on('prerender', frameFlatUi);
   const canScroll = () => host.active && isMenuVisible() && !menu.destroyed && !menu.moving &&
     !(host.route === 'preview' && host.screen?.snapshot?.()?.modal);
   menu.xr?.setScrollRegions?.(() => canScroll() ? getScrollRegions(menu) : []);
@@ -116,7 +116,7 @@ export function attachSharedMenuFraming(menu, host, isMenuVisible, refresh) {
     clearConfirm();
     unmount?.();
     menu.xr?.setScrollRegions?.(null);
-    menu.app.off('postupdate', frameFlatUi);
+    menu.app.off('prerender', frameFlatUi);
     if (!menu.xr.active) for (const part of placed) restore(part);
     placed.clear(); offMenu();
   }, { tick: offMenu.tick, reset: offMenu.reset });
