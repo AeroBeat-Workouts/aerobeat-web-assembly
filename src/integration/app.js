@@ -1407,8 +1407,11 @@ function speculativeFirstSong() {
   }
   const playlist = content.playlistOfTheDay;
   if (vertical.route !== "home" || !playlist || ["loading", "empty"].includes(playlist.source) || playlist.removed) return null;
+  // BeatSaver charts need Preview's chart readiness first; Home would only waste an attempt.
+  const charts = vertical.charts ?? "aerobeat";
+  if (charts !== "aerobeat") return null;
   // Match what opening the Daily's Preview selects: catalog order, no song edits.
-  return { playlist, map: previewQueue(playlist.maps ?? [])[0], selected: { charts: vertical.charts ?? "aerobeat" } };
+  return { playlist, map: previewQueue(playlist.maps ?? [])[0], selected: { charts } };
 }
 function preparePreviewSong() {
   if (starting || state.mode !== "menu") return;
