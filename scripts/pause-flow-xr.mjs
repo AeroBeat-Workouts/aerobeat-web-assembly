@@ -219,7 +219,7 @@ async function candidateJourney() {
     assert(playing.retained && playing.audio && playing.tracking && playing.map && playing.session);
     assert.equal(hud.song.top, hud.score.top);
     assert.deepEqual(hud.plate, hud.song);
-    assert.equal(hud.video.top, hud.score.top - 332, 'Raised player shifted');
+    assert.equal(hud.video.top, hud.score.top, 'Center player must align with both side panels');
     if (missingCover) {
       assert(report.blocked && hud.cover === missingCover, 'Did not block the active song artwork');
       assert.equal(hud.song.height, 320, 'Artwork gap remains');
