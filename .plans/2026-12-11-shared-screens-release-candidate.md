@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**Dec 17, 11:21 PM ET — Up Next #1557 delivered.** The Coordinator confirmed Derrick approved it at 6:13 PM ET. The new wording and smooth fill are on Latest for Derrick’s own review. Game shows preparation stages, not time remaining. The bar eases toward the next milestone while importing. Camera or controller readiness waits for the athlete. The countdown is separate. Demo uses timed loading. The long-import and retry test passed on `7751b173`. No behavior change.
+
+C99 closed calibration #1915 and webcam Pause #1913. Latest Game source matches the privately motion-tested Pause implementation and passed 11/11 focused tests. This is not a new installed motion check. Retain the Admin #1626 and Themes #1723 evidence separately; no repeat Admin session.
+
 **Dec 17, 11:13 PM ET — 0ruxr.45 #436 remains open.** 06f3 closed 685l #441 after independent review of Expert BeatSaver retention and 1l3p after Guest audience checks on desktop and phone (`a3701e21`). These do not prove signed-in personal or ranked Friends scores. At 11:15 PM ET, 16/16 score and Preview tests passed on `7751b173` (source only). The Coordinator approved observing Personal and ranked Friends only during the next authorized catalog session with an eligible existing account that already has shared scores. No extra session or data changes. Leave catalog refresh and Fever ×8 for authorized playback only.
 
 7941 confirmed that Demo `adb14347` intentionally keeps the Aqua environment while changing the interface theme. Reviewers `a14bd7e0` and `2482e1a7` checked this distinction. All four desktop journeys were exercised on Demo and across earlier Game builds, not all on `7751b173`. No headset or full visual acceptance claimed.
