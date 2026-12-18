@@ -6,6 +6,10 @@ import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { installIwerFlowActor, stopIwerFlowActor } from './iwer-flow-actor.mjs';
 
+import { observeCovers } from './observe-play-covers.mjs';
+
+// CHECK_PLAY_COVERS=1 adds throttled workout texture and network samples to pause-flow.json.
+const checkCovers = process.env.CHECK_PLAY_COVERS === '1';
 const [, , url, out] = process.argv;
 const iwer = readFileSync(process.env.AEROBEAT_IWER || new URL(import.meta.resolve('iwer/build/iwer.min.js')), 'utf8');
 if (url === '--check') {
@@ -18,7 +22,8 @@ mkdirSync(out, { recursive: true });
 const ws = process.env.AEROBEAT_E2E_BROWSER_WS;
 const browser = ws ? await chromium.connect(ws) : await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH,
-  args: ['--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'],
+  args: ['--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required',
+    ...(checkCovers ? ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] : [])],
 });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
 const report = { url, profile: 'IWER Quest 2', frames: {}, errors: [] };
@@ -116,10 +121,24 @@ async function shot(name) {
   return state;
 }
 try {
+  if (checkCovers) {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+    report.cpuRate = 4;
+    await page.addInitScript(observeCovers);
+  }
   await page.addInitScript({ content: `${iwer}\n;(() => { const d = new IWER.XRDevice(IWER.metaQuest2); d.installRuntime({forceInstall:true}); window.__xrDevice=d; })();` });
   assert((await page.goto(url, { waitUntil: 'load', timeout: 90000 }))?.ok());
   await wait(() => window.__integration?.round5?.route === 'setup' && window.__integration.menu.xr.available, null, 90000);
   report.build = await page.evaluate(() => window.__integration.build);
+  if (checkCovers) {
+    report.renderer = await page.evaluate(() => {
+      const gl = window.__integration.menu.app.graphicsDevice.gl;
+      const debug = gl.getExtension('WEBGL_debug_renderer_info');
+      return gl.getParameter(debug?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER);
+    });
+    assert.match(report.renderer, /SwiftShader/i, 'Cover capture requires SwiftShader, including on connected browsers');
+  }
   await select('setup-vr'); // Trusted click also requests the session. No second entry or Continue.
   await wait(() => window.__integration.menu.app.xr.active && window.__integration.round5.route === 'setup-vr');
   await page.evaluate(() => {
@@ -151,7 +170,10 @@ try {
   await wait(() => window.__integration.round5.route === 'preview' && !window.__integration.menu.moving);
   await shot('preview');
   await select('preview-workout-cta');
-  await wait(o => ['between', 'playing'].includes(o.read().route), probe);
+  await wait(([o, covers]) => {
+    const s = o.read();
+    return s.route === 'playing' || (s.route === 'between' && (!covers || s.visible.includes('between-song')));
+  }, [probe, checkCovers]);
   await shot('workout-start');
   await wait(o => {
     const s = o.read(); return s.preparation === 'error' || (s.state === 'playing' && s.audio && s.visible.includes('hud-pause'));
@@ -215,6 +237,13 @@ try {
   else await page.screenshot({ path: join(out, 'failure.png'), timeout: 5000 }).catch(() => {});
   throw error;
 } finally {
+  if (checkCovers) {
+    // Keep partial evidence on journey failures. A pause-flow pass isn't a cover verdict.
+    report.covers = await page.evaluate(() => window.__playCovers()).catch(() => null);
+    report.missingCompressedCovers = ['between', 'playing', 'paused'].filter(route =>
+      !report.covers?.samples.some(s => s.route === route && s.visible && s.upload?.calls > 0 &&
+        s.width === s.expectedEdge && s.height === s.expectedEdge));
+  }
   writeFileSync(join(out, 'pause-flow.json'), JSON.stringify(report, null, 2));
   await browser.close();
 }
