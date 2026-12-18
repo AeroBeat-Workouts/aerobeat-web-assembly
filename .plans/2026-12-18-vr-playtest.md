@@ -2,6 +2,13 @@
 
 Additional Coordinator assignment aerobeat-web-assembly-23riq (Derrick 4:20 PM ET), same owner. After the VR slice, reset webcam framing after Boxing for loading, Up Next and Results. Remove the stale Release cue and restore webcam selection of Resume after recalibration. Exercise with fake camera on Spark-D, hand to 467, verify Latest and document review here. Tracker keys boxing-panels, release, webcam-resume. No new UI.
 
+## Delivery status — December 18, 5:06 PM ET
+
+1. Done locally: VR fixes, emulated playback, independent review and integration handoff.
+2. Done in source: webcam fixes and camera projection regressions pushed in 34d689f2. Spark-D Guest build integration-JiP5QmF1.js shows no Release and real wrist controls returned. The first hold selected Next Song, not Resume.
+3. Active: verify the same song advances after a tracked Resume. Then use a signed-out two-song Boxing fixture for loading, Up Next and Results. Review screenshots and hand off to 467. No signed account or entitlement changes.
+4. Pending both: after publication, verify Latest, check Demo applicability, obtain fresh independent review and record results before closure. No installed passes yet.
+
 ## Start facing forward and recover from the Quest menu
 
 In progress — aerobeat-web-assembly-zhi31, owner session-c99ab301-b2fd-439d-a9ca-7dc301f546f6. Goal cap: Maximum safe integer. Acceptance tracker: facing, recovery. No new UI or golden.
