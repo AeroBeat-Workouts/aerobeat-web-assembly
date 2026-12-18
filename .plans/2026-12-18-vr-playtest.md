@@ -2,7 +2,15 @@
 
 Additional Coordinator assignment aerobeat-web-assembly-23riq (Derrick 4:20 PM ET), same owner. After the VR slice, reset webcam framing after Boxing for loading, Up Next and Results. Remove the stale Release cue and restore webcam selection of Resume after recalibration. Exercise with fake camera on Spark-D, hand to 467, verify Latest and document review here. Tracker keys boxing-panels, release, webcam-resume. No new UI.
 
-## Delivery status — December 18, 5:43 PM ET
+## Delivery status — December 18, 6:41 PM ET
+
+The goal is active. The first queued scan left no results after restart. The recovered scan finished on the local build. Next: sample more Boxing holds, prove webcam Resume, then check combined Latest and request independent review. Tickets #1959 and #1954 remain open.
+
+### Camera test diagnosis
+
+Problem: “Timed out waiting for tracked webcam Resume” after T-pose pause and Recalibrate. Expected: same song advances. Recorded frames pass through Chromium, pose tracking, shoulder-relative wrist projection and the menu hold handler. The closest stable Home sample of 62 (1-011) landed at x325–339, y353, outside the paused Resume rectangle (x390–633, y328–361). Smaller viewports moved the target too. Other holds activated Next or Recalibrate, so missing tracking is less likely than a missed button. Home and Pause may still differ. Verify another recorded pose against the live rectangle and require tracked consumption and advancing time in pause-flow-flat.mjs. Do not change product hit areas.
+
+### Earlier checkpoint — 5:43 PM ET
 
 Both fixes are with 467. Latest UI Demo exposes menu components but not hosted gameplay or calibration, so these checks apply to Latest Game only. The original session error is cleared. No product blocker is recorded.
 
