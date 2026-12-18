@@ -2,6 +2,7 @@
 // Source-only execution of exact AeroGame methods, with the actual native SDK
 // and XR pose/calibration functions. No DOM/Canvas/browser/headset acceptance.
 import test from 'node:test';
+import { playCountdown } from '../src/play-countdown.js';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createAeroGameplaySessionCoordinator, createAeroPrototypeProfileRegistry } from '@aerobeat/web-gameplay';
@@ -78,7 +79,7 @@ function harness(t) {
   };
   const timeline = createAuthoredTransitionTimeline({ schema: 'aerobeat.musical-variants', schemaVersion: 3, plannerVersion: '3.0.0', durationMs: 60000, plans: [modePlan, headingPlan], stanceActions: [] });
   const prepared = { graph, packageId: flow.packageId, generation: 1, flow, boxing, timeline, segments: [{ startMs: 0, endMs: 10000, content: flow }, { startMs: 10000, endMs: 40000, content: boxing }, { startMs: 40000, endMs: Infinity, content: flow }] };
-  const imports = { xrCalibrationFromHead, restoreXrBodyMetrics, authoredContentAt, authoredFrameSongMs, authoredTransitionStateAt, authoredXrLaneState, activeWorkoutHand, gameplayRulesetIds, flowGameplayRulesetIds, boxingGameplayRulesetIds, equipmentColliderAnchors, xrRenderEquipmentPoses, xrModeCalibration, xrRendererRig, xrTposeCalibration,
+  const imports = { playCountdown, xrCalibrationFromHead, restoreXrBodyMetrics, authoredContentAt, authoredFrameSongMs, authoredTransitionStateAt, authoredXrLaneState, activeWorkoutHand, gameplayRulesetIds, flowGameplayRulesetIds, boxingGameplayRulesetIds, equipmentColliderAnchors, xrRenderEquipmentPoses, xrModeCalibration, xrRendererRig, xrTposeCalibration,
     xrEquipmentFrame: options => { samples.push(options); return xrEquipmentFrame(options); },
     XR_TPOSE_HOLD_MS: 1000, XR_LOSS_PAUSE_MS: 300,
     // Unrelated visual tuning/UI adapters have no bearing on gear construction.
@@ -129,6 +130,24 @@ for (const profile of [null, { version: -1 }]) test(`hosted VR starts from live 
   assert.equal(input(341).calibration.readiness, 'paused_tracking');
   host.xrInputPoses = () => grips;
   assert.equal(input(350).calibration.readiness, 'calibration_required');
+});
+
+test('hosted VR sends native start and resume digits to the lane sign only during countdown', t => {
+  const { host, graph, game, renders } = harness(t);
+  host.hostedVr = {};
+  const snapshot = game.getSnapshot();
+  for (const reason of ['initial_start', 'manual_resume', 'tracking_resume']) {
+    for (const value of [3, 2, 1]) {
+      const countdown = { reason, value, timestampMs: (3 - value) * 1000 };
+      const gameplay = { getSnapshot: () => ({ ...snapshot, session: { ...snapshot.session, state: 'countdown' }, countdown }) };
+      host.renderGameplay({ ...graph, gameplay });
+      assert.deepEqual(renders.at(-1).frame.signCountdown, reason === 'tracking_resume' ? undefined : {
+        label: String(value), stepAt: countdown.timestampMs, progress: (3 - value) / 3
+      });
+    }
+    host.renderGameplay(graph);
+    assert.equal(renders.at(-1).frame.signCountdown, undefined);
+  }
 });
 
 test('hosted VR pause and completion retire targets without losing equipment or resume content', t => {
