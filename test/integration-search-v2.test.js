@@ -118,17 +118,11 @@ for(const xr of [false,true])test(`native typing lifetime survives topology chan
   session.request.onSubmit('duplicate');assert.equal(f.calls.length,1);
   f.screen.remove();assert.equal(session.cleanups,1);
 });
-test('XR SDK input redraws the Search draft and commits the final system value once', t => {
+test('XR SDK key panel redraws the Search draft and its Search key commits once (gtj6w)', t => {
   const f = fixture(t, { xr: true, sdk: true });
   const create = document.createElement;
-  class Input extends EventTarget {
-    style = {};
-    setAttribute() {}
-    focus() { document.activeElement = this; }
-    remove() { document.activeElement = null; }
-  }
-  document.createElement = tag => tag === 'input' ? new Input() : create(tag);
-  document.body = { appendChild() {} };
+  let inputs = 0;
+  document.createElement = tag => { if (tag === 'input') inputs++; return create(tag); };
   const painted = [];
   const canvas = new Proxy({
     measureText: s => ({ width: s.length * 7, actualBoundingBoxAscent: 20 }),
@@ -137,20 +131,34 @@ test('XR SDK input redraws the Search draft and commits the final system value o
   const field = f.find('search-field');
   field.redraw = () => field.draw(canvas, field.w, field.h, field);
   f.press('search-field');
-  const input = document.activeElement;
-  assert.equal(input.id, 'search-v2-input');
-  input.value = 'linkin park';
-  input.dispatchEvent(new Event('input'));
-  assert.equal(painted.at(-1), input.value);
-  assert.deepEqual(f.calls, []);
-  input.value = 'linkin park live';
-  input.dispatchEvent(new Event('blur'));
-  input.dispatchEvent(new Event('blur'));
-  assert.deepEqual(f.calls, [['search', 'linkin park live']]);
-  assert.equal(document.activeElement, null);
+  assert.equal(inputs, 0, 'XR Search never creates or focuses a DOM input');
+  const results = f.find('search-results'), done = f.find('search-keyboard-done');
+  assert.equal(done.label, 'Search');
+  for (const key of [...f.kit.items].filter(p => p.name?.startsWith('key-') || p === done)) {
+    assert.ok(Math.abs(key.x - results.x) + key.w / 2 <= results.w / 2 - 24 && Math.abs(key.y - results.y) + key.h / 2 <= results.h / 2 - 24, `${key.name} inside the results column`);
+  }
+  for (const _ of 'Actual query') f.press('key-back'); // The panel edits the current query.
+  assert.equal(painted.at(-1), 'Playlists or songs');
+  for (const ch of 'linkin_park') f.press('key-' + ch);
+  assert.equal(painted.at(-1), 'linkin park');
+  assert.deepEqual(f.calls, [], 'Typing on the panel does not search');
+  f.press('search-keyboard-done');
+  assert.deepEqual(f.calls, [['search', 'linkin park']]);
+  assert.equal(f.find('search-keyboard-done'), undefined);
+  assert.ok(f.find('search-result-0'));
 });
-test('XR typing searches after a pause and commit does not duplicate the query', async t => {
+test('XR typing waits for the Search key and commit does not duplicate the query', async t => {
   const f = fixture(t, { xr: true });
+  f.press('search-field');
+  const { request } = f.sessions[0];
+  request.onChange('que'); request.onChange('queen');
+  await new Promise(resolve => setTimeout(resolve, 450));
+  assert.deepEqual(f.calls, [], 'no debounced search while the VR key panel is open');
+  request.onSubmit('queen'); request.onSubmit('queen');
+  assert.deepEqual(f.calls, [['search', 'queen']]);
+});
+test('flat typing searches after a pause and commit does not duplicate the query', async t => {
+  const f = fixture(t);
   f.press('search-field');
   const { request } = f.sessions[0];
   request.onChange('que'); request.onChange('queen');

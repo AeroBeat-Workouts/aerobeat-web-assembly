@@ -158,7 +158,7 @@ test('signup has one Confirm; account edits retain confirmation and date guards'
 test('under-13 actual notice only continues through existing guest/cancel intent',t=>{
   const f=fixture('birthday',{under13Notice:true});t.after(()=>f.cleanup());assert.match(text(f),/13 or older/);assert.equal(f.find('month'),undefined);f.press('age-guest-continue');assert.deepEqual(f.calls,[['cancel']]);
 });
-test('VR signup mirrors native composition and change without saving; flat and VR edit keep name entry',()=>{
+test('VR signup and edit use the world key panel; flat uses the native name input (gtj6w)',()=>{
   for(const [xr,editing] of [[true,false],[false,false],[true,true]]){
     const h=fixture('handle',{draft:'Sky',editing},{width:1600,height:1000,xr});
     try{
@@ -167,16 +167,15 @@ test('VR signup mirrors native composition and change without saving; flat and V
       document.createElement=tag=>tag==='input'?input:create(tag);
       document.body={appendChild(){}};
       h.press('handle-field');
-      if(editing){assert.ok(h.find('name-keyboard-done'));assert.ok(!input.focused);continue;}
-      assert.equal(input.focused,true);assert.equal(input.maxLength,16);
-      assert.equal(input.type,xr?'search':'text');assert.equal(h.find('key-q'),undefined);
-      if(!xr){assert.deepEqual(h.calls,[['change','Sky',false]]);continue;}
-      input.dispatchEvent(new Event('compositionstart'));
-      input.dispatchEvent(Object.assign(new Event('compositionupdate'),{data:'_'}));
-      assert.deepEqual(h.calls.at(-1),['change','Sky_',true]);
-      input.value='Sky_7';input.dispatchEvent(new Event('change'));
-      assert.equal(input.removed,true);
-      assert.deepEqual(h.calls,[['change','Sky',true],['change','Sky_',true],['change','Sky_7',false]]);
+      if(!xr){
+        assert.equal(input.focused,true);assert.equal(input.maxLength,16);assert.equal(input.type,'text');
+        assert.equal(h.find('key-q'),undefined);assert.deepEqual(h.calls,[['change','Sky',false]]);continue;
+      }
+      assert.ok(!input.focused,'XR never focuses a DOM input');assert.ok(h.find('name-keyboard-done'));
+      h.press('key-_');h.press('key-digits');h.press('key-q');
+      assert.deepEqual(h.calls.at(-1),['change','Sky_1',true],'Handle keeps a literal underscore');
+      h.press('name-keyboard-done');
+      assert.deepEqual(h.calls.at(-1),['change','Sky_1',false]);
     }finally{h.cleanup();}
   }
 });

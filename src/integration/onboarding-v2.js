@@ -65,10 +65,9 @@ export function renderOnboardingV2(kit,route,initial,actions) {
       const xr=Boolean(kit.menu.xr?.active),centre=ctx.kit.layout.centre;
       entry??=createTextEntry(kit,kit.menu);
       invoke(actions.change,value,xr);
-      // Only query mode focuses the native input and mirrors composition in XR.
-      const request=immersiveSignup()?entry.requestQuery:entry.requestName;
-      return request({value,label:'Handle',maxLength:16,
-        bounds:xr&&view.editing?{...centre,y:centre.bottom-212,h:424}:undefined,
+      // XR uses the world key panel below the field (Quest's system keyboard delivers no text).
+      return entry.requestName({value,label:'Handle',maxLength:16,
+        bounds:xr?{...centre,y:centre.bottom-212,h:424}:undefined,
         onChange:name=>invoke(actions.change,name,xr),onSubmit:name=>invoke(actions.change,name,false),
         onCancel:()=>invoke(actions.change,value,false)});
     },
