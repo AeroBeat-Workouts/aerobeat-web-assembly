@@ -2,6 +2,12 @@
 
 Dec 18, 2026 · aerobeat-web-assembly-xyquq #1933 · owner session-a6479cff-da53-4f1a-9b6c-ea32ca4227c1 for bb75 · goal cap Maximum safe integer. Derrick approved feia6 at 10:46 AM ET; approval and Create correction recorded verbatim and summarized respectively on xyquq. Build approved by bb75. Next check: e5a4 notifies bb75, releases the backend first and confirms health and revision. Then run Guest Search 570 through Results and back to Personal Best on Spark-D. Review the scored flow independently before asking 467 to publish. Keep synthetic score writes on the isolated local service only. Keep playlist boards accessible. Bases from 467: Game 2609a820, SDK 4a9e8d42, Demo adb14347. Topic review/xyquq-song, Demo review/xyquq-demo. No deployment or independent shared workouts.
 
+## Current upload decision — Dec 18, 5:28 PM ET
+
+Derrick superseded the earlier Personal-only rule. Every valid upload has Personal, Friends and Global under normal athlete consent. Changing playlist visibility never resets or hides scores. Keep one opaque AeroBeat upload ID, never the audio hash. Audio and playlist access remain unchanged. Verify this across Private → Unlisted → Public → Private. Backend 2 owns the ready ID lookup. I own score storage and integration. Game coder 65a82bf9-5d90-4384-8d3c-4e9540b0d6bd verified running to remove audience restrictions and test Preview. Use SDK 96b7158. The earlier visibility notes below are historical only.
+
+5:35 PM ET: A viewer still needs current song access, including an opened link for unlisted listeners. This applies even to signed Global reads. No separate private score storage. Game worker finished df6dc584; I verified 5/5 tests and a clean merge with Create 3846857a. Service 8f42222 passed 10/10 handler tests. Backend 2 integrated it at f61b4b8 and reports 22 passing tests and synthetic Personal 12,345. Lambda candidate 4fcda894 is under review, not installed. Wait for health before locked Spark-D checks.
+
 ## Tasks and acceptance
 
 1. xyquq: confirm chart metadata and API with e5a4. c5fe confirms Create is sample-only. Share the server calculation with Create; no installed proof until uploader exists.
