@@ -44,6 +44,12 @@ The shared Demo and Game matched all 220 native position and size values. Second
 
 Backend reports 25 unchanged Clarity wrappers apart from metadata and 2,280 levels checked through cached retrieval. Catalog work continues. Next: verify actual award and submission from hosted gameplay and resolve review findings before sending ranges to 467.
 
+### Dec 18, 2:26 PM ET
+
+Sent 467 the local integration candidate, not approval to promote. Game 57f7e592 fixed a hazard-free score of 85 instead of 100. Modifier IDs survive empty filters, so removal now checks the original beats in the served Auto and Mix spans. Reviewer 52da1cf8 resumed after a failed turn and found a missing Playlist completion ring and a redundant Search Friends playlist read. SDK 96b7158, Demo 99d55229 and Game 5bad5295 now distinguish the Playlist board explicitly, restore the ring and gate Friends reads on real playlist choices. All three pushed. Game and SDK merge checks against queued Home were clean.
+
+148 Game and 8 Demo tests passed. SDK Preview checks passed before the same baseline HUD failure. Both rebuilt Guest journeys passed desktop, phone and Search (xyquq-ring-game and xyquq-ring-demo). Confirmed the empty Personal ring on phone. Completed fill still needs an actual completion. Fresh reviewer 0bf0ed30-159c-49c4-9f85-f4b45ac95be5 verified running on the corrected artifacts. Create pqbf #443 has started; agreed on provider upload, mapId SHA. Next check: Results to activity on a scored song, plus final review, backend readiness and both Latest surfaces.
+
 ## UI Fidelity
 
 ```yaml
