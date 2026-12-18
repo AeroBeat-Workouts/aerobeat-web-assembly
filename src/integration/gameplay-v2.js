@@ -257,7 +257,7 @@ function playingModel(view, actions, video) {
   const pauseLabel = view.xr === false ? `Hold T-pose to pause${hold === null ? '' : ` · ${Math.round(hold * 100)}%`}` : 'Click stick to pause';
   return { playlistId: id(view.playlist?.id), songId: id(song?.id), playlist: copy(view.playlist?.name), title: copy(song?.title), artist: copy(song?.artist),
     position: songPosition(view), time: songTime(view), next: at === null ? null : next ? (copy(next.title) ? `Next: ${next.title}` : null) : 'Last song',
-    artwork: song?.coverImage ?? null, progress: progress(view),
+    artwork: song?.largeArtwork?.() ?? song?.coverImage ?? null, progress: progress(view),
     videoFrame: video?.frame(song?.video, at, view.positionSec, view.playing === true) ?? null,
     difficulty: level === null ? null : { label: 'Level', dots: Array.from({ length: 5 }, (_, i) => i < level) },
     scoreLabel: 'SCORE', score: score(view.score), comboLabel: 'Combo', combo: known(view.combo) ? `×${view.combo}` : null, multiplier: copy(view.multiplier),

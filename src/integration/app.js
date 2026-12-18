@@ -238,6 +238,10 @@ const build = typeof __AEROBEAT_INTEGRATION_SOURCES__ === "undefined" ? null : _
 const settingsIdentity = { product: typeof __AEROBEAT_PACKAGE_VERSION__ === "undefined" ? null : __AEROBEAT_PACKAGE_VERSION__, commit: build?.["@aerobeat/web-assembly"] };
 const covers = new Map();
 let coverCache;
+function largeMenuArtwork(variants) {
+  coverCache?.select(variants);
+  return coverCache?.hero(variants);
+}
 function menuArtwork(url, variants) {
   return coverCache ? coverCache.small(url, variants) : imageFor(url);
 }
@@ -454,7 +458,9 @@ function flatGameView(snapshot) {
     (!run.xr || game.hostedAdvance === true) && !run.preparation && !run.exiting;
   return { xr: Boolean(run.xr), playlist: { id: run.playlist.id, name: run.playlist.name,
       songs: run.queue.map((map) => ({ id: map.id ?? map.mapId ?? map.collectionId,
-        title: map.songName, artist: map.artist, durationSec: map.seconds, coverImage: imageFor(map.cover), video: run.video === false ? null : map.video })) },
+        title: map.songName, artist: map.artist, durationSec: map.seconds,
+        coverImage: menuArtwork(map.cover, map.coverVariants),
+        largeArtwork: () => largeMenuArtwork(map.coverVariants), video: run.video === false ? null : map.video })) },
     playing: session?.state === "playing",
     currentIndex: run.position, nextSongIndex: run.position,
     completedIndices: run.songs.flatMap((song, i) => song.end === "completed" ? [song.index ?? i] : []),
@@ -1208,6 +1214,7 @@ function primaryView() {
       vertical.playlistPost?.id === vertical.playlist.id ? vertical.playlistPost.pending : undefined);
     return { ...view, model: previewScreenModel({ ...view, globalScores, charts: vertical.charts, sessionBoard: sessionBoards.get(boardKey(vertical.playlist)),
       playlist: vertical.playlist, songEdits: vertical.songEdits, previewOrder: vertical.previewOrder,
+      largeArtwork: largeMenuArtwork,
       imageFor: menuArtwork, providerLogo: imageFor(BRAND_PROVIDER_LOGO_URL), theme, themeAllowed: isThemePickerTier(state.athleteTier),
       themeImage: imageFor(round5ThemePreviews[theme?.id] ?? theme?.previewUrl),
       songAudioPreview: vertical.songAudioPreview?.snapshot() }) };
@@ -1249,6 +1256,7 @@ function selectSearchResult({ provider, mapId, versionHash, map, version }) {
     refreshRound5(); return;
   }
   const selected = { id: mapId, provider, mapId, versionHash,
+    ...(map.coverVariants && { coverVariants: map.coverVariants }),
     ...(map.beatsaverDifficulties && { beatsaverDifficulties: map.beatsaverDifficulties }),
     name: map.mapName, songName: map.songName, artist: map.songAuthorName,
     mapper: map.levelAuthorName, cover: version.coverUrl, bpm: map.bpm, seconds: map.durationSeconds,
@@ -2260,7 +2268,7 @@ function resultsView() {
   return { playlistId: r.playlist?.id ?? null, workout: r.workout,
     canPlayAgain: state.mode === "menu" && Boolean(r.playlist?.id && r.map),
     canHome: state.mode === "menu", busy: Boolean(vertical.busy), disabled: false,
-    title: r.total > 1 ? r.playlist.name : r.map.songName, coverImage: imageFor(r.map.cover), end: r.end,
+    title: r.total > 1 ? r.playlist.name : r.map.songName, end: r.end,
     score: r.total > 1 ? r.songs.reduce((t, song) => t + (song.score ?? 0), 0) : r.score,
     hits: r.songs.reduce((t, song) => t + (song.hits ?? 0), 0),
     misses: r.songs.reduce((t, song) => t + (song.misses ?? 0), 0), total: r.total,

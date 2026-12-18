@@ -45,6 +45,7 @@ export function previewScreenModel(view) {
       skipped: Boolean(map.removed || edit?.skipped), overridden: Boolean(edit), playEnabled: !map.removed,
       unavailableReason: map.removed ? 'Removed after a copyright notice' : null,
       artwork: view.imageFor(map.cover, map.coverVariants),
+      ...(map.coverVariants && view.largeArtwork && { largeArtwork: () => view.largeArtwork(map.coverVariants) }),
       audioPreview: songAudioPreviewAvailable(map, paid) ? {
         playing: view.songAudioPreview?.songId === (map.id ?? map.mapId ?? map.collectionId) && view.songAudioPreview.playing === true,
         enabled: !view.loading && view.songAudioPreview?.pending !== true,
@@ -85,7 +86,8 @@ export function previewScreenModel(view) {
       id: playlist.id, name: copy(playlist.name), summary: `${maps.length} ${maps.length === 1 ? 'song' : 'songs'}`,
       length: maps.length && maps.every(map => finite(map.seconds))
         ? `${Math.round(maps.reduce((sum, map) => sum + map.seconds, 0) / 60)} min` : null,
-      artwork: view.imageFor(playlist.cover ?? maps[0]?.cover, playlist.coverVariants ?? maps[0]?.coverVariants),
+      artwork: view.imageFor(playlist.cover ?? playlist.maps[0]?.cover, playlist.coverVariants ?? playlist.maps[0]?.coverVariants),
+      ...(view.largeArtwork && { largeArtwork: () => view.largeArtwork(playlist.coverVariants ?? playlist.maps[0]?.coverVariants) }),
       description: copy(playlist.description).trim() || null,
       reportOptions: ISSUE_CHOICES,
       saved: null, shuffled: Boolean(view.previewOrder), unavailableSkippedCount: skippedCount, songs,
