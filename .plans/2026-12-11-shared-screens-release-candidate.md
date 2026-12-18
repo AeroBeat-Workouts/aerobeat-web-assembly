@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**Dec 18, 11:39 AM ET — aligned correction served.** Game `d02e526c`, Demo `adb14347`, UI `9a77d359`, renderer `c1737c37` include the reviewed compact panel. Turn and Boxing stills show aligned tops, a gap below the video and arrows in front. Guest setup and recalibration returned Home, then audio advanced 0.595→2.662 seconds. Separate automated squeeze failure referred to c19. This is not Pro sign proof.
+
+**Next:** Width comparison passed at 3.784% changed pixels. Restart and width pushed as `eab954d2` with renderer `82c427f1` (71/74 HUD tests; same three inherited failures). Verify served Guest, reserve one Pro 860 slot under Pico CLEAR, sign out and review stereo evidence. No attempt used yet. Then batch clean merges in bb75 order: logo, Create, Home, Bookmark, toasts. Verify Guest and report each served build. Hold xyquq until final handoff.
+
 **Dec 18, 11:05 AM ET — raised Option B rejected.** Derrick’s 11:03 AM ET correction supersedes the prior clearance. Align the video’s top edge with both side panels. Place mode, stance and lane signs below the video and above the playfield. Latest still serves `2609a820` / `adb14347` with UI `4a9e8d42`. Do not publish withdrawn `4ee7ac3d`. No Pro attempt used.
 
 **Next:** c19 supplies corrected UI, renderer and gameplay stills. 467 checks both edges, sign and note clearance, then publishes the correction. c99a rebases the compact panel and refreshes captures. Merge width into the corrected renderer, not the old `f40eea65` candidate. Verify served Guest before the single Pro check. Do not run Pro on raised B.
