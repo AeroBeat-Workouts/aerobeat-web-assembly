@@ -53,6 +53,12 @@ Show the ten highest scores for the selected playlist, mode, difficulty and prov
 
 Estimate: under $1/month extra for 10,000 views and 1,000 finishes if existing AWS services can use small indexed reads and writes. Revisit if that assumption fails.
 
+## Latest review — Dec 17, 8:26 PM ET
+
+Global is ready for Derrick’s review. Spark D ran `scripts/global-preview.cjs` on both published builds without fixtures. Guest opened Global directly, switched to Friends (sign-in required), then returned to Global and Personal. Desktop and phone passed on both builds. Demo adb14347 showed ten readable samples with ties at 2 and 7. Game 57ece3e8+ returned HTTP 200 for daily-2026-12-17, Flow, Auto, AeroBeat. Both views correctly said “No global scores yet.” Cookie holds the four captures in `~/aerobeat-review/global-leaderboard/{latest-ui,latest-game}/`.
+
+The browser and shared lock were released. Wait for 467’s single Guest 570 workout and Preview re-entry result. Do not repeat playback. Keep the read-only flagged Privacy check on hold until 467 separately clears it. No signed-in test or eligible installed score is claimed here.
+
 ## Delivery after approval — 55fdl
 
 1. Confirm the current pins with the owners. Next check: submit two comparable local finishes and verify that only the higher one appears. Validate identity, song coverage, duplicate finishes and impossible totals. Reject incomplete runs. Exclude discovery seeds, test and Pro test events and currently flagged athletes before ranking. This is not cheat-proof.
