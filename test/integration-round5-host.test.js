@@ -640,13 +640,40 @@ test('actual Root Preview supplies nullable theme/save capabilities to the publi
   assert.equal(c.vertical.error, '');
   const view = c.primaryView();
   assert.equal(view.model.theme, null, 'a current world is not a playlist theme assignment');
-  assert.equal(view.model.playlist.saved, null, 'Root has no saved-playlist store');
+  assert.equal(view.model.playlist.saved, false, 'Guest Bookmark opens account without claiming a save');
   assert.equal(view.model.playlist.songs[0].id, f.daily.maps[0].id);
   assert.equal(view.model.playlist.songs[0].title, f.daily.maps[0].songName);
   assert.equal(view.model.start.enabled, true, 'Workout admission is not native chart readiness');
   assert.ok(f.part('preview-workout-cta'));
   assert.equal(f.part('preview-theme'), undefined);
   assert.equal(f.calls.some(row => row[0] === 'play'), false, 'background preparation is not Play');
+});
+
+test('private downloads explain why there is no Share link on both Preview panels', () => {
+  const { context: c, daily } = fixture();
+  c.probe.selectPlaylist({ ...daily, source: 'library' });
+  const { playlist } = c.primaryView().model;
+  assert.match(playlist.description, /No public link to share/);
+  assert.equal(playlist.songs[0].description, playlist.description);
+});
+
+test('Guest Preview Bookmark uses the account destination only for the active selection', () => {
+  const { context: c, daily, calls } = fixture();
+  let visits = 0;
+  c.showAccountPlace = () => visits++;
+  c.probe.selectPlaylist(daily);
+  const actions = () => calls.findLast(row => row[0] === 'preview-v2-render')[2].previewActions;
+  const guest = actions();
+  guest.setSaved('other', true);
+  assert.equal(visits, 0);
+  guest.setSaved(daily.id, true);
+  assert.equal(visits, 1);
+  c.auth.athlete = { friends: { handle: 'ActualAthlete#1234' } };
+  guest.setSaved(daily.id, true);
+  assert.equal(visits, 1);
+  c.probe.selectPlaylist(daily);
+  assert.equal(actions().setSaved, undefined);
+  assert.equal(c.primaryView().model.playlist.saved, null);
 });
 
 test('Preview host delegates Issue without overlaying legacy account/utility chrome', () => {
