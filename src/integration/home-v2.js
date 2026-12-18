@@ -55,7 +55,9 @@ export function homeScreenModel(view) {
   const completedDays = progress?.completedDays ?? (days.includes(null) ? null : days.filter(Boolean).length);
   return { rows, initialPlaylistId: view.daily?.id ?? rows.flatMap(r => r.cards)[0]?.id ?? null,
     progress: { goalDays: progress?.goalDays ?? null, completedDays, level: progress?.level ?? null,
-      points: progress?.points ?? null, days },
+      points: progress?.points ?? null, days,
+      lifetimeWorkoutMinutes: progress?.lifetimeWorkoutMinutes ?? null,
+      lifetimeEstimatedCalories: progress?.lifetimeEstimatedCalories ?? null },
     feed: { status: view.loading ? 'loading' : view.error ? 'error' : rows.some(r => r.cards.length) ? 'ready' : 'empty', detail: view.error || '' },
     friends: view.signedIn === false
       ? { status: 'empty', title: 'Find your workout crew', detail: 'Sign in to see friends.', items: [] }

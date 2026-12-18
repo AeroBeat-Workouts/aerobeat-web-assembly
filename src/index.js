@@ -4631,7 +4631,7 @@ export class AeroGame extends HTMLElement {
       const provider = lineage?.sourceProvider ?? lineage?.provider ?? "beatsaver", sourceId = lineage?.sourceId ?? null;
       const eventTypes = new Map(content.resolvedEvents.map((event) => [String(event.eventId), String(event.authoredBeat?.type ?? "")]));
       const region = typeof this.athleteRegion === "function" ? this.athleteRegion() : this.athleteRegion;
-      const event = songPlayEvent({ result, sections: finished.sections ?? [], song: sourceId ? `${provider}:${sourceId}` : null, completed: reason === "completed", mode: result.ratingKey.startsWith("boxing") ? "boxing" : "flow", input: result.ratingKey.endsWith("-vr") ? "xr" : "camera", score: { points: Number(partition?.score ?? 0), combo: Number(partition?.maxCombo ?? 0) }, judgements: gameplay.judgements, eventTypes, region });
+      const event = songPlayEvent({ result, ...songActivity(gameplay.session, this.sessionInputKind, partition), sections: finished.sections ?? [], song: sourceId ? `${provider}:${sourceId}` : null, completed: reason === "completed", mode: result.ratingKey.startsWith("boxing") ? "boxing" : "flow", input: result.ratingKey.endsWith("-vr") ? "xr" : "camera", score: { points: Number(partition?.score ?? 0), combo: Number(partition?.maxCombo ?? 0) }, judgements: gameplay.judgements, eventTypes, region });
       if (!event) return;
       this.lastAthletePlayEvent = event;
       void Promise.resolve(api.postPlay(event)).catch((error) => console.warn("Athlete activity:", error instanceof Error ? error.message : String(error)));

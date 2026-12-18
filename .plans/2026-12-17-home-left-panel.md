@@ -6,6 +6,12 @@ Original local assignment complete · aerobeat-web-ui-4oux / aerobeat-web-assemb
 
 Decision: repair the game data path on fix/4oux-home-progress from menu-integration 7d85fec6. No redesign, live account use or deployment. Assembly c58cd754 and service 40561c3e pushed and verified on matching topics. Next for integration: combine with the current shared screen and repeat the signed-in workout on Latest only when authorized.
 
+## Dec 18 delivery
+
+5xrbr #1929: handed Game d0cc0f42 and UI 28d82ab8 to 467 for Latest. The first placeholder patch passed storage checks but made the right digit disappear. The painter passed an undefined color. Restoring palette.text fixed both desktop and phone screenshots. The phone runner also waited for a redundant camera action after reaching Home; wait for Home or the next camera target instead. Nine focused source tests passed. Independent reviewer 80d245a2-af8f-47f6-bbe3-8d163533b209 checked 14 current images and the log: both Guest journeys passed 3 to 5, return, reopen, empty days and stable Friends/Activity switching. Activity was unavailable, not a feed loading check. Evidence on Pico: /tmp/home-b1916/color and color.log. Signed reload belongs to 467.
+
+fg2h #277: move weekdays above totals. Show account minutes and estimated kcal independently, never fabricated zeroes. e5a4 aggregates song activity only. Game sends the existing hit estimate on counted songs alongside their actual played seconds; no playlist duplication. UI worker 9351a2cd-e5a1-493a-90ac-513276e1ad36 verified running. Next: integrate the new layout, test missing and supplied values, capture Guest desktop and phone, and send to 467. Session-1916e207-b959-47b5-9d19-a0b68fb43901 tracker keys: workout, account, guest, editor, right, dash, signed, totals, served.
+
 ## Latest B integration diagnosis
 
 Problem: the finished workout and two partial checks must reach the activity boundary.

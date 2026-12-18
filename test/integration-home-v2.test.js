@@ -40,7 +40,7 @@ test('My Goal paints signed-in weekly history, level and points and clears them 
       arc: (_x, _y, radius) => { if (radius === 16) checks.push(false); },
       moveTo: () => { if (checks.length) checks[checks.length - 1] = true; },
     }, { get: (target, key) => target[key] ?? (() => {}) });
-    for (const name of ['v2-stats', 'v2-points']) {
+    for (const name of ['v2-stats', 'v2-level', 'v2-points', 'v2-calories', 'v2-time']) {
       const part = f.find(name);
       part.draw(g, part.w, part.h, part);
     }
@@ -48,8 +48,9 @@ test('My Goal paints signed-in weekly history, level and points and clears them 
   }
   f.screen.update({ ...f.view, signedIn: true, progress });
   const { labels, checks } = paint();
-  assert.deepEqual(labels.slice(0, 8), ['My Goal','3','of','5','DAYS','LEVEL','12','POINTS']);
-  assert.deepEqual(labels.slice(8), ['M','T','W','T','F','S','S','876']);
+  assert.deepEqual(labels, ['My Goal','3','of','5','DAYS','M','T','W','T','F','S','S','LEVEL','12','POINTS','876']);
+  f.screen.update({ ...f.view, signedIn: true, progress: { ...progress, lifetimeWorkoutMinutes: 42, lifetimeEstimatedCalories: 160 } });
+  assert.deepEqual(paint().labels.slice(-4), ['CALORIES','160','TIME','42 min']);
   assert.deepEqual(checks, progress.days);
   const weekly = { completedDays: 3, days: progress.days, goalDays: null, level: null, points: null };
   f.screen.update({ ...f.view, signedIn: true, progress: weekly });
@@ -58,11 +59,20 @@ test('My Goal paints signed-in weekly history, level and points and clears them 
   assert.ok(partial.labels.includes('3'));
   assert.ok(!partial.labels.some(label => ['5', '12', '876', '0'].includes(label)));
   assert.deepEqual(homeScreenModel({ signedIn: true, progress: { days: [true], points: 0 } }).progress,
-    { goalDays: null, completedDays: null, level: null, points: 0, days: [true,null,null,null,null,null,null] });
+    { goalDays: null, completedDays: null, level: null, points: 0, lifetimeWorkoutMinutes: null, lifetimeEstimatedCalories: null, days: [true,null,null,null,null,null,null] });
   f.screen.update({ ...f.view, progress });
   const guest = paint();
   assert.equal(guest.labels.filter(label => label === '—').length, 11);
   assert.deepEqual(guest.checks, []);
+});
+test('Home totals use only the active account and preserve measured fractions', () => {
+  const progress = { lifetimeWorkoutMinutes: 125.5, lifetimeEstimatedCalories: 0.42 };
+  const signed = homeScreenModel({ signedIn: true, progress }).progress;
+  assert.equal(signed.lifetimeWorkoutMinutes, 125.5);
+  assert.equal(signed.lifetimeEstimatedCalories, 0.42);
+  const guest = homeScreenModel({ signedIn: false, progress }).progress;
+  assert.equal(guest.lifetimeWorkoutMinutes, null);
+  assert.equal(guest.lifetimeEstimatedCalories, null);
 });
 test('My Goal opens the shared immediate-choice editor instead of Account', t => {
   const f = fixture(t), goal = f.find('v2-stats'), input = { source: 'xr' };

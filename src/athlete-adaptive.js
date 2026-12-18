@@ -398,7 +398,7 @@ const PUNCH_TYPE = /^(straight|hook|uppercut)_(left|right)$/u;
  *   result: ReturnType<typeof recordAdaptiveSong>, sections: readonly {stars: number, notes: number, s: number}[],
  *   song: string | null, completed: boolean, mode: "flow" | "boxing", input: "xr" | "camera",
  *   score: {points: number, combo: number}, judgements: readonly {shadow?: boolean, result?: string, eventId: string}[],
- *   eventTypes: ReadonlyMap<string, string>, region?: string
+ *   eventTypes: ReadonlyMap<string, string>, region?: string, caloriesEstimate?: number
  * }} o
  */
 export function songPlayEvent(o) {
@@ -407,6 +407,7 @@ export function songPlayEvent(o) {
   const punches = o.mode === "boxing" ? o.judgements.filter((j) => !j.shadow && j.result === "hit" && PUNCH_TYPE.test(o.eventTypes.get(String(j.eventId)) ?? "")).length : undefined;
   return Object.freeze({
     kind: "song_play", difficulty: r.difficulty ?? { mode: "automatic" }, ...(o.song ? { song: o.song } : {}), durationSec: Math.round(r.songSeconds), completed: o.completed,
+    ...(o.caloriesEstimate === undefined ? {} : { calories: o.caloriesEstimate }),
     mode: o.mode, input: o.input === "xr" ? "vr" : "webcam",
     score: { points: o.score.points, accuracy: Math.round(r.accuracy * 10) / 10, combo: o.score.combo },
     ratingKey: r.ratingKey, sections: o.sections.slice(0, 64).map((x) => ({ stars: x.stars, notes: x.notes, s: Math.round(x.s * 1000) / 1000 })),
