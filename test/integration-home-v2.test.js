@@ -5,7 +5,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { bindMenuTheme, menuMetrics, menuLayout } from '@aerobeat/web-ui/menu-kit';
 import * as primitives from '@aerobeat/theme-frutiger-aqua/primitives';
-import { renderHomeV2, homeScreenModel } from '../src/integration/home-v2.js';
+import vm from 'node:vm';
+import { guestWeek } from '../src/integration/guest-week.js';
+import { renderHomeV2, renderWeeklyGoal, homeScreenModel } from '../src/integration/home-v2.js';
 import { createRound5Host } from '../src/integration/round5-host.js';
 import { attachSharedMenuFraming } from '../src/integration/home-kit.js';
 bindMenuTheme(primitives);
@@ -18,11 +20,11 @@ function fixture(t, {narrow=false,xr=false}={}) {
   const menu={xr:{active:xr},hands:{targets:[]},context:{worldAt:(x,y)=>vector(x,y)},app:{on(e,f){updates.add(f);},off(e,f){updates.delete(f);}},
     addTarget(name,root,handlers){const target={name,...handlers};this.hands.targets.push(target);return target;}};
   const kit={menu,items,metrics:menuMetrics(menu),layout:menuLayout(menu),add(spec){
-    const p={...spec,id:`${spec.name}#${serial++}`,alive:true,show:1,want:1,mats:[],plate:{setLocalScale(){}},base:vector(spec.x,spec.y),root:{setPosition(){},setLocalScale(){}},inner:{setLocalEulerAngles(){}},redraw(){},set(patch){Object.assign(this,patch);}};
+    const p={...spec,id:`${spec.name}#${serial++}`,alive:true,show:1,want:1,mats:[],plate:{setLocalScale(){}},base:vector(spec.x,spec.y),root:{setPosition(){},setLocalScale(){}},inner:{setLocalEulerAngles(){}},syncTargetDisabled(){if(this.target)this.target.disabled=Boolean(this.disabled||this.hidden);},redraw(){},set(patch){Object.assign(this,patch);}};
     if(spec.onSelect)p.target=menu.addTarget(p.id,p.root,{onSelect:spec.onSelect});items.add(p);return p;
   },remove(p){p.alive=false;items.delete(p);},reveal(){},onDispose(){}};
   const view={signedIn:false,daily:{id:'actual-daily',name:'Actual daily'},cards:Array.from({length:7},(_,i)=>({id:`actual-${i}`,name:`Actual ${i}`})),library:[{id:'actual-archive-playlist',name:'Actual archive playlist'}],friendsCard:{lines:['Friends is off']}};
-  const actions=Object.fromEntries(['selectPlaylist','library','friends','search','home','account','settings','calibrate','fullscreen'].map(k=>[k,(...args)=>calls.push([k,...args])]));
+  const actions=Object.fromEntries(['selectPlaylist','library','friends','search','home','goal','chooseDays','account','settings','calibrate','fullscreen'].map(k=>[k,(...args)=>calls.push([k,...args])]));
   const screen=renderHomeV2(kit,view,actions);
   t.after(()=>{screen.remove();[globalThis.document,globalThis.innerWidth,globalThis.innerHeight]=old;});
   return {kit,menu,screen,view,actions,calls,updates,find:name=>[...items].find(p=>p.name===name)};
@@ -38,7 +40,7 @@ test('My Goal paints signed-in weekly history, level and points and clears them 
       arc: (_x, _y, radius) => { if (radius === 16) checks.push(false); },
       moveTo: () => { if (checks.length) checks[checks.length - 1] = true; },
     }, { get: (target, key) => target[key] ?? (() => {}) });
-    for (const name of ['v2-stats', 'v2-points']) {
+    for (const name of ['v2-stats', 'v2-level', 'v2-points', 'v2-calories', 'v2-time']) {
       const part = f.find(name);
       part.draw(g, part.w, part.h, part);
     }
@@ -46,8 +48,9 @@ test('My Goal paints signed-in weekly history, level and points and clears them 
   }
   f.screen.update({ ...f.view, signedIn: true, progress });
   const { labels, checks } = paint();
-  assert.deepEqual(labels.slice(0, 8), ['My Goal','3','of','5','DAYS','LEVEL','12','POINTS']);
-  assert.deepEqual(labels.slice(8), ['M','T','W','T','F','S','S','876']);
+  assert.deepEqual(labels, ['My Goal','3','of','5','DAYS','M','T','W','T','F','S','S','LEVEL','12','POINTS','876']);
+  f.screen.update({ ...f.view, signedIn: true, progress: { ...progress, lifetimeWorkoutMinutes: 42, lifetimeEstimatedCalories: 160 } });
+  assert.deepEqual(paint().labels.slice(-4), ['CALORIES','160','TIME','42 min']);
   assert.deepEqual(checks, progress.days);
   const weekly = { completedDays: 3, days: progress.days, goalDays: null, level: null, points: null };
   f.screen.update({ ...f.view, signedIn: true, progress: weekly });
@@ -56,16 +59,68 @@ test('My Goal paints signed-in weekly history, level and points and clears them 
   assert.ok(partial.labels.includes('3'));
   assert.ok(!partial.labels.some(label => ['5', '12', '876', '0'].includes(label)));
   assert.deepEqual(homeScreenModel({ signedIn: true, progress: { days: [true], points: 0 } }).progress,
-    { goalDays: null, completedDays: null, level: null, points: 0, days: [true,null,null,null,null,null,null] });
+    { goalDays: null, completedDays: null, level: null, points: 0, lifetimeWorkoutMinutes: null, lifetimeEstimatedCalories: null, days: [true,null,null,null,null,null,null] });
   f.screen.update({ ...f.view, progress });
   const guest = paint();
   assert.equal(guest.labels.filter(label => label === '—').length, 11);
   assert.deepEqual(guest.checks, []);
 });
-test('My Goal opens Account progress through the existing account action', t => {
+test('Home totals use only the active account and preserve measured fractions', () => {
+  const progress = { lifetimeWorkoutMinutes: 125.5, lifetimeEstimatedCalories: 0.42 };
+  const signed = homeScreenModel({ signedIn: true, progress }).progress;
+  assert.equal(signed.lifetimeWorkoutMinutes, 125.5);
+  assert.equal(signed.lifetimeEstimatedCalories, 0.42);
+  const guest = homeScreenModel({ signedIn: false, progress }).progress;
+  assert.equal(guest.lifetimeWorkoutMinutes, null);
+  assert.equal(guest.lifetimeEstimatedCalories, null);
+});
+test('My Goal opens the shared immediate-choice editor instead of Account', t => {
   const f = fixture(t), goal = f.find('v2-stats'), input = { source: 'xr' };
   goal.onSelect(goal, input);
-  assert.deepEqual(f.calls, [['account', goal, input]]);
+  assert.deepEqual(f.calls, [['goal', goal, input]]);
+  f.screen.remove();
+  const editor = renderWeeklyGoal(f.kit, f.view, f.actions);
+  const choice = f.find('weekly-goal-5');
+  choice.onSelect(choice, input);
+  assert.equal(f.calls[1][1], 5);
+  editor.update({ ...f.view, guestWeek: { goalDays: 5, completedDays: 0 } });
+  assert.equal(f.find('weekly-goal-5').accent, true);
+  editor.remove();
+});
+test('My Goal keeps Guest days distinct, resetting Monday but retaining the device goal', () => {
+  let value;
+  const storage = { getItem: () => value, setItem: (_, v) => { value = v; } };
+  const sunday = new Date(2026, 11, 13);
+  guestWeek(storage, { goalDays: 5 }, sunday);
+  guestWeek(storage, { completed: true }, sunday);
+  const week = guestWeek(storage, { completed: true }, sunday);
+  assert.equal(week.completedDays, 1);
+  assert.equal(week.days[6], true);
+  const next = guestWeek(storage, {}, new Date(2026, 11, 14));
+  assert.equal(next.completedDays, 0);
+  assert.equal(next.goalDays, 5);
+});
+test('My Goal patches only the account, rolls back failures and rejects late identity changes', async () => {
+  const source = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
+  const athlete = { athleteId: 'a', progress: { goalDays: 4, completedDays: 2 } };
+  const calls = [], errors = [], vertical = { route: 'weekly-goal' };
+  const auth = { athlete, api: { request: async (path, options) => {
+    if (!options) return {};
+    calls.push([path, options]);
+    return options.body.goalDays === 6 ? { status: 500 } : { status: 200, body: { prefs: options.body } };
+  } } };
+  const api = vm.runInNewContext(source.slice(source.indexOf('async function refreshHomeWeek('), source.indexOf('function primaryView(')) + '\n({chooseGoal, weekView})',
+    { auth, vertical, say: text => errors.push(text), refreshRound5() {} });
+  await api.chooseGoal(5);
+  assert.deepEqual(JSON.parse(JSON.stringify(calls)), [['/v1/me/prefs', { method: 'PUT', body: { goalDays: 5 } }]]);
+  await api.chooseGoal(6);
+  assert.equal(errors.length, 1);
+  assert.equal(api.weekView().progress.goalDays, 5);
+  const pending = api.chooseGoal(7);
+  auth.athlete = { athleteId: 'b' };
+  await pending;
+  assert.equal(api.weekView().progress.goalDays, 3);
+  assert.equal(vertical.homeWeek.progress.goalDays, 5);
 });
 test('Home actually uses public body and forwards real catalog/native identity to Root',t=>{
   const f=fixture(t),part=f.find('v2-hero')??f.find('v2-card-0-0'),input={source:'xr'};
@@ -254,7 +309,7 @@ test('Library and nested Settings routes reframe and rebuild when resized to por
   const host = { active: true, route: 'library' };
   const off = attachSharedMenuFraming(f.menu, host, () => true, () => { refreshed = host.route; });
   t.after(() => { off(); globalThis.window = previous; });
-  for (const route of ['library', 'archive', 'for-you', 'settings-more', 'info']) {
+  for (const route of ['weekly-goal', 'library', 'archive', 'for-you', 'settings-more', 'info']) {
     host.route = route;
     camera.fov = 45;
     resize();
