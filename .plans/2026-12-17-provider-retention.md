@@ -47,8 +47,22 @@ Verification test: host callback/reentry regression plus actual built native flo
 Related files/components: app.js, existing host test, Preview model and SDK presenter.
 Remaining uncertainty: repaired built/installed behavior until actual check.
 
+## Current outcome (December 17, 9:56 PM ET)
+The minimal host repair and its actual-callback regression are implemented. Existing host and Preview-model tests pass 122/122. The normal real integration build passes with the published SDK1128c9a1 pairing, producing assets/integration-DICZIeCx.js. The repository's older UIe330 pin lacks workoutGrade; integrator467 confirmed temporary local substitution of the published pin/tree for validation, restored before commit. No supplier change is included in this patch.
+
+The expanded navigation suite has seven existing fixture failures (createGlobalScores missing); the broad check also reports pre-existing missing @ts-check headers. Neither is reported as passing. No counterfactual run was needed. Assigned Spark-D CPU claim6986063645784f5686c58b918f5c90e1 remains current. Native repaired Search/reentry is now running under the shared lock, with its own localhost5173 server. No duplicate workout is requested.
+
 ## Execution
 1. Complete: isolated baseline and causal diagnosis; SDK source worker collected.
-2. In progress: minimal host fix and existing regression.
-3. Pending: affected checks/build; assigned Spark-D native flow; fresh artifact review.
-4. Pending: push review pin to467; authorized installed verification; update owning Bead and parent plan.
+2. Complete: minimal host fix and existing regression; 122/122 affected checks pass.
+3. In progress: real build passed; assigned Spark-D native flow; fresh artifact review next.
+4. Pending: push review pin to467; authorized installed verification; update owning Bead and parent plan. Documentation: this behavior needs no new user option; record session-only retention and validation here and in the existing parent plan/Bead.
+
+## Actual repaired boundary (9:59 PM ET)
+Native Spark-D desktop1600×1000 Guest Search→Mr. Blue Sky570→Expert/BeatSaver→Home→Search→same570 Preview passes (exit0, no page errors). Both real canvases paint Expert ● BeatSaver; actual read-only host difficulty remains4 and stable playlist ID/version matches. Parent opened after.png and confirmed the correctly retained visible provider. Host regression separately asserts actual projected playlist/song model.settings; no new model hook or injected route was added. This minimal path exercises the exact reset also reached after the already-observed natural workout completion; it does not claim a new full-workout run.
+
+Artifacts: ../provider685l-native.log, ../provider685l-captures/{before.png,after.png,before.json,after.json,result.json}, runner ../provider685l-native.cjs and built output ../provider685l-built. Initial runner setup failures (missing destination, remote node absent from PATH) were corrected before the real run; they are not product results. Own browser/server stopped after completion.
+
+Fresh QA child ff2c7f55-fe62-4461-8ec6-e2d81409a0c0 completed GO at10:00 PM ET: independently opened both actual PNGs and read source diff, callback/projection boundaries,122-test log, runner and before/after/result JSON. No actionable in-scope mismatch or avoidable complexity. Compiled bytes were moved from dist-provider685l to ../provider685l-built while review ran, so QA did not independently open the compiled file; the real artifact-flow review used captures/log/build stamps. Initial/later AeroBeat have regression evidence, not a second native run. No SDK edit or new UI was required. Acceptance tracker owner is this Lead session, new required row preview-provider-retention (685l/#441); nineteen required rows total, installed repair pending. Existing rows remain unchanged.
+
+Exact resume: commit/push only app.js, existing host test and this plan, and hand reviewed pin to467. Keep the restored supplier pin unchanged. Required installed Latest reentry follows authorized combined publication.

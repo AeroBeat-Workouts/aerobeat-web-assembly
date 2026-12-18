@@ -123,6 +123,33 @@ test('completed Guest run returns to the same Preview with its own score, never 
   assert.equal(c.primaryView().progress, undefined);
 });
 
+test('Preview retains the explicit provider/difficulty pair when Search reopens the same map', () => {
+  const f = fixture(), c = f.context;
+  let actions;
+  const render = c.renderPreviewV2;
+  c.renderPreviewV2 = (kit, view, callbacks) => { actions = callbacks; return render(kit, view, callbacks); };
+  const map = { id: '570', mapId: '570', provider: 'beatsaver', versionHash: 'stored-version',
+    songName: 'Mr. Blue Sky', beatsaverDifficulties: [4] };
+  const playlist = { id: 'beatsaver:570@stored-version', source: 'beatsaver-search', maps: [map] };
+  c.probe.selectPlaylist(playlist);
+  assert.equal(c.primaryView().model.settings.charts, 'aerobeat', 'initial default is unchanged');
+  actions.previewActions.setChoice(4, 'beatsaver');
+  assert.equal(c.vertical.charts, 'beatsaver', 'real host callback acknowledges the provider');
+  actions.home();
+  // Search creates a new object for the same stable map/version, not the old reference.
+  c.probe.selectPlaylist({ ...playlist, maps: [{ ...map }] });
+  assert.equal(c.vertical.difficulty, 4);
+  assert.equal(c.vertical.charts, 'beatsaver');
+  assert.equal(c.primaryView().model.settings.charts, 'beatsaver');
+  assert.equal(c.primaryView().model.settings.difficulty, 4);
+  assert.equal(c.primaryView().model.playlist.songs[0].settings.charts, 'beatsaver');
+  actions.previewActions.setChoice(3, 'aerobeat');
+  actions.home();
+  c.probe.selectPlaylist(playlist);
+  assert.equal(c.primaryView().model.settings.charts, 'aerobeat', 'later explicit provider choice also survives');
+  assert.equal(c.primaryView().model.settings.difficulty, 3);
+});
+
 test('signed-in Preview waits for the matching score post and drops a late read after sign-out', async () => {
   const { context: c, daily } = fixture();
   const post = Promise.withResolvers(), read = Promise.withResolvers();
