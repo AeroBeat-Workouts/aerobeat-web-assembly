@@ -31,7 +31,8 @@ body.hosted .aerobeat-vr-button,body.hosted .aerobeat-camera-button,body.hosted 
 </style>
 </head>
 <body>
-<main id="game"><aero-game></aero-game></main>
+<!-- environment="none": the menu draws the world; the game never loads its legacy photosphere. -->
+<main id="game"><aero-game environment="none"></aero-game></main>
 <div id="menu"></div>
 <button id="back-to-menu" type="button" hidden>Menu</button>
 <p id="note" role="status" hidden></p>

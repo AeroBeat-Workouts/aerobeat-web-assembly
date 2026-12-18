@@ -3001,10 +3001,14 @@ export class AeroGame extends HTMLElement {
   /** Terminal until a disconnect/reconnect creates a fresh graph. */
   destroy() { this.teardown("destroyed"); return this.getSnapshot(); }
 
+  /** Pages whose host draws the world (integration menu: environment="none") never load the legacy photosphere. */
+  environmentAssetsEnabled() { return this.getAttribute?.("environment") !== "none"; }
+
   attachStableSurfaces() {
     const entry = this.environmentEntry(); const config = this.environmentConfig();
+    const environment = this.environmentAssetsEnabled();
     this.graph.renderer.setEnvironmentTransform(config.transform);
-    this.graph.renderer.setEnvironmentAsset(entry.descriptor);
+    if (environment) this.graph.renderer.setEnvironmentAsset(entry.descriptor);
     this.graph.renderer.attach(this.canvasElement()); this.trackEnvironmentLoad(entry.descriptor.id); this.graph.renderer.clear({ color: [0, 0, 0, 0] });
     const video = this.videoElement();
     video.muted = true; video.playsInline = true;
@@ -5993,7 +5997,7 @@ export class AeroGame extends HTMLElement {
   }
 
   trackEnvironmentLoad(id, pending = this.graph?.renderer.environmentLoadPromise, force = false) {
-    if (!this.graph || id !== this.selectedEnvironmentId) return false;
+    if (!this.graph || id !== this.selectedEnvironmentId || !this.environmentAssetsEnabled()) return false;
     if (!force && !this.environmentLoadNeedsReconcile && pending === this.environmentObservedLoadPromise && id === this.environmentObservedLoadId) return false;
     const graph = this.graph; const connectionGeneration = this.connectedGeneration; const sessionGeneration = this.sessionGeneration; const generation = ++this.environmentLoadGeneration;
     this.environmentObservedLoadPromise = pending; this.environmentObservedLoadId = id; this.environmentLoadNeedsReconcile = false;
@@ -6014,7 +6018,7 @@ export class AeroGame extends HTMLElement {
   }
 
   selectEnvironment(id) {
-    const entry = this.environmentEntry(id); if (!this.graph || !entry || id === this.selectedEnvironmentId) return;
+    const entry = this.environmentEntry(id); if (!this.graph || !entry || id === this.selectedEnvironmentId || !this.environmentAssetsEnabled()) return;
     this.environmentPickerRequest = null; this.environmentConfigInput().value = ""; this.selectedEnvironmentId = id;
     const config = this.environmentConfig(id);
     this.graph.renderer.setEnvironmentTransform(config.transform);
@@ -6055,7 +6059,7 @@ export class AeroGame extends HTMLElement {
   toggleEnvironmentControls() { this.environmentControlsCollapsed = !this.environmentControlsCollapsed; if (this.environmentControlsCollapsed) this.releaseDebugCameraControls(); this.renderEnvironmentControls(false); }
 
   retryEnvironmentAsset() {
-    const entry = this.environmentEntry(); if (!this.graph || !entry || this.environmentLoadState !== "error") return;
+    const entry = this.environmentEntry(); if (!this.graph || !entry || this.environmentLoadState !== "error" || !this.environmentAssetsEnabled()) return;
     this.graph.renderer.setEnvironmentTransform(this.environmentConfig().transform); this.graph.renderer.setEnvironmentAsset(null); this.graph.renderer.setEnvironmentAsset(entry.descriptor); this.trackEnvironmentLoad(entry.descriptor.id);
   }
 
