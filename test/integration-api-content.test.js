@@ -88,8 +88,8 @@ test('stored BeatSaver never picks, generates, accepts fallback or consumes a ca
   assert.equal(calls.length, 1);
 });
 
-test('signed-in BeatSaver package GET and its retry omit the bearer while picks, metadata and private packages keep it', async () => {
-  const fixture = await sourceAudioFixture(), recipe = selectedRecipe('360', 'mixed', false);
+for (const recipe of [selectedRecipe('360', 'mixed', false), null]) test(`signed-in BeatSaver ${recipe ? 'selected package GET and its retry keep' : 'baseline package GET and its retry omit'} the bearer`, async () => {
+  const fixture = await sourceAudioFixture();
   let packageReads = 0;
   const transport = sourceTransport(fixture, { recipe, override: async (input) => {
     if (new URL(input).pathname.endsWith('/package') && ++packageReads === 1) return Response.json({ retryable: true }, { status: 503 });
@@ -99,11 +99,28 @@ test('signed-in BeatSaver package GET and its retry omit the bearer while picks,
   const api = transport.calls.filter(call => call.url.hostname !== new URL(sourceDownloadUrl).hostname);
   const packages = api.filter(call => call.url.pathname.endsWith('/package'));
   assert.equal(packages.length, 2, 'first read and transient retry');
-  assert.deepEqual(packages.map(call => call.auth), [null, null]);
+  // The service answers 403 forbidden_tier to a selected read without a bearer.
+  assert.deepEqual(packages.map(call => call.auth), recipe ? ['Bearer unit-token', 'Bearer unit-token'] : [null, null]);
   const others = api.filter(call => !call.url.pathname.endsWith('/package'));
-  assert.ok(others.some(call => call.method === 'POST'), 'pick submitted');
-  assert.ok(others.some(call => call.method === 'GET'), 'metadata read');
+  if (recipe) {
+    assert.ok(others.some(call => call.method === 'POST'), 'pick submitted');
+    assert.ok(others.some(call => call.method === 'GET'), 'metadata read');
+  }
   assert.ok(others.every(call => call.auth === 'Bearer unit-token'), 'every other API call keeps the bearer');
+});
+
+test('stored BeatSaver package omits the bearer; private packages keep it', async () => {
+  const fixture = await sourceAudioFixture(), transport = sourceTransport(fixture, { override: async (input) => {
+    const url = new URL(input);
+    if (url.pathname.endsWith('/package')) {
+      assert.equal(url.searchParams.get('charts'), 'beatsaver');
+      return Response.json(fixture.bundle);
+    }
+  } });
+  // The ordinary fixture body fails the stored-chart check after the read; only the request matters here.
+  await assert.rejects(prepareApiSong(transport.api, map, { beatsaverDifficulty: 4, importPackages: null, decode: noFallback, encodeVorbis: noFallback,
+    importConverted: noFallback }, noFallback), /Stored BeatSaver/);
+  assert.deepEqual(transport.calls.filter(call => call.url.pathname.endsWith('/package')).map(call => call.auth), [null]);
   // Private providers' packages are owner-scoped and keep the bearer.
   const privateCalls = [], priv = await privateFixture();
   await prepareApiSong(createApiClient({ getToken: () => 'private-token', fetch: async (input, options = {}) => {
@@ -132,8 +149,9 @@ function sourceTransport(fixture, { recipe = null, override, token = 'unit-token
     if (signal && String(input) !== sourceDownloadUrl) assert.equal(options.signal, signal);
     if (signal && String(input) === sourceDownloadUrl) assert.equal(options.signal?.aborted, signal.aborted, 'vendor composes cancellation with its normal transport timeout');
     assert.ok(!url.pathname.endsWith('/audio'), 'BeatSaver never requests an AeroBeat audio proxy or signed audio URL');
-    // Public chart packages are shared/CDN-cacheable: never send the athlete bearer.
-    if (String(input) === sourceDownloadUrl || url.pathname.endsWith('/package')) assert.equal(auth, null);
+    // Baseline BeatSaver packages are shared/CDN-cacheable: no athlete bearer.
+    // Selected (Premium) variant packages are tier-gated and keep it.
+    if (String(input) === sourceDownloadUrl || (!recipe && url.pathname.endsWith('/package'))) assert.equal(auth, null);
     else assert.equal(auth, token ? `Bearer ${token}` : null);
     const response = await override?.(input, options, calls);
     if (response) return response;

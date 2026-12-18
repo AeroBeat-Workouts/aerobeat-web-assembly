@@ -333,11 +333,10 @@ function pollDelay(signal) {
 }
 
 /** Retry only an explicitly transient package read, within the original 12s window.
- * Public chart packages are not personalized, so they go without the bearer and
- * can be shared by a CDN cache. Private (upload/YouTube) packages keep it.
- * @param {ApiClient} api @param {{provider: string}} song @param {string} path @param {AbortSignal} [signal] */
-async function getSongPackage(api, song, path, signal) {
-  const auth = song.provider !== "beatsaver";
+ * Only baseline/stored BeatSaver packages go without the bearer (CDN-cacheable).
+ * Selected-variant reads are tier-gated and private packages are owner-scoped.
+ * @param {ApiClient} api @param {boolean} auth @param {string} path @param {AbortSignal} [signal] */
+async function getSongPackage(api, auth, path, signal) {
   const started = performance.now();
   const response = await api.getJson(path, { auth, signal, retainJsonText: true });
   if (response.status !== 503 || response.body?.retryable !== true) return response;
@@ -418,7 +417,7 @@ async function resolveSelectedSong(api, song, ports, selector, via) {
     if (metadata.body?.chartKey !== chartKey || metadata.body?.packageSha256 !== packageSha256) throw new Error("selected workout final identity mismatch");
     if (JSON.parse(selector).lane !== "off" && metadata.body?.laneChangesAvailable === false) throw new Error("no lane changes available for this song");
   });
-  const packageRequest = getSongPackage(api, song, selectedPath(`${base}/package`, selector), ports.signal);
+  const packageRequest = getSongPackage(api, true, selectedPath(`${base}/package`, selector), ports.signal);
   const audioResponse = song.provider === "beatsaver" ? undefined : acquireSongAudio(api, song, ports, selector);
   // BeatSaver's exact source URL is known only after its package is validated.
   // Private providers retain the independent signed/owned audio transport.
@@ -485,9 +484,11 @@ async function renderSongAssets(api, song, ports) {
   const selector = selectedSelector(ports.recipe);
   songProgress(ports, { phase: "package" });
   const stored = storedDifficulty(song, ports);
+  // The service gates selected (Premium) variants on the bearer.
+  const auth = selector !== null || song.provider !== "beatsaver";
   const packageRequest = stored
-    ? getSongPackage(api, song, `${base}/package?charts=beatsaver&difficulty=${ports.beatsaverDifficulty}`, ports.signal)
-    : ports.packageResponse ?? getSongPackage(api, song, selectedPath(`${base}/package`, selector), ports.signal);
+    ? getSongPackage(api, auth, `${base}/package?charts=beatsaver&difficulty=${ports.beatsaverDifficulty}`, ports.signal)
+    : ports.packageResponse ?? getSongPackage(api, auth, selectedPath(`${base}/package`, selector), ports.signal);
   const beatsaver = song.provider === "beatsaver";
   const audioResponse = beatsaver ? null : ports.audioResponse ?? acquireSongAudio(api, song, ports, selector);
   void audioResponse?.catch(() => {});
