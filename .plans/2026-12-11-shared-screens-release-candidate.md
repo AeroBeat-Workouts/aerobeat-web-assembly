@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**Dec 17, 10:03 PM ET — 0ruxr / 55fdl / 685l #441.** At 9:54 PM ET the Coordinator cleared these two fixes together for Latest Game only after provider review. Provider review passed on `9d9f760f`. Combined Game `a3701e21` passed 139/139 focused tests and was pushed to `menu-integration`. Demo and UI unchanged. Verify the served build, then check Guest Search Global and Expert BeatSaver re-entry without starting a workout.
+
+**0ruxr.46 — second Daily.** Aero worked fresh. Aqua after Results and Home failed twice at `host-attach` with TypeError, including native Retry. No pending job. Inspect repeat webcam attachment before changing code. This investigation is separate from the publish. Both sign-outs passed. Demo reached Home in all four journeys; visual review and fresh Game Aqua remain with Themes.
+
 **Dec 17, 9:51 PM ET — 0ruxr / 55fdl.** Local Game `224b4303` with UI `1128c9a1` passed the Guest 1600×1000 Search → Mr. Blue Sky → Global check. “Global boards are for playlists.” was visible. No leaderboard requests, workout, unexpected writes or page errors (`rc0112/search-copy-1797562200742/global.png` and `result.json`). Not published. New Year completed fresh. Aero as the second Daily showed Retry. Both sign-outs passed. Aero/Aqua and Demo are queued with preparation diagnostics.
 
 **Dec 17, 9:44 PM ET — 0ruxr / 55fdl.** Closed sz2x0 and 76akm. Latest host tests passed 121/121 and native difficulty tests 32/32. Independent review confirmed all 825 Guest judgments used Expert and the level survived re-entry. Four unrelated Settings Back and Info assertions failed in the broader run. The #436 reviewer confirmed playback, completion and Personal Best, not Global. The provider changed from BeatSaver to AeroBeat; 06f3 owns retention.
