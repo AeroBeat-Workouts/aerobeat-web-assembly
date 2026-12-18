@@ -898,12 +898,17 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     designProject(point, rayS);
     return { point, x: rayS.x, y: rayS.y, depth, overControl: Boolean(best) && !changingTheme && !busy() };
   }
+  // On the cream New Year's panels, use the selected ink and slate instead of white.
+  const goldRay = new pc.Color(137 / 255, 97 / 255, 0);
+  const slateRay = new pc.Color(52 / 255, 69 / 255, 101 / 255);
   xr = createXr({
     pc, app, cam, rig, hands, rayToDesign, equipmentRayOrigin, onEntry: onXrEntry,
-    drawRay(origin, point, color) {
+    drawRay(origin, point, color, active) {
       if (!selectorsVisible || screen.id === 'hidden' || showXrBeam?.() === false) return;
       const beam = beams[beamCount++] ??= createXrBeam(pc, app);
-      beam.show(ctx.headPosition, origin, point, color);
+      const ink = theme.id === 'new-years' ? (active ? goldRay : slateRay) : color;
+      ink.a = color.a;
+      beam.show(ctx.headPosition, origin, point, ink);
     },
     prepare: () => prewarmMenuXrParticipants({ pc, app, camera, roots: [exitVr, ...marks.map((mk) => mk.entity)] }),
     onStart: (/** @type {string} */ space) => {
@@ -1052,6 +1057,9 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     baseRotation.setFromEulerAngles(PITCH, 0, 0);
     setPanelYaw(panelYaw);
     camera.farClip = farClip;
+    // PlayCanvas 2.21.4 snapshots the clip range on XR entry. Its camera
+    // setter doesn't notify the live session when we replace the world.
+    if (xr?.active) app.xr.session?.updateRenderState({ depthFar: farClip });
     const [r, g, b] = hex(clearColor); camera.clearColor.set(r, g, b, 1);
     if (!xr?.active) { rig.setPosition(CAM_POS); cam.setLocalEulerAngles(PITCH, 0, 0); }
     await theme.load(world.context);
