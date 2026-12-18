@@ -1545,8 +1545,10 @@ function showRound5(route, supplied = null, actions = null) {
       if (!auth.signedIn) return say("Sign in to open this shared playlist.");
       const path = pendingMusic;
       pendingMusic = null;
-      const generation = vertical.previewAuthGeneration;
-      const current = () => atHome() && auth.signedIn && generation === vertical.previewAuthGeneration;
+      // Sign-in can apply the same athlete twice while the shared request is in flight.
+      // Keep that request, but discard it if the library changes accounts.
+      const library = myMusic;
+      const current = () => atHome() && auth.signedIn && library === myMusic && library.owner === musicIdentity();
       try {
         const { body } = await auth.api.request(path);
         if (!current()) return;
