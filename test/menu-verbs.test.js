@@ -85,9 +85,39 @@ function setup() {
   };
 }
 
+test('endpoint drawing follows grip only, stops on menu entry and releases once', () => {
+  const { verbs, launches } = setup();
+  /** @type {Array<[string, number]>} */
+  const events = [];
+  verbs.addDrawSurface(entity(0, 1.6, -2), {
+    vr: 'ray-endpoint', plane: { normal: [0, 0, 1] }, extent: [4, 4],
+    onStroke: ({ phase, point }) => events.push([phase, point.x])
+  });
+  const p = ptr([0, 3, -2]);
+  assert.equal(verbs.nearestOnRay(p.o, p.d), Infinity);
+  verbs.press('trigger', p, { launch: true });
+  assert.equal(launches.length, 1);
+  assert.deepEqual(events, []);
+  const grip = { ...p, endpoint: p.d.clone().set(1, 2, -1) };
+  assert.equal(verbs.grab('grip', { ...grip, onTarget: true }), false);
+  assert.equal(verbs.grab('grip', grip), true);
+  verbs.release('trigger');
+  verbs.move('grip', { ...grip, endpoint: p.d.clone().set(3, 2, 1) });
+  verbs.move('grip', { ...grip, inBand: true });
+  verbs.release('grip');
+  assert.deepEqual(events, [['start', 1], ['move', 3], ['end', 3]]);
+  verbs.grab('grip', grip);
+  verbs.release('grip');
+  verbs.move('grip', grip);
+  assert.deepEqual(events.slice(3), [['start', 1], ['end', 1]]);
+  verbs.press('mouse', p);
+  verbs.stopAll();
+  assert.deepEqual(events.slice(5), [['start', 0], ['end', 0]]);
+});
+
 test("supported is the frozen version map the theme kit reads as clientVerbs", () => {
   const { verbs } = setup();
-  assert.deepEqual({ ...verbs.supported }, { pop: 1, draw: 1, launch: 1, spin: 1 });
+  assert.deepEqual({ ...verbs.supported }, { pop: 1, draw: 2, launch: 1, spin: 1 });
   assert.equal(verbs.supported, VERB_VERSIONS);
   assert.ok(Object.isFrozen(verbs.supported));
 });
