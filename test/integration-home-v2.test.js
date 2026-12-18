@@ -48,9 +48,9 @@ test('My Goal paints signed-in weekly history, level and points and clears them 
   }
   f.screen.update({ ...f.view, signedIn: true, progress });
   const { labels, checks } = paint();
-  assert.deepEqual(labels, ['My Goal','3','of','5','DAYS','M','T','W','T','F','S','S','LEVEL','12','POINTS','876']);
-  f.screen.update({ ...f.view, signedIn: true, progress: { ...progress, lifetimeWorkoutMinutes: 42, lifetimeEstimatedCalories: 160 } });
-  assert.deepEqual(paint().labels.slice(-4), ['CALORIES','160','TIME','42 min']);
+  assert.deepEqual(labels, ['My Goal','3','of','5','DAYS','M','T','W','T','F','S','S','LEVEL','12','POINTS','876','CALORIES','—','TIME','—']);
+  f.screen.update({ ...f.view, signedIn: true, progress: { ...progress, lifetimeWorkoutMinutes: 269, lifetimeEstimatedCalories: 5100 } });
+  assert.deepEqual(paint().labels.slice(-4), ['CALORIES','5.1k','TIME','4h:29m']);
   assert.deepEqual(checks, progress.days);
   const weekly = { completedDays: 3, days: progress.days, goalDays: null, level: null, points: null };
   f.screen.update({ ...f.view, signedIn: true, progress: weekly });
@@ -62,7 +62,7 @@ test('My Goal paints signed-in weekly history, level and points and clears them 
     { goalDays: null, completedDays: null, level: null, points: 0, lifetimeWorkoutMinutes: null, lifetimeEstimatedCalories: null, days: [true,null,null,null,null,null,null] });
   f.screen.update({ ...f.view, progress });
   const guest = paint();
-  assert.equal(guest.labels.filter(label => label === '—').length, 11);
+  assert.equal(guest.labels.filter(label => label === '—').length, 13);
   assert.deepEqual(guest.checks, []);
 });
 test('Home totals use only the active account and preserve measured fractions', () => {
@@ -74,15 +74,14 @@ test('Home totals use only the active account and preserve measured fractions', 
   assert.equal(guest.lifetimeWorkoutMinutes, null);
   assert.equal(guest.lifetimeEstimatedCalories, null);
 });
-test('My Goal opens the shared immediate-choice editor instead of Account', t => {
-  const f = fixture(t), goal = f.find('v2-stats'), input = { source: 'xr' };
-  goal.onSelect(goal, input);
-  assert.deepEqual(f.calls, [['goal', goal, input]]);
+test('Home stats are read-only; the separate Weekly Goal editor still saves choices', t => {
+  const f = fixture(t), input = { source: 'xr' };
+  for (const key of ['stats', 'level', 'points', 'time', 'calories']) assert.equal(f.find(`v2-${key}`).onSelect, undefined);
   f.screen.remove();
   const editor = renderWeeklyGoal(f.kit, f.view, f.actions);
   const choice = f.find('weekly-goal-5');
   choice.onSelect(choice, input);
-  assert.equal(f.calls[1][1], 5);
+  assert.equal(f.calls[0][1], 5);
   editor.update({ ...f.view, guestWeek: { goalDays: 5, completedDays: 0 } });
   assert.equal(f.find('weekly-goal-5').accent, true);
   editor.remove();

@@ -112,7 +112,7 @@ This branch puts the shared menu (`src/menu`) in front of the real game. main ke
 
 ### Home workout totals
 
-The row below My Goal shows Monday through Sunday. For signed-in athletes, CALORIES and TIME below Level and Points show account totals from counted songs, not the current week. TIME is in minutes. Hover over CALORIES for “Estimated calories burned”. Each tile stays hidden until the service has data for it. A counted song reports its played seconds and, when available, the same unrounded active calorie estimate used in the workout. Playlist summaries do not add a second copy.
+The row below My Goal shows Monday through Sunday. For signed-in athletes, CALORIES and TIME below Level and Points show account totals from counted songs, not the current week. TIME shows hours and minutes. CALORIES is an estimate. The panel is read-only. Missing values show a dash. A counted song reports its played seconds and, when available, the same unrounded active calorie estimate used in the workout. Playlist summaries do not add a second copy.
 
 ### Estimated active calories
 
