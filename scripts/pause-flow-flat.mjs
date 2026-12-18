@@ -8,6 +8,8 @@ import { chromium } from 'playwright';
 
 const [url, out, mode = 'both'] = process.argv.slice(2);
 const video = process.env.AEROBEAT_E2E_CAMERA_Y4M;
+// Set CHECK_PAUSE_ANCHOR=1 with a moving camera recording to isolate gameplay placement.
+const checkAnchor = process.env.CHECK_PAUSE_ANCHOR === '1';
 const sizes = { desktop: { width: 1280, height: 720 }, phone: { width: 390, height: 844 } };
 if (!url || !out || !video || !['both', ...Object.keys(sizes)].includes(mode)) {
   throw Error('Set AEROBEAT_E2E_CAMERA_Y4M; supply built integration URL, output directory and optionally desktop|phone|both');
@@ -60,6 +62,7 @@ function observe() {
   const g = game.graph.gameplay?.getSnapshot(), c = game.getBodyCalibrationSnapshot();
   const tracking = game.getBodyTrackingSnapshot(), prep = state.run?.preparation;
   return { ms: performance.now(), route: round5.route, parts, disabled, targets, playlists, paint,
+    cameraX: menu.context.camera.getPosition().x, nose: game.lastNoseCameraDeflection,
     guest: !x.auth.signedIn && !x.auth.athlete, song: state.run?.map?.id, position: state.run?.position,
     session: g?.session?.state, time: g?.session?.timelinePositionMs,
     reason: g?.countdown?.reason, digit: g?.countdown?.value,
@@ -145,8 +148,10 @@ async function journey(browser, profile) {
     await capture('tracking', await wait('live tracking', s => s.cameraReady && s.targets['camera-continue'], 120000));
     await click('camera-continue'); // Tracking Next only. No Continue during any ceremony.
     await ceremony('cal-first', 'home');
-    await click('v2-utility-calibrate');
-    await ceremony('cal-home', 'home');
+    if (!checkAnchor) {
+      await click('v2-utility-calibrate');
+      await ceremony('cal-home', 'home');
+    }
     if (phone) {
       // Observe the browser event and hands.js's actual consumed target; no synthetic dispatch.
       page.on('console', msg => {
@@ -170,6 +175,26 @@ async function journey(browser, profile) {
     if (phone) await click('preview-tab-playlist');
     await capture('preview', await wait('Daily Preview', s => s.route === 'preview' && s.targets['preview-workout-cta']));
     await click('preview-workout-cta');
+    if (checkAnchor) {
+      const samples = report.anchor = [];
+      const span = key => Math.max(...samples.map(s => s[key])) - Math.min(...samples.map(s => s[key]));
+      function samplePause(s) {
+        if (s.session !== 'playing' || !s.targets['hud-pause'] || !s.nose?.active) return false;
+        const [x, y] = s.targets['hud-pause'];
+        samples.push({ time: s.time, noseX: s.nose.xDeflection, cameraX: s.cameraX, x, y });
+        return true;
+      }
+      const start = await wait('visible Pause with tracking', samplePause, 240000);
+      await capture('anchor-start', start);
+      const end = await wait('moving camera', s => samplePause(s) && samples.length >= 6
+        && span('noseX') > .05 && Math.abs(s.cameraX - start.cameraX) > .02, 30000);
+      await capture('anchor-end', end);
+      assert(span('x') < 1 && span('y') < 1, 'Pause drifted by at least one CSS pixel');
+      await click('hud-pause');
+      await capture('paused', await wait('manual pause', s => s.route === 'paused' && s.session === 'paused_manual'));
+      assert.deepEqual(report.errors, []);
+      return;
+    }
     const loading = await wait('Up Next', s => s.route === 'between' && s.loading === 'loading'
       && Number.isFinite(s.progress) && s.parts.includes('between-progress'), 90000);
     const fills = report.fills = [];
