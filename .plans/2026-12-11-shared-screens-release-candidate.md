@@ -1,5 +1,7 @@
 # Latest shared-screen release candidate
 
+**Dec 17, 11:32 PM ET — #1722 picker comparison complete; parent open.** Fresh foreground QA inspected eight desktop Guest captures and `dec16/search44/guest-scroll0314.log`. Game `c7805055` and Demo `50ff602d` showed the same four worlds and correct chevron stops. UI #204 later confirmed desktop and phone navigation on `92097829` / `6cc437ca`. This is historical functional evidence, not current visual acceptance. Settings children #1724–1727 remain open and held. Reactive is separate under `zekyw`. Reserve #436, catalog refresh and Fever ×8 for eligible authorized playback.
+
 **Dec 17, 11:25 PM ET — Admin picker #1626 delivered.** The reviewed Latest `92097829` Admin session showed four previews and no variants. Game `7751b173` retains the same picker, catalog, Settings adapter and registry. All 14 picker tests passed. Tier loss was tested locally only. No second Admin session. Check the existing Game and Demo Settings evidence for #1722 separately from 7941’s theme environments (#1723).
 
 **Dec 17, 11:21 PM ET — Up Next #1557 delivered.** The Coordinator confirmed Derrick approved it at 6:13 PM ET. The new wording and smooth fill are on Latest for Derrick’s own review. Game shows preparation stages, not time remaining. The bar eases toward the next milestone while importing. Camera or controller readiness waits for the athlete. The countdown is separate. Demo uses timed loading. The long-import and retry test passed on `7751b173`. No behavior change.
