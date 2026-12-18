@@ -223,7 +223,6 @@ let round5Host = null;
 const vertical = { route: "setup", playlist: null, page: 0, difficulty: "auto", error: "", busy: false, input: null, account: null, accountBusy: false, deletionAthleteId: null };
 const calibrationProfile = createCalibrationProfile({ storage: pickerStorage(), native: { webcam: isBodyMetricsProfile, xr: isXrBodyMetrics } });
 const cameraMenuControls = createCameraMenuControls({ storage: pickerStorage() });
-const MOUSE_MENU_KEY = "aerobeat.mouseMenu.v1";
 const ACCOUNT_DELETION_NOTICE_KEY = "aerobeat.account.deletion-notice.v1";
 // These flags describe menu flow only; native input alone commits calibration/readiness.
 const calibrationUi = { complete: false, busy: false, recalibrating: false, error: "", status: "", generation: 0,
@@ -332,15 +331,6 @@ function hideGameControls() {
 // ---------------------------------------------------------------------------
 
 function bindRound5(m) {
-  // Restore before binding webcam controls, but leave explicit VR entry alone.
-  if (vertical.route === "setup" && !vertical.input && new URLSearchParams(location.search).get("vr") !== "emulate") {
-    try {
-      if (pickerStorage()?.getItem(MOUSE_MENU_KEY) === "1") {
-        vertical.input = "mouse";
-        vertical.route = "home";
-      }
-    } catch { /* Storage unavailable: keep the selector. */ }
-  }
   round5Host = createRound5Host({ menu: m, pc, makeSharedKit: createMenuKit,
     sharedRoutes: ["home", "weekly-goal", "preview", "search", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "settings-more", "privacy-policy", "info", "playing", "paused", "between", "results", "library", "archive", "for-you", ...ONBOARDING_V2_ROUTES] });
   const host = round5Host;
@@ -1166,11 +1156,7 @@ function openDemoMenu(event, label, href) {
     if (key === "close") menu.hands.setPointer(null, null);
     if (key === "emulator") window.location.assign(href);
     if (key !== "setup") return;
-    try {
-      const storage = pickerStorage();
-      storage?.removeItem(MOUSE_MENU_KEY);
-      storage?.removeItem(DEVICE_INPUT_KEY);
-    }
+    try { pickerStorage()?.removeItem(DEVICE_INPUT_KEY); }
     catch { say("Could not clear the remembered input."); return; }
     // A fresh page releases the camera, XR session and entered-input lock.
     window.location.reload();
@@ -1928,9 +1914,7 @@ function showRound5(route, supplied = null, actions = null) {
         showRound5("setup");
       },
       continue: () => {
-        // Mouse is a menu preference, never a calibration mode.
-        try { pickerStorage()?.setItem(MOUSE_MENU_KEY, "1"); }
-        catch { /* Browsing still works for this page. */ }
+        // Mouse browsing lasts only until the page reloads.
         vertical.input = "mouse";
         return finishInputSetup();
       },

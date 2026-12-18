@@ -311,7 +311,6 @@ function fixture({storage, search = ''} = {}) {
   context.isApiPlaylist = isApiPlaylist;
   context.priorDailies = priorDailies;
   vm.createContext(context);
-  vm.runInContext(source.match(/^const MOUSE_MENU_KEY = .*;$/m)[0], context);
   vm.runInContext(source.slice(source.indexOf('function dataAccountId()'), source.indexOf('function updateAccountDataView(')), context);
   vm.runInContext(source.match(/^const sessionBoards = .*;\nfunction boardKey\(playlist\) \{[\s\S]*?^\}/m)[0], context);
   context.videoPreference = videoPreference;
@@ -1060,9 +1059,12 @@ test('Mouse enters Home without calibration, keeps browsing and blocks Preview, 
   await c.playDownloaded({collectionId:'downloaded', packageId:'package', title:'Song'}, false);
   assert.deepEqual(notices, Array(3).fill('Workouts require webcam or VR'));
   assert.equal(c.round5Host.route, 'preview');
+  assert.equal(data.has('aerobeat.mouseMenu.v1'), false);
+  data.set('aerobeat.mouseMenu.v1', '1'); // Existing browsers may still have the old flag.
   const fresh = fixture({storage});
-  assert.equal(fresh.context.round5Host.route, 'home');
-  assert.equal(fresh.context.vertical.input, 'mouse');
+  assert.equal(fresh.context.round5Host.route, 'setup');
+  assert.equal(fresh.context.vertical.input, null);
+  data.delete('aerobeat.mouseMenu.v1');
   assert.equal(fresh.calls.some(([key,value]) => key === 'webcam-capture' && value), false);
   assert.equal(fixture({storage, search:'?vr=emulate'}).context.round5Host.route, 'setup');
   fresh.context.window.location = {reload() {}};
