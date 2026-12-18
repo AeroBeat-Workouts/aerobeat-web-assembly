@@ -13,7 +13,7 @@ const lengthOf = ({ durationSeconds: s }) => Number.isFinite(s) && s > 0
   ? lengths[[300, 900, 1800, 2700, Infinity].findIndex(end => s < end)] : '';
 
 export function searchScreenModel(view, imageFor, query = view.query ?? '', typing = false, facets = {}) {
-  const image = url => url ? imageFor?.(url) ?? null : null;
+  const image = (url, variants) => url || variants ? imageFor?.(url, variants) ?? null : null;
   const map = view.selected;
   const version = map?.versions?.find(v => v.hash === view.versionHash);
   const tags = [...new Set([...(view.tags ?? []), ...(view.results ?? []).flatMap(m => m.tags ?? [])])];
@@ -41,9 +41,9 @@ export function searchScreenModel(view, imageFor, query = view.query ?? '', typi
         { id: 'beatsaver', label: 'BeatSaver', selected: source === 'beatsaver', disabled: !page.some(m => m.providerId === 'beatsaver') }] } },
     results: results.map(m => ({ id: m.mapId, name: m.songName || m.mapName,
       subtitle: [m.songAuthorName, m.levelAuthorName].filter(Boolean).join(' · '),
-      summary: [time(m.durationSeconds), m.providerId].filter(Boolean).join(' · '), artwork: image(m.versions?.[0]?.coverUrl) })),
+      summary: [time(m.durationSeconds), m.providerId].filter(Boolean).join(' · '), artwork: image(m.versions?.[0]?.coverUrl, m.playlist?.coverVariants ?? m.coverVariants) })),
     selectedId: map?.mapId ?? null,
-    detail: map ? { id: map.mapId, name: map.songName || map.mapName, artwork: image(version?.coverUrl),
+    detail: map ? { id: map.mapId, name: map.songName || map.mapName, artwork: image(version?.coverUrl, version && version === map.versions[0] ? map.coverVariants : undefined),
       summary: time(map.durationSeconds), creator: map.levelAuthorName ?? '', provider: map.providerId,
       description: map.description ?? '', bookmarked: null, bookmarkDisabled: true,
       selectDisabled: !version || Boolean(view.loading), items: (map.versions ?? []).map(v => ({ id: v.hash,

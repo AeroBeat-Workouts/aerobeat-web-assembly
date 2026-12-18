@@ -53,6 +53,7 @@ import { createKitHost } from "./kit/adapter.js";
 import { createRound5Host } from "./round5-host.js";
 import { createMenuKit, attachSharedMenuFraming } from "./home-kit.js";
 import { renderHomeV2 } from "./home-v2.js";
+import { menuCovers } from './menu-covers.js';
 import { renderPreviewV2 } from "./preview-v2.js";
 import { renderSearchV2 } from "./search-v2.js";
 import { playlistSearchResults } from "./search-playlists.js";
@@ -236,6 +237,10 @@ const build = typeof __AEROBEAT_INTEGRATION_SOURCES__ === "undefined" ? null : _
 /** @type {import("./build-identity.js").BuildIdentity} */
 const settingsIdentity = { product: typeof __AEROBEAT_PACKAGE_VERSION__ === "undefined" ? null : __AEROBEAT_PACKAGE_VERSION__, commit: build?.["@aerobeat/web-assembly"] };
 const covers = new Map();
+let coverCache;
+function menuArtwork(url, variants) {
+  return coverCache ? coverCache.small(url, variants) : imageFor(url);
+}
 // Only flat gameplay uses these parts. The game's existing XR B/A pause owner is unchanged.
 const feverEnvelope = createFeverEnvelope();
 const flatUi = { phase: null, run: null, map: null, session: null, view: null, busy: false };
@@ -278,6 +283,7 @@ const switcher = createThemeSwitcher({
     overlays?.destroy(); overlays = null;
     kitHost?.setMenu(m);
     menu = m;
+    coverCache = menuCovers(m, imageFor, refreshRound5);
     // A flat theme switch replaces the app. Free parked gameplay textures while
     // their graphics device is still alive, not when the next workout attaches.
     m.app.on('destroy', () => {
@@ -788,23 +794,27 @@ function legacyPlace(id) {
   say(`Could not open ${id}: this page is not available.`);
   return false;
 }
-function imageFor(url) {
+function imageFor(url, fallback) {
   if (!url) return null;
   if (typeof url !== "string") return url;
   if (!covers.has(url)) {
     const image = new Image(); image.crossOrigin = "anonymous";
     covers.set(url, null);
     image.onload = () => { covers.set(url, image); refreshRound5(); };
-    image.onerror = () => {};
+    image.onerror = () => { covers.set(url, false); refreshRound5(); };
     image.src = url;
   }
-  return covers.get(url);
+  const loaded = covers.get(url);
+  return loaded === false ? (fallback && fallback !== url ? imageFor(fallback) : null) : loaded;
 }
 function playlistView(p) {
   if (!p) return null;
   const theme = themeCatalog.themes.find((t) => t.id === (p.themeId ?? registry.current().id));
-  return { id: p.id, name: p.name, owner: p.owner, coverImage: imageFor(p.cover ?? p.maps[0]?.cover),
-    songs: p.maps.map((m) => ({ id: m.id, title: m.songName, artist: m.artist, coverImage: imageFor(m.cover),
+  const variants = p.coverVariants ?? p.maps[0]?.coverVariants;
+  return { id: p.id, name: p.name, owner: p.owner, coverImage: menuArtwork(p.cover ?? p.maps[0]?.cover, variants),
+    heroArtwork: vertical.route === 'home' ? coverCache?.hero(variants) : null,
+    songs: p.maps.map((m) => ({ id: m.id, title: m.songName, artist: m.artist,
+      coverImage: vertical.route === 'home' ? null : menuArtwork(m.cover, m.coverVariants),
       length: Number.isFinite(m.seconds) ? `${Math.floor(m.seconds / 60)}:${String(Math.floor(m.seconds % 60)).padStart(2, "0")}` : null })),
     themeName: theme?.name ?? "", themeImage: imageFor(round5ThemePreviews[theme?.id] ?? theme?.previewUrl),
     themeNote: p.swapped ? DAILY_SWAPPED_TEXT : "" };
@@ -1198,7 +1208,7 @@ function primaryView() {
       vertical.playlistPost?.id === vertical.playlist.id ? vertical.playlistPost.pending : undefined);
     return { ...view, model: previewScreenModel({ ...view, globalScores, charts: vertical.charts, sessionBoard: sessionBoards.get(boardKey(vertical.playlist)),
       playlist: vertical.playlist, songEdits: vertical.songEdits, previewOrder: vertical.previewOrder,
-      imageFor, providerLogo: imageFor(BRAND_PROVIDER_LOGO_URL), theme, themeAllowed: isThemePickerTier(state.athleteTier),
+      imageFor: menuArtwork, providerLogo: imageFor(BRAND_PROVIDER_LOGO_URL), theme, themeAllowed: isThemePickerTier(state.athleteTier),
       themeImage: imageFor(round5ThemePreviews[theme?.id] ?? theme?.previewUrl),
       songAudioPreview: vertical.songAudioPreview?.snapshot() }) };
   }
@@ -1566,6 +1576,10 @@ function showRound5(route, supplied = null, actions = null) {
       });
     } else if (route === "home") {
       screen = renderHomeV2(kit, view, {
+        homeActions: { heroChanged(id) {
+          const p = [content.playlistOfTheDay, ...priorDailies(content)].find(item => item?.id === id);
+          coverCache?.select(p?.coverVariants ?? p?.maps[0]?.coverVariants);
+        } },
         selectPlaylist, home: () => showRound5("home"), library: () => legacyPlace("library"), search: () => showRound5("search"),
         ...destinations, friends: () => showRound5("friends"), account: () => { void showAccountPlace(); }, settings: () => showRound5("settings"),
         calibrate: requestRecalibration,
@@ -1580,7 +1594,7 @@ function showRound5(route, supplied = null, actions = null) {
         request: path => auth.api.request(path),
         rememberLibrary(next) { (vertical.libraryStates ??= {})[route] = next; },
         openPlaylist: playlist => selectPlaylist(playlist),
-        imageFor, catalog: () => [content.playlistOfTheDay, ...content.recommended],
+        imageFor: menuArtwork, catalog: () => [content.playlistOfTheDay, ...content.recommended],
         home: () => showRound5("home"), search: () => showRound5("search"), library: () => showRound5("library"),
         settings: () => showRound5("settings"), ...destinations, friends: () => showRound5("friends"), account: () => { void showAccountPlace(); },
         calibrate: requestRecalibration,
@@ -1596,7 +1610,7 @@ function showRound5(route, supplied = null, actions = null) {
       const controller = getSearchController(), entry = createTextEntry(kit, menu);
       queueMicrotask(() => { if (vertical.route === 'search') void controller.start(); });
       screen = renderSearchV2(kit, view, {
-        requestQuery: entry.requestQuery, imageFor, loadMore: controller.loadMore,
+        requestQuery: entry.requestQuery, imageFor: menuArtwork, loadMore: controller.loadMore,
         searchActions: {
           rememberPosition(filter, row, facets) { vertical.searchPosition = { filter, row, facets, results: controller.snapshot.results }; },
           async openResult(id) {

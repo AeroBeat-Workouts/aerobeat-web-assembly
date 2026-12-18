@@ -1,4 +1,5 @@
 // @ts-check
+import { artwork } from './cover-variants.js';
 // API-backed playlists for the integration build (AeroBeat API, contract: aerobeat-docs
 // docs/architecture/generated-chart-service-api.md at 6c6bd1f).
 //
@@ -157,7 +158,7 @@ export function toMenuPlaylist(playlist, beatsaverMaps = new Map()) {
     const video = typeof s.video === 'string' && /^https:\/\/[^/\s]+\/\S+$/iu.test(s.video) && URL.canParse(s.video) ? s.video : null;
     maps.push({
       id: provider === "beatsaver" ? mapId : `${provider}:${mapId}`, name: bs?.name ?? title, songName: title,
-      artist: bs?.artist ?? "", mapper: bs?.mapper ?? "", cover: bs?.cover ?? null,
+      artist: bs?.artist ?? "", mapper: bs?.mapper ?? "", cover: bs?.cover ?? null, ...artwork(s.coverVariants),
       ...(video ? { video } : {}),
       ...(provider === 'beatsaver' && Array.isArray(s.beatsaverDifficulties) && {
         beatsaverDifficulties: [2, 3, 4, 5].filter(level => s.beatsaverDifficulties.includes(level)),
@@ -171,7 +172,7 @@ export function toMenuPlaylist(playlist, beatsaverMaps = new Map()) {
   // themeId: the playlist's catalog theme (theme kit contract playlistThemeFieldName), when it names one.
   // A removed playlist (DMCA) never plays: no maps, and `removed` says why and what replaces it.
   const removed = playlistRemoval(playlist);
-  return { id: String(playlist.id ?? ""), name: String(playlist.title ?? playlist.id ?? "AeroBeat"), owner: "AeroBeat", source: "aerobeat-api", cover: removed ? null : cover, maps: removed ? [] : maps, themeId: typeof playlist.themeId === "string" && playlist.themeId ? playlist.themeId : null,
+  return { id: String(playlist.id ?? ""), name: String(playlist.title ?? playlist.id ?? "AeroBeat"), owner: "AeroBeat", source: "aerobeat-api", cover: removed ? null : cover, ...(!removed && artwork(playlist.coverVariants)), maps: removed ? [] : maps, themeId: typeof playlist.themeId === "string" && playlist.themeId ? playlist.themeId : null,
     ...(typeof playlist.date === "string" ? { date: playlist.date } : {}),
     ...(typeof playlist.description === "string" && playlist.description.trim() ? { description: playlist.description.trim() } : {}),
     ...(removed ? { removed } : {}), ...(playlist.swapped === true ? { swapped: /** @type {const} */ (true) } : {}) };
