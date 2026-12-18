@@ -46,6 +46,17 @@ test('actual normalized controller selection becomes one playable Preview with c
   assert.equal(song.bpm,128);assert.equal(song.seconds,123);
 });
 
+test('standalone Preview keeps selected cover variants on both the playlist hero and song row',()=>{
+  const {context,selected}=fixture();
+  const coverVariants={ktx256:'https://example.test/art.256.ktx2',ktx512:'https://example.test/art.512.ktx2'};
+  context.selectSearchResult({provider:'beatsaver',mapId:map.mapId,versionHash:version.hash,
+    map:{...map,coverVariants},version});
+  const [playlist]=selected;
+  assert.deepEqual(playlist.coverVariants,coverVariants);
+  assert.deepEqual(playlist.maps[0].coverVariants,coverVariants);
+  assert.equal(playlist.cover,version.coverUrl);
+});
+
 test('an older version is rejected visibly, never silently generated as the latest version',async()=>{
   const {context,selected}=fixture();
   const controller=context.getSearchController();
