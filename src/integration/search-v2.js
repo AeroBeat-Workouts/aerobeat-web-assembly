@@ -68,7 +68,9 @@ export function renderSearchV2(kit, initial, actions) {
   let facets = initial.searchPosition?.facets ?? {};
   const model = () => view.model ?? searchScreenModel(view, actions.imageFor, draft, typing, facets);
   const refresh = () => { if (!removed) body?.update(model()); };
-  const requestQuery = actions.requestQuery && ((value, part, input) => {
+  const requestQuery = actions.requestQuery && ((value, part, input, bounds) => {
+    // The VR keyboard searches only from Enter; flat typing searches after a pause.
+    const live = !kit.menu?.xr?.active;
     const token = ++epoch; typing = true; draft = value; refresh();
     let timer, sent;
     function send(query) {
@@ -82,16 +84,17 @@ export function renderSearchV2(kit, initial, actions) {
     const close = () => {
       if (closed) return; closed = true;
       clearTimeout(timer);
-      if (token === epoch) { epoch++; typing = false; draft = view.query ?? ''; }
+      // Like the system keyboard, hiding keeps the typed value without searching.
+      if (token === epoch) { epoch++; typing = false; }
       cleanup?.(); refresh();
     };
     try {
-      const result = actions.requestQuery({ value, part, input,
+      const result = actions.requestQuery({ value, part, input, bounds,
         onChange(value) {
           if (!active() || typeof value !== 'string') return;
           draft = value.slice(0, 256); refresh();
           clearTimeout(timer);
-          timer = setTimeout(() => { if (active()) send(draft); }, 400);
+          if (live) timer = setTimeout(() => { if (active()) send(draft); }, 400);
         },
         onSubmit(value) {
           if (!active()) return;
@@ -135,7 +138,8 @@ export function renderSearchV2(kit, initial, actions) {
     return { get parts() { return body.parts; }, reveal: options => body.reveal(options),
       update(next) {
         if (next.results !== view.results && !(next.infinite && next.page > view.page)) facets = {};
-        view = next; if (!typing) draft = view.query ?? ''; refresh();
+        if (!typing && next.query !== view.query) draft = next.query ?? '';
+        view = next; refresh();
       },
       remove() { if (!removed) { removed = true; epoch++; body.remove(); } } };
   });
