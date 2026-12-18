@@ -2333,30 +2333,29 @@ async function startRun(purpose, playlist, map, xr, queue = [map]) {
   }
 }
 
-/** Prepare the next entry after current selection, before countdown. A slow
- * generation must not prevent playing the current song or run during play. */
-async function prepareNextSong(run, options) {
+// Next-song lookahead waits until the current song is under way, so its
+// package/ZIP/import work never delays Start and stays clear of the countdown.
+const NEXT_SONG_LOOKAHEAD_DELAY_MS = 10000;
+/** Arm the lookahead once the current song's native start has resolved. @param {Record<string, any>} run */
+function scheduleNextSong(run) {
+  clearTimeout(run.nextSongTimer);
+  const position = run.position, map = run.map;
+  run.nextSongTimer = setTimeout(() => {
+    run.nextSongTimer = 0;
+    if (run.position === position && run.map === map && run.hostedStarted && !run.preparation) prepareNextSong(run);
+  }, NEXT_SONG_LOOKAHEAD_DELAY_MS);
+}
+/** Prepare the next entry in the background while the current song plays.
+ * Advance joins this work through nextSong.take, or prepares in the foreground. */
+function prepareNextSong(run) {
   if (state.mode !== "game" || state.run !== run || run.purpose !== "play" || run.exiting) return;
   if (run.xr && !(game.hostedAdvance === true && menu?.xr?.active)) return;
   const next = run.queue[run.position + 1];
   if (!next || next.library || next === run.map) return;
   const via = run.playlist === content.playlistOfTheDay && content.sources?.playlistOfTheDay === "api-daily" ? "daily" : "playlist";
-  // Never spend the last seconds of a slow first import on optional work.
-  // Leave room for native session startup under the same foreground deadline.
-  const lookaheadMs = 12000;
-  if (options.remainingMs() < lookaheadMs + 5000) return;
-  options.onProgress({ phase: "Preparing next song" });
-  const cancel = () => nextSong.clear();
-  const timer = setTimeout(cancel, lookaheadMs);
-  options.signal.addEventListener("abort", cancel, { once: true });
-  try {
-    // start resolves with a value or failure; take owns the foreground retry.
-    await nextSong.start(run, next, via);
-    options.signal.throwIfAborted();
-  } finally {
-    clearTimeout(timer);
-    options.signal.removeEventListener("abort", cancel);
-  }
+  // start settles with a value or a failure, never a rejection; take owns the
+  // single foreground retry, so a background failure surfaces only at advance.
+  void nextSong.start(run, next, via);
 }
 
 /**
@@ -2368,6 +2367,7 @@ async function playSong(run) {
   if (run.settings) game.setAthleteDifficulty(run.settings.songEdits?.get(run.map)?.difficulty ?? run.settings.difficulty, { paid: paidWorkoutAccess() });
   else syncDifficulty();
   run.preparation?.operation.cancel();
+  clearTimeout(run.nextSongTimer);
   const map = run.map;
   const preparation = { map, status: "loading", phase: "Preparing song", loadedBytes: null, totalBytes: null, dirty: true, operation: null };
   const owns = () => state.mode === "game" && state.run === run && run.map === map && run.preparation === preparation && !run.exiting;
@@ -2421,6 +2421,7 @@ async function playSong(run) {
     run.hostedStarted = true;
     say("");
     mountFlatGameplay(run);
+    scheduleNextSong(run);
   } catch (error) {
     if (!owns()) return;
     // A failed native start may leave the next package staged.
@@ -2452,7 +2453,7 @@ async function playLibrarySong(run, selection, options, check) {
   // Only normal native Play selects/validates the incoming package. No outgoing
   // snapshot gate or early package activation is used to approve this selector.
   const host = { app: menu.app, camera: menu.context.camera, parent: menu.rig, theme: menu.theme };
-  const playOptions = { ...options, purpose: run.purpose, awaitReady: true, beforeStart: () => prepareNextSong(run, options) };
+  const playOptions = { ...options, purpose: run.purpose, awaitReady: true };
   const songId = songBoard(run.playlist, run.map)?.id;
   const eligible = run.purpose === 'play' && songId &&
     (run.guest ? !auth.athlete : auth.athlete && run.calorieOwner === dataAccountId());
@@ -2566,6 +2567,7 @@ function backToMenu() {
   game.graph?.renderer?.setFever?.(false, null, 0);
   state.mode = "menu"; state.run = null;
   run?.preparation?.operation.cancel();
+  clearTimeout(run?.nextSongTimer);
   nextSong.clear();
   flatUi.phase = null; flatUi.run = null; flatUi.map = null; flatUi.busy = false;
   leaveRound5();

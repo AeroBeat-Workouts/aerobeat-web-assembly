@@ -138,7 +138,7 @@ function hook(name) {
 for (const kind of ['pending', 'failed', 'native-timeout']) test(`actual app preparation presents ${kind} without fabricated ready`, async () => {
   const run = { map, recipe: { musicalVariants: { mode: 'flow', knees: false } }, songs: [], position: 0, playlist: {}, settings: null };
   const state = { run, mode: 'game' }, views = [], errors = [];
-  const context = vm.createContext({ state, flatUi: {}, game: {}, nextSong: { clear() { run.cleared = true; }, async take(_run, _map, _via, options) {
+  const context = vm.createContext({ setTimeout, clearTimeout, state, flatUi: {}, game: {}, nextSong: { clear() { run.cleared = true; }, async take(_run, _map, _via, options) {
     options.onProgress({ phase: 'job', job: { ...job, state: kind === 'failed' ? 'failed' : kind === 'native-timeout' ? 'done' : 'leased' } });
     if (kind === 'failed') throw new Error('actual backend failed');
     return new Promise(() => {});
