@@ -83,7 +83,7 @@ import { inspectBeatSaverArchive, computeBeatSaverMapHash } from '@aerobeat/web-
 import { preparationFailureDetails } from '../src/integration/song-preparation.js';
 import { installRound5CanvasObserver, captureRound5Snapshot } from './round5-capture-observation.mjs';
 import { installRound5BootObserver, assessRound5Boot } from './round5-boot-observation.mjs';
-import { witnessedCameraContinue, witnessedBetweenResume } from './round5-checkpoint-witness.mjs';
+import { witnessedCameraNext, witnessedBetweenResume } from './round5-checkpoint-witness.mjs';
 import { workoutAccountConfig } from './workout-account-fixture.mjs';
 import { featureProofConfig, readKneeLockFeature, readPreviewViewsFeature, readPreviewFeatureIntent, observeFeatureMediaPipeRequests, installFeatureFailureSanitizer, installKneeFeatureInput, installModifierFeatureObservation, assessMirroredFeature, assessAccessibilityFeature, assessPlaybackFeature } from './feature-proof-scenarios.mjs';
 import { installFeatureProofMedia } from './feature-proof-media.mjs';
@@ -367,16 +367,28 @@ async function holdNativeCalibrationGripButtons(J) {
       return { buttons, events: events.slice(), native, sameSession,
         ready: sameSession && (phase === 'held' ? held && edges('squeezestart') && measured : released && edges('squeeze') && edges('squeezeend')) };
     };
-    window.__round5GripHold = { read, dispose: () => { for (const type of types) session.removeEventListener(type, onEvent); } };
     const before = read('held');
+    // Saving the profile retires the native request. Keep the qualifying frame,
+    // not a second snapshot after Playwright has observed the release.
+    let held = null;
+    const sample = () => {
+      if (held) return;
+      const frame = read('held');
+      if (frame.ready && frame.native.calibrationId !== before.native.calibrationId) held = frame;
+    };
+    x.menu.app.on('update', sample);
+    window.__round5GripHold = { read, get held() { return held; }, dispose() {
+      x.menu.app.off('update', sample);
+      for (const type of types) session.removeEventListener(type, onEvent);
+    } };
     for (const hand of ['left', 'right']) window.__xrDevice.controllers[hand].updateButtonValue('squeeze', 1);
     return before;
   });
   let held, released;
   try {
     must(`${J.j} actual L/R squeeze buttons held with native start events and fresh measured XR calibration`,
-      await until(J.page, () => window.__round5GripHold.read('held').ready, null, 30000));
-    held = await J.ev(() => window.__round5GripHold.read('held'));
+      await until(J.page, () => Boolean(window.__round5GripHold.held), null, 30000));
+    held = await J.ev(() => window.__round5GripHold.held);
   } finally {
     await J.ev(() => { for (const hand of ['left', 'right']) window.__xrDevice.controllers[hand].updateButtonValue('squeeze', 0); });
     try {
@@ -3827,16 +3839,10 @@ async function round5FirstVertical(J) {
       const off = x.menu.hands.onState((s) => {
         frames++;
         const setup = observation.cameraSetup;
-        if (setup && x.round5.route === 'setup-webcam') {
-          const part = [...x.round5.kit.items].find(p => p.key === 'camera-continue' && p.alive && !p.removing && p.id !== setup.nextId);
-          // Observe the NEW final Continue before native dwell can consume it.
-          if (part && !setup.checkpoint && s.consumed?.name !== part.id) setup.checkpoint = {
-            route: x.round5.route, id: part.id,
-            startedAt: s.arming?.target.name === part.id ? s.arming.startedAt : performance.now()
-          };
+        if (setup && !setup.measured && ['setup-webcam', 'home'].includes(x.round5.route)) {
           const c = x.game.getBodyCalibrationSnapshot();
-          if (part && part.id === setup.checkpoint?.id && c.source === 'webcam' && c.status === 'measured'
-            && c.fresh === true && c.tracking === true && c.calibrationId) setup.measured = {
+          if (c.source === 'webcam' && c.status === 'measured' && c.fresh === true && c.tracking === true
+            && c.calibrationId && c.calibrationId !== setup.previousId) setup.measured = {
               source: c.source, status: c.status, fresh: c.fresh, tracking: c.tracking, calibrationId: c.calibrationId
             };
         }
@@ -3977,13 +3983,9 @@ async function round5FirstVertical(J) {
         await page.evaluate(installFeatureProofMedia, { fps: 5, maxDurationMs: 120000, maxStills: 4, videoBitsPerSecond: 300000 });
       }
       await grips([-0.8, 1.4, -0.05], [0.8, 1.4, -0.05]);
+      await snapshot('setup-vr');
       inputs.push(await holdNativeCalibrationGripButtons(J));
-      must(`${J.j} native pre-Home controller T-pose is measured and current`, await until(page, () => {
-        const s = window.__integration.game.getBodyCalibrationSnapshot();
-        return s.source === 'xr' && s.status === 'measured' && s.fresh === true && s.tracking === true && Boolean(s.calibrationId);
-      }, null, 30000));
-      await sleep(1200); await snapshot('setup-vr');
-      await select('enter-vr');
+      must(`${J.j} native pre-Home controller T-pose is measured and current`, inputs.at(-1).held.ready);
     } else {
       must(`${J.j} recorded camera fixture exists (no replacement pose/readiness)`, Boolean(y4m));
       await select('setup-webcam'); must(`${J.j} native Webcam presentation`, await route('setup-webcam'));
@@ -3999,49 +4001,36 @@ async function round5FirstVertical(J) {
         must(`${J.j} camera-only capture remains native tracking, not Home`, await route('setup-webcam'));
         await sameWorld('camera tracking'); noErrors(J, 'camera-only'); return;
       }
-      // Next and final Continue are different native generations at the same
-      // location. Arm the existing passive observer BEFORE selecting Next.
+      // Tracking Next is the only button. The measured ceremony returns automatically.
       const nextId = await ev(() => {
         const x = window.__integration;
         const p = [...x.round5.kit.items].find(p => p.key === 'camera-continue' && p.alive && !p.removing);
-        window.__round5RayObservation.cameraSetup = { nextId: p?.id ?? null, checkpoint: null, measured: null };
+        window.__round5RayObservation.cameraSetup = { nextId: p?.id ?? null };
         return p?.id ?? null;
       });
       must(`${J.j} current native Next generation exists before calibration`, Boolean(nextId));
       await select('camera-continue');
-      await page.mouse.move(1, 1); // Leave Next's location before final Continue becomes enabled.
-      must(`${J.j} native webcam T-pose is genuinely measured and current`, await until(page, () => {
-        const x = window.__integration, setup = window.__round5RayObservation.cameraSetup;
-        if (!setup?.checkpoint || !setup.measured) return false;
-        if (x.round5.route === 'home') return true; // Exact native consumption is checked below.
-        const c = x.game.getBodyCalibrationSnapshot();
-        return c.source === 'webcam' && c.status === 'measured' && c.fresh === true && c.tracking === true
-          && Boolean(c.calibrationId) && c.calibrationId === setup.measured.calibrationId;
-      }, null, 120000));
-      const completion = await ev(() => ({ ...window.__round5RayObservation.cameraSetup, route: window.__integration.round5.route }));
-      const cameraCheckpoint = completion.checkpoint;
-      must(`${J.j} final Continue generation captured before native consumption`, cameraCheckpoint?.id && cameraCheckpoint.id !== nextId);
-      await snapshot(completion.route === 'home' ? 'home-before-continue' : 'webcam-calibrated');
-      if (completion.route !== 'home') await select('camera-continue');
-      const consumed = await ev(() => ({ route: window.__integration.round5.route, events: window.__round5RayObservation.events }));
-      must(`${J.j} exact-generation native Continue reaches Home`, witnessedCameraContinue(cameraCheckpoint, consumed.route, consumed.events));
+      await page.mouse.move(1, 1);
+      must(`${J.j} exact native Next consumed`, witnessedCameraNext(nextId, await ev(() => window.__round5RayObservation.attempt)));
+      must(`${J.j} native webcam T-pose is genuinely measured and current`, await until(page, () =>
+        Boolean(window.__round5RayObservation.cameraSetup.measured), null, 120000));
     }
-    must(`${J.j} native Continue reaches Home with real content`, await route('home') && await until(page, () => { const c = window.__integration.content; return c?.recommended?.length >= 3 && c.recommended.every((p) => p.maps.length > 0 && p.source !== 'loading'); }, null, 90000));
+    must(`${J.j} calibration automatically reaches Home with real content`, await route('home') && await until(page, () => { const c = window.__integration.content; return c?.recommended?.length >= 3 && c.recommended.every((p) => p.maps.length > 0 && p.source !== 'loading'); }, null, 90000));
     await sameWorld('Setup to Home'); if (!accountOnly) await snapshot('home');
     if (J.j === 'round5-first-vertical' && round5Mode === 'flat') {
-      const previous = await ev(() => window.__integration.game.getBodyCalibrationSnapshot().calibrationId);
       await checkSettingsThenCalibrate();
       await page.mouse.move(1, 1);
       must(`${J.j} header opens webcam measurement directly`, await route('setup-webcam'));
+      await ev(() => {
+        const setup = window.__round5RayObservation.cameraSetup;
+        setup.previousId = setup.measured.calibrationId;
+        setup.measured = null;
+      });
       await snapshot('webcam-redo-header');
-      must(`${J.j} header measures again without restoring the saved profile`, await until(page, oldId => {
-        const x = window.__integration, c = x.game.getBodyCalibrationSnapshot();
-        return x.round5.route === 'setup-webcam' && c.source === 'webcam' && c.status === 'measured'
-          && c.fresh && c.tracking && c.calibrationId && c.calibrationId !== oldId;
-      }, previous, 120000));
+      must(`${J.j} header measures again without restoring the saved profile`, await until(page, () =>
+        Boolean(window.__round5RayObservation.cameraSetup.measured), null, 120000));
+      must(`${J.j} header recalibration automatically returns Home`, await route('home'));
       await snapshot('webcam-redo-header-measured');
-      await select('camera-continue');
-      must(`${J.j} explicit Continue after header recalibration returns Home`, await route('home'));
     }
     if (nativeBriefMenu) {
       must(`${J.j} native brief remains genuine guest with zero POST`, await ev(() => !window.__integration.auth.signedIn && window.__integration.auth.athlete === null && !window.__integration.state.run) && !J.briefRequests.some(r=>r.method==='POST'), JSON.stringify(J.briefRequests));

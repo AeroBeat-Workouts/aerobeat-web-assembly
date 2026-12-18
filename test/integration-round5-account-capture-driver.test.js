@@ -62,13 +62,17 @@ function gripButtonFixture(profile = metaQuestTouchPlus, nativePatch = {}, suppr
   const session = new EventTarget(); session.inputSources = Object.values(controllers).map(c => c.inputSource);
   if (suppressEvents) session.dispatchEvent = () => true;
   const native = Object.freeze({ source: 'xr', status: 'measured', fresh: true, tracking: true, calibrationId: 'unit-native-id', ...nativePatch });
-  const window = { __xrDevice: { controllers }, __integration: { menu: { xr: { active: true }, app: { xr: { session } } },
-    game: { getBodyCalibrationSnapshot: () => native } } };
+  const app = Object.assign(new EventEmitter(), { xr: { session } });
+  let current = { ...native, status: 'pending', calibrationId: null };
+  const window = { __xrDevice: { controllers }, __integration: { menu: { xr: { active: true }, app },
+    game: { getBodyCalibrationSnapshot: () => current } } };
   const first = source.indexOf('async function holdNativeCalibrationGripButtons('), last = source.indexOf('// Actual public PlayCanvas meshes', first);
   assert.ok(first > 0 && last > first);
   const must = (label, ok) => assert.ok(ok, label);
   const until = async (_page, predicate) => { for (let i = 0; i < 3; i++) {
     for (const c of Object.values(controllers)) c.onFrameStart({ session });
+    current = native; app.emit('update');
+    current = { ...native, fresh: false, tracking: false, calibrationId: null }; // retired before browser poll
     if (predicate()) return true;
   } return false; };
   const hold = vm.runInNewContext(`(${source.slice(first, last)})`, { window, performance, must, until });

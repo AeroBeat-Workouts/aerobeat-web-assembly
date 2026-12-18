@@ -3,95 +3,40 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { witnessedCameraContinue, witnessedBetweenResume, witnessedDisabledOptions } from '../scripts/round5-checkpoint-witness.mjs';
+import { witnessedCameraNext, witnessedBetweenResume, witnessedDisabledOptions } from '../scripts/round5-checkpoint-witness.mjs';
 
-const checkpoint = { route: 'setup-webcam', id: 'camera-continue#0:8', startedAt: 6400 };
-function cameraEvents() {
-  // Existing passive observer array shape, matching A41 frames206–207.
-  return [
-    { ms: 16541, frame: 206, route: 'setup-webcam', consumed: null,
-      arming: { id: checkpoint.id, startedAt: 16044.6 },
-      part: { id: checkpoint.id, live: true, blocked: false, show: 1, want: 1, hidden: false, disabled: false, flash: 0 } },
-    { ms: 16629, frame: 207, route: 'home', consumed: checkpoint.id, arming: null,
-      part: { id: checkpoint.id, live: true, blocked: false, show: 1, want: 0, hidden: false, disabled: false, removing: true, flash: 1 } },
-  ];
+const nextId = 'camera-continue#24';
+// Relevant lastAttempt fields from the 20261217-202320-game flat run.
+function cameraAttempt() {
+  return { id: nextId, startedAt: 8907.89999961853, consumed: true, input: 'mouse', clicked: true, timeline: [
+    { kind: 'click', ms: 9468.79999923706, route: 'setup-webcam', consumed: false, input: null,
+      currentHold: { consumedTargetId: null } },
+    { kind: 'consume', ms: 9492.5, route: 'setup-webcam', consumed: true, input: 'mouse', removing: true,
+      nativeTarget: { present: true, disabled: true, live: true, blocked: false }, currentHold: { consumedTargetId: nextId } },
+  ] };
 }
-
-test('Continue accepts exact fresh native consumption into Home, including legitimate retirement', () => {
-  const events = cameraEvents();
-  assert.equal(witnessedCameraContinue(checkpoint, 'home', events), true);
-  assert.equal(events[1].part.want, 0);
-  assert.equal(events[1].part.removing, true);
-  // Readiness may complete later; the cutoff is the pre-Allow mark, not CV4 time.
-  assert.equal(witnessedCameraContinue({ ...checkpoint, startedAt: 17000 }, 'home', events), false);
-});
-
-const cameraNegatives = {
-  'Home without witness': events => events.splice(0),
-  'no native consumption': events => { events[1].consumed = null; },
-  'stale arm before fresh Allow mark': events => { events[0].arming.startedAt = 6300; },
-  'stale event timestamps': events => { events[0].ms = 6300; events[1].ms = 6350; },
-  'wrong consumed generation': events => { events[1].consumed = 'camera-continue#0:7'; },
-  'wrong armed generation': events => { events[0].arming.id = 'camera-continue#0:7'; },
-  'wrong observed part generation': events => { events[1].part.id = 'camera-continue#0:7'; },
-  'no eligible preceding arm': events => events.shift(),
-  'disabled arming control': events => { events[0].part.disabled = true; },
-  'nonlive arming control': events => { events[0].part.live = false; },
-  'hidden arming control': events => { events[0].part.hidden = true; },
-  'blocked arming control': events => { events[0].part.blocked = true; },
-  'unrevealed arming control': events => { events[0].part.show = 0.5; },
-  'retiring before arming': events => { events[0].part.want = 0; events[0].part.removing = true; },
-  'disabled consumed control': events => { events[1].part.disabled = true; },
-  'nonlive consumed control': events => { events[1].part.live = false; },
-  'consumption before arm': events => events.reverse(),
-  'consumption without Home': events => { events[1].route = 'setup-webcam'; },
-};
-for (const [label, mutate] of Object.entries(cameraNegatives)) test(`Continue rejects ${label}`, () => {
-  const events = cameraEvents(); mutate(events);
-  assert.equal(witnessedCameraContinue(checkpoint, 'home', events), false);
-});
-test('Continue requires current Home and a captured setup generation', () => {
-  assert.equal(witnessedCameraContinue(checkpoint, 'setup-webcam', cameraEvents()), false);
-  assert.equal(witnessedCameraContinue({ ...checkpoint, id: null }, 'home', cameraEvents()), false);
-  assert.equal(witnessedCameraContinue({ ...checkpoint, route: 'home' }, 'home', cameraEvents()), false);
-});
-
-function cameraClickEvents() {
-  const events = cameraEvents();
-  events[0] = { ...events[0], kind: 'click', trusted: true, nativeCanvas: true, arming: null };
-  events[1].input = 'click';
-  return events;
-}
-test('Continue accepts trusted exact eligible click plus actual native emitted consumption and Home', () => {
-  assert.equal(witnessedCameraContinue(checkpoint, 'home', cameraClickEvents()), true);
-  const events = cameraClickEvents();
-  events[1].route = 'setup-webcam';
-  assert.equal(witnessedCameraContinue(checkpoint, 'home', events), false, 'not merely caller Home');
-  events.push({ ms: 16650, frame: 208, route: 'home' });
-  assert.equal(witnessedCameraContinue(checkpoint, 'home', events), false, 'unrelated later Home is not callback receipt');
+test('Next accepts native consumption while retiring on setup, before automatic Home', () => {
+  assert.equal(witnessedCameraNext(nextId, cameraAttempt()), true);
+  assert.equal(witnessedCameraNext(null, cameraAttempt()), false);
+  assert.equal(witnessedCameraNext(nextId, null), false);
 });
 for (const [label, mutate] of Object.entries({
-  untrusted: e => { e[0].trusted = false; },
-  'not native canvas': e => { e[0].nativeCanvas = false; },
-  'wrong clicked ID': e => { e[0].part.id = 'camera-continue#old'; },
-  'wrong consumed ID': e => { e[1].consumed = 'camera-continue#old'; },
-  'wrong emitted part ID': e => { e[1].part.id = 'camera-continue#old'; },
-  'stale click': e => { e[0].ms = checkpoint.startedAt - 1; },
-  'retired before click': e => { e[0].part.removing = true; e[0].part.want = 0; },
-  disabled: e => { e[0].part.disabled = true; },
-  hidden: e => { e[0].part.hidden = true; },
-  blocked: e => { e[0].part.blocked = true; },
-  'not live': e => { e[0].part.live = false; },
-  'unrevealed click': e => { e[0].part.show = 0.5; },
-  'already consumed': e => { e[0].consumed = checkpoint.id; },
-  'no actual emission': e => { e[1].consumed = null; },
-  'no dispatch attribution': e => { e[1].input = null; },
-  'no actual callback Home': e => { e[1].route = 'setup-webcam'; },
-  'same pre-click sample': e => { e[1].frame = e[0].frame; },
-  'consumption before click': e => e.reverse(),
-})) test(`Continue click rejects ${label}`, () => {
-  const events = cameraClickEvents(); mutate(events);
-  assert.equal(witnessedCameraContinue(checkpoint, 'home', events), false);
+  'wrong attempt generation': a => { a.id = 'camera-continue#23'; },
+  'missing start': a => { delete a.startedAt; },
+  'unconsumed attempt': a => { a.consumed = false; },
+  'missing timeline': a => { delete a.timeline; },
+  'click alone': a => a.timeline.pop(),
+  'native state without eligible input': a => { a.timeline[1].kind = 'native-consumption-state'; },
+  'stale consumption': a => { a.timeline[1].ms = a.startedAt - 1; },
+  'wrong consumed generation': a => { a.timeline[1].currentHold.consumedTargetId = 'camera-continue#23'; },
+  'missing target': a => { delete a.timeline[1].currentHold; },
+  'unconsumed event': a => { a.timeline[1].consumed = false; },
+  'mismatched input': a => { a.timeline[1].input = null; },
+  'ray input': a => { a.input = a.timeline[1].input = 'ray'; },
+  'consumption on Home': a => { a.timeline[1].route = 'home'; },
+})) test(`Next rejects ${label}`, () => {
+  const attempt = cameraAttempt(); mutate(attempt);
+  assert.equal(witnessedCameraNext(nextId, attempt), false);
 });
 
 const resume = { key: 'between-pause', id: 'between-pause#0:184', attemptStartedAt: 358522.1 };
@@ -248,12 +193,10 @@ test('Issue actual diagnostic retains only approved canonical URLs, including a 
     assert.equal(result.href, href);
   }
 });
-// The current native host has Next, then a NEW final Continue generation;
-// it no longer has the old allow-camera branch this fixture once extracted.
 const checkpointStart = driver.indexOf('const nextId = await ev(() => {');
 const checkpointEnd = driver.indexOf("await select('camera-continue');", checkpointStart) + "await select('camera-continue');".length;
 assert.ok(checkpointStart >= 0 && checkpointEnd > checkpointStart);
-test('actual driver marks current Next before selecting it; final Continue is not pre-attributed', async () => {
+test('actual driver marks current Next before selecting it', async () => {
   const order = [], id = 'camera-continue#4:28', observation = {};
   const context = { J: { j: 'round5-first-vertical' }, must: (_label, condition) => assert.equal(condition, true),
     window: { __round5RayObservation: observation, __integration: { round5: { kit: { items: [
@@ -263,31 +206,9 @@ test('actual driver marks current Next before selecting it; final Continue is no
   const result = await vm.runInNewContext(`(async () => { ${driver.slice(checkpointStart, checkpointEnd)}; return nextId; })()`, context);
   assert.equal(result, id);
   assert.deepEqual(order, ['capture', 'camera-continue']);
-  assert.deepEqual({ ...observation.cameraSetup }, { nextId: id, checkpoint: null, measured: null });
+  assert.deepEqual({ ...observation.cameraSetup }, { nextId: id });
 });
 
-// Opt-in replay of the ENTIRE saved actual trace, never a runtime checkpoint or
-// installed PASS. Normal CI has no private .tmp artifact; the explicit diagnostic
-// invocation supplies it and runs these assertions without skips or fabricated rows.
-if (process.env.AEROBEAT_DIAGNOSTIC_NATIVE_JSON) {
-  const saved = JSON.parse(readFileSync(process.env.AEROBEAT_DIAGNOSTIC_NATIVE_JSON, 'utf8'));
-  const permission = saved.probes.find((p) => p.label === 'webcam-permission');
-  const diagnostic = { route: permission.route, id: 'camera-continue#0:8', startedAt: permission.ms };
-  assert.equal(saved.rayEvents.length, 222);
-  const cases = {
-    'actual222 diagnostic native chain (NOT captured57 checkpoint)': [diagnostic, 'home', saved.rayEvents, true],
-    'wrong generation': [{ ...diagnostic, id: 'camera-continue#0:7' }, 'home', saved.rayEvents, false],
-    'late cutoff': [{ ...diagnostic, startedAt: 17000 }, 'home', saved.rayEvents, false],
-    'missing arms': [diagnostic, 'home', saved.rayEvents.filter((e) => e.arming?.id !== diagnostic.id), false],
-    'missing consume': [diagnostic, 'home', saved.rayEvents.filter((e) => e.consumed !== diagnostic.id), false],
-    'not Home': [diagnostic, 'setup-webcam', saved.rayEvents, false],
-  };
-  for (const [label, [mark, route, events, expected]] of Object.entries(cases)) {
-    test(`diagnosis-only saved57 source replay: ${label}`, () => {
-      assert.equal(witnessedCameraContinue(mark, route, events), expected);
-    });
-  }
-}
 function resumeObserver(input = 'mouse') {
   let ms = resume.attemptStartedAt + 1, reads = 0, handsListener;
   let snapshot = { session: { state: 'paused_manual' }, countdown: { state: 'cancelled', value: null } };
@@ -346,20 +267,46 @@ const handsSource = readFileSync(new URL('../src/menu/hands.js', import.meta.url
 const clickStart = handsSource.indexOf('  const onClick = (e) => {');
 const clickEnd = handsSource.indexOf("  canvas.addEventListener('pointermove'", clickStart);
 assert.ok(clickStart >= 0 && clickEnd > clickStart);
-function dispatchCamera(mutate = () => {}) {
-  const f = resumeObserver(), canvas = {}, mark = { ...checkpoint };
-  Object.assign(f.part, { id: mark.id, key: 'camera-continue', alive: true });
+function cameraObserver() {
+  const f = resumeObserver();
+  Object.assign(f.part, { id: nextId, key: 'camera-continue', label: null, alive: true });
   delete f.part.hidden; // Actual Ea native JSON omits this optional runtime property.
-  f.x.round5.route = 'setup-webcam'; f.x.menu.app.graphicsDevice.canvas = canvas;
-  f.observation.attempt = { id: mark.id, startedAt: mark.startedAt, consumed: false };
-  const target = { name: mark.id, disabled: false, onSelect() {
-    f.x.round5.route = 'home'; f.part.removing = true; f.part.want = 0; f.part.flash = 1;
+  f.x.round5.route = 'setup-webcam';
+  f.observation.attempt = { id: nextId, startedAt: 16000, consumed: false };
+  f.setMs(16001);
+  return f;
+}
+for (const [label, mutate] of Object.entries({
+  eligible: () => {},
+  stale: f => { f.observation.attempt.startedAt = 16002; },
+  missing: () => {},
+  hidden: f => { f.part.hidden = true; },
+  disabled: f => { f.part.disabled = true; },
+  blocked: f => { f.part.target.blocked = true; },
+  nonlive: f => { f.part.target.live = false; },
+  unrevealed: f => { f.part.show = 0.5; },
+  retiring: f => { f.part.removing = true; },
+  'wrong generation': f => { f.part.id = 'camera-continue#old'; },
+})) test(`Next native mouse arm: ${label}`, () => {
+  const f = cameraObserver();
+  mutate(f);
+  if (label !== 'missing') f.arm();
+  f.part.id = nextId;
+  f.consume();
+  assert.equal(witnessedCameraNext(nextId, f.observation.attempt), label === 'eligible');
+  f.observation.dispose();
+});
+function dispatchCamera(mutate = () => {}) {
+  const f = cameraObserver(), canvas = {};
+  f.x.menu.app.graphicsDevice.canvas = canvas;
+  const target = { name: nextId, disabled: false, onSelect() {
+    f.part.removing = true; f.part.want = 0; f.part.flash = 1;
   } };
   f.x.menu.hands.targets.push(target);
   const event = { isTrusted: true, currentTarget: canvas, composedPath: () => [canvas] };
   const state = { rects: [], consumed: null };
   const options = { emit: true };
-  mutate({ f, mark, target, event, options });
+  mutate({ f, target, event, options });
   f.setMs(16540); f.native({ tracked: true });
   f.setMs(16541); f.observation.record('click', null, event);
   const onClick = vm.runInNewContext(`${handsSource.slice(clickStart, clickEnd)}\nonClick`, {
@@ -367,14 +314,14 @@ function dispatchCamera(mutate = () => {}) {
     cancelArming() {}, emit() { if (options.emit) { f.setMs(16629); f.native({ tracked: true, consumed: state.consumed }); } },
   });
   onClick(event); event.currentTarget = null;
-  return { ...f, mark, accepted: witnessedCameraContinue(mark, f.x.round5.route, f.observation.events) };
+  return { ...f, accepted: witnessedCameraNext(nextId, f.observation.attempt) };
 }
-test('actual native click dispatcher and observer accept optional-hidden Continue with exact-generation receipt', () => {
+test('actual native click dispatcher and observer accept optional-hidden Next with exact-generation receipt', () => {
   const f = dispatchCamera();
   assert.equal(f.accepted, true);
-  assert.equal(f.observation.attempt.consumed, true);
+  assert.equal(f.observation.attempt.clicked, true);
   assert.equal(f.observation.events.find(e => e.kind === 'click').part.hidden, false);
-  assert.equal(f.observation.events.find(e => e.consumed === checkpoint.id).input, 'click');
+  assert.equal(f.observation.events.find(e => e.consumed === nextId).input, 'click');
   f.observation.dispose();
 });
 for (const [label, mutate] of Object.entries({

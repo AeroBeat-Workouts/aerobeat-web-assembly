@@ -59,7 +59,7 @@ test('existing runner reuses native setup, token hook, real targets, PNGs and ac
   for (const contract of ['window.__integration.setApiToken(token)', "x.auth.api.request('/v1/music')", "await select('preview-workout-cta')", "session?.state === 'playing'", "await snapshot('playing-flow')", "await select('hud-pause')", "await route('paused')", "await select(vrMode ? 'pause-exit' : 'pause-quit')", "audio.getStatus().state === 'playing'"]) assert.ok(branch.includes(contract), contract);
   // B/Y must preserve play and pause. The XR vertical checks them independently of the entitlement run.
   for (const contract of ["['right', 'b-button']", "['left', 'y-button']", "await checkSecondaryButtons('playing')", "await checkSecondaryButtons('paused_manual')"]) assert.ok(source.includes(contract), contract);
-  const setupEnd = source.indexOf('    must(`${J.j} native Continue reaches Home');
+  const setupEnd = source.indexOf('    must(`${J.j} calibration automatically reaches Home');
   assert.ok(setupEnd >= 0 && setupEnd < source.indexOf('    if (workoutOnly) {') && setupEnd < source.indexOf('    if (accountOnly) {'));
 
   assert.ok(source.includes('window.__integration.game.getBodyTrackingSnapshot()'));
@@ -69,16 +69,16 @@ test('existing runner reuses native setup, token hook, real targets, PNGs and ac
   assert.match(source, /OPTIONS\['workout-entitlements'\] = OPTIONS\['round5-first-vertical'\]/);
   assert.doesNotMatch(branch, /\.fulfill\(|setBodyCalibration|setAthleteDifficulty\(|setWorkoutModifiers\(|\.athlete\s*=(?!=)|\.tier\s*=(?!=)|showRound5\(|startRun\(/);
 });
-test('flat setup waits for native tracking, Next, measured current calibration and exact Continue', () => {
+test('flat setup waits for native tracking, exact Next and a live measurement before accepting Home', () => {
   const start = source.indexOf('      must(`${J.j} recorded camera fixture exists');
-  const flat = source.slice(start, source.indexOf('    must(`${J.j} native Continue reaches Home', start));
+  const flat = source.slice(start, source.indexOf('    must(`${J.j} calibration automatically reaches Home', start));
   const predicate = label => {
     const begin = flat.indexOf('await until(page, ', flat.indexOf(label)) + 'await until(page, '.length;
     return flat.slice(begin, flat.indexOf(', null, 120000)', begin));
   };
   const tracking = { state: 'ready', error: null, feed: { source: { readyState: 2 }, width: 640, height: 480, frameVersion: 1 } };
   const calibrated = { source: 'webcam', status: 'measured', fresh: true, tracking: true, calibrationId: 'actual-unit-profile' };
-  const setup = { checkpoint: { id: 'final' }, measured: calibrated };
+  const setup = { nextId: 'next', measured: calibrated };
   const run = (body, t = tracking, c = calibrated, s = setup, route = 'setup-webcam') => Boolean(vm.runInNewContext(`(${body})()`, {
     window: { __integration: { game: { getBodyTrackingSnapshot: () => t, getBodyCalibrationSnapshot: () => c }, round5: { route },
       camera: { session: { cv: { getStatus: () => ({ poseFrameCount: 99 }) } }, video: { readyState: 4 } } },
@@ -88,32 +88,29 @@ test('flat setup waits for native tracking, Next, measured current calibration a
   assert.equal(run(track), true);
   for (const t of [{ ...tracking, state: 'loading' }, { ...tracking, error: 'native failure' }, { ...tracking, feed: null }]) assert.equal(run(track, t), false, 'menu hand-CV cannot make native tracking ready');
   assert.equal(run(measure), true);
-  for (const c of [{ ...calibrated, status: 'pending' }, { ...calibrated, status: 'restored' }, { ...calibrated, fresh: false },
-    { ...calibrated, tracking: false }, { ...calibrated, calibrationId: null }, { ...calibrated, calibrationId: 'other' }]) assert.equal(run(measure, tracking, c), false);
-  assert.equal(run(measure, tracking, calibrated, { checkpoint: null, measured: null }, 'home'), false, 'Home alone never proves calibration');
+  assert.equal(run(measure, tracking, calibrated, { nextId: 'next' }, 'home'), false, 'Home alone never proves calibration');
   assert.ok(flat.indexOf('cameraSetup =') < flat.indexOf("await select('camera-continue')"));
-  assert.ok(flat.includes('witnessedCameraContinue(cameraCheckpoint, consumed.route, consumed.events)'));
-  assert.ok(flat.includes('cameraCheckpoint.id !== nextId'));
+  assert.ok(flat.includes('witnessedCameraNext(nextId,'));
+  assert.equal(source.match(/await select\('camera-continue'\)/g).length, 1);
   assert.doesNotMatch(flat, /select\('allow-camera'|__integration\.camera|setBodyCalibration|requestBodyCalibration|showRound5\(|startRun\(/);
 });
 
-test('passive native observer captures only final Continue before consumption and genuine measurement', () => {
+test('automatic Home accepts only a new, live webcam measurement without a final button', () => {
   const begin = source.indexOf('        const setup = observation.cameraSetup;');
   const block = source.slice(begin, source.indexOf('        window.__round5DiagnosticRects =', begin));
-  const observation = { cameraSetup: { nextId: 'next', checkpoint: null, measured: null } };
-  const part = { key: 'camera-continue', id: 'next', alive: true, removing: false };
-  let calibration = { source: 'webcam', status: 'pending', fresh: false, tracking: false, calibrationId: null };
-  const x = { round5: { route: 'setup-webcam', kit: { items: [part] } }, game: { getBodyCalibrationSnapshot: () => calibration } };
-  const observe = s => vm.runInNewContext(block, { observation, x, s, performance: { now: () => 20 } });
-  observe({}); assert.equal(observation.cameraSetup.checkpoint, null, 'Next is never the final generation');
-  part.id = 'final'; observe({ consumed: { name: 'final' } });
-  assert.equal(observation.cameraSetup.checkpoint, null, 'a first-seen consumed target is too late');
-  observe({ arming: { target: { name: 'final' }, startedAt: 12 } });
-  assert.equal(observation.cameraSetup.checkpoint.id, 'final'); assert.equal(observation.cameraSetup.checkpoint.startedAt, 12);
-  assert.equal(observation.cameraSetup.measured, null);
-  calibration = { source: 'webcam', status: 'measured', fresh: true, tracking: false, calibrationId: 'unit' };
-  observe({}); assert.equal(observation.cameraSetup.measured, null, 'measurement without current native tracking is insufficient');
-  calibration.tracking = true; observe({}); assert.equal(observation.cameraSetup.measured.calibrationId, 'unit');
+  for (const route of ['setup-webcam', 'home']) {
+    const observation = { cameraSetup: { nextId: 'next', previousId: 'old' } };
+    const observe = patch => {
+      const calibration = { source: 'webcam', status: 'measured', fresh: true, tracking: true, calibrationId: 'unit', ...patch };
+      const x = { round5: { route }, game: { getBodyCalibrationSnapshot: () => calibration } };
+      vm.runInNewContext(block, { observation, x });
+      return observation.cameraSetup.measured?.calibrationId;
+    };
+    for (const patch of [{ status: 'pending' }, { status: 'restored' }, { source: 'xr' }, { fresh: false },
+      { tracking: false }, { calibrationId: null }, { calibrationId: 'old' }]) assert.equal(observe(patch), undefined);
+    assert.equal(observe({}), 'unit');
+    assert.equal(observe({ tracking: false }), 'unit');
+  }
 });
 
 test('shared native Play helper keeps world and DOM guards in real XR and flat hosting', async () => {
