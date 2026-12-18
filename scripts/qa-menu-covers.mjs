@@ -309,7 +309,14 @@ async function journey(context, url, dir, xr, size, fault = false) {
       await page.addInitScript({ content: iwer + '\n;window.__xrDevice = new IWER.XRDevice(IWER.metaQuest2); window.__xrDevice.installRuntime({forceInstall:true});' });
     }
     const aborted = new Set(), pngResponses = new Set();
-    if (fault) {
+    if (fault === 'delay') {
+      // Keep only the large cover pending through the real Home → Preview click.
+      evidence.pendingLarge = [];
+      await page.route(url => url.pathname.endsWith('.512.ktx2'), route => {
+        evidence.pendingLarge.push(new URL(route.request().url()).pathname);
+        // Leave the request intercepted until this isolated page closes.
+      });
+    } else if (fault) {
       evidence.fault = { aborted: [] };
       await page.route(url => /\.ktx2$/i.test(url.pathname), async route => {
         const target = route.request().url();
@@ -335,7 +342,19 @@ async function journey(context, url, dir, xr, size, fault = false) {
       evidence.screens.push(screen);
     }
     await record('home', await onboard(page, xr));
+    if (fault === 'delay') {
+      const dailyLarge = await page.evaluate(() => {
+        const daily = window.__integration.content.playlistOfTheDay;
+        return new URL((daily.coverVariants ?? daily.maps[0].coverVariants).ktx512).pathname;
+      });
+      assert(evidence.pendingLarge.includes(dailyLarge), 'Daily hero was not intercepted');
+    }
     await record('preview', await select(page, 'v2-hero'));
+    if (fault === 'delay') {
+      assert.equal(evidence.pageErrors, 0);
+      evidence.completed = true;
+      return evidence;
+    }
     await record('global', await select(page, 'preview-results-global'), 'preview');
     const songId = evidence.home.songs[0];
     await record('editor', await select(page, `preview-song-${songId}`), 'preview');
@@ -495,6 +514,7 @@ try {
     const context = await browser.newContext({ viewport, serviceWorkers: 'block', recordVideo: { dir: root, size: viewport } });
     try {
       await journey(context, entries[1], join(root, `${lane}-fault`), lane === 'iwer', 0, true);
+      await journey(context, entries[1], join(root, `${lane}-delay`), lane === 'iwer', 256, 'delay');
     } finally { await context.close(); }
   }
 } finally { await browser.close(); }
