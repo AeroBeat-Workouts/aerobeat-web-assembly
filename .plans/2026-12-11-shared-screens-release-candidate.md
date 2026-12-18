@@ -1,5 +1,7 @@
 # Latest shared-screen release candidate
 
+**Dec 17, 11:25 PM ET — Admin picker #1626 delivered.** The reviewed Latest `92097829` Admin session showed four previews and no variants. Game `7751b173` retains the same picker, catalog, Settings adapter and registry. All 14 picker tests passed. Tier loss was tested locally only. No second Admin session. Check the existing Game and Demo Settings evidence for #1722 separately from 7941’s theme environments (#1723).
+
 **Dec 17, 11:21 PM ET — Up Next #1557 delivered.** The Coordinator confirmed Derrick approved it at 6:13 PM ET. The new wording and smooth fill are on Latest for Derrick’s own review. Game shows preparation stages, not time remaining. The bar eases toward the next milestone while importing. Camera or controller readiness waits for the athlete. The countdown is separate. Demo uses timed loading. The long-import and retry test passed on `7751b173`. No behavior change.
 
 C99 closed calibration #1915 and webcam Pause #1913. Latest Game source matches the privately motion-tested Pause implementation and passed 11/11 focused tests. This is not a new installed motion check. Retain the Admin #1626 and Themes #1723 evidence separately; no repeat Admin session.
