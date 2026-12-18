@@ -60,8 +60,7 @@ import { playlistSearchResults } from "./search-playlists.js";
 import { videoPreference } from "./video-preference.js";
 import { renderLibraryV2 } from "./library-v2.js";
 import { chartReadiness, createSearchController } from "./search-controller.js";
-import { createTextEntry, setTheme, themeWorlds } from "@aerobeat/web-ui/menu-kit";
-import { MOUSE_WORKOUT_NOTICE } from "@aerobeat/web-ui/screens";
+import { createTextEntry, setTheme, themeWorlds, MOUSE_WORKOUT_TOAST } from "@aerobeat/web-ui/menu-kit";
 import { renderOnboardingV2, ONBOARDING_V2_ROUTES } from "./onboarding-v2.js";
 import { accountSummarySpec } from "./round5-primary.js";
 import { ISSUE_CHOICES, playlistIssueContext, issueFormUrl } from "./round5-issue.js";
@@ -88,7 +87,7 @@ import { createSongAudioPreview, songAudioPreviewAvailable } from "./song-audio-
 import { isBodyMetricsProfile } from "@aerobeat/web-input";
 import { isXrBodyMetrics } from "../xr-body-metrics.js";
 import { createCalibrationProfile, DEVICE_INPUT_KEY } from "./calibration-profile.js";
-import { modalPopup } from "@aerobeat/web-ui/menu-kit";
+import { modalPopup, showMenuToast } from "@aerobeat/web-ui/menu-kit";
 import { createFriendsOverlays, smsScreen, canStartSms } from "./friends-screens.js";
 
 /** The themes this build offers (`aerobeat/theme_catalog` v1). @type {import("./theme-picker.js").ThemeCatalog} */
@@ -1146,8 +1145,7 @@ function openDemoMenu(event, label, href) {
 }
 
 function showMouseNotice() {
-  modalPopup({ kit: round5Host.kit, menu }, { name: "mouse-notice", w: 1180, labelSize: 23,
-    rows: [{ key: "message", label: MOUSE_WORKOUT_NOTICE }, { key: "ok", label: "OK" }] });
+  showMenuToast(round5Host.kit, MOUSE_WORKOUT_TOAST);
 }
 
 function requestRecalibration() {
@@ -1607,7 +1605,7 @@ function showRound5(route, supplied = null, actions = null) {
   const view = route === "results" ? supplied ?? resultsView() : primaryView();
   if (route === "preview" && supplied?.initialSongId) view.model.initialSongId = supplied.initialSongId;
   round5Host.show(route, (kit) => {
-    kit.onUpgrade = () => say("This choice is part of AeroBeat Premium.");
+    kit.onPremiumNotice = message => showMenuToast(kit, message);
     const destinations = {
       lobby: () => showRound5("lobby"), create: () => showRound5("create"), recordings: () => showRound5("recordings"),
     };
@@ -1766,7 +1764,12 @@ function showRound5(route, supplied = null, actions = null) {
         ...destinations, friends: () => showRound5("friends"), account: () => { void showAccountPlace(); }, settings: () => showRound5("settings"), calibrate: requestRecalibration,
         fullscreen: () => { void (menu.xr.active ? menu.xr.exit() : document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch((e) => say(message(e))); },
       };
-      if (Object.hasOwn(destinations, route)) screen = renderDestinationV2(kit, menuIdentityView({}), { ...navigation, back: () => showRound5("home") }, route);
+      if (Object.hasOwn(destinations, route)) {
+        let entry;
+        screen = renderDestinationV2(kit, menuIdentityView({}), { ...navigation, back: () => showRound5("home"),
+          requestQuery: options => (entry ??= createTextEntry(kit, menu)).requestQuery(options),
+        }, route);
+      }
       else if (route === "friends") screen = renderFriendsV2(kit, friendsMenuView(), { ...navigation, back: () => showRound5("home") });
       else if (route === "camera-menu-controls") screen = renderCameraMenuControlsV2(kit, menuIdentityView(cameraMenuControls.model()), {
         ...navigation, back: () => showRound5("settings"), setCameraControls,
