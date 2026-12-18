@@ -15,6 +15,8 @@ import * as primitives from '@aerobeat/theme-frutiger-aqua/primitives';
 import { renderPreviewV2 as currentPreview } from '../src/integration/preview-v2.js';
 import { previewScreenModel } from '../src/integration/preview-screen-model.js';
 import { previewQueue } from '../src/integration/preview-order.js';
+import { createGlobalScores } from '../src/integration/global-scores.js';
+import { leaderboardBoard } from '../src/integration/leaderboard-run.js';
 import { createHands, HOLD_MS } from '../src/menu/hands.js';
 import { defaultWorkoutModifiers } from '../src/workout-modifiers.js';
 import { captureXrBodyMetrics, isXrBodyMetrics, restoreXrBodyMetrics } from '../src/xr-body-metrics.js';
@@ -158,10 +160,13 @@ function fixture(t, { loading = false, tier = 'admin', guest = false, mode = 'bo
     auth: { athlete: guest ? null : { id: 'returning-athlete', tier, friends: { handle: 'returning_admin#1234' } } },
     pickerStorage: () => storage, readPlaylistThemeToggle, isThemePickerTier, tierLabel: value => value,
     themeCatalog: { themes: [] }, registry: { current: () => ({ id: 'frutiger-aqua' }) }, round5ThemePreviews: {}, imageFor: () => null,
-    previewChoices: () => choices, videoEnabled: () => false, previewQueue, previewScreenModel, game, BRAND_PROVIDER_LOGO_URL: 'provider.svg',
+    previewChoices: () => choices, videoEnabled: () => false, previewQueue, previewScreenModel, leaderboardBoard, game, BRAND_PROVIDER_LOGO_URL: 'provider.svg',
     getGameSetupSnapshot: () => ({ obstaclesEnabled: true }), say: value => notes.push(value),
     refreshRound5() {}, message: String,
     startRun: (...args) => { starts.push(args); return Promise.resolve(); } });
+  host.publicBoard = createGlobalScores(async () => ({ status: 200, body: { rows: [] } }), host.refreshRound5);
+  const boardsStart = appSource.indexOf('const sessionBoards = new Map()');
+  vm.runInContext(appSource.slice(boardsStart, appSource.indexOf('\nimport ', boardsStart)), host);
   const paidStart = appSource.indexOf('function paidWorkoutAccess()');
   const paidEnd = appSource.indexOf('async function selectMode(', paidStart);
   vm.runInContext(appSource.slice(paidStart, paidEnd), host);
