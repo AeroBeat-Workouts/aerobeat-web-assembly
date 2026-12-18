@@ -1,6 +1,6 @@
 # One leaderboard per song — approved build
 
-Dec 18, 2026 · aerobeat-web-assembly-xyquq #1933 · owner session-a6479cff-da53-4f1a-9b6c-ea32ca4227c1 for bb75 · goal cap Maximum safe integer. Derrick approved feia6 at 10:46 AM ET; approval and Create correction recorded verbatim and summarized respectively on xyquq. Build approved by bb75. Next check: Preview can change songs without changing the audience, play settings or starting playback. Keep playlist boards accessible. Bases from 467: Game 2609a820, SDK 4a9e8d42, Demo adb14347. Topic review/xyquq-song, Demo review/xyquq-demo. No deployment or independent shared workouts.
+Dec 18, 2026 · aerobeat-web-assembly-xyquq #1933 · owner session-a6479cff-da53-4f1a-9b6c-ea32ca4227c1 for bb75 · goal cap Maximum safe integer. Derrick approved feia6 at 10:46 AM ET; approval and Create correction recorded verbatim and summarized respectively on xyquq. Build approved by bb75. Next check: verify that both fresh and cached hosted charts retain score metadata through completion and submission. Keep playlist boards accessible. Bases from 467: Game 2609a820, SDK 4a9e8d42, Demo adb14347. Topic review/xyquq-song, Demo review/xyquq-demo. No deployment or independent shared workouts.
 
 ## Tasks and acceptance
 
@@ -21,6 +21,12 @@ Step 1 complete. Steps 2–4 underway. e5a4 owns pipeline, storage, CPU backfill
 ### Dec 18, 11:21 AM ET
 
 Steps 2–5 in progress. SDK and API workers stopped during context recovery. Lead inspected and preserved their changes, ran Preview source checks and 8/8 API tests, pushed UI 30b326b and service 9ccb92e. SDK validator later fails an unrelated HUD assertion reproduced on untouched 4a9e8d42. Timing worker f103d149-a082-4e2c-b200-172aede158f1 replaced interrupted helper work after confirming no pending edits. Service 231d9fd5 adds sorted timelines, including knee contact times, to count export 22b68bd. Sent e5a4 range. Demo pushed 8dd79938. Game 701a938 posts from index.js, not the menu; 12/12 arithmetic and hosted tests passed. Singleton knees and base Boxing selection still under work. Game Preview uses stable IDs and preserves playlist completion when changing boards. 140 focused tests passed. First Vite build with a temporary local UI pin succeeded; restored pin. Guest browser reached an empty Home on localhost:18483, not a scoreboard. README requires localhost:5173 for API CORS. Next check: run Guest on the registered origin and verify both arrows with actual requests. No installed claims.
+
+### Dec 18, 1:05 PM ET
+
+Steps 1 and 4 complete locally. Game c863deef, SDK 30b326b and Demo 8dd79938 pushed. Game passed 148 focused tests. The local Guest build on port 5173 cycled song → Playlist → song on desktop and phone, retained Global, and showed the date on desktop hover. Search 570 requested the song board without arrows. Leaderboard rows were fixtures (xyquq-game3); Demo navigation also passed at both sizes (xyquq-demo1). No installed credit.
+
+The context-size failure cleared after compaction. Asked bb75 to restore automatic continuation because native self-resume was declined. Steps 2, 3, 5 and 6 remain open. Trace importConverted to finishAdaptiveSong next, then verify score submission and privacy. Check fidelity and independent review before handoff to 467. Await e5a4 conversion/backfill, c5fe uploader and 467 scheduled playlist proof. Step 7 pending.
 
 ## UI Fidelity
 
