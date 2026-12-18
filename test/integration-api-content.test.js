@@ -88,6 +88,33 @@ test('stored BeatSaver never picks, generates, accepts fallback or consumes a ca
   assert.equal(calls.length, 1);
 });
 
+test('signed-in BeatSaver package GET and its retry omit the bearer while picks, metadata and private packages keep it', async () => {
+  const fixture = await sourceAudioFixture(), recipe = selectedRecipe('360', 'mixed', false);
+  let packageReads = 0;
+  const transport = sourceTransport(fixture, { recipe, override: async (input) => {
+    if (new URL(input).pathname.endsWith('/package') && ++packageReads === 1) return Response.json({ retryable: true }, { status: 503 });
+  } });
+  await prepareApiSong(transport.api, map, { recipe, importPackages: null, decode: noFallback, encodeVorbis: noFallback,
+    importConverted: async bundle => ({ collectionId: 'source-family', packageId: bundle.packages[0].packageId }) }, noFallback);
+  const api = transport.calls.filter(call => call.url.hostname !== new URL(sourceDownloadUrl).hostname);
+  const packages = api.filter(call => call.url.pathname.endsWith('/package'));
+  assert.equal(packages.length, 2, 'first read and transient retry');
+  assert.deepEqual(packages.map(call => call.auth), [null, null]);
+  const others = api.filter(call => !call.url.pathname.endsWith('/package'));
+  assert.ok(others.some(call => call.method === 'POST'), 'pick submitted');
+  assert.ok(others.some(call => call.method === 'GET'), 'metadata read');
+  assert.ok(others.every(call => call.auth === 'Bearer unit-token'), 'every other API call keeps the bearer');
+  // Private providers' packages are owner-scoped and keep the bearer.
+  const privateCalls = [], priv = await privateFixture();
+  await prepareApiSong(createApiClient({ getToken: () => 'private-token', fetch: async (input, options = {}) => {
+    const url = new URL(input); privateCalls.push([url.pathname, new Headers(options.headers).get('authorization')]);
+    if (String(input) === signedAudioUrl) return new Response(priv.audio);
+    return Response.json(url.pathname.endsWith('/package') ? priv.bundle : { url: signedAudioUrl });
+  } }), upload, { importPackages: null, decode: noFallback, encodeVorbis: noFallback,
+    importConverted: async () => ({ collectionId: 'private', packageId: 'private' }) }, noFallback);
+  assert.deepEqual(privateCalls.find(([path]) => path.endsWith('/package')), [`/v1/maps/upload/${upload.mapId}/package`, 'Bearer private-token']);
+});
+
 async function privateFixture(provider = 'upload') {
   const fixture = await serverFinalFixture();
   fixture.bundle.audioManifest.source.provider = provider;
@@ -105,7 +132,8 @@ function sourceTransport(fixture, { recipe = null, override, token = 'unit-token
     if (signal && String(input) !== sourceDownloadUrl) assert.equal(options.signal, signal);
     if (signal && String(input) === sourceDownloadUrl) assert.equal(options.signal?.aborted, signal.aborted, 'vendor composes cancellation with its normal transport timeout');
     assert.ok(!url.pathname.endsWith('/audio'), 'BeatSaver never requests an AeroBeat audio proxy or signed audio URL');
-    if (String(input) === sourceDownloadUrl) assert.equal(auth, null);
+    // Public chart packages are shared/CDN-cacheable: never send the athlete bearer.
+    if (String(input) === sourceDownloadUrl || url.pathname.endsWith('/package')) assert.equal(auth, null);
     else assert.equal(auth, token ? `Bearer ${token}` : null);
     const response = await override?.(input, options, calls);
     if (response) return response;

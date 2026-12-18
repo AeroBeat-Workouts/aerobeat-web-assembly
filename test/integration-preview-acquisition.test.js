@@ -37,7 +37,8 @@ async function harness({ fetchResponse, provider = 'beatsaver' } = {}) {
   const content = createApiContent({ game, say() {}, signedIn: () => true, getToken: () => 'unit-preview-token', fetch: async (input, options = {}) => {
     const url = new URL(input), body = options.body ? JSON.parse(options.body) : null;
     http.push({ url, options, body });
-    const external = url.href === signedUrl || url.href === sourceDownloadUrl;
+    // Public BeatSaver packages are CDN-cacheable and never carry the athlete bearer.
+    const external = url.href === signedUrl || url.href === sourceDownloadUrl || (provider === 'beatsaver' && url.pathname.endsWith('/package'));
     assert.equal(new Headers(options.headers).get('authorization'), external ? null : 'Bearer unit-preview-token');
     if (provider === 'beatsaver') assert.ok(!url.pathname.endsWith('/audio'), 'BeatSaver never uses the API audio proxy');
     if (fetchResponse) {
