@@ -27,7 +27,9 @@ const missingCover = process.env.VR_BLOCK_COVER_URL;
 const panelCheck = !!missingCover || process.env.VR_PANEL_COVER === '1';
 // VR_SCORE_START=1: measured Guest Daily → Pause → Restart, without calibration fault injection.
 const scoreCheck = process.env.VR_SCORE_START === '1';
-const candidate = scoreCheck || panelCheck || process.env.VR_CALIBRATION_JOURNEY === '1';
+// VR_START_COUNTDOWN=1: compare Guest Daily song start with thumbstick pause → Resume.
+const countdownCheck = process.env.VR_START_COUNTDOWN === '1';
+const candidate = countdownCheck || scoreCheck || panelCheck || process.env.VR_CALIBRATION_JOURNEY === '1';
 const viewport = { width: 1280, height: 720 };
 const context = await browser.newContext({ viewport, deviceScaleFactor: 1,
   recordVideo: process.env.VR_RECORD_VIDEO === '1' ? { dir: out, size: viewport } : undefined });
@@ -225,6 +227,41 @@ async function candidateJourney() {
   await select('v2-hero');
   const preview = await screen('preview', 'preview', 'preview-workout-cta');
   assert(preview.daily && preview.playlist === preview.daily, 'Not the daily playlist');
+  if (countdownCheck) {
+    assert(!scoreCheck && !panelCheck, 'Run VR_START_COUNTDOWN separately from score and cover checks');
+    async function countdown(prefix, reason) {
+      for (const n of [3, 2, 1]) {
+        await wait(([o, n]) => {
+          const s = o.read();
+          return s.preparation === 'error' || s.state === 'playing' || (s.state === 'countdown' &&
+            ((s.digit > 0 && s.digit < n) || (s.digit === n && s.settled.includes('resume-countdown') &&
+              !s.visible.some(k => k === 'pause-panel' || k === 'pause-resume' || k?.startsWith('between-')))));
+        }, [probe, n], reason === 'initial_start' && n === 3 ? 180000 : 5000);
+        const s = await shot(`${prefix}-${n}`);
+        assert(s.state === 'countdown' && s.reason === reason && s.digit === n, `Expected ${reason} ${n}`);
+        assert(s.route === 'paused' && s.settled.includes('resume-countdown'), 'Missing countdown panel');
+        assert(!s.visible.some(k => k === 'pause-panel' || k === 'pause-resume' || k?.startsWith('between-')),
+          'Pause or between-song UI overlaps countdown');
+      }
+    }
+    await select('preview-workout-cta');
+    await countdown('start', 'initial_start');
+    const first = await screen('playing', 'playing', 'hud-panel');
+    assert(first.audio && first.tracking && first.session && first.map && first.source);
+    await button('thumbstick', 1);
+    await wait(o => o.read().state === 'paused_manual', probe, 8000);
+    await button('thumbstick', 0);
+    const paused = await screen('paused', 'paused', 'pause-resume');
+    assert(paused.state === 'paused_manual' && !paused.audio);
+    await select('pause-resume');
+    await countdown('resume', 'manual_resume');
+    const resumed = await screen('resumed', 'playing', 'hud-panel');
+    assert(resumed.audio && resumed.tracking && resumed.seconds > paused.seconds, 'Playback did not resume');
+    for (const s of [paused, resumed]) {
+      assert(s.map === first.map && s.session === first.session && s.source === first.source, 'Workout identity changed');
+    }
+    return;
+  }
   if (scoreCheck) {
     assert(!panelCheck, 'Run VR_SCORE_START separately from panel checks');
     await select('preview-workout-cta');

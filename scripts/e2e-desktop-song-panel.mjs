@@ -1,5 +1,6 @@
 // Desktop Guest subset of e2e-integration.mjs (Round5 native mouse + fake webcam).
-// node scripts/e2e-desktop-song-panel.mjs <built-game-url> <output-directory> [--score-reset]
+// node scripts/e2e-desktop-song-panel.mjs <built-game-url> <output-directory> [--score-reset | --countdown]
+// --countdown records Guest startup through 3, 2, 1 and gameplay instead of comparing artwork.
 // --score-reset runs the start/restart journey instead of the artwork comparison.
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
@@ -8,6 +9,8 @@ import { chromium } from 'playwright';
 
 const [, , url, out] = process.argv;
 const scoreReset = process.argv.includes('--score-reset');
+const countdown = process.argv.includes('--countdown');
+assert(!(scoreReset && countdown), 'Choose either --score-reset or --countdown');
 const { AEROBEAT_E2E_BROWSER_WS: ws, AEROBEAT_E2E_CAMERA_Y4M: camera } = process.env;
 assert(url && out && (ws || camera), 'Supply Game URL, output directory and an assigned browser WS or absolute T-pose Y4M');
 await mkdir(out, { recursive: true });
@@ -42,7 +45,7 @@ async function select(page, key) {
   console.log('Selecting', key);
   const point = await page.waitForFunction(key => {
     const x = window.__integration, menu = x?.menu;
-    const p = [...(x?.round5.kit?.items ?? [])].find(p => p.key === key && p.alive && !p.removing && !p.hidden);
+    const p = [...(x?.round5?.kit?.items ?? [])].find(p => p.key === key && p.alive && !p.removing && !p.hidden);
     if (!p || p.disabled || p.show < .99 || p.want !== 1 || !p.target?.live || menu.moving) return false;
     const hit = menu.hands.targetsOnScreen()[p.id];
     const pos = menu.context.camera.camera.worldToScreen(p.root.getPosition());
@@ -104,15 +107,49 @@ async function checkScoreReset(page) {
   console.log('PASS desktop Guest starting score and Pause > Restart');
 }
 
+async function checkCountdown(page) {
+  let map;
+  for (const digit of [3, 2, 1]) {
+    const frame = await (await page.waitForFunction(digit => {
+      const x = window.__integration;
+      if (x.round5?.route !== 'paused') return false;
+      const { session, countdown } = x.game.graph.gameplay.getSnapshot();
+      if (session?.state !== 'countdown' || countdown?.value !== digit) return false;
+      const parts = [...x.round5.kit.items].filter(p => p.alive && !p.removing && !p.hidden && p.show >= .99);
+      if ([...x.round5.kit.items].some(p => p.alive && p.show > 0 && p.key?.startsWith('between-'))) return false;
+      const plate = parts.find(p => p.key === 'resume-countdown');
+      if (!plate || window.songPaint(plate.canvas)?.text.at(-1) !== String(digit)) return false;
+      return { digit, reason: countdown.reason, map: x.state.run.map.id, visible: parts.map(p => p.key) };
+    }, digit, { timeout: digit === 3 ? 180000 : 6000 })).jsonValue();
+    const path = join(out, `desktop-countdown-${digit}.png`);
+    await page.screenshot({ path });
+    console.log(JSON.stringify({ path, frame }));
+    assert.equal(frame.reason, 'initial_start');
+    assert(!frame.visible.includes('pause-panel') && !frame.visible.includes('pause-resume'), 'Pause UI overlaps countdown');
+    if (digit === 3) map = frame.map;
+    assert.equal(frame.map, map);
+  }
+  const hud = await (await page.waitForFunction(playingHud, true, { timeout: 6000 })).jsonValue();
+  const path = join(out, 'desktop-countdown-gameplay.png');
+  await page.screenshot({ path });
+  console.log(JSON.stringify({ path, hud }));
+  assert(hud.guest && hud.desktop && hud.purpose === 'play' && hud.map, 'Expected desktop Guest play');
+  assert.equal(hud.map, map);
+}
+
 async function capture(browser, blockedCover) {
   const label = blockedCover ? 'desktop-no-cover' : 'desktop-cover';
-  const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, permissions: ['camera'] });
+  const viewport = { width: 1280, height: 720 };
+  const context = await browser.newContext({ viewport, permissions: ['camera'],
+    recordVideo: countdown ? { dir: out, size: viewport } : undefined });
+  let video;
   try {
     const page = await context.newPage();
+    if (countdown) video = page.video();
     page.on('pageerror', error => console.error(error.message));
     page.on('requestfailed', request => console.error(request.failure()?.errorText, new URL(request.url()).hostname));
     page.on('console', msg => { if (msg.type() === 'error') console.error(msg.text().slice(0, 150)); });
-    await page.addInitScript(observePaint, scoreReset);
+    await page.addInitScript(observePaint, scoreReset || countdown);
     const report = () => page.evaluate(() => {
       const x = window.__integration;
       return { route: x?.round5?.route, calibration: x?.game.getBodyCalibrationSnapshot()?.status,
@@ -136,6 +173,7 @@ async function capture(browser, blockedCover) {
     await page.screenshot({ path: join(out, 'calibration.png') });
     await select(page, 'v2-hero');
     await select(page, 'preview-workout-cta');
+    if (countdown) return await checkCountdown(page);
     if (scoreReset) return await checkScoreReset(page);
     await page.waitForFunction(playingHud, null, { timeout: 180000 });
     const path = join(out, `${label}.png`);
@@ -150,7 +188,15 @@ async function capture(browser, blockedCover) {
     assert.deepEqual(hud.paint.media, blockedCover ? [] : [hud.cover], 'Unexpected song artwork/video');
     if (blockedCover) assert(blocked > 0 && hud.cover === blockedCover, 'Expected the exact map image to be blocked');
     return hud;
-  } finally { await context.close(); }
+  } finally {
+    await context.close();
+    if (video) {
+      const path = join(out, 'desktop-countdown.webm');
+      await video.saveAs(path);
+      await video.delete();
+      console.log('Recorded', path);
+    }
+  }
 }
 
 const browser = ws ? await chromium.connect(ws) : await chromium.launch({ args: [
@@ -159,7 +205,10 @@ const browser = ws ? await chromium.connect(ws) : await chromium.launch({ args: 
   `--use-file-for-fake-video-capture=${camera}`, '--autoplay-policy=no-user-gesture-required', '--enable-unsafe-swiftshader',
 ] });
 try {
-  if (scoreReset) await capture(browser);
+  if (countdown) {
+    await capture(browser);
+    console.log('PASS desktop Guest song-start countdown and gameplay');
+  } else if (scoreReset) await capture(browser);
   else {
     const covered = await capture(browser);
     const compact = await capture(browser, covered.cover);
