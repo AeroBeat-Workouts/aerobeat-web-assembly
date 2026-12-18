@@ -1,5 +1,11 @@
 # Latest shared-screen release candidate
 
+**Dec 18, 9:31 AM ET — Option B cleared, replacing the placement hold.** Derrick’s 9:21 AM ET direction requires the switch sign above the playfield and below the video. bb75 cleared this Latest sequence for 467:
+
+1. Match c19’s final full-interface evidence to the topic commits for centered video and shared sign (`4tko4` #1921, renderer `we2` #29). Check note clearance and sign sizing. Build, publish and verify this pair first. Do not take either rejected sign.
+2. Review c99a’s compact right panel on B (`kza2a`) after captures. Exclude `95da05d`. Publish the B-based change and verify served Guest behavior. Report served refs to bb75.
+3. Only then reserve a slot under Pico CLEAR for the single cached Pro 860 check below. No attempt used. Current baseline: Game `25c0a28f`, UI `1128c9a1`, no centered-video overlay.
+
 **Dec 18, 9:03 AM ET — publication held for placement selection.** Reject `2c88dc0`: both source validators passed, but c19 saw the centered sign overlap moving notes in current gameplay. c19 is testing a higher position. Wait for Derrick’s selection, bb75 clearance and the matching full-interface capture and renderer commit. Do not publish either rejected candidate. Game stays `25c0a28f`; the one Pro 860 check remains unused.
 
 **Dec 18, 8:35 AM ET — Derrick superseded the side placement.** Hold `7068f14d`. c19’s private run matched size and depth and cleared the notes, but the cyan blade crossed TURN RIGHT. Latest stays `25c0a28f`. c19 will capture the replacement with the full current interface, not the hosted fallback. One shared sign must sit centered below the video and above the playfield for both turn and mode changes. Check equal size, 25% reduction and moving-note clearance. Report blade overlap separately. After c19 hands off the new commit and captures, 467 will review, build, publish and check Guest before the single reserved Pro 860 attempt. No slot or attempt used.
