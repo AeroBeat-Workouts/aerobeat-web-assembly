@@ -15,7 +15,7 @@ import { isBodyMetricsProfile } from '@aerobeat/web-input';
 import { isXrBodyMetrics } from '../src/xr-body-metrics.js';
 import { createCalibrationProfile, GUEST_CALIBRATION_KEY } from '../src/integration/calibration-profile.js';
 import * as activity from '../src/activity-calories.js';
-import { MOUSE_WORKOUT_NOTICE } from '@aerobeat/web-ui/screens';
+import { MOUSE_WORKOUT_TOAST } from '@aerobeat/web-ui/menu-kit';
 import { ONBOARDING_V2_ROUTES } from '../src/integration/onboarding-v2.js';
 import { buildIdentityText } from '../src/integration/build-identity.js';
 import { createRunRecipe, selectedApiRecipe } from '../src/integration/run-recipe.js';
@@ -1030,13 +1030,13 @@ test('Mouse enters Home without calibration, keeps browsing and blocks Preview, 
   const storage = {getItem:key => data.get(key), setItem:(key,value) => data.set(key,value), removeItem:key => data.delete(key)};
   const {context:c, calls, part, daily} = fixture({storage});
   Object.assign(c.calibrationUi, {complete:false, enteredInput:null, requestKey:null, native:null, returning:false});
-  c.MOUSE_WORKOUT_NOTICE = MOUSE_WORKOUT_NOTICE;
+  c.MOUSE_WORKOUT_TOAST = MOUSE_WORKOUT_TOAST;
   const notices = [];
-  c.modalPopup = (ctx, options) => {
-    notices.push(options.rows[0].label);
-    modalPopup(ctx, options);
-    press('mouse-notice-ok');
+  c.showMenuToast = (kit, message) => {
+    assert.equal(kit, c.round5Host.kit);
+    notices.push(message);
   };
+  c.modalPopup = () => assert.fail('mouse workout notice must not block browsing');
   const press = name => part(name).onSelect(part(name), 'click');
   c.probe.showRound5('setup');
   press('setup-mouse');
@@ -1056,7 +1056,8 @@ test('Mouse enters Home without calibration, keeps browsing and blocks Preview, 
   c.probe.showRound5('preview'); press('preview-workout-cta');
   await c.startRun('play', daily, daily.maps[0], false);
   await c.playDownloaded({collectionId:'downloaded', packageId:'package', title:'Song'}, false);
-  assert.deepEqual(notices, Array(3).fill(MOUSE_WORKOUT_NOTICE));
+  assert.deepEqual(notices, Array(3).fill('Workouts require webcam or VR'));
+  assert.equal(c.round5Host.route, 'preview');
   const fresh = fixture({storage});
   assert.equal(fresh.context.round5Host.route, 'home');
   assert.equal(fresh.context.vertical.input, 'mouse');
@@ -1724,7 +1725,7 @@ test('activated Friends/Privacy/Themes retain the same shared factory/framing', 
   assert.doesNotMatch(source, /route === "more"/); // No standalone More destination.
   assert.match(source, /route === "settings-more"/);
   assert.match(source, /import \{ renderPrivacyV2, renderThemesV2 \} from "\.\/utilities-v2\.js"/);
-  assert.match(source, /import \{ createTextEntry, setTheme, themeWorlds \} from "@aerobeat\/web-ui\/menu-kit"/);
+  assert.match(source, /import \{ createTextEntry, setTheme, themeWorlds\b[^}]*\} from "@aerobeat\/web-ui\/menu-kit"/);
   host.dispose();
 });
 
