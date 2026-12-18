@@ -2,6 +2,7 @@
 // Root owns identity, navigation, policy and persistence. Public screens own bodies.
 import { buildHomeV2Bars, disableTarget } from '@aerobeat/web-ui/menu-kit';
 import * as screens from '@aerobeat/web-ui/screens';
+import { menuSurroundings } from './surroundings-v2.js';
 
 // The game has no playlist editor or recordings service yet. Use the SDK's
 // capability-off states rather than populating either screen with demo data.
@@ -26,6 +27,7 @@ export function renderDestinationV2(kit, view, actions, route) {
 export function utilityScreen(kit, initial, actions, selected, createBody, showBack = true) {
   const menu = kit.menu, parts = [];
   let view = initial ?? {}, removed = false;
+  const ar = menuSurroundings(menu, () => view);
   const busy = () => Boolean(view.saving || view.loading);
   const request = (fn, ...args) => { if (!removed && !busy()) return fn?.(...args); };
   const account = { label: '', subLabel: '', onSelect: () => request(actions.account) };
@@ -33,6 +35,7 @@ export function utilityScreen(kit, initial, actions, selected, createBody, showB
     ...(kit.metrics.id === 'mobile' ? {} : { width: 960 }),
     utilities: [
       ...(!showBack ? [] : [{ id: 'back', icon: 'back', tip: 'Back', onSelect: () => request(actions.back) }]),
+      ...ar.utilities(),
       { id: 'mode', icon: menu.xr.active ? 'exitvr' : 'fullscreen', onSelect: () => request(actions.fullscreen) },
       { id: 'calibrate', icon: 'calibrate', tip: 'Calibrate', onSelect: () => request(actions.calibrate) },
     ], onSelect: key => request(actions[key]) });
@@ -49,6 +52,7 @@ export function utilityScreen(kit, initial, actions, selected, createBody, showB
     account.label = view.signedIn === true ? view.handle?.split('#')[0] || 'Your account' : view.signedIn === false ? 'Guest' : '—';
     account.subLabel = view.signedIn === true ? view.tierLabel || '' : view.signedIn === false ? 'Log in to save' : '';
     parts.splice(0, parts.length, ...bars, ...body.parts);
+    ar.sync(bars);
     if (busy()) bars.closeMore?.();
     for (const p of bars) {
       if (!p.name.startsWith('v2-nav-') || p.name === 'v2-nav-bg') continue;

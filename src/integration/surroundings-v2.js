@@ -2,6 +2,16 @@
 // Host state adapter only. The shared kit owns all utility ink, layout and locks.
 import { disableTarget } from '@aerobeat/web-ui/menu-kit';
 
+// Both primary and Settings chrome share the same live XR controller.
+export function menuSurroundings(menu, getView) {
+  const view = () => ({ ...getView(), surroundings: menu.surroundings?.view() });
+  const actions = { surroundings: menu.surroundings?.toggle };
+  return {
+    utilities: () => surroundingsUtilities(view, actions),
+    sync(bars) { if (menu.surroundings) syncSurroundingsUtility(bars, menu, view(), actions); },
+  };
+}
+
 const value = view => view?.surroundings ?? {};
 const busy = view => Boolean(view?.busy || view?.saving || view?.loading || value(view).busy);
 

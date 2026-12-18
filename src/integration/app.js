@@ -53,6 +53,7 @@ import { createKitHost } from "./kit/adapter.js";
 import { createRound5Host } from "./round5-host.js";
 import { createMenuKit, attachSharedMenuFraming } from "./home-kit.js";
 import { renderHomeV2, renderWeeklyGoal } from "./home-v2.js";
+import { bindHostedSurroundings } from "./hosted-surroundings.js";
 import { guestWeek } from "./guest-week.js";
 import { renderPreviewV2 } from "./preview-v2.js";
 import { renderSearchV2 } from "./search-v2.js";
@@ -344,6 +345,17 @@ function bindRound5(m) {
   round5Host = createRound5Host({ menu: m, pc, makeSharedKit: createMenuKit,
     sharedRoutes: ["home", "weekly-goal", "preview", "search", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "settings-more", "info", "playing", "paused", "between", "results", "library", "archive", "for-you", ...ONBOARDING_V2_ROUTES] });
   const host = round5Host;
+  let lastStatus = '';
+  m.surroundings = bindHostedSurroundings({ menu: m, game, entitled: paidWorkoutAccess,
+    isInGame: () => state.mode === 'game',
+    isPlaying: () => gameRunActive() && flatUi.phase === 'playing',
+    changed(view) {
+      if (menu !== m || round5Host !== host) return;
+      if (view.status && view.status !== lastStatus) say(view.status);
+      lastStatus = view.status;
+      if (state.mode === 'menu' && host.active) refreshRound5();
+    },
+  });
   const offHomeFraming = attachSharedMenuFraming(m, host,
     () => state.mode === "menu" && !m.hidden,
     () => {
