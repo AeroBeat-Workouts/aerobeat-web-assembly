@@ -30,7 +30,7 @@ function setup(playlistFacts = {}) {
   return { state, get actions() { return actions; }, updates, model: () => model, open };
 }
 
-test('Scoreboard keeps signed-in fixture scores separate from Guest and social empty states', () => {
+test('Scoreboard keeps signed-in Personal scores separate from Guest and public Global ranks', () => {
   const h = setup({ completed: true,
     last: { score: 46800, accuracy: 91, when: 'today' },
     best: { score: 48900, accuracy: 94, when: 'this week' } });
@@ -40,9 +40,9 @@ test('Scoreboard keeps signed-in fixture scores separate from Guest and social e
   assert.deepEqual(JSON.parse(JSON.stringify(fixture.progress.best)), { label: 'BEST', value: '48,900', detail: '94% · this week' });
   assert.equal(fixture.playlist.completed, true);
   assert.equal(fixture.progress.friends, undefined);
-  assert.equal(fixture.progress.global, undefined);
+  assert.equal(fixture.progress.global.length, 10);
   assert.match(fixture.progress.audienceCopy.friends.detail, /not connected in this demo/);
-  assert.match(fixture.progress.audienceCopy.global.label, /unavailable/);
+  assert.equal(fixture.progress.audienceCopy.global, undefined);
 
   h.state.account = 'guest'; h.open('fixture');
   const guest = h.model();
@@ -53,8 +53,8 @@ test('Scoreboard keeps signed-in fixture scores separate from Guest and social e
   assert.equal(guest.progress.label, undefined);
   assert.equal(guest.progress.detail, undefined);
   assert.match(guest.progress.audienceCopy.friends.label, /Sign in/);
-  assert.match(guest.progress.audienceCopy.global.label, /unavailable/);
-  assert.notEqual(guest.progress.audienceCopy.friends.label, guest.progress.audienceCopy.global.label);
+  assert.equal(guest.progress.audienceCopy.global, undefined);
+  assert.deepEqual(guest.progress.global, fixture.progress.global);
   assert.equal(fixture.progress.last.value, '46,800'); // Reopening must not mutate an earlier model.
 
   h.state.account = 'free'; h.open('fixture');
@@ -73,6 +73,26 @@ test('Scoreboard publishes empty Personal cells without inventing completion or 
   assert.equal(scored.model().progress.last, null);
   assert.equal(scored.model().progress.best.value, '48,900');
   assert.equal(scored.model().playlist.completed, false);
+});
+
+test('Guest Preview supplies a public top ten with shared ranks and keeps Friends gated', () => {
+  const h = setup();
+  assert.equal(h.actions.signIn, undefined);
+  h.state.account = 'guest';
+  h.open('guest-preview');
+  assert.equal(typeof h.actions.signIn, 'function');
+  const { global, friends } = h.model().progress;
+  assert.equal(friends, undefined);
+  assert.equal(global.length, 10);
+  assert.equal(new Set(global.map(row => row[0])).size, 10);
+  assert(global.some((row, i) => i && row[1] === global[i - 1][1]));
+  global.forEach(([handle, points, self, rank], i) => {
+    assert(handle);
+    assert.match(points, /^\d{1,3}(,\d{3})+$/);
+    assert.equal(self, false);
+    assert.equal(rank, global.findIndex(row => row[1] === points) + 1);
+    if (i) assert(Number(points.replaceAll(',', '')) <= Number(global[i - 1][1].replaceAll(',', '')));
+  });
 });
 
 test('playlist and every song explicitly publish unavailable BeatSaver, including stale preferences', () => {

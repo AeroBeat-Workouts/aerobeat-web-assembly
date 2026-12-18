@@ -171,6 +171,18 @@ function shuffleOrder(p) {
   while (next.join() === before); // a press always shows a new order
   session.order = next; session.shuffled = true;
 }
+const sampleGlobal = [
+  ['Nova', '98,750', false, 1],
+  ['Echo', '96,200', false, 2],
+  ['Luna', '96,200', false, 2],
+  ['Pulse', '94,350', false, 4],
+  ['Orbit', '93,100', false, 5],
+  ['Tempo', '92,800', false, 6],
+  ['Ember', '91,600', false, 7],
+  ['Flux', '91,600', false, 7],
+  ['Wave', '89,450', false, 9],
+  ['Sol', '88,900', false, 10],
+];
 function previewModel(p) {
   const pref = state.prefs, o = pref.options, paid = isPaid(), mode = effectiveMode(), m = previewModifiers(), webcam = state.input !== 'vr';
   o.difficulty ??= 'auto';
@@ -187,7 +199,6 @@ function previewModel(p) {
       friends: signedIn()
         ? { label: 'No shared scores', detail: 'Friends scores are not connected in this demo.' }
         : { label: 'Sign in to see Friends scores', detail: 'Friends scores require an account.' },
-      global: { label: 'Global scores unavailable', detail: 'Global rankings are not available.' },
     },
   };
   return {
@@ -230,7 +241,7 @@ function previewModel(p) {
     settings,
     theme: { available: Boolean(p.theme), enabled: effectiveUseTheme(), locked: !paid, name: p.themeName ?? 'Frutiger Aqua', artwork: previewImg(p.theme, () => publish()), disabled: false,
       reason: paid ? null : 'Premium can turn off playlist themes' },
-    progress,
+    progress: { ...progress, global: sampleGlobal },
     start: { label: 'Workout', enabled: playable > 0, reason: playable ? null : 'Every song is unavailable or skipped' },
     busy: false, message: null, initialPanel: previewV2State.narrowTab,
   };
@@ -289,6 +300,7 @@ function build(ctx) {
     const invoke = () => { if (!part || (part.alive && !part.removing)) action(); };
     if (input === 'xr' && menu.xr?.active) menu.xr.runAfterSelect(invoke); else invoke();
   };
+  const signIn = () => nav.go('signin', { from: 'home-v2-preview', fromParams: { ...params } });
   const model = previewModel(p);
   if (song(params.songId) >= 0) model.initialSongId = params.songId;
   screen = ctx.adopt(createPreviewScreen({ kit, menu }, { model: lastModel = model, actions: {
@@ -339,8 +351,9 @@ function build(ctx) {
       publish();
     },
     setUseTheme: enabled => { if (isPaid()) { state.prefs.useTheme = enabled; publish(); } },
+    signIn: signedIn() ? undefined : signIn,
     setSaved: (id, saved) => {
-      if (state.account === 'guest') { nav.go('signin', { from: 'home-v2-preview', fromParams: { ...params } }); return; }
+      if (!signedIn()) return signIn();
       if (saved) searchV2State.saved.add(id); else searchV2State.saved.delete(id);
       publish();
     },

@@ -738,7 +738,7 @@ Chromium validation covers direct embedding, exact parent sizing, stable surface
 The home-v2 Preview review uses sample signed-in last/best scores and an explicit
 sample completion flag. Guest Personal starts empty and never inherits those
 signed-in samples. Friends asks Guests to sign in; signed-in Friends has no
-connected scores, and Global rankings are unavailable. These independent tab
+connected scores. Global shows ten sample entries with tied ranks. These tab
 states exercise the shared Scoreboard, not real workout completion or score
 persistence. This Demo does not prove the game's device-local Guest scores,
 signed-in score submission or social score service.
