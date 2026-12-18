@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VR keyboard input test</title>
+<style>
+  body { font: 16px/1.35 system-ui, sans-serif; margin: 0; padding: 12px; background: #10141c; color: #e8eef8; }
+  h1 { font-size: 22px; margin: 4px 0 8px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; align-items: center; }
+  button { font: inherit; font-size: 17px; padding: 12px 16px; border-radius: 10px; border: 0; background: #2c6be0; color: #fff; }
+  button.big { font-size: 26px; padding: 20px 32px; background: #19a35b; }
+  button.alt { background: #6a4bd1; }
+  button.grey { background: #4a5568; }
+  #field { font-size: 26px; padding: 12px; width: min(560px, 90vw); border-radius: 10px; border: 2px solid #5b8def; }
+  #offField { position: fixed; left: -10000px; top: 0; width: 200px; }
+  #tinyField { position: fixed; right: 0; bottom: 0; width: 4px; height: 4px; opacity: 0.05; border: 0; padding: 0; }
+  #state { font: 14px/1.4 ui-monospace, monospace; background: #1a2130; padding: 8px; border-radius: 8px; white-space: pre-wrap; }
+  #results { font: 14px/1.4 ui-monospace, monospace; background: #13261c; padding: 8px; border-radius: 8px; white-space: pre-wrap; }
+  #log { font: 13px/1.35 ui-monospace, monospace; background: #000; padding: 8px; border-radius: 8px; height: 40vh; overflow: auto; white-space: pre-wrap; }
+  #overlay { display: none; padding: 16px; background: rgba(0,0,30,.75); color: #fff; }
+  #overlay input { font-size: 28px; padding: 10px; width: 80%; }
+  .note { color: #9fb3d1; font-size: 14px; }
+</style>
+</head>
+<body>
+<h1>VR keyboard input test <span class="note" id="ver"></span></h1>
+<p class="note">No AeroBeat code. Every focus, key, input, composition, change, submit and blur event is logged below and on the panel in VR.</p>
+
+<form id="form" autocomplete="off">
+  <input id="field" type="text" placeholder="Type here" autocomplete="off" enterkeyhint="search">
+</form>
+<input id="offField" type="text" aria-label="offscreen field" autocomplete="off">
+<input id="tinyField" type="text" aria-label="tiny field" autocomplete="off">
+
+<div class="row">
+  <button class="big" id="enterVR">Enter VR</button>
+  <button id="focusThenVR">S1: Focus field, then Enter VR</button>
+  <button class="alt" id="enterVRoverlay">S2: Enter VR + DOM Overlay</button>
+  <button class="alt" id="enterARoverlay">S3: Enter AR + DOM Overlay</button>
+</div>
+<div class="row">
+  <button class="grey" id="clearLog">Clear log &amp; results</button>
+  <button class="grey" id="clearField">Clear field</button>
+</div>
+
+<div id="overlay">
+  <div>DOM Overlay: point and click this field</div>
+  <input id="overlayField" type="text" autocomplete="off">
+</div>
+
+<h2>Results (read these back)</h2>
+<div id="results"></div>
+<h2>State</h2>
+<div id="state"></div>
+<h2>Log</h2>
+<div id="log"></div>
+
+<script>
+'use strict';
+const VERSION = 'v1 (2026-12-18)';
+document.getElementById('ver').textContent = VERSION;
+
+// ---------- logging ----------
+const field = document.getElementById('field');
+const offField = document.getElementById('offField');
+const tinyField = document.getElementById('tinyField');
+const overlayField = document.getElementById('overlayField');
+const logEl = document.getElementById('log');
+const stateEl = document.getElementById('state');
+const resultsEl = document.getElementById('results');
+const t0 = performance.now();
+const lines = [];
+let dirty = true;
+let session = null, sessionMode = '', xrVis = '-', refSpaceType = '';
+let metaInput = null;
+
+function ts() { return ((performance.now() - t0) / 1000).toFixed(2).padStart(7); }
+function idOf(el) {
+  if (!el) return 'null';
+  if (el === document.body) return 'body';
+  return el.id ? '#' + el.id : el.tagName.toLowerCase();
+}
+function log(msg) {
+  const line = ts() + ' ' + msg;
+  lines.push(line);
+  if (lines.length > 400) lines.shift();
+  logEl.textContent = lines.slice().reverse().join('\n');
+  try { localStorage.setItem('vrInputTestLog', lines.slice(-200).join('\n')); } catch (e) {}
+  dirty = true;
+  renderState();
+}
+
+// ---------- per-strategy results ----------
+const STRATS = {
+  A:  'A  focus in XR select (trigger release)',
+  B:  'B  focus in XR selectstart (trigger press)',
+  C:  'C  focus 100 ms after select (async)',
+  D:  'D  Meta sample: new input, focus in select',
+  E:  'E  offscreen input, focus in select',
+  F:  'F  tiny visible input, focus in select',
+  G:  'G  focus + navigator.virtualKeyboard.show()',
+  S1: 'S1 focus field, then Enter VR (2D button)',
+  S2: 'S2 Enter VR + DOM Overlay, click field',
+  S3: 'S3 Enter AR + DOM Overlay, click field',
+  X:  'X  exit VR, type on 2D page, re-enter VR',
+};
+const res = {};
+let current = null;
+function startStrategy(key, target) {
+  // blur first (still credited to the previous strategy) so every try is a fresh focus
+  if (key !== 'X' && document.activeElement && document.activeElement !== document.body && document.activeElement.blur) { log('pre-blur ' + idOf(document.activeElement)); document.activeElement.blur(); }
+  current = key;
+  res[key] = res[key] || { tries: 0, focused: false, kbd: false, inputs: 0, keys: 0, enter: false, submit: false, change: false, blur: false, value: '' };
+  res[key].tries++;
+  log('=== STRATEGY ' + STRATS[key] + (target ? ' -> ' + idOf(target) : ''));
+}
+function mark(prop, val) {
+  if (!current || !res[current]) return;
+  const r = res[current];
+  if (prop === 'inputs' || prop === 'keys') r[prop]++;
+  else r[prop] = val === undefined ? true : val;
+  renderResults();
+}
+const YN = (b) => (b ? 'YES' : 'no');
+function resultLines() {
+  return Object.keys(STRATS).filter((k) => res[k]).map((k) => {
+    const r = res[k];
+    return STRATS[k] + '\n    focus=' + YN(r.focused) + ' keyboard(blurred)=' + YN(r.kbd) + ' text="' + r.value + '" inputEvents=' + r.inputs +
+      ' keyEvents=' + r.keys + ' Enter=' + YN(r.enter) + ' submit=' + YN(r.submit) + ' change=' + YN(r.change) + ' blur=' + YN(r.blur);
+  });
+}
+function renderResults() {
+  const l = resultLines();
+  resultsEl.textContent = l.length ? l.join('\n') : '(no strategy tried yet)';
+  dirty = true;
+}
+function renderState() {
+  const sks = session && 'isSystemKeyboardSupported' in session ? String(session.isSystemKeyboardSupported) : (session ? 'undefined' : '-');
+  stateEl.textContent =
+    'field.value="' + field.value + '"  off="' + offField.value + '"  tiny="' + tinyField.value + '"  overlay="' + overlayField.value + '"' + (metaInput ? '  meta="' + metaInput.value + '"' : '') +
+    '\nactiveElement=' + idOf(document.activeElement) + '  document.visibilityState=' + document.visibilityState + '  hasFocus=' + document.hasFocus() +
+    '\nXR session=' + (session ? sessionMode : 'none') + '  xr.visibilityState=' + xrVis + '  isSystemKeyboardSupported=' + sks +
+    '  domOverlayState=' + (session && session.domOverlayState ? session.domOverlayState.type : '-') + '  refSpace=' + (refSpaceType || '-') +
+    '\ncurrent strategy=' + (current || '-') + '\nUA=' + navigator.userAgent;
+  dirty = true;
+}
+
+// ---------- DOM event capture ----------
+const EVENTS = ['focus', 'blur', 'focusin', 'focusout', 'keydown', 'keyup', 'keypress', 'beforeinput', 'input',
+  'compositionstart', 'compositionupdate', 'compositionend', 'change', 'select', 'paste'];
+function isOurInput(el) { return el && el.tagName === 'INPUT'; }
+for (const type of EVENTS) {
+  document.addEventListener(type, (ev) => {
+    const el = ev.target;
+    if (type === 'select' && !isOurInput(el)) return;
+    let extra = '';
+    if (ev.key !== undefined) extra += ' key="' + ev.key + '" code="' + ev.code + '" keyCode=' + ev.keyCode;
+    if (ev.inputType !== undefined) extra += ' inputType=' + ev.inputType + ' data=' + JSON.stringify(ev.data);
+    if (ev instanceof CompositionEvent) extra += ' data=' + JSON.stringify(ev.data);
+    const val = el && 'value' in el ? ' value="' + el.value + '"' : '';
+    log(type + ' on ' + idOf(el) + extra + val + ' active=' + idOf(document.activeElement));
+    if (!isOurInput(el)) return;
+    if (type === 'keydown' || type === 'keyup' || type === 'keypress') mark('keys');
+    if (type === 'keydown' && (ev.key === 'Enter' || ev.keyCode === 13)) mark('enter');
+    if (type === 'input') { mark('inputs'); mark('value', el.value); if (/\n/.test(el.value)) mark('enter'); }
+    if (type === 'change') { mark('change'); mark('value', el.value); }
+    if (type === 'blur') { mark('blur'); mark('value', el.value); }
+    if (type === 'focus' && !session && !current) startStrategy('X', el);
+  }, true);
+}
+document.getElementById('form').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  log('SUBMIT form (Enter) value="' + field.value + '"');
+  mark('submit'); mark('enter');
+});
+document.addEventListener('visibilitychange', () => log('document visibilitychange -> ' + document.visibilityState));
+window.addEventListener('focus', () => log('window focus'));
+window.addEventListener('blur', () => log('window blur'));
+document.addEventListener('beforexrselect', (ev) => log('beforexrselect on ' + idOf(ev.target)));
+if (navigator.virtualKeyboard) {
+  navigator.virtualKeyboard.addEventListener('geometrychange', (e) => log('virtualKeyboard geometrychange ' + JSON.stringify(e.target.boundingRect)));
+}
+
+// ---------- strategies (all focus calls are synchronous unless noted) ----------
+function doFocus(el) {
+  // blur first so every try is a fresh focus (re-focusing an already-focused field may not reopen the keyboard)
+  try { el.focus(); } catch (e) { log('focus() threw ' + e); }
+  const ok = document.activeElement === el;
+  log('focus() on ' + idOf(el) + ' -> activeElement=' + idOf(document.activeElement) + (ok ? ' (OK)' : ' (NOT focused)'));
+  mark('focused', ok);
+  return ok;
+}
+const VR_ACTIONS = {
+  A: () => { startStrategy('A', field); doFocus(field); },
+  C: () => { startStrategy('C', field); setTimeout(() => doFocus(field), 100); },
+  D: () => {
+    startStrategy('D');
+    if (metaInput) metaInput.remove();
+    metaInput = document.createElement('input');
+    metaInput.type = 'text'; metaInput.id = 'metaField';
+    document.body.appendChild(metaInput);
+    metaInput.oninput = () => log('metaField oninput value="' + metaInput.value + '"');
+    doFocus(metaInput);
+  },
+  E: () => { startStrategy('E', offField); doFocus(offField); },
+  F: () => { startStrategy('F', tinyField); doFocus(tinyField); },
+  G: () => {
+    startStrategy('G', field);
+    doFocus(field);
+    if (navigator.virtualKeyboard && navigator.virtualKeyboard.show) {
+      try { navigator.virtualKeyboard.show(); log('virtualKeyboard.show() called'); } catch (e) { log('virtualKeyboard.show threw ' + e); }
+    } else log('navigator.virtualKeyboard not available');
+  },
+  BLUR: () => { log('blur active ' + idOf(document.activeElement)); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); },
+  CLEAR: () => { field.value = ''; offField.value = ''; tinyField.value = ''; overlayField.value = ''; log('fields cleared'); },
+  EXIT: () => { if (session) { startStrategy('X', field); log('exit VR requested: now tap the field on the 2D page, type, press Enter, then Enter VR again'); session.end(); } },
+};
+// B runs on selectstart instead of select
+const VR_START_ACTIONS = { B: () => { startStrategy('B', field); doFocus(field); } };
+
+// ---------- WebXR ----------
+const canvas = document.createElement('canvas');
+let gl = null, prog = null, lineProg = null, quadBuf = null, lineBuf = null, tex = null;
+const panelCanvas = document.createElement('canvas');
+panelCanvas.width = 1024; panelCanvas.height = 1280;
+const pctx = panelCanvas.getContext('2d');
+const PANEL = { cx: 0, cy: 1.45, z: -1.3, w: 1.0, h: 1.25 };
+const BUTTONS = [];
+(function layout() {
+  const defs = [
+    ['A', 'A: focus in select'], ['B', 'B: focus in selectstart'],
+    ['C', 'C: focus 100ms later'], ['D', 'D: Meta sample new input'],
+    ['E', 'E: offscreen input'], ['F', 'F: tiny visible input'],
+    ['G', 'G: focus + virtualKeyboard'], ['BLUR', 'Blur (close keyboard)'],
+    ['CLEAR', 'Clear fields'], ['EXIT', 'Exit VR (for test X)'],
+  ];
+  defs.forEach(([key, label], i) => {
+    BUTTONS.push({ key, label, x: 16 + (i % 2) * 500, y: 150 + Math.floor(i / 2) * 78, w: 488, h: 68 });
+  });
+})();
+let hovered = null;
+
+function drawPanel() {
+  const c = pctx;
+  c.fillStyle = '#0d1320'; c.fillRect(0, 0, 1024, 1280);
+  c.fillStyle = '#fff'; c.font = 'bold 34px sans-serif';
+  c.fillText('VR keyboard input test ' + VERSION, 16, 44);
+  c.font = '24px monospace'; c.fillStyle = '#ffd866';
+  const sks = session && 'isSystemKeyboardSupported' in session ? String(session.isSystemKeyboardSupported) : 'undefined';
+  c.fillText('xr.visibility=' + xrVis + '  sysKeyboard=' + sks + '  mode=' + sessionMode, 16, 84);
+  c.fillText('active=' + idOf(document.activeElement) + '  strategy=' + (current || '-'), 16, 116);
+  for (const b of BUTTONS) {
+    c.fillStyle = b === hovered ? '#4f8cff' : '#2a3a5c';
+    c.fillRect(b.x, b.y, b.w, b.h);
+    c.fillStyle = '#fff'; c.font = 'bold 30px sans-serif';
+    c.fillText(b.label, b.x + 14, b.y + 45);
+  }
+  c.fillStyle = '#7CFFB2'; c.font = 'bold 30px monospace';
+  c.fillText('field="' + field.value.slice(-40) + '"', 16, 580);
+  c.font = '22px monospace';
+  c.fillText('off="' + offField.value.slice(-20) + '" tiny="' + tinyField.value.slice(-20) + '"' + (metaInput ? ' meta="' + metaInput.value.slice(-20) + '"' : ''), 16, 612);
+  let y = 650;
+  c.font = '20px monospace'; c.fillStyle = '#b8f5c8';
+  c.fillText('Strategy  focus kbd  text              in key Ent sub blur', 16, y); y += 24;
+  for (const k of Object.keys(STRATS).filter((k) => res[k])) {
+    const r = res[k], Y = (b) => (b ? 'Y' : '-');
+    c.fillText((k + '        ').slice(0, 9) + ' ' + Y(r.focused) + '    ' + Y(r.kbd) + '   ' + ('"' + r.value.slice(0, 15) + '"                 ').slice(0, 18) +
+      String(r.inputs).padStart(3) + String(r.keys).padStart(4) + '  ' + Y(r.enter) + '   ' + Y(r.submit) + '   ' + Y(r.blur), 16, y); y += 24;
+  }
+  c.fillStyle = '#cfd8e6'; c.font = '19px monospace';
+  y = Math.max(y + 8, 860);
+  for (const l of lines.slice(-Math.floor((1270 - y) / 22)).reverse()) {
+    c.fillText(l.slice(0, 92), 16, y); y += 22;
+  }
+}
+
+function makeShader(vs, fs) {
+  const p = gl.createProgram();
+  for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+    const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) log('shader error ' + gl.getShaderInfoLog(s));
+    gl.attachShader(p, s);
+  }
+  gl.linkProgram(p); return p;
+}
+function initGL() {
+  gl = canvas.getContext('webgl', { xrCompatible: true, antialias: true });
+  prog = makeShader(
+    'attribute vec3 p; attribute vec2 uv; uniform mat4 P; uniform mat4 V; varying vec2 vUv; void main(){ vUv=uv; gl_Position=P*V*vec4(p,1.0);}',
+    'precision mediump float; varying vec2 vUv; uniform sampler2D t; void main(){ gl_FragColor=texture2D(t,vUv);}');
+  lineProg = makeShader(
+    'attribute vec3 p; uniform mat4 P; uniform mat4 V; void main(){ gl_Position=P*V*vec4(p,1.0);}',
+    'precision mediump float; uniform vec4 col; void main(){ gl_FragColor=col;}');
+  quadBuf = gl.createBuffer(); lineBuf = gl.createBuffer();
+  tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+}
+function setPanelGeometry() {
+  const l = PANEL.cx - PANEL.w / 2, r = PANEL.cx + PANEL.w / 2, t = PANEL.cy + PANEL.h / 2, b = PANEL.cy - PANEL.h / 2, z = PANEL.z;
+  gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([
+    l, b, z, 0, 1, r, b, z, 1, 1, l, t, z, 0, 0,
+    r, b, z, 1, 1, r, t, z, 1, 0, l, t, z, 0, 0]), gl.STATIC_DRAW);
+}
+
+const rays = new Map(); // inputSource -> {o,d,hit}
+function rayFor(frame, src) {
+  const pose = frame.getPose(src.targetRaySpace, refSpace);
+  if (!pose) return null;
+  const m = pose.transform.matrix;
+  const o = [m[12], m[13], m[14]], d = [-m[8], -m[9], -m[10]];
+  let hit = null, end = [o[0] + d[0] * 3, o[1] + d[1] * 3, o[2] + d[2] * 3];
+  if (Math.abs(d[2]) > 1e-4) {
+    const t = (PANEL.z - o[2]) / d[2];
+    if (t > 0) {
+      const x = o[0] + d[0] * t, y = o[1] + d[1] * t;
+      const u = (x - (PANEL.cx - PANEL.w / 2)) / PANEL.w, v = ((PANEL.cy + PANEL.h / 2) - y) / PANEL.h;
+      if (u >= 0 && u <= 1 && v >= 0 && v <= 1) {
+        end = [x, y, PANEL.z];
+        const px = u * 1024, py = v * 1280;
+        hit = BUTTONS.find((b) => px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h) || 'panel';
+      }
+    }
+  }
+  return { o, end, hit };
+}
+let refSpace = null;
+let lastFrame = null;
+
+function onXRFrame(time, frame) {
+  const s = frame.session;
+  s.requestAnimationFrame(onXRFrame);
+  lastFrame = frame;
+  const pose = frame.getViewerPose(refSpace);
+  let newHover = null;
+  rays.clear();
+  for (const src of s.inputSources) {
+    const r = rayFor(frame, src);
+    if (r) { rays.set(src, r); if (r.hit && r.hit !== 'panel') newHover = r.hit; }
+  }
+  if (newHover !== hovered) { hovered = newHover; dirty = true; }
+  if (dirty) {
+    drawPanel();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, panelCanvas);
+    dirty = false;
+  }
+  if (!pose) return;
+  const layer = s.renderState.baseLayer;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, layer.framebuffer);
+  gl.clearColor(sessionMode === 'immersive-ar' ? 0 : 0.05, sessionMode === 'immersive-ar' ? 0 : 0.06, sessionMode === 'immersive-ar' ? 0 : 0.1, sessionMode === 'immersive-ar' ? 0 : 1);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  for (const view of pose.views) {
+    const vp = layer.getViewport(view);
+    gl.viewport(vp.x, vp.y, vp.width, vp.height);
+    gl.useProgram(prog);
+    gl.uniformMatrix4fv(gl.getUniformLocation(prog, 'P'), false, view.projectionMatrix);
+    gl.uniformMatrix4fv(gl.getUniformLocation(prog, 'V'), false, view.transform.inverse.matrix);
+    gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
+    const pl = gl.getAttribLocation(prog, 'p'), ul = gl.getAttribLocation(prog, 'uv');
+    gl.enableVertexAttribArray(pl); gl.vertexAttribPointer(pl, 3, gl.FLOAT, false, 20, 0);
+    gl.enableVertexAttribArray(ul); gl.vertexAttribPointer(ul, 2, gl.FLOAT, false, 20, 12);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+    gl.disableVertexAttribArray(ul);
+    gl.useProgram(lineProg);
+    gl.uniformMatrix4fv(gl.getUniformLocation(lineProg, 'P'), false, view.projectionMatrix);
+    gl.uniformMatrix4fv(gl.getUniformLocation(lineProg, 'V'), false, view.transform.inverse.matrix);
+    gl.uniform4f(gl.getUniformLocation(lineProg, 'col'), 1, 0.9, 0.2, 1);
+    const lpl = gl.getAttribLocation(lineProg, 'p');
+    for (const r of rays.values()) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, lineBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([...r.o, ...r.end]), gl.DYNAMIC_DRAW);
+      gl.enableVertexAttribArray(lpl); gl.vertexAttribPointer(lpl, 3, gl.FLOAT, false, 0, 0);
+      gl.drawArrays(gl.LINES, 0, 2);
+    }
+  }
+}
+
+function hitFor(ev) {
+  // Use the source pose from the event frame so the hit is exact even if rAF is throttled.
+  let r = null;
+  try { r = rayFor(ev.frame, ev.inputSource); } catch (e) { r = rays.get(ev.inputSource); }
+  return r && r.hit && r.hit !== 'panel' ? r.hit : null;
+}
+
+async function enterXR(mode, opts, label) {
+  if (session) { log('session already active'); return; }
+  if (!navigator.xr) { log('navigator.xr missing'); return; }
+  const init = Object.assign({ optionalFeatures: ['local-floor'] }, opts || {});
+  log('requestSession(' + mode + ', ' + JSON.stringify(init, (k, v) => (v instanceof Element ? idOf(v) : v)) + ') ' + (label || ''));
+  let s;
+  try { s = await navigator.xr.requestSession(mode, init); } catch (e) { log('requestSession FAILED: ' + e.name + ' ' + e.message); return; }
+  session = s; sessionMode = mode; xrVis = s.visibilityState;
+  log('session started; visibilityState=' + s.visibilityState + ' isSystemKeyboardSupported=' + s.isSystemKeyboardSupported +
+    ' domOverlayState=' + (s.domOverlayState ? s.domOverlayState.type : 'none') + ' enabledFeatures=' + JSON.stringify(s.enabledFeatures || null) +
+    ' activeElement=' + idOf(document.activeElement));
+  if (!gl) initGL();
+  await gl.makeXRCompatible();
+  s.updateRenderState({ baseLayer: new XRWebGLLayer(s, gl) });
+  try { refSpace = await s.requestReferenceSpace('local-floor'); refSpaceType = 'local-floor'; PANEL.cy = 1.45; }
+  catch (e) { refSpace = await s.requestReferenceSpace('local'); refSpaceType = 'local'; PANEL.cy = 0; }
+  setPanelGeometry();
+  s.addEventListener('visibilitychange', () => {
+    xrVis = s.visibilityState;
+    log('XR visibilitychange -> ' + s.visibilityState + ' active=' + idOf(document.activeElement));
+    if (s.visibilityState === 'visible-blurred') mark('kbd');
+  });
+  s.addEventListener('selectstart', (ev) => {
+    const b = hitFor(ev);
+    log('XR selectstart (' + ev.inputSource.handedness + ') on ' + (b ? b.key : 'nothing'));
+    if (b && VR_START_ACTIONS[b.key]) VR_START_ACTIONS[b.key]();
+  });
+  s.addEventListener('select', (ev) => {
+    const b = hitFor(ev);
+    log('XR select (' + ev.inputSource.handedness + ') on ' + (b ? b.key : 'nothing'));
+    if (b && VR_ACTIONS[b.key]) VR_ACTIONS[b.key]();
+  });
+  s.addEventListener('selectend', (ev) => log('XR selectend (' + ev.inputSource.handedness + ')'));
+  s.addEventListener('squeeze', (ev) => log('XR squeeze (' + ev.inputSource.handedness + ')'));
+  s.addEventListener('inputsourceschange', (ev) => log('XR inputsourceschange +' + ev.added.length + ' -' + ev.removed.length));
+  s.addEventListener('end', () => {
+    log('XR session END; field.value="' + field.value + '" active=' + idOf(document.activeElement));
+    session = null; sessionMode = ''; xrVis = '-'; hovered = null;
+    document.getElementById('overlay').style.display = 'none';
+    renderState();
+  });
+  s.requestAnimationFrame(onXRFrame);
+  renderState();
+}
+
+document.getElementById('enterVR').addEventListener('click', () => {
+  if (current === 'X') log('re-entering VR for test X with field.value="' + field.value + '"');
+  enterXR('immersive-vr');
+});
+document.getElementById('focusThenVR').addEventListener('click', () => {
+  startStrategy('S1', field);
+  doFocus(field);
+  enterXR('immersive-vr', null, '(after focus)');
+});
+function overlayEnter(mode, key) {
+  startStrategy(key, overlayField);
+  document.getElementById('overlay').style.display = 'block';
+  enterXR(mode, { optionalFeatures: ['local-floor', 'dom-overlay'], domOverlay: { root: document.getElementById('overlay') } }, '(DOM overlay)');
+}
+document.getElementById('enterVRoverlay').addEventListener('click', () => overlayEnter('immersive-vr', 'S2'));
+document.getElementById('enterARoverlay').addEventListener('click', () => overlayEnter('immersive-ar', 'S3'));
+document.getElementById('clearLog').addEventListener('click', () => {
+  lines.length = 0; for (const k in res) delete res[k]; current = null; logEl.textContent = ''; renderResults(); renderState();
+});
+document.getElementById('clearField').addEventListener('click', () => VR_ACTIONS.CLEAR());
+
+(async function boot() {
+  log('page loaded ' + VERSION + ' UA=' + navigator.userAgent);
+  if (navigator.xr) {
+    for (const m of ['immersive-vr', 'immersive-ar']) {
+      try { log('isSessionSupported(' + m + ')=' + await navigator.xr.isSessionSupported(m)); } catch (e) { log('isSessionSupported(' + m + ') threw ' + e); }
+    }
+  } else log('navigator.xr missing');
+  log('navigator.virtualKeyboard=' + (navigator.virtualKeyboard ? 'present' : 'absent'));
+  renderResults();
+  setInterval(renderState, 1000);
+})();
+</script>
+</body>
+</html>
