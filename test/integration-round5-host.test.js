@@ -678,6 +678,33 @@ test('Guest Preview Bookmark uses the account destination only for the active se
   assert.equal(c.primaryView().model.playlist.saved, null);
 });
 
+test('Signed-in Preview Bookmark survives a fresh host, stays private and can be removed', () => {
+  const values = new Map();
+  function open(athleteId) {
+    const { context: c, daily, part } = fixture();
+    c.pickerStorage = () => ({ getItem: key => values.get(key), setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key) });
+    c.auth.athlete = { athleteId };
+    c.probe.selectPlaylist(daily);
+    const button = part('preview-bookmark');
+    assert.equal(button.disabled, false);
+    return { c, daily, toggle: () => button.onSelect(button), saved: () => c.primaryView().model.playlist.saved,
+      bookmarks: () => Array.from(c.libraryView('library').libraryFeeds.bookmarks, p => p.id) };
+  }
+  const first = open('one');
+  assert.equal(first.saved(), false);
+  first.toggle();
+  assert.equal(first.saved(), true);
+  assert.deepEqual(first.bookmarks(), [first.daily.id]);
+  first.c.auth.athlete = { athleteId: 'two' };
+  first.toggle(); // Stale action must not write to either account.
+  assert.equal(open('two').saved(), false);
+  const fresh = open('one');
+  assert.equal(fresh.saved(), true);
+  fresh.toggle();
+  assert.deepEqual(fresh.bookmarks(), []);
+  assert.equal(open('one').saved(), false);
+});
+
 test('Preview host delegates Issue without overlaying legacy account/utility chrome', () => {
   const { context: c, daily, part, calls } = fixture();
   c.auth.athlete = { friends: { handle: 'ActualAthlete#1234' } }; c.probe.selectPlaylist(daily);

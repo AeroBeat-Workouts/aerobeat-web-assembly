@@ -147,6 +147,29 @@ function themeHost(tier, xr = true) {
   return { ...functions, f, storage, switches, context };
 }
 
+test('first menu starts in the eligible saved world without an Aqua switch first', async () => {
+  const begin = hostSource.indexOf('let starting = false;');
+  const end = hostSource.indexOf('showAccountDeletionNotice();', begin);
+  const resolver = hostSource.indexOf('function resolveHomeTheme(');
+  assert.ok(begin >= 0 && end > begin && resolver >= 0);
+  const startup = hostSource.slice(begin, end);
+  const resolveHome = hostSource.slice(resolver, hostSource.indexOf('\n}', resolver) + 2);
+  for (const [tier, saved, first] of [
+    ['paid', 'frutiger-aero', 'frutiger-aero'], ['admin', 'winter-holidays', 'winter-holidays'],
+    ['paid', null, DEFAULT_THEME_ID], ['paid', 'removed', DEFAULT_THEME_ID],
+    ['free', 'frutiger-aero', DEFAULT_THEME_ID], [null, 'frutiger-aero', DEFAULT_THEME_ID]
+  ]) {
+    const h = themeHost(null), auth = { tier: null };
+    if (saved) h.storage.setItem(ATHLETE_THEME_STORAGE_KEY, saved);
+    const authReady = Promise.resolve().then(() => { auth.tier = tier; });
+    Object.assign(h.f, { auth, authReady, resolveTheme, readAthleteThemeId, DEFAULT_THEME_ID, layer: {},
+      createThemeSwitcher: ({ registry }) => ({ show(id = registry.current().id) { h.switches.push(id); } }) });
+    await vm.runInContext(`(async () => { ${resolveHome}\n${startup} })()`, h.context);
+    assert.deepEqual(h.switches, [first], `${tier} / ${saved}`);
+    assert.equal(h.storage.getItem(ATHLETE_THEME_STORAGE_KEY), saved);
+  }
+});
+
 test('actual host includes Aero for every tier and preserves the supplied navigable order', () => {
   for (const tier of [null, 'free', 'paid', 'admin']) {
     const h = themeHost(tier), rows = h.themesView().rows;
