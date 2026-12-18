@@ -4,15 +4,10 @@ import { buildHomeV2Bars, disableTarget } from '@aerobeat/web-ui/menu-kit';
 import * as screens from '@aerobeat/web-ui/screens';
 import { menuSurroundings } from './surroundings-v2.js';
 
-// The game has no playlist editor or recordings service yet. Use the SDK's
-// capability-off states rather than populating either screen with demo data.
+import { createReviewBody } from './create-v2.js';
+
 export function renderDestinationV2(kit, view, actions, route) {
-  if (route === 'create') return publicUtility(kit, view, actions, route, screens.createCreateScreen,
-    () => ({ title: 'Create', subtitle: null, capable: false, enabled: false, query: null,
-      queryControl: { label: 'Search', enabled: false }, typing: false,
-      providerTitle: null, providerId: null, providers: [], resultsTitle: null,
-      resultsMessage: 'Playlist creation is not available yet.', resultsStatus: 'unavailable', results: [],
-      playlist: { id: null, name: null, summary: null, message: null, songs: [], rename: null, save: null } }), () => ({}));
+  if (route === 'create') return utilityScreen(kit, view, actions, route, () => createReviewBody(kit, actions));
   if (route === 'recordings') return publicUtility(kit, view, actions, route, screens.createRecordingsScreen,
     () => ({ capability: 'unavailable', status: 'unavailable', disabled: true, tab: 'library',
       slots: [], selected: null, slotsLabel: null, emptyTitle: 'Recordings',

@@ -14,6 +14,9 @@ import { createKit, bindMenuTheme } from '@aerobeat/web-ui/menu-kit';
 import * as primitives from '@aerobeat/theme-frutiger-aqua/primitives';
 import { renderPreviewV2 as currentPreview } from '../src/integration/preview-v2.js';
 import { previewScreenModel } from '../src/integration/preview-screen-model.js';
+import { previewQueue } from '../src/integration/preview-order.js';
+import { createGlobalScores } from '../src/integration/global-scores.js';
+import { leaderboardBoard } from '../src/integration/leaderboard-run.js';
 import { createHands, HOLD_MS } from '../src/menu/hands.js';
 import { defaultWorkoutModifiers } from '../src/workout-modifiers.js';
 import { captureXrBodyMetrics, isXrBodyMetrics, restoreXrBodyMetrics } from '../src/xr-body-metrics.js';
@@ -157,10 +160,13 @@ function fixture(t, { loading = false, tier = 'admin', guest = false, mode = 'bo
     auth: { athlete: guest ? null : { id: 'returning-athlete', tier, friends: { handle: 'returning_admin#1234' } } },
     pickerStorage: () => storage, readPlaylistThemeToggle, isThemePickerTier, tierLabel: value => value,
     themeCatalog: { themes: [] }, registry: { current: () => ({ id: 'frutiger-aqua' }) }, round5ThemePreviews: {}, imageFor: () => null,
-    previewChoices: () => choices, previewScreenModel, game, BRAND_PROVIDER_LOGO_URL: 'provider.svg',
+    previewChoices: () => choices, videoEnabled: () => false, previewQueue, previewScreenModel, leaderboardBoard, game, BRAND_PROVIDER_LOGO_URL: 'provider.svg',
     getGameSetupSnapshot: () => ({ obstaclesEnabled: true }), say: value => notes.push(value),
     refreshRound5() {}, message: String,
     startRun: (...args) => { starts.push(args); return Promise.resolve(); } });
+  host.publicBoard = createGlobalScores(async () => ({ status: 200, body: { rows: [] } }), host.refreshRound5);
+  const boardsStart = appSource.indexOf('const sessionBoards = new Map()');
+  vm.runInContext(appSource.slice(boardsStart, appSource.indexOf('\nimport ', boardsStart)), host);
   const paidStart = appSource.indexOf('function paidWorkoutAccess()');
   const paidEnd = appSource.indexOf('async function selectMode(', paidStart);
   vm.runInContext(appSource.slice(paidStart, paidEnd), host);
@@ -238,14 +244,20 @@ test('loading suppresses physical click and hold callbacks', t => {
   assert.equal(f.starts.length, 0);
 });
 
-test('unrelated refresh preserves native modal muting when logical disabled is unchanged', t => {
+test('Premium notice leaves free Flow playable across an unrelated refresh', t => {
   const f = fixture(t, { tier: 'free', mode: 'flow' }); const cta = f.find('preview-workout-cta');
+  const notices = [];
+  f.kit.onPremiumNotice = message => notices.push(message);
   f.click(f.find('preview-mode-boxing')); f.frame();
-  assert.ok(f.find('premium-tip'), 'real locked control opened actual pinned-kit modal');
-  assert.equal(cta.disabled, false); assert.equal(f.registration(cta).disabled, true);
+  assert.deepEqual(notices, ['Part of AeroBeat Premium']);
+  assert.equal(f.find('premium-tip'), undefined);
+  assert.equal(f.starts.length, 0);
+  assert.equal(cta.disabled, false); assert.equal(f.registration(cta).disabled, false);
   f.updateView({ progress: { last: { score: 5678 } } });
-  assert.equal(f.registration(cta).disabled, true, 'unchanged logical enabled state cannot unmute modal');
-  f.frame(); f.click(cta); f.enter(); f.frame(HOLD_MS); assert.equal(f.starts.length, 0);
+  assert.equal(f.find('preview-mode-boxing').locked, true);
+  assert.equal(f.registration(cta).disabled, false);
+  f.frame(); f.enter(); f.frame(HOLD_MS); assert.equal(f.starts.length, 0, 'mouse hover alone does not start a workout');
+  f.click(cta); assert.equal(f.starts.length, 1);
 });
 
 test('free baseline Flow reaches the actual host action through ready held input', t => {
