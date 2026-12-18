@@ -313,7 +313,7 @@ test('actual runtime wrist rendering keeps flat and XR cursors in final UI above
   const panel = { layers: [nativeUi.id], meshInstances: [{ drawOrder: 9 }, { drawOrder: 8 }] };
   const layerList = [12, 0, 1, 2, 4, 3].map(id => id === worldLayer.id ? worldLayer : { id }); layerList.push(nativeUi);
   const context = vm.createContext({ pc, marks, renders, selectorsVisible: true, screen: { id: 'home' }, xr: { active: false },
-    app: { scene: { layers: { layerList } } }, worldLayer,
+    app: { scene: { layers: { layerList } } }, worldLayer, beams: [], beamCount: 0,
     hands: { targets: [{ entity: { findComponents: () => [panel] } }] },
     wristLayers: new WeakMap(), device: { clientRect: { height: 1000 } }, DH: 1000, DEG: Math.PI / 180,
     cam: { getWorldTransform: () => new pc.Mat4() }, fwd: new pc.Vec3(),
@@ -360,7 +360,7 @@ test('flat HUD cancels camera translation without moving gameplay or feedback, a
   for (const [x, base] of [[-.25, [2, 3, -20]], [.5, [2, 3, -20]], [0, [2, 3, -20]], [.4, [4, 5, -12]]]) {
     // The final supplied base models a layout/scroll update, not a native pose injection.
     p.base.set(...base);
-    position.x = x; position.y = 1.6 + x / 2; position.z = x / 3; app.emit('postupdate');
+    position.x = x; position.y = 1.6 + x / 2; position.z = x / 3; app.emit('prerender');
     assert.deepEqual([p.base.x, p.base.y, p.base.z], base, 'camera compensation never changes supplied layout');
     assert.deepEqual(p.root.position, { x: base[0] + position.x - eye.x,
       y: base[1] + position.y - eye.y, z: base[2] + position.z - eye.z }, 'rendered root uses exact camera offset');
@@ -368,9 +368,9 @@ test('flat HUD cancels camera translation without moving gameplay or feedback, a
     assert.ok(Math.abs(p.root.position.y - position.y - (base[1] - eye.y)) < 1e-12);
     assert.deepEqual([world.x, world.y, world.z], [0, .89, -14]);
   }
-  const lastRoot = { ...p.root.position }; app.emit('postupdate');
+  const lastRoot = { ...p.root.position }; app.emit('prerender');
   assert.deepEqual(p.root.position, lastRoot, 'repeated frames do not accumulate offsets');
   assert.deepEqual([p.base.x, p.base.y, p.base.z], [4, 5, -12]);
-  off(); assert.equal(app.listenerCount('postupdate'), 0);
-  kit.menu.xr.active = true; lockWebcamHud(kit, [p]); assert.equal(app.listenerCount('postupdate'), 0);
+  off(); assert.equal(app.listenerCount('prerender'), 0);
+  kit.menu.xr.active = true; lockWebcamHud(kit, [p]); assert.equal(app.listenerCount('prerender'), 0);
 });

@@ -552,6 +552,21 @@ test('missing/invalid/expired feedback never invents age or grade; withdrawal hi
   try { f.screen.update({}); assert.equal(f.find('hud-feedback').hidden, true); assert.equal(f.find('hud-feedback').fade, 0); assert.ok(!f.draw().painted.includes('Host word')); } finally { f.cleanup(); }
 });
 
+test('webcam Pause stays at the same screen point after each PlayCanvas layout and camera update', () => {
+  const f = fixture(renderPlayingV2, { canPause: true }, {}, { camera: true });
+  try {
+    const pause = f.find('hud-pause');
+    for (const [x, y] of [[.2, -.1], [-.3, .15]]) {
+      f.position.set(x, y, 0);
+      pause.root.setPosition(pause.base); // menu-kit writes design coordinates on app update
+      for (const { event, fn } of f.listeners) if (event === 'prerender') fn();
+      const [px, py] = pause.root.position;
+      assert.ok(Math.abs(px - x - pause.base.x) < 1e-9 && Math.abs(py - y - pause.base.y) < 1e-9,
+        'Pause must not drift with the webcam camera');
+    }
+  } finally { f.cleanup(); }
+});
+
 test('all left webcam Playing parts retain design bases while intentional world feedback is untouched', () => {
   const f = fixture(renderPlayingV2, { canPause: true }, {}, { camera: true });
   try {
@@ -588,7 +603,7 @@ test('whole webcam Playing refreshes the part set after actual public body repla
       assert.deepEqual([p.base.x, p.base.y, p.base.z], current.get(p), p.name);
       assert.deepEqual(p.root.position, [p.base.x - .4, p.base.y + .3, p.base.z - .2], p.name);
     }
-    assert.equal([...f.listeners].filter(l => l.event === 'postupdate').length, 1, 'one current camera owner');
+    assert.equal([...f.listeners].filter(l => l.event === 'prerender').length, 1, 'one current camera owner');
     f.screen.remove(); assert.equal(f.listeners.size, 0);
   } finally { f.cleanup(); }
 });
