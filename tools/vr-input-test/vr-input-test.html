@@ -467,6 +467,8 @@ document.getElementById('clearLog').addEventListener('click', () => {
 document.getElementById('clearField').addEventListener('click', () => VR_ACTIONS.CLEAR());
 
 (async function boot() {
+  let prev = ''; try { prev = localStorage.getItem('vrInputTestLog') || ''; } catch (e) {}
+  if (prev) { const d = document.createElement('details'); d.innerHTML = '<summary>Previous visit log</summary><pre></pre>'; d.querySelector('pre').textContent = prev; logEl.after(d); }
   log('page loaded ' + VERSION + ' UA=' + navigator.userAgent);
   if (navigator.xr) {
     for (const m of ['immersive-vr', 'immersive-ar']) {
