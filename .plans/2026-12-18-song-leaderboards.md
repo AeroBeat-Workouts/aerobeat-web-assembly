@@ -1,6 +1,6 @@
 # One leaderboard per song — approved build
 
-Dec 18, 2026 · aerobeat-web-assembly-xyquq #1933 · owner session-a6479cff-da53-4f1a-9b6c-ea32ca4227c1 for bb75 · goal cap Maximum safe integer. Derrick approved feia6 at 10:46 AM ET; approval and Create correction recorded verbatim and summarized respectively on xyquq. Build approved by bb75. Next check: verify that both fresh and cached hosted charts retain score metadata through completion and submission. Keep playlist boards accessible. Bases from 467: Game 2609a820, SDK 4a9e8d42, Demo adb14347. Topic review/xyquq-song, Demo review/xyquq-demo. No deployment or independent shared workouts.
+Dec 18, 2026 · aerobeat-web-assembly-xyquq #1933 · owner session-a6479cff-da53-4f1a-9b6c-ea32ca4227c1 for bb75 · goal cap Maximum safe integer. Derrick approved feia6 at 10:46 AM ET; approval and Create correction recorded verbatim and summarized respectively on xyquq. Build approved by bb75. Next check: e5a4 notifies bb75, releases the backend first and confirms health and revision. Then run Guest Search 570 through Results and back to Personal Best on Spark-D. Review the scored flow independently before asking 467 to publish. Keep synthetic score writes on the isolated local service only. Keep playlist boards accessible. Bases from 467: Game 2609a820, SDK 4a9e8d42, Demo adb14347. Topic review/xyquq-song, Demo review/xyquq-demo. No deployment or independent shared workouts.
 
 ## Tasks and acceptance
 
@@ -13,6 +13,12 @@ Dec 18, 2026 · aerobeat-web-assembly-xyquq #1933 · owner session-a6479cff-da53
 7. Close supported work only, sync steward, push and report.
 
 Owner tracker keys: chart-counts, conversion, create, catalog, song-score, song-api, song-desktop, song-phone, song-search, song-latest-ui, song-latest-game. Prior 12 rows preserved. Reference: feia6 design commit 2d296422 and /media/derrick/gambit-sdxc/aerobeat-leaderboard/song-leaderboards/{README,multipliers}.md. Keep verification and release process gates. No client variant generation.
+
+## Dec 18, 3:08 PM ET — resume here
+
+The corrected local comparison covers all three structural states on Game 5bad5295, Demo 99d55229 and SDK 96b7158. Reviewer 0bf0ed30 confirmed the Playlist rings and Search behavior. All 220 position and size values match. Masked pixel differences exceed 5% in every state; this is not pixel parity. See `.ui-fidelity/evidence/xyquq/corrected/README.md` for the differences including the Home highlight on Search entry. Service 7706302d passed 12 focused tests and 23 isolated HTTP checks. No installed score evidence yet.
+
+Pico ran out of memory during preflight after Search and before playback. Leave its browser to 467. The matching Game bundle and runner are staged on Spark-D in `/tmp/aerobeat-xyquq.wiyLf5B0` under bb75’s CPU-only claim ac984e43. After backend health, serialize the server and browser together under `flock /tmp/aerobeat-sparkd-browser.lock`. Serve `song-assembly/dist-integration` at localhost:5173 and run `READ_INSTALLED=1` with `xyquq-score570.mjs` using the shared AeroBeat review Node and Playwright runtime. Check installed Global separately. Keep Create and the scheduled playlist refresh distinct from the song release.
 
 ## Implementation checkpoint
 
