@@ -1,6 +1,6 @@
 # VR entry and playtest findings
 
-In progress. Owner session-c99ab301-b2fd-439d-a9ca-7dc301f546f6. Approved by bb75. Goal cap: Maximum safe integer. Latest base 7751b173, private UI pin 1128c9a1 per 467. Guest local candidate only. No release. Next: check the unmeasured entry and gameplay paths, then exercise on Chip under bb75's serialized browser claim.
+Delivered to Latest. Owner session-c99ab301-b2fd-439d-a9ca-7dc301f546f6. Derrick approved Latest via bb75 at 7:23 AM ET. Integration owner 467 verified Game 25c0a28f with UI 1128c9a1: build and 75 tests passed. The served Guest journey in Quest 2 emulation measured twice, returned automatically each time and played with measured tracking (clock 0.438 → 2.357 s). No physical headset claim. Notified bb75.
 
 ## phcpz — why did the game slow down outside the play area?
 
@@ -16,7 +16,11 @@ Independent reviewer 8692714f-714d-46da-a991-9523e0192d97 (verified running, com
 
 ## gu1uj — prevent a silent wait
 
-#1920: Derrick requires measurement before Home. No Skip. Both automatic entry and top-nav Calibrate must continue automatically after saving. The earlier Skip experiment was removed. Native worker fedb5233-bd44-45f4-b68e-f162f2621e4c and journey worker c64b193b-3183-40a8-8057-b0d3d377e449 were verified running and completed. Parent owns menu and build. Mandatory candidate built and staged on Chip. 289 focused source tests passed, including Home recovery. The broader Next, navigation, calibration facade and continuation suites had the same 91 failing tests out of 354 on the unchanged baseline and candidate (including missing test dependencies and fixtures). Next: run the Guest journey under the shared lock, then inspect and independently review the captures.
+#1920: Derrick requires measurement before Home. No Skip. Both automatic entry and top-nav Calibrate must continue automatically after saving. The earlier Skip experiment was removed. Native worker fedb5233-bd44-45f4-b68e-f162f2621e4c and journey worker c64b193b-3183-40a8-8057-b0d3d377e449 were verified running and completed. Parent owns menu and build. Mandatory candidate built and staged on Chip. 289 focused source tests passed, including Home recovery. The broader Next, navigation, calibration facade and continuation suites had the same 91 failing tests out of 354 on the unchanged baseline and candidate (including missing test dependencies and fixtures). The Guest journey passed on Chip. Its local build reports 1a3d7ecd+ because Vite built before the candidate commit. Both runtime files match cd94d9b1; 25c0a28f only corrected the driver to trigger the aimed control and capture a settled loading panel. UI was 1128c9a1.
+
+Fresh reviewer 5e535f87-68af-45ee-af09-3e12ee5249ae checked all eight PNGs, sampled the 144.48 s WebM, and inspected JSON and driver. No calibration defect found. Neither setup showed Skip. A negative control-name assertion was optional; the visual checks cover both prompts without depending on a particular ID. Measurements advanced 0 → 1 → 2. After deliberate loss of only native geometry at Preview, the saved profile stayed unchanged. Estimated tracking worked and playback advanced 0.769 → 2.775 s without a new pose. This fault was injected locally only. The video is silent; clock values are from the running app.
+
+Separate timing handed to kft3r: 126.2 s from loading capture to playback. The old Latest runtime (7751b173 with the same UI, rebuilt locally) also took 110.4 s without the fix or injection, on the same Guest Daily map 198ba. The served control timed out before navigation, so this comparison is between local builds only. Two observations cannot determine the cause or speed difference.
 
 Observed: “after entering vr the calibration screen did not appear.” Expected: offer setup before Home and from navigation, never block VR playlist startup on a measurement.
 
