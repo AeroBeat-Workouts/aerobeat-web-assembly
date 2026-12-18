@@ -1,5 +1,11 @@
 # Latest shared-screen release candidate
 
+**Dec 18, 11:05 AM ET — raised Option B rejected.** Derrick’s 11:03 AM ET correction supersedes the prior clearance. Align the video’s top edge with both side panels. Place mode, stance and lane signs below the video and above the playfield. Latest still serves `2609a820` / `adb14347` with UI `4a9e8d42`. Do not publish withdrawn `4ee7ac3d`. No Pro attempt used.
+
+**Next:** c19 supplies corrected UI, renderer and gameplay stills. 467 checks both edges, sign and note clearance, then publishes the correction. c99a rebases the compact panel and refreshes captures. Merge width into the corrected renderer, not the old `f40eea65` candidate. Verify served Guest before the single Pro check. Do not run Pro on raised B.
+
+**Queued, not served:** Home `d0cc0f42` + `28d82ab8` passed local Guest with visible 0 of 5. Combined Home, Settings and host checks passed 165/165, plus the focused Home refresh test; full next-song suite timed out. Toast fixture `454d6d91` brought combined Preview to 149/159 with the ten reported baseline hold failures. Bookmark/Share Demo passed. Avatar and Settings share the UI92 handoff. Setup `7cc73d8d` replaces `6244b8ed`. Observe available lifetime metrics only within the authorized My Goal session; no additional workouts.
+
 **Dec 18, 10:47 AM ET — queue intake, not publication.** The width owner verified both geometry matrices and copied both builds to Chip. Wait for reviewed panel captures and width Guest results. Toast `29t5` #424 (Game `6c8fa1af`, Demo `a092dbf6`, UI `0b16aea`) merges cleanly with the panel and Bookmark/Share `fd27` #423 (Game `79296958`, Demo `9371326b`). Check final toast fixture and Demo Guest handoffs before integration. Logo `5vep` #426 `84d564bc` passed provenance against `f64ff8da`; Search `dc445` #1883 passed 252 focused tests. Recheck each against its actual queue head.
 
 **Home `5xrbr`:** After Home reaches Latest and Guest passes, bb75 assigned 467 one signed My Goal check on Pico with a reserved pool test account. Set a goal through the UI, reload, verify persistence and both sign-outs. Report to bb75 and 1916e207. Backend reported at `92d3150b`. Separate from the single Pro 860 run; no other account changes.
