@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**Dec 17, 7:19 PM ET — Fever R3 on both Latest hosts.** Labels `3bf9de2b` / `5ccd7870`, SDK `c8aa5cd9`. Six Guest Home checks passed. Game desktop sampled before Next became interactive; failure screenshot shows the correct panel. Replaced the one-time target lookup with a bounded readiness wait and reran only desktop successfully (`guest467-1797552990966`, `guest467-1797553140957`). ca01 cleared for separate Guest gameplay QA. Hold the next publication until release.
+
+R4 `f1290cc2` / `b7621de4` / `c8d188ba`: merged Game build, SDK validation, 164 Game and two Demo completion tests passed. Next verify full and partial Demo journeys. Global handoff now Game through `36b6188e`, Demo `1c353cef`, SDK `cc14df78` with Guest contrast fix.
+
 **Dec 17, 7:13 PM ET — #420 passed; Fever submitted to Latest.** Game `aad9a7d7`, Demo `5ccd7870`, SDK `e478e8e`: both labels and Guest desktop, phone and stereo emulator passed (6/6). Signed conflict 409 showed only the top notice and preserved draft and tracker. Distinct save and consent returned 200, then Home and both sign-outs. Fresh QA `61f19e7d-d84b-47ee-99bb-e179bec2bb12` verified running, then reviewed 16 screenshots and logs with no change requested (`aerobeat-ceremony/installed-retest`, `aerobeat-467/rc0112/guest467-1797552191423` on gambit-sdxc). No headset or fidelity verdict.
 
 Fever `3bf9de2b` / unchanged Demo / SDK `c8aa5cd9`: 222/222, build and SDK validation passed. Remote heads verified. Next: served labels, six Guest checks and separate Fever QA. Combine R4 with Demo `b7621de4`. After R4 and Global land, 467 owns the single shared Guest 570 Expert Flow check for playback past zero, Personal best refresh and Global read (7:05 PM ET, bb75); repeat only after diagnosis and fix.
