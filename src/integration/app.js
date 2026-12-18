@@ -237,13 +237,6 @@ const build = typeof __AEROBEAT_INTEGRATION_SOURCES__ === "undefined" ? null : _
 /** @type {import("./build-identity.js").BuildIdentity} */
 const settingsIdentity = { product: typeof __AEROBEAT_PACKAGE_VERSION__ === "undefined" ? null : __AEROBEAT_PACKAGE_VERSION__, commit: build?.["@aerobeat/web-assembly"] };
 const covers = new Map();
-function largeMenuArtwork(variants) {
-  state.coverCache?.select(variants);
-  return state.coverCache?.hero(variants);
-}
-function menuArtwork(url, variants) {
-  return state.coverCache ? state.coverCache.small(url, variants) : imageFor(url);
-}
 // Only flat gameplay uses these parts. The game's existing XR B/A pause owner is unchanged.
 const feverEnvelope = createFeverEnvelope();
 const flatUi = { phase: null, run: null, map: null, session: null, view: null, busy: false };
@@ -799,6 +792,13 @@ function legacyPlace(id) {
   // page for an unbound legacy destination, even if the runtime accepts its ID.
   say(`Could not open ${id}: this page is not available.`);
   return false;
+}
+function largeMenuArtwork(variants) {
+  state.coverCache?.select(variants);
+  return state.coverCache?.hero(variants);
+}
+function menuArtwork(url, variants) {
+  return state.coverCache ? state.coverCache.small(url, variants) : imageFor(url);
 }
 function imageFor(url, fallback) {
   if (!url) return null;
