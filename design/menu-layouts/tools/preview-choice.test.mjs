@@ -12,7 +12,7 @@ function setup() {
   const updates = [];
   const context = vm.createContext({
     state, narrowFramedScreens: new Set(), providerLogo: x => x, providerLogosReady: { then() {} },
-    cover: x => x, isPaid: () => true, signedIn: () => true, gameplay: {}, homeV2State: {},
+    cover: x => x, isPaid: () => state.account === 'pro', signedIn: () => state.account !== 'guest', gameplay: {}, homeV2State: {},
     libraryPlaylist: () => playlist, SEARCH_CATALOG: [], searchV2State: { saved: new Set() },
     playlistById: () => playlist, previewImg: x => x, nextPlaylists: [], ISSUE_CATEGORIES: [],
     createPreviewScreen: (_, options) => {
@@ -29,6 +29,26 @@ function setup() {
   open(playlist.id);
   return { state, get actions() { return actions; }, updates, model: () => model, open };
 }
+
+test('Guest Preview supplies a public top ten with shared ranks and keeps Friends gated', () => {
+  const h = setup();
+  assert.equal(h.actions.signIn, undefined);
+  h.state.account = 'guest';
+  h.open('guest-preview');
+  assert.equal(typeof h.actions.signIn, 'function');
+  const { global, friends } = h.model().progress;
+  assert.equal(friends, undefined);
+  assert.equal(global.length, 10);
+  assert.equal(new Set(global.map(row => row[0])).size, 10);
+  assert(global.some((row, i) => i && row[1] === global[i - 1][1]));
+  global.forEach(([handle, points, self, rank], i) => {
+    assert(handle);
+    assert.match(points, /^\d{1,3}(,\d{3})+$/);
+    assert.equal(self, false);
+    assert.equal(rank, global.findIndex(row => row[1] === points) + 1);
+    if (i) assert(Number(points.replaceAll(',', '')) <= Number(global[i - 1][1].replaceAll(',', '')));
+  });
+});
 
 test('playlist and every song explicitly publish unavailable BeatSaver, including stale preferences', () => {
   const h = setup();
