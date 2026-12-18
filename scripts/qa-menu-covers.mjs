@@ -350,8 +350,6 @@ async function journey(context, url, dir, xr, size, fault = false) {
         assert(part?.pngUploaded && !part.direct, `Expected uploaded Daily PNG canvas on ${key}`);
       }
     }
-    await select(page, 'preview-back');
-    await page.waitForFunction(() => window.__integration.round5.route === 'home');
     await select(page, 'v2-nav-library');
     await page.waitForFunction(() => window.__integration.round5.route === 'library');
     // Guest Recent is empty. Daily is the third Library radio and loads /v1/playlists.
@@ -369,6 +367,12 @@ async function journey(context, url, dir, xr, size, fault = false) {
       const body = response.ok() ? await response.json() : null;
       if (screen === 'popular' ? !body?.playlists?.length : body?.state !== 'ready' || !body.workout?.songs?.length) {
         evidence.gaps.push({ screen, status: response.status(), reason: 'No Guest playlist returned' });
+        continue;
+      }
+      if (screen === 'forYou' && ![body.workout, body.workout.songs[0]].some(item => item.cover || item.coverVariants)) {
+        evidence.gaps.push({ screen, status: response.status(), reason: 'Guest workout and opener have no cover fields' });
+        await page.waitForFunction(title => window.__coverQA.current?.parts.some(p => p.name === title), body.workout.title);
+        await page.screenshot({ path: join(dir, 'forYou-placeholder.png') });
         continue;
       }
       await record(screen, start, 'library');
