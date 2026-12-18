@@ -649,12 +649,13 @@ export function activityBody(event) {
     const f = event.finished;
     const start = { kind: "playlist_play", playlist: event.playlist.id };
     if (!f) return start;
-    const ranked = f.partial === false && typeof f.completionId === 'string' && /^[A-Za-z0-9_.:-]{1,128}$/.test(f.completionId) &&
-      f.leaderboard?.songs.reduce((sum, song) => sum + song.points, 0) === f.points;
+    const workout = f.partial === false && typeof f.completionId === 'string' && /^[A-Za-z0-9_.:-]{1,128}$/.test(f.completionId);
+    const ranked = workout && f.leaderboard?.songs.reduce((sum, song) => sum + song.points, 0) === f.points;
     return {
       ...start, completed: true, partial: f.partial, score: { points: f.points },
       ...(f.durationSec !== null ? { durationSec: Math.max(0, Math.round(f.durationSec)) } : {}),
-      ...(ranked ? { completionId: f.completionId, leaderboard: f.leaderboard } : {})
+      ...(workout ? { completionId: f.completionId, context: 'workout' } : {}),
+      ...(ranked ? { leaderboard: f.leaderboard } : {})
     };
   }
   const provider = event.map.provider ?? (event.map.id ? "beatsaver" : "");

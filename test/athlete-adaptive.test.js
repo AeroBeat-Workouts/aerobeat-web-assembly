@@ -171,8 +171,9 @@ test("song_play event: accuracy as a percent, sections 0-1, punches for Boxing o
   const result = /** @type {ReturnType<typeof recordAdaptiveSong>} */ (Object.freeze({ counted: true, reason: "completed", ratingKey: "boxing-vr", songSeconds: 181.4, accuracy: 97.234, avgStars: 4.567, rating: { before: 4.1, after: 4.3, sigmaAfter: 0.4 }, ratingKeyScore: { before: 52, after: 56 }, athleteScore: { before: 52, after: 56, blendedR: 4.3 } }));
   const judgements = [{ eventId: "a", result: "hit" }, { eventId: "b", result: "hit" }, { eventId: "c", result: "miss" }, { eventId: "g", result: "hit" }, { eventId: "k", result: "hit" }, { eventId: "a2", result: "hit", shadow: true }];
   const eventTypes = new Map([["a", "straight_left"], ["b", "hook_right"], ["c", "uppercut_left"], ["g", "guard"], ["k", "knee_left"], ["a2", "straight_left"]]);
-  const boxing = songPlayEvent({ result, sections: [{ stars: 4, notes: 20, s: 0.95123 }], song: "beatsaver:1dcf4", completed: true, mode: "boxing", input: "xr", score: { points: 12345, combo: 40 }, judgements, eventTypes, region: "US" });
+  const boxing = songPlayEvent({ result, sections: [{ stars: 4, notes: 20, s: 0.95123 }], song: "beatsaver:1dcf4", completed: true, mode: "boxing", input: "xr", score: { points: 12345, combo: 40 }, judgements, eventTypes, region: "US", caloriesEstimate: 12.375 });
   assert.ok(boxing);
+  assert.equal(boxing.calories, 12.375);
   assert.equal(boxing.accuracy, 97.2, "accuracy is a percent");
   assert.equal(boxing.score.accuracy, 97.2);
   assert.equal(boxing.sections[0].s, 0.951, "section s stays 0..1");
@@ -181,6 +182,7 @@ test("song_play event: accuracy as a percent, sections 0-1, punches for Boxing o
   assert.equal(boxing.input, "vr"); assert.equal(boxing.mode, "boxing"); assert.equal(boxing.ratingKey, "boxing-vr"); assert.equal(boxing.durationSec, 181);
   const flow = songPlayEvent({ result: { ...result, ratingKey: "flow-webcam" }, sections: [], song: null, completed: false, mode: "flow", input: "camera", score: { points: 1, combo: 1 }, judgements, eventTypes, region: "nope" });
   assert.ok(flow);
+  assert.equal("calories" in flow, false, "Missing hit data is not zero calories");
   assert.equal("punches" in flow, false, "Flow omits punches");
   assert.equal("region" in flow, false, "an invalid region is omitted");
   assert.equal("song" in flow, false);

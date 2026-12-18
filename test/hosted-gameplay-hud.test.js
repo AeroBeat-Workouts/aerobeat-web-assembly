@@ -113,7 +113,7 @@ test("native multiplier uses the production formatter on the unique current scor
     f.partition.combo = combo;
     assert.equal(f.game.getHostedGameplayHudSnapshot().multiplier, null);
   }
-  for (const partitions of [[], [{ ...f.partition, combo: 8, chartId: "other" }],
+  for (const partitions of [[{ ...f.partition, combo: 8, chartId: "other" }],
     [{ ...f.partition, combo: 8 }, { ...f.partition, combo: 2, equipmentConfigIdentity: { value: "ambiguous" } }]]) {
     f.snapshot.scorePartitions = partitions;
     const hud = f.game.getHostedGameplayHudSnapshot();
@@ -133,11 +133,17 @@ for (const xr of [false, true]) test(`hosted ${xr ? "VR" : "2D"} HUD reads actua
   assert.ok(Object.isFrozen(f.game.getHostedGameplayHudSnapshot()));
 });
 
-test("no invented initial score/combo or ambiguous native partition aggregate", () => {
+for (const xr of [false, true]) test(`hosted ${xr ? 'VR' : 'desktop'} starts and restarts at zero before the first judgement`, () => {
+  const f = fixture({ xr });
+  for (const partitions of [[], [f.partition], []]) {
+    f.snapshot.scorePartitions = partitions;
+    const { score, combo, multiplier } = f.game.getHostedGameplayHudSnapshot();
+    assert.deepEqual([score, combo, multiplier], partitions.length ? [456, 7, 'x4'] : [0, 0, 'x1']);
+  }
+});
+
+test("no ambiguous native partition aggregate", () => {
   const f = fixture();
-  f.snapshot.scorePartitions = [];
-  assert.equal(f.game.getHostedGameplayHudSnapshot().score, null);
-  assert.equal(f.game.getHostedGameplayHudSnapshot().combo, null);
   f.snapshot.scorePartitions = [{ ...f.partition, variantId: "previous", chartId: "previous", score: 999 }, f.partition];
   assert.equal(f.game.getHostedGameplayHudSnapshot().score, 456, "not first insertion after a non-live content replacement");
   f.snapshot.scorePartitions.push({ ...f.partition, equipmentConfigIdentity: { value: "other" }, score: 777 });
@@ -263,7 +269,7 @@ test("no HUD/feedback leaks before admission, after stop, or across disconnected
   }
   f.snapshot.session.state = "playing"; f.snapshot.judgements = []; f.snapshot.scorePartitions = []; f.game.sessionGeneration++;
   assert.equal(f.game.getHostedGameplayHudSnapshot().feedback, null, "no retained event after same-package new song/reset");
-  assert.equal(f.game.getHostedGameplayHudSnapshot().score, null);
+  assert.equal(f.game.getHostedGameplayHudSnapshot().score, 0);
 });
 
 for (const xr of [false, true]) test(`existing hosted visibility controls only native HUD in ${xr ? "VR" : "2D"}`, () => {

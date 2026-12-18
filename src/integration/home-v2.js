@@ -1,6 +1,6 @@
 // @ts-check
 // Root owns identity, catalog and navigation. The public screen owns every body pixel.
-import { createHomeScreen } from '@aerobeat/web-ui/screens';
+import { createHomeScreen, createWeeklyGoalScreen } from '@aerobeat/web-ui/screens';
 import { buildHomeV2Bars } from '@aerobeat/web-ui/menu-kit';
 
 /** Shared host chrome only; never a second screen body. */
@@ -16,7 +16,7 @@ export function withPrimaryChrome(kit, initial, actions, selected, createBody) {
     ...(kit.metrics.id === 'mobile' ? {} : { width: 960 }), utilities: [
     { id: 'mode', icon: menu.xr.active ? 'exitvr' : 'fullscreen', onSelect: whileActive(actions.fullscreen) },
     { id: 'calibrate', icon: 'calibrate', tip: 'Calibrate', onSelect: whileActive(actions.calibrate) },
-    { id: 'settings', icon: 'settings', tip: 'Settings', onSelect: whileActive(actions.settings) },
+    { id: 'sound', icon: 'volume', onSelect: whileActive(actions.audio) },
   ], onSelect: whileActive(key => actions[key === 'search' && selected === 'search' ? 'searchRoute' : key]?.()) });
   const removeBars = () => { bars.dispose?.(); for (const p of bars) kit.remove(p); };
   try { body = createBody(); } catch (error) { removed = true; removeBars(); throw error; }
@@ -46,9 +46,8 @@ export function homeScreenModel(view) {
     { id: 'recommended', label: 'Recommended', cards: (view.cards ?? []).map(p => tile(p, Boolean(view.loading))) },
     { id: 'library', label: 'Library', cards: (view.library ?? []).map(p => tile(p, false)) },
   ];
-  // Only the signed-in athlete's current Monday–Sunday history counts. An
-  // incomplete week of observations is not evidence of zero workouts.
-  const progress = view.signedIn === true ? view.progress : null;
+  // Never fall back to the previous athlete's history after sign-out.
+  const progress = view.signedIn === true ? view.progress : view.guestWeek;
   const days = Array.from({ length: 7 }, (_, i) => {
     const day = progress?.days?.[i];
     return typeof day === 'boolean' ? day : null;
@@ -56,7 +55,9 @@ export function homeScreenModel(view) {
   const completedDays = progress?.completedDays ?? (days.includes(null) ? null : days.filter(Boolean).length);
   return { rows, initialPlaylistId: view.daily?.id ?? rows.flatMap(r => r.cards)[0]?.id ?? null,
     progress: { goalDays: progress?.goalDays ?? null, completedDays, level: progress?.level ?? null,
-      points: progress?.points ?? null, days },
+      points: progress?.points ?? null, days,
+      lifetimeWorkoutMinutes: progress?.lifetimeWorkoutMinutes ?? null,
+      lifetimeEstimatedCalories: progress?.lifetimeEstimatedCalories ?? null },
     feed: { status: view.loading ? 'loading' : view.error ? 'error' : rows.some(r => r.cards.length) ? 'ready' : 'empty', detail: view.error || '' },
     friends: view.signedIn === false
       ? { status: 'empty', title: 'Find your workout crew', detail: 'Sign in to see friends.', items: [] }
@@ -64,6 +65,19 @@ export function homeScreenModel(view) {
         ? { status: 'ready', title: 'Your workout crew', detail: 'View friends', items: [] }
         : { status: 'unavailable', title: '', detail: '', items: [] },
     activity: { status: 'unavailable', title: '', detail: '', items: [] } };
+}
+
+export function renderWeeklyGoal(kit, initial, actions) {
+  const model = view => {
+    const progress = view.signedIn ? view.progress : view.guestWeek;
+    return { selectedDays: progress?.goalDays ?? 3, completedDays: progress?.completedDays ?? null,
+      disabled: Boolean(view.savingGoal), saveDisabled: false, saveLabel: null, showBack: false, backDisabled: false };
+  };
+  return withPrimaryChrome(kit, initial, actions, initial.goalEntry ?? 'home', () => {
+    const body = createWeeklyGoalScreen({ kit }, { model: model(initial), actions: { chooseDays: actions.chooseDays } });
+    return { get parts() { return body.parts; }, reveal: options => body.reveal(options), remove: () => body.remove(),
+      update: view => body.update(model(view)) };
+  });
 }
 
 export function renderHomeV2(kit, initial, actions) {
@@ -76,7 +90,7 @@ export function renderHomeV2(kit, initial, actions) {
         if (playlist) actions.selectPlaylist?.(playlist, part, input);
       },
       openFriends: (part, input) => actions.friends?.(undefined, part, input),
-      openProgress: actions.account,
+      openProgress: actions.goal,
       ...actions.homeActions,
     } });
     return { get parts() { return body.parts; }, reveal: options => body.reveal(options), remove: () => { removed = true; body.remove(); },

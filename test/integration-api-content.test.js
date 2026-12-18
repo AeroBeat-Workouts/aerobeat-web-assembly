@@ -769,7 +769,7 @@ test('warm replay intercepts only one matching playlist start and complete finis
 test('activity bodies retain completed/partial score identity; guests send nothing and signed-in failures are ignored', async () => {
   const playlist = toMenuPlaylist(daily);
   assert.deepEqual(activityBody({ kind: 'playlist_play', playlist }), { kind: 'playlist_play', playlist: daily.id });
-  assert.deepEqual(activityBody({ kind: 'playlist_play', playlist, finished: { partial: false, points: 48200, durationSec: 1201.4 } }), { kind: 'playlist_play', playlist: daily.id, completed: true, partial: false, score: { points: 48200 }, durationSec: 1201 });
+  assert.deepEqual(activityBody({ kind: 'playlist_play', playlist, finished: { partial: false, completionId: 'run-42', points: 48200, durationSec: 1201.4 } }), { kind: 'playlist_play', playlist: daily.id, completed: true, partial: false, context: 'workout', completionId: 'run-42', score: { points: 48200 }, durationSec: 1201 });
   assert.equal(activityBody({ kind: 'playlist_play', playlist, finished: { partial: true, points: 9, durationSec: null } }).partial, true);
   assert.deepEqual(activityBody({ kind: 'song_play', playlist, map: playlist.maps[3], end: 'completed', score: 4200, maxCombo: 31, durationSec: 270.6, xr: true }), { kind: 'song_play', song: 'beatsaver:fb', playlist: daily.id, completed: true, input: 'vr', durationSec: 271, score: { points: 4200, combo: 31 } });
   const guest = fakeFetch({}); recordActivity(createApiClient({ fetch: guest.impl }), { kind: 'playlist_play', playlist }); assert.equal(guest.calls.length, 0);
@@ -794,9 +794,10 @@ test('playlistFinished posts leaderboard only on complete signed-in activity', a
   await api.playlistFinished(playlist, finish);
   await api.playlistFinished(playlist, { ...finish, points: 36 });
   await api.playlistFinished(playlist, { ...finish, completionId: undefined });
-  const ranked = { ...base, partial: false, leaderboard, completionId };
+  const workout = { ...base, partial: false, context: 'workout', completionId };
+  const ranked = { ...workout, leaderboard };
   assert.deepEqual(transport.calls.map(call => call.body), [ranked, { ...base, partial: true }, ranked,
-    { ...base, partial: false, score: { points: 36 } }, { ...base, partial: false }]);
+    { ...workout, score: { points: 36 } }, { ...base, partial: false }]);
 });
 
 test('premium archive sorts newest first; private For You is not requested for guests; errors stay empty', async () => {

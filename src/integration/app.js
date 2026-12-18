@@ -26,7 +26,7 @@ import newYears from "@aerobeat/theme-new-years";
 import { createMenu, createThemeRegistry, createThemeSwitcher } from "../menu/index.js";
 import { bindNativeWebcamWrists } from "../menu/native-webcam.js";
 import { createCameraMenuControls, CAMERA_MENU_CONTROLS_SETTING } from "./camera-menu-controls.js";
-import { createApiContent, fetchPremiumPlaylists, priorDailies, toMenuPlaylist } from "./api-content.js";
+import { createApiContent, fetchPremiumPlaylists, isApiPlaylist, priorDailies, toMenuPlaylist } from "./api-content.js";
 import { createNextSongPreparation } from "./next-song.js";
 import { createSongPreparation, preparationFailureDetails } from "./song-preparation.js";
 import { createRunRecipe, selectedApiRecipe, applyRunAuthoredSelection } from "./run-recipe.js";
@@ -52,20 +52,21 @@ import { ownBirthday, birthdayDateError, birthdayPayload, stepBirthdayDay, isLoc
 import { createKitHost } from "./kit/adapter.js";
 import { createRound5Host } from "./round5-host.js";
 import { createMenuKit, attachSharedMenuFraming } from "./home-kit.js";
-import { renderHomeV2 } from "./home-v2.js";
 import { menuCovers } from './menu-covers.js';
+import { renderHomeV2, renderWeeklyGoal } from "./home-v2.js";
+import { guestWeek } from "./guest-week.js";
 import { renderPreviewV2 } from "./preview-v2.js";
 import { renderSearchV2 } from "./search-v2.js";
 import { playlistSearchResults } from "./search-playlists.js";
 import { videoPreference } from "./video-preference.js";
 import { renderLibraryV2 } from "./library-v2.js";
 import { chartReadiness, createSearchController } from "./search-controller.js";
-import { createTextEntry, setTheme, themeWorlds } from "@aerobeat/web-ui/menu-kit";
-import { MOUSE_WORKOUT_NOTICE } from "@aerobeat/web-ui/screens";
+import { createTextEntry, setTheme, themeWorlds, MOUSE_WORKOUT_TOAST } from "@aerobeat/web-ui/menu-kit";
 import { renderOnboardingV2, ONBOARDING_V2_ROUTES } from "./onboarding-v2.js";
 import { accountSummarySpec } from "./round5-primary.js";
 import { ISSUE_CHOICES, playlistIssueContext, issueFormUrl } from "./round5-issue.js";
-import { renderDestinationV2, renderSettingsV2, renderFriendsV2, renderAccountV2, renderOptionsV2, renderCameraMenuControlsV2, renderMoreV2, renderInfoAboutV2 } from "./settings-v2.js";
+import { createActorPreview } from "@aerobeat/web-renderer/avatar-preview";
+import { renderDestinationV2, renderAudioV2, renderAvatarV2, renderIconV2, renderSettingsV2, renderFriendsV2, renderAccountV2, renderOptionsV2, renderCameraMenuControlsV2, renderMoreV2, renderInfoAboutV2 } from "./settings-v2.js";
 import thirdPartyLicensesUrl from "../../THIRD_PARTY_LICENSES.txt?url";
 import thirdPartyLicensesText from "../../THIRD_PARTY_LICENSES.txt?raw";
 import { renderPrivacyV2, renderThemesV2 } from "./utilities-v2.js";
@@ -88,7 +89,7 @@ import { createSongAudioPreview, songAudioPreviewAvailable } from "./song-audio-
 import { isBodyMetricsProfile } from "@aerobeat/web-input";
 import { isXrBodyMetrics } from "../xr-body-metrics.js";
 import { createCalibrationProfile, DEVICE_INPUT_KEY } from "./calibration-profile.js";
-import { modalPopup } from "@aerobeat/web-ui/menu-kit";
+import { modalPopup, showMenuToast } from "@aerobeat/web-ui/menu-kit";
 import { createFriendsOverlays, smsScreen, canStartSms } from "./friends-screens.js";
 
 /** The themes this build offers (`aerobeat/theme_catalog` v1). @type {import("./theme-picker.js").ThemeCatalog} */
@@ -343,13 +344,13 @@ function bindRound5(m) {
     } catch { /* Storage unavailable: keep the selector. */ }
   }
   round5Host = createRound5Host({ menu: m, pc, makeSharedKit: createMenuKit,
-    sharedRoutes: ["home", "preview", "search", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "settings-more", "info", "playing", "paused", "between", "results", "library", "archive", "for-you", ...ONBOARDING_V2_ROUTES] });
+    sharedRoutes: ["home", "weekly-goal", "preview", "search", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "settings-more", "privacy-policy", "info", "playing", "paused", "between", "results", "library", "archive", "for-you", ...ONBOARDING_V2_ROUTES] });
   const host = round5Host;
   const offHomeFraming = attachSharedMenuFraming(m, host,
     () => state.mode === "menu" && !m.hidden,
     () => {
       if (state.mode !== "menu") return;
-      if (["home", "preview", "search", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "settings-more", "info", "results", "library", "archive", "for-you"].includes(host.route)) showRound5(host.route);
+      if (["home", "weekly-goal", "preview", "search", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "settings-more", "privacy-policy", "info", "results", "library", "archive", "for-you"].includes(host.route)) showRound5(host.route);
       else if (ONBOARDING_V2_ROUTES.includes(host.route)) host.screen?.update();
     });
   let nativeScreen = m.screen?.id, cameraFrameAt = 0, gameplayService = null, offGameplay = null, tornDown = false;
@@ -408,9 +409,17 @@ function bindRound5(m) {
     }
   };
   m.app.on("update", tick);
+  let presenting = m.xr.active;
   const offXr = m.xr.onChange(() => {
     if (tornDown || menu !== m || round5Host !== host || m.destroyed) return;
+    const entering = !presenting && m.xr.active;
+    presenting = m.xr.active;
     if (state.mode === "game") { tick(); return; }
+    // Re-entry can start from an existing menu, not just the input picker.
+    if (entering && !starting && vertical.route !== "setup-vr" && vertical.input === "vr") {
+      chooseCalibrationInput("vr");
+      return;
+    }
     if (host.active) {
       if (["setup-webcam", "setup-vr"].includes(vertical.route)) refreshRound5();
       else if (ONBOARDING_V2_ROUTES.includes(vertical.route)) host.screen?.update();
@@ -736,7 +745,7 @@ function syncBetween(gameplay) {
   const counting = session?.state === "countdown";
   if (!counting && !["calibrating", "paused_tracking"].includes(session?.state)) return false;
   const value = counting && typeof countdown?.value === "number" && Number.isFinite(countdown.value) && countdown.value >= 0 ? countdown.value : undefined;
-  if (countdown?.reason === "manual_resume" && [3, 2, 1].includes(value)) {
+  if (["initial_start", "manual_resume"].includes(countdown?.reason) && [3, 2, 1].includes(value)) {
     // The coordinator publishes a timestamp each frame and advances one second per digit.
     // Interpolate only within that digit; a stalled native clock freezes the fill too.
     const label = String(value), prior = flatUi.view?.resumeCountdown;
@@ -1042,7 +1051,7 @@ function chooseCalibrationInput(input) {
   void game.cancelBodyTracking().catch(() => {});
   if (input === "vr") void game.cancelBodyCalibration().catch(() => {});
   calibrationProfile.setInputMode(input);
-  calibrationUi.autoReturn = vertical.route === "setup";
+  calibrationUi.autoReturn = input === "vr" || vertical.route === "setup";
   vertical.input = input;
   calibrationUi.complete = false; calibrationUi.savedCommit = null; calibrationUi.returning = false;
   calibrationUi.error = ""; calibrationUi.native = null; calibrationUi.requestKey = null;
@@ -1153,8 +1162,7 @@ function openDemoMenu(event, label, href) {
 }
 
 function showMouseNotice() {
-  modalPopup({ kit: round5Host.kit, menu }, { name: "mouse-notice", w: 1180, labelSize: 23,
-    rows: [{ key: "message", label: MOUSE_WORKOUT_NOTICE }, { key: "ok", label: "OK" }] });
+  showMenuToast(round5Host.kit, MOUSE_WORKOUT_TOAST);
 }
 
 function requestRecalibration() {
@@ -1164,7 +1172,7 @@ function requestRecalibration() {
   if (!input) { showRound5("setup"); return; }
   try { calibrationProfile.clearMode(input === "vr" ? "xr" : "webcam"); }
   catch (error) { say(message(error)); return; }
-  calibrationUi.autoReturn = vertical.route === "home";
+  calibrationUi.autoReturn = input === "vr" || vertical.route === "home";
   calibrationUi.recalibrating = true; calibrationUi.returning = false; calibrationUi.savedCommit = null;
   calibrationUi.complete = false; calibrationUi.native = null; calibrationUi.error = "";
   if (input) { vertical.input = input; showRound5(input === "vr" ? "setup-vr" : "setup-webcam"); void beginCalibrationSetup(); }
@@ -1183,9 +1191,55 @@ async function cancelCalibrationSetup() {
   calibrationUi.autoReturn = false; calibrationUi.recalibrating = false; calibrationUi.complete = false; calibrationUi.requestKey = null;
   showRound5("setup"); // Back leaves measurement; a cleared mode is never silently restored.
 }
+// Read only the current week. A full auth refresh would also restart account setup.
+async function refreshHomeWeek() {
+  const athlete = auth.athlete;
+  if (!athlete || athlete.ageRequired) return;
+  const request = vertical.weekRequest = {};
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (!tz) return;
+    const { body } = await auth.api.request(`/v1/me?tz=${encodeURIComponent(tz)}`);
+    if (request !== vertical.weekRequest || auth.athlete !== athlete || body?.athleteId !== athlete.athleteId || !body.progress) return;
+    vertical.homeWeek = { athlete, progress: body.progress };
+    if (["home", "weekly-goal"].includes(vertical.route)) refreshRound5();
+  } catch { /* Keep the last known week if offline. */ }
+}
+
+function weekView() {
+  const athlete = auth.athlete;
+  if (!athlete) return { guestWeek: guestWeek(pickerStorage()) };
+  const week = vertical.homeWeek?.athlete === athlete ? vertical.homeWeek.progress : athlete.progress;
+  const saving = vertical.goalSave?.athlete === athlete;
+  return { savingGoal: saving, progress: { ...week, goalDays: saving ? vertical.goalSave.goalDays : week?.goalDays ?? athlete.prefs?.goalDays ?? 3 } };
+}
+
+async function chooseGoal(goalDays) {
+  const athlete = auth.athlete;
+  if (!Number.isInteger(goalDays) || goalDays < 1 || goalDays > 7 || (athlete && vertical.goalSave?.athlete === athlete)) return;
+  try {
+    if (!athlete) guestWeek(pickerStorage(), { goalDays });
+    else {
+      vertical.goalSave = { athlete, goalDays };
+      refreshRound5();
+      const { status, body } = await auth.api.request("/v1/me/prefs", { method: "PUT", body: { goalDays } });
+      if (auth.athlete !== athlete) return;
+      if (status !== 200 || body?.prefs?.goalDays !== goalDays) throw new Error("Goal not saved");
+      vertical.weekRequest = null;
+      vertical.homeWeek = { athlete, progress: weekView().progress };
+      void refreshHomeWeek();
+    }
+  } catch {
+    if (auth.athlete === athlete) say("Couldn't save your weekly goal. Please try again.");
+  } finally {
+    if (vertical.goalSave?.athlete === athlete) vertical.goalSave = null;
+    if (auth.athlete === athlete && ["home", "weekly-goal"].includes(vertical.route)) refreshRound5();
+  }
+}
+
 function primaryView() {
   const shared = { paid: paidWorkoutAccess(), signedIn: Boolean(auth.athlete), loading: vertical.busy, error: vertical.error };
-  if (vertical.route === "home") return { ...shared, progress: auth.athlete?.progress ?? null, handle: auth.athlete?.friends?.handle, tierLabel: tierLabel(state.athleteTier),
+  if (["home", "weekly-goal"].includes(vertical.route)) return { ...shared, ...weekView(), handle: auth.athlete?.friends?.handle, tierLabel: tierLabel(state.athleteTier),
     loading: content.playlistOfTheDay.source === "loading" && !contentError, error: vertical.error || contentError,
     daily: ["loading", "empty"].includes(content.playlistOfTheDay.source) ? null : playlistView(content.playlistOfTheDay),
     cards: priorDailies(content).map(playlistView),
@@ -1464,7 +1518,7 @@ function refreshRound5() {
   preparePreviewSong();
   if (vertical.route === "search" && vertical.searchXr !== Boolean(menu.xr.active)) { showRound5("search"); return; }
   if (vertical.route === "results") round5Host.update(resultsView());
-  else if (["home", "preview", "search", "options"].includes(vertical.route)) round5Host.update(primaryView());
+  else if (["home", "weekly-goal", "preview", "search", "options"].includes(vertical.route)) round5Host.update(primaryView());
   else if (vertical.route === "setup-webcam") round5Host.update(onboardingView("setup-webcam", webcamView()));
   else if (vertical.route === "setup-vr") round5Host.update(vrSetupView());
   else if (vertical.route === "friends") round5Host.update(friendsMenuView());
@@ -1541,9 +1595,10 @@ function showRound5(route, supplied = null, actions = null) {
   if (!round5Host || state.mode !== "menu") return;
   if (route === "home" && !calibrationUi.complete && vertical.input !== "mouse") {
     const input = calibrationUi.enteredInput ?? vertical.input;
+    if (input === "vr") calibrationUi.autoReturn = true;
     route = input === "vr" ? "setup-vr" : input === "webcam" ? "setup-webcam" : "setup";
   }
-  if (!["home", "preview", "search", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "settings-more", "info", "results", "library", "archive", "for-you", "sign-in", ...ONBOARDING_V2_ROUTES].includes(route)) {
+  if (!["home", "weekly-goal", "preview", "search", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "settings-more", "privacy-policy", "info", "results", "library", "archive", "for-you", "sign-in", ...ONBOARDING_V2_ROUTES].includes(route)) {
     say(`Could not open ${route}: this page is not available.`);
     return false;
   }
@@ -1571,13 +1626,16 @@ function showRound5(route, supplied = null, actions = null) {
   overlays?.reset();
   if (kitHost?.open) kitHost.close();
   if (menu.hidden) menu.setHidden(false);
+  if (route === "weekly-goal" && previousRoute !== route) vertical.goalEntry = previousRoute === "settings" ? "settings" : "home";
   vertical.route = route;
   const commitCovers = state.coverCache?.beginRoute();
   const view = route === "results" ? supplied ?? resultsView() : primaryView();
+  if (route === "weekly-goal") view.goalEntry = vertical.goalEntry;
   if (route === "preview" && supplied?.initialSongId) view.model.initialSongId = supplied.initialSongId;
   round5Host.show(route, (kit) => {
-    kit.onUpgrade = () => say("This choice is part of AeroBeat Premium.");
+    kit.onPremiumNotice = message => showMenuToast(kit, message);
     const destinations = {
+      audio: () => showRound5("audio"),
       lobby: () => showRound5("lobby"), create: () => showRound5("create"), recordings: () => showRound5("recordings"),
     };
     let screen;
@@ -1589,8 +1647,11 @@ function showRound5(route, supplied = null, actions = null) {
         test: () => { if (current()) onItem({ screen: "results", data: { action: "test" }, xr: Boolean(menu.xr.active) }); },
         home: () => { if (current()) showRound5("home"); },
       });
-    } else if (route === "home") {
-      screen = renderHomeV2(kit, view, {
+    } else if (route === "home" || route === "weekly-goal") {
+      void refreshHomeWeek();
+      const render = route === "home" ? renderHomeV2 : renderWeeklyGoal;
+      screen = render(kit, view, {
+        goal: () => showRound5("weekly-goal"), chooseDays: chooseGoal,
         homeActions: { heroChanged(id) {
           const p = [content.playlistOfTheDay, ...priorDailies(content)].find(item => item?.id === id);
           state.coverCache?.select(p?.coverVariants ?? p?.maps[0]?.coverVariants);
@@ -1686,9 +1747,10 @@ function showRound5(route, supplied = null, actions = null) {
         setLane: selectPreviewLane, setKnees: selectPreviewKnees, setModifier: selectPreviewModifier,
         setDifficulty: (value) => { vertical.difficulty = value; refreshRound5(); },
         previewActions: {
-          ...previewShareActions({ playlist: vertical.playlist, menu,
-            current: () => round5Host?.active && vertical.route === "preview" && !vertical.busy &&
-              vertical.playlist?.id === view.model.playlist.id,
+          setSaved: view.signedIn ? undefined : id => {
+            if (current() && id === playlist.id && !auth.athlete) void showAccountPlace();
+          },
+          ...previewShareActions({ playlist, menu, current,
             copied: () => say("Link copied", 1600) }),
           signIn: view.signedIn ? undefined : signIn,
           shuffle: playlist.maps.length > 1 ? id => {
@@ -1729,13 +1791,49 @@ function showRound5(route, supplied = null, actions = null) {
       });
       return screen;
     }
-    else if (["settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "settings-more", "info"].includes(route)) {
+    else if (["settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "settings-more", "privacy-policy", "info"].includes(route)) {
       const navigation = {
         home: () => showRound5("home"), search: () => showRound5("search"), library: () => legacyPlace("library"),
         ...destinations, friends: () => showRound5("friends"), account: () => { void showAccountPlace(); }, settings: () => showRound5("settings"), calibrate: requestRecalibration,
         fullscreen: () => { void (menu.xr.active ? menu.xr.exit() : document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch((e) => say(message(e))); },
       };
-      if (Object.hasOwn(destinations, route)) screen = renderDestinationV2(kit, menuIdentityView({}), { ...navigation, back: () => showRound5("home") }, route);
+      if (route === "icon") {
+        const owner = auth.athlete?.athleteId ?? null;
+        const premium = () => Boolean(auth.athlete) && paidWorkoutAccess();
+        const iconView = () => menuIdentityView({ premium: premium(),
+          selected: vertical.icon?.owner === owner && (!vertical.icon.paid || premium()) ? vertical.icon.id : null,
+          sessions: auth.athlete?.progress?.sessions, streak: auth.athlete?.progress?.dayStreak });
+        screen = renderIconV2(kit, iconView(), { ...navigation, avatar: () => showRound5("avatar"),
+          chooseIcon(id, paid) {
+            if ((auth.athlete?.athleteId ?? null) !== owner || (paid && !premium())) return;
+            vertical.icon = { owner, id, paid };
+            round5Host.update(iconView());
+          },
+        });
+      }
+      else if (route === "avatar") {
+        const owner = auth.athlete?.athleteId ?? null;
+        if (vertical.avatar?.owner !== owner) vertical.avatar = { owner, mode: "flow",
+          value: { style: "A", helmet: true, shoes: true, pads: true, color: "#ffffff", effect: "none" } };
+        screen = renderAvatarV2(kit, menuIdentityView({ avatar: vertical.avatar }), {
+          ...navigation, createPreview: createActorPreview,
+          change(value, mode) { vertical.avatar = { owner, value, mode }; },
+        });
+      }
+      else if (route === "audio") screen = renderAudioV2(kit, menuIdentityView(getAudioMixSnapshot()), {
+        ...navigation, adjustVolume(key, delta) {
+          const mix = getAudioMixSnapshot(), channel = key === "music" ? "musicVolume" : "sfxVolume";
+          const value = Math.max(0, Math.min(10, Math.round(mix[channel] * 10) + delta));
+          setAudioMixSnapshot({ ...mix, [channel]: value / 10 });
+          round5Host.update(getAudioMixSnapshot());
+        },
+      });
+      else if (Object.hasOwn(destinations, route)) {
+        let entry;
+        screen = renderDestinationV2(kit, menuIdentityView({}), { ...navigation, back: () => showRound5("home"),
+          requestQuery: options => (entry ??= createTextEntry(kit, menu)).requestQuery(options),
+        }, route);
+      }
       else if (route === "friends") screen = renderFriendsV2(kit, friendsMenuView(), { ...navigation, back: () => showRound5("home") });
       else if (route === "camera-menu-controls") screen = renderCameraMenuControlsV2(kit, menuIdentityView(cameraMenuControls.model()), {
         ...navigation, back: () => showRound5("settings"), setCameraControls,
@@ -1768,11 +1866,28 @@ function showRound5(route, supplied = null, actions = null) {
         ...navigation, back: () => showRound5("settings-more"),
         openSource: (_noticeId, sourceUrl) => window.open(sourceUrl, "_blank", "noopener,noreferrer"),
       });
-      else if (route === "settings-more") screen = renderMoreV2(kit, menuIdentityView({}), {
-        ...navigation, back: () => showRound5("settings"), info: () => showRound5("info"),
+      else if (route === "settings-more" || route === "privacy-policy") screen = renderMoreV2(kit, menuIdentityView({ policy: route === "privacy-policy", dataEligible: Boolean(dataAccountId()) }), {
+        reviewDeletion: () => {
+          if (!dataAccountId() || vertical.accountBusy) return;
+          showRound5("account", { signedIn: true });
+          confirmAccountDeletion();
+        },
+        download: () => {
+          if (!dataAccountId() || vertical.accountBusy) return;
+          showRound5("account", { signedIn: true });
+          void downloadAccountData();
+        },
+        sharing: () => { if (auth.athlete) void menu.setPlace("privacy", privacyPlace()).then(() => showRound5("privacy")); },
+        ...navigation, info: () => showRound5("info"), policy: () => showRound5("privacy-policy"), done: () => showRound5("settings-more"),
+        copyright: () => window.open(SITE + HELP_COPYRIGHT_PATH, "_blank", "noopener,noreferrer"),
+        terms: () => window.open(SITE + "/legal/terms/", "_blank", "noopener,noreferrer"),
+        fullPolicy: () => window.open(SITE + "/legal/privacy/", "_blank", "noopener,noreferrer"),
       });
       else if (route === "settings") screen = renderSettingsV2(kit, menuIdentityView({}), {
         ...navigation,
+        avatar: () => showRound5("avatar"),
+        icon: () => showRound5("icon"),
+        weekly: () => showRound5("weekly-goal"),
         theme: () => showRound5("themes"),
         data: () => showRound5("settings-more"),
         [CAMERA_MENU_CONTROLS_SETTING.id]: () => showRound5("camera-menu-controls"),
@@ -1956,15 +2071,14 @@ function previewPlaylist() {
 }
 
 async function closeCalibrationForPlay(xr) {
+  // VR setup releases its own tracker after measurement. Never reopen it from Play.
+  if (xr) return true;
   if (calibrationUi.busy) return false;
   game.setWebcamCalibrationCaptureEnabled(false);
-  const input = xr ? "vr" : "webcam";
-  if (calibrationProfile.inputMode() !== input) { chooseCalibrationInput(input); return false; }
-  // This is a first-setup/configuration gate, NOT per-playlist recalibration.
-  // Native Play retains the committed body and owns all live safety checks.
+  if (calibrationProfile.inputMode() !== "webcam") { chooseCalibrationInput("webcam"); return false; }
   if (!calibrationUi.complete) {
     calibrationUi.requestKey = null;
-    showRound5(xr ? "setup-vr" : "setup-webcam");
+    showRound5("setup-webcam");
     return false;
   }
   // Native retains committed geometry, releases pre-song media ownership and
@@ -2011,7 +2125,7 @@ async function startRun(purpose, playlist, map, xr, queue = [map]) {
     vertical.previewPreparation = null;
     state.run = Object.assign(reusable ? preview : {}, { purpose, video: videoEnabled(), calorieOwner: dataAccountId(), map, playlist, xr,
       recipe: reusable && JSON.stringify(preview.recipe) === JSON.stringify(recipe) ? preview.recipe : recipe, settings: reusable ? preview.settings : settings,
-      guest: !auth.athlete, completionId: auth.athlete && purpose === 'play' ? crypto.randomUUID?.() : undefined,
+      guest: !auth.athlete, workoutOwner: auth.athlete?.athleteId, completionId: auth.athlete && purpose === 'play' ? crypto.randomUUID?.() : undefined,
       boardOwner: boardKey(playlist), queue: songs, position: Math.max(0, songs.indexOf(map)), songs: [] });
     if (purpose === "play" && songs.length === playlist.maps.length) apiContent.playlistStarted(playlist);
     await playSong(state.run);
@@ -2248,9 +2362,18 @@ function backToMenu() {
     const durationSec = run.songs.length && run.songs.every(song => Number.isFinite(song.timelinePositionMs) && song.timelinePositionMs >= 0)
       ? run.songs.reduce((ms, song) => ms + song.timelinePositionMs, 0) / 1000 : null;
     const points = run.songs.reduce((t, song) => t + (song.score ?? 0), 0);
-    const leaderboard = !partial && auth.athlete && !run.guest && run.calorieOwner === dataAccountId() ? leaderboardRun(run) : undefined;
-    const pending = apiContent.playlistFinished(run.playlist, { partial, points, durationSec,
-      ...(leaderboard && { leaderboard, completionId: run.completionId }) });
+    const sameOwner = run.guest ? !auth.athlete : auth.athlete && run.workoutOwner === auth.athlete?.athleteId;
+    const workout = !partial && sameOwner && !run.guest && run.completionId;
+    const pending = sameOwner ? apiContent.playlistFinished(run.playlist, { partial, points, durationSec,
+      ...(workout && { leaderboard: leaderboardRun(run), completionId: run.completionId }) }) : undefined;
+    if (workout) {
+      void pending?.then(status => {
+        if (status === 201 && run.workoutOwner === auth.athlete?.athleteId) void refreshHomeWeek();
+      });
+    } else if (run.guest && sameOwner && !partial && isApiPlaylist(run.playlist)) {
+      try { guestWeek(pickerStorage(), { completed: true }); }
+      catch { say("Couldn't save this workout on this device."); }
+    }
     publicBoard.reset();
     const { id, source, generated } = run.playlist;
     if (!partial && id && !generated && source !== 'library' && source !== 'my-music') {
@@ -2443,7 +2566,7 @@ async function applyAthlete() {
   vertical.progress = undefined; vertical.progressMine = null;
   syncDifficulty();
   syncKitTheme();
-  if (round5Host?.active && ["home", "preview", "options", "settings", "account", "themes"].includes(vertical.route)) {
+  if (round5Host?.active && ["home", "weekly-goal", "preview", "options", "settings", "account", "themes"].includes(vertical.route)) {
     if (vertical.route === "account") void showAccountPlace();
     else showRound5(vertical.route);
   }
