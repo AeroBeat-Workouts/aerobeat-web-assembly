@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**Dec 17, 9:23 PM ET — 0ruxr / sz2x0 / 55fdl.** c99 reported installed Guest flat 180/180 through Back (`7d94c03f`, run `flat-1481677`). No playback or persistence check. Spark Privacy stopped before login. Pico Latest `57ece3e8` / `1128c9a1` signed in but did not reach Privacy: the driver waited for Settings Down. Both sign-outs passed. No preference change. Themes started. Check navigation and scroll readiness offline before another signed check.
+
+The 570 recording ends on “Opening your song” near 42%, with Cancel enabled. The runner stopped at 30 seconds, before the app’s 120-second preparation timeout, which resets on new import milestones. The bar cannot separate package validation from content, audio or renderer preparation. This is a visible wait, not proof of a permanent hang. Continue offline diagnosis; no replay yet.
+
 **Dec 17, 9:12 PM ET — 0ruxr / sz2x0.** Guest Search reached the exact 570 map and Expert Flow with turns and knees off. The package and ZIP loaded. After Workout, the 30-second start check expired on `between` with `hostedStarted=false`, only Exit live and no reported page error (`rc0112/global570-installed467-v2.log`). Inspect preparation and the captured recording before any retry. No playback, score or Global credit. Privacy clearance sent to a647; Themes waits for release.
 
 c99’s installed picker check on `3ca0f3e5` selected 1–5 and Auto in both modes. VR passed 212/212. Flat passed 170/171: only the BeatSaver heading was visible above the fold. Private `7d94c03f` scrolls with the native down control before checking disabled rows. All 341 focused tests passed; flat recheck requested.
