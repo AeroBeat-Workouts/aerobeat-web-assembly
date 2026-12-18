@@ -1,6 +1,6 @@
 # Watch automatic calibration returns
 
-Active — aerobeat-web-assembly-500ds, owner session-c99ab301-b2fd-439d-a9ca-7dc301f546f6. Bounded follow-up to 7ulia requested by bb75. Next: verify fresh measurements and automatic Home on Latest Game 57ece3e8 using Spark-D, not a deployment. Tracker: watcher-flat, watcher-webcam, watcher-vr. No new UI or design reference.
+Complete — aerobeat-web-assembly-500ds (#1915), owner session-c99ab301-b2fd-439d-a9ca-7dc301f546f6. Bounded follow-up to 7ulia requested by bb75. Test drift confirmed on Latest Game 57ece3e8 using Spark-D. Runner patch b6d91b0b handed to 467 for integration. No product change or deployment. Tracker: watcher-flat, watcher-webcam, watcher-vr. No new UI or design reference.
 
 ## Diagnosis and references
 Problem: three watcher cases failed twice in 20261217-202320-game.
@@ -15,6 +15,6 @@ Remaining uncertainty: rerun for timing and downstream failures. Not physical Qu
 
 ## Tasks
 1. Trace watcher logs and source (done). VR research 1a2b5134-a826-45f3-8703-9204a1d4cf3f verified running, read-only measurement lifetime check.
-2. Correct the observer and regression checks.
-3. Run affected journeys on Spark-D and get independent artifact review.
-4. Document checks, push and hand off to 467 and bb75.
+2. Done: exact native Next receipt (667c99f0-b1f8-4828-aa52-919e3bf7d05c), webcam and held XR samples. 341/341 passed across round5-checkpoint-witness, integration-round5-account-capture-driver and integration-workout-account-fixture. Separate VR smoke suite failed the same eight cases before and after (kvobu).
+3. Done: Spark-D run 1420248 against installed Latest Game 57ece3e8+, using watcher Chrome, held-tpose.y4m, IWER and exact journey arguments in an isolated checkout. All three calibration checks passed. Webcam startup 37/37. Flat header measurement ID changed 1 to 2. Flat 121/122 and VR 130/131 stopped later on free difficulty cycles to 1 (sz2x0, 76akm). Not physical headset or signed-in coverage.
+4. Independent review 2eb0c710-0904-4fd5-86c7-acf7fa56ba34 confirmed actual logs, native traces and Home captures in /media/derrick/gambit-sdxc/aerobeat-pause/evidence/watch/. Two frames show the transition, not visual goldens (ciknp); navigation and content verify the functional return. VR summary reports the held sample, not a second measurement. Pushed; 467 owns integration and difficulty follow-up.
