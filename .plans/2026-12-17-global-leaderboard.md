@@ -33,9 +33,19 @@ Problem: `npm run build` failed before compilation. Expected a menu integration 
 
 The integration target needed sibling Git archives and the installed MediaPipe WASM directory. Linked canonical Git suppliers and 467's MediaPipe installation into this isolated workspace. Temporarily selected SDK 80fffa25 locally only; restored the original pin after the build. 1,605 modules transformed; build passed. Focused tests for global-scores, leaderboard-run and integration-api-content passed 117/117. The host now uses the completed session's last chart package, numeric Auto levels, a per-run completion ID and rounded summed timeline seconds. Next: exercise the built game on Spark D, then obtain fresh review and verify Latest with the owners. No installed result yet.
 
-## Original proposal
+## Browser check and correction
 
-Derrick said “global leaderboard: yes” at 5:00 PM ET on December 17. The Coordinator selected the local-build recommendation on timeout, not by an explicit reply. Confirm the following before building. Deployment, spending and Latest require separate permission.
+36b6188e with SDK 80fffa25 and live API 3c88335c: native Guest desktop and phone GET returned 200 and no scores. Local sample response showed all ten with tied ranks, but read-only text was faint in both empty and full states. Global disables the Guest sign-in target, which also multiplies its entire canvas opacity by 0.45 (kit.js). Separate response types rule out missing data. No previous contrast fix attempted. Follow the existing menu disabled-label fade compensation, not a change to input eligibility. Rebuild and compare both states with the same native clicks; verify Friends remains active. Built API check on Pico passed 32 private activities and 25 transaction attempts, including ties, adult consent and withdrawal. Demo adapter coder b9ba3351-9d39-4ba4-9d7e-dedb1eb60fe6 verified running for 55fdl.4 on b7621de4. 467 owns one shared Latest Guest 570 completion.
+
+## QA handoff
+
+SDK cc14df78 restores contrast. Rebuilt 36b6188e against it. Guest passed on Spark D at both sizes, live empty and synthetic ten-row results. Reviewer 9f4d8c0e-3fae-40b6-b2a0-a918abedc0ab confirmed readable rows and ties, and noted the test opened Friends first. Changed scripts/global-preview.cjs to open Global directly, then check Friends restores sign-in and Global stays read-only. Retain existing kit fade behavior for now.
+
+Demo 1c353cef on b7621de4 passed four checks and both browser sizes. Initial temporary demo archive omitted src/integration and LICENSE; using the full source and license fixed the build. 467 has the combined QA inputs. Pending: installed Demo and game, one shared Guest completion, read-only Privacy with one flagged free adult cleared by bb75 and verified sign-out. Do not use an eligible identity or change settings on Latest.
+
+## Approved scope
+
+Derrick said “global leaderboard: yes” at 5:00 PM ET on December 17. Latest publication stays with the integration owner.
 
 Show the ten highest scores for the selected playlist, mode, difficulty and provider. Count one best complete run per athlete. Equal points share rank. Guests can read but cannot post. Only signed-in adults who explicitly opt in appear, by handle and points. Turning sharing off removes the entry. Friends sharing does not grant public consent.
 
@@ -53,4 +63,4 @@ Estimate: under $1/month extra for 10,000 views and 1,000 finishes if existing A
 - Assembly e9579c5c, game owner 467: playlist finish currently sends partial, points and duration.
 - UI a0ead42d, Preview owner 06f3: Guest sign-in guard hides social rows; rank currently derives from row number.
 - Service owner e5a4: activity v3 lacks provider and accepts Flow and Boxing only. Commit 279500d exports isTestAccount for both stored events and current athletes.
-- Verification standard and release process in the assembly plans. No implementation, build or acceptance result yet.
+- Verification standard and release process in the assembly plans. Source references above describe the starting point.

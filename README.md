@@ -2,6 +2,14 @@
 
 Deployable composition shell for the full-parent, reconnectable `<aero-game>` Web Component.
 
+## Playlist Preview → Scoreboard → Global
+
+Guests can read the top ten for the selected playlist, mode, difficulty and chart provider. Each athlete contributes one best full-playlist score. Ties share a rank. Skipped songs and incomplete runs do not qualify.
+
+Public sharing starts off. Eligible signed-in adults can enable **Global leaderboard** in Settings → Privacy to share their handle and points. Turning it off removes their public entries. Friends sharing is separate. Test accounts do not appear.
+
+To check Guest access with Chromium, run `BASE_URL=<game-root-with-trailing-slash> SHOTS_OUT=<capture-directory> node scripts/global-preview.cjs`. Use `DEMO=1` for the UI demo. `LOCAL_ROWS=1` is for localhost layout checks only and substitutes ten sample scores, not live results.
+
 ## Menu integration build (branch `menu-integration`)
 
 ### December 11: original-audio release candidate in progress
