@@ -1,0 +1,38 @@
+# One leaderboard per song — approved build
+
+Dec 18, 2026 · aerobeat-web-assembly-xyquq #1933 · owner session-a6479cff-da53-4f1a-9b6c-ea32ca4227c1 for bb75 · goal cap Maximum safe integer. Derrick approved feia6 at 10:46 AM ET; approval and Create correction recorded verbatim and summarized respectively on xyquq. Build approved by bb75. Next check: Preview can change songs without changing the audience, play settings or starting playback. Keep playlist boards accessible. Bases from 467: Game 2609a820, SDK 4a9e8d42, Demo adb14347. Topic review/xyquq-song, Demo review/xyquq-demo. No deployment or independent shared workouts.
+
+## Tasks and acceptance
+
+1. xyquq: confirm chart metadata and API with e5a4. c5fe confirms Create is sample-only. Share the server calculation with Create; no installed proof until uploader exists.
+2. xyquq: store forward Flow and scheduled selected counts for the same input, revision and served levels, including Auto spans. Use one calculation for every conversion, AeroBeat Create add/generation and CPU-only catalog backfill with e5a4. Reconcile actual coverage, including missing rows.
+3. xyquq: sum Mix partitions once, apply ratio and effective additive modifiers, round once. Match Results, workout sum and posted points. Preserve privacy and unranked restrictions. Completed songs count even on later quit. Keep best and latest across playlists and chart edits by stable ID; ties 1,2,2,4. Friends consenting only, Global ten eligible opt-ins, Guest read-only.
+4. xyquq: SDK Preview and Demo/Game adapters. Open on song one; cycle [Playlist, song one, …] for real playlists per bb75, no extra controls. Search only song, no arrows. Keep tab, hover date only. Shared progress.boardTitle string, progress.boardCanCycle boolean, onBoardStep(delta) callback alongside audience handler, fifth score tuple field optional formatted date. No baseline change.
+5. xyquq: update README, run targeted suites and real builds; inspect Guest flow, compare goldens, review independently, check queued Search/Home conflicts. Handoff pushed ranges to 467 for repins and both Latest checks. Derrick judges on Latest.
+6. aerobeat-web-assembly-55fdl #1904 and 55fdl.3 #1911 remain open until 467’s scheduled completed playlist, matching GET and rendered Global refresh.
+7. Close supported work only, sync steward, push and report.
+
+Owner tracker keys: chart-counts, conversion, create, catalog, song-score, song-api, song-desktop, song-phone, song-search, song-latest-ui, song-latest-game. Prior 12 rows preserved. Reference: feia6 design commit 2d296422 and /media/derrick/gambit-sdxc/aerobeat-leaderboard/song-leaderboards/{README,multipliers}.md. Keep verification and release process gates. No client variant generation.
+
+## UI Fidelity
+
+```yaml
+ui_fidelity:
+  design_truth:
+    repo: aerobeat-web-ui
+    files: [.plans/approved-baseline, src/screens/menu/preview.js]
+    approved: 2026-12-18
+    revision: 1
+  viewports:
+    desktop: {width: 1440, height: 900}
+    mobile: {width: 390, height: 844}
+    search: {width: 1600, height: 1000}
+  states:
+    - {state: playlist-global, tier: structural, drive: Home to Preview to Global, selectors: {board: scoreboard, tabs: audience, title: boardTitle}}
+    - {state: phone-global, tier: structural, drive: mobile Home to Preview to Global, selectors: {board: scoreboard, tabs: audience, title: boardTitle}}
+    - {state: search-global, tier: structural, drive: Search to Preview to Global, selectors: {board: scoreboard, tabs: audience, title: boardTitle}}
+  real_app: {build: Vite integration and shared menu-kit Demo}
+  human_gate: Derrick reviews Latest
+```
+
+Visual anchors: shared menu-kit at original baseline plus approved selector behavior; packet playlist.png, phone.png, search.png illustrate changes only. Edited captures and captions are not replacement goldens. Use native canvas layout facts; same-host DPR 1 captures, token parity, reference/actual/diff/composite, percent and regions, residuals in .ui-fidelity/evidence/xyquq. Mask dynamic titles, art and row text. Interaction coverage: tabs, cycling, hover, Guest gates. Explicit gaps until exercised: signed flows, installed Create and both Latest surfaces.
