@@ -20,7 +20,7 @@ function fixture(t, {narrow=false,xr=false}={}) {
   const menu={xr:{active:xr},hands:{targets:[]},context:{worldAt:(x,y)=>vector(x,y)},app:{on(e,f){updates.add(f);},off(e,f){updates.delete(f);}},
     addTarget(name,root,handlers){const target={name,...handlers};this.hands.targets.push(target);return target;}};
   const kit={menu,items,metrics:menuMetrics(menu),layout:menuLayout(menu),add(spec){
-    const p={...spec,id:`${spec.name}#${serial++}`,alive:true,show:1,want:1,mats:[],plate:{setLocalScale(){}},base:vector(spec.x,spec.y),root:{setPosition(){},setLocalScale(){}},inner:{setLocalEulerAngles(){}},redraw(){},set(patch){Object.assign(this,patch);}};
+    const p={...spec,id:`${spec.name}#${serial++}`,alive:true,show:1,want:1,mats:[],plate:{setLocalScale(){}},base:vector(spec.x,spec.y),root:{setPosition(){},setLocalScale(){}},inner:{setLocalEulerAngles(){}},syncTargetDisabled(){if(this.target)this.target.disabled=Boolean(this.disabled||this.hidden);},redraw(){},set(patch){Object.assign(this,patch);}};
     if(spec.onSelect)p.target=menu.addTarget(p.id,p.root,{onSelect:spec.onSelect});items.add(p);return p;
   },remove(p){p.alive=false;items.delete(p);},reveal(){},onDispose(){}};
   const view={signedIn:false,daily:{id:'actual-daily',name:'Actual daily'},cards:Array.from({length:7},(_,i)=>({id:`actual-${i}`,name:`Actual ${i}`})),library:[{id:'actual-archive-playlist',name:'Actual archive playlist'}],friendsCard:{lines:['Friends is off']}};
