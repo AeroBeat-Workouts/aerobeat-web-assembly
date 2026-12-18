@@ -333,17 +333,20 @@ function pollDelay(signal) {
 }
 
 /** Retry only an explicitly transient package read, within the original 12s window.
- * @param {ApiClient} api @param {string} path @param {AbortSignal} [signal] */
-async function getSongPackage(api, path, signal) {
+ * Public chart packages are not personalized, so they go without the bearer and
+ * can be shared by a CDN cache. Private (upload/YouTube) packages keep it.
+ * @param {ApiClient} api @param {{provider: string}} song @param {string} path @param {AbortSignal} [signal] */
+async function getSongPackage(api, song, path, signal) {
+  const auth = song.provider !== "beatsaver";
   const started = performance.now();
-  const response = await api.getJson(path, { signal, retainJsonText: true });
+  const response = await api.getJson(path, { auth, signal, retainJsonText: true });
   if (response.status !== 503 || response.body?.retryable !== true) return response;
   const remaining = Math.floor(12000 - (performance.now() - started));
   if (remaining <= 1000) return response;
   const deadline = AbortSignal.timeout(remaining);
   const retrySignal = signal ? AbortSignal.any([signal, deadline]) : deadline;
   await pollDelay(retrySignal);
-  return api.getJson(path, { signal: retrySignal, retainJsonText: true });
+  return api.getJson(path, { auth, signal: retrySignal, retainJsonText: true });
 }
 
 /** The normal service echoes the normalized four-key selector, not an annotation wire DTO.
@@ -415,7 +418,7 @@ async function resolveSelectedSong(api, song, ports, selector, via) {
     if (metadata.body?.chartKey !== chartKey || metadata.body?.packageSha256 !== packageSha256) throw new Error("selected workout final identity mismatch");
     if (JSON.parse(selector).lane !== "off" && metadata.body?.laneChangesAvailable === false) throw new Error("no lane changes available for this song");
   });
-  const packageRequest = getSongPackage(api, selectedPath(`${base}/package`, selector), ports.signal);
+  const packageRequest = getSongPackage(api, song, selectedPath(`${base}/package`, selector), ports.signal);
   const audioResponse = song.provider === "beatsaver" ? undefined : acquireSongAudio(api, song, ports, selector);
   // BeatSaver's exact source URL is known only after its package is validated.
   // Private providers retain the independent signed/owned audio transport.
@@ -483,8 +486,8 @@ async function renderSongAssets(api, song, ports) {
   songProgress(ports, { phase: "package" });
   const stored = storedDifficulty(song, ports);
   const packageRequest = stored
-    ? getSongPackage(api, `${base}/package?charts=beatsaver&difficulty=${ports.beatsaverDifficulty}`, ports.signal)
-    : ports.packageResponse ?? getSongPackage(api, selectedPath(`${base}/package`, selector), ports.signal);
+    ? getSongPackage(api, song, `${base}/package?charts=beatsaver&difficulty=${ports.beatsaverDifficulty}`, ports.signal)
+    : ports.packageResponse ?? getSongPackage(api, song, selectedPath(`${base}/package`, selector), ports.signal);
   const beatsaver = song.provider === "beatsaver";
   const audioResponse = beatsaver ? null : ports.audioResponse ?? acquireSongAudio(api, song, ports, selector);
   void audioResponse?.catch(() => {});
