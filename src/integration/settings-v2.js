@@ -31,7 +31,7 @@ export function utilityScreen(kit, initial, actions, selected, createBody, showB
     utilities: [
       ...(!showBack ? [] : [{ id: 'back', icon: 'back', tip: 'Back', onSelect: () => request(actions.back) }]),
       ...ar.utilities(),
-      { id: 'mode', icon: menu.xr.active ? 'exitvr' : 'fullscreen', onSelect: () => request(actions.fullscreen) },
+      ar.mode(() => request(actions.fullscreen)),
       { id: 'calibrate', icon: 'calibrate', tip: 'Calibrate', onSelect: () => request(actions.calibrate) },
     ], onSelect: key => request(actions[key]) });
   const barFrame = () => JSON.stringify([kit.metrics, kit.layout, menu.xr.active]);

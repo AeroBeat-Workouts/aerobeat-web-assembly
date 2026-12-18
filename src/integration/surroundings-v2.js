@@ -8,6 +8,12 @@ export function menuSurroundings(menu, getView) {
   const actions = { surroundings: menu.surroundings?.toggle };
   return {
     utilities: () => surroundingsUtilities(view, actions),
+    mode(fullscreen) {
+      if (!menu.xr.active && menu.surroundings?.view().pendingMode) {
+        return { id: 'mode', icon: 'headset', onSelect: menu.surroundings.enterVr };
+      }
+      return { id: 'mode', icon: menu.xr.active ? 'exitvr' : 'fullscreen', onSelect: fullscreen };
+    },
     sync(bars) { if (menu.surroundings) syncSurroundingsUtility(bars, menu, view(), actions); },
   };
 }

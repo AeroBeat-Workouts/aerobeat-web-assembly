@@ -17,7 +17,7 @@ export function withPrimaryChrome(kit, initial, actions, selected, createBody) {
   const bars = buildHomeV2Bars({ kit, menu }, { account, selected, navOption: 'a',
     ...(kit.metrics.id === 'mobile' ? {} : { width: 960 }), utilities: [
     ...ar.utilities(),
-    { id: 'mode', icon: menu.xr.active ? 'exitvr' : 'fullscreen', onSelect: whileActive(actions.fullscreen) },
+    ar.mode(whileActive(actions.fullscreen)),
     { id: 'calibrate', icon: 'calibrate', tip: 'Calibrate', onSelect: whileActive(actions.calibrate) },
     { id: 'settings', icon: 'settings', tip: 'Settings', onSelect: whileActive(actions.settings) },
   ], onSelect: whileActive(key => actions[key === 'search' && selected === 'search' ? 'searchRoute' : key]?.()) });
