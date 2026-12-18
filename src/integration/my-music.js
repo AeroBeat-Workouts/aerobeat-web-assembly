@@ -199,15 +199,20 @@ const OVERLAY_CSS = `
 
 /**
  * The page's My Music: live controller, lazy glass renderer and flat forms.
- * @param {{request: Request, say: (text: string, ms?: number) => void, getMenu: () => Record<string, any> | null, tier: () => string | null,
+ * @param {{request: Request, identity?: () => string | null | undefined, say: (text: string, ms?: number) => void, getMenu: () => Record<string, any> | null, tier: () => string | null,
  *   createRenderer: (callbacks: Omit<import('./my-music-kit.js').MusicKitOptions, 'host'>) => Pick<ReturnType<typeof import('./my-music-kit.js').createMusicKit>, 'show' | 'refresh' | 'close' | 'open' | 'tab'>,
  *   learnCopyright: () => void, play: (playlist: CatalogPlaylist, xr: boolean) => void, onChange?: () => void, fetch?: typeof fetch, document?: Document}} o
  */
-export function createMyMusic({ request: accountRequest, say, getMenu, tier, createRenderer, learnCopyright, play, onChange = () => {}, fetch: fetchImpl = globalThis.fetch.bind(globalThis), document: doc = globalThis.document }) {
-  /** Every private request rechecks identity, including submits/polls after sign-out. @type {Request} */
-  const request = (path, options) => {
-    if (tier() === null) return Promise.reject(new Error("Sign in to use My Music (Settings → Sign in)."));
-    return accountRequest(path, options);
+export function createMyMusic({ request: accountRequest, identity, say, getMenu, tier: accountTier, createRenderer, learnCopyright, play, onChange = () => {}, fetch: fetchImpl = globalThis.fetch.bind(globalThis), document: doc = globalThis.document }) {
+  const owner = identity?.();
+  let disposed = false;
+  const tier = () => disposed || (identity && (!owner || owner !== identity())) ? null : accountTier();
+  /** Keep delayed file reads, submits and polls bound to the original athlete. @type {Request} */
+  const request = async (path, options) => {
+    if (tier() === null) throw new Error("Sign in to use My Music (Settings → Sign in).");
+    const result = await accountRequest(path, options);
+    if (tier() === null) throw new Error("Music account changed.");
+    return result;
   };
   const state = { view: /** @type {MusicView | null} */ (null), progress: "", busy: false, error: "" };
   const xrActive = () => Boolean(getMenu()?.xr?.active);
@@ -448,7 +453,12 @@ export function createMyMusic({ request: accountRequest, say, getMenu, tier, cre
   }
 
   return {
-    state, refresh, onItem, close,
+    state, refresh, onItem, close, owner,
+    dispose() {
+      disposed = true;
+      close(); overlay?.remove(); renderer = null;
+      state.view = null; listeners.clear();
+    },
     subscribe(/** @type {(view: MusicView | null) => void} */ notify) {
       listeners.add(notify);
       return () => listeners.delete(notify);

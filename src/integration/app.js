@@ -162,7 +162,9 @@ const inbox = createInbox({ request: (path, o) => auth.api.request(path, o), sig
 /** The public site, for "Learn more" and message links (the review page may run on another origin). */
 const SITE = "https://www.aerobeat-workouts.com";
 // My Music uses the shared glass host lazily (kitHost is initialized later, once the menu is ready).
-const myMusic = createMyMusic({
+const musicIdentity = () => auth.signedIn ? auth.athlete?.athleteId : null;
+const newMusicLibrary = () => createMyMusic({
+  identity: musicIdentity,
   request: (path, o) => auth.api.request(path, o), say, getMenu: () => menu, tier: () => state.athleteTier,
   createRenderer: (callbacks) => {
     leaveRound5();
@@ -170,8 +172,9 @@ const myMusic = createMyMusic({
     return createMusicKit({ host: kitHost, ...callbacks });
   },
   learnCopyright: () => { window.open(new URL(HELP_COPYRIGHT_PATH, "https://aerobeat-workouts.com").href, "_blank", "noopener,noreferrer"); },
-  play: (p, xr) => startRun("play", p, p.maps[0], xr, p.maps), onChange: () => refreshLibraryPlace()
+  play: (p, xr) => p.musicOwner ? selectPlaylist(p) : startRun("play", p, p.maps[0], xr, p.maps), onChange: () => refreshLibraryPlace()
 });
+let myMusic = newMusicLibrary();
 const authReady = auth.ready();
 const previewRequested = new URLSearchParams(location.search).get("screen") === "home-v2-preview";
 let pendingMusic = previewRequested ? musicLink(location.search) : null;
@@ -2473,6 +2476,14 @@ async function applyAthlete() {
   clearPreviewPreparation();
   vertical.previewAuthGeneration = (vertical.previewAuthGeneration ?? 0) + 1;
   state.athleteTier = auth.tier;
+  if (myMusic.owner !== musicIdentity()) {
+    myMusic.dispose();
+    myMusic = newMusicLibrary();
+    if (vertical.playlist?.source === 'my-music') {
+      vertical.playlist = null;
+      if (['preview', 'options'].includes(vertical.route)) vertical.route = 'home';
+    }
+  }
   if (!paidWorkoutAccess()) { previewChoices(); previewModifiers(); }
   vertical.progress = undefined; vertical.progressMine = null;
   syncDifficulty();

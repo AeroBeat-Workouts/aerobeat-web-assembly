@@ -19,6 +19,21 @@ const body = {
   sharedWithMe: [{ id: "p9", owner: "friend-2", ownerHandle: "dj#0042", title: "Friend mix", songs: [{ provider: "upload", mapId: SHA_C }, { provider: "upload", mapId: "d".repeat(64) }] }]
 };
 
+test('switching between paid athletes discards delayed music and stops old retries', async () => {
+  let athlete = 'first', finish, calls = 0;
+  const music = createMyMusic({ identity: () => athlete, tier: () => 'paid', say() {}, getMenu: () => null,
+    request: async () => { calls++; return new Promise(resolve => { finish = resolve; }); } });
+  const pending = music.refresh();
+  athlete = 'second';
+  music.dispose();
+  finish({ status: 200, body });
+  assert.equal(await pending, null);
+  athlete = 'first';
+  await music.retry(SHA_A);
+  assert.equal(calls, 1);
+  assert.equal(music.state.view, null);
+});
+
 test('saving a mix twice updates its visibility without changing the upload identity', async () => {
   const draft = { title: 'Mix', visibility: 'private', songs: body.playlists[0].songs };
   const id = await saveMusicPlaylist(async (path, options) => {
