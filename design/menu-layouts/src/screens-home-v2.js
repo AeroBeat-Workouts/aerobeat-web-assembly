@@ -179,14 +179,16 @@ function settings(ctx) {
   const { nav } = ctx;
   const open = route => { homeV2State.panel = 'settings'; nav.go(route, { from: 'home-v2', fromParams: { panel: 'settings' } }); };
   return mountScreen(ctx, createSettingsScreen, { model: {}, actions: {
+    achievements: () => open('home-v2-achievements'),
     audio: () => open('home-v2-audio'),
     avatar: () => open('home-v2-avatar'),
     'camera-menu-controls': () => open('home-v2-camera-controls'),
     family: familyAction?.(ctx),
+    icon: () => open('home-v2-icon'),
     data: () => open('settings-data'),
     multiplayer: () => open('settings-multiplayer'),
     privacy: state.account === 'guest' ? undefined : () => open('privacy'),
-    safety: () => open('settings-safety'),
+    friends: state.account !== 'guest' && ['adult', 'teen'].includes(state.age) ? () => open('settings-friends') : undefined,
     theme: () => open('home-v2-theme'),
     themes: () => open('settings-rewards'),
     weekly: () => nav.go('weekly-goal', { edit: true, from: 'home-v2', fromParams: { panel: 'settings' }, next: 'home-v2', nextParams: { panel: 'settings' } }),

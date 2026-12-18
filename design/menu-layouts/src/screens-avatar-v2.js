@@ -1,6 +1,8 @@
 // Home v2 Settings > Avatar. Keep the sample catalogue and icon art available to other screens.
 import { strokeWidth, text, palette, narrowFramedScreens } from '@aerobeat/web-ui/menu-kit';
-import { page } from './screens-multiplayer.js';
+import { createAvatarScreen } from '@aerobeat/web-ui/screens';
+import { mountScreen } from './shared-screen.js';
+import { createActorPreview } from '@aerobeat/web-renderer/avatar-preview';
 import { TEXT_MIN } from './tokens.js';
 import { homeV2State } from './screens-home-v2.js';
 import { drawMockAvatar } from './screens-account.js';
@@ -26,14 +28,15 @@ export const AVATAR_ICONS = {
     { id: 'high-flyer', title: 'High Flyer', badge: '25', earned: false, detail: 'Reach level 25' },
   ],
 };
-export const avatarV2State = {
-  model: 'male', suit: 'aqua', accent: 'sun', glow: 'cyan', icon: 'cat',
-  /** Seconds: freezes the ghost loop at one pose (screenshots); null animates. */
-  hold: null,
-};
+export const avatarV2State = {};
 export function resetAvatarV2() {
-  Object.assign(avatarV2State, { model: 'male', suit: 'aqua', accent: 'sun', glow: 'cyan', icon: 'cat', hold: null });
+  Object.assign(avatarV2State, {
+    model: 'male', suit: 'aqua', accent: 'sun', glow: 'cyan', icon: 'cat', hold: null,
+    value: { style: 'A', helmet: true, shoes: true, pads: true, color: '#ffffff', effect: 'none' },
+    mode: 'flow',
+  });
 }
+resetAvatarV2();
 const paidIds = new Set(AVATAR_ICONS.paid.map(([id]) => id));
 const achievement = id => AVATAR_ICONS.achievements.find(a => a.id === id);
 
@@ -88,7 +91,12 @@ function medal(g, a, cx, cy, r) {
 
 function build(ctx) {
   homeV2State.panel = 'settings';
-  // Even disabled, the shared editor displays controls still awaiting mockup approval (#291).
-  return [page(ctx, 'avatar-panel', { title: 'Avatar' })];
+  return mountScreen(ctx, createAvatarScreen, {
+    model: avatarV2State,
+    actions: {
+      createPreview: createActorPreview,
+      change(value, mode) { Object.assign(avatarV2State, { value, mode }); },
+    },
+  }).parts;
 }
 export const avatarV2Screens = { [ROUTE]: { build, back: () => ['home-v2', { panel: 'settings' }] } };

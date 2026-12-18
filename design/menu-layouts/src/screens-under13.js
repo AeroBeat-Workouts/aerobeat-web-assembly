@@ -77,7 +77,18 @@ u13State.sibling = freshSibling();
 const childRecord = id => id === SIBLING.id ? { profile: SIBLING, rec: u13State.sibling } : { profile: CHILD, rec: u13State };
 export const linkedChildren = () => u13State.linked.map(childRecord);
 /** A parent signed into their own adult account with at least one linked child sees Settings > Family. */
-export const isLinkedParent = () => signedIn() && state.handle === PARENT.handle && u13State.linked.length > 0;
+export const isLinkedParent = () => signedIn() && state.age === 'adult' && state.handle === PARENT.handle
+  && u13State.linked.length > 0 && u13State.linked.every(id => id === CHILD.id || id === SIBLING.id)
+  && linkedChildren().every(({ rec }) => ['approved', 'withdrawn', 'deleted'].includes(rec.consent));
+
+// Reject stale navigation before childRecord can substitute the default child.
+export function familyRouteAllowed(id, params) {
+  if (id === FAMILY) return isLinkedParent();
+  if (id !== DASH && id !== 'u13-parent-confirm') return true;
+  if (!isLinkedParent() || !u13State.linked.includes(params.child)) return false;
+  return id === DASH || (childRecord(params.child).rec.consent === 'approved'
+    && ['withdraw', 'delete'].includes(params.action));
+}
 /** The parent allows this capability (rooms/movement/voice also need Friends). */
 export const parentAllows = key => u13State.consent === 'approved' && u13State.parent[key] === true
   && (!NEEDS_FRIENDS.has(key) || u13State.parent.friends === true);

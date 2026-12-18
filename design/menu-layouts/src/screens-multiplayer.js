@@ -1,13 +1,14 @@
 // Review-local account preferences and safety actions. No network or media access.
-import { FONT, T, rr, toggle, wrapLines, palette, onboardingPanel, onboardingGeometry, readyPanel, part, isNarrow,
+import { FONT, T, rr, wrapLines, palette, onboardingPanel, onboardingGeometry, readyPanel, part, isNarrow,
   NARROW, homeV2Chevron, disableTarget } from '@aerobeat/web-ui/menu-kit';
 import { TEXT_MIN, BODY, H3, H2, TARGET_MIN, TARGET_GAP, CENTRE, onTokens, PROFILE, VR_PAGE_W, liveOnboardingGeometry } from './tokens.js';
 import { state, FRIENDS, signedIn } from './data.js';
 import { buildOnboardingNav } from './onboarding-nav.js';
 import { demoAction } from './demo-picker.js';
 import { searchV2Scroll, listArrows, ARROW_ROW } from './screens-search-v2.js';
-import { createSafetyScreen, createDataScreen } from '@aerobeat/web-ui/screens';
+import { createSafetyScreen, createDataScreen, createMultiplayerScreen, multiplayerOptionItems } from '@aerobeat/web-ui/screens';
 import { mountScreen } from './shared-screen.js';
+import { socialScreen } from './settings-social.js';
 
 export const MULTIPLAYER_KEYS = ['presence', 'movement', 'friendsCanJoin', 'voice'];
 export const multiplayerState = {
@@ -169,56 +170,18 @@ export function actionRow(ctx, pagePart, specs, { y, maxW = 400 } = {}) {
 
 // ---- Multiplayer toggles ------------------------------------------------------------------------
 // Copy: Derrick Quest 3 review (Dec 7 12:22).
-const OPTIONS = [
-  ['presence', 'Presence', 'Friends see you online and activity.'],
-  ['movement', 'Avatar', 'Show your avatar in multiplayer'],
-  ['friendsCanJoin', 'Join Workouts', 'Friends and anyone in their lobby can join'],
-  ['voice', 'Voice', 'Your voice is shared in lobbies'],
-];
-// Row metrics from the live profile (kit.metrics): label at BODY, description at TEXT_MIN; the kit's 54×30
-// switch scales with BODY (1.4× at the VR BODY 38, as approved for the headset).
-const rowMetrics = m => ({ ...m, sw: 1.4 * m.BODY / 38, name0: m.BODY + 14, nameStep: Math.round(m.BODY * 1.21), subGap: Math.round(m.TEXT_MIN * 1.44), subStep: Math.round(m.TEXT_MIN * 1.28) });
-const labelRoom = (w, r) => w - PAD * 3 - 54 * r.sw;
-const labelLines = (w, label, r) => wrap(label, labelRoom(w, r), r.BODY, 700);
-const rowHeight = (w, label, sub, r) => r.name0 + (labelLines(w, label, r).length - 1) * r.nameStep + r.subGap + (wrap(sub, w - PAD * 2, r.TEXT_MIN).length - 1) * r.subStep + PAD;
-/** One toggle row: label (BODY) with the switch on its right, the description (TEXT_MIN) below. */
-function toggleRow(ctx, params, busy, [key, label, sub], x, y, w, h) {
-  const r = rowMetrics(tokens(ctx));
-  const it = ctx.kit.add({ kind: 'plate', noMat: true, name: 'multiplayer-' + key, x, y, w, h, depth: 1.72, disabled: busy,
-    draw: (g, W, H) => {
-      rr(g, 0, 0, W, H, 16); g.fillStyle = palette.rowFill; g.fill();
-      const names = labelLines(W, label, r), subTop = r.name0 + (names.length - 1) * r.nameStep + r.subGap;
-      names.forEach((line, n) => T(g, line, PAD, r.name0 + n * r.nameStep, { size: r.BODY, color: palette.text, max: labelRoom(W, r) }));
-      wrap(sub, W - PAD * 2, r.TEXT_MIN).forEach((line, n) => T(g, line, PAD, subTop + n * r.subStep, { size: r.TEXT_MIN, weight: 400, color: palette.mutedText, max: W - PAD * 2 }));
-      toggle(g, W - PAD - 54 * r.sw, r.name0 - r.BODY * 0.34 - 15 * r.sw, params.draft[key], { scale: r.sw });
-    }, onSelect: () => {
-      if (busy || ctx.nav.params !== params) return;
-      const next = !params.draft[key];
-      if (ctx.nav.current === 'settings-multiplayer') {
-        if (!signedIn() || !['adult', 'teen'].includes(multiplayerAgeBand())) {
-          restrictMultiplayer(); ctx.nav.refresh(); return;
-        }
-        if (multiplayerState.failNextSave) {
-          multiplayerState.failNextSave = false; params.status = 'error'; ctx.nav.refresh(); return;
-        }
-        multiplayerState.preferences[key] = next;
-      }
-      params.draft[key] = next;
-      if (params.status === 'error' && ctx.nav.current === 'settings-multiplayer') {
-        params.status = null; ctx.nav.refresh();
-      } else it.redraw();
-    } });
-  disableTarget(ctx.menu, it, busy);
-  return it;
-}
-const saveError = ctx => [{ text: ctx.nav.current === 'settings-multiplayer'
-  ? 'Could not save. Tap the option again to retry.'
-  : 'Could not save. Your changes are still here. Try again.', size: tokens(ctx).TEXT_MIN, weight: 700, color: 'error' }];
-/** List items for the clipped toggle list: the four rows, then the save error when a save failed. */
+/** Signup edits a draft until Next, unlike immediate Settings changes. */
 function optionItems(ctx, params, busy) {
-  const r = rowMetrics(tokens(ctx)), err = saveError(ctx);
-  return [...OPTIONS.map(option => ({ h: w => rowHeight(w, option[1], option[2], r), make: (x, y, w, h) => toggleRow(ctx, params, busy, option, x, y, w, h) })),
-    ...(params.status === 'error' ? [{ h: w => layoutLines(err, w).h, make: (x, y, w, h) => textPlate(ctx, 'multiplayer-save-error', x, y - h / 2, w, err) }] : [])];
+  const items = multiplayerOptionItems(ctx, { busy, read: key => params.draft[key],
+    setPreference(key, value, it) {
+      if (ctx.nav.params !== params || ctx.nav.current !== 'multiplayer-options') return;
+      params.draft[key] = value; it.redraw();
+    } });
+  if (params.status === 'error') {
+    const err = [{ text: 'Could not save. Your changes are still here. Try again.', size: tokens(ctx).TEXT_MIN, weight: 700, color: 'error' }];
+    items.push({ h: w => layoutLines(err, w).h, make: (x, y, w, h) => textPlate(ctx, 'multiplayer-save-error', x, y - h / 2, w, err) });
+  }
+  return items;
 }
 /** Teens get the opt-in reminder; adults no subtitle (Derrick Dec 7 12:22 removed "Choose what you share..."). */
 const subtitleFor = band => band === 'teen' ? 'Start with everything off. Turn on only what you want to use.' : undefined;
@@ -294,32 +257,26 @@ function options(ctx) {
     return [p, pageButton(ctx, 'multiplayer-age', label, 800, p.page.contentTop + 24 + tokens(ctx).TARGET_MIN / 2, Math.min(p.page.inner, 520), action, { primary: true })];
   }
   if (signup) return signupOptions(ctx, band);
-  if (params !== listStore.params) { listStore.params = params; listStore.offset = 0; }
-  params.draft ??= multiplayerPreferences();
-  const busy = params.status === 'saving';
-  // The standard page width (PAGE.wide flat, VR_PAGE_W in VR, the narrow column on phones), like Safety and More
-  // (critic r2 161: the old 1400 overran every other Settings page). 'Join Workouts' fits one line in a half column.
-  const p = page(ctx, 'multiplayer-panel', { title: 'Multiplayer Options', subtitle: subtitleFor(band) });
-  const parts = [p], { left, inner, contentTop } = p.page;
-  if (isNarrow(menu)) {
-    parts.push(...scrollList(ctx, { id: 'multiplayer-list', owner: p, x: 800, top: contentTop, w: inner, h: BAND.bottom - PAD - contentTop,
-      items: optionItems(ctx, params, busy), store: listStore, busy }));
-  } else {
-    // Wide: a 2×2 toggle grid followed by any save error.
-    const m = rowMetrics(tokens(ctx)), gap = m.TARGET_GAP, colW = (inner - gap) / 2;
-    const rowH = [0, 1].map(r => Math.max(...OPTIONS.slice(r * 2, r * 2 + 2).map(o => rowHeight(colW, o[1], o[2], m))));
-    OPTIONS.forEach((option, i) => {
-      const r = Math.floor(i / 2), c = i % 2, y = contentTop + (r ? rowH[0] + gap : 0) + rowH[r] / 2;
-      parts.push(toggleRow(ctx, params, busy, option, left + colW / 2 + c * (colW + gap), y, colW, rowH[r]));
-    });
-    if (params.status === 'error') parts.push(textPlate(ctx, 'multiplayer-save-error', 800, contentTop + rowH[0] + rowH[1] + gap + 20, inner, saveError(ctx)));
-  }
+  const model = () => ({ signedIn: signedIn(), ageBand: multiplayerAgeBand(), preferences: multiplayerPreferences(),
+    busy: params.status === 'saving', error: params.status === 'error' });
+  const screen = mountScreen(ctx, createMultiplayerScreen, { model: model(), actions: {
+    setPreference(key, value) {
+      if (nav.current !== 'settings-multiplayer' || nav.params !== params) return;
+      if (!signedIn() || !['adult', 'teen'].includes(multiplayerAgeBand())) {
+        restrictMultiplayer(); nav.refresh(); return;
+      }
+      if (multiplayerState.failNextSave) {
+        multiplayerState.failNextSave = false; params.status = 'error';
+      } else {
+        multiplayerState.preferences[key] = value; params.status = null;
+      }
+      screen.update(model());
+    },
+  } });
   demoAction({ kit, name: 'multiplayer-save-failure', label: 'Save unavailable', onSelect: () => { multiplayerState.failNextSave = true; } });
-  return parts;
+  return screen.parts;
 }
-// ---- Safety and More (account data): the kit's shared Safety / Data presenters ----------------------------------
-// This host supplies the review-local athletes, mute/block/report facts, copy and controls, and routes every named
-// intent (view changes stay host routes: settings-safety → safety-report → safety-confirm).
+// Friends owns athlete selection. Shared safety views handle reasons and confirmation.
 const SAFETY_REASONS = ['Offensive handle', 'Harassment', 'Cheating'];
 const on = label => ({ label, enabled: true });
 function safetyModel(view, params) {
@@ -330,11 +287,9 @@ function safetyModel(view, params) {
   const base = { view, athletes: FRIENDS.slice(0, 3).map(f => ({ id: f.handle, label: f.handle, enabled: true })), selected,
     reasons: SAFETY_REASONS.map(r => ({ id: r, label: r, enabled: true })), reasonId: params.reason ?? null,
     operation: view === 'confirm' ? (report ? 'report' : unblock ? 'unblock' : 'block') : null, history: [], confirmation: [], controls: {} };
-  if (view === 'manage') return { ...base, title: 'Safety', subtitle: 'Choose an athlete to manage mute, block and report options.',
-    emptyMessage: 'No athletes to manage.',
-    controls: selected ? { mute: on(selected.muted ? 'Unmute' : 'Mute'), block: on(selected.blocked ? 'Unblock' : 'Block'), report: on('Report') } : {},
-    history: selected ? [{ text: multiplayerState.reports.some(r => r.handle === handle) ? 'Report could not be sent. Try again later.' : 'Choose Report to select a reason before sending.', role: 'small', weight: 700 },
-      { text: 'In a live room, use Mute, Block, Report or Leave whenever you need to.', role: 'small', tone: 'muted' }] : [] };
+  if (report && params.unavailable) return { ...base, title: 'Report unavailable', subtitle: handle,
+    confirmation: [{ text: 'Report could not be sent. Try again later.', weight: 700 }, { text: params.reason }],
+    controls: { cancel: on('Done'), confirm: { label: 'Send report', enabled: false } } };
   if (view === 'report') return { ...base, title: `Report ${handle}`, subtitle: 'Choose a reason. You can check it before sending.' };
   return { ...base, title: report ? 'Send this report?' : `${unblock ? 'Unblock' : 'Block'} ${handle}?`,
     subtitle: report ? 'Check the athlete and reason before sending.' : 'Confirm your blocked-list change.',
@@ -342,19 +297,21 @@ function safetyModel(view, params) {
       : [{ text: unblock ? 'Remove this athlete from your blocked list?' : 'Add this athlete to your blocked list?' }],
     controls: { cancel: on('Cancel'), confirm: on(report ? 'Send report' : unblock ? 'Unblock' : 'Block') } };
 }
+const socialReturn = p => p.origin === 'settings-friends'
+  ? ['settings-friends', { selected: p.selected, query: p.query }]
+  : ['friends', { sec: 'list' }];
 function safetyScreen(view) {
   return ctx => {
     const { nav, params = {} } = ctx;
-    const toManage = handle => nav.go('settings-safety', { handle });
+    const toManage = () => nav.go(...socialReturn(params));
     const screen = mountScreen(ctx, createSafetyScreen, { model: safetyModel(view, params), actions: {
-      chooseAthlete: id => nav.go('settings-safety', { handle: id }),
-      setMuted(id, muted) { if (muted) multiplayerState.muted.add(id); else multiplayerState.muted.delete(id); screen.update(safetyModel(view, params)); },
-      requestBlock: (id, operation) => nav.go('safety-confirm', { handle: id, action: operation }),
-      requestReport: id => nav.go('safety-report', { handle: id }),
       chooseReason: (id, reason) => nav.go('safety-confirm', { ...params, handle: id, action: 'report', reason }),
       cancel: id => toManage(id ?? params.handle),
       confirmBlock(id, operation) { if (operation === 'unblock') multiplayerState.blocked.delete(id); else multiplayerState.blocked.add(id); toManage(id); },
-      sendReport(id, reason) { multiplayerState.reports.push({ handle: id, reason }); toManage(id); },
+      sendReport(id, reason) {
+        multiplayerState.reports.push({ handle: id, reason });
+        screen.update(safetyModel(view, { ...params, unavailable: true }));
+      },
     } });
     return screen.parts;
   };
@@ -372,8 +329,8 @@ function dataModel(route, params, menu) {
     legal: [{ ...control('data-copyright', 'Copyright / DMCA', Boolean(accountLegalUrls.copyright)), kind: 'legal' },
       { ...control('data-info', 'Info'), kind: 'legal' }, { ...control('data-policy', 'Privacy Policy'), kind: 'policy' },
       { ...control('data-terms', 'Terms', Boolean(accountLegalUrls.terms)), kind: 'legal' }],
-    personal: [{ ...control('data-delete', 'Delete my account'), kind: 'deletion' }, { ...control('data-download', 'Download my data'), kind: 'download' },
-      { ...control('data-sharing', 'Sharing & privacy'), kind: 'sharing' }], note: null };
+    personal: [{ ...control('data-delete', 'Delete my account', signedIn()), kind: 'deletion' }, { ...control('data-download', 'Download my data', signedIn()), kind: 'download' },
+      { ...control('data-sharing', 'Sharing & privacy', signedIn()), kind: 'sharing' }], note: null };
   if (route === 'privacy-policy') return { view: 'policy', title: 'Privacy policy', subtitle: 'Understand your sharing choices and device permissions.',
     paragraphs: POLICY.map((text, i) => ({ id: i ? `privacy-policy-copy-${i}` : 'privacy-policy-copy', text })),
     fullPolicy: control('privacy-policy-open', isNarrow(menu) ? 'Full policy' : 'Read full privacy policy'), done: control('privacy-policy-done', 'Done') };
@@ -409,9 +366,9 @@ export const multiplayerScreens = {
   // Signup step 'multiplayer' uses the onboarding shell (no Home shared bars); Back → Country.
   'multiplayer-options': { build: options, strip: false, onboarding: true, back: p => ['country', countryParams(p)] },
   'settings-multiplayer': { build: options, back: target },
-  'settings-safety': { build: safetyScreen('manage'), back: () => ['home-v2', { panel: 'settings' }] },
-  'safety-confirm': { build: safetyScreen('confirm'), back: p => ['settings-safety', { handle: p.handle }] },
-  'safety-report': { build: safetyScreen('report'), back: p => ['settings-safety', { handle: p.handle }] },
+  'settings-friends': { build: socialScreen('Friends', multiplayerState), back: () => ['home-v2', { panel: 'settings' }] },
+  'safety-confirm': { build: safetyScreen('confirm'), back: socialReturn },
+  'safety-report': { build: safetyScreen('report'), back: socialReturn },
   'settings-data': { build: dataScreen, back: () => ['home-v2', { panel: 'settings' }] },
   'account-data-download': { build: dataScreen, back: () => ['settings-data', {}] },
   'account-data-delete': { build: dataScreen, back: () => ['settings-data', {}] },

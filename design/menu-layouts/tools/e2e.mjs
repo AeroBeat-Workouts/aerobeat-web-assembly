@@ -2744,7 +2744,7 @@ const cards = row => page.evaluate(row => [...window.__ml.kit.items].filter(i =>
 // drawn text >= TEXT_MIN, live targets >= TARGET_MIN, >= TARGET_GAP between adjacent targets and strokes >= STROKE_MIN,
 // all from the live kit profile (kit.metrics: desktop 14/44/12, phone 22/75/16, VR 25/75/25; tools/legibility.mjs).
 const LINT_ROUTES = new Set(['home-v2', 'home-v2-info', 'home-v2-preview', 'home-v2-theme', 'home-v2-audio', 'home-v2-camera-controls', 'home-v2-achievements', 'home-v2-calibration',
-  'home-v2-create', 'home-v2-recordings', 'home-v2-avatar', 'settings-multiplayer', 'settings-safety', 'settings-data', 'safety-confirm', 'safety-report',
+  'home-v2-create', 'home-v2-recordings', 'home-v2-avatar', 'home-v2-icon', 'settings-multiplayer', 'settings-friends', 'settings-data', 'safety-confirm', 'safety-report',
   'account-data-download', 'account-data-delete', 'privacy-policy', 'pause', 'pause-calibration', 'between', 'confirm',
   'setup', 'setup-webcam', 'setup-vr', 'tpose', 'age', 'country', 'multiplayer-options', 'signin', 'handle', 'avatar',
   'u13-parent', 'u13-pending', 'u13-approved', 'u13-parent-dashboard', 'u13-parent-confirm']);
@@ -3283,7 +3283,7 @@ async function observeAchievementFlash() {
       return t / (d.length / 4);
     };
     const sample = () => {
-      const cards = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && /^v2-achievement-[^-]/.test(i.key ?? '') && i.key !== 'v2-achievements-panel');
+      const cards = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && ['settings-achievements-first-steps', 'settings-achievements-aero'].includes(i.key));
       if (cards.length) window.__mlAchievementSamples.push({ t: performance.now(), rows: cards.map(i => ({ key: i.key, show: i.show, lum: lum(i) })) });
       if (performance.now() < end) requestAnimationFrame(sample);
     };
@@ -3292,7 +3292,7 @@ async function observeAchievementFlash() {
 }
 async function checkAchievementFlash(label) {
   const samples = await page.evaluate(() => window.__mlAchievementSamples || []);
-  const SELECTED = 'v2-achievement-first-steps', THRESHOLD = 4; // mean luminance units (0–255)
+  const SELECTED = 'settings-achievements-first-steps', THRESHOLD = 4; // mean luminance units (0–255)
   const series = key => samples.map(s => s.rows.find(r => r.key === key)).filter(r => r && r.lum !== null && r.show > 0);
   const settled = rows => rows.length ? rows[rows.length - 1].lum : null; // after the 0.4 s decay the card is at rest
   const sel = series(SELECTED), selRest = settled(sel), selPeak = sel.length ? Math.max(...sel.map(r => r.lum)) : null;
@@ -3525,32 +3525,49 @@ async function checkMultiplayer() {
 }
 async function checkSafetyAndData() {
   await setupV2(); await navSettings();
-  await step('v2-settings-safety', 'settings-safety'); await checkpoint();
-  const before = (await part('safety-mute'))?.label;
-  await change('safety-mute'); ok((await part('safety-mute'))?.label !== before, 'native Mute changes the selected athlete only');
-  await change('safety-mute'); ok((await part('safety-mute'))?.label === before, 'native Unmute restores the selected athlete');
-  await step('safety-block', 'safety-confirm'); await step('safety-confirm-cancel', 'settings-safety');
-  ok((await part('safety-block'))?.label === 'Block', 'cancelled Block leaves athlete unblocked');
-  await step('safety-block', 'safety-confirm'); await step('safety-confirm-yes', 'settings-safety');
-  ok((await part('safety-block'))?.label === 'Unblock', 'confirmed Block updates the review-local athlete');
-  await step('safety-report', 'safety-report'); await step('safety-reason-1', 'safety-confirm');
+  ok(!await part('v2-settings-safety'), 'Friends replaces Safety');
+  await step('v2-settings-friends', 'settings-friends'); await checkpoint();
+  const choose = async key => {
+    if (await part('social-tab-options') && !await part(`social-${key}`)) await change('social-tab-options');
+    await change(`social-${key}`);
+  };
+  const openFirst = async () => { if (!await part('social-card-0')) await choose('friends'); await change('social-card-0'); };
+  await choose('show'); ok(!!await part('social-qr') && !await part('social-entry'), 'Show friend code displays the QR only');
+  await choose('scan'); ok(!!await part('social-entry') && !await part('social-qr'), 'Scan has separate manual entry');
+  await choose('friends'); await openFirst(); await change('social-mute-0');
+  await change('social-card-1'); ok(!!await part('social-mute-1'), 'Mute leaves other athletes unchanged'); await change('social-close');
+  await openFirst(); await change('social-unmute-0'); await openFirst();
+  ok(!!await part('social-mute-0'), 'Unmute restores the selected athlete');
+  await step('social-block-0', 'safety-confirm'); await step('safety-confirm-cancel', 'settings-friends');
+  await openFirst(); ok(!!await part('social-block-0'), 'cancelled Block leaves athlete unblocked');
+  await step('social-block-0', 'safety-confirm'); await step('safety-confirm-yes', 'settings-friends');
+  await choose('blocked'); await change('social-card-0');
+  ok(!!await part('social-unblock-0'), 'confirmed Block updates the review-local athlete');
+  await step('social-unblock-0', 'safety-confirm'); await step('safety-confirm-yes', 'settings-friends');
+  await openFirst(); await step('social-flag-0', 'safety-report'); await step('safety-reason-1', 'safety-confirm');
   ok((await part('safety-confirm-body'))?.text.includes('Harassment'), 'Report confirmation retains the selected reason');
-  await step('safety-confirm-yes', 'settings-safety');
-  ok(await page.evaluate(() => window.__ml.multiplayerState.reports.some(r => r.reason === 'Harassment')) && (await part('safety-history'))?.text.some(t => t.includes('could not be sent')), 'review-local report retains the reason and honestly reports it was not sent');
+  await change('safety-confirm-yes');
+  ok(await page.evaluate(() => window.__ml.multiplayerState.reports.some(r => r.reason === 'Harassment')) && (await part('safety-confirm-body'))?.text.some(t => t.includes('could not be sent')), 'review-local report retains the reason and honestly reports it was not sent');
+  await step('safety-confirm-cancel', 'settings-friends');
   await navSettings(); await step('v2-settings-data', 'settings-data');
   await step('data-download', 'account-data-download');
   ok((await part('account-rights-explanation'))?.text.some(t => t.includes('Account download is unavailable')), 'Download my data honestly reports the unavailable account archive');
   await step('account-rights-done', 'settings-data'); await step('data-delete', 'account-data-delete');
   ok(await part('data-delete-confirm') === null, 'Delete requires a separate native review before confirmation');
+  await step('data-delete-review', 'account-data-delete');
+  await step('account-rights-done', 'settings-data');
+  ok(await page.evaluate(() => window.__ml.state.account === 'free'), 'Keep my account returns to More without deleting');
+  await step('data-delete', 'account-data-delete');
+  ok(await part('data-delete-confirm') === null, 'Cancellation clears confirmation on reopen');
   await step('data-delete-review', 'account-data-delete'); await change('data-delete-confirm');
   ok(!!await part('data-delete-unavailable') && await page.evaluate(() => window.__ml.state.account === 'free'), 'confirmed review deletion reports unavailable and never deletes the real account');
   await step('account-rights-done', 'settings-data'); await backToHome();
 }
 async function checkMoreLegal() {
   const links = [
-    ['data-terms', 'https://www.aerobeat-workouts.com/legal/terms/', /Terms/i],
-    ['data-policy', 'https://www.aerobeat-workouts.com/legal/privacy/', /Privacy/i],
-    ['data-copyright', 'https://www.aerobeat-workouts.com/help/copyright/', /Copyright/i],
+    ['data-terms', new URL('./legal/terms/index.html', page.url()).href, /Terms/i],
+    ['data-policy', new URL('./legal/privacy/index.html', page.url()).href, /Privacy/i],
+    ['data-copyright', new URL('./help/copyright/index.html', page.url()).href, /Copyright/i],
   ];
   for (const [label, account, years] of [['guest', 'guest', null], ['teen', 'free', 15], ['subscriber', 'premium', 30]]) {
     await setupV2({}, account);
@@ -3579,7 +3596,10 @@ async function checkMoreLegal() {
       if (key === 'data-policy') await step('privacy-policy-done', 'settings-data');
       ok(await screen() === 'settings-data', `${label} legal navigation preserves More as its return context`);
     }
-    ok(!!await part('data-download') && !!await part('data-delete'), `${label} legal entries sit alongside existing data-rights entries`);
+    for (const id of ['data-download', 'data-delete', 'data-sharing']) {
+      const entry = await part(id);
+      ok(!!entry && Boolean(entry.disabled) === (account === 'guest'), `${label} ${id} requires an account without blocking legal links`);
+    }
     ok(await page.evaluate(before => window.__ml.state.account === before.account
       && JSON.stringify(window.__ml.multiplayerState.preferences) === before.preferences
       && window.__mlMediaRequests.length === before.media, before), `${label} legal navigation does not sign in, change sharing choices or open microphone/camera`);
@@ -5918,7 +5938,7 @@ await observeAchievementFlash();
 await step('v2-activity-achievement-1', 'home-v2-achievements'); await checkpoint();
 ok(await page.evaluate(() => window.__ml.nav.params.achievementId === 'first-steps'), 'native achievement icon opens Achievements with the specific earned item');
 await checkAchievementFlash('native Activity entry');
-await checkInnerPadding('v2-achievements-panel', ['v2-achievement-first-steps', 'v2-achievement-aero']);
+await checkInnerPadding('settings-achievements', ['settings-achievements-first-steps', 'settings-achievements-aero']);
 await backToHome(); await change('v2-community-activity');
 if (!(await part('v2-activity-up'))?.disabled) await change('v2-activity-up');
 await scrollFeed('activity');
@@ -6732,21 +6752,63 @@ async function checkNavOptions(panelsShown) {
   // Nav switches and resizes rebuild the persistent bars (new geometry); rebase identities on the default option A.
   await rebaseSharedBars();
 }
-// #291: do not expose the new editor before mockup approval, even for Premium.
+// On a fresh reopen there is no prior gear frame to mistake for the edited actor.
+async function checkAvatarDrag() {
+  const frame = () => {
+    const figure = [...window.__ml.kit.items].find(i => i.key === 'avatar-figure' && i.alive && !i.removing && !i.hidden);
+    if (!figure) return null;
+    const c = figure.canvas, pixels = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let count = 0, hash = 0;
+    for (let j = 3; j < pixels.length; j += 4) if (pixels[j] > 16) {
+      count++; hash = (hash * 31 + j + pixels[j - 1]) >>> 0;
+    }
+    return count > 500 ? { hash } : null;
+  };
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  try {
+    const first = await (await page.waitForFunction(frame, null, { polling: 200, timeout: 15000 })).jsonValue();
+    await page.waitForTimeout(400);
+    ok((await page.evaluate(frame))?.hash === first.hash, 'Reduced motion holds the reopened actor still');
+    const { x, y } = await projected('avatar-figure');
+    await page.mouse.move(x, y); await page.mouse.down();
+    try { await page.mouse.move(x + 90, y, { steps: 12 }); } finally { await page.mouse.up(); }
+    await page.waitForTimeout(400);
+    const turned = await page.evaluate(frame);
+    ok(turned && turned.hash !== first.hash, 'Dragging turns the rendered actor');
+    await page.mouse.move(x - 75, y, { steps: 6 }); await page.waitForTimeout(400);
+    ok((await page.evaluate(frame))?.hash === turned.hash, 'Moving after release no longer turns the actor');
+  } finally { await page.emulateMedia({ reducedMotion: null }); }
+}
+// #412–413: the approved editor replaces the title-only hold. Icons remain separate.
 async function checkAvatar() {
-  const body = () => page.evaluate(() => [...window.__ml.kit.items]
-    .filter(i => i.alive && !i.removing && !i.hidden && i.root.enabled && !i.key?.startsWith('v2-'))
-    .map(i => i.key));
+  const readAvatar = () => page.evaluate(() => structuredClone(window.__ml.avatarV2State));
   for (const tier of ['free', 'premium']) {
     await setupV2({}, tier); await navSettings();
-    const before = await page.evaluate(() => JSON.stringify(window.__ml.avatarV2State));
     await step('v2-settings-avatar', 'home-v2-avatar'); await checkpoint();
-    ok((await v2()).panel === 'settings' && (await part('avatar-panel'))?.text.includes('Avatar')
-      && (await body()).join(',') === 'avatar-panel', `${tier}: Avatar title only, no editor or selectable icons`);
+    const before = await readAvatar(), style = before.value.style === 'A' ? 'B' : 'A';
+    await change(`avatar-style-${style}`); await change('avatar-tab-1'); await change('avatar-helmet');
+    const edited = await readAvatar();
+    ok(edited.value.style === style && edited.value.helmet === !before.value.helmet && edited.icon === before.icon,
+      `${tier}: style and helmet commit independently of Icon`);
+    if (await part('avatar-tab-preview')) await change('avatar-tab-preview');
+    ok(!!(await part('avatar-figure'))?.interactive, `${tier}: preview exposes a drag target`);
+    const mode = before.mode === 'flow' ? 'boxing' : 'flow';
+    await change(`avatar-${mode}`); await returnToSettings();
+    await step('v2-settings-avatar', 'home-v2-avatar'); await checkpoint();
+    const reopened = await readAvatar();
+    ok(reopened.mode === mode && reopened.value.style === style && reopened.value.helmet === edited.value.helmet,
+      `${tier}: editor retains style, gear and preview mode on reopen`);
+    if (await part('avatar-tab-preview')) await change('avatar-tab-preview');
+    await checkAvatarDrag();
+    await returnToSettings(); await step('v2-settings-icon', 'home-v2-icon'); await checkpoint();
+    const paid = await part('icon-premium-0');
+    ok(paid && !paid.hidden && paid.disabled === (tier === 'free') && paid.interactive === (tier === 'premium'),
+      `${tier}: paid icon availability matches entitlement`);
+    const previous = (await readAvatar()).icon;
+    await change(tier === 'premium' ? 'icon-premium-0' : 'icon-free-1');
+    const selected = await readAvatar();
+    ok(selected.icon !== previous && selected.value.style === style, `${tier}: selecting an icon preserves the editor`);
     await returnToSettings(); await checkpoint();
-    ok((await v2()).panel === 'settings' && !(await body()).includes('avatar-panel'), 'Avatar returns to Settings via navigation');
-    ok(await page.evaluate(() => JSON.stringify(window.__ml.avatarV2State)) === before,
-      `${tier}: no change to model, colours, Premium or achievement icon selection`);
   }
 }
 // Under-13 child accounts with parental consent (plan 2026-12-04 under13 §2–7, Bead z16y6; mockup):
