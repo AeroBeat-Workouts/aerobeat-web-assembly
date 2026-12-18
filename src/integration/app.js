@@ -744,6 +744,13 @@ async function flatGameCommand(command) {
     if (gameRunActive(run, map)) { flatUi.busy = false; say(`Could not ${command}: ${message(error)}`); syncFlatGameplay(flatUi.session); }
   } finally { if (state.run === run && run?.map === map) flatUi.busy = false; }
 }
+function showXrCountdown() {
+  showFlatGameplay("playing", { ...flatGameView(), busy: true });
+  // Don't fade the outgoing menu across the digit. The kit owns disposal.
+  for (const part of round5Host.kit.items) {
+    if (part.removing) { part.hidden = true; part.root.enabled = false; }
+  }
+}
 function syncBetween(gameplay) {
   const run = state.run;
   if (!gameRunActive() || flatUi.run !== run || flatUi.map !== run.map || run.exiting || run.preparation) return false;
@@ -754,14 +761,8 @@ function syncBetween(gameplay) {
   const resumeCountdown = playCountdown(gameplay, flatUi.view?.resumeCountdown);
   if (resumeCountdown) {
     // XR draws the digit on the lane sign, not on a second pause plate.
-    if (run.xr) {
-      showFlatGameplay("playing", { ...flatGameView(), busy: true });
-      // The outgoing menu normally fades through the first digit. Hide only
-      // retiring panels now; the kit still owns their disposal.
-      for (const part of round5Host.kit.items) {
-        if (part.removing) { part.hidden = true; part.root.enabled = false; }
-      }
-    } else showFlatGameplay("paused", { ...flatGameView(), busy: true, resumeCountdown });
+    if (run.xr) showXrCountdown();
+    else showFlatGameplay("paused", { ...flatGameView(), busy: true, resumeCountdown });
     return true;
   }
   const outgoing = run.songs.findLast((song, i) => (song.index ?? i) === run.position - 1 && song.map?.id === run.queue[run.position - 1]?.id);
@@ -779,6 +780,12 @@ function syncBetween(gameplay) {
 function syncFlatGameplay(gameplay = flatUi.session) {
   if (!gameRunActive() || flatUi.run !== state.run || flatUi.map !== state.run.map || state.run.exiting) return;
   if (gameplay !== undefined) flatUi.session = gameplay;
+  // Native VR can render the first digit before the start promise resolves.
+  // Retire the preparation card on that frame, without ending preparation.
+  if (state.run.xr && state.run.preparation && gameplay?.countdown?.reason === 'initial_start' && playCountdown(gameplay)) {
+    showXrCountdown();
+    return;
+  }
   // Store actual readiness during preparation, without replacing its owned card.
   // Stop/session events while exiting are ignored before they can poison state.
   if (flatUi.busy || state.run.preparation) return;
