@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**Dec 17, 11:13 PM ET — 0ruxr.45 #436 remains open.** 06f3 closed 685l #441 after independent review of Expert BeatSaver retention and 1l3p after Guest audience checks on desktop and phone (`a3701e21`). These do not prove signed-in personal or ranked Friends scores. Reconcile existing signed evidence before requesting any session. Leave catalog refresh and Fever ×8 for authorized playback only.
+
+7941 confirmed that Demo `adb14347` intentionally keeps the Aqua environment while changing the interface theme. Reviewers `a14bd7e0` and `2482e1a7` checked this distinction. All four desktop journeys were exercised on Demo and across earlier Game builds, not all on `7751b173`. No headset or full visual acceptance claimed.
+
 **Dec 17, 11:01 PM ET — 0ruxr.46 resolved.** Latest Game now serves `7751b173` with UI `1128c9a1`. The public HTML selected `integration-CUI5tftS.js`. Its SHA-256 `64f7f51ef5499ded3cf08a492d4d05857be6ba6b7dd31e4bec0fd853849c1f37` exactly matches the private Aero → Aqua replay. This verifies deployment of the tested entry, not another signed-in session on Latest. Demo, RC and Live were not changed.
 
 **Dec 17, 10:57 PM ET — 0ruxr.46.** Private Game `7751b173` passed the controlled replay. Aero audio advanced 0.011→2.615 seconds and Aqua 0.035→2.691 seconds after switching themes. Both workouts returned through Stop, Results and Home. No Retry. Both sign-outs passed. Fresh reviewer `6e15db77` verified the response digest and flow in `aerobeat-themes/r2/private-7751b173-1797565800.log`. This proves local desktop startup, not full-song playback. Pushed only the reviewed fix to Latest Game. The first manifest check still showed `a3701e21`; verify the served entry and digest before closing.
