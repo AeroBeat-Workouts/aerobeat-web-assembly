@@ -16,7 +16,7 @@ export function withPrimaryChrome(kit, initial, actions, selected, createBody) {
     ...(kit.metrics.id === 'mobile' ? {} : { width: 960 }), utilities: [
     { id: 'mode', icon: menu.xr.active ? 'exitvr' : 'fullscreen', onSelect: whileActive(actions.fullscreen) },
     { id: 'calibrate', icon: 'calibrate', tip: 'Calibrate', onSelect: whileActive(actions.calibrate) },
-    { id: 'settings', icon: 'settings', tip: 'Settings', onSelect: whileActive(actions.settings) },
+    { id: 'sound', icon: 'volume', onSelect: whileActive(actions.audio) },
   ], onSelect: whileActive(key => actions[key === 'search' && selected === 'search' ? 'searchRoute' : key]?.()) });
   const removeBars = () => { bars.dispose?.(); for (const p of bars) kit.remove(p); };
   try { body = createBody(); } catch (error) { removed = true; removeBars(); throw error; }
@@ -71,7 +71,7 @@ export function renderWeeklyGoal(kit, initial, actions) {
     return { selectedDays: progress?.goalDays ?? 3, completedDays: progress?.completedDays ?? null,
       disabled: Boolean(view.savingGoal), saveDisabled: false, saveLabel: null, showBack: false, backDisabled: false };
   };
-  return withPrimaryChrome(kit, initial, actions, 'home', () => {
+  return withPrimaryChrome(kit, initial, actions, initial.goalEntry ?? 'home', () => {
     const body = createWeeklyGoalScreen({ kit }, { model: model(initial), actions: { chooseDays: actions.chooseDays } });
     return { get parts() { return body.parts; }, reveal: options => body.reveal(options), remove: () => body.remove(),
       update: view => body.update(model(view)) };

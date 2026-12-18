@@ -30,6 +30,7 @@ export function utilityScreen(kit, initial, actions, selected, createBody, showB
       ...(!showBack ? [] : [{ id: 'back', icon: 'back', tip: 'Back', onSelect: () => request(actions.back) }]),
       { id: 'mode', icon: menu.xr.active ? 'exitvr' : 'fullscreen', onSelect: () => request(actions.fullscreen) },
       { id: 'calibrate', icon: 'calibrate', tip: 'Calibrate', onSelect: () => request(actions.calibrate) },
+      ...(selected === 'settings' && actions.audio ? [{ id: 'sound', icon: 'volume', onSelect: () => request(actions.audio) }] : []),
     ], onSelect: key => request(actions[key]) });
   const barFrame = () => JSON.stringify([kit.metrics, kit.layout, menu.xr.active]);
   let bars = createBars(), frame = barFrame(), body;
@@ -51,7 +52,7 @@ export function utilityScreen(kit, initial, actions, selected, createBody, showB
       p.set({ locked: false });
       disableTarget(menu, p, busy() || (key !== 'more' && !actions[key]));
     }
-    for (const [name, action] of [['v2-top-bar', 'account'], ['v2-utility-mode', 'fullscreen'], ['v2-utility-calibrate', 'calibrate'], ['v2-utility-back', 'back']]) {
+    for (const [name, action] of [['v2-top-bar', 'account'], ['v2-utility-mode', 'fullscreen'], ['v2-utility-calibrate', 'calibrate'], ['v2-utility-sound', 'audio'], ['v2-utility-back', 'back']]) {
       const target = bars.find(p => p.name === name);
       if (target) disableTarget(menu, target, busy() || !actions[action]);
     }
@@ -86,6 +87,9 @@ const entry = (r, busy) => ({ id: r.id, label: r.label, disabled: busy || Boolea
 export const renderSettingsV2 = (kit, view, actions) => publicUtility(kit, view, actions, 'settings', screens.createSettingsScreen,
   v => ({ disabled: Boolean(v.loading || v.saving), message: message(v) }),
   request => ({
+    audio: actions.audio && ((part, input) => request(actions.audio, part, input)),
+    avatar: actions.avatar && ((part, input) => request(actions.avatar, part, input)),
+    weekly: actions.weekly && ((part, input) => request(actions.weekly, part, input)),
     theme: actions.theme && ((part, input) => request(actions.theme, part, input)),
     data: actions.data && ((part, input) => request(actions.data, part, input)),
     'camera-menu-controls': actions['camera-menu-controls'] && ((part, input) => request(actions['camera-menu-controls'], part, input)),
@@ -130,6 +134,20 @@ export function renderAccountV2(kit, view, actions) {
   });
 }
 
+export const renderAvatarV2 = (kit, view, actions) => utilityScreen(kit, view, actions, 'settings', request => {
+  // Avatar owns its live controls and actor; identity refreshes only update the bars.
+  const body = screens.createAvatarScreen({ kit, menu: kit.menu }, { model: view.avatar, actions: {
+    createPreview: actions.createPreview, change: (value, mode) => request(actions.change, value, mode),
+  } });
+  return { get parts() { return body.parts; }, reveal: options => body.reveal(options), remove: () => body.remove(), update() {} };
+}, false);
+
+export const renderAudioV2 = (kit, view, actions) => publicUtility(kit, view, actions, 'settings', screens.createAudioScreen,
+  v => {
+    const channel = gain => ({ value: Math.round(gain * 10), ready: Number.isFinite(gain), previousDisabled: gain <= 0, nextDisabled: gain >= 1 });
+    return { music: channel(v.musicVolume), sfx: channel(v.sfxVolume), disabled: false, showBack: false };
+  }, request => ({ adjustVolume: (key, delta) => request(actions.adjustVolume, key, delta) }));
+
 export const renderCameraMenuControlsV2 = (kit, view, actions) => publicUtility(kit, view, actions, 'settings', screens.createCameraMenuControlsScreen,
   v => { const { title, subtitle, value, enabled, options, error } = v; return { title, subtitle, value, enabled, options, error }; },
   request => ({ setCameraControls: actions.setCameraControls && ((id, p, input) => request(actions.setCameraControls, id, p, input)) }));
@@ -167,9 +185,35 @@ export function renderOptionsV2(kit, view, actions) {
 }
 
 export const renderMoreV2 = (kit, view, actions) => publicUtility(kit, view, actions, 'settings', screens.createDataScreen,
-  () => ({ view: 'more', title: 'More', legalTitle: 'Legal', personalTitle: '', personal: [], note: null,
-    legal: [{ id: 'data-info', kind: 'legal', label: 'Info / About', available: true }] }),
-  request => ({ openLegal: (id, part, input) => { if (id === 'data-info') request(actions.info, part, input); } }));
+  v => v.policy ? { view: 'policy', title: 'Privacy policy', subtitle: 'Understand your sharing choices and device permissions.',
+    paragraphs: [
+      'Choose what you share in Multiplayer Options. You can change these choices in Settings.',
+      'Presence is for accepted friends. Your avatar and voice are for people in your lobby, who may include friends of friends. Saving a preference does not grant device permissions or start sharing.',
+      'Microphone access needs a separate local action and device permission when entering a room. You can continue muted.',
+      'Find Download my data and Delete my account in Settings, under More. Read the full privacy policy in your browser for more about your account information.',
+    ].map((text, i) => ({ id: i ? `privacy-policy-copy-${i}` : 'privacy-policy-copy', text })),
+    fullPolicy: { id: 'privacy-policy-open', label: kit.metrics.id === 'mobile' ? 'Full policy' : 'Read full privacy policy', available: true },
+    done: { id: 'privacy-policy-done', label: 'Done', available: true },
+  } : { view: 'more', title: 'More', legalTitle: 'Legal', personalTitle: 'Your data', note: null,
+    personal: [
+      { id: 'data-delete', kind: 'deletion', label: 'Delete my account', available: Boolean(v.signedIn && v.dataEligible) },
+      { id: 'data-download', kind: 'download', label: 'Download my data', available: Boolean(v.signedIn && v.dataEligible) },
+      { id: 'data-sharing', kind: 'sharing', label: 'Sharing & privacy', available: Boolean(v.signedIn) },
+    ],
+    legal: [
+      { id: 'data-copyright', kind: 'legal', label: 'Copyright / DMCA', available: true },
+      { id: 'data-info', kind: 'legal', label: 'Info', available: true },
+      { id: 'data-policy', kind: 'policy', label: 'Privacy Policy', available: true },
+      { id: 'data-terms', kind: 'legal', label: 'Terms', available: true },
+    ] },
+  request => ({
+    openDeletion: (_id, part, input) => request(actions.reviewDeletion, part, input),
+    openDownload: (_id, part, input) => request(actions.download, part, input),
+    openSharing: (_id, part, input) => request(actions.sharing, part, input),
+    openLegal: (id, part, input) => request(({ 'data-info': actions.info, 'data-copyright': actions.copyright, 'data-terms': actions.terms })[id], part, input),
+    openPolicy: (id, part, input) => request(id === 'privacy-policy-open' ? actions.fullPolicy : actions.policy, part, input),
+    done: (_id, part, input) => request(actions.done, part, input),
+  }));
 
 export const renderInfoAboutV2 = (kit, view, actions) => publicUtility(kit, view, actions, 'settings', screens.createInfoScreen,
   v => ({ title: v.title, notices: v.notices }),

@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import * as playlistScores from '../src/integration/playlist-scores.js';
-import { priorDailies } from '../src/integration/api-content.js';
+import { isApiPlaylist, priorDailies } from '../src/integration/api-content.js';
 import { readFileSync } from 'node:fs';
 import { createHash, webcrypto } from 'node:crypto';
 import { createGlobalScores, leaderboardPreference, publicSharing } from '../src/integration/global-scores.js';
@@ -23,10 +23,11 @@ import { effectiveAthleteDifficulty, difficultyLevels } from '../src/athlete-ada
 import { createCameraMenuControls, CAMERA_MENU_CONTROLS_SETTING } from '../src/integration/camera-menu-controls.js';
 import { bindNativeWebcamWrists } from '../src/menu/native-webcam.js';
 import { homeCardView, feedView } from '../src/integration/friends.js';
-import { renderHomeV2 } from '../src/integration/home-v2.js';
+import { renderHomeV2, renderWeeklyGoal } from '../src/integration/home-v2.js';
+import { guestWeek } from '../src/integration/guest-week.js';
 import { accountSummarySpec, renderPlaylistPreview, renderOptions, renderSetup, renderSetupWebcam } from '../src/integration/round5-primary.js';
 import { ISSUE_CHOICES, playlistIssueContext, issueFormUrl } from '../src/integration/round5-issue.js';
-import { renderSettingsV2, renderAccountV2, renderOptionsV2, renderMoreV2, renderInfoAboutV2 } from '../src/integration/settings-v2.js';
+import { renderAudioV2, renderAvatarV2, renderSettingsV2, renderAccountV2, renderOptionsV2, renderMoreV2, renderInfoAboutV2 } from '../src/integration/settings-v2.js';
 import { renderPreviewV2 } from '../src/integration/preview-v2.js';
 import { previewScreenModel } from '../src/integration/preview-screen-model.js';
 import { videoPreference } from '../src/integration/video-preference.js';
@@ -216,7 +217,7 @@ function fixture({storage, search = ''} = {}) {
     createGlobalScores, leaderboardPreference, publicSharing, leaderboardBoard, leaderboardRun, crypto: webcrypto,
     renderPrivacyV2: utilityIntentSpy('privacy-v2'),
     renderSettingsV2: settingsIntentSpy('settings-v2', renderSettingsV2),
-    renderMoreV2, renderInfoAboutV2: settingsIntentSpy('info-v2', renderInfoAboutV2),
+    renderAudioV2, renderMoreV2, renderInfoAboutV2: settingsIntentSpy('info-v2', renderInfoAboutV2),
     renderAccountV2: settingsIntentSpy('account-v2', renderAccountV2),
     renderOptionsV2: settingsIntentSpy('options-v2', renderOptionsV2),
     previewScreenModel, BRAND_PROVIDER_LOGO_URL: 'provider.svg', pendingPreview: false, previewShareActions: () => ({}),
@@ -246,7 +247,7 @@ function fixture({storage, search = ''} = {}) {
         calls.push(['leaderboard-read', path]);
         return { status: 200, body: { eligible: true, enabled: false } };
       }
-      calls.push(['privacy-api', path, options]);
+      calls.push([path.startsWith('/v1/me?tz=') && !options ? 'week-read' : 'privacy-api', path, options]);
     } } },
     themeCatalog: JSON.parse(readFileSync(new URL('../src/integration/theme-catalog.json', import.meta.url), 'utf8')),
     ...Object.fromEntries(thumbnailImports.map(([, name, path]) => [name, new URL(path, new URL('../src/integration/app.js', import.meta.url)).href])),
@@ -276,7 +277,7 @@ function fixture({storage, search = ''} = {}) {
       getWorkoutModifiersSnapshot() { return {...modifiers,locked:false}; },
       async setWorkoutModifiers(next) {Object.assign(modifiers,next);calls.push(['modifiers',next]);},
       async selectGameplayAxes(id) { calls.push(['axes', id]); this.lastGameplayRulesetId = id; } },
-    createMenuKit: () => kit, attachSharedMenuFraming: (_menu, _host, _visible, refresh) => { context.framingRefresh = refresh; return () => {}; }, renderHomeV2,
+    createMenuKit: () => kit, attachSharedMenuFraming: (_menu, _host, _visible, refresh) => { context.framingRefresh = refresh; return () => {}; }, renderHomeV2, renderWeeklyGoal, guestWeek,
     ONBOARDING_V2_ROUTES,
     // Record Root's actual route/view/actions while running the real public adapter.
     // Canvas/native kit doubles provide source lifecycle proof only.
@@ -307,6 +308,7 @@ function fixture({storage, search = ''} = {}) {
     applyHomeTheme() {}, previewPlaylist: () => daily, showAccountPlace() {}, startDeviceSignIn() { calls.push(['device']); },
     message: (e) => String(e), say(s) { calls.push(['say', s]); }, isLocalBirthday: () => false,
   };
+  context.isApiPlaylist = isApiPlaylist;
   context.priorDailies = priorDailies;
   vm.createContext(context);
   vm.runInContext(source.match(/^const MOUSE_MENU_KEY = .*;$/m)[0], context);
@@ -1716,7 +1718,7 @@ test('activated Friends/Privacy/Themes retain the same shared factory/framing', 
   assert.equal(legacy.length, 1); assert.equal(legacy[0].disposals, 1); assert.equal(shared.length, 1);
   host.show('themes', build); assert.equal(host.kit, shared[0]); assert.equal(shared[0].disposals, 0); assert.equal(legacy.length, 1);
   const framing = readFileSync(new URL('../src/integration/home-kit.js', import.meta.url), 'utf8');
-  assert.match(framing, /framedScreens: new Set\(\['home', 'weekly-goal', 'preview', 'results', 'search', 'library', 'create', 'archive', 'for-you', 'settings', 'settings-more', 'info', 'friends', 'account', 'options', 'privacy', 'themes', 'camera-menu-controls', \.\.\.ONBOARDING_V2_ROUTES\]\)/);
+  assert.match(framing, /framedScreens: new Set\(\['home', 'weekly-goal', 'preview', 'results', 'search', 'library', 'create', 'archive', 'for-you', 'settings', 'audio', 'avatar', 'settings-more', 'privacy-policy', 'info', 'friends', 'account', 'options', 'privacy', 'themes', 'camera-menu-controls', \.\.\.ONBOARDING_V2_ROUTES\]\)/);
   const routes = source.match(/sharedRoutes: \[([^\]]+)\]/)?.[1];
   assert.ok(routes);
   for (const route of ['home', 'preview', 'search', 'settings', 'friends', 'account', 'options', 'privacy', 'themes', 'playing', 'paused', 'between']) assert.ok(routes.includes(`"${route}"`), `shared route ${route}`);
@@ -1754,6 +1756,24 @@ test('actual Settings preserves identity/navigation and opens the host-owned nat
   assert.equal(library[1].signedIn,true);assert.equal(library[1].handle,'ActualAthlete#1234');assert.equal(library[1].libraryState.filter,'recent');
   assert.ok(f.part('library-body'));f.part('library-home').onSelect();assert.equal(c.round5Host.route,'home');
   assert.equal(f.calls.some(v => v[0] === 'privacy-api' || v[0] === 'capture-opt-out' || v[0] === 'body-calibration'), false);
+});
+
+test('Guest Settings opens the shared weekly goal without a Back button and survives reframing', () => {
+  const f = fixture(), c = f.context;
+  const entries = [];
+  c.renderWeeklyGoal = (kit, view, actions) => {
+    entries.push(view.goalEntry);
+    return renderWeeklyGoal(kit, view, actions);
+  };
+  c.probe.showRound5('settings');
+  const goal = f.part('settings-weekly'); goal.onSelect(goal, {});
+  assert.equal(c.round5Host.route, 'weekly-goal');
+  assert.equal(f.part('v2-utility-back'), undefined);
+  c.framingRefresh();
+  assert.equal(c.round5Host.route, 'weekly-goal');
+  c.probe.showRound5('home');
+  c.probe.showRound5('weekly-goal');
+  assert.deepEqual(entries, ['settings', 'settings', 'home']);
 });
 
 test('Guest Settings opens build identity and third-party notices and returns to Settings', () => {
@@ -1913,6 +1933,77 @@ test('Themes: only four registered worlds for every tier, including admin and XR
   assert.equal(storage.get('aerobeat.athleteThemeId'), 'new-years');
   assert.equal(calls.filter(call => call[0] === 'world').length, 3);
   menu.xr.active = false; setTheme('frutiger-aqua');
+});
+
+test('Settings → Avatar retains selections on reopen and isolates retired controls and owners', () => {
+  const f = fixture(), c = f.context, frames = [];
+  const click = id => { const part = f.part(id); assert.ok(part, id); part.onSelect(part, {}); };
+  f.menu.app.graphicsDevice.canvas.addEventListener = () => {};
+  f.menu.xr.onPress = () => () => {};
+  c.renderAvatarV2 = renderAvatarV2;
+  // Keep the SDK controls and host live; observe only the renderer boundary.
+  let destroyed = 0;
+  c.createActorPreview = () => ({
+    update(value, mode) { frames.push([value.style, mode]); },
+    destroy() { destroyed++; },
+  });
+  c.probe.showRound5('settings');
+  click('settings-avatar');
+  assert.equal(c.round5Host.route, 'avatar');
+  assert.deepEqual(frames.at(-1), ['A', 'flow']);
+  click('avatar-style-B');
+  click('avatar-boxing');
+  assert.deepEqual(frames.slice(1), [['B', 'flow'], ['B', 'boxing']]);
+  const staleStyle = f.part('avatar-style-A'), staleMode = f.part('avatar-flow');
+  click('v2-nav-settings');
+  assert.equal(destroyed, 1);
+  staleStyle.onSelect(staleStyle, {});
+  staleMode.onSelect(staleMode, {});
+  assert.equal(frames.length, 3);
+  click('settings-avatar');
+  assert.deepEqual(frames[3], ['B', 'boxing']);
+
+  for (const athleteId of ['first', 'second', null]) {
+    click('v2-nav-settings');
+    c.auth.athlete = athleteId ? { athleteId, displayName: athleteId } : null;
+    click('settings-avatar');
+    assert.equal(c.vertical.avatar.owner, athleteId);
+    assert.deepEqual(frames.at(-1), ['A', 'flow']);
+    click('avatar-style-B');
+    staleMode.onSelect(staleMode, {});
+    assert.equal(c.vertical.avatar.owner, athleteId);
+    assert.equal(c.vertical.avatar.value.style, 'B');
+  }
+  click('v2-nav-settings');
+  assert.equal(destroyed, 5);
+});
+
+test('Audio opens from the primary bar and Settings, and updates the actual shared mix', () => {
+  const f = fixture(), c = f.context;
+  const click = id => { const part = f.part(id); assert.ok(part, id); part.onSelect(part, {}); };
+  c.probe.showRound5('home');
+  assert.equal(f.part('v2-utility-settings'), undefined);
+  click('v2-utility-sound');
+  assert.equal(c.round5Host.route, 'audio');
+  assert.equal(f.part('v2-utility-back'), undefined);
+  click('v2-audio-music-next');
+  assert.equal(c.getAudioMixSnapshot().musicVolume, 0.6);
+  const stale = f.part('v2-audio-music-next');
+  click('v2-nav-settings');
+  stale.onSelect(stale, {});
+  assert.equal(c.getAudioMixSnapshot().musicVolume, 0.6);
+  click('settings-audio');
+  click('v2-audio-sfx-prev');
+  assert.equal(c.getAudioMixSnapshot().sfxVolume, 0.4);
+  assert.equal(c.getAudioMixSnapshot().musicVolume, 0.6);
+  for (let i = 0; i < 4; i++) {
+    click('v2-audio-music-next');
+    click('v2-audio-sfx-prev');
+  }
+  assert.equal(c.getAudioMixSnapshot().musicVolume, 1);
+  assert.equal(c.getAudioMixSnapshot().sfxVolume, 0);
+  assert.equal(f.part('v2-audio-music-next').target.disabled, true);
+  assert.equal(f.part('v2-audio-sfx-prev').target.disabled, true);
 });
 
 test('Themes source binding: four registered default imports, shared route, Settings entry and no legacy theme place', () => {
