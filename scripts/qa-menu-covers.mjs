@@ -67,14 +67,17 @@ function observe() {
   }
   const recordOf = texture => textures.get(texture?.impl?._glTexture);
   const timeline = {}, first = {}, seen = new Set();
-  let previous, current;
+  let previous, current, selectedImages = new Set();
   function sample() {
     const x = window.__integration, r = x.round5, route = r.route, ms = performance.now();
     if (route && !(route in timeline)) timeline[route] = ms;
-    if (!['home', 'preview', 'library'].includes(route) || !r.kit) return;
+    const grid = route === 'library' || route === 'search';
+    if ((!grid && route !== 'home' && route !== 'preview') || !r.kit) return;
     const daily = x.content.playlistOfTheDay, items = [...r.kit.items];
-    const keys = new Map([['v2-hero', daily], ['preview-cover', daily]]);
-    for (const song of daily.maps) {
+    const standalone = /^beatsaver:([a-f0-9]+)@/i.exec(r.playlistId);
+    const songs = standalone ? [{ id: standalone[1] }] : daily.maps;
+    const keys = new Map([['v2-hero', daily], ['preview-cover', standalone ? null : daily], ['preview-song-cover', songs[0]]]);
+    for (const song of songs) {
       const key = `preview-song-${song.id ?? song.mapId ?? song.collectionId}`;
       keys.set(key, song); keys.set(`${key}-copy`, song);
     }
@@ -84,7 +87,9 @@ function observe() {
       if (!item.alive || item.removing || item.hidden || !item.root.enabled || item.show < .95) continue;
       if (route === 'home' && key !== 'v2-hero' && !key?.startsWith('v2-card-')) continue;
       if (route === 'preview' && !keys.has(key)) continue;
-      if (route === 'library' && !/^search-result-\d+$/.test(key)) continue;
+      if (grid && !/^search-result-\d+$/.test(key)) continue;
+      // A split row has a separate invisible hit target with no cover of its own.
+      if (route === 'preview' && items.some(i => i.alive && !i.removing && i.key === `${key}-copy`)) continue;
       const card = item.readPlaylist?.(), model = keys.get(key);
       const canvas = recordOf(item.tex);
       const art = item.plateMat?.getParameter('uCover')?.data ?? item.coverTexture;
@@ -94,21 +99,27 @@ function observe() {
       const paintedArt = urls.some(url => url && canvas?.images?.has(new URL(url, location.href).href));
       const png = (model?.coverVariants ?? model?.maps?.[0]?.coverVariants)?.png;
       const pngUploaded = !!(png && canvas?.base?.canvas && canvas.images?.has(new URL(png, location.href).href));
-      // Library's tile reader exposes hover text, not the artwork URL.
-      const tileImage = route === 'library' && [...(canvas?.images ?? [])].some(url => /^https?:/.test(url));
+      // Grid readers expose hover text, not URLs. Standalone rows also paint a
+      // provider logo, so require the selected BeatSaver version's actual cover.
+      if (route === 'search' && key === 'search-result-0' && canvas?.images?.size) selectedImages = canvas.images;
+      const tileImage = [...(canvas?.images ?? [])].some(url => grid ? /^https?:/.test(url) :
+        route === 'preview' && standalone && selectedImages.has(url));
       const ready = !!(canvas?.base && (direct?.base || paintedArt || tileImage));
       if (direct) seen.add(direct.id);
       const width = direct?.base?.width, compressed = !!direct?.base?.compressed;
-      parts.push({ key, ready, pngUploaded, width, compressed, canvas: canvas?.id, direct: direct?.id });
+      parts.push({ key, ready, pngUploaded, width, height: direct?.base?.height, compressed,
+        canvas: canvas?.id, canvasWidth: item.canvas?.width, canvasHeight: item.canvas?.height,
+        direct: direct?.id, name: card?.name, provider: route === 'search' ? card?.hover?.summary?.split(' · ').at(-1) : undefined });
       if (ready) {
         first[key] ??= ms;
         if (direct) first[`${key}:${width}`] ??= ms;
       }
     }
-    const signature = JSON.stringify([route, parts]);
+    const globalBoard = route === 'preview' && items.some(p => p.key === 'preview-results-board' && p.alive && !p.removing && p.disabled && p.fade > 1);
+    const signature = JSON.stringify([route, globalBoard, parts]);
     if (signature !== previous) {
       previous = signature;
-      current = { route, ms, parts };
+      current = { route, ms, globalBoard, parts };
       traces.push(current);
     }
   }
@@ -142,7 +153,7 @@ function observe() {
     finish() {
       const resources = performance.getEntriesByType('resource').flatMap(e => {
         const path = new URL(e.name).pathname;
-        if (!/^https?:/.test(e.name) || !/\.(png|jpe?g|webp|ktx2|wasm)$|basis|\/daily(?:\/|$)/i.test(path)) return [];
+        if (!/^https?:/.test(e.name) || !/\.(png|jpe?g|webp|ktx2|wasm)$|basis|\/(daily|playlists|workouts|search|charts\/readiness|maps\/id)(?:\/|$)/i.test(path)) return [];
         return [{ path, startMs: e.startTime, durationMs: e.duration, endMs: e.responseEnd,
           transferBytes: e.transferSize, encodedBytes: e.encodedBodySize, decodedBytes: e.decodedBodySize }];
       });
@@ -217,27 +228,65 @@ async function onboard(page, xr) {
   if (await route() === 'setup-vr') return select(page, 'enter-vr');
 }
 
-async function capture(page, dir, route, size) {
-  await page.waitForFunction(({ route, size }) => {
+async function capture(page, dir, route, size, screen, input) {
+  await page.waitForFunction(({ route, size, screen, input }) => {
     const s = window.__coverQA.current;
     if (s?.route !== route || performance.now() - s.ms < 600) return false;
-    if (route === 'library') return s.parts.some(p => p.ready && (!size || (p.compressed && p.width === 256)));
+    if (route === 'library' && s.ms < input) return false;
+    if (screen === 'global' && !s.globalBoard) return false;
+    const square = (p, edge) => p.compressed && p.width === edge && p.height === edge;
+    if (route === 'library' || route === 'search') {
+      if (screen === 'search' && s.parts[0]?.provider !== 'aerobeat') return false;
+      if (screen === 'songs') return s.parts.every(p => p.provider === 'beatsaver') && s.parts.some(p => p.key === 'search-result-0' && p.ready);
+      return s.parts.some(p => p.ready && (!size || square(p, 256)));
+    }
+    if (screen === 'editor') return s.parts.some(p => p.key === 'preview-song-cover' && p.ready && (!size || square(p, size)));
     const main = s.parts.find(p => p.key === (route === 'home' ? 'v2-hero' : 'preview-cover'));
     const list = s.parts.filter(p => p !== main);
     return main?.ready && list.length && list.every(p => p.ready) && (!size ||
-      (main.compressed && main.width === (route === 'home' ? size : 256) && list.some(p => p.compressed && p.width === 256)));
-  }, { route, size });
+      (square(main, size) && list.some(p => square(p, 256))));
+  }, { route, size, screen, input });
   const state = await page.evaluate(() => window.__coverQA.snapshot());
-  await page.screenshot({ path: join(dir, `${route}.png`) });
+  await page.screenshot({ path: join(dir, `${screen}.png`) });
   assert(state.guest && state.apiDaily && state.rendererTextureBytes > 0 && state.canvasBytes > 0, 'Missing real Guest Daily or renderer accounting');
   assert.equal(state.route, route);
   if (size) {
-    assert(state.requested.includes(`ktx${route === 'home' ? size : 256}`), 'Expected advertised Daily variant was not requested');
+    if (['home', 'preview', 'global'].includes(screen)) assert(state.requested.includes(`ktx${size}`), 'Expected advertised Daily variant was not requested');
     assert(state.visibleOrPreviouslySeenCoverBytes > 0);
   }
   if (route === 'home') assert.equal(await page.evaluate(() => [...window.__integration.round5.kit.items].find(i => i.alive && !i.removing && i.key === 'v2-hero').readPlaylist().id), state.daily);
+  else if (screen === 'standalone') assert.match(state.selected, /^beatsaver:[a-f0-9]+@[a-f0-9]{40}$/i);
   else if (route === 'preview') assert.equal(state.selected, state.daily);
   return state;
+}
+
+// Count activity in each input-to-snapshot window, not lifetime uploads. A cache
+// hit can have no new upload. Resource Timing may mask cross-origin byte counts.
+function summarize(evidence) {
+  const { traces, resources, uploads } = evidence.trace;
+  return evidence.screens.map(screen => {
+    const state = evidence[screen], start = evidence[`${screen}InputMs`] ?? 0;
+    const elapsed = ms => Math.round(ms - start);
+    const network = resources.filter(r => r.startMs >= start && r.startMs <= state.capturedMs);
+    const frames = traces.filter(t => t.route === state.route && t.ms >= start && t.ms <= state.capturedMs);
+    const parts = screen === 'editor' ? state.parts.filter(p => p.key === 'preview-song-cover') : state.parts;
+    const ids = new Set(parts.flatMap(p => [p.canvas, p.direct]).filter(Boolean));
+    const calls = uploads.filter(u => ids.has(u.id) && u.ms >= start && u.ms <= state.capturedMs);
+    const ready = parts.filter(p => p.ready).map(p => {
+      const frame = frames.find(t => t.parts.some(a => a.key === p.key && a.canvas === p.canvas && a.name === p.name && a.ready));
+      return frame ? elapsed(frame.ms) : null;
+    }).filter(ms => ms !== null);
+    state.network = network;
+    return { screen, ready: `${parts.filter(p => p.ready).length}/${parts.length}`,
+      firstReadyMs: ready.length ? Math.min(...ready) : null, lastReadyMs: ready.length ? Math.max(...ready) : null,
+      requests: network.length, ktxRequests: network.filter(r => /\.ktx2$/i.test(r.path)).length,
+      reportedTransferBytes: network.reduce((n, r) => n + r.transferBytes, 0),
+      lastResponseMs: network.length ? elapsed(Math.max(...network.map(r => r.endMs))) : null,
+      firstUploadMs: calls.length ? elapsed(calls[0].ms) : null, lastUploadMs: calls.length ? elapsed(calls.at(-1).ms) : null,
+      compressedUploads: calls.filter(c => c.compressed).length, uploadBytes: calls.reduce((n, c) => n + (c.bytes ?? 0), 0),
+      small: parts.filter(p => p.compressed && p.width === 256).length, large: parts.filter(p => p.compressed && p.width === 512).length,
+      liveCoverBytes: state.visibleOrPreviouslySeenCoverBytes, canvasBytes: state.canvasBytes, rendererTextureBytes: state.rendererTextureBytes };
+  });
 }
 
 async function journey(context, url, dir, xr, size, fault = false) {
@@ -269,13 +318,22 @@ async function journey(context, url, dir, xr, size, fault = false) {
     await page.goto(url.href, { waitUntil: 'domcontentloaded' });
     assert.equal(page.url(), url.href);
     evidence.bundle = await page.locator('script[src*="integration-"]').first().getAttribute('src');
-    evidence.homeInputMs = await onboard(page, xr);
-    evidence.home = await capture(page, dir, 'home', size);
-    assert.equal(evidence.home.xr, xr);
-    evidence.previewInputMs = await select(page, 'v2-hero');
-    evidence.preview = await capture(page, dir, 'preview', size);
-    assert.equal(evidence.preview.xr, xr);
-    assert.equal(evidence.preview.daily, evidence.home.daily);
+    evidence.screens = [];
+    evidence.gaps = [];
+    async function record(screen, input, route = screen, expected = size) {
+      evidence[`${screen}InputMs`] = input ?? 0;
+      evidence[screen] = await capture(page, dir, route, expected, screen, input);
+      assert.equal(evidence[screen].xr, xr);
+      assert.equal(evidence[screen].daily, evidence.home.daily);
+      evidence.screens.push(screen);
+    }
+    await record('home', await onboard(page, xr));
+    await record('preview', await select(page, 'v2-hero'));
+    await record('global', await select(page, 'preview-results-global'), 'preview');
+    const songId = evidence.home.songs[0];
+    await record('editor', await select(page, `preview-song-${songId}`), 'preview');
+    assert.equal(await page.evaluate(() => window.__integration.round5.previewSnapshot.songId), songId);
+    await select(page, 'preview-song-close');
     if (fault) {
       const variants = await page.evaluate(() => {
         const daily = window.__integration.content.playlistOfTheDay;
@@ -296,14 +354,60 @@ async function journey(context, url, dir, xr, size, fault = false) {
     await select(page, 'v2-nav-library');
     await page.waitForFunction(() => window.__integration.round5.route === 'library');
     // Guest Recent is empty. Daily is the third Library radio and loads /v1/playlists.
-    evidence.libraryInputMs = await select(page, 'search-radio-2');
-    evidence.library = await capture(page, dir, 'library', size);
-    assert.equal(evidence.library.xr, xr);
+    await record('library', await select(page, 'search-radio-2'));
+    for (const [screen, index, path] of [['popular', 3, '/v1/playlists/popular'], ['forYou', 4, '/v1/workouts/for-you']]) {
+      const key = `search-radio-${index}`;
+      for (let n = 0; n < index; n++) {
+        const visible = await page.evaluate(key => [...window.__integration.round5.kit.items].some(p =>
+          p.key === key && p.alive && !p.removing && !p.hidden && !p.disabled), key);
+        if (visible) break;
+        await select(page, 'search-filter-down');
+      }
+      const [response, start] = await Promise.all([
+        page.waitForResponse(r => r.request().method() === 'GET' && new URL(r.url()).pathname.endsWith(path)), select(page, key)]);
+      const body = response.ok() ? await response.json() : null;
+      if (screen === 'popular' ? !body?.playlists?.length : body?.state !== 'ready' || !body.workout?.songs?.length) {
+        evidence.gaps.push({ screen, status: response.status(), reason: 'No Guest playlist returned' });
+        continue;
+      }
+      await record(screen, start, 'library');
+    }
+    // An empty Search query prepends the loaded AeroBeat catalog to provider results.
+    await record('search', await select(page, 'v2-nav-search'));
+    await select(page, 'search-field');
+    const field = page.locator('#search-v2-input');
+    assert(await field.evaluate(el => el === document.activeElement));
+    evidence.query = 'linkin park';
+    const queryStart = await page.evaluate(() => performance.now());
+    const [response] = await Promise.all([page.waitForResponse(r => {
+      const u = new URL(r.url());
+      return r.request().method() === 'GET' && u.pathname.startsWith('/search/text/') && u.searchParams.get('q') === evidence.query;
+    }), (async () => {
+      await page.keyboard.insertText(evidence.query);
+      assert.equal(await field.inputValue(), evidence.query);
+      await page.keyboard.press('Enter');
+    })()]);
+    const docs = (await response.json()).docs;
+    assert(docs?.length, 'No BeatSaver search results');
+    await select(page, 'search-tab-source');
+    await select(page, 'search-radio-2'); // BeatSaver only, even if a Daily also matched.
+    await record('songs', queryStart, 'search', 0);
+    const row = evidence.songs.parts.find(p => p.key === 'search-result-0');
+    assert(row && row.name === (docs[0].metadata?.songName?.trim() || docs[0].name.trim()));
+    // Readiness is version-specific. A provider result may have only its original.
+    if (size && !row.compressed) evidence.gaps.push({ screen: 'songs', reason: 'Row 0 has no observed compressed texture' });
+    await record('standalone', await select(page, row.key), 'preview', row.compressed ? size : 0);
+    assert.equal(evidence.standalone.selected.toLowerCase(), `beatsaver:${docs[0].id}@${docs[0].versions[0].hash}`.toLowerCase());
     assert.equal(evidence.pageErrors, 0);
     evidence.completed = true;
   } finally {
     if (!evidence.completed) await page.screenshot({ path: join(dir, 'failure.png'), timeout: 5000 }).catch(() => {});
     evidence.trace = await page.evaluate(() => window.__coverQA.finish()).catch(() => null);
+    if (evidence.trace && evidence.screens) {
+      evidence.summary = summarize(evidence);
+      console.table(evidence.summary);
+      if (evidence.gaps.length) console.warn(dir, evidence.gaps);
+    }
     await page.close();
     await video.saveAs(join(dir, 'journey.webm'));
     await video.delete();
@@ -318,7 +422,13 @@ async function compare(reference, dir) {
   const page = await browser.newPage();
   try {
     const metrics = {};
-    for (const route of ['home', 'preview', 'library']) {
+    const [baseline, candidate] = await Promise.all([reference, dir].map(async folder => JSON.parse(await readFile(join(folder, 'manifest.json'), 'utf8'))));
+    for (const route of new Set([...baseline.screens, ...candidate.screens])) {
+      if (!baseline[route] || !candidate[route]) {
+        metrics[route] = { gap: 'Missing matched Guest feed' };
+        continue;
+      }
+      if (route === 'standalone') assert.equal(candidate[route].selected, baseline[route].selected, 'Search version changed');
       const files = await Promise.all([reference, dir].map(async folder => (await readFile(join(folder, `${route}.png`))).toString('base64')));
       const { png, ...metric } = await page.evaluate(async files => {
         const [a, b] = await Promise.all(files.map(async file => createImageBitmap(await (await fetch(`data:image/png;base64,${file}`)).blob())));
