@@ -198,7 +198,11 @@ export function createMyMusic({ request: accountRequest, say, getMenu, tier, cre
   const xrActive = () => Boolean(getMenu()?.xr?.active);
   /** @type {ReturnType<typeof createRenderer> | null} */
   let renderer = null;
-  async function draw() { renderer?.refresh(); onChange(); }
+  const listeners = new Set();
+  async function draw() {
+    renderer?.refresh(); onChange();
+    for (const notify of listeners) notify(state.view);
+  }
   const browserAction = (/** @type {() => void} */ action) => {
     if (tier() === null) { say("Sign in to use My Music (Settings → Sign in)."); return; }
     if (xrActive()) { say("Do this from a browser."); return; }
@@ -430,6 +434,13 @@ export function createMyMusic({ request: accountRequest, say, getMenu, tier, cre
 
   return {
     state, refresh, onItem, close,
+    subscribe(/** @type {(view: MusicView | null) => void} */ notify) {
+      listeners.add(notify);
+      return () => listeners.delete(notify);
+    },
+    upload: () => browserAction(openAdd),
+    retry,
+    closeOverlay,
     get renderer() { return renderer; },
     /** The Library item (synchronous; uses the last loaded view). */
     libraryItem: () => libraryItem(tier(), state.view)

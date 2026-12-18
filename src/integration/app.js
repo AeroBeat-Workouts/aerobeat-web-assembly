@@ -1717,7 +1717,13 @@ function showRound5(route, supplied = null, actions = null) {
       };
       if (Object.hasOwn(destinations, route)) {
         let entry;
+        const athleteId = auth.athlete?.athleteId;
         screen = renderDestinationV2(kit, menuIdentityView({}), { ...navigation, back: () => showRound5("home"),
+          music: route === 'create' && auth.signedIn && athleteId ? {
+            library: myMusic,
+            current: () => auth.signedIn && athleteId === auth.athlete?.athleteId,
+            request: (path, options) => auth.api.request(path, options),
+          } : null,
           requestQuery: options => (entry ??= createTextEntry(kit, menu)).requestQuery(options),
         }, route);
       }
