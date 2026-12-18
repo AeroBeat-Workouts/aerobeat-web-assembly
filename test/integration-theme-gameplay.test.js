@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
-import { Mat4, Quat, Vec3 } from 'playcanvas';
+import { EventHandler, Mat4, Quat, Vec3 } from 'playcanvas';
 // Default exercises the actual pinned supplier; an explicit source URL permits pre-intake supplier checks without repinning or rewriting snapshots.
 const { buildGameplaySceneModel, defaultRendererThemeTokens, gameplayAssetForRole, resolveGameplayAssetUrl, xrTrackJoinGeometry } = await import(process.env.AEROBEAT_RENDERER_SOURCE_URL ?? '@aerobeat/web-renderer');
 import { deriveObstacleGridMask } from '@aerobeat/web-contracts/obstacle-contracts';
@@ -58,7 +58,7 @@ function startup(kits = bundledKits()) {
     async createMenu(options) {
       events.push('world');
       worldCalls.push({ themeId: options.theme.id, settings: game.themeKitSettings, floor: renderer.floor, colors: renderer.theme });
-      return { app: { on: noop } };
+      return { app: new EventHandler() };
     },
     overlays: null, kitHost: null, menu: null, camera: null,
     prepareNextSong: noop, mountVrButton: noop, mountCameraButton: noop, mediapipeAssets: noop,
@@ -67,6 +67,19 @@ function startup(kits = bundledKits()) {
   });
   return { start, game, renderer, events, worldCalls };
 }
+
+test('theme replacement releases only the parked world owned by the retiring app', async () => {
+  const f = startup();
+  const aero = await f.start({ id: 'frutiger-aero' }, {});
+  const detached = [];
+  Object.assign(f.renderer, { app: aero.app, hosted: { parked: true }, detach() { detached.push(this.app); } });
+  assert.equal(detached.length, 0);
+  aero.app.fire('destroy', aero.app);
+  assert.deepEqual(detached, [aero.app]);
+  const aqua = await f.start({ id: 'frutiger-aqua' }, {});
+  aqua.app.fire('destroy', aqua.app);
+  assert.equal(detached.length, 1, 'another app must not release the renderer');
+});
 
 function assertApplied(call, kit) {
   assert.equal(call.themeId, kit.id);

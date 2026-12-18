@@ -278,6 +278,12 @@ const switcher = createThemeSwitcher({
     overlays?.destroy(); overlays = null;
     kitHost?.setMenu(m);
     menu = m;
+    // A flat theme switch replaces the app. Free parked gameplay textures while
+    // their graphics device is still alive, not when the next workout attaches.
+    m.app.on('destroy', () => {
+      const renderer = game.graph?.renderer;
+      if (renderer?.app === m.app && renderer.hosted?.parked) renderer.detach();
+    });
     // Shared calibration owns integration XR entry; standalone toolbar is not mounted.
     // Webcam pointers borrow the game's sole native CV in bindRound5; no standalone camera factory.
     mountPlaylistThemeToggle(m);
