@@ -32,7 +32,7 @@ export function readSurroundingsState() {
     available: m.xr.isAvailable?.('ar') === true, active: m.xr.active, mode: m.xr.mode ?? null,
     starting: m.xr.starting === true, type: m.app.xr.type, blend: m.app.xr.session?.environmentBlendMode ?? null,
     phase: m.arEnvironment?.phase ?? null, clearAlpha: m.context.camera.camera.clearColor.a,
-    sky: layer('Sky')?.enabled ?? null, environment: layer('Menu AR Environment')?.enabled ?? null,
+    sky: layer('Sky')?.enabled ?? null, environment: layer('AR theme')?.enabled ?? null,
     utility: part ? { locked: Boolean(part.locked), disabled: Boolean(part.disabled) } : null,
     toastMuted: [...x.round5.kit.items].some(p => p.key === 'v2-top-bar' && p.alive && !p.removing && p.toastMuted),
     nativeState: native?.state ?? null, lane,
@@ -102,11 +102,11 @@ export function createSurroundingsJourney({ J, expected, target, select, selectX
   const read = () => ev(readSurroundingsState);
   const wait = async (label, predicate) => assert(await until(page, predicate, null, 20000), label);
   const observe = async label => { const s = await read(); record({ label: `surroundings-${label}`, ...s }); return s; };
-  const flatClick = async () => {
+  const flatClick = async (key = UTILITY) => {
     assert.equal((await read()).active, false, 'flat AR activation must follow completed XR end');
     // Move away before projecting a NEW target; no hover/dwell await at its centre.
     await page.mouse.move(1, 1);
-    const p = await target(UTILITY);
+    const p = await target(key);
     assert(!p.disabled && !p.locked && p.inNativeHit && p.x > 0 && p.y > 0 && p.x < p.width && p.y < p.height,
       'actual unlocked top-nav target projects inside the flat viewport');
     await page.mouse.click(p.x, p.y); // trusted click, not .evaluate(onSelect) or dwell
@@ -184,9 +184,7 @@ export function createSurroundingsJourney({ J, expected, target, select, selectX
       const flat = await observe('ar-ended');
       assert.equal(flat.phase, null); assert.equal(flat.mode, null);
       assert.deepEqual(flat.calls, before.calls); assert.equal(flat.ends, before.ends + 1);
-      // Actual existing DOM Enter VR button; hosted-surroundings handles the
-      // pending VR choice on this fresh trusted click, never a callback setter.
-      await page.locator('button.aerobeat-vr-button').click();
+      await flatClick('v2-utility-mode');
       await wait('fresh Enter VR action restores ordinary native VR', () => window.__integration.menu.xr.mode === 'vr' && !window.__integration.menu.xr.starting);
       const restored = await observe('vr-restored');
       assert.equal(restored.type, 'immersive-vr'); assert.equal(restored.phase, null);

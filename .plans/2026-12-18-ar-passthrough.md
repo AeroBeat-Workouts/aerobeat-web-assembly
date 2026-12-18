@@ -13,9 +13,10 @@ Use the existing renderer contract at 714cc5db, docs/decisions/quest-ar-passthro
 
 The shipping gap was host wiring. Assembly 56003eac already provided the guard and controllers. The existing mountain icon is superseded by Derrick’s dotted headset request. Use the shared UI stroke and size. Latest Game only; no Demo or separate preview. Game now builds with the served UI snapshot 1c752f17 (local staging only, not a release fingerprint change) and Assembly base 93459c1b. Guest IWER on the initial integrated build showed a locked Show Surroundings button. Selecting it stayed in VR. Next: verify the separate user actions to end VR, enter AR, play, exit and resume VR on the merged build.
 
-Resume: 1 done (host wiring pushed through d92fa8dc). 2 active: replace mountain and resolve flat entry. 3 active: initial Pro IWER ended VR, but the next selection made no AR request. Rerun diagnostics at localhost:5173; the prior job output expired. Merged suite: 140 passed, three pre-existing pointer dwell failures. 4 pending verified Game handoff.
+Resume: 1 done (host wiring pushed through d92fa8dc). 2 active: replace mountain and resolve flat entry. 3 active: initial Pro IWER ended VR, but the next selection made no AR request. Use isolated port 48291 under Spark-D’s shared lock; port 5173 is occupied by another owner. Pro fixture integration-BmGpObBR.js built with Assembly 55c66f71 (separate Enter VR action) and UI 65d23846. Guest and Pro checks queued. The focused AR suite passed 117/117. Merged suite: 140 passed, three pre-existing pointer dwell failures. 4 pending verified Game handoff.
 
 Verified worker launches and results:
+- d1cb4016-1a69-4592-b222-612bb345b0ef: dotted headset SVG and canvas path in 65d23846. Menu kit validation passed 1/1. Visual confirmation pending.
 - 8d510cd8-0e28-433b-9710-55ef4b97315f: lane transform and mode, 7 focused tests passed, 5dc2ef4a.
 - a7b49c8a-c831-4d6a-940f-f57141abb420: theme separation, 27 focused tests passed, ae1b9e63. Three pointer-dwell fixture failures also reproduced with the original runtime; recheck with served UI.
 - 3f157959-89c9-44b1-82e0-0fc57bdb17d5: XR journey syntax passed; lead owns execution.
