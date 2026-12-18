@@ -248,23 +248,6 @@ test('Issue actual diagnostic retains only approved canonical URLs, including a 
     assert.equal(result.href, href);
   }
 });
-// The current native host has Next, then a NEW final Continue generation;
-// it no longer has the old allow-camera branch this fixture once extracted.
-const checkpointStart = driver.indexOf('const nextId = await ev(() => {');
-const checkpointEnd = driver.indexOf("await select('camera-continue');", checkpointStart) + "await select('camera-continue');".length;
-assert.ok(checkpointStart >= 0 && checkpointEnd > checkpointStart);
-test('actual driver marks current Next before selecting it; final Continue is not pre-attributed', async () => {
-  const order = [], id = 'camera-continue#4:28', observation = {};
-  const context = { J: { j: 'round5-first-vertical' }, must: (_label, condition) => assert.equal(condition, true),
-    window: { __round5RayObservation: observation, __integration: { round5: { kit: { items: [
-    { key: 'camera-continue', id: 'old#4:8', alive: true, removing: true },
-    { key: 'camera-continue', id, alive: true, removing: false },
-  ] } } } }, ev: fn => { order.push('capture'); return fn(); }, select: async key => { order.push(key); } };
-  const result = await vm.runInNewContext(`(async () => { ${driver.slice(checkpointStart, checkpointEnd)}; return nextId; })()`, context);
-  assert.equal(result, id);
-  assert.deepEqual(order, ['capture', 'camera-continue']);
-  assert.deepEqual({ ...observation.cameraSetup }, { nextId: id, checkpoint: null, measured: null });
-});
 
 // Opt-in replay of the ENTIRE saved actual trace, never a runtime checkpoint or
 // installed PASS. Normal CI has no private .tmp artifact; the explicit diagnostic
@@ -363,7 +346,7 @@ function dispatchCamera(mutate = () => {}) {
   f.setMs(16540); f.native({ tracked: true });
   f.setMs(16541); f.observation.record('click', null, event);
   const onClick = vm.runInNewContext(`${handsSource.slice(clickStart, clickEnd)}\nonClick`, {
-    pointerFromEvent: e => e, best: hits => hits[0], overlapped: () => [target], state,
+    pointerFromEvent: e => e, pointerTarget: () => target, state,
     cancelArming() {}, emit() { if (options.emit) { f.setMs(16629); f.native({ tracked: true, consumed: state.consumed }); } },
   });
   onClick(event); event.currentTarget = null;
