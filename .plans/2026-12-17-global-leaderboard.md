@@ -43,6 +43,8 @@ SDK cc14df78 restores contrast. Rebuilt 36b6188e against it. Guest passed on Spa
 
 Demo 1c353cef on b7621de4 passed four checks and both browser sizes. Initial temporary demo archive omitted src/integration and LICENSE; using the full source and license fixed the build. 467 has the combined QA inputs. Pending: installed Demo and game, one shared Guest completion, read-only Privacy with one flagged free adult cleared by bb75 and verified sign-out. Do not use an eligible identity or change settings on Latest.
 
+The direct Guest route in b91288c1 passed on both local builds at both sizes. Captures are on Cookie in `/home/derrick/aerobeat-review/global-leaderboard/`: demo-direct (sample), game-direct (live empty), fixture2 (local sample). Preview Lead 06f3 independently compared all six with prior Preview anchors. No layout, distortion, clipping or navigation regressions observed; rank 10 clears the footer on phone. Different desktop widths preclude an exact pixel comparison. This is not installed or VR proof.
+
 ## Approved scope
 
 Derrick said “global leaderboard: yes” at 5:00 PM ET on December 17. Latest publication stays with the integration owner.
