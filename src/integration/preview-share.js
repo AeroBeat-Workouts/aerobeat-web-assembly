@@ -1,12 +1,25 @@
 // Only service playlists can be resolved by the game's ?playlist= entry point.
 export function previewShareActions({ playlist, menu, current, copied, browser = navigator, page = location }) {
-  if (playlist?.source !== 'aerobeat-api' || !playlist.id || !playlist.maps.length ||
+  if (!playlist?.id || playlist.removed || !playlist.maps.length ||
       (!browser.share && !browser.clipboard?.writeText)) return {};
+  const search = playlist.source === 'beatsaver-search';
+  const service = playlist.source === 'aerobeat-api';
+  if (!service && !search && playlist.source !== 'beatsaver') return {};
   function send(song, part, input) {
-    const url = new URL(page.pathname, page.origin);
-    url.searchParams.set('playlist', playlist.id);
-    url.searchParams.set('screen', 'home-v2-preview');
-    if (song) url.searchParams.set('songId', song.id);
+    if (song?.removed) return;
+    let url;
+    if (service) {
+      url = new URL(page.pathname, page.origin);
+      url.searchParams.set('playlist', playlist.id);
+      url.searchParams.set('screen', 'home-v2-preview');
+      if (song) url.searchParams.set('songId', song.id);
+    } else {
+      // Search wraps a single map in a synthetic playlist with no public playlist ID.
+      const map = song ?? (search ? playlist.maps[0] : null);
+      const id = map ? map.mapId ?? map.id : playlist.id;
+      if (!id || map?.removed) return;
+      url = new URL(`https://beatsaver.com/${map ? 'maps' : 'playlists'}/${encodeURIComponent(id)}`);
+    }
     const title = song?.songName || playlist.name;
     const payload = { title, text: song?.artist ? `${title} — ${song.artist}` : title, url: url.href };
     const invoke = async () => {
