@@ -1,6 +1,6 @@
 # Latest shared-screen release candidate
 
-**Dec 17, 11:13 PM ET — 0ruxr.45 #436 remains open.** 06f3 closed 685l #441 after independent review of Expert BeatSaver retention and 1l3p after Guest audience checks on desktop and phone (`a3701e21`). These do not prove signed-in personal or ranked Friends scores. Reconcile existing signed evidence before requesting any session. Leave catalog refresh and Fever ×8 for authorized playback only.
+**Dec 17, 11:13 PM ET — 0ruxr.45 #436 remains open.** 06f3 closed 685l #441 after independent review of Expert BeatSaver retention and 1l3p after Guest audience checks on desktop and phone (`a3701e21`). These do not prove signed-in personal or ranked Friends scores. At 11:15 PM ET, 16/16 score and Preview tests passed on `7751b173` (source only). The Coordinator approved observing Personal and ranked Friends only during the next authorized catalog session with an eligible existing account that already has shared scores. No extra session or data changes. Leave catalog refresh and Fever ×8 for authorized playback only.
 
 7941 confirmed that Demo `adb14347` intentionally keeps the Aqua environment while changing the interface theme. Reviewers `a14bd7e0` and `2482e1a7` checked this distinction. All four desktop journeys were exercised on Demo and across earlier Game builds, not all on `7751b173`. No headset or full visual acceptance claimed.
 
