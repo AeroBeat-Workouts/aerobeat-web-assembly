@@ -11,6 +11,12 @@ Every account earns achievements free. Using earned cosmetic rewards requires cu
 
 Coordinator18:27: achievements ship with the **new Home/Pro release, not0.1.3**. Stay queued until Integration467's0.1.3 lane clears; nothing more is needed from this Lead now. API6364 may deploy the additive API when convenient. Source client318db017 and backend4690541/vendor1a81875 are ready; paired real local HTTP passes. Integration467 retains actual run completion and all picker wiring for that later cutline. Do not edit the live/frozen candidate or start release QA before its owner handoff. Product acceptance remains0/4; source/local API checks are not actual game acceptance.
 
+### December 18, 1:34 PM ET blocker recheck
+
+Native goal revision21 stopped after three identical ChatGPT usage-limit failures. The current model turn and tools succeed. The read-only Codex account status now says “can start now” with a healthy active account, so the recorded allowance blocker is no longer current. Resume the same goal under Derrick's recovery instruction; do not change model, account order or retry policy.
+
+Coordinator-directed standby remains binding: no resume/reassignment decision or integrated build handoff has arrived. No product code, builds, QA, deploys, test accounts or Lead messages were started. Required game acceptance remains0/4. Both workers are stored/ready with results already collected; no background jobs exist. Plan worktree was clean at31b273e6. Memory retrieval is healthy local-vector. All three Beads remain in_progress with existing assignees preserved. The combined read timed out before the QA row; its separate retry succeeded. Refresh the task mirror, checkpoint these records and defer further work with the hourly timer armed. Next product action remains authorized owner-integrated account/completion/all-picker validation, not another source test pass.
+
 ### December 17, 7:45 AM ET recovery checkpoint
 
 The native goal revision17 records execution-failed: WebSocket closed1006. This human-requested recheck runs successfully, including tools, local-vector memory and Git remote reads; it does not independently prove provider transport stability. Resume the same goal under Derrick's instruction, rather than treating the earlier transport error as a current product blocker. No product code or build changed. Client318db017 remains clean and matches the remote feature branch; both completed workers are stored/ready and no jobs remain.
