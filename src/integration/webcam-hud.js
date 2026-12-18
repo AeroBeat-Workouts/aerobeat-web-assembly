@@ -13,10 +13,10 @@ export function lockWebcamHud(kit, parts) {
       part.root.setPosition(base.x + position.x - eye.x, base.y + position.y - eye.y, base.z + position.z - eye.z);
     }
   };
-  // Renderer camera parallax runs during update. Correct after all update owners,
-  // before render, without feeding nose-derived translation into public layout.
-  kit.menu.app.on('postupdate', update); update();
-  const off = () => kit.menu.app.off('postupdate', update);
+  // PlayCanvas fires prerender after the kit resets roots and the camera moves.
+  // The systems postUpdate event runs too early and isn't an application event.
+  kit.menu.app.on('prerender', update); update();
+  const off = () => kit.menu.app.off('prerender', update);
   kit.onDispose?.(off);
   return off;
 }
