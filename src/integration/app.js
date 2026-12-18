@@ -1316,7 +1316,8 @@ function selectSearchResult({ provider, mapId, versionHash, map, version }) {
     mapper: map.levelAuthorName, cover: version.coverUrl, bpm: map.bpm, seconds: map.durationSeconds,
     ...(version.state === "Published" && typeof version.previewUrl === "string" ? { previewUrl: version.previewUrl } : {}) };
   selectPlaylist({ id: `beatsaver:${mapId}@${versionHash}`, name: selected.songName,
-    owner: selected.mapper, source: "beatsaver-search", cover: selected.cover, maps: [selected] });
+    owner: selected.mapper, source: "beatsaver-search", cover: selected.cover,
+    ...(selected.coverVariants && { coverVariants: selected.coverVariants }), maps: [selected] });
 }
 function selectPlaylist(playlist, initialSongId = null) {
   if (!playlist) return;
