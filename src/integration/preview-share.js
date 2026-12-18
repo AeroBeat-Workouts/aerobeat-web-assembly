@@ -1,7 +1,9 @@
 // Personal playlists resolve through the signed music API, never the daily catalog.
 export function musicLink(search) {
   const params = new URLSearchParams(search);
-  const owner = params.get('musicOwner'), id = params.get('musicPlaylist');
+  return sharedMusicPath(params.get('musicOwner'), params.get('musicPlaylist'));
+}
+export function sharedMusicPath(owner, id) {
   if (!owner || !id || [owner, id].some(x => x === '.' || x === '..')) return null;
   return `/v1/music/shared/${encodeURIComponent(owner)}/${encodeURIComponent(id)}`;
 }

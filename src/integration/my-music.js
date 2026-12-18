@@ -62,6 +62,20 @@ export function readView(body) {
   };
 }
 
+/** Save one draft, updating the same playlist after the first successful POST.
+ * @param {Request} request @param {string | null} id
+ * @param {{title: string, visibility: string, songs: MusicPlaylist['songs']}} body */
+export async function saveMusicPlaylist(request, id, body) {
+  const path = id ? `/v1/music/playlists/${encodeURIComponent(id)}` : '/v1/music/playlists';
+  const answer = await request(path, { method: id ? 'PUT' : 'POST', body });
+  const saved = answer.body;
+  if (answer.status !== (id ? 200 : 201) || typeof saved?.id !== 'string' || !saved.id ||
+      (id && saved.id !== id) || saved.visibility !== body.visibility || !Array.isArray(saved.songs)) {
+    throw new Error('Could not confirm the saved playlist.');
+  }
+  return saved.id;
+}
+
 /** Ready (playable) library songs. @param {MusicView | null} view */
 export const readySongs = (view) => (view?.songs ?? []).filter((s) => s.state === "ready" && !s.removed && s.sha);
 

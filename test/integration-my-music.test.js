@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { createMyMusic, addYouTubeLink, audioExt, retrySong, libraryItem, readView, readySongs, sha256Hex, songsPlaylist, titleFromFileName, toMusicPlaylist, uploadSong, waitForSong } from "../src/integration/my-music.js";
+import { saveMusicPlaylist, createMyMusic, addYouTubeLink, audioExt, retrySong, libraryItem, readView, readySongs, sha256Hex, songsPlaylist, titleFromFileName, toMusicPlaylist, uploadSong, waitForSong } from "../src/integration/my-music.js";
 
 const SHA_A = "a".repeat(64), SHA_B = "b".repeat(64), SHA_C = "c".repeat(64);
 /** GET /v1/music as the live API answers it (bsgen-service src/domain/music.js view). */
@@ -18,6 +18,22 @@ const body = {
   playlists: [{ id: "p1", owner: "me", title: "Mix", songs: [{ provider: "upload", mapId: SHA_A }], shares: ["friend-1"] }],
   sharedWithMe: [{ id: "p9", owner: "friend-2", ownerHandle: "dj#0042", title: "Friend mix", songs: [{ provider: "upload", mapId: SHA_C }, { provider: "upload", mapId: "d".repeat(64) }] }]
 };
+
+test('saving a mix twice updates its visibility without changing the upload identity', async () => {
+  const draft = { title: 'Mix', visibility: 'private', songs: body.playlists[0].songs };
+  const id = await saveMusicPlaylist(async (path, options) => {
+    assert.equal(path, '/v1/music/playlists');
+    assert.deepEqual(options, { method: 'POST', body: draft });
+    return { status: 201, body: { ...draft, id: 'mix+1' } };
+  }, null, draft);
+  const edit = { ...draft, visibility: 'unlisted' };
+  assert.equal(await saveMusicPlaylist(async (path, options) => {
+    assert.equal(path, '/v1/music/playlists/mix%2B1');
+    assert.deepEqual(options, { method: 'PUT', body: edit });
+    return { status: 200, body: { ...edit, id } };
+  }, id, edit), id);
+  await assert.rejects(saveMusicPlaylist(async () => ({ status: 200, body: { ...draft, id } }), id, edit), /confirm/);
+});
 
 test("readView and readySongs: only ready songs with a hash are playable", () => {
   const v = readView(body);

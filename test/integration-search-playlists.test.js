@@ -8,6 +8,13 @@ const daily = { id: 'today', name: 'Daily Flow', owner: 'AeroBeat', source: 'aer
 const prior = { ...daily, id: 'prior', name: 'Yesterday', maps: [{ songName: 'One', seconds: null }] };
 const content = { playlistOfTheDay: daily, recommended: [prior, daily] };
 
+test('only public music is discoverable, with owner-specific keys distinct from daily IDs', () => {
+  const mix = { ...daily, source: 'my-music', musicOwner: 'first', visibility: 'public' };
+  const rows = playlistSearchResults(content, 'daily', [mix, mix, { ...mix, musicOwner: 'second' },
+    { ...mix, musicOwner: 'third', visibility: 'unlisted' }, { ...mix, musicOwner: 'fourth', visibility: 'private' }]);
+  assert.deepEqual(rows.map(r => r.mapId), ['playlist:today', 'playlist:music:first/today', 'playlist:music:second/today']);
+});
+
 test('blank query keeps catalog order and excludes duplicates and unavailable entries', () => {
   const recommended = [...content.recommended, { ...daily, id: 'removed', removed: {} },
     { ...daily, id: 'loading', source: 'loading' }, { ...daily, id: 'empty', maps: [] }];

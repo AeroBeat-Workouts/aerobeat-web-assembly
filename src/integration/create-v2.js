@@ -1,5 +1,5 @@
 // Guest drafts use samples. Signed-in drafts use the athlete’s AeroBeat library.
-import { readySongs } from './my-music.js';
+import { readySongs, saveMusicPlaylist } from './my-music.js';
 import { createAuthoringScreen, createDraft } from '@aerobeat/web-ui/screens';
 
 const catalog = [
@@ -29,7 +29,7 @@ export function createReviewBody(kit, textEntry) {
   const music = textEntry.music;
   const tracks = music ? [] : catalog;
   const lists = music ? [] : playlists;
-  let removed = false, saving = false;
+  let removed = false, saving = false, savedId = null;
   const refresh = () => { if (!removed) body.update(draft.model()); };
   const live = music && {
     status: 'Loading music…', uploads: [],
@@ -44,11 +44,12 @@ export function createReviewBody(kit, textEntry) {
       saving = true;
       live.status = 'Saving…'; refresh();
       try {
-        await music.request('/v1/music/playlists', { method: 'POST', body: {
+        savedId = await saveMusicPlaylist(music.request, savedId, {
           title: name.trim(), visibility: visibility.toLowerCase(), songs: refs,
-        } });
-        live.status = 'Playlist saved';
-        if (music.current()) await music.library.refresh();
+        });
+        if (!music.current()) return;
+        live.status = `Saved · ${visibility}`;
+        await music.library.refresh();
       } catch (error) { live.status = error.message || 'Could not save playlist.'; }
       finally { saving = false; refresh(); }
     },

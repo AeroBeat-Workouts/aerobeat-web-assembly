@@ -80,7 +80,7 @@ function boardKey(playlist) {
 }
 import { previewQueue, shufflePreview } from "./preview-order.js";
 import { BRAND_PROVIDER_LOGO_URL } from "@aerobeat/web-ui/brand";
-import { musicLink, previewShareActions, sharedPreview } from "./preview-share.js";
+import { musicLink, previewShareActions, sharedMusicPath, sharedPreview } from "./preview-share.js";
 import { getGameSetupSnapshot, setGameSetupSnapshot } from "../game-setup-coordinator.js";
 import { getAudioMixSnapshot, setAudioMixSnapshot, subscribeAudioMix } from "../audio-mix-coordinator.js";
 import { createSongAudioPreview, songAudioPreviewAvailable } from "./song-audio-preview.js";
@@ -1186,7 +1186,7 @@ function primaryView() {
     // Downloaded songs are Library destinations, not playlist-shaped Hero proxies.
     library: [] };
   if (vertical.route === "search") return { ...shared, ...getSearchController().snapshot,
-    playlists: getSearchController().snapshot.tags.length ? [] : playlistSearchResults(content, getSearchController().snapshot.query),
+    playlists: getSearchController().snapshot.tags.length ? [] : playlistSearchResults(content, getSearchController().snapshot.query, vertical.publicMusic),
     infinite: true,
     searchPosition: vertical.searchPosition?.results === getSearchController().snapshot.results ? vertical.searchPosition : null,
     error: vertical.error || getSearchController().snapshot.error,
@@ -1624,15 +1624,42 @@ function showRound5(route, supplied = null, actions = null) {
     } else if (route === "search") {
       vertical.searchXr = Boolean(menu.xr.active);
       const controller = getSearchController(), entry = createTextEntry(kit, menu);
-      queueMicrotask(() => { if (vertical.route === 'search') void controller.start(); });
+      const generation = vertical.previewAuthGeneration;
+      let active = true;
+      const currentSearch = () => active && round5Host?.active && vertical.route === 'search' && generation === vertical.previewAuthGeneration;
+      queueMicrotask(async () => {
+        if (!currentSearch()) return;
+        void controller.start();
+        if (!auth.signedIn) return;
+        try {
+          const { body } = await auth.api.request('/v1/music/public');
+          if (!currentSearch()) return;
+          vertical.publicMusic = readView(body).playlists.filter(p => p.visibility === 'public' && p.owner)
+            .map(p => ({ ...toMusicPlaylist(p, []), owner: p.ownerHandle || 'AeroBeat' }));
+          refreshRound5();
+        } catch { if (currentSearch()) say('Public playlists are unavailable.'); }
+      });
       screen = renderSearchV2(kit, view, {
         requestQuery: entry.requestQuery, imageFor, loadMore: controller.loadMore,
         searchActions: {
           rememberPosition(filter, row, facets) { vertical.searchPosition = { filter, row, facets, results: controller.snapshot.results }; },
           async openResult(id) {
             if (id.startsWith('playlist:')) {
-              const row = playlistSearchResults(content, controller.snapshot.query).find(p => p.mapId === id);
-              if (row) selectPlaylist(row.playlist);
+              const row = playlistSearchResults(content, controller.snapshot.query, vertical.publicMusic).find(p => p.mapId === id);
+              if (!row) return;
+              const list = row.playlist;
+              if (list.source !== 'my-music') return selectPlaylist(list);
+              const path = sharedMusicPath(list.musicOwner, list.id);
+              if (!path || !auth.signedIn || !currentSearch()) return;
+              try {
+                const { body } = await auth.api.request(path);
+                if (!currentSearch()) return;
+                const [fresh] = readView({ playlists: [body] }).playlists;
+                if (fresh.visibility === 'public' && fresh.owner === list.musicOwner && fresh.id === list.id && fresh.songs.length) {
+                  return selectPlaylist({ ...toMusicPlaylist(fresh, []), owner: list.owner });
+                }
+              } catch { /* The owner may have withdrawn access. */ }
+              if (currentSearch()) say('This public playlist is unavailable.');
               return;
             }
             await controller.highlight(id);
@@ -1651,7 +1678,7 @@ function showRound5(route, supplied = null, actions = null) {
         fullscreen: () => { void (menu.xr.active ? menu.xr.exit() : document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch((e) => say(message(e))); },
       });
       const remove = screen.remove.bind(screen);
-      return { ...screen, remove() { remove(); entry.dispose(); } };
+      return { ...screen, remove() { active = false; vertical.publicMusic = []; remove(); entry.dispose(); } };
     } else if (route === "preview") {
       const playlist = vertical.playlist;
       const current = () => round5Host?.active && vertical.route === 'preview' && vertical.playlist === playlist && !vertical.busy && !starting;
@@ -2450,7 +2477,8 @@ async function applyAthlete() {
   vertical.progress = undefined; vertical.progressMine = null;
   syncDifficulty();
   syncKitTheme();
-  if (round5Host?.active && ["home", "preview", "options", "settings", "account", "themes"].includes(vertical.route)) {
+  vertical.publicMusic = [];
+  if (round5Host?.active && ["home", "preview", "options", "settings", "account", "themes", "create", "search"].includes(vertical.route)) {
     if (vertical.route === "account") void showAccountPlace();
     else showRound5(vertical.route);
   }
