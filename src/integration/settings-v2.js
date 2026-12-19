@@ -98,6 +98,9 @@ export function publicUtility(kit, view, actions, selected, factory, model, inte
       update(next) { body.update(model(next)); aliases(body.parts); } };
   }, selected !== 'settings');
 }
+export const renderSettingsFriendsV2 = (kit, view, actions, controller) => publicUtility(kit, view, actions,
+  'settings', screens.createSocialSettingsScreen, controller.model, () => controller.actions);
+
 export const renderFriendsV2 = (kit, view, actions) => publicUtility(kit, view, actions, 'friends', screens.createFriendsScreen,
   v => ({ signedIn: v.signedIn, section: 'list', sections: [{ id: 'list', label: 'Friends' }], showBack: false,
     signInDisabled: false, message: v.message, friends: v.friends }),
@@ -111,6 +114,8 @@ export const renderSettingsV2 = (kit, view, actions) => publicUtility(kit, view,
     audio: actions.audio && ((part, input) => request(actions.audio, part, input)),
     avatar: actions.avatar && ((part, input) => request(actions.avatar, part, input)),
     achievements: actions.achievements && ((part, input) => request(actions.achievements, part, input)),
+    family: view.signedIn && actions.family && ((part, input) => request(actions.family, part, input)),
+    friends: view.signedIn && actions.settingsFriends && ((part, input) => request(actions.settingsFriends, part, input)),
     multiplayer: actions.multiplayer && ((part, input) => request(actions.multiplayer, part, input)),
     themes: actions.themes && ((part, input) => request(actions.themes, part, input)),
     icon: actions.icon && ((part, input) => request(actions.icon, part, input)),

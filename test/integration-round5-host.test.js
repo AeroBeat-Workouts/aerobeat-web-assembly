@@ -29,7 +29,9 @@ import { renderHomeV2, renderWeeklyGoal } from '../src/integration/home-v2.js';
 import { guestWeek } from '../src/integration/guest-week.js';
 import { accountSummarySpec, renderPlaylistPreview, renderOptions, renderSetup, renderSetupWebcam } from '../src/integration/round5-primary.js';
 import { ISSUE_CHOICES, playlistIssueContext, issueFormUrl } from '../src/integration/round5-issue.js';
-import { renderAudioV2, renderAvatarV2, renderIconV2, renderSettingsV2, renderAccountV2, renderOptionsV2, renderMoreV2, renderInfoAboutV2 } from '../src/integration/settings-v2.js';
+import { settingsFamilyAction } from '../src/integration/settings-family-v2.js';
+import { createSettingsFriends } from '../src/integration/settings-friends-v2.js';
+import { renderSettingsFriendsV2, renderAudioV2, renderAvatarV2, renderIconV2, renderSettingsV2, renderAccountV2, renderOptionsV2, renderMoreV2, renderInfoAboutV2 } from '../src/integration/settings-v2.js';
 import { renderPreviewV2 } from '../src/integration/preview-v2.js';
 import { previewScreenModel } from '../src/integration/preview-screen-model.js';
 import { videoPreference } from '../src/integration/video-preference.js';
@@ -221,6 +223,7 @@ function fixture({storage, search = ''} = {}) {
     // This host fixture has no renderer or AR-capable XR session.
     bindHostedSurroundings: () => ({ view: () => ({ available: false }), destroy() {} }),
     renderPrivacyV2: utilityIntentSpy('privacy-v2'),
+    settingsFamilyAction, createSettingsFriends, renderSettingsFriendsV2,
     renderSettingsV2: settingsIntentSpy('settings-v2', renderSettingsV2),
     renderAudioV2, renderMoreV2, renderInfoAboutV2: settingsIntentSpy('info-v2', renderInfoAboutV2),
     renderAccountV2: settingsIntentSpy('account-v2', renderAccountV2),
@@ -830,6 +833,32 @@ for(const warm of ['deferred','rejected','stale'])test(`Workout snapshots latest
   assert.equal(fresh.length,1);assert.equal(fresh[0].run,run);assert.equal(fresh[0].map,f.daily.maps[0]);
   assert.equal(c.vertical.playlist,f.daily);assert.equal(c.vertical.busy,false);
   c.nextSong.clear();
+});
+
+test('Settings hides Family and limits Friends to eligible athletes and verified services', async () => {
+  for (const ageBand of [null, 'child', 'teen', 'adult']) {
+    const f = fixture(), c = f.context;
+    let reads = 0;
+    if (ageBand) c.auth.athlete = { athleteId: 'owner', ageRequired: false, friends: { ageBand } };
+    c.auth.api.friends = { async list() { reads++; return { friends: [{ athleteId: 'other', handle: 'Sam' }], incoming: [] }; } };
+    c.probe.showRound5('settings');
+    assert.equal(f.part('v2-settings-family'), undefined);
+    const friends = f.part('v2-settings-friends');
+    if (!['teen', 'adult'].includes(ageBand)) {
+      assert.equal(friends, undefined);
+      assert.equal(reads, 0);
+      continue;
+    }
+    assert.ok(friends, ageBand);
+    friends.onSelect(friends);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(c.round5Host.route, 'settings-friends');
+    assert.equal(reads, 1);
+    for (const key of ['friends', 'requests', 'card-other']) assert.ok(f.part(`social-${key}`), key);
+    for (const key of ['add', 'show', 'scan', 'sent']) assert.equal(f.part(`social-${key}`), undefined);
+    c.probe.showRound5('settings');
+    assert.equal(f.part('social-card-other'), undefined);
+  }
 });
 
 test('shared Settings root has no host footer or Back in flat and XR', () => {
