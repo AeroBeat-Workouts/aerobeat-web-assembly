@@ -23,6 +23,12 @@ The switch prompt covered its own target. A trusted click inside the button hit 
 
 The supported origin restored Daily. Stereo AR Home and Preview passed on the first build. Starting the workout reached native playing but no frame completed. The renderer requires plain records; the lane helper returned PlayCanvas Vec3 instances. Assembly 7fa0863e converts the three vectors at that boundary. The 117 focused tests pass, including the record check. UI fb6fd9b0 on served 22593128 increases dot weight; menu kit validation passed. Rebuilt Pro fixture IoT5MlOs and Guest DvNdqdfV (Guest predates only the gameplay vector change). Both await the shared Spark-D browser. The page recording was blank during XR, so capture the stereo buffer directly with the game audio. Resume at the two browser results, then independent review and Latest Game via 467. No headset or live Pro testing.
 
+## Local acceptance and publication handoff
+
+4/4 local-built checks passed. Installed check awaits 467, who received d814b6cd and fb6fd9b0 at 7:09 PM ET. Demo does not register the utility. No fixture or temporary pin ships. Guest selection left VR active with zero ends. Pro fixture selected the native button twice, entered alpha-blended AR, opened Daily, played, paused, returned Home and reentered opaque VR. The signed-out fixture intentionally retains the Guest label. The left-eye lane edge rose from alpha 0 through 16, 60, 119, 180, 229 and 254 to 255; the right eye likewise faded smoothly. The foreground track crossed the fade intact. No physical passthrough claim.
+
+Cookie evidence: /home/derrick/aerobeat-review/ar-passthrough/24n9o/{guest,pro} includes stereo PNG pairs, ar.json and pro/show-surroundings.webm (VP8, yuv420p, Vorbis). Reviewer e5e22eb6-4885-45f6-a760-5bf534d083e1 inspected the two reports, five PNGs and sampled the 50-second recording. No blocking mismatch. Followed up the alpha-gradient suggestion by sampling both eyes above. Short playback demonstrated notes, lane and HUD, not equipment or moving-head anchoring. Derrick checks those on Quest. Resume with the served Guest path after 467 publishes.
+
 Verified worker launches and results:
 - d1cb4016-1a69-4592-b222-612bb345b0ef: dotted headset SVG and canvas path in 65d23846. Menu kit validation passed 1/1. Visual confirmation pending.
 - 8d510cd8-0e28-433b-9710-55ef4b97315f: lane transform and mode, 7 focused tests passed, 5dc2ef4a.
