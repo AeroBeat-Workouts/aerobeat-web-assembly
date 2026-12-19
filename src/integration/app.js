@@ -48,6 +48,8 @@ import themeCatalogJson from "./theme-catalog.json";
 import round5AquaPreview from "./theme-previews/round5-frutiger-aqua.jpg";
 import round5AeroPreview from "./theme-previews/round5-frutiger-aero.jpg";
 import { ageView, handleSuggestions, createFriendsController } from "./friends.js";
+import { createSettingsFriends } from "./settings-friends-v2.js";
+import { settingsFamilyAction } from "./settings-family-v2.js";
 import { ownBirthday, birthdayDateError, birthdayPayload, stepBirthdayDay, isLocalBirthday } from "./birthday.js";
 import { createKitHost } from "./kit/adapter.js";
 import { createRound5Host } from "./round5-host.js";
@@ -67,7 +69,7 @@ import { renderOnboardingV2, ONBOARDING_V2_ROUTES } from "./onboarding-v2.js";
 import { accountSummarySpec } from "./round5-primary.js";
 import { ISSUE_CHOICES, playlistIssueContext, issueFormUrl } from "./round5-issue.js";
 import { createActorPreview } from "@aerobeat/web-renderer/avatar-preview";
-import { renderDestinationV2, renderAudioV2, renderAvatarV2, renderIconV2, renderSettingsV2, renderFriendsV2, renderAccountV2, renderOptionsV2, renderCameraMenuControlsV2, renderMoreV2, renderInfoAboutV2 } from "./settings-v2.js";
+import { renderDestinationV2, renderAudioV2, renderAvatarV2, renderIconV2, renderSettingsV2, renderSettingsFriendsV2, renderFriendsV2, renderAccountV2, renderOptionsV2, renderCameraMenuControlsV2, renderMoreV2, renderInfoAboutV2 } from "./settings-v2.js";
 import thirdPartyLicensesUrl from "../../THIRD_PARTY_LICENSES.txt?url";
 import thirdPartyLicensesText from "../../THIRD_PARTY_LICENSES.txt?raw";
 import { renderPrivacyV2, renderThemesV2 } from "./utilities-v2.js";
@@ -352,7 +354,7 @@ function hideGameControls() {
 
 function bindRound5(m) {
   round5Host = createRound5Host({ menu: m, pc, makeSharedKit: createMenuKit,
-    sharedRoutes: ["home", "weekly-goal", "preview", "search", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "privacy-policy", "info", "playing", "paused", "between", "results", "library", "archive", "for-you", ...ONBOARDING_V2_ROUTES] });
+    sharedRoutes: ["home", "weekly-goal", "preview", "search", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info", "playing", "paused", "between", "results", "library", "archive", "for-you", ...ONBOARDING_V2_ROUTES] });
   const host = round5Host;
   let lastStatus = '';
   m.surroundings = bindHostedSurroundings({ menu: m, game, entitled: paidWorkoutAccess,
@@ -369,7 +371,7 @@ function bindRound5(m) {
     () => state.mode === "menu" && !m.hidden,
     () => {
       if (state.mode !== "menu") return;
-      if (["home", "weekly-goal", "preview", "search", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "privacy-policy", "info", "results", "library", "archive", "for-you"].includes(host.route)) showRound5(host.route);
+      if (["home", "weekly-goal", "preview", "search", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info", "results", "library", "archive", "for-you"].includes(host.route)) showRound5(host.route);
       else if (ONBOARDING_V2_ROUTES.includes(host.route)) host.screen?.update();
     });
   let nativeScreen = m.screen?.id, cameraFrameAt = 0, gameplayService = null, offGameplay = null, tornDown = false;
@@ -1684,7 +1686,7 @@ function showRound5(route, supplied = null, actions = null) {
     if (input === "vr") calibrationUi.autoReturn = true;
     route = input === "vr" ? "setup-vr" : input === "webcam" ? "setup-webcam" : "setup";
   }
-  if (!["home", "weekly-goal", "preview", "search", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "privacy-policy", "info", "results", "library", "archive", "for-you", "sign-in", ...ONBOARDING_V2_ROUTES].includes(route)) {
+  if (!["home", "weekly-goal", "preview", "search", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info", "results", "library", "archive", "for-you", "sign-in", ...ONBOARDING_V2_ROUTES].includes(route)) {
     say(`Could not open ${route}: this page is not available.`);
     return false;
   }
@@ -1944,7 +1946,7 @@ function showRound5(route, supplied = null, actions = null) {
       });
       return screen;
     }
-    else if (["settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "privacy-policy", "info"].includes(route)) {
+    else if (["settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info"].includes(route)) {
       const navigation = {
         home: () => showRound5("home"), search: () => showRound5("search"), library: () => legacyPlace("library"),
         ...destinations, friends: () => showRound5("friends"), account: () => { void showAccountPlace(); }, settings: () => showRound5("settings"), calibrate: requestRecalibration,
@@ -2062,8 +2064,21 @@ function showRound5(route, supplied = null, actions = null) {
         terms: () => window.open(SITE + "/legal/terms/", "_blank", "noopener,noreferrer"),
         fullPolicy: () => window.open(SITE + "/legal/privacy/", "_blank", "noopener,noreferrer"),
       });
+      else if (route === "settings-friends") {
+        const owner = dataAccountId();
+        let mounted = true;
+        const isCurrent = () => mounted && owner && owner === dataAccountId() && vertical.route === route;
+        const controller = createSettingsFriends({ api: auth.api, isCurrent,
+          refresh: () => { if (isCurrent()) screen.update(menuIdentityView({})); } });
+        screen = renderSettingsFriendsV2(kit, menuIdentityView({}), navigation, controller);
+        const remove = screen.remove.bind(screen);
+        screen.remove = () => { mounted = false; remove(); };
+        if (isCurrent()) void controller.load();
+      }
       else if (route === "settings") screen = renderSettingsV2(kit, menuIdentityView({}), {
         ...navigation,
+        family: settingsFamilyAction(),
+        settingsFriends: dataAccountId() ? () => showRound5("settings-friends") : undefined,
         avatar: () => showRound5("avatar"),
         achievements: () => showRound5("achievements"),
         multiplayer: () => showRound5("multiplayer"),
