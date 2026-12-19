@@ -52,10 +52,11 @@ function fixture(t,{busy=false,paid=true,xr=false,songs=[],actions:patch={}}={})
 test('Guest progress dispatches sign-in; score cells stay passive', t => {
   const calls = [];
   const f = fixture(t, { paid: false, actions: { previewActions: { signIn: (...args) => calls.push(args) } } });
-  assert.ok(!f.find('preview-progress').target);
-  f.screen.update({ ...f.view, model: { ...f.view.model, progress: { kind: 'copy', label: 'Progress', detail: 'Sign in' } } });
-  const prompt = f.press('preview-progress');
+  const prompt = f.press('preview-results-board');
   assert.deepEqual(calls, [[prompt, { source: 'native' }]]);
+});
+test('signed-in score board stays passive', t => {
+  assert.equal(fixture(t).find('preview-results-board').target, undefined);
 });
 const songRecord=id=>({id,title:id,artist:'Actual artist',length:null,source:{kind:'provider',label:'BeatSaver',mapper:null,logo:null},settings:{difficulty:'auto',charts:'aerobeat',chartsLocked:true},skipped:false,overridden:false,playEnabled:true,unavailableReason:null,artwork:null,audioPreview:{playing:false,enabled:true}});
 function audioState(f,audioPreview){f.screen.update({...f.view,model:{...f.view.model,playlist:{...f.view.model.playlist,songs:f.view.model.playlist.songs.map(s=>({...s,audioPreview}))}}});}
@@ -130,18 +131,34 @@ test('public Preview receives authoritative facts; no guessed fallback model',()
   assert.throws(()=>renderPreviewV2({menu:{xr:{active:false}},add(){},remove(){}},{},{}), /authoritative public PreviewModel from Root/);
 });
 test('public mode/difficulty/theme/Workout forward exact Root intents and native arguments',t=>{
-  const f=fixture(t),part=f.press('preview-mode-boxing');
+  const f=fixture(t,{actions:{previewActions:{setChoice:(...args)=>f.calls.push(['setChoice',...args])}}});
+  const part=f.press('preview-mode-boxing');
   assert.deepEqual(f.calls.at(-1),['selectMode','boxing',part,{source:'native'}]);
-  f.press('preview-difficulty');assert.equal(f.calls.at(-1)[1],1);
-  f.press('preview-theme');assert.equal(f.calls.at(-1)[1],false);
+  f.press('preview-difficulty');
+  assert.ok(f.find('beatsaver-2').target.disabled);
+  const level=f.press('aerobeat-1');
+  assert.deepEqual(f.calls.at(-1),['setChoice',1,'aerobeat',level,{source:'native'}]);
+  scrollToSetting(t,f,'preview-theme');
+  const theme=f.press('preview-theme');
+  assert.deepEqual(f.calls.at(-1),['setUseTheme',false,theme,{source:'native'}]);
   f.press('preview-workout-cta');assert.equal(f.calls.at(-1)[0],'play');
 });
 test('public hand and lane semantics keep exact typed values and authoritative native guards',t=>{
   const f=fixture(t,{xr:true});f.press('preview-mod-oneHanded');assert.deepEqual(f.calls.at(-1).slice(0,3),['setModifier','oneHanded','left']);
   f.press('preview-mod-lane');assert.deepEqual(f.calls.at(-1).slice(0,2),['setLane','90']);
 });
+function scrollToSetting(t,f,name) {
+  let now=performance.now();
+  t.mock.method(performance,'now',()=>now);
+  for(let i=0;i<8 && f.find(name).disabled;i++) {
+    f.press('preview-workout-down'); now+=1000; f.tick();
+  }
+  assert.equal(f.find(name).disabled,false,name);
+}
 test('noObstacles exact Root flag toggles from the supplied model, not display copy',t=>{
-  const f=fixture(t);f.press('preview-mod-noObstacles');assert.deepEqual(f.calls.at(-1).slice(0,3),['setModifier','noObstacles',true]);
+  const f=fixture(t);
+  scrollToSetting(t,f,'preview-mod-noObstacles');
+  f.press('preview-mod-noObstacles');assert.deepEqual(f.calls.at(-1).slice(0,3),['setModifier','noObstacles',true]);
   f.screen.update({...f.view,model:{...f.view.model,modifiers:f.view.model.modifiers.map(c=>c.id==='noObstacles'?{...c,selected:true}:c)}});
   f.press('preview-mod-noObstacles');assert.deepEqual(f.calls.at(-1).slice(0,3),['setModifier','noObstacles',false]);
 });
@@ -174,5 +191,7 @@ test('busy disables real native CTA; transition to ready preserves target and ca
 test('unsupported public actions stay native disabled rather than pretending to succeed',t=>{
   const f=fixture(t,{actions:{setDifficulty:undefined,play:undefined}});
   assert.ok(f.find('preview-difficulty').target.disabled);assert.ok(f.find('preview-workout-cta').target.disabled);
-  assert.ok(f.find('preview-charts').target.disabled);
+  f.press('preview-difficulty');
+  assert.equal(f.find('aerobeat-1'),undefined,'disabled combined chooser cannot open');
+  assert.deepEqual(f.calls,[]);
 });
