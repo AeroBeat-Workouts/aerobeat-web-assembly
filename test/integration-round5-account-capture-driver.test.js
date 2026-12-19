@@ -62,13 +62,18 @@ function gripButtonFixture(profile = metaQuestTouchPlus, nativePatch = {}, suppr
   const session = new EventTarget(); session.inputSources = Object.values(controllers).map(c => c.inputSource);
   if (suppressEvents) session.dispatchEvent = () => true;
   const native = Object.freeze({ source: 'xr', status: 'measured', fresh: true, tracking: true, calibrationId: 'unit-native-id', ...nativePatch });
-  const window = { __xrDevice: { controllers }, __integration: { menu: { xr: { active: true }, app: { xr: { session } } },
+  const app = Object.assign(new EventEmitter(), { xr: { session } });
+  const window = { __xrDevice: { controllers }, __integration: { round5: { route: 'setup-vr' }, menu: { xr: { active: true }, app },
     game: { getBodyCalibrationSnapshot: () => native } } };
   const first = source.indexOf('async function holdNativeCalibrationGripButtons('), last = source.indexOf('// Actual public PlayCanvas meshes', first);
   assert.ok(first > 0 && last > first);
   const must = (label, ok) => assert.ok(ok, label);
   const until = async (_page, predicate) => { for (let i = 0; i < 3; i++) {
     for (const c of Object.values(controllers)) c.onFrameStart({ session });
+    app.emit('update');
+    // Setup can return Home before Playwright observes the next frame.
+    window.__integration.round5.route = 'home';
+    window.__integration.game.getBodyCalibrationSnapshot = () => ({ ...native, fresh: false, tracking: false, calibrationId: null });
     if (predicate()) return true;
   } return false; };
   const hold = vm.runInNewContext(`(${source.slice(first, last)})`, { window, performance, must, until });
@@ -90,7 +95,7 @@ test('native grip calibration procedure uses actual IWER squeeze button1/frame e
     for (const type of ['squeezestart', 'squeeze', 'squeezeend']) assert.equal(getEventListeners(h.session, type).length, 0);
   }
   const setup = source.slice(source.indexOf("await select('setup-vr'); must"), source.indexOf('recorded camera fixture exists (no replacement pose/readiness)'));
-  assert.match(setup, /inputs\.push\(await holdNativeCalibrationGripButtons\(J\)\)/u);
+  assert.match(setup, /const grip = await holdNativeCalibrationGripButtons\(J\);\s*inputs\.push\(grip\);\s*const s = grip\.held\.native;/u);
   assert.doesNotMatch(setup, /if \(vrSmoke \|\| workoutOnly\)/u, 'normal Round5 VR also performs genuine button-held native calibration');
   assert.doesNotMatch(source, /installNativeCvWorkerPoseActor|commandNativeCameraPose|calibration-tpose/u);
 });
@@ -910,8 +915,9 @@ test('source-only initial XR entry checks actual activity for every path, indepe
   }
   const entry = source.indexOf(guard, source.indexOf('async function round5FirstVertical'));
   const measured = source.indexOf('native pre-Home controller T-pose is measured and current', entry);
-  const continued = source.indexOf("await select('enter-vr');", measured);
+  const continued = source.indexOf('native setup reaches Home with real content', measured);
   assert.ok(entry > 0 && measured > entry && continued > measured);
+  assert.doesNotMatch(source.slice(measured, continued), /select\('enter-vr'\)/);
   assert.match(source.slice(entry, measured), /holdNativeCalibrationGripButtons\(J\)/);
   assert.match(source.slice(measured, continued), /s\.status === 'measured'.*s\.fresh === true.*s\.tracking === true.*s\.calibrationId/s);
 });

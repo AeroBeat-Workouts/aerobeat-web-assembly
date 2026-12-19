@@ -367,7 +367,19 @@ async function holdNativeCalibrationGripButtons(J) {
       return { buttons, events: events.slice(), native, sameSession,
         ready: sameSession && (phase === 'held' ? held && edges('squeezestart') && measured : released && edges('squeeze') && edges('squeezeend')) };
     };
-    window.__round5GripHold = { read, dispose: () => { for (const type of types) session.removeEventListener(type, onEvent); } };
+    // Auto-return can retire live tracking before the next Playwright poll.
+    // Retain the first complete, same-frame observation, never a Home snapshot.
+    let witness;
+    const observe = () => {
+      if (witness || x.round5.route !== 'setup-vr') return;
+      const sample = read('held');
+      if (sample.ready) witness = sample;
+    };
+    x.menu.app.on('update', observe);
+    window.__round5GripHold = { read, held: () => witness, dispose: () => {
+      x.menu.app.off('update', observe);
+      for (const type of types) session.removeEventListener(type, onEvent);
+    } };
     const before = read('held');
     for (const hand of ['left', 'right']) window.__xrDevice.controllers[hand].updateButtonValue('squeeze', 1);
     return before;
@@ -375,8 +387,8 @@ async function holdNativeCalibrationGripButtons(J) {
   let held, released;
   try {
     must(`${J.j} actual L/R squeeze buttons held with native start events and fresh measured XR calibration`,
-      await until(J.page, () => window.__round5GripHold.read('held').ready, null, 30000));
-    held = await J.ev(() => window.__round5GripHold.read('held'));
+      await until(J.page, () => window.__round5GripHold.held()?.ready, null, 30000));
+    held = await J.ev(() => window.__round5GripHold.held());
   } finally {
     await J.ev(() => { for (const hand of ['left', 'right']) window.__xrDevice.controllers[hand].updateButtonValue('squeeze', 0); });
     try {
@@ -3966,13 +3978,13 @@ async function round5FirstVertical(J) {
         await page.evaluate(installFeatureProofMedia, { fps: 5, maxDurationMs: 120000, maxStills: 4, videoBitsPerSecond: 300000 });
       }
       await grips([-0.8, 1.4, -0.05], [0.8, 1.4, -0.05]);
-      inputs.push(await holdNativeCalibrationGripButtons(J));
-      must(`${J.j} native pre-Home controller T-pose is measured and current`, await until(page, () => {
-        const s = window.__integration.game.getBodyCalibrationSnapshot();
-        return s.source === 'xr' && s.status === 'measured' && s.fresh === true && s.tracking === true && Boolean(s.calibrationId);
-      }, null, 30000));
-      await sleep(1200); await snapshot('setup-vr');
-      await select('enter-vr');
+      await snapshot('setup-vr');
+      const grip = await holdNativeCalibrationGripButtons(J);
+      inputs.push(grip);
+      const s = grip.held.native;
+      must(`${J.j} native pre-Home controller T-pose is measured and current`,
+        s.source === 'xr' && s.status === 'measured' && s.fresh === true && s.tracking === true && Boolean(s.calibrationId));
+      // Initial calibration returns to Home automatically. Do not click Enter VR twice.
     } else {
       must(`${J.j} recorded camera fixture exists (no replacement pose/readiness)`, Boolean(y4m));
       await select('setup-webcam'); must(`${J.j} native Webcam presentation`, await route('setup-webcam'));
