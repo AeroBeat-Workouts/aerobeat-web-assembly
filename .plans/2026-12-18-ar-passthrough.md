@@ -19,6 +19,10 @@ Resume: 1 done (host wiring pushed through d92fa8dc). 2 active: replace mountain
 
 The switch prompt covered its own target. A trusted click inside the button hit the paragraph instead of the canvas. Assembly e10ac8df moved the prompt below the controls and made it ignore pointer input. Spark-D stereo emulation now enters immersive-ar after the second click. Both eyes have transparent Home backgrounds. Daily was empty on port 48291; rerun with the supported browser origin routed to our own loopback server. The headset dots looked too faint in the actual capture. Worker 51b3960d-cd72-4609-be80-27b4686a7a34 owns contrast and UI alignment after the previous worker stopped without edits. Assembly 1c7d9763 includes served Game 4eaf7174, keeps the countdown, and passes 117 focused tests. Next: play, return to VR, verify updated Guest and Pro visuals, review and hand off.
 
+## Gameplay checkpoint
+
+The supported origin restored Daily. Stereo AR Home and Preview passed on the first build. Starting the workout reached native playing but no frame completed. The renderer requires plain records; the lane helper returned PlayCanvas Vec3 instances. Assembly 7fa0863e converts the three vectors at that boundary. The 117 focused tests pass, including the record check. UI fb6fd9b0 on served 22593128 increases dot weight; menu kit validation passed. Rebuilt Pro fixture IoT5MlOs and Guest DvNdqdfV (Guest predates only the gameplay vector change). Both await the shared Spark-D browser. The page recording was blank during XR, so capture the stereo buffer directly with the game audio. Resume at the two browser results, then independent review and Latest Game via 467. No headset or live Pro testing.
+
 Verified worker launches and results:
 - d1cb4016-1a69-4592-b222-612bb345b0ef: dotted headset SVG and canvas path in 65d23846. Menu kit validation passed 1/1. Visual confirmation pending.
 - 8d510cd8-0e28-433b-9710-55ef4b97315f: lane transform and mode, 7 focused tests passed, 5dc2ef4a.
