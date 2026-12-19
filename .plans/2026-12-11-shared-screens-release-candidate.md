@@ -1,6 +1,9 @@
 # Latest shared-screen release candidate
 
-**Dec 19, 6:04 PM ET — 467, 0ruxr #1380. First batch served.** Fetch recovered. Pico R7.10 restarted at 5:37 PM ET with no interrupted browser work. Next: diagnose wgiyt against the actual post-measurement route before editing the driver.
+**Dec 19, 6:13 PM ET — 467, 0ruxr #1380. Friends candidate built.** Game `2a7a7a9a` includes UI92 through `09913526` plus driver `63bfbed0`. Spark-C passed 140/140 focused tests and the integration build. Next: check UI92 comparison evidence, publish Latest only, verify served Guest behavior and report pins. No signed repeats.
+
+- wgiyt: Cookie installed Game `878a3fc7` passed 40/40 through automatic Home return using the pipeline held T-pose recording. The default moving fixture stopped at initial calibration (13/14), before the affected step. QA `2fca98d8-4dc6-4f9f-bf70-765945657be9` verified running then completed independent review of the driver and `.review/wgiyt-proof/` logs, native record and three screenshots. No actionable feedback. Exact ID continuity is a live assertion; frames mid-transition are not visual approval. No workout or reload.
+- UI92 reproduced the Account Back false positive offline and narrowed the helper to Settings/Privacy (7/7 offline). Installed navigation remains inconclusive.
 
 1. Installed Game `878a3fc7`, Cookie desktop 1600×1000 after restart: two separate read-only leases with Pico’s helper. Both verified page and global sign-out, no write attempts or signed captures. UI drbp #204 / zauc #286 navigation returned an unclassified error after authentication. No pass. Asked UI92 to compare with synthetic evidence; no account repeat. Game 04rom #1934: both totals absent from athlete progress; active Home tiles’ draw callbacks produced matching dashes. This verifies missing-value handling only, not numeric totals or pixels.
 2. QA child `3ce94888` filed the flat failure. VR jnejm #1970 stays with c19. 467 owns flat wgiyt. Diagnostic record (Dec 19, 6:06 PM ET):
