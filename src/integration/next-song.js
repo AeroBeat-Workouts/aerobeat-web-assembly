@@ -5,6 +5,9 @@
 /** @typedef {{done?: Readonly<{provider: string, mapId: string, selector: string, chartKey: string, packageSha256: string}>}} SelectedPick */
 /** @typedef {{signal: AbortSignal, checkpoint: () => Promise<void>, background: boolean, waitForTurn?: () => Promise<void>, resumeJob?: SongJob, selectedPick?: SelectedPick, onProgress: (progress: SongProgress) => void}} SongPreparationOptions */
 
+/** How far into the current song the run-owned next-song lookahead starts. */
+export const NEXT_SONG_LOOKAHEAD_DELAY_MS = 10000;
+
 /** Yield to a real host task, not a microtask or an idle-only background queue.
  * @param {AbortSignal} signal @returns {Promise<void>}
  */

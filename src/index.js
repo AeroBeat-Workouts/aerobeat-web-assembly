@@ -2171,7 +2171,9 @@ export class AeroGame extends HTMLElement {
       }
       // Warm this attached renderer's real programs during Preview/loading,
       // alongside acquisition/preparation, and join the SAME request before use.
-      const programsReady = options.prewarmAudio && typeof graph.renderer?.prepareGameplayPrograms === "function"
+      // A mid-run lookahead skips this: the same graph already warmed them, and
+      // shader/GPU work must not compete with the song being played.
+      const programsReady = options.prewarmPrograms && typeof graph.renderer?.prepareGameplayPrograms === "function"
         ? abortablePreparation(graph.renderer.prepareGameplayPrograms({ signal }), signal) : null;
       if (programsReady) void programsReady.catch(() => {});
       // Normal Audio validates the descriptor and verifies the final byte SHA

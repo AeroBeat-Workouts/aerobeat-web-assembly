@@ -27,7 +27,7 @@ import { createMenu, createThemeRegistry, createThemeSwitcher } from "../menu/in
 import { bindNativeWebcamWrists } from "../menu/native-webcam.js";
 import { createCameraMenuControls, CAMERA_MENU_CONTROLS_SETTING } from "./camera-menu-controls.js";
 import { createApiContent, fetchPremiumPlaylists, isApiPlaylist, priorDailies, toMenuPlaylist } from "./api-content.js";
-import { createNextSongPreparation } from "./next-song.js";
+import { createNextSongPreparation, NEXT_SONG_LOOKAHEAD_DELAY_MS } from "./next-song.js";
 import { createSongPreparation, preparationFailureDetails } from "./song-preparation.js";
 import { createRunRecipe, selectedApiRecipe, applyRunAuthoredSelection } from "./run-recipe.js";
 import { effectiveAthleteDifficulty, initialPreparedDifficulty } from "../athlete-adaptive.js";
@@ -154,7 +154,10 @@ const nextSong = createNextSongPreparation(async (map, via, options, run) => {
     // Preview owners have no run purpose until actual Workout promotion.
     // Authorized next-song prefetch already belongs to a real playing run.
     readOnly: options.background && !run.purpose,
-    ...(options.background ? { prewarmAudio: true } : {}) });
+    // Audio decode runs off the main thread, so the run-owned lookahead keeps it
+    // (that is what makes advance instant). Program warming is GPU/main-thread
+    // work already done on this graph before song 1: Home/Preview owners only.
+    ...(options.background ? { prewarmAudio: true, ...(!run.purpose && { prewarmPrograms: true }) } : {}) });
   options.signal.throwIfAborted();
   if (!selection) throw new Error("The server could not prepare this song");
   return selection;
@@ -385,7 +388,7 @@ function bindRound5(m) {
   const tick = () => {
     if (tornDown || menu !== m || round5Host !== host || m.destroyed) return;
     observeGameplay();
-    preparePreviewSong();
+    preparePreviewSong(true);
     pollCalibrationSetup();
     pollPausedCalibration();
     const id = m.screen?.id;
@@ -1446,7 +1449,8 @@ function requirePaidWorkout() {
 function previewModifiers() {
   const current = game.getWorkoutModifiersSnapshot();
   // Withdraw paid choices on downgrade, but retain free accessibility and never mutate a live run.
-  if (!paidWorkoutAccess()) vertical.previewModifiers = { ...vertical.previewModifiers, noObstacles: false, noBombs: false, mirror: false, speed: 1, ghostNotes: false };
+  const free = { noObstacles: false, noBombs: false, mirror: false, speed: 1, ghostNotes: false };
+  if (!paidWorkoutAccess() && Object.entries(free).some(([key, value]) => vertical.previewModifiers?.[key] !== value)) vertical.previewModifiers = { ...vertical.previewModifiers, ...free };
   return { ...current, noObstacles: Boolean(current.noObstacles) || getGameSetupSnapshot().obstaclesEnabled === false, ...vertical.previewModifiers, locked: current.locked };
 }
 // Music is free; only the requested workout features require a paid account.
@@ -1530,8 +1534,29 @@ function speculativeFirstSong() {
   // Match what opening the Daily's Preview selects: catalog order, no song edits.
   return { playlist, map: previewQueue(playlist.maps ?? [])[0], selected: { charts } };
 }
-function preparePreviewSong() {
-  if (starting || state.mode !== "menu") return;
+// Everything preparePreviewSong reads, as cheap identities/generations. A frame
+// tick skips the full snapshot (choices, modifiers, theme storage, JSON) when
+// none changed. Other callers always recompute, and Workout start re-checks the
+// owner against a fresh snapshot, so an unkeyed change costs reuse, not safety.
+function previewPreparationKey() {
+  const playlist = vertical.route === "preview" ? vertical.playlist : content.playlistOfTheDay;
+  return [vertical.route, playlist, playlist?.maps, playlist?.removed, playlist?.source, content.sources?.playlistOfTheDay,
+    vertical.previewOrder, vertical.songEdits, vertical.charts, vertical.difficulty, vertical.previewMode, vertical.previewLane,
+    vertical.previewKnees, vertical.previewModifiers, vertical.previewAuthGeneration, vertical.input, vertical.previewPreparation,
+    state.athleteTier, auth.athlete, calibrationUi.generation, calibrationUi.savedCommit, game.graph, game.connectedGeneration,
+    game.isConnected, game.workoutModifiers, game.lastGameplayRulesetId, menu, menu?.xr?.active, round5Host, round5Host?.active];
+}
+/** @param {boolean} [tick] A per-frame call that may skip unchanged state. */
+function preparePreviewSong(tick = false) {
+  if (starting || state.mode !== "menu") { vertical.previewPrepKey = null; return; }
+  // Home/Preview own the slot. Other menu routes (Settings, Account, ...) keep
+  // it untouched, so Home → Settings → Home does not restart the same work.
+  if (vertical.route !== "home" && vertical.route !== "preview") return;
+  const last = vertical.previewPrepKey;
+  if (tick && last && previewPreparationKey().every((value, index) => value === last[index])) return;
+  try { syncPreviewPreparation(); } finally { vertical.previewPrepKey = previewPreparationKey(); }
+}
+function syncPreviewPreparation() {
   const target = vertical.input === "mouse" || !round5Host?.active || game.isConnected === false ? null : speculativeFirstSong();
   const { playlist, map } = target ?? {};
   if (!target || !map || map.library) {
@@ -1687,8 +1712,10 @@ function showRound5(route, supplied = null, actions = null) {
   if (route !== "setup-webcam") game.setWebcamCalibrationCaptureEnabled(false);
   const previousRoute = vertical.route;
   if (route !== "preview") vertical.songAudioPreview?.stop();
-  // Home keeps the Daily's speculative first song; Preview may reuse it.
-  if (route !== "preview" && route !== "home") clearPreviewPreparation();
+  // Home keeps the Daily's speculative first song; Preview may reuse it. Other
+  // menu routes (Settings, Account, ...) leave it alone and returning re-checks
+  // the owner. Setup changes input/calibration and runs body tracking: release it.
+  if (route.startsWith("setup")) clearPreviewPreparation();
   if (calibrationUi.tracking && route !== "setup-webcam") {
     ++calibrationUi.generation;
     calibrationUi.tracking = false; calibrationUi.trackingPassed = false;
@@ -2244,7 +2271,6 @@ async function startRun(purpose, playlist, map, xr, queue = [map]) {
 
 // Next-song lookahead waits until the current song is under way, so its
 // package/ZIP/import work never delays Start and stays clear of the countdown.
-const NEXT_SONG_LOOKAHEAD_DELAY_MS = 10000;
 /** Arm the lookahead once the current song's native start has resolved. @param {Record<string, any>} run */
 function scheduleNextSong(run) {
   clearTimeout(run.nextSongTimer);
@@ -3292,7 +3318,7 @@ function mountPlaylistThemeToggle(m) {
       const playlist = previewPlaylist(); if (!playlist) return;
       const on = readPlaylistThemeToggle(pickerStorage(), playlist.id) !== false;
       if (savePlaylistThemeToggle(pickerStorage(), { tier: state.athleteTier, playlistId: playlist.id, on: !on })) say(`Play in this playlist's theme: ${on ? "off" : "on"}`, 3000);
-      shown = null;
+      shown = null; vertical.previewPrepKey = null; // Storage is not in the tick key.
     }
   });
   let lastScreen = "";

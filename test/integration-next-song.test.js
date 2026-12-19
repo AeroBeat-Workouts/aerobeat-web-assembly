@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import { createHash } from "node:crypto";
 import { collectionBatch } from "../src/integration/library-import.js";
-import { backgroundSongTask, createNextSongPreparation, songPreparationWait } from "../src/integration/next-song.js";
+import { backgroundSongTask, createNextSongPreparation, NEXT_SONG_LOOKAHEAD_DELAY_MS, songPreparationWait } from "../src/integration/next-song.js";
 import { createRunRecipe, selectedApiRecipe, applyRunAuthoredSelection } from '../src/integration/run-recipe.js';
 import { createSongPreparation, preparationFailureDetails } from '../src/integration/song-preparation.js';
 import { playCountdown } from '../src/play-countdown.js';
@@ -317,7 +317,7 @@ function producedHostRun({ auth = { athlete: null }, posted, xr = false, hostedA
   let clears = 0;
   // Capture only the next-song lookahead timer so tests control when playback is "10 s in".
   const lookaheads = new Map();
-  const timers = { setTimeout: (fn, ms) => { if (ms !== 10000) return setTimeout(fn, ms); const id = { lookahead: ms }; lookaheads.set(id, fn); return id; },
+  const timers = { setTimeout: (fn, ms) => { if (ms !== NEXT_SONG_LOOKAHEAD_DELAY_MS) return setTimeout(fn, ms); const id = { lookahead: ms }; lookaheads.set(id, fn); return id; },
     clearTimeout: id => { if (!lookaheads.delete(id)) clearTimeout(id); } };
   const fireLookahead = () => { const pending = [...lookaheads.values()]; lookaheads.clear(); pending.forEach(fn => fn()); return pending.length; };
   const host = async (host, selection, options) => { hostCalls.push({ host, selection, options }); entered.resolve(); await hosting.promise; };
@@ -333,7 +333,7 @@ function producedHostRun({ auth = { athlete: null }, posted, xr = false, hostedA
   const vertical = { difficulty: 'auto' };
   const api = vm.runInNewContext(`let starting = false; ${artwork}; ${week}; ${identity}; ${closeCalibration}; ${source}; ${recovery}; ${sync}; ${ending}; ${back}; ${endHandler};
     ({startRun, playDownloaded, playSong, retrySongPreparation, skipPreparingSong, stopHostedForNavigation, exitActiveWorkout, endWorkout, backToMenu, refreshSongPreparation, flatGameView, syncBetween, syncFlatGameplay});`, {
-    ...timers, playCountdown, createRunRecipe, selectedApiRecipe, applyRunAuthoredSelection, createSongPreparation, preparationFailureDetails, DOMException,
+    ...timers, playCountdown, NEXT_SONG_LOOKAHEAD_DELAY_MS, createRunRecipe, selectedApiRecipe, applyRunAuthoredSelection, createSongPreparation, preparationFailureDetails, DOMException,
     fullPlaylistRun, saveGuestScore, leaderboardRun, completedWorkout, workoutBoard, workoutGrade, sessionBoards: new Map(),
     boardKey: playlist => playlist.id, publicBoard: { reset() {} }, feverEnvelope() {},
     ...activity, auth, vertical, isApiPlaylist: p => p.source === 'aerobeat-api', crypto: globalThis.crypto, videoEnabled: () => false, refreshRound5: () => updates.push(vertical.homeWeek), isThemePickerTier: () => false, readPlaylistThemeToggle: () => true, pickerStorage: () => null,
@@ -1973,7 +1973,7 @@ test('Preview encoded native family uses original response text and joins one re
   };
   const previous = f.game.memorySongFamilies.get(f.selection.collectionId);
   const work = f.game.prepareConvertedSong(f.bundle, f.song, f.family.source, {
-    signal: controller.signal, deferRefresh: true, prewarmAudio: true, encodedFamilyJson: jsonText
+    signal: controller.signal, deferRefresh: true, prewarmAudio: true, prewarmPrograms: true, encodedFamilyJson: jsonText
   });
   void work.catch(() => {});
   await Promise.all([contentReady.promise, audio.decoding.promise]);
@@ -1990,12 +1990,21 @@ test('Preview encoded native family uses original response text and joins one re
   controller.abort(); assert.equal(calls[0].signal.aborted, true);
 });
 
+test('run-owned lookahead decodes audio without warming programs mid-song', { timeout: 3000 }, async t => {
+  const f = await memoryConsumer(t), audio = await controlledMemoryAudio(t, f), controller = new AbortController();
+  t.after(() => controller.abort());
+  f.graph.renderer = { prepareGameplayPrograms: () => assert.fail('the playing graph already warmed its programs') };
+  const selection = await f.game.prepareConvertedSong(f.bundle, f.song, f.family.source, { signal: controller.signal, deferRefresh: true, prewarmAudio: true });
+  assert.equal(selection.collectionId, f.selection.collectionId);
+  assert.equal(audio.decoded.length, 2, 'the next song still decodes off-thread ahead of advance');
+});
+
 for (const outcome of ['false', 'abort']) test(`Preview program warmup ${outcome} refuses publication and releases prepared family`, { timeout: 3000 }, async t => {
   const f = await memoryConsumer(t), controller = new AbortController(), warm = deferred(), entered = deferred();
   t.after(() => controller.abort());
   const previous = f.game.memorySongFamilies.get(f.selection.collectionId), released = f.releases.length;
   f.graph.renderer = { prepareGameplayPrograms() { entered.resolve(); return warm.promise; } };
-  const work = f.game.prepareConvertedSong(f.bundle, f.song, f.family.source, { signal: controller.signal, deferRefresh: true, prewarmAudio: true });
+  const work = f.game.prepareConvertedSong(f.bundle, f.song, f.family.source, { signal: controller.signal, deferRefresh: true, prewarmAudio: true, prewarmPrograms: true });
   await entered.promise;
   if (outcome === 'abort') controller.abort(); else warm.resolve(false);
   await assert.rejects(work);

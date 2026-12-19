@@ -37,8 +37,10 @@ async function harness({ fetchResponse, provider = 'beatsaver' } = {}) {
   const content = createApiContent({ game, say() {}, signedIn: () => true, getToken: () => 'unit-preview-token', fetch: async (input, options = {}) => {
     const url = new URL(input), body = options.body ? JSON.parse(options.body) : null;
     http.push({ url, options, body });
-    // Public BeatSaver packages are CDN-cacheable and never carry the athlete bearer.
-    const external = url.href === signedUrl || url.href === sourceDownloadUrl || (provider === 'beatsaver' && url.pathname.endsWith('/package'));
+    // Baseline BeatSaver packages are CDN-cacheable and never carry the athlete bearer;
+    // selected (musicalVariants) package reads keep it for the service's tier check.
+    const external = url.href === signedUrl || url.href === sourceDownloadUrl ||
+      (provider === 'beatsaver' && url.pathname.endsWith('/package') && !url.searchParams.has('musicalVariants'));
     assert.equal(new Headers(options.headers).get('authorization'), external ? null : 'Bearer unit-preview-token');
     if (provider === 'beatsaver') assert.ok(!url.pathname.endsWith('/audio'), 'BeatSaver never uses the API audio proxy');
     if (fetchResponse) {
@@ -82,7 +84,7 @@ function previewApp(prepareResult = async () => ({ collectionId: 'normal-family'
     content: { playlistOfTheDay: playlist, sources: { playlistOfTheDay: 'api-daily' } },
     round5Host: { active: true }, starting: false,
     choices: { mode: 'mixed', lane: 'off', knees: false }, modifiers: { speed: 1, mirror: false, locked: false },
-    previewChoices() { return c.choices; }, previewModifiers() { return c.modifiers; },
+    snapshots: 0, previewChoices() { c.snapshots++; return c.choices; }, previewModifiers() { return c.modifiers; },
     paidWorkoutAccess: () => true, isThemePickerTier: () => false, admitWorkout: () => true,
     closeCalibrationForPlay: async () => true, applyPlaylistTheme: async () => {},
     apiContent: { isApiSong: () => true, playlistStarted() {}, prepare: async (song, via, options) => {
@@ -91,8 +93,9 @@ function previewApp(prepareResult = async () => ({ collectionId: 'normal-family'
     playSong: async run => { played.push(await vm.runInContext('nextSong.take(state.run, state.run.map, "daily")', c)); },
   });
   const binding = app.slice(app.indexOf('const nextSong = createNextSongPreparation('), app.indexOf('/** GET /v1/inbox'));
-  vm.runInContext(binding + '\n' + ['clearPreviewPreparation', 'workoutPreparationSnapshot', 'matchingPreviewPreparation', 'speculativeFirstSong', 'preparePreviewSong', 'startRun'].map(appFunction).join('\n'), c);
+  vm.runInContext(binding + '\n' + ['clearPreviewPreparation', 'workoutPreparationSnapshot', 'matchingPreviewPreparation', 'speculativeFirstSong', 'previewPreparationKey', 'preparePreviewSong', 'syncPreviewPreparation', 'startRun'].map(appFunction).join('\n'), c);
   return { c, calls, consumed, played, playlist, preview: () => c.preparePreviewSong(),
+    tick: () => c.preparePreviewSong(true),
     start: () => c.startRun('play', playlist, map, true, playlist.maps),
     clear: () => c.clearPreviewPreparation() };
 }
@@ -107,6 +110,7 @@ for (const phase of ['cached', 'inflight']) test(`actual App promotes ${phase} P
   assert.deepEqual(h.calls[0].options.recipe.musicalVariants, owner.recipe.musicalVariants);
   assert.equal(h.calls[0].options.background, true); assert.equal(h.calls[0].options.deferRefresh, true);
   assert.equal(h.calls[0].options.prewarmAudio, true);
+  assert.equal(h.calls[0].options.prewarmPrograms, true, 'Home/Preview warm the renderer programs before song 1');
   assert.ok(Object.isFrozen(owner.recipe)); assert.ok(Object.isFrozen(owner.settings.modifiers));
   assert.equal(h.c.state.run, null); assert.equal(h.consumed.length, 0); assert.equal(h.played.length, 0);
   h.preview(); assert.equal(h.c.vertical.previewPreparation, owner);
@@ -114,6 +118,17 @@ for (const phase of ['cached', 'inflight']) test(`actual App promotes ${phase} P
   assert.equal(h.c.state.run, owner); assert.equal(h.calls.length, 1);
   assert.deepEqual(h.played, ['normal-selection']); assert.equal(h.consumed.length, 1);
   assert.equal(h.consumed[0][1].autoSelect, false);
+});
+
+test('run-owned next-song lookahead decodes audio but never warms renderer programs mid-song', async () => {
+  const h = previewApp(async () => 'next-selection');
+  const run = { purpose: 'play', recipe: createRunRecipe({ mode: 'flow', lane: 'off', knees: false }), settings: Object.freeze({ difficulty: 'auto' }) };
+  vm.runInContext('nextSong', h.c).start(run, map, 'playlist');
+  for (let i = 0; i < 8; i++) await turn();
+  assert.equal(h.calls.length, 1);
+  assert.equal(h.calls[0].options.background, true); assert.equal(h.calls[0].options.readOnly, false);
+  assert.equal(h.calls[0].options.prewarmAudio, true, 'off-thread decode keeps advance instant');
+  assert.equal('prewarmPrograms' in h.calls[0].options, false, 'no shader/GPU warm while a song plays');
 });
 
 // Home starts the Daily's first song for a Guest who has not opened Preview yet.
@@ -141,6 +156,35 @@ for (const phase of ['cached', 'inflight']) test(`Home prepares the Daily's firs
   const running = h.start(); await turn(); wait.resolve(); await running;
   assert.equal(h.c.state.run, owner); assert.equal(h.calls.length, 1, 'Start reuses the Home preparation');
   assert.deepEqual(h.played, ['home-selection']); assert.equal(h.consumed.length, 1);
+});
+
+test('Home frame ticks skip unchanged state and restart only on a real change', async () => {
+  const h = homeApp(async () => 'home-selection');
+  h.preview(); for (let i = 0; i < 8; i++) await turn();
+  const owner = h.c.vertical.previewPreparation, built = h.c.snapshots;
+  for (let i = 0; i < 90; i++) h.tick();
+  assert.equal(h.c.snapshots, built, 'no snapshot work on unchanged frames');
+  assert.equal(h.c.vertical.previewPreparation, owner); assert.equal(h.calls.length, 1);
+  assert.equal(h.calls[0].options.signal.aborted, false);
+  h.c.vertical.difficulty = 4; h.tick();
+  assert.equal(h.c.snapshots, built + 1, 'a keyed change recomputes on the next frame');
+  assert.notEqual(h.c.vertical.previewPreparation, owner); assert.equal(h.calls[0].options.signal.aborted, true);
+  const replaced = h.c.vertical.previewPreparation, rebuilt = h.c.snapshots;
+  h.preview(); assert.equal(h.c.snapshots, rebuilt + 1, 'non-tick callers always recompute');
+  assert.equal(h.c.vertical.previewPreparation, replaced, 'and reuse a matching owner');
+});
+
+test('Home → Settings → Home keeps the same preparation', async () => {
+  const h = homeApp(async () => 'home-selection');
+  h.preview(); for (let i = 0; i < 8; i++) await turn();
+  const owner = h.c.vertical.previewPreparation;
+  h.c.vertical.route = 'settings'; h.preview(); h.tick();
+  assert.equal(h.c.vertical.previewPreparation, owner, 'a non-selection route leaves the slot alone');
+  h.c.vertical.route = 'home'; h.preview(); h.tick();
+  assert.equal(h.c.vertical.previewPreparation, owner); assert.equal(h.calls.length, 1);
+  assert.equal(h.calls[0].options.signal.aborted, false);
+  const app = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
+  assert.match(app, /if \(route\.startsWith\("setup"\)\) clearPreviewPreparation\(\);/, 'only Setup releases it on navigation');
 });
 
 test('Home prep is replaced when another playlist opens and skipped for removed or inadmissible choices', async () => {
