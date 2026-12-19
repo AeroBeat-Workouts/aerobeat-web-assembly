@@ -1,6 +1,10 @@
 # Latest shared-screen release candidate
 
-**Dec 19, 4:32 PM ET — 467, 0ruxr #1380. First batch served.** Fetch works again. bb75 cleared read-only UI drbp #204 / zauc #286 on Cookie. Requested separate slot 1 reservations from e5a4 for Privacy navigation and totals. Verify sign-out after each. No writes. Next intake: UI92 #418–419 `cde1d3c2`, then xkchc #1952 and kn88t #1951 only on reviewed pins from 5ba9. Pico handles upload and publication only with at least 2 GiB available. No RC or Live changes. Exclude sujsv and jmtpr.
+**Dec 19, 5:34 PM ET — 467, 0ruxr #1380. First batch served.** Fetch recovered. No signed session started before Pico R7.10 maintenance. Cookie claim and matching Playwright clients confirmed. Navigation runner syntax checked only. After restart, check session state before starting.
+
+1. bb75 cleared read-only Cookie checks; e5a4 has no slot 1 reservation. Use Pico’s helper under the browser lock: UI drbp #204 / zauc #286 Account → Settings → Privacy → Account, then separately Game 04rom #1934 lifetime totals. Verify page and global sign-out after each. No writes or private captures.
+2. QA child `3ce94888` launched at 4:36 PM ET. Verified both linked records after restart: VR jnejm #1970 stays with c19; 467 claimed flat wgiyt. Fix and verify camera-continue readiness after header remeasurement without weakening the check.
+3. Integrate all four UI92 #418–419 commits `cde1d3c2` through `09913526`, then xkchc #1952 and kn88t #1951 only on reviewed pins from 5ba9. Pico publication requires at least 2 GiB available. No RC or Live changes. Exclude sujsv and jmtpr.
 
 - **4:25 PM ET publication verified**: Game `878a3fc7` (`integration-ChzOkviq.js`), renderer `28131af`, UI `7420297`; Demo unchanged `b16e1fa9`. Cookie installed Guest IWER 19/19, measured squeeze and release to automatic Home in one session, 46 GETs, no writes or errors. Evidence `installed.log` and `.tmp/integration-e2e/public-20261219-212657/` under the capture root below. Tracker 467: `f2bk9` installed pass; `xyquq.3` still needs Mix Results. Reported to bb75.
 - Broader automation `20261219-162540-game/results.tsv`: 137/139. Pre-Home controller measurement passed. Flat camera-continue readiness and VR free difficulty cycling to 1 failed. No full workout credit.
