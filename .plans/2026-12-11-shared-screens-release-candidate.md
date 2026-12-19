@@ -1,6 +1,6 @@
 # Latest shared-screen release candidate
 
-**Dec 19, 2:56 PM ET — 467, 0ruxr #1380.** Fetch failures cleared; same goal resumed. Both Latest manifests and entry bundles still match the Dec 18 delivery. No new deployment.
+**Dec 19, 3:01 PM ET — 467, 0ruxr #1380. Publication held by bb75.** Pico WiFi interrupted 5ba9’s Cookie GPU checks. Neither xkchc nor kn88t is ready. Wait for Pico R7.9 KEEP and explicit resumption by bb75 before intake. The restart alone is not clearance. sujsv (Quest 3 playability) and jmtpr (video placement) are not assigned for publication here. Both Latest entries matched the Dec 18 delivery at 2:56 PM ET.
 
 - **Next: cleared batch only.** Requested reviewed scope and pins from 5ba9 for xkchc #1952 / kn88t #1951. Wait for bb75 clearance, notify 5ba9 of exact pins before publishing, then verify both served entries and affected flows. Include approved test-only f2bk9 #1945 `e3026ae8` then, never alone. Remote integration matches its parent on both driver files. Advised c19 to keep jnejm #1970 separate atop that change.
 - **dc445 #1883 Guest Search passed** Dec 18 at 9:29 PM ET on Spark-D. Fresh review of settled rows confirmed three Mr. Blue Sky cards at 3:42. Filtering reduced 20 cards to 10 charted results, excluding the uncharted 0:46 entry. No settled overlap, loading message, errors or forbidden requests. This does not exclude transient overlap. Tracker key `dc445`; evidence `/mnt/dsh-volume/aerobeat-captures/dc445-467-nt5wPL/`. No picks, Spider Dance or playback. No recapture needed.
