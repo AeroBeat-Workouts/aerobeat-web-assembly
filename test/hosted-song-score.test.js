@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { workoutGrade } from '@aerobeat/web-ui/screens';
+import { completedWorkout } from '../src/integration/workout-result.js';
 import { hostedSongScore } from '../src/integration/hosted-song-score.js';
 import { songPlayEvent } from '../src/athlete-adaptive.js';
 import { activeWorkoutHand } from '../src/workout-modifiers.js';
@@ -49,11 +51,12 @@ const Native = vm.runInNewContext(`class Native { ${methods} ${end} }; Native`, 
   libraryPackageTarget: () => ({ difficultyId: 'Easy' }), difficultyLevels: { Easy: 2 }, songActivity: () => ({}),
   recordAdaptiveSong: () => ({ counted: true, ratingKey: 'flow-vr', songSeconds: 90, accuracy: 90, avgStars: 3, rating: { before: 1, after: 2 } }),
 });
-function finish({ metadata = packages, signedIn = true, eligible = true, adaptive = true, selectedVariant, kneePlans, provider } = {}) {
+function finish({ metadata = packages, signedIn = true, eligible = true, adaptive = true, selectedVariant, kneePlans, provider, chartSwaps, mixed = false, scorePartitions = gameplay.scorePartitions } = {}) {
   const posts = [], game = new Native();
   game.setSongLeaderboard(eligible ? { id: '570', provider, context: 'workout' } : null);
   Object.assign(game, {
-    graph: { gameplay: { getSnapshot: () => ({ ...gameplay, selectedVariant }) }, content: {
+    authoredTransitionSelection: mixed ? { mode: 'mixed' } : undefined,
+    graph: { gameplay: { getSnapshot: () => ({ ...gameplay, scorePartitions, selectedVariant, chartSwaps }) }, content: {
       getSnapshot: () => ({ resolvedEvents: [], lineage: { sourceId: '570' } }), getMusicalVariants: () => ({ kneePlans }),
     } },
     activeSessionSetup: { kneeStrikesEnabled: Boolean(kneePlans) },
@@ -118,14 +121,37 @@ test('one authenticated completed song, one pending post, unique per play, no mi
   assert.equal(fixed.posts[0].mode, undefined);
 });
 
-test('hosted retirement, next countdown and pending activity all share the same result', async () => {
-  const { game, posts } = finish();
+async function hostedSummary(game) {
   let summary;
   game.graph.renderer = {};
   Object.assign(game, { hostedContinuationFeedback: {}, reconcileTerminalServices() {}, releaseHostedVr() {},
     dispatchEvent(event) { summary = event.detail.summary; } });
   await game.endHostedPlay('completed');
+  return summary;
+}
+
+test('hosted Results grade every judged target across Mix partitions and preserve Flow alone', async () => {
+  const flow = { ...gameplay.scorePartitions[0], hits: 59, misses: 23 };
+  const boxing = { ...gameplay.scorePartitions[1], hits: 28, misses: 123 };
+  const map = { songName: 'Pulse' };
+  for (const [scorePartitions, hits, misses, grade] of [[[flow], 59, 23, 'C'], [[flow, boxing], 87, 146, 'E']]) {
+    const { game } = finish({ scorePartitions, mixed: scorePartitions.length > 1 });
+    const summary = await hostedSummary(game);
+    const result = completedWorkout({ purpose: 'play', playlist: { maps: [map] }, queue: [map],
+      songs: [{ ...summary, index: 0, end: 'completed', map, timelinePositionMs: 90000 }] }, workoutGrade);
+    assert.deepEqual([result.hits, result.misses, result.grade], [hits, misses, grade]);
+    assert.equal(result.songs[0].accuracy, 100 * hits / (hits + misses));
+  }
+});
+
+test('Auto Mix retirement, next countdown and pending activity share one rounded result', async () => {
+  const { game, posts } = finish({ mixed: true, selectedVariant: { mode: 'boxing' },
+    chartSwaps: [{ switchAtMs: 10, toPackageId: 'hard' }] });
+  const summary = await hostedSummary(game);
   assert.equal(posts.length, 1);
+  assert.equal(summary.score, 133); // (60 Flow + 40 Boxing) × 4 forward / 3 selected
+  assert.equal(posts[0].leaderboard.id, '570');
+  assert.equal(posts[0].mode, 'flow');
   assert.equal(summary.score, posts[0].score.points);
   assert.equal(summary.score, game.hostedContinuationFeedback.score);
   assert.equal(summary.songPost.pending, game.songPost.pending);
