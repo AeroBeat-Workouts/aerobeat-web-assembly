@@ -2,7 +2,15 @@
 
 Additional Coordinator assignment aerobeat-web-assembly-23riq (Derrick 4:20 PM ET), same owner. After the VR slice, reset webcam framing after Boxing for loading, Up Next and Results. Remove the stale Release cue and restore webcam selection of Resume after recalibration. Exercise with fake camera on Spark-D, hand to 467, verify Latest and document review here. Tracker keys boxing-panels, release, webcam-resume. No new UI.
 
-## Delivery status — December 18, 7:35 PM ET
+## Complete — December 18, 8:14 PM ET
+
+All five checks passed on published Latest Game 0.1.4, assembly 7020e0c6+, UI e3fe639. Independent QA b147bb14-3686-4fb8-8fd2-a654eca1b7f1 (launch confirmed running) checked all three reports and 14 screenshots. No product changes requested. Demo has no hosted workout. No new controls or instructions needed.
+
+- zhi31 (#1959): align once at song start. A 45° countdown turn centered the lane. System menu interruption held pause at 0.374422 s and manual Resume reached 0.947990 s in the same session. IWER Quest 2, not physical Quest 3.
+- 23riq (#1954): keep webcam controls running while paused. T-pose, Recalibrate and one-hand Resume succeeded without Release. Same song 2890.884 → 3114.376 ms. Restore framing before paint: both 90 s synthetic Boxing songs finished and the loading footer and Results fit. The test map label says 0:52 rather than the silent track’s 1:30; fixture only, not live catalog or a product follow-up.
+- Cookie evidence under /home/derrick/aerobeat-review/vr-playtest-dec18/: latest-cam-resume/desktop, latest-cam-box/desktop and latest-xr-combined. Source c386739d, 34d689f2, 16d6f2fa and runner 1b5bf359. No remaining work in this scope.
+
+## History — December 18, 7:35 PM ET
 
 Local Guest passed: T-pose paused, Recalibrate returned without Release, tracked wrist selected Resume, countdown finished and the same song advanced from 1866 to 2078 ms. Cookie evidence: cam-nine/desktop. Set RESUME_WRIST_Y4M for the optional desktop check in scripts/pause-flow-flat.mjs. Use a one-second 640×360 15 fps YUV420p hold matching the calibration loop; the test uses the 4:3 layout for Resume. The successful recording used Boxing sample 1-010 rotated clockwise 22°. Spark-C scratch removed. Next: collect the three Spark-D checks on combined Latest e2a04749 and review screenshots.
 
