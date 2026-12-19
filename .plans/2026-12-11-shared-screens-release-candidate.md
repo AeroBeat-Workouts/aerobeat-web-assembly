@@ -1,5 +1,11 @@
 # Latest shared-screen release candidate
 
+**Dec 18, 8:30 PM ET — 467, 0ruxr #1380.** No playtest hold. Confirm wybyi `f4a4ce77` serves with UI `7420297` and renderer `28131af`, then notify c19 and bb75. No Gameplay changes. Only Latest is authorized.
+
+- Combined slice served `A35ykKtN` and `l5xWjWq8`. Sent Guest checks to c5fe and a647. Avatar served `BhzVzHSg` and `BXjr9OrL`. Both entries contain texture reuse. UI92 verified left Confirm reaches Home at 390×844 on Avatar Demo; strip touches only the decorative header edge. Right was not rerun. VR performance remains unverified.
+- Boxing built `8i3lCgGA`; collider validator passed. Four Preview test failures reproduced on parent `1f330f5c`. Test-only `f4a4ce77` uses the current board, provider chooser and scrolling instead of removed controls. Spark-C passed 177/177 including No Hop. Recorded in jnejm; this does not prove the VR journey.
+- Combined automation passed 82/84. Flat camera-continue is separate. The old VR driver failed T-pose then squeeze. Review f2bk9 `e3026ae8` for separate test-only intake; do not rerun tonight. Guest Search dc445 remains pending Spark headroom.
+
 **Dec 18, 8:18 PM ET — 467, 0ruxr #1380.** Active, no provider blocker. bb75 cleared Latest in this order at 8:09 PM ET. Notify 5ba9 before each push and confirm each public entry and asset before handing off. No RC or Live change.
 
 1. **Pushed, verifying delivery:** Create pqbf, catalog xyquq, scoring xyquq.2 and the Demo phone strip. Game `59f2a7ac`, UI `cb8b3b01`, renderer `5696ff2`, Demo `b16e1fa9`. Spark-C built Game `D_cO6HXF` and Demo `DeBjXxJ3`. SDK passed, draft 4/4, Demo 13/13, theme and settings 72/72 after matching the join depth and correcting the narrow-radius fixture. bb75 accepted the one cancellation below after 3/3 isolated passes. Send UI92 the strip retest and c5fe/a647 their Guest checks.
