@@ -37,7 +37,7 @@ import { resolveSongAudioPreview } from "./song-audio-preview.js";
 /** @typedef {typeof import('./generated-audio-codecs.js').decode} LegacyDecoder */
 /** @typedef {typeof import('./generated-audio-codecs.js').encodeVorbis} LegacyEncoder */
 import { resolveCatalogEntry } from "./catalog.js";
-import { songPreparationWait } from "./next-song.js";
+import { songPrepMeasure, songPreparationWait } from "./next-song.js";
 import { playlistRemoval } from "./dmca-ui.js";
 
 
@@ -102,7 +102,11 @@ export function createApiClient({ fetch: fetchImpl = globalThis.fetch.bind(globa
           // finished the download (scheduler.yield where supported, else inline).
           const scheduler = /** @type {{scheduler?: {yield?: () => Promise<void>}}} */ (/** @type {unknown} */ (globalThis)).scheduler;
           if (typeof scheduler?.yield === "function") await songPreparationWait(scheduler.yield(), signal);
+          // 51lp1: the one remaining whole-package main-thread pass. Callers read
+          // audioManifest/package metadata before the worker; the worker gets the text.
+          const parsed = performance.now();
           body = obj(JSON.parse(jsonText));
+          songPrepMeasure("parse", parsed);
         } else body = obj(await songPreparationWait(response.json(), signal));
       } catch { signal?.throwIfAborted(); body = null; jsonText = undefined; }
       signal?.throwIfAborted();

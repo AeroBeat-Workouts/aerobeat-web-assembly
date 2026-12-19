@@ -10,7 +10,10 @@ import { createAeroContentRuntime } from "@aerobeat/web-content";
 import { prepareAuthoredTransitionContent } from "../src/authored-transition-runtime.js";
 import { persistPackages } from "../src/integration/library-import.js";
 import { buildSongPackages, createApiClient, prepareApiSong, toMenuPlaylist } from "../src/integration/api-content.js";
-import { materializeConvertedSong, prepareConvertedSongInMemory } from "../src/integration/package-import-worker.js";
+import { materializeConvertedSong, packageSummary, prepareConvertedSongInMemory } from "../src/integration/package-import-worker.js";
+import { canonicalPrototypeProfileJson } from "@aerobeat/web-gameplay";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
 import { importConvertedSong, prepareConvertedSong } from "../src/integration/package-import-client.js";
 import { Worker as NodeWorker } from "node:worker_threads";
 import { sourceAudioFixture, providerZipResponse, sourceDownloadUrl } from './source-audio-fixture.js';
@@ -589,7 +592,7 @@ function nativeMemoryWorker(t) {
   const native = new NodeWorker(`
     const { parentPort } = require('node:worker_threads');
     globalThis.self = { postMessage: (data, transfer) => {
-      if (data.ok && data.family && (transfer?.length !== 1 || transfer[0] !== data.family.song.buffer)) throw new Error('memory reply must transfer its one shared audio buffer');
+      if (data.ok && data.family && (transfer?.length !== 1 || transfer[0] !== data.family.assets[0].bytes.buffer)) throw new Error('memory reply must transfer its one audio buffer');
       parentPort.postMessage(data, transfer);
     } };
     import(${JSON.stringify(workerUrl)}).then(() => {
@@ -609,39 +612,86 @@ function nativeMemoryWorker(t) {
   return adapter;
 }
 
-for (const version of [null, 3]) test(`memory client dispatches actual worker and returns shared native wrappers v${version ?? 'ordinary'} without detaching caller`, async t => {
+for (const version of [null, 3]) test(`memory client sends response text to actual worker and returns encoded family v${version ?? 'ordinary'} without detaching caller`, async t => {
   const { bundle, song } = version === null ? await fixture() : await annotatedFixture(version);
-  const before = structuredClone(bundle), audio = song.slice(), worker = nativeMemoryWorker(t);
+  const before = structuredClone(bundle), audio = song.slice(), worker = nativeMemoryWorker(t), jsonText = JSON.stringify(bundle);
+  const expected = await prepareConvertedSongInMemory(structuredClone(bundle), song.slice(), source);
   let checkpoints = 0;
-  const pending = prepareConvertedSong(bundle, song, source, { workerFactory: () => worker, checkpoint: async () => { checkpoints++; } });
+  const pending = prepareConvertedSong(jsonText, song, source, { workerFactory: () => worker, checkpoint: async () => { checkpoints++; } });
   assert.equal(song.byteLength, audio.byteLength, 'outbound transport never detaches original audio');
   assert.deepEqual(song, audio);
   const family = await pending;
   assert.equal(worker.messages.length, 1);
-  assert.equal(worker.messages[0].message.operation, 'prepare-memory');
+  const { message } = worker.messages[0];
+  assert.equal(message.operation, 'prepare-memory');
   assert.ok(!worker.messages[0].transfer?.length, 'outbound preparation has no transfer list');
-  assert.equal(worker.messages[0].message.bundle, bundle);
-  assert.equal(worker.messages[0].message.song, song);
-  assert.equal(family.bundle, bundle, 'original bundle reference restored only on host');
-  assert.equal(family.source, source, 'original source reference restored only on host');
-  assert.notEqual(family.song, song); assert.notEqual(family.song.buffer, song.buffer);
-  assert.deepEqual(family.song, audio); assert.deepEqual(song, audio);
+  // 51lp1: the playing thread posts the original response text, never a parsed package graph.
+  assert.equal(typeof message.jsonText, 'string'); assert.equal(message.jsonText, jsonText);
+  assert.equal(Object.hasOwn(message, 'bundle'), false, 'no parsed bundle is structured-cloned to the worker');
+  assert.equal(message.song, song);
   assert.deepEqual(bundle, before); assert.ok(checkpoints > 0);
+  // Reply: encoded family text, one transferred audio buffer and small summaries only.
   const response = worker.responses[0];
-  assert.equal(response.ok, true); assert.equal(Object.hasOwn(response.family, 'bundle'), false);
-  assert.equal(Object.hasOwn(response.family, 'source'), false);
-  assert.equal(Object.hasOwn(response, 'selection'), false, 'preparation is not persistence');
+  assert.equal(response.ok, true); assert.equal(Object.hasOwn(response, 'selection'), false, 'preparation is not persistence');
+  assert.equal(typeof family.familyJson, 'string');
+  assert.deepEqual(Object.keys(family).sort(), ['assets', 'collectionId', 'entries', 'familyJson', 'packageId']);
+  assert.equal(family.collectionId, expected.collectionId); assert.equal(family.packageId, expected.packageId);
+  assert.notEqual(family.assets[0].bytes.buffer, song.buffer);
+  assert.deepEqual(family.assets[0].bytes, audio); assert.deepEqual(song, audio);
   assert.equal(worker.terminateCount, 1);
+  const encoded = JSON.parse(family.familyJson);
+  assert.equal(encoded.packages.length, expected.entries.length);
+  for (const [index, entry] of family.entries.entries()) {
+    const full = expected.entries[index];
+    assert.equal(entry.packageId, full.packageId); assert.equal(entry.difficultyId, full.difficultyId);
+    assert.equal(entry.wrapper.packageHash, full.wrapper.packageHash, 'same rebound package hash as the object path');
+    assert.deepEqual(encoded.packages[index], { package: full.wrapper.package, packageHash: full.wrapper.packageHash });
+    assert.deepEqual(entry.wrapper.package.song, full.wrapper.package.song);
+    assert.equal(Object.hasOwn(entry.wrapper.package.conversionTrace ?? {}, 'boxing') ? entry.wrapper.package.conversionTrace.boxing.every(value => Object.keys(value).every(key => ['converterProfile', 'chartId'].includes(key))) : true, true, 'summaries omit chart/trace payloads');
+    assert.equal(Object.hasOwn(entry.wrapper, 'assets'), false);
+  }
   const content = createAeroContentRuntime(); t.after(() => content.destroy());
+  const handle = await content.prepareEncodedPackageFamily(family.familyJson, { assets: family.assets });
   for (const entry of family.entries) {
-    assert.equal(entry.wrapper.assets[0].bytes, family.song, 'all returned wrappers share one transferred audio object');
-    await content.loadPackage(entry.wrapper);
+    await content.loadPreparedPackage(handle, entry.packageId);
     assert.equal(content.getSnapshot().state, 'ready');
     assert.equal(content.getSnapshot().packageId, entry.packageId);
+    assert.equal(`sha256:${content.getSnapshot().packageHash.value}`, entry.wrapper.packageHash);
     assert.deepEqual(content.readAsset(bundle.songFilename), audio);
     if (version !== null) assert.equal(content.getMusicalVariants().chartBindings.find(binding => binding.packageId === entry.packageId).packageHash, entry.wrapper.packageHash);
   }
   assert.deepEqual(song, audio, 'native validation does not mutate or detach original');
+});
+
+// 51lp1: host summaries replace full packages on Root's memory selection path.
+// Converter provenance must resolve exactly as it does for the full package.
+test('memory package summary keeps every field Root converter provenance reads', () => {
+  const root = readFileSync(new URL('../src/index.js', import.meta.url), 'utf8');
+  const line = name => root.split('\n').find(value => value.startsWith(`function ${name}(`));
+  const start = root.indexOf('function packageCarriesConverterProfile(');
+  const carries = vm.runInNewContext(`${line('dataValue')}\n${root.slice(start, root.indexOf('\n}\n', start) + 3)};packageCarriesConverterProfile`, { canonicalPrototypeProfileJson });
+  const profile = { profileId: 'converter-a', contentHash: `sha256:${'b'.repeat(64)}`, settings: { lanes: 4 } };
+  const rulesets = ['boxing_collider_v1', 'boxing_collider_knee_v1', 'boxing_collider_vr_v1'];
+  const build = (count, mutate = () => {}) => {
+    const pkg = { packageId: 'p', songName: 'Song', song: { songName: 'Song', audio: { filePath: 'a.ogg', contentHash: `sha256:${'c'.repeat(64)}` } },
+      source: { provider: 'beatsaver', converterProfile: profile },
+      conversionTrace: { converterProfile: profile, flow: [{ events: [1, 2, 3] }],
+        boxing: rulesets.slice(0, count).map((_, index) => ({ converterProfile: profile, chartId: `boxing-${index}`, events: [1, 2, 3] })) },
+      charts: [...rulesets.slice(0, count).map((rulesetId, index) => ({ chartId: `boxing-${index}`, mode: 'boxing', beats: [1, 2, 3], prototype: { converterProfile: profile, rulesetId, contentHash: 'x' } })),
+        { chartId: 'flow', mode: 'flow', beats: [1, 2, 3] }] };
+    mutate(pkg); return pkg;
+  };
+  const cases = [build(1), build(2), build(3), build(4 - 1, pkg => { pkg.charts[1].chartId = 'other'; }),
+    build(2, pkg => { pkg.charts[1].prototype.rulesetId = 'boxing_collider_vr_v1'; }), build(3, pkg => { pkg.conversionTrace.flow[0].converterProfile = profile; }),
+    build(2, pkg => { pkg.source.converterProfile = { ...profile, profileId: 'other' }; })];
+  assert.deepEqual(cases.map(pkg => carries(pkg, profile)), [true, true, true, false, false, false, false], 'fixture exercises both outcomes');
+  for (const pkg of cases) {
+    const summary = packageSummary(structuredClone(pkg));
+    assert.equal(carries(summary, profile), carries(pkg, profile));
+    assert.ok(!JSON.stringify(summary).includes('"beats"') && !JSON.stringify(summary).includes('"events"'), 'summary omits chart beats and trace events');
+    assert.deepEqual({ packageId: summary.packageId, songName: summary.songName, song: summary.song, source: summary.source },
+      { packageId: pkg.packageId, songName: pkg.songName, song: pkg.song, source: pkg.source });
+  }
 });
 
 for (const defect of ['invalid chart', 'stale ordinary hash', 'changed ordinary package', 'wrong ordinary identity', 'duplicate ordinary package', 'stale selected binding']) test(`memory client actual worker rejects ${defect} without mutating caller`, async t => {
@@ -653,19 +703,16 @@ for (const defect of ['invalid chart', 'stale ordinary hash', 'changed ordinary 
   if (defect === 'duplicate ordinary package') bundle.packages.push(structuredClone(bundle.packages[0]));
   if (defect === 'stale selected binding') bundle.musicalVariants.chartBindings[1].packageHash = `sha256:${'0'.repeat(64)}`;
   const before = structuredClone(bundle), audio = song.slice(), worker = nativeMemoryWorker(t);
-  await assert.rejects(prepareConvertedSong(bundle, song, source, { workerFactory: () => worker }), defect === 'invalid chart' ? /invalid|validation/i : /binding|hash/i);
+  await assert.rejects(prepareConvertedSong(JSON.stringify(bundle), song, source, { workerFactory: () => worker }), defect === 'invalid chart' ? /invalid|validation/i : /binding|hash/i);
   assert.deepEqual(bundle, before); assert.deepEqual(song, audio);
   assert.equal(worker.terminateCount, 1); assert.equal(worker.responses[0].ok, false);
 });
 
-for (const shape of ['nonenumerable', 'accessor']) test(`memory transport preserves rejection of ${shape} musical sidecar before clone`, async () => {
-  const { bundle, song } = await fixture(); let getters = 0, workers = 0;
-  Object.defineProperty(bundle, 'musicalVariants', shape === 'nonenumerable'
-    ? { value: {}, enumerable: false }
-    : { get() { getters++; return {}; }, enumerable: true });
-  await assert.rejects(prepareConvertedSong(bundle, song, source, { workerFactory: () => { workers++; return controlledMemoryWorker(); } }), /own data field/);
-  assert.equal(getters, 0, 'transport must not evaluate a sidecar accessor');
-  assert.equal(workers, 0, 'transport must not silently drop the selected sidecar');
+for (const input of [null, '', {}]) test(`memory transport requires response text before any worker (${JSON.stringify(input)})`, async () => {
+  const { song } = await fixture(); let workers = 0;
+  // Root keeps the own-data musicalVariants guard before serializing object callers.
+  await assert.rejects(prepareConvertedSong(input, song, source, { workerFactory: () => { workers++; return controlledMemoryWorker(); } }), /Encoded converted chart bundle required/);
+  assert.equal(workers, 0);
 });
 
 function controlledMemoryWorker(dispatch = () => {}) {
@@ -677,9 +724,9 @@ function controlledMemoryWorker(dispatch = () => {}) {
 test('memory client pre-abort never creates worker; pending cancellation terminates and ignores late messages', async () => {
   const { bundle, song } = await fixture(), audio = song.slice(), pre = new AbortController();
   const reason = new DOMException('native preparation cancelled', 'AbortError'); pre.abort(reason);
-  await assert.rejects(prepareConvertedSong(bundle, song, source, { signal: pre.signal, workerFactory: () => assert.fail('no worker after pre-abort') }), error => error === reason);
+  await assert.rejects(prepareConvertedSong(JSON.stringify(bundle), song, source, { signal: pre.signal, workerFactory: () => assert.fail('no worker after pre-abort') }), error => error === reason);
   const controller = new AbortController(), worker = controlledMemoryWorker();
-  const pending = prepareConvertedSong(bundle, song, source, { signal: controller.signal, workerFactory: () => worker });
+  const pending = prepareConvertedSong(JSON.stringify(bundle), song, source, { signal: controller.signal, workerFactory: () => worker });
   controller.abort(reason);
   await assert.rejects(pending, error => error === reason);
   assert.equal(worker.terminateCount, 1); assert.deepEqual(song, audio);
@@ -696,7 +743,7 @@ for (const failure of ['reply', 'onerror', 'onmessageerror', 'postMessage']) tes
       else instance[failure]({ message: 'synthetic transport failure', preventDefault() {} });
     });
   });
-  await assert.rejects(prepareConvertedSong(bundle, song, source, { workerFactory: () => worker }), error => {
+  await assert.rejects(prepareConvertedSong(JSON.stringify(bundle), song, source, { workerFactory: () => worker }), error => {
     assert.ok(error instanceof Error); assert.ok(error.message.length > 0);
     if (failure === 'reply') { assert.equal(error.code, 'memory_test'); assert.equal(error.stage, 'prepare-memory'); }
     return true;
@@ -711,7 +758,7 @@ test('memory client cancellation rejects and terminates while its native checkpo
   const checkpoint = new Promise(resolve => { release = resolve; });
   const checkpointEntered = new Promise(resolve => { entered = resolve; });
   const worker = controlledMemoryWorker(instance => queueMicrotask(() => instance.onmessage({ data: { ok: true, family: {} } })));
-  const pending = prepareConvertedSong(bundle, song, source, { signal: controller.signal, workerFactory: () => worker,
+  const pending = prepareConvertedSong(JSON.stringify(bundle), song, source, { signal: controller.signal, workerFactory: () => worker,
     checkpoint: () => { entered(); return checkpoint; }
   });
   const outcome = pending.then(() => ({ resolved: true }), error => ({ error }));
@@ -731,7 +778,7 @@ test('memory client cancellation rejects and terminates while its native checkpo
 for (const checkpointFailure of ['abort', 'throw']) test(`memory client honors ${checkpointFailure} after actual worker response at checkpoint`, async t => {
   const { bundle, song } = await fixture(), audio = song.slice(), worker = nativeMemoryWorker(t), controller = new AbortController();
   const reason = checkpointFailure === 'abort' ? new DOMException('late native deadline', 'AbortError') : new Error('checkpoint failure');
-  await assert.rejects(prepareConvertedSong(bundle, song, source, { signal: controller.signal, workerFactory: () => worker,
+  await assert.rejects(prepareConvertedSong(JSON.stringify(bundle), song, source, { signal: controller.signal, workerFactory: () => worker,
     checkpoint: async () => { if (checkpointFailure === 'abort') controller.abort(reason); else throw reason; }
   }), error => error === reason);
   assert.equal(worker.responses[0].ok, true, 'late checkpoint cannot publish an already prepared family');

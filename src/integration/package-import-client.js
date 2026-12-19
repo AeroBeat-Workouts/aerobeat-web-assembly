@@ -1,25 +1,24 @@
 // @ts-check
-import { songPreparationWait } from "./next-song.js";
+import { songPrepMeasure, songPreparationWait } from "./next-song.js";
 
-/** Validate/hash/clone a memory family in the normal import worker, without storage.
- * Keep the caller's audio intact; the worker returns its one shared audio buffer.
- * @param {Parameters<typeof import("./package-import-worker.js").prepareConvertedSongInMemory>[0]} bundle
+/** Validate/hash/rebind a memory family in the normal import worker, without storage.
+ * 51lp1: the worker receives the original response TEXT (a string clones cheaply)
+ * and returns the rebound family as encoded JSON plus its assets, so the playing
+ * thread never clones or walks package graphs. Content parses that text in its
+ * own Worker through prepareEncodedPackageFamily. Caller audio stays intact.
+ * @param {string} jsonText Original converted-bundle response text.
  * @param {Uint8Array} song
  * @param {import("./api-content.js").ExportedSource} source
  * @param {{workerFactory?: () => Worker, signal?: AbortSignal, checkpoint?: () => Promise<void>}} [options]
+ * @returns {Promise<Awaited<ReturnType<typeof import("./package-import-worker.js").prepareEncodedSongInMemory>>>}
  */
-export async function prepareConvertedSong(bundle, song, source, options = {}) {
+export async function prepareConvertedSong(jsonText, song, source, options = {}) {
   options.signal?.throwIfAborted();
-  // Clone would erase this existing sidecar guard (or evaluate an accessor).
-  // Full package, hash and musical binding validation still runs in the worker.
-  if (bundle && Object.hasOwn(bundle, "musicalVariants")) {
-    const descriptor = Object.getOwnPropertyDescriptor(bundle, "musicalVariants");
-    if (!descriptor?.enumerable || !("value" in descriptor)) throw new TypeError("musicalVariants must be an own data field");
-  }
+  if (typeof jsonText !== "string" || !jsonText) throw new TypeError("Encoded converted chart bundle required");
   const worker = options.workerFactory ? options.workerFactory() : new Worker(new URL("./package-import-worker.js", import.meta.url), { type: "module", name: "aerobeat-package-import" });
   let cancel = () => {};
   try {
-    /** @type {Awaited<ReturnType<typeof import("./package-import-worker.js").prepareConvertedSongInMemory>>} */
+    const started = performance.now();
     const family = await new Promise((resolve, reject) => {
       cancel = () => reject(options.signal?.reason ?? new DOMException("Song preparation cancelled", "AbortError"));
       options.signal?.addEventListener("abort", cancel, { once: true });
@@ -30,13 +29,15 @@ export async function prepareConvertedSong(bundle, song, source, options = {}) {
       worker.onerror = (event) => { event.preventDefault?.(); reject(new Error(event.message || "Song preparation worker failed")); };
       worker.onmessageerror = () => reject(new Error("Song preparation worker response could not be read"));
       // Structured clone, not a transfer: cancellation must not detach caller-owned audio.
-      worker.postMessage({ operation: "prepare-memory", bundle, song, source });
+      const posted = performance.now();
+      worker.postMessage({ operation: "prepare-memory", jsonText, song, source });
+      songPrepMeasure("import-post", posted);
     });
+    songPrepMeasure("import-worker", started);
     options.signal?.throwIfAborted();
     if (options.checkpoint) await songPreparationWait(options.checkpoint(), options.signal);
     options.signal?.throwIfAborted();
-    // These original inputs are only needed by the later, nongating cache operation.
-    return { ...family, bundle, source };
+    return family;
   } finally { options.signal?.removeEventListener("abort", cancel); worker.terminate(); }
 }
 

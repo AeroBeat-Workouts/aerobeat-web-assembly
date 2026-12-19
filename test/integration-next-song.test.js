@@ -20,7 +20,7 @@ import { unzipSync, zipSync } from 'fflate';
 import { computeBeatSaverMapHash, inspectBeatSaverArchive } from '@aerobeat/web-vendor-beatsaver';
 import { createApiClient, prepareApiSong } from '../src/integration/api-content.js';
 import { decode, encodeVorbis } from '../src/integration/generated-audio-codecs.js';
-import { prepareConvertedSongInMemory } from '../src/integration/package-import-worker.js';
+import { prepareConvertedSongInMemory, prepareEncodedSongInMemory } from '../src/integration/package-import-worker.js';
 import { sourceAudioFixture, providerZipResponse, sha256 } from './source-audio-fixture.js';
 import { serverFinalFixture } from "./server-final-fixture.js";
 import { createAeroContentRuntime } from "@aerobeat/web-content";
@@ -751,7 +751,7 @@ function familyConsumer(audio = null, preparedSong = null, sourceProvider = "bea
     between('  async prepareConvertedSong(', '  /** @param {unknown} source */'),
     between('  teardown(finalState)', '  assertConnected()')
   ].join('\n');
-  const flow = "flow", events = [], stored = new Map();
+  const flow = "flow", events = [], stored = new Map(), rebound = [];
   const entries = ["Easy", "Normal", "Hard", "Expert", "ExpertPlus"].map((difficultyId) => ({ packageId: `next-${difficultyId}`, packageKey: `key-${difficultyId}`, difficultyId }));
   const song = preparedSong ?? Object.freeze({ name: "Prepared song", audio: Object.freeze({ filePath: "song.ogg", contentHash: "sha256:" + "a".repeat(64) }) });
   for (const entry of entries) stored.set(entry.packageId, { handle: { namespace: "test", key: entry.packageKey, packageId: entry.packageId, packageHash: { value: `stored-${entry.packageId}` } }, package: { packageId: entry.packageId, song }, assetPaths: ["song.ogg"] });
@@ -806,7 +806,13 @@ function familyConsumer(audio = null, preparedSong = null, sourceProvider = "bea
     canonicalJson: value => canonicalJson(structuredClone(value)), prefixedSha256, validateGeneratedAudioManifest, verifyGeneratedAudio, generatedAudioManifestEntry, TextDecoder, TextEncoder,
     // Existing unit seam executes the production worker body; browser transport is
     // separately covered by package-import-client tests, not claimed as installed.
-    prepareRenderedSourceFamily: (bundle, song, source, options) => prepareConvertedSongInMemory(bundle, song, source, options),
+    // 51lp1: Root hands the import worker response TEXT and receives encoded JSON.
+    prepareRenderedSourceFamily: async (jsonText, song, source, options) => {
+      assert.equal(typeof jsonText, 'string', 'Root posts text, not a parsed bundle, to the import worker');
+      const family = await prepareEncodedSongInMemory(jsonText, song, source, options);
+      rebound.push({ jsonText, family }); return family;
+    },
+    songPrepMeasure: () => {},
     contentSource: (value) => value, playableContent: () => true,
     rulesetIds: [flow], conversionRecipeIds: [], boxingGameplayRulesetIds: [], flowGameplayRulesetIds: [flow], gameplayRulesetIds: { flow },
     stringList: (value) => value, isBoxingColliderRulesetId: () => false, flowReimportReason: () => false, reimportReason: () => null,
@@ -826,7 +832,7 @@ function familyConsumer(audio = null, preparedSong = null, sourceProvider = "bea
     configureGameplayFromContent() { events.push("configure"); }, syncContentPlayback() {}, publish() {}, renderPresenters() { renders += 1; }
   });
   const warm = (controller = new AbortController(), checkpoint = async () => {}) => game[Symbol.for("aerobeat.web-assembly.internal-next-package-family")](selection, { signal: controller.signal, checkpoint });
-  return { game, graph, events, stored, entries, selection, reads, freshness, freshnessEvents, invalidatePersistence: () => { persistenceIdentity = Object.freeze({}); }, renders: () => renders, mutateAuthoring: () => { authoringSnapshot = Object.freeze({ state: "completed" }); }, owner: { graph }, warm, stale: () => { stale = true; } };
+  return { game, graph, events, stored, entries, selection, reads, rebound, freshness, freshnessEvents, invalidatePersistence: () => { persistenceIdentity = Object.freeze({}); }, renders: () => renders, mutateAuthoring: () => { authoringSnapshot = Object.freeze({ state: "completed" }); }, owner: { graph }, warm, stale: () => { stale = true; } };
 }
 
 for (const provider of ['aerobeat-api-beatsaver', 'aerobeat-api-upload', '', 'unknown-provider']) {
@@ -1657,13 +1663,14 @@ async function memoryConsumer(t, schemaVersion = null, difficulties = ['Easy', '
     }
   });
   const content = createAeroContentRuntime(); t.after(() => content.destroy());
-  const contentSignals = [], siblingInputs = [], preparations = [], preparedLoads = [], releases = [];
+  const contentSignals = [], siblingInputs = [], preparations = [], encodedPreparations = [], preparedLoads = [], releases = [];
   f.graph.content = { ...content,
     setPlaybackState(value) { return content.setPlaybackState({ ...value }); },
     // VM-created wrappers/options cross a realm here. Normalize only the harness
     // realm; the browser's actual Root and SDK share one. Keep originals for alias
     // assertions before the real normal SDK captures and validates its snapshot.
     async preparePackageFamily(wrappers, options) { preparations.push(wrappers); return content.preparePackageFamily(structuredClone(wrappers), { ...options }); },
+    async prepareEncodedPackageFamily(text, options) { encodedPreparations.push({ text, options }); return content.prepareEncodedPackageFamily(text, { ...options, assets: structuredClone(options.assets) }); },
     async loadPreparedPackage(handle, id, options) { contentSignals.push(options.signal); preparedLoads.push({ handle, id, options }); return content.loadPreparedPackage(handle, id, { ...options }); },
     releasePreparedPackageFamily(handle) { releases.push(handle); return content.releasePreparedPackageFamily(handle); },
     async loadPackage() { assert.fail('owned memory selection must use the SDK handle, not revalidate the wrapper'); },
@@ -1683,7 +1690,7 @@ async function memoryConsumer(t, schemaVersion = null, difficulties = ['Easy', '
     f.game.libraryView = { ...f.game.libraryView, selectedCollectionId: selection.collectionId, selectedPackageId: packageId };
     return f.game.selectLibraryPackage({ collectionId: selection.collectionId, packageId }, 1, f.owner);
   };
-  return { ...f, bundle, originalBundle, song, family, selection, select, loads, caches, emissions, cacheResult, contentSignals, siblingInputs, preparations, preparedLoads, releases, originalAuthoring };
+  return { ...f, bundle, originalBundle, song, family, selection, select, loads, caches, emissions, cacheResult, contentSignals, siblingInputs, preparations, encodedPreparations, preparedLoads, releases, originalAuthoring };
 }
 
 test('Root manual initial difficulty selects exact public Content IDs/hashes and matching warm song', async t => {
@@ -1856,7 +1863,11 @@ for (const annotations of [null, 3]) test(`real source edits reach actual Root n
   bundle.audioManifest.verify.sha256 = sha256(originalAudio);
   bundle.audioManifest.edits = { leadSeconds: 0.0259, gainDb: 6.016 };
   const before = structuredClone(bundle), calls = []; let decodes = 0, encodes = 0;
-  f.graph.content.prepareEncodedPackageFamily = () => assert.fail('source audio must not use original family JSON/hash fast path');
+  // 51lp1: source audio must not reuse the ORIGINAL response text/hashes, and must
+  // not walk or clone package objects on the playing thread either. The import
+  // worker receives the response text and Content receives its rebound encoded family.
+  const encodedBefore = f.encodedPreparations.length, reboundBefore = f.rebound.length;
+  f.graph.content.preparePackageFamily = () => assert.fail('source audio must not walk rebound package wrappers on the main thread');
   const api = createApiClient({ signedIn: () => true, getToken: async () => 'unit-api-token', fetch: async (input, options) => {
     calls.push(String(input));
     const provider = providerZipResponse(input, options, archive);
@@ -1878,8 +1889,18 @@ for (const annotations of [null, 3]) test(`real source edits reach actual Root n
   assert.deepEqual(nativeAudio.decoded.at(-1), [...originalAudio], 'normal Audio decodes original verified bytes exactly once');
   const family = f.game.memorySongFamilies.get(selection.collectionId);
   assert.equal(family.entries.length, bundle.packages.length);
+  assert.equal(f.rebound.length, reboundBefore + 1, 'one import worker pass');
+  const { jsonText: workerText, family: reboundFamily } = f.rebound.at(-1);
+  assert.deepEqual(JSON.parse(workerText), bundle, 'import worker receives the actual response text');
+  assert.equal(f.encodedPreparations.length, encodedBefore + 1, 'Content uses the encoded path once');
+  const { text: contentText, options: contentOptions } = f.encodedPreparations.at(-1);
+  assert.equal(contentText, reboundFamily.familyJson, 'Content receives the worker-rebound family, not the original response text');
+  assert.equal(contentOptions.assets, reboundFamily.assets);
+  const encoded = JSON.parse(contentText);
   for (let i = 0; i < family.entries.length; i++) {
-    const wrapper = family.entries[i].wrapper;
+    const wrapper = { ...encoded.packages[i], assets: reboundFamily.assets, ...(encoded.musicalVariants ? { musicalVariants: encoded.musicalVariants } : {}) };
+    assert.equal(family.entries[i].wrapper.packageHash, wrapper.packageHash, 'host summary carries the same rebound hash');
+    assert.deepEqual(family.entries[i].wrapper.package.song, wrapper.package.song);
     assert.equal(wrapper.package.song.audio.contentHash, actualHash);
     assert.equal(wrapper.assets[0].hash, actualHash);
     assert.deepEqual(wrapper.assets[0].bytes, originalAudio);
