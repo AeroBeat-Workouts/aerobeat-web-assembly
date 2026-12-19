@@ -10,7 +10,7 @@ import { createKit, bindMenuTheme } from '@aerobeat/web-ui/menu-kit';
 import * as aqua from '@aerobeat/theme-frutiger-aqua/primitives';
 import { menuDesignFrame } from '@aerobeat/web-contracts/menu-theme-contracts';
 import { AeroPlayCanvasRenderer, defaultGameplayCameraPose, normalizeGameplayCameraPose } from '@aerobeat/web-renderer';
-import { renderPlayingV2, renderPausedV2 } from '../src/integration/gameplay-v2.js';
+import { renderPlayingV2, renderPausedV2, renderBetweenV2 } from '../src/integration/gameplay-v2.js';
 import { attachSharedMenuFraming } from '../src/integration/home-kit.js';
 
 bindMenuTheme(aqua);
@@ -52,7 +52,12 @@ function fixture(t, width, height) {
   const host = { active: true, route: 'paused', kit, screen };
   const off = attachSharedMenuFraming(menu, host, () => false, () => {});
   screen.reveal();
-  const tick = (afterLayout = () => {}) => { ctx.time += .1; app.emit('update', .1); afterLayout(); app.emit('postupdate'); };
+  // Use PlayCanvas's real render events without a GPU. AppBase never emits 'postupdate'.
+  Object.assign(app, { fire: app.emit, updateCanvasSize() {}, renderComposition() {}, stats: { frame: {} } });
+  Object.assign(app.graphicsDevice, { frameStart() {}, frameEnd() {} });
+  const tick = (afterLayout = () => {}) => {
+    ctx.time += .1; app.emit('update', .1); afterLayout(); pc.AppBase.prototype.render.call(app);
+  };
   for (let i = 0; i < 20; i++) tick();
   t.after(() => {
     off(); screen.remove(); kit.dispose();
@@ -107,14 +112,54 @@ function projected(s, point) {
   view.node = s.camera;
   return view.worldToScreen(point, innerWidth, innerHeight);
 }
+test('flat Between and Results recover the menu frame after late Boxing camera updates', t => {
+  const s = fixture(t, 1600, 1000);
+  const boxing = () => {
+    s.camera.setPosition(0, 2, 0); s.camera.setEulerAngles(-5, 0, 0); s.projection.fov = 48;
+  };
+  for (const route of ['between', 'playing', 'results']) {
+    s.host.route = route;
+    s.tick(boxing);
+    if (route === 'playing') {
+      close(s.camera.getPosition().y, 2, 'gameplay eye');
+      close(s.projection.fov, 48, 'gameplay FOV');
+      continue;
+    }
+    for (const [x, y] of [[0, 0], [1600, 1000]]) {
+      const p = projected(s, s.project.worldAt(x, y, 1));
+      close(p.x, x, `${route} horizontal edge`);
+      close(p.y, y, `${route} vertical edge`);
+    }
+  }
+  s.menu.xr.active = true; s.tick(boxing);
+  close(s.camera.getPosition().y, 2, 'XR eye');
+  close(s.projection.fov, 48, 'XR FOV');
+});
+test('Up Next loading panel and footer fit after Boxing completes at 1280x720', t => {
+  const s = fixture(t, 1280, 720);
+  s.screen.remove();
+  const screen = renderBetweenV2(s.kit, { ...defaults, preparing: true, lastSong: true,
+    nextSong: { id: 'boxing2', title: 'Boxing 2' }, nextSongIndex: 1 });
+  Object.assign(s.host, { route: 'between', screen });
+  screen.reveal();
+  for (let i = 0; i < 20; i++) s.tick(() => {
+    s.camera.setPosition(0, 2, 0); s.camera.setEulerAngles(-5, 0, 0); s.projection.fov = 48;
+  });
+  assert.ok(screen.parts.some(p => p.name === 'between-next'));
+  assertCorners(s, screen);
+  screen.remove();
+});
 function assertContained(s) {
   const panel = s.screen.parts.find(p => p.name === 'pause-panel'); assert.ok(panel);
   const layout = s.kit.layout, fitHeight = Math.max(layout.height, layout.width / (innerWidth / innerHeight));
   const centre = projected(s, panel.root.getPosition());
   close(centre.x, innerWidth / 2, 'Pause horizontally centered');
   close(centre.y, innerHeight / 2 + (panel.y - 500) * innerHeight / fitHeight, 'Pause retains public safe-band vertical position');
+  assertCorners(s, s.screen);
+}
+function assertCorners(s, screen) {
   // Include the native frame's 12px outset and front face, not just centers.
-  for (const part of s.screen.parts.filter(p => !p.hidden)) {
+  for (const part of screen.parts.filter(p => !p.hidden)) {
     for (const x of [-part.w / 2 - 12, part.w / 2 + 12]) for (const y of [-part.h / 2 - 12, part.h / 2 + 12]) {
       const corner = part.root.getWorldTransform().transformPoint(new pc.Vec3(x, y, 12));
       const p = projected(s, corner);
@@ -188,6 +233,6 @@ test('XR and other routes keep public placement; teardown relinquishes roots/lis
   s.menu.xr.active = false; s.host.route = 'playing'; s.tick();
   assert.ok(part.root.getPosition().equalsApprox(part.base, 1e-6));
   s.host.route = 'paused'; s.tick(); s.off();
-  assert.equal(s.menu.app.listenerCount('postupdate'), 0);
+  assert.equal(s.menu.app.listenerCount('prerender'), 0);
   assert.ok(part.root.getPosition().equalsApprox(part.base, 1e-6));
 });
