@@ -1,5 +1,14 @@
 # Latest shared-screen release candidate
 
+**Dec 18, 7:08 PM ET — 467, 0ruxr #1380.** Latest served gohz #442, then lhn2l #1962 and fixture wlqrg #1964. Verified Game `caf8d03a` (`Dq0INPKX`), Demo `091d21df` (`CUjcY8PT`), UI `52a0f31` and renderer `5696ff2`. The Game bundle contains the bookmark key. Both bundles contain the phone layout guard. 1916 passed Guest phone Home and Progress on `4eaf7174` with this UI. Recheck Demo after an initial narrow capture. No signed or physical performance verdict.
+
+1. Confirm public promotion of test-only tuv0j #1963 `0da939dd` (210/210 focused tests, pushed at 4,373 MiB available). Next integrate 23riq #1954 `34d689f2` + `16d6f2fa` without plan changes. Send c99a the combined build for wrist testing. Notify 5ba9 before each push and bb75 when served. Keep 4 GiB available.
+2. Check dc445 #1883 Guest Search. e5a4 owns d9kbq #1606 workouts, not this lane. The fixture owner confirmed unchanged blob `51576575` and closed wlqrg. Validate a6479’s catalog-only `2ce6abd8` against merged UI locally, without publishing. Take AR 24n9o, 8vf55 and pqbf as cleared after QA. No upload approval.
+
+**Dec 18, 6:56 PM ET — 467, 0ruxr #1380.** Pico recovered to 4,616 MiB available at push. Notified 5ba9 and verified gohz `52a0f31` on UI main. Await both public entries before publishing lhn2l. Keep the 4 GiB floor. The Guest Search check is prepared but has not run.
+
+1916's test-only tuv0j `ab32498d` applies cleanly to `caf8d03a`. Owner reports measured webcam auto-return and matching saved profile on Latest; later Settings failure wiqa7 remains separate. Catalog xyquq #1933 Game `5bad5295` conflicts at athlete event submission and Preview bookmarks. Asked a6479 for a catalog-only resolution; UI `96b7158` and Demo `99d55229` merge cleanly. Neither catalog nor upload is cleared for publication.
+
 **Dec 18, 6:34 PM ET — 467, 0ruxr #1380.** bb75 confirmed the restart finished. Hold Latest until 6:40 PM ET, then proceed unless rollback is announced. Keep at least 4 GiB available and one Pico browser at a time. Remote heads match n8emn. Notify 5ba9 before each publish and report each served build to bb75.
 
 1. Publish gohz #442 UI `52a0f31` only, keeping Game `4eaf7174`. Verify both entries, phone Home and Progress with 1916, and Guest filter dc445 #1883.
