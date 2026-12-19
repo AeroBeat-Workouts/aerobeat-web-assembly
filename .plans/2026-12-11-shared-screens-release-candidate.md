@@ -1,5 +1,15 @@
 # Latest shared-screen release candidate
 
+**Dec 18, 8:05 PM ET — 467, 0ruxr #1380.** Combined Create and scoring are not published. Spark-C passed 308 of 309 Game tests with one cancellation at the unchanged 3-second deadline. The isolated cancel, stale and newer-owner group passed 3/3 (stale 2.51 seconds). Codec consumers passed 2/2. Theme picker passed; after restoring the startup fixture, four theme track checks reject the XR join. Compare the fixture to the pinned renderer before build and clearance.
+
+- UI92’s 390×844 screenshot shows the review strip overlapping left Confirm. bb75 approved moving only the Demo review strip. The staged slice now includes a portrait CSS correction in the Demo source shell; verify both corners with UI92 after publication. No Game UI or watcher edits.
+- Only the rofj3 Winter performance fix was cancelled. Admin Winter remains held and untouched. Avatar cleanup follows this combined slice.
+
+**Dec 18, 7:51 PM ET — 467, 0ruxr #1380.** AR served on Game `C7q1Ywda` and Demo `XLvRGqO0` with the pins below. Reported both to bb75. 1d13 verified Guest lock in served Game emulation: no AR request or VR session end. Pro and Demo comparison remain local only.
+
+- Combined Game `4456dc1f`, SDK `cefa9e30`, Demo `52505a0f` preflight resolved Create sharing and weekly-goal conflicts. SDK, draft 4/4 and Demo 13/13 passed. Game host and next-song still 208/260, zero cancellations after fixture repairs. Do not publish. Inspect missing dependencies and remaining assertion mismatches in the Spark-C run before combined QA.
+- Research child `058b59e8-3395-403d-b7dc-8fa4fbcaaa64` verified ready and settled: traced pending next-song startup to omitted songBoard in the extracted test context. Binding it restored execution. No production change for the fixture.
+
 **Dec 18, 7:44 PM ET — 467, 0ruxr #1380.** Spark-C passed the menu SDK check and 56/56 AR, Home, Settings and surroundings tests after supplying missing dependencies. Notified 5ba9 and verified Latest branches Game `7020e0c6`, UI `e3fe6393`, Demo `579671d3`, renderer unchanged `5696ff2`. Await public entries and owner QA. Continue combined Create conflict resolution while the watcher builds.
 
 **Dec 18, 7:41 PM ET — 467, 0ruxr #1380.** 1d13 cleared the AR Demo dependency: unchanged 30 Home targets and geometry, no AR control, 1.02% mean channel difference in animated scenery. Test the standalone Game `165f4c35` and UI `b9581e26` trees on Spark-C. Spark-D lacked memory after the first SDK check could not resolve PlayCanvas. Notify 5ba9 before Latest publication, then verify both served entries and notify bb75 and 1d13.
