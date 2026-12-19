@@ -257,6 +257,8 @@ async function capture(page, dir, route, size, screen, input) {
         s.parts.every(p => p.provider === 'aerobeat' && p.ready && (!size || square(p, 256))) && snapshot();
       if (screen === 'songs') return s.parts.every(p => p.provider === 'beatsaver' && p.ready) &&
         s.parts.some(p => p.name === 'Crawling' && (!size || square(p, 256))) && snapshot();
+      if (screen === 'library' || screen === 'popular') return s.parts.length === 12 &&
+        s.parts.every(p => p.ready && (!size || square(p, 256))) && snapshot();
       return s.parts.some(p => p.ready && (!size || square(p, 256))) && snapshot();
     }
     if (screen === 'editor') return s.parts.some(p => p.key === 'preview-song-cover' && p.ready && (!size || square(p, size))) && snapshot();
