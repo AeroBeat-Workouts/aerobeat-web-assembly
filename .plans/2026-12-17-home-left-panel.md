@@ -2,7 +2,7 @@
 
 ## Dec 19 — waiting for signed Home totals
 
-Assembly egxgb and UI fg2h #277 are integrated. Guest checks on Game f4a4ce77+ passed: five stat clicks stayed on Home on desktop and phone. Community tabs stayed separate on all four Game/demo routes; this does not prove feed availability. Game and demo bundles were unchanged at 2:00 PM ET. Repeat Guest checks only on a changed build.
+Assembly egxgb and UI fg2h #277 are integrated. Game 878a3fc7+ (ChzOkviq) passed five read-only stat clicks and Community tab isolation on desktop and phone. Desktop Activity was unavailable. Phone carousel and Progress return passed. Phone used landscape Mouse setup before portrait Home; two fake webcam attempts reached sign-in before tab taps and are excluded. Cause unknown. See Spark-D `/tmp/home-b1916/latest191628` and `/tmp/home-b1916/mouse191632`. Demo BXjr9OrL unchanged; repeat Guest checks only on changed builds.
 
 Next: review 467’s authorized signed-in Latest evidence for lifetime Time and Calories, with no Home edit or navigation targets. Local fixtures do not qualify. Update `signed` and `panel-served` before closing both tickets. 467 owns 5xrbr #1929 separately.
 
