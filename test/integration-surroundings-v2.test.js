@@ -2,7 +2,21 @@
 // Isolated host descriptor tests, not assembled-screen or Quest acceptance.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { surroundingsUtilities, syncSurroundingsUtility } from '../src/integration/surroundings-v2.js';
+import { menuSurroundings, surroundingsUtilities, syncSurroundingsUtility } from '../src/integration/surroundings-v2.js';
+
+test('only a pending flat switch offers a separate Enter VR action', () => {
+  const fullscreen = () => {}, enterVr = () => {};
+  const state = { pendingMode: null };
+  const menu = { xr: { active: false }, surroundings: { view: () => state, enterVr } };
+  const ar = menuSurroundings(menu, () => ({}));
+  assert.equal(ar.mode(fullscreen).icon, 'fullscreen');
+  for (const pendingMode of ['ar', 'vr']) {
+    state.pendingMode = pendingMode;
+    assert.deepEqual(ar.mode(fullscreen), { id: 'mode', icon: 'headset', onSelect: enterVr });
+  }
+  menu.xr.active = true;
+  assert.deepEqual(ar.mode(fullscreen), { id: 'mode', icon: 'exitvr', onSelect: fullscreen });
+});
 
 const initial = () => ({ surroundings: { available: true, active: false, locked: false, busy: false } });
 

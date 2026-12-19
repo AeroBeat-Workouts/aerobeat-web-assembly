@@ -9,6 +9,10 @@ const lane = yawDegrees => ({ pivot: { x: 0, y: 0, z: 1.5 }, yawDegrees });
 test('baseline lane uses a vertical world-metre window, not a ground disk', () => {
   const result = arThemeWindowForLane({ pc, worldTransform: new pc.Mat4(), lane: lane(0) });
   near(result.centerM, [0, 1.4, -1.5]); near(result.right, [1, 0, 0]); near(result.up, [0, 1, 0]);
+  for (const vector of [result.centerM, result.right, result.up]) {
+    assert.equal(Object.getPrototypeOf(vector), Object.prototype, 'aperture requires a plain record');
+    assert.deepEqual(Object.keys(vector).sort(), ['x', 'y', 'z']);
+  }
   assert.equal(result.radiusM, 2.5); assert.equal(result.featherM, 0.5);
 });
 

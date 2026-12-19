@@ -2,11 +2,13 @@
 // Root owns identity, catalog and navigation. The public screen owns every body pixel.
 import { createHomeScreen, createWeeklyGoalScreen } from '@aerobeat/web-ui/screens';
 import { buildHomeV2Bars } from '@aerobeat/web-ui/menu-kit';
+import { menuSurroundings } from './surroundings-v2.js';
 
 /** Shared host chrome only; never a second screen body. */
 export function withPrimaryChrome(kit, initial, actions, selected, createBody) {
   const menu = kit.menu;
-  let body, removed = false;
+  let body, removed = false, current = initial;
+  const ar = menuSurroundings(menu, () => current);
   const whileActive = action => action && ((...args) => removed ? undefined : action(...args));
   const account = { onSelect: whileActive(actions.account) };
   const identity = view => ({ label: view.signedIn ? view.handle?.split('#')[0] ?? '' : 'Guest',
@@ -14,7 +16,8 @@ export function withPrimaryChrome(kit, initial, actions, selected, createBody) {
   Object.assign(account, identity(initial));
   const bars = buildHomeV2Bars({ kit, menu }, { account, selected, navOption: 'a',
     ...(kit.metrics.id === 'mobile' ? {} : { width: 960 }), utilities: [
-    { id: 'mode', icon: menu.xr.active ? 'exitvr' : 'fullscreen', onSelect: whileActive(actions.fullscreen) },
+    ...ar.utilities(),
+    ar.mode(whileActive(actions.fullscreen)),
     { id: 'calibrate', icon: 'calibrate', tip: 'Calibrate', onSelect: whileActive(actions.calibrate) },
     { id: 'sound', icon: 'volume', onSelect: whileActive(actions.audio) },
   ], onSelect: whileActive(key => actions[key === 'search' && selected === 'search' ? 'searchRoute' : key]?.()) });
@@ -25,6 +28,8 @@ export function withPrimaryChrome(kit, initial, actions, selected, createBody) {
     snapshot() { return removed ? null : body.snapshot?.() ?? null; },
     update(view) {
       if (removed) return;
+      current = view;
+      ar.sync(bars);
       const next = identity(view);
       if (next.label !== account.label || next.subLabel !== account.subLabel) {
         Object.assign(account, next); bars.find(p => p.name === 'v2-top-bar')?.redraw();

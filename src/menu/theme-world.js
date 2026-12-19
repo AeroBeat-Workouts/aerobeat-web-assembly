@@ -3,7 +3,8 @@
 // Supplier load/build functions have no dispose hook, so own their GPU allocations here.
 export function createThemeWorld(pc, ctx) {
   const resources = new Set(), entities = new Set();
-  let disposed = false;
+  const scenery = new Set();
+  let disposed = false, environmentLayer = null;
   // A pending supplier load may resume after runtime.destroy: never retain its late allocations.
   const own = value => { if (disposed) value.destroy(); else resources.add(value); return value; };
   const scopedPc = { ...pc };
@@ -14,18 +15,34 @@ export function createThemeWorld(pc, ctx) {
   const context = Object.assign(Object.create(ctx), {
     pc: scopedPc,
     entity(name, parent) { const e = ctx.entity(name, parent); if (disposed) e.destroy(); else entities.add(e); return e; },
+    // Suppliers use addRender during load, build and later animation updates.
+    // Keep their normal World membership outside AR, even for pooled effects.
+    addRender(entity, mesh, material, order) {
+      const instance = ctx.addRender(entity, mesh, material, order, environmentLayer ?? ctx.worldLayer);
+      if (!disposed) scenery.add(entity);
+      return instance;
+    },
     mesh(...args) { return own(ctx.mesh(...args)); },
     texture(...args) { return own(ctx.texture(...args)); },
   });
   return {
     context, own,
+    // Wrists share this world's asset lifetime but are foreground controls.
+    foreground: Object.assign(Object.create(context), { addRender: ctx.addRender }),
+    setEnvironmentLayer(layer) {
+      if (environmentLayer === layer) return;
+      environmentLayer = layer;
+      for (const entity of scenery) {
+        if (entity.render) entity.render.layers = [(layer ?? ctx.worldLayer).id];
+      }
+    },
     dispose() {
       if (disposed) return;
       disposed = true;
       for (const entity of entities) entity.destroy();
       // MeshInstance retirement may already release a mesh; Mesh.destroy is idempotent.
       for (const resource of resources) resource.destroy();
-      entities.clear(); resources.clear();
+      entities.clear(); resources.clear(); scenery.clear();
     }
   };
 }

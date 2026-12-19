@@ -4,6 +4,12 @@ Every Game page load or refresh opens the input chooser. Mouse browsing lasts on
 
 Deployable composition shell for the full-parent, reconnectable `<aero-game>` Web Component.
 
+## Show Surroundings (Game only)
+
+On a headset that supports transparent WebXR sessions, the dotted headset in the top bar opens **Show Surroundings**. This is a Pro feature. Guest and free athletes see a locked control. It is not part of Demo.
+
+From VR, select the dotted headset to leave VR. Select it again on the browser page to enter AR. The browser needs a fresh action for each immersive session. Menus leave the room visible behind the panels. During play, the theme fades out around the lane while equipment, notes and controls remain visible. To switch back, leave AR with the dotted headset, then choose **Enter VR**.
+
 ## Menu cover textures
 
 Use `python3 scripts/bake-menu-cover.py MAP.zip OUTPUT_STEM` on a pinned BeatSaver archive with Pillow 10.2 and Khronos KTX 4.4.2 (`ktx` on PATH). It produces `.256.png`, `.256.ktx2` and `.512.ktx2` siblings with a square crop. Both textures have full mip chains. Small originals are enlarged for consistent dimensions, not extra detail. Preserve the originals.

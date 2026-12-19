@@ -28,6 +28,7 @@ import { activeWorkoutHand, defaultWorkoutModifiers, normalizeWorkoutModifiers, 
 import { importKneeAnalysis, storedKneeAnalysis } from "./import-knee-analysis.js";
 import { normalizeAuthoredTransitionSelection, prepareAuthoredTransitionContent, bindAuthoredTransitionContent, authoredContentAt, authoredRenderEventsAt, authoredFrameSongMs, assertAuthoredTransitionInput, authoredTransitionCapabilities } from "./authored-transition-runtime.js";
 import { authoredTransitionStateAt, authoredXrLaneState, authoredXrLaneFrames, authoredHudYawAt } from "./authored-transition-timeline.js";
+import { arThemeWindowForLane } from "./ar-theme-window.js";
 import { sha256Hex } from "@aerobeat/web-hash";
 import { createTestPresentationConfig, defaultGameplayCameraPose, defaultTestPresentationConfig, gameplayCameraPoseBounds, gameplayWorldGrid, maximumTestPresentationConfigBytes, normalizeGameplayCameraPose, normalizeTestPresentationConfig, parseTestPresentationConfig, serializeTestPresentationConfig, testPresentationConfigArtifactFilename, testPresentationConfigArtifactMimeType } from "@aerobeat/web-renderer";
 import { aeroUiIntentEventName, defineAeroUiElements, snapVisualTestVolume } from "@aerobeat/web-ui";
@@ -4274,6 +4275,13 @@ export class AeroGame extends HTMLElement {
   /** The PlayCanvas module the game renders with; a VR menu sharing the scene (playInHostedVr) must be built with it. */
   get playcanvas() { return this.graph?.renderer?.playcanvas ?? null; }
 
+  getHostedArThemeWindow() {
+    const lane = this.xrPresentation?.arLane;
+    if (!lane || this.hostedVr?.app?.xr?.type !== "immersive-ar") return null;
+    const worldTransform = this.graph?.renderer?.gameplayRoot?.getWorldTransform();
+    return worldTransform ? arThemeWindowForLane({ pc: this.playcanvas, worldTransform, lane }) : null;
+  }
+
   /**
    * After a hosted run: forget the host. The renderer keeps the parked world in the host scene; this
    * element's own canvas (a new PlayCanvas application) is attached again only when it renders on its
@@ -4323,6 +4331,7 @@ export class AeroGame extends HTMLElement {
     const windowLoopActive = this.frameTimer !== 0;
     try {
       await graph.renderer.startXrPresentation({
+        mode: this.hostedVr?.app?.xr?.type === "immersive-ar" ? "ar" : "vr",
         rig: xrRendererRig(presentation.calibration),
         onFrame: () => this.runXrFrame(graph, presentation),
         onEnd: () => {
@@ -5499,7 +5508,12 @@ export class AeroGame extends HTMLElement {
     this.signCountdown = xrPlaySession && this.xrPresentation ? playCountdown(snapshot, this.signCountdown) : null;
     const displayFrame = menuVisible ? { ...frame, targets: [], kneeHandSequences: [], aftermath: [] }
       : this.signCountdown ? { ...frame, signCountdown: this.signCountdown } : frame;
-    return graph.renderer.renderGameplayFrameWithCursorsAndEquipment(displayFrame, cursors, cursorOptions, equipment, { grid: GAMEPLAY_CURSOR_GRID });
+    const result = graph.renderer.renderGameplayFrameWithCursorsAndEquipment(displayFrame, cursors, cursorOptions, equipment, { grid: GAMEPLAY_CURSOR_GRID });
+    if (this.xrPresentation && this.hostedVr?.app?.xr?.type === "immersive-ar") {
+      // Use the submitted lane, never the approaching turn's preview or HUD yaw.
+      this.xrPresentation.arLane = menuVisible ? null : displayFrame.gameplayLaneFrame ?? authoredXrLaneState(this.xrPresentation.calibration, 0).lane;
+    }
+    return result;
   }
 
   /** @param {ReturnType<typeof createAeroGameServiceGraph>} [graph] */

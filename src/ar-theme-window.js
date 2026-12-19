@@ -10,5 +10,6 @@ export function arThemeWindowForLane({ pc, worldTransform, lane }) {
   const centerM = worldTransform.transformPoint(new pc.Vec3(lane.pivot.x, lane.pivot.y, lane.pivot.z));
   centerM.add(forward.mulScalar(3)).add(up.clone().mulScalar(1.4));
   // Initial recovered tuning; real Quest video/fresh review must judge the result.
-  return { centerM, right, up, radiusM: 2.5, featherM: 0.5 };
+  // The renderer accepts plain vector records, not PlayCanvas Vec3 instances.
+  return { centerM: { ...centerM }, right: { ...right }, up: { ...up }, radiusM: 2.5, featherM: 0.5 };
 }
