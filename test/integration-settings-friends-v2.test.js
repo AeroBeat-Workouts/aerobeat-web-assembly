@@ -20,6 +20,7 @@ test('report requires a visible reason and explicit confirmation', async () => {
   await a.load();
   assert.equal(a.model().heading, 'My friends');
   assert.equal(a.model().rows[0].label, person.handle);
+  assert.equal(a.model().rows[0].art, 'Pip');
   await a.actions.act('open', 'b');
   await a.click('flag');
   await a.actions.act('confirm', 'b');
