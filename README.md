@@ -42,6 +42,12 @@ Public sharing starts off. Eligible signed-in adults can enable **Global leaderb
 
 ## Menu integration build (branch `menu-integration`)
 
+### Settings → Friends (review candidate)
+
+Signed-in athletes with a confirmed teen or adult age band can open **My friends** or **Requests**. Accept or decline incoming requests from the request card. To remove or block someone, select the action and confirm. To report someone, choose a reason and confirm. These actions are separate from sharing preferences in **Settings → Privacy**.
+
+Game does not yet offer sending requests, QR codes, mute or a blocked list on this screen. **Family** stays hidden until Game can verify the parent–child link and manage consent. The Demo’s sample family is not an account service.
+
 ### December 18: VR calibration review candidate
 
 When the headset has no compatible calibration, complete the pose before Home. The top navigation’s Calibrate button repeats the same steps. Both return to Home automatically after saving.
