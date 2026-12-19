@@ -4149,14 +4149,20 @@ export class AeroGame extends HTMLElement {
         }
         this.finishAdaptiveSong(reason === "completed" ? "completed" : "stopped");
         const summary = graph ? (() => {
-          const g = graph.gameplay.getSnapshot(), p = Array.isArray(g.scorePartitions) ? g.scorePartitions[0] : null;
+          const g = graph.gameplay.getSnapshot();
+          const partitions = Array.isArray(g.scorePartitions) ? g.scorePartitions : [], p = partitions[0];
+          let hits = 0, misses = 0;
+          for (const part of partitions) {
+            hits += Number(part?.hits ?? 0);
+            misses += Number(part?.misses ?? 0);
+          }
           const packageId = g.chartSwaps?.at(-1)?.toPackageId ?? g.session.packageId;
           const difficulty = libraryPackageTarget(this.libraryView?.collections ?? [], packageId)?.difficultyId;
           const award = reason === "completed" ? this.songAward : null;
           const score = award?.score ?? Number(p?.score ?? 0);
           if (this.hostedContinuationFeedback) this.hostedContinuationFeedback.score = score;
-          return { servedLevel: difficultyLevels[difficulty], missingScore: p?.score == null || g.scorePartitions.some(part => part?.score == null),
-            score, songRankable: Boolean(award?.songRankable && this.songLeaderboard), songPost: this.songPost, maxCombo: Number(p?.maxCombo ?? 0), hits: Number(p?.hits ?? 0), misses: Number(p?.misses ?? 0), state: g.session.state, timelinePositionMs: g.session.timelinePositionMs, athlete: this.lastAthleteResult, ...songActivity(g.session, this.sessionInputKind, p), ...this.songFever?.finish(g) }; })() : null;
+          return { servedLevel: difficultyLevels[difficulty], missingScore: p?.score == null || partitions.some(part => part?.score == null),
+            score, songRankable: Boolean(award?.songRankable && this.songLeaderboard), songPost: this.songPost, maxCombo: Number(p?.maxCombo ?? 0), hits, misses, state: g.session.state, timelinePositionMs: g.session.timelinePositionMs, athlete: this.lastAthleteResult, ...songActivity(g.session, this.sessionInputKind, p), ...this.songFever?.finish(g) }; })() : null;
         this.hostedPlayEndReason = reason;
         const flat = Boolean(this.hostedFlat);
         let stopFailure = null;
