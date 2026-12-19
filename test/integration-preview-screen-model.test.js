@@ -69,12 +69,19 @@ function scores(progress, signedIn = false) {
   return previewScreenModel({ playlist: { maps: [] }, modifiers: {}, imageFor: () => null, signedIn, progress });
 }
 
-test('Search explains the playlist-only Global board without hiding Personal Best', () => {
-  const view = { playlist: { source: 'beatsaver-search', maps: [] }, modifiers: {}, imageFor: () => null,
-    globalScores: { playlistOnly: true }, progress: { mine: { points: 46650 } } };
-  const { progress } = previewScreenModel(view);
-  assert.equal(progress.audienceCopy.global.detail, 'Global boards are for playlists.');
+test('Song boards preserve playlist completion, dates, ranks and a single self row', () => {
+  const mine = { points: 46650, achievedAt: '2026-12-18T15:00:00Z' };
+  const view = { playlist: { maps: [] }, modifiers: {}, imageFor: () => null, signedIn: true,
+    boardTitle: 'Song', songProgress: { mine, friends: [{ ...mine, handle: 'You', rank: 1 }] },
+    globalScores: { rows: [{ ...mine, rank: 1, handle: 'Sky' }] } };
+  const { progress, playlist } = previewScreenModel(view);
+  assert.equal(playlist.completed, false);
+  assert.equal(progress.boardCanCycle, false);
   assert.equal(progress.best.value, '46,650');
+  assert.deepEqual(progress.friends, [['You', '46,650', true, 1, progress.best.detail]]);
+  assert.deepEqual(progress.global, [['Sky', '46,650', false, 1, progress.best.detail]]);
+  assert.match(progress.best.detail, /2026/);
+  assert.equal(previewScreenModel({ ...view, songProgress: {}, progress: { mine } }).playlist.completed, true);
 });
 
 test('A lower graded session best does not replace an earlier device personal best', () => {

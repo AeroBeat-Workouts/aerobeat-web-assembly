@@ -10,6 +10,7 @@ import { readFileSync } from 'node:fs';
 import { createHash, webcrypto } from 'node:crypto';
 import { createGlobalScores, leaderboardPreference, publicSharing } from '../src/integration/global-scores.js';
 import { leaderboardBoard, leaderboardRun } from '../src/integration/leaderboard-run.js';
+import { boardChoices, createSongBoards, songBoard } from '../src/integration/song-boards.js';
 import { createRound5Host } from '../src/integration/round5-host.js';
 import { createFeverEnvelope } from '../src/integration/fever.js';
 import { isBodyMetricsProfile } from '@aerobeat/web-input';
@@ -216,12 +217,15 @@ function fixture({storage, search = ''} = {}) {
   const context = {
     feverEnvelope: createFeverEnvelope(),
     createGlobalScores, leaderboardPreference, publicSharing, leaderboardBoard, leaderboardRun, crypto: webcrypto,
+    boardChoices, createSongBoards, songBoard,
+    // This host fixture has no renderer or AR-capable XR session.
+    bindHostedSurroundings: () => ({ view: () => ({ available: false }), destroy() {} }),
     renderPrivacyV2: utilityIntentSpy('privacy-v2'),
     renderSettingsV2: settingsIntentSpy('settings-v2', renderSettingsV2),
     renderAudioV2, renderMoreV2, renderInfoAboutV2: settingsIntentSpy('info-v2', renderInfoAboutV2),
     renderAccountV2: settingsIntentSpy('account-v2', renderAccountV2),
     renderOptionsV2: settingsIntentSpy('options-v2', renderOptionsV2),
-    previewScreenModel, BRAND_PROVIDER_LOGO_URL: 'provider.svg', pendingPreview: false, previewShareActions: () => ({}),
+    previewScreenModel, BRAND_PROVIDER_LOGO_URL: 'provider.svg', pendingPreview: false, pendingMusic: null, previewShareActions: () => ({}),
     // Host intent/lifetime spies only; actual shared gameplay parts are covered in integration-gameplay-v2.test.js.
     renderPlayingV2: gameplayIntentSpy('playing-v2'),
     renderPausedV2: gameplayIntentSpy('paused-v2'),
@@ -600,9 +604,15 @@ test('actual auth tier reset clears stale paid preferences without changing acti
   const read = c.game.getWorkoutModifiersSnapshot; c.game.getWorkoutModifiersSnapshot = () => ({ ...read(), locked: true });
   const localBefore = c.calibrationProfile.metrics(), nativeBefore = c.calibrationUi.native;
   c.auth.tier = 'free'; c.game.setDevMode = () => {}; c.applyCaptureAccount = () => new Promise(() => {});
+  let disposed = false;
+  c.myMusic = { owner: 'previous', dispose() { disposed = true; } };
+  c.musicIdentity = () => 'current';
+  c.newMusicLibrary = () => ({ owner: c.musicIdentity() });
   const start = source.indexOf('async function applyAthlete(');
   vm.runInContext(source.slice(start, source.indexOf('\n}', start) + 2), c);
   void c.applyAthlete();
+  assert.equal(disposed, true);
+  assert.equal(c.myMusic.owner, 'current');
   assert.equal(c.vertical.previewLane, 'off'); assert.equal(c.vertical.previewKnees, false);
   assert.equal(c.vertical.previewModifiers.mirror, false); assert.equal(c.vertical.previewModifiers.speed, 1);
   assert.equal(c.vertical.previewModifiers.noBombs, false); assert.equal(c.vertical.previewModifiers.ghostNotes, false);
@@ -952,7 +962,7 @@ test('manual difficulty is free for every tier; public options preserve native I
   }
   // Account-profile binding now precedes the existing reset; the synchronous
   // tier normalizer above and the playSong guard below retain their coverage.
-  assert.match(source, /async function applyAthlete\(finish = null\) \{\s*vertical.songAudioPreview\?\.stop\(\);\s*clearPreviewPreparation\(\);\s*vertical.previewAuthGeneration = [^\n]+;\s*state.athleteTier = auth.tier;\s*if \(!paidWorkoutAccess\(\)\) \{ previewChoices\(\); previewModifiers\(\); \}\s*vertical.progress = undefined; vertical.progressMine = null;\s*syncDifficulty\(\);/);
+  assert.match(source, /async function applyAthlete\(finish = null\) \{\s*vertical.songAudioPreview\?\.stop\(\);\s*clearPreviewPreparation\(\);\s*vertical.previewAuthGeneration = [^\n]+;\s*state.athleteTier = auth.tier;\s*if \(myMusic.owner !== musicIdentity\(\)\) \{\s*myMusic.dispose\(\);\s*myMusic = newMusicLibrary\(\);[\s\S]*?\n  \}\s*if \(!paidWorkoutAccess\(\)\) \{ previewChoices\(\); previewModifiers\(\); \}\s*vertical.progress = undefined; vertical.progressMine = null;\s*syncDifficulty\(\);/);
   assert.match(source, /if \(run.settings\) game.setAthleteDifficulty\(run.settings.songEdits\?\.get\(run.map\)\?\.difficulty \?\? run.settings.difficulty, \{ paid: paidWorkoutAccess\(\) \}\);/);
 });
 

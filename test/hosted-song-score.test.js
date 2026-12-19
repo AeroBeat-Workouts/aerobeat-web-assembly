@@ -1,0 +1,142 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+import { hostedSongScore } from '../src/integration/hosted-song-score.js';
+import { songPlayEvent } from '../src/athlete-adaptive.js';
+import { activeWorkoutHand } from '../src/workout-modifiers.js';
+
+const packages = [
+  { packageId: 'easy', scoreMetadata: {
+    xr: { forward: 3, selected: 2, forwardMs: [5, 10, 15], selectedMs: [5, 6] },
+    camera: { forward: 3, selected: 3 },
+  } },
+  { packageId: 'hard', scoreMetadata: {
+    xr: { forward: 4, selected: 2, forwardMs: [1, 10, 10, 18], selectedMs: [1, 10] },
+  } },
+];
+const gameplay = {
+  session: { state: 'completed', purpose: 'play', packageId: 'easy' }, judgements: [],
+  scorePartitions: [{ score: 60, rulesetId: 'flow_colliders_v1' }, { score: 40, rulesetId: 'boxing_collider_vr_v1' }],
+};
+
+test('Auto counts both sides of committed seams, assigning simultaneous targets to the incoming chart', () => {
+  const swapped = { ...gameplay, chartSwaps: [{ switchAtMs: 10, toPackageId: 'hard' }] };
+  assert.deepEqual(hostedSongScore(swapped, packages, 'xr'), { score: 133, songRankable: true });
+  assert.deepEqual(hostedSongScore(swapped, packages, 'camera'), { score: 100, songRankable: false });
+});
+
+test('only applied partition modifiers affect the active input and Mix sum', () => {
+  const choices = { speed: 1.25, ghostNotes: true, noBombs: true, noObstacles: true };
+  assert.equal(hostedSongScore(gameplay, packages, 'camera', choices).score, 119);
+  const active = { ...gameplay, scorePartitions: gameplay.scorePartitions.map(part => ({ ...part, modifierIds: ['no_obstacles', 'no_bombs'] })) };
+  const song = { timing: { anchorMs: 0, tempoSegments: [{ startBeat: 0, bpm: 120 }], stopSegments: [], timeSignatureSegments: [{ startBeat: 0, numerator: 4, denominator: 4 }] } };
+  const withHazards = beats => [{ ...packages[0], package: { song, charts: [{ mode: 'flow', beats }] } }, packages[1]];
+  assert.equal(hostedSongScore(active, withHazards([{ type: 'note', start: 0 }]), 'xr', choices).score, 179);
+  const charts = withHazards([{ type: 'bomb', start: 1 }, { type: 'obstacle', start: 2 }]);
+  assert.equal(hostedSongScore(active, charts, 'xr', choices).score, 156);
+  const annotations = { durationMs: 30000, plans: [{ variant: 'mixed', initialState: { mode: 'flow' }, transitions: [{ cutTimeMs: 1000, state: { mode: 'boxing' } }] }] };
+  assert.equal(hostedSongScore(active, charts, 'xr', choices, { mode: 'mixed', annotations }).score, 164);
+  const swapped = { ...active, chartSwaps: [{ switchAtMs: 10, toPackageId: 'hard' }] };
+  assert.equal(hostedSongScore(swapped, charts, 'xr', choices).score, 159);
+});
+
+const source = readFileSync(new URL('../src/index.js', import.meta.url), 'utf8');
+const methods = source.slice(source.indexOf('  finishAdaptiveSong(reason) {'), source.indexOf('  /** Host playlist option for the next Play'));
+const end = source.slice(source.indexOf('  endHostedPlay(reason ='), source.indexOf('  /** The PlayCanvas module'));
+const Native = vm.runInNewContext(`class Native { ${methods} ${end} }; Native`, {
+  hostedSongScore, activeWorkoutHand, crypto, songPlayEvent, console, CustomEvent,
+  libraryPackageTarget: () => ({ difficultyId: 'Easy' }), difficultyLevels: { Easy: 2 }, songActivity: () => ({}),
+  recordAdaptiveSong: () => ({ counted: true, ratingKey: 'flow-vr', songSeconds: 90, accuracy: 90, avgStars: 3, rating: { before: 1, after: 2 } }),
+});
+function finish({ metadata = packages, signedIn = true, eligible = true, adaptive = true, selectedVariant, kneePlans, provider } = {}) {
+  const posts = [], game = new Native();
+  game.setSongLeaderboard(eligible ? { id: '570', provider, context: 'workout' } : null);
+  Object.assign(game, {
+    graph: { gameplay: { getSnapshot: () => ({ ...gameplay, selectedVariant }) }, content: {
+      getSnapshot: () => ({ resolvedEvents: [], lineage: { sourceId: '570' } }), getMusicalVariants: () => ({ kneePlans }),
+    } },
+    activeSessionSetup: { kneeStrikesEnabled: Boolean(kneePlans) },
+    activeMemorySongFamily: { bundle: { packages: metadata } }, sessionInputKind: 'xr', hostedVr: {},
+    adaptiveRun: adaptive ? { plan: {}, finish: () => ({ counted: true }) } : null, songLeaderboard: game.nextSongLeaderboard,
+    athleteApi: signedIn ? { postPlay: async event => posts.push(event) } : null,
+  });
+  game.finishAdaptiveSong('completed'); // adaptive frame
+  game.finishAdaptiveSong('completed'); // hosted retirement
+  return { posts, game };
+}
+
+test('base Boxing uses its input schedule while selected Boxing and Mix keep the selected totals', () => {
+  const selectedVariant = { mode: 'boxing' };
+  const metadata = [{ package: { packageId: 'easy' }, scoreMetadata: {
+    ...packages[0].scoreMetadata, boxing: { xr: { forward: 3, selected: 4 } },
+  } }];
+  assert.equal(finish({ metadata, selectedVariant }).game.songAward.score, 75);
+  assert.equal(finish({ metadata, selectedVariant: { mode: 'flow' } }).game.songAward.score, 150);
+  assert.equal(finish({ selectedVariant }).game.songAward.score, 150);
+  assert.equal(hostedSongScore(gameplay, metadata, 'camera', {}, selectedVariant).songRankable, false);
+});
+
+test('host replaces both-hand knees with the chosen singleton and requires its plan', () => {
+  const selectedVariant = { mode: 'flow', modifierIds: ['one_handed_right'] };
+  const metadata = [{ packageId: 'easy', scoreMetadata: { xr: { forward: 3, selected: 5, kneeMs: [5, 10] } } }];
+  const kneePlans = [{ hands: ['left'], cues: [] }, { hands: ['right'], cues: [{ phases: { contactMs: 7 } }] }];
+  assert.equal(finish({ metadata, selectedVariant, kneePlans }).posts[0].score.points, 75);
+  assert.equal(finish({ metadata, selectedVariant, kneePlans: [] }).game.songAward.songRankable, false);
+  assert.equal(finish({ metadata, kneePlans }).game.songAward.score, 60);
+});
+
+test('Auto replaces knees once across a seam without removing simultaneous non-knee targets', () => {
+  const swapped = { ...gameplay, chartSwaps: [{ switchAtMs: 10, toPackageId: 'hard' }] };
+  const metadata = packages.map(({ packageId, scoreMetadata: { xr } }) => ({ package: { packageId }, scoreMetadata: {
+    xr: { ...xr, selected: 4, selectedMs: [...xr.selectedMs, 5, 10], kneeMs: [5, 10] },
+  } }));
+  assert.deepEqual(hostedSongScore(swapped, metadata, 'xr', {}, { singletonKneeMs: [10] }), { score: 100, songRankable: true });
+});
+
+test('one authenticated completed song, one pending post, unique per play, no mixed API mode', async () => {
+  const { posts, game } = finish();
+  await game.songPost.pending;
+  assert.equal(posts.length, 1);
+  const [event] = posts;
+  assert.equal(event.kind, 'song_play');
+  assert.equal(event.mode, 'flow');
+  assert.equal(event.song, 'beatsaver:570');
+  const created = finish({ provider: 'aerobeat' }).posts[0];
+  assert.equal(created.song, 'aerobeat:570');
+  assert.equal(created.leaderboard.id, event.leaderboard.id);
+  assert.equal(event.context, 'workout');
+  assert.equal(event.completed, true);
+  assert.equal(event.partial, false);
+  assert.equal(event.leaderboard.id, '570');
+  assert.equal(event.score.points, 150);
+  assert.equal(event.score.points, game.songAward.score);
+  assert.notEqual(event.completionId, finish().posts[0].completionId);
+  const fixed = finish({ adaptive: false });
+  assert.equal(fixed.posts.length, 1);
+  assert.equal(fixed.posts[0].score.points, 150);
+  assert.equal(fixed.posts[0].mode, undefined);
+});
+
+test('hosted retirement, next countdown and pending activity all share the same result', async () => {
+  const { game, posts } = finish();
+  let summary;
+  game.graph.renderer = {};
+  Object.assign(game, { hostedContinuationFeedback: {}, reconcileTerminalServices() {}, releaseHostedVr() {},
+    dispatchEvent(event) { summary = event.detail.summary; } });
+  await game.endHostedPlay('completed');
+  assert.equal(posts.length, 1);
+  assert.equal(summary.score, posts[0].score.points);
+  assert.equal(summary.score, game.hostedContinuationFeedback.score);
+  assert.equal(summary.songPost.pending, game.songPost.pending);
+  assert.equal(summary.missingScore, false);
+});
+
+test('guest, unranked and metadata-free plays retain normal results without a song entry', () => {
+  assert.equal(finish({ signedIn: false }).posts.length, 0);
+  assert.equal(finish({ eligible: false }).posts[0].leaderboard, undefined);
+  const { game, posts } = finish({ metadata: [] });
+  assert.equal(game.songAward.songRankable, false);
+  assert.equal(posts[0].score.points, 100);
+  assert.equal(posts[0].leaderboard, undefined);
+});

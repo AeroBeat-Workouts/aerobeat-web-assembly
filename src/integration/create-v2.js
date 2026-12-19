@@ -1,4 +1,5 @@
-// Review samples only. No account data, uploads or playlist writes.
+// Guest drafts use samples. Signed-in drafts use the athlete’s AeroBeat library.
+import { readySongs, saveMusicPlaylist, toMusicPlaylist } from './my-music.js';
 import { createAuthoringScreen, createDraft } from '@aerobeat/web-ui/screens';
 
 const catalog = [
@@ -25,7 +26,64 @@ function cover(index) {
 }
 
 export function createReviewBody(kit, textEntry) {
-  const draft = createDraft({ catalog, playlists, textEntry, cover, refresh: () => body.update(draft.model()) });
+  const music = textEntry.music;
+  const tracks = music ? [] : catalog;
+  const lists = music ? [] : playlists;
+  let removed = false, saving = false, savedId = null;
+  const refresh = () => { if (!removed) body.update(draft.model()); };
+  const live = music && {
+    status: 'Loading music…', uploads: [],
+    upload() { if (music.current()) music.library.upload(); },
+    preview(id) {
+      const view = music.library.state.view;
+      const playlist = view?.playlists.find(p => p.id === id);
+      if (!removed && music.current() && playlist?.songs.length) music.preview(toMusicPlaylist(playlist, view.songs));
+    },
+    retry(id) {
+      if (music.current() && live.uploads.some(s => s.id === id && s.state === 'failed')) return music.library.retry(id);
+    },
+    async save({ name, visibility, songs }) {
+      if (saving || !music.current()) return;
+      const refs = songs.map(s => tracks.find(t => t.id === s.id)?.ref);
+      if (!refs.length || refs.some(ref => !ref)) { live.status = 'Choose ready songs.'; refresh(); return; }
+      saving = true;
+      live.status = 'Saving…'; refresh();
+      try {
+        savedId = await saveMusicPlaylist(music.request, savedId, {
+          title: name.trim(), visibility: visibility.toLowerCase(), songs: refs,
+        });
+        if (!music.current()) return;
+        live.status = `Saved · ${visibility}`;
+        await music.library.refresh();
+      } catch (error) { live.status = error.message || 'Could not save playlist.'; }
+      finally { saving = false; refresh(); }
+    },
+  };
+  const draft = createDraft({ catalog: tracks, playlists: lists, live, textEntry, cover, refresh });
   const body = createAuthoringScreen({ kit }, { model: draft.model(), actions: draft.actions });
-  return { ...body, update: () => body.update(draft.model()) };
+  const unsubscribe = music?.library.subscribe(view => {
+    if (!music.current()) view = null;
+    tracks.length = lists.length = 0;
+    live.uploads = (view?.songs ?? []).filter(s => !s.removed).map(s => ({ ...s, id: s.sha }));
+    for (const s of readySongs(view)) tracks.push({ id: `upload:${s.sha}`, title: s.title, artist: s.artist,
+      source: 'aerobeat', ref: { provider: 'upload', mapId: s.sha } });
+    const seen = new Set();
+    for (const list of [music.content?.playlistOfTheDay, ...(music.content?.recommended ?? [])]) {
+      if (!view || list?.source !== 'aerobeat-api' || list.removed) continue;
+      for (const map of list.maps) {
+        if (map.provider !== 'beatsaver' || !map.mapId || seen.has(map.mapId)) continue;
+        seen.add(map.mapId);
+        tracks.push({ id: `beatsaver:${map.mapId}`, source: 'beatsaver', title: map.songName,
+          artist: map.artist, mapper: map.mapper, ref: { provider: 'beatsaver', mapId: map.mapId } });
+      }
+    }
+    for (const p of view?.playlists ?? []) lists.push({ id: p.id, name: p.title, songs: p.songs });
+    if (!view) live.status = 'Music unavailable';
+    else if (live.status === 'Loading music…' || live.status === 'Music unavailable') live.status = '';
+    refresh();
+  });
+  if (music) void music.library.refresh();
+  return { ...body, update: refresh, remove() {
+    removed = true; unsubscribe?.(); music?.library.closeOverlay(); body.remove();
+  } };
 }

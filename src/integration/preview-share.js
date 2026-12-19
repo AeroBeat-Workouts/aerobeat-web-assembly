@@ -1,16 +1,26 @@
-// Only service playlists can be resolved by the game's ?playlist= entry point.
+// Personal playlists resolve through the signed music API, never the daily catalog.
+export function musicLink(search) {
+  const params = new URLSearchParams(search);
+  return sharedMusicPath(params.get('musicOwner'), params.get('musicPlaylist'));
+}
+export function sharedMusicPath(owner, id) {
+  if (!owner || !id || [owner, id].some(x => x === '.' || x === '..')) return null;
+  return `/v1/music/shared/${encodeURIComponent(owner)}/${encodeURIComponent(id)}`;
+}
 export function previewShareActions({ playlist, menu, current, copied, browser = navigator, page = location }) {
   if (!playlist?.id || playlist.removed || !playlist.maps.length ||
       (!browser.share && !browser.clipboard?.writeText)) return {};
+  const music = playlist.source === 'my-music' && playlist.musicOwner && ['unlisted', 'public'].includes(playlist.visibility);
   const search = playlist.source === 'beatsaver-search';
   const service = playlist.source === 'aerobeat-api';
-  if (!service && !search && playlist.source !== 'beatsaver') return {};
+  if (!music && !service && !search && playlist.source !== 'beatsaver') return {};
   function send(song, part, input) {
     if (song?.removed) return;
     let url;
-    if (service) {
+    if (service || music) {
       url = new URL(page.pathname, page.origin);
-      url.searchParams.set('playlist', playlist.id);
+      if (music) url.searchParams.set('musicOwner', playlist.musicOwner);
+      url.searchParams.set(music ? 'musicPlaylist' : 'playlist', playlist.id);
       url.searchParams.set('screen', 'home-v2-preview');
       if (song) url.searchParams.set('songId', song.id);
     } else {
@@ -47,8 +57,11 @@ export function previewShareActions({ playlist, menu, current, copied, browser =
 
 export function sharedPreview(search, playlist) {
   const params = new URLSearchParams(search);
-  if (params.get('screen') !== 'home-v2-preview' || !playlist?.id || params.get('playlist') !== playlist.id ||
-      playlist.removed || !playlist.maps.length) return null;
+  if (params.get('screen') !== 'home-v2-preview' || !playlist?.id || playlist.removed || !playlist.maps.length) return null;
+  if (playlist.source === 'my-music') {
+    if (!musicLink(search) || params.get('musicOwner') !== playlist.musicOwner || params.get('musicPlaylist') !== playlist.id ||
+        !['unlisted', 'public'].includes(playlist.visibility)) return null;
+  } else if (params.get('playlist') !== playlist.id) return null;
   const songId = params.get('songId');
   if (songId !== null && !playlist.maps.some(map => map.id === songId)) return null;
   return { playlist, songId };

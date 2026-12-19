@@ -4,11 +4,7 @@ export function createGlobalScores(request, refresh) {
   return {
     reset() { current = undefined; },
     select(playlist, selection, pending) {
-      if (playlist?.source === 'beatsaver-search') {
-        current = undefined;
-        return { playlistOnly: true };
-      }
-      if (!playlist?.id || playlist.generated || ['library', 'my-music'].includes(playlist.source) || !selection) {
+      if (!playlist?.id || playlist.generated || ['beatsaver-search', 'library', 'my-music'].includes(playlist.source) || !selection) {
         current = undefined;
         return null;
       }

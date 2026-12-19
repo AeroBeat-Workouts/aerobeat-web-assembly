@@ -33,7 +33,7 @@ import { createRunRecipe, selectedApiRecipe, applyRunAuthoredSelection } from ".
 import { effectiveAthleteDifficulty, initialPreparedDifficulty } from "../athlete-adaptive.js";
 import { DAILY_SWAPPED_TEXT, captionCanvas, cardCanvas, createInbox, inboxItem, inboxPlace, isRemovedSong, markReadLocally, messagePageCard, messagePlace, mountMenuQuad, removedPlaylistCard, removedPlaylistItem, removedPlaylistPlace, removedSongCard, removedSongItem, removedSongPlace, withIconArt } from "./dmca-ui.js";
 import { createAuth } from "./auth.js";
-import { createMyMusic } from "./my-music.js";
+import { createMyMusic, readView, toMusicPlaylist } from "./my-music.js";
 import { createMusicKit } from "./my-music-kit.js";
 import { HELP_COPYRIGHT_PATH } from "./dmca-ui.js";
 import { browserRegion } from "@aerobeat/web-api";
@@ -78,6 +78,7 @@ import { buildIdentityText } from "./build-identity.js";
 import { previewScreenModel } from "./preview-screen-model.js";
 import { createGlobalScores, leaderboardPreference, publicSharing } from './global-scores.js';
 import { leaderboardBoard, leaderboardRun } from './leaderboard-run.js';
+import { boardChoices, createSongBoards, songBoard } from './song-boards.js';
 import { completedWorkout, workoutBoard } from "./workout-result.js";
 import { workoutGrade } from "@aerobeat/web-ui/screens";
 const sessionBoards = new Map();
@@ -86,7 +87,7 @@ function boardKey(playlist) {
 }
 import { previewQueue, shufflePreview } from "./preview-order.js";
 import { BRAND_PROVIDER_LOGO_URL } from "@aerobeat/web-ui/brand";
-import { previewShareActions, sharedPreview } from "./preview-share.js";
+import { musicLink, previewShareActions, sharedMusicPath, sharedPreview } from "./preview-share.js";
 import { getGameSetupSnapshot, setGameSetupSnapshot } from "../game-setup-coordinator.js";
 import { getAudioMixSnapshot, setAudioMixSnapshot, subscribeAudioMix } from "../audio-mix-coordinator.js";
 import { createSongAudioPreview, songAudioPreviewAvailable } from "./song-audio-preview.js";
@@ -169,7 +170,9 @@ const inbox = createInbox({ request: (path, o) => auth.api.request(path, o), sig
 /** The public site, for "Learn more" and message links (the review page may run on another origin). */
 const SITE = "https://www.aerobeat-workouts.com";
 // My Music uses the shared glass host lazily (kitHost is initialized later, once the menu is ready).
-const myMusic = createMyMusic({
+const musicIdentity = () => auth.signedIn ? auth.athlete?.athleteId : null;
+const newMusicLibrary = () => createMyMusic({
+  identity: musicIdentity,
   request: (path, o) => auth.api.request(path, o), say, getMenu: () => menu, tier: () => state.athleteTier,
   createRenderer: (callbacks) => {
     leaveRound5();
@@ -177,10 +180,13 @@ const myMusic = createMyMusic({
     return createMusicKit({ host: kitHost, ...callbacks });
   },
   learnCopyright: () => { window.open(new URL(HELP_COPYRIGHT_PATH, "https://aerobeat-workouts.com").href, "_blank", "noopener,noreferrer"); },
-  play: (p, xr) => startRun("play", p, p.maps[0], xr, p.maps), onChange: () => refreshLibraryPlace()
+  play: (p, xr) => p.musicOwner ? selectPlaylist(p) : startRun("play", p, p.maps[0], xr, p.maps), onChange: () => refreshLibraryPlace()
 });
+let myMusic = newMusicLibrary();
 const authReady = auth.ready();
-let pendingPreview = new URLSearchParams(location.search).get("screen") === "home-v2-preview" && apiContent.reviewId;
+const previewRequested = new URLSearchParams(location.search).get("screen") === "home-v2-preview";
+let pendingMusic = previewRequested ? musicLink(location.search) : null;
+let pendingPreview = previewRequested && !pendingMusic && apiContent.reviewId;
 const contentReady = apiContent.load().then((c) => { content = c; contentError = ""; return c; }, (error) => {
   contentError = `Could not load playlists: ${error instanceof Error ? error.message : String(error)}`;
   say(contentError, 0);
@@ -1310,7 +1316,7 @@ function primaryView() {
     // Downloaded songs are Library destinations, not playlist-shaped Hero proxies.
     library: [] };
   if (vertical.route === "search") return { ...shared, ...getSearchController().snapshot,
-    playlists: getSearchController().snapshot.tags.length ? [] : playlistSearchResults(content, getSearchController().snapshot.query),
+    playlists: getSearchController().snapshot.tags.length ? [] : playlistSearchResults(content, getSearchController().snapshot.query, vertical.publicMusic),
     infinite: true,
     searchPosition: vertical.searchPosition?.results === getSearchController().snapshot.results ? vertical.searchPosition : null,
     error: vertical.error || getSearchController().snapshot.error,
@@ -1328,9 +1334,16 @@ function primaryView() {
     const theme = themeCatalog.themes.find(entry => entry.id === vertical.playlist?.themeId);
     const selection = leaderboardBoard({ mode: choices.mode, difficulty: vertical.difficulty, charts: vertical.charts,
       maps: vertical.playlist.maps, songEdits: vertical.songEdits });
-    const globalScores = publicBoard.select(vertical.playlist, selection,
+    const boards = boardChoices(vertical.playlist);
+    const board = boards.find(item => item.id === vertical.boardSongId) ?? boards[0];
+    const song = songBoards.select(board?.id, auth.athlete, friendsCtl?.state.me?.enabled,
+      songPosts.get(board?.id));
+    const globalScores = !board ? null : song ? { rows: song.global, loading: song.loading } : publicBoard.select(vertical.playlist, selection,
       vertical.playlistPost?.id === vertical.playlist.id ? vertical.playlistPost.pending : undefined);
-    return { ...view, model: previewScreenModel({ ...view, globalScores, charts: vertical.charts, sessionBoard: sessionBoards.get(boardKey(vertical.playlist)),
+    const songProgress = song && (auth.athlete ? { mine: song.personal?.[0], last: song.personal?.[1],
+      friends: song.friends, loading: song.loading } : guestProgress(pickerStorage(), `song:${board.id}`) ?? {});
+    return { ...view, model: previewScreenModel({ ...view, globalScores, songProgress, boardTitle: board?.title,
+      boardCanCycle: boards.length > 1, charts: vertical.charts, sessionBoard: board && !song && sessionBoards.get(boardKey(vertical.playlist)),
       playlist: vertical.playlist, saved: playlistSaved(vertical.playlist), songEdits: vertical.songEdits, previewOrder: vertical.previewOrder,
       largeArtwork: largeMenuArtwork,
       imageFor: menuArtwork, providerLogo: imageFor(BRAND_PROVIDER_LOGO_URL), theme, themeAllowed: isThemePickerTier(state.athleteTier),
@@ -1409,15 +1422,21 @@ function selectPlaylist(playlist, initialSongId = null) {
   vertical.playlist = playlist; vertical.previewOrder = undefined; vertical.songEdits = undefined; vertical.page = 0; vertical.error = "";
   vertical.progress = auth.athlete ? undefined : guestProgress(pickerStorage(), playlist.id);
   vertical.progressMine = null;
+  const boards = boardChoices(playlist);
+  vertical.boardSongId = boards.find(item => item.id)?.id;
+  songBoards.reset();
   publicBoard.reset();
   showRound5("preview", typeof initialSongId === "string" ? { initialSongId } : null);
-  if (playlist.id && !playlist.generated && playlist.source !== "library") void loadPlaylistProgress(playlist);
+  if (boards.some(item => !item.id)) void loadPlaylistProgress(playlist);
 }
 const requestScores = (path, options) => auth.api.request(path, options);
-const publicBoard = createGlobalScores(requestScores, () => {
+function refreshScores() {
   // Score reads must not start song preparation through refreshRound5.
   if (vertical.route === 'preview' && round5Host?.active) round5Host.update(primaryView());
-});
+}
+const publicBoard = createGlobalScores(requestScores, refreshScores);
+const songPosts = new Map();
+const songBoards = createSongBoards(requestScores, refreshScores);
 async function loadPlaylistProgress(playlist) {
   const athlete = auth.athlete;
   // Same real Friends endpoint and privacy gate used by the existing overlay.
@@ -1648,7 +1667,7 @@ async function syncPublicSharing(enabled) {
   const pref = await publicSharing(requestScores, enabled);
   if (athlete !== auth.athlete) return;
   vertical.publicSharing = pref;
-  if (enabled !== undefined) publicBoard.reset();
+  if (enabled !== undefined) { publicBoard.reset(); songBoards.reset(); }
   if (vertical.route === 'privacy') refreshRound5();
 }
 function privacyMenuView() {
@@ -1670,6 +1689,29 @@ function showRound5(route, supplied = null, actions = null) {
     return false;
   }
   // Consume a shared link only once, after normal setup, without starting a workout.
+  if (route === "home" && pendingMusic) {
+    void authReady.then(async () => {
+      const atHome = () => round5Host?.active && vertical.route === "home" && state.mode === "menu";
+      if (!pendingMusic || !atHome()) return;
+      const signInPrompt = "Sign in to open this shared playlist.";
+      if (!auth.signedIn) return say(signInPrompt);
+      if (note.textContent === signInPrompt) say("");
+      const path = pendingMusic;
+      pendingMusic = null;
+      // Sign-in can apply the same athlete twice while the shared request is in flight.
+      // Keep that request, but discard it if the library changes accounts.
+      const library = myMusic;
+      const current = () => atHome() && auth.signedIn && library === myMusic && library.owner === musicIdentity();
+      try {
+        const { body } = await auth.api.request(path);
+        if (!current()) return;
+        const [playlist] = readView({ playlists: [body] }).playlists;
+        const target = sharedPreview(location.search, toMusicPlaylist(playlist, []));
+        if (target) return selectPlaylist(target.playlist, target.songId);
+      } catch { /* Removed or no longer shared. */ }
+      if (current()) say("This shared preview is unavailable.");
+    });
+  }
   if (route === "home" && pendingPreview) {
     pendingPreview = false;
     void contentReady.then(c => {
@@ -1751,15 +1793,42 @@ function showRound5(route, supplied = null, actions = null) {
     } else if (route === "search") {
       vertical.searchXr = Boolean(menu.xr.active);
       const controller = getSearchController(), entry = createTextEntry(kit, menu);
-      queueMicrotask(() => { if (vertical.route === 'search') void controller.start(); });
+      const generation = vertical.previewAuthGeneration;
+      let active = true;
+      const currentSearch = () => active && round5Host?.active && vertical.route === 'search' && generation === vertical.previewAuthGeneration;
+      queueMicrotask(async () => {
+        if (!currentSearch()) return;
+        void controller.start();
+        if (!auth.signedIn) return;
+        try {
+          const { body } = await auth.api.request('/v1/music/public');
+          if (!currentSearch()) return;
+          vertical.publicMusic = readView(body).playlists.filter(p => p.visibility === 'public' && p.owner)
+            .map(p => ({ ...toMusicPlaylist(p, []), owner: p.ownerHandle || 'AeroBeat' }));
+          refreshRound5();
+        } catch { if (currentSearch()) say('Public playlists are unavailable.'); }
+      });
       screen = renderSearchV2(kit, view, {
         requestQuery: entry.requestQuery, imageFor: menuArtwork, loadMore: controller.loadMore,
         searchActions: {
           rememberPosition(filter, row, facets) { vertical.searchPosition = { filter, row, facets, results: controller.snapshot.results }; },
           async openResult(id) {
             if (id.startsWith('playlist:')) {
-              const row = playlistSearchResults(content, controller.snapshot.query).find(p => p.mapId === id);
-              if (row) selectPlaylist(row.playlist);
+              const row = playlistSearchResults(content, controller.snapshot.query, vertical.publicMusic).find(p => p.mapId === id);
+              if (!row) return;
+              const list = row.playlist;
+              if (list.source !== 'my-music') return selectPlaylist(list);
+              const path = sharedMusicPath(list.musicOwner, list.id);
+              if (!path || !auth.signedIn || !currentSearch()) return;
+              try {
+                const { body } = await auth.api.request(path);
+                if (!currentSearch()) return;
+                const [fresh] = readView({ playlists: [body] }).playlists;
+                if (fresh.visibility === 'public' && fresh.owner === list.musicOwner && fresh.id === list.id && fresh.songs.length) {
+                  return selectPlaylist({ ...toMusicPlaylist(fresh, []), owner: list.owner });
+                }
+              } catch { /* The owner may have withdrawn access. */ }
+              if (currentSearch()) say('This public playlist is unavailable.');
               return;
             }
             await controller.highlight(id);
@@ -1778,7 +1847,7 @@ function showRound5(route, supplied = null, actions = null) {
         fullscreen: () => { void (menu.xr.active ? menu.xr.exit() : document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch((e) => say(message(e))); },
       });
       const remove = screen.remove.bind(screen);
-      return { ...screen, remove() { remove(); entry.dispose(); } };
+      return { ...screen, remove() { active = false; vertical.publicMusic = []; remove(); entry.dispose(); } };
     } else if (route === "preview") {
       const playlist = vertical.playlist;
       const savedKey = bookmarkKey(playlist);
@@ -1825,6 +1894,14 @@ function showRound5(route, supplied = null, actions = null) {
               else storage.removeItem(savedKey);
             } catch { say("Couldn't update this bookmark. Please try again."); return; }
             refreshRound5();
+          },
+          onBoardStep(delta) {
+            if (!current() || ![-1, 1].includes(delta)) return;
+            const boards = boardChoices(playlist);
+            if (boards.length < 2) return;
+            const index = boards.findIndex(item => item.id === vertical.boardSongId);
+            vertical.boardSongId = boards[(index + delta + boards.length) % boards.length].id;
+            refreshScores();
           },
           ...previewShareActions({ playlist, menu, current,
             copied: () => say("Link copied", 1600) }),
@@ -1926,7 +2003,13 @@ function showRound5(route, supplied = null, actions = null) {
       });
       else if (Object.hasOwn(destinations, route)) {
         let entry;
+        const athleteId = auth.athlete?.athleteId;
         screen = renderDestinationV2(kit, menuIdentityView({}), { ...navigation, back: () => showRound5("home"),
+          music: route === 'create' && auth.signedIn && athleteId ? {
+            library: myMusic, content, preview: selectPlaylist,
+            current: () => auth.signedIn && athleteId === auth.athlete?.athleteId,
+            request: (path, options) => auth.api.request(path, options),
+          } : null,
           requestQuery: options => (entry ??= createTextEntry(kit, menu)).requestQuery(options),
         }, route);
       }
@@ -2355,6 +2438,10 @@ async function playLibrarySong(run, selection, options, check) {
   // snapshot gate or early package activation is used to approve this selector.
   const host = { app: menu.app, camera: menu.context.camera, parent: menu.rig, theme: menu.theme };
   const playOptions = { ...options, purpose: run.purpose, awaitReady: true, beforeStart: () => prepareNextSong(run, options) };
+  const songId = songBoard(run.playlist, run.map)?.id;
+  const eligible = run.purpose === 'play' && songId &&
+    (run.guest ? !auth.athlete : auth.athlete && run.calorieOwner === dataAccountId());
+  game.setSongLeaderboard?.(eligible ? { id: songId, provider: run.map.provider, context: 'workout' } : null);
   options.onProgress({ phase: "Starting workout" });
   if (run.xr) await game.playInHostedVr(host, selection, playOptions);
   else await game.playInHosted(host, selection, playOptions);
@@ -2417,6 +2504,17 @@ function songEnded(run, end, s) {
     if (run.calorieOwner && run.calorieOwner === dataAccountId()) addCalories(pickerStorage(), run.calorieOwner, s.caloriesEstimate);
   }
   run.songs.push(result);
+  if (run.purpose === 'play' && end === 'completed' && s.songRankable) {
+    const id = songBoard(run.playlist, run.map)?.id;
+    if (id && run.guest && !auth.athlete) saveGuestScore(pickerStorage(), `song:${id}`, result.score);
+    if (id && s.songPost?.id === id) {
+      const pending = s.songPost.pending;
+      songPosts.set(id, pending);
+      const clear = () => { if (songPosts.get(id) === pending) songPosts.delete(id); };
+      Promise.resolve(pending).then(clear, clear);
+    }
+    songBoards.reset();
+  }
   // song_play is posted by the game (setAthleteApi); the host only posts it for an older game.
   if (run.purpose === "play" && typeof game.setAthleteApi !== "function") apiContent.songEnded({ playlist: run.playlist, map: run.map, end, score: result.score, maxCombo: result.maxCombo, startedAt: run.startedAt ?? null, xr: run.xr });
   state.lastResult = { purpose: run.purpose, map: run.map, playlist: run.playlist, ...result, songs: run.songs, total: run.queue.length };
@@ -2669,11 +2767,20 @@ async function applyAthlete(finish = null) {
   clearPreviewPreparation();
   vertical.previewAuthGeneration = (vertical.previewAuthGeneration ?? 0) + 1;
   state.athleteTier = auth.tier;
+  if (myMusic.owner !== musicIdentity()) {
+    myMusic.dispose();
+    myMusic = newMusicLibrary();
+    if (vertical.playlist?.source === 'my-music') {
+      vertical.playlist = null;
+      if (['preview', 'options'].includes(vertical.route)) vertical.route = 'home';
+    }
+  }
   if (!paidWorkoutAccess()) { previewChoices(); previewModifiers(); }
   vertical.progress = undefined; vertical.progressMine = null;
   syncDifficulty();
   syncKitTheme();
-  if (round5Host?.active && ["home", "weekly-goal", "preview", "options", "settings", "account", "themes"].includes(vertical.route)) {
+  vertical.publicMusic = [];
+  if (round5Host?.active && ["home", "weekly-goal", "preview", "options", "settings", "account", "themes", "create", "search"].includes(vertical.route)) {
     if (vertical.route === "account") void showAccountPlace();
     else showRound5(vertical.route);
   }

@@ -25,8 +25,9 @@ export { sha256Hex };
  * @typedef {import("./catalog.js").CatalogPlaylist} CatalogPlaylist
  * @typedef {{status: number, body: Record<string, unknown> | null}} ApiAnswer
  * @typedef {(path: string, options?: {method?: string, body?: unknown}) => Promise<ApiAnswer>} Request
- * @typedef {{sha: string, provider: string, mapId: string, title: string, artist: string, state: string, removed?: unknown, source?: string, youtubeId?: string, error?: string}} MusicSong
- * @typedef {{id: string, owner: string, title: string, songs: {provider: string, mapId: string}[], shares?: string[], ownerHandle?: string | null}} MusicPlaylist
+ * @typedef {{provider: string, mapId: string, songId?: string, visibility?: string, title?: string, artist?: string}} MusicRef
+ * @typedef {MusicRef & {sha: string, title: string, artist: string, state: string, removed?: unknown, source?: string, youtubeId?: string, error?: string}} MusicSong
+ * @typedef {{id: string, owner: string, title: string, songs: MusicRef[], shared?: boolean, visibility?: string, shares?: string[], ownerHandle?: string | null}} MusicPlaylist
  * @typedef {{tier: string, limits: Record<string, number>, usage: {songs: number, bytes: number}, rightsAcceptedAt: string | null, songs: MusicSong[], playlists: MusicPlaylist[], sharedWithMe: MusicPlaylist[]}} MusicView
  * @typedef {{title: string, sub: string | null, mm?: string, locked?: boolean, playlistId?: string, owner?: string}} PlaceItem
  */
@@ -49,39 +50,75 @@ export function audioExt(file) {
 /** A title from a file name ("my_song-01.mp3" → "my song-01"). @param {string} name */
 export const titleFromFileName = (name) => String(name).replace(/\.[^.]+$/u, "").replace(/_/gu, " ").trim();
 
+/** Only the server identifies a song; the package hash is not a song ID.
+ * @param {{songId?: unknown, visibility?: unknown}} song */
+const songMetadata = (song) => ({
+  ...(typeof song.songId === "string" ? { songId: song.songId } : {}),
+  ...(typeof song.visibility === "string" ? { visibility: song.visibility } : {})
+});
+
 /** GET /v1/music as a typed view (missing parts empty). @param {Record<string, unknown> | null} body @returns {MusicView} */
 export function readView(body) {
   const b = obj(body);
   const list = (/** @type {unknown} */ v) => (Array.isArray(v) ? v.map(obj) : []);
-  const playlist = (/** @type {Record<string, unknown>} */ p) => ({ id: String(p.id ?? ""), owner: String(p.owner ?? ""), title: String(p.title ?? "Playlist"), songs: list(p.songs).map((s) => ({ provider: String(s.provider ?? ""), mapId: String(s.mapId ?? "") })), shares: Array.isArray(p.shares) ? p.shares.filter((x) => typeof x === "string") : [], ownerHandle: typeof p.ownerHandle === "string" ? p.ownerHandle : null });
+  const playlist = (/** @type {Record<string, unknown>} */ p) => ({ id: String(p.id ?? ""), owner: String(p.owner ?? ""), ...(typeof p.visibility === "string" ? { visibility: p.visibility } : {}), title: String(p.title ?? "Playlist"), songs: list(p.songs).map((s) => ({ provider: String(s.provider ?? ""), mapId: String(s.mapId ?? ""), ...songMetadata(s),
+    ...(s.provider === "upload" && typeof s.title === "string" && s.title.trim() ? { title: s.title } : {}),
+    ...(s.provider === "upload" && typeof s.artist === "string" ? { artist: s.artist } : {})
+  })), shares: Array.isArray(p.shares) ? p.shares.filter((x) => typeof x === "string") : [], ownerHandle: typeof p.ownerHandle === "string" ? p.ownerHandle : null });
   return {
     tier: String(b.tier ?? ""), limits: /** @type {Record<string, number>} */ (obj(b.limits)), usage: { songs: Number(obj(b.usage).songs ?? 0), bytes: Number(obj(b.usage).bytes ?? 0) },
     rightsAcceptedAt: typeof b.rightsAcceptedAt === "string" ? b.rightsAcceptedAt : null,
-    songs: list(b.songs).map((s) => ({ sha: String(s.sha ?? ""), provider: String(s.provider ?? "upload"), mapId: String(s.mapId ?? s.sha ?? ""), title: String(s.title ?? "Song"), artist: String(s.artist ?? ""), state: String(s.state ?? ""), ...(s.source ? { source: String(s.source) } : {}), ...(s.youtubeId ? { youtubeId: String(s.youtubeId) } : {}), ...(s.error ? { error: String(s.error) } : {}), ...(s.removed ? { removed: s.removed } : {}) })),
-    playlists: list(b.playlists).map(playlist), sharedWithMe: list(b.sharedWithMe).map(playlist)
+    songs: list(b.songs).map((s) => ({ ...songMetadata(s), sha: String(s.sha ?? ""), provider: String(s.provider ?? "upload"), mapId: String(s.mapId ?? s.sha ?? ""), title: String(s.title ?? "Song"), artist: String(s.artist ?? ""), state: String(s.state ?? ""), ...(s.source ? { source: String(s.source) } : {}), ...(s.youtubeId ? { youtubeId: String(s.youtubeId) } : {}), ...(s.error ? { error: String(s.error) } : {}), ...(s.removed ? { removed: s.removed } : {}) })),
+    playlists: list(b.playlists).map(playlist), sharedWithMe: list(b.sharedWithMe).map((p) => ({ ...playlist(p), shared: true }))
   };
+}
+
+/** Save one draft, updating the same playlist after the first successful POST.
+ * @param {Request} request @param {string | null} id
+ * @param {{title: string, visibility: string, songs: MusicPlaylist['songs']}} body */
+export async function saveMusicPlaylist(request, id, body) {
+  const path = id ? `/v1/music/playlists/${encodeURIComponent(id)}` : '/v1/music/playlists';
+  const answer = await request(path, { method: id ? 'PUT' : 'POST', body });
+  const saved = answer.body;
+  if (answer.status !== (id ? 200 : 201) || typeof saved?.id !== 'string' || !saved.id ||
+      (id && saved.id !== id) || saved.visibility !== body.visibility || !Array.isArray(saved.songs)) {
+    throw new Error('Could not confirm the saved playlist.');
+  }
+  return saved.id;
 }
 
 /** Ready (playable) library songs. @param {MusicView | null} view */
 export const readySongs = (view) => (view?.songs ?? []).filter((s) => s.state === "ready" && !s.removed && s.sha);
 
 /**
- * A My Music playlist as a menu playlist. API songs get their title and artist from the athlete's
- * library; a friend's shared song is not in it, so it is "Song n" (the API sends no titles).
+ * Prefer the owner's labels on shared uploads. Use numbered rows when neither the
+ * server nor a matching library entry supplies a title.
  * `source` is "my-music", so the host records no playlist_play for it (not an API catalog playlist).
- * @param {{id: string, title: string, songs: {provider: string, mapId: string}[]}} playlist @param {MusicSong[]} library
+ * @param {{id: string, title: string, owner?: string, visibility?: string, shared?: boolean, songs: MusicRef[]}} playlist @param {MusicSong[]} library
  * @returns {CatalogPlaylist}
  */
 export function toMusicPlaylist(playlist, library) {
-  const bySha = new Map(library.map((s) => [s.sha, s]));
-  const songs = playlist.songs.map((s, i) => ({ ...s, title: bySha.get(s.mapId)?.title ?? `Song ${i + 1}` }));
+  const byMap = new Map(library.map((s) => [s.mapId, s]));
+  const bySong = new Map(library.map((s) => [s.songId, s]));
+  const songs = playlist.songs.map((ref, i) => {
+    // A listener can own the same audio under a different title and song ID.
+    const candidate = ref.songId ? bySong.get(ref.songId) : playlist.shared ? undefined : byMap.get(ref.mapId);
+    const own = candidate?.provider === ref.provider && candidate.mapId === ref.mapId ? candidate : undefined;
+    return { ...ref, own, title: ref.title ?? own?.title ?? `Song ${i + 1}` };
+  }).filter((s) => s.provider && s.mapId);
   const menu = toMenuPlaylist({ id: playlist.id, title: playlist.title, songs });
-  for (const map of menu.maps) { const own = bySha.get(/** @type {{mapId: string}} */ (/** @type {unknown} */ (map)).mapId); if (own) map.artist = own.artist; }
-  return { ...menu, owner: "My Music", source: "my-music" };
+  for (const [i, map] of menu.maps.entries()) {
+    const ref = songs[i];
+    map.artist = ref.artist ?? ref.own?.artist ?? map.artist;
+    if (ref.provider !== "upload") continue;
+    Object.assign(map, !playlist.shared && ref.own ? songMetadata(ref.own) : {}, songMetadata(ref));
+  }
+  return { ...menu, owner: "My Music", source: "my-music",
+    ...(playlist.owner ? { musicOwner: playlist.owner, visibility: playlist.visibility ?? "private" } : {}) };
 }
 
 /** The athlete's ready songs as one playlist ("Songs"). @param {MusicView | null} view */
-export const songsPlaylist = (view) => toMusicPlaylist({ id: "my-music-songs", title: "My songs", songs: readySongs(view).map((s) => ({ provider: "upload", mapId: s.sha })) }, view?.songs ?? []);
+export const songsPlaylist = (view) => toMusicPlaylist({ id: "my-music-songs", title: "My songs", songs: readySongs(view).map((s) => ({ provider: "upload", mapId: s.mapId, ...songMetadata(s) })) }, view?.songs ?? []);
 
 /**
  * The My Music item on the Library place.
@@ -184,21 +221,30 @@ const OVERLAY_CSS = `
 
 /**
  * The page's My Music: live controller, lazy glass renderer and flat forms.
- * @param {{request: Request, say: (text: string, ms?: number) => void, getMenu: () => Record<string, any> | null, tier: () => string | null,
+ * @param {{request: Request, identity?: () => string | null | undefined, say: (text: string, ms?: number) => void, getMenu: () => Record<string, any> | null, tier: () => string | null,
  *   createRenderer: (callbacks: Omit<import('./my-music-kit.js').MusicKitOptions, 'host'>) => Pick<ReturnType<typeof import('./my-music-kit.js').createMusicKit>, 'show' | 'refresh' | 'close' | 'open' | 'tab'>,
  *   learnCopyright: () => void, play: (playlist: CatalogPlaylist, xr: boolean) => void, onChange?: () => void, fetch?: typeof fetch, document?: Document}} o
  */
-export function createMyMusic({ request: accountRequest, say, getMenu, tier, createRenderer, learnCopyright, play, onChange = () => {}, fetch: fetchImpl = globalThis.fetch.bind(globalThis), document: doc = globalThis.document }) {
-  /** Every private request rechecks identity, including submits/polls after sign-out. @type {Request} */
-  const request = (path, options) => {
-    if (tier() === null) return Promise.reject(new Error("Sign in to use My Music (Settings → Sign in)."));
-    return accountRequest(path, options);
+export function createMyMusic({ request: accountRequest, identity, say, getMenu, tier: accountTier, createRenderer, learnCopyright, play, onChange = () => {}, fetch: fetchImpl = globalThis.fetch.bind(globalThis), document: doc = globalThis.document }) {
+  const owner = identity?.();
+  let disposed = false;
+  const tier = () => disposed || (identity && (!owner || owner !== identity())) ? null : accountTier();
+  /** Keep delayed file reads, submits and polls bound to the original athlete. @type {Request} */
+  const request = async (path, options) => {
+    if (tier() === null) throw new Error("Sign in to use My Music (Settings → Sign in).");
+    const result = await accountRequest(path, options);
+    if (tier() === null) throw new Error("Music account changed.");
+    return result;
   };
   const state = { view: /** @type {MusicView | null} */ (null), progress: "", busy: false, error: "" };
   const xrActive = () => Boolean(getMenu()?.xr?.active);
   /** @type {ReturnType<typeof createRenderer> | null} */
   let renderer = null;
-  async function draw() { renderer?.refresh(); onChange(); }
+  const listeners = new Set();
+  async function draw() {
+    renderer?.refresh(); onChange();
+    for (const notify of listeners) notify(state.view);
+  }
   const browserAction = (/** @type {() => void} */ action) => {
     if (tier() === null) { say("Sign in to use My Music (Settings → Sign in)."); return; }
     if (xrActive()) { say("Do this from a browser."); return; }
@@ -308,7 +354,12 @@ export function createMyMusic({ request: accountRequest, say, getMenu, tier, cre
     el(check, "span", {}, "I have the rights to upload this");
     const line = el(c, "p", { class: "mm-progress", role: "status", "data-mm": "progress" });
     const add = buttons(c, "Add");
-    const update = () => { add.disabled = state.busy || !rights.checked || !(file.files?.length || link.value.trim()); };
+    let finished = false;
+    const update = () => {
+      for (const input of [file, link, title, artist, rights]) input.disabled = state.busy || finished;
+      add.disabled = finished || state.busy || !rights.checked || !(file.files?.length || link.value.trim());
+      add.hidden = finished;
+    };
     file.addEventListener("change", () => { const f = file.files?.[0]; if (f && !title.value) title.value = titleFromFileName(f.name); update(); });
     for (const e of [link, rights]) { e.addEventListener("input", update); e.addEventListener("change", update); }
     update();
@@ -332,7 +383,8 @@ export function createMyMusic({ request: accountRequest, say, getMenu, tier, cre
             match = (s) => Boolean(s.sha) && (s.youtubeId === r.youtubeId || s.sha === r.sha);
           }
           if (state.progress !== "Already in your library.") progress(line, "Making your maps…");
-          await waitAndShow(match);
+          await waitAndShow(match, line, c);
+          finished = true;
         } catch (error) { state.error = error instanceof Error ? error.message : String(error); progress(line, state.error); }
         finally { state.busy = false; update(); }
       })();
@@ -344,7 +396,7 @@ export function createMyMusic({ request: accountRequest, say, getMenu, tier, cre
    * (POST /v1/music/:sha/retry), which polls again.
    * @param {(s: MusicSong) => boolean} match @param {HTMLElement} line @param {HTMLElement} form
    */
-  async function waitAndShow(match, line = /** @type {HTMLElement} */ (overlay?.querySelector("[data-mm=progress]")), form = /** @type {HTMLElement} */ (overlay?.querySelector("form"))) {
+  async function waitAndShow(match, line, form) {
     form.querySelector("[data-mm=retry]")?.remove();
     const song = await waitForSong({ request, match, onView: (v) => { state.view = v; void draw(); } });
     await draw();
@@ -429,7 +481,19 @@ export function createMyMusic({ request: accountRequest, say, getMenu, tier, cre
   }
 
   return {
-    state, refresh, onItem, close,
+    state, refresh, onItem, close, owner,
+    dispose() {
+      disposed = true;
+      close(); overlay?.remove(); renderer = null;
+      state.view = null; listeners.clear();
+    },
+    subscribe(/** @type {(view: MusicView | null) => void} */ notify) {
+      listeners.add(notify);
+      return () => listeners.delete(notify);
+    },
+    upload: () => browserAction(openAdd),
+    retry,
+    closeOverlay,
     get renderer() { return renderer; },
     /** The Library item (synchronous; uses the last loaded view). */
     libraryItem: () => libraryItem(tier(), state.view)

@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { createMyMusic, addYouTubeLink, audioExt, retrySong, libraryItem, readView, readySongs, sha256Hex, songsPlaylist, titleFromFileName, toMusicPlaylist, uploadSong, waitForSong } from "../src/integration/my-music.js";
+import { saveMusicPlaylist, createMyMusic, addYouTubeLink, audioExt, retrySong, libraryItem, readView, readySongs, sha256Hex, songsPlaylist, titleFromFileName, toMusicPlaylist, uploadSong, waitForSong } from "../src/integration/my-music.js";
 
 const SHA_A = "a".repeat(64), SHA_B = "b".repeat(64), SHA_C = "c".repeat(64);
 /** GET /v1/music as the live API answers it (bsgen-service src/domain/music.js view). */
@@ -18,6 +18,37 @@ const body = {
   playlists: [{ id: "p1", owner: "me", title: "Mix", songs: [{ provider: "upload", mapId: SHA_A }], shares: ["friend-1"] }],
   sharedWithMe: [{ id: "p9", owner: "friend-2", ownerHandle: "dj#0042", title: "Friend mix", songs: [{ provider: "upload", mapId: SHA_C }, { provider: "upload", mapId: "d".repeat(64) }] }]
 };
+
+test('switching between paid athletes discards delayed music and stops old retries', async () => {
+  let athlete = 'first', finish, calls = 0;
+  const music = createMyMusic({ identity: () => athlete, tier: () => 'paid', say() {}, getMenu: () => null,
+    request: async () => { calls++; return new Promise(resolve => { finish = resolve; }); } });
+  const pending = music.refresh();
+  athlete = 'second';
+  music.dispose();
+  finish({ status: 200, body });
+  assert.equal(await pending, null);
+  athlete = 'first';
+  await music.retry(SHA_A);
+  assert.equal(calls, 1);
+  assert.equal(music.state.view, null);
+});
+
+test('saving a mix twice updates its visibility without changing the upload identity', async () => {
+  const draft = { title: 'Mix', visibility: 'private', songs: body.playlists[0].songs };
+  const id = await saveMusicPlaylist(async (path, options) => {
+    assert.equal(path, '/v1/music/playlists');
+    assert.deepEqual(options, { method: 'POST', body: draft });
+    return { status: 201, body: { ...draft, id: 'mix+1' } };
+  }, null, draft);
+  const edit = { ...draft, visibility: 'unlisted' };
+  assert.equal(await saveMusicPlaylist(async (path, options) => {
+    assert.equal(path, '/v1/music/playlists/mix%2B1');
+    assert.deepEqual(options, { method: 'PUT', body: edit });
+    return { status: 200, body: { ...edit, id } };
+  }, id, edit), id);
+  await assert.rejects(saveMusicPlaylist(async () => ({ status: 200, body: { ...draft, id } }), id, edit), /confirm/);
+});
 
 test("readView and readySongs: only ready songs with a hash are playable", () => {
   const v = readView(body);
@@ -38,8 +69,56 @@ test("songs become API maps: provider upload, mapId = sha, title from the librar
   assert.equal(p.source, "my-music");
   // A friend's shared songs are not in this library: numbered titles.
   const shared = toMusicPlaylist(v.sharedWithMe[0], v.songs);
-  assert.deepEqual(shared.maps.map((m) => m.songName), ["Gone", "Song 2"]);
+  assert.deepEqual(shared.maps.map((m) => m.songName), ["Song 1", "Song 2"]);
   assert.equal(shared.name, "Friend mix");
+});
+
+test("owner uploads retain server song identity and visibility separately from package and playlist", () => {
+  const v = readView({
+    songs: [{ ...body.songs[0], songId: "Owner+42", visibility: "private" }],
+    playlists: [{ ...body.playlists[0], visibility: "public" }]
+  });
+  for (const p of [songsPlaylist(v), toMusicPlaylist(v.playlists[0], v.songs)]) {
+    assert.partialDeepStrictEqual(p.maps[0], { provider: "upload", mapId: SHA_A, id: `upload:${SHA_A}`, songId: "Owner+42", visibility: "private" });
+  }
+});
+
+test("same-package uploads keep labels tied to their server song IDs", () => {
+  const v = readView({ songs: [
+    { ...body.songs[0], songId: "upload-a", visibility: "private", title: "Owner copy", artist: "A" },
+    { ...body.songs[0], songId: "upload-b", visibility: "public", title: "Public copy", artist: "B" }
+  ] });
+  assert.deepEqual(songsPlaylist(v).maps.map((m) => [m.songName, m.artist]), [["Owner copy", "A"], ["Public copy", "B"]]);
+});
+
+test("linked Preview uses authorized upload labels rather than a listener's same-file copy", () => {
+  const ref = { provider: "upload", mapId: SHA_A, songId: "upload-owner", visibility: "unlisted", title: "Owner track", artist: "Owner artist" };
+  const view = readView({ playlists: [{ id: "linked", owner: "other", songs: [ref] }] });
+  for (const library of [[], readView(body).songs]) {
+    const [map] = toMusicPlaylist(view.playlists[0], library).maps;
+    assert.deepEqual([map.songName, map.artist, map.songId, map.visibility], [ref.title, ref.artist, ref.songId, ref.visibility]);
+  }
+});
+
+test("shared upload refs retain per-song metadata without borrowing a listener's matching package", () => {
+  const ref = { provider: "upload", mapId: SHA_A };
+  const v = readView({
+    songs: [{ ...body.songs[0], songId: "listener", visibility: "public" }],
+    sharedWithMe: [{ ...body.sharedWithMe[0], visibility: "public", songs: [
+      { ...ref, songId: "opaque:A", visibility: "unlisted" }, {},
+      { ...ref, songId: "opaque:B", visibility: "public" }, ref
+    ] }]
+  });
+  for (const library of [v.songs, []]) {
+    const { maps } = toMusicPlaylist(v.sharedWithMe[0], library);
+    assert.equal(maps.length, 3);
+    assert.deepEqual(maps.map((m) => m.songName), ["Song 1", "Song 3", "Song 4"]);
+    assert.ok(maps.every((m) => m.artist !== "Me"));
+    assert.partialDeepStrictEqual(maps[0], { mapId: SHA_A, songId: "opaque:A", visibility: "unlisted" });
+    assert.partialDeepStrictEqual(maps[1], { mapId: SHA_A, songId: "opaque:B", visibility: "public" });
+    assert.equal("songId" in maps[2], false);
+    assert.equal("visibility" in maps[2], false);
+  }
 });
 
 test("Library item: guests see Sign in without a paid crown; signed-in tiers see ready count", () => {
@@ -237,7 +316,7 @@ test("free DOM Add/Create/Share open normally; guest submissions and stale owner
   const renderer = { show() {}, refresh() {}, close() {} };
   const ctl = createMyMusic({ document: doc, tier: () => tier, getMenu: () => ({ xr: { active: false } }),
     say: (text) => notes.push(text), play() {}, learnCopyright() {}, createRenderer: (c) => { callbacks = c; return renderer; },
-    request: async (path, options) => { calls.push([path, options]); return { status: 200, body }; } });
+    request: async (path, options) => { calls.push([path, options]); return { status: 200, body: path === '/v1/music/youtube' ? { sha: SHA_A } : body }; } });
   await ctl.refresh(); ctl.onItem({ data: { mm: "open" }, screen: "library", xr: false });
   await new Promise((resolve) => setImmediate(resolve));
   const find = (key) => doc.body.querySelector(`[data-mm=${key}]`);
@@ -248,7 +327,13 @@ test("free DOM Add/Create/Share open normally; guest submissions and stale owner
   find("link").events.input(); assert.equal(find("submit").disabled, true, "rights are still required");
   find("rights").checked = true; find("rights").events.change(); assert.equal(find("submit").disabled, false);
   tier = null; const before = calls.length; submit(); assert.equal(calls.length, before, "guest Add cannot submit");
-  tier = "free"; callbacks.onNewPlaylist(); find("playlist-title").value = "Free mix"; find("playlist-title").events.input(); submit();
+  tier = "free"; submit();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.match(find("progress").textContent, /^Ready:/);
+  assert.equal(find("submit").disabled, true, "cannot re-add the finished song");
+  assert.equal(find("submit").hidden, true);
+  const finished = calls.length; submit(); assert.equal(calls.length, finished);
+  callbacks.onNewPlaylist(); find("playlist-title").value = "Free mix"; find("playlist-title").events.input(); submit();
   await new Promise((resolve) => setImmediate(resolve));
   assert.ok(calls.some(([path, o]) => path === "/v1/music/playlists" && o?.method === "POST"));
   const own = ctl.state.view.playlists[0];

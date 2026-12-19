@@ -1,6 +1,27 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { previewShareActions, sharedPreview } from '../src/integration/preview-share.js';
+import { musicLink, previewShareActions, sharedPreview } from '../src/integration/preview-share.js';
+import { readView, toMusicPlaylist } from '../src/integration/my-music.js';
+
+test('music links bind the owner, playlist and song; private and friend shares stay local', async () => {
+  for (const visibility of ['public', 'unlisted', 'private', undefined]) {
+    const row = { id: 'mix+1', owner: 'a & b', title: 'Mix', visibility, shares: ['friend'], songs: [{ provider: 'upload', mapId: 'a'.repeat(64) }] };
+    const list = toMusicPlaylist(readView({ playlists: [row] }).playlists[0], []);
+    const { actions, events } = fixture({ playlist: list });
+    if (!visibility || visibility === 'private') {
+      assert.deepEqual(actions, {});
+      continue;
+    }
+    actions.shareSong(list.maps[0].id);
+    await tick();
+    const { search } = new URL(events[0]);
+    assert.equal(musicLink(search), '/v1/music/shared/a%20%26%20b/mix%2B1');
+    assert.deepEqual(sharedPreview(search, list), { playlist: list, songId: list.maps[0].id });
+    assert.equal(sharedPreview(search, { ...list, musicOwner: 'other' }), null);
+    assert.equal(sharedPreview(search, { ...list, visibility: 'private' }), null);
+  }
+  assert.equal(musicLink('?musicOwner=x&musicPlaylist=..'), null);
+});
 
 const playlist = { id: 'daily & 1', name: 'Indie Energy', source: 'aerobeat-api', maps: [{ id: 'first', songName: 'First' }, { id: 'a+b', songName: 'Song', artist: 'Artist' }] };
 const page = new URL('https://example.org/review/latest-game/integration.html?review=1&research=1#private');

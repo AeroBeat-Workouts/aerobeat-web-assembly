@@ -1,6 +1,8 @@
 // @ts-check
 // Source regressions; real hosted playback/performance belongs to e2e-hosted-scene.mjs.
 import test from "node:test";
+import { hostedSongScore } from '../src/integration/hosted-song-score.js';
+import { songBoard } from '../src/integration/song-boards.js';
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
@@ -329,7 +331,7 @@ function producedHostRun({ auth = { athlete: null }, posted, xr = false, hostedA
   const api = vm.runInNewContext(`let starting = false; ${artwork}; ${week}; ${identity}; ${closeCalibration}; ${source}; ${recovery}; ${sync}; ${ending}; ${back}; ${endHandler};
     ({startRun, playDownloaded, playSong, retrySongPreparation, skipPreparingSong, stopHostedForNavigation, exitActiveWorkout, endWorkout, backToMenu, refreshSongPreparation, flatGameView, syncBetween, syncFlatGameplay});`, {
     setTimeout, clearTimeout, playCountdown, createRunRecipe, selectedApiRecipe, applyRunAuthoredSelection, createSongPreparation, preparationFailureDetails, DOMException,
-    fullPlaylistRun, saveGuestScore, leaderboardRun, completedWorkout, workoutBoard, workoutGrade, sessionBoards: new Map(),
+    fullPlaylistRun, saveGuestScore, leaderboardRun, songBoard, completedWorkout, workoutBoard, workoutGrade, sessionBoards: new Map(),
     boardKey: playlist => playlist.id, publicBoard: { reset() {} }, feverEnvelope() {},
     ...activity, auth, vertical, isApiPlaylist: p => p.source === 'aerobeat-api', crypto: globalThis.crypto, videoEnabled: () => false, refreshRound5: () => updates.push(vertical.homeWeek), isThemePickerTier: () => false, readPlaylistThemeToggle: () => true, pickerStorage: () => null,
     calibrationUi: { busy: false, complete: true }, calibrationProfile: { inputMode: () => xr ? 'vr' : 'webcam' },
@@ -1601,6 +1603,7 @@ async function memoryConsumer(t, schemaVersion = null, difficulties = ['Easy', '
     const row = structuredClone(original); row.difficulty = difficulty;
     row.packageId = row.package.packageId = `memory-${difficulty}`;
     row.package.source.difficulty = difficulty;
+    row.scoreMetadata = { camera: { forward: 3, selected: 2 } };
     row.packageHash = (await validateAuthoredPackage(row.package)).packageHash;
     return row;
   }));
@@ -2530,6 +2533,9 @@ for (const outcome of ['success', 'failure']) test(`actual playing caches once w
     assert.equal(f.game.memorySongFamilies.has(f.family.collectionId), false);
     assert.ok(f.game.libraryView.collections[0].difficulties.every(entry => entry.packageKey));
   } else assert.equal(f.game.memorySongFamilies.get(f.family.collectionId), f.family);
+  // Storage summaries omit scoring timelines. Finishing this play still needs the active API family.
+  assert.deepEqual(hostedSongScore({ session, scorePartitions: [{ score: 100 }] },
+    f.game.activeMemorySongFamily?.bundle.packages, 'camera'), { score: 150, songRankable: true });
   assert.equal(f.events.filter(event => event === 'configure').length, 1, 'cache never reconfigures gameplay');
   f.game.syncContentPlayback(); await tick(); assert.equal(f.caches.length, 1);
   assert.equal(f.loads.length, 1); assert.equal(f.graph.content.getSnapshot().packageId, f.selection.packageId);

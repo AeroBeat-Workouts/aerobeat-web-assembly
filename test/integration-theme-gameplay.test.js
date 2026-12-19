@@ -61,6 +61,7 @@ function startup(kits = bundledKits()) {
       return { app: new EventHandler() };
     },
     overlays: null, kitHost: null, menu: null, camera: null,
+    state: {}, menuCovers: noop, imageFor: noop, refreshRound5: noop,
     prepareNextSong: noop, mountVrButton: noop, mountCameraButton: noop, mediapipeAssets: noop,
     mountPlaylistThemeToggle: noop, mountDmca: noop, installPlaces: async () => {},
     URLSearchParams, location: { search: '' }
@@ -188,7 +189,7 @@ for (const id of ids) test(`${id}: actual startup track contains real outer note
     const rig = xrRendererRig(xrModeCalibration(createXrCalibration({ armSpanM }), mode));
     const join = xrTrackJoinGeometry(f.renderer.floor, rig);
     assert.ok(join);
-    const xrTrackJoin = { nearZ: join.nearZ, edgeZ: join.edgeZ, floorTopY: join.floorTopY, trackY: join.trackY, joinWidth: join.joinWidthWU };
+    const xrTrackJoin = { nearZ: join.nearZ, edgeZ: join.edgeZ, floorTopY: join.floorTopY, trackY: join.trackY, joinWidth: join.joinWidthWU, depthWU: join.depthWU };
     const theme = { ...defaultRendererThemeTokens, leftHandColor: f.renderer.theme.noteColors.left, rightHandColor: f.renderer.theme.noteColors.right };
     const model = buildGameplaySceneModel({ presentation: mode === 'flow' ? 'flow' : 'boxing_collider', nowMs: 10000, targets, xrTrackJoin }, theme);
     const track = model.objects.find(o => o.kind === 'track');
@@ -212,9 +213,10 @@ for (const id of ids) test(`${id}: actual startup track contains real outer note
       assert.equal(note.scale.x, 1, 'no target shrink to fit');
       assert.equal(note.position.x, note.targetId.startsWith('note-0-') ? -1.5 : 1.5);
     }
-    // Sensitivity check only, not a claim that production uses this counterexample:
-    // replacing the full track width with the standing radius loses real outer edges.
-    const radiusHalfWidthWU = f.renderer.floor.radius * rig.scale / 2;
+    assert.ok(widthM > f.renderer.floor.radius, 'track width must exceed the standing radius');
+    // Use the narrow Aqua radius for the clipping counterexample. A 1.75 m
+    // standing radius already spans all targets at the smallest Boxing scale.
+    const radiusHalfWidthWU = bundledKits()['frutiger-aqua'].floor.radius * rig.scale / 2;
     assert.ok(extents.some(e => e.min < -radiusHalfWidthWU || e.max > radiusHalfWidthWU), 'detect radius-as-track-width regression');
     const noteExtents = extents.filter(e => e.id.startsWith('note-'));
     t.diagnostic(`${mode}: track [${bounds.min.toFixed(6)}, ${bounds.max.toFixed(6)}] WU (${widthM.toFixed(6)}m); note outer edges [${Math.min(...noteExtents.map(e => e.min)).toFixed(6)}, ${Math.max(...noteExtents.map(e => e.max)).toFixed(6)}] WU; ${extents.filter(e => e.id.startsWith('wall-')).map(e => `${e.id} [${e.min.toFixed(6)}, ${e.max.toFixed(6)}]`).join('; ')}; track/floor Y ${join.trackY.toFixed(6)}/${join.floorTopY.toFixed(6)} WU`);
