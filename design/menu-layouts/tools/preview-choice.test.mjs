@@ -74,17 +74,19 @@ test('Scoreboard keeps signed-in Personal scores separate from Guest and public 
   const h = setup({ completed: true,
     last: { score: 46800, accuracy: 91, when: 'today' },
     best: { score: 48900, accuracy: 94, when: 'this week' } });
+  h.actions.onBoardStep(-1);
   const fixture = h.model();
+  assert.equal(fixture.progress.boardTitle, 'Playlist');
   assert.equal(fixture.progress.kind, 'scores');
-  assert.deepEqual(JSON.parse(JSON.stringify(fixture.progress.last)), { label: 'LAST', value: '46,800', detail: '91% · today' });
-  assert.deepEqual(JSON.parse(JSON.stringify(fixture.progress.best)), { label: 'BEST', value: '48,900', detail: '94% · this week' });
+  assert.deepEqual(JSON.parse(JSON.stringify(fixture.progress.last)), { label: 'LAST', value: '46,800', detail: 'Dec 18, 2026' });
+  assert.deepEqual(JSON.parse(JSON.stringify(fixture.progress.best)), { label: 'BEST', value: '48,900', detail: 'Dec 15, 2026' });
   assert.equal(fixture.playlist.completed, true);
   assert.equal(fixture.progress.friends, undefined);
   assert.equal(fixture.progress.global.length, 10);
   assert.match(fixture.progress.audienceCopy.friends.detail, /not connected in this demo/);
   assert.equal(fixture.progress.audienceCopy.global, undefined);
 
-  h.state.account = 'guest'; h.open('fixture');
+  h.state.account = 'guest'; h.open('fixture'); h.actions.onBoardStep(-1);
   const guest = h.model();
   assert.equal(guest.progress.kind, 'scores');
   assert.equal(guest.progress.last, null);
@@ -97,22 +99,69 @@ test('Scoreboard keeps signed-in Personal scores separate from Guest and public 
   assert.deepEqual(guest.progress.global, fixture.progress.global);
   assert.equal(fixture.progress.last.value, '46,800'); // Reopening must not mutate an earlier model.
 
-  h.state.account = 'free'; h.open('fixture');
+  h.state.account = 'free'; h.open('fixture'); h.actions.onBoardStep(-1);
   assert.equal(h.model().progress.best.value, '48,900');
   assert.equal(h.model().playlist.completed, true);
 });
 
 test('Scoreboard publishes empty Personal cells without inventing completion or ranking data', () => {
   const h = setup();
+  h.actions.onBoardStep(-1);
   assert.equal(h.model().progress.kind, 'scores');
   assert.equal(h.model().progress.last, null);
   assert.equal(h.model().progress.best, null);
   assert.equal(h.model().playlist.completed, false);
   // A score alone is not the explicit completed fixture fact.
   const scored = setup({ best: { score: 48900, accuracy: 94, when: 'this week' } });
+  scored.actions.onBoardStep(-1);
   assert.equal(scored.model().progress.last, null);
   assert.equal(scored.model().progress.best.value, '48,900');
   assert.equal(scored.model().playlist.completed, false);
+});
+
+test('board cycle follows the displayed order, preserves settings and resets on a new opening', () => {
+  const h = setup();
+  h.actions.setSongChoice('1', 4, 'aerobeat');
+  const before = JSON.stringify(h.state), first = h.model().progress;
+  assert.equal(first.boardTitle, 'First');
+  assert.equal(first.boardCanCycle, true);
+  assert.notEqual(first.best.value, first.last.value);
+  assert.match(first.best.detail, /^Dec \d{1,2}, 2026$/);
+  assert.equal(first.last.detail, 'Dec 18, 2026');
+  assert.equal(first.friends[3][4], first.best.detail);
+  assert.equal(first.friends[3][1], first.best.value);
+  assert.equal(first.friends[3][2], true);
+  h.actions.onBoardStep(1);
+  assert.equal(h.model().progress.boardTitle, 'Second');
+  assert.notDeepEqual(h.model().progress.global, first.global);
+  assert.notEqual(h.model().progress.best.value, first.best.value);
+  h.actions.onBoardStep(1);
+  assert.equal(h.model().progress.boardTitle, 'Playlist');
+  h.actions.onBoardStep(1);
+  assert.deepEqual(h.model().progress, first);
+  assert.equal(JSON.stringify(h.state), before);
+  h.actions.shuffle();
+  assert.deepEqual(h.model().progress, first);
+  h.actions.onBoardStep(1);
+  assert.equal(h.model().progress.boardTitle, 'Playlist');
+  h.actions.onBoardStep(1);
+  assert.equal(h.model().progress.boardTitle, 'Second');
+  h.open('another');
+  assert.deepEqual(h.model().progress, first);
+});
+
+test('single-song Search shows only the song; its scores carry across playlists by ID', () => {
+  const h = setup({ id: 'search-3', songs: [{ id: 'abc', title: 'Only' }] });
+  const song = h.model().progress;
+  assert.equal(song.boardTitle, 'Only');
+  assert.equal(song.boardCanCycle, false);
+  h.actions.onBoardStep(-1);
+  assert.equal(h.updates.length, 0);
+  const other = setup({ songs: [{ id: 'abc', title: 'Retitled' }] });
+  assert.equal(other.model().progress.boardCanCycle, true);
+  assert.deepEqual(JSON.parse(JSON.stringify(other.model().progress.global)), JSON.parse(JSON.stringify(song.global)));
+  other.actions.onBoardStep(-1);
+  assert.equal(other.model().progress.boardTitle, 'Playlist');
 });
 
 test('Guest Preview supplies a public top ten with shared ranks and keeps Friends gated', () => {
@@ -126,7 +175,11 @@ test('Guest Preview supplies a public top ten with shared ranks and keeps Friend
   assert.equal(global.length, 10);
   assert.equal(new Set(global.map(row => row[0])).size, 10);
   assert(global.some((row, i) => i && row[1] === global[i - 1][1]));
-  global.forEach(([handle, points, self, rank], i) => {
+  assert.equal(h.model().progress.best, null);
+  assert.equal(h.model().progress.last, null);
+  assert.match(h.model().progress.audienceCopy.friends.label, /Sign in/);
+  global.forEach(([handle, points, self, rank, date], i) => {
+    assert.match(date, /^Dec \d{1,2}, 2026$/);
     assert(handle);
     assert.match(points, /^\d{1,3}(,\d{3})+$/);
     assert.equal(self, false);

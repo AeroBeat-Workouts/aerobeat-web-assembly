@@ -16,6 +16,10 @@
   #progress.done { opacity: 0; pointer-events: none; }
   #fade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .45s; z-index: 15; }
   #fade.on { opacity: .85; }
+  /* Latest injects an inline bottom offset. Keep both phone Confirm corners clear. */
+  @media (max-width: 600px) and (orientation: portrait) {
+    #aerobeat-latest-banner { top: max(8px, env(safe-area-inset-top)); bottom: auto !important; }
+  }
 </style>
 </head>
 <body>

@@ -157,7 +157,7 @@ function songRecord(p, s, i, playlistSettings, mode) {
 // Host-owned order for the CURRENT Preview only: indices into p.songs. A new opening of Preview restores the default order;
 // a rebuild of the same opening (live resize, XR switch, palette) keeps it. Song ids stay their playlist positions, so the
 // per-song overrides follow their songs through any order. The order and overrides carry into gameplay (start).
-const session = { params: null, order: null, shuffled: false };
+const session = { params: null, order: null, shuffled: false, boardSong: null };
 const songOrder = p => session.order ?? p.songs.map((_, i) => i);
 // shuffled is the host's display fact (kit paints only true as pressed): true after any Shuffle in this opening.
 const isShuffled = () => session.shuffled;
@@ -171,18 +171,28 @@ function shuffleOrder(p) {
   while (next.join() === before); // a press always shows a new order
   session.order = next; session.shuffled = true;
 }
-const sampleGlobal = [
-  ['Nova', '98,750', false, 1],
-  ['Echo', '96,200', false, 2],
-  ['Luna', '96,200', false, 2],
-  ['Pulse', '94,350', false, 4],
-  ['Orbit', '93,100', false, 5],
-  ['Tempo', '92,800', false, 6],
-  ['Ember', '91,600', false, 7],
-  ['Flux', '91,600', false, 7],
-  ['Wave', '89,450', false, 9],
-  ['Sol', '88,900', false, 10],
-];
+// The Demo catalog has no server IDs. Seed its repeated tracks by artist/title, never by
+// the playlist-local override index. A supplied song ID takes precedence over fixture copy.
+const handles = ['Nova', 'Echo', 'Luna', 'Pulse', 'Orbit', 'Tempo', 'Ember', 'Flux', 'Wave', 'Sol'];
+const points = [98750, 96200, 96200, 94350, 93100, 92800, 91600, 91600, 89450, 88900];
+const fmt = v => v.toLocaleString('en-US');
+function sampleBoard(song, playlist) {
+  const key = song ? String(song.id ?? `${song.artist}:${song.title}`) : playlist.id;
+  let seed = 0;
+  for (const c of key) seed = (seed * 31 + c.codePointAt(0)) % 10007;
+  const score = value => value + seed * 3;
+  const date = i => `Dec ${1 + (seed + i * 5) % 17}, 2026`;
+  const global = points.map((value, i) => [handles[(seed + i) % handles.length], fmt(score(value)), false, points.indexOf(value) + 1, date(i)]);
+  if (!song) return { global,
+    last: playlist.last && { score: playlist.last.score, when: 'Dec 18, 2026' },
+    best: playlist.best && { score: playlist.best.score, when: 'Dec 15, 2026' } };
+  const best = { score: score(87420), when: date(10) };
+  const last = { score: score(85100), when: 'Dec 18, 2026' };
+  const friends = [global[0], global[1], global[2], [state.handle, fmt(best.score), true, 4, best.when]];
+  return { global, last, best, friends };
+}
+// Search in this Demo includes full playlists as well as the single-song result.
+const canCycle = p => p.songs.length > 1 || (p.songs.length === 1 && !p.id.startsWith('search-'));
 function previewModel(p) {
   const pref = state.prefs, o = pref.options, paid = isPaid(), mode = effectiveMode(), m = previewModifiers(), webcam = state.input !== 'vr';
   o.difficulty ??= 'auto';
@@ -190,12 +200,14 @@ function previewModel(p) {
   const settings = chartSettings(o.difficulty);
   const songs = songOrder(p).map(i => songRecord(p, p.songs[i], i, settings, mode));
   const n = songs.length, playable = songs.filter(s => !s.skipped && s.playEnabled).length;
-  const fmt = v => v.toLocaleString('en-US');
-  const cell = (label, r) => r ? { label, value: fmt(r.score), detail: `${r.accuracy}% · ${r.when}` } : null;
-  // Signed-in scores are review fixtures, not completed workouts or persisted Guest scores.
+  const song = p.songs[session.boardSong];
+  const board = sampleBoard(song, p);
+  const cell = (label, r) => signedIn() && r ? { label, value: fmt(r.score), detail: r.when } : null;
   const progress = {
-    kind: 'scores', last: signedIn() ? cell('LAST', p.last) : null, best: signedIn() ? cell('BEST', p.best) : null,
-    audienceCopy: {
+    kind: 'scores', boardTitle: song?.title ?? 'Playlist', boardCanCycle: canCycle(p), playlistBoard: !song,
+    last: cell('LAST', board.last), best: cell('BEST', board.best), global: board.global,
+    friends: signedIn() ? board.friends : undefined,
+    audienceCopy: signedIn() && board.friends ? {} : {
       friends: signedIn()
         ? { label: 'No shared scores', detail: 'Friends scores are not connected in this demo.' }
         : { label: 'Sign in to see Friends scores', detail: 'Friends scores require an account.' },
@@ -241,7 +253,7 @@ function previewModel(p) {
     settings,
     theme: { available: Boolean(p.theme), enabled: effectiveUseTheme(), locked: !paid, name: p.themeName ?? 'Frutiger Aqua', artwork: previewImg(p.theme, () => publish()), disabled: false,
       reason: paid ? null : 'Premium can turn off playlist themes' },
-    progress: { ...progress, global: sampleGlobal },
+    progress,
     start: { label: 'Workout', enabled: playable > 0, reason: playable ? null : 'Every song is unavailable or skipped' },
     busy: false, message: null, initialPanel: previewV2State.narrowTab,
   };
@@ -260,7 +272,10 @@ function build(ctx) {
   homeV2State.panel = params.fromParams?.panel ?? 'home';
   const p = current = previewPlaylist(params.id);
   // nav.refresh() rebuilds with the same params object; any other nav.go is a new opening (default order).
-  if (session.params !== params) { session.params = params; session.order = null; session.shuffled = false; }
+  if (session.params !== params) {
+    session.params = params; session.order = null; session.shuffled = false;
+    session.boardSong = p.songs.length ? 0 : null;
+  }
   const song = id => p.songs.findIndex((_, i) => songId(p, i) === id);
   const override = (id, patch) => {
     if (song(id) < 0) return;
@@ -315,6 +330,12 @@ function build(ctx) {
     },
     // No audio fixture is approved yet: supplied playing/enabled facts remain false.
     setSongPreview: () => {},
+    onBoardStep: delta => {
+      if (!canCycle(p) || (delta !== 1 && delta !== -1)) return;
+      const boards = [null, ...songOrder(p)]; // null is the playlist, independent of playback.
+      session.boardSong = boards[(boards.indexOf(session.boardSong) + delta + boards.length) % boards.length];
+      publish();
+    },
     selectMode: id => { state.prefs.mode = id; publish(); },
     selectModifier: id => {
       const row = MODIFIERS.find(r => r[0] === id), m = previewModifiers();

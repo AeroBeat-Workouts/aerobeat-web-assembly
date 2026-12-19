@@ -4895,9 +4895,11 @@ async function checkPreviewHistoryDemo() {
   }
 }
 async function checkHistoryProgress(entry) {
-    // Revision 3 presents Personal Best in Scoreboard; actual last/best history remains host truth.
+    // Preview opens on song one. Workout history belongs to the preceding Playlist board.
     if (await part('preview-tab-results')) await change('preview-tab-results');
     await change('preview-results-personal');
+    await change('preview-results-left');
+    ok(await page.evaluate(() => window.__ml.previewV2Model()?.progress.boardTitle === 'Playlist'), 'History selects the Playlist board');
     const visible = await page.evaluate(() => {
       const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'preview-results-board');
       return Boolean(i && !i.hidden && i.root.enabled && i.show >= .99);
@@ -4905,14 +4907,14 @@ async function checkHistoryProgress(entry) {
     const progress = await page.evaluate(() => window.__ml.previewV2Model()?.progress), ink = (await part('preview-results-board'))?.text ?? [];
     if (entry === 'played') {
       ok(visible && progress?.kind === 'scores' && progress.last?.label === 'LAST' && progress.last.value === '46,800'
-        && progress.last.detail === '91% · today' && progress.best?.label === 'BEST' && progress.best.value === '48,900'
-        && progress.best.detail === '94% · this week'
-        && ink.some(t => t.includes('Personal Best')) && ink.includes('48,900')
-        && ink.join(' ').includes('94% · this week') && !ink.includes('Not played yet'),
+        && progress.last.detail === 'Dec 18, 2026' && progress.best?.label === 'BEST' && progress.best.value === '48,900'
+        && progress.best.detail === 'Dec 15, 2026'
+        && ink.some(t => t.includes('Personal Best')) && ink.includes('48,900') && ink.includes('Latest') && ink.includes('46,800')
+        && !ink.join(' ').includes('Dec ') && !ink.includes('Not played yet'),
         `Demo Played previously retains actual LAST/BEST history and displays Personal Best in Scoreboard: ${JSON.stringify({ visible, progress, ink })}`);
     } else {
-      ok(visible && progress?.kind !== 'scores' && progress?.label === 'Not played yet'
-        && ink.join(' ').includes('Not played yet') && ink.join(' ').includes('Your last and best scores will appear here.')
+      ok(visible && progress?.kind === 'scores' && progress.last === null && progress.best === null
+        && ink.join(' ').includes('No results yet')
         && !ink.some(t => ['LAST', 'BEST', '46,800', '48,900'].includes(t)),
         `Demo Not played yet displays shared empty Scoreboard, not stale scores: ${JSON.stringify({ visible, progress, ink })}`);
     }
