@@ -1,10 +1,14 @@
 # Latest shared-screen release candidate
 
-**Dec 18, 8:30 PM ET — 467, 0ruxr #1380.** No playtest hold. Confirm wybyi `f4a4ce77` serves with UI `7420297` and renderer `28131af`, then notify c19 and bb75. No Gameplay changes. Only Latest is authorized.
+**Dec 18, 8:36 PM ET — 467, 0ruxr #1380.** All three Latest deliveries received by bb75. No provider blocker. No more standalone publishes queued.
+
+- Verified public Game `f4a4ce77` (`zJkqXtuV`), Demo `b16e1fa9` (`BXjr9OrL`), UI `7420297`, renderer `28131af`, unchanged Gameplay `27460161`. The Game bundle includes No Hop and texture reuse. Sent pins to c19 for wybyi #1957 athlete checks. Serving is not installed behavior or physical VR acceptance.
+- **Next batch:** bb75 approved f2bk9 #1945 `e3026ae8` test-only with the next cleared handoff, not alone. No rerun tonight. Possible 5ba9 xkchc #1952 / kn88t #1951 handoff after 10:30 PM ET; wait for actual scope and pins. Notify 5ba9 before publishing. Latest only.
+- **Next independent check:** dc445 #1883 Guest Search labels and provider filter, stopping before picks. Spark-C/D had 10,904/10,084 MiB free, below the 11,264 MiB browser start threshold. No run or failure. Recheck at the next scheduled opportunity; use current served pins and request fresh review.
 
 - Combined slice served `A35ykKtN` and `l5xWjWq8`. Sent Guest checks to c5fe and a647. Avatar served `BhzVzHSg` and `BXjr9OrL`. Both entries contain texture reuse. UI92 verified left Confirm reaches Home at 390×844 on Avatar Demo; strip touches only the decorative header edge. Right was not rerun. VR performance remains unverified.
 - Boxing built `8i3lCgGA`; collider validator passed. Four Preview test failures reproduced on parent `1f330f5c`. Test-only `f4a4ce77` uses the current board, provider chooser and scrolling instead of removed controls. Spark-C passed 177/177 including No Hop. Recorded in jnejm; this does not prove the VR journey.
-- Combined automation passed 82/84. Flat camera-continue is separate. The old VR driver failed T-pose then squeeze. Review f2bk9 `e3026ae8` for separate test-only intake; do not rerun tonight. Guest Search dc445 remains pending Spark headroom.
+- Combined automation passed 82/84. Flat camera-continue is separate. The old VR driver failed T-pose then squeeze. Reviewed f2bk9 `e3026ae8`: both affected files still match its parent on `f4a4ce77`. The separate Preview failure remains with c19 under jnejm.
 
 **Dec 18, 8:18 PM ET — 467, 0ruxr #1380.** Active, no provider blocker. bb75 cleared Latest in this order at 8:09 PM ET. Notify 5ba9 before each push and confirm each public entry and asset before handing off. No RC or Live change.
 
