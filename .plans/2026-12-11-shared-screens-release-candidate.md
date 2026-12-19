@@ -1,5 +1,11 @@
 # Latest shared-screen release candidate
 
+**Dec 18, 8:18 PM ET — 467, 0ruxr #1380.** Active, no provider blocker. bb75 cleared Latest in this order at 8:09 PM ET. Notify 5ba9 before each push and confirm each public entry and asset before handing off. No RC or Live change.
+
+1. **Pushed, verifying delivery:** Create pqbf, catalog xyquq, scoring xyquq.2 and the Demo phone strip. Game `59f2a7ac`, UI `cb8b3b01`, renderer `5696ff2`, Demo `b16e1fa9`. Spark-C built Game `D_cO6HXF` and Demo `DeBjXxJ3`. SDK passed, draft 4/4, Demo 13/13, theme and settings 72/72 after matching the join depth and correcting the narrow-radius fixture. bb75 accepted the one cancellation below after 3/3 isolated passes. Send UI92 the strip retest and c5fe/a647 their Guest checks.
+2. **Validating:** rofj3 Avatar cleanup `1f330f5c` with renderer `857d166` and combined UI `7420297`. Hand off for VR recheck. No Winter patch.
+3. **Next:** wybyi `e2daabd1` + `c3acd29e` only, stock Gameplay. Send served pins to c19. Separately c99a verified tracked Resume and independent review on `7020e0c6` and closed 23riq; no republish needed.
+
 **Dec 18, 8:05 PM ET — 467, 0ruxr #1380.** Combined Create and scoring are not published. Spark-C passed 308 of 309 Game tests with one cancellation at the unchanged 3-second deadline. The isolated cancel, stale and newer-owner group passed 3/3 (stale 2.51 seconds). Codec consumers passed 2/2. Theme picker passed; after restoring the startup fixture, four theme track checks reject the XR join. Compare the fixture to the pinned renderer before build and clearance.
 
 - UI92’s 390×844 screenshot shows the review strip overlapping left Confirm. bb75 approved moving only the Demo review strip. The staged slice now includes a portrait CSS correction in the Demo source shell; verify both corners with UI92 after publication. No Game UI or watcher edits.
