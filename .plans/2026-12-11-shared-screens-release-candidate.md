@@ -1,5 +1,15 @@
 # Latest shared-screen release candidate
 
+**Dec 18, 7:30 PM ET — 467, 0ruxr #1380.** #1954 served `e2a04749` (`BjSsczea`), same UI, renderer and Demo as #1953. Verified the public entry restores Between and Results framing and retains wrist tracking on Pause. Notified c99a for real Resume QA and reported delivery to bb75. Spark-D Guest Search stopped before browser launch at 8,295 MiB free. Check Spark-C's browser setup or wait for headroom. Leave 8–10 GiB free and stay below about 92% used. CPU only. If Pico is low, bb75 permits Spark publication or Cookie after notice to d519, excluding 2:00–2:45 AM ET on Cookie.
+
+1. Hold AR for Demo confirmation. Then integrate pqbf #443 Game `3846857a` and UI `9d149bad` with xyquq catalog `2ce6abd8`, UI `96b71584`, Demo `99d55229` and **both** xyquq.2 Game changes `c88d17dc` then `df6dc584` for normal consent. `4138b560` is test only. a647 reports service `4fcda894` includes the dependency. Combined QA and clearance before publication. No signed actions or uploads here.
+2. Track owner checks separately from delivery. Notify 5ba9 before each push and bb75 on each served build.
+
+**Dec 18, 7:29 PM ET — 467, 0ruxr #1380.** Settings #1953 served in Game `db1ce5a3` (`BC_h3n2N`) and Demo `579671d3` (`B0nFfy1g`), UI `4e7a6727`, renderer `5696ff2`. Both entries contain Mouse Only and its workout explanation. Notified bb75 and 92c7. This is delivery evidence, not wrist acceptance.
+
+- #1954 passed 83/83 on Spark-D after correcting the Fever fixture. Notified 5ba9 and verified the Game-only push `e2a04749`. Watcher started at 7:28 PM ET. Check the new public entry before notifying c99a and bb75. Run Guest Search dc445 on that entry under the Spark-D lock. Real wrist Resume remains open.
+- AR merges cleanly but still needs 1d13 Demo confirmation. Demo already includes Create `836ce9a3`. c5fe requested combined Create and scoring QA. Asked a647 for exact xyquq.2 commits and outstanding dependencies. No signed checks, uploads or additional workouts.
+
 **Dec 18, 7:21 PM ET — 467, 0ruxr #1380.** Settings #1953 passed 237/237 Game tests, UI menu contracts and Demo syntax. Notified 5ba9 and verified pushed Game `db1ce5a3`, Demo `579671d3`, UI `4e7a672`, renderer unchanged. Confirm served entries before reporting to bb75 and 92c7. The projection and Fever fixture changes applied cleanly to this Game. Next run both #1954 suites on assigned Spark CPU. Per bb75, move builds and Guest checks to Spark-C or Spark-D; Pico publication only with no local build/browser and at least 2 GiB available. This supersedes the earlier memory rule.
 
 **Dec 18, 7:18 PM ET — 467, 0ruxr #1380.** Latest Game `0da939dd` (`ghLm8IvE`, tuv0j #1963) served with UI `52a0f31`, renderer `5696ff2` and Demo `091d21df` (`CUjcY8PT`). 1916 verified Guest phone HADES, horizontal next/previous and Progress round trip in both at 390×844. Demo shows 0/0 versus Game dashes for Level/Points. Signed totals, Preview reload and eligible saved theme first paint remain unverified. No writes in a read-only reservation.
