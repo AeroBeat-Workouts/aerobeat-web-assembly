@@ -115,7 +115,7 @@ function observe() {
       const width = direct?.base?.width, compressed = !!direct?.base?.compressed;
       parts.push({ key, ready, pngUploaded, width, height: direct?.base?.height, compressed,
         canvas: canvas?.id, canvasWidth: item.canvas?.width, canvasHeight: item.canvas?.height,
-        direct: direct?.id, name: card?.name, provider: route === 'search' ? card?.hover?.summary?.split(' · ').at(-1) : undefined });
+        direct: direct?.id, name: card?.name, provider: route === 'search' ? card?.hover?.summary?.split(' · ').find(token => token === 'beatsaver' || token === 'aerobeat') : undefined });
       if (ready) {
         first[key] ??= ms;
         if (direct) first[`${key}:${width}`] ??= ms;
@@ -243,26 +243,30 @@ async function onboard(page, xr) {
 }
 
 async function capture(page, dir, route, size, screen, input) {
-  await page.waitForFunction(({ route, size, screen, input }) => {
+  // A provider refresh can remove all tiles between two browser calls.
+  const matched = await page.waitForFunction(({ route, size, screen, input }) => {
     const s = window.__coverQA.current;
+    const snapshot = () => window.__coverQA.snapshot();
     if (s?.route !== route || performance.now() - s.ms < 600) return false;
     if (route === 'library' && s.ms < input) return false;
     if (screen === 'global' && !s.globalBoard) return false;
     const square = (p, edge) => p.compressed && p.width === edge && p.height === edge;
     if (route === 'library' || route === 'search') {
       // A provider song must not satisfy the local playlist KTX check.
-      if (screen === 'search') return s.parts.some(p => p.provider === 'aerobeat' && p.ready && (!size || square(p, 256)));
+      if (screen === 'search') return s.parts.length === 12 &&
+        s.parts.every(p => p.provider === 'aerobeat' && p.ready && (!size || square(p, 256))) && snapshot();
       if (screen === 'songs') return s.parts.every(p => p.provider === 'beatsaver' && p.ready) &&
-        s.parts.some(p => p.name === 'Crawling' && (!size || square(p, 256)));
-      return s.parts.some(p => p.ready && (!size || square(p, 256)));
+        s.parts.some(p => p.name === 'Crawling' && (!size || square(p, 256))) && snapshot();
+      return s.parts.some(p => p.ready && (!size || square(p, 256))) && snapshot();
     }
-    if (screen === 'editor') return s.parts.some(p => p.key === 'preview-song-cover' && p.ready && (!size || square(p, size)));
+    if (screen === 'editor') return s.parts.some(p => p.key === 'preview-song-cover' && p.ready && (!size || square(p, size))) && snapshot();
     const main = s.parts.find(p => p.key === (route === 'home' ? 'v2-hero' : 'preview-cover'));
     const list = s.parts.filter(p => p !== main);
     return main?.ready && list.length && list.every(p => p.ready) && (!size ||
-      (square(main, size) && list.some(p => square(p, 256))));
+      (square(main, size) && list.some(p => square(p, 256)))) && snapshot();
   }, { route, size, screen, input });
-  const state = await page.evaluate(() => window.__coverQA.snapshot());
+  const state = await matched.jsonValue();
+  await matched.dispose();
   await page.screenshot({ path: join(dir, `${screen}.png`) });
   assert(state.guest && state.apiDaily && state.rendererTextureBytes > 0 && state.canvasBytes > 0, 'Missing real Guest Daily or renderer accounting');
   assert.equal(state.route, route);
