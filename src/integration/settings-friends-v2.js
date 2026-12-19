@@ -13,7 +13,8 @@ export function createSettingsFriends({ api, isCurrent, refresh }) {
     const entries = friends ? list?.friends : selected === 'requests' ? list?.incoming : null;
     if (!Array.isArray(entries)) return [];
     return entries.filter(p => typeof p?.athleteId === 'string' && p.athleteId).map(p => ({
-      id: p.athleteId, label: p.handle || 'Athlete', friend: friends, tier: '—', level: '—',
+      // The list service omits profile art. Use one shared placeholder for every card.
+      art: 'Pip', id: p.athleteId, label: p.handle || 'Athlete', friend: friends, tier: '—', level: '—',
       buttons: [ ...(friends ? [button('remove', 'Remove')] : [button('accept', 'Accept', true), button('decline', 'Decline')]),
         button('block', 'Block'), button('flag', 'Report') ]
     }));
