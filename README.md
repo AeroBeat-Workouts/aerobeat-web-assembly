@@ -18,6 +18,12 @@ Playlist, song and version-matched readiness records may advertise `coverVariant
 
 Run `node --test test/integration-menu-covers.test.js` for selection and fallback. For built Guest comparisons use `node scripts/qa-menu-covers.mjs BEFORE_ENTRY REVIEW_ENTRY NEW_OUTPUT_DIR both 2` with Playwright Chromium and `AEROBEAT_IWER` pointing to the Quest emulator script. Supply clean integration entry URLs. Report emulation separately from real headset measurements.
 
+## Webcam Boxing and No Hop
+
+In webcam Boxing, each glove has a timing ring. It brightens when an incoming target reaches the glove’s depth. You still need to line up with the target and move your hand to land a punch. The hit area extends at least four glove lengths back toward the athlete. This does not extend the scoring window or change VR glove reach.
+
+In Preview, scroll down in workout modifiers to **No Hop** (Premium). Turn it on to keep notes and guards steady as they approach in webcam or VR. Obstacles and bombs already travel without this bounce. VR Boxing stays steady with either setting. No Hop does not change scoring or the initial sky entrance.
+
 ## Home → My Goal
 
 Home shows weekly progress without opening an editor. The panel has no hover or click actions. Guests see this browser’s progress. Signed-in athletes see their account’s target and workout history. The default target is three days.

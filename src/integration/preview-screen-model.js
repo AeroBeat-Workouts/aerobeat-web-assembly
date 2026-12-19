@@ -125,6 +125,7 @@ export function previewScreenModel(view) {
       modifier('video', 'Video', view.video !== false, false, { kind: 'video' }),
       modifier('mirror', 'Mirror', view.modifiers.mirror, true),
       modifier('ghostNotes', 'Ghost Notes', view.modifiers.ghostNotes, true, { reason: 'Notes fade as they approach.' }),
+      modifier('noHop', 'No Hop', view.modifiers.noHop, true, { reason: 'Notes, obstacles and bombs approach without hopping.' }),
     ],
     settings,
     theme: theme ? { available: true, enabled: view.useTheme === true, locked: !view.themeAllowed,
