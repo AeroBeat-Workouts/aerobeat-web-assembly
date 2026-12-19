@@ -515,18 +515,32 @@ async function compare(reference, dir) {
         const g = canvas.getContext('2d');
         const pixels = image => { g.drawImage(image, 0, 0); return g.getImageData(0, 0, a.width, a.height); };
         const before = pixels(a).data, result = pixels(b), after = result.data;
-        let differing = 0, min = 255, max = 0;
+        // A build badge can survive even when the XR scene is entirely black.
+        const flat = data => {
+          const start = Math.floor(a.height / 4) * a.width * 4;
+          for (let i = start; i < data.length - start; i += 4) {
+            if (data[i] !== data[start]) return false;
+          }
+          return true;
+        };
+        const invalid = [before, after].map(flat);
+        if (invalid.some(Boolean)) return { invalid: 'Flat capture', reference: invalid[0], candidate: invalid[1] };
+        let differing = 0;
         for (let i = 0; i < after.length; i += 4) {
-          min = Math.min(min, after[i]); max = Math.max(max, after[i]);
           const changed = Math.max(...[0, 1, 2].map(c => Math.abs(before[i + c] - after[i + c]))) > 40;
           if (changed) differing++;
           else after[i] = after[i + 1] = after[i + 2] = 170 + (after[i] + after[i + 1] + after[i + 2]) / 9;
           if (changed) { after[i] = 255; after[i + 1] = after[i + 2] = 0; }
         }
-        if (max === min) throw Error('Flat capture');
         g.putImageData(result, 0, 0);
         return { png: canvas.toDataURL().split(',')[1], differing, ratio: differing / (a.width * a.height) };
       }, files);
+      if (metric.invalid) {
+        metrics[route] = metric;
+        console.error(dir, route, metric);
+        process.exitCode = 1; // Finish independent probes without passing this run.
+        continue;
+      }
       metrics[route] = { ...metric, withinFivePercentUnmasked: metric.ratio <= .05 };
       await writeFile(join(dir, `${route}-diff.png`), Buffer.from(png, 'base64'));
     }
