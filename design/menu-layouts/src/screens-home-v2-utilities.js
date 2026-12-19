@@ -22,6 +22,7 @@ function audio(ctx) {
 // Settings > Camera Menu Controls: the kit's shared single-choice body. The host owns the default (Two-Hand Hold), the
 // stored choice (state.prefs.cameraControls) and the copy; a choice is stored first, then the body redraws from it.
 const CAMERA_CONTROLS = [
+  { id: 'mouse-only', label: 'Mouse Only', description: 'Use the mouse for menus. Camera tracking stays on for workouts.', enabled: true },
   { id: 'two-hand-hold', label: 'Two-Hand Hold', description: 'Hold both hands on a target to select.', enabled: true },
   { id: 'point-swipe', label: 'Point & Swipe', description: 'Point with either hand, then swipe down to select.', enabled: true },
   { id: 'one-hand-hold', label: 'One-Hand Hold', description: 'Hold one hand a little longer to select.', enabled: true },
@@ -33,7 +34,11 @@ const cameraControlsModel = () => ({ title: 'Camera Menu Controls', subtitle: nu
 function cameraControls(ctx) {
   homeV2State.panel = 'settings';
   const screen = mountScreen(ctx, createCameraMenuControlsScreen, { model: cameraControlsModel(), actions: {
-    setCameraControls(id) { state.prefs.cameraControls = id; screen.update(cameraControlsModel()); },
+    setCameraControls(id) {
+      state.prefs.cameraControls = id;
+      ctx.menu.app.fire('camera-controls:change');
+      screen.update(cameraControlsModel());
+    },
   } });
   return screen.parts;
 }
