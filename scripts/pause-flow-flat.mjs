@@ -2,7 +2,8 @@
 // Reuse the recorded T-pose still from e2e-my-music.mjs, not the cropped wrist fixture.
 // Candidate screenshots only. Phone is a Chromium viewport, not a physical device.
 import assert from 'node:assert/strict';
-import { access, mkdir, writeFile } from 'node:fs/promises';
+import { access, mkdir, writeFile, readFile, copyFile, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { chromium } from 'playwright';
 
@@ -15,6 +16,15 @@ if (!url || !out || !video || !['both', ...Object.keys(sizes)].includes(mode)) {
   throw Error('Set AEROBEAT_E2E_CAMERA_Y4M; supply built integration URL, output directory and optionally desktop|phone|both');
 }
 await access(video);
+// Optional desktop regression: Chromium loops a private copy. Switch to a
+// same-format one-hand hold recording only when recalibration has finished.
+const wristVideo = process.env.RESUME_WRIST_Y4M;
+const scratch = wristVideo && await mkdtemp(path.join(tmpdir(), 'pause-camera-'));
+const source = scratch ? path.join(scratch, 'camera.y4m') : video;
+if (wristVideo) {
+  assert.equal(mode, 'desktop');
+  await copyFile(video, source);
+}
 
 // Project live kit targets exactly as in e2e-integration's flat Guest journey.
 function observe() {
@@ -133,12 +143,18 @@ async function journey(browser, profile) {
     await capture(name, s);
     assert(!s.parts.some(k => ['back', 'camera-continue', 'calibration-redo'].includes(k) || k.startsWith('v2-nav-')), 'Unexpected ceremony navigation');
     if (destination === 'paused') assert.equal(s.session, 'paused_manual');
+    if (wristVideo && destination === 'home') {
+      // One-hand dwell can open My Goal while the recording holds the T-pose.
+      const menu = await wait('saved Guest calibration', s => s.saved && ['home', 'weekly-goal'].includes(s.route), 120000);
+      if (menu.route === 'weekly-goal') await click('v2-nav-home');
+    }
     const returned = await wait(`automatic ${destination}`, s => s.route === destination && s.saved
       && s.targets[destination === 'home' ? 'v2-hero' : 'pause-resume'], 120000);
     await capture(`${name}-returned`, returned);
     return returned;
   }
   try {
+    if (wristVideo) await page.addInitScript(() => localStorage.setItem('aerobeat.cameraMenuControls.v1', JSON.stringify('one-hand-hold')));
     const response = await page.goto(url, { waitUntil: 'load', timeout: 90000 });
     assert(response?.ok(), `Entry HTTP ${response?.status()}`);
     const setup = await wait('fresh Guest setup', s => s.route === 'setup' && s.targets['setup-webcam'], 90000);
@@ -215,9 +231,11 @@ async function journey(browser, profile) {
     assert(painted.at(-1)?.paint.fraction > painted[0]?.paint.fraction, 'No visible loading fill advance sampled');
     assert.equal(playing.position, 0);
     await capture('playing', playing);
-    // A continuous recorded T-pose can trigger the native hold before the mouse gets there.
-    const pause = await wait('pause input', s => s.targets['hud-pause'] || s.session === 'paused_manual');
-    if (pause.session !== 'paused_manual') await click('hud-pause');
+    // The wrist regression uses the recorded T-pose to pause, not a click.
+    if (!wristVideo) {
+      const pause = await wait('pause input', s => s.targets['hud-pause'] || s.session === 'paused_manual');
+      if (pause.session !== 'paused_manual') await click('hud-pause');
+    }
     const held = await wait('manual pause', s => s.route === 'paused' && s.session === 'paused_manual' && s.targets['pause-resume']);
     await capture('pause', held);
     const run = await page.evaluateHandle(() => window.__integration.state.run);
@@ -237,15 +255,36 @@ async function journey(browser, profile) {
         if (endpoint) await capture(`${i ? 'sfx' : 'music'}-${goal}`, s);
       }
     }
-    for (const goal of [0, 10, 6]) await adjust(0, goal);
-    for (const goal of [10, 0, 4]) await adjust(1, goal);
-    await capture('volume', await read());
+    if (!wristVideo) {
+      for (const goal of [0, 10, 6]) await adjust(0, goal);
+      for (const goal of [10, 0, 4]) await adjust(1, goal);
+      await capture('volume', await read());
+    }
     await click('pause-recalibrate', 'pause-body-up');
     const returned = await ceremony('cal-pause', 'paused');
     assert.equal(returned.session, 'paused_manual');
     assert.equal(returned.time, held.time);
     assert.equal(returned.song, held.song);
-    await click('pause-resume');
+    if (wristVideo) {
+      // The recorded hold targets Resume in the 4:3 desktop layout.
+      await page.setViewportSize({ width: 960, height: 720 });
+      await page.waitForTimeout(500);
+      const cue = await page.evaluate(() => window.__integration.game.shadowRoot?.querySelector('[data-role="transient-cue"]')?.textContent);
+      assert.notEqual(cue, 'Release');
+      await page.evaluate(() => {
+        const x = window.__integration;
+        const resume = [...x.round5.kit.items].find(p => p.key === 'pause-resume' && p.alive && !p.removing);
+        x.menu.hands.onState(s => {
+          if (s.tracked && s.consumed?.name === resume.id) console.debug('tracked-resume', JSON.stringify(s.wrists));
+        });
+      });
+      page.on('console', msg => { if (msg.text().startsWith('tracked-resume')) report.trackedResume = msg.text(); });
+      await writeFile(source, await readFile(wristVideo), { flag: 'r+' });
+      await page.waitForTimeout(600);
+      await capture('wrist-hold', await read());
+      await wait('tracked webcam Resume', s => s.reason === 'manual_resume', 15000);
+      assert(report.trackedResume, 'Resume not selected by tracked wrists');
+    } else await click('pause-resume');
     for (const digit of [3, 2, 1]) {
       const s = await wait(`resume ${digit}`, s => s.reason === 'manual_resume' && s.digit === digit && s.parts.includes('resume-countdown'), 6000);
       await capture(`resume-${digit}`, s);
@@ -269,11 +308,14 @@ async function journey(browser, profile) {
 const browser = await chromium.launch({ headless: true, args: [
   '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required',
   '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream',
-  `--use-file-for-fake-video-capture=${path.resolve(video)}`
+  `--use-file-for-fake-video-capture=${path.resolve(source)}`
 ] });
 try {
   for (const profile of mode === 'both' ? Object.keys(sizes) : [mode]) {
     try { await journey(browser, profile); }
     catch (error) { console.error(profile, error); process.exitCode = 1; }
   }
-} finally { await browser.close(); }
+} finally {
+  await browser.close();
+  if (scratch) await rm(scratch, { recursive: true });
+}

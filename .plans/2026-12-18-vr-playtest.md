@@ -2,9 +2,21 @@
 
 Additional Coordinator assignment aerobeat-web-assembly-23riq (Derrick 4:20 PM ET), same owner. After the VR slice, reset webcam framing after Boxing for loading, Up Next and Results. Remove the stale Release cue and restore webcam selection of Resume after recalibration. Exercise with fake camera on Spark-D, hand to 467, verify Latest and document review here. Tracker keys boxing-panels, release, webcam-resume. No new UI.
 
-## Delivery status — December 18, 6:41 PM ET
+## Delivery status — December 18, 7:35 PM ET
+
+Local Guest passed: T-pose paused, Recalibrate returned without Release, tracked wrist selected Resume, countdown finished and the same song advanced from 1866 to 2078 ms. Cookie evidence: cam-nine/desktop. Set RESUME_WRIST_Y4M for the optional desktop check in scripts/pause-flow-flat.mjs. Use a one-second 640×360 15 fps YUV420p hold matching the calibration loop; the test uses the 4:3 layout for Resume. The successful recording used Boxing sample 1-010 rotated clockwise 22°. Spark-C scratch removed. Next: collect the three Spark-D checks on combined Latest e2a04749 and review screenshots.
+
+### Earlier checkpoint — 7:15 PM ET
+
+Local Boxing review passed. Reviewer 87204755 confirmed both songs finished, the loading footer fits and settled Results shows both controls. The initial Results transition still shows the outgoing panel; use settled-1. This is not a catalog test. 467 will send the combined build ID.
+
+Next: finish the tracked Resume check on the Coordinator’s shared Spark-C CPU lane. The 22° camera sample landed near the 4:3 target. The first attempt saved calibration but opened Weekly Goal; use the Home button if that happens. The next attempt timed out acquiring the lock before launching a browser. Retry under the same lock. After verification remove the private scratch and tell bb75 when the lane is free.
+
+### Earlier checkpoint — 6:41 PM ET
 
 The goal is active. The first queued scan left no results after restart. The recovered scan finished on the local build. Next: sample more Boxing holds, prove webcam Resume, then check combined Latest and request independent review. Tickets #1959 and #1954 remain open.
+
+6:54 PM ET: 467 confirmed both patches queued. Independent QA 87204755-1e1f-42e1-aa24-2c67a11d863d verified running to compare the two local Boxing runs, including footer visibility. Another 90 unmodified frames missed. Camera roll variants are queued behind other Guest checks.
 
 ### Camera test diagnosis
 
