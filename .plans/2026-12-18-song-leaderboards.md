@@ -10,7 +10,7 @@ Recovered Spark-D `xyquq-xr/xr27` after the SSH disconnect. Build `integration-C
 
 Dec 19, 4:27 PM ET: Backend 2 separated 152,156 historical keys from 715 Latest keys. The 37,751 missing keys and five interrupted groups still need reconciliation (xyquq.1). These are inventory counts, not verified coverage.
 
-Release hold cleared. Release plan 29dcc561 records 878a3fc7 pushed to Latest, local emulated Guest Home 19/19, no workout. Confirmed the `src/index.js` patch from f4a4ce77 to 878a3fc7 matches 79288db6. Await served build confirmation from 467, installed Mix Results, retention and authorized Create (xyquq.2) before closure.
+Release hold cleared. Release plan 29dcc561 records 878a3fc7 pushed to Latest, local emulated Guest Home 19/19, no workout. Confirmed the `src/index.js` patch from f4a4ce77 to 878a3fc7 matches 79288db6. At 4:28 PM ET, 467 confirmed served Game 878a3fc7 (ChzOkviq), UI 7420297 and Guest startup only. Asked e5a4 and bb75 for an already-authorized scheduled playlist slot. Retain Results, posted points, reopened Personal and matching playlist Global response and render. Backend 2 confirmed no scheduled slot. Guest Flow (d9kbq #1606) finished on 0da939dd+ and cannot prove signed Mix. No replay or extra workout. Installed retention and authorized Create (xyquq.2) also remain open.
 
 ## Mix scoring — Dec 18, 9:24 PM ET
 
