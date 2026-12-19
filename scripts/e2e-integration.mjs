@@ -4021,14 +4021,16 @@ async function round5FirstVertical(J) {
       await page.mouse.move(1, 1);
       must(`${J.j} header opens webcam measurement directly`, await route('setup-webcam'));
       await snapshot('webcam-redo-header');
-      must(`${J.j} header measures again without restoring the saved profile`, await until(page, oldId => {
+      const measuredId = await page.waitForFunction(oldId => {
         const x = window.__integration, c = x.game.getBodyCalibrationSnapshot();
         return x.round5.route === 'setup-webcam' && c.source === 'webcam' && c.status === 'measured'
-          && c.fresh && c.tracking && c.calibrationId && c.calibrationId !== oldId;
-      }, previous, 120000));
+          && c.fresh && c.tracking && c.calibrationId !== oldId && c.calibrationId;
+      }, previous, { timeout: 120000, polling: 100 }).then(h => h.jsonValue(), () => null);
+      must(`${J.j} header measures again without restoring the saved profile`, Boolean(measuredId));
       await snapshot('webcam-redo-header-measured');
-      await select('camera-continue');
-      must(`${J.j} explicit Continue after header recalibration returns Home`, await route('home'));
+      // Recalibration launched from Home returns automatically once the new profile is saved.
+      must(`${J.j} header recalibration automatically returns Home with the new measurement`,
+        await route('home') && await ev(() => window.__integration.game.getBodyCalibrationSnapshot().calibrationId) === measuredId);
     }
     if (nativeBriefMenu) {
       must(`${J.j} native brief remains genuine guest with zero POST`, await ev(() => !window.__integration.auth.signedIn && window.__integration.auth.athlete === null && !window.__integration.state.run) && !J.briefRequests.some(r=>r.method==='POST'), JSON.stringify(J.briefRequests));
