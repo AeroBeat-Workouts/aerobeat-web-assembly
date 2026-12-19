@@ -20,6 +20,7 @@ import { isBodyMetricsProfile } from "@aerobeat/web-input";
 import { captureXrBodyMetrics, isXrBodyMetrics, restoreXrBodyMetrics } from "./xr-body-metrics.js";
 import { createXrContentWorkGate } from "./xr-content-work-gate.js";
 import { importConvertedSong, prepareConvertedSong as prepareRenderedSourceFamily } from "./integration/package-import-client.js";
+import { songPrepMeasure } from "./integration/next-song.js";
 import { canonicalJson, prefixedSha256, validateGeneratedAudioManifest, verifyGeneratedAudio, generatedAudioManifestEntry } from "@aerobeat/web-content-authoring";
 import { pulseXrJudgement } from "./xr-hit-haptics.js";
 import { composeKneeTimedActions, transformMusicalKneeCues } from "@aerobeat/web-content";
@@ -2142,12 +2143,15 @@ export class AeroGame extends HTMLElement {
     if (annotations && (!("value" in annotations) || !annotations.enumerable)) throw new TypeError("musicalVariants must be an own data field");
     // Existing source-family worker validates original selected bindings BEFORE
     // replacing audio, hashes the actual rendered bytes and rebinds native packages.
-    const rebound = sourceAudio ? await prepareRenderedSourceFamily(bundle, song, source, { ...options, signal }) : null;
+    // 51lp1: it receives the original response text and returns encoded JSON for
+    // Content's own Worker plus small per-package summaries; no package graph is
+    // cloned or walked here. Programmatic object callers serialize once.
+    const rebound = sourceAudio ? await prepareRenderedSourceFamily(options.encodedFamilyJson ?? JSON.stringify(bundle), song, source, { ...options, signal }) : null;
     if (rebound) options.onProgress?.({ phase: 'import', state: 'rebound' });
     // Lookahead can validate source bytes early, but must not replace the next
     // song's exclusive audio token or prepared library family before playback.
     if (options.waitForTurn) await abortablePreparation(options.waitForTurn(), signal);
-    const asset = rebound ? rebound.entries[0].wrapper.assets[0]
+    const asset = rebound ? rebound.assets[0]
       : { path: name, kind: "audio", hash: `sha256:${bundle.audioManifest.verify.sha256}`, bytes: song };
     const packageIds = new Set();
     const entries = rebound ? rebound.entries : bundle.packages.map((entry) => {
@@ -2188,12 +2192,17 @@ export class AeroGame extends HTMLElement {
         audioReady = abortablePreparation(audioPreparation.prepare(input, { signal }), signal);
         void audioReady.catch(() => {}); // Observe early rejection while the full family is pending.
       }
-      // API families forward the original response text, not a main-thread
-      // serialization. The normal SDK Worker parses and fully validates it.
-      // Programmatic object callers retain the SDK's unchanged atomic API.
-      family.contentHandle = await (encodedFamilyJson === undefined
-        ? graph.content.preparePackageFamily(entries.map((entry) => entry.wrapper), { signal })
-        : graph.content.prepareEncodedPackageFamily(encodedFamilyJson, { assets: [asset], signal }));
+      // API families forward encoded text (the original response, or the import
+      // Worker's rebound family), not a main-thread serialization. The normal SDK
+      // Worker parses and fully validates it. Programmatic server-final object
+      // callers retain the SDK's unchanged atomic API.
+      const contentStarted = performance.now();
+      const contentHandle = rebound ? graph.content.prepareEncodedPackageFamily(rebound.familyJson, { assets: rebound.assets, signal })
+        : encodedFamilyJson === undefined ? graph.content.preparePackageFamily(entries.map((entry) => entry.wrapper), { signal })
+          : graph.content.prepareEncodedPackageFamily(encodedFamilyJson, { assets: [asset], signal });
+      songPrepMeasure("content-capture", contentStarted);
+      family.contentHandle = await contentHandle;
+      songPrepMeasure("content-family", contentStarted);
       options.onProgress?.({ phase: 'import', state: 'content-ready' });
       signal?.throwIfAborted();
       const identity = { sourceProvider: source.sourceProvider, sourceId: source.sourceId, packageHashes: entries.map(entry => entry.wrapper.packageHash) };

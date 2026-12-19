@@ -23,6 +23,13 @@ export function backgroundSongTask(signal) {
   });
 }
 
+/** 51lp1: permanent, cheap User Timing for song preparation (`songprep:*`).
+ * Visible in DevTools Performance and `performance.getEntriesByType("measure")`.
+ * @param {string} name @param {number} start `performance.now()` at the start */
+export function songPrepMeasure(name, start) {
+  try { performance.measure(`songprep:${name}`, { start, end: performance.now() }); } catch { /* timing is optional */ }
+}
+
 /** Stop waiting promptly even if a provider does not settle after abort. No timer.
  * The passed signal must also reach the underlying operation.
  * @template T @param {Promise<T>} promise @param {AbortSignal|undefined} signal @returns {Promise<T>}
