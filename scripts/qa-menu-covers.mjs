@@ -211,7 +211,15 @@ async function onboard(page, xr) {
   if (initial === 'home') return;
   if (initial === 'setup') await select(page, xr ? 'setup-vr' : 'setup-mouse');
   if (!xr) return select(page, 'mouse-next');
-  await page.waitForFunction(() => window.__integration.round5.route === 'setup-vr' && window.__integration.menu.xr.available);
+  // A returning Guest can go straight from setup to immersive Home.
+  const resolved = await page.waitForFunction(() => {
+    const { round5, menu } = window.__integration;
+    if (round5.route === 'home' && menu.xr.active && menu.app.xr.session) return 'home';
+    return round5.route === 'setup-vr' && menu.xr.available && 'setup-vr';
+  });
+  const destination = await resolved.jsonValue();
+  await resolved.dispose();
+  if (destination === 'home') return;
   if (!await page.evaluate(() => window.__integration.menu.xr.active)) await select(page, 'enter-vr');
   await page.waitForFunction(() => window.__integration.menu.app.xr.session != null);
   await page.evaluate(() => {
@@ -377,7 +385,26 @@ async function journey(context, url, dir, xr, size, fault = false) {
     }
     await record('global', await select(page, 'preview-results-global'), 'preview');
     const songId = evidence.home.songs[0];
-    await record('editor', await select(page, `preview-song-${songId}`), 'preview');
+    const songKey = `preview-song-${songId}`;
+    // A peek at the row in the short XR viewport is not a selectable target.
+    let previousY = null;
+    for (let step = 0; step < 6; step++) {
+      const settled = await page.waitForFunction(({ key, previousY }) => {
+        const items = [...window.__integration.round5.kit.items];
+        const item = name => items.find(p => (p.key ?? p.name) === name && p.alive && !p.removing);
+        const song = item(key), down = item('preview-songs-down'), up = item('preview-songs-up');
+        if (!song || (previousY !== null && (song.y === previousY || (down?.disabled && up?.disabled)))) return false;
+        const clipped = song.scrollViewports?.some(v => song.y + song.h / 2 > v.y + v.h + .01);
+        return { y: song.y, scroll: !!(clipped && song.disabled && down?.target?.live && !down.disabled) };
+      }, { key: songKey, previousY });
+      const { y, scroll } = await settled.jsonValue();
+      await settled.dispose();
+      console.log('First song position', songKey, y, { scroll });
+      if (!scroll) break;
+      previousY = y;
+      await select(page, 'preview-songs-down');
+    }
+    await record('editor', await select(page, songKey), 'preview');
     assert.equal(await page.evaluate(() => window.__integration.round5.previewSnapshot.songId), songId);
     await select(page, 'preview-song-close');
     if (fault) {
