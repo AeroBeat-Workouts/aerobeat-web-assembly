@@ -1,6 +1,9 @@
 # Latest shared-screen release candidate
 
-**Dec 18, 8:36 PM ET — 467, 0ruxr #1380.** All three Latest deliveries received by bb75. No provider blocker. No more standalone publishes queued.
+**Dec 18, 9:20 PM ET — 467, 0ruxr #1380.** All three Latest deliveries received by bb75. No provider blocker. No more standalone publishes queued.
+
+- **Next: dc445 settled Guest capture.** Spark-D’s browser was occupied at the scheduled check. Spark-C had 10,711 MiB free, below the 11,264 MiB guard. No browser launched. Check D at the next hourly wake unless a new handoff arrives first.
+- Latest Game `f4a4ce77` automation passed 83/84 (`20261218-205252-game/results.tsv`). Flat camera-continue passed. The only failure was the pre-Home VR controller T-pose measurement with the old driver. No rerun.
 
 - Verified public Game `f4a4ce77` (`zJkqXtuV`), Demo `b16e1fa9` (`BXjr9OrL`), UI `7420297`, renderer `28131af`, unchanged Gameplay `27460161`. The Game bundle includes No Hop and texture reuse. Sent pins to c19 for wybyi #1957 athlete checks. Serving is not installed behavior or physical VR acceptance.
 - **Next batch:** bb75 approved f2bk9 #1945 `e3026ae8` test-only with the next cleared handoff, not alone. No rerun tonight. Possible 5ba9 xkchc #1952 / kn88t #1951 handoff after 10:30 PM ET; wait for actual scope and pins. Notify 5ba9 before publishing. Latest only.
