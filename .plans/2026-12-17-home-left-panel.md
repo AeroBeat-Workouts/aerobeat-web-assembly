@@ -1,5 +1,13 @@
 # Restore Home weekly workout progress
 
+## Dec 19 — waiting for signed Home totals
+
+Assembly egxgb and UI fg2h #277 are integrated. Guest checks on Game f4a4ce77+ passed: five stat clicks stayed on Home on desktop and phone. Community tabs stayed separate on all four Game/demo routes; this does not prove feed availability. Game and demo bundles were unchanged at 2:00 PM ET. Repeat Guest checks only on a changed build.
+
+Next: review 467’s authorized signed-in Latest evidence for lifetime Time and Calories, with no Home edit or navigation targets. Local fixtures do not qualify. Update `signed` and `panel-served` before closing both tickets. 467 owns 5xrbr #1929 separately.
+
+## Earlier checks
+
 Dec 18, 2:56 PM ET · aerobeat-web-assembly-egxgb supersedes prior Home click and hover requirements. Owner session-1916e207-b959-47b5-9d19-a0b68fb43901. Tracker: panel, totals, panel-vr, panel-served. Remove the Home editor action and tile backgrounds. Leave space below weekdays. Keep Time below Level and Calories below Points, including missing-data dashes. Use short values. Update tests and docs, check desktop, mobile and emulated VR, copy reviewed captures to Cookie and hand both topics to 467 for Latest.
 
 Dec 18, 3:23 PM ET · Local build passed. Assembly home-v2.js 829ccd50 + UI home.js b55d9e69: 52/52 tests, desktop and phone Guest clicks, populated local examples and Quest 2 emulation. Reviewer cdfd82af found no product mismatch. The emulated ray crosses the Calories dash; VR verifies visible parts and no targets, not a physical headset click. Pico evidence: /tmp/home-b1916/egxgb. Next: integrate both fix/egxgb-home tips through 467 and repeat Guest checks on Latest. Signed reload and totals remain with 467.
