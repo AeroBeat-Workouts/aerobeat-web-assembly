@@ -1,8 +1,10 @@
 # Ship Quest AR passthrough
 
-In progress • aerobeat-web-assembly-24n9o • session-1d13a416-4b71-4124-9ee0-313d276a4f59 • goal cap Maximum safe integer
+Delivered • aerobeat-web-assembly-24n9o • session-1d13a416-4b71-4124-9ee0-313d276a4f59
 
-Use the existing renderer contract at 714cc5db, docs/decisions/quest-ar-passthrough.md. Local Game and Demo checks passed. Next: verify the published Guest experience after 467 ships Latest. Derrick checks physical Quest. Live tracker keys: nav, menu, lane, vr, demo, latest. No new design reference; preserve existing approved baseline except requested icon.
+Latest Game C7q1Ywda passed the Guest check at 7:49 PM ET on Dec 18. Spark-C Quest emulation reported Assembly 7020e0c6+, UI e3fe639 and renderer 5696ff2. Selecting the locked dotted headset kept Guest on Home in opaque VR. There was one VR request, no session end and no AR request. Cookie’s latest directory holds both eyes and ar.json. Removed Spark-C and Spark-D scratch. All five local checks and the installed Guest check passed. Pro used a local fixture only. Derrick checks physical Quest.
+
+Renderer contract: 714cc5db, docs/decisions/quest-ar-passthrough.md. Live tracker keys: nav, menu, lane, vr, demo, latest. No new design reference; preserve existing approved baseline except requested icon.
 
 1. Checkpoint isolated review/24n9o-ar topics from assembly 65a02659 and UI 2bcbd1dd. Keep shared trees untouched.
 2. Connect web-ui navigation and assembly host. Require Pro, real immersive-ar, transparent clear and startup guard. Separate all environment draws from foreground only in AR. Hide the menu theme and feather gameplay around the lane. Restore VR on explicit entry. Document use and limitations.
@@ -38,4 +40,4 @@ Verified worker launches and results:
 
 ## Demo exclusion
 
-Spark-C ran the built Demo Home on 579671d3, renderer 857d166 and UI 4e7a672, before and after the fb6fd9b0 icon change. Both builds advertised immersive AR. Both had the same 30 selectable targets with identical positions and sizes. Neither had an AR item or DOM button. The 1280×720 captures differed by 1.02% mean RGB intensity, mostly the animated water. Cookie’s demo directory alongside guest and pro holds both PNGs, target lists and diff. Reported to 467 and bb75 at 7:39 PM ET. Removed Spark-C scratch. The remaining check is Guest on published Latest Game, not the older BjSsczea bundle.
+Spark-C ran the built Demo Home on 579671d3, renderer 857d166 and UI 4e7a672, before and after the fb6fd9b0 icon change. Both builds advertised immersive AR. Both had the same 30 selectable targets with identical positions and sizes. Neither had an AR item or DOM button. The 1280×720 captures differed by 1.02% mean RGB intensity, mostly the animated water. Cookie’s demo directory alongside guest and pro holds both PNGs, target lists and diff. Reported to 467 and bb75 at 7:39 PM ET. Removed Spark-C scratch. The served Guest result is recorded above.
