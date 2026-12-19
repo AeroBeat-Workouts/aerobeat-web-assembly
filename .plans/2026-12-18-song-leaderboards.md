@@ -8,7 +8,7 @@ Reviewer 66c97413 confirmed xr25 points but spotted Flow-only accuracy (71.9% in
 
 Recovered Spark-D `xyquq-xr/xr27` after the SSH disconnect. Build `integration-CZXuB5Cc` shows 70 Flow and 28 Boxing hits across 233 targets: grade E and 42.0% twice on the Results canvas. The 29,457 points matched song, workout, one completed 201 and reopened Personal Best and Latest. Fresh QA 116f3157-3920-491c-91d0-1d089d9b14fc (verified running, then settled) independently checked judgments, both panels and HTTP. The original runner failed: it excluded 19 Almost hits and rounded instead of flooring tenths. Corrected scratch assertion replay distinguished xr25 from xr27. See `score26.log`, `xr27-diagnosis.md`, `desktop-results-panel.png` and `desktop-refreshed-personal.png`. No full-frame or green original runner claim.
 
-Backend 2 is rebuilding the exact catalog inventory after a reboot (xyquq.1). The 152,871 listed objects may include Latest selections; do not count them as verified coverage. Native recovery reported three fetch failures; Coordinator notified. Await installed retention, authorized Create (xyquq.2), and release evidence before closure.
+Backend 2 is rebuilding the exact catalog inventory after a reboot (xyquq.1). The 152,871 listed objects may include Latest selections; do not count them as verified coverage. The Lead goal recovered. Release intake is separately on hold: 467’s plan at 5e854386 queues 79288db6 for the first batch after bb75 clears Pico KEEP. Check the combined build in emulation and as Guest before serving. Await installed retention, authorized Create (xyquq.2), and release evidence before closure.
 
 ## Mix scoring — Dec 18, 9:24 PM ET
 
