@@ -223,8 +223,9 @@ function selectedBridgeApi(bundle, recipe, archive) {
     const url = new URL(input);
     const provider = providerZipResponse(input, options, archive);
     if (provider) return provider;
-    // The public package GET is CDN-cacheable and never carries the bearer.
-    assert.equal(new Headers(options.headers).get('authorization'), url.pathname.endsWith('/package') ? null : 'Bearer source-test-token');
+    // Selected (musicalVariants) reads, including the package GET, keep the
+    // bearer: the service checks the athlete's tier before serving them.
+    assert.equal(new Headers(options.headers).get('authorization'), 'Bearer source-test-token');
     assert.ok(!url.pathname.endsWith('/audio'), 'BeatSaver never requests signed API audio');
     if (url.pathname === "/v1/picks") assert.deepEqual(JSON.parse(options.body).recipe, recipe);
     else assert.deepEqual(JSON.parse(url.searchParams.get("musicalVariants")), recipe.musicalVariants);

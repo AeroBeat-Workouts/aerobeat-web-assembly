@@ -98,6 +98,10 @@ export function createApiClient({ fetch: fetchImpl = globalThis.fetch.bind(globa
           // Keep the native response, not a reserialized package graph. Root still
           // reads normal transport metadata; Content parses/validates its own text.
           jsonText = await songPreparationWait(response.text(), signal);
+          // Package text is large: parse it in a fresh task, not the frame that
+          // finished the download (scheduler.yield where supported, else inline).
+          const scheduler = /** @type {{scheduler?: {yield?: () => Promise<void>}}} */ (/** @type {unknown} */ (globalThis)).scheduler;
+          if (typeof scheduler?.yield === "function") await songPreparationWait(scheduler.yield(), signal);
           body = obj(JSON.parse(jsonText));
         } else body = obj(await songPreparationWait(response.json(), signal));
       } catch { signal?.throwIfAborted(); body = null; jsonText = undefined; }
@@ -727,7 +731,7 @@ export function createApiContent({ game, say, search = globalThis.location?.sear
     preparationKey: apiSongPreparationKey,
 
     /** @param {ApiMap} map @param {"daily" | "playlist"} [via]
-     * @param {{signal?: AbortSignal, checkpoint?: () => Promise<void>, recipe?: SelectedRecipe | null, beatsaverDifficulty?: number, resumeJob?: import('./next-song.js').SongJob, selectedPick?: import('./next-song.js').SelectedPick, background?: boolean, readOnly?: boolean, prewarmAudio?: boolean, onProgress?: (progress: SongProgress) => void}} [background]
+     * @param {{signal?: AbortSignal, checkpoint?: () => Promise<void>, recipe?: SelectedRecipe | null, beatsaverDifficulty?: number, resumeJob?: import('./next-song.js').SongJob, selectedPick?: import('./next-song.js').SelectedPick, background?: boolean, readOnly?: boolean, prewarmAudio?: boolean, prewarmPrograms?: boolean, onProgress?: (progress: SongProgress) => void}} [background]
      * Foreground now has a signal too; background:false distinguishes it from prefetch. */
     prepare: async (map, via, background) => {
       const signal = background?.signal;
