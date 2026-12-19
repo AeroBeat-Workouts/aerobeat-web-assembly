@@ -112,6 +112,8 @@ test('actual Root bindRound5 uses the sole native CV only for its current visibl
   m.xr.active = true; disabled(); m.xr.active = false; mapped();
   m.hidden = true; disabled(); m.hidden = false; mapped();
   input = 'vr'; disabled(); input = 'webcam'; mapped();
+  context.cameraMenuControls.set('mouse-only'); disabled();
+  context.cameraMenuControls.set('two-hand-hold'); mapped();
   context.menu = {}; disabled(); context.menu = m; mapped();
   host.dispose(); assert.equal(writes.at(-1), null);
   const count = writes.length; tick(); assert.equal(writes.length, count);
@@ -126,6 +128,8 @@ test('normal integration never mounts the standalone camera/CV factory', () => {
 });
 
 test('camera menu preference validates its closed enum, defaults and survives device-local reload', () => {
+  assert.equal(CAMERA_MENU_CONTROL_OPTIONS[0].id, 'mouse-only');
+  assert.equal(CAMERA_MENU_CONTROL_OPTIONS[0].label, 'Mouse Only');
   assert.deepEqual(CAMERA_MENU_CONTROL_OPTIONS.map(option => option.id), WEBCAM_CONTROL_MODES);
   const rows = new Map(), storage = { getItem: key => rows.get(key) ?? null, setItem: (key, value) => rows.set(key, value) };
   for (const stored of [null, 'garbage', '"either"', '{}', '[]', '42', '"vr"']) {

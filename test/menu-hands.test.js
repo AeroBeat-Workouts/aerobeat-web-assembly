@@ -352,6 +352,19 @@ for (const [reason, interrupt] of Object.entries({
   });
 }
 
+test('Mouse Only releases an active hold and ignores new camera samples until switched back', t => {
+  const f = fixture(t), wrists = [{ x: 80, y: 100 }, { x: 120, y: 100 }];
+  f.hands.setWrists(wrists); f.frame(0); f.frame(HOLD_MS - 1);
+  assert.equal(f.hands.setWebcamControlMode('mouse-only'), 'mouse-only');
+  assert.equal(f.hands.tracking, false);
+  f.event('click'); f.hands.setWrists(wrists); f.frame(HOLD_MS); f.frame(3 * HOLD_MS);
+  assert.equal(f.hands.tracking, false);
+  assert.deepEqual(f.inputs, ['click']);
+  f.hands.setWebcamControlMode('two-hand-hold');
+  f.hands.setWrists(wrists); f.frame(4 * HOLD_MS); f.frame(5 * HOLD_MS);
+  assert.deepEqual(f.inputs, ['click', 'dwell']);
+});
+
 for (const mode of WEBCAM_CONTROL_MODES) {
   test(`mouse/touch and VR retain original rules with webcam setting ${mode}`, (t) => {
     const f = fixture(t); f.hands.setWebcamControlMode(mode);
