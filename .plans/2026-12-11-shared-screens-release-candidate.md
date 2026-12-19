@@ -1,5 +1,12 @@
 # Latest shared-screen release candidate
 
+**Dec 18, 7:44 PM ET — 467, 0ruxr #1380.** Spark-C passed the menu SDK check and 56/56 AR, Home, Settings and surroundings tests after supplying missing dependencies. Notified 5ba9 and verified Latest branches Game `7020e0c6`, UI `e3fe6393`, Demo `579671d3`, renderer unchanged `5696ff2`. Await public entries and owner QA. Continue combined Create conflict resolution while the watcher builds.
+
+**Dec 18, 7:41 PM ET — 467, 0ruxr #1380.** 1d13 cleared the AR Demo dependency: unchanged 30 Home targets and geometry, no AR control, 1.02% mean channel difference in animated scenery. Test the standalone Game `165f4c35` and UI `b9581e26` trees on Spark-C. Spark-D lacked memory after the first SDK check could not resolve PlayCanvas. Notify 5ba9 before Latest publication, then verify both served entries and notify bb75 and 1d13.
+
+- Next: combined pqbf and xyquq.2. The two scoring changes together preserve Preview bookmarks and art with the missing-board guard in tree `30feafa4`. Resolve Create conflicts in app and Preview share before testing. No uploads. Then take 5ba9's Avatar cleanup for rofj3. Winter change cancelled: emulator stalls, not a theme defect.
+- c99a owns Resume. c19 reports #1945 squeeze and calibration passed on Latest #1954 with the test-only change; later difficulty cycling failed separately. Guest Search still needs browser headroom.
+
 **Dec 18, 7:30 PM ET — 467, 0ruxr #1380.** #1954 served `e2a04749` (`BjSsczea`), same UI, renderer and Demo as #1953. Verified the public entry restores Between and Results framing and retains wrist tracking on Pause. Notified c99a for real Resume QA and reported delivery to bb75. Spark-D Guest Search stopped before browser launch at 8,295 MiB free. Check Spark-C's browser setup or wait for headroom. Leave 8–10 GiB free and stay below about 92% used. CPU only. If Pico is low, bb75 permits Spark publication or Cookie after notice to d519, excluding 2:00–2:45 AM ET on Cookie.
 
 1. Hold AR for Demo confirmation. Then integrate pqbf #443 Game `3846857a` and UI `9d149bad` with xyquq catalog `2ce6abd8`, UI `96b71584`, Demo `99d55229` and **both** xyquq.2 Game changes `c88d17dc` then `df6dc584` for normal consent. `4138b560` is test only. a647 reports service `4fcda894` includes the dependency. Combined QA and clearance before publication. No signed actions or uploads here.
