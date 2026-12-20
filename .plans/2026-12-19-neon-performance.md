@@ -2,7 +2,9 @@
 
 Owner: Astra (formerly Neon) session-0b3dada8-2539-43c3-bd36-32de19a405b6. Coordinator bb75 assigns Spark C (CPU only) and coordinates actual Quest checks. Lead 81cfd4e4 succeeds 467 for integration; no promotion here. Goal cap: Maximum safe integer.
 
-Current decision Dec 20 12:21 PM ET: Latest Game be2d3ae9 / UI 5735712 passed Guest Aqua checks for 5yftn and gev46. Sent wide footer result to 81cfd4e4. Demo bb5ec9bc passed at 12:24 PM ET. Next: profile fake webcam setup without starting a workout. Compare the separate shader candidate when ready. No plays or physical-device access here.
+Current decision Dec 20 12:21 PM ET: Latest Game be2d3ae9 / UI 5735712 passed Guest Aqua checks for 5yftn and gev46. Sent wide footer result to 81cfd4e4. Demo bb5ec9bc passed at 12:24 PM ET. Next: compare the separate shader candidate when ready. Leave tmcle as a low-priority follow-up unless prioritized.
+
+Dec 20 12:29 PM ET, ccjt9: Latest Game d09c2d0e / UI 5735712 Guest Aqua, 1024×640, Spark C software browser with synthetic test pattern. Setup → Webcam: feed ready at first sampled 2.60 s, 640×480, frame version 32 → 284. No person, pose or calibration claim. Draw interval p95 67.6 ms before and 67.3 ms during tracking, no long tasks in either steady window. A second 12 s sample traced 158 uploads each to the live feed, Back and Next. Retained onboarding-v2 calls setOnboardingEnabled on each update; onboarding-shell.js:103 redraws regardless of state. Follow-up tmcle: avoid the two unchanged button repaints without losing input or label changes. No measured slowdown, safe to defer. Evidence .neon-sujsv/camera-DzfwLzxw-frutiger-aqua-tracking.{json,png} and camera-source-DzfwLzxw.log. No plays or physical-device access here.
 
 - Latest Demo 1024×640: clicked build options → Return as calibrated player → Home → More → Settings → Home. Panel assertions passed. More highlighted on Settings, Home highlighted again on return. Evidence .neon-sujsv/demo-5735712-more.log and demo-5735712-{home,more,return-settings,return-home}.png. Use bb5ec9bc tools/e2e.mjs:218–257, not the older #demo selector. Settings is inside More at this width.
 
