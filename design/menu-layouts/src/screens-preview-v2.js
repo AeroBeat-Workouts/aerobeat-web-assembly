@@ -113,7 +113,7 @@ function modifierScoreLine(id, m, mode) {
     removedFlowBombs: id === 'nobombs' && m.noBombs,
     hasFlow: mode !== 'boxing',
   });
-  return percent === normal ? null : `${percent / normal}× score`;
+  return percent === normal ? null : `${percent / 100}× score`;
 }
 
 // ---- Charts (Derrick 11:40 items 3–5) ---------------------------------------------------------------------------
