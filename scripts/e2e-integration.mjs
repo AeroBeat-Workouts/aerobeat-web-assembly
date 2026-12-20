@@ -4429,8 +4429,10 @@ async function round5FirstVertical(J) {
       && baseline.obstacles === true && baseline.modifiers.find(m => m.id === 'noObstacles')?.selected === false);
     await snapshot('options');
     for (const level of [1, 2, 3, 4, 5, 'auto']) {
-      const choice = await pressPreview('preview-difficulty');
-      must(`${J.j} free difficulty cycles to ${level}`, !choice.locked && (await options()).difficulty === level && !await premiumVisible());
+      const chooser = await pressPreview('preview-difficulty');
+      const choice = await pressPreview(`aerobeat-${level === 'auto' ? 0 : level}`);
+      must(`${J.j} free difficulty selects ${level}`, !chooser.locked && !choice.locked
+        && (await options()).difficulty === level && !await premiumVisible());
     }
     const beforeCharts = await probe('before-charts');
     const charts = await select('preview-charts', true);
