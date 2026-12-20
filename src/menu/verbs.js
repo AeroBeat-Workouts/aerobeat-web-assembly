@@ -50,10 +50,10 @@ export const SPIN_MAX_RAD_S = 12;
  * One pointer position, prepared by the runtime: x/y in the same pixels as hands.js (canvas CSS px
  * on screens, design px in VR), its world ray (o, unit d), and whether it is on a menu target or
  * inside the menu band; t: when it was there (ms, the `now` clock; a pointer event's timeStamp), else now.
- * @typedef {{x: number, y: number, o: Vec3, d: Vec3, onTarget: boolean, inBand: boolean, endpoint?: Vec3, t?: number}} VerbPointer
+ * @typedef {{x: number, y: number, o: Vec3, d: Vec3, onTarget: boolean, inBand: boolean, endpoint?: Vec3, grip?: Vec3, t?: number}} VerbPointer
  */
 /** @typedef {{point: Vec3 | null}} PopHit */
-/** @typedef {{phase: "start" | "move" | "end", point: Vec3, uv: [number, number]}} StrokeEvent */
+/** @typedef {{phase: "start" | "move" | "end", point: Vec3, uv: [number, number], grip?: Vec3}} StrokeEvent */
 /** @typedef {{direction: Vec3, point: Vec3}} LaunchEvent */
 /** @typedef {{angularVelocity: Vec3}} SpinEvent angular velocity in rad/s about world axes (a copy) */
 /**
@@ -219,15 +219,15 @@ export function createVerbs({ pc, now = () => performance.now(), paused = () => 
     return best;
   }
   /** @typedef {{s: Surface, point: Vec3, uv: [number, number]}} Stroke */
-  /** @param {NonNullable<ReturnType<typeof surfaceHit>>} h @returns {Stroke} */
-  function startStroke(h) {
-    h.s.onStroke({ phase: "start", point: h.point, uv: h.uv });
+  /** @param {NonNullable<ReturnType<typeof surfaceHit>>} h @param {Vec3} [grip] @returns {Stroke} */
+  function startStroke(h, grip) {
+    h.s.onStroke({ phase: "start", point: h.point, uv: h.uv, grip });
     return { s: h.s, point: h.point, uv: h.uv };
   }
-  /** @param {Stroke} k @param {NonNullable<ReturnType<typeof surfaceHit>>} h */
-  function moveStroke(k, h) {
+  /** @param {Stroke} k @param {NonNullable<ReturnType<typeof surfaceHit>>} h @param {Vec3} [grip] */
+  function moveStroke(k, h, grip) {
     k.point = h.point; k.uv = h.uv;
-    k.s.onStroke({ phase: "move", point: h.point, uv: h.uv });
+    k.s.onStroke({ phase: "move", point: h.point, uv: h.uv, grip });
   }
   /** @param {Stroke} k */
   const endStroke = (k) => k.s.onStroke({ phase: "end", point: k.point, uv: k.uv });
@@ -451,7 +451,7 @@ export function createVerbs({ pc, now = () => performance.now(), paused = () => 
     if (!sp && p.endpoint) {
       const s = surfaces.find((s) => s.endpoint && s.enabled && s.entity.enabled);
       if (!s || [...presses.values()].some((r) => r.stroke?.s === s)) return false;
-      const stroke = startStroke({ s, point: p.endpoint, uv: [0.5, 0.5], t: 0 });
+      const stroke = startStroke({ s, point: p.endpoint, uv: [0.5, 0.5], t: 0 }, p.grip);
       presses.set(id, { stroke, spin: null, stroked: true });
       return true;
     }
@@ -475,7 +475,7 @@ export function createVerbs({ pc, now = () => performance.now(), paused = () => 
     const { s } = r.stroke;
     const h = !ok ? null : p.endpoint && s.endpoint && s.entity.enabled
       ? { s, point: p.endpoint, uv: r.stroke.uv, t: 0 } : surfaceHit(s, p.o, p.d);
-    if (h) moveStroke(r.stroke, h);
+    if (h) moveStroke(r.stroke, h, p.grip);
     else { endStroke(r.stroke); r.stroke = null; }
   }
   /** A press ended: a stroke ends, a grab lets go with its flick. @param {unknown} id @param {number} [t] when (ms) */
@@ -596,6 +596,8 @@ export function createVerbs({ pc, now = () => performance.now(), paused = () => 
     press, grab, move, release, click, wrists, update,
     /** Whether pointer `id` is pressed. @param {unknown} id */
     pressed: (id) => presses.has(id),
+    /** @param {unknown} id */
+    drawing: (id) => Boolean(presses.get(id)?.stroke),
     /** Whether verbs respond now (not paused: the menu is not hidden). */
     get active() { return active(); },
     /** Probe hooks. */

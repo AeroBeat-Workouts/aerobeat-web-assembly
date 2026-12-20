@@ -906,7 +906,8 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
   const slateRay = new pc.Color(52 / 255, 69 / 255, 101 / 255);
   xr = createXr({
     pc, app, cam, rig, hands, rayToDesign, equipmentRayOrigin, onEntry: onXrEntry,
-    drawRay(origin, point, color, active) {
+    drawRay(origin, point, color, active, source) {
+      if (theme.id === 'new-years' && source.squeezing && verbs.drawing(squeezeIds.get(source))) return;
       if (!selectorsVisible || screen.id === 'hidden' || showXrBeam?.() === false) return;
       const beam = beams[beamCount++] ??= createXrBeam(pc, app);
       const ink = theme.id === 'new-years' ? (active ? goldRay : slateRay) : color;
@@ -965,8 +966,12 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
   function gripPointer(source, o, d) {
     const origin = xr.menuOrigin(source, o);
     const menu = rayToDesign(origin, d);
+    // Use the native grip, never the equipment or UI ray tip, for the handheld stick.
+    const controller = /** @type {import('playcanvas').XrInputSource} */ (source);
+    const grip = theme.id === 'new-years' ? (controller.getPosition() ?? o) : undefined;
     return { x: menu?.x ?? 0, y: menu?.y ?? 0, o, d, onTarget: Boolean(menu?.overControl),
-      inBand: Boolean(menu && inBand(menu.x, menu.y)), endpoint: xr.beamTip(origin, d).clone() };
+      inBand: Boolean(menu && inBand(menu.x, menu.y)), grip,
+      endpoint: grip ? d.clone().mulScalar(.36).add(grip) : xr.beamTip(origin, d).clone() };
   }
   /** @type {Map<unknown, {source: unknown, squeeze: true}>} */
   const squeezeIds = new Map();      // source -> its grab's press id (a source can hold trigger and squeeze at once)
