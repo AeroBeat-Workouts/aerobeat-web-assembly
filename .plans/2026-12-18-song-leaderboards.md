@@ -2,7 +2,15 @@
 
 Dec 18, 2026 · aerobeat-web-assembly-xyquq #1933 · owner session-a6479cff-da53-4f1a-9b6c-ea32ca4227c1 for bb75 · goal cap Maximum safe integer. Derrick approved feia6 at 10:46 AM ET; approval and Create correction recorded verbatim and summarized respectively on xyquq. Build approved by bb75. Backend 2 confirmed the installed API at 5:44 PM ET: 4fcda894, revision 0e4791d8-8b6a-40bb-9e2a-5847336f332f, health 6/6 before and after. Both Latest Guest Preview and Search checks passed. Mix points and whole-song accuracy verified locally. 467 integrated 79288db6 in 878a3fc7. Next: confirm served Mix Results and capture scheduled playlist Results, reopened Personal and matching Global response/render (55fdl #1904 and 55fdl.3 #1911). Installed score retention, authorized uploads and catalog reconciliation remain open. Accuracy explained (owum2); no scoring change. Spark-D synthetic upload and score retention passed locally. No Pico builds or services tonight. Guest Search 570 completed on local Game 5bad5295 with installed reads. Review the scored flow independently before asking 467 to publish. Keep synthetic score writes on the isolated local service only. Keep playlist boards accessible. Bases from 467: Game 2609a820, SDK 4a9e8d42, Demo adb14347. Topic review/xyquq-song, Demo review/xyquq-demo. No deployment or independent shared workouts.
 
-## Current check — Dec 20, 3:04 AM ET
+## Current check — Dec 20, 2:12 PM ET
+
+**Signed Latest follow-up:** bb75 assigned a647 to coordinate with 0b3d between Quest 3 profiling runs. Wait for exclusive use and an existing signed Derrick session. If signed out, leave the checks for Derrick tonight. Account changes needed for the checks, including saved awards, are allowed per bb75 at 2:06 PM ET. No credential entry or copying, purchases, paid spend or gameplay. The Pico helper is for a different account.
+
+- Check Recent against completed songs and playlists newest first (qj2ep), and Your Workouts against the current authored list only (ht3d8; Library handoff 428e7f38).
+- Check whole calories on Home and Results (web-ui-tzgr), plus Level 15, points and badges (igdei). Report sanitized screenshots and outcomes to bb75, c5fe, dd3b and ddfe. No signed pass yet.
+- Latest Game 10a648e8 and UI e7e6508b included the Library and calorie fixes at 2:03 PM ET. Recheck the actual headset build. Results needs an existing run result; do not start a workout. Offline navigation researcher 6b4a0f15-0357-4535-9608-9a2f62aca738 was verified running and stopped when the desktop route was shelved. Lead confirmed the Results guard in the shipped source.
+
+## Playlist checkpoint — Dec 20, 3:04 AM ET
 
 **3vrj6 empty state accepted by bb75.** Await Derrick’s play clearance before checking installed Best and Latest with dates and matching scheduled Global (55fdl #1904). No retry of xyquq.2 #1958. Keep Create pending the uploader. Backend 2 owns xyquq.1 #1937 (161,626/189,907 historical at 2:53 AM ET).
 
