@@ -91,19 +91,25 @@ test('endpoint drawing follows grip only, stops on menu entry and releases once'
   const events = [];
   verbs.addDrawSurface(entity(0, 1.6, -2), {
     vr: 'ray-endpoint', plane: { normal: [0, 0, 1] }, extent: [4, 4],
-    onStroke: ({ phase, point }) => events.push([phase, point.x])
+    onStroke: ({ phase, point, grip }) => {
+      if (point.x && phase !== 'end') assert.equal(grip?.x, point.x - .36);
+      else assert.equal(grip, undefined);
+      events.push([phase, point.x]);
+    }
   });
   const p = ptr([0, 3, -2]);
   assert.equal(verbs.nearestOnRay(p.o, p.d), Infinity);
   verbs.press('trigger', p, { launch: true });
   assert.equal(launches.length, 1);
   assert.deepEqual(events, []);
-  const grip = { ...p, endpoint: p.d.clone().set(1, 2, -1) };
+  const grip = { ...p, grip: p.d.clone().set(.64, 2, -1), endpoint: p.d.clone().set(1, 2, -1) };
   assert.equal(verbs.grab('grip', { ...grip, onTarget: true }), false);
   assert.equal(verbs.grab('grip', grip), true);
   verbs.release('trigger');
-  verbs.move('grip', { ...grip, endpoint: p.d.clone().set(3, 2, 1) });
+  verbs.move('grip', { ...grip, grip: p.d.clone().set(2.64, 2, 1), endpoint: p.d.clone().set(3, 2, 1) });
+  assert.equal(verbs.drawing('grip'), true);
   verbs.move('grip', { ...grip, inBand: true });
+  assert.equal(verbs.drawing('grip'), false);
   verbs.release('grip');
   assert.deepEqual(events, [['start', 1], ['move', 3], ['end', 3]]);
   verbs.grab('grip', grip);
