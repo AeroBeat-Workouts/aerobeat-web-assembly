@@ -85,7 +85,8 @@ export async function loadLibrary(filter, fetchImpl = fetch) {
   const data = await response.json();
   const records = filter === 'for-you' ? (data.state === 'ready' ? [data.workout] : []) : data.playlists;
   const cutoff = today?.date ?? new Date().toISOString().slice(0, 10);
-  const available = records.filter(p => p?.songs?.length && !p.removed && (filter !== 'daily' || p.date < cutoff))
+  const available = records.filter(p => p?.songs?.length && !p.removed
+    && (filter !== 'daily' || (p.date && (p.date < cutoff || p.date === today?.date))))
     .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
   return (await Promise.all(available.map(p => hydratePlaylist(p, options, fetchImpl)))).filter(Boolean);
 }
