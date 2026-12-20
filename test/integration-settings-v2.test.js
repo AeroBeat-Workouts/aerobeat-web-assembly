@@ -14,7 +14,7 @@ bindMenuTheme(aqua);
 
 function fixture(render, initial, { narrow = false, xr = false, callbacks = {} } = {}) {
   globalThis.innerWidth = narrow ? 390 : 1600; globalThis.innerHeight = narrow ? 844 : 1000;
-  const items = new Set(), removed = [], reveals = [], calls = [], text = [], listeners = new Set(), disposals = []; let serial = 0;
+  const items = new Set(), removed = [], reveals = [], calls = [], text = [], listeners = new Set(), disposals = new Set(); let serial = 0;
   const context = new Proxy({ createLinearGradient: () => ({ addColorStop() {} }), measureText(s) { return { width: String(s).length * 7 }; },
     fillText(s) { text.push(String(s)); } }, { get: (obj, key) => key in obj ? obj[key] : () => {} });
   globalThis.document = { createElement(tag) { assert.equal(tag, 'canvas'); return { getContext: () => context }; } };
@@ -22,10 +22,10 @@ function fixture(render, initial, { narrow = false, xr = false, callbacks = {} }
   const menu = { xr: { active: xr }, hands: { targets: [] }, context: { worldAt: (x, y, depth) => new Vec3(x, y, -depth) },
     addTarget(name, _root, handlers) { const target = { name, ...handlers }; this.hands.targets.push(target); return target; },
     app: { on(_e, f) { listeners.add(f); }, off(_e, f) { listeners.delete(f); } } };
-  const kit = { menu, items, onDispose(fn) { disposals.push(fn); },
+  const kit = { menu, items, onDispose(fn) { disposals.add(fn); return () => disposals.delete(fn); },
     add(spec) {
       const p = { ...spec, key: spec.name, id: `${spec.name}#${serial++}`, alive: true, show: 1, want: 1,
-        redraw() {}, set(patch) { Object.assign(this, patch); }, mats: [],
+        redraws: 0, redraw() { this.redraws++; }, set(patch) { Object.assign(this, patch); this.redraw(); }, mats: [],
         base: menu.context.worldAt(spec.x, spec.y, spec.depth ?? 0), root: { enabled: true, setPosition() {} } };
       if (spec.onSelect) { p.target = { name: p.id, onSelect: spec.onSelect }; menu.hands.targets.push(p.target); }
       items.add(p); return p;
@@ -107,6 +107,29 @@ test('actual public Settings and Account bodies keep guest/free Search and Libra
     for (const name of ['v2-nav-search', 'v2-nav-library']) { assert.equal(f.find(name).locked, false); f.select(name); }
     assert.deepEqual(f.calls, [['search'], ['library']]); f.cleanup();
   }
+});
+
+test('Settings retains footer artwork while account, More and busy targets update', () => {
+  const f = fixture(renderSettingsV2, { signedIn: false }, { narrow: true });
+  try {
+    const footer = f.screen.parts.filter(p => p.name.startsWith('v2-nav-'));
+    const search = f.find('v2-nav-search'), more = f.find('v2-nav-more');
+    const account = { signedIn: true, handle: 'Athlete#1234', tierLabel: 'Free' };
+    f.screen.update({ signedIn: false });
+    const header = f.find('v2-top-bar'), before = header.redraws;
+    f.screen.update(account);
+    assert.ok(header.redraws > before);
+    assert.ok(f.draw().includes('Athlete'));
+    assert.deepEqual(footer.map(p => p.redraws), footer.map(() => 0));
+    f.select('v2-nav-more');
+    assert.equal(more.redraws, 1);
+    f.screen.update({ ...account, saving: true });
+    assert.equal(more.redraws, 2);
+    assert.equal(search.target.disabled, true);
+    f.screen.update(account);
+    assert.equal(search.target.disabled, false);
+    assert.deepEqual(footer.map(p => p.redraws), footer.map(p => p === more ? 2 : 0));
+  } finally { f.cleanup(); }
 });
 
 test('Settings uses SDK destinations, forwards native parts and opens Account only from the header', () => {
