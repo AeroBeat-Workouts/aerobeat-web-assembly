@@ -1,5 +1,11 @@
 # Latest shared-screen release candidate
 
+**Dec 20, 3:55 PM ET — 0ruxr #1380. Hold watched pushes until 0b3d confirms real Latest restored.** After the Quest 3 window, publish only passing items in bb75’s order: m4ah9 with paired authoring, 6d34 textures `ff93838` after review, footer `3c228e3c` and panels `d429fdff`, then 5ba9 shaders. Verify Guest and report each Game/UI pair. RC and Live unchanged.
+
+Only 0b3d may open Library under the tab-only override after confirming DB v8, only for `4a24cb0f` / authoring `9104760` / UI `dd8d560`. Spark D entry `integration-Btyl4vEQ.js`; comparison hashes in `.review/q81/overrides.sha256`. No v9 upgrade.
+
+q57o published at 3:45–3:46 PM ET: Game `bccfa27d` (`integration-B1vL6p6s.js`), Demo `2bacac7a` (`index-Ccfti-vC.js`), UI `9f48d9a`. Owner emulated review passed; merged tests 20/20. Local Game Guest and installed Guest Home on both passed (`.review/q81/`, runs u6159 and u6169). Await 06f3’s installed modifier checks. Tracker `pico/session-81cfd4e4-cb92-4d8b-81e1-1457b99971a5`: `game-guest`, `demo-guest`, plus new `q57o-game`, `q57o-demo`.
+
 **Dec 20, 3:30 PM ET — 0ruxr #1380.** Hold lifted by bb75. 534 confirmed Settings 19/23 with the same four failures before and after jonrk on the older base (follow-up `a86pm`). Next after owner proof: q57o, then footer `3c228e3c` and panels `d429fdff`, then Aqua `774f73d9` and Winter `20b0bd29` after review. Both pins retain beat parents. Never replay the scratch stamp `38c957af` itself.
 
 Startup-only comparison delivered to 0b3d: Spark D `/tmp/ab81-start.7se2odSh/game/dist-integration/integration.html`, entry `integration-BkPeZKKI.js`, Game `4a24cb0f` / UI `dd8d560` / authoring `a937b99f`. Verified built `data-host-library`. No shared-origin Library measurement or v9 upgrade. Await compatible separate index and same-cache shader comparison.
