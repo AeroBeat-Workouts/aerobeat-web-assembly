@@ -383,7 +383,8 @@ import { workoutGrade } from '@aerobeat/web-ui/screens';
 // Join the ACTUAL producer and hosted-start methods to the ACTUAL update callback.
 // Do not fabricate fields on run: doing so hid the nonexistent advance flag regression.
 function producedHostRun({ auth = { athlete: null }, posted, xr = false, hostedAdvance = true, active = true, purpose = 'play', single = false, unavailable = [],
-  choices = { mode: 'flow', lane: 'off', knees: true }, calibrationGate = Promise.resolve(), downloaded = false, extraMap = false } = {}) {
+  choices = { mode: 'flow', lane: 'off', knees: true }, calibrationGate = Promise.resolve(), downloaded = false, extraMap = false,
+  download = async song => async () => ({ collectionId: song.id, packageId: song.id }) } = {}) {
   const app = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
   // Execute the actual producer, preparation, native-entry ordering, recovery and
   // visibility guards. Only SDK/DOM boundaries are spies, not copied algorithms.
@@ -421,7 +422,7 @@ function producedHostRun({ auth = { athlete: null }, posted, xr = false, hostedA
   const vertical = { difficulty: 'auto' };
   const api = vm.runInNewContext(`let starting = false; ${artwork}; ${week}; ${identity}; ${closeCalibration}; ${source}; ${recovery}; ${sync}; ${ending}; ${back}; ${endHandler};
     ({startRun, playDownloaded, playSong, retrySongPreparation, skipPreparingSong, stopHostedForNavigation, exitActiveWorkout, endWorkout, backToMenu, refreshSongPreparation, flatGameView, syncBetween, syncFlatGameplay});`, {
-    ...timers, playCountdown, NEXT_SONG_LOOKAHEAD_DELAY_MS, createRunRecipe, selectedApiRecipe, applyRunAuthoredSelection, createSongPreparation, preparationFailureDetails, DOMException,
+    ...timers, playCountdown, NEXT_SONG_LOOKAHEAD_DELAY_MS, songPreparationWait, AbortController, workoutVideo: async () => null, console: { warn() {}, error() {} }, createRunRecipe, selectedApiRecipe, applyRunAuthoredSelection, createSongPreparation, preparationFailureDetails, DOMException,
     fullPlaylistRun, saveGuestScore, leaderboardRun, songBoard, completedWorkout, workoutBoard, workoutGrade, sessionBoards: new Map(),
     boardKey: playlist => playlist.id, publicBoard: { reset() {} }, feverEnvelope() {},
     ...activity, auth, vertical, isApiPlaylist: p => p.source === 'aerobeat-api', crypto: globalThis.crypto, videoEnabled: () => false, refreshRound5: () => updates.push(vertical.homeWeek), isThemePickerTier: () => false, readPlaylistThemeToggle: () => true, pickerStorage: () => null,
@@ -434,14 +435,35 @@ function producedHostRun({ auth = { athlete: null }, posted, xr = false, hostedA
     showFlatGameplay: (phase, view) => { flatUi.phase = phase; flatUi.view = view; views.push({ phase, view }); },
     refreshLibraryPlace() {}, showRound5() {}, showResults() {}, dispatchEvent() {}, CustomEvent: class {}, backButton: { click() {} },
     round5Host: { update: view => updates.push(view) },
-    apiContent: { isApiSong: () => true, download: async song => async () => ({ collectionId: song.id, packageId: song.id }),
+    apiContent: { isApiSong: () => true, download,
       clearPreviewAudio() {}, playlistStarted() {}, playlistFinished: (...args) => { finishes.push(args); return posted; }, songEnded: event => ended.push(event) },
-    nextSong: { ready: () => false, clear() { clears++; }, take: async (...args) => { takes.push(args); if (unavailable.includes(args[1].id)) throw new Error('No selected package'); return { collectionId: 'current', packageId: 'current' }; }, start: (...args) => calls.push(args) }
+    nextSong: { ready: () => false, holds: () => false, clear() { clears++; }, take: async (...args) => { takes.push(args); if (unavailable.includes(args[1].id)) throw new Error('No selected package'); return { collectionId: 'current', packageId: 'current' }; }, start: (...args) => calls.push(args) }
   });
   const data = { collectionId: 'library', packageId: 'downloaded', title: 'Downloaded' };
   const started = downloaded ? api.playDownloaded(data, xr, purpose) : single ? api.startRun(purpose, playlist, maps[0], xr) : api.startRun(purpose, playlist, maps[0], xr, maps);
   return { ...api, vertical, state, snapshot, calls, maps, playlist, started, startingHost, entered, hosting, hostCalls, takes, authored, setups, views, mounts, choices, flatUi, listeners, ended, finishes, menu, cleanup, endCalls, updates, notes, clears: () => clears, lookaheads, fireLookahead };
 }
+
+test('Start reaches native Play without waiting on the remaining downloads, which then run in the background', async () => {
+  const fetched = deferred(), downloads = [];
+  const f = producedHostRun({ download: async song => { downloads.push(song.id); await fetched.promise; return async () => song.id; } });
+  await f.entered.promise;
+  assert.deepEqual(downloads, [], 'no download before native Play');
+  assert.equal(f.hostCalls.length, 1);
+  f.startingHost.resolve(); await f.started;
+  const run = f.state.run;
+  assert.equal(f.mounts[0], run, 'song 1 plays with songs 2..N still downloading');
+  assert.equal(run.hostedStarted, true);
+  assert.deepEqual(downloads, ['next'], 'downloads start once song 1 has started, one at a time');
+  assert.equal(run.pendingDownload.map, f.maps[1], 'song 2 lookahead can join this in-flight download');
+  assert.equal(run.downloaded, undefined);
+  fetched.resolve();
+  for (let i = 0; i < 8 && !run.downloaded; i++) await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(downloads, ['next', 'not-next']);
+  assert.deepEqual([...run.downloads.keys()], [f.maps[1], f.maps[2]]);
+  assert.equal(run.downloaded, true);
+  assert.ok(f.views.every(({ view }) => !/Downloading song/.test(JSON.stringify(view ?? {}))), 'no foreground download card over gameplay');
+});
 
 test('late playable selection reserves the remaining deadline for native startup, not optional lookahead', async t => {
   let now = 0;
@@ -815,7 +837,8 @@ test("host wiring prepares after playback starts rather than before Start, and c
   assert.match(back, /nextSong\.clear\(\)/);
   assert.match(back, /clearTimeout\(run\?\.nextSongTimer\)/);
   assert.match(back, /run\?\.preparation\?\.operation\.cancel\(\)/);
-  assert.match(app, /const selection = run\.startSelection\?\.map === map && run\.startSelection\.key === key\s+\? run\.startSelection\.selection : await nextSong\.take\(run, map, via, options\)/);
+  assert.match(app, /const selection = await nextSong\.take\(run, map, via, options\);/);
+  assert.match(app, /scheduleNextSong\(run\);\n\s*\/\/ Never before Play[^\n]*\n\s*void downloadRemainingSongs\(run, via\);/);
   assert.match(app, /game\.refreshLibrary\(undefined, \{ autoSelect: false, preparedSelection: selection, signal \}\)/);
 });
 

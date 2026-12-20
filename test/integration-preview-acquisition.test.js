@@ -7,7 +7,8 @@ import { createApiContent } from '../src/integration/api-content.js';
 import { serverFinalFixture } from './server-final-fixture.js';
 import { sourceAudioFixture, providerZipResponse, sha256 } from './source-audio-fixture.js';
 import vm from 'node:vm';
-import { createNextSongPreparation } from '../src/integration/next-song.js';
+import { createNextSongPreparation, songPreparationWait } from '../src/integration/next-song.js';
+import { preparationFailureDetails } from '../src/integration/song-preparation.js';
 import { createRunRecipe, selectedApiRecipe } from '../src/integration/run-recipe.js';
 import { previewQueue } from '../src/integration/preview-order.js';
 
@@ -65,9 +66,16 @@ async function harness({ fetchResponse, provider = 'beatsaver' } = {}) {
 const prepare = (h, selected = recipe(), options = {}) => h.content.prepare({ ...map, provider: h.provider }, 'daily', { recipe: selected, background: false, ...options });
 
 const app = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
-test('Workout download waits for native lookahead before importing and never repeats the pick', async () => {
+test('Workout download waits for native lookahead before importing and never repeats the pick', async t => {
   const h = await harness();
+  // The background download stores encoded bytes only: no whole-package parse.
+  const parse = JSON.parse, parsed = [];
+  t.mock.method(JSON, 'parse', (text, ...rest) => { parsed.push(String(text).length); return parse(text, ...rest); });
   const load = await h.content.download(map, 'daily', { recipe: recipe(), signal: new AbortController().signal });
+  const packageLength = JSON.stringify(h.bundle).length;
+  assert.equal(parsed.includes(packageLength), false, 'download never parses the chart family');
+  assert.ok(h.http.some(call => call.url.href === h.sourceDownloadUrl), 'source ZIP is fetched during the download');
+  t.mock.restoreAll();
   assert.equal(h.imports.length, 0);
   assert.equal(h.http.filter(call => call.options.method === 'POST').length, 1);
   const count = h.http.length;
@@ -85,7 +93,7 @@ function appFunction(name) {
   assert.ok(start >= 0, name);
   return app.slice(start, app.indexOf('\n}', start) + 2);
 }
-test('Workout retries only the missing download and primes the exact staged song on advance', async () => {
+test('Workout retries only the missing background download and primes the exact staged song on advance', async () => {
   const h = previewApp();
   await h.start();
   const run = h.c.state.run, second = { ...map, mapId: 'second' }, third = { ...map, mapId: 'third' };
@@ -99,9 +107,12 @@ test('Workout retries only the missing download and primes the exact staged song
     }
     return async next => { imports.push([song.mapId, next.prewarmAudio]); return song.mapId; };
   };
-  const stage = () => h.c.downloadRemainingSongs(run, 'daily', { signal: new AbortController().signal, onProgress() {} }, () => {});
-  await assert.rejects(stage(), /pending/);
-  await stage();
+  // A background failure is logged, never thrown; run.downloaded stays unset.
+  await h.c.downloadRemainingSongs(run, 'daily');
+  assert.equal(run.downloaded, undefined);
+  assert.equal(h.warnings.length, 1);
+  await h.c.downloadRemainingSongs(run, 'daily');
+  assert.equal(run.downloaded, true);
   assert.deepEqual(downloads, ['second', 'third', 'third']);
   assert.deepEqual(imports, []);
   const owner = vm.runInContext('nextSong', h.c);
@@ -110,37 +121,84 @@ test('Workout retries only the missing download and primes the exact staged song
   assert.deepEqual(imports, [['second', true]]);
 });
 
-test('Workout stages each enabled video once, falls back to artwork and honors cancellation', async () => {
+test('Workout stages each later enabled video once, falls back to artwork and stops quietly on cancellation', async () => {
   const h = previewApp();
   await h.start();
-  const run = h.c.state.run, controller = new AbortController(), calls = [];
-  const video = 'https://example.test/one.mp4', missing = 'https://example.test/missing.mp4';
-  run.queue = [video, video, missing].map(video => ({ video, library: true }));
+  const run = h.c.state.run, calls = [];
+  const current = 'https://example.test/current.mp4', video = 'https://example.test/one.mp4', missing = 'https://example.test/missing.mp4';
+  run.map = { video: current, library: true };
+  run.queue = [run.map, ...[video, video, missing].map(video => ({ video, library: true }))];
   run.video = true;
   h.c.workoutVideo = async (url, signal) => {
     calls.push(url);
-    assert.equal(signal, controller.signal);
+    assert.equal(signal, run.downloadController.signal);
     if (url === missing) throw new Error('unavailable');
     return new Blob(['encoded video']);
   };
-  const stage = () => h.c.downloadRemainingSongs(run, 'daily', { signal: controller.signal, onProgress() {} }, () => controller.signal.throwIfAborted());
-  await stage();
-  assert.deepEqual(calls, [video, missing]);
+  await h.c.downloadRemainingSongs(run, 'daily');
+  assert.deepEqual(calls, [video, missing], 'the playing song keeps its streamed source');
   assert.equal(await run.videoFiles.get(video).text(), 'encoded video');
   assert.equal(run.videoFiles.get(missing), null);
+  assert.equal(run.downloaded, true);
   run.downloaded = false;
   run.videoFiles.clear();
-  h.c.workoutVideo = async () => { controller.abort(); throw controller.signal.reason; };
-  await assert.rejects(stage(), { name: 'AbortError' });
+  h.c.workoutVideo = async (url, signal) => { run.downloadController.abort(); throw signal.reason; };
+  await h.c.downloadRemainingSongs(run, 'daily');
   assert.equal(run.videoFiles.size, 0);
   assert.equal(run.downloaded, false);
+  // A replaced run aborts quietly: no write into the old run, no warning.
+  h.c.workoutVideo = async () => { h.c.state.run = { replaced: true }; return new Blob(['late']); };
+  await h.c.downloadRemainingSongs(run, 'daily');
+  assert.equal(run.videoFiles.size, 0);
+  assert.equal(run.downloaded, false);
+  assert.equal(h.warnings.length, 0);
+});
+
+test('song 2 lookahead joins the in-flight background download, and a failed download falls back to normal preparation', async () => {
+  for (const outcome of ['staged', 'failed']) {
+    const h = previewApp(async () => 'normal-selection');
+    await h.start();
+    const run = h.c.state.run, second = { ...map, mapId: 'second' };
+    run.queue = [map, second];
+    const fetched = deferred(), downloads = [], imports = [];
+    h.c.apiContent.download = async song => {
+      downloads.push(song.mapId);
+      await fetched.promise;
+      if (outcome === 'failed') throw new Error('network down');
+      return async next => { imports.push(next.prewarmAudio); return 'staged-selection'; };
+    };
+    const background = h.c.downloadRemainingSongs(run, 'daily');
+    await turn();
+    const owner = vm.runInContext('nextSong', h.c), before = h.calls.length;
+    // Song 1 ends before song 2 is downloaded: the foreground take waits, never fails.
+    let settled = false;
+    const taking = owner.take(run, second, 'daily').then(value => { settled = true; return value; });
+    for (let i = 0; i < 8; i++) await turn();
+    assert.equal(settled, false, `${outcome}: advance waits for the in-flight download`);
+    assert.deepEqual(downloads, ['second'], `${outcome}: no second fetch while the download is in flight`);
+    fetched.resolve();
+    const selection = await taking;
+    await background;
+    if (outcome === 'staged') {
+      assert.equal(selection, 'staged-selection');
+      assert.deepEqual(imports, [false]);
+      assert.equal(h.calls.length, before, 'staged song needs no second preparation');
+      assert.equal(run.downloaded, true);
+    } else {
+      assert.equal(selection, 'normal-selection');
+      assert.equal(h.calls.length, before + 1, 'normal preparation after a failed download');
+      assert.equal(run.downloaded, undefined);
+      assert.equal(h.warnings.length, 1);
+    }
+  }
 });
 
 function previewApp(prepareResult = async () => ({ collectionId: 'normal-family', packageId: 'normal-package' })) {
-  const calls = [], consumed = [], played = [];
+  const calls = [], consumed = [], played = [], warnings = [];
   const playlist = { id: 'daily', maps: [map] };
   const c = vm.createContext({
-    createNextSongPreparation, createRunRecipe, selectedApiRecipe, previewQueue, videoEnabled: () => false, boardKey: value => value?.id ?? null, dataAccountId: () => 'athlete', crypto: globalThis.crypto,
+    createNextSongPreparation, songPreparationWait, preparationFailureDetails, AbortController, DOMException, console: { warn: (...args) => warnings.push(args) },
+    createRunRecipe, selectedApiRecipe, previewQueue, videoEnabled: () => false, boardKey: value => value?.id ?? null, dataAccountId: () => 'athlete', crypto: globalThis.crypto,
     state: { mode: 'menu', run: null, athleteTier: 'admin' },
     vertical: { route: 'preview', playlist, difficulty: 'auto' },
     calibrationUi: { generation: 1, accountId: 'athlete', savedCommit: 'profile' },
@@ -160,7 +218,7 @@ function previewApp(prepareResult = async () => ({ collectionId: 'normal-family'
   });
   const binding = app.slice(app.indexOf('const nextSong = createNextSongPreparation('), app.indexOf('/** GET /v1/inbox'));
   vm.runInContext(binding + '\n' + ['clearPreviewPreparation', 'workoutPreparationSnapshot', 'matchingPreviewPreparation', 'speculativeFirstSong', 'previewPreparationKey', 'preparePreviewSong', 'syncPreviewPreparation', 'startRun'].map(appFunction).join('\n'), c);
-  return { c, calls, consumed, played, playlist, preview: () => c.preparePreviewSong(),
+  return { c, calls, consumed, played, warnings, playlist, preview: () => c.preparePreviewSong(),
     tick: () => c.preparePreviewSong(true),
     start: () => c.startRun('play', playlist, map, true, playlist.maps),
     clear: () => c.clearPreviewPreparation() };
@@ -350,7 +408,8 @@ test('Preview reuses normal preparation without separate warming ports', async (
   assert.doesNotMatch(app, /\b(?:prefetchAudio|clearPreviewAudio)\b/);
   const apiSource = readFileSync(new URL('../src/integration/api-content.js', import.meta.url), 'utf8');
   assert.doesNotMatch(apiSource, /prefetchAudio|clearPreviewAudio|acquireVersion/);
-  assert.match(apiSource, /acquireBeatSaverSourceAudio\(bundle\.audioManifest/);
+  assert.match(apiSource, /beatSaverAudio\(api, song, ports, bundle\.audioManifest\)/);
+  assert.match(apiSource, /acquireBeatSaverSourceAudio\(/);
   assert.match(apiSource, /prepareGeneratedSong\(\{\s*bundle,\s*audio\s*\}\)/);
   assert.doesNotMatch(apiSource, /renderGeneratedSong\(|applyGeneratedAudioEdits\(|encodeVorbis\(/);
   await turn(); assert.equal(h.http.length, 0); assert.equal(h.imports.length, 0);
