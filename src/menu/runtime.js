@@ -869,7 +869,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
   // -------------------------------------------------------------------------
   /** @type {number[]} */
   const targetDepths = [];
-  const rayO = new pc.Vec3(), rayP = new pc.Vec3(), rayS = new pc.Vec3();
+  const rayO = new pc.Vec3(), rayP = new pc.Vec3(), rayS = new pc.Vec3(), rayN = new pc.Vec3();
   /**
    * Where a world ray meets the menu: the nearest target whose plane (at its own camera depth,
    * facing the design camera) it crosses inside the target's hit rectangle plus the wrist radius;
@@ -888,7 +888,14 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
       const rect = rects[t.name];
       if (t.disabled || !rect) continue;
       const depth = rayP.sub2(t.entity.getPosition(), CAM_POS).dot(FWD);
-      const k = (depth - o0) / dn;
+      // Cross the target's own face plane: a tilted world-space part (the VR keyboard) is not
+      // on a camera-facing plane, and that approximation picks a neighbouring key.
+      let k = (depth - o0) / dn;
+      if (t.entity.getWorldTransform && !t.entity.getRotation?.().equals?.(CAM_ROT)) {
+        t.entity.getWorldTransform().getZ(rayN).normalize();
+        const nd = d.dot(rayN);
+        if (Math.abs(nd) > 1e-4) k = rayS.sub2(t.entity.getPosition(), o).dot(rayN) / nd;
+      }
       if (k <= 0) continue;
       rayP.copy(d).mulScalar(k).add(o);
       designProject(rayP, rayS);

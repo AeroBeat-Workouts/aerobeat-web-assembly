@@ -349,19 +349,17 @@ try {
   must('(c) leaving the field does not search', searches.length === before + 1, JSON.stringify(searches.slice(before).map((s) => s.q)));
   await shot('c2-hidden-by-other-target.png');
 
-  // (d) Name and (e) Email: the same shared text entry the Handle/Email screens use.
-  // Leave Search first so its result tiles do not sit under the Handle-sized keyboard.
-  await vrSelect('v2-nav-home');
-  must('Home route before Name/Email', await route('home'));
-  await sleep(1500);
   // gtj6w.3: hover text over controls on the angled side panels turns with the panel.
-  for (const [label, kind, side] of [['(h1) playlist hover card, left panel', 'card', -1], ['(h2) tooltip, right panel', 'tip', 1]]) {
+  // Guest Home has no side-panel playlist cards and Search results face forward, so the card case is optional.
+  for (const [label, kind, side] of [['(h2) tooltip, left filter panel', 'tip', -1], ['(h1) playlist hover card, side panel', 'card', 0]]) {
     const id = await ev(([kind, side]) => {
       const items = [...window.__integration.round5.kit.items];
-      const ok = (p) => p.alive && !p.removing && !p.hidden && p.target?.live && p.containingPanel && !p.containingPanel.frontFacing && Math.sign(p.containingPanel.x - 800) === side;
-      const p = items.find((p) => ok(p) && (kind === 'card' ? typeof p.readPlaylist === 'function' : /^v2-react-\d+-heart$/.test(p.name ?? '') || /^v2-utility-/.test(p.name ?? '')));
+      const ok = (p) => p.alive && !p.removing && !p.hidden && p.target?.live && !p.target.disabled && p.containingPanel && !p.containingPanel.frontFacing
+        && Math.abs(p.containingPanel.x - 800) > 1 && (!side || Math.sign(p.containingPanel.x - 800) === side);
+      const p = items.find((p) => ok(p) && (kind === 'card' ? typeof p.readPlaylist === 'function' : /^search-tab-/.test(p.name ?? '')));
       return p?.id ?? null;
     }, [kind, side]);
+    if (kind === 'card' && !id) { console.log('NOTE (h1) no side-panel playlist card on this route; card yaw covered by validate-hover-yaw'); continue; }
     must(`${label}: source found`, Boolean(id), String(id));
     must(`${label}: ray hovers the source`, await aimId(id));
     await sleep(900);
@@ -377,6 +375,11 @@ try {
     await shot(`h${kind === 'card' ? 1 : 2}-${kind}-side-panel.png`);
   }
   await ev(() => window.__xrDevice.controllers.right.quaternion.set(0, 1, 0, 0)); await sleep(400);
+  // (d) Name and (e) Email: the same shared text entry the Handle/Email screens use.
+  // Leave Search first so its result tiles do not sit under the Handle-sized keyboard.
+  await vrSelect('v2-nav-home');
+  must('Home route before Name/Email', await route('home'));
+  await sleep(800);
   for (const [label, mode, text, rays] of [['(d) Name', 'name', 'skyler', 3], ['(e) Email', 'email', 'ab@cd.ef', 3]]) {
     await ev((mode) => {
       window.__entry = { changes: [], submits: [], cancels: [] };
