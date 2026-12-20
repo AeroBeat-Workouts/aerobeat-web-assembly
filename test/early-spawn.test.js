@@ -34,8 +34,11 @@ for (const distance of [69, 40.2]) test(`Early Spawn: enter together at ${distan
       if (id === 'wall') {
         assert.deepEqual([object.intervalStartMs, object.intervalEndMs], [15000, 17000]);
         assert.ok(object.position.z - object.scale.z / 2 >= -distance - .500001);
-        if (nowMs === 15000) assert.equal(object.scale.z, 12);
+        if (nowMs === 15000) assert.equal(object.scale.z, (object.intervalEndMs - object.intervalStartMs) * defaultRendererTuning.worldUnitsPerMs);
       }
     }
   }
+  const exiting = objects(17000).find(item => item.targetId === 'wall');
+  assert.ok(exiting, 'wall at interval end');
+  assert.ok(Math.abs(exiting.position.z - exiting.scale.z / 2) < 1e-6, 'rear edge at contact plane');
 });
