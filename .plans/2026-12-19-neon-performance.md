@@ -1,6 +1,8 @@
 # Quest gameplay and menu performance
 
-Owner: Astra (formerly Neon) session-0b3dada8-2539-43c3-bd36-32de19a405b6. Coordinator bb75 assigns Spark C (CPU only) and coordinates actual Quest checks. Lead 467 integrates proven topic branches; no promotion here. Goal cap: Maximum safe integer.
+Owner: Astra (formerly Neon) session-0b3dada8-2539-43c3-bd36-32de19a405b6. Coordinator bb75 assigns Spark C (CPU only) and coordinates actual Quest checks. Lead 81cfd4e4 succeeds 467 for integration; no promotion here. Goal cap: Maximum safe integer.
+
+Recovery Dec 20 11:29 AM ET: original Spark jobs gone; both builds survived. No complete paired captures before restart. Direct loopback Guest lacked the hero; routing local build assets under the review origin restored the hero and 98 Aqua draws. The default emulator submitted ten panel draws but gave one eye zero width. Discard those visual samples. Run both variants with stereo explicitly enabled, then use the right controller to open Settings and return Home. Scratch: .neon-sujsv/pair.cjs generates pair.mjs; pair-stats.cjs reads pair-*-home.json. Send results to 81cfd4e4.
 
 Current decision, Dec 20 10:48 AM ET: bb75 approved both fixes. Astra sent UI 4458df8 (footer), f66bc36 (panel-only mesh selection) and Aqua 447eb38 (sparse flat spans) to 467. Menu-kit validation passed, including changed and unchanged selection. Three real mesh sizes preserved sampled positions and normals, default geometry and valid indices. No fix-removal run. 6d349cb9 owns the separate angled gap fix thujg; keep its thickness changes separate.
 
