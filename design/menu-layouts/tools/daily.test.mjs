@@ -47,17 +47,21 @@ test('copyright keys retain provider identity when Preview replaces local song I
 test('playlist artwork survives a BeatSaver 429 without becoming song artwork', async t => {
   const original = globalThis.Image;
   t.after(() => { if (original === undefined) delete globalThis.Image; else globalThis.Image = original; });
-  globalThis.Image = class { async decode() { if (this.src.endsWith('/broken')) throw new Error('bad image'); } };
-  const cover = 'https://example.org/rock.jpg';
+  const requested = [];
+  globalThis.Image = class { async decode() { requested.push(this.src); if (this.src.endsWith('/broken')) throw new Error('bad image'); } };
+  const cover = 'https://api.aerobeat-workouts.com/rock.jpg';
   const limited = await loadDaily(async url => url.endsWith('/daily')
     ? Response.json({ ...playlist, cover }) : new Response(null, { status: 429 }));
   assert.equal(limited.cover?.src, cover);
   assert.equal(limited.songs[0].cover, null);
 
-  const opener = 'https://example.org/song.jpg';
-  for (const supplied of [undefined, 'https://example.org/broken', cover, opener]) {
+  const opener = 'https://api.aerobeat-workouts.com/song.png';
+  const provider = 'https://cfcdn.beatsaver.com/song.jpg';
+  for (const supplied of [undefined, 'https://api.aerobeat-workouts.com/broken', cover, opener, provider]) {
     const result = await loadDaily(async url => Response.json(url.endsWith('/daily')
-      ? { ...playlist, cover: supplied } : { id: 'b', versions: [{ coverURL: opener }] }));
+      ? { ...playlist, cover: supplied, songs: [{ ...songs[0], coverVariants: { png: opener } }, songs[1]] }
+      : { id: 'b', versions: [{ coverURL: provider }] }));
+    assert.equal(requested.includes(provider), false);
     assert.equal(result.songs[0].cover.src, opener);
     assert.equal(result.cover.src, supplied === cover ? cover : opener);
     if (supplied === opener) assert.equal(result.cover, result.songs[0].cover);

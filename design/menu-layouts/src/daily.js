@@ -3,7 +3,8 @@ export const liveDaily = /^\/review\/latest-ui(?:\/|$)/.test(globalThis.location
 export let today = null;
 
 async function artwork(url, signal) {
-  if (!url || signal.aborted || typeof Image === 'undefined') return null;
+  if (typeof url !== 'string' || !url.startsWith('https://api.aerobeat-workouts.com/')
+      || signal.aborted || typeof Image === 'undefined') return null;
   const image = new Image();
   image.crossOrigin = 'anonymous';
   image.referrerPolicy = 'no-referrer';
@@ -39,8 +40,14 @@ export async function loadDaily(fetchImpl = fetch, id = 'daily') {
 async function hydratePlaylist(p, options, fetchImpl) {
     const entries = p.songs.filter(s => s?.provider && s.mapId);
     if (!entries.length) return null;
-    // Start the supplied cover independently of optional BeatSaver metadata.
-    const cover = typeof p.cover === 'string' && /^https:\/\//i.test(p.cover) ? artwork(p.cover, options.signal) : null;
+    // Demo uses decoded images, not GPU textures. Start server artwork before optional metadata.
+    const images = new Map();
+    const image = url => {
+      if (!images.has(url)) images.set(url, artwork(url, options.signal));
+      return images.get(url);
+    };
+    const cover = image(p.coverVariants?.png).then(result => result ?? image(p.cover));
+    const songCovers = entries.map(s => image(s.coverVariants?.png));
     const ids = [...new Set(entries.filter(s => s.provider === 'beatsaver').map(s => s.mapId.toLowerCase()))];
     const details = new Map();
     for (let i = 0; i < ids.length && !options.signal.aborted; i += 20) {
@@ -54,16 +61,15 @@ async function hydratePlaylist(p, options, fetchImpl) {
         }
       } catch { /* Optional metadata must not replace or drop the service songs. */ }
     }
-    const songs = await Promise.all(entries.map(async s => {
+    const songs = await Promise.all(entries.map(async (s, index) => {
       const map = s.provider === 'beatsaver' && details.get(s.mapId.toLowerCase());
-      const version = map?.versions?.find(v => v.state === 'Published') ?? map?.versions?.[0];
       const sec = Number.isFinite(s.seconds) ? Math.floor(s.seconds) : 0;
       return { id: s.provider === 'beatsaver' ? s.mapId : `${s.provider}:${s.mapId}`,
         songKey: `${s.provider}:${s.provider === 'beatsaver' ? s.mapId.toLowerCase() : s.mapId}`,
         title: s.title ?? map?.metadata?.songName ?? s.mapId, artist: map?.metadata?.songAuthorName ?? '',
         sec, length: sec ? `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}` : null,
         video: typeof s.video === 'string' && /^https:\/\//i.test(s.video) ? s.video : null,
-        cover: await (cover && version?.coverURL === p.cover ? cover : artwork(version?.coverURL, options.signal)) };
+        cover: await songCovers[index] };
     }));
     return { id: p.id ?? JSON.stringify(entries.map(s => [s.provider, s.mapId])), name: p.title ?? p.id,
       description: p.description?.trim() || null, date: p.date, owner: 'AeroBeat', daily: Boolean(p.date), free: true,
