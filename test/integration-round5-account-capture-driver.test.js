@@ -305,6 +305,7 @@ function nativeDriver({ tracking = false, vr = false, key = vr ? 'between-pause'
   });
   const harness = { window, part, target, hands, emit, calls, gameplay, snapshotReads: () => snapshotReads };
   const context = vm.createContext({ window, document: { visibilityState: 'visible' },
+    premiumVisible: async () => window.__integration.round5.kit.items.some(p => p.key === 'premium-tip'),
     performance: { now: () => clock ? clock() : now++ }, innerWidth: 1600, innerHeight: 1000,
     J: { j: 'round5-camera' }, round5Input: 'mouse', vrMode: vr, nativeBriefMenu: false, dailyProfile: false, betweenWaitCount: 0, inputAttempts: [], inputs: [],
     ev: async (fn, arg) => {
@@ -576,6 +577,14 @@ test('XR target retirement without fresh native consumption cannot complete a tr
     await assert.rejects(h.run(), /completed trigger hold between-pause/, outcome);
     assert.equal(h.calls.at(-1), 'trigger:0', 'failed holds still release the actual trigger');
   }
+});
+
+test('XR locked difficulty rejects Premium visible before trigger press', async () => {
+  const h = nativeDriver({ vr: true, key: 'opt-difficulty' });
+  h.part.locked = true;
+  h.window.__integration.round5.kit.items.push({ key: 'premium-tip' });
+  await assert.rejects(h.run(), /ray hover alone cannot open Premium/);
+  assert.ok(!h.calls.includes('trigger:1'));
 });
 
 test('XR fresh native consumption passes after frame cap, including locked targets, with bounded action state', async () => {
