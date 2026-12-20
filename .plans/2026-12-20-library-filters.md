@@ -2,13 +2,27 @@
 
 Approved Dec 20 via bb75. In progress. Owner pico/session-c5fe8402-4064-4112-8ebd-ea22b18862a6. Goal cap: Maximum safe integer.
 
-Decision: compare the API data with the actual Library inputs before editing. Next check: distinguish history from authorship and Home’s archive from today. Backend owner handles signed fixture access. Coordinator assigns Spark C/D and 467 integrates Latest. No account writes outside the approved synthetic fixture.
+Decision: ship Daily and Your Workouts first. Backend3 owns the newly approved private history endpoint. 81cf replaces 467 for Latest. No account writes. Use Guest and browser-only synthetic responses on assigned Spark-C. No signed browser access.
+
+## Dec 20 checkpoint
+- Backend3 confirmed prior plays but no authored playlists in the aggregate check. The existing music response separates owned playlists from shares. Picks and ratings are not play history. Agreed GET /v1/library/recent: completed nonpartial events, newest first, typed song keys and playlist IDs. Backend3 deploys after validation.
+- Assembly library/filters: 92f91198 and fd5188c3 include the Home API date without changing the fallback. 8872271b replaces downloaded songs with the current athlete’s playlists. Spark-C build passed with UI e3f410e3, theme 0fc444d8, bundle integration-BDb6u2np.js. Old navigation fixture failed 13/14 on both Daily alone and combined, with missing app dependencies and obsolete import expectation.
+- Next: run Guest and mocked journeys (driver child 080ef018), rerun repaired navigation fixture (child dcf5b103), integrate Recent, then hand tested commits to 81cf. Both children verified running.
 
 ## Goal and tasks
 1. Diagnose assembly aerobeat-web-assembly-qj2ep (Recent), aerobeat-web-assembly-ht3d8 (Your Workouts), aerobeat-web-assembly-xmhw3 (Daily). Reports verbatim in Beads.
 2. Fix only the affected data paths. Check newest played songs and playlists, only authored playlists across visibility settings, and today first without losing prior days or changing Home. Preserve existing safeguards and layout.
 3. Run focused tests and real Library journeys on the assigned Spark. Compare screenshots with the approved baseline where applicable. Hand client commits to 467. Verify Game and Demo on Latest. Session tracker keys recent, authored, daily; three installed rows, pending at intake.
 4. Get independent artifact review, check README and docs for affected guidance, record results, close verified issues and push.
+
+## Diagnosis — Game c3c18990, UI 74202977, Demo bb5ec9bc
+- Exact failures: see verbatim Beads above. Reproduce by opening Library after play and downloading songs, then switch Recent → Your Workouts → Daily. Expect played items, authored lists only and today first respectively.
+- Path and causes: app.js libraryView lines 1680–1697 maps local song downloads to Your Workouts and supplies a literal empty Recent. library-v2.js model consumes these unchanged. Its remote feed line 27 drops today's date with strict `<` against Home’s date.
+- Alternatives: public GET /v1/playlists and /v1/playlists/daily both returned daily-2026-12-20 Hero Showdown, four songs, at 11:30 AM ET. Thus neither server lag nor time zone explains today's exclusion. Even correct personal data cannot reach either hardwired feed. No previous repair attempted. Signed history endpoint and fixture coverage remain unknown; Backend3 checking.
+- Verify before fixing: compare both feeds above, test equality plus future exclusion and previous day; use distinct play, download and author lists. Fix Library only with inclusive date, signed history and own music playlists; preserve Home, bookmarks and Guest isolation.
+- Research child 78fb2c18-c8e2-4d45-a437-96b5c9348865 verified running: trace Daily client/server omission read-only.
+
+Problem: Library filters. Observed symptom: empty, wrong or late results. Root cause: placeholder feeds and exclusive cutoff. Evidence: source and public responses above. Failed approaches: none. Corrective action: use proper feeds and inclusive date. Verification test: three real filter journeys. Related files: app.js, library-v2.js. Remaining uncertainty: signed API coverage.
 
 ## References
 Assembly verification standard Nov 30 and release process Dec 1. Latest Game integration and Latest UI. No new design or release authority.
