@@ -24,7 +24,8 @@ function feed(filter, body, today) {
     // The UI key is not an archive ID. Preview receives the ordered maps directly.
     return playlist ? [{ ...playlist, generated: true }] : [];
   }
-  return (body?.playlists ?? []).filter(p => p?.id && (filter !== 'daily' || (p.date && p.date <= today)))
+  const cutoff = today ?? new Date().toISOString().slice(0, 10);
+  return (body?.playlists ?? []).filter(p => p?.id && (filter !== 'daily' || (p.date && (p.date < cutoff || p.date === today))))
     .map(playlistFromApi).filter(Boolean);
 }
 
@@ -89,7 +90,7 @@ export function renderLibraryV2(kit, initial, actions) {
       const response = await actions.request(path);
       if (removed || token !== epoch) return;
       if (response.status !== 200) throw new Error('Library request failed');
-      remote = feed(filter, response.body, view.today ?? new Date().toISOString().slice(0, 10))
+      remote = feed(filter, response.body, view.today)
         .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
     } catch {
       if (removed || token !== epoch) return;
