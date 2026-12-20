@@ -5,9 +5,9 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { songScorePercent } from '../../../src/integration/song-score.js';
 
-function setup(playlistFacts = {}, account = 'pro') {
+function setup(playlistFacts = {}, account = 'pro', preferences = {}) {
   const source = readFileSync(new URL('../src/screens-preview-v2.js', import.meta.url), 'utf8');
-  const state = { account, handle: 'athlete', input: 'webcam', prefs: { options: { difficulty: 'auto' }, charts: 'aerobeat' } };
+  const state = { account, handle: 'athlete', input: 'webcam', prefs: { options: { difficulty: 'auto' }, charts: 'aerobeat', ...preferences } };
   const playlist = { id: 'fixture', name: 'Fixture', total: '3:00', songs: [{ title: 'First', artist: 'Artist' }, { title: 'Second', artist: 'Artist' }], ...playlistFacts };
   let model, actions;
   const updates = [], accounts = [], shares = [], nav = { current: 'home-v2-preview' };
@@ -33,6 +33,44 @@ function setup(playlistFacts = {}, account = 'pro') {
   open(playlist.id);
   return { state, get actions() { return actions; }, updates, model: () => model, open, nav, accounts, shares, saved: context.searchV2State.saved };
 }
+
+for (const account of ['guest', 'free', 'pro']) test(`${account} Beat Effects is a free default-on visual-only modifier`, () => {
+  const h = setup({}, account);
+  const row = () => h.model().modifiers.find(m => m.id === 'beatEffects');
+  assert.equal(h.model().modifiers.filter(m => m.id === 'beatEffects').length, 1);
+  assert.equal(row().label, 'Beat Effects');
+  assert.equal(row().selected, true);
+  assert.equal(row().locked, false);
+  assert.equal(row().disabled, false);
+  assert.equal('scoreLine' in row(), false);
+  const before = JSON.stringify(h.state.prefs.options);
+  for (const selected of [false, true, false]) {
+    h.actions.selectModifier('beatEffects');
+    assert.equal(row().selected, selected);
+    assert.equal(h.state.prefs.modifiers.beatEffects, selected);
+    h.open('another-playlist');
+    assert.equal(row().selected, selected);
+    assert.equal(JSON.stringify(h.state.prefs.options), before);
+  }
+});
+
+test('Beat Effects migrates the actual legacy session preference once and honors an explicit modifier', () => {
+  for (const reactiveTheme of [false, true]) {
+    const h = setup({}, 'guest', { reactiveTheme });
+    assert.equal(h.state.prefs.modifiers.beatEffects, reactiveTheme);
+    assert.equal('reactiveTheme' in h.state.prefs, false);
+    h.actions.selectModifier('beatEffects'); h.open('fixture');
+    assert.equal(h.state.prefs.modifiers.beatEffects, !reactiveTheme);
+    const explicit = setup({}, 'pro', { reactiveTheme, modifiers: { beatEffects: !reactiveTheme } });
+    assert.equal(explicit.state.prefs.modifiers.beatEffects, !reactiveTheme);
+    assert.equal('reactiveTheme' in explicit.state.prefs, false);
+  }
+});
+
+test('Theme no longer supplies a separate Reactive model or action', () => {
+  const source = readFileSync(new URL('../src/screens-theme-v2.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(source, /reactiveTheme|setReactive|\breactive\s*:/);
+});
 
 test('score tooltips follow effective speed, positive Obstacles and mode without invented song factors', () => {
   const h = setup();
