@@ -2183,6 +2183,10 @@ export class AeroGame extends HTMLElement {
       // alongside acquisition/preparation, and join the SAME request before use.
       // A mid-run lookahead skips this: the same graph already warmed them, and
       // shader/GPU work must not compete with the song being played.
+      // 51lp1: warm the surface hosted play actually uses. Warming the element's
+      // own canvas is lost when Start calls attachHosted, whose fresh hosted
+      // world then links its pool programs during song 1.
+      if (options.prewarmPrograms && options.programHost) this.parkRendererInHost(graph, options.programHost);
       const programsReady = options.prewarmPrograms && typeof graph.renderer?.prepareGameplayPrograms === "function"
         ? abortablePreparation(graph.renderer.prepareGameplayPrograms({ signal }), signal) : null;
       if (programsReady) void programsReady.catch(() => {});
@@ -2243,6 +2247,21 @@ export class AeroGame extends HTMLElement {
     if (!options.deferRefresh) await this.refreshLibrary(generation, { autoSelect: false, preparedSelection: selection, signal: options.signal });
     options.signal?.throwIfAborted();
     return selection;
+  }
+
+  /** Menu-idle preparation: build the hosted gameplay world in the menu's app
+   * and park it hidden, the same state every hosted run ends in. Its pool
+   * programs then link before Start, and hosted Start only unparks it.
+   * No-op while gameplay renders or a hosted run owns the renderer.
+   * @param {AeroGame["graph"]} graph @param {{app:any,camera:any,parent?:any}} host */
+  parkRendererInHost(graph, host) {
+    const renderer = graph?.renderer;
+    if (!host?.app || !host.camera?.camera || typeof renderer?.attachHosted !== "function" || typeof renderer.parkHosted !== "function") return;
+    if (this.hostedVr || this.hostedFlat || this.hostedPlayEnding || this.xrPresentation || this.frameLoop || this.bodyCalibration?.running) return;
+    const hosted = renderer.describe?.().hosted;
+    if (hosted?.active || (hosted?.parked && renderer.app === host.app)) return;
+    renderer.attachHosted(host);
+    renderer.parkHosted();
   }
 
   /** Clear only this family's exclusive native preparation, never a newer owner's slot. */

@@ -400,7 +400,7 @@ for (const cached of [true, false]) test(`actual app Preview caller refresh/diff
   // Execute the real app callback, not a duplicate forwarding implementation.
   const app = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
   const callback = app.split('const nextSong = createNextSongPreparation(')[1].split('}, async (selection, { signal }) =>')[0] + '}';
-  const prepare = new Function('apiContent', 'selectedApiRecipe', `return (${callback});`)(content, () => null);
+  const prepare = new Function('apiContent', 'selectedApiRecipe', 'menu', `return (${callback});`)(content, () => null, null);
   let completed = deferred();
   const owner = createNextSongPreparation(async (...args) => { try { return await prepare(...args); } finally { completed.resolve(); } });
   let preview;

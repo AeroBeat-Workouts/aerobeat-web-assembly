@@ -161,7 +161,9 @@ const nextSong = createNextSongPreparation(async (map, via, options, run) => {
     // Audio decode runs off the main thread, so the run-owned lookahead keeps it
     // (that is what makes advance instant). Program warming is GPU/main-thread
     // work already done on this graph before song 1: Home/Preview owners only.
-    ...(options.background ? { prewarmAudio: true, ...(!run.purpose && { prewarmPrograms: true }) } : {}) });
+    // Warm on the menu host that hosted play attaches to, not the element's own canvas.
+    ...(options.background ? { prewarmAudio: true, ...(!run.purpose && { prewarmPrograms: true,
+      ...(menu?.app && menu.context?.camera && { programHost: { app: menu.app, camera: menu.context.camera, parent: menu.rig } }) }) } : {}) });
   options.signal.throwIfAborted();
   if (!selection) throw new Error("The server could not prepare this song");
   return selection;
