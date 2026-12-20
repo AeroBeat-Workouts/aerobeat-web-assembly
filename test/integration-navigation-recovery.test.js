@@ -123,12 +123,12 @@ function fixture(t) {
   };
 }
 for (const [clock, source, date, first] of [
-  ['2026-12-15T22:26:00-05:00', 'api-daily', '2026-12-15', 'Arena Anthems'],
-  ['2026-12-16T00:35:00-05:00', 'api-daily', '2026-12-16', 'Indie Energy'],
+  ['2026-12-15T22:26:00-05:00', 'api-daily', '2026-12-15', 'Indie Energy'],
+  ['2026-12-16T00:35:00-05:00', 'api-daily', '2026-12-16', 'Alt Rock Rush'],
   ['2026-12-15T22:26:00-05:00', 'api-review', '2026-12-14', 'Indie Energy'],
   ['2026-12-15T22:26:00-05:00', 'api-daily', '', 'Indie Energy'],
 ]) {
-  test(`Library Daily excludes the published workout or falls back to UTC: ${clock} ${source} ${date || 'undated'}`, async t => {
+  test(`Library Daily includes the published workout or keeps the strict UTC fallback: ${clock} ${source} ${date || 'undated'}`, async t => {
     t.mock.timers.enable({ apis: ['Date'], now: Date.parse(clock) });
     const h = fixture(t);
     h.context.content = { sources: { playlistOfTheDay: source }, playlistOfTheDay: { date }, recommended: [] };
