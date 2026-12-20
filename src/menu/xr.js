@@ -346,7 +346,7 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, drawRay, equip
     /**
      * Enters the chosen native mode from a fresh user gesture. Resolves after two
      * genuine XR updates and their renders, not merely requestSession success.
-     * Mode switching requires end() then another gesture; AR never falls back to VR.
+     * End the previous mode before entry. The browser may require a fresh gesture.
      * @param {'vr' | 'ar'} [wanted]
      * @returns {Promise<void>}
      */

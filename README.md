@@ -12,7 +12,9 @@ Themes can load full-resolution KTX2 textures through `ctx.loadTexture`. The men
 
 On a headset that supports transparent WebXR sessions, the dotted headset in the top bar opens **Show Surroundings**. This is a Pro feature. Guest and free athletes see a locked control. It is not part of Demo.
 
-From VR, select the dotted headset to leave VR. Select it again on the browser page to enter AR. The browser needs a fresh action for each immersive session. Menus leave the room visible behind the panels. During play, the theme fades out around the lane while equipment, notes and controls remain visible. To switch back, leave AR with the dotted headset, then choose **Enter VR**.
+Select the dotted headset once to switch from VR to AR, or again to return to VR. The game ends the current session and immediately requests the other mode. If your browser refuses the request, select the dotted headset on the browser page to retry AR or **Enter VR** to return to VR.
+
+In AR, menus leave the room visible behind the panels. During play, the theme fades out around the lane while equipment, notes and controls remain visible.
 
 ## Menu cover textures
 
