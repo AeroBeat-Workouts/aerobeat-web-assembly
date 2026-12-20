@@ -17,6 +17,33 @@ const config = vm.runInNewContext(`(${configSource})`);
 const flags = (tier = 'free', cleared = true) => (key) => ({ 'round5-account': tier, 'round5-account-cleared': cleared })[key];
 const selected = ['round5-account-capture'];
 
+test('header retains the first saved webcam ID across a transient Home tracking gap', () => {
+  const start = source.indexOf('const savedWebcamId =');
+  const end = source.indexOf('const waitForWebcamId =', start);
+  assert.ok(start > 0 && end > start);
+  const profile = { units: 'projected_world', height: 1.7 };
+  const c = { source: 'webcam', status: 'measured', tracking: true, fresh: true, calibrationId: 'first', measuredProfile: profile };
+  const observe = vm.runInNewContext(`${source.slice(start, end)} savedWebcamId`, {
+    window: { __integration: { round5: { route: 'home' }, game: { getBodyCalibrationSnapshot: () => c } } },
+    localStorage: { getItem: () => JSON.stringify({ schemaVersion: 1, profiles: { webcam: profile } }) },
+  });
+  const first = observe(null);
+  assert.equal(first, 'first');
+  Object.assign(c, { tracking: false, calibrationId: null });
+  assert.equal(observe(first), false);
+  Object.assign(c, { tracking: true, calibrationId: first });
+  assert.equal(observe(first), false);
+  c.calibrationId = 'second';
+  c.tracking = false;
+  assert.equal(observe(first), false);
+  c.tracking = true;
+  c.measuredProfile = { ...profile, height: 1.8 };
+  assert.equal(observe(first), false);
+  c.measuredProfile = profile;
+  assert.equal(observe(first), 'second');
+  assert.match(source, /previous = await waitForWebcamId\(null\);[^]*?await snapshot\('home'\);[^]*?previous && await waitForWebcamId\(previous\)/);
+});
+
 test('webcam initial countdown requires the visible shared digit, not preparation or resume', () => {
   const start = source.indexOf('() => {', source.indexOf('hosted webcam reaches countdown'));
   const end = source.indexOf(', null, 30000)', start);

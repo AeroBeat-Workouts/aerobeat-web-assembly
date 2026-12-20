@@ -3954,6 +3954,20 @@ async function round5FirstVertical(J) {
     };
     await installNativeObservation();
     await snapshot('setup');
+    // The live ID can disappear during a screenshot even though the saved profile survives.
+    const savedWebcamId = oldId => {
+      const x = window.__integration;
+      if (x.round5.route !== 'home') return false;
+      const c = x.game.getBodyCalibrationSnapshot();
+      if (!c.calibrationId || c.calibrationId === oldId) return false;
+      const saved = JSON.parse(localStorage.getItem('aerobeat.calibration.guest.v1') ?? 'null');
+      return c.source === 'webcam' && c.status === 'measured' && c.fresh === true && c.tracking === true
+        && saved?.schemaVersion === 1 && c.measuredProfile?.units === 'projected_world'
+        && JSON.stringify(saved.profiles?.webcam) === JSON.stringify(c.measuredProfile) && c.calibrationId;
+    };
+    const waitForWebcamId = oldId => page.waitForFunction(savedWebcamId, oldId, { timeout: 120000, polling: 100 })
+      .then(h => h.jsonValue(), () => null);
+    let previous = null;
     if (vrMode) {
       await select('setup-vr'); must(`${J.j} native SetupVR`, await route('setup-vr'));
       must(`${J.j} XR available`, await until(page, () => window.__integration.menu.xr.available));
@@ -4003,33 +4017,17 @@ async function round5FirstVertical(J) {
       // Initial setup saves the measurement and opens Home without another click.
       await select('camera-continue');
       await page.mouse.move(1, 1);
-      must(`${J.j} native webcam T-pose is genuinely measured and current on Home with a saved Guest profile`, await until(page, () => {
-        const x = window.__integration;
-        if (x.round5.route !== 'home') return false;
-        const c = x.game.getBodyCalibrationSnapshot();
-        const saved = JSON.parse(localStorage.getItem('aerobeat.calibration.guest.v1') ?? 'null');
-        return c.source === 'webcam' && c.status === 'measured' && c.fresh === true && c.tracking === true
-          && Boolean(c.calibrationId) && saved?.schemaVersion === 1 && c.measuredProfile?.units === 'projected_world'
-          && JSON.stringify(saved.profiles?.webcam) === JSON.stringify(c.measuredProfile);
-      }, null, 120000));
+      previous = await waitForWebcamId(null);
+      must(`${J.j} native webcam T-pose is genuinely measured and current on Home with a saved Guest profile`, Boolean(previous));
     }
     must(`${J.j} native setup reaches Home with real content`, await route('home') && await until(page, () => { const c = window.__integration.content; return c?.recommended?.length >= 3 && c.recommended.every((p) => p.maps.length > 0 && p.source !== 'loading'); }, null, 90000));
     await sameWorld('Setup to Home'); if (!accountOnly) await snapshot('home');
     if (J.j === 'round5-first-vertical' && round5Mode === 'flat') {
-      const previous = await ev(() => window.__integration.game.getBodyCalibrationSnapshot().calibrationId);
       await checkSettingsThenCalibrate();
       await page.mouse.move(1, 1);
       must(`${J.j} header opens webcam measurement directly`, await route('setup-webcam'));
       await snapshot('webcam-redo-header');
-      const measuredId = await page.waitForFunction(oldId => {
-        const x = window.__integration, c = x.game.getBodyCalibrationSnapshot();
-        // Saving can return Home between polls. Verify the durable result, not a setup frame.
-        if (x.round5.route !== 'home' || !oldId || !c.calibrationId || c.calibrationId === oldId) return false;
-        const saved = JSON.parse(localStorage.getItem('aerobeat.calibration.guest.v1') ?? 'null');
-        return c.source === 'webcam' && c.status === 'measured' && c.fresh === true && c.tracking === true
-          && saved?.schemaVersion === 1 && c.measuredProfile?.units === 'projected_world'
-          && JSON.stringify(saved.profiles?.webcam) === JSON.stringify(c.measuredProfile) && c.calibrationId;
-      }, previous, { timeout: 120000, polling: 100 }).then(h => h.jsonValue(), () => null);
+      const measuredId = previous && await waitForWebcamId(previous);
       const current = await ev(() => window.__integration.game.getBodyCalibrationSnapshot().calibrationId);
       console.log(`${J.j} header webcam calibration IDs`, { previous, measuredId, current });
       must(`${J.j} header recalibration automatically returns Home with a fresh new saved measurement`,
