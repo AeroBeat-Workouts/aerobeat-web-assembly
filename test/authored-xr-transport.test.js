@@ -47,9 +47,19 @@ test('No Hop binds trusted zero bounce only for selected workouts; VR Boxing sta
     state.workoutModifiers = defaultWorkoutModifiers;
     sync.call(state, graph);
     assert.equal(actual.bounceHeightWorldUnits, xrPresentation && selectedVariant === 'boxing_collider' ? 0 : authored.bounceHeightWorldUnits);
+    const bounce = actual.bounceHeightWorldUnits;
+    sync.call(state, graph, true);
+    assert.deepEqual(actual, { ...authored, skyMode: 'off', bounceHeightWorldUnits: bounce });
+    const cached = actual;
+    sync.call(state, graph, true);
+    assert.equal(actual, cached);
+    state.workoutModifiers = normalizeWorkoutModifiers({ noHop: true, earlySpawn: true });
+    sync.call(state, graph, true);
+    assert.deepEqual(actual, { ...authored, skyMode: 'off', bounceHeightWorldUnits: 0 });
+    sync.call(state, graph, false);
+    assert.deepEqual(actual, { ...authored, bounceHeightWorldUnits: 0 });
     state.recordedTestPlayback = true;
-    state.workoutModifiers = normalizeWorkoutModifiers({ noHop: true });
-    sync.call(state, graph);
+    sync.call(state, graph, true);
     assert.equal(actual, authored);
   }
 });

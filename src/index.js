@@ -5269,19 +5269,24 @@ export class AeroGame extends HTMLElement {
    * sky entry, judging and target timing are untouched. Restore authored motion otherwise.
    * @param {ReturnType<typeof createAeroGameServiceGraph>} graph
    */
-  syncXrBoxingPresentationConfig(graph) {
+  syncXrBoxingPresentationConfig(graph, earlySpawn = false) {
     if (typeof graph?.renderer?.setTestPresentationConfig !== "function") return;
     const vrBoxing = Boolean(this.xrPresentation) && !this.recordedTestPlayback && rendererPresentationForVariant(graph.content.getSnapshot().selectedVariant) === "boxing_collider";
     const authored = this.testPresentationConfig;
     const noHop = vrBoxing || (!this.recordedTestPlayback && this.workoutModifiers?.noHop === true);
-    if (noHop && this.noHopSource !== authored) {
-      this.noHopConfig = createTestPresentationConfig(authored.bounceLeadBeats, 0, authored.bounceApexFraction,
-        authored.bounceRiseEasing, authored.bounceFallEasing, authored.normalSpawnDistanceWorldUnits,
-        authored.skyMode, authored.skyPreludeHeightWorldUnits, authored.skyPreludeDurationMs,
-        authored.skyPreludeEasing, authored.boxingLaneSeparationWorldUnits);
-      this.noHopSource = authored;
+    const bounce = noHop ? 0 : authored.bounceHeightWorldUnits;
+    const sky = earlySpawn && !this.recordedTestPlayback ? 'off' : authored.skyMode;
+    let wanted = authored;
+    if (bounce !== authored.bounceHeightWorldUnits || sky !== authored.skyMode) {
+      if (this.motionSource !== authored || this.motionConfig?.bounceHeightWorldUnits !== bounce || this.motionConfig?.skyMode !== sky) {
+        this.motionConfig = createTestPresentationConfig(authored.bounceLeadBeats, bounce, authored.bounceApexFraction,
+          authored.bounceRiseEasing, authored.bounceFallEasing, authored.normalSpawnDistanceWorldUnits,
+          sky, authored.skyPreludeHeightWorldUnits, authored.skyPreludeDurationMs,
+          authored.skyPreludeEasing, authored.boxingLaneSeparationWorldUnits);
+        this.motionSource = authored;
+      }
+      wanted = this.motionConfig;
     }
-    const wanted = noHop ? this.noHopConfig : authored;
     // Compare with the renderer's own config: other paths (connect, the authoring panel) also set it.
     if (graph.renderer.testPresentationConfig !== wanted) graph.renderer.setTestPresentationConfig(wanted);
   }
@@ -5347,15 +5352,23 @@ export class AeroGame extends HTMLElement {
     const selected = content.selectedVariant; const runSetup=this.activeSessionSetup??this.desiredGameSetup;const setup={...runSetup,boxingHeightOffsets:this.desiredGameSetup.boxingHeightOffsets,obstaclesEnabled:this.desiredGameSetup.obstaclesEnabled,guidanceBandMode:this.desiredGameSetup.guidanceBandMode,showGameplayGrid:this.desiredGameSetup.showGameplayGrid,noteScalePercent:this.desiredGameSetup.noteScalePercent,obstacleScalePercent:this.desiredGameSetup.obstacleScalePercent,bombScalePercent:selected?.rulesetId===gameplayRulesetIds.flow?runSetup.bombScalePercent:this.desiredGameSetup.bombScalePercent,markerScalePercent:this.desiredGameSetup.markerScalePercent,noseMarkerVisible:this.desiredGameSetup.noseMarkerVisible,noseMarkerScale:this.desiredGameSetup.noseMarkerScale,trackExtensionWorldUnits:this.desiredGameSetup.trackExtensionWorldUnits};
     if (this.recordedTestPlayback) Object.assign(setup, this.recordedTestFrame?.binding.renderSetup ?? this.recordedTestPrepared.bindings[0].renderSetup);
     const presentation = rendererPresentationForVariant(selected),heightTuning=this.boxingHeightTuning(this.graph),timingWindowMs=selected?.rulesetId===gameplayRulesetIds.flow||presentation==="boxing_collider"?setup.timingWindowMs:prototypeJudgementDefaults.timingWindowAfterMs;
-    const spawnDistanceWorldUnits=selectedNormalSpawnDistanceWorldUnits(/** @type {Record<PropertyKey,unknown>} */(contentService),content,setup);
+    const trackExtensionWorldUnits=this.visualTrackExtensionWorldUnits(setup.trackExtensionWorldUnits,presentation);
+    const earlySpawn = session.purpose === 'play' && !this.recordedTestPlayback && this.workoutModifiers?.earlySpawn === true;
+    // The XR sign sits at the calibrated track end. Flat tracks are 72 units long.
+    // Leave one unit for icon depth and enter on the lane, not above the sign.
+    const join = earlySpawn && this.xrPresentation ? this.graph.renderer.currentXrTrackJoin() : null;
+    const spawnDistanceWorldUnits = earlySpawn
+      ? (join ? join.depthWU - join.nearZ : 72 - trackExtensionWorldUnits) - 1
+      : selectedNormalSpawnDistanceWorldUnits(/** @type {Record<PropertyKey,unknown>} */(contentService),content,setup);
     const renderProjection=/** @type {Record<PropertyKey,unknown>} */(contentService)[INTERNAL_CONTENT_RENDER_PROJECTION];
     const projected=authored?authoredRenderEventsAt(authored,nowMs):prepared?content.resolvedEvents:typeof renderProjection==="function"?renderProjection.call(contentService):null;
     const events = Array.isArray(projected)?projected:Array.isArray(content.resolvedEvents) ? content.resolvedEvents : [];
-    if (events !== this.renderEventSource || this.renderPresentationConfig !== this.testPresentationConfig || !Object.is(this.renderSpawnDistanceWorldUnits,spawnDistanceWorldUnits)) {
+    const skyMode = earlySpawn ? 'off' : this.testPresentationConfig.skyMode;
+    if (events !== this.renderEventSource || this.renderPresentationConfig !== this.testPresentationConfig || this.renderEventIndex?.skyMode !== skyMode || !Object.is(this.renderSpawnDistanceWorldUnits,spawnDistanceWorldUnits)) {
       this.renderEventSource = events; this.renderPresentationConfig = this.testPresentationConfig; this.renderSpawnDistanceWorldUnits=spawnDistanceWorldUnits;
       const timingProjection=/** @type {Record<PropertyKey,unknown>} */(contentService)[INTERNAL_CONTENT_TIMING_MAPPER];
       const mapBeatToTimelineMs=typeof timingProjection==="function"?timingProjection.call(contentService,content.generation):null;
-      this.renderEventIndex = createSessionTargetIndex(events, { mapBeatToTimelineMs:typeof mapBeatToTimelineMs==="function"?mapBeatToTimelineMs:undefined, songDurationMs:typeof content.song?.durationSec==="number"?content.song.durationSec*1000:undefined, bounceLeadBeats:this.testPresentationConfig.bounceLeadBeats, normalSpawnLeadMs:spawnDistanceWorldUnits===null?null:spawnDistanceWorldUnits/canonicalWorldUnitsPerMs, skyMode:this.testPresentationConfig.skyMode, skyPreludeDurationMs:this.testPresentationConfig.skyPreludeDurationMs });
+      this.renderEventIndex = createSessionTargetIndex(events, { mapBeatToTimelineMs:typeof mapBeatToTimelineMs==="function"?mapBeatToTimelineMs:undefined, songDurationMs:typeof content.song?.durationSec==="number"?content.song.durationSec*1000:undefined, bounceLeadBeats:this.testPresentationConfig.bounceLeadBeats, normalSpawnLeadMs:spawnDistanceWorldUnits===null?null:spawnDistanceWorldUnits/canonicalWorldUnitsPerMs, skyMode, skyPreludeDurationMs:this.testPresentationConfig.skyPreludeDurationMs });
       if (this.renderEventIndex.timingMapperUnavailableCount > 0) this.setTestPresentationStatus("Trajectory timing unavailable; straight approach retained.", true);
       else if (this.renderEventIndex.timingMismatchCount > 0) this.setTestPresentationStatus("Trajectory timing mismatch; straight approach retained.", true);
       else if (this.renderEventIndex.leadLimited) this.setTestPresentationStatus("Lead limited to 10 s for this tempo.");
@@ -5437,7 +5450,6 @@ export class AeroGame extends HTMLElement {
     // validated tempo mapper accounts for tempo changes and stops; never infer
     // beat rows from sparse note arrivals. Retain past timestamps until their
     // band has scrolled all the way through the glass's near extension.
-    const trackExtensionWorldUnits=this.visualTrackExtensionWorldUnits(setup.trackExtensionWorldUnits,presentation);
     const beatGuidance=guidanceBeatTimestamps(this.renderEventIndex,Math.max(0,nowMs-trackExtensionWorldUnits/canonicalWorldUnitsPerMs),72/canonicalWorldUnitsPerMs);
     // Native publishes its real future state/geometry and authored phases before
     // acquisition. Contact is already lead-adjusted: never infer time from progress.
@@ -5447,6 +5459,7 @@ export class AeroGame extends HTMLElement {
       ? (this.xrPresentation.body?.facingYawRad ?? 0) * 180 / Math.PI + (authored ? authoredHudYawAt(authored.timeline, nowMs) : 0) : 0;
     return {
       presentation, nowMs, targets,
+      ...(earlySpawn ? { earlySpawnDistanceWorldUnits: spawnDistanceWorldUnits } : {}),
       webcamBoxing: presentation === "boxing_collider" && session.purpose === "play" && this.sessionInputKind === "camera" && !this.recordedTestPlayback,
       ghostNotes: (this.workoutModifiers ?? defaultWorkoutModifiers).ghostNotes === true,
       ...(authored && this.xrPresentation ? authoredXrLaneFrames(authored.timeline, nowMs, this.xrPresentation.calibration) : {}),
@@ -5641,8 +5654,8 @@ export class AeroGame extends HTMLElement {
     }
     graph.renderer.setGameplayCameraPose("flow", this.cameraPoses.flow);
     graph.renderer.setGameplayCameraPose("boxing", this.cameraPoses.boxing);
-    this.syncXrBoxingPresentationConfig(graph);
     const frame = this.rendererFrame();
+    this.syncXrBoxingPresentationConfig(graph, frame.earlySpawnDistanceWorldUnits !== undefined);
     // Both Play and Test use the same scored-hit aftermath frame and the same
     // independently persisted per-mode fade controls.
     frame.aftermathFadeByMode = { flow:visualSetup.flowCorpseFade, boxing:visualSetup.boxingCorpseFade };

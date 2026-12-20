@@ -1,0 +1,41 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { deriveObstacleGridMask } from '@aerobeat/web-contracts/obstacle-contracts';
+import { buildGameplaySceneModel, createTestPresentationConfig, defaultRendererTuning } from '@aerobeat/web-renderer';
+import { createSessionTargetIndex, projectSessionTargets } from '../src/session-render-projection.js';
+
+const rect = { version: 1, x: 0, y: 0, width: 1, height: 3 };
+const sourceGeometry = { ...rect, schema: 'aerobeat/obstacle_source_geometry', coordinateSpace: 'beatsaber_v3_obstacle_rect', kind: 'v3_rect' };
+const gameplayGeometry = { ...rect, schema: 'aerobeat/obstacle_gameplay_geometry', coordinateSpace: 'aerobeat_top_left_grid' };
+const events = [
+  { eventId: 'note', centerTimestampMs: 15000, authoredBeat: { type: 'note', placement: 5, hand: 'left', requiresDirection: false } },
+  { eventId: 'bomb', centerTimestampMs: 15000, authoredBeat: { type: 'bomb', placement: 6 } },
+  { eventId: 'wall', centerTimestampMs: 16000, intervalStartTimestampMs: 15000, intervalEndTimestampMs: 17000,
+    authoredBeat: { type: 'obstacle', sourceGeometry, gameplayGeometry, gridMask: deriveObstacleGridMask(gameplayGeometry) } }
+];
+const config = createTestPresentationConfig(2, .4, .4, 'out_quad', 'in_quad', 50, 'off', 50, 1000, 'in_out_sine', 1.8);
+const gameplay = { session: { purpose: 'play' } };
+for (const distance of [69, 40.2]) test(`Early Spawn: enter together at ${distance} units, reach contact at 15s`, () => {
+  const normalSpawnLeadMs = distance / defaultRendererTuning.worldUnitsPerMs;
+  const index = createSessionTargetIndex(events, { normalSpawnLeadMs, skyMode: 'off', skyPreludeDurationMs: 1000, bounceLeadBeats: 2 });
+  const entry = 15000 - normalSpawnLeadMs;
+  const project = nowMs => projectSessionTargets(events, gameplay, nowMs, index);
+  const objects = nowMs => buildGameplaySceneModel({ presentation: 'flow', nowMs, targets: project(nowMs), earlySpawnDistanceWorldUnits: distance }, undefined, undefined, config).objects;
+  assert.deepEqual(project(entry - 1), []);
+  assert.equal(project(entry).length, 3);
+  for (const nowMs of [entry, 15000]) {
+    const visible = objects(nowMs);
+    const expectedZ = nowMs === entry ? -distance : 0;
+    for (const id of ['note', 'bomb', 'wall']) {
+      const object = visible.find(item => item.targetId === id);
+      assert.ok(object, `${id} at ${nowMs}`);
+      const front = object.position.z + (id === 'wall' ? object.scale.z / 2 : 0);
+      assert.ok(Math.abs(front - expectedZ) < 1e-6, `${id}: ${front} vs ${expectedZ}`);
+      if (id === 'wall') {
+        assert.deepEqual([object.intervalStartMs, object.intervalEndMs], [15000, 17000]);
+        assert.ok(object.position.z - object.scale.z / 2 >= -distance - .500001);
+        if (nowMs === 15000) assert.equal(object.scale.z, 12);
+      }
+    }
+  }
+});
