@@ -316,7 +316,7 @@ function producedHostRun({ auth = { athlete: null }, posted, xr = false, hostedA
   const playlist = { name: 'Unit playlist', maps }, state = { mode: 'menu', run: null, athleteTier: 'paid' }, calls = [], views = [], mounts = [], hostCalls = [], takes = [], authored = [], setups = [], ended = [], finishes = [];
   const snapshot = { session: { state: 'playing', purpose } }, startingHost = deferred(), entered = deferred(), hosting = { promise: startingHost.promise };
   const flatUi = {}, listeners = {}, cleanup = { promise: Promise.resolve() }, endCalls = [], updates = [], notes = [];
-  let clears = 0;
+  let clears = 0; const holding = [];
   // Capture only the next-song lookahead timer so tests control when playback is "10 s in".
   const lookaheads = new Map();
   const timers = { setTimeout: (fn, ms) => { if (ms !== NEXT_SONG_LOOKAHEAD_DELAY_MS) return setTimeout(fn, ms); const id = { lookahead: ms }; lookaheads.set(id, fn); return id; },
@@ -349,11 +349,11 @@ function producedHostRun({ auth = { athlete: null }, posted, xr = false, hostedA
     refreshLibraryPlace() {}, showRound5() {}, showResults() {}, dispatchEvent() {}, CustomEvent: class {}, backButton: { click() {} },
     round5Host: { update: view => updates.push(view) },
     apiContent: { isApiSong: () => true, clearPreviewAudio() {}, playlistStarted() {}, playlistFinished: (...args) => { finishes.push(args); return posted; }, songEnded: event => ended.push(event) },
-    nextSong: { clear() { clears++; }, take: async (...args) => { takes.push(args); if (unavailable.includes(args[1].id)) throw new Error('No selected package'); return { collectionId: 'current', packageId: 'current' }; }, start: (...args) => calls.push(args) }
+    nextSong: { holds: (run, map) => holding.some(h => h.run === run && h.map === map), clear() { clears++; }, take: async (...args) => { takes.push(args); if (unavailable.includes(args[1].id)) throw new Error('No selected package'); return { collectionId: 'current', packageId: 'current' }; }, start: (...args) => calls.push(args) }
   });
   const data = { collectionId: 'library', packageId: 'downloaded', title: 'Downloaded' };
   const started = downloaded ? api.playDownloaded(data, xr, purpose) : single ? api.startRun(purpose, playlist, maps[0], xr) : api.startRun(purpose, playlist, maps[0], xr, maps);
-  return { ...api, vertical, state, snapshot, calls, maps, playlist, started, startingHost, entered, hosting, hostCalls, takes, authored, setups, views, mounts, choices, flatUi, listeners, ended, finishes, menu, cleanup, endCalls, updates, notes, clears: () => clears, lookaheads, fireLookahead };
+  return { ...api, vertical, state, snapshot, calls, maps, playlist, started, startingHost, entered, hosting, hostCalls, takes, authored, setups, views, mounts, choices, flatUi, listeners, ended, finishes, menu, cleanup, endCalls, updates, notes, clears: () => clears, holding, lookaheads, fireLookahead };
 }
 
 test('late playable selection reserves the remaining deadline for native startup, not optional lookahead', async t => {
@@ -2594,4 +2594,37 @@ for (const outcome of ['success', 'failure']) test(`actual playing caches once w
   assert.equal(f.events.filter(event => event === 'configure').length, 1, 'cache never reconfigures gameplay');
   f.game.syncContentPlayback(); await tick(); assert.equal(f.caches.length, 1);
   assert.equal(f.loads.length, 1); assert.equal(f.graph.content.getSnapshot().packageId, f.selection.packageId);
+});
+
+test('manual Next keeps the matching prepared next song; other navigation still clears it (51lp1)', { timeout: 3000 }, async () => {
+  const f = producedHostRun();
+  f.startingHost.resolve(); await f.started;
+  const run = f.state.run, next = run.queue[run.position + 1];
+  // Not prepared for this song: clear.
+  let before = f.clears();
+  assert.equal(await f.stopHostedForNavigation(run, next), true);
+  assert.equal(f.clears(), before + 1, 'no matching slot is cleared');
+  // Prepared for exactly this run and song: keep it for take().
+  f.holding.push({ run, map: next });
+  before = f.clears();
+  assert.equal(await f.stopHostedForNavigation(run, next), true);
+  assert.equal(f.clears(), before, 'manual Next keeps the prepared lookahead');
+  // Restart, exit, skip-preparing and retry pass no keepNext.
+  before = f.clears();
+  assert.equal(await f.stopHostedForNavigation(run), true);
+  assert.equal(f.clears(), before + 1, 'other navigation clears the slot');
+});
+
+test('holds() reports only the live slot prepared for this exact run and map', { timeout: 1000 }, async () => {
+  const gate = deferred();
+  const next = createNextSongPreparation(async () => gate.promise);
+  const run = {}, map = {}, other = {};
+  assert.equal(next.holds(run, map), false);
+  void next.start(run, map, 'playlist').catch(() => {});
+  assert.equal(next.holds(run, map), true);
+  assert.equal(next.holds(run, other), false);
+  assert.equal(next.holds({}, map), false);
+  next.clear();
+  assert.equal(next.holds(run, map), false);
+  gate.resolve({});
 });

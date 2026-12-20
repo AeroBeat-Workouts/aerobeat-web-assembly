@@ -514,7 +514,8 @@ async function navigateWorkoutSong(command) {
       flatUi.session?.session?.state !== "paused_manual" || !run.recipe || typeof game.endHostedPlay !== "function" ||
       (run.xr && game.hostedAdvance !== true)) return;
   const nextPosition = command === "restart" ? position : position + 1, next = run.queue[nextPosition];
-  if (!next || !await stopHostedForNavigation(run)) return;
+  // Manual Next keeps the prepared lookahead for exactly this run and song.
+  if (!next || !await stopHostedForNavigation(run, command === "nextSong" ? next : undefined)) return;
   if (!gameRunActive(run, map) || run.position !== position) return;
   // Intentional navigation is not completion. Retain every prior actual result;
   // the existing play path reuses this SAME immutable recipe and shared world.
@@ -560,12 +561,12 @@ function retrySongPreparation() {
   nextSong.clear();
   void playSong(run);
 }
-async function stopHostedForNavigation(run) {
+async function stopHostedForNavigation(run, keepNext) {
   const map = run?.map;
   if (!gameRunActive(run, map) || run.exiting) return false;
   run.exiting = true;
   run.preparation?.operation.cancel();
-  nextSong.clear();
+  if (!keepNext || !nextSong.holds(run, keepNext)) nextSong.clear();
   flatUi.busy = true;
   if (flatUi.view) {
     flatUi.view = { ...flatUi.view, busy: true, controlsBusy: true, canEnd: false, canCancel: false, canSkip: false, canRetry: false };

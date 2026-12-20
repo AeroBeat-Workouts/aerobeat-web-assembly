@@ -135,6 +135,12 @@ export function createNextSongPreparation(prepare, consume, identity) {
   };
   return {
     clear,
+    /** True when the current or following slot prepares exactly this run's map. @param {Run} run @param {Map} map */
+    holds(run, map) {
+      const key = keyFor(run, map);
+      return [slot, following].some(current => current && current.run === run && current.map === map && current.key === key &&
+        !current.controller.signal.aborted);
+    },
     /** @param {Run} run @param {Map} map @param {'daily'|'playlist'} via @param {Map} [ahead] */
     start(run, map, via, ahead) {
       const current = acquire(run, map, via, true);
