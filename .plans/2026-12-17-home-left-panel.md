@@ -2,6 +2,8 @@
 
 ## Dec 20 — waiting for signed Home totals from integration owner 467
 
+8:20–8:22 AM ET: Guest Game `BDIvg9HV` passed 5/5 on desktop and emulated phone. Time and Calories stayed read-only. Hero Showdown art and navigation worked. Desktop Activity was unavailable. Demo `DUke25gy` was unchanged. Evidence: `/tmp/home-b1916/latest200820`.
+
 6:44–6:46 AM ET: Guest Game `syTvF_j4` passed 5/5 on desktop and emulated phone. Time and Calories had no targets. Carousel artwork and navigation worked. Desktop Activity was unavailable. The loaded script matched both probes. Demo `DUke25gy` was unchanged. Evidence: `/tmp/home-b1916/latest200644`.
 
 5:41–5:43 AM ET: Game `YSMc_5p0` passed all five Guest checks. Desktop and emulated phone stats stayed read-only through Community changes. Phone carousel art and navigation passed. Desktop Activity remained unavailable. The loaded bundle matched both probes. Demo `DUke25gy` was unchanged. Use `/tmp/home-b1916/latest200541`, not the earlier run during a rollout (`latest200443`).
