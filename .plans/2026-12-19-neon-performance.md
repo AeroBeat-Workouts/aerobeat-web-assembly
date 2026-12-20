@@ -2,7 +2,13 @@
 
 Owner: Astra (formerly Neon) session-0b3dada8-2539-43c3-bd36-32de19a405b6. Coordinator bb75 assigns Spark C (CPU only) and coordinates actual Quest checks. Lead 467 integrates proven topic branches; no promotion here. Goal cap: Maximum safe integer.
 
-Current decision, Dec 20 2:57 AM ET: combine the ready transition when 5ba9 sends the two changes. In parallel reduce redundant song panel redraws and compare the same Guest route. Desktop Home and Avatar profiling started.
+Current decision, Dec 20 3:22 AM ET: 467 has the measured replacement UI 8f8e163. Check later renderer video frames and desktop gameplay while integration proceeds. Combine the ready transition when 5ba9 sends both changes. Desktop Avatar opens on Edit at 1024×640; select Preview before counting copies. Check webcam separately.
+
+### Renderer video compatibility (1vr2o)
+
+UI 8f8e163 pushed. Only the progress redraw condition and regression differ from d101000. All three focused tests and menu-kit passed. Both local builds succeeded. The served run labeled 367e9a59-cost.log actually loaded b9178733 (visible build label and Latest metadata), UI d101000. Guest Aqua 860, ten seconds: 132 song uploads, 131 replacements, p95 107.5 ms under profiling. Use the local pair for attribution.
+
+Same local 367e9a59, UI d101000 → 8f8e163, Spark C IWER Guest Aqua 860 at 4× CPU slowdown. In ten seconds 960×1504 song uploads fell 134 → 25 and canvas replacements 133 → 25. Profiled intervals 133 → 204, p95 97.9 → 81.9 ms. Separate ten-second p95 90.2 → 87.4 ms. The same renderer video element decoded 251 → 250 frames. The song cover remained and no elevated video appeared. See jmtpr-{control,merged}-cost.log lines 278–298; entries integration-CaqLxwjF.js and integration-Cuq3bLaM.js. In jmtpr-merged-playing.png the center was black at 0:26, as on served b9178733. This alone cannot confirm visible motion. Reported the comparison to 467 and bb75. No real Quest claim.
 
 ### Song panel result (1vr2o), 3:03 AM ET
 
