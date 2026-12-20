@@ -8,6 +8,9 @@ import {bindMenuTheme,menuMetrics,menuLayout} from '@aerobeat/web-ui/menu-kit';
 import * as primitives from '@aerobeat/theme-frutiger-aqua/primitives';
 import {ONBOARDING_V2_ROUTES,renderOnboardingV2} from '../src/integration/onboarding-v2.js';
 bindMenuTheme(primitives);
+import * as pc from 'playcanvas';
+// World-keyboard pose inputs (gtj6w.1): real head, heading and design projection.
+const worldCtx=()=>({headPosition:new pc.Vec3(0,1.6,0),camera:{forward:new pc.Vec3(0,0,-1)},pxAt:d=>2*d*Math.tan(Math.PI/9)/1000});
 const defaults={setup:{signedIn:false},'setup-webcam':{step:'permission',busy:false,continueEnabled:false},
   'setup-vr':{xrActive:false,busy:false},'setup-mouse':{},birthday:{month:12,day:5,year:2000,invalidDate:false},
   handle:{names:['HostOne#0123','HostTwo#2345','HostThree#4567']},rights:{checked:false}};
@@ -20,8 +23,8 @@ function fixture(route,patch={},viewport={width:1600,height:1000}){
   const handListeners=new Set();
   const menu={xr:{active:viewport.xr===true},hands:{targets:[],onState(fn){handListeners.add(fn);return()=>handListeners.delete(fn);}},context:{worldAt:(x,y)=>vector(x,y)},app:{on(_e,fn){ticks.add(fn);},off(_e,fn){ticks.delete(fn);}},
     addTarget(name,_root,handlers){const target={name,...handlers};this.hands.targets.push(target);return target;}};
-  const kit={menu,items,get metrics(){return menuMetrics(menu);},get layout(){return menuLayout(menu);},add(spec){
-    const p={...spec,id:`${spec.name}#${serial++}`,alive:true,show:1,want:1,mats:[],glassMats:[],base:vector(spec.x,spec.y),root:{enabled:true,setPosition(){}},inner:{setLocalEulerAngles(){}},
+  const kit={menu,items,pc,ctx:worldCtx(),get metrics(){return menuMetrics(menu);},get layout(){return menuLayout(menu);},add(spec){
+    const p={...spec,id:`${spec.name}#${serial++}`,alive:true,show:1,want:1,mats:[],glassMats:[],base:vector(spec.x,spec.y),root:{enabled:true,setPosition(){},setRotation(){}},inner:{setLocalEulerAngles(){}},
       syncTargetDisabled(){if(this.target){this.target.disabled=Boolean(this.disabled||this.hidden||this.removing||!this.alive);if(this.target.disabled){this.target.hover=false;this.target.arm=0;}}},
       redraw(){},set(next){Object.assign(this,next);if(Object.hasOwn(next,'disabled'))this.syncTargetDisabled();this.redraw();}};
     if(spec.onSelect)p.target=menu.addTarget(p.id,p.root,{onSelect:spec.onSelect});items.add(p);return p;

@@ -74,7 +74,7 @@ export function renderSearchV2(kit, initial, actions) {
   let facets = initial.searchPosition?.facets ?? {};
   const model = () => view.model ?? searchScreenModel(view, actions.imageFor, draft, typing, facets);
   const refresh = () => { if (!removed) body?.update(model()); };
-  const requestQuery = actions.requestQuery && ((value, part, input, bounds) => {
+  const requestQuery = actions.requestQuery && ((value, part, input) => {
     // The VR keyboard searches only from Enter; flat typing searches after a pause.
     const live = !kit.menu?.xr?.active;
     const token = ++epoch; typing = true; draft = value; refresh();
@@ -95,12 +95,15 @@ export function renderSearchV2(kit, initial, actions) {
       cleanup?.(); refresh();
     };
     try {
-      const result = actions.requestQuery({ value, part, input, bounds,
+      const result = actions.requestQuery({ value, part, input,
         onChange(value) {
           if (!active() || typeof value !== 'string') return;
-          draft = value.slice(0, 256); refresh();
+          draft = value.slice(0, 256);
+          // VR: the keyboard readout shows the text; results stay put until Enter.
+          if (!live) return;
+          refresh();
           clearTimeout(timer);
-          if (live) timer = setTimeout(() => { if (active()) send(draft); }, 400);
+          timer = setTimeout(() => { if (active()) send(draft); }, 1500);
         },
         onSubmit(value) {
           if (!active()) return;

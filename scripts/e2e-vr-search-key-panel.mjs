@@ -124,6 +124,38 @@ async function aim(key) {
   must(`ray hovers ${key}`, await until((id) => window.__integration.menu.hands.targets.find((t) => t.name === id)?.hovered === true, id, 6000));
   return id;
 }
+/** Aim at an exact part id (for unnamed/duplicate hover sources). */
+async function aimId(id) {
+  await ev(() => window.__xrDevice.controllers.right.quaternion.set(0, 1, 0, 0)); await sleep(250);
+  await ev((id) => {
+    const x = window.__integration, d = window.__xrDevice, c = d.controllers.right;
+    const p = [...x.round5.kit.items].find((p) => p.id === id);
+    const R = x.menu.context.camera.parent.getPosition(), h = d.position;
+    c.position.set(h.x + 0.18, h.y - 0.35, h.z - 0.25);
+    const t = p.root.getPosition(), o = { x: R.x + c.position.x, y: R.y + c.position.y, z: R.z + c.position.z };
+    const dx = t.x - o.x, dy = t.y - o.y, dz = t.z - o.z, L = Math.hypot(dx, dy, dz);
+    let q = [dy / L, -dx / L, 0, 1 - dz / L]; const n = Math.hypot(...q); q = q.map((v) => v / n);
+    c.quaternion.set(...q);
+  }, id);
+  return until((id) => window.__integration.menu.hands.targets.find((t) => t.name === id)?.hovered === true, id, 6000);
+}
+/** gtj6w.1: the keyboard pose relative to the real head (metres, degrees). */
+const keyboardPose = () => ev(() => {
+  const x = window.__integration, kit = x.round5.kit, slab = [...kit.items].find((p) => p.name === 'keyboard-slab' && p.alive && !p.removing);
+  if (!slab) return null;
+  const head = x.menu.context.headPosition, c = slab.root.getPosition(), f = x.menu.context.camera.forward;
+  const n = slab.root.getRotation().transformVector(new kit.pc.Vec3(0, 0, 1), new kit.pc.Vec3());
+  const toEye = head.clone().sub(c).normalize();
+  const heading = Math.atan2(-(c.x - head.x), -(c.z - head.z)) * 180 / Math.PI, look = Math.atan2(-f.x, -f.z) * 180 / Math.PI;
+  const keys = [...kit.items].filter((p) => p.alive && /^key-|^keyboard-/.test(p.name ?? ''));
+  return { ahead: Math.hypot(c.x - head.x, c.z - head.z), below: head.y - c.y, heading, look, facesEye: n.dot(toEye),
+    offPanels: keys.every((p) => p.panel === false && !p.containingPanel), keys: keys.length };
+});
+const checkPose = async (label, yaw) => {
+  const k = await keyboardPose();
+  must(`${label}: keyboard 0.45 m ahead, 0.35 m below the eyes, facing them, off the panels`, k && Math.abs(k.ahead - 0.45) < 0.01 && Math.abs(k.below - 0.35) < 0.01
+    && k.facesEye > 0.999 && k.offPanels && Math.abs(((k.heading - yaw + 540) % 360) - 180) < 1, JSON.stringify(k));
+};
 const trigger = (v) => ev((v) => window.__xrDevice.controllers.right.updateButtonValue('trigger', v), v);
 async function vrSelect(key) { await aim(key); await trigger(1); await sleep(250); await trigger(0); await sleep(400); }
 /** Panel key through its registered XR select handler (allowed for keys not proven by ray). */
@@ -179,15 +211,53 @@ try {
   await click('v2-nav-search');
   must('flat Search route', await route('search'));
   await sleep(1000);
+  // gtj6w.2: a physical keyboard searches exactly once per pause (1.5 s idle), blur or Enter.
+  const flatCount = (q) => searches.filter((s) => s.q === q).length;
   await click('search-field');
   must('flat Search focuses its native input', await until(() => document.activeElement?.id === 'search-v2-input', undefined, 3000));
+  let flatAt = searches.length;
+  await page.keyboard.type('queen', { delay: 40 });
+  await sleep(1100);
+  must('(p1) physical keyboard: no search before 1.5 s idle', searches.length === flatAt, JSON.stringify(searches.slice(flatAt).map((s) => s.q)));
+  await sleep(2400);
+  must('(p1) physical keyboard: 1.5 s idle -> exactly 1 search', searches.length === flatAt + 1 && flatCount('queen') === 1, JSON.stringify(searches.slice(flatAt).map((s) => s.q)));
+  await page.keyboard.press('Escape');
+  must('flat input closed after Escape', await until(() => !document.getElementById('search-v2-input'), undefined, 3000));
+  await click('search-field');
+  for (let i = 0; i < 5; i++) await page.keyboard.press('Backspace');
+  flatAt = searches.length;
+  await page.keyboard.type('abba', { delay: 40 });
+  await ev(() => document.activeElement?.blur());
+  await sleep(2500);
+  must('(p2) physical keyboard: blur -> exactly 1 search', searches.length === flatAt + 1 && flatCount('abba') === 1, JSON.stringify(searches.slice(flatAt).map((s) => s.q)));
+  await click('search-field');
+  for (let i = 0; i < 4; i++) await page.keyboard.press('Backspace');
+  flatAt = searches.length;
   await page.keyboard.type(flatQuery, { delay: 40 });
   await page.keyboard.press('Enter');
-  for (let i = 0; i < 100 && !searches.some((s) => s.q === flatQuery); i++) await sleep(100);
-  must('flat 2D query searched', searches.some((s) => s.q === flatQuery), JSON.stringify(searches.map((s) => s.q)));
+  await sleep(2500);
+  must('(p3) physical keyboard: Enter -> exactly 1 search', searches.length === flatAt + 1 && flatCount(flatQuery) === 1, JSON.stringify(searches.slice(flatAt).map((s) => s.q)));
   must('flat input closed after Enter', await until(() => !document.getElementById('search-v2-input'), undefined, 3000));
   await sleep(800);
   await shot('a0-flat-2d-query.png');
+  // gtj6w.1 webcam: with tracked camera wrists (menu controls other than mouse-only) the field also
+  // shows the drawn keyboard along the bottom of the frame. Wrists are simulated at the hands API.
+  const webcam = await ev(() => {
+    const x = window.__integration, m = x.menu, kit = x.round5.kit;
+    const field = [...kit.items].find((p) => p.key === 'search-field' && p.alive && !p.removing);
+    m.hands.setWrists([{ x: 40, y: 40 }, { x: 80, y: 40 }]);
+    const tracking = m.hands.tracking, mode = m.hands.webcamControlMode;
+    field.onSelect(field, 'click');
+    const keys = [...kit.items].filter((p) => p.alive && /^key-|^keyboard-/.test(p.name ?? ''));
+    const slab = keys.find((p) => p.name === 'keyboard-slab');
+    return { tracking, mode, keys: keys.length, slabY: slab?.y, bottom: slab ? slab.y + slab.h / 2 : null, frameBottom: kit.layout.centre.bottom, off: keys.every((p) => p.panel === false), input: document.activeElement?.id };
+  });
+  must('(w) webcam: tracked wrists show the drawn keyboard along the bottom of the frame', webcam.tracking && webcam.mode !== 'mouse-only' && webcam.keys >= 36 && webcam.off && webcam.slabY > 500 && webcam.bottom <= webcam.frameBottom + 1, JSON.stringify(webcam));
+  await sleep(600);
+  await shot('w1-webcam-keyboard.png');
+  await page.keyboard.press('Escape');
+  must('(w) webcam: Escape hides the keyboard', await until(() => ![...window.__integration.round5.kit.items].some((p) => p.name === 'keyboard-slab' && p.alive && !p.removing), undefined, 5000));
+  await ev(() => window.__integration.menu.hands.setWrists(null));
 
   // Re-enter VR from flat the way a player does: Calibrate -> Enter VR.
   await click('v2-utility-calibrate');
@@ -215,16 +285,20 @@ try {
   must('(a) keyboard appears when the field is selected', await ready('key-enter', 5000));
   must('(a) no DOM input in VR Search', await ev(() => !document.getElementById('search-v2-input') && !document.querySelector('input:focus,textarea:focus')));
   must('(a) keyboard starts from the 2D query', (await slab())?.text === flatQuery, JSON.stringify(await slab()));
+  await checkPose('(a) straight-on', 0);
+  const resultIds = () => ev(() => [...window.__integration.round5.kit.items].filter((p) => p.alive && !p.removing && /^search-result-\d+$/.test(p.key)).map((p) => `${p.id}:${p.hidden ? 'h' : 'v'}`).join(','));
+  const shownBefore = await resultIds();
   await shot('a1-keyboard-open-2d-query.png');
   await vrSelect('key-back');
   must('(a) ray backspace edits the carried query', (await slab())?.text === flatQuery.slice(0, -1));
   for (let i = 1; i < flatQuery.length; i++) await apiKey('key-back');
   let at = await now();
   await typeKeys(query + 'x', 3);
-  must('(a) ray-typed keys reach the VR field', await drawnSince(query + 'x', at));
+  must('(a) ray-typed keys reach the keyboard readout', (await slab())?.text === query + 'x', JSON.stringify(await slab()));
+  must(`(a) VR: ${query.length + 1} letters leave the results unchanged and visible (no rebuild)`, (await resultIds()) === shownBefore && shownBefore.includes(':v'), JSON.stringify({ before: shownBefore.slice(0, 80), after: (await resultIds()).slice(0, 80) }));
   await vrSelect('key-back');
   must('(a) ray backspace deletes the extra key', (await slab())?.text === query, JSON.stringify(await slab()));
-  must('(a) no search while typing', searches.length === before, JSON.stringify(searches.slice(before).map((s) => s.q)));
+  must(`(a) VR: ${query.length + 2} key presses -> 0 searches`, searches.length === before, JSON.stringify(searches.slice(before).map((s) => s.q)));
   await shot('a2-keyboard-typed.png');
   at = await now();
   await vrSelect('key-enter');
@@ -233,7 +307,7 @@ try {
   must('(a) results for the final query render in VR', await until(() => window.__integration.menu.xr.active && [...window.__integration.round5.kit.items].some((p) => p.key === 'search-result-0' && p.alive && !p.removing && !p.hidden && p.show >= 0.99), undefined, 30000));
   await sleep(2500); // let any stray debounced or duplicate request surface
   const sent = searches.slice(before).map((s) => s.q);
-  must('(a) exactly one BeatSaver search, with the final query', sent.length === 1 && sent[0] === query, JSON.stringify(sent));
+  must('(a) VR: Enter -> exactly 1 BeatSaver search, with the final query', sent.length === 1 && sent[0] === query, JSON.stringify(sent));
   const shown = await ev(() => {
     const x = window.__integration;
     const rows = [...x.round5.kit.items].filter((p) => p.alive && !p.removing && /^search-result-\d+$/.test(p.key));
@@ -243,15 +317,19 @@ try {
   must('(a) VR Search lists the provider results for the final query', shown.route === 'search' && titles.length > 0 && titles.slice(0, 3).every((t) => shown.rows.some((r) => String(r).trim() === t)), JSON.stringify({ shown: shown.rows, provider: titles.slice(0, 5) }));
   await shot('a3-enter-results.png');
 
-  // (b) Re-select: the keyboard reopens with the current value; the hide key keeps it, no search.
+  // (b) Re-select with the head turned 30° left: the keyboard follows the head, not the panels.
+  await ev(() => window.__xrDevice.quaternion.set(0, Math.sin(Math.PI / 12), 0, Math.cos(Math.PI / 12)));
+  await sleep(800);
   await vrSelect('search-field');
   must('(b) keyboard reopens on re-select', await ready('keyboard-hide', 5000));
   must('(b) reopened keyboard has the current value', (await slab())?.text === query, JSON.stringify(await slab()));
+  await checkPose('(b) head turned 30° left', 30);
   await vrSelect('key-s');
-  await shot('b1-reopened.png');
+  await shot('b1-reopened-angled.png');
   at = await now();
   await vrSelect('keyboard-hide');
   must('(b) hide key hides the keyboard', await hidden());
+  await ev(() => window.__xrDevice.quaternion.set(0, 0, 0, 1)); await sleep(800);
   must('(b) value kept after hide', await drawnSince(query + 's', at));
   await sleep(1500);
   must('(b) hide does not search', searches.length === before + 1, JSON.stringify(searches.slice(before).map((s) => s.q)));
@@ -275,13 +353,34 @@ try {
   // Leave Search first so its result tiles do not sit under the Handle-sized keyboard.
   await vrSelect('v2-nav-home');
   must('Home route before Name/Email', await route('home'));
-  await sleep(800);
+  await sleep(1500);
+  // gtj6w.3: hover text over controls on the angled side panels turns with the panel.
+  for (const [label, kind, side] of [['(h1) playlist hover card, left panel', 'card', -1], ['(h2) tooltip, right panel', 'tip', 1]]) {
+    const id = await ev(([kind, side]) => {
+      const items = [...window.__integration.round5.kit.items];
+      const ok = (p) => p.alive && !p.removing && !p.hidden && p.target?.live && p.containingPanel && !p.containingPanel.frontFacing && Math.sign(p.containingPanel.x - 800) === side;
+      const p = items.find((p) => ok(p) && (kind === 'card' ? typeof p.readPlaylist === 'function' : /^v2-react-\d+-heart$/.test(p.name ?? '') || /^v2-utility-/.test(p.name ?? '')));
+      return p?.id ?? null;
+    }, [kind, side]);
+    must(`${label}: source found`, Boolean(id), String(id));
+    must(`${label}: ray hovers the source`, await aimId(id));
+    await sleep(900);
+    const r = await ev(([id, kind]) => {
+      const x = window.__integration, items = [...x.round5.kit.items], src = items.find((p) => p.id === id);
+      const text = items.find((p) => p.alive && p.name === (kind === 'card' ? 'v2-playlist-card' : 'v2-tooltip') && !p.hidden);
+      if (!text) return null;
+      const a = text.root.getRotation(), b = src.root.getRotation(), c = x.menu.context.cameraRotation;
+      const angle = (q) => 2 * Math.acos(Math.min(1, Math.abs(q.x * c.x + q.y * c.y + q.z * c.z + q.w * c.w))) * 180 / Math.PI;
+      return { same: Math.abs(a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w), textYaw: angle(a), panelYaw: angle(b), fade: text.fade };
+    }, [id, kind]);
+    must(`${label}: inherits the side-panel yaw`, r && r.same > 0.9999 && r.textYaw > 10, JSON.stringify(r));
+    await shot(`h${kind === 'card' ? 1 : 2}-${kind}-side-panel.png`);
+  }
+  await ev(() => window.__xrDevice.controllers.right.quaternion.set(0, 1, 0, 0)); await sleep(400);
   for (const [label, mode, text, rays] of [['(d) Name', 'name', 'skyler', 3], ['(e) Email', 'email', 'ab@cd.ef', 3]]) {
     await ev((mode) => {
-      const L = window.__integration.round5.kit.layout;
       window.__entry = { changes: [], submits: [], cancels: [] };
       window.__entryStop = window.__integration.round5.requestText({ mode, value: '', maxLength: mode === 'email' ? 128 : 16,
-        bounds: { x: 800, w: 1140, y: L.centre.bottom - 283, h: 566, inner: 0 },
         onChange: (v) => window.__entry.changes.push(v), onSubmit: (v) => window.__entry.submits.push(v), onCancel: (v) => window.__entry.cancels.push(v) });
     }, mode);
     must(`${label}: keyboard appears`, await ready('key-enter', 5000));

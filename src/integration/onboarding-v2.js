@@ -65,13 +65,11 @@ export function renderOnboardingV2(kit,route,initial,actions) {
     enterVr:()=>invoke(actions.enterVr),retry:()=>invoke(actions.retry),
     selectValue:(key,index)=>invoke(actions.selectValue,key,index),
     requestEntry:value=>{
-      const xr=Boolean(kit.menu.xr?.active),centre=ctx.kit.layout.centre;
+      const xr=Boolean(kit.menu.xr?.active);
       entry??=createTextEntry(kit,kit.menu);
       invoke(actions.change,value,xr);
-      // XR uses the in-world Quest-style keyboard below the field (Quest's system keyboard delivers no text).
-      // Its slab (1125 wide) carries its own 25 px key padding, so it fills the 1140 panel with no extra inset.
+      // XR uses the Quest-style keyboard floating below the head (Quest's system keyboard delivers no text).
       return stopEntry=entry.requestName({value,label:'Handle',maxLength:16,
-        bounds:xr?{...centre,y:centre.bottom-283,h:566,inner:0}:undefined,
         onChange:name=>invoke(actions.change,name,xr),onSubmit:name=>invoke(actions.change,name,false),
         onCancel:name=>invoke(actions.change,name,false)});
     },

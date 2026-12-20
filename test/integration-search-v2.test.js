@@ -6,13 +6,16 @@ import { bindMenuTheme, createTextEntry, menuMetrics, menuLayout } from '@aerobe
 import * as primitives from '@aerobeat/theme-frutiger-aqua/primitives';
 import { renderSearchV2, searchScreenModel } from '../src/integration/search-v2.js';
 bindMenuTheme(primitives);
+import * as pc from 'playcanvas';
+// World-keyboard pose inputs (gtj6w.1): real head, heading and design projection.
+const worldCtx=()=>({headPosition:new pc.Vec3(0,1.6,0),camera:{forward:new pc.Vec3(0,0,-1)},pxAt:d=>2*d*Math.tan(Math.PI/9)/1000});
 function vector(x=0,y=0,z=0){return{x,y,z,clone(){return vector(this.x,this.y,this.z);},sub(){return this;},copy(v){Object.assign(this,v);return this;},set(x,y,z){Object.assign(this,{x,y,z});}};}
 function fixture(t,{xr=false,narrow=false,input=true,sdk=false,synchronous=null,loadMore=null}={}){
   const old=[globalThis.document,globalThis.innerWidth,globalThis.innerHeight];
   globalThis.document={createElement:()=>({getContext:()=>({measureText:s=>({width:String(s).length*7,actualBoundingBoxAscent:20})})})};globalThis.innerWidth=narrow?390:1600;globalThis.innerHeight=narrow?844:1000;
   const items=new Set(),updates=new Set(),calls=[],sessions=[];let serial=0;
   const handListeners=new Set();const menu={xr:{active:xr},hands:{targets:[],onState(fn){handListeners.add(fn);return()=>handListeners.delete(fn);}},context:{worldAt:(x,y)=>vector(x,y)},app:{on(e,f){updates.add(f);},off(e,f){updates.delete(f);}},addTarget(name,root,handlers){const target={name,...handlers};this.hands.targets.push(target);return target;}};
-  const kit={menu,items,metrics:menuMetrics(menu),layout:menuLayout(menu),add(spec){const p={...spec,id:`${spec.name}#${serial++}`,alive:true,show:1,want:1,mats:[],base:vector(spec.x,spec.y),root:{setPosition(){},setLocalScale(){}},redraw(){},set(patch){Object.assign(this,patch);}};if(spec.onSelect)p.target=menu.addTarget(p.id,p.root,{onSelect:spec.onSelect});items.add(p);return p;},remove(p){p.alive=false;items.delete(p);},reveal(){},onDispose(){}};
+  const kit={menu,items,pc,ctx:worldCtx(),metrics:menuMetrics(menu),layout:menuLayout(menu),add(spec){const p={...spec,id:`${spec.name}#${serial++}`,alive:true,show:1,want:1,mats:[],base:vector(spec.x,spec.y),root:{setPosition(){},setLocalScale(){},setRotation(){}},redraw(){},set(patch){Object.assign(this,patch);}};if(spec.onSelect)p.target=menu.addTarget(p.id,p.root,{onSelect:spec.onSelect});items.add(p);return p;},remove(p){p.alive=false;items.delete(p);},reveal(){},onDispose(){}};
   const results=Array.from({length:9},(_,i)=>({mapId:`actual-${i}`,providerId:'beatsaver',songName:`Actual song ${i}`,songAuthorName:'Actual artist',levelAuthorName:'Actual mapper',durationSeconds:181,tags:['dance'],versions:[{hash:`hash-${i}`,coverUrl:'actual-cover',state:'Published',createdAt:'actual date'}]}));
   const view={query:'Actual query',page:1,pages:4,order:'Relevance',results,selected:results[0],versionHash:'hash-0',canPrevious:true,canNext:true,tags:[],signedIn:false};
   const actions={...Object.fromEntries(['search','setPage','setTags','highlight','selectVersion','select'].map(k=>[k,(...args)=>calls.push([k,...args])])),imageFor:url=>({url})};
@@ -155,7 +158,7 @@ for(const xr of [false,true])test(`native typing lifetime survives topology chan
   const f=fixture(t,{xr});f.press('search-field');const session=f.sessions[0];
   session.request.onChange('linkin park');
   f.screen.update({...f.view,results:f.view.results.slice(0,8)});assert.equal(session.cleanups,0);
-  const row=f.find('search-result-0');assert.equal(Boolean(row.target.disabled),xr,'only XR keyboard hides/disables result selection');
+  const row=f.find('search-result-0');assert.equal(Boolean(row.target.disabled),false,'typing never disables result selection (gtj6w.1 world keyboard)');
   session.request.onSubmit('linkin park');assert.equal(session.cleanups,1);assert.deepEqual(f.calls.at(-1),['search','linkin park']);
   session.request.onSubmit('duplicate');assert.equal(f.calls.length,1);
   f.screen.remove();assert.equal(session.cleanups,1);
@@ -175,14 +178,16 @@ test('XR Search uses the Quest-style keyboard: Enter searches once; hide or leav
   open();
   assert.equal(inputs, 0, 'XR Search never creates or focuses a DOM input');
   assert.equal(f.find('keyboard-slab').text, 'Actual query', 'The keyboard starts from the existing (2D) query');
-  const results = f.find('search-results');
+  // gtj6w.1: the keyboard floats in world space, off every menu panel.
   for (const key of [...f.kit.items].filter(p => p.name === 'keyboard-slab' || p.name?.startsWith('key-') || p.name === 'keyboard-hide')) {
-    assert.ok(Math.abs(key.x - results.x) + key.w / 2 <= results.w / 2 - 24 && Math.abs(key.y - results.y) + key.h / 2 <= results.h / 2 - 24, `${key.name} inside the results column`);
+    assert.equal(key.panel, false, `${key.name} floats off the panels`);
   }
   for (const _ of 'Actual query') f.press('key-back');
-  assert.equal(paint(), 'Playlists or songs');
+  assert.equal(f.find('keyboard-slab').text, '');
   for (const ch of 'linkin park') f.press(ch === ' ' ? 'key-space' : 'key-' + ch);
-  assert.equal(paint(), 'linkin park');
+  // gtj6w.2: the keyboard readout shows the typing; the panel (field and results) is not rebuilt until Enter.
+  assert.equal(f.find('keyboard-slab').text, 'linkin park');
+  assert.equal(paint(), 'Actual query', 'VR typing does not repaint the panel');
   assert.deepEqual(f.calls, [], 'Typing does not search');
   f.press('key-enter');
   assert.deepEqual(f.calls, [['search', 'linkin park']]);
@@ -214,7 +219,7 @@ test('XR typing waits for Enter and commit does not duplicate the query', async 
   f.press('search-field');
   const { request } = f.sessions[0];
   request.onChange('que'); request.onChange('queen');
-  await new Promise(resolve => setTimeout(resolve, 450));
+  await new Promise(resolve => setTimeout(resolve, 1600));
   assert.deepEqual(f.calls, [], 'no debounced search while the VR keyboard is open');
   request.onSubmit('queen'); request.onSubmit('queen');
   assert.deepEqual(f.calls, [['search', 'queen']]);
@@ -225,10 +230,39 @@ test('flat typing searches after a pause and commit does not duplicate the query
   const { request } = f.sessions[0];
   request.onChange('que'); request.onChange('queen');
   assert.deepEqual(f.calls, []);
-  await new Promise(resolve => setTimeout(resolve, 450));
+  // gtj6w.2: a physical keyboard searches once, 1.5 s after the last key.
+  await new Promise(resolve => setTimeout(resolve, 1000));
+  assert.deepEqual(f.calls, [], 'no search before 1.5 s idle');
+  await new Promise(resolve => setTimeout(resolve, 600));
   assert.deepEqual(f.calls, [['search', 'queen']]);
   request.onSubmit('queen');
   assert.equal(f.calls.length, 1);
+});
+test('gtj6w.2: VR typing never rebuilds the results; Enter searches once', async t => {
+  const f = fixture(t, { xr: true });
+  const row = f.find('search-result-0');
+  f.press('search-field');
+  const { request } = f.sessions[0], before = [...f.kit.items];
+  for (const [i, ch] of [...'linkin'].entries()) request.onChange('linkin'.slice(0, i + 1));
+  assert.deepEqual([...f.kit.items], before, 'no part is added or removed while typing');
+  assert.equal(f.find('search-result-0'), row); assert.ok(!row.hidden && !row.target.disabled, 'results stay visible and selectable');
+  await new Promise(resolve => setTimeout(resolve, 1600));
+  assert.deepEqual(f.calls, [], '6 letters: 0 searches');
+  request.onSubmit('linkin');
+  assert.deepEqual(f.calls, [['search', 'linkin']], 'Enter: exactly 1 search');
+});
+test('gtj6w.2: a physical keyboard searches exactly once on Enter or on blur', async t => {
+  for (const end of ['enter', 'blur']) {
+    const f = fixture(t);
+    f.press('search-field');
+    const { request } = f.sessions[0];
+    request.onChange('q'); request.onChange('qu');
+    // text-entry reports both Enter and blur through onSubmit.
+    request.onSubmit('qu');
+    await new Promise(resolve => setTimeout(resolve, 1600));
+    assert.deepEqual(f.calls, [['search', 'qu']], `${end}: exactly 1 search`);
+    f.screen.remove();
+  }
 });
 test('remove closes native input once and late callbacks are inert',t=>{
   const f=fixture(t);f.press('search-field');const s=f.sessions[0];f.screen.remove();f.screen.remove();
