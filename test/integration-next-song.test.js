@@ -1839,7 +1839,7 @@ test('captured manual difficulty crosses actual host/API DTO into the exact publ
     } }
   });
   const request = vm.runInNewContext(`(${callback})`, { selectedApiRecipe, effectiveAthleteDifficulty, initialPreparedDifficulty,
-    apiContent: { isApiSong: () => true, prepare }, game: f.game });
+    apiContent: { isApiSong: () => true, prepare }, game: f.game, menu: null });
   const cases = [1, 2, 3, 4, 5].map(difficulty => ({ difficulty, mode: 'mixed', lane: 'off' }));
   cases.push({ difficulty: 5, mode: 'flow', lane: 'off' }, { difficulty: 5, mode: 'boxing', lane: 'off' },
     { difficulty: 5, mode: 'flow', lane: '90' }, { difficulty: 5, mode: 'boxing', lane: '360' });
@@ -2108,6 +2108,107 @@ test('run-owned lookahead decodes audio without warming programs mid-song', { ti
   const selection = await f.game.prepareConvertedSong(f.bundle, f.song, f.family.source, { signal: controller.signal, deferRefresh: true, prewarmAudio: true });
   assert.equal(selection.collectionId, f.selection.collectionId);
   assert.equal(audio.decoded.length, 2, 'the next song still decodes off-thread ahead of advance');
+});
+
+// The renderer's hosted lifecycle, as in renderer-facade attachHosted/parkHosted:
+// a parked world in the SAME app is unparked as it was; any other attach builds a
+// fresh hosted world whose pool programs must link again (prewarmGameplayPools).
+function hostedRendererModel(ownApp) {
+  const r = { app: ownApp, hosted: null, worlds: 0, warmedWorld: null, links: [] };
+  return Object.assign(r, {
+    describe: () => ({ hosted: { active: Boolean(r.hosted && !r.hosted.parked), parked: Boolean(r.hosted?.parked) } }),
+    attachHosted(host) {
+      if (r.hosted?.parked && r.app === host.app) { r.hosted.parked = false; return; }
+      r.app = host.app; r.hosted = { parked: false, world: ++r.worlds };
+      // A fresh world's pools are new entities: link their programs now.
+      if (r.warmedWorld !== r.hosted.world) r.links.push({ world: r.hosted.world });
+    },
+    parkHosted() { if (r.hosted) r.hosted.parked = true; },
+    async prepareGameplayPrograms() { r.warmedWorld = r.hosted?.world ?? 'own-canvas'; return true; }
+  });
+}
+
+test('Home/Preview warm the hosted world Start will unpark, so song 1 links no programs (51lp1)', { timeout: 15000 }, async t => {
+  for (const withHost of [true, false]) {
+    const f = await memoryConsumer(t), controller = new AbortController();
+    t.after(() => controller.abort());
+    const menuApp = { name: 'menu' }, host = { app: menuApp, camera: { camera: {} }, parent: {} };
+    const renderer = hostedRendererModel({ name: 'element canvas' });
+    f.graph.renderer = renderer;
+    await f.game.prepareConvertedSong(f.bundle, f.song, f.family.source, { signal: controller.signal, deferRefresh: true,
+      prewarmPrograms: true, ...(withHost && { programHost: host }) });
+    const linksBeforeStart = renderer.links.length;
+    // Hosted Start (playInHosted / playInHostedVr) attaches the same menu host.
+    renderer.attachHosted(host);
+    if (withHost) {
+      assert.equal(renderer.worlds, 1, 'one hosted world, built and parked before Start');
+      assert.equal(renderer.warmedWorld, renderer.hosted.world, 'the warmed world is the one Start shows');
+      assert.equal(renderer.links.length, linksBeforeStart, 'Start unparks; nothing links during song 1');
+    } else {
+      // Counterfactual: warming the element's own canvas does not cover the hosted world.
+      assert.equal(renderer.links.length, linksBeforeStart + 1, 'without the host, Start builds an unwarmed world');
+    }
+  }
+});
+
+test('menu-idle hosted parking never touches a renderer that a run or calibration owns', { timeout: 3000 }, async t => {
+  const f = await memoryConsumer(t);
+  const host = { app: { name: 'menu' }, camera: { camera: {} }, parent: {} };
+  for (const busy of ['hostedFlat', 'hostedVr', 'xrPresentation', 'frameLoop', 'bodyCalibration']) {
+    const renderer = hostedRendererModel({ name: 'element canvas' });
+    f.graph.renderer = renderer;
+    f.game[busy] = busy === 'bodyCalibration' ? { running: true } : {};
+    f.game.parkRendererInHost(f.graph, host);
+    assert.equal(renderer.worlds, 0, busy);
+    f.game[busy] = null;
+  }
+  const renderer = hostedRendererModel({ name: 'element canvas' });
+  f.graph.renderer = renderer;
+  f.game.parkRendererInHost(f.graph, host); f.game.parkRendererInHost(f.graph, host);
+  assert.equal(renderer.worlds, 1, 'an already parked world in the same app is reused');
+  assert.equal(renderer.hosted.parked, true);
+});
+
+// Spark-D 3bbc8f77: webcam setup leaves its measured owner running on Home and
+// Preview until Start restores it for Play. That owner drew nothing, yet it made
+// parking a no-op, so song 1 still built and linked a fresh hosted world.
+test('the measured Home webcam owner does not stop Home/Preview warming the hosted world (51lp1)', { timeout: 15000 }, async t => {
+  const f = await memoryConsumer(t), controller = new AbortController();
+  t.after(() => controller.abort());
+  const host = { app: { name: 'menu' }, camera: { camera: {} }, parent: {} };
+  const renderer = hostedRendererModel({ name: 'element canvas' });
+  f.graph.renderer = renderer;
+  f.game.bodyCalibration = { source: 'webcam', status: 'measured', running: true, graph: f.graph };
+  await f.game.prepareConvertedSong(f.bundle, f.song, f.family.source, { signal: controller.signal, deferRefresh: true,
+    prewarmPrograms: true, programHost: host });
+  const linksBeforeStart = renderer.links.length;
+  renderer.attachHosted(host);
+  assert.equal(renderer.worlds, 1, 'the hosted world was built and parked on Home');
+  assert.equal(renderer.warmedWorld, renderer.hosted.world, 'the warmed world is the one Start shows');
+  assert.equal(renderer.links.length, linksBeforeStart, 'Start unparks; nothing links during song 1');
+  // Calibration that does use the host stays protected: XR and a paused run's owner.
+  for (const calibration of [{ source: 'xr', running: true }, { source: 'webcam', running: true, pausedOwner: {} }]) {
+    const busy = hostedRendererModel({ name: 'element canvas' });
+    f.graph.renderer = busy; f.game.bodyCalibration = calibration;
+    f.game.parkRendererInHost(f.graph, host);
+    assert.equal(busy.worlds, 0, JSON.stringify(calibration));
+  }
+  f.game.bodyCalibration = null;
+});
+
+test('a refused hosted park still joins the own-canvas program warm before publication (cj4my)', { timeout: 15000 }, async t => {
+  const f = await memoryConsumer(t), controller = new AbortController();
+  t.after(() => controller.abort());
+  const host = { app: { name: 'menu' }, camera: { camera: {} }, parent: {} };
+  const renderer = hostedRendererModel({ name: 'element canvas' });
+  renderer.prepareGameplayPrograms = async () => false;
+  f.graph.renderer = renderer;
+  f.game.bodyCalibration = { source: 'xr', running: true, graph: f.graph };
+  await assert.rejects(f.game.prepareConvertedSong(f.bundle, f.song, f.family.source, { signal: controller.signal, deferRefresh: true,
+    prewarmPrograms: true, programHost: host }), /Gameplay programs could not be prepared/,
+    'without a parked world the own-canvas warm is joined, so its failure refuses publication');
+  assert.equal(renderer.worlds, 0, 'XR calibration refused the park');
+  f.game.bodyCalibration = null;
 });
 
 for (const outcome of ['false', 'abort']) test(`Preview program warmup ${outcome} refuses publication and releases prepared family`, { timeout: 3000 }, async t => {
@@ -2681,4 +2782,20 @@ for (const outcome of ['success', 'failure']) test(`actual playing caches once w
   assert.equal(f.events.filter(event => event === 'configure').length, 1, 'cache never reconfigures gameplay');
   f.game.syncContentPlayback(); await tick(); assert.equal(f.caches.length, 1);
   assert.equal(f.loads.length, 1); assert.equal(f.graph.content.getSnapshot().packageId, f.selection.packageId);
+});
+
+
+test('Home/Preview hosted warm never holds the prepared song; Start joins it in the background (cj4my)', { timeout: 15000 }, async t => {
+  const f = await memoryConsumer(t), controller = new AbortController(), warm = deferred();
+  t.after(() => { controller.abort(); warm.resolve(true); });
+  const host = { app: { name: 'menu' }, camera: { camera: {} }, parent: {} };
+  const renderer = hostedRendererModel({ name: 'element canvas' });
+  let calls = 0;
+  renderer.prepareGameplayPrograms = () => { calls++; return warm.promise; };
+  f.graph.renderer = renderer;
+  const selection = await f.game.prepareConvertedSong(f.bundle, f.song, f.family.source, { signal: controller.signal, deferRefresh: true,
+    prewarmPrograms: true, programHost: host });
+  assert.ok(selection, 'the song is ready while program links are still pending');
+  assert.equal(calls, 1, 'the warm was started');
+  assert.equal(renderer.worlds, 1, 'on the parked hosted world Start will unpark');
 });

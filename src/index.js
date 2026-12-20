@@ -2183,6 +2183,10 @@ export class AeroGame extends HTMLElement {
       // alongside acquisition/preparation, and join the SAME request before use.
       // A mid-run lookahead skips this: the same graph already warmed them, and
       // shader/GPU work must not compete with the song being played.
+      // 51lp1: warm the surface hosted play actually uses. Warming the element's
+      // own canvas is lost when Start calls attachHosted, whose fresh hosted
+      // world then links its pool programs during song 1.
+      const parked = Boolean(options.prewarmPrograms && options.programHost && this.parkRendererInHost(graph, options.programHost));
       const programsReady = options.prewarmPrograms && typeof graph.renderer?.prepareGameplayPrograms === "function"
         ? abortablePreparation(graph.renderer.prepareGameplayPrograms({ signal }), signal) : null;
       if (programsReady) void programsReady.catch(() => {});
@@ -2219,7 +2223,11 @@ export class AeroGame extends HTMLElement {
         sourceProvider: `aerobeat-api-${source.sourceProvider}`, sourceId: source.sourceId,
         difficulties: entries.map(({ packageId, difficultyId, label }) => ({ packageId, difficultyId, label })) };
       if (audioReady) family.audioToken = await audioReady;
-      if (programsReady && !await programsReady) throw new Error("Gameplay programs could not be prepared");
+      // Home/Preview warm the parked hosted world in the background: Start unparks
+      // that same world and the warm keeps running through the countdown, so Start
+      // never waits on program links (bb75: no slower Start for fewer stalls).
+      // A refused park (busy renderer) warms the element's own canvas instead: join that as before.
+      if (programsReady && !parked && !await programsReady) throw new Error("Gameplay programs could not be prepared");
       signal?.throwIfAborted();
       if (!this.isCurrent(generation, graph)) throw new DOMException("Song preparation stale", "AbortError");
     } catch (error) { this.releaseMemorySongFamily(family); throw error; }
@@ -2243,6 +2251,29 @@ export class AeroGame extends HTMLElement {
     if (!options.deferRefresh) await this.refreshLibrary(generation, { autoSelect: false, preparedSelection: selection, signal: options.signal });
     options.signal?.throwIfAborted();
     return selection;
+  }
+
+  /** Menu-idle preparation: build the hosted gameplay world in the menu's app
+   * and park it hidden, the same state every hosted run ends in. Its pool
+   * programs then link before Start, and hosted Start only unparks it.
+   * No-op while gameplay renders or a hosted run owns the renderer.
+   * Returns whether the hosted world is parked in this host.
+   * @param {AeroGame["graph"]} graph @param {{app:any,camera:any,parent?:any}} host */
+  parkRendererInHost(graph, host) {
+    const renderer = graph?.renderer;
+    if (!host?.app || !host.camera?.camera || typeof renderer?.attachHosted !== "function" || typeof renderer.parkHosted !== "function") return false;
+    // The measured pre-song webcam owner stays running on Home/Preview until Start
+    // (restoreBodyCalibrationForPlay). It draws nothing with the renderer, so it must
+    // not block this; skipping here left song 1 linking the fresh hosted world (51lp1).
+    const calibration = this.bodyCalibration;
+    if (calibration?.running && (calibration.source !== "webcam" || calibration.pausedOwner)) return false;
+    if (this.hostedVr || this.hostedFlat || this.hostedPlayEnding || this.xrPresentation || this.frameLoop) return false;
+    const hosted = renderer.describe?.().hosted;
+    if (hosted?.parked && renderer.app === host.app) return true;
+    if (hosted?.active) return false;
+    renderer.attachHosted(host);
+    renderer.parkHosted();
+    return true;
   }
 
   /** Clear only this family's exclusive native preparation, never a newer owner's slot. */

@@ -177,7 +177,9 @@ async function prepareWorkoutSong(map, via, options, run, downloadOnly = false) 
     // Audio decode runs off the main thread, so the run-owned lookahead keeps it
     // (that is what makes advance instant). Program warming is GPU/main-thread
     // work already done on this graph before song 1: Home/Preview owners only.
-    ...(options.background ? { prewarmAudio: true, ...(!run.purpose && { prewarmPrograms: true }) } : {}) });
+    // Warm on the menu host that hosted play attaches to, not the element's own canvas.
+    ...(options.background ? { prewarmAudio: true, ...(!run.purpose && { prewarmPrograms: true,
+      ...(menu?.app && menu.context?.camera && { programHost: { app: menu.app, camera: menu.context.camera, parent: menu.rig } }) }) } : {}) });
   options.signal.throwIfAborted();
   if (!selection) throw new Error("The server could not prepare this song");
   return selection;
@@ -354,7 +356,9 @@ const switcher = createThemeSwitcher({
         ? game.hostedHudYaw ?? 0 : 0,
       equipmentRayOrigin: (hand) => gameRunActive() && state.run.xr && state.run.hostedStarted && flatUi.phase === 'playing'
         ? game.graph?.renderer?.getXrEquipmentRayOrigin?.(hand) ?? null : null,
-      onXrEntry: () => game.holdContentForXrEntry() });
+      onXrEntry: () => game.holdContentForXrEntry(),
+      // Hosted gameplay draws in this app: its frames keep synchronous links (its pools are warmed).
+      deferProgramLinks: () => state.mode === "menu" });
     // The switcher has destroyed the old menu/app. Retire its overlays (including pending
     // playlist reads) and rebind the shared host before any new-menu update can draw Friends.
     overlays?.destroy(); overlays = null;
