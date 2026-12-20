@@ -2,7 +2,10 @@
 
 Owner: Astra (formerly Neon) session-0b3dada8-2539-43c3-bd36-32de19a405b6. Coordinator bb75 assigns Spark C (CPU only) and coordinates actual Quest checks. Lead 467 integrates proven topic branches; no promotion here. Goal cap: Maximum safe integer.
 
-Current decision, Dec 20 1:53 AM ET: Astra checks f78d85bb + 170a302a (integration-hOH3HfAt) for movie reuse, then transfers during advance, cover and theme reuse, full HUD, fallback, exit and reopening. No more paid picks. bb75 confirmed native public revalidation and selected authorization plus digest. Drop the proposed endpoint unless full-playlist native restart shows repeat package bodies.
+Current decision, Dec 20 2:06 AM ET: sent 467 and bb75 the local-built results for f78d85bb + 170a302a (integration-hOH3HfAt), documentation cf014f15. Next: check HUD, fallback, exit/reopen, cover and theme reuse and combined Latest. mrb2t closed. Requested steward help for wsqcx assigned to Derrick by mistake.
+
+- Native Guest Dec 16 restart: 860, 1d742, 5062 and 2005 all returned 304 (264–265 bytes each), all four movies 304, no ZIPs. Workout to Playing 14,077 → 3,834 ms excluding Preview. Home 56fc loaded under initial routing, not part of this comparison. The missing candidate package-import worker returned 403 on Latest. Supplying only that worker after Home fixed the prior retry screen without intercepting workout data. See .neon-sujsv/native-worker-{cold,warm}.log.
+- f78d85bb-advance.log: Guest XR Pause → Next across all three transitions, 3,804/3,811/3,702 ms to Playing including controller targeting, no repeat chart, audio archive, movie or KTX2 requests. Exit reached Results. Not full playback or countdown-only visual proof. No more paid picks. bb75 confirmed native public revalidation and selected authorization plus digest. Drop the proposed endpoint unless full-playlist native restart shows repeat package bodies.
 
 - Local build f78d85bb + 170a302a Guest XR: four movie bodies cold, four 304s after restart. Same four staged sizes including the 91,129,891-byte movie. Decoder advanced 250 and 244 frames. Workout to Playing route 12,564 → 4,101 ms excluding Preview. Intercepted build, not native public package evidence. See .neon-sujsv/f78d85bb-{cold,warm}.log. Four staging and validator tests passed.
 
