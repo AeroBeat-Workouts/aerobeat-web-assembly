@@ -1,6 +1,6 @@
 # Latest shared-screen release candidate
 
-**Dec 20, 5:36 PM ET — 0ruxr #1380. All three publications landed. Hold watched pushes through 5:56 PM ET for 0b3d’s static menu checks.** Stand by for clearance or extension and bb75 intake. Leave historical playback and headset checks open for Derrick. No RC or Live changes.
+**Dec 20, 5:50 PM ET — 0ruxr #1380. All three publications landed. Static menu hold cleared early.** 0b3d reported all eight measurements complete, both tabs restored to public `BwKy0ljI` and XR inactive. This is not a performance verdict. Stand by for bb75 intake. Leave historical playback and headset checks open for Derrick. No RC or Live changes.
 
 Final Latest Game `206a077211f501598d6e9cca6edacf6772cc32aa`, UI `9f48d9a077eb8c8b4679dedc867f202521f2bb51`, Demo `2bacac7ae60d8456908c6492acdc90d896ad3404`. Published 5:34 PM ET. Served `integration-BwKy0ljI.js` SHA256 `7960b31455268e2a0d9b758c824ec1fbe354b3267fbdd8147be52e5f5475ee56`. Both installed Guest Home checks passed u6314 (`.review/hz81`). Sent bb75 all three tuples and 0b3d the final pin.
 
