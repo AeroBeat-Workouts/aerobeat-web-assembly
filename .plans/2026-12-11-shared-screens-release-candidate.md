@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**Dec 20, 3:25 PM ET — 0ruxr #1380 / jonrk.** Latest Game `24e148c9` with UI `dd8d560` serves `integration-4UGBZLQ8.js`. Demo unchanged. The request to classify four failures on `10a648e8` arrived after deployment began. Hold further pushes for 534’s comparison. The same failures were already present on `21081f0a`. Signed Quest verification remains with a647 (row `earned-badges`).
+
+81cf applied only product, README and tests from `6c14a862`. Owner Guest flat and emulated Quest 3 tabs passed; reviewer 617db0a7 reported no actionable feedback. Spark D integrated Guest passed locally and on Latest (`run-u6083`, `run-u6116`, `.review/jon81/`). Next: q57o with proof, rebased Aqua and Winter, then footer and legacy panels. Coordinate isolated m4ah9 now; publish m4ah9 and shaders only after 0b3d compares on the same cache.
+
 **Dec 20, 3:11 PM ET — 0ruxr #1380 / cj4my.** 0b3d captured the Quest 3 baseline and explicitly cleared the publish hold. Coordinate the next window separately for m4ah9. No rollout of the measurement build. q57o Game through `fd4a0158` passes dry run; await 06f3’s emulated QA and review handoff before publisher Guest checks.
 
 **Dec 20, 2:52 PM ET — 0ruxr #1380 / cj4my.** Held Latest pushes for Quest 3 profiling. Watched heads remain `21081f0a` / `b7d9e1b7` / `dd8d560`. No watcher controls changed. q57o patches apply cleanly in dry run; await owner QA and review.
