@@ -4461,7 +4461,7 @@ async function round5FirstVertical(J) {
         if (value === true) await snapshot('options-seated');
       }
     }
-    await reveal('preview-mod-noObstacles', 'preview-modifiers');
+    await reveal('preview-mod-noObstacles', 'preview-workout');
     const locked = await target('preview-mod-noObstacles');
     must(`${J.j} guest No obstacles really is locked`, locked.locked);
     if (!vrMode && round5Input === 'mouse') { await page.mouse.move(locked.x, locked.y); await sleep(250); }
