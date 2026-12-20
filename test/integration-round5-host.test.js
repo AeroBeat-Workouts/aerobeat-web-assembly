@@ -134,7 +134,7 @@ function menuFixture() {
     destroy() { for (const fn of [...destroyed]) fn(); },
   };
 }
-test('completed Guest run returns to the same Preview with its own score, never a signed-in score', () => {
+test('completed Guest run returns to the same Preview with its own score, never a signed-in score', async () => {
   const { context: c, daily } = fixture();
   const values = new Map();
   c.pickerStorage = () => ({ getItem: key => values.get(key), setItem: (key, value) => values.set(key, value) });
@@ -155,8 +155,21 @@ test('completed Guest run returns to the same Preview with its own score, never 
   c.probe.selectPlaylist(daily);
   assert.equal(c.primaryView().progress.mine.points, 2718);
   c.auth.athlete = { id: 'other' };
+  const request = c.auth.api.request;
+  c.auth.api.request = async (path, options) => {
+    if (path === `/v1/leaderboards/playlists/${encodeURIComponent(daily.id)}?audience=personal`) {
+      return { status: 200, body: { mine: { points: 4321 } } };
+    }
+    return request(path, options);
+  };
   c.probe.selectPlaylist(daily);
-  assert.equal(c.primaryView().progress, undefined);
+  assert.equal(c.primaryView().progress.loading, true);
+  assert.equal(c.primaryView().progress.mine, undefined);
+  await flush();
+  assert.equal(c.primaryView().progress.mine.points, 4321);
+  c.auth.athlete = null;
+  c.probe.selectPlaylist(daily);
+  assert.equal(c.primaryView().progress.mine.points, 2718);
 });
 
 test('Preview retains the explicit provider/difficulty pair when Search reopens the same map', () => {
