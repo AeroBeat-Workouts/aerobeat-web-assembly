@@ -54,7 +54,7 @@ export function songPreparationWait(promise, signal) {
  * @param {(run: Run, map: Map) => unknown} [identity] Immutable source/config/actor key for explicit re-entry.
  */
 export function createNextSongPreparation(prepare, consume, identity) {
-  /** @typedef {{run: Run, map: Map, key: unknown, controller: AbortController, background: boolean, promise: Promise<{value: Selection}|{error: unknown}>, lastProgress?: SongProgress, listeners: Set<(progress: SongProgress) => void>, taking?: Promise<Selection>, job?: SongJob, turn?: Promise<void>, promote?: () => void}} Slot */
+  /** @typedef {{run: Run, map: Map, key: unknown, controller: AbortController, background: boolean, ready?: boolean, promise: Promise<{value: Selection}|{error: unknown}>, lastProgress?: SongProgress, listeners: Set<(progress: SongProgress) => void>, taking?: Promise<Selection>, job?: SongJob, turn?: Promise<void>, promote?: () => void}} Slot */
   /** @type {Slot|null} */
   let slot = null;
   // Only the front slot can warm native audio or publish a content family.
@@ -107,7 +107,10 @@ export function createNextSongPreparation(prepare, consume, identity) {
         ...(turn ? { waitForTurn: async () => { await songPreparationWait(turn, signal); own(current); } } : {}),
         resumeJob: current.job ?? jobFor(current.run, current.map) }, current.run);
     });
-    return songPreparationWait(work, signal).then(value => ({ value }), error => ({ error }));
+    return songPreparationWait(work, signal).then(value => {
+      current.ready = true;
+      return { value };
+    }, error => ({ error }));
   };
   /** @param {Run} run @param {Map} map @param {'daily'|'playlist'} via @param {boolean} background */
   const create = (run, map, via, background, ahead = false) => {
@@ -135,6 +138,11 @@ export function createNextSongPreparation(prepare, consume, identity) {
   };
   return {
     clear,
+    /** @param {Run} run @param {Map} map */
+    ready(run, map) {
+      return !!slot?.ready && slot.background && !slot.taking && !slot.controller.signal.aborted &&
+        slot.run === run && slot.map === map && slot.key === keyFor(run, map);
+    },
     /** @param {Run} run @param {Map} map @param {'daily'|'playlist'} via @param {Map} [ahead] */
     start(run, map, via, ahead) {
       const current = acquire(run, map, via, true);

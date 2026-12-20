@@ -29,6 +29,50 @@ import * as gameplaySelection from "../src/gameplay-mode-selection.js";
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 function deferred() { let resolve, reject; const promise = new Promise((r, j) => { resolve = r; reject = j; }); return { promise, resolve, reject }; }
 
+test('a ready XR handoff defers progress but not pose, recovery or a stalled start', () => {
+  const app = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
+  const preparation = { dirty: true, status: 'loading', handoffUntil: 1000, needsPose: false };
+  const run = { preparation, position: 1, songs: [] }, views = [];
+  let now = 0;
+  const refresh = vm.runInNewContext(app.slice(app.indexOf('function refreshSongPreparation('), app.indexOf('function retrySongPreparation(')) + 'refreshSongPreparation', {
+    state: { run }, gameRunActive: () => true, performance: { now: () => now },
+    flatGameView: () => ({ playlist: { songs: [] } }), showFlatGameplay: (_, view) => views.push(view)
+  });
+  refresh();
+  assert.equal(views.length, 0);
+  assert.equal(preparation.dirty, true);
+  preparation.needsPose = true;
+  refresh();
+  assert.equal(views.pop().needsPose, true);
+  Object.assign(preparation, { dirty: true, needsPose: false, status: 'error' });
+  refresh();
+  assert.equal(views.pop().canRetry, true);
+  Object.assign(preparation, { dirty: true, status: 'loading' });
+  now = 1000;
+  refresh();
+  assert.equal(views.pop().canCancel, true);
+});
+
+test('only a settled matching lookahead can bypass the XR loading card', async () => {
+  const run = {}, map = {}, work = deferred();
+  let key = 1;
+  const next = createNextSongPreparation(async () => work.promise, undefined, () => key);
+  const started = next.start(run, map, 'daily');
+  assert.equal(next.ready(run, map), false);
+  work.resolve({ packageId: 'next' });
+  await started;
+  assert.equal(next.ready(run, map), true);
+  assert.equal(next.ready({}, map), false);
+  assert.equal(next.ready(run, {}), false);
+  key++;
+  assert.equal(next.ready(run, map), false);
+  next.clear();
+  assert.equal(next.ready(run, map), false);
+  const failed = createNextSongPreparation(async () => { throw Error('unavailable'); });
+  await failed.start(run, map, 'daily');
+  assert.equal(failed.ready(run, map), false);
+});
+
 for (const interruption of ['clear', 'failure', 'actor change', 'new run']) test(`selected immediate DONE survives only same-run lookahead interruption: ${interruption}`, { timeout: 2000 }, async () => {
   const entered = deferred(), run = {}, map = { provider: 'beatsaver', mapId: '4980', songName: 'Test' };
   const recipe = { musicalVariants: { profile: 'selected-v1', mode: 'mixed', lane: '360', knees: false } };

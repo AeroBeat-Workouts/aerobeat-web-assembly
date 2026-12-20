@@ -583,6 +583,7 @@ async function navigateWorkoutSong(command) {
 function refreshSongPreparation() {
   const run = state.run, preparation = run?.preparation;
   if (!gameRunActive() || run.exiting || !preparation?.dirty) return;
+  if (preparation.handoffUntil && preparation.status === 'loading' && !preparation.needsPose && performance.now() < preparation.handoffUntil) return;
   preparation.dirty = false;
   const view = flatGameView(), outgoing = run.songs.at(-1);
   const outgoingIndex = outgoing?.index ?? (run.position - 1);
@@ -2494,8 +2495,12 @@ async function playSong(run) {
   // Between, Playing and Pause share all queue covers for the workout.
   const commitCovers = state.coverCache?.beginRoute();
   const coversReady = state.coverCache?.prepareWorkout?.(run.queue);
-  // Keep the same world's real Between parts visible through ALL awaits.
-  refreshSongPreparation();
+  // A prepared swap can mount the incoming HUD immediately. Only native XR
+  // draws countdown digits. Keep progress available if startup stalls.
+  if (run.xr && run.downloaded && nextSong.ready(run, map)) {
+    preparation.handoffUntil = performance.now() + 1000;
+    showXrCountdown();
+  } else refreshSongPreparation();
   commitCovers?.();
   const via = run.playlist === content.playlistOfTheDay && content.sources?.playlistOfTheDay === "api-daily" ? "daily" : "playlist";
   try {
