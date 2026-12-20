@@ -76,6 +76,7 @@ import thirdPartyLicensesText from "../../THIRD_PARTY_LICENSES.txt?raw";
 import { renderPrivacyV2, renderThemesV2 } from "./utilities-v2.js";
 import { renderThemeCollectionV2 } from "./settings-v2.js";
 import { renderSettingsAchievementsV2 } from "./settings-achievements-v2.js";
+import { readSettingsAchievements } from "./settings-achievements-read.js";
 import { renderSettingsMultiplayerV2 } from "./settings-multiplayer-v2.js";
 import { buildIdentityText } from "./build-identity.js";
 import { previewScreenModel } from "./preview-screen-model.js";
@@ -2090,7 +2091,20 @@ function showRound5(route, supplied = null, actions = null) {
         ...destinations, friends: () => showRound5("friends"), account: () => { void showAccountPlace(); }, settings: () => showRound5("settings"), calibrate: requestRecalibration,
         fullscreen: () => { void (menu.xr.active ? menu.xr.exit() : document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch((e) => say(message(e))); },
       };
-      if (route === "achievements") screen = renderSettingsAchievementsV2(kit, menuIdentityView({}), navigation);
+      if (route === "achievements") {
+        const owner = auth.athlete;
+        let mounted = true;
+        screen = renderSettingsAchievementsV2(kit, menuIdentityView({}), navigation);
+        const achievementsScreen = screen;
+        const remove = screen.remove.bind(screen);
+        screen.remove = () => { mounted = false; remove(); };
+        if (owner) void readSettingsAchievements({
+          request: path => auth.api.request(path),
+          isCurrent: () => mounted && auth.athlete === owner && vertical.route === route,
+          publish: achievements => achievementsScreen.update(menuIdentityView({ achievements })),
+          unavailable: () => say("Could not load achievements. Open Achievements again to retry."),
+        });
+      }
       else if (route === "settings-rewards") {
         const current = registry.current().id;
         screen = renderThemeCollectionV2(kit, menuIdentityView({
@@ -2957,7 +2971,7 @@ async function applyAthlete(finish = null) {
   syncDifficulty();
   syncKitTheme();
   vertical.publicMusic = [];
-  if (round5Host?.active && ["setup", "home", "weekly-goal", "preview", "options", "settings", "account", "themes", "create", "search"].includes(vertical.route)) {
+  if (round5Host?.active && ["setup", "home", "weekly-goal", "preview", "options", "settings", "account", "themes", "create", "search", "achievements"].includes(vertical.route)) {
     if (vertical.route === "account") void showAccountPlace();
     else showRound5(vertical.route);
   }

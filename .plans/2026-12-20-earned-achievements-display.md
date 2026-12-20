@@ -50,10 +50,16 @@ Related files/components: app.js, settings-achievements-v2.js, shared settings-a
 Remaining uncertainty: actual build/browser proof pending.
 
 ## Tasks
+Workers: coder 8ab4f830-e302-4295-8bca-edd4d988c8f3 verified running, owns adapter and focused test only. Build setup/QA worker b5773998-72af-4155-a208-1e49b687375a verified running, owns isolated Spark-C staging only; no product edits or build until final parent commit. Parent owns route lifecycle and docs.
+
 1. [complete] Diagnose and claim jonrk; confirm DTO with Backend3.
 2. [in progress] Minimal adapter and route read with regression tests.
 3. [pending] Build on Spark-C and verify actual Game route; capture screenshots and test results. Use existing design, no new mockup; screenshots are candidates, not approved goldens.
 4. [pending] Fresh independent artifact review, README contract note, push owned commits, hand off to publisher81cf and report cause to bb75. Close only after required product acceptance, not source tests.
 
-Documentation: update assembly README for signed collection behavior; keep broader achievements plan historical and note bounded resumption. Native acceptance tracker retains original four rows; this regression does not prove completion/equip/holiday journeys.
+Documentation: assembly README now explains signed collection behavior; keep broader achievements plan historical and note bounded resumption. Native acceptance tracker retains original four rows and adds signed-achievement-display (installed required), all pending/unproven; this regression does not prove completion/equip/holiday journeys. Original scope0/4, expanded scope0/5 until actual required proof.
+
+December20 2:33 PM ET verification split: bb75 confirms no signed Spark-C context. Run real local build and Guest/IWER plus actual-DTO source regressions, then handoff81cf. Coordinator arranges a647 signed Quest3 proof after publication; do not extract/copy Derrick credentials. Existing UIe7e6508 is a scratch-only pin substitution to reproduce published tuple; no supplier source changes.
+
+Source checks: read-lifecycle/nearby Settings9/9 pass; imports/components and syntax/diff checks pass. Existing broad JSDoc gate reports many pre-existing missing ts-check headers/one undocumented escape; new tests must have ts-check. No foreign cleanup or gate waiver. Bead update timed out with Dolt lock after Git plan checkpoint9720a7e1, but independent bd show confirms note persisted; do not repeat mutation blindly. Memory lookup healthy local-vector, no contrary decision.
 Goal maximum: Maximum safe integer. Original goal remains active; bounded regression added to its roadmap.
