@@ -2,7 +2,11 @@
 
 Owner: Astra (formerly Neon) session-0b3dada8-2539-43c3-bd36-32de19a405b6. Coordinator bb75 assigns Spark C (CPU only) and coordinates actual Quest checks. Lead 467 integrates proven topic branches; no promotion here. Goal cap: Maximum safe integer.
 
-Current decision, Dec 20 10:36 AM ET: Astra owns tracker additions home-strip (5yftn) and panel-geometry (gev46), both local-built checks. Worker returned gev46; proposal below. Installed and headset checks remain separate.
+Current decision, Dec 20 10:48 AM ET: bb75 approved both fixes. Astra sent UI 4458df8 (footer), f66bc36 (panel-only mesh selection) and Aqua 447eb38 (sparse flat spans) to 467. Menu-kit validation passed, including changed and unchanged selection. Three real mesh sizes preserved sampled positions and normals, default geometry and valid indices. No fix-removal run. 6d349cb9 owns the separate angled gap fix thujg; keep its thickness changes separate.
+
+Next check: Astra compares 467’s matched local builds on Spark C: c3c18990 / ba7833bd, base UI e3f410e3 + Aqua 0fc444d8 (BPOS3LZL), candidate UI f53b895 + Aqua 447eb38 (CqeYj_4Y). No shader or thujg delta. Measure initial and repeated strip uploads, stereo panel indices, controller interaction and front/38° Home edges in Aqua, Winter, New Year’s and Aero. Use IWER eye buffers, not the blank browser mirror. Guest with a local default-theme substitution for seasonal/Aero diagnostics only. Latest and hardware checks remain open.
+
+Previous decision, Dec 20 10:36 AM ET: Astra owns tracker additions home-strip (5yftn) and panel-geometry (gev46), both local-built checks. Worker returned gev46; proposal below. Installed and headset checks remain separate.
 
 Problem: Winter Home entry repeats unchanged navigation uploads. Observed symptom: enter VR from setup, calibrate, let covers settle. Five to six uploads at 4680 px plus repeated option widths instead of one initial upload.
 Root cause: menu-covers → refreshRound5 → withPrimaryChrome.update → ar.sync → syncSurroundingsUtility sends a utilities-only patch. buildHomeV2Bars.update redraws every footer part regardless. Evidence: bars.js 298–302, surroundings-v2.js 39–46, home-v2.js 29–37. The bars persist; remount is less likely. Only selected navigation affects footer ink; popup changes already redraw the anchor separately.
