@@ -132,10 +132,10 @@ test("playlist theme toggle: per playlist, paid only to set, kept whatever the t
 });
 
 const hostSource = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
-function themeHost(tier, xr = true) {
+function themeHost(tier, xr = true, storage = memoryStorage()) {
   const registry = createThemeRegistry({ defaultId: DEFAULT_THEME_ID, storage: null });
   for (const theme of [aqua, aero, winter, newYears]) registry.register(theme);
-  const storage = memoryStorage(), switches = [];
+  const switches = [];
   const begin = hostSource.indexOf('function publishedThemeRows()');
   const end = hostSource.indexOf('\n// ---------------------------------------------------------------------------', begin);
   const f = { themeWorlds, themeCatalog: catalog, registry, vertical: { route: 'themes' }, state: { athleteTier: tier, mode: 'menu' },
@@ -143,9 +143,22 @@ function themeHost(tier, xr = true) {
     menuIdentityView: value => value, setTheme: () => true, refreshRound5() {}, message: String,
     switcher: { async show(id) { switches.push(id); registry.choose(id); } } };
   const context = vm.createContext(f);
-  const functions = vm.runInContext(`${hostSource.slice(begin, end)}\n({themesView, selectThemeRow})`, context);
+  const functions = vm.runInContext(`${hostSource.slice(begin, end)}\nstate.reactive = readReactive();\n({themesView, setReactive, selectThemeRow})`, context);
   return { ...functions, f, storage, switches, context };
 }
+
+test('Reactive defaults on, survives reload across tiers and does not switch worlds', () => {
+  const guest = themeHost(null);
+  assert.equal(guest.themesView().reactive.enabled, true);
+  assert.equal(guest.themesView().reactive.value, true);
+  guest.setReactive(false);
+  assert.equal(guest.themesView().reactive.value, false);
+  assert.deepEqual(guest.switches, []);
+  const paid = themeHost('paid', false, guest.storage);
+  assert.equal(paid.themesView().reactive.value, false);
+  paid.setReactive(true);
+  assert.equal(themeHost(null, true, guest.storage).themesView().reactive.value, true);
+});
 
 test('first menu starts in the eligible saved world without an Aqua switch first', async () => {
   const begin = hostSource.indexOf('let starting = false;');
