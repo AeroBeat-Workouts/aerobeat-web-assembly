@@ -1,4 +1,12 @@
-# Keep VR panel frames attached
+# Keep VR panel frames attached and restore theme interactions
+
+Current decision: verify UI d7f02a4 and trace gwxta on Winter Home using actual trigger motion, not injected strokes. Publisher is now pico/session-81cfd4e4-cb92-4d8b-81e1-1457b99971a5, replacing 467 below. Hand off each verified slice there and report to bb75. Coordinate shared art with 7941. Prior theme-clearance scope delivered 6/6; new scope has 14 required rows in the owner session, no new goldens.
+
+- thujg: first candidate used a regenerated stale dependency. QA 130dc5b5-9899-4c95-a2f9-b1038a39bff9 stopped without verdict. Rebuilt with exact pin. Recovered all 40 images in .themes6d/pinned after interruption. Fresh QA 4d35dfc3-ae8d-4740-a274-85d3ff50882e verified running: inspect joins in both eyes against baseline.
+- gwxta (snow): test trigger down, drag, release on clear snow and compare visible marks with draw state. Fix the failing layer and check UI priority.
+- Approved via bb75, including runtime: 5wfcs.1 (land) city/dome preview, closer grass and field of flowers below and left of the right blue balloon. Keep flowers away from the player. Then rj9ne.1 (beats) Aqua shapes move outside Fever.
+- 5wfcs.2 (balloons) touch pattern colors and rainbow Fever, no puff replacement. rj9ne.2 (wind) click turbine, beat air, athlete-driven gusts. rj9ne.3 (lights) Winter strings and aurora. rj9ne.4 (finale) quay lights and finale. gcy1p.1 (fireworks) note, pulse and workout bursts in four approved colors. Exact decisions on parents; xkchc skies accepted unchanged.
+- For each: check real interactions, normal/Reactive/Fever as affected, preserve readability, review current renders independently, update READMEs, push topic commits and verify Latest before closing.
 
 Active · aerobeat-web-assembly-thujg · pico/session-6d349cb9-597f-4f0c-8c7e-162b14e1dbec · Maximum safe integer
 
@@ -8,4 +16,13 @@ Derrick saw a gap in Winter from the side on Quest 3. Preserve Aqua's appearance
 2. Trace the join, fix the owning source and add these views to the theme check. Run affected tests and repeat on the real local game.
 3. Hand off to 467, inspect Latest and collect independent review. Record results and push. Tracker keys aqua, winter, aero, ny, latest-game, latest-ui in the owner session. These check the actual join, not a new mockup.
 
-References: verification standard (Nov 30), theme kit and release process (Dec 1). Research child e7645659-3e8b-45dd-8ca3-f4d8bbd0c128 verified running: locate shared render path read-only. Next: baseline stereo captures.
+References: verification standard (Nov 30), theme kit and release process (Dec 1). Research child e7645659-3e8b-45dd-8ca3-f4d8bbd0c128 verified running: locate shared render path read-only. Returned: source confirms 12 px depth mismatch. 7941 cleared shared UI. Coordinate sparse geometry with 0b3d.
+
+## Diagnosis (before edits)
+Problem: Winter and New Year's Home frames should touch the backing at every angle.
+Observed symptom: c3c18990+ with UI 7420297 shows snow between lights and Home, reversing sides as the viewer moves. The New Year gold strip also separates. Guest Aqua is continuous.
+Root cause: Home uses web-ui kit.js panel -> reskinPart -> FACE and FRAME in theme-materials.js. The seasonal cap is 12 design pixels ahead of the face; both shaders cut at the same 10 px line. There is no inner wall. The gap changes sides, unlike a wrong texture size. Aero already paints directly on the face. No previous fix attempted here.
+Evidence: .themes6d/baseline and baseline-guest. All four active themes, five stereo pairs each, mocked auth plus separate Guest Aqua.
+Corrective action: shift only the seasonal slab back by its half-depth. Keep native glass centered, dimensions, paint and animation intact.
+Verification test: check cap and face depth when changing skins and restoring Aqua; repeat Setup VR → Home → Settings → Themes → Switch → Home. Move 38° around the hero panel in four directions, not gaze only, checking both eyes.
+Remaining uncertainty: confirm the rounded edges and animated paint in the built result. No physical headset claim.
