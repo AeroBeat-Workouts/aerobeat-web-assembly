@@ -2,7 +2,7 @@
 
 Owner: Astra (formerly Neon) session-0b3dada8-2539-43c3-bd36-32de19a405b6. Coordinator bb75 assigns Spark C (CPU only) and coordinates actual Quest checks. Lead 467 integrates proven topic branches; no promotion here. Goal cap: Maximum safe integer.
 
-Current decision: Guest baseline complete and reported. UI candidate 170a302 pushed to perf/sujsv-neon. Test child completed; 2fqe2 closed. The unchanged-frame test failed before the fix (two redraws instead of one), then all four playing-center-video tests passed. check:menu-kit passed using NODE_PATH from the menu-integration checkout for PlayCanvas. Source only. The disposable assembly 2a7a7a9a build with UI 170a302 passed Vite integration build at 10:42 PM ET (candidate/assembly/dist-integration under .neon-sujsv). Not promoted. bb75 reports Derrick approved rights for the fixture; e5a4 owns that step. Wait for their Home confirmation, then run served Pro Aqua/Winter baseline before candidate comparisons on locked Spark C (under 92% total memory). Only the cache-hit picks below are authorized, no other writes. No picks yet. Guest --candidate routing staged in probe.mjs; add paid routing and bounded picks before use. Review and send to 467 before starting playlist preflight.
+Current decision: Guest baseline complete and reported. UI candidate 170a302 pushed to perf/sujsv-neon. Test child completed; 2fqe2 closed. The unchanged-frame test failed before the fix (two redraws instead of one), then all four playing-center-video tests passed. check:menu-kit passed using NODE_PATH from the menu-integration checkout for PlayCanvas. Source only. The disposable assembly 2a7a7a9a build with UI 170a302 passed Vite integration build at 10:42 PM ET (candidate/assembly/dist-integration under .neon-sujsv). Not promoted. Rights resolved. Paid Home passed. Both e5a4 and bb75 handed off the fixture. Next compare Guest and paid Aqua/Winter on locked Spark C (under 92% total memory), including Avatar timing and hidden work. Paid routing and bounded picks staged but untested. No picks yet.
 
 ### Video diagnosis — Dec 19, 10:11 PM ET
 
@@ -22,17 +22,18 @@ Current decision: Guest baseline complete and reported. UI candidate 170a302 pus
 - Result at 9:29 PM ET: two native down clicks enabled VR. The served module integration-DMm58crh.js entered XR twice. The Pro relay returned paid and the controller pose measured fresh with tracking. All four Dec 16 maps advertise video, not yet proven playing. The Pro account check then needed a read of the athlete's own profile.
 - At 9:41 PM ET the fixture owner had resolved the missing handle. Latest advanced to music rights consent, not Home. Requested a cleared account through bb75. Do not accept terms or write the shared profile. Guest reached Home and the Dec 16 Preview (first track 860) using the controller. This does not verify paid play. Timing counters prepared but not yet exercised. Next reach paid Home, select the Dec 16 daily and verify settings before measuring.
 
-### Current route — Dec 19, 10:10 PM ET
+### Current route — Dec 19, 11:16 PM ET
 
-The session error is resolved. Pro still stops at music rights. Derrick alone can authorize that promise through bb75. The earlier conditional pick scope below is on hold: no picks or writes. Guest can play unmodified Flow; Winter and directional modes require paid access. Measure Dec 16 Aqua Preview, Workout to Playing and actual video redraws as Guest on served Latest (2a7a7a9a / a2310391 confirmed). This isolates the shared player but does not replace the requested matched runs.
+The session error is resolved. Verified paid Home with active XR and hero on Latest at 10:53 PM ET. Restored sujsv notes from Dolt vbuprle9 without replacing bb75’s summary. Claimed fc2b1 (video) and w5cyu (Avatar). Verified worker 7e3a5c0f-11de-4454-83f5-80cb4ae4f899 tracing Avatar visibility. Measure load timing, hidden rendering, copies and animation. Compare frame p95 and long intervals with Avatar enabled and held back without extra picks. Guest Flow isolates shared behavior, not paid Mix. Send reviewed slices separately via 467 and check Guest on Latest before closure.
 
 ## Delivery order
 
 1. In progress — aerobeat-web-assembly-sujsv. Derrick reported unplayable Quest 3 gameplay on both Aqua and Winter. Reproduce Playlist of the Day, Mix, 360, No Hop, videos enabled. Record active video draws, texture creation and frame intervals in the real game under emulated XR. Report both baselines to bb75.
 2. In progress — isolate repeated allocation versus decoding and scene cost. Current UI a2310391 sends VR video to a separate player, unlike the stale shared checkout. Trace the producer before changing it. A steady video should advance without replacing textures every frame. Compare the same song and settings before and after, check video fallback, HUD readability and cleanup. Software rendering cannot establish headset speed.
-3. Pending — send measured results and reviewed changes to 467. Confirm real Quest 3 separately through bb75. Do not close a headset report on emulation alone.
-4. Pending after the video slice — aerobeat-web-assembly-ccjt9 (#1928). Recheck the kft3r loading, Avatar retention and flat menu findings on desktop and emulated Quest. Fix measured regressions and compare matched runs.
-5. Document commands, results, review and residual gaps here and in Beads. Push owned files only. Live acceptance rows under the owner above: aqua, winter, quest3, desktop, xr-menu.
+3. Deliver video first, then measured Avatar fixes (first use, no hidden work, cached file). Check repeated exits on desktop and emulated Quest.
+4. Pending — aerobeat-web-assembly-ccjt9 (#1928), 5r9nl. At Workout start download all charts, audio, video, covers and theme once. Persist by version or hash. Test restart and countdown-only transitions with 5ba9.
+5. Pending — 1vr2o. Profile remaining theme, Mix, 360 and menu costs. Verify steady 90 fps (11.1 ms budget) on Quest 2 as the floor and Quest 3, both themes. bb75 books Glitch. Derrick does the final headset check.
+6. Document checks, review and gaps here and in Beads. Push owned files only. Live acceptance rows under the owner above: aqua, winter, video, avatar, cache, quest2, quest3, desktop, xr-menu.
 
 ## Dec 19 direction and checkpoint
 
