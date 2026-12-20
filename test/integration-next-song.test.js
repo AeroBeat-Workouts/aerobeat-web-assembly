@@ -815,7 +815,7 @@ test("host wiring prepares after playback starts rather than before Start, and c
   assert.match(back, /nextSong\.clear\(\)/);
   assert.match(back, /clearTimeout\(run\?\.nextSongTimer\)/);
   assert.match(back, /run\?\.preparation\?\.operation\.cancel\(\)/);
-  assert.match(app, /selection = await nextSong\.take\(run, map, via, options\)/);
+  assert.match(app, /const selection = run\.startSelection\?\.map === map && run\.startSelection\.key === key\s+\? run\.startSelection\.selection : await nextSong\.take\(run, map, via, options\)/);
   assert.match(app, /game\.refreshLibrary\(undefined, \{ autoSelect: false, preparedSelection: selection, signal \}\)/);
 });
 
