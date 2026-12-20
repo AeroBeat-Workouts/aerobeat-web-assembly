@@ -1,10 +1,11 @@
 // @ts-check
 import { createLibraryScreen } from '@aerobeat/web-ui/screens';
-import { toMenuPlaylist } from './api-content.js';
+import { beatsaverDetails, toMenuPlaylist } from './api-content.js';
+import { readySongs, toMusicPlaylist } from './my-music.js';
 import { withPrimaryChrome } from './home-v2.js';
 
 const paths = new Map([
-  ['daily', '/v1/playlists'], ['popular', '/v1/playlists/popular'],
+  ['recent', '/v1/library/recent'], ['daily', '/v1/playlists'], ['popular', '/v1/playlists/popular'],
   ['for-you', '/v1/workouts/for-you'],
 ]);
 const time = seconds => Number.isFinite(seconds) && seconds > 0
@@ -27,6 +28,47 @@ function feed(filter, body, today) {
   const cutoff = today ?? new Date().toISOString().slice(0, 10);
   return (body?.playlists ?? []).filter(p => p?.id && (filter !== 'daily' || (p.date && (p.date < cutoff || p.date === today))))
     .map(playlistFromApi).filter(Boolean);
+}
+
+// History contains identities, not playable queues. Resolve them against the current
+// athlete and released catalog, preserving server order rather than release date.
+async function recent(plays, view, actions, current) {
+  if (!plays?.length) return [];
+  const playlists = new Map(), songs = new Map();
+  function index(p) {
+    if (!p?.maps?.length || p.removed || p.locked || p.disabled) return;
+    playlists.set(p.id, p);
+    for (const map of p.maps) {
+      const id = map.provider === 'upload' ? map.songId : map.mapId;
+      if (id) songs.set(`${map.provider}:${id}`, map);
+    }
+  }
+  for (const p of actions.catalog?.() ?? []) index(p);
+  for (const p of view.libraryFeeds['your-workouts']) index(p);
+  for (const p of view.music?.sharedWithMe ?? []) index(toMusicPlaylist(p, view.music.songs));
+  for (const song of readySongs(view.music)) {
+    if (song.songId) songs.set(`upload:${song.songId}`, toMusicPlaylist({ id: song.songId, title: song.title, songs: [song] }, []).maps[0]);
+  }
+  const missing = new Set(plays.filter(p => p.kind === 'playlist_play' && p.playlist && !playlists.has(p.playlist))
+    .map(p => p.playlist));
+  for (const id of missing) {
+    const response = await actions.request(`/v1/playlists/${encodeURIComponent(id)}`).catch(() => null);
+    if (!current()) return [];
+    if (response?.status === 200 && response.body?.id === id) index(playlistFromApi(response.body));
+  }
+  const unknown = plays.filter(p => p.kind === 'song_play' && !songs.has(p.song) && /^beatsaver:[a-f0-9]+$/i.test(p.song))
+    .map(p => ({ provider: 'beatsaver', mapId: p.song.slice(10) }));
+  if (unknown.length) {
+    const details = await beatsaverDetails([{ songs: unknown }], fetch);
+    for (const [mapId, map] of details) songs.set(`beatsaver:${mapId}`, { ...map, provider: 'beatsaver', mapId });
+  }
+  return plays.map(play => {
+    if (play.kind === 'playlist_play') return playlists.get(play.playlist);
+    const map = play.kind === 'song_play' && songs.get(play.song);
+    if (!map) return null;
+    return { id: play.song, name: map.songName || map.name, source: map.provider === 'upload' ? 'my-music' : 'beatsaver-search',
+      owner: map.mapper, cover: map.cover, maps: [map] };
+  }).filter(Boolean);
 }
 
 // Keep the selected service queue authoritative. Home may already have display
@@ -82,7 +124,9 @@ export function renderLibraryV2(kit, initial, actions) {
     actions.rememberLibrary?.({ ...state });
   };
   async function load() {
-    const token = ++epoch, filter = state.filter, path = paths.get(filter);
+    const token = ++epoch, filter = state.filter;
+    const path = filter === 'recent' && !view.libraryOwner ? null : paths.get(filter);
+    const current = () => !removed && token === epoch;
     remote = []; error = ''; loading = Boolean(path);
     refresh();
     if (!path) return;
@@ -90,8 +134,10 @@ export function renderLibraryV2(kit, initial, actions) {
       const response = await actions.request(path);
       if (removed || token !== epoch) return;
       if (response.status !== 200) throw new Error('Library request failed');
-      remote = feed(filter, response.body, view.today)
-        .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
+      const rows = filter === 'recent' ? await recent(response.body?.plays, view, actions, current)
+        : feed(filter, response.body, view.today).sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
+      if (!current()) return;
+      remote = rows;
     } catch {
       if (removed || token !== epoch) return;
       error = 'Could not load workouts.';
@@ -121,7 +167,8 @@ export function renderLibraryV2(kit, initial, actions) {
     if (loading) void load();
     return { get parts() { return body.parts; }, reveal: options => body.reveal(options),
       update(next) {
-        const changed = next.signedIn !== view.signedIn || next.handle !== view.handle;
+        const changed = next.libraryOwner !== view.libraryOwner || next.signedIn !== view.signedIn || next.handle !== view.handle
+          || (state.filter === 'recent' && next.music !== view.music);
         view = next;
         if (changed) void load(); else refresh();
       },
