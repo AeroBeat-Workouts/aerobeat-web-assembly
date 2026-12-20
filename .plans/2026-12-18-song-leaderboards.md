@@ -12,7 +12,7 @@ Dec 18, 2026 · aerobeat-web-assembly-xyquq #1933 · owner session-a6479cff-da53
 
 ## Playlist checkpoint — Dec 20, 3:04 AM ET
 
-**3vrj6 empty state accepted by bb75.** Await Derrick’s play clearance before checking installed Best and Latest with dates and matching scheduled Global (55fdl #1904). No retry of xyquq.2 #1958. Keep Create pending the uploader. Backend 2 owns xyquq.1 #1937 (161,626/189,907 historical at 2:53 AM ET).
+**3vrj6 empty state accepted by bb75.** Await Derrick’s play clearance before checking installed Best and Latest with dates and matching scheduled Global (55fdl #1904). No retry of xyquq.2 #1958. Create is no longer sample-only in Game 10a648e8: app.js:2149 supplies signed music actions and create-v2.js:36 calls the library uploader. Asked c5fe for existing installed upload and generated level counts; source wiring alone does not prove scoring. Backend 2 owns xyquq.1 #1937 (163,481/189,907 historical at 2:46 PM ET).
 
 3vrj6: **Daily empty Personal observed. No retry or play.** After UI92 finished and Backend 2 confirmed scope, the one signed desktop check ran under the Spark-D lock. Latest served and loaded Game bea6849e, UI 170a302a, integration-DMM0p8c2.js at both ends. Song 56fc → Playlist showed “No results yet”. Daily Personal returned 200 empty with Friends off. No Friends leaderboard read. Settings showed 12 entries including Friends on one page, so no paging interaction was possible. Privacy → top bar opened signed Account. Lock verified free. Installed populated history still requires an authorized completion.
 
