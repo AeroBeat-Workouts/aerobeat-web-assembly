@@ -2,7 +2,16 @@
 
 Owner: Astra (formerly Neon) session-0b3dada8-2539-43c3-bd36-32de19a405b6. Coordinator bb75 assigns Spark C (CPU only) and coordinates actual Quest checks. Lead 467 integrates proven topic branches; no promotion here. Goal cap: Maximum safe integer.
 
-Dec 19, 9:27 PM ET: resumed after a session turn-end serialization error. Latest manifest confirms assembly 2a7a7a9a and UI a2310391. No gameplay measurements yet. Use the shared browser lock and keep total memory use below 92%.
+Current decision: Guest baseline complete and reported. Fix the standalone VR video redraw, then compare on locked Spark C (under 92% total memory). Review and send to 467 before starting playlist preflight. Pro waits for Derrick; no picks or writes.
+
+### Video diagnosis — Dec 19, 10:11 PM ET
+
+- Problem: repeated video work during gameplay. Reproduce on served Latest 2a7a7a9a / a2310391, Guest Dec 16 Aqua Flow 860 with video, no lanes, knees or modifiers. Spark C software Quest 3 emulation, 1024×640. Preview took 1,667 ms; Workout to Playing took 11,855 ms (still counting down, not first beat).
+- Observed symptom: after five seconds, 4× CPU throttle for 10,049 ms yielded 104 XR intervals, p95 122.5 ms, 210 video draws across 100 distinct frame counters and 315 canvas creations plus 315 texture creates/deletes page-wide.
+- Root cause of avoidable work: gameplay-v2.js supplies the same ready element to playing.js. Every HUD update redraws the player regardless of frame advancement. kit.js creates a canvas and replaces the non-live texture each time. Expect one upload per changed frame and stable resources.
+- Evidence and remaining uncertainty: progress also updates the song card. Other HUD work, video decoding and scene rendering may contribute, in that order of direct evidence. These totals do not isolate the player or prove Quest speed. No prior product fix attempted.
+- Verification test: compare the same run and check player resource identity, changing image, fallback, HUD and teardown. Corrective action: gate the VR plate on frame changes and reuse its canvas and live texture. Preserve layout and cover handling.
+- Regression test coder 191bafbe-8788-439a-8c3c-262cddfd47a2 verified running for aerobeat-web-assembly-2fqe2: cover unchanged, advanced and cleared frames.
 
 ### Setup diagnosis
 
@@ -13,10 +22,14 @@ Dec 19, 9:27 PM ET: resumed after a session turn-end serialization error. Latest
 - Result at 9:29 PM ET: two native down clicks enabled VR. The served module integration-DMm58crh.js entered XR twice. The Pro relay returned paid and the controller pose measured fresh with tracking. All four Dec 16 maps advertise video, not yet proven playing. The Pro account check then needed a read of the athlete's own profile.
 - At 9:41 PM ET the fixture owner had resolved the missing handle. Latest advanced to music rights consent, not Home. Requested a cleared account through bb75. Do not accept terms or write the shared profile. Guest reached Home and the Dec 16 Preview (first track 860) using the controller. This does not verify paid play. Timing counters prepared but not yet exercised. Next reach paid Home, select the Dec 16 daily and verify settings before measuring.
 
+### Current route — Dec 19, 10:10 PM ET
+
+The session error is resolved. Pro still stops at music rights. Derrick alone can authorize that promise through bb75. The earlier conditional pick scope below is on hold: no picks or writes. Guest can play unmodified Flow; Winter and directional modes require paid access. Measure Dec 16 Aqua Preview, Workout to Playing and actual video redraws as Guest on served Latest (2a7a7a9a / a2310391 confirmed). This isolates the shared player but does not replace the requested matched runs.
+
 ## Delivery order
 
 1. In progress — aerobeat-web-assembly-sujsv. Derrick reported unplayable Quest 3 gameplay on both Aqua and Winter. Reproduce Playlist of the Day, Mix, 360, No Hop, videos enabled. Record active video draws, texture creation and frame intervals in the real game under emulated XR. Report both baselines to bb75.
-2. Pending — isolate repeated allocation versus decoding and scene cost. Current UI 7420297 sends VR video to a separate player, unlike the stale shared checkout. Trace the producer before changing it. A steady video should advance without replacing textures every frame. Compare the same song and settings before and after, check video fallback, HUD readability and cleanup. Software rendering cannot establish headset speed.
+2. In progress — isolate repeated allocation versus decoding and scene cost. Current UI a2310391 sends VR video to a separate player, unlike the stale shared checkout. Trace the producer before changing it. A steady video should advance without replacing textures every frame. Compare the same song and settings before and after, check video fallback, HUD readability and cleanup. Software rendering cannot establish headset speed.
 3. Pending — send measured results and reviewed changes to 467. Confirm real Quest 3 separately through bb75. Do not close a headset report on emulation alone.
 4. Pending after the video slice — aerobeat-web-assembly-ccjt9 (#1928). Recheck the kft3r loading, Avatar retention and flat menu findings on desktop and emulated Quest. Fix measured regressions and compare matched runs.
 5. Document commands, results, review and residual gaps here and in Beads. Push owned files only. Live acceptance rows under the owner above: aqua, winter, quest3, desktop, xr-menu.
