@@ -68,6 +68,37 @@ import {createNextSongPreparation} from '../src/integration/next-song.js';
 import {createSongPreparation} from '../src/integration/song-preparation.js';
 let kitSerial = 0;
 function vector(x=0,y=0,z=0){return {x,y,z,clone(){return vector(this.x,this.y,this.z);},sub(v){this.x-=v.x;this.y-=v.y;this.z-=v.z;return this;},set(x,y,z){Object.assign(this,{x,y,z});}};}
+test('playlist Personal reads own scores without Friends and ignores stale history', async () => {
+  const playlist = { id: 'daily-1' };
+  const mine = { points: 4321 }, last = { points: 1234 };
+  let friendsReads = 0, reads = 0;
+  const vertical = /** @type {any} */ ({ playlist, route: 'preview' });
+  const auth = { athlete: { id: 'one' }, api: { friends: { playlist: async () => { friendsReads++; return { friends: [] }; } } } };
+  const context = vm.createContext({ vertical, auth, round5Host: { active: true }, friendsCtl: { state: { me: { enabled: false } } },
+    refreshRound5() {}, refreshScores() {}, requestScores: async () => {
+      reads++;
+      if (reads === 2) auth.athlete = { id: 'two' };
+      return { status: 200, body: { mine, last } };
+    } });
+  const start = source.indexOf('async function loadPlaylistProgress(');
+  vm.runInContext(source.slice(start, source.indexOf('\n}', start) + 2), context);
+  await context.loadPlaylistProgress(playlist);
+  assert.equal(vertical.progress?.mine?.points, 4321);
+  assert.equal(vertical.progress?.last?.points, 1234);
+  vertical.progress = undefined;
+  await context.loadPlaylistProgress(playlist);
+  assert.equal(vertical.progress?.mine, undefined);
+  assert.equal(reads, 2);
+  assert.equal(friendsReads, 0);
+  context.friendsCtl.state.me.enabled = true;
+  auth.api.friends.playlist = async () => { friendsReads++; throw new Error('Friends unavailable'); };
+  await context.loadPlaylistProgress(playlist);
+  assert.equal(friendsReads, 1);
+  assert.equal(vertical.progress.mine.points, 4321);
+  assert.equal(vertical.progress.last.points, 1234);
+  assert.equal(vertical.progress.friends.length, 0);
+});
+
 function kitFixture(menu) {
   const items = new Set(), serial = kitSerial++;
   let next = 0;
