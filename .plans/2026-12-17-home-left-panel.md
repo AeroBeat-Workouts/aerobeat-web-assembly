@@ -2,6 +2,8 @@
 
 ## Dec 19 — waiting for signed Home totals
 
+7:04 PM ET: Game 2a7a7a9a+ (BL1-7JPR) passed all five Guest runs. Five stat clicks each on desktop and phone stayed on Home. Community tabs switched independently, though desktop Activity was unavailable. Phone carousel and Progress return passed after landscape Mouse setup. Evidence: `/tmp/home-b1916/latest191903`. Demo unchanged.
+
 Assembly egxgb and UI fg2h #277 are integrated. Game 878a3fc7+ (ChzOkviq) passed five read-only stat clicks and Community tab isolation on desktop and phone. Desktop Activity was unavailable. Phone carousel and Progress return passed. Phone used landscape Mouse setup before portrait Home; two fake webcam attempts reached sign-in before tab taps and are excluded. Cause unknown. See Spark-D `/tmp/home-b1916/latest191628` and `/tmp/home-b1916/mouse191632`. Demo BXjr9OrL unchanged; repeat Guest checks only on changed builds.
 
 Next: review 467’s authorized signed-in Latest evidence for lifetime Time and Calories, with no Home edit or navigation targets. Local fixtures do not qualify. Update `signed` and `panel-served` before closing both tickets. 467 owns 5xrbr #1929 separately.
