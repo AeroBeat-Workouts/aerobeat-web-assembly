@@ -1,10 +1,21 @@
 # Aero clearance and New Year's interactions
 
-In progress. Owner pico/session-6d349cb9-597f-4f0c-8c7e-162b14e1dbec; maximum rounds: Maximum safe integer. Continue the approved theme kit under h2qm4 and 54632. Next: verify the active track dimensions and terrain against every heading. Test host assignment requested from bb75; 467 owns Latest integration after approval.
+In progress. Owner pico/session-6d349cb9-597f-4f0c-8c7e-162b14e1dbec; maximum rounds: Maximum safe integer. Continue the approved theme kit under h2qm4 and 54632. Next: run IWER with the approved synthetic Pro fixture, then review captures. Spark C shared with bb75, software rendering only. 467 owns Latest integration after approval.
 
 1. Claimed both Beads. Retain the approved n8emn rim. Proposed dandelion puffs, beat/Fever effects and extra shapes/colors via bb75; wait for Derrick before adding them.
 2. h2qm4: remove fixed grass lanes, move flowers and waterfall hills clear. Check production geometry and IWER rotations, including off-axis starts.
 3. 54632: attach sparkler to grip, place sparks at tip and trace existing glove and saber icons for trigger bursts. Research child 2d6cf6c6-f362-4598-9049-850182bee33d verified running: locate existing icon sources only.
 4. Update affected theme READMEs. Run real Guest and IWER flows remotely, budget checks and independent screenshot review before handing passing topic commits to 467. Verify served flows before closing. No headset or publishing authority.
+
+## Diagnosis (h2qm4)
+Problem: off-axis 360 starts. Observed symptom: Derrick reports “The play fields In 360 can appear at different rotations then what the mowed grass expects.” Root cause: the ground shader rounds polar angles to 30° while index.js supplies only twelve fixed corridors to plant placement. A heading between those corridors crosses the untouched wedges. Prior corridor checks assume a fixed start, not arbitrary yaw. No previous fix tried here. A different yaw origin explains the offset but adjusting a single origin cannot cover every heading. Reproduce at a 15° offset and compare with zero. Verify a full circular sweep against the track's outside corner and real IWER views before acceptance. Corrective action: remove the stripe mix from shaders.js and use radial clearance in grass-depth/plant-placement.js. Remaining uncertainty: check the actual waterfall foot against the rendered track before adjusting geometry. Keep the ground, flower counts and wind clearance.
+
+Research result: the existing preview wrapper uses paintTransitionSign at phase 1. Both mode paths are available from web-ui/transition-signs. No new artwork needed.
+
+## Dec 20 checkpoint
+
+Aero 4d867254 moved the waterfall and its inlet, kept the approved platform and cleared a circle around the 43.2 m track. The closest waterfall triangle is now 47.49 m away. Clock and cliff checks pass. New Year's b58d4c2 uses the grip and a 36 cm wire; trigger launches use the two sampled icons. Kit and theme checks pass. Both READMEs updated. Game topic/6d-interactions 2c6f0d78 pins both. The Spark C build passed, as did all 86 menu verb and XR tests.
+
+Worker 42329fe4-65e3-4122-95a2-1aeb3c310c9c prepared the IWER navigation. Spark C /tmp/ab6d/guest4 captures show both locked Guest previews, then Home in Aqua, not the Aero rim. Stereo mode is required for the right eye. None of the 19 daily playlists listed a theme. Backend2 confirmed previously verified synthetic Pro fields. Local replay uses only synthetic values and blocks writes; no login or signed installed proof. No credential on Spark. Check the Aero rim there, then all starts and New Year's grip and trigger. Independent review and Latest remain open.
 
 References: verification standard (Nov 30), theme kit and release plans (Dec 1), n8emn, h2qm4 and 54632. Tracker keys at adoption (no captures yet): aero360, guest, stick, bursts, latest-aero, latest-ny. Use existing tests and candidate captures, not new golden pins.
