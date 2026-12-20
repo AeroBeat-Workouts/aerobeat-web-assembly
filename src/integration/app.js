@@ -1922,6 +1922,7 @@ function showRound5(route, supplied = null, actions = null) {
       // Home supplies the common bars; do not overlay the old account/utility chrome.
       return screen;
     } else if (["library", "archive", "for-you"].includes(route)) {
+      if (route === "library") void game.ensureLibraryListed?.();
       let entry;
       screen = renderLibraryV2(kit, libraryView(route), {
         requestQuery: options => (entry ??= createTextEntry(kit, menu)).requestQuery(options),

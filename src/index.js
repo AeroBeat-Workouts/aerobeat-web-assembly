@@ -247,25 +247,16 @@ async function freshNextFamily(game, handle = null) {
 
 // Pure validated reads: never publish/select/render while the current song plays.
 async function readLibrarySnapshot(game, generation, graph) {
-  const collectionsRequest = typeof graph.authoring.listCollections === "function" ? graph.authoring.listCollections() : Promise.resolve(null);
+  const collectionsRequest = typeof graph.authoring.listCollections === "function" ? graph.authoring.listCollections({ includeSource: true }) : Promise.resolve(null);
   const [listedPackages, listedCollectionsValue, storage] = await Promise.all([graph.authoring.listPackages(), collectionsRequest, graph.authoring.estimateStorage()]);
   if (!game.isCurrent(generation, graph)) return null;
   const reusableCollectionIds = [];
-  let listedCollections = listedCollectionsValue;
-  if (typeof graph.authoring.getCollectionReimportSource === "function") {
-    listedCollections = [];
-    for (const collection of listedCollectionsValue ?? []) {
-      const source = await graph.authoring.getCollectionReimportSource(collection.collectionId).catch(() => null);
-      if (!game.isCurrent(generation, graph)) return null;
-      // SDK listCollections summaries omit provenance. Use the bounded persisted identity,
-      // not a package-summary field, before deciding whether local authoring is permitted.
-      listedCollections.push(Object.freeze({ ...collection, sourceProvider: source?.sourceProvider ?? "" }));
-      const exactSource = boundedString(source?.sourceId, "") !== "" && /^[a-f0-9]{40}$/iu.test(source?.sourceVersionHash ?? "");
-      if (exactSource && (source.sourceProvider === "beatsaver" || source.sourceProvider === "local" || source.sourceId === "local")) reusableCollectionIds.push(collection.collectionId);
-    }
-    if (listedCollectionsValue == null) listedCollections = null;
-    else Object.freeze(listedCollections);
-  }
+  // Keep private source identity out of the presenter. Reimport still checks the selected record.
+  const listedCollections = listedCollectionsValue?.map(({ sourceId, sourceVersionHash, ...collection }) => {
+    const exactSource = boundedString(sourceId, "") !== "" && /^[a-f0-9]{40}$/iu.test(sourceVersionHash ?? "");
+    if (exactSource && (collection.sourceProvider === "beatsaver" || collection.sourceProvider === "local" || sourceId === "local")) reusableCollectionIds.push(collection.collectionId);
+    return Object.freeze(collection);
+  });
   const packages = productLibraryPackages(listedPackages);
   return Object.freeze({ packages, listedCollections: listedCollections ?? legacyLibraryCollections(packages), reusableCollectionIds: Object.freeze(reusableCollectionIds), storage: Object.freeze(storage) });
 }
@@ -308,15 +299,16 @@ function applyLibrarySnapshot(game, snapshot, generation, graph, preferences, au
   }
   if (!game.isCurrent(generation, graph)) return;
   const { packages, listedCollections, reusableCollectionIds, storage } = snapshot;
-  const requestedPackageId = autoSelect ? boundedString(preferences.preferredPackageId, game.desiredLibrarySelection?.packageId ?? game.libraryView.selectedPackageId ?? "") : "";
-  const requestedCollectionId = autoSelect ? boundedString(preferences.preferredCollectionId, game.desiredLibrarySelection?.collectionId ?? game.libraryView.selectedCollectionId ?? "") : "";
+  const requestedPackageId = autoSelect ? boundedString(preferences.preferredPackageId, game.desiredLibrarySelection?.packageId ?? game.libraryView.selectedPackageId ?? "") : preferences.preserveSelection ? game.libraryView.selectedPackageId : "";
+  const requestedCollectionId = autoSelect ? boundedString(preferences.preferredCollectionId, game.desiredLibrarySelection?.collectionId ?? game.libraryView.selectedCollectionId ?? "") : preferences.preserveSelection ? game.libraryView.selectedCollectionId : "";
   const persistedCollections = productLibraryCollections(listedCollections, requestedCollectionId, requestedPackageId);
   const memoryCollections = [...(game.memorySongFamilies?.values() ?? [])]
     .filter((family) => family.published && family.graph === graph && family.generation === generation)
     .map((family) => ({ ...family.collection, activePackageId: family.collectionId === requestedCollectionId && family.entries.some((entry) => entry.packageId === requestedPackageId) ? requestedPackageId : family.packageId }));
   const memoryIds = new Set(memoryCollections.map((entry) => entry.collectionId));
   const collections = Object.freeze([...persistedCollections.filter((entry) => !memoryIds.has(entry.collectionId)), ...memoryCollections]);
-  const selectedCollection = autoSelect ? collections.find((entry) => entry.collectionId === requestedCollectionId) ?? collections.find((entry) => entry.difficulties.some((difficulty) => difficulty.packageId === requestedPackageId)) ?? collections[0] ?? null : null;
+  const selectedCollection = autoSelect ? collections.find((entry) => entry.collectionId === requestedCollectionId) ?? collections.find((entry) => entry.difficulties.some((difficulty) => difficulty.packageId === requestedPackageId)) ?? collections[0] ?? null
+    : collections.find((entry) => entry.collectionId === requestedCollectionId && entry.difficulties.some((difficulty) => difficulty.packageId === requestedPackageId));
   const selectedPackageId = selectedCollection?.difficulties.some((entry) => entry.packageId === requestedPackageId) ? requestedPackageId : selectedCollection?.activePackageId ?? null;
   game.libraryView = Object.freeze({ packages, collections, songs: publicLibrarySongs(collections), reusableCollectionIds, selectedCollectionId: selectedCollection?.collectionId ?? null, selectedPackageId, usedBytes: storage.usageBytes, quotaBytes: storage.quotaBytes, storage }); game.renderPresenters();
   if (!autoSelect || !selectedCollection || !selectedPackageId) return;
@@ -756,7 +748,15 @@ export class AeroGame extends HTMLElement {
       this.renderPresenters();
       queueMicrotask(() => { if (this.isConnected && this.menuOpen) this.menuButtonElement()?.focus(); });
       this.publish("ready");
-      void this.refreshLibrary(this.connectedGeneration);
+      // The standalone drawer starts open. Its Library may be below the fold;
+      // the hosted game instead requests the list from its Library route.
+      const library = this.shadowRoot?.querySelector("aero-content-library");
+      if (library && !this.hasAttribute("data-host-library") && typeof IntersectionObserver === "function") {
+        this.libraryObserver = new IntersectionObserver((entries) => {
+          if (this.isCurrent(generation, graph) && entries.some((entry) => entry.isIntersecting)) void this.ensureLibraryListed();
+        });
+        this.libraryObserver.observe(library);
+      }
     } catch (error) {
       this.handleError(error);
       this.teardown("error");
@@ -6326,6 +6326,23 @@ export class AeroGame extends HTMLElement {
     return selection;
   }
 
+  ensureLibraryListed() {
+    if (!this.graph || this.libraryView.storage) return;
+    if (this.libraryListing) return this.libraryListing;
+    const graph = this.graph, generation = this.connectedGeneration, view = this.libraryView;
+    const listing = readLibrarySnapshot(this, generation, graph).then((snapshot) => {
+      if (!snapshot || this.libraryView !== view || !this.isCurrent(generation, graph)) return;
+      applyLibrarySnapshot(this, snapshot, generation, graph, { preserveSelection: true }, false);
+      this.publish("library_changed");
+    }).catch((error) => {
+      if (this.isCurrent(generation, graph)) this.handleError(error);
+    }).finally(() => {
+      if (this.libraryListing === listing) this.libraryListing = null;
+    });
+    this.libraryListing = listing;
+    return listing;
+  }
+
   async refreshLibrary(generation = this.connectedGeneration, preferences = {}) {
     const graph = this.graph; if (!graph) return;
     const autoSelect = dataValue(preferences, "autoSelect") !== false;
@@ -6998,6 +7015,7 @@ export class AeroGame extends HTMLElement {
   holdContentForXrEntry() { return this.rootXrGate.hold(); }
 
   teardown(finalState) {
+    this.libraryObserver?.disconnect(); this.libraryObserver = null; this.libraryListing = null;
     this.rootXrGate.releaseAll();
     for (const family of new Set([...(this.memorySongFamilies?.values() ?? []), this.activeMemorySongFamily, this.pendingMemorySongFamily])) this.releaseMemorySongFamily(family, true);
     this.memorySongFamilies?.clear(); this.activeMemorySongFamily = null; this.pendingMemorySongFamily = null;

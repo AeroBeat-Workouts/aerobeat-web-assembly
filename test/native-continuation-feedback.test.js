@@ -455,7 +455,7 @@ for (const scenario of ["abort", "different-song", "different-host", "test", "st
 
 // Exact facade methods, with controlled vendor/renderer/media ports. Source evidence only.
 function preparationNative(imports = {}) {
-  const names = ['prepareBeatSaverById', 'convertAcquired', 'enqueueLifecycleIntent', 'enqueueImportIntent', 'importProgressSnapshot', 'isLifecycleIntentOwner', 'refreshLibrary', 'requestLibrarySelection',
+  const names = ['prepareBeatSaverById', 'convertAcquired', 'enqueueLifecycleIntent', 'enqueueImportIntent', 'importProgressSnapshot', 'isLifecycleIntentOwner', 'ensureLibraryListed', 'refreshLibrary', 'requestLibrarySelection',
     'playInHosted', 'playInHostedVr', 'playInVr', 'settlePlayableSelection', 'startWhenPlayable', 'awaitHostedGameplayReady', 'runHostedFlatFrame', 'runXrFrame', 'isSessionCurrent', 'isActionIntentOwner'];
   const methods = names.map(name => {
     const start = [source.indexOf(`\n  ${name}(`), source.indexOf(`\n  async ${name}(`)].find(i => i >= 0);
@@ -474,6 +474,33 @@ function preparationNative(imports = {}) {
 }
 const deferred = () => { let resolve, reject; const promise = new Promise((r, j) => { resolve = r; reject = j; }); return { promise, resolve, reject }; };
 const turn = () => new Promise(resolve => setImmediate(resolve));
+test('Library demand coalesces metadata reads without opening content or replacing a newer selection', async () => {
+  const Native = preparationNative();
+  for (const selectedPackageId of [null, 'p']) {
+    const game = new Native(), request = deferred();
+    let calls = 0;
+    const row = { collectionId: 'c', sourceProvider: 'local', sourceId: 'private-id', sourceVersionHash: 'a'.repeat(40), packages: [{ packageKey: 'key', packageId: 'p', difficultyId: 'easy' }] };
+    const graph = { authoring: {
+      listCollections(options) { assert.deepEqual(options, { includeSource: true }); calls++; return request.promise; },
+      listPackages: () => [{ packageId: 'p' }], estimateStorage: () => ({}),
+      getCollectionReimportSource: () => assert.fail('opened collection for list')
+    } };
+    Object.assign(game, { graph, libraryView: { selectedPackageId, selectedCollectionId: selectedPackageId && 'c' },
+      isCurrent: () => true, renderPresenters() {}, publish() {}, handleError(error) { throw error; } });
+    const first = game.ensureLibraryListed();
+    assert.equal(game.ensureLibraryListed(), first);
+    request.resolve([row]); await first; await game.ensureLibraryListed();
+    assert.equal(calls, 1);
+    assert.deepEqual(game.libraryView.reusableCollectionIds, ['c']);
+    assert.equal(game.libraryView.selectedPackageId, selectedPackageId);
+    assert.equal(JSON.stringify(game.libraryView).includes('private-id'), false);
+    game.libraryView = {};
+    const stale = game.ensureLibraryListed();
+    const newer = game.libraryView = { selectedPackageId: 'new' };
+    await stale; assert.equal(game.libraryView, newer);
+  }
+});
+
 function importPreparationFixture(overrides = {}, imports = {}) {
   const Native = preparationNative(imports), game = new Native(), controller = new AbortController();
   const result = { collection: { collectionId: 'cached-collection' }, defaultPackage: { packageId: 'cached-package', handle: { key: 'cached' } }, packages: [{}] };
