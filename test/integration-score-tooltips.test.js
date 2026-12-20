@@ -80,6 +80,21 @@ test('actual host only exposes the exact already-prepared song, provider, level,
   h.owner.settings.modifiers.oneHanded = 'left';
   assert.equal(h.read(), undefined);
 });
+test('model preserves the host score-board song independently of the song editor', () => {
+  assert.equal(model().selectedSongId, null);
+  assert.equal(model({ selectedSongId: null }).selectedSongId, null);
+  const h = host('flow');
+  const maps = [h.map, { id: 'other' }];
+  const value = model({ playlist: { maps }, selectedSongId: 'other',
+    modeScoreLinesForSong: map => h.c.previewModeScoreLines(map) });
+  assert.equal(value.selectedSongId, 'other');
+  assert.equal(value.playlist.songs.find(song => song.id === value.selectedSongId).modeScoreLines, undefined,
+    'another prepared song cannot supply the selected score-board song factor');
+  const prepared = model({ playlist: { maps }, selectedSongId: h.map.id,
+    modeScoreLinesForSong: map => h.c.previewModeScoreLines(map) });
+  assert.equal(prepared.playlist.songs.find(song => song.id === prepared.selectedSongId).modeScoreLines.flow, '1.27× score');
+});
+
 test('no preparation means no invented line; model attaches lines only to their song', () => {
   const h = host('flow');
   const maps = [h.map, { id: 'other' }];

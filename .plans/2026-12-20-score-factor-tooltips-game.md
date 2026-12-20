@@ -17,8 +17,9 @@ A mode line comes only from the exact completed existing Preview preparation and
 1. Complete: reconcile missing worktree, create authorized detached tree at baseline.
 2. Complete: extract shared scorer percentages/helper; wire existing host metadata and SDK fields; document athlete-visible behavior in README.
 3. Complete: focused source tests on Spark-C under `flock -w 180 /tmp/aerobeat-sparkc-browser.lock` with claim a783a362f8754f7c91a8687fc321441a, CPU only. Core suite 38/38; expanded 90/92 with both failures reproduced on untouched baseline.
-4. Review complete: no actionable source finding. Next: commit/push this coherent Game slice and report exact commit, results and parent-owned QA gaps.
-5. Parent-owned: real paired build, desktop/IWER artifacts, fresh actual-artifact review, Latest checks and final Bead closure.
+4. Complete: fresh source review, commit and push at `63be023e8d4be248e08a02a68274f76bd5b64a89`; remote review ref verified and worktree clean. Parent received exact results and QA gaps.
+5. Approved follow-up: expose the actual score-board selected song as root `selectedSongId` (null for playlist), independent of the song editor. App passes `song ? board?.id : null`; model preserves it. Existing per-song mode mapping remains unchanged and cannot supply another song's factor. Model regression covers null/default, prepared selected song and another selected song. Spark-C `node --test test/integration-score-tooltips.test.js test/integration-preview-screen-model.test.js`: 20/20 pass, exit 0, same shared lock. Next: push this bounded follow-up for parent's actual paired build.
+6. Parent-owned: real paired build, desktop/IWER artifacts, fresh actual-artifact review, Latest checks and final Bead closure.
 
 ## Workers
 
