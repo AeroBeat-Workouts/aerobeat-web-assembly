@@ -109,6 +109,35 @@ for (const recipe of [selectedRecipe('360', 'mixed', false), null]) test(`signed
   assert.ok(others.every(call => call.auth === 'Bearer unit-token'), 'every other API call keeps the bearer');
 });
 
+test('selected BeatSaver reuses exact package text only behind fresh authorization and matching digest', async t => {
+  const entries = new Map(), previous = globalThis.caches;
+  t.after(() => { if (previous === undefined) delete globalThis.caches; else globalThis.caches = previous; });
+  globalThis.caches = { open: async () => ({
+    match: async key => entries.get(key)?.clone(), put: async (key, value) => entries.set(key, value),
+    keys: async () => [...entries.keys()].map(url => ({ url }))
+  }) };
+  const fixture = await sourceAudioFixture(), recipe = selectedRecipe('360', 'mixed', false);
+  let denied = false;
+  const run = async digest => {
+    const transport = sourceTransport(fixture, { recipe, override: async (input, options) => {
+      if (denied && !options.method && new URL(input).pathname.endsWith('/' + map.mapId)) return Response.json({}, { status: 403 });
+    } });
+    transport.final.packageSha256 = digest;
+    await prepareApiSong(transport.api, map, { recipe, importConverted: async (bundle, audio, source, options) => {
+      assert.equal(options.encodedFamilyJson, JSON.stringify(fixture.bundle));
+      return { collectionId: 'selected', packageId: bundle.packages[0].packageId };
+    } }, noFallback);
+    assert.equal(transport.calls.filter(c => c.method === 'POST').length, 1);
+    return transport.calls.filter(c => c.url.pathname.endsWith('/package')).length;
+  };
+  assert.equal(await run('first'), 1);
+  assert.equal(await run('first'), 0);
+  denied = true;
+  await assert.rejects(run('first'));
+  denied = false;
+  assert.equal(await run('changed'), 1);
+});
+
 test('stored BeatSaver package omits the bearer; private packages keep it', async () => {
   const fixture = await sourceAudioFixture(), transport = sourceTransport(fixture, { override: async (input) => {
     const url = new URL(input);

@@ -98,15 +98,7 @@ export function createApiClient({ fetch: fetchImpl = globalThis.fetch.bind(globa
           // Keep the native response, not a reserialized package graph. Root still
           // reads normal transport metadata; Content parses/validates its own text.
           jsonText = await songPreparationWait(response.text(), signal);
-          // Package text is large: parse it in a fresh task, not the frame that
-          // finished the download (scheduler.yield where supported, else inline).
-          const scheduler = /** @type {{scheduler?: {yield?: () => Promise<void>}}} */ (/** @type {unknown} */ (globalThis)).scheduler;
-          if (typeof scheduler?.yield === "function") await songPreparationWait(scheduler.yield(), signal);
-          // 51lp1: the one remaining whole-package main-thread pass. Callers read
-          // audioManifest/package metadata before the worker; the worker gets the text.
-          const parsed = performance.now();
-          body = obj(JSON.parse(jsonText));
-          songPrepMeasure("parse", parsed);
+          body = await parseSongPackage(jsonText, signal);
         } else body = obj(await songPreparationWait(response.json(), signal));
       } catch { signal?.throwIfAborted(); body = null; jsonText = undefined; }
       signal?.throwIfAborted();
@@ -397,6 +389,46 @@ async function resolveSongJob(api, song, ports, selector, via, initialPick) {
   }
 }
 
+/** Yield before the remaining main-thread metadata pass on both network and cache hits.
+ * @param {string} jsonText @param {AbortSignal} [signal] */
+async function parseSongPackage(jsonText, signal) {
+  const scheduler = /** @type {{scheduler?: {yield?: () => Promise<void>}}} */ (/** @type {unknown} */ (globalThis)).scheduler;
+  if (typeof scheduler?.yield === 'function') await songPreparationWait(scheduler.yield(), signal);
+  const parsed = performance.now();
+  const body = obj(JSON.parse(jsonText));
+  songPrepMeasure('parse', parsed);
+  return body;
+}
+
+/** Reuse selected public-source charts only after DONE. The caller still requires
+ * fresh matching authorized metadata on every hit. Never cache private providers.
+ * @param {ApiClient} api @param {string} path @param {string} digest
+ * @param {Promise<void>} metadata @param {AbortSignal} [signal] */
+async function selectedBeatSaverPackage(api, path, digest, metadata, signal) {
+  const prefix = 'https://aerobeat.invalid/selected/';
+  const key = `${prefix}${encodeURIComponent(digest)}${path}`;
+  let cache;
+  try {
+    if (globalThis.caches) cache = await songPreparationWait(caches.open('aerobeat-workout-v1'), signal);
+    const hit = cache && await songPreparationWait(cache.match(key), signal);
+    if (hit) {
+      const jsonText = await songPreparationWait(hit.text(), signal);
+      const body = await parseSongPackage(jsonText, signal);
+      if (Array.isArray(body.packages) && body.packages.length) return { status: 200, body, jsonText };
+    }
+  } catch { signal?.throwIfAborted(); }
+  const response = await getSongPackage(api, true, path, signal);
+  if (cache && response.status === 200 && response.jsonText && Array.isArray(response.body?.packages) && response.body.packages.length) {
+    await metadata;
+    try {
+      await songPreparationWait(cache.put(key, new Response(response.jsonText)), signal);
+      const charts = (await cache.keys()).filter(request => request.url.startsWith(prefix));
+      for (const oldest of charts.slice(0, -16)) await cache.delete(oldest);
+    } catch { signal?.throwIfAborted(); }
+  }
+  return response;
+}
+
 /** Selected requests must reach a matching final service record before package acquisition.
  * @param {ApiClient} api @param {{provider: string, mapId: string}} song @param {SongPorts} ports @param {string} selector @param {string} via */
 async function resolveSelectedSong(api, song, ports, selector, via) {
@@ -425,7 +457,10 @@ async function resolveSelectedSong(api, song, ports, selector, via) {
     if (metadata.body?.chartKey !== chartKey || metadata.body?.packageSha256 !== packageSha256) throw new Error("selected workout final identity mismatch");
     if (JSON.parse(selector).lane !== "off" && metadata.body?.laneChangesAvailable === false) throw new Error("no lane changes available for this song");
   });
-  const packageRequest = getSongPackage(api, true, selectedPath(`${base}/package`, selector), ports.signal);
+  const path = selectedPath(`${base}/package`, selector);
+  const packageRequest = song.provider === 'beatsaver'
+    ? selectedBeatSaverPackage(api, path, packageSha256, metadata, ports.signal)
+    : getSongPackage(api, true, path, ports.signal);
   const audioResponse = song.provider === "beatsaver" ? undefined : acquireSongAudio(api, song, ports, selector);
   // BeatSaver's exact source URL is known only after its package is validated.
   // Private providers retain the independent signed/owned audio transport.
