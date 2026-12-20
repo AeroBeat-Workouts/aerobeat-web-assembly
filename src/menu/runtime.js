@@ -20,6 +20,7 @@ import { createXrBeam } from "./xr-beam.js";
 import { createXr } from "./xr.js";
 import { loadThemeTexture } from "./theme-texture.js";
 import { prewarmMenuXrParticipants } from "./xr-prewarm.js";
+import { installAsyncMenuPrograms } from "./async-programs.js";
 import { createVerbs } from "./verbs.js";
 import { createThemeWorld, fadeTheme } from "./theme-world.js";
 import { createArEnvironment } from "./ar-environment.js";
@@ -103,6 +104,8 @@ function detectSoftware() {
  * @param {(hand: string) => {x:number,y:number,z:number} | null} [options.equipmentRayOrigin]
  * @param {boolean} [options.stockUi] Build the theme's stock menu targets. False when a host owns every screen.
  * @param {() => (() => void)} [options.onXrEntry] Synchronously hold host content work until native startup settles.
+ * @param {() => boolean} [options.deferProgramLinks] Whether a draw may wait for its program link on a later frame
+ *   (KHR_parallel_shader_compile only; default always). A host returns false while its gameplay draws in this app.
  * @param {(item: MenuPlayItem) => void} [options.onPlay] Called once each time Play is selected on a
  *   playlist preview. In VR it runs inside the WebXR "select" event of the trigger or pinch release
  *   that follows the hold (a user activation), so it may end the menu's session with
@@ -110,7 +113,7 @@ function detectSoftware() {
  * @param {(item: MenuItemSelection) => void} [options.onItem] Called once each time a song item is
  *   selected on a preview or place (it still dips and flashes). In VR it runs inside the XR select event.
  */
-export async function createMenu({ pc, canvas, theme, content, coverUrl, nativePixelRatio = false, stockUi = true, onPlay, onItem, onXrEntry, equipmentRayOrigin, hudYaw, showXrBeam, xrBeamCeiling }) {
+export async function createMenu({ pc, canvas, theme, content, coverUrl, nativePixelRatio = false, stockUi = true, onPlay, onItem, onXrEntry, equipmentRayOrigin, hudYaw, showXrBeam, xrBeamCeiling, deferProgramLinks = () => true }) {
   assertMenuTheme(theme);
   if (!String(pc.version).startsWith("2.21.")) console.warn(`menu runtime expects PlayCanvas 2.21.x, got ${pc.version}`);
   let lists = prepareMenuContent(content, coverUrl);
@@ -120,6 +123,8 @@ export async function createMenu({ pc, canvas, theme, content, coverUrl, nativeP
   app.setCanvasFillMode(pc.FILLMODE_FILL_WINDOW);
   app.setCanvasResolution(pc.RESOLUTION_AUTO);
   const device = app.graphicsDevice;
+  // New theme/kit materials link in the background instead of blocking their first frame (cj4my).
+  installAsyncMenuPrograms(device, deferProgramLinks);
   device.maxPixelRatio = (SOFTWARE && !nativePixelRatio) ? 1 : Math.min(window.devicePixelRatio || 1, 2);
   const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
 

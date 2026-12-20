@@ -353,7 +353,9 @@ const switcher = createThemeSwitcher({
         ? game.hostedHudYaw ?? 0 : 0,
       equipmentRayOrigin: (hand) => gameRunActive() && state.run.xr && state.run.hostedStarted && flatUi.phase === 'playing'
         ? game.graph?.renderer?.getXrEquipmentRayOrigin?.(hand) ?? null : null,
-      onXrEntry: () => game.holdContentForXrEntry() });
+      onXrEntry: () => game.holdContentForXrEntry(),
+      // Hosted gameplay draws in this app: its frames keep synchronous links (its pools are warmed).
+      deferProgramLinks: () => state.mode === "menu" });
     // The switcher has destroyed the old menu/app. Retire its overlays (including pending
     // playlist reads) and rebind the shared host before any new-menu update can draw Friends.
     overlays?.destroy(); overlays = null;
