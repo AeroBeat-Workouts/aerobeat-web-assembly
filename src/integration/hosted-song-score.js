@@ -1,6 +1,22 @@
 import { createAuthoredBeatToTimelineMs } from '@aerobeat/web-contracts/authored-timing';
 import { songScore } from './song-score.js';
 
+// Only base bundles carry a separate Boxing schedule. Selected Mix may end in Boxing.
+function packageScoreCounts(entry, input, mode) {
+  const metadata = entry?.scoreMetadata;
+  return (mode === 'boxing' && metadata?.boxing ? metadata.boxing : metadata)?.[input];
+}
+
+// A starting-package estimate only: adaptive swaps can change the final ratio.
+// The caller must bind the entry to the exact song, level, provider and mode.
+export function startingSongScoreFactor(entry, input, mode) {
+  if (!['xr', 'camera'].includes(input) || !['flow', 'boxing', 'mixed'].includes(mode)) return null;
+  const counts = packageScoreCounts(entry, input, mode);
+  if (!Number.isSafeInteger(counts?.forward) || counts.forward <= 0 ||
+      !Number.isSafeInteger(counts?.selected) || counts.selected <= 0) return null;
+  return counts.forward / counts.selected;
+}
+
 // Modifier IDs survive even if the original chart contained nothing to remove.
 function countRemovals(removed, pkg, partitions, inSpan, mix) {
   if (!pkg?.charts) return;
@@ -36,9 +52,7 @@ function servedCounts(gameplay, packages, input, { mode, singletonKneeMs, annota
   let forwardFlowTargets = 0, selectedTargets = 0;
   for (let index = 0; index <= swaps.length; index++) {
     const entry = packages?.find(row => (row.packageId ?? row.package?.packageId) === packageId);
-    const metadata = entry?.scoreMetadata;
-    // Only base bundles carry a separate Boxing schedule. Selected Mix may end in Boxing.
-    const counts = (mode === 'boxing' && metadata?.boxing ? metadata.boxing : metadata)?.[input];
+    const counts = packageScoreCounts(entry, input, mode);
     if (!counts) return null;
     const swap = swaps[index], end = swap ? swap.switchAtMs : Infinity;
     if (swap && (!Number.isFinite(end) || end <= start)) return null;

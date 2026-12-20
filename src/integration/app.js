@@ -79,6 +79,7 @@ import { renderSettingsAchievementsV2 } from "./settings-achievements-v2.js";
 import { renderSettingsMultiplayerV2 } from "./settings-multiplayer-v2.js";
 import { buildIdentityText } from "./build-identity.js";
 import { previewScreenModel } from "./preview-screen-model.js";
+import { startingSongScoreFactor } from './hosted-song-score.js';
 import { createGlobalScores, leaderboardPreference, publicSharing } from './global-scores.js';
 import { leaderboardBoard, leaderboardRun } from './leaderboard-run.js';
 import { boardChoices, createSongBoards, songBoard } from './song-boards.js';
@@ -1416,7 +1417,7 @@ function primaryView() {
     return { ...view, model: previewScreenModel({ ...view, globalScores, songProgress, boardTitle: board?.title,
       boardCanCycle: boards.length > 1, charts: vertical.charts, sessionBoard: board && !song && sessionBoards.get(boardKey(vertical.playlist)),
       playlist: vertical.playlist, saved: playlistSaved(vertical.playlist), songEdits: vertical.songEdits, previewOrder: vertical.previewOrder,
-      largeArtwork: largeMenuArtwork,
+      largeArtwork: largeMenuArtwork, modeScoreLinesForSong: previewModeScoreLines,
       imageFor: menuArtwork, providerLogo: imageFor(BRAND_PROVIDER_LOGO_URL), theme, themeAllowed: isThemePickerTier(state.athleteTier),
       themeImage: imageFor(round5ThemePreviews[theme?.id] ?? theme?.previewUrl),
       songAudioPreview: vertical.songAudioPreview?.snapshot() }) };
@@ -1623,6 +1624,21 @@ function matchingPreviewPreparation(owner, playlist, map, snapshot) {
     // change acquired data. Native mode is still captured/applied by Workout.
     JSON.stringify(selectedApiRecipe(owner.recipe)) === JSON.stringify(selectedApiRecipe(snapshot.recipe)) && JSON.stringify(owner.settings) === JSON.stringify(snapshot.settings);
 }
+// Read only the existing, exact preparation. Tooltip reads never pick a song.
+function previewModeScoreLines(map) {
+  const owner = vertical.previewPreparation, selection = owner?.scoreSelection;
+  if (vertical.route !== 'preview' || !selection || owner.map !== map ||
+      !matchingPreviewPreparation(owner, vertical.playlist, map, workoutPreparationSnapshot(vertical.playlist))) return undefined;
+  const { mode, knees } = previewChoices();
+  // Singleton knee replacement depends on the live authored plan, not these totals.
+  if (knees && owner.settings.modifiers.oneHanded) return undefined;
+  const family = game.memorySongFamilies?.get(selection.collectionId);
+  if (!family || family.signal?.aborted || family.graph !== game.graph || family.generation !== game.connectedGeneration) return undefined;
+  const entry = family.bundle?.packages?.find(row => (row.packageId ?? row.package?.packageId) === selection.packageId);
+  const factor = startingSongScoreFactor(entry, menu.xr.active ? 'xr' : 'camera', mode);
+  return factor === null ? undefined : { [mode]: `${factor.toFixed(2)}× score` };
+}
+
 /** The one speculative first song: the open playlist's on Preview, else the Daily's on Home. */
 function speculativeFirstSong() {
   if (vertical.route === "preview") {
@@ -1681,7 +1697,11 @@ function syncPreviewPreparation() {
   const owner = { ...snapshot, playlist, map };
   vertical.previewPreparation = owner;
   const via = playlist === content.playlistOfTheDay && content.sources?.playlistOfTheDay === "api-daily" ? "daily" : "playlist";
-  nextSong.start(owner, map, via);
+  void nextSong.start(owner, map, via).then(result => {
+    if (vertical.previewPreparation !== owner || !('value' in result)) return;
+    owner.scoreSelection = result.value;
+    refreshScores();
+  });
 }
 function libraryView(route) {
   // My Music keeps authored playlists separate from incoming shares and downloads.

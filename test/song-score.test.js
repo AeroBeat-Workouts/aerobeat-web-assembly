@@ -1,10 +1,63 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { songScore } from '../src/integration/song-score.js';
+import { SONG_SCORE_PERCENTAGES, songScorePercent, songScore } from '../src/integration/song-score.js';
 
 const flow = { rulesetId: 'flow_colliders_v1', score: 80_000 };
 const boxing = { rulesetId: 'boxing_collider_vr_v1', score: 20_000 };
 const song = { scorePartitions: [flow], forwardFlowTargets: 316, selectedTargets: 316 };
+
+test('score percentages are frozen scorer-owned additive percentage points', () => {
+  assert.deepEqual(SONG_SCORE_PERCENTAGES, {
+    normal: 100, slow: 70, fast: 108, ghostNotes: 11,
+    removedObstacles: -5, removedFlowBombs: -10,
+  });
+  assert.equal(Object.isFrozen(SONG_SCORE_PERCENTAGES), true);
+  assert.throws(() => { SONG_SCORE_PERCENTAGES.normal = 99; }, TypeError);
+});
+
+test('percentage helper defaults, exact speed selection and Flow-only bomb removal', () => {
+  assert.equal(songScorePercent(), 100);
+  assert.equal(songScorePercent({}), 100);
+  for (const speed of [undefined, null, 0, 0.9, 1, 2, '0.75', '1.25', NaN, Infinity]) {
+    assert.equal(songScorePercent({ speed }), 100);
+  }
+  assert.equal(songScorePercent({ speed: 0.75 }), 70);
+  assert.equal(songScorePercent({ speed: 1.25 }), 108);
+  assert.equal(songScorePercent({ removedFlowBombs: true }), 100);
+  assert.equal(songScorePercent({ removedFlowBombs: true, hasFlow: true }), 90);
+  assert.equal(songScorePercent({ speed: 1.25, ghostNotes: true,
+    removedObstacles: true, removedFlowBombs: true, hasFlow: true }), 104);
+});
+
+test('all speed and modifier combinations preserve the prior percentage and final-points expression', () => {
+  for (const speed of [0.75, 1, 1.25]) {
+    for (const ghostNotes of [false, true]) {
+      for (const removedObstacles of [false, true]) {
+        for (const removedFlowBombs of [false, true]) {
+          for (const scorePartitions of [[flow], [boxing], [boxing, flow]]) {
+            const hasFlow = scorePartitions.some(partition => partition.rulesetId === 'flow_colliders_v1');
+            // Keep the original expression independent of the exported table/helper.
+            let percent = speed === 0.75 ? 70 : speed === 1.25 ? 108 : 100;
+            if (ghostNotes) percent += 11;
+            if (removedObstacles) percent -= 5;
+            if (removedFlowBombs && hasFlow) percent -= 10;
+            const modifiers = { speed, ghostNotes, removedObstacles, removedFlowBombs };
+            assert.equal(songScorePercent({ ...modifiers, hasFlow }), percent);
+            for (const selectedTargets of [248, 316, 323]) {
+              for (const scores of [scorePartitions, scorePartitions.map(partition => ({ ...partition, score: 1 })),
+                scorePartitions.map(partition => ({ ...partition, score: 0 }))]) {
+                const points = scores.reduce((total, partition) => total + partition.score, 0);
+                assert.equal(songScore({ ...song, ...modifiers, selectedTargets, scorePartitions: scores }),
+                  Math.round(points * song.forwardFlowTargets * percent / (selectedTargets * 100)),
+                  JSON.stringify({ ...modifiers, selectedTargets, scorePartitions: scores }));
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+});
 
 test('forward Flow is unchanged and more scheduled targets can reduce points', () => {
   assert.equal(songScore(song), 80_000);
