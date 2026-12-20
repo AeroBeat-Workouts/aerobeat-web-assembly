@@ -4,6 +4,23 @@ Owner: Astra (formerly Neon) session-0b3dada8-2539-43c3-bd36-32de19a405b6. Coord
 
 Current decision Dec 20 5:51 PM ET: prioritize Aero GPU time (i5982), then Search keyboard (nfu98). Astra sent the 8/8 read-only diagnostic to bb75 for assignment. Both browser tabs restored to the public build, XR off. Cleared the freeze with 81cf. Removed tunnels and forwards. Both devices asleep, charging, stay-on 0 (Quest 2 89%, Quest 3 14%). Requested claim release from owner bb75. No play, countdown, Library, screen capture or saved changes. Independent QA 7ec381d6-1f66-4fc8-b4c0-757be0d61d68 (verified running, now complete) reproduced all eight rows from the raw samples, including stereo and route checks. Corrected the auxiliary pacing range label to +30–60 s from the pre-click mark. This starts about three seconds before the table’s final 30 s. No table changes. Step 6 still needs authorized gameplay.
 
+### 10e–g current decision, Dec 20, 6:02 PM ET
+
+Both claims released by bb75 at 5:55 PM ET. bb75 assigned Astra i5982 then nfu98. No headset access until reassigned.
+
+- 10e: isolate sustained Aero Home cost in Game 206a0772, exact theme bbec3ade, clean topic perf/i5982-aero. Keep the standing world, sharp sky, motion and controls. Compare actual stereo submissions by shader before picking a fix. Vegetation source trace: research child 5b919af0-204b-4d9a-8c03-eeacfd21861e verified running. Astra owns shader analysis, product edits and tests.
+- 10f: compare Guest/IWER builds on Spark D CPU under lock. Check both eyes, Home and navigation, update theme docs and get fresh review. Send to 81cf, then ask bb75 for physical QA. Only real Latest at steady 90 with timing and resource counters can close i5982.
+- 10g: then reduce Search keyboard submissions, retain individual key behavior and check matched Search views. Tracker keys aero-home and keyboard-search in the owner session above. No play or account changes.
+
+### 10e diagnosis before edits
+
+- Problem / observed symptom: select Aero, enter XR Home, hold still for 60 s. Quest 2/3 deliver 47.0/70.2 fps against 90, GPU above 98%; the other three themes approach 90.
+- Root cause / evidence: sustained GPU pressure. Guest build BvNJ1L2z (Game 206a0772, Aero bbec3ade, not deployed bytes), IWER SwiftShader 4× CPU throttle, synchronous stereo render including one-pixel readback, median of 24 frames per group. Home → buildEnvironment → buildShoreline → two opaque surfaces using FS_FLOOR. Skipping both in a diagnostic cut 37.4 ms to 17.8; water alone omitted 26.1/24.7, land omitted 33.1/31.8, controls 37.4/37.4/37.0. These are software costs, not Quest predictions. Source computes sky projection and color for haze even where its weight is exactly zero.
+- Alternatives: elongated floor triangles and water reflections may dominate instead. Vegetation trace complete: child found inactive Fever math; omitting grass and meadow measured 34.3 vs 36.7–38.1 ms. Sky, balloons, bubble and theme-face omissions each stayed above 35 ms. No late main-thread task explains the deficit.
+- Failed approaches: earlier compile and texture changes improved startup or storage, not sustained pacing. Unsynchronized Guest intervals hid the difference.
+- Verification test: compare same build with only zero-weight work bypassed. Preserve native reflection, bank, motion and distant haze; check stereo and shader contracts. If negligible, separate strip geometry cost from shading. Physical A/B remains required.
+- Corrective action / related files: first guard horizon-only lookup in Aero src/shaders.js. Remaining uncertainty: mobile driver behavior and actual savings.
+
 ### 10c physical comparison — Game 206a0772 / UI 9f48d9a0
 
 One run per theme per headset, in order below. Tab-local selection, not unmodified installed evidence. Times in seconds to first observed Setup render from navigation and first stereo Home render from the pre-click mark. App fps for entry (+5–15 s), Home (last 30 s), Settings and open Search keyboard (last 10 s each). Home p95 is the 95th percentile frame interval in ms. CPU/GPU are system percentages. Draws, texture and used JS heap are end samples, memory in MiB.
