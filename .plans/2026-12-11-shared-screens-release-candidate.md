@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**Dec 20, 2:52 PM ET — 0ruxr #1380 / cj4my.** Hold all Latest pushes until 0b3d explicitly clears Quest 3 profiling. The estimate of 3:00 PM ET is not clearance. Watched heads remain `21081f0a` / `b7d9e1b7` / `dd8d560`. No watcher controls changed. q57o patches apply cleanly in dry run; await owner QA and review.
+
+81cf handed 0b3d the separate measurement build on Spark D at `/tmp/ab81-qa.tmJCSl8O/game/dist-integration/integration.html`, `integration-DuMP1iOh.js` SHA256 `33681faca33dbd541211c0bc72eb07eb601c3106adcc801716970faf5e413aa3`. Scratch `38c957af` combines Game `21081f0a`, `3c228e3c`, `d429fdff`, UI `dd8d560`, Aqua `1d6525a` and Winter `cf136e6`. Those theme pins lack the shipped beat changes. Do not roll out. Footer regression passed; Settings 20/24 vs unchanged 19/23 with the same four Library failures (`.review/beat81/qa-{settings,baseline}.log`). No performance claim.
+
 **Dec 20, 2:41 PM ET — 0ruxr #1380.** Keep 81cf as Latest publisher per bb75. Original Quest and playback checks remain open for Derrick. No headset or playback used. Next: q57o Beat Effects when 06f3 hands off. No promotion.
 
 Aero `08f4c3df` (`BSAxnKBA`) and then New Year `21081f0a` (`DiDfHWtk`) verified served with `dd8d560`. Full hashes sent to bb75. New Year `48b3e44` adds beat reflections and workout fireworks (rj9ne.4 and gcy1p.1, row `beat-new-year`). Owner reports 18 eyes on mock Pro emulated VR, three simultaneous Fever bursts and five triggered variants across four colors. Spark-D Guest `D9SrzoUn` and installed combined Guest `run-u6037` passed without writes. 9d8e confirmed installed Genre on `ff9cb62b/dd8d560`, 183/183 with query readable at 16°.
