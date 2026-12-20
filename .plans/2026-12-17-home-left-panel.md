@@ -1,5 +1,9 @@
 # Restore Home weekly workout progress
 
+## Dec 20 — waiting for signed Home totals from integration owner 467
+
+12:55 AM ET: Latest Game 3324bee9+ (D5lw9J5C) passed all five Guest checks. Stats stayed read-only on desktop and portrait phone after five clicks each. Community tabs switched independently; desktop Activity showed Unavailable. Phone carousel and Progress return passed after landscape Mouse setup. Demo u6HFusBz unchanged. Evidence: `/tmp/home-b1916/latest200054`.
+
 ## Dec 19 — waiting for signed Home totals
 
 11:23 PM ET: Game dbcdbb24+ (BZ-awyOL) passed five Guest checks. Stats stayed read-only on desktop and portrait phone after five clicks each. Community tabs switched independently; desktop Activity remained unavailable. Phone carousel and Progress return passed after landscape Mouse setup. Demo u6HFusBz unchanged. Evidence: `/tmp/home-b1916/latest192321`.
