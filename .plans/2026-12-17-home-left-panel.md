@@ -2,6 +2,8 @@
 
 ## Dec 20 — waiting for signed Home totals from integration owner 467
 
+3:59–4:01 AM ET: Guest passed 5/5 on Game `C3GO3B9t` and 3/3 on demo `DUke25gy`. Both loaded carousel bundles matched the pre/post checks. Desktop and emulated phone stats stayed read-only through Community changes. Both phone carousels passed. Desktop Game Activity showed Unavailable, not a working feed. Evidence: `/tmp/home-b1916/latest200359`.
+
 3:15–3:18 AM ET: Guest passed 5/5 on Game `DmrJFTTZ` and 3/3 on demo `Dq2UiefU`. Both carousel bundles matched the probes before and after testing. Desktop and emulated phone Community changes left stats alone. Game showed four dashes with no stat targets. Both phone carousels passed. Desktop Game Activity showed Unavailable, so this does not verify feed content. Evidence: `/tmp/home-b1916/latest200315`.
 
 Game `_RRS0AK7` (2:32 AM ET) and `DMM0p8c2` (2:47 AM ET) each passed all five Guest checks: desktop and phone read-only stats, Community tab isolation and phone carousel. Desktop Activity remained unavailable. Demo unchanged. Evidence: `/tmp/home-b1916/latest200230` and `/tmp/home-b1916/latest200245` respectively.
