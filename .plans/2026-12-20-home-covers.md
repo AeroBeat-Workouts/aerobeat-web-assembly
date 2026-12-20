@@ -1,0 +1,25 @@
+# Restore Winter Home covers
+
+Dec 20, 11:26 AM ET · aerobeat-web-assembly-s4p8b.1 · extension of 2026-12-18-ktx2-covers (9c93t) · Goal cap: Maximum safe integer
+
+Derrick reports blank roulette cards and blurry focus on Quest 3. bb75 assigned client investigation and repair to pico/session-992441ca-a9bb-4f92-a9b7-2649d179e59b. e5a4 owns server s4p8b; 467 owns Latest publication. Production #1923 remains held.
+
+11:34 AM ET checkpoint: served Latest BDIvg9HV reports c3c18990+ and UI e3f410e, not the reported UI 74202977. Guest Aqua and mocked Pro Winter each completed ten positions. 20/20 and 31/31 cover responses were 200. Each of 120 visible item samples had a GL handle sampled by uCover in two draw calls. Heroes were 512; focused thumbnails and neighbors were 256. Winter scroll1 shows actual dark text art on Desert Planet Epic. No settled missing binding reproduced. Not physical Quest proof. Evidence in /media/derrick/gambit-sdxc/aerobeat-s4p8b/{guest,pro}/aero.json and stereo PNGs; trace.mjs adapts 6d’s panel.mjs. Scratch removed. Next: inspect focus update and fast-scroll behavior, test 512 reuse. Publisher changed to pico/session-81cfd4e4-cb92-4d8b-81e1-1457b99971a5.
+
+1. In progress: reproduce on Game c3c18990 UI 74202977. Both clean worktrees recovered after restart; no earlier remote test running. On Spark-C CPU under browser lock, scroll in Winter IWER as Guest and browser-only simulated Pro. Block writes and strip credentials. Trace names, requested URLs, dimensions, load, binding and actual draws including v2-hero. Tracker keys winter-guest and winter-pro in owner session. Server success alone does not establish a draw.
+### Diagnosis and debugging record
+
+Problem: focused thumbnail sharpness versus missing textures.
+Observed symptom: pressing Next after Home setup, including Winter via Settings, reproduces a 256 focused card in 20/20 selections; expected 512 where available. No settled blank draw observed.
+Root cause: Home promote changes selected and redraws both cards. drawPlaylistTile and cardValues select heroArtwork only for the large tile. A later 512 refresh therefore never upgrades the thumbnail.
+Evidence: the served per-frame trace shows separate 256 and 512 URLs and handles for the same selected playlist.
+Failed approaches: prior hero-only sizing applied the old small-tile rule correctly; server checks alone cannot identify client draw failures.
+Corrective action: use the same artwork choice for draw and refresh of both focused surfaces. Keep small fallback and all neighbors unchanged.
+Verification test: prove one shared 512 handle drawn across both selected surfaces, 256 neighbors including previous focus, before and after fast movement. Check failed load fallback. QA script coder a605a331-62c9-4bc6-9606-e9504c1ed96b verified running, scoped to carousel assertions.
+Related files/components: UI src/screens/menu/home.js; Assembly scripts/qa-menu-covers.mjs.
+Remaining uncertainty: dark source art explains one dark sample. Rapid transitions or physical device behavior could still cause blanks. No evidence yet for a general loader or shader fix.
+
+2. In progress: fix the demonstrated client cause. Check settled 512 focus, 256 neighbors, rapid selection, crop, checks and unchanged layout. Run affected tests and repeat scroll on built Game. Independent reviewer checks captures and logs.
+Local result at 11:45 AM ET: UI de97757 on 74202977, built with Game c3c18990 (temporary UI pin restored), bundle D124QjLI. Guest Aqua and simulated Pro Winter each passed 60/60 settled card samples. Both selected surfaces used one 512 handle with four stereo draws in total. Each neighbor used a 256 handle with two draws. All URLs matched HTTP 200. Four consecutive Next triggers produced 482 visible samples across 81 frames, none without a drawn handle. Blocking 512 on Guest retained shared 256 after the same input. ZIP downloads and writes blocked by design. Build warned about the older UI lacking the newer classic avatar export: integrate the UI delta onto current UI, not a rollback. Evidence: /media/derrick/gambit-sdxc/aerobeat-s4p8b/candidate-results/{guest,pro,rapid,fault}/. QA script syntax and diff passed; these runs used the adapted IWER harness, not the changed QA script. Independent QA 17bf1730-33a0-42f5-9df5-e7753fc36b43 verified running to inspect stereo captures and trace.
+
+3. Pending: hand off to 81cfd4e4 and verify Latest. No release or device authority here.

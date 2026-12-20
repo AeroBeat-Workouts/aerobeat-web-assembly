@@ -96,7 +96,8 @@ function observe() {
       if (route === 'preview' && items.some(i => i.alive && !i.removing && i.key === `${key}-copy`)) continue;
       const card = item.readPlaylist?.(), model = keys.get(key);
       const canvas = recordOf(item.tex);
-      const art = item.plateMat?.getParameter('uCover')?.data ?? item.coverTexture;
+      const bound = item.plateMat?.getParameter('uCover')?.data;
+      const art = bound ?? item.coverTexture;
       const direct = recordOf(art);
       const urls = [model?.cover, model?.maps?.[0]?.cover, model?.coverVariants?.png,
         model?.maps?.[0]?.coverVariants?.png, card?.artwork?.src, card?.heroArtwork?.src];
@@ -114,6 +115,7 @@ function observe() {
       if (direct) seen.add(direct.id);
       const width = direct?.base?.width, compressed = !!direct?.base?.compressed;
       parts.push({ key, ready, pngUploaded, width, height: direct?.base?.height, compressed,
+        ...(route === 'home' && { playlistId: card?.id, bound: recordOf(bound)?.id }),
         canvas: canvas?.id, canvasWidth: item.canvas?.width, canvasHeight: item.canvas?.height,
         direct: direct?.id, name: card?.name, provider: route === 'search' ? card?.hover?.summary?.split(' · ').find(token => token === 'beatsaver' || token === 'aerobeat') : undefined });
       if (ready) {
@@ -137,6 +139,16 @@ function observe() {
   requestAnimationFrame(attach);
   window.__coverQA = {
     get current() { return current; },
+    homeCoversReady(edge) {
+      if (current?.route !== 'home') return false;
+      const hero = current.parts.find(p => p.key === 'v2-hero');
+      if (!hero?.playlistId) return false;
+      const cards = current.parts.filter(p => p.key.startsWith('v2-card-'));
+      const focus = cards.filter(p => p.playlistId === hero.playlistId);
+      const square = (p, size) => p.ready && p.bound && p.compressed && p.width === size && p.height === size;
+      return square(hero, edge) && cards.length > 1 && focus.length === 1 &&
+        cards.every(p => p === focus[0] ? square(p, edge) && p.bound === hero.bound : square(p, 256));
+    },
     snapshot() {
       const x = window.__integration, d = x.menu.app.graphicsDevice;
       const live = [];
@@ -249,6 +261,7 @@ async function capture(page, dir, route, size, screen, input) {
       return s.parts.some(p => p.ready && (!size || square(p, 256)));
     }
     if (screen === 'editor') return s.parts.some(p => p.key === 'preview-song-cover' && p.ready && (!size || square(p, size)));
+    if (route === 'home' && size) return window.__coverQA.homeCoversReady(size);
     const main = s.parts.find(p => p.key === (route === 'home' ? 'v2-hero' : 'preview-cover'));
     const list = s.parts.filter(p => p !== main);
     return main?.ready && list.length && list.every(p => p.ready) && (!size ||
@@ -350,7 +363,8 @@ async function journey(context, url, dir, xr, size, fault = false) {
         const card = hero?.readPlaylist(), texture = card?.heroArtwork?.coverTexture;
         const part = window.__coverQA.current?.parts.find(p => p.key === 'v2-hero');
         if (card?.id !== daily && texture && texture === (hero.plateMat?.getParameter('uCover')?.data ?? hero.coverTexture) &&
-            part?.compressed && part.width === 512 && part.name === card.name && performance.now() - window.__coverQA.current.ms > 600) return card.id;
+            window.__coverQA.homeCoversReady(512) && part.playlistId === card.id && part.name === card.name &&
+            performance.now() - window.__coverQA.current.ms > 600) return card.id;
         return false;
       }, evidence.home.daily);
       evidence.carouselId = await selected.jsonValue();
