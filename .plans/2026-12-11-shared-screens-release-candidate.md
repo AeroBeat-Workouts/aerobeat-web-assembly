@@ -1,5 +1,11 @@
 # Latest shared-screen release candidate
 
+**Dec 20, 12:23 PM ET — 0ruxr #1380, restart checkpoint.** 81cf remains publisher. Latest Game AR `4a67a8f6` with UI `5daa926` passed 95 checks and built Guest. On Latest, the locked AR selection kept Guest in VR. Exit toast is local fixture proof only. Demo `bb5ec9bc` also received the UI. Both reported to bb75.
+
+Panels followed: Game `be2d3ae9` (`BLpnhr1B`) and Demo `bb5ec9bc` (`C5gnITNu`), UI `5735712`, reported to bb75. Matched Spark-C builds `BPOS3LZL` and `CqeYj_4Y` reduced wide uploads from 6/6/7/5 to one per theme; Settings to Home passed 4/4. Reviewer 8bdt7 found no new angled defects. No measured frame-time claim. Installed Game desktop and phone Progress passed, plus Aqua stereo footer navigation. Demo output stopped after desktop capture. After Pico R7.17 restart rerun `bash run.sh mock` in `.review/panels81` on assigned Spark-D via existing locks. Keep thujg separate.
+
+Library `d09c2d0e` fast-forwarded to `menu-integration` after c5fe built Guest and local fixture proof. Tracker adds `library-game`. Check Latest manifest, entrypoint and digest before notifying c5fe and bb75. Demo Daily excludes published today; requested isolated parity patch from c5fe. Next eligible intake: focused covers `de977579` after owner review and reconciled theme handoff; no old pin rollback. No signed or headset checks.
+
 **Dec 20, 11:43 AM ET — 0ruxr #1380, ring published.** UI `0e6dab28` is on Latest Game `c3c18990` (`integration-sWTWNgyf.js`, 11:36 AM ET) and Demo `bb5ec9bc` (`index-cEDPSuzn.js`, 11:37 AM ET). Both reported to bb75. Spark-D Guest desktop and phone-width Progress checks passed 4/4 with matching manifests and scripts, visible stats, no writes. Evidence `.review/ring81/{game,mock}.log` and four PNGs. Demo phone hover tooltip above stats. Guest values do not prove signed calorie rounding.
 
 Next per bb75: 283bs `4a67a8f6` includes `8b709e58`, with UI `5daa926` on `review/81cf-ar-integrated` (fdaba8f on 0e6dab28). Owner local IWER evidence `/tmp/ar283final`; integrated Guest scratch Spark-D `/tmp/ab81-ar.lhFLhqAe`. Do not ship scratch configs. Then panel intake: 0b3d reports four-theme angled and input checks passed, fewer uploads and indices, no reliable frame-time gain. Review `.neon-sujsv` and fresh review before publishing. Keep known thujg seasonal gap separate.
