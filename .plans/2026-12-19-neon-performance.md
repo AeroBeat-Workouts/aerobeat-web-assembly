@@ -2,13 +2,13 @@
 
 Owner: Astra (formerly Neon) session-0b3dada8-2539-43c3-bd36-32de19a405b6. Coordinator bb75 assigns Spark C (CPU only) and coordinates actual Quest checks. Lead 467 integrates proven topic branches; no promotion here. Goal cap: Maximum safe integer.
 
-Current decision, Dec 20 5:43 AM ET: 467 has confirmation for countdown-only 0a0e7c31 on 37e7dd45. Astra owns manual Next separately under 5r9nl after the cutoff; adapt 5ba9’s ba179813. Shader prewarm stays with 5ba9. Check that a matching prepared song survives hosted shutdown and starts with countdown only. Early Next, pose and slow starts still need progress. No extra workout or 860 replay. Served playback and physical Quest timing await bb75. The interrupted 71e54cec menu run has no complete results.
+Current decision, Dec 20 6:47 AM ET: Latest 73d591f1 with UI e3f410e3 includes countdown only. Astra pushed manual Next separately as 0b5cbee0 on perf/sujsv-hosted (5r9nl), adapted from 5ba9’s ba179813. Ready and pending work survive; changed settings and restart discard it. All 12 focused tests passed. Shader prewarm stays with 5ba9. Next: isolate the two exposed suite failures and verify the integrated build on assigned Spark C or Cookie, not Pico. Coordinate with 467. No extra workout or 860 replay. Actual countdown on Next and natural completion, effects, webcam play and physical Quest timing await bb75’s window.
 
 ### Navigation diagnosis and suite recovery
 
 Problem: pause → Next after 23 seconds still shows “Opening your song” for 2.75 s (aecad7cf-fallback.log 336–378). Expected: reuse the prepared song. Root cause: navigateWorkoutSong calls stopHostedForNavigation, which clears the slot before playSong can check readiness or take it. Download reuse ruled out repeated transfers but did not prevent re-import. The countdown-only change cannot recover discarded work. A slow import or changed configuration could also prevent readiness; verify one preparation and one consumption through real navigation functions, then check the actual served transition when authorized. Keep only matching live background work; restart and exit still clear. Native start latency remains unknown.
 
-jy9cp: coder f34cbc4f-71c0-4dcf-a55b-0e44eccd76a5 verified running. Diagnose and restore the 109 cancelled baseline tests in the isolated countdown test file. Parent checks and integrates separately.
+jy9cp: worker patch integrated as 5118af4d. The host fixture omitted actual download helpers and the download/readiness boundaries. Late selection now passes. The interrupted full run (jy9cp-verify.log, lines 249 and 4179) reached host wiring and sparse Mixed/360 Auto failures before Pico restarted. Check the old take-call assertion against the actual call and trace the three versus six presented notes independently. Rerun the full file for cancellation totals. No full pass claimed.
 
 ### Countdown integration and Guest calibration (5r9nl, ccjt9)
 
