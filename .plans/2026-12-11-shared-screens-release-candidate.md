@@ -1,5 +1,7 @@
 # Latest shared-screen release candidate
 
+**Dec 19, 7:18 PM ET — 467, 0ruxr #1380.** Latest manifests still show Game `2a7a7a9a`, Demo `b16e1fa9`, UI `74202977`. The fetch blocker is clear. Per bb75, check Guest phone #1902 first using UI92’s exact steps (requested), then take 5ba9’s reviewed #1952/#1951 pins when supplied, then integrate only the #1905 Guest Friends lettering change (`sq4kq`, UI `9e5eb2d6`). Send UI92 the integrated build ID. No signed repeats. Preserve evidence and clear owned Cookie scratch before 11 PM ET.
+
 **Dec 19, 6:35 PM ET — 467, 0ruxr #1380. Friends is on Latest.** Game `2a7a7a9a` includes UI92 through `09913526` plus driver `63bfbed0`. Spark-C passed 140/140 focused tests and the integration build. Verified manifest, HTML asset `integration-BL1-7JPR.js`, UI `74202977` and renderer `28131af`. Reported to bb75 and UI92. Next: integrate only reviewed pins from 5ba9 for xkchc #1952 and kn88t #1951; handoff requested. No signed repeats.
 
 - #418–419: Cookie Guest desktop and phone passed. Both logs have exactly ten ordered Settings choices, no Friends, Family or Back. Reviewer `f7d037a7` found no clipping or layout blocker. The earlier Demo labels differ. Evidence: Pico `.review/friends-2a7a7a9a/` (run.log, both PNGs, runner adapted to verify manifest and asset because the HTML banner no longer carries pins). Eligible account journeys remain UI92 private synthetic evidence, not installed or golden acceptance.
