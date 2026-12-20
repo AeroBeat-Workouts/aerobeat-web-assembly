@@ -2,7 +2,11 @@
 
 Owner: Astra (formerly Neon) session-0b3dada8-2539-43c3-bd36-32de19a405b6. Coordinator bb75 assigns Spark C (CPU only) and coordinates actual Quest checks. Lead 467 integrates proven topic branches; no promotion here. Goal cap: Maximum safe integer.
 
-Current decision, Dec 20 3:36 AM ET: Latest 85efea75 + 8f8e163 passed Guest menu checks. No additional workout or 860 replay for this check. Obtain existing playback evidence from 467 if available. Locate a working webcam T-pose recording and check calibration only. Combine the ready transition when 5ba9 sends both changes. Physical Quest timing remains open.
+Current decision, Dec 20 4:41 AM ET: 467 has the countdown change 0a0e7c31 for integration after ilkos. Combine with 5ba9’s Next retention; if unpushed at 4:55 AM ET, Astra takes retention per bb75. Shader prewarm stays with 5ba9. Next check: a prepared Next goes straight to native countdown without a loading card. Early Next, pose and slow starts must still show progress when needed. No additional workout or 860 replay; gameplay timing awaits the authorized playback window. Physical Quest timing remains open.
+
+### Countdown integration and Guest calibration (5r9nl, ccjt9)
+
+Isolated merge onto 85efea75 with the served UI 8f8e163 built integration-Cz4OPBKm.js. Seven focused matching, recovery and cancellation tests passed. This is not playback proof. Latest Game 85efea75 + 8f8e163, entry integration-C3GO3B9t.js, reached Home with fresh measured webcam tracking using c19’s T-pose recording on Spark C (85efea75-tpose.log 17–23). Stopped before selecting a workout. The prior shifted swing recording was insufficient; no product workaround needed.
 
 ### Desktop Guest (ccjt9)
 
