@@ -2,6 +2,8 @@
 
 ## Dec 20 — waiting for signed Home totals from integration owner 467
 
+3:29 PM ET: Game `4UGBZLQ8` passed 5/5 Guest checks in `/tmp/home-b1916/latest201527`. Desktop and phone totals stayed read-only. Desktop Activity remained unavailable. Demo `DNr8GOyc` was unchanged.
+
 2:48 PM ET: Demo `DNr8GOyc` passed 3/3 in `/tmp/home-b1916/latest201436`. Game changed twice during testing. Only the stable `DiDfHWtk` run counts: 5/5 in `/tmp/home-b1916/latest201443`. Guest totals stayed read-only. Desktop Activity remained unavailable.
 
 2:19 PM ET: Guest Game `D-WQkFLi` passed 5/5 and demo `CY_61v2t` passed 3/3. Game totals stayed read-only on desktop and emulated phone. Both phone carousels showed Hero Showdown and responded to taps. Desktop Game Activity was unavailable. Evidence: `/tmp/home-b1916/latest201413`.
