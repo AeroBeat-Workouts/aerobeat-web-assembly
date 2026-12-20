@@ -2082,6 +2082,33 @@ test('menu-idle hosted parking never touches a renderer that a run or calibratio
   assert.equal(renderer.hosted.parked, true);
 });
 
+// Spark-D 3bbc8f77: webcam setup leaves its measured owner running on Home and
+// Preview until Start restores it for Play. That owner drew nothing, yet it made
+// parking a no-op, so song 1 still built and linked a fresh hosted world.
+test('the measured Home webcam owner does not stop Home/Preview warming the hosted world (51lp1)', { timeout: 15000 }, async t => {
+  const f = await memoryConsumer(t), controller = new AbortController();
+  t.after(() => controller.abort());
+  const host = { app: { name: 'menu' }, camera: { camera: {} }, parent: {} };
+  const renderer = hostedRendererModel({ name: 'element canvas' });
+  f.graph.renderer = renderer;
+  f.game.bodyCalibration = { source: 'webcam', status: 'measured', running: true, graph: f.graph };
+  await f.game.prepareConvertedSong(f.bundle, f.song, f.family.source, { signal: controller.signal, deferRefresh: true,
+    prewarmPrograms: true, programHost: host });
+  const linksBeforeStart = renderer.links.length;
+  renderer.attachHosted(host);
+  assert.equal(renderer.worlds, 1, 'the hosted world was built and parked on Home');
+  assert.equal(renderer.warmedWorld, renderer.hosted.world, 'the warmed world is the one Start shows');
+  assert.equal(renderer.links.length, linksBeforeStart, 'Start unparks; nothing links during song 1');
+  // Calibration that does use the host stays protected: XR and a paused run's owner.
+  for (const calibration of [{ source: 'xr', running: true }, { source: 'webcam', running: true, pausedOwner: {} }]) {
+    const busy = hostedRendererModel({ name: 'element canvas' });
+    f.graph.renderer = busy; f.game.bodyCalibration = calibration;
+    f.game.parkRendererInHost(f.graph, host);
+    assert.equal(busy.worlds, 0, JSON.stringify(calibration));
+  }
+  f.game.bodyCalibration = null;
+});
+
 for (const outcome of ['false', 'abort']) test(`Preview program warmup ${outcome} refuses publication and releases prepared family`, { timeout: 3000 }, async t => {
   const f = await memoryConsumer(t), controller = new AbortController(), warm = deferred(), entered = deferred();
   t.after(() => controller.abort());

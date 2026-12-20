@@ -2257,7 +2257,12 @@ export class AeroGame extends HTMLElement {
   parkRendererInHost(graph, host) {
     const renderer = graph?.renderer;
     if (!host?.app || !host.camera?.camera || typeof renderer?.attachHosted !== "function" || typeof renderer.parkHosted !== "function") return;
-    if (this.hostedVr || this.hostedFlat || this.hostedPlayEnding || this.xrPresentation || this.frameLoop || this.bodyCalibration?.running) return;
+    // The measured pre-song webcam owner stays running on Home/Preview until Start
+    // (restoreBodyCalibrationForPlay). It draws nothing with the renderer, so it must
+    // not block this; skipping here left song 1 linking the fresh hosted world (51lp1).
+    const calibration = this.bodyCalibration;
+    if (calibration?.running && (calibration.source !== "webcam" || calibration.pausedOwner)) return;
+    if (this.hostedVr || this.hostedFlat || this.hostedPlayEnding || this.xrPresentation || this.frameLoop) return;
     const hosted = renderer.describe?.().hosted;
     if (hosted?.active || (hosted?.parked && renderer.app === host.app)) return;
     renderer.attachHosted(host);
