@@ -17,6 +17,21 @@ const config = vm.runInNewContext(`(${configSource})`);
 const flags = (tier = 'free', cleared = true) => (key) => ({ 'round5-account': tier, 'round5-account-cleared': cleared })[key];
 const selected = ['round5-account-capture'];
 
+test('webcam initial countdown requires the visible shared digit, not preparation or resume', () => {
+  const start = source.indexOf('() => {', source.indexOf('hosted webcam reaches countdown'));
+  const end = source.indexOf(', null, 30000)', start);
+  assert.ok(start > 0 && end > start);
+  const digit = { key: 'resume-countdown', alive: true, root: { enabled: true }, show: 1 };
+  const round5 = { route: 'paused', kit: { items: [digit] } };
+  const countdown = { reason: 'initial_start', value: 3 };
+  const gameplay = { getSnapshot: () => ({ session: { state: 'countdown' }, countdown }) };
+  const observe = vm.runInNewContext(`(${source.slice(start, end)})`, { window: { __integration: { round5, game: { graph: { gameplay } } } } });
+  assert.equal(observe(), true);
+  round5.route = 'between'; assert.equal(observe(), false);
+  round5.route = 'paused'; digit.root.enabled = false; assert.equal(observe(), false);
+  digit.root.enabled = true; countdown.reason = 'manual_resume'; assert.equal(observe(), false);
+});
+
 test('disabled Charts endpoint follows a completed webcam render without waiting on window frames in XR', async () => {
   const first = source.indexOf("const charts = await select('beatsaver-2', true);");
   const end = source.indexOf('must(`', first);
