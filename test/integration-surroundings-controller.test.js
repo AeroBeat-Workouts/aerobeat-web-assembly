@@ -39,6 +39,14 @@ test('selection follows actual AR mode, never availability, entitlement or pendi
   assert.equal(f.controller.view().active, false);
 });
 
+test('successful switches leave no toast that can outlive the session', async () => {
+  const f = fixture('vr');
+  await f.controller.toggle();
+  assert.equal(f.controller.view().status, '');
+  await f.controller.enterVr();
+  assert.equal(f.controller.view().status, '');
+});
+
 test('Exit AR ends the session without requesting VR', async () => {
   const f = fixture('ar');
   await f.controller.toggle();

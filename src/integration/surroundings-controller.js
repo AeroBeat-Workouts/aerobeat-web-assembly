@@ -35,7 +35,6 @@ export function createSurroundingsController({ available, entitled, mode, enter,
       if (mode() !== wanted) throw new Error("xr_mode_not_presenting");
       await completeSwitch();
       pendingMode = null;
-      status = wanted === "ar" ? "AR is on." : "VR is on.";
     } catch (error) {
       if (disposed) return;
       pendingMode = "vr";
