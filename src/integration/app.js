@@ -27,7 +27,7 @@ import { createMenu, createThemeRegistry, createThemeSwitcher } from "../menu/in
 import { bindNativeWebcamWrists } from "../menu/native-webcam.js";
 import { createCameraMenuControls, CAMERA_MENU_CONTROLS_SETTING } from "./camera-menu-controls.js";
 import { createApiContent, fetchPremiumPlaylists, isApiPlaylist, priorDailies, toMenuPlaylist } from "./api-content.js";
-import { createNextSongPreparation, NEXT_SONG_LOOKAHEAD_DELAY_MS } from "./next-song.js";
+import { createNextSongPreparation, NEXT_SONG_LOOKAHEAD_DELAY_MS, songPreparationWait } from "./next-song.js";
 import { createSongPreparation, preparationFailureDetails } from "./song-preparation.js";
 import { createRunRecipe, selectedApiRecipe, applyRunAuthoredSelection } from "./run-recipe.js";
 import { effectiveAthleteDifficulty, initialPreparedDifficulty } from "../athlete-adaptive.js";
@@ -162,9 +162,19 @@ async function prepareWorkoutSong(map, via, options, run, downloadOnly = false) 
   // Catalog-only BeatSaver cards use the same server preparation as API cards.
   // A cache miss must never generate charts on the athlete's XR render thread.
   const song = apiContent.isApiSong(map) ? map : { ...map, provider: "beatsaver", mapId: map.id };
+  // Join an in-flight background download of this song instead of fetching it twice.
+  const pending = run.pendingDownload;
+  if (!downloadOnly && pending?.promise && pending.map === map && pending.key === workoutSongKey(run, map)) {
+    await songPreparationWait(pending.promise.catch(() => {}), options.signal);
+  }
   const staged = run.downloads?.get(map);
   if (staged && staged.key === workoutSongKey(run, map)) {
-    return staged.load({ ...options, difficulty, prewarmAudio: options.background });
+    try { return await staged.load({ ...options, difficulty, prewarmAudio: options.background }); }
+    catch (error) {
+      // A failed staged song falls back to normal preparation on the next attempt.
+      if (!options.signal.aborted && run.downloads.get(map) === staged) run.downloads.delete(map);
+      throw error;
+    }
   }
   if (downloadOnly) return apiContent.download(song, via, { ...options, recipe, ...(stored && { beatsaverDifficulty: difficulty }) });
   const selection = await apiContent.prepare(song, via, { ...options, recipe, difficulty, deferRefresh: options.background,
@@ -183,49 +193,59 @@ async function prepareWorkoutSong(map, via, options, run, downloadOnly = false) 
   return selection;
 }
 
-// Stage compressed songs only. The normal lookahead still owns native import and decode.
-async function downloadRemainingSongs(run, via, options, check) {
-  if (run.purpose !== 'play' || run.downloaded) return;
-  run.downloads ??= new Map();
-  for (let index = run.position + 1; index < run.queue.length; index++) {
-    const map = run.queue[index];
-    if (map.library || map === run.map) continue;
-    const key = workoutSongKey(run, map);
-    if (run.downloads.get(map)?.key === key) continue;
-    options.onProgress({ phase: `Downloading song ${index + 1} of ${run.queue.length}`, workoutIndex: index });
-    const pending = run.pendingDownload;
-    if (!pending || pending.key !== key) run.pendingDownload = { key, selectedPick: {} };
-    const request = run.pendingDownload;
-    const load = await prepareWorkoutSong(map, via, { signal: options.signal, selectedPick: request.selectedPick,
-      resumeJob: request.job, onProgress(progress) {
-        if (progress.job) request.job = progress.job;
-        options.onProgress(progress);
-      } }, run, true);
-    check();
-    if (key !== workoutSongKey(run, map)) throw new DOMException('Workout changed', 'AbortError');
-    run.downloads.set(map, { key, load });
-    run.pendingDownload = null;
-  }
-  // Fetch complete videos, not a decoder's partial range. The browser revalidates
-  // stale responses by ETag. Keep only compressed blobs until the run ends.
-  if (run.video) {
-    run.videoFiles ??= new Map();
-    for (const { video } of run.queue.slice(run.position)) {
-      if (!video || run.videoFiles.has(video)) continue;
-      check();
-      options.onProgress({ phase: 'Downloading workout video' });
-      try {
-        const blob = await workoutVideo(video, options.signal);
-        check();
-        run.videoFiles.set(video, blob);
-      } catch {
-        check();
+// Download songs 2..N in the background once the current song plays: network
+// and raw storage only. Each song's own lookahead parses, imports and decodes it.
+// Failures are logged; that song's lookahead then prepares it normally.
+async function downloadRemainingSongs(run, via) {
+  if (run.purpose !== 'play' || run.downloaded || run.downloadController) return;
+  const controller = run.downloadController = new AbortController(), signal = controller.signal;
+  const live = () => state.run === run && !run.exiting && !signal.aborted;
+  let complete = true;
+  try {
+    run.downloads ??= new Map();
+    for (let index = run.position + 1; index < run.queue.length; index++) {
+      const map = run.queue[index];
+      if (index <= run.position || map.library || map === run.map) continue;
+      const key = workoutSongKey(run, map);
+      // The lookahead already owns this song: never fetch it twice.
+      if (run.downloads.get(map)?.key === key || nextSong.holds(run, map)) continue;
+      if (run.pendingDownload?.key !== key) run.pendingDownload = { map, key, selectedPick: {} };
+      const request = run.pendingDownload;
+      request.promise = prepareWorkoutSong(map, via, { signal, selectedPick: request.selectedPick, resumeJob: request.job,
+        onProgress(progress) { if (progress.job) request.job = progress.job; } }, run, true).then(load => {
+        if (!live() || key !== workoutSongKey(run, map)) return;
+        run.downloads.set(map, { key, load });
+        if (run.pendingDownload === request) run.pendingDownload = null;
+      });
+      try { await request.promise; }
+      catch (error) {
+        if (!live()) return;
+        console.warn("aerobeat background song download failed:", preparationFailureDetails(error, "download"));
+      } finally { request.promise = null; }
+      if (!live()) return;
+      if (!run.downloads.has(map)) complete = false;
+    }
+    // Fetch complete videos, not a decoder's partial range. The browser revalidates
+    // stale responses by ETag. Keep only compressed blobs until the run ends.
+    if (run.video) {
+      run.videoFiles ??= new Map();
+      for (let index = run.position + 1; index < run.queue.length; index++) {
+        const { video } = run.queue[index];
+        if (!video || video === run.map.video || run.videoFiles.has(video)) continue;
+        let blob = null;
         // Optional media must retain the normal cover fallback on failure.
-        run.videoFiles.set(video, null);
+        try { blob = await workoutVideo(video, signal); } catch { /* cover fallback */ }
+        if (!live()) return;
+        // Never swap a song's video source after that song has started.
+        if (index > run.position) run.videoFiles.set(video, blob);
       }
     }
+    if (live() && complete) run.downloaded = true;
+  } catch (error) {
+    if (live()) console.warn("aerobeat background downloads stopped:", preparationFailureDetails(error, "download"));
+  } finally {
+    if (run.downloadController === controller) run.downloadController = null;
   }
-  run.downloaded = true;
 }
 /** GET /v1/inbox, POST /v1/inbox/:id/read (signed in; null = no inbox shown). */
 const inbox = createInbox({ request: (path, o) => auth.api.request(path, o), signedIn: () => auth.signedIn });
@@ -2464,7 +2484,7 @@ async function startRun(purpose, playlist, map, xr, queue = [map]) {
   }
 }
 
-// Start stages the downloads. Native import and decode wait until after countdown.
+// Later songs download in the background. Native import and decode wait for each lookahead.
 /** Arm the lookahead once the current song's native start has resolved. @param {Record<string, any>} run */
 function scheduleNextSong(run) {
   clearTimeout(run.nextSongTimer);
@@ -2545,15 +2565,10 @@ async function playSong(run) {
       const setup = getGameSetupSnapshot();
       const obstaclesEnabled = run.settings ? !run.settings.modifiers.noObstacles : setup.obstaclesEnabled;
       if ((setup.kneeStrikesEnabled === true) !== knees || setup.obstaclesEnabled !== obstaclesEnabled) setGameSetupSnapshot({ ...setup, kneeStrikesEnabled: knees, obstaclesEnabled });
-      const key = workoutSongKey(run, map);
-      const selection = run.startSelection?.map === map && run.startSelection.key === key
-        ? run.startSelection.selection : await nextSong.take(run, map, via, options);
+      const selection = await nextSong.take(run, map, via, options);
       check();
-      run.startSelection = { map, key, selection };
-      await downloadRemainingSongs(run, via, options, check);
       await coversReady;
       check();
-      run.startSelection = null;
       run.downloads?.delete(map);
       await playLibrarySong(run, selection, options, check);
       check();
@@ -2564,6 +2579,8 @@ async function playSong(run) {
     say("");
     mountFlatGameplay(run);
     scheduleNextSong(run);
+    // Never before Play: songs 2..N download while this song plays.
+    void downloadRemainingSongs(run, via);
   } catch (error) {
     if (!owns()) return;
     // A failed native start may leave the next package staged.
@@ -2710,6 +2727,7 @@ function backToMenu() {
   state.mode = "menu"; state.run = null;
   run?.preparation?.operation.cancel();
   clearTimeout(run?.nextSongTimer);
+  run?.downloadController?.abort();
   nextSong.clear();
   flatUi.phase = null; flatUi.run = null; flatUi.map = null; flatUi.busy = false;
   leaveRound5();
