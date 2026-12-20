@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {MOUSE_WORKOUT_NOTICE} from '@aerobeat/web-ui/screens';
+import {MOUSE_WORKOUT_NOTICE,setupInputModel} from '@aerobeat/web-ui/screens';
 import {bindMenuTheme,menuMetrics,menuLayout} from '@aerobeat/web-ui/menu-kit';
 import * as primitives from '@aerobeat/theme-frutiger-aqua/primitives';
 import {ONBOARDING_V2_ROUTES,renderOnboardingV2} from '../src/integration/onboarding-v2.js';
@@ -48,7 +48,20 @@ for(const route of ['setup-vr','setup-webcam'])test(`${route} automatic ceremony
   f.screen.update({...measuring,autoReturn:false});
   assert.ok(f.find('back'));assert.ok(f.find(route==='setup-vr'?'enter-vr':'camera-continue'));
 });
-test('Mouse is the third input and its shared notice offers host Back and Next only',()=>{
+test('shared chooser omits AR unless the Game host supplies AR access',()=>{
+  const available=['webcam','vr','mouse'];
+  assert.deepEqual(setupInputModel({available,busy:false}).choices.map(c=>c.id),available);
+});
+test('Game offers AR with the VR page lock and Pro access only',t=>{
+  const f=fixture('setup');t.after(()=>f.cleanup());
+  disabled(f,'setup-ar',true);assert.match(text(f,'setup-ar'),/Pro only/);
+  f.press('setup-ar');assert.deepEqual(f.calls,[]);
+  f.screen.update({...f.view,signedIn:true,paid:false});disabled(f,'setup-ar',true);
+  f.screen.update({...f.view,paid:true,lockedInput:'webcam'});disabled(f,'setup-ar',true);
+  f.screen.update({...f.view,paid:true,lockedInput:'vr'});disabled(f,'setup-ar',false);
+  f.press('setup-ar');assert.deepEqual(f.calls,[['selectInput','ar']]);
+});
+test('Mouse and its shared notice offer host Back and Next only',()=>{
   const setup=fixture('setup');
   try {
     setup.press('setup-mouse');assert.deepEqual(setup.calls,[['selectInput','mouse']]);

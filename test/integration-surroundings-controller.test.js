@@ -90,6 +90,26 @@ for (const [from, wanted] of [['vr', 'ar'], ['ar', 'vr']]) {
   });
 }
 
+for (const [from, wanted] of [['vr', 'ar'], ['ar', 'vr']]) {
+  test(`${from} to ${wanted}: refused switch offers the intended mode without an error, then retries on tap`, async () => {
+    const f = fixture(from, { enter(mode) {
+      if (f.state.refused) throw new DOMException('User activation required', 'SecurityError');
+      f.state.mode = mode;
+    } });
+    const select = wanted === 'ar' ? f.controller.toggle : f.controller.enterVr;
+    f.state.refused = true;
+    await select();
+    assert.equal(f.state.mode, null);
+    assert.equal(f.controller.view().pendingMode, wanted);
+    assert.equal(f.controller.view().status, '');
+    f.state.refused = false;
+    await select();
+    assert.equal(f.state.mode, wanted);
+    assert.equal(f.controller.view().pendingMode, null);
+    assert.deepEqual(f.calls, [['prepare'], ['end'], ['complete']]);
+  });
+}
+
 for (const error of [new Error('permission denied'), new Error('xr_entry_cancelled')]) {
   test(`entry failure ${error.message} offers explicit pending VR, not selected AR`, async () => {
     const f = fixture(null, { enter() { throw error; } });

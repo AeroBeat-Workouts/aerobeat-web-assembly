@@ -291,6 +291,19 @@ test('strict modes and independent AR availability never request a VR substitute
   f.api.destroy(); assert.equal(f.api.mode, null);
 });
 
+test('the same trigger cannot start AR while native VR is still ending', async () => {
+  const f = fakeXr();
+  const vr = f.api.enter();
+  startRequested(f); renderRequested(f); await vr;
+  let finish;
+  const end = f.xr.end.bind(f.xr);
+  f.xr.end = callback => { finish = () => end(callback); };
+  const exiting = f.api.exit();
+  await assert.rejects(f.api.enter('ar'), /xr_mode_mismatch/);
+  assert.equal(f.requests.length, 1, 'no overlapping camera.startXr');
+  finish(); await exiting; f.api.destroy();
+});
+
 for (const auto of [false, true]) for (const next of [false, true]) {
   test(`AR suppresses only post-prewarm draws and restores exact flags ${auto}/${next}`, async () => {
     const f = fakeXr();

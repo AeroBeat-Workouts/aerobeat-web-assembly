@@ -1,4 +1,4 @@
-// VR_RECORD_VIDEO=1 node scripts/e2e-ar.mjs <integration.html URL> <output directory> [--guest]
+// VR_RECORD_VIDEO=1 node scripts/e2e-ar.mjs <integration.html URL> <output directory> [--guest|--retry|--preshell]
 // Use --guest for Latest. Pro requires a local fixture build.
 // Simulated stereo XR, not physical passthrough. No account or entitlement changes.
 import assert from 'node:assert/strict';
@@ -7,7 +7,9 @@ import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { assertArPhase, readSurroundingsState } from './surroundings-journey.mjs';
 
-const [, , url, out] = process.argv;
+const [, , url, out, journey] = process.argv;
+assert(process.argv.length <= 5 && [undefined, '--guest', '--retry', '--preshell'].includes(journey), 'Choose one journey');
+const guest = journey === '--guest', retry = journey === '--retry', preshell = journey === '--preshell';
 assert(url && out, 'Supply local Pro integration.html URL and capture directory');
 const bundle = readFileSync(process.env.AEROBEAT_IWER || new URL(import.meta.resolve('iwer/build/iwer.min.js')), 'utf8');
 mkdirSync(out, { recursive: true });
@@ -23,20 +25,31 @@ const report = { profile: 'IWER Quest 3 stereo', frames: {}, errors: [], passed:
 page.on('pageerror', e => report.errors.push(e.message));
 page.on('console', m => { if (m.type() === 'error') console.error(m.text().slice(0, 500)); });
 const utility = 'v2-utility-surroundings', modeButton = 'v2-utility-mode';
-const guest = process.argv[4] === '--guest';
+report.journey = journey?.slice(2) ?? 'pro';
 const wait = (fn, arg, timeout = 60000) => page.waitForFunction(fn, arg, { polling: 50, timeout });
 const button = (name, value) => page.evaluate(([key, v]) => window.__xrDevice.controllers.right.updateButtonValue(key, v), [name, value]);
 const state = () => page.evaluate(readSurroundingsState);
 
-function install() {
+function install(retry) {
   const d = window.__xrDevice = new IWER.XRDevice(IWER.metaQuest3, { stereoEnabled: true });
   d.installRuntime({ forceInstall: true });
   d.position.set(0, 1.6, 0);
   const rec = window.__xrRec = { calls: [], ends: 0, endsAtRequest: [] };
+  // After startup refuse every automatic attempt (including VR's local fallback).
+  // Only a trusted click on the matching retry button grants one more request.
+  let tapped = null;
+  if (retry) window.addEventListener('click', event => {
+    if (event.isTrusted && rec.ends) tapped = event.composedPath().find(el => el instanceof HTMLButtonElement)?.textContent.trim();
+  }, true);
   const request = navigator.xr.requestSession.bind(navigator.xr);
   navigator.xr.requestSession = async (mode, options) => {
     rec.calls.push(mode);
     rec.endsAtRequest.push(rec.ends);
+    if (retry && rec.ends) {
+      if (tapped !== `Tap to enter ${mode.slice(-2).toUpperCase()}`)
+        throw new DOMException('Transient user activation required', 'SecurityError');
+      tapped = null;
+    }
     const session = await request(mode, options);
     session.addEventListener('end', () => rec.ends++, { once: true });
     return session;
@@ -116,7 +129,7 @@ async function select(key) {
   console.log('Selecting', key);
   const hit = await target(key);
   if (hit.id == null) {
-    assert.equal(key, 'setup-vr', 'Only initial VR setup may use a flat click');
+    assert.equal(key, preshell ? 'setup-ar' : 'setup-vr', 'Only initial XR setup may use a flat canvas click');
     assert(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y) === window.__integration.menu.app.graphicsDevice.canvas, hit), `${key}: menu canvas is covered`);
     await page.mouse.click(hit.x, hit.y, { delay: 100 });
     return;
@@ -192,9 +205,26 @@ async function switchXR(mode) {
   const before = await state();
   assert(before.active && before.mode !== mode);
   await select(mode === 'ar' ? utility : modeButton);
+  const calls = [...before.calls], request = `immersive-${mode}`;
+  if (retry) {
+    const label = `Tap to enter ${mode.toUpperCase()}`;
+    const tap = page.getByRole('button', { name: label, exact: true });
+    await tap.waitFor({ state: 'visible' });
+    assert.equal((await tap.textContent()).trim(), label);
+    const flat = await state();
+    assert(!flat.active && !flat.starting && flat.blend === null && flat.route === 'home');
+    assert.equal(flat.ends, before.ends + 1);
+    calls.push(request);
+    if (mode === 'vr') calls.push(request); // local-floor, then local
+    assert.deepEqual(flat.calls, calls);
+    report.frames[`retry-${mode}`] = { state: flat, label };
+    await page.screenshot({ path: join(out, `retry-${mode}.png`) });
+    await tap.click();
+    await tap.waitFor({ state: 'hidden' });
+  }
   await home(mode);
   const after = await state();
-  assert.deepEqual(after.calls, [...before.calls, `immersive-${mode}`]);
+  assert.deepEqual(after.calls, [...calls, request]);
   assert.equal(after.ends, before.ends + 1);
   report.endsAtRequest = await page.evaluate(() => window.__xrRec.endsAtRequest);
   assert.equal(report.endsAtRequest.at(-1), after.ends, 'Previous session must end before requesting the next');
@@ -278,7 +308,7 @@ async function shot(name, xr, route, phase = null) {
 }
 
 try {
-  await page.addInitScript({ content: `${bundle}\n;(${install.toString()})();` });
+  await page.addInitScript({ content: `${bundle}\n;(${install.toString()})(${retry});` });
   if (process.env.VR_RECORD_VIDEO === '1') await page.addInitScript(installRecording);
   // The Daily API allows localhost:5173. Route only this browser's static
   // requests to our isolated port, without binding another owner's port.
@@ -289,7 +319,11 @@ try {
   assert((await page.goto(url.replace(entry.host, entry.hostname === 'localhost' ? 'localhost:5173' : entry.host), { waitUntil: 'load', timeout: 90000 }))?.ok());
   await wait(() => window.__integration?.round5?.route === 'setup' && window.__integration.menu.xr.available);
   report.build = await page.evaluate(() => window.__integration.build);
-  await select('setup-vr');
+  if (preshell) {
+    await target('setup-ar');
+    await page.screenshot({ path: join(out, 'preshell.png') });
+  }
+  await select(preshell ? 'setup-ar' : 'setup-vr');
   await wait(() => window.__integration.menu.app.xr.active && window.__integration.round5.route === 'setup-vr' && window.__integration.game.bodyCalibration?.running);
   const seq = await page.evaluate(() => {
     for (const side of ['left', 'right']) {
@@ -307,11 +341,16 @@ try {
       c.position.set(side === 'left' ? -.18 : .18, 1.25, -.25);
     }
   });
-  await home('vr');
+  await home(preshell ? 'ar' : 'vr');
   await establishPrimaryHand();
   await page.evaluate(() => window.startRecording?.());
-  const before = (await shot('vr-before', await session(), 'home')).state;
-  if (guest) {
+  const first = preshell ? await shot('ar-start', await session(), 'home', 'menu') : await shot('vr-before', await session(), 'home');
+  const before = first.state;
+  if (preshell) {
+    assert.deepEqual(before.calls, ['immersive-ar']);
+    assert.equal(before.ends, 0);
+    await checkNavigation(first, 'ar');
+  } else if (guest) {
     assert(!before.signedIn && before.available && before.utility?.locked);
     await select(utility);
     await page.waitForTimeout(750);
@@ -342,6 +381,21 @@ async function exercisePro(before) {
   const arHome = await shot('ar-home', ar, 'home', 'menu');
   await establishPrimaryHand();
   await checkNavigation(arHome, 'ar');
+  if (!retry) await exerciseWorkout(ar);
+  await switchXR('vr');
+  const restored = (await shot('vr-restored', await session(), 'home')).state;
+  assert.equal(restored.clearAlpha, before.clearAlpha);
+  assert.equal(restored.sky, before.sky);
+  assert.deepEqual(restored.calls, retry
+    ? ['immersive-vr', 'immersive-ar', 'immersive-ar', 'immersive-vr', 'immersive-vr', 'immersive-vr']
+    : ['immersive-vr', 'immersive-ar', 'immersive-vr']);
+  assert.equal(restored.ends, 2);
+  await establishPrimaryHand();
+  await checkNavigation(report.frames['vr-restored'], 'vr');
+  await exitVR(restored);
+}
+
+async function exerciseWorkout(ar) {
   await wait(() => window.__integration.content?.playlistOfTheDay?.maps?.length);
   await select('v2-hero');
   await target('preview-workout-cta');
@@ -366,15 +420,9 @@ async function exercisePro(before) {
   await select('results-home');
   await home('ar');
   await shot('ar-return', ar, 'home', 'menu');
-  await switchXR('vr');
-  const restored = (await shot('vr-restored', await session(), 'home')).state;
-  assert.equal(restored.clearAlpha, before.clearAlpha);
-  assert.equal(restored.sky, before.sky);
-  assert.deepEqual(restored.calls, ['immersive-vr', 'immersive-ar', 'immersive-vr']);
-  assert.equal(restored.ends, 2);
-  await establishPrimaryHand();
-  await checkNavigation(report.frames['vr-restored'], 'vr');
+}
 
+async function exitVR(restored) {
   // The preshell enters VR automatically. Exit without refreshing to keep that input choice.
   await select(modeButton);
   await wait(() => {

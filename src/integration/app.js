@@ -299,7 +299,7 @@ const ACCOUNT_DELETION_NOTICE_KEY = "aerobeat.account.deletion-notice.v1";
 // These flags describe menu flow only; native input alone commits calibration/readiness.
 const calibrationUi = { complete: false, busy: false, recalibrating: false, error: "", status: "", generation: 0,
   // savedCommit retains the actual measured candidate, never a transient live ID.
-  savedCommit: null, native: null, enteredInput: null,
+  savedCommit: null, native: null, enteredInput: null, xrMode: /** @type {'vr'|'ar'} */ ('vr'),
   requestKey: null, returning: false, framingOk: false, inGame: false, lastPoll: 0,
   tracking: false, trackingPassed: false,
   vrEntry: /** @type {{host: NonNullable<typeof menu>, pending: boolean, session: XRSession | null, promise: Promise<void> | null} | null} */ (null) };
@@ -417,6 +417,7 @@ function bindRound5(m) {
   let lastStatus = '';
   m.surroundings = bindHostedSurroundings({ menu: m, game, entitled: paidWorkoutAccess,
     vrSelected: () => vertical.input === 'vr',
+    retryDialog: document.getElementById('xr-continue'),
     isInGame: () => state.mode === 'game',
     isPlaying: () => gameRunActive() && flatUi.phase === 'playing',
     changed(view) {
@@ -1146,11 +1147,14 @@ function pollCalibrationSetup() {
   calibrationUi.complete = hasSavedSetupCalibration(snapshot);
   // A new measurement still waits for the athlete's Continue gesture.
 }
-function chooseCalibrationInput(input) {
-  if (calibrationUi.busy) return;
+function chooseCalibrationInput(choice) {
+  if (calibrationUi.busy || (choice === "ar" && !paidWorkoutAccess())) return;
+  // AR and VR use the same controllers, calibration profile and page lock.
+  const input = choice === "ar" ? "vr" : choice;
   if (input === "mouse") { showRound5("setup-mouse"); return; }
   if (!["webcam", "vr"].includes(input)) return;
   if (calibrationUi.enteredInput && calibrationUi.enteredInput !== input) { say("Refresh this page to change input mode."); return; }
+  calibrationUi.xrMode = choice === "ar" ? "ar" : "vr";
   ++calibrationUi.generation;
   calibrationUi.tracking = false; calibrationUi.trackingPassed = false;
   void game.cancelBodyTracking().catch(() => {});
@@ -1173,11 +1177,12 @@ function enterCalibrationVr() {
     else if (calibrationUi.error || !calibrationUi.requestKey) void beginCalibrationSetup();
     return;
   }
+  if (calibrationUi.xrMode === "ar" && !paidWorkoutAccess()) { say("AR requires Pro."); return; }
   const owner = calibrationUi.generation, host = menu;
   const entry = calibrationUi.vrEntry?.host === host && calibrationUi.vrEntry.pending
     ? calibrationUi.vrEntry : { host, pending: true, session: null, promise: null };
   calibrationUi.vrEntry = entry;
-  entry.promise = host.xr.enter("vr");
+  entry.promise = host.xr.enter(calibrationUi.xrMode ?? "vr");
   void entry.promise.then(() => {
     entry.pending = false; entry.session = host.app.xr.session;
     if (owner === calibrationUi.generation && vertical.route === "setup-vr") {
@@ -1724,8 +1729,9 @@ function onboardingView(route, data = {}) {
       (["setup", "setup-webcam", "setup-vr"].includes(route) || calibrationUi.complete) };
 }
 function vrSetupView() {
-  return onboardingView("setup-vr", { xrActive: Boolean(menu.xr.active), busy: calibrationUi.busy,
-    status: calibrationUi.status || "Enter VR to begin calibration.", error: calibrationUi.error,
+  const xrMode = menu.xr.mode ?? calibrationUi.xrMode ?? "vr";
+  return onboardingView("setup-vr", { xrMode, xrActive: Boolean(menu.xr.active), busy: calibrationUi.busy,
+    status: calibrationUi.status || `Enter ${xrMode.toUpperCase()} to begin calibration.`, error: calibrationUi.error,
     progress: calibrationUi.native?.progress ?? null,
     continueEnabled: calibrationUi.complete && !calibrationUi.busy && hasSavedSetupCalibration(calibrationUi.native) });
 }
@@ -2231,7 +2237,7 @@ function showRound5(route, supplied = null, actions = null) {
     });
     else if (["birthday", "handle", "rights"].includes(route)) return renderOnboardingV2(kit, route, supplied, actions);
     else if (route === "setup") return renderOnboardingV2(kit, route, onboardingView(route, {
-      signedIn: Boolean(auth.athlete), handle: friendsCtl?.state.me?.handle, input: calibrationProfile.inputMode(),
+      paid: paidWorkoutAccess(), signedIn: Boolean(auth.athlete), handle: friendsCtl?.state.me?.handle, input: calibrationProfile.inputMode(),
     }), {
       selectInput: chooseCalibrationInput,
       signIn, switchAccount: () => { void showAccountPlace(); },
@@ -2930,7 +2936,7 @@ async function applyAthlete(finish = null) {
   syncDifficulty();
   syncKitTheme();
   vertical.publicMusic = [];
-  if (round5Host?.active && ["home", "weekly-goal", "preview", "options", "settings", "account", "themes", "create", "search"].includes(vertical.route)) {
+  if (round5Host?.active && ["setup", "home", "weekly-goal", "preview", "options", "settings", "account", "themes", "create", "search"].includes(vertical.route)) {
     if (vertical.route === "account") void showAccountPlace();
     else showRound5(vertical.route);
   }

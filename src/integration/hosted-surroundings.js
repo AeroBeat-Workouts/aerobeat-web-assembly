@@ -4,14 +4,23 @@ import { createArThemeAperture } from '@aerobeat/web-renderer';
 import { createSurroundingsController } from './surroundings-controller.js';
 
 export function bindHostedSurroundings({ menu, game, entitled, isInGame, isPlaying,
-  vrSelected = () => false, changed = () => {}, vrButton, createAperture = createArThemeAperture }) {
+  vrSelected = () => false, changed = () => {}, vrButton, retryDialog, createAperture = createArThemeAperture }) {
   const aperture = createAperture({ app: menu.app, camera: menu.context.camera,
     layerIndex: menu.arEnvironment.layerIndex });
   let signature = '', destroyed = false;
   const notify = () => {
     if (destroyed) return;
     const view = controller.view(), next = JSON.stringify(view);
-    if (next !== signature) { signature = next; changed(view); }
+    if (next === signature) return;
+    signature = next;
+    if (retryDialog) {
+      const retry = !menu.xr.active && !view.busy && !view.status && view.pendingMode;
+      if (retry && (retry === 'vr' || (view.available && !view.locked))) {
+        retryDialog.querySelector('button').textContent = `Tap to enter ${retry.toUpperCase()}`;
+        retryDialog.showModal();
+      } else retryDialog.close();
+    }
+    changed(view);
   };
   const controller = createSurroundingsController({
     available: () => menu.xr.isAvailable('ar') === true,
@@ -48,6 +57,13 @@ export function bindHostedSurroundings({ menu, game, entitled, isInGame, isPlayi
     event.stopImmediatePropagation(); event.preventDefault();
     void controller.enterVr();
   };
+  const retryButton = retryDialog?.querySelector('button');
+  const retry = () => {
+    if (!retryDialog.open || menu.xr.active) return;
+    if (controller.view().pendingMode === 'ar') void controller.toggle();
+    else void controller.enterVr();
+  };
+  retryButton?.addEventListener('click', retry);
   const offXr = menu.xr.onChange(notify);
   menu.app.on('prerender', compose);
   vrButton?.addEventListener('click', continueVr, true);
@@ -55,12 +71,19 @@ export function bindHostedSurroundings({ menu, game, entitled, isInGame, isPlayi
     if (destroyed) return;
     destroyed = true;
     controller.destroy(); offXr();
+    retryButton?.removeEventListener('click', retry);
+    retryDialog?.close();
     menu.app.off('prerender', compose);
     vrButton?.removeEventListener('click', continueVr, true);
     aperture.destroy();
     menu.arEnvironment.setPhase(null);
   };
   menu.onDestroy(destroy);
-  return { view: controller.view, vrSelected, toggle: controller.toggle, enterVr: controller.enterVr,
+  // Menu actions fire at selectstart. Keep the old session alive through
+  // select (trigger release), the browser's user activation, before ending it.
+  const onSelect = action => menu.xr.active ? menu.xr.runAfterSelect(action) : action();
+  return { view: controller.view, vrSelected,
+    toggle: () => menu.xr.mode === 'vr' ? onSelect(controller.toggle) : controller.toggle(),
+    enterVr: () => onSelect(controller.enterVr),
     sync: compose, destroy };
 }

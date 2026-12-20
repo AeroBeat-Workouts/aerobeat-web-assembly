@@ -10,6 +10,7 @@ function fixture({ mode = 'ar', entitled = true } = {}) {
   const app = new EventHandler(), xr = new EventHandler(), destroys = [], clicks = new Set();
   Object.assign(xr, {
     isAvailable: wanted => wanted === 'ar',
+    runAfterSelect: action => action(),
     enter(wanted) { state.calls.push(['enter', wanted]); if (state.refused) return Promise.reject(new Error('permission denied')); state.mode = wanted; xr.fire('change'); },
     exit() { state.calls.push(['end']); state.mode = null; xr.fire('change'); },
     onChange(fn) { xr.on('change', fn); return () => xr.off('change', fn); },
@@ -44,6 +45,18 @@ test('AR menus stay theme-free until an actual playing lane window exists', () =
   f.state.playing = false; f.frame();
   assert.equal(f.menu.arEnvironment.phase, 'menu'); assert.equal(f.state.windows.at(-1), null);
   f.destroy();
+});
+
+test('switching waits for trigger release before ending the current session', async () => {
+  for (const mode of ['vr', 'ar']) {
+    const f = fixture({ mode }); let release;
+    f.menu.xr.runAfterSelect = action => { release = action; };
+    if (mode === 'vr') f.owner.toggle(); else f.owner.enterVr();
+    assert.deepEqual(f.state.calls, []);
+    await release();
+    assert.deepEqual(f.state.calls, [['end'], ['enter', mode === 'vr' ? 'ar' : 'vr']]);
+    f.destroy();
+  }
 });
 
 test('ordinary VR does not enable environment routing or an aperture', () => {

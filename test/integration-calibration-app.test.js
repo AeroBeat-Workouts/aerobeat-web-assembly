@@ -90,6 +90,33 @@ async function measure(h, mode = 'webcam') {
   h.game.measured = measured; h.poll(); await flush();
 }
 
+test('Pro AR requests immersive AR on the choice stack and shares VR calibration', async () => {
+  const h = host();
+  h.run('chooseCalibrationInput("ar")');
+  assert.deepEqual(h.calls.find(Array.isArray), ['enter', 'ar']);
+  assert.equal(h.vertical.input, 'vr');
+  assert.equal(h.profile.inputMode(), 'vr');
+  assert.equal(h.vertical.route, 'setup-vr');
+  await flush();
+  assert.equal(h.ui.enteredInput, 'vr');
+  assert.equal(h.setupRequests()[0].source, 'xr');
+});
+
+test('AR checks entitlement on both initial choice and headset retry', async () => {
+  const h = host();
+  h.context.paidWorkoutAccess = () => false;
+  h.run('chooseCalibrationInput("ar")');
+  assert.deepEqual(h.calls, []);
+  assert.equal(h.vertical.route, 'setup');
+  h.context.paidWorkoutAccess = () => true;
+  h.menu.xr.enter = async mode => { h.calls.push(['enter', mode]); throw new Error('refused'); };
+  h.run('chooseCalibrationInput("ar")'); await flush();
+  h.run('enterCalibrationVr()'); await flush();
+  h.context.paidWorkoutAccess = () => false;
+  h.run('enterCalibrationVr()');
+  assert.deepEqual(h.calls.filter(Array.isArray), [['enter', 'ar'], ['enter', 'ar']]);
+});
+
 function mouseSetup() {
   const h = host();
   Object.assign(h.auth, { signedIn: true, athlete: {}, tier: 'pro' });
