@@ -1,6 +1,8 @@
 # Library filters
 
-Approved Dec 20 via bb75. In progress. Owner pico/session-c5fe8402-4064-4112-8ebd-ea22b18862a6. Goal cap: Maximum safe integer.
+Approved Dec 20 via bb75. Implementation and Guest review complete by pico/session-c5fe8402-4064-4112-8ebd-ea22b18862a6. Signed verification remains open. Goal cap: Maximum safe integer.
+
+At 1:27 PM ET bb75 assigned qj2ep and ht3d8 follow-up to pico/session-a6479cff-da53-4f1a-9b6c-ea32ca4227c1. Wait for Derrick to authorize the next signed window. Keep both personal rows pending. Report sanitized results to bb75 and Backend3. No new permissions granted.
 
 Decision: ship Daily and Your Workouts first. Backend3 owns the newly approved private history endpoint. 81cf replaces 467 for Latest. No account writes. Use Guest and browser-only synthetic responses on assigned Spark-C. No signed browser access.
 
@@ -17,7 +19,7 @@ Decision: ship Daily and Your Workouts first. Backend3 owns the newly approved p
 
 - Daily complete. Fresh reviewer a6bf812c checked both installed screenshots, JSON, logs, drivers and source. No filter defect. Demo’s temporary driver checks presence; the screenshot confirms order and the repository test checks order and future exclusion. No further product change needed.
 
-- Fresh reviewer 8a3e3f2b confirmed the 743bd8ed Guest flow, visible covers, no recorded history reads and both empty personal lists. The optional skip in the temporary driver was off. Local synthetic results do not prove signed behavior on Latest. Removed the owned 3.4 GiB Spark-C scratch after copying evidence. Next: collect a647 signed results via bb75 for qj2ep and ht3d8, relay to Backend3 and close only verified work.
+- Fresh reviewer 8a3e3f2b confirmed the 743bd8ed Guest flow, visible covers, no recorded history reads and both empty personal lists. The optional skip in the temporary driver was off. Local synthetic results do not prove signed behavior on Latest. Removed the owned 3.4 GiB Spark-C scratch after copying evidence. At 1:27 PM ET a647 confirmed the prior signed check predated 743bd8ed, never opened Library and has no time remaining. One playlist was created, not a verified total. Notified Backend3 and requested the next authorized window or follow-up owner from bb75. Check Recent against completed song and playlist plays in order, and Your Workouts against the current authored list, not an assumed count.
 
 ## Goal and tasks
 1. Diagnose assembly aerobeat-web-assembly-qj2ep (Recent), aerobeat-web-assembly-ht3d8 (Your Workouts), aerobeat-web-assembly-xmhw3 (Daily). Reports verbatim in Beads.
