@@ -24,7 +24,7 @@ function feed(filter, body, today) {
     // The UI key is not an archive ID. Preview receives the ordered maps directly.
     return playlist ? [{ ...playlist, generated: true }] : [];
   }
-  return (body?.playlists ?? []).filter(p => p?.id && (filter !== 'daily' || (p.date && p.date < today)))
+  return (body?.playlists ?? []).filter(p => p?.id && (filter !== 'daily' || (p.date && p.date <= today)))
     .map(playlistFromApi).filter(Boolean);
 }
 
