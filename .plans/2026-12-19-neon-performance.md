@@ -10,7 +10,8 @@ Dec 19, 9:27 PM ET: resumed after a session turn-end serialization error. Latest
 - Evidence: XR available, card shown but disabled, scroll arrows present. The setup screen applies scroll clipping and capability checks. The test assumed a DOM button and then a public selection callback. Neither exists here. Waiting for focus did not enable the card.
 - Verification and correction: check enabled targets, click the projected down arrow and check VR again. Use real pointer input as in the integration test. If still disabled, check capability state rather than overriding the control. Confirm an active XR session before timing.
 
-- Result at 9:29 PM ET: two native down clicks enabled VR. The served module integration-DMm58crh.js entered XR twice. The Pro relay returned paid and the controller pose measured fresh with tracking. All four Dec 16 maps advertise video, not yet proven playing. Last route was still setup-vr. Next confirm Home, select that daily and verify the recipe before measuring.
+- Result at 9:29 PM ET: two native down clicks enabled VR. The served module integration-DMm58crh.js entered XR twice. The Pro relay returned paid and the controller pose measured fresh with tracking. All four Dec 16 maps advertise video, not yet proven playing. The Pro account check then needed a read of the athlete's own profile.
+- At 9:34 PM ET the profile read succeeded but confirmed no handle. Latest opened handle setup, not Home. Requested an onboarded synthetic account or owner setup from bb75. Do not write the shared profile. Timing counters prepared but not yet exercised. Next reach Home, select the Dec 16 daily and verify settings before measuring.
 
 ## Delivery order
 
