@@ -86,8 +86,9 @@ export function createApiClient({ fetch: fetchImpl = globalThis.fetch.bind(globa
     // Separate provider transport: it never receives the AeroBeat bearer or an API proxy.
     sourceVendor: new AeroBeatSaverVendorService({ fetch: fetchImpl }),
     get signedIn() { return isSignedIn(); },
-    /** @param {string} path @param {{auth?: boolean, signal?: AbortSignal, retainJsonText?: boolean}} [o] @returns {Promise<ApiResponse>} */
-    async getJson(path, { auth = true, signal, retainJsonText = false } = {}) {
+    /** rawPackage keeps a 200 body as text only; its caller parses it later.
+     * @param {string} path @param {{auth?: boolean, signal?: AbortSignal, retainJsonText?: boolean, rawPackage?: boolean}} [o] @returns {Promise<ApiResponse>} */
+    async getJson(path, { auth = true, signal, retainJsonText = false, rawPackage = false } = {}) {
       signal?.throwIfAborted();
       const requestHeaders = await songPreparationWait(headers(auth), signal);
       signal?.throwIfAborted();
@@ -98,7 +99,7 @@ export function createApiClient({ fetch: fetchImpl = globalThis.fetch.bind(globa
           // Keep the native response, not a reserialized package graph. Root still
           // reads normal transport metadata; Content parses/validates its own text.
           jsonText = await songPreparationWait(response.text(), signal);
-          body = await parseSongPackage(jsonText, signal);
+          body = rawPackage && response.status === 200 ? null : await parseSongPackage(jsonText, signal);
         } else body = obj(await songPreparationWait(response.json(), signal));
       } catch { signal?.throwIfAborted(); body = null; jsonText = undefined; }
       signal?.throwIfAborted();
@@ -278,7 +279,7 @@ export function waitForToken(tokenReady, ms) {
  * POST /v1/picks for a signed-in athlete (free for playlist songs).
  * @typedef {(song: {provider: string, mapId: string}, via: "daily" | "playlist", signal?: AbortSignal) => Promise<unknown>} Pick
  * @typedef {(bundle: Parameters<typeof exportConvertedPackages>[0]["bundle"], song: Uint8Array, source: ExportedSource, options?: {encodedFamilyJson?: string}) => Promise<{collectionId: string, packageId: string}>} ImportConverted
- * @typedef {{importPackages: ImportPackages | null, importConverted?: ImportConverted, pick?: Pick, readOnly?: boolean, recipe?: SelectedRecipe | null, beatsaverDifficulty?: number, resumeJob?: import('./next-song.js').SongJob, selectedPick?: import('./next-song.js').SelectedPick, signal?: AbortSignal, checkpoint?: () => Promise<void>, onProgress?: (progress: SongProgress) => void, sourceVendor?: AeroBeatSaverVendorService, decode?: LegacyDecoder, encodeVorbis?: LegacyEncoder}} SongPorts
+ * @typedef {{importPackages: ImportPackages | null, importConverted?: ImportConverted, pick?: Pick, readOnly?: boolean, recipe?: SelectedRecipe | null, beatsaverDifficulty?: number, resumeJob?: import('./next-song.js').SongJob, selectedPick?: import('./next-song.js').SelectedPick, signal?: AbortSignal, checkpoint?: () => Promise<void>, onProgress?: (progress: SongProgress) => void, deferPackage?: boolean, sourceVendor?: AeroBeatSaverVendorService, decode?: LegacyDecoder, encodeVorbis?: LegacyEncoder}} SongPorts
  */
 
 /** @typedef {{musicalVariants: {profile: "selected-v1", mode: "flow" | "boxing" | "mixed", lane: "off" | "90" | "360", knees?: boolean}}} SelectedRecipe */
@@ -335,17 +336,17 @@ function pollDelay(signal) {
 /** Retry only an explicitly transient package read, within the original 12s window.
  * Only baseline/stored BeatSaver packages go without the bearer (CDN-cacheable).
  * Selected-variant reads are tier-gated and private packages are owner-scoped.
- * @param {ApiClient} api @param {boolean} auth @param {string} path @param {AbortSignal} [signal] */
-async function getSongPackage(api, auth, path, signal) {
+ * @param {ApiClient} api @param {boolean} auth @param {string} path @param {AbortSignal} [signal] @param {boolean} [rawPackage] */
+async function getSongPackage(api, auth, path, signal, rawPackage = false) {
   const started = performance.now();
-  const response = await api.getJson(path, { auth, signal, retainJsonText: true });
+  const response = await api.getJson(path, { auth, signal, retainJsonText: true, rawPackage });
   if (response.status !== 503 || response.body?.retryable !== true) return response;
   const remaining = Math.floor(12000 - (performance.now() - started));
   if (remaining <= 1000) return response;
   const deadline = AbortSignal.timeout(remaining);
   const retrySignal = signal ? AbortSignal.any([signal, deadline]) : deadline;
   await pollDelay(retrySignal);
-  return api.getJson(path, { auth, signal: retrySignal, retainJsonText: true });
+  return api.getJson(path, { auth, signal: retrySignal, retainJsonText: true, rawPackage });
 }
 
 /** The normal service echoes the normalized four-key selector, not an annotation wire DTO.
@@ -403,8 +404,8 @@ async function parseSongPackage(jsonText, signal) {
 /** Reuse selected public-source charts only after DONE. The caller still requires
  * fresh matching authorized metadata on every hit. Never cache private providers.
  * @param {ApiClient} api @param {string} path @param {string} digest
- * @param {Promise<void>} metadata @param {AbortSignal} [signal] */
-async function selectedBeatSaverPackage(api, path, digest, metadata, signal) {
+ * @param {Promise<void>} metadata @param {AbortSignal} [signal] @param {boolean} [rawPackage] */
+async function selectedBeatSaverPackage(api, path, digest, metadata, signal, rawPackage = false) {
   const prefix = 'https://aerobeat.invalid/selected/';
   const key = `${prefix}${encodeURIComponent(digest)}${path}`;
   let cache;
@@ -413,12 +414,15 @@ async function selectedBeatSaverPackage(api, path, digest, metadata, signal) {
     const hit = cache && await songPreparationWait(cache.match(key), signal);
     if (hit) {
       const jsonText = await songPreparationWait(hit.text(), signal);
+      // A deferred hit is validated by its later parse; a bad entry then takes the normal path.
+      if (rawPackage) return { status: 200, body: null, jsonText };
       const body = await parseSongPackage(jsonText, signal);
       if (Array.isArray(body.packages) && body.packages.length) return { status: 200, body, jsonText };
     }
   } catch { signal?.throwIfAborted(); }
-  const response = await getSongPackage(api, true, path, signal);
-  if (cache && response.status === 200 && response.jsonText && Array.isArray(response.body?.packages) && response.body.packages.length) {
+  const response = await getSongPackage(api, true, path, signal, rawPackage);
+  // Readers validate every hit, so deferred text may be stored before its parse.
+  if (cache && response.status === 200 && response.jsonText && (rawPackage || (Array.isArray(response.body?.packages) && response.body.packages.length))) {
     await metadata;
     try {
       await songPreparationWait(cache.put(key, new Response(response.jsonText)), signal);
@@ -459,8 +463,8 @@ async function resolveSelectedSong(api, song, ports, selector, via) {
   });
   const path = selectedPath(`${base}/package`, selector);
   const packageRequest = song.provider === 'beatsaver'
-    ? selectedBeatSaverPackage(api, path, packageSha256, metadata, ports.signal)
-    : getSongPackage(api, true, path, ports.signal);
+    ? selectedBeatSaverPackage(api, path, packageSha256, metadata, ports.signal, ports.deferPackage)
+    : getSongPackage(api, true, path, ports.signal, ports.deferPackage);
   const audioResponse = song.provider === "beatsaver" ? undefined : acquireSongAudio(api, song, ports, selector);
   // BeatSaver's exact source URL is known only after its package is validated.
   // Private providers retain the independent signed/owned audio transport.
@@ -530,12 +534,69 @@ async function renderSongAssets(api, song, ports) {
   // The service gates selected (Premium) variants on the bearer.
   const auth = selector !== null || song.provider !== "beatsaver";
   const packageRequest = stored
-    ? getSongPackage(api, auth, `${base}/package?charts=beatsaver&difficulty=${ports.beatsaverDifficulty}`, ports.signal)
-    : ports.packageResponse ?? getSongPackage(api, auth, selectedPath(`${base}/package`, selector), ports.signal);
+    ? getSongPackage(api, auth, `${base}/package?charts=beatsaver&difficulty=${ports.beatsaverDifficulty}`, ports.signal, ports.deferPackage)
+    : ports.packageResponse ?? getSongPackage(api, auth, selectedPath(`${base}/package`, selector), ports.signal, ports.deferPackage);
   const beatsaver = song.provider === "beatsaver";
   const audioResponse = beatsaver ? null : ports.audioResponse ?? acquireSongAudio(api, song, ports, selector);
   void audioResponse?.catch(() => {});
   const pkg = await packageRequest;
+  // Background download: keep the encoded package text. Parsing, validation and
+  // source audio (whose URL is inside the package) run later in finish().
+  if (ports.deferPackage && pkg.status === 200 && typeof pkg.jsonText === "string") {
+    // Private providers fetch their encoded audio independently; keep those bytes too.
+    if (audioResponse) await songPreparationWait(audioResponse.then(() => {}, () => {}), ports.signal);
+    // BeatSaver: the source ZIP URL is in the package. Parse only its small audio
+    // manifest, then fetch the ZIP (extracted and hashed in the source worker).
+    const manifestText = beatsaver ? audioManifestText(pkg.jsonText) : null;
+    const manifest = manifestText === null ? null : JSON.parse(manifestText);
+    const sourceAudio = manifest ? await beatSaverAudio(api, song, ports, manifest) : undefined;
+    return { ok: /** @type {const} */ (true), deferred: true, jsonText: pkg.jsonText,
+      /** @param {Partial<SongPorts>} later */
+      finish: async (later) => {
+        const body = await parseSongPackage(pkg.jsonText, later.signal);
+        // Reuse the early audio only for the very manifest the full package declares.
+        const early = manifestText !== null && JSON.stringify(body.audioManifest) === JSON.stringify(manifest) ? sourceAudio : undefined;
+        return finishSongAssets(api, song, { ...ports, ...later, deferPackage: false }, { ...pkg, body }, audioResponse, early);
+      } };
+  }
+  return finishSongAssets(api, song, ports, pkg, audioResponse);
+}
+
+/** The JSON text of a package's single "audioManifest" object, or null. A scan,
+ * not a parse of the whole chart family.
+ * @param {string} text */
+function audioManifestText(text) {
+  const key = '"audioManifest"', at = text.indexOf(key);
+  if (at < 0 || text.indexOf(key, at + key.length) >= 0) return null;
+  let i = at + key.length;
+  while (/\s/.test(text[i])) i++;
+  if (text[i++] !== ':') return null;
+  while (/\s/.test(text[i])) i++;
+  if (text[i] !== '{') return null;
+  for (let j = i, depth = 0, quoted = false; j < text.length; j++) {
+    const c = text[j];
+    if (quoted) { if (c === '\\') j++; else if (c === '"') quoted = false; }
+    else if (c === '"') quoted = true;
+    else if (c === '{') depth++;
+    else if (c === '}' && --depth === 0) return text.slice(i, j + 1);
+  }
+  return null;
+}
+
+/** @param {ApiClient} api @param {{mapId: string}} song @param {SongPorts} ports @param {unknown} manifest */
+function beatSaverAudio(api, song, ports, manifest) {
+  return songPreparationWait(acquireBeatSaverSourceAudio(/** @type {any} */ (manifest), {
+    mapId: song.mapId, vendor: ports.sourceVendor ?? api.sourceVendor, signal: ports.signal,
+    checkpoint: () => songCheckpoint(ports), onProgress: progress => songProgress(ports, progress)
+  }), ports.signal);
+}
+
+/** Validate a fetched package and acquire/verify its audio.
+ * @param {ApiClient} api @param {{provider: string, mapId: string}} song @param {SongPorts} ports
+ * @param {ApiResponse} pkg @param {ReturnType<typeof acquireSongAudio> | null} audioResponse
+ * @param {Uint8Array} [sourceAudio] BeatSaver audio already acquired from this package's own manifest. */
+async function finishSongAssets(api, song, ports, pkg, audioResponse, sourceAudio) {
+  const selector = selectedSelector(ports.recipe), stored = storedDifficulty(song, ports), beatsaver = song.provider === "beatsaver";
   if (pkg.status !== 200 || !pkg.body) return { ok: false, status: pkg.status, reason: serviceReason(pkg), signInRequired: pkg.status === 401, packageMissing: pkg.status === 404 };
   const bundle = /** @type {Parameters<typeof exportConvertedPackages>[0]["bundle"]} */ (/** @type {unknown} */ (pkg.body));
   if (selector !== null && (!Array.isArray(bundle.packages) || !bundle.packages.length)) return { ok: false, status: 422, reason: "selected workout package family unavailable" };
@@ -554,10 +615,7 @@ async function renderSongAssets(api, song, ports) {
   await songCheckpoint(ports);
   let audio;
   if (beatsaver) {
-    audio = await songPreparationWait(acquireBeatSaverSourceAudio(bundle.audioManifest, {
-      mapId: song.mapId, vendor: ports.sourceVendor ?? api.sourceVendor, signal: ports.signal,
-      checkpoint: () => songCheckpoint(ports), onProgress: progress => songProgress(ports, progress)
-    }), ports.signal);
+    audio = sourceAudio ?? await beatSaverAudio(api, song, ports, bundle.audioManifest);
   } else {
     const delivered = await audioResponse;
     if (!delivered?.ok) return delivered ?? { ok: false, status: 422, reason: "audio_unavailable" };
@@ -786,15 +844,18 @@ export function createApiContent({ game, say, search = globalThis.location?.sear
      * @param {ApiMap} map @param {'daily'|'playlist'} via
      * @param {Omit<SongPorts, 'importPackages'|'importConverted'|'pick'>} options */
     async download(map, via, options) {
-      const { built, chartKey, source } = await acquireSongAssets(api, map, { ...options, ...ports }, via);
-      if (!('bundle' in built)) throw new Error('Expected a converted song');
-      const jsonText = built.jsonText ?? JSON.stringify(built.bundle), song = built.song;
+      const { built, chartKey, source } = await acquireSongAssets(api, map, { ...options, ...ports, deferPackage: true }, via);
+      if (!('deferred' in built)) throw new Error('Expected a deferred song package');
+      const { jsonText, finish } = built;
       return async (/** @type {import('./next-song.js').SongPreparationOptions & {difficulty?: number, prewarmAudio?: boolean}} */ next) => {
         next.signal.throwIfAborted();
-        const bundle = await parseSongPackage(jsonText, next.signal);
+        // The lookahead, not the download, parses the package and acquires its audio.
+        const rendered = await finish({ signal: next.signal, checkpoint: next.checkpoint, onProgress: next.onProgress });
+        if (!rendered.ok || !('bundle' in rendered)) throw Object.assign(new Error(rendered.ok ? 'Expected a converted song' : rendered.reason), { signInRequired: !rendered.ok && rendered.signInRequired === true });
         next.signal.throwIfAborted();
         next.onProgress({ phase: 'import' });
-        const selection = await game.prepareConvertedSong(bundle, song, source, { ...next, encodedFamilyJson: jsonText, deferRefresh: next.background });
+        const selection = await game.prepareConvertedSong(rendered.bundle, rendered.song, { ...source, songName: rendered.songName || source.songName },
+          { ...next, encodedFamilyJson: jsonText, deferRefresh: next.background });
         next.signal.throwIfAborted();
         return chartKey === null ? selection : { ...selection, chartKey };
       };
