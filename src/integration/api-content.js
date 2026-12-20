@@ -587,6 +587,12 @@ async function renderSongAssets(api, song, ports) {
  * @returns {Promise<{collectionId: string, packageId: string, chartKey?: string}>}
  */
 export async function prepareApiSong(api, map, ports, say, via = "playlist") {
+  return importSongAssets(await acquireSongAssets(api, map, ports, via), ports);
+}
+
+/** Resolve a song once without occupying the native next-song slot.
+ * @param {ApiClient} api @param {ApiMap} map @param {SongPorts} ports @param {'daily'|'playlist'} via */
+async function acquireSongAssets(api, map, ports, via) {
   if (storedDifficulty(map, ports)) ports = { ...ports, readOnly: true };
   await songCheckpoint(ports);
   const beatsaver = map.provider === "beatsaver";
@@ -632,6 +638,13 @@ export async function prepareApiSong(api, map, ports, say, via = "playlist") {
   }
   if (!built.ok) throw Object.assign(new Error(built.reason), { signInRequired: 'signInRequired' in built && built.signInRequired === true });
   const source = { sourceProvider: map.provider, sourceId: map.mapId, songName: built.songName || map.songName };
+  return { built, source, chartKey };
+}
+
+/** @param {Awaited<ReturnType<typeof acquireSongAssets>>} assets @param {SongPorts} ports */
+async function importSongAssets({ built, source, chartKey }, ports) {
+  ports.signal?.throwIfAborted();
+  const beatsaver = source.sourceProvider === 'beatsaver';
   if (ports.importConverted && "bundle" in built) {
     try {
       songProgress(ports, { phase: "import" });
@@ -647,7 +660,7 @@ export async function prepareApiSong(api, map, ports, say, via = "playlist") {
       throw error;
     }
   }
-  if (!ports.importPackages || !("packages" in built)) return unavailable("this game cannot import API charts yet");
+  if (!ports.importPackages || !("packages" in built)) throw new Error(`${source.songName}: this game cannot import API charts yet`);
   songProgress(ports, { phase: "import" });
   const selection = await songPreparationWait(ports.importPackages(built.packages, { ...source, ...(beatsaver && "audioManifest" in built ? { audioManifest: built.audioManifest } : {}) }), ports.signal);
   await songCheckpoint(ports);
