@@ -88,27 +88,31 @@ export function createHands(pc, app, cameraEntity, { project } = {}) {
   const corner = new pc.Vec3();
   const screen = new pc.Vec3();
 
+  const aabb = new pc.BoundingBox();
   function screenRect(target) {
-    const aabb = new pc.BoundingBox();
-    let first = true;
+    let any = false;
+    let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
     const renders = target.entity.findComponents('render');
     for (const render of renders) {
       if (!render.enabled || !render.entity.enabled) continue;
       for (const mi of render.meshInstances) {
-        if (first) { aabb.copy(mi.aabb); first = false; } else aabb.add(mi.aabb);
+        // Project the mesh's own box through its node, not the world-axis box: a tilted
+        // quad (the world-space keyboard) would otherwise swell into its neighbours.
+        const local = mi.mesh?.aabb, world = local && mi.node?.getWorldTransform?.();
+        aabb.copy(world ? local : mi.aabb); const box = aabb;
+        const min = box.getMin(), max = box.getMax();
+        for (let i = 0; i < 8; i += 1) {
+          corner.set(i & 1 ? max.x : min.x, i & 2 ? max.y : min.y, i & 4 ? max.z : min.z);
+          if (world) world.transformPoint(corner, corner);
+          toScreen(corner, screen);
+          if (screen.z < 0) return null; // behind the camera
+          left = Math.min(left, screen.x); right = Math.max(right, screen.x);
+          top = Math.min(top, screen.y); bottom = Math.max(bottom, screen.y);
+        }
+        any = true;
       }
     }
-    if (first) return null;
-    const min = aabb.getMin();
-    const max = aabb.getMax();
-    let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
-    for (let i = 0; i < 8; i += 1) {
-      corner.set(i & 1 ? max.x : min.x, i & 2 ? max.y : min.y, i & 4 ? max.z : min.z);
-      toScreen(corner, screen);
-      if (screen.z < 0) return null; // behind the camera
-      left = Math.min(left, screen.x); right = Math.max(right, screen.x);
-      top = Math.min(top, screen.y); bottom = Math.max(bottom, screen.y);
-    }
+    if (!any) return null;
     // Optional inset so a target's hit area can be tighter than its visual bounds
     // (for example a bubble with a large glow halo).
     const inset = target.inset ?? 0;
