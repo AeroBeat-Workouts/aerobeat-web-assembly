@@ -4519,7 +4519,9 @@ async function round5FirstVertical(J) {
     if (J.j === 'round5-first-vertical' && round5Mode === 'flat') {
       must(`${J.j} hosted webcam reaches countdown`, await until(page, () => {
         const x = window.__integration, gameplay = x.game.graph.gameplay.getSnapshot();
-        return gameplay.session.state === 'countdown' && gameplay.countdown?.value > 0 && x.round5.route === 'between';
+        return gameplay.session.state === 'countdown' && gameplay.countdown?.reason === 'initial_start'
+          && [3, 2, 1].includes(gameplay.countdown.value) && x.round5.route === 'paused'
+          && [...x.round5.kit.items].some(i => i.key === 'resume-countdown' && i.alive && !i.removing && !i.hidden && i.root.enabled && i.show >= .99);
       }, null, 30000));
       const cue = await ev(() => {
         const g = window.__integration.game, node = g.shadowRoot.querySelector('[data-role="transient-cue"]');
