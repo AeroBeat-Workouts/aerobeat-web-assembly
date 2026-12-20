@@ -58,3 +58,26 @@ test("without KHR_parallel_shader_compile the menu keeps the engine's synchronou
   d.setShader(linking);
   assert.deepEqual(calls.at(-1), ["linking", false]);
 });
+
+test("the pinned engine skips, then finalizes, a menu program without a blocking link query", async () => {
+  const pc = await import("playcanvas");
+  const { setShader, activateShader } = pc.WebglGraphicsDevice.prototype;
+  const queries = [];
+  let linked = false;
+  const impl = {
+    glProgram: {},
+    isLinked: () => { queries.push("completion"); return linked; },
+    finalize: (_device, shader) => { queries.push("linkStatus"); shader.ready = true; return true; },
+  };
+  const shader = { name: "wh-sky", ready: false, failed: false, impl };
+  const d = /** @type {any} */ ({ extParallelShaderCompile: { COMPLETION_STATUS_KHR: 0x91B1 },
+    shader: null, shaderValid: undefined, shaderAsyncCompile: false, gl: { useProgram() {} }, setShader, activateShader });
+  installAsyncMenuPrograms(d, () => true);
+  d.setShader(shader, false); d.activateShader();       // forward rendering always passes false
+  assert.equal(d.shaderValid, false, "draw skipped while linking");
+  d.setShader(shader, false); d.activateShader();       // next frame: polled again
+  linked = true;
+  d.setShader(shader, false); d.activateShader();
+  assert.equal(d.shaderValid, true);
+  assert.deepEqual(queries, ["completion", "completion", "completion", "linkStatus"], "LINK_STATUS read only once linking completed");
+});
