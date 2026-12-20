@@ -2,6 +2,12 @@
 
 Dec 18, 2026 · aerobeat-web-assembly-xyquq #1933 · owner session-a6479cff-da53-4f1a-9b6c-ea32ca4227c1 for bb75 · goal cap Maximum safe integer. Derrick approved feia6 at 10:46 AM ET; approval and Create correction recorded verbatim and summarized respectively on xyquq. Build approved by bb75. Backend 2 confirmed the installed API at 5:44 PM ET: 4fcda894, revision 0e4791d8-8b6a-40bb-9e2a-5847336f332f, health 6/6 before and after. Both Latest Guest Preview and Search checks passed. Mix points and whole-song accuracy verified locally. 467 integrated 79288db6 in 878a3fc7. Next: confirm served Mix Results and capture scheduled playlist Results, reopened Personal and matching Global response/render (55fdl #1904 and 55fdl.3 #1911). Installed score retention, authorized uploads and catalog reconciliation remain open. Accuracy explained (owum2); no scoring change. Spark-D synthetic upload and score retention passed locally. No Pico builds or services tonight. Guest Search 570 completed on local Game 5bad5295 with installed reads. Review the scored flow independently before asking 467 to publish. Keep synthetic score writes on the isolated local service only. Keep playlist boards accessible. Bases from 467: Game 2609a820, SDK 4a9e8d42, Demo adb14347. Topic review/xyquq-song, Demo review/xyquq-demo. No deployment or independent shared workouts.
 
+## Current dependencies — Dec 20, 4:10 PM ET
+
+Backend 3 confirmed a memory hold on xyquq.1 #1937. Historical coverage remains 163,552/189,907; Latest 715 and one fixture are separate. No writes since 3:20 PM ET. Backend 3 owns the next offset (11,396) after clearance and will report a material change. The AWS test has not started. Lifting the memory hold does not authorize paid work.
+
+Next: reconcile the next confirmed count and look for fresh BeatSaver conversion and Create scoring evidence, not backfills. Leave Results calories (web-ui-tzgr) for Derrick’s headset session. No further headset work or replay. Installed song and upload boards, playlist Best/Last, dates and Global still need authorized workout evidence.
+
 ## Signed Quest 3 retest — Dec 20, 3:51 PM ET
 
 **Badges passed (jonrk/igdei).** Latest had advanced to bccfa27d+ / integration-B1vL6p6s.js, a verified descendant of 24e148c9. Settings loaded achievements (200). All showed nine badges. Earned showed First Steps, Winter Visitor and Finding My Rhythm checked. Unearned showed the other six unchecked. Scrolled to the bottom of both long lists, reversed All one row and confirmed All reset after switching filters.
