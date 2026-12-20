@@ -43,6 +43,11 @@ export function createSurroundingsController({ available, entitled, mode, enter,
         pendingMode = wanted;
         return;
       }
+      if (!switching && wanted && pendingMode === wanted) {
+        pendingMode = null;
+        status = `${wanted.toUpperCase()} could not start. Choose Enter ${wanted.toUpperCase()} to try again.`;
+        return;
+      }
       pendingMode = "vr";
       status = `${wanted === "ar" ? "AR unavailable" : "VR could not start"}: ${error?.message ?? error}. Choose Enter VR to retry in VR.`;
     } finally { busy = false; notify(); }

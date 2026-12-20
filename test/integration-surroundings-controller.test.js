@@ -91,6 +91,14 @@ for (const [from, wanted] of [['vr', 'ar'], ['ar', 'vr']]) {
 }
 
 for (const [from, wanted] of [['vr', 'ar'], ['ar', 'vr']]) {
+  test(`${from} to ${wanted}: a refused manual tap gives plain retry instructions`, async () => {
+    const f = fixture(from, { enter() { throw new Error('native refusal'); } });
+    const select = wanted === 'ar' ? f.controller.toggle : f.controller.enterVr;
+    await select(); await select();
+    const label = wanted.toUpperCase();
+    assert.equal(f.controller.view().status, `${label} could not start. Choose Enter ${label} to try again.`);
+    assert.equal(f.controller.view().pendingMode, null);
+  });
   test(`${from} to ${wanted}: refused switch offers the intended mode without an error, then retries on tap`, async () => {
     const f = fixture(from, { enter(mode) {
       if (f.state.refused) throw new DOMException('User activation required', 'SecurityError');

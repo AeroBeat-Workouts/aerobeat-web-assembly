@@ -16,7 +16,7 @@ export function bindHostedSurroundings({ menu, game, entitled, isInGame, isPlayi
     if (retryDialog) {
       const retry = !menu.xr.active && !view.busy && !view.status && view.pendingMode;
       if (retry && (retry === 'vr' || (view.available && !view.locked))) {
-        retryDialog.querySelector('button').textContent = `Tap to enter ${retry.toUpperCase()}`;
+        retryButton.textContent = `Tap to enter ${retry.toUpperCase()}`;
         retryDialog.showModal();
       } else retryDialog.close();
     }
