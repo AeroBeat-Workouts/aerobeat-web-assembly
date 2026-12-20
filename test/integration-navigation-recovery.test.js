@@ -11,6 +11,11 @@ import { createKit, bindMenuTheme, palette } from '@aerobeat/web-ui/menu-kit';
 import * as primitives from '@aerobeat/theme-frutiger-aqua/primitives';
 import { createRound5Host } from '../src/integration/round5-host.js';
 import { renderLibraryV2 } from '../src/integration/library-v2.js';
+import { isApiPlaylist, priorDailies } from '../src/integration/api-content.js';
+import { readView, toMusicPlaylist } from '../src/integration/my-music.js';
+import { guestProgress } from '../src/integration/playlist-scores.js';
+import { boardChoices } from '../src/integration/song-boards.js';
+import { previewQueue } from '../src/integration/preview-order.js';
 import { renderHomeV2 } from '../src/integration/home-v2.js';
 import { renderDestinationV2, renderSettingsV2 } from '../src/integration/settings-v2.js';
 import { CAMERA_MENU_CONTROLS_SETTING } from '../src/integration/camera-menu-controls.js';
@@ -84,7 +89,11 @@ function fixture(t) {
     calibrationUi: { complete: true, enteredInput: 'vr' },
     setSongAudioPreview() {}, clearPreviewPreparation() {},
     ONBOARDING_V2_ROUTES, renderOnboardingV2, overlays: null, kitHost: null,
-    pendingPreview: false, previewShareActions: () => ({}),
+    pendingMusic: null, pendingPreview: false, previewShareActions: () => ({}),
+    isApiPlaylist, priorDailies, toMusicPlaylist, guestProgress, boardChoices, previewQueue,
+    pickerStorage: () => null, songBoards: { reset() {} }, publicBoard: { reset() {} },
+    loadPlaylistProgress() {}, refreshHomeWeek() {}, chooseGoal() {}, signIn() {},
+    settingsFamilyAction: () => undefined, dataAccountId: () => null, queueMicrotask,
     beginCalibrationSetup() {}, cancelCalibrationSetup() {}, finishCalibrationSetup() {},
     vrSetupView: () => ({ xrActive: false, busy: false, continueEnabled: false }),
     auth: { athlete: null }, game: { libraryView: { songs: [] },
@@ -113,11 +122,17 @@ function fixture(t) {
     startRun: (...args) => { starts.push(args); return Promise.resolve(); },
     tierLabel: tier => tier, isRemovedSong: () => false,
   });
-  vm.runInContext(['menuIdentityView', 'libraryView', 'libraryPlace', 'premiumPlaces', 'paidWorkoutAccess',
+  const identity = source.match(/^const musicIdentity = .*;$/m);
+  assert.ok(identity, 'musicIdentity');
+  vm.runInContext(identity[0], context);
+  vm.runInContext(['menuArtwork', 'bookmarkKey', 'playlistSaved', 'refreshRound5',
+    'menuIdentityView', 'libraryView', 'libraryPlace', 'premiumPlaces', 'paidWorkoutAccess',
     'previewModifiers', 'requirePaidWorkout', 'admitWorkout', 'leaveRound5', 'legacyPlace', 'showRound5'].map(hook).join('\n'), context);
   t.after(() => { host.dispose(); for (const [key, value] of globals) { if (value === undefined) delete globalThis[key]; else globalThis[key] = value; } });
   return { host, vertical, modifiers, notes, starts, targets, context, ink,
     run: code => vm.runInContext(code, context), fail: value => { failure = value; },
+    results: () => [...host.kit.items].filter(p => /^search-result-\d+$/.test(p.name) && !p.removing)
+      .map(p => p.readPlaylist().name),
     settle() { for (let i = 0; i < 30; i++) { menu.context.time += .1; app.emit('update', .1); } },
     select(name) { const p = [...host.kit.items].find(p => p.name === name && !p.removing); assert.ok(p, name); p.onSelect(p); },
   };
@@ -137,10 +152,11 @@ for (const [clock, source, date, first] of [
     }));
     h.context.auth.api = { request: async () => ({ status: 200, body: { playlists } }) };
     h.run('showRound5("library")'); h.settle();
+    assert.equal(h.host.route, 'library', h.notes.join('\n'));
     h.select('search-radio-2');
     await new Promise(resolve => setImmediate(resolve)); h.settle();
-    const tile = [...h.host.kit.items].find(p => p.name === 'search-result-0' && !p.removing);
-    assert.equal(tile?.readPlaylist().name, first);
+    assert.deepEqual(h.results(), first === 'Alt Rock Rush'
+      ? ['Alt Rock Rush', 'Indie Energy', 'Arena Anthems'] : ['Indie Energy', 'Arena Anthems']);
   });
 }
 
@@ -157,22 +173,45 @@ test('Preview highlights Library only when opened from Library', t => {
   }
 });
 
-test('Your Workouts opens a playable import through native Preview and Workout without adding history', t => {
+function authoredLibrary(t) {
   const h = fixture(t);
-  h.context.isRemovedSong = song => song.state === 'removed';
-  h.run(hook('selectPlaylist'));
-  const song = { collectionId: '06f3', songName: 'Imported', difficulties: [{ label: 'Easy', packageId: 'easy' }] };
-  h.context.game.libraryView.songs = [song, { ...song, collectionId: 'gone', state: 'removed' },
-    { ...song, collectionId: 'missing', available: false }, { collectionId: 'empty' }];
-  assert.equal(h.run('libraryView("library").libraryFeeds.recent.length'), 0);
+  const songs = [{ provider: 'beatsaver', mapId: '63ea' }];
+  const playlists = ['public', 'private', 'unlisted'].map(visibility => ({
+    id: `own-${visibility}`, title: `My ${visibility}`, owner: 'alice', visibility, songs,
+  }));
+  Object.assign(h.context.auth, { signedIn: true, athlete: { athleteId: 'alice' } });
+  h.context.myMusic = { owner: 'alice', state: { view: readView({ playlists,
+    sharedWithMe: [{ id: 'incoming', title: 'Shared', owner: 'bob', songs }],
+  }) } };
+  h.context.game.libraryView.songs = [{ collectionId: '06f3', songName: 'Downloaded',
+    difficulties: [{ label: 'Easy', packageId: 'easy' }] }];
   h.run('showRound5("library")'); h.settle();
+  assert.equal(h.host.route, 'library', h.notes.join('\n'));
+  assert.deepEqual(h.results(), [], 'downloads and authorship alone do not populate Recent');
   h.select('search-radio-5'); h.settle();
-  assert.ok(![...h.host.kit.items].some(p => p.name === 'search-result-1'));
-  h.select('search-result-0');
+  assert.deepEqual(h.results(), ['My public', 'My private', 'My unlisted']);
+  return h;
+}
+
+test('Your Workouts excludes shares and downloads and opens an authored playlist through Preview and Workout', t => {
+  const h = authoredLibrary(t);
+  h.run(hook('selectPlaylist'));
+  h.select('search-result-1');
   assert.equal(h.host.route, 'preview', h.notes.join('\n'));
   h.select('preview-workout-cta');
-  assert.equal(h.starts[0][2].library.collectionId, '06f3');
-  assert.equal(h.starts[0][2].library.packageId, 'easy');
+  const [, playlist, map] = h.starts[0];
+  assert.equal(playlist.id, 'own-private');
+  assert.equal(playlist.source, 'my-music');
+  assert.equal(map.mapId, '63ea');
+});
+
+for (const change of ['sign-out', 'account switch']) test(`Your Workouts clears stale authored playlists on ${change}`, t => {
+  const h = authoredLibrary(t);
+  Object.assign(h.context.auth, change === 'sign-out' ? { signedIn: false, athlete: null }
+    : { signedIn: true, athlete: { athleteId: 'bob' } });
+  // Leave Alice's cached view in place until the next owner's request completes.
+  h.run('refreshRound5()'); h.settle();
+  assert.deepEqual(h.results(), []);
 });
 
 test('actual admission-rejected Workout keeps Library and subsequent navigation usable', t => {
