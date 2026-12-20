@@ -32,7 +32,11 @@ function present(factory, kit, initial, actions, model, intents, playing = false
   let view = initial ?? {}, removed = false, lockedParts = [], lockedXr, unlock = () => {};
   const getView = () => view;
   const video = playing ? songVideo() : null;
-  const snapshot = () => model(view, actions, video);
+  const snapshot = () => {
+    const state = model(view, actions, video);
+    if (playing) actions.xrVideo?.(state.videoFrame);
+    return state;
+  };
   const shared = factory({ kit, menu: kit.menu }, { model: snapshot(), actions: intents(getView, actions) });
   const syncHudLock = () => {
     if (!playing) return;
@@ -54,7 +58,7 @@ function present(factory, kit, initial, actions, model, intents, playing = false
       shared.update(snapshot());
       syncHudLock();
     },
-    remove() { if (!removed) { removed = true; video?.release(); unlock(); shared.remove(); } },
+    remove() { if (!removed) { removed = true; if (playing) actions.xrVideo?.(null); video?.release(); unlock(); shared.remove(); } },
   };
 }
 
