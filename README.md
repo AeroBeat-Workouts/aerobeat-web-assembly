@@ -4,6 +4,12 @@ Every Game page load or refresh opens the input chooser. Mouse browsing lasts on
 
 Deployable composition shell for the full-parent, reconnectable `<aero-game>` Web Component.
 
+## Playlist downloads
+
+Starting a playlist downloads the remaining charts, compressed audio and enabled videos before the first countdown. The game prepares the next song during play rather than decoding the whole playlist at once. If a video is unavailable, the song uses its cover.
+
+The browser can reuse verified BeatSaver audio and public videos across restarts. Public charts and videos are checked for changes before reuse. Selected charts still require fresh authorization. Clearing site data or running out of browser storage can require another download. This is not offline playback.
+
 ## Show Surroundings (Game only)
 
 On a headset that supports transparent WebXR sessions, the dotted headset in the top bar opens **Show Surroundings**. This is a Pro feature. Guest and free athletes see a locked control. It is not part of Demo.
