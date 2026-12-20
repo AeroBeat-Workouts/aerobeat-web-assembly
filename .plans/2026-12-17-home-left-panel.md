@@ -2,6 +2,8 @@
 
 ## Dec 19 — waiting for signed Home totals
 
+11:23 PM ET: Game dbcdbb24+ (BZ-awyOL) passed five Guest checks. Stats stayed read-only on desktop and portrait phone after five clicks each. Community tabs switched independently; desktop Activity remained unavailable. Phone carousel and Progress return passed after landscape Mouse setup. Demo u6HFusBz unchanged. Evidence: `/tmp/home-b1916/latest192321`.
+
 9:31 PM ET: Game DMm58crh and demo u6HFusBz changed despite unchanged badges. All eight Guest checks passed. Game stats stayed read-only after five clicks each on desktop and phone. Both builds passed Community tab isolation and phone carousel navigation. Game phone used landscape Mouse setup. Desktop Game Activity showed Unavailable, not a working feed. Evidence: `/tmp/home-b1916/latest192128`.
 
 7:04 PM ET: Game 2a7a7a9a+ (BL1-7JPR) passed all five Guest runs. Five stat clicks each on desktop and phone stayed on Home. Community tabs switched independently, though desktop Activity was unavailable. Phone carousel and Progress return passed after landscape Mouse setup. Evidence: `/tmp/home-b1916/latest191903`. Demo unchanged.
