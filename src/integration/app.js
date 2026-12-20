@@ -1392,7 +1392,7 @@ function selectSearchResult({ provider, mapId, versionHash, map, version }) {
     ...(map.coverVariants && { coverVariants: map.coverVariants }),
     ...(map.beatsaverDifficulties && { beatsaverDifficulties: map.beatsaverDifficulties }),
     name: map.mapName, songName: map.songName, artist: map.songAuthorName,
-    mapper: map.levelAuthorName, cover: version.coverUrl, bpm: map.bpm, seconds: map.durationSeconds,
+    mapper: map.levelAuthorName, cover: map.coverVariants?.png ?? null, bpm: map.bpm, seconds: map.durationSeconds,
     ...(version.state === "Published" && typeof version.previewUrl === "string" ? { previewUrl: version.previewUrl } : {}) };
   selectPlaylist({ id: `beatsaver:${mapId}@${versionHash}`, name: selected.songName,
     owner: selected.mapper, source: "beatsaver-search", cover: selected.cover,

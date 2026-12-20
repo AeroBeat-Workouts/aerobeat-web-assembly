@@ -17,7 +17,13 @@ const hasChart = m => m.providerId === 'beatsaver' && m.aerobeatReady === true &
 const matchesAeroBeat = m => m.providerId === 'aerobeat' || hasChart(m);
 
 export function searchScreenModel(view, imageFor, query = view.query ?? '', typing = false, facets = {}) {
-  const image = (url, variants) => url || variants ? imageFor?.(url, variants) ?? null : null;
+  // Provider metadata is not an artwork fallback. Only playlists have a catalog original.
+  const image = (record, version) => {
+    if (!version || version !== record.versions[0]) return null;
+    const variants = record.coverVariants;
+    const original = (record.playlist && version.coverUrl) || variants?.png;
+    return original || variants ? imageFor?.(original, variants) ?? null : null;
+  };
   const map = view.selected;
   const version = map?.versions?.find(v => v.hash === view.versionHash);
   const tags = [...new Set([...(view.tags ?? []), ...(view.results ?? []).flatMap(m => m.tags ?? [])])];
@@ -48,10 +54,10 @@ export function searchScreenModel(view, imageFor, query = view.query ?? '', typi
       return { id: m.mapId, name: m.songName || m.mapName, chartLabel: ready ? 'AeroBeat chart' : undefined,
         subtitle: [m.songAuthorName, m.levelAuthorName].filter(Boolean).join(' · '),
         summary: [time(m.durationSeconds), m.providerId, ready && 'AeroBeat chart available'].filter(Boolean).join(' · '),
-        artwork: image(m.versions?.[0]?.coverUrl, m.playlist?.coverVariants ?? m.coverVariants) };
+        artwork: image(m, m.versions?.[0]) };
     }),
     selectedId: map?.mapId ?? null,
-    detail: map ? { id: map.mapId, name: map.songName || map.mapName, artwork: image(version?.coverUrl, version && version === map.versions[0] ? map.coverVariants : undefined),
+    detail: map ? { id: map.mapId, name: map.songName || map.mapName, artwork: image(map, version),
       summary: time(map.durationSeconds), creator: map.levelAuthorName ?? '', provider: map.providerId,
       description: map.description ?? '', bookmarked: null, bookmarkDisabled: true,
       selectDisabled: !version || Boolean(view.loading), items: (map.versions ?? []).map(v => ({ id: v.hash,

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { playlistSearchResults } from '../src/integration/search-playlists.js';
 
 const daily = { id: 'today', name: 'Daily Flow', owner: 'AeroBeat', source: 'aerobeat-api',
-  cover: 'daily.jpg', maps: [{ artist: 'Muse', songName: 'Starlight', seconds: 210 },
+  cover: 'https://api.aerobeat-workouts.com/v1/playlist-covers/today/daily.jpg', maps: [{ artist: 'Muse', songName: 'Starlight', seconds: 210 },
     { artist: 'Queen', songName: 'Radio Ga Ga', name: 'Live mix', mapper: 'Sky', seconds: 180 }] };
 const prior = { ...daily, id: 'prior', name: 'Yesterday', maps: [{ songName: 'One', seconds: null }] };
 const content = { playlistOfTheDay: daily, recommended: [prior, daily] };
@@ -31,6 +31,17 @@ test('matches playlist title or any track title, name, artist or mapper', () => 
   }
   assert.equal(playlistSearchResults(content, 'yester')[0].playlist, prior);
   assert.deepEqual(playlistSearchResults(content, 'missing'), []);
+});
+
+test('playlist fallback uses the linked opener artwork, never a raw provider cover', () => {
+  const remote = 'https://cfcdn.beatsaver.com/song.jpg';
+  const coverVariants = {png:'https://api.aerobeat-workouts.com/song.png',ktx256:'https://api.aerobeat-workouts.com/song.ktx2'};
+  for (const cover of [null, remote]) {
+    const playlistOfTheDay = {...daily, cover, maps:[{cover:remote, coverVariants}]};
+    const [row] = playlistSearchResults({playlistOfTheDay});
+    assert.equal(row.versions[0].coverUrl, null);
+    assert.equal(row.coverVariants, coverVariants);
+  }
 });
 
 test('search row exposes the matching artist, playlist artwork, creator and total time', () => {
