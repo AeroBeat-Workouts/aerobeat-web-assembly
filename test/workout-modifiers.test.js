@@ -8,6 +8,7 @@ import { readFileSync } from "node:fs";
 import { createAeroBodyGridService } from "@aerobeat/web-input";
 import { createAeroGameplaySessionCoordinator } from "@aerobeat/web-gameplay";
 import { AeroGameMediaLeaseCoordinator } from "../src/media-lease-coordinator.js";
+import { createSongFever } from "../src/song-fever.js";
 import { conversionRecipeIds, rulesetIds } from "@aerobeat/web-contracts";
 import { defaultAeroGameSetupSnapshot } from "../src/game-setup-coordinator.js";
 import { gameplayFlowColliderSettings, gameplayBoxingColliderSettings } from "../src/gameplay-visual-runtime.js";
@@ -155,7 +156,7 @@ test("production public API returns a frozen seven-field record plus readonly lo
   assert.throws(() => { initial.speed = .75; }, TypeError);
   const requested = { seated: true, oneHanded: "left", speed: .75, mirror: false, noObstacles: true, noBombs: true, ghostNotes: true };
   const result = await host.setWorkoutModifiers(requested);
-  assert.deepEqual(result, { ...requested, locked: false });
+  assert.deepEqual(result, { ...defaultWorkoutModifiers, ...requested, locked: false });
   assert.ok(Object.isFrozen(result));
   requested.noBombs = false;
   requested.ghostNotes = false;
@@ -269,7 +270,7 @@ function speedStartHarness(mode) {
   assert.ok(playableDeclaration, "production playable-content guard exists");
   const xrRequest = Object.freeze({ schema: "aerobeat/gameplay_session_start", version: 1, purpose: "play", input: "xr" });
   host.startSession = method("startSession", {
-    ...imports, playableContent: Function(`return (${playableDeclaration[0]});`)(),
+    ...imports, createSongFever, playableContent: Function(`return (${playableDeclaration[0]});`)(),
     isBoxingColliderRulesetId, preferredBoxingColliderVariant, XR_PLAY_START_REQUEST: xrRequest,
     aeroGameMediaLeaseCoordinator: { snapshot: () => ({ generation: 1 }), async requestActionResources() { return { generation: 1 }; } }
   });
@@ -312,7 +313,7 @@ function integrationFunction(name, imports = {}) {
 }
 function previewModifierHarness(tier = "paid") {
   const h = harness(), { host } = h;
-  const vertical = { busy: false, error: "" }, state = { mode: "menu", athleteTier: tier };
+  const vertical = { busy: false, error: "" }, state = { mode: "menu", athleteTier: tier, beatEffects: true };
   const requests = [], notices = [], repaints = [];
   const game = {
     getWorkoutModifiersSnapshot: () => host.getWorkoutModifiersSnapshot(),
@@ -321,7 +322,7 @@ function previewModifierHarness(tier = "paid") {
   const paidWorkoutAccess = integrationFunction("paidWorkoutAccess", { state });
   const requirePaidWorkout = integrationFunction("requirePaidWorkout", { paidWorkoutAccess, say: value => notices.push(value) });
   const select = integrationFunction("selectPreviewModifier", {
-    vertical, state, game, previewModifiers: integrationFunction("previewModifiers",{vertical,game,paidWorkoutAccess,getGameSetupSnapshot:()=>({obstaclesEnabled:true})}), requirePaidWorkout, refreshRound5: () => repaints.push({ ...vertical }),
+    vertical, state, game, previewModifiers: integrationFunction("previewModifiers",{vertical,game,state,paidWorkoutAccess,getGameSetupSnapshot:()=>({obstaclesEnabled:true})}), requirePaidWorkout, refreshRound5: () => repaints.push({ ...vertical }),
     message: error => error.message
   });
   return { ...h, vertical, state, requests, notices, repaints, select };
@@ -459,7 +460,7 @@ test("production Stop unlocks modifiers while retaining every selected choice", 
   assert.equal(host.getWorkoutModifiersSnapshot().locked, true);
   host.stop = method("stop", { aeroGameMediaLeaseCoordinator: { async release() {}, snapshot: () => ({}) } });
   await host.stop();
-  assert.deepEqual(host.getWorkoutModifiersSnapshot(), { ...choices, locked: false });
+  assert.deepEqual(host.getWorkoutModifiersSnapshot(), { ...defaultWorkoutModifiers, ...choices, locked: false });
   await host.setWorkoutModifiers({});
   assert.deepEqual(host.getWorkoutModifiersSnapshot(), { ...defaultWorkoutModifiers, locked: false });
 });
