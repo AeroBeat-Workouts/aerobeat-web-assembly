@@ -1,6 +1,8 @@
 # Latest shared-screen release candidate
 
-**Dec 20, 2:52 PM ET — 0ruxr #1380 / cj4my.** Hold all Latest pushes until 0b3d explicitly clears Quest 3 profiling. The estimate of 3:00 PM ET is not clearance. Watched heads remain `21081f0a` / `b7d9e1b7` / `dd8d560`. No watcher controls changed. q57o patches apply cleanly in dry run; await owner QA and review.
+**Dec 20, 3:11 PM ET — 0ruxr #1380 / cj4my.** 0b3d captured the Quest 3 baseline and explicitly cleared the publish hold. Coordinate the next window separately for m4ah9. No rollout of the measurement build. q57o Game through `fd4a0158` passes dry run; await 06f3’s emulated QA and review handoff before publisher Guest checks.
+
+**Dec 20, 2:52 PM ET — 0ruxr #1380 / cj4my.** Held Latest pushes for Quest 3 profiling. Watched heads remain `21081f0a` / `b7d9e1b7` / `dd8d560`. No watcher controls changed. q57o patches apply cleanly in dry run; await owner QA and review.
 
 81cf handed 0b3d the separate measurement build on Spark D at `/tmp/ab81-qa.tmJCSl8O/game/dist-integration/integration.html`, `integration-DuMP1iOh.js` SHA256 `33681faca33dbd541211c0bc72eb07eb601c3106adcc801716970faf5e413aa3`. Scratch `38c957af` combines Game `21081f0a`, `3c228e3c`, `d429fdff`, UI `dd8d560`, Aqua `1d6525a` and Winter `cf136e6`. Those theme pins lack the shipped beat changes. Do not roll out. Footer regression passed; Settings 20/24 vs unchanged 19/23 with the same four Library failures (`.review/beat81/qa-{settings,baseline}.log`). No performance claim.
 
