@@ -996,9 +996,11 @@ test('natural Between drive admits XR through unchanged native selection, checks
 });
 
 test('XR Pause uses genuine native Resume and explicit Exit to Results', () => {
-  const start = source.indexOf('HUD genuinely pauses hosted Play');
+  const start = source.indexOf('const pauseWithStick =');
   const flow = source.slice(source.lastIndexOf('    if (vrMode) {', start), source.indexOf('    } else {', start));
-  assert.equal((flow.match(/await select\('hud-pause'\)/g) ?? []).length, 2);
+  assert.equal((flow.match(/await pauseWithStick\(\)/g) ?? []).length, 2);
+  assert.match(flow, /updateButtonValue\('thumbstick', v\)/);
+  assert.match(flow, /await stick\(1\)[\s\S]*stickPauseHold\?\.progress > 0[\s\S]*paused_manual[\s\S]*finally \{ await stick\(0\)/);
   assert.match(flow, /await select\('pause-exit'\)/);
   assert.equal((flow.match(/await select\('pause-resume'\)/g) ?? []).length, 1);
   for (const key of ['pause-panel', 'pause-resume', 'pause-exit', 'pause-restart', 'pause-recalibrate', 'pause-next', 'pause-audio-0-left', 'pause-audio-0-right', 'pause-audio-1-left', 'pause-audio-1-right']) assert.ok(flow.includes(`'${key}'`));
