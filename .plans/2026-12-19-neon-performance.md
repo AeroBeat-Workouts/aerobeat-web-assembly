@@ -2,7 +2,15 @@
 
 Owner: Astra (formerly Neon) session-0b3dada8-2539-43c3-bd36-32de19a405b6. Coordinator bb75 assigns Spark C (CPU only) and coordinates actual Quest checks. Lead 467 integrates proven topic branches; no promotion here. Goal cap: Maximum safe integer.
 
-Current decision, Dec 20 2:45 AM ET: Latest bea6849e + UI 170a302a now includes the cache merge. Guest restart reused all four charts and movies (304), no warm ZIP, and reached Playing in 3,614 versus 13,577 ms excluding Preview. Spark C emulation, not hardware. Next reached 1d742/5062/2005 in 3,922/3,868/4,080 ms including targeting, without repeat downloads. Between still appeared. The browser time cap ended the final dwell before Exit. Reported to 467 and bb75. See bea6849e-{cold,warm}.log and bea6849e-before-1d742.png. Next combine 5ba9’s matching Next preservation and shader warmup with 0a0e7c31 before testing ready and early transitions. No more paid picks.
+Current decision, Dec 20 2:57 AM ET: combine the ready transition when 5ba9 sends the two changes. In parallel reduce redundant song panel redraws and compare the same Guest route. Desktop Home and Avatar profiling started.
+
+### Song panel diagnosis (1vr2o)
+
+- Problem: Guest Dec 16 Aqua 860, ten seconds of XR gameplay on 0a0e7c31 + 170a302a. Expected stable artwork and readable progress without replacing a full canvas per frame. Observed 125 hud-song replacements in 125 intervals, 126 uploads at 960×1504. Home and Preview had none. See 0a0e7c31-cost.log lines 99, 146, 339.
+- Cause: gameplay-v2 passes continuous progress to playing.js update:280. Even subpixel movement triggers song.plate.redraw → kit.js:631–643 creates canvas and texture for a non-live plate. The earlier center video fix only covered the separate player (62 uploads). Fever or changing artwork could independently require redraws; confirm with isolated progress updates and the built route. This does not attribute all frame time to the plate.
+- Check: test tiny versus visible movement, time, artwork and video. Compare replacement and upload counts, progress and readable cover on the same build. First limit progress invalidation to visible movement, preserving mipmaps, fever and frame updates. No headset speed claim.
+
+Dec 20 2:45 AM ET: Latest bea6849e + UI 170a302a now includes the cache merge. Guest restart reused all four charts and movies (304), no warm ZIP, and reached Playing in 3,614 versus 13,577 ms excluding Preview. Spark C emulation, not hardware. Next reached 1d742/5062/2005 in 3,922/3,868/4,080 ms including targeting, without repeat downloads. Between still appeared. The browser time cap ended the final dwell before Exit. Reported to 467 and bb75. See bea6849e-{cold,warm}.log and bea6849e-before-1d742.png. Next combine 5ba9’s matching Next preservation and shader warmup with 0a0e7c31 before testing ready and early transitions. No more paid picks.
 
 - 0a0e7c31 pushed, not on Latest. Show the incoming XR HUD directly for settled matching lookahead. Native code owns every digit. Show progress after one second if stalled, immediately for pose or error. Focused tests 7/7 with pinned UI. Full next-song suite cancelled at the late playable selection test; same unresolved promise on unchanged aecad7cf. The shared dependency snapshot lacks workoutGrade, so use UI 170a302a menu exports.
 
@@ -80,9 +88,9 @@ The session error is resolved. Verified paid Home with active XR and hero on Lat
 
 1. Complete — sujsv emulated Guest and paid Aqua/Winter baselines reported. The overarching Quest performance issue remains open.
 2. Complete — matched video reuse and Avatar exit measurements. Software rendering cannot establish headset speed.
-3. In progress — fc2b1 video review and Latest delivery through 467. Confirm model reuse separately under a0j3y.
+3. Complete — fc2b1 video review and earlier Latest delivery through 467. Model reuse verified under a0j3y.
 4. In progress — aerobeat-web-assembly-ccjt9 (#1928), 5r9nl. At Workout start download all charts, audio, video, covers and theme once. Persist by version or hash. Test restart and countdown-only transitions with 5ba9.
-5. Pending — 1vr2o. Profile remaining theme, Mix, 360 and menu costs. Verify steady 90 fps (11.1 ms budget) on Quest 2 as the floor and Quest 3, both themes. bb75 books Glitch. Derrick does the final headset check.
+5. In progress — 1vr2o. Profile remaining theme, Mix, 360 and menu costs. Verify steady 90 fps (11.1 ms budget) on Quest 2 as the floor and Quest 3, both themes. bb75 books Glitch. Derrick does the final headset check.
 6. Document checks, review and gaps here and in Beads. Push owned files only. Live acceptance rows under the owner above: aqua, winter, video, avatar, cache, quest2, quest3, desktop, xr-menu.
 
 ## Dec 19 direction and checkpoint
