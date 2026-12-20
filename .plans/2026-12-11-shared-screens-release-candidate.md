@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**Dec 20, 1:47 PM ET — 0ruxr #1380.** Published balloon `3cccb413` (`BsR1wutX`), then score tooltips Game `43eb7450` (`CTC2fFaP`) and Demo `b7d9e1b7` (`CKK9PP8v`) on UI `dad721c`. Manifest, entry and bundle verified; hashes sent to bb75. Guest local Ghost 1.11× and normal speed omission inspected. 54/54 combined tests and kit validator passed. 06f3 has the installed Guest checks. 1d13 confirmed installed Guest stayed VR on `CLJLrd2L` with no AR request or session end.
+
+Next: approved gtj6w r2 + qbk9u merged locally on those score tips, Game `10a648e8`, UI `7db6509`. Spark-D 71/71 plus hover, bounds and kit validators passed after replacing stale scratch dependency links. Independent local Guest setup `BKzf7dsx` passed without writes. Await 9d8e's Guest review before watched pushes. Check watcher after line 22690.
+
 **Dec 20, 1:39 PM ET — 0ruxr #1380.** AR final `5e91d001` + `1443d6a3` with UI `ffcd4c1` passed 1d13's Guest lock check and independent review. Published and verified Game `f8213242` (`CLJLrd2L`), Demo `b1d29f94` (`hTt4Gek7`), UI `6045760`. Requests AR after VR ends, with a tap fallback and direct AR startup. No physical Quest claim. Await installed IWER from 1d13.
 
 Balloon candidate `BHqdvYp3` passed local Spark-C mouse Guest Home, no writes. 6d34 reports native trigger colors, Reactive retention, Fever rainbow and restoration, 12 eyes reviewed. Only Aero `6f7695e2` repinned in Game `3cccb413`. Verify watcher after line 22681 and notify bb75/6d34. Next integrate wv8t onto these heads after confirmation. Demo `b7d9e1b7` now includes the same scorer blob as Game; 06f3 reports Guest checks and independent review passed. Baseline failures filed as `lhuep`.
