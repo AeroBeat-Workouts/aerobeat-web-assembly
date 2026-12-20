@@ -5578,7 +5578,8 @@ export class AeroGame extends HTMLElement {
     const menuVisible = this.hostedVr && xrPlaySession && ['paused_manual', 'paused_tracking', 'completed', 'stopped'].includes(session.state);
     this.signCountdown = xrPlaySession && this.xrPresentation ? playCountdown(snapshot, this.signCountdown) : null;
     const displayFrame = menuVisible ? { ...frame, targets: [], kneeHandSequences: [], aftermath: [] }
-      : this.signCountdown ? { ...frame, signCountdown: this.signCountdown } : frame;
+      : this.signCountdown || (xrPlaySession && this.xrSongVideo)
+        ? { ...frame, signCountdown: this.signCountdown, songVideo: this.xrSongVideo } : frame;
     const result = graph.renderer.renderGameplayFrameWithCursorsAndEquipment(displayFrame, cursors, cursorOptions, equipment, { grid: GAMEPLAY_CURSOR_GRID });
     if (this.xrPresentation && this.hostedVr?.app?.xr?.type === "immersive-ar") {
       // Use the submitted lane, never the approaching turn's preview or HUD yaw.

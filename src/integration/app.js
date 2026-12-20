@@ -721,7 +721,10 @@ function showFlatGameplay(phase, view = flatUi.view) {
       flatUi.view = { ...flatUi.view, volume: menuVolume(getAudioMixSnapshot()) };
       round5Host.update(flatUi.view);
     },
-  }) : renderPlayingV2(kit, view, { pause: typeof game.pause === "function" ? () => { void flatGameCommand("pause"); } : undefined }));
+  }) : renderPlayingV2(kit, view, {
+    xrVideo: run.xr ? media => { game.xrSongVideo = media; } : undefined,
+    pause: typeof game.pause === "function" ? () => { void flatGameCommand("pause"); } : undefined,
+  }));
   game.setHostedXrHudVisible(!(round5Host.active && ["playing", "between", "paused"].includes(round5Host.route)));
 }
 function pausedCalibrationIntentCurrent(intent) {
