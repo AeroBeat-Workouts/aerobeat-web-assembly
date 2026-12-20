@@ -1,6 +1,14 @@
 # Keep VR panel frames attached and restore theme interactions
 
-Next check: verify the selected rotor, air streams and outward gusts in the Spark C stereo build. rj9ne.2 Aero 9b4fb35 + a9cfae5 uses one rotor batch with independent speeds, one extra draw during Reactive beats and the same bounded wave for grass and flowers. Wind, meadow and 360° clearance checks passed. Built with Assembly 319b783e. No change to skies.
+Next check: build New Year quay pulse and three-firework Fever fan. rj9ne.4 and gcy1p.1 claimed. Derrick's updated direction via bb75: one visual-only Beat Effects modifier, default on, replaces Reactive. Modifiers Lead 06f3 owns q57o, including old preference migration, UI and Assembly. A null gameplayFever context disables both effects without changing scoring. No extra Theme control.
+
+Aqua rj9ne.1: 6ede7ed1-46b7-4260-af23-773575e15664 reviewed all 14 local stereo pairs in beat-first. On Assembly 319b783e with Aqua 9f7a1ef, ring and pyramid rise with ordinary beats only when enabled. Stronger rainbow lift worked in both old switch states. Sent to 81cf and copied 7941; send served screenshots for #1277. Winter rj9ne.3: corrected supplier selection and byte comparison passed. 90c29028-657a-41ad-aa9e-ce2e4bf325eb reviewed lights-clear, five pairs on Winter 3c5cf28. Tree, window and lantern pulses (1→2.6→1.0016) and Fever aurora (.32→.94→.32) pass; sent to 81cf. Both are mocked Pro with a synthetic clock, not playback or headset results.
+
+Wind-first: 6e6968e3-5549-45e4-824f-51acbb0eba44 confirmed one boosted rotor, moving air and outward grass bends. 269eb9c2-6aaa-489c-a838-227c4f842bbe confirmed the distant blooms move only 1–2 px in wind-sweep despite correct phase. Aero bbec3ad deepens their dip to 50% without touching placement. Meadow and 360° checks passed. 36daf43c-57d9-43f1-a3f6-375782f5adbd verified running on wind-dip, five new stereo pairs.
+
+Winter build diagnosis (rj9ne.3): first local build invalid, `cmp` reported “differ: byte 27530, line 505”. Expected 3c5cf28 (index blob 29d4929), got c0a7839 (90099f3). Changing only release-fingerprint.js reproduces this: it has no seasonal pins. Vite takes Winter from scripts/integration-suppliers.js:14, still c0a7839. The exact old blob and unchanged pin explain the mismatch without assuming a stale cache or broken source upload. Change the scratch seasonal pin there, then compare the generated snapshot to supplier source before testing. No runtime verdict yet.
+
+Wind build: rj9ne.2 Aero 9b4fb35 + a9cfae5 uses one rotor batch with independent speeds, one extra draw during Reactive beats and the same bounded wave for grass and flowers. Wind, meadow and 360° clearance checks passed. Built with Assembly 319b783e. No change to skies.
 
 Publisher 81cf confirmed 5wfcs.1 Game de0c00db / BY0jb1jw, UI 194abaa and 5wfcs.2 Game 3cccb413 / BsR1wutX, UI 6045760. Guest candidates C6Isj_jK and BHqdvYp3 passed. Balloon reviewer b1efddaa passed all twelve local eyes: blue to lime to pink, pink on ordinary beats, rainbow in Fever then pink. Guest cannot confirm paid interactions. Repeat those with browser-only mocked auth on Latest.
 
