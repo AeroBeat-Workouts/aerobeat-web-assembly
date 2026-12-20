@@ -14,11 +14,11 @@ The browser can reuse verified BeatSaver audio and public videos across restarts
 
 Themes can load full-resolution KTX2 textures through `ctx.loadTexture`. The menu shares one Basis decoder across themes and covers. If decoding fails or produces an uncompressed texture, the theme uses its original image instead. Some themes also need that image to draw reflections or blurred panels.
 
-## Show Surroundings (Game only)
+## Switching between AR and VR (Game only)
 
-On a headset that supports transparent WebXR sessions, the dotted headset in the top bar opens **Show Surroundings**. This is a Pro feature. Guest and free athletes see a locked control. It is not part of Demo.
+Choose VR at startup. On headsets that support transparent WebXR sessions, the dotted headset in the top bar is **Enter AR**. AR is a Pro feature. Guest and free athletes see a locked control. It is not part of Demo.
 
-Select the dotted headset once to switch from VR to AR, or again to return to VR. The game ends the current session and immediately requests the other mode. If your browser refuses the request, select the dotted headset on the browser page to retry AR or **Enter VR** to return to VR.
+Select **Enter AR** in VR or **Enter VR** in AR to switch directly. The browser may briefly show the 2D page. If it refuses the switch, select the desired mode again on that page. **Exit AR** and **Exit VR** use the same up arrow and return to 2D.
 
 In AR, menus leave the room visible behind the panels. During play, the theme fades out around the lane while equipment, notes and controls remain visible.
 

@@ -22,7 +22,7 @@ const page = await context.newPage();
 const report = { profile: 'IWER Quest 3 stereo', frames: {}, errors: [], passed: false };
 page.on('pageerror', e => report.errors.push(e.message));
 page.on('console', m => { if (m.type() === 'error') console.error(m.text().slice(0, 500)); });
-const utility = 'v2-utility-surroundings';
+const utility = 'v2-utility-surroundings', modeButton = 'v2-utility-mode';
 const guest = process.argv[4] === '--guest';
 const wait = (fn, arg, timeout = 60000) => page.waitForFunction(fn, arg, { polling: 50, timeout });
 const button = (name, value) => page.evaluate(([key, v]) => window.__xrDevice.controllers.right.updateButtonValue(key, v), [name, value]);
@@ -121,6 +121,15 @@ async function select(key) {
     await page.mouse.click(hit.x, hit.y, { delay: 100 });
     return;
   }
+  await point(hit);
+  await button('trigger', 1);
+  await page.waitForTimeout(180);
+  await button('trigger', 0);
+  await pointAway();
+}
+const pointAway = () => page.evaluate(() => { window.__xrDevice.controllers.right.quaternion.set(0, 1, 0, 0); });
+async function point(hit) {
+  if (hit.id == null) return page.mouse.move(hit.x, hit.y);
   await page.evaluate(id => {
     const x = window.__integration, d = window.__xrDevice, c = d.controllers.right;
     const r = x.menu.context.camera.parent.getPosition(), h = d.position;
@@ -131,10 +140,39 @@ async function select(key) {
     c.quaternion.set(...q.map(v => v / norm));
   }, hit.id);
   await wait(id => window.__integration.menu.hands.targets.some(t => t.name === id && t.hovered), hit.id);
-  await button('trigger', 1);
-  await page.waitForTimeout(180);
-  await button('trigger', 0);
-  await page.evaluate(() => { window.__xrDevice.controllers.right.quaternion.set(0, 1, 0, 0); });
+}
+async function checkNavigation(frame, mode) {
+  const keys = [utility, modeButton, 'v2-utility-calibrate', 'v2-utility-sound'];
+  const controls = frame.controls = await page.evaluate(() => [...window.__integration.round5.kit.items]
+    .filter(p => p.key?.startsWith('v2-utility-') && p.alive && !p.removing && !p.hidden && p.root.enabled)
+    .map(p => {
+      // The selected gold outline crosses the top center of the otherwise clear icon margin.
+      const c = p.canvas, ctx = c.getContext('2d');
+      const edgeAlpha = ctx.getImageData(Math.floor(c.width / 2), 1, 1, 1).data[3];
+      return { key: p.key, x: p.x, edgeAlpha, live: p.target?.live && !p.disabled && p.show >= .99 && p.want === 1 };
+    }).sort((a, b) => a.x - b.x));
+  assert.deepEqual(controls.map(p => p.key), keys, `${mode}: utility order`);
+  assert(controls.every((p, i) => p.live && (!i || p.x > controls[i - 1].x)), `${mode}: missing or overlapping utilities`);
+  for (const control of controls.slice(0, 2)) {
+    assert.equal(control.edgeAlpha, 0, `${mode}: unexpected selection border on ${control.key}`);
+    await point(await target(control.key));
+    control.tip = await (await wait(key => {
+      const parts = [...window.__integration.round5.kit.items];
+      if (!parts.some(p => p.key === key && p.alive && !p.removing && p.target?.hover)) return false;
+      const tip = parts.find(p => p.key === 'v2-tooltip' && p.alive && !p.hidden && p.root.enabled && p.fade >= .99);
+      if (!tip) return false;
+      // Read the live tooltip as in round5-checkpoint-witness, without mutating the kit.
+      const ctx = document.createElement('canvas').getContext('2d'), labels = [];
+      ctx.fillText = text => labels.push(text);
+      tip.draw(ctx, tip.w, tip.h, tip);
+      return labels.join(' ');
+    }, control.key)).jsonValue();
+    if (mode === 'flat') await page.mouse.move(0, 0);
+    else await pointAway();
+    await wait(() => ![...window.__integration.round5.kit.items].some(p => p.key === 'v2-tooltip' && p.alive && !p.hidden));
+  }
+  assert.deepEqual(controls.slice(0, 2).map(p => p.tip),
+    [mode === 'ar' ? 'Exit AR' : 'Enter AR', mode === 'vr' ? 'Exit VR' : 'Enter VR'], `${mode}: XR tips`);
 }
 async function home(mode) {
   await wait(mode => {
@@ -153,7 +191,7 @@ async function establishPrimaryHand() {
 async function switchXR(mode) {
   const before = await state();
   assert(before.active && before.mode !== mode);
-  await select(utility);
+  await select(mode === 'ar' ? utility : modeButton);
   await home(mode);
   const after = await state();
   assert.deepEqual(after.calls, [...before.calls, `immersive-${mode}`]);
@@ -298,10 +336,12 @@ try {
 
 async function exercisePro(before) {
   assert(before.available && before.utility && !before.utility.locked && !before.utility.disabled, 'Expected unlocked Pro AR fixture');
+  await checkNavigation(report.frames['vr-before'], 'vr');
   await switchXR('ar');
   const ar = await session();
-  await shot('ar-home', ar, 'home', 'menu');
+  const arHome = await shot('ar-home', ar, 'home', 'menu');
   await establishPrimaryHand();
+  await checkNavigation(arHome, 'ar');
   await wait(() => window.__integration.content?.playlistOfTheDay?.maps?.length);
   await select('v2-hero');
   await target('preview-workout-cta');
@@ -332,4 +372,19 @@ async function exercisePro(before) {
   assert.equal(restored.sky, before.sky);
   assert.deepEqual(restored.calls, ['immersive-vr', 'immersive-ar', 'immersive-vr']);
   assert.equal(restored.ends, 2);
+  await establishPrimaryHand();
+  await checkNavigation(report.frames['vr-restored'], 'vr');
+
+  // The preshell enters VR automatically. Exit without refreshing to keep that input choice.
+  await select(modeButton);
+  await wait(() => {
+    const x = window.__integration;
+    return !x.menu.xr.active && !x.menu.xr.starting && !x.menu.app.xr.session && x.round5.route === 'home';
+  });
+  await target(utility);
+  const flat = report.frames.flat = { state: await state() };
+  await page.screenshot({ path: join(out, 'flat.png') });
+  assert.deepEqual(flat.state.calls, restored.calls);
+  assert.equal(flat.state.ends, 3);
+  await checkNavigation(flat, 'flat');
 }

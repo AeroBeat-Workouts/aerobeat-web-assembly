@@ -39,6 +39,13 @@ test('selection follows actual AR mode, never availability, entitlement or pendi
   assert.equal(f.controller.view().active, false);
 });
 
+test('Exit AR ends the session without requesting VR', async () => {
+  const f = fixture('ar');
+  await f.controller.toggle();
+  assert.deepEqual(f.calls, [['end']]);
+  assert.equal(f.controller.view().pendingMode, null);
+});
+
 for (const denied of ['available', 'entitled']) {
   test(`${denied} denial exposes hidden/locked state and prevents AR requests`, async () => {
     const f = fixture();
@@ -60,7 +67,7 @@ for (const [from, wanted] of [['vr', 'ar'], ['ar', 'vr']]) {
     const ending = deferred();
     let f;
     f = fixture(from, { end() { f.calls.push(['end']); return ending.promise; } });
-    const first = f.controller.toggle();
+    const first = wanted === 'vr' ? f.controller.enterVr() : f.controller.toggle();
     assert.deepEqual(f.calls, [['prepare'], ['end']]);
     assert.equal(f.controller.view().busy, true);
     assert.equal(f.controller.view().pendingMode, wanted);
@@ -82,7 +89,7 @@ for (const error of [new Error('permission denied'), new Error('xr_entry_cancell
     assert.equal(f.controller.view().pendingMode, 'vr');
     assert.equal(f.controller.view().active, false);
     assert.equal(f.controller.view().busy, false);
-    assert.match(f.controller.view().status, /Show Surroundings unavailable/);
+    assert.match(f.controller.view().status, /AR unavailable/);
     assert.ok(f.controller.view().status.includes(error.message));
     assert.match(f.controller.view().status, /Choose Enter VR/);
     assert.deepEqual(f.calls, []);
@@ -107,7 +114,7 @@ test('asynchronous failure never silently falls back; next action explicitly ent
   assert.equal(f.controller.view().pendingMode, null);
 });
 
-test('Show Surroundings retries AR after refusal; only Enter VR accepts the offered fallback', async () => {
+test('AR retries AR after refusal; only Enter VR accepts the offered fallback', async () => {
   const calls = [];
   const f = fixture(null, { enter(wanted) {
     calls.push(wanted);

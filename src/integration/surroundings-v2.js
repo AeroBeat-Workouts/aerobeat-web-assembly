@@ -9,10 +9,8 @@ export function menuSurroundings(menu, getView) {
   return {
     utilities: () => surroundingsUtilities(view, actions),
     mode(fullscreen) {
-      if (!menu.xr.active && menu.surroundings?.view().pendingMode) {
-        return { id: 'mode', icon: 'headset', onSelect: menu.surroundings.enterVr };
-      }
-      return { id: 'mode', icon: menu.xr.active ? 'exitvr' : 'fullscreen', onSelect: fullscreen };
+      actions.fullscreen = fullscreen;
+      return modeButton(menu, fullscreen);
     },
     sync(bars) { if (menu.surroundings) syncSurroundingsUtility(bars, menu, view(), actions); },
   };
@@ -28,18 +26,31 @@ const busy = view => Boolean(view?.busy || view?.saving || view?.loading || valu
 export function surroundingsUtilities(getView, actions) {
   const state = value(getView());
   if (state.available !== true) return [];
-  return [{ id: 'surroundings', icon: 'show-surroundings', tip: 'Show Surroundings',
-    selected: state.active === true, locked: state.locked === true,
+  return [{ ...arButton(state),
     onSelect: () => {
       const view = getView(), state = value(view);
       if (state.available === true && state.locked !== true && !busy(view)) return actions.surroundings?.();
     } }];
 }
 
+function modeButton(menu, fullscreen) {
+  const xr = menu.xr, ar = menu.surroundings;
+  if (xr.mode === 'ar' || (!xr.active && (ar?.vrSelected?.() || ar?.view().pendingMode))) {
+    return { id: 'mode', icon: 'headset', onSelect: ar.enterVr };
+  }
+  return { id: 'mode', icon: xr.active ? 'exitvr' : 'fullscreen', onSelect: fullscreen };
+}
+
+function arButton(state) {
+  return { id: 'surroundings', icon: state.active ? 'exitvr' : 'show-surroundings',
+    tip: state.active ? 'Exit AR' : 'Enter AR', selected: false, locked: state.locked === true };
+}
+
 export function syncSurroundingsUtility(bars, menu, view, actions) {
   const state = value(view);
-  bars.update({ utilities: [{ id: 'surroundings', selected: state.active === true,
-    locked: state.locked === true }] });
+  const utilities = [arButton(state)];
+  if (actions.fullscreen) utilities.push(modeButton(menu, actions.fullscreen));
+  bars.update({ utilities });
   const part = bars.find(p => p.name === 'v2-utility-surroundings' || p.key === 'v2-utility-surroundings');
   if (!part) return;
   // Locked is not disabled: the shared kit must still route it to Upgrade.

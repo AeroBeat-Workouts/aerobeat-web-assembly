@@ -4,18 +4,24 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { menuSurroundings, surroundingsUtilities, syncSurroundingsUtility } from '../src/integration/surroundings-v2.js';
 
-test('only a pending flat switch offers a separate Enter VR action', () => {
+test('Enter VR is available after VR selection, during recovery and in AR', () => {
   const fullscreen = () => {}, enterVr = () => {};
   const state = { pendingMode: null };
-  const menu = { xr: { active: false }, surroundings: { view: () => state, enterVr } };
+  let selected = false;
+  const menu = { xr: { active: false, mode: null }, surroundings: { view: () => state, enterVr, vrSelected: () => selected } };
   const ar = menuSurroundings(menu, () => ({}));
   assert.equal(ar.mode(fullscreen).icon, 'fullscreen');
+  selected = true;
+  assert.deepEqual(ar.mode(fullscreen), { id: 'mode', icon: 'headset', onSelect: enterVr });
+  selected = false;
   for (const pendingMode of ['ar', 'vr']) {
     state.pendingMode = pendingMode;
     assert.deepEqual(ar.mode(fullscreen), { id: 'mode', icon: 'headset', onSelect: enterVr });
   }
   menu.xr.active = true;
   assert.deepEqual(ar.mode(fullscreen), { id: 'mode', icon: 'exitvr', onSelect: fullscreen });
+  menu.xr.mode = 'ar';
+  assert.deepEqual(ar.mode(fullscreen), { id: 'mode', icon: 'headset', onSelect: enterVr });
 });
 
 const initial = () => ({ surroundings: { available: true, active: false, locked: false, busy: false } });
@@ -24,10 +30,11 @@ test('uses the supplied public glyph and native state, with no optimistic toggle
   const view = initial(); let calls = 0;
   const [utility] = surroundingsUtilities(() => view, { surroundings: () => calls++ });
   assert.deepEqual({ id: utility.id, icon: utility.icon, tip: utility.tip, selected: utility.selected, locked: utility.locked },
-    { id: 'surroundings', icon: 'show-surroundings', tip: 'Show Surroundings', selected: false, locked: false });
+    { id: 'surroundings', icon: 'show-surroundings', tip: 'Enter AR', selected: false, locked: false });
   utility.onSelect(); assert.equal(calls, 1); assert.equal(utility.selected, false);
   view.surroundings.active = true;
-  assert.equal(surroundingsUtilities(() => view, {})[0].selected, true);
+  const [exit] = surroundingsUtilities(() => view, {});
+  assert.deepEqual([exit.tip, exit.icon, exit.selected], ['Exit AR', 'exitvr', false]);
 });
 
 test('unsupported capability has no utility; a retired capability cannot invoke AR', () => {
@@ -57,7 +64,7 @@ test('patches actual active/locked state through public bars.update and retains 
   const menu = { hands: { targets: [target] } }, actions = { surroundings() {} };
   view.surroundings.active = true; view.surroundings.locked = true;
   syncSurroundingsUtility(bars, menu, view, actions);
-  assert.deepEqual(patches, [{ utilities: [{ id: 'surroundings', selected: true, locked: true }] }]);
+  assert.deepEqual(patches, [{ utilities: [{ id: 'surroundings', icon: 'exitvr', tip: 'Exit AR', selected: false, locked: true }] }]);
   assert.equal(bars[0], part); assert.equal(part.target, target);
   assert.equal(target.disabled, false, 'native locked activation must remain available for Upgrade');
   view.surroundings.busy = true; syncSurroundingsUtility(bars, menu, view, actions);

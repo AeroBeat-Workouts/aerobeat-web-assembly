@@ -416,6 +416,7 @@ function bindRound5(m) {
   const host = round5Host;
   let lastStatus = '';
   m.surroundings = bindHostedSurroundings({ menu: m, game, entitled: paidWorkoutAccess,
+    vrSelected: () => vertical.input === 'vr',
     isInGame: () => state.mode === 'game',
     isPlaying: () => gameRunActive() && flatUi.phase === 'playing',
     changed(view) {

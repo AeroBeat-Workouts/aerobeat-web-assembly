@@ -13,6 +13,11 @@ export function createSurroundingsController({ available, entitled, mode, enter,
     if (mode() === wanted) return;
     busy = true; status = ""; notify();
     try {
+      if (wanted === null) {
+        pendingMode = null;
+        await end();
+        return;
+      }
       if (mode() !== null) {
         prepareSwitch();
         pendingMode = wanted;
@@ -30,18 +35,18 @@ export function createSurroundingsController({ available, entitled, mode, enter,
       if (mode() !== wanted) throw new Error("xr_mode_not_presenting");
       await completeSwitch();
       pendingMode = null;
-      status = wanted === "ar" ? "Show Surroundings is on." : "VR is on.";
+      status = wanted === "ar" ? "AR is on." : "VR is on.";
     } catch (error) {
       if (disposed) return;
       pendingMode = "vr";
-      status = `${wanted === "ar" ? "Show Surroundings unavailable" : "VR could not start"}: ${error?.message ?? error}. Choose Enter VR to retry in VR.`;
+      status = `${wanted === "ar" ? "AR unavailable" : "VR could not start"}: ${error?.message ?? error}. Choose Enter VR to retry in VR.`;
     } finally { busy = false; notify(); }
   }
   return {
     view,
     // This control always means AR on/off. After a refusal, only the separate
     // Enter VR action may accept the explicitly offered VR fallback.
-    toggle() { return request(mode() === "ar" ? "vr" : "ar"); },
+    toggle() { return request(mode() === "ar" ? null : "ar"); },
     enterVr() { return request("vr"); },
     sync: notify,
     destroy() { disposed = true; },

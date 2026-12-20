@@ -4,7 +4,7 @@ import { createArThemeAperture } from '@aerobeat/web-renderer';
 import { createSurroundingsController } from './surroundings-controller.js';
 
 export function bindHostedSurroundings({ menu, game, entitled, isInGame, isPlaying,
-  changed = () => {}, vrButton, createAperture = createArThemeAperture }) {
+  vrSelected = () => false, changed = () => {}, vrButton, createAperture = createArThemeAperture }) {
   const aperture = createAperture({ app: menu.app, camera: menu.context.camera,
     layerIndex: menu.arEnvironment.layerIndex });
   let signature = '', destroyed = false;
@@ -61,6 +61,6 @@ export function bindHostedSurroundings({ menu, game, entitled, isInGame, isPlayi
     menu.arEnvironment.setPhase(null);
   };
   menu.onDestroy(destroy);
-  return { view: controller.view, toggle: controller.toggle, enterVr: controller.enterVr,
+  return { view: controller.view, vrSelected, toggle: controller.toggle, enterVr: controller.enterVr,
     sync: compose, destroy };
 }
