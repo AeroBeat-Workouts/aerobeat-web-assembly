@@ -2,6 +2,8 @@
 
 ## Dec 20 — waiting for signed Home totals from integration owner 467
 
+12:26 PM ET: Guest Game `DzfwLzxw` passed 5/5. Desktop and emulated phone stats stayed read-only. Phone carousel art and controls worked. Desktop Activity was unavailable. Demo `C5gnITNu` was unchanged. Evidence: `/tmp/home-b1916/latest201224`.
+
 11:54–11:57 AM ET: Guest Game `BLpnhr1B` passed 5/5 and demo `C5gnITNu` passed 3/3 after the rollout. Desktop and emulated phone stats stayed read-only. Phone art and navigation worked. Desktop Game Activity was unavailable. Evidence: `/tmp/home-b1916/latest201154` and `/tmp/home-b1916/latest201156`.
 
 9:41 AM ET: Guest demo `D5heqNCa` passed 3/3. Desktop and emulated phone Community checks passed. Phone showed Hero Showdown art, working carousel controls and dashes for Time and Calories. Game `BDIvg9HV` was unchanged. Evidence: `/tmp/home-b1916/latest200941`.
