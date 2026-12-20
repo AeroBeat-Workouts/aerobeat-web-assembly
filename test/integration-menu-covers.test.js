@@ -58,6 +58,32 @@ test('small handles are shared and the center upgrades only after settling', t =
   assert.deepEqual(destroyed, [variants.ktx512, variants.ktx256]);
 });
 
+test('workout waits for both cover sizes, keeps them through swaps and releases on exit', async t => {
+  const { cache, calls, finish, destroyed, dispose } = setup(t);
+  const second = { ktx256: 'two-small', ktx512: 'two-large' };
+  const maps = [variants, second].map(coverVariants => ({ coverVariants }));
+  const commit = cache.beginRoute();
+  let ready = false;
+  const staging = cache.prepareWorkout(maps).then(() => { ready = true; });
+  commit();
+  finish(variants.ktx256, 256); finish(variants.ktx512, 512); finish(second.ktx256, 256);
+  await Promise.resolve();
+  assert.equal(ready, false);
+  finish(second.ktx512, 512);
+  await staging;
+  for (const cover of [variants, second, variants]) {
+    cache.select(cover);
+    assert.equal(cache.hero(cover).width, 512);
+    t.mock.timers.tick(1000);
+  }
+  assert.equal(calls.length, 4);
+  assert.deepEqual(destroyed, []);
+  cache.beginRoute()();
+  t.mock.timers.tick(751);
+  assert.equal(destroyed.length, 4);
+  dispose();
+});
+
 test('late hero responses never replace the current selection or evict its thumbnail', t => {
   const { cache, finish, dispose } = setup(t);
   const previous = { ktx512: 'previous' };

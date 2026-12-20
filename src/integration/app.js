@@ -2483,6 +2483,7 @@ async function playSong(run) {
   if (!run.xr) showHosted(true);
   // Between, Playing and Pause share all queue covers for the workout.
   const commitCovers = state.coverCache?.beginRoute();
+  const coversReady = state.coverCache?.prepareWorkout?.(run.queue);
   // Keep the same world's real Between parts visible through ALL awaits.
   refreshSongPreparation();
   commitCovers?.();
@@ -2516,6 +2517,7 @@ async function playSong(run) {
       check();
       run.startSelection = { map, key, selection };
       await downloadRemainingSongs(run, via, options, check);
+      await coversReady;
       check();
       run.startSelection = null;
       run.downloads?.delete(map);
