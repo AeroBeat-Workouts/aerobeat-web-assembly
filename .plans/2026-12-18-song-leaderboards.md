@@ -2,7 +2,15 @@
 
 Dec 18, 2026 · aerobeat-web-assembly-xyquq #1933 · owner session-a6479cff-da53-4f1a-9b6c-ea32ca4227c1 for bb75 · goal cap Maximum safe integer. Derrick approved feia6 at 10:46 AM ET; approval and Create correction recorded verbatim and summarized respectively on xyquq. Build approved by bb75. Backend 2 confirmed the installed API at 5:44 PM ET: 4fcda894, revision 0e4791d8-8b6a-40bb-9e2a-5847336f332f, health 6/6 before and after. Both Latest Guest Preview and Search checks passed. Mix points and whole-song accuracy verified locally. 467 integrated 79288db6 in 878a3fc7. Next: confirm served Mix Results and capture scheduled playlist Results, reopened Personal and matching Global response/render (55fdl #1904 and 55fdl.3 #1911). Installed score retention, authorized uploads and catalog reconciliation remain open. Accuracy explained (owum2); no scoring change. Spark-D synthetic upload and score retention passed locally. No Pico builds or services tonight. Guest Search 570 completed on local Game 5bad5295 with installed reads. Review the scored flow independently before asking 467 to publish. Keep synthetic score writes on the isolated local service only. Keep playlist boards accessible. Bases from 467: Game 2609a820, SDK 4a9e8d42, Demo adb14347. Topic review/xyquq-song, Demo review/xyquq-demo. No deployment or independent shared workouts.
 
-## Current check — Dec 19, 8:24 PM ET
+## Current check — Dec 19, 9:29 PM ET
+
+Both one-time Spark-D runs finished and released the browser lock. Do not replay. These are Latest Game with isolated writes and board reads (f61b4b8), not installed leaderboard acceptance. Evidence root: `/media/derrick/gambit-sdxc/aerobeat-leaderboard/xyquq-xr`. Each run has `desktop-routes.jsonl`, `desktop-results-results-workout.png` and `desktop-{personal,global}-preview-results-board.png`.
+
+- `flow19c`: four songs and playlist accepted. Results and Global 652,600. Reopened first-song Best and Latest 200,350. Runner exit 1: the last assertion looked for a new Global request after the click. The earlier successful request and rendered rank 1 agree. Playlist Personal was empty.
+- `mix19`: fixed Easy, four songs each with both Flow and Boxing scores. Results D, 62.7%, 369,075. Song scores 80,130 + 111,156 + 99,330 + 78,459. Reopened first-song Best and Latest 80,130. Playlist Global rank 1, 369,075. Runner exit 0.
+- Private QA Pulse 120 is ready. Signed Personal returned 200 empty. Two signed default package reads returned 200 but none of the five difficulties had score metadata. Backend 2 notified. No signed workout or score sent. Keep the same private upload. Resume with a signed default read after repair, then the single approved Easy workout. Pro Auto remains held.
+
+## Previous check — Dec 19, 8:24 PM ET
 
 Backend 2 repaired the four default packages. Fresh anonymous checks found positive Flow and Boxing counts for both XR and camera on 20/20 levels. This does not establish catalog completion. At 8:21 PM ET the one approved isolated Flow Auto run started on Spark-D and reached 6b55 gameplay. Recover the detached result from `/tmp/aerobeat-xyquq.wiyLf5B0/flow19c-input/flow19c.status`, log and matching evidence directory. Do not replay. The command releases the shared browser lock before writing status.
 
