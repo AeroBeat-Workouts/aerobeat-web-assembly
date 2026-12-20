@@ -87,7 +87,7 @@ function achievements(ctx) {
   // A friend link highlights a row without changing the SDK's Earned and Unearned groups.
   const achievements = ACHIEVEMENTS.map(a => {
     const selected = params.achievementId === a.id;
-    return { ...a, selected, animate: selected && Boolean(params.animateAchievement) };
+    return { ...a, earned: state.account !== 'guest' && a.earned, selected, animate: selected && Boolean(params.animateAchievement) };
   });
   return mountScreen(ctx, createSettingsAchievementsScreen, { model: { achievements }, actions: {} }).parts;
 }

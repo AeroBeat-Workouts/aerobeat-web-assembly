@@ -53,6 +53,10 @@ function themes(ctx) {
       state.account = !s.account ? 'guest' : paid(s.tier) ? 'premium' : 'free';
       state.chrome?.rebuild(); nav.refresh();
     } }));
+  if (state.account === 'guest') {
+    const currentThemeId = state.theme === 'frutiger-aqua' ? 'aqua' : state.theme;
+    return buildThemeCollection(ctx, { signedIn: false, paid: false, collection: 'unavailable', currentThemeId }, undefined, back(nav));
+  }
   return buildThemeCollection(ctx, { ...s, signedIn: Boolean(s.account), paid: paid(s.tier) }, id => {
     if (id !== 'aqua' && !(s.account && s.collection === 'ready' && paid(s.tier) && s.earnedThemeIds.includes(id))) return;
     s.savedThemeId = id;
