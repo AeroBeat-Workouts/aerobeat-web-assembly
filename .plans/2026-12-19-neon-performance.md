@@ -2,7 +2,11 @@
 
 Owner: Astra (formerly Neon) session-0b3dada8-2539-43c3-bd36-32de19a405b6. Coordinator bb75 assigns Spark C (CPU only) and coordinates actual Quest checks. Lead 467 integrates proven topic branches; no promotion here. Goal cap: Maximum safe integer.
 
-Current decision, Dec 20 8:09 AM ET: menu-integration c3c18990 contains the fixture repair, manual Next retention and wiring check (73c99534, bf243c0f, c3c18990). Verified the entire tree matches 73d591f1 plus the intended three changes. Do not reapply them. Latest still serves 73d591f1 with UI e3f410e3, countdown only. 467 owns the combined build. Manual Next (5r9nl, adapted from 5ba9’s ba179813) keeps matching ready and pending work. Restart and changed settings discard it. Shader prewarm stays with 5ba9. Next: check 467’s combined result, then verify manual and natural countdown transitions, effects, webcam play and physical Quest timing in bb75’s authorized window. No extra workout or 860 replay.
+Current decision, Dec 20 8:21 AM ET: Latest Game serves c3c18990 with UI e3f410e3. Verified the tree matches 73d591f1 plus the fixture repair, manual Next retention and wiring check. Do not reapply them. 467 reports 357 passed after automatic retry. The first VR run failed a thumbstick hold after Resume (20261220-081132-game/game-vr.log:279), not a manual Next assertion. Neither run proves countdown-only transitions. Shader prewarm stays with 5ba9. Next: when Derrick clears playback via bb75, check ready manual Next and natural completion for countdown only, then gameplay, effects, webcam and physical Quest timing. No extra workout, paid picks or 860 replay.
+
+Current desktop (ccjt9): Spark C Guest opened and exited Avatar Preview twice. Home p95 was 16.8 → 16.7 ms (356/361 intervals). Nine models revalidated at 300 bytes each. Both preview contexts released, copies stayed at 145 and no uploads followed exit. Build metadata matched before and after. See evidence-c3c18990/desktop.log 1–3, 75, 259–289 and desktop-avatar.png. No playback.
+
+### Earlier build: 73d591f1
 
 Latest desktop (ccjt9): Guest Mouse → Home → Avatar Preview → Home twice on Spark C. Home p95 16.8 → 16.7 ms over 361 intervals each, no uploads after exit. Both contexts released; nine model revalidations at 300 bytes each. See 73d591f1-desktop.log 1–3, 75, 195–201, 259–289 and evidence-73d591f1/desktop-avatar.png. The copy step requested a nonexistent after-exit screenshot; the actual Preview screenshot and both performance samples were retained. No gameplay.
 
