@@ -1678,22 +1678,15 @@ function syncPreviewPreparation() {
   nextSong.start(owner, map, via);
 }
 function libraryView(route) {
-  // Downloads are local selections, not server playlists or play history.
-  const downloads = [];
-  for (const song of game.libraryView?.songs ?? []) {
-    if (!song?.collectionId || isRemovedSong(song) || song.removed || song.state === "unavailable" || song.available === false || song.unavailable) continue;
-    const packageId = song.activePackageId ?? song.difficulties?.[0]?.packageId;
-    if (!packageId) continue;
-    const title = song.songName || song.collectionId;
-    const library = { title, collectionId: song.collectionId, packageId };
-    downloads.push({ id: `library:${song.collectionId}`, source: "library", name: title, owner: "", cover: null,
-      maps: [{ id: song.collectionId, name: title, songName: title, artist: song.artist ?? "", mapper: "", cover: null, library }] });
-  }
+  // My Music keeps authored playlists separate from incoming shares and downloads.
+  const owner = musicIdentity();
+  const music = owner && myMusic.owner === owner ? myMusic.state.view : null;
+  const authored = music?.playlists.map(p => toMusicPlaylist(p, music.songs)) ?? [];
   // UTC can roll over before Home's published Daily changes.
   const today = content?.sources?.playlistOfTheDay === "api-daily" ? content.playlistOfTheDay?.date : undefined;
   const bookmarks = [content.playlistOfTheDay, ...content.recommended, ...state.premium.archive,
     ...state.premium.forYou.map(entry => entry.playlist)].filter(playlistSaved);
-  return menuIdentityView({ today: today || undefined, libraryFeeds: { recent: [], bookmarks, "your-workouts": downloads },
+  return menuIdentityView({ today: today || undefined, libraryFeeds: { recent: [], bookmarks, "your-workouts": authored },
     libraryState: vertical.libraryStates?.[route] ?? { filter: route === "archive" ? "daily" : route === "for-you" ? route : "recent" } });
 }
 function friendsMenuView() {
