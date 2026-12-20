@@ -2,7 +2,13 @@
 
 Dec 18, 2026 · aerobeat-web-assembly-xyquq #1933 · owner session-a6479cff-da53-4f1a-9b6c-ea32ca4227c1 for bb75 · goal cap Maximum safe integer. Derrick approved feia6 at 10:46 AM ET; approval and Create correction recorded verbatim and summarized respectively on xyquq. Build approved by bb75. Backend 2 confirmed the installed API at 5:44 PM ET: 4fcda894, revision 0e4791d8-8b6a-40bb-9e2a-5847336f332f, health 6/6 before and after. Both Latest Guest Preview and Search checks passed. Mix points and whole-song accuracy verified locally. 467 integrated 79288db6 in 878a3fc7. Next: confirm served Mix Results and capture scheduled playlist Results, reopened Personal and matching Global response/render (55fdl #1904 and 55fdl.3 #1911). Installed score retention, authorized uploads and catalog reconciliation remain open. Accuracy explained (owum2); no scoring change. Spark-D synthetic upload and score retention passed locally. No Pico builds or services tonight. Guest Search 570 completed on local Game 5bad5295 with installed reads. Review the scored flow independently before asking 467 to publish. Keep synthetic score writes on the isolated local service only. Keep playlist boards accessible. Bases from 467: Game 2609a820, SDK 4a9e8d42, Demo adb14347. Topic review/xyquq-song, Demo review/xyquq-demo. No deployment or independent shared workouts.
 
-## Current check — Dec 19, 11:32 PM ET
+## Current check — Dec 20, 12:57 AM ET
+
+xyquq.2 #1958: **no play or score write**. After UI92 released Spark-D, Latest BZ-awyOL reached paid Home and Create. Profile and music reads passed. Preview timed out because Create lists saved playlists, not standalone uploads. Signed music confirmed one ready Private fixture and zero lists. The SDK reproduced zero candidates with a song alone and one with a saved list. Evidence: `../xyquq-xr/standing19/{create-diagnosis.md,released.log,easy-proof/desktop-routes.jsonl}`. No product change.
+
+Asked bb75 about saving a single Private list containing only the fixture. Do not launch without that prerequisite. bb75 approved one Easy play after diagnosis and UI92’s next Guest window-count check. Confirm the assigned claim and use the shared lock. Stop and report any further timeout. No replay. Playlist Personal still depends on Backend 2 and 467.
+
+## Earlier check — Dec 19, 11:32 PM ET
 
 xyquq.2 #1958: **no play or score write yet**. Backend 2 completed the approved music promise, and the paid account reached Home at 10:53 PM ET. The private synthetic fixture stays in place. On Latest BZ-awyOL the browser reached the hero, but our test relay blocked the profile read before Preview. All 18 requests were GETs. The SDK adds a time zone that the plain preflight missed. Restricted the test browser and signed profile query to UTC. Offline checks passed 9/9. No product code changed.
 
