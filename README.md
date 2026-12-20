@@ -16,9 +16,9 @@ Themes can load full-resolution KTX2 textures through `ctx.loadTexture`. The men
 
 ## Switching between AR and VR (Game only)
 
-Choose VR at startup. On headsets that support transparent WebXR sessions, the dotted headset in the top bar is **Enter AR**. AR is a Pro feature. Guest and free athletes see a locked control. It is not part of Demo.
+Choose VR or, with Pro on a supported headset, AR at startup. On headsets that support transparent WebXR sessions, the dotted headset in the top bar is **Enter AR**. AR is a Pro feature. Guest and free athletes see a locked control. It is not part of Demo.
 
-Select **Enter AR** in VR or **Enter VR** in AR to switch directly. The browser may briefly show the 2D page. If it refuses the switch, select the desired mode again on that page. **Exit AR** and **Exit VR** use the same up arrow and return to 2D.
+Select **Enter AR** in VR or **Enter VR** in AR to switch directly. The browser may briefly show the 2D page. If the browser requires a fresh gesture, select **Tap to enter AR** or **Tap to enter VR** to finish switching. **Exit AR** and **Exit VR** use the same up arrow and return to 2D.
 
 In AR, menus leave the room visible behind the panels. During play, the theme fades out around the lane while equipment, notes and controls remain visible.
 

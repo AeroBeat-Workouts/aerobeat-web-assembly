@@ -11,6 +11,7 @@ export function createSurroundingsController({ available, entitled, mode, enter,
     if (disposed || busy) return;
     if (wanted === "ar" && (!entitled() || !available())) return;
     if (mode() === wanted) return;
+    const switching = wanted !== null && mode() !== null;
     busy = true; status = ""; notify();
     try {
       if (wanted === null) {
@@ -37,6 +38,11 @@ export function createSurroundingsController({ available, entitled, mode, enter,
       pendingMode = null;
     } catch (error) {
       if (disposed) return;
+      // A rejected automatic entry needs a fresh gesture, not an error toast.
+      if (switching && mode() === null && entitled()) {
+        pendingMode = wanted;
+        return;
+      }
       pendingMode = "vr";
       status = `${wanted === "ar" ? "AR unavailable" : "VR could not start"}: ${error?.message ?? error}. Choose Enter VR to retry in VR.`;
     } finally { busy = false; notify(); }

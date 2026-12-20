@@ -352,7 +352,7 @@ function fixture({storage, search = ''} = {}) {
     accountSummarySpec, renderPlaylistPreview, renderOptions, renderSetup, renderSetupWebcam, renderDeviceSignIn,
     ISSUE_CHOICES, playlistIssueContext, issueFormUrl,
     Image: class {}, HTMLVideoElement: class {},
-    document: { querySelector() { return { click() { calls.push(['camera']); } }; } },
+    document: { getElementById() { return null; }, querySelector() { return { click() { calls.push(['camera']); } }; } },
     nextSong: { clear() { calls.push(['next-clear']); }, start(owner, map, via) { calls.push(['preview-prepare', owner, map, via]); } },
     async playSong(run) { calls.push(['play-song', run, run.map, run.recipe]); },
     backToMenu() { calls.push(['back-to-menu']); },

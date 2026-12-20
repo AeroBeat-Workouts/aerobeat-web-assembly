@@ -23,7 +23,7 @@ export function renderOnboardingV2(kit,route,initial,actions) {
     route==='setup-vr'?(view.xrActive?'calibration':'vr'):route==='birthday'&&(view.under13Notice||view.confirming)?'notice':route;
   function model() {
     const base={busy:busy(),disabled:false},kind=mode();
-    if(kind==='setup')return setupInputModel({available:['webcam','vr','mouse'],input:view.input,
+    if(kind==='setup')return setupInputModel({available:['webcam','vr','mouse'],input:view.input,arEnabled:view.paid===true,
       handle:view.signedIn?view.handle:null,lockedInput:view.lockedInput,busy:busy()});
     if(kind==='setup-mouse')return {...base,view:'mouse',title:'Mouse',subtitle:null};
     if(kind==='camera')return {...base,view:'camera',title:'Webcam setup',subtitle:view.returning?'Confirm your saved calibration, or choose Recalibrate.':null,
@@ -31,9 +31,10 @@ export function renderOnboardingV2(kit,route,initial,actions) {
         guidance:'Video stays on this device. Nothing is recorded.',status:view.error||view.status||null,
         frame:view.frame??null,framing:view.framing??null,action:view.step==='permission'?{kind:'allowCamera',label:'Allow camera',available:true,disabled:busy()}:
           view.step==='blocked'?{kind:'retryCamera',label:'Try again',available:true,disabled:busy()}:null}};
-    if(kind==='vr')return {...base,view:'vr',title:'VR setup',subtitle:view.error||view.status||'Put on your headset and press Enter VR.',
-      entry:{label:'Enter VR',detail:'Start your headset session',available:true,disabled:busy()}};
-    if(route==='setup-vr'&&kind==='calibration')return {...base,busy:false,view:'calibration',title:'VR setup',
+    const headset=view.xrMode==='ar'?'AR':'VR';
+    if(kind==='vr')return {...base,view:'vr',title:`${headset} setup`,subtitle:view.error||view.status||`Put on your headset and press Enter ${headset}.`,
+      entry:{label:`Enter ${headset}`,detail:'Start your headset session',available:true,disabled:busy()}};
+    if(route==='setup-vr'&&kind==='calibration')return {...base,busy:false,view:'calibration',title:`${headset} setup`,
       subtitle:view.autoReturn?null:'Hold a T-pose with both controllers. Hold trigger or grip on each controller for one second. Release and hold again to remeasure.',
       status:view.error||view.status||null,notice:null,progress:view.progress??null,
       locked:view.continueEnabled===true&&view.progress===1,noticeAction:null};
