@@ -117,11 +117,11 @@ test('Workout stages each enabled video once, falls back to artwork and honors c
   const video = 'https://example.test/one.mp4', missing = 'https://example.test/missing.mp4';
   run.queue = [video, video, missing].map(video => ({ video, library: true }));
   run.video = true;
-  h.c.fetch = async (url, options) => {
+  h.c.workoutVideo = async (url, signal) => {
     calls.push(url);
-    assert.equal(options.signal, controller.signal);
+    assert.equal(signal, controller.signal);
     if (url === missing) throw new Error('unavailable');
-    return new Response('encoded video');
+    return new Blob(['encoded video']);
   };
   const stage = () => h.c.downloadRemainingSongs(run, 'daily', { signal: controller.signal, onProgress() {} }, () => controller.signal.throwIfAborted());
   await stage();
@@ -130,7 +130,7 @@ test('Workout stages each enabled video once, falls back to artwork and honors c
   assert.equal(run.videoFiles.get(missing), null);
   run.downloaded = false;
   run.videoFiles.clear();
-  h.c.fetch = async () => { controller.abort(); throw controller.signal.reason; };
+  h.c.workoutVideo = async () => { controller.abort(); throw controller.signal.reason; };
   await assert.rejects(stage(), { name: 'AbortError' });
   assert.equal(run.videoFiles.size, 0);
   assert.equal(run.downloaded, false);

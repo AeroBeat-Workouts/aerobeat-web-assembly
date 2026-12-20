@@ -55,6 +55,7 @@ import { createKitHost } from "./kit/adapter.js";
 import { createRound5Host } from "./round5-host.js";
 import { createMenuKit, attachSharedMenuFraming } from "./home-kit.js";
 import { menuCovers } from './menu-covers.js';
+import { workoutVideo } from './workout-video.js';
 import { renderHomeV2, renderWeeklyGoal } from "./home-v2.js";
 import { bindHostedSurroundings } from "./hosted-surroundings.js";
 import { guestWeek } from "./guest-week.js";
@@ -212,10 +213,9 @@ async function downloadRemainingSongs(run, via, options, check) {
       check();
       options.onProgress({ phase: 'Downloading workout video' });
       try {
-        const response = await fetch(video, { signal: options.signal, credentials: 'omit' });
-        const blob = response.status === 200 ? await response.blob() : null;
+        const blob = await workoutVideo(video, options.signal);
         check();
-        run.videoFiles.set(video, blob?.size ? blob : null);
+        run.videoFiles.set(video, blob);
       } catch {
         check();
         // Optional media must retain the normal cover fallback on failure.
