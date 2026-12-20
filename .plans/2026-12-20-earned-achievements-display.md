@@ -50,11 +50,11 @@ Related files/components: app.js, settings-achievements-v2.js, shared settings-a
 Remaining uncertainty: actual build/browser proof pending.
 
 ## Tasks
-Workers: coder 8ab4f830-e302-4295-8bca-edd4d988c8f3 verified running, owns adapter and focused test only. Build setup/QA worker b5773998-72af-4155-a208-1e49b687375a verified running, owns isolated Spark-C staging only; no product edits or build until final parent commit. Parent owns route lifecycle and docs.
+Workers: coder 8ab4f830-e302-4295-8bca-edd4d988c8f3 completed adapter and focused tests. Build/QA worker b5773998-72af-4155-a208-1e49b687375a is running against final product6c14a862 in isolated Spark-C scratch; no product edits. Parent owns route lifecycle and docs. Resume checkpoint December20, 2:41 PM ET: owning worktree Bead confirmed in progress; await build worker result without duplicating its active work, then start fresh actual-artifact review and publisher handoff.
 
 1. [complete] Diagnose and claim jonrk; confirm DTO with Backend3.
-2. [in progress] Minimal adapter and route read with regression tests.
-3. [pending] Build on Spark-C and verify actual Game route; capture screenshots and test results. Use existing design, no new mockup; screenshots are candidates, not approved goldens.
+2. [complete] Minimal adapter and route read with regression tests. Product6c14a862a1e818b8213e1196a1eb702409309d21 pushed fix/jonrk-earned-achievements, remote hash verified and tree clean. Final actual-object DTO/read/nearby Settings16/16 pass; source checks only. New suites are in normal test:unit. Coder completed; final earnedAt check matches existing icon mapper (string plus finite Date.parse), no speculative calendar gate.
+3. [in progress] Build on Spark-C and verify actual Game route; worker b5773998 has final exact product commit6c14a862. Capture screenshots and test results. Use existing design, no new mockup; screenshots are candidates, not approved goldens.
 4. [pending] Fresh independent artifact review, README contract note, push owned commits, hand off to publisher81cf and report cause to bb75. Close only after required product acceptance, not source tests.
 
 Documentation: assembly README now explains signed collection behavior; keep broader achievements plan historical and note bounded resumption. Native acceptance tracker retains original four rows and adds signed-achievement-display (installed required), all pending/unproven; this regression does not prove completion/equip/holiday journeys. Original scope0/4, expanded scope0/5 until actual required proof.
