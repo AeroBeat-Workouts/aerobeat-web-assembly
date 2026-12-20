@@ -6,7 +6,7 @@ Dec 18, 2026 · aerobeat-web-assembly-xyquq #1933 · owner session-a6479cff-da53
 
 xyquq.2 #1958: **no play or score write**. After UI92 released Spark-D, Latest BZ-awyOL reached paid Home and Create. Profile and music reads passed. Preview timed out because Create lists saved playlists, not standalone uploads. Signed music confirmed one ready Private fixture and zero lists. The SDK reproduced zero candidates with a song alone and one with a saved list. Evidence: `../xyquq-xr/standing19/{create-diagnosis.md,released.log,easy-proof/desktop-routes.jsonl}`. No product change.
 
-Asked bb75 about saving a single Private list containing only the fixture. Do not launch without that prerequisite. bb75 approved one Easy play after diagnosis and UI92’s next Guest window-count check. Confirm the assigned claim and use the shared lock. Stop and report any further timeout. No replay. Playlist Personal still depends on Backend 2 and 467.
+Dec 20, 1:01 AM ET: bb75 approved the missing Private list. Checked zero existing lists, saved QA Pulse once (201), and verified the sole list (200): Private, one matching song ID, zero shares. Leave both fixtures in place. Evidence: `../xyquq-xr/standing19/playlist-readback.json`. My Music source tests passed 22/22; list preflight passed 6/6 offline. Spark-D claim confirmed and browser scripts checked. Wait for UI92’s Guest window-count check to release the slot, then run one Easy play under the browser lock. Stop and report any timeout. No replay or playlist score. Playlist Personal still depends on Backend 2 and 467.
 
 ## Earlier check — Dec 19, 11:32 PM ET
 
