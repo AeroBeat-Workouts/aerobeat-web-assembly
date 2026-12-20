@@ -351,6 +351,12 @@ BROWSER_WS="$SPARK_BROWSER_WS" node design/menu-layouts/tools/shots.mjs [url]
 BROWSER_WS="$SPARK_BROWSER_WS" node design/menu-layouts/tools/e2e.mjs [url]
 ```
 
+## Beat Effects (2026-12-20)
+
+Preview has one free, default-ON **Beat Effects** modifier beside Video. It controls ordinary theme beat effects and Fever visuals only, with no score tooltip or gameplay/scoring effect. Settings > Theme has no separate Reactive option.
+
+The Demo keeps this choice in `state.prefs.modifiers.beatEffects` for the session, like its other modifiers. On first Preview use, an existing session's `state.prefs.reactiveTheme` migrates to it and is removed; an explicit Beat Effects choice wins. The former Reactive choice was not saved in browser storage, so Demo has no persisted Reactive key to migrate. Actual gameplay visual gating belongs to Game; Demo's play fixture does not simulate that runtime.
+
 ## Decided (Derrick, 2026-12-02)
 
 - **Generic runtime parts: direction agreed, extraction on HOLD.** The earlier 0.1.0 freeze and proposed `src/menu/kit/` / menu_theme v3 parts contract are historical, provisional work, not an accepted production contract. The latest hold requires Derrick's layout approval before extraction. The menu themes Lead owns that future work; runtime owns input/keyboard layout and the Quest hand-off, while themes draw parts.

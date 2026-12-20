@@ -43,6 +43,10 @@ export function previewModifiers() {
   const pref = state.prefs;
   const o = pref.options ??= { obstaclesOff: false, oneHanded: false, seated: false };
   const m = pref.modifiers ??= { lane: 'off', obstacles: true, noBombs: false, oneHanded: null, seated: false, knees: false, mirror: false, speed: 1 };
+  // The former Theme preference lived in this session's prefs, not localStorage.
+  // Keep an explicit modifier choice; otherwise migrate Reactive once (default ON).
+  m.beatEffects ??= pref.reactiveTheme !== false;
+  delete pref.reactiveTheme;
   if (!['off', '90', '360'].includes(m.lane)) m.lane = 'off';
   const key = videoKey(), saved = pref.videoByAthlete ??= {};
   if (!(key in saved)) {
@@ -79,11 +83,12 @@ function toggleVideo(m) {
   state.prefs.videoByAthlete[key] = !m.video;
   try { localStorage.setItem(key, String(!m.video)); } catch { /* Session only. */ }
 }
-export const FREE_MODIFIERS = new Set(['video', 'onehanded', 'seated']);
+export const FREE_MODIFIERS = new Set(['video', 'beatEffects', 'onehanded', 'seated']);
 /** What a guest/free athlete plays and sees for each locked Pro modifier (Obstacles is ON; the rest are off). */
 export const PRO_BASELINE = Object.freeze({ lane: 'off', obstacles: true, noBombs: false, knees: false, mirror: false, speed: 1 });
 const MODIFIERS = [
   ['video', 'Video', null, m => m.video, toggleVideo],
+  ['beatEffects', 'Beat Effects', () => 'Theme beat effects and Fever visuals', m => m.beatEffects, m => { m.beatEffects = !m.beatEffects; }],
   // Game (menu-integration preview-v2.js @ 00c8b6e5): cycles Left → Right → Off; the detail shows the chosen hand, else
   // "Choose Left, Right or both hands". Mirror ⟂ One-handed: turning it on is rejected while Mirror is on (no auto-clear).
   ['onehanded', 'One-handed', m => m.oneHanded ? `${m.oneHanded === 'left' ? 'Left' : 'Right'} hand` : m.mirror ? 'Turn Mirror off first' : 'Choose Left, Right or both hands',
@@ -259,7 +264,7 @@ function previewModel(p) {
       // The kit owns kinded rows' titles/hovers; only One-handed keeps visible detail (kit d5d22f44 contract).
       const detail = grey ? 'VR only' : kind ? undefined : sub(shown);
       return { id, label, ...(detail !== undefined ? { detail } : {}), selected: !grey && on(shown), locked, disabled: grey, ...(grey ? { reason: LANE_TIP } : {}),
-        ...(kind ? { kind } : {}), scoreLine: modifierScoreLine(id, shown, mode),
+        ...(kind ? { kind } : {}), ...(id === 'beatEffects' ? {} : { scoreLine: modifierScoreLine(id, shown, mode) }),
         // One-handed: the stored hand (prefs.options.oneHanded; both hands = 'off'). Speed: the rate played (baseline 1× when locked).
         ...(kind === 'one-handed' ? { hand: shown.oneHanded ?? 'off' } : {}),
         ...(kind === 'playback-speed' ? { rate: shown.speed } : {}) };
@@ -356,8 +361,9 @@ function build(ctx) {
       if (!row || (row[5] && state.input !== 'vr') || (!isPaid() && !FREE_MODIFIERS.has(id))) return;
       // Non-Pro toggles a free row against the Pro baseline it plays (e.g. Mirror off), keeping saved Pro values intact.
       if (isPaid()) row[4](m);
-      else { const view = { ...m, ...PRO_BASELINE }; row[4](view); m.oneHanded = view.oneHanded; m.seated = view.seated; }
-      writeModifiers(m); publish();
+      else { const view = { ...m, ...PRO_BASELINE }; row[4](view); m.oneHanded = view.oneHanded; m.seated = view.seated; m.beatEffects = view.beatEffects; }
+      if (id !== 'beatEffects') writeModifiers(m);
+      publish();
     },
     // Producer One-handed row (kind 'one-handed'): stores the hand the kit chose. A free accessibility row (never Pro
     // locked). Mirror ⟂ One-handed: a hand is refused while Mirror is on (non-Pro plays Mirror off), with no auto-clear.

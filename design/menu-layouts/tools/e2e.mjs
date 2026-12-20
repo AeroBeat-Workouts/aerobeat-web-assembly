@@ -3843,6 +3843,13 @@ async function checkFreeContent() {
     ok((await video())?.selected === false, `${account} Video switches off`);
     await change('preview-mod-video');
     ok((await video())?.selected === true, `${account} Video switches back on`);
+    const beatEffects = () => page.evaluate(() => window.__ml.previewV2Model()?.modifiers.find(m => m.id === 'beatEffects'));
+    const effects = await beatEffects();
+    ok(effects?.label === 'Beat Effects' && effects.selected === true && effects.locked === false && effects.disabled === false && !('scoreLine' in effects), `${account} Beat Effects defaults on, is free and has no score tooltip`);
+    await change('preview-mod-beatEffects');
+    ok((await beatEffects())?.selected === false, `${account} Beat Effects switches off`);
+    await change('preview-mod-beatEffects');
+    ok((await beatEffects())?.selected === true, `${account} Beat Effects switches back on`);
     const locks = await lockedLive();
     // Mirror/Speed are Pro modifiers like the others (Derrick Dec 9 08:55); they may sit below the visible rows.
     // The ORDER pass checks every row, including those outside the live scroll viewport.
@@ -5019,33 +5026,7 @@ async function checkThemeSelector() {
   });
   for (const [panel, content] of groups) await checkInnerPadding(panel, content);
   ok((await liveText()).match(/\b(?:border|bevel|aurora|droplets)\b/i) === null, 'non-admin Theme shows no border picker or admin variants');
-  // Reactive theme (kit 8da439f7): a host preference, default ON, stored in state.prefs.reactiveTheme. The native
-  // toggle publishes only the stored value (no optimistic flip) and the choice persists across leaving the page.
-  {
-    // The kit switch strokes a palette.mutedText track outline only when OFF (kit.js toggle); ON draws none. Stroke
-    // logs accumulate per canvas, so read only the strokes of the latest redraw (after the label text was drawn last).
-    const reactive = () => page.evaluate(() => {
-      const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && !i.hidden && i.key === 'theme-reactive');
-      const muted = String(window.__ml.palette.mutedText).replace(/\s/g, '').toLowerCase();
-      const strokes = window.__mlDrawnStrokes.get(i?.canvas) || [], text = window.__mlDrawnText.get(i?.canvas) || [];
-      // Each redraw strokes: OFF → [muted outline, knob ink]; ON → [knob ink]. Inspect the final two strokes only.
-      const last = strokes.slice(-2);
-      return { pref: window.__ml.state.prefs.reactiveTheme, shown: Boolean(i), live: Boolean(i?.target && !i.disabled), text,
-        offOutline: last.length === 2 && last[0] === muted };
-    });
-    const drawnOn = r => r.shown && !r.offOutline;
-    const r0 = await reactive();
-    ok(r0.shown && r0.live && r0.text.includes('Reactive theme') && r0.pref === true && drawnOn(r0), `Reactive theme toggle shows and defaults ON (stored and drawn): ${JSON.stringify({ ...r0, on: drawnOn(r0) })}`);
-    await change('theme-reactive');
-    const r1 = await reactive();
-    ok(r1.pref === false && !drawnOn(r1) && await screen() === 'home-v2-theme', `native Reactive theme toggle turns it OFF (stored false, drawn off, same screen): ${JSON.stringify({ pref: r1.pref, on: drawnOn(r1) })}`);
-    await navSettings(); await step('v2-settings-theme', 'home-v2-theme'); await checkpoint();
-    const r2 = await reactive();
-    ok(r2.pref === false && !drawnOn(r2), `Reactive theme OFF persists after leaving and reopening Theme: ${JSON.stringify({ pref: r2.pref, on: drawnOn(r2) })}`);
-    await change('theme-reactive');
-    const r3 = await reactive();
-    ok(r3.pref === true && drawnOn(r3), `native Reactive theme toggle turns it back ON: ${JSON.stringify({ pref: r3.pref, on: drawnOn(r3) })}`);
-  }
+  ok(!(await part('theme-reactive')), 'Theme has no separate Reactive toggle; Beat Effects lives in Preview');
   await change('theme-row-winter-holidays');
   const winterRows = await themeRows();
   ok((await page.evaluate(() => window.__ml.themeV2State.selected)) === 'winter-holidays' && await previewShows(await kitLabel('winter-holidays'))
