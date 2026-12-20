@@ -7,8 +7,10 @@ Dec 18, 2026 · aerobeat-web-assembly-xyquq #1933 · owner session-a6479cff-da53
 Both one-time Spark-D runs finished and released the browser lock. Do not replay. These are Latest Game with isolated writes and board reads (f61b4b8), not installed leaderboard acceptance. Evidence root: `/media/derrick/gambit-sdxc/aerobeat-leaderboard/xyquq-xr`. Each run has `desktop-routes.jsonl`, `desktop-results-results-workout.png` and `desktop-{personal,global}-preview-results-board.png`.
 
 - `flow19c`: four songs and playlist accepted. Results and Global 652,600. Reopened first-song Best and Latest 200,350. Runner exit 1: the last assertion looked for a new Global request after the click. The earlier successful request and rendered rank 1 agree. Playlist Personal was empty.
-- `mix19`: fixed Easy, four songs each with both Flow and Boxing scores. Results D, 62.7%, 369,075. Song scores 80,130 + 111,156 + 99,330 + 78,459. Reopened first-song Best and Latest 80,130. Playlist Global rank 1, 369,075. Runner exit 0.
+- `mix19` (`integration-DMm58crh.js`): fixed Easy, four songs each with both Flow and Boxing scores. Results D, 62.7%, 369,075. Song scores 80,130 + 111,156 + 99,330 + 78,459. Reopened first-song Best and Latest 80,130. Playlist Global rank 1, 369,075. Runner exit 0.
 - Private QA Pulse 120 is ready. Signed Personal returned 200 empty. Two signed default package reads returned 200 but none of the five difficulties had score metadata. Backend 2 notified. No signed workout or score sent. Keep the same private upload. Resume with a signed default read after repair, then the single approved Easy workout. Pro Auto remains held.
+
+At 9:31 PM ET fresh QA `678e8ce2-4957-42eb-ad95-5b4deb1f573c` was verified running. Assignment: independently compare Mix and Flow Results, actor judgements, completion requests and reopened boards from these captures without replay. Backend 2 reproduced 0/5 without the missing derived score object and 5/5 with it in memory. Wait for storage confirmation before signed readback. Browser and Pico relay syntax checks passed; no browser launched for the private song.
 
 ## Previous check — Dec 19, 8:24 PM ET
 
