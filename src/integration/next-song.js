@@ -136,12 +136,15 @@ export function createNextSongPreparation(prepare, consume, identity) {
     }
     return create(run, map, via, background);
   };
+  /** @param {Run} run @param {Map} map */
+  const holds = (run, map) => !!slot?.background && !slot.taking && !slot.controller.signal.aborted &&
+    slot.run === run && slot.map === map && slot.key === keyFor(run, map);
   return {
     clear,
+    holds,
     /** @param {Run} run @param {Map} map */
     ready(run, map) {
-      return !!slot?.ready && slot.background && !slot.taking && !slot.controller.signal.aborted &&
-        slot.run === run && slot.map === map && slot.key === keyFor(run, map);
+      return !!slot?.ready && holds(run, map);
     },
     /** @param {Run} run @param {Map} map @param {'daily'|'playlist'} via @param {Map} [ahead] */
     start(run, map, via, ahead) {

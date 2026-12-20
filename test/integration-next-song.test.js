@@ -53,6 +53,47 @@ test('a ready XR handoff defers progress but not pose, recovery or a stalled sta
   assert.equal(views.pop().canCancel, true);
 });
 
+for (const scenario of ['ready', 'pending', 'changed key', 'restart']) {
+  test(`manual Next keeps only matching background work: ${scenario}`, async () => {
+    const app = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
+    const queue = [{ id: 'first' }, { id: 'second' }];
+    const run = { xr: true, recipe: {}, queue, map: queue[0], position: 0 };
+    const entered = deferred(), work = deferred();
+    let key = 1, prepared = 0, consumed = 0, played = 0;
+    const nextSong = createNextSongPreparation(async map => {
+      prepared++;
+      entered.resolve();
+      await work.promise;
+      return { packageId: map.id };
+    }, async () => { consumed++; }, () => key);
+    const started = nextSong.start(run, queue[1], 'daily');
+    await entered.promise;
+    if (scenario !== 'pending') { work.resolve(); await started; }
+    if (scenario === 'changed key') key++;
+    const navigate = vm.runInNewContext(
+      app.slice(app.indexOf('async function navigateWorkoutSong('), app.indexOf('// Progress callbacks')) +
+      app.slice(app.indexOf('async function stopHostedForNavigation('), app.indexOf('async function skipPreparingSong(')) +
+      'navigateWorkoutSong', {
+        state: { run }, nextSong, gameRunActive: () => true,
+        flatUi: { session: { session: { state: 'paused_manual' } } },
+        game: { hostedAdvance: true, endHostedPlay: async () => {} },
+        async playSong(current) {
+          played++;
+          assert.equal(current.map, queue[scenario === 'restart' ? 0 : 1]);
+          assert.equal(nextSong.ready(current, current.map), scenario === 'ready');
+          const selection = nextSong.take(current, current.map, 'daily');
+          work.resolve();
+          assert.equal((await selection).packageId, current.map.id);
+        }
+      });
+    await navigate(scenario === 'restart' ? 'restart' : 'nextSong');
+    const reused = scenario === 'ready' || scenario === 'pending';
+    assert.equal(played, 1);
+    assert.equal(prepared, reused ? 1 : 2);
+    assert.equal(consumed, reused ? 1 : 0);
+  });
+}
+
 test('only a settled matching lookahead can bypass the XR loading card', async () => {
   const run = {}, map = {}, work = deferred();
   let key = 1;
