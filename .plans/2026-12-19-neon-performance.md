@@ -4,6 +4,10 @@ Owner: Astra (formerly Neon) session-0b3dada8-2539-43c3-bd36-32de19a405b6. Coord
 
 Current decision, Dec 20 2:57 AM ET: combine the ready transition when 5ba9 sends the two changes. In parallel reduce redundant song panel redraws and compare the same Guest route. Desktop Home and Avatar profiling started.
 
+### Song panel result (1vr2o), 3:03 AM ET
+
+UI aaf01e9 pushed. Same local 0a0e7c31 Game, Spark C Guest Aqua 860. Song plate uploads fell from 126 to 23 in ten seconds, with 201 instead of 125 measured intervals. Separate player sample p95 100.2 → 83.9 ms, video advanced 247 frames. Not headset performance. cost-playing.png shows cover, progress and 0:27 / 4:31; center video dark at that instant. See aaf01e9-cost.log and integration-Ck7h-6fd.js. Isolated progress test failed before (11 unnecessary draws); 5/5 and menu-kit passed after. Latest desktop Mouse Home 16.7 ms p95 and no canvas changes. More → Settings → Avatar timed out on the XR-specific copy condition; inspect actual desktop preview dimensions. Webcam fixture found, gameplay check outstanding.
+
 ### Song panel diagnosis (1vr2o)
 
 - Problem: Guest Dec 16 Aqua 860, ten seconds of XR gameplay on 0a0e7c31 + 170a302a. Expected stable artwork and readable progress without replacing a full canvas per frame. Observed 125 hud-song replacements in 125 intervals, 126 uploads at 960×1504. Home and Preview had none. See 0a0e7c31-cost.log lines 99, 146, 339.
