@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import { createHash } from "node:crypto";
 import { collectionBatch } from "../src/integration/library-import.js";
-import { backgroundSongTask, createNextSongPreparation, songPreparationWait } from "../src/integration/next-song.js";
+import { backgroundSongTask, createNextSongPreparation, NEXT_SONG_LOOKAHEAD_DELAY_MS, songPreparationWait } from "../src/integration/next-song.js";
 import { createRunRecipe, selectedApiRecipe, applyRunAuthoredSelection } from '../src/integration/run-recipe.js';
 import { createSongPreparation, preparationFailureDetails } from '../src/integration/song-preparation.js';
 import { playCountdown } from '../src/play-countdown.js';
@@ -20,7 +20,7 @@ import { unzipSync, zipSync } from 'fflate';
 import { computeBeatSaverMapHash, inspectBeatSaverArchive } from '@aerobeat/web-vendor-beatsaver';
 import { createApiClient, prepareApiSong } from '../src/integration/api-content.js';
 import { decode, encodeVorbis } from '../src/integration/generated-audio-codecs.js';
-import { prepareConvertedSongInMemory } from '../src/integration/package-import-worker.js';
+import { prepareConvertedSongInMemory, prepareEncodedSongInMemory } from '../src/integration/package-import-worker.js';
 import { sourceAudioFixture, providerZipResponse, sha256 } from './source-audio-fixture.js';
 import { serverFinalFixture } from "./server-final-fixture.js";
 import { createAeroContentRuntime } from "@aerobeat/web-content";
@@ -317,7 +317,12 @@ function producedHostRun({ auth = { athlete: null }, posted, xr = false, hostedA
   const snapshot = { session: { state: 'playing', purpose } }, startingHost = deferred(), entered = deferred(), hosting = { promise: startingHost.promise };
   const flatUi = {}, listeners = {}, cleanup = { promise: Promise.resolve() }, endCalls = [], updates = [], notes = [];
   let clears = 0;
-  const host = async (host, selection, options) => { hostCalls.push({ host, selection, options }); entered.resolve(); await hosting.promise; await options.beforeStart(); };
+  // Capture only the next-song lookahead timer so tests control when playback is "10 s in".
+  const lookaheads = new Map();
+  const timers = { setTimeout: (fn, ms) => { if (ms !== NEXT_SONG_LOOKAHEAD_DELAY_MS) return setTimeout(fn, ms); const id = { lookahead: ms }; lookaheads.set(id, fn); return id; },
+    clearTimeout: id => { if (!lookaheads.delete(id)) clearTimeout(id); } };
+  const fireLookahead = () => { const pending = [...lookaheads.values()]; lookaheads.clear(); pending.forEach(fn => fn()); return pending.length; };
+  const host = async (host, selection, options) => { hostCalls.push({ host, selection, options }); entered.resolve(); await hosting.promise; };
   const menu = { xr: { active: xr && active }, app: {}, context: { camera: {} }, rig: {}, hidden: false, setHidden(value) { this.hidden = value; } };
   const game = { setWebcamCalibrationCaptureEnabled(enabled){assert.equal(enabled,false,'ordinary workout transitions never enable body measurement');}, hostedAdvance, graph: { gameplay: { getSnapshot: () => snapshot } }, playInHosted: host, playInHostedVr: host,
     setAthleteDifficulty() {}, getWorkoutModifiersSnapshot: () => ({ ...defaultWorkoutModifiers, locked: false }),
@@ -330,7 +335,7 @@ function producedHostRun({ auth = { athlete: null }, posted, xr = false, hostedA
   const vertical = { difficulty: 'auto' };
   const api = vm.runInNewContext(`let starting = false; ${artwork}; ${week}; ${identity}; ${closeCalibration}; ${source}; ${recovery}; ${sync}; ${ending}; ${back}; ${endHandler};
     ({startRun, playDownloaded, playSong, retrySongPreparation, skipPreparingSong, stopHostedForNavigation, exitActiveWorkout, endWorkout, backToMenu, refreshSongPreparation, flatGameView, syncBetween, syncFlatGameplay});`, {
-    setTimeout, clearTimeout, playCountdown, createRunRecipe, selectedApiRecipe, applyRunAuthoredSelection, createSongPreparation, preparationFailureDetails, DOMException,
+    ...timers, playCountdown, NEXT_SONG_LOOKAHEAD_DELAY_MS, createRunRecipe, selectedApiRecipe, applyRunAuthoredSelection, createSongPreparation, preparationFailureDetails, DOMException,
     fullPlaylistRun, saveGuestScore, leaderboardRun, songBoard, completedWorkout, workoutBoard, workoutGrade, sessionBoards: new Map(),
     boardKey: playlist => playlist.id, publicBoard: { reset() {} }, feverEnvelope() {},
     ...activity, auth, vertical, isApiPlaylist: p => p.source === 'aerobeat-api', crypto: globalThis.crypto, videoEnabled: () => false, refreshRound5: () => updates.push(vertical.homeWeek), isThemePickerTier: () => false, readPlaylistThemeToggle: () => true, pickerStorage: () => null,
@@ -348,7 +353,7 @@ function producedHostRun({ auth = { athlete: null }, posted, xr = false, hostedA
   });
   const data = { collectionId: 'library', packageId: 'downloaded', title: 'Downloaded' };
   const started = downloaded ? api.playDownloaded(data, xr, purpose) : single ? api.startRun(purpose, playlist, maps[0], xr) : api.startRun(purpose, playlist, maps[0], xr, maps);
-  return { ...api, vertical, state, snapshot, calls, maps, playlist, started, startingHost, entered, hosting, hostCalls, takes, authored, setups, views, mounts, choices, flatUi, listeners, ended, finishes, menu, cleanup, endCalls, updates, notes, clears: () => clears };
+  return { ...api, vertical, state, snapshot, calls, maps, playlist, started, startingHost, entered, hosting, hostCalls, takes, authored, setups, views, mounts, choices, flatUi, listeners, ended, finishes, menu, cleanup, endCalls, updates, notes, clears: () => clears, lookaheads, fireLookahead };
 }
 
 test('late playable selection reserves the remaining deadline for native startup, not optional lookahead', async t => {
@@ -616,31 +621,47 @@ test('actual delayed old Exit cleanup cannot dismiss a newer real producer run',
   assert.equal(f.mounts.length, 2); assert.equal(f.mounts[1], newRun);
 });
 
-test("actual playlist prepares next exactly once after selection and before hosted start", async () => {
+test("actual playlist starts song 1 without awaiting next-song prep, then prepares next once after the lookahead delay", async () => {
   for (const xr of [false, true]) {
     const f = producedHostRun({ xr });
     await f.entered.promise;
     const run = f.state.run;
     assert.equal(f.calls.length, 0, "do not replace the current song's warm token");
+    assert.equal(f.hostCalls[0].options.beforeStart, undefined, "native start has no pre-start hook to await");
     f.startingHost.resolve(); await f.started;
     assert.equal(run.hostedStarted, true);
+    assert.equal(f.mounts[0], run, "song 1 is mounted before any next-song work");
+    assert.equal(f.calls.length, 0, "next-song prep never runs before playback");
+    assert.equal(f.lookaheads.size, 1, "one lookahead armed after playback starts");
+    assert.equal(f.fireLookahead(), 1);
     assert.deepEqual(f.calls, [[run, f.maps[1], "daily"]]);
     assert.equal(f.clears(), 1);
     f.state.mode = "menu"; f.state.run = null;
-    await f.hostCalls[0].options.beforeStart();
+    f.fireLookahead();
     assert.equal(f.calls.length, 1, "retired run cannot trigger more preparation");
   }
 });
 
-test('Mixed prepares the next entry before countdown without launching another import during playback', async () => {
+test("returning to menu cancels an armed lookahead", async () => {
+  const f = producedHostRun();
+  f.startingHost.resolve(); await f.started;
+  assert.equal(f.lookaheads.size, 1);
+  f.backToMenu();
+  assert.equal(f.lookaheads.size, 0);
+  assert.equal(f.calls.length, 0);
+});
+
+test('Mixed prepares the next entry during playback, never before the countdown', async () => {
   const f = producedHostRun({ xr: true, choices: { mode: 'mixed', lane: '90', knees: false }, extraMap: true });
   await f.entered.promise;
   assert.equal(f.calls.length, 0);
   f.startingHost.resolve(); await f.started;
+  assert.equal(f.calls.length, 0);
+  f.fireLookahead();
   assert.deepEqual(f.calls, [[f.state.run, f.maps[1], 'daily']]);
 });
 
-test('Mixed countdown cannot prefetch after a failed hosted launch', async () => {
+test('a failed hosted launch arms no lookahead', async () => {
   const f = producedHostRun({ xr: true, choices: { mode: 'mixed', lane: '90', knees: false } });
   await f.entered.promise;
   f.snapshot.session.state = 'countdown';
@@ -648,20 +669,20 @@ test('Mixed countdown cannot prefetch after a failed hosted launch', async () =>
   f.startingHost.reject(new Error('host unavailable')); await f.started;
   assert.equal(f.clears(), before + 1, 'drop any staged successor after take');
   assert.equal(f.state.run.preparation.status, 'error');
+  assert.equal(f.lookaheads.size, 0);
   assert.equal(f.calls.length, 0);
 });
 
-test('Mixed countdown cannot start new work while Exit is pending or after return', async () => {
+test('the lookahead cannot start new work while Exit is pending or after return', async () => {
   const f = producedHostRun({ xr: true, choices: { mode: 'mixed', lane: '90', knees: false } });
-  f.snapshot.session.state = 'countdown';
   f.startingHost.resolve(); await f.started;
   const cleanup = deferred(); f.cleanup.promise = cleanup.promise;
   const exiting = f.exitActiveWorkout();
   assert.equal(f.state.run.exiting, true);
-  await f.hostCalls[0].options.beforeStart();
+  f.fireLookahead();
   cleanup.resolve(); await exiting;
-  await f.hostCalls[0].options.beforeStart();
-  assert.equal(f.calls.length, 1, 'only the original pre-start lookahead ran');
+  f.fireLookahead();
+  assert.equal(f.calls.length, 0, 'an exiting or returned run never prefetches');
 });
 
 test("produced runs use real flat/XR advance eligibility, excluding Test and single song", async () => {
@@ -675,6 +696,7 @@ test("produced runs use real flat/XR advance eligibility, excluding Test and sin
   ]) {
     const f = producedHostRun(options);
     f.startingHost.resolve(); await f.started;
+    f.fireLookahead();
     assert.equal(f.calls.length, expected, JSON.stringify(options));
   }
 });
@@ -692,16 +714,19 @@ test("library consume happens only on advance and late refresh cannot return a s
   assert.equal(consumes, 1);
 });
 
-test("host wiring prepares before Start rather than on playing frames and clears on return", () => {
+test("host wiring prepares after playback starts rather than before Start, and clears on return", () => {
   const app = readFileSync(new URL("../src/integration/app.js", import.meta.url), "utf8");
+  const index = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
   assert.doesNotMatch(app, /m\.app\.on\("update", prepareNextSong\)/);
-  const prepare = app.slice(app.indexOf("async function prepareNextSong("), app.indexOf("async function playSong(run)"));
+  assert.doesNotMatch(app + index, /beforeStart/, "native start never awaits next-song prep");
+  const prepare = app.slice(app.indexOf("function prepareNextSong("), app.indexOf("async function playSong(run)"));
   assert.match(prepare, /run\.queue\[run\.position \+ 1\]/);
-  assert.match(app, /beforeStart: \(\) => prepareNextSong\(run, options\)/);
   assert.match(prepare, /nextSong\.start\(run, next, via\)/);
   assert.doesNotMatch(prepare, /requestLibrarySelection|playInHosted|prepareAdaptiveSong|startSession/);
+  assert.match(app, /mountFlatGameplay\(run\);\n\s*scheduleNextSong\(run\);/);
   const back = app.slice(app.indexOf('function backToMenu()'), app.indexOf('async function showResults('));
   assert.match(back, /nextSong\.clear\(\)/);
+  assert.match(back, /clearTimeout\(run\?\.nextSongTimer\)/);
   assert.match(back, /run\?\.preparation\?\.operation\.cancel\(\)/);
   assert.match(app, /selection = await nextSong\.take\(run, map, via, options\)/);
   assert.match(app, /game\.refreshLibrary\(undefined, \{ autoSelect: false, preparedSelection: selection, signal \}\)/);
@@ -726,7 +751,7 @@ function familyConsumer(audio = null, preparedSong = null, sourceProvider = "bea
     between('  async prepareConvertedSong(', '  /** @param {unknown} source */'),
     between('  teardown(finalState)', '  assertConnected()')
   ].join('\n');
-  const flow = "flow", events = [], stored = new Map();
+  const flow = "flow", events = [], stored = new Map(), rebound = [];
   const entries = ["Easy", "Normal", "Hard", "Expert", "ExpertPlus"].map((difficultyId) => ({ packageId: `next-${difficultyId}`, packageKey: `key-${difficultyId}`, difficultyId }));
   const song = preparedSong ?? Object.freeze({ name: "Prepared song", audio: Object.freeze({ filePath: "song.ogg", contentHash: "sha256:" + "a".repeat(64) }) });
   for (const entry of entries) stored.set(entry.packageId, { handle: { namespace: "test", key: entry.packageKey, packageId: entry.packageId, packageHash: { value: `stored-${entry.packageId}` } }, package: { packageId: entry.packageId, song }, assetPaths: ["song.ogg"] });
@@ -781,7 +806,13 @@ function familyConsumer(audio = null, preparedSong = null, sourceProvider = "bea
     canonicalJson: value => canonicalJson(structuredClone(value)), prefixedSha256, validateGeneratedAudioManifest, verifyGeneratedAudio, generatedAudioManifestEntry, TextDecoder, TextEncoder,
     // Existing unit seam executes the production worker body; browser transport is
     // separately covered by package-import-client tests, not claimed as installed.
-    prepareRenderedSourceFamily: (bundle, song, source, options) => prepareConvertedSongInMemory(bundle, song, source, options),
+    // 51lp1: Root hands the import worker response TEXT and receives encoded JSON.
+    prepareRenderedSourceFamily: async (jsonText, song, source, options) => {
+      assert.equal(typeof jsonText, 'string', 'Root posts text, not a parsed bundle, to the import worker');
+      const family = await prepareEncodedSongInMemory(jsonText, song, source, options);
+      rebound.push({ jsonText, family }); return family;
+    },
+    songPrepMeasure: () => {},
     contentSource: (value) => value, playableContent: () => true,
     rulesetIds: [flow], conversionRecipeIds: [], boxingGameplayRulesetIds: [], flowGameplayRulesetIds: [flow], gameplayRulesetIds: { flow },
     stringList: (value) => value, isBoxingColliderRulesetId: () => false, flowReimportReason: () => false, reimportReason: () => null,
@@ -801,7 +832,7 @@ function familyConsumer(audio = null, preparedSong = null, sourceProvider = "bea
     configureGameplayFromContent() { events.push("configure"); }, syncContentPlayback() {}, publish() {}, renderPresenters() { renders += 1; }
   });
   const warm = (controller = new AbortController(), checkpoint = async () => {}) => game[Symbol.for("aerobeat.web-assembly.internal-next-package-family")](selection, { signal: controller.signal, checkpoint });
-  return { game, graph, events, stored, entries, selection, reads, freshness, freshnessEvents, invalidatePersistence: () => { persistenceIdentity = Object.freeze({}); }, renders: () => renders, mutateAuthoring: () => { authoringSnapshot = Object.freeze({ state: "completed" }); }, owner: { graph }, warm, stale: () => { stale = true; } };
+  return { game, graph, events, stored, entries, selection, reads, rebound, freshness, freshnessEvents, invalidatePersistence: () => { persistenceIdentity = Object.freeze({}); }, renders: () => renders, mutateAuthoring: () => { authoringSnapshot = Object.freeze({ state: "completed" }); }, owner: { graph }, warm, stale: () => { stale = true; } };
 }
 
 for (const provider of ['aerobeat-api-beatsaver', 'aerobeat-api-upload', '', 'unknown-provider']) {
@@ -1632,13 +1663,14 @@ async function memoryConsumer(t, schemaVersion = null, difficulties = ['Easy', '
     }
   });
   const content = createAeroContentRuntime(); t.after(() => content.destroy());
-  const contentSignals = [], siblingInputs = [], preparations = [], preparedLoads = [], releases = [];
+  const contentSignals = [], siblingInputs = [], preparations = [], encodedPreparations = [], preparedLoads = [], releases = [];
   f.graph.content = { ...content,
     setPlaybackState(value) { return content.setPlaybackState({ ...value }); },
     // VM-created wrappers/options cross a realm here. Normalize only the harness
     // realm; the browser's actual Root and SDK share one. Keep originals for alias
     // assertions before the real normal SDK captures and validates its snapshot.
     async preparePackageFamily(wrappers, options) { preparations.push(wrappers); return content.preparePackageFamily(structuredClone(wrappers), { ...options }); },
+    async prepareEncodedPackageFamily(text, options) { encodedPreparations.push({ text, options }); return content.prepareEncodedPackageFamily(text, { ...options, assets: structuredClone(options.assets) }); },
     async loadPreparedPackage(handle, id, options) { contentSignals.push(options.signal); preparedLoads.push({ handle, id, options }); return content.loadPreparedPackage(handle, id, { ...options }); },
     releasePreparedPackageFamily(handle) { releases.push(handle); return content.releasePreparedPackageFamily(handle); },
     async loadPackage() { assert.fail('owned memory selection must use the SDK handle, not revalidate the wrapper'); },
@@ -1658,7 +1690,7 @@ async function memoryConsumer(t, schemaVersion = null, difficulties = ['Easy', '
     f.game.libraryView = { ...f.game.libraryView, selectedCollectionId: selection.collectionId, selectedPackageId: packageId };
     return f.game.selectLibraryPackage({ collectionId: selection.collectionId, packageId }, 1, f.owner);
   };
-  return { ...f, bundle, originalBundle, song, family, selection, select, loads, caches, emissions, cacheResult, contentSignals, siblingInputs, preparations, preparedLoads, releases, originalAuthoring };
+  return { ...f, bundle, originalBundle, song, family, selection, select, loads, caches, emissions, cacheResult, contentSignals, siblingInputs, preparations, encodedPreparations, preparedLoads, releases, originalAuthoring };
 }
 
 test('Root manual initial difficulty selects exact public Content IDs/hashes and matching warm song', async t => {
@@ -1696,8 +1728,8 @@ test('captured manual difficulty crosses actual host/API DTO into the exact publ
   const f = await memoryConsumer(t);
   const host = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
   const api = readFileSync(new URL('../src/integration/api-content.js', import.meta.url), 'utf8');
-  const callbackStart = host.indexOf('const nextSong = createNextSongPreparation(') + 'const nextSong = createNextSongPreparation('.length;
-  const callback = host.slice(callbackStart, host.indexOf('}, async (selection', callbackStart) + 1);
+  const callbackStart = host.indexOf('async function prepareWorkoutSong(');
+  const callback = host.slice(callbackStart, host.indexOf('\n}', callbackStart) + 2);
   const apiStart = api.indexOf('async (map, via, background) =>');
   const apiPrepare = api.slice(apiStart, api.indexOf('\n    /** @param {CatalogPlaylist} playlist */', apiStart)).trim().replace(/,$/, '');
   const checkpoint = api.slice(api.indexOf('async function songCheckpoint('), api.indexOf('\n/** Report only'));
@@ -1831,7 +1863,11 @@ for (const annotations of [null, 3]) test(`real source edits reach actual Root n
   bundle.audioManifest.verify.sha256 = sha256(originalAudio);
   bundle.audioManifest.edits = { leadSeconds: 0.0259, gainDb: 6.016 };
   const before = structuredClone(bundle), calls = []; let decodes = 0, encodes = 0;
-  f.graph.content.prepareEncodedPackageFamily = () => assert.fail('source audio must not use original family JSON/hash fast path');
+  // 51lp1: source audio must not reuse the ORIGINAL response text/hashes, and must
+  // not walk or clone package objects on the playing thread either. The import
+  // worker receives the response text and Content receives its rebound encoded family.
+  const encodedBefore = f.encodedPreparations.length, reboundBefore = f.rebound.length;
+  f.graph.content.preparePackageFamily = () => assert.fail('source audio must not walk rebound package wrappers on the main thread');
   const api = createApiClient({ signedIn: () => true, getToken: async () => 'unit-api-token', fetch: async (input, options) => {
     calls.push(String(input));
     const provider = providerZipResponse(input, options, archive);
@@ -1853,8 +1889,18 @@ for (const annotations of [null, 3]) test(`real source edits reach actual Root n
   assert.deepEqual(nativeAudio.decoded.at(-1), [...originalAudio], 'normal Audio decodes original verified bytes exactly once');
   const family = f.game.memorySongFamilies.get(selection.collectionId);
   assert.equal(family.entries.length, bundle.packages.length);
+  assert.equal(f.rebound.length, reboundBefore + 1, 'one import worker pass');
+  const { jsonText: workerText, family: reboundFamily } = f.rebound.at(-1);
+  assert.deepEqual(JSON.parse(workerText), bundle, 'import worker receives the actual response text');
+  assert.equal(f.encodedPreparations.length, encodedBefore + 1, 'Content uses the encoded path once');
+  const { text: contentText, options: contentOptions } = f.encodedPreparations.at(-1);
+  assert.equal(contentText, reboundFamily.familyJson, 'Content receives the worker-rebound family, not the original response text');
+  assert.equal(contentOptions.assets, reboundFamily.assets);
+  const encoded = JSON.parse(contentText);
   for (let i = 0; i < family.entries.length; i++) {
-    const wrapper = family.entries[i].wrapper;
+    const wrapper = { ...encoded.packages[i], assets: reboundFamily.assets, ...(encoded.musicalVariants ? { musicalVariants: encoded.musicalVariants } : {}) };
+    assert.equal(family.entries[i].wrapper.packageHash, wrapper.packageHash, 'host summary carries the same rebound hash');
+    assert.deepEqual(family.entries[i].wrapper.package.song, wrapper.package.song);
     assert.equal(wrapper.package.song.audio.contentHash, actualHash);
     assert.equal(wrapper.assets[0].hash, actualHash);
     assert.deepEqual(wrapper.assets[0].bytes, originalAudio);
@@ -1951,7 +1997,7 @@ test('Preview encoded native family uses original response text and joins one re
   };
   const previous = f.game.memorySongFamilies.get(f.selection.collectionId);
   const work = f.game.prepareConvertedSong(f.bundle, f.song, f.family.source, {
-    signal: controller.signal, deferRefresh: true, prewarmAudio: true, encodedFamilyJson: jsonText
+    signal: controller.signal, deferRefresh: true, prewarmAudio: true, prewarmPrograms: true, encodedFamilyJson: jsonText
   });
   void work.catch(() => {});
   await Promise.all([contentReady.promise, audio.decoding.promise]);
@@ -1968,12 +2014,21 @@ test('Preview encoded native family uses original response text and joins one re
   controller.abort(); assert.equal(calls[0].signal.aborted, true);
 });
 
+test('run-owned lookahead decodes audio without warming programs mid-song', { timeout: 3000 }, async t => {
+  const f = await memoryConsumer(t), audio = await controlledMemoryAudio(t, f), controller = new AbortController();
+  t.after(() => controller.abort());
+  f.graph.renderer = { prepareGameplayPrograms: () => assert.fail('the playing graph already warmed its programs') };
+  const selection = await f.game.prepareConvertedSong(f.bundle, f.song, f.family.source, { signal: controller.signal, deferRefresh: true, prewarmAudio: true });
+  assert.equal(selection.collectionId, f.selection.collectionId);
+  assert.equal(audio.decoded.length, 2, 'the next song still decodes off-thread ahead of advance');
+});
+
 for (const outcome of ['false', 'abort']) test(`Preview program warmup ${outcome} refuses publication and releases prepared family`, { timeout: 3000 }, async t => {
   const f = await memoryConsumer(t), controller = new AbortController(), warm = deferred(), entered = deferred();
   t.after(() => controller.abort());
   const previous = f.game.memorySongFamilies.get(f.selection.collectionId), released = f.releases.length;
   f.graph.renderer = { prepareGameplayPrograms() { entered.resolve(); return warm.promise; } };
-  const work = f.game.prepareConvertedSong(f.bundle, f.song, f.family.source, { signal: controller.signal, deferRefresh: true, prewarmAudio: true });
+  const work = f.game.prepareConvertedSong(f.bundle, f.song, f.family.source, { signal: controller.signal, deferRefresh: true, prewarmAudio: true, prewarmPrograms: true });
   await entered.promise;
   if (outcome === 'abort') controller.abort(); else warm.resolve(false);
   await assert.rejects(work);

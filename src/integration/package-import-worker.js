@@ -75,6 +75,44 @@ export async function prepareConvertedSongInMemory(bundle, song, source, { signa
   return { collectionId, packageId: entries[0].packageId, source, song, bundle, entries, collection };
 }
 
+/** Host-side summary of one rebound package: identity, song record and the
+ * converter provenance Root reads on selection (packageCarriesConverterProfile).
+ * Chart beats and trace payloads stay in the worker.
+ * @param {Record<string, any>} pkg */
+export function packageSummary(pkg) {
+  /** @param {unknown} value @param {string[]} keys */
+  const pick = (value, keys) => value && typeof value === "object"
+    ? Object.fromEntries(keys.filter(key => Object.hasOwn(value, key)).map(key => [key, /** @type {Record<string, unknown>} */ (value)[key]])) : value;
+  const trace = pkg.conversionTrace;
+  return { packageId: pkg.packageId, songName: pkg.songName, song: pkg.song, source: pkg.source,
+    ...(trace && typeof trace === "object" ? { conversionTrace: { ...pick(trace, ["converterProfile"]),
+      ...(Array.isArray(trace.boxing) ? { boxing: trace.boxing.map(entry => pick(entry, ["converterProfile", "chartId"])) } : {}),
+      ...(Array.isArray(trace.flow) ? { flow: trace.flow.map(entry => pick(entry, ["converterProfile"])) } : {}) } } : {}),
+    ...(Array.isArray(pkg.charts) ? { charts: pkg.charts.map(chart => chart && typeof chart === "object"
+      ? { ...pick(chart, ["mode", "chartId"]), ...(chart.prototype && typeof chart.prototype === "object" ? { prototype: pick(chart.prototype, ["converterProfile", "rulesetId"]) } : {}) } : chart) } : {}) };
+}
+
+/** 51lp1: parse the original response text here and return the rebound family
+ * as encoded JSON plus its shared assets, so the host never walks package graphs.
+ * Content's normal encoded-family Worker parses and fully validates that text.
+ * @param {string} jsonText Original API response text.
+ * @param {Uint8Array} song
+ * @param {import("./api-content.js").ExportedSource} source
+ * @param {{signal?: AbortSignal}} [options]
+ */
+export async function prepareEncodedSongInMemory(jsonText, song, source, options = {}) {
+  if (typeof jsonText !== "string" || !jsonText) throw new TypeError("Encoded converted chart bundle required");
+  const { collectionId, packageId, entries } = await prepareConvertedSongInMemory(JSON.parse(jsonText), song, source, options);
+  const { assets, musicalVariants } = entries[0].wrapper;
+  // Generated v1 bundle form: one shared sidecar and asset list for every package.
+  const familyJson = JSON.stringify({ schema: "aerobeat/generated-converted-charts", version: 1,
+    packages: entries.map(({ wrapper }) => ({ package: wrapper.package, packageHash: wrapper.packageHash })),
+    ...(musicalVariants ? { musicalVariants } : {}) });
+  return { collectionId, packageId, familyJson, assets,
+    entries: entries.map(({ packageId, difficultyId, label, wrapper }) =>
+      ({ packageId, difficultyId, label, wrapper: { package: packageSummary(wrapper.package), packageHash: wrapper.packageHash } })) };
+}
+
 /**
  * @param {Parameters<typeof exportConvertedPackages>[0]["bundle"]} bundle
  * @param {Uint8Array} song
@@ -92,15 +130,15 @@ export async function materializeConvertedSong(bundle, song, source, store) {
 
 // The exported operation also runs in Node source tests without constructing a Worker.
 if (typeof self !== "undefined" && typeof document === "undefined") {
-  self.onmessage = async ({ data: { operation, bundle: input, cacheJson, song, source } }) => {
+  self.onmessage = async ({ data: { operation, bundle: input, cacheJson, jsonText, song, source } }) => {
     let store;
     try {
-      const bundle = cacheJson === undefined ? input : JSON.parse(cacheJson);
       if (operation === "prepare-memory") {
-        const { bundle: _bundle, source: _source, ...family } = await prepareConvertedSongInMemory(bundle, song, source);
-        // All wrappers and family.song share this buffer; transfer it back only once.
-        self.postMessage({ ok: true, family }, [family.song.buffer]);
+        const family = await prepareEncodedSongInMemory(jsonText, song, source);
+        // The audio asset is this worker's private copy; transfer it back once.
+        self.postMessage({ ok: true, family }, [family.assets[0].bytes.buffer]);
       } else {
+        const bundle = cacheJson === undefined ? input : JSON.parse(cacheJson);
         store = createIndexedDbPersistenceAdapter();
         const selection = await materializeConvertedSong(bundle, song, source, store);
         // IndexedDB collection read-back validates every chart. Keep this work

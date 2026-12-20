@@ -261,6 +261,7 @@ function fixture({storage, search = ''} = {}) {
     return screen;
   };
   const context = {
+    setTimeout, clearTimeout,
     feverEnvelope: createFeverEnvelope(),
     createGlobalScores, leaderboardPreference, publicSharing, leaderboardBoard, leaderboardRun, crypto: webcrypto,
     boardChoices, createSongBoards, songBoard,
@@ -1488,7 +1489,8 @@ test('unified queued start binds native incoming observer only after owned ready
   const play = source.slice(source.indexOf('async function playSong('), source.indexOf('async function playDownloaded('));
   assert.match(play, /await playLibrarySong\(run, selection, options, check\);\s*check\(\);/);
   assert.match(play, /if \(!owns\(\)\) return;\s*run\.preparation = null;\s*run\.hostedStarted = true;\s*say\(""\);\s*mountFlatGameplay\(run\);/);
-  assert.match(play, /const playOptions = \{ \.\.\.options, purpose: run\.purpose, awaitReady: true, beforeStart: \(\) => prepareNextSong\(run, options\) \}/);
+  assert.match(play, /const playOptions = \{ \.\.\.options, purpose: run\.purpose, awaitReady: true \}/);
+  assert.match(play, /mountFlatGameplay\(run\);\s*scheduleNextSong\(run\);/, 'next-song prep is armed only after the owned ready start');
   assert.match(play, /if \(run\.xr\) await game\.playInHostedVr\(host, selection, playOptions\);\s*else await game\.playInHosted\(host, selection, playOptions\);\s*check\(\);/);
 });
 
@@ -1617,6 +1619,8 @@ for (const xr of [false, true]) for (const action of ['restart', 'nextSong']) te
   let cancelled = 0;
   run.preparation = { status: 'loading', operation: { cancel() { cancelled++; } } };
   const actions = gameplayActions(f, 'paused');
+  // Home's speculative Daily prep may already have been cleared on entering the run.
+  const clearsBefore = f.calls.filter(v => v[0] === 'next-clear').length;
   assert.equal(typeof actions[action], 'function');
   if (action === 'nextSong') assert.equal(c.flatUi.view.canNextSong, true);
   actions[action]();
@@ -1625,7 +1629,7 @@ for (const xr of [false, true]) for (const action of ['restart', 'nextSong']) te
   run.preparation = null;
   actions[action](); actions[action]();
   assert.equal(f.calls.filter(v => v[0] === 'end-hosted').length, 1); assert.equal(cancelled, 0);
-  assert.equal(f.calls.filter(v => v[0] === 'next-clear').length, 1);
+  assert.equal(f.calls.filter(v => v[0] === 'next-clear').length - clearsBefore, 1);
   assert.equal(f.calls.filter(v => v[0] === 'play-song').length, 0);
   assert.equal(run.exiting, true);
   const view = c.flatUi.view;

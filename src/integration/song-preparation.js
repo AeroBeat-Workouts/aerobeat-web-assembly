@@ -33,6 +33,7 @@ export function createSongPreparation({ timeoutMs = SONG_PREPARATION_TIMEOUT_MS,
   /** @type {ReturnType<typeof setTimeout> | undefined} */
   let timer;
   const importSteps = new Set();
+  let workoutIndex = 0;
   // Ordered checkpoints, not an estimate of remaining time. Cached songs skip
   // stages; repeated polls and secondary downloads must not rewind the bar.
   // Reserve the final step for native readiness, when Between is removed.
@@ -51,8 +52,12 @@ export function createSongPreparation({ timeoutMs = SONG_PREPARATION_TIMEOUT_MS,
   };
   const report = (next) => {
     if (settled || controller.signal.aborted) return;
-    // A new import milestone proves forward motion. Polls and replayed events do not.
-    if (next.phase === 'import' && !importSteps.has(next.state)) {
+    // Each new song gets its own budget. Polls and replayed events cannot extend it.
+    if (Number.isInteger(next.workoutIndex) && next.workoutIndex > workoutIndex) {
+      workoutIndex = next.workoutIndex;
+      progress.job = undefined;
+      arm();
+    } else if (next.phase === 'import' && !importSteps.has(next.state)) {
       importSteps.add(next.state);
       arm();
     } else if (typeof next.phase === 'string' && next.phase !== progress.phase) {

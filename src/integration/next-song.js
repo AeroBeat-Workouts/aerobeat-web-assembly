@@ -5,6 +5,9 @@
 /** @typedef {{done?: Readonly<{provider: string, mapId: string, selector: string, chartKey: string, packageSha256: string}>}} SelectedPick */
 /** @typedef {{signal: AbortSignal, checkpoint: () => Promise<void>, background: boolean, waitForTurn?: () => Promise<void>, resumeJob?: SongJob, selectedPick?: SelectedPick, onProgress: (progress: SongProgress) => void}} SongPreparationOptions */
 
+/** How far into the current song the run-owned next-song lookahead starts. */
+export const NEXT_SONG_LOOKAHEAD_DELAY_MS = 10000;
+
 /** Yield to a real host task, not a microtask or an idle-only background queue.
  * @param {AbortSignal} signal @returns {Promise<void>}
  */
@@ -18,6 +21,13 @@ export function backgroundSongTask(signal) {
     signal.addEventListener('abort', abort, { once: true });
     channel.port2.postMessage(null);
   });
+}
+
+/** 51lp1: permanent, cheap User Timing for song preparation (`songprep:*`).
+ * Visible in DevTools Performance and `performance.getEntriesByType("measure")`.
+ * @param {string} name @param {number} start `performance.now()` at the start */
+export function songPrepMeasure(name, start) {
+  try { performance.measure(`songprep:${name}`, { start, end: performance.now() }); } catch { /* timing is optional */ }
 }
 
 /** Stop waiting promptly even if a provider does not settle after abort. No timer.

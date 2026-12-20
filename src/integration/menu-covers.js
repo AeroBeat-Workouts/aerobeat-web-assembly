@@ -12,6 +12,7 @@ export function menuCovers(menu, imageFor, refresh) {
   function release(entry) {
     clearTimeout(entry.timer);
     clearTimeout(entry.fade);
+    entry.resolve?.();
     entry.handle?.coverTexture.destroy();
   }
   function retain(entry) {
@@ -22,7 +23,7 @@ export function menuCovers(menu, imageFor, refresh) {
     return entry;
   }
   function retire(entry) {
-    if (!entry || entry.fade || entry.unused) return;
+    if (!entry || entry.fade || entry.unused || entry.workoutRoute === route) return;
     entry.fade = setTimeout(() => {
       entry.unused = true;
       // PlayCanvas coalesces callbacks onto the same texture. Keep the URL
@@ -59,6 +60,7 @@ export function menuCovers(menu, imageFor, refresh) {
       }
       if (entry.done || disposed) { texture?.destroy(); return; }
       entry.done = true;
+      entry.resolve?.();
       clearTimeout(entry.timer);
       active--;
       if (entries.get(url) !== entry || error || texture?.width !== size || texture?.height !== size || !texture._compressed) {
@@ -94,9 +96,27 @@ export function menuCovers(menu, imageFor, refresh) {
         if (route !== next) return;
         if (heroRoute !== route) this.select(null);
         for (const entry of entries.values()) {
-          if (entry.size === 256 && entry.route !== route) retire(entry);
+          if (entry.route !== route && (entry.size === 256 || entry.workoutRoute != null)) retire(entry);
         }
       };
+    },
+    // Pin both artwork sizes across song changes, then retire on the next menu route.
+    prepareWorkout(maps) {
+      const pending = [];
+      for (const { cover, coverVariants: variants } of maps) {
+        if (!supported || !variants?.ktx256) {
+          this.small(cover, variants);
+          continue;
+        }
+        for (const size of [256, 512]) {
+          const url = variants[`ktx${size}`];
+          if (!url) continue;
+          const entry = request(url, size);
+          entry.workoutRoute = route;
+          if (!entry.done) pending.push(entry.ready ??= new Promise(resolve => { entry.resolve = resolve; }));
+        }
+      }
+      return Promise.all(pending);
     },
     small(original, variants) {
       if (supported && variants?.ktx256) {
@@ -108,7 +128,10 @@ export function menuCovers(menu, imageFor, refresh) {
     select(variants) {
       const url = supported && variants?.ktx512;
       heroRoute = route;
-      if (url === heroUrl) return;
+      if (url === heroUrl) {
+        if (entries.has(url)) retain(entries.get(url));
+        return;
+      }
       clearTimeout(settle);
       retire(entries.get(heroUrl));
       heroUrl = url;

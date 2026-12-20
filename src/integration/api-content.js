@@ -37,7 +37,7 @@ import { resolveSongAudioPreview } from "./song-audio-preview.js";
 /** @typedef {typeof import('./generated-audio-codecs.js').decode} LegacyDecoder */
 /** @typedef {typeof import('./generated-audio-codecs.js').encodeVorbis} LegacyEncoder */
 import { resolveCatalogEntry } from "./catalog.js";
-import { songPreparationWait } from "./next-song.js";
+import { songPrepMeasure, songPreparationWait } from "./next-song.js";
 import { playlistRemoval } from "./dmca-ui.js";
 
 
@@ -98,7 +98,7 @@ export function createApiClient({ fetch: fetchImpl = globalThis.fetch.bind(globa
           // Keep the native response, not a reserialized package graph. Root still
           // reads normal transport metadata; Content parses/validates its own text.
           jsonText = await songPreparationWait(response.text(), signal);
-          body = obj(JSON.parse(jsonText));
+          body = await parseSongPackage(jsonText, signal);
         } else body = obj(await songPreparationWait(response.json(), signal));
       } catch { signal?.throwIfAborted(); body = null; jsonText = undefined; }
       signal?.throwIfAborted();
@@ -333,17 +333,19 @@ function pollDelay(signal) {
 }
 
 /** Retry only an explicitly transient package read, within the original 12s window.
- * @param {ApiClient} api @param {string} path @param {AbortSignal} [signal] */
-async function getSongPackage(api, path, signal) {
+ * Only baseline/stored BeatSaver packages go without the bearer (CDN-cacheable).
+ * Selected-variant reads are tier-gated and private packages are owner-scoped.
+ * @param {ApiClient} api @param {boolean} auth @param {string} path @param {AbortSignal} [signal] */
+async function getSongPackage(api, auth, path, signal) {
   const started = performance.now();
-  const response = await api.getJson(path, { signal, retainJsonText: true });
+  const response = await api.getJson(path, { auth, signal, retainJsonText: true });
   if (response.status !== 503 || response.body?.retryable !== true) return response;
   const remaining = Math.floor(12000 - (performance.now() - started));
   if (remaining <= 1000) return response;
   const deadline = AbortSignal.timeout(remaining);
   const retrySignal = signal ? AbortSignal.any([signal, deadline]) : deadline;
   await pollDelay(retrySignal);
-  return api.getJson(path, { signal: retrySignal, retainJsonText: true });
+  return api.getJson(path, { auth, signal: retrySignal, retainJsonText: true });
 }
 
 /** The normal service echoes the normalized four-key selector, not an annotation wire DTO.
@@ -387,6 +389,46 @@ async function resolveSongJob(api, song, ports, selector, via, initialPick) {
   }
 }
 
+/** Yield before the remaining main-thread metadata pass on both network and cache hits.
+ * @param {string} jsonText @param {AbortSignal} [signal] */
+async function parseSongPackage(jsonText, signal) {
+  const scheduler = /** @type {{scheduler?: {yield?: () => Promise<void>}}} */ (/** @type {unknown} */ (globalThis)).scheduler;
+  if (typeof scheduler?.yield === 'function') await songPreparationWait(scheduler.yield(), signal);
+  const parsed = performance.now();
+  const body = obj(JSON.parse(jsonText));
+  songPrepMeasure('parse', parsed);
+  return body;
+}
+
+/** Reuse selected public-source charts only after DONE. The caller still requires
+ * fresh matching authorized metadata on every hit. Never cache private providers.
+ * @param {ApiClient} api @param {string} path @param {string} digest
+ * @param {Promise<void>} metadata @param {AbortSignal} [signal] */
+async function selectedBeatSaverPackage(api, path, digest, metadata, signal) {
+  const prefix = 'https://aerobeat.invalid/selected/';
+  const key = `${prefix}${encodeURIComponent(digest)}${path}`;
+  let cache;
+  try {
+    if (globalThis.caches) cache = await songPreparationWait(caches.open('aerobeat-workout-v1'), signal);
+    const hit = cache && await songPreparationWait(cache.match(key), signal);
+    if (hit) {
+      const jsonText = await songPreparationWait(hit.text(), signal);
+      const body = await parseSongPackage(jsonText, signal);
+      if (Array.isArray(body.packages) && body.packages.length) return { status: 200, body, jsonText };
+    }
+  } catch { signal?.throwIfAborted(); }
+  const response = await getSongPackage(api, true, path, signal);
+  if (cache && response.status === 200 && response.jsonText && Array.isArray(response.body?.packages) && response.body.packages.length) {
+    await metadata;
+    try {
+      await songPreparationWait(cache.put(key, new Response(response.jsonText)), signal);
+      const charts = (await cache.keys()).filter(request => request.url.startsWith(prefix));
+      for (const oldest of charts.slice(0, -16)) await cache.delete(oldest);
+    } catch { signal?.throwIfAborted(); }
+  }
+  return response;
+}
+
 /** Selected requests must reach a matching final service record before package acquisition.
  * @param {ApiClient} api @param {{provider: string, mapId: string}} song @param {SongPorts} ports @param {string} selector @param {string} via */
 async function resolveSelectedSong(api, song, ports, selector, via) {
@@ -415,7 +457,10 @@ async function resolveSelectedSong(api, song, ports, selector, via) {
     if (metadata.body?.chartKey !== chartKey || metadata.body?.packageSha256 !== packageSha256) throw new Error("selected workout final identity mismatch");
     if (JSON.parse(selector).lane !== "off" && metadata.body?.laneChangesAvailable === false) throw new Error("no lane changes available for this song");
   });
-  const packageRequest = getSongPackage(api, selectedPath(`${base}/package`, selector), ports.signal);
+  const path = selectedPath(`${base}/package`, selector);
+  const packageRequest = song.provider === 'beatsaver'
+    ? selectedBeatSaverPackage(api, path, packageSha256, metadata, ports.signal)
+    : getSongPackage(api, true, path, ports.signal);
   const audioResponse = song.provider === "beatsaver" ? undefined : acquireSongAudio(api, song, ports, selector);
   // BeatSaver's exact source URL is known only after its package is validated.
   // Private providers retain the independent signed/owned audio transport.
@@ -482,9 +527,11 @@ async function renderSongAssets(api, song, ports) {
   const selector = selectedSelector(ports.recipe);
   songProgress(ports, { phase: "package" });
   const stored = storedDifficulty(song, ports);
+  // The service gates selected (Premium) variants on the bearer.
+  const auth = selector !== null || song.provider !== "beatsaver";
   const packageRequest = stored
-    ? getSongPackage(api, `${base}/package?charts=beatsaver&difficulty=${ports.beatsaverDifficulty}`, ports.signal)
-    : ports.packageResponse ?? getSongPackage(api, selectedPath(`${base}/package`, selector), ports.signal);
+    ? getSongPackage(api, auth, `${base}/package?charts=beatsaver&difficulty=${ports.beatsaverDifficulty}`, ports.signal)
+    : ports.packageResponse ?? getSongPackage(api, auth, selectedPath(`${base}/package`, selector), ports.signal);
   const beatsaver = song.provider === "beatsaver";
   const audioResponse = beatsaver ? null : ports.audioResponse ?? acquireSongAudio(api, song, ports, selector);
   void audioResponse?.catch(() => {});
@@ -540,6 +587,12 @@ async function renderSongAssets(api, song, ports) {
  * @returns {Promise<{collectionId: string, packageId: string, chartKey?: string}>}
  */
 export async function prepareApiSong(api, map, ports, say, via = "playlist") {
+  return importSongAssets(await acquireSongAssets(api, map, ports, via), ports);
+}
+
+/** Resolve a song once without occupying the native next-song slot.
+ * @param {ApiClient} api @param {ApiMap} map @param {SongPorts} ports @param {'daily'|'playlist'} via */
+async function acquireSongAssets(api, map, ports, via) {
   if (storedDifficulty(map, ports)) ports = { ...ports, readOnly: true };
   await songCheckpoint(ports);
   const beatsaver = map.provider === "beatsaver";
@@ -585,6 +638,13 @@ export async function prepareApiSong(api, map, ports, say, via = "playlist") {
   }
   if (!built.ok) throw Object.assign(new Error(built.reason), { signInRequired: 'signInRequired' in built && built.signInRequired === true });
   const source = { sourceProvider: map.provider, sourceId: map.mapId, songName: built.songName || map.songName };
+  return { built, source, chartKey };
+}
+
+/** @param {Awaited<ReturnType<typeof acquireSongAssets>>} assets @param {SongPorts} ports */
+async function importSongAssets({ built, source, chartKey }, ports) {
+  ports.signal?.throwIfAborted();
+  const beatsaver = source.sourceProvider === 'beatsaver';
   if (ports.importConverted && "bundle" in built) {
     try {
       songProgress(ports, { phase: "import" });
@@ -600,7 +660,7 @@ export async function prepareApiSong(api, map, ports, say, via = "playlist") {
       throw error;
     }
   }
-  if (!ports.importPackages || !("packages" in built)) return unavailable("this game cannot import API charts yet");
+  if (!ports.importPackages || !("packages" in built)) throw new Error(`${source.songName}: this game cannot import API charts yet`);
   songProgress(ports, { phase: "import" });
   const selection = await songPreparationWait(ports.importPackages(built.packages, { ...source, ...(beatsaver && "audioManifest" in built ? { audioManifest: built.audioManifest } : {}) }), ports.signal);
   await songCheckpoint(ports);
@@ -722,8 +782,26 @@ export function createApiContent({ game, say, search = globalThis.location?.sear
     // Parent's request-slot key; persisted/imported identity still comes from service packages.
     preparationKey: apiSongPreparationKey,
 
+    /** Acquire only. The run retains encoded bytes until its normal lookahead imports them.
+     * @param {ApiMap} map @param {'daily'|'playlist'} via
+     * @param {Omit<SongPorts, 'importPackages'|'importConverted'|'pick'>} options */
+    async download(map, via, options) {
+      const { built, chartKey, source } = await acquireSongAssets(api, map, { ...options, ...ports }, via);
+      if (!('bundle' in built)) throw new Error('Expected a converted song');
+      const jsonText = built.jsonText ?? JSON.stringify(built.bundle), song = built.song;
+      return async (/** @type {import('./next-song.js').SongPreparationOptions & {difficulty?: number, prewarmAudio?: boolean}} */ next) => {
+        next.signal.throwIfAborted();
+        const bundle = await parseSongPackage(jsonText, next.signal);
+        next.signal.throwIfAborted();
+        next.onProgress({ phase: 'import' });
+        const selection = await game.prepareConvertedSong(bundle, song, source, { ...next, encodedFamilyJson: jsonText, deferRefresh: next.background });
+        next.signal.throwIfAborted();
+        return chartKey === null ? selection : { ...selection, chartKey };
+      };
+    },
+
     /** @param {ApiMap} map @param {"daily" | "playlist"} [via]
-     * @param {{signal?: AbortSignal, checkpoint?: () => Promise<void>, recipe?: SelectedRecipe | null, beatsaverDifficulty?: number, resumeJob?: import('./next-song.js').SongJob, selectedPick?: import('./next-song.js').SelectedPick, background?: boolean, readOnly?: boolean, prewarmAudio?: boolean, onProgress?: (progress: SongProgress) => void}} [background]
+     * @param {{signal?: AbortSignal, checkpoint?: () => Promise<void>, recipe?: SelectedRecipe | null, beatsaverDifficulty?: number, resumeJob?: import('./next-song.js').SongJob, selectedPick?: import('./next-song.js').SelectedPick, background?: boolean, readOnly?: boolean, prewarmAudio?: boolean, prewarmPrograms?: boolean, onProgress?: (progress: SongProgress) => void}} [background]
      * Foreground now has a signal too; background:false distinguishes it from prefetch. */
     prepare: async (map, via, background) => {
       const signal = background?.signal;

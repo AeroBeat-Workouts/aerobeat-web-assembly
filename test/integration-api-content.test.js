@@ -88,6 +88,79 @@ test('stored BeatSaver never picks, generates, accepts fallback or consumes a ca
   assert.equal(calls.length, 1);
 });
 
+for (const recipe of [selectedRecipe('360', 'mixed', false), null]) test(`signed-in BeatSaver ${recipe ? 'selected package GET and its retry keep' : 'baseline package GET and its retry omit'} the bearer`, async () => {
+  const fixture = await sourceAudioFixture();
+  let packageReads = 0;
+  const transport = sourceTransport(fixture, { recipe, override: async (input) => {
+    if (new URL(input).pathname.endsWith('/package') && ++packageReads === 1) return Response.json({ retryable: true }, { status: 503 });
+  } });
+  await prepareApiSong(transport.api, map, { recipe, importPackages: null, decode: noFallback, encodeVorbis: noFallback,
+    importConverted: async bundle => ({ collectionId: 'source-family', packageId: bundle.packages[0].packageId }) }, noFallback);
+  const api = transport.calls.filter(call => call.url.hostname !== new URL(sourceDownloadUrl).hostname);
+  const packages = api.filter(call => call.url.pathname.endsWith('/package'));
+  assert.equal(packages.length, 2, 'first read and transient retry');
+  // The service answers 403 forbidden_tier to a selected read without a bearer.
+  assert.deepEqual(packages.map(call => call.auth), recipe ? ['Bearer unit-token', 'Bearer unit-token'] : [null, null]);
+  const others = api.filter(call => !call.url.pathname.endsWith('/package'));
+  if (recipe) {
+    assert.ok(others.some(call => call.method === 'POST'), 'pick submitted');
+    assert.ok(others.some(call => call.method === 'GET'), 'metadata read');
+  }
+  assert.ok(others.every(call => call.auth === 'Bearer unit-token'), 'every other API call keeps the bearer');
+});
+
+test('selected BeatSaver reuses exact package text only behind fresh authorization and matching digest', async t => {
+  const entries = new Map(), previous = globalThis.caches;
+  t.after(() => { if (previous === undefined) delete globalThis.caches; else globalThis.caches = previous; });
+  globalThis.caches = { open: async () => ({
+    match: async key => entries.get(key)?.clone(), put: async (key, value) => entries.set(key, value),
+    keys: async () => [...entries.keys()].map(url => ({ url }))
+  }) };
+  const fixture = await sourceAudioFixture(), recipe = selectedRecipe('360', 'mixed', false);
+  let denied = false;
+  const run = async digest => {
+    const transport = sourceTransport(fixture, { recipe, override: async (input, options) => {
+      if (denied && !options.method && new URL(input).pathname.endsWith('/' + map.mapId)) return Response.json({}, { status: 403 });
+    } });
+    transport.final.packageSha256 = digest;
+    await prepareApiSong(transport.api, map, { recipe, importConverted: async (bundle, audio, source, options) => {
+      assert.equal(options.encodedFamilyJson, JSON.stringify(fixture.bundle));
+      return { collectionId: 'selected', packageId: bundle.packages[0].packageId };
+    } }, noFallback);
+    assert.equal(transport.calls.filter(c => c.method === 'POST').length, 1);
+    return transport.calls.filter(c => c.url.pathname.endsWith('/package')).length;
+  };
+  assert.equal(await run('first'), 1);
+  assert.equal(await run('first'), 0);
+  denied = true;
+  await assert.rejects(run('first'));
+  denied = false;
+  assert.equal(await run('changed'), 1);
+});
+
+test('stored BeatSaver package omits the bearer; private packages keep it', async () => {
+  const fixture = await sourceAudioFixture(), transport = sourceTransport(fixture, { override: async (input) => {
+    const url = new URL(input);
+    if (url.pathname.endsWith('/package')) {
+      assert.equal(url.searchParams.get('charts'), 'beatsaver');
+      return Response.json(fixture.bundle);
+    }
+  } });
+  // The ordinary fixture body fails the stored-chart check after the read; only the request matters here.
+  await assert.rejects(prepareApiSong(transport.api, map, { beatsaverDifficulty: 4, importPackages: null, decode: noFallback, encodeVorbis: noFallback,
+    importConverted: noFallback }, noFallback), /Stored BeatSaver/);
+  assert.deepEqual(transport.calls.filter(call => call.url.pathname.endsWith('/package')).map(call => call.auth), [null]);
+  // Private providers' packages are owner-scoped and keep the bearer.
+  const privateCalls = [], priv = await privateFixture();
+  await prepareApiSong(createApiClient({ getToken: () => 'private-token', fetch: async (input, options = {}) => {
+    const url = new URL(input); privateCalls.push([url.pathname, new Headers(options.headers).get('authorization')]);
+    if (String(input) === signedAudioUrl) return new Response(priv.audio);
+    return Response.json(url.pathname.endsWith('/package') ? priv.bundle : { url: signedAudioUrl });
+  } }), upload, { importPackages: null, decode: noFallback, encodeVorbis: noFallback,
+    importConverted: async () => ({ collectionId: 'private', packageId: 'private' }) }, noFallback);
+  assert.deepEqual(privateCalls.find(([path]) => path.endsWith('/package')), [`/v1/maps/upload/${upload.mapId}/package`, 'Bearer private-token']);
+});
+
 async function privateFixture(provider = 'upload') {
   const fixture = await serverFinalFixture();
   fixture.bundle.audioManifest.source.provider = provider;
@@ -105,7 +178,9 @@ function sourceTransport(fixture, { recipe = null, override, token = 'unit-token
     if (signal && String(input) !== sourceDownloadUrl) assert.equal(options.signal, signal);
     if (signal && String(input) === sourceDownloadUrl) assert.equal(options.signal?.aborted, signal.aborted, 'vendor composes cancellation with its normal transport timeout');
     assert.ok(!url.pathname.endsWith('/audio'), 'BeatSaver never requests an AeroBeat audio proxy or signed audio URL');
-    if (String(input) === sourceDownloadUrl) assert.equal(auth, null);
+    // Baseline BeatSaver packages are shared/CDN-cacheable: no athlete bearer.
+    // Selected (Premium) variant packages are tier-gated and keep it.
+    if (String(input) === sourceDownloadUrl || (!recipe && url.pathname.endsWith('/package'))) assert.equal(auth, null);
     else assert.equal(auth, token ? `Bearer ${token}` : null);
     const response = await override?.(input, options, calls);
     if (response) return response;
@@ -353,7 +428,8 @@ for (const cached of [true, false]) test(`actual app Preview caller refresh/diff
     game: { prepareConvertedSong: async () => { imports++; return { collectionId: 'warm', packageId: 'warm' }; } } });
   // Execute the real app callback, not a duplicate forwarding implementation.
   const app = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
-  const callback = app.split('const nextSong = createNextSongPreparation(')[1].split('}, async (selection, { signal }) =>')[0] + '}';
+  const start = app.indexOf('async function prepareWorkoutSong(');
+  const callback = app.slice(start, app.indexOf('\n}', start) + 2);
   const prepare = new Function('apiContent', 'selectedApiRecipe', `return (${callback});`)(content, () => null);
   let completed = deferred();
   const owner = createNextSongPreparation(async (...args) => { try { return await prepare(...args); } finally { completed.resolve(); } });

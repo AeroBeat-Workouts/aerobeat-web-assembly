@@ -9,6 +9,7 @@ import { sourceAudioFixture, providerZipResponse, sha256 } from './source-audio-
 import vm from 'node:vm';
 import { createNextSongPreparation } from '../src/integration/next-song.js';
 import { createRunRecipe, selectedApiRecipe } from '../src/integration/run-recipe.js';
+import { previewQueue } from '../src/integration/preview-order.js';
 
 function deferred() {
   let resolve;
@@ -36,7 +37,10 @@ async function harness({ fetchResponse, provider = 'beatsaver' } = {}) {
   const content = createApiContent({ game, say() {}, signedIn: () => true, getToken: () => 'unit-preview-token', fetch: async (input, options = {}) => {
     const url = new URL(input), body = options.body ? JSON.parse(options.body) : null;
     http.push({ url, options, body });
-    const external = url.href === signedUrl || url.href === sourceDownloadUrl;
+    // Baseline BeatSaver packages are CDN-cacheable and never carry the athlete bearer;
+    // selected (musicalVariants) package reads keep it for the service's tier check.
+    const external = url.href === signedUrl || url.href === sourceDownloadUrl ||
+      (provider === 'beatsaver' && url.pathname.endsWith('/package') && !url.searchParams.has('musicalVariants'));
     assert.equal(new Headers(options.headers).get('authorization'), external ? null : 'Bearer unit-preview-token');
     if (provider === 'beatsaver') assert.ok(!url.pathname.endsWith('/audio'), 'BeatSaver never uses the API audio proxy');
     if (fetchResponse) {
@@ -61,16 +65,82 @@ async function harness({ fetchResponse, provider = 'beatsaver' } = {}) {
 const prepare = (h, selected = recipe(), options = {}) => h.content.prepare({ ...map, provider: h.provider }, 'daily', { recipe: selected, background: false, ...options });
 
 const app = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
+test('Workout download waits for native lookahead before importing and never repeats the pick', async () => {
+  const h = await harness();
+  const load = await h.content.download(map, 'daily', { recipe: recipe(), signal: new AbortController().signal });
+  assert.equal(h.imports.length, 0);
+  assert.equal(h.http.filter(call => call.options.method === 'POST').length, 1);
+  const count = h.http.length;
+  await assert.rejects(load({ signal: AbortSignal.abort() }), { name: 'AbortError' });
+  assert.equal(h.imports.length, 0);
+  const selected = await load({ signal: new AbortController().signal, background: true, prewarmAudio: true, onProgress() {} });
+  assert.deepEqual(selected, { ...h.selection, chartKey: 'preview-exact-chart' });
+  assert.equal(h.imports[0].options.encodedFamilyJson, JSON.stringify(h.bundle));
+  assert.equal(h.imports[0].options.deferRefresh, true);
+  assert.equal(h.http.length, count);
+});
+
 function appFunction(name) {
   const start = app.search(new RegExp(`^(?:async )?function ${name}\\(`, 'm'));
   assert.ok(start >= 0, name);
   return app.slice(start, app.indexOf('\n}', start) + 2);
 }
+test('Workout retries only the missing download and primes the exact staged song on advance', async () => {
+  const h = previewApp();
+  await h.start();
+  const run = h.c.state.run, second = { ...map, mapId: 'second' }, third = { ...map, mapId: 'third' };
+  run.queue = [map, second, third];
+  const downloads = [], imports = [];
+  h.c.apiContent.download = async (song, via, options) => {
+    downloads.push(song.mapId);
+    if (song === third && !options.resumeJob) {
+      options.onProgress({ job: { location: 'job-3' } });
+      throw new Error('pending');
+    }
+    return async next => { imports.push([song.mapId, next.prewarmAudio]); return song.mapId; };
+  };
+  const stage = () => h.c.downloadRemainingSongs(run, 'daily', { signal: new AbortController().signal, onProgress() {} }, () => {});
+  await assert.rejects(stage(), /pending/);
+  await stage();
+  assert.deepEqual(downloads, ['second', 'third', 'third']);
+  assert.deepEqual(imports, []);
+  const owner = vm.runInContext('nextSong', h.c);
+  await owner.start(run, second, 'daily');
+  assert.equal(await owner.take(run, second, 'daily'), 'second');
+  assert.deepEqual(imports, [['second', true]]);
+});
+
+test('Workout stages each enabled video once, falls back to artwork and honors cancellation', async () => {
+  const h = previewApp();
+  await h.start();
+  const run = h.c.state.run, controller = new AbortController(), calls = [];
+  const video = 'https://example.test/one.mp4', missing = 'https://example.test/missing.mp4';
+  run.queue = [video, video, missing].map(video => ({ video, library: true }));
+  run.video = true;
+  h.c.workoutVideo = async (url, signal) => {
+    calls.push(url);
+    assert.equal(signal, controller.signal);
+    if (url === missing) throw new Error('unavailable');
+    return new Blob(['encoded video']);
+  };
+  const stage = () => h.c.downloadRemainingSongs(run, 'daily', { signal: controller.signal, onProgress() {} }, () => controller.signal.throwIfAborted());
+  await stage();
+  assert.deepEqual(calls, [video, missing]);
+  assert.equal(await run.videoFiles.get(video).text(), 'encoded video');
+  assert.equal(run.videoFiles.get(missing), null);
+  run.downloaded = false;
+  run.videoFiles.clear();
+  h.c.workoutVideo = async () => { controller.abort(); throw controller.signal.reason; };
+  await assert.rejects(stage(), { name: 'AbortError' });
+  assert.equal(run.videoFiles.size, 0);
+  assert.equal(run.downloaded, false);
+});
+
 function previewApp(prepareResult = async () => ({ collectionId: 'normal-family', packageId: 'normal-package' })) {
   const calls = [], consumed = [], played = [];
   const playlist = { id: 'daily', maps: [map] };
   const c = vm.createContext({
-    createNextSongPreparation, createRunRecipe, selectedApiRecipe,
+    createNextSongPreparation, createRunRecipe, selectedApiRecipe, previewQueue, videoEnabled: () => false, boardKey: value => value?.id ?? null, dataAccountId: () => 'athlete', crypto: globalThis.crypto,
     state: { mode: 'menu', run: null, athleteTier: 'admin' },
     vertical: { route: 'preview', playlist, difficulty: 'auto' },
     calibrationUi: { generation: 1, accountId: 'athlete', savedCommit: 'profile' },
@@ -80,7 +150,7 @@ function previewApp(prepareResult = async () => ({ collectionId: 'normal-family'
     content: { playlistOfTheDay: playlist, sources: { playlistOfTheDay: 'api-daily' } },
     round5Host: { active: true }, starting: false,
     choices: { mode: 'mixed', lane: 'off', knees: false }, modifiers: { speed: 1, mirror: false, locked: false },
-    previewChoices() { return c.choices; }, previewModifiers() { return c.modifiers; },
+    snapshots: 0, previewChoices() { c.snapshots++; return c.choices; }, previewModifiers() { return c.modifiers; },
     paidWorkoutAccess: () => true, isThemePickerTier: () => false, admitWorkout: () => true,
     closeCalibrationForPlay: async () => true, applyPlaylistTheme: async () => {},
     apiContent: { isApiSong: () => true, playlistStarted() {}, prepare: async (song, via, options) => {
@@ -89,8 +159,9 @@ function previewApp(prepareResult = async () => ({ collectionId: 'normal-family'
     playSong: async run => { played.push(await vm.runInContext('nextSong.take(state.run, state.run.map, "daily")', c)); },
   });
   const binding = app.slice(app.indexOf('const nextSong = createNextSongPreparation('), app.indexOf('/** GET /v1/inbox'));
-  vm.runInContext(binding + '\n' + ['clearPreviewPreparation', 'workoutPreparationSnapshot', 'matchingPreviewPreparation', 'preparePreviewSong', 'startRun'].map(appFunction).join('\n'), c);
-  return { c, calls, consumed, played, preview: () => c.preparePreviewSong(),
+  vm.runInContext(binding + '\n' + ['clearPreviewPreparation', 'workoutPreparationSnapshot', 'matchingPreviewPreparation', 'speculativeFirstSong', 'previewPreparationKey', 'preparePreviewSong', 'syncPreviewPreparation', 'startRun'].map(appFunction).join('\n'), c);
+  return { c, calls, consumed, played, playlist, preview: () => c.preparePreviewSong(),
+    tick: () => c.preparePreviewSong(true),
     start: () => c.startRun('play', playlist, map, true, playlist.maps),
     clear: () => c.clearPreviewPreparation() };
 }
@@ -105,6 +176,7 @@ for (const phase of ['cached', 'inflight']) test(`actual App promotes ${phase} P
   assert.deepEqual(h.calls[0].options.recipe.musicalVariants, owner.recipe.musicalVariants);
   assert.equal(h.calls[0].options.background, true); assert.equal(h.calls[0].options.deferRefresh, true);
   assert.equal(h.calls[0].options.prewarmAudio, true);
+  assert.equal(h.calls[0].options.prewarmPrograms, true, 'Home/Preview warm the renderer programs before song 1');
   assert.ok(Object.isFrozen(owner.recipe)); assert.ok(Object.isFrozen(owner.settings.modifiers));
   assert.equal(h.c.state.run, null); assert.equal(h.consumed.length, 0); assert.equal(h.played.length, 0);
   h.preview(); assert.equal(h.c.vertical.previewPreparation, owner);
@@ -112,6 +184,96 @@ for (const phase of ['cached', 'inflight']) test(`actual App promotes ${phase} P
   assert.equal(h.c.state.run, owner); assert.equal(h.calls.length, 1);
   assert.deepEqual(h.played, ['normal-selection']); assert.equal(h.consumed.length, 1);
   assert.equal(h.consumed[0][1].autoSelect, false);
+});
+
+test('run-owned next-song lookahead decodes audio but never warms renderer programs mid-song', async () => {
+  const h = previewApp(async () => 'next-selection');
+  const run = { purpose: 'play', recipe: createRunRecipe({ mode: 'flow', lane: 'off', knees: false }), settings: Object.freeze({ difficulty: 'auto' }) };
+  vm.runInContext('nextSong', h.c).start(run, map, 'playlist');
+  for (let i = 0; i < 8; i++) await turn();
+  assert.equal(h.calls.length, 1);
+  assert.equal(h.calls[0].options.background, true); assert.equal(h.calls[0].options.readOnly, false);
+  assert.equal(h.calls[0].options.prewarmAudio, true, 'off-thread decode keeps advance instant');
+  assert.equal('prewarmPrograms' in h.calls[0].options, false, 'no shader/GPU warm while a song plays');
+});
+
+// Home starts the Daily's first song for a Guest who has not opened Preview yet.
+function homeApp(prepareResult) {
+  const h = previewApp(prepareResult);
+  Object.assign(h.c.vertical, { route: 'home', playlist: null });
+  h.c.choices = { mode: 'flow', lane: 'off', knees: false };
+  // What selectPlaylist() sets when the Daily's Preview opens.
+  h.openPreview = () => Object.assign(h.c.vertical, { route: 'preview', playlist: h.playlist, charts: h.c.vertical.charts ?? 'aerobeat', previewOrder: undefined, songEdits: undefined });
+  return h;
+}
+
+for (const phase of ['cached', 'inflight']) test(`Home prepares the Daily's first song once and Start reuses it (${phase})`, async () => {
+  const wait = deferred();
+  const h = homeApp(async () => { if (phase === 'inflight') await wait.promise; return 'home-selection'; });
+  h.preview(); const owner = h.c.vertical.previewPreparation;
+  assert.ok(owner, 'Home starts the speculative Daily song');
+  for (let i = 0; i < 8; i++) await turn();
+  assert.equal(h.calls.length, 1); assert.equal(h.calls[0].song, map); assert.equal(h.calls[0].via, 'daily');
+  assert.equal(h.calls[0].options.background, true);
+  h.preview(); assert.equal(h.c.vertical.previewPreparation, owner, 'Home ticks keep one owner');
+  h.openPreview(); h.preview();
+  assert.equal(h.c.vertical.previewPreparation, owner, 'opening the Daily Preview reuses the Home owner');
+  assert.equal(h.calls[0].options.signal.aborted, false);
+  const running = h.start(); await turn(); wait.resolve(); await running;
+  assert.equal(h.c.state.run, owner); assert.equal(h.calls.length, 1, 'Start reuses the Home preparation');
+  assert.deepEqual(h.played, ['home-selection']); assert.equal(h.consumed.length, 1);
+});
+
+test('Home frame ticks skip unchanged state and restart only on a real change', async () => {
+  const h = homeApp(async () => 'home-selection');
+  h.preview(); for (let i = 0; i < 8; i++) await turn();
+  const owner = h.c.vertical.previewPreparation, built = h.c.snapshots;
+  for (let i = 0; i < 90; i++) h.tick();
+  assert.equal(h.c.snapshots, built, 'no snapshot work on unchanged frames');
+  assert.equal(h.c.vertical.previewPreparation, owner); assert.equal(h.calls.length, 1);
+  assert.equal(h.calls[0].options.signal.aborted, false);
+  h.c.vertical.difficulty = 4; h.tick();
+  assert.equal(h.c.snapshots, built + 1, 'a keyed change recomputes on the next frame');
+  assert.notEqual(h.c.vertical.previewPreparation, owner); assert.equal(h.calls[0].options.signal.aborted, true);
+  const replaced = h.c.vertical.previewPreparation, rebuilt = h.c.snapshots;
+  h.preview(); assert.equal(h.c.snapshots, rebuilt + 1, 'non-tick callers always recompute');
+  assert.equal(h.c.vertical.previewPreparation, replaced, 'and reuse a matching owner');
+});
+
+test('Home → Settings → Home keeps the same preparation', async () => {
+  const h = homeApp(async () => 'home-selection');
+  h.preview(); for (let i = 0; i < 8; i++) await turn();
+  const owner = h.c.vertical.previewPreparation;
+  h.c.vertical.route = 'settings'; h.preview(); h.tick();
+  assert.equal(h.c.vertical.previewPreparation, owner, 'a non-selection route leaves the slot alone');
+  h.c.vertical.route = 'home'; h.preview(); h.tick();
+  assert.equal(h.c.vertical.previewPreparation, owner); assert.equal(h.calls.length, 1);
+  assert.equal(h.calls[0].options.signal.aborted, false);
+  const app = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
+  assert.match(app, /if \(route\.startsWith\("setup"\)\) clearPreviewPreparation\(\);/, 'only Setup releases it on navigation');
+});
+
+test('Home prep is replaced when another playlist opens and skipped for removed or inadmissible choices', async () => {
+  const wait = deferred(); const h = homeApp(async () => wait.promise);
+  h.preview(); for (let i = 0; i < 8; i++) await turn();
+  const signal = h.calls[0].options.signal;
+  const other = { id: 'other', maps: [{ ...map, id: 'other-song' }] };
+  Object.assign(h.c.vertical, { route: 'preview', playlist: other, charts: 'aerobeat' });
+  h.preview(); for (let i = 0; i < 8; i++) await turn();
+  assert.equal(signal.aborted, true, 'one speculative song at a time');
+  assert.equal(h.calls.length, 2); assert.equal(h.calls[1].song.id, 'other-song');
+  wait.resolve('late');
+  for (const block of ['removed', 'loading', 'mouse', 'disconnected', 'unpaid-recipe', 'beatsaver-charts']) {
+    const g = homeApp();
+    if (block === 'removed') g.playlist.removed = true;
+    if (block === 'loading') g.playlist.source = 'loading';
+    if (block === 'mouse') g.c.vertical.input = 'mouse';
+    if (block === 'disconnected') g.c.game.isConnected = false;
+    if (block === 'beatsaver-charts') g.c.vertical.charts = 'beatsaver';
+    if (block === 'unpaid-recipe') { g.c.paidWorkoutAccess = () => false; g.c.choices = { mode: 'boxing', lane: 'off', knees: false }; }
+    g.preview(); for (let i = 0; i < 8; i++) await turn();
+    assert.equal(g.c.vertical.previewPreparation ?? null, null, block); assert.equal(g.calls.length, 0, block);
+  }
 });
 
 for (const phase of ['cached', 'inflight']) test(`ordinary Flow to Boxing replaces ${phase} preparation while Workout captures Boxing`, async () => {

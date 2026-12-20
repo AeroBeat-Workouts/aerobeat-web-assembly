@@ -138,7 +138,7 @@ function hook(name) {
 for (const kind of ['pending', 'failed', 'native-timeout']) test(`actual app preparation presents ${kind} without fabricated ready`, async () => {
   const run = { map, recipe: { musicalVariants: { mode: 'flow', knees: false } }, songs: [], position: 0, playlist: {}, settings: null };
   const state = { run, mode: 'game' }, views = [], errors = [];
-  const context = vm.createContext({ state, flatUi: {}, game: {}, nextSong: { clear() { run.cleared = true; }, async take(_run, _map, _via, options) {
+  const context = vm.createContext({ setTimeout, clearTimeout, state, flatUi: {}, game: {}, nextSong: { clear() { run.cleared = true; }, async take(_run, _map, _via, options) {
     options.onProgress({ phase: 'job', job: { ...job, state: kind === 'failed' ? 'failed' : kind === 'native-timeout' ? 'done' : 'leased' } });
     if (kind === 'failed') throw new Error('actual backend failed');
     return new Promise(() => {});
@@ -147,7 +147,8 @@ for (const kind of ['pending', 'failed', 'native-timeout']) test(`actual app pre
   content: {}, stopMenuCamera() {}, showHosted() {}, gameRunActive: () => true,
   flatGameView: () => ({ playlist: { songs: [] } }), showFlatGameplay: (_route, view) => views.push(view),
   console: { error: (...args) => errors.push(args) }, say() {}, mountFlatGameplay: () => assert.fail('pending/error cannot mount playing') });
-  vm.runInContext(`${hook('refreshSongPreparation')}\n${hook('playSong')}\nglobalThis.play = playSong;`, context);
+  Object.assign(context, { vertical: {}, calibrationUi: {} });
+  vm.runInContext(`${hook('workoutSongKey')}\n${hook('refreshSongPreparation')}\n${hook('playSong')}\nglobalThis.play = playSong;`, context);
   await context.play(run);
   assert.equal(run.cleared, true);
   assert.equal(run.hostedStarted, false);

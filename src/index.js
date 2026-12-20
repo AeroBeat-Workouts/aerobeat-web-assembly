@@ -20,6 +20,7 @@ import { isBodyMetricsProfile } from "@aerobeat/web-input";
 import { captureXrBodyMetrics, isXrBodyMetrics, restoreXrBodyMetrics } from "./xr-body-metrics.js";
 import { createXrContentWorkGate } from "./xr-content-work-gate.js";
 import { importConvertedSong, prepareConvertedSong as prepareRenderedSourceFamily } from "./integration/package-import-client.js";
+import { songPrepMeasure } from "./integration/next-song.js";
 import { canonicalJson, prefixedSha256, validateGeneratedAudioManifest, verifyGeneratedAudio, generatedAudioManifestEntry } from "@aerobeat/web-content-authoring";
 import { pulseXrJudgement } from "./xr-hit-haptics.js";
 import { composeKneeTimedActions, transformMusicalKneeCues } from "@aerobeat/web-content";
@@ -2148,12 +2149,15 @@ export class AeroGame extends HTMLElement {
     if (annotations && (!("value" in annotations) || !annotations.enumerable)) throw new TypeError("musicalVariants must be an own data field");
     // Existing source-family worker validates original selected bindings BEFORE
     // replacing audio, hashes the actual rendered bytes and rebinds native packages.
-    const rebound = sourceAudio ? await prepareRenderedSourceFamily(bundle, song, source, { ...options, signal }) : null;
+    // 51lp1: it receives the original response text and returns encoded JSON for
+    // Content's own Worker plus small per-package summaries; no package graph is
+    // cloned or walked here. Programmatic object callers serialize once.
+    const rebound = sourceAudio ? await prepareRenderedSourceFamily(options.encodedFamilyJson ?? JSON.stringify(bundle), song, source, { ...options, signal }) : null;
     if (rebound) options.onProgress?.({ phase: 'import', state: 'rebound' });
     // Lookahead can validate source bytes early, but must not replace the next
     // song's exclusive audio token or prepared library family before playback.
     if (options.waitForTurn) await abortablePreparation(options.waitForTurn(), signal);
-    const asset = rebound ? rebound.entries[0].wrapper.assets[0]
+    const asset = rebound ? rebound.assets[0]
       : { path: name, kind: "audio", hash: `sha256:${bundle.audioManifest.verify.sha256}`, bytes: song };
     const packageIds = new Set();
     const entries = rebound ? rebound.entries : bundle.packages.map((entry) => {
@@ -2177,7 +2181,9 @@ export class AeroGame extends HTMLElement {
       }
       // Warm this attached renderer's real programs during Preview/loading,
       // alongside acquisition/preparation, and join the SAME request before use.
-      const programsReady = options.prewarmAudio && typeof graph.renderer?.prepareGameplayPrograms === "function"
+      // A mid-run lookahead skips this: the same graph already warmed them, and
+      // shader/GPU work must not compete with the song being played.
+      const programsReady = options.prewarmPrograms && typeof graph.renderer?.prepareGameplayPrograms === "function"
         ? abortablePreparation(graph.renderer.prepareGameplayPrograms({ signal }), signal) : null;
       if (programsReady) void programsReady.catch(() => {});
       // Normal Audio validates the descriptor and verifies the final byte SHA
@@ -2192,12 +2198,17 @@ export class AeroGame extends HTMLElement {
         audioReady = abortablePreparation(audioPreparation.prepare(input, { signal }), signal);
         void audioReady.catch(() => {}); // Observe early rejection while the full family is pending.
       }
-      // API families forward the original response text, not a main-thread
-      // serialization. The normal SDK Worker parses and fully validates it.
-      // Programmatic object callers retain the SDK's unchanged atomic API.
-      family.contentHandle = await (encodedFamilyJson === undefined
-        ? graph.content.preparePackageFamily(entries.map((entry) => entry.wrapper), { signal })
-        : graph.content.prepareEncodedPackageFamily(encodedFamilyJson, { assets: [asset], signal }));
+      // API families forward encoded text (the original response, or the import
+      // Worker's rebound family), not a main-thread serialization. The normal SDK
+      // Worker parses and fully validates it. Programmatic server-final object
+      // callers retain the SDK's unchanged atomic API.
+      const contentStarted = performance.now();
+      const contentHandle = rebound ? graph.content.prepareEncodedPackageFamily(rebound.familyJson, { assets: rebound.assets, signal })
+        : encodedFamilyJson === undefined ? graph.content.preparePackageFamily(entries.map((entry) => entry.wrapper), { signal })
+          : graph.content.prepareEncodedPackageFamily(encodedFamilyJson, { assets: [asset], signal });
+      songPrepMeasure("content-capture", contentStarted);
+      family.contentHandle = await contentHandle;
+      songPrepMeasure("content-family", contentStarted);
       options.onProgress?.({ phase: 'import', state: 'content-ready' });
       signal?.throwIfAborted();
       const identity = { sourceProvider: source.sourceProvider, sourceId: source.sourceId, packageHashes: entries.map(entry => entry.wrapper.packageHash) };
@@ -3834,7 +3845,7 @@ export class AeroGame extends HTMLElement {
         } finally { if (!options.hostedOwner || this.hostedVr === options.hostedOwner) this.xrLoadingLabel = null; }
       }
       if (!active() || !this.isCurrent(generation, graph)) return;
-      await wait(this.startWhenPlayable("play", { input: "xr", beforeStart: options.beforeStart, onProgress: options.onProgress, ...(signal ? { signal } : {}) }, generation, graph, target, active));
+      await wait(this.startWhenPlayable("play", { input: "xr", onProgress: options.onProgress, ...(signal ? { signal } : {}) }, generation, graph, target, active));
       if (active() && this.isCurrent(generation, graph) && this.sessionStartRequested && this.activeSessionAction === "start") {
         if (options.hostedOwner) options.hostedOwner.preparing = false;
         this.setMenuOpen(false, { freshSession: true });
@@ -3887,7 +3898,7 @@ export class AeroGame extends HTMLElement {
    * Hosted start (flat and VR): start the session only once the selection is settled and playable, and
    * start again when the selection moved under a start that had not committed yet (a library selection
    * cancels a pending start; the content it replaces fails "Download Music first."). Bounded.
-   * @param {"play"|"visual_test"} purpose @param {{input?:"camera"|"xr",signal?:AbortSignal,onProgress?:(progress:object)=>void,beforeStart?:()=>Promise<void>}} options @param {number} generation @param {AeroGame["graph"]} graph
+   * @param {"play"|"visual_test"} purpose @param {{input?:"camera"|"xr",signal?:AbortSignal,onProgress?:(progress:object)=>void}} options @param {number} generation @param {AeroGame["graph"]} graph
    * @param {{collectionId:string,packageId?:string}|null} target @param {() => boolean} active
    */
   async startWhenPlayable(purpose, options, generation, graph, target, active) {
@@ -3899,12 +3910,6 @@ export class AeroGame extends HTMLElement {
       await this.settlePlayableSelection(generation, graph, target, deadline, active, options.signal);
       options.signal?.throwIfAborted();
       if (!this.isCurrent(generation, graph) || !active()) return;
-      // Current audio has been selected. Lookahead can now own the next token safely.
-      if (attempt === 1 && options.beforeStart) {
-        await options.beforeStart();
-        options.signal?.throwIfAborted();
-        if (!this.isCurrent(generation, graph) || !active()) return;
-      }
       const moved = () => attempt < 3 && performance.now() < deadline && this.isCurrent(generation, graph) && active() && (Boolean(this.pendingLibrarySelection) || !this.downloadedPlayable());
       try { options.onProgress?.({ phase: "session-start" }); options.signal?.throwIfAborted(); await this.startSession(purpose, { ...options, requireDownloaded: true }); }
       catch (error) { if (error instanceof Error && error.message === "Download Music first." && moved()) continue; throw error; }
@@ -3925,7 +3930,7 @@ export class AeroGame extends HTMLElement {
    * calibration when available; otherwise derive the rig from live tracking for this song only.
    * @param {{app:any,camera:any,parent?:any,theme?:{id:string}}} host Shared menu theme identifies the actual world for native signs.
    * @param {Parameters<AeroGame["playInVr"]>[0]} [selection]
-   * @param {{signal?:AbortSignal,awaitReady?:boolean,beforeStart?:()=>Promise<void>,onProgress?:(progress:object)=>void}} [options] By default resolves at Start commit; awaitReady waits native countdown/playing under the caller's whole-preparation deadline. Abort parks only this owner, never the host XR session.
+   * @param {{signal?:AbortSignal,awaitReady?:boolean,onProgress?:(progress:object)=>void}} [options] By default resolves at Start commit; awaitReady waits native countdown/playing under the caller's whole-preparation deadline. Abort parks only this owner, never the host XR session.
    */
   async playInHostedVr(host, selection = {}, options = {}) {
     const signal = options.signal ? AbortSignal.any([options.signal, this.activeAbort.signal]) : this.activeAbort.signal;
@@ -3950,7 +3955,7 @@ export class AeroGame extends HTMLElement {
     this.hostedVr = owner; this.hostedAttachSessionGeneration = this.sessionGeneration;
     let readinessOwner = null;
     try {
-      await abortablePreparation(this.playInVr(selection, { signal, hostedOwner: owner, beforeStart: options.beforeStart, onProgress: options.onProgress }), signal);
+      await abortablePreparation(this.playInVr(selection, { signal, hostedOwner: owner, onProgress: options.onProgress }), signal);
       signal.throwIfAborted();
       if (options.awaitReady === true) {
         readinessOwner = { sessionGeneration: this.sessionGeneration, actionGeneration: this.sessionActionGeneration };
@@ -3981,7 +3986,7 @@ export class AeroGame extends HTMLElement {
    * { reason, summary, hosted: "flat" } fires; the host camera's pose comes back.
    * @param {{app:any,camera:any,parent?:any,theme?:{id:string}}} host Shared menu theme identifies the actual world for native signs.
    * @param {Parameters<AeroGame["playInVr"]>[0]} [selection]
-   * @param {{purpose?:"play"|"visual_test",signal?:AbortSignal,awaitReady?:boolean,beforeStart?:()=>Promise<void>,onProgress?:(progress:object)=>void}} [options] By default resolves at Start commit; awaitReady waits native countdown/playing under the caller's whole-preparation deadline.
+   * @param {{purpose?:"play"|"visual_test",signal?:AbortSignal,awaitReady?:boolean,onProgress?:(progress:object)=>void}} [options] By default resolves at Start commit; awaitReady waits native countdown/playing under the caller's whole-preparation deadline.
    */
   async playInHosted(host, selection = {}, options = {}) {
     const signal = options.signal ? AbortSignal.any([options.signal, this.activeAbort.signal]) : this.activeAbort.signal;
@@ -4021,7 +4026,7 @@ export class AeroGame extends HTMLElement {
       if (target) await abortablePreparation(this.requestLibrarySelection(target.collectionId, target.packageId), signal);
       signal.throwIfAborted();
       if (!active() || !this.isCurrent(generation, graph)) return;
-      await abortablePreparation(this.startWhenPlayable(purpose, { signal, beforeStart: options.beforeStart, onProgress: options.onProgress }, generation, graph, target, active), signal);
+      await abortablePreparation(this.startWhenPlayable(purpose, { signal, onProgress: options.onProgress }, generation, graph, target, active), signal);
       signal.throwIfAborted();
       if (!active() || !this.isCurrent(generation, graph)) return;
       if (this.sessionStartRequested) { owner.preparing = false; this.setMenuOpen(false, { freshSession: true }); }

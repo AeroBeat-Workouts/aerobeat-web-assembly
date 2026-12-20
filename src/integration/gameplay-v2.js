@@ -202,12 +202,14 @@ function feedback(view) {
 // The Playing screen owns the decoder, never the clock. Removing it (including
 // manual Pause) cancels downloads; resume rejoins at the native HUD position.
 function songVideo() {
-  let element, source, index, failed = false, lastCheckSec = -Infinity;
+  let element, source, objectUrl, index, failed = false, lastCheckSec = -Infinity;
   function release() {
     if (!element) return;
     element.pause();
     element.removeAttribute('src');
     element.load();
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
+    objectUrl = null;
     element = null;
   }
   function frame(url, at, seconds, playing) {
@@ -222,7 +224,8 @@ function songVideo() {
       element.muted = true;
       element.playsInline = true;
       element.preload = 'auto';
-      element.src = url;
+      if (typeof url !== 'string') objectUrl = URL.createObjectURL(url);
+      element.src = objectUrl ?? url;
     }
     const media = element;
     if (media.error) { failed = true; release(); return null; }

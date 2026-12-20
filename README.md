@@ -4,6 +4,12 @@ Every Game page load or refresh opens the input chooser. Mouse browsing lasts on
 
 Deployable composition shell for the full-parent, reconnectable `<aero-game>` Web Component.
 
+## Playlist downloads
+
+Starting a playlist downloads the remaining charts, compressed audio and enabled videos before the first countdown. The game prepares the next song during play rather than decoding the whole playlist at once. If a video is unavailable, the song uses its cover.
+
+The browser can reuse verified BeatSaver audio and public videos across restarts. Public charts and videos are checked for changes before reuse. Selected charts still require fresh authorization. Clearing site data or running out of browser storage can require another download. This is not offline playback.
+
 ## Menu scenery
 
 Themes can load full-resolution KTX2 textures through `ctx.loadTexture`. The menu shares one Basis decoder across themes and covers. If decoding fails or produces an uncompressed texture, the theme uses its original image instead. Some themes also need that image to draw reflections or blurred panels.
