@@ -10,14 +10,13 @@ const here = fileURLToPath(new URL('.', import.meta.url));
 const demo = resolve(here, '../theme-demo/frutiger-aqua');   // the review copy (runtime + theme)
 // Shared menu kit producer. An explicit root permits building a host-only fix against a frozen checkout.
 const webUi = process.env.AEROBEAT_WEB_UI_ROOT ? resolve(process.env.AEROBEAT_WEB_UI_ROOT) : resolve(here, '../../../aerobeat-web-ui');
-// Game owns score policy; isolated Demo builds may select its frozen assembly checkout.
-const menuIntegration = process.env.AEROBEAT_MENU_INTEGRATION_ROOT ? resolve(process.env.AEROBEAT_MENU_INTEGRATION_ROOT) : resolve(here, '../../../aerobeat-menu-integration');
+// Game and Demo bundle the same scorer-owned module from this Assembly tree.
 rmSync(resolve(here, 'assets'), { recursive: true, force: true });
 await build({
   root: resolve(here, 'src'), base: './', logLevel: 'warn', configFile: false,
   publicDir: resolve(here, 'src/public'),
   resolve: { alias: [
-    { find: /^@aerobeat\/game\/song-score$/, replacement: resolve(menuIntegration, 'src/integration/song-score.js') },
+    { find: /^@aerobeat\/game\/song-score$/, replacement: resolve(here, '../../src/integration/song-score.js') },
     { find: '@aerobeat/web-renderer/avatar-preview', replacement: resolve(process.env.AEROBEAT_WEB_RENDERER_ROOT || resolve(here, '../../../aerobeat-web-renderer'), 'src/avatar/preview.js') },
     ...['equipment-contracts', 'equipment-pose-contracts'].map(name => ({ find: `@aerobeat/web-contracts/${name}`, replacement: resolve(here, `../../../aerobeat-web-contracts/src/${name}.js`) })),
     { find: /^@aerobeat\/web-ui\/menu-kit$/, replacement: resolve(webUi, 'src/menu-kit/index.js') },

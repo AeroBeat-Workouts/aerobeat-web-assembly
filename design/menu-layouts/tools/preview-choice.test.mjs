@@ -3,13 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
-
-const gameRoot = process.env.AEROBEAT_MENU_INTEGRATION_ROOT;
-const { songScorePercent } = await import(gameRoot
-  ? pathToFileURL(resolve(gameRoot, 'src/integration/song-score.js')).href
-  : new URL('../../../../aerobeat-menu-integration/src/integration/song-score.js', import.meta.url).href);
+import { songScorePercent } from '../../../src/integration/song-score.js';
 
 function setup(playlistFacts = {}, account = 'pro') {
   const source = readFileSync(new URL('../src/screens-preview-v2.js', import.meta.url), 'utf8');
