@@ -24,6 +24,7 @@ export function createThemeWorld(pc, ctx) {
     },
     mesh(...args) { return own(ctx.mesh(...args)); },
     texture(...args) { return own(ctx.texture(...args)); },
+    loadTexture: ctx.loadTexture && (async (...args) => own(await ctx.loadTexture(...args))),
   });
   return {
     context, own,

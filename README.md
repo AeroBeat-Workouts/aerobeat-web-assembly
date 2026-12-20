@@ -4,6 +4,10 @@ Every Game page load or refresh opens the input chooser. Mouse browsing lasts on
 
 Deployable composition shell for the full-parent, reconnectable `<aero-game>` Web Component.
 
+## Menu scenery
+
+Themes can load full-resolution KTX2 textures through `ctx.loadTexture`. The menu shares one Basis decoder across themes and covers. If decoding fails or produces an uncompressed texture, the theme uses its original image instead. Some themes also need that image to draw reflections or blurred panels.
+
 ## Show Surroundings (Game only)
 
 On a headset that supports transparent WebXR sessions, the dotted headset in the top bar opens **Show Surroundings**. This is a Pro feature. Guest and free athletes see a locked control. It is not part of Demo.
