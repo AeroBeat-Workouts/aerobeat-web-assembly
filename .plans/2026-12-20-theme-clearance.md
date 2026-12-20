@@ -1,6 +1,6 @@
 # Aero clearance and New Year's interactions
 
-In progress. Owner pico/session-6d349cb9-597f-4f0c-8c7e-162b14e1dbec; maximum rounds: Maximum safe integer. Continue the approved theme kit under h2qm4 and 54632. Next: verify Aero on Latest Game once 467 integrates the reviewed pin. Spark C shared with bb75, software rendering only. 467 owns Latest integration after approval.
+In progress. Owner pico/session-6d349cb9-597f-4f0c-8c7e-162b14e1dbec; maximum rounds: Maximum safe integer. Continue the approved theme kit under h2qm4 and 54632. Latest Game now contains both theme changes. Check the served build on Spark C with software rendering. 467 owns integration.
 
 1. Claimed both Beads. Retain the approved n8emn rim. Proposed dandelion puffs, beat/Fever effects and extra shapes/colors via bb75; wait for Derrick before adding them.
 2. h2qm4: remove fixed grass lanes, move flowers and waterfall hills clear. Check production geometry and IWER rotations, including off-axis starts.
@@ -30,8 +30,16 @@ Backend2 supplied the approved 56fc chart and metadata. Its package matched the 
 
 Local build 0afc8c7+ (before the Game commit), Aero 4d86725 and New Year's b58d4c2: all 14 stereo starts passed on Spark C. The twelve clock headings, 15° and the waterfall at 79.823° each had active audio and both track meshes visible in Flow 360. At 150° the first sample caught a playback transition at 1.2 seconds. Waiting past 1.5 seconds before checking again passed with the original assertions. Cookie holds all view-* folders beside the New Year's evidence. Separate renderer follow-up o6jd4 records small gaps in the distant translucent lane; no change to the renderer in this work.
 
-Reviewers 5febfcff and e5670732 inspected all 28 gameplay images, both rim views and 14 run records. No hill or plant intrusion, fixed mowing or rim regression. Handed Aero to 467 at 4:40 AM ET. At 4:42 AM ET, 467 confirmed that bb75 must clear integration first. Latest still served 02382ef. The cached audio and replay scripts are ready.
+Reviewers 5febfcff and e5670732 inspected all 28 gameplay images, both rim views and 14 run records. No hill or plant intrusion, fixed mowing or rim regression. Handed Aero to 467 at 4:40 AM ET. After bb75 cleared integration, 467 confirmed publication.
 
-After bb75 clears integration and 467 confirms the new pin, run /tmp/ab6d/latest-sweep.sh guest 0 15 waterfall 30 60 90 120 150 180 210 240 270 300 330 on Spark C. Check served-* records and get fresh independent stereo review.
+## Latest Aero, Dec 20
 
-References: verification standard (Nov 30), theme kit and release plans (Dec 1), n8emn, h2qm4 and 54632. Tracker keys at adoption (no captures yet): aero360, guest, stick, bursts, latest-aero, latest-ny. Use existing tests and candidate captures, not new golden pins.
+Guest previewed both themes in Latest Game 37e7dd45+ with Aero 4d86725, New Year's b58d4c2 and UI e3f410e. For gameplay: served interactions, mocked auth. The first capture hit the black theme transition. The overlay was still enabled after 12 frames, so the runner now waits for the fade to finish. Both eyes then rendered. Game change bffdb2b9 downloads every song before starting. Blocking the second song (75ba) stopped the four-song workout. The browser fixture therefore lists only the approved cached 56fc song. This checks the theme, not full playlist downloads or authentication.
+
+Served evidence: Cookie /home/derrick/aerobeat-review/themes/6d349cb9/served-* holds Guest and the first ten completed starts through 210°. Game changed from 37e7dd45+ to 73d591f1+ at 120°, keeping Aero 4d86725. Spark C /tmp/ab6d/final-sweep.log records the detached run (PID 2407479). Collect 240–330 and review before closing. Interrupted starts at 120° and 150° were set aside, not counted.
+
+Fresh read-only reviewers confirmed running: 2c4f4e3e checked Guest and the approved white rim in both eyes (10 images, pass); 6237bdd9 checked gameplay and run records through 90° including waterfall (12 images, pass); 4699d02b checks 120–210°. Check grass, mowing, hill and flower clearance, angle and live audio against both eyes and run records. Distant gaps remain separate under o6jd4.
+
+Decisions left for Derrick, not implemented: 5wfcs touch-to-scatter dandelion puffs instead of balloons; gcy1p music note and heart bursts with champagne, cyan, coral or violet; rj9ne beat and Fever ideas (Aero turbine glints and meadow wave, Winter lights and aurora, New Year quay lights and finale).
+
+References: verification standard (Nov 30), theme kit and release plans (Dec 1), n8emn, h2qm4 and 54632. Owner session tracker keys: aero360, guest, stick, bursts, latest-aero, latest-ny. Use existing tests and candidate captures, not new golden pins.
