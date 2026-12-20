@@ -95,6 +95,7 @@ export function previewScreenModel(view) {
     },
   };
   return {
+    selectedSongId: view.selectedSongId ?? null,
     playlist: {
       providerIcons,
       completed: Boolean(playlistLatest || playlistBest || (finite(view.progress?.completions) && view.progress.completions > 0)),
