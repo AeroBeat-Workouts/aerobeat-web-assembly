@@ -2,6 +2,8 @@
 
 ## Dec 20 — waiting for signed Home totals from integration owner 467
 
+4:35 PM ET: Game `TQKzWlzZ` passed 5/5 Guest checks in `/tmp/home-b1916/latest201632`. Desktop and phone totals stayed read-only. Desktop Activity remained unavailable. Demo `Ccfti-vC` was unchanged.
+
 3:55 PM ET: Both Latest builds stayed stable. Game `B1vL6p6s` passed 5/5 and demo `Ccfti-vC` passed 3/3 Guest checks in `/tmp/home-b1916/latest201553`. Totals stayed read-only. Desktop Game Activity remained unavailable.
 
 3:29 PM ET: Game `4UGBZLQ8` passed 5/5 Guest checks in `/tmp/home-b1916/latest201527`. Desktop and phone totals stayed read-only. Desktop Activity remained unavailable. Demo `DNr8GOyc` was unchanged.
