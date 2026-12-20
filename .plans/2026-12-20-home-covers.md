@@ -1,5 +1,13 @@
 # Restore Winter Home covers
 
+**Current decision, Dec 20, 1:21 PM ET:** No further client change indicated by the authorized scroll check. Coordinator bb75 owns Quest 3 disposition. Do not edit loader or shader. Production conversion remains held separately.
+
+Derrick authorized full roulette scrolling through bb75. Latest Game had advanced to Dy59two0 (743bd8ed+, UI 194abaa). Spark-C CPU IWER completed ten Next inputs with pauses and ten consecutive inputs in Guest Aqua and browser-only simulated Pro Winter. Both returned to Hero Showdown. Writes and ZIPs were blocked. Every sampled cover matched a successful response and a drawn texture: 939/939 Aqua, 887/887 Winter. All ten settled selections shared 512 with the hero. Neighbors used 256. The selected pair retained 256 in 67/145 rapid Aqua and 59/137 rapid Winter frames before upgrading. Measured waits of 392–635 ms include instrumented software rendering, not headset timings.
+
+Fresh QA be8561e4-ce5c-496f-a345-d9f9b89e47ed (verified running, completed) reviewed both settled sheets, all rapid strips, representative original frames and logs for gaps, blur and wrong textures. No blank or persistent blur. Silver Screen lettering softened briefly at 256 and sharpened at 512 (Aqua frames 88→89; Winter 81→82). Desert Planet Epic has faint text on black. Evidence under /media/derrick/gambit-sdxc/aerobeat-s4p8b/latest-scroll/{aqua,winter}/: covers.csv per surface with draw counts by shared handle, hero.csv per rapid frame, settled.png, strip sheets, original stereo stills, rapid left-eye crops and aero.json. Not physical Quest 3 evidence.
+
+Demo B2Pk0PZR (b1d29f94) Guest initial desktop Home visible, no interaction. Hero and focused artwork plus four illustrated Demo neighbors. Four daily 256 PNG responses succeeded; no KTX2 binding observed. Display only. See latest-scroll/demo.png and demo.json. Both remote scratch directories removed. Results sent to bb75 and Demo result to 81cf.
+
 Dec 20, 11:26 AM ET · aerobeat-web-assembly-s4p8b.1 · extension of 2026-12-18-ktx2-covers (9c93t) · Goal cap: Maximum safe integer
 
 Derrick reports blank roulette cards and blurry focus on Quest 3. bb75 assigned client investigation and repair to pico/session-992441ca-a9bb-4f92-a9b7-2649d179e59b. e5a4 owns server s4p8b; 467 owns Latest publication. Production #1923 remains held.
