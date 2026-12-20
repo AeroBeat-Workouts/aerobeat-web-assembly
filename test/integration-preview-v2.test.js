@@ -8,24 +8,25 @@ import { renderPreviewV2 } from '../src/integration/preview-v2.js';
 import { previewScreenModel } from '../src/integration/preview-screen-model.js';
 bindMenuTheme(primitives);
 
-for (const xr of [false, true]) test(`No Hop toggles independently in the full ${xr ? 'VR' : 'webcam'} modifier list`, t => {
+for (const [id, label] of [['noHop', 'No Hop'], ['earlySpawn', 'Early Spawn']])
+for (const xr of [false, true]) test(`${label} toggles independently in the full ${xr ? 'VR' : 'webcam'} modifier list`, t => {
   let now = 0;
   t.mock.method(performance, 'now', () => now);
   const f = fixture(t, { xr });
-  for (const noHop of [false, true]) {
+  for (const selected of [false, true]) {
     f.view.model.modifiers = previewScreenModel({ playlist: { maps: [] }, imageFor: () => null, xr, paid: true,
-      modifiers: { oneHanded: null, speed: 1, ghostNotes: true, noHop } }).modifiers;
+      modifiers: { oneHanded: null, speed: 1, ghostNotes: true, [id]: selected } }).modifiers;
     f.screen.update(f.view);
-    const row = f.view.model.modifiers.find(m => m.id === 'noHop');
-    assert.equal(row.label, 'No Hop');
-    assert.equal(row.selected, noHop);
-    for (let i = 0; i < 32 && f.find('preview-mod-noHop').disabled; i++) {
+    const row = f.view.model.modifiers.find(m => m.id === id);
+    assert.equal(row.label, label);
+    assert.equal(row.selected, selected);
+    for (let i = 0; i < 32 && f.find(`preview-mod-${id}`).disabled; i++) {
       f.press('preview-workout-down');
       now += 1000;
       f.tick();
     }
-    const part = f.press('preview-mod-noHop');
-    assert.deepEqual(f.calls.at(-1), ['setModifier', 'noHop', !noHop, part, { source: 'native' }]);
+    const part = f.press(`preview-mod-${id}`);
+    assert.deepEqual(f.calls.at(-1), ['setModifier', id, !selected, part, { source: 'native' }]);
   }
 });
 function vector(x=0,y=0,z=0){return{x,y,z,clone(){return vector(this.x,this.y,this.z);},sub(){return this;},copy(v){Object.assign(this,v);return this;},set(x,y,z){Object.assign(this,{x,y,z});}};}

@@ -141,6 +141,7 @@ export function previewScreenModel(view) {
       modifier('mirror', 'Mirror', view.modifiers.mirror, true),
       modifier('ghostNotes', 'Ghost Notes', view.modifiers.ghostNotes, true, { reason: 'Notes fade as they approach.', scoreLine: modifierScoreLine({ ghostNotes: true }) }),
       modifier('noHop', 'No Hop', view.modifiers.noHop, true, { reason: 'Notes, obstacles and bombs approach without hopping.' }),
+      modifier('earlySpawn', 'Early Spawn', view.modifiers.earlySpawn, true, { reason: 'Notes, obstacles and bombs appear farther away, giving you more time to react.', scoreLine: modifierScoreLine({ earlySpawn: true }) }),
       modifier('beatEffects', 'Beat Effects', view.modifiers.beatEffects !== false, false, { reason: 'Theme beat motion and Fever visuals. Does not change scoring.' }),
     ],
     settings,
