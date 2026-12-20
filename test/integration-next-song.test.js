@@ -2143,8 +2143,8 @@ function hostedRendererModel(ownApp) {
     attachHosted(host) {
       if (r.hosted?.parked && r.app === host.app) { r.hosted.parked = false; return; }
       r.app = host.app; r.hosted = { parked: false, world: ++r.worlds };
-      // A fresh world's pools are new entities: link their programs now.
-      if (r.warmedWorld !== r.hosted.world) r.links.push({ world: r.hosted.world });
+      // A fresh world's pools are new entities: its own prewarmGameplayPools links them now.
+      r.links.push({ world: r.hosted.world }); r.warmedWorld = r.hosted.world;
     },
     parkHosted() { if (r.hosted) r.hosted.parked = true; },
     async prepareGameplayPrograms() { r.warmedWorld = r.hosted?.world ?? 'own-canvas'; return true; }
@@ -2819,6 +2819,46 @@ test('Home/Preview hosted warm never holds the prepared song; Start joins it in 
   const selection = await f.game.prepareConvertedSong(f.bundle, f.song, f.family.source, { signal: controller.signal, deferRefresh: true,
     prewarmPrograms: true, programHost: host });
   assert.ok(selection, 'the song is ready while program links are still pending');
-  assert.equal(calls, 1, 'the warm was started');
+  assert.equal(calls, 0, '51lp1: the parked world warms its own pools; no second redraw pass runs into song 1');
   assert.equal(renderer.worlds, 1, 'on the parked hosted world Start will unpark');
+});
+
+// 51lp1 Spark-D 1087d220: with a 3 s Home/Preview dwell the parked world's pool warm
+// was still linking at Start and finished 8-10 links into song 1. Hosted Start now
+// joins that same warm on the initial count's "1", never before the countdown begins,
+// and at most HOSTED_WARM_JOIN_MAX_MS, so a stuck warm cannot hold Start forever.
+test('hosted Start joins the still-running parked-world program warm before song 1 plays (51lp1)', () => {
+  const source = readFileSync(new URL('../src/index.js', import.meta.url), 'utf8');
+  const method = source.slice(source.indexOf('  holdCountdownForHostedWarm('), source.indexOf('  /** Clear only this family'));
+  const cap = source.match(/const HOSTED_WARM_JOIN_MAX_MS = ([\d_]+);/)[1];
+  const { Owner } = vm.runInNewContext(`const HOSTED_WARM_JOIN_MAX_MS = ${cap};\nclass Owner {${method}}; ({ Owner });`);
+  // The frame loop treats a held count like an unfrozen audio clock: no gameplay advance.
+  assert.match(source, /const awaitingAudioFreeze = [^\n]+\n\s+\|\| this\.holdCountdownForHostedWarm\(graph, beforeAdvance, countdown, frameNow\);/);
+  let assets = 'loading';
+  const graph = { renderer: { describe: () => ({ gameplayAssets: { state: assets } }) } };
+  const owner = Object.assign(new Owner(), { hostedFlat: {}, sessionGeneration: 1 });
+  const session = (state = 'countdown') => ({ purpose: 'play', state });
+  const count = (value, reason = 'initial_start') => ({ reason, value });
+  // The countdown begins and counts 3, 2 without waiting on the warm.
+  assert.equal(owner.holdCountdownForHostedWarm(graph, session('calibrating'), count(null), 0), false);
+  assert.equal(owner.holdCountdownForHostedWarm(graph, session(), count(3), 0), false);
+  assert.equal(owner.holdCountdownForHostedWarm(graph, session(), count(2), 1000), false);
+  // "1" holds while the parked world still links, and releases when it is ready.
+  assert.equal(owner.holdCountdownForHostedWarm(graph, session(), count(1), 2000), true);
+  assert.equal(owner.holdCountdownForHostedWarm(graph, session(), count(1), 3500), true);
+  assets = 'ready';
+  assert.equal(owner.holdCountdownForHostedWarm(graph, session(), count(1), 3600), false, 'the joined warm finished');
+  assets = 'loading';
+  assert.equal(owner.holdCountdownForHostedWarm(graph, session(), count(1), 3700), false, 'released once per session');
+  // A stuck warm costs Start at most the cap.
+  owner.sessionGeneration = 2;
+  assert.equal(owner.holdCountdownForHostedWarm(graph, session(), count(1), 10_000), true);
+  assert.equal(owner.holdCountdownForHostedWarm(graph, session(), count(1), 10_000 + Number(cap.replace('_', '')) - 1), true);
+  assert.equal(owner.holdCountdownForHostedWarm(graph, session(), count(1), 10_000 + Number(cap.replace('_', ''))), false, 'bounded');
+  // Resume counts, Visual Test and non-hosted play never wait.
+  owner.sessionGeneration = 3;
+  assert.equal(owner.holdCountdownForHostedWarm(graph, session(), count(1, 'resume'), 0), false);
+  assert.equal(owner.holdCountdownForHostedWarm(graph, { purpose: 'visual_test', state: 'countdown' }, count(1), 0), false);
+  owner.hostedFlat = null;
+  assert.equal(owner.holdCountdownForHostedWarm(graph, session(), count(1), 0), false);
 });
