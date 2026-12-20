@@ -1,6 +1,6 @@
 # Latest shared-screen release candidate
 
-**Dec 20, 5:47 AM ET — active, 467, 0ruxr #1380.** The execution blocker is clear. Pushed countdown-only Game `73d591f1` to Latest on Aero `37e7dd45` after bb75 clearance, 0b3d scope confirmation and Guest smoke. Remote matches. Next: verify served bundle and matching automatic results, then collect 6d’s Aero replay. Last served Game `37e7dd45` with UI `e3f410e3` passed 378/378. Signed checks, HUD replay and plays remain held.
+**Dec 20, 6:08 AM ET — active, 467, 0ruxr #1380.** The execution blocker is clear. Latest serves countdown-only Game `73d591f1` on Aero `37e7dd45` with UI `e3f410e3`. Entry asset `integration-syTvF_j4.js` returned HTTP 200. Matching automatic checks passed 378/378 at 5:56 AM ET. No new failures to route. This does not verify the ready XR transition. Next: collect 6d’s Aero replay when available. Signed checks, HUD replay and plays remain held.
 
 **ilkos Guest review.** UI92’s installed Game `71e54cec` and Demo `0d94ec27` with UI `e3f410e3` passed four Mouse journeys across desktop and phone sizes. Reviewer d0d7efed inspected all 12 pairs, logs and metrics in `.review/ui92-410/icons412/integrated/`. Matching controls and retained sunset after reopening; no picker clipping. Not golden: 39.464–51.739% changed pixels, different default icons, medal labels, stats, framing and cursor. Inactive or absent targets, not rejected clicks. No touch, signed or newer Game claim. Tracker: `ilkos-guest-picker`.
 
