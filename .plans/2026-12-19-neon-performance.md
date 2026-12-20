@@ -2,7 +2,7 @@
 
 Owner: Astra (formerly Neon) session-0b3dada8-2539-43c3-bd36-32de19a405b6. Coordinator bb75 assigns Spark C (CPU only) and coordinates actual Quest checks. Lead 467 integrates proven topic branches; no promotion here. Goal cap: Maximum safe integer.
 
-Current decision: Guest baseline complete and reported. Fix the standalone VR video redraw, then compare on locked Spark C (under 92% total memory). Review and send to 467 before starting playlist preflight. Pro waits for Derrick; no picks or writes.
+Current decision: Guest baseline complete and reported. UI candidate 170a302 pushed to perf/sujsv-neon. Test child completed; 2fqe2 closed. The unchanged-frame test failed before the fix (two redraws instead of one), then all four playing-center-video tests passed. check:menu-kit passed using NODE_PATH from the menu-integration checkout for PlayCanvas. Source only. Next build assembly 2a7a7a9a with UI 170a302 and compare on locked Spark C (under 92% total memory). Review and send to 467 before starting playlist preflight. Pro waits for Derrick; no picks or writes.
 
 ### Video diagnosis — Dec 19, 10:11 PM ET
 
