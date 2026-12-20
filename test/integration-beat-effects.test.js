@@ -21,6 +21,21 @@ test('free Beat Effects row defaults on and never advertises a score factor', ()
     assert.equal(row.selected, value !== false);
   }
 });
+test('actual public Preview adapter forwards the native Beat Effects toggle', () => {
+  const adapter = readFileSync(new URL('../src/integration/preview-v2.js', import.meta.url), 'utf8');
+  let supplied;
+  const calls = [];
+  const context = vm.createContext({ createPreviewScreen: (_ctx, options) => { supplied = options; return { update() {} }; },
+    withPrimaryChrome: (_kit, _initial, _actions, _selected, render) => render() });
+  vm.runInContext(adapter.slice(adapter.indexOf('export function')).replace('export function', 'function'), context);
+  const screen = context.renderPreviewV2({}, { model: { modifiers: [{ id: 'beatEffects', selected: true }] } },
+    { setModifier: (...args) => calls.push(args) });
+  supplied.actions.selectModifier('beatEffects', 'part', 'input');
+  assert.deepEqual(calls[0], ['beatEffects', false, 'part', 'input']);
+  screen.update({ model: { modifiers: [{ id: 'beatEffects', selected: false }] } });
+  supplied.actions.selectModifier('beatEffects', 'part', 'input');
+  assert.deepEqual(calls[1], ['beatEffects', true, 'part', 'input']);
+});
 test('actual Preview choice persists freely, survives blocked writes and respects a locked run', () => {
   const saved = new Map(), snapshot = { locked: false, beatEffects: true };
   const state = { mode: 'menu', athleteTier: null, beatEffects: true }, vertical = {};
