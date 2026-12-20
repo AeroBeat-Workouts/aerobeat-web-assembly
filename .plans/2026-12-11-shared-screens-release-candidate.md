@@ -1,5 +1,21 @@
 # Latest shared-screen release candidate
 
+**Dec 19, 9:38 PM ET — 467, 0ruxr #1380.** Guest wrist activation passed on installed Game `2a7a7a9a`, UI `a2310391`, renderer `28131af`. The Game version strip overlaps the lower edge of left Confirm and Home at 1280×720, not the labels. UI92 filed `r3pye`; 467 owns this nonblocking shell fix for a later Latest slice. Keep shared controls fixed. Compare both corners and Home on the real build, check smaller screens and links, then review and verify Latest with bb75 clearance.
+
+- #1953: measured fake-camera T-pose, synthetic coordinates on fresh pairs. Yellow targets at x=1176.32/103.68, y=658.08. Each side reached Home once without a click and cleared after 750 ms of neutral input. Saved profile unchanged. Physical motion stays with Derrick. The original pose could rearm another target; this does not prove held-repeat suppression.
+- Recovered `.review/sq467/confirm5/run.log` and both `*-armed.png` and `*-after.png` pairs after restart. Process exit unavailable. Independent QA `671e63cf-01ee-4817-afbe-d5235ca895c6` confirmed results. Sent to UI92 and bb75. Tracker `session-4672642e-3b18-4eaa-b364-1df9269fb221`: `sq4kq-guest-empty`, `8vf55-wrist-activation`, `8vf55-wrist-clearance` (r3pye).
+- 5ba9 confirmed neither pin is ready. #1952 xkchc awaits GPU analysis and possible 7941 rebase. #1951 kn88t `3f89c392` needs boot comparison and fresh review. No intake until reviewed. Signed Friends/Privacy need separate clearance. Persist long jobs and exit status outside the host session.
+
+**Dec 19, 8:34 PM ET — 467, 0ruxr #1380 / sq4kq #1905.** Latest Game `2a7a7a9a` (`integration-DMm58crh.js`, renderer `28131af`) and Demo `b16e1fa9` (`index-u6HFusBz.js`) now use UI `a2310391`. UI92 received IDs. Guest Mouse, 1600×1000, no page errors. Demo starts populated; the first empty-state wait timed out. Selecting Demo → page 2 → Friends: empty worked. Evidence on Pico under `.review/sq467/`: `game.log`, `game.png`, `game-text.png`, `empty/demo-empty.log`, `empty/demo.png`, `empty/demo-text.png`.
+
+| Friends token | Local candidate | Installed Guest |
+| --- | --- | --- |
+| Title | Find your workout crew | Same on both |
+| Detail | Bold white 30, two lines | Same style; Game asks to sign in, Demo asks to add friends |
+| Logical bounds | 310.054 × 240 | Same on both |
+
+Game text canvas vs local: 536 pixels differed by only one RGB level at most, alpha unchanged. No material text drift. Demo copy and projection differ; not a golden, four-theme or headset result. #1953 Guest CPU check in progress. First fixture path gave “Requested device not found” before calibration; testing a canonical fixture path. Next integration waits for 5ba9’s reviewed #1952/#1951 pins.
+
 **Dec 19, 8:20 PM ET — 467, sq4kq #1905.** UI main fast-forwarded from `74202977` to `a2310391` (one line). Both manifests still showed the former UI at 8:19 PM ET. Verify both served routes and tell UI92. Also check Guest fake-camera Confirm #1953 CPU-only per bb75 after UI92 supplies steps.
 
 Spark-C Game `2a7a7a9a`: advancing sibling HEAD alone reproduced identical JS because Vite archives the frozen pin. Used the Latest worker’s UI commit/tree substitution in isolated scratch and restored it. Guest Mouse 1600×1000 `integration-Hk4S7MH7` → `integration-B7RMRCdg`: unmasked strict max-channel >40 changed 14,576/1,600,000 pixels (0.911%). Friends detail regular muted → bold white; two lines instead of one, unchanged size 30 and target bounds. Both local runs showed Daily fetch failure. QA `b3465c13-6893-4c3d-ae19-56ef1f2b2495` (registered running) reviewed both frames and text canvases for readability and layout; no clipping or actionable change. Pico `.review/sq467/` before/after, strict.png and guest.log. Not a golden or headset result.
