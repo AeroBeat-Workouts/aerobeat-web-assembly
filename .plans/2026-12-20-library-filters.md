@@ -7,12 +7,17 @@ Decision: ship Daily and Your Workouts first. Backend3 owns the newly approved p
 ## Dec 20 checkpoint
 - Backend3 confirmed prior plays but no authored playlists in the aggregate check. The existing music response separates owned playlists from shares. Picks and ratings are not play history. Agreed GET /v1/library/recent: completed nonpartial events, newest first, typed song keys and playlist IDs. Backend3 deploys after validation.
 - Assembly library/filters: 92f91198 and fd5188c3 include the Home API date without changing the fallback. 8872271b replaces downloaded songs with the current athlete’s playlists. Spark-C build passed with UI e3f410e3, theme 0fc444d8, bundle integration-BDb6u2np.js. Old navigation fixture failed 13/14 on both Daily alone and combined, with missing app dependencies and obsolete import expectation.
-- Next: run Guest and mocked journeys (driver child 080ef018), rerun repaired navigation fixture (child dcf5b103), integrate Recent, then hand tested commits to 81cf. Both children verified running.
+- f474832d repaired the stale test setup. Daily and Your Workouts passed 16/16 checks and both desktop journeys. Sent c3c18990..f474832d to 81cf for Latest.
+- c375af13 connects Recent to signed play history, resolves playable items and ignores late results on sign-out. Independent desktop review found that a shared song reference could replace a known title with a number. d0c6cc27 prefers catalog titles and reuses ready upload maps. Rebuilt on Spark-C with the same UI and theme: integration-Cozeb6Rx.js, 18/18 navigation tests including that collision.
+- Desktop Guest and synthetic Pro both saw Hero Showdown then Desert Planet Epic. Guest saw empty personal lists and requested no history. Synthetic Pro saw only the three owned playlists and a played song before a playlist, without repeats. No writes. Evidence under .review/library-c5/results in the AeroBeat workspace, logs title-build.log and title-browser.log in its parent. Not signed installed proof.
+- 81cf confirmed Latest Game d09c2d0e, UI 5735712, integration-DzfwLzxw.js. After Pico restart run SKIP_RECENT=1 bash .review/library-c5/latest.sh (Guest only on Spark-C) and report Daily and empty Your Workouts to 81cf. No signed checks or plays.
+- Demo also filters out today in design/menu-layouts/src/daily.js. Isolated fix library/demo-daily 22851551 on bb5ec9bc pushed. Run Daily tests and Guest browser journey at /review/latest-ui/ on Spark-C before handing to 81cf. Added tracker key demo-daily.
+- Next: collect fresh artifact review d48d3e18 (source clean). Backend3 passed package checks but awaits deployment capacity. Once live send f474832d..d0c6cc27 to 81cf. Record signed evidence limits.
 
 ## Goal and tasks
 1. Diagnose assembly aerobeat-web-assembly-qj2ep (Recent), aerobeat-web-assembly-ht3d8 (Your Workouts), aerobeat-web-assembly-xmhw3 (Daily). Reports verbatim in Beads.
 2. Fix only the affected data paths. Check newest played songs and playlists, only authored playlists across visibility settings, and today first without losing prior days or changing Home. Preserve existing safeguards and layout.
-3. Run focused tests and real Library journeys on the assigned Spark. Compare screenshots with the approved baseline where applicable. Hand client commits to 467. Verify Game and Demo on Latest. Session tracker keys recent, authored, daily; three installed rows, pending at intake.
+3. Run focused tests and real Library journeys on the assigned Spark. Compare screenshots with the approved baseline where applicable. Hand client commits to 81cf. Verify Game and Demo on Latest. Session tracker keys recent, authored, daily; three installed rows, pending at intake.
 4. Get independent artifact review, check README and docs for affected guidance, record results, close verified issues and push.
 
 ## Diagnosis — Game c3c18990, UI 74202977, Demo bb5ec9bc
