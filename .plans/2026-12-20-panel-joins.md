@@ -18,11 +18,20 @@ Derrick saw a gap in Winter from the side on Quest 3. Preserve Aqua's appearance
 
 References: verification standard (Nov 30), theme kit and release process (Dec 1). Research child e7645659-3e8b-45dd-8ca3-f4d8bbd0c128 verified running: locate shared render path read-only. Returned: source confirms 12 px depth mismatch. 7941 cleared shared UI. Coordinate sparse geometry with 0b3d.
 
+## Winter diagnosis before edits (gwxta)
+
+Problem: “In the winter theme in VR, drawing on the snow using your pointer + trigger is not functioning.” Expect a visible line on nearby unobstructed snow.
+Observed symptom: on served Winter Home, point 2.2 m east and sweep the trigger across 1.7 m. No mark, zero stroke texture throughout. Repeat north: visible line and texture sum 0 → 2498 → 50729 → 98572, decreasing on release. Farther north the navigation controls intercept the beam.
+Root cause: runtime.xr.onPress → verbs.nearestOnRay → surfaceHit rejects anything outside buildDraw's 4 m wide north-only rectangle. The working strip is largely behind Home. Not a general trigger or shader failure: both work north. No hovered control on the side. Exact physical Quest aim unknown.
+Evidence: .themes6d/snow-before and side-before, served interactions mocked auth, IWER. Failed approaches: none; used clean route and read texture rather than a probe-only URL.
+Corrective action: center the same world-space mapping on the clearing. Exclude the opaque platform and break interpolation across it. Preserve UI priority, edge fade and desktop reach.
+Verification test: repeat side and front sweeps, release, platform exclusion and navigation. Check edge regression and both eyes. Related files: Winter src/index.js, shaders.js and tools/draw-edge.mjs. Remaining uncertainty: visible density and costs at expanded coverage.
+
 ## Diagnosis (before edits)
 Problem: Winter and New Year's Home frames should touch the backing at every angle.
-Observed symptom: c3c18990+ with UI 7420297 shows snow between lights and Home, reversing sides as the viewer moves. The New Year gold strip also separates. Guest Aqua is continuous.
+Observed symptom: c3c18990+ served UI e3f410e (not the checkout pin 7420297) shows snow between lights and Home, reversing sides as the viewer moves. The New Year gold strip also separates. Guest Aqua is continuous.
 Root cause: Home uses web-ui kit.js panel -> reskinPart -> FACE and FRAME in theme-materials.js. The seasonal cap is 12 design pixels ahead of the face; both shaders cut at the same 10 px line. There is no inner wall. The gap changes sides, unlike a wrong texture size. Aero already paints directly on the face. No previous fix attempted here.
 Evidence: .themes6d/baseline and baseline-guest. All four active themes, five stereo pairs each, mocked auth plus separate Guest Aqua.
 Corrective action: shift only the seasonal slab back by its half-depth. Keep native glass centered, dimensions, paint and animation intact.
 Verification test: check cap and face depth when changing skins and restoring Aqua; repeat Setup VR → Home → Settings → Themes → Switch → Home. Move 38° around the hero panel in four directions, not gaze only, checking both eyes.
-Remaining uncertainty: confirm the rounded edges and animated paint in the built result. No physical headset claim.
+Result: QA 4d35dfc3 inspected 32 oblique local images on d7f02a4. No gaps, bulbs, gold, glass and lacquer preserved. No additional geometry needed. Motion and served parity not proved by stills. No physical headset claim. Asked 81cf to cherry-pick the fix onto the current UI, not downgrade to the local test pin. 7941 cleared shared edits. Keep compressed sky and strips, fallback, Aero 10 MiB core, rock cleanup, white bevel and readable cues. Compare the same passage with Reactive off/on outside Fever.
