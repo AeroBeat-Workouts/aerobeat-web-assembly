@@ -1305,17 +1305,21 @@ const songPosts = new Map();
 const songBoards = createSongBoards(requestScores, refreshScores);
 async function loadPlaylistProgress(playlist) {
   const athlete = auth.athlete;
-  // Same real Friends endpoint and privacy gate used by the existing overlay.
-  if (!athlete || athlete.ageRequired || !friendsCtl?.state.me?.enabled) return;
-  vertical.progress = { loading: true }; refreshRound5();
+  if (!athlete || athlete.ageRequired) return;
+  vertical.progress = { loading: true }; refreshScores();
   const current = () => auth.athlete === athlete && vertical.playlist === playlist && round5Host?.active && vertical.route === 'preview';
   if (vertical.playlistPost?.id === playlist.id) await vertical.playlistPost.pending;
   if (!current()) return;
-  const progress = await auth.api.friends.playlist(playlist.id).catch(() => null);
+  const [personal, shared] = await Promise.all([
+    requestScores(`/v1/leaderboards/playlists/${encodeURIComponent(playlist.id)}?audience=personal`).catch(() => null),
+    friendsCtl?.state.me?.enabled ? auth.api.friends.playlist(playlist.id).catch(() => null) : null,
+  ]);
   if (!current()) return;
-  vertical.progress = progress ? { mine: progress.mine, friends: progress.friends ?? [] } : undefined;
-  vertical.progressMine = progress?.mine ?? null;
-  refreshRound5();
+  const history = personal?.status === 200 ? personal.body : shared;
+  vertical.progressMine = history?.mine ?? null;
+  vertical.progress = { mine: vertical.progressMine, last: history?.last,
+    friends: friendsCtl?.state.me?.enabled ? shared?.friends ?? [] : [] };
+  refreshScores();
 }
 // Three independent axes; knees belongs to game setup, never the six WorkoutModifiers.
 function previewChoices() {
