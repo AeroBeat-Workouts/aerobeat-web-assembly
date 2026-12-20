@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**Dec 20, 1:24 AM ET — 467, 0ruxr #1380.** Both Latest pages now serve UI `170a302a`: Game `8c683998` (`integration-SVOds-e3.js`) and Demo `0d94ec27` (`index-D3Flpl_a.js`). Sent the confirmed Game build to 0b3dada8 for the single Guest video check. Review the returned frames and playback log independently. Prior Search and header evidence belongs to UI `a2310391`; do not carry it forward.
+
+**Cover checks.** For uo8qp.1, await an existing song screenshot from e5a4, not a repeat search or pick. For uo8qp.2, bb75 routed image policy to hosting owner e5a4. Only a Latest-only policy can receive the exact API image origin without further approval. A policy shared with Live needs Derrick. Make no policy change here. After clearance verify Guest Daily artwork, four successful PNG responses and no provider requests. Route confirmed missing files to the cover owner for Spark work.
+
 **Dec 20, 1:20 AM ET — 467.** Independent reviewer `987d10c5` confirmed Search network results, but both images show playlists, not individual song tiles. Asked e5a4 for any existing song view. Demo failed before Daily at the chooser. No reruns without clearance. After captures, pushed only `170a302a` to UI main and verified the remote. 0b3dada8 has the Guest check after the new UI is served.
 
 **Dec 20, 1:18 AM ET — 467.** Game `8c683998` Guest Search returned 20/20 matching AeroBeat KTX2 covers and no provider JPGs. Blocking readiness also produced no provider JPGs, not proof of art availability. Reviewer `987d10c5` has the captures. Pipeline `20261220-010732-game` passed header measurement twice (calibration 1 → 2, saved 2 on Home). 173 checks passed. Both flat and VR failed “free difficulty cycles to 1” on retry, already tracked by c19 under jnejm #1970.
