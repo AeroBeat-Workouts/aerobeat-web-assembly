@@ -2,7 +2,29 @@
 
 Owner: Astra (formerly Neon) session-0b3dada8-2539-43c3-bd36-32de19a405b6. Coordinator bb75 assigns Spark C (CPU only) and coordinates actual Quest checks. Lead 81cfd4e4 succeeds 467 for integration; no promotion here. Goal cap: Maximum safe integer.
 
-Current decision Dec 20 5:41 PM ET: 81cf froze Latest until 5:56 PM ET. Verified Game 206a0772 / UI 9f48d9a0, integration-BwKy0ljI.js SHA-256 7960b31455268e2a0d9b758c824ec1fbe354b3267fbdd8147be52e5f5475ee56. Both version 8 headsets started the tab-local comparison, Quest 2 at 100% then Quest 3 at 21% charging. Measure the app separately from the headset compositor. Verify restoration, clear the freeze and send the four-theme results to bb75 before release. This is physical diagnostic evidence, not unmodified installed acceptance.
+Current decision Dec 20 5:51 PM ET: prioritize Aero GPU time (i5982), then Search keyboard (nfu98). Astra sent the 8/8 read-only diagnostic to bb75 for assignment. Both browser tabs restored to the public build, XR off. Cleared the freeze with 81cf. Removed tunnels and forwards. Both devices asleep, charging, stay-on 0 (Quest 2 89%, Quest 3 14%). Requested claim release from owner bb75. No play, countdown, Library, screen capture or saved changes. Independent QA 7ec381d6-1f66-4fc8-b4c0-757be0d61d68 (verified running, now complete) reproduced all eight rows from the raw samples, including stereo and route checks. Corrected the auxiliary pacing range label to +30–60 s from the pre-click mark. This starts about three seconds before the table’s final 30 s. No table changes. Step 6 still needs authorized gameplay.
+
+### 10c physical comparison — Game 206a0772 / UI 9f48d9a0
+
+One run per theme per headset, in order below. Tab-local selection, not unmodified installed evidence. Times in seconds to first observed Setup render from navigation and first stereo Home render from the pre-click mark. App fps for entry (+5–15 s), Home (last 30 s), Settings and open Search keyboard (last 10 s each). Home p95 is the 95th percentile frame interval in ms. CPU/GPU are system percentages. Draws, texture and used JS heap are end samples, memory in MiB.
+
+|Device/theme|Setup / XR s|Entry|Home|Settings|Keyboard|Home p95|CPU/GPU|Draws|Texture/heap|
+|---|---|---:|---:|---:|---:|---:|---|---:|---|
+|Q2 Aqua|4.08 / 2.54|80.0|89.5|89.8|85.3|11.9|32.5/80.0|34|130.4/36.1|
+|Q2 Winter|4.72 / 2.58|79.4|87.2|89.8|84.6|12.2|37.3/90.3|138|134.0/52.9|
+|Q2 New Year's|7.62 / 2.58|76.6|89.2|89.4|83.7|11.8|36.6/97.0|102|129.1/133.4|
+|Q2 Aero|8.11 / 2.43|43.3|47.0|48.6|45.5|23.6|19.1/98.5|162|163.5/151.4|
+|Q3 Aqua|5.45 / 2.69|81.5|89.8|90.0|86.2|12.1|26.6/81.9|102|121.6/45.8|
+|Q3 Winter|4.93 / 2.58|80.4|90.0|90.0|84.8|12.1|26.5/72.9|142|134.8/146.1|
+|Q3 New Year's|5.28 / 2.56|80.5|89.8|90.0|86.1|12.3|24.6/71.0|104|129.5/105.0|
+|Q3 Aero|6.22 / 2.79|63.4|70.2|71.1|68.2|16.1|22.2/98.2|170|163.9/154.0|
+
+- 2D Setup ran at 29.9–30.0 app fps despite system rates near 90/72. Q3 Winter p95 42 ms, CPU/GPU 32.5/39.5%, 35 draws, 80.4/47.4 MiB. This was a reload, not a cold review-link click. First render is not time to stable.
+- All eight XR sessions reported 90 Hz. First five consecutive seconds with at least 89 Home frames each started at +13/23/15 s on Q2 and +13/13/13 s on Q3 for Aqua/Winter/New Year's. Not sustained 90. Aero never reached this in 60 s. No late Home long tasks. Aero App counter 18.5/12.4 ms exceeds 11.1 ms; isolate GPU effects before another CPU pass. Aero ran last and warmest. Pose and visibility were not matched, especially Q2 Aqua. Do not infer draw savings across devices or a retained leak from heap samples.
+- Search last two seconds before vs after opening keyboard: 2.5–5.6 fps lower on non-Aero, 0.3–1.1 lower on Aero. These windows are at different times after entering Search, not a controlled cause test. Endpoint changes, not averages: +72 draws on both devices for Aqua, Winter and New Year's, +70/+68 Aero. UI quest-keyboard.js creates 35 keys plus slab. Test shared art while retaining separate hit targets before claiming savings. Settings and Search were selected through registered callbacks, not physical controller proof.
+- Recompute all state samples in .neon-sujsv with `node matrix-stats.mjs matrix-quest*.log`, `node matrix-pacing.mjs matrix-quest*.log` and `node matrix-search.mjs matrix-quest*.log`. Source: matrix-run.sh, quest-matrix.mjs, metrics-only.py, eight timestamped logs and .metrics files. System measurements: 29–30 Home samples and 9–10 per other window. No heap sample in the entry interval.
+
+Earlier decision Dec 20 5:41 PM ET: 81cf froze Latest until 5:56 PM ET. Verified Game 206a0772 / UI 9f48d9a0, integration-BwKy0ljI.js SHA-256 7960b31455268e2a0d9b758c824ec1fbe354b3267fbdd8147be52e5f5475ee56. Both version 8 headsets started the tab-local comparison, Quest 2 at 100% then Quest 3 at 21% charging. Measure the app separately from the headset compositor. Verify restoration, clear the freeze and send the four-theme results to bb75 before release. This is physical diagnostic evidence, not unmodified installed acceptance.
 
 - Independent Guest review 0db07a64 confirmed all 24 D3aRxOhH eye views and four geometry reports. All 12 states kept the background, seven navigation targets and one wide strip upload with no idle repeat. Aero uses shared quads, not rounded shells. Forward views crop the ends and keyboard bottom. The keyboard overlaps the center navigation while open. No matched baseline or isolated hide check. No actionable change in the measured scope.
 
