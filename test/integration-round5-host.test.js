@@ -2098,7 +2098,7 @@ test('Themes: only four registered worlds for every tier, including admin and XR
   menu.xr.active = false; setTheme('frutiger-aqua');
 });
 
-test('Settings → Icon retains Guest choice, gates Premium and rejects retired controls', () => {
+test('Settings → Icon retains Guest choice, gates Premium and rejects retired controls', async () => {
   const f = fixture(), c = f.context;
   c.renderIconV2 = renderIconV2;
   c.auth.athlete = null;
@@ -2115,9 +2115,36 @@ test('Settings → Icon retains Guest choice, gates Premium and rejects retired 
   retired.onSelect(retired, {});
   assert.equal(c.vertical.icon.id, 'tide-daybreak');
   click('v2-nav-settings');
+  click('settings-icon');
+  click('icon-category-2');
+  assert.ok(f.part('icon-premium-0').disabled);
+  click('icon-free-0');
+  assert.equal(c.vertical.icon.id, 'cat');
+  click('icon-category-3');
+  click('icon-free-1');
+  assert.equal(c.vertical.icon.id, 'flower');
+  click('icon-category-4');
+  assert.ok(f.part('icon-free-0').disabled);
+  click('v2-nav-settings');
   c.auth.athlete = { athleteId: 'paid-user' };
   c.state.athleteTier = 'paid';
+  const paths = [];
+  c.auth.api = { request: async path => {
+    paths.push(path);
+    return { status: 200, body: { achievements: [{ id: 'first-steps', earnedAt: null }, { id: 'aero', earnedAt: '2026-12-18T01:00:00Z' }] } };
+  } };
   click('settings-icon');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(paths, ['/v1/me/achievements']);
+  click('icon-category-4');
+  assert.ok(f.part('icon-free-0').disabled);
+  click('icon-free-1');
+  assert.equal(c.vertical.icon.id, 'aero');
+  click('v2-nav-settings');
+  click('settings-icon');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.ok(f.part('icon-free-0').disabled, 'reopens Achievements');
+  click('icon-category-0');
   click('icon-premium-0');
   assert.equal(c.vertical.icon.id, 'tide-aurora');
   c.state.athleteTier = 'free';

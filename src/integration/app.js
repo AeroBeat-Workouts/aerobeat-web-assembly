@@ -2089,7 +2089,7 @@ function showRound5(route, supplied = null, actions = null) {
       else if (route === "icon") {
         const owner = auth.athlete?.athleteId ?? null;
         const premium = () => Boolean(auth.athlete) && paidWorkoutAccess();
-        const iconView = () => menuIdentityView({ premium: premium(),
+        const iconView = () => menuIdentityView({ premium: premium(), achievements: supplied?.achievements,
           selected: vertical.icon?.owner === owner && (!vertical.icon.paid || premium()) ? vertical.icon.id : null,
           sessions: auth.athlete?.progress?.sessions, streak: auth.athlete?.progress?.dayStreak });
         screen = renderIconV2(kit, iconView(), { ...navigation, avatar: () => showRound5("avatar"),
@@ -2196,7 +2196,18 @@ function showRound5(route, supplied = null, actions = null) {
         avatar: () => showRound5("avatar"),
         achievements: () => showRound5("achievements"),
         multiplayer: () => showRound5("multiplayer"),
-        icon: () => showRound5("icon"),
+        async icon() {
+          const owner = auth.athlete?.athleteId;
+          if (!owner) return showRound5("icon");
+          // The picker captures its categories on mount. Never carry awards across accounts.
+          const settings = round5Host.screen;
+          let achievements = [];
+          try {
+            const { status, body } = await auth.api.request('/v1/me/achievements');
+            if (status === 200 && Array.isArray(body?.achievements)) achievements = body.achievements;
+          } catch { /* Keep medals locked; the other categories still work. */ }
+          if (round5Host?.screen === settings && auth.athlete?.athleteId === owner) showRound5("icon", { achievements });
+        },
         weekly: () => showRound5("weekly-goal"),
         themes: () => showRound5("settings-rewards"),
         theme: () => showRound5("themes"),

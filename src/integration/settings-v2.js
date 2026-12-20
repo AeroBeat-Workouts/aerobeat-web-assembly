@@ -164,20 +164,32 @@ export function renderAccountV2(kit, view, actions) {
   });
 }
 
-const iconCategories = ['tide', 'orbit'].map(key => {
+const collections = ['tide', 'orbit'].map(key => {
   const icons = avatarIconCollections[key].map(art => ({ id: `${key}-${art.toLowerCase()}`,
     draw: (g, x, y, r) => paintAvatarIcon(g, { art }, x, y, r) }));
   return { label: key === 'tide' ? 'Tide' : 'Orbit', free: icons.slice(0, 3), premium: icons.slice(3) };
 });
-export const renderIconV2 = (kit, view, actions) => publicUtility(kit, view, actions, 'settings', screens.createIconSelectorScreen,
-  v => ({ categories: iconCategories, selected: v.selected ?? iconCategories[0].free[0].id, premium: v.premium,
-    profile: { name: v.signedIn ? v.handle || 'Your account' : 'Guest', sessions: v.sessions ?? '—', streak: v.streak ?? '—' } }),
-  request => ({ openAvatar: () => request(actions.avatar), chooseIcon(id) {
-    for (const category of iconCategories) {
-      if (category.free.some(icon => icon.id === id)) return request(actions.chooseIcon, id, false);
-      if (category.premium.some(icon => icon.id === id)) return request(actions.chooseIcon, id, true);
-    }
-  } }));
+export function renderIconV2(kit, view, actions) {
+  const classic = id => ({ id, draw: (g, x, y, r) => screens.paintClassicAvatarIcon(g, { art: id }, x, y, r, kit.metrics) });
+  const medals = [['first-steps', '1'], ['aero', '5'], ['winter-visitor', 'WV'], ['midnight-mover', 'MM']].map(([id, badge]) => {
+    const earned = view.signedIn && view.achievements?.some(row => row?.id === id && typeof row.earnedAt === 'string' && Number.isFinite(Date.parse(row.earnedAt)));
+    return { id, disabled: !earned, draw: (g, x, y, r) => screens.paintClassicAvatarIcon(g, { art: 'medal', badge, earned }, x, y, r, kit.metrics) };
+  });
+  const categories = [...collections,
+    { label: 'Classics', free: ['cat', 'dog', 'bolt', 'star', 'orb', 'diamond'].map(classic), premium: ['rocket', 'planet', 'flame', 'moon'].map(classic) },
+    { label: 'Nature', free: ['leaf', 'flower'].map(classic), premium: [] },
+    { label: 'Achievements', freeLabel: 'Earned', free: medals, premium: [] },
+  ];
+  const allowed = id => categories.some(category => category.free.some(icon => icon.id === id && !icon.disabled));
+  const paid = id => categories.some(category => category.premium.some(icon => icon.id === id));
+  return publicUtility(kit, view, actions, 'settings', screens.createIconSelectorScreen,
+    v => ({ categories, selected: allowed(v.selected) || (v.premium && paid(v.selected)) ? v.selected : categories[0].free[0].id, premium: v.premium,
+      profile: { name: v.signedIn ? v.handle || 'Your account' : 'Guest', sessions: v.sessions ?? '—', streak: v.streak ?? '—' } }),
+    request => ({ openAvatar: () => request(actions.avatar), chooseIcon(id) {
+      if (allowed(id)) return request(actions.chooseIcon, id, false);
+      if (paid(id)) return request(actions.chooseIcon, id, true);
+    } }));
+}
 
 export const renderAvatarV2 = (kit, view, actions) => utilityScreen(kit, view, actions, 'settings', request => {
   // Avatar owns its live controls and actor; identity refreshes only update the bars.
