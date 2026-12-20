@@ -30,6 +30,12 @@ Playlist, song and version-matched readiness records may advertise `coverVariant
 
 Run `node --test test/integration-menu-covers.test.js` for selection and fallback. For built Guest comparisons use `node scripts/qa-menu-covers.mjs BEFORE_ENTRY REVIEW_ENTRY NEW_OUTPUT_DIR both 2` with Playwright Chromium and `AEROBEAT_IWER` pointing to the Quest emulator script. Supply clean integration entry URLs. Report emulation separately from real headset measurements.
 
+## Preview score tooltips
+
+Preview appends the scorer's individual modifier factor to Playback speed (Slow or Fast), Ghost Notes, No obstacles and Flow/Mix No bombs. Modifier percentage points still add together; the displayed factors are not multiplied together. Normal speed and controls without a score effect have no added line.
+
+A selected song can show a mode's starting fairness factor, rounded to two decimals, only when the existing preparation already has matching package score metadata. It uses the current chart provider, difficulty, mode and input. Other songs or unknown metadata show no factor. Tooltips do not request another chart. Adaptive difficulty can change the final factor during play.
+
 ## Webcam Boxing and No Hop
 
 In webcam Boxing, each glove has a timing ring. It brightens when an incoming target reaches the glove’s depth. You still need to line up with the target and move your hand to land a punch. The hit area extends at least four glove lengths back toward the athlete. This does not extend the scoring window or change VR glove reach.

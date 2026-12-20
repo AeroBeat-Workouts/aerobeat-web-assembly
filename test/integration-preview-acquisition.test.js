@@ -148,7 +148,7 @@ function previewApp(prepareResult = async () => ({ collectionId: 'normal-family'
     game: { graph: {}, connectedGeneration: 1, isConnected: true,
       refreshLibrary: async (...args) => consumed.push(args) },
     content: { playlistOfTheDay: playlist, sources: { playlistOfTheDay: 'api-daily' } },
-    round5Host: { active: true }, starting: false,
+    round5Host: { active: true }, starting: false, refreshScores() {},
     choices: { mode: 'mixed', lane: 'off', knees: false }, modifiers: { speed: 1, mirror: false, locked: false },
     snapshots: 0, previewChoices() { c.snapshots++; return c.choices; }, previewModifiers() { return c.modifiers; },
     paidWorkoutAccess: () => true, isThemePickerTier: () => false, admitWorkout: () => true,
