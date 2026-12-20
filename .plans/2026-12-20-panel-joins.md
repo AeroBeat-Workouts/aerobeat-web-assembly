@@ -1,6 +1,10 @@
 # Keep VR panel frames attached and restore theme interactions
 
-Current decision: use UI 960089a directly over publisher 5735712, preserving both sparse geometry and seasonal frame depth. Winter c0a7839 expands drawing to a centered clearing. Both sent for intake. Fresh QA acdbf0f0 inspected 48 oblique eye views and six snow captures. No gaps or connected strokes. Slightly darker rim after returning to Aqua, no visible opening; compare at Latest. Five local rows passed; Latest pending.
+Next check: verify the selected rotor, air streams and outward gusts in the Spark C stereo build. rj9ne.2 Aero 9b4fb35 + a9cfae5 uses one rotor batch with independent speeds, one extra draw during Reactive beats and the same bounded wave for grass and flowers. Wind, meadow and 360° clearance checks passed. Built with Assembly 319b783e. No change to skies.
+
+Publisher 81cf confirmed 5wfcs.1 Game de0c00db / BY0jb1jw, UI 194abaa and 5wfcs.2 Game 3cccb413 / BsR1wutX, UI 6045760. Guest candidates C6Isj_jK and BHqdvYp3 passed. Balloon reviewer b1efddaa passed all twelve local eyes: blue to lime to pink, pink on ordinary beats, rainbow in Fever then pink. Guest cannot confirm paid interactions. Repeat those with browser-only mocked auth on Latest.
+
+Earlier decision: use UI 960089a directly over publisher 5735712, preserving both sparse geometry and seasonal frame depth. Winter c0a7839 expands drawing to a centered clearing. Both sent for intake. Fresh QA acdbf0f0 inspected 48 oblique eye views and six snow captures. No gaps or connected strokes. Slightly darker rim after returning to Aqua, no visible opening; compare at Latest. Five local rows passed; Latest pending.
 
 Resumed after bb75 clearance at 12:44 PM ET. Latest Game 2a6c603b+ with UI 4fca350 and Winter c0a7839: Guest Aqua reached Home in the same XR session for all five angles, no errors. QA 60f65c4b-de64-4de9-ba09-7b1119a0e814 verified running, then passed all ten eye images in .themes6d/served-guest-2a6c. No visible gaps or stereo mismatch. Guest does not test seasonal themes.
 
