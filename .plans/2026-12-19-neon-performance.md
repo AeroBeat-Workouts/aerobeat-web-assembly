@@ -2,7 +2,13 @@
 
 Owner: Astra (formerly Neon) session-0b3dada8-2539-43c3-bd36-32de19a405b6. Coordinator bb75 assigns Spark C (CPU only) and coordinates actual Quest checks. Lead 467 integrates proven topic branches; no promotion here. Goal cap: Maximum safe integer.
 
-Current decision, Dec 20 4:41 AM ET: 467 has the countdown change 0a0e7c31 for integration after ilkos. Combine with 5ba9’s Next retention; if unpushed at 4:55 AM ET, Astra takes retention per bb75. Shader prewarm stays with 5ba9. Next check: a prepared Next goes straight to native countdown without a loading card. Early Next, pose and slow starts must still show progress when needed. No additional workout or 860 replay; gameplay timing awaits the authorized playback window. Physical Quest timing remains open.
+Current decision, Dec 20 5:43 AM ET: 467 has confirmation for countdown-only 0a0e7c31 on 37e7dd45. Astra owns manual Next separately under 5r9nl after the cutoff; adapt 5ba9’s ba179813. Shader prewarm stays with 5ba9. Check that a matching prepared song survives hosted shutdown and starts with countdown only. Early Next, pose and slow starts still need progress. No extra workout or 860 replay. Served playback and physical Quest timing await bb75. The interrupted 71e54cec menu run has no complete results.
+
+### Navigation diagnosis and suite recovery
+
+Problem: pause → Next after 23 seconds still shows “Opening your song” for 2.75 s (aecad7cf-fallback.log 336–378). Expected: reuse the prepared song. Root cause: navigateWorkoutSong calls stopHostedForNavigation, which clears the slot before playSong can check readiness or take it. Download reuse ruled out repeated transfers but did not prevent re-import. The countdown-only change cannot recover discarded work. A slow import or changed configuration could also prevent readiness; verify one preparation and one consumption through real navigation functions, then check the actual served transition when authorized. Keep only matching live background work; restart and exit still clear. Native start latency remains unknown.
+
+jy9cp: coder f34cbc4f-71c0-4dcf-a55b-0e44eccd76a5 verified running. Diagnose and restore the 109 cancelled baseline tests in the isolated countdown test file. Parent checks and integrates separately.
 
 ### Countdown integration and Guest calibration (5r9nl, ccjt9)
 
