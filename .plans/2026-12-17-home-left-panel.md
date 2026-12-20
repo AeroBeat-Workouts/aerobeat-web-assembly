@@ -2,6 +2,10 @@
 
 ## Dec 20 — waiting for signed Home totals from integration owner 467
 
+2:14 AM ET: All five Guest checks passed again during a Game rollout. The phone carousel loaded BrMAJdBi, matching the final served asset. The first probe saw CNtIu_S0, so the other four checks are not individually pinned. Desktop Activity showed Unavailable. Demo unchanged. Evidence: `/tmp/home-b1916/latest200212`.
+
+2:00 AM ET: Game YH1YUcTa passed 5/5 Guest checks: desktop and phone read-only stats, Community tab isolation and phone carousel with Progress return. Desktop Activity showed Unavailable. Demo unchanged. Evidence: `/tmp/home-b1916/latest200158`.
+
 1:54 AM ET: Demo D3Flpl_a now passes 3/3 Guest checks. Reviewed 467’s 2mi5 recheck after the review image policy changed. At 390×844 the daily cover and selected thumbnail loaded on entry and returned after Next/Previous and Progress. Four cover images returned HTTP 200. Evidence: `.review/phone2mi5initial` and `.review/phone2mi5` in the AeroBeat workspace. No desktop cover retest claimed.
 
 1:28 AM ET: Guest Game 8c683998+ (SVOds-e3) passed 5/5, including read-only stats, tab isolation and phone carousel. Desktop Activity still unavailable. Demo D3Flpl_a passed both Community checks but showed a blank Hero Showdown cover and selected thumbnail for 45 seconds. Filed UI 2mi5 and requested owner routing. Retest on changed assets. Evidence: `/tmp/home-b1916/latest200119`.
