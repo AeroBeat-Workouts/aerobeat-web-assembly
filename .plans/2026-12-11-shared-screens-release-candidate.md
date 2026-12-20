@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**Dec 20, 3:30 PM ET — 0ruxr #1380.** Hold lifted by bb75. 534 confirmed Settings 19/23 with the same four failures before and after jonrk on the older base (follow-up `a86pm`). Next after owner proof: q57o, then footer `3c228e3c` and panels `d429fdff`, then Aqua `774f73d9` and Winter `20b0bd29` after review. Both pins retain beat parents. Never replay the scratch stamp `38c957af` itself.
+
+Startup-only comparison delivered to 0b3d: Spark D `/tmp/ab81-start.7se2odSh/game/dist-integration/integration.html`, entry `integration-BkPeZKKI.js`, Game `4a24cb0f` / UI `dd8d560` / authoring `a937b99f`. Verified built `data-host-library`. No shared-origin Library measurement or v9 upgrade. Await compatible separate index and same-cache shader comparison.
+
 **Dec 20, 3:25 PM ET — 0ruxr #1380 / jonrk.** Latest Game `24e148c9` with UI `dd8d560` serves `integration-4UGBZLQ8.js`. Demo unchanged. The request to classify four failures on `10a648e8` arrived after deployment began. Hold further pushes for 534’s comparison. The same failures were already present on `21081f0a`. Signed Quest verification remains with a647 (row `earned-badges`).
 
 81cf applied only product, README and tests from `6c14a862`. Owner Guest flat and emulated Quest 3 tabs passed; reviewer 617db0a7 reported no actionable feedback. Spark D integrated Guest passed locally and on Latest (`run-u6083`, `run-u6116`, `.review/jon81/`). Next: q57o with proof, rebased Aqua and Winter, then footer and legacy panels. Coordinate isolated m4ah9 now; publish m4ah9 and shaders only after 0b3d compares on the same cache.
