@@ -1728,8 +1728,8 @@ test('captured manual difficulty crosses actual host/API DTO into the exact publ
   const f = await memoryConsumer(t);
   const host = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
   const api = readFileSync(new URL('../src/integration/api-content.js', import.meta.url), 'utf8');
-  const callbackStart = host.indexOf('const nextSong = createNextSongPreparation(') + 'const nextSong = createNextSongPreparation('.length;
-  const callback = host.slice(callbackStart, host.indexOf('}, async (selection', callbackStart) + 1);
+  const callbackStart = host.indexOf('async function prepareWorkoutSong(');
+  const callback = host.slice(callbackStart, host.indexOf('\n}', callbackStart) + 2);
   const apiStart = api.indexOf('async (map, via, background) =>');
   const apiPrepare = api.slice(apiStart, api.indexOf('\n    /** @param {CatalogPlaylist} playlist */', apiStart)).trim().replace(/,$/, '');
   const checkpoint = api.slice(api.indexOf('async function songCheckpoint('), api.indexOf('\n/** Report only'));

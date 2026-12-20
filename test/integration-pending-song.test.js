@@ -147,7 +147,8 @@ for (const kind of ['pending', 'failed', 'native-timeout']) test(`actual app pre
   content: {}, stopMenuCamera() {}, showHosted() {}, gameRunActive: () => true,
   flatGameView: () => ({ playlist: { songs: [] } }), showFlatGameplay: (_route, view) => views.push(view),
   console: { error: (...args) => errors.push(args) }, say() {}, mountFlatGameplay: () => assert.fail('pending/error cannot mount playing') });
-  vm.runInContext(`${hook('refreshSongPreparation')}\n${hook('playSong')}\nglobalThis.play = playSong;`, context);
+  Object.assign(context, { vertical: {}, calibrationUi: {} });
+  vm.runInContext(`${hook('workoutSongKey')}\n${hook('refreshSongPreparation')}\n${hook('playSong')}\nglobalThis.play = playSong;`, context);
   await context.play(run);
   assert.equal(run.cleared, true);
   assert.equal(run.hostedStarted, false);

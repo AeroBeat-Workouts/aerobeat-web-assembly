@@ -65,11 +65,51 @@ async function harness({ fetchResponse, provider = 'beatsaver' } = {}) {
 const prepare = (h, selected = recipe(), options = {}) => h.content.prepare({ ...map, provider: h.provider }, 'daily', { recipe: selected, background: false, ...options });
 
 const app = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
+test('Workout download waits for native lookahead before importing and never repeats the pick', async () => {
+  const h = await harness();
+  const load = await h.content.download(map, 'daily', { recipe: recipe(), signal: new AbortController().signal });
+  assert.equal(h.imports.length, 0);
+  assert.equal(h.http.filter(call => call.options.method === 'POST').length, 1);
+  const count = h.http.length;
+  await assert.rejects(load({ signal: AbortSignal.abort() }), { name: 'AbortError' });
+  assert.equal(h.imports.length, 0);
+  const selected = await load({ signal: new AbortController().signal, background: true, prewarmAudio: true, onProgress() {} });
+  assert.deepEqual(selected, { ...h.selection, chartKey: 'preview-exact-chart' });
+  assert.equal(h.imports[0].options.encodedFamilyJson, JSON.stringify(h.bundle));
+  assert.equal(h.imports[0].options.deferRefresh, true);
+  assert.equal(h.http.length, count);
+});
+
 function appFunction(name) {
   const start = app.search(new RegExp(`^(?:async )?function ${name}\\(`, 'm'));
   assert.ok(start >= 0, name);
   return app.slice(start, app.indexOf('\n}', start) + 2);
 }
+test('Workout retries only the missing download and primes the exact staged song on advance', async () => {
+  const h = previewApp();
+  await h.start();
+  const run = h.c.state.run, second = { ...map, mapId: 'second' }, third = { ...map, mapId: 'third' };
+  run.queue = [map, second, third];
+  const downloads = [], imports = [];
+  h.c.apiContent.download = async (song, via, options) => {
+    downloads.push(song.mapId);
+    if (song === third && !options.resumeJob) {
+      options.onProgress({ job: { location: 'job-3' } });
+      throw new Error('pending');
+    }
+    return async next => { imports.push([song.mapId, next.prewarmAudio]); return song.mapId; };
+  };
+  const stage = () => h.c.downloadRemainingSongs(run, 'daily', { signal: new AbortController().signal, onProgress() {} }, () => {});
+  await assert.rejects(stage(), /pending/);
+  await stage();
+  assert.deepEqual(downloads, ['second', 'third', 'third']);
+  assert.deepEqual(imports, []);
+  const owner = vm.runInContext('nextSong', h.c);
+  await owner.start(run, second, 'daily');
+  assert.equal(await owner.take(run, second, 'daily'), 'second');
+  assert.deepEqual(imports, [['second', true]]);
+});
+
 function previewApp(prepareResult = async () => ({ collectionId: 'normal-family', packageId: 'normal-package' })) {
   const calls = [], consumed = [], played = [];
   const playlist = { id: 'daily', maps: [map] };

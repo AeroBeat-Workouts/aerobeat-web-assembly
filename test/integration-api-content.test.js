@@ -428,7 +428,8 @@ for (const cached of [true, false]) test(`actual app Preview caller refresh/diff
     game: { prepareConvertedSong: async () => { imports++; return { collectionId: 'warm', packageId: 'warm' }; } } });
   // Execute the real app callback, not a duplicate forwarding implementation.
   const app = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
-  const callback = app.split('const nextSong = createNextSongPreparation(')[1].split('}, async (selection, { signal }) =>')[0] + '}';
+  const start = app.indexOf('async function prepareWorkoutSong(');
+  const callback = app.slice(start, app.indexOf('\n}', start) + 2);
   const prepare = new Function('apiContent', 'selectedApiRecipe', `return (${callback});`)(content, () => null);
   let completed = deferred();
   const owner = createNextSongPreparation(async (...args) => { try { return await prepare(...args); } finally { completed.resolve(); } });

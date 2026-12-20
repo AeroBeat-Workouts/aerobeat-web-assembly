@@ -37,6 +37,23 @@ test('new import milestones renew the deadline, repeated observations cannot mas
   }), { name: 'TimeoutError' });
 });
 
+test('each new workout download clears the old job and renews the deadline once', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let progress;
+  const operation = createSongPreparation({ timeoutMs: 120, onProgress: value => { progress = value; } });
+  await assert.rejects(operation.run(({ signal, onProgress }) => {
+    onProgress({ phase: 'job', job: { state: 'queued' } });
+    t.mock.timers.tick(90);
+    onProgress({ phase: 'download', workoutIndex: 1 });
+    assert.equal(progress.job, undefined);
+    t.mock.timers.tick(90);
+    assert.equal(signal.aborted, false);
+    onProgress({ phase: 'download', workoutIndex: 1 });
+    t.mock.timers.tick(30);
+    return new Promise(() => {});
+  }), { name: 'TimeoutError' });
+});
+
 test('body readiness pauses the remaining load budget until another phase starts', async t => {
   t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1000 });
   t.mock.method(performance, 'now', () => Date.now());

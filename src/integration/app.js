@@ -137,7 +137,15 @@ const videoEnabled = () => videos.enabled(auth.athlete?.athleteId);
 const pick = (/** @type {{provider: string, mapId: string}} */ song, /** @type {"daily" | "playlist"} */ via, /** @type {AbortSignal | undefined} */ signal) => Promise.race([auth.api.request("/v1/picks", { method: "POST", body: { ...song, via }, signal }), new Promise((resolve) => setTimeout(resolve, 10000))]);
 const apiContent = createApiContent({ game, say, getToken: auth.getToken, signedIn: () => auth.signedIn, tokenReady: auth.tokenReady, pick });
 // Preparation belongs to the exact run, not mutable Preview choices at a later poll.
-const nextSong = createNextSongPreparation(async (map, via, options, run) => {
+const nextSong = createNextSongPreparation(prepareWorkoutSong, async (selection, { signal }) => {
+  if (selection) await game.refreshLibrary(undefined, { autoSelect: false, preparedSelection: selection, signal });
+}, workoutSongKey);
+function workoutSongKey(run, map) {
+  return JSON.stringify([map.provider ?? 'beatsaver', map.mapId ?? map.id, map.versionHash ?? null,
+    run.recipe, run.settings, run.settings?.songEdits?.get(map), vertical.previewAuthGeneration, state.athleteTier,
+    calibrationUi.generation, game.connectedGeneration]);
+}
+async function prepareWorkoutSong(map, via, options, run, downloadOnly = false) {
   const edit = run.settings?.songEdits?.get(map);
   const difficulty = edit?.difficulty ?? run.settings?.difficulty;
   const stored = (edit?.charts ?? run.settings?.charts) === 'beatsaver';
@@ -153,6 +161,11 @@ const nextSong = createNextSongPreparation(async (map, via, options, run) => {
   // Catalog-only BeatSaver cards use the same server preparation as API cards.
   // A cache miss must never generate charts on the athlete's XR render thread.
   const song = apiContent.isApiSong(map) ? map : { ...map, provider: "beatsaver", mapId: map.id };
+  const staged = run.downloads?.get(map);
+  if (staged && staged.key === workoutSongKey(run, map)) {
+    return staged.load({ ...options, difficulty, prewarmAudio: options.background });
+  }
+  if (downloadOnly) return apiContent.download(song, via, { ...options, recipe, ...(stored && { beatsaverDifficulty: difficulty }) });
   const selection = await apiContent.prepare(song, via, { ...options, recipe, difficulty, deferRefresh: options.background,
     ...(stored && { beatsaverDifficulty: difficulty }),
     // Preview owners have no run purpose until actual Workout promotion.
@@ -165,11 +178,33 @@ const nextSong = createNextSongPreparation(async (map, via, options, run) => {
   options.signal.throwIfAborted();
   if (!selection) throw new Error("The server could not prepare this song");
   return selection;
-}, async (selection, { signal }) => {
-  if (selection) await game.refreshLibrary(undefined, { autoSelect: false, preparedSelection: selection, signal });
-}, (run, map) => JSON.stringify([map.provider ?? 'beatsaver', map.mapId ?? map.id, map.versionHash ?? null,
-  run.recipe, run.settings, run.settings?.songEdits?.get(map), vertical.previewAuthGeneration, state.athleteTier,
-  calibrationUi.generation, game.connectedGeneration]));
+}
+
+// Stage compressed songs only. The normal lookahead still owns native import and decode.
+async function downloadRemainingSongs(run, via, options, check) {
+  if (run.purpose !== 'play' || run.downloaded) return;
+  run.downloads ??= new Map();
+  for (let index = run.position + 1; index < run.queue.length; index++) {
+    const map = run.queue[index];
+    if (map.library || map === run.map) continue;
+    const key = workoutSongKey(run, map);
+    if (run.downloads.get(map)?.key === key) continue;
+    options.onProgress({ phase: `Downloading song ${index + 1} of ${run.queue.length}`, workoutIndex: index });
+    const pending = run.pendingDownload;
+    if (!pending || pending.key !== key) run.pendingDownload = { key, selectedPick: {} };
+    const request = run.pendingDownload;
+    const load = await prepareWorkoutSong(map, via, { signal: options.signal, selectedPick: request.selectedPick,
+      resumeJob: request.job, onProgress(progress) {
+        if (progress.job) request.job = progress.job;
+        options.onProgress(progress);
+      } }, run, true);
+    check();
+    if (key !== workoutSongKey(run, map)) throw new DOMException('Workout changed', 'AbortError');
+    run.downloads.set(map, { key, load });
+    run.pendingDownload = null;
+  }
+  run.downloaded = true;
+}
 /** GET /v1/inbox, POST /v1/inbox/:id/read (signed in; null = no inbox shown). */
 const inbox = createInbox({ request: (path, o) => auth.api.request(path, o), signedIn: () => auth.signedIn });
 /** The public site, for "Learn more" and message links (the review page may run on another origin). */
@@ -2379,8 +2414,7 @@ async function startRun(purpose, playlist, map, xr, queue = [map]) {
   }
 }
 
-// Next-song lookahead waits until the current song is under way, so its
-// package/ZIP/import work never delays Start and stays clear of the countdown.
+// Start stages the downloads. Native import and decode wait until after countdown.
 /** Arm the lookahead once the current song's native start has resolved. @param {Record<string, any>} run */
 function scheduleNextSong(run) {
   clearTimeout(run.nextSongTimer);
@@ -2456,8 +2490,15 @@ async function playSong(run) {
       const setup = getGameSetupSnapshot();
       const obstaclesEnabled = run.settings ? !run.settings.modifiers.noObstacles : setup.obstaclesEnabled;
       if ((setup.kneeStrikesEnabled === true) !== knees || setup.obstaclesEnabled !== obstaclesEnabled) setGameSetupSnapshot({ ...setup, kneeStrikesEnabled: knees, obstaclesEnabled });
-      const selection = await nextSong.take(run, map, via, options);
+      const key = workoutSongKey(run, map);
+      const selection = run.startSelection?.map === map && run.startSelection.key === key
+        ? run.startSelection.selection : await nextSong.take(run, map, via, options);
       check();
+      run.startSelection = { map, key, selection };
+      await downloadRemainingSongs(run, via, options, check);
+      check();
+      run.startSelection = null;
+      run.downloads?.delete(map);
       await playLibrarySong(run, selection, options, check);
       check();
     });

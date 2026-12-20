@@ -782,6 +782,24 @@ export function createApiContent({ game, say, search = globalThis.location?.sear
     // Parent's request-slot key; persisted/imported identity still comes from service packages.
     preparationKey: apiSongPreparationKey,
 
+    /** Acquire only. The run retains encoded bytes until its normal lookahead imports them.
+     * @param {ApiMap} map @param {'daily'|'playlist'} via
+     * @param {Omit<SongPorts, 'importPackages'|'importConverted'|'pick'>} options */
+    async download(map, via, options) {
+      const { built, chartKey, source } = await acquireSongAssets(api, map, { ...options, ...ports }, via);
+      if (!('bundle' in built)) throw new Error('Expected a converted song');
+      const jsonText = built.jsonText ?? JSON.stringify(built.bundle), song = built.song;
+      return async (/** @type {import('./next-song.js').SongPreparationOptions & {difficulty?: number, prewarmAudio?: boolean}} */ next) => {
+        next.signal.throwIfAborted();
+        const bundle = await parseSongPackage(jsonText, next.signal);
+        next.signal.throwIfAborted();
+        next.onProgress({ phase: 'import' });
+        const selection = await game.prepareConvertedSong(bundle, song, source, { ...next, encodedFamilyJson: jsonText, deferRefresh: next.background });
+        next.signal.throwIfAborted();
+        return chartKey === null ? selection : { ...selection, chartKey };
+      };
+    },
+
     /** @param {ApiMap} map @param {"daily" | "playlist"} [via]
      * @param {{signal?: AbortSignal, checkpoint?: () => Promise<void>, recipe?: SelectedRecipe | null, beatsaverDifficulty?: number, resumeJob?: import('./next-song.js').SongJob, selectedPick?: import('./next-song.js').SelectedPick, background?: boolean, readOnly?: boolean, prewarmAudio?: boolean, prewarmPrograms?: boolean, onProgress?: (progress: SongProgress) => void}} [background]
      * Foreground now has a signal too; background:false distinguishes it from prefetch. */
