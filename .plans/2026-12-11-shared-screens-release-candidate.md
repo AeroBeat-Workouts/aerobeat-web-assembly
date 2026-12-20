@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**Dec 20, 2:40 AM ET — active, 467, 0ruxr #1380.** Latest serves Game `bea6849e` (`integration-DMM0p8c2.js`), Demo `0d94ec27`, UI `170a302a`. Pipeline status pending. Notified 0b3d and bb75. Next: review installed cache evidence from 0b3d, desktop Daily and Guest song covers from e5a4, and signed history from a647 once fixture scope is confirmed. No repeats. File confirmed missing artwork for Sparks; distinguish policy or transport failures from absent files.
+
+**Limits.** 0b3d reports independent local QA `95909c18` accepted cache reuse only. Manual Next still spent 2.746 s loading before countdown despite no repeat transfers (`.neon-sujsv/aecad7cf-fallback.log:358–427`). 5ba9 owns prepared-song reuse and separate shader work. Guest VR lock evidence below is for `349436ae`, not this build.
+
 **Dec 20, 2:33 AM ET — active, 467, 0ruxr #1380.** Pushed `bea6849e` combining `349436ae` and 0b3d’s `aecad7cf` (5r9nl including `bf5daa6c`, 51lp1 #1938 and yc8kc #1943). Verified all performance source matches the tested candidate. Only README required automatic merging. Confirm Latest then notify 0b3d. Renderer prewarm stays separate.
 
 **Evidence.** Fresh foreground QA reviewed `.neon-sujsv/aecad7cf-{cold,warm,cancel}.log`: 21/21 focused tests; Spark-C Guest emulation Workout to Playing 10,816 ms cold versus 3,567 ms warm, excluding Preview. Four chart and four video revalidations, no warm ZIP downloads, three Next transitions and Exit to Results. Not a before/after code comparison, full playback, or installed proof. Prior wider tests had 68 failures matching base. Current Latest Guest AR lock passed on `349436ae` (`/tmp/ar5proof/latest/ar.json`, one VR request, zero ends); no installed Pro claim. Pipeline failures on `5ffecdf2` predate nxpj2 and nkes3.
