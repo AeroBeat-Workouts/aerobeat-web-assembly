@@ -1,5 +1,15 @@
 # Latest shared-screen release candidate
 
+**Dec 20, 1:39 PM ET — 0ruxr #1380.** AR final `5e91d001` + `1443d6a3` with UI `ffcd4c1` passed 1d13's Guest lock check and independent review. Published and verified Game `f8213242` (`CLJLrd2L`), Demo `b1d29f94` (`hTt4Gek7`), UI `6045760`. Requests AR after VR ends, with a tap fallback and direct AR startup. No physical Quest claim. Await installed IWER from 1d13.
+
+Balloon candidate `BHqdvYp3` passed local Spark-C mouse Guest Home, no writes. 6d34 reports native trigger colors, Reactive retention, Fever rainbow and restoration, 12 eyes reviewed. Only Aero `6f7695e2` repinned in Game `3cccb413`. Verify watcher after line 22681 and notify bb75/6d34. Next integrate wv8t onto these heads after confirmation. Demo `b7d9e1b7` now includes the same scorer blob as Game; 06f3 reports Guest checks and independent review passed. Baseline failures filed as `lhuep`.
+
+**Dec 20, 1:32 PM ET — 0ruxr #1380.** 5wfcs.1 Aero `72629453` is on Latest Game `de0c00db`, UI `194abaa`. Verified `BY0jb1jw` manifest and bytes. Reported to bb75 and 6d34. Local Spark-C `C6Isj_jK` passed Guest mouse setup and Home without writes (`.review/aero81/game.png`); 6d34's picker and meadow checks used local simulated Pro. 9924 confirmed Demo `B2Pk0PZR` Home hero and focus match, no blanks. Demo resolution and installed fallback remain unproven.
+
+Next: bb75 confirmed balloon `6f7695e2` approved after Guest check; 6d34 asked for build path. Tracker adds `aero-land`, `aero-balloon`. Hold AR `5e91d001` and UI `ffcd4c1` until 1d13's final correction and review. Switch ends VR before requesting AR, not overlapping requests.
+
+Score tooltips wv8t remain review-only: `review/81cf-wv8t` Game `d38e4bc7` and UI `da58cac`. Kept newer AR assertions. Spark-D UI validator passed. After restoring missing test fixtures, Game 85/87; same two cached/inflight Flow-to-Boxing reference assertions fail on `743bd8ed` baseline (52/54 acquisition). Sent to 06f3. Await Demo packaging without the missing Game sibling and actual browser evidence.
+
 **Dec 20, 1:17 PM ET — 0ruxr #1380.** Latest Game `743bd8ed` passed c5fe's Guest check. Recent and Your Workouts were empty, with no history request or writes. Daily showed Hero Showdown then Desert Planet Epic. All eight fully visible cards had artwork after loading. Evidence: `.review/library-c5/latest-recent`.
 
 Independent QA `fce8c109-9980-4844-ac6b-e86ebfab8da8` (verified running, finished) reviewed those three states and four Game/Demo Progress captures in `.review/recent81`. All show zero of three days. Demo phone's tooltip partly covers tab labels; Game is clear. Level and Points show zero on Demo versus dashes on Game. Filed nonblocking Assembly `qbk9u`. 9924 reports Game artwork checked; awaiting Demo display-only evidence. Installed fallback and XR exit remain unverified. 81cf continues approved Latest intake only.
