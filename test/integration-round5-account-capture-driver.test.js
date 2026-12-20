@@ -18,7 +18,7 @@ const flags = (tier = 'free', cleared = true) => (key) => ({ 'round5-account': t
 const selected = ['round5-account-capture'];
 
 test('disabled Charts endpoint follows a completed webcam render without waiting on window frames in XR', async () => {
-  const first = source.indexOf("const charts = await select('preview-charts', true);");
+  const first = source.indexOf("const charts = await select('beatsaver-2', true);");
   const end = source.indexOf('must(`', first);
   assert.ok(first >= 0 && end > first);
   for (const vrMode of [false, true]) {
