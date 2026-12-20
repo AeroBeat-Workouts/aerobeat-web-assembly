@@ -23,3 +23,15 @@ Remaining uncertainty: dark source art explains one dark sample. Rapid transitio
 Local result at 11:45 AM ET: UI de97757 on 74202977, built with Game c3c18990 (temporary UI pin restored), bundle D124QjLI. Guest Aqua and simulated Pro Winter each passed 60/60 settled card samples. Both selected surfaces used one 512 handle with four stereo draws in total. Each neighbor used a 256 handle with two draws. All URLs matched HTTP 200. Four consecutive Next triggers produced 482 visible samples across 81 frames, none without a drawn handle. Blocking 512 on Guest retained shared 256 after the same input. ZIP downloads and writes blocked by design. Build warned about the older UI lacking the newer classic avatar export: integrate the UI delta onto current UI, not a rollback. Evidence: /media/derrick/gambit-sdxc/aerobeat-s4p8b/candidate-results/{guest,pro,rapid,fault}/. QA script syntax and diff passed; these runs used the adapted IWER harness, not the changed QA script. Independent QA 17bf1730-33a0-42f5-9df5-e7753fc36b43 verified running to inspect stereo captures and trace.
 
 3. Handed UI de97757 and Assembly c312d5a9 to 81cfd4e4. Independent QA 17bf1730 found no actionable regression. Focus shared 256 while waiting in 32 rapid frames, 512 in 49. No interior gap, unchanged ring, crop and edge fade. Dark artwork looks nearly empty at the faded edge in both builds. Spark scratch removed. Await publisher confirmation, then verify installed Latest. bb75 informed of the remaining physical Quest 3 gap. No release or device authority here.
+
+### Menu validator diagnosis, 1:00 PM ET
+Problem: publisher source gate fails after the focus change.
+Observed symptom: `AssertionError [ERR_ASSERTION]: Values have same structure but are not reference-equal` in scripts/validate-menu-kit-api.js:2863 on 05451e0 and :2843 on de977579.
+Root cause: replace(large) updates gpu-0 heroArtwork. Home refreshes both focused surfaces, but the validator still requires the initial small reference on the focused thumbnail. Expected: large for both, small for neighbors.
+Evidence: run `node scripts/validate-menu-kit-api.js` with Assembly node_modules on NODE_PATH. Hero identity passes before the old tile assertion. Prior IWER draws support shared identity; another texture or accidental upgrade of neighbors is less likely but needs explicit identity checks.
+Failed approaches: the runtime fix did not update this source test. Missing PlayCanvas without NODE_PATH was a separate setup issue.
+Corrective action: test only. Check initial small fallback and exact focused and neighbor references with large artwork available on both cards.
+Verification test: rerun the complete validator on both revisions. A cloned or unrelated texture must still fail strict identity.
+Related files/components: UI menu validator and Home redraw.
+Result, 1:01 PM ET: UI test-only 8b0ced5 pushed and sent to 81cf. The full validator exited 0 on de977579 plus the patch and an isolated export of 05451e0 plus the identical patch. No runtime or interaction change.
+Remaining uncertainty: installed Latest and physical headset behavior.
