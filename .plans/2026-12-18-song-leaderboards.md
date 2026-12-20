@@ -2,11 +2,15 @@
 
 Dec 18, 2026 · aerobeat-web-assembly-xyquq #1933 · owner session-a6479cff-da53-4f1a-9b6c-ea32ca4227c1 for bb75 · goal cap Maximum safe integer. Derrick approved feia6 at 10:46 AM ET; approval and Create correction recorded verbatim and summarized respectively on xyquq. Build approved by bb75. Backend 2 confirmed the installed API at 5:44 PM ET: 4fcda894, revision 0e4791d8-8b6a-40bb-9e2a-5847336f332f, health 6/6 before and after. Both Latest Guest Preview and Search checks passed. Mix points and whole-song accuracy verified locally. 467 integrated 79288db6 in 878a3fc7. Next: confirm served Mix Results and capture scheduled playlist Results, reopened Personal and matching Global response/render (55fdl #1904 and 55fdl.3 #1911). Installed score retention, authorized uploads and catalog reconciliation remain open. Accuracy explained (owum2); no scoring change. Spark-D synthetic upload and score retention passed locally. No Pico builds or services tonight. Guest Search 570 completed on local Game 5bad5295 with installed reads. Review the scored flow independently before asking 467 to publish. Keep synthetic score writes on the isolated local service only. Keep playlist boards accessible. Bases from 467: Game 2609a820, SDK 4a9e8d42, Demo adb14347. Topic review/xyquq-song, Demo review/xyquq-demo. No deployment or independent shared workouts.
 
-## Current check — Dec 20, 1:51 AM ET
+## Current check — Dec 20, 2:07 AM ET
+
+3vrj6: bb75 approved one signed read-only Daily Preview check after 467’s Game handoff and fixture clearance. Cycle from song one to Playlist. Confirm the empty Personal board and its private response with Friends off. Include Settings paging, Friends visibility and Privacy navigation. No plays, changes or retries. QA Pulse is My Music: it has a song board but no playlist history read or completion. Do not add support pending Derrick’s decision. Use source tests for populated Best and Last for now; installed history remains pending.
+
+### Results diagnosis — 1:51 AM ET
 
 **No more plays until cleared by Derrick or bb75.** Offline review of both canvas captures and 118 GETs places the last confirmed screen at Easy Preview. No activity request. A missed Results screen alone is less likely, but the runner saved gameplay only after Results. No product defect established. Morning summary sent. Local scratch `../xyquq-xr/standing19/{results-diagnosis.md,observe-play.cjs,final-signed.cjs}` adds independent state, audio clock, end events and Results/timeout logging. Offline success and timeout branches passed. Not staged on Spark; all locks preserved.
 
-3vrj6: Backend 2 reports API 5e5e6d9 live c5f7b29d, health 5/5 before and after, Guest 401 and paid Friends-off empty history 200 private no-store. Await 467 Game then signed existing-history Preview; no new score.
+3vrj6: Backend 2 reports API 5e5e6d9 live c5f7b29d, health 5/5 before and after, Guest 401 and paid Friends-off empty history 200 private no-store. Game focused Personal 1/1 and song boards 5/5 passed. SDK 18f1246 Preview assertions passed for Playlist Best, Latest and both hover dates without Friends rows. The full SDK validator still fails later on the extra HUD video target. Broader Guest host tests fail in their VM fixture before rendering (missing createSongBoards). These are source checks only.
 
 ## Earlier check — Dec 20, 1:43 AM ET
 
