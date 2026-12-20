@@ -53,14 +53,16 @@ export function utilityScreen(kit, initial, actions, selected, createBody, showB
     for (const p of bars) {
       if (!p.name.startsWith('v2-nav-') || p.name === 'v2-nav-bg') continue;
       const key = p.name.slice('v2-nav-'.length);
-      p.set({ locked: false });
+      if (p.locked) p.set({ locked: false });
+      else p.locked ??= false;
       disableTarget(menu, p, busy() || (key !== 'more' && !actions[key]));
     }
     for (const [name, action] of [['v2-top-bar', 'account'], ['v2-utility-mode', 'fullscreen'], ['v2-utility-calibrate', 'calibrate'], ['v2-utility-sound', 'audio'], ['v2-utility-back', 'back']]) {
       const target = bars.find(p => p.name === name);
       if (target) disableTarget(menu, target, busy() || !actions[action]);
     }
-    for (const p of bars) p.redraw();
+    // The shared footer owns selection and More ink; disabled opacity is applied live.
+    for (const p of bars) if (!p.name.startsWith('v2-nav-')) p.redraw();
   }
   refresh();
   return { parts,
