@@ -15,7 +15,7 @@ export function renderThemesV2(kit, initial, actions) {
       focusY: r.focusY, fallbackColors: r.gradient,
       decodedCover: r.previewImage ? actions.imageFor?.(r.previewImage, () => shell?.update()) ?? null : null,
       selected: r.id === selected, current: r.id === v.currentId, disabled: Boolean(r.disabled) })),
-      disabled: busy, switchLocked: v.switchLocked === true,
+      reactive: v.reactive, disabled: busy, switchLocked: v.switchLocked === true,
       switchDisabled: busy || typeof v.switchLocked !== 'boolean' || !chosen || chosen.locked !== false || Boolean(chosen.disabled),
       // Outcome copy never doubles as policy or permanently disables retries.
       message: v.message ?? (v.loading ? 'Loading…' : v.saving ? 'Saving…' : null), error: v.error ?? null,
@@ -24,6 +24,7 @@ export function renderThemesV2(kit, initial, actions) {
   shell = publicUtility(kit, initial, actions, 'settings', screens.createThemeScreen, model,
     request => ({
       selectTheme: id => { selected = id; shell.update(); },
+      setReactive: actions.setReactive && ((next, p, input) => request(actions.setReactive, next, p, input)),
       switchTheme: actions.select && ((id, p, input) => request(actions.select, id, p, input)),
     }));
   return shell;
