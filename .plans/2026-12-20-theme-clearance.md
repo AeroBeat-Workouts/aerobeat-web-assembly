@@ -20,4 +20,10 @@ Worker 42329fe4-65e3-4122-95a2-1aeb3c310c9c prepared the IWER navigation. Spark 
 
 New Year's: independent reviewer 91985d13-9129-4072-87d6-93c9e9a01c42 inspected 12 stereo pairs and both run records. The 36 cm stick followed the grip, kept sparks at its tip and disappeared on release, leaving only the fading trail. Three glove bursts and one crossed-saber burst showed white, champagne and gold. No visual blocker. Guest preview navigation passed; no claim of testing lock enforcement. Cookie holds guest4 and ny5 under /home/derrick/aerobeat-review/themes/6d349cb9. Handed 54632 to 467, withholding the Aero pin until the gameplay sweep passes.
 
+## Served check, Dec 20
+
+Latest Game b9178733+ has New Year's b58d4c2 but still Aero 02382ef. Guest saw both locked previews. Served interactions, mocked auth: a 36 cm sparkler followed the grip, emitted at its tip and disappeared on release. Five glove bursts and one crossed-saber burst showed four colors. Reviewer fd35e274 checked 22 stereo images, with no visual mismatch. One background package request was aborted without affecting the interaction. Cookie holds latest-guest and latest-ny beside the local captures. No login or physical headset claim. Latest UI demo stayed on Aqua after both theme selections; this demo did not prove either interaction.
+
+Backend2 supplied the approved 56fc chart and metadata. Its package matched the supplied SHA256. Use the Game's normal public audio load once only, then reuse that response. No further Pro calls. Resume on Spark C at /tmp/ab6d/sweep.sh 0, then the remaining 13 headings if the first passes.
+
 References: verification standard (Nov 30), theme kit and release plans (Dec 1), n8emn, h2qm4 and 54632. Tracker keys at adoption (no captures yet): aero360, guest, stick, bursts, latest-aero, latest-ny. Use existing tests and candidate captures, not new golden pins.
