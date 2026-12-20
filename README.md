@@ -4,6 +4,10 @@ Every Game page load or refresh opens the input chooser. Mouse browsing lasts on
 
 Deployable composition shell for the full-parent, reconnectable `<aero-game>` Web Component.
 
+## Signed achievements
+
+Settings → Achievements reads the signed-in athlete's current server collection when opened. All includes workout, seasonal and level awards returned by the service; Earned uses the server's award timestamp, regardless of Pro status. Switching accounts or signing out clears the displayed collection. Failed reads never grant an award; reopen Achievements to retry. Guest rows are informational only. Opening this screen does not record a workout or change rewards.
+
 ## Playlist downloads
 
 Starting a playlist downloads the remaining charts, compressed audio and enabled videos before the first countdown. The game prepares the next song during play rather than decoding the whole playlist at once. If a video is unavailable, the song uses its cover.
