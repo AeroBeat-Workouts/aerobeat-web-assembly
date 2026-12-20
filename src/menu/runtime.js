@@ -18,6 +18,7 @@ import { assertMenuTheme, menuDesignFrame, menuPlacementProblems } from "@aerobe
 import { createHands, WRIST_DIAMETER } from "./hands.js";
 import { createXrBeam } from "./xr-beam.js";
 import { createXr } from "./xr.js";
+import { loadThemeTexture } from "./theme-texture.js";
 import { prewarmMenuXrParticipants } from "./xr-prewarm.js";
 import { createVerbs } from "./verbs.js";
 import { createThemeWorld, fadeTheme } from "./theme-world.js";
@@ -334,6 +335,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     mesh, quad: QUAD,
     texture: /** @type {MenuThemeContext["texture"]} */ (texture),
     loadImage: /** @type {MenuThemeContext["loadImage"]} */ (loadImage),
+    loadTexture: (url, options) => loadThemeTexture(app, pc, url, options),
     addPoppable: (/** @type {import("playcanvas").Entity} */ e, /** @type {{radius: number, onPop: (hit: {point: import("playcanvas").Vec3 | null}) => void}} */ o) => verbs.addPoppable(e, o),
     // ctx.addPoppable above is the same function as ctx.verbs.pop
     verbs: Object.freeze({

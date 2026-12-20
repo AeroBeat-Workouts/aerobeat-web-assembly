@@ -36,14 +36,24 @@ test('actual normalized controller selection becomes one playable Preview with c
   assert.equal(playlist.id,`beatsaver:ABC123@${version.hash}`);
   assert.equal(playlist.source,'beatsaver-search');
   assert.equal(playlist.name,'Provider song');assert.equal(playlist.owner,'Mapper');
-  assert.equal(playlist.cover,'https://example.test/actual-selected-cover.jpg');
+  assert.equal(playlist.cover,null);
   assert.equal(playlist.maps.length,1);
   assert.equal(song.id,'ABC123');assert.equal(song.provider,'beatsaver');assert.equal(song.mapId,'ABC123');
   assert.equal(song.versionHash,'a'.repeat(40));
-  assert.equal(song.cover,'https://example.test/actual-selected-cover.jpg');
+  assert.equal(song.cover,null);
   assert.equal(song.name,'Provider map name');assert.equal(song.songName,'Provider song');
   assert.equal(song.artist,'Artist');assert.equal(song.mapper,'Mapper');
   assert.equal(song.bpm,128);assert.equal(song.seconds,123);
+});
+
+test('Preview keeps readiness artwork on the selected song and playlist',()=>{
+  const {context,selected}=fixture();
+  const coverVariants={png:'https://api.aerobeat-workouts.com/a.png',ktx256:'https://api.aerobeat-workouts.com/a.ktx2'};
+  context.selectSearchResult({provider:map.providerId,mapId:map.mapId,versionHash:version.hash,map:{...map,coverVariants},version});
+  for(const item of [selected[0],selected[0].maps[0]]) {
+    assert.equal(item.cover,coverVariants.png);
+    assert.equal(item.coverVariants,coverVariants);
+  }
 });
 
 test('an older version is rejected visibly, never silently generated as the latest version',async()=>{

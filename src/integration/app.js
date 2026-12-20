@@ -1450,7 +1450,7 @@ function selectSearchResult({ provider, mapId, versionHash, map, version }) {
     ...(map.coverVariants && { coverVariants: map.coverVariants }),
     ...(map.beatsaverDifficulties && { beatsaverDifficulties: map.beatsaverDifficulties }),
     name: map.mapName, songName: map.songName, artist: map.songAuthorName,
-    mapper: map.levelAuthorName, cover: version.coverUrl, bpm: map.bpm, seconds: map.durationSeconds,
+    mapper: map.levelAuthorName, cover: map.coverVariants?.png ?? null, bpm: map.bpm, seconds: map.durationSeconds,
     ...(version.state === "Published" && typeof version.previewUrl === "string" ? { previewUrl: version.previewUrl } : {}) };
   selectPlaylist({ id: `beatsaver:${mapId}@${versionHash}`, name: selected.songName,
     owner: selected.mapper, source: "beatsaver-search", cover: selected.cover,
@@ -1499,17 +1499,21 @@ const songPosts = new Map();
 const songBoards = createSongBoards(requestScores, refreshScores);
 async function loadPlaylistProgress(playlist) {
   const athlete = auth.athlete;
-  // Same real Friends endpoint and privacy gate used by the existing overlay.
-  if (!athlete || athlete.ageRequired || !friendsCtl?.state.me?.enabled) return;
-  vertical.progress = { loading: true }; refreshRound5();
+  if (!athlete || athlete.ageRequired) return;
+  vertical.progress = { loading: true }; refreshScores();
   const current = () => auth.athlete === athlete && vertical.playlist === playlist && round5Host?.active && vertical.route === 'preview';
   if (vertical.playlistPost?.id === playlist.id) await vertical.playlistPost.pending;
   if (!current()) return;
-  const progress = await auth.api.friends.playlist(playlist.id).catch(() => null);
+  const [personal, shared] = await Promise.all([
+    requestScores(`/v1/leaderboards/playlists/${encodeURIComponent(playlist.id)}?audience=personal`).catch(() => null),
+    friendsCtl?.state.me?.enabled ? auth.api.friends.playlist(playlist.id).catch(() => null) : null,
+  ]);
   if (!current()) return;
-  vertical.progress = progress ? { mine: progress.mine, friends: progress.friends ?? [] } : undefined;
-  vertical.progressMine = progress?.mine ?? null;
-  refreshRound5();
+  const history = personal?.status === 200 ? personal.body : shared;
+  vertical.progressMine = history?.mine ?? null;
+  vertical.progress = { mine: vertical.progressMine, last: history?.last,
+    friends: friendsCtl?.state.me?.enabled ? shared?.friends ?? [] : [] };
+  refreshScores();
 }
 // Three independent axes; knees belongs to game setup, never the six WorkoutModifiers.
 function previewChoices() {
@@ -1775,6 +1779,12 @@ function privacyMenuView() {
     .map((item) => ({ id: item.action, label: item.title, sub: item.sub, on: item.on }));
   if (auth.athlete) rows.push(leaderboardPreference(vertical.publicSharing));
   return menuIdentityView({ saving: Boolean(vertical.privacySaving), rows });
+}
+function openSettingsDocument(path) {
+  const url = window.location.pathname.startsWith("/review/latest-game/")
+    ? `/review/latest-ui${path}index.html`
+    : SITE + path;
+  window.open(url, "_blank", "noopener,noreferrer");
 }
 function showRound5(route, supplied = null, actions = null) {
   if (!round5Host || state.mode !== "menu") return;
@@ -2161,9 +2171,9 @@ function showRound5(route, supplied = null, actions = null) {
         },
         sharing: () => { if (auth.athlete) void menu.setPlace("privacy", privacyPlace()).then(() => showRound5("privacy")); },
         ...navigation, info: () => showRound5("info"), policy: () => showRound5("privacy-policy"), done: () => showRound5("settings-more"),
-        copyright: () => window.open(SITE + HELP_COPYRIGHT_PATH, "_blank", "noopener,noreferrer"),
-        terms: () => window.open(SITE + "/legal/terms/", "_blank", "noopener,noreferrer"),
-        fullPolicy: () => window.open(SITE + "/legal/privacy/", "_blank", "noopener,noreferrer"),
+        copyright: () => openSettingsDocument(HELP_COPYRIGHT_PATH),
+        terms: () => openSettingsDocument("/legal/terms/"),
+        fullPolicy: () => openSettingsDocument("/legal/privacy/"),
       });
       else if (route === "settings-friends") {
         const owner = dataAccountId();

@@ -68,6 +68,37 @@ import {createNextSongPreparation} from '../src/integration/next-song.js';
 import {createSongPreparation} from '../src/integration/song-preparation.js';
 let kitSerial = 0;
 function vector(x=0,y=0,z=0){return {x,y,z,clone(){return vector(this.x,this.y,this.z);},sub(v){this.x-=v.x;this.y-=v.y;this.z-=v.z;return this;},set(x,y,z){Object.assign(this,{x,y,z});}};}
+test('playlist Personal reads own scores without Friends and ignores stale history', async () => {
+  const playlist = { id: 'daily-1' };
+  const mine = { points: 4321 }, last = { points: 1234 };
+  let friendsReads = 0, reads = 0;
+  const vertical = /** @type {any} */ ({ playlist, route: 'preview' });
+  const auth = { athlete: { id: 'one' }, api: { friends: { playlist: async () => { friendsReads++; return { friends: [] }; } } } };
+  const context = vm.createContext({ vertical, auth, round5Host: { active: true }, friendsCtl: { state: { me: { enabled: false } } },
+    refreshRound5() {}, refreshScores() {}, requestScores: async () => {
+      reads++;
+      if (reads === 2) auth.athlete = { id: 'two' };
+      return { status: 200, body: { mine, last } };
+    } });
+  const start = source.indexOf('async function loadPlaylistProgress(');
+  vm.runInContext(source.slice(start, source.indexOf('\n}', start) + 2), context);
+  await context.loadPlaylistProgress(playlist);
+  assert.equal(vertical.progress?.mine?.points, 4321);
+  assert.equal(vertical.progress?.last?.points, 1234);
+  vertical.progress = undefined;
+  await context.loadPlaylistProgress(playlist);
+  assert.equal(vertical.progress?.mine, undefined);
+  assert.equal(reads, 2);
+  assert.equal(friendsReads, 0);
+  context.friendsCtl.state.me.enabled = true;
+  auth.api.friends.playlist = async () => { friendsReads++; throw new Error('Friends unavailable'); };
+  await context.loadPlaylistProgress(playlist);
+  assert.equal(friendsReads, 1);
+  assert.equal(vertical.progress.mine.points, 4321);
+  assert.equal(vertical.progress.last.points, 1234);
+  assert.equal(vertical.progress.friends.length, 0);
+});
+
 function kitFixture(menu) {
   const items = new Set(), serial = kitSerial++;
   let next = 0;
@@ -103,7 +134,7 @@ function menuFixture() {
     destroy() { for (const fn of [...destroyed]) fn(); },
   };
 }
-test('completed Guest run returns to the same Preview with its own score, never a signed-in score', () => {
+test('completed Guest run returns to the same Preview with its own score, never a signed-in score', async () => {
   const { context: c, daily } = fixture();
   const values = new Map();
   c.pickerStorage = () => ({ getItem: key => values.get(key), setItem: (key, value) => values.set(key, value) });
@@ -124,8 +155,21 @@ test('completed Guest run returns to the same Preview with its own score, never 
   c.probe.selectPlaylist(daily);
   assert.equal(c.primaryView().progress.mine.points, 2718);
   c.auth.athlete = { id: 'other' };
+  const request = c.auth.api.request;
+  c.auth.api.request = async (path, options) => {
+    if (path === `/v1/leaderboards/playlists/${encodeURIComponent(daily.id)}?audience=personal`) {
+      return { status: 200, body: { mine: { points: 4321 } } };
+    }
+    return request(path, options);
+  };
   c.probe.selectPlaylist(daily);
-  assert.equal(c.primaryView().progress, undefined);
+  assert.equal(c.primaryView().progress.loading, true);
+  assert.equal(c.primaryView().progress.mine, undefined);
+  await flush();
+  assert.equal(c.primaryView().progress.mine.points, 4321);
+  c.auth.athlete = null;
+  c.probe.selectPlaylist(daily);
+  assert.equal(c.primaryView().progress.mine.points, 2718);
 });
 
 test('Preview retains the explicit provider/difficulty pair when Search reopens the same map', () => {
@@ -1874,6 +1918,25 @@ test('Guest Settings opens the shared weekly goal without a Back button and surv
   c.probe.showRound5('home');
   c.probe.showRound5('weekly-goal');
   assert.deepEqual(entries, ['settings', 'settings', 'home']);
+});
+
+test('Guest Settings legal links stay on review only for Latest Game', () => {
+  const SITE = 'https://www.aerobeat-workouts.com';
+  for (const pathname of ['/review/latest-game/integration.html', '/integration.html']) {
+    const f = fixture(), c = f.context, opened = [];
+    Object.assign(c, { SITE, HELP_COPYRIGHT_PATH: '/help/copyright/',
+      window: { location: { pathname }, open: (...args) => opened.push(args) } });
+    c.probe.showRound5('settings');
+    for (const id of ['settings-data', 'data-copyright', 'data-terms', 'data-policy', 'privacy-policy-open']) {
+      const part = f.part(id);
+      assert.ok(part, id);
+      part.onSelect(part, {});
+    }
+    assert.deepEqual(opened, ['help/copyright', 'legal/terms', 'legal/privacy'].map(path => [
+      pathname === '/integration.html' ? `${SITE}/${path}/` : `/review/latest-ui/${path}/index.html`,
+      '_blank', 'noopener,noreferrer',
+    ]));
+  }
 });
 
 test('Guest Settings opens build identity and third-party notices and returns to Settings', () => {

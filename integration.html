@@ -14,9 +14,17 @@ html,body{margin:0;height:100%;overflow:hidden;background:#8DBDE6}
 #game{position:fixed;inset:0;z-index:0;visibility:hidden}
 #game aero-game{display:block;inline-size:100%;block-size:100%}
 #menu{position:fixed;inset:0;z-index:1}
-/* Latest injects inline positioning. Keep its links above the phone navigation. */
+/* Use the space beside the header on wide menus. The active emulator positions its own exit link. */
+@media (min-aspect-ratio:3/2) and (min-height:600px){
+  #aerobeat-latest-banner:has(a[href="?vr=emulate"]){
+    top:8px;bottom:auto!important;box-sizing:border-box;max-width:calc(50vw - 40vh - 16px)!important
+  }
+  #aerobeat-latest-banner a[href="?vr=emulate"]{white-space:nowrap}
+}
+/* On tall phones the clear margin is above the header, not over the navigation. */
 @media (max-width:600px) and (orientation:portrait){
   #aerobeat-latest-banner{bottom:11.5vh!important;padding-block:1px!important;max-width:calc(100vw - 36px)!important}
+  #aerobeat-latest-banner:has(a[href="?vr=emulate"]){top:8px;bottom:auto!important}
 }
 #menu canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 /* Gameplay stays in the menu world; the game element contributes only its HUD. */

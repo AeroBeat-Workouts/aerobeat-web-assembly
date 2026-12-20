@@ -10,6 +10,10 @@ Starting a playlist downloads the remaining charts, compressed audio and enabled
 
 The browser can reuse verified BeatSaver audio and public videos across restarts. Public charts and videos are checked for changes before reuse. Selected charts still require fresh authorization. Clearing site data or running out of browser storage can require another download. This is not offline playback.
 
+## Menu scenery
+
+Themes can load full-resolution KTX2 textures through `ctx.loadTexture`. The menu shares one Basis decoder across themes and covers. If decoding fails or produces an uncompressed texture, the theme uses its original image instead. Some themes also need that image to draw reflections or blurred panels.
+
 ## Show Surroundings (Game only)
 
 On a headset that supports transparent WebXR sessions, the dotted headset in the top bar opens **Show Surroundings**. This is a Pro feature. Guest and free athletes see a locked control. It is not part of Demo.

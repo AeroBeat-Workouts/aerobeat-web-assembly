@@ -4023,14 +4023,18 @@ async function round5FirstVertical(J) {
       await snapshot('webcam-redo-header');
       const measuredId = await page.waitForFunction(oldId => {
         const x = window.__integration, c = x.game.getBodyCalibrationSnapshot();
-        return x.round5.route === 'setup-webcam' && c.source === 'webcam' && c.status === 'measured'
-          && c.fresh && c.tracking && c.calibrationId !== oldId && c.calibrationId;
+        // Saving can return Home between polls. Verify the durable result, not a setup frame.
+        if (x.round5.route !== 'home' || !oldId || !c.calibrationId || c.calibrationId === oldId) return false;
+        const saved = JSON.parse(localStorage.getItem('aerobeat.calibration.guest.v1') ?? 'null');
+        return c.source === 'webcam' && c.status === 'measured' && c.fresh === true && c.tracking === true
+          && saved?.schemaVersion === 1 && c.measuredProfile?.units === 'projected_world'
+          && JSON.stringify(saved.profiles?.webcam) === JSON.stringify(c.measuredProfile) && c.calibrationId;
       }, previous, { timeout: 120000, polling: 100 }).then(h => h.jsonValue(), () => null);
-      must(`${J.j} header measures again without restoring the saved profile`, Boolean(measuredId));
+      const current = await ev(() => window.__integration.game.getBodyCalibrationSnapshot().calibrationId);
+      console.log(`${J.j} header webcam calibration IDs`, { previous, measuredId, current });
+      must(`${J.j} header recalibration automatically returns Home with a fresh new saved measurement`,
+        Boolean(measuredId) && current === measuredId);
       await snapshot('webcam-redo-header-measured');
-      // Recalibration launched from Home returns automatically once the new profile is saved.
-      must(`${J.j} header recalibration automatically returns Home with the new measurement`,
-        await route('home') && await ev(() => window.__integration.game.getBodyCalibrationSnapshot().calibrationId) === measuredId);
     }
     if (nativeBriefMenu) {
       must(`${J.j} native brief remains genuine guest with zero POST`, await ev(() => !window.__integration.auth.signedIn && window.__integration.auth.athlete === null && !window.__integration.state.run) && !J.briefRequests.some(r=>r.method==='POST'), JSON.stringify(J.briefRequests));
@@ -4425,11 +4429,17 @@ async function round5FirstVertical(J) {
       && baseline.obstacles === true && baseline.modifiers.find(m => m.id === 'noObstacles')?.selected === false);
     await snapshot('options');
     for (const level of [1, 2, 3, 4, 5, 'auto']) {
-      const choice = await pressPreview('preview-difficulty');
-      must(`${J.j} free difficulty cycles to ${level}`, !choice.locked && (await options()).difficulty === level && !await premiumVisible());
+      const chooser = await pressPreview('preview-difficulty');
+      const choice = await pressPreview(`aerobeat-${level === 'auto' ? 0 : level}`);
+      must(`${J.j} free difficulty selects ${level}`, !chooser.locked && !choice.locked
+        && (await options()).difficulty === level && !await premiumVisible());
     }
+    await pressPreview('preview-difficulty');
+    // At 1600×1000 the first page ends at the BeatSaver heading.
+    if (!vrMode) await pressPreview('preview-difficulty-options-down');
+    await target('beatsaver-2', true);
     const beforeCharts = await probe('before-charts');
-    const charts = await select('preview-charts', true);
+    const charts = await select('beatsaver-2', true);
     // A webcam click can share the last pre-click frame. Let one complete render
     // pass before taking the endpoint; keep the input and consumption checks strict.
     if (!vrMode) await ev(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)))));
@@ -4447,6 +4457,7 @@ async function round5FirstVertical(J) {
           && a.timeline.every(e => e.ms >= attemptStartedAt && e.disabled === true && e.route === 'preview' && e.consumed === false);
       }, { ...charts, first: beforeCharts.nativeFrame, last: afterCharts.nativeFrame })
       && !await premiumVisible() && JSON.stringify(await options()) === JSON.stringify(baseline));
+    await pressPreview('difficulty-back');
     for (const [id, values] of [['oneHanded', ['left', 'right', 'off']], ['seated', [true, false]]]) {
       for (const value of values) {
         const choice = await pressPreview('preview-mod-' + id);

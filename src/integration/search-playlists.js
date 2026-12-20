@@ -14,12 +14,16 @@ export function playlistSearchResults(content, query = '', publicMusic = []) {
     const track = maps.find(m => [m.songName, m.name, m.artist, m.mapper].some(matches));
     if (needle && !matches(name) && !track) continue;
     seen.add(key);
+    const coverUrl = typeof playlist.cover === 'string' && playlist.cover.startsWith('https://api.aerobeat-workouts.com/')
+      ? playlist.cover : null;
     results.push({
       providerId: 'aerobeat', mapId: `playlist:${key}`, playlist,
       songName: name, mapName: name, songAuthorName: track?.artist || maps[0].artist,
       levelAuthorName: owner, tags: [],
       durationSeconds: maps.every(m => m.seconds > 0) ? maps.reduce((sum, m) => sum + m.seconds, 0) : null,
-      versions: [{ coverUrl: playlist.cover ?? maps[0].cover }],
+      // The first map's raw cover may be a provider JPEG, not a catalog asset.
+      versions: [{ coverUrl }],
+      coverVariants: playlist.coverVariants ?? (coverUrl ? undefined : maps[0].coverVariants),
     });
   }
   return results;

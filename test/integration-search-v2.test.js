@@ -38,6 +38,24 @@ test('public Search formats genuine provider facts, unknown bookmark and unsuppo
   assert.equal(f.find('search-song-0'),undefined);assert.equal(f.find('search-workout'),undefined);
   assert.equal(f.find('search-version-0'),undefined,'no legacy row aliases');assert.equal(f.find('search-submit'),undefined,'native keyboard submit is the only submission control');
 });
+test('Search never sends provider artwork to the cache or borrows another version’s cover', t => {
+  const {view} = fixture(t);
+  const calls = [];
+  const load = (url, variants) => { calls.push([url, variants]); return url; };
+  const missing = searchScreenModel(view, load);
+  assert.equal(missing.results[0].artwork, null);
+  assert.equal(missing.detail.artwork, null);
+  assert.deepEqual(calls, []);
+  const coverVariants = {png:'https://api.aerobeat-workouts.com/a.png',ktx256:'https://api.aerobeat-workouts.com/a.ktx2'};
+  const selected = {...view.selected, coverVariants, versions:[...view.selected.versions, {hash:'old',coverUrl:'old-provider'}]};
+  const ready = {...view, selected, results:[selected]};
+  const current = searchScreenModel(ready, load);
+  assert.equal(current.results[0].artwork, coverVariants.png);
+  assert.equal(current.detail.artwork, coverVariants.png);
+  assert.equal(searchScreenModel({...ready, versionHash:'old'}, load).detail.artwork, null);
+  assert.deepEqual(calls, Array(3).fill([coverVariants.png, coverVariants]));
+});
+
 test('AeroBeat includes first-hash charts without changing BeatSaver origin or hiding playlists', t => {
   const f = fixture(t, { xr: true });
   const results = [true, false, undefined, 'true', true].map((aerobeatReady, i) => ({
