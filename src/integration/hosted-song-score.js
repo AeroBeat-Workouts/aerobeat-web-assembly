@@ -83,6 +83,7 @@ export function hostedSongScore(gameplay, packages, input, modifiers, schedule) 
   const counts = servedCounts(gameplay, packages, input, schedule);
   const award = counts && songScore({
     ...counts, scorePartitions, speed: modifiers?.speed, ghostNotes: modifiers?.ghostNotes,
+    earlySpawn: modifiers?.earlySpawn,
   });
   return { score: award ?? raw, songRankable: award != null };
 }
