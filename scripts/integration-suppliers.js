@@ -10,7 +10,7 @@ import { releaseDependencyPins } from "./release-fingerprint.js";
 // The integration suppliers outside the friend-game release pin list (four SDKs
 // plus the two seasonal menu themes, at their published commits).
 export const integrationOnlyCommits = Object.freeze({
-  "@aerobeat/theme-new-years": "b58d4c2c4cde46851c54bc537380e620ef237de3",
+  "@aerobeat/theme-new-years": "48b3e44b8b2bff2ae962050bc0e0de8e890849b4",
   "@aerobeat/theme-winter-holidays": "3c5cf2846fbda4fe114a4ea841bff34f3a207a6a",
   "@aerobeat/web-cv": "c76057d2fd252e81ba46576cc912624cab8c4791",
   "@aerobeat/web-style": "c6f11dc24257c83153b994c7edfa8162df6f39e3",
