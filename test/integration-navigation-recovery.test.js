@@ -162,8 +162,10 @@ for (const [clock, source, date, first] of [
 
 test('Recent resolves signed plays in activity order, deduplicates and opens the song alone', async t => {
   const h = fixture(t), requests = [];
-  const songs = [{ provider: 'beatsaver', mapId: '63ea', title: 'Played song' },
-    { provider: 'beatsaver', mapId: 'aaa', title: 'Not played' }];
+  const songs = [{ provider: 'beatsaver', mapId: 'aaa', title: 'Another song' }];
+  h.context.content.recommended = [{ id: 'known', name: 'Known', maps: [
+    { provider: 'beatsaver', mapId: '63ea', songName: 'Played song' },
+  ] }];
   const playlists = [{ id: 'daily-old', title: 'Played list', date: '2026-12-14', songs }];
   const song = { kind: 'song_play', song: 'beatsaver:63ea' };
   const plays = [song, { kind: 'playlist_play', playlist: 'daily-old' }, song,
@@ -174,7 +176,8 @@ test('Recent resolves signed plays in activity order, deduplicates and opens the
   } } });
   h.context.myMusic = { owner: 'alice', state: { view: readView({ songs: [
     { provider: 'upload', songId: 'upload-one', title: 'My upload', state: 'ready', sha: 'hash' },
-  ] }) } };
+  ], sharedWithMe: [{ id: 'incoming', title: 'Shared', owner: 'bob',
+    songs: [{ provider: 'beatsaver', mapId: '63ea' }] }] }) } };
   h.run(hook('selectPlaylist'));
   h.run('showRound5("library")');
   await new Promise(resolve => setImmediate(resolve)); h.settle();

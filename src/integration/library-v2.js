@@ -1,7 +1,7 @@
 // @ts-check
 import { createLibraryScreen } from '@aerobeat/web-ui/screens';
 import { beatsaverDetails, toMenuPlaylist } from './api-content.js';
-import { readySongs, toMusicPlaylist } from './my-music.js';
+import { songsPlaylist, toMusicPlaylist } from './my-music.js';
 import { withPrimaryChrome } from './home-v2.js';
 
 const paths = new Map([
@@ -43,11 +43,12 @@ async function recent(plays, view, actions, current) {
       if (id) songs.set(`${map.provider}:${id}`, map);
     }
   }
-  for (const p of actions.catalog?.() ?? []) index(p);
   for (const p of view.libraryFeeds['your-workouts']) index(p);
   for (const p of view.music?.sharedWithMe ?? []) index(toMusicPlaylist(p, view.music.songs));
-  for (const song of readySongs(view.music)) {
-    if (song.songId) songs.set(`upload:${song.songId}`, toMusicPlaylist({ id: song.songId, title: song.title, songs: [song] }, []).maps[0]);
+  // Prefer catalog titles over numbered placeholders in personal playlists.
+  for (const p of actions.catalog?.() ?? []) index(p);
+  for (const map of songsPlaylist(view.music).maps) {
+    if (map.songId) songs.set(`upload:${map.songId}`, map);
   }
   const missing = new Set(plays.filter(p => p.kind === 'playlist_play' && p.playlist && !playlists.has(p.playlist))
     .map(p => p.playlist));
