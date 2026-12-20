@@ -2,7 +2,7 @@
 
 ## Dec 20 — waiting for signed Home totals from integration owner 467
 
-2:32 AM ET: Game `_RRS0AK7` stayed unchanged before, during and after the run. All five Guest checks passed: desktop and phone read-only stats, Community tab isolation and phone carousel. Desktop Activity remained unavailable. Demo unchanged. Evidence: `/tmp/home-b1916/latest200230`.
+Game `_RRS0AK7` (2:32 AM ET) and `DMM0p8c2` (2:47 AM ET) each passed all five Guest checks: desktop and phone read-only stats, Community tab isolation and phone carousel. Desktop Activity remained unavailable. Demo unchanged. Evidence: `/tmp/home-b1916/latest200230` and `/tmp/home-b1916/latest200245` respectively.
 
 2:14 AM ET: All five Guest checks passed again during a Game rollout. The phone carousel loaded BrMAJdBi, matching the final served asset. The first probe saw CNtIu_S0, so the other four checks are not individually pinned. Desktop Activity showed Unavailable. Demo unchanged. Evidence: `/tmp/home-b1916/latest200212`.
 
