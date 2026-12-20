@@ -274,6 +274,7 @@ registry.register(newYears);
 const state = { mode: /** @type {"menu" | "game"} */ ("menu"), run: /** @type {null | {purpose: "play" | "visual_test", map: CatalogMap, playlist: CatalogPlaylist, xr: boolean}} */ (null), lastResult: /** @type {null | Record<string, unknown>} */ (null), athleteTier: /** @type {string | null} */ (null), theme: /** @type {null | import("./theme-picker.js").ResolvedTheme} */ (null),
   premium: /** @type {{archive: CatalogPlaylist[], forYou: {slot: string, title: string, playlist: CatalogPlaylist}[]}} */ ({ archive: [], forYou: [] }),
   homeTheme: /** @type {null | import("./theme-picker.js").ResolvedTheme} */ (null),
+  reactive: readReactive(),
   prefs: /** @type {{regionOptOut?: boolean}} */ ({}),
   /** The signed-in athlete's inbox, or null (guest, no inbox, failed). */
   inbox: /** @type {import("./dmca-ui.js").Inbox | null} */ (null),
@@ -700,7 +701,7 @@ function showFlatGameplay(phase, view = flatUi.view) {
   const active = playing && (view.multiplier === "x8" || view.multiplier === "×8");
   const intensity = feverEnvelope(playing, active);
   view = { ...view, feverIntensity: intensity };
-  menu.context.gameplayFever = playing ? { active, intensity, beatPhase: view.beatPhase, positionSec: view.positionSec } : null;
+  menu.context.gameplayFever = playing ? { active, intensity, reactive: state.reactive, beatPhase: view.beatPhase, positionSec: view.positionSec } : null;
   game.graph?.renderer?.setFever?.(active, view.beatPhase, intensity);
   flatUi.phase = phase; flatUi.view = view;
   // The mounted public host owns presentation in BOTH modes. Native gameplay,
@@ -2157,7 +2158,7 @@ function showRound5(route, supplied = null, actions = null) {
       else if (route === "camera-menu-controls") screen = renderCameraMenuControlsV2(kit, menuIdentityView(cameraMenuControls.model()), {
         ...navigation, back: () => showRound5("settings"), setCameraControls,
       });
-      else if (route === "themes") screen = renderThemesV2(kit, themesView(), { ...navigation, imageFor: (url) => imageFor(url),
+      else if (route === "themes") screen = renderThemesV2(kit, themesView(), { ...navigation, setReactive, imageFor: (url) => imageFor(url),
         back: () => showRound5("settings"), select: (id) => { void selectThemeRow(id); } });
       else if (route === "privacy") {
         vertical.publicSharing = undefined;
@@ -2329,10 +2330,22 @@ function publishedThemeRows() {
 function syncKitTheme() {
   setTheme(registry.current().id);
 }
+function readReactive() {
+  try { return pickerStorage()?.getItem("aerobeat.reactiveThemes") !== "off"; }
+  catch { return true; }
+}
+function setReactive(next) {
+  if (typeof next !== "boolean" || vertical.themeSaving || state.mode !== "menu") return;
+  state.reactive = next;
+  try { pickerStorage()?.setItem("aerobeat.reactiveThemes", next ? "on" : "off"); }
+  catch { /* Keep the session choice when storage is blocked. */ }
+  refreshRound5();
+}
 function themesView() {
   const picker = isThemePickerTier(state.athleteTier);
   const rows = publishedThemeRows().map((row) => ({ ...row, locked: false, sub: "" }));
   return menuIdentityView({ rows, switchLocked: !picker, currentId: registry.current().id,
+    reactive: { value: state.reactive, enabled: !vertical.themeSaving },
     me: state.athleteTier === null ? null : { tier: state.athleteTier },
     saving: Boolean(vertical.themeSaving), error: vertical.themeError || "" });
 }
