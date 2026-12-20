@@ -4685,8 +4685,19 @@ async function round5FirstVertical(J) {
     }
     if (vrMode) {
       await checkSecondaryButtons('playing');
-      await select('hud-pause');
-      must(`${J.j} HUD genuinely pauses hosted Play`, await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'paused_manual'));
+      // The XR HUD is a hint, not a ray target. Hold the real controller stick.
+      const pauseWithStick = async () => {
+        const stick = value => ev(v => window.__xrDevice.controllers.right.updateButtonValue('thumbstick', v), value);
+        await stick(1);
+        try {
+          must(`${J.j} thumbstick hold advances during Play`, await until(page, () => {
+            const g = window.__integration.game;
+            return g.graph.gameplay.getSnapshot().session?.state === 'playing' && g.stickPauseHold?.progress > 0;
+          }, null, 4000));
+          must(`${J.j} thumbstick genuinely pauses hosted Play`, await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'paused_manual', null, 8000));
+        } finally { await stick(0); }
+      };
+      await pauseWithStick();
       must(`${J.j} shared XR Pause card exposes workout actions and both audio channels`, await until(page, () => {
         const x = window.__integration, parts = [...(x.round5.kit?.items ?? [])], part = (key) => parts.find((p) => p.key === key && !p.removing && !p.hidden && p.root.enabled);
         const run = x.state.run;
@@ -4699,7 +4710,7 @@ async function round5FirstVertical(J) {
       must(`${J.j} genuine XR Pause Resume starts native countdown/playing`, await until(page, () => ['countdown', 'playing'].includes(window.__integration.game.graph.gameplay.getSnapshot().session?.state)));
       must(`${J.j} genuine XR Pause Resume reaches actual playing`, await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'playing'));
       await sameWorld('native XR Pause UI resumed', true);
-      await select('hud-pause');
+      await pauseWithStick();
       must(`${J.j} second HUD Pause holds the same hosted Play with the approved card`, await until(page, () => window.__integration.round5.route === 'paused' && window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'paused_manual'));
       await checkSecondaryButtons('paused_manual');
       await select('pause-exit');
