@@ -156,6 +156,13 @@ const checkPose = async (label, yaw) => {
   must(`${label}: keyboard 0.45 m ahead, 0.35 m below the eyes, facing them, off the panels`, k && Math.abs(k.ahead - 0.45) < 0.01 && Math.abs(k.below - 0.35) < 0.01
     && k.facesEye > 0.999 && k.offPanels && Math.abs(((k.heading - yaw + 540) % 360) - 180) < 1, JSON.stringify(k));
 };
+/** Keyboard captures look down at it, as an athlete does (the keyboard sits ~38° below eye level). */
+async function keyShot(name, yawDeg = 0) {
+  const q = (p, y) => { const a = p * Math.PI / 360, b = y * Math.PI / 360; return [Math.sin(a) * Math.cos(b), Math.cos(a) * Math.sin(b), -Math.sin(a) * Math.sin(b), Math.cos(a) * Math.cos(b)]; };
+  await ev((v) => window.__xrDevice.quaternion.set(...v), q(-30, yawDeg)); await sleep(700);
+  await shot(name);
+  await ev((v) => window.__xrDevice.quaternion.set(...v), q(0, yawDeg)); await sleep(500);
+}
 const trigger = (v) => ev((v) => window.__xrDevice.controllers.right.updateButtonValue('trigger', v), v);
 async function vrSelect(key) { await aim(key); await trigger(1); await sleep(250); await trigger(0); await sleep(400); }
 /** Panel key through its registered XR select handler (allowed for keys not proven by ray). */
@@ -288,7 +295,7 @@ try {
   await checkPose('(a) straight-on', 0);
   const resultIds = () => ev(() => [...window.__integration.round5.kit.items].filter((p) => p.alive && !p.removing && /^search-result-\d+$/.test(p.key)).map((p) => `${p.id}:${p.hidden ? 'h' : 'v'}`).join(','));
   const shownBefore = await resultIds();
-  await shot('a1-keyboard-open-2d-query.png');
+  await keyShot('a1-keyboard-open-2d-query.png');
   await vrSelect('key-back');
   must('(a) ray backspace edits the carried query', (await slab())?.text === flatQuery.slice(0, -1));
   for (let i = 1; i < flatQuery.length; i++) await apiKey('key-back');
@@ -299,7 +306,7 @@ try {
   await vrSelect('key-back');
   must('(a) ray backspace deletes the extra key', (await slab())?.text === query, JSON.stringify(await slab()));
   must(`(a) VR: ${query.length + 2} key presses -> 0 searches`, searches.length === before, JSON.stringify(searches.slice(before).map((s) => s.q)));
-  await shot('a2-keyboard-typed.png');
+  await keyShot('a2-keyboard-typed.png');
   at = await now();
   await vrSelect('key-enter');
   must('(a) Enter hides the keyboard', await hidden());
@@ -325,7 +332,7 @@ try {
   must('(b) reopened keyboard has the current value', (await slab())?.text === query, JSON.stringify(await slab()));
   await checkPose('(b) head turned 30° left', 30);
   await vrSelect('key-s');
-  await shot('b1-reopened-angled.png');
+  await keyShot('b1-reopened-angled.png', 30);
   at = await now();
   await vrSelect('keyboard-hide');
   must('(b) hide key hides the keyboard', await hidden());
@@ -340,7 +347,7 @@ try {
   must('(c) keyboard reopens on re-select', await ready('key-enter', 5000));
   must('(c) reopened keyboard has the kept value', (await slab())?.text === query + 's', JSON.stringify(await slab()));
   await vrSelect('key-back');
-  await shot('c1-reopened.png');
+  await keyShot('c1-reopened.png');
   at = await now();
   await vrSelect('search-tab-genre');
   must('(c) pressing another target hides the keyboard', await hidden());
