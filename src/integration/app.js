@@ -203,6 +203,26 @@ async function downloadRemainingSongs(run, via, options, check) {
     run.downloads.set(map, { key, load });
     run.pendingDownload = null;
   }
+  // Fetch complete videos, not a decoder's partial range. The browser revalidates
+  // stale responses by ETag. Keep only compressed blobs until the run ends.
+  if (run.video) {
+    run.videoFiles ??= new Map();
+    for (const { video } of run.queue.slice(run.position)) {
+      if (!video || run.videoFiles.has(video)) continue;
+      check();
+      options.onProgress({ phase: 'Downloading workout video' });
+      try {
+        const response = await fetch(video, { signal: options.signal, credentials: 'omit' });
+        const blob = response.status === 200 ? await response.blob() : null;
+        check();
+        run.videoFiles.set(video, blob?.size ? blob : null);
+      } catch {
+        check();
+        // Optional media must retain the normal cover fallback on failure.
+        run.videoFiles.set(video, null);
+      }
+    }
+  }
   run.downloaded = true;
 }
 /** GET /v1/inbox, POST /v1/inbox/:id/read (signed in; null = no inbox shown). */
@@ -521,7 +541,7 @@ function flatGameView(snapshot) {
       songs: run.queue.map((map) => ({ id: map.id ?? map.mapId ?? map.collectionId,
         title: map.songName, artist: map.artist, durationSec: map.seconds,
         coverImage: menuArtwork(map.cover, map.coverVariants),
-        largeArtwork: () => largeMenuArtwork(map.coverVariants), video: run.video === false ? null : map.video })) },
+        largeArtwork: () => largeMenuArtwork(map.coverVariants), video: run.video === false ? null : run.videoFiles?.has(map.video) ? run.videoFiles.get(map.video) : map.video })) },
     playing: session?.state === "playing",
     currentIndex: run.position, nextSongIndex: run.position,
     completedIndices: run.songs.flatMap((song, i) => song.end === "completed" ? [song.index ?? i] : []),

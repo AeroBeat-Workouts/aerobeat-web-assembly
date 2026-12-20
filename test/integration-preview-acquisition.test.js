@@ -110,6 +110,32 @@ test('Workout retries only the missing download and primes the exact staged song
   assert.deepEqual(imports, [['second', true]]);
 });
 
+test('Workout stages each enabled video once, falls back to artwork and honors cancellation', async () => {
+  const h = previewApp();
+  await h.start();
+  const run = h.c.state.run, controller = new AbortController(), calls = [];
+  const video = 'https://example.test/one.mp4', missing = 'https://example.test/missing.mp4';
+  run.queue = [video, video, missing].map(video => ({ video, library: true }));
+  run.video = true;
+  h.c.fetch = async (url, options) => {
+    calls.push(url);
+    assert.equal(options.signal, controller.signal);
+    if (url === missing) throw new Error('unavailable');
+    return new Response('encoded video');
+  };
+  const stage = () => h.c.downloadRemainingSongs(run, 'daily', { signal: controller.signal, onProgress() {} }, () => controller.signal.throwIfAborted());
+  await stage();
+  assert.deepEqual(calls, [video, missing]);
+  assert.equal(await run.videoFiles.get(video).text(), 'encoded video');
+  assert.equal(run.videoFiles.get(missing), null);
+  run.downloaded = false;
+  run.videoFiles.clear();
+  h.c.fetch = async () => { controller.abort(); throw controller.signal.reason; };
+  await assert.rejects(stage(), { name: 'AbortError' });
+  assert.equal(run.videoFiles.size, 0);
+  assert.equal(run.downloaded, false);
+});
+
 function previewApp(prepareResult = async () => ({ collectionId: 'normal-family', packageId: 'normal-package' })) {
   const calls = [], consumed = [], played = [];
   const playlist = { id: 'daily', maps: [map] };
