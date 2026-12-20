@@ -19,9 +19,10 @@ export function installAsyncMenuPrograms(device, enabled) {
   const setShader = device.setShader.bind(device);
   device.setShader = (shader, asyncCompile = false) => {
     const deferred = asyncCompile || enabled();
-    // The engine re-checks a shader only when it changes. Re-poll a still-linking one,
-    // so a frame that repeats it does not keep its earlier "not linked yet" answer.
-    if (deferred && shader && !shader.ready && !shader.failed && shader === Reflect.get(device, "shader")) Reflect.set(device, "shader", null);
+    // The engine re-checks a shader only when it changes. Re-select a still-linking one,
+    // so a repeated draw neither keeps an earlier "not linked yet" answer nor, once the
+    // host stops deferring (menu -> gameplay), the earlier frame's async mode.
+    if (shader && !shader.ready && !shader.failed && shader === Reflect.get(device, "shader")) Reflect.set(device, "shader", null);
     setShader(shader, deferred);
   };
   return true;

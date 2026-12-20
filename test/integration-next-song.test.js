@@ -2196,6 +2196,21 @@ test('the measured Home webcam owner does not stop Home/Preview warming the host
   f.game.bodyCalibration = null;
 });
 
+test('a refused hosted park still joins the own-canvas program warm before publication (cj4my)', { timeout: 15000 }, async t => {
+  const f = await memoryConsumer(t), controller = new AbortController();
+  t.after(() => controller.abort());
+  const host = { app: { name: 'menu' }, camera: { camera: {} }, parent: {} };
+  const renderer = hostedRendererModel({ name: 'element canvas' });
+  renderer.prepareGameplayPrograms = async () => false;
+  f.graph.renderer = renderer;
+  f.game.bodyCalibration = { source: 'xr', running: true, graph: f.graph };
+  await assert.rejects(f.game.prepareConvertedSong(f.bundle, f.song, f.family.source, { signal: controller.signal, deferRefresh: true,
+    prewarmPrograms: true, programHost: host }), /Gameplay programs could not be prepared/,
+    'without a parked world the own-canvas warm is joined, so its failure refuses publication');
+  assert.equal(renderer.worlds, 0, 'XR calibration refused the park');
+  f.game.bodyCalibration = null;
+});
+
 for (const outcome of ['false', 'abort']) test(`Preview program warmup ${outcome} refuses publication and releases prepared family`, { timeout: 3000 }, async t => {
   const f = await memoryConsumer(t), controller = new AbortController(), warm = deferred(), entered = deferred();
   t.after(() => controller.abort());

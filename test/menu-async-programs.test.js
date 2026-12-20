@@ -81,3 +81,23 @@ test("the pinned engine skips, then finalizes, a menu program without a blocking
   assert.equal(d.shaderValid, true);
   assert.deepEqual(queries, ["completion", "completion", "completion", "linkStatus"], "LINK_STATUS read only once linking completed");
 });
+
+test("a program still linking when the menu hands over to gameplay is re-selected synchronously", async () => {
+  const pc = await import("playcanvas");
+  const { setShader, activateShader } = pc.WebglGraphicsDevice.prototype;
+  const queries = [];
+  const impl = { glProgram: {}, isLinked: () => { queries.push("completion"); return false; },
+    finalize: (_device, shader) => { queries.push("linkStatus"); shader.ready = true; return true; } };
+  const shader = { name: "shared", ready: false, failed: false, impl };
+  const d = /** @type {any} */ ({ extParallelShaderCompile: { COMPLETION_STATUS_KHR: 0x91B1 },
+    shader: null, shaderValid: undefined, shaderAsyncCompile: false, gl: { useProgram() {} }, setShader, activateShader });
+  let menu = true;
+  installAsyncMenuPrograms(d, () => menu);
+  d.setShader(shader, false); d.activateShader();
+  assert.equal(d.shaderValid, false, "menu frame skipped while linking");
+  menu = false;                 // Start: the same pending shader is drawn by hosted gameplay
+  d.setShader(shader, false); d.activateShader();
+  assert.equal(d.shaderAsyncCompile, false, "gameplay never inherits the menu's async mode");
+  assert.equal(d.shaderValid, true, "gameplay finalizes it now instead of skipping its draw");
+  assert.deepEqual(queries, ["completion", "linkStatus"]);
+});
