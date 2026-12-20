@@ -1,0 +1,59 @@
+# Restore signed earned achievements
+
+Status: authorized by Coordinator bb75 December 20, 2:24 PM ET; bounded fix supersedes standby for this regression only.
+Owner: session-53427342-c9e4-4297-bb43-5ed2d7b4ba29. Bead: aerobeat-web-assembly-jonrk (discovered from fwsz; parent n6g0). Original QA 3uo58 remains open.
+Baseline: Game 10a648e8, UI e7e6508. Detached isolated worktrees on gambit-sdxc. Publisher81cf owns integration and publication. Backend3 owns persistence; no server or account writes needed for this fix. Spark-C CPU claim a783a362f8754f7c91a8687fc321441a assigned by bb75; use both Pico and Spark-C browser lock. No GPU work.
+
+## Current decision and next acceptance check
+
+Fix the existing Achievements route, not its design. Load signed API records with account/route stale-response protection; map all server achievements and interpret earnedAt. Keep guest fallback informational. Verify actual built All/Earned/Unearned screens, scrolling, and account isolation. No new screen, grant logic, reward entitlement or server persistence changes. Existing UI supplier should not need changes.
+
+## Diagnosis (before code edits)
+
+### Exact observed failure
+The supplied Latest screenshot earned.png shows signed rapid_fox/Admin, Earned selected, and “No achievements”. awards.png shows only First Steps and Aero, both unchecked. Coordinator reports signed API has 3 of 9 earned and one completed workout. Screenshots inspected directly; API value reported by QA, not independently fetched yet.
+
+### Expected behavior
+Settings Achievements must display the server collection. Earned includes rows whose earnedAt is non-null ISO time; unearned includes null. Badge ownership is independent of Pro and theme reward availability.
+
+### Execution path
+Settings action app.js:2221 calls showRound5('achievements') without reading API. Route app.js:2093 invokes renderSettingsAchievementsV2 with menuIdentityView({}), supplying no achievements. settings-achievements-v2.js:6–15 hardcodes two rows and checks a nonexistent API boolean earned. Shared UI filters its host model's boolean earned correctly. The Icon action separately fetches API with current-screen/account protection, but Achievements does not.
+
+### Most likely root cause
+Three direct client integration defects: no collection fetch, a static two-row catalog dropping seasonal/level rows, and earned rather than earnedAt mapping. Each is independently visible in code and matches the screenshots. Backend3 confirms DTO and persistence cf22f63/outage fix1f5369e/installed21671267; server shape contains nine rows.
+
+### Alternative hypotheses
+1. Server persistence failure: contradicted by signed API report and does not explain the missing client request/static list.
+2. Shared UI filter defect: contradicted by correct boolean filtering; adapter never supplies earned true.
+3. Stale account/request: possible adjacent risk, but no request exists on this path. Guard new async results using existing screen+account lifecycle.
+
+### Previous fixes
+No fix attempted for this regression. Earlier December3 eligibility helpers are not this route and cannot repair it.
+
+### Unknowns
+Exact signed API capture and current browser setup remain to inspect in actual build. Guest fallback/loading/error behavior should avoid implying a server grant; keep current informational fallback without local award inference.
+
+### Minimal reproduction and proposed verification
+Signed athlete with non-null earnedAt in GET /v1/me/achievements opens Settings → Achievements → Earned. Baseline displays none. Focused tests should pass a nine-row DTO including level and seasonal records, prove all retained and earnedAt converted, and exercise account/navigation races. Then actual Game build on assigned Spark-C must show returned earned names checked and in Earned; null entries only in Unearned. No manufactured completion writes.
+
+### Recommended fix
+Use actual API list when available, retain existing two informational rows only before/without collection, map name/requirement/window to existing title/detail fields, and derive earned from valid earnedAt. Bind authenticated read at route entry and ignore late account/route responses. Reuse shared SDK unchanged.
+
+Problem: signed earned badge list empty.
+Observed symptom: 0 earned shown despite API 3/9; only two static rows.
+Root cause: host does not fetch/supply collection; adapter hardcodes two rows and wrong earned field.
+Evidence: app.js:2093,2221; settings-achievements-v2.js:6–15; supplied screenshots; Backend3 DTO.
+Failed approaches: none.
+Corrective action: fetch authenticated collection and map server records.
+Verification test: server DTO mapping plus real built All/Earned/Unearned navigation and account-race checks.
+Related files/components: app.js, settings-achievements-v2.js, shared settings-achievements.js.
+Remaining uncertainty: actual build/browser proof pending.
+
+## Tasks
+1. [complete] Diagnose and claim jonrk; confirm DTO with Backend3.
+2. [in progress] Minimal adapter and route read with regression tests.
+3. [pending] Build on Spark-C and verify actual Game route; capture screenshots and test results. Use existing design, no new mockup; screenshots are candidates, not approved goldens.
+4. [pending] Fresh independent artifact review, README contract note, push owned commits, hand off to publisher81cf and report cause to bb75. Close only after required product acceptance, not source tests.
+
+Documentation: update assembly README for signed collection behavior; keep broader achievements plan historical and note bounded resumption. Native acceptance tracker retains original four rows; this regression does not prove completion/equip/holiday journeys.
+Goal maximum: Maximum safe integer. Original goal remains active; bounded regression added to its roadmap.
