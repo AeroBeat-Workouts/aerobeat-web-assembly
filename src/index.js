@@ -2223,7 +2223,10 @@ export class AeroGame extends HTMLElement {
         sourceProvider: `aerobeat-api-${source.sourceProvider}`, sourceId: source.sourceId,
         difficulties: entries.map(({ packageId, difficultyId, label }) => ({ packageId, difficultyId, label })) };
       if (audioReady) family.audioToken = await audioReady;
-      if (programsReady && !await programsReady) throw new Error("Gameplay programs could not be prepared");
+      // Home/Preview warm the parked hosted world in the background: Start unparks
+      // that same world and the warm keeps running through the countdown, so Start
+      // never waits on program links (bb75: no slower Start for fewer stalls).
+      if (programsReady && !options.programHost && !await programsReady) throw new Error("Gameplay programs could not be prepared");
       signal?.throwIfAborted();
       if (!this.isCurrent(generation, graph)) throw new DOMException("Song preparation stale", "AbortError");
     } catch (error) { this.releaseMemorySongFamily(family); throw error; }

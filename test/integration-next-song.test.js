@@ -2769,3 +2769,18 @@ for (const outcome of ['success', 'failure']) test(`actual playing caches once w
   assert.equal(f.loads.length, 1); assert.equal(f.graph.content.getSnapshot().packageId, f.selection.packageId);
 });
 
+
+test('Home/Preview hosted warm never holds the prepared song; Start joins it in the background (cj4my)', { timeout: 15000 }, async t => {
+  const f = await memoryConsumer(t), controller = new AbortController(), warm = deferred();
+  t.after(() => { controller.abort(); warm.resolve(true); });
+  const host = { app: { name: 'menu' }, camera: { camera: {} }, parent: {} };
+  const renderer = hostedRendererModel({ name: 'element canvas' });
+  let calls = 0;
+  renderer.prepareGameplayPrograms = () => { calls++; return warm.promise; };
+  f.graph.renderer = renderer;
+  const selection = await f.game.prepareConvertedSong(f.bundle, f.song, f.family.source, { signal: controller.signal, deferRefresh: true,
+    prewarmPrograms: true, programHost: host });
+  assert.ok(selection, 'the song is ready while program links are still pending');
+  assert.equal(calls, 1, 'the warm was started');
+  assert.equal(renderer.worlds, 1, 'on the parked hosted world Start will unpark');
+});
