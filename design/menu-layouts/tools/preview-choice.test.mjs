@@ -3,6 +3,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const gameRoot = process.env.AEROBEAT_GAME_ROOT;
+const { songScorePercent } = await import(gameRoot
+  ? pathToFileURL(resolve(gameRoot, 'src/integration/song-score.js')).href
+  : new URL('../../../src/integration/song-score.js', import.meta.url).href);
 
 function setup(playlistFacts = {}, account = 'pro') {
   const source = readFileSync(new URL('../src/screens-preview-v2.js', import.meta.url), 'utf8');
@@ -13,7 +20,7 @@ function setup(playlistFacts = {}, account = 'pro') {
   const context = vm.createContext({
     URL, window: { location: new URL('https://example.org/demo/?account=guest&returning=1') },
     navigator: { share: payload => shares.push(payload) }, openAccount: router => accounts.push(router),
-    state, narrowFramedScreens: new Set(), providerLogo: x => x, providerLogosReady: { then() {} },
+    state, songScorePercent, narrowFramedScreens: new Set(), providerLogo: x => x, providerLogosReady: { then() {} },
     cover: x => x, isPaid: () => state.account === 'pro', signedIn: () => state.account !== 'guest', gameplay: {}, homeV2State: {},
     libraryPlaylist: () => playlist, SEARCH_CATALOG: [], searchV2State: { saved: new Set() },
     playlistById: () => playlist, previewImg: x => x, nextPlaylists: [], ISSUE_CATEGORIES: [],
@@ -32,6 +39,38 @@ function setup(playlistFacts = {}, account = 'pro') {
   open(playlist.id);
   return { state, get actions() { return actions; }, updates, model: () => model, open, nav, accounts, shares, saved: context.searchV2State.saved };
 }
+
+test('score tooltips follow effective speed, positive Obstacles and mode without invented song factors', () => {
+  const h = setup();
+  const row = id => h.model().modifiers.find(m => m.id === id);
+  const refresh = () => h.open('fixture');
+  assert.equal(row('speed').scoreLine, null);
+  assert.equal(row('obstacles').scoreLine, null);
+  for (const [rate, expected] of [[0.75, '0.7× score'], [1.25, '1.08× score'], [1, null]]) {
+    h.state.prefs.modifiers.speed = rate; refresh();
+    assert.equal(row('speed').scoreLine, expected);
+  }
+  h.state.prefs.options.obstaclesOff = true; refresh();
+  assert.equal(row('obstacles').selected, false);
+  assert.equal(row('obstacles').scoreLine, '0.95× score');
+  h.state.prefs.modifiers.noBombs = true;
+  for (const [mode, expected] of [['flow', '0.9× score'], ['mixed', '0.9× score'], ['boxing', null]]) {
+    h.state.prefs.mode = mode; refresh();
+    assert.equal(row('nobombs').scoreLine, expected);
+  }
+  for (const id of ['mirror', 'onehanded', 'seated', 'knees', 'video']) assert.equal(row(id).scoreLine, null);
+  assert(h.model().modes.every(m => !m.scoreLine));
+  assert(h.model().playlist.songs.every(s => !s.modeScoreLines));
+  for (const account of ['guest', 'free']) {
+    h.state.account = account;
+    h.state.prefs.modifiers.speed = 0.75; refresh();
+    assert.equal(row('speed').rate, 1);
+    assert.equal(row('obstacles').selected, true);
+    assert.equal(row('speed').scoreLine, null);
+    assert.equal(row('obstacles').scoreLine, null);
+    assert.equal(row('nobombs').scoreLine, null);
+  }
+});
 
 test('Bookmark uses the header account action for Guest and only saves the active signed-in playlist', () => {
   const h = setup({}, 'guest');
@@ -124,6 +163,7 @@ test('board cycle follows the displayed order, preserves settings and resets on 
   h.actions.setSongChoice('1', 4, 'aerobeat');
   const before = JSON.stringify(h.state), first = h.model().progress;
   assert.equal(first.boardTitle, 'First');
+  assert.equal(h.model().selectedSongId, '0');
   assert.equal(first.boardCanCycle, true);
   assert.notEqual(first.best.value, first.last.value);
   assert.match(first.best.detail, /^Dec \d{1,2}, 2026$/);
@@ -133,10 +173,12 @@ test('board cycle follows the displayed order, preserves settings and resets on 
   assert.equal(first.friends[3][2], true);
   h.actions.onBoardStep(1);
   assert.equal(h.model().progress.boardTitle, 'Second');
+  assert.equal(h.model().selectedSongId, '1');
   assert.notDeepEqual(h.model().progress.global, first.global);
   assert.notEqual(h.model().progress.best.value, first.best.value);
   h.actions.onBoardStep(1);
   assert.equal(h.model().progress.boardTitle, 'Playlist');
+  assert.equal(h.model().selectedSongId, null);
   h.actions.onBoardStep(1);
   assert.deepEqual(h.model().progress, first);
   assert.equal(JSON.stringify(h.state), before);
@@ -144,6 +186,7 @@ test('board cycle follows the displayed order, preserves settings and resets on 
   assert.deepEqual(h.model().progress, first);
   h.actions.onBoardStep(1);
   assert.equal(h.model().progress.boardTitle, 'Playlist');
+  assert.equal(h.model().selectedSongId, null);
   h.actions.onBoardStep(1);
   assert.equal(h.model().progress.boardTitle, 'Second');
   h.open('another');

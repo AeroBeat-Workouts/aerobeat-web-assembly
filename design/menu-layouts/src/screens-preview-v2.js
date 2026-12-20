@@ -5,6 +5,7 @@
 // Latest supplies a public daily playlist. Save, entitlement, chart and tracking remain simulated.
 import { narrowFramedScreens } from '@aerobeat/web-ui/menu-kit';
 import { createPreviewScreen } from '@aerobeat/web-ui/screens';
+import { songScorePercent } from '@aerobeat/game/song-score';
 import { providerLogo, providerLogosReady } from './provider-logos.js';
 import { state, cover, isPaid, signedIn } from './data.js';
 import { gameplay } from './gameplay.js';
@@ -102,6 +103,18 @@ const MODIFIERS = [
 // and titles; One-handed reports through setOneHanded and Playback Speed through setPlaybackRate, the other kinds keep
 // selectModifier. Rows without a kind (Seated, No Bombs, Mirror) are unchanged. The current kit ignores these fields.
 const MODIFIER_KINDS = { video: 'video', onehanded: 'one-handed', lane: 'lane-changes', obstacles: 'obstacles', knees: 'knee-strikes', speed: 'playback-speed' };
+// Adapt the Demo's positive Obstacles row to the scorer's hazard-removal facts.
+// Each tooltip describes that modifier alone, not a multiplicative stack.
+function modifierScoreLine(id, m, mode) {
+  const normal = songScorePercent();
+  const percent = songScorePercent({
+    speed: id === 'speed' ? m.speed : 1,
+    removedObstacles: id === 'obstacles' && !m.obstacles,
+    removedFlowBombs: id === 'nobombs' && m.noBombs,
+    hasFlow: mode !== 'boxing',
+  });
+  return percent === normal ? null : `${percent / normal}× score`;
+}
 
 // ---- Charts (Derrick 11:40 items 3–5) ---------------------------------------------------------------------------
 // First slice has no approved pre-baked BeatSaver assets. Never infer availability from fixture metadata.
@@ -225,6 +238,7 @@ function previewModel(p) {
       unavailableSkippedCount: songs.filter(s => s.skipped || !s.playEnabled).length, songs },
     modes: MODES.map(([id, label, detail]) => ({ id, label, detail, selected: mode === id, locked: !paid && PAID_MODES.has(id), disabled: false })),
     mode,
+    selectedSongId: song ? songId(p, session.boardSong) : null,
     modifiers: MODIFIERS.map(([id, label, sub, on, , lane]) => {
       if (id === 'lane') return {
         id, label, kind: 'lane-changes', lane: paid && !webcam ? m.lane : 'off',
@@ -245,7 +259,7 @@ function previewModel(p) {
       // The kit owns kinded rows' titles/hovers; only One-handed keeps visible detail (kit d5d22f44 contract).
       const detail = grey ? 'VR only' : kind ? undefined : sub(shown);
       return { id, label, ...(detail !== undefined ? { detail } : {}), selected: !grey && on(shown), locked, disabled: grey, ...(grey ? { reason: LANE_TIP } : {}),
-        ...(kind ? { kind } : {}),
+        ...(kind ? { kind } : {}), scoreLine: modifierScoreLine(id, shown, mode),
         // One-handed: the stored hand (prefs.options.oneHanded; both hands = 'off'). Speed: the rate played (baseline 1× when locked).
         ...(kind === 'one-handed' ? { hand: shown.oneHanded ?? 'off' } : {}),
         ...(kind === 'playback-speed' ? { rate: shown.speed } : {}) };
