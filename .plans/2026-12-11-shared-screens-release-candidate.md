@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**Dec 20, 12:56 PM ET — 0ruxr #1380.** Pico resumed. 81cf verified Game Library `d09c2d0e` (`DzfwLzxw`) and reported it to bb75. c5fe confirmed Guest Daily ordering and empty Your Workouts. Spark-D Demo `C5gnITNu` desktop and phone Progress rerun passed. Independent QA `36937d0d-7fb0-4e32-a7e8-089d89afbe6f` (launch verified running, now finished) inspected all four captures. Stats were clear; phone tooltip overlaps tab labels. Daily covers were blank in one frame; c5fe asked to check after loading.
+
+Seasonal frames and Winter snow `c0a78398` now on watched Game `2a6c603b`, UI `4fca350` (960089aa plus 283bs test-only 11e440b). Spark-D menu validator passed. Verified 12:56 PM ET Game `CSqM8W3a` and Demo `bb5ec9bc` `DFcYWa68` manifests and script bytes; reported both hashes to bb75. Next: covers `de977579` integrated as `05451e0` on `review/81cf-covers`, Demo Daily `b1d29f94`, and Recent `d0c6cc27`. Same publisher tracker adds `seasonal`, `covers`, `library-demo`. No signed checks or Home left-panel interactions.
+
 **Dec 20, 12:23 PM ET — 0ruxr #1380, restart checkpoint.** 81cf remains publisher. Latest Game AR `4a67a8f6` with UI `5daa926` passed 95 checks and built Guest. On Latest, the locked AR selection kept Guest in VR. Exit toast is local fixture proof only. Demo `bb5ec9bc` also received the UI. Both reported to bb75.
 
 Panels followed: Game `be2d3ae9` (`BLpnhr1B`) and Demo `bb5ec9bc` (`C5gnITNu`), UI `5735712`, reported to bb75. Matched Spark-C builds `BPOS3LZL` and `CqeYj_4Y` reduced wide uploads from 6/6/7/5 to one per theme; Settings to Home passed 4/4. Reviewer 8bdt7 found no new angled defects. No measured frame-time claim. Installed Game desktop and phone Progress passed, plus Aqua stereo footer navigation. Demo output stopped after desktop capture. After Pico R7.17 restart rerun `bash run.sh mock` in `.review/panels81` on assigned Spark-D via existing locks. Keep thujg separate.
