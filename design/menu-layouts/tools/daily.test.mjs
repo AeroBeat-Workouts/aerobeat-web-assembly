@@ -2,6 +2,18 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadDaily, loadSharedDaily, dailyById, today } from '../src/daily.js';
 
+test('Guest Library starts with Home’s published Daily and excludes future entries', async t => {
+  const original = globalThis.fetch;
+  t.after(() => { globalThis.fetch = original; delete globalThis.location; });
+  globalThis.location = { pathname: '/review/latest-ui/' };
+  const dated = date => ({ ...playlist, date, id: `daily-${date}` });
+  globalThis.fetch = async url => Response.json(url.endsWith('/daily') ? dated('2026-12-01')
+    : url.endsWith('/playlists') ? { playlists: ['2026-11-30', '2026-12-02', '2026-12-01'].map(dated) } : {});
+  const live = await import('../src/daily.js?library');
+  await live.dailyReady;
+  assert.deepEqual((await live.loadLibrary('daily')).map(p => p.id), [live.today.id, 'daily-2026-11-30']);
+});
+
 test('dated shares require exact service identity and never replace Home', async () => {
   const requests = [];
   const fetcher = async url => {
