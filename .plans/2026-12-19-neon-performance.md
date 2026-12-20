@@ -2,7 +2,19 @@
 
 Owner: Astra (formerly Neon) session-0b3dada8-2539-43c3-bd36-32de19a405b6. Coordinator bb75 assigns Spark C (CPU only) and coordinates actual Quest checks. Lead 467 integrates proven topic branches; no promotion here. Goal cap: Maximum safe integer.
 
-Current decision: Guest baseline complete and reported. UI candidate 170a302 pushed to perf/sujsv-neon. Test child completed; 2fqe2 closed. The unchanged-frame test failed before the fix (two redraws instead of one), then all four playing-center-video tests passed. check:menu-kit passed using NODE_PATH from the menu-integration checkout for PlayCanvas. Source only. The disposable assembly 2a7a7a9a build with UI 170a302 passed Vite integration build at 10:42 PM ET (candidate/assembly/dist-integration under .neon-sujsv). Not promoted. Rights resolved. Paid Home passed. Both e5a4 and bb75 handed off the fixture. Latest advanced to dbcdbb24 / a2310391. Rebuilt with 170a302. Guest comparison and paid baselines complete. Next compare paid candidate and post-editor gameplay on locked Spark C (under 92% total memory), then review playback, HUD, fallback and teardown.
+Current decision: Guest baseline complete and reported. UI candidate 170a302 pushed to perf/sujsv-neon. Test child completed; 2fqe2 closed. The unchanged-frame test failed before the fix (two redraws instead of one), then all four playing-center-video tests passed. check:menu-kit passed using NODE_PATH from the menu-integration checkout for PlayCanvas. Source only. The disposable assembly 2a7a7a9a build with UI 170a302 passed Vite integration build at 10:42 PM ET (candidate/assembly/dist-integration under .neon-sujsv). Not promoted. Rights resolved. Paid Home passed. Both e5a4 and bb75 handed off the fixture. Latest advanced to dbcdbb24 / a2310391. Rebuilt with 170a302. Guest comparison and paid baselines complete. Matched paid comparison complete. Sent UI 170a302 to 467 for integration review. Next: Guest visual and reopen checks, then verify on Latest after integration. Started 5r9nl with 5ba9 retaining queue ownership.
+
+### Dec 20, 1:01 AM ET — resume here
+
+- Guest local panel images 14.5 seconds apart show distinct lyric frames. Review child aec2a7db-6885-475e-8efd-50b08f09f0b8 verified running (mrb2t): inspect panel images, capture-long.log, fallback and lifecycle. Latest 3324bee9 still uses a2310391. Recheck after 467 integrates.
+- Closed w5cyu. Both Guest editor contexts were lost on exit. All nine models reported full transfers again on reopen. Confirm without Playwright interception separately (a0j3y). One published model header said no-cache.
+- 5ba9 confirmed bf5daa6c. Pushed that checkpoint to perf/sujsv-hosted. Reuse speculativeFirstSong. Keep selected authorization and metadata matching, bearerless baseline, worker text and timing. Next test cache hits and invalidation at package acquisition. Coder c9494002-6587-4e73-b6f5-4de31673e518 verified running (wsqcx): persistent validated source audio and tests only.
+
+### Dec 20 — measured results and next check
+
+- Same 4× software XR setup below. Aqua candidate p95 119.3 ms, 13/120 intervals over 100 ms, 61 uploads. Winter 112.1 ms, 9/127, 62 uploads. No player replacements on either. Video progressed 9.916 and 9.997 seconds respectively. Playing still took 19.042 and 18.749 seconds. No startup or headset-speed claim.
+- Served after Avatar exit: Aqua p95 127.6 ms, 43/101 long; Winter 121.2 ms, 41/104 long. Each created and lost one context. Copies/draws/uploads stayed fixed from exit through play at 138/621/29 and 142/639/29. No hidden work detected. Repeating only Guest reopen because the original job result was unavailable after restore.
+- All six paid runs consumed. No more paid picks. Check Guest cold versus restart asset transfers, then verify song changes without a loading hold. Keep existing chart authorization and asset rules.
 
 ### Matched evidence — Dec 19, 11:30 PM ET
 
@@ -37,10 +49,10 @@ The session error is resolved. Verified paid Home with active XR and hero on Lat
 
 ## Delivery order
 
-1. In progress — aerobeat-web-assembly-sujsv. Derrick reported unplayable Quest 3 gameplay on both Aqua and Winter. Reproduce Playlist of the Day, Mix, 360, No Hop, videos enabled. Record active video draws, texture creation and frame intervals in the real game under emulated XR. Report both baselines to bb75.
-2. In progress — isolate repeated allocation versus decoding and scene cost. Current UI a2310391 sends VR video to a separate player, unlike the stale shared checkout. Trace the producer before changing it. A steady video should advance without replacing textures every frame. Compare the same song and settings before and after, check video fallback, HUD readability and cleanup. Software rendering cannot establish headset speed.
-3. Deliver video first, then measured Avatar fixes (first use, no hidden work, cached file). Check repeated exits on desktop and emulated Quest.
-4. Pending — aerobeat-web-assembly-ccjt9 (#1928), 5r9nl. At Workout start download all charts, audio, video, covers and theme once. Persist by version or hash. Test restart and countdown-only transitions with 5ba9.
+1. Complete — sujsv emulated Guest and paid Aqua/Winter baselines reported. The overarching Quest performance issue remains open.
+2. Complete — matched video reuse and Avatar exit measurements. Software rendering cannot establish headset speed.
+3. In progress — fc2b1 video review and Latest delivery through 467. Confirm model reuse separately under a0j3y.
+4. In progress — aerobeat-web-assembly-ccjt9 (#1928), 5r9nl. At Workout start download all charts, audio, video, covers and theme once. Persist by version or hash. Test restart and countdown-only transitions with 5ba9.
 5. Pending — 1vr2o. Profile remaining theme, Mix, 360 and menu costs. Verify steady 90 fps (11.1 ms budget) on Quest 2 as the floor and Quest 3, both themes. bb75 books Glitch. Derrick does the final headset check.
 6. Document checks, review and gaps here and in Beads. Push owned files only. Live acceptance rows under the owner above: aqua, winter, video, avatar, cache, quest2, quest3, desktop, xr-menu.
 
