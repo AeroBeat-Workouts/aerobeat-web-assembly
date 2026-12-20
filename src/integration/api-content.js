@@ -182,7 +182,7 @@ export function toMenuPlaylist(playlist, beatsaverMaps = new Map()) {
  * Share artwork lookups across playlists instead of bursting one request per archive card.
  * @param {Record<string, unknown>[]} playlists @param {typeof fetch} fetchImpl @returns {Promise<Map<string, CatalogMap>>}
  */
-async function beatsaverDetails(playlists, fetchImpl) {
+export async function beatsaverDetails(playlists, fetchImpl) {
   const ids = [...new Set(playlists.flatMap((p) => !playlistRemoval(p) && Array.isArray(p.songs) ? p.songs.map(obj) : [])
     .filter((s) => s.provider === "beatsaver" && typeof s.mapId === "string").map((s) => String(s.mapId).toLowerCase()))];
   const details = new Map();

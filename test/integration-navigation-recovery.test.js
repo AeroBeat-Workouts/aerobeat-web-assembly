@@ -160,6 +160,46 @@ for (const [clock, source, date, first] of [
   });
 }
 
+test('Recent resolves signed plays in activity order, deduplicates and opens the song alone', async t => {
+  const h = fixture(t), requests = [];
+  const songs = [{ provider: 'beatsaver', mapId: '63ea', title: 'Played song' },
+    { provider: 'beatsaver', mapId: 'aaa', title: 'Not played' }];
+  const playlists = [{ id: 'daily-old', title: 'Played list', date: '2026-12-14', songs }];
+  const song = { kind: 'song_play', song: 'beatsaver:63ea' };
+  const plays = [song, { kind: 'playlist_play', playlist: 'daily-old' }, song,
+    { kind: 'song_play', song: 'upload:upload-one' }, { kind: 'song_play', song: 'upload:missing' }];
+  Object.assign(h.context.auth, { signedIn: true, athlete: { athleteId: 'alice' }, api: { request: async path => {
+    requests.push(path);
+    return { status: 200, body: path === '/v1/library/recent' ? { plays } : playlists[0] };
+  } } });
+  h.context.myMusic = { owner: 'alice', state: { view: readView({ songs: [
+    { provider: 'upload', songId: 'upload-one', title: 'My upload', state: 'ready', sha: 'hash' },
+  ] }) } };
+  h.run(hook('selectPlaylist'));
+  h.run('showRound5("library")');
+  await new Promise(resolve => setImmediate(resolve)); h.settle();
+  assert.deepEqual(requests, ['/v1/library/recent', '/v1/playlists/daily-old']);
+  assert.deepEqual(h.results(), ['Played song', 'Played list', 'My upload']);
+  h.select('search-result-0'); h.settle();
+  assert.equal(h.host.route, 'preview', h.notes.join('\n'));
+  assert.equal(h.vertical.playlist.maps.length, 1);
+  assert.equal(h.vertical.playlist.maps[0].mapId, '63ea');
+});
+
+test('Recent ignores late history after sign-out and never requests history for Guest', async t => {
+  const h = fixture(t), requests = [];
+  const { promise, resolve } = Promise.withResolvers();
+  Object.assign(h.context.auth, { signedIn: true, athlete: { athleteId: 'alice' },
+    api: { request: path => { requests.push(path); return promise; } } });
+  h.run('showRound5("library")'); h.settle();
+  Object.assign(h.context.auth, { signedIn: false, athlete: null });
+  h.run('refreshRound5()'); h.settle();
+  resolve({ status: 200, body: { plays: [{ kind: 'playlist_play', playlist: 'daily-old' }] } });
+  await new Promise(done => setImmediate(done)); h.settle();
+  assert.deepEqual(requests, ['/v1/library/recent']);
+  assert.deepEqual(h.results(), []);
+});
+
 test('Preview highlights Library only when opened from Library', t => {
   const h = fixture(t);
   h.run(hook('selectPlaylist'));

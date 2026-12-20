@@ -1687,7 +1687,8 @@ function libraryView(route) {
   const today = content?.sources?.playlistOfTheDay === "api-daily" ? content.playlistOfTheDay?.date : undefined;
   const bookmarks = [content.playlistOfTheDay, ...content.recommended, ...state.premium.archive,
     ...state.premium.forYou.map(entry => entry.playlist)].filter(playlistSaved);
-  return menuIdentityView({ today: today || undefined, libraryFeeds: { recent: [], bookmarks, "your-workouts": authored },
+  return menuIdentityView({ today: today || undefined, libraryOwner: owner, music,
+    libraryFeeds: { bookmarks, "your-workouts": authored },
     libraryState: vertical.libraryStates?.[route] ?? { filter: route === "archive" ? "daily" : route === "for-you" ? route : "recent" } });
 }
 function friendsMenuView() {
