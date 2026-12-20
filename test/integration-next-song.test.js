@@ -346,7 +346,8 @@ function producedHostRun({ auth = { athlete: null }, posted, xr = false, hostedA
   const app = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
   // Execute the actual producer, preparation, native-entry ordering, recovery and
   // visibility guards. Only SDK/DOM boundaries are spies, not copied algorithms.
-  const source = app.slice(app.indexOf('function paidWorkoutAccess('), app.indexOf('async function selectMode(')) +
+  const source = app.slice(app.indexOf('function workoutSongKey('), app.indexOf('const inbox = createInbox(')) +
+    app.slice(app.indexOf('function paidWorkoutAccess('), app.indexOf('async function selectMode(')) +
     app.slice(app.indexOf('function clearPreviewPreparation('), app.indexOf('function preparePreviewSong(')) +
     app.slice(app.indexOf('async function startRun('), app.indexOf('// Game → menu'));
   const calibrationStart = app.indexOf('async function closeCalibrationForPlay(');
@@ -392,8 +393,9 @@ function producedHostRun({ auth = { athlete: null }, posted, xr = false, hostedA
     showFlatGameplay: (phase, view) => { flatUi.phase = phase; flatUi.view = view; views.push({ phase, view }); },
     refreshLibraryPlace() {}, showRound5() {}, showResults() {}, dispatchEvent() {}, CustomEvent: class {}, backButton: { click() {} },
     round5Host: { update: view => updates.push(view) },
-    apiContent: { isApiSong: () => true, clearPreviewAudio() {}, playlistStarted() {}, playlistFinished: (...args) => { finishes.push(args); return posted; }, songEnded: event => ended.push(event) },
-    nextSong: { clear() { clears++; }, take: async (...args) => { takes.push(args); if (unavailable.includes(args[1].id)) throw new Error('No selected package'); return { collectionId: 'current', packageId: 'current' }; }, start: (...args) => calls.push(args) }
+    apiContent: { isApiSong: () => true, download: async song => async () => ({ collectionId: song.id, packageId: song.id }),
+      clearPreviewAudio() {}, playlistStarted() {}, playlistFinished: (...args) => { finishes.push(args); return posted; }, songEnded: event => ended.push(event) },
+    nextSong: { ready: () => false, clear() { clears++; }, take: async (...args) => { takes.push(args); if (unavailable.includes(args[1].id)) throw new Error('No selected package'); return { collectionId: 'current', packageId: 'current' }; }, start: (...args) => calls.push(args) }
   });
   const data = { collectionId: 'library', packageId: 'downloaded', title: 'Downloaded' };
   const started = downloaded ? api.playDownloaded(data, xr, purpose) : single ? api.startRun(purpose, playlist, maps[0], xr) : api.startRun(purpose, playlist, maps[0], xr, maps);
