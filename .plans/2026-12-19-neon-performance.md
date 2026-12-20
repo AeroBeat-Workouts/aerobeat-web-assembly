@@ -2,7 +2,9 @@
 
 Owner: Astra (formerly Neon) session-0b3dada8-2539-43c3-bd36-32de19a405b6. Coordinator bb75 assigns Spark C (CPU only) and coordinates actual Quest checks. Lead 467 integrates proven topic branches; no promotion here. Goal cap: Maximum safe integer.
 
-Current decision, Dec 20 1:49 AM ET: Astra checks native Guest Preview package revalidation and durable movie reuse under 5r9nl. The first warm check stopped on a disabled VR chooser before Preview. Wait for the chooser to settle. e5a4 owns the fresh public package version after the service deploy. Do not reuse a chart by map ID. Check transfers during advance, cover and theme reuse, full HUD, fallback, exit and reopening. No more paid picks.
+Current decision, Dec 20 1:53 AM ET: Astra checks f78d85bb + 170a302a (integration-hOH3HfAt) for movie reuse, then transfers during advance, cover and theme reuse, full HUD, fallback, exit and reopening. No more paid picks. Asked bb75 whether to keep native revalidation instead of extra playlist service work from e5a4.
+
+- 5r9nl native Guest Preview, Dec 16 song 860, no interception: the same browser profile restarted. HTTP 200 / 359,795 bytes cold → 304 / 266 bytes warm. No repeat package body. See .neon-sujsv/native-settled-{cold,warm}.log. The earlier failed warm run stopped before Preview because all setup controls were temporarily disabled. Waiting for an enabled chooser fixed the measurement. This does not prove all four packages or selected recipes.
 
 - fc2b1 closed. Guest bffdb2b9 staged all four chart/audio pairs before countdown. Restart cut archive transfers from five to zero and Workout to Playing from 8,021 to 2,871 ms, excluding Preview. Five package bodies per run under interception, which disables native HTTP caching. c4df9ad9 staged all four videos but interception transferred all four again. bb9e8099 pins compressed covers until route change. Cover and preparation tests passed 23/23. No installed cache or headset claim.
 
