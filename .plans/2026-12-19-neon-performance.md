@@ -11,7 +11,7 @@ Dec 19, 9:27 PM ET: resumed after a session turn-end serialization error. Latest
 - Verification and correction: check enabled targets, click the projected down arrow and check VR again. Use real pointer input as in the integration test. If still disabled, check capability state rather than overriding the control. Confirm an active XR session before timing.
 
 - Result at 9:29 PM ET: two native down clicks enabled VR. The served module integration-DMm58crh.js entered XR twice. The Pro relay returned paid and the controller pose measured fresh with tracking. All four Dec 16 maps advertise video, not yet proven playing. The Pro account check then needed a read of the athlete's own profile.
-- At 9:34 PM ET the profile read succeeded but confirmed no handle. Latest opened handle setup, not Home. Requested an onboarded synthetic account or owner setup from bb75. Do not write the shared profile. Timing counters prepared but not yet exercised. Next reach Home, select the Dec 16 daily and verify settings before measuring.
+- At 9:41 PM ET the fixture owner had resolved the missing handle. Latest advanced to music rights consent, not Home. Requested a cleared account through bb75. Do not accept terms or write the shared profile. Guest reached Home and the Dec 16 Preview (first track 860) using the controller. This does not verify paid play. Timing counters prepared but not yet exercised. Next reach paid Home, select the Dec 16 daily and verify settings before measuring.
 
 ## Delivery order
 
@@ -29,6 +29,6 @@ The target is a full playlist ready before countdown, reusable after restart, wi
 - Covers and video: menu art lives in memory. Video opens on Playing and falls back to art. The VR video panel replaces its canvas and texture on redraw. Preserve own-server covers and KTX2 fallback.
 - Theme and Avatar: worlds load on startup or switch, not between songs. Check animation cost during play. The Avatar editor uses a separate rendering context. Check retention after exit before changing it.
 
-Use only served Latest for the baseline. The local Spark D smoke build was not a baseline. Keep synthetic Pro login on Pico; this does not prove browser login. Use existing charts first. Only if none match, bb75 permits up to four normal Mix picks, one per needed song, no replays. Zero submitted. No scores, uploads or Pro Auto. Today's daily has no video. Use the Dec 16 daily or a catalog video song. Verify theme and settings after Play.
+Use only served Latest for the baseline. The local Spark D smoke build was not a baseline. Keep synthetic Pro login on Pico; this does not prove browser login. All four Dec 16 metadata reads returned matching Mixed 360 charts with lanes and package identity (knees off). Latest still requires native pick authorization. bb75 permits cache hits only for these four songs, once per track per matched Aqua/Winter run before and after the fix. Stop and report any non-hit. Zero submitted so far. No generation, retries, scores, uploads or Pro Auto. Today's daily has no video. Use the Dec 16 daily or a catalog video song. Verify theme and settings after Play.
 
 After video: Astra owns whole-playlist persistence and catalog reuse by authorized version/hash on kft3r. Lead 5ba9 owns queue and next-song priming. Check cold start, restart, swaps and failure fallback before delivery through 467.
