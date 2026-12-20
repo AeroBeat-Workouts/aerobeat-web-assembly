@@ -16,7 +16,7 @@ The browser can reuse verified BeatSaver audio and public videos across restarts
 
 ## Menu scenery
 
-**Settings → Themes → Reactive** lets themes respond to the beat during play. It defaults to on and applies to all themes on this device. Turning it off does not disable Fever.
+**Preview → Workout modifiers → Beat Effects** controls theme beat motion and Fever visuals together. It is free, defaults to on and remembers the choice on this device, including the previous Reactive preference. Turning it off does not change Fever gameplay, multipliers or scoring. Settings → Themes has no separate effects control.
 
 Themes can load full-resolution KTX2 textures through `ctx.loadTexture`. The menu shares one Basis decoder across themes and covers. If decoding fails or produces an uncompressed texture, the theme uses its original image instead. Some themes also need that image to draw reflections or blurred panels.
 

@@ -23,7 +23,7 @@ const catalog = JSON.parse(readFileSync(new URL("../src/integration/theme-catalo
 function memoryStorage() {
   /** @type {Map<string, string>} */
   const data = new Map();
-  return { data, getItem: (/** @type {string} */ k) => data.get(k) ?? null, setItem: (/** @type {string} */ k, /** @type {string} */ v) => { data.set(k, v); } };
+  return { data, removeItem: k => data.delete(k), getItem: (/** @type {string} */ k) => data.get(k) ?? null, setItem: (/** @type {string} */ k, /** @type {string} */ v) => { data.set(k, v); } };
 }
 
 test("the bundled catalog satisfies the contract and lists only this build's themes", () => {
@@ -143,21 +143,30 @@ function themeHost(tier, xr = true, storage = memoryStorage()) {
     menuIdentityView: value => value, setTheme: () => true, refreshRound5() {}, message: String,
     switcher: { async show(id) { switches.push(id); registry.choose(id); } } };
   const context = vm.createContext(f);
-  const functions = vm.runInContext(`${hostSource.slice(begin, end)}\nstate.reactive = readReactive();\n({themesView, setReactive, selectThemeRow})`, context);
+  const functions = vm.runInContext(`${hostSource.slice(begin, end)}\nstate.beatEffects = readBeatEffects();\n({themesView, readBeatEffects, selectThemeRow})`, context);
   return { ...functions, f, storage, switches, context };
 }
 
-test('Reactive defaults on, survives reload across tiers and does not switch worlds', () => {
+test('Beat Effects defaults on, migrates Reactive once and has no Theme control', () => {
   const guest = themeHost(null);
-  assert.equal(guest.themesView().reactive.enabled, true);
-  assert.equal(guest.themesView().reactive.value, true);
-  guest.setReactive(false);
-  assert.equal(guest.themesView().reactive.value, false);
-  assert.deepEqual(guest.switches, []);
-  const paid = themeHost('paid', false, guest.storage);
-  assert.equal(paid.themesView().reactive.value, false);
-  paid.setReactive(true);
-  assert.equal(themeHost(null, true, guest.storage).themesView().reactive.value, true);
+  assert.equal(guest.f.state.beatEffects, true);
+  assert.equal(Object.hasOwn(guest.themesView(), 'reactive'), false);
+  for (const value of ['on', 'off']) {
+    const storage = memoryStorage();
+    storage.setItem('aerobeat.reactiveThemes', value);
+    const migrated = themeHost(null, true, storage);
+    assert.equal(migrated.f.state.beatEffects, value === 'on');
+    assert.equal(storage.getItem('aerobeat.beatEffects'), value);
+    assert.equal(storage.getItem('aerobeat.reactiveThemes'), null);
+    assert.equal(themeHost('paid', false, storage).f.state.beatEffects, value === 'on');
+    assert.deepEqual(migrated.switches, []);
+    storage.setItem('aerobeat.reactiveThemes', value === 'on' ? 'off' : 'on');
+    assert.equal(themeHost(null, true, storage).f.state.beatEffects, value === 'on', 'new choice wins');
+  }
+  const blocked = { getItem: () => 'off', setItem() { throw Error('blocked'); } };
+  // A readable legacy choice remains usable even if writing its replacement fails.
+  blocked.getItem = key => key === 'aerobeat.reactiveThemes' ? 'off' : null;
+  assert.equal(themeHost(null, true, blocked).f.state.beatEffects, false);
 });
 
 test('first menu starts in the eligible saved world without an Aqua switch first', async () => {
