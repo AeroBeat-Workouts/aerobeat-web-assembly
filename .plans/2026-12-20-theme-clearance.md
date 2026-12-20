@@ -1,6 +1,6 @@
 # Aero clearance and New Year's interactions
 
-In progress. Owner pico/session-6d349cb9-597f-4f0c-8c7e-162b14e1dbec; maximum rounds: Maximum safe integer. Continue the approved theme kit under h2qm4 and 54632. Latest Game now contains both theme changes. Check the served build on Spark C with software rendering. 467 owns integration.
+Approved changes delivered and verified on Latest Game. Owner pico/session-6d349cb9-597f-4f0c-8c7e-162b14e1dbec; maximum rounds: Maximum safe integer. 467 owns integration. Aero h2qm4 closed. New Year's 54632 remains open only for administration: Beads rejected the close because the default actor differed from the assignee. The result is recorded. Do not retry or override the refusal.
 
 1. Claimed both Beads. Retain the approved n8emn rim. Proposed dandelion puffs, beat/Fever effects and extra shapes/colors via bb75; wait for Derrick before adding them.
 2. h2qm4: remove fixed grass lanes, move flowers and waterfall hills clear. Check production geometry and IWER rotations, including off-axis starts.
@@ -36,9 +36,9 @@ Reviewers 5febfcff and e5670732 inspected all 28 gameplay images, both rim views
 
 Guest previewed both themes in Latest Game 37e7dd45+ with Aero 4d86725, New Year's b58d4c2 and UI e3f410e. For gameplay: served interactions, mocked auth. The first capture hit the black theme transition. The overlay was still enabled after 12 frames, so the runner now waits for the fade to finish. Both eyes then rendered. Game change bffdb2b9 downloads every song before starting. Blocking the second song (75ba) stopped the four-song workout. The browser fixture therefore lists only the approved cached 56fc song. This checks the theme, not full playlist downloads or authentication.
 
-Served evidence: Cookie /home/derrick/aerobeat-review/themes/6d349cb9/served-* holds Guest and the first ten completed starts through 210°. Game changed from 37e7dd45+ to 73d591f1+ at 120°, keeping Aero 4d86725. Spark C /tmp/ab6d/final-sweep.log records the detached run (PID 2407479). Collect 240–330 and review before closing. Interrupted starts at 120° and 150° were set aside, not counted.
+Cookie /home/derrick/aerobeat-review/themes/6d349cb9/served-* holds Guest and 28 gameplay images from 14 successful starts. Six used Game 37e7dd45+; 120–330° used 73d591f1+. Both used renderer ba7833b, Aero 4d86725 and New Year's b58d4c2. Every record showed Flow 360 playing, active audio past 1.5 seconds, both track meshes visible and facing and track heading within 0.00001° of the requested angle. Interrupted starts at 120° and 150° were set aside, not counted. This is a sample of starts, not continuous rotation, performance or physical headset testing.
 
-Fresh read-only reviewers confirmed running: 2c4f4e3e checked Guest and the approved white rim in both eyes (10 images, pass); 6237bdd9 checked gameplay and run records through 90° including waterfall (12 images, pass); 4699d02b checks 120–210°. Check grass, mowing, hill and flower clearance, angle and live audio against both eyes and run records. Distant gaps remain separate under o6jd4.
+Independent reviewers passed Guest and the approved white rim (2c4f4e3e, 10 images), gameplay through 90° including the waterfall (6237bdd9, 12 images), 120–210° (4699d02b, 8 images) and 240–330° (3f45975f, 8 images). Both eyes and all 14 records passed. Grass remains without fixed mowing. No hills or flowers crossed the lane. Distant gaps remain separate under o6jd4; check the renderer later. Spark C scratch was removed except the 15 MB chart cache and one-fetch marker in /tmp/ab6d/chart.
 
 Decisions left for Derrick, not implemented: 5wfcs touch-to-scatter dandelion puffs instead of balloons; gcy1p music note and heart bursts with champagne, cyan, coral or violet; rj9ne beat and Fever ideas (Aero turbine glints and meadow wave, Winter lights and aurora, New Year quay lights and finale).
 
