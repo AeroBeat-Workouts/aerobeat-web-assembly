@@ -34,4 +34,5 @@ Corrective action: test only. Check initial small fallback and exact focused and
 Verification test: rerun the complete validator on both revisions. A cloned or unrelated texture must still fail strict identity.
 Related files/components: UI menu validator and Home redraw.
 Result, 1:01 PM ET: UI test-only 8b0ced5 pushed and sent to 81cf. The full validator exited 0 on de977579 plus the patch and an isolated export of 05451e0 plus the identical patch. No runtime or interaction change.
-Remaining uncertainty: installed Latest and physical headset behavior.
+### Installed Guest check, 1:08 PM ET
+Latest Game ctHec5EB reported 2a6c603b+ and UI 194abaa. The one authorized Guest Aqua initial Home capture on Spark-C CPU IWER Quest 2 showed six surfaces with matching HTTP 200, texture handles and draws. Hero Showdown shared texture 241 (512) across hero and focus with four stereo draws total. Four neighbors each drew twice at 256. Desert Planet Epic shows faint lettering on nearly black art in both eyes. No Home interactions. Scratch removed. Evidence: /media/derrick/gambit-sdxc/aerobeat-s4p8b/latest-initial/ (aero.json, 0-initial-left.png and 0-initial-right.png). Reported to publisher and bb75. No installed scrolling, fallback, Winter, Demo or physical headset claim. Next: bb75 routes the physical Quest 3 check to Derrick.
