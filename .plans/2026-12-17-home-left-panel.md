@@ -2,6 +2,8 @@
 
 ## Dec 20 — waiting for signed Home totals from integration owner 467
 
+9:41 AM ET: Guest demo `D5heqNCa` passed 3/3. Desktop and emulated phone Community checks passed. Phone showed Hero Showdown art, working carousel controls and dashes for Time and Calories. Game `BDIvg9HV` was unchanged. Evidence: `/tmp/home-b1916/latest200941`.
+
 8:20–8:22 AM ET: Guest Game `BDIvg9HV` passed 5/5 on desktop and emulated phone. Time and Calories stayed read-only. Hero Showdown art and navigation worked. Desktop Activity was unavailable. Demo `DUke25gy` was unchanged. Evidence: `/tmp/home-b1916/latest200820`.
 
 6:44–6:46 AM ET: Guest Game `syTvF_j4` passed 5/5 on desktop and emulated phone. Time and Calories had no targets. Carousel artwork and navigation worked. Desktop Activity was unavailable. The loaded script matched both probes. Demo `DUke25gy` was unchanged. Evidence: `/tmp/home-b1916/latest200644`.
