@@ -2186,8 +2186,11 @@ export class AeroGame extends HTMLElement {
       // 51lp1: warm the surface hosted play actually uses. Warming the element's
       // own canvas is lost when Start calls attachHosted, whose fresh hosted
       // world then links its pool programs during song 1.
+      // A parked world warms its own pools (renderer attachHosted → prewarmGameplayPools);
+      // a second prepareGameplayPrograms pass only redraws cached programs, and ran
+      // through song 1. Only a refused park warms (and joins) the element's canvas.
       const parked = Boolean(options.prewarmPrograms && options.programHost && this.parkRendererInHost(graph, options.programHost));
-      const programsReady = options.prewarmPrograms && typeof graph.renderer?.prepareGameplayPrograms === "function"
+      const programsReady = options.prewarmPrograms && !parked && typeof graph.renderer?.prepareGameplayPrograms === "function"
         ? abortablePreparation(graph.renderer.prepareGameplayPrograms({ signal }), signal) : null;
       if (programsReady) void programsReady.catch(() => {});
       // Normal Audio validates the descriptor and verifies the final byte SHA
@@ -2224,10 +2227,10 @@ export class AeroGame extends HTMLElement {
         difficulties: entries.map(({ packageId, difficultyId, label }) => ({ packageId, difficultyId, label })) };
       if (audioReady) family.audioToken = await audioReady;
       // Home/Preview warm the parked hosted world in the background: Start unparks
-      // that same world and the warm keeps running through the countdown, so Start
-      // never waits on program links (bb75: no slower Start for fewer stalls).
+      // that same world and the warm keeps running through the countdown, which
+      // joins it (holdCountdownForHostedWarm), so song 1 links nothing.
       // A refused park (busy renderer) warms the element's own canvas instead: join that as before.
-      if (programsReady && !parked && !await programsReady) throw new Error("Gameplay programs could not be prepared");
+      if (programsReady && !await programsReady) throw new Error("Gameplay programs could not be prepared");
       signal?.throwIfAborted();
       if (!this.isCurrent(generation, graph)) throw new DOMException("Song preparation stale", "AbortError");
     } catch (error) { this.releaseMemorySongFamily(family); throw error; }
@@ -2274,6 +2277,23 @@ export class AeroGame extends HTMLElement {
     renderer.attachHosted(host);
     renderer.parkHosted();
     return true;
+  }
+
+  /** 51lp1: the initial hosted count holds on "1" while the parked world's pool warm
+   * is still linking (renderer gameplayAssets "loading"), so song 1 links no programs.
+   * The countdown itself never waits; "1" is held at most HOSTED_WARM_JOIN_MAX_MS
+   * once per session, so a slow or stuck warm costs Start at most 2.3 s.
+   * @returns {boolean} true while this frame must not advance the countdown */
+  holdCountdownForHostedWarm(graph, session, countdown, nowMs) {
+    if (!(this.hostedFlat || this.hostedVr) || session.purpose !== "play" || session.state !== "countdown"
+      || countdown?.reason !== "initial_start" || countdown.value !== 1) return false;
+    let hold = this.hostedWarmHold;
+    if (hold?.sessionGeneration !== this.sessionGeneration || hold.graph !== graph) {
+      hold = this.hostedWarmHold = { sessionGeneration: this.sessionGeneration, graph, sinceMs: nowMs, released: false };
+    }
+    if (hold.released) return false;
+    if (nowMs - hold.sinceMs >= HOSTED_WARM_JOIN_MAX_MS || graph.renderer?.describe?.().gameplayAssets?.state !== "loading") hold.released = true;
+    return !hold.released;
   }
 
   /** Clear only this family's exclusive native preparation, never a newer owner's slot. */
@@ -3700,7 +3720,8 @@ export class AeroGame extends HTMLElement {
         // clock facts or ignoring later media stalls and explicit pauses.
         const awaitingAudioStart = beforeAdvance.state === "playing" && ((this.audioSyncPending && audioStatus.state !== "playing")
           || (audioStatus.state === "playing" && audioStatus.nativeStartupPending === true && audioClock.playing === false));
-        const awaitingAudioFreeze = ["calibrating", "paused_tracking", "countdown"].includes(beforeAdvance.state) && (this.audioSyncPending || !audioClockAlignedWithGameplay(beforeAdvance, audioClock));
+        const awaitingAudioFreeze = ["calibrating", "paused_tracking", "countdown"].includes(beforeAdvance.state) && (this.audioSyncPending || !audioClockAlignedWithGameplay(beforeAdvance, audioClock))
+          || this.holdCountdownForHostedWarm(graph, beforeAdvance, countdown, frameNow);
         let frameEquipmentPoses = null;
         // A T-pose can synchronously pause at a newer timestamp. Discard the
         // pre-pause frame, but still reconcile audio and render the paused state.
@@ -7387,6 +7408,9 @@ function activePreview(view, target) { return (view.state === "loading" || view.
 function previewMimeType(path) { const extension = String(path).split(".").at(-1)?.toLowerCase() ?? ""; return Object.freeze({ egg: "audio/ogg", ogg: "audio/ogg", mp3: "audio/mpeg", wav: "audio/wav", m4a: "audio/mp4", aac: "audio/aac", flac: "audio/flac", webm: "audio/webm" })[extension] ?? "application/octet-stream"; }
 /** Hosted play (m5ix.24): how long a start waits for an imported or selected song to become playable. */
 const HOSTED_SELECTION_SETTLE_MS = 20_000;
+/** 51lp1: longest the initial hosted count may show "1" while the parked world's program
+ * warm finishes. "1" normally lasts 1 s, so this adds at most 2.3 s to Start. */
+const HOSTED_WARM_JOIN_MAX_MS = 3_300;
 /** The library selection an import produced ({collection, defaultPackage}), or null (superseded import). @param {unknown} result */
 function importedSelectionTarget(result) { const collectionId = /** @type {{collection?:{collectionId?:unknown}}|null} */ (result)?.collection?.collectionId; return typeof collectionId === "string" && collectionId ? Object.freeze({ collectionId }) : null; }
 function playableContent(content) { return content?.state === "ready" && typeof content.packageId === "string" && content.packageId.length > 0 && typeof content.selectedVariant?.variantId === "string" && content.selectedVariant.variantId.length > 0; }

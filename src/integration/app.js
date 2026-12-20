@@ -487,6 +487,7 @@ function bindRound5(m) {
   const tick = () => {
     if (tornDown || menu !== m || round5Host !== host || m.destroyed) return;
     observeGameplay();
+    parkMenuGameplayWorld();
     preparePreviewSong(true);
     pollCalibrationSetup();
     pollPausedCalibration();
@@ -1676,6 +1677,18 @@ function preparePreviewSong(tick = false) {
   const last = vertical.previewPrepKey;
   if (tick && last && previewPreparationKey().every((value, index) => value === last[index])) return;
   try { syncPreviewPreparation(); } finally { vertical.previewPrepKey = previewPreparationKey(); }
+}
+/** 51lp1: park the hosted gameplay world as soon as the menu runs (setup included),
+ * not after Home's speculative song downloads, so its one program warm gets the
+ * whole menu dwell instead of finishing during song 1. Cheap no-op once parked;
+ * parkRendererInHost refuses while a run or XR calibration owns the renderer. */
+let menuParkCheckedAt = 0;
+function parkMenuGameplayWorld() {
+  const now = performance.now();
+  if (now - menuParkCheckedAt < 500) return;
+  menuParkCheckedAt = now;
+  if (starting || state.mode !== "menu" || vertical.input === "mouse" || game.isConnected === false || !game.graph || !menu?.app || !menu.context?.camera) return;
+  game.parkRendererInHost?.(game.graph, { app: menu.app, camera: menu.context.camera, parent: menu.rig });
 }
 function syncPreviewPreparation() {
   const target = vertical.input === "mouse" || !round5Host?.active || game.isConnected === false ? null : speculativeFirstSong();
