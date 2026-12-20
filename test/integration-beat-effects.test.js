@@ -1,0 +1,60 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+import { previewScreenModel } from '../src/integration/preview-screen-model.js';
+
+const source = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
+function fn(name) {
+  const start = source.indexOf(`function ${name}(`);
+  assert.ok(start >= 0);
+  return source.slice(start, source.indexOf('\n}', start) + 2);
+}
+test('free Beat Effects row defaults on and never advertises a score factor', () => {
+  for (const tier of [null, 'free', 'paid']) for (const value of [undefined, true, false]) {
+    const model = previewScreenModel({ playlist: { maps: [] }, modifiers: { speed: 1, beatEffects: value },
+      mode: 'flow', athleteTier: tier, imageFor: () => null });
+    const row = model.modifiers.find(row => row.id === 'beatEffects');
+    assert.ok(row);
+    assert.equal(row.scoreLine, undefined);
+    assert.equal(row.locked, false);
+    assert.equal(row.selected, value !== false);
+  }
+});
+test('actual Preview choice persists freely, survives blocked writes and respects a locked run', () => {
+  const saved = new Map(), snapshot = { locked: false, beatEffects: true };
+  const state = { mode: 'menu', athleteTier: null, beatEffects: true }, vertical = {};
+  const c = vm.createContext({ state, vertical, game: { getWorkoutModifiersSnapshot: () => snapshot },
+    paidWorkoutAccess: () => false, requirePaidWorkout() { throw Error('must be free'); },
+    getGameSetupSnapshot: () => ({}), refreshRound5() {}, pickerStorage: () => ({ setItem: (k,v) => saved.set(k,v) }) });
+  vm.runInContext(fn('previewModifiers') + '\n' + fn('selectPreviewModifier'), c);
+  c.selectPreviewModifier('beatEffects', false);
+  assert.equal(state.beatEffects, false);
+  assert.equal(c.previewModifiers().beatEffects, false);
+  assert.equal(saved.get('aerobeat.beatEffects'), 'off');
+  snapshot.locked = true;
+  c.selectPreviewModifier('beatEffects', true);
+  assert.equal(state.beatEffects, false);
+  snapshot.locked = false;
+  c.pickerStorage = () => ({ setItem() { throw Error('blocked'); } });
+  c.selectPreviewModifier('beatEffects', true);
+  assert.equal(c.previewModifiers().beatEffects, true);
+  c.selectPreviewModifier('beatEffects', 'off');
+  assert.equal(c.previewModifiers().beatEffects, true);
+});
+test('actual presentation block suppresses theme, renderer and HUD Fever without changing multiplier', () => {
+  const start = source.indexOf('  const playing = phase === "playing"');
+  const end = source.indexOf('  flatUi.phase = phase;', start);
+  for (const enabled of [true, false]) for (const phase of ['playing', 'paused']) for (const multiplier of ['x8', 'x4']) {
+    const calls = [], menu = { context: {} };
+    const c = vm.createContext({ phase, view: { playing: true, multiplier, beatPhase: .25, positionSec: 10 }, menu,
+      feverEnvelope: (playing, active) => active ? 1 : 0,
+      game: { getWorkoutModifiersSnapshot: () => ({ beatEffects: enabled }), graph: { renderer: { setFever: (...args) => calls.push(args) } } } });
+    vm.runInContext(source.slice(start, end), c);
+    assert.equal(c.view.multiplier, multiplier);
+    assert.equal(c.view.feverIntensity, enabled && phase === 'playing' && multiplier === 'x8' ? 1 : 0);
+    assert.equal(menu.context.gameplayFever !== null, enabled && phase === 'playing');
+    assert.equal(calls[0][0], enabled && phase === 'playing' && multiplier === 'x8');
+    if (!enabled) assert.equal(calls[0][2], 0);
+  }
+});

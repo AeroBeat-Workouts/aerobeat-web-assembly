@@ -274,7 +274,7 @@ registry.register(newYears);
 const state = { mode: /** @type {"menu" | "game"} */ ("menu"), run: /** @type {null | {purpose: "play" | "visual_test", map: CatalogMap, playlist: CatalogPlaylist, xr: boolean}} */ (null), lastResult: /** @type {null | Record<string, unknown>} */ (null), athleteTier: /** @type {string | null} */ (null), theme: /** @type {null | import("./theme-picker.js").ResolvedTheme} */ (null),
   premium: /** @type {{archive: CatalogPlaylist[], forYou: {slot: string, title: string, playlist: CatalogPlaylist}[]}} */ ({ archive: [], forYou: [] }),
   homeTheme: /** @type {null | import("./theme-picker.js").ResolvedTheme} */ (null),
-  reactive: readReactive(),
+  beatEffects: readBeatEffects(),
   prefs: /** @type {{regionOptOut?: boolean}} */ ({}),
   /** The signed-in athlete's inbox, or null (guest, no inbox, failed). */
   inbox: /** @type {import("./dmca-ui.js").Inbox | null} */ (null),
@@ -700,9 +700,10 @@ function showFlatGameplay(phase, view = flatUi.view) {
   const playing = phase === "playing" && view.playing === true;
   const active = playing && (view.multiplier === "x8" || view.multiplier === "×8");
   const intensity = feverEnvelope(playing, active);
-  view = { ...view, feverIntensity: intensity };
-  menu.context.gameplayFever = playing ? { active, intensity, reactive: state.reactive, beatPhase: view.beatPhase, positionSec: view.positionSec } : null;
-  game.graph?.renderer?.setFever?.(active, view.beatPhase, intensity);
+  const beatEffectsEnabled = game.getWorkoutModifiersSnapshot().beatEffects !== false;
+  view = { ...view, feverIntensity: beatEffectsEnabled ? intensity : 0 };
+  menu.context.gameplayFever = playing && beatEffectsEnabled ? { active, intensity, beatPhase: view.beatPhase, positionSec: view.positionSec } : null;
+  game.graph?.renderer?.setFever?.(active && beatEffectsEnabled, view.beatPhase, beatEffectsEnabled ? intensity : 0);
   flatUi.phase = phase; flatUi.view = view;
   // The mounted public host owns presentation in BOTH modes. Native gameplay,
   // controls, notes, field and the existing scene remain the authoritative owners.
@@ -1557,7 +1558,7 @@ function previewModifiers() {
   // Withdraw paid choices on downgrade, but retain free accessibility and never mutate a live run.
   const free = { noObstacles: false, noBombs: false, mirror: false, speed: 1, ghostNotes: false, noHop: false };
   if (!paidWorkoutAccess() && Object.entries(free).some(([key, value]) => vertical.previewModifiers?.[key] !== value)) vertical.previewModifiers = { ...vertical.previewModifiers, ...free };
-  return { ...current, noObstacles: Boolean(current.noObstacles) || getGameSetupSnapshot().obstaclesEnabled === false, ...vertical.previewModifiers, locked: current.locked };
+  return { ...current, beatEffects: state.beatEffects, noObstacles: Boolean(current.noObstacles) || getGameSetupSnapshot().obstaclesEnabled === false, ...vertical.previewModifiers, locked: current.locked };
 }
 // Music is free; only the requested workout features require a paid account.
 function admitWorkout(choices) {
@@ -1593,10 +1594,16 @@ function selectPreviewModifier(key, value) {
     refreshRound5();
     return;
   }
-  if (!["noObstacles", "noBombs", "oneHanded", "seated", "mirror", "speed", "ghostNotes", "noHop"].includes(key)) return;
-  if (key !== "oneHanded" && key !== "seated" && !requirePaidWorkout()) return;
+  if (!["noObstacles", "noBombs", "oneHanded", "seated", "mirror", "speed", "ghostNotes", "noHop", "beatEffects"].includes(key)) return;
+  if (key === "beatEffects" && typeof value !== "boolean") return;
+  if (key !== "oneHanded" && key !== "seated" && key !== "beatEffects" && !requirePaidWorkout()) return;
   const { locked, ...current } = previewModifiers();
   vertical.previewModifiers = { ...current, [key]: value };
+  if (key === "beatEffects") {
+    state.beatEffects = value;
+    try { pickerStorage()?.setItem("aerobeat.beatEffects", value ? "on" : "off"); }
+    catch { /* Keep the session choice when storage is blocked. */ }
+  }
   vertical.error = ""; refreshRound5();
 }
 /** Home/Preview own only the existing preparation slot, never native selection or Play. */
@@ -2158,7 +2165,7 @@ function showRound5(route, supplied = null, actions = null) {
       else if (route === "camera-menu-controls") screen = renderCameraMenuControlsV2(kit, menuIdentityView(cameraMenuControls.model()), {
         ...navigation, back: () => showRound5("settings"), setCameraControls,
       });
-      else if (route === "themes") screen = renderThemesV2(kit, themesView(), { ...navigation, setReactive, imageFor: (url) => imageFor(url),
+      else if (route === "themes") screen = renderThemesV2(kit, themesView(), { ...navigation, imageFor: (url) => imageFor(url),
         back: () => showRound5("settings"), select: (id) => { void selectThemeRow(id); } });
       else if (route === "privacy") {
         vertical.publicSharing = undefined;
@@ -2330,22 +2337,25 @@ function publishedThemeRows() {
 function syncKitTheme() {
   setTheme(registry.current().id);
 }
-function readReactive() {
-  try { return pickerStorage()?.getItem("aerobeat.reactiveThemes") !== "off"; }
-  catch { return true; }
-}
-function setReactive(next) {
-  if (typeof next !== "boolean" || vertical.themeSaving || state.mode !== "menu") return;
-  state.reactive = next;
-  try { pickerStorage()?.setItem("aerobeat.reactiveThemes", next ? "on" : "off"); }
-  catch { /* Keep the session choice when storage is blocked. */ }
-  refreshRound5();
+function readBeatEffects() {
+  let enabled = true;
+  try {
+    const storage = pickerStorage();
+    const saved = storage?.getItem("aerobeat.beatEffects");
+    if (saved === "on" || saved === "off") return saved === "on";
+    const legacy = storage?.getItem("aerobeat.reactiveThemes");
+    enabled = legacy !== "off";
+    if (legacy === "on" || legacy === "off") {
+      storage.setItem("aerobeat.beatEffects", legacy);
+      storage.removeItem("aerobeat.reactiveThemes");
+    }
+  } catch { /* Retain a migrated choice even when saving is blocked. */ }
+  return enabled;
 }
 function themesView() {
   const picker = isThemePickerTier(state.athleteTier);
   const rows = publishedThemeRows().map((row) => ({ ...row, locked: false, sub: "" }));
   return menuIdentityView({ rows, switchLocked: !picker, currentId: registry.current().id,
-    reactive: { value: state.reactive, enabled: !vertical.themeSaving },
     me: state.athleteTier === null ? null : { tier: state.athleteTier },
     saving: Boolean(vertical.themeSaving), error: vertical.themeError || "" });
 }
