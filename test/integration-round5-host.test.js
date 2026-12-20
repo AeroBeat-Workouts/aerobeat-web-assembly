@@ -1872,6 +1872,25 @@ test('Guest Settings opens the shared weekly goal without a Back button and surv
   assert.deepEqual(entries, ['settings', 'settings', 'home']);
 });
 
+test('Guest Settings legal links stay on review only for Latest Game', () => {
+  const SITE = 'https://www.aerobeat-workouts.com';
+  for (const pathname of ['/review/latest-game/integration.html', '/integration.html']) {
+    const f = fixture(), c = f.context, opened = [];
+    Object.assign(c, { SITE, HELP_COPYRIGHT_PATH: '/help/copyright/',
+      window: { location: { pathname }, open: (...args) => opened.push(args) } });
+    c.probe.showRound5('settings');
+    for (const id of ['settings-data', 'data-copyright', 'data-terms', 'data-policy', 'privacy-policy-open']) {
+      const part = f.part(id);
+      assert.ok(part, id);
+      part.onSelect(part, {});
+    }
+    assert.deepEqual(opened, ['help/copyright', 'legal/terms', 'legal/privacy'].map(path => [
+      pathname === '/integration.html' ? `${SITE}/${path}/` : `/review/latest-ui/${path}/index.html`,
+      '_blank', 'noopener,noreferrer',
+    ]));
+  }
+});
+
 test('Guest Settings opens build identity and third-party notices and returns to Settings', () => {
   const f = fixture(), c = f.context;
   Object.assign(c, { URL, window: { location: { href: 'https://example.test/integration.html' } },

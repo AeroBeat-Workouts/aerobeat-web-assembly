@@ -1679,6 +1679,12 @@ function privacyMenuView() {
   if (auth.athlete) rows.push(leaderboardPreference(vertical.publicSharing));
   return menuIdentityView({ saving: Boolean(vertical.privacySaving), rows });
 }
+function openSettingsDocument(path) {
+  const url = window.location.pathname.startsWith("/review/latest-game/")
+    ? `/review/latest-ui${path}index.html`
+    : SITE + path;
+  window.open(url, "_blank", "noopener,noreferrer");
+}
 function showRound5(route, supplied = null, actions = null) {
   if (!round5Host || state.mode !== "menu") return;
   if (route === "home" && !calibrationUi.complete && vertical.input !== "mouse") {
@@ -2060,9 +2066,9 @@ function showRound5(route, supplied = null, actions = null) {
         },
         sharing: () => { if (auth.athlete) void menu.setPlace("privacy", privacyPlace()).then(() => showRound5("privacy")); },
         ...navigation, info: () => showRound5("info"), policy: () => showRound5("privacy-policy"), done: () => showRound5("settings-more"),
-        copyright: () => window.open(SITE + HELP_COPYRIGHT_PATH, "_blank", "noopener,noreferrer"),
-        terms: () => window.open(SITE + "/legal/terms/", "_blank", "noopener,noreferrer"),
-        fullPolicy: () => window.open(SITE + "/legal/privacy/", "_blank", "noopener,noreferrer"),
+        copyright: () => openSettingsDocument(HELP_COPYRIGHT_PATH),
+        terms: () => openSettingsDocument("/legal/terms/"),
+        fullPolicy: () => openSettingsDocument("/legal/privacy/"),
       });
       else if (route === "settings-friends") {
         const owner = dataAccountId();
