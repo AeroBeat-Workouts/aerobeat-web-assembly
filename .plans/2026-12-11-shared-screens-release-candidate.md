@@ -1,8 +1,14 @@
 # Latest shared-screen release candidate
 
+**Dec 20, 2:04 PM ET — 0ruxr #1380.** Publisher 81cf verified Latest Game `10a648e8` (`D-WQkFLi`) and Demo `b7d9e1b7` (`CY_61v2t`) on shared UI `e7e6508`. This integrates `ef1388fe` with corrected `67993c4`. Both remote tips, manifests, entries and bundle bytes checked. Full hashes sent to bb75. Latest only.
+
+Guest check before publication: Spark-D `DJWex_RW` mouse setup passed without writes (loopback Daily fetch unavailable). Hover, text bounds and kit validators passed. Owner IWER 183/183 after two blank captures. Fresh QA child `e68c1414-3e70-49d8-80c3-1e9dcdd4bb09` verified running then finished: inspected keyboard and phone captures plus results. Thirteen VR presses made no searches until Enter made one. Lower row partly cropped and Genre tooltip covers query in local frames; sent to 9d8e for triage.
+
+Installed Guest desktop and phone Progress passed on both hosts without writes. The fixed two-click phone setup timed out; Mouse became enabled on the third Down in the traced run. No product edit. Personal Settings clears all three phone tabs and utility icons on both hosts. See `.review/rev81/` runs u5978, u5984, u5988 and `*-hover.png`. Tracker 81cf keys `game-guest`, `demo-guest`, `phone-tooltip` current. Next: collect installed `keyboard` result from 9d8e. Existing `xr-nav` exit toast and `covers` fallback remain unproven on installed builds. Preserve handoff holds. Watcher through line 22696.
+
 **Dec 20, 1:47 PM ET — 0ruxr #1380.** Published balloon `3cccb413` (`BsR1wutX`), then score tooltips Game `43eb7450` (`CTC2fFaP`) and Demo `b7d9e1b7` (`CKK9PP8v`) on UI `dad721c`. Manifest, entry and bundle verified; hashes sent to bb75. Guest local Ghost 1.11× and normal speed omission inspected. 54/54 combined tests and kit validator passed. 06f3 has the installed Guest checks. 1d13 confirmed installed Guest stayed VR on `CLJLrd2L` with no AR request or session end.
 
-Next: approved gtj6w r2 + qbk9u merged locally on those score tips, Game `10a648e8`, UI `7db6509`. Spark-D 71/71 plus hover, bounds and kit validators passed after replacing stale scratch dependency links. Independent local Guest setup `BKzf7dsx` passed without writes. Await 9d8e's Guest review before watched pushes. Check watcher after line 22690.
+Superseded keyboard candidate `7db6509` passed 71/71 combined checks but did not clear phone tabs. Only the revised UI tip below was pushed. Score owner 06f3 confirmed installed Game desktop 6, IWER 6 plus angled Ghost and Demo 16/16 with fresh review GO on the score publication.
 
 **Dec 20, 1:39 PM ET — 0ruxr #1380.** AR final `5e91d001` + `1443d6a3` with UI `ffcd4c1` passed 1d13's Guest lock check and independent review. Published and verified Game `f8213242` (`CLJLrd2L`), Demo `b1d29f94` (`hTt4Gek7`), UI `6045760`. Requests AR after VR ends, with a tap fallback and direct AR startup. No physical Quest claim. Await installed IWER from 1d13.
 
