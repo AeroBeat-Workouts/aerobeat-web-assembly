@@ -2,7 +2,9 @@
 
 Owner: Astra (formerly Neon) session-0b3dada8-2539-43c3-bd36-32de19a405b6. Coordinator bb75 assigns Spark C (CPU only) and coordinates actual Quest checks. Lead 467 integrates proven topic branches; no promotion here. Goal cap: Maximum safe integer.
 
-Current decision, Dec 20 2:17 AM ET: bb75 arranged intake through 467 after taulx. Merge Latest 0afc8c79 into cf014f15 (includes 5ba9’s confirmed bf5daa6c), UI 170a302a. Run Guest restart and next-song on Spark C before handoff. 5ba9 separately owns shader stalls 11–17 seconds into song one. wsqcx reclaimed and closed; mrb2t closed.
+Current decision, Dec 20 2:30 AM ET: handed 467 the pushed merge aecad7cf (0afc8c79 + cf014f15 including bf5daa6c). Next verify fallback artwork on its separate texture layer, prepared countdown, cancellation and Play Again. The context-size interruption cleared. Local integration-Dmfz1Nh7 uses UI 170a302a, not the subsequent prewarm or immersive switching. Served Game changed from 87d71b1f to 349436ae during testing. This is not installed evidence.
+
+- Spark C Guest XR Dec 16: Workout to Playing 10,816 → 3,567 ms excluding Preview. Four charts and four movies 200 → 304, no warm ZIPs. Next reached 1d742/5062/2005 in 3,394/4,011/3,890 ms including aiming without repeat downloads. Exit reached Results. See .neon-sujsv/aecad7cf-{cold,warm}.log. Not full playback. 5ba9 separately owns shader stalls 11–17 seconds into song one. wsqcx reclaimed and closed; mrb2t closed.
 
 - Local f78d85bb fallback run: missing second movie did not stop playback. Score, title and time readable, center video cleared. Cover rendering still needs verification. Pause Next showed “Opening your song” on the progress panel, not countdown-only proof. Check prepared versus early transitions, exit/reopen and theme reuse. See .neon-sujsv/fallback-hud.log and fallback-1d742-*.png.
 
