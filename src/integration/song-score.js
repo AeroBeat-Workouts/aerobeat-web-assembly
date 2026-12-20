@@ -1,3 +1,25 @@
+export const SONG_SCORE_PERCENTAGES = Object.freeze({
+  normal: 100,
+  slow: 70,
+  fast: 108,
+  ghostNotes: 11,
+  removedObstacles: -5,
+  removedFlowBombs: -10,
+});
+
+/** Add modifier percentage points; removed Flow bombs only affect Flow sections. */
+export function songScorePercent({
+  speed = 1, ghostNotes = false, removedObstacles = false, removedFlowBombs = false,
+  hasFlow = false,
+} = {}) {
+  let percent = speed === 0.75 ? SONG_SCORE_PERCENTAGES.slow
+    : speed === 1.25 ? SONG_SCORE_PERCENTAGES.fast : SONG_SCORE_PERCENTAGES.normal;
+  if (ghostNotes) percent += SONG_SCORE_PERCENTAGES.ghostNotes;
+  if (removedObstacles) percent += SONG_SCORE_PERCENTAGES.removedObstacles;
+  if (removedFlowBombs && hasFlow) percent += SONG_SCORE_PERCENTAGES.removedFlowBombs;
+  return percent;
+}
+
 /**
  * Final points for one gameplay snapshot, or null when the award is unknown.
  * Counts cover the same scheduled spans and served levels, not hits. Removal
@@ -19,9 +41,6 @@ export function songScore({
     if (partition.rulesetId === 'flow_colliders_v1') hasFlow = true;
   }
 
-  let percent = speed === 0.75 ? 70 : speed === 1.25 ? 108 : 100;
-  if (ghostNotes) percent += 11;
-  if (removedObstacles) percent -= 5;
-  if (removedFlowBombs && hasFlow) percent -= 10;
+  const percent = songScorePercent({ speed, ghostNotes, removedObstacles, removedFlowBombs, hasFlow });
   return Math.round(points * forwardFlowTargets * percent / (selectedTargets * 100));
 }

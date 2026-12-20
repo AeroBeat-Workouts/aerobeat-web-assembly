@@ -3,6 +3,8 @@
 // it does not resolve charts, capabilities, readiness or account policy.
 import { ISSUE_CHOICES } from './round5-issue.js';
 import { songAudioPreviewAvailable } from './song-audio-preview.js';
+import { songScorePercent } from './song-score.js';
+const modifierScoreLine = options => `${songScorePercent(options) / 100}× score`;
 const BEATSAVER_LOGO_URL = new URL('./beatsaver.png', import.meta.url).href;
 const finite = value => typeof value === 'number' && Number.isFinite(value) && value >= 0;
 const copy = value => typeof value === 'string' ? value : '';
@@ -38,10 +40,12 @@ export function previewScreenModel(view) {
   const privateNotice = playlist.source === 'library' ? 'Private download. No public link to share.' : null;
   const songs = maps.map(map => {
     const edit = view.songEdits?.get(map);
+    const modeScoreLines = view.modeScoreLinesForSong?.(map);
     return {
       id: map.id ?? map.mapId ?? map.collectionId,
       title: copy(map.songName), artist: copy(map.artist), length: length(map.seconds),
       description: privateNotice,
+      ...(modeScoreLines && { modeScoreLines }),
       source: (edit?.charts ?? settings.charts) === 'beatsaver'
         ? { kind: 'beatsaver', label: 'BeatSaver', mapper: map.mapper ?? null, logo: null }
         : { kind: 'aerobeat', label: 'AeroBeat', mapper: null, logo: view.providerLogo ?? null },
@@ -116,15 +120,18 @@ export function previewScreenModel(view) {
         { kind: 'lane-changes', lane: view.lane, options: ['off', '90', '360'].map(value => ({
           value, disabled: value !== 'off' && (!view.xr || !paid),
         })) }),
-      modifier('noObstacles', 'No obstacles', view.modifiers.noObstacles, true, { kind: 'obstacles' }),
-      modifier('noBombs', 'No bombs', view.modifiers.noBombs, true, { kind: 'no-bombs' }),
+      modifier('noObstacles', 'No obstacles', view.modifiers.noObstacles, true,
+        { kind: 'obstacles', scoreLine: modifierScoreLine({ removedObstacles: true }) }),
+      modifier('noBombs', 'No bombs', view.modifiers.noBombs, true, { kind: 'no-bombs',
+        ...(['flow', 'mixed'].includes(view.mode) && { scoreLine: modifierScoreLine({ removedFlowBombs: true, hasFlow: true }) }) }),
       modifier('knees', 'Knee strikes', view.knees, true, { kind: 'knee-strikes' }),
       modifier('speed', 'Playback speed', rate !== null && rate !== 1, true,
-        { kind: 'playback-speed', rate, disabled: locked || rate === null }),
+        { kind: 'playback-speed', rate, disabled: locked || rate === null,
+          ...(rate !== null && rate !== 1 && { scoreLine: modifierScoreLine({ speed: rate }) }) }),
       modifier('seated', 'Seated', view.modifiers.seated, false),
       modifier('video', 'Video', view.video !== false, false, { kind: 'video' }),
       modifier('mirror', 'Mirror', view.modifiers.mirror, true),
-      modifier('ghostNotes', 'Ghost Notes', view.modifiers.ghostNotes, true, { reason: 'Notes fade as they approach.' }),
+      modifier('ghostNotes', 'Ghost Notes', view.modifiers.ghostNotes, true, { reason: 'Notes fade as they approach.', scoreLine: modifierScoreLine({ ghostNotes: true }) }),
       modifier('noHop', 'No Hop', view.modifiers.noHop, true, { reason: 'Notes, obstacles and bombs approach without hopping.' }),
     ],
     settings,
