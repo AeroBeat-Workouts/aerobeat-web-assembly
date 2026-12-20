@@ -430,7 +430,7 @@ for (const cached of [true, false]) test(`actual app Preview caller refresh/diff
   const app = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
   const start = app.indexOf('async function prepareWorkoutSong(');
   const callback = app.slice(start, app.indexOf('\n}', start) + 2);
-  const prepare = new Function('apiContent', 'selectedApiRecipe', `return (${callback});`)(content, () => null);
+  const prepare = new Function('apiContent', 'selectedApiRecipe', 'menu', `return (${callback});`)(content, () => null, null);
   let completed = deferred();
   const owner = createNextSongPreparation(async (...args) => { try { return await prepare(...args); } finally { completed.resolve(); } });
   let preview;

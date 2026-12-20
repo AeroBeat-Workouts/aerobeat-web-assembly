@@ -223,7 +223,7 @@ function appPreparation(apiResult) {
   const requests = [], warm = [], consumed = [], selection = {collectionId:'unit-imported',packageId:'unit-package'};
   let ready; const entered = new Promise(resolve => {ready=resolve;});
   const next = vm.runInNewContext(`${binding}\nnextSong`, {
-    createNextSongPreparation, selectedApiRecipe,
+    createNextSongPreparation, selectedApiRecipe, menu: null,
     vertical: {previewAuthGeneration:1}, state: {athleteTier:'admin'}, calibrationUi: {accountId:'unit-actor',generation:1},
     apiContent: {isApiSong:map=>typeof map.provider === 'string', prepare:async(map,via,options)=>{requests.push({map,via,options}); ready(); return apiResult;}},
     game: {prepareBeatSaverById:async(id,options)=>{warm.push({id,options});ready();return selection;},
