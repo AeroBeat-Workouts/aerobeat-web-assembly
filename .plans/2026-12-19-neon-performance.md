@@ -2,7 +2,13 @@
 
 Owner: Astra (formerly Neon) session-0b3dada8-2539-43c3-bd36-32de19a405b6. Coordinator bb75 assigns Spark C (CPU only) and coordinates actual Quest checks. Lead 467 integrates proven topic branches; no promotion here. Goal cap: Maximum safe integer.
 
-Current decision, Dec 20 3:22 AM ET: 467 has the measured replacement UI 8f8e163. Check later renderer video frames and desktop gameplay while integration proceeds. Combine the ready transition when 5ba9 sends both changes. Desktop Avatar opens on Edit at 1024×640; select Preview before counting copies. Check webcam separately.
+Current decision, Dec 20 3:36 AM ET: Latest 85efea75 + 8f8e163 passed Guest menu checks. No additional workout or 860 replay for this check. Obtain existing playback evidence from 467 if available. Locate a working webcam T-pose recording and check calibration only. Combine the ready transition when 5ba9 sends both changes. Physical Quest timing remains open.
+
+### Desktop Guest (ccjt9)
+
+Latest verified before and after, entry integration-C3GO3B9t.js. Guest Mouse → Home → More → Settings → Avatar → Preview → Home twice. Home p95 16.8 ms before and after, 361 intervals each, no canvas uploads. Both preview contexts released; nine models transferred only 300 bytes each on reopen. See 85efea75-avatar.log 73, 192–212, 256–276 and desktop-avatar.png. Earlier scratch copy counter compared a canvas to a set of contexts; tracking the source canvas fixed the measurement. No product change.
+
+Earlier b9178733 camera run: official shifted swing recording reached native feed ready, but Continue left calibration pending for 120 seconds. See latest-camera-state.log 16–26 and camera-setup.png. No webcam gameplay result. Asked bb75 for a known working recording.
 
 ### Renderer video compatibility (1vr2o)
 
