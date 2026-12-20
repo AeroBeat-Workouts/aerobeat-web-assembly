@@ -1,5 +1,11 @@
 # Latest shared-screen release candidate
 
+**Dec 20, 2:19 AM ET — active, 467, 0ruxr #1380.** Latest only. Verified Game 8p137 `0afc8c79` (`integration-BrMAJdBi.js`) over 3vrj6, Demo `0d94ec27`, UI `170a302a`. Status still said pending. Pushed taulx alone as `5ffecdf2`. The nine fixture lines match c19 `b915303c` exactly; retained the existing webcam recalibration driver. Spark-D owner results: focused 3/3, driver 145/145. Confirm served stamp. No browser or lock changes.
+
+**Approved order from bb75.** Review c19 Guest evidence for nxpj2 `4a61cebb` and nkes3 `400f222b` before tests-only intake. Flat reached Premium and restored options before a separate webcam countdown failure (yzesa). Emulated XR passed 299/299. Then review 1d13’s 5j0gt `57ec608a` + `5639eec6` for one selection per switch and unchanged Guest lock. No new controls; physical check later with Derrick. Last, take 0b3d’s 5r9nl with `bf5daa6c` only after combined off-Pico QA and before/after numbers. Include 5ba9’s renderer prewarm if ready before QA, otherwise separate follow-up.
+
+**Parallel verification.** a647 cleared for read-only Daily catalog playlist with qa_pro_fixture, including UI92 checks. Added required installed `3vrj6-history` to 467’s tracker (192 required, no historical results promoted). Await e5a4 Guest song and desktop Daily evidence for `uo8qp-search-covers` and `uo8qp-demo-covers`. File confirmed missing files for Sparks; policy blocks are not missing assets.
+
 **Dec 20, 2:08 AM ET — active, 467, 0ruxr #1380.** Pushed 3vrj6 `385620a3` to menu-integration after fresh foreground QA. Confirm Latest manifest before a647 starts authorized signed checks. bb75 cleared 8p137 tests separately after 3vrj6. Local `0afc8c79` matches c19 `f1cdc15c` by patch ID. Keep taulx `b915303c` separate pending clearance. No 5r9nl intake. Await e5a4 cover proof.
 
 **3vrj6 Guest passed locally.** Same build on localhost:5173 returned Daily 200. Mouse → Hero Showdown → Preview showed Guest Personal “No results yet” for Xilent, with no personal playlist request or page error. Fresh reviewer inspected `.review/history-guest2/{home.png,preview.png,run.log}`, runner, diff and host results. External map metadata was blocked by the local harness; no playback tested. First song is not the playlist board. Installed signed proof remains open. Tracker key `3vrj6-history`.
