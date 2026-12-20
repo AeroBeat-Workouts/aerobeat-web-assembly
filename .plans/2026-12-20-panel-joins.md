@@ -1,6 +1,12 @@
 # Keep VR panel frames attached and restore theme interactions
 
-Current decision: verify UI d7f02a4 and trace gwxta on Winter Home using actual trigger motion, not injected strokes. Publisher is now pico/session-81cfd4e4-cb92-4d8b-81e1-1457b99971a5, replacing 467 below. Hand off each verified slice there and report to bb75. Coordinate shared art with 7941. Prior theme-clearance scope delivered 6/6; new scope has 14 required rows in the owner session, no new goldens.
+Current decision: use UI 960089a directly over publisher 5735712, preserving both sparse geometry and seasonal frame depth. Winter c0a7839 expands drawing to a centered clearing. Both sent for intake. Next: finish independent review, then Aero preview and planting while awaiting Latest.
+
+Local Assembly 87f88797 over be2d3ae9: checked generated sources against UI, Winter and Aqua 447eb387. Guest Aqua and mocked Pro through all four themes and back to Aqua reached Home at all 30 stereo viewpoints. Mocked sessions block song archives. See .themes6d/sparse-guest, sparse-pro and sparse-snow. Platform drag left ink at zero. East stroke grew 0 → 1121 → 22372 → 43625 and faded on release. A second stroke was separate. QA acdbf0f0-e6f4-48bd-b1aa-a859044a1942 verified running: inspect both eyes for gaps and ink. Earlier Winter QA e0db9175-4e6a-47c5-a486-2433c2c5a810 passed front, side, release and UI priority. No physical device or performance claim.
+
+Source check: validate-menu-kit-api.js passed depth and restoration assertions, then failed “Default hover uses the exact approved name” at 1127. Unmodified publisher UI fails identically at 1122 with renderer dependencies resolved. Synthetic utility hover → tick → textDraws lacks the exact Show Surroundings string. Not introduced by panel changes. No tooltip fix attempted. Confirm name versus draw timing with the utility owner; retain assertion.
+
+ Publisher is now pico/session-81cfd4e4-cb92-4d8b-81e1-1457b99971a5, replacing 467 below. Hand off each verified slice there and report to bb75. Coordinate shared art with 7941. Prior theme-clearance scope delivered 6/6; new scope has 14 required rows in the owner session, no new goldens.
 
 - thujg: first candidate used a regenerated stale dependency. QA 130dc5b5-9899-4c95-a2f9-b1038a39bff9 stopped without verdict. Rebuilt with exact pin. Recovered all 40 images in .themes6d/pinned after interruption. Fresh QA 4d35dfc3-ae8d-4740-a274-85d3ff50882e verified running: inspect joins in both eyes against baseline.
 - gwxta (snow): test trigger down, drag, release on clear snow and compare visible marks with draw state. Fix the failing layer and check UI priority.
