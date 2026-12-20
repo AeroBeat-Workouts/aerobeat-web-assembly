@@ -1,6 +1,6 @@
 // @ts-check
 // Host XR mode intent only. The browser/renderer remain authoritative for the
-// actual session. Ending a session NEVER chains a request across an awaited end.
+// actual session. Request the next mode as soon as the old session ends.
 export function createSurroundingsController({ available, entitled, mode, enter, end,
   prepareSwitch = () => {}, completeSwitch = async () => {}, changed = () => {} }) {
   let busy = false, pendingMode = null, status = "", disposed = false;
@@ -18,11 +18,13 @@ export function createSurroundingsController({ available, entitled, mode, enter,
         pendingMode = wanted;
         await end();
         if (disposed) return;
-        status = wanted === "ar" ? "VR ended. Select Show Surroundings again to enter AR."
-          : "AR ended. Choose Enter VR to continue.";
-        return; // A fresh physical click/select is required for the next request.
+        // Revocation also ends AR, but must never initiate a new session.
+        if (!entitled()) {
+          pendingMode = "vr";
+          status = "Choose Enter VR to continue.";
+          return;
+        }
       }
-      // Called immediately, still inside this request's browser/XR user action.
       await enter(wanted);
       if (disposed) return;
       if (mode() !== wanted) throw new Error("xr_mode_not_presenting");

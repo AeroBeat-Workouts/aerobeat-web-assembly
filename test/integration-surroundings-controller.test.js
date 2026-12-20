@@ -27,11 +27,10 @@ function fixture(initialMode = null, overrides = {}) {
 test('selection follows actual AR mode, never availability, entitlement or pending intent', async () => {
   const f = fixture('vr');
   assert.equal(f.controller.view().active, false);
-  await f.controller.toggle();
+  const switching = f.controller.toggle();
   assert.equal(f.controller.view().pendingMode, 'ar');
   assert.equal(f.controller.view().active, false);
-  f.state.mode = 'ar';
-  f.controller.sync();
+  await switching;
   assert.equal(f.controller.view().active, true);
   f.state.entitled = false;
   assert.equal(f.controller.view().locked, true);
@@ -57,7 +56,7 @@ for (const denied of ['available', 'entitled']) {
 }
 
 for (const [from, wanted] of [['vr', 'ar'], ['ar', 'vr']]) {
-  test(`${from} to ${wanted}: ending never chains entry; second independent action is required`, async () => {
+  test(`${from} to ${wanted}: one selection enters exactly once after the previous session ends`, async () => {
     const ending = deferred();
     let f;
     f = fixture(from, { end() { f.calls.push(['end']); return ending.promise; } });
@@ -69,14 +68,8 @@ for (const [from, wanted] of [['vr', 'ar'], ['ar', 'vr']]) {
     f.state.mode = null;
     ending.resolve();
     await first;
-    await Promise.resolve();
-    assert.deepEqual(f.calls, [['prepare'], ['end']], 'no entry in awaited-end continuation');
+    assert.deepEqual(f.calls, [['prepare'], ['end'], ['enter', wanted], ['complete']]);
     assert.equal(f.controller.view().busy, false);
-    assert.match(f.controller.view().status, wanted === 'ar' ? /again to enter AR/ : /Choose Enter VR/);
-    const second = wanted === 'vr' ? f.controller.enterVr() : f.controller.toggle();
-    assert.deepEqual(f.calls, [['prepare'], ['end'], ['enter', wanted]], 'new action invokes entry synchronously');
-    await second;
-    assert.deepEqual(f.calls.at(-1), ['complete']);
     assert.equal(f.controller.view().pendingMode, null);
     assert.equal(f.controller.view().active, wanted === 'ar');
   });
@@ -149,10 +142,7 @@ test('prepared paused run survives the end/entry gap and restores only after act
   });
   await f.controller.toggle();
   assert.equal(prepared, run);
-  assert.equal(restored, null);
-  assert.equal(run.paused, true);
-  assert.equal(f.controller.view().pendingMode, 'ar');
-  await f.controller.toggle();
+
   assert.equal(restored, run);
   assert.equal(run.paused, true, 'controller must not unpause or replace the held run');
   assert.equal(f.controller.view().pendingMode, null);
