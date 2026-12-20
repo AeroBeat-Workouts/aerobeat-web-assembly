@@ -4434,8 +4434,12 @@ async function round5FirstVertical(J) {
       must(`${J.j} free difficulty selects ${level}`, !chooser.locked && !choice.locked
         && (await options()).difficulty === level && !await premiumVisible());
     }
+    await pressPreview('preview-difficulty');
+    // At 1600×1000 the first page ends at the BeatSaver heading.
+    if (!vrMode) await pressPreview('preview-difficulty-options-down');
+    await target('beatsaver-2', true);
     const beforeCharts = await probe('before-charts');
-    const charts = await select('preview-charts', true);
+    const charts = await select('beatsaver-2', true);
     // A webcam click can share the last pre-click frame. Let one complete render
     // pass before taking the endpoint; keep the input and consumption checks strict.
     if (!vrMode) await ev(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)))));
@@ -4453,6 +4457,7 @@ async function round5FirstVertical(J) {
           && a.timeline.every(e => e.ms >= attemptStartedAt && e.disabled === true && e.route === 'preview' && e.consumed === false);
       }, { ...charts, first: beforeCharts.nativeFrame, last: afterCharts.nativeFrame })
       && !await premiumVisible() && JSON.stringify(await options()) === JSON.stringify(baseline));
+    await pressPreview('difficulty-back');
     for (const [id, values] of [['oneHanded', ['left', 'right', 'off']], ['seated', [true, false]]]) {
       for (const value of values) {
         const choice = await pressPreview('preview-mod-' + id);
