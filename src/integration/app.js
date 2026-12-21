@@ -1581,8 +1581,26 @@ function previewChoices() {
   }
   // A restored lane applies only in VR, so a flat session never inherits a VR-only choice.
   const savedLane = vertical.previewLaneXr !== undefined && menu.xr.active ? vertical.previewLaneXr : undefined;
-  return { mode: vertical.previewMode ?? gameplayMode(), lane: vertical.previewLane ?? savedLane ?? "off",
+  const choices = { mode: vertical.previewMode ?? gameplayMode(), lane: vertical.previewLane ?? savedLane ?? "off",
     knees: paidWorkoutAccess() && (vertical.previewKnees ?? setup.kneeStrikesEnabled) === true };
+  resetIncompatibleSongCharts(choices);
+  return choices;
+}
+/**
+ * cd1v7: BeatSaver charts are Flow-only with lanes Off and no knees. When the playlist choices
+ * no longer allow them, a song's BeatSaver override returns to the playlist defaults (AeroBeat
+ * charts at the playlist difficulty). A skipped song stays skipped.
+ */
+function resetIncompatibleSongCharts(choices) {
+  if (!vertical.songEdits || (choices.mode === "flow" && choices.lane === "off" && !choices.knees)) return;
+  let edits = null;
+  for (const [map, edit] of vertical.songEdits) {
+    if (edit?.charts !== "beatsaver") continue;
+    edits ??= new Map(vertical.songEdits);
+    const { charts, difficulty, ...rest } = edit;
+    if (Object.keys(rest).length) edits.set(map, rest); else edits.delete(map);
+  }
+  if (edits) vertical.songEdits = edits.size ? edits : undefined;
 }
 // Existing selected-v1 contract; the run captures it before any await, then
 // carries it through pick/poll/package/audio and package-bound native selection.
