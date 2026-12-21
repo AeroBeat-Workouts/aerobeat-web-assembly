@@ -2475,6 +2475,17 @@ async function round5FirstVertical(J) {
       // The passive input observer subscribed to the old menu's hands; follow the rebuilt menu.
       await installNativeObservation?.();
     }
+    // XR retheme (for example, Workout applying the playlist's world in a fresh session) swaps only
+    // the theme in place; keep the app/camera/rig/root baseline and adopt the new theme.
+    const xrRetheme = await page.evaluate(({ baseline }) => {
+      const m = window.__integration.menu, from = baseline.theme?.id, to = m.theme?.id;
+      const valid = id => typeof id === 'string' && Boolean(window.__integration.registry?.get?.(id));
+      return m.xr?.active && from !== to && valid(from) && valid(to) && m.app === baseline.app ? { from, to } : null;
+    }, { baseline: world });
+    if (xrRetheme) {
+      console.log(`OBS ${J.j} ${label}: XR theme change ${xrRetheme.from} -> ${xrRetheme.to}; theme re-baselined`);
+      world = await page.evaluateHandle(({ baseline }) => ({ ...baseline, theme: window.__integration.menu.theme }), { baseline: world });
+    }
     const state = await page.evaluate(({ baseline, hosted }) => {
       const x = window.__integration, m = x.menu;
       return { sameApp: m.app === baseline.app, sameCamera: m.context.camera === baseline.camera,
