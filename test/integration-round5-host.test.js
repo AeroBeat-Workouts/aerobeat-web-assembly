@@ -172,6 +172,28 @@ test('completed Guest run returns to the same Preview with its own score, never 
   assert.equal(c.primaryView().progress.mine.points, 2718);
 });
 
+test('cd1v7: a song BeatSaver override resets to the playlist defaults when the playlist leaves Flow', () => {
+  const f = fixture(), c = f.context;
+  let actions;
+  const render = c.renderPreviewV2;
+  c.renderPreviewV2 = (kit, view, callbacks) => { actions = callbacks; return render(kit, view, callbacks); };
+  const maps = [{ id: 'a1', mapId: 'a1', provider: 'beatsaver', songName: 'One', beatsaverDifficulties: [3, 4] },
+    { id: 'b2', mapId: 'b2', provider: 'beatsaver', songName: 'Two', beatsaverDifficulties: [3] }];
+  c.probe.selectPlaylist({ id: '42', source: 'beatsaver', name: 'List', maps });
+  actions.previewActions.setSongChoice('a1', 3, 'beatsaver');
+  actions.previewActions.setSongSkipped('b2', true);
+  let songs = c.primaryView().model.playlist.songs;
+  assert.equal(songs[0].settings.charts, 'beatsaver');
+  assert.equal(songs[0].settings.difficulty, 3);
+  c.probe.selectMode('mixed');
+  songs = c.primaryView().model.playlist.songs;
+  const playlist = c.primaryView().model.settings;
+  assert.equal(songs[0].settings.charts, playlist.charts, 'song chart provider returns to the playlist default');
+  assert.equal(songs[0].settings.difficulty, playlist.difficulty, 'song difficulty returns to the playlist default');
+  assert.equal(songs[0].overridden, false, 'no remaining override on the reset song');
+  assert.equal(songs[1].skipped, true, 'an unrelated skip survives the reset');
+});
+
 test('Preview retains the explicit provider/difficulty pair when Search reopens the same map', () => {
   const f = fixture(), c = f.context;
   let actions;
