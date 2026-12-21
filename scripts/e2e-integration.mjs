@@ -4441,10 +4441,10 @@ async function round5FirstVertical(J) {
         must(`${J.j} ${category} opens actual canonical website in isolated tab; no token/form submission`, Object.values(check).slice(1).every(Boolean), JSON.stringify({ ...check, diagnostic }));
       } finally { await popup.close(); }
       if (vrMode) {
-        // Back in the headset: the trusted Enter VR click resumes through the saved profile to Home.
+        // Back in the headset: the header headset control (a trusted flat click) re-enters VR.
         await snapshot('issue-form-vr-exited');
         await grips([-0.8, 1.4, -0.05], [0.8, 1.4, -0.05]);
-        await page.locator('button.aerobeat-vr-button').click();
+        await select('v2-utility-mode');
         must(`${J.j} VR re-entered after the report form`, await until(page, () => window.__integration.menu.xr.active, null, 30000));
         if (await route('setup-vr', 8000)) await select('enter-vr');
         must(`${J.j} re-entered VR returns Home`, await route('home', 30000));
