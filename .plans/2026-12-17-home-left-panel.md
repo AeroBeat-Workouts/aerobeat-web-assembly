@@ -2,6 +2,8 @@
 
 ## Dec 21 — waiting for signed Home totals from integration owner 467
 
+12:04 PM ET: Guest passed Game `ChRnVvJ-` 5/5 and demo `BlOe89C-` 3/3. Totals stayed read-only on desktop and emulated phone. Winter Solstice art loaded. Desktop Game Activity remained unavailable. The first demo carousel launch exited 1 with an empty log after the 180-second browser lock wait. The isolated locked launch passed (`/tmp/home-b1916/latest211148/demo-carousel-retry.log`).
+
 10:50 AM ET: Game `BWSufZTH` passed 5/5 Guest checks. Desktop and emulated phone totals stayed read-only. Winter Solstice art loaded. Desktop Activity remained unavailable. Demo `CWA9_XDq` was unchanged. Evidence: `/tmp/home-b1916/latest211048`.
 
 10:01 AM ET: Game `B2V6KYFC` passed 5/5 Guest checks on desktop and emulated phone. Time and Calories stayed read-only. Winter Solstice art loaded. Desktop Activity still showed Unavailable. Demo `CWA9_XDq` was unchanged and not rerun. Evidence: `/tmp/home-b1916/latest210957`.
