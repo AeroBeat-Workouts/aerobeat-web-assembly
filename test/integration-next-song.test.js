@@ -2852,7 +2852,7 @@ test('hosted Start joins the still-running parked-world program warm before song
   const cap = source.match(/const HOSTED_WARM_JOIN_MAX_MS = ([\d_]+);/)[1];
   const { Owner } = vm.runInNewContext(`const HOSTED_WARM_JOIN_MAX_MS = ${cap};\nclass Owner {${method}}; ({ Owner });`);
   // The frame loop treats a held count like an unfrozen audio clock: no gameplay advance.
-  assert.match(source, /const awaitingAudioFreeze = [^\n]+\n\s+\|\| this\.holdCountdownForHostedWarm\(graph, beforeAdvance, countdown, frameNow\);/);
+  assert.match(source, /const hostedWarmHold = !audioFreeze && this\.holdCountdownForHostedWarm\(graph, beforeAdvance, countdown, frameNow\);\n\s+const awaitingAudioFreeze = audioFreeze \|\| hostedWarmHold;/);
   let assets = 'loading';
   const graph = { renderer: { describe: () => ({ gameplayAssets: { state: assets } }) } };
   const owner = Object.assign(new Owner(), { hostedFlat: {}, sessionGeneration: 1 });
@@ -2880,4 +2880,54 @@ test('hosted Start joins the still-running parked-world program warm before song
   assert.equal(owner.holdCountdownForHostedWarm(graph, { purpose: 'visual_test', state: 'countdown' }, count(1), 0), false);
   owner.hostedFlat = null;
   assert.equal(owner.holdCountdownForHostedWarm(graph, session(), count(1), 0), false);
+});
+
+// aerobeat-web-assembly-8h3fe: while the initial "1" is held for the parked warm,
+// gameplay does not advance (no scoring), but equipment keeps following the athlete.
+test('hosted warm hold refreshes equipment poses without scoring (8h3fe)', () => {
+  const source = readFileSync(new URL('../src/index.js', import.meta.url), 'utf8');
+  const method = source.slice(source.indexOf('  refreshEquipmentWithoutScoring('), source.indexOf('  /** Clear only this family'));
+  const { Owner } = vm.runInNewContext(`class Owner {${method}}; ({ Owner });`);
+  // The held frame skips advance and calls the refresh; an audio freeze keeps its old path.
+  assert.match(source, /const hostedWarmHold = !audioFreeze && this\.holdCountdownForHostedWarm\(graph, beforeAdvance, countdown, frameNow\);\n\s+const awaitingAudioFreeze = audioFreeze \|\| hostedWarmHold;/);
+  assert.match(source, /if \(hostedWarmHold && !pausedDuringHold\) this\.refreshEquipmentWithoutScoring\(graph, beforeAdvance, xrPlay, frameNow\);\n\s+this\.adaptiveFrame\(graph\);/);
+  const graph = {}, session = { purpose: 'play', state: 'countdown' }, frames = [];
+  const owner = Object.assign(new Owner(), { currentEquipmentPoses: ['frozen'], xrPlayFrame: (...args) => { frames.push(args); return { input: 'unscored' }; } });
+  owner.refreshEquipmentWithoutScoring(graph, session, false, 10);
+  assert.deepEqual(frames, [], 'webcam: no XR frame');
+  assert.equal(owner.currentEquipmentPoses, null, 'webcam: renderGameplay resolves the live pose, not the frozen override');
+  owner.currentEquipmentPoses = ['frozen'];
+  owner.refreshEquipmentWithoutScoring(graph, session, true, 20);
+  assert.deepEqual(frames, [[graph, session, 20, null]], 'XR: grips rebuilt with no audio clock, like the transport-render path');
+  assert.equal(owner.currentEquipmentPoses, null);
+});
+
+// aerobeat-web-assembly-8h3fe: the menu tick parks the hosted world for webcam/VR
+// menus only; mouse input, a starting run or gameplay never park (51lp1).
+test('menu tick parkMenuGameplayWorld parks only an idle webcam menu, at most every 500 ms', () => {
+  const app = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
+  const start = app.indexOf('let menuParkCheckedAt = 0;');
+  const body = app.slice(start, app.indexOf('\nfunction syncPreviewPreparation(', start));
+  // The real menu tick calls it.
+  const tick = app.slice(app.indexOf('  const tick = () => {'), app.indexOf('preparePreviewSong(true);', app.indexOf('  const tick = () => {')));
+  assert.match(tick, /parkMenuGameplayWorld\(\);/);
+  let now = 1000;
+  const parks = [], graph = {}, menu = { app: {}, context: { camera: {} }, rig: {} };
+  const ctx = { performance: { now: () => now }, state: { mode: 'menu' }, vertical: { input: 'webcam' }, menu,
+    game: { graph, isConnected: true, parkRendererInHost: (...args) => parks.push(args) } };
+  const park = vm.runInNewContext(`let starting = false; ${body}; ({ park: parkMenuGameplayWorld, setStarting: value => { starting = value; } })`, ctx);
+  park.park();
+  assert.equal(parks.length, 1, 'webcam menu parks');
+  assert.equal(parks[0][0], graph);
+  const parked = parks[0][1];
+  assert.ok(parked.app === menu.app && parked.camera === menu.context.camera && parked.parent === menu.rig, 'on the menu host Start unparks');
+  now += 499; park.park();
+  assert.equal(parks.length, 1, 'throttled to one check per 500 ms');
+  const blocked = (label, apply, undo) => { now += 500; apply(); park.park(); undo(); assert.equal(parks.length, 1, label); };
+  blocked('mouse menu never parks', () => { ctx.vertical.input = 'mouse'; }, () => { ctx.vertical.input = 'webcam'; });
+  blocked('a starting run never parks', () => park.setStarting(true), () => park.setStarting(false));
+  blocked('gameplay never parks', () => { ctx.state.mode = 'game'; }, () => { ctx.state.mode = 'menu'; });
+  blocked('a disconnected game never parks', () => { ctx.game.isConnected = false; }, () => { ctx.game.isConnected = true; });
+  now += 500; park.park();
+  assert.equal(parks.length, 2, 'idle webcam menu parks again (a cheap no-op once parked)');
 });

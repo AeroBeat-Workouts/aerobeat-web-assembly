@@ -2296,6 +2296,14 @@ export class AeroGame extends HTMLElement {
     return !hold.released;
   }
 
+  /** 8h3fe: refresh this frame's equipment poses for rendering only, never scoring.
+   * XR rebuilds its grips like the transport-render path (no clock, result unscored);
+   * webcam drops the stale override so renderGameplay resolves the live pose input. */
+  refreshEquipmentWithoutScoring(graph, session, xrPlay, frameNow) {
+    if (xrPlay) this.xrPlayFrame(graph, session, frameNow, null);
+    this.currentEquipmentPoses = null;
+  }
+
   /** Clear only this family's exclusive native preparation, never a newer owner's slot. */
   clearPreparedAudio(family) {
     if (this.preparedAudioFamily !== family) return;
@@ -3720,8 +3728,9 @@ export class AeroGame extends HTMLElement {
         // clock facts or ignoring later media stalls and explicit pauses.
         const awaitingAudioStart = beforeAdvance.state === "playing" && ((this.audioSyncPending && audioStatus.state !== "playing")
           || (audioStatus.state === "playing" && audioStatus.nativeStartupPending === true && audioClock.playing === false));
-        const awaitingAudioFreeze = ["calibrating", "paused_tracking", "countdown"].includes(beforeAdvance.state) && (this.audioSyncPending || !audioClockAlignedWithGameplay(beforeAdvance, audioClock))
-          || this.holdCountdownForHostedWarm(graph, beforeAdvance, countdown, frameNow);
+        const audioFreeze = ["calibrating", "paused_tracking", "countdown"].includes(beforeAdvance.state) && (this.audioSyncPending || !audioClockAlignedWithGameplay(beforeAdvance, audioClock));
+        const hostedWarmHold = !audioFreeze && this.holdCountdownForHostedWarm(graph, beforeAdvance, countdown, frameNow);
+        const awaitingAudioFreeze = audioFreeze || hostedWarmHold;
         let frameEquipmentPoses = null;
         // A T-pose can synchronously pause at a newer timestamp. Discard the
         // pre-pause frame, but still reconcile audio and render the paused state.
@@ -3795,6 +3804,8 @@ export class AeroGame extends HTMLElement {
             if (initial) this.playMovementRecorder.observe(initial);
           }
         }
+        // 8h3fe: a held "1" never advances, but the athlete's sabers/gloves keep moving.
+        if (hostedWarmHold && !pausedDuringHold) this.refreshEquipmentWithoutScoring(graph, beforeAdvance, xrPlay, frameNow);
         this.adaptiveFrame(graph);
         this.syncAudioForGameplay();
         if (frameNow - this.lastContentSyncAtMs >= 1000 / 15) { this.lastContentSyncAtMs = frameNow; this.syncContentPlayback(); }
