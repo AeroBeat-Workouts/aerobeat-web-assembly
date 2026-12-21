@@ -91,7 +91,7 @@ export function renderOnboardingV2(kit,route,initial,actions) {
   }
   function buildChrome(){
     chrome.forEach(p=>kit.remove(p));chrome=[];controls=[];
-    if(route==='setup')return;
+    if(route==='setup'||(mode()==='birthday'&&view.editing))return;
     const step=account&&!view.editing&&(view.accountCreation===true||immersiveSignup())?route:null;
     shell=buildOnboarding(ctx,{step,steps:STEPS,nextLabel:null});
     kit.remove(shell.back);chrome.push(...shell.parts.filter(p=>p!==shell.back));
