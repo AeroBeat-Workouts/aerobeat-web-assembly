@@ -1,5 +1,11 @@
 # Latest shared-screen release candidate
 
+**Dec 20, 10:46 PM ET — 0ruxr #1380.** Latest only: Game `f6592381a3c74398097029f0a7220040ac28e22c`, UI `d890f3b90b610e09d91c29368839390ae04b232e`, Demo `2bacac7ae60d8456908c6492acdc90d896ad3404`. Reported to bb75. Retain publisher for approved intake. Historical playback remains with Derrick. No RC or Live changes.
+
+Applied `3b47abd2`, `55dc705e`, `bd21e10d` as `2a6ee768`, `89ef91ef`, `f6592381` above `0e1e8e4d`. Exact supplier tree `b702fa08`. Supplier confirmed `62592e75` patch equivalence and Spark-D five-suite baseline: next song 144/144, API 123/123, native 129/135, host 115/137, acquisition 53/55. All 30 failures known. Preview reads an already generated selection without submitting work. `sipcu` skips the native 1.5 second wait for a ready next song. The app may still show download progress. No signed playback or timing claims.
+
+Evidence `.review/start81`: build u6617, desktop u6618, Quest 2 emulation u6622. Fresh QA `62ede2f9-728e-4e8a-ae08-f647a20dc0fb` verified running then returned source and capture review: both local Guest Homes byte-identical to previous. No blocker. Keep second metadata read unless reuse can preserve freshness. Installed u6626 served Game `Bd7Qi4Ag` and Demo `CWA9_XDq` matched bytes and reached Guest Home with Hero Showdown. Tracker `pico/session-81cfd4e4-cb92-4d8b-81e1-1457b99971a5`: `game-guest`, `demo-guest`, `shader-r2-guest`, `selected-preview`, `between-dwell`.
+
 **Dec 20, 9:50 PM ET — 0ruxr #1380.** Full `6c0ece8c` tree on top of `a4abadfb` as Game `0e1e8e4d0edb8e9154954d769c128c1962eda233`. Published to Latest at 9:52 PM ET, covering `8bunx`, `jgto9` and `8h3fe`. UI `d890f3b90b610e09d91c29368839390ae04b232e` and Demo `2bacac7ae60d8456908c6492acdc90d896ad3404` unchanged. Served bytes matched; installed Guest Game `DlhvuWGH` and Demo `CWA9_XDq` passed u6576 with Hero Showdown, roulette and seven controls. Reported to bb75. Retain for approved intake. Historical playback awaits Derrick. No RC or Live change.
 
 Independent review found no blocker. The active download pointer and per-song recovery map could potentially be consolidated, but they track different lifetimes. Keep them separate absent a demonstrated problem. The fallback-only build `93784990` had 324 passes, 19 known failures and zero cancellations. It was not published.
