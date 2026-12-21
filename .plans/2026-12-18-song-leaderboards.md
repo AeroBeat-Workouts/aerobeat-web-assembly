@@ -4,7 +4,9 @@ Dec 18, 2026 · aerobeat-web-assembly-xyquq #1933 · owner session-a6479cff-da53
 
 ## Current release — mxdix live, Dec 21, 3:01 PM ET
 
-API revision ca2c46d6-654b-4feb-8b88-71a179362df6 is Active/Successful with ZIP 6e63ed29. One code update under both locks. Pico stayed within limits. Encrypted rollback 21671267 matched prior revision 033a4c51 and decrypted readback on assigned Spark C. Retain it. Guest checks passed 5/5 before and 6/6 after, including Recent 401. bb75 recorded live verification. Writer window released. Asked 9924 to hand 24cdacce to 81cf behind the freeze. Signed count remains open until authorized Latest QA.
+API revision ca2c46d6-654b-4feb-8b88-71a179362df6 is Active/Successful with ZIP 6e63ed29. One code update under both locks. Pico stayed within limits. Encrypted rollback 21671267 matched prior revision 033a4c51 and decrypted readback on assigned Spark C. Retain it. Guest checks passed 5/5 before and 6/6 after, including Recent 401. bb75 recorded live verification. Writer window released. At 3:04 PM ET, nebx6 and kpy7a confirmed 9924 sent 24cdacce to 81cf behind the freeze. Await the served bundle ID. Cookie synthetic XR does not replace the authorized installed signed count check.
+
+Catalog dependency xyquq.4: Backend 3 reported 1,520 ranked songs complete and 24 held before batch 1544. That batch hit three Flow hash mismatches and a publication reset. Await their reconciliation after Winter. Stored packages do not establish served scoring counts.
 
 **Profile deployment held:** wait for Chip’s 3:40 PM ET Pico reading, dd3b5131 client QA and separate bb75 GO. The time alone is not clearance.
 
