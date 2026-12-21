@@ -54,6 +54,7 @@ export function searchScreenModel(view, imageFor, query = view.query ?? '', typi
       return { id: m.mapId, name: m.songName || m.mapName, chartLabel: ready ? 'AeroBeat chart' : undefined,
         subtitle: [m.songAuthorName, m.levelAuthorName].filter(Boolean).join(' · '),
         summary: [time(m.durationSeconds), m.providerId, ready && 'AeroBeat chart available'].filter(Boolean).join(' · '),
+        completed: m.completed === true || Boolean(view.completedSongs?.has(`${m.providerId}:${m.mapId.toLowerCase()}`)),
         artwork: image(m, m.versions?.[0]) };
     }),
     selectedId: map?.mapId ?? null,
@@ -146,7 +147,9 @@ export function renderSearchV2(kit, initial, actions) {
     } });
     return { get parts() { return body.parts; }, reveal: options => body.reveal(options),
       update(next) {
-        if (next.results !== view.results && !(next.infinite && next.page > view.page)) facets = {};
+        // A readiness refresh replaces records, not the user's search.
+        if (next.query !== view.query || next.order !== view.order || next.tags !== view.tags
+          || (next.page !== view.page && !(next.infinite && next.page > view.page))) facets = {};
         if (!typing && next.query !== view.query) draft = next.query ?? '';
         view = next; refresh();
       },

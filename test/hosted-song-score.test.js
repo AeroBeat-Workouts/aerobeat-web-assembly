@@ -6,6 +6,7 @@ import { workoutGrade } from '@aerobeat/web-ui/screens';
 import { completedWorkout } from '../src/integration/workout-result.js';
 import { hostedSongScore } from '../src/integration/hosted-song-score.js';
 import { songPlayEvent } from '../src/athlete-adaptive.js';
+import { songActivity } from '../src/activity-calories.js';
 import { activeWorkoutHand } from '../src/workout-modifiers.js';
 
 const packages = [
@@ -18,7 +19,7 @@ const packages = [
   } },
 ];
 const gameplay = {
-  session: { state: 'completed', purpose: 'play', packageId: 'easy' }, judgements: [],
+  session: { state: 'completed', purpose: 'play', packageId: 'easy', timelinePositionMs: 90000 }, judgements: [],
   scorePartitions: [{ score: 60, rulesetId: 'flow_colliders_v1' }, { score: 40, rulesetId: 'boxing_collider_vr_v1' }],
 };
 
@@ -48,12 +49,12 @@ const methods = source.slice(source.indexOf('  finishAdaptiveSong(reason) {'), s
 const end = source.slice(source.indexOf('  endHostedPlay(reason ='), source.indexOf('  /** The PlayCanvas module'));
 const Native = vm.runInNewContext(`class Native { ${methods} ${end} }; Native`, {
   hostedSongScore, activeWorkoutHand, crypto, songPlayEvent, console, CustomEvent,
-  libraryPackageTarget: () => ({ difficultyId: 'Easy' }), difficultyLevels: { Easy: 2 }, songActivity: () => ({}),
+  libraryPackageTarget: () => ({ difficultyId: 'Easy' }), difficultyLevels: { Easy: 2 }, songActivity,
   recordAdaptiveSong: () => ({ counted: true, ratingKey: 'flow-vr', songSeconds: 90, accuracy: 90, avgStars: 3, rating: { before: 1, after: 2 } }),
 });
-function finish({ metadata = packages, signedIn = true, eligible = true, adaptive = true, selectedVariant, kneePlans, provider, chartSwaps, mixed = false, scorePartitions = gameplay.scorePartitions } = {}) {
+function finish({ metadata = packages, signedIn = true, eligible = true, adaptive = true, standalone, selectedVariant, kneePlans, provider, chartSwaps, mixed = false, scorePartitions = gameplay.scorePartitions } = {}) {
   const posts = [], game = new Native();
-  game.setSongLeaderboard(eligible ? { id: '570', provider, context: 'workout' } : null);
+  game.setSongLeaderboard(eligible ? { id: '570', provider, context: 'workout', ...standalone } : null);
   Object.assign(game, {
     authoredTransitionSelection: mixed ? { mode: 'mixed' } : undefined,
     graph: { gameplay: { getSnapshot: () => ({ ...gameplay, scorePartitions, selectedVariant, chartSwaps }) }, content: {
@@ -119,6 +120,55 @@ test('one authenticated completed song, one pending post, unique per play, no mi
   assert.equal(fixed.posts.length, 1);
   assert.equal(fixed.posts[0].score.points, 150);
   assert.equal(fixed.posts[0].mode, undefined);
+});
+
+test('standalone workouts post one playlist-of-one completion with a bare leaderboard ID', () => {
+  for (const provider of ['beatsaver', 'aerobeat']) {
+    const song = `${provider}:570`;
+    const standalone = { song, playlist: song, completionId: `run-${provider}` };
+    for (const adaptive of [true, false]) {
+      const { posts } = finish({ provider, standalone, adaptive });
+      assert.equal(posts.length, 1);
+      const [event] = posts;
+      assert.equal(event.kind, 'song_play');
+      assert.equal(event.song, song);
+      assert.equal(event.playlist, song);
+      assert.equal(event.completionId, standalone.completionId);
+      assert.equal(event.context, 'workout');
+      assert.equal(event.completed, true);
+      assert.equal(event.partial, false);
+      assert.equal(event.leaderboard.id, '570');
+    }
+    assert.equal(finish({ provider, standalone, signedIn: false }).posts.length, 0);
+    assert.equal(finish({ provider }).posts[0].playlist, undefined);
+  }
+});
+
+test('private standalone Mix completions retain activity without leaderboard feedback', async () => {
+  const song = 'aerobeat:570';
+  const scorePartitions = [{ ...gameplay.scorePartitions[0], hits: 60 }, gameplay.scorePartitions[1]];
+  for (const adaptive of [true, false]) {
+    for (const rankable of [true, false]) {
+      const standalone = { song, playlist: song, completionId: 'private-570', rankable };
+      const { posts, game } = finish({ adaptive, mixed: true, standalone, scorePartitions, metadata: rankable ? [] : packages });
+      const summary = await hostedSummary(game);
+      assert.equal(posts.length, 1);
+      const [event] = posts;
+      assert.equal(event.kind, 'song_play');
+      assert.equal(event.song, song);
+      assert.equal(event.playlist, song);
+      assert.equal(event.completionId, standalone.completionId);
+      assert.equal(event.context, 'workout');
+      assert.equal(event.completed, true);
+      assert.equal(event.partial, false);
+      assert.equal(event.durationSec, 90);
+      assert.equal(event.calories, 4.9);
+      assert.equal(event.mode, adaptive ? 'flow' : undefined);
+      assert.equal('leaderboard' in event, false);
+      assert.equal(summary.songRankable, false);
+      assert.equal(summary.songPost.pending, game.songPost.pending);
+    }
+  }
 });
 
 async function hostedSummary(game) {

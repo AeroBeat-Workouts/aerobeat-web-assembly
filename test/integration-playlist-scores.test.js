@@ -1,6 +1,37 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fullPlaylistRun, guestProgress, saveGuestScore } from '../src/integration/playlist-scores.js';
+import { fullPlaylistRun, guestProgress, saveGuestScore, workoutPlaylist } from '../src/integration/playlist-scores.js';
+
+test('standalone workouts use provider and public song identity without changing Preview or its prepared map', () => {
+  for (const [source, map, id] of [
+    ['beatsaver-search', { provider: 'beatsaver', mapId: 'a1' }, 'beatsaver:a1'],
+    ['my-music', { provider: 'upload', mapId: 'a'.repeat(64), songId: 'public-42' }, 'upload:public-42'],
+    ['future-search', { provider: 'future', mapId: 'Track42' }, 'future:Track42'],
+  ]) {
+    const preview = { source, id: 'preview', maps: [map] };
+    const workout = workoutPlaylist(preview);
+    assert.equal(workout.id, id);
+    assert.equal(workout.singleSong, true);
+    assert.equal(workout.maps[0], map);
+    assert.equal(preview.id, 'preview');
+    assert.equal(preview.singleSong, undefined);
+  }
+});
+
+test('catalog singles, multi-map selections and private hashes are not promoted to standalone workouts', () => {
+  const map = { provider: 'beatsaver', mapId: 'a1' };
+  const hash = 'b'.repeat(64);
+  for (const playlist of [
+    { source: 'aerobeat-api', id: 'catalog', maps: [map] },
+    { source: 'beatsaver-search', maps: [map, { ...map, mapId: 'a2' }] },
+    { source: 'library', maps: [{ provider: 'upload', mapId: hash }] },
+    { source: 'my-music', maps: [{ provider: 'upload', mapId: hash, songId: `upload:${hash}` }] },
+    { source: 'future-search', maps: [{ provider: 'future', mapId: hash }] },
+  ]) {
+    assert.equal(workoutPlaylist(playlist), playlist);
+    assert.equal(playlist.singleSong, undefined);
+  }
+});
 
 test('only an entire completed playlist earns a score, including reordered play', () => {
   const maps = [{ id: 'a' }, { id: 'b' }];
