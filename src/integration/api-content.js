@@ -658,8 +658,19 @@ async function acquireSongAssets(api, map, ports, via) {
   // Snapshot before awaiting the service: changing Preview cannot retarget in-flight work.
   ports = { ...ports, recipe: selector === null ? null : { musicalVariants: JSON.parse(selector) } };
   // Selected preparation requires a real DONE authorization; speculative Preview
-  // must defer it, not manufacture readiness or submit work before Workout.
-  if (ports.readOnly && selector !== null) throw new Error("Selected workout preparation waits for Workout");
+  // never submits work before Workout. A chart the service already generated is
+  // a real DONE record: read it GET-only and warm its exact identity. A miss
+  // or a denial still waits for Workout's normal request.
+  if (ports.readOnly && selector !== null) {
+    const cached = api.signedIn ? await api.getJson(selectedPath(`/v1/maps/${encodeURIComponent(map.provider)}/${encodeURIComponent(map.mapId)}`, selector), { signal: ports.signal }) : null;
+    const { chartKey, packageSha256 } = cached?.body ?? {};
+    if (cached?.status !== 200 || cached.body?.cache !== "hit" || typeof chartKey !== "string" || !chartKey || typeof packageSha256 !== "string" || !packageSha256) {
+      throw new Error("Selected workout preparation waits for Workout");
+    }
+    requireSelectedProfile(cached, selector);
+    // Local identity only: a GET-only hit never stands in for Workout's own pick.
+    ports = { ...ports, resumeJob: undefined, selectedPick: { done: Object.freeze({ provider: map.provider, mapId: map.mapId, selector, chartKey, packageSha256 }) } };
+  }
   const selected = selector === null ? null : await resolveSelectedSong(api, map, ports, selector, via);
   let chartKey = selected?.chartKey ?? (ports.resumeJob ? await resolveOrdinarySong(api, map, ports, via) : null);
   const buildPorts = { ...ports, packageResponse: selected?.packageResponse, audioResponse: selected?.audioResponse };
