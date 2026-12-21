@@ -4,7 +4,11 @@ Dec 18, 2026 · aerobeat-web-assembly-xyquq #1933 · owner session-a6479cff-da53
 
 ## Standalone workouts — mxdix, Dec 21, 2:01 PM ET
 
-**Ready for combined QA.** Apply only 0254a67 → 830b070 → 804662a. Sent to bb75 for serialized integration and 9924 for combined synthetic QA. Parent passed 26/26 focused API tests. No installed credit. The new required mxdix-workout row raises the tracker scope from 32 to 33.
+**2:03 PM ET — source GO, deploy held.** Reviewer 698353a6 confirmed 26/26 and independently verified summary first, reverse retries, 1,140 points for two workouts, one day, 30 calories, viewer isolation and consent withdrawal. Follow-up 902sr: synthetic uppercase upload UUIDs yield two Recent items. Create uses lowercase randomUUID, so defer outside this release. Cookie 9924 replayed actual intercepted DgTosSO1 requests against 804662a: both 201, one Recent song, one day, 1,000 points, two minutes, Personal and Global 1,000. No calories supplied. Await connected browser result.
+
+Backend 3 confirmed prior 033a4c51 package. Local levels-release/candidate.zip SHA-256 21671267d172627ee374e0160780475a67e76b4d708eba1acd7f04ef6a06a2dc matches the archive. Live revision not checked. bb75 explicitly held all deploy work pending its GO after Chip’s decision. Time alone cannot release it. Asked Backend 3 for current rollback destination and intervening installs. Do not reuse stale guarded-install.sh. Require pinned base, index-only package comparison, packaged tests, independent review, both writer locks, encrypted rollback readback, health before/after and one revision-guarded submission.
+
+**Integration scope.** Apply only 0254a67 → 830b070 → 804662a. Sent to bb75 for serialized integration and 9924 for combined synthetic QA. Parent passed 26/26 focused API tests. No installed credit. The new required mxdix-workout row raises the tracker scope from 32 to 33.
 
 Before 830b070 the lower-case Personal request returned no scores instead of 730 twice. Afterward both spellings returned Best 730, Latest 410, one eligible Global row and no revival after consent changed. Coder fc30ff14-2ab7-41c3-a0de-a6c9cb380e2d verified running, completed the reversed retry and historical Recent fix (804662a), 7/7 standalone tests. Fresh QA 698353a6-bd6a-4ae2-9d11-9cafa0ddc423 verified running on combined synthetic handler flow. Next: collect review and match client results before release.
 
