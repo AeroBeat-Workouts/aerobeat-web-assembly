@@ -2011,7 +2011,7 @@ function showRound5(route, supplied = null, actions = null) {
   if (menu.hidden) menu.setHidden(false);
   if (route === "weekly-goal" && previousRoute !== route) vertical.goalEntry = previousRoute === "settings" ? "settings" : "home";
   vertical.route = route;
-  const commitCovers = state.coverCache?.beginRoute();
+  const commitCovers = state.coverCache?.beginRoute({ keepHomeTiles: previousRoute === 'home' && route === 'preview' });
   const view = route === "results" ? supplied ?? resultsView() : primaryView();
   if (route === "weekly-goal") view.goalEntry = vertical.goalEntry;
   if (route === "preview" && supplied?.initialSongId) view.model.initialSongId = supplied.initialSongId;
