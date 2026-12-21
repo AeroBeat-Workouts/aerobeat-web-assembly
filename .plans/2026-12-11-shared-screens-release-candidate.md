@@ -1,5 +1,11 @@
 # Latest shared-screen release candidate
 
+**Dec 21, 10:21 AM ET — 0ruxr #1380: Latest held for Derrick’s Quest 3 test.** Only publish after the Coordinator explicitly clears the hold. Game candidate `2b7565388cdcafea89e600117b4e2725302df1e5` in detached `.review/game81` bundles 6iij9/ca61j `502d3f1e` and 95jc0 `80b6c3b6`. Candidate tree matches supplier. No watched branch changed. UI `d890f3b9` and Demo `2bacac7a` unchanged.
+
+Spark-D `.review/95jc0-81`: build `BsuR5wJP`, desktop u6926 and emulated Quest 2 u6930 passed Guest Home. Both screenshots match tvzaf byte for byte. No XR debug global by default. Supplier flags requested scale 0.7, hid 26 layer entries and left none hidden after exit. Foveation was null. No hardware performance claim. QA `520fe145-9dde-4205-8431-c06f8a6a5366` verified running, then finished review of supplier captures and logs. No default regression. Follow-up `xyc9v`: a flagged rescan may forget meshes or expose previously hidden ones on exit. Safe to defer to supplier; restore original visibility per mesh. Tracker `pico/session-81cfd4e4-cb92-4d8b-81e1-1457b99971a5`: `shader-r2-guest`, `xr-probes`, `game-guest`, `demo-guest`.
+
+Next: recheck refs after clearance, publish Latest only, verify installed Guest Game and Demo. During that normal check only, report served song 120 Expert Boxing (turns off, knees on) metadata or missing fields to xyquq #1933 and Coordinator. No playback or extra run.
+
 **Dec 21, 9:35 AM ET — 0ruxr #1380 / tvzaf published to Latest.** Game `2fe90b387bfc684acb27369a41490ba7def89014` matches supplier `ad406a11`. UI `d890f3b90b610e09d91c29368839390ae04b232e` and Demo `2bacac7ae60d8456908c6492acdc90d896ad3404` unchanged. Only the integration test changed. Next: 81cf stands by for approved intake or release. No installed playback, physical headset, RC or Live.
 
 The desktop test now follows the new world and resumes event observation after a Daily theme switch. Supplier local `round5-first-vertical` passed 245/245. Source QA `bc2feff8-2edf-49e1-b22c-07680434e33c` confirmed active XR checks remain strict. Follow-up `6iij9`: a rare same-ID theme replacement could hide a simultaneous game replacement. Require distinct valid theme IDs and preserve the game check separately. Safe to defer.
