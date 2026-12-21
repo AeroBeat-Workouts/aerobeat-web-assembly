@@ -65,7 +65,7 @@ import { playlistSearchResults } from "./search-playlists.js";
 import { videoPreference } from "./video-preference.js";
 import { renderLibraryV2 } from "./library-v2.js";
 import { chartReadiness, createSearchController } from "./search-controller.js";
-import { createTextEntry, setTheme, themeWorlds, MOUSE_WORKOUT_TOAST } from "@aerobeat/web-ui/menu-kit";
+import { createTextEntry, setTheme, themeWorlds, MOUSE_WORKOUT_TOAST, profileIcon } from "@aerobeat/web-ui/menu-kit";
 import { renderOnboardingV2, ONBOARDING_V2_ROUTES } from "./onboarding-v2.js";
 import { accountSummarySpec } from "./round5-primary.js";
 import { ISSUE_CHOICES, playlistIssueContext, issueFormUrl } from "./round5-issue.js";
@@ -1421,7 +1421,7 @@ function playlistSaved(playlist) {
 }
 
 function primaryView() {
-  const shared = { paid: paidWorkoutAccess(), signedIn: Boolean(auth.athlete), loading: vertical.busy, error: vertical.error };
+  const shared = { paid: paidWorkoutAccess(), signedIn: Boolean(auth.athlete), profileIcon: currentProfileIcon(), loading: vertical.busy, error: vertical.error };
   if (["home", "weekly-goal"].includes(vertical.route)) return { ...shared, ...weekView(), handle: auth.athlete?.friends?.handle, tierLabel: tierLabel(state.athleteTier),
     loading: content.playlistOfTheDay.source === "loading" && !contentError, error: vertical.error || contentError,
     daily: ["loading", "empty"].includes(content.playlistOfTheDay.source) ? null : playlistView(content.playlistOfTheDay),
@@ -1914,10 +1914,20 @@ function chromeParts(kit) {
     }), () => { void showAccountPlace(); }),
   ];
 }
-// One real identity prefix for initial views and every live Settings/Account/Options update.
+function iconKey(owner) { return `aerobeat.profileIcon.${owner}`; }
+function currentProfileIcon() {
+  const owner = auth.athlete?.athleteId;
+  if (!owner) return undefined;
+  if (vertical.icon?.owner !== owner) {
+    let id;
+    try { id = pickerStorage()?.getItem(iconKey(owner)); } catch { /* Storage unavailable. */ }
+    vertical.icon = { owner, id };
+  }
+  return profileIcon(vertical.icon.id, paidWorkoutAccess());
+}
 function menuIdentityView(view) {
-  return { paid: paidWorkoutAccess(), signedIn: Boolean(auth.athlete),
-    handle: auth.athlete?.friends?.handle, tierLabel: tierLabel(state.athleteTier), ...view };
+  return { paid: paidWorkoutAccess(), signedIn: Boolean(auth.athlete), profileIcon: currentProfileIcon(),
+    handle: auth.athlete?.friends?.handle || (auth.athlete ? 'Your account' : undefined), tierLabel: tierLabel(state.athleteTier), ...view };
 }
 // Validate/persist synchronously; native webcam modes never change gameplay/calibration.
 function setCameraControls(id, _part, _input) {
@@ -2287,12 +2297,14 @@ function showRound5(route, supplied = null, actions = null) {
         const owner = auth.athlete?.athleteId ?? null;
         const premium = () => Boolean(auth.athlete) && paidWorkoutAccess();
         const iconView = () => menuIdentityView({ premium: premium(), achievements: supplied?.achievements,
-          selected: vertical.icon?.owner === owner && (!vertical.icon.paid || premium()) ? vertical.icon.id : null,
-          sessions: auth.athlete?.progress?.sessions, streak: auth.athlete?.progress?.dayStreak });
+          selected: owner ? currentProfileIcon().id : vertical.guestIcon });
         screen = renderIconV2(kit, iconView(), { ...navigation, avatar: () => showRound5("avatar"),
           chooseIcon(id, paid) {
             if ((auth.athlete?.athleteId ?? null) !== owner || (paid && !premium())) return;
-            vertical.icon = { owner, id, paid };
+            if (owner) {
+              vertical.icon = { owner, id };
+              try { pickerStorage()?.setItem(iconKey(owner), id); } catch { /* Keep the session choice. */ }
+            } else vertical.guestIcon = id;
             round5Host.update(iconView());
           },
         });
@@ -3224,7 +3236,11 @@ async function showAccountPlace() {
   const profile = await auth.api.friends.me().catch(() => null);
   if (auth.athlete !== athlete || vertical.route !== "account" || !round5Host?.active) return;
   const adult = profile?.ageBand === "adult";
-  vertical.account = { signedIn: true, progress: { totalCalories: calorieTotal(pickerStorage(), dataAccountId()) }, handle: profile?.handle, tierLabel: tierLabel(state.athleteTier), friendCode: profile?.code,
+  const progress = weekView().progress;
+  vertical.account = { signedIn: true, handle: profile?.handle || athlete.friends?.handle || 'Your account',
+    tierLabel: tierLabel(state.athleteTier), friendCode: profile?.code,
+    progress: { ...progress, totalCalories: calorieTotal(pickerStorage(), dataAccountId()),
+      totalHours: progress?.totalHours ?? (Number.isFinite(progress?.lifetimeWorkoutMinutes) ? Math.round(progress.lifetimeWorkoutMinutes / 6) / 10 : null) },
     rows: [{ id: "birthday", label: "Edit birthday", sub: "Age band and optional month/day" },
       ...(adult ? [{ id: "sms", label: "SMS text alerts", sub: "Optional friend alerts" }] : []),
       ...(dataAccountId() ? [{ id: "download-data", label: "Download my data", sub: "JSON and private file links" },
@@ -3316,6 +3332,8 @@ async function deleteAccountData() {
     // Both accepted results invalidate account use. 202 is not final identity closure.
     try { globalThis.sessionStorage?.setItem(ACCOUNT_DELETION_NOTICE_KEY, pending ? "pending" : "deleted"); } catch { /* best effort notice across hosted logout */ }
     clearCalories(pickerStorage(), id);
+    if (vertical.icon?.owner === id) vertical.icon = null;
+    try { pickerStorage()?.removeItem(iconKey(id)); } catch { /* Storage unavailable. */ }
     videos.clear(id);
     vertical.account = null; vertical.deletionAthleteId = null;
     say(pending ? "Account deletion accepted; final identity closure is pending. Signing out…" : "Account deleted. Signing out…", 15000);

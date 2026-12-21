@@ -11,7 +11,7 @@ export function withPrimaryChrome(kit, initial, actions, selected, createBody) {
   const ar = menuSurroundings(menu, () => current);
   const whileActive = action => action && ((...args) => removed ? undefined : action(...args));
   const account = { onSelect: whileActive(actions.account) };
-  const identity = view => ({ label: view.signedIn ? view.handle?.split('#')[0] ?? '' : 'Guest',
+  const identity = view => ({ icon: view.profileIcon, label: view.signedIn ? view.handle?.split('#')[0] ?? '' : 'Guest',
     subLabel: view.signedIn ? view.tierLabel ?? '' : 'Log in to save' });
   Object.assign(account, identity(initial));
   const bars = buildHomeV2Bars({ kit, menu }, { account, selected, navOption: 'a',
@@ -31,7 +31,7 @@ export function withPrimaryChrome(kit, initial, actions, selected, createBody) {
       current = view;
       ar.sync(bars);
       const next = identity(view);
-      if (next.label !== account.label || next.subLabel !== account.subLabel) {
+      if (next.icon !== account.icon || next.label !== account.label || next.subLabel !== account.subLabel) {
         Object.assign(account, next); bars.find(p => p.name === 'v2-top-bar')?.redraw();
       }
       body.update(view);
