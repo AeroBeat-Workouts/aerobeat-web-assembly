@@ -1,5 +1,12 @@
 # Latest shared-screen release candidate
 
+**Dec 21, 2:17 PM ET — 0ruxr #1380: FROZEN for Derrick’s workout.** The in-flight Settings upload finished. Game `3ad0baae`, Demo `25020b3e`, UI `6d6c58c` are installed and reported to bb75 and dd3b. No tuple changes until bb75 unfreezes. Queue yq7nz/14zh3 and any further arrivals. Await dd3b’s Settings checks and 9d8e’s Share follow-up.
+
+- 2:20 PM ET: Both HTTPS bundles matched watcher output. Guest Home passed on Game `BKyZKd-e` and Demo `Chn1aW6I` (u7269). Only 1,304 header pixels on Game and 558 footer pixels on Demo changed. Fresh QA `f6774228-5f7f-4692-9380-7a4a5a7688d5` verified running then finished: all four installed Home captures showed only build badge changes. Navigation, Guest controls and artwork remained intact. Not a Settings interaction or formal golden verdict.
+
+- Retained the supplier plan in the only conflict. Game and UI product patches matched the supplier by stable patch ID; Demo menu sources matched exactly. Supplier reported 17/17 local checks. Integrated Game `cfm6xSWB` passed Guest desktop u7251 and emulated Quest 2 Aqua u7255, both pixel-identical to the previous local build. Evidence `.review/icons21-81/`.
+- Publisher tracker `pico/session-81cfd4e4-cb92-4d8b-81e1-1457b99971a5` adds Settings keys gxulv, ccrwk, pmkxy, xu93u, ntlkc, 2o3pg, 8dowf, 4e84r and bkn8a. Guest checks only on served hosts. Signed profile evidence remains supplier-local.
+
 **Dec 21, 1:54 PM ET — 0ruxr #1380: both batches installed and reported.** Latest Game `c95ed119` (`DIXnAVUr`), Demo `7a1b3200` (`BmGkOTT0`), UI `313c614`. Next: take integration and Settings once handed off. Honor fresh freezes.
 
 - **2:04 PM ET:** 9d8e’s installed Guest Game run passed 305/305 flat and emulated Quest 3 checks. Seated was centered 7.3 px above its control. Share copied the song link. The “Link copied” assertion passed, but visible VR feedback remains unconfirmed. Broken requested the song report URL and exited VR. Flat Other also requested the form. The test intercepted `window.open`; it did not load or submit the form. Evidence: `/media/derrick/gambit-sdxc/aerobeat-gtj6w/evidence/5x2lj/installed/` (`result.json`, s1 and r1–r6). Fresh QA `1152c850-1e30-433a-9e0f-723e8fe305a4` verified running then finished reviewing all seven captures and assertions. Seated and Issue supported. Both reviewers saw only Share hover in r2 and a duplicate flat confirmation covering Lobby/Create in r5. Asked 9d8e for a timed recapture and follow-up under 5x2lj. Do not hold other publishes.
