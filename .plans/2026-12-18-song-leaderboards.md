@@ -14,7 +14,7 @@ Test account follow-up (mxdix): worker 4adce141-ccc5-49b5-b120-766b4008182c sett
 
 API revision ca2c46d6-654b-4feb-8b88-71a179362df6 is Active/Successful with ZIP 6e63ed29. One code update under both locks. Pico stayed within limits. Encrypted rollback 21671267 matched prior revision 033a4c51 and decrypted readback on assigned Spark C. Retain it. Guest checks passed 5/5 before and 6/6 after, including Recent 401. bb75 recorded live verification. Writer window released. At 3:04 PM ET, nebx6 and kpy7a confirmed 9924 sent 24cdacce to 81cf behind the freeze. Await the served bundle ID. Cookie synthetic XR does not replace the authorized installed signed count check.
 
-Catalog dependency xyquq.4: Backend 3 reported 1,520 ranked songs complete and 24 held before batch 1544. That batch hit three Flow hash mismatches and a publication reset. Await their reconciliation after Winter. Stored packages do not establish served scoring counts.
+Catalog dependencies: at 4:14 PM ET Backend 3 reported 1,754 of 1,784 ranked songs verified and 30 held (xyquq.4). The 100 pilot candidates were still queued with zero attempts. Historical score coverage was 163,757 of 189,907 at 3:54 PM ET (xyquq.1, next offset 11601). Stored packages do not establish served scoring counts. Next compare the selected and forward targets on the same revision when authorized results arrive.
 
 **Client integration pending:** dd3b5131 confirmed BKyZKd-e predates integration. Synthetic flat and emulated Quest review passed on Cx1EGXqb for partial saves, merged reads, six-field avatars, rejected saves, fresh-browser restore and peer/board icons. This is not installed proof.
 
