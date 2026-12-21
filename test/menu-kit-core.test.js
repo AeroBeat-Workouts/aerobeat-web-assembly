@@ -153,6 +153,24 @@ test('Root returned disabled handle bridges the separate native target and ray p
   assert.equal(front.disabled, true, 'getter reads actual native state, not a detached wrapper flag');
 });
 
+test('a keyboard hit mesh wins over the larger Search filter behind it until disabled', (t) => {
+  const s = nativeSetup(t), selected = [];
+  const add = (name, radius, overlay) => s.menu.addTarget(name, {
+    enabled: true, tags: new Set(overlay ? ['ray-overlay'] : []),
+    findComponents: () => [{ enabled: true, entity: { enabled: true }, meshInstances: [{ visible: !overlay,
+      aabb: { min: new Vec3(100 - radius, 100 - radius, 1), max: new Vec3(100 + radius, 100 + radius, 1.1) } }] }],
+  }, { onSelect: () => selected.push(name) });
+  add('filter', 70, false);
+  const key = add('shift', 10, true);
+  s.frame(3000);
+  s.menu.hands.setRay({ x: 100, y: 100, pressed: true }, true);
+  assert.deepEqual(selected, ['shift']);
+  s.menu.hands.setRay({ x: 100, y: 100, pressed: false });
+  key.disabled = true;
+  s.menu.hands.setRay({ x: 100, y: 100, pressed: true }, true);
+  assert.deepEqual(selected, ['shift', 'filter']);
+});
+
 test('fresh native trigger selects a resting revealed target without weakening disabled eligibility', (t) => {
   const s = nativeSetup(t), selected = [];
   const entity = { enabled: true, findComponents: () => [{ enabled: true, entity: { enabled: true },
