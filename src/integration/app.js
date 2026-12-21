@@ -3120,9 +3120,10 @@ async function applyAthlete(finish = null) {
     }
   }
   if (!paidWorkoutAccess()) { previewChoices(); previewModifiers(); }
-  if (vertical.restoredPreview) restorePreviewChoices();
   vertical.progress = undefined; vertical.progressMine = null;
   syncDifficulty();
+  // Saved Preview choices restore once the tier is known (paid choices for paid only).
+  if (vertical.restoredPreview) restorePreviewChoices();
   syncKitTheme();
   vertical.publicMusic = [];
   if (round5Host?.active && ["setup", "home", "weekly-goal", "preview", "options", "settings", "account", "themes", "create", "search", "achievements"].includes(vertical.route)) {
