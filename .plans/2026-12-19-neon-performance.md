@@ -2,6 +2,14 @@
 
 Owner: Astra (formerly Neon) session-0b3dada8-2539-43c3-bd36-32de19a405b6. Coordinator bb75 assigns Spark C (CPU only) and coordinates actual Quest checks. Lead 81cfd4e4 succeeds 467 for integration; no promotion here. Goal cap: Maximum safe integer.
 
+### 12 Quest 2 playback reassigned, Dec 20, 8:12 PM ET
+
+Derrick via bb75 on cj4my: “You can perform song playtests on the quest 2, but you wouldn't be able to enter vr or ar as that requires an in person click of the browser. Which I don't know if you can do without a human interaction in the browser”. Quest 2 only. No browser workaround. No purchases, sign-out, credentials, new context or signed-in images.
+
+- 12a: verify claim, Latest a4abadfb / d890f3b9, cached eligibility and normal visible entry controls. Source checks delegated to 02e5609b and 042e8aa1.
+- 12b: Aero first, no more than four plays and one per theme. Use flat or normal click only. Measure Start to playing against five seconds, song one frame gaps and background loading, natural transition, countdown freezes and Results calories. No unsupported inference from absent downloads or stationary controllers.
+- 12c: restore public Latest, remove forward, turn stay-awake off, ask bb75 to release, review and push results.
+
 ### 11c Astra lane landed, Dec 20, 8:06 PM ET
 
 Both headsets were released by bb75 at 8:00 PM ET. No more device access or plays are assigned. This handoff ends Astra’s work, not product acceptance. Keep this plan available for the remaining checks. Memory rebuild confirmed local-vector.
