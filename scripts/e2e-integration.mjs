@@ -2482,7 +2482,8 @@ async function round5FirstVertical(J) {
         sameTheme: m.theme === baseline.theme, sameGame: x.game === baseline.game,
         hostedApp: !hosted || x.game.graph.renderer.app === baseline.app };
     }, { baseline: world, hosted });
-    must(`${J.j} ${label}: one app/camera/root/rig/theme`, Object.values(state).every(Boolean), JSON.stringify(state));
+    const ids = state.sameTheme ? null : await page.evaluate(({ baseline }) => ({ from: baseline.theme?.id, to: window.__integration.menu.theme?.id, xr: window.__integration.menu.xr.active }), { baseline: world });
+    must(`${J.j} ${label}: one app/camera/root/rig/theme`, Object.values(state).every(Boolean), JSON.stringify(ids ? { ...state, ids } : state));
   };
   const checkSettingsThenCalibrate = async () => {
     await select('v2-nav-settings');
