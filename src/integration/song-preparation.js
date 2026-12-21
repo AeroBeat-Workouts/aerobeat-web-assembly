@@ -56,6 +56,7 @@ export function createSongPreparation({ timeoutMs = SONG_PREPARATION_TIMEOUT_MS,
     if (Number.isInteger(next.workoutIndex) && next.workoutIndex > workoutIndex) {
       workoutIndex = next.workoutIndex;
       progress.job = undefined;
+      queueWait = false;
       arm();
     } else if (next.phase === 'import' && !importSteps.has(next.state)) {
       importSteps.add(next.state);
