@@ -12,6 +12,17 @@ Derrick via bb75 on cj4my: “You can perform song playtests on the quest 2, but
 
 12a complete. The visible VR button accepted a normal browser click. Native XR reported Home, both grips and head on four checks at 90 Hz. This is not measured gameplay fps. GET metadata for Dec 16 tracks 860 and 1d742 matched Mixed 360, knees off, chart key, digest and lane availability. The first probe inspected the response wrapper, corrected to its body in metadata.log. Preview showed only those two active, 5062 and 2005 grey. A hidden Start control rejected selection before dispatch; scroll the playlist back up. Evidence under .neon-sujsv/play-q2. Theme selection is a tab-only static change, not installed acceptance. Tracker key q2-play in owner session.
 
+12b–c, Dec 20, 9:13 PM ET. Four Starts, eight songs, four Results. All missed the five-second Start goal and all showed Between before the second countdown. No additional plays. Real Quest 2, 35Xdo4hy, tab-local theme choice only. Mixed 360, No Hop, knees off, video option on. Native menu targets after ordinary VR click. No artificial hits. Numeric evidence only: .neon-sujsv/play-q2/report.mjs over four theme-named JSONL files, aero2.log and other theme logs. No visual, audio or human exercise claims.
+
+| Theme | Start to playing (s) | Song 1 fps / p95 ms | Song 2 staged at (s) | Last playing to next playing (s) | Between before countdown (s) | Largest gap near change (ms) |
+|---|---:|---:|---:|---:|---:|---:|
+| Aero | 15.02 | 67.0 / 24.4 | 17.02 | 4.95 | 1.68 | 190 |
+| Aqua | 12.83 | 67.4 / 24.1 | 11.32 | 4.91 | 1.67 | 185 |
+| Winter Holidays | 14.16 | 66.9 / 24.3 | 12.76 | 4.89 | 1.68 | 196 |
+| New Year’s | 14.33 | 66.8 / 24.2 | 12.97 | 4.89 | 1.73 | 240 |
+
+Playing and route samples nominally every 50 ms, delayed by stalls. Frames are app prerenders, not compositor fps. Steady window excludes first five and final one seconds of song one. Change window includes 0.5 s either side. Aero’s pending preparation overlapped playback for 2.00 s (53.6 fps, max gap 55 ms). Song two package transfer was during countdown; a ZIP resource ended shortly after play began. Other runs staged before play, with no observed repeat package or ZIP. This does not establish persistent restart reuse. No sampled warm hold. After the first prerender following the first countdown sample, maximum gaps were 49 ms initial and 65 ms second across runs. Incoming frame gaps were 127.5–191.3 ms initially and 185.4–240 ms for track two. These straddle the sample; they cannot be attributed wholly to the countdown. Reviewer 90325bf3 checked all four captures; clarified this window and rounded New Year’s directly from 4.8949 s. bb75 released Quest 2 at 9:15 PM ET and sent Start and Between findings to 5ba9. No evidence of a prolonged countdown stop; frozen hands are not ruled out without visuals. Each Results model showed 0.245 kcal for track one and no estimate for track two or workout. Not zero: a shortened playlist also fails completedWorkout’s all-songs requirement. All four restored public Latest Setup and removed the forward. Final stay-awake off, asleep, charging at 68%. Follow up on Start, fps and Between with bb75 under cj4my, 1vr2o and 5r9nl.
+
 ### 11c Astra lane landed, Dec 20, 8:06 PM ET
 
 Both headsets were released by bb75 at 8:00 PM ET. No more device access or plays are assigned. This handoff ends Astra’s work, not product acceptance. Keep this plan available for the remaining checks. Memory rebuild confirmed local-vector.
