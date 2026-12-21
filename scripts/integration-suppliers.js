@@ -11,7 +11,7 @@ import { releaseDependencyPins } from "./release-fingerprint.js";
 // plus the two seasonal menu themes, at their published commits).
 export const integrationOnlyCommits = Object.freeze({
   "@aerobeat/theme-new-years": "48b3e44b8b2bff2ae962050bc0e0de8e890849b4",
-  "@aerobeat/theme-winter-holidays": "20b0bd293fb969db92e9258a4429b128e77a0ae1",
+  "@aerobeat/theme-winter-holidays": "f9e4b934b8c0edb30f851f5386f956d61c3ff1ba",
   "@aerobeat/web-cv": "c76057d2fd252e81ba46576cc912624cab8c4791",
   "@aerobeat/web-style": "c6f11dc24257c83153b994c7edfa8162df6f39e3",
   "@aerobeat/web-vendor-mediapipe": "8514747d20803606df862264a23bbb93794e3a53",
