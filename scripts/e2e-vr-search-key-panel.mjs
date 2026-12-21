@@ -455,7 +455,7 @@ try {
   // top-nav tips below; never over it. Measured in screen pixels from the head-tracked camera.
   for (const [label, pick, want] of [
     ['(v) top nav utility', (p) => /^v2-utility-/.test(p.name ?? ''), 'below'],
-    ['(v) centre panel Search field', (p) => p.key === 'search-field', 'above'],
+    ['(v) left panel Search field', (p) => p.key === 'search-field', 'above'],
     ['(v) left panel genre tab', (p) => /^search-tab-/.test(p.name ?? '') && p.containingPanel && p.containingPanel.x < 790, 'above'],
     ['(v) bottom nav item', (p) => p.name === 'v2-nav-library', 'above'],
   ]) {
