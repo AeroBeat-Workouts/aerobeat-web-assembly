@@ -599,7 +599,7 @@ test('Preview queues the 5 non-lane variants after the selected prep, lane varia
     for (let i = 0; i < 8; i++) await turn();
     assert.equal(h.calls.length, 1, 'exactly one selected preparation (one import)');
     assert.equal(h.queued.length, 1);
-    const order = h.queued[0].variants.map(label);
+    const order = Array.from(h.queued[0].variants, label); // Outer-realm array for deepEqual.
     const offVariants = xr
       ? ['mixed/off/false', 'mixed/off/true', 'flow/off/true', 'boxing/off/false', 'boxing/off/true']
       : ['mixed/off/true', 'flow/off/true', 'boxing/off/false', 'boxing/off/true'];
