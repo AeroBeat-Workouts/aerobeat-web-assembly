@@ -1,7 +1,7 @@
 // Fake data for the menu layouts mockup. Generic names and procedural covers only (no real bands,
 // games or songs), so screenshots can be shared. Nothing here calls an API.
 import { inputReady } from './input-policy.js';
-import { makeCanvas } from '@aerobeat/web-ui/menu-kit';
+import { makeCanvas, profileIcon } from '@aerobeat/web-ui/menu-kit';
 
 // Browser-local selected input survives the required refresh when switching modes.
 export const INPUT_MODE_KEY = 'aerobeat.input-mode';
@@ -150,3 +150,22 @@ export const state = {
 };
 export const isPaid = () => state.account === 'premium';
 export const signedIn = () => state.account !== 'guest';
+
+// Demo identities are local fixtures, separate from Game athlete IDs.
+const iconKey = () => `aerobeat.demo.profileIcon.${state.handle}`;
+const icons = new Map();
+export function currentProfileIcon() {
+  if (!signedIn()) return undefined;
+  const key = iconKey();
+  if (!icons.has(key)) {
+    let id;
+    try { id = localStorage.getItem(key); } catch { /* Storage unavailable. */ }
+    icons.set(key, id);
+  }
+  return profileIcon(icons.get(key), isPaid());
+}
+export function chooseProfileIcon(id) {
+  const key = iconKey();
+  icons.set(key, id);
+  try { localStorage.setItem(key, id); } catch { /* Keep the session choice. */ }
+}
