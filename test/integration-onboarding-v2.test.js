@@ -163,6 +163,11 @@ test('restored confirmation/redo chrome updates from tracking and remains non-ov
     }finally{f.cleanup();}
   }
 });
+test('Edit birthday keeps Save in the picker without a Cancel footer',t=>{
+  const f=fixture('birthday',{editing:true});t.after(()=>f.cleanup());
+  assert.equal(f.find('ob-nav'),undefined);assert.equal(f.find('age-cancel'),undefined);
+  f.press('age-save');assert.deepEqual(f.calls,[['action','save']]);
+});
 test('signup has one Confirm; account edits retain confirmation and date guards',t=>{
   const f=fixture('birthday');t.after(()=>f.cleanup());
   for(const [name,id] of [['month-prev','month-down'],['month-next','month'],['year-prev','year-down'],['year-next','year-up'],['day-prev','day-down'],['day-next','day-up'],['year-dec','year-down-10'],['year-inc','year-up-10'],['age-save','save']]){

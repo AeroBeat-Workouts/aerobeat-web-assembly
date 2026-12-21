@@ -47,13 +47,14 @@ function fixture(render, initial, { narrow = false, xr = false, callbacks = {} }
 }
 const rows = [{ id: 'download-data', label: 'Download my data', sub: 'JSON and private file links' }, { id: 'delete-account', label: 'Delete my account', sub: 'Account and saved data' }, { id: 'sign-out', label: 'Sign out' }];
 
-test('Guest Settings forwards Achievements, Multiplayer and collection separately from the theme picker', () => {
+test('Guest Settings forwards Achievements, Multiplayer and Theme without Theme Collection', () => {
   for (const narrow of [false, true]) {
     const selected = [];
-    const names = ['achievements', 'multiplayer', 'themes', 'theme'];
-    const callbacks = Object.fromEntries(names.map(id => [id, () => selected.push(id)]));
+    const names = ['achievements', 'multiplayer', 'theme'];
+    const callbacks = Object.fromEntries([...names, 'themes'].map(id => [id, () => selected.push(id)]));
     const f = fixture(renderSettingsV2, { signedIn: false }, { narrow, callbacks });
     try {
+      assert.equal(f.find('settings-themes'), undefined);
       for (const id of names) f.select('settings-' + id);
       assert.deepEqual(selected, names);
       assert.equal(f.find('settings-privacy'), undefined);
@@ -104,6 +105,8 @@ test('More legal controls and policy use public SDK actions without Back', () =>
 test('actual public Settings and Account bodies keep guest/free Search and Library navigation free', () => {
   for (const render of [renderSettingsV2, renderAccountV2, renderOptionsV2]) for (const signedIn of [false, true]) {
     const f = fixture(render, { rows, paid: false, signedIn });
+    assert.ok(f.find('v2-top-bar'));
+    assert.equal(f.find('v2-utility-back'), undefined);
     for (const name of ['v2-nav-search', 'v2-nav-library']) { assert.equal(f.find(name).locked, false); f.select(name); }
     assert.deepEqual(f.calls, [['search'], ['library']]); f.cleanup();
   }
@@ -149,16 +152,49 @@ test('Settings uses SDK destinations, forwards native parts and opens Account on
   }
 });
 
-test('Account public guest/signed-in body preserves unknown facts, real handle, export/delete intents and native gates', () => {
+test('Account public guest/signed-in body preserves unknown facts, real handle, export/delete intents and native gates', t => {
+  let now = 0;
+  t.mock.method(performance, 'now', () => now);
   const f = fixture(renderAccountV2, { signedIn: false });
   const signin = f.find('account-signin'); f.select(signin.name); assert.deepEqual(f.calls, [['signIn', signin, 'native-test']]);
   f.screen.update({ signedIn: true, rows, handle: 'Actual athlete#1234', friendCode: 'SYNTHETIC', tierLabel: 'Free' });
   assert.equal(f.find('account-signin'), undefined); const drawn = f.draw();
   assert.ok(drawn.includes('Actual athlete#1234')); assert.ok(drawn.includes('Friend code SYNTHETIC'));
-  assert.ok(drawn.includes('— total hours')); assert.ok(!drawn.some(t => /\b0 total hours|\b0-day|Premium trends/.test(t)));
-  for (const id of ['download-data', 'delete-account']) { const p = f.find('account-' + id); f.select(p.name); assert.deepEqual(f.calls.at(-1), ['select', id, p, 'native-test']); }
+  assert.ok(drawn.includes('Athlete score —'));
+  let painted = false;
+  f.screen.update({ signedIn: true, rows, handle: 'Actual athlete#1234', paid: false,
+    profileIcon: { id: 'tide-daybreak', draw: () => { painted = true; } } });
+  const card = f.draw();
+  assert.ok(painted && card.includes('Actual athlete#1234') && card.includes('Free'));
+  const scrollTo = part => {
+    for (let step = 0; part.hidden && step <= rows.length; step++) {
+      f.select('account-list-down');
+      for (let frame = 0; frame < 60; frame++) {
+        now += 1000 / 60;
+        for (const tick of f.listeners) tick(1 / 60);
+      }
+    }
+    assert.ok(!part.hidden, part.name);
+  };
+  for (const id of ['download-data', 'delete-account']) {
+    const p = f.find('account-' + id); scrollTo(p); f.select(p.name);
+    assert.deepEqual(f.calls.at(-1), ['select', id, p, 'native-test']);
+  }
   assert.equal(f.find('account-delete-confirm'), undefined, 'no locally invented confirmation');
-  f.screen.update({ signedIn: true, rows, saving: true }); f.select('account-delete-account'); f.select('v2-utility-back'); assert.equal(f.calls.length, 3);
+  scrollTo(f.find('account-progress'));
+  const progress = f.draw();
+  assert.ok(progress.includes('— total hours'));
+  assert.ok(progress.includes('—-day streak · —-week streak'));
+  assert.ok(!progress.some(text => /\b0 total hours|\b0-day|Premium trends/.test(text)));
+  f.cleanup();
+});
+
+test('Account saving disables both the visible Home control and delete without header Back', () => {
+  const f = fixture(renderAccountV2, { signedIn: true, rows });
+  f.screen.update({ signedIn: true, rows, saving: true });
+  assert.equal(f.find('v2-utility-back'), undefined);
+  assert.equal(f.find('v2-nav-home').target.disabled, true);
+  f.select('account-delete-account'); f.select('v2-nav-home'); assert.equal(f.calls.length, 0);
   assert.equal(f.find('account-delete-account').target.disabled, true); f.cleanup();
 });
 
@@ -185,7 +221,7 @@ test('Account switches only from explicit dataRights snapshot; SDK data body pre
   assert.ok(f.draw().join(' ').includes(rights.explanation[0].text), 'warning survives a failed deletion');
   f.select('account-delete-confirm'); assert.equal(f.calls.length, 2, 'genuine retry stays enabled');
   f.screen.update({ signedIn: true, saving: true, dataRights: { ...rights, status } });
-  f.select('account-delete-confirm'); f.select('account-delete-cancel'); f.select('v2-utility-back'); assert.equal(f.calls.length, 2);
+  f.select('account-delete-confirm'); f.select('account-delete-cancel'); f.select('v2-nav-home'); assert.equal(f.calls.length, 2);
   assert.equal(f.find('account-delete-confirm').target.disabled, true);
   f.screen.update({ signedIn: true, dataRights: rights }); const cancel = f.find('account-delete-cancel'); f.select(cancel.name);
   assert.deepEqual(f.calls.at(-1), ['select', 'delete-cancel', cancel, 'native-test']);
@@ -198,7 +234,11 @@ test('public Data download/review capability and unknown/disabled controls remai
   for (const options of [{}, { narrow: true }, { narrow: true, xr: true }]) {
     const status = { id: 'export-error', text: 'Could not download your data (Actual failure).', tone: 'error' };
     const rights = dataRights('download', { explanation: [{ id: 'actual-export', text: 'Your account JSON and private file links.' }], status });
-    const f = fixture(renderAccountV2, { signedIn: true, dataRights: rights }, options);
+    const f = fixture(renderAccountV2, { signedIn: true, rows }, options);
+    assert.ok(f.find('v2-top-bar'));
+    assert.equal(f.find('v2-utility-back'), undefined);
+    f.screen.update({ signedIn: true, dataRights: rights });
+    assert.equal(f.find('v2-utility-back'), undefined);
     assert.ok(f.draw().join(' ').includes(status.text)); assert.equal(f.find('account-delete-confirm'), undefined);
     const done = f.find('account-delete-cancel'); f.select(done.name); assert.deepEqual(f.calls, [['select', 'delete-cancel', done, 'native-test']]);
     f.screen.update({ signedIn: true, dataRights: dataRights('delete-review') });
@@ -245,16 +285,14 @@ test('Settings camera intent remains separate from recalibration; public camera 
   assert.equal(missing.find('camera-menu-controls-point-swipe').target.disabled, true); missing.cleanup();
 });
 
-test('public geometry and target minima follow the real profile in phone/XR and both palettes, Back stays outside body', () => {
+test('public geometry and target minima follow the real profile in phone/XR and both palettes, no header Back', () => {
   for (const palette of ['light', 'dark']) for (const options of [{}, { narrow: true }, { narrow: true, xr: true }]) {
     setPalette(palette);
     for (const [render, view, name] of [[renderSettingsV2, { signedIn: true }, 'v2-settings'], [renderOptionsV2, { paid: true, difficulty: 'auto', obstaclesOff: false }, 'v2-settings'], [renderInfoAboutV2, { notices: [] }, 'info-panel'], [renderCameraMenuControlsV2, createCameraMenuControls({ storage: null }).model(), 'camera-menu-controls-panel']]) {
       const f = fixture(render, view, options), panel = f.find(name);
-      const c = name === 'v2-settings' ? f.kit.layout.homeCentre : f.kit.layout.centre;
+      const c = f.kit.layout.homeCentre;
       assert.deepEqual([panel.x, panel.y, panel.w, panel.h], [c.x, c.y, c.w, c.h]);
-      const back = f.find('v2-utility-back');
-      if (render !== renderOptionsV2) assert.equal(back, undefined);
-      else assert.ok(back.y + back.h / 2 < c.y - c.h / 2);
+      assert.equal(f.find('v2-utility-back'), undefined);
       for (const p of f.kit.items) if (p.target && !p.hidden) assert.ok(p.w >= f.kit.metrics.TARGET_MIN && p.h >= f.kit.metrics.TARGET_MIN, p.name);
       f.cleanup();
     }

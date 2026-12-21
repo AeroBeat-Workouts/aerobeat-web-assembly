@@ -101,7 +101,7 @@ import { playCountdown } from "../play-countdown.js";
 import { isXrBodyMetrics } from "../xr-body-metrics.js";
 import { createCalibrationProfile, DEVICE_INPUT_KEY } from "./calibration-profile.js";
 import { modalPopup, showMenuToast } from "@aerobeat/web-ui/menu-kit";
-import { createFriendsOverlays, smsScreen, canStartSms } from "./friends-screens.js";
+import { createFriendsOverlays, canStartSms } from "./friends-screens.js";
 
 /** The themes this build offers (`aerobeat/theme_catalog` v1). @type {import("./theme-picker.js").ThemeCatalog} */
 const themeCatalog = /** @type {import("./theme-picker.js").ThemeCatalog} */ (themeCatalogJson);
@@ -2034,6 +2034,7 @@ function showRound5(route, supplied = null, actions = null) {
     void game.cancelBodyTracking().catch(() => {});
   }
   try {
+  if (vertical.route === "account" && route !== "account") clearAccountDetails();
   if (supplied && ONBOARDING_V2_ROUTES.includes(route)) supplied = onboardingView(route, supplied);
   if (supplied && round5Host.active && round5Host.route === route) { round5Host.update(supplied); return; }
   overlays?.reset();
@@ -2429,7 +2430,7 @@ function showRound5(route, supplied = null, actions = null) {
       else {
         // Retain the actual host snapshot across native viewport/XR re-framing.
         vertical.account = supplied ?? vertical.account ?? { signedIn: false };
-        screen = renderAccountV2(kit, menuIdentityView(vertical.account), { ...navigation,
+        screen = renderAccountV2(kit, menuIdentityView(vertical.account), { ...navigation, sms: smsActions(),
           back: () => showRound5("home"), signIn: signIn,
           select: (id) => onItem({ screen: "account", data: { action: id }, xr: Boolean(menu.xr.active), index: 0 }) });
       }
@@ -2585,6 +2586,7 @@ function onItem(item) {
   if (item.screen === "account" && data?.action === "birthday") { void editBirthday(); return; }
   if (item.screen === "account" && data?.action === "sms") { void openSms(); return; }
   if (item.screen === "account" && data?.action === "download-data") { void downloadAccountData(); return; }
+  if (item.screen === "account" && data?.action === "download-again") { vertical.account?.downloadAgain?.(); return; }
   if (item.screen === "account" && data?.action === "delete-account") { confirmAccountDeletion(); return; }
   if (item.screen === "account" && ["delete-cancel", "data-done"].includes(data?.action)) { void showAccountPlace(); return; }
   if (item.screen === "account" && data?.action === "delete-confirm") { void deleteAccountData(); return; }
@@ -3193,7 +3195,7 @@ async function applyAthlete(finish = null) {
   await refreshOwnBirthday().catch(() => {});
   friendsCtl ??= createFriendsController({ api: auth.api });
   void friendsCtl.refresh().then(() => { overlays?.reset(); syncFriendsOverlays(); refreshRound5(); });
-  if (!auth.athlete && sms.open) { closeSms(); kitHost?.close(); }
+  if (sms.open && auth.athlete?.athleteId !== smsOwner) { closeSms(); void showAccountPlace(); }
   if (!auth.athlete && !setup.under13Notice && (setup.ageOpen || setup.handleOpen || setup.rightsOpen)) { setup.ageOpen = false; setup.handleOpen = false; setup.rightsOpen = false; setup.editing = false; resetBirthdayDraft(); kitHost?.close(); showRound5("home"); }
   if (auth.athlete && menu && !menu.destroyed && !setup.ageSaving && (calibrationUi.complete || vertical.input === "mouse")) {
     if (finish && !finish.current()) return state.athleteTier;
@@ -3230,8 +3232,13 @@ function syncFriendsOverlays() {
 
 const setup = { month: 1, day: /** @type {number | null} */ (null), year: new Date().getUTCFullYear() - 25, confirming: false, under13Notice: false, ageOpen: false, handleOpen: false, editing: false, ageSaving: false, ageError: "", rightsOpen: false, rightsChecked: false, rightsSaving: false, rightsError: "", rightsAcceptedAt: null };
 
+function clearAccountDetails() {
+  if (sms.open) closeSms();
+  if (vertical.account?.downloadAgain) vertical.account = null;
+}
 async function showAccountPlace() {
   if (vertical.accountBusy) return;
+  clearAccountDetails();
   vertical.deletionAthleteId = null;
   const athlete = auth.athlete;
   showRound5("account", { signedIn: Boolean(athlete), saving: Boolean(athlete) });
@@ -3265,9 +3272,10 @@ function updateAccountDataView(patch) {
       view: view.dataView, title: deleting ? "Delete my account" : "Download my data",
       explanation: [{ id: "account-data-explanation", text: deleting
         ? "Delete your account and its saved data? This cannot be undone."
-        : view.dataDownloaded ? "Your export was requested. Private file links expire in one hour."
+        : view.dataDownloaded ? "Your browser may already have saved the JSON file in Downloads. Private file links expire in one hour."
           : "Download your account information as JSON with private file links." }],
       status: view.dataError ? { id: "account-data-error", text: view.dataError, tone: "error" } : null,
+      downloadAgain: !deleting && view.dataDownloaded ? { id: "download-again", label: "Download again", available: Boolean(id), disabled: busy } : null,
       review: null,
       confirm: deleting ? { id: "delete-confirm", label: "Delete my account",
         available: Boolean(id && vertical.deletionAthleteId === id), disabled: busy } : null,
@@ -3295,8 +3303,9 @@ async function downloadAccountData() {
     if (dataAccountId() !== id) return;
     if (status !== 200 || body?.schemaVersion !== 1 || body?.account?.athleteId !== id) throw new Error("Could not export account data");
     saveAccountJson(body);
-    updateAccountDataView({ dataDownloaded: true });
-    say("Account JSON downloaded. Private file links expire in one hour.", 10000);
+    updateAccountDataView({ dataDownloaded: true, downloadAgain: () => {
+      if (dataAccountId() === id && !vertical.accountBusy) saveAccountJson(body);
+    } });
   } catch (error) {
     if (dataAccountId() === id) {
       const text = `Could not download your data (${message(error)}).`;
@@ -3360,35 +3369,50 @@ const sms = { open: false, step: "consent", phone: "", code: "", checked: false,
 function browserTimeZone() {
   try { const tz = Intl.DateTimeFormat().resolvedOptions().timeZone; if (!tz) return ""; new Intl.DateTimeFormat("en", { timeZone: tz }); return tz; } catch { return ""; }
 }
+let smsOwner = null, smsSession = 0;
 async function openSms() {
-  if (!auth.athlete || auth.athlete.ageRequired) return;
-  leaveRound5();
+  if (!auth.athlete || auth.athlete.ageRequired || vertical.route !== "account") return;
+  const session = ++smsSession;
+  smsOwner = auth.athlete.athleteId;
   Object.assign(sms, { open: true, step: "consent", phone: "", code: "", checked: false, saving: true, error: "", consentText: "", tz: browserTimeZone(), sent: false, available: false, maskedPhone: "" });
   showSms();
   try {
     const prefs = await auth.api.notify.get();
-    if (!sms.open || !auth.athlete) return;
+    if (session !== smsSession || auth.athlete?.athleteId !== smsOwner) return;
     sms.consentText = typeof prefs.consentText === "string" ? prefs.consentText : "";
     sms.available = prefs.sms?.available === true;
     // The API omits available for an already subscribed adult.
     if (prefs.sms?.on === true && sms.consentText) { sms.step = "enabled"; sms.maskedPhone = prefs.sms.phone ?? ""; }
-  } catch { sms.error = "Could not load text alert settings. Cancel and try again."; }
-  finally { sms.saving = false; if (sms.open) showSms(); }
+  } catch { if (session === smsSession) sms.error = "Could not load text alert settings. Cancel and try again."; }
+  finally { finishSmsRequest(session); }
+}
+function finishSmsRequest(session) {
+  if (session !== smsSession) return;
+  sms.saving = false;
+  showSms();
 }
 function showSms() {
-  overlays?.reset(); kitHost ??= createKitHost({ menu, pc });
-  kitHost.show((a) => smsScreen(a, sms, {
+  if (!sms.open || vertical.route !== "account" || !round5Host.active || auth.athlete?.athleteId !== smsOwner) return;
+  const canSubmit = sms.step === "code" ? !sms.saving && /^\d{6}$/.test(sms.code) : canStartSms(sms);
+  round5Host.update({ ...vertical.account, sms: { ...sms, canSubmit } });
+}
+function smsActions() {
+  return {
     terms: () => { window.open("https://www.aerobeat-workouts.com/legal/terms/", "_blank", "noopener,noreferrer"); },
     privacy: () => { window.open("https://www.aerobeat-workouts.com/legal/privacy/", "_blank", "noopener,noreferrer"); },
     key: smsKey, toggle: () => { if (!sms.saving) { sms.checked = !sms.checked; showSms(); } },
     submit: () => { void submitSms(); }, change: () => { if (!sms.saving) { sms.step = "consent"; sms.code = ""; sms.checked = false; sms.error = ""; showSms(); } },
-    cancel: () => { if (!sms.saving) { closeSms(); void showAccountPlace(); } }, stop: () => { void stopSms(); },
-  }));
+    cancel: () => { if (sms.open) void showAccountPlace(); }, stop: () => { void stopSms(); },
+  };
 }
-function closeSms() { sms.open = false; sms.phone = ""; sms.code = ""; sms.checked = false; }
+function closeSms() {
+  smsSession++; smsOwner = null;
+  Object.assign(sms, { open: false, phone: "", code: "", checked: false, maskedPhone: "", saving: false, error: "" });
+  if (vertical.account?.sms) vertical.account = null;
+}
 /** @param {string} key */
 function smsKey(key) {
-  if (!sms.open || !kitHost?.open || sms.saving || sms.step === "enabled") return;
+  if (!sms.open || !round5Host?.active || vertical.route !== "account" || sms.saving || sms.step === "enabled") return;
   const field = sms.step === "code" ? "code" : "phone";
   if (key === "Backspace") sms[field] = sms[field].slice(0, -1);
   else if (key === "Clear" || key === "Delete") sms[field] = "";
@@ -3397,36 +3421,39 @@ function smsKey(key) {
   sms.error = ""; showSms();
 }
 window.addEventListener("keydown", (event) => {
-  if (!sms.open || !kitHost?.open || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (!sms.open || !round5Host?.active || vertical.route !== "account" || event.ctrlKey || event.metaKey || event.altKey) return;
   if (/^\d$/.test(event.key) || ["Backspace", "Delete"].includes(event.key)) { event.preventDefault(); smsKey(event.key); }
   else if (event.key === "Enter") { event.preventDefault(); void submitSms(); }
-  else if (event.key === "Escape" && !sms.saving) { event.preventDefault(); closeSms(); void showAccountPlace(); }
+  else if (event.key === "Escape") { event.preventDefault(); void showAccountPlace(); }
 });
 async function submitSms() {
-  if (!sms.open || sms.saving || !auth.athlete) return;
+  if (!sms.open || sms.saving || sms.step === "enabled" || auth.athlete?.athleteId !== smsOwner) return;
+  const session = smsSession;
   const code = sms.step === "code";
   if (code ? !/^\d{6}$/.test(sms.code) : !canStartSms(sms)) return;
   sms.saving = true; sms.error = ""; showSms();
   try {
     if (code) {
       const result = await auth.api.notify.smsConfirm(sms.code);
+      if (session !== smsSession) return;
       if (result.on !== true) throw new Error("not confirmed");
       sms.step = "enabled"; sms.code = ""; sms.phone = "";
     } else {
       const result = await auth.api.notify.smsStart(sms.phone, sms.checked);
+      if (session !== smsSession) return;
       sms.sent = result.sent === true; sms.step = "code"; sms.code = "";
     }
   } catch (error) {
-    // API messages are short actionable errors; never log a phone or configuration.
-    sms.error = `Could not ${code ? "confirm" : "start"}: ${message(error)}`;
-  } finally { sms.saving = false; if (sms.open) showSms(); }
+    if (session === smsSession) sms.error = `Could not ${code ? "confirm" : "start"}: ${message(error)}`;
+  } finally { finishSmsRequest(session); }
 }
 async function stopSms() {
-  if (!sms.open || sms.saving) return;
+  if (!sms.open || sms.saving || sms.step !== "enabled" || auth.athlete?.athleteId !== smsOwner) return;
+  const session = smsSession;
   sms.saving = true; sms.error = ""; showSms();
-  try { await auth.api.notify.smsStop(); await openSms(); }
-  catch { sms.error = "Could not turn off texts. Please retry."; }
-  finally { sms.saving = false; if (sms.open) showSms(); }
+  try { await auth.api.notify.smsStop(); if (session === smsSession) await openSms(); }
+  catch { if (session === smsSession) sms.error = "Could not turn off texts. Please retry."; }
+  finally { finishSmsRequest(session); }
 }
 /** Load only the authenticated athlete's own month/day; never from Friends views. */
 async function refreshOwnBirthday() {

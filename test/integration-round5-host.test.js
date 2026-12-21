@@ -17,7 +17,8 @@ import { isBodyMetricsProfile } from '@aerobeat/web-input';
 import { isXrBodyMetrics } from '../src/xr-body-metrics.js';
 import { createCalibrationProfile, GUEST_CALIBRATION_KEY } from '../src/integration/calibration-profile.js';
 import * as activity from '../src/activity-calories.js';
-import { MOUSE_WORKOUT_TOAST } from '@aerobeat/web-ui/menu-kit';
+import { MOUSE_WORKOUT_TOAST, profileIcon } from '@aerobeat/web-ui/menu-kit';
+import { profileChoices } from '../src/integration/profile-choices.js';
 import { ONBOARDING_V2_ROUTES } from '../src/integration/onboarding-v2.js';
 import { buildIdentityText } from '../src/integration/build-identity.js';
 import { createRunRecipe, selectedApiRecipe } from '../src/integration/run-recipe.js';
@@ -51,7 +52,8 @@ import { previewQueue, shufflePreview } from '../src/integration/preview-order.j
 import { saveAthleteThemeId, isThemePickerTier, resolveTheme, readAthleteThemeId, readPlaylistThemeToggle } from '../src/integration/theme-picker.js';
 
 const source = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
-const block = source.slice(source.indexOf('function bindRound5('), source.indexOf('// Menu → game'));
+const block = source.slice(source.indexOf('function bindRound5('), source.indexOf('// Menu → game'))
+  .replace("import { profileChoices } from './profile-choices.js';", ''); // Supplied by the VM context.
 const resultsSource = source.slice(source.indexOf('function resultsView('), source.indexOf('/** Keep the menu world rendering;'));
 const itemSource = source.slice(source.indexOf('function onItem('), source.indexOf('function previewPlaylist('));
 const thumbnailImports = [...source.matchAll(/import (round5(?:Aqua|Aero)Preview) from "([^"]+)";/g)];
@@ -347,7 +349,7 @@ function fixture({storage, search = ''} = {}) {
       calls.push(['preview-v2-render', view, actions]);
       return renderPreviewV2(kit, view, actions);
     },
-    homeCardView, feedView, isRemovedSong: () => false,
+    homeCardView, feedView, profileChoices, profileIcon, isRemovedSong: () => false,
     createRound5Host: (o) => createRound5Host({ ...o, makeKit: o.makeSharedKit }),
     accountSummarySpec, renderPlaylistPreview, renderOptions, renderSetup, renderSetupWebcam, renderDeviceSignIn,
     ISSUE_CHOICES, playlistIssueContext, issueFormUrl,
@@ -359,11 +361,13 @@ function fixture({storage, search = ''} = {}) {
     songEnded(...args) { calls.push(['song-ended', ...args]); },
     async startRun(...args) { calls.push(['play', ...args]); }, openRemovedPlaylist(p) { calls.push(['removed', p]); },
     applyHomeTheme() {}, previewPlaylist: () => daily, showAccountPlace() {}, startDeviceSignIn() { calls.push(['device']); },
+    sms: { open: false }, smsActions: () => ({}),
     message: (e) => String(e), say(s) { calls.push(['say', s]); }, isLocalBirthday: () => false,
   };
   context.isApiPlaylist = isApiPlaylist;
   context.priorDailies = priorDailies;
   vm.createContext(context);
+  vm.runInContext(source.slice(source.indexOf('function clearAccountDetails()'), source.indexOf('async function showAccountPlace()')), context);
   vm.runInContext(source.slice(source.indexOf('function dataAccountId()'), source.indexOf('function updateAccountDataView(')), context);
   vm.runInContext(source.match(/^const sessionBoards = .*;\nfunction boardKey\(playlist\) \{[\s\S]*?^\}/m)[0], context);
   context.videoPreference = videoPreference;
@@ -1809,9 +1813,13 @@ test('actual Settings/Account/Options bindings pass real identity/intents and re
   for (const route of ['settings', 'account', 'options']) {
     const supplied = route === 'account' ? { signedIn: true, rows: [{ id: 'download-data', label: 'Download my data' }] } : null;
     c.probe.showRound5(route, supplied);
-    const call = f.calls.findLast(v => v[0] === route + '-v2-render'), view = call[1], actions = call[2];
+    const call = f.calls.findLast(v => v[0] === route + '-v2-render');
+    assert.ok(call, f.calls.findLast(v => v[0] === 'say')?.[1] ?? route);
+    const [, view, actions] = call;
     assert.equal(view.signedIn, true); assert.equal(view.paid, true);
     assert.equal(view.handle, 'ActualAthlete#1234'); assert.equal(view.tierLabel, 'Premium');
+    assert.ok(f.part('v2-top-bar'), route);
+    assert.equal(f.part('v2-utility-back'), undefined, route);
     for (const key of ['account-chip', 'strip-fullscreen', 'strip-settings']) assert.equal(f.part(key), undefined);
     for (const name of ['home', 'search', 'library', 'friends', 'account', 'settings', 'calibrate', 'fullscreen']) assert.equal(typeof actions[name], 'function');
     if (route === 'settings') {
@@ -2108,48 +2116,56 @@ test('Settings → Icon retains Guest choice, gates Premium and rejects retired 
   assert.equal(c.round5Host.route, 'icon');
   assert.ok(f.part('icon-premium-0').disabled);
   click('icon-free-1');
-  assert.equal(c.vertical.icon.id, 'tide-daybreak');
+  assert.equal(c.vertical.guestIcon, 'tide-daybreak');
   const retired = f.part('icon-free-2');
   click('v2-nav-settings');
   click('settings-icon');
   retired.onSelect(retired, {});
-  assert.equal(c.vertical.icon.id, 'tide-daybreak');
-  click('v2-nav-settings');
-  click('settings-icon');
+  assert.equal(c.vertical.guestIcon, 'tide-daybreak');
   click('icon-category-2');
   assert.ok(f.part('icon-premium-0').disabled);
   click('icon-free-0');
-  assert.equal(c.vertical.icon.id, 'cat');
+  assert.equal(c.vertical.guestIcon, 'male-ace');
   click('icon-category-3');
   click('icon-free-1');
-  assert.equal(c.vertical.icon.id, 'flower');
-  click('icon-category-4');
-  assert.ok(f.part('icon-free-0').disabled);
+  assert.equal(c.vertical.guestIcon, 'female-breeze');
+  click('v2-nav-settings');
+  click('settings-icon');
+  click('icon-free-0');
+  assert.equal(c.vertical.guestIcon, 'female-skye', 'reopens Style B');
   click('v2-nav-settings');
   c.auth.athlete = { athleteId: 'paid-user' };
   c.state.athleteTier = 'paid';
-  const paths = [];
-  c.auth.api = { request: async path => {
+  const paths = [], writes = [];
+  c.auth.api = { request: async (path, options) => {
     paths.push(path);
+    if (path === '/v1/me/prefs') {
+      writes.push([options.method, options.body.profileIconId]);
+      return { status: 200, body: { prefs: options.body } };
+    }
     return { status: 200, body: { achievements: [{ id: 'first-steps', earnedAt: null }, { id: 'aero', earnedAt: '2026-12-18T01:00:00Z' }] } };
   } };
   click('settings-icon');
   await new Promise(resolve => setImmediate(resolve));
   assert.deepEqual(paths, ['/v1/me/achievements']);
   click('icon-category-4');
-  assert.ok(f.part('icon-free-0').disabled);
   click('icon-free-1');
-  assert.equal(c.vertical.icon.id, 'aero');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(c.vertical.profile.get('profileIconId'), 'workout-jab');
   click('v2-nav-settings');
   click('settings-icon');
   await new Promise(resolve => setImmediate(resolve));
-  assert.ok(f.part('icon-free-0').disabled, 'reopens Achievements');
+  click('icon-free-0');
+  assert.equal(c.vertical.profile.get('profileIconId'), 'workout-slipstream', 'reopens Flow & Boxing');
   click('icon-category-0');
   click('icon-premium-0');
-  assert.equal(c.vertical.icon.id, 'tide-aurora');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(c.vertical.profile.get('profileIconId'), 'tide-aurora');
   c.state.athleteTier = 'free';
   click('icon-premium-1');
-  assert.equal(c.vertical.icon.id, 'tide-aurora');
+  assert.equal(c.vertical.profile.get('profileIconId'), 'tide-aurora');
+  assert.deepEqual(writes, [['PUT', 'workout-jab'], ['PUT', 'workout-slipstream'], ['PUT', 'tide-aurora']]);
+  assert.equal(c.vertical.guestIcon, 'female-skye');
 });
 
 test('Settings → Avatar retains selections on reopen and isolates retired controls and owners', () => {
