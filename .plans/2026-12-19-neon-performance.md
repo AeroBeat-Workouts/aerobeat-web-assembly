@@ -2,7 +2,21 @@
 
 Owner: Astra (formerly Neon) session-0b3dada8-2539-43c3-bd36-32de19a405b6. Coordinator bb75 assigns Spark C (CPU only) and coordinates actual Quest checks. Lead 81cfd4e4 succeeds 467 for integration; no promotion here. Goal cap: Maximum safe integer.
 
-Current decision Dec 20 5:51 PM ET: prioritize Aero GPU time (i5982), then Search keyboard (nfu98). Astra sent the 8/8 read-only diagnostic to bb75 for assignment. Both browser tabs restored to the public build, XR off. Cleared the freeze with 81cf. Removed tunnels and forwards. Both devices asleep, charging, stay-on 0 (Quest 2 89%, Quest 3 14%). Requested claim release from owner bb75. No play, countdown, Library, screen capture or saved changes. Independent QA 7ec381d6-1f66-4fc8-b4c0-757be0d61d68 (verified running, now complete) reproduced all eight rows from the raw samples, including stereo and route checks. Corrected the auxiliary pacing range label to +30–60 s from the pre-click mark. This starts about three seconds before the table’s final 30 s. No table changes. Step 6 still needs authorized gameplay.
+### 11b next, Dec 20, 7:40 PM ET
+
+Wait for 81cf’s integrated keyboard pin. Verify the public file, then ask bb75 for fresh claims to compare Aqua Search before and after keyboard reveal on both headsets. No typing in signed-in tabs. Step 6 remains outside current permission.
+
+### 11a Aero headset result
+
+Latest Game fd196cf4, UI 9f48d9a0, Aero 3bf54e0, Cv-G-jA8. Physical diagnostic with only a tab-local theme override, not unmodified installed acceptance. Quest 3 Home final 30 seconds rose from 70.2 to 89.7 fps at 90 Hz. The slowest 5% of frames started at 12.5 ms instead of 16.1 ms. Draws held at 170. GPU use fell from 98.2% to 83.3%, CPU rose to 28%, textures 165.1 MiB. First five seconds at ≥89 fps started 18 seconds after the entry mark. Quest 2 rose from 47.0 to 83.8 fps, p95 23.6 to 13.6 ms, GPU still 97.7%. **The Quest 2 viewing angle changed: 162 to 58 draws. Do not attribute that gain to the fix alone.** Both devices started cooler than in the earlier series. Settings reached 90.0/84.6 fps respectively. Evidence: `.neon-sujsv/aero-live/matrix-quest*.log`. Both returned to public code, XR off, forwards removed, charging asleep, stay-on disabled. bb75 released both at 7:35 PM ET.
+
+### 10g keyboard handoff
+
+Sent UI 79dbdb3 and Game a36aa194 to 81cf at 7:32 PM ET. Keep separate key targets, paint four rows, and prefer keys over filters behind them. Guest stereo BvNJ1L2z → CGeCRbf2: Search open 164 → 100 draws. The row change explains 62 of the 64 fewer submissions. Independent review 9015de1d-660e-42d4-915e-11595bb7d054 confirmed all 35 faces in both eyes. Controller Shift, letters, symbols, digit, Back, ABC, Space, q produced `As q`; Hide and Home passed. See `.neon-sujsv/nfu98-*`. Edge hits and pressed ink not exhaustively checked. No typing cost or memory claim. Bounds, runtime and API passed. Game 98/101 vs pristine 97/100: same three Premium failures tracked separately as mfkoc.
+
+### Earlier decision Dec 20 5:51 PM ET
+
+Prioritize Aero GPU time (i5982), then Search keyboard (nfu98). Astra sent the 8/8 read-only diagnostic to bb75 for assignment. Both browser tabs restored to the public build, XR off. Cleared the freeze with 81cf. Removed tunnels and forwards. Both devices asleep, charging, stay-on 0 (Quest 2 89%, Quest 3 14%). Requested claim release from owner bb75. No play, countdown, Library, screen capture or saved changes. Independent QA 7ec381d6-1f66-4fc8-b4c0-757be0d61d68 (verified running, now complete) reproduced all eight rows from the raw samples, including stereo and route checks. Corrected the auxiliary pacing range label to +30–60 s from the pre-click mark. This starts about three seconds before the table’s final 30 s. No table changes. Step 6 still needs authorized gameplay.
 
 ### 10e–g current decision, Dec 20, 6:02 PM ET
 
