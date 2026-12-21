@@ -48,7 +48,7 @@ export function previewScreenModel(view) {
       reportOptions: ISSUE_CHOICES,
       ...(modeScoreLines && { modeScoreLines }),
       source: (edit?.charts ?? settings.charts) === 'beatsaver'
-        ? { kind: 'beatsaver', label: 'BeatSaver', mapper: map.mapper ?? null, logo: null }
+        ? { kind: 'beatsaver', label: 'BeatSaver', mapper: map.mapper ?? null, logo: providerIcons.beatsaver ?? null }
         : { kind: 'aerobeat', label: 'AeroBeat', mapper: null, logo: view.providerLogo ?? null },
       settings: choices([map], edit?.difficulty ?? settings.difficulty, edit?.charts ?? settings.charts),
       skipped: Boolean(map.removed || edit?.skipped), overridden: Boolean(edit), playEnabled: !map.removed,
