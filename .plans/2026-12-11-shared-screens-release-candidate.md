@@ -1,5 +1,13 @@
 # Latest shared-screen release candidate
 
+**Dec 21, 9:35 AM ET — 0ruxr #1380 / tvzaf published to Latest.** Game `2fe90b387bfc684acb27369a41490ba7def89014` matches supplier `ad406a11`. UI `d890f3b90b610e09d91c29368839390ae04b232e` and Demo `2bacac7ae60d8456908c6492acdc90d896ad3404` unchanged. Only the integration test changed. Next: 81cf stands by for approved intake or release. No installed playback, physical headset, RC or Live.
+
+The desktop test now follows the new world and resumes event observation after a Daily theme switch. Supplier local `round5-first-vertical` passed 245/245. Source QA `bc2feff8-2edf-49e1-b22c-07680434e33c` confirmed active XR checks remain strict. Follow-up `6iij9`: a rare same-ID theme replacement could hide a simultaneous game replacement. Require distinct valid theme IDs and preserve the game check separately. Safe to defer.
+
+Spark-D `.review/tvzaf81`: u6897 desktop and u6901 emulated Quest 2 Guest Home matched nlib7 byte for byte. Visual QA `5f4ee4b6-b3d4-4509-a61b-08f4e3b1e084` found no regression. Installed u6908 verified Guest Home on Game `B2V6KYFC` and Demo `CWA9_XDq`. Installed QA `ed6dafc7-564f-4084-9f2f-d398e88cf10a` saw only the Game badge change. Publisher confirmed identical Demo screenshots. All three reviewers verified running and finished. Tracker `pico/session-81cfd4e4-cb92-4d8b-81e1-1457b99971a5`: `shader-r2-guest`, `game-guest`, `demo-guest`.
+
+**Separate 6mp.5 review tool.** Renderer `0cbd004e` supplied the static XR recorder. Website `3fbbcac6` added one plain link to the review hub. Served files matched source. Desktop and mobile clicks reached Right swing · Cell 6 with all nine original cards retained. No upload service or game integration.
+
 **Dec 21, 4:18 AM ET — 0ruxr #1380 / 7ie4y judging (nlib7).** Latest Game branch `b9c77e2c07bb6be3768d98fb4be9d22600079342` matches supplier `d474e3c4` exactly. Only Gameplay `f02ccbfd` and Contracts `4b8470c6` changed. UI `d890f3b90b610e09d91c29368839390ae04b232e` already rounds progress to pixels. Demo `2bacac7ae60d8456908c6492acdc90d896ad3404` unchanged. Installed u6828 verified Guest Home on Game `DD9EQs4N` and Demo `CWA9_XDq` at 4:21 AM ET. Reported to bb75. Next: 81cf stands by for approved intake.
 
 Supplier Spark-D: five judging scenarios and 770 pose rows matched the prior judge, gameplay 58/58, Contracts passed, no new suite failures. Emulated Expert Flow median JavaScript time fell from 8.9–9.4 to 6.8–7.0 ms per frame. Source QA `45beca16-5402-48c0-a52a-51a776f8bd81` (verified running, finished) found no judging regression. Follow-up `v992w`: one note hits before the input reset, so it does not prove the post-reset boundary. Direct boundary checks remain. Safe to address separately.
