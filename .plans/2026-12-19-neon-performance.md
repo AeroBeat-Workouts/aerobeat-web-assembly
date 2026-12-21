@@ -2,9 +2,11 @@
 
 Owner: Astra (formerly Neon) session-0b3dada8-2539-43c3-bd36-32de19a405b6. Coordinator bb75 assigns Spark C (CPU only) and coordinates actual Quest checks. Lead 81cfd4e4 succeeds 467 for integration; no promotion here. Goal cap: Maximum safe integer.
 
-### 11b next, Dec 20, 7:40 PM ET
+### 11b keyboard delivered, Dec 20, 7:58 PM ET
 
-Wait for 81cf’s integrated keyboard pin. Verify the public file, then ask bb75 for fresh claims to compare Aqua Search before and after keyboard reveal on both headsets. No typing in signed-in tabs. Step 6 remains outside current permission.
+Latest 9d7b269c / d890f3b9 / 2bacac7a, integration-9Cy4sE7W.js. Revealing the keyboard now adds 10 stereo draws instead of 72 on both headsets. Measured the last two seconds of Aqua Search closed and open with the same tab-local theme selection as before. Quest 3: 130 → 140 draws, 89.9 → 87.9 fps. Quest 2: 30 → 40 draws, 89.7 → 89.1 fps. Final ten seconds open vs prior build: Quest 3 86.2 → 88.3 fps (new p95 14.0 ms), Quest 2 85.3 → 89.5 (11.8 ms). Different views across devices. No claim of sustained 90 fps. Both restored to public Latest, asleep charging, stay-on off and forwards removed. Requested release from bb75. No signed-in typing or play.
+
+Unmodified Latest Guest in the Quest 3 emulator passed the same controller sequence through `As q`, Hide and Home. Integrated UI intentionally floats the keyboard 45 cm forward, 35 cm below eye level. Review 3e60d060-7fbc-484c-ab90-298fb5311ca6 noted the last three keys are partly outside the forward view. The reviewer confirmed all 35 faces in both eyes looking down 38° and passed the controller run. See `.neon-sujsv/key-live/` guest.log, down.log, nfu98-down stereo images and matrix-quest logs. Step 6 still needs separate gameplay authorization. No active headset assignment after cleanup.
 
 ### 11a Aero headset result
 
