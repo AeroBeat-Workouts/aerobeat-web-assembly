@@ -2451,6 +2451,17 @@ async function round5FirstVertical(J) {
   };
   const snapshot = async (label) => { await probe(label); await J.shot(`${prefix}-${label}`); };
   const sameWorld = async (label, hosted = false) => {
+    // A flat theme change (for example, the Daily rolling to a themed world) rebuilds the
+    // menu app by design; only XR retheme keeps it (app.js createThemeSwitcher retheme).
+    // Re-baseline once per flat theme change, then require the same invariants on the new world.
+    const rethemed = await page.evaluate(({ baseline }) => {
+      const m = window.__integration.menu;
+      return m.theme !== baseline.theme && !m.xr?.active ? { from: baseline.theme?.id ?? null, to: m.theme?.id ?? null } : null;
+    }, { baseline: world });
+    if (rethemed) {
+      console.log(`OBS ${J.j} ${label}: flat theme change ${rethemed.from} -> ${rethemed.to}; world re-baselined`);
+      world = await page.evaluateHandle(() => { const x = window.__integration, m = x.menu; return { app: m.app, camera: m.context.camera, rig: m.rig, root: m.app.root, theme: m.theme, game: x.game }; });
+    }
     const state = await page.evaluate(({ baseline, hosted }) => {
       const x = window.__integration, m = x.menu;
       return { sameApp: m.app === baseline.app, sameCamera: m.context.camera === baseline.camera,
