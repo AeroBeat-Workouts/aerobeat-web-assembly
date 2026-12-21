@@ -9,6 +9,10 @@
 //   (c) re-select -> press another target -> hidden, value kept, no search.
 //   (d) Name and (e) Email through the same shared text entry: type, Enter, value.
 //   (f) Handle: a suggestion or Confirm pressed while the keyboard is open wins (suggestion kept; one Confirm saves).
+//   (v) gtj6w.3: VR tooltips sit above controls (below for the top nav), never over them.
+//   (s) gtj6w.3 Seated: every Preview modifier tip sits directly above its own control.
+//   (r) 5x2lj: Preview song details Share copies the link with a visible notice; Issue (!) opens the
+//       report choices and a choice opens the website form for that song.
 //   (g) n96wl: grip on the slab grabs the keyboard; it follows the hand, keeps facing the eyes, and
 //       reopens where it was released (saved in localStorage); an out-of-reach saved pose falls back.
 // document.activeElement is never a text input while the VR session is active.
@@ -450,7 +454,130 @@ try {
     must(`${label}: inherits the side-panel yaw`, r && r.same > 0.9999 && r.textYaw > 10, JSON.stringify(r));
     await shot(`h${kind === 'card' ? 1 : 2}-${kind}-side-panel.png`);
   }
+  // (v) gtj6w.3 VR rule: centre panel, side panels and bottom nav tips sit above their control,
+  // top-nav tips below; never over it. Measured in screen pixels from the head-tracked camera.
+  for (const [label, pick, want] of [
+    ['(v) top nav utility', (p) => /^v2-utility-/.test(p.name ?? ''), 'below'],
+    ['(v) left panel Search field', (p) => p.key === 'search-field', 'above'],
+    ['(v) left panel genre tab', (p) => /^search-tab-/.test(p.name ?? '') && p.containingPanel && p.containingPanel.x < 790, 'above'],
+    ['(v) bottom nav item', (p) => p.name === 'v2-nav-library', 'above'],
+  ]) {
+    const id = await ev((src) => { const pick = eval(src); const p = [...window.__integration.round5.kit.items].find((p) => p.alive && !p.removing && !p.hidden && p.target?.live && !p.target.disabled && pick(p)); return p?.id ?? null; }, pick.toString());
+    must(`${label}: source found`, Boolean(id), String(id));
+    must(`${label}: ray hovers it`, await aimId(id));
+    await sleep(900);
+    const r = await ev((id) => {
+      const x = window.__integration, m = x.menu, items = [...x.round5.kit.items], src = items.find((p) => p.id === id);
+      const tip = items.find((p) => p.alive && p.name === 'v2-tooltip' && !p.hidden);
+      if (!tip) return null;
+      const box = (part) => { const ys = [], xs = []; for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
+        const w = part.inner.getWorldTransform().transformPoint(new x.round5.kit.pc.Vec3(sx * part.w / 2, sy * (part.h ?? part.w) / 2, 0)); const d = m.context.camera.camera.worldToScreen(w, new x.round5.kit.pc.Vec3()); xs.push(d.x); ys.push(d.y); }
+        return { top: Math.min(...ys), bottom: Math.max(...ys), left: Math.min(...xs), right: Math.max(...xs) }; };
+      return { tip: box(tip), src: box(src) };
+    }, id);
+    if (!r && /bottom nav/.test(label)) { console.log(`NOTE ${label}: no hover text registered on bottom nav items; above-rule covered by validate-menu-kit-api`); continue; }
+    const ok = r && (want === 'above' ? r.tip.bottom <= r.src.top + 1 : r.tip.top >= r.src.bottom - 1);
+    must(`${label}: tooltip ${want} its control, not over it`, ok, JSON.stringify(r));
+    await shot(`v-${label.replace(/^\(v\) /, '').replace(/[^a-z]+/gi, '-').toLowerCase()}.png`);
+  }
   await ev(() => window.__xrDevice.controllers.right.quaternion.set(0, 1, 0, 0)); await sleep(400);
+  // (s) gtj6w.3 Seated, and (r) 5x2lj song details Share / Issue, on the Playlist of the Day Preview.
+  await vrSelect('v2-nav-home');
+  must('Home before Preview', await route('home'));
+  await sleep(800);
+  await vrSelect('v2-hero');
+  must('(s) Preview route in VR', await route('preview', 20000));
+  await sleep(1500);
+  const box = (id) => ev((id) => {
+    const x = window.__integration, m = x.menu, items = [...x.round5.kit.items], V = x.round5.kit.pc.Vec3;
+    const one = (part) => { const ys = [], xs = []; for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
+      const w = part.inner.getWorldTransform().transformPoint(new V(sx * part.w / 2, sy * (part.h ?? part.w) / 2, 0)); const d = m.context.camera.camera.worldToScreen(w, new V()); xs.push(d.x); ys.push(d.y); }
+      return { top: Math.min(...ys), bottom: Math.max(...ys), left: Math.min(...xs), right: Math.max(...xs) }; };
+    const tip = items.find((p) => p.alive && p.name === 'v2-tooltip' && !p.hidden), src = items.find((p) => p.id === id);
+    return tip && src ? { tip: one(tip), src: one(src) } : null;
+  }, id);
+  const mods = await ev(() => [...window.__integration.round5.kit.items].filter((p) => p.alive && !p.removing && /^preview-mod-[A-Za-z]+$/.test(p.key ?? '') && p.target?.live).map((p) => ({ id: p.id, key: p.key, hidden: p.hidden })));
+  must('(s) Preview modifier controls found', mods.length >= 4 && mods.some((p) => p.key === 'preview-mod-seated'), JSON.stringify(mods.map((p) => p.key)));
+  let seatedGap = null, gaps = [];
+  for (const mod of mods) {
+    // Scroll the Settings list with its own down arrow until this control is live in the window.
+    let id = null;
+    for (let i = 0; i < 12 && !id; i++) {
+      id = await ev((key) => { const p = [...window.__integration.round5.kit.items].find((q) => q.key === key && q.alive && !q.removing && !q.hidden && q.show >= .99 && q.target?.live && !q.target.disabled); return p?.id ?? null; }, mod.key);
+      if (!id) { if (!await live('preview-workout-down')) break; await apiKey('preview-workout-down'); await sleep(700); }
+    }
+    if (!id || !await aimId(id)) { console.log(`NOTE (s) ${mod.key}: not reachable by ray in the visible list window`); continue; }
+    mod.id = id;
+    await sleep(900);
+    const r = await box(mod.id);
+    must(`(s) ${mod.key}: a tip shows`, Boolean(r), JSON.stringify(r));
+    const gap = r.src.top - r.tip.bottom, cx = (r.src.left + r.src.right) / 2;
+    gaps.push(gap); if (mod.key === 'preview-mod-seated') seatedGap = gap;
+    must(`(s) ${mod.key}: tip sits directly above its control (gap ${gap.toFixed(1)} px, centred over it)`, gap >= -1 && gap <= 40 && r.tip.left <= cx && r.tip.right >= cx, JSON.stringify(r));
+    if (mod.key === 'preview-mod-seated') await shot('s1-seated-tip-above-control.png');
+  }
+  must('(s) Seated tip gap matches the other modifiers', seatedGap !== null && seatedGap <= Math.max(...gaps.filter((g, i) => g !== seatedGap)) + 2, JSON.stringify({ seatedGap, gaps }));
+  await ev(() => window.__xrDevice.controllers.right.quaternion.set(0, 1, 0, 0)); await sleep(400);
+  // (r) 5x2lj: open the first song's details.
+  const rowInfo = () => ev(() => { const items = [...window.__integration.round5.kit.items];
+    const rows = items.filter((p) => p.alive && !p.removing && /^preview-song-/.test(p.key ?? '') && !/cover|editor|row-preview|-copy$|share|report|difficulty/.test(p.key));
+    const p = rows.find((p) => !p.hidden && p.show >= .99 && p.target?.live && !p.target.disabled);
+    return p ? { id: p.id, key: p.key } : { none: rows.map((p) => `${p.key}:${p.hidden}:${p.show}:${p.target?.live}:${p.target?.disabled}`) }; });
+  let songRow = await rowInfo();
+  for (let i = 0; i < 4 && !songRow.id && await live('preview-songs-down'); i++) { await apiKey('preview-songs-down'); await sleep(700); songRow = await rowInfo(); }
+  if (!songRow.id) { console.log('rows', JSON.stringify(songRow)); songRow = null; }
+  must('(r) a song row found', Boolean(songRow), JSON.stringify(songRow));
+  const songKey = songRow.key;
+  must('(r) ray hovers the song row', await aimId(songRow.id));
+  await trigger(1); await sleep(250); await trigger(0); await sleep(600);
+  must('(r) song details take over the centre panel', await ready('preview-song-share', 8000) && Boolean(await live('preview-song-editor-header')));
+  await sleep(800);
+  await shot('r1-song-details.png');
+  await ev(() => { window.__clip = []; const c = navigator.clipboard ?? {}; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { ...c, writeText: async (t) => { window.__clip.push(t); } } }); });
+  const noteSince = await now();
+  await vrSelect('preview-song-share');
+  must('(r) Share copies the song link', await until(() => window.__clip.length === 1 && /songId=/.test(window.__clip[0]), undefined, 5000), JSON.stringify(await ev(() => window.__clip)));
+  must('(r) Share shows "Link copied" in the headset', await drawnSince('Link copied', noteSince, 5000));
+  await sleep(300);
+  await shot('r2-share-link-copied.png');
+  await sleep(1800);
+  await vrSelect('preview-song-report');
+  must('(r) Issue (!) opens the report choices', await ready('preview-report-option-broken', 8000));
+  await sleep(600);
+  await shot('r3-issue-choices.png');
+  await ev(() => { window.__opened = []; window.open = (...a) => { window.__opened.push(a); return null; }; });
+  await vrSelect('preview-report-option-broken');
+  const opened = await (async () => { await until(() => window.__opened.length > 0, undefined, 5000); return ev(() => window.__opened); })();
+  must('(r) a report choice opens the website form for that song', opened.length === 1 && /\/help\/report\/\?category=broken/.test(opened[0][0]), JSON.stringify(opened));
+  must('(r) the form opens and VR ends so it is visible', await until(() => !window.__integration.menu.xr.active, undefined, 8000));
+  await sleep(800);
+  await shot('r4-report-form-opened-vr-exited.png');
+  // 2D: the same Share and Issue controls by real mouse clicks.
+  // Leaving VR rebuilds the panels: find the visible song row again by its flat state.
+  if (!await live('preview-song-share')) {
+    await sleep(1200);
+    let flatRow = await rowInfo();
+    for (let i = 0; i < 4 && !flatRow.id && await live('preview-songs-down'); i++) { await click('preview-songs-down'); await sleep(700); flatRow = await rowInfo(); }
+    must('(r) 2D song row found', Boolean(flatRow.id), JSON.stringify({ flatRow, songKey }));
+    await click(flatRow.key); await sleep(600);
+  }
+  must('(r) 2D song details open', await ready('preview-song-share', 8000));
+  await ev(() => { window.__clip.length = 0; window.__opened.length = 0; });
+  const flatSince = await now();
+  await click('preview-song-share');
+  must('(r) 2D Share copies the song link and says so', await until(() => window.__clip.length === 1, undefined, 5000)
+    && await until(() => document.getElementById('note')?.textContent === 'Link copied' || window.__drawn.some((d) => d.t === 'Link copied'), undefined, 3000), JSON.stringify(await ev(() => window.__clip)));
+  await sleep(300); await shot('r5-2d-share-link-copied.png'); await sleep(1800);
+  await click('preview-song-report');
+  must('(r) 2D Issue (!) opens the report choices', await ready('preview-report-option-other', 8000));
+  await shot('r6-2d-issue-choices.png');
+  await click('preview-report-option-other');
+  must('(r) 2D report choice opens the website form', await until(() => window.__opened.length === 1 && /category=other/.test(window.__opened[0][0]), undefined, 5000), JSON.stringify(await ev(() => window.__opened)));
+  void flatSince;
+  await click('v2-utility-calibrate');
+  must('(r) Calibrate opens VR setup', await route('setup-vr'));
+  await click('enter-vr');
+  await calibrateVr('VR re-entry after report');
   // (d) Name and (e) Email: the same shared text entry the Handle/Email screens use.
   // Leave Search first so its result tiles do not sit under the Handle-sized keyboard.
   await vrSelect('v2-nav-home');
