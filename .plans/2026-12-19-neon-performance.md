@@ -12,6 +12,16 @@ Both claims released by bb75 at 5:55 PM ET. bb75 assigned Astra i5982 then nfu98
 - 10f: compare Guest/IWER builds on Spark D CPU under lock. Check both eyes, Home and navigation, update theme docs and get fresh review. Send to 81cf, then ask bb75 for physical QA. Only real Latest at steady 90 with timing and resource counters can close i5982.
 - 10g: then reduce Search keyboard submissions, retain individual key behavior and check matched Search views. Tracker keys aero-home and keyboard-search in the owner session above. No play or account changes.
 
+### 10e–f result, Dec 20, 6:16 PM ET
+
+Astra pushed Aero `perf/i5982-aero` bb2872a then 3bf54e0. Haze alone (oc32K6UD) gave 35.5–37.0 ms vs 37.0–37.4 ms full-scene control medians, not enough. A diagnostic 512 strips gave 27.5–29.1 ms but missed the inlet by over 1 m, so reject it. Instead refine the two bends locally. The 800 m floor now uses 3,232 vs 13,628 triangles, 19,392 vs 81,768 stereo indices, still two surfaces per eye. Existing shoreline test passed including coverage, shared edge, 1.5 cm near-bank error and new 3,300 triangle ceiling. Guest CKLyJIAd full-scene medians 36.4/34.4/34.8 ms, not a physical fps claim. No change to the sky asset, density of plants, animated reflections or controls.
+
+Guest IWER Quest 2 BvNJ1L2z vs CKLyJIAd: `.neon-sujsv/gpu-views.log` and `shore-{base,candidate}-frutiger-aero-*`. Six stereo poses (front, bank, inlet, rear, east, low lean), 12 eye pairs, normalized mean absolute RGB difference 0.105–0.183%, includes animation. Candidate trigger Settings → Home passed. Fresh QA 8ae89b6e-5ccb-410f-ad5c-e73aec5fbe55 reviewed all 24 eyes and the diff. GO for integration: bank error at most 1.204 cm, pre-existing thin pale lines in both builds, no new gaps. No continuous motion or physical proof. Sent 3bf54e0 to 81cf and requested matched headset QA via bb75 at 7:11 PM ET.
+
+### 10g current, Dec 20, 7:12 PM ET
+
+Astra owns UI perf/nfu98-keyboard from 4fca350. Child 140e19b2-6816-415c-b6c1-f4c00e1ab767 verified running on native picking trace. Keep per-key targets, group VR key art, compare Guest Search stereo draws and input before integration.
+
 ### 10e diagnosis before edits
 
 - Problem / observed symptom: select Aero, enter XR Home, hold still for 60 s. Quest 2/3 deliver 47.0/70.2 fps against 90, GPU above 98%; the other three themes approach 90.
