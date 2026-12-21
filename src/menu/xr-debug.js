@@ -41,26 +41,30 @@ export function installXrDebug(app, flags = readXrDebugFlags()) {
   console.info("[xr-debug]", JSON.stringify({ xrscale: flags.scale, xrfov: flags.foveation, xrhide: flags.groups }));
   const xr = app.xr;
   const onStart = () => { if (flags.foveation !== null) try { xr.fixedFoveation = flags.foveation; } catch {} };
-  let cache = [], lastScan = -Infinity;
+  /** Meshes this probe hid, each with its own prior visibility, restored exactly on end/destroy. */
+  const hidden = new Map();
+  let lastScan = -Infinity;
+  const restore = () => { for (const [mi, was] of hidden) mi.visible = was; hidden.clear(); lastScan = -Infinity; };
   const onPrerender = () => {
     if (!flags.hide.length || !xr?.active) return;
     const now = performance.now();
     if (now - lastScan > 2000) {
-      lastScan = now; cache = [];
+      lastScan = now;
       for (const layer of app.scene.layers.layerList) for (const mi of layer.meshInstances ?? []) {
+        if (hidden.has(mi)) continue;
         const names = [mi.material?.name ?? "", mi.node?.name ?? ""];
-        if (flags.hide.some(re => names.some(n => re.test(n)))) cache.push(mi);
+        if (flags.hide.some(re => names.some(n => re.test(n)))) hidden.set(mi, mi.visible);
       }
     }
-    for (const mi of cache) mi.visible = false;
+    for (const mi of hidden.keys()) mi.visible = false;
   };
-  const onEnd = () => { for (const mi of cache) mi.visible = true; cache = []; lastScan = -Infinity; };
+  const onEnd = restore;
   xr?.on("start", onStart);
   xr?.on("end", onEnd);
   app.on("prerender", onPrerender);
-  globalThis.__xrDebug = { flags: { xrscale: flags.scale, xrfov: flags.foveation, xrhide: flags.groups }, get hidden() { return cache.length; } };
+  globalThis.__xrDebug = { flags: { xrscale: flags.scale, xrfov: flags.foveation, xrhide: flags.groups }, get hidden() { return hidden.size; } };
   return {
     startOptions: flags.scale !== null ? { framebufferScaleFactor: flags.scale } : {},
-    destroy() { xr?.off("start", onStart); xr?.off("end", onEnd); app.off("prerender", onPrerender); for (const mi of cache) mi.visible = true; cache = []; },
+    destroy() { xr?.off("start", onStart); xr?.off("end", onEnd); app.off("prerender", onPrerender); restore(); delete globalThis.__xrDebug; },
   };
 }
