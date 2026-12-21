@@ -1,6 +1,9 @@
 # Latest shared-screen release candidate
 
-**Dec 21, 2:17 PM ET — 0ruxr #1380: FROZEN for Derrick’s workout.** The in-flight Settings upload finished. Game `3ad0baae`, Demo `25020b3e`, UI `6d6c58c` are installed and reported to bb75 and dd3b. No tuple changes until bb75 unfreezes. Queue yq7nz/14zh3 and any further arrivals. Await dd3b’s Settings checks and 9d8e’s Share follow-up.
+**Dec 21, 2:17 PM ET — 0ruxr #1380: FROZEN for Derrick’s workout.** The in-flight Settings upload finished. Game `3ad0baae`, Demo `25020b3e`, UI `6d6c58c` are installed and reported to bb75 and dd3b. No tuple changes until bb75 unfreezes. Await dd3b’s Settings checks and 5ba9’s green handoff. Queue only; no publication until cleared.
+
+- **2:30 PM ET:** Queue Game-only `170e6fa1` from `5x2lj-share-toast`, a direct fast-forward. Publisher inspected the installed `c95ed119` capture at +100 ms: VR shows “Link copied”; the original capture missed it. Local r2 and r5 show a single header notice and clear navigation. Supplier reports 307/307 on its earlier base and 7/7 host tests. Evidence `/media/derrick/gambit-sdxc/aerobeat-gtj6w/evidence/5x2lj/toast/`. Flat duplicate fix not installed.
+- `bf193c3b` is conditional on 5ba9 green. Whole-history dry merge conflicts on dependency pins. Incremental `0a107821..bf193c3b` over Share gave clean dry tree `58cf7c84` and identical patch ID `421c4129`. Preserve renderer, gameplay and winter updates in combined proof. No branch or deployed pin changed.
 
 - 2:20 PM ET: Both HTTPS bundles matched watcher output. Guest Home passed on Game `BKyZKd-e` and Demo `Chn1aW6I` (u7269). Only 1,304 header pixels on Game and 558 footer pixels on Demo changed. Fresh QA `f6774228-5f7f-4692-9380-7a4a5a7688d5` verified running then finished: all four installed Home captures showed only build badge changes. Navigation, Guest controls and artwork remained intact. Not a Settings interaction or formal golden verdict.
 
