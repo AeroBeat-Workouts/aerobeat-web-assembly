@@ -628,12 +628,16 @@ function refreshSongPreparation() {
   if (!gameRunActive() || run.exiting || !preparation?.dirty) return;
   if (preparation.handoffUntil && preparation.status === 'loading' && !preparation.needsPose && performance.now() < preparation.handoffUntil) return;
   preparation.dirty = false;
-  const view = flatGameView(), outgoing = run.songs.at(-1);
+  const view = flatGameView(), outgoing = run.songs.at(-1), job = preparation.job;
+  // Queued/leased means the chart is not on the server yet: show the queue, not Up Next loading.
+  const notConverted = preparation.status === "loading" && ["queued", "leased"].includes(job?.state);
   const outgoingIndex = outgoing?.index ?? (run.position - 1);
   showFlatGameplay("between", { ...view, preparing: true, busy: preparation.status === "loading",
     canCancel: true, canSkip: true, canRetry: ["error", "pending"].includes(preparation.status),
     signInRequired: preparation.signInRequired === true,
     conversionPending: preparation.status === "pending", detached: preparation.status === "pending",
+    notConverted, queueState: notConverted ? job.state : undefined, queuePosition: notConverted ? job.queuePosition : undefined,
+    etaSeconds: notConverted ? job.etaSeconds : undefined, etaSecondsMin: notConverted ? job.etaSecondsMin : undefined, etaSecondsMax: notConverted ? job.etaSecondsMax : undefined,
     pendingState: preparation.job?.state, pendingObservedAt: preparation.job?.observedAt,
     error: preparation.status === "error" ? "Couldn't load the next song." : undefined,
     loadingProgress: preparation.status === "loading" ? preparation.operation?.loadingProgress : undefined,

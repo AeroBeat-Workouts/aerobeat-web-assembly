@@ -194,3 +194,21 @@ test('successful startup clears its deadline without aborting the playing owner'
   await delay(12);
   assert.equal(preparation.signal.aborted, false);
 });
+
+test('queued/leased server job pauses the load budget; done resumes it (ly76e)', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const preparation = createSongPreparation({ timeoutMs: 120 });
+  let report;
+  const pending = preparation.run(({ onProgress }) => { report = onProgress; return new Promise(() => {}); });
+  await Promise.resolve();
+  report({ phase: 'job', state: 'queued', job: { state: 'queued' } });
+  t.mock.timers.tick(10000);
+  report({ phase: 'job', state: 'leased', job: { state: 'leased' } });
+  t.mock.timers.tick(10000);
+  assert.equal(preparation.signal.aborted, false);
+  report({ phase: 'job', state: 'done', job: { state: 'done' } });
+  t.mock.timers.tick(119);
+  assert.equal(preparation.signal.aborted, false);
+  t.mock.timers.tick(1);
+  await assert.rejects(pending, { name: 'TimeoutError' });
+});

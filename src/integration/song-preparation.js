@@ -24,7 +24,7 @@ export function preparationFailureDetails(error, phase) {
 /**
  * The caller owns run/map identity and the visible Between state. Every actual
  * preparation stage receives this same signal; only real import steps renew it.
- * @param {{timeoutMs?: number, onProgress?: (progress: {phase: string, needsPose?: boolean, loadedBytes: number | null, totalBytes: number | null, job?: import('./next-song.js').SongJob}) => void}} [options]
+ * @param {{timeoutMs?: number, onProgress?: (progress: {phase: string, needsPose?: boolean, loadedBytes: number | null, totalBytes: number | null, state?: string, job?: import('./next-song.js').SongJob}) => void}} [options]
  */
 export function createSongPreparation({ timeoutMs = SONG_PREPARATION_TIMEOUT_MS, onProgress = () => {} } = {}) {
   const controller = new AbortController();
@@ -43,7 +43,7 @@ export function createSongPreparation({ timeoutMs = SONG_PREPARATION_TIMEOUT_MS,
     ['Preparing next song'], ['session-start'], ['body-readiness'],
   ];
   let loadingProgress = 0, loadingProgressLimit = 0;
-  let pausedBudget = 0;
+  let pausedBudget = 0, queueWait = false;
   const remainingMs = () => progress.phase === 'body-readiness' ? pausedBudget : deadline - performance.now();
   const arm = (budget = timeoutMs) => {
     clearTimeout(timer);
@@ -59,6 +59,13 @@ export function createSongPreparation({ timeoutMs = SONG_PREPARATION_TIMEOUT_MS,
       arm();
     } else if (next.phase === 'import' && !importSteps.has(next.state)) {
       importSteps.add(next.state);
+      arm();
+    } else if (next.phase === 'job' && ['queued', 'leased'].includes(next.job?.state ?? next.state)) {
+      // The song is not converted yet: the athlete is waiting in the server
+      // queue, not on loading. Pause the budget; polling continues.
+      if (!queueWait) { queueWait = true; clearTimeout(timer); }
+    } else if (queueWait) {
+      queueWait = false;
       arm();
     } else if (typeof next.phase === 'string' && next.phase !== progress.phase) {
       if (next.phase === 'body-readiness') {
