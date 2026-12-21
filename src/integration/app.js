@@ -169,9 +169,8 @@ async function prepareWorkoutSong(map, via, options, run, downloadOnly = false) 
   if (!downloadOnly && pending?.promise && pending.map === map && pending.key === workoutSongKey(run, map)) {
     await songPreparationWait(pending.promise.catch(() => {}), options.signal);
   }
-  const key = workoutSongKey(run, map);
   const staged = run.downloads?.get(map);
-  if (staged && staged.key === key) {
+  if (staged && staged.key === workoutSongKey(run, map)) {
     try { return await staged.load({ ...options, difficulty, prewarmAudio: options.background }); }
     catch (error) {
       // A failed staged song falls back to normal preparation on the next attempt.
@@ -182,7 +181,7 @@ async function prepareWorkoutSong(map, via, options, run, downloadOnly = false) 
   if (downloadOnly) return apiContent.download(song, via, { ...options, recipe, ...(stored && { beatsaverDifficulty: difficulty }) });
   // A failed background download (for example its provider ZIP) may already hold
   // this song's DONE selected pick or server job: reuse it, never POST it again.
-  const known = run.downloadRequests?.get(map), prior = known?.key === key ? known : null;
+  const known = run.downloadRequests?.get(map), prior = known && known.key === workoutSongKey(run, map) ? known : null;
   const reuse = prior ? { selectedPick: prior.selectedPick.done ? prior.selectedPick : options.selectedPick,
     resumeJob: options.resumeJob ?? (prior.job?.state === "failed" ? undefined : prior.job) } : {};
   const selection = await apiContent.prepare(song, via, { ...options, ...reuse, recipe, difficulty, deferRefresh: options.background,
