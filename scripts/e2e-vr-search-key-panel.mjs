@@ -452,7 +452,7 @@ try {
     await shot(`h${kind === 'card' ? 1 : 2}-${kind}-side-panel.png`);
   }
   // (v) gtj6w.3 VR rule: centre panel, side panels and bottom nav tips sit above their control,
-  // top-nav tips below; never over it. Measured on the design frame from the drawn tip and source.
+  // top-nav tips below; never over it. Measured in screen pixels from the head-tracked camera.
   for (const [label, pick, want] of [
     ['(v) top nav utility', (p) => /^v2-utility-/.test(p.name ?? ''), 'below'],
     ['(v) centre panel Search field', (p) => p.key === 'search-field', 'above'],
@@ -468,7 +468,7 @@ try {
       const tip = items.find((p) => p.alive && p.name === 'v2-tooltip' && !p.hidden);
       if (!tip) return null;
       const box = (part) => { const ys = [], xs = []; for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
-        const w = part.inner.getWorldTransform().transformPoint(new x.round5.kit.pc.Vec3(sx * part.w / 2, sy * (part.h ?? part.w) / 2, 0)); const d = m.designProject(w); xs.push(d.x); ys.push(d.y); }
+        const w = part.inner.getWorldTransform().transformPoint(new x.round5.kit.pc.Vec3(sx * part.w / 2, sy * (part.h ?? part.w) / 2, 0)); const d = m.context.camera.camera.worldToScreen(w, new x.round5.kit.pc.Vec3()); xs.push(d.x); ys.push(d.y); }
         return { top: Math.min(...ys), bottom: Math.max(...ys), left: Math.min(...xs), right: Math.max(...xs) }; };
       return { tip: box(tip), src: box(src) };
     }, id);
