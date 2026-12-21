@@ -555,6 +555,8 @@ function bindRound5(m) {
       game.setWebcamCalibrationCaptureEnabled(false);
       clearPreviewPreparation();
       if (flatUi.calibration?.host === host) void closePausedCalibration(flatUi.calibration, null, false);
+      // t8lvo: a replaced menu (theme, workout) keeps the athlete's last Search.
+      if (vertical.searchController) vertical.searchMemory = vertical.searchController.snapshot;
       vertical.searchController?.dispose(); vertical.searchController = null;
     }
     if (!tornDown) { offHomeFraming(); offGameplay?.(); offGameplay = null; if (current) game.setHostedXrHudVisible(true); }
@@ -1432,6 +1434,7 @@ function primaryView() {
     playlists: getSearchController().snapshot.tags.length ? [] : playlistSearchResults(content, getSearchController().snapshot.query, vertical.publicMusic),
     infinite: true,
     searchPosition: vertical.searchPosition?.results === getSearchController().snapshot.results ? vertical.searchPosition : null,
+    searchFacets: vertical.searchFacets?.results === getSearchController().snapshot.results ? vertical.searchFacets.facets : null,
     error: vertical.error || getSearchController().snapshot.error,
     handle: auth.athlete?.friends?.handle, tierLabel: tierLabel(state.athleteTier) };
   if (vertical.route === "preview") {
@@ -1470,7 +1473,7 @@ function primaryView() {
 function getSearchController() {
   return vertical.searchController ??= createSearchController({ vendor: game.graph.vendor, request: (path, options) => auth.api.request(path, options),
     onChange: () => { vertical.error = ""; if (round5Host?.active && vertical.route === "search") refreshRound5(); },
-    onSelect: selectSearchResult });
+    onSelect: selectSearchResult, initial: vertical.searchMemory ?? null });
 }
 function setSongAudioPreview(songId, requestedPlaying, _part, _input) {
   if (vertical.route !== "preview" || !round5Host?.active || vertical.busy || typeof requestedPlaying !== "boolean") return;
@@ -2129,6 +2132,7 @@ function showRound5(route, supplied = null, actions = null) {
       });
       screen = renderSearchV2(kit, view, {
         requestQuery: entry.requestQuery, imageFor: menuArtwork, loadMore: controller.loadMore,
+        rememberFacets: facets => { vertical.searchFacets = { facets, results: controller.snapshot.results }; },
         searchActions: {
           rememberPosition(filter, row, facets) { vertical.searchPosition = { filter, row, facets, results: controller.snapshot.results }; },
           async openResult(id) {
