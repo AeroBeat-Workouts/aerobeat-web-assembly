@@ -30,7 +30,7 @@ function fixture(t,{xr=false,narrow=false,input=true,sdk=false,synchronous=null,
 }
 test('public Search formats genuine provider facts, unknown bookmark and unsupported facets honestly',t=>{
   const f=fixture(t),model=searchScreenModel(f.view,url=>url);
-  assert.equal(model.results[0].id,'actual-0');assert.equal(model.results[0].summary,'3:01 · beatsaver');
+  assert.equal(model.results[0].id,'actual-0');assert.equal(model.results[0].summary,'3:01 · BeatSaver');assert.equal(model.results[0].duration,'3:01');assert.equal(model.results[0].chartLabel,undefined);
   assert.equal(model.detail.bookmarked,null);assert.equal(model.detail.bookmarkDisabled,true);
   for(const [key,label] of Object.entries({genre:'dance',artist:'Actual artist',creator:'Actual mapper',time:'Under 5 min'})) {
     assert.equal(model.filters[key].options[1].label,label);
@@ -71,15 +71,23 @@ test('AeroBeat includes first-hash charts without changing BeatSaver origin or h
   assert.equal(charts.paging.canNext, true);
   assert.deepEqual(charts.results.map(r => r.id), ['actual-0']);
   assert.equal(charts.results[0].name, 'Actual song 0');
-  assert.equal(charts.results[0].chartLabel, 'AeroBeat chart');
-  assert.ok(filter('all').results.slice(1).every(row => !row.chartLabel));
-  assert.equal(charts.results[0].summary, '3:01 · beatsaver · AeroBeat chart available');
+  // ve5kl: the tile carries only name and length; provider facts move to the hover summary.
+  assert.ok(filter('all').results.every(row => !row.chartLabel));
+  assert.equal(charts.results[0].summary, '3:01 · BeatSaver · AeroBeat chart');
   assert.deepEqual(filter('beatsaver').results.map(r => r.id), results.map(m => m.mapId));
   for (const row of filter('all').results.slice(1)) assert.doesNotMatch(row.name + row.summary, /AeroBeat/);
+  // t8lvo: an empty query browses songs; playlists appear for a typed query or the AeroBeat source.
+  const daily = { mapId: 'playlist:daily', providerId: 'aerobeat', mapName: 'Daily', playlist: { maps: [{ songName: 'One', seconds: 61 }] } };
+  assert.deepEqual(searchScreenModel({ ...view, query: '', playlists: [daily] }, null).results.map(r => r.id), results.map(m => m.mapId));
+  assert.equal(searchScreenModel({ ...view, query: 'da', playlists: [daily] }, null).results[0].id, 'playlist:daily');
+  assert.deepEqual(searchScreenModel({ ...view, query: '', playlists: [daily] }, null).results.length, results.length);
+  assert.deepEqual(searchScreenModel({ ...view, query: 'da', playlists: [daily] }, null).results[0].songs, [{ title: 'One', length: '1:01' }]);
+  // Each provider map appears once even if a page repeats it.
+  assert.equal(searchScreenModel({ ...view, results: [...results, results[0]] }, null).results.length, results.length);
   f.screen.update(view);
   f.press('search-tab-source'); f.press('search-radio-1'); f.press('search-result-0');
   assert.equal(f.calls.at(-1)[1], 'actual-0');
-  const playlists = [{ mapId: 'daily', providerId: 'aerobeat', mapName: 'Daily' }];
+  const playlists = [{ mapId: 'daily', providerId: 'aerobeat', mapName: 'Daily', playlist: { maps: [] } }];
   const mixed = searchScreenModel({ ...view, playlists }, null, '', false, { source: 'aerobeat' });
   assert.deepEqual(mixed.results.map(r => r.name), ['Daily', 'Actual song 0']);
 });
