@@ -383,7 +383,7 @@ import { workoutGrade } from '@aerobeat/web-ui/screens';
 // Join the ACTUAL producer and hosted-start methods to the ACTUAL update callback.
 // Do not fabricate fields on run: doing so hid the nonexistent advance flag regression.
 function producedHostRun({ auth = { athlete: null }, posted, xr = false, hostedAdvance = true, active = true, purpose = 'play', single = false, unavailable = [],
-  choices = { mode: 'flow', lane: 'off', knees: true }, calibrationGate = Promise.resolve(), downloaded = false, extraMap = false,
+  choices = { mode: 'flow', lane: 'off', knees: true }, calibrationGate = Promise.resolve(), downloaded = false, extraMap = false, previewModifiers,
   download = async song => async () => ({ collectionId: song.id, packageId: song.id }) } = {}) {
   const app = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
   // Execute the actual producer, preparation, native-entry ordering, recovery and
@@ -403,7 +403,8 @@ function producedHostRun({ auth = { athlete: null }, posted, xr = false, hostedA
   const playlist = { name: 'Unit playlist', maps }, state = { mode: 'menu', run: null, athleteTier: 'paid', beatEffects: true }, calls = [], views = [], mounts = [], hostCalls = [], takes = [], authored = [], setups = [], ended = [], finishes = [];
   const snapshot = { session: { state: 'playing', purpose } }, startingHost = deferred(), entered = deferred(), hosting = { promise: startingHost.promise };
   const flatUi = {}, listeners = {}, cleanup = { promise: Promise.resolve() }, endCalls = [], updates = [], notes = [];
-  let clears = 0;
+  let clears = 0, engineModifiers = { ...defaultWorkoutModifiers, locked: false };
+  const modifierCalls = [];
   // Capture only the next-song lookahead timer so tests control when playback is "10 s in".
   const lookaheads = new Map();
   const timers = { setTimeout: (fn, ms) => { if (ms !== NEXT_SONG_LOOKAHEAD_DELAY_MS) return setTimeout(fn, ms); const id = { lookahead: ms }; lookaheads.set(id, fn); return id; },
@@ -412,14 +413,16 @@ function producedHostRun({ auth = { athlete: null }, posted, xr = false, hostedA
   const host = async (host, selection, options) => { hostCalls.push({ host, selection, options }); entered.resolve(); await hosting.promise; };
   const menu = { xr: { active: xr && active }, app: {}, context: { camera: {} }, rig: {}, hidden: false, setHidden(value) { this.hidden = value; } };
   const game = { setWebcamCalibrationCaptureEnabled(enabled){assert.equal(enabled,false,'ordinary workout transitions never enable body measurement');}, hostedAdvance, graph: { gameplay: { getSnapshot: () => snapshot } }, playInHosted: host, playInHostedVr: host,
-    setAthleteDifficulty() {}, getWorkoutModifiersSnapshot: () => ({ ...defaultWorkoutModifiers, locked: false }),
+    setAthleteDifficulty() {}, getWorkoutModifiersSnapshot: () => ({ ...engineModifiers }),
+    // SDK spy: records what Start applies and how many native entries preceded it.
+    setWorkoutModifiers: async modifiers => { modifierCalls.push({ modifiers: { ...modifiers }, hostCallsBefore: hostCalls.length }); engineModifiers = { ...modifiers, locked: false }; },
     cancelBodyCalibration: async () => calibrationGate, setAuthoredTransitionSelection: async value => { authored.push(value); return value; },
     endHostedPlay: async reason => { endCalls.push(reason); await cleanup.promise; },
     addEventListener: (name, callback) => { listeners[name] = callback; } };
   const identity = app.slice(app.indexOf('function dataAccountId()'), app.indexOf('function updateAccountDataView('));
   const week = app.slice(app.indexOf('async function refreshHomeWeek('), app.indexOf('function primaryView('));
   const artwork = app.slice(app.indexOf('function menuArtwork('), app.indexOf('function imageFor('));
-  const vertical = { difficulty: 'auto' };
+  const vertical = { difficulty: 'auto', ...(previewModifiers ? { previewModifiers } : {}) };
   const api = vm.runInNewContext(`let starting = false; ${artwork}; ${week}; ${identity}; ${closeCalibration}; ${source}; ${recovery}; ${sync}; ${ending}; ${back}; ${endHandler};
     ({startRun, playDownloaded, playSong, retrySongPreparation, skipPreparingSong, stopHostedForNavigation, exitActiveWorkout, endWorkout, backToMenu, refreshSongPreparation, flatGameView, syncBetween, syncFlatGameplay});`, {
     ...timers, playCountdown, NEXT_SONG_LOOKAHEAD_DELAY_MS, songPreparationWait, AbortController, workoutVideo: async () => null, console: { warn() {}, error() {} }, createRunRecipe, selectedApiRecipe, applyRunAuthoredSelection, createSongPreparation, preparationFailureDetails, DOMException,
@@ -441,7 +444,7 @@ function producedHostRun({ auth = { athlete: null }, posted, xr = false, hostedA
   });
   const data = { collectionId: 'library', packageId: 'downloaded', title: 'Downloaded' };
   const started = downloaded ? api.playDownloaded(data, xr, purpose) : single ? api.startRun(purpose, playlist, maps[0], xr) : api.startRun(purpose, playlist, maps[0], xr, maps);
-  return { ...api, vertical, state, snapshot, calls, maps, playlist, started, startingHost, entered, hosting, hostCalls, takes, authored, setups, views, mounts, choices, flatUi, listeners, ended, finishes, menu, cleanup, endCalls, updates, notes, clears: () => clears, lookaheads, fireLookahead };
+  return { ...api, vertical, state, snapshot, calls, maps, playlist, started, startingHost, entered, hosting, hostCalls, takes, authored, setups, views, mounts, choices, modifierCalls, flatUi, listeners, ended, finishes, menu, cleanup, endCalls, updates, notes, clears: () => clears, lookaheads, fireLookahead };
 }
 
 test('Start reaches native Play without waiting on the remaining downloads, which then run in the background', async () => {
@@ -463,6 +466,22 @@ test('Start reaches native Play without waiting on the remaining downloads, whic
   assert.deepEqual([...run.downloads.keys()], [f.maps[1], f.maps[2]]);
   assert.equal(run.downloaded, true);
   assert.ok(f.views.every(({ view }) => !/Downloading song/.test(JSON.stringify(view ?? {}))), 'no foreground download card over gameplay');
+});
+
+test('Start applies the run\'s differing workout modifiers before native host entry, and skips the SDK call when they already match', async () => {
+  const same = producedHostRun();
+  await same.entered.promise; same.startingHost.resolve(); await same.started;
+  assert.deepEqual(same.modifierCalls, [], 'matching modifiers need no engine round trip');
+  const f = producedHostRun({ previewModifiers: { mirror: true } });
+  await f.entered.promise;
+  assert.equal(f.modifierCalls.length, 1);
+  assert.equal(f.modifierCalls[0].hostCallsBefore, 0, 'modifiers apply before native host entry');
+  assert.equal(f.modifierCalls[0].modifiers.mirror, true);
+  assert.equal(f.modifierCalls[0].modifiers.beatEffects, true);
+  assert.equal('locked' in f.modifierCalls[0].modifiers, false, 'the engine lock flag is not a requested modifier');
+  assert.equal(f.hostCalls.length, 1);
+  f.startingHost.resolve(); await f.started;
+  assert.equal(f.mounts[0], f.state.run, 'song 1 still plays');
 });
 
 test('late playable selection reserves the remaining deadline for native startup, not optional lookahead', async t => {
