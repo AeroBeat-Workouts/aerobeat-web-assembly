@@ -9,6 +9,7 @@
 //   (c) re-select -> press another target -> hidden, value kept, no search.
 //   (d) Name and (e) Email through the same shared text entry: type, Enter, value.
 //   (f) Handle: a suggestion or Confirm pressed while the keyboard is open wins (suggestion kept; one Confirm saves).
+//   (v) gtj6w.3: VR tooltips sit above controls (below for the top nav), never over them.
 //   (g) n96wl: grip on the slab grabs the keyboard; it follows the hand, keeps facing the eyes, and
 //       reopens where it was released (saved in localStorage); an out-of-reach saved pose falls back.
 // document.activeElement is never a text input while the VR session is active.
@@ -449,6 +450,31 @@ try {
     }, [id, kind]);
     must(`${label}: inherits the side-panel yaw`, r && r.same > 0.9999 && r.textYaw > 10, JSON.stringify(r));
     await shot(`h${kind === 'card' ? 1 : 2}-${kind}-side-panel.png`);
+  }
+  // (v) gtj6w.3 VR rule: centre panel, side panels and bottom nav tips sit above their control,
+  // top-nav tips below; never over it. Measured on the design frame from the drawn tip and source.
+  for (const [label, pick, want] of [
+    ['(v) top nav utility', (p) => /^v2-utility-/.test(p.name ?? ''), 'below'],
+    ['(v) centre panel Search field', (p) => p.key === 'search-field', 'above'],
+    ['(v) left panel genre tab', (p) => /^search-tab-/.test(p.name ?? '') && p.containingPanel && p.containingPanel.x < 790, 'above'],
+    ['(v) bottom nav item', (p) => p.name === 'v2-nav-library', 'above'],
+  ]) {
+    const id = await ev((src) => { const pick = eval(src); const p = [...window.__integration.round5.kit.items].find((p) => p.alive && !p.removing && !p.hidden && p.target?.live && !p.target.disabled && pick(p)); return p?.id ?? null; }, pick.toString());
+    must(`${label}: source found`, Boolean(id), String(id));
+    must(`${label}: ray hovers it`, await aimId(id));
+    await sleep(900);
+    const r = await ev((id) => {
+      const x = window.__integration, m = x.menu, items = [...x.round5.kit.items], src = items.find((p) => p.id === id);
+      const tip = items.find((p) => p.alive && p.name === 'v2-tooltip' && !p.hidden);
+      if (!tip) return null;
+      const box = (part) => { const ys = [], xs = []; for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
+        const w = part.inner.getWorldTransform().transformPoint(new x.round5.kit.pc.Vec3(sx * part.w / 2, sy * (part.h ?? part.w) / 2, 0)); const d = m.designProject(w); xs.push(d.x); ys.push(d.y); }
+        return { top: Math.min(...ys), bottom: Math.max(...ys), left: Math.min(...xs), right: Math.max(...xs) }; };
+      return { tip: box(tip), src: box(src) };
+    }, id);
+    const ok = r && (want === 'above' ? r.tip.bottom <= r.src.top + 1 : r.tip.top >= r.src.bottom - 1);
+    must(`${label}: tooltip ${want} its control, not over it`, ok, JSON.stringify(r));
+    await shot(`v-${label.replace(/^\(v\) /, '').replace(/[^a-z]+/gi, '-').toLowerCase()}.png`);
   }
   await ev(() => window.__xrDevice.controllers.right.quaternion.set(0, 1, 0, 0)); await sleep(400);
   // (d) Name and (e) Email: the same shared text entry the Handle/Email screens use.
