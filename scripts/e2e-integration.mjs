@@ -4466,6 +4466,8 @@ async function round5FirstVertical(J) {
           && await ev(id => window.__integration.round5.playlistId === id, selectedPlaylistId));
         // A new XR session may apply the playlist's world; later steps require that one world.
         console.log(`OBS ${J.j} VR re-entry world ${await ev(() => window.__integration.menu.theme?.id)}; world re-baselined`);
+        // The website handoff ended one XR session by design; later checks count from the re-entered session.
+        await ev(() => { const r = window.__xrRec; r.calls.splice(0, r.calls.length - 1); r.ends = 0; });
         world = await page.evaluateHandle(({ baseline }) => { const m = window.__integration.menu; return { app: m.app, camera: m.context.camera, rig: m.rig, root: m.app.root, theme: m.theme, game: baseline.game }; }, { baseline: world });
         continue;
       }
