@@ -3766,7 +3766,8 @@ export class AeroGame extends HTMLElement {
           // XR keeps the real controller rotation between samples (slerp), never the webcam angle field.
           this.scoringFrameEquipmentProjector = (visualTest || xrPlay) && this.xrPresentation ? xrIdentityEquipmentProjector : createFrameSplineEquipmentProjector(this.equipmentConfig,
             visualTest ? { left: null, right: null } : this.lastKnownShoulderPivot);
-          const judgementsBefore = this.xrPresentation ? graph.gameplay.getJudgements().length : 0;
+          // 14zh3: read the published snapshot's shared judgements instead of copying the whole array per frame.
+          const judgementsBefore = this.xrPresentation ? graph.gameplay.getSnapshot().judgements.length : 0;
           try {
             graph.gameplay.advance({ timestampMs:advanceTimestampMs, clock:audioClock, ...(visualTest ? (productionTestFrame === null ? {} : {input:productionTestFrame.input,interaction:productionTestFrame.interaction}) : xrPlay ? (input ? {input} : {}) : {input}), ...(equipmentMode === null || advanceEquipmentPoses === null ? {} : {equipmentPoses:advanceEquipmentPoses}), lease:this.leaseSnapshotForGameplay() });
           } finally { this.scoringFrameEquipmentProjector = null; }
@@ -5000,7 +5001,8 @@ export class AeroGame extends HTMLElement {
 
   /** Haptic pulse on the hand that scored each new hit this frame. */
   pulseXrHits(graph, judgementsBefore) {
-    const judgements = graph.gameplay.getJudgements();
+    // 14zh3: same published snapshot source as the before-count, no per-frame copy.
+    const judgements = graph.gameplay.getSnapshot().judgements;
     for (let index = judgementsBefore; index < judgements.length; index += 1) {
       const judgement = judgements[index];
       const event = Array.isArray(this.renderEventSource) ? this.renderEventSource.find((entry) => entry?.eventId === judgement.eventId) : null;
