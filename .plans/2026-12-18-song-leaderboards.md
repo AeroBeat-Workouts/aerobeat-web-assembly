@@ -2,7 +2,13 @@
 
 Dec 18, 2026 · aerobeat-web-assembly-xyquq #1933 · owner session-a6479cff-da53-4f1a-9b6c-ea32ca4227c1 for bb75 · goal cap Maximum safe integer. Derrick approved feia6 at 10:46 AM ET; approval and Create correction recorded verbatim and summarized respectively on xyquq. Build approved by bb75. Backend 2 confirmed the installed API at 5:44 PM ET: 4fcda894, revision 0e4791d8-8b6a-40bb-9e2a-5847336f332f, health 6/6 before and after. Both Latest Guest Preview and Search checks passed. Mix points and whole-song accuracy verified locally. 467 integrated 79288db6 in 878a3fc7. Next: confirm served Mix Results and capture scheduled playlist Results, reopened Personal and matching Global response/render (55fdl #1904 and 55fdl.3 #1911). Installed score retention, authorized uploads and catalog reconciliation remain open. Accuracy explained (owum2); no scoring change. Spark-D synthetic upload and score retention passed locally. No Pico builds or services tonight. Guest Search 570 completed on local Game 5bad5295 with installed reads. Review the scored flow independently before asking 467 to publish. Keep synthetic score writes on the isolated local service only. Keep playlist boards accessible. Bases from 467: Game 2609a820, SDK 4a9e8d42, Demo adb14347. Topic review/xyquq-song, Demo review/xyquq-demo. No deployment or independent shared workouts.
 
-## Current dependencies — Dec 21, 9:31 AM ET
+## Current dependencies — Dec 21, 10:31 AM ET
+
+**Installed comparison unavailable.** Publisher 81cf reported HTTP 403 on Latest Guest Home (Game 2b756538, UI d890f3b9). The only request was for the selected BeatSaver 120 package, Boxing, turns off, knees on. Expert counts were unavailable, not zero. No retry, sign-in, fallback or play.
+
+The server returned `forbidden_tier`: “Boxing and workout modifiers are part of AeroBeat Premium.” The Guest test used the wrong account tier. `requireRecipeAccess` checks selected recipes before catalog lookup (`src/api/handler.js:262–270`), ruling out a local denial or missing score data as the cause of this response. Backend 3 confirmed the stored object is intact. No code change. Guest can check Flow with turns and knees off, not this Boxing case. Await separately authorized paid/admin evidence for 831 forward, 539 XR and 404 camera. No retry.
+
+Backend 3 confirmed 574/574 eligible Daily keys switched on 71 songs, with five songs excluded. The first 414 popular keys bring that checkpoint to 988 keys. This is storage evidence only.
 
 Derrick cleared Backend 3 to serve Daily first, then popular variants (23,527 songs total, xyquq.4). He lifted the 244-song playback hold at 9:23 AM ET. Individual exclusions remain. This does not authorize this Lead to access cloud services, generate variants or run workouts.
 
