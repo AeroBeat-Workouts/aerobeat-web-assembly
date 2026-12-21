@@ -430,11 +430,21 @@ const storedPackageText = (hit) => hit.headers.get('x-aerobeat-encoding') === 'g
 /** @param {string} url */
 const selectedPackageSong = (url) => /\/v1\/maps\/[^/?]+\/[^/?]+\/package/.exec(url)?.[0] ?? url;
 
-/** Keep at most the limit: evict whole songs (all their variants), oldest last write first.
- * Never the song just written; never audio or other workout assets.
- * @param {Cache} cache @param {string} keepPath */
-async function evictSelectedPackages(cache, keepPath) {
-  const charts = (await cache.keys()).map(request => request.url).filter(url => url.startsWith(selectedPrefix));
+/** The package path of a stored key (the digest is URI-encoded, so it holds no '/'). @param {string} url */
+const selectedKeyPath = (url) => url.slice(url.indexOf('/', selectedPrefix.length));
+
+/** Runs after every successful write. A new digest for the same package path replaces
+ * the old entry. Then keep at most the limit: evict whole songs (all their variants),
+ * oldest last write first, and the written song's own oldest entries only as a last
+ * resort. Never the entry just written; never audio or other workout assets.
+ * @param {Cache} cache @param {string} keepKey @param {string} keepPath */
+async function evictSelectedPackages(cache, keepKey, keepPath) {
+  const charts = [];
+  for (const url of (await cache.keys()).map(request => request.url)) {
+    if (!url.startsWith(selectedPrefix)) continue;
+    if (url !== keepKey && selectedKeyPath(url) === keepPath) await cache.delete(url);
+    else charts.push(url);
+  }
   if (charts.length <= SELECTED_PACKAGE_CACHE_LIMIT) return;
   const keep = selectedPackageSong(keepPath);
   /** @type {Map<string, string[]>} */
@@ -450,6 +460,12 @@ async function evictSelectedPackages(cache, keepPath) {
     if (song === keep) continue;
     for (const url of urls) await cache.delete(url);
     count -= urls.length;
+  }
+  // The written song still counts toward the cap.
+  for (const url of songs.get(keep) ?? []) {
+    if (count <= SELECTED_PACKAGE_CACHE_LIMIT) break;
+    if (url === keepKey) continue;
+    await cache.delete(url); count--;
   }
 }
 
@@ -472,8 +488,10 @@ async function cacheSelectedVariant(api, song, selector, signal) {
   const response = await api.getResponse(path, { signal });
   if (response.status !== 200 || !response.body) { void response.body?.cancel().catch(() => {}); return false; }
   // Stream the body straight into compressed storage; never hold or parse the text.
-  await songPreparationWait(cache.put(key, storedPackage(response.body)), signal);
-  await evictSelectedPackages(cache, path);
+  // The trim is chained to the write itself, so a cancel after the put commits still trims.
+  const write = cache.put(key, storedPackage(response.body)).then(() => evictSelectedPackages(cache, key, path));
+  write.catch(() => {});
+  await songPreparationWait(write, signal);
   return true;
 }
 
@@ -501,7 +519,7 @@ async function selectedBeatSaverPackage(api, path, digest, metadata, signal, raw
     await metadata;
     // Store only after authorization, off the song-start path: compressing must not delay Play.
     const jsonText = response.jsonText;
-    void Promise.resolve().then(() => cache.put(key, storedPackage(jsonText))).then(() => evictSelectedPackages(cache, path)).catch(() => {});
+    void Promise.resolve().then(() => cache.put(key, storedPackage(jsonText))).then(() => evictSelectedPackages(cache, key, path)).catch(() => {});
   }
   return response;
 }

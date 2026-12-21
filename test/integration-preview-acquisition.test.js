@@ -694,5 +694,36 @@ test('saved mode, lane, knees and modifiers restore for paid; Free falls back to
   stored.set('aerobeat.previewChoices.v1', '{not json');
   assert.equal(make('paid').vertical.restoredPreview, null);
   const apply = app.slice(app.indexOf('async function applyAthlete('), app.indexOf('async function applyAthlete(') + 1500);
-  assert.match(apply, /state\.athleteTier = auth\.tier;[\s\S]*if \(vertical\.restoredPreview\) restorePreviewChoices\(\);/, 'applyAthlete restores once the tier is known');
+  assert.match(apply, /state\.athleteTier = auth\.tier;[\s\S]*\s*restorePreviewChoices\(\);/, 'applyAthlete restores once the tier is known');
+});
+
+test('saved paid choices survive a Free or Guest tier on the same page and apply again when paid', () => {
+  const stored = new Map();
+  const storage = { getItem: key => stored.get(key) ?? null, setItem: (key, value) => stored.set(key, String(value)) };
+  const c = vm.createContext({ state: { mode: 'menu', athleteTier: 'paid', beatEffects: true }, vertical: { busy: false, error: '' },
+    menu: { xr: { active: true } }, game: { getWorkoutModifiersSnapshot: () => ({ speed: 1, mirror: false, noObstacles: false, noBombs: false, ghostNotes: false, noHop: false, oneHanded: null, seated: false, locked: false }), lastGameplayRulesetId: 'flow_colliders_v1' },
+    pickerStorage: () => storage, getGameSetupSnapshot: () => ({ obstaclesEnabled: true, kneeStrikesEnabled: false }), setGameSetupSnapshot() {},
+    refreshRound5() {}, say() {}, videos: { set() {} }, auth: {}, JSON });
+  vm.runInContext(['gameplayMode', 'paidWorkoutAccess', 'requirePaidWorkout', 'previewChoices', 'previewModifiers', 'selectMode', 'selectPreviewLane', 'selectPreviewKnees', 'selectPreviewModifier',
+    'previewChoicesKey', 'readPreviewChoices', 'restorePreviewChoices', 'savePreviewChoices'].map(appFunction).join('\n'), c);
+  // The tier steps applyAthlete runs.
+  const tier = name => { c.state.athleteTier = name; if (!c.paidWorkoutAccess()) { c.previewChoices(); c.previewModifiers(); } c.restorePreviewChoices(); };
+  c.selectMode('boxing'); c.selectPreviewLane('360'); c.selectPreviewKnees(true); c.selectPreviewModifier('speed', 1.25);
+  const paidChoices = { mode: 'boxing', lane: '360', knees: true };
+  // Paid -> free -> paid on one page.
+  tier('free');
+  assert.deepEqual({ ...c.previewChoices() }, { mode: 'flow', lane: 'off', knees: false });
+  assert.equal(c.previewModifiers().speed, 1);
+  tier('paid');
+  assert.deepEqual({ ...c.previewChoices() }, paidChoices, 'saved paid choices apply again');
+  assert.equal(c.previewModifiers().speed, 1.25);
+  // Guest page load -> paid sign-in.
+  c.vertical = { busy: false, error: '', restoredPreview: c.readPreviewChoices() };
+  tier('guest');
+  assert.deepEqual({ ...c.previewChoices() }, { mode: 'flow', lane: 'off', knees: false });
+  tier('paid');
+  assert.deepEqual({ ...c.previewChoices() }, paidChoices, 'the forced Guest lane Off does not shadow the saved lane');
+  // A paid choice after the switch still wins and is saved.
+  c.selectPreviewLane('90'); tier('free'); tier('admin');
+  assert.equal(c.previewChoices().lane, '90');
 });

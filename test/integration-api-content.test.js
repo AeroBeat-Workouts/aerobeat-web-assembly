@@ -1073,3 +1073,40 @@ test('variant package cache evicts whole oldest songs at the cap and never audio
   assert.equal(charts.filter(key => key.includes(`/${map.mapId}/`)).length, 2, 'the current song stays');
   assert.ok(entries.has(audioKey), 'audio is never evicted by the chart cap');
 });
+
+test('a cancel after the variant write commits still trims the cache to the cap', async t => {
+  const entries = variantCache(t), fixture = await sourceAudioFixture(), controller = new AbortController();
+  for (const song of ['old1', 'old2', 'old3', 'old4']) for (let i = 0; i < 16; i++) {
+    entries.set(`https://aerobeat.invalid/selected/d${i}/v1/maps/beatsaver/${song}/package?musicalVariants=${i}`, new Response('{}'));
+  }
+  const h = variantTransport(fixture);
+  const open = globalThis.caches.open;
+  globalThis.caches.open = async name => { const cache = await open(name); return { ...cache, put: async (key, value) => { await cache.put(key, value); controller.abort(); } }; };
+  await h.content.cacheVariants(map, [variant('mixed', 'off', true)], controller.signal);
+  for (let i = 0; i < 20; i++) await new Promise(resolve => setTimeout(resolve, 0));
+  const charts = [...entries.keys()].filter(key => key.includes('/selected/'));
+  assert.equal(charts.length, 49, 'the oldest whole song goes even though the caller cancelled');
+  assert.equal(charts.some(key => key.includes('/old1/')), false);
+  assert.equal(charts.filter(key => key.includes(`/${map.mapId}/`)).length, 1, 'the committed entry stays');
+});
+
+test('new digests for the protected song replace its old entries and still count toward the cap', async t => {
+  const entries = variantCache(t), fixture = await sourceAudioFixture();
+  const h = variantTransport(fixture);
+  await h.content.cacheVariants(map, [variant('mixed', 'off', true)], new AbortController().signal);
+  const [written] = [...entries.keys()];
+  const prefix = 'https://aerobeat.invalid/selected/', path = written.slice(written.indexOf('/', prefix.length));
+  entries.clear();
+  // Digest churn on the same package path: each old digest is a stale copy.
+  for (let i = 0; i < 70; i++) entries.set(`${prefix}churn${i}${path}`, new Response('{}'));
+  await h.content.cacheVariants(map, [variant('mixed', 'off', true)], new AbortController().signal);
+  assert.deepEqual([...entries.keys()], [written], 'only the current digest remains for that path');
+  // Many other variants of the protected song alone still respect the cap.
+  entries.clear();
+  for (let i = 0; i < 70; i++) entries.set(`${prefix}d${i}/v1/maps/beatsaver/${map.mapId}/package?musicalVariants=${i}`, new Response('{}'));
+  await h.content.cacheVariants(map, [variant('boxing', 'off', true)], new AbortController().signal);
+  const charts = [...entries.keys()].filter(key => key.startsWith(prefix));
+  assert.equal(charts.length, 64);
+  assert.ok(charts.at(-1).includes('boxing'), 'the entry just written stays');
+  assert.equal(entries.has(`${prefix}d0/v1/maps/beatsaver/${map.mapId}/package?musicalVariants=0`), false, 'its oldest entries go first');
+});
