@@ -25,6 +25,8 @@ import { sourceAudioFixture, providerZipResponse, sha256 } from './source-audio-
 import { serverFinalFixture } from "./server-final-fixture.js";
 import { createAeroContentRuntime } from "@aerobeat/web-content";
 import * as gameplaySelection from "../src/gameplay-mode-selection.js";
+import { DEFAULT_THEME_ID, readAthleteThemeId, resolveTheme } from '../src/integration/theme-picker.js';
+const themeCatalog = JSON.parse(readFileSync(new URL('../src/integration/theme-catalog.json', import.meta.url), 'utf8'));
 
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 function deferred() { let resolve, reject; const promise = new Promise((r, j) => { resolve = r; reject = j; }); return { promise, resolve, reject }; }
@@ -382,7 +384,7 @@ import { workoutGrade } from '@aerobeat/web-ui/screens';
 
 // Join the ACTUAL producer and hosted-start methods to the ACTUAL update callback.
 // Do not fabricate fields on run: doing so hid the nonexistent advance flag regression.
-function producedHostRun({ auth = { athlete: null }, posted, xr = false, hostedAdvance = true, active = true, purpose = 'play', single = false, unavailable = [],
+function producedHostRun({ auth = { athlete: null }, posted, xr = false, hostedAdvance = true, active = true, purpose = 'play', single = false, unavailable = [], playlistTheme = null,
   choices = { mode: 'flow', lane: 'off', knees: true }, calibrationGate = Promise.resolve(), downloaded = false, extraMap = false, previewModifiers,
   download = async song => async () => ({ collectionId: song.id, packageId: song.id }) } = {}) {
   const app = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
@@ -398,6 +400,9 @@ function producedHostRun({ auth = { athlete: null }, posted, xr = false, hostedA
   const sync = app.slice(app.indexOf('function syncBetween('), app.indexOf('function leaveRound5('));
   const back = app.slice(app.indexOf('function backToMenu('), app.indexOf('async function showResults('));
   const endHandler = app.slice(app.indexOf('game.addEventListener("aerobeat-hosted-play-end"'), app.indexOf('// Leaving VR during'));
+  // 1xlab: the actual Home theme restore, against a world switcher spy (no renderer).
+  const homeTheme = app.slice(app.indexOf('function resolveHomeTheme('), app.indexOf('async function applyAthlete('));
+  let world = 'frutiger-aqua'; const switches = [], results = [];
   const ending = app.slice(app.indexOf('function songEnded('), app.indexOf('// Flat and VR: hosted teardown'));
   const maps = [{ id: 'current', songName: 'Current' }, { id: 'next', songName: 'Next' }, { id: 'not-next', songName: 'Later' }, ...(extraMap ? [{ id: 'fourth', songName: 'Fourth' }] : [])];
   const playlist = { name: 'Unit playlist', maps }, state = { mode: 'menu', run: null, athleteTier: 'paid', beatEffects: true }, calls = [], views = [], mounts = [], hostCalls = [], takes = [], authored = [], setups = [], ended = [], finishes = [];
@@ -423,7 +428,7 @@ function producedHostRun({ auth = { athlete: null }, posted, xr = false, hostedA
   const week = app.slice(app.indexOf('async function refreshHomeWeek('), app.indexOf('function primaryView('));
   const artwork = app.slice(app.indexOf('function menuArtwork('), app.indexOf('function imageFor('));
   const vertical = { difficulty: 'auto', ...(previewModifiers ? { previewModifiers } : {}) };
-  const api = vm.runInNewContext(`let starting = false; ${artwork}; ${week}; ${identity}; ${closeCalibration}; ${source}; ${recovery}; ${sync}; ${ending}; ${back}; ${endHandler};
+  const api = vm.runInNewContext(`let starting = false; ${artwork}; ${week}; ${identity}; ${closeCalibration}; ${source}; ${recovery}; ${sync}; ${ending}; ${back}; ${endHandler}; ${homeTheme};
     ({startRun, playDownloaded, playSong, retrySongPreparation, skipPreparingSong, stopHostedForNavigation, exitActiveWorkout, endWorkout, backToMenu, refreshSongPreparation, flatGameView, syncBetween, syncFlatGameplay});`, {
     ...timers, playCountdown, NEXT_SONG_LOOKAHEAD_DELAY_MS, songPreparationWait, AbortController, workoutVideo: async () => null, console: { warn() {}, error() {} }, createRunRecipe, selectedApiRecipe, applyRunAuthoredSelection, createSongPreparation, preparationFailureDetails, DOMException,
     fullPlaylistRun, saveGuestScore, leaderboardRun, songBoard, completedWorkout, workoutBoard, workoutGrade, sessionBoards: new Map(),
@@ -433,10 +438,12 @@ function producedHostRun({ auth = { athlete: null }, posted, xr = false, hostedA
     state, game, Date, content: { playlistOfTheDay: playlist, sources: { playlistOfTheDay: 'api-daily' } }, menu,
     previewChoices: () => choices, gameplayMode: () => 'flow', getGameSetupSnapshot: () => ({ kneeStrikesEnabled: choices.knees }), setGameSetupSnapshot: setup => setups.push(setup),
     getAudioMixSnapshot: () => ({ musicVolume: 1, sfxVolume: 1 }), imageFor: value => value ?? null,
-    applyPlaylistTheme: async () => {}, stopMenuCamera() {}, showHosted() {}, say: note => notes.push(note), message: error => error.message,
+    applyPlaylistTheme: async () => { if (playlistTheme) world = playlistTheme; }, stopMenuCamera() {}, showHosted() {}, say: note => notes.push(note), message: error => error.message,
+    resolveTheme, readAthleteThemeId, themeCatalog, DEFAULT_THEME_ID,
+    registry: { current: () => ({ id: world }), get: id => ({ id }) }, switcher: { show: async id => { switches.push(id); world = id; } },
     syncDifficulty() {}, flatUi, leaveRound5() {}, kitHost: null, mountFlatGameplay: run => mounts.push(run),
     showFlatGameplay: (phase, view) => { flatUi.phase = phase; flatUi.view = view; views.push({ phase, view }); },
-    refreshLibraryPlace() {}, showRound5() {}, showResults() {}, dispatchEvent() {}, CustomEvent: class {}, backButton: { click() {} },
+    refreshLibraryPlace() {}, showRound5: route => { vertical.route = route; }, showResults: () => { results.push(state.lastResult); vertical.route = 'results'; }, dispatchEvent() {}, CustomEvent: class {}, backButton: { click() {} },
     round5Host: { update: view => updates.push(view) },
     apiContent: { isApiSong: () => true, download,
       clearPreviewAudio() {}, playlistStarted() {}, playlistFinished: (...args) => { finishes.push(args); return posted; }, songEnded: event => ended.push(event) },
@@ -444,8 +451,49 @@ function producedHostRun({ auth = { athlete: null }, posted, xr = false, hostedA
   });
   const data = { collectionId: 'library', packageId: 'downloaded', title: 'Downloaded' };
   const started = downloaded ? api.playDownloaded(data, xr, purpose) : single ? api.startRun(purpose, playlist, maps[0], xr) : api.startRun(purpose, playlist, maps[0], xr, maps);
-  return { ...api, vertical, state, snapshot, calls, maps, playlist, started, startingHost, entered, hosting, hostCalls, takes, authored, setups, views, mounts, choices, modifierCalls, flatUi, listeners, ended, finishes, menu, cleanup, endCalls, updates, notes, clears: () => clears, lookaheads, fireLookahead };
+  return { ...api, vertical, state, snapshot, calls, maps, playlist, started, startingHost, entered, hosting, hostCalls, takes, authored, setups, views, mounts, choices, modifierCalls, flatUi, listeners, ended, finishes, menu, cleanup, endCalls, updates, notes, clears: () => clears, lookaheads, fireLookahead,
+    switches, results, world: () => world };
 }
+
+// 1xlab: a playlist's theme (Winter) gives way to the athlete's own (Aqua here) on every
+// way out of the playlist, not only Preview's Home.
+test('1xlab: cancelling the first load ("Preparing your workout") returns Home in the athlete theme', async (t) => {
+  const f = producedHostRun({ playlistTheme: 'winter-holidays' }); t.after(() => f.state.run?.preparation?.operation.cancel());
+  await f.entered.promise;
+  assert.equal(f.world(), 'winter-holidays'); assert.ok(f.state.run.preparation, 'still loading');
+  await f.exitActiveWorkout(); await f.started; await tick();
+  assert.equal(f.state.mode, 'menu'); assert.equal(f.vertical.route, 'home'); assert.equal(f.results.length, 0);
+  assert.deepEqual(f.switches, ['frutiger-aqua']); assert.equal(f.world(), 'frutiger-aqua');
+});
+
+test('1xlab: leaving the run while it is still starting restores the athlete theme once it settles', async (t) => {
+  const f = producedHostRun({ playlistTheme: 'winter-holidays', xr: true }); t.after(() => f.state.run?.preparation?.operation.cancel());
+  await f.entered.promise;
+  f.backToMenu(); // the path Exit VR takes during loading (listener not loaded here): Home while startRun still holds `starting`
+  assert.deepEqual(f.switches, [], 'never swaps worlds under a starting run');
+  await f.started; await tick();
+  assert.equal(f.vertical.route, 'home'); assert.deepEqual(f.switches, ['frutiger-aqua']);
+});
+
+test('1xlab: cancelling from Up Next keeps Playlist Complete in the playlist theme until Home', async (t) => {
+  const f = producedHostRun({ playlistTheme: 'winter-holidays' }); t.after(() => f.state.run?.preparation?.operation.cancel());
+  await f.entered.promise; f.startingHost.resolve(); await f.started;
+  const run = f.state.run, second = deferred(); f.hosting.promise = second.promise;
+  f.listeners['aerobeat-hosted-play-end']({ detail: { reason: 'completed', summary: { score: 10 } } }); await tick();
+  assert.equal(run.position, 1); assert.ok(run.preparation, 'Up Next: song 2 is loading');
+  await f.exitActiveWorkout(); await tick();
+  assert.equal(f.state.mode, 'menu'); assert.equal(f.results.length, 1, 'Playlist Complete shows the played song');
+  assert.equal(f.vertical.route, 'results'); assert.deepEqual(f.switches, [], 'Playlist Complete stays in the playlist world');
+  second.resolve();
+});
+
+test('1xlab: a completed playlist reaches Playlist Complete in the playlist theme (Home restores; see round5-host)', async () => {
+  const f = producedHostRun({ playlistTheme: 'winter-holidays', single: true });
+  await f.entered.promise; f.startingHost.resolve(); await f.started;
+  f.listeners['aerobeat-hosted-play-end']({ detail: { reason: 'completed', summary: { score: 10 } } }); await tick();
+  assert.equal(f.state.mode, 'menu'); assert.equal(f.results.length, 1); assert.equal(f.results[0].end, 'completed');
+  assert.deepEqual(f.switches, []); assert.equal(f.world(), 'winter-holidays');
+});
 
 test('Start reaches native Play without waiting on the remaining downloads, which then run in the background', async () => {
   const fetched = deferred(), downloads = [];

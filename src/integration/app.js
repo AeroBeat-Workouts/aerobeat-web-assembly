@@ -2029,7 +2029,8 @@ function showRound5(route, supplied = null, actions = null) {
       return renderResultsV2(kit, view, {
         again: () => { if (current()) onItem({ screen: "results", data: { action: "again" }, xr: Boolean(menu.xr.active) }); },
         test: () => { if (current()) onItem({ screen: "results", data: { action: "test" }, xr: Boolean(menu.xr.active) }); },
-        home: () => { if (current()) showRound5("home"); },
+        // 1xlab: leaving Playlist Complete for Home leaves the playlist's theme too.
+        home: () => { if (current()) { showRound5("home"); void applyHomeTheme(); } },
       });
     } else if (route === "home" || route === "weekly-goal") {
       void refreshHomeWeek();
@@ -2647,6 +2648,9 @@ async function startRun(purpose, playlist, map, xr, queue = [map]) {
     await playSong(state.run);
   } finally {
     starting = false;
+    // 1xlab: a first load cancelled before this run settled already returned Home
+    // while `starting` held the playlist's theme; restore the athlete's own now.
+    if (state.mode === "menu" && vertical.route === "home") void applyHomeTheme();
   }
 }
 
@@ -2943,7 +2947,8 @@ function backToMenu() {
     }
     void showResults();
   }
-  else showRound5("home");
+  // 1xlab: a cancelled load (no song result) goes Home in the athlete's own theme.
+  else { showRound5("home"); void applyHomeTheme(); }
 }
 
 function resultsView() {
