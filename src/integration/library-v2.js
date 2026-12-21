@@ -85,14 +85,24 @@ function withCatalogDetails(playlist, actions) {
   }) };
 }
 
+function catalogOpener(playlist, actions) {
+  const first = playlist.maps[0];
+  for (const p of actions.catalog?.() ?? []) {
+    if (!p || p.removed || p.id !== playlist.id) continue;
+    const match = p.maps.find(m => m.id === first.id && m.provider === first.provider);
+    if (match?.cover || match?.coverVariants) return match;
+  }
+}
+
 function result(id, playlist, actions) {
   const { maps, name, completed } = playlist;
   const first = maps[0];
-  const cover = playlist.cover ?? first.cover ?? actions.catalog?.().find(p =>
-    p?.id === playlist.id && p.maps[0]?.id === first.id && p.maps[0].provider === first.provider)?.maps[0].cover;
+  const cached = !playlist.cover && !playlist.coverVariants && !first.cover && !first.coverVariants
+    ? catalogOpener(playlist, actions) : null;
+  const cover = playlist.cover ?? first.cover ?? cached?.cover;
   const total = playlist.totalSeconds ?? (maps.every(m => time(m.seconds))
     ? maps.reduce((sum, m) => sum + m.seconds, 0) : null);
-  const variants = playlist.coverVariants ?? (playlist.cover ? undefined : first.coverVariants);
+  const variants = playlist.coverVariants ?? (playlist.cover ? undefined : first.coverVariants ?? cached?.coverVariants);
   return { id, name, artwork: playlist.coverImage ?? (cover || variants ? actions.imageFor?.(cover, variants) : null) ?? null,
     duration: time(total) ?? undefined, completed: typeof completed === 'boolean' ? completed : undefined,
     songs: maps.map(m => ({ id: m.id, title: m.songName || m.name, length: time(m.seconds) })),
@@ -144,6 +154,15 @@ export function renderLibraryV2(kit, initial, actions) {
       error = 'Could not load workouts.';
     }
     loading = false; refresh();
+    // Don't delay showing playable rows while resolving missing opener art.
+    if (filter !== 'popular' && filter !== 'for-you') return;
+    const missing = remote.filter(p => !p.cover && !p.coverVariants && !catalogOpener(p, actions))
+      .map(p => p.maps[0]).filter(m => m.provider === 'beatsaver' && !m.cover && !m.coverVariants);
+    if (!missing.length) return;
+    const details = await beatsaverDetails([{ songs: missing }], fetch);
+    if (!current()) return;
+    for (const map of missing) map.cover = details.get(map.mapId.toLowerCase())?.cover ?? null;
+    if (details.size) refresh();
   }
   return withPrimaryChrome(kit, initial, actions, 'library', () => {
     loading = paths.has(state.filter);

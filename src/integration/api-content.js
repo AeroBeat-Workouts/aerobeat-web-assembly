@@ -167,7 +167,9 @@ export function toMenuPlaylist(playlist, beatsaverMaps = new Map()) {
     const video = typeof s.video === 'string' && /^https:\/\/[^/\s]+\/\S+$/iu.test(s.video) && URL.canParse(s.video) ? s.video : null;
     maps.push({
       id: provider === "beatsaver" ? mapId : `${provider}:${mapId}`, name: bs?.name ?? title, songName: title,
-      artist: bs?.artist ?? "", mapper: bs?.mapper ?? "", cover: bs?.cover ?? null, ...artwork(s.coverVariants),
+      artist: bs?.artist ?? "", mapper: bs?.mapper ?? "",
+      cover: bs?.cover ?? (typeof s.cover === 'string' && /^https:\/\/[^/\s]+\/\S+$/iu.test(s.cover) && URL.canParse(s.cover) ? s.cover : null),
+      ...artwork(s.coverVariants),
       ...(video ? { video } : {}),
       ...(provider === 'beatsaver' && Array.isArray(s.beatsaverDifficulties) && {
         beatsaverDifficulties: [2, 3, 4, 5].filter(level => s.beatsaverDifficulties.includes(level)),
