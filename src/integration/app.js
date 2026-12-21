@@ -31,7 +31,7 @@ import { createNextSongPreparation, NEXT_SONG_LOOKAHEAD_DELAY_MS, songPreparatio
 import { createSongPreparation, preparationFailureDetails } from "./song-preparation.js";
 import { createRunRecipe, selectedApiRecipe, applyRunAuthoredSelection } from "./run-recipe.js";
 import { effectiveAthleteDifficulty, initialPreparedDifficulty } from "../athlete-adaptive.js";
-import { DAILY_SWAPPED_TEXT, captionCanvas, cardCanvas, createInbox, inboxItem, inboxPlace, isRemovedSong, markReadLocally, messagePageCard, messagePlace, mountMenuQuad, removedPlaylistCard, removedPlaylistItem, removedPlaylistPlace, removedSongCard, removedSongItem, removedSongPlace, withIconArt } from "./dmca-ui.js";
+import { DAILY_SWAPPED_TEXT, captionCanvas, cardCanvas, createInbox, inboxItem, inboxPlace, isRemovedSong, markReadLocally, messagePageCard, messagePlace, mountMenuQuad, REMOVED_PLAYLIST_TEXT, PLAY_SIMILAR_TEXT, removedPlaylistItem, removedSongCard, removedSongItem, removedSongPlace, withIconArt } from "./dmca-ui.js";
 import { createAuth } from "./auth.js";
 import { createMyMusic, readView, toMusicPlaylist } from "./my-music.js";
 import { createMusicKit } from "./my-music-kit.js";
@@ -70,7 +70,7 @@ import { renderOnboardingV2, ONBOARDING_V2_ROUTES } from "./onboarding-v2.js";
 import { accountSummarySpec } from "./round5-primary.js";
 import { ISSUE_CHOICES, playlistIssueContext, issueFormUrl } from "./round5-issue.js";
 import { createActorPreview } from "@aerobeat/web-renderer/avatar-preview";
-import { renderDestinationV2, renderAudioV2, renderAvatarV2, renderIconV2, renderSettingsV2, renderSettingsFriendsV2, renderFriendsV2, renderAccountV2, renderOptionsV2, renderCameraMenuControlsV2, renderMoreV2, renderInfoAboutV2 } from "./settings-v2.js";
+import { renderRemovedPlaylistV2, renderDestinationV2, renderAudioV2, renderAvatarV2, renderIconV2, renderSettingsV2, renderSettingsFriendsV2, renderFriendsV2, renderAccountV2, renderOptionsV2, renderCameraMenuControlsV2, renderMoreV2, renderInfoAboutV2 } from "./settings-v2.js";
 import thirdPartyLicensesUrl from "../../THIRD_PARTY_LICENSES.txt?url";
 import thirdPartyLicensesText from "../../THIRD_PARTY_LICENSES.txt?raw";
 import { renderPrivacyV2, renderThemesV2 } from "./utilities-v2.js";
@@ -282,7 +282,7 @@ let myMusic = newMusicLibrary();
 const authReady = auth.ready();
 const previewRequested = new URLSearchParams(location.search).get("screen") === "home-v2-preview";
 let pendingMusic = previewRequested ? musicLink(location.search) : null;
-let pendingPreview = previewRequested && !pendingMusic && apiContent.reviewId;
+let pendingReview = !pendingMusic && Boolean(apiContent.reviewId);
 const contentReady = apiContent.load().then((c) => { content = c; contentError = ""; return c; }, (error) => {
   contentError = `Could not load playlists: ${error instanceof Error ? error.message : String(error)}`;
   say(contentError, 0);
@@ -329,7 +329,7 @@ const camera = null;
 /** @type {ReturnType<typeof createFriendsOverlays> | null} */ let overlays = null;
 /** Production parts have a separate lifetime from the temporarily unported domain kit. */
 let round5Host = null;
-const vertical = { route: "setup", playlist: null, page: 0, difficulty: "auto", error: "", busy: false, input: null, account: null, accountBusy: false, deletionAthleteId: null,
+const vertical = { route: "setup", removedPlaylist: null, playlist: null, page: 0, difficulty: "auto", error: "", busy: false, input: null, account: null, accountBusy: false, deletionAthleteId: null,
   restoredPreview: readPreviewChoices() };
 const calibrationProfile = createCalibrationProfile({ storage: pickerStorage(), native: { webcam: isBodyMetricsProfile, xr: isXrBodyMetrics } });
 const cameraMenuControls = createCameraMenuControls({ storage: pickerStorage() });
@@ -421,8 +421,6 @@ const contentShown = contentReady.then(async (c) => {
   // textures and goes Home asynchronously; it must not reset a live Preview.
   dailyCaption?.set(c.playlistOfTheDay?.swapped ? captionCanvas(DAILY_SWAPPED_TEXT).canvas : null);
   refreshRound5();
-  // A removed playlist opened by link (?playlist=<id>): its removed card.
-  if (c.removedReview) await openRemovedPlaylist(c.removedReview);
 });
 contentShown.catch(() => { refreshRound5(); });
 refreshLibraryPlace();
@@ -452,7 +450,7 @@ function hideGameControls() {
 
 function bindRound5(m) {
   round5Host = createRound5Host({ menu: m, pc, makeSharedKit: createMenuKit,
-    sharedRoutes: ["home", "weekly-goal", "preview", "search", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info", "playing", "paused", "between", "results", "library", "archive", "for-you", ...ONBOARDING_V2_ROUTES] });
+    sharedRoutes: ["home", "weekly-goal", "preview", "search", "removed", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info", "playing", "paused", "between", "results", "library", "archive", "for-you", ...ONBOARDING_V2_ROUTES] });
   const host = round5Host;
   let lastStatus = '';
   m.surroundings = bindHostedSurroundings({ menu: m, game, entitled: paidWorkoutAccess,
@@ -471,7 +469,7 @@ function bindRound5(m) {
     () => state.mode === "menu" && !m.hidden,
     () => {
       if (state.mode !== "menu") return;
-      if (["home", "weekly-goal", "preview", "search", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info", "results", "library", "archive", "for-you"].includes(host.route)) showRound5(host.route);
+      if (["home", "weekly-goal", "preview", "search", "removed", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info", "results", "library", "archive", "for-you"].includes(host.route)) showRound5(host.route);
       else if (ONBOARDING_V2_ROUTES.includes(host.route)) host.screen?.update();
     });
   let nativeScreen = m.screen?.id, cameraFrameAt = 0, gameplayService = null, offGameplay = null, tornDown = false;
@@ -1516,7 +1514,7 @@ function selectPlaylist(playlist, initialSongId = null) {
   if (!Array.isArray(playlist.maps)) playlist = [content.playlistOfTheDay, ...content.recommended,
     ...state.premium.archive, ...state.premium.forYou.map((entry) => entry.playlist)].find((p) => p.id === playlist.id);
   if (!playlist || playlist.source === "loading") return;
-  if (playlist.removed) { leaveRound5(); void openRemovedPlaylist(playlist); return; }
+  if (playlist.removed) return openRemovedPlaylist(playlist);
   if (vertical.playlist !== playlist) vertical.songAudioPreview?.stop();
   // Resolve only the selected daily/archive; preserve the map identities used by song edits.
   if (playlist.source === 'aerobeat-api') {
@@ -1984,7 +1982,7 @@ function showRound5(route, supplied = null, actions = null) {
     if (input === "vr") calibrationUi.autoReturn = true;
     route = input === "vr" ? "setup-vr" : input === "webcam" ? "setup-webcam" : "setup";
   }
-  if (!["home", "weekly-goal", "preview", "search", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info", "results", "library", "archive", "for-you", "sign-in", ...ONBOARDING_V2_ROUTES].includes(route)) {
+  if (!["home", "weekly-goal", "preview", "search", "removed", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info", "results", "library", "archive", "for-you", "sign-in", ...ONBOARDING_V2_ROUTES].includes(route)) {
     say(`Could not open ${route}: this page is not available.`);
     return false;
   }
@@ -2012,10 +2010,12 @@ function showRound5(route, supplied = null, actions = null) {
       if (current()) say("This shared preview is unavailable.");
     });
   }
-  if (route === "home" && pendingPreview) {
-    pendingPreview = false;
+  if (route === "home" && pendingReview) {
+    pendingReview = false;
     void contentReady.then(c => {
-      if (!round5Host?.active || vertical.route !== "home" || state.mode !== "menu" || c.removedReview) return;
+      if (!round5Host?.active || vertical.route !== "home" || state.mode !== "menu") return;
+      if (c.removedReview) return openRemovedPlaylist(c.removedReview);
+      if (!previewRequested) return;
       const target = sharedPreview(location.search, c.playlistOfTheDay);
       if (target) selectPlaylist(target.playlist, target.songId);
       else say("This shared preview is unavailable.");
@@ -2250,13 +2250,20 @@ function showRound5(route, supplied = null, actions = null) {
       });
       return screen;
     }
-    else if (["settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info"].includes(route)) {
+    else if (["removed", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info"].includes(route)) {
       const navigation = {
         home: () => showRound5("home"), search: () => showRound5("search"), library: () => legacyPlace("library"),
         ...destinations, friends: () => showRound5("friends"), account: () => { void showAccountPlace(); }, settings: () => showRound5("settings"), calibrate: requestRecalibration,
         fullscreen: () => { void (menu.xr.active ? menu.xr.exit() : document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch((e) => say(message(e))); },
       };
-      if (route === "achievements") {
+      if (route === "removed") {
+        const playlist = vertical.removedPlaylist;
+        const replacement = playlist.removed.replacement;
+        screen = renderRemovedPlaylistV2(kit, menuIdentityView({}), {
+          ...navigation, similar: replacement ? () => playSimilar(replacement.id, screen) : null,
+        }, { title: playlist.name, reason: REMOVED_PLAYLIST_TEXT, replacement, label: PLAY_SIMILAR_TEXT });
+      }
+      else if (route === "achievements") {
         const owner = auth.athlete;
         let mounted = true;
         screen = renderSettingsAchievementsV2(kit, menuIdentityView({}), navigation);
@@ -2595,7 +2602,6 @@ function onItem(item) {
     legacyPlace(data.place); return;
   }
   if ((item.screen === "archive" || item.screen === "for-you") && data?.removedPlaylist) { void openRemovedPlaylist(data.removedPlaylist); return; }
-  if (item.screen === "removed" && data?.action === "similar") { void playSimilar(data.replacementId, item.xr); return; }
   if (item.screen === "library" && data?.action === "inbox") { void openInbox(); return; }
   if (item.screen === "message" && data?.action === "inbox") { void openInbox(); return; }
   if (item.screen === "message" && data?.action === "message-page") { void showMessagePage(data.page); return; }
@@ -3864,24 +3870,21 @@ function mountDmca(m) {
 }
 
 /** A removed playlist (archive, For You, a link): its grey card and "Play a similar playlist". @param {CatalogPlaylist & {removed?: any}} playlist */
-async function openRemovedPlaylist(playlist) {
-  leaveRound5();
-  state.cards.removed = removedPlaylistCard(playlist);
-  const place = removedPlaylistPlace(playlist);
-  await menu.setPlace("removed", { ...place, items: place.items.map(withIconArt) });
-  await menu.goTo({ id: "removed" });
+function openRemovedPlaylist(playlist) {
+  vertical.removedPlaylist = playlist;
+  showRound5("removed");
 }
 
-/** "Play a similar playlist": GET /v1/playlists/<replacement id>, then play it. @param {string} id @param {boolean} xr */
-async function playSimilar(id, xr) {
-  say("Loading a similar playlist…", 0);
+/** Only the notice that requested the replacement may open its Preview. */
+async function playSimilar(id, screen) {
+  const current = () => round5Host.screen === screen && state.mode === "menu";
   try {
     const r = await auth.api.request(`/v1/playlists/${encodeURIComponent(id)}`);
+    if (!current()) return;
     const playlist = r.status === 200 && r.body ? toMenuPlaylist(r.body) : null;
     if (!playlist || playlist.removed || !playlist.maps.length) { say("That playlist is not available right now."); return; }
-    say("");
     selectPlaylist(playlist);
-  } catch (error) { say(`Could not load the playlist (${message(error)}).`); }
+  } catch (error) { if (current()) say(`Could not load the playlist (${message(error)}).`); }
 }
 
 /** A removed library song: its card and "Learn more". @param {Record<string, any>} song */
