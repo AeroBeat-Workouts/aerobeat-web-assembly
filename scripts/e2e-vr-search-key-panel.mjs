@@ -9,6 +9,8 @@
 //   (c) re-select -> press another target -> hidden, value kept, no search.
 //   (d) Name and (e) Email through the same shared text entry: type, Enter, value.
 //   (f) Handle: a suggestion or Confirm pressed while the keyboard is open wins (suggestion kept; one Confirm saves).
+//   (g) n96wl: grip on the slab grabs the keyboard; it follows the hand, keeps facing the eyes, and
+//       reopens where it was released (saved in localStorage); an out-of-reach saved pose falls back.
 // document.activeElement is never a text input while the VR session is active.
 //
 // Usage: AEROBEAT_E2E_BROWSER_WS=ws://... node scripts/e2e-vr-search-key-panel.mjs <built integration URL>
@@ -348,6 +350,73 @@ try {
   await sleep(1500);
   must('(c) leaving the field does not search', searches.length === before + 1, JSON.stringify(searches.slice(before).map((s) => s.q)));
   await shot('c2-hidden-by-other-target.png');
+
+  // (g) n96wl: grip on the keyboard slab grabs it; it follows the controller while held, keeps facing
+  // the eyes, and reopens where it was left (saved locally). Real IWER squeeze button.
+  const POSE_KEY = 'aerobeat.vrKeyboardPose';
+  await ev((k) => localStorage.removeItem(k), POSE_KEY);
+  /** Point the right controller from beside the hip at a world point (metres, world space). */
+  const aimAt = (t) => ev((t) => {
+    const x = window.__integration, d = window.__xrDevice, c = d.controllers.right;
+    const R = x.menu.context.camera.parent.getPosition(), h = d.position;
+    c.position.set(h.x + 0.18, h.y - 0.35, h.z - 0.25);
+    const o = { x: R.x + c.position.x, y: R.y + c.position.y, z: R.z + c.position.z };
+    const dx = t.x - o.x, dy = t.y - o.y, dz = t.z - o.z, L = Math.hypot(dx, dy, dz);
+    let q = [dy / L, -dx / L, 0, 1 - dz / L]; const n = Math.hypot(...q); q = q.map((v) => v / n);
+    c.quaternion.set(...q);
+  }, t);
+  const squeeze = (v) => ev((v) => window.__xrDevice.controllers.right.updateButtonValue('squeeze', v), v);
+  const slabAt = () => ev(() => { const p = [...window.__integration.round5.kit.items].find((p) => p.name === 'keyboard-slab' && p.alive && !p.removing); if (!p) return null; const c = p.root.getPosition(); return { x: c.x, y: c.y, z: c.z }; });
+  await vrSelect('search-field');
+  must('(g) keyboard opens for the grab', await ready('key-enter', 5000));
+  await checkPose('(g) default pose before any grab', 0);
+  const g0 = await slabAt();
+  // Aim at the slab's readout strip (above the keys) and squeeze.
+  const grabPoint = await ev(() => { const x = window.__integration, kit = x.round5.kit, p = [...kit.items].find((p) => p.name === 'keyboard-slab' && p.alive);
+    const up = p.root.getRotation().transformVector(new kit.pc.Vec3(0, 1, 0), new kit.pc.Vec3()), s = x.menu.context.pxAt(0.45), c = p.root.getPosition();
+    const off = (p.h / 2 - 30) * s; return { x: c.x + up.x * off, y: c.y + up.y * off, z: c.z + up.z * off }; });
+  await aimAt(grabPoint); await sleep(300);
+  await keyShot('g0-before-grab.png');
+  await squeeze(1); await sleep(300);
+  // Sweep the hand up and to the right over ~0.6 s while the grip is held.
+  const head = await ev(() => { const h = window.__integration.menu.context.headPosition; return { x: h.x, y: h.y, z: h.z }; });
+  const goal = { x: head.x + 0.3, y: head.y - 0.12, z: head.z - 0.5 };
+  for (let i = 1; i <= 6; i++) { const f = i / 6; await aimAt({ x: grabPoint.x + (goal.x - grabPoint.x) * f, y: grabPoint.y + (goal.y - grabPoint.y) * f, z: grabPoint.z + (goal.z - grabPoint.z) * f }); await sleep(100); }
+  await sleep(300);
+  const g1 = await slabAt();
+  const movedBy = Math.hypot(g1.x - g0.x, g1.y - g0.y, g1.z - g0.z);
+  must('(g) holding the grip drags the keyboard with the hand', movedBy > 0.15, JSON.stringify({ g0, g1, movedBy }));
+  const held = await keyboardPose();
+  must('(g) dragged keyboard keeps facing the eyes, keys move with it', held && held.facesEye > 0.999 && held.offPanels, JSON.stringify(held));
+  await shot('g1-dragged.png');
+  await squeeze(0); await sleep(400);
+  const savedPose = await ev((k) => JSON.parse(localStorage.getItem(k) ?? 'null'), POSE_KEY);
+  must('(g) releasing the grip saves the pose locally', savedPose && [savedPose.right, savedPose.up, savedPose.ahead].every(Number.isFinite) && savedPose.right > 0.1, JSON.stringify(savedPose));
+  const g2 = await slabAt();
+  must('(g) keyboard stays where it was released', Math.hypot(g2.x - g1.x, g2.y - g1.y, g2.z - g1.z) < 0.02, JSON.stringify({ g1, g2 }));
+  // The moved keyboard still types by ray.
+  await vrSelect('key-y');
+  must('(g) moved keyboard still types by ray', (await slab())?.text?.endsWith('y'), JSON.stringify(await slab()));
+  await vrSelect('key-back');
+  await vrSelect('keyboard-hide');
+  must('(g) hide key closes the moved keyboard', await hidden());
+  await sleep(600);
+  await vrSelect('search-field');
+  must('(g) keyboard reopens', await ready('key-enter', 5000));
+  const g3 = await slabAt();
+  must('(g) reopened keyboard appears at the saved spot', Math.hypot(g3.x - g2.x, g3.y - g2.y, g3.z - g2.z) < 0.01, JSON.stringify({ g2, g3 }));
+  await shot('g2-reopened-at-saved-pose.png');
+  await vrSelect('keyboard-hide');
+  must('(g) hidden again', await hidden());
+  // Out of reach: a pose 3 m away is ignored and the default comes back.
+  await ev((k) => localStorage.setItem(k, JSON.stringify({ right: 0, up: 0, ahead: 3 })), POSE_KEY);
+  await vrSelect('search-field');
+  must('(g) keyboard opens with an out-of-reach saved pose', await ready('key-enter', 5000));
+  await checkPose('(g) out-of-reach saved pose falls back to the default', 0);
+  await vrSelect('keyboard-hide');
+  must('(g) hidden after fallback', await hidden());
+  await ev((k) => localStorage.removeItem(k), POSE_KEY);
+  await sleep(600);
 
   // gtj6w.3: hover text over controls on the angled side panels turns with the panel.
   // Guest Home has no side-panel playlist cards and Search results face forward, so the card case is optional.

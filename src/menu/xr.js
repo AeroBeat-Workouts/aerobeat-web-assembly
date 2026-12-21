@@ -97,6 +97,8 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, drawRay, equip
   const pressListeners = new Set();       // called on each trigger or pinch press (see onPress)
   /** @type {Set<(origin: import("playcanvas").Vec3, dir: import("playcanvas").Vec3, source: unknown) => void>} */
   const squeezeListeners = new Set();     // called on each squeeze (grip) press (see onSqueeze)
+  /** @type {Set<(origin: import("playcanvas").Vec3, dir: import("playcanvas").Vec3, source: unknown) => boolean>} */
+  const grabListeners = new Set();        // asked first on each squeeze; true takes it (see onGrab)
   const emit = () => { for (const fn of listeners) fn(); };
   const startup = createXrStartupGuard(app, { onTimeout(error) {
     clearStartup(); settleEntry(error);
@@ -443,6 +445,12 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, drawRay, equip
      */
     onSqueeze(fn) { squeezeListeners.add(fn); return () => squeezeListeners.delete(fn); },
     /**
+     * Like onSqueeze, but asked before list scrolling and verbs: fn returns true when it takes the
+     * grab (for example the VR keyboard grabbed by its slab), and then nothing else sees that squeeze.
+     * @param {(origin: import("playcanvas").Vec3, dir: import("playcanvas").Vec3, source: unknown) => boolean} fn
+     */
+    onGrab(fn) { grabListeners.add(fn); return () => grabListeners.delete(fn); },
+    /**
      * The current world ray of an input source from onPress or onSqueeze, and whether its trigger
      * or pinch (selecting) and its squeeze (squeezing) are still held; null once the source or its
      * pose is gone, or VR ended.
@@ -478,7 +486,7 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, drawRay, equip
       }
       listeners.clear();
       pressListeners.clear();
-      squeezeListeners.clear();
+      squeezeListeners.clear(); grabListeners.clear();
     }
   };
 }
