@@ -934,4 +934,10 @@ for (const kind of ['selected-done', 'selected-job', 'ordinary-job']) test(`fall
   assert.equal(selection.chartKey, final.chartKey);
   assert.equal(zips, 2, 'the fallback fetched the provider ZIP again');
   assert.equal(posts, 1, 'the fallback reuses the same pick/job: no second POST /v1/picks');
+  // One-shot reuse: an athlete Retry of this song prepares fresh, never a stale identity.
+  assert.equal(run.downloadRequests.has(map), false);
+  if (kind === 'selected-done') {
+    await prepareWorkoutSong(map, 'playlist', { signal: new AbortController().signal, background: false, onProgress() {} }, run);
+    assert.equal(posts, 2, 'Retry submits its own pick');
+  }
 });

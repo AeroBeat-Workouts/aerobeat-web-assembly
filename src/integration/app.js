@@ -181,7 +181,9 @@ async function prepareWorkoutSong(map, via, options, run, downloadOnly = false) 
   if (downloadOnly) return apiContent.download(song, via, { ...options, recipe, ...(stored && { beatsaverDifficulty: difficulty }) });
   // A failed background download (for example its provider ZIP) may already hold
   // this song's DONE selected pick or server job: reuse it, never POST it again.
+  // One-shot: a later Retry prepares fresh, so a stale identity cannot repeat.
   const known = run.downloadRequests?.get(map), prior = known && known.key === workoutSongKey(run, map) ? known : null;
+  if (known) run.downloadRequests.delete(map);
   const reuse = prior ? { selectedPick: prior.selectedPick.done ? prior.selectedPick : options.selectedPick,
     resumeJob: options.resumeJob ?? (prior.job?.state === "failed" ? undefined : prior.job) } : {};
   const selection = await apiContent.prepare(song, via, { ...options, ...reuse, recipe, difficulty, deferRefresh: options.background,
@@ -222,7 +224,7 @@ async function downloadRemainingSongs(run, via) {
       let request = run.downloadRequests.get(map);
       if (request?.key !== key) run.downloadRequests.set(map, request = { map, key, selectedPick: {} });
       run.pendingDownload = request;
-      request.promise = prepareWorkoutSong(map, via, { signal, selectedPick: request.selectedPick, resumeJob: request.job,
+      request.promise = prepareWorkoutSong(map, via, { signal, selectedPick: request.selectedPick, resumeJob: request.job?.state === "failed" ? undefined : request.job,
         onProgress(progress) { if (progress.job) request.job = progress.job; } }, run, true).then(load => {
         if (!live() || key !== workoutSongKey(run, map)) return;
         run.downloads.set(map, { key, load });
