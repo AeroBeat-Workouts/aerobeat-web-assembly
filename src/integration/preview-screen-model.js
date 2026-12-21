@@ -19,7 +19,11 @@ export function previewScreenModel(view) {
       ? [2, 3, 4, 5].filter(level => tracks.every(map => !map.library && map.provider === 'beatsaver' &&
           Array.isArray(map.beatsaverDifficulties) && map.beatsaverDifficulties.includes(level))) : [];
     const beatsaverAvailable = beatsaverDifficulties.length > 0;
-    return { difficulty, charts, chartsLocked: !beatsaverAvailable, beatsaverAvailable, beatsaverDifficulties };
+    // A BeatSaver song whose mapper charts are not hosted yet (cd1v7): say so instead of only
+    // greying the levels. Flow without lanes/knees is the only mode BeatSaver charts can play.
+    const beatsaverPreparing = !beatsaverAvailable && view.mode === 'flow' && view.lane === 'off' && !view.knees
+      && tracks.some(map => !map.library && map.provider === 'beatsaver' && !map.beatsaverDifficulties?.length);
+    return { difficulty, charts, chartsLocked: !beatsaverAvailable, beatsaverAvailable, beatsaverDifficulties, beatsaverPreparing };
   };
   const settings = choices(maps.filter(map => !map.removed), view.difficulty, view.charts);
   const hand = view.modifiers.oneHanded === null ? 'off'

@@ -160,6 +160,22 @@ test('Guest mapper levels come from stored songs, not generated readiness, and i
   }
 });
 
+test('a BeatSaver song with no hosted levels reports its charts as still being prepared (cd1v7)', () => {
+  const ready = { ...provider, beatsaverDifficulties: [4] }, pending = { ...provider, id: 'pending', beatsaverDifficulties: [] };
+  const view = { playlist: { maps: [ready, pending] }, mode: 'flow', lane: 'off', difficulty: 'auto',
+    charts: 'aerobeat', modifiers: {}, imageFor: () => null };
+  const model = previewScreenModel(view);
+  assert.equal(model.settings.beatsaverPreparing, true);
+  assert.equal(model.playlist.songs[0].settings.beatsaverPreparing, false);
+  assert.equal(model.playlist.songs[1].settings.beatsaverPreparing, true);
+  const { beatsaverDifficulties: _, ...unknown } = pending;
+  assert.equal(song(unknown).settings.beatsaverPreparing, true);
+  assert.equal(song({ ...pending, library: true }).settings.beatsaverPreparing, false);
+  for (const axes of [{ knees: true }, { mode: 'boxing' }, { lane: '90' }]) {
+    assert.equal(previewScreenModel({ ...view, ...axes }).settings.beatsaverPreparing, false);
+  }
+});
+
 test('guest daily forwards the decoded logo and rounds the total once', () => {
   const providerLogo = {}, beatsaver = {};
   const daily = playlist([210, 210, 270, 272].map(seconds => ({ ...provider, seconds })),
