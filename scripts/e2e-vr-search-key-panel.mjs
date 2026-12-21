@@ -92,7 +92,7 @@ const now = () => ev(() => performance.now());
 /** Screenshot that retries past a blank (all-black) XR frame; a black PNG compresses to a few KB. */
 async function shot(name) {
   let bytes = 0;
-  for (let i = 0; i < 10 && bytes < 20000; i++) { if (i) await sleep(400); bytes = (await page.screenshot({ path: path.join(outDir, name) })).length; }
+  for (let i = 0; i < 25 && bytes < 20000; i++) { if (i) await sleep(400); bytes = (await page.screenshot({ path: path.join(outDir, name) })).length; }
   must(`screenshot ${name} is not blank`, bytes >= 20000, `${bytes} bytes`);
 }
 
@@ -158,6 +158,13 @@ const checkPose = async (label, yaw) => {
   must(`${label}: keyboard 0.45 m ahead, 0.35 m below the eyes, facing them, off the panels`, k && Math.abs(k.ahead - 0.45) < 0.01 && Math.abs(k.below - 0.35) < 0.01
     && k.facesEye > 0.999 && k.offPanels && Math.abs(((k.heading - yaw + 540) % 360) - 180) < 1, JSON.stringify(k));
 };
+/** Keyboard captures look down at it, as an athlete does (the keyboard sits ~38° below eye level). */
+async function keyShot(name, yawDeg = 0) {
+  const q = (p, y) => { const a = p * Math.PI / 360, b = y * Math.PI / 360; return [Math.sin(a) * Math.cos(b), Math.cos(a) * Math.sin(b), -Math.sin(a) * Math.sin(b), Math.cos(a) * Math.cos(b)]; };
+  await ev((v) => window.__xrDevice.quaternion.set(...v), q(-30, yawDeg)); await sleep(700);
+  await shot(name);
+  await ev((v) => window.__xrDevice.quaternion.set(...v), q(0, yawDeg)); await sleep(500);
+}
 const trigger = (v) => ev((v) => window.__xrDevice.controllers.right.updateButtonValue('trigger', v), v);
 async function vrSelect(key) { await aim(key); await trigger(1); await sleep(250); await trigger(0); await sleep(400); }
 /** Panel key through its registered XR select handler (allowed for keys not proven by ray). */
@@ -377,7 +384,10 @@ try {
     const off = (p.h / 2 - 30) * s; return { x: c.x + up.x * off, y: c.y + up.y * off, z: c.z + up.z * off }; });
   await aimAt(grabPoint); await sleep(300);
   await keyShot('g0-before-grab.png');
+  await ev(() => { const xr = window.__integration.menu.xr; window.__grabDiag = { hasOnGrab: typeof xr.onGrab, kitMenuSame: window.__integration.round5.kit.menu === window.__integration.menu, squeezes: 0 };
+    xr.onSqueeze(() => window.__grabDiag.squeezes++); });
   await squeeze(1); await sleep(300);
+  console.log('grab diag', JSON.stringify(await ev(() => ({ ...window.__grabDiag, rightSqueezing: [...window.__integration.menu.app.xr.input.inputSources].map((s) => s.squeezing) }))));
   // Sweep the hand up and to the right over ~0.6 s while the grip is held.
   const head = await ev(() => { const h = window.__integration.menu.context.headPosition; return { x: h.x, y: h.y, z: h.z }; });
   const goal = { x: head.x + 0.3, y: head.y - 0.12, z: head.z - 0.5 };
@@ -388,7 +398,7 @@ try {
   must('(g) holding the grip drags the keyboard with the hand', movedBy > 0.15, JSON.stringify({ g0, g1, movedBy }));
   const held = await keyboardPose();
   must('(g) dragged keyboard keeps facing the eyes, keys move with it', held && held.facesEye > 0.999 && held.offPanels, JSON.stringify(held));
-  await shot('g1-dragged.png');
+  await keyShot('g1-dragged.png');
   await squeeze(0); await sleep(400);
   const savedPose = await ev((k) => JSON.parse(localStorage.getItem(k) ?? 'null'), POSE_KEY);
   must('(g) releasing the grip saves the pose locally', savedPose && [savedPose.right, savedPose.up, savedPose.ahead].every(Number.isFinite) && savedPose.right > 0.1, JSON.stringify(savedPose));
@@ -405,7 +415,7 @@ try {
   must('(g) keyboard reopens', await ready('key-enter', 5000));
   const g3 = await slabAt();
   must('(g) reopened keyboard appears at the saved spot', Math.hypot(g3.x - g2.x, g3.y - g2.y, g3.z - g2.z) < 0.01, JSON.stringify({ g2, g3 }));
-  await shot('g2-reopened-at-saved-pose.png');
+  await keyShot('g2-reopened-at-saved-pose.png');
   await vrSelect('keyboard-hide');
   must('(g) hidden again', await hidden());
   // Out of reach: a pose 3 m away is ignored and the default comes back.

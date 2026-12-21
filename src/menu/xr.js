@@ -203,6 +203,7 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, drawRay, equip
     const ray = rays.get(src);
     cancelDrag(src);
     if (!ray) return;
+    for (const fn of grabListeners) if (fn(ray.o, ray.d, src)) { primary = src; return; }
     if (!src.hand && src.targetRayMode === 'tracked-pointer' && getScrollRegions) {
       for (const region of getScrollRegions()) {
         const p = region.rayToDesign({ origin: ray.o, direction: ray.d });
