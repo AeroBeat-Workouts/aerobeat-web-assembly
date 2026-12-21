@@ -1411,15 +1411,50 @@ async function chooseGoal(goalDays) {
 }
 
 // Browser-local only. Keep stable playlist IDs, never cached songs or access decisions.
+// A BeatSaver Search song is presented as a one-song playlist (a4to5): it is bookmarked by
+// its map id, so a newer map version keeps the bookmark, and keeps only display facts.
+function searchSong(playlist) {
+  return playlist?.source === 'beatsaver-search' && playlist.maps?.length === 1
+    && playlist.maps[0].provider === 'beatsaver' && typeof playlist.maps[0].mapId === 'string' ? playlist.maps[0] : null;
+}
 function bookmarkKey(playlist) {
-  const owner = auth.athlete?.athleteId;
-  return owner && isApiPlaylist(playlist) && playlist.id && !playlist.generated && !playlist.removed
-    ? `aerobeat.bookmark.v1:${JSON.stringify([owner, playlist.id])}` : null;
+  const owner = auth.athlete?.athleteId, song = searchSong(playlist);
+  const id = song ? `beatsaver:${song.mapId.toLowerCase()}`
+    : isApiPlaylist(playlist) && playlist.id && !playlist.generated && !playlist.removed ? playlist.id : null;
+  return owner && id ? `aerobeat.bookmark.v1:${JSON.stringify([owner, id])}` : null;
+}
+function bookmarkValue(playlist) {
+  const song = searchSong(playlist);
+  if (!song) return '1';
+  const keep = ['id', 'provider', 'mapId', 'versionHash', 'name', 'songName', 'artist', 'mapper', 'seconds', 'bpm', 'cover', 'coverVariants', 'beatsaverDifficulties', 'previewUrl'];
+  return JSON.stringify(Object.fromEntries(keep.filter(k => song[k] !== undefined).map(k => [k, song[k]])));
 }
 function playlistSaved(playlist) {
   const key = bookmarkKey(playlist), storage = pickerStorage();
   if (!key || !storage) return null;
-  try { return storage.getItem(key) === '1'; } catch { return null; }
+  try { return Boolean(storage.getItem(key)); } catch { return null; }
+}
+/** Bookmarked Search songs for this athlete, as the same one-song playlists Search opens. */
+function savedSearchSongs() {
+  const owner = auth.athlete?.athleteId, storage = pickerStorage(), songs = [];
+  if (!owner || !storage) return songs;
+  try {
+    for (let i = 0; i < storage.length; i++) {
+      const key = storage.key(i);
+      const prefix = 'aerobeat.bookmark.v1:';
+      if (!key?.startsWith(prefix)) continue;
+      const [who, id] = JSON.parse(key.slice(prefix.length));
+      if (who !== owner || !/^beatsaver:[0-9a-f]+$/.test(id)) continue;
+      const map = JSON.parse(storage.getItem(key) ?? 'null');
+      if (map?.provider === 'beatsaver' && typeof map.mapId === 'string' && typeof map.versionHash === 'string') songs.push(searchSongPlaylist(map));
+    }
+  } catch { /* A damaged entry is skipped, never shown. */ }
+  return songs;
+}
+function searchSongPlaylist(selected) {
+  return { id: `beatsaver:${selected.mapId}@${selected.versionHash}`, name: selected.songName,
+    owner: selected.mapper, source: "beatsaver-search", cover: selected.cover ?? null,
+    ...(selected.coverVariants && { coverVariants: selected.coverVariants }), maps: [selected] };
 }
 
 function primaryView() {
@@ -1437,6 +1472,9 @@ function primaryView() {
     searchFacets: vertical.searchFacets?.results === getSearchController().snapshot.results ? vertical.searchFacets.facets : null,
     searchFilter: vertical.searchFacets?.tab ?? null,
     error: vertical.error || getSearchController().snapshot.error,
+    // a4to5: every BeatSaver result carries its bookmark state like a playlist tile.
+    bookmarked: id => { const m = getSearchController().snapshot.results.find(r => r.mapId === id);
+      return m?.versions?.[0] ? playlistSaved(searchSongPlaylist(searchSongFromMap(m))) : null; },
     handle: auth.athlete?.friends?.handle, tierLabel: tierLabel(state.athleteTier) };
   if (vertical.route === "preview") {
     const choices = previewChoices(), modifiers = previewModifiers();
@@ -1498,18 +1536,22 @@ function setSongAudioPreview(songId, requestedPlaying, _part, _input) {
   });
   void preview.setPlaying(map, true);
 }
+/** The playable song a BeatSaver Search record becomes, for Preview and bookmarks alike. */
+function searchSongFromMap(map, version = map.versions[0]) {
+  return { id: map.mapId, provider: 'beatsaver', mapId: map.mapId, versionHash: version.hash,
+    ...(map.coverVariants && { coverVariants: map.coverVariants }),
+    ...(map.beatsaverDifficulties && { beatsaverDifficulties: map.beatsaverDifficulties }),
+    name: map.mapName, songName: map.songName, artist: map.songAuthorName,
+    mapper: map.levelAuthorName, cover: map.coverVariants?.png ?? null, bpm: map.bpm, seconds: map.durationSeconds,
+    ...(version.state === "Published" && typeof version.previewUrl === "string" ? { previewUrl: version.previewUrl } : {}) };
+}
 function selectSearchResult({ provider, mapId, versionHash, map, version }) {
   // The normal generator currently resolves versions[0], never an older selected version.
   if (versionHash !== map.versions[0]?.hash) {
     vertical.error = "Only the latest map version can currently be generated.";
     refreshRound5(); return;
   }
-  const selected = { id: mapId, provider, mapId, versionHash,
-    ...(map.coverVariants && { coverVariants: map.coverVariants }),
-    ...(map.beatsaverDifficulties && { beatsaverDifficulties: map.beatsaverDifficulties }),
-    name: map.mapName, songName: map.songName, artist: map.songAuthorName,
-    mapper: map.levelAuthorName, cover: map.coverVariants?.png ?? null, bpm: map.bpm, seconds: map.durationSeconds,
-    ...(version.state === "Published" && typeof version.previewUrl === "string" ? { previewUrl: version.previewUrl } : {}) };
+  const selected = searchSongFromMap(map, version);
   selectPlaylist({ id: `beatsaver:${mapId}@${versionHash}`, name: selected.songName,
     owner: selected.mapper, source: "beatsaver-search", cover: selected.cover,
     ...(selected.coverVariants && { coverVariants: selected.coverVariants }), maps: [selected] });
@@ -1868,7 +1910,7 @@ function libraryView(route) {
   // UTC can roll over before Home's published Daily changes.
   const today = content?.sources?.playlistOfTheDay === "api-daily" ? content.playlistOfTheDay?.date : undefined;
   const bookmarks = [content.playlistOfTheDay, ...content.recommended, ...state.premium.archive,
-    ...state.premium.forYou.map(entry => entry.playlist)].filter(playlistSaved);
+    ...state.premium.forYou.map(entry => entry.playlist)].filter(playlistSaved).concat(savedSearchSongs());
   return menuIdentityView({ today: today || undefined, libraryOwner: owner, music,
     libraryFeeds: { bookmarks, "your-workouts": authored },
     libraryState: vertical.libraryStates?.[route] ?? { filter: route === "archive" ? "daily" : route === "for-you" ? route : "recent" } });
@@ -2135,6 +2177,18 @@ function showRound5(route, supplied = null, actions = null) {
         requestQuery: entry.requestQuery, imageFor: menuArtwork, loadMore: controller.loadMore,
         rememberFacets: (facets, tab) => { vertical.searchFacets = { facets, tab, results: controller.snapshot.results }; },
         searchActions: {
+          toggleBookmark(id) {
+            if (!currentSearch()) return;
+            if (!auth.athlete) { void showAccountPlace(); return; }
+            const m = controller.snapshot.results.find(r => r.mapId === id);
+            const list = m?.versions?.[0] && searchSongPlaylist(searchSongFromMap(m)), key = list && bookmarkKey(list);
+            if (!key) return;
+            try {
+              const storage = pickerStorage();
+              if (playlistSaved(list)) storage.removeItem(key); else storage.setItem(key, bookmarkValue(list));
+            } catch { say("Couldn't update this bookmark. Please try again."); return; }
+            refreshRound5();
+          },
           rememberPosition(filter, row, facets) { vertical.searchPosition = { filter, row, facets, results: controller.snapshot.results }; },
           async openResult(id) {
             if (id.startsWith('playlist:')) {
@@ -2214,7 +2268,7 @@ function showRound5(route, supplied = null, actions = null) {
             if (!current() || id !== playlist.id || savedKey !== bookmarkKey(playlist) || typeof saved !== 'boolean') return;
             try {
               const storage = pickerStorage();
-              if (saved) storage.setItem(savedKey, '1');
+              if (saved) storage.setItem(savedKey, bookmarkValue(playlist));
               else storage.removeItem(savedKey);
             } catch { say("Couldn't update this bookmark. Please try again."); return; }
             refreshRound5();

@@ -289,3 +289,11 @@ test('public native row0 stays wholly contained and loading prevents selection',
 test('missing native text service disables field without manufacturing a keyboard',t=>{
   const f=fixture(t,{input:false});assert.equal(f.find('search-field').target.disabled,true);assert.equal(f.sessions.length,0);
 });
+
+test('a4to5: each BeatSaver result carries the host bookmark state; unknown stays absent',t=>{
+  const f=fixture(t);
+  const saved=searchScreenModel({...f.view,bookmarked:id=>id==='actual-0'?true:null},url=>url);
+  assert.equal(saved.results[0].bookmarked,true);
+  assert.equal(saved.results[1]?.bookmarked,undefined);
+  assert.equal(searchScreenModel(f.view,url=>url).results[0].bookmarked,undefined);
+});

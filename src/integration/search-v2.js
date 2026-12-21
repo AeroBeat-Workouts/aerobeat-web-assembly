@@ -66,6 +66,7 @@ export function searchScreenModel(view, imageFor, query = view.query ?? '', typi
         { id: 'beatsaver', label: 'BeatSaver', selected: source === 'beatsaver', disabled: !page.some(m => m.providerId === 'beatsaver') }] } },
     // ve5kl: a tile shows only its name and length; who made it and where it comes from is hover detail.
     results: results.map(m => ({ id: m.mapId, name: m.songName || m.mapName, duration: time(m.durationSeconds) || undefined,
+      ...(!m.playlist && typeof view.bookmarked === 'function' && { bookmarked: view.bookmarked(m.mapId) ?? undefined }),
       subtitle: [m.songAuthorName, m.levelAuthorName].filter(Boolean).join(' · '),
       summary: [time(m.durationSeconds), providerLabel(m)].filter(Boolean).join(' · '),
       songs: hoverRows(m), artwork: image(m, m.versions?.[0]) })),
@@ -158,6 +159,7 @@ export function renderSearchV2(kit, initial, actions) {
         }
       } }),
       ...actions.searchActions,
+      ...(actions.searchActions?.toggleBookmark && { toggleBookmark: (id, part, input) => actions.searchActions.toggleBookmark(id, part, input) }),
       rememberPosition(filter, row) { actions.searchActions?.rememberPosition?.(filter, row, facets); },
     } });
     return { get parts() { return body.parts; }, reveal: options => body.reveal(options),
