@@ -499,10 +499,9 @@ async function selectedBeatSaverPackage(api, path, digest, metadata, signal, raw
   // Readers validate every hit, so deferred text may be stored before its parse.
   if (cache && response.status === 200 && response.jsonText && (rawPackage || (Array.isArray(response.body?.packages) && response.body.packages.length))) {
     await metadata;
-    try {
-      await songPreparationWait(cache.put(key, storedPackage(response.jsonText)), signal);
-      await evictSelectedPackages(cache, path);
-    } catch { signal?.throwIfAborted(); }
+    // Store only after authorization, off the song-start path: compressing must not delay Play.
+    const jsonText = response.jsonText;
+    void Promise.resolve().then(() => cache.put(key, storedPackage(jsonText))).then(() => evictSelectedPackages(cache, path)).catch(() => {});
   }
   return response;
 }
