@@ -8,7 +8,11 @@ import { unzipSync, zipSync } from 'fflate';
 import { serverFinalFixture } from './server-final-fixture.js';
 import { sourceAudioFixture, providerZipResponse, sourceDownloadUrl, sha256 } from './source-audio-fixture.js';
 import { persistPackages } from '../src/integration/library-import.js';
-import { createNextSongPreparation } from '../src/integration/next-song.js';
+import vm from 'node:vm';
+import { createNextSongPreparation, songPreparationWait } from '../src/integration/next-song.js';
+import { selectedApiRecipe } from '../src/integration/run-recipe.js';
+import { preparationFailureDetails } from '../src/integration/song-preparation.js';
+import { effectiveAthleteDifficulty, initialPreparedDifficulty } from '../src/athlete-adaptive.js';
 import { prepareConvertedSongInMemory } from '../src/integration/package-import-worker.js';
 import { activityBody, apiSongPreparationKey, buildSongPackages, createApiClient, createApiContent, fetchPremiumPlaylists, loadMenuContentFromApi, prepareApiSong, priorDailies, recordActivity, toMenuPlaylist } from '../src/integration/api-content.js';
 
@@ -886,4 +890,48 @@ test('premium archive sorts newest first; private For You is not requested for g
   assert.deepEqual(await fetchPremiumPlaylists(async () => { throw new Error('denied'); }), { archive: [], forYou: [] });
   const paths = []; const guest = await fetchPremiumPlaylists(async path => { paths.push(path); return routes[path]; }, { signedIn: false });
   assert.deepEqual(paths, ['/v1/playlists']); assert.deepEqual(guest.archive.map(row => row.id), ['new', 'old']); assert.deepEqual(guest.forYou, []);
+});
+
+// aerobeat-web-assembly-8bunx: the real app background download and its fallback
+// preparation share one pick/job identity per song. A provider ZIP failure after
+// a successful selection must not make the fallback POST /v1/picks again.
+for (const kind of ['selected-done', 'selected-job', 'ordinary-job']) test(`fallback after a failed background ZIP reuses the ${kind} pick without a second POST`, async () => {
+  const fixture = await sourceAudioFixture(), recipe = kind === 'ordinary-job' ? null : selectedRecipe('90', 'mixed', true);
+  const selector = recipe && JSON.stringify(recipe.musicalVariants);
+  const location = `/v1/requests/unit-job${selector ? `?musicalVariants=${encodeURIComponent(selector)}` : ''}`;
+  const final = recipe ? finalIdentity(recipe, fixture.bundle) : { state: 'done', chartKey: 'ordinary-key', packageSha256: 'service-digest' };
+  let posts = 0, zips = 0, packages = 0;
+  const transport = sourceTransport(fixture, { recipe, override: (input, options) => {
+    const url = new URL(input);
+    if (String(input) === sourceDownloadUrl) return ++zips === 1 ? new Response('unit ZIP outage', { status: 404 }) : null;
+    if (options.method === 'POST') {
+      posts++;
+      return kind === 'selected-done' ? Response.json(final) : Response.json({ state: 'queued', ...(recipe && { selectedMusicalProfile: recipe.musicalVariants }) }, { status: 202, headers: { location } });
+    }
+    if (url.pathname === '/v1/requests/unit-job') return Response.json(final);
+    if (!recipe && url.pathname.endsWith('/package') && ++packages === 1) return Response.json({ code: 'provider_not_found' }, { status: 404 });
+  } });
+  const imported = { collectionId: 'fallback', packageId: fixture.bundle.packages[0].packageId };
+  const content = createApiContent({ fetch: transport.fetch, getToken: () => 'unit-token', signedIn: () => true, say() {}, pick: noFallback,
+    game: { prepareConvertedSong: async () => imported } });
+  const app = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
+  const source = app.slice(app.indexOf('function workoutSongKey('), app.indexOf('const inbox = createInbox('));
+  const current = { id: 'current' }, run = { purpose: 'play', position: 0, map: current, queue: [current, map],
+    recipe: recipe ?? { musicalVariants: { profile: 'selected-v1', mode: 'flow', lane: 'off', knees: false } } };
+  const state = { run, athleteTier: 'paid' }, warnings = [];
+  const { prepareWorkoutSong, downloadRemainingSongs } = vm.runInNewContext(`${source}; ({ prepareWorkoutSong, downloadRemainingSongs })`, {
+    apiContent: content, selectedApiRecipe, effectiveAthleteDifficulty, initialPreparedDifficulty, songPreparationWait, preparationFailureDetails,
+    AbortController, DOMException, JSON, Map, menu: null, state, vertical: { previewAuthGeneration: 1 }, calibrationUi: { generation: 1 },
+    game: { connectedGeneration: 1 }, nextSong: { holds: () => false }, workoutVideo: async () => null,
+    console: { warn: (...args) => warnings.push(args) } });
+  await downloadRemainingSongs(run, 'playlist');
+  assert.equal(zips, 1, 'the background download reached the provider ZIP');
+  assert.equal(run.downloads.has(map), false, 'the failed download staged nothing');
+  assert.equal(warnings.length, 1, 'the ZIP failure is logged, not fatal');
+  assert.equal(posts, 1, 'the selection succeeded once before the ZIP failed');
+  const selection = await prepareWorkoutSong(map, 'playlist', { signal: new AbortController().signal, background: false, onProgress() {} }, run);
+  assert.equal(selection.packageId, imported.packageId);
+  assert.equal(selection.chartKey, final.chartKey);
+  assert.equal(zips, 2, 'the fallback fetched the provider ZIP again');
+  assert.equal(posts, 1, 'the fallback reuses the same pick/job: no second POST /v1/picks');
 });
