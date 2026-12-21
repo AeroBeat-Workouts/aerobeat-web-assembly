@@ -1,6 +1,10 @@
 # Restore Home weekly workout progress
 
-## Dec 20 — waiting for signed Home totals from integration owner 467
+## Dec 21 — waiting for signed Home totals from integration owner 467
+
+6:59 AM ET: Game `DD9EQs4N` passed 5/5 Guest checks. Desktop and phone totals stayed read-only. Winter Solstice art loaded. Desktop Activity remained unavailable. Demo `CWA9_XDq` was unchanged and not rerun. Evidence: `/tmp/home-b1916/latest210657`.
+
+## Dec 20
 
 8:45 PM ET: Game `35Xdo4hy` passed 5/5 Guest checks and demo `CWA9_XDq` passed 3/3. Both builds stayed stable. Desktop and phone totals stayed read-only. Desktop Game Activity remained unavailable. Evidence: `/tmp/home-b1916/latest202042`.
 
