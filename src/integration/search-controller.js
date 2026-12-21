@@ -2,7 +2,7 @@
 import { artwork } from './cover-variants.js';
 
 /** @typedef {import('@aerobeat/web-vendor-beatsaver').AeroBeatSaverVendorService} Vendor */
-/** @typedef {Awaited<ReturnType<Vendor['getMapById']>> & {readonly aerobeatReady?:boolean, readonly coverVariants?:import('./cover-variants.js').CoverVariants, readonly beatsaverDifficulties?:readonly number[]}} MapRecord */
+/** @typedef {Awaited<ReturnType<Vendor['getMapById']>> & {readonly completed?:boolean, readonly aerobeatReady?:boolean, readonly coverVariants?:import('./cover-variants.js').CoverVariants, readonly beatsaverDifficulties?:readonly number[]}} MapRecord */
 /** @typedef {Readonly<{query:string, tags:readonly string[], order:string, page:number, pages:number, total:number|null, results:readonly MapRecord[], selected:MapRecord|null, versionHash:string|null, loading:boolean, error:string, canNext:boolean, canPrevious:boolean}>} SearchSnapshot */
 /** @typedef {{provider:'beatsaver', mapId:string, versionHash:string, map:MapRecord, version:MapRecord['versions'][number]}} Selection */
 
@@ -121,6 +121,30 @@ export function createSearchController({ vendor, request, onSelect, onChange }) 
       const normalized = Object.freeze(tags.map((tag) => tag.trim().slice(0, 64)).filter(Boolean).slice(0, 16));
       return load(state.query, state.order, 0, normalized);
     },
+    /** Called only for completed plays in the current account.
+     * @param {{provider:string, mapId:string, versionHash?:string}} map */
+    async refreshPlayed(map) {
+      if (disposed || !map.mapId || !map.versionHash) return;
+      const mapId = map.mapId.toLowerCase(), versionHash = map.versionHash.toLowerCase();
+      /** @param {MapRecord} m */
+      const matches = m => m.providerId === map.provider && m.mapId.toLowerCase() === mapId
+        && m.versions[0]?.hash.toLowerCase() === versionHash;
+      const row = state.results.find(matches);
+      if (!row) return;
+      /** @param {MapRecord} previous @param {Partial<MapRecord>} patch */
+      function update(previous, patch) {
+        const next = Object.freeze({ ...previous, ...patch });
+        publish({ results: Object.freeze(state.results.map(m => m === previous ? next : m)),
+          selected: state.selected && matches(state.selected) ? Object.freeze({ ...state.selected, ...patch }) : state.selected });
+        return next;
+      }
+      // The frozen row doubles as a token: a new search or replay replaces it.
+      const completed = update(row, { completed: true });
+      if (!request) return;
+      const ready = await chartReadiness(request, [{ mapId, versionHash }]);
+      const available = ready.get(`${mapId}:${versionHash}`);
+      if (!disposed && available && state.results.includes(completed)) return update(completed, available).coverVariants;
+    },
     async loadMore() {
       if (disposed || state.loading || !state.canNext || state.error) return;
       const { query, order, page, tags, results } = state;
@@ -131,9 +155,11 @@ export function createSearchController({ vendor, request, onSelect, onChange }) 
       try {
         const next = await vendor.searchMaps({ text: query, order, page: page + 1, tags }, { signal: abort.signal });
         if (disposed || generation !== searchGeneration) return;
-        const merged = new Map(results.map(m => [m.mapId, m]));
-        const incoming = await withReadiness(next.maps.filter(m => !merged.has(m.mapId)));
+        const existing = new Set(results.map(m => m.mapId));
+        const incoming = await withReadiness(next.maps.filter(m => !existing.has(m.mapId)));
         if (disposed || generation !== searchGeneration) return;
+        // Completion may have refreshed retained rows while this page loaded.
+        const merged = new Map(state.results.map(m => [m.mapId, m]));
         for (const map of incoming) if (!merged.has(map.mapId)) merged.set(map.mapId, map);
         searchAbort = null;
         publish({ page: page + 1, pages: next.pages, total: next.total, results: Object.freeze([...merged.values()]) });

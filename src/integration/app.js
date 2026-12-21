@@ -108,7 +108,7 @@ const themeCatalog = /** @type {import("./theme-picker.js").ThemeCatalog} */ (th
 const round5ThemePreviews = { "frutiger-aqua": round5AquaPreview, "frutiger-aero": round5AeroPreview };
 /* global __AEROBEAT_THEME_KITS__ */
 const themeKits = __AEROBEAT_THEME_KITS__;
-import { fullPlaylistRun, guestProgress, saveGuestScore } from './playlist-scores.js';
+import { fullPlaylistRun, guestProgress, saveGuestScore, workoutPlaylist } from './playlist-scores.js';
 /** @returns {import("./theme-picker.js").PickerStorage | null} */
 const pickerStorage = () => { try { return globalThis.localStorage ?? null; } catch { return null; } };
 
@@ -1428,7 +1428,8 @@ function primaryView() {
     cards: priorDailies(content).map(playlistView),
     // Downloaded songs are Library destinations, not playlist-shaped Hero proxies.
     library: [] };
-  if (vertical.route === "search") return { ...shared, ...getSearchController().snapshot,
+  const completedSongs = vertical.lastWorkout?.owner === musicIdentity() ? vertical.completedSongs : undefined;
+  if (vertical.route === "search") return { ...shared, ...getSearchController().snapshot, completedSongs,
     playlists: getSearchController().snapshot.tags.length ? [] : playlistSearchResults(content, getSearchController().snapshot.query, vertical.publicMusic),
     infinite: true,
     searchPosition: vertical.searchPosition?.results === getSearchController().snapshot.results ? vertical.searchPosition : null,
@@ -1455,7 +1456,7 @@ function primaryView() {
       vertical.playlistPost?.id === vertical.playlist.id ? vertical.playlistPost.pending : undefined);
     const songProgress = song && (auth.athlete ? { mine: song.personal?.[0], last: song.personal?.[1],
       friends: song.friends, loading: song.loading } : guestProgress(pickerStorage(), `song:${board.id}`) ?? {});
-    return { ...view, model: previewScreenModel({ ...view, globalScores, songProgress, boardTitle: board?.title,
+    return { ...view, model: previewScreenModel({ ...view, globalScores, songProgress, completedSongs, boardTitle: board?.title,
       selectedSongId: song ? board?.id : null,
       boardCanCycle: boards.length > 1, charts: vertical.charts, sessionBoard: board && !song && sessionBoards.get(boardKey(vertical.playlist)),
       playlist: vertical.playlist, saved: playlistSaved(vertical.playlist), songEdits: vertical.songEdits, previewOrder: vertical.previewOrder,
@@ -1500,6 +1501,8 @@ function selectSearchResult({ provider, mapId, versionHash, map, version }) {
     vertical.error = "Only the latest map version can currently be generated.";
     refreshRound5(); return;
   }
+  // Vendor search returns upper-case keys; activity and readiness use lower-case BeatSaver IDs.
+  if (provider === 'beatsaver') mapId = mapId.toLowerCase();
   const selected = { id: mapId, provider, mapId, versionHash,
     ...(map.coverVariants && { coverVariants: map.coverVariants }),
     ...(map.beatsaverDifficulties && { beatsaverDifficulties: map.beatsaverDifficulties }),
@@ -1848,6 +1851,7 @@ function libraryView(route) {
   const bookmarks = [content.playlistOfTheDay, ...content.recommended, ...state.premium.archive,
     ...state.premium.forYou.map(entry => entry.playlist)].filter(playlistSaved);
   return menuIdentityView({ today: today || undefined, libraryOwner: owner, music,
+    lastWorkout: owner && vertical.lastWorkout?.owner === owner ? vertical.lastWorkout : null,
     libraryFeeds: { bookmarks, "your-workouts": authored },
     libraryState: vertical.libraryStates?.[route] ?? { filter: route === "archive" ? "daily" : route === "for-you" ? route : "recent" } });
 }
@@ -2642,7 +2646,9 @@ async function startRun(purpose, playlist, map, xr, queue = [map]) {
       recipe: reusable && JSON.stringify(preview.recipe) === JSON.stringify(recipe) ? preview.recipe : recipe, settings,
       guest: !auth.athlete, workoutOwner: auth.athlete?.athleteId, completionId: auth.athlete && purpose === 'play' ? crypto.randomUUID?.() : undefined,
       boardOwner: boardKey(playlist), queue: songs, position: Math.max(0, songs.indexOf(map)), songs: [] });
-    if (purpose === "play" && songs.length === playlist.maps.length) apiContent.playlistStarted(playlist);
+    // Keep Preview's prepared object, but use the same workout identity at both ends.
+    state.run.workout = workoutPlaylist(playlist);
+    if (purpose === "play" && !state.run.workout.singleSong && songs.length === playlist.maps.length) apiContent.playlistStarted(playlist);
     await playSong(state.run);
   } finally {
     starting = false;
@@ -2786,7 +2792,9 @@ async function playLibrarySong(run, selection, options, check) {
   const songId = songBoard(run.playlist, run.map)?.id;
   const eligible = run.purpose === 'play' && songId &&
     (run.guest ? !auth.athlete : auth.athlete && run.calorieOwner === dataAccountId());
-  game.setSongLeaderboard?.(eligible ? { id: songId, provider: run.map.provider, context: 'workout' } : null);
+  const single = run.workout?.singleSong && run.completionId && run.workoutOwner === auth.athlete?.athleteId;
+  game.setSongLeaderboard?.(eligible ? { id: songId, provider: run.map.provider, context: 'workout',
+    ...(single && { song: run.workout.id, playlist: run.workout.id, completionId: run.completionId }) } : null);
   options.onProgress({ phase: "Starting workout" });
   if (run.xr) await game.playInHostedVr(host, selection, playOptions);
   else await game.playInHosted(host, selection, playOptions);
@@ -2851,6 +2859,7 @@ function songEnded(run, end, s) {
     if (run.calorieOwner && run.calorieOwner === dataAccountId()) addCalories(pickerStorage(), run.calorieOwner, s.caloriesEstimate);
   }
   run.songs.push(result);
+  if (run.workout?.singleSong) run.songPending = s.songPost?.pending;
   if (run.purpose === 'play' && end === 'completed' && s.songRankable) {
     const id = songBoard(run.playlist, run.map)?.id;
     if (id && run.guest && !auth.athlete) saveGuestScore(pickerStorage(), `song:${id}`, result.score);
@@ -2913,9 +2922,21 @@ function backToMenu() {
     const points = run.songs.reduce((t, song) => t + (song.score ?? 0), 0);
     const sameOwner = run.guest ? !auth.athlete : auth.athlete && run.workoutOwner === auth.athlete?.athleteId;
     const workout = !partial && sameOwner && !run.guest && run.completionId;
-    const pending = sameOwner ? apiContent.playlistFinished(run.playlist, { partial, points, durationSec,
-      ...(workout && { leaderboard: leaderboardRun(run), completionId: run.completionId }) }) : undefined;
+    const playlist = run.workout ?? run.playlist;
+    const finish = sameOwner && (!playlist.singleSong || workout) ? apiContent.playlistFinished(playlist, { partial, points, durationSec,
+      ...(workout && { leaderboard: leaderboardRun({ ...run, playlist }), completionId: run.completionId }) }) : undefined;
+    // Home needs both the playlist credit and the song's points and calories.
+    const pending = run.songPending ? Promise.all([finish, run.songPending]).then(([status]) => status) : finish;
     if (workout) {
+      const last = vertical.lastWorkout = { owner: run.workoutOwner, playlist, pending };
+      if (playlist.singleSong) {
+        (vertical.completedSongs ??= new Set()).add(playlist.id);
+        // Readiness can still be stale before the completion writes land.
+        last.artwork = Promise.resolve(pending).then(() => {
+          if (vertical.lastWorkout === last && last.owner === auth.athlete?.athleteId)
+            return vertical.searchController?.refreshPlayed(run.map);
+        });
+      }
       void pending?.then(status => {
         if (status === 201 && run.workoutOwner === auth.athlete?.athleteId) void refreshHomeWeek();
       });
@@ -3116,6 +3137,12 @@ async function applyAthlete(finish = null) {
   clearPreviewPreparation();
   vertical.previewAuthGeneration = (vertical.previewAuthGeneration ?? 0) + 1;
   state.athleteTier = auth.tier;
+  if (vertical.lastWorkout && vertical.lastWorkout.owner !== musicIdentity()) {
+    vertical.lastWorkout = null;
+    vertical.completedSongs = null;
+    vertical.searchController?.dispose(); vertical.searchController = null;
+    vertical.searchPosition = null;
+  }
   if (myMusic.owner !== musicIdentity()) {
     myMusic.dispose();
     myMusic = newMusicLibrary();

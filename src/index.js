@@ -4279,7 +4279,7 @@ export class AeroGame extends HTMLElement {
           const score = award?.score ?? Number(p?.score ?? 0);
           if (this.hostedContinuationFeedback) this.hostedContinuationFeedback.score = score;
           return { servedLevel: difficultyLevels[difficulty], missingScore: p?.score == null || partitions.some(part => part?.score == null),
-            score, songRankable: Boolean(award?.songRankable && this.songLeaderboard), songPost: this.songPost, maxCombo: Number(p?.maxCombo ?? 0), hits, misses, state: g.session.state, timelinePositionMs: g.session.timelinePositionMs, athlete: this.lastAthleteResult, ...songActivity(g.session, this.sessionInputKind, p), ...this.songFever?.finish(g) }; })() : null;
+            score, songRankable: Boolean(award?.songRankable && this.songLeaderboard?.rankable), songPost: this.songPost, maxCombo: Number(p?.maxCombo ?? 0), hits, misses, state: g.session.state, timelinePositionMs: g.session.timelinePositionMs, athlete: this.lastAthleteResult, ...songActivity(g.session, this.sessionInputKind, p), ...this.songFever?.finish(g) }; })() : null;
         this.hostedPlayEndReason = reason;
         const flat = Boolean(this.hostedFlat);
         let stopFailure = null;
@@ -4756,8 +4756,11 @@ export class AeroGame extends HTMLElement {
           mode: mixed ? 'mixed' : variant?.mode, annotations, singletonKneeMs: singleton ? plan?.cues.map(cue => cue.phases.contactMs) ?? null : undefined,
         });
         // Authored fixed charts can play without an adaptive rating run.
-        if (!this.adaptiveRun && this.songAward.songRankable && this.songLeaderboard && this.athleteApi) {
+        const board = this.songLeaderboard;
+        if (!this.adaptiveRun && this.athleteApi && (board?.playlist || (board?.rankable && this.songAward.songRankable))) {
+          const { caloriesEstimate } = songActivity(gameplay.session, this.sessionInputKind, gameplay.scorePartitions?.[0]);
           this.submitSongPlay({ kind: "song_play", completed: true, input: this.sessionInputKind === "xr" ? "vr" : "webcam",
+            ...(board.playlist && caloriesEstimate !== undefined ? { calories: caloriesEstimate } : {}),
             durationSec: Math.round(gameplay.session.timelinePositionMs / 1000), score: { points: this.songAward.score } });
         }
       }
@@ -4804,12 +4807,15 @@ export class AeroGame extends HTMLElement {
     const api = this.athleteApi;
     if (!api) return;
     try {
-      const board = event.completed && this.songAward?.songRankable ? this.songLeaderboard : null;
-      const submission = board ? Object.freeze({ ...event, song: `${board.provider}:${board.id}`, context: board.context,
-        partial: false, completionId: crypto.randomUUID(), leaderboard: { id: board.id } }) : event;
+      const board = event.completed ? this.songLeaderboard : null;
+      const ranked = board?.rankable && this.songAward?.songRankable;
+      const submission = ranked || board?.playlist ? Object.freeze({ ...event, song: board.song ?? `${board.provider}:${board.id}`,
+        ...(board.playlist ? { playlist: board.playlist } : {}), context: board.context,
+        partial: false, completionId: board.completionId ?? crypto.randomUUID(),
+        ...(ranked ? { leaderboard: { id: board.id } } : {}) }) : event;
       this.lastAthletePlayEvent = submission;
       const pending = Promise.resolve(api.postPlay(submission)).catch((error) => console.warn("Athlete activity:", error instanceof Error ? error.message : String(error)));
-      if (board) this.songPost = { id: board.id, pending };
+      if (ranked || board?.playlist) this.songPost = { id: board.id, pending };
     } catch (error) { console.warn("Athlete activity:", error instanceof Error ? error.message : String(error)); }
   }
 
@@ -4825,9 +4831,11 @@ export class AeroGame extends HTMLElement {
     if (api === null) this.setAthleteDifficulty(null);
   }
 
-  /** Host eligibility for one song only. @param {{id:string, provider?:string, context:string}|null} board */
+  /** A standalone playlist records private completion even when ranking is disabled.
+   * @param {{id:string, provider?:string, context:string, rankable?:boolean, song?:string, playlist?:string, completionId?:string}|null} board */
   setSongLeaderboard(board) {
-    this.nextSongLeaderboard = board?.id ? { id: board.id, provider: board.provider ?? 'beatsaver', context: board.context } : null;
+    this.nextSongLeaderboard = board?.id ? { id: board.id, provider: board.provider ?? 'beatsaver', context: board.context, rankable: board.rankable !== false,
+      song: board.song, playlist: board.playlist, completionId: board.completionId } : null;
   }
 
   /** Host playlist option for the next Play: 'auto' or 1..5 (Easy..ExpertPlus), returns effective value.

@@ -33,6 +33,13 @@ function feed(filter, body, today) {
 // History contains identities, not playable queues. Resolve them against the current
 // athlete and released catalog, preserving server order rather than release date.
 async function recent(plays, view, actions, current) {
+  // Keep the last playable map available when external metadata is offline.
+  const last = view.lastWorkout;
+  const single = last?.playlist.singleSong && last.playlist;
+  if (single && last.accepted && !last.seen) {
+    if (plays?.some(play => play.song === single.id)) last.seen = true;
+    else plays = [{ kind: 'song_play', song: single.id }, ...(plays ?? [])];
+  }
   if (!plays?.length) return [];
   const playlists = new Map(), songs = new Map();
   function index(p) {
@@ -50,6 +57,7 @@ async function recent(plays, view, actions, current) {
   for (const map of songsPlaylist(view.music).maps) {
     if (map.songId) songs.set(`upload:${map.songId}`, map);
   }
+  if (single) songs.set(single.id, single.maps[0]);
   const missing = new Set(plays.filter(p => p.kind === 'playlist_play' && p.playlist && !playlists.has(p.playlist))
     .map(p => p.playlist));
   for (const id of missing) {
@@ -67,6 +75,7 @@ async function recent(plays, view, actions, current) {
     if (play.kind === 'playlist_play') return playlists.get(play.playlist);
     const map = play.kind === 'song_play' && songs.get(play.song);
     if (!map) return null;
+    if (single && play.song === single.id) return { ...single, completed: true };
     return { id: play.song, name: map.songName || map.name, source: map.provider === 'upload' ? 'my-music' : 'beatsaver-search',
       owner: map.mapper, cover: map.cover, maps: [map] };
   }).filter(Boolean);
@@ -142,6 +151,11 @@ export function renderLibraryV2(kit, initial, actions) {
     refresh();
     if (!path) return;
     try {
+      const last = filter === 'recent' && view.lastWorkout;
+      if (last) {
+        last.accepted = await last.pending === 201;
+        if (!current()) return;
+      }
       const response = await actions.request(path);
       if (removed || token !== epoch) return;
       if (response.status !== 200) throw new Error('Library request failed');
@@ -149,6 +163,13 @@ export function renderLibraryV2(kit, initial, actions) {
         : feed(filter, response.body, view.today).sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
       if (!current()) return;
       remote = rows;
+      const played = last && rows.find(p => p.id === last.playlist.id);
+      if (played && last.artwork) void last.artwork.then(variants => {
+        if (!current() || !variants) return;
+        played.coverVariants = variants;
+        played.maps = [{ ...played.maps[0], coverVariants: variants }];
+        refresh();
+      });
     } catch {
       if (removed || token !== epoch) return;
       error = 'Could not load workouts.';

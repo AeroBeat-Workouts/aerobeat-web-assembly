@@ -872,7 +872,7 @@ export const isApiPlaylist = (playlist) => playlist?.source === "aerobeat-api";
  */
 export function activityBody(event) {
   if (event.kind === "playlist_play") {
-    if (!isApiPlaylist(event.playlist)) return null;
+    if (!isApiPlaylist(event.playlist) && !event.playlist.singleSong) return null;
     const f = event.finished;
     const start = { kind: "playlist_play", playlist: event.playlist.id };
     if (!f) return start;

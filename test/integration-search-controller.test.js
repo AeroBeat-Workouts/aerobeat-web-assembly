@@ -46,6 +46,79 @@ test('Guest readiness matches exact latest hashes, batches new rows and ignores 
   assert.deepEqual(controller.select().map.beatsaverDifficulties, [4]);
 });
 
+const played = { provider: 'beatsaver', mapId: 'AB12', versionHash: HASH_A.toUpperCase() };
+const coverVariants = { png: 'https://example.org/a.png', ktx256: 'https://example.org/a.ktx2' };
+const refreshed = { status: 200, body: { maps: [{ mapId: 'ab12', sourceVersionHash: HASH_A,
+  ready: true, beatsaverDifficulties: [4], coverVariants }] } };
+
+test('completion refreshes only the played version and retains Search and selection', async () => {
+  const { vendor, calls } = harness((_, n) => json(n === 1 ? collection([map(), map('beef')]) : map()));
+  const pending = deferred(), requests = [];
+  const controller = createSearchController({ vendor, request: async (_, options) => {
+    requests.push(options.body.maps);
+    return requests.length === 1 ? { status: 503 } : pending.promise;
+  } });
+  await controller.searchInput('Spider Dance');
+  await controller.highlight('AB12');
+  const before = controller.snapshot;
+  await controller.refreshPlayed({ ...played, versionHash: HASH_B });
+  await controller.refreshPlayed({ ...played, provider: 'other' });
+  assert.equal(controller.snapshot, before);
+  const refresh = controller.refreshPlayed(played);
+  assert.equal(controller.snapshot.results[0].completed, true);
+  assert.equal(requests.length, 2);
+  assert.deepEqual(requests[1], [{ mapId: 'ab12', sourceVersionHash: HASH_A }]);
+  pending.resolve(refreshed);
+  await refresh;
+  const { results, selected, ...rest } = controller.snapshot;
+  assert.deepEqual({ ...rest, results: before.results, selected: before.selected }, before);
+  assert.equal(results[1], before.results[1]);
+  for (const record of [results[0], selected]) {
+    assert.equal(record.completed, true);
+    assert.deepEqual(record.coverVariants, coverVariants);
+    assert.deepEqual(record.beatsaverDifficulties, [4]);
+    assert.equal(record.aerobeatReady, true);
+  }
+  assert.equal(calls.length, 2);
+});
+
+test('paging keeps a completion received while waiting for the next page', async () => {
+  const page = deferred();
+  const { vendor } = harness((_, n) => n === 1 ? json(collection()) : page.promise);
+  const controller = createSearchController({ vendor });
+  await controller.start();
+  const loading = controller.loadMore();
+  await controller.refreshPlayed(played);
+  assert.equal(controller.snapshot.loading, true);
+  page.resolve(json(collection([map('beef')], 1)));
+  await loading;
+  assert.equal(controller.snapshot.results.length, 2);
+  assert.equal(controller.snapshot.results[0].completed, true);
+});
+
+test('failed readiness keeps completion; stale refresh cannot publish after replay, search or disposal', async () => {
+  for (const change of ['replay', 'search', 'dispose']) {
+    const { vendor } = harness(() => json(collection()));
+    const pending = deferred();
+    let count = 0;
+    const controller = createSearchController({ vendor, request: async () => {
+      if (++count === 2) return pending.promise;
+      throw new Error('offline');
+    } });
+    await controller.start();
+    const refresh = controller.refreshPlayed(played);
+    if (change === 'replay') await controller.refreshPlayed(played);
+    if (change === 'search') await controller.search('new');
+    if (change === 'dispose') controller.dispose();
+    const current = controller.snapshot;
+    pending.resolve(refreshed);
+    await refresh;
+    assert.equal(controller.snapshot, current);
+    assert.equal(current.results[0].completed, change === 'search' ? undefined : true);
+    assert.equal(current.results[0].coverVariants, undefined);
+  }
+});
+
 test('readiness outage keeps search results and does not claim missing charts', async () => {
   const { vendor } = harness(() => json(collection()));
   const controller = createSearchController({ vendor, request: async () => { throw new Error('unavailable'); } });

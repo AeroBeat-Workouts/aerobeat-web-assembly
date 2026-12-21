@@ -41,6 +41,14 @@ test('public Search formats genuine provider facts, unknown bookmark and unsuppo
   assert.equal(f.find('search-song-0'),undefined);assert.equal(f.find('search-workout'),undefined);
   assert.equal(f.find('search-version-0'),undefined,'no legacy row aliases');assert.equal(f.find('search-submit'),undefined,'native keyboard submit is the only submission control');
 });
+test('Search shows retained completion and account song keys without confusing map origins', t => {
+  const { view } = fixture(t);
+  const results = [{ ...view.results[0], mapId: 'AB12' }, { ...view.results[1], completed: true },
+    { ...view.results[2], mapId: 'AB12', providerId: 'other' }];
+  const model = searchScreenModel({ ...view, results, completedSongs: new Set(['beatsaver:ab12']) });
+  assert.deepEqual(model.results.map(m => m.completed), [true, true, false]);
+});
+
 test('Search never sends provider artwork to the cache or borrows another version’s cover', t => {
   const {view} = fixture(t);
   const calls = [];
@@ -109,6 +117,8 @@ test('XR page filters intersect, preserve provider IDs and reset for a new page'
   assert.equal(f.find('search-result-2'),undefined);
   f.press('search-tab-time');f.press('search-radio-1');
   assert.equal(f.find('search-result-1'),undefined);
+  f.screen.update({...f.view,results:results.map(m=>({...m,completed:true}))});
+  assert.equal(f.find('search-result-1'),undefined,'completion preserves both filters');
   f.press('search-result-0');assert.deepEqual(f.calls.map(c=>c.slice(0,2)),[['openResult','actual-2']]);
   f.press('search-radio-0');assert.ok(f.find('search-result-1'));
   f.screen.update({...f.view,page:2,results:[...results]});assert.ok(f.find('search-result-2'));
