@@ -1877,7 +1877,7 @@ test('activated Friends/Privacy/Themes retain the same shared factory/framing', 
   assert.match(framing, /framedScreens: new Set\(\['home', 'weekly-goal', 'preview', 'results', 'search', 'library', 'create', 'archive', 'for-you', 'settings', 'audio', 'avatar', 'icon', 'achievements', 'multiplayer', 'settings-rewards', 'settings-more', 'settings-friends', 'privacy-policy', 'info', 'friends', 'account', 'options', 'privacy', 'themes', 'camera-menu-controls', \.\.\.ONBOARDING_V2_ROUTES\]\)/);
   const routes = source.match(/sharedRoutes: \[([^\]]+)\]/)?.[1];
   assert.ok(routes);
-  for (const route of ['home', 'preview', 'search', 'settings', 'friends', 'account', 'options', 'privacy', 'themes', 'playing', 'paused', 'between']) assert.ok(routes.includes(`"${route}"`), `shared route ${route}`);
+  for (const route of ['home', 'preview', 'search', 'library', 'lobby', 'create', 'recordings', 'removed', 'sign-in', 'settings', 'friends', 'account', 'options', 'privacy', 'themes', 'playing', 'paused', 'between']) assert.ok(routes.includes(`"${route}"`), `shared route ${route}`);
   assert.ok(routes.includes('...ONBOARDING_V2_ROUTES'));
   assert.doesNotMatch(routes, /["']more["']/);
   assert.doesNotMatch(source, /route === "more"/); // No standalone More destination.

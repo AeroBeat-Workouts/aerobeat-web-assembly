@@ -84,6 +84,7 @@ import { preparationFailureDetails } from '../src/integration/song-preparation.j
 import { installRound5CanvasObserver, captureRound5Snapshot } from './round5-capture-observation.mjs';
 import { installRound5BootObserver, assessRound5Boot } from './round5-boot-observation.mjs';
 import { menuToastMatches, witnessedBetweenResume } from './round5-checkpoint-witness.mjs';
+import { checkSharedMenuExits } from './shared-menu-exits.mjs';
 import { workoutAccountConfig } from './workout-account-fixture.mjs';
 import { featureProofConfig, readKneeLockFeature, readPreviewViewsFeature, readPreviewFeatureIntent, observeFeatureMediaPipeRequests, installFeatureFailureSanitizer, installKneeFeatureInput, installModifierFeatureObservation, assessMirroredFeature, assessAccessibilityFeature, assessPlaybackFeature } from './feature-proof-scenarios.mjs';
 import { installFeatureProofMedia } from './feature-proof-media.mjs';
@@ -110,7 +111,7 @@ if (!['flat', 'vr'].includes(round5Mode) || !['flow', 'boxing', 'mixed'].include
 const journeyFlag = String(flag('journey') ?? 'all');
 const journeys = journeyFlag === 'all' ? ALL : journeyFlag.split(',');
 // The focused camera diagnosis is opt-in, never a substitute for the full default suite.
-if (!journeys.every((j) => ALL.includes(j) || j === 'round5-camera' || j === 'round5-settings-version' || j === 'round5-account-capture' || j === 'round5-startup' || j === 'quest2-legibility' || j === 'workout-entitlements')) { console.log(`FAIL setup :: unknown --journey=${journeyFlag} (${ALL.join(' | ')} | all)`); process.exit(1); }
+if (!journeys.every((j) => ALL.includes(j) || j === 'round5-camera' || j === 'round5-shared-exits' || j === 'round5-settings-version' || j === 'round5-account-capture' || j === 'round5-startup' || j === 'quest2-legibility' || j === 'workout-entitlements')) { console.log(`FAIL setup :: unknown --journey=${journeyFlag} (${ALL.join(' | ')} | all)`); process.exit(1); }
 if (quest2Legibility && (journeys.length !== 1 || flag('round5-mode') === 'flat')) throw new Error('quest2-legibility requires its own native VR journey');
 // Fail before browser launch when the approved public metrics have not been published/intaken.
 // Focused private-review smoke: existing Round5 runner, real guest Flow, no account/options detours.
@@ -585,7 +586,7 @@ async function openJourney(journey, { touch = false, xr = false, camera = false,
     // Installed before navigation: readiness waits cannot erase an earlier stock-menu frame.
     await context.addInitScript(installRound5BootObserver);
   }
-  if (vrSmoke || nativeBriefMenu || todayDaily || widthWorldSmoke) await context.addInitScript({ content: `window.__captureVrSmokeFrame = ${captureVrSmokeFrame.toString()};` });
+  if (vrSmoke || nativeBriefMenu || todayDaily || widthWorldSmoke || journey === 'round5-shared-exits') await context.addInitScript({ content: `window.__captureVrSmokeFrame = ${captureVrSmokeFrame.toString()};` });
   if (round5CaptureObservation && journey !== 'quest2-legibility') {
     await context.addInitScript(installRound5CanvasObserver);
     await context.addInitScript(() => addEventListener('DOMContentLoaded', () => {
@@ -711,7 +712,7 @@ async function openJourney(journey, { touch = false, xr = false, camera = false,
       writeFileSync(path.join(outDir, `${state}-frame.json`), JSON.stringify(frame, null, 2));
       must(`${state} actual nonblack XR layer readback with native left-eye viewport`, frame.nonblackPixels > 0 && frame.leftNonblackPixels > 0);
     }
-    if ((todayDaily || widthWorldSmoke || nativeBriefMenu) && await ev(() => Boolean(window.__integration?.menu?.xr?.active))) {
+    if ((todayDaily || widthWorldSmoke || nativeBriefMenu || journey === 'round5-shared-exits') && await ev(() => Boolean(window.__integration?.menu?.xr?.active))) {
       const { canvasPng, leftEyePng, ...frame } = await ev(() => window.__captureVrSmokeFrame());
       writeFileSync(path.join(outDir, `${state}-canvas.png`), Buffer.from(canvasPng.split(',')[1], 'base64'));
       writeFileSync(path.join(outDir, `${state}-left-eye.png`), Buffer.from(leftEyePng.split(',')[1], 'base64'));
@@ -4037,6 +4038,10 @@ async function round5FirstVertical(J) {
     }
     must(`${J.j} native setup reaches Home with real content`, await route('home') && await until(page, () => { const c = window.__integration.content; return c?.recommended?.length >= 3 && c.recommended.every((p) => p.maps.length > 0 && p.source !== 'loading'); }, null, 90000));
     await sameWorld('Setup to Home'); if (!accountOnly) await snapshot('home');
+    if (J.j === 'round5-shared-exits') {
+      await checkSharedMenuExits({ page, select, snapshot, xr: vrMode });
+      noErrors(J, J.j); return;
+    }
     if (J.j === 'round5-first-vertical' && round5Mode === 'flat') {
       await checkSettingsThenCalibrate();
       await page.mouse.move(1, 1);
@@ -4811,10 +4816,11 @@ async function quest2LegibilityJourney(J) {
 }
 
 const shot = (J, state) => J.shot(state);
-const RUN = { home, 'flat-play': flatPlay, 'flat-test': flatTest, touch, 'settings-theme': settingsTheme, library, vr, webcam, advance, controls, auth, 'vr-signin': vrSignin, 'vr-advance': vrAdvance, 'friends-setup': friendsSetup, friends: friendsJourney, 'friends-privacy': friendsPrivacy, 'sms-consent': smsConsent, 'quest2-legibility': quest2LegibilityJourney, 'round5-first-vertical': round5FirstVertical, 'round5-camera': round5FirstVertical, 'round5-startup': round5FirstVertical, 'round5-settings-version': round5FirstVertical, 'round5-account-capture': round5FirstVertical, 'workout-entitlements': round5FirstVertical };
+const RUN = { home, 'flat-play': flatPlay, 'flat-test': flatTest, touch, 'settings-theme': settingsTheme, library, vr, webcam, advance, controls, auth, 'vr-signin': vrSignin, 'vr-advance': vrAdvance, 'friends-setup': friendsSetup, friends: friendsJourney, 'friends-privacy': friendsPrivacy, 'sms-consent': smsConsent, 'quest2-legibility': quest2LegibilityJourney, 'round5-first-vertical': round5FirstVertical, 'round5-shared-exits': round5FirstVertical, 'round5-camera': round5FirstVertical, 'round5-startup': round5FirstVertical, 'round5-settings-version': round5FirstVertical, 'round5-account-capture': round5FirstVertical, 'workout-entitlements': round5FirstVertical };
 const OPTIONS = { 'round5-camera': { camera: true, captureViewport: { width: 1600, height: 1000 } }, touch: { touch: true }, vr: { xr: true }, 'vr-signin': { xr: true }, 'vr-advance': { xr: true }, webcam: { camera: true },
   'round5-first-vertical': { xr: round5Mode === 'vr', camera: round5Mode === 'flat', touch: round5Input === 'touch', captureViewport: round5Mode === 'vr' ? { width: 1280, height: 800 } : { width: 1600, height: 1000 } } };
 OPTIONS['quest2-legibility'] = { xr: true, camera: false, captureViewport: { width: 1600, height: 1000 } };
+OPTIONS['round5-shared-exits'] = OPTIONS['round5-first-vertical'];
 OPTIONS['round5-startup'] = OPTIONS['round5-first-vertical'];
 OPTIONS['round5-settings-version'] = OPTIONS['round5-first-vertical'];
 OPTIONS['round5-account-capture'] = OPTIONS['round5-first-vertical'];

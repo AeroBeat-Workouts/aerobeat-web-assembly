@@ -4,6 +4,14 @@ Every Game page load or refresh opens the input chooser. Mouse browsing lasts on
 
 Deployable composition shell for the full-parent, reconnectable `<aero-game>` Web Component.
 
+## Shared menu rule
+
+Use the shared screen host for every new Game panel and notice. Provide a working way out in both flat and immersive mode. Do not mount a private kit, stock menu or visible HTML overlay. Upload Songs uses the shared keyboard in VR; the native file picker is available outside VR.
+
+`node --test test/integration-shared-ui.test.js` checks integration code and the HTML shell. Its counted legacy sites are a ceiling, not templates: old Friends and My Music helpers, playlist creation/sharing, stock settings/library and service notices. Keep platform actions (XR resume, download, hidden file picker), accessibility status and build identification separate from screens.
+
+Run `scripts/e2e-integration.mjs` with `--journey=round5-shared-exits --round5-mode=flat`, then `--round5-mode=vr`, using the usual built entry and browser. This checks Guest Account and the six main destinations from Home, including the actual Home return. Add a round trip for new destinations. Test account-only and deep-link screens with their own prerequisites.
+
 ## Signed achievements
 
 Settings → Achievements reads the signed-in athlete's current server collection when opened. All includes workout, seasonal and level awards returned by the service; Earned uses the server's award timestamp, regardless of Pro status. Switching accounts or signing out clears the displayed collection. Failed reads never grant an award; reopen Achievements to retry. Guest rows are informational only. Opening this screen does not record a workout or change rewards.
