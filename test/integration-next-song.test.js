@@ -400,7 +400,7 @@ function producedHostRun({ auth = { athlete: null }, posted, xr = false, hostedA
   const endHandler = app.slice(app.indexOf('game.addEventListener("aerobeat-hosted-play-end"'), app.indexOf('// Leaving VR during'));
   const ending = app.slice(app.indexOf('function songEnded('), app.indexOf('// Flat and VR: hosted teardown'));
   const maps = [{ id: 'current', songName: 'Current' }, { id: 'next', songName: 'Next' }, { id: 'not-next', songName: 'Later' }, ...(extraMap ? [{ id: 'fourth', songName: 'Fourth' }] : [])];
-  const playlist = { name: 'Unit playlist', maps }, state = { mode: 'menu', run: null, athleteTier: 'paid' }, calls = [], views = [], mounts = [], hostCalls = [], takes = [], authored = [], setups = [], ended = [], finishes = [];
+  const playlist = { name: 'Unit playlist', maps }, state = { mode: 'menu', run: null, athleteTier: 'paid', beatEffects: true }, calls = [], views = [], mounts = [], hostCalls = [], takes = [], authored = [], setups = [], ended = [], finishes = [];
   const snapshot = { session: { state: 'playing', purpose } }, startingHost = deferred(), entered = deferred(), hosting = { promise: startingHost.promise };
   const flatUi = {}, listeners = {}, cleanup = { promise: Promise.resolve() }, endCalls = [], updates = [], notes = [];
   let clears = 0;
