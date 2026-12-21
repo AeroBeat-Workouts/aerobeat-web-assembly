@@ -1,7 +1,7 @@
 import { isNarrow, narrowFramedScreens, buildHomeV2Bars as kitBars, NAV_OPTIONS } from '@aerobeat/web-ui/menu-kit';
 import { createComingSoonScreen, createHomeScreen, createLibraryScreen, createSettingsScreen } from '@aerobeat/web-ui/screens';
 import { mountScreen } from './shared-screen.js';
-import { state, cover, PLAYLISTS, LIBRARY } from './data.js';
+import { state, cover, PLAYLISTS, LIBRARY, currentProfileIcon } from './data.js';
 import { nextPlaylists } from './playlist-samples.js';
 import { weeklyGoalState } from './screens-weekly-goal.js';
 import { demoAction } from './demo-picker.js';
@@ -210,6 +210,7 @@ export function buildHomeV2Bars(ctx) {
   const name = () => state.account === 'guest' ? 'Guest' : state.handle.split('#')[0];
   // Getters: the persistent bars redraw in place, so copy is read at draw time.
   const account = {
+    get icon() { return currentProfileIcon(); },
     get label() { return name(); },
     get initial() { return name().slice(0, 1).toUpperCase(); },
     get subLabel() { return state.account === 'guest' ? 'Log in to save' : state.account === 'premium' ? 'Pro Athlete' : 'Free Athlete'; },

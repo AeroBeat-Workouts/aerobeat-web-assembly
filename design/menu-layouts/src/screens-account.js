@@ -11,7 +11,7 @@ import { C, SOFT, T, fitText, glyph, crown, sunPill, toggle, rr, wrapLines,
 // scalar exports are fixed DESKTOP defaults, so phone and VR sizes come only from here.
 import { TEXT_MIN, BODY, H1, H2, H3, TARGET_MIN, TARGET_GAP, CENTRE, LABEL_SM, liveOnboardingGeometry } from './tokens.js';
 import { themeRows } from './theme-seam.js';
-import { state, FRIENDS, FEED, REACTIONS, REQUESTS, isPaid, signedIn } from './data.js';
+import { state, FRIENDS, FEED, REACTIONS, REQUESTS, isPaid, signedIn, currentProfileIcon } from './data.js';
 import { buildOnboardingNav } from './onboarding-nav.js';
 import { mockPill } from './screens.js';
 import qrcode from './vendor/qrcode.js';
@@ -214,13 +214,6 @@ function drawQrCard(g, W, L, url) {
 // ---------------------------------------------------------------------------------------------
 // Account: sign in/out, tier, handle, friend code, subscription, privacy, notifications, friends
 // ---------------------------------------------------------------------------------------------
-/** The avatar as already-decoded artwork for shared presenters (an offscreen canvas of the mock painter). */
-function avatarImage(id = state.avatar, size = 80) {
-  if (!id) return null;
-  const c = document.createElement('canvas'); c.width = c.height = size;
-  drawMockAvatar(c.getContext('2d'), size / 2, size / 2, size / 2, id);
-  return c;
-}
 // Review fixture trend (normalized 0..1 heights); the presenter never invents one.
 const TREND = Array.from({ length: 26 }, (_, i) => Math.sin(i * 0.5) * 0.3 + i / 26 * 0.6 + 0.1);
 /** Account: the kit's shared Account presenter; this host supplies the mock identity/progress and routes row IDs. */
@@ -235,8 +228,8 @@ function account(ctx) {
   const row = (id, label, extra = {}) => ({ id, label, sub: null, value: null, disabled: false, locked: false, ...extra });
   return mountScreen(ctx, createAccountScreen, { model: {
     signedIn: signedIn(), signInDisabled: false, showBack: !ctx.sharedBars, backDisabled: false,
-    account: { handle: state.handle, initial: state.handle?.[0]?.toUpperCase() ?? null, tierLabel: `${paid ? 'Premium' : 'Free'}${teen ? ' · teen account' : ''}`,
-      friendCode: 'K7QM-2P', scoreLabel: teen ? 'from 18' : String(state.score), avatar: avatarImage() },
+    account: { handle: state.handle, initial: state.handle?.[0]?.toUpperCase() ?? null, tierLabel: paid ? 'Premium' : 'Free',
+      friendCode: 'K7QM-2P', scoreLabel: teen ? 'from 18' : String(state.score), avatar: null, icon: currentProfileIcon() },
     progress: { dayStreak: state.streak ?? null, weekStreak: state.weekStreak ?? 3, totalHours: state.totalHours ?? 24, weekMinutes: state.weekMinutes ?? null,
       trendPoints: paid ? TREND : null, trendsLocked: !paid, disabled: false },
     rows: [
