@@ -2,7 +2,11 @@
 
 Dec 18, 2026 · aerobeat-web-assembly-xyquq #1933 · owner session-a6479cff-da53-4f1a-9b6c-ea32ca4227c1 for bb75 · goal cap Maximum safe integer. Derrick approved feia6 at 10:46 AM ET; approval and Create correction recorded verbatim and summarized respectively on xyquq. Build approved by bb75. Backend 2 confirmed the installed API at 5:44 PM ET: 4fcda894, revision 0e4791d8-8b6a-40bb-9e2a-5847336f332f, health 6/6 before and after. Both Latest Guest Preview and Search checks passed. Mix points and whole-song accuracy verified locally. 467 integrated 79288db6 in 878a3fc7. Next: confirm served Mix Results and capture scheduled playlist Results, reopened Personal and matching Global response/render (55fdl #1904 and 55fdl.3 #1911). Installed score retention, authorized uploads and catalog reconciliation remain open. Accuracy explained (owum2); no scoring change. Spark-D synthetic upload and score retention passed locally. No Pico builds or services tonight. Guest Search 570 completed on local Game 5bad5295 with installed reads. Review the scored flow independently before asking 467 to publish. Keep synthetic score writes on the isolated local service only. Keep playlist boards accessible. Bases from 467: Game 2609a820, SDK 4a9e8d42, Demo adb14347. Topic review/xyquq-song, Demo review/xyquq-demo. No deployment or independent shared workouts.
 
-## Current check — Dec 21, 4:40 PM ET
+## Next check — Dec 21, 5:08 PM ET
+
+Integration (0ruxr) built Game d201efb9 / Ci5STGIQ on Spark D. Publication is on hold pending bb75 clearance after restart. At 5:05 PM ET Latest still served Game BKyZKd-e and UI Chn1aW6I. Wait for the actual published build ID, then verify one signed workout count (nebx6/kpy7a) and signed appearance restore and peer display (4dmr8) with the authorized owners. Backend 3 started the base-chart pilot; it does not supply hosted variants for scoring yet.
+
+## Offline scoring — Dec 21, 4:40 PM ET
 
 xyquq.4: 2c761 Mixed with knees passed 20/20 offline checks across five levels, turns off and 360°, XR and camera. The service and game used the same forward base for both selections. An independent count by time interval matched every scheduled target. Expert had 1,001 forward notes. Turns off: 552 Flow + 154 Boxing + 3 knees = 709 targets. With 360°: 530 + 148 + 3 = 681. A synthetic 10,000 points became 14,118 and 14,699 respectively on both inputs. These are staged 1.2.8 charts, not installed playback or catalog coverage.
 
