@@ -924,6 +924,9 @@ function syncFlatGameplay(gameplay = flatUi.session) {
   const session = gameplay?.session;
   if (["completed", "stopped"].includes(session?.state)) {
     const run = state.run, view = flatGameView(), next = run.queue[run.position + 1];
+    // nxvov: the final song has no Up Next. Keep the current screen through the
+    // native dwell; the hosted end goes straight to Playlist Complete.
+    if (!next) return;
     // Native owns the actual completion dwell and end event. Display it without
     // recording a result, advancing a song, or restoring the old bitmap HUD.
     showFlatGameplay("between", { ...view, busy: true, preparing: true,

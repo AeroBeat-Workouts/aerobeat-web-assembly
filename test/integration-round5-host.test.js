@@ -1249,7 +1249,7 @@ test('Workout calories include live completion once; only song end credits the s
   c.auth.api = { friends: { async me() { return { ageBand: 'adult' }; } } };
   c.game.sessionInputKind = 'xr';
   run.calorieOwner = 'one';
-  run.queue.push({ id: 'second' });
+  run.queue.push({ id: 'second' }, { id: 'third' }); // nxvov: a non-final song keeps its Up Next dwell
   run.songs.push({ index: 0, map: run.map, end: 'completed', caloriesEstimate: 2.45 });
   run.position = 1; run.map = run.queue[1];
   c.probe.mountFlatGameplay(run);
@@ -1277,7 +1277,7 @@ test('Workout calories include live completion once; only song end credits the s
 
 test('Workout totals survive preparation failure, retry, countdown and native completion dwell', () => {
   const f = fixture(), c = f.context, run = runFixture(f, true);
-  run.queue.push({ id: 'second' }, { id: 'third' });
+  run.queue.push({ id: 'second' }, { id: 'third' }, { id: 'fourth' }); // nxvov: non-final dwell
   run.songs.push({ index: 0, map: run.map, end: 'completed', hits: 7, timelinePositionMs: 90000 },
     { index: 1, map: run.queue[1], end: 'completed', hits: 12, timelinePositionMs: 120000 });
   run.position = 2; run.map = run.queue[2];
@@ -1527,7 +1527,7 @@ for (const xr of [false, true]) test(`${xr ? 'XR' : 'flat'} stale Pause completi
 });
 
 for (const xr of [false, true]) test(`${xr ? 'XR' : 'flat'} external Pause reads no repeated full snapshot; completed/stopped retain genuine dwell`, () => {
-  const f = fixture(), { context: c, menu } = f; runFixture(f, xr);
+  const f = fixture(), { context: c, menu } = f; runFixture(f, xr).queue.push({ id: 'second', songName: 'Second song' });
   let reads = 0;
   c.game.getSnapshot = () => { reads++; return { services: { gameplay: { session: { state: 'paused_manual', timelinePositionMs: 2000 } } } }; };
   c.probe.syncFlatGameplay({ session: { state: 'paused_manual', timelinePositionMs: 2000 } });
@@ -1544,6 +1544,15 @@ for (const xr of [false, true]) test(`${xr ? 'XR' : 'flat'} external Pause reads
     assert.equal(c.state.mode, 'game', 'authoritative hosted-end still owns advancement');
     assert.equal(f.calls.some(v => ['song-ended', 'play-song'].includes(v[0])), false);
   }
+});
+
+// nxvov: Derrick saw Up Next flash before Playlist Complete on the final song.
+for (const xr of [false, true]) for (const state of ['completed', 'stopped']) test(`${xr ? 'XR' : 'flat'} final-song ${state} dwell never shows Up Next`, () => {
+  const f = fixture(), { context: c, menu } = f; runFixture(f, xr);
+  c.probe.syncFlatGameplay({ session: { state } }); menu.tick();
+  assert.notEqual(c.round5Host.route, 'between', 'no Up Next panel after the last playlist song');
+  assert.equal(f.calls.some(v => v[0] === 'between-v2-render'), false);
+  assert.equal(c.state.mode, 'game', 'authoritative hosted-end still owns Playlist Complete');
 });
 
 for (const xr of [false, true]) test(`${xr ? 'XR' : 'flat'} actual Playing binds lightweight native HUD values and clears unknown feedback without full frame snapshots`, () => {
