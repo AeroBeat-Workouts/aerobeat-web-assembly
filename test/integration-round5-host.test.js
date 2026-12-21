@@ -353,7 +353,7 @@ function fixture({storage, search = ''} = {}) {
     ISSUE_CHOICES, playlistIssueContext, issueFormUrl,
     Image: class {}, HTMLVideoElement: class {},
     document: { getElementById() { return null; }, querySelector() { return { click() { calls.push(['camera']); } }; } },
-    nextSong: { clear() { calls.push(['next-clear']); }, start(owner, map, via) { calls.push(['preview-prepare', owner, map, via]); } },
+    nextSong: { clear() { calls.push(['next-clear']); }, start(owner, map, via) { calls.push(['preview-prepare', owner, map, via]); return Promise.resolve({}); } }, // Like the real start: a promise.
     async playSong(run) { calls.push(['play-song', run, run.map, run.recipe]); },
     backToMenu() { calls.push(['back-to-menu']); },
     songEnded(...args) { calls.push(['song-ended', ...args]); },
@@ -1619,7 +1619,7 @@ for (const xr of [false, true]) for (const action of ['restart', 'nextSong']) te
   let cancelled = 0;
   run.preparation = { status: 'loading', operation: { cancel() { cancelled++; } } };
   const actions = gameplayActions(f, 'paused');
-  // Home's speculative Daily prep may already have been cleared on entering the run.
+  // A Preview's speculative prep may already have been cleared on entering the run.
   const clearsBefore = f.calls.filter(v => v[0] === 'next-clear').length;
   assert.equal(typeof actions[action], 'function');
   if (action === 'nextSong') assert.equal(c.flatUi.view.canNextSong, true);

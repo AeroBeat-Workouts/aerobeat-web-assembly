@@ -255,36 +255,77 @@ test('run-owned next-song lookahead decodes audio but never warms renderer progr
   assert.equal('prewarmPrograms' in h.calls[0].options, false, 'no shader/GPU warm while a song plays');
 });
 
-// Home starts the Daily's first song for a Guest who has not opened Preview yet.
+// aerobeat-web-assembly-js4ie: only an open Preview starts or replaces song-1 prep.
 function homeApp(prepareResult) {
   const h = previewApp(prepareResult);
   Object.assign(h.c.vertical, { route: 'home', playlist: null });
   h.c.choices = { mode: 'flow', lane: 'off', knees: false };
-  // What selectPlaylist() sets when the Daily's Preview opens.
-  h.openPreview = () => Object.assign(h.c.vertical, { route: 'preview', playlist: h.playlist, charts: h.c.vertical.charts ?? 'aerobeat', previewOrder: undefined, songEdits: undefined });
+  // What selectPlaylist() sets when a Preview opens.
+  h.openPreview = (playlist = h.playlist) => {
+    Object.assign(h.c.vertical, { route: 'preview', playlist, charts: h.c.vertical.charts ?? 'aerobeat', previewOrder: undefined, songEdits: undefined });
+    h.preview();
+  };
   return h;
 }
 
-for (const phase of ['cached', 'inflight']) test(`Home prepares the Daily's first song once and Start reuses it (${phase})`, async () => {
-  const wait = deferred();
-  const h = homeApp(async () => { if (phase === 'inflight') await wait.promise; return 'home-selection'; });
-  h.preview(); const owner = h.c.vertical.previewPreparation;
-  assert.ok(owner, 'Home starts the speculative Daily song');
+test('Home starts no song-1 prep, even with the Daily published', async () => {
+  const h = homeApp(async () => 'home-selection');
+  h.preview(); for (let i = 0; i < 90; i++) h.tick();
   for (let i = 0; i < 8; i++) await turn();
-  assert.equal(h.calls.length, 1); assert.equal(h.calls[0].song, map); assert.equal(h.calls[0].via, 'daily');
-  assert.equal(h.calls[0].options.background, true);
-  h.preview(); assert.equal(h.c.vertical.previewPreparation, owner, 'Home ticks keep one owner');
-  h.openPreview(); h.preview();
-  assert.equal(h.c.vertical.previewPreparation, owner, 'opening the Daily Preview reuses the Home owner');
-  assert.equal(h.calls[0].options.signal.aborted, false);
-  const running = h.start(); await turn(); wait.resolve(); await running;
-  assert.equal(h.c.state.run, owner); assert.equal(h.calls.length, 1, 'Start reuses the Home preparation');
-  assert.deepEqual(h.played, ['home-selection']); assert.equal(h.consumed.length, 1);
+  assert.equal(h.c.vertical.previewPreparation ?? null, null, 'Home owns no preparation');
+  assert.equal(h.calls.length, 0, 'Home sends no prepare request');
 });
 
-test('Home frame ticks skip unchanged state and restart only on a real change', async () => {
-  const h = homeApp(async () => 'home-selection');
-  h.preview(); for (let i = 0; i < 8; i++) await turn();
+for (const away of ['home', 'settings', 'library']) test(`Preview A → ${away} keeps A's prep and returning to A reuses it`, async () => {
+  const h = homeApp(async () => 'a-selection');
+  h.openPreview(); for (let i = 0; i < 8; i++) await turn();
+  const owner = h.c.vertical.previewPreparation;
+  assert.ok(owner, 'opening Preview A starts prep'); assert.equal(h.calls.length, 1);
+  assert.equal(h.calls[0].via, 'daily', 'the Daily opened in Preview keeps via daily');
+  h.c.vertical.route = away; h.preview(); for (let i = 0; i < 10; i++) h.tick();
+  // Even an inadmissible change away from Preview neither clears nor starts.
+  h.c.vertical.difficulty = 4; h.preview(); h.tick();
+  assert.equal(h.c.vertical.previewPreparation, owner, `${away} leaves the owner untouched`);
+  assert.equal(h.calls[0].options.signal.aborted, false, `${away} does not abort A`);
+  h.c.vertical.difficulty = 'auto';
+  h.openPreview(); h.tick();
+  assert.equal(h.c.vertical.previewPreparation, owner, 'returning to A reuses the same owner');
+  assert.equal(h.calls.length, 1, 'no second start');
+  const running = h.start(); await running;
+  assert.equal(h.c.state.run, owner); assert.equal(h.calls.length, 1, 'Workout reuses A');
+  assert.deepEqual(h.played, ['a-selection']);
+});
+
+test('Preview B after A aborts A and starts B', async () => {
+  const wait = deferred(); const h = homeApp(async () => wait.promise);
+  h.openPreview(); for (let i = 0; i < 8; i++) await turn();
+  const signal = h.calls[0].options.signal;
+  h.c.vertical.route = 'home'; h.preview();
+  assert.equal(signal.aborted, false);
+  const other = { id: 'other', maps: [{ ...map, id: 'other-song' }] };
+  h.openPreview(other); for (let i = 0; i < 8; i++) await turn();
+  assert.equal(signal.aborted, true, 'one speculative song at a time');
+  assert.equal(h.calls.length, 2); assert.equal(h.calls[1].song.id, 'other-song');
+  assert.equal(h.calls[1].via, 'playlist'); assert.equal(h.c.vertical.previewPreparation.playlist, other);
+  wait.resolve('late');
+});
+
+test('Workout with settings changed after leaving Preview re-prepares via the fresh snapshot', async () => {
+  const h = homeApp(async () => 'selection');
+  h.openPreview(); for (let i = 0; i < 8; i++) await turn();
+  const owner = h.c.vertical.previewPreparation;
+  h.c.vertical.route = 'settings'; h.c.vertical.difficulty = 4; h.preview(); h.tick();
+  assert.equal(h.c.vertical.previewPreparation, owner, 'Settings leaves the now-stale owner');
+  h.c.vertical.route = 'preview';
+  await h.start();
+  assert.notEqual(h.c.state.run, owner); assert.equal(h.calls.length, 2);
+  assert.equal(h.calls[0].options.signal.aborted, true, 'Workout cleared the stale owner');
+  assert.equal(h.calls[1].options.background, false); assert.equal(h.c.state.run.settings.difficulty, 4);
+});
+
+test('Preview frame ticks skip unchanged state and restart only on a real change', async () => {
+  const h = homeApp(async () => 'preview-selection');
+  h.openPreview(); for (let i = 0; i < 8; i++) await turn();
   const owner = h.c.vertical.previewPreparation, built = h.c.snapshots;
   for (let i = 0; i < 90; i++) h.tick();
   assert.equal(h.c.snapshots, built, 'no snapshot work on unchanged frames');
@@ -296,41 +337,23 @@ test('Home frame ticks skip unchanged state and restart only on a real change', 
   const replaced = h.c.vertical.previewPreparation, rebuilt = h.c.snapshots;
   h.preview(); assert.equal(h.c.snapshots, rebuilt + 1, 'non-tick callers always recompute');
   assert.equal(h.c.vertical.previewPreparation, replaced, 'and reuse a matching owner');
-});
-
-test('Home → Settings → Home keeps the same preparation', async () => {
-  const h = homeApp(async () => 'home-selection');
-  h.preview(); for (let i = 0; i < 8; i++) await turn();
-  const owner = h.c.vertical.previewPreparation;
-  h.c.vertical.route = 'settings'; h.preview(); h.tick();
-  assert.equal(h.c.vertical.previewPreparation, owner, 'a non-selection route leaves the slot alone');
-  h.c.vertical.route = 'home'; h.preview(); h.tick();
-  assert.equal(h.c.vertical.previewPreparation, owner); assert.equal(h.calls.length, 1);
-  assert.equal(h.calls[0].options.signal.aborted, false);
   const app = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
   assert.match(app, /if \(route\.startsWith\("setup"\)\) clearPreviewPreparation\(\);/, 'only Setup releases it on navigation');
 });
 
-test('Home prep is replaced when another playlist opens and skipped for removed or inadmissible choices', async () => {
-  const wait = deferred(); const h = homeApp(async () => wait.promise);
-  h.preview(); for (let i = 0; i < 8; i++) await turn();
-  const signal = h.calls[0].options.signal;
-  const other = { id: 'other', maps: [{ ...map, id: 'other-song' }] };
-  Object.assign(h.c.vertical, { route: 'preview', playlist: other, charts: 'aerobeat' });
-  h.preview(); for (let i = 0; i < 8; i++) await turn();
-  assert.equal(signal.aborted, true, 'one speculative song at a time');
-  assert.equal(h.calls.length, 2); assert.equal(h.calls[1].song.id, 'other-song');
-  wait.resolve('late');
-  for (const block of ['removed', 'loading', 'mouse', 'disconnected', 'unpaid-recipe', 'beatsaver-charts']) {
-    const g = homeApp();
-    if (block === 'removed') g.playlist.removed = true;
-    if (block === 'loading') g.playlist.source = 'loading';
+test('Preview prep is cleared and not started for inadmissible choices', async () => {
+  for (const block of ['mouse', 'disconnected', 'inactive-host', 'lane-without-xr', 'unpaid-recipe']) {
+    const g = homeApp(async () => new Promise(() => {}));
+    g.openPreview(); for (let i = 0; i < 8; i++) await turn();
+    const signal = g.calls[0].options.signal;
     if (block === 'mouse') g.c.vertical.input = 'mouse';
     if (block === 'disconnected') g.c.game.isConnected = false;
-    if (block === 'beatsaver-charts') g.c.vertical.charts = 'beatsaver';
+    if (block === 'inactive-host') g.c.round5Host.active = false;
+    if (block === 'lane-without-xr') { g.c.menu.xr.active = false; g.c.choices = { mode: 'flow', lane: '90', knees: false }; }
     if (block === 'unpaid-recipe') { g.c.paidWorkoutAccess = () => false; g.c.choices = { mode: 'boxing', lane: 'off', knees: false }; }
     g.preview(); for (let i = 0; i < 8; i++) await turn();
-    assert.equal(g.c.vertical.previewPreparation ?? null, null, block); assert.equal(g.calls.length, 0, block);
+    assert.equal(g.c.vertical.previewPreparation ?? null, null, block); assert.equal(signal.aborted, true, block);
+    assert.equal(g.calls.length, 1, `${block}: no new start`);
   }
 });
 
@@ -354,11 +377,10 @@ for (const phase of ['cached', 'inflight']) test(`ordinary Flow to Boxing replac
   assert.deepEqual(h.played, ['ordinary-full-family']); assert.equal(h.consumed.length, 0, 'replacement foreground prepare owns refresh');
 });
 
-for (const change of ['Back', 'playlist', 'recipe', 'settings', 'athlete', 'tier', 'auth', 'profile', 'connection', 'graph', 'host']) test(`actual App cancels Preview on ${change} and ignores its late result`, async () => {
+for (const change of ['playlist', 'recipe', 'settings', 'athlete', 'tier', 'auth', 'profile', 'connection', 'graph', 'host']) test(`actual App cancels Preview on ${change} and ignores its late result`, async () => {
   const wait = deferred(); const h = previewApp(async () => wait.promise);
   h.preview(); for (let i = 0; i < 8; i++) await turn();
   const old = h.c.vertical.previewPreparation, signal = h.calls[0].options.signal;
-  if (change === 'Back') h.c.vertical.route = 'home';
   if (change === 'playlist') h.c.vertical.playlist = { ...h.c.vertical.playlist };
   if (change === 'recipe') h.c.choices = { ...h.c.choices, knees: true };
   if (change === 'settings') h.c.vertical.difficulty = 3;

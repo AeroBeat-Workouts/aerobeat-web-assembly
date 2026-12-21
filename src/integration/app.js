@@ -193,7 +193,7 @@ async function prepareWorkoutSong(map, via, options, run, downloadOnly = false) 
     readOnly: options.background && !run.purpose,
     // Audio decode runs off the main thread, so the run-owned lookahead keeps it
     // (that is what makes advance instant). Program warming is GPU/main-thread
-    // work already done on this graph before song 1: Home/Preview owners only.
+    // work already done on this graph before song 1: Preview owners only.
     // Warm on the menu host that hosted play attaches to, not the element's own canvas.
     ...(options.background ? { prewarmAudio: true, ...(!run.purpose && { prewarmPrograms: true,
       ...(menu?.app && menu.context?.camera && { programHost: { app: menu.app, camera: menu.context.camera, parent: menu.rig } }) }) } : {}) });
@@ -1643,7 +1643,7 @@ function selectPreviewModifier(key, value) {
   }
   vertical.error = ""; refreshRound5();
 }
-/** Home/Preview own only the existing preparation slot, never native selection or Play. */
+/** Preview owns only the existing preparation slot, never native selection or Play. */
 function clearPreviewPreparation() {
   if (!vertical.previewPreparation) return;
   vertical.previewPreparation = null;
@@ -1685,26 +1685,17 @@ function previewModeScoreLines(map) {
   return factor === null ? undefined : { [mode]: `${factor.toFixed(2)}× score` };
 }
 
-/** The one speculative first song: the open playlist's on Preview, else the Daily's on Home. */
+/** The one speculative first song: the open Preview playlist's first queued song. */
 function speculativeFirstSong() {
-  if (vertical.route === "preview") {
-    const playlist = vertical.playlist;
-    return { playlist, map: previewQueue(vertical.previewOrder ?? playlist?.maps ?? [], vertical.songEdits)[0] };
-  }
-  const playlist = content.playlistOfTheDay;
-  if (vertical.route !== "home" || !playlist || ["loading", "empty"].includes(playlist.source) || playlist.removed) return null;
-  // BeatSaver charts need Preview's chart readiness first; Home would only waste an attempt.
-  const charts = vertical.charts ?? "aerobeat";
-  if (charts !== "aerobeat") return null;
-  // Match what opening the Daily's Preview selects: catalog order, no song edits.
-  return { playlist, map: previewQueue(playlist.maps ?? [])[0], selected: { charts } };
+  const playlist = vertical.playlist;
+  return { playlist, map: previewQueue(vertical.previewOrder ?? playlist?.maps ?? [], vertical.songEdits)[0] };
 }
 // Everything preparePreviewSong reads, as cheap identities/generations. A frame
 // tick skips the full snapshot (choices, modifiers, theme storage, JSON) when
 // none changed. Other callers always recompute, and Workout start re-checks the
 // owner against a fresh snapshot, so an unkeyed change costs reuse, not safety.
 function previewPreparationKey() {
-  const playlist = vertical.route === "preview" ? vertical.playlist : content.playlistOfTheDay;
+  const playlist = vertical.playlist;
   return [vertical.route, playlist, playlist?.maps, playlist?.removed, playlist?.source, content.sources?.playlistOfTheDay,
     vertical.previewOrder, vertical.songEdits, vertical.charts, vertical.difficulty, vertical.previewMode, vertical.previewLane,
     vertical.previewKnees, vertical.previewModifiers, vertical.previewAuthGeneration, vertical.input, vertical.previewPreparation,
@@ -1714,15 +1705,17 @@ function previewPreparationKey() {
 /** @param {boolean} [tick] A per-frame call that may skip unchanged state. */
 function preparePreviewSong(tick = false) {
   if (starting || state.mode !== "menu") { vertical.previewPrepKey = null; return; }
-  // Home/Preview own the slot. Other menu routes (Settings, Account, ...) keep
-  // it untouched, so Home → Settings → Home does not restart the same work.
-  if (vertical.route !== "home" && vertical.route !== "preview") return;
+  // Only an open Preview starts or replaces the slot. Every other menu route
+  // (Home, Settings, Library, ...) leaves the owner untouched, so Preview →
+  // Home → Preview does not restart the same work. A stale owner left there
+  // is harmless: Workout start re-checks it against a fresh snapshot.
+  if (vertical.route !== "preview") return;
   const last = vertical.previewPrepKey;
   if (tick && last && previewPreparationKey().every((value, index) => value === last[index])) return;
   try { syncPreviewPreparation(); } finally { vertical.previewPrepKey = previewPreparationKey(); }
 }
 /** 51lp1: park the hosted gameplay world as soon as the menu runs (setup included),
- * not after Home's speculative song downloads, so its one program warm gets the
+ * not after Preview's speculative song downloads, so its one program warm gets the
  * whole menu dwell instead of finishing during song 1. Cheap no-op once parked;
  * parkRendererInHost refuses while a run or XR calibration owns the renderer. */
 let menuParkCheckedAt = 0;
@@ -1746,7 +1739,7 @@ function syncPreviewPreparation() {
       (!paidWorkoutAccess() && (choices.mode !== "flow" || choices.lane !== "off" || choices.knees || modified))) {
     clearPreviewPreparation(); return;
   }
-  const snapshot = workoutPreparationSnapshot(playlist, choices, target.selected);
+  const snapshot = workoutPreparationSnapshot(playlist, choices);
   if (matchingPreviewPreparation(vertical.previewPreparation, playlist, map, snapshot)) {
     if (JSON.stringify(vertical.previewPreparation.recipe) !== JSON.stringify(snapshot.recipe)) vertical.previewPreparation.recipe = snapshot.recipe;
     return;
@@ -1917,8 +1910,8 @@ function showRound5(route, supplied = null, actions = null) {
   if (route !== "setup-webcam") game.setWebcamCalibrationCaptureEnabled(false);
   const previousRoute = vertical.route;
   if (route !== "preview") vertical.songAudioPreview?.stop();
-  // Home keeps the Daily's speculative first song; Preview may reuse it. Other
-  // menu routes (Settings, Account, ...) leave it alone and returning re-checks
+  // Only Preview starts or replaces the speculative first song. Other menu routes
+  // (Home, Settings, Account, ...) leave it alone and returning to Preview re-checks
   // the owner. Setup changes input/calibration and runs body tracking: release it.
   if (route.startsWith("setup")) clearPreviewPreparation();
   if (calibrationUi.tracking && route !== "setup-webcam") {
