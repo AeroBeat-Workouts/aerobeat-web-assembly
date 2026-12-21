@@ -2205,9 +2205,9 @@ function showRound5(route, supplied = null, actions = null) {
             refreshScores();
           },
           ...previewShareActions({ playlist, menu, current,
-            // The header toast is the only notice visible in a headset; the DOM note serves flat screens.
-            copied: () => { say("Link copied", 1600); showMenuToast(kit, "Link copied"); },
-            failed: () => { say("Couldn't share this link.", 4000); showMenuToast(kit, "Couldn't share this link"); } }),
+            // The header toast is visible in a headset and on flat screens; one notice, not two (5x2lj).
+            copied: () => showMenuToast(kit, "Link copied"),
+            failed: () => showMenuToast(kit, "Couldn't share this link") }),
           signIn: view.signedIn ? undefined : signIn,
           shuffle: playlist.maps.length > 1 ? id => {
             if (!round5Host?.active || vertical.route !== "preview" || vertical.playlist !== playlist || playlist.id !== id || vertical.busy || starting) return;

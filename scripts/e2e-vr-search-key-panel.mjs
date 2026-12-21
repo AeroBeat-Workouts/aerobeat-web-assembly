@@ -538,7 +538,12 @@ try {
   await vrSelect('preview-song-share');
   must('(r) Share copies the song link', await until(() => window.__clip.length === 1 && /songId=/.test(window.__clip[0]), undefined, 5000), JSON.stringify(await ev(() => window.__clip)));
   must('(r) Share shows "Link copied" in the headset', await drawnSince('Link copied', noteSince, 5000));
-  await sleep(300);
+  // The header toast must actually be on screen: header background showing, its account plate hidden.
+  const headerState = () => ev(() => [...window.__integration.round5.kit.items].filter((p) => p.alive && /^v2-(header-bg|top-bar)$/.test(p.name ?? ''))
+    .map((p) => ({ name: p.name, id: p.id, route: window.__integration.round5.route, enabled: p.root.enabled, show: +p.show.toFixed(2), muted: Boolean(p.toastMuted) })));
+  // The toast lasts 4 s; check it at once, before slow XR screenshots.
+  const hs = await headerState();
+  must('(r) the VR header shows the toast in place of the account plate', hs.some((p) => p.name === 'v2-header-bg' && p.enabled) && hs.some((p) => p.name === 'v2-top-bar' && !p.enabled), JSON.stringify(hs));
   await shot('r2-share-link-copied.png');
   await sleep(1800);
   await vrSelect('preview-song-report');
@@ -566,8 +571,9 @@ try {
   const flatSince = await now();
   await click('preview-song-share');
   must('(r) 2D Share copies the song link and says so', await until(() => window.__clip.length === 1, undefined, 5000)
-    && await until(() => document.getElementById('note')?.textContent === 'Link copied' || window.__drawn.some((d) => d.t === 'Link copied'), undefined, 3000), JSON.stringify(await ev(() => window.__clip)));
-  await sleep(300); await shot('r5-2d-share-link-copied.png'); await sleep(1800);
+    && await drawnSince('Link copied', flatSince, 3000), JSON.stringify(await ev(() => window.__clip)));
+  must('(r) 2D Share shows one notice (header only, no bottom note)', await ev(() => document.getElementById('note')?.hidden !== false || document.getElementById('note')?.textContent !== 'Link copied'));
+  await shot('r5-2d-share-link-copied.png'); await sleep(1800);
   await click('preview-song-report');
   must('(r) 2D Issue (!) opens the report choices', await ready('preview-report-option-other', 8000));
   await shot('r6-2d-issue-choices.png');
