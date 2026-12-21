@@ -419,8 +419,8 @@ test('Between not-converted state shows queue copy and Skip/Return home immediat
     assert.deepEqual(f.draw('between-retry').painted, [], 'no Retry/Check in the not-converted footer');
     f.press('between-skip'); f.press('between-exit'); assert.deepEqual(f.calls, [['skip'], ['end']]);
     f.screen.update({ ...f.view, queueState: 'leased' }); assert.ok(f.draw().painted.includes('Converting now'));
-    for (const [facts, hint] of [[{ queuePosition: 3, etaSecondsMin: 240, etaSecondsMax: 420 }, '#3 · about 4–7 min'], [{ queuePosition: 2 }, '#2'],
-      [{ etaSeconds: 300 }, 'about 5 min'], [{ queuePosition: 1, etaSeconds: 20 }, '#1 · about 1 min']]) {
+    for (const [facts, hint] of [[{ queuePosition: 3, etaSecondsMin: 240, etaSecondsMax: 420 }, '#3 • about 4–7 min'], [{ queuePosition: 2 }, '#2'],
+      [{ etaSeconds: 300 }, 'about 5 min'], [{ queuePosition: 1, etaSeconds: 20 }, '#1 • about 1 min']]) {
       f.screen.update({ ...f.view, ...facts }); assert.ok(f.draw().painted.includes(hint), hint);
     }
     f.screen.update({ ...f.view, notConverted: false, queuePosition: undefined, etaSeconds: undefined });
