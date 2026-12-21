@@ -100,7 +100,7 @@ import { isBodyMetricsProfile } from "@aerobeat/web-input";
 import { playCountdown } from "../play-countdown.js";
 import { isXrBodyMetrics } from "../xr-body-metrics.js";
 import { createCalibrationProfile, DEVICE_INPUT_KEY } from "./calibration-profile.js";
-import { modalPopup, showMenuToast } from "@aerobeat/web-ui/menu-kit";
+import { modalPopup, showMenuToast, part as menuPart, T as menuText, palette as menuPalette } from "@aerobeat/web-ui/menu-kit";
 import { createFriendsOverlays, canStartSms } from "./friends-screens.js";
 
 /** The themes this build offers (`aerobeat/theme_catalog` v1). @type {import("./theme-picker.js").ThemeCatalog} */
@@ -117,14 +117,30 @@ const pickerStorage = () => { try { return globalThis.localStorage ?? null; } ca
 
 const game = /** @type {HTMLElement & Record<string, any>} */ (document.querySelector("aero-game"));
 const layer = /** @type {HTMLElement} */ (document.getElementById("menu"));
-const note = /** @type {HTMLElement} */ (document.getElementById("note"));
+const note = /** @type {HTMLElement} */ (document.getElementById("menu-status"));
 const backButton = /** @type {HTMLButtonElement} */ (document.getElementById("back-to-menu"));
+let sayTimer = 0, clearNotice = () => {};
 /** @param {string} text @param {number} [ms] */
 function say(text, ms = 6000) {
-  note.textContent = text; note.hidden = !text;
-  clearTimeout(sayTimer); if (text && ms > 0) sayTimer = setTimeout(() => { note.hidden = true; }, ms);
+  clearTimeout(sayTimer); clearNotice(); clearNotice = () => {};
+  note.textContent = text; // Screen-reader announcement only.
+  const kit = round5Host?.kit;
+  if (text && kit?.layout && round5Host.active) {
+    if ([...kit.items].some(p => p.alive && !p.removing && ['v2-header-bg', 'ob-tracker'].includes(p.key))) {
+      showMenuToast(kit, text);
+    } else {
+      // Headerless pages (including device approval) still need feedback in both eyes.
+      const { homeCentre, headerY, headerH } = kit.layout;
+      const bar = menuPart(kit, 'menu-notice', homeCentre.x, headerY, homeCentre.w, headerH, (g, W, H) => {
+        const size = kit.metrics.BODY;
+        menuText(g, text, W / 2, H / 2 + size * .35, { size, align: 'center', max: W - 32, color: menuPalette.highlight });
+      }, undefined, { pitchDegrees: 45 });
+      kit.reveal([bar], { delay: 0 });
+      clearNotice = () => { if (bar.alive && !bar.removing) kit.remove(bar); };
+    }
+  }
+  if (text && ms > 0) sayTimer = setTimeout(() => say(''), ms);
 }
-let sayTimer = 0;
 
 // Content: a placeholder until the playlists resolve (the runtime needs content to boot). The
 // playlist of the day comes from the AeroBeat API when it has one, else from the BeatSaver catalog
@@ -2533,6 +2549,8 @@ function showRound5(route, supplied = null, actions = null) {
       update(next) { update(next); for (const p of extras) p.redraw(); chrome.find((p) => p.key === "account-chip")?.redraw(); },
       reveal(o) { reveal(o); kit.reveal(chrome, o); }, remove() { remove(); for (const p of chrome) kit.remove(p); } };
   });
+  // A failed initial fetch can precede the menu. Do not leave the header muted indefinitely.
+  if (typeof contentError === 'string' && contentError && note.textContent === contentError) say(contentError, 6000);
   commitCovers?.();
   preparePreviewSong();
   } catch (error) {

@@ -19,7 +19,7 @@
 //                   Menu -> results again (purpose visual_test).
 //   touch           touchscreen taps (hasTouch context): rec-1 -> preview, Back -> home.
 //   settings-theme  More -> Settings lists the theme catalog. Guest: every theme locked ("Premium"); a pick
-//                   shows a note and switches nothing. With AEROBEAT_API_TOKEN (a paid/admin athlete; the
+//                   updates the screen-reader status and switches nothing. With AEROBEAT_API_TOKEN (a paid/admin athlete; the
 //                   token is handed to the page through __integration.setApiToken and never printed):
 //                   themes unlocked; frutiger-aero bubble -> the menu reloads in frutiger-aero, saved in
 //                   localStorage aerobeat.athleteThemeId; page reload + token again -> frutiger-aero; back.
@@ -34,7 +34,7 @@
 //                   seen, move, drive the wrist markers (and a two-wrist hold may select); a click on a
 //                   recommendation and on Play starts the game: the menu camera stops (button resets).
 //   auth            sign-in gating (src/integration/auth.js). Guest: Settings shows the themes locked and
-//                   "Sign in"; Library shows Archive and For You locked ("Premium") and a pick shows a note;
+//                   "Sign in"; Library shows Archive and For You locked ("Premium") and a pick updates the screen-reader status;
 //                   "Sign in" navigates to the Cognito hosted page with this page's client_id and
 //                   redirect_uri (intercepted, not completed). Free (AEROBEAT_API_TOKEN_FREE) and paid
 //                   (AEROBEAT_API_TOKEN) ID tokens go in through __integration.setApiToken (the hosted page
@@ -266,7 +266,6 @@ function fakeCamera() {
 const MAX_DIFF_RATIO = 0.05;
 const MENU_THRESHOLD = 40;   // review-e2e.mjs: ignores water shimmer and dithering on the theme scenes
 const GAME_THRESHOLD = 25;   // e2e-vr-visual-test.mjs
-const NOTE = { x: 340, y: 0, w: 600, h: 70, why: 'status note (#note) text varies' };
 const WATER = [{ x: 0, y: 470, w: 1280, h: 250, why: 'animated water / ground ripples' }];
 const VR_WORLD = [...WATER, { x: 0, y: 140, w: 280, h: 160, why: 'drifting cloud (left)' }, { x: 1000, y: 140, w: 280, h: 160, why: 'drifting cloud (right)' }];
 const STATES = {
@@ -601,8 +600,8 @@ async function openJourney(journey, { touch = false, xr = false, camera = false,
     if (!existsSync(iwerPath)) throw new Error(`IWER emulator not found at ${iwerPath} (set AEROBEAT_IWER)`);
     await context.addInitScript({ content: `${readFileSync(iwerPath, 'utf8')}\n;(() => { const profile = IWER.${journey === 'quest2-legibility' || journey === 'workout-entitlements' || vrSmoke ? 'metaQuest2' : 'metaQuest3'}; if (!profile) throw new Error('Required IWER profile unavailable'); const d = new IWER.XRDevice(profile); d.installRuntime({ forceInstall: true }); window.__xrDevice = d; })();\n;(${recordXrSessions.toString()})();` });
   }
-  // Every status note the page shows (#note auto-hides), for failure details.
-  await context.addInitScript(() => { const w = /** @type {any} */ (window); w.__notes = []; addEventListener('DOMContentLoaded', () => { const n = document.getElementById('note'); if (n) new MutationObserver(() => { if (n.textContent) w.__notes.push(n.textContent); }).observe(n, { childList: true, characterData: true, subtree: true }); }); });
+  // Record screen-reader status text for diagnostics, not visual evidence.
+  await context.addInitScript(() => { const w = /** @type {any} */ (window); w.__notes = []; addEventListener('DOMContentLoaded', () => { const n = document.getElementById('menu-status'); if (n) new MutationObserver(() => { if (n.textContent) w.__notes.push(n.textContent); }).observe(n, { childList: true, characterData: true, subtree: true }); }); });
   const page = await context.newPage();
   await observeBeatSaverNetwork(context, page, journey, beatSaverNetwork);
   if (flag('daily-p0') === true) {
@@ -830,7 +829,7 @@ const gameState = (J, includeNativeCalibration = false) => J.ev((includeNativeCa
     startup.domVrButtons = { count: buttons.length, cssVisibleCount: buttons.filter(button => button.cssVisible).length,
       bodyHosted: document.body.classList.contains('hosted'), buttons };
   }
-  return { startup, body: document.body.classList.contains('hosted'), back: !document.getElementById('back-to-menu').hidden, nativeHud: Boolean(['playing', 'paused'].includes(x.round5?.route) && [...x.round5.kit.items].some((p) => !p.removing && ['hud-pause', 'pause-quit'].includes(p.key))), mode: x.state.mode, run: x.state.run && { purpose: x.state.run.purpose, map: x.state.run.map.id, song: x.state.run.map.songName, playlist: x.state.run.playlist.name, xr: x.state.run.xr }, purpose: s?.session?.purpose ?? null, state: s?.session?.state ?? null, note: document.getElementById('note').hidden ? '' : document.getElementById('note').textContent, error: g.lastError?.message ?? null };
+  return { startup, body: document.body.classList.contains('hosted'), back: !document.getElementById('back-to-menu').hidden, nativeHud: Boolean(['playing', 'paused'].includes(x.round5?.route) && [...x.round5.kit.items].some((p) => !p.removing && ['hud-pause', 'pause-quit'].includes(p.key))), mode: x.state.mode, run: x.state.run && { purpose: x.state.run.purpose, map: x.state.run.map.id, song: x.state.run.map.songName, playlist: x.state.run.playlist.name, xr: x.state.run.xr }, purpose: s?.session?.purpose ?? null, state: s?.session?.state ?? null, note: document.getElementById('menu-status').textContent, error: g.lastError?.message ?? null };
 }, includeNativeCalibration);
 /** After Play / Test / a song bubble: wait for the real import and the session start. */
 async function waitForRun(J, purpose, label) {
@@ -893,8 +892,8 @@ async function home(J) {
   const sources = await J.ev(() => (/** @type {any} */ (window)).__integration.content.sources ?? null);
   const dayOk = sources?.playlistOfTheDay === 'api-daily' ? Boolean(names[0]) : EXPECTED_PLAYLISTS[0].test(names[0] ?? '');
   must(`${J.j} 2 home shows the playlist of the day (API daily, else Silver Songs) and the three catalog recommendations (Linkin Park, Mega Man, Game Grumps)`, dayOk && EXPECTED_PLAYLISTS.slice(1).every((re, i) => re.test(names[i + 1] ?? '')), JSON.stringify({ names, sources }));
-  const shown = await J.ev(() => { const m = (/** @type {any} */ (window)).__integration.menu, on = m.hands.targetsOnScreen(); return { visible: m.targets.filter((o) => o.visible).map((o) => o.name), onScreen: Object.keys(on), vr: document.querySelector('.aerobeat-vr-button')?.textContent ?? null, camera: document.querySelector('.aerobeat-camera-button')?.textContent ?? null, note: document.getElementById('note').hidden ? '' : document.getElementById('note').textContent }; });
-  must(`${J.j} 3 hero, three recommendations, Library and More on screen; Use camera button; no error note`, ['hero', 'rec-1', 'rec-2', 'rec-3', 'library', 'more'].every((n) => shown.onScreen.includes(n)) && shown.camera === 'Use camera' && !/could not/iu.test(shown.note), JSON.stringify(shown));
+  const shown = await J.ev(() => { const m = (/** @type {any} */ (window)).__integration.menu, on = m.hands.targetsOnScreen(); return { visible: m.targets.filter((o) => o.visible).map((o) => o.name), onScreen: Object.keys(on), vr: document.querySelector('.aerobeat-vr-button')?.textContent ?? null, camera: document.querySelector('.aerobeat-camera-button')?.textContent ?? null, note: document.getElementById('menu-status').textContent }; });
+  must(`${J.j} 3 hero, three recommendations, Library and More on screen; Use camera button; no error in screen-reader status`, ['hero', 'rec-1', 'rec-2', 'rec-3', 'library', 'more'].every((n) => shown.onScreen.includes(n)) && shown.camera === 'Use camera' && !/could not/iu.test(shown.note), JSON.stringify(shown));
   await settle(J, 1200);
   await shot(J, 'home-frutiger-aqua');
   noErrors(J, '4');
@@ -970,13 +969,13 @@ async function settingsTheme(J) {
   const guest = await place();
   const aero = guest.items.findIndex((it) => it.id === 'frutiger-aero');
   must(`${J.j} 3a guest: Settings lists the catalog themes (frutiger-aqua, frutiger-aero), all locked "Premium"`, aero >= 0 && guest.items.some((it) => it.id === 'frutiger-aqua') && guest.tier === null && guest.items.every((it) => it.locked && it.sub === 'Premium'), JSON.stringify(guest));
-  // A guest's pick shows a note and switches nothing.
+  // A guest's pick updates the screen-reader status and switches nothing.
   await J.ev(() => { (/** @type {any} */ (window)).__notes = []; });
   await press(J, `bubble-${aero + 1}`);
   await until(J.page, () => (/** @type {any} */ (window)).__notes.some((n) => /premium/iu.test(n)), null, 10000);
   await J.sleep(1500);
   const g1 = await J.ev(() => { const x = (/** @type {any} */ (window)).__integration; return { theme: x.menu.theme.id, current: x.registry.current().id, stored: localStorage.getItem('aerobeat.athleteThemeId'), screen: x.menu.screen.id, notes: (/** @type {any} */ (window)).__notes, canvases: document.querySelectorAll('#menu canvas').length }; });
-  must(`${J.j} 4 guest: picking frutiger-aero shows the Premium note and does NOT switch or save`, g1.theme === 'frutiger-aqua' && g1.current === 'frutiger-aqua' && g1.stored === null && g1.canvases === 1 && g1.notes.some((n) => /premium/iu.test(n)), JSON.stringify(g1));
+  must(`${J.j} 4 guest: picking frutiger-aero sets the Premium screen-reader status and does NOT switch or save`, g1.theme === 'frutiger-aqua' && g1.current === 'frutiger-aqua' && g1.stored === null && g1.canvases === 1 && g1.notes.some((n) => /premium/iu.test(n)), JSON.stringify(g1));
   noErrors(J, '4a');
   // Paid athlete (needs AEROBEAT_API_TOKEN, an athlete with tier paid or admin; never printed).
   const token = process.env.AEROBEAT_API_TOKEN ?? '';
@@ -1272,14 +1271,14 @@ async function auth(J) {
   const themes = (v) => v.settings.filter((it) => it.action === 'theme');
   const guest = await view();
   must(`${J.j} 2 guest: themes locked, "Sign in" in Settings, Archive and For You locked (Premium)`, guest.tier === null && !guest.signedIn && guest.devMode === false && themes(guest).length === 2 && themes(guest).every((it) => it.locked) && guest.settings.at(-1)?.action === 'sign-in' && guest.library.length === 2 && guest.library.every((it) => it.locked && it.sub === 'Premium'), JSON.stringify(guest));
-  // A locked Library item shows a note.
+  // A locked Library item updates the screen-reader status.
   await press(J, 'library');
   await waitScreen(J, 'library');
   const archiveIndex = await J.ev(() => (/** @type {any} */ (window)).__integration.libraryPlace().items.findIndex((it) => it.place === 'archive'));
   await J.ev(() => { (/** @type {any} */ (window)).__notes = []; });
   await press(J, `bubble-${archiveIndex + 1}`);
   const noted = await until(J.page, () => (/** @type {any} */ (window)).__notes.some((n) => /premium/iu.test(n)), null, 10000);
-  must(`${J.j} 3 guest: picking the locked Archive shows the Premium note and stays on Library`, noted && (await screenOf(J))?.id === 'library', JSON.stringify({ notes: await J.ev(() => (/** @type {any} */ (window)).__notes), screen: await screenOf(J) }));
+  must(`${J.j} 3 guest: picking the locked Archive sets the Premium screen-reader status and stays on Library`, noted && (await screenOf(J))?.id === 'library', JSON.stringify({ notes: await J.ev(() => (/** @type {any} */ (window)).__notes), screen: await screenOf(J) }));
   await press(J, 'back'); await waitScreen(J, 'home');
   noErrors(J, '3a');
 
@@ -1332,7 +1331,7 @@ async function auth(J) {
       await press(J, 'bubble-1');
       const noted = await until(J.page, () => (/** @type {any} */ (window)).__notes.some((n) => /play data sharing \(/iu.test(n)), null, 15000);
       const local = await J.ev(() => !(/** @type {any} */ (window)).__integration.game.captureSettings.optedOut);
-      step(`${J.j} 14 KNOWN BLOCKER: the API's CORS does not allow PUT /v1/me/prefs (bsgen); the toggle shows a note`, false, JSON.stringify({ noted, notes: await J.ev(() => (/** @type {any} */ (window)).__notes), shareNow: local }));
+      step(`${J.j} 14 KNOWN BLOCKER: the API's CORS does not allow PUT /v1/me/prefs (bsgen); the toggle updates the screen-reader status`, false, JSON.stringify({ noted, notes: await J.ev(() => (/** @type {any} */ (window)).__notes), shareNow: local }));
       // Put the local opt-out back as it was (the game persists it locally even when the PUT fails).
       await J.ev(async (b) => { try { await (/** @type {any} */ (window)).__integration.game.captureSettings.setOptedOut(!b); } catch { /* same CORS failure */ } }, before.share);
       J.errors.splice(0, J.errors.length, ...J.errors.filter((e) => !/v1\/me\/prefs|ERR_FAILED/u.test(e)));
