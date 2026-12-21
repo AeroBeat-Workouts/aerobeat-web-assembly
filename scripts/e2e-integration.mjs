@@ -4443,6 +4443,8 @@ async function round5FirstVertical(J) {
       if (vrMode) {
         // Back in the headset: the header headset control (a trusted flat click) re-enters VR.
         await snapshot('issue-form-vr-exited');
+        // Leaving VR may rebuild the flat menu in the playlist's world; re-baseline like any flat theme change.
+        await sameWorld('report form VR exit', true);
         await grips([-0.8, 1.4, -0.05], [0.8, 1.4, -0.05]);
         await select('v2-utility-mode');
         must(`${J.j} VR re-entered after the report form`, await until(page, () => window.__integration.menu.xr.active, null, 30000));
