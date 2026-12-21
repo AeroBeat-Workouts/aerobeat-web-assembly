@@ -8,7 +8,13 @@ API revision ca2c46d6-654b-4feb-8b88-71a179362df6 is Active/Successful with ZIP 
 
 Catalog dependency xyquq.4: Backend 3 reported 1,520 ranked songs complete and 24 held before batch 1544. That batch hit three Flow hash mismatches and a publication reset. Await their reconciliation after Winter. Stored packages do not establish served scoring counts.
 
-**Profile deployment held:** wait for Chip’s 3:40 PM ET Pico reading, dd3b5131 client QA and separate bb75 GO. The time alone is not clearance.
+**Profile deployment held:** at 3:42 PM ET the client review verdict and separate bb75 GO were still outstanding. Asked dd3b5131 for the review result. The local Pico process had not restarted, but that does not substitute for Chip’s reading or release clearance.
+
+### Up Next investigation — Dec 21, 3:42 PM ET
+
+No rollback indicated yet. Guest generated packages for all eight Silver Screen and Saturday Dance Floor songs returned 200 with all five levels. Assembly confirmed guest playback of the first two Silver Screen songs. The release did not change readiness, picks, metadata, audio or package handling. Lambda recorded no execution errors from 3:01–3:20 PM ET; this does not exclude handled HTTP failures.
+
+Both ZIP handlers accepted synthetic admin and paid claims for Mixed 360 knees with stubbed storage. A free tier with only the admin role got 403 on both. The installed synthetic browser blocked picks and audio, so it could not establish a signed failure. Default AeroBeat charts can still request variants: only Flow with lanes and knees off omits the selector. Next: obtain the effective tier, selector, failing request status and stage from an authorized signed run. No account access, settings changes or playback here.
 
 Staged only 0254a67 → 830b070 → 804662a on 80a8ccf. Source matches 804662a. The first local bundle failed syntax checking because the provider already used canonicalMapId. Renamed only the incoming helper and references to workoutMapId. Candidate 6e63ed29 passed syntax and 26/26 packaged tests with synthetic sign-in. Only index.mjs changed; provider calls and ZIP metadata match. Fresh QA 67ba76de-2995-42af-8a89-a61d596b27f6 verified running then settled GO: compared the five ZIP entries and approved diff, confirmed test exports outside the package and passed 7/7 paired workout, privacy and totals tests. No real accounts.
 
