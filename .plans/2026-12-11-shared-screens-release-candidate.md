@@ -1,5 +1,11 @@
 # Latest shared-screen release candidate
 
+**Dec 20, 11:08 PM ET — 0ruxr #1380 / js4ie.** Latest Game `9792263bed4005d2b7958af2337e6d298d8a7610` matches supplier `810a3b27` exactly. UI `d890f3b9` and Demo `2bacac7a` unchanged. Reported to bb75. Only Preview starts preparation. Leaving Preview keeps the selection ready. Spark-D focused cases passed including replacement and stale settings; five suites 579/596 versus 564/594, no new failures.
+
+Evidence `.review/previewonly81`: build u6737, desktop u6738 and emulated Quest 2 u6742. Fresh reviewer `31d36923` checked source and captures. Only the highlighted controller ray switched sides. Unused snapshot override is optional cleanup. Local Home lacked Daily content; lifecycle proof is from tests. Installed u6746 verified bytes and Guest Home on Game `ClyicFsd` and Demo `CWA9_XDq`. Tracker `pico/session-81cfd4e4-cb92-4d8b-81e1-1457b99971a5`: `preview-only`, `shader-r2-guest`, `game-guest`, `demo-guest`.
+
+Next: await 5ba9 all-variants handoff and focused tests. Verify selected-first serial GETs, VR-only lanes, bounded oldest-first raw cache, on-demand import, modifier reuse and reload persistence. Check Guest Preview selector 403s for errors and retry loops alongside combined Guest and emulation checks. Report cap and installed tuple to bb75. No playback, headset, RC or Live.
+
 **Dec 20, 10:46 PM ET — 0ruxr #1380.** Latest only: Game `f6592381a3c74398097029f0a7220040ac28e22c`, UI `d890f3b90b610e09d91c29368839390ae04b232e`, Demo `2bacac7ae60d8456908c6492acdc90d896ad3404`. Reported to bb75. Retain publisher for approved intake. Historical playback remains with Derrick. No RC or Live changes.
 
 Applied `3b47abd2`, `55dc705e`, `bd21e10d` as `2a6ee768`, `89ef91ef`, `f6592381` above `0e1e8e4d`. Exact supplier tree `b702fa08`. Supplier confirmed `62592e75` patch equivalence and Spark-D five-suite baseline: next song 144/144, API 123/123, native 129/135, host 115/137, acquisition 53/55. All 30 failures known. Preview reads an already generated selection without submitting work. `sipcu` skips the native 1.5 second wait for a ready next song. The app may still show download progress. No signed playback or timing claims.
