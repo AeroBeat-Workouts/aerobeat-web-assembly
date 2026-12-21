@@ -55,7 +55,7 @@ export function searchScreenModel(view, imageFor, query = view.query ?? '', typi
       ...options.map(id => ({ id, label: id, selected: facets[key] === id }))] };
   }
   return { query, typing, queryDisabled: false, disabled: Boolean(view.loading), initialPanel: 'results',
-    initialFilter: view.searchPosition?.filter ?? 'tag', initialRow: view.searchPosition?.row ?? 0,
+    initialFilter: view.searchPosition?.filter ?? view.searchFilter ?? 'tag', initialRow: view.searchPosition?.row ?? 0,
     filters: { genre: facet('genre', 'All genres', page.flatMap(m => m.tags ?? []).filter(tag => genres.has(tag.toLowerCase()))),
       artist: facet('artist', 'Any artist', page.map(m => m.songAuthorName)),
       creator: facet('creator', 'Any creator', page.map(m => m.levelAuthorName)),
@@ -86,7 +86,8 @@ export function renderSearchV2(kit, initial, actions) {
   let view = initial, draft = initial.query ?? '', typing = false, removed = false, epoch = 0, body;
   let facets = initial.searchFacets ?? initial.searchPosition?.facets ?? {};
   // t8lvo: the host keeps the athlete's local filters for the next visit to Search.
-  const keepFacets = next => { facets = next; actions.rememberFacets?.(facets); };
+  let facetTab = initial.searchFilter ?? null;
+  const keepFacets = (next, key = facetTab) => { facets = next; facetTab = key; actions.rememberFacets?.(facets, facetTab); };
   const model = () => view.model ?? searchScreenModel(view, actions.imageFor, draft, typing, facets);
   const refresh = () => { if (!removed) body?.update(model()); };
   const requestQuery = actions.requestQuery && ((value, part, input) => {
@@ -135,9 +136,9 @@ export function renderSearchV2(kit, initial, actions) {
     body = createSearchScreen({ kit }, { model: model(), actions: {
       requestQuery,
       selectFilter(key, id, part, input) {
-        if (key === 'tag') return actions.setTags?.(id === '' ? [] : view.tags?.includes(id) ? view.tags.filter(t => t !== id) : [...(view.tags ?? []), id], part, input);
+        if (key === 'tag') { facetTab = 'tag'; actions.rememberFacets?.(facets, facetTab); return actions.setTags?.(id === '' ? [] : view.tags?.includes(id) ? view.tags.filter(t => t !== id) : [...(view.tags ?? []), id], part, input); }
         if (!['genre', 'artist', 'creator', 'time', 'source'].includes(key)) return;
-        keepFacets({ ...facets, [key]: id });
+        keepFacets({ ...facets, [key]: id }, key);
         refresh();
       },
       ...(actions.highlight && { selectResult: (id, part, input) => actions.highlight(id, part, input) }),
