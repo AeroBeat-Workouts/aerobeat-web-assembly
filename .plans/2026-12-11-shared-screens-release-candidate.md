@@ -1,6 +1,10 @@
 # Latest shared-screen release candidate
 
-**Dec 21, 2:17 PM ET — 0ruxr #1380: FROZEN for Derrick’s workout.** The in-flight Settings upload finished. Game `3ad0baae`, Demo `25020b3e`, UI `6d6c58c` are installed and reported to bb75 and dd3b. No tuple changes until bb75 unfreezes. Queue only; no publication until cleared.
+**Dec 21, 4:02 PM ET — 0ruxr #1380: bb75 lifted the workout freeze.** The selected knees variant was unavailable, without a fallback. The queue did not cause the incident. Publisher `pico/session-81cfd4e4-cb92-4d8b-81e1-1457b99971a5` is testing Game `d201efb9` (through `77321981`), UI `3d3f73c`, Demo `0f62e919` on Spark-D. Next: desktop and emulated Guest Home comparison, publish Latest only, verify served scripts and both installed Guest Homes, then report each tuple. No profile API deployment or real account checks.
+
+Take green follow-ons for `1xlab`, Start Now, `t8lvo/ve5kl/cd1v7`, empty charts, Mirror hover, `la63h` and `tus4o`. Asked bb75 about separate `8q46r/mnrv4/lenba`. Previous Settings installation `3ad0baae/25020b3e/6d6c58c` remains the comparison point.
+
+### Earlier workout hold (superseded)
 
 - **3:56 PM ET:** Frozen Game queue `169b4092` adds only `3f2b82f4` and `2fef29ac` for `8q46r/mnrv4` (shared Upload and error recovery). Expected tree `96de2e3c` and changed lines match. Supplier reports local flat and emulated review only. No uploads, enforcement follow-up or installed verification included.
 - **3:39 PM ET:** Frozen Game queue then `d201efb9`, UI and Demo unchanged. Added `drf4o/fqmk4` (`632a8134`, then `77321981`); exact dry tree `a4cc35e0`, matching changed lines. Supplier reports local Cookie `CSU6Ed0a` flat and emulated checks for removed playlist navigation and sign-in QR, cancellation and retry. No installed or native phone scan claim.
