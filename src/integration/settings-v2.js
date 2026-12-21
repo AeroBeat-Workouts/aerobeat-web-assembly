@@ -1,6 +1,6 @@
 // @ts-check
 // Root owns identity, navigation, policy and persistence. Public screens own bodies.
-import { avatarIconCollections, paintAvatarIcon, buildHomeV2Bars, disableTarget } from '@aerobeat/web-ui/menu-kit';
+import { avatarIconCategories, buildHomeV2Bars, disableTarget } from '@aerobeat/web-ui/menu-kit';
 import * as screens from '@aerobeat/web-ui/screens';
 import { menuSurroundings } from './surroundings-v2.js';
 
@@ -166,18 +166,13 @@ export function renderAccountV2(kit, view, actions) {
   });
 }
 
-const collections = ['tide', 'orbit'].map(key => {
-  const icons = avatarIconCollections[key].map(art => ({ id: `${key}-${art.toLowerCase()}`,
-    draw: (g, x, y, r) => paintAvatarIcon(g, { art }, x, y, r) }));
-  return { label: key === 'tide' ? 'Tide' : 'Orbit', free: icons.slice(0, 3), premium: icons.slice(3) };
-});
 export function renderIconV2(kit, view, actions) {
   const classic = id => ({ id, draw: (g, x, y, r) => screens.paintClassicAvatarIcon(g, { art: id }, x, y, r, kit.metrics) });
   const medals = [['first-steps', '1'], ['aero', '5'], ['winter-visitor', 'WV'], ['midnight-mover', 'MM']].map(([id, badge]) => {
     const earned = view.signedIn && view.achievements?.some(row => row?.id === id && typeof row.earnedAt === 'string' && Number.isFinite(Date.parse(row.earnedAt)));
     return { id, disabled: !earned, draw: (g, x, y, r) => screens.paintClassicAvatarIcon(g, { art: 'medal', badge, earned }, x, y, r, kit.metrics) };
   });
-  const categories = [...collections,
+  const categories = [...avatarIconCategories,
     { label: 'Classics', free: ['cat', 'dog', 'bolt', 'star', 'orb', 'diamond'].map(classic), premium: ['rocket', 'planet', 'flame', 'moon'].map(classic) },
     { label: 'Nature', free: ['leaf', 'flower'].map(classic), premium: [] },
     { label: 'Achievements', freeLabel: 'Earned', free: medals, premium: [] },
