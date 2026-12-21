@@ -2,7 +2,9 @@
 
 **Dec 21, 4:02 PM ET — 0ruxr #1380: bb75 lifted the workout freeze.** The selected knees variant was unavailable, without a fallback. The queue did not cause the incident. Publisher `pico/session-81cfd4e4-cb92-4d8b-81e1-1457b99971a5` is testing Game `d201efb9` (through `77321981`), UI `3d3f73c`, Demo `0f62e919` on Spark-D. Next: desktop and emulated Guest Home comparison, publish Latest only, verify served scripts and both installed Guest Homes, then report each tuple. No profile API deployment or real account checks.
 
-Take green follow-ons for `1xlab`, Start Now, `t8lvo/ve5kl/cd1v7`, empty charts, Mirror hover, `la63h` and `tus4o`. Asked bb75 about separate `8q46r/mnrv4/lenba`. Previous Settings installation `3ad0baae/25020b3e/6d6c58c` remains the comparison point.
+Take green follow-ons for `1xlab`, Start Now, `t8lvo/ve5kl/cd1v7`, empty charts, Mirror hover, `la63h` and `tus4o`. bb75 cleared `8q46r/mnrv4/lenba` for the second batch. Local Game `e12a18b3` includes `cbe079a0`. The provisional combination `12a06968` and UI `a2555a4` matches both dry merges but must wait for 5ba9's exact green handoff: `6f31c0ec` adds Start Now removal and `xi5c0`, not `1xlab`.
+
+**4:09 PM ET:** The first batch is staged on Spark-D. The browser lock timed out before Vite because 5ba9 is running a full Daily playthrough. Job `bash-94` is queued to resume the staged build in `.review/unfreeze81` after normal release. No watched ref changed. Previous Settings installation `3ad0baae/25020b3e/6d6c58c` remains the comparison point.
 
 ### Earlier workout hold (superseded)
 
