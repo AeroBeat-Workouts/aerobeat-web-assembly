@@ -1,102 +1,80 @@
 // @ts-check
-// Round5 signin-device-code: approved screens-account.js signin, 810b438.
-// Presentation only: the existing device controller owns requests, polling, expiry,
-// cancellation and sessions. No tokens/deviceCode, timers, persistence or navigation.
+// The host owns device requests, expiry, browser tabs and cancellation.
+import { button, disableTarget, part, palette, T } from '@aerobeat/web-ui/menu-kit';
 import { qrMatrix } from './device-sign-in.js';
 
-/** @typedef {{userCode?: string, verificationUri?: string, verificationUriComplete?: string,
- * status?: 'starting'|'waiting'|'approved'|'expired'|'error'|'cancelled',
- * pollStatus?: string, remainingSeconds?: number|null, busy?: boolean, error?: string}} DeviceView */
-/** @typedef {{cancel: () => void, retry?: () => void, openBrowser?: () => void}} DeviceActions */
+const messages = {
+  starting: 'Getting a code…', waiting: 'Waiting for you to approve…', approved: 'Signed in',
+  expired: 'This code expired. Get a new one.', cancelled: 'Sign-in cancelled.', error: 'Sign-in did not work. Try again.',
+};
 
-/** Actual verification data only. Deliberately do not retain the full host/device response. */
-function displayView(view) {
-  return { userCode: view.userCode || '', verificationUri: view.verificationUri || '',
-    verificationUriComplete: view.verificationUriComplete || '', status: view.status || 'starting',
-    pollStatus: view.pollStatus || '', remainingSeconds: Number.isFinite(view.remainingSeconds) ? Math.max(0, Math.ceil(view.remainingSeconds)) : null,
-    busy: Boolean(view.busy), error: view.error || '' };
-}
-
-/**
- * Same lifecycle as the other Round5 presenters. update receives a COMPLETE view.
- * remainingSeconds is computed/ticked by the host; zero never manufactures expiry.
- * Retry delegates only after the controller reports expired/error; cancel stays usable
- * while acquisition/polling is busy. Open in browser delegates the existing host flow.
- * @param {ReturnType<typeof import('../menu/kit/index.js').createKit>} kit
- * @param {DeviceView} view @param {DeviceActions} actions
- */
 export function renderDeviceSignIn(kit, view, actions) {
-  let current = displayView(view), removed = false, matrix = null, qrText = '';
-  const { T, rr, sunPill } = kit.draw;
-  const headingWidth = (() => {
-    let width = 0;
-    kit.draw.makeCanvas(1, 1, (g) => { g.font = `700 38px ${kit.tokens.typeface}`; width = Math.min(1100, g.measureText('Sign in').width + 72); });
-    return width;
-  })();
-  function drawDevice(g, W) {
-    const tw = W - 360, expired = current.status === 'expired';
-    T(g, 'On your phone or computer, go to', 40, 64, { size: 22, weight: 400, max: tw });
-    // Never substitute a prototype URL for a missing response.
-    const link = current.verificationUri.replace(/^https?:\/\//u, '').replace(/^www\./u, '').replace(/\/$/u, '');
-    T(g, link, 40, 104, { size: 30, max: tw });
-    T(g, 'and enter', 40, 150, { size: 22, weight: 400, max: tw });
-    const chars = Array.from(current.userCode), count = Math.max(4, chars.length);
-    // The four-character anchor uses exact 84x104 / 96px pitch geometry.
-    // Longer real controller codes retain EVERY character in the same code band.
-    const pitch = 384 / count, box = pitch - 12;
-    for (let k = 0; k < count; k++) {
-      rr(g, 40 + k * pitch, 172, box, 104, 16);
-      g.fillStyle = expired ? '#EEF2F4' : '#fff'; g.fill();
-      g.lineWidth = 2; g.strokeStyle = kit.tokens.palette.lagoon; g.stroke();
-      T(g, chars[k] || '', 40 + k * pitch + box / 2, 248, { size: Math.min(64, box - 8), align: 'center', color: expired ? kit.tokens.soft : kit.tokens.palette.ink, max: box - 8 });
+  const c = kit.layout.homeCentre, m = kit.metrics;
+  const gap = m.TARGET_GAP, width = c.w - 48, h = m.TARGET_MIN, y = c.bottom - 24 - h / 2;
+  let removed = false, matrix = null, qrText = '', current = {};
+  function drawDevice(g, W, H) {
+    const waiting = current.status === 'waiting';
+    const line = (text, x, y, size, max = W, weight = 400) => T(g, text, x, y,
+      { size, weight, max, align: 'center', color: palette.text });
+    line('Sign in', W / 2, m.H2, m.H2, W, 700);
+    const top = m.H2 + gap, bottom = H - m.BODY * 2.5;
+    if (waiting) {
+      const size = Math.floor(Math.min(W * .45, bottom - top));
+      const x = matrix ? (W - size - gap) / 2 : W / 2, mid = (top + bottom) / 2;
+      const link = current.verificationUri.replace(/^https?:\/\/(www\.)?/u, '').replace(/\/$/u, '');
+      line('On your phone or computer, go to', x, mid - m.BODY * 2, m.TEXT_MIN, x * 2);
+      line(link, x, mid - m.BODY * .6, m.BODY, x * 2, 700);
+      line('and enter', x, mid + m.BODY * .8, m.TEXT_MIN, x * 2);
+      line(current.userCode, x, mid + m.BODY * 2.8, m.H2 * 1.4, x * 2, 700);
+      if (matrix) {
+        const n = matrix.length, cell = Math.floor(size / (n + 8));
+        const left = Math.floor(W - size), y = Math.floor(mid - size / 2), offset = Math.floor((size - n * cell) / 2);
+        g.fillStyle = '#fff'; g.fillRect(left, y, size, size);
+        g.fillStyle = '#000';
+        matrix.forEach((row, r) => row.forEach((dark, col) => {
+          if (dark) g.fillRect(left + offset + col * cell, y + offset + r * cell, cell, cell);
+        }));
+      }
     }
-    const messages = { starting: 'Getting a code…', waiting: 'Waiting for you to approve…', expired: 'This code expired. Get a new one.', approved: 'Signed in', cancelled: 'Sign-in cancelled.', error: 'Sign-in did not work. Try again.' };
-    let message = messages[current.status] || messages.starting;
-    if (current.status === 'waiting' && current.pollStatus === 'network') message = 'Connection interrupted. Still waiting…';
-    if (current.status === 'waiting' && current.pollStatus === 'slow_down') message = 'Waiting for you to approve…';
-    if (current.status === 'waiting') sunPill(g, message, 40, 312, 17);
-    else T(g, message, 40, 336, { size: 20, max: tw });
-    if (current.remainingSeconds !== null) T(g, `Code expires in ${current.remainingSeconds}s`, 40, 378, { size: 16, weight: 400, color: kit.tokens.soft, max: tw });
-    if (matrix) {
-      const n = matrix.length, size = 260, cell = Math.floor(size / (n + 8));
-      const x = W - 300, y = 60, offset = Math.floor((size - cell * n) / 2);
-      g.fillStyle = '#fff'; g.fillRect(x, y, size, size);
-      g.fillStyle = '#000';
-      for (let row = 0; row < n; row++) for (let col = 0; col < n; col++) if (matrix[row][col]) g.fillRect(x + offset + col * cell, y + offset + row * cell, cell, cell);
-      T(g, 'Scan to approve sign in', W - 170, 350, { size: 16, weight: 400, align: 'center', color: kit.tokens.soft, max: 260 });
+    const message = waiting && current.pollStatus === 'network' ? 'Connection interrupted. Still waiting…'
+      : current.error || messages[current.status] || messages.starting;
+    line(message, W / 2, waiting ? H - m.BODY * 1.3 : H / 2, m.BODY);
+    if (waiting && Number.isFinite(current.remainingSeconds)) {
+      line(`Code expires in ${Math.max(0, Math.ceil(current.remainingSeconds))}s`, W / 2, H - 4, m.TEXT_MIN);
     }
   }
-  const parts = [
-    kit.add({ kind: 'panel', key: 'signin-heading', name: 'signin-heading', x: 800, y: 110, w: headingWidth, h: 70, depth: 1.9,
-      draw(g, W) { T(g, 'Sign in', W / 2, 48, { size: 38, align: 'center', max: W - 40 }); } }),
-    kit.add({ kind: 'panel', key: 'device-code', name: 'device-code', x: 800, y: 400, w: 820, h: 400, depth: 1.75, draw: drawDevice }),
-    kit.add({ kind: 'pill', key: 'signin-open-browser', name: 'signin-open-browser', x: 640, y: 680, w: 360, h: 66, icon: 'browser', label: 'Open in browser',
-      onSelect() { if (!removed && !current.busy) actions.openBrowser?.(); } }),
-    kit.add({ kind: 'pill', key: 'signin-new-code', name: 'signin-new-code', x: 1000, y: 680, w: 280, h: 66, accent: true, label: 'New code',
-      onSelect() { if (!removed && !current.busy && ['expired', 'error'].includes(current.status)) actions.retry?.(); } }),
-    kit.add({ kind: 'panel', key: 'signin-error', name: 'signin-error', x: 800, y: 760, w: 1000, h: 56, depth: 1.8,
-      draw(g, W, H) { T(g, current.error, W / 2, H / 2 + 6.48, { size: 18, weight: 400, align: 'center', max: W - 40 }); } }),
-    kit.add({ kind: 'pill', key: 'back', name: 'back', corner: true, x: 300, y: 830, w: 320, h: 120, label: 'Back', sub: 'Cancel sign-in', icon: 'back',
-      onSelect() { if (!removed) actions.cancel(); } }),
-  ];
+  const panel = part(kit, 'signin-panel', c.x, c.y, c.w, c.h, undefined, undefined, { v2Centre: true });
+  const top = c.top + 24, height = y - h / 2 - gap - top;
+  const code = part(kit, 'device-code', c.x, top + height / 2, width, height, drawDevice, undefined, { kind: 'plate', noMat: true });
+  const bw = (width - gap) / 2, dx = (bw + gap) / 2;
+  const cancel = button(kit, 'signin-cancel', c.x - dx, y, bw, h, 'Cancel', () => { if (!removed) actions.cancel(); });
+  const open = button(kit, 'signin-open-browser', c.x + dx, y, bw, h, 'Open in browser', () => {
+    if (!removed && !open.disabled) actions.openBrowser();
+  });
+  const retry = button(kit, 'signin-new-code', c.x + dx, y, bw, h, 'New code', () => {
+    if (!removed && !retry.disabled) actions.retry();
+  });
+  const parts = [panel, code, cancel, open, retry];
+  for (const p of parts.slice(1)) p.panel = panel;
   function update(next) {
     if (removed) return;
-    current = displayView(next);
-    const text = current.verificationUriComplete || current.verificationUri;
-    // Recompute only when actual verification data changes; no request is made.
+    const { status, userCode = '', verificationUri = '', verificationUriComplete, pollStatus, remainingSeconds, busy, error } = next;
+    current = { status, userCode, verificationUri, pollStatus, remainingSeconds, error };
+    const text = status === 'waiting' ? verificationUriComplete || verificationUri : '';
     if (text !== qrText) { qrText = text; matrix = text ? qrMatrix(text) : null; }
-    parts[1].set({ draw: drawDevice });
-    parts[2].set({ disabled: current.busy || !actions.openBrowser });
-    parts[3].set({ hidden: !['expired', 'error'].includes(current.status), disabled: current.busy || !actions.retry });
-    parts[4].set({ hidden: !current.error, draw(g, W, H) { T(g, current.error, W / 2, H / 2 + 6.48, { size: 18, weight: 400, align: 'center', max: W - 40 }); } });
+    const failed = status === 'error' || status === 'expired';
+    open.set({ hidden: failed }); retry.set({ hidden: !failed });
+    disableTarget(kit.menu, open, Boolean(busy || !text || !actions.openBrowser));
+    disableTarget(kit.menu, retry, Boolean(busy || !failed || !actions.retry));
+    code.redraw();
   }
   update(view);
   return { parts, update,
     reveal(options) { if (!removed) kit.reveal(parts, options); },
     remove() {
       if (removed) return;
-      removed = true; current = displayView({}); matrix = null; qrText = '';
-      for (const part of parts) kit.remove(part);
+      removed = true; current = {}; matrix = null; qrText = '';
+      for (const p of parts) kit.remove(p);
       parts.length = 0;
     },
   };
