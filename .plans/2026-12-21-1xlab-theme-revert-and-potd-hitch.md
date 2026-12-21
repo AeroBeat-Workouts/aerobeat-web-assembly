@@ -60,6 +60,14 @@ POTD `daily-2026-12-21` with `themeId: winter-holidays`, song package requests h
 - base: Home Aqua → loading Winter → after Exit, route `home`, theme **winter-holidays** (bug reproduced)
 - candidate: Home Aqua → loading Winter → after Exit, route `home`, theme **frutiger-aqua**
 
+Real build, same rig, `--results-home` (POTD Start → playing → Pause → Exit → Playlist Complete
+→ Home):
+
+- base: playing Winter → Playlist Complete Winter → Home **winter-holidays** (bug reproduced)
+- candidate: playing Winter → Playlist Complete Winter → Home **frutiger-aqua**
+
+Screenshots on Spark-D: `~/aerobeat-songprep2/out-1xlab-cancel/{cancel-load,results-home}-{base,cand}/`.
+
 ## (b) POTD → Home → POTD hitch (measurement)
 
 Driver: `~/aerobeat-songprep2/drv/hitch-1xlab.mjs` on Spark-D, IWER Quest 3, guest, candidate
