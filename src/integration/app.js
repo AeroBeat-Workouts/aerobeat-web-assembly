@@ -611,7 +611,6 @@ function flatGameView(snapshot) {
     canResume: paused && typeof game.resume === "function" && !flatUi.busy && !run.exiting && !run.preparation,
     canRestart: navigation,
     canEnd: gameRunActive(run, run.map) && !flatUi.busy && !run.exiting,
-    canStartNow: false,
     controlsBusy: Boolean(flatUi.busy || run.exiting),
     canNextSong: navigation && Boolean(run.queue[run.position + 1]),
     canRecalibrate: paused && !flatUi.busy && !run.exiting && !run.preparation &&
@@ -766,7 +765,6 @@ function showFlatGameplay(phase, view = flatUi.view) {
   if (round5Host.active && round5Host.route === phase) round5Host.update(view);
   else round5Host.show(phase, (kit) => phase === "between" ? renderBetweenV2(kit, view, {
     retry: retrySongPreparation, skip: skipPreparingSong, end: endWorkout,
-    // No native public skip-countdown/NextReady action exists: no fake Start now.
   }) : phase === "paused" ? renderPausedV2(kit, view, {
     resume: typeof game.resume === "function" ? () => { void flatGameCommand("resume"); } : undefined,
     restart: typeof game.endHostedPlay === "function" && run.recipe && (!run.xr || game.hostedAdvance === true) ? () => { void flatGameCommand("restart"); } : undefined,

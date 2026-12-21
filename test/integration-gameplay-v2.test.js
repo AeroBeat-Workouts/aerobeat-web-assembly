@@ -15,7 +15,7 @@ const base = () => ({ xr: false, busy: false, controlsBusy: false, disabled: fal
   score: 12345, positionSec: 30, durationSec: 120, volume: { music: 8, sfx: 10 }, nextSong: songs()[3], lastSong: songs()[2], nextSongIndex: 3,
   mode: 'flow', minutesSoFar: 4, hitsSoFar: 42, caloriesEstimate: 12, remainingSec: 2,
   nextReady: true, canNextSong: true, canRecalibrate: true, canRetry: true, canSkip: true, canCancel: true,
-  canResume: true, canRestart: true, canEnd: true, canStartNow: true, canPlayAgain: true, canHome: true });
+  canResume: true, canRestart: true, canEnd: true, canPlayAgain: true, canHome: true });
 const freeze = obj => { if (obj && typeof obj === 'object' && !Object.isFrozen(obj)) { Object.values(obj).forEach(freeze); Object.freeze(obj); } return obj; };
 test('Playing paints a muted clock-following video in hud-song and releases it on change and exit', t => {
   const f = fixture(renderPlayingV2), videos = [], create = document.createElement;
@@ -274,7 +274,8 @@ test('missing actual playlist/song identities never authorize Pause or Playing',
 test('Between uses public song/status/stat parts and retires old phase callbacks', () => {
   const f = fixture(renderBetweenV2);
   try {
-    for (const name of ['between-panel', 'between-header', 'between-song', 'between-progress', 'between-next', 'between-exit']) assert.ok(f.find(name), name);
+    for (const name of ['between-panel', 'between-header', 'between-song', 'between-progress', 'between-exit']) assert.ok(f.find(name), name);
+    assert.equal(f.find('between-next'), undefined, 'Up Next has no Start now');
     assert.deepEqual(f.draw('between-song').images, [cover]); assert.ok(f.draw('between-song').painted.includes('Real song 3'));
     for (const caloriesEstimate of [undefined, null, -1, NaN, Infinity]) {
       f.screen.update({ ...f.view, error: 'Load failed', caloriesEstimate });
@@ -284,8 +285,7 @@ test('Between uses public song/status/stat parts and retires old phase callbacks
     }
     f.screen.update(f.view);
     assert.ok(f.draw().painted.includes('Calories (est.)'));
-    const retired = f.find('between-next');
-    f.screen.update({ ...f.view, error: 'Raw private backend failure' }); retired.onSelect(retired, 'native-test'); assert.deepEqual(f.calls, []);
+    f.screen.update({ ...f.view, error: 'Raw private backend failure' });
     for (const name of ['between-retry', 'between-skip', 'between-exit']) assert.ok(f.find(name), name);
     const retry = f.find('between-retry'); f.screen.update(f.view); retry.onSelect(retry, 'native-test'); assert.deepEqual(f.calls, []);
     assert.equal(new Set([...f.items].map(p => p.name)).size, f.items.size);
@@ -340,7 +340,6 @@ test('Between keeps moving below the next milestone during long imports and rese
         assert.equal(op.loadingProgress, observed);
       }
       assert.ok(!f.draw().painted.some(s => s.includes('%')));
-      assert.ok(f.find('between-next').disabled);
       const previous = bar();
       onProgress({ phase: 'Preparing next song' });
       f.tick(123);
@@ -355,7 +354,6 @@ test('Between keeps moving below the next milestone during long imports and rese
       f.kit.reducedMotion = false;
       onProgress({ phase: 'body-readiness' });
       f.tick(5000); assert.ok(Math.abs(bar() - op.loadingProgress) < 1e-6 && bar() < 1);
-      assert.ok(f.find('between-next').disabled);
       f.screen.update(f.view); f.tick(); assert.equal(bar(), 0);
     });
   } finally { f.cleanup(); }
@@ -437,16 +435,17 @@ test('Between error uses generic copy and public Retry/Skip/Exit with strict nat
   } finally { f.cleanup(); }
 });
 
-test('Between Start now requires explicit canStartNow, never nextReady/progress/countdown alone', () => {
-  const f = fixture(renderBetweenV2);
-  try {
-    f.press('between-next'); assert.deepEqual(f.calls, [['next']]); f.calls.length = 0;
-    for (const canStartNow of [undefined, false, 1]) { f.screen.update({ ...f.view, canStartNow, progressPercent: 100, remainingSec: 0 }); guarded(f, ['between-next']); }
-    for (const patch of [{ nextReady: 1 }, { controlsBusy: true }, { preparing: true }, { unavailable: { next: 'Unavailable' } }]) {
-      f.screen.update({ ...f.view, ...patch }); guarded(f, ['between-next']);
-    }
-    f.actions.next = undefined; f.screen.update(f.view); guarded(f, ['between-next']);
-  } finally { f.cleanup(); }
+test('Up Next has no Start now in flat or VR, ready or loading, with a single centred Exit', () => {
+  for (const patch of [{}, { xr: true }, { preparing: true }, { xr: true, preparing: true }]) {
+    const f = fixture(renderBetweenV2, patch);
+    try {
+      assert.equal(f.find('between-next'), undefined);
+      assert.ok(!f.draw().painted.includes('Start now'));
+      const exit = f.find('between-exit'), panel = f.find('between-panel');
+      assert.ok(exit); assert.equal(Math.round(exit.x), Math.round(panel.x));
+      assert.equal([...f.items].filter(p => p.target && !/between-body-/.test(p.name)).length, 1);
+    } finally { f.cleanup(); }
+  }
 });
 
 test('Between full replacement preserves known zero and removes unknown song/cover/stats/progress', () => {
@@ -455,7 +454,7 @@ test('Between full replacement preserves known zero and removes unknown song/cov
     f.screen.update({ ...f.view, minutesSoFar: 0, hitsSoFar: 0, caloriesEstimate: 0 }); assert.ok(f.draw().painted.filter(s => s === '0').length >= 3);
     f.screen.update({}); const p = f.draw();
     for (const stale of ['Actual playlist', 'Real song 3', 'Artist 3', '42%', '12,345']) assert.ok(!p.painted.some(s => s.includes(stale)), stale);
-    assert.deepEqual(p.images, []); assert.ok(!p.painted.some(s => s.includes('%'))); guarded(f, ['between-next']);
+    assert.deepEqual(p.images, []); assert.ok(!p.painted.some(s => s.includes('%'))); guarded(f, ['between-exit']);
   } finally { f.cleanup(); }
 });
 
@@ -656,7 +655,7 @@ test('webcam Playing uses public pause caption with actual hold percentage, keep
 });
 
 test('public native locks require explicit false, not missing busy/disabled facts', () => {
-  for (const [render, action, lock] of [[renderPausedV2, 'pause-resume', 'busy'], [renderPlayingV2, 'hud-pause', 'busy'], [renderBetweenV2, 'between-next', 'controlsBusy']]) {
+  for (const [render, action, lock] of [[renderPausedV2, 'pause-resume', 'busy'], [renderPlayingV2, 'hud-pause', 'busy'], [renderBetweenV2, 'between-exit', 'controlsBusy']]) {
     for (const patch of [{ [lock]: undefined }, { disabled: undefined }, { disabled: true }]) {
       const f = fixture(render, { canPause: true, ...patch });
       try { guarded(f, [action]); } finally { f.cleanup(); }

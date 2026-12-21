@@ -145,7 +145,8 @@ test('Up Next loading panel and footer fit after Boxing completes at 1280x720', 
   for (let i = 0; i < 20; i++) s.tick(() => {
     s.camera.setPosition(0, 2, 0); s.camera.setEulerAngles(-5, 0, 0); s.projection.fov = 48;
   });
-  assert.ok(screen.parts.some(p => p.name === 'between-next'));
+  assert.ok(screen.parts.some(p => p.name === 'between-exit'));
+  assert.ok(!screen.parts.some(p => p.name === 'between-next'));
   assertCorners(s, screen);
   screen.remove();
 });

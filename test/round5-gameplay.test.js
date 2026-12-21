@@ -119,25 +119,24 @@ test('Between A preserves anchor geometry and uses only real supplied stats/coun
   const f = fixture(t), calls = [];
   const actual = Object.freeze({ ...view, nextSong: songs[2], lastSong: songs[0], mode: 'boxing', minutesSoFar: 4.5, movesLastSong: 33, caloriesEstimate: 25,
     remainingSec: 6.2, countdownDurationSec: 12, countdownPaused: false, nextReady: true });
-  const s = renderBetween(f.kit, actual, capture(['next', 'countdownPause', 'end'], calls)); f.tick();
+  const s = renderBetween(f.kit, actual, capture(['countdownPause', 'end'], calls)); f.tick();
   assert.deepEqual(shape(part(s, 'between-panel')), [800, 430, 720, 460, 1.6]);
-  assert.deepEqual(['between-pause', 'between-next', 'between-exit'].map((key) => shape(part(s, key))),
-    [[550, 720, 220, 70, 1.75], [800, 720, 240, 70, 1.75], [1060, 720, 240, 70, 1.75]]);
-  assert.equal(part(s, 'between-next').label, 'Start now');
+  assert.deepEqual(['between-pause', 'between-exit'].map((key) => shape(part(s, key))),
+    [[670, 720, 220, 70, 1.75], [920, 720, 240, 70, 1.75]]);
+  assert.equal(part(s, 'between-next'), undefined, 'Up Next has no Start now');
   for (const text of ['7', '4.5', '33', '25', 'Punches this song', 'Last song: Song 0', 'Stats option A · Workout']) assert.ok(f.text.some((t) => t.value === text));
   const countArc = f.arcs.find((a) => a[0] === 616 && a[2] === 60 && a[3] === -Math.PI / 2);
   assert.equal(countArc[4], -Math.PI / 2 + Math.PI * 2 * (6.2 / 12));
   f.select(part(s, 'between-pause')); assert.deepEqual(calls, [['countdownPause', true]]);
   assert.equal(s.view.countdownPaused, false); assert.equal(s.view.remainingSec, 6.2);
   s.update({ ...actual, countdownPaused: true }); assert.equal(part(s, 'between-pause').label, 'Resume');
-  f.select(part(s, 'between-pause')); f.select(part(s, 'between-next')); f.select(part(s, 'between-exit'));
-  assert.deepEqual(calls.slice(1), [['countdownPause', false], ['next'], ['end']]);
-  s.update({ ...actual, nextReady: false, busy: true }); assert.equal(part(s, 'between-next').disabled, true);
+  f.select(part(s, 'between-pause')); f.select(part(s, 'between-exit'));
+  assert.deepEqual(calls.slice(1), [['countdownPause', false], ['end']]);
 });
 
 test('unknown Between data remains unknown without a default timer, inferred calories or progression', (t) => {
-  const f = fixture(t), s = renderBetween(f.kit, {}, capture(['next', 'countdownPause'], []));
-  assert.equal(part(s, 'between-next').disabled, true); assert.equal(part(s, 'between-pause').disabled, true);
+  const f = fixture(t), s = renderBetween(f.kit, {}, capture(['countdownPause'], []));
+  assert.equal(part(s, 'between-pause').disabled, true);
   assert.equal(f.text.some((t) => ['10', '0', 'Starts in'].includes(t.value)), false);
   assert.equal(f.arcs.some((a) => a[2] === 60 && a[3] === -Math.PI / 2), false);
   assert.equal(f.text.some((t) => /NaN|undefined/.test(t.value)), false);
@@ -148,20 +147,11 @@ test('unknown Between data remains unknown without a default timer, inferred cal
   assert.deepEqual(f.text.filter((t) => t.y === 398).map((t) => t.value), ['', '']);
 });
 
-test('C4 hides Start now without a real skip capability, retaining future callback support', (t) => {
+test('Up Next never offers Start now, even when a next callback is supplied', (t) => {
   const f = fixture(t), calls = [], actual = { remainingSec: 3, countdownDurationSec: 3, countdownPaused: false, nextReady: true };
-  const s = renderBetween(f.kit, actual, capture(['countdownPause', 'end'], calls)); f.tick();
-  const next = part(s, 'between-next'), id = next.id;
-  assert.equal(next.hidden, true); assert.equal(next.root.enabled, false);
-  assert.equal(f.targets.get(id).disabled, true);
-  f.select(next); assert.deepEqual(calls, []);
-  s.update({ ...actual, remainingSec: 1 }); f.tick();
-  assert.equal(next.id, id); assert.equal(next.hidden, true); assert.equal(f.targets.get(id).disabled, true);
-  s.remove(); f.tick();
-  const capable = renderBetween(f.kit, { ...actual, nextReady: false }, capture(['next'], calls)); f.tick();
-  const realNext = part(capable, 'between-next');
-  assert.equal(realNext.hidden, false); assert.equal(realNext.disabled, true);
-  capable.update(actual); f.select(realNext); assert.deepEqual(calls, [['next']]);
+  const s = renderBetween(f.kit, actual, capture(['next', 'countdownPause', 'end'], calls)); f.tick();
+  assert.equal(part(s, 'between-next'), undefined);
+  assert.equal(f.text.some((t) => t.value === 'Start now'), false);
 });
 
 test('C4 Between unknown stats are blank while measured zero remains visible', (t) => {
