@@ -20,6 +20,7 @@
 
 import { prepareXrResolution } from "./xr-startup.js";
 import { createXrStartupGuard } from "../integration/xr-startup-guard.js";
+import { installXrDebug } from "./xr-debug.js";
 
 /**
  * @typedef {Object} XrPointerHit
@@ -239,6 +240,8 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, drawRay, equip
       rays.set(s, r);
     }
   };
+  // Debug-only GPU probes (?xrscale, ?xrfov, ?xrhide); inert without those URL flags.
+  const xrDebug = supported ? installXrDebug(app) : null;
   if (supported) {
     device.on("devicelost", onDeviceLost);
     app.on("postrender", onPostRender);
@@ -371,7 +374,7 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, drawRay, equip
       /** @param {string} type @param {(err: Error) => void} onErr */
       const start = (type, onErr) => {
         space = type;
-        camera.startXr(wanted === 'ar' ? pc.XRTYPE_AR : pc.XRTYPE_VR, type, { callback: (/** @type {Error | null} */ err) => {
+        camera.startXr(wanted === 'ar' ? pc.XRTYPE_AR : pc.XRTYPE_VR, type, { ...xrDebug?.startOptions, callback: (/** @type {Error | null} */ err) => {
           if (entry !== request) {
             if (!err && xr.active) xr.end();
             else if (nativeEntry === request) nativeEntry = null;
@@ -464,6 +467,7 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, drawRay, equip
         xr.off("update", onXrUpdate);
         xr.off("available", onAvailable);
         xr.off("start", onXrStart);
+        xrDebug?.destroy();
         xr.off("end", onXrEnd);
         xr.input.off("selectstart", onSelectStart);
         xr.input.off("select", onSelect);
