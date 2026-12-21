@@ -149,6 +149,26 @@ test('Search → Preview → workout frees outgoing rows after fade, never idle 
   assert.deepEqual(destroyed, calls);
 });
 
+test('Home tiles survive Preview beyond the fade but retire on another destination', t => {
+  const { cache, calls, dispose, destroyed, finish } = setup(t);
+  const home = cache.beginRoute();
+  cache.small('', variants);
+  finish(variants.ktx256, 256);
+  const tile = cache.small('', variants);
+  home();
+  cache.beginRoute({ keepHomeTiles: true })();
+  t.mock.timers.tick(2000);
+  const back = cache.beginRoute();
+  assert.equal(cache.small('', variants), tile);
+  back();
+  assert.deepEqual(calls, [variants.ktx256]);
+  cache.beginRoute({ keepHomeTiles: true })();
+  cache.beginRoute()();
+  t.mock.timers.tick(751);
+  assert.deepEqual(destroyed, [variants.ktx256]);
+  dispose();
+});
+
 test('rapid returns reclaim fading and still-loading URLs without duplicate loader callbacks', t => {
   const { cache, calls, dispose, destroyed, finish } = setup(t);
   cache.small('', variants);

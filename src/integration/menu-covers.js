@@ -90,12 +90,14 @@ export function menuCovers(menu, imageFor, refresh) {
   }
   return {
     // Build the next view first: a failed host.show keeps the previous page.
-    beginRoute() {
+    beginRoute({ keepHomeTiles = false } = {}) {
       const next = ++route;
       return () => {
         if (route !== next) return;
         if (heroRoute !== route) this.select(null);
         for (const entry of entries.values()) {
+          // Returning from Preview should not queue the roulette behind song artwork.
+          if (keepHomeTiles && entry.size === 256 && entry.route === next - 1) continue;
           if (entry.route !== route && (entry.size === 256 || entry.workoutRoute != null)) retire(entry);
         }
       };

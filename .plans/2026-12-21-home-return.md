@@ -1,0 +1,17 @@
+# Keep Home covers visible after Preview
+
+Ready for integration — aerobeat-web-assembly-582t6. Cookie local BTFHloVv (Latest supplier pins including d890f3b) passed 11/11 cache checks. CHECK_HOME_RETURN=1 with Hero Showdown visible failed installed B2V6KYFC on Silver Screen on return 1, then passed three immediate candidate returns. The rolling daily must include Hero Showdown for this named repro. Separate six-trip stereo traces in `candidate/` show 1,194/1,194 populated cover samples with handles and stereo draws vs 64 missing of 1,308 installed. Loader calls fell from 95 to 41. Review ba8132b7-c257-4a4f-9bc1-58818584a56c found no actionable issue. Counts exclude hidden transition frames. No headset or installed candidate claim. Publisher owns Latest after freeze. Lead pico/session-992441ca-a9bb-4f92-a9b7-2649d179e59b. Coordinator bb75 assigned Dec 21. Goal cap: Maximum safe integer.
+
+Derrick saw intermittent blank Aero roulette tiles on Quest 3 Latest 2fe90b38 even though Preview showed artwork. Prior focus-resolution work tested scrolling, not leaving Home. Derrick narrowed the repro to opening Hero Showdown and immediately pressing Home. Read-only worker 7d662abd-aa64-4d73-b273-81544f3f77ce identified 750 ms delayed cache eviction as a hypothesis, not proof. Compare the earliest active Home click against a 950 ms delay and distinguish reload from missing bindings. Cookie installed run: B2V6KYFC, 2fe90b38+, d890f3b, Guest Aqua, SwiftShader IWER. Evidence `/media/derrick/gambit-sdxc/aerobeat-582t6/hero/aero.json` and stereo PNGs.
+
+## Diagnosis
+
+Click the visible Hero Showdown tile (not today's Winter Solstice hero), then Home as soon as active. All five tiles should already have textures. On all three immediate and three delayed returns, Silver Screen and Saturday Dance Floor had no texture or draw at first visibility. They recovered after 281–527 ms. Immediate Preview visits lasted 1.4–2.3 s even without an intentional wait. Home initially used 512 for hero and center, then briefly 256 on return. Loader calls rose from 11 to 95.
+
+`showRound5` starts a cache route. Preview requests the selected art and songs, leaving other Home thumbnails to retire after 750 ms. Home then queues the same URLs behind other requests, four at a time. `small` returns null until completion. Recovery on reload argues against missing files or permanent binding failure. Scroll-only checks never changed routes. Physical headset timing and persistent blanks remain unverified. Retain the bounded Home thumbnails across Home → Preview only, not other transitions. Assert first visible textures in repeated immediate navigation before and after the fix.
+
+After 582t6: aerobeat-web-assembly-el9vn, approved separately. Contain the full source image on the Home hero, use 512×512 KTX2, count missing 512 variants, compare square and non-square before/after in flat and emulated XR and record actual texture dimensions.
+
+1. Reproduce repeated Home → Preview → Home on Cookie CPU IWER, compare actual cover draws, requests and stereo images. No Pico runtime tests or physical headset. Spark D locked fallback only.
+2. Diagnose and add a failing regression for the observed path. Fix in owning source without changing layout, verify the same test and emulated navigation, obtain fresh artifact review. Acceptance: home-return, all visible tiles rendered after repeated returns.
+3. Document diagnosis and evidence here, push topic branch, hand to 81cf for Latest after freeze. No publication or #1923 worker action by this Lead.
