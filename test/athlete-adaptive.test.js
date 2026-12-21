@@ -151,6 +151,24 @@ test("a struggling athlete steps down", async () => {
   assert.ok(result.rating.after < result.rating.before, `rating ${result.rating.before} -> ${result.rating.after}`);
 });
 
+test("xi5c0: a near-100% settled Hard athlete is promoted to Expert, then Expert+", async () => {
+  // Derrick's Daily: settled at Hard (rating below 5), ~97-98% accuracy, Auto stayed on Hard all playlist.
+  const store = createGuestAthleteRatingStore(memoryStorage());
+  store.save({ ...emptyAthleteRatingState(), ratings: { "flow-vr": { R: 4.6, sigma: 0.25, sections: 120 } }, sessionStartedAtMs: 0, lastPlayedAtMs: 60_000, songsThisSession: 2 });
+  // One miss every 100 beats (~99% accuracy over the song).
+  const s = song((e) => Number(e.eventId.split("-").at(-1)) % 100 !== 0);
+  const plan = live(planAdaptiveSong({ store, nowMs: 120_000, mode: "flow", input: "xr", collection: s.collection }));
+  assert.equal(plan.start.difficultyId, "Hard");
+  const runner = run(s, plan);
+  await s.playTo(runner, 150_000);
+  const log = runner.snapshot().log.join(" | ");
+  assert.ok(s.swaps.some((w) => w.from === "Hard" && w.to === "Expert"), `Hard -> Expert: ${JSON.stringify(s.swaps)} log ${log}`);
+  assert.ok(s.swaps.some((w) => w.from === "Expert" && w.to === "ExpertPlus"), `Expert -> Expert+: ${JSON.stringify(s.swaps)} log ${log}`);
+  const result = counted(recordAdaptiveSong(store, plan, runner.finish("completed"), 160_000, "completed"));
+  assert.ok(result.accuracy > 98, `accuracy ${result.accuracy}`);
+  assert.ok(result.rating.after > result.rating.before, `rating ${result.rating.before} -> ${result.rating.after}`);
+});
+
 test("a song stopped in its first minute does not change the rating", async () => {
   const storage = memoryStorage(), store = createGuestAthleteRatingStore(storage);
   const s = song(() => true);

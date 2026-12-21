@@ -144,7 +144,10 @@ Runs in the game, decides at each 8-bar boundary which chart plays the next sect
   (21bdbf8).
 - **Step up (slow):** only when the target is above the current chart **and** the last two
   counted sections both scored at least 85% with no combo break longer than 3 misses.
-  One step at a time.
+  One step at a time. **Also (xi5c0, Dec 21):** those same good sections step up when each
+  scores at least `expected(D + 1, D)` (about 97.7%), even if `floor(R)` has not reached the
+  next chart, unless the song already stepped down. A settled rating gains only about 0.007
+  stars per perfect section near D + 1, so near-perfect Hard play never reached Expert alone.
 - **Step down:** at the next boundary when the last section scored below 70%. How fast
   depends on how far into the session the athlete is (below). One step at a time.
 - **Settling:** after a step down, no step up for 2 sections. This stops flip-flopping.
