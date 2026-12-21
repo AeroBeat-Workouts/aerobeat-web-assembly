@@ -87,7 +87,36 @@ export async function prepareAuthoredTransitionContent(content, options) {
     }
   }
   const kneeContent = Object.keys(streams).some(mode => kneeStreams[mode] !== streams[mode]) ? Object.freeze(kneeStreams) : null;
-  return preparedFamily({ packageId: original.packageId, generation: original.generation, timeline, annotations, modePlan, headingPlan, kneesBound: false, ...(kneeContent ? { kneeContent } : {}) }, streams, Object.freeze(renderStreams));
+  // Stored packages can still carry a stance switch at the very end of the song.
+  const guarded = guardLateStanceActions(annotations, lastPlayedTargetMs(timeline, streams));
+  const guardedTimeline = guarded === annotations ? timeline : createAuthoredTransitionTimeline(guarded, { mode, direction, initialMode: selected?.mode });
+  return preparedFamily({ packageId: original.packageId, generation: original.generation, timeline: guardedTimeline, annotations: guarded, modePlan, headingPlan, kneesBound: false, ...(kneeContent ? { kneeContent } : {}) }, streams, Object.freeze(renderStreams));
+}
+
+/** No stance prompt may overlap this final part of a song. */
+export const stanceEndGuardMs = 4000;
+
+/** Drop stance switches that would still show in the final guard window, or that
+ * finish after the last played target, when no later note needs the new stance.
+ * @template {{durationMs:number,stanceActions?:readonly {endTimeMs:number}[]}} T
+ * @param {T} annotations @param {number} lastTargetMs @returns {T} */
+export function guardLateStanceActions(annotations, lastTargetMs) {
+  const actions = annotations?.stanceActions;
+  if (!actions?.length) return annotations;
+  const kept = actions.filter(action => action.endTimeMs <= annotations.durationMs - stanceEndGuardMs && action.endTimeMs <= lastTargetMs);
+  return kept.length === actions.length ? annotations : Object.freeze({ ...annotations, stanceActions: Object.freeze(kept) });
+}
+
+/** Latest target the athlete actually plays: each stream counts only inside its own mode segments.
+ * @param {ReturnType<typeof createAuthoredTransitionTimeline>} timeline @param {Record<string, {resolvedEvents: readonly {centerTimestampMs:number}[]}>} streams */
+function lastPlayedTargetMs(timeline, streams) {
+  let last = -Infinity;
+  for (const [mode, stream] of Object.entries(streams)) for (const event of stream.resolvedEvents) {
+    const at = event.centerTimestampMs;
+    const playing = timeline.modeTransitions.findLast(cut => cut.cutTimeMs <= at)?.mode ?? timeline.initialMode;
+    if (playing === mode && at > last) last = at;
+  }
+  return last;
 }
 
 /** Bind every canonical mode atomically after calibration; never admit a partial family.
