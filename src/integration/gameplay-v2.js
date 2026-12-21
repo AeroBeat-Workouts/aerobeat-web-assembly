@@ -155,7 +155,6 @@ function betweenModel(view, actions) {
         ...(known(view.caloriesEstimate) ? [{ id: 'calories', label: 'Calories (est.)', value: number(view.caloriesEstimate) }] : []),
       ] } : null,
     controls: {
-      startNow: control('Start now', !loading && view.nextReady === true && enabled('next', view.canStartNow)),
       retry: control(view.conversionPending === true ? 'Check' : view.signInRequired === true ? 'Sign in' : 'Retry', enabled('retry', view.canRetry)),
       skipSong: control('Skip song', enabled('skip', view.canSkip)),
       exitWorkout: control(loading ? 'Cancel' : 'Exit workout', enabled('end', loading ? view.canCancel : view.canEnd)),
@@ -168,7 +167,7 @@ function betweenModel(view, actions) {
 
 export function renderBetweenV2(kit, view, actions = {}) {
   return present(createBetweenScreen, kit, view, actions, betweenModel, (_getView, host) => ({
-    ...named(host, 'startNow', 'next'), ...named(host, 'retry'), ...named(host, 'skipSong', 'skip'), ...named(host, 'exitWorkout', 'end'),
+    ...named(host, 'retry'), ...named(host, 'skipSong', 'skip'), ...named(host, 'exitWorkout', 'end'),
   }));
 }
 
