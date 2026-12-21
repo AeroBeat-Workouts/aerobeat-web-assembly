@@ -469,7 +469,7 @@ test('1xlab: cancelling the first load ("Preparing your workout") returns Home i
 test('1xlab: leaving the run while it is still starting restores the athlete theme once it settles', async (t) => {
   const f = producedHostRun({ playlistTheme: 'winter-holidays', xr: true }); t.after(() => f.state.run?.preparation?.operation.cancel());
   await f.entered.promise;
-  f.backToMenu(); // e.g. Exit VR during loading: Home while startRun still holds `starting`
+  f.backToMenu(); // the path Exit VR takes during loading (listener not loaded here): Home while startRun still holds `starting`
   assert.deepEqual(f.switches, [], 'never swaps worlds under a starting run');
   await f.started; await tick();
   assert.equal(f.vertical.route, 'home'); assert.deepEqual(f.switches, ['frutiger-aqua']);
