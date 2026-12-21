@@ -330,7 +330,10 @@ export function createHands(pc, app, cameraEntity, { project } = {}) {
   function updateRay(now, rects, freshPress = false) {
     const { x, y, pressed } = state.ray;
     state.wrists = [{ x, y }, null];
-    const hit = best(overlapped({ x, y }, rects));
+    // A large control behind a floating keyboard can cover more of the ray
+    // disc than the key under its centre. Resolve the foreground layer first.
+    const hits = overlapped({ x, y }, rects);
+    const hit = best(hits.filter(h => h.target.entity.tags?.has('ray-overlay'))) ?? best(hits);
     state.hover = [hit, null];
     for (const t of targets) setHover(t, t === hit);
     cancelArming();
