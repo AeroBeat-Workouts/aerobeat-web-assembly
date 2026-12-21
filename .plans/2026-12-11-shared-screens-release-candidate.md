@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**Dec 21, 11:25 AM ET — 0ruxr #1380: gtj6w.3 on both Latest hosts.** UI `a3a9a921` moves VR tooltips above controls and below top navigation. Game `4acb3fdc` (`BttFPLXy`) and Demo `7a1b3200` (`wXUpve41`) retained their source pins. No Game test commit, RC or Live push. Owner reported 230/230 local checks. Next: collect installed hover results from the keyboard owner.
+
+Spark-D combined `Cw89_mN2` passed desktop u7035 and emulated Quest 2 u7039. Against n96wl, desktop was identical and stereo differed at 4,972 of 1.6 million pixels. Both installed Guest Homes passed u7044 and matched prior pixels. Evidence `.review/gtj6w3-81/`; publisher tracker adds `gtj6w.3` to the existing 39 rows. Fresh QA `6e5e2233-0c30-44f5-92b2-5602e9f90dcb` confirmed running to compare four Home pairs and logs.
+
 **Dec 21, 11:11 AM ET — 0ruxr #1380: keyboard and Settings installed and verified.** Game `B02JalB-` and Demo `RyZkmXei` passed u7014 Guest Home. Reviewer `d4446dff-30e1-4585-aa70-461403e63f70` confirmed running then finished: only badges changed on Home. The larger circle is in Settings. Installed owner checks passed: keyboard 216/216 including all 14 drag, save, type, reopen and fallback checks. Settings 4/4 Guest flat and emulated Quest on both hosts: 35 sets of six with locks, selection, extras and enlarged Goal updating from three to four days (UI plan `4fa8a4f`). Publisher tracker keys `el9vn`, `n96wl`, `dcwyc`, `g6e0t`. Next: retain intake and await tested gtj6w.3 tooltip handoff.
 
 **10:56 AM ET — combined proof.** Coordinator cleared n96wl and dcwyc/g6e0t together. UI `770674e8`, Game `4acb3fdc`, Demo `7a1b3200`. Spark-D combined `BvYgI3zC` desktop u6994 and emulated Quest 2 u6998 passed Guest Home. Owners reported keyboard 216/216 and Settings 4/4 locally. Send installed pins to both for feature checks. No physical device, RC or Live.
