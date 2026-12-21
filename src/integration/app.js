@@ -1853,7 +1853,7 @@ function libraryView(route) {
 }
 function friendsMenuView() {
   const enabled = auth.athlete && !auth.athlete.ageRequired && friendsCtl?.state.me?.enabled;
-  const friends = enabled ? friendsCtl.friends().map(({ id, handle }) => ({ id, handle, disabled: true })) : [];
+  const friends = enabled ? friendsCtl.friends().map(({ id, handle, profileIconId }) => ({ id, handle, profileIconId, disabled: true })) : [];
   return menuIdentityView({ friends, message: friends.length ? null : friendsCtl?.state.note || friendsCtl?.homeCard()?.title || null });
 }
 function refreshRound5() {
@@ -1914,16 +1914,36 @@ function chromeParts(kit) {
     }), () => { void showAccountPlace(); }),
   ];
 }
+import { profileChoices } from './profile-choices.js';
 function iconKey(owner) { return `aerobeat.profileIcon.${owner}`; }
-function currentProfileIcon() {
+function accountChoices() {
   const owner = auth.athlete?.athleteId;
-  if (!owner) return undefined;
-  if (vertical.icon?.owner !== owner) {
-    let id;
-    try { id = pickerStorage()?.getItem(iconKey(owner)); } catch { /* Storage unavailable. */ }
-    vertical.icon = { owner, id };
+  if (!owner) { vertical.profile = null; return; }
+  if (vertical.profile?.owner !== owner) {
+    const current = () => auth.athlete?.athleteId === owner && vertical.profile === profile;
+    const profile = { owner, ...profileChoices(auth.api, current, key => {
+      refreshAppearance();
+      say(`Couldn't save your ${key === 'avatar' ? 'avatar' : 'icon'}. Please try again.`);
+    }) };
+    vertical.profile = profile;
   }
-  return profileIcon(vertical.icon.id, paidWorkoutAccess());
+  return vertical.profile;
+}
+function refreshAppearance() {
+  if (!round5Host?.active || state.mode !== 'menu') return;
+  if (['avatar', 'icon', 'settings', 'account'].includes(vertical.route)) showRound5(vertical.route);
+  else refreshRound5();
+}
+function guestIcon() {
+  if (vertical.guestIcon === undefined) {
+    try { vertical.guestIcon = pickerStorage()?.getItem(iconKey('guest')) ?? null; } catch { vertical.guestIcon = null; }
+  }
+  return vertical.guestIcon;
+}
+function currentProfileIcon() {
+  const profile = accountChoices();
+  if (profile) return profileIcon(profile.get('profileIconId'), paidWorkoutAccess());
+  return guestIcon() ? profileIcon(guestIcon(), false) : undefined;
 }
 function menuIdentityView(view) {
   return { paid: paidWorkoutAccess(), signedIn: Boolean(auth.athlete), profileIcon: currentProfileIcon(),
@@ -2276,10 +2296,11 @@ function showRound5(route, supplied = null, actions = null) {
         screen = renderIconV2(kit, iconView(), { ...navigation, avatar: () => showRound5("avatar"),
           chooseIcon(id, paid) {
             if ((auth.athlete?.athleteId ?? null) !== owner || (paid && !premium())) return;
-            if (owner) {
-              vertical.icon = { owner, id };
-              try { pickerStorage()?.setItem(iconKey(owner), id); } catch { /* Keep the session choice. */ }
-            } else vertical.guestIcon = id;
+            if (owner) void accountChoices().choose('profileIconId', id);
+            else {
+              vertical.guestIcon = id;
+              try { pickerStorage()?.setItem(iconKey('guest'), id); } catch { /* Keep the session choice. */ }
+            }
             round5Host.update(iconView());
           },
         });
@@ -2288,9 +2309,15 @@ function showRound5(route, supplied = null, actions = null) {
         const owner = auth.athlete?.athleteId ?? null;
         if (vertical.avatar?.owner !== owner) vertical.avatar = { owner, mode: "flow",
           value: { style: "A", helmet: true, shoes: true, pads: true, color: "#ffffff", effect: "none" } };
+        const profile = accountChoices();
+        if (profile) vertical.avatar.value = profile.get('avatar') ?? { style: 'A', helmet: true, shoes: true, pads: true, color: '#ffffff', effect: 'none' };
         screen = renderAvatarV2(kit, menuIdentityView({ avatar: vertical.avatar }), {
           ...navigation, createPreview: createActorPreview,
-          change(value, mode) { vertical.avatar = { owner, value, mode }; },
+          change(value, mode) {
+            if (accountChoices() !== profile) return;
+            if (profile && value !== vertical.avatar.value) void profile.choose('avatar', value);
+            vertical.avatar = { owner, value, mode };
+          },
         });
       }
       else if (route === "audio") screen = renderAudioV2(kit, menuIdentityView(getAudioMixSnapshot()), {
@@ -3128,6 +3155,7 @@ async function applyAthlete(finish = null) {
   clearPreviewPreparation();
   vertical.previewAuthGeneration = (vertical.previewAuthGeneration ?? 0) + 1;
   state.athleteTier = auth.tier;
+  accountChoices();
   if (myMusic.owner !== musicIdentity()) {
     myMusic.dispose();
     myMusic = newMusicLibrary();
@@ -3143,7 +3171,7 @@ async function applyAthlete(finish = null) {
   restorePreviewChoices();
   syncKitTheme();
   vertical.publicMusic = [];
-  if (round5Host?.active && ["setup", "home", "weekly-goal", "preview", "options", "settings", "account", "themes", "create", "search", "achievements"].includes(vertical.route)) {
+  if (round5Host?.active && ["setup", "home", "weekly-goal", "preview", "options", "settings", "account", "icon", "avatar", "themes", "create", "search", "achievements"].includes(vertical.route)) {
     if (vertical.route === "account") void showAccountPlace();
     else showRound5(vertical.route);
   }
@@ -3307,7 +3335,7 @@ async function deleteAccountData() {
     // Both accepted results invalidate account use. 202 is not final identity closure.
     try { globalThis.sessionStorage?.setItem(ACCOUNT_DELETION_NOTICE_KEY, pending ? "pending" : "deleted"); } catch { /* best effort notice across hosted logout */ }
     clearCalories(pickerStorage(), id);
-    if (vertical.icon?.owner === id) vertical.icon = null;
+    if (vertical.profile?.owner === id) vertical.profile = null;
     try { pickerStorage()?.removeItem(iconKey(id)); } catch { /* Storage unavailable. */ }
     videos.clear(id);
     vertical.account = null; vertical.deletionAthleteId = null;
@@ -3587,7 +3615,13 @@ async function applyCaptureAccount() {
   // The game posts song_play itself (athlete score, community totals) once it has the signed-in client.
   try { game.setAthleteApi?.(auth.api, { region: browserRegion }); } catch (error) { console.warn("aerobeat athlete api:", message(error)); }
   await Promise.resolve(game.setCaptureAccount?.({ apiBase: "https://api.aerobeat-workouts.com", getAccessToken: () => auth.getToken() })).catch((error) => console.warn("aerobeat capture account:", message(error)));
-  try { const me = await auth.api.request("/v1/me"); const prefs = me.body?.prefs; state.prefs = prefs && typeof prefs === "object" ? { regionOptOut: prefs.regionOptOut === true } : {}; } catch { state.prefs = {}; }
+  const profile = accountChoices();
+  if (!profile) return;
+  const icon = profile.get('profileIconId'), avatar = profile.get('avatar');
+  const prefs = await profile.load().catch(() => undefined);
+  if (profile !== accountChoices()) return;
+  state.prefs = { regionOptOut: prefs?.regionOptOut === true };
+  if (icon !== profile.get('profileIconId') || (vertical.route === 'avatar' && avatar !== profile.get('avatar'))) refreshAppearance();
 }
 
 /** "Share my play data": flips Capture Data opt-out through the game (local + PUT /v1/me/prefs). */

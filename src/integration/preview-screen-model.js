@@ -75,7 +75,11 @@ export function previewScreenModel(view) {
   const best = score('Personal Best', mine);
   const latest = score('Last', last);
   const board = view.signedIn ? friends.filter(friend => finite(friend.points) && copy(friend.handle).trim()) : [];
-  if (!view.songProgress && view.signedIn && best && board.length) board.push({ handle: 'You', points: mine.points, self: true });
+  if (!view.songProgress && view.signedIn && best && board.length) board.push({ handle: 'You', points: mine.points, self: true, profileIconId: mine.profileIconId });
+  const ranking = (row, self, ...details) => {
+    const iconId = copy(row.profileIconId).trim();
+    return [row.handle, points(row.points), self, ...(iconId ? [details[0], details[1], iconId] : details)];
+  };
   const playlistBest = score('Personal Best', view.progress?.mine);
   const playlistLatest = score('Last', view.progress?.last);
   const progress = {
@@ -83,10 +87,10 @@ export function previewScreenModel(view) {
     kind: 'scores', best, last: latest,
     completions: finite(completions) ? `${completions} ${completions === 1 ? 'completion' : 'completions'}` : null,
     friends: board.sort((a, b) => b.points - a.points)
-      .map(row => view.songProgress ? [row.handle, points(row.points), row.handle === 'You', row.rank, date(row)]
-        : [row.handle, points(row.points), row.self === true]),
+      .map(row => view.songProgress ? ranking(row, row.handle === 'You', row.rank, date(row))
+        : ranking(row, row.self === true)),
     global: (view.globalScores?.rows ?? []).filter(row => finite(row?.points) && copy(row.handle).trim() && Number.isInteger(row.rank) && row.rank > 0)
-      .slice(0, 10).map(row => [row.handle, points(row.points), false, row.rank, ...(row.achievedAt ? [date(row)] : [])]),
+      .slice(0, 10).map(row => ranking(row, false, row.rank, ...(row.achievedAt ? [date(row)] : []))),
     audienceCopy: {
       friends: { label: 'Friends', detail: !view.signedIn ? 'Sign in to see friend scores.'
         : loading ? 'Loading friend scores…' : 'No friend scores yet.' },
