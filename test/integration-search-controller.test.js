@@ -344,3 +344,23 @@ test('dispose aborts outstanding fetch, stops callbacks and makes all actions in
   assert.equal(h.changes.length, notifications);
   assert.equal(h.selections.length, 0);
 });
+
+test('t8lvo: a returning Search restores the last query, tags and settled results without a new request', async () => {
+  const h = harness(() => json(collection([map(), map('beef')])));
+  await h.controller.searchInput('queen'); await h.controller.setTags(['rock']);
+  const memory = h.controller.snapshot; h.controller.dispose();
+  const calls = [];
+  const vendor = new AeroBeatSaverVendorService({ maxRetries: 0, fetch: async (url) => { calls.push(new URL(String(url))); return json(collection([map('cafe')])); } });
+  const back = createSearchController({ vendor, initial: memory });
+  await back.start();
+  assert.equal(calls.length, 0);
+  assert.equal(back.snapshot.query, 'queen');
+  assert.deepEqual(back.snapshot.tags, ['rock']);
+  assert.deepEqual(back.snapshot.results.map(m => m.mapId), ['AB12', 'BEEF']);
+  // An interrupted search runs again with the same query and filters.
+  const pending = createSearchController({ vendor, initial: { ...memory, loading: true, results: [] } });
+  await pending.start();
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].searchParams.get('q'), 'queen');
+  assert.deepEqual(pending.snapshot.results.map(m => m.mapId), ['CAFE']);
+});

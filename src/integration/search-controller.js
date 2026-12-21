@@ -39,9 +39,11 @@ const ORDERS = new Set(['Relevance', 'Latest', 'Rating', 'Curated', 'Random', 'D
  * Inject Root's normal graph.vendor. This controller only reads provider metadata;
  * explicit select() is the sole handoff to the host. Pages are zero-based.
  * No requests or initial notification occur until an action is taken.
- * @param {{vendor:Vendor, request?:ReturnType<typeof import('@aerobeat/web-api').createAeroWebApi>['request'], onSelect?:(selection:Selection)=>unknown, onChange?:(snapshot:SearchSnapshot)=>void}} options
+ * `initial` is a previous controller's snapshot (t8lvo): its query, tags, order and
+ * settled results return with the athlete; an unsettled one searches again on start().
+ * @param {{vendor:Vendor, request?:ReturnType<typeof import('@aerobeat/web-api').createAeroWebApi>['request'], onSelect?:(selection:Selection)=>unknown, onChange?:(snapshot:SearchSnapshot)=>void, initial?:SearchSnapshot|null}} options
  */
-export function createSearchController({ vendor, request, onSelect, onChange }) {
+export function createSearchController({ vendor, request, onSelect, onChange, initial = null }) {
   /** Only annotate the version that Game actually plays. @param {readonly MapRecord[]} records */
   async function withReadiness(records) {
     if (!request || !records.length) return records;
@@ -55,7 +57,11 @@ export function createSearchController({ vendor, request, onSelect, onChange }) 
   let state = Object.freeze({ query: '', tags: Object.freeze([]), order: 'Relevance', page: 0, pages: 0,
     total: null, results: Object.freeze([]), selected: null, versionHash: null,
     loading: false, error: '', canNext: false, canPrevious: false });
-  let disposed = false;
+  const settled = Boolean(initial && !initial.loading && !initial.error);
+  if (initial) state = Object.freeze({ ...state, query: initial.query, tags: initial.tags, order: initial.order,
+    ...(settled && { page: initial.page, pages: initial.pages, total: initial.total, results: initial.results,
+      canNext: initial.canNext, canPrevious: initial.canPrevious }) });
+  let disposed = false, started = settled;
   let searchGeneration = 0;
   let detailGeneration = 0;
   /** @type {AbortController|null} */
@@ -106,7 +112,11 @@ export function createSearchController({ vendor, request, onSelect, onChange }) 
 
   return {
     get snapshot() { return state; },
-    start() { if (!searchGeneration) return load('', 'Rating', 0); },
+    start() {
+      if (started || searchGeneration) return;
+      started = true;
+      return initial ? load(state.query, state.order, 0, state.tags) : load('', 'Rating', 0);
+    },
     /** @param {string} query */
     searchInput(query) {
       const text = query.trim().slice(0, 256);

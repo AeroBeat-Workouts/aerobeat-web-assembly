@@ -160,6 +160,22 @@ test('Guest mapper levels come from stored songs, not generated readiness, and i
   }
 });
 
+test('a BeatSaver song with no hosted levels reports its charts as still being prepared (cd1v7)', () => {
+  const ready = { ...provider, beatsaverDifficulties: [4] }, pending = { ...provider, id: 'pending', beatsaverDifficulties: [] };
+  const view = { playlist: { maps: [ready, pending] }, mode: 'flow', lane: 'off', difficulty: 'auto',
+    charts: 'aerobeat', modifiers: {}, imageFor: () => null };
+  const model = previewScreenModel(view);
+  assert.equal(model.settings.beatsaverPreparing, true);
+  assert.equal(model.playlist.songs[0].settings.beatsaverPreparing, false);
+  assert.equal(model.playlist.songs[1].settings.beatsaverPreparing, true);
+  const { beatsaverDifficulties: _, ...unknown } = pending;
+  assert.equal(song(unknown).settings.beatsaverPreparing, true);
+  assert.equal(song({ ...pending, library: true }).settings.beatsaverPreparing, false);
+  for (const axes of [{ knees: true }, { mode: 'boxing' }, { lane: '90' }]) {
+    assert.equal(previewScreenModel({ ...view, ...axes }).settings.beatsaverPreparing, false);
+  }
+});
+
 test('guest daily forwards the decoded logo and rounds the total once', () => {
   const providerLogo = {}, beatsaver = {};
   const daily = playlist([210, 210, 270, 272].map(seconds => ({ ...provider, seconds })),
@@ -213,4 +229,12 @@ test('copyright removal, unsupported sources and upload entitlement keep their e
   const upload = { id: 'upload:actual', provider: 'upload', mapId: 'actual' };
   assert.equal(song(upload, { paid: false }).audioPreview, null);
   assert.deepEqual(song(upload).audioPreview, { playing: false, enabled: true });
+});
+
+test('every host-described modifier has a one-line hover description, Mirror included (ni1ej)', () => {
+  const model = previewScreenModel({ playlist: { maps: [provider] }, mode: 'flow', lane: 'off', difficulty: 'auto',
+    charts: 'aerobeat', modifiers: { oneHanded: null, speed: 1 }, imageFor: () => null });
+  const reasons = Object.fromEntries(model.modifiers.map(m => [m.id, m.reason]));
+  assert.equal(reasons.mirror, 'Reverses left and right notes to spice up your workout');
+  for (const id of ['ghostNotes', 'noHop', 'beatEffects']) assert.match(reasons[id], /^[A-Z].{20,}[^.]$/);
 });

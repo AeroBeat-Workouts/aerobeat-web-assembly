@@ -19,7 +19,11 @@ export function previewScreenModel(view) {
       ? [2, 3, 4, 5].filter(level => tracks.every(map => !map.library && map.provider === 'beatsaver' &&
           Array.isArray(map.beatsaverDifficulties) && map.beatsaverDifficulties.includes(level))) : [];
     const beatsaverAvailable = beatsaverDifficulties.length > 0;
-    return { difficulty, charts, chartsLocked: !beatsaverAvailable, beatsaverAvailable, beatsaverDifficulties };
+    // A BeatSaver song whose mapper charts are not hosted yet (cd1v7): say so instead of only
+    // greying the levels. Flow without lanes/knees is the only mode BeatSaver charts can play.
+    const beatsaverPreparing = !beatsaverAvailable && view.mode === 'flow' && view.lane === 'off' && !view.knees
+      && tracks.some(map => !map.library && map.provider === 'beatsaver' && !map.beatsaverDifficulties?.length);
+    return { difficulty, charts, chartsLocked: !beatsaverAvailable, beatsaverAvailable, beatsaverDifficulties, beatsaverPreparing };
   };
   const settings = choices(maps.filter(map => !map.removed), view.difficulty, view.charts);
   const hand = view.modifiers.oneHanded === null ? 'off'
@@ -50,7 +54,7 @@ export function previewScreenModel(view) {
       reportOptions: ISSUE_CHOICES,
       ...(modeScoreLines && { modeScoreLines }),
       source: (edit?.charts ?? settings.charts) === 'beatsaver'
-        ? { kind: 'beatsaver', label: 'BeatSaver', mapper: map.mapper ?? null, logo: null }
+        ? { kind: 'beatsaver', label: 'BeatSaver', mapper: map.mapper ?? null, logo: providerIcons.beatsaver ?? null }
         : { kind: 'aerobeat', label: 'AeroBeat', mapper: null, logo: view.providerLogo ?? null },
       settings: choices([map], edit?.difficulty ?? settings.difficulty, edit?.charts ?? settings.charts),
       skipped: Boolean(map.removed || edit?.skipped), overridden: Boolean(edit), playEnabled: !map.removed,
@@ -138,10 +142,10 @@ export function previewScreenModel(view) {
           ...(rate !== null && rate !== 1 && { scoreLine: modifierScoreLine({ speed: rate }) }) }),
       modifier('seated', 'Seated', view.modifiers.seated, false),
       modifier('video', 'Video', view.video !== false, false, { kind: 'video' }),
-      modifier('mirror', 'Mirror', view.modifiers.mirror, true),
-      modifier('ghostNotes', 'Ghost Notes', view.modifiers.ghostNotes, true, { reason: 'Notes fade as they approach.', scoreLine: modifierScoreLine({ ghostNotes: true }) }),
-      modifier('noHop', 'No Hop', view.modifiers.noHop, true, { reason: 'Notes, obstacles and bombs approach without hopping.' }),
-      modifier('beatEffects', 'Beat Effects', view.modifiers.beatEffects !== false, false, { reason: 'Theme beat motion and Fever visuals. Does not change scoring.' }),
+      modifier('mirror', 'Mirror', view.modifiers.mirror, true, { reason: 'Reverses left and right notes to spice up your workout' }),
+      modifier('ghostNotes', 'Ghost Notes', view.modifiers.ghostNotes, true, { reason: 'Notes fade out as they approach for an extra challenge', scoreLine: modifierScoreLine({ ghostNotes: true }) }),
+      modifier('noHop', 'No Hop', view.modifiers.noHop, true, { reason: 'Notes, obstacles and bombs glide in without hopping for a calmer workout' }),
+      modifier('beatEffects', 'Beat Effects', view.modifiers.beatEffects !== false, false, { reason: 'Theme visuals pulse with the beat and Fever without changing your score' }),
     ],
     settings,
     theme: theme ? { available: true, enabled: view.useTheme === true, locked: !view.themeAllowed,

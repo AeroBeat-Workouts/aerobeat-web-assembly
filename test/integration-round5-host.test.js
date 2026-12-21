@@ -174,6 +174,28 @@ test('completed Guest run returns to the same Preview with its own score, never 
   assert.equal(c.primaryView().progress.mine.points, 2718);
 });
 
+test('cd1v7: a song BeatSaver override resets to the playlist defaults when the playlist leaves Flow', () => {
+  const f = fixture(), c = f.context;
+  let actions;
+  const render = c.renderPreviewV2;
+  c.renderPreviewV2 = (kit, view, callbacks) => { actions = callbacks; return render(kit, view, callbacks); };
+  const maps = [{ id: 'a1', mapId: 'a1', provider: 'beatsaver', songName: 'One', beatsaverDifficulties: [3, 4] },
+    { id: 'b2', mapId: 'b2', provider: 'beatsaver', songName: 'Two', beatsaverDifficulties: [3] }];
+  c.probe.selectPlaylist({ id: '42', source: 'beatsaver', name: 'List', maps });
+  actions.previewActions.setSongChoice('a1', 3, 'beatsaver');
+  actions.previewActions.setSongSkipped('b2', true);
+  let songs = c.primaryView().model.playlist.songs;
+  assert.equal(songs[0].settings.charts, 'beatsaver');
+  assert.equal(songs[0].settings.difficulty, 3);
+  c.probe.selectMode('mixed');
+  songs = c.primaryView().model.playlist.songs;
+  const playlist = c.primaryView().model.settings;
+  assert.equal(songs[0].settings.charts, playlist.charts, 'song chart provider returns to the playlist default');
+  assert.equal(songs[0].settings.difficulty, playlist.difficulty, 'song difficulty returns to the playlist default');
+  assert.equal(songs[0].overridden, false, 'no remaining override on the reset song');
+  assert.equal(songs[1].skipped, true, 'an unrelated skip survives the reset');
+});
+
 test('Preview retains the explicit provider/difficulty pair when Search reopens the same map', () => {
   const f = fixture(), c = f.context;
   let actions;
@@ -2479,4 +2501,33 @@ test('failed initial content request exposes its real error and refreshes the mo
   assert.match(f.c.contentError, /Daily HTTP 503/);
   assert.deepEqual(f.updates, ['home']);
   assert.equal(f.failures.length, 1);
+});
+
+test('a BeatSaver Search song can be bookmarked like a playlist and appears in Library Bookmarks (a4to5)', () => {
+  const values = new Map();
+  const storage = { get length() { return values.size; }, key: i => [...values.keys()][i] ?? null,
+    getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key) };
+  const song = { id: '29BE2', provider: 'beatsaver', mapId: '29BE2', versionHash: '1d206e4bf8e982160562e895917cc19d06de9fbc',
+    name: 'Im Here', songName: 'Im Here', artist: 'Sonic Frontiers OST', mapper: 'Flower_Power', seconds: 101, beatsaverDifficulties: [5] };
+  const open = () => {
+    const { context: c, part } = fixture();
+    c.pickerStorage = () => storage;
+    c.auth.athlete = { athleteId: 'one' };
+    c.musicIdentity = () => null; c.myMusic = { owner: null };
+    c.probe.selectPlaylist({ id: `beatsaver:29BE2@${song.versionHash}`, name: song.songName, owner: song.mapper,
+      source: 'beatsaver-search', cover: null, maps: [{ ...song }] });
+    return { c, button: part('preview-bookmark'), saved: () => c.primaryView().model.playlist.saved,
+      bookmarks: () => Array.from(c.libraryView('library').libraryFeeds.bookmarks, p => p.maps[0].mapId) };
+  };
+  const first = open();
+  assert.equal(first.button.disabled, false);
+  assert.equal(first.saved(), false);
+  first.button.onSelect(first.button);
+  assert.equal(first.saved(), true);
+  assert.deepEqual(first.bookmarks(), ['29BE2']);
+  const fresh = open();
+  assert.equal(fresh.saved(), true);
+  assert.equal(fresh.c.libraryView('library').libraryFeeds.bookmarks[0].source, 'beatsaver-search');
+  fresh.button.onSelect(fresh.button);
+  assert.deepEqual(fresh.bookmarks(), []);
 });
