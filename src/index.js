@@ -26,6 +26,7 @@ import { pulseXrJudgement } from "./xr-hit-haptics.js";
 import { composeKneeTimedActions, transformMusicalKneeCues } from "@aerobeat/web-content";
 import { createKneeHandSequenceRuntimeConfig, createXrKneeHandSequenceRuntimeConfig } from "./knee-hand-sequence-runtime.js";
 import { hostedSongScore } from "./integration/hosted-song-score.js";
+import { hazardHits } from "./integration/workout-result.js";
 import { activeWorkoutHand, defaultWorkoutModifiers, normalizeWorkoutModifiers, workoutEquipmentPosesMatch, workoutModifierIds, workoutRuntimeModifierIds } from "./workout-modifiers.js";
 import { importKneeAnalysis, storedKneeAnalysis } from "./import-knee-analysis.js";
 import { normalizeAuthoredTransitionSelection, prepareAuthoredTransitionContent, bindAuthoredTransitionContent, authoredContentAt, authoredRenderEventsAt, authoredFrameSongMs, assertAuthoredTransitionInput, authoredTransitionCapabilities } from "./authored-transition-runtime.js";
@@ -4280,7 +4281,7 @@ export class AeroGame extends HTMLElement {
           const score = award?.score ?? Number(p?.score ?? 0);
           if (this.hostedContinuationFeedback) this.hostedContinuationFeedback.score = score;
           return { servedLevel: difficultyLevels[difficulty], missingScore: p?.score == null || partitions.some(part => part?.score == null),
-            score, songRankable: Boolean(award?.songRankable && this.songLeaderboard), songPost: this.songPost, maxCombo: Number(p?.maxCombo ?? 0), hits, misses, state: g.session.state, timelinePositionMs: g.session.timelinePositionMs, athlete: this.lastAthleteResult, ...songActivity(g.session, this.sessionInputKind, p), ...this.songFever?.finish(g) }; })() : null;
+            score, songRankable: Boolean(award?.songRankable && this.songLeaderboard), songPost: this.songPost, maxCombo: Number(p?.maxCombo ?? 0), hits, misses, state: g.session.state, timelinePositionMs: g.session.timelinePositionMs, athlete: this.lastAthleteResult, ...songActivity(g.session, this.sessionInputKind, p), ...this.songFever?.finish(g), ...hazardHits(g), scoreModifiers: award?.modifiers ?? null }; })() : null;
         this.hostedPlayEndReason = reason;
         const flat = Boolean(this.hostedFlat);
         let stopFailure = null;

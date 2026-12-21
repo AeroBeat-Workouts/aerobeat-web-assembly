@@ -2847,6 +2847,8 @@ function songEnded(run, end, s) {
   const served = s.servedLevel;
   if (Number.isInteger(served)) result.difficulty = served - 1;
   result.feverIntervals = s.feverIntervals ?? [];
+  result.bombs = Number.isInteger(s.bombs) ? s.bombs : 0; result.walls = Number.isInteger(s.walls) ? s.walls : 0;
+  if (s.scoreModifiers) result.scoreModifiers = s.scoreModifiers;
   if (run.purpose === "play" && Number.isFinite(s.caloriesEstimate) && s.caloriesEstimate >= 0) {
     result.caloriesEstimate = s.caloriesEstimate;
     if (run.calorieOwner && run.calorieOwner === dataAccountId()) addCalories(pickerStorage(), run.calorieOwner, s.caloriesEstimate);
@@ -2936,10 +2938,11 @@ function backToMenu() {
   menu.setHidden(false);
   refreshLibraryPlace();
   if (state.lastResult && run) {
-    const workout = completedWorkout(run, workoutGrade);
-    if (workout && run.boardOwner === boardKey(run.playlist)) {
+    const workout = run.boardOwner === boardKey(run.playlist) ? completedWorkout(run, workoutGrade) : null;
+    if (workout) {
       state.lastResult.workout = workout;
-      sessionBoards.set(run.boardOwner, workoutBoard(sessionBoards.get(run.boardOwner), workout));
+      // Only a full playlist goes on the session board; a partial run still gets Playlist Complete.
+      if (workout.complete) sessionBoards.set(run.boardOwner, workoutBoard(sessionBoards.get(run.boardOwner), workout));
     }
     void showResults();
   }
@@ -2949,7 +2952,10 @@ function backToMenu() {
 function resultsView() {
   const r = state.lastResult;
   if (!r) return {};
-  return { playlistId: r.playlist?.id ?? null, workout: r.workout,
+  // Covers resolve through the menu cache; a late image refreshes this route.
+  const workout = r.workout && { ...r.workout, songs: r.workout.songs.map(({ coverUrl, coverVariants, ...song }) =>
+    ({ ...song, cover: coverUrl ? menuArtwork(coverUrl, coverVariants) : null })) };
+  return { playlistId: r.playlist?.id ?? null, workout,
     canPlayAgain: state.mode === "menu" && Boolean(r.playlist?.id && r.map),
     canHome: state.mode === "menu", busy: Boolean(vertical.busy), disabled: false,
     title: r.total > 1 ? r.playlist.name : r.map.songName, end: r.end,

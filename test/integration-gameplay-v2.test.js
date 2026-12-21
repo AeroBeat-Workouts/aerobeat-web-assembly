@@ -701,6 +701,48 @@ test('Results capabilities/actual playlist and raw native guards are fail-closed
   } finally { f.cleanup(); }
 });
 
+const playlistWorkout = songs => ({ name: 'Harbour Sprint', seconds: 554, score: 829050, accuracy: 92.6, grade: 'A',
+  maxCombo: 214, hits: 900, misses: 70, calories: 118, bombs: 0, walls: 2, perfect: false, feverShare: .6, feverAward: true,
+  songs: Array.from({ length: songs }, (_, i) => ({ title: `Song ${i + 1}`, artist: `Artist ${i + 1}`, seconds: 220, accuracy: 90 + i,
+    score: 200000 + i, grade: 'A', hits: 200, misses: 20, maxCombo: 50, bombs: 0, walls: i === 1 ? 2 : 0, feverShare: .6, keptFever: i === 0,
+    feverIntervals: [[0, .6]], partial: i === 3, playedSeconds: i === 3 ? 72 : 220, cover: null })),
+  modifiers: [{ name: 'Faster song', note: 'Played at 1.25× speed', multiplier: 1.08 }], multiplier: 1.08 });
+
+test('Playlist Complete: two panels, Review and Home, partial/hazard tags, modifiers after the songs', () => {
+  for (const xr of [false, true]) {
+    const f = fixture(renderResultsV2, { xr, title: 'Harbour Sprint', end: 'completed', score: 829050, total: 4, completedCount: 3, workout: playlistWorkout(4) });
+    try {
+      for (const name of ['results-grade-panel', 'results-list-panel', 'results-ring', 'results-facts', 'results-review', 'results-home',
+        'results-song-0', 'results-song-3', 'results-mods-title', 'results-mod-0', 'results-mods-total']) assert.ok(f.find(name), name);
+      for (const gone of ['results-panel', 'play-again', 'results-stats-0', 'results-workout-stats']) assert.equal(f.find(gone), undefined, gone);
+      const grade = f.find('results-grade-panel'), list = f.find('results-list-panel');
+      assert.ok(grade.x < list.x, 'grade panel sits left of the list');
+      assert.equal(list.frontFacing, true, 'the list faces the athlete');
+      const painted = f.draw().painted;
+      for (const text of ['PLAYLIST COMPLETE', 'Harbour Sprint', '4 songs', 'Time', '9:14', 'Best combo', 'Est. kcal', 'Bombs / walls hit', '0 / 2',
+        'Song 1', 'Artist 1 · 3:40', 'Hit 2 walls', 'Partial · 1:12 of 3:40', 'Modifiers that affected your score', 'Faster song', '×1.08', 'Total multiplier'])
+        assert.ok(painted.includes(text), text);
+      for (const text of ['Total points', 'Your playlist', 'Fever', 'Play again']) assert.ok(!painted.includes(text), `no ${text}`);
+      f.press('results-home'); assert.deepEqual(f.calls, [['home']]);
+      f.press('results-review');
+      assert.ok(f.draw().painted.includes('Summary'), 'Review shows per-song detail with a way back');
+      for (const text of ['Hits', 'Misses', 'Bombs', 'Walls']) assert.ok(f.draw('results-song-1').painted.includes(text), text);
+      f.press('results-review'); assert.ok(f.draw().painted.includes('Review'));
+    } finally { f.cleanup(); }
+  }
+});
+
+test('Playlist Complete for one song has no empty list area or pager', () => {
+  const f = fixture(renderResultsV2, { title: 'Solo', end: 'completed', score: 116500, total: 1, completedCount: 1, workout: { ...playlistWorkout(1), modifiers: [] } });
+  try {
+    const list = f.find('results-list-panel'), song = f.find('results-song-0'), home = f.find('results-home');
+    assert.equal(f.find('results-up'), undefined); assert.equal(f.find('results-down'), undefined);
+    assert.ok(list.h < f.kit.layout.centre.h * .7, `compact list panel: ${list.h}`);
+    assert.ok(home.y - (song.y + song.h / 2) < 120, 'buttons sit right under the song');
+    for (const text of ['Best combo', 'Hits', 'Misses']) assert.ok(f.draw('results-song-0').painted.includes(text), text);
+  } finally { f.cleanup(); }
+});
+
 test('public text/target roles retain live profile floors in Light/Dark', () => {
   try { for (const color of ['light', 'dark']) { setPalette(color);
     for (const render of renderers) for (const xr of [false, true]) {

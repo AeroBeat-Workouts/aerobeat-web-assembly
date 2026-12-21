@@ -84,5 +84,8 @@ export function hostedSongScore(gameplay, packages, input, modifiers, schedule) 
   const award = counts && songScore({
     ...counts, scorePartitions, speed: modifiers?.speed, ghostNotes: modifiers?.ghostNotes,
   });
-  return { score: award ?? raw, songRankable: award != null };
+  // Report the modifiers this award actually applied, for Playlist Complete.
+  return { score: award ?? raw, songRankable: award != null, ...(award != null ? { modifiers: {
+    speed: modifiers?.speed ?? 1, ghostNotes: modifiers?.ghostNotes === true,
+    removedObstacles: counts.removedObstacles === true, removedFlowBombs: counts.removedFlowBombs === true } } : {}) };
 }
