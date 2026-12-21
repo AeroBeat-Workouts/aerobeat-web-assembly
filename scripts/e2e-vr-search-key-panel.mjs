@@ -384,10 +384,7 @@ try {
     const off = (p.h / 2 - 30) * s; return { x: c.x + up.x * off, y: c.y + up.y * off, z: c.z + up.z * off }; });
   await aimAt(grabPoint); await sleep(300);
   await keyShot('g0-before-grab.png');
-  await ev(() => { const xr = window.__integration.menu.xr; window.__grabDiag = { hasOnGrab: typeof xr.onGrab, kitMenuSame: window.__integration.round5.kit.menu === window.__integration.menu, squeezes: 0 };
-    xr.onSqueeze(() => window.__grabDiag.squeezes++); });
   await squeeze(1); await sleep(300);
-  console.log('grab diag', JSON.stringify(await ev(() => ({ ...window.__grabDiag, rightSqueezing: [...window.__integration.menu.app.xr.input.inputSources].map((s) => s.squeezing) }))));
   // Sweep the hand up and to the right over ~0.6 s while the grip is held.
   const head = await ev(() => { const h = window.__integration.menu.context.headPosition; return { x: h.x, y: h.y, z: h.z }; });
   const goal = { x: head.x + 0.3, y: head.y - 0.12, z: head.z - 0.5 };
