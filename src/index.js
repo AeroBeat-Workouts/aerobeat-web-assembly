@@ -363,7 +363,7 @@ export class AeroGame extends HTMLElement {
     const supportsKnee = (variant?.mode === "boxing" && ["boxing_collider_v1", "boxing_collider_vr_v1"].includes(variant.rulesetId))
       || (variant?.mode === "flow" && variant.rulesetId === "flow_colliders_v1");
     if (!setup.kneeStrikesEnabled || !supportsKnee) return base;
-    if (![2, 3, 4].includes(annotations?.schemaVersion) || !Array.isArray(annotations.kneePlans)) throw new Error("Requested knee strikes require a prepared musical knee plan");
+    if (![2, 3, 4, 5].includes(annotations?.schemaVersion) || !Array.isArray(annotations.kneePlans)) throw new Error("Requested knee strikes require a prepared musical knee plan");
     const hand = activeWorkoutHand(variant.modifierIds), hands = hand === null ? ["left", "right"] : [hand];
     const plan = annotations.kneePlans.find((entry) => entry.hands.length === hands.length && entry.hands.every((side, index) => side === hands[index]));
     if (!plan) throw new Error("Requested knee strikes have no prepared plan for the selected hands");

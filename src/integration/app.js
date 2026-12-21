@@ -29,7 +29,7 @@ import { createCameraMenuControls, CAMERA_MENU_CONTROLS_SETTING } from "./camera
 import { createApiContent, fetchPremiumPlaylists, isApiPlaylist, priorDailies, toMenuPlaylist } from "./api-content.js";
 import { createNextSongPreparation, NEXT_SONG_LOOKAHEAD_DELAY_MS, songPreparationWait } from "./next-song.js";
 import { createSongPreparation, preparationFailureDetails } from "./song-preparation.js";
-import { createRunRecipe, selectedApiRecipe, applyRunAuthoredSelection } from "./run-recipe.js";
+import { createRunRecipe, selectedApiRecipe, applyRunAuthoredSelection, FLOW_RECIPE, recipeLabel } from "./run-recipe.js";
 import { effectiveAthleteDifficulty, initialPreparedDifficulty } from "../athlete-adaptive.js";
 import { DAILY_SWAPPED_TEXT, captionCanvas, cardCanvas, createInbox, inboxItem, inboxPlace, isRemovedSong, markReadLocally, messagePageCard, messagePlace, mountMenuQuad, removedPlaylistCard, removedPlaylistItem, removedPlaylistPlace, removedSongCard, removedSongItem, removedSongPlace, withIconArt } from "./dmca-ui.js";
 import { createAuth } from "./auth.js";
@@ -149,11 +149,27 @@ function workoutSongKey(run, map) {
     run.recipe, run.settings && { ...run.settings, modifiers: undefined, useTheme: undefined }, run.settings?.songEdits?.get(map), vertical.previewAuthGeneration, state.athleteTier,
     calibrationUi.generation, game.connectedGeneration]);
 }
+/** la63h: the Up Next note for a playlist song that plays in Flow (run.flowSongs). */
+function flowNote(run) {
+  return `Playing in Flow — ${recipeLabel(run.recipe).split(" · ")[0]} isn't ready for this song`;
+}
 async function prepareWorkoutSong(map, via, options, run, downloadOnly = false) {
+  // la63h: a playlist song whose selected variant is definitively not ready plays
+  // the baseline Flow package. Denials and transient errors still surface.
+  const flow = run.flowSongs?.has(map) === true;
+  const fallback = !flow && run.purpose === "play" && run.queue?.length > 1 && Boolean(selectedApiRecipe(run.recipe));
+  const orFlow = error => {
+    if (!fallback || error?.variantUnavailable !== true || options.signal?.aborted) throw error;
+    console.warn("aerobeat selected variant not ready; playing this song in Flow:", preparationFailureDetails(error, "variant"));
+    (run.flowSongs ??= new Set()).add(map);
+    return prepareWorkoutSong(map, via, { ...options, selectedPick: undefined, resumeJob: undefined }, run, downloadOnly);
+  };
+  // A selected job descriptor never resumes a baseline Flow preparation.
+  if (flow && options.resumeJob && options.resumeJob.selector !== null) options = { ...options, resumeJob: undefined };
   const edit = run.settings?.songEdits?.get(map);
   const difficulty = edit?.difficulty ?? run.settings?.difficulty;
   const stored = (edit?.charts ?? run.settings?.charts) === 'beatsaver';
-  if (stored && (map.library || !map.beatsaverDifficulties?.includes(difficulty) || selectedApiRecipe(run.recipe))) {
+  if (stored && (map.library || !map.beatsaverDifficulties?.includes(difficulty) || (!flow && selectedApiRecipe(run.recipe)))) {
     throw new Error('This BeatSaver chart is unavailable for the selected workout.');
   }
   if (map.library) {
@@ -161,7 +177,7 @@ async function prepareWorkoutSong(map, via, options, run, downloadOnly = false) 
     const song = game.libraryView.songs.find((song) => song.collectionId === map.library.collectionId);
     return { ...map.library, packageId: initialPreparedDifficulty(song?.difficulties ?? [], difficulty).packageId };
   }
-  const recipe = selectedApiRecipe(/** @type {Record<string, any>} */ (run).recipe);
+  const recipe = flow ? undefined : selectedApiRecipe(run.recipe);
   // Catalog-only BeatSaver cards use the same server preparation as API cards.
   // A cache miss must never generate charts on the athlete's XR render thread.
   const song = apiContent.isApiSong(map) ? map : { ...map, provider: "beatsaver", mapId: map.id };
@@ -179,11 +195,11 @@ async function prepareWorkoutSong(map, via, options, run, downloadOnly = false) 
       throw error;
     }
   }
-  if (downloadOnly) return apiContent.download(song, via, { ...options, recipe, ...(stored && { beatsaverDifficulty: difficulty }) });
+  if (downloadOnly) return apiContent.download(song, via, { ...options, recipe, ...(stored && { beatsaverDifficulty: difficulty }) }).catch(orFlow);
   // A failed background download (for example its provider ZIP) may already hold
   // this song's DONE selected pick or server job: reuse it, never POST it again.
   // One-shot: a later Retry prepares fresh, so a stale identity cannot repeat.
-  const known = run.downloadRequests?.get(map), prior = known && known.key === workoutSongKey(run, map) ? known : null;
+  const known = run.downloadRequests?.get(map), prior = known && !flow && known.key === workoutSongKey(run, map) ? known : null;
   if (known) run.downloadRequests.delete(map);
   const reuse = prior ? { selectedPick: prior.selectedPick.done ? prior.selectedPick : options.selectedPick,
     resumeJob: options.resumeJob ?? (prior.job?.state === "failed" ? undefined : prior.job) } : {};
@@ -197,7 +213,7 @@ async function prepareWorkoutSong(map, via, options, run, downloadOnly = false) 
     // work already done on this graph before song 1: Preview owners only.
     // Warm on the menu host that hosted play attaches to, not the element's own canvas.
     ...(options.background ? { prewarmAudio: true, ...(!run.purpose && { prewarmPrograms: true,
-      ...(menu?.app && menu.context?.camera && { programHost: { app: menu.app, camera: menu.context.camera, parent: menu.rig } }) }) } : {}) });
+      ...(menu?.app && menu.context?.camera && { programHost: { app: menu.app, camera: menu.context.camera, parent: menu.rig } }) }) } : {}) }).catch(orFlow);
   options.signal.throwIfAborted();
   if (!selection) throw new Error("The server could not prepare this song");
   return selection;
@@ -640,6 +656,7 @@ function refreshSongPreparation() {
     loadingProgressLimit: preparation.status === "loading" ? preparation.operation?.loadingProgressLimit : undefined,
     loadingPhase: preparation.phase, needsPose: preparation.needsPose, loadedBytes: preparation.loadedBytes ?? undefined, totalBytes: preparation.totalBytes ?? undefined,
     status: preparation.status === "pending" ? "Server conversion pending (last observed)" : preparation.status === "error" ? "Couldn't load the next song." : "Preparing song",
+    fallbackNote: preparation.status === "loading" && run.flowSongs?.has(run.map) ? flowNote(run) : undefined,
     remainingSec: undefined, countdownPaused: undefined, score: outgoing?.score,
     nextSong: view.playlist.songs[run.position], lastSong: outgoing ? view.playlist.songs[outgoingIndex] : undefined,
     completionText: outgoing?.end === "completed" ? "Song complete" : "" });
@@ -903,7 +920,7 @@ function syncBetween(gameplay) {
     canCancel: typeof game.endHostedPlay === "function", canSkip: false, canRetry: false, nextReady: false,
     score: outgoing?.score, outgoingSummary: outgoing, completionText: outgoing?.end === "completed" ? "Song complete" : "",
     nextSong: view.playlist.songs[run.position], lastSong: outgoing ? view.playlist.songs[run.position - 1] : undefined,
-    mode: gameplayMode(), countdownPaused: false, remainingSec: value,
+    mode: gameplayMode(), countdownPaused: false, remainingSec: value, fallbackNote: run.flowSongs?.has(run.map) ? flowNote(run) : undefined,
     loadingPhase: counting ? value === undefined ? "Native countdown" : `Starts in ${value}` : session.state === "paused_tracking" ? "Tracking paused" : "Waiting for native calibration" });
   return true;
 }
@@ -931,7 +948,7 @@ function syncFlatGameplay(gameplay = flatUi.session) {
     showFlatGameplay("between", { ...view, busy: true, preparing: true,
       canCancel: typeof game.endHostedPlay === "function", canSkip: false, canRetry: false, nextReady: false,
       nextSongIndex: run.position + 1, nextSong: view.playlist.songs[run.position + 1],
-      lastSong: view.playlist.songs[run.position], completionText: "Song complete", loadingPhase: "Song complete" });
+      lastSong: view.playlist.songs[run.position], completionText: "Song complete", loadingPhase: "Song complete", fallbackNote: run.flowSongs?.has(next) ? flowNote(run) : undefined });
     return;
   }
   if (syncBetween(gameplay)) return;
@@ -1438,12 +1455,14 @@ function primaryView() {
   if (vertical.route === "preview") {
     const choices = previewChoices(), modifiers = previewModifiers();
     const needsVr = choices.lane !== "off" && !menu.xr.active;
+    syncPreviewReadiness();
+    const readiness = previewReadinessView(vertical.playlist, previewQueue(vertical.previewOrder ?? vertical.playlist?.maps ?? [], vertical.songEdits), choices);
     const view = { ...shared, ...choices, modifiers, video: videoEnabled(), difficulty: vertical.difficulty, xr: Boolean(menu.xr.active),
       handle: auth.athlete?.friends?.handle, tierLabel: tierLabel(state.athleteTier),
       obstaclesOff: modifiers.noObstacles ?? !getGameSetupSnapshot().obstaclesEnabled,
-      playlist: playlistView(vertical.playlist), page: vertical.page, playDisabled: needsVr || modifiers.locked,
+      playlist: playlistView(vertical.playlist), page: vertical.page, playDisabled: needsVr || modifiers.locked || readiness.blocked,
       playLocked: (choices.mode !== "flow" || choices.lane !== "off" || choices.knees === true) && !paidWorkoutAccess(),
-      error: vertical.error || (needsVr ? "Lane changes require VR. Enter VR or choose lanes Off." : ""),
+      error: vertical.error || (needsVr ? "Lane changes require VR. Enter VR or choose lanes Off." : "") || readiness.message,
       useTheme: isThemePickerTier(state.athleteTier) ? readPlaylistThemeToggle(pickerStorage(), vertical.playlist?.id) !== false : Boolean(vertical.playlist?.themeId), progress: vertical.progress };
     const theme = themeCatalog.themes.find(entry => entry.id === vertical.playlist?.themeId);
     const selection = leaderboardBoard({ mode: choices.mode, difficulty: vertical.difficulty, charts: vertical.charts,
@@ -1805,6 +1824,49 @@ function parkMenuGameplayWorld() {
   if (starting || state.mode !== "menu" || vertical.input === "mouse" || game.isConnected === false || !game.graph || !menu?.app || !menu.context?.camera) return;
   game.parkRendererInHost?.(game.graph, { app: menu.app, camera: menu.context.camera, parent: menu.rig });
 }
+/** la63h: which queued songs have no generated selected variant yet. GET-only,
+ * paid and signed in only; unknown (denied, error) counts as ready. */
+function previewReadinessKey(playlist, queue, choices) {
+  const recipe = selectedApiRecipe(createRunRecipe(choices));
+  return recipe && playlist && paidWorkoutAccess() && apiContent.signedIn && typeof apiContent.variantReady === "function"
+    ? JSON.stringify([playlist.id ?? null, queue.map(map => map.mapId ?? map.id), recipe, auth.athlete?.athleteId ?? null, state.athleteTier, vertical.charts ?? null, vertical.previewAuthGeneration ?? null])
+    : null;
+}
+function syncPreviewReadiness() {
+  const playlist = vertical.playlist, choices = previewChoices();
+  const queue = previewQueue(vertical.previewOrder ?? playlist?.maps ?? [], vertical.songEdits);
+  const key = previewReadinessKey(playlist, queue, choices);
+  if (vertical.previewReadiness?.key === key) return;
+  vertical.previewReadiness?.controller.abort();
+  vertical.previewReadiness = null;
+  if (!key) return;
+  const recipe = selectedApiRecipe(createRunRecipe(choices)), controller = new AbortController();
+  const readiness = vertical.previewReadiness = { key, controller, playlist, missing: new Set(), done: false };
+  const songs = queue.filter(map => !map.library && (vertical.songEdits?.get(map)?.charts ?? vertical.charts) !== "beatsaver");
+  void Promise.all(songs.map(async map => {
+    const song = apiContent.isApiSong(map) ? map : { ...map, provider: "beatsaver", mapId: map.id };
+    if (await apiContent.variantReady(song, recipe, controller.signal).catch(() => null) === false) readiness.missing.add(map);
+  })).then(() => {
+    if (vertical.previewReadiness !== readiness) return;
+    readiness.done = true;
+    if (readiness.missing.size) refreshRound5();
+  });
+}
+/** @returns {{message: string, blocked: boolean, missing: Set<object>}} */
+function previewReadinessView(playlist, queue, choices) {
+  const readiness = vertical.previewReadiness, none = { message: "", blocked: false, missing: new Set() };
+  if (!readiness?.done || readiness.playlist !== playlist || readiness.key !== previewReadinessKey(playlist, queue, choices)) return none;
+  const missing = new Set(queue.filter(map => readiness.missing.has(map)));
+  if (!missing.size) return none;
+  const label = recipeLabel(createRunRecipe(choices));
+  // Workout is disabled; its hover names the songs and the choice that is not ready.
+  if (missing.size === queue.length) {
+    const names = queue.map(map => map.songName || map.name || "this song"), shown = names.slice(0, 3).join(", ") + (names.length > 3 ? ` and ${names.length - 3} more` : "");
+    return { blocked: true, missing, message: `${label} isn't ready for ${shown} yet. Choose Flow, or pick another ${queue.length === 1 ? "song" : "playlist"}.` };
+  }
+  return { blocked: false, missing,
+    message: `${label} isn't ready for ${missing.size} of ${queue.length} songs yet. Those songs will play in Flow.` };
+}
 function syncPreviewPreparation() {
   const target = vertical.input === "mouse" || !round5Host?.active || game.isConnected === false ? null : speculativeFirstSong();
   const { playlist, map } = target ?? {};
@@ -2154,8 +2216,10 @@ function showRound5(route, supplied = null, actions = null) {
           if (!p?.maps?.length) { vertical.error = "This playlist has no available songs. Choose another playlist."; refreshRound5(); return; }
           const queue = previewQueue(vertical.previewOrder ?? p.maps, vertical.songEdits);
           if (!queue.length) return;
-          if (!admitWorkout(choices)) return;
-          void startRun("play", p, queue[0], Boolean(menu.xr.active), queue).catch((error) => { vertical.error = message(error); refreshRound5(); say(`Could not start: ${message(error)}`); }); },
+          // la63h: nothing ready blocks Workout; partly ready plays those songs in Flow.
+          const ready = previewReadinessView(p, queue, choices);
+          if (ready.blocked || !admitWorkout(choices)) return;
+          void startRun("play", p, queue[0], Boolean(menu.xr.active), queue, ready.missing).catch((error) => { vertical.error = message(error); refreshRound5(); say(`Could not start: ${message(error)}`); }); },
         options: () => { showRound5("options"); }, selectMode,
         setLane: selectPreviewLane, setKnees: selectPreviewKnees, setModifier: selectPreviewModifier,
         setDifficulty: (value) => { vertical.difficulty = value; refreshRound5(); },
@@ -2611,7 +2675,7 @@ async function closeCalibrationForPlay(xr) {
  * Imports the map through the game (BeatSaver, real network) and starts a real session.
  * @param {"play" | "visual_test"} purpose @param {CatalogPlaylist} playlist @param {CatalogMap} map @param {boolean} xr
  */
-async function startRun(purpose, playlist, map, xr, queue = [map]) {
+async function startRun(purpose, playlist, map, xr, queue = [map], flowSongs = null) {
   if (state.mode !== "menu" || !map || starting) return;
   // Capture all three independent choices BEFORE calibration/theme can yield.
   const choices = previewChoices();
@@ -2642,7 +2706,8 @@ async function startRun(purpose, playlist, map, xr, queue = [map]) {
       // Fresh settings: the current modifiers/theme, never a Preview owner's older ones.
       recipe: reusable && JSON.stringify(preview.recipe) === JSON.stringify(recipe) ? preview.recipe : recipe, settings,
       guest: !auth.athlete, workoutOwner: auth.athlete?.athleteId, completionId: auth.athlete && purpose === 'play' ? crypto.randomUUID?.() : undefined,
-      boardOwner: boardKey(playlist), queue: songs, position: Math.max(0, songs.indexOf(map)), songs: [] });
+      boardOwner: boardKey(playlist), queue: songs, position: Math.max(0, songs.indexOf(map)), songs: [],
+      flowSongs: flowSongs?.size && songs.length > 1 ? new Set(flowSongs) : undefined });
     if (purpose === "play" && songs.length === playlist.maps.length) apiContent.playlistStarted(playlist);
     await playSong(state.run);
   } finally {
@@ -2720,12 +2785,17 @@ async function playSong(run) {
         if (!owns()) throw new DOMException("Song preparation replaced", "AbortError");
       };
       // Replay the captured choices, not a later mutable Preview configuration.
-      const { mode, knees } = run.recipe.musicalVariants;
-      if (mode !== "mixed" && gameplayMode() !== mode) {
-        options.onProgress({ phase: "Applying workout mode" });
-        await game.selectGameplayAxes(mode === "boxing" ? "boxing_collider_v1" : "flow_colliders_v1");
-        check();
-      }
+      const applyMode = async () => {
+        const { mode, knees } = (run.flowSongs?.has(map) ? FLOW_RECIPE : run.recipe).musicalVariants;
+        if (mode !== "mixed" && gameplayMode() !== mode) {
+          options.onProgress({ phase: "Applying workout mode" });
+          await game.selectGameplayAxes(mode === "boxing" ? "boxing_collider_v1" : "flow_colliders_v1");
+          check();
+        }
+        return knees;
+      };
+      const flowBefore = run.flowSongs?.has(map) === true;
+      const knees = await applyMode();
       if (run.settings) {
         const current = game.getWorkoutModifiersSnapshot(), desired = run.settings.modifiers;
         if (Object.keys(desired).some((key) => current[key] !== desired[key])) {
@@ -2738,6 +2808,12 @@ async function playSong(run) {
       if ((setup.kneeStrikesEnabled === true) !== knees || setup.obstaclesEnabled !== obstaclesEnabled) setGameSetupSnapshot({ ...setup, kneeStrikesEnabled: knees, obstaclesEnabled });
       const selection = await nextSong.take(run, map, via, options);
       check();
+      // la63h: this song fell back to Flow while preparing; play and score it as Flow.
+      if (!flowBefore && run.flowSongs?.has(map)) {
+        await applyMode();
+        const after = getGameSetupSnapshot();
+        if (after.kneeStrikesEnabled === true) setGameSetupSnapshot({ ...after, kneeStrikesEnabled: false });
+      }
       await coversReady;
       check();
       run.downloads?.delete(map);
@@ -2778,7 +2854,7 @@ async function playSong(run) {
  */
 async function playLibrarySong(run, selection, options, check) {
   options.onProgress({ phase: "Applying prepared chart" });
-  await applyRunAuthoredSelection(game, run.recipe, selection);
+  await applyRunAuthoredSelection(game, run.flowSongs?.has(run.map) ? FLOW_RECIPE : run.recipe, selection);
   check();
   // Only normal native Play selects/validates the incoming package. No outgoing
   // snapshot gate or early package activation is used to approve this selector.

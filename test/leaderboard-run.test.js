@@ -40,6 +40,16 @@ test('edits serialize in playlist order even when shuffled; equal dimensions col
   assert.deepEqual(leaderboardRun(r), { ...leaderboardBoard(choices), songs: [{ id: 'a1', points: 100, difficulty: 3 }, { id: 'f2', points: 0, difficulty: 2 }] });
 });
 
+test('la63h: a song that fell back to Flow records Flow for that song only', () => {
+  const r = run(), maps = r.playlist.maps;
+  r.flowSongs = new Set([maps[1]]);
+  assert.equal(leaderboardRun(r).mode, 'mixed,flow');
+  r.flowSongs = new Set(maps);
+  assert.equal(leaderboardRun(r).mode, 'flow');
+  assert.deepEqual(leaderboardBoard({ ...choices, mode: 'mixed,flow' }), { mode: 'mixed,flow', difficulty: 'auto', provider: 'aerobeat' });
+  assert.equal(leaderboardBoard({ ...choices, mode: 'mixed,other' }), undefined);
+});
+
 test('Auto needs a resolved chart for each Auto song, not for fixed selections', () => {
   const r = run();
   for (const difficulty of [undefined, null, 'auto', 0, 6]) {
