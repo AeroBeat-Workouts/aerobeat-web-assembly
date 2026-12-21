@@ -450,7 +450,7 @@ function hideGameControls() {
 
 function bindRound5(m) {
   round5Host = createRound5Host({ menu: m, pc, makeSharedKit: createMenuKit,
-    sharedRoutes: ["home", "weekly-goal", "preview", "search", "removed", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info", "playing", "paused", "between", "results", "library", "archive", "for-you", ...ONBOARDING_V2_ROUTES] });
+    sharedRoutes: ["home", "weekly-goal", "preview", "search", "removed", "sign-in", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info", "playing", "paused", "between", "results", "library", "archive", "for-you", ...ONBOARDING_V2_ROUTES] });
   const host = round5Host;
   let lastStatus = '';
   m.surroundings = bindHostedSurroundings({ menu: m, game, entitled: paidWorkoutAccess,
@@ -469,7 +469,7 @@ function bindRound5(m) {
     () => state.mode === "menu" && !m.hidden,
     () => {
       if (state.mode !== "menu") return;
-      if (["home", "weekly-goal", "preview", "search", "removed", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info", "results", "library", "archive", "for-you"].includes(host.route)) showRound5(host.route);
+      if (["home", "weekly-goal", "preview", "search", "removed", "sign-in", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info", "results", "library", "archive", "for-you"].includes(host.route)) showRound5(host.route);
       else if (ONBOARDING_V2_ROUTES.includes(host.route)) host.screen?.update();
     });
   let nativeScreen = m.screen?.id, cameraFrameAt = 0, gameplayService = null, offGameplay = null, tornDown = false;
@@ -1982,7 +1982,7 @@ function showRound5(route, supplied = null, actions = null) {
     if (input === "vr") calibrationUi.autoReturn = true;
     route = input === "vr" ? "setup-vr" : input === "webcam" ? "setup-webcam" : "setup";
   }
-  if (!["home", "weekly-goal", "preview", "search", "removed", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info", "results", "library", "archive", "for-you", "sign-in", ...ONBOARDING_V2_ROUTES].includes(route)) {
+  if (!["home", "weekly-goal", "preview", "search", "removed", "sign-in", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info", "results", "library", "archive", "for-you", ...ONBOARDING_V2_ROUTES].includes(route)) {
     say(`Could not open ${route}: this page is not available.`);
     return false;
   }
@@ -2260,7 +2260,7 @@ function showRound5(route, supplied = null, actions = null) {
         const playlist = vertical.removedPlaylist;
         const replacement = playlist.removed.replacement;
         screen = renderRemovedPlaylistV2(kit, menuIdentityView({}), {
-          ...navigation, similar: replacement ? () => playSimilar(replacement.id, screen) : null,
+          ...navigation, similar: replacement ? () => playSimilar(replacement.id) : null,
         }, { title: playlist.name, reason: REMOVED_PLAYLIST_TEXT, replacement, label: PLAY_SIMILAR_TEXT });
       }
       else if (route === "achievements") {
@@ -2447,7 +2447,7 @@ function showRound5(route, supplied = null, actions = null) {
         update(menuIdentityView(next));
       } };
     }
-    else if (route === "sign-in") screen = renderDeviceSignIn(kit, supplied ?? vertical.device ?? { status: "starting", busy: true }, {
+    else if (route === "sign-in") return renderDeviceSignIn(kit, supplied ?? vertical.device ?? { status: "starting", busy: true }, {
       cancel: () => { cancelDeviceSignIn(); showRound5("settings"); },
       retry: () => { void startDeviceSignIn(); }, openBrowser: () => { void openBrowserSignIn(); },
     });
@@ -2508,7 +2508,7 @@ function showRound5(route, supplied = null, actions = null) {
 }
 function signIn() {
   if (!calibrationUi.complete && vertical.input !== "mouse") { say("Finish calibration before signing in."); return; }
-  if (menu.xr.active) { leaveRound5(); void startDeviceSignIn(); }
+  if (menu.xr.active) { void startDeviceSignIn(); }
   else {
     say("Opening sign-in…", 0);
     void auth.signIn().catch((error) => say(`Sign-in failed: ${message(error)}`));
@@ -2584,8 +2584,6 @@ function onItem(item) {
   if (item.screen === "settings" && data?.action === "themes") { showRound5("themes"); return; }
   // VR: device-code sign-in (a code + QR to approve on a phone), or "Open in browser".
   if (item.screen === "settings" && data?.action === "sign-in") { signIn(); return; }
-  if (item.screen === "sign-in" && data?.action === "open-browser") { void openBrowserSignIn(); return; }
-  if (item.screen === "sign-in" && data?.action === "cancel") { cancelDeviceSignIn(); void menu.goTo({ id: "settings" }); return; }
   if (item.screen === "settings" && data?.action === "privacy") { void menu.setPlace("privacy", privacyPlace()).then(() => menu.goTo({ id: "privacy" })); return; }
   if (item.screen === "privacy" && data?.action === "capture") { void toggleCapture(); return; }
   if (item.screen === "privacy" && data?.action === "region") { void toggleRegion(); return; }
@@ -3876,7 +3874,8 @@ function openRemovedPlaylist(playlist) {
 }
 
 /** Only the notice that requested the replacement may open its Preview. */
-async function playSimilar(id, screen) {
+async function playSimilar(id) {
+  const screen = round5Host.screen;
   const current = () => round5Host.screen === screen && state.mode === "menu";
   try {
     const r = await auth.api.request(`/v1/playlists/${encodeURIComponent(id)}`);

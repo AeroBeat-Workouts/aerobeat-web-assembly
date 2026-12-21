@@ -1,134 +1,166 @@
 // @ts-check
-// Source-only checks with the actual production kit + existing core-test PC/canvas fixture.
+// Source only: public kit with navigation-recovery's scene fixture and recorded canvas paint.
 // Synthetic codes only. Not browser, installed, headset, QR-camera or fidelity acceptance.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { readFileSync } from 'node:fs';
-import { createKit } from '../src/menu/kit/index.js';
+import { Layer, LayerComposition, Vec3 } from 'playcanvas';
+import { createKit, bindMenuTheme, palette } from '@aerobeat/web-ui/menu-kit';
+import * as primitives from '@aerobeat/theme-frutiger-aqua/primitives';
 import { qrMatrix } from '../src/integration/device-sign-in.js';
 import { renderDeviceSignIn } from '../src/integration/round5-account-extra.js';
 
-class Vec3 {
-  constructor(x = 0, y = 0, z = 0) { Object.assign(this, { x, y, z }); }
-  copy(v) { Object.assign(this, v); return this; }
-}
 class Entity {
-  children = []; position = new Vec3();
+  children = []; position = new Vec3(); scale = new Vec3(1, 1, 1); enabled = true;
+  constructor(name) { this.name = name; }
   addChild(child) { this.children.push(child); }
-  setPosition(x, y, z) { this.position = typeof x === 'object' ? new Vec3().copy(x) : new Vec3(x, y, z); }
+  setPosition(x, y, z) { this.position = typeof x === 'object' ? x.clone() : new Vec3(x, y, z); }
   getPosition() { return this.position; }
-  setRotation() {} setLocalScale() {}
-  destroy() { this.destroyed = true; for (const c of this.children) c.destroy(); }
+  setLocalPosition(x, y, z) { this.setPosition(x, y, z); }
+  setLocalScale(x, y, z) { this.scale.set(x, y, z); }
+  getLocalScale() { return this.scale; }
+  setRotation() {} setLocalEulerAngles() {}
+  destroy() { this.enabled = false; }
 }
+class ShaderMaterial {
+  parameters = new Map();
+  setParameter(k, v) { this.parameters.set(k, { data: v }); }
+  getParameter(k) { return this.parameters.get(k); }
+  update() {} destroy() {}
+}
+const mesh = () => ({ incRefCount() {}, decRefCount() {}, destroy() {} });
 function canvasContext() {
-  const text = [], rectangles = [], rounds = [];
-  return new Proxy({ text, rectangles, rounds,
+  const text = [], rectangles = [];
+  return new Proxy({ text, rectangles,
+    createLinearGradient: () => ({ addColorStop() {} }),
     measureText(s) { return { width: String(s).length * 7, actualBoundingBoxLeft: 0, actualBoundingBoxRight: String(s).length * 7, actualBoundingBoxAscent: 15, actualBoundingBoxDescent: 4 }; },
-    fillText(s, x, y) { text.push({ s, x, y, font: this.font, color: this.fillStyle }); },
+    fillText(s) { text.push({ s, color: this.fillStyle }); },
     fillRect(x, y, w, h) { rectangles.push({ x, y, w, h, color: this.fillStyle }); },
-    roundRect(...args) { rounds.push(args); },
   }, { get: (target, key) => key in target ? target[key] : () => {} });
 }
-function setup(t, view = {}, suppliedActions = null) {
+function setup(t, view, suppliedActions = null) {
   t.mock.timers.enable({ apis: ['setTimeout'] });
-  const previous = globalThis.document;
+  const globals = ['document', 'innerWidth', 'innerHeight', 'Path2D', '__mlOverflow'].map(key => [key, globalThis[key]]);
+  t.after(() => { for (const [key, value] of globals) {
+    if (value === undefined) delete globalThis[key]; else globalThis[key] = value;
+  } });
+  globalThis.Path2D = class {};
   globalThis.document = { createElement() { const g = canvasContext(); return { getContext: () => g, g }; } };
-  t.after(() => { if (previous === undefined) delete globalThis.document; else globalThis.document = previous; });
-  const app = new EventEmitter(); app.root = new Entity();
-  const extras = new Map(), calls = [], views = [];
-  const menu = { app, hands: { targets: [] },
-    context: { time: 0, pxAt: () => 1, worldAt: (x, y, z) => new Vec3(x, y, z), cameraRotation: {}, texture(canvas) { return { canvas, destroy() {} }; } },
-    theme: { parts: { tokens: { typeface: 'Device Fixture Sans', palette: { lagoon: '#135790', ink: '#246802' }, soft: '#556677' }, create() { return { build(options) {
-      const v = { plateSize: [options.w, options.h], setTexture() {}, update() {}, setOverlay() {}, dispose() {} }; views.push(v); return v;
-    }, dispose() {} }; } } },
-    addTarget(id, entity, { onSelect }) { const state = { hover: false, live: true, arm: 0, blocked: false }; extras.set(id, { entity, onSelect }); this.hands.targets.push({ name: id, disabled: false }); return state; },
-    removeTarget(id) { const index = this.hands.targets.findIndex((p) => p.name === id); if (index >= 0) this.hands.targets.splice(index, 1); return extras.delete(id); },
-    onDestroy() { return () => {}; },
+  globalThis.innerWidth = 1600; globalThis.innerHeight = 1000;
+  globalThis.__mlOverflow = [];
+  bindMenuTheme(primitives);
+  const app = new EventEmitter(); app.root = new Entity('root');
+  app.root.findByName = () => ({ render: { meshInstances: [{ material: new ShaderMaterial() }] } });
+  const worldLayer = new Layer({ name: 'World' });
+  app.scene = { layers: new LayerComposition() };
+  app.scene.layers.push(worldLayer);
+  const extras = new Map(), calls = [], hands = { targets: [] };
+  const menu = { app, hands, targets: [], xr: { active: false }, hidden: false,
+    context: { time: 0, quad: mesh(), mesh, cameraRotation: {}, pxAt: () => 1, worldLayer,
+      camera: { camera: { layers: [worldLayer.id] } },
+      worldAt: (x, y, z) => new Vec3(x, y, z), texture: () => ({ destroy() {} }),
+      addRender(entity, _mesh, material) { entity.render = { meshInstances: [{ material }] }; } },
+    onDestroy: () => () => {},
+    addTarget(name, entity, options) {
+      const target = { name, entity, ...options, live: true, hover: false, arm: 0 };
+      extras.set(name, target); hands.targets.push(target); return target;
+    },
+    removeTarget(name) { extras.delete(name); hands.targets = hands.targets.filter(p => p.name !== name); },
   };
   app.on('update', (dt) => { menu.context.time += dt; });
-  const kit = createKit(menu, { Entity, Vec3 }); t.after(() => kit.dispose());
+  const kit = createKit(menu, { Entity, Vec3, ShaderMaterial, Layer }); t.after(() => kit.dispose());
   const actions = suppliedActions || Object.fromEntries(['cancel', 'retry', 'openBrowser'].map((name) => [name, () => calls.push(name)]));
   const screen = renderDeviceSignIn(kit, view, actions); screen.reveal({ delay: 0 }); t.mock.timers.tick(1000);
   const tick = () => { for (let i = 0; i < 6; i++) app.emit('update', 0.1); }; tick();
   const part = (key) => { const p = screen.parts.find((p) => p.key === key); assert.ok(p, key); return p; };
-  return { app, menu, kit, screen, calls, extras, tick, part,
-    select(key) { extras.get(part(key).id)?.onSelect(); },
+  return { kit, screen, calls, extras, tick, part,
+    select(key) { extras.get(part(key).id).onSelect('ray'); },
     panel() { return part('device-code').canvas.g; },
     text() { return this.panel().text.map((t) => t.s); },
   };
 }
 const waiting = Object.freeze({ status: 'waiting', userCode: 'TEST', verificationUri: 'https://www.aerobeat-workouts.com/link/', verificationUriComplete: 'https://www.aerobeat-workouts.com/link/?user_code=TEST', remainingSeconds: 123, pollStatus: 'authorization_pending' });
 
-test('production kit retains pinned geometry, stable keys and supplied theme tokens', (t) => {
-  const h = setup(t, waiting), panel = h.part('device-code');
-  assert.deepEqual([panel.x, panel.y, panel.w, panel.h, panel.depth], [800, 400, 820, 400, 1.75]);
-  assert.deepEqual(h.panel().rounds.filter((r) => r[1] === 172), [[40, 172, 84, 104, 16], [136, 172, 84, 104, 16], [232, 172, 84, 104, 16], [328, 172, 84, 104, 16]]);
-  assert.deepEqual(h.panel().text.filter((p) => p.y === 248).map((p) => [p.s, p.x, p.color, p.font]), Array.from('TEST', (s, i) => [s, 82 + i * 96, '#246802', '700 64px Device Fixture Sans']));
-  for (const [key, geometry] of [['signin-open-browser', [640, 680, 360, 66]], ['signin-new-code', [1000, 680, 280, 66]], ['back', [300, 830, 320, 120]]]) {
-    const p = h.part(key); assert.deepEqual([p.x, p.y, p.w, p.h], geometry);
-    assert.ok(h.extras.has(p.id)); assert.equal(h.menu.hands.targets.find((t) => t.name === p.id).inset, 0);
+test('public kit groups sign-in content and native controls on the home centre panel', (t) => {
+  const h = setup(t, waiting), panel = h.part('signin-panel'), c = h.kit.layout.homeCentre;
+  assert.deepEqual([panel.x, panel.y, panel.w, panel.h], [c.x, c.y, c.w, c.h]);
+  assert.equal(h.part('device-code').panel, panel);
+  for (const key of ['signin-cancel', 'signin-open-browser', 'signin-new-code']) {
+    const p = h.part(key);
+    assert.equal(p.panel, panel); assert.ok(h.extras.has(p.id));
+    assert.ok(p.w >= h.kit.metrics.TARGET_MIN && p.h >= h.kit.metrics.TARGET_MIN);
   }
+  assert.ok(h.panel().text.some(p => p.s === waiting.userCode && p.color === palette.text));
   assert.ok(h.text().includes('aerobeat-workouts.com/link'));
   assert.ok(h.text().includes('Code expires in 123s'));
   assert.ok(h.text().includes('Waiting for you to approve…'));
-  assert.equal(h.kit.draw.overflow.length, 0);
+  assert.deepEqual(globalThis.__mlOverflow, []);
   assert.deepEqual(h.calls, []);
 });
 
 test('drawn QR uses the real helper and exact supplied complete URI with four-module quiet zone', (t) => {
-  const h = setup(t, waiting), matrix = qrMatrix(waiting.verificationUriComplete), n = matrix.length, cell = Math.floor(260 / (n + 8)), offset = Math.floor((260 - cell * n) / 2);
+  const h = setup(t, waiting), matrix = qrMatrix(waiting.verificationUriComplete);
+  const [white, ...modules] = h.panel().rectangles;
+  assert.equal(white.color, '#fff'); assert.equal(white.w, white.h);
+  const n = matrix.length, cell = Math.floor(white.w / (n + 8)), offset = Math.floor((white.w - cell * n) / 2);
+  assert.ok(cell > 0 && offset >= 4 * cell);
   const expected = [];
-  matrix.forEach((row, y) => row.forEach((dark, x) => { if (dark) expected.push({ x: 520 + offset + x * cell, y: 60 + offset + y * cell, w: cell, h: cell, color: '#000' }); }));
-  assert.deepEqual(h.panel().rectangles.filter((r) => r.color === '#000'), expected);
-  assert.ok(h.panel().rectangles.some((r) => r.x === 520 && r.y === 60 && r.w === 260 && r.h === 260 && r.color === '#fff'));
-  assert.ok(offset >= 4 * cell);
+  matrix.forEach((row, y) => row.forEach((dark, x) => {
+    if (dark) expected.push({ x: white.x + offset + x * cell, y: white.y + offset + y * cell, w: cell, h: cell, color: '#000' });
+  }));
+  assert.deepEqual(modules, expected);
 });
 
 test('no response means no invented user code, URI or QR; busy cancellation remains genuine', (t) => {
   const h = setup(t, { busy: true });
-  assert.equal(h.panel().rectangles.some((r) => r.color === '#000'), false);
-  assert.equal(h.text().filter((s) => /^[A-Z0-9]$/u.test(s)).length, 0);
+  assert.deepEqual(h.panel().rectangles, []);
+  assert.deepEqual(h.text(), ['Sign in', 'Getting a code…']);
   h.select('signin-open-browser'); h.select('signin-new-code'); assert.deepEqual(h.calls, []);
-  h.select('back'); assert.deepEqual(h.calls, ['cancel']);
-  assert.equal(h.text().some((s) => /K7QM|Mock|approved on phone/u.test(s)), false);
+  h.select('signin-cancel'); assert.deepEqual(h.calls, ['cancel']);
 });
 
 test('updates preserve native identities; expiry/status are host-owned and retry cannot approve locally', (t) => {
   const h = setup(t, waiting), originals = [...h.screen.parts];
+  h.select('signin-open-browser'); assert.deepEqual(h.calls, ['openBrowser']);
   h.screen.update({ ...waiting, remainingSeconds: 0, pollStatus: 'network' });
   assert.ok(h.text().includes('Connection interrupted. Still waiting…'));
-  assert.equal(h.part('signin-new-code').hidden, true); h.select('signin-new-code'); assert.deepEqual(h.calls, []);
-  h.screen.update({ ...waiting, status: 'expired', remainingSeconds: 0 });
+  assert.equal(h.part('signin-new-code').hidden, true); h.select('signin-new-code'); assert.deepEqual(h.calls, ['openBrowser']);
+  h.screen.update({ ...waiting, status: 'expired', remainingSeconds: 0 }); h.tick();
   assert.ok(h.text().includes('This code expired. Get a new one.'));
-  assert.ok(h.panel().text.filter((p) => p.y === 248).every((p) => p.color === '#556677'));
-  h.select('signin-new-code'); assert.deepEqual(h.calls, ['retry']);
+  assert.ok(!h.text().includes(waiting.userCode)); assert.deepEqual(h.panel().rectangles, []);
+  assert.equal(h.part('signin-open-browser').hidden, true); h.select('signin-open-browser');
+  h.select('signin-new-code'); assert.deepEqual(h.calls, ['openBrowser', 'retry']);
   assert.ok(h.text().includes('This code expired. Get a new one.'));
   h.screen.update({ ...waiting, status: 'error', error: 'Could not get a code.', busy: true });
-  h.select('signin-new-code'); assert.deepEqual(h.calls, ['retry']);
-  assert.ok(h.part('signin-error').canvas.g.text.some((p) => p.s === 'Could not get a code.'));
+  h.select('signin-new-code'); assert.deepEqual(h.calls, ['openBrowser', 'retry']);
+  assert.ok(h.text().includes('Could not get a code.'));
   h.screen.update({ ...waiting, status: 'approved' }); assert.ok(h.text().includes('Signed in'));
-  assert.deepEqual(h.screen.parts, originals);
-  h.select('signin-open-browser'); assert.deepEqual(h.calls, ['retry', 'openBrowser']);
+  originals.forEach(p => assert.equal(h.part(p.key), p));
+  h.select('signin-open-browser'); assert.deepEqual(h.calls, ['openBrowser', 'retry']);
 });
 
-test('real longer code is not silently truncated to prototype four letters; complete update clears old data', (t) => {
+test('longer synthetic code is not truncated; complete update clears old data', (t) => {
   const h = setup(t, { ...waiting, userCode: 'WXYZ-1234' });
-  assert.equal(h.panel().text.filter((p) => p.y === 248).map((p) => p.s).join(''), 'WXYZ-1234');
+  assert.ok(h.text().includes('WXYZ-1234'));
   h.screen.update({ status: 'starting' });
-  assert.equal(h.panel().text.filter((p) => p.y === 248).map((p) => p.s).join(''), '');
-  assert.equal(h.panel().rectangles.some((r) => r.color === '#000'), false);
-  assert.equal(h.text().some((s) => s.includes('expires in')), false);
+  assert.deepEqual(h.text(), ['Sign in', 'Getting a code…']);
+  assert.deepEqual(h.panel().rectangles, []);
 });
 
-test('missing optional host actions disable targets; terminal removal prevents stale actions/reveal/update', (t) => {
-  let cancels = 0;
-  const h = setup(t, { status: 'error' }, { cancel() { cancels++; } });
-  assert.equal(h.part('signin-new-code').disabled, true); assert.equal(h.part('signin-open-browser').disabled, true);
-  const oldParts = [...h.screen.parts], stale = oldParts.map((p) => p.onSelect).filter(Boolean);
+test('missing optional host actions disable even otherwise eligible targets', (t) => {
+  const h = setup(t, waiting, { cancel() {} });
+  assert.equal(h.part('signin-open-browser').target.disabled, true);
+  h.screen.update({ status: 'error' });
+  assert.equal(h.part('signin-new-code').target.disabled, true);
+});
+
+test('terminal removal prevents stale actions, reveal and update', (t) => {
+  const h = setup(t, waiting), oldParts = [...h.screen.parts], stale = oldParts.map(p => p.onSelect).filter(Boolean);
+  assert.equal(stale.length, 3);
   h.screen.remove(); h.screen.remove(); h.screen.reveal({ delay: 0 }); h.screen.update(waiting); h.tick();
   for (const fn of stale) fn();
-  assert.equal(cancels, 0);
+  assert.deepEqual(h.calls, []);
   assert.equal(h.screen.parts.length, 0); assert.equal(h.extras.size, 0);
   assert.ok(oldParts.every((p) => p.removing || !p.alive));
 });

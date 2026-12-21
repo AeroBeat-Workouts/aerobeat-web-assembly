@@ -275,7 +275,7 @@ function fixture({storage, search = ''} = {}) {
     renderAudioV2, renderMoreV2, renderInfoAboutV2: settingsIntentSpy('info-v2', renderInfoAboutV2),
     renderAccountV2: settingsIntentSpy('account-v2', renderAccountV2),
     renderOptionsV2: settingsIntentSpy('options-v2', renderOptionsV2),
-    previewScreenModel, BRAND_PROVIDER_LOGO_URL: 'provider.svg', pendingPreview: false, pendingMusic: null, previewShareActions: () => ({}),
+    previewScreenModel, BRAND_PROVIDER_LOGO_URL: 'provider.svg', pendingReview: false, pendingMusic: null, previewShareActions: () => ({}),
     // Host intent/lifetime spies only; actual shared gameplay parts are covered in integration-gameplay-v2.test.js.
     renderPlayingV2: gameplayIntentSpy('playing-v2'),
     renderPausedV2: gameplayIntentSpy('paused-v2'),
@@ -350,7 +350,10 @@ function fixture({storage, search = ''} = {}) {
       return renderPreviewV2(kit, view, actions);
     },
     homeCardView, feedView, profileChoices, profileIcon, isRemovedSong: () => false,
-    createRound5Host: (o) => createRound5Host({ ...o, makeKit: o.makeSharedKit }),
+    createRound5Host(o) {
+      context.sharedRoutes = o.sharedRoutes;
+      return createRound5Host({ ...o, makeKit: o.makeSharedKit });
+    },
     accountSummarySpec, renderPlaylistPreview, renderOptions, renderSetup, renderSetupWebcam, renderDeviceSignIn,
     ISSUE_CHOICES, playlistIssueContext, issueFormUrl,
     Image: class {}, HTMLVideoElement: class {},
@@ -1789,6 +1792,7 @@ function installDevice(f) {
 
 test('device presenter uses display-only actual controller values; pending/cancel/stale/retry remain signal owned', async () => {
   const f = fixture(), { context: c, part } = f, pending = installDevice(f);
+  assert.ok(c.sharedRoutes.includes('sign-in'), 'device sign-in uses the shared kit');
   const first = c.deviceProbe.startDeviceSignIn();
   assert.equal(c.round5Host.route, 'sign-in'); assert.equal(c.vertical.device.status, 'starting');
   const start = { deviceCode: 'PRIVATE-CONTROLLER-ONLY', userCode: 'REAL8', verificationUri: 'https://example.test/link/', verificationUriComplete: 'https://example.test/link/?userCode=REAL8', expiresIn: 600 };
@@ -1796,7 +1800,7 @@ test('device presenter uses display-only actual controller values; pending/cance
   assert.equal(c.vertical.device.userCode, 'REAL8'); assert.equal(c.vertical.device.deviceCode, undefined);
   assert.equal(JSON.stringify(c.vertical.device).includes(start.deviceCode), false);
   pending[0].options.onPoll('authorization_pending'); assert.equal(part('device-code').id, id);
-  part('back').onSelect(); assert.equal(pending[0].options.signal.cancelled, true); assert.equal(c.round5Host.route, 'settings');
+  part('signin-cancel').onSelect(); assert.equal(pending[0].options.signal.cancelled, true); assert.equal(c.round5Host.route, 'settings');
   const second = c.deviceProbe.startDeviceSignIn();
   pending[0].options.onStart(start); pending[0].resolve('approved'); await first;
   assert.equal(c.vertical.device.status, 'starting'); assert.equal(f.calls.some(([k]) => k === 'device-approved'), false);
