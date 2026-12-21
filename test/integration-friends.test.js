@@ -7,12 +7,14 @@ import { createFriendsController, SECTIONS, keypadPage, homeCardView, newsLine, 
 
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
+import { createSmsScreen } from "@aerobeat/web-ui/screens";
+import { bindMenuTheme, menuLayout, menuMetrics } from "@aerobeat/web-ui/menu-kit";
+import * as aqua from "@aerobeat/theme-frutiger-aqua/primitives";
+bindMenuTheme(aqua);
 // Source-only kit contracts: Node cannot load the Vite-pinned theme shader exports.
 const screensSource = readFileSync(new URL("../src/integration/friends-screens.js", import.meta.url), "utf8");
 const smsSource = screensSource.slice(screensSource.indexOf("export function validSmsPhone"), screensSource.indexOf("/** @param {Record<string, any>} kit @param {number} x"));
-const { validSmsPhone, canStartSms, smsScreen } = vm.runInNewContext(`${smsSource.replaceAll("export function", "function")}\n({validSmsPhone, canStartSms, smsScreen})`, {
-  heading: () => ({}), C: { ink: "black" }, T: (g, s) => g.fillText(s), wrapLines: (_g, s) => [s],
-});
+const { validSmsPhone, canStartSms } = vm.runInNewContext(`${smsSource.replaceAll("export function", "function")}\n({validSmsPhone, canStartSms})`);
 
 // Exercise the actual lifecycle functions at the existing source-only kit boundary.
 const { createFriendsOverlays } = vm.runInNewContext(`${screensSource.slice(screensSource.indexOf("export function createFriendsOverlays")).replace("export function", "function")}\n({createFriendsOverlays})`);
@@ -289,51 +291,68 @@ test("SMS consent is explicit, phone and browser time zone are required", () => 
   for (const delta of [{ tz: "" }, { consentText: "" }, { available: false }, { saving: true }, { phone: "123" }]) assert.equal(canStartSms({ ...s, checked: true, ...delta }), false);
 });
 
-test("SMS kit screens expose real consent, separate code input and no false sent claim", () => {
-  const kit = { add: (spec) => spec };
-  const noop = () => {};
-  const actions = { key: noop, toggle: noop, submit: noop, change: noop, cancel: noop, stop: noop, terms: noop, privacy: noop };
-  const state = { step: "consent", phone: "4155552671", code: "", available: true, checked: false, tz: "Etc/UTC", consentText: "Exact live consent. Up to 3 msgs/week. STOP HELP.", sent: false, saving: false };
-  let parts = smsScreen({ kit }, state, actions);
-  assert.equal(parts.find((p) => p.name === "sms-send").disabled, true);
-  assert.ok(parts.some((p) => p.name === "sms-consent"));
-  const consentDrawn = [];
-  parts.find((p) => p.name === "sms-consent").draw({ strokeRect: () => {}, fillText: (s) => consentDrawn.push(s) });
-  assert.deepEqual(consentDrawn, [state.consentText], "render the backend text without a stale UI copy");
-  assert.ok(!parts.some((p) => p.name === "sms-code-input"));
-  parts = smsScreen({ kit }, { ...state, checked: true }, actions);
-  assert.equal(parts.find((p) => p.name === "sms-send").disabled, false);
-  parts = smsScreen({ kit }, { ...state, step: "code", code: "123456" }, actions);
-  assert.ok(parts.some((p) => p.name === "sms-code-input"));
-  assert.equal(parts.find((p) => p.name === "sms-confirm").disabled, false);
-  assert.ok(!parts.some((p) => p.name === "sms-consent"));
-  const text = [];
-  const g = { save: noop, restore: noop, measureText: (s) => ({ width: s.length }), fillText: (s) => text.push(s) };
-  for (const p of parts) if (p.draw) p.draw(g, p.w);
+function smsFixture(t) {
+  const state = { step: "consent", phone: "4155552671", code: "", available: true, checked: false, tz: "Etc/UTC",
+    consentText: "Exact live consent. Up to 3 msgs/week. STOP HELP.", sent: false, saving: false, error: "", maskedPhone: "" };
+  const opened = [], targets = [];
+  const menu = { xr: { active: true }, hands: { targets } };
+  const kit = { menu, metrics: menuMetrics(menu), layout: menuLayout(menu),
+    add(spec) {
+      const p = { ...spec, id: spec.name, redraw() {} };
+      if (spec.onSelect) { p.target = { name: p.id, onSelect: spec.onSelect }; targets.push(p.target); }
+      return p;
+    },
+    remove(p) { if (p.target) targets.splice(targets.indexOf(p.target), 1); },
+  };
+  const appSource = readFileSync(new URL("../src/integration/app.js", import.meta.url), "utf8");
+  const source = appSource.slice(appSource.indexOf("function smsActions()"), appSource.indexOf("function closeSms()"));
+  const model = () => ({ ...state, canSubmit: canStartSms(state) });
+  const actions = vm.runInNewContext(`${source}\nsmsActions();`, {
+    sms: state, showSms: () => screen.update(model()), smsKey: () => assert.fail("unexpected phone/code edit"),
+    window: { open: (...args) => opened.push(args) },
+    submitSms: () => assert.fail("unexpected SMS submission"), stopSms: () => assert.fail("unexpected SMS stop"),
+  });
+  const screen = createSmsScreen({ kit, menu }, { model: model(), actions });
+  t.after(() => screen.remove());
+  const find = name => screen.parts.find(p => p.name === name);
+  function draw(name) {
+    const p = find(name), text = [];
+    const g = new Proxy({ measureText: s => ({ width: s.length * 7 }), fillText: s => text.push(s),
+      createLinearGradient: () => ({ addColorStop() {} }) }, { get: (obj, key) => key in obj ? obj[key] : () => {} });
+    p.draw(g, p.w, p.h, p);
+    return text.join(" ");
+  }
+  return { state, screen, opened, find, draw };
+}
+
+test("SMS common screen exposes real consent, separate code input and no false sent claim", t => {
+  const { state, screen, find, draw } = smsFixture(t);
+  assert.equal(find("sms-send").target.disabled, true);
+  assert.equal(draw("sms-consent"), state.consentText, "render the backend text without a stale UI copy");
+  assert.equal(find("sms-code-input"), undefined);
+  find("sms-consent").target.onSelect();
+  assert.equal(state.checked, true);
+  assert.equal(find("sms-send").target.disabled, false);
+  screen.update({ ...state, step: "code", code: "123456", canSubmit: true });
+  assert.ok(draw("sms-code-input").includes("123456"));
+  assert.equal(find("sms-confirm").target.disabled, false);
+  assert.equal(find("sms-consent"), undefined);
+  const text = draw("sms-delivery");
   assert.ok(text.includes("Texts aren't being sent yet. No text was sent."));
-  assert.ok(!text.some((s) => s.includes("A code was sent")));
-  for (const digit of "0123456789") assert.ok(parts.some((p) => p.name === "sms-key-" + digit));
-  assert.ok(parts.some((p) => p.name === "sms-change-phone"));
+  assert.ok(!text.includes("A code was sent"));
+  for (const digit of "0123456789") assert.ok(find("sms-key-" + digit).target);
+  assert.ok(find("sms-change-phone").target);
 });
 
-test("SMS legal controls open exact external pages without changing consent or sending", () => {
-  const opened = [];
-  const state = { step: "consent", phone: "4155552671", code: "", checked: false, available: true, tz: "Etc/UTC", consentText: "Exact backend consent", saving: false };
-  let parts;
-  const appSource = readFileSync(new URL("../src/integration/app.js", import.meta.url), "utf8");
-  const showSource = appSource.slice(appSource.indexOf("function showSms()"), appSource.indexOf("function closeSms()"));
-  vm.runInNewContext(`${showSource}\nshowSms();`, {
-    sms: state, overlays: null, kitHost: { show: (build) => { parts = build({ kit: { add: (p) => p } }); } },
-    smsScreen, smsKey: () => assert.fail("legal link edited phone/code"),
-    window: { open: (...args) => opened.push(args) },
-    submitSms: () => assert.fail("legal link submitted SMS"), stopSms: () => assert.fail("legal link stopped SMS"),
-  });
-  const consent = parts.find((p) => p.name === "sms-consent");
+test("SMS legal controls open exact external pages without changing consent or sending", t => {
+  const { state, opened, find, draw } = smsFixture(t);
+  const consent = find("sms-consent");
   for (const [name, label] of [["sms-terms", "Terms ↗"], ["sms-privacy", "Privacy Policy ↗"]]) {
-    const link = parts.find((p) => p.name === name);
-    assert.equal(link.label, label);
+    const link = find(name);
+    assert.equal(draw(name), label);
     assert.ok(link.y - link.h / 2 > consent.y + consent.h / 2, "legal hit area must not overlap checkbox");
-    link.onSelect();
+    assert.ok(!link.target.disabled);
+    link.target.onSelect();
     assert.equal(state.checked, false);
     assert.equal(state.phone, "4155552671");
     assert.equal(state.code, "");
@@ -344,7 +363,7 @@ test("SMS legal controls open exact external pages without changing consent or s
     ["https://www.aerobeat-workouts.com/legal/terms/", "_blank", "noopener,noreferrer"],
     ["https://www.aerobeat-workouts.com/legal/privacy/", "_blank", "noopener,noreferrer"],
   ]);
-  assert.equal(parts.find((p) => p.name === "sms-send").disabled, true);
+  assert.equal(find("sms-send").target.disabled, true);
 });
 
 test("age and handle steps", () => {
@@ -482,13 +501,14 @@ test("actual integration menu start retires overlays and rebinds host before new
     pc: {}, placeholderContent: () => ({}), onPlay() {}, onItem() {}, menu: menuFixture(), camera: null,
     overlays: { destroy() { calls.push("retire"); } }, kitHost: { setMenu(m) { assert.equal(m, next); calls.push("rebind"); } },
     createMenu: async () => next, game: { setThemeKit() {} }, themeKits: {},
+    state: { mode: "menu" }, menuCovers: () => ({}), imageFor() {}, refreshRound5() {},
     mountVrButton() { assert.fail('integration must not mount a standalone VR entry button'); },
     mountCameraButton() {}, mediapipeAssets() {},
     mountPlaylistThemeToggle() { assert.equal(context.overlays, null); assert.equal(context.menu, next); calls.push("mount"); },
     mountDmca() {}, installPlaces: async () => {},
     URLSearchParams, location: { search: "" },
   };
-  next.app.on = () => assert.fail('song preparation must not run from the menu update loop');
+  next.app.on = event => assert.equal(event, 'destroy', 'song preparation must not run from the menu update loop');
   const boot = vm.runInNewContext(`(${start})`, context);
   assert.equal(await boot({}, {}), next);
   assert.deepEqual(calls, ["retire", "rebind", "mount"]);

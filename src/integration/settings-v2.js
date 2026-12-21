@@ -19,7 +19,7 @@ export function renderDestinationV2(kit, view, actions, route) {
 }
 
 // Shared host chrome/lifetime only; no body drawing or fallback renderer.
-export function utilityScreen(kit, initial, actions, selected, createBody, showBack = true) {
+export function utilityScreen(kit, initial, actions, selected, createBody) {
   const menu = kit.menu, parts = [];
   let view = initial ?? {}, removed = false;
   const ar = menuSurroundings(menu, () => view);
@@ -29,7 +29,6 @@ export function utilityScreen(kit, initial, actions, selected, createBody, showB
   const createBars = () => buildHomeV2Bars({ kit, menu }, { account, selected, navOption: 'a',
     ...(kit.metrics.id === 'mobile' ? {} : { width: 960 }),
     utilities: [
-      ...(!showBack ? [] : [{ id: 'back', icon: 'back', tip: 'Back', onSelect: () => request(actions.back) }]),
       ...ar.utilities(),
       ar.mode(() => request(actions.fullscreen)),
       { id: 'calibrate', icon: 'calibrate', tip: 'Calibrate', onSelect: () => request(actions.calibrate) },
@@ -58,7 +57,7 @@ export function utilityScreen(kit, initial, actions, selected, createBody, showB
       else p.locked ??= false;
       disableTarget(menu, p, busy() || (key !== 'more' && !actions[key]));
     }
-    for (const [name, action] of [['v2-top-bar', 'account'], ['v2-utility-mode', 'fullscreen'], ['v2-utility-calibrate', 'calibrate'], ['v2-utility-sound', 'audio'], ['v2-utility-back', 'back']]) {
+    for (const [name, action] of [['v2-top-bar', 'account'], ['v2-utility-mode', 'fullscreen'], ['v2-utility-calibrate', 'calibrate'], ['v2-utility-sound', 'audio']]) {
       const target = bars.find(p => p.name === name);
       if (target) disableTarget(menu, target, busy() || !actions[action]);
     }
@@ -86,7 +85,7 @@ export function renderThemeCollectionV2(kit, view, actions) {
     return { get parts() { return parts; }, remove,
       reveal(options) { kit.reveal(parts, options); },
       update(next) { remove(); parts = build(next); kit.reveal(parts, { delay: 0 }); } };
-  }, false);
+  });
   return screen;
 }
 
@@ -99,7 +98,7 @@ export function publicUtility(kit, view, actions, selected, factory, model, inte
     aliases(body.parts);
     return { get parts() { return body.parts; }, reveal: options => body.reveal(options), remove: () => body.remove(),
       update(next) { body.update(model(next)); aliases(body.parts); } };
-  }, selected !== 'settings');
+  });
 }
 export const renderSettingsFriendsV2 = (kit, view, actions, controller) => publicUtility(kit, view, actions,
   'settings', screens.createSocialSettingsScreen, controller.model, () => controller.actions);
@@ -142,25 +141,28 @@ const accountModel = v => ({ signedIn: v.signedIn === true, account: { handle: v
 export function renderAccountV2(kit, view, actions) {
   return utilityScreen(kit, view, actions, null, request => {
     const context = { kit, menu: kit.menu }, forward = actions.select && ((id, p, input) => request(actions.select, id, p, input));
-    let body, rights, removed = false, revealed = false, revealOptions;
-    const aliases = () => { if (rights) for (const p of body.parts) if (p.controlId) p.name = 'account-' + p.controlId; };
-    const model = v => v.dataRights == null ? accountModel(v)
-      : { ...v.dataRights, disabled: Boolean(v.dataRights.disabled || v.saving || v.loading) };
+    let body, page, removed = false, revealed = false, revealOptions;
+    const aliases = () => { if (page === 'rights') for (const p of body.parts) if (p.controlId) p.name = 'account-' + p.controlId; };
+    const pageFor = v => v.sms ? 'sms' : v.dataRights ? 'rights' : 'account';
+    const model = v => v.sms ?? (v.dataRights == null ? accountModel(v)
+      : { ...v.dataRights, disabled: Boolean(v.dataRights.disabled || v.saving || v.loading) });
     function install(next) {
       // Root explicitly chooses the data-rights view and owns every warning,
       // status paragraph, capability and control ID. No row-ID/business inference.
-      const data = next.dataRights != null;
-      const candidate = data
-        ? screens.createDataScreen(context, { model: model(next), actions: { reviewDeletion: forward, confirmDeletion: forward, done: forward } })
+      const nextPage = pageFor(next);
+      const candidate = nextPage === 'sms'
+        ? screens.createSmsScreen(context, { model: model(next), actions: actions.sms })
+        : nextPage === 'rights'
+        ? screens.createDataScreen(context, { model: model(next), actions: { openDownload: forward, reviewDeletion: forward, confirmDeletion: forward, done: forward } })
         : screens.createAccountScreen(context, { model: model(next), actions: { selectAccountItem: forward,
           signIn: actions.signIn && ((p, input) => request(actions.signIn, p, input)) } });
       try { if (revealed) candidate.reveal(revealOptions); }
       catch (error) { candidate.remove(); throw error; }
-      const prior = body; body = candidate; rights = data; aliases(); prior?.remove();
+      const prior = body; body = candidate; page = nextPage; aliases(); prior?.remove();
     }
     install(view);
     return { get parts() { return body.parts; },
-      update(next) { if (!removed) { if ((next.dataRights != null) !== rights) install(next); else { body.update(model(next)); aliases(); } } },
+      update(next) { if (!removed) { if (pageFor(next) !== page) install(next); else { body.update(model(next)); aliases(); } } },
       reveal(options) { if (!removed) { body.reveal(options); revealed = true; revealOptions = options; } },
       remove() { if (!removed) { removed = true; body.remove(); } },
     };
@@ -195,7 +197,7 @@ export const renderAvatarV2 = (kit, view, actions) => utilityScreen(kit, view, a
     createPreview: actions.createPreview, change: (value, mode) => request(actions.change, value, mode),
   } });
   return { get parts() { return body.parts; }, reveal: options => body.reveal(options), remove: () => body.remove(), update() {} };
-}, false);
+});
 
 export const renderAudioV2 = (kit, view, actions) => publicUtility(kit, view, actions, 'settings', screens.createAudioScreen,
   v => {

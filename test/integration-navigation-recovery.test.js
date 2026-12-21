@@ -120,7 +120,7 @@ function fixture(t) {
     CAMERA_MENU_CONTROLS_SETTING, buildIdentityText: () => 'source fixture', settingsIdentity: {},
     say: text => notes.push(text), message: error => error.message,
     startRun: (...args) => { starts.push(args); return Promise.resolve(); },
-    tierLabel: tier => tier, isRemovedSong: () => false,
+    tierLabel: tier => tier, currentProfileIcon: () => undefined, isRemovedSong: () => false,
   });
   const identity = source.match(/^const musicIdentity = .*;$/m);
   assert.ok(identity, 'musicIdentity');
@@ -288,7 +288,8 @@ test('wide Home opens shared capability-off destinations and returns without a s
     assert.ok(![...h.host.kit.items].some(p => p.name === 'v2-nav-more' && p.alive && !p.removing));
     h.select('v2-nav-' + route); assert.equal(h.host.route, route, h.notes.join('\n'));
     h.settle();
-    h.select('v2-utility-back'); assert.equal(h.host.route, 'home', h.notes.join('\n'));
+    assert.ok(![...h.host.kit.items].some(p => p.name === 'v2-utility-back' && p.alive && !p.removing), route);
+    h.select('v2-nav-home'); assert.equal(h.host.route, 'home', h.notes.join('\n'));
   }
   assert.deepEqual(h.starts, []);
 });
