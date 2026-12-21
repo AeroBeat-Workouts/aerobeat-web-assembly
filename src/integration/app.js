@@ -2549,6 +2549,7 @@ async function startRun(purpose, playlist, map, xr, queue = [map]) {
     await applyPlaylistTheme(playlist, xr, settings.useTheme);
     if (state.mode !== "menu") return;
     state.lastResult = null;
+    game[Symbol.for("aerobeat.web-assembly.internal-expected-next-song")]?.(null); // sipcu: a new run never inherits an old run's next song.
     // Promote the SAME object: nextSong.take is keyed by exact owner/map identity.
     // Recheck after calibration/theme awaits; Back, auth/profile or host replacement
     // must not lend an obsolete Preview result to the new run.
@@ -2590,7 +2591,7 @@ function prepareNextSong(run) {
   // single foreground retry, so a background failure surfaces only at advance.
   void Promise.resolve(nextSong.start(run, next, via)).then(result => {
     // sipcu: name the run's prepared next song so native completion can skip its 1.5 s dwell.
-    if (result && 'value' in result && state.run === run && run.queue[run.position + 1] === next && nextSong.ready(run, next)) {
+    if (result?.value && state.run === run && run.queue[run.position + 1] === next && nextSong.ready(run, next)) {
       game[Symbol.for("aerobeat.web-assembly.internal-expected-next-song")]?.(result.value);
     }
   });
@@ -2725,6 +2726,7 @@ async function playDownloaded(data, xr, purpose = "play") {
     if (purpose === "play" && !await closeCalibrationForPlay(xr)) return;
     if (state.mode !== "menu") return;
     state.lastResult = null;
+    game[Symbol.for("aerobeat.web-assembly.internal-expected-next-song")]?.(null);
     nextSong.clear();
     const map = { id: "", name: data.title, songName: data.title, artist: "", mapper: "", cover: null, library: data };
     state.run = { purpose, video: videoEnabled(), calorieOwner: dataAccountId(), map, playlist: { id: "library", name: "Library", owner: "", source: "library", cover: null, maps: [map] }, xr, recipe, settings, queue: [map], position: 0, songs: [] };
