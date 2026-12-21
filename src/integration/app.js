@@ -1675,7 +1675,11 @@ function readPreviewChoices() {
 /** Free choices (Flow, one-handed, seated) always restore. Paid choices wait for a paid
  * tier: a Free or Guest athlete with a saved Mixed gets Flow and no upsell. */
 function restorePreviewChoices() {
-  const saved = vertical.restoredPreview, paid = paidWorkoutAccess();
+  const paid = paidWorkoutAccess();
+  // Free and Guest keep the saved record armed, so saved paid choices apply again
+  // when the tier becomes paid on this page (Guest -> paid, paid -> free -> paid).
+  if (!paid) vertical.restoredPreview = readPreviewChoices();
+  const saved = vertical.restoredPreview;
   if (!saved || state.mode !== "menu" || game.getWorkoutModifiersSnapshot().locked) return;
   const { oneHanded, seated, ...paidModifiers } = saved.modifiers;
   vertical.previewModifiers = { ...vertical.previewModifiers, ...(oneHanded !== undefined && { oneHanded }), ...(seated !== undefined && { seated }),
@@ -1683,7 +1687,8 @@ function restorePreviewChoices() {
   if (!paid) { if (saved.mode !== undefined) vertical.previewMode = "flow"; return; }
   if (saved.mode !== undefined) vertical.previewMode = saved.mode;
   if (saved.knees !== undefined) vertical.previewKnees = saved.knees;
-  if (saved.lane !== undefined) vertical.previewLaneXr = saved.lane;
+  // The Free/Guest reset forces previewLane "off"; it must not shadow the saved lane.
+  if (saved.lane !== undefined) { vertical.previewLaneXr = saved.lane; delete vertical.previewLane; }
   delete vertical.restoredPreview;
 }
 function savePreviewChoices() {
@@ -3123,7 +3128,7 @@ async function applyAthlete(finish = null) {
   vertical.progress = undefined; vertical.progressMine = null;
   syncDifficulty();
   // Saved Preview choices restore once the tier is known (paid choices for paid only).
-  if (vertical.restoredPreview) restorePreviewChoices();
+  restorePreviewChoices();
   syncKitTheme();
   vertical.publicMusic = [];
   if (round5Host?.active && ["setup", "home", "weekly-goal", "preview", "options", "settings", "account", "themes", "create", "search", "achievements"].includes(vertical.route)) {
