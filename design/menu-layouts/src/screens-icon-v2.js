@@ -1,5 +1,5 @@
 import { createIconSelectorScreen } from '@aerobeat/web-ui/screens';
-import { avatarIconCollections, narrowFramedScreens, paintAvatarIcon } from '@aerobeat/web-ui/menu-kit';
+import { avatarIconCategories, narrowFramedScreens } from '@aerobeat/web-ui/menu-kit';
 import { mountScreen } from './shared-screen.js';
 import { state, isPaid, signedIn } from './data.js';
 import { AVATAR_ICONS, avatarV2State, drawAvatarIcon } from './screens-avatar-v2.js';
@@ -8,16 +8,11 @@ import { homeV2State } from './screens-home-v2.js';
 const ROUTE = 'home-v2-icon';
 narrowFramedScreens.add(ROUTE);
 
-function collection(key, label) {
-  const icons = avatarIconCollections[key].map(art => ({ id: `${key}-${art.toLowerCase()}`,
-    draw: (g, x, y, r) => paintAvatarIcon(g, { art }, x, y, r) }));
-  return { label, free: icons.slice(0, 3), premium: icons.slice(3) };
-}
 const sample = ([id]) => ({ id, draw: (g, x, y, r) => drawAvatarIcon(g, id, x, y, r) });
 function build(ctx) {
   homeV2State.panel = 'settings';
   const { free, paid, achievements } = AVATAR_ICONS;
-  const categories = [collection('tide', 'Tide'), collection('orbit', 'Orbit'),
+  const categories = [...avatarIconCategories,
     { label: 'Classics', free: free.slice(0, 6).map(sample), premium: paid.map(sample) },
     { label: 'Nature', free: free.slice(6).map(sample), premium: [] },
     { label: 'Achievements', freeLabel: 'Earned', free: achievements.map(({ id, earned }) => ({ ...sample([id]), disabled: !signedIn() || !earned })), premium: [] },
