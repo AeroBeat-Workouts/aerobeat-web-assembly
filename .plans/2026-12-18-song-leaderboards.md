@@ -6,7 +6,9 @@ Dec 18, 2026 · aerobeat-web-assembly-xyquq #1933 · owner session-a6479cff-da53
 
 Derrick cleared Backend 3 to serve Daily first, then popular variants (23,527 songs total, xyquq.4). He lifted the 244-song playback hold at 9:23 AM ET. Individual exclusions remain. This does not authorize this Lead to access cloud services, generate variants or run workouts.
 
-Backend 3 reported independent QA of 574 Daily keys on 71 songs, including 503 annotations and 2,515 level bindings. At 9:29 AM ET the first 14 keys for 11b49 and 120 passed storage checks before serving switched. Next: reconcile served scoring counts against the selected levels when available. Storage checks do not establish Latest playback, fresh Create scoring or historical coverage.
+Backend 3 reported independent QA of 574 Daily keys on 71 songs, including 503 annotations and 2,515 level bindings. At 9:29 AM ET the first 14 keys for 11b49 and 120 passed storage checks before serving switched. Storage checks do not establish Latest playback, fresh Create scoring or historical coverage.
+
+At 9:46 AM ET, Game `songScore` passed 100/100 source calculations using Backend 3’s cached Spark C counts for those two songs. Per song: five difficulties × (six shared Flow settings plus XR and camera for base Boxing and no-turn Boxing with knees). At 10,000 raw points without assists, 120 Expert Boxing with knees used 831 forward Flow targets and 539 XR or 404 camera targets, giving 15,417 or 20,569 points. This checks arithmetic, not delivery of the counts. Next: compare installed per-level metadata when supplied. Other selected Boxing settings were not cached for this check.
 
 Backend 3 last confirmed 163,747/189,907 historical score packages at 10:56 PM ET on Dec 20 (xyquq.1 #1937, 26,160 remaining, next offset 11,591). Await separate clearance for historical work.
 
