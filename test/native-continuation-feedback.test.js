@@ -271,7 +271,8 @@ test("memory family without native audio preparation needs no audio token", asyn
 test("app names the next queued song only after its run lookahead is ready", () => {
   const app = readFileSync(new URL("../src/integration/app.js", import.meta.url), "utf8");
   const prepare = app.slice(app.indexOf("function prepareNextSong("), app.indexOf("async function playSong(run)"));
-  assert.match(prepare, /nextSong\.start\(run, next, via\)\.then\(result => \{/);
+  assert.match(prepare, /nextSong\.start\(run, next, via\)\)\.then\(result => \{/);
+  assert.match(app, /state\.lastResult = null;\n    game\[Symbol\.for\("aerobeat\.web-assembly\.internal-expected-next-song"\)\]\?\.\(null\)/);
   assert.match(prepare, /state\.run === run && run\.queue\[run\.position \+ 1\] === next && nextSong\.ready\(run, next\)/);
   assert.match(prepare, /Symbol\.for\("aerobeat\.web-assembly\.internal-expected-next-song"\)\]\?\.\(result\.value\)/);
 });
