@@ -7,6 +7,18 @@ export function sharedMusicPath(owner, id) {
   if (!owner || !id || [owner, id].some(x => x === '.' || x === '..')) return null;
   return `/v1/music/shared/${encodeURIComponent(owner)}/${encodeURIComponent(id)}`;
 }
+/** Async Clipboard needs a focused document, which an immersive Quest session is not;
+ * fall back to a selected-textarea copy, which only needs the select gesture (5x2lj). */
+async function copyText(browser, text, doc = globalThis.document) {
+  try { if (browser.clipboard?.writeText) { await browser.clipboard.writeText(text); return true; } }
+  catch { /* NotAllowedError: try the gesture-scoped copy below. */ }
+  if (!doc?.execCommand || !doc.body) return false;
+  const area = doc.createElement('textarea');
+  area.value = text; area.setAttribute('readonly', ''); area.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+  doc.body.appendChild(area);
+  try { area.select(); return doc.execCommand('copy') === true; } catch { return false; } finally { area.remove(); }
+}
+
 export function previewShareActions({ playlist, menu, current, copied, failed = () => {}, browser = navigator, page = location }) {
   if (!playlist?.id || playlist.removed || !playlist.maps.length ||
       (!browser.share && !browser.clipboard?.writeText)) return {};
@@ -39,8 +51,7 @@ export function previewShareActions({ playlist, menu, current, copied, failed = 
       try {
         if (!xr && browser.share && (!browser.canShare || browser.canShare(payload))) {
           await browser.share(payload);
-        } else if (browser.clipboard?.writeText) {
-          await browser.clipboard.writeText(url.href);
+        } else if (await copyText(browser, url.href)) {
           if (current()) copied();
         } else if (current()) failed();
       } catch (error) {
