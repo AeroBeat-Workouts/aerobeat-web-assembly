@@ -419,6 +419,35 @@ test('speculative selected Preview never submits generation', async () => {
   assert.equal(posts, 0);
 });
 
+// vr-start: a VR athlete's Preview defaults to Mixed/360. Without this, Start
+// rebuilt song 1 from scratch inside VR (pick, package, ZIP, import, family).
+test('speculative selected Preview warms an already generated chart GET-only', async () => {
+  const fixture = await sourceAudioFixture(), recipe = selectedRecipe('360', 'mixed', false); let imports = 0;
+  const transport = sourceTransport(fixture, { recipe, override: (input, options) => {
+    if (options.method === 'POST') assert.fail('Preview must not submit');
+    const url = new URL(input);
+    if (url.pathname === `/v1/maps/beatsaver/${map.mapId}`) return Response.json({ cache: 'hit', ...finalIdentity(recipe, fixture.bundle) });
+  } });
+  const result = await prepareApiSong(transport.api, map, { readOnly: true, recipe, pick: noFallback, importPackages: null, decode: noFallback, encodeVorbis: noFallback,
+    importConverted: async (bundle, audio) => { imports++; assert.deepEqual(bundle, fixture.bundle); assert.deepEqual(audio, fixture.audio); return { collectionId: 'warm', packageId: bundle.packages[0].packageId }; } }, noFallback);
+  assert.equal(imports, 1); assert.equal(result.chartKey, transport.final.chartKey);
+  assert.ok(transport.calls.every(call => call.method === 'GET'));
+});
+
+for (const outcome of ['miss', 'denied', 'guest', 'profile']) test(`speculative selected Preview ${outcome} waits for Workout without POST or import`, async () => {
+  const recipe = selectedRecipe('360', 'mixed', false); const calls = [];
+  const api = createApiClient({ signedIn: () => outcome !== 'guest', getToken: () => 'unit-token', fetch: async (input, options = {}) => {
+    calls.push({ url: new URL(input), method: options.method ?? 'GET' });
+    if (outcome === 'miss') return Response.json({ cache: 'miss' }, { status: 404 });
+    if (outcome === 'denied') return Response.json({ code: 'forbidden_tier' }, { status: 403 });
+    return Response.json({ cache: 'hit', chartKey: 'k', packageSha256: 'd', selectedMusicalProfile: { ...recipe.musicalVariants, lane: '90' } });
+  } });
+  await assert.rejects(prepareApiSong(api, map, { readOnly: true, recipe, pick: noFallback, importPackages: noFallback, importConverted: noFallback }, () => {}),
+    outcome === 'profile' ? /profile mismatch/ : /waits for Workout/);
+  assert.ok(calls.every(call => call.method === 'GET' && !call.url.pathname.endsWith('/package')));
+  assert.equal(calls.length, outcome === 'guest' ? 0 : 1);
+});
+
 for (const cached of [true, false]) test(`actual app Preview caller refresh/difficulty is GET-only, then ${cached ? 'reuses warm family' : 'Workout submits once'}`, async () => {
   const fixture = await sourceAudioFixture(); let posts = 0, imports = 0, ready = cached;
   const location = '/v1/requests/actual-workout-only';
