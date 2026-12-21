@@ -240,7 +240,7 @@ test('actual app API miss never converts locally, in foreground or prefetch for 
     await assert.rejects(f.next.take(run,map,'daily'),/server could not prepare/);
     assert.equal(f.requests[0].map.provider,'beatsaver');
     assert.equal(f.requests[0].map.mapId,map.id);
-    assert.equal(f.requests[0].options.recipe,knees ? run.recipe : undefined);
+    assert.equal(f.requests[0].options.recipe,mode !== 'flow' || knees ? run.recipe : undefined);
     assert.equal(f.warm.length,0,'server miss cannot start native generation');
     assert.equal(f.consumed.length,0,'failed preparation cannot publish a pretend selection');
     assert.equal(run.recipe,recipe);assert.equal(recipe.musicalVariants.knees,knees);
