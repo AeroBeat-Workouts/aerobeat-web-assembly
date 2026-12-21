@@ -84,7 +84,7 @@ const skip = (/** @type {string} */ name, /** @type {string} */ why) => { result
 const goldensDir = path.join(repo, "design/integration-goldens");
 for (const d of ["candidates", "accepted"]) mkdirSync(path.join(goldensDir, d), { recursive: true });
 const MAX_DIFF_RATIO = 0.05, THRESHOLD = 40;
-const NOTE = { x: 340, y: 0, w: 600, h: 70, why: "status note (#note) text varies" };
+const NOTE = { x: 340, y: 0, w: 600, h: 70, why: "legacy status banner in reference captures" };
 const STATES = /** @type {Record<string, {what: string, masks: {x: number, y: number, w: number, h: number, why: string}[]}>} */ ({
   "dmca-daily-swapped": { what: "Flat home, frutiger-aqua, fixture API: the daily was swapped after a copyright notice; the small line under the daily's title (DMCA, Bead 1vnn)", masks: [NOTE] },
   "dmca-removed-card": { what: "Flat, frutiger-aqua, fixture API: Library -> Archive -> a removed playlist: grey card, title struck through, \"This playlist was removed after a copyright notice.\", bubble \"Play a similar playlist\" (DMCA, Bead 1vnn)", masks: [NOTE] },
@@ -203,7 +203,7 @@ async function open() {
       await route.fulfill({ status: body === undefined ? 404 : req.method() === "POST" ? 201 : 200, headers: cors, body: JSON.stringify(body ?? { code: "not_found", message: "not in the DMCA fixtures" }) });
     });
   }
-  await page.addInitScript(() => { const w = /** @type {any} */ (window); w.__notes = []; addEventListener("DOMContentLoaded", () => { const n = document.getElementById("note"); if (n) new MutationObserver(() => { if (n.textContent) w.__notes.push(n.textContent); }).observe(n, { childList: true, characterData: true, subtree: true }); }); });
+  await page.addInitScript(() => { const w = /** @type {any} */ (window); w.__notes = []; addEventListener("DOMContentLoaded", () => { const n = document.getElementById("menu-status"); if (n) new MutationObserver(() => { if (n.textContent) w.__notes.push(n.textContent); }).observe(n, { childList: true, characterData: true, subtree: true }); }); });
   const response = await page.goto(base, { waitUntil: "load", timeout: 90000 });
   await page.waitForFunction(() => Boolean((/** @type {any} */ (window)).__integration?.menu), null, { timeout: 90000 });
   const shown = await page.evaluate(() => (/** @type {any} */ (window)).__integration.contentShown.then(() => "ok", (/** @type {any} */ e) => `error: ${e?.message ?? e}`));
@@ -304,7 +304,7 @@ async function noticeReader(j) {
   // In VR the link opens an explanatory note, not a browser in the headset.
   if (VR) {
     await navigate("bubble-2", "message");
-    step("reader vr Open link retains its headset guidance", (await page.locator("#note").textContent())?.includes("help/copyright/") === true);
+    step("reader vr Open link includes headset guidance in the screen-reader status", (await page.locator("#menu-status").textContent())?.includes("help/copyright/") === true);
   } else {
     const popup = page.waitForEvent("popup");
     await navigate("bubble-2", "message");
