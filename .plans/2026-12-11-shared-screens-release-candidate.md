@@ -1,6 +1,14 @@
 # Latest shared-screen release candidate
 
-**Dec 21, 12:24 PM ET — 0ruxr #1380: Latest frozen for Derrick’s Quest 3 Daily.** Keep Game `4acb3fdc`, Demo `7a1b3200` and UI `e0c6229` unchanged until the Coordinator explicitly clears publication. Queue incoming handoffs for one batch afterward. None pending at freeze.
+**Dec 21, 1:54 PM ET — 0ruxr #1380: both batches installed and reported.** Latest Game `c95ed119` (`DIXnAVUr`), Demo `7a1b3200` (`BmGkOTT0`), UI `313c614`. Next: collect 9d8e's installed Share, Issue and Seated checks. Take integration and Settings once handed off. Honor fresh freezes.
+
+- Preview and Seated: supplier 305/305 flat and emulated; merged `Ak6liHpd` passed desktop and emulated Quest 2 Home, both pixel-identical to the preceding local captures. Installed Guest u7219 passed both hosts. Demo unchanged; Game delta limited to 1,472 pixels in the header. Evidence `.review/5x2lj-81/`, tracker `5x2lj`, `seated`.
+- Home and Library: Game `53bd717d` (`DElQF-pH`), Demo `7a1b3200` (`BbUXQwak`), UI `3feb13d`. Retained the incoming no-tint and delayed-size assertions in the validator conflict. Combined `C6m3C0cC` desktop and emulated Quest 2 passed, installed Guest u7211 passed both. QA `84837585-890d-45f5-972a-c73c195137e8` verified running then finished: four Home captures showed Demo art grew from ~250 to ~360 px, Game stayed ~368 px, captions aligned without side tint, no surrounding regression. Evidence `.review/3pv9n-81/`.
+- Owner 9924 verified delayed 256 and loaded 512 at 555.54 square, full UV across returns and rapid changes. Popular showed 20 unique covers and For You retained its cover with window redraw stalled in emulated XR. Evidence `/media/derrick/gambit-sdxc/aerobeat-582t6/installed-new-size/` and `installed-new-xr/`, tracker `3pv9n`, `lqqw7`. No physical Quest claim.
+
+**Dec 21, 1:39 PM ET — 0ruxr #1380: Coordinator cleared the freeze.** Prove and ship Home and Library (3pv9n/lqqw7), then Preview and Seated (5x2lj/gtj6w.3). Take yq7nz/14zh3 and Settings as they arrive. Report each deployed pair and warn before long uploads. Stop for any fresh workout freeze.
+
+**Dec 21, 12:24 PM ET — 0ruxr #1380: Latest frozen for Derrick’s Quest 3 Daily (superseded).** Keep Game `4acb3fdc`, Demo `7a1b3200` and UI `e0c6229` unchanged until the Coordinator explicitly clears publication. Queue incoming handoffs for one batch afterward. None pending at freeze.
 
 **Dec 21, 11:40 AM ET — 0ruxr #1380: x8eir installed.** UI `e0c6229` blends transparent cover padding with the panel in the existing draw. Next: retain Latest intake for the next tested handoff or explicit release.
 
