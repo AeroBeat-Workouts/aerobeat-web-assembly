@@ -99,7 +99,7 @@ const urlArg = flag('local') === true ? '' : args.find((a) => !a.startsWith('--'
 // --round5-play-mode=flow|boxing; --round5-input=mouse|touch (flat only).
 // Reuses the actual built entry, camera fixture, IWER runtime, results and disposal below.
 // PNGs/probes are capture evidence, NOT approved mockup parity or physical-headset proof.
-const ALL = ['home', 'flat-play', 'flat-test', 'touch', 'settings-theme', 'library', 'vr', 'webcam', 'advance', 'controls', 'auth', 'vr-signin', 'vr-advance', 'friends-setup', 'friends', 'friends-privacy', 'sms-consent', 'round5-first-vertical'];
+const ALL = ['home', 'flat-play', 'flat-test', 'touch', 'settings-theme', 'library', 'vr', 'webcam', 'advance', 'controls', 'auth', 'vr-signin', 'vr-advance', 'friends-setup', 'friends', 'friends-privacy', 'sms-consent', 'round5-first-vertical', 'playlist-complete'];
 // Opt-in only: --journey=quest2-legibility --round5-play-mode=flow|boxing [--round5-between].
 // Uses the unchanged native first-vertical admission/input journey, but Quest2 and privacy-safe angular results.
 const quest2Legibility = String(flag('journey') ?? '').split(',').includes('quest2-legibility');
@@ -1502,6 +1502,97 @@ async function vrAdvance(J) {
   const end = await ev(() => { const x = (/** @type {any} */ (window)).__integration; return { active: x.menu.xr.active, screen: x.menu.screen.id, hidden: x.menu.hidden }; });
   must(`${J.j} 6 both songs complete; the run ends on results inside VR (same session)`, done && back && runEnd?.songs?.length === 2 && runEnd.songs.every((x) => x.end === 'completed') && end.active && end.screen === 'results' && !end.hidden && (await xrs()).ends === 0, JSON.stringify({ runEnd, end, ...(await xrs()) }));
   noErrors(J, '7');
+}
+
+/**
+ * playlist-complete (IWER): a real two-song Play run in VR ends on Playlist Complete. Captures the
+ * two panels while the ring fills and at rest, the list scrolled to its modifiers section, then
+ * leaves VR and captures the same results flat (2D), including the grade hover.
+ * --pc-inject sets Fever, one bomb hit and score modifiers on the real song results just before
+ * grading (the IWER bot cannot hold a combo); those captures are labelled "injected".
+ */
+async function playlistComplete(J) {
+  const { page, ev, sleep } = J, inject = flag('pc-inject') === true, tag = inject ? 'pc-injected' : 'pc';
+  await openPage(J);
+  const trigger = (v) => ev((val) => (/** @type {any} */ (window)).__xrDevice.controllers.right.updateButtonValue('trigger', val), v);
+  const grips = (l, r) => ev(([a, b]) => { const d = /** @type {any} */ (window).__xrDevice; d.controllers.left.position.set(...a); d.controllers.right.position.set(...b); d.controllers.left.quaternion.set(0, 0, 0, 1); d.controllers.right.quaternion.set(0, 0, 0, 1); }, [l, r]);
+  const part = (key) => ev((k) => { const p = [...(/** @type {any} */ (window)).__integration.round5.kit.items].find((x) => x.key === k && x.alive && !x.removing); return p ? { id: p.id, x: p.x, y: p.y, w: p.w, h: p.h, hidden: Boolean(p.hidden), disabled: Boolean(p.disabled) } : null; }, key);
+  // Aim the right controller from hand height at a kit part.
+  const aim = (key) => ev((k) => {
+    const x = (/** @type {any} */ (window)).__integration, d = /** @type {any} */ (window).__xrDevice, c = d.controllers.right;
+    const p = [...x.round5.kit.items].find((q) => q.key === k && q.alive && !q.removing), R = x.menu.context.camera.parent.getPosition(), h = d.position;
+    c.position.set(h.x + 0.18, h.y - 0.35, h.z - 0.25);
+    const t = p.root.getPosition(), o = { x: R.x + c.position.x, y: R.y + c.position.y, z: R.z + c.position.z };
+    let v = { x: t.x - o.x, y: t.y - o.y, z: t.z - o.z }; const L = Math.hypot(v.x, v.y, v.z); v = { x: v.x / L, y: v.y / L, z: v.z / L };
+    let q = [v.y, -v.x, 0, 1 - v.z]; const n = Math.hypot(...q); q = q.map((e) => e / n); c.quaternion.set(q[0], q[1], q[2], q[3]);
+  }, key);
+  const pressVr = async (key) => { await aim(key); await sleep(400); await trigger(1); await sleep(350); await trigger(0); await sleep(500); };
+  await until(page, () => (/** @type {any} */ (window)).__integration.menu.xr.available, null, 10000);
+  await page.locator('button.aerobeat-vr-button').click();
+  must(`${J.j} 2 Enter VR on the menu`, await until(page, () => (/** @type {any} */ (window)).__integration.menu.xr.active, null, 10000), '');
+  await ev(() => { const d = /** @type {any} */ (window).__xrDevice; d.position.set(0, 1.6, 0); d.quaternion.set(0, 0, 0, 1); });
+  await ev((injected) => { const w = /** @type {any} */ (window); w.__runEvents = [];
+    for (const t of ['aerobeat-integration-song-end', 'aerobeat-integration-run-end']) addEventListener(t, (e) => w.__runEvents.push({ type: t, ...(/** @type {CustomEvent} */ (e)).detail }));
+    // Runs inside backToMenu before grading: the songs array is the real run's results.
+    if (injected) addEventListener('aerobeat-integration-run-end', () => { const songs = w.__integration.state.lastResult?.songs ?? [];
+      songs.forEach((s, i) => { s.feverIntervals = [[0, .8]]; s.scoreModifiers = { speed: 1.25, ghostNotes: true, removedObstacles: true, removedFlowBombs: false }; if (i === 0) s.bombs = 1; }); }, { once: true });
+  }, inject);
+  await grips([-0.2, 1.0, -0.2], [0.2, 1.0, -0.2]);
+  await ev(() => { const x = (/** @type {any} */ (window)).__integration, p = x.content.recommended[0]; const maps = [{ id: '1d436', name: '1d436', songName: '1d436', artist: '', mapper: '', cover: null }, { id: '268df', name: '268df', songName: '268df', artist: '', mapper: '', cover: null }]; x.startRun('play', { ...p, id: 'e2e-playlist-complete', name: 'Playlist Complete check', maps }, maps, true); });
+  for (let song = 0; song < 2; song++) {
+    const cal = await until(page, (i) => { const x = (/** @type {any} */ (window)).__integration, g = x.game, s = g.graph.gameplay.getSnapshot().session?.state; return x.state.run?.position === i && ['calibrating', 'countdown', 'playing'].includes(s); }, song, 180000);
+    must(`${J.j} 3.${song} song ${song + 1} starts in VR`, cal, '');
+    await grips([-0.8, 1.4, -0.05], [0.8, 1.4, -0.05]);
+    await until(page, () => ['countdown', 'playing', 'completed'].includes((/** @type {any} */ (document.querySelector('aero-game'))).graph.gameplay.getSnapshot().session?.state), null, 15000);
+    await grips([-0.25, 1.2, -0.35], [0.25, 1.2, -0.35]);
+    must(`${J.j} 4.${song} song ${song + 1} completes`, await until(page, (n) => (/** @type {any} */ (window)).__runEvents.filter((e) => e.type === 'aerobeat-integration-song-end').length > n, song, 240000), '');
+  }
+  const back = await waitScreen(J, 'results', null, 30000);
+  const facts = await ev(() => { const x = (/** @type {any} */ (window)).__integration, w = x.state.lastResult?.workout; return w && { grade: w.grade, accuracy: w.accuracy, perfect: w.perfect, feverShare: w.feverShare, feverAward: w.feverAward, bombs: w.bombs, walls: w.walls, songs: w.songs.map((s) => [s.title, s.grade, s.score, s.partial, s.bombs, s.walls]), modifiers: w.modifiers, multiplier: w.multiplier, active: x.menu.xr.active }; });
+  must(`${J.j} 5 the run ends on Playlist Complete inside VR`, back && facts?.active && facts.songs.length === 2, JSON.stringify(facts));
+  must(`${J.j} 5a S only for a perfect run`, facts && (facts.grade === 'S') === facts.perfect, JSON.stringify(facts));
+  const keys = ['results-grade-panel', 'results-list-panel', 'results-ring', 'results-facts', 'results-song-0', 'results-song-1', 'results-review', 'results-home'];
+  const present = await Promise.all(keys.map(part));
+  must(`${J.j} 6 two panels, both songs, Review and Home`, present.every(Boolean) && present[0].x < present[1].x && !(await part('results-panel')) && !(await part('play-again')), JSON.stringify(present));
+  await sleep(1200); await J.shot(`${tag}-vr-filling`);
+  await until(page, () => { const it = [...(/** @type {any} */ (window)).__integration.round5.kit.items]; return it.some((p) => p.key === 'results-confetti' && p.alive); }, null, 8000);
+  await sleep(inject ? 700 : 4200);
+  await J.shot(`${tag}-vr-${facts?.feverAward ? 'fever' : 'rest'}`);
+  if (facts?.feverAward) {
+    must(`${J.j} 7 Fever award: confetti plays in VR`, await until(page, () => [...(/** @type {any} */ (window)).__integration.round5.kit.items].some((p) => p.key === 'results-confetti' && p.alive), null, 1000), '');
+    await aim('results-ring'); await sleep(900); await J.shot(`${tag}-vr-fever-tooltip`);
+  }
+  if (await part('results-down')) {
+    for (let i = 0; i < 6 && !(await part('results-down'))?.disabled; i++) await pressVr('results-down');
+    await sleep(800);
+    const mods = await part('results-mods-total');
+    must(`${J.j} 8 the list scrolls to the modifiers section`, mods && !mods.hidden, JSON.stringify(mods));
+    await J.shot(`${tag}-vr-modifiers`);
+    for (let i = 0; i < 6 && !(await part('results-up'))?.disabled; i++) await pressVr('results-up');
+  } else if (await part('results-mods-total')) await J.shot(`${tag}-vr-modifiers`);
+  await pressVr('results-review'); await sleep(900);
+  must(`${J.j} 9 Review shows each song's detail`, Boolean(await part('results-song-0')) && await ev(() => [...(/** @type {any} */ (window)).__integration.round5.kit.items].some((p) => p.key === 'results-review' && p.label === 'Summary')), '');
+  await J.shot(`${tag}-vr-review`);
+  await pressVr('results-review'); await sleep(600);
+  // Leave VR: the same results render with the flat (2D) layout.
+  const exit = await ev(() => { const m = (/** @type {any} */ (window)).__integration.menu; return Boolean(m.exitVr); });
+  if (exit) {
+    await ev(() => { const x = (/** @type {any} */ (window)).__integration, d = /** @type {any} */ (window).__xrDevice, c = d.controllers.right, R = x.menu.context.camera.parent.getPosition(), h = d.position;
+      c.position.set(h.x + 0.18, h.y - 0.35, h.z - 0.25); const t = x.menu.exitVr.getPosition(), o = { x: R.x + c.position.x, y: R.y + c.position.y, z: R.z + c.position.z };
+      let v = { x: t.x - o.x, y: t.y - o.y, z: t.z - o.z }; const L = Math.hypot(v.x, v.y, v.z); v = { x: v.x / L, y: v.y / L, z: v.z / L };
+      let q = [v.y, -v.x, 0, 1 - v.z]; const n = Math.hypot(...q); q = q.map((e) => e / n); c.quaternion.set(q[0], q[1], q[2], q[3]); });
+    await sleep(400); await trigger(1);
+    await until(page, () => !(/** @type {any} */ (window)).__integration.menu.xr.active, null, 5000); await trigger(0);
+  }
+  const flat = await until(page, () => { const x = (/** @type {any} */ (window)).__integration; return !x.menu.xr.active && x.round5.route === 'results' && [...x.round5.kit.items].some((p) => p.key === 'results-grade-panel' && p.alive && !p.removing); }, null, 15000);
+  must(`${J.j} 10 flat (2D) shows the same Playlist Complete`, flat, JSON.stringify(await ev(() => { const x = (/** @type {any} */ (window)).__integration; return { xr: x.menu.xr.active, route: x.round5.route }; })));
+  await settle(J, 1500); await J.shot(`${tag}-flat`);
+  if (facts?.feverAward) {
+    const r = Object.entries(await rects(J)).find(([n]) => n.startsWith('results-ring#'))?.[1];
+    if (r) { await page.mouse.move((r.left + r.right) / 2, (r.top + r.bottom) / 2, { steps: 4 }); await sleep(900); await J.shot(`${tag}-flat-fever-tooltip`); }
+  }
+  writeFileSync(path.join(outDir, `${tag}.json`), JSON.stringify({ simulatedVR: true, injected: inject, facts }, null, 2));
+  noErrors(J, '11');
 }
 
 /**
@@ -4812,8 +4903,8 @@ async function quest2LegibilityJourney(J) {
 }
 
 const shot = (J, state) => J.shot(state);
-const RUN = { home, 'flat-play': flatPlay, 'flat-test': flatTest, touch, 'settings-theme': settingsTheme, library, vr, webcam, advance, controls, auth, 'vr-signin': vrSignin, 'vr-advance': vrAdvance, 'friends-setup': friendsSetup, friends: friendsJourney, 'friends-privacy': friendsPrivacy, 'sms-consent': smsConsent, 'quest2-legibility': quest2LegibilityJourney, 'round5-first-vertical': round5FirstVertical, 'round5-camera': round5FirstVertical, 'round5-startup': round5FirstVertical, 'round5-settings-version': round5FirstVertical, 'round5-account-capture': round5FirstVertical, 'workout-entitlements': round5FirstVertical };
-const OPTIONS = { 'round5-camera': { camera: true, captureViewport: { width: 1600, height: 1000 } }, touch: { touch: true }, vr: { xr: true }, 'vr-signin': { xr: true }, 'vr-advance': { xr: true }, webcam: { camera: true },
+const RUN = { home, 'flat-play': flatPlay, 'flat-test': flatTest, touch, 'settings-theme': settingsTheme, library, vr, webcam, advance, controls, auth, 'vr-signin': vrSignin, 'vr-advance': vrAdvance, 'playlist-complete': playlistComplete, 'friends-setup': friendsSetup, friends: friendsJourney, 'friends-privacy': friendsPrivacy, 'sms-consent': smsConsent, 'quest2-legibility': quest2LegibilityJourney, 'round5-first-vertical': round5FirstVertical, 'round5-camera': round5FirstVertical, 'round5-startup': round5FirstVertical, 'round5-settings-version': round5FirstVertical, 'round5-account-capture': round5FirstVertical, 'workout-entitlements': round5FirstVertical };
+const OPTIONS = { 'round5-camera': { camera: true, captureViewport: { width: 1600, height: 1000 } }, touch: { touch: true }, vr: { xr: true }, 'vr-signin': { xr: true }, 'vr-advance': { xr: true }, 'playlist-complete': { xr: true }, webcam: { camera: true },
   'round5-first-vertical': { xr: round5Mode === 'vr', camera: round5Mode === 'flat', touch: round5Input === 'touch', captureViewport: round5Mode === 'vr' ? { width: 1280, height: 800 } : { width: 1600, height: 1000 } } };
 OPTIONS['quest2-legibility'] = { xr: true, camera: false, captureViewport: { width: 1600, height: 1000 } };
 OPTIONS['round5-startup'] = OPTIONS['round5-first-vertical'];
@@ -4832,7 +4923,7 @@ try {
     let J = null;
     try {
       J = await openJourney(journey, OPTIONS[journey] ?? {});
-      const timeoutMinutes = journey === 'workout-entitlements' && beatSaverSearch ? 18 : journey === 'workout-entitlements' && todayDaily ? Math.ceil(dailyCompletionTimeout / 60000) + 10 : journey === 'vr-advance' ||
+      const timeoutMinutes = journey === 'workout-entitlements' && beatSaverSearch ? 18 : journey === 'workout-entitlements' && todayDaily ? Math.ceil(dailyCompletionTimeout / 60000) + 10 : journey === 'vr-advance' || journey === 'playlist-complete' ||
         ((journey === 'round5-first-vertical' || journey === 'quest2-legibility') && process.argv.includes('--round5-between')) ? 12 : 8;
       const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error(`journey timed out after ${timeoutMinutes} min`)), timeoutMinutes * 60000));
       await Promise.race([RUN[journey](J), timeout]);
