@@ -946,6 +946,21 @@ export function createApiContent({ game, say, search = globalThis.location?.sear
       };
     },
 
+    /** Store other already generated selected variants' raw package bytes, one at a
+     * time, GET-only and never imported. A miss or failure skips that variant silently;
+     * abort stops the queue and keeps what was stored.
+     * @param {ApiMap} map @param {{mode: "flow" | "boxing" | "mixed", lane: "off" | "90" | "360", knees: boolean}[]} variants @param {AbortSignal} signal */
+    async cacheVariants(map, variants, signal) {
+      let stored = 0;
+      for (const variant of variants) {
+        if (signal.aborted) break;
+        try {
+          const selector = /** @type {string} */ (selectedSelector({ musicalVariants: { profile: "selected-v1", ...variant } }));
+          if (await cacheSelectedVariant(api, map, selector, signal)) stored++;
+        } catch { /* Server misses are normal; never retried here. */ }
+      }
+      return stored;
+    },
     /** @param {ApiMap} map @param {"daily" | "playlist"} [via]
      * @param {{signal?: AbortSignal, checkpoint?: () => Promise<void>, recipe?: SelectedRecipe | null, beatsaverDifficulty?: number, resumeJob?: import('./next-song.js').SongJob, selectedPick?: import('./next-song.js').SelectedPick, background?: boolean, readOnly?: boolean, prewarmAudio?: boolean, prewarmPrograms?: boolean, onProgress?: (progress: SongProgress) => void}} [background]
      * Foreground now has a signal too; background:false distinguishes it from prefetch. */
@@ -961,21 +976,6 @@ export function createApiContent({ game, say, search = globalThis.location?.sear
       const selection = await prepareApiSong(api, map, selectedPorts, prefetch ? () => {} : say, via);
       await songCheckpoint(selectedPorts);
       return selection;
-    },
-    /** Store other already generated selected variants' raw package bytes, one at a
-     * time, GET-only and never imported. A miss or failure skips that variant silently;
-     * abort stops the queue and keeps what was stored.
-     * @param {ApiMap} map @param {{mode: "flow" | "boxing" | "mixed", lane: "off" | "90" | "360", knees: boolean}[]} variants @param {AbortSignal} signal */
-    async cacheVariants(map, variants, signal) {
-      let stored = 0;
-      for (const variant of variants) {
-        if (signal.aborted) break;
-        try {
-          const selector = /** @type {string} */ (selectedSelector({ musicalVariants: { profile: "selected-v1", ...variant } }));
-          if (await cacheSelectedVariant(api, map, selector, signal)) stored++;
-        } catch { /* Server misses are normal; never retried here. */ }
-      }
-      return stored;
     },
     /** @param {CatalogPlaylist} playlist */
     playlistStarted: (playlist) => recordActivity(api, { kind: "playlist_play", playlist }),

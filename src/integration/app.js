@@ -1826,7 +1826,8 @@ function syncPreviewPreparation() {
   void nextSong.start(owner, map, via).then(result => {
     if (vertical.previewPreparation !== owner) return;
     // The selected variant goes first. A selected server miss is normal; the others may still hit.
-    cachePreviewVariants(owner);
+    // Never after a cancellation or once a workout is starting.
+    if (state.mode === "menu" && !starting && result.error?.name !== "AbortError") cachePreviewVariants(owner);
     if (!('value' in result)) return;
     owner.scoreSelection = result.value;
     refreshScores();
@@ -2802,6 +2803,7 @@ async function playDownloaded(data, xr, purpose = "play") {
     state.lastResult = null;
     game[Symbol.for("aerobeat.web-assembly.internal-expected-next-song")]?.(null);
     nextSong.clear();
+    vertical.previewPreparation?.variants?.abort();
     const map = { id: "", name: data.title, songName: data.title, artist: "", mapper: "", cover: null, library: data };
     state.run = { purpose, video: videoEnabled(), calorieOwner: dataAccountId(), map, playlist: { id: "library", name: "Library", owner: "", source: "library", cover: null, maps: [map] }, xr, recipe, settings, queue: [map], position: 0, songs: [] };
     await playSong(state.run);
@@ -3117,8 +3119,8 @@ async function applyAthlete(finish = null) {
       if (['preview', 'options'].includes(vertical.route)) vertical.route = 'home';
     }
   }
-  if (vertical.restoredPreview) restorePreviewChoices();
   if (!paidWorkoutAccess()) { previewChoices(); previewModifiers(); }
+  if (vertical.restoredPreview) restorePreviewChoices();
   vertical.progress = undefined; vertical.progressMine = null;
   syncDifficulty();
   syncKitTheme();
