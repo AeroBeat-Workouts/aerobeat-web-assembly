@@ -7,7 +7,11 @@ export function menuCovers(menu, imageFor, refresh) {
   const supported = device && pc?.basisInitialize && globalThis.Worker && globalThis.WebAssembly &&
     (device.extCompressedTextureASTC || device.extCompressedTextureS3TC || device.extCompressedTextureETC);
   const entries = new Map(), queue = [];
-  let active = 0, disposed = false, frame = 0;
+  let active = 0, disposed = false, frame;
+  function redraw() {
+    frame = null;
+    refresh();
+  }
   let heroUrl, settle, route = 0, heroRoute;
   function release(entry) {
     clearTimeout(entry.timer);
@@ -36,7 +40,7 @@ export function menuCovers(menu, imageFor, refresh) {
   }
   menu.onDestroy(() => {
     disposed = true;
-    cancelAnimationFrame(frame);
+    frame?.off();
     clearTimeout(settle);
     queue.length = 0;
     for (const entry of entries.values()) release(entry);
@@ -70,7 +74,8 @@ export function menuCovers(menu, imageFor, refresh) {
         texture.addressU = texture.addressV = pc.ADDRESS_CLAMP_TO_EDGE;
         entry.handle = { coverTexture: texture, width: size, height: size };
       }
-      if (!frame) frame = requestAnimationFrame(() => { frame = 0; refresh(); });
+      // Window frames can pause in immersive XR. Batch on the game's own clock.
+      frame ??= app.once('update', redraw);
       pump();
     }
     // A missing worker module or malformed header can leave the callback pending.

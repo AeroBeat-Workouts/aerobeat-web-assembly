@@ -262,7 +262,7 @@ test('public geometry and target minima follow the real profile in phone/XR and 
   setPalette('dark');
 });
 
-const recent = (...playlists) => ({ libraryFeeds: { recent: playlists } });
+const workouts = (...playlists) => ({ libraryState: { filter: 'your-workouts' }, libraryFeeds: { 'your-workouts': playlists } });
 function paintTile(card) {
   const images = [], strokes = [];
   const ctx = new Proxy({ measureText: s => ({ width: s.length * 7 }), drawImage: image => images.push(image),
@@ -273,18 +273,18 @@ function paintTile(card) {
 
 test('Library grid opens the current playlist without synthetic completion or playback', () => {
   const item = { id: 'saved', name: 'Saved', maps: [{ id: 'real', songName: 'Actual saved song' }] };
-  const f = fixture(renderLibraryV2, recent(item));
+  const f = fixture(renderLibraryV2, workouts(item));
   assert.equal(f.find('library-v2-panel'), undefined);
   const card = f.find('search-result-0'), unknown = paintTile(card);
   assert.deepEqual(unknown.images, []);
   f.select(card.name); assert.deepEqual(f.calls, [['openPlaylist', item, card, 'native-test']]);
-  f.screen.update(recent({ ...item, completed: false }));
+  f.screen.update(workouts({ ...item, completed: false }));
   assert.deepEqual(paintTile(card).strokes, unknown.strokes);
-  const next = { ...item, name: 'Current title', completed: true }; f.screen.update(recent(next));
+  const next = { ...item, name: 'Current title', completed: true }; f.screen.update(workouts(next));
   assert.notDeepEqual(paintTile(card).strokes, unknown.strokes);
   assert.equal(card.readPlaylist().name, next.name);
   f.select(card.name); assert.equal(f.calls.at(-1)[1], next);
-  f.screen.update(recent({ id: 'empty', name: 'Empty', maps: [] }));
+  f.screen.update(workouts({ id: 'empty', name: 'Empty', maps: [] }));
   card.onSelect(card, 'stale');
   assert.equal(f.find(card.name), undefined); assert.equal(f.calls.length, 2);
   f.cleanup(); assert.equal(f.listeners.size, 0);
@@ -293,7 +293,7 @@ test('Library grid opens the current playlist without synthetic completion or pl
 test('Library resolves playlist art on refresh without replacing the native selection', () => {
   for (const cover of ['playlist.jpg', null]) {
     const item = { name: 'Archive playlist', id: 'daily', cover, maps: [{ id: 'song', songName: 'Song', cover: 'song.jpg' }] };
-    const view = recent(item);
+    const view = workouts(item);
     const requests = [];
     let image = null;
     const f = fixture(renderLibraryV2, view, { callbacks: { imageFor(url) { requests.push(url); return image; } } });
@@ -308,6 +308,59 @@ test('Library resolves playlist art on refresh without replacing the native sele
     assert.deepEqual(f.calls, [['openPlaylist', item, card, 'native-test']]);
     f.cleanup();
   }
+});
+
+for (const filter of ['popular', 'for-you']) {
+  test(`${filter} paints playlist or opening song artwork before selection`, async t => {
+    const fetchMock = t.mock.method(globalThis, 'fetch', async () => Response.json({}));
+    const opener = 'https://example.org/first.jpg', playlist = 'https://example.org/list.jpg';
+    const songs = [{ provider: 'beatsaver', mapId: '63ea', title: 'First', cover: opener },
+      { provider: 'beatsaver', mapId: 'a83b', title: 'Second' }];
+    for (const cover of [undefined, playlist]) {
+      const record = { title: 'Workout', songs, cover };
+      const body = filter === 'popular' ? { playlists: [{ ...record, id: 'friday' }] } : { state: 'ready', workout: record };
+      const f = fixture(renderLibraryV2, { libraryState: { filter } }, { callbacks: {
+        request: async () => ({ status: 200, body }), imageFor: url => ({ width: 64, height: 64, url }),
+      } });
+      try {
+        await new Promise(resolve => setImmediate(resolve));
+        assert.deepEqual(paintTile(f.find('search-result-0')).images, [{ width: 64, height: 64, url: cover ?? opener }]);
+        f.select('search-result-0');
+        assert.deepEqual(f.calls[0][1].maps.map(m => [m.id, m.cover]), [['63ea', opener], ['a83b', null]]);
+      } finally { f.cleanup(); }
+    }
+    assert.equal(fetchMock.mock.callCount(), 0);
+  });
+}
+
+test('Popular finds a reordered catalog opener and looks up only the missing opener without delaying tiles', async t => {
+  const provider = 'beatsaver', cached = 'https://example.org/cached.jpg', fetched = 'https://example.org/fetched.jpg';
+  const catalog = [{ id: 'friday', maps: [{ provider, id: 'a83b', cover: 'stale.jpg' },
+    { provider: 'upload', id: '63ea', cover: 'private.jpg' }, { provider, id: '63ea', cover: cached }] }];
+  const playlists = ['friday', 'saturday'].map((id, i) => ({ id, title: id, songs: [
+    { provider, mapId: i ? '18cc' : '63ea', title: 'First' }, { provider, mapId: 'a83b', title: 'Second' },
+  ] }));
+  const paths = [];
+  let release;
+  const pending = new Promise(resolve => { release = resolve; });
+  t.mock.method(globalThis, 'fetch', async url => {
+    paths.push(new URL(String(url)).pathname);
+    await pending;
+    return Response.json({ '18cc': { id: '18cc', versions: [{ state: 'Published', coverURL: fetched }] } });
+  });
+  const f = fixture(renderLibraryV2, { libraryState: { filter: 'popular' } }, { callbacks: {
+    catalog: () => catalog, request: async () => ({ status: 200, body: { playlists } }),
+    imageFor: url => ({ width: 64, height: 64, url }),
+  } });
+  try {
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(paths, ['/maps/ids/18cc']);
+    assert.deepEqual(paintTile(f.find('search-result-0')).images, [{ width: 64, height: 64, url: cached }]);
+    assert.deepEqual(paintTile(f.find('search-result-1')).images, []);
+    release();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(paintTile(f.find('search-result-1')).images, [{ width: 64, height: 64, url: fetched }]);
+  } finally { release(); f.cleanup(); }
 });
 
 test('Popular selection fills missing Preview artwork by playlist, provider and map without replacing service songs', async () => {
@@ -337,15 +390,15 @@ test('Popular selection fills missing Preview artwork by playlist, provider and 
   f.cleanup();
 
   const saved = { ...playlist, maps: [{ ...playlist.maps[1], cover: 'supplied.jpg' }] };
-  const recentView = fixture(renderLibraryV2, recent(saved), { callbacks: { catalog: () => catalog } });
-  recentView.select('search-result-0');
-  assert.equal(recentView.calls[0][1].maps[0].cover, 'supplied.jpg');
-  recentView.cleanup();
+  const workoutsView = fixture(renderLibraryV2, workouts(saved), { callbacks: { catalog: () => catalog } });
+  workoutsView.select('search-result-0');
+  assert.equal(workoutsView.calls[0][1].maps[0].cover, 'supplied.jpg');
+  workoutsView.cleanup();
 });
 
 test('Archive reuses hydrated artwork only for the matching playlist and opening map', () => {
   const first = { id: '63ea', provider: 'beatsaver' };
-  const view = recent({ name: 'Friday', id: 'friday', maps: [{ ...first, songName: 'Song' }] });
+  const view = workouts({ name: 'Friday', id: 'friday', maps: [{ ...first, songName: 'Song' }] });
   const catalog = [{ id: 'other', maps: [{ ...first, cover: 'other.jpg' }] },
     { id: 'friday', maps: [{ ...first, id: 'different', cover: 'stale.jpg' }] },
     { id: 'friday', maps: [{ ...first, provider: 'upload', cover: 'private.jpg' }] }];
@@ -361,7 +414,7 @@ test('Archive reuses hydrated artwork only for the matching playlist and opening
 
 test('public bodies retire only owned parts; stale callbacks, late update and reveal cannot navigate/resurrect', () => {
   for (const render of [renderSettingsV2, renderAccountV2, renderCameraMenuControlsV2, renderLibraryV2]) {
-    const view = render === renderLibraryV2 ? recent({ id: 'saved', name: 'Saved', maps: [{ id: 'song', songName: 'Song' }] })
+    const view = render === renderLibraryV2 ? workouts({ id: 'saved', name: 'Saved', maps: [{ id: 'song', songName: 'Song' }] })
       : render === renderCameraMenuControlsV2 ? createCameraMenuControls({ storage: null }).model() : { rows, signedIn: true };
     const f = fixture(render, view), old = [...f.kit.items].filter(p => p.target), foreign = f.kit.add({ name: 'foreign' });
     f.screen.reveal(); f.screen.remove(); const count = f.removed.length;
