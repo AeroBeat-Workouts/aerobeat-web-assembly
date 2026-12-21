@@ -693,5 +693,5 @@ test('saved mode, lane, knees and modifiers restore for paid; Free falls back to
   assert.equal(bad.previewModifiers().speed, 1);
   stored.set('aerobeat.previewChoices.v1', '{not json');
   assert.equal(make('paid').vertical.restoredPreview, null);
-  assert.match(app, /if \(vertical\.restoredPreview\) restorePreviewChoices\(\);\n  if \(!paidWorkoutAccess\(\)\) \{ previewChoices\(\); previewModifiers\(\); \}/, 'applyAthlete restores before the downgrade reset');
+  assert.match(app, /if \(!paidWorkoutAccess\(\)\) \{ previewChoices\(\); previewModifiers\(\); \}\n  if \(vertical\.restoredPreview\) restorePreviewChoices\(\);/, 'applyAthlete restores once the tier is known');
 });
