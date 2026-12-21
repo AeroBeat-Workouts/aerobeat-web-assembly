@@ -1537,9 +1537,10 @@ for (const xr of [false, true]) test(`${xr ? 'XR' : 'flat'} external Pause reads
   assert.ok(transitionReads <= 1); assert.equal(reads, transitionReads, 'no repeated full snapshot after Pause transition'); assert.equal(c.round5Host.route, 'paused');
   for (const state of ['completed', 'stopped']) {
     c.probe.syncFlatGameplay({ session: { state } }); menu.tick();
-    assert.equal(c.round5Host.active, true); assert.equal(c.round5Host.route, 'between'); assert.equal(menu.hidden, false);
+    // nxvov: only a completed song with a next song advances, so only it shows Up Next.
+    assert.equal(c.round5Host.active, true); assert.equal(c.round5Host.route, state === 'completed' ? 'between' : 'playing'); assert.equal(menu.hidden, false);
     assert.equal(c.game.hostedXrHudVisible, false);
-    assert.equal(c.flatUi.view.loadingPhase, state === 'completed' ? 'Song complete' : 'Workout stopped');
+    assert.equal(c.flatUi.view.loadingPhase, state === 'completed' ? 'Song complete' : undefined);
     assert.equal(c.flatUi.view.remainingSec, undefined);
     assert.equal(c.state.mode, 'game', 'authoritative hosted-end still owns advancement');
     assert.equal(f.calls.some(v => ['song-ended', 'play-song'].includes(v[0])), false);
@@ -1547,12 +1548,16 @@ for (const xr of [false, true]) test(`${xr ? 'XR' : 'flat'} external Pause reads
 });
 
 // nxvov: Derrick saw Up Next flash before Playlist Complete on the final song.
-for (const xr of [false, true]) for (const state of ['completed', 'stopped']) test(`${xr ? 'XR' : 'flat'} final-song ${state} dwell never shows Up Next`, () => {
-  const f = fixture(), { context: c, menu } = f; runFixture(f, xr);
+// A stopped song never advances either (songEnded), so it must not flash Up Next.
+for (const xr of [false, true]) for (const [state, last] of [['completed', true], ['stopped', true], ['stopped', false]]) test(`${xr ? 'XR' : 'flat'} ${last ? 'final' : 'non-final'} ${state} dwell never shows Up Next`, () => {
+  const f = fixture(), { context: c, menu } = f, run = runFixture(f, xr);
+  if (!last) run.queue.push({ id: 'second', songName: 'Second song' });
   c.probe.syncFlatGameplay({ session: { state } }); menu.tick();
-  assert.notEqual(c.round5Host.route, 'between', 'no Up Next panel after the last playlist song');
+  assert.equal(c.round5Host.route, 'playing', 'inert Playing stays through the native dwell, no Up Next panel');
   assert.equal(f.calls.some(v => v[0] === 'between-v2-render'), false);
-  assert.equal(c.state.mode, 'game', 'authoritative hosted-end still owns Playlist Complete');
+  assert.equal(c.flatUi.view.playing, false); assert.equal(c.flatUi.view.canPause, false);
+  assert.equal(c.game.hostedXrHudVisible, false);
+  assert.equal(c.state.mode, 'game', 'the native hosted end still owns the move to Playlist Complete');
 });
 
 for (const xr of [false, true]) test(`${xr ? 'XR' : 'flat'} actual Playing binds lightweight native HUD values and clears unknown feedback without full frame snapshots`, () => {
