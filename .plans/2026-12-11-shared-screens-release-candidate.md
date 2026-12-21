@@ -1,6 +1,8 @@
 # Latest shared-screen release candidate
 
-**Dec 21, 5:02 PM ET — 0ruxr #1380: restart hold.** No new uploads until bb75 explicitly confirms restart complete. No watched refs changed. Spark-D built `integration-Ci5STGIQ.js` in `/tmp/ab81-start.o8kz9ntG` (unit u7405). Job `bash-104` did not survive in the local registry. `.review/unfreeze81/local.log` is empty and no local captures exist. After clearance, reconfirm the claim and inspect remote processes and captures before resuming only missing Guest checks. No rebuild needed if the bundle remains intact.
+**Dec 21, 6:00 PM ET — 0ruxr #1380: resumed.** bb75 cleared the memory hold at 5:59 PM ET. Run one heavy step at a time, with builds and browsers on the Sparks. The earlier Guest retry exited before producing a server log or screenshots. The Spark-D claim and exact `integration-Ci5STGIQ.js` build in `/tmp/ab81-start.o8kz9ntG` (unit u7405) are intact. Job `bash-4` in `.review/unfreeze81` is queued under both browser locks for desktop and emulated Guest checks only. No watched refs changed.
+
+Publish in order: first the combination below, then `6f31c0ec` + `cbe079a0`, then `gtj6w-bundle` (`ba175b86` / `5568ad0`), then `tus4o` (`b3db5ccd` / `d1b134a`, superseding `a0fba58a`). Verify each installation and report before proceeding.
 
 **4:02 PM ET — bb75 lifted the workout freeze.** The selected knees variant was unavailable, without a fallback. The queue did not cause the incident. Publisher `pico/session-81cfd4e4-cb92-4d8b-81e1-1457b99971a5` is testing Game `d201efb9` (through `77321981`), UI `3d3f73c`, Demo `0f62e919` on Spark-D. Next: desktop and emulated Guest Home comparison, publish Latest only, verify served scripts and both installed Guest Homes, then report each tuple. No profile API deployment or real account checks.
 
