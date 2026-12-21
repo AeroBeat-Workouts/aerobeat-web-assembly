@@ -8,9 +8,11 @@ API revision ca2c46d6-654b-4feb-8b88-71a179362df6 is Active/Successful with ZIP 
 
 Catalog dependency xyquq.4: Backend 3 reported 1,520 ranked songs complete and 24 held before batch 1544. That batch hit three Flow hash mismatches and a publication reset. Await their reconciliation after Winter. Stored packages do not establish served scoring counts.
 
-**Profile deployment held:** at 3:42 PM ET the client review verdict and separate bb75 GO were still outstanding. Asked dd3b5131 for the review result. The local Pico process had not restarted, but that does not substitute for Chip’s reading or release clearance.
+**Profile deployment held:** dd3b5131 reported independent synthetic flat and emulated Quest review passed on Cx1EGXqb. It covered partial saves, merged reads, six-field avatars, rejected saves, fresh-browser restore and peer/board icons. This is not installed proof. Await Chip’s Pico reading and fresh bb75 clearance before release.
 
-### Up Next investigation — Dec 21, 3:42 PM ET
+### Up Next investigation — Dec 21, 3:53 PM ET
+
+The 3:18–3:22 PM ET API logs contained 526 Lambda reports and only platform messages. No picks, poll, readiness, selector, HTTP status or error details were recoverable. Backend 3 verified 144 files for both Dailies. The generated metadata and package routes look up the exact catalog key first. An alternate must match the archive digest, generation settings, selected profile and converter fingerprint. File presence does not establish which key was served. An authorized runner should compare saved and Preview knees (default on for eligible athletes), then identify the first failed pick, poll, metadata, package or audio step and sanitized error or identity mismatch.
 
 No rollback indicated yet. Guest generated packages for all eight Silver Screen and Saturday Dance Floor songs returned 200 with all five levels. Assembly confirmed guest playback of the first two Silver Screen songs. The release did not change readiness, picks, metadata, audio or package handling. Lambda recorded no execution errors from 3:01–3:20 PM ET; this does not exclude handled HTTP failures.
 
