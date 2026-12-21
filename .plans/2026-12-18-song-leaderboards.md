@@ -2,9 +2,13 @@
 
 Dec 18, 2026 · aerobeat-web-assembly-xyquq #1933 · owner session-a6479cff-da53-4f1a-9b6c-ea32ca4227c1 for bb75 · goal cap Maximum safe integer. Derrick approved feia6 at 10:46 AM ET; approval and Create correction recorded verbatim and summarized respectively on xyquq. Build approved by bb75. Backend 2 confirmed the installed API at 5:44 PM ET: 4fcda894, revision 0e4791d8-8b6a-40bb-9e2a-5847336f332f, health 6/6 before and after. Both Latest Guest Preview and Search checks passed. Mix points and whole-song accuracy verified locally. 467 integrated 79288db6 in 878a3fc7. Next: confirm served Mix Results and capture scheduled playlist Results, reopened Personal and matching Global response/render (55fdl #1904 and 55fdl.3 #1911). Installed score retention, authorized uploads and catalog reconciliation remain open. Accuracy explained (owum2); no scoring change. Spark-D synthetic upload and score retention passed locally. No Pico builds or services tonight. Guest Search 570 completed on local Game 5bad5295 with installed reads. Review the scored flow independently before asking 467 to publish. Keep synthetic score writes on the isolated local service only. Keep playlist boards accessible. Bases from 467: Game 2609a820, SDK 4a9e8d42, Demo adb14347. Topic review/xyquq-song, Demo review/xyquq-demo. No deployment or independent shared workouts.
 
-## Current dependencies — Dec 21, 6:24 AM ET
+## Current dependencies — Dec 21, 9:31 AM ET
 
-Catalog work remains on hold until explicitly cleared by the Coordinator with Derrick and Chip. The hold supersedes the earlier memory-based clearance. No cloud reads, writes, generation or GPU work. Backend 3 last confirmed 163,747/189,907 historical score packages at 10:56 PM ET on Dec 20 (xyquq.1 #1937, 26,160 remaining, next offset 11,591).
+Derrick cleared Backend 3 to serve Daily first, then popular variants (23,527 songs total, xyquq.4). He lifted the 244-song playback hold at 9:23 AM ET. Individual exclusions remain. This does not authorize this Lead to access cloud services, generate variants or run workouts.
+
+Backend 3 reported independent QA of 574 Daily keys on 71 songs, including 503 annotations and 2,515 level bindings. At 9:29 AM ET the first 14 keys for 11b49 and 120 passed storage checks before serving switched. Next: reconcile served scoring counts against the selected levels when available. Storage checks do not establish Latest playback, fresh Create scoring or historical coverage.
+
+Backend 3 last confirmed 163,747/189,907 historical score packages at 10:56 PM ET on Dec 20 (xyquq.1 #1937, 26,160 remaining, next offset 11,591). Await separate clearance for historical work.
 
 The Dec 21 scheduled local ledger at 4:37 AM ET lists 146,042 eligible BeatSaver songs after one takedown. All 9,726 ready bases still need variant regeneration. This is inventory, not new score or playback evidence.
 
