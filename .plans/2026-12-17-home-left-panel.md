@@ -2,6 +2,8 @@
 
 ## Dec 21 — waiting for signed Home totals from integration owner 467
 
+10:01 AM ET: Game `B2V6KYFC` passed 5/5 Guest checks on desktop and emulated phone. Time and Calories stayed read-only. Winter Solstice art loaded. Desktop Activity still showed Unavailable. Demo `CWA9_XDq` was unchanged and not rerun. Evidence: `/tmp/home-b1916/latest210957`.
+
 6:59 AM ET: Game `DD9EQs4N` passed 5/5 Guest checks. Desktop and phone totals stayed read-only. Winter Solstice art loaded. Desktop Activity remained unavailable. Demo `CWA9_XDq` was unchanged and not rerun. Evidence: `/tmp/home-b1916/latest210657`.
 
 ## Dec 20
