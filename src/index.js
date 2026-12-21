@@ -2315,6 +2315,7 @@ export class AeroGame extends HTMLElement {
   /** Drop only an unneeded SDK handle; active/cache-deleted and selecting families still own it. */
   releaseMemorySongFamily(family, force = false) {
     if (!family) return;
+    if (this.expectedNextMemorySongFamily === family) this.expectedNextMemorySongFamily = null;
     if (!force && (family === this.activeMemorySongFamily || family === this.pendingMemorySongFamily)) {
       family.releaseWhenUnused = true; return;
     }
@@ -4167,20 +4168,22 @@ export class AeroGame extends HTMLElement {
     if (!owner || owner.graph !== graph || owner.sessionGeneration !== sessionGeneration || owner.host !== host) {
       owner = { graph, sessionGeneration, host, ending: false };
       this.hostedCompletion = owner; this.hostedCompletedAtMs = performance.now();
-      const prepared = preparedNextFamilies.get(this);
+      const prepared = preparedNextFamilies.get(this), incoming = this.incomingMemorySongFamily(graph, generation);
       const current = () => this.hostedCompletion === owner && this.isCurrent(generation, graph) && this.sessionGeneration === sessionGeneration && (this.hostedVr ?? this.hostedFlat) === host && !this.hostedPlayEnding && graph.gameplay.getSnapshot().session.state === "completed";
-      const ready = () => current() && session.purpose === "play" && prepared && preparedNextFamilies.get(this) === prepared
+      // sipcu: the run's imported and decoded next API song (an in-memory family) also skips the dwell.
+      const next = incoming ?? prepared;
+      const ready = () => current() && session.purpose === "play" && (incoming ? this.incomingMemorySongFamily(graph, generation) === incoming : prepared && preparedNextFamilies.get(this) === prepared
         && !prepared.signal.aborted && prepared.libraryView === this.libraryView && prepared.librarySelectionGeneration === this.librarySelectionGeneration
         && prepared.token && prepared.librarySnapshot
-        && prepared.entries.some((entry) => entry.handle.packageId === prepared.selection.packageId) && prepared.collectionId === prepared.selection.collectionId;
+        && prepared.entries.some((entry) => entry.handle.packageId === prepared.selection.packageId) && prepared.collectionId === prepared.selection.collectionId);
       // One bounded check, never a database read or async chain per animation frame.
       setTimeout(async () => {
         try {
           if (!ready()) return;
-          if (await freshNextFamily(this) !== prepared) return;
+          if (!incoming && await freshNextFamily(this) !== prepared) return;
           if (!ready() || owner.ending) return;
           owner.ending = true;
-          this.hostedContinuationFeedback = { graph, generation, countdownGeneration: null, host, prepared, score: 0 };
+          this.hostedContinuationFeedback = { graph, generation, countdownGeneration: null, host, prepared: next, score: 0 };
           void this.endHostedPlay("completed");
         } catch {} // Missing/failed freshness retains the normal terminal dwell.
       }, 0);
@@ -4193,20 +4196,36 @@ export class AeroGame extends HTMLElement {
     }
   }
 
+  /** The app's run lookahead finished its next queued song: remember that incoming memory family. */
+  [Symbol.for("aerobeat.web-assembly.internal-expected-next-song")](selection) {
+    const family = this.memorySongFamilies?.get(dataValue(selection, "collectionId"));
+    this.expectedNextMemorySongFamily = family?.entries.some((entry) => entry.packageId === dataValue(selection, "packageId")) ? family : null;
+  }
+
+  /** The expected next family, only while it is the one fully prepared non-active family. */
+  incomingMemorySongFamily(graph, generation) {
+    const family = this.expectedNextMemorySongFamily;
+    if (!family) return null;
+    const others = [...(this.memorySongFamilies?.values() ?? [])].filter((entry) => entry !== this.activeMemorySongFamily);
+    if (others.length !== 1 || others[0] !== family || family === this.pendingMemorySongFamily) return null;
+    if (family.graph !== graph || family.generation !== generation || family.signal?.aborted || !family.contentHandle) return null;
+    return graph.audio?.[nextAudioSource] && !family.audioToken ? null : family;
+  }
+
   /** Keep the outgoing result only for the immediately following, matching hosted Play countdown. */
   hostedCountdownFeedback(graph, session) {
     const feedback = this.hostedContinuationFeedback, host = this.hostedVr ?? this.hostedFlat;
     if (!feedback) return null;
     const prepared = feedback.prepared;
     if (!this.isCurrent(feedback.generation, graph) || feedback.graph !== graph || !host || host.app !== feedback.host.app || host.camera !== feedback.host.camera
-      || prepared.signal.aborted || session.purpose !== "play"
+      || prepared.signal?.aborted || session.purpose !== "play"
       || (feedback.countdownGeneration !== null && this.sessionGeneration !== feedback.countdownGeneration)
       || session.state === "playing") {
       this.hostedContinuationFeedback = null;
       return null;
     }
     if (session.state !== "countdown") return null;
-    if (this.libraryView.selectedCollectionId !== prepared.collectionId || !prepared.entries.some((entry) => entry.handle.packageId === this.libraryView.selectedPackageId)) {
+    if (this.libraryView.selectedCollectionId !== prepared.collectionId || !prepared.entries.some((entry) => (entry.handle?.packageId ?? entry.packageId) === this.libraryView.selectedPackageId)) {
       this.hostedContinuationFeedback = null;
       return null;
     }
@@ -7081,7 +7100,7 @@ export class AeroGame extends HTMLElement {
     this.libraryObserver?.disconnect(); this.libraryObserver = null; this.libraryListing = null;
     this.rootXrGate.releaseAll();
     for (const family of new Set([...(this.memorySongFamilies?.values() ?? []), this.activeMemorySongFamily, this.pendingMemorySongFamily])) this.releaseMemorySongFamily(family, true);
-    this.memorySongFamilies?.clear(); this.activeMemorySongFamily = null; this.pendingMemorySongFamily = null;
+    this.memorySongFamilies?.clear(); this.activeMemorySongFamily = null; this.pendingMemorySongFamily = null; this.expectedNextMemorySongFamily = null;
     void this.cancelBodyTracking().catch(() => {});
     if (this.bodyCalibration?.running) void this.cancelBodyCalibration().catch(() => {});
     this.hostedXrHudVisible = true;

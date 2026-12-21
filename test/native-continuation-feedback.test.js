@@ -7,6 +7,9 @@ import vm from "node:vm";
 import { createXrContentWorkGate } from "../src/xr-content-work-gate.js";
 import { AeroGameMediaLeaseCoordinator } from "../src/media-lease-coordinator.js";
 import { defaultWorkoutModifiers, workoutModifierIds, workoutRuntimeModifierIds } from "../src/workout-modifiers.js";
+import { songActivity } from "../src/activity-calories.js";
+import { difficultyLevels } from "../src/athlete-adaptive.js";
+import { createSongFever } from "../src/song-fever.js";
 
 const source = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
 const abortablePreparation = Function(`${source.slice(source.indexOf('function abortablePreparation('), source.indexOf('// One private, run-local'))}; return abortablePreparation;`)();
@@ -61,7 +64,7 @@ function fixture({ xr = true, prepared: hasPrepared = true } = {}) {
     between("  async startSession(", "  /** Await the initial action-owned audio")
   ].join("\n");
   const { Native, families } = vm.runInNewContext(`const preparedNextFamilies = new WeakMap(); class Native { ${methods} }; ({Native, families: preparedNextFamilies});`, {
-    Symbol, JSON, abortablePreparation, defaultWorkoutModifiers, workoutModifierIds, workoutRuntimeModifierIds, performance: { now: () => now }, document: { hidden: false },
+    Symbol, JSON, abortablePreparation, nextAudioSource: Symbol.for("aerobeat.web-audio.internal-next-source"), dataValue: (record, key) => record?.[key], songActivity, difficultyLevels, createSongFever, libraryPackageTarget: () => null, defaultWorkoutModifiers, workoutModifierIds, workoutRuntimeModifierIds, performance: { now: () => now }, document: { hidden: false },
     setTimeout: (callback) => { tasks.push(callback); },
     CustomEvent: class { constructor(type, options) { this.type = type; this.detail = options.detail; } },
     comboMultiplierLabel: () => "x1",
@@ -203,6 +206,74 @@ for (const scenario of ["terminal", "missing-token", "missing-seam", "partial", 
   assert.equal(ended(f).length, 1);
   assert.equal(f.game.hostedContinuationFeedback, null);
   assert.ok(f.calls() <= 1);
+});
+
+// sipcu: an API next song lives only in memorySongFamilies (no persisted prepared family).
+const expectNext = Symbol.for("aerobeat.web-assembly.internal-expected-next-song");
+function memoryNext(f, { audio = true } = {}) {
+  const active = { collectionId: "current", entries: [{ packageId: "current" }] };
+  const next = { collectionId: "next", packageId: "next-easy", graph: f.graph, generation: 1, signal: new AbortController().signal,
+    contentHandle: {}, audioToken: audio ? {} : null, entries: [{ packageId: "next-easy" }, { packageId: "next-hard" }] };
+  if (audio) f.graph.audio[Symbol.for("aerobeat.web-audio.internal-next-source")] = { clear() {} };
+  f.game.memorySongFamilies = new Map([["current", active], ["next", next]]);
+  f.game.activeMemorySongFamily = active; f.game.pendingMemorySongFamily = null;
+  f.game[expectNext]({ collectionId: "next", packageId: "next-easy" });
+  return next;
+}
+
+for (const xr of [false, true]) test(`native ${xr ? "XR" : "flat"} ready incoming memory family ends immediately and keeps the outgoing result`, async () => {
+  const f = fixture({ xr, prepared: false }); const next = memoryNext(f);
+  f.frame(); await f.flush();
+  assert.equal(ended(f).length, 1, "no 1.5 s dwell");
+  assert.equal(ended(f)[0].detail.reason, "completed");
+  assert.equal(ended(f)[0].detail.summary.score, 456);
+  assert.equal(f.calls(), 0, "memory family needs no persistence freshness");
+  assert.equal(f.game.hostedContinuationFeedback.prepared, next);
+  // The incoming countdown keeps Song complete / score beside the real digits.
+  f.game.hostedVr = f.host; f.game.hostedFlat = null; f.game.sessionGeneration++; f.game.sessionStartRequested = true;
+  f.game.libraryView = { selectedCollectionId: "next", selectedPackageId: "next-hard" };
+  f.snapshot.session.state = "countdown"; f.snapshot.scorePartitions[0].score = 0;
+  for (const value of [3, 2, 1]) {
+    f.snapshot.countdown.value = value; f.game.syncXrHud(f.graph);
+    assert.deepEqual(Array.from(f.hud.at(-1).lines), [String(value), "Song complete", "Score 456"]);
+  }
+  f.snapshot.session.state = "playing"; f.game.syncXrHud(f.graph);
+  assert.equal(f.game.hostedContinuationFeedback, null);
+});
+
+for (const scenario of ["unexpected", "other-song", "no-content", "no-audio", "aborted", "stale-generation", "two-incoming", "pending", "replaced", "test"]) test(`memory family ${scenario} retains the exact terminal dwell`, async () => {
+  const f = fixture({ prepared: false }); const next = memoryNext(f);
+  if (scenario === "unexpected") f.game.expectedNextMemorySongFamily = null;
+  if (scenario === "other-song") f.game[expectNext]({ collectionId: "other", packageId: "other-easy" });
+  if (scenario === "no-content") next.contentHandle = null;
+  if (scenario === "no-audio") next.audioToken = null;
+  if (scenario === "aborted") { const c = new AbortController(); c.abort(); next.signal = c.signal; }
+  if (scenario === "stale-generation") next.generation = 0;
+  if (scenario === "two-incoming") f.game.memorySongFamilies.set("other", { ...next, collectionId: "other" });
+  if (scenario === "pending") f.game.pendingMemorySongFamily = next;
+  if (scenario === "replaced") f.game.memorySongFamilies.set("next", { ...next });
+  if (scenario === "test") f.snapshot.session.purpose = "visual_test";
+  f.frame(); await f.flush();
+  assert.equal(ended(f).length, 0);
+  f.time(1600); f.frame(); await f.flush();
+  assert.equal(ended(f).length, 0, "1500 ms itself does not end");
+  f.time(1601); f.frame(); await f.flush();
+  assert.equal(ended(f).length, 1);
+  assert.equal(f.game.hostedContinuationFeedback, null);
+});
+
+test("memory family without native audio preparation needs no audio token", async () => {
+  const f = fixture({ prepared: false }); memoryNext(f, { audio: false });
+  f.frame(); await f.flush();
+  assert.equal(ended(f).length, 1);
+});
+
+test("app names the next queued song only after its run lookahead is ready", () => {
+  const app = readFileSync(new URL("../src/integration/app.js", import.meta.url), "utf8");
+  const prepare = app.slice(app.indexOf("function prepareNextSong("), app.indexOf("async function playSong(run)"));
+  assert.match(prepare, /nextSong\.start\(run, next, via\)\.then\(result => \{/);
+  assert.match(prepare, /state\.run === run && run\.queue\[run\.position \+ 1\] === next && nextSong\.ready\(run, next\)/);
+  assert.match(prepare, /Symbol\.for\("aerobeat\.web-assembly\.internal-expected-next-song"\)\]\?\.\(result\.value\)/);
 });
 
 for (const scenario of ["abort", "family", "connection", "session", "library", "selection-generation", "host", "stop"]) test(`pending freshness cannot continue after ${scenario} changes`, async () => {

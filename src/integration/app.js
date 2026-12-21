@@ -2588,7 +2588,12 @@ function prepareNextSong(run) {
   const via = run.playlist === content.playlistOfTheDay && content.sources?.playlistOfTheDay === "api-daily" ? "daily" : "playlist";
   // start settles with a value or a failure, never a rejection; take owns the
   // single foreground retry, so a background failure surfaces only at advance.
-  void nextSong.start(run, next, via);
+  void Promise.resolve(nextSong.start(run, next, via)).then(result => {
+    // sipcu: name the run's prepared next song so native completion can skip its 1.5 s dwell.
+    if (result && 'value' in result && state.run === run && run.queue[run.position + 1] === next && nextSong.ready(run, next)) {
+      game[Symbol.for("aerobeat.web-assembly.internal-expected-next-song")]?.(result.value);
+    }
+  });
 }
 
 /**
