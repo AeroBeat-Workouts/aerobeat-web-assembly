@@ -4452,6 +4452,9 @@ async function round5FirstVertical(J) {
         must(`${J.j} re-entered VR returns Home`, await route('home', 30000));
         await select(homeTarget); must(`${J.j} same playlist Preview after re-entry`, await route('preview')
           && await ev(id => window.__integration.round5.playlistId === id, selectedPlaylistId));
+        // A new XR session may apply the playlist's world; later steps require that one world.
+        console.log(`OBS ${J.j} VR re-entry world ${await ev(() => window.__integration.menu.theme?.id)}; world re-baselined`);
+        world = await page.evaluateHandle(({ baseline }) => { const m = window.__integration.menu; return { app: m.app, camera: m.context.camera, rig: m.rig, root: m.app.root, theme: m.theme, game: baseline.game }; }, { baseline: world });
         continue;
       }
       // A website handoff leaves the nested Report chooser on the Preview route.
