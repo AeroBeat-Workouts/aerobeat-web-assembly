@@ -2461,6 +2461,8 @@ async function round5FirstVertical(J) {
     if (rethemed) {
       console.log(`OBS ${J.j} ${label}: flat theme change ${rethemed.from} -> ${rethemed.to}; world re-baselined`);
       world = await page.evaluateHandle(() => { const x = window.__integration, m = x.menu; return { app: m.app, camera: m.context.camera, rig: m.rig, root: m.app.root, theme: m.theme, game: x.game }; });
+      // The passive input observer subscribed to the old menu's hands; follow the rebuilt menu.
+      await installNativeObservation?.();
     }
     const state = await page.evaluate(({ baseline, hosted }) => {
       const x = window.__integration, m = x.menu;
