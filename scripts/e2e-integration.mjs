@@ -2268,7 +2268,7 @@ async function round5FirstVertical(J) {
       inputs.push({ type: 'iwer-button', hand, key, expected });
     }
   };
-  const select = async (key, allowDisabled = false, beforeInput = null, widthExit = false, widthThemeSwap = null, briefHeldMove = false) => {
+  const select = async (key, allowDisabled = false, beforeInput = null, widthExit = false, widthThemeSwap = null, briefHeldMove = false, exitOnRelease = false) => {
     if (widthThemeSwap && (!widthWorldSmoke || key !== 'theme-switch' || allowDisabled || widthExit)) throw new Error('Native theme-swap postcondition is width-smoke-only');
     if (widthExit && (!widthWorldSmoke || key !== 'v2-utility-mode' || allowDisabled)) throw new Error('Native XR-exit postcondition is width-smoke-only');
     const p = await target(key, allowDisabled);
@@ -2358,7 +2358,7 @@ async function round5FirstVertical(J) {
         if (briefHeldMove) must(`${J.j} held navigation cannot activate second target`, result.beforeRelease.route === 'library' && result.afterHeldMove.route === 'library' && result.afterHeldMove.nativeHovered === true && result.after === 'library', JSON.stringify(result));
         await sleep(300); return p;
       }
-      const exitBefore = widthExit ? await ev(() => ({ active: window.__integration.menu.xr.active,
+      const exitBefore = widthExit || exitOnRelease ? await ev(() => ({ active: window.__integration.menu.xr.active,
         requests: window.__xrRec.calls.length, ends: window.__xrRec.ends })) : null;
       let consumedBeforeRelease = false;
       await trigger(1);
@@ -2383,10 +2383,18 @@ async function round5FirstVertical(J) {
         if (consumedBeforeRelease || allowDisabled) await sleep(150);
       } finally { await trigger(0); }
       // Scroll-region taps select on release, after drag arbitration. Never re-press or infer a tap from navigation.
-      if (!allowDisabled) must(`${J.j} completed trigger hold ${key}`, consumedBeforeRelease || (!widthExit && await until(page, ({ id, attemptStartedAt }) => {
+      if (!allowDisabled) must(`${J.j} completed trigger hold ${key}`, consumedBeforeRelease || (!widthExit && await until(page, ({ id, attemptStartedAt, exitBefore }) => {
         const attempt = window.__round5RayObservation?.attempt;
-        return attempt?.id === id && attempt.startedAt === attemptStartedAt && attempt.input === 'ray' && attempt.consumed === true;
-      }, p, 6000)));
+        if (attempt?.id === id && attempt.startedAt === attemptStartedAt && attempt.input === 'ray' && attempt.consumed === true) return true;
+        // A website handoff runs on the native select (release) and then ends VR so the page
+        // is visible (5x2lj). The ended session clears ray state before consumption is sampled;
+        // require this fresh hovered press and exactly one real session end instead.
+        if (!exitBefore?.active) return false;
+        const press = attempt?.id === id && attempt.timeline.find(e => e.kind === 'trigger-press' && e.ms >= attemptStartedAt);
+        const rec = window.__xrRec;
+        return Boolean(press && window.__integration.menu.xr.active === false
+          && rec.calls.length === exitBefore.requests && rec.ends === exitBefore.ends + 1);
+      }, exitOnRelease ? { ...p, exitBefore } : p, 6000)));
       inputs.push({ type: 'iwer-ray-trigger', key, id: p.id, disabled: p.disabled });
     } else {
       must(`${J.j} ${key} projects inside the genuine viewport/native target`, p.inNativeHit && p.x > 0 && p.x < p.width && p.y > 0 && p.y < p.height, JSON.stringify(p));
@@ -4381,13 +4389,15 @@ async function round5FirstVertical(J) {
         return safe ? { href: u.href } : { redacted: true, queryKeys: entries.map(([key]) => allowed.includes(key) ? key : '[unapproved]') };
       } catch { return { redacted: true, queryKeys: [] }; }
     };
-    for (const category of ['offensive', 'broken', 'copyright', 'other']) {
+    // In VR a report choice opens the website and ends VR so the form is visible (5x2lj).
+    // Flat covers every category; VR checks one, then re-enters VR and returns to Preview.
+    for (const category of vrMode ? ['offensive'] : ['offensive', 'broken', 'copyright', 'other']) {
       await openReport();
       await reveal('preview-report-option-' + category, 'preview-report-options');
       const beforeUrl = page.url();
       let popupPromise;
       const diagnostic = {};
-      await select('preview-report-option-' + category, false, (p) => {
+      const reportPart = await select('preview-report-option-' + category, false, (p) => {
         // First page AFTER this actual input boundary; never scan for a matching later page.
         diagnostic.boundaryObservedAtEpochMs = Date.now();
         diagnostic.nativeAttempt = { id: p.id, startedAt: p.attemptStartedAt };
@@ -4397,7 +4407,7 @@ async function round5FirstVertical(J) {
           diagnostic.initialUrl = { observedAtEpochMs: Date.now(), ...popupUrlDiagnostic(popup.url()) };
           return { popup, error: null };
         }, (error) => ({ popup: null, error }));
-      });
+     }, false, null, false, vrMode);
       const opened = await popupPromise;
       if (opened.error) throw opened.error;
       const popup = opened.popup;
@@ -4423,12 +4433,25 @@ async function round5FirstVertical(J) {
         const allowed = ['category', 'playlistId', 'playlistSource', 'songKey'];
         const safe = [...actual.searchParams.keys()].every((key) => allowed.includes(key)) && !actual.hash && !actual.username && !actual.password;
         const witness = diagnostic.nativeWitness, attempt = diagnostic.nativeAttempt;
-        const consumed = witness.attemptConsumed === true && witness.attemptId === attempt.id
+        const consumed = vrMode ? reportPart.id === attempt.id && await ev(() => !window.__integration.menu.xr.active)
+          : witness.attemptConsumed === true && witness.attemptId === attempt.id
           && Number.isFinite(attempt.startedAt) && witness.attemptStartedAt === attempt.startedAt;
         const check = { category, consumed, correctCanonicalUrl: actual.href === expected.href, noOpener, safeAllowlist: safe, gameStayed: page.url() === beforeUrl };
         popupChecks.push({ ...check, diagnostic });
         must(`${J.j} ${category} opens actual canonical website in isolated tab; no token/form submission`, Object.values(check).slice(1).every(Boolean), JSON.stringify({ ...check, diagnostic }));
       } finally { await popup.close(); }
+      if (vrMode) {
+        // Back in the headset: the trusted Enter VR click resumes through the saved profile to Home.
+        await snapshot('issue-form-vr-exited');
+        await grips([-0.8, 1.4, -0.05], [0.8, 1.4, -0.05]);
+        await page.locator('button.aerobeat-vr-button').click();
+        must(`${J.j} VR re-entered after the report form`, await until(page, () => window.__integration.menu.xr.active, null, 30000));
+        if (await route('setup-vr', 8000)) await select('enter-vr');
+        must(`${J.j} re-entered VR returns Home`, await route('home', 30000));
+        await select(homeTarget); must(`${J.j} same playlist Preview after re-entry`, await route('preview')
+          && await ev(id => window.__integration.round5.playlistId === id, selectedPlaylistId));
+        continue;
+      }
       // A website handoff leaves the nested Report chooser on the Preview route.
       await closeReport();
     }
