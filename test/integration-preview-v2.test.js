@@ -19,6 +19,10 @@ for (const xr of [false, true]) test(`${label} toggles independently in the full
     f.screen.update(f.view);
     const row = f.view.model.modifiers.find(m => m.id === id);
     assert.equal(row.label, label);
+    if (id === 'earlySpawn') {
+      assert.equal(row.reason, 'Notes, obstacles and bombs appear farther away, giving you more time to react.');
+      assert.equal(row.scoreLine, '0.9× score');
+    }
     assert.equal(row.selected, selected);
     for (let i = 0; i < 32 && f.find(`preview-mod-${id}`).disabled; i++) {
       f.press('preview-workout-down');
