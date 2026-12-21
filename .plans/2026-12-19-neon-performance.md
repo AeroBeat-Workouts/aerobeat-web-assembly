@@ -2,6 +2,12 @@
 
 Owner: Astra (formerly Neon) session-0b3dada8-2539-43c3-bd36-32de19a405b6. Coordinator bb75 assigns Spark C (CPU only) and coordinates actual Quest checks. Lead 81cfd4e4 succeeds 467 for integration; no promotion here. Goal cap: Maximum safe integer.
 
+### 11c Astra lane landed, Dec 20, 8:06 PM ET
+
+Both headsets were released by bb75 at 8:00 PM ET. No more device access or plays are assigned. This handoff ends Astra’s work, not product acceptance. Keep this plan available for the remaining checks. Memory rebuild confirmed local-vector.
+
+Coordinator session-bb753827-0df8-4e8c-ab91-f9a08e21b1d1 owns the open Beads with the check steps. Wait for Derrick’s play approval or his own headset session. Start with unmodified Aero Home (i5982) and Review click vs refresh (cj4my). Measure full Aqua and Winter workouts on Quest 3 and Quest 2 (sujsv, 1vr2o), then verify natural and Next song changes and restart reuse (5r9nl). Consolidate on ccjt9 / #1928. Webcam redraw work tmcle stays deferred. The shader lead’s e9b2b0f1 candidate starts later downloads during song one; verify the actual integrated policy before comparing. Check fast Start for frozen hands (8h3fe). No play results claimed here.
+
 ### 11b keyboard delivered, Dec 20, 7:58 PM ET
 
 Latest 9d7b269c / d890f3b9 / 2bacac7a, integration-9Cy4sE7W.js. Revealing the keyboard now adds 10 stereo draws instead of 72 on both headsets. Measured the last two seconds of Aqua Search closed and open with the same tab-local theme selection as before. Quest 3: 130 → 140 draws, 89.9 → 87.9 fps. Quest 2: 30 → 40 draws, 89.7 → 89.1 fps. Final ten seconds open vs prior build: Quest 3 86.2 → 88.3 fps (new p95 14.0 ms), Quest 2 85.3 → 89.5 (11.8 ms). Different views across devices. No claim of sustained 90 fps. Both restored to public Latest, asleep charging, stay-on off and forwards removed. Requested release from bb75. No signed-in typing or play.
