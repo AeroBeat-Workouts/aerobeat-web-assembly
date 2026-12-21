@@ -774,6 +774,17 @@ test('Preview host delegates Issue without overlaying legacy account/utility chr
   const { reportPlaylist } = calls.findLast(row => row[0] === 'preview-v2-render')[2].previewActions;
   reportPlaylist('wrong', 'broken');
   reportPlaylist(daily.id, 'unknown');
+  // Song Issue (5x2lj) opens the same form, scoped to only that song.
+  const song = c.primaryView().model.playlist.songs[0];
+  assert.deepEqual(song.reportOptions, ISSUE_CHOICES);
+  const { reportSong } = calls.findLast(row => row[0] === 'preview-v2-render')[2].previewActions;
+  reportSong('missing', 'broken');
+  assert.equal(calls.some(call => call[0] === 'popup'), false);
+  reportSong(song.id, 'broken');
+  const form = new URL(calls.filter(call => call[0] === 'popup').at(-1)[1]);
+  assert.equal(form.searchParams.get('category'), 'broken');
+  assert.equal(form.searchParams.getAll('songKey').length <= 1, true);
+  calls.splice(0, calls.length, ...calls.filter(call => call[0] !== 'popup'));
   c.vertical.busy = true;
   reportPlaylist(daily.id, 'broken');
   c.vertical.busy = false;

@@ -1941,6 +1941,22 @@ function privacyMenuView() {
   if (auth.athlete) rows.push(leaderboardPreference(vertical.publicSharing));
   return menuIdentityView({ saving: Boolean(vertical.privacySaving), rows });
 }
+/**
+ * Opens an Issue form in a new tab. In a headset the tab opens during the select gesture and
+ * VR then ends so the form is visible, like browser sign-in (5x2lj).
+ * @param {any} kit @param {string} url @param {unknown} input
+ */
+function openIssueForm(kit, url, input) {
+  const open = () => {
+    window.open(url, "_blank", "noopener,noreferrer");
+    if (menu.xr?.active) {
+      showMenuToast(kit, "Report form opened in your browser");
+      void menu.xr.exit().catch(() => {});
+    }
+  };
+  if (input === "xr" && menu.xr?.active) menu.xr.runAfterSelect(open);
+  else open();
+}
 function openSettingsDocument(path) {
   const url = window.location.pathname.startsWith("/review/latest-game/")
     ? `/review/latest-ui${path}index.html`
@@ -2179,7 +2195,9 @@ function showRound5(route, supplied = null, actions = null) {
             refreshScores();
           },
           ...previewShareActions({ playlist, menu, current,
-            copied: () => say("Link copied", 1600) }),
+            // The header toast is the only notice visible in a headset; the DOM note serves flat screens.
+            copied: () => { say("Link copied", 1600); showMenuToast(kit, "Link copied"); },
+            failed: () => { say("Couldn't share this link.", 4000); showMenuToast(kit, "Couldn't share this link"); } }),
           signIn: view.signedIn ? undefined : signIn,
           shuffle: playlist.maps.length > 1 ? id => {
             if (!round5Host?.active || vertical.route !== "preview" || vertical.playlist !== playlist || playlist.id !== id || vertical.busy || starting) return;
@@ -2201,11 +2219,18 @@ function showRound5(route, supplied = null, actions = null) {
             if (song && accepts(song.settings, difficulty, charts)) editSong(id, { difficulty, charts });
           },
           usePlaylistSettings: id => editSong(id, null),
-          reportPlaylist(playlistId, category) {
+          reportPlaylist(playlistId, category, part, input) {
             const playlist = vertical.playlist;
             if (!round5Host?.active || vertical.route !== "preview" || vertical.busy || !playlistId ||
                 playlist?.id !== playlistId || !ISSUE_CHOICES.some(choice => choice.id === category)) return;
-            window.open(issueFormUrl(category, playlistIssueContext(playlist)), "_blank", "noopener,noreferrer");
+            openIssueForm(kit, issueFormUrl(category, playlistIssueContext(playlist)), input);
+          },
+          // Song Issue (5x2lj): the same website form, scoped to the one selected song.
+          reportSong(songId, category, part, input) {
+            const playlist = vertical.playlist, map = playlist?.maps?.find(item => (item.id ?? item.mapId ?? item.collectionId) === songId);
+            if (!round5Host?.active || vertical.route !== "preview" || vertical.busy || !map ||
+                !ISSUE_CHOICES.some(choice => choice.id === category)) return;
+            openIssueForm(kit, issueFormUrl(category, playlistIssueContext({ ...playlist, maps: [map] })), input);
           },
         },
         stopSongPreview: () => vertical.songAudioPreview?.stop(),

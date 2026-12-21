@@ -99,3 +99,22 @@ test('XR waits for select and ignores retired targets; local-only playlists cann
   assert.deepEqual(events, []);
   assert.deepEqual(fixture({ playlist: { ...playlist, source: 'search' } }).actions, {});
 });
+
+test('VR copies instead of opening an invisible share sheet; real failures are reported, cancellation is not (5x2lj)', async () => {
+  const failures = [];
+  const { actions, events, browser } = fixture({ menu: { xr: { active: true, runAfterSelect: fn => fn() } }, failed: () => failures.push('failed') });
+  browser.share = () => events.push('sheet');
+  actions.shareSong('a+b');
+  await tick();
+  assert.deepEqual(events.slice(1), ['copied']);
+  assert.equal(events.includes('sheet'), false);
+  const flat = fixture({ failed: () => failures.push('failed') });
+  flat.browser.share = async () => { throw Object.assign(new Error('cancelled'), { name: 'AbortError' }); };
+  flat.actions.sharePlaylist(playlist.id);
+  await tick();
+  assert.deepEqual(failures, []);
+  flat.browser.share = async () => { throw new Error('NotAllowed'); };
+  flat.actions.sharePlaylist(playlist.id);
+  await tick();
+  assert.deepEqual(failures, ['failed']);
+});
