@@ -100,6 +100,15 @@ export function publicUtility(kit, view, actions, selected, factory, model, inte
       update(next) { body.update(model(next)); aliases(body.parts); } };
   });
 }
+export const renderRemovedPlaylistV2 = (kit, view, actions, notice) => publicUtility(kit, view, actions,
+  'home', screens.createDataScreen, () => ({
+    view: 'policy', title: notice.title,
+    paragraphs: [{ id: 'removed-reason', text: notice.reason },
+      ...(notice.replacement ? [{ id: 'removed-replacement', text: `Similar: ${notice.replacement.title}` }] : [])],
+    fullPolicy: notice.replacement ? { id: 'removed-similar', label: notice.label, available: true } : null,
+    done: { id: 'removed-home', label: 'Home', available: true },
+  }), request => ({ done: () => request(actions.home), openPolicy: actions.similar }));
+
 export const renderSettingsFriendsV2 = (kit, view, actions, controller) => publicUtility(kit, view, actions,
   'settings', screens.createSocialSettingsScreen, controller.model, () => controller.actions);
 
