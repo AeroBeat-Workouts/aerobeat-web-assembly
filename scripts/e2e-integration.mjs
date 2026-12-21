@@ -4491,8 +4491,9 @@ async function round5FirstVertical(J) {
         && (await options()).difficulty === level && !await premiumVisible());
     }
     await pressPreview('preview-difficulty');
-    // At 1600×1000 the first page ends at the BeatSaver heading.
-    if (!vrMode) await pressPreview('preview-difficulty-options-down');
+    // Scroll only when the BeatSaver levels start below the first page.
+    const chartsBelow = await ev(() => { const p = [...window.__integration.round5.kit.items].find(i => i.key === 'beatsaver-2' && i.alive && !i.removing); return !p || p.hidden || p.target?.live === false; });
+    if (!vrMode && chartsBelow) await pressPreview('preview-difficulty-options-down');
     await target('beatsaver-2', true);
     const beforeCharts = await probe('before-charts');
     const charts = await select('beatsaver-2', true);
