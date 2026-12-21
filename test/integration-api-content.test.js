@@ -970,3 +970,106 @@ for (const kind of ['selected-done', 'selected-job', 'ordinary-job']) test(`fall
     assert.equal(posts, 2, 'Retry submits its own pick');
   }
 });
+
+// aerobeat-web-assembly-p9e00: Preview stores other already generated variants'
+// raw package bytes GET-only; a later choice reads them instead of the network.
+function variantCache(t) {
+  const entries = new Map(), previous = globalThis.caches;
+  t.after(() => { if (previous === undefined) delete globalThis.caches; else globalThis.caches = previous; });
+  globalThis.caches = { open: async name => { assert.equal(name, 'aerobeat-workout-v1'); return {
+    match: async key => entries.get(String(key))?.clone(), keys: async () => [...entries.keys()].map(url => ({ url })),
+    put: async (key, value) => { entries.delete(String(key)); entries.set(String(key), new Response(await value.arrayBuffer(), { headers: value.headers })); },
+    delete: async key => entries.delete(String(key)) }; } };
+  return entries;
+}
+function variantTransport(fixture, { miss = [], signedIn = true } = {}) {
+  const calls = [];
+  const fetch = async (input, options = {}) => {
+    const url = new URL(input), selector = url.searchParams.get('musicalVariants');
+    calls.push({ url, method: options.method ?? 'GET', auth: new Headers(options.headers).get('authorization') });
+    const provider = providerZipResponse(input, options, fixture.archive);
+    if (provider) return provider;
+    if (options.method === 'POST') assert.fail('Preview variants never POST');
+    const variants = JSON.parse(selector ?? 'null');
+    if (variants && miss.includes(`${variants.mode}/${variants.lane}/${variants.knees}`)) {
+      return miss.indexOf(`${variants.mode}/${variants.lane}/${variants.knees}`) % 2 ? Response.json({ code: 'forbidden_tier' }, { status: 403 }) : Response.json({ cache: 'miss' }, { status: 404 });
+    }
+    if (url.pathname.endsWith('/package')) return Response.json(fixture.bundle);
+    return Response.json({ cache: 'hit', ...finalIdentity({ musicalVariants: variants }, fixture.bundle) });
+  };
+  let imports = 0;
+  const content = createApiContent({ fetch, getToken: () => signedIn ? 'unit-token' : null, signedIn: () => signedIn, say() {}, pick: noFallback,
+    game: { prepareConvertedSong: async bundle => { imports++; return { collectionId: 'variant', packageId: bundle.packages[0].packageId }; } } });
+  return { calls, content, imports: () => imports };
+}
+const variant = (mode, lane, knees) => ({ mode, lane, knees });
+
+test('background variants are GET-only, never imported, and a miss or denial is skipped silently', async t => {
+  const entries = variantCache(t), fixture = await sourceAudioFixture();
+  const h = variantTransport(fixture, { miss: ['boxing/off/false', 'boxing/off/true'] });
+  const list = [variant('mixed', 'off', true), variant('boxing', 'off', false), variant('boxing', 'off', true), variant('flow', 'off', true)];
+  assert.equal(await h.content.cacheVariants(map, list, new AbortController().signal), 2);
+  assert.ok(h.calls.every(call => call.method === 'GET'));
+  assert.equal(h.imports(), 0, 'no background import');
+  assert.equal(h.calls.some(call => call.url.href === sourceDownloadUrl), false, 'shared audio is never fetched again');
+  assert.ok(h.calls.every(call => call.auth === 'Bearer unit-token'), 'selected variant reads keep the bearer');
+  assert.deepEqual(h.calls.filter(call => call.url.pathname.endsWith('/package')).map(call => JSON.parse(call.url.searchParams.get('musicalVariants')).mode), ['mixed', 'flow']);
+  const keys = [...entries.keys()];
+  assert.equal(keys.length, 2);
+  assert.ok(keys.every(key => key.startsWith('https://aerobeat.invalid/selected/') && key.includes('musicalVariants=')), 'each key includes its selector');
+  // A second pass finds both entries: only metadata GETs, no package bytes again.
+  const before = h.calls.length;
+  assert.equal(await h.content.cacheVariants(map, [list[0], list[3]], new AbortController().signal), 2);
+  assert.equal(h.calls.slice(before).some(call => call.url.pathname.endsWith('/package')), false);
+});
+
+test('Guest gets no background variant GETs', async t => {
+  variantCache(t);
+  const h = variantTransport(await sourceAudioFixture(), { signedIn: false });
+  assert.equal(await h.content.cacheVariants(map, [variant('mixed', 'off', true)], new AbortController().signal), 0);
+  assert.equal(h.calls.length, 0);
+});
+
+test('aborting the variant queue keeps completed entries and fetches nothing more', async t => {
+  const entries = variantCache(t), fixture = await sourceAudioFixture(), controller = new AbortController();
+  const h = variantTransport(fixture);
+  let packages = 0;
+  const open = globalThis.caches.open;
+  globalThis.caches.open = async name => { const cache = await open(name); return { ...cache, put: async (key, value) => { await cache.put(key, value); if (++packages === 1) controller.abort(); } }; };
+  assert.equal(await h.content.cacheVariants(map, [variant('mixed', 'off', true), variant('boxing', 'off', true), variant('flow', 'off', true)], controller.signal), 0);
+  assert.equal(entries.size, 1, 'the completed download stays');
+  assert.equal(h.calls.filter(call => call.url.pathname.endsWith('/package')).length, 1, 'no download after abort');
+});
+
+test('a choice whose variant is cached imports it once with no network package GET', async t => {
+  variantCache(t);
+  const fixture = await sourceAudioFixture(), h = variantTransport(fixture);
+  await h.content.cacheVariants(map, [variant('boxing', 'off', true)], new AbortController().signal);
+  const before = h.calls.length;
+  const result = await h.content.prepare(map, 'playlist', { recipe: selectedRecipe('off', 'boxing', true), readOnly: true, signal: new AbortController().signal, background: true });
+  const later = h.calls.slice(before);
+  assert.equal(h.imports(), 1, 'exactly one import: the chosen variant');
+  assert.equal(result.packageId, fixture.bundle.packages[0].packageId);
+  assert.equal(later.some(call => call.url.pathname.endsWith('/package')), false, 'package bytes come from the cache');
+  assert.ok(later.every(call => call.method === 'GET'));
+  // A variant from another profile is a different key: Mixed still reads the network.
+  await h.content.prepare(map, 'playlist', { recipe: selectedRecipe('off', 'mixed', true), readOnly: true, signal: new AbortController().signal, background: true });
+  assert.equal(h.calls.slice(before).filter(call => call.url.pathname.endsWith('/package')).length, 1);
+});
+
+test('variant package cache evicts whole oldest songs at the cap and never audio', async t => {
+  const entries = variantCache(t), fixture = await sourceAudioFixture();
+  const audioKey = 'https://aerobeat.invalid/beatsaver-audio/old/hash';
+  entries.set(audioKey, new Response('audio'));
+  for (const song of ['old1', 'old2', 'old3', 'old4']) for (let i = 0; i < 16; i++) {
+    entries.set(`https://aerobeat.invalid/selected/d${i}/v1/maps/beatsaver/${song}/package?musicalVariants=${i}`, new Response('{}'));
+  }
+  const h = variantTransport(fixture);
+  assert.equal(await h.content.cacheVariants(map, [variant('mixed', 'off', true), variant('boxing', 'off', true)], new AbortController().signal), 2);
+  const charts = [...entries.keys()].filter(key => key.includes('/selected/'));
+  assert.ok(charts.length <= 64, `${charts.length} entries`);
+  assert.equal(charts.some(key => key.includes('/old1/')), false, 'all of the oldest song goes together');
+  assert.equal(charts.filter(key => key.includes('/old2/')).length, 16, 'newer songs stay whole');
+  assert.equal(charts.filter(key => key.includes(`/${map.mapId}/`)).length, 2, 'the current song stays');
+  assert.ok(entries.has(audioKey), 'audio is never evicted by the chart cap');
+});

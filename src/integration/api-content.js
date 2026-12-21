@@ -105,6 +105,14 @@ export function createApiClient({ fetch: fetchImpl = globalThis.fetch.bind(globa
       signal?.throwIfAborted();
       return { status: response.status, body, ...(jsonText === undefined ? {} : { jsonText }) };
     },
+    /** The unread native response, for a caller that streams its body into storage.
+     * @param {string} path @param {{auth?: boolean, signal?: AbortSignal}} [o] @returns {Promise<Response>} */
+    async getResponse(path, { auth = true, signal } = {}) {
+      signal?.throwIfAborted();
+      const requestHeaders = await songPreparationWait(headers(auth), signal);
+      signal?.throwIfAborted();
+      return songPreparationWait(fetchImpl(new URL(path, base), { headers: requestHeaders, credentials: "omit", referrerPolicy: "no-referrer", signal }), signal);
+    },
     /** @param {string} path @param {{auth?: boolean, signal?: AbortSignal, onProgress?: (progress: SongProgress) => void}} [o] @returns {Promise<{status: number, bytes: Uint8Array | null}>} */
     async getBytes(path, { auth = true, signal, onProgress } = {}) {
       signal?.throwIfAborted();
@@ -401,19 +409,86 @@ async function parseSongPackage(jsonText, signal) {
   return body;
 }
 
+// Selected BeatSaver package text in 'aerobeat-workout-v1'. The key binds the
+// service digest and the exact package path, including its musicalVariants selector.
+const selectedPrefix = 'https://aerobeat.invalid/selected/';
+/** Up to 17 selected variants per song (5 lane-off + 12 lane); about 3 full songs. */
+export const SELECTED_PACKAGE_CACHE_LIMIT = 64;
+/** @param {string} digest @param {string} path */
+const selectedPackageKey = (digest, path) => `${selectedPrefix}${encodeURIComponent(digest)}${path}`;
+/** Stored gzip-compressed (about 0.5 MB instead of 7 MB); readers inflate it.
+ * @param {string | ReadableStream<Uint8Array>} body */
+function storedPackage(body) {
+  const stream = /** @type {ReadableStream<Uint8Array>} */ (new Response(body).body);
+  return typeof CompressionStream === 'function'
+    ? new Response(stream.pipeThrough(new CompressionStream('gzip')), { headers: { 'x-aerobeat-encoding': 'gzip' } })
+    : new Response(stream);
+}
+/** @param {Response} hit */
+const storedPackageText = (hit) => hit.headers.get('x-aerobeat-encoding') === 'gzip' && hit.body
+  ? new Response(hit.body.pipeThrough(new DecompressionStream('gzip'))).text() : hit.text();
+/** @param {string} url */
+const selectedPackageSong = (url) => /\/v1\/maps\/[^/?]+\/[^/?]+\/package/.exec(url)?.[0] ?? url;
+
+/** Keep at most the limit: evict whole songs (all their variants), oldest last write first.
+ * Never the song just written; never audio or other workout assets.
+ * @param {Cache} cache @param {string} keepPath */
+async function evictSelectedPackages(cache, keepPath) {
+  const charts = (await cache.keys()).map(request => request.url).filter(url => url.startsWith(selectedPrefix));
+  if (charts.length <= SELECTED_PACKAGE_CACHE_LIMIT) return;
+  const keep = selectedPackageSong(keepPath);
+  /** @type {Map<string, string[]>} */
+  const songs = new Map();
+  // Cache.keys() is insertion ordered: re-adding moves a song to the newest end.
+  for (const url of charts) {
+    const song = selectedPackageSong(url), urls = songs.get(song) ?? [];
+    songs.delete(song); songs.set(song, [...urls, url]);
+  }
+  let count = charts.length;
+  for (const [song, urls] of songs) {
+    if (count <= SELECTED_PACKAGE_CACHE_LIMIT) break;
+    if (song === keep) continue;
+    for (const url of urls) await cache.delete(url);
+    count -= urls.length;
+  }
+}
+
+/** Background Preview only: GET one already generated selected variant and store
+ * its package bytes, unread and unparsed, where selectedBeatSaverPackage looks.
+ * A miss, denial, mismatch or error stores nothing. No POST, audio or import.
+ * @param {ApiClient} api @param {{provider: string, mapId: string}} song @param {string} selector @param {AbortSignal} signal */
+async function cacheSelectedVariant(api, song, selector, signal) {
+  if (!api.signedIn || song.provider !== 'beatsaver' || !globalThis.caches) return false;
+  const base = `/v1/maps/${encodeURIComponent(song.provider)}/${encodeURIComponent(song.mapId)}`;
+  const metadata = await api.getJson(selectedPath(base, selector), { signal });
+  const { chartKey, packageSha256 } = metadata.body ?? {};
+  if (metadata.status !== 200 || metadata.body?.cache !== 'hit' || typeof chartKey !== 'string' || !chartKey || typeof packageSha256 !== 'string' || !packageSha256) return false;
+  requireSelectedProfile(metadata, selector);
+  if (JSON.parse(selector).lane !== 'off' && metadata.body?.laneChangesAvailable === false) return false;
+  const path = selectedPath(`${base}/package`, selector), key = selectedPackageKey(packageSha256, path);
+  const cache = await songPreparationWait(caches.open('aerobeat-workout-v1'), signal);
+  const known = await songPreparationWait(cache.match(key), signal);
+  if (known) { void known.body?.cancel().catch(() => {}); return true; }
+  const response = await api.getResponse(path, { signal });
+  if (response.status !== 200 || !response.body) { void response.body?.cancel().catch(() => {}); return false; }
+  // Stream the body straight into compressed storage; never hold or parse the text.
+  await songPreparationWait(cache.put(key, storedPackage(response.body)), signal);
+  await evictSelectedPackages(cache, path);
+  return true;
+}
+
 /** Reuse selected public-source charts only after DONE. The caller still requires
  * fresh matching authorized metadata on every hit. Never cache private providers.
  * @param {ApiClient} api @param {string} path @param {string} digest
  * @param {Promise<void>} metadata @param {AbortSignal} [signal] @param {boolean} [rawPackage] */
 async function selectedBeatSaverPackage(api, path, digest, metadata, signal, rawPackage = false) {
-  const prefix = 'https://aerobeat.invalid/selected/';
-  const key = `${prefix}${encodeURIComponent(digest)}${path}`;
+  const key = selectedPackageKey(digest, path);
   let cache;
   try {
     if (globalThis.caches) cache = await songPreparationWait(caches.open('aerobeat-workout-v1'), signal);
     const hit = cache && await songPreparationWait(cache.match(key), signal);
     if (hit) {
-      const jsonText = await songPreparationWait(hit.text(), signal);
+      const jsonText = await songPreparationWait(storedPackageText(hit), signal);
       // A deferred hit is validated by its later parse; a bad entry then takes the normal path.
       if (rawPackage) return { status: 200, body: null, jsonText };
       const body = await parseSongPackage(jsonText, signal);
@@ -425,9 +500,8 @@ async function selectedBeatSaverPackage(api, path, digest, metadata, signal, raw
   if (cache && response.status === 200 && response.jsonText && (rawPackage || (Array.isArray(response.body?.packages) && response.body.packages.length))) {
     await metadata;
     try {
-      await songPreparationWait(cache.put(key, new Response(response.jsonText)), signal);
-      const charts = (await cache.keys()).filter(request => request.url.startsWith(prefix));
-      for (const oldest of charts.slice(0, -16)) await cache.delete(oldest);
+      await songPreparationWait(cache.put(key, storedPackage(response.jsonText)), signal);
+      await evictSelectedPackages(cache, path);
     } catch { signal?.throwIfAborted(); }
   }
   return response;
@@ -887,6 +961,21 @@ export function createApiContent({ game, say, search = globalThis.location?.sear
       const selection = await prepareApiSong(api, map, selectedPorts, prefetch ? () => {} : say, via);
       await songCheckpoint(selectedPorts);
       return selection;
+    },
+    /** Store other already generated selected variants' raw package bytes, one at a
+     * time, GET-only and never imported. A miss or failure skips that variant silently;
+     * abort stops the queue and keeps what was stored.
+     * @param {ApiMap} map @param {{mode: "flow" | "boxing" | "mixed", lane: "off" | "90" | "360", knees: boolean}[]} variants @param {AbortSignal} signal */
+    async cacheVariants(map, variants, signal) {
+      let stored = 0;
+      for (const variant of variants) {
+        if (signal.aborted) break;
+        try {
+          const selector = /** @type {string} */ (selectedSelector({ musicalVariants: { profile: "selected-v1", ...variant } }));
+          if (await cacheSelectedVariant(api, map, selector, signal)) stored++;
+        } catch { /* Server misses are normal; never retried here. */ }
+      }
+      return stored;
     },
     /** @param {CatalogPlaylist} playlist */
     playlistStarted: (playlist) => recordActivity(api, { kind: "playlist_play", playlist }),

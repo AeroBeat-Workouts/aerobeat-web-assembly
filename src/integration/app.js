@@ -144,8 +144,9 @@ const nextSong = createNextSongPreparation(prepareWorkoutSong, async (selection,
   if (selection) await game.refreshLibrary(undefined, { autoSelect: false, preparedSelection: selection, signal });
 }, workoutSongKey);
 function workoutSongKey(run, map) {
+  // Modifiers and the theme apply at Workout start; they never change the package.
   return JSON.stringify([map.provider ?? 'beatsaver', map.mapId ?? map.id, map.versionHash ?? null,
-    run.recipe, run.settings, run.settings?.songEdits?.get(map), vertical.previewAuthGeneration, state.athleteTier,
+    run.recipe, run.settings && { ...run.settings, modifiers: undefined, useTheme: undefined }, run.settings?.songEdits?.get(map), vertical.previewAuthGeneration, state.athleteTier,
     calibrationUi.generation, game.connectedGeneration]);
 }
 async function prepareWorkoutSong(map, via, options, run, downloadOnly = false) {
@@ -328,7 +329,8 @@ const camera = null;
 /** @type {ReturnType<typeof createFriendsOverlays> | null} */ let overlays = null;
 /** Production parts have a separate lifetime from the temporarily unported domain kit. */
 let round5Host = null;
-const vertical = { route: "setup", playlist: null, page: 0, difficulty: "auto", error: "", busy: false, input: null, account: null, accountBusy: false, deletionAthleteId: null };
+const vertical = { route: "setup", playlist: null, page: 0, difficulty: "auto", error: "", busy: false, input: null, account: null, accountBusy: false, deletionAthleteId: null,
+  restoredPreview: readPreviewChoices() };
 const calibrationProfile = createCalibrationProfile({ storage: pickerStorage(), native: { webcam: isBodyMetricsProfile, xr: isXrBodyMetrics } });
 const cameraMenuControls = createCameraMenuControls({ storage: pickerStorage() });
 const ACCOUNT_DELETION_NOTICE_KEY = "aerobeat.account.deletion-notice.v1";
@@ -1577,7 +1579,9 @@ function previewChoices() {
     vertical.previewKnees = false;
     if (setup.kneeStrikesEnabled === true && state.mode === "menu" && !game.getWorkoutModifiersSnapshot().locked) setGameSetupSnapshot({ ...setup, kneeStrikesEnabled: false });
   }
-  return { mode: vertical.previewMode ?? gameplayMode(), lane: vertical.previewLane ?? "off",
+  // A restored lane applies only in VR, so a flat session never inherits a VR-only choice.
+  const savedLane = vertical.previewLaneXr !== undefined && menu.xr.active ? vertical.previewLaneXr : undefined;
+  return { mode: vertical.previewMode ?? gameplayMode(), lane: vertical.previewLane ?? savedLane ?? "off",
     knees: paidWorkoutAccess() && (vertical.previewKnees ?? setup.kneeStrikesEnabled) === true };
 }
 // Existing selected-v1 contract; the run captures it before any await, then
@@ -1612,17 +1616,23 @@ async function selectMode(mode) {
   if (vertical.busy || state.mode !== "menu" || game.getWorkoutModifiersSnapshot().locked || !["flow", "boxing", "mixed"].includes(mode)) return;
   if (mode !== "flow" && !requirePaidWorkout()) return;
   // A loaded playlist's mode remains a view choice; only Workout applies it.
-  vertical.previewMode = mode; vertical.error = ""; refreshRound5();
+  vertical.previewMode = mode; vertical.error = "";
+  try { savePreviewChoices(); } catch { /* Keep the session choice when storage is blocked. */ }
+  refreshRound5();
 }
 function selectPreviewLane(lane) {
   if (vertical.busy || state.mode !== "menu" || game.getWorkoutModifiersSnapshot().locked || !menu.xr.active || !["off", "90", "360"].includes(lane)) return;
   if (!requirePaidWorkout()) return;
-  vertical.previewLane = lane; vertical.error = ""; refreshRound5();
+  vertical.previewLane = lane; vertical.error = "";
+  try { savePreviewChoices(); } catch { /* Keep the session choice when storage is blocked. */ }
+  refreshRound5();
 }
 function selectPreviewKnees(on) {
   if (vertical.busy || state.mode !== "menu" || game.getWorkoutModifiersSnapshot().locked) return;
   if (!requirePaidWorkout()) return;
-  vertical.previewKnees = on === true; refreshRound5();
+  vertical.previewKnees = on === true;
+  try { savePreviewChoices(); } catch { /* Keep the session choice when storage is blocked. */ }
+  refreshRound5();
 }
 function selectPreviewModifier(key, value) {
   if (vertical.busy || state.mode !== "menu" || game.getWorkoutModifiersSnapshot().locked) return;
@@ -1636,6 +1646,7 @@ function selectPreviewModifier(key, value) {
   if (key !== "oneHanded" && key !== "seated" && key !== "beatEffects" && !requirePaidWorkout()) return;
   const { locked, ...current } = previewModifiers();
   vertical.previewModifiers = { ...current, [key]: value };
+  if (key !== "beatEffects") try { savePreviewChoices(); } catch { /* Keep the session choice when storage is blocked. */ }
   if (key === "beatEffects") {
     state.beatEffects = value;
     try { pickerStorage()?.setItem("aerobeat.beatEffects", value ? "on" : "off"); }
@@ -1643,11 +1654,71 @@ function selectPreviewModifier(key, value) {
   }
   vertical.error = ""; refreshRound5();
 }
+// p9e00: Preview mode, lanes, knees and modifiers carry across playlists and reloads.
+// A function, not a const: `vertical` reads the saved choices before this line runs.
+function previewChoicesKey() { return "aerobeat.previewChoices.v1"; }
+/** The validated saved choices, or null. Applied by restorePreviewChoices once the tier is known. */
+function readPreviewChoices() {
+  try {
+    const value = JSON.parse(pickerStorage()?.getItem(previewChoicesKey()) ?? "null");
+    if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+    const saved = value.modifiers && typeof value.modifiers === "object" ? value.modifiers : {}, modifiers = {};
+    for (const key of ["noObstacles", "noBombs", "mirror", "ghostNotes", "noHop", "seated"]) if (typeof saved[key] === "boolean") modifiers[key] = saved[key];
+    if ([0.75, 1, 1.25].includes(saved.speed)) modifiers.speed = saved.speed;
+    if ([null, "left", "right"].includes(saved.oneHanded)) modifiers.oneHanded = saved.oneHanded;
+    if (modifiers.mirror && modifiers.oneHanded) delete modifiers.mirror; // Never an unsupported combination.
+    return { ...(["flow", "boxing", "mixed"].includes(value.mode) && { mode: value.mode }),
+      ...(["off", "90", "360"].includes(value.lane) && { lane: value.lane }),
+      ...(typeof value.knees === "boolean" && { knees: value.knees }), modifiers };
+  } catch { return null; }
+}
+/** Free choices (Flow, one-handed, seated) always restore. Paid choices wait for a paid
+ * tier: a Free or Guest athlete with a saved Mixed gets Flow and no upsell. */
+function restorePreviewChoices() {
+  const saved = vertical.restoredPreview, paid = paidWorkoutAccess();
+  if (!saved || state.mode !== "menu" || game.getWorkoutModifiersSnapshot().locked) return;
+  const { oneHanded, seated, ...paidModifiers } = saved.modifiers;
+  vertical.previewModifiers = { ...vertical.previewModifiers, ...(oneHanded !== undefined && { oneHanded }), ...(seated !== undefined && { seated }),
+    ...(paid && paidModifiers) };
+  if (!paid) { if (saved.mode !== undefined) vertical.previewMode = "flow"; return; }
+  if (saved.mode !== undefined) vertical.previewMode = saved.mode;
+  if (saved.knees !== undefined) vertical.previewKnees = saved.knees;
+  if (saved.lane !== undefined) vertical.previewLaneXr = saved.lane;
+  delete vertical.restoredPreview;
+}
+function savePreviewChoices() {
+  const { locked, beatEffects, ...modifiers } = vertical.previewModifiers ?? {};
+  // Free and Guest choices change only the free modifiers; saved paid choices wait for a paid tier.
+  const prior = paidWorkoutAccess() ? null : readPreviewChoices();
+  pickerStorage()?.setItem(previewChoicesKey(), JSON.stringify(prior
+    ? { ...prior, modifiers: { ...prior.modifiers, oneHanded: modifiers.oneHanded ?? null, seated: modifiers.seated === true } }
+    : { mode: vertical.previewMode, lane: vertical.previewLane ?? vertical.previewLaneXr, knees: vertical.previewKnees, modifiers }));
+  // A paid choice supersedes anything still waiting to be restored.
+  if (prior) vertical.restoredPreview = readPreviewChoices(); else delete vertical.restoredPreview;
+}
 /** Preview owns only the existing preparation slot, never native selection or Play. */
 function clearPreviewPreparation() {
   if (!vertical.previewPreparation) return;
+  vertical.previewPreparation.variants?.abort();
   vertical.previewPreparation = null;
   nextSong.clear();
+}
+/** p9e00: once song 1's selected variant is prepared, store the other already generated
+ * variants' raw package bytes (GET-only, never imported), so a later choice reads
+ * them from the cache. Paid only: the service denies selected variants to Free and
+ * Guest. Lane variants only in VR. One at a time; a new owner aborts the rest. */
+function cachePreviewVariants(owner) {
+  const map = owner.map, edit = owner.settings.songEdits?.get(map);
+  if (typeof apiContent.cacheVariants !== "function" || !paidWorkoutAccess() || (edit?.charts ?? owner.settings.charts) === "beatsaver") return;
+  const { mode, lane, knees } = owner.recipe.musicalVariants;
+  const modes = [mode, ...["flow", "boxing", "mixed"].filter(value => value !== mode)], variants = [];
+  for (const l of ["off", ...(menu?.xr?.active ? ["90", "360"] : [])]) for (const m of modes) for (const k of [knees, !knees]) {
+    // The ordinary family (Flow, lanes Off, knees Off) has no selector or digest-keyed cache.
+    if ((m !== mode || l !== lane || k !== knees) && (m !== "flow" || l !== "off" || k)) variants.push({ mode: m, lane: l, knees: k });
+  }
+  owner.variants = new AbortController();
+  const song = apiContent.isApiSong(map) ? map : { ...map, provider: "beatsaver", mapId: map.id };
+  void apiContent.cacheVariants(song, variants, owner.variants.signal);
 }
 // `selected` is the opened playlist's Preview song choices, if any.
 function workoutPreparationSnapshot(playlist, choices = previewChoices(),
@@ -1663,12 +1734,14 @@ function workoutPreparationSnapshot(playlist, choices = previewChoices(),
     profileCommit: calibrationUi.savedCommit };
 }
 function matchingPreviewPreparation(owner, playlist, map, snapshot) {
+  // Only package-relevant settings: modifiers and theme apply at Workout start.
+  const prepared = settings => JSON.stringify({ ...settings, modifiers: undefined, useTheme: undefined });
   return owner?.playlist === playlist && owner.map === map && owner.settings.songEdits === snapshot.settings.songEdits &&
     ["athlete", "tier", "authGeneration", "graph", "connectionGeneration", "menu", "profileGeneration", "profileCommit"]
       .every((key) => owner[key] === snapshot[key]) &&
     // Ordinary Flow/Boxing share the same complete family; only selected API axes
     // change acquired data. Native mode is still captured/applied by Workout.
-    JSON.stringify(selectedApiRecipe(owner.recipe)) === JSON.stringify(selectedApiRecipe(snapshot.recipe)) && JSON.stringify(owner.settings) === JSON.stringify(snapshot.settings);
+    JSON.stringify(selectedApiRecipe(owner.recipe)) === JSON.stringify(selectedApiRecipe(snapshot.recipe)) && prepared(owner.settings) === prepared(snapshot.settings);
 }
 // Read only the existing, exact preparation. Tooltip reads never pick a song.
 function previewModeScoreLines(map) {
@@ -1698,7 +1771,7 @@ function previewPreparationKey() {
   const playlist = vertical.playlist;
   return [vertical.route, playlist, playlist?.maps, playlist?.removed, playlist?.source, content.sources?.playlistOfTheDay,
     vertical.previewOrder, vertical.songEdits, vertical.charts, vertical.difficulty, vertical.previewMode, vertical.previewLane,
-    vertical.previewKnees, vertical.previewModifiers, vertical.previewAuthGeneration, vertical.input, vertical.previewPreparation,
+    vertical.previewKnees, vertical.previewLaneXr, vertical.previewModifiers, vertical.previewAuthGeneration, vertical.input, vertical.previewPreparation,
     state.athleteTier, auth.athlete, calibrationUi.generation, calibrationUi.savedCommit, game.graph, game.connectedGeneration,
     game.isConnected, game.workoutModifiers, game.lastGameplayRulesetId, menu, menu?.xr?.active, round5Host, round5Host?.active];
 }
@@ -1742,6 +1815,8 @@ function syncPreviewPreparation() {
   const snapshot = workoutPreparationSnapshot(playlist, choices);
   if (matchingPreviewPreparation(vertical.previewPreparation, playlist, map, snapshot)) {
     if (JSON.stringify(vertical.previewPreparation.recipe) !== JSON.stringify(snapshot.recipe)) vertical.previewPreparation.recipe = snapshot.recipe;
+    // A modifier/theme-only change keeps the warmed preparation with the current choices.
+    if (JSON.stringify(vertical.previewPreparation.settings) !== JSON.stringify(snapshot.settings)) vertical.previewPreparation.settings = snapshot.settings;
     return;
   }
   clearPreviewPreparation();
@@ -1749,7 +1824,10 @@ function syncPreviewPreparation() {
   vertical.previewPreparation = owner;
   const via = playlist === content.playlistOfTheDay && content.sources?.playlistOfTheDay === "api-daily" ? "daily" : "playlist";
   void nextSong.start(owner, map, via).then(result => {
-    if (vertical.previewPreparation !== owner || !('value' in result)) return;
+    if (vertical.previewPreparation !== owner) return;
+    // The selected variant goes first. A selected server miss is normal; the others may still hit.
+    cachePreviewVariants(owner);
+    if (!('value' in result)) return;
     owner.scoreSelection = result.value;
     refreshScores();
   });
@@ -2550,9 +2628,12 @@ async function startRun(purpose, playlist, map, xr, queue = [map]) {
       matchingPreviewPreparation(preview, playlist, map, snapshot) &&
       matchingPreviewPreparation(preview, playlist, map, workoutPreparationSnapshot(playlist));
     if (!reusable) nextSong.clear();
+    // Downloaded variants stay cached; Workout stops fetching more.
+    preview?.variants?.abort();
     vertical.previewPreparation = null;
     state.run = Object.assign(reusable ? preview : {}, { purpose, video: videoEnabled(), calorieOwner: dataAccountId(), map, playlist, xr,
-      recipe: reusable && JSON.stringify(preview.recipe) === JSON.stringify(recipe) ? preview.recipe : recipe, settings: reusable ? preview.settings : settings,
+      // Fresh settings: the current modifiers/theme, never a Preview owner's older ones.
+      recipe: reusable && JSON.stringify(preview.recipe) === JSON.stringify(recipe) ? preview.recipe : recipe, settings,
       guest: !auth.athlete, workoutOwner: auth.athlete?.athleteId, completionId: auth.athlete && purpose === 'play' ? crypto.randomUUID?.() : undefined,
       boardOwner: boardKey(playlist), queue: songs, position: Math.max(0, songs.indexOf(map)), songs: [] });
     if (purpose === "play" && songs.length === playlist.maps.length) apiContent.playlistStarted(playlist);
@@ -3036,6 +3117,7 @@ async function applyAthlete(finish = null) {
       if (['preview', 'options'].includes(vertical.route)) vertical.route = 'home';
     }
   }
+  if (vertical.restoredPreview) restorePreviewChoices();
   if (!paidWorkoutAccess()) { previewChoices(); previewModifiers(); }
   vertical.progress = undefined; vertical.progressMine = null;
   syncDifficulty();

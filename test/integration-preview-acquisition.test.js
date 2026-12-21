@@ -217,7 +217,7 @@ function previewApp(prepareResult = async () => ({ collectionId: 'normal-family'
     playSong: async run => { played.push(await vm.runInContext('nextSong.take(state.run, state.run.map, "daily")', c)); },
   });
   const binding = app.slice(app.indexOf('const nextSong = createNextSongPreparation('), app.indexOf('/** GET /v1/inbox'));
-  vm.runInContext(binding + '\n' + ['clearPreviewPreparation', 'workoutPreparationSnapshot', 'matchingPreviewPreparation', 'speculativeFirstSong', 'previewPreparationKey', 'preparePreviewSong', 'syncPreviewPreparation', 'startRun'].map(appFunction).join('\n'), c);
+  vm.runInContext(binding + '\n' + ['clearPreviewPreparation', 'cachePreviewVariants', 'workoutPreparationSnapshot', 'matchingPreviewPreparation', 'speculativeFirstSong', 'previewPreparationKey', 'preparePreviewSong', 'syncPreviewPreparation', 'startRun'].map(appFunction).join('\n'), c);
   return { c, calls, consumed, played, warnings, playlist, preview: () => c.preparePreviewSong(),
     tick: () => c.preparePreviewSong(true),
     start: () => c.startRun('play', playlist, map, true, playlist.maps),
@@ -577,4 +577,121 @@ for (const target of ['url', 'bytes']) test(`server signed audio ${target} trans
   assert.equal(attempts, 1); assert.equal(h.imports.length, 0);
   assert.deepEqual(await prepare(h), { ...h.selection, chartKey: 'preview-exact-chart' });
   assert.equal(attempts, 2); assert.equal(h.imports.length, 1);
+});
+
+// aerobeat-web-assembly-p9e00: after song 1's selected prep, Preview queues the
+// other variants' raw package downloads; modifier-only changes keep the owner.
+function variantApp({ xr = true, paid = true, choices = { mode: 'mixed', lane: 'off', knees: false } } = {}) {
+  const h = previewApp(async () => 'selected-selection');
+  h.c.menu.xr.active = xr; h.c.choices = choices;
+  h.c.paidWorkoutAccess = () => paid;
+  h.queued = [];
+  h.c.apiContent.cacheVariants = async (song, variants, signal) => { h.queued.push({ song, variants, signal }); };
+  return h;
+}
+const label = ({ mode, lane, knees }) => `${mode}/${lane}/${knees}`;
+
+test('Preview queues the 5 non-lane variants after the selected prep, lane variants only in VR', async () => {
+  for (const xr of [false, true]) {
+    const h = variantApp({ xr, choices: xr ? { mode: 'mixed', lane: '360', knees: false } : { mode: 'mixed', lane: 'off', knees: false } });
+    h.preview();
+    assert.equal(h.queued.length, 0, 'nothing is queued before the selected variant settles');
+    for (let i = 0; i < 8; i++) await turn();
+    assert.equal(h.calls.length, 1, 'exactly one selected preparation (one import)');
+    assert.equal(h.queued.length, 1);
+    const order = h.queued[0].variants.map(label);
+    const offVariants = xr
+      ? ['mixed/off/false', 'mixed/off/true', 'flow/off/true', 'boxing/off/false', 'boxing/off/true']
+      : ['mixed/off/true', 'flow/off/true', 'boxing/off/false', 'boxing/off/true'];
+    // Selected mode first, then the others; the ordinary family (Flow/Off/no knees) has no selected variant.
+    assert.deepEqual(order.slice(0, offVariants.length), offVariants, 'non-lane variants first, in order');
+    assert.equal(order.includes('flow/off/false'), false);
+    assert.equal(order.includes(xr ? 'mixed/360/false' : 'mixed/off/false'), false, 'never the selected variant again');
+    assert.equal(order.slice(offVariants.length).every(value => !value.includes('/off/')), true);
+    assert.equal(order.length, xr ? 16 : 4, xr ? '5 non-lane + 11 other lane variants' : 'no lane variants outside VR');
+    assert.deepEqual(order.slice(5, 7), xr ? ['mixed/90/false', 'mixed/90/true'] : []);
+  }
+});
+
+test('a new Preview aborts the variant queue; Workout start stops it too', async () => {
+  const h = variantApp();
+  h.preview(); for (let i = 0; i < 8; i++) await turn();
+  const first = h.queued[0].signal;
+  assert.equal(first.aborted, false);
+  h.c.vertical.playlist = { id: 'other', maps: [{ ...map, id: 'other-song' }] };
+  h.preview();
+  assert.equal(first.aborted, true, 'a new Preview owner cancels the queue');
+  for (let i = 0; i < 8; i++) await turn();
+  const second = h.queued[1].signal;
+  await h.c.startRun('play', h.c.vertical.playlist, h.c.vertical.playlist.maps[0], true, h.c.vertical.playlist.maps);
+  assert.equal(second.aborted, true, 'Workout stops background variant downloads');
+});
+
+test('Free tier queues no background variant downloads', async () => {
+  const h = variantApp({ paid: false, choices: { mode: 'flow', lane: 'off', knees: false } });
+  h.preview(); for (let i = 0; i < 8; i++) await turn();
+  assert.equal(h.calls.length, 1); assert.equal(h.queued.length, 0);
+});
+
+test('a modifier-only change keeps the warmed owner and Workout applies the current modifiers', async () => {
+  const h = variantApp();
+  h.preview(); for (let i = 0; i < 8; i++) await turn();
+  const owner = h.c.vertical.previewPreparation, signal = h.calls[0].options.signal;
+  h.c.modifiers = { speed: 1.25, mirror: true, noObstacles: true, locked: false };
+  h.preview(); for (let i = 0; i < 90; i++) h.tick();
+  assert.equal(h.c.vertical.previewPreparation, owner, 'same owner'); assert.equal(signal.aborted, false);
+  assert.equal(h.calls.length, 1, 'no new start');
+  assert.equal(h.queued.length, 1, 'no second variant queue');
+  await h.start();
+  assert.equal(h.c.state.run, owner); assert.equal(h.calls.length, 1, 'Workout reuses the warmed prep');
+  assert.deepEqual({ ...h.c.state.run.settings.modifiers }, { speed: 1.25, mirror: true, noObstacles: true }, 'fresh modifiers reach Workout');
+  assert.deepEqual(h.played, ['selected-selection']);
+  // A package-relevant change still replaces the owner.
+  const again = variantApp(); again.preview(); for (let i = 0; i < 8; i++) await turn();
+  const before = again.c.vertical.previewPreparation;
+  again.c.choices = { mode: 'boxing', lane: 'off', knees: false }; again.preview();
+  assert.notEqual(again.c.vertical.previewPreparation, before);
+});
+
+test('saved mode, lane, knees and modifiers restore for paid; Free falls back to Flow without an upsell', () => {
+  const stored = new Map(), notes = [];
+  const storage = { getItem: key => stored.get(key) ?? null, setItem: (key, value) => stored.set(key, String(value)) };
+  const make = tier => {
+    const c = vm.createContext({ state: { mode: 'menu', athleteTier: tier, beatEffects: true }, vertical: { busy: false, error: '' },
+      menu: { xr: { active: true } }, game: { getWorkoutModifiersSnapshot: () => ({ speed: 1, mirror: false, noObstacles: false, noBombs: false, ghostNotes: false, noHop: false, oneHanded: null, seated: false, locked: false }), lastGameplayRulesetId: 'flow_colliders_v1' },
+      pickerStorage: () => storage, getGameSetupSnapshot: () => ({ obstaclesEnabled: true, kneeStrikesEnabled: false }), setGameSetupSnapshot() {},
+      refreshRound5() {}, say: text => notes.push(text), videos: { set() {} }, auth: {}, JSON });
+    vm.runInContext(['gameplayMode', 'paidWorkoutAccess', 'requirePaidWorkout', 'previewChoices', 'previewModifiers', 'selectMode', 'selectPreviewLane', 'selectPreviewKnees', 'selectPreviewModifier',
+      'previewChoicesKey', 'readPreviewChoices', 'restorePreviewChoices', 'savePreviewChoices'].map(appFunction).join('\n'), c);
+    c.vertical.restoredPreview = c.readPreviewChoices();
+    return c;
+  };
+  const paid = make('paid');
+  paid.selectMode('mixed'); paid.selectPreviewLane('360'); paid.selectPreviewKnees(true);
+  paid.selectPreviewModifier('speed', 1.25); paid.selectPreviewModifier('noObstacles', true); paid.selectPreviewModifier('seated', true);
+  // A reload: a fresh page reads storage once the tier is known.
+  const reloaded = make('paid'); reloaded.restorePreviewChoices();
+  assert.deepEqual({ ...reloaded.previewChoices() }, { mode: 'mixed', lane: '360', knees: true });
+  const modifiers = reloaded.previewModifiers();
+  assert.equal(modifiers.speed, 1.25); assert.equal(modifiers.noObstacles, true); assert.equal(modifiers.seated, true);
+  reloaded.menu.xr.active = false;
+  assert.equal(reloaded.previewChoices().lane, 'off', 'a VR-only lane never applies in a flat session');
+  // Free with saved Mixed: Flow, no lanes/knees/paid modifiers, and no upsell.
+  const free = make('free'); free.restorePreviewChoices();
+  assert.deepEqual({ ...free.previewChoices() }, { mode: 'flow', lane: 'off', knees: false });
+  assert.equal(free.previewModifiers().speed, 1); assert.equal(free.previewModifiers().noObstacles, false);
+  assert.equal(free.previewModifiers().seated, true, 'free accessibility choices restore');
+  assert.deepEqual(notes, [], 'no upsell');
+  // A free choice keeps the saved paid choices for a later paid session.
+  free.selectPreviewModifier('seated', false);
+  const later = make('admin'); later.restorePreviewChoices();
+  assert.equal(later.previewChoices().mode, 'mixed'); assert.equal(later.previewModifiers().seated, false);
+  // Invalid saved values are ignored.
+  stored.set('aerobeat.previewChoices.v1', JSON.stringify({ mode: 'turbo', lane: '45', knees: 'yes', modifiers: { speed: 3, mirror: 'on', oneHanded: 'both' } }));
+  const bad = make('paid'); bad.restorePreviewChoices();
+  assert.deepEqual({ ...bad.previewChoices() }, { mode: 'flow', lane: 'off', knees: false });
+  assert.equal(bad.previewModifiers().speed, 1);
+  stored.set('aerobeat.previewChoices.v1', '{not json');
+  assert.equal(make('paid').vertical.restoredPreview, null);
+  assert.match(app, /if \(vertical\.restoredPreview\) restorePreviewChoices\(\);\n  if \(!paidWorkoutAccess\(\)\) \{ previewChoices\(\); previewModifiers\(\); \}/, 'applyAthlete restores before the downgrade reset');
 });
