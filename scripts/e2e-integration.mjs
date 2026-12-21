@@ -2456,11 +2456,14 @@ async function round5FirstVertical(J) {
     // Re-baseline once per flat theme change, then require the same invariants on the new world.
     const rethemed = await page.evaluate(({ baseline }) => {
       const m = window.__integration.menu;
-      return m.theme !== baseline.theme && !m.xr?.active ? { from: baseline.theme?.id ?? null, to: m.theme?.id ?? null } : null;
+      // Only a real change to a different, valid theme id; a same-id rebuild still fails the identity check below.
+      const from = baseline.theme?.id, to = m.theme?.id, valid = id => typeof id === 'string' && Boolean(window.__integration.registry?.get?.(id));
+      return !m.xr?.active && from !== to && valid(from) && valid(to) ? { from, to } : null;
     }, { baseline: world });
     if (rethemed) {
       console.log(`OBS ${J.j} ${label}: flat theme change ${rethemed.from} -> ${rethemed.to}; world re-baselined`);
-      world = await page.evaluateHandle(() => { const x = window.__integration, m = x.menu; return { app: m.app, camera: m.context.camera, rig: m.rig, root: m.app.root, theme: m.theme, game: x.game }; });
+      // Keep the original game: a theme change must never replace the hosted <aero-game>.
+      world = await page.evaluateHandle(({ baseline }) => { const m = window.__integration.menu; return { app: m.app, camera: m.context.camera, rig: m.rig, root: m.app.root, theme: m.theme, game: baseline.game }; }, { baseline: world });
       // The passive input observer subscribed to the old menu's hands; follow the rebuilt menu.
       await installNativeObservation?.();
     }
