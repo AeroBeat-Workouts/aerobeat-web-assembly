@@ -2,11 +2,13 @@
 
 Dec 18, 2026 · aerobeat-web-assembly-xyquq #1933 · owner session-a6479cff-da53-4f1a-9b6c-ea32ca4227c1 for bb75 · goal cap Maximum safe integer. Derrick approved feia6 at 10:46 AM ET; approval and Create correction recorded verbatim and summarized respectively on xyquq. Build approved by bb75. Backend 2 confirmed the installed API at 5:44 PM ET: 4fcda894, revision 0e4791d8-8b6a-40bb-9e2a-5847336f332f, health 6/6 before and after. Both Latest Guest Preview and Search checks passed. Mix points and whole-song accuracy verified locally. 467 integrated 79288db6 in 878a3fc7. Next: confirm served Mix Results and capture scheduled playlist Results, reopened Personal and matching Global response/render (55fdl #1904 and 55fdl.3 #1911). Installed score retention, authorized uploads and catalog reconciliation remain open. Accuracy explained (owum2); no scoring change. Spark-D synthetic upload and score retention passed locally. No Pico builds or services tonight. Guest Search 570 completed on local Game 5bad5295 with installed reads. Review the scored flow independently before asking 467 to publish. Keep synthetic score writes on the isolated local service only. Keep playlist boards accessible. Bases from 467: Game 2609a820, SDK 4a9e8d42, Demo adb14347. Topic review/xyquq-song, Demo review/xyquq-demo. No deployment or independent shared workouts.
 
-## Current dependencies — Dec 21, 12:18 AM ET
+## Current dependencies — Dec 21, 6:24 AM ET
 
-Catalog writes are on hold overnight. Backend 3 confirmed 163,747/189,907 historical score packages at 10:56 PM ET on Dec 20 (xyquq.1 #1937, next offset 11,591). The hold supersedes the earlier memory-based clearance. No cloud reads, writes, generation or GPU work until separately cleared. The Coordinator owns the morning decision with Derrick and Chip.
+Catalog work remains on hold until explicitly cleared by the Coordinator with Derrick and Chip. The hold supersedes the earlier memory-based clearance. No cloud reads, writes, generation or GPU work. Backend 3 last confirmed 163,747/189,907 historical score packages at 10:56 PM ET on Dec 20 (xyquq.1 #1937, 26,160 remaining, next offset 11,591).
 
-Backend 3’s xyquq.4 inventory (eaa9455) is separate from scoring. It accounts for all 146,000 eligible BeatSaver songs × 18 profiles: 715 selections recorded, 173,237 pending and 2,454,048 unconfirmed. Those are local ledger states, not fresh conversions or playback. Derrick wants all BeatSaver and Create variants hosted in advance; Preview reads only. Keep private uploads off Sparks.
+The Dec 21 scheduled local ledger at 4:37 AM ET lists 146,042 eligible BeatSaver songs after one takedown. All 9,726 ready bases still need variant regeneration. This is inventory, not new score or playback evidence.
+
+Backend 3’s Dec 20 xyquq.4 snapshot (eaa9455) covered 146,000 eligible songs × 18 profiles: 715 selections recorded, 173,237 pending and 2,454,048 unconfirmed. Do not apply those profile counts to the newer inventory. Derrick wants all BeatSaver and Create variants hosted in advance; Preview reads only. Keep private uploads off Sparks.
 
 ### Dec 20 evidence
 
