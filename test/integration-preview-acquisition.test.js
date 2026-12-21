@@ -693,5 +693,6 @@ test('saved mode, lane, knees and modifiers restore for paid; Free falls back to
   assert.equal(bad.previewModifiers().speed, 1);
   stored.set('aerobeat.previewChoices.v1', '{not json');
   assert.equal(make('paid').vertical.restoredPreview, null);
-  assert.match(app, /if \(!paidWorkoutAccess\(\)\) \{ previewChoices\(\); previewModifiers\(\); \}\n  if \(vertical\.restoredPreview\) restorePreviewChoices\(\);/, 'applyAthlete restores once the tier is known');
+  const apply = app.slice(app.indexOf('async function applyAthlete('), app.indexOf('async function applyAthlete(') + 1500);
+  assert.match(apply, /state\.athleteTier = auth\.tier;[\s\S]*if \(vertical\.restoredPreview\) restorePreviewChoices\(\);/, 'applyAthlete restores once the tier is known');
 });
