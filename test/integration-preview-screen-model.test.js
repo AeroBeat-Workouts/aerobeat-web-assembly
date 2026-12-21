@@ -230,3 +230,11 @@ test('copyright removal, unsupported sources and upload entitlement keep their e
   assert.equal(song(upload, { paid: false }).audioPreview, null);
   assert.deepEqual(song(upload).audioPreview, { playing: false, enabled: true });
 });
+
+test('every host-described modifier has a one-line hover description, Mirror included (ni1ej)', () => {
+  const model = previewScreenModel({ playlist: { maps: [provider] }, mode: 'flow', lane: 'off', difficulty: 'auto',
+    charts: 'aerobeat', modifiers: { oneHanded: null, speed: 1 }, imageFor: () => null });
+  const reasons = Object.fromEntries(model.modifiers.map(m => [m.id, m.reason]));
+  assert.equal(reasons.mirror, 'Reverses left and right notes to spice up your workout');
+  for (const id of ['ghostNotes', 'noHop', 'beatEffects']) assert.match(reasons[id], /^[A-Z].{20,}[^.]$/);
+});
