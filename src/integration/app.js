@@ -268,6 +268,7 @@ const SITE = "https://www.aerobeat-workouts.com";
 // My Music uses the shared glass host lazily (kitHost is initialized later, once the menu is ready).
 const musicIdentity = () => auth.signedIn ? auth.athlete?.athleteId : null;
 const newMusicLibrary = () => createMyMusic({
+  onAdd: () => showRound5('create', { openUpload: true }),
   identity: musicIdentity,
   request: (path, o) => auth.api.request(path, o), say, getMenu: () => menu, tier: () => state.athleteTier,
   createRenderer: (callbacks) => {
@@ -2340,6 +2341,7 @@ function showRound5(route, supplied = null, actions = null) {
         let entry;
         const athleteId = auth.athlete?.athleteId;
         screen = renderDestinationV2(kit, menuIdentityView({}), { ...navigation, back: () => showRound5("home"),
+          openUpload: supplied?.openUpload,
           music: route === 'create' && auth.signedIn && athleteId ? {
             library: myMusic, content, preview: selectPlaylist,
             current: () => auth.signedIn && athleteId === auth.athlete?.athleteId,
