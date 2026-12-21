@@ -2,13 +2,21 @@
 
 Dec 18, 2026 · aerobeat-web-assembly-xyquq #1933 · owner session-a6479cff-da53-4f1a-9b6c-ea32ca4227c1 for bb75 · goal cap Maximum safe integer. Derrick approved feia6 at 10:46 AM ET; approval and Create correction recorded verbatim and summarized respectively on xyquq. Build approved by bb75. Backend 2 confirmed the installed API at 5:44 PM ET: 4fcda894, revision 0e4791d8-8b6a-40bb-9e2a-5847336f332f, health 6/6 before and after. Both Latest Guest Preview and Search checks passed. Mix points and whole-song accuracy verified locally. 467 integrated 79288db6 in 878a3fc7. Next: confirm served Mix Results and capture scheduled playlist Results, reopened Personal and matching Global response/render (55fdl #1904 and 55fdl.3 #1911). Installed score retention, authorized uploads and catalog reconciliation remain open. Accuracy explained (owum2); no scoring change. Spark-D synthetic upload and score retention passed locally. No Pico builds or services tonight. Guest Search 570 completed on local Game 5bad5295 with installed reads. Review the scored flow independently before asking 467 to publish. Keep synthetic score writes on the isolated local service only. Keep playlist boards accessible. Bases from 467: Game 2609a820, SDK 4a9e8d42, Demo adb14347. Topic review/xyquq-song, Demo review/xyquq-demo. No deployment or independent shared workouts.
 
-## Current release — mxdix live, Dec 21, 3:01 PM ET
+## Current release — profile API live, Dec 21, 4:15 PM ET
+
+4dmr8.1: bb75 closed Up Next as a client knees issue and cleared the code-only update. Backend 3 handed over the writer. One update under both locks installed 10069b4a, revision 255de375-9720-40cc-b153-c233f8a7e0c0, Active/Successful. Encrypted rollback 6e63ed29 read back from Spark C and decrypted to the prior hash. Retain both rollback copies. Pico stayed below 4 GB RSS at all checks. Guest checks passed 5/5 before and 6/6 after. Writer returned to Backend 3. Next: dd3b5131 to identify the Latest client build and obtain authorized signed restore and peer display evidence. Also await 24cdacce and the signed single-workout count.
+
+Packaged e53d7c2 passed 33/33 synthetic checks. Fresh reviewer 928f7b3c-4be3-48a5-846a-f1b1f938c956 verified running then settled GO: only index.mjs changed, test exports excluded, appearance 7/7 and webcam body metrics survived an icon-only save. No installed signed claim.
+
+Test account follow-up (mxdix): worker 4adce141-ccc5-49b5-b120-766b4008182c settled source-only. The public pick route checks the stored athlete tier before lookup. An environment label or admin role alone does not unlock premium selections. Assembly confirmed free → 403 forbidden_tier on selected variants (recipe pick unknown), paid → 17/17 cache hits, package 200 and recipe pick 200 done. Identity match is unknown. Tier alone does not establish role. Check runner binding first. If the intended athlete is free, propose an authorized paid-tier grant, not a permission bypass. No account access or change here.
+
+### Prior release — mxdix, Dec 21, 3:01 PM ET
 
 API revision ca2c46d6-654b-4feb-8b88-71a179362df6 is Active/Successful with ZIP 6e63ed29. One code update under both locks. Pico stayed within limits. Encrypted rollback 21671267 matched prior revision 033a4c51 and decrypted readback on assigned Spark C. Retain it. Guest checks passed 5/5 before and 6/6 after, including Recent 401. bb75 recorded live verification. Writer window released. At 3:04 PM ET, nebx6 and kpy7a confirmed 9924 sent 24cdacce to 81cf behind the freeze. Await the served bundle ID. Cookie synthetic XR does not replace the authorized installed signed count check.
 
 Catalog dependency xyquq.4: Backend 3 reported 1,520 ranked songs complete and 24 held before batch 1544. That batch hit three Flow hash mismatches and a publication reset. Await their reconciliation after Winter. Stored packages do not establish served scoring counts.
 
-**Profile deployment held:** dd3b5131 reported independent synthetic flat and emulated Quest review passed on Cx1EGXqb. It covered partial saves, merged reads, six-field avatars, rejected saves, fresh-browser restore and peer/board icons. This is not installed proof. bb75 requires incident closure before release. Chip’s Pico reading and fresh bb75 clearance are also required.
+**Client integration pending:** dd3b5131 confirmed BKyZKd-e predates integration. Synthetic flat and emulated Quest review passed on Cx1EGXqb for partial saves, merged reads, six-field avatars, rejected saves, fresh-browser restore and peer/board icons. This is not installed proof.
 
 ### Up Next investigation — Dec 21, 4:00 PM ET
 
