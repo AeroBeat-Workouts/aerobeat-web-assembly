@@ -922,15 +922,18 @@ function syncFlatGameplay(gameplay = flatUi.session) {
   // Stop/session events while exiting are ignored before they can poison state.
   if (flatUi.busy || state.run.preparation) return;
   const session = gameplay?.session;
-  if (["completed", "stopped"].includes(session?.state)) {
-    const run = state.run, view = flatGameView(), next = run.queue[run.position + 1];
+  const next = state.run.queue[state.run.position + 1];
+  // nxvov: Up Next only when songEnded will actually advance (completed + a next
+  // song). The final or a stopped song keeps an inert Playing view through the
+  // native dwell; the hosted end then goes straight to Playlist Complete.
+  if (session?.state === "completed" && next) {
+    const run = state.run, view = flatGameView();
     // Native owns the actual completion dwell and end event. Display it without
     // recording a result, advancing a song, or restoring the old bitmap HUD.
     showFlatGameplay("between", { ...view, busy: true, preparing: true,
       canCancel: typeof game.endHostedPlay === "function", canSkip: false, canRetry: false, nextReady: false,
-      nextSongIndex: next ? run.position + 1 : undefined, nextSong: next ? view.playlist.songs[run.position + 1] : undefined,
-      lastSong: view.playlist.songs[run.position], completionText: session.state === "completed" ? "Song complete" : "",
-      loadingPhase: session.state === "completed" ? "Song complete" : "Workout stopped" });
+      nextSongIndex: run.position + 1, nextSong: view.playlist.songs[run.position + 1],
+      lastSong: view.playlist.songs[run.position], completionText: "Song complete", loadingPhase: "Song complete" });
     return;
   }
   if (syncBetween(gameplay)) return;
