@@ -1,5 +1,11 @@
 # Latest shared-screen release candidate
 
+**Dec 21, 12:46 AM ET — 0ruxr #1380 / p9e00 published.** Latest Game `16729b7ebbd10201a7d5de8e8fa2161367b9277b` matches `799551f5` exactly. UI `d890f3b90b610e09d91c29368839390ae04b232e` and Demo `2bacac7ae60d8456908c6492acdc90d896ad3404` unchanged. Reported to bb75. Next: 81cf awaits 5ba9’s 7ie4y judging and HUD changes with green Spark-D regression tests, then combined Guest and Quest 2 emulation, fresh review and Latest-only verification. No playback, headset, RC or Live.
+
+Paid Preview prepares the selection first, then caches other variants serially. The limit is 64 compressed entries, not a byte limit. Fresh review confirmed fixes for cancellation after storage, changing digests and restored VR lanes after Guest. Supplier API 130/130, Preview 61/63, host 128/137, no new failures. Denial handling was tested in fixtures only.
+
+Spark-D evidence `.review/variantsfix81`: u6783 build, u6784 desktop unchanged, u6788 emulation differed only in controller ray. Installed u6799 verified Game `DZjq7q4a` and Demo `CWA9_XDq` Guest Home. Winter Solstice Preview stayed open eight seconds without selector requests, 403s, retries or page errors. The initial unexpected POST was a readiness lookup. Both runs intercepted it before sending. Tracker `pico/session-81cfd4e4-cb92-4d8b-81e1-1457b99971a5`: `variants-cache` (nonvisual tests), `variants-guest`, `shader-r2-guest`, `game-guest`, `demo-guest`.
+
 **Dec 20, 11:08 PM ET — 0ruxr #1380 / js4ie.** Latest Game `9792263bed4005d2b7958af2337e6d298d8a7610` matches supplier `810a3b27` exactly. UI `d890f3b9` and Demo `2bacac7a` unchanged. Reported to bb75. Only Preview starts preparation. Leaving Preview keeps the selection ready. Spark-D focused cases passed including replacement and stale settings; five suites 579/596 versus 564/594, no new failures.
 
 Evidence `.review/previewonly81`: build u6737, desktop u6738 and emulated Quest 2 u6742. Fresh reviewer `31d36923` checked source and captures. Only the highlighted controller ray switched sides. Unused snapshot override is optional cleanup. Local Home lacked Daily content; lifecycle proof is from tests. Installed u6746 verified bytes and Guest Home on Game `ClyicFsd` and Demo `CWA9_XDq`. Tracker `pico/session-81cfd4e4-cb92-4d8b-81e1-1457b99971a5`: `preview-only`, `shader-r2-guest`, `game-guest`, `demo-guest`.
