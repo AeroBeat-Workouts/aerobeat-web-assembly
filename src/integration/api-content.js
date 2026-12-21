@@ -401,7 +401,8 @@ async function resolveSongJob(api, song, ports, selector, via, initialPick) {
     await pollDelay(ports.signal);
     await songCheckpoint(ports);
     response = await api.getJson(location, { signal: ports.signal });
-    if (response.status !== 200) throw preparationServiceError(response, selector !== null);
+    // A job record that vanished mid-poll is not proof the variant is missing.
+    if (response.status !== 200) throw preparationServiceError(response);
   }
 }
 

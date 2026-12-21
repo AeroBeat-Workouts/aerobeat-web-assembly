@@ -192,7 +192,7 @@ async function prepareWorkoutSong(map, via, options, run, downloadOnly = false) 
     catch (error) {
       // A failed staged song falls back to normal preparation on the next attempt.
       if (!options.signal.aborted && run.downloads.get(map) === staged) run.downloads.delete(map);
-      throw error;
+      return orFlow(error);
     }
   }
   if (downloadOnly) return apiContent.download(song, via, { ...options, recipe, ...(stored && { beatsaverDifficulty: difficulty }) }).catch(orFlow);
@@ -1843,10 +1843,15 @@ function syncPreviewReadiness() {
   const recipe = selectedApiRecipe(createRunRecipe(choices)), controller = new AbortController();
   const readiness = vertical.previewReadiness = { key, controller, playlist, missing: new Set(), done: false };
   const songs = queue.filter(map => !map.library && (vertical.songEdits?.get(map)?.charts ?? vertical.charts) !== "beatsaver");
-  void Promise.all(songs.map(async map => {
-    const song = apiContent.isApiSong(map) ? map : { ...map, provider: "beatsaver", mapId: map.id };
-    if (await apiContent.variantReady(song, recipe, controller.signal).catch(() => null) === false) readiness.missing.add(map);
-  })).then(() => {
+  // A few GETs at a time, so a long playlist never bursts the service.
+  const next = songs.values(), worker = async () => {
+    for (const map of next) {
+      if (controller.signal.aborted) return;
+      const song = apiContent.isApiSong(map) ? map : { ...map, provider: "beatsaver", mapId: map.id };
+      if (await apiContent.variantReady(song, recipe, controller.signal).catch(() => null) === false) readiness.missing.add(map);
+    }
+  };
+  void Promise.all([worker(), worker(), worker(), worker()]).then(() => {
     if (vertical.previewReadiness !== readiness) return;
     readiness.done = true;
     if (readiness.missing.size) refreshRound5();
