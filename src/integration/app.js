@@ -1435,6 +1435,7 @@ function primaryView() {
     infinite: true,
     searchPosition: vertical.searchPosition?.results === getSearchController().snapshot.results ? vertical.searchPosition : null,
     searchFacets: vertical.searchFacets?.results === getSearchController().snapshot.results ? vertical.searchFacets.facets : null,
+    searchFilter: vertical.searchFacets?.tab ?? null,
     error: vertical.error || getSearchController().snapshot.error,
     handle: auth.athlete?.friends?.handle, tierLabel: tierLabel(state.athleteTier) };
   if (vertical.route === "preview") {
@@ -2132,7 +2133,7 @@ function showRound5(route, supplied = null, actions = null) {
       });
       screen = renderSearchV2(kit, view, {
         requestQuery: entry.requestQuery, imageFor: menuArtwork, loadMore: controller.loadMore,
-        rememberFacets: facets => { vertical.searchFacets = { facets, results: controller.snapshot.results }; },
+        rememberFacets: (facets, tab) => { vertical.searchFacets = { facets, tab, results: controller.snapshot.results }; },
         searchActions: {
           rememberPosition(filter, row, facets) { vertical.searchPosition = { filter, row, facets, results: controller.snapshot.results }; },
           async openResult(id) {
