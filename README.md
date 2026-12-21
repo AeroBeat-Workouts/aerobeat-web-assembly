@@ -48,7 +48,7 @@ In webcam Boxing, each glove has a timing ring. It brightens when an incoming ta
 
 In Preview, scroll down in workout modifiers to **No Hop** (Premium). Turn it on to keep notes and guards steady as they approach in webcam or VR. Obstacles and bombs already travel without this bounce. VR Boxing stays steady with either setting. No Hop does not change scoring or the initial sky entrance.
 
-**Early Spawn** (Premium) is just below No Hop in Preview. In webcam or VR, it brings notes, obstacles and bombs straight onto the far end of the lane instead of using the chart’s spawn distance. You get more time to react on charts with short approaches. The beat and contact times stay the same. Early Spawn reduces your leaderboard score and can be combined with No Hop.
+**Early Spawn** (Premium) follows No Hop in Preview’s workout modifiers. It’s off by default. In webcam or VR, it brings notes, obstacles and bombs straight onto the far end of the lane instead of using the chart’s spawn distance. You get more time to react on charts with short approaches. The beat and contact times stay the same. Early Spawn reduces your leaderboard score and can be combined with No Hop.
 
 ## Home → My Goal
 
