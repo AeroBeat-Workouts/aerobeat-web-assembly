@@ -68,6 +68,19 @@ Real build, same rig, `--results-home` (POTD Start → playing → Pause → Exi
 
 Screenshots on Spark-D: `~/aerobeat-songprep2/out-1xlab-cancel/{cancel-load,results-home}-{base,cand}/`.
 
+Flat e2e on Spark-D (`scripts/e2e-integration.mjs --local --journey=round5-first-vertical
+--round5-mode=flat --round5-play-mode=flow --round5-input=mouse`, SwiftShader):
+
+- base `bf193c3b`: PASS 245/245. Final Home stays winter-holidays (no theme change after gameplay).
+- candidate `ffbc7c24`: the first run failed 229/230 at "native Resume reaches actual playing".
+  That step is pause/resume timing, which this change does not touch. An immediate rerun
+  PASSED 245/245, and its log shows `final Home: flat theme change winter-holidays -> frutiger-aqua`.
+- Logs: `~/aerobeat-songprep2/out-1xlab-flat-e2e{,-base}.txt`.
+
+Review (fresh reviewer subagent): GO, no blockers. Its test-comment nit is fixed in `aa9ad104`.
+Its unlikely-bug finding is filed as `aerobeat-web-assembly-253gy`: cancel a load, then leave
+Home before the load settles, and the playlist theme stays (cosmetic). Recommendation: leave it.
+
 ## (b) POTD → Home → POTD hitch (measurement)
 
 Driver: `~/aerobeat-songprep2/drv/hitch-1xlab.mjs` on Spark-D, IWER Quest 3, guest, candidate
