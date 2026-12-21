@@ -261,7 +261,7 @@ function fixture({storage, search = ''} = {}) {
     return screen;
   };
   const context = {
-    setTimeout, clearTimeout,
+    setTimeout, clearTimeout, performance,
     feverEnvelope: createFeverEnvelope(),
     createGlobalScores, leaderboardPreference, publicSharing, leaderboardBoard, leaderboardRun, crypto: webcrypto,
     boardChoices, createSongBoards, songBoard,
