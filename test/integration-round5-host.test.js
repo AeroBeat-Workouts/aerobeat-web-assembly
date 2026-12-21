@@ -2468,3 +2468,32 @@ test('failed initial content request exposes its real error and refreshes the mo
   assert.deepEqual(f.updates, ['home']);
   assert.equal(f.failures.length, 1);
 });
+
+test('a BeatSaver Search song can be bookmarked like a playlist and appears in Library Bookmarks (a4to5)', () => {
+  const values = new Map();
+  const storage = { get length() { return values.size; }, key: i => [...values.keys()][i] ?? null,
+    getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key) };
+  const song = { id: '29BE2', provider: 'beatsaver', mapId: '29BE2', versionHash: '1d206e4bf8e982160562e895917cc19d06de9fbc',
+    name: 'Im Here', songName: 'Im Here', artist: 'Sonic Frontiers OST', mapper: 'Flower_Power', seconds: 101, beatsaverDifficulties: [5] };
+  const open = () => {
+    const { context: c, part } = fixture();
+    c.pickerStorage = () => storage;
+    c.auth.athlete = { athleteId: 'one' };
+    c.musicIdentity = () => null; c.myMusic = { owner: null };
+    c.probe.selectPlaylist({ id: `beatsaver:29BE2@${song.versionHash}`, name: song.songName, owner: song.mapper,
+      source: 'beatsaver-search', cover: null, maps: [{ ...song }] });
+    return { c, button: part('preview-bookmark'), saved: () => c.primaryView().model.playlist.saved,
+      bookmarks: () => Array.from(c.libraryView('library').libraryFeeds.bookmarks, p => p.maps[0].mapId) };
+  };
+  const first = open();
+  assert.equal(first.button.disabled, false);
+  assert.equal(first.saved(), false);
+  first.button.onSelect(first.button);
+  assert.equal(first.saved(), true);
+  assert.deepEqual(first.bookmarks(), ['29BE2']);
+  const fresh = open();
+  assert.equal(fresh.saved(), true);
+  assert.equal(fresh.c.libraryView('library').libraryFeeds.bookmarks[0].source, 'beatsaver-search');
+  fresh.button.onSelect(fresh.button);
+  assert.deepEqual(fresh.bookmarks(), []);
+});
