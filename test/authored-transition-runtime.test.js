@@ -261,6 +261,31 @@ test('Mixed finish cancels a late first Boxing entry and its dependent stance pr
   assert.equal(authoredTransitionStateAt(prepared.timeline, 49500).cue, null);
 });
 
+// n60jx: a stored Mixed package (Spider Dance 198f3, heuristic 1.2.8) put a stance
+// switch 3.6 s before the song ended, after its last note.
+test('Mixed drops stance switches in the final four seconds or after the last played note', async t => {
+  const data = await fixture();
+  // Notes at 1 s (Flow), 14 s and 46 s (Boxing after the single 10 s cut).
+  for (const [songMs, beat, kept] of [[60000, 39, true], [60000, 94, false], [48500, 88, false], [50000, 88, true]]) {
+    const bundle = structuredClone(data.bundle), annotations = bundle.musicalVariants, mixed = annotations.plans[0];
+    annotations.durationMs = songMs;
+    mixed.transitions = [mixed.transitions[0]];
+    annotations.stanceActions = bakeAuthoredStanceActions({ timing, durationMs: songMs, actions: [{ id: 'stance', authoredBeat: beat, targetStance: 'right-front' }], mixedPlan: mixed, occupiedIntervalsMs: [], transitionPlans: [{ plan: mixed, recoveryMs: policy.recoveryMs }] });
+    assert.equal(annotations.stanceActions.length, 1);
+    const [action] = annotations.stanceActions;
+    const [binary] = await exportConvertedPackages({ bundle, song: data.audio });
+    const content = await load(binary.bytes, data.packageId);
+    t.after(() => content.destroy());
+    const prepared = await prepareAuthoredTransitionContent(content, { selection: selection(data.packageId), xr: true });
+    const label = `${songMs} ms song, stance ${action.startTimeMs}-${action.endTimeMs} ms`;
+    assert.equal(prepared.timeline.stanceActions.length, kept ? 1 : 0, label);
+    assert.equal(prepared.timeline.cues.some(cue => cue.kind === 'stance'), kept, label);
+    assert.equal(authoredTransitionStateAt(prepared.timeline, action.startTimeMs).cue?.kind, kept ? 'stance' : undefined, label);
+    assert.equal(authoredTransitionStateAt(prepared.timeline, songMs).targetStance, kept ? 'right_front' : null, label);
+    assert.equal(prepared.timeline.modeTransitions.length, 1, 'mode cuts are unchanged');
+  }
+});
+
 function frozenTree(value) {
   if (value && typeof value === 'object') {
     assert.ok(Object.isFrozen(value));
