@@ -2,7 +2,7 @@
 
 In progress · aerobeat-web-assembly-fmzs2 · session-1916e207-b959-47b5-9d19-a0b68fb43901 · Goal cap: Maximum safe integer
 
-**Decision:** Keep the approved left panel. Completion must agree with covers even when scores cannot load. Client inventory sent to bb75 before fixes. Next: test the shared completion and independent score states against controlled responses. Service confirmation pending from a647.
+**Decision:** Keep the approved left panel. Completion must agree with covers even when scores cannot load. Open playlist Personal first where available. Show only supplied counts. Next: exercise the combined Game with offline responses on Spark D, then check finish → reopen in flat and emulated Quest. Do not publish.
 
 ## Tasks and references
 
@@ -49,7 +49,15 @@ Verification test: finish a one-map API playlist, reopen immediately and compare
 
 Related files/components: app.js, preview-screen-model.js, song-boards.js, global-scores.js, playlist-scores.js, api-content.js, leaderboard-run.js and shared UI preview.js.
 
-Remaining uncertainty: raw fallback can be unranked; song lookup uses mapId or id while writes use songId. No ordinary mismatch proven. Await a647 on Pro write, eligibility and read evidence.
+Remaining uncertainty: raw fallback can be unranked; song lookup uses mapId or id while writes use songId. No ordinary mismatch proven. No account-specific write evidence.
+
+## Integration checkpoint · Dec 22, 3:16 PM ET
+
+Service 665d588 (offline draft) returns completionCount on signed Personal playlist reads and on song reads with provider and stable ID. Playlist counts exclude partial sessions. Global eligibility is separate; a saved activity need not rank. a647 reports 21/21 service tests. This is not installed proof.
+
+Game 2272d816 and 756addc2, UI 3cdf1d0: separate unavailable, loading and empty copy; preserve known completion; show dates and own Global highlight. Friends disabled uses “Results unavailable” alone pending a decision. UI child 05f44683 completed; menu kit API validation passed. Child 15426590 prepared the IWER controls, not runtime proof. Both READMEs updated.
+
+Combine with cs2px through 87d55415, including startup fix 5128ecff. Resolve primaryView with completionState, boardMap and Friends flags. Preserve the pending Home read sharing when integrating. Temporary combined fdd970f9 built integration-DAXPPPiO.js. Four suites passed 170/177 with the same seven existing Play, modifier, Library, Pause and navigation failures as baseline. Final whole-count guard and empty-copy model test passed separately; rebuild before final captures. Offline Guest flat run started under the shared lock. Finish/reopen, reference comparison, fresh review and Latest remain unverified.
 
 ## Initial evidence
 
