@@ -763,6 +763,25 @@ test('Playlist Complete: two panels, Review and Home, partial/hazard tags, modif
   }
 });
 
+test('Playlist Complete staggers rows without repainting them; Review skips and leaving stops the ticker', () => {
+  for (const xr of [false, true]) {
+    const workout = playlistWorkout(4);
+    const f = fixture(renderResultsV2, { xr, title: workout.name, end: 'completed', total: 4, completedCount: 3, workout });
+    try {
+      const rows = workout.songs.map((_, i) => f.find(`results-song-${i}`));
+      const paints = rows.map(row => row.redraws);
+      f.tick(); f.tick(250);
+      assert.deepEqual(rows.map(row => row.fade), [1, 0, 0, 0]);
+      assert.deepEqual(rows.map(row => row.redraws), paints);
+      f.press('results-review');
+      assert.ok(f.draw('results-ring').painted.includes('92.6%'));
+      assert.equal(f.find('results-song-3').baseFade, 1);
+      f.press('results-home'); assert.deepEqual(f.calls, [['home']]);
+    } finally { f.cleanup(); }
+    assert.equal(f.listeners.size, 0);
+  }
+});
+
 test('Playlist Review distinguishes unavailable Fever from a measured zero', () => {
   const workout = playlistWorkout(3);
   Object.assign(workout.songs[1], { feverShare: 0, feverIntervals: [] });
