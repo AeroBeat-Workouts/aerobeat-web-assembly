@@ -2275,6 +2275,14 @@ export class AeroGame extends HTMLElement {
     const hosted = renderer.describe?.().hosted;
     if (hosted?.parked && renderer.app === host.app) return true;
     if (hosted?.active) return false;
+    // attachHosted destroys the standalone app. Let pending GLB callbacks use
+    // its texture handlers first, but never wait on shader warm-up or a hung load.
+    if (renderer.app && renderer.app !== host.app && renderer.gameplayAssetLoader?.state === "loading") {
+      const now = performance.now();
+      if (this.pendingPark?.app !== renderer.app) this.pendingPark = { app: renderer.app, deadline: now + 1000 };
+      if (now < this.pendingPark.deadline) return false; // Menu retries every 500 ms.
+    }
+    this.pendingPark = null;
     renderer.attachHosted(host);
     renderer.parkHosted();
     return true;
