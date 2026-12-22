@@ -4,9 +4,19 @@ In progress · aerobeat-web-assembly-fmzs2 · session-1916e207-b959-47b5-9d19-a0
 
 **Decision:** Keep the approved left panel. Completion must agree with covers even when scores cannot load. Open playlist Personal first where available. Show only supplied counts. Next: apply Derrick’s playlist choice via bb75, then repeat affected captures and independent review. Do not publish. Mirror: Assembly #2192.
 
-## Next check · Dec 22, 4:38 PM ET
+## Awaiting design choice · Dec 22, 4:45 PM ET
+
+Sent three 1600×1000 synthetic Game captures to bb75: /tmp/preview1916/awards/paid-grade.png, paid-fever.png and paid-old-settled.png. Spark D browser-slot, mmLMgoKY, local detached UI d520d99 extracts the real Results painter from 1d31aa1f. No new release pins. Discard paid-old.png: still mid-transition. Thirty more frames showed the old gold check. All three show 46,650 on Dec 12 and four completions. This is a proposal, not proof of saved awards or a golden comparison.
+
+Merged 37df36de at 80ec1c36 on fix/preview-left. After feeding the retry helper to the background test, 42/42 focused checks and 1/1 Personal host check passed on Spark D (wf-fixed.log), including one immediate request for day nine. No change to production code for this fixture fix. Await design and service direction before changing the release layout. Recheck with cs2px and the final account retry pin.
+
+## Request · Dec 22, 4:38 PM ET
 
 Derrick requested A with the Playlist Complete grade for the highest-scoring run and its Fever visual if kept. Build three offline Game examples: grade, grade plus Fever, and legacy check. Import the actual Results painters. No golden change or publish yet. Service owner a647 confirmed that Personal returns only points and date for the winning run. Future finishes would need to send the Results grade, accuracy and explicit feverKept; validate and return optional fields only from that run. No backfill. Integrate shared reads from 37df36de after the examples.
+
+## Shared read diagnosis · Dec 22, 4:43 PM ET
+
+Problem: Preview must fetch the queued daily immediately, once. Observed symptom: `readScore is not defined` in the background read test at line 175, before sending the request. Root cause: the test runs only a slice of app.js in a separate JavaScript context. It omits the imported retry helper. Evidence: test/integration-background-reads.test.js:98–104; wf-check.log:44–59. Failed approaches: merging the round5 host stub alone did not affect this separate fixture. Queue timing is unlikely: the reference fails before readNow runs. Corrective action: supply the real helper in this context. Verification test: run the queued daily case before and after with no production edits; require one request and the returned points. Related files: score-read.js and both host fixtures. Remaining uncertainty: rerun the full background suite. The wider 31/34 filter also hit two known baseline failures (modifier readiness and native Library).
 
 ## Earlier comparison · Dec 22, 4:06 PM ET
 

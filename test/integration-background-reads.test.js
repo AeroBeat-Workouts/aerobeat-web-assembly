@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { readScore } from '../src/integration/score-read.js';
 import { createBackgroundReads } from '../src/integration/background-reads.js';
 import { createFriendsController } from '../src/integration/friends.js';
 
@@ -95,7 +96,7 @@ function home() {
   }), friends: {} } };
   const vertical = { route: 'home' };
   const days = Array.from({ length: 9 }, (_, i) => ({ id: `day-${i + 1}` }));
-  const context = vm.createContext({ auth, vertical, createBackgroundReads, contentReady: Promise.resolve(),
+  const context = vm.createContext({ auth, vertical, readScore, createBackgroundReads, contentReady: Promise.resolve(),
     content: { playlistOfTheDay: { id: 'today' } }, priorDailies: () => days, friendsCtl: undefined, round5Host: { active: true },
     refreshRound5: () => shown.push([...vertical.homeChecks.scores]), refreshScores() {} });
   vm.runInContext([slice('// Non-urgent reads share', '/** The public site'),
