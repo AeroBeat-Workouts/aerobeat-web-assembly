@@ -377,14 +377,14 @@ test("actual next preparation progresses DURING N even when idle scheduler withh
 });
 
 import * as activity from '../src/activity-calories.js';
-import { fullPlaylistRun, saveGuestScore } from '../src/integration/playlist-scores.js';
+import { fullPlaylistRun, workoutPlaylist, saveGuestScore } from '../src/integration/playlist-scores.js';
 import { leaderboardRun } from '../src/integration/leaderboard-run.js';
 import { completedWorkout, workoutBoard } from '../src/integration/workout-result.js';
 import { workoutGrade } from '@aerobeat/web-ui/screens';
 
 // Join the ACTUAL producer and hosted-start methods to the ACTUAL update callback.
 // Do not fabricate fields on run: doing so hid the nonexistent advance flag regression.
-function producedHostRun({ auth = { athlete: null }, posted, xr = false, hostedAdvance = true, active = true, purpose = 'play', single = false, unavailable = [], playlistTheme = null,
+function producedHostRun({ auth = { athlete: null }, posted, xr = false, hostedAdvance = true, active = true, purpose = 'play', single = false, standalone, unavailable = [], playlistTheme = null,
   choices = { mode: 'flow', lane: 'off', knees: true }, calibrationGate = Promise.resolve(), downloaded = false, extraMap = false, previewModifiers,
   download = async song => async () => ({ collectionId: song.id, packageId: song.id }) } = {}) {
   const app = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
@@ -405,6 +405,7 @@ function producedHostRun({ auth = { athlete: null }, posted, xr = false, hostedA
   let world = 'frutiger-aqua'; const switches = [], results = [];
   const ending = app.slice(app.indexOf('function songEnded('), app.indexOf('// Flat and VR: hosted teardown'));
   const maps = [{ id: 'current', songName: 'Current' }, { id: 'next', songName: 'Next' }, { id: 'not-next', songName: 'Later' }, ...(extraMap ? [{ id: 'fourth', songName: 'Fourth' }] : [])];
+  if (standalone) maps.splice(0, maps.length, standalone);
   const playlist = { name: 'Unit playlist', maps }, state = { mode: 'menu', run: null, athleteTier: 'paid', beatEffects: true }, calls = [], views = [], mounts = [], hostCalls = [], takes = [], authored = [], setups = [], ended = [], finishes = [];
   const snapshot = { session: { state: 'playing', purpose } }, startingHost = deferred(), entered = deferred(), hosting = { promise: startingHost.promise };
   const flatUi = {}, listeners = {}, cleanup = { promise: Promise.resolve() }, endCalls = [], updates = [], notes = [];
@@ -418,6 +419,7 @@ function producedHostRun({ auth = { athlete: null }, posted, xr = false, hostedA
   const host = async (host, selection, options) => { hostCalls.push({ host, selection, options }); entered.resolve(); await hosting.promise; };
   const menu = { xr: { active: xr && active }, app: {}, context: { camera: {} }, rig: {}, hidden: false, setHidden(value) { this.hidden = value; } };
   const game = { setWebcamCalibrationCaptureEnabled(enabled){assert.equal(enabled,false,'ordinary workout transitions never enable body measurement');}, hostedAdvance, graph: { gameplay: { getSnapshot: () => snapshot } }, playInHosted: host, playInHostedVr: host,
+    setSongLeaderboard(board) { vertical.nativeBoard = board; },
     setAthleteDifficulty() {}, getWorkoutModifiersSnapshot: () => ({ ...engineModifiers }),
     // SDK spy: records what Start applies and how many native entries preceded it.
     setWorkoutModifiers: async modifiers => { modifierCalls.push({ modifiers: { ...modifiers }, hostCallsBefore: hostCalls.length }); engineModifiers = { ...modifiers, locked: false }; },
@@ -431,7 +433,7 @@ function producedHostRun({ auth = { athlete: null }, posted, xr = false, hostedA
   const api = vm.runInNewContext(`let starting = false; ${artwork}; ${week}; ${identity}; ${closeCalibration}; ${source}; ${recovery}; ${sync}; ${ending}; ${back}; ${endHandler}; ${homeTheme};
     ({startRun, playDownloaded, playSong, retrySongPreparation, skipPreparingSong, stopHostedForNavigation, exitActiveWorkout, endWorkout, backToMenu, refreshSongPreparation, flatGameView, syncBetween, syncFlatGameplay});`, {
     ...timers, playCountdown, NEXT_SONG_LOOKAHEAD_DELAY_MS, songPreparationWait, AbortController, workoutVideo: async () => null, console: { warn() {}, error() {} }, createRunRecipe, selectedApiRecipe, applyRunAuthoredSelection, createSongPreparation, preparationFailureDetails, DOMException,
-    fullPlaylistRun, saveGuestScore, leaderboardRun, songBoard, completedWorkout, workoutBoard, workoutGrade, sessionBoards: new Map(),
+    fullPlaylistRun, workoutPlaylist, saveGuestScore, leaderboardRun, songBoard, songPosts: new Map(), completedWorkout, workoutBoard, workoutGrade, sessionBoards: new Map(),
     boardKey: playlist => playlist.id, publicBoard: { reset() {} }, feverEnvelope() {},
     ...activity, auth, vertical, isApiPlaylist: p => p.source === 'aerobeat-api', crypto: globalThis.crypto, videoEnabled: () => false, refreshRound5: () => updates.push(vertical.homeWeek), isThemePickerTier: () => false, readPlaylistThemeToggle: () => true, pickerStorage: () => null,
     calibrationUi: { busy: false, complete: true }, calibrationProfile: { inputMode: () => xr ? 'vr' : 'webcam' },
@@ -568,6 +570,41 @@ test('actual playlist and downloaded producers freeze choices before calibration
     assert.equal(f.hostCalls[0].host.parent, f.menu.rig);
     f.startingHost.resolve(); await f.started;
     assert.equal(f.mounts[0], run);
+  }
+});
+
+test('a single from any provider shares its native completion with Recent and Home', async () => {
+  for (const provider of ['beatsaver', 'future']) {
+    const paths = [], posted = deferred(), song = deferred();
+    const auth = { athlete: { athleteId: 'a' }, api: { async request(path) { paths.push(path); return {}; } } };
+    const standalone = { provider, mapId: 'face1', id: 'face1', songName: 'Spider Dance' };
+    const f = producedHostRun({ standalone, auth, posted: posted.promise });
+    f.startingHost.resolve(); await f.started;
+    const key = `${provider}:face1`;
+    const refreshed = [];
+    f.vertical.searchController = { refreshPlayed: map => refreshed.push(map) };
+    assert.equal(f.vertical.nativeBoard.song, key);
+    assert.equal(f.vertical.nativeBoard.playlist, key);
+    assert.equal(f.vertical.nativeBoard.id, 'face1');
+    f.listeners['aerobeat-hosted-play-end']({ detail: { reason: 'completed', summary: { score: 42, timelinePositionMs: 90000,
+      songPost: { id: 'face1', pending: song.promise } } } });
+    assert.equal(f.finishes.length, 1);
+    const [[playlist, finish]] = f.finishes;
+    assert.equal(playlist.id, key);
+    assert.equal(finish.completionId, f.vertical.nativeBoard.completionId);
+    assert.equal(finish.partial, false);
+    assert.equal(finish.durationSec, 90);
+    assert.equal(f.vertical.lastWorkout.playlist, playlist);
+    assert.ok(f.vertical.completedSongs.has(key));
+    await tick();
+    assert.deepEqual(refreshed, []);
+    assert.equal(paths.length, 0);
+    posted.resolve(201); await tick();
+    assert.deepEqual(refreshed, []);
+    assert.equal(paths.length, 0);
+    song.resolve(201); await tick();
+    assert.deepEqual(refreshed, [standalone]);
+    assert.match(paths[0], /^\/v1\/me\?tz=/);
   }
 });
 

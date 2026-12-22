@@ -19,7 +19,11 @@ export function previewScreenModel(view) {
       ? [2, 3, 4, 5].filter(level => tracks.every(map => !map.library && map.provider === 'beatsaver' &&
           Array.isArray(map.beatsaverDifficulties) && map.beatsaverDifficulties.includes(level))) : [];
     const beatsaverAvailable = beatsaverDifficulties.length > 0;
-    return { difficulty, charts, chartsLocked: !beatsaverAvailable, beatsaverAvailable, beatsaverDifficulties };
+    // A BeatSaver song whose mapper charts are not hosted yet (cd1v7): say so instead of only
+    // greying the levels. Flow without lanes/knees is the only mode BeatSaver charts can play.
+    const beatsaverPreparing = !beatsaverAvailable && view.mode === 'flow' && view.lane === 'off' && !view.knees
+      && tracks.some(map => !map.library && map.provider === 'beatsaver' && !map.beatsaverDifficulties?.length);
+    return { difficulty, charts, chartsLocked: !beatsaverAvailable, beatsaverAvailable, beatsaverDifficulties, beatsaverPreparing };
   };
   const settings = choices(maps.filter(map => !map.removed), view.difficulty, view.charts);
   const hand = view.modifiers.oneHanded === null ? 'off'
@@ -44,10 +48,13 @@ export function previewScreenModel(view) {
     return {
       id: map.id ?? map.mapId ?? map.collectionId,
       title: copy(map.songName), artist: copy(map.artist), length: length(map.seconds),
+      playedBefore: view.completedSongs?.has(`${map.provider}:${map.songId ?? map.mapId ?? map.id}`) ||
+        (view.selectedSongId === (map.songId ?? map.mapId ?? map.id) && finite(view.songProgress?.mine?.points)),
       description: privateNotice,
+      reportOptions: ISSUE_CHOICES,
       ...(modeScoreLines && { modeScoreLines }),
       source: (edit?.charts ?? settings.charts) === 'beatsaver'
-        ? { kind: 'beatsaver', label: 'BeatSaver', mapper: map.mapper ?? null, logo: null }
+        ? { kind: 'beatsaver', label: 'BeatSaver', mapper: map.mapper ?? null, logo: providerIcons.beatsaver ?? null }
         : { kind: 'aerobeat', label: 'AeroBeat', mapper: null, logo: view.providerLogo ?? null },
       settings: choices([map], edit?.difficulty ?? settings.difficulty, edit?.charts ?? settings.charts),
       skipped: Boolean(map.removed || edit?.skipped), overridden: Boolean(edit), playEnabled: !map.removed,
@@ -75,7 +82,11 @@ export function previewScreenModel(view) {
   const best = score('Personal Best', mine);
   const latest = score('Last', last);
   const board = view.signedIn ? friends.filter(friend => finite(friend.points) && copy(friend.handle).trim()) : [];
-  if (!view.songProgress && view.signedIn && best && board.length) board.push({ handle: 'You', points: mine.points, self: true });
+  if (!view.songProgress && view.signedIn && best && board.length) board.push({ handle: 'You', points: mine.points, self: true, profileIconId: mine.profileIconId });
+  const ranking = (row, self, ...details) => {
+    const iconId = copy(row.profileIconId).trim();
+    return [row.handle, points(row.points), self, ...(iconId ? [details[0], details[1], iconId] : details)];
+  };
   const playlistBest = score('Personal Best', view.progress?.mine);
   const playlistLatest = score('Last', view.progress?.last);
   const progress = {
@@ -83,10 +94,10 @@ export function previewScreenModel(view) {
     kind: 'scores', best, last: latest,
     completions: finite(completions) ? `${completions} ${completions === 1 ? 'completion' : 'completions'}` : null,
     friends: board.sort((a, b) => b.points - a.points)
-      .map(row => view.songProgress ? [row.handle, points(row.points), row.handle === 'You', row.rank, date(row)]
-        : [row.handle, points(row.points), row.self === true]),
+      .map(row => view.songProgress ? ranking(row, row.handle === 'You', row.rank, date(row))
+        : ranking(row, row.self === true)),
     global: (view.globalScores?.rows ?? []).filter(row => finite(row?.points) && copy(row.handle).trim() && Number.isInteger(row.rank) && row.rank > 0)
-      .slice(0, 10).map(row => [row.handle, points(row.points), false, row.rank, ...(row.achievedAt ? [date(row)] : [])]),
+      .slice(0, 10).map(row => ranking(row, false, row.rank, ...(row.achievedAt ? [date(row)] : []))),
     audienceCopy: {
       friends: { label: 'Friends', detail: !view.signedIn ? 'Sign in to see friend scores.'
         : loading ? 'Loading friend scores…' : 'No friend scores yet.' },
@@ -131,10 +142,11 @@ export function previewScreenModel(view) {
           ...(rate !== null && rate !== 1 && { scoreLine: modifierScoreLine({ speed: rate }) }) }),
       modifier('seated', 'Seated', view.modifiers.seated, false),
       modifier('video', 'Video', view.video !== false, false, { kind: 'video' }),
-      modifier('mirror', 'Mirror', view.modifiers.mirror, true),
-      modifier('ghostNotes', 'Ghost Notes', view.modifiers.ghostNotes, true, { reason: 'Notes fade as they approach.', scoreLine: modifierScoreLine({ ghostNotes: true }) }),
-      modifier('noHop', 'No Hop', view.modifiers.noHop, true, { reason: 'Notes, obstacles and bombs approach without hopping.' }),
-      modifier('beatEffects', 'Beat Effects', view.modifiers.beatEffects !== false, false, { reason: 'Theme beat motion and Fever visuals. Does not change scoring.' }),
+      modifier('mirror', 'Mirror', view.modifiers.mirror, true, { reason: 'Reverses left and right notes to spice up your workout' }),
+      modifier('ghostNotes', 'Ghost Notes', view.modifiers.ghostNotes, true, { reason: 'Notes fade out as they approach for an extra challenge', scoreLine: modifierScoreLine({ ghostNotes: true }) }),
+      modifier('noHop', 'No Hop', view.modifiers.noHop, true, { reason: 'Notes, obstacles and bombs glide in without hopping for a calmer workout' }),
+      modifier('earlySpawn', 'Early Spawn', view.modifiers.earlySpawn, true, { reason: 'Notes, obstacles and bombs appear farther away, giving you more time to react.', scoreLine: modifierScoreLine({ earlySpawn: true }) }),
+      modifier('beatEffects', 'Beat Effects', view.modifiers.beatEffects !== false, false, { reason: 'Theme visuals pulse with the beat and Fever without changing your score' }),
     ],
     settings,
     theme: theme ? { available: true, enabled: view.useTheme === true, locked: !view.themeAllowed,

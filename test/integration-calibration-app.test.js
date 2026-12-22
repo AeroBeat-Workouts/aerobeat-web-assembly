@@ -61,13 +61,14 @@ function host(rows = new Map()) {
   const vertical = { route: 'setup', input: null }, menu = { xr: { active: false,
     async enter(mode) { calls.push(['enter', mode]); this.active = true; menu.app.xr.session = {}; },
     async end() { calls.push('xr-end'); this.active = false; } }, app: { xr: { session: null } }, context: { camera: {} }, rig: {}, async setPlace() {} };
-  const context = vm.createContext({ URLSearchParams, location: { search: '' }, pendingPreview: false, calibrationUi: ui, calibrationProfile: profile, game, auth, authReady: Promise.resolve(), vertical, menu,
+  const context = vm.createContext({ URLSearchParams, location: { search: '' }, pendingReview: false, calibrationUi: ui, calibrationProfile: profile, game, auth, authReady: Promise.resolve(), vertical, menu,
     state: { mode: 'menu' }, starting: false, Date, JSON, Error, message: e => e.message,
     round5Host: { active: true, update() {} }, stopMenuCamera() {}, refreshRound5() {}, gameplayMode: () => 'flow',
     showRound5(route) { routes.push(route); vertical.route = route; }, say: text => notices.push(text),
     note: { textContent: '' },
     // Unrelated auth boundaries remain doubles; applyAthlete itself is real.
     clearPreviewPreparation() {}, paidWorkoutAccess: () => true, syncDifficulty() {}, syncKitTheme() {},
+    accountChoices: () => null, currentProfileIcon: () => undefined,
     applyCaptureAccount: async () => {}, fetchPremiumPlaylists: async () => [], inbox: { load: async () => [] },
     settingsPlace: () => ({}), compactLibraryPlace: () => ({}), premiumPlaces: () => [], privacyPlace: () => ({}),
     myMusic: { refresh: async () => {} }, applyHomeTheme: async () => {}, refreshOwnBirthday: async () => {},
@@ -427,9 +428,24 @@ test('account download preserves real JSON/private-file links and retry UI, with
   assert.equal(h.vertical.accountBusy, false); assert.match(h.vertical.account.dataRights.status.text, /export unavailable/);
   assert.equal(h.vertical.account.dataRights.done.id, 'download-data');
   const exported = { schemaVersion: 1, account: { athleteId: 'adult' }, files: [{ downloadUrl: 'https://private.example/owned', expiresIn: 3600 }] };
-  h.auth.api.request = async path => { assert.equal(path, '/v1/me/data'); return { status: 200, body: exported }; };
-  await h.run('downloadAccountData()'); assert.deepEqual(h.downloads, [exported]); assert.match(h.notices.at(-1), /one hour/);
-  assert.deepEqual(h.profile.metrics(), envelope()); assert.equal(h.vertical.account.dataRights.done.id, 'data-done');
+  assert.equal(h.vertical.account.dataRights.done.label, 'Try again');
+  assert.deepEqual(h.downloads, []);
+  h.auth.api.request = async path => { requests++; assert.equal(path, '/v1/me/data'); return { status: 200, body: exported }; };
+  await h.run('downloadAccountData()');
+  assert.deepEqual(h.downloads, [exported], 'success automatically saves the JSON');
+  const { dataRights, downloadAgain } = h.vertical.account;
+  assert.equal(dataRights.status, null);
+  assert.match(dataRights.explanation[0].text, /Downloads.*one hour/);
+  assert.equal(dataRights.downloadAgain.id, 'download-again');
+  assert.equal(dataRights.downloadAgain.label, 'Download again');
+  assert.equal(dataRights.downloadAgain.disabled, false);
+  assert.equal(dataRights.done.id, 'data-done');
+  assert.equal(dataRights.done.label, 'Done');
+  assert.equal(dataRights.done.disabled, false);
+  downloadAgain();
+  assert.deepEqual(h.downloads, [exported, exported]);
+  assert.equal(requests, 2, 'Download again reuses the successful export');
+  assert.deepEqual(h.profile.metrics(), envelope());
 });
 test('failed account DELETE preserves identity/metrics and guarded retry after finally', async () => {
   const h = accountHost(); await save(h); h.ui.complete = true; const athlete = h.auth.athlete; let fail, requests = 0;

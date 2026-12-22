@@ -17,7 +17,8 @@ import { isBodyMetricsProfile } from '@aerobeat/web-input';
 import { isXrBodyMetrics } from '../src/xr-body-metrics.js';
 import { createCalibrationProfile, GUEST_CALIBRATION_KEY } from '../src/integration/calibration-profile.js';
 import * as activity from '../src/activity-calories.js';
-import { MOUSE_WORKOUT_TOAST } from '@aerobeat/web-ui/menu-kit';
+import { MOUSE_WORKOUT_TOAST, profileIcon } from '@aerobeat/web-ui/menu-kit';
+import { profileChoices } from '../src/integration/profile-choices.js';
 import { ONBOARDING_V2_ROUTES } from '../src/integration/onboarding-v2.js';
 import { buildIdentityText } from '../src/integration/build-identity.js';
 import { createRunRecipe, selectedApiRecipe } from '../src/integration/run-recipe.js';
@@ -51,7 +52,8 @@ import { previewQueue, shufflePreview } from '../src/integration/preview-order.j
 import { saveAthleteThemeId, isThemePickerTier, resolveTheme, readAthleteThemeId, readPlaylistThemeToggle } from '../src/integration/theme-picker.js';
 
 const source = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
-const block = source.slice(source.indexOf('function bindRound5('), source.indexOf('// Menu → game'));
+const block = source.slice(source.indexOf('function bindRound5('), source.indexOf('// Menu → game'))
+  .replace("import { profileChoices } from './profile-choices.js';", ''); // Supplied by the VM context.
 const resultsSource = source.slice(source.indexOf('function resultsView('), source.indexOf('/** Keep the menu world rendering;'));
 const itemSource = source.slice(source.indexOf('function onItem('), source.indexOf('function previewPlaylist('));
 const thumbnailImports = [...source.matchAll(/import (round5(?:Aqua|Aero)Preview) from "([^"]+)";/g)];
@@ -172,6 +174,28 @@ test('completed Guest run returns to the same Preview with its own score, never 
   assert.equal(c.primaryView().progress.mine.points, 2718);
 });
 
+test('cd1v7: a song BeatSaver override resets to the playlist defaults when the playlist leaves Flow', () => {
+  const f = fixture(), c = f.context;
+  let actions;
+  const render = c.renderPreviewV2;
+  c.renderPreviewV2 = (kit, view, callbacks) => { actions = callbacks; return render(kit, view, callbacks); };
+  const maps = [{ id: 'a1', mapId: 'a1', provider: 'beatsaver', songName: 'One', beatsaverDifficulties: [3, 4] },
+    { id: 'b2', mapId: 'b2', provider: 'beatsaver', songName: 'Two', beatsaverDifficulties: [3] }];
+  c.probe.selectPlaylist({ id: '42', source: 'beatsaver', name: 'List', maps });
+  actions.previewActions.setSongChoice('a1', 3, 'beatsaver');
+  actions.previewActions.setSongSkipped('b2', true);
+  let songs = c.primaryView().model.playlist.songs;
+  assert.equal(songs[0].settings.charts, 'beatsaver');
+  assert.equal(songs[0].settings.difficulty, 3);
+  c.probe.selectMode('mixed');
+  songs = c.primaryView().model.playlist.songs;
+  const playlist = c.primaryView().model.settings;
+  assert.equal(songs[0].settings.charts, playlist.charts, 'song chart provider returns to the playlist default');
+  assert.equal(songs[0].settings.difficulty, playlist.difficulty, 'song difficulty returns to the playlist default');
+  assert.equal(songs[0].overridden, false, 'no remaining override on the reset song');
+  assert.equal(songs[1].skipped, true, 'an unrelated skip survives the reset');
+});
+
 test('Preview retains the explicit provider/difficulty pair when Search reopens the same map', () => {
   const f = fixture(), c = f.context;
   let actions;
@@ -273,7 +297,7 @@ function fixture({storage, search = ''} = {}) {
     renderAudioV2, renderMoreV2, renderInfoAboutV2: settingsIntentSpy('info-v2', renderInfoAboutV2),
     renderAccountV2: settingsIntentSpy('account-v2', renderAccountV2),
     renderOptionsV2: settingsIntentSpy('options-v2', renderOptionsV2),
-    previewScreenModel, BRAND_PROVIDER_LOGO_URL: 'provider.svg', pendingPreview: false, pendingMusic: null, previewShareActions: () => ({}),
+    previewScreenModel, BRAND_PROVIDER_LOGO_URL: 'provider.svg', pendingReview: false, pendingMusic: null, previewShareActions: () => ({}),
     // Host intent/lifetime spies only; actual shared gameplay parts are covered in integration-gameplay-v2.test.js.
     renderPlayingV2: gameplayIntentSpy('playing-v2'),
     renderPausedV2: gameplayIntentSpy('paused-v2'),
@@ -347,8 +371,11 @@ function fixture({storage, search = ''} = {}) {
       calls.push(['preview-v2-render', view, actions]);
       return renderPreviewV2(kit, view, actions);
     },
-    homeCardView, feedView, isRemovedSong: () => false,
-    createRound5Host: (o) => createRound5Host({ ...o, makeKit: o.makeSharedKit }),
+    homeCardView, feedView, profileChoices, profileIcon, isRemovedSong: () => false,
+    createRound5Host(o) {
+      context.sharedRoutes = o.sharedRoutes;
+      return createRound5Host({ ...o, makeKit: o.makeSharedKit });
+    },
     accountSummarySpec, renderPlaylistPreview, renderOptions, renderSetup, renderSetupWebcam, renderDeviceSignIn,
     ISSUE_CHOICES, playlistIssueContext, issueFormUrl,
     Image: class {}, HTMLVideoElement: class {},
@@ -359,11 +386,13 @@ function fixture({storage, search = ''} = {}) {
     songEnded(...args) { calls.push(['song-ended', ...args]); },
     async startRun(...args) { calls.push(['play', ...args]); }, openRemovedPlaylist(p) { calls.push(['removed', p]); },
     applyHomeTheme() {}, previewPlaylist: () => daily, showAccountPlace() {}, startDeviceSignIn() { calls.push(['device']); },
+    sms: { open: false }, smsActions: () => ({}),
     message: (e) => String(e), say(s) { calls.push(['say', s]); }, isLocalBirthday: () => false,
   };
   context.isApiPlaylist = isApiPlaylist;
   context.priorDailies = priorDailies;
   vm.createContext(context);
+  vm.runInContext(source.slice(source.indexOf('function clearAccountDetails()'), source.indexOf('async function showAccountPlace()')), context);
   vm.runInContext(source.slice(source.indexOf('function dataAccountId()'), source.indexOf('function updateAccountDataView(')), context);
   vm.runInContext(source.match(/^const sessionBoards = .*;\nfunction boardKey\(playlist\) \{[\s\S]*?^\}/m)[0], context);
   context.videoPreference = videoPreference;
@@ -616,14 +645,14 @@ test('actual host rejects every paid modifier in both directions for non-entitle
   for (const tier of [null, 'free', 'dev']) {
     const f = fixture(), c = f.context; c.state.athleteTier = tier; c.menu.xr.active = true;
     const before = JSON.stringify(c.vertical), native = c.game.getWorkoutModifiersSnapshot();
-    for (const key of ['noObstacles', 'noBombs', 'mirror', 'ghostNotes', 'noHop']) for (const value of [true, false]) c.probe.selectPreviewModifier(key, value);
+    for (const key of ['noObstacles', 'noBombs', 'mirror', 'ghostNotes', 'noHop', 'earlySpawn']) for (const value of [true, false]) c.probe.selectPreviewModifier(key, value);
     for (const value of [1.25, .75, 1]) c.probe.selectPreviewModifier('speed', value);
     for (const value of ['90', '360', 'off']) c.probe.selectPreviewLane(value);
     for (const value of [true, false]) c.probe.selectPreviewKnees(value);
     await c.probe.selectMode('boxing'); await c.probe.selectMode('mixed');
     assert.equal(JSON.stringify(c.vertical), before, `${tier}: no paid request writes preferences`);
     assert.deepEqual(c.game.getWorkoutModifiersSnapshot(), native);
-    assert.equal(f.calls.filter(([key]) => key === 'say').length, 20, 'all directions fail at existing paid handler');
+    assert.equal(f.calls.filter(([key]) => key === 'say').length, 22, 'all directions fail at existing paid handler');
   }
 });
 
@@ -631,7 +660,7 @@ test('paid/admin modifier controls remain deferred and native active-run lock wi
   for (const tier of ['paid', 'admin']) {
     const f = fixture(), c = f.context; c.state.athleteTier = tier; c.menu.xr.active = true;
     c.probe.selectPlaylist(f.daily);
-    for (const key of ['noObstacles', 'noBombs', 'mirror', 'ghostNotes', 'noHop']) for (const value of [true, false]) {
+    for (const key of ['noObstacles', 'noBombs', 'mirror', 'ghostNotes', 'noHop', 'earlySpawn']) for (const value of [true, false]) {
       c.probe.selectPreviewModifier(key, value); assert.equal(c.primaryView().modifiers[key], value);
     }
     for (const value of [1.25, .75, 1]) { c.probe.selectPreviewModifier('speed', value); assert.equal(c.primaryView().modifiers.speed, value); }
@@ -805,6 +834,17 @@ test('Preview host delegates Issue without overlaying legacy account/utility chr
   const { reportPlaylist } = calls.findLast(row => row[0] === 'preview-v2-render')[2].previewActions;
   reportPlaylist('wrong', 'broken');
   reportPlaylist(daily.id, 'unknown');
+  // Song Issue (5x2lj) opens the same form, scoped to only that song.
+  const song = c.primaryView().model.playlist.songs[0];
+  assert.deepEqual(song.reportOptions, ISSUE_CHOICES);
+  const { reportSong } = calls.findLast(row => row[0] === 'preview-v2-render')[2].previewActions;
+  reportSong('missing', 'broken');
+  assert.equal(calls.some(call => call[0] === 'popup'), false);
+  reportSong(song.id, 'broken');
+  const form = new URL(calls.filter(call => call[0] === 'popup').at(-1)[1]);
+  assert.equal(form.searchParams.get('category'), 'broken');
+  assert.equal(form.searchParams.getAll('songKey').length <= 1, true);
+  calls.splice(0, calls.length, ...calls.filter(call => call[0] !== 'popup'));
   c.vertical.busy = true;
   reportPlaylist(daily.id, 'broken');
   c.vertical.busy = false;
@@ -850,7 +890,7 @@ test('real Preview modifier requests preserve native fields as deferred choices 
   await c.probe.selectPreviewModifier('noBombs',true);
   await c.probe.selectPreviewModifier('oneHanded','right');
   await c.probe.selectPreviewModifier('seated',true);
-  assert.deepEqual({...c.primaryView().modifiers},{seated:true,oneHanded:'right',speed:1,mirror:false,noObstacles:true,noBombs:true,ghostNotes:false,noHop:false,locked:false});
+  assert.deepEqual({...c.primaryView().modifiers},{seated:true,oneHanded:'right',speed:1,mirror:false,noObstacles:true,noBombs:true,ghostNotes:false,noHop:false,earlySpawn:false,locked:false});
   assert.equal(c.game.getWorkoutModifiersSnapshot().seated,false);
   assert.equal(f.snapshot.obstaclesEnabled,true);assert.equal(f.snapshot.untouched,'existing setup');
   assert.equal(f.calls.filter(v=>v[0]==='modifiers').length,0);
@@ -1830,6 +1870,7 @@ function installDevice(f) {
 
 test('device presenter uses display-only actual controller values; pending/cancel/stale/retry remain signal owned', async () => {
   const f = fixture(), { context: c, part } = f, pending = installDevice(f);
+  assert.ok(c.sharedRoutes.includes('sign-in'), 'device sign-in uses the shared kit');
   const first = c.deviceProbe.startDeviceSignIn();
   assert.equal(c.round5Host.route, 'sign-in'); assert.equal(c.vertical.device.status, 'starting');
   const start = { deviceCode: 'PRIVATE-CONTROLLER-ONLY', userCode: 'REAL8', verificationUri: 'https://example.test/link/', verificationUriComplete: 'https://example.test/link/?userCode=REAL8', expiresIn: 600 };
@@ -1837,7 +1878,7 @@ test('device presenter uses display-only actual controller values; pending/cance
   assert.equal(c.vertical.device.userCode, 'REAL8'); assert.equal(c.vertical.device.deviceCode, undefined);
   assert.equal(JSON.stringify(c.vertical.device).includes(start.deviceCode), false);
   pending[0].options.onPoll('authorization_pending'); assert.equal(part('device-code').id, id);
-  part('back').onSelect(); assert.equal(pending[0].options.signal.cancelled, true); assert.equal(c.round5Host.route, 'settings');
+  part('signin-cancel').onSelect(); assert.equal(pending[0].options.signal.cancelled, true); assert.equal(c.round5Host.route, 'settings');
   const second = c.deviceProbe.startDeviceSignIn();
   pending[0].options.onStart(start); pending[0].resolve('approved'); await first;
   assert.equal(c.vertical.device.status, 'starting'); assert.equal(f.calls.some(([k]) => k === 'device-approved'), false);
@@ -1854,9 +1895,13 @@ test('actual Settings/Account/Options bindings pass real identity/intents and re
   for (const route of ['settings', 'account', 'options']) {
     const supplied = route === 'account' ? { signedIn: true, rows: [{ id: 'download-data', label: 'Download my data' }] } : null;
     c.probe.showRound5(route, supplied);
-    const call = f.calls.findLast(v => v[0] === route + '-v2-render'), view = call[1], actions = call[2];
+    const call = f.calls.findLast(v => v[0] === route + '-v2-render');
+    assert.ok(call, f.calls.findLast(v => v[0] === 'say')?.[1] ?? route);
+    const [, view, actions] = call;
     assert.equal(view.signedIn, true); assert.equal(view.paid, true);
     assert.equal(view.handle, 'ActualAthlete#1234'); assert.equal(view.tierLabel, 'Premium');
+    assert.ok(f.part('v2-top-bar'), route);
+    assert.equal(f.part('v2-utility-back'), undefined, route);
     for (const key of ['account-chip', 'strip-fullscreen', 'strip-settings']) assert.equal(f.part(key), undefined);
     for (const name of ['home', 'search', 'library', 'friends', 'account', 'settings', 'calibrate', 'fullscreen']) assert.equal(typeof actions[name], 'function');
     if (route === 'settings') {
@@ -1910,7 +1955,7 @@ test('activated Friends/Privacy/Themes retain the same shared factory/framing', 
   assert.match(framing, /framedScreens: new Set\(\['home', 'weekly-goal', 'preview', 'results', 'search', 'library', 'create', 'archive', 'for-you', 'settings', 'audio', 'avatar', 'icon', 'achievements', 'multiplayer', 'settings-rewards', 'settings-more', 'settings-friends', 'privacy-policy', 'info', 'friends', 'account', 'options', 'privacy', 'themes', 'camera-menu-controls', \.\.\.ONBOARDING_V2_ROUTES\]\)/);
   const routes = source.match(/sharedRoutes: \[([^\]]+)\]/)?.[1];
   assert.ok(routes);
-  for (const route of ['home', 'preview', 'search', 'settings', 'friends', 'account', 'options', 'privacy', 'themes', 'playing', 'paused', 'between']) assert.ok(routes.includes(`"${route}"`), `shared route ${route}`);
+  for (const route of ['home', 'preview', 'search', 'library', 'lobby', 'create', 'recordings', 'removed', 'sign-in', 'settings', 'friends', 'account', 'options', 'privacy', 'themes', 'playing', 'paused', 'between']) assert.ok(routes.includes(`"${route}"`), `shared route ${route}`);
   assert.ok(routes.includes('...ONBOARDING_V2_ROUTES'));
   assert.doesNotMatch(routes, /["']more["']/);
   assert.doesNotMatch(source, /route === "more"/); // No standalone More destination.
@@ -2153,48 +2198,56 @@ test('Settings → Icon retains Guest choice, gates Premium and rejects retired 
   assert.equal(c.round5Host.route, 'icon');
   assert.ok(f.part('icon-premium-0').disabled);
   click('icon-free-1');
-  assert.equal(c.vertical.icon.id, 'tide-daybreak');
+  assert.equal(c.vertical.guestIcon, 'tide-daybreak');
   const retired = f.part('icon-free-2');
   click('v2-nav-settings');
   click('settings-icon');
   retired.onSelect(retired, {});
-  assert.equal(c.vertical.icon.id, 'tide-daybreak');
-  click('v2-nav-settings');
-  click('settings-icon');
+  assert.equal(c.vertical.guestIcon, 'tide-daybreak');
   click('icon-category-2');
   assert.ok(f.part('icon-premium-0').disabled);
   click('icon-free-0');
-  assert.equal(c.vertical.icon.id, 'cat');
+  assert.equal(c.vertical.guestIcon, 'male-ace');
   click('icon-category-3');
   click('icon-free-1');
-  assert.equal(c.vertical.icon.id, 'flower');
-  click('icon-category-4');
-  assert.ok(f.part('icon-free-0').disabled);
+  assert.equal(c.vertical.guestIcon, 'female-breeze');
+  click('v2-nav-settings');
+  click('settings-icon');
+  click('icon-free-0');
+  assert.equal(c.vertical.guestIcon, 'female-skye', 'reopens Style B');
   click('v2-nav-settings');
   c.auth.athlete = { athleteId: 'paid-user' };
   c.state.athleteTier = 'paid';
-  const paths = [];
-  c.auth.api = { request: async path => {
+  const paths = [], writes = [];
+  c.auth.api = { request: async (path, options) => {
     paths.push(path);
+    if (path === '/v1/me/prefs') {
+      writes.push([options.method, options.body.profileIconId]);
+      return { status: 200, body: { prefs: options.body } };
+    }
     return { status: 200, body: { achievements: [{ id: 'first-steps', earnedAt: null }, { id: 'aero', earnedAt: '2026-12-18T01:00:00Z' }] } };
   } };
   click('settings-icon');
   await new Promise(resolve => setImmediate(resolve));
   assert.deepEqual(paths, ['/v1/me/achievements']);
   click('icon-category-4');
-  assert.ok(f.part('icon-free-0').disabled);
   click('icon-free-1');
-  assert.equal(c.vertical.icon.id, 'aero');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(c.vertical.profile.get('profileIconId'), 'workout-jab');
   click('v2-nav-settings');
   click('settings-icon');
   await new Promise(resolve => setImmediate(resolve));
-  assert.ok(f.part('icon-free-0').disabled, 'reopens Achievements');
+  click('icon-free-0');
+  assert.equal(c.vertical.profile.get('profileIconId'), 'workout-slipstream', 'reopens Flow & Boxing');
   click('icon-category-0');
   click('icon-premium-0');
-  assert.equal(c.vertical.icon.id, 'tide-aurora');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(c.vertical.profile.get('profileIconId'), 'tide-aurora');
   c.state.athleteTier = 'free';
   click('icon-premium-1');
-  assert.equal(c.vertical.icon.id, 'tide-aurora');
+  assert.equal(c.vertical.profile.get('profileIconId'), 'tide-aurora');
+  assert.deepEqual(writes, [['PUT', 'workout-jab'], ['PUT', 'workout-slipstream'], ['PUT', 'tide-aurora']]);
+  assert.equal(c.vertical.guestIcon, 'female-skye');
 });
 
 test('Settings → Avatar retains selections on reopen and isolates retired controls and owners', () => {
@@ -2479,4 +2532,33 @@ test('failed initial content request exposes its real error and refreshes the mo
   assert.match(f.c.contentError, /Daily HTTP 503/);
   assert.deepEqual(f.updates, ['home']);
   assert.equal(f.failures.length, 1);
+});
+
+test('a BeatSaver Search song can be bookmarked like a playlist and appears in Library Bookmarks (a4to5)', () => {
+  const values = new Map();
+  const storage = { get length() { return values.size; }, key: i => [...values.keys()][i] ?? null,
+    getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key) };
+  const song = { id: '29BE2', provider: 'beatsaver', mapId: '29BE2', versionHash: '1d206e4bf8e982160562e895917cc19d06de9fbc',
+    name: 'Im Here', songName: 'Im Here', artist: 'Sonic Frontiers OST', mapper: 'Flower_Power', seconds: 101, beatsaverDifficulties: [5] };
+  const open = () => {
+    const { context: c, part } = fixture();
+    c.pickerStorage = () => storage;
+    c.auth.athlete = { athleteId: 'one' };
+    c.musicIdentity = () => null; c.myMusic = { owner: null };
+    c.probe.selectPlaylist({ id: `beatsaver:29BE2@${song.versionHash}`, name: song.songName, owner: song.mapper,
+      source: 'beatsaver-search', cover: null, maps: [{ ...song }] });
+    return { c, button: part('preview-bookmark'), saved: () => c.primaryView().model.playlist.saved,
+      bookmarks: () => Array.from(c.libraryView('library').libraryFeeds.bookmarks, p => p.maps[0].mapId) };
+  };
+  const first = open();
+  assert.equal(first.button.disabled, false);
+  assert.equal(first.saved(), false);
+  first.button.onSelect(first.button);
+  assert.equal(first.saved(), true);
+  assert.deepEqual(first.bookmarks(), ['29BE2']);
+  const fresh = open();
+  assert.equal(fresh.saved(), true);
+  assert.equal(fresh.c.libraryView('library').libraryFeeds.bookmarks[0].source, 'beatsaver-search');
+  fresh.button.onSelect(fresh.button);
+  assert.deepEqual(fresh.bookmarks(), []);
 });

@@ -62,7 +62,7 @@ function previewHost({tier = 'admin', lane = 'off', mode = 'mixed', xr = true, l
     renderPreviewV2:(_kit,data,callbacks)=>{view=data;actions=callbacks;return {};}, renderHomeV2:()=>({}), selectPlaylist(){}, applyHomeTheme:async()=>{},
     playlistView:p=>p, tierLabel:()=>'', isThemePickerTier:()=>false, getSearchController(){},
     previewScreenModel, themeCatalog:{themes:[]}, round5ThemePreviews:{}, imageFor:()=>null,
-    BRAND_PROVIDER_LOGO_URL:'provider.svg', pendingPreview:false, previewShareActions:()=>({}),
+    BRAND_PROVIDER_LOGO_URL:'provider.svg', pendingReview:false, currentProfileIcon:()=>undefined, previewShareActions:()=>({}),
     refreshRound5(){}, closeCalibrationForPlay:async()=>true, syncDifficulty(){}, applyPlaylistTheme:async()=>{},
     stopMenuCamera(){}, refreshSongPreparation(){}, showHosted(){}, mountFlatGameplay:()=>assert.fail('denied content cannot play'),
     requestRecalibration(){assert.fail('unexpected calibration')},

@@ -7,7 +7,19 @@ export function sharedMusicPath(owner, id) {
   if (!owner || !id || [owner, id].some(x => x === '.' || x === '..')) return null;
   return `/v1/music/shared/${encodeURIComponent(owner)}/${encodeURIComponent(id)}`;
 }
-export function previewShareActions({ playlist, menu, current, copied, browser = navigator, page = location }) {
+/** Async Clipboard needs a focused document, which an immersive Quest session is not;
+ * fall back to a selected-textarea copy, which only needs the select gesture (5x2lj). */
+async function copyText(browser, text, doc = globalThis.document) {
+  try { if (browser.clipboard?.writeText) { await browser.clipboard.writeText(text); return true; } }
+  catch { /* NotAllowedError: try the gesture-scoped copy below. */ }
+  if (!doc?.execCommand || !doc.body) return false;
+  const area = doc.createElement('textarea');
+  area.value = text; area.setAttribute('readonly', ''); area.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+  doc.body.appendChild(area);
+  try { area.select(); return doc.execCommand('copy') === true; } catch { return false; } finally { area.remove(); }
+}
+
+export function previewShareActions({ playlist, menu, current, copied, failed = () => {}, browser = navigator, page = location }) {
   if (!playlist?.id || playlist.removed || !playlist.maps.length ||
       (!browser.share && !browser.clipboard?.writeText)) return {};
   const music = playlist.source === 'my-music' && playlist.musicOwner && ['unlisted', 'public'].includes(playlist.visibility);
@@ -34,14 +46,18 @@ export function previewShareActions({ playlist, menu, current, copied, browser =
     const payload = { title, text: song?.artist ? `${title} — ${song.artist}` : title, url: url.href };
     const invoke = async () => {
       if (!current() || (part && (!part.alive || part.removing || part.disabled))) return;
+      // A headset has no visible share sheet, so VR copies the link and says so in the menu (5x2lj).
+      const xr = Boolean(menu.xr?.active);
       try {
-        if (browser.share && (!browser.canShare || browser.canShare(payload))) {
+        if (!xr && browser.share && (!browser.canShare || browser.canShare(payload))) {
           await browser.share(payload);
-        } else if (browser.clipboard?.writeText) {
-          await browser.clipboard.writeText(url.href);
+        } else if (await copyText(browser, url.href)) {
           if (current()) copied();
-        }
-      } catch { /* A rejected or cancelled share must not silently copy the link. */ }
+        } else if (current()) failed();
+      } catch (error) {
+        // A cancelled share sheet is the athlete's choice; any other failure must not look like success.
+        if (error?.name !== 'AbortError' && current()) failed();
+      }
     };
     if (input === 'xr' && menu.xr?.active) menu.xr.runAfterSelect(invoke);
     else void invoke();

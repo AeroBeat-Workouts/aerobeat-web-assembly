@@ -94,7 +94,7 @@ export function resultsFriendLine(p, points) {
 export function feedView(feed) {
   return (feed?.items ?? []).map((/** @type {Record<string, any>} */ i) => ({
     key: `${i.athleteId}/${i.id}`, owner: i.athleteId, workoutId: i.id, self: Boolean(i.self),
-    who: i.self ? "You" : name(i.handle),
+    who: i.self ? "You" : name(i.handle), profileIconId: i.profileIconId,
     what: `${i.playlist ? "a playlist" : "a song"} · ${fmt(i.minutes)} min · ${fmt(i.points)} points`,
     when: i.when,
     reactions: i.self ? null : REACTIONS.map((r) => ({ ...r, count: i.counts?.[r.id] ?? 0, mine: i.mine === r.id })),
@@ -105,7 +105,7 @@ export function feedView(feed) {
 /** This week: you first, then friends by most recent play; minutes only. @param {Record<string, any>} view */
 export function weekView(view) {
   const w = view?.week; if (!w) return null;
-  return { total: `Together: ${fmt(w.total)} minutes`, rows: w.rows.map((/** @type {Record<string, any>} */ r) => ({ who: r.self ? "You" : name(r.handle), minutes: `${fmt(r.minutes)} min` })) };
+  return { total: `Together: ${fmt(w.total)} minutes`, rows: w.rows.map((/** @type {Record<string, any>} */ r) => ({ who: r.self ? "You" : name(r.handle), profileIconId: r.profileIconId, minutes: `${fmt(r.minutes)} min` })) };
 }
 
 /** Privacy view: share switches with teen locks. @param {Record<string, any>} me */
@@ -214,8 +214,8 @@ export function createFriendsController({ api, onChange = () => {} }) {
     },
 
     // Views for the screens
-    requests: () => (state.list?.incoming ?? []).map((/** @type {Record<string, any>} */ r) => ({ id: r.athleteId, text: `${name(r.handle)} wants to be friends`, handle: r.handle })),
-    friends: () => (state.list?.friends ?? []).map((/** @type {Record<string, any>} */ f) => ({ id: f.athleteId, handle: f.handle, who: name(f.handle) })),
+    requests: () => (state.list?.incoming ?? []).map((/** @type {Record<string, any>} */ r) => ({ id: r.athleteId, text: `${name(r.handle)} wants to be friends`, handle: r.handle, profileIconId: r.profileIconId })),
+    friends: () => (state.list?.friends ?? []).map((/** @type {Record<string, any>} */ f) => ({ id: f.athleteId, handle: f.handle, who: name(f.handle), profileIconId: f.profileIconId })),
     feed: () => feedView(state.feed),
     week: () => weekView(state.view),
     referral: () => (state.referrals?.freeMonths ? { title: "You have a free month waiting", sub: "A friend you invited subscribed. Invite more: each friend who joins gets their first month free." } : { title: "Invite friends", sub: "Each friend who joins gets their first month free. When they've paid for a month, you get one too." }),

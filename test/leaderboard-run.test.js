@@ -1,6 +1,38 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { leaderboardBoard, leaderboardRun } from '../src/integration/leaderboard-run.js';
+import { workoutPlaylist } from '../src/integration/playlist-scores.js';
+
+function singleRun(source, map) {
+  const playlist = workoutPlaylist({ source, id: 'preview', maps: [map] });
+  return { ...run(), playlist, queue: [map], songs: [{ map, index: 0, score: 123, end: 'completed', difficulty: 3 }] };
+}
+
+test('completed non-catalog singles submit public song IDs while chart provider stays independent', () => {
+  for (const [source, map, id] of [
+    ['beatsaver-search', { provider: 'beatsaver', mapId: 'a1' }, 'a1'],
+    ['library', { provider: 'upload', mapId: 'a'.repeat(64), songId: 'public-42' }, 'public-42'],
+    ['future-search', { provider: 'future', mapId: 'Track42' }, 'Track42'],
+  ]) {
+    const r = singleRun(source, map);
+    assert.deepEqual(leaderboardRun(r), {
+      mode: 'mixed', difficulty: 'auto', provider: 'aerobeat', songs: [{ id, points: 123, difficulty: 3 }],
+    });
+    r.songs[0].end = 'stopped';
+    assert.equal(leaderboardRun(r), undefined);
+  }
+});
+
+test('private upload hashes and partial catalog queues cannot submit as singles', () => {
+  const hash = 'a'.repeat(64);
+  for (const songId of [undefined, hash, `upload:${hash}`]) {
+    assert.equal(leaderboardRun(singleRun('my-music', { provider: 'upload', mapId: hash, songId })), undefined);
+  }
+  const r = run();
+  r.queue.pop();
+  r.songs.pop();
+  assert.equal(leaderboardRun(r), undefined);
+});
 
 const choices = { mode: 'mixed', difficulty: 'auto', charts: 'aerobeat', maps: [{}, {}] };
 function run() {

@@ -33,6 +33,13 @@ function feed(filter, body, today) {
 // History contains identities, not playable queues. Resolve them against the current
 // athlete and released catalog, preserving server order rather than release date.
 async function recent(plays, view, actions, current) {
+  // Keep the last playable map available when external metadata is offline.
+  const last = view.lastWorkout;
+  const single = last?.playlist.singleSong && last.playlist;
+  if (single && last.accepted && !last.seen) {
+    if (plays?.some(play => play.song === single.id)) last.seen = true;
+    else plays = [{ kind: 'song_play', song: single.id }, ...(plays ?? [])];
+  }
   if (!plays?.length) return [];
   const playlists = new Map(), songs = new Map();
   function index(p) {
@@ -50,6 +57,7 @@ async function recent(plays, view, actions, current) {
   for (const map of songsPlaylist(view.music).maps) {
     if (map.songId) songs.set(`upload:${map.songId}`, map);
   }
+  if (single) songs.set(single.id, single.maps[0]);
   const missing = new Set(plays.filter(p => p.kind === 'playlist_play' && p.playlist && !playlists.has(p.playlist))
     .map(p => p.playlist));
   for (const id of missing) {
@@ -67,6 +75,7 @@ async function recent(plays, view, actions, current) {
     if (play.kind === 'playlist_play') return playlists.get(play.playlist);
     const map = play.kind === 'song_play' && songs.get(play.song);
     if (!map) return null;
+    if (single && play.song === single.id) return { ...single, completed: true };
     return { id: play.song, name: map.songName || map.name, source: map.provider === 'upload' ? 'my-music' : 'beatsaver-search',
       owner: map.mapper, cover: map.cover, maps: [map] };
   }).filter(Boolean);
@@ -85,14 +94,24 @@ function withCatalogDetails(playlist, actions) {
   }) };
 }
 
+function catalogOpener(playlist, actions) {
+  const first = playlist.maps[0];
+  for (const p of actions.catalog?.() ?? []) {
+    if (!p || p.removed || p.id !== playlist.id) continue;
+    const match = p.maps.find(m => m.id === first.id && m.provider === first.provider);
+    if (match?.cover || match?.coverVariants) return match;
+  }
+}
+
 function result(id, playlist, actions) {
   const { maps, name, completed } = playlist;
   const first = maps[0];
-  const cover = playlist.cover ?? first.cover ?? actions.catalog?.().find(p =>
-    p?.id === playlist.id && p.maps[0]?.id === first.id && p.maps[0].provider === first.provider)?.maps[0].cover;
+  const cached = !playlist.cover && !playlist.coverVariants && !first.cover && !first.coverVariants
+    ? catalogOpener(playlist, actions) : null;
+  const cover = playlist.cover ?? first.cover ?? cached?.cover;
   const total = playlist.totalSeconds ?? (maps.every(m => time(m.seconds))
     ? maps.reduce((sum, m) => sum + m.seconds, 0) : null);
-  const variants = playlist.coverVariants ?? (playlist.cover ? undefined : first.coverVariants);
+  const variants = playlist.coverVariants ?? (playlist.cover ? undefined : first.coverVariants ?? cached?.coverVariants);
   return { id, name, artwork: playlist.coverImage ?? (cover || variants ? actions.imageFor?.(cover, variants) : null) ?? null,
     duration: time(total) ?? undefined, completed: typeof completed === 'boolean' ? completed : undefined,
     songs: maps.map(m => ({ id: m.id, title: m.songName || m.name, length: time(m.seconds) })),
@@ -132,6 +151,11 @@ export function renderLibraryV2(kit, initial, actions) {
     refresh();
     if (!path) return;
     try {
+      const last = filter === 'recent' && view.lastWorkout;
+      if (last) {
+        last.accepted = await last.pending === 201;
+        if (!current()) return;
+      }
       const response = await actions.request(path);
       if (removed || token !== epoch) return;
       if (response.status !== 200) throw new Error('Library request failed');
@@ -139,11 +163,27 @@ export function renderLibraryV2(kit, initial, actions) {
         : feed(filter, response.body, view.today).sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
       if (!current()) return;
       remote = rows;
+      const played = last && rows.find(p => p.id === last.playlist.id);
+      if (played && last.artwork) void last.artwork.then(variants => {
+        if (!current() || !variants) return;
+        played.coverVariants = variants;
+        played.maps = [{ ...played.maps[0], coverVariants: variants }];
+        refresh();
+      });
     } catch {
       if (removed || token !== epoch) return;
       error = 'Could not load workouts.';
     }
     loading = false; refresh();
+    // Don't delay showing playable rows while resolving missing opener art.
+    if (filter !== 'popular' && filter !== 'for-you') return;
+    const missing = remote.filter(p => !p.cover && !p.coverVariants && !catalogOpener(p, actions))
+      .map(p => p.maps[0]).filter(m => m.provider === 'beatsaver' && !m.cover && !m.coverVariants);
+    if (!missing.length) return;
+    const details = await beatsaverDetails([{ songs: missing }], fetch);
+    if (!current()) return;
+    for (const map of missing) map.cover = details.get(map.mapId.toLowerCase())?.cover ?? null;
+    if (details.size) refresh();
   }
   return withPrimaryChrome(kit, initial, actions, 'library', () => {
     loading = paths.has(state.filter);

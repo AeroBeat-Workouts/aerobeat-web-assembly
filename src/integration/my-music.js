@@ -7,11 +7,11 @@
 //             Adding, creating, sharing and retrying are free for signed-in athletes.
 //   Songs     A library song is an API song: provider "upload", mapId = the file's SHA-256. It plays
 //             like any API playlist song (api-content.js prepare: package, then GET …/audio).
-//   Add song  Flat only (VR says "Add songs from a browser"): a small DOM overlay. A file is hashed
+//   Add song  The host opens the shared Upload Songs panel. A file is hashed
 //             in the browser by @aerobeat/web-hash, POST /v1/music/uploads gives a size-locked presigned
 //             PUT, the bytes go straight to S3, then POST …/complete queues the maps. A YouTube link
 //             is POST /v1/music/youtube. Both need the "I have the rights to upload this" box. The
-//             overlay polls GET /v1/music until the song is ready.
+//             controller polls GET /v1/music until the song is ready, failed or removed.
 //   Sharing   "New playlist" (from my ready songs) and "Share" (a friend checklist from GET
 //             /v1/friends, saved with PUT /v1/music/playlists/:id/shares).
 //
@@ -216,16 +216,15 @@ const OVERLAY_CSS = `
 .mm-card button{padding:9px 18px;border-radius:22px;border:2px solid #0B4566;background:#fff;color:#0B4566;font:600 15px system-ui,sans-serif;cursor:pointer}
 .mm-card button.mm-primary{background:#0B4566;color:#fff}
 .mm-card button:disabled{opacity:.45;cursor:default}
-.mm-card .mm-or{margin:10px 0 0;font-size:13px;opacity:.75}
 .mm-card .mm-progress{min-height:1.3em;margin:10px 0 0;font-weight:600}`;
 
 /**
  * The page's My Music: live controller, lazy glass renderer and flat forms.
  * @param {{request: Request, identity?: () => string | null | undefined, say: (text: string, ms?: number) => void, getMenu: () => Record<string, any> | null, tier: () => string | null,
  *   createRenderer: (callbacks: Omit<import('./my-music-kit.js').MusicKitOptions, 'host'>) => Pick<ReturnType<typeof import('./my-music-kit.js').createMusicKit>, 'show' | 'refresh' | 'close' | 'open' | 'tab'>,
- *   learnCopyright: () => void, play: (playlist: CatalogPlaylist, xr: boolean) => void, onChange?: () => void, fetch?: typeof fetch, document?: Document}} o
+ *   learnCopyright: () => void, play: (playlist: CatalogPlaylist, xr: boolean) => void, onAdd?: () => void, onChange?: () => void, fetch?: typeof fetch, document?: Document}} o
  */
-export function createMyMusic({ request: accountRequest, identity, say, getMenu, tier: accountTier, createRenderer, learnCopyright, play, onChange = () => {}, fetch: fetchImpl = globalThis.fetch.bind(globalThis), document: doc = globalThis.document }) {
+export function createMyMusic({ request: accountRequest, identity, say, getMenu, tier: accountTier, createRenderer, learnCopyright, play, onAdd, onChange = () => {}, fetch: fetchImpl = globalThis.fetch.bind(globalThis), document: doc = globalThis.document }) {
   const owner = identity?.();
   let disposed = false;
   const tier = () => disposed || (identity && (!owner || owner !== identity())) ? null : accountTier();
@@ -253,7 +252,11 @@ export function createMyMusic({ request: accountRequest, identity, say, getMenu,
   function ensureRenderer() {
     return (renderer ??= createRenderer({
       getView: () => state.view, getTier: tier, isXr: xrActive,
-      onAdd: () => browserAction(openAdd), onNewPlaylist: () => browserAction(openNewPlaylist),
+      onAdd: () => {
+        if (tier() === null) say("Sign in to use My Music (Settings → Sign in).");
+        else onAdd?.();
+      },
+      onNewPlaylist: () => browserAction(openNewPlaylist),
       onShare: (p) => browserAction(() => {
         const found = state.view?.playlists.find((x) => x.id === p.id && x.owner === p.owner);
         if (found) openShare(found.id, found.owner);
@@ -339,81 +342,45 @@ export function createMyMusic({ request: accountRequest, identity, say, getMenu,
   /** @param {HTMLElement} line @param {string} text */
   const progress = (line, text) => { line.textContent = text; state.progress = text; };
 
-  function openAdd() {
-    const c = card("Add song");
-    el(c, "label", { htmlFor: "mm-file" }, "Audio file");
-    const file = /** @type {HTMLInputElement} */ (el(c, "input", { type: "file", id: "mm-file", accept: "audio/*", "data-mm": "file" }));
-    el(c, "p", { class: "mm-or" }, "or a YouTube link");
-    const link = /** @type {HTMLInputElement} */ (el(c, "input", { type: "url", id: "mm-link", placeholder: "https://www.youtube.com/watch?v=…", "data-mm": "link" }));
-    el(c, "label", { htmlFor: "mm-title" }, "Title");
-    const title = /** @type {HTMLInputElement} */ (el(c, "input", { type: "text", id: "mm-title", maxLength: 200, "data-mm": "title" }));
-    el(c, "label", { htmlFor: "mm-artist" }, "Artist");
-    const artist = /** @type {HTMLInputElement} */ (el(c, "input", { type: "text", id: "mm-artist", maxLength: 200, "data-mm": "artist" }));
-    const check = el(c, "label", { class: "mm-check" });
-    const rights = /** @type {HTMLInputElement} */ (el(check, "input", { type: "checkbox", "data-mm": "rights" }));
-    el(check, "span", {}, "I have the rights to upload this");
-    const line = el(c, "p", { class: "mm-progress", role: "status", "data-mm": "progress" });
-    const add = buttons(c, "Add");
-    let finished = false;
-    const update = () => {
-      for (const input of [file, link, title, artist, rights]) input.disabled = state.busy || finished;
-      add.disabled = finished || state.busy || !rights.checked || !(file.files?.length || link.value.trim());
-      add.hidden = finished;
-    };
-    file.addEventListener("change", () => { const f = file.files?.[0]; if (f && !title.value) title.value = titleFromFileName(f.name); update(); });
-    for (const e of [link, rights]) { e.addEventListener("input", update); e.addEventListener("change", update); }
-    update();
-    c.addEventListener("submit", (event) => {
-      event.preventDefault();
-      if (tier() === null || add.disabled) return;
-      state.busy = true; state.error = ""; update();
-      const f = file.files?.[0] ?? null;
-      void (async () => {
-        try {
-          /** @type {(s: MusicSong) => boolean} */
-          let match;
-          if (f) {
-            const bytes = new Uint8Array(await f.arrayBuffer());
-            const r = await uploadSong({ request, fetch: fetchImpl, file: { name: f.name, type: f.type, bytes }, title: title.value.trim(), artist: artist.value.trim(), attest: rights.checked, onProgress: (t) => progress(line, t) });
-            if (r.already) progress(line, "Already in your library.");
-            match = (s) => s.sha === r.sha;
-          } else {
-            progress(line, "Fetching the song…");
-            const r = await addYouTubeLink({ request, url: link.value.trim(), title: title.value.trim(), artist: artist.value.trim(), attest: rights.checked });
-            match = (s) => Boolean(s.sha) && (s.youtubeId === r.youtubeId || s.sha === r.sha);
-          }
-          if (state.progress !== "Already in your library.") progress(line, "Making your maps…");
-          await waitAndShow(match, line, c);
-          finished = true;
-        } catch (error) { state.error = error instanceof Error ? error.message : String(error); progress(line, state.error); }
-        finally { state.busy = false; update(); }
-      })();
-    });
-  }
-
   /**
-   * Polls until the song is ready; a failed song (with a hash) gets a "Try again" button
-   * (POST /v1/music/:sha/retry), which polls again.
-   * @param {(s: MusicSong) => boolean} match @param {HTMLElement} line @param {HTMLElement} form
+   * @param {{file: File | null, link: string, title: string, artist: string, attest: boolean, onProgress?: (text: string) => void}} input
+   * @returns {Promise<MusicSong>}
    */
-  async function waitAndShow(match, line, form) {
-    form.querySelector("[data-mm=retry]")?.remove();
-    const song = await waitForSong({ request, match, onView: (v) => { state.view = v; void draw(); } });
-    await draw();
-    if (song.state === "ready") { progress(line, `Ready: ${song.title}. Find it in My Music → Songs.`); say(`${song.title} is ready in My Music.`, 6000); return; }
-    progress(line, `Could not make maps for ${song.title}${song.error ? `: ${song.error}` : "."}`);
-    if (song.state !== "failed" || !song.sha) return;
-    const again = /** @type {HTMLButtonElement} */ (el(/** @type {HTMLElement} */ (form.querySelector(".mm-row")), "button", { type: "button", "data-mm": "retry" }, "Try again"));
-    form.querySelector(".mm-row")?.prepend(again);
-    again.addEventListener("click", () => {
-      if (tier() === null || !state.view?.songs.some((s) => s.sha === song.sha && !s.removed && s.state !== "removed")) return;
-      again.disabled = true; state.busy = true;
-      void (async () => {
-        try { await retrySong({ request, sha: song.sha }); progress(line, "Making your maps…"); await waitAndShow((s) => s.sha === song.sha, line, form); }
-        catch (error) { progress(line, error instanceof Error ? error.message : String(error)); again.disabled = false; }
-        finally { state.busy = false; }
-      })();
-    });
+  async function upload({ file, link, title, artist, attest, onProgress }) {
+    if (tier() === null) throw new Error("Sign in to use My Music (Settings → Sign in).");
+    if (!attest) throw new Error('Tick "I have the rights to upload this" to add a song.');
+    if (!file && !link.trim()) throw new Error("Choose an audio file or enter a YouTube link.");
+    if (state.busy) throw new Error("A song is already being added.");
+    state.busy = true; state.error = "";
+    const report = (/** @type {string} */ text) => {
+      if (tier() === null) throw new Error("Music account changed.");
+      state.progress = text; onProgress?.(text);
+    };
+    try {
+      const metadata = { request, title: title.trim(), artist: artist.trim(), attest };
+      /** @type {(s: MusicSong) => boolean} */
+      let match;
+      if (file) {
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        const r = await uploadSong({ ...metadata, fetch: fetchImpl, file: { name: file.name, type: file.type, bytes }, onProgress: report });
+        if (r.already) report("Already in your library.");
+        match = (s) => s.sha === r.sha;
+      } else {
+        report("Fetching the song…");
+        const r = await addYouTubeLink({ ...metadata, url: link.trim() });
+        report("Making your maps…");
+        match = (s) => Boolean(s.sha) && (s.youtubeId === r.youtubeId || s.sha === r.sha);
+      }
+      const song = await waitForSong({ request, match, onView: (v) => { state.view = v; void draw(); } });
+      if (song.state === "ready") {
+        report(`Ready: ${song.title}. Find it in My Music → Songs.`);
+        say(`${song.title} is ready in My Music.`, 6000);
+      } else report(`Could not make maps for ${song.title}${song.error ? `: ${song.error}` : "."}`);
+      return song;
+    } catch (error) {
+      state.error = error instanceof Error ? error.message : String(error);
+      throw error;
+    } finally { state.busy = false; }
   }
 
   function openNewPlaylist() {
@@ -491,7 +458,7 @@ export function createMyMusic({ request: accountRequest, identity, say, getMenu,
       listeners.add(notify);
       return () => listeners.delete(notify);
     },
-    upload: () => browserAction(openAdd),
+    upload,
     retry,
     closeOverlay,
     get renderer() { return renderer; },

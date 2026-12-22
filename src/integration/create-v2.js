@@ -1,6 +1,7 @@
 // Guest drafts use samples. Signed-in drafts use the athlete’s AeroBeat library.
 import { readySongs, saveMusicPlaylist, toMusicPlaylist } from './my-music.js';
 import { createAuthoringScreen, createDraft } from '@aerobeat/web-ui/screens';
+import { createUploadBody } from './upload-v2.js';
 
 const catalog = [
   { id: 'cat-0', source: 'aerobeat', title: 'Blue Horizon', artist: 'Lumen Choir' },
@@ -30,10 +31,17 @@ export function createReviewBody(kit, textEntry) {
   const tracks = music ? [] : catalog;
   const lists = music ? [] : playlists;
   let removed = false, saving = false, savedId = null;
+  let uploading = false;
   const refresh = () => { if (!removed) body.update(draft.model()); };
+  function showUpload(open) {
+    if (removed || uploading === open) return;
+    const next = open ? createUploadBody(kit, textEntry, () => showUpload(false)) : authoring();
+    body.remove(); body = next; uploading = open;
+    body.reveal({ delay: 0 });
+  }
   const live = music && {
     status: 'Loading music…', uploads: [],
-    upload() { if (music.current()) music.library.upload(); },
+    upload() { if (music.current()) showUpload(true); },
     preview(id) {
       const view = music.library.state.view;
       const playlist = view?.playlists.find(p => p.id === id);
@@ -60,7 +68,9 @@ export function createReviewBody(kit, textEntry) {
     },
   };
   const draft = createDraft({ catalog: tracks, playlists: lists, live, textEntry, cover, refresh });
-  const body = createAuthoringScreen({ kit }, { model: draft.model(), actions: draft.actions });
+  const authoring = () => createAuthoringScreen({ kit }, { model: draft.model(), actions: draft.actions });
+  let body = authoring();
+  if (music && textEntry.openUpload) showUpload(true);
   const unsubscribe = music?.library.subscribe(view => {
     if (!music.current()) view = null;
     tracks.length = lists.length = 0;
@@ -83,7 +93,7 @@ export function createReviewBody(kit, textEntry) {
     refresh();
   });
   if (music) void music.library.refresh();
-  return { ...body, update: refresh, remove() {
+  return { get parts() { return body.parts; }, reveal: options => body.reveal(options), update: refresh, remove() {
     removed = true; unsubscribe?.(); music?.library.closeOverlay(); body.remove();
   } };
 }

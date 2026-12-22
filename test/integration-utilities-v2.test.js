@@ -177,18 +177,18 @@ test('actual public scroll keeps clipped rows unpickable and makes fourth world 
   }
 });
 
-test('public profile geometry replaces fixed phone constants; common Back never overlaps Theme or DevicePrivacy body', () => {
+test('public profile geometry replaces fixed phone constants; Theme and DevicePrivacy omit header Back', () => {
   for (const palette of ['light', 'dark']) for (const options of [{}, { narrow: true }, { narrow: true, xr: true }]) {
     setPalette(palette);
     for (const render of [renderThemesV2, renderPrivacyV2]) {
-      const f = fixture(render, {}, options), c = f.kit.layout.centre, back = f.find('v2-utility-back');
-      assert.ok(back.y + back.h / 2 < c.y - c.h / 2); assert.equal(f.find('back'), undefined);
-      if (render === renderPrivacyV2) assert.equal(f.find('device-privacy-panel').w, Math.min(f.kit.metrics.id === 'mobile' ? 600 : 760, f.kit.layout.width - 2 * f.kit.layout.inset));
+      const f = fixture(render, {}, options), c = f.kit.layout.centre;
+      assert.equal(f.find('v2-utility-back'), undefined); assert.equal(f.find('back'), undefined);
+      if (render === renderPrivacyV2) assert.equal(f.find('device-privacy-panel').w, f.kit.layout.homeCentre.w);
       else { const p = f.find('theme-list'); assert.equal(p.w, f.kit.metrics.id === 'mobile' ? c.w : 760);
         if (f.kit.metrics.id === 'mobile') { f.press('theme-row-winter-holidays'); assert.equal(f.find('theme-preview').w, c.w); } }
       const targets = [...f.items].filter(p => p.target && !p.hidden && !p.disabled && !p.target.disabled);
       for (const p of targets) assert.ok(p.w >= f.kit.metrics.TARGET_MIN && p.h >= f.kit.metrics.TARGET_MIN, p.name);
-      const bodyTargets = targets.filter(p => !p.name.startsWith('v2-') || p === back);
+      const bodyTargets = targets.filter(p => !p.name.startsWith('v2-'));
       for (let i = 0; i < bodyTargets.length; i++) for (let j = i + 1; j < bodyTargets.length; j++) {
         const [a, b] = [bodyTargets[i], bodyTargets[j]], gap = Math.max(Math.abs(a.x - b.x) - (a.w + b.w) / 2, Math.abs(a.y - b.y) - (a.h + b.h) / 2);
         assert.ok(gap >= f.kit.metrics.TARGET_GAP - .01, `${a.name}/${b.name}: gap ${gap}`);
@@ -203,13 +203,17 @@ test('public body and host bars reflow phone/XR/flat without losing supplied pri
   for (const render of [renderThemesV2, renderPrivacyV2]) {
     const f = fixture(render, {}, { narrow: true });
     if (render === renderThemesV2) f.press('theme-row-winter-holidays');
-    const oldBack = f.find('v2-utility-back'); f.menu.xr.active = true; f.screen.update();
-    assert.equal(oldBack.alive, false); assert.ok(f.find('v2-utility-back').w >= f.kit.metrics.TARGET_MIN);
+    const oldBar = f.find('v2-top-bar');
+    assert.equal(f.find('v2-utility-back'), undefined);
+    f.menu.xr.active = true; f.screen.update();
+    assert.equal(oldBar.alive, false); assert.ok(f.find('v2-top-bar'));
+    assert.equal(f.find('v2-utility-back'), undefined);
     if (render === renderThemesV2) assert.ok(f.draw('theme-preview').painted.includes('Winter Holidays'));
     else assert.equal(f.view.rows[0].on, true);
     f.menu.xr.active = false; globalThis.innerWidth = 1600; globalThis.innerHeight = 1000; f.screen.update();
-    assert.equal([...f.items].filter(p => p.name === 'v2-utility-back').length, 1);
-    f.press('v2-utility-back'); assert.deepEqual(f.calls, [['back']]); f.cleanup(); assert.equal(f.listeners.size, 0);
+    assert.equal([...f.items].filter(p => p.name === 'v2-top-bar').length, 1);
+    assert.equal(f.find('v2-utility-back'), undefined);
+    f.press('v2-nav-home'); assert.deepEqual(f.calls, [['home']]); f.cleanup(); assert.equal(f.listeners.size, 0);
   }
 });
 

@@ -1,6 +1,6 @@
 // @ts-check
 // Root owns identity, navigation, policy and persistence. Public screens own bodies.
-import { avatarIconCollections, paintAvatarIcon, buildHomeV2Bars, disableTarget } from '@aerobeat/web-ui/menu-kit';
+import { avatarIconCategories, buildHomeV2Bars, disableTarget } from '@aerobeat/web-ui/menu-kit';
 import * as screens from '@aerobeat/web-ui/screens';
 import { menuSurroundings } from './surroundings-v2.js';
 
@@ -19,7 +19,7 @@ export function renderDestinationV2(kit, view, actions, route) {
 }
 
 // Shared host chrome/lifetime only; no body drawing or fallback renderer.
-export function utilityScreen(kit, initial, actions, selected, createBody, showBack = true) {
+export function utilityScreen(kit, initial, actions, selected, createBody) {
   const menu = kit.menu, parts = [];
   let view = initial ?? {}, removed = false;
   const ar = menuSurroundings(menu, () => view);
@@ -29,7 +29,6 @@ export function utilityScreen(kit, initial, actions, selected, createBody, showB
   const createBars = () => buildHomeV2Bars({ kit, menu }, { account, selected, navOption: 'a',
     ...(kit.metrics.id === 'mobile' ? {} : { width: 960 }),
     utilities: [
-      ...(!showBack ? [] : [{ id: 'back', icon: 'back', tip: 'Back', onSelect: () => request(actions.back) }]),
       ...ar.utilities(),
       ar.mode(() => request(actions.fullscreen)),
       { id: 'calibrate', icon: 'calibrate', tip: 'Calibrate', onSelect: () => request(actions.calibrate) },
@@ -45,6 +44,7 @@ export function utilityScreen(kit, initial, actions, selected, createBody, showB
       bars.dispose?.(); for (const p of bars) kit.remove(p);
       bars = createBars(); frame = nextFrame; kit.reveal(bars, { delay: 0 });
     }
+    account.icon = view.profileIcon;
     account.label = view.signedIn === true ? view.handle?.split('#')[0] || 'Your account' : view.signedIn === false ? 'Guest' : '—';
     account.subLabel = view.signedIn === true ? view.tierLabel || '' : view.signedIn === false ? 'Log in to save' : '';
     parts.splice(0, parts.length, ...bars, ...body.parts);
@@ -57,7 +57,7 @@ export function utilityScreen(kit, initial, actions, selected, createBody, showB
       else p.locked ??= false;
       disableTarget(menu, p, busy() || (key !== 'more' && !actions[key]));
     }
-    for (const [name, action] of [['v2-top-bar', 'account'], ['v2-utility-mode', 'fullscreen'], ['v2-utility-calibrate', 'calibrate'], ['v2-utility-sound', 'audio'], ['v2-utility-back', 'back']]) {
+    for (const [name, action] of [['v2-top-bar', 'account'], ['v2-utility-mode', 'fullscreen'], ['v2-utility-calibrate', 'calibrate'], ['v2-utility-sound', 'audio']]) {
       const target = bars.find(p => p.name === name);
       if (target) disableTarget(menu, target, busy() || !actions[action]);
     }
@@ -85,7 +85,7 @@ export function renderThemeCollectionV2(kit, view, actions) {
     return { get parts() { return parts; }, remove,
       reveal(options) { kit.reveal(parts, options); },
       update(next) { remove(); parts = build(next); kit.reveal(parts, { delay: 0 }); } };
-  }, false);
+  });
   return screen;
 }
 
@@ -98,8 +98,17 @@ export function publicUtility(kit, view, actions, selected, factory, model, inte
     aliases(body.parts);
     return { get parts() { return body.parts; }, reveal: options => body.reveal(options), remove: () => body.remove(),
       update(next) { body.update(model(next)); aliases(body.parts); } };
-  }, selected !== 'settings');
+  });
 }
+export const renderRemovedPlaylistV2 = (kit, view, actions, notice) => publicUtility(kit, view, actions,
+  'home', screens.createDataScreen, () => ({
+    view: 'policy', title: notice.title,
+    paragraphs: [{ id: 'removed-reason', text: notice.reason },
+      ...(notice.replacement ? [{ id: 'removed-replacement', text: `Similar: ${notice.replacement.title}` }] : [])],
+    fullPolicy: notice.replacement ? { id: 'removed-similar', label: notice.label, available: true } : null,
+    done: { id: 'removed-home', label: 'Home', available: true },
+  }), request => ({ done: () => request(actions.home), openPolicy: actions.similar }));
+
 export const renderSettingsFriendsV2 = (kit, view, actions, controller) => publicUtility(kit, view, actions,
   'settings', screens.createSocialSettingsScreen, controller.model, () => controller.actions);
 
@@ -130,7 +139,7 @@ export const renderSettingsV2 = (kit, view, actions) => publicUtility(kit, view,
   parts => { for (const p of parts) if (p.settingId) p.name = 'settings-' + p.settingId; });
 
 const accountModel = v => ({ signedIn: v.signedIn === true, account: { handle: v.handle ?? null, initial: v.initial ?? null,
-  tierLabel: v.tierLabel ?? null, friendCode: v.friendCode ?? null, scoreLabel: v.scoreLabel ?? null, avatar: v.avatar ?? null },
+  icon: v.profileIcon, tierLabel: v.profileIcon ? (v.paid ? 'Premium' : 'Free') : v.tierLabel ?? null, friendCode: v.friendCode ?? null, scoreLabel: v.scoreLabel ?? null, avatar: v.avatar ?? null },
   progress: { dayStreak: v.progress?.dayStreak ?? null, weekStreak: v.progress?.weekStreak ?? null,
     totalHours: v.progress?.totalHours ?? null, totalCalories: v.progress?.totalCalories ?? null,
     weekMinutes: v.progress?.weekMinutes ?? null,
@@ -141,43 +150,41 @@ const accountModel = v => ({ signedIn: v.signedIn === true, account: { handle: v
 export function renderAccountV2(kit, view, actions) {
   return utilityScreen(kit, view, actions, null, request => {
     const context = { kit, menu: kit.menu }, forward = actions.select && ((id, p, input) => request(actions.select, id, p, input));
-    let body, rights, removed = false, revealed = false, revealOptions;
-    const aliases = () => { if (rights) for (const p of body.parts) if (p.controlId) p.name = 'account-' + p.controlId; };
-    const model = v => v.dataRights == null ? accountModel(v)
-      : { ...v.dataRights, disabled: Boolean(v.dataRights.disabled || v.saving || v.loading) };
+    let body, page, removed = false, revealed = false, revealOptions;
+    const aliases = () => { if (page === 'rights') for (const p of body.parts) if (p.controlId) p.name = 'account-' + p.controlId; };
+    const pageFor = v => v.sms ? 'sms' : v.dataRights ? 'rights' : 'account';
+    const model = v => v.sms ?? (v.dataRights == null ? accountModel(v)
+      : { ...v.dataRights, disabled: Boolean(v.dataRights.disabled || v.saving || v.loading) });
     function install(next) {
       // Root explicitly chooses the data-rights view and owns every warning,
       // status paragraph, capability and control ID. No row-ID/business inference.
-      const data = next.dataRights != null;
-      const candidate = data
-        ? screens.createDataScreen(context, { model: model(next), actions: { reviewDeletion: forward, confirmDeletion: forward, done: forward } })
+      const nextPage = pageFor(next);
+      const candidate = nextPage === 'sms'
+        ? screens.createSmsScreen(context, { model: model(next), actions: actions.sms })
+        : nextPage === 'rights'
+        ? screens.createDataScreen(context, { model: model(next), actions: { openDownload: forward, reviewDeletion: forward, confirmDeletion: forward, done: forward } })
         : screens.createAccountScreen(context, { model: model(next), actions: { selectAccountItem: forward,
           signIn: actions.signIn && ((p, input) => request(actions.signIn, p, input)) } });
       try { if (revealed) candidate.reveal(revealOptions); }
       catch (error) { candidate.remove(); throw error; }
-      const prior = body; body = candidate; rights = data; aliases(); prior?.remove();
+      const prior = body; body = candidate; page = nextPage; aliases(); prior?.remove();
     }
     install(view);
     return { get parts() { return body.parts; },
-      update(next) { if (!removed) { if ((next.dataRights != null) !== rights) install(next); else { body.update(model(next)); aliases(); } } },
+      update(next) { if (!removed) { if (pageFor(next) !== page) install(next); else { body.update(model(next)); aliases(); } } },
       reveal(options) { if (!removed) { body.reveal(options); revealed = true; revealOptions = options; } },
       remove() { if (!removed) { removed = true; body.remove(); } },
     };
   });
 }
 
-const collections = ['tide', 'orbit'].map(key => {
-  const icons = avatarIconCollections[key].map(art => ({ id: `${key}-${art.toLowerCase()}`,
-    draw: (g, x, y, r) => paintAvatarIcon(g, { art }, x, y, r) }));
-  return { label: key === 'tide' ? 'Tide' : 'Orbit', free: icons.slice(0, 3), premium: icons.slice(3) };
-});
 export function renderIconV2(kit, view, actions) {
   const classic = id => ({ id, draw: (g, x, y, r) => screens.paintClassicAvatarIcon(g, { art: id }, x, y, r, kit.metrics) });
   const medals = [['first-steps', '1'], ['aero', '5'], ['winter-visitor', 'WV'], ['midnight-mover', 'MM']].map(([id, badge]) => {
     const earned = view.signedIn && view.achievements?.some(row => row?.id === id && typeof row.earnedAt === 'string' && Number.isFinite(Date.parse(row.earnedAt)));
     return { id, disabled: !earned, draw: (g, x, y, r) => screens.paintClassicAvatarIcon(g, { art: 'medal', badge, earned }, x, y, r, kit.metrics) };
   });
-  const categories = [...collections,
+  const categories = [...avatarIconCategories,
     { label: 'Classics', free: ['cat', 'dog', 'bolt', 'star', 'orb', 'diamond'].map(classic), premium: ['rocket', 'planet', 'flame', 'moon'].map(classic) },
     { label: 'Nature', free: ['leaf', 'flower'].map(classic), premium: [] },
     { label: 'Achievements', freeLabel: 'Earned', free: medals, premium: [] },
@@ -199,7 +206,7 @@ export const renderAvatarV2 = (kit, view, actions) => utilityScreen(kit, view, a
     createPreview: actions.createPreview, change: (value, mode) => request(actions.change, value, mode),
   } });
   return { get parts() { return body.parts; }, reveal: options => body.reveal(options), remove: () => body.remove(), update() {} };
-}, false);
+});
 
 export const renderAudioV2 = (kit, view, actions) => publicUtility(kit, view, actions, 'settings', screens.createAudioScreen,
   v => {

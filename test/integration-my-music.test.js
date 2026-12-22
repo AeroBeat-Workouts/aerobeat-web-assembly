@@ -296,7 +296,7 @@ test("free renderer plays owned and shared music while retaining identity, readi
   assert.equal(c.requests.length, before, "guest refresh makes no private request");
 });
 
-test("free DOM Add/Create/Share open normally; guest submissions and stale ownership are rejected", async () => {
+test("free Add routes to the host; DOM Create/Share and account guards remain intact", async () => {
   // Only the form methods used by this controller; no browser or real API.
   const element = (tag) => ({
     tag, children: [], events: {}, attrs: {}, value: "", checked: false, disabled: false,
@@ -314,7 +314,8 @@ test("free DOM Add/Create/Share open normally; guest submissions and stale owner
   let tier = "free", callbacks;
   const calls = [], notes = [];
   const renderer = { show() {}, refresh() {}, close() {} };
-  const ctl = createMyMusic({ document: doc, tier: () => tier, getMenu: () => ({ xr: { active: false } }),
+  let adds = 0;
+  const ctl = createMyMusic({ document: doc, tier: () => tier, getMenu: () => ({ xr: { active: false } }), onAdd: () => { adds++; },
     say: (text) => notes.push(text), play() {}, learnCopyright() {}, createRenderer: (c) => { callbacks = c; return renderer; },
     request: async (path, options) => { calls.push([path, options]); return { status: 200, body: path === '/v1/music/youtube' ? { sha: SHA_A } : body }; } });
   await ctl.refresh(); ctl.onItem({ data: { mm: "open" }, screen: "library", xr: false });
@@ -322,17 +323,22 @@ test("free DOM Add/Create/Share open normally; guest submissions and stale owner
   const find = (key) => doc.body.querySelector(`[data-mm=${key}]`);
   const form = () => doc.body.querySelector("form");
   const submit = () => form().events.submit({ preventDefault() {} });
-  callbacks.onAdd(); assert.ok(find("file")); assert.equal(find("submit").disabled, true, "rights and source required");
-  find("link").value = "https://www.youtube.com/watch?v=9bZkp7q19f0";
-  find("link").events.input(); assert.equal(find("submit").disabled, true, "rights are still required");
-  find("rights").checked = true; find("rights").events.change(); assert.equal(find("submit").disabled, false);
-  tier = null; const before = calls.length; submit(); assert.equal(calls.length, before, "guest Add cannot submit");
-  tier = "free"; submit();
-  await new Promise((resolve) => setImmediate(resolve));
-  assert.match(find("progress").textContent, /^Ready:/);
-  assert.equal(find("submit").disabled, true, "cannot re-add the finished song");
-  assert.equal(find("submit").hidden, true);
-  const finished = calls.length; submit(); assert.equal(calls.length, finished);
+  callbacks.onAdd(); assert.equal(adds, 1); assert.equal(form(), null);
+  const progress = [];
+  const input = { file: null, link: " https://www.youtube.com/watch?v=9bZkp7q19f0 ", title: " Beat ", artist: " Me ", attest: true, onProgress: t => progress.push(t) };
+  const before = calls.length;
+  await assert.rejects(ctl.upload({ ...input, attest: false }), /rights/);
+  await assert.rejects(ctl.upload({ ...input, link: " " }), /audio file/);
+  tier = null; callbacks.onAdd(); assert.equal(adds, 1);
+  await assert.rejects(ctl.upload(input), /Sign in/);
+  assert.equal(calls.length, before);
+  tier = "free";
+  const song = await ctl.upload(input);
+  assert.deepEqual(calls[before], ["/v1/music/youtube", { method: "POST", body: { url: input.link.trim(), title: "Beat", artist: "Me", attest: true } }]);
+  assert.equal(song, ctl.state.view.songs[0]);
+  assert.deepEqual(progress.slice(0, 2), ["Fetching the song…", "Making your maps…"]);
+  assert.match(progress.at(-1), /^Ready:/);
+  assert.equal(form(), null);
   callbacks.onNewPlaylist(); find("playlist-title").value = "Free mix"; find("playlist-title").events.input(); submit();
   await new Promise((resolve) => setImmediate(resolve));
   assert.ok(calls.some(([path, o]) => path === "/v1/music/playlists" && o?.method === "POST"));
@@ -347,6 +353,38 @@ test("free DOM Add/Create/Share open normally; guest submissions and stale owner
   assert.equal(calls.length, signedOut, "all private entry points remain signed-in only");
   assert.ok(notes.some((text) => text.includes("Sign in")));
   assert.ok(!notes.some((text) => text.includes("Premium")));
+});
+
+test("native duplicate file resolves the failed song, then retry refreshes the library", async () => {
+  const file = new File(["abc"], "Beat.mp3", { type: "audio/mpeg" });
+  const sha = await sha256Hex(new Uint8Array(await file.arrayBuffer()));
+  const progress = [], calls = [];
+  let state = "failed";
+  const ctl = createMyMusic({ tier: () => "free", say() {}, fetch: async () => assert.fail("no duplicate PUT"),
+    request: async path => {
+      calls.push(path);
+      if (path === "/v1/music/uploads") throw Object.assign(new Error("duplicate"), { status: 409 });
+      if (path === `/v1/music/${sha}/retry`) state = "ready";
+      return { status: 200, body: { songs: [{ sha, title: "Beat", state, error: "Map failed" }] } };
+    } });
+  const input = { file, link: "", title: "Beat", artist: "", attest: true, onProgress: text => progress.push(text) };
+  const pending = ctl.upload(input);
+  await assert.rejects(ctl.upload(input), /already being added/);
+  const failed = await pending;
+  assert.equal(failed.state, "failed");
+  assert.deepEqual(progress, ["Reading the file…", "Already in your library.", "Could not make maps for Beat: Map failed"]);
+  await ctl.retry(failed.sha);
+  assert.ok(calls.includes(`/v1/music/${sha}/retry`));
+  assert.equal(ctl.state.view.songs[0].state, "ready");
+});
+
+test("changing athletes during file read stops the upload before presign", async () => {
+  let owner = "one";
+  const ctl = createMyMusic({ identity: () => owner, tier: () => "free", request: async () => assert.fail("stale request") });
+  const pending = ctl.upload({ file: new File(["abc"], "Beat.mp3"), link: "", title: "Beat", artist: "", attest: true });
+  owner = "two";
+  await assert.rejects(pending, /account changed/);
+  assert.equal(ctl.state.busy, false);
 });
 
 test("free renderer retry calls existing POST then redraws ready result", async () => {

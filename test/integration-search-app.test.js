@@ -8,7 +8,8 @@ import {createSearchController} from '../src/integration/search-controller.js';
 import {normalizeMap} from '@aerobeat/web-vendor-beatsaver';
 
 const source=readFileSync(new URL('../src/integration/app.js',import.meta.url),'utf8');
-const hooks=source.slice(source.indexOf('function getSearchController()'),source.indexOf('function selectPlaylist('));
+const hooks=source.slice(source.indexOf('function searchSongPlaylist('),source.indexOf('function primaryView()'))
+  +source.slice(source.indexOf('function getSearchController()'),source.indexOf('function selectPlaylist('));
 const map=normalizeMap({id:'abc123',name:'Provider map name',
   versions:['a'.repeat(40),'b'.repeat(40)].map(hash=>({hash,
     downloadURL:`https://example.test/${hash}.zip`,coverURL:'https://example.test/actual-selected-cover.jpg'})),
@@ -33,12 +34,12 @@ test('actual normalized controller selection becomes one playable Preview with c
   assert.equal(selection.map,map,'actual controller passes the normalized record unchanged');
   assert.equal(selected.length,1);
   const playlist=selected[0],song=playlist.maps[0];
-  assert.equal(playlist.id,`beatsaver:ABC123@${version.hash}`);
+  assert.equal(playlist.id,`beatsaver:abc123@${version.hash}`);
   assert.equal(playlist.source,'beatsaver-search');
   assert.equal(playlist.name,'Provider song');assert.equal(playlist.owner,'Mapper');
   assert.equal(playlist.cover,null);
   assert.equal(playlist.maps.length,1);
-  assert.equal(song.id,'ABC123');assert.equal(song.provider,'beatsaver');assert.equal(song.mapId,'ABC123');
+  assert.equal(song.id,'abc123');assert.equal(song.provider,'beatsaver');assert.equal(song.mapId,'abc123');
   assert.equal(song.versionHash,'a'.repeat(40));
   assert.equal(song.cover,null);
   assert.equal(song.name,'Provider map name');assert.equal(song.songName,'Provider song');

@@ -169,7 +169,7 @@ function observe() {
 }
 
 // Native kit projection and controller ray from e2e-integration / the Guest navigation probe.
-async function select(page, key) {
+async function select(page, key, immediate = false) {
   const handle = await page.waitForFunction(key => {
     const x = window.__integration, m = x.menu;
     const p = [...x.round5.kit.items].find(p => (p.key ?? p.name) === key && p.alive && !p.removing);
@@ -197,10 +197,14 @@ async function select(page, key) {
     const q = [dy, -dx, 0, Math.hypot(dx, dy, dz) - dz];
     c.quaternion.set(...q.map(v => v / Math.hypot(...q)));
   }, target.id);
-  await page.waitForTimeout(1100);
+  if (immediate) await page.waitForFunction(id => window.__integration.menu.hands.targets.some(t => t.name === id && t.hovered), target.id, { polling: 80 });
+  else await page.waitForTimeout(1100);
   const press = v => page.evaluate(v => { window.__xrDevice.controllers.right.updateButtonValue('trigger', v); return performance.now(); }, v);
   const start = await press(1);
-  try { await page.waitForTimeout(950); } finally { await press(0); }
+  try {
+    if (immediate) await page.evaluate(() => new Promise(resolve => window.__integration.menu.app.once('postrender', () => resolve())));
+    else await page.waitForTimeout(950);
+  } finally { await press(0); }
   return start;
 }
 
@@ -343,6 +347,31 @@ async function journey(context, url, dir, xr, size, fault = false) {
       evidence.screens.push(screen);
     }
     await record('home', await onboard(page, xr));
+    if (process.env.CHECK_HOME_RETURN === '1') {
+      for (let i = 0; i < 3; i++) {
+        const target = await page.evaluate(() => {
+          const tile = [...window.__integration.round5.kit.items].find(p => p.alive && !p.removing && !p.hidden &&
+            p.key?.startsWith('v2-card-') && p.readPlaylist()?.name === 'Hero Showdown');
+          return tile && { key: tile.key, id: tile.readPlaylist().id };
+        });
+        assert(target, 'Expected Hero Showdown in the visible Home roulette');
+        await select(page, target.key, true);
+        await page.waitForFunction(id => window.__integration.round5.route === 'preview' && window.__integration.round5.playlistId === id, target.id);
+        const input = await select(page, 'v2-nav-home', true);
+        // Inspect first visibility, not a settled screenshot after a reload.
+        await page.waitForFunction(count => window.__coverQA.current?.route === 'home' &&
+          window.__coverQA.current.parts.length >= count, evidence.home.parts.length);
+        const frames = await page.evaluate(start => window.__coverQA.finish().traces.filter(t =>
+          t.ms >= start && t.route === 'home' && t.parts.length), input);
+        assert(frames.length);
+        for (const frame of frames) for (const p of frame.parts) {
+          assert(p.direct && p.ready, `Return ${i + 1}: ${p.name} (${p.key}) has no texture at ${frame.ms} ms`);
+        }
+      }
+      assert.equal(evidence.pageErrors, 0);
+      evidence.completed = true;
+      return evidence;
+    }
     if (process.env.CHECK_CAROUSEL_ONLY === '1') {
       evidence.inputs = [await select(page, 'v2-carousel-next'), await select(page, 'v2-carousel-next')];
       const selected = await page.waitForFunction(daily => {
@@ -511,7 +540,7 @@ await mkdir(root);
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] });
 try {
   for (const lane of mode === 'both' ? ['desktop', 'iwer'] : [mode]) {
-    if (process.env.CHECK_CAROUSEL_ONLY === '1') {
+    if (process.env.CHECK_CAROUSEL_ONLY === '1' || process.env.CHECK_HOME_RETURN === '1') {
       const context = await browser.newContext({ viewport, serviceWorkers: 'block', recordVideo: { dir: root, size: viewport } });
       try { await journey(context, entries[1], join(root, `${lane}-carousel`), lane === 'iwer', 512); }
       finally { await context.close(); }

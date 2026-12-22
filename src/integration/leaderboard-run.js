@@ -24,7 +24,7 @@ export function leaderboardBoard({ mode, difficulty, charts, maps, songEdits } =
 }
 
 export function leaderboardRun(run) {
-  if (run.purpose !== 'play' || run.missingScore || run.playlist.source !== 'aerobeat-api' || !fullPlaylistRun(run)) return;
+  if (run.purpose !== 'play' || run.missingScore || (run.playlist.source !== 'aerobeat-api' && !run.playlist.singleSong) || !fullPlaylistRun(run)) return;
   const maps = run.playlist.maps;
   // la63h: record the mode each song actually played, not only the chosen one.
   const chosen = run.recipe?.musicalVariants?.mode;
@@ -34,7 +34,7 @@ export function leaderboardRun(run) {
   const songs = [], seen = new Set();
   let total = 0;
   for (const map of maps) {
-    const id = map.mapId ?? map.id;
+    const id = map.songId ?? map.mapId ?? map.id;
     const result = results.get(map), points = result?.score;
     if (typeof id !== 'string' || !id || seen.has(id) || !Number.isInteger(points) || points < 0) return;
     total += points;

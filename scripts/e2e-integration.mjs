@@ -19,7 +19,7 @@
 //                   Menu -> results again (purpose visual_test).
 //   touch           touchscreen taps (hasTouch context): rec-1 -> preview, Back -> home.
 //   settings-theme  More -> Settings lists the theme catalog. Guest: every theme locked ("Premium"); a pick
-//                   shows a note and switches nothing. With AEROBEAT_API_TOKEN (a paid/admin athlete; the
+//                   updates the screen-reader status and switches nothing. With AEROBEAT_API_TOKEN (a paid/admin athlete; the
 //                   token is handed to the page through __integration.setApiToken and never printed):
 //                   themes unlocked; frutiger-aero bubble -> the menu reloads in frutiger-aero, saved in
 //                   localStorage aerobeat.athleteThemeId; page reload + token again -> frutiger-aero; back.
@@ -34,7 +34,7 @@
 //                   seen, move, drive the wrist markers (and a two-wrist hold may select); a click on a
 //                   recommendation and on Play starts the game: the menu camera stops (button resets).
 //   auth            sign-in gating (src/integration/auth.js). Guest: Settings shows the themes locked and
-//                   "Sign in"; Library shows Archive and For You locked ("Premium") and a pick shows a note;
+//                   "Sign in"; Library shows Archive and For You locked ("Premium") and a pick updates the screen-reader status;
 //                   "Sign in" navigates to the Cognito hosted page with this page's client_id and
 //                   redirect_uri (intercepted, not completed). Free (AEROBEAT_API_TOKEN_FREE) and paid
 //                   (AEROBEAT_API_TOKEN) ID tokens go in through __integration.setApiToken (the hosted page
@@ -84,6 +84,7 @@ import { preparationFailureDetails } from '../src/integration/song-preparation.j
 import { installRound5CanvasObserver, captureRound5Snapshot } from './round5-capture-observation.mjs';
 import { installRound5BootObserver, assessRound5Boot } from './round5-boot-observation.mjs';
 import { menuToastMatches, witnessedBetweenResume } from './round5-checkpoint-witness.mjs';
+import { checkSharedMenuExits } from './shared-menu-exits.mjs';
 import { workoutAccountConfig } from './workout-account-fixture.mjs';
 import { featureProofConfig, readKneeLockFeature, readPreviewViewsFeature, readPreviewFeatureIntent, observeFeatureMediaPipeRequests, installFeatureFailureSanitizer, installKneeFeatureInput, installModifierFeatureObservation, assessMirroredFeature, assessAccessibilityFeature, assessPlaybackFeature } from './feature-proof-scenarios.mjs';
 import { installFeatureProofMedia } from './feature-proof-media.mjs';
@@ -110,7 +111,7 @@ if (!['flat', 'vr'].includes(round5Mode) || !['flow', 'boxing', 'mixed'].include
 const journeyFlag = String(flag('journey') ?? 'all');
 const journeys = journeyFlag === 'all' ? ALL : journeyFlag.split(',');
 // The focused camera diagnosis is opt-in, never a substitute for the full default suite.
-if (!journeys.every((j) => ALL.includes(j) || j === 'round5-camera' || j === 'round5-settings-version' || j === 'round5-account-capture' || j === 'round5-startup' || j === 'quest2-legibility' || j === 'workout-entitlements')) { console.log(`FAIL setup :: unknown --journey=${journeyFlag} (${ALL.join(' | ')} | all)`); process.exit(1); }
+if (!journeys.every((j) => ALL.includes(j) || j === 'round5-camera' || j === 'round5-shared-exits' || j === 'round5-settings-version' || j === 'round5-account-capture' || j === 'round5-startup' || j === 'quest2-legibility' || j === 'workout-entitlements')) { console.log(`FAIL setup :: unknown --journey=${journeyFlag} (${ALL.join(' | ')} | all)`); process.exit(1); }
 if (quest2Legibility && (journeys.length !== 1 || flag('round5-mode') === 'flat')) throw new Error('quest2-legibility requires its own native VR journey');
 // Fail before browser launch when the approved public metrics have not been published/intaken.
 // Focused private-review smoke: existing Round5 runner, real guest Flow, no account/options detours.
@@ -266,7 +267,6 @@ function fakeCamera() {
 const MAX_DIFF_RATIO = 0.05;
 const MENU_THRESHOLD = 40;   // review-e2e.mjs: ignores water shimmer and dithering on the theme scenes
 const GAME_THRESHOLD = 25;   // e2e-vr-visual-test.mjs
-const NOTE = { x: 340, y: 0, w: 600, h: 70, why: 'status note (#note) text varies' };
 const WATER = [{ x: 0, y: 470, w: 1280, h: 250, why: 'animated water / ground ripples' }];
 const VR_WORLD = [...WATER, { x: 0, y: 140, w: 280, h: 160, why: 'drifting cloud (left)' }, { x: 1000, y: 140, w: 280, h: 160, why: 'drifting cloud (right)' }];
 const STATES = {
@@ -587,7 +587,7 @@ async function openJourney(journey, { touch = false, xr = false, camera = false,
     // Installed before navigation: readiness waits cannot erase an earlier stock-menu frame.
     await context.addInitScript(installRound5BootObserver);
   }
-  if (vrSmoke || nativeBriefMenu || todayDaily || widthWorldSmoke) await context.addInitScript({ content: `window.__captureVrSmokeFrame = ${captureVrSmokeFrame.toString()};` });
+  if (vrSmoke || nativeBriefMenu || todayDaily || widthWorldSmoke || journey === 'round5-shared-exits') await context.addInitScript({ content: `window.__captureVrSmokeFrame = ${captureVrSmokeFrame.toString()};` });
   if (round5CaptureObservation && journey !== 'quest2-legibility') {
     await context.addInitScript(installRound5CanvasObserver);
     await context.addInitScript(() => addEventListener('DOMContentLoaded', () => {
@@ -602,8 +602,8 @@ async function openJourney(journey, { touch = false, xr = false, camera = false,
     if (!existsSync(iwerPath)) throw new Error(`IWER emulator not found at ${iwerPath} (set AEROBEAT_IWER)`);
     await context.addInitScript({ content: `${readFileSync(iwerPath, 'utf8')}\n;(() => { const profile = IWER.${journey === 'quest2-legibility' || journey === 'workout-entitlements' || vrSmoke ? 'metaQuest2' : 'metaQuest3'}; if (!profile) throw new Error('Required IWER profile unavailable'); const d = new IWER.XRDevice(profile); d.installRuntime({ forceInstall: true }); window.__xrDevice = d; })();\n;(${recordXrSessions.toString()})();` });
   }
-  // Every status note the page shows (#note auto-hides), for failure details.
-  await context.addInitScript(() => { const w = /** @type {any} */ (window); w.__notes = []; addEventListener('DOMContentLoaded', () => { const n = document.getElementById('note'); if (n) new MutationObserver(() => { if (n.textContent) w.__notes.push(n.textContent); }).observe(n, { childList: true, characterData: true, subtree: true }); }); });
+  // Record screen-reader status text for diagnostics, not visual evidence.
+  await context.addInitScript(() => { const w = /** @type {any} */ (window); w.__notes = []; addEventListener('DOMContentLoaded', () => { const n = document.getElementById('menu-status'); if (n) new MutationObserver(() => { if (n.textContent) w.__notes.push(n.textContent); }).observe(n, { childList: true, characterData: true, subtree: true }); }); });
   const page = await context.newPage();
   await observeBeatSaverNetwork(context, page, journey, beatSaverNetwork);
   if (flag('daily-p0') === true) {
@@ -713,7 +713,7 @@ async function openJourney(journey, { touch = false, xr = false, camera = false,
       writeFileSync(path.join(outDir, `${state}-frame.json`), JSON.stringify(frame, null, 2));
       must(`${state} actual nonblack XR layer readback with native left-eye viewport`, frame.nonblackPixels > 0 && frame.leftNonblackPixels > 0);
     }
-    if ((todayDaily || widthWorldSmoke || nativeBriefMenu) && await ev(() => Boolean(window.__integration?.menu?.xr?.active))) {
+    if ((todayDaily || widthWorldSmoke || nativeBriefMenu || journey === 'round5-shared-exits') && await ev(() => Boolean(window.__integration?.menu?.xr?.active))) {
       const { canvasPng, leftEyePng, ...frame } = await ev(() => window.__captureVrSmokeFrame());
       writeFileSync(path.join(outDir, `${state}-canvas.png`), Buffer.from(canvasPng.split(',')[1], 'base64'));
       writeFileSync(path.join(outDir, `${state}-left-eye.png`), Buffer.from(leftEyePng.split(',')[1], 'base64'));
@@ -831,7 +831,7 @@ const gameState = (J, includeNativeCalibration = false) => J.ev((includeNativeCa
     startup.domVrButtons = { count: buttons.length, cssVisibleCount: buttons.filter(button => button.cssVisible).length,
       bodyHosted: document.body.classList.contains('hosted'), buttons };
   }
-  return { startup, body: document.body.classList.contains('hosted'), back: !document.getElementById('back-to-menu').hidden, nativeHud: Boolean(['playing', 'paused'].includes(x.round5?.route) && [...x.round5.kit.items].some((p) => !p.removing && ['hud-pause', 'pause-quit'].includes(p.key))), mode: x.state.mode, run: x.state.run && { purpose: x.state.run.purpose, map: x.state.run.map.id, song: x.state.run.map.songName, playlist: x.state.run.playlist.name, xr: x.state.run.xr }, purpose: s?.session?.purpose ?? null, state: s?.session?.state ?? null, note: document.getElementById('note').hidden ? '' : document.getElementById('note').textContent, error: g.lastError?.message ?? null };
+  return { startup, body: document.body.classList.contains('hosted'), back: !document.getElementById('back-to-menu').hidden, nativeHud: Boolean(['playing', 'paused'].includes(x.round5?.route) && [...x.round5.kit.items].some((p) => !p.removing && ['hud-pause', 'pause-quit'].includes(p.key))), mode: x.state.mode, run: x.state.run && { purpose: x.state.run.purpose, map: x.state.run.map.id, song: x.state.run.map.songName, playlist: x.state.run.playlist.name, xr: x.state.run.xr }, purpose: s?.session?.purpose ?? null, state: s?.session?.state ?? null, note: document.getElementById('menu-status').textContent, error: g.lastError?.message ?? null };
 }, includeNativeCalibration);
 /** After Play / Test / a song bubble: wait for the real import and the session start. */
 async function waitForRun(J, purpose, label) {
@@ -894,8 +894,8 @@ async function home(J) {
   const sources = await J.ev(() => (/** @type {any} */ (window)).__integration.content.sources ?? null);
   const dayOk = sources?.playlistOfTheDay === 'api-daily' ? Boolean(names[0]) : EXPECTED_PLAYLISTS[0].test(names[0] ?? '');
   must(`${J.j} 2 home shows the playlist of the day (API daily, else Silver Songs) and the three catalog recommendations (Linkin Park, Mega Man, Game Grumps)`, dayOk && EXPECTED_PLAYLISTS.slice(1).every((re, i) => re.test(names[i + 1] ?? '')), JSON.stringify({ names, sources }));
-  const shown = await J.ev(() => { const m = (/** @type {any} */ (window)).__integration.menu, on = m.hands.targetsOnScreen(); return { visible: m.targets.filter((o) => o.visible).map((o) => o.name), onScreen: Object.keys(on), vr: document.querySelector('.aerobeat-vr-button')?.textContent ?? null, camera: document.querySelector('.aerobeat-camera-button')?.textContent ?? null, note: document.getElementById('note').hidden ? '' : document.getElementById('note').textContent }; });
-  must(`${J.j} 3 hero, three recommendations, Library and More on screen; Use camera button; no error note`, ['hero', 'rec-1', 'rec-2', 'rec-3', 'library', 'more'].every((n) => shown.onScreen.includes(n)) && shown.camera === 'Use camera' && !/could not/iu.test(shown.note), JSON.stringify(shown));
+  const shown = await J.ev(() => { const m = (/** @type {any} */ (window)).__integration.menu, on = m.hands.targetsOnScreen(); return { visible: m.targets.filter((o) => o.visible).map((o) => o.name), onScreen: Object.keys(on), vr: document.querySelector('.aerobeat-vr-button')?.textContent ?? null, camera: document.querySelector('.aerobeat-camera-button')?.textContent ?? null, note: document.getElementById('menu-status').textContent }; });
+  must(`${J.j} 3 hero, three recommendations, Library and More on screen; Use camera button; no error in screen-reader status`, ['hero', 'rec-1', 'rec-2', 'rec-3', 'library', 'more'].every((n) => shown.onScreen.includes(n)) && shown.camera === 'Use camera' && !/could not/iu.test(shown.note), JSON.stringify(shown));
   await settle(J, 1200);
   await shot(J, 'home-frutiger-aqua');
   noErrors(J, '4');
@@ -971,13 +971,13 @@ async function settingsTheme(J) {
   const guest = await place();
   const aero = guest.items.findIndex((it) => it.id === 'frutiger-aero');
   must(`${J.j} 3a guest: Settings lists the catalog themes (frutiger-aqua, frutiger-aero), all locked "Premium"`, aero >= 0 && guest.items.some((it) => it.id === 'frutiger-aqua') && guest.tier === null && guest.items.every((it) => it.locked && it.sub === 'Premium'), JSON.stringify(guest));
-  // A guest's pick shows a note and switches nothing.
+  // A guest's pick updates the screen-reader status and switches nothing.
   await J.ev(() => { (/** @type {any} */ (window)).__notes = []; });
   await press(J, `bubble-${aero + 1}`);
   await until(J.page, () => (/** @type {any} */ (window)).__notes.some((n) => /premium/iu.test(n)), null, 10000);
   await J.sleep(1500);
   const g1 = await J.ev(() => { const x = (/** @type {any} */ (window)).__integration; return { theme: x.menu.theme.id, current: x.registry.current().id, stored: localStorage.getItem('aerobeat.athleteThemeId'), screen: x.menu.screen.id, notes: (/** @type {any} */ (window)).__notes, canvases: document.querySelectorAll('#menu canvas').length }; });
-  must(`${J.j} 4 guest: picking frutiger-aero shows the Premium note and does NOT switch or save`, g1.theme === 'frutiger-aqua' && g1.current === 'frutiger-aqua' && g1.stored === null && g1.canvases === 1 && g1.notes.some((n) => /premium/iu.test(n)), JSON.stringify(g1));
+  must(`${J.j} 4 guest: picking frutiger-aero sets the Premium screen-reader status and does NOT switch or save`, g1.theme === 'frutiger-aqua' && g1.current === 'frutiger-aqua' && g1.stored === null && g1.canvases === 1 && g1.notes.some((n) => /premium/iu.test(n)), JSON.stringify(g1));
   noErrors(J, '4a');
   // Paid athlete (needs AEROBEAT_API_TOKEN, an athlete with tier paid or admin; never printed).
   const token = process.env.AEROBEAT_API_TOKEN ?? '';
@@ -1273,14 +1273,14 @@ async function auth(J) {
   const themes = (v) => v.settings.filter((it) => it.action === 'theme');
   const guest = await view();
   must(`${J.j} 2 guest: themes locked, "Sign in" in Settings, Archive and For You locked (Premium)`, guest.tier === null && !guest.signedIn && guest.devMode === false && themes(guest).length === 2 && themes(guest).every((it) => it.locked) && guest.settings.at(-1)?.action === 'sign-in' && guest.library.length === 2 && guest.library.every((it) => it.locked && it.sub === 'Premium'), JSON.stringify(guest));
-  // A locked Library item shows a note.
+  // A locked Library item updates the screen-reader status.
   await press(J, 'library');
   await waitScreen(J, 'library');
   const archiveIndex = await J.ev(() => (/** @type {any} */ (window)).__integration.libraryPlace().items.findIndex((it) => it.place === 'archive'));
   await J.ev(() => { (/** @type {any} */ (window)).__notes = []; });
   await press(J, `bubble-${archiveIndex + 1}`);
   const noted = await until(J.page, () => (/** @type {any} */ (window)).__notes.some((n) => /premium/iu.test(n)), null, 10000);
-  must(`${J.j} 3 guest: picking the locked Archive shows the Premium note and stays on Library`, noted && (await screenOf(J))?.id === 'library', JSON.stringify({ notes: await J.ev(() => (/** @type {any} */ (window)).__notes), screen: await screenOf(J) }));
+  must(`${J.j} 3 guest: picking the locked Archive sets the Premium screen-reader status and stays on Library`, noted && (await screenOf(J))?.id === 'library', JSON.stringify({ notes: await J.ev(() => (/** @type {any} */ (window)).__notes), screen: await screenOf(J) }));
   await press(J, 'back'); await waitScreen(J, 'home');
   noErrors(J, '3a');
 
@@ -1333,7 +1333,7 @@ async function auth(J) {
       await press(J, 'bubble-1');
       const noted = await until(J.page, () => (/** @type {any} */ (window)).__notes.some((n) => /play data sharing \(/iu.test(n)), null, 15000);
       const local = await J.ev(() => !(/** @type {any} */ (window)).__integration.game.captureSettings.optedOut);
-      step(`${J.j} 14 KNOWN BLOCKER: the API's CORS does not allow PUT /v1/me/prefs (bsgen); the toggle shows a note`, false, JSON.stringify({ noted, notes: await J.ev(() => (/** @type {any} */ (window)).__notes), shareNow: local }));
+      step(`${J.j} 14 KNOWN BLOCKER: the API's CORS does not allow PUT /v1/me/prefs (bsgen); the toggle updates the screen-reader status`, false, JSON.stringify({ noted, notes: await J.ev(() => (/** @type {any} */ (window)).__notes), shareNow: local }));
       // Put the local opt-out back as it was (the game persists it locally even when the PUT fails).
       await J.ev(async (b) => { try { await (/** @type {any} */ (window)).__integration.game.captureSettings.setOptedOut(!b); } catch { /* same CORS failure */ } }, before.share);
       J.errors.splice(0, J.errors.length, ...J.errors.filter((e) => !/v1\/me\/prefs|ERR_FAILED/u.test(e)));
@@ -2414,7 +2414,7 @@ async function round5FirstVertical(J) {
       inputs.push({ type: 'iwer-button', hand, key, expected });
     }
   };
-  const select = async (key, allowDisabled = false, beforeInput = null, widthExit = false, widthThemeSwap = null, briefHeldMove = false) => {
+  const select = async (key, allowDisabled = false, beforeInput = null, widthExit = false, widthThemeSwap = null, briefHeldMove = false, exitOnRelease = false) => {
     if (widthThemeSwap && (!widthWorldSmoke || key !== 'theme-switch' || allowDisabled || widthExit)) throw new Error('Native theme-swap postcondition is width-smoke-only');
     if (widthExit && (!widthWorldSmoke || key !== 'v2-utility-mode' || allowDisabled)) throw new Error('Native XR-exit postcondition is width-smoke-only');
     const p = await target(key, allowDisabled);
@@ -2504,7 +2504,7 @@ async function round5FirstVertical(J) {
         if (briefHeldMove) must(`${J.j} held navigation cannot activate second target`, result.beforeRelease.route === 'library' && result.afterHeldMove.route === 'library' && result.afterHeldMove.nativeHovered === true && result.after === 'library', JSON.stringify(result));
         await sleep(300); return p;
       }
-      const exitBefore = widthExit ? await ev(() => ({ active: window.__integration.menu.xr.active,
+      const exitBefore = widthExit || exitOnRelease ? await ev(() => ({ active: window.__integration.menu.xr.active,
         requests: window.__xrRec.calls.length, ends: window.__xrRec.ends })) : null;
       let consumedBeforeRelease = false;
       await trigger(1);
@@ -2529,10 +2529,18 @@ async function round5FirstVertical(J) {
         if (consumedBeforeRelease || allowDisabled) await sleep(150);
       } finally { await trigger(0); }
       // Scroll-region taps select on release, after drag arbitration. Never re-press or infer a tap from navigation.
-      if (!allowDisabled) must(`${J.j} completed trigger hold ${key}`, consumedBeforeRelease || (!widthExit && await until(page, ({ id, attemptStartedAt }) => {
+      if (!allowDisabled) must(`${J.j} completed trigger hold ${key}`, consumedBeforeRelease || (!widthExit && await until(page, ({ id, attemptStartedAt, exitBefore }) => {
         const attempt = window.__round5RayObservation?.attempt;
-        return attempt?.id === id && attempt.startedAt === attemptStartedAt && attempt.input === 'ray' && attempt.consumed === true;
-      }, p, 6000)));
+        if (attempt?.id === id && attempt.startedAt === attemptStartedAt && attempt.input === 'ray' && attempt.consumed === true) return true;
+        // A website handoff runs on the native select (release) and then ends VR so the page
+        // is visible (5x2lj). The ended session clears ray state before consumption is sampled;
+        // require this fresh hovered press and exactly one real session end instead.
+        if (!exitBefore?.active) return false;
+        const press = attempt?.id === id && attempt.timeline.find(e => e.kind === 'trigger-press' && e.ms >= attemptStartedAt);
+        const rec = window.__xrRec;
+        return Boolean(press && window.__integration.menu.xr.active === false
+          && rec.calls.length === exitBefore.requests && rec.ends === exitBefore.ends + 1);
+      }, exitOnRelease ? { ...p, exitBefore } : p, 6000)));
       inputs.push({ type: 'iwer-ray-trigger', key, id: p.id, disabled: p.disabled });
     } else {
       must(`${J.j} ${key} projects inside the genuine viewport/native target`, p.inNativeHit && p.x > 0 && p.x < p.width && p.y > 0 && p.y < p.height, JSON.stringify(p));
@@ -2613,6 +2621,17 @@ async function round5FirstVertical(J) {
       // The passive input observer subscribed to the old menu's hands; follow the rebuilt menu.
       await installNativeObservation?.();
     }
+    // XR retheme (for example, Workout applying the playlist's world in a fresh session) swaps only
+    // the theme in place; keep the app/camera/rig/root baseline and adopt the new theme.
+    const xrRetheme = await page.evaluate(({ baseline }) => {
+      const m = window.__integration.menu, from = baseline.theme?.id, to = m.theme?.id;
+      const valid = id => typeof id === 'string' && Boolean(window.__integration.registry?.get?.(id));
+      return m.xr?.active && from !== to && valid(from) && valid(to) && m.app === baseline.app ? { from, to } : null;
+    }, { baseline: world });
+    if (xrRetheme) {
+      console.log(`OBS ${J.j} ${label}: XR theme change ${xrRetheme.from} -> ${xrRetheme.to}; theme re-baselined`);
+      world = await page.evaluateHandle(({ baseline }) => ({ ...baseline, theme: window.__integration.menu.theme }), { baseline: world });
+    }
     const state = await page.evaluate(({ baseline, hosted }) => {
       const x = window.__integration, m = x.menu;
       return { sameApp: m.app === baseline.app, sameCamera: m.context.camera === baseline.camera,
@@ -2620,7 +2639,8 @@ async function round5FirstVertical(J) {
         sameTheme: m.theme === baseline.theme, sameGame: x.game === baseline.game,
         hostedApp: !hosted || x.game.graph.renderer.app === baseline.app };
     }, { baseline: world, hosted });
-    must(`${J.j} ${label}: one app/camera/root/rig/theme`, Object.values(state).every(Boolean), JSON.stringify(state));
+    const ids = state.sameTheme ? null : await page.evaluate(({ baseline }) => ({ from: baseline.theme?.id, to: window.__integration.menu.theme?.id, xr: window.__integration.menu.xr.active }), { baseline: world });
+    must(`${J.j} ${label}: one app/camera/root/rig/theme`, Object.values(state).every(Boolean), JSON.stringify(ids ? { ...state, ids } : state));
   };
   const checkSettingsThenCalibrate = async () => {
     await select('v2-nav-settings');
@@ -4184,6 +4204,10 @@ async function round5FirstVertical(J) {
     }
     must(`${J.j} native setup reaches Home with real content`, await route('home') && await until(page, () => { const c = window.__integration.content; return c?.recommended?.length >= 3 && c.recommended.every((p) => p.maps.length > 0 && p.source !== 'loading'); }, null, 90000));
     await sameWorld('Setup to Home'); if (!accountOnly) await snapshot('home');
+    if (J.j === 'round5-shared-exits') {
+      await checkSharedMenuExits({ page, select, snapshot, xr: vrMode });
+      noErrors(J, J.j); return;
+    }
     if (J.j === 'round5-first-vertical' && round5Mode === 'flat') {
       await checkSettingsThenCalibrate();
       await page.mouse.move(1, 1);
@@ -4527,13 +4551,15 @@ async function round5FirstVertical(J) {
         return safe ? { href: u.href } : { redacted: true, queryKeys: entries.map(([key]) => allowed.includes(key) ? key : '[unapproved]') };
       } catch { return { redacted: true, queryKeys: [] }; }
     };
-    for (const category of ['offensive', 'broken', 'copyright', 'other']) {
+    // In VR a report choice opens the website and ends VR so the form is visible (5x2lj).
+    // Flat covers every category; VR checks one, then re-enters VR and returns to Preview.
+    for (const category of vrMode ? ['offensive'] : ['offensive', 'broken', 'copyright', 'other']) {
       await openReport();
       await reveal('preview-report-option-' + category, 'preview-report-options');
       const beforeUrl = page.url();
       let popupPromise;
       const diagnostic = {};
-      await select('preview-report-option-' + category, false, (p) => {
+      const reportPart = await select('preview-report-option-' + category, false, (p) => {
         // First page AFTER this actual input boundary; never scan for a matching later page.
         diagnostic.boundaryObservedAtEpochMs = Date.now();
         diagnostic.nativeAttempt = { id: p.id, startedAt: p.attemptStartedAt };
@@ -4543,7 +4569,7 @@ async function round5FirstVertical(J) {
           diagnostic.initialUrl = { observedAtEpochMs: Date.now(), ...popupUrlDiagnostic(popup.url()) };
           return { popup, error: null };
         }, (error) => ({ popup: null, error }));
-      });
+     }, false, null, false, vrMode);
       const opened = await popupPromise;
       if (opened.error) throw opened.error;
       const popup = opened.popup;
@@ -4569,12 +4595,32 @@ async function round5FirstVertical(J) {
         const allowed = ['category', 'playlistId', 'playlistSource', 'songKey'];
         const safe = [...actual.searchParams.keys()].every((key) => allowed.includes(key)) && !actual.hash && !actual.username && !actual.password;
         const witness = diagnostic.nativeWitness, attempt = diagnostic.nativeAttempt;
-        const consumed = witness.attemptConsumed === true && witness.attemptId === attempt.id
+        const consumed = vrMode ? reportPart.id === attempt.id && await ev(() => !window.__integration.menu.xr.active)
+          : witness.attemptConsumed === true && witness.attemptId === attempt.id
           && Number.isFinite(attempt.startedAt) && witness.attemptStartedAt === attempt.startedAt;
         const check = { category, consumed, correctCanonicalUrl: actual.href === expected.href, noOpener, safeAllowlist: safe, gameStayed: page.url() === beforeUrl };
         popupChecks.push({ ...check, diagnostic });
         must(`${J.j} ${category} opens actual canonical website in isolated tab; no token/form submission`, Object.values(check).slice(1).every(Boolean), JSON.stringify({ ...check, diagnostic }));
       } finally { await popup.close(); }
+      if (vrMode) {
+        // Back in the headset: the header headset control (a trusted flat click) re-enters VR.
+        await snapshot('issue-form-vr-exited');
+        // Leaving VR may rebuild the flat menu in the playlist's world; re-baseline like any flat theme change.
+        await sameWorld('report form VR exit', true);
+        await grips([-0.8, 1.4, -0.05], [0.8, 1.4, -0.05]);
+        await select('v2-utility-mode');
+        must(`${J.j} VR re-entered after the report form`, await until(page, () => window.__integration.menu.xr.active, null, 30000));
+        if (await route('setup-vr', 8000)) await select('enter-vr');
+        must(`${J.j} re-entered VR returns Home`, await route('home', 30000));
+        await select(homeTarget); must(`${J.j} same playlist Preview after re-entry`, await route('preview')
+          && await ev(id => window.__integration.round5.playlistId === id, selectedPlaylistId));
+        // A new XR session may apply the playlist's world; later steps require that one world.
+        console.log(`OBS ${J.j} VR re-entry world ${await ev(() => window.__integration.menu.theme?.id)}; world re-baselined`);
+        // The website handoff ended one XR session by design; later checks count from the re-entered session.
+        await ev(() => { const r = window.__xrRec; r.calls.splice(0, r.calls.length - 1); r.ends = 0; });
+        world = await page.evaluateHandle(({ baseline }) => { const m = window.__integration.menu; return { app: m.app, camera: m.context.camera, rig: m.rig, root: m.app.root, theme: m.theme, game: baseline.game }; }, { baseline: world });
+        continue;
+      }
       // A website handoff leaves the nested Report chooser on the Preview route.
       await closeReport();
     }
@@ -4595,8 +4641,9 @@ async function round5FirstVertical(J) {
         && (await options()).difficulty === level && !await premiumVisible());
     }
     await pressPreview('preview-difficulty');
-    // At 1600×1000 the first page ends at the BeatSaver heading.
-    if (!vrMode) await pressPreview('preview-difficulty-options-down');
+    // Scroll only when the BeatSaver levels start below the first page.
+    const chartsBelow = await ev(() => { const p = [...window.__integration.round5.kit.items].find(i => i.key === 'beatsaver-2' && i.alive && !i.removing); return !p || p.hidden || p.target?.live === false; });
+    if (!vrMode && chartsBelow) await pressPreview('preview-difficulty-options-down');
     await target('beatsaver-2', true);
     const beforeCharts = await probe('before-charts');
     const charts = await select('beatsaver-2', true);
@@ -4958,10 +5005,11 @@ async function quest2LegibilityJourney(J) {
 }
 
 const shot = (J, state) => J.shot(state);
-const RUN = { home, 'flat-play': flatPlay, 'flat-test': flatTest, touch, 'settings-theme': settingsTheme, library, vr, webcam, advance, controls, auth, 'vr-signin': vrSignin, 'vr-advance': vrAdvance, 'playlist-complete': playlistComplete, 'friends-setup': friendsSetup, friends: friendsJourney, 'friends-privacy': friendsPrivacy, 'sms-consent': smsConsent, 'quest2-legibility': quest2LegibilityJourney, 'round5-first-vertical': round5FirstVertical, 'round5-camera': round5FirstVertical, 'round5-startup': round5FirstVertical, 'round5-settings-version': round5FirstVertical, 'round5-account-capture': round5FirstVertical, 'workout-entitlements': round5FirstVertical };
+const RUN = { home, 'flat-play': flatPlay, 'flat-test': flatTest, touch, 'settings-theme': settingsTheme, library, vr, webcam, advance, controls, auth, 'vr-signin': vrSignin, 'vr-advance': vrAdvance, 'playlist-complete': playlistComplete, 'friends-setup': friendsSetup, friends: friendsJourney, 'friends-privacy': friendsPrivacy, 'sms-consent': smsConsent, 'quest2-legibility': quest2LegibilityJourney, 'round5-first-vertical': round5FirstVertical, 'round5-shared-exits': round5FirstVertical, 'round5-camera': round5FirstVertical, 'round5-startup': round5FirstVertical, 'round5-settings-version': round5FirstVertical, 'round5-account-capture': round5FirstVertical, 'workout-entitlements': round5FirstVertical };
 const OPTIONS = { 'round5-camera': { camera: true, captureViewport: { width: 1600, height: 1000 } }, touch: { touch: true }, vr: { xr: true }, 'vr-signin': { xr: true }, 'vr-advance': { xr: true }, 'playlist-complete': { xr: true, motion: true }, webcam: { camera: true },
   'round5-first-vertical': { xr: round5Mode === 'vr', camera: round5Mode === 'flat', touch: round5Input === 'touch', captureViewport: round5Mode === 'vr' ? { width: 1280, height: 800 } : { width: 1600, height: 1000 } } };
 OPTIONS['quest2-legibility'] = { xr: true, camera: false, captureViewport: { width: 1600, height: 1000 } };
+OPTIONS['round5-shared-exits'] = OPTIONS['round5-first-vertical'];
 OPTIONS['round5-startup'] = OPTIONS['round5-first-vertical'];
 OPTIONS['round5-settings-version'] = OPTIONS['round5-first-vertical'];
 OPTIONS['round5-account-capture'] = OPTIONS['round5-first-vertical'];

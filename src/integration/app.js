@@ -31,7 +31,7 @@ import { createNextSongPreparation, NEXT_SONG_LOOKAHEAD_DELAY_MS, songPreparatio
 import { createSongPreparation, preparationFailureDetails } from "./song-preparation.js";
 import { createRunRecipe, selectedApiRecipe, applyRunAuthoredSelection, FLOW_RECIPE, recipeLabel } from "./run-recipe.js";
 import { effectiveAthleteDifficulty, initialPreparedDifficulty } from "../athlete-adaptive.js";
-import { DAILY_SWAPPED_TEXT, captionCanvas, cardCanvas, createInbox, inboxItem, inboxPlace, isRemovedSong, markReadLocally, messagePageCard, messagePlace, mountMenuQuad, removedPlaylistCard, removedPlaylistItem, removedPlaylistPlace, removedSongCard, removedSongItem, removedSongPlace, withIconArt } from "./dmca-ui.js";
+import { DAILY_SWAPPED_TEXT, captionCanvas, cardCanvas, createInbox, inboxItem, inboxPlace, isRemovedSong, markReadLocally, messagePageCard, messagePlace, mountMenuQuad, REMOVED_PLAYLIST_TEXT, PLAY_SIMILAR_TEXT, removedPlaylistItem, removedSongCard, removedSongItem, removedSongPlace, withIconArt } from "./dmca-ui.js";
 import { createAuth } from "./auth.js";
 import { createMyMusic, readView, toMusicPlaylist } from "./my-music.js";
 import { createMusicKit } from "./my-music-kit.js";
@@ -65,12 +65,12 @@ import { playlistSearchResults } from "./search-playlists.js";
 import { videoPreference } from "./video-preference.js";
 import { renderLibraryV2 } from "./library-v2.js";
 import { chartReadiness, createSearchController } from "./search-controller.js";
-import { createTextEntry, setTheme, themeWorlds, MOUSE_WORKOUT_TOAST } from "@aerobeat/web-ui/menu-kit";
+import { createTextEntry, setTheme, themeWorlds, MOUSE_WORKOUT_TOAST, profileIcon } from "@aerobeat/web-ui/menu-kit";
 import { renderOnboardingV2, ONBOARDING_V2_ROUTES } from "./onboarding-v2.js";
 import { accountSummarySpec } from "./round5-primary.js";
 import { ISSUE_CHOICES, playlistIssueContext, issueFormUrl } from "./round5-issue.js";
 import { createActorPreview } from "@aerobeat/web-renderer/avatar-preview";
-import { renderDestinationV2, renderAudioV2, renderAvatarV2, renderIconV2, renderSettingsV2, renderSettingsFriendsV2, renderFriendsV2, renderAccountV2, renderOptionsV2, renderCameraMenuControlsV2, renderMoreV2, renderInfoAboutV2 } from "./settings-v2.js";
+import { renderRemovedPlaylistV2, renderDestinationV2, renderAudioV2, renderAvatarV2, renderIconV2, renderSettingsV2, renderSettingsFriendsV2, renderFriendsV2, renderAccountV2, renderOptionsV2, renderCameraMenuControlsV2, renderMoreV2, renderInfoAboutV2 } from "./settings-v2.js";
 import thirdPartyLicensesUrl from "../../THIRD_PARTY_LICENSES.txt?url";
 import thirdPartyLicensesText from "../../THIRD_PARTY_LICENSES.txt?raw";
 import { renderPrivacyV2, renderThemesV2 } from "./utilities-v2.js";
@@ -100,15 +100,15 @@ import { isBodyMetricsProfile } from "@aerobeat/web-input";
 import { playCountdown } from "../play-countdown.js";
 import { isXrBodyMetrics } from "../xr-body-metrics.js";
 import { createCalibrationProfile, DEVICE_INPUT_KEY } from "./calibration-profile.js";
-import { modalPopup, showMenuToast } from "@aerobeat/web-ui/menu-kit";
-import { createFriendsOverlays, smsScreen, canStartSms } from "./friends-screens.js";
+import { modalPopup, showMenuToast, part as menuPart, T as menuText, palette as menuPalette } from "@aerobeat/web-ui/menu-kit";
+import { createFriendsOverlays, canStartSms } from "./friends-screens.js";
 
 /** The themes this build offers (`aerobeat/theme_catalog` v1). @type {import("./theme-picker.js").ThemeCatalog} */
 const themeCatalog = /** @type {import("./theme-picker.js").ThemeCatalog} */ (themeCatalogJson);
 const round5ThemePreviews = { "frutiger-aqua": round5AquaPreview, "frutiger-aero": round5AeroPreview };
 /* global __AEROBEAT_THEME_KITS__ */
 const themeKits = __AEROBEAT_THEME_KITS__;
-import { fullPlaylistRun, guestProgress, saveGuestScore } from './playlist-scores.js';
+import { fullPlaylistRun, guestProgress, saveGuestScore, workoutPlaylist } from './playlist-scores.js';
 /** @returns {import("./theme-picker.js").PickerStorage | null} */
 const pickerStorage = () => { try { return globalThis.localStorage ?? null; } catch { return null; } };
 
@@ -117,14 +117,30 @@ const pickerStorage = () => { try { return globalThis.localStorage ?? null; } ca
 
 const game = /** @type {HTMLElement & Record<string, any>} */ (document.querySelector("aero-game"));
 const layer = /** @type {HTMLElement} */ (document.getElementById("menu"));
-const note = /** @type {HTMLElement} */ (document.getElementById("note"));
+const note = /** @type {HTMLElement} */ (document.getElementById("menu-status"));
 const backButton = /** @type {HTMLButtonElement} */ (document.getElementById("back-to-menu"));
+let sayTimer = 0, clearNotice = () => {};
 /** @param {string} text @param {number} [ms] */
 function say(text, ms = 6000) {
-  note.textContent = text; note.hidden = !text;
-  clearTimeout(sayTimer); if (text && ms > 0) sayTimer = setTimeout(() => { note.hidden = true; }, ms);
+  clearTimeout(sayTimer); clearNotice(); clearNotice = () => {};
+  note.textContent = text; // Screen-reader announcement only.
+  const kit = round5Host?.kit;
+  if (text && kit?.layout && round5Host.active) {
+    if ([...kit.items].some(p => p.alive && !p.removing && ['v2-header-bg', 'ob-tracker'].includes(p.key))) {
+      showMenuToast(kit, text);
+    } else {
+      // Headerless pages (including device approval) still need feedback in both eyes.
+      const { homeCentre, headerY, headerH } = kit.layout;
+      const bar = menuPart(kit, 'menu-notice', homeCentre.x, headerY, homeCentre.w, headerH, (g, W, H) => {
+        const size = kit.metrics.BODY;
+        menuText(g, text, W / 2, H / 2 + size * .35, { size, align: 'center', max: W - 32, color: menuPalette.highlight });
+      }, undefined, { pitchDegrees: 45 });
+      kit.reveal([bar], { delay: 0 });
+      clearNotice = () => { if (bar.alive && !bar.removing) kit.remove(bar); };
+    }
+  }
+  if (text && ms > 0) sayTimer = setTimeout(() => say(''), ms);
 }
-let sayTimer = 0;
 
 // Content: a placeholder until the playlists resolve (the runtime needs content to boot). The
 // playlist of the day comes from the AeroBeat API when it has one, else from the BeatSaver catalog
@@ -284,6 +300,7 @@ const SITE = "https://www.aerobeat-workouts.com";
 // My Music uses the shared glass host lazily (kitHost is initialized later, once the menu is ready).
 const musicIdentity = () => auth.signedIn ? auth.athlete?.athleteId : null;
 const newMusicLibrary = () => createMyMusic({
+  onAdd: () => showRound5('create', { openUpload: true }),
   identity: musicIdentity,
   request: (path, o) => auth.api.request(path, o), say, getMenu: () => menu, tier: () => state.athleteTier,
   createRenderer: (callbacks) => {
@@ -298,7 +315,7 @@ let myMusic = newMusicLibrary();
 const authReady = auth.ready();
 const previewRequested = new URLSearchParams(location.search).get("screen") === "home-v2-preview";
 let pendingMusic = previewRequested ? musicLink(location.search) : null;
-let pendingPreview = previewRequested && !pendingMusic && apiContent.reviewId;
+let pendingReview = !pendingMusic && Boolean(apiContent.reviewId);
 const contentReady = apiContent.load().then((c) => { content = c; contentError = ""; return c; }, (error) => {
   contentError = `Could not load playlists: ${error instanceof Error ? error.message : String(error)}`;
   say(contentError, 0);
@@ -345,7 +362,7 @@ const camera = null;
 /** @type {ReturnType<typeof createFriendsOverlays> | null} */ let overlays = null;
 /** Production parts have a separate lifetime from the temporarily unported domain kit. */
 let round5Host = null;
-const vertical = { route: "setup", playlist: null, page: 0, difficulty: "auto", error: "", busy: false, input: null, account: null, accountBusy: false, deletionAthleteId: null,
+const vertical = { route: "setup", removedPlaylist: null, playlist: null, page: 0, difficulty: "auto", error: "", busy: false, input: null, account: null, accountBusy: false, deletionAthleteId: null,
   restoredPreview: readPreviewChoices() };
 const calibrationProfile = createCalibrationProfile({ storage: pickerStorage(), native: { webcam: isBodyMetricsProfile, xr: isXrBodyMetrics } });
 const cameraMenuControls = createCameraMenuControls({ storage: pickerStorage() });
@@ -437,8 +454,6 @@ const contentShown = contentReady.then(async (c) => {
   // textures and goes Home asynchronously; it must not reset a live Preview.
   dailyCaption?.set(c.playlistOfTheDay?.swapped ? captionCanvas(DAILY_SWAPPED_TEXT).canvas : null);
   refreshRound5();
-  // A removed playlist opened by link (?playlist=<id>): its removed card.
-  if (c.removedReview) await openRemovedPlaylist(c.removedReview);
 });
 contentShown.catch(() => { refreshRound5(); });
 refreshLibraryPlace();
@@ -468,7 +483,7 @@ function hideGameControls() {
 
 function bindRound5(m) {
   round5Host = createRound5Host({ menu: m, pc, makeSharedKit: createMenuKit,
-    sharedRoutes: ["home", "weekly-goal", "preview", "search", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info", "playing", "paused", "between", "results", "library", "archive", "for-you", ...ONBOARDING_V2_ROUTES] });
+    sharedRoutes: ["home", "weekly-goal", "preview", "search", "removed", "sign-in", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info", "playing", "paused", "between", "results", "library", "archive", "for-you", ...ONBOARDING_V2_ROUTES] });
   const host = round5Host;
   let lastStatus = '';
   m.surroundings = bindHostedSurroundings({ menu: m, game, entitled: paidWorkoutAccess,
@@ -487,7 +502,7 @@ function bindRound5(m) {
     () => state.mode === "menu" && !m.hidden,
     () => {
       if (state.mode !== "menu") return;
-      if (["home", "weekly-goal", "preview", "search", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info", "results", "library", "archive", "for-you"].includes(host.route)) showRound5(host.route);
+      if (["home", "weekly-goal", "preview", "search", "removed", "sign-in", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info", "results", "library", "archive", "for-you"].includes(host.route)) showRound5(host.route);
       else if (ONBOARDING_V2_ROUTES.includes(host.route)) host.screen?.update();
     });
   let nativeScreen = m.screen?.id, cameraFrameAt = 0, gameplayService = null, offGameplay = null, tornDown = false;
@@ -571,6 +586,8 @@ function bindRound5(m) {
       game.setWebcamCalibrationCaptureEnabled(false);
       clearPreviewPreparation();
       if (flatUi.calibration?.host === host) void closePausedCalibration(flatUi.calibration, null, false);
+      // t8lvo: a replaced menu (theme, workout) keeps the athlete's last Search.
+      if (vertical.searchController) vertical.searchMemory = vertical.searchController.snapshot;
       vertical.searchController?.dispose(); vertical.searchController = null;
     }
     if (!tornDown) { offHomeFraming(); offGameplay?.(); offGameplay = null; if (current) game.setHostedXrHudVisible(true); }
@@ -1431,30 +1448,71 @@ async function chooseGoal(goalDays) {
 }
 
 // Browser-local only. Keep stable playlist IDs, never cached songs or access decisions.
+// A BeatSaver Search song is presented as a one-song playlist (a4to5): it is bookmarked by
+// its map id, so a newer map version keeps the bookmark, and keeps only display facts.
+function searchSong(playlist) {
+  return playlist?.source === 'beatsaver-search' && playlist.maps?.length === 1
+    && playlist.maps[0].provider === 'beatsaver' && typeof playlist.maps[0].mapId === 'string' ? playlist.maps[0] : null;
+}
 function bookmarkKey(playlist) {
-  const owner = auth.athlete?.athleteId;
-  return owner && isApiPlaylist(playlist) && playlist.id && !playlist.generated && !playlist.removed
-    ? `aerobeat.bookmark.v1:${JSON.stringify([owner, playlist.id])}` : null;
+  const owner = auth.athlete?.athleteId, song = searchSong(playlist);
+  const id = song ? `beatsaver:${song.mapId.toLowerCase()}`
+    : isApiPlaylist(playlist) && playlist.id && !playlist.generated && !playlist.removed ? playlist.id : null;
+  return owner && id ? `aerobeat.bookmark.v1:${JSON.stringify([owner, id])}` : null;
+}
+function bookmarkValue(playlist) {
+  const song = searchSong(playlist);
+  if (!song) return '1';
+  const keep = ['id', 'provider', 'mapId', 'versionHash', 'name', 'songName', 'artist', 'mapper', 'seconds', 'bpm', 'cover', 'coverVariants', 'beatsaverDifficulties', 'previewUrl'];
+  return JSON.stringify(Object.fromEntries(keep.filter(k => song[k] !== undefined).map(k => [k, song[k]])));
 }
 function playlistSaved(playlist) {
   const key = bookmarkKey(playlist), storage = pickerStorage();
   if (!key || !storage) return null;
-  try { return storage.getItem(key) === '1'; } catch { return null; }
+  try { return Boolean(storage.getItem(key)); } catch { return null; }
+}
+/** Bookmarked Search songs for this athlete, as the same one-song playlists Search opens. */
+function savedSearchSongs() {
+  const owner = auth.athlete?.athleteId, storage = pickerStorage(), songs = [];
+  if (!owner || !storage) return songs;
+  try {
+    for (let i = 0; i < storage.length; i++) {
+      const key = storage.key(i);
+      const prefix = 'aerobeat.bookmark.v1:';
+      if (!key?.startsWith(prefix)) continue;
+      const [who, id] = JSON.parse(key.slice(prefix.length));
+      if (who !== owner || !/^beatsaver:[0-9a-f]+$/.test(id)) continue;
+      const map = JSON.parse(storage.getItem(key) ?? 'null');
+      if (map?.provider === 'beatsaver' && typeof map.mapId === 'string' && typeof map.versionHash === 'string') songs.push(searchSongPlaylist(map));
+    }
+  } catch { /* A damaged entry is skipped, never shown. */ }
+  return songs;
+}
+function searchSongPlaylist(selected) {
+  return { id: `beatsaver:${selected.mapId}@${selected.versionHash}`, name: selected.songName,
+    owner: selected.mapper, source: "beatsaver-search", cover: selected.cover ?? null,
+    ...(selected.coverVariants && { coverVariants: selected.coverVariants }), maps: [selected] };
 }
 
 function primaryView() {
-  const shared = { paid: paidWorkoutAccess(), signedIn: Boolean(auth.athlete), loading: vertical.busy, error: vertical.error };
+  const shared = { paid: paidWorkoutAccess(), signedIn: Boolean(auth.athlete), profileIcon: currentProfileIcon(), loading: vertical.busy, error: vertical.error };
   if (["home", "weekly-goal"].includes(vertical.route)) return { ...shared, ...weekView(), handle: auth.athlete?.friends?.handle, tierLabel: tierLabel(state.athleteTier),
     loading: content.playlistOfTheDay.source === "loading" && !contentError, error: vertical.error || contentError,
     daily: ["loading", "empty"].includes(content.playlistOfTheDay.source) ? null : playlistView(content.playlistOfTheDay),
     cards: priorDailies(content).map(playlistView),
     // Downloaded songs are Library destinations, not playlist-shaped Hero proxies.
     library: [] };
-  if (vertical.route === "search") return { ...shared, ...getSearchController().snapshot,
+  const completedSongs = vertical.lastWorkout?.owner === musicIdentity() ? vertical.completedSongs : undefined;
+  if (vertical.route === "search") return { ...shared, ...getSearchController().snapshot, completedSongs,
     playlists: getSearchController().snapshot.tags.length ? [] : playlistSearchResults(content, getSearchController().snapshot.query, vertical.publicMusic),
     infinite: true,
     searchPosition: vertical.searchPosition?.results === getSearchController().snapshot.results ? vertical.searchPosition : null,
+    searchFacets: vertical.searchFacets?.results === getSearchController().snapshot.results ? vertical.searchFacets.facets : null,
+    searchFilter: vertical.searchFacets?.tab ?? null,
     error: vertical.error || getSearchController().snapshot.error,
+    // a4to5: every BeatSaver result carries its bookmark state like a playlist tile.
+    bookmarked: id => { const m = getSearchController().snapshot.results.find(r => r.mapId === id);
+      return m?.versions?.[0] ? playlistSaved(searchSongPlaylist(searchSongFromMap(m))) : null; },
     handle: auth.athlete?.friends?.handle, tierLabel: tierLabel(state.athleteTier) };
   if (vertical.route === "preview") {
     const choices = previewChoices(), modifiers = previewModifiers();
@@ -1479,7 +1537,7 @@ function primaryView() {
       vertical.playlistPost?.id === vertical.playlist.id ? vertical.playlistPost.pending : undefined);
     const songProgress = song && (auth.athlete ? { mine: song.personal?.[0], last: song.personal?.[1],
       friends: song.friends, loading: song.loading } : guestProgress(pickerStorage(), `song:${board.id}`) ?? {});
-    return { ...view, model: previewScreenModel({ ...view, globalScores, songProgress, boardTitle: board?.title,
+    return { ...view, model: previewScreenModel({ ...view, globalScores, songProgress, completedSongs, boardTitle: board?.title,
       selectedSongId: song ? board?.id : null,
       boardCanCycle: boards.length > 1, charts: vertical.charts, sessionBoard: board && !song && sessionBoards.get(boardKey(vertical.playlist)),
       playlist: vertical.playlist, saved: playlistSaved(vertical.playlist), songEdits: vertical.songEdits, previewOrder: vertical.previewOrder,
@@ -1494,7 +1552,7 @@ function primaryView() {
 function getSearchController() {
   return vertical.searchController ??= createSearchController({ vendor: game.graph.vendor, request: (path, options) => auth.api.request(path, options),
     onChange: () => { vertical.error = ""; if (round5Host?.active && vertical.route === "search") refreshRound5(); },
-    onSelect: selectSearchResult });
+    onSelect: selectSearchResult, initial: vertical.searchMemory ?? null });
 }
 function setSongAudioPreview(songId, requestedPlaying, _part, _input) {
   if (vertical.route !== "preview" || !round5Host?.active || vertical.busy || typeof requestedPlaying !== "boolean") return;
@@ -1518,21 +1576,24 @@ function setSongAudioPreview(songId, requestedPlaying, _part, _input) {
   });
   void preview.setPlaying(map, true);
 }
-function selectSearchResult({ provider, mapId, versionHash, map, version }) {
-  // The normal generator currently resolves versions[0], never an older selected version.
-  if (versionHash !== map.versions[0]?.hash) {
-    vertical.error = "Only the latest map version can currently be generated.";
-    refreshRound5(); return;
-  }
-  const selected = { id: mapId, provider, mapId, versionHash,
+/** The playable song a BeatSaver Search record becomes, for Preview and bookmarks alike. */
+function searchSongFromMap(map, version = map.versions[0]) {
+  // Activity and readiness use lower-case BeatSaver IDs for both Preview and bookmarks.
+  const mapId = map.mapId.toLowerCase();
+  return { id: mapId, provider: 'beatsaver', mapId, versionHash: version.hash,
     ...(map.coverVariants && { coverVariants: map.coverVariants }),
     ...(map.beatsaverDifficulties && { beatsaverDifficulties: map.beatsaverDifficulties }),
     name: map.mapName, songName: map.songName, artist: map.songAuthorName,
     mapper: map.levelAuthorName, cover: map.coverVariants?.png ?? null, bpm: map.bpm, seconds: map.durationSeconds,
     ...(version.state === "Published" && typeof version.previewUrl === "string" ? { previewUrl: version.previewUrl } : {}) };
-  selectPlaylist({ id: `beatsaver:${mapId}@${versionHash}`, name: selected.songName,
-    owner: selected.mapper, source: "beatsaver-search", cover: selected.cover,
-    ...(selected.coverVariants && { coverVariants: selected.coverVariants }), maps: [selected] });
+}
+function selectSearchResult({ versionHash, map, version }) {
+  // The normal generator currently resolves versions[0], never an older selected version.
+  if (versionHash !== map.versions[0]?.hash) {
+    vertical.error = "Only the latest map version can currently be generated.";
+    refreshRound5(); return;
+  }
+  selectPlaylist(searchSongPlaylist(searchSongFromMap(map, version)));
 }
 function selectPlaylist(playlist, initialSongId = null) {
   if (!playlist) return;
@@ -1540,7 +1601,7 @@ function selectPlaylist(playlist, initialSongId = null) {
   if (!Array.isArray(playlist.maps)) playlist = [content.playlistOfTheDay, ...content.recommended,
     ...state.premium.archive, ...state.premium.forYou.map((entry) => entry.playlist)].find((p) => p.id === playlist.id);
   if (!playlist || playlist.source === "loading") return;
-  if (playlist.removed) { leaveRound5(); void openRemovedPlaylist(playlist); return; }
+  if (playlist.removed) return openRemovedPlaylist(playlist);
   if (vertical.playlist !== playlist) vertical.songAudioPreview?.stop();
   // Resolve only the selected daily/archive; preserve the map identities used by song edits.
   if (playlist.source === 'aerobeat-api') {
@@ -1605,8 +1666,26 @@ function previewChoices() {
   }
   // A restored lane applies only in VR, so a flat session never inherits a VR-only choice.
   const savedLane = vertical.previewLaneXr !== undefined && menu.xr.active ? vertical.previewLaneXr : undefined;
-  return { mode: vertical.previewMode ?? gameplayMode(), lane: vertical.previewLane ?? savedLane ?? "off",
+  const choices = { mode: vertical.previewMode ?? gameplayMode(), lane: vertical.previewLane ?? savedLane ?? "off",
     knees: paidWorkoutAccess() && (vertical.previewKnees ?? setup.kneeStrikesEnabled) === true };
+  resetIncompatibleSongCharts(choices);
+  return choices;
+}
+/**
+ * cd1v7: BeatSaver charts are Flow-only with lanes Off and no knees. When the playlist choices
+ * no longer allow them, a song's BeatSaver override returns to the playlist defaults (AeroBeat
+ * charts at the playlist difficulty). A skipped song stays skipped.
+ */
+function resetIncompatibleSongCharts(choices) {
+  if (!vertical.songEdits || (choices.mode === "flow" && choices.lane === "off" && !choices.knees)) return;
+  let edits = null;
+  for (const [map, edit] of vertical.songEdits) {
+    if (edit?.charts !== "beatsaver") continue;
+    edits ??= new Map(vertical.songEdits);
+    const { charts, difficulty, ...rest } = edit;
+    if (Object.keys(rest).length) edits.set(map, rest); else edits.delete(map);
+  }
+  if (edits) vertical.songEdits = edits.size ? edits : undefined;
 }
 // Existing selected-v1 contract; the run captures it before any await, then
 // carries it through pick/poll/package/audio and package-bound native selection.
@@ -1621,7 +1700,7 @@ function requirePaidWorkout() {
 function previewModifiers() {
   const current = game.getWorkoutModifiersSnapshot();
   // Withdraw paid choices on downgrade, but retain free accessibility and never mutate a live run.
-  const free = { noObstacles: false, noBombs: false, mirror: false, speed: 1, ghostNotes: false, noHop: false };
+  const free = { noObstacles: false, noBombs: false, mirror: false, speed: 1, ghostNotes: false, noHop: false, earlySpawn: false };
   if (!paidWorkoutAccess() && Object.entries(free).some(([key, value]) => vertical.previewModifiers?.[key] !== value)) vertical.previewModifiers = { ...vertical.previewModifiers, ...free };
   return { ...current, beatEffects: state.beatEffects, noObstacles: Boolean(current.noObstacles) || getGameSetupSnapshot().obstaclesEnabled === false, ...vertical.previewModifiers, locked: current.locked };
 }
@@ -1633,7 +1712,7 @@ function admitWorkout(choices) {
   // Lane charts use native XR equipment and renderer pivots. A retained Preview
   // choice after XR exit must not start a webcam/flat directional workout.
   if (choices.lane !== "off" && !menu.xr.active) { say("Lane changes require VR. Enter VR or choose lanes Off."); return false; }
-  const modified = modifiers.speed !== 1 || modifiers.mirror || modifiers.noObstacles || modifiers.noBombs || modifiers.ghostNotes || modifiers.noHop;
+  const modified = modifiers.speed !== 1 || modifiers.mirror || modifiers.noObstacles || modifiers.noBombs || modifiers.ghostNotes || modifiers.noHop || modifiers.earlySpawn;
   return (choices.mode === "flow" && choices.lane === "off" && choices.knees !== true && !modified) || requirePaidWorkout();
 }
 async function selectMode(mode) {
@@ -1665,7 +1744,7 @@ function selectPreviewModifier(key, value) {
     refreshRound5();
     return;
   }
-  if (!["noObstacles", "noBombs", "oneHanded", "seated", "mirror", "speed", "ghostNotes", "noHop", "beatEffects"].includes(key)) return;
+  if (!["noObstacles", "noBombs", "oneHanded", "seated", "mirror", "speed", "ghostNotes", "noHop", "earlySpawn", "beatEffects"].includes(key)) return;
   if (key === "beatEffects" && typeof value !== "boolean") return;
   if (key !== "oneHanded" && key !== "seated" && key !== "beatEffects" && !requirePaidWorkout()) return;
   const { locked, ...current } = previewModifiers();
@@ -1687,7 +1766,7 @@ function readPreviewChoices() {
     const value = JSON.parse(pickerStorage()?.getItem(previewChoicesKey()) ?? "null");
     if (!value || typeof value !== "object" || Array.isArray(value)) return null;
     const saved = value.modifiers && typeof value.modifiers === "object" ? value.modifiers : {}, modifiers = {};
-    for (const key of ["noObstacles", "noBombs", "mirror", "ghostNotes", "noHop", "seated"]) if (typeof saved[key] === "boolean") modifiers[key] = saved[key];
+    for (const key of ["noObstacles", "noBombs", "mirror", "ghostNotes", "noHop", "earlySpawn", "seated"]) if (typeof saved[key] === "boolean") modifiers[key] = saved[key];
     if ([0.75, 1, 1.25].includes(saved.speed)) modifiers.speed = saved.speed;
     if ([null, "left", "right"].includes(saved.oneHanded)) modifiers.oneHanded = saved.oneHanded;
     if (modifiers.mirror && modifiers.oneHanded) delete modifiers.mirror; // Never an unsupported combination.
@@ -1883,7 +1962,7 @@ function syncPreviewPreparation() {
     clearPreviewPreparation(); return;
   }
   const choices = previewChoices(), modifiers = previewModifiers();
-  const modified = modifiers.speed !== 1 || modifiers.mirror || modifiers.noObstacles || modifiers.noBombs || modifiers.ghostNotes || modifiers.noHop;
+  const modified = modifiers.speed !== 1 || modifiers.mirror || modifiers.noObstacles || modifiers.noBombs || modifiers.ghostNotes || modifiers.noHop || modifiers.earlySpawn;
   // Same admission as Workout, without opening an upsell or changing the button.
   if (modifiers.locked || (choices.lane !== "off" && !menu.xr.active) ||
       (!paidWorkoutAccess() && (choices.mode !== "flow" || choices.lane !== "off" || choices.knees || modified))) {
@@ -1918,14 +1997,15 @@ function libraryView(route) {
   // UTC can roll over before Home's published Daily changes.
   const today = content?.sources?.playlistOfTheDay === "api-daily" ? content.playlistOfTheDay?.date : undefined;
   const bookmarks = [content.playlistOfTheDay, ...content.recommended, ...state.premium.archive,
-    ...state.premium.forYou.map(entry => entry.playlist)].filter(playlistSaved);
+    ...state.premium.forYou.map(entry => entry.playlist)].filter(playlistSaved).concat(savedSearchSongs());
   return menuIdentityView({ today: today || undefined, libraryOwner: owner, music,
+    lastWorkout: owner && vertical.lastWorkout?.owner === owner ? vertical.lastWorkout : null,
     libraryFeeds: { bookmarks, "your-workouts": authored },
     libraryState: vertical.libraryStates?.[route] ?? { filter: route === "archive" ? "daily" : route === "for-you" ? route : "recent" } });
 }
 function friendsMenuView() {
   const enabled = auth.athlete && !auth.athlete.ageRequired && friendsCtl?.state.me?.enabled;
-  const friends = enabled ? friendsCtl.friends().map(({ id, handle }) => ({ id, handle, disabled: true })) : [];
+  const friends = enabled ? friendsCtl.friends().map(({ id, handle, profileIconId }) => ({ id, handle, profileIconId, disabled: true })) : [];
   return menuIdentityView({ friends, message: friends.length ? null : friendsCtl?.state.note || friendsCtl?.homeCard()?.title || null });
 }
 function refreshRound5() {
@@ -1986,10 +2066,40 @@ function chromeParts(kit) {
     }), () => { void showAccountPlace(); }),
   ];
 }
-// One real identity prefix for initial views and every live Settings/Account/Options update.
+import { profileChoices } from './profile-choices.js';
+function iconKey(owner) { return `aerobeat.profileIcon.${owner}`; }
+function accountChoices() {
+  const owner = auth.athlete?.athleteId;
+  if (!owner) { vertical.profile = null; return; }
+  if (vertical.profile?.owner !== owner) {
+    const current = () => auth.athlete?.athleteId === owner && vertical.profile === profile;
+    const profile = { owner, ...profileChoices(auth.api, current, key => {
+      refreshAppearance();
+      say(`Couldn't save your ${key === 'avatar' ? 'avatar' : 'icon'}. Please try again.`);
+    }) };
+    vertical.profile = profile;
+  }
+  return vertical.profile;
+}
+function refreshAppearance() {
+  if (!round5Host?.active || state.mode !== 'menu') return;
+  if (['avatar', 'icon', 'settings', 'account'].includes(vertical.route)) showRound5(vertical.route);
+  else refreshRound5();
+}
+function guestIcon() {
+  if (vertical.guestIcon === undefined) {
+    try { vertical.guestIcon = pickerStorage()?.getItem(iconKey('guest')) ?? null; } catch { vertical.guestIcon = null; }
+  }
+  return vertical.guestIcon;
+}
+function currentProfileIcon() {
+  const profile = accountChoices();
+  if (profile) return profileIcon(profile.get('profileIconId'), paidWorkoutAccess());
+  return guestIcon() ? profileIcon(guestIcon(), false) : undefined;
+}
 function menuIdentityView(view) {
-  return { paid: paidWorkoutAccess(), signedIn: Boolean(auth.athlete),
-    handle: auth.athlete?.friends?.handle, tierLabel: tierLabel(state.athleteTier), ...view };
+  return { paid: paidWorkoutAccess(), signedIn: Boolean(auth.athlete), profileIcon: currentProfileIcon(),
+    handle: auth.athlete?.friends?.handle || (auth.athlete ? 'Your account' : undefined), tierLabel: tierLabel(state.athleteTier), ...view };
 }
 // Validate/persist synchronously; native webcam modes never change gameplay/calibration.
 function setCameraControls(id, _part, _input) {
@@ -2013,6 +2123,22 @@ function privacyMenuView() {
   if (auth.athlete) rows.push(leaderboardPreference(vertical.publicSharing));
   return menuIdentityView({ saving: Boolean(vertical.privacySaving), rows });
 }
+/**
+ * Opens an Issue form in a new tab. In a headset the tab opens during the select gesture and
+ * VR then ends so the form is visible, like browser sign-in (5x2lj).
+ * @param {any} kit @param {string} url @param {unknown} input
+ */
+function openIssueForm(kit, url, input) {
+  const open = () => {
+    window.open(url, "_blank", "noopener,noreferrer");
+    if (menu.xr?.active) {
+      showMenuToast(kit, "Report form opened in your browser");
+      void menu.xr.exit().catch(() => {});
+    }
+  };
+  if (input === "xr" && menu.xr?.active) menu.xr.runAfterSelect(open);
+  else open();
+}
 function openSettingsDocument(path) {
   const url = window.location.pathname.startsWith("/review/latest-game/")
     ? `/review/latest-ui${path}index.html`
@@ -2026,7 +2152,7 @@ function showRound5(route, supplied = null, actions = null) {
     if (input === "vr") calibrationUi.autoReturn = true;
     route = input === "vr" ? "setup-vr" : input === "webcam" ? "setup-webcam" : "setup";
   }
-  if (!["home", "weekly-goal", "preview", "search", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info", "results", "library", "archive", "for-you", "sign-in", ...ONBOARDING_V2_ROUTES].includes(route)) {
+  if (!["home", "weekly-goal", "preview", "search", "removed", "sign-in", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info", "results", "library", "archive", "for-you", ...ONBOARDING_V2_ROUTES].includes(route)) {
     say(`Could not open ${route}: this page is not available.`);
     return false;
   }
@@ -2054,10 +2180,12 @@ function showRound5(route, supplied = null, actions = null) {
       if (current()) say("This shared preview is unavailable.");
     });
   }
-  if (route === "home" && pendingPreview) {
-    pendingPreview = false;
+  if (route === "home" && pendingReview) {
+    pendingReview = false;
     void contentReady.then(c => {
-      if (!round5Host?.active || vertical.route !== "home" || state.mode !== "menu" || c.removedReview) return;
+      if (!round5Host?.active || vertical.route !== "home" || state.mode !== "menu") return;
+      if (c.removedReview) return openRemovedPlaylist(c.removedReview);
+      if (!previewRequested) return;
       const target = sharedPreview(location.search, c.playlistOfTheDay);
       if (target) selectPlaylist(target.playlist, target.songId);
       else say("This shared preview is unavailable.");
@@ -2076,6 +2204,7 @@ function showRound5(route, supplied = null, actions = null) {
     void game.cancelBodyTracking().catch(() => {});
   }
   try {
+  if (vertical.route === "account" && route !== "account") clearAccountDetails();
   if (supplied && ONBOARDING_V2_ROUTES.includes(route)) supplied = onboardingView(route, supplied);
   if (supplied && round5Host.active && round5Host.route === route) { round5Host.update(supplied); return; }
   overlays?.reset();
@@ -2083,7 +2212,7 @@ function showRound5(route, supplied = null, actions = null) {
   if (menu.hidden) menu.setHidden(false);
   if (route === "weekly-goal" && previousRoute !== route) vertical.goalEntry = previousRoute === "settings" ? "settings" : "home";
   vertical.route = route;
-  const commitCovers = state.coverCache?.beginRoute();
+  const commitCovers = state.coverCache?.beginRoute({ keepHomeTiles: previousRoute === 'home' && route === 'preview' });
   const view = route === "results" ? supplied ?? resultsView() : primaryView();
   if (route === "weekly-goal") view.goalEntry = vertical.goalEntry;
   if (route === "preview" && supplied?.initialSongId) view.model.initialSongId = supplied.initialSongId;
@@ -2158,7 +2287,20 @@ function showRound5(route, supplied = null, actions = null) {
       });
       screen = renderSearchV2(kit, view, {
         requestQuery: entry.requestQuery, imageFor: menuArtwork, loadMore: controller.loadMore,
+        rememberFacets: (facets, tab) => { vertical.searchFacets = { facets, tab, results: controller.snapshot.results }; },
         searchActions: {
+          toggleBookmark(id) {
+            if (!currentSearch()) return;
+            if (!auth.athlete) { void showAccountPlace(); return; }
+            const m = controller.snapshot.results.find(r => r.mapId === id);
+            const list = m?.versions?.[0] && searchSongPlaylist(searchSongFromMap(m)), key = list && bookmarkKey(list);
+            if (!key) return;
+            try {
+              const storage = pickerStorage();
+              if (playlistSaved(list)) storage.removeItem(key); else storage.setItem(key, bookmarkValue(list));
+            } catch { say("Couldn't update this bookmark. Please try again."); return; }
+            refreshRound5();
+          },
           rememberPosition(filter, row, facets) { vertical.searchPosition = { filter, row, facets, results: controller.snapshot.results }; },
           async openResult(id) {
             if (id.startsWith('playlist:')) {
@@ -2240,7 +2382,7 @@ function showRound5(route, supplied = null, actions = null) {
             if (!current() || id !== playlist.id || savedKey !== bookmarkKey(playlist) || typeof saved !== 'boolean') return;
             try {
               const storage = pickerStorage();
-              if (saved) storage.setItem(savedKey, '1');
+              if (saved) storage.setItem(savedKey, bookmarkValue(playlist));
               else storage.removeItem(savedKey);
             } catch { say("Couldn't update this bookmark. Please try again."); return; }
             refreshRound5();
@@ -2254,7 +2396,9 @@ function showRound5(route, supplied = null, actions = null) {
             refreshScores();
           },
           ...previewShareActions({ playlist, menu, current,
-            copied: () => say("Link copied", 1600) }),
+            // The header toast is visible in a headset and on flat screens; one notice, not two (5x2lj).
+            copied: () => showMenuToast(kit, "Link copied"),
+            failed: () => showMenuToast(kit, "Couldn't share this link") }),
           signIn: view.signedIn ? undefined : signIn,
           shuffle: playlist.maps.length > 1 ? id => {
             if (!round5Host?.active || vertical.route !== "preview" || vertical.playlist !== playlist || playlist.id !== id || vertical.busy || starting) return;
@@ -2276,11 +2420,18 @@ function showRound5(route, supplied = null, actions = null) {
             if (song && accepts(song.settings, difficulty, charts)) editSong(id, { difficulty, charts });
           },
           usePlaylistSettings: id => editSong(id, null),
-          reportPlaylist(playlistId, category) {
+          reportPlaylist(playlistId, category, part, input) {
             const playlist = vertical.playlist;
             if (!round5Host?.active || vertical.route !== "preview" || vertical.busy || !playlistId ||
                 playlist?.id !== playlistId || !ISSUE_CHOICES.some(choice => choice.id === category)) return;
-            window.open(issueFormUrl(category, playlistIssueContext(playlist)), "_blank", "noopener,noreferrer");
+            openIssueForm(kit, issueFormUrl(category, playlistIssueContext(playlist)), input);
+          },
+          // Song Issue (5x2lj): the same website form, scoped to the one selected song.
+          reportSong(songId, category, part, input) {
+            const playlist = vertical.playlist, map = playlist?.maps?.find(item => (item.id ?? item.mapId ?? item.collectionId) === songId);
+            if (!round5Host?.active || vertical.route !== "preview" || vertical.busy || !map ||
+                !ISSUE_CHOICES.some(choice => choice.id === category)) return;
+            openIssueForm(kit, issueFormUrl(category, playlistIssueContext({ ...playlist, maps: [map] })), input);
           },
         },
         stopSongPreview: () => vertical.songAudioPreview?.stop(),
@@ -2294,13 +2445,20 @@ function showRound5(route, supplied = null, actions = null) {
       });
       return screen;
     }
-    else if (["settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info"].includes(route)) {
+    else if (["removed", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info"].includes(route)) {
       const navigation = {
         home: () => showRound5("home"), search: () => showRound5("search"), library: () => legacyPlace("library"),
         ...destinations, friends: () => showRound5("friends"), account: () => { void showAccountPlace(); }, settings: () => showRound5("settings"), calibrate: requestRecalibration,
         fullscreen: () => { void (menu.xr.active ? menu.xr.exit() : document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch((e) => say(message(e))); },
       };
-      if (route === "achievements") {
+      if (route === "removed") {
+        const playlist = vertical.removedPlaylist;
+        const replacement = playlist.removed.replacement;
+        screen = renderRemovedPlaylistV2(kit, menuIdentityView({}), {
+          ...navigation, similar: replacement ? () => playSimilar(replacement.id) : null,
+        }, { title: playlist.name, reason: REMOVED_PLAYLIST_TEXT, replacement, label: PLAY_SIMILAR_TEXT });
+      }
+      else if (route === "achievements") {
         const owner = auth.athlete;
         let mounted = true;
         screen = renderSettingsAchievementsV2(kit, menuIdentityView({}), navigation);
@@ -2337,12 +2495,15 @@ function showRound5(route, supplied = null, actions = null) {
         const owner = auth.athlete?.athleteId ?? null;
         const premium = () => Boolean(auth.athlete) && paidWorkoutAccess();
         const iconView = () => menuIdentityView({ premium: premium(), achievements: supplied?.achievements,
-          selected: vertical.icon?.owner === owner && (!vertical.icon.paid || premium()) ? vertical.icon.id : null,
-          sessions: auth.athlete?.progress?.sessions, streak: auth.athlete?.progress?.dayStreak });
+          selected: owner ? currentProfileIcon().id : vertical.guestIcon });
         screen = renderIconV2(kit, iconView(), { ...navigation, avatar: () => showRound5("avatar"),
           chooseIcon(id, paid) {
             if ((auth.athlete?.athleteId ?? null) !== owner || (paid && !premium())) return;
-            vertical.icon = { owner, id, paid };
+            if (owner) void accountChoices().choose('profileIconId', id);
+            else {
+              vertical.guestIcon = id;
+              try { pickerStorage()?.setItem(iconKey('guest'), id); } catch { /* Keep the session choice. */ }
+            }
             round5Host.update(iconView());
           },
         });
@@ -2351,9 +2512,15 @@ function showRound5(route, supplied = null, actions = null) {
         const owner = auth.athlete?.athleteId ?? null;
         if (vertical.avatar?.owner !== owner) vertical.avatar = { owner, mode: "flow",
           value: { style: "A", helmet: true, shoes: true, pads: true, color: "#ffffff", effect: "none" } };
+        const profile = accountChoices();
+        if (profile) vertical.avatar.value = profile.get('avatar') ?? { style: 'A', helmet: true, shoes: true, pads: true, color: '#ffffff', effect: 'none' };
         screen = renderAvatarV2(kit, menuIdentityView({ avatar: vertical.avatar }), {
           ...navigation, createPreview: createActorPreview,
-          change(value, mode) { vertical.avatar = { owner, value, mode }; },
+          change(value, mode) {
+            if (accountChoices() !== profile) return;
+            if (profile && value !== vertical.avatar.value) void profile.choose('avatar', value);
+            vertical.avatar = { owner, value, mode };
+          },
         });
       }
       else if (route === "audio") screen = renderAudioV2(kit, menuIdentityView(getAudioMixSnapshot()), {
@@ -2368,6 +2535,7 @@ function showRound5(route, supplied = null, actions = null) {
         let entry;
         const athleteId = auth.athlete?.athleteId;
         screen = renderDestinationV2(kit, menuIdentityView({}), { ...navigation, back: () => showRound5("home"),
+          openUpload: supplied?.openUpload,
           music: route === 'create' && auth.signedIn && athleteId ? {
             library: myMusic, content, preview: selectPlaylist,
             current: () => auth.signedIn && athleteId === auth.athlete?.athleteId,
@@ -2465,7 +2633,7 @@ function showRound5(route, supplied = null, actions = null) {
       else {
         // Retain the actual host snapshot across native viewport/XR re-framing.
         vertical.account = supplied ?? vertical.account ?? { signedIn: false };
-        screen = renderAccountV2(kit, menuIdentityView(vertical.account), { ...navigation,
+        screen = renderAccountV2(kit, menuIdentityView(vertical.account), { ...navigation, sms: smsActions(),
           back: () => showRound5("home"), signIn: signIn,
           select: (id) => onItem({ screen: "account", data: { action: id }, xr: Boolean(menu.xr.active), index: 0 }) });
       }
@@ -2475,7 +2643,7 @@ function showRound5(route, supplied = null, actions = null) {
         update(menuIdentityView(next));
       } };
     }
-    else if (route === "sign-in") screen = renderDeviceSignIn(kit, supplied ?? vertical.device ?? { status: "starting", busy: true }, {
+    else if (route === "sign-in") return renderDeviceSignIn(kit, supplied ?? vertical.device ?? { status: "starting", busy: true }, {
       cancel: () => { cancelDeviceSignIn(); showRound5("settings"); },
       retry: () => { void startDeviceSignIn(); }, openBrowser: () => { void openBrowserSignIn(); },
     });
@@ -2527,6 +2695,8 @@ function showRound5(route, supplied = null, actions = null) {
       update(next) { update(next); for (const p of extras) p.redraw(); chrome.find((p) => p.key === "account-chip")?.redraw(); },
       reveal(o) { reveal(o); kit.reveal(chrome, o); }, remove() { remove(); for (const p of chrome) kit.remove(p); } };
   });
+  // A failed initial fetch can precede the menu. Do not leave the header muted indefinitely.
+  if (typeof contentError === 'string' && contentError && note.textContent === contentError) say(contentError, 6000);
   commitCovers?.();
   preparePreviewSong();
   } catch (error) {
@@ -2536,7 +2706,7 @@ function showRound5(route, supplied = null, actions = null) {
 }
 function signIn() {
   if (!calibrationUi.complete && vertical.input !== "mouse") { say("Finish calibration before signing in."); return; }
-  if (menu.xr.active) { leaveRound5(); void startDeviceSignIn(); }
+  if (menu.xr.active) { void startDeviceSignIn(); }
   else {
     say("Opening sign-in…", 0);
     void auth.signIn().catch((error) => say(`Sign-in failed: ${message(error)}`));
@@ -2612,8 +2782,6 @@ function onItem(item) {
   if (item.screen === "settings" && data?.action === "themes") { showRound5("themes"); return; }
   // VR: device-code sign-in (a code + QR to approve on a phone), or "Open in browser".
   if (item.screen === "settings" && data?.action === "sign-in") { signIn(); return; }
-  if (item.screen === "sign-in" && data?.action === "open-browser") { void openBrowserSignIn(); return; }
-  if (item.screen === "sign-in" && data?.action === "cancel") { cancelDeviceSignIn(); void menu.goTo({ id: "settings" }); return; }
   if (item.screen === "settings" && data?.action === "privacy") { void menu.setPlace("privacy", privacyPlace()).then(() => menu.goTo({ id: "privacy" })); return; }
   if (item.screen === "privacy" && data?.action === "capture") { void toggleCapture(); return; }
   if (item.screen === "privacy" && data?.action === "region") { void toggleRegion(); return; }
@@ -2621,6 +2789,7 @@ function onItem(item) {
   if (item.screen === "account" && data?.action === "birthday") { void editBirthday(); return; }
   if (item.screen === "account" && data?.action === "sms") { void openSms(); return; }
   if (item.screen === "account" && data?.action === "download-data") { void downloadAccountData(); return; }
+  if (item.screen === "account" && data?.action === "download-again") { vertical.account?.downloadAgain?.(); return; }
   if (item.screen === "account" && data?.action === "delete-account") { confirmAccountDeletion(); return; }
   if (item.screen === "account" && ["delete-cancel", "data-done"].includes(data?.action)) { void showAccountPlace(); return; }
   if (item.screen === "account" && data?.action === "delete-confirm") { void deleteAccountData(); return; }
@@ -2629,7 +2798,6 @@ function onItem(item) {
     legacyPlace(data.place); return;
   }
   if ((item.screen === "archive" || item.screen === "for-you") && data?.removedPlaylist) { void openRemovedPlaylist(data.removedPlaylist); return; }
-  if (item.screen === "removed" && data?.action === "similar") { void playSimilar(data.replacementId, item.xr); return; }
   if (item.screen === "library" && data?.action === "inbox") { void openInbox(); return; }
   if (item.screen === "message" && data?.action === "inbox") { void openInbox(); return; }
   if (item.screen === "message" && data?.action === "message-page") { void showMessagePage(data.page); return; }
@@ -2718,7 +2886,9 @@ async function startRun(purpose, playlist, map, xr, queue = [map], flowSongs = n
       guest: !auth.athlete, workoutOwner: auth.athlete?.athleteId, completionId: auth.athlete && purpose === 'play' ? crypto.randomUUID?.() : undefined,
       boardOwner: boardKey(playlist), queue: songs, position: Math.max(0, songs.indexOf(map)), songs: [],
       flowSongs: flowSongs?.size && songs.length > 1 ? new Set(flowSongs) : undefined });
-    if (purpose === "play" && songs.length === playlist.maps.length) apiContent.playlistStarted(playlist);
+    // Keep Preview's prepared object, but use the same workout identity at both ends.
+    state.run.workout = workoutPlaylist(playlist);
+    if (purpose === "play" && !state.run.workout.singleSong && songs.length === playlist.maps.length) apiContent.playlistStarted(playlist);
     await playSong(state.run);
   } finally {
     starting = false;
@@ -2876,7 +3046,9 @@ async function playLibrarySong(run, selection, options, check) {
   const songId = songBoard(run.playlist, run.map)?.id;
   const eligible = run.purpose === 'play' && songId &&
     (run.guest ? !auth.athlete : auth.athlete && run.calorieOwner === dataAccountId());
-  game.setSongLeaderboard?.(eligible ? { id: songId, provider: run.map.provider, context: 'workout' } : null);
+  const single = run.workout?.singleSong && run.completionId && run.workoutOwner === auth.athlete?.athleteId;
+  game.setSongLeaderboard?.(eligible ? { id: songId, provider: run.map.provider, context: 'workout',
+    ...(single && { song: run.workout.id, playlist: run.workout.id, completionId: run.completionId }) } : null);
   options.onProgress({ phase: "Starting workout" });
   if (run.xr) await game.playInHostedVr(host, selection, playOptions);
   else await game.playInHosted(host, selection, playOptions);
@@ -2943,6 +3115,7 @@ function songEnded(run, end, s) {
     if (run.calorieOwner && run.calorieOwner === dataAccountId()) addCalories(pickerStorage(), run.calorieOwner, s.caloriesEstimate);
   }
   run.songs.push(result);
+  if (run.workout?.singleSong) run.songPending = s.songPost?.pending;
   if (run.purpose === 'play' && end === 'completed' && s.songRankable) {
     const id = songBoard(run.playlist, run.map)?.id;
     if (id && run.guest && !auth.athlete) saveGuestScore(pickerStorage(), `song:${id}`, result.score);
@@ -3005,9 +3178,21 @@ function backToMenu() {
     const points = run.songs.reduce((t, song) => t + (song.score ?? 0), 0);
     const sameOwner = run.guest ? !auth.athlete : auth.athlete && run.workoutOwner === auth.athlete?.athleteId;
     const workout = !partial && sameOwner && !run.guest && run.completionId;
-    const pending = sameOwner ? apiContent.playlistFinished(run.playlist, { partial, points, durationSec,
-      ...(workout && { leaderboard: leaderboardRun(run), completionId: run.completionId }) }) : undefined;
+    const playlist = run.workout ?? run.playlist;
+    const finish = sameOwner && (!playlist.singleSong || workout) ? apiContent.playlistFinished(playlist, { partial, points, durationSec,
+      ...(workout && { leaderboard: leaderboardRun({ ...run, playlist }), completionId: run.completionId }) }) : undefined;
+    // Home needs both the playlist credit and the song's points and calories.
+    const pending = run.songPending ? Promise.all([finish, run.songPending]).then(([status]) => status) : finish;
     if (workout) {
+      const last = vertical.lastWorkout = { owner: run.workoutOwner, playlist, pending };
+      if (playlist.singleSong) {
+        (vertical.completedSongs ??= new Set()).add(playlist.id);
+        // Readiness can still be stale before the completion writes land.
+        last.artwork = Promise.resolve(pending).then(() => {
+          if (vertical.lastWorkout === last && last.owner === auth.athlete?.athleteId)
+            return vertical.searchController?.refreshPlayed(run.map);
+        });
+      }
       void pending?.then(status => {
         if (status === 201 && run.workoutOwner === auth.athlete?.athleteId) void refreshHomeWeek();
       });
@@ -3213,6 +3398,13 @@ async function applyAthlete(finish = null) {
   clearPreviewPreparation();
   vertical.previewAuthGeneration = (vertical.previewAuthGeneration ?? 0) + 1;
   state.athleteTier = auth.tier;
+  if (vertical.lastWorkout && vertical.lastWorkout.owner !== musicIdentity()) {
+    vertical.lastWorkout = null;
+    vertical.completedSongs = null;
+    vertical.searchController?.dispose(); vertical.searchController = null;
+    vertical.searchPosition = null;
+  }
+  accountChoices();
   if (myMusic.owner !== musicIdentity()) {
     myMusic.dispose();
     myMusic = newMusicLibrary();
@@ -3228,7 +3420,7 @@ async function applyAthlete(finish = null) {
   restorePreviewChoices();
   syncKitTheme();
   vertical.publicMusic = [];
-  if (round5Host?.active && ["setup", "home", "weekly-goal", "preview", "options", "settings", "account", "themes", "create", "search", "achievements"].includes(vertical.route)) {
+  if (round5Host?.active && ["setup", "home", "weekly-goal", "preview", "options", "settings", "account", "icon", "avatar", "themes", "create", "search", "achievements"].includes(vertical.route)) {
     if (vertical.route === "account") void showAccountPlace();
     else showRound5(vertical.route);
   }
@@ -3250,7 +3442,7 @@ async function applyAthlete(finish = null) {
   await refreshOwnBirthday().catch(() => {});
   friendsCtl ??= createFriendsController({ api: auth.api });
   void friendsCtl.refresh().then(() => { overlays?.reset(); syncFriendsOverlays(); refreshRound5(); });
-  if (!auth.athlete && sms.open) { closeSms(); kitHost?.close(); }
+  if (sms.open && auth.athlete?.athleteId !== smsOwner) { closeSms(); void showAccountPlace(); }
   if (!auth.athlete && !setup.under13Notice && (setup.ageOpen || setup.handleOpen || setup.rightsOpen)) { setup.ageOpen = false; setup.handleOpen = false; setup.rightsOpen = false; setup.editing = false; resetBirthdayDraft(); kitHost?.close(); showRound5("home"); }
   if (auth.athlete && menu && !menu.destroyed && !setup.ageSaving && (calibrationUi.complete || vertical.input === "mouse")) {
     if (finish && !finish.current()) return state.athleteTier;
@@ -3287,8 +3479,13 @@ function syncFriendsOverlays() {
 
 const setup = { month: 1, day: /** @type {number | null} */ (null), year: new Date().getUTCFullYear() - 25, confirming: false, under13Notice: false, ageOpen: false, handleOpen: false, editing: false, ageSaving: false, ageError: "", rightsOpen: false, rightsChecked: false, rightsSaving: false, rightsError: "", rightsAcceptedAt: null };
 
+function clearAccountDetails() {
+  if (sms.open) closeSms();
+  if (vertical.account?.downloadAgain) vertical.account = null;
+}
 async function showAccountPlace() {
   if (vertical.accountBusy) return;
+  clearAccountDetails();
   vertical.deletionAthleteId = null;
   const athlete = auth.athlete;
   showRound5("account", { signedIn: Boolean(athlete), saving: Boolean(athlete) });
@@ -3296,7 +3493,11 @@ async function showAccountPlace() {
   const profile = await auth.api.friends.me().catch(() => null);
   if (auth.athlete !== athlete || vertical.route !== "account" || !round5Host?.active) return;
   const adult = profile?.ageBand === "adult";
-  vertical.account = { signedIn: true, progress: { totalCalories: calorieTotal(pickerStorage(), dataAccountId()) }, handle: profile?.handle, tierLabel: tierLabel(state.athleteTier), friendCode: profile?.code,
+  const progress = weekView().progress;
+  vertical.account = { signedIn: true, handle: profile?.handle || athlete.friends?.handle || 'Your account',
+    tierLabel: tierLabel(state.athleteTier), friendCode: profile?.code,
+    progress: { ...progress, totalCalories: calorieTotal(pickerStorage(), dataAccountId()),
+      totalHours: progress?.totalHours ?? (Number.isFinite(progress?.lifetimeWorkoutMinutes) ? Math.round(progress.lifetimeWorkoutMinutes / 6) / 10 : null) },
     rows: [{ id: "birthday", label: "Edit birthday", sub: "Age band and optional month/day" },
       ...(adult ? [{ id: "sms", label: "SMS text alerts", sub: "Optional friend alerts" }] : []),
       ...(dataAccountId() ? [{ id: "download-data", label: "Download my data", sub: "JSON and private file links" },
@@ -3318,9 +3519,10 @@ function updateAccountDataView(patch) {
       view: view.dataView, title: deleting ? "Delete my account" : "Download my data",
       explanation: [{ id: "account-data-explanation", text: deleting
         ? "Delete your account and its saved data? This cannot be undone."
-        : view.dataDownloaded ? "Your export was requested. Private file links expire in one hour."
+        : view.dataDownloaded ? "Your browser may already have saved the JSON file in Downloads. Private file links expire in one hour."
           : "Download your account information as JSON with private file links." }],
       status: view.dataError ? { id: "account-data-error", text: view.dataError, tone: "error" } : null,
+      downloadAgain: !deleting && view.dataDownloaded ? { id: "download-again", label: "Download again", available: Boolean(id), disabled: busy } : null,
       review: null,
       confirm: deleting ? { id: "delete-confirm", label: "Delete my account",
         available: Boolean(id && vertical.deletionAthleteId === id), disabled: busy } : null,
@@ -3348,8 +3550,9 @@ async function downloadAccountData() {
     if (dataAccountId() !== id) return;
     if (status !== 200 || body?.schemaVersion !== 1 || body?.account?.athleteId !== id) throw new Error("Could not export account data");
     saveAccountJson(body);
-    updateAccountDataView({ dataDownloaded: true });
-    say("Account JSON downloaded. Private file links expire in one hour.", 10000);
+    updateAccountDataView({ dataDownloaded: true, downloadAgain: () => {
+      if (dataAccountId() === id && !vertical.accountBusy) saveAccountJson(body);
+    } });
   } catch (error) {
     if (dataAccountId() === id) {
       const text = `Could not download your data (${message(error)}).`;
@@ -3388,6 +3591,8 @@ async function deleteAccountData() {
     // Both accepted results invalidate account use. 202 is not final identity closure.
     try { globalThis.sessionStorage?.setItem(ACCOUNT_DELETION_NOTICE_KEY, pending ? "pending" : "deleted"); } catch { /* best effort notice across hosted logout */ }
     clearCalories(pickerStorage(), id);
+    if (vertical.profile?.owner === id) vertical.profile = null;
+    try { pickerStorage()?.removeItem(iconKey(id)); } catch { /* Storage unavailable. */ }
     videos.clear(id);
     vertical.account = null; vertical.deletionAthleteId = null;
     say(pending ? "Account deletion accepted; final identity closure is pending. Signing out…" : "Account deleted. Signing out…", 15000);
@@ -3411,35 +3616,50 @@ const sms = { open: false, step: "consent", phone: "", code: "", checked: false,
 function browserTimeZone() {
   try { const tz = Intl.DateTimeFormat().resolvedOptions().timeZone; if (!tz) return ""; new Intl.DateTimeFormat("en", { timeZone: tz }); return tz; } catch { return ""; }
 }
+let smsOwner = null, smsSession = 0;
 async function openSms() {
-  if (!auth.athlete || auth.athlete.ageRequired) return;
-  leaveRound5();
+  if (!auth.athlete || auth.athlete.ageRequired || vertical.route !== "account") return;
+  const session = ++smsSession;
+  smsOwner = auth.athlete.athleteId;
   Object.assign(sms, { open: true, step: "consent", phone: "", code: "", checked: false, saving: true, error: "", consentText: "", tz: browserTimeZone(), sent: false, available: false, maskedPhone: "" });
   showSms();
   try {
     const prefs = await auth.api.notify.get();
-    if (!sms.open || !auth.athlete) return;
+    if (session !== smsSession || auth.athlete?.athleteId !== smsOwner) return;
     sms.consentText = typeof prefs.consentText === "string" ? prefs.consentText : "";
     sms.available = prefs.sms?.available === true;
     // The API omits available for an already subscribed adult.
     if (prefs.sms?.on === true && sms.consentText) { sms.step = "enabled"; sms.maskedPhone = prefs.sms.phone ?? ""; }
-  } catch { sms.error = "Could not load text alert settings. Cancel and try again."; }
-  finally { sms.saving = false; if (sms.open) showSms(); }
+  } catch { if (session === smsSession) sms.error = "Could not load text alert settings. Cancel and try again."; }
+  finally { finishSmsRequest(session); }
+}
+function finishSmsRequest(session) {
+  if (session !== smsSession) return;
+  sms.saving = false;
+  showSms();
 }
 function showSms() {
-  overlays?.reset(); kitHost ??= createKitHost({ menu, pc });
-  kitHost.show((a) => smsScreen(a, sms, {
+  if (!sms.open || vertical.route !== "account" || !round5Host.active || auth.athlete?.athleteId !== smsOwner) return;
+  const canSubmit = sms.step === "code" ? !sms.saving && /^\d{6}$/.test(sms.code) : canStartSms(sms);
+  round5Host.update({ ...vertical.account, sms: { ...sms, canSubmit } });
+}
+function smsActions() {
+  return {
     terms: () => { window.open("https://www.aerobeat-workouts.com/legal/terms/", "_blank", "noopener,noreferrer"); },
     privacy: () => { window.open("https://www.aerobeat-workouts.com/legal/privacy/", "_blank", "noopener,noreferrer"); },
     key: smsKey, toggle: () => { if (!sms.saving) { sms.checked = !sms.checked; showSms(); } },
     submit: () => { void submitSms(); }, change: () => { if (!sms.saving) { sms.step = "consent"; sms.code = ""; sms.checked = false; sms.error = ""; showSms(); } },
-    cancel: () => { if (!sms.saving) { closeSms(); void showAccountPlace(); } }, stop: () => { void stopSms(); },
-  }));
+    cancel: () => { if (sms.open) void showAccountPlace(); }, stop: () => { void stopSms(); },
+  };
 }
-function closeSms() { sms.open = false; sms.phone = ""; sms.code = ""; sms.checked = false; }
+function closeSms() {
+  smsSession++; smsOwner = null;
+  Object.assign(sms, { open: false, phone: "", code: "", checked: false, maskedPhone: "", saving: false, error: "" });
+  if (vertical.account?.sms) vertical.account = null;
+}
 /** @param {string} key */
 function smsKey(key) {
-  if (!sms.open || !kitHost?.open || sms.saving || sms.step === "enabled") return;
+  if (!sms.open || !round5Host?.active || vertical.route !== "account" || sms.saving || sms.step === "enabled") return;
   const field = sms.step === "code" ? "code" : "phone";
   if (key === "Backspace") sms[field] = sms[field].slice(0, -1);
   else if (key === "Clear" || key === "Delete") sms[field] = "";
@@ -3448,36 +3668,39 @@ function smsKey(key) {
   sms.error = ""; showSms();
 }
 window.addEventListener("keydown", (event) => {
-  if (!sms.open || !kitHost?.open || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (!sms.open || !round5Host?.active || vertical.route !== "account" || event.ctrlKey || event.metaKey || event.altKey) return;
   if (/^\d$/.test(event.key) || ["Backspace", "Delete"].includes(event.key)) { event.preventDefault(); smsKey(event.key); }
   else if (event.key === "Enter") { event.preventDefault(); void submitSms(); }
-  else if (event.key === "Escape" && !sms.saving) { event.preventDefault(); closeSms(); void showAccountPlace(); }
+  else if (event.key === "Escape") { event.preventDefault(); void showAccountPlace(); }
 });
 async function submitSms() {
-  if (!sms.open || sms.saving || !auth.athlete) return;
+  if (!sms.open || sms.saving || sms.step === "enabled" || auth.athlete?.athleteId !== smsOwner) return;
+  const session = smsSession;
   const code = sms.step === "code";
   if (code ? !/^\d{6}$/.test(sms.code) : !canStartSms(sms)) return;
   sms.saving = true; sms.error = ""; showSms();
   try {
     if (code) {
       const result = await auth.api.notify.smsConfirm(sms.code);
+      if (session !== smsSession) return;
       if (result.on !== true) throw new Error("not confirmed");
       sms.step = "enabled"; sms.code = ""; sms.phone = "";
     } else {
       const result = await auth.api.notify.smsStart(sms.phone, sms.checked);
+      if (session !== smsSession) return;
       sms.sent = result.sent === true; sms.step = "code"; sms.code = "";
     }
   } catch (error) {
-    // API messages are short actionable errors; never log a phone or configuration.
-    sms.error = `Could not ${code ? "confirm" : "start"}: ${message(error)}`;
-  } finally { sms.saving = false; if (sms.open) showSms(); }
+    if (session === smsSession) sms.error = `Could not ${code ? "confirm" : "start"}: ${message(error)}`;
+  } finally { finishSmsRequest(session); }
 }
 async function stopSms() {
-  if (!sms.open || sms.saving) return;
+  if (!sms.open || sms.saving || sms.step !== "enabled" || auth.athlete?.athleteId !== smsOwner) return;
+  const session = smsSession;
   sms.saving = true; sms.error = ""; showSms();
-  try { await auth.api.notify.smsStop(); await openSms(); }
-  catch { sms.error = "Could not turn off texts. Please retry."; }
-  finally { sms.saving = false; if (sms.open) showSms(); }
+  try { await auth.api.notify.smsStop(); if (session === smsSession) await openSms(); }
+  catch { if (session === smsSession) sms.error = "Could not turn off texts. Please retry."; }
+  finally { finishSmsRequest(session); }
 }
 /** Load only the authenticated athlete's own month/day; never from Friends views. */
 async function refreshOwnBirthday() {
@@ -3666,7 +3889,13 @@ async function applyCaptureAccount() {
   // The game posts song_play itself (athlete score, community totals) once it has the signed-in client.
   try { game.setAthleteApi?.(auth.api, { region: browserRegion }); } catch (error) { console.warn("aerobeat athlete api:", message(error)); }
   await Promise.resolve(game.setCaptureAccount?.({ apiBase: "https://api.aerobeat-workouts.com", getAccessToken: () => auth.getToken() })).catch((error) => console.warn("aerobeat capture account:", message(error)));
-  try { const me = await auth.api.request("/v1/me"); const prefs = me.body?.prefs; state.prefs = prefs && typeof prefs === "object" ? { regionOptOut: prefs.regionOptOut === true } : {}; } catch { state.prefs = {}; }
+  const profile = accountChoices();
+  if (!profile) return;
+  const icon = profile.get('profileIconId'), avatar = profile.get('avatar');
+  const prefs = await profile.load().catch(() => undefined);
+  if (profile !== accountChoices()) return;
+  state.prefs = { regionOptOut: prefs?.regionOptOut === true };
+  if (icon !== profile.get('profileIconId') || (vertical.route === 'avatar' && avatar !== profile.get('avatar'))) refreshAppearance();
 }
 
 /** "Share my play data": flips Capture Data opt-out through the game (local + PUT /v1/me/prefs). */
@@ -3882,24 +4111,22 @@ function mountDmca(m) {
 }
 
 /** A removed playlist (archive, For You, a link): its grey card and "Play a similar playlist". @param {CatalogPlaylist & {removed?: any}} playlist */
-async function openRemovedPlaylist(playlist) {
-  leaveRound5();
-  state.cards.removed = removedPlaylistCard(playlist);
-  const place = removedPlaylistPlace(playlist);
-  await menu.setPlace("removed", { ...place, items: place.items.map(withIconArt) });
-  await menu.goTo({ id: "removed" });
+function openRemovedPlaylist(playlist) {
+  vertical.removedPlaylist = playlist;
+  showRound5("removed");
 }
 
-/** "Play a similar playlist": GET /v1/playlists/<replacement id>, then play it. @param {string} id @param {boolean} xr */
-async function playSimilar(id, xr) {
-  say("Loading a similar playlist…", 0);
+/** Only the notice that requested the replacement may open its Preview. */
+async function playSimilar(id) {
+  const screen = round5Host.screen;
+  const current = () => round5Host.screen === screen && state.mode === "menu";
   try {
     const r = await auth.api.request(`/v1/playlists/${encodeURIComponent(id)}`);
+    if (!current()) return;
     const playlist = r.status === 200 && r.body ? toMenuPlaylist(r.body) : null;
     if (!playlist || playlist.removed || !playlist.maps.length) { say("That playlist is not available right now."); return; }
-    say("");
     selectPlaylist(playlist);
-  } catch (error) { say(`Could not load the playlist (${message(error)}).`); }
+  } catch (error) { if (current()) say(`Could not load the playlist (${message(error)}).`); }
 }
 
 /** A removed library song: its card and "Learn more". @param {Record<string, any>} song */

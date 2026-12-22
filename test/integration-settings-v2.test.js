@@ -47,13 +47,14 @@ function fixture(render, initial, { narrow = false, xr = false, callbacks = {} }
 }
 const rows = [{ id: 'download-data', label: 'Download my data', sub: 'JSON and private file links' }, { id: 'delete-account', label: 'Delete my account', sub: 'Account and saved data' }, { id: 'sign-out', label: 'Sign out' }];
 
-test('Guest Settings forwards Achievements, Multiplayer and collection separately from the theme picker', () => {
+test('Guest Settings forwards Achievements, Multiplayer and Theme without Theme Collection', () => {
   for (const narrow of [false, true]) {
     const selected = [];
-    const names = ['achievements', 'multiplayer', 'themes', 'theme'];
-    const callbacks = Object.fromEntries(names.map(id => [id, () => selected.push(id)]));
+    const names = ['achievements', 'multiplayer', 'theme'];
+    const callbacks = Object.fromEntries([...names, 'themes'].map(id => [id, () => selected.push(id)]));
     const f = fixture(renderSettingsV2, { signedIn: false }, { narrow, callbacks });
     try {
+      assert.equal(f.find('settings-themes'), undefined);
       for (const id of names) f.select('settings-' + id);
       assert.deepEqual(selected, names);
       assert.equal(f.find('settings-privacy'), undefined);
@@ -104,6 +105,8 @@ test('More legal controls and policy use public SDK actions without Back', () =>
 test('actual public Settings and Account bodies keep guest/free Search and Library navigation free', () => {
   for (const render of [renderSettingsV2, renderAccountV2, renderOptionsV2]) for (const signedIn of [false, true]) {
     const f = fixture(render, { rows, paid: false, signedIn });
+    assert.ok(f.find('v2-top-bar'));
+    assert.equal(f.find('v2-utility-back'), undefined);
     for (const name of ['v2-nav-search', 'v2-nav-library']) { assert.equal(f.find(name).locked, false); f.select(name); }
     assert.deepEqual(f.calls, [['search'], ['library']]); f.cleanup();
   }
@@ -149,16 +152,49 @@ test('Settings uses SDK destinations, forwards native parts and opens Account on
   }
 });
 
-test('Account public guest/signed-in body preserves unknown facts, real handle, export/delete intents and native gates', () => {
+test('Account public guest/signed-in body preserves unknown facts, real handle, export/delete intents and native gates', t => {
+  let now = 0;
+  t.mock.method(performance, 'now', () => now);
   const f = fixture(renderAccountV2, { signedIn: false });
   const signin = f.find('account-signin'); f.select(signin.name); assert.deepEqual(f.calls, [['signIn', signin, 'native-test']]);
   f.screen.update({ signedIn: true, rows, handle: 'Actual athlete#1234', friendCode: 'SYNTHETIC', tierLabel: 'Free' });
   assert.equal(f.find('account-signin'), undefined); const drawn = f.draw();
   assert.ok(drawn.includes('Actual athlete#1234')); assert.ok(drawn.includes('Friend code SYNTHETIC'));
-  assert.ok(drawn.includes('— total hours')); assert.ok(!drawn.some(t => /\b0 total hours|\b0-day|Premium trends/.test(t)));
-  for (const id of ['download-data', 'delete-account']) { const p = f.find('account-' + id); f.select(p.name); assert.deepEqual(f.calls.at(-1), ['select', id, p, 'native-test']); }
+  assert.ok(drawn.includes('Athlete score —'));
+  let painted = false;
+  f.screen.update({ signedIn: true, rows, handle: 'Actual athlete#1234', paid: false,
+    profileIcon: { id: 'tide-daybreak', draw: () => { painted = true; } } });
+  const card = f.draw();
+  assert.ok(painted && card.includes('Actual athlete#1234') && card.includes('Free'));
+  const scrollTo = part => {
+    for (let step = 0; part.hidden && step <= rows.length; step++) {
+      f.select('account-list-down');
+      for (let frame = 0; frame < 60; frame++) {
+        now += 1000 / 60;
+        for (const tick of f.listeners) tick(1 / 60);
+      }
+    }
+    assert.ok(!part.hidden, part.name);
+  };
+  for (const id of ['download-data', 'delete-account']) {
+    const p = f.find('account-' + id); scrollTo(p); f.select(p.name);
+    assert.deepEqual(f.calls.at(-1), ['select', id, p, 'native-test']);
+  }
   assert.equal(f.find('account-delete-confirm'), undefined, 'no locally invented confirmation');
-  f.screen.update({ signedIn: true, rows, saving: true }); f.select('account-delete-account'); f.select('v2-utility-back'); assert.equal(f.calls.length, 3);
+  scrollTo(f.find('account-progress'));
+  const progress = f.draw();
+  assert.ok(progress.includes('— total hours'));
+  assert.ok(progress.includes('—-day streak · —-week streak'));
+  assert.ok(!progress.some(text => /\b0 total hours|\b0-day|Premium trends/.test(text)));
+  f.cleanup();
+});
+
+test('Account saving disables both the visible Home control and delete without header Back', () => {
+  const f = fixture(renderAccountV2, { signedIn: true, rows });
+  f.screen.update({ signedIn: true, rows, saving: true });
+  assert.equal(f.find('v2-utility-back'), undefined);
+  assert.equal(f.find('v2-nav-home').target.disabled, true);
+  f.select('account-delete-account'); f.select('v2-nav-home'); assert.equal(f.calls.length, 0);
   assert.equal(f.find('account-delete-account').target.disabled, true); f.cleanup();
 });
 
@@ -185,7 +221,7 @@ test('Account switches only from explicit dataRights snapshot; SDK data body pre
   assert.ok(f.draw().join(' ').includes(rights.explanation[0].text), 'warning survives a failed deletion');
   f.select('account-delete-confirm'); assert.equal(f.calls.length, 2, 'genuine retry stays enabled');
   f.screen.update({ signedIn: true, saving: true, dataRights: { ...rights, status } });
-  f.select('account-delete-confirm'); f.select('account-delete-cancel'); f.select('v2-utility-back'); assert.equal(f.calls.length, 2);
+  f.select('account-delete-confirm'); f.select('account-delete-cancel'); f.select('v2-nav-home'); assert.equal(f.calls.length, 2);
   assert.equal(f.find('account-delete-confirm').target.disabled, true);
   f.screen.update({ signedIn: true, dataRights: rights }); const cancel = f.find('account-delete-cancel'); f.select(cancel.name);
   assert.deepEqual(f.calls.at(-1), ['select', 'delete-cancel', cancel, 'native-test']);
@@ -198,7 +234,11 @@ test('public Data download/review capability and unknown/disabled controls remai
   for (const options of [{}, { narrow: true }, { narrow: true, xr: true }]) {
     const status = { id: 'export-error', text: 'Could not download your data (Actual failure).', tone: 'error' };
     const rights = dataRights('download', { explanation: [{ id: 'actual-export', text: 'Your account JSON and private file links.' }], status });
-    const f = fixture(renderAccountV2, { signedIn: true, dataRights: rights }, options);
+    const f = fixture(renderAccountV2, { signedIn: true, rows }, options);
+    assert.ok(f.find('v2-top-bar'));
+    assert.equal(f.find('v2-utility-back'), undefined);
+    f.screen.update({ signedIn: true, dataRights: rights });
+    assert.equal(f.find('v2-utility-back'), undefined);
     assert.ok(f.draw().join(' ').includes(status.text)); assert.equal(f.find('account-delete-confirm'), undefined);
     const done = f.find('account-delete-cancel'); f.select(done.name); assert.deepEqual(f.calls, [['select', 'delete-cancel', done, 'native-test']]);
     f.screen.update({ signedIn: true, dataRights: dataRights('delete-review') });
@@ -245,16 +285,14 @@ test('Settings camera intent remains separate from recalibration; public camera 
   assert.equal(missing.find('camera-menu-controls-point-swipe').target.disabled, true); missing.cleanup();
 });
 
-test('public geometry and target minima follow the real profile in phone/XR and both palettes, Back stays outside body', () => {
+test('public geometry and target minima follow the real profile in phone/XR and both palettes, no header Back', () => {
   for (const palette of ['light', 'dark']) for (const options of [{}, { narrow: true }, { narrow: true, xr: true }]) {
     setPalette(palette);
     for (const [render, view, name] of [[renderSettingsV2, { signedIn: true }, 'v2-settings'], [renderOptionsV2, { paid: true, difficulty: 'auto', obstaclesOff: false }, 'v2-settings'], [renderInfoAboutV2, { notices: [] }, 'info-panel'], [renderCameraMenuControlsV2, createCameraMenuControls({ storage: null }).model(), 'camera-menu-controls-panel']]) {
       const f = fixture(render, view, options), panel = f.find(name);
-      const c = name === 'v2-settings' ? f.kit.layout.homeCentre : f.kit.layout.centre;
+      const c = f.kit.layout.homeCentre;
       assert.deepEqual([panel.x, panel.y, panel.w, panel.h], [c.x, c.y, c.w, c.h]);
-      const back = f.find('v2-utility-back');
-      if (render !== renderOptionsV2) assert.equal(back, undefined);
-      else assert.ok(back.y + back.h / 2 < c.y - c.h / 2);
+      assert.equal(f.find('v2-utility-back'), undefined);
       for (const p of f.kit.items) if (p.target && !p.hidden) assert.ok(p.w >= f.kit.metrics.TARGET_MIN && p.h >= f.kit.metrics.TARGET_MIN, p.name);
       f.cleanup();
     }
@@ -262,7 +300,7 @@ test('public geometry and target minima follow the real profile in phone/XR and 
   setPalette('dark');
 });
 
-const recent = (...playlists) => ({ libraryFeeds: { recent: playlists } });
+const workouts = (...playlists) => ({ libraryState: { filter: 'your-workouts' }, libraryFeeds: { 'your-workouts': playlists } });
 function paintTile(card) {
   const images = [], strokes = [];
   const ctx = new Proxy({ measureText: s => ({ width: s.length * 7 }), drawImage: image => images.push(image),
@@ -273,18 +311,18 @@ function paintTile(card) {
 
 test('Library grid opens the current playlist without synthetic completion or playback', () => {
   const item = { id: 'saved', name: 'Saved', maps: [{ id: 'real', songName: 'Actual saved song' }] };
-  const f = fixture(renderLibraryV2, recent(item));
+  const f = fixture(renderLibraryV2, workouts(item));
   assert.equal(f.find('library-v2-panel'), undefined);
   const card = f.find('search-result-0'), unknown = paintTile(card);
   assert.deepEqual(unknown.images, []);
   f.select(card.name); assert.deepEqual(f.calls, [['openPlaylist', item, card, 'native-test']]);
-  f.screen.update(recent({ ...item, completed: false }));
+  f.screen.update(workouts({ ...item, completed: false }));
   assert.deepEqual(paintTile(card).strokes, unknown.strokes);
-  const next = { ...item, name: 'Current title', completed: true }; f.screen.update(recent(next));
+  const next = { ...item, name: 'Current title', completed: true }; f.screen.update(workouts(next));
   assert.notDeepEqual(paintTile(card).strokes, unknown.strokes);
   assert.equal(card.readPlaylist().name, next.name);
   f.select(card.name); assert.equal(f.calls.at(-1)[1], next);
-  f.screen.update(recent({ id: 'empty', name: 'Empty', maps: [] }));
+  f.screen.update(workouts({ id: 'empty', name: 'Empty', maps: [] }));
   card.onSelect(card, 'stale');
   assert.equal(f.find(card.name), undefined); assert.equal(f.calls.length, 2);
   f.cleanup(); assert.equal(f.listeners.size, 0);
@@ -293,7 +331,7 @@ test('Library grid opens the current playlist without synthetic completion or pl
 test('Library resolves playlist art on refresh without replacing the native selection', () => {
   for (const cover of ['playlist.jpg', null]) {
     const item = { name: 'Archive playlist', id: 'daily', cover, maps: [{ id: 'song', songName: 'Song', cover: 'song.jpg' }] };
-    const view = recent(item);
+    const view = workouts(item);
     const requests = [];
     let image = null;
     const f = fixture(renderLibraryV2, view, { callbacks: { imageFor(url) { requests.push(url); return image; } } });
@@ -308,6 +346,59 @@ test('Library resolves playlist art on refresh without replacing the native sele
     assert.deepEqual(f.calls, [['openPlaylist', item, card, 'native-test']]);
     f.cleanup();
   }
+});
+
+for (const filter of ['popular', 'for-you']) {
+  test(`${filter} paints playlist or opening song artwork before selection`, async t => {
+    const fetchMock = t.mock.method(globalThis, 'fetch', async () => Response.json({}));
+    const opener = 'https://example.org/first.jpg', playlist = 'https://example.org/list.jpg';
+    const songs = [{ provider: 'beatsaver', mapId: '63ea', title: 'First', cover: opener },
+      { provider: 'beatsaver', mapId: 'a83b', title: 'Second' }];
+    for (const cover of [undefined, playlist]) {
+      const record = { title: 'Workout', songs, cover };
+      const body = filter === 'popular' ? { playlists: [{ ...record, id: 'friday' }] } : { state: 'ready', workout: record };
+      const f = fixture(renderLibraryV2, { libraryState: { filter } }, { callbacks: {
+        request: async () => ({ status: 200, body }), imageFor: url => ({ width: 64, height: 64, url }),
+      } });
+      try {
+        await new Promise(resolve => setImmediate(resolve));
+        assert.deepEqual(paintTile(f.find('search-result-0')).images, [{ width: 64, height: 64, url: cover ?? opener }]);
+        f.select('search-result-0');
+        assert.deepEqual(f.calls[0][1].maps.map(m => [m.id, m.cover]), [['63ea', opener], ['a83b', null]]);
+      } finally { f.cleanup(); }
+    }
+    assert.equal(fetchMock.mock.callCount(), 0);
+  });
+}
+
+test('Popular finds a reordered catalog opener and looks up only the missing opener without delaying tiles', async t => {
+  const provider = 'beatsaver', cached = 'https://example.org/cached.jpg', fetched = 'https://example.org/fetched.jpg';
+  const catalog = [{ id: 'friday', maps: [{ provider, id: 'a83b', cover: 'stale.jpg' },
+    { provider: 'upload', id: '63ea', cover: 'private.jpg' }, { provider, id: '63ea', cover: cached }] }];
+  const playlists = ['friday', 'saturday'].map((id, i) => ({ id, title: id, songs: [
+    { provider, mapId: i ? '18cc' : '63ea', title: 'First' }, { provider, mapId: 'a83b', title: 'Second' },
+  ] }));
+  const paths = [];
+  let release;
+  const pending = new Promise(resolve => { release = resolve; });
+  t.mock.method(globalThis, 'fetch', async url => {
+    paths.push(new URL(String(url)).pathname);
+    await pending;
+    return Response.json({ '18cc': { id: '18cc', versions: [{ state: 'Published', coverURL: fetched }] } });
+  });
+  const f = fixture(renderLibraryV2, { libraryState: { filter: 'popular' } }, { callbacks: {
+    catalog: () => catalog, request: async () => ({ status: 200, body: { playlists } }),
+    imageFor: url => ({ width: 64, height: 64, url }),
+  } });
+  try {
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(paths, ['/maps/ids/18cc']);
+    assert.deepEqual(paintTile(f.find('search-result-0')).images, [{ width: 64, height: 64, url: cached }]);
+    assert.deepEqual(paintTile(f.find('search-result-1')).images, []);
+    release();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(paintTile(f.find('search-result-1')).images, [{ width: 64, height: 64, url: fetched }]);
+  } finally { release(); f.cleanup(); }
 });
 
 test('Popular selection fills missing Preview artwork by playlist, provider and map without replacing service songs', async () => {
@@ -337,15 +428,15 @@ test('Popular selection fills missing Preview artwork by playlist, provider and 
   f.cleanup();
 
   const saved = { ...playlist, maps: [{ ...playlist.maps[1], cover: 'supplied.jpg' }] };
-  const recentView = fixture(renderLibraryV2, recent(saved), { callbacks: { catalog: () => catalog } });
-  recentView.select('search-result-0');
-  assert.equal(recentView.calls[0][1].maps[0].cover, 'supplied.jpg');
-  recentView.cleanup();
+  const workoutsView = fixture(renderLibraryV2, workouts(saved), { callbacks: { catalog: () => catalog } });
+  workoutsView.select('search-result-0');
+  assert.equal(workoutsView.calls[0][1].maps[0].cover, 'supplied.jpg');
+  workoutsView.cleanup();
 });
 
 test('Archive reuses hydrated artwork only for the matching playlist and opening map', () => {
   const first = { id: '63ea', provider: 'beatsaver' };
-  const view = recent({ name: 'Friday', id: 'friday', maps: [{ ...first, songName: 'Song' }] });
+  const view = workouts({ name: 'Friday', id: 'friday', maps: [{ ...first, songName: 'Song' }] });
   const catalog = [{ id: 'other', maps: [{ ...first, cover: 'other.jpg' }] },
     { id: 'friday', maps: [{ ...first, id: 'different', cover: 'stale.jpg' }] },
     { id: 'friday', maps: [{ ...first, provider: 'upload', cover: 'private.jpg' }] }];
@@ -361,7 +452,7 @@ test('Archive reuses hydrated artwork only for the matching playlist and opening
 
 test('public bodies retire only owned parts; stale callbacks, late update and reveal cannot navigate/resurrect', () => {
   for (const render of [renderSettingsV2, renderAccountV2, renderCameraMenuControlsV2, renderLibraryV2]) {
-    const view = render === renderLibraryV2 ? recent({ id: 'saved', name: 'Saved', maps: [{ id: 'song', songName: 'Song' }] })
+    const view = render === renderLibraryV2 ? workouts({ id: 'saved', name: 'Saved', maps: [{ id: 'song', songName: 'Song' }] })
       : render === renderCameraMenuControlsV2 ? createCameraMenuControls({ storage: null }).model() : { rows, signedIn: true };
     const f = fixture(render, view), old = [...f.kit.items].filter(p => p.target), foreign = f.kit.add({ name: 'foreign' });
     f.screen.reveal(); f.screen.remove(); const count = f.removed.length;

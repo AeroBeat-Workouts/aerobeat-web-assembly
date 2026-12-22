@@ -37,9 +37,6 @@ body.hosted .aerobeat-vr-button,body.hosted .aerobeat-camera-button,body.hosted 
 #xr-continue::backdrop{background:#062a46}
 #xr-continue button{padding:1em 1.8em;border:3px solid white;border-radius:3em;background:#0b4566;color:white;
   font:700 clamp(18px,3vw,32px) system-ui,sans-serif;cursor:pointer}
-#note{position:fixed;pointer-events:none;left:50%;bottom:20px;transform:translateX(-50%);z-index:30;margin:0;padding:10px 18px;border-radius:20px;
-  font:500 15px system-ui,sans-serif;color:#0B4566;background:rgba(255,255,255,.92);max-width:80vw;text-align:center}
-#note[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -47,7 +44,7 @@ body.hosted .aerobeat-vr-button,body.hosted .aerobeat-camera-button,body.hosted 
 <div id="menu"></div>
 <dialog id="xr-continue" closedby="any"><button type="button"></button></dialog>
 <button id="back-to-menu" type="button" hidden>Menu</button>
-<p id="note" role="status" hidden></p>
+<span id="menu-status" role="status" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></span>
 <script type="module" src="./src/index.js"></script>
 <script type="module" src="./src/integration/app.js"></script>
 </body>
