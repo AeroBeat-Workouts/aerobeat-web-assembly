@@ -467,34 +467,17 @@ auth.onLoadState(() => {
 });
 
 const ACCOUNT_TROUBLE_TEXT = "Having trouble reaching your account";
-/** @type {{kit: any, key: string, parts: any[]} | null} */
-let accountNotice = null;
-/** While /v1/me cannot be reached: the message and Retry on whichever menu page is showing. */
-function syncAccountNotice() {
-  const kit = state.mode === "menu" && auth.unreachable && round5Host?.active ? round5Host.kit : null;
-  const key = kit?.layout ? `${kit.layout.profile} ${kit.layout.width} ${auth.retrying}` : "";
-  if (accountNotice && accountNotice.kit === kit && accountNotice.key === key && accountNotice.parts.every(p => p.alive && !p.removing)) return;
-  for (const p of accountNotice?.parts ?? []) if (p.alive && !p.removing) accountNotice.kit.remove(p);
-  accountNotice = null;
-  if (!kit?.layout) return;
-  // Page panels start right under the header, so the free room is beside it. Narrow screens
-  // have none: there the notice lies over the top of the page.
-  const { homeCentre, headerY, headerH, left, inset, gap } = kit.layout, { TARGET_MIN, TARGET_GAP, BODY } = kit.metrics;
-  const room = homeCentre.left - 2 * gap - left - inset, beside = room >= 300;
-  const w = beside ? Math.min(room, BODY * 16) : homeCentre.w, h = beside ? headerH : TARGET_MIN * 2;
-  const y = beside ? headerY : headerY + headerH / 2 + gap + h / 2;
-  const over = beside ? { frontFacing: true, pitchDegrees: 45 } : { overlay: true, order: 480, depth: 1.3 };
-  const bar = menuPart(kit, "account-trouble", beside ? homeCentre.left - 2 * gap - w / 2 : homeCentre.x, y, w, h, (g, W, H) => {
-    ["Having trouble reaching", "your account"].forEach((line, i) =>
-      menuText(g, line, W / 2, H / 2 + BODY * (i ? 1 : -.25), { size: BODY, align: "center", max: W - 24, color: menuPalette.highlight }));
-  }, undefined, over);
-  const retry = auth.retrying ? "Retrying…" : "Retry";
-  const button = menuPart(kit, "account-trouble-retry", beside ? homeCentre.right + 2 * gap + TARGET_MIN * 1.5 : homeCentre.x,
-    beside ? headerY : y + h / 2 + TARGET_GAP + TARGET_MIN / 2, TARGET_MIN * 3, TARGET_MIN, (g, W, H) => {
-      menuText(g, retry, W / 2, H / 2 + BODY * .35, { size: BODY, align: "center", max: W - 24, color: menuPalette.highlight });
-    }, auth.retrying ? undefined : () => { void auth.retry(); }, beside ? {} : { overlay: true, order: 490, depth: 1.25 });
-  kit.reveal([bar, button], { delay: 0, stagger: 0 });
-  accountNotice = { kit, key, parts: [bar, button] };
+// Toast it once when the account becomes unreachable (bead ep2gp); tapping Account or Sign in repeats it.
+let wasUnreachable = false, troubleToast = false;
+auth.onLoadState(() => {
+  if (auth.unreachable && !wasUnreachable) troubleToast = true;
+  wasUnreachable = auth.unreachable;
+});
+/** A workout in progress is not interrupted: the toast waits for the menu. */
+function showAccountTrouble() {
+  if (!troubleToast || state.mode !== "menu" || !round5Host?.active || !round5Host.kit?.layout) return;
+  troubleToast = false;
+  if (auth.unreachable) say(ACCOUNT_TROUBLE_TEXT);
 }
 void authReady.then(() => applyAthlete());
 game.addEventListener("aero-game-event", onGameEvent);
@@ -3332,14 +3315,15 @@ async function installPlaces(m) {
   await m.setPlace("library", compactLibraryPlace());
   for (const [id, spec] of premiumPlaces()) await m.setPlace(id, spec);
   bindRound5(m);
-  m.app.on("update", () => { if (menu === m && !m.destroyed) { syncAccountNotice(); applyPendingAthlete(); } });
+  m.app.on("update", () => { if (menu === m && !m.destroyed) { showAccountTrouble(); applyPendingAthlete(); } });
   bindLatestBanner();
 }
 
 // Function declarations (hoisted): installPlaces runs during the first switcher.show(), before
 // later top-level consts are initialised.
 /** Tier label for Settings. @param {string | null} tier */
-function tierLabel(tier) { return tier === null && auth.unknown ? "Checking account" : tier === "admin" ? "Admin" : tier === "paid" ? "Premium" : tier === "free" ? "Free" : "Guest"; }
+// A signed-in athlete whose tier is not applied yet gets no label, never "Guest".
+function tierLabel(tier) { return tier === null && (auth.unknown || auth.athlete) ? "" : tier === "admin" ? "Admin" : tier === "paid" ? "Premium" : tier === "free" ? "Free" : "Guest"; }
 /** @param {string | null} tier */
 function isPremium(tier) { return tier === "paid" || tier === "admin"; }
 

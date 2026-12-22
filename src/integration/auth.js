@@ -168,7 +168,7 @@ export function createAuth({ location = globalThis.location, history = globalThi
     get signedIn() { return signedIn(); },
     /** Signed in, but /v1/me has not answered yet: neither a guest nor any tier. */
     get unknown() { return load.state !== "idle" && !api.athlete; },
-    /** The quick retries are used up; the athlete is rechecked slowly (show Retry). */
+    /** The quick retries are used up; the athlete is rechecked slowly (say so in a toast). */
     get unreachable() { return load.state === "unreachable" && !api.athlete; },
     get retrying() { return load.busy; },
     /** Manual Retry of the athlete load. */

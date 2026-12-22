@@ -46,7 +46,7 @@ export function utilityScreen(kit, initial, actions, selected, createBody) {
     }
     account.icon = view.profileIcon;
     account.label = view.signedIn === true ? view.handle?.split('#')[0] || 'Your account' : view.accountUnknown ? 'Your account' : view.signedIn === false ? 'Guest' : '—';
-    account.subLabel = view.signedIn === true ? view.tierLabel || '' : view.accountUnknown ? 'Checking account' : view.signedIn === false ? 'Log in to save' : '';
+    account.subLabel = view.signedIn === true ? view.tierLabel || '' : view.signedIn === false && !view.accountUnknown ? 'Log in to save' : '';
     parts.splice(0, parts.length, ...bars, ...body.parts);
     ar.sync(bars);
     if (busy()) bars.closeMore?.();
@@ -193,7 +193,7 @@ export function renderIconV2(kit, view, actions) {
   const paid = id => categories.some(category => category.premium.some(icon => icon.id === id));
   return publicUtility(kit, view, actions, 'settings', screens.createIconSelectorScreen,
     v => ({ categories, selected: allowed(v.selected) || (v.premium && paid(v.selected)) ? v.selected : categories[0].free[0].id, premium: v.premium,
-      profile: { name: v.signedIn ? v.handle || 'Your account' : 'Guest', sessions: v.sessions ?? '—', streak: v.streak ?? '—' } }),
+      profile: { name: v.signedIn || v.accountUnknown ? v.handle || 'Your account' : 'Guest', sessions: v.sessions ?? '—', streak: v.streak ?? '—' } }),
     request => ({ openAvatar: () => request(actions.avatar), chooseIcon(id) {
       if (allowed(id)) return request(actions.chooseIcon, id, false);
       if (paid(id)) return request(actions.chooseIcon, id, true);

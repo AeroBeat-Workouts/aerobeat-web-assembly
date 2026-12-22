@@ -125,6 +125,7 @@ export function renderPlaylistPreview(kit, view, actions) {
     const v = s.view, p = v.progress;
     T(g, 'Your progress', 28, 44, { size: 26 }); hairline(g, 24, 60, W - 48);
     if (v.signedIn !== true) {
+      if (v.accountUnknown) return;
       T(g, 'Guests: this run is not kept.', 28, 100, { size: 19, weight: 400 });
       sunPill(g, 'Sign in to keep your athlete score', 28, 120, 15);
     } else {
