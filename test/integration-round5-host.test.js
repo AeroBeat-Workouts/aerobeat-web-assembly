@@ -82,13 +82,15 @@ test('playlist Personal reads own scores without Friends and ignores stale histo
       if (path === '/v1/friends/playlist/daily-1') { friendsReads++; return { status: 403 }; }
       reads++;
       if (reads === 2) auth.athlete = { id: 'two' };
-      return { status: 200, body: { mine, last } };
+      return { status: 200, body: { mine, last, completionCount: 4 } };
     } });
   const start = source.indexOf('async function loadPlaylistProgress(');
   vm.runInContext(source.slice(start, source.indexOf('\n}', start) + 2), context);
   await context.loadPlaylistProgress(playlist);
   assert.equal(vertical.progress?.mine?.points, 4321);
   assert.equal(vertical.progress?.last?.points, 1234);
+  assert.equal(vertical.progress.completions, 4);
+  assert.equal(vertical.progress.friendsDisabled, true);
   vertical.progress = undefined;
   await context.loadPlaylistProgress(playlist);
   assert.equal(vertical.progress?.mine, undefined);

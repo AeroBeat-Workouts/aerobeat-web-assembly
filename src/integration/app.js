@@ -1545,15 +1545,16 @@ function primaryView() {
       maps: vertical.playlist.maps, songEdits: vertical.songEdits });
     const boards = boardChoices(vertical.playlist);
     const board = boards.find(item => item.id === vertical.boardSongId) ?? boards[0];
+    const boardMap = board?.id && vertical.playlist.maps.find(map => songBoard(vertical.playlist, map)?.id === board.id);
     const song = songBoards.select(board?.id, auth.athlete, friendsCtl?.state.me?.enabled,
-      songPosts.get(board?.id));
+      songPosts.get(board?.id), boardMap?.provider);
     const globalScores = !board ? null : song ? { rows: song.global, loading: song.loading } : publicBoard.select(vertical.playlist, selection,
       vertical.playlistPost?.id === vertical.playlist.id ? vertical.playlistPost.pending : undefined);
     const songProgress = song && (auth.athlete ? { mine: song.personal?.[0], last: song.personal?.[1],
-      friends: song.friends, loading: song.loading, personalFailed: !song.loading && !song.personal,
+      completions: song.completions, friends: song.friends, loading: song.loading, personalFailed: !song.loading && !song.personal,
       friendsDisabled: !song.friendsEnabled, friendsFailed: !song.loading && !song.friends } : guestProgress(pickerStorage(), `song:${board.id}`) ?? {});
     return { ...view, model: previewScreenModel({ ...view, globalScores, songProgress, completedSongs, boardTitle: board?.title,
-      boardMap: song && vertical.playlist.maps.find(map => songBoard(vertical.playlist, map)?.id === board.id),
+      boardMap,
       selectedSongId: song ? board?.id : null,
       boardCanCycle: boards.length > 1, charts: vertical.charts, sessionBoard: board && !song && sessionBoards.get(boardKey(vertical.playlist)),
       playlist: vertical.playlist, saved: playlistSaved(vertical.playlist), songEdits: vertical.songEdits, previewOrder: vertical.previewOrder,
@@ -1670,7 +1671,7 @@ async function loadPlaylistProgress(playlist) {
   const history = personal?.status === 200 ? personal.body : null;
   const friends = shared?.status === 200 ? shared.body?.friends : null;
   vertical.progressMine = history?.mine ?? null;
-  vertical.progress = { mine: vertical.progressMine, last: history?.last, completions: history?.completions,
+  vertical.progress = { mine: vertical.progressMine, last: history?.last, completions: history?.completionCount,
     personalFailed: !history || typeof history !== 'object' || !('mine' in history && 'last' in history), friendsDisabled,
     friendsFailed: !friendsDisabled && !Array.isArray(friends), friends: Array.isArray(friends) ? friends : [] };
   refreshScores();

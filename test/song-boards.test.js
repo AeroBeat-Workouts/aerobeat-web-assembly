@@ -74,6 +74,23 @@ test('only a transiently failed song audience retries; successful empty and forb
   assert.equal(board.friends, undefined);
 });
 
+test('only Personal requests provider-specific counts and preserves zero without inferring from scores', async () => {
+  const paths = [];
+  const boards = createSongBoards(async path => {
+    paths.push(path);
+    return { status: 200, body: { rows: [], ...(path.includes('provider=upload') && { completionCount: 0 }) } };
+  }, () => {});
+  const athlete = {};
+  const first = boards.select('song', athlete, false, null, 'beatsaver');
+  await tick();
+  assert.equal(first.completions, undefined);
+  const second = boards.select('song', athlete, false, null, 'upload');
+  await tick();
+  assert.equal(second.completions, 0);
+  assert.deepEqual(paths.map(path => path.split('?')[1]), ['audience=global', 'audience=personal&provider=beatsaver',
+    'audience=global', 'audience=personal&provider=upload']);
+});
+
 test('Search uses the same stable song id, not a playlist or version hash', () => {
   const maps = [{ id: '570@old', mapId: '570', songName: 'Song' }];
   const song = { id: '570', title: 'Song' };

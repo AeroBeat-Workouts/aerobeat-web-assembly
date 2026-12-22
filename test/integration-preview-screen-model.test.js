@@ -70,6 +70,14 @@ function scores(progress, signedIn = false, state = 'not-completed') {
     completionState: () => state });
 }
 
+test('Personal keeps the v3 empty playlist copy and shows only supplied whole counts', () => {
+  const { progress } = scores({ completions: 0 }, true);
+  assert.deepEqual(progress.audienceCopy.personal, { label: 'No results yet', detail: 'Finish this playlist to score.' });
+  assert.equal(progress.completions, '0 completions');
+  for (const completions of [undefined, -1, 1.5]) assert.equal(scores({ completions }, true).progress.completions, null);
+  assert.equal(scores({ completions: 1 }, true, 'completed').progress.completions, '1 completion');
+});
+
 test('Song boards preserve playlist completion, dates, ranks and a single self row', () => {
   const mine = { points: 46650, achievedAt: '2026-12-18T15:00:00Z' };
   const view = { playlist: { maps: [] }, modifiers: {}, imageFor: () => null, signedIn: true,
