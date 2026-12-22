@@ -215,7 +215,7 @@ test('o68eh: a foreground song joining its queued background download shows the 
   assert.equal((await result).collectionId, 'c');
 });
 
-test('o68eh: a background job failing under a joined foreground is not handed over; the foreground prepares fresh', async () => {
+test('o68eh: a background job failing under a joined foreground is not handed over; the foreground prepares fresh', async t => {
   let posts = 0, failed = false;
   const api = createApiClient({ signedIn: () => true, getToken: () => 'unit', fetch: async (input, options = {}) => {
     const path = new URL(input).pathname;
@@ -235,6 +235,7 @@ test('o68eh: a background job failing under a joined foreground is not handed ov
   assert.equal(posts, 1); assert.equal(run.pendingDownload.job.state, 'leased');
   const seen = [], owner = createNextSongPreparation((song, via, options) => context.prepare(song, via, options, run));
   const controller = new AbortController();
+  t.after(() => controller.abort()); // A failed assertion must not leave the job polling.
   const foreground = owner.take(run, map, 'playlist', { signal: controller.signal, onProgress: progress => { if (progress.job) seen.push([progress.job.location, progress.job.state]); } });
   const cancelled = assert.rejects(foreground, { name: 'AbortError' });
   await settle(); failed = true;
