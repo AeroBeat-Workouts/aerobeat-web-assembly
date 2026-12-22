@@ -5459,7 +5459,7 @@ export class AeroGame extends HTMLElement {
     // Native publishes its real future state/geometry and authored phases before
     // acquisition. Contact is already lead-adjusted: never infer time from progress.
     const kneeLook = (this.kneeStrikeTuning ?? defaultKneeStrikeTuning).look;
-    const kneeHandSequences = !this.menuOpen && !document.hidden ? (gameplay.kneeHandSequences ?? []).map(({eventId,endpointSide,phases,trails,view}) => Object.freeze({eventId,beatCenterMs:phases.contactMs,endpointSide,phases,...kneeSpawnTiming(phases.contactMs,{spawnDistanceWorldUnits,flyInMs:skyMode==="prelude"?this.testPresentationConfig.skyPreludeDurationMs:0},kneeLook,canonicalWorldUnitsPerMs),ghostStartMs:phases.prepareStartMs,trails,view})) : [];
+    const kneeHandSequences = !this.menuOpen && !document.hidden ? (gameplay.kneeHandSequences ?? []).map(({eventId,endpointSide,phases,trails,view}) => Object.freeze({eventId,beatCenterMs:phases.contactMs,endpointSide,phases,...kneeSpawnTiming(phases.contactMs,{spawnDistanceWorldUnits,flyInMs:skyMode==="prelude"?this.testPresentationConfig.skyPreludeDurationMs:0},kneeLook,canonicalWorldUnitsPerMs),ghostStartMs:phases.prepareStartMs,trails,view})).sort((a,b)=>a.beatCenterMs-b.beatCenterMs).slice(0,16) : [];
     const kneeEnabled = kneeHandSequences.length > 0;
     this.hostedHudYaw = this.hostedVr && this.xrPresentation
       ? (this.xrPresentation.body?.facingYawRad ?? 0) * 180 / Math.PI + (authored ? authoredHudYawAt(authored.timeline, nowMs) : 0) : 0;

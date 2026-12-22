@@ -4,6 +4,14 @@ Every Game page load or refresh opens the input chooser. Mouse browsing lasts on
 
 Deployable composition shell for the full-parent, reconnectable `<aero-game>` Web Component.
 
+## Knee strikes and the tuning page
+
+A knee strike is one knee target, alternating left then right through the song (Mirror flips it). Both hands grab two rings raised overhead, then slam down onto that knee. The rings fly in like ordinary notes, arriving at the athlete first. The knee follows later by the ring-to-knee gap. A grab counts from ring arrival until the slam starts. Great, Good and Miss words show in Flow and Boxing. A missed strike turns gray and passes the athlete like a missed note.
+
+Drawing and judging share one settings object, `src/knee-strike-tuning.js` (`defaultKneeStrikeTuning`). Every value there is a draft for Derrick to tune. Shipped defaults keep the converted chart timing (3.6 s prep, rings 1.6 s before the knee) for every difficulty. Per-difficulty prep exists only on the tuning page until Derrick chooses values; it would need a CPU reconversion of the knee-on charts.
+
+The tuning page (`knee-tuning.html`) runs the real game with a generated beat and simulated webcam hands. It needs no sign-in, sends no production requests and saves nothing. Choose Flow or Boxing, a difficulty and Auto Great, Good or Miss, then press Start, or use Play in VR on a headset (A / B move the rings earlier or later, X changes difficulty). Copy settings gives the JSON to hand back. Build it with `npx vite build -c vite.knee-tuning.config.js` into `dist-knee-tuning/` after staging suppliers.
+
 ## Home playlist checks
 
 Home uses the same playlist scores as Preview. Guests see device history; signed-in athletes see personal history. An empty circle means unplayed. A gold check means completed. Unavailable personal history stays unmarked.
