@@ -2,7 +2,9 @@
 
 Dec 18, 2026 · aerobeat-web-assembly-xyquq #1933 · owner session-a6479cff-da53-4f1a-9b6c-ea32ca4227c1 for bb75 · goal cap Maximum safe integer. Derrick approved feia6 at 10:46 AM ET; approval and Create correction recorded verbatim and summarized respectively on xyquq. Build approved by bb75. Backend 2 confirmed the installed API at 5:44 PM ET: 4fcda894, revision 0e4791d8-8b6a-40bb-9e2a-5847336f332f, health 6/6 before and after. Both Latest Guest Preview and Search checks passed. Mix points and whole-song accuracy verified locally. 467 integrated 79288db6 in 878a3fc7. Next: confirm served Mix Results and capture scheduled playlist Results, reopened Personal and matching Global response/render (55fdl #1904 and 55fdl.3 #1911). Installed score retention, authorized uploads and catalog reconciliation remain open. Accuracy explained (owum2); no scoring change. Spark-D synthetic upload and score retention passed locally. No Pico builds or services tonight. Guest Search 570 completed on local Game 5bad5295 with installed reads. Review the scored flow independently before asking 467 to publish. Keep synthetic score writes on the isolated local service only. Keep playlist boards accessible. Bases from 467: Game 2609a820, SDK 4a9e8d42, Demo adb14347. Topic review/xyquq-song, Demo review/xyquq-demo. No deployment or independent shared workouts.
 
-## Current work — Dec 22, 6:08 PM ET
+## Current work — Dec 22, 6:24 PM ET
+
+**fmzs2.1 #2192 — final pins submitted; release held for Derrick’s decision via bb75.** Game 3d93a3d6 on cs2px a9180270, UI 58f7b84, build B5kJakEH paired with loopback b6fa44f. Verified `/tmp/preview1916/rebased-{flat,xr}.log`: empty to one completion; flat E/0/0%, IWER E/400/44.44%, Fever false, last points/time only. Synthetic identity, Recent and content. 1916 reports 68/68, three mobile variants and independent award review (3.872% board difference, approved spacing; no v3 empty reference). Not installed. Only after GO: check active pins, install isolated ZIP b8241eef on 68db39ac, watch 15 minutes, then hand off to 81cf if clean. Never deploy the whole branch.
 
 **4cfzk.7 #2092 — Dec 22 check finished.** The approved read-only lookup at 6:07 PM ET found no saved For You record. There were no picks to compare, so history was not read. Discovery, repeats and difficulty remain unassessed. No sign-in, first-open request or write. Reported to bb75. No replay.
 
@@ -10,7 +12,7 @@ Dec 18, 2026 · aerobeat-web-assembly-xyquq #1933 · owner session-a6479cff-da53
 
 **e6n0u — complete.** Service Quotas returned CASE_CLOSED. Lambda GetAccountSettings confirmed the applied us-east-1 concurrency limit is 1,000, up from 10. Reported to bb75 and stopped the quota reminder. No worker, traffic, IAM or budget changes.
 
-**Release hold.** bb75 requires 1916’s rebase onto cs2px a9180270, visual comparisons, mobile and independent review. Send both final pins together to bb75 for Derrick’s decision. Earlier paired checks below do not clear the rebased build. For Radio, keep the three-hour launch check open until Backend3 supplies broader DONE registry records after CPU split and ramp. Requested both handoffs. No live probes.
+**Radio launch hold.** Keep the three-hour check open until Backend3 supplies broader DONE registry records after CPU split and ramp. No live probes. The offline decade check is queued behind the Spark-A matcher.
 
 **fmzs2.1 #2192 — awaiting coordinated GO.** Scoreboard Lead reports flat webcam and emulated Quest (IWER) finishes reopened correctly on Game 4a1247d5 + cs2px 7a96aac5 + UI 58f7b84 (LAu8cat-) with loopback service b6fa44f. Flat returned E/0 and XR E/500, both with one completion and Fever false. Only activity POST and Personal GET used the service. Identity, Recent and content were synthetic. Evidence: `/tmp/preview1916/paired-{flat,xr}.log` and corresponding screenshot directories on Pico.
 
