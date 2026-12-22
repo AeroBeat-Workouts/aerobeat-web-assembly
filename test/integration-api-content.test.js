@@ -11,7 +11,7 @@ import { persistPackages } from '../src/integration/library-import.js';
 import vm from 'node:vm';
 import { createNextSongPreparation, songPreparationWait } from '../src/integration/next-song.js';
 import { selectedApiRecipe } from '../src/integration/run-recipe.js';
-import { preparationFailureDetails } from '../src/integration/song-preparation.js';
+import { createSongPreparation, preparationFailureDetails } from '../src/integration/song-preparation.js';
 import { effectiveAthleteDifficulty, initialPreparedDifficulty } from '../src/athlete-adaptive.js';
 import { prepareConvertedSongInMemory } from '../src/integration/package-import-worker.js';
 import { activityBody, apiSongPreparationKey, buildSongPackages, createApiClient, createApiContent, fetchPremiumPlaylists, loadMenuContentFromApi, prepareApiSong, priorDailies, recordActivity, toMenuPlaylist } from '../src/integration/api-content.js';
@@ -518,16 +518,132 @@ test('ordinary queued cancellation issues only package plus required pick, not s
   assert.deepEqual(calls, ['/v1/maps/beatsaver/2144/package', '/v1/picks']);
 });
 
-test('ordinary polling retains original timeout without audio/import', async t => {
-  t.mock.timers.enable({ apis: ['setTimeout'] }); let polls = 0, reads = 0;
-  const api = createApiClient({ fetch: async (input, options = {}) => {
-    if (options.method === 'POST') return Response.json({ state: 'queued' }, { status: 202, headers: { location: '/v1/requests/unit-job' } });
-    if (new URL(input).pathname.startsWith('/v1/requests/')) { polls++; return Response.json({ state: 'leased' }); }
-    reads++; return Response.json({ code: 'provider_not_found' }, { status: 404 });
+// o68eh: a queued or leased job is healthy however long it takes.
+/** Fake clock: poll delays, the loading budget and performance.now() move together. */
+function fakeClock(t) {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const clock = { now: 0, async run(seconds) { for (let i = 0; i < seconds; i++) { await turn(); clock.now += 1000; t.mock.timers.tick(1000); } await turn(); } };
+  t.mock.method(performance, 'now', () => clock.now);
+  return clock;
+}
+const jobLocation = '/v1/requests/unit-job';
+/** A signed-in cache miss whose job answers come from `poll(seconds)`. */
+function jobApi(clock, poll) {
+  const calls = [];
+  const api = createApiClient({ signedIn: () => true, getToken: () => 'unit', fetch: async (input, options = {}) => {
+    const path = new URL(input).pathname, method = options.method ?? 'GET';
+    if (path === jobLocation) calls.push({ method, at: clock.now / 1000 });
+    else calls.push({ method, path });
+    if (method === 'POST') return Response.json({ state: 'queued' }, { status: 202, headers: { location: jobLocation } });
+    if (path === jobLocation) return poll(clock.now / 1000);
+    return Response.json({ code: 'provider_not_found' }, { status: 404 });
   } });
-  const checked = assert.rejects(prepareApiSong(api, map, { importPackages: noFallback }, () => {}), /Preparing song on server timed out/);
-  try { for (let i = 0; i <= 300; i++) { await turn(); t.mock.timers.tick(1000); } await checked; assert.equal(polls, 300); assert.equal(reads, 1); }
-  finally { t.mock.timers.reset(); }
+  return { api, calls, posts: () => calls.filter(call => call.method === 'POST').length, polls: () => calls.filter(call => call.at !== undefined) };
+}
+
+test('a 10-minute queued then leased job completes with one POST at a 1s then 5s cadence', async t => {
+  const clock = fakeClock(t), fixture = await sourceAudioFixture();
+  let posts = 0, done = false; const polls = [], states = [];
+  const { api } = sourceTransport(fixture, { override: (input, options) => {
+    const path = new URL(input).pathname;
+    if (options.method === 'POST') { posts++; return Response.json({ state: 'queued', queuePosition: 2 }, { status: 202, headers: { location: jobLocation } }); }
+    if (path === jobLocation) {
+      polls.push(clock.now / 1000); done = clock.now >= 600000;
+      return Response.json(done ? { state: 'done', chartKey: 'ten-minute-key', packageSha256: 'service-digest' } : { state: clock.now < 300000 ? 'queued' : 'leased' });
+    }
+    if (!done && path.endsWith('/package')) return Response.json({ code: 'provider_not_found' }, { status: 404 });
+  } });
+  const operation = createSongPreparation({ onProgress: progress => { if (progress.job && states.at(-1) !== progress.job.state) states.push(progress.job.state); } });
+  const pending = operation.run(options => prepareApiSong(api, map, { ...options, pick: noFallback, importPackages: null,
+    importConverted: async () => ({ collectionId: 'c', packageId: 'p' }) }, () => {}));
+  pending.catch(() => {});
+  await clock.run(600);
+  t.mock.timers.reset();
+  assert.equal((await pending).chartKey, 'ten-minute-key');
+  assert.equal(posts, 1); assert.deepEqual(states, ['queued', 'leased', 'done']);
+  assert.deepEqual(polls, [...Array.from({ length: 180 }, (_, i) => i + 1), ...Array.from({ length: 84 }, (_, i) => 185 + i * 5)]);
+});
+
+test('abort during a 5s poll delay stops at once and never polls again', async t => {
+  const clock = fakeClock(t), controller = new AbortController(), reason = new DOMException('unit skip', 'AbortError');
+  const { api, polls } = jobApi(clock, () => Response.json({ state: 'leased' }));
+  let failure;
+  prepareApiSong(api, map, { pick: noFallback, signal: controller.signal, importPackages: noFallback }, () => {}).catch(error => { failure = error; });
+  await clock.run(187);
+  assert.equal(failure, undefined);
+  const count = polls().length;
+  controller.abort(reason); await turn();
+  assert.equal(failure, reason, 'no timer has to elapse');
+  await clock.run(60);
+  assert.equal(polls().length, count);
+});
+
+const transient = [() => { throw new TypeError('unit network failure'); }, () => Response.json({ code: 'rate_limited' }, { status: 429 }),
+  () => Response.json({ code: 'bad_gateway' }, { status: 502 }), () => new Response('{"state":', { status: 200 }),
+  () => Response.json({ code: 'unit unavailable' }, { status: 503 })];
+
+test('four consecutive transient poll errors are tolerated and a good response resets the count', async t => {
+  const clock = fakeClock(t), states = [];
+  // 4 errors, one good poll, 4 errors, then done.
+  const script = [...transient.slice(0, 4), () => Response.json({ state: 'leased' }), ...transient.slice(1), () => Response.json({ state: 'done', chartKey: 'k', packageSha256: 'd' })];
+  let index = 0;
+  const { api, polls, posts } = jobApi(clock, () => script[index++]());
+  let failure;
+  prepareApiSong(api, map, { pick: noFallback, importPackages: noFallback, onProgress: event => { if (event.job) states.push(event.job.state); } }, () => {}).catch(error => { failure = error; });
+  await clock.run(20);
+  assert.equal(polls().length, 10); assert.equal(posts(), 1);
+  assert.deepEqual(states, ['queued', 'leased', 'done'], 'errors keep the last known job');
+  assert.match(failure.message, /provider_not_found/, 'DONE was reached: only the stubbed package read failed');
+});
+
+for (const [name, fail, expected] of [['network', transient[0], /unit network failure/], ['429', transient[1], /rate_limited/], ['5xx', transient[4], /unit unavailable/]]) {
+  test(`five consecutive ${name} poll errors end the wait`, async t => {
+    const clock = fakeClock(t), { api, polls, posts } = jobApi(clock, fail);
+    let failure;
+    prepareApiSong(api, map, { pick: noFallback, importPackages: noFallback }, () => {}).catch(error => { failure = error; });
+    await clock.run(4); assert.equal(failure, undefined);
+    await clock.run(10);
+    assert.match(failure.message, expected); assert.equal(polls().length, 5); assert.equal(posts(), 1);
+  });
+}
+
+for (const status of [404, 401, 403]) test(`a ${status} poll fails at once`, async t => {
+  const clock = fakeClock(t), { api, polls } = jobApi(clock, () => Response.json({ code: `code_${status}` }, { status }));
+  let failure;
+  prepareApiSong(api, map, { pick: noFallback, importPackages: noFallback }, () => {}).catch(error => { failure = error; });
+  await clock.run(10);
+  assert.match(failure.message, new RegExp(`code_${status}`)); assert.equal(failure.signInRequired, status === 401); assert.equal(polls().length, 1);
+});
+
+test('Retry after repeated request errors rejoins the same job with GET only', async t => {
+  const clock = fakeClock(t);
+  let healthy = false;
+  const { api, calls, posts } = jobApi(clock, () => healthy
+    ? Response.json({ state: 'done', chartKey: 'k', packageSha256: 'd' })
+    : Response.json({ code: 'unit unavailable' }, { status: 503 }));
+  const owner = createNextSongPreparation((source, via, options) => prepareApiSong(api, source, { ...options, pick: noFallback, importPackages: noFallback }, () => {}, via));
+  const run = {};
+  let failure;
+  owner.take(run, map, 'playlist').catch(error => { failure = error; });
+  await clock.run(8);
+  assert.match(failure.message, /unit unavailable/); assert.equal(posts(), 1);
+  const before = calls.length;
+  healthy = true; owner.clear(); // What Retry does before preparing again.
+  await assert.rejects(owner.take(run, map, 'playlist'), /provider_not_found/);
+  assert.equal(posts(), 1, 'never a second POST');
+  assert.equal(calls.slice(before).find(call => call.at !== undefined).method, 'GET');
+});
+
+test('queue facts keep only real boolean etaOverdue and drop times the next poll nulls', async t => {
+  const clock = fakeClock(t), jobs = [];
+  const script = [{ state: 'queued', etaOverdue: true, etaSeconds: 60 }, { state: 'leased', etaOverdue: 'yes', etaSeconds: null, etaSecondsMin: null },
+    { state: 'leased', etaOverdue: false }, { state: 'failed' }];
+  let index = 0;
+  const { api } = jobApi(clock, () => Response.json(script[index++]));
+  prepareApiSong(api, map, { pick: noFallback, importPackages: noFallback, onProgress: event => { if (event.job) jobs.push(event.job); } }, () => {}).catch(() => {});
+  await clock.run(6);
+  assert.deepEqual(jobs.slice(1).map(job => [job.etaOverdue, job.etaSeconds, job.etaSecondsMin]), [[true, 60, undefined], [undefined, undefined, undefined], [false, undefined, undefined], [undefined, undefined, undefined]]);
+  assert.ok(!('etaOverdue' in jobs[2]));
 });
 
 for (const packageFirst of [true, false]) test(`selected metadata/package overlap, but provider source waits for both (${packageFirst ? 'package' : 'metadata'} first)`, { timeout: 5000 }, async () => {

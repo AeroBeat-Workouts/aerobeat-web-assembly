@@ -186,6 +186,9 @@ async function prepareWorkoutSong(map, via, options, run, downloadOnly = false) 
   // Join an in-flight background download of this song instead of fetching it twice.
   const pending = run.pendingDownload;
   if (!downloadOnly && pending?.promise && pending.map === map && pending.key === workoutSongKey(run, map)) {
+    // Show its server queue, which also keeps the loading budget paused.
+    pending.observe = options.onProgress;
+    if (pending.job) options.onProgress?.({ phase: "job", state: pending.job.state, job: pending.job });
     await songPreparationWait(pending.promise.catch(() => {}), options.signal);
   }
   const staged = run.downloads?.get(map);
@@ -248,7 +251,7 @@ async function downloadRemainingSongs(run, via) {
       if (request?.key !== key) run.downloadRequests.set(map, request = { map, key, selectedPick: {} });
       run.pendingDownload = request;
       request.promise = prepareWorkoutSong(map, via, { signal, selectedPick: request.selectedPick, resumeJob: request.job?.state === "failed" ? undefined : request.job,
-        onProgress(progress) { if (progress.job) request.job = progress.job; } }, run, true).then(load => {
+        onProgress(progress) { if (progress.job) { request.job = progress.job; request.observe?.(progress); } } }, run, true).then(load => {
         if (!live() || key !== workoutSongKey(run, map)) return;
         run.downloads.set(map, { key, load });
         if (run.pendingDownload === request) run.pendingDownload = null;
@@ -661,6 +664,7 @@ function refreshSongPreparation() {
     conversionPending: preparation.status === "pending", detached: preparation.status === "pending",
     notConverted, queueState: notConverted ? job.state : undefined, queuePosition: notConverted ? job.queuePosition : undefined,
     etaSeconds: notConverted ? job.etaSeconds : undefined, etaSecondsMin: notConverted ? job.etaSecondsMin : undefined, etaSecondsMax: notConverted ? job.etaSecondsMax : undefined,
+    etaOverdue: notConverted ? job.etaOverdue : undefined,
     pendingState: preparation.job?.state, pendingObservedAt: preparation.job?.observedAt,
     error: preparation.status === "error" ? "Couldn't load the next song." : undefined,
     loadingProgress: preparation.status === "loading" ? preparation.operation?.loadingProgress : undefined,

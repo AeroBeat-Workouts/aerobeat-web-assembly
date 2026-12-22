@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { createNextSongPreparation } from '../src/integration/next-song.js';
+import { createNextSongPreparation, songPreparationWait } from '../src/integration/next-song.js';
 import { createSongPreparation, preparationFailureDetails, SONG_PREPARATION_TIMEOUT_MS } from '../src/integration/song-preparation.js';
 import { createApiClient, prepareApiSong } from '../src/integration/api-content.js';
 import { sourceAudioFixture, providerZipResponse, sourceDownloadUrl } from './source-audio-fixture.js';
@@ -185,8 +185,31 @@ test('app shows the In Queue panel immediately on a queued pick, keeps it when l
   assert.equal(queued.canSkip, true); assert.equal(queued.canCancel, true); assert.equal(run.preparation.status, 'loading');
   progress({ phase: 'job', state: 'leased', job: { ...job, state: 'leased' } }); context.refresh();
   assert.equal(views.at(-1).queueState, 'leased'); assert.equal(views.at(-1).queuePosition, undefined);
+  progress({ phase: 'job', state: 'leased', job: { ...job, state: 'leased', etaSecondsMin: 120, etaSecondsMax: 300, etaOverdue: true } }); context.refresh();
+  assert.equal(views.at(-1).etaOverdue, true); assert.equal(views.at(-1).etaSecondsMin, 120);
+  progress({ phase: 'job', state: 'leased', job: { ...job, state: 'leased' } }); context.refresh();
+  assert.equal(views.at(-1).etaOverdue, undefined); assert.equal(views.at(-1).etaSecondsMin, undefined);
   progress({ phase: 'job', state: 'done', job: { ...job, state: 'done' } }); context.refresh();
   assert.equal(views.at(-1).notConverted, false);
   finish({ collectionId: 'c', packageId: 'p' }); await played;
   assert.equal(run.mounted, true); assert.equal(run.preparation, null);
+});
+
+test('o68eh: a foreground song joining its queued background download shows the queue and pauses the loading budget', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const downloading = deferred(), run = { recipe: {} };
+  const context = vm.createContext({ selectedApiRecipe: () => null, songPreparationWait, apiContent: { isApiSong: () => true, prepare: async () => ({ collectionId: 'c' }) },
+    workoutSongKey: () => 'key', menu: null });
+  vm.runInContext(`${hook('prepareWorkoutSong')}\nglobalThis.prepare = prepareWorkoutSong;`, context);
+  const request = run.pendingDownload = { map, key: 'key', job: { ...job, state: 'queued' }, promise: downloading.promise };
+  const states = [], operation = createSongPreparation({ onProgress: progress => states.push(progress.job?.state) });
+  const result = operation.run(options => context.prepare(map, 'playlist', options, run));
+  await settle();
+  t.mock.timers.tick(SONG_PREPARATION_TIMEOUT_MS * 5); await settle();
+  assert.equal(operation.signal.aborted, false);
+  request.observe({ phase: 'job', state: 'leased', job: { ...job, state: 'leased' } });
+  t.mock.timers.tick(SONG_PREPARATION_TIMEOUT_MS); await settle();
+  assert.equal(operation.signal.aborted, false); assert.deepEqual(states, ['queued', 'leased']);
+  downloading.resolve();
+  assert.equal((await result).collectionId, 'c');
 });

@@ -1,6 +1,6 @@
 // @ts-check
 
-/** @typedef {Readonly<{location: string, provider: string, mapId: string, selector: string|null, state: string, observedAt: number, queuePosition?: number, etaSeconds?: number, etaSecondsMin?: number, etaSecondsMax?: number}>} SongJob */
+/** @typedef {Readonly<{location: string, provider: string, mapId: string, selector: string|null, state: string, observedAt: number, queuePosition?: number, etaSeconds?: number, etaSecondsMin?: number, etaSecondsMax?: number, etaOverdue?: boolean}>} SongJob */
 /** @typedef {Readonly<{phase: string, loadedBytes?: number, totalBytes?: number, state?: string, job?: SongJob}>} SongProgress */
 /** @typedef {{done?: Readonly<{provider: string, mapId: string, selector: string, chartKey: string, packageSha256: string}>}} SelectedPick */
 /** @typedef {{signal: AbortSignal, checkpoint: () => Promise<void>, background: boolean, waitForTurn?: () => Promise<void>, resumeJob?: SongJob, selectedPick?: SelectedPick, onProgress: (progress: SongProgress) => void}} SongPreparationOptions */

@@ -115,7 +115,7 @@ function preparationHint(view) {
 // The chart is not on the server yet: the athlete sees the queue, not a loader.
 const notConverted = view => view.notConverted === true && ['queued', 'leased'].includes(view.queueState);
 const minutes = sec => Math.max(1, Math.round(sec / 60));
-/** "#N • about M–K min", "#N", "about M min" or null from optional server estimates. */
+/** Queue position and time estimate from optional server fields, or null. */
 export function queueEstimateHint(view) {
   const position = known(view.queuePosition) && view.queuePosition >= 1 ? `#${Math.round(view.queuePosition)}` : null;
   let eta = null;
@@ -123,8 +123,11 @@ export function queueEstimateHint(view) {
     const low = minutes(view.etaSecondsMin), high = minutes(view.etaSecondsMax);
     eta = low === high ? `about ${low} min` : `about ${low}–${high} min`;
   } else if (known(view.etaSeconds)) eta = `about ${minutes(view.etaSeconds)} min`;
+  if (view.etaOverdue === true) eta = 'taking longer than usual';
   // '•' as in the kit's preview copy: a middle dot is near-invisible at the muted hint size.
-  return [position, eta].filter(Boolean).join(' • ') || null;
+  if (view.queueState === 'leased') return ['Converting now', eta].filter(Boolean).join(' • ');
+  if (position) return eta ? `${position} • ${eta}` : `${position} in line`;
+  return eta;
 }
 function preparationLabel(phase) {
   if (!phase) return null;
@@ -150,7 +153,8 @@ function betweenModel(view, actions) {
   const pct = known(view.progressPercent) && view.progressPercent <= 100 ? view.progressPercent : null;
   const fill = phase === 'loading' && !queued && known(view.loadingProgress) && view.loadingProgress <= 1 ? view.loadingProgress : null;
   const waiting = !error && !queued && view.loadingPhase === 'body-readiness';
-  let label = queued ? 'AeroBeat conversion in progress, please wait or try later' : error ?? preparationLabel(copy(view.loadingPhase));
+  let label = queued ? view.queueState === 'leased' ? 'AeroBeat conversion in progress, please wait or try later'
+    : 'In line for AeroBeat conversion, please wait or try later' : error ?? preparationLabel(copy(view.loadingPhase));
   if (waiting) label = !view.xr ? 'Step into camera view' : view.needsPose ? 'Hold a T-pose' : 'Keep controllers in view';
   if (label === null && phase === 'ready') label = `Ready${view.countdownPaused === true ? ' · paused'
     : view.countdownPaused === false && known(view.remainingSec) ? ` · starting in ${Math.ceil(view.remainingSec)}` : ''}`;

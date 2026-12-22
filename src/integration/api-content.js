@@ -332,13 +332,12 @@ const serviceReason = (response) => {
   return String(response.body?.message ?? detail ?? response.body?.code ?? `HTTP ${response.status}`);
 };
 
-/** Normal job polling is cancellable and bounded; timeout never means ordinary fallback.
- * @param {AbortSignal} [signal] */
-function pollDelay(signal) {
+/** @param {AbortSignal} [signal] @param {number} [ms] */
+function pollDelay(signal, ms = 1000) {
   signal?.throwIfAborted();
   return new Promise((resolve, reject) => {
     const abort = () => { clearTimeout(timer); reject(signal?.reason); };
-    const timer = setTimeout(() => { signal?.removeEventListener("abort", abort); resolve(undefined); }, 1000);
+    const timer = setTimeout(() => { signal?.removeEventListener("abort", abort); resolve(undefined); }, ms);
     signal?.addEventListener("abort", abort, { once: true });
   });
 }
@@ -379,11 +378,13 @@ function preparationServiceError(response, selected = false) {
     ...(selected && (response.status === 404 || response.body?.state === 'failed') && { variantUnavailable: true }) });
 }
 
-/** Optional server queue estimate; only finite non-negative numbers are kept.
+/** Optional server queue estimate; only finite non-negative numbers and a real
+ * boolean etaOverdue are kept.
  * @param {Record<string, unknown> | null | undefined} body */
 function queueEstimate(body) {
-  /** @type {Record<string, number>} */
+  /** @type {Record<string, number | boolean>} */
   const estimate = {};
+  if (typeof body?.etaOverdue === 'boolean') estimate.etaOverdue = body.etaOverdue;
   for (const key of ['queuePosition', 'etaSeconds', 'etaSecondsMin', 'etaSecondsMax']) {
     const value = body?.[key];
     if (typeof value === 'number' && Number.isFinite(value) && value >= 0) estimate[key] = value;
@@ -393,6 +394,8 @@ function queueEstimate(body) {
 
 /** Observe only the exact returned job, retaining its last real response for UI detachment.
  * Re-entry is GET-only: never resubmit a known generation.
+ * A queued or leased job is healthy however long it takes; only a failed job, a
+ * lost or denied one, repeated request errors or an abort end the wait.
  * @param {ApiClient} api @param {{provider: string, mapId: string}} song @param {SongPorts} ports @param {string|null} selector @param {string} via @param {ApiResponse} [initialPick] */
 async function resolveSongJob(api, song, ports, selector, via, initialPick) {
   const resume = ports.resumeJob;
@@ -402,7 +405,8 @@ async function resolveSongJob(api, song, ports, selector, via, initialPick) {
   let response = resume ? await api.getJson(resume.location, { signal: ports.signal })
     : initialPick ?? await api.submitPick({ provider: song.provider, mapId: song.mapId, via, ...(selector === null ? {} : { recipe: { musicalVariants: JSON.parse(selector) } }) }, ports.signal);
   const location = resume?.location ?? response.location;
-  for (let polls = 0; ; polls++) {
+  const started = performance.now();
+  for (;;) {
     if (response.status !== 200 && response.status !== 202) throw preparationServiceError(response, selector !== null);
     const state = String(response.body?.state);
     if (location) songProgress(ports, { phase: 'job', state,
@@ -412,10 +416,23 @@ async function resolveSongJob(api, song, ports, selector, via, initialPick) {
     if (state === 'done') return response;
     if (!['queued', 'leased'].includes(state) || !location) throw new Error(selector === null ? 'server workout job Location unavailable' : 'selected workout job Location unavailable');
     if (selector !== null && new URL(location, API_BASE).searchParams.get('musicalVariants') !== selector) throw new Error('selected workout job Location profile mismatch');
-    if (polls >= 300) throw new Error(selector === null ? 'Preparing song on server timed out; retry or skip this song' : 'selected workout is still pending');
-    await pollDelay(ports.signal);
-    await songCheckpoint(ports);
-    response = await api.getJson(location, { signal: ports.signal });
+    // Five consecutive transient errors end the wait; a good response resets the count.
+    for (let failures = 1; ; failures++) {
+      await pollDelay(ports.signal, performance.now() - started < 180000 ? 1000 : 5000);
+      await songCheckpoint(ports);
+      let error;
+      try {
+        response = await api.getJson(location, { signal: ports.signal });
+        // A null body is a response cut off or garbled in transit.
+        if (!(response.status === 429 || response.status >= 500 || ([200, 202].includes(response.status) && !response.body))) break;
+        error = preparationServiceError(response);
+      } catch (caught) {
+        ports.signal?.throwIfAborted();
+        if (caught?.name === 'AbortError') throw caught;
+        error = caught;
+      }
+      if (failures >= 5) throw error;
+    }
     // A job record that vanished mid-poll is not proof the variant is missing.
     if (response.status !== 200) throw preparationServiceError(response);
   }
