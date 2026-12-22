@@ -96,7 +96,7 @@ export function createAuth({ location = globalThis.location, history = globalThi
     // A device session kept through a failed refresh must not fall through to another account.
     getToken: async () => override ?? (await device.getToken()) ?? (device.signedIn ? null : cognito.getToken()),
     // Device and E2E-only sessions sign out locally; Cognito sessions use hosted logout.
-    signOut: async () => { const wasOverride = override !== null; override = null; const wasDevice = device.signedIn; device.clear(); if ((!wasDevice && !wasOverride) || cognito.isSignedIn()) await cognito.signOut(); }
+    signOut: async () => { const wasOverride = override !== null; override = null; const wasDevice = device.signedIn; device.clear(); refreshBusy = false; if ((!wasDevice && !wasOverride) || cognito.isSignedIn()) await cognito.signOut(); }
   };
   // Every change of who is signed in bumps this, so a late /v1/me answer is dropped.
   let epoch = 0;
