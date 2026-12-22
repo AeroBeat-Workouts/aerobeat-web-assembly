@@ -5,6 +5,7 @@ import { playCountdown } from '../src/play-countdown.js';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import * as playlistScores from '../src/integration/playlist-scores.js';
+import { completionKey, createCompletionHistory } from '../src/integration/completion-history.js';
 import { isApiPlaylist, priorDailies } from '../src/integration/api-content.js';
 import { readFileSync } from 'node:fs';
 import { createHash, webcrypto } from 'node:crypto';
@@ -393,7 +394,9 @@ function fixture({storage, search = ''} = {}) {
   };
   context.isApiPlaylist = isApiPlaylist;
   context.priorDailies = priorDailies;
+  Object.assign(context, { completionKey, createCompletionHistory });
   vm.createContext(context);
+  vm.runInContext(source.slice(source.indexOf('const historyRoutes ='), source.indexOf('const newMusicLibrary =')), context);
   vm.runInContext(source.slice(source.indexOf('function clearAccountDetails()'), source.indexOf('async function showAccountPlace()')), context);
   vm.runInContext(source.slice(source.indexOf('function dataAccountId()'), source.indexOf('function updateAccountDataView(')), context);
   vm.runInContext(source.match(/^const sessionBoards = .*;\nfunction boardKey\(playlist\) \{[\s\S]*?^\}/m)[0], context);
@@ -1109,7 +1112,7 @@ test('manual difficulty is free for every tier; public options preserve native I
   }
   // Account-profile binding now precedes the existing reset; the synchronous
   // tier normalizer above and the playSong guard below retain their coverage.
-  assert.match(source, /async function applyAthlete\(finish = null\) \{\s*vertical.songAudioPreview\?\.stop\(\);\s*clearPreviewPreparation\(\);\s*vertical.previewAuthGeneration = [^\n]+;\s*state.athleteTier = auth.tier;\s*if \(vertical.lastWorkout && vertical.lastWorkout.owner !== musicIdentity\(\)\) \{[\s\S]*?\n  \}\s*accountChoices\(\);\s*if \(myMusic.owner !== musicIdentity\(\)\) \{\s*myMusic.dispose\(\);\s*myMusic = newMusicLibrary\(\);[\s\S]*?\n  \}\s*if \(!paidWorkoutAccess\(\)\) \{ previewChoices\(\); previewModifiers\(\); \}\s*vertical.progress = undefined; vertical.progressMine = null;\s*syncDifficulty\(\);/);
+  assert.match(source, /async function applyAthlete\(finish = null\) \{\s*vertical.songAudioPreview\?\.stop\(\);\s*clearPreviewPreparation\(\);\s*vertical.previewAuthGeneration = [^\n]+;\s*state.athleteTier = auth.tier;\s*completion.reset\(musicIdentity\(\)\);\s*if \(historyRoutes.includes\(vertical.route\) && !auth.athlete\?\.ageRequired\) completion.ensure\(musicIdentity\(\)\);\s*if \(vertical.lastWorkout && vertical.lastWorkout.owner !== musicIdentity\(\)\) \{[\s\S]*?\n  \}\s*accountChoices\(\);\s*if \(myMusic.owner !== musicIdentity\(\)\) \{\s*myMusic.dispose\(\);\s*myMusic = newMusicLibrary\(\);[\s\S]*?\n  \}\s*if \(!paidWorkoutAccess\(\)\) \{ previewChoices\(\); previewModifiers\(\); \}\s*vertical.progress = undefined; vertical.progressMine = null;\s*syncDifficulty\(\);/);
   assert.match(source, /if \(run.settings\) game.setAthleteDifficulty\(run.settings.songEdits\?\.get\(run.map\)\?\.difficulty \?\? run.settings.difficulty, \{ paid: paidWorkoutAccess\(\) \}\);/);
 });
 
