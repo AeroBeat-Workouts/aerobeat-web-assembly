@@ -30,7 +30,7 @@ const requestedCamera=Object.freeze({audio:false,video:Object.freeze({facingMode
 quality.setOptions(qualityOptions);
 if(previewOnly)notice.textContent="PREVIEW ONLY: 4-second windows are not sustained phone evidence. Remove ?preview=1 for 60-second windows.";
 
-const renderer=createAeroPlayCanvasRenderer();
+const renderer=createAeroPlayCanvasRenderer({shadows:typeof __AEROBEAT_PHONE_SHADOW_MODE__!=="undefined"&&__AEROBEAT_PHONE_SHADOW_MODE__==="native"});
 const workload=createPhonePerformanceWorkload();
 const recorder=createPrivatePerformanceRecorder({capacity:2048});
 /** @type {MediaStream|null} */ let stream=null;

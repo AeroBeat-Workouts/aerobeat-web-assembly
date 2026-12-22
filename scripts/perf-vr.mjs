@@ -96,7 +96,7 @@ try {
     const clone = r.cloneAssetMaterials; r.cloneAssetMaterials = (entity) => { s.alloc.materialsCloned += entity.findComponents?.('render')?.reduce((n, c) => n + (c.meshInstances?.length ?? 0), 0) ?? 0; return clone(entity); };
     const tex = r.feedbackTextureFor.bind(r); r.feedbackTextureFor = (text) => { const had = r.feedbackTextures.has(text); const t = tex(text); if (!had) s.alloc.textures++; return t; };
     // Per-frame PlayCanvas work: material.update() calls and shader-variant (re)builds.
-    const stdProto = Object.getPrototypeOf(r.shadowFloorEntity.render.material); s.builtPerFrame = []; s.matUpdates = []; s.variantBuilds = []; s.linksPerFrame = [];
+    const stdProto = r.playcanvas.StandardMaterial.prototype; s.builtPerFrame = []; s.matUpdates = []; s.variantBuilds = []; s.linksPerFrame = [];
     s.ms = { variant: [], acquire: [], update: [] };
     const timed = (obj, key, bucket, counter) => { const f = obj[key]; obj[key] = function (...a) { const t = performance.now(); try { return f.apply(this, a); } finally { if (s.ms[bucket].length) s.ms[bucket][s.ms[bucket].length - 1] += performance.now() - t; if (counter && counter.length) counter[counter.length - 1]++; } }; };
     timed(stdProto, 'update', 'update', s.matUpdates); timed(stdProto, 'getShaderVariant', 'variant', s.variantBuilds);

@@ -35,7 +35,7 @@
 //           (exactly one requestSession, the menu's Enter VR, and no session "end" until the user exits);
 //           5 in-world "Loading song" while the playlist's first BeatSaver map imports (real network),
 //           then the T-pose prompt; 6 T-pose -> countdown -> playing, notes approach from the front over
-//           the water with the lane between them and the water (shadows on); 6d (m5ix.22) frutiger-aqua kit colours
+//           the water with the lane between them and the water (shadows off by default, ircyr); 6d (m5ix.22) frutiger-aqua kit colours
 //           and the track ramps onto the aqua floor's north edge (golden handoff-track-floor); 7 an aimed swing scores in
 //           the XR partition; 8 Exit VR ends that one session: the run pauses, the game goes back to its
 //           own canvas and the menu is back (home screen, flat view).
@@ -1687,7 +1687,7 @@ async function journeyHandoff(J) {
   const ahead = geo.icons.filter((p) => p.z < geo.head.z - 0.3); // notes already past the athlete (slow emulator frames) are not "approaching"
   const front = ahead.length > 0 && Math.min(...ahead.map((p) => p.z)) < geo.head.z - 3;
   const above = geo.track && ahead.every((p) => p.y > geo.track.y + 0.1) && geo.track.y > 0 && geo.track.y < geo.head.y - 0.5 && Math.abs(geo.track.x - geo.head.x) < 1;
-  must(`${j} 6c notes approach from the front over the water, the lane below them above the sea, shadows on, menu world kept`, front && above && geo.trackEntity && geo.shadows.cast === true && geo.shadows.floor && geo.shadows.receiverOnCamera && geo.shadows.targetsOnCamera && geo.world.water && geo.world.sky, JSON.stringify(geo));
+  must(`${j} 6c notes approach from the front over the water, the lane below them above the sea, no shadow work by default (ircyr), menu world kept`, front && above && geo.trackEntity && geo.shadows.cast === false && !geo.shadows.floor && geo.shadows.targetsOnCamera && geo.world.water && geo.world.sky, JSON.stringify(geo));
   // 6d. m5ix.22: the page applies the frutiger-aqua kit: its colours, and the track ramps onto the aqua floor's north
   //     edge (radius 1.0 m, top 0.012 m) in the menu world: ramp bottom through worldRoot -> the host (athlete) rig.
   const tj = await trackJoinState(game);
