@@ -110,3 +110,41 @@ test('menu teardown releases listeners/aperture and restores ordinary environmen
   assert.equal(f.menu.arEnvironment.phase, null); assert.equal(f.clicks.size, 0);
   assert.equal(f.state.calls.filter(([name]) => name === 'destroy-aperture').length, 1);
 });
+
+test('a refused automatic switch logs one invisible [xr-switch] record with its reason and timing', async () => {
+  const f = fixture({ mode: 'ar' }); let release;
+  f.menu.xr.runAfterSelect = action => { release = action; };
+  delete globalThis.__aerobeatXrSwitch;
+  const warnings = [], warn = console.warn;
+  console.warn = (...args) => warnings.push(args);
+  try {
+    f.state.refused = true;
+    f.owner.enterVr();
+    assert.equal(globalThis.__aerobeatXrSwitch, undefined, 'nothing is recorded before trigger release');
+    await release();
+    assert.deepEqual(f.state.calls, [['end'], ['enter', 'vr']]);
+    assert.equal(warnings.length, 1); assert.equal(warnings[0][0], '[xr-switch]');
+    const entry = JSON.parse(warnings[0][1]);
+    assert.equal(entry.from, 'ar'); assert.equal(entry.to, 'vr'); assert.equal(entry.ok, false);
+    assert.deepEqual(entry.error, { name: 'Error', message: 'permission denied' });
+    assert.equal(typeof entry.releaseToRequestMs, 'number'); assert.equal(typeof entry.endMs, 'number');
+    assert.deepEqual(globalThis.__aerobeatXrSwitch, entry);
+    assert.equal(f.owner.view().pendingMode, 'vr', 'the existing fallback still offers the gesture');
+    // A successful switch updates the record without warning.
+    f.state.refused = false; f.state.mode = 'ar';
+    f.owner.enterVr(); await release();
+    assert.equal(warnings.length, 1); assert.equal(globalThis.__aerobeatXrSwitch.ok, true);
+  } finally { console.warn = warn; delete globalThis.__aerobeatXrSwitch; f.destroy(); }
+});
+
+test('a press that never requests a session does not lend its timing to a later entry', async () => {
+  const f = fixture({ mode: 'vr' }); f.state.inGame = true;
+  delete globalThis.__aerobeatXrSwitch;
+  await f.owner.toggle();
+  assert.match(f.owner.view().status, /Pause the workout/);
+  f.state.inGame = false; f.state.mode = null;
+  await f.owner.toggle();
+  assert.equal(globalThis.__aerobeatXrSwitch.releaseToRequestMs, null, 'flat entry has no stale release timing');
+  assert.equal(globalThis.__aerobeatXrSwitch.endMs, null);
+  delete globalThis.__aerobeatXrSwitch; f.destroy();
+});
