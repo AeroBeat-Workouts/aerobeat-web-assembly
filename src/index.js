@@ -5465,7 +5465,8 @@ export class AeroGame extends HTMLElement {
     this.hostedHudYaw = this.hostedVr && this.xrPresentation
       ? (this.xrPresentation.body?.facingYawRad ?? 0) * 180 / Math.PI + (authored ? authoredHudYawAt(authored.timeline, nowMs) : 0) : 0;
     return {
-      presentation, nowMs, targets,
+      // A knee word without its strike (paused, hidden, or past the 16 cap) has nothing to draw against.
+      presentation, nowMs, targets: targets.filter((target)=>target.kind!=="knee"||kneeHandSequences.some(({eventId})=>eventId===target.id)),
       ...(earlySpawn ? { earlySpawnDistanceWorldUnits: spawnDistanceWorldUnits } : {}),
       webcamBoxing: presentation === "boxing_collider" && session.purpose === "play" && this.sessionInputKind === "camera" && !this.recordedTestPlayback,
       ghostNotes: (this.workoutModifiers ?? defaultWorkoutModifiers).ghostNotes === true,

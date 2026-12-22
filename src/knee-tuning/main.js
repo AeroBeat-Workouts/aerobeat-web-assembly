@@ -114,13 +114,14 @@ function draw() {
   $("out").value = copyText();
 }
 $("start").onclick = start; $("vr").onclick = playVr;
-$("mode").onchange = () => { state.mode = $("mode").value; if (game.sessionStartRequested) void start(); };
+const fitAuto = () => { const good = $("auto").querySelector('[value="good"]'), flow = state.mode === "flow"; good.disabled = flow; good.textContent = flow ? "Auto: Good (Boxing only: Flow scores every hit Great)" : "Auto: Good (late)"; if (flow && state.auto === "good") { $("auto").value = state.auto = "perfect"; } };
+$("mode").onchange = () => { state.mode = $("mode").value; fitAuto(); if (game.sessionStartRequested) void start(); };
 $("level").onchange = () => { state.level = $("level").value; void retime(); };
 $("auto").onchange = () => { state.auto = $("auto").value; };
 $("reconverted").onchange = () => { state.reconverted = $("reconverted").checked; void retime(); };
 $("unset").onclick = () => { timing[state.level] = null; void retime(); };
 $("copy").onclick = async () => { $("out").select(); try { await navigator.clipboard.writeText(copyText()); say("Settings copied"); } catch { say("Press Ctrl+C to copy the selected settings"); } };
-draw();
+fitAuto(); draw();
 
 let held = false;
 setInterval(() => {
