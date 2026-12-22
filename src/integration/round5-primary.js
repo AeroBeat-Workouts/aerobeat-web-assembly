@@ -56,7 +56,7 @@ export function accountSummarySpec(kit, readView, onSelect) {
       const view = readView();
       if (view.signedIn !== true) {
         glyph(g, 'account', 44, H / 2, 15);
-        T(g, 'Guest Athlete', 74, H / 2 + 8, { size: 22, max: W - 110 });
+        T(g, view.accountUnknown ? 'Your account' : 'Guest Athlete', 74, H / 2 + 8, { size: 22, max: W - 110 });
         return;
       }
       glyph(g, 'account', 48, 43, 15);
@@ -125,6 +125,7 @@ export function renderPlaylistPreview(kit, view, actions) {
     const v = s.view, p = v.progress;
     T(g, 'Your progress', 28, 44, { size: 26 }); hairline(g, 24, 60, W - 48);
     if (v.signedIn !== true) {
+      if (v.accountUnknown) return;
       T(g, 'Guests: this run is not kept.', 28, 100, { size: 19, weight: 400 });
       sunPill(g, 'Sign in to keep your athlete score', 28, 120, 15);
     } else {

@@ -473,7 +473,42 @@ const contentShown = contentReady.then(async (c) => {
 });
 contentShown.catch(() => { refreshRound5(); });
 refreshLibraryPlace();
-auth.onChange(() => { void applyAthlete(); });
+// An athlete that loads late (retried /v1/me) waits for the menu: a running workout is not touched.
+let athletePending = false;
+auth.onChange(() => {
+  athletePending = Boolean(auth.tier) && state.athleteTier === null && (state.mode !== "menu" || starting || vertical.route === "results");
+  if (!athletePending) void applyAthlete();
+});
+// Play again on the results must not start before a late athlete is applied: its score would be lost.
+vertical.claimAthlete = () => {
+  if (athletePending) { athletePending = false; void applyAthlete(); }
+};
+function applyPendingAthlete() {
+  // Results keep their world; applying there would switch to the athlete's home theme.
+  if (!athletePending || state.mode !== "menu" || starting || vertical.route === "results") return;
+  athletePending = false; void applyAthlete();
+}
+// Relabel the page only when "unknown" itself changes, not on every background recheck.
+let shownUnknown = auth.unknown;
+auth.onLoadState(() => {
+  if (auth.unknown === shownUnknown) return;
+  shownUnknown = auth.unknown;
+  refreshAppearance();
+});
+
+const ACCOUNT_TROUBLE_TEXT = "Having trouble reaching your account";
+// Toast it once when the account becomes unreachable (bead ep2gp); tapping Account or Sign in repeats it.
+let wasUnreachable = false, troubleToast = false;
+auth.onLoadState(() => {
+  if (auth.unreachable && !wasUnreachable) troubleToast = true;
+  wasUnreachable = auth.unreachable;
+});
+/** A workout in progress is not interrupted: the toast waits for the menu. */
+function showAccountTrouble() {
+  if (!troubleToast || state.mode !== "menu" || !round5Host?.active || !round5Host.kit?.layout) return;
+  troubleToast = false;
+  if (auth.unreachable) say(ACCOUNT_TROUBLE_TEXT);
+}
 void authReady.then(() => applyAthlete());
 game.addEventListener("aero-game-event", onGameEvent);
 hideGameControls();
@@ -1514,7 +1549,7 @@ function searchSongPlaylist(selected) {
 }
 
 function primaryView() {
-  const shared = { paid: paidWorkoutAccess(), signedIn: Boolean(auth.athlete), profileIcon: currentProfileIcon(), loading: vertical.busy, error: vertical.error };
+  const shared = { paid: paidWorkoutAccess(), signedIn: Boolean(auth.athlete), accountUnknown: auth.unknown, profileIcon: currentProfileIcon(), loading: vertical.busy, error: vertical.error };
   if (["home", "weekly-goal"].includes(vertical.route)) return { ...shared, ...weekView(), handle: auth.athlete?.friends?.handle, tierLabel: tierLabel(state.athleteTier),
     loading: content.playlistOfTheDay.source === "loading" && !contentError, error: vertical.error || contentError,
     daily: ["loading", "empty"].includes(content.playlistOfTheDay.source) ? null : homePlaylistView(content.playlistOfTheDay),
@@ -2073,6 +2108,7 @@ function chromeParts(kit) {
     { kind: "pill", name: "strip-settings", x: 904, y: 958, w: 190, h: 58, depth: 1.6, size: 21, label: "Settings", icon: "settings", onSelect: () => showRound5("settings") },
     accountSummarySpec(kit, () => ({
       signedIn: Boolean(auth.athlete),
+      accountUnknown: auth.unknown,
       handle: auth.athlete?.friends?.handle,
       tierLabel: tierLabel(state.athleteTier),
     }), () => { void showAccountPlace(); }),
@@ -2110,7 +2146,7 @@ function currentProfileIcon() {
   return guestIcon() ? profileIcon(guestIcon(), false) : undefined;
 }
 function menuIdentityView(view) {
-  return { paid: paidWorkoutAccess(), signedIn: Boolean(auth.athlete), profileIcon: currentProfileIcon(),
+  return { paid: paidWorkoutAccess(), signedIn: Boolean(auth.athlete), accountUnknown: auth.unknown, profileIcon: currentProfileIcon(),
     handle: auth.athlete?.friends?.handle || (auth.athlete ? 'Your account' : undefined), tierLabel: tierLabel(state.athleteTier), ...view };
 }
 // Validate/persist synchronously; native webcam modes never change gameplay/calibration.
@@ -2718,6 +2754,7 @@ function showRound5(route, supplied = null, actions = null) {
   }
 }
 function signIn() {
+  if (auth.unknown) { say(ACCOUNT_TROUBLE_TEXT); void auth.retry(); return; }
   if (!calibrationUi.complete && vertical.input !== "mouse") { say("Finish calibration before signing in."); return; }
   if (menu.xr.active) { void startDeviceSignIn(); }
   else {
@@ -2868,6 +2905,7 @@ async function closeCalibrationForPlay(xr) {
  */
 async function startRun(purpose, playlist, map, xr, queue = [map]) {
   if (state.mode !== "menu" || !map || starting) return;
+  vertical.claimAthlete?.();
   // Capture all three independent choices BEFORE calibration/theme can yield.
   const choices = previewChoices();
   if (purpose === "play" && !admitWorkout(choices)) return;
@@ -2896,7 +2934,7 @@ async function startRun(purpose, playlist, map, xr, queue = [map]) {
     state.run = Object.assign(reusable ? preview : {}, { purpose, video: videoEnabled(), calorieOwner: dataAccountId(), map, playlist, xr,
       // Fresh settings: the current modifiers/theme, never a Preview owner's older ones.
       recipe: reusable && JSON.stringify(preview.recipe) === JSON.stringify(recipe) ? preview.recipe : recipe, settings,
-      guest: !auth.athlete, workoutOwner: auth.athlete?.athleteId, completionId: auth.athlete && purpose === 'play' ? crypto.randomUUID?.() : undefined,
+      guest: !auth.athlete, accountUnknown: auth.unknown, workoutOwner: auth.athlete?.athleteId, completionId: auth.athlete && purpose === 'play' ? crypto.randomUUID?.() : undefined,
       boardOwner: boardKey(playlist), queue: songs, position: Math.max(0, songs.indexOf(map)), songs: [] });
     // Keep Preview's prepared object, but use the same workout identity at both ends.
     state.run.workout = workoutPlaylist(playlist);
@@ -3054,7 +3092,7 @@ async function playLibrarySong(run, selection, options, check) {
   const playOptions = { ...options, purpose: run.purpose, awaitReady: true };
   const songId = songBoard(run.playlist, run.map)?.id;
   const eligible = run.purpose === 'play' && songId &&
-    (run.guest ? !auth.athlete : auth.athlete && run.calorieOwner === dataAccountId());
+    (run.guest ? !auth.athlete || run.accountUnknown : auth.athlete && run.calorieOwner === dataAccountId());
   const single = run.workout?.singleSong && run.completionId && run.workoutOwner === auth.athlete?.athleteId;
   game.setSongLeaderboard?.(eligible ? { id: songId, provider: run.map.provider, context: 'workout',
     ...(single && { song: run.workout.id, playlist: run.workout.id, completionId: run.completionId }) } : null);
@@ -3067,6 +3105,7 @@ async function playLibrarySong(run, selection, options, check) {
 /** @param {{collectionId: string, packageId: string, title: string}} data @param {boolean} xr @param {"play" | "visual_test"} [purpose] */
 async function playDownloaded(data, xr, purpose = "play") {
   if (state.mode !== "menu" || starting) return;
+  vertical.claimAthlete?.();
   const choices = previewChoices();
   if (purpose === "play" && !admitWorkout(choices)) return;
   const recipe = createRunRecipe(choices);
@@ -3128,7 +3167,7 @@ function songEnded(run, end, s) {
   if (run.purpose === 'play' && end === 'completed') {
     const id = songBoard(run.playlist, run.map)?.id;
     if (s.songPost?.pending) (run.historyWrites ??= []).push(s.songPost.pending);
-    if (id && run.guest && !auth.athlete) saveGuestScore(pickerStorage(), `song:${id}`, result.score ?? 0);
+    if (id && run.guest && (!auth.athlete || run.accountUnknown)) saveGuestScore(pickerStorage(), `song:${id}`, result.score ?? 0);
     if (id && s.songPost?.id === id) {
       const pending = s.songPost.pending;
       songPosts.set(id, pending);
@@ -3191,7 +3230,7 @@ function backToMenu() {
     const durationSec = run.songs.length && run.songs.every(song => Number.isFinite(song.timelinePositionMs) && song.timelinePositionMs >= 0)
       ? run.songs.reduce((ms, song) => ms + song.timelinePositionMs, 0) / 1000 : null;
     const points = run.songs.reduce((t, song) => t + (song.score ?? 0), 0);
-    const sameOwner = run.guest ? !auth.athlete : auth.athlete && run.workoutOwner === auth.athlete?.athleteId;
+    const sameOwner = run.guest ? !auth.athlete || run.accountUnknown : auth.athlete && run.workoutOwner === auth.athlete?.athleteId;
     const workout = !partial && sameOwner && !run.guest && run.completionId;
     const playlist = run.workout ?? run.playlist;
     const finish = sameOwner && (!playlist.singleSong || workout) ? apiContent.playlistFinished(playlist, { partial, points, durationSec,
@@ -3222,7 +3261,7 @@ function backToMenu() {
     publicBoard.reset();
     const { id, source, generated } = run.playlist;
     if (!partial && id && !generated && source !== 'library' && source !== 'my-music') {
-      if (auth.athlete) {
+      if (auth.athlete && !(run.guest && run.accountUnknown)) {
         vertical.playlistPost = { id, pending };
       }
       else if (run.guest) saveGuestScore(pickerStorage(), id, points);
@@ -3295,13 +3334,15 @@ async function installPlaces(m) {
   await m.setPlace("library", compactLibraryPlace());
   for (const [id, spec] of premiumPlaces()) await m.setPlace(id, spec);
   bindRound5(m);
+  m.app.on("update", () => { if (menu === m && !m.destroyed) { showAccountTrouble(); applyPendingAthlete(); } });
   bindLatestBanner();
 }
 
 // Function declarations (hoisted): installPlaces runs during the first switcher.show(), before
 // later top-level consts are initialised.
 /** Tier label for Settings. @param {string | null} tier */
-function tierLabel(tier) { return tier === "admin" ? "Admin" : tier === "paid" ? "Premium" : tier === "free" ? "Free" : "Guest"; }
+// A signed-in athlete whose tier is not applied yet gets no label, never "Guest".
+function tierLabel(tier) { return tier === null && (auth.unknown || auth.athlete) ? "" : tier === "admin" ? "Admin" : tier === "paid" ? "Premium" : tier === "free" ? "Free" : "Guest"; }
 /** @param {string | null} tier */
 function isPremium(tier) { return tier === "paid" || tier === "admin"; }
 
@@ -3521,6 +3562,7 @@ function clearAccountDetails() {
 }
 async function showAccountPlace() {
   if (vertical.accountBusy) return;
+  if (auth.unknown) { say(ACCOUNT_TROUBLE_TEXT); void auth.retry(); return; }
   clearAccountDetails();
   vertical.deletionAthleteId = null;
   const athlete = auth.athlete;

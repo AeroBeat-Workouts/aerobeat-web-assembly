@@ -15,6 +15,8 @@
  *   PUT {apiBase}/v1/me/prefs {captureOptOut:true} when signed in, and drops queued uploads.
  */
 
+import { RETRY_CAPS_MS, retryDelay } from "./integration/athlete-load.js";
+
 /** The account API's presigned upload accepts up to 10 MB. */
 export const CAPTURE_UPLOAD_LIMIT_BYTES = 10 * 1024 * 1024;
 const OPT_OUT_KEY = "aerobeat.captureOptOut";
@@ -124,6 +126,24 @@ export function createCaptureSink({ isBusy, queue = createCaptureQueue(), fetchI
     }
   });
 
+  /** A busy or unreachable /v1/me is asked again a few times (same delays as the athlete load). */
+  async function loadMe(/** @type {CaptureAccount} */ current, /** @type {number} */ tries) {
+    const again = () => {
+      if (tries < RETRY_CAPS_MS.length) later(() => { if (account === current) void loadMe(current, tries + 1).catch((error) => console.warn("Capture Data:", error instanceof Error ? error.message : String(error))); }, retryDelay(tries, Math.random));
+    };
+    let me;
+    try { me = await fetchImpl(`${base()}/v1/me`, { headers: await authHeaders() }); }
+    catch (error) { if (account === current) again(); throw error; }
+    if (account !== current) return false;
+    if (!me.ok) { if (me.status === 429 || me.status >= 500) again(); throw new Error(`capture_me_failed:${me.status}`); }
+    const body = await me.json().catch(() => ({}));
+    serverOptOut = body?.capture !== true; meLoaded = true;
+    // The account is the record when signed in; the local flag follows it.
+    localOptOut = serverOptOut; try { storage?.setItem(OPT_OUT_KEY, String(serverOptOut)); } catch { /* non-persistable */ }
+    kick();
+    return eligible();
+  }
+
   return Object.freeze({
     settings,
     /** Whether a finished run should be recorded for upload now. */
@@ -135,17 +155,7 @@ export function createCaptureSink({ isBusy, queue = createCaptureQueue(), fetchI
     async setAccount(next) {
       account = next && typeof next.apiBase === "string" && typeof next.getAccessToken === "function" ? next : null;
       meLoaded = false; serverOptOut = false;
-      if (!account) return false;
-      const current = account;
-      const me = await fetchImpl(`${base()}/v1/me`, { headers: await authHeaders() });
-      if (account !== current) return false;
-      if (!me.ok) throw new Error(`capture_me_failed:${me.status}`);
-      const body = await me.json().catch(() => ({}));
-      serverOptOut = body?.capture !== true; meLoaded = true;
-      // The account is the record when signed in; the local flag follows it.
-      localOptOut = serverOptOut; try { storage?.setItem(OPT_OUT_KEY, String(serverOptOut)); } catch { /* non-persistable */ }
-      kick();
-      return eligible();
+      return account ? loadMe(account, 0) : false;
     },
     /**
      * Build and queue a finished run's capture later, in idle time and only while no run is in motion
