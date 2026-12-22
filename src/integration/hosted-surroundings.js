@@ -13,22 +13,22 @@ export function bindHostedSurroundings({ menu, game, entitled, isInGame, isPlayi
   const now = () => globalThis.performance?.now?.() ?? Date.now();
   /** @type {{at: number, from: string | null, endMs: number | null} | null} */
   let gesture = null;
-  const enterLogged = mode => {
+  const enterLogged = async mode => {
     const g = gesture; gesture = null;
     const at = now();
     const entry = { from: g?.from ?? menu.xr.mode ?? null, to: mode, endMs: g?.endMs ?? null,
       releaseToRequestMs: g ? Math.round(at - g.at) : null,
       activation: globalThis.navigator?.userActivation?.isActive ?? null, ok: false, enterMs: null, error: null };
     globalThis.__aerobeatXrSwitch = entry;
-    // Request synchronously: no await before the native entry call.
-    return Promise.resolve(menu.xr.enter(mode)).then(() => {
-      entry.ok = true; entry.enterMs = Math.round(now() - at);
-    }, error => {
-      entry.enterMs = Math.round(now() - at);
+    // Runs synchronously up to this await: the native entry call keeps its timing.
+    try {
+      await menu.xr.enter(mode);
+      entry.ok = true;
+    } catch (error) {
       entry.error = { name: error?.name ?? 'Error', message: String(error?.message ?? error) };
-      console.warn('[xr-switch]', JSON.stringify(entry));
+      console.warn('[xr-switch]', JSON.stringify({ ...entry, enterMs: Math.round(now() - at) }));
       throw error;
-    });
+    } finally { entry.enterMs = Math.round(now() - at); }
   };
   const endLogged = async () => {
     const at = now();
@@ -109,7 +109,11 @@ export function bindHostedSurroundings({ menu, game, entitled, isInGame, isPlayi
   // Menu actions fire at selectstart. Keep the old session alive through
   // select (trigger release), the browser's user activation, before ending it.
   const onSelect = action => {
-    const run = () => { gesture = { at: now(), from: menu.xr.mode ?? null, endMs: null }; return action(); };
+    const run = () => {
+      // A press that never reaches enter() (busy, paused run, refused) must not lend its timing to a later entry.
+      const g = gesture = { at: now(), from: menu.xr.mode ?? null, endMs: null };
+      return Promise.resolve(action()).finally(() => { if (gesture === g) gesture = null; });
+    };
     return menu.xr.active ? menu.xr.runAfterSelect(run) : run();
   };
   return { view: controller.view, vrSelected,

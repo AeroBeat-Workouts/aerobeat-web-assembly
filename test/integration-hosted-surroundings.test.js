@@ -136,3 +136,15 @@ test('a refused automatic switch logs one invisible [xr-switch] record with its 
     assert.equal(warnings.length, 1); assert.equal(globalThis.__aerobeatXrSwitch.ok, true);
   } finally { console.warn = warn; delete globalThis.__aerobeatXrSwitch; f.destroy(); }
 });
+
+test('a press that never requests a session does not lend its timing to a later entry', async () => {
+  const f = fixture({ mode: 'vr' }); f.state.inGame = true;
+  delete globalThis.__aerobeatXrSwitch;
+  await f.owner.toggle();
+  assert.match(f.owner.view().status, /Pause the workout/);
+  f.state.inGame = false; f.state.mode = null;
+  await f.owner.toggle();
+  assert.equal(globalThis.__aerobeatXrSwitch.releaseToRequestMs, null, 'flat entry has no stale release timing');
+  assert.equal(globalThis.__aerobeatXrSwitch.endMs, null);
+  delete globalThis.__aerobeatXrSwitch; f.destroy();
+});
