@@ -54,7 +54,7 @@ export function songPreparationWait(promise, signal) {
  * @param {(run: Run, map: Map) => unknown} [identity] Immutable source/config/actor key for explicit re-entry.
  */
 export function createNextSongPreparation(prepare, consume, identity) {
-  /** @typedef {{run: Run, map: Map, key: unknown, controller: AbortController, background: boolean, ready?: boolean, promise: Promise<{value: Selection}|{error: unknown}>, lastProgress?: SongProgress, listeners: Set<(progress: SongProgress) => void>, taking?: Promise<Selection>, job?: SongJob, turn?: Promise<void>, promote?: () => void}} Slot */
+  /** @typedef {{run: Run, map: Map, key: unknown, controller: AbortController, background: boolean, ready?: boolean, promise: Promise<{value: Selection}|{error: unknown}>, lastProgress?: SongProgress, listeners: Set<(progress: SongProgress) => void>, taking?: Promise<Selection>, job?: SongJob, turn?: Promise<void>, promote?: () => void, reread?: boolean}} Slot */
   /** @type {Slot|null} */
   let slot = null;
   // Only the front slot can warm native audio or publish a content family.
@@ -108,7 +108,7 @@ export function createNextSongPreparation(prepare, consume, identity) {
         ...(turn ? { waitForTurn: async () => { await songPreparationWait(turn, signal); own(current); } } : {}),
         // A real Retry or song start (foreground) asks again for a failed job, once,
         // unless the server said it cannot succeed. Lookahead only observes it.
-        resumeJob: !current.background && known?.state === 'failed' && known.retryable !== false ? undefined : known }, current.run);
+        resumeJob: !current.background && !current.reread && known?.state === 'failed' && known.retryable !== false ? undefined : known }, current.run);
     });
     return songPreparationWait(work, signal).then(value => {
       current.ready = true;
@@ -183,10 +183,13 @@ export function createNextSongPreparation(prepare, consume, identity) {
         if (current.lastProgress) { try { options.onProgress(current.lastProgress); } catch { /* Observer only. */ } }
       }
       current.taking ??= (async () => {
+        // A job that fails only while this start waits is reread, not requested again.
+        const failedAtStart = current.job?.state === 'failed';
         let result = await current.promise;
         own(current);
         if ('error' in result && current.background && result.error?.name !== 'AbortError') {
           current.background = false;
+          current.reread = current.job?.state === 'failed' && !failedAtStart;
           current.promise = attempt(current, via);
           result = await current.promise;
           own(current);

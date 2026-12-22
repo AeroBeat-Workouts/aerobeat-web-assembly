@@ -335,3 +335,19 @@ test('39rhe: a lookahead only rereads a failed job; the real song start sends on
   await assert.rejects(owner.take(run, map, 'playlist'), /failed/);
   assert.deepEqual(seen.at(-1), { background: false, location: undefined });
 });
+
+test('39rhe: a lookahead job failing while the song start waits is reread, not requested again', async () => {
+  const seen = [];
+  let fail;
+  const owner = createNextSongPreparation(async (_map, _via, options) => {
+    seen.push(options.resumeJob?.state);
+    if (options.background) { options.onProgress({ phase: 'job', job }); await new Promise((_, reject) => { fail = () => {
+      options.onProgress({ phase: 'job', job: { ...job, state: 'failed' } }); reject(new Error('failed')); }; }); }
+    throw new Error('failed');
+  }, undefined, run => run.key);
+  const run = { key: 'k' };
+  void owner.start(run, map, 'playlist'); await settle();
+  const taken = assert.rejects(owner.take(run, map, 'playlist'), /failed/);
+  await settle(); fail(); await taken;
+  assert.deepEqual(seen, [undefined, 'failed']);
+});
