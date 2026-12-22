@@ -110,8 +110,6 @@ function preparationHint(view) {
   if (view.conversionPending === true && ['queued', 'leased'].includes(view.pendingState) && known(view.pendingObservedAt)) {
     return `Last seen: ${view.pendingState} · ${new Date(view.pendingObservedAt).toLocaleTimeString('en-GB', { hour12: false })}`;
   }
-  // la63h: this playlist song plays in Flow because its selected variant is not ready.
-  if (copy(view.fallbackNote)) return view.fallbackNote;
   return known(view.loadedBytes) ? `${view.loadedBytes.toLocaleString('en-US')}${known(view.totalBytes) ? ` / ${view.totalBytes.toLocaleString('en-US')}` : ''} bytes` : null;
 }
 // The chart is not on the server yet: the athlete sees the queue, not a loader.
@@ -152,7 +150,7 @@ function betweenModel(view, actions) {
   const pct = known(view.progressPercent) && view.progressPercent <= 100 ? view.progressPercent : null;
   const fill = phase === 'loading' && !queued && known(view.loadingProgress) && view.loadingProgress <= 1 ? view.loadingProgress : null;
   const waiting = !error && !queued && view.loadingPhase === 'body-readiness';
-  let label = queued ? (view.queueState === 'leased' ? 'Converting now' : 'In the queue') : error ?? preparationLabel(copy(view.loadingPhase));
+  let label = queued ? 'AeroBeat conversion in progress, please wait or try later' : error ?? preparationLabel(copy(view.loadingPhase));
   if (waiting) label = !view.xr ? 'Step into camera view' : view.needsPose ? 'Hold a T-pose' : 'Keep controllers in view';
   if (label === null && phase === 'ready') label = `Ready${view.countdownPaused === true ? ' · paused'
     : view.countdownPaused === false && known(view.remainingSec) ? ` · starting in ${Math.ceil(view.remainingSec)}` : ''}`;
@@ -162,7 +160,7 @@ function betweenModel(view, actions) {
     playlistId, song: { id: songId, title: copy(song?.title),
       subtitle: [copy(song?.artist), copy(song?.length) ?? time(song?.durationSec)].filter(Boolean).join(' · ') || null,
       artwork: song?.coverImage ?? null },
-    phase, heading: queued ? 'Not converted for AeroBeat yet' : 'Up next', positionLabel: [position, copy(view.playlist?.name)].filter(Boolean).join(' · ') || null,
+    phase, heading: 'Up next', positionLabel: [position, copy(view.playlist?.name)].filter(Boolean).join(' · ') || null,
     status: { label, hint: queued ? queueEstimateHint(view) : waiting && view.xr && view.needsPose ? 'Arms out · hold both grips for 1 second' : preparationHint(view), percent: pct === null ? null : `${Math.round(pct)}%`, progress: pct === null ? fill : pct / 100,
       progressLimit: pct === null && fill !== null && !waiting ? view.loadingProgressLimit : null },
     lastSong: view.lastSong || known(view.hitsSoFar) || known(view.minutesSoFar) ? { heading: 'Workout so far', group: null,

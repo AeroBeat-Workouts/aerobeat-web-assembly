@@ -161,7 +161,7 @@ for (const kind of ['failed', 'native-timeout']) test(`actual app preparation pr
   assert.equal(errors.length, kind === 'pending' ? 0 : 1);
 });
 
-test('app shows not-converted immediately on a queued pick, Converting now when leased, then proceeds when done (ly76e)', async () => {
+test('app shows the In Queue panel immediately on a queued pick, keeps it when leased, then proceeds when done (ly76e)', async () => {
   const run = { map, recipe: { musicalVariants: { mode: 'flow', knees: false } }, songs: [], position: 0, playlist: {}, settings: null };
   const state = { run, mode: 'game' }, views = [];
   let progress, finish;

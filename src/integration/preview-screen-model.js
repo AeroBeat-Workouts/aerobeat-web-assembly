@@ -154,7 +154,7 @@ export function previewScreenModel(view) {
     progress,
     ...(view.sessionBoard ? { sessionBoard: view.sessionBoard } : {}),
     start: { label: 'Workout', enabled: maps.length > skippedCount && !view.playDisabled && !view.playLocked && !view.loading,
-      reason: view.playLocked ? 'This workout uses Premium features.' : view.error || null },
+      reason: view.playLocked ? 'This workout uses Premium features.' : view.error || view.startHint || null },
     busy: view.loading === true, message: view.error || null,
   };
 }

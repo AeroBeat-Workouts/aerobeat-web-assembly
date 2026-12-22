@@ -603,7 +603,7 @@ for (const failure of ['pick', 'job', 'empty', 'package', 'export']) test(`selec
   } });
   await assert.rejects(prepareApiSong(api, map, { recipe, importPackages: null, importConverted: async () => { imports++; throw new Error('unit export refused'); } }, noFallback), error => {
     assert.match(error.message, failure === 'pick' ? /selection denied/ : failure === 'job' || failure === 'package' ? /unit generation fault/ : failure === 'empty' ? /family unavailable/ : /unit export refused/);
-    // la63h: still fatal here; only a definitive miss is marked for the app's playlist Flow fallback.
+    // Still fatal; the marker is informational only and never triggers a substitution.
     assert.equal(error.variantUnavailable === true, failure === 'job' || failure === 'empty', 'denials, 422 and export faults are never marked not ready');
     return true;
   });
@@ -625,9 +625,10 @@ test('la63h: selected package 404 is marked not ready; the same 404 without a re
   }
 });
 
-test('la63h: Preview readiness is GET-only: 404 not ready, hit ready, no lanes not ready, denial/transient unknown', async () => {
+test('Preview readiness is GET-only: only 404 is converting (false); hit ready; no lanes, denial and transient unknown (null)', async () => {
   const cases = [[selectedRecipe('off', 'mixed', true), 404, { cache: 'miss' }, false], [selectedRecipe('off', 'mixed', true), 200, { cache: 'hit' }, true],
-    [selectedRecipe('90', 'flow', false), 200, { cache: 'hit', laneChangesAvailable: false }, false], [selectedRecipe('off', 'flow', true), 403, { code: 'forbidden_tier' }, null],
+    // Lane-unavailable is not "converting": unknown, never false.
+    [selectedRecipe('90', 'flow', false), 200, { cache: 'hit', laneChangesAvailable: false }, null], [selectedRecipe('90', 'flow', false), 200, { cache: 'hit', laneChangesAvailable: true }, true], [selectedRecipe('off', 'flow', true), 403, { code: 'forbidden_tier' }, null],
     [selectedRecipe('off', 'flow', true), 503, { code: 'compute_unavailable', retryable: true }, null]];
   for (const [recipe, status, body, expected] of cases) {
     const calls = [];
@@ -651,24 +652,19 @@ function workoutPreparation(prepare) {
 }
 const mixedRun = (queue) => ({ purpose: 'play', queue, recipe: Object.freeze({ musicalVariants: Object.freeze({ profile: 'selected-v1', mode: 'mixed', lane: 'off', knees: true }) }) });
 
-test('la63h: a playlist song whose selected variant is not ready prepares the baseline Flow package', async () => {
+test('a playlist song whose selected variant is not ready surfaces the error; no Flow substitution', async () => {
   const song = { ...map }, other = { ...map, mapId: 'other' }, run = mixedRun([song, other]);
-  const f = workoutPreparation(options => {
-    if (options.recipe) throw Object.assign(new Error('selected workout package family unavailable'), { variantUnavailable: true });
-    return { collectionId: 'flow-baseline', packageId: 'flow-package' };
-  });
-  const result = await f.fn(song, 'playlist', { signal: new AbortController().signal, background: false, selectedPick: { done: null } }, run);
-  assert.deepEqual(result, { collectionId: 'flow-baseline', packageId: 'flow-package' });
-  assert.equal(f.requests.length, 2); assert.equal(f.requests[0].recipe, run.recipe); assert.equal(f.requests[1].recipe, undefined, 'the fallback omits musicalVariants');
-  assert.equal(f.requests[1].selectedPick, undefined, 'a selected pick never resumes the baseline preparation');
-  assert.ok(run.flowSongs.has(song) && !run.flowSongs.has(other)); assert.equal(f.warnings.length, 1);
-  // Later preparations of the same song go straight to Flow.
-  await f.fn(song, 'playlist', { signal: new AbortController().signal, background: true }, run);
-  assert.equal(f.requests[2].recipe, undefined);
+  const unavailable = Object.assign(new Error('selected workout package family unavailable'), { variantUnavailable: true });
+  const f = workoutPreparation(options => { if (options.recipe) throw unavailable; return { collectionId: 'flow-baseline', packageId: 'flow-package' }; });
+  for (const background of [false, true]) {
+    await assert.rejects(f.fn(song, 'playlist', { signal: new AbortController().signal, background, selectedPick: { done: null } }, run), caught => caught === unavailable);
+  }
+  assert.equal(f.requests.length, 2); assert.ok(f.requests.every(options => options.recipe === run.recipe), 'never retried without musicalVariants');
+  assert.equal(run.flowSongs, undefined); assert.deepEqual(f.warnings, []);
 });
 
 for (const [name, error, queue] of [['403 tier denial', Object.assign(new Error('Boxing and workout modifiers are part of AeroBeat Premium.'), { signInRequired: false }), 2],
-  ['transient 503', new Error('Server busy'), 2], ['single-song run (blocked at Preview instead)', Object.assign(new Error('not ready'), { variantUnavailable: true }), 1]]) test(`la63h: ${name} never falls back to Flow`, async () => {
+  ['transient 503', new Error('Server busy'), 2], ['single-song run', Object.assign(new Error('not ready'), { variantUnavailable: true }), 1]]) test(`${name} surfaces unchanged and never falls back to Flow`, async () => {
   const song = { ...map }, run = mixedRun(queue === 2 ? [song, { ...map, mapId: 'other' }] : [song]);
   const f = workoutPreparation(() => { throw error; });
   await assert.rejects(f.fn(song, 'playlist', { signal: new AbortController().signal, background: false }, run), caught => caught === error);

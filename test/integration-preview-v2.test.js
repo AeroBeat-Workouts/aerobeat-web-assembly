@@ -193,8 +193,15 @@ test('busy disables real native CTA; transition to ready preserves target and ca
   f.press('preview-workout-cta');assert.equal(f.calls.length,1);
   f.screen.remove();cta.onSelect(cta,{});assert.equal(f.calls.length,1);
 });
-test('a not-ready Workout stays hoverable with its reason but cannot start',t=>{
-  const f=fixture(t),cta=f.find('preview-workout-cta'),reason="Mixed isn't ready for Song A yet. Choose Flow, or pick another song.";
+test('an enabled Workout with converting songs keeps its hover and still starts',t=>{
+  const f=fixture(t),cta=f.find('preview-workout-cta'),reason='Start workout - some songs are still converting and may take a few minutes';
+  f.screen.update({...f.view,model:{...f.view.model,start:{label:'Workout',enabled:true,reason}}});
+  assert.equal(f.find('preview-workout-cta'),cta);assert.equal(cta.disabled,false);assert.equal(cta.target.disabled,false);
+  assert.notEqual(cta.selectionDisabled,true);assert.notEqual(cta.greyed,true);
+  f.press('preview-workout-cta');assert.equal(f.calls.length,1);
+});
+test('a held Workout stays hoverable with its reason but cannot start',t=>{
+  const f=fixture(t),cta=f.find('preview-workout-cta'),reason='This workout uses Premium features.';
   f.screen.update({...f.view,model:{...f.view.model,start:{label:'Workout',enabled:false,reason},message:reason}});
   assert.equal(f.find('preview-workout-cta'),cta);assert.equal(cta.disabled,false);assert.equal(cta.target.disabled,false);
   assert.equal(cta.selectionDisabled,true);assert.equal(cta.greyed,true);
