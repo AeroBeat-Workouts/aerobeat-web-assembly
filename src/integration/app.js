@@ -1563,9 +1563,6 @@ function primaryView() {
     searchFacets: vertical.searchFacets?.results === getSearchController().snapshot.results ? vertical.searchFacets.facets : null,
     searchFilter: vertical.searchFacets?.tab ?? null,
     error: vertical.error || getSearchController().snapshot.error,
-    // a4to5: every BeatSaver result carries its bookmark state like a playlist tile.
-    bookmarked: id => { const m = getSearchController().snapshot.results.find(r => r.mapId === id);
-      return m?.versions?.[0] ? playlistSaved(searchSongPlaylist(searchSongFromMap(m))) : null; },
     handle: auth.athlete?.friends?.handle, tierLabel: tierLabel(state.athleteTier) };
   if (vertical.route === "preview") {
     const choices = previewChoices(), modifiers = previewModifiers();
@@ -2339,18 +2336,6 @@ function showRound5(route, supplied = null, actions = null) {
         requestQuery: entry.requestQuery, imageFor: menuArtwork, loadMore: controller.loadMore,
         rememberFacets: (facets, tab) => { vertical.searchFacets = { facets, tab, results: controller.snapshot.results }; },
         searchActions: {
-          toggleBookmark(id) {
-            if (!currentSearch()) return;
-            if (!auth.athlete) { void showAccountPlace(); return; }
-            const m = controller.snapshot.results.find(r => r.mapId === id);
-            const list = m?.versions?.[0] && searchSongPlaylist(searchSongFromMap(m)), key = list && bookmarkKey(list);
-            if (!key) return;
-            try {
-              const storage = pickerStorage();
-              if (playlistSaved(list)) storage.removeItem(key); else storage.setItem(key, bookmarkValue(list));
-            } catch { say("Couldn't update this bookmark. Please try again."); return; }
-            refreshRound5();
-          },
           rememberPosition(filter, row, facets) { vertical.searchPosition = { filter, row, facets, results: controller.snapshot.results }; },
           async openResult(id) {
             if (id.startsWith('playlist:')) {
