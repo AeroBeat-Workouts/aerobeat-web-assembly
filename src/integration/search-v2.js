@@ -16,6 +16,18 @@ const lengthOf = ({ durationSeconds: s }) => Number.isFinite(s) && s > 0
 const hasChart = m => m.providerId === 'beatsaver' && m.aerobeatReady === true && Boolean(m.versions?.[0]?.hash);
 const matchesAeroBeat = m => m.providerId === 'aerobeat' || hasChart(m);
 
+const LEVELS = { Easy: 'Easy', Normal: 'Normal', Hard: 'Hard', Expert: 'Expert', ExpertPlus: 'Expert+' };
+const providerLabel = m => m.playlist ? 'AeroBeat playlist' : m.providerId === 'beatsaver'
+  ? hasChart(m) ? 'BeatSaver · AeroBeat chart' : 'BeatSaver' : m.providerId === 'aerobeat' ? 'AeroBeat' : '';
+/** Hover rows (ve5kl): a playlist lists its songs; a song lists artist, chart author and difficulties. */
+function hoverRows(m) {
+  if (m.playlist) return (m.playlist.maps ?? []).map(s => ({ title: s.songName || s.name, length: time(s.seconds) }));
+  const levels = [...new Set((m.versions?.[0]?.difficulties ?? []).filter(d => d.characteristic === 'Standard').map(d => LEVELS[d.difficulty]).filter(Boolean))];
+  return [m.songAuthorName && { title: m.songAuthorName, length: '' },
+    m.levelAuthorName && { title: `Chart by ${m.levelAuthorName}`, length: '' },
+    levels.length && { title: levels.join(', '), length: '' }].filter(Boolean);
+}
+
 export function searchScreenModel(view, imageFor, query = view.query ?? '', typing = false, facets = {}) {
   // Provider metadata is not an artwork fallback. Only playlists have a catalog original.
   const image = (record, version) => {
@@ -27,8 +39,17 @@ export function searchScreenModel(view, imageFor, query = view.query ?? '', typi
   const map = view.selected;
   const version = map?.versions?.find(v => v.hash === view.versionHash);
   const tags = [...new Set([...(view.tags ?? []), ...(view.results ?? []).flatMap(m => m.tags ?? [])])];
-  const page = [...(view.playlists ?? []), ...(view.results ?? [])];
   const source = facets.source ?? 'all';
+  // t8lvo: an empty query browses songs; catalog playlists join once the athlete types or picks AeroBeat.
+  const browsing = !String(view.query ?? '').trim() && source !== 'aerobeat';
+  const seen = new Set();
+  const all = [...(view.playlists ?? []), ...(view.results ?? [])].filter(m => {
+    const key = `${m.providerId}:${m.mapId}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  const page = browsing ? all.filter(m => !m.playlist) : all;
   const results = page.filter(m => (source === 'aerobeat' ? matchesAeroBeat(m) : source === 'all' || m.providerId === source)
     && (!facets.genre || m.tags?.includes(facets.genre))
     && (!facets.artist || m.songAuthorName === facets.artist)
@@ -40,22 +61,22 @@ export function searchScreenModel(view, imageFor, query = view.query ?? '', typi
       ...options.map(id => ({ id, label: id, selected: facets[key] === id }))] };
   }
   return { query, typing, queryDisabled: false, disabled: Boolean(view.loading), initialPanel: 'results',
-    initialFilter: view.searchPosition?.filter ?? 'tag', initialRow: view.searchPosition?.row ?? 0,
+    initialFilter: view.searchPosition?.filter ?? view.searchFilter ?? 'tag', initialRow: view.searchPosition?.row ?? 0,
     filters: { genre: facet('genre', 'All genres', page.flatMap(m => m.tags ?? []).filter(tag => genres.has(tag.toLowerCase()))),
       artist: facet('artist', 'Any artist', page.map(m => m.songAuthorName)),
       creator: facet('creator', 'Any creator', page.map(m => m.levelAuthorName)),
       time: facet('time', 'Any length', lengths.filter(label => page.some(m => lengthOf(m) === label))),
       tag: { options: [{ id: '', label: 'Any tag', selected: !view.tags?.length }, ...tags.map(tag => ({ id: tag, label: tag, selected: Boolean(view.tags?.includes(tag)) }))] },
       source: { options: [{ id: 'all', label: 'All providers', selected: source === 'all' },
-        { id: 'aerobeat', label: 'AeroBeat', selected: source === 'aerobeat', disabled: !page.some(matchesAeroBeat) },
+        { id: 'aerobeat', label: 'AeroBeat', selected: source === 'aerobeat', disabled: !all.some(matchesAeroBeat) },
         { id: 'beatsaver', label: 'BeatSaver', selected: source === 'beatsaver', disabled: !page.some(m => m.providerId === 'beatsaver') }] } },
-    results: results.map(m => {
-      const ready = hasChart(m);
-      return { id: m.mapId, name: m.songName || m.mapName, chartLabel: ready ? 'AeroBeat chart' : undefined,
-        subtitle: [m.songAuthorName, m.levelAuthorName].filter(Boolean).join(' · '),
-        summary: [time(m.durationSeconds), m.providerId, ready && 'AeroBeat chart available'].filter(Boolean).join(' · '),
-        artwork: image(m, m.versions?.[0]) };
-    }),
+    // ve5kl: a tile shows only its name and length; who made it and where it comes from is hover detail.
+    results: results.map(m => ({ id: m.mapId, name: m.songName || m.mapName, duration: time(m.durationSeconds) || undefined,
+      ...(!m.playlist && typeof view.bookmarked === 'function' && { bookmarked: view.bookmarked(m.mapId) ?? undefined }),
+      completed: m.completed === true || Boolean(view.completedSongs?.has(`${m.providerId}:${m.mapId.toLowerCase()}`)),
+      subtitle: [m.songAuthorName, m.levelAuthorName].filter(Boolean).join(' · '),
+      summary: [time(m.durationSeconds), providerLabel(m)].filter(Boolean).join(' · '),
+      songs: hoverRows(m), artwork: image(m, m.versions?.[0]) })),
     selectedId: map?.mapId ?? null,
     detail: map ? { id: map.mapId, name: map.songName || map.mapName, artwork: image(map, version),
       summary: time(map.durationSeconds), creator: map.levelAuthorName ?? '', provider: map.providerId,
@@ -71,7 +92,10 @@ export function searchScreenModel(view, imageFor, query = view.query ?? '', typi
 
 export function renderSearchV2(kit, initial, actions) {
   let view = initial, draft = initial.query ?? '', typing = false, removed = false, epoch = 0, body;
-  let facets = initial.searchPosition?.facets ?? {};
+  let facets = initial.searchFacets ?? initial.searchPosition?.facets ?? {};
+  // t8lvo: the host keeps the athlete's local filters for the next visit to Search.
+  let facetTab = initial.searchFilter ?? null;
+  const keepFacets = (next, key = facetTab) => { facets = next; facetTab = key; actions.rememberFacets?.(facets, facetTab); };
   const model = () => view.model ?? searchScreenModel(view, actions.imageFor, draft, typing, facets);
   const refresh = () => { if (!removed) body?.update(model()); };
   const requestQuery = actions.requestQuery && ((value, part, input) => {
@@ -120,9 +144,9 @@ export function renderSearchV2(kit, initial, actions) {
     body = createSearchScreen({ kit }, { model: model(), actions: {
       requestQuery,
       selectFilter(key, id, part, input) {
-        if (key === 'tag') return actions.setTags?.(id === '' ? [] : view.tags?.includes(id) ? view.tags.filter(t => t !== id) : [...(view.tags ?? []), id], part, input);
+        if (key === 'tag') { facetTab = 'tag'; actions.rememberFacets?.(facets, facetTab); return actions.setTags?.(id === '' ? [] : view.tags?.includes(id) ? view.tags.filter(t => t !== id) : [...(view.tags ?? []), id], part, input); }
         if (!['genre', 'artist', 'creator', 'time', 'source'].includes(key)) return;
-        facets = { ...facets, [key]: id };
+        keepFacets({ ...facets, [key]: id }, key);
         refresh();
       },
       ...(actions.highlight && { selectResult: (id, part, input) => actions.highlight(id, part, input) }),
@@ -142,11 +166,14 @@ export function renderSearchV2(kit, initial, actions) {
         }
       } }),
       ...actions.searchActions,
+      ...(actions.searchActions?.toggleBookmark && { toggleBookmark: (id, part, input) => actions.searchActions.toggleBookmark(id, part, input) }),
       rememberPosition(filter, row) { actions.searchActions?.rememberPosition?.(filter, row, facets); },
     } });
     return { get parts() { return body.parts; }, reveal: options => body.reveal(options),
       update(next) {
-        if (next.results !== view.results && !(next.infinite && next.page > view.page)) facets = {};
+        // A readiness refresh replaces records, not the user's search.
+        if (next.query !== view.query || next.order !== view.order || next.tags !== view.tags
+          || (next.page !== view.page && !(next.infinite && next.page > view.page))) keepFacets({});
         if (!typing && next.query !== view.query) draft = next.query ?? '';
         view = next; refresh();
       },

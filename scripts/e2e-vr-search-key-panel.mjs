@@ -9,6 +9,12 @@
 //   (c) re-select -> press another target -> hidden, value kept, no search.
 //   (d) Name and (e) Email through the same shared text entry: type, Enter, value.
 //   (f) Handle: a suggestion or Confirm pressed while the keyboard is open wins (suggestion kept; one Confirm saves).
+//   (v) gtj6w.3: VR tooltips sit above controls (below for the top nav), never over them.
+//   (s) gtj6w.3 Seated: every Preview modifier tip sits directly above its own control.
+//   (r) 5x2lj: Preview song details Share copies the link with a visible notice; Issue (!) opens the
+//       report choices and a choice opens the website form for that song.
+//   (g) n96wl: grip on the slab grabs the keyboard; it follows the hand, keeps facing the eyes, and
+//       reopens where it was released (saved in localStorage); an out-of-reach saved pose falls back.
 // document.activeElement is never a text input while the VR session is active.
 //
 // Usage: AEROBEAT_E2E_BROWSER_WS=ws://... node scripts/e2e-vr-search-key-panel.mjs <built integration URL>
@@ -90,7 +96,7 @@ const now = () => ev(() => performance.now());
 /** Screenshot that retries past a blank (all-black) XR frame; a black PNG compresses to a few KB. */
 async function shot(name) {
   let bytes = 0;
-  for (let i = 0; i < 10 && bytes < 20000; i++) { if (i) await sleep(400); bytes = (await page.screenshot({ path: path.join(outDir, name) })).length; }
+  for (let i = 0; i < 25 && bytes < 20000; i++) { if (i) await sleep(400); bytes = (await page.screenshot({ path: path.join(outDir, name) })).length; }
   must(`screenshot ${name} is not blank`, bytes >= 20000, `${bytes} bytes`);
 }
 
@@ -156,6 +162,13 @@ const checkPose = async (label, yaw) => {
   must(`${label}: keyboard 0.45 m ahead, 0.35 m below the eyes, facing them, off the panels`, k && Math.abs(k.ahead - 0.45) < 0.01 && Math.abs(k.below - 0.35) < 0.01
     && k.facesEye > 0.999 && k.offPanels && Math.abs(((k.heading - yaw + 540) % 360) - 180) < 1, JSON.stringify(k));
 };
+/** Keyboard captures look down at it, as an athlete does (the keyboard sits ~38° below eye level). */
+async function keyShot(name, yawDeg = 0) {
+  const q = (p, y) => { const a = p * Math.PI / 360, b = y * Math.PI / 360; return [Math.sin(a) * Math.cos(b), Math.cos(a) * Math.sin(b), -Math.sin(a) * Math.sin(b), Math.cos(a) * Math.cos(b)]; };
+  await ev((v) => window.__xrDevice.quaternion.set(...v), q(-30, yawDeg)); await sleep(700);
+  await shot(name);
+  await ev((v) => window.__xrDevice.quaternion.set(...v), q(0, yawDeg)); await sleep(500);
+}
 const trigger = (v) => ev((v) => window.__xrDevice.controllers.right.updateButtonValue('trigger', v), v);
 async function vrSelect(key) { await aim(key); await trigger(1); await sleep(250); await trigger(0); await sleep(400); }
 /** Panel key through its registered XR select handler (allowed for keys not proven by ray). */
@@ -349,6 +362,73 @@ try {
   must('(c) leaving the field does not search', searches.length === before + 1, JSON.stringify(searches.slice(before).map((s) => s.q)));
   await shot('c2-hidden-by-other-target.png');
 
+  // (g) n96wl: grip on the keyboard slab grabs it; it follows the controller while held, keeps facing
+  // the eyes, and reopens where it was left (saved locally). Real IWER squeeze button.
+  const POSE_KEY = 'aerobeat.vrKeyboardPose';
+  await ev((k) => localStorage.removeItem(k), POSE_KEY);
+  /** Point the right controller from beside the hip at a world point (metres, world space). */
+  const aimAt = (t) => ev((t) => {
+    const x = window.__integration, d = window.__xrDevice, c = d.controllers.right;
+    const R = x.menu.context.camera.parent.getPosition(), h = d.position;
+    c.position.set(h.x + 0.18, h.y - 0.35, h.z - 0.25);
+    const o = { x: R.x + c.position.x, y: R.y + c.position.y, z: R.z + c.position.z };
+    const dx = t.x - o.x, dy = t.y - o.y, dz = t.z - o.z, L = Math.hypot(dx, dy, dz);
+    let q = [dy / L, -dx / L, 0, 1 - dz / L]; const n = Math.hypot(...q); q = q.map((v) => v / n);
+    c.quaternion.set(...q);
+  }, t);
+  const squeeze = (v) => ev((v) => window.__xrDevice.controllers.right.updateButtonValue('squeeze', v), v);
+  const slabAt = () => ev(() => { const p = [...window.__integration.round5.kit.items].find((p) => p.name === 'keyboard-slab' && p.alive && !p.removing); if (!p) return null; const c = p.root.getPosition(); return { x: c.x, y: c.y, z: c.z }; });
+  await vrSelect('search-field');
+  must('(g) keyboard opens for the grab', await ready('key-enter', 5000));
+  await checkPose('(g) default pose before any grab', 0);
+  const g0 = await slabAt();
+  // Aim at the slab's readout strip (above the keys) and squeeze.
+  const grabPoint = await ev(() => { const x = window.__integration, kit = x.round5.kit, p = [...kit.items].find((p) => p.name === 'keyboard-slab' && p.alive);
+    const up = p.root.getRotation().transformVector(new kit.pc.Vec3(0, 1, 0), new kit.pc.Vec3()), s = x.menu.context.pxAt(0.45), c = p.root.getPosition();
+    const off = (p.h / 2 - 30) * s; return { x: c.x + up.x * off, y: c.y + up.y * off, z: c.z + up.z * off }; });
+  await aimAt(grabPoint); await sleep(300);
+  await keyShot('g0-before-grab.png');
+  await squeeze(1); await sleep(300);
+  // Sweep the hand up and to the right over ~0.6 s while the grip is held.
+  const head = await ev(() => { const h = window.__integration.menu.context.headPosition; return { x: h.x, y: h.y, z: h.z }; });
+  const goal = { x: head.x + 0.3, y: head.y - 0.12, z: head.z - 0.5 };
+  for (let i = 1; i <= 6; i++) { const f = i / 6; await aimAt({ x: grabPoint.x + (goal.x - grabPoint.x) * f, y: grabPoint.y + (goal.y - grabPoint.y) * f, z: grabPoint.z + (goal.z - grabPoint.z) * f }); await sleep(100); }
+  await sleep(300);
+  const g1 = await slabAt();
+  const movedBy = Math.hypot(g1.x - g0.x, g1.y - g0.y, g1.z - g0.z);
+  must('(g) holding the grip drags the keyboard with the hand', movedBy > 0.15, JSON.stringify({ g0, g1, movedBy }));
+  const held = await keyboardPose();
+  must('(g) dragged keyboard keeps facing the eyes, keys move with it', held && held.facesEye > 0.999 && held.offPanels, JSON.stringify(held));
+  await keyShot('g1-dragged.png');
+  await squeeze(0); await sleep(400);
+  const savedPose = await ev((k) => JSON.parse(localStorage.getItem(k) ?? 'null'), POSE_KEY);
+  must('(g) releasing the grip saves the pose locally', savedPose && [savedPose.right, savedPose.up, savedPose.ahead].every(Number.isFinite) && savedPose.right > 0.1, JSON.stringify(savedPose));
+  const g2 = await slabAt();
+  must('(g) keyboard stays where it was released', Math.hypot(g2.x - g1.x, g2.y - g1.y, g2.z - g1.z) < 0.02, JSON.stringify({ g1, g2 }));
+  // The moved keyboard still types by ray.
+  await vrSelect('key-y');
+  must('(g) moved keyboard still types by ray', (await slab())?.text?.endsWith('y'), JSON.stringify(await slab()));
+  await vrSelect('key-back');
+  await vrSelect('keyboard-hide');
+  must('(g) hide key closes the moved keyboard', await hidden());
+  await sleep(600);
+  await vrSelect('search-field');
+  must('(g) keyboard reopens', await ready('key-enter', 5000));
+  const g3 = await slabAt();
+  must('(g) reopened keyboard appears at the saved spot', Math.hypot(g3.x - g2.x, g3.y - g2.y, g3.z - g2.z) < 0.01, JSON.stringify({ g2, g3 }));
+  await keyShot('g2-reopened-at-saved-pose.png');
+  await vrSelect('keyboard-hide');
+  must('(g) hidden again', await hidden());
+  // Out of reach: a pose 3 m away is ignored and the default comes back.
+  await ev((k) => localStorage.setItem(k, JSON.stringify({ right: 0, up: 0, ahead: 3 })), POSE_KEY);
+  await vrSelect('search-field');
+  must('(g) keyboard opens with an out-of-reach saved pose', await ready('key-enter', 5000));
+  await checkPose('(g) out-of-reach saved pose falls back to the default', 0);
+  await vrSelect('keyboard-hide');
+  must('(g) hidden after fallback', await hidden());
+  await ev((k) => localStorage.removeItem(k), POSE_KEY);
+  await sleep(600);
+
   // gtj6w.3: hover text over controls on the angled side panels turns with the panel.
   // Guest Home has no side-panel playlist cards and Search results face forward, so the card case is optional.
   for (const [label, kind, side] of [['(h2) tooltip, left filter panel', 'tip', -1], ['(h1) playlist hover card, side panel', 'card', 0]]) {
@@ -374,7 +454,136 @@ try {
     must(`${label}: inherits the side-panel yaw`, r && r.same > 0.9999 && r.textYaw > 10, JSON.stringify(r));
     await shot(`h${kind === 'card' ? 1 : 2}-${kind}-side-panel.png`);
   }
+  // (v) gtj6w.3 VR rule: centre panel, side panels and bottom nav tips sit above their control,
+  // top-nav tips below; never over it. Measured in screen pixels from the head-tracked camera.
+  for (const [label, pick, want] of [
+    ['(v) top nav utility', (p) => /^v2-utility-/.test(p.name ?? ''), 'below'],
+    ['(v) left panel Search field', (p) => p.key === 'search-field', 'above'],
+    ['(v) left panel genre tab', (p) => /^search-tab-/.test(p.name ?? '') && p.containingPanel && p.containingPanel.x < 790, 'above'],
+    ['(v) bottom nav item', (p) => p.name === 'v2-nav-library', 'above'],
+  ]) {
+    const id = await ev((src) => { const pick = eval(src); const p = [...window.__integration.round5.kit.items].find((p) => p.alive && !p.removing && !p.hidden && p.target?.live && !p.target.disabled && pick(p)); return p?.id ?? null; }, pick.toString());
+    must(`${label}: source found`, Boolean(id), String(id));
+    must(`${label}: ray hovers it`, await aimId(id));
+    await sleep(900);
+    const r = await ev((id) => {
+      const x = window.__integration, m = x.menu, items = [...x.round5.kit.items], src = items.find((p) => p.id === id);
+      const tip = items.find((p) => p.alive && p.name === 'v2-tooltip' && !p.hidden);
+      if (!tip) return null;
+      const box = (part) => { const ys = [], xs = []; for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
+        const w = part.inner.getWorldTransform().transformPoint(new x.round5.kit.pc.Vec3(sx * part.w / 2, sy * (part.h ?? part.w) / 2, 0)); const d = m.context.camera.camera.worldToScreen(w, new x.round5.kit.pc.Vec3()); xs.push(d.x); ys.push(d.y); }
+        return { top: Math.min(...ys), bottom: Math.max(...ys), left: Math.min(...xs), right: Math.max(...xs) }; };
+      return { tip: box(tip), src: box(src) };
+    }, id);
+    if (!r && /bottom nav/.test(label)) { console.log(`NOTE ${label}: no hover text registered on bottom nav items; above-rule covered by validate-menu-kit-api`); continue; }
+    const ok = r && (want === 'above' ? r.tip.bottom <= r.src.top + 1 : r.tip.top >= r.src.bottom - 1);
+    must(`${label}: tooltip ${want} its control, not over it`, ok, JSON.stringify(r));
+    await shot(`v-${label.replace(/^\(v\) /, '').replace(/[^a-z]+/gi, '-').toLowerCase()}.png`);
+  }
   await ev(() => window.__xrDevice.controllers.right.quaternion.set(0, 1, 0, 0)); await sleep(400);
+  // (s) gtj6w.3 Seated, and (r) 5x2lj song details Share / Issue, on the Playlist of the Day Preview.
+  await vrSelect('v2-nav-home');
+  must('Home before Preview', await route('home'));
+  await sleep(800);
+  await vrSelect('v2-hero');
+  must('(s) Preview route in VR', await route('preview', 20000));
+  await sleep(1500);
+  const box = (id) => ev((id) => {
+    const x = window.__integration, m = x.menu, items = [...x.round5.kit.items], V = x.round5.kit.pc.Vec3;
+    const one = (part) => { const ys = [], xs = []; for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
+      const w = part.inner.getWorldTransform().transformPoint(new V(sx * part.w / 2, sy * (part.h ?? part.w) / 2, 0)); const d = m.context.camera.camera.worldToScreen(w, new V()); xs.push(d.x); ys.push(d.y); }
+      return { top: Math.min(...ys), bottom: Math.max(...ys), left: Math.min(...xs), right: Math.max(...xs) }; };
+    const tip = items.find((p) => p.alive && p.name === 'v2-tooltip' && !p.hidden), src = items.find((p) => p.id === id);
+    return tip && src ? { tip: one(tip), src: one(src) } : null;
+  }, id);
+  const mods = await ev(() => [...window.__integration.round5.kit.items].filter((p) => p.alive && !p.removing && /^preview-mod-[A-Za-z]+$/.test(p.key ?? '') && p.target?.live).map((p) => ({ id: p.id, key: p.key, hidden: p.hidden })));
+  must('(s) Preview modifier controls found', mods.length >= 4 && mods.some((p) => p.key === 'preview-mod-seated'), JSON.stringify(mods.map((p) => p.key)));
+  let seatedGap = null, gaps = [];
+  for (const mod of mods) {
+    // Scroll the Settings list with its own down arrow until this control is live in the window.
+    let id = null;
+    for (let i = 0; i < 12 && !id; i++) {
+      id = await ev((key) => { const p = [...window.__integration.round5.kit.items].find((q) => q.key === key && q.alive && !q.removing && !q.hidden && q.show >= .99 && q.target?.live && !q.target.disabled); return p?.id ?? null; }, mod.key);
+      if (!id) { if (!await live('preview-workout-down')) break; await apiKey('preview-workout-down'); await sleep(700); }
+    }
+    if (!id || !await aimId(id)) { console.log(`NOTE (s) ${mod.key}: not reachable by ray in the visible list window`); continue; }
+    mod.id = id;
+    await sleep(900);
+    const r = await box(mod.id);
+    must(`(s) ${mod.key}: a tip shows`, Boolean(r), JSON.stringify(r));
+    const gap = r.src.top - r.tip.bottom, cx = (r.src.left + r.src.right) / 2;
+    gaps.push(gap); if (mod.key === 'preview-mod-seated') seatedGap = gap;
+    must(`(s) ${mod.key}: tip sits directly above its control (gap ${gap.toFixed(1)} px, centred over it)`, gap >= -1 && gap <= 40 && r.tip.left <= cx && r.tip.right >= cx, JSON.stringify(r));
+    if (mod.key === 'preview-mod-seated') await shot('s1-seated-tip-above-control.png');
+  }
+  must('(s) Seated tip gap matches the other modifiers', seatedGap !== null && seatedGap <= Math.max(...gaps.filter((g, i) => g !== seatedGap)) + 2, JSON.stringify({ seatedGap, gaps }));
+  await ev(() => window.__xrDevice.controllers.right.quaternion.set(0, 1, 0, 0)); await sleep(400);
+  // (r) 5x2lj: open the first song's details.
+  const rowInfo = () => ev(() => { const items = [...window.__integration.round5.kit.items];
+    const rows = items.filter((p) => p.alive && !p.removing && /^preview-song-/.test(p.key ?? '') && !/cover|editor|row-preview|-copy$|share|report|difficulty/.test(p.key));
+    const p = rows.find((p) => !p.hidden && p.show >= .99 && p.target?.live && !p.target.disabled);
+    return p ? { id: p.id, key: p.key } : { none: rows.map((p) => `${p.key}:${p.hidden}:${p.show}:${p.target?.live}:${p.target?.disabled}`) }; });
+  let songRow = await rowInfo();
+  for (let i = 0; i < 4 && !songRow.id && await live('preview-songs-down'); i++) { await apiKey('preview-songs-down'); await sleep(700); songRow = await rowInfo(); }
+  if (!songRow.id) { console.log('rows', JSON.stringify(songRow)); songRow = null; }
+  must('(r) a song row found', Boolean(songRow), JSON.stringify(songRow));
+  const songKey = songRow.key;
+  must('(r) ray hovers the song row', await aimId(songRow.id));
+  await trigger(1); await sleep(250); await trigger(0); await sleep(600);
+  must('(r) song details take over the centre panel', await ready('preview-song-share', 8000) && Boolean(await live('preview-song-editor-header')));
+  await sleep(800);
+  await shot('r1-song-details.png');
+  await ev(() => { window.__clip = []; const c = navigator.clipboard ?? {}; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { ...c, writeText: async (t) => { window.__clip.push(t); } } }); });
+  const noteSince = await now();
+  await vrSelect('preview-song-share');
+  must('(r) Share copies the song link', await until(() => window.__clip.length === 1 && /songId=/.test(window.__clip[0]), undefined, 5000), JSON.stringify(await ev(() => window.__clip)));
+  must('(r) Share shows "Link copied" in the headset', await drawnSince('Link copied', noteSince, 5000));
+  // The header toast must actually be on screen: header background showing, its account plate hidden.
+  const headerState = () => ev(() => [...window.__integration.round5.kit.items].filter((p) => p.alive && /^v2-(header-bg|top-bar)$/.test(p.name ?? ''))
+    .map((p) => ({ name: p.name, id: p.id, route: window.__integration.round5.route, enabled: p.root.enabled, show: +p.show.toFixed(2), muted: Boolean(p.toastMuted) })));
+  // The toast lasts 4 s; check it at once, before slow XR screenshots.
+  const hs = await headerState();
+  must('(r) the VR header shows the toast in place of the account plate', hs.some((p) => p.name === 'v2-header-bg' && p.enabled) && hs.some((p) => p.name === 'v2-top-bar' && !p.enabled), JSON.stringify(hs));
+  await shot('r2-share-link-copied.png');
+  await sleep(1800);
+  await vrSelect('preview-song-report');
+  must('(r) Issue (!) opens the report choices', await ready('preview-report-option-broken', 8000));
+  await sleep(600);
+  await shot('r3-issue-choices.png');
+  await ev(() => { window.__opened = []; window.open = (...a) => { window.__opened.push(a); return null; }; });
+  await vrSelect('preview-report-option-broken');
+  const opened = await (async () => { await until(() => window.__opened.length > 0, undefined, 5000); return ev(() => window.__opened); })();
+  must('(r) a report choice opens the website form for that song', opened.length === 1 && /\/help\/report\/\?category=broken/.test(opened[0][0]), JSON.stringify(opened));
+  must('(r) the form opens and VR ends so it is visible', await until(() => !window.__integration.menu.xr.active, undefined, 8000));
+  await sleep(800);
+  await shot('r4-report-form-opened-vr-exited.png');
+  // 2D: the same Share and Issue controls by real mouse clicks.
+  // Leaving VR rebuilds the panels: find the visible song row again by its flat state.
+  if (!await live('preview-song-share')) {
+    await sleep(1200);
+    let flatRow = await rowInfo();
+    for (let i = 0; i < 4 && !flatRow.id && await live('preview-songs-down'); i++) { await click('preview-songs-down'); await sleep(700); flatRow = await rowInfo(); }
+    must('(r) 2D song row found', Boolean(flatRow.id), JSON.stringify({ flatRow, songKey }));
+    await click(flatRow.key); await sleep(600);
+  }
+  must('(r) 2D song details open', await ready('preview-song-share', 8000));
+  await ev(() => { window.__clip.length = 0; window.__opened.length = 0; });
+  const flatSince = await now();
+  await click('preview-song-share');
+  must('(r) 2D Share copies the song link and says so', await until(() => window.__clip.length === 1, undefined, 5000)
+    && await drawnSince('Link copied', flatSince, 3000), JSON.stringify(await ev(() => window.__clip)));
+  must('(r) 2D Share shows one notice (header only, no bottom note)', await ev(() => document.getElementById('note')?.hidden !== false || document.getElementById('note')?.textContent !== 'Link copied'));
+  await shot('r5-2d-share-link-copied.png'); await sleep(1800);
+  await click('preview-song-report');
+  must('(r) 2D Issue (!) opens the report choices', await ready('preview-report-option-other', 8000));
+  await shot('r6-2d-issue-choices.png');
+  await click('preview-report-option-other');
+  must('(r) 2D report choice opens the website form', await until(() => window.__opened.length === 1 && /category=other/.test(window.__opened[0][0]), undefined, 5000), JSON.stringify(await ev(() => window.__opened)));
+  void flatSince;
+  await click('v2-utility-calibrate');
+  must('(r) Calibrate opens VR setup', await route('setup-vr'));
+  await click('enter-vr');
+  await calibrateVr('VR re-entry after report');
   // (d) Name and (e) Email: the same shared text entry the Handle/Email screens use.
   // Leave Search first so its result tiles do not sit under the Handle-sized keyboard.
   await vrSelect('v2-nav-home');

@@ -30,7 +30,7 @@ function fixture(t,{xr=false,narrow=false,input=true,sdk=false,synchronous=null,
 }
 test('public Search formats genuine provider facts, unknown bookmark and unsupported facets honestly',t=>{
   const f=fixture(t),model=searchScreenModel(f.view,url=>url);
-  assert.equal(model.results[0].id,'actual-0');assert.equal(model.results[0].summary,'3:01 · beatsaver');
+  assert.equal(model.results[0].id,'actual-0');assert.equal(model.results[0].summary,'3:01 · BeatSaver');assert.equal(model.results[0].duration,'3:01');assert.equal(model.results[0].chartLabel,undefined);
   assert.equal(model.detail.bookmarked,null);assert.equal(model.detail.bookmarkDisabled,true);
   for(const [key,label] of Object.entries({genre:'dance',artist:'Actual artist',creator:'Actual mapper',time:'Under 5 min'})) {
     assert.equal(model.filters[key].options[1].label,label);
@@ -41,6 +41,15 @@ test('public Search formats genuine provider facts, unknown bookmark and unsuppo
   assert.equal(f.find('search-song-0'),undefined);assert.equal(f.find('search-workout'),undefined);
   assert.equal(f.find('search-version-0'),undefined,'no legacy row aliases');assert.equal(f.find('search-submit'),undefined,'native keyboard submit is the only submission control');
 });
+test('Search shows retained completion and account song keys without confusing map origins', t => {
+  const { view } = fixture(t);
+  const results = [{ ...view.results[0], mapId: 'AB12' }, { ...view.results[1], completed: true },
+    { ...view.results[2], mapId: 'AB12', providerId: 'other' },
+    { ...view.results[0], mapId: 'AB12' }];
+  const model = searchScreenModel({ ...view, results, completedSongs: new Set(['beatsaver:ab12']) });
+  assert.deepEqual(model.results.map(m => m.completed), [true, true, false]);
+});
+
 test('Search never sends provider artwork to the cache or borrows another version’s cover', t => {
   const {view} = fixture(t);
   const calls = [];
@@ -71,15 +80,23 @@ test('AeroBeat includes first-hash charts without changing BeatSaver origin or h
   assert.equal(charts.paging.canNext, true);
   assert.deepEqual(charts.results.map(r => r.id), ['actual-0']);
   assert.equal(charts.results[0].name, 'Actual song 0');
-  assert.equal(charts.results[0].chartLabel, 'AeroBeat chart');
-  assert.ok(filter('all').results.slice(1).every(row => !row.chartLabel));
-  assert.equal(charts.results[0].summary, '3:01 · beatsaver · AeroBeat chart available');
+  // ve5kl: the tile carries only name and length; provider facts move to the hover summary.
+  assert.ok(filter('all').results.every(row => !row.chartLabel));
+  assert.equal(charts.results[0].summary, '3:01 · BeatSaver · AeroBeat chart');
   assert.deepEqual(filter('beatsaver').results.map(r => r.id), results.map(m => m.mapId));
   for (const row of filter('all').results.slice(1)) assert.doesNotMatch(row.name + row.summary, /AeroBeat/);
+  // t8lvo: an empty query browses songs; playlists appear for a typed query or the AeroBeat source.
+  const daily = { mapId: 'playlist:daily', providerId: 'aerobeat', mapName: 'Daily', playlist: { maps: [{ songName: 'One', seconds: 61 }] } };
+  assert.deepEqual(searchScreenModel({ ...view, query: '', playlists: [daily] }, null).results.map(r => r.id), results.map(m => m.mapId));
+  assert.equal(searchScreenModel({ ...view, query: 'da', playlists: [daily] }, null).results[0].id, 'playlist:daily');
+  assert.deepEqual(searchScreenModel({ ...view, query: '', playlists: [daily] }, null).results.length, results.length);
+  assert.deepEqual(searchScreenModel({ ...view, query: 'da', playlists: [daily] }, null).results[0].songs, [{ title: 'One', length: '1:01' }]);
+  // Each provider map appears once even if a page repeats it.
+  assert.equal(searchScreenModel({ ...view, results: [...results, results[0]] }, null).results.length, results.length);
   f.screen.update(view);
   f.press('search-tab-source'); f.press('search-radio-1'); f.press('search-result-0');
   assert.equal(f.calls.at(-1)[1], 'actual-0');
-  const playlists = [{ mapId: 'daily', providerId: 'aerobeat', mapName: 'Daily' }];
+  const playlists = [{ mapId: 'daily', providerId: 'aerobeat', mapName: 'Daily', playlist: { maps: [] } }];
   const mixed = searchScreenModel({ ...view, playlists }, null, '', false, { source: 'aerobeat' });
   assert.deepEqual(mixed.results.map(r => r.name), ['Daily', 'Actual song 0']);
 });
@@ -109,6 +126,8 @@ test('XR page filters intersect, preserve provider IDs and reset for a new page'
   assert.equal(f.find('search-result-2'),undefined);
   f.press('search-tab-time');f.press('search-radio-1');
   assert.equal(f.find('search-result-1'),undefined);
+  f.screen.update({...f.view,results:results.map(m=>({...m,completed:true}))});
+  assert.equal(f.find('search-result-1'),undefined,'completion preserves both filters');
   f.press('search-result-0');assert.deepEqual(f.calls.map(c=>c.slice(0,2)),[['openResult','actual-2']]);
   f.press('search-radio-0');assert.ok(f.find('search-result-1'));
   f.screen.update({...f.view,page:2,results:[...results]});assert.ok(f.find('search-result-2'));
@@ -280,4 +299,12 @@ test('public native row0 stays wholly contained and loading prevents selection',
 });
 test('missing native text service disables field without manufacturing a keyboard',t=>{
   const f=fixture(t,{input:false});assert.equal(f.find('search-field').target.disabled,true);assert.equal(f.sessions.length,0);
+});
+
+test('a4to5: each BeatSaver result carries the host bookmark state; unknown stays absent',t=>{
+  const f=fixture(t);
+  const saved=searchScreenModel({...f.view,bookmarked:id=>id==='actual-0'?true:null},url=>url);
+  assert.equal(saved.results[0].bookmarked,true);
+  assert.equal(saved.results[1]?.bookmarked,undefined);
+  assert.equal(searchScreenModel(f.view,url=>url).results[0].bookmarked,undefined);
 });

@@ -65,7 +65,7 @@ async function open(/** @type {string} */ query) {
     if (route.request().method() === "POST") { activity.push({ auth: Boolean(route.request().headers().authorization), body: route.request().postDataJSON() }); await route.fulfill({ status: 201, headers: { "access-control-allow-origin": "http://localhost:5173", "content-type": "application/json" }, body: '{"id":"intercepted"}' }); }
     else await route.continue();
   });
-  await page.addInitScript(() => { const w = /** @type {any} */ (window); w.__notes = []; addEventListener("DOMContentLoaded", () => { const n = document.getElementById("note"); if (n) new MutationObserver(() => { if (n.textContent) w.__notes.push(n.textContent); }).observe(n, { childList: true, characterData: true, subtree: true }); }); });
+  await page.addInitScript(() => { const w = /** @type {any} */ (window); w.__notes = []; addEventListener("DOMContentLoaded", () => { const n = document.getElementById("menu-status"); if (n) new MutationObserver(() => { if (n.textContent) w.__notes.push(n.textContent); }).observe(n, { childList: true, characterData: true, subtree: true }); }); });
   const response = await page.goto(base + query, { waitUntil: "load", timeout: 90000 });
   await page.waitForFunction(() => Boolean((/** @type {any} */ (window)).__integration?.menu), null, { timeout: 90000 });
   return { context, page, api, activity, errors, ok: response?.ok() === true };
@@ -115,7 +115,7 @@ try {
     const asked = J.api.find((r) => r.path === "/v1/playlists/e2e-no-such-playlist");
     step("review 1 the page waits for the token before asking for the playlist", waited, JSON.stringify(J.api));
     step("review 2 GET /v1/playlists/:id is sent with the token", Boolean(asked?.auth), JSON.stringify(asked));
-    step("review 3 an unknown id falls back to the BeatSaver catalog with a note", shown === "ok" && s.sources.playlistOfTheDay === "beatsaver" && (await notes(J.page)).some((n) => n.includes("e2e-no-such-playlist")), JSON.stringify({ asked, sources: s.sources, notes: await notes(J.page), admin: J.api.find((r) => r.path === "/v1/admin/playlists") }));
+    step("review 3 an unknown id falls back to the BeatSaver catalog with a screen-reader status", shown === "ok" && s.sources.playlistOfTheDay === "beatsaver" && (await notes(J.page)).some((n) => n.includes("e2e-no-such-playlist")), JSON.stringify({ asked, sources: s.sources, notes: await notes(J.page), admin: J.api.find((r) => r.path === "/v1/admin/playlists") }));
     const leaked = await J.page.evaluate((t) => Boolean(t) && (location.href.includes(t) || JSON.stringify(localStorage).includes(t) || JSON.stringify(sessionStorage).includes(t)), token);
     step("review 4 the token is not in the URL or web storage", !leaked);
     await J.context.close();
@@ -159,7 +159,7 @@ try {
     const lib = await selectedCollection(J.page);
     const n = await notes(J.page);
     step("guest-403 1 the guest package request is refused (403, no token)", pkg?.status === 403 && !pkg.auth, JSON.stringify(pkg));
-    step("guest-403 2 a note says so and the BeatSaver import plays the song instead", started && n.some((x) => /BeatSaver import/u.test(x)) && lib.sourceProvider === "beatsaver" && lib.sourceId?.toLowerCase() === GUEST_SONG.toLowerCase(), JSON.stringify({ started, lib, notes: n }));
+    step("guest-403 2 the screen-reader status mentions BeatSaver import and the fallback plays the song", started && n.some((x) => /BeatSaver import/u.test(x)) && lib.sourceProvider === "beatsaver" && lib.sourceId?.toLowerCase() === GUEST_SONG.toLowerCase(), JSON.stringify({ started, lib, notes: n }));
     await J.page.locator("#back-to-menu").click();
     await J.page.waitForTimeout(500);
     step("guest-403 3 guests send no activity", J.activity.length === 0, JSON.stringify(J.activity));

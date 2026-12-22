@@ -57,7 +57,7 @@ function harness() {
 }
 
 test("default choices preserve the authored variant; bounded choices bind sorted runtime IDs", () => {
-  assert.deepEqual(defaultWorkoutModifiers, { seated: false, oneHanded: null, speed: 1, mirror: false, noObstacles: false, noBombs: false, ghostNotes: false, noHop: false, beatEffects: true });
+  assert.deepEqual(defaultWorkoutModifiers, { seated: false, oneHanded: null, speed: 1, mirror: false, noObstacles: false, noBombs: false, ghostNotes: false, noHop: false, earlySpawn: false, beatEffects: true });
   assert.deepEqual(workoutModifierIds(normalizeWorkoutModifiers({ beatEffects: false })), [], 'visual effects never change chart/scoring IDs');
   assert.deepEqual(normalizeWorkoutModifiers({}), defaultWorkoutModifiers);
   assert.deepEqual(workoutModifierIds(defaultWorkoutModifiers), []);
@@ -78,7 +78,7 @@ test("unsupported values and removed no-fail reject without invoking accessors",
   let invoked = false;
   assert.throws(() => normalizeWorkoutModifiers({ get speed() { invoked = true; return 1; } }), TypeError);
   assert.equal(invoked, false);
-  for (const field of ["noObstacles", "noBombs", "ghostNotes", "noHop", "beatEffects"]) {
+  for (const field of ["noObstacles", "noBombs", "ghostNotes", "noHop", "earlySpawn", "beatEffects"]) {
     for (const invalid of [undefined, null, 0, 1, "true", [], {}]) assert.throws(() => normalizeWorkoutModifiers({ [field]: invalid }), TypeError);
     assert.throws(() => normalizeWorkoutModifiers(Object.defineProperty({}, field, { enumerable: true, get() { invoked = true; return true; } })), TypeError);
     assert.throws(() => normalizeWorkoutModifiers(Object.defineProperty({}, field, { value: true })), TypeError);
@@ -143,7 +143,7 @@ test("full-record normalization defaults omitted hazards and rejects atomically"
   assert.deepEqual(normalizeWorkoutModifiers({ mirror: true }), { ...defaultWorkoutModifiers, mirror: true });
   assert.throws(() => normalizeWorkoutModifiers({ ...selected, noBombs: "yes" }), TypeError);
   assert.deepEqual(selected, { ...defaultWorkoutModifiers, noObstacles: true, noBombs: true });
-  assert.deepEqual(defaultWorkoutModifiers, { seated: false, oneHanded: null, speed: 1, mirror: false, noObstacles: false, noBombs: false, ghostNotes: false, noHop: false, beatEffects: true });
+  assert.deepEqual(defaultWorkoutModifiers, { seated: false, oneHanded: null, speed: 1, mirror: false, noObstacles: false, noBombs: false, ghostNotes: false, noHop: false, earlySpawn: false, beatEffects: true });
   assert.deepEqual(workoutModifierIds(normalizeWorkoutModifiers({ beatEffects: false })), [], 'visual effects never change chart/scoring IDs');
 });
 

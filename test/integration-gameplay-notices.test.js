@@ -81,12 +81,16 @@ test('actual song end advances and retains score/events without redundant Next t
 });
 
 test('actual note publication still exposes contextual non-game errors, not a blanket hide', () => {
-  const note = { textContent: '', hidden: true };
-  const say = vm.runInNewContext(`${appFunction('say')};say`, { note, sayTimer: 0, clearTimeout, setTimeout });
+  const note = { textContent: '' }, messages = [];
+  const kit = { layout: {}, items: [{ key: 'v2-header-bg', alive: true }] };
+  const say = vm.runInNewContext(`${appFunction('say')};say`, {
+    note, sayTimer: 0, clearTimeout, setTimeout, clearNotice() {}, round5Host: { kit, active: true },
+    showMenuToast(owner, text) { assert.equal(owner, kit); messages.push(text); },
+  });
   say('Could not load playlists: offline', 0);
-  assert.equal(note.textContent, 'Could not load playlists: offline'); assert.equal(note.hidden, false);
   say('Could not preview audio: unavailable', 0);
-  assert.equal(note.textContent, 'Could not preview audio: unavailable'); assert.equal(note.hidden, false);
+  assert.deepEqual(messages, ['Could not load playlists: offline', 'Could not preview audio: unavailable']);
+  assert.equal(note.textContent, messages[1]);
 });
 
 test('actual action failure still has contextual feedback rather than a swallowed command', async () => {

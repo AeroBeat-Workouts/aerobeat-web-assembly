@@ -11,7 +11,7 @@ import { testEquipmentInput } from "../../src/test-equipment-authoring.js";
 import { createPhoneHitWorkload } from "../../src/phone-hit-workload.js";
 
 const canvas = /** @type {HTMLCanvasElement} */ (document.querySelector("#game"));
-const renderer = createAeroPlayCanvasRenderer({ contextAttributes: { alpha:true, antialias:true, premultipliedAlpha:true, preserveDrawingBuffer:true } });
+const renderer = createAeroPlayCanvasRenderer({ shadows: typeof __AEROBEAT_PHONE_SHADOW_MODE__ !== "undefined" && __AEROBEAT_PHONE_SHADOW_MODE__ === "native", contextAttributes: { alpha:true, antialias:true, premultipliedAlpha:true, preserveDrawingBuffer:true } });
 const workload = createPhoneHitWorkload();
 const identity = createEquipmentConfigIdentity({ schema:"aerobeat/equipment_config_identity", version:1, algorithm:"sha256", value:await sha256Hex(canonicalEquipmentConfigIdentityInput(equipmentConfigDefaults)) });
 // Exact static Visual Test input and equipment recipe used by the standalone page.

@@ -22,20 +22,41 @@ function setup(t, supported = true) {
   const loads = new Map(), destroyed = [], calls = [];
   let dispose;
   const pc = { basisInitialize() {}, ADDRESS_CLAMP_TO_EDGE: 1 };
-  const app = { graphicsDevice: { extCompressedTextureS3TC: supported }, loader: {
+  const refresh = t.mock.fn();
+  const app = { once(event, fn) {
+    assert.equal(event, 'update');
+    const timer = setTimeout(fn, 16);
+    return { off: () => clearTimeout(timer) };
+  }, graphicsDevice: { extCompressedTextureS3TC: supported }, loader: {
     load(url, type, cb) { assert.equal(type, 'texture'); calls.push(url); loads.set(url, cb); }, clearCache() {},
   } };
   const globals = { Worker: class {}, document: { baseURI: 'https://example.org/review/' },
-    requestAnimationFrame: fn => setTimeout(fn, 16), cancelAnimationFrame: clearTimeout };
+    requestAnimationFrame: () => { throw Error('Window frames may stop in immersive XR'); } };
   for (const [key, value] of Object.entries(globals)) {
     const descriptor = Object.getOwnPropertyDescriptor(globalThis, key);
     Object.defineProperty(globalThis, key, { configurable: true, value });
     t.after(() => descriptor ? Object.defineProperty(globalThis, key, descriptor) : delete globalThis[key]);
   }
-  const cache = menuCovers({ app, context: { pc }, onDestroy: fn => { dispose = fn; } }, url => url, () => {});
+  const cache = menuCovers({ app, context: { pc }, onDestroy: fn => { dispose = fn; } }, url => url, refresh);
   const finish = (url, size) => loads.get(url)(null, { width: size, height: size, _compressed: true, destroy: () => destroyed.push(url) });
-  return { cache, dispose, calls, destroyed, finish, loads };
+  return { cache, dispose, calls, destroyed, finish, loads, refresh };
 }
+
+test('cover completions coalesce on the game update even without window frames', t => {
+  const { cache, finish, refresh, dispose } = setup(t);
+  for (const ktx256 of ['first', 'second']) {
+    cache.small(null, { ktx256 });
+    finish(ktx256, 256);
+  }
+  assert.equal(refresh.mock.callCount(), 0);
+  t.mock.timers.tick(16);
+  assert.equal(refresh.mock.callCount(), 1);
+  cache.small(null, variants);
+  finish(variants.ktx256, 256);
+  dispose();
+  t.mock.timers.tick(16);
+  assert.equal(refresh.mock.callCount(), 1);
+});
 
 test('small handles are shared and the center upgrades only after settling', t => {
   const { cache, calls, dispose, destroyed, finish } = setup(t);
@@ -147,6 +168,26 @@ test('Search → Preview → workout frees outgoing rows after fade, never idle 
   t.mock.timers.tick(751);
   dispose();
   assert.deepEqual(destroyed, calls);
+});
+
+test('Home tiles survive Preview beyond the fade but retire on another destination', t => {
+  const { cache, calls, dispose, destroyed, finish } = setup(t);
+  const home = cache.beginRoute();
+  cache.small('', variants);
+  finish(variants.ktx256, 256);
+  const tile = cache.small('', variants);
+  home();
+  cache.beginRoute({ keepHomeTiles: true })();
+  t.mock.timers.tick(2000);
+  const back = cache.beginRoute();
+  assert.equal(cache.small('', variants), tile);
+  back();
+  assert.deepEqual(calls, [variants.ktx256]);
+  cache.beginRoute({ keepHomeTiles: true })();
+  cache.beginRoute()();
+  t.mock.timers.tick(751);
+  assert.deepEqual(destroyed, [variants.ktx256]);
+  dispose();
 });
 
 test('rapid returns reclaim fading and still-loading URLs without duplicate loader callbacks', t => {
