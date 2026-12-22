@@ -1113,6 +1113,18 @@ test('activity bodies retain completed/partial score identity; guests send nothi
   assert.equal(signed.calls[0].method, 'POST'); assert.equal(signed.calls[0].auth, 'Bearer tok'); assert.deepEqual(signed.calls[0].body, { kind: 'playlist_play', playlist: daily.id });
 });
 
+test('playlistFinished sends Results fields alongside points only on a full playlist', async () => {
+  const playlist = toMenuPlaylist(daily);
+  const transport = fakeFetch({ '/v1/activity': { status: 201, body: {} } });
+  const api = createApiContent({ game: {}, say() {}, fetch: transport.impl, signedIn: () => true, getToken: async () => 'token' });
+  const awards = { grade: 'A+', accuracy: 100, feverKept: false };
+  const finish = { partial: false, completionId: 'finish-42', points: 35, durationSec: 10, awards };
+  await api.playlistFinished(playlist, finish);
+  await api.playlistFinished(playlist, { ...finish, partial: true });
+  await api.playlistFinished({ ...playlist, singleSong: true }, finish);
+  assert.deepEqual(transport.calls.map(call => call.body.score), [{ points: 35, ...awards }, { points: 35 }, { points: 35 }]);
+});
+
 test('playlistFinished posts leaderboard only on complete signed-in activity', async () => {
   const playlist = toMenuPlaylist({ id: 'unit', songs: [{ provider: 'beatsaver', mapId: 'F2' }] });
   const leaderboard = { mode: 'mixed', difficulty: 'auto', provider: 'aerobeat', songs: [{ id: 'F2', points: 35, difficulty: '3' }] };

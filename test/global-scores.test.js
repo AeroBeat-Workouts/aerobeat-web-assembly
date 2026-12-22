@@ -31,9 +31,12 @@ test('Guest reads once per selection after finish settles; obsolete replies cann
 });
 
 test('unavailable is distinct from empty and local music has no board', async () => {
-  const scores = createGlobalScores(async () => { throw Error('offline'); }, () => {});
+  let attempts = 0;
+  const refreshed = Promise.withResolvers();
+  const scores = createGlobalScores(async () => { attempts++; throw Error('offline'); }, refreshed.resolve);
   const failed = scores.select(playlist, selection);
-  await flush();
+  await refreshed.promise;
+  assert.equal(attempts, 2);
   assert.equal(failed.loading, false);
   assert.equal(failed.rows, undefined);
   assert.equal(scores.select({ ...playlist, source: 'my-music' }, selection), null);

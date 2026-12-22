@@ -608,6 +608,29 @@ test('a single from any provider shares its native completion with Recent and Ho
   }
 });
 
+test('full playlist persists the exact Results grade, percent and known Fever award', async () => {
+  for (const feverIntervals of [undefined, [], [[0, .75]]]) {
+    const f = producedHostRun({ auth: { athlete: { athleteId: 'a' } } });
+    f.startingHost.resolve(); await f.started;
+    for (const map of f.maps) {
+      const summary = { hits: 7, misses: 1, score: 42, timelinePositionMs: 90000,
+        feverIntervals: map === f.maps[0] ? feverIntervals : feverIntervals ?? [[0, 1]] };
+      f.listeners['aerobeat-hosted-play-end']({ detail: { reason: 'completed', summary } });
+      await tick();
+    }
+    const { awards } = f.finishes[0][1];
+    const result = f.results[0].workout;
+    assert.equal(awards.grade, result.grade);
+    assert.equal(awards.accuracy, 87.5);
+    assert.equal(awards.accuracy, result.accuracy);
+    if (!feverIntervals) assert.equal('feverKept' in awards, false);
+    else {
+      assert.equal(awards.feverKept, result.feverAward);
+      assert.equal(awards.feverKept, feverIntervals.length > 0);
+    }
+  }
+});
+
 test('a finished workout refreshes Home only after acceptance and only for its athlete', async () => {
   for (const switched of [false, true]) {
     const posted = deferred(), response = deferred(), paths = [];
@@ -655,6 +678,7 @@ for (const xr of [false, true]) test(`unavailable middle and last songs preserve
   assert.equal(f.state.run, null);
   assert.equal(f.finishes.length, 1);
   assert.equal(f.finishes[0][1].partial, true);
+  assert.equal('awards' in f.finishes[0][1], false);
   assert.equal(f.finishes[0][1].points, 84);
   assert.equal(f.finishes[0][1].durationSec, 180);
   assert.equal(f.state.lastResult.songs.length, 2);

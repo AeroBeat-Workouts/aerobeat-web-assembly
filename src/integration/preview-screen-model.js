@@ -69,7 +69,11 @@ export function previewScreenModel(view) {
     };
   });
   const skippedCount = songs.filter(song => song.skipped).length;
-  const { mine, last, friends = [], completions, loading } = view.songProgress ?? view.progress ?? {};
+  const { mine, last, friends = [], completions, loading, personalFailed, friendsFailed, friendsDisabled } = view.songProgress ?? view.progress ?? {};
+  const playlistState = view.completionState?.('playlist', playlist) ?? 'loading';
+  const completionState = view.songProgress
+    ? (view.boardMap && view.completionState?.('song', view.boardMap)) ?? 'loading' : playlistState;
+  const unavailable = { label: 'Results unavailable', detail: 'Try again later.' };
   const points = value => value.toLocaleString('en-US');
   const date = result => {
     const value = copy(result.achievedAt ?? result.when);
@@ -81,7 +85,7 @@ export function previewScreenModel(view) {
   const best = score('Personal Best', mine);
   const latest = score('Last', last);
   const board = view.signedIn ? friends.filter(friend => finite(friend.points) && copy(friend.handle).trim()) : [];
-  if (!view.songProgress && view.signedIn && best && board.length) board.push({ handle: 'You', points: mine.points, self: true, profileIconId: mine.profileIconId });
+  if (!view.songProgress && view.signedIn && best && board.length) board.push({ ...mine, handle: 'You', self: true });
   const ranking = (row, self, ...details) => {
     const iconId = copy(row.profileIconId).trim();
     return [row.handle, points(row.points), self, ...(iconId ? [details[0], details[1], iconId] : details)];
@@ -90,15 +94,22 @@ export function previewScreenModel(view) {
   const playlistLatest = score('Last', view.progress?.last);
   const progress = {
     ...(view.boardTitle && { boardTitle: view.boardTitle, boardCanCycle: Boolean(view.boardCanCycle), playlistBoard: !view.songProgress }),
-    kind: 'scores', best, last: latest,
-    completions: finite(completions) ? `${completions} ${completions === 1 ? 'completion' : 'completions'}` : null,
+    kind: 'scores', name: copy(view.handle), completionState, best, last: latest,
+    award: !view.songProgress && best && ['E', 'D', 'C', 'B', 'A', 'A+', 'S'].includes(mine.grade)
+      ? { grade: mine.grade, accuracy: finite(mine.accuracy) && mine.accuracy >= 0 && mine.accuracy <= 100 ? mine.accuracy : null,
+          feverKept: mine.feverKept === true } : null,
+    completions: Number.isInteger(completions) && completions >= 0 ? `${completions} ${completions === 1 ? 'completion' : 'completions'}` : null,
     friends: board.sort((a, b) => b.points - a.points)
       .map(row => view.songProgress ? ranking(row, row.handle === 'You', row.rank, date(row))
-        : ranking(row, row.self === true)),
+        : ranking(row, row.self === true, row.rank, date(row))),
     global: (view.globalScores?.rows ?? []).filter(row => finite(row?.points) && copy(row.handle).trim() && Number.isInteger(row.rank) && row.rank > 0)
-      .slice(0, 10).map(row => ranking(row, false, row.rank, ...(row.achievedAt ? [date(row)] : []))),
+      .slice(0, 10).map(row => ranking(row, Boolean(view.signedIn && row.handle === view.handle), row.rank, ...(row.achievedAt ? [date(row)] : []))),
     audienceCopy: {
-      friends: { label: 'Friends', detail: !view.signedIn ? 'Sign in to see friend scores.'
+      personal: loading ? { label: 'Loading results…', detail: '' } : personalFailed ? unavailable
+        : !view.songProgress && !best && !latest && completionState === 'not-completed'
+          ? { empty: true, label: 'No results yet', detail: 'Finish this playlist to score.' } : null,
+      friends: friendsDisabled ? { label: 'Friends disabled', detail: '' } : friendsFailed ? unavailable
+        : { label: 'Friends', detail: !view.signedIn ? 'Sign in to see friend scores.'
         : loading ? 'Loading friend scores…' : 'No friend scores yet.' },
       global: { label: 'Global', detail: view.globalScores?.loading ? 'Loading global scores…'
         : view.globalScores?.rows ? 'No global scores yet.' : 'Global scores are unavailable.' },
@@ -109,7 +120,7 @@ export function previewScreenModel(view) {
     selectedSongId: view.selectedSongId ?? null,
     playlist: {
       providerIcons,
-      completed: Boolean(playlistLatest || playlistBest || (finite(view.progress?.completions) && view.progress.completions > 0)),
+      completed: playlistState === 'completed',
       completedOn: playlistLatest?.detail || playlistBest?.detail || null,
       id: playlist.id, name: copy(playlist.name), summary: `${maps.length} ${maps.length === 1 ? 'song' : 'songs'}`,
       length: maps.length && maps.every(map => finite(map.seconds))
