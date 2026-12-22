@@ -14,6 +14,7 @@ import { createAuthoredTransitionTimeline, authoredTransitionStateAt, authoredXr
 import { activeWorkoutHand, defaultWorkoutModifiers, normalizeWorkoutModifiers, workoutModifierIds, workoutRuntimeModifierIds } from '../src/workout-modifiers.js';
 import { composeKneeTimedActions, transformMusicalKneeCues } from '@aerobeat/web-content';
 import { createKneeHandSequenceRuntimeConfig, createXrKneeHandSequenceRuntimeConfig } from '../src/knee-hand-sequence-runtime.js';
+import { defaultKneeStrikeTuning, kneePhasesFor } from '../src/knee-strike-tuning.js';
 import { bindAuthoredTransitionContent, authoredRenderEventsAt } from '../src/authored-transition-runtime.js';
 import { isBoxingColliderRulesetId, preferredBoxingColliderVariant } from '../src/gameplay-mode-selection.js';
 import { gameplayRulesetIds, flowGameplayRulesetIds, boxingGameplayRulesetIds } from '../src/gameplay-mode-selection.js';
@@ -381,7 +382,7 @@ function kneeRoot(t, { unsafe = false, oneHanded = null } = {}) {
     workoutModifiers: normalizeWorkoutModifiers({ oneHanded, speed: 1.25, noObstacles: true }),
     sessionStartRequested: false, applyGameSetup() {}, selectedScoringClockMinimum: () => undefined,
     preparedKneeForContent: () => null });
-  const imports = { composeKneeTimedActions, transformMusicalKneeCues, activeWorkoutHand, createKneeHandSequenceRuntimeConfig, createXrKneeHandSequenceRuntimeConfig,
+  const imports = { composeKneeTimedActions, transformMusicalKneeCues, activeWorkoutHand, createKneeHandSequenceRuntimeConfig, createXrKneeHandSequenceRuntimeConfig, defaultKneeStrikeTuning, kneePhasesFor,
     bindAuthoredTransitionContent, xrModeCalibration, gameplayFlowColliderSettings, gameplayBoxingColliderSettings, VISUAL_TEST_CONTENT_OPTIONS: {}, XR_PLAY_START_REQUEST: xrStartRequest };
   for (const name of ['composeSelectedKneeContent', 'bindKneeRuntimeContent', 'bindPreparedKneeContent', 'configureGameplayFromContent', 'configureAuthoredTransitionGameplay']) host[name] = method(name, imports);
   return { ...h, annotations };
@@ -525,8 +526,9 @@ test('actual Root T-pose commits before atomic native family binding, mode-speci
   for (const content of [prepared.flow, prepared.boxing]) for (const event of content.resolvedEvents) {
     assert.deepEqual(event.kneeHandSequence.trails, Object.fromEntries(event.hands.map(hand => {
       const x = hand === 'left' ? 1 : 2;
-      return [hand, [{ x, y: 2 }, { x, y: 0 }]];
-    })), 'each genuinely bound mode uses the exact approved inner cells, not superseded reach-disk placement');
+      const spread = event.hands.length === 1 ? 0 : (hand === 'left' ? -1 : 1) * defaultKneeStrikeTuning.judge.handSpreadAtKnee;
+      return [hand, [{ x, y: 2 }, { x: (event.endpointSide === 'left' ? 1 : 2) + spread, y: 0 }]];
+    })), 'each genuinely bound mode uses the approved ring cells and finishes both hands on the one shown knee');
   }
   assert.equal(host.activeGameplayConfiguration.selectedVariant, prepared.initial.selectedVariant);
   game.advance({ timestampMs: committedMs, clock: clock(), input: frame.input });

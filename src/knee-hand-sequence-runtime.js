@@ -1,21 +1,10 @@
 // @ts-check
 
 import { xrHalfShoulderWidthM } from "./xr-equipment-source.js";
+import { defaultKneeStrikeTuning } from "./knee-strike-tuning.js";
 
-/** Native procedure/tolerances are unchanged by the approved canonical-cell placement. */
-export const initialKneeHandSequenceTuning = Object.freeze({
-  holdDurationMs: 300,
-  contactToleranceMs: 100,
-  freshnessMs: 150,
-  maxSampleGapMs: 150,
-  minimumConfidence: 0.6,
-  acquisitionRadius: 0.22,
-  pathRadius: 0.22,
-  terminalRadius: 0.22,
-  maxProgressStep: 0.3,
-  backtrackTolerance: 0.1,
-  terminalProgress: 0.93
-});
+/** Judge tolerances live with the other knee settings, shared with the tuning page. */
+export const initialKneeHandSequenceTuning = defaultKneeStrikeTuning.judge;
 
 const finite = value => typeof value === "number" && Number.isFinite(value);
 const positive = value => finite(value) && value > 0;
@@ -23,8 +12,9 @@ const toleranceKeys = ["holdDurationMs", "contactToleranceMs", "freshnessMs", "m
 
 /**
  * Pure shared renderer/judge trails for an already transformed timed action.
- * C4/Derrick Dec9 replaces reach-disk placement with canonical inner cells:
- * left (1,2)->(1,0), right (2,2)->(2,0), in existing judge world units.
+ * Rings sit on the canonical inner top cells, left (1,2) and right (2,2).
+ * Derrick Dec22: both hands slam down on the ONE shown knee, left (1,0) or
+ * right (2,0), a hand-width apart because two hands cannot share one point.
  * Genuine committed calibration and required-arm qualification still gate use;
  * calibration measurements no longer relocate or clamp these authored lanes.
  * Canonical hands/phases remain on the event, never duplicated in config.
@@ -74,6 +64,7 @@ function createCanonicalLaneConfig(event, armSpans, activeHand, tuning) {
   if (toleranceKeys.some(key => !finite(settings[key])) ||
       ["holdDurationMs", "freshnessMs", "maxSampleGapMs", "acquisitionRadius", "pathRadius", "terminalRadius", "maxProgressStep", "terminalProgress"].some(key => settings[key] <= 0) ||
       settings.contactToleranceMs < 0 || settings.backtrackTolerance < 0 || settings.backtrackTolerance > 1 ||
+      !finite(tuning.handSpreadAtKnee) || tuning.handSpreadAtKnee < 0 || tuning.handSpreadAtKnee > 1 ||
       settings.minimumConfidence < 0 || settings.minimumConfidence > 1 || settings.maxProgressStep > 1 || settings.terminalProgress > 1) return null;
   const phases = event.phases;
   const times = [phases?.prepareStartMs, phases?.holdStartMs, phases?.descentStartMs, phases?.contactMs, phases?.recoveryEndMs];
@@ -81,8 +72,8 @@ function createCanonicalLaneConfig(event, armSpans, activeHand, tuning) {
       settings.holdDurationMs > times[2] - times[1] || times[3] + settings.contactToleranceMs > times[4]) return null;
   const trails = {};
   for (const hand of hands) {
-    const x = hand === "left" ? 1 : 2;
-    trails[hand] = Object.freeze([Object.freeze({ x, y: 2 }), Object.freeze({ x, y: 0 })]);
+    const x = hand === "left" ? 1 : 2, spread = hands.length === 1 ? 0 : tuning.handSpreadAtKnee * (hand === "left" ? -1 : 1);
+    trails[hand] = Object.freeze([Object.freeze({ x, y: 2 }), Object.freeze({ x: (side === "left" ? 1 : 2) + spread, y: 0 })]);
   }
   return Object.freeze({ trails: Object.freeze(trails), ...settings });
 }
