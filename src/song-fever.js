@@ -5,8 +5,8 @@ const noteTypes = new Set(['note', 'straight_left', 'straight_right', 'hook_left
 
 export function createSongFever(resolvedEvents = []) {
   let first = Infinity, last = -Infinity;
-  for (const { type, centerTimestampMs } of resolvedEvents) {
-    if (!noteTypes.has(type) || !Number.isFinite(centerTimestampMs)) continue;
+  for (const { authoredBeat, type, centerTimestampMs } of resolvedEvents) {
+    if (!noteTypes.has(authoredBeat?.type ?? type) || !Number.isFinite(centerTimestampMs)) continue;
     first = Math.min(first, centerTimestampMs);
     last = Math.max(last, centerTimestampMs);
   }
@@ -32,7 +32,8 @@ export function createSongFever(resolvedEvents = []) {
   function finish(snapshot) {
     observe(snapshot);
     close(snapshot.session.timelinePositionMs);
-    return { feverIntervals: intervals };
+    // An empty list means measured zero. No usable note window is unknown.
+    return { feverIntervals: last > first ? intervals : null };
   }
   return { observe, finish };
 }

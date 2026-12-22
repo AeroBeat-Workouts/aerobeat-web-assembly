@@ -85,6 +85,7 @@ function paintPart(p) {
     fill() { fills.push({ shape, ink: this.fillStyle }); }, fillRect(...args) { fills.push({ shape: args, ink: this.fillStyle }); },
     moveTo(...args) { strokes.push(['moveTo', ...args]); }, lineTo(...args) { strokes.push(['lineTo', ...args]); },
     stroke() { strokes.push(['stroke', this.strokeStyle]); },
+    createConicGradient() { return { addColorStop() {} }; },
     createLinearGradient() { return { addColorStop() {} }; }, createRadialGradient() { return { addColorStop() {} }; } },
   { get: (obj, key) => key in obj ? obj[key] : () => {} });
   // Node has no Path2D; retain actual supplied SVG bytes in a minimal native double.
@@ -107,6 +108,7 @@ function fixture(render, patch = {}, callbacks = {}, { eager = false, camera = f
     return vector(vx / length, vy / length, -1 / length);
   }, ...(camera ? { cameraPosition: eye, camera: { getPosition: () => position } } : {}) };
   const menu = { xr: { active: Boolean(patch.xr) }, hands: { targets: [] }, context: ctx,
+    addTarget(name, root, options) { const target = { name, root, ...options }; this.hands.targets.push(target); return target; },
     app: { on(event, fn) { listeners.add({ event, fn }); }, off(event, fn) { for (const entry of listeners) if (entry.event === event && entry.fn === fn) listeners.delete(entry); } } };
   const snapshot = p => ({ disabled: p.disabled, label: p.label, fade: p.fade, hidden: p.hidden, output: paintPart(p) });
   const kit = { menu, ctx, items, onDispose(fn) { disposals.push(fn); },
@@ -772,6 +774,55 @@ test('Playlist Complete: two panels, Review and Home, partial/hazard tags, modif
       f.press('results-review'); assert.ok(f.draw().painted.includes('Review'));
     } finally { f.cleanup(); }
   }
+});
+
+test('Playlist Complete staggers rows without repainting them; Review skips and leaving stops the ticker', () => {
+  for (const xr of [false, true]) {
+    const workout = playlistWorkout(4);
+    const f = fixture(renderResultsV2, { xr, title: workout.name, end: 'completed', total: 4, completedCount: 3, workout });
+    try {
+      const rows = workout.songs.map((_, i) => f.find(`results-song-${i}`));
+      const paints = rows.map(row => row.redraws);
+      f.tick(); f.tick(250);
+      assert.deepEqual(rows.map(row => row.fade), [1, 0, 0, 0]);
+      assert.deepEqual(rows.map(row => row.redraws), paints);
+      f.press('results-review');
+      assert.ok(f.draw('results-ring').painted.includes('92.6%'));
+      assert.equal(f.find('results-song-3').baseFade, 1);
+      f.press('results-home'); assert.deepEqual(f.calls, [['home']]);
+    } finally { f.cleanup(); }
+    assert.equal(f.listeners.size, 0);
+  }
+});
+
+test('Playlist Complete can leave during the first song reveal', () => {
+  for (const xr of [false, true]) {
+    const workout = playlistWorkout(4);
+    const f = fixture(renderResultsV2, { xr, title: workout.name, end: 'completed', total: 4, completedCount: 3, workout });
+    const ring = f.find('results-ring');
+    try {
+      f.tick(); f.tick(100);
+      assert.equal(f.find('results-song-3').baseFade, 0);
+      f.press('results-home'); assert.deepEqual(f.calls, [['home']]);
+    } finally { f.cleanup(); }
+    const paints = ring.redraws;
+    f.tick(10000);
+    assert.equal(ring.redraws, paints); assert.equal(f.listeners.size, 0);
+  }
+});
+
+test('Playlist Review distinguishes unavailable Fever from a measured zero', () => {
+  const workout = playlistWorkout(3);
+  Object.assign(workout.songs[1], { feverShare: 0, feverIntervals: [] });
+  Object.assign(workout.songs[2], { feverShare: null, feverIntervals: null });
+  const f = fixture(renderResultsV2, { title: workout.name, end: 'completed', total: 3, completedCount: 3, workout });
+  try {
+    f.press('results-review');
+    for (const [i, value] of ['60%', '0%', '—'].entries()) {
+      const { painted } = f.draw(`results-song-${i}`);
+      assert.ok(painted.includes('Fever') && painted.includes(value), value);
+    }
+  } finally { f.cleanup(); }
 });
 
 test('Playlist Complete for one song has no empty list area or pager', () => {
