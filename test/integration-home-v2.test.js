@@ -109,7 +109,7 @@ test('My Goal patches only the account, rolls back failures and rejects late ide
     return options.body.goalDays === 6 ? { status: 500 } : { status: 200, body: { prefs: options.body } };
   } } };
   const api = vm.runInNewContext(source.slice(source.indexOf('async function refreshHomeWeek('), source.indexOf('function primaryView(')) + '\n({chooseGoal, weekView})',
-    { auth, vertical, say: text => errors.push(text), refreshRound5() {}, pickerStorage: () => null, createCompletionHistory: () => ({}) });
+    { auth, vertical, say: text => errors.push(text), refreshRound5() {} });
   await api.chooseGoal(5);
   assert.deepEqual(JSON.parse(JSON.stringify(calls)), [['/v1/me/prefs', { method: 'PUT', body: { goalDays: 5 } }]]);
   await api.chooseGoal(6);

@@ -128,7 +128,7 @@ function fixture(t) {
   const identity = source.match(/^const musicIdentity = .*;$/m);
   assert.ok(identity, 'musicIdentity');
   vm.runInContext(identity[0], context);
-  vm.runInContext(source.slice(source.indexOf('const historyRoutes ='), source.indexOf('function homePlaylistView(')), context);
+  vm.runInContext(source.slice(source.indexOf('const historyRoutes ='), source.indexOf('const newMusicLibrary =')), context);
   vm.runInContext(['menuArtwork', 'searchSong', 'bookmarkKey', 'bookmarkValue', 'playlistSaved', 'savedSearchSongs', 'searchSongPlaylist', 'searchSongFromMap', 'refreshRound5',
     'openRemovedPlaylist', 'playSimilar', 'menuIdentityView', 'libraryView', 'libraryPlace', 'premiumPlaces', 'paidWorkoutAccess',
     'previewModifiers', 'requirePaidWorkout', 'admitWorkout', 'previewReadinessView', 'leaveRound5', 'legacyPlace', 'showRound5'].map(hook).join('\n'), context);

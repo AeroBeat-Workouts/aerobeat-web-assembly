@@ -286,6 +286,14 @@ const inbox = createInbox({ request: (path, o) => auth.api.request(path, o), sig
 const SITE = "https://www.aerobeat-workouts.com";
 // My Music uses the shared glass host lazily (kitHost is initialized later, once the menu is ready).
 const musicIdentity = () => auth.signedIn ? auth.athlete?.athleteId : null;
+// The input chooser already calls showRound5 during switcher.show().
+const historyRoutes = ['home', 'library', 'archive', 'for-you', 'preview', 'search'];
+const completion = createCompletionHistory({ storage: pickerStorage, request: path => auth.api.request(path),
+  refresh: () => { if (historyRoutes.includes(vertical.route)) refreshRound5(); } });
+function completionState(kind, item) {
+  if (auth.athlete && !musicIdentity()) return 'failed';
+  return completion.state(kind, item);
+}
 const newMusicLibrary = () => createMyMusic({
   onAdd: () => showRound5('create', { openUpload: true }),
   identity: musicIdentity,
@@ -1400,14 +1408,6 @@ async function refreshHomeWeek() {
     vertical.homeWeek = { athlete, progress: body.progress };
     if (["home", "weekly-goal"].includes(vertical.route)) refreshRound5();
   } catch { /* Keep the last known week if offline. */ }
-}
-
-const historyRoutes = ['home', 'library', 'archive', 'for-you', 'preview', 'search'];
-const completion = createCompletionHistory({ storage: pickerStorage, request: path => auth.api.request(path),
-  refresh: () => { if (historyRoutes.includes(vertical.route)) refreshRound5(); } });
-function completionState(kind, item) {
-  if (auth.athlete && !musicIdentity()) return 'failed';
-  return completion.state(kind, item);
 }
 
 function homePlaylistView(playlist) {
