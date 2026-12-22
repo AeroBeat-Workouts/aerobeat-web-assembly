@@ -251,7 +251,7 @@ async function downloadRemainingSongs(run, via) {
       if (request?.key !== key) run.downloadRequests.set(map, request = { map, key, selectedPick: {} });
       run.pendingDownload = request;
       request.promise = prepareWorkoutSong(map, via, { signal, selectedPick: request.selectedPick, resumeJob: request.job?.state === "failed" ? undefined : request.job,
-        onProgress(progress) { if (progress.job) { request.job = progress.job; request.observe?.(progress); } } }, run, true).then(load => {
+        onProgress(progress) { if (progress.job) { request.job = progress.job; if (progress.job.state !== "failed") request.observe?.(progress); } } }, run, true).then(load => {
         if (!live() || key !== workoutSongKey(run, map)) return;
         run.downloads.set(map, { key, load });
         if (run.pendingDownload === request) run.pendingDownload = null;
