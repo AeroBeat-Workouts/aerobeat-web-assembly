@@ -16,7 +16,8 @@ function fixture({ mode = 'ar', entitled = true } = {}) {
     onChange(fn) { xr.on('change', fn); return () => xr.off('change', fn); },
   });
   Object.defineProperties(xr, { mode: { get: () => state.mode }, active: { get: () => state.mode !== null } });
-  const environment = { phase: null, layerIndex: 4, setPhase(phase) { this.phase = phase; state.phases.push(phase); } };
+  const themeLayers = [{ name: 'Sky' }, { name: 'AR theme' }];
+  const environment = { phase: null, layerIndex: 4, themeLayers, setPhase(phase) { this.phase = phase; state.phases.push(phase); } };
   const menu = { app, xr, arEnvironment: environment, context: { camera: {} }, onDestroy(fn) { destroys.push(fn); } };
   const game = { getHostedArThemeWindow: () => state.window,
     beginHostedXrSwitch() { state.calls.push(['prepare']); return false; },
@@ -29,6 +30,7 @@ function fixture({ mode = 'ar', entitled = true } = {}) {
     changed: view => state.changes.push(view), vrButton: button,
     createAperture(options) {
       assert.equal(options.app, app); assert.equal(options.camera, menu.context.camera); assert.equal(options.layerIndex, 4);
+      assert.equal(options.themeLayers, themeLayers, 'portal visibility covers the masked theme layers');
       return { setWindow(window) { state.windows.push(window); }, destroy() { state.calls.push(['destroy-aperture']); } };
     } });
   return { state, menu, game, owner, clicks, frame: () => app.fire('prerender'), destroy: () => destroys.forEach(fn => fn()) };
