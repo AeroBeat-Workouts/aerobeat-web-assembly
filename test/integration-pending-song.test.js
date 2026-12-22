@@ -197,11 +197,12 @@ test('app shows the In Queue panel immediately on a queued pick, keeps it when l
 
 test('o68eh: a foreground song joining its queued background download shows the queue and pauses the loading budget', async t => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
-  const downloading = deferred(), run = { recipe: {} };
+  let downloaded;
+  const downloading = new Promise(resolve => { downloaded = resolve; }), run = { recipe: {} };
   const context = vm.createContext({ selectedApiRecipe: () => null, songPreparationWait, apiContent: { isApiSong: () => true, prepare: async () => ({ collectionId: 'c' }) },
     workoutSongKey: () => 'key', menu: null });
   vm.runInContext(`${hook('prepareWorkoutSong')}\nglobalThis.prepare = prepareWorkoutSong;`, context);
-  const request = run.pendingDownload = { map, key: 'key', job: { ...job, state: 'queued' }, promise: downloading.promise };
+  const request = run.pendingDownload = { map, key: 'key', job: { ...job, state: 'queued' }, promise: downloading };
   const states = [], operation = createSongPreparation({ onProgress: progress => states.push(progress.job?.state) });
   const result = operation.run(options => context.prepare(map, 'playlist', options, run));
   await settle();
@@ -210,6 +211,6 @@ test('o68eh: a foreground song joining its queued background download shows the 
   request.observe({ phase: 'job', state: 'leased', job: { ...job, state: 'leased' } });
   t.mock.timers.tick(SONG_PREPARATION_TIMEOUT_MS); await settle();
   assert.equal(operation.signal.aborted, false); assert.deepEqual(states, ['queued', 'leased']);
-  downloading.resolve();
+  downloaded();
   assert.equal((await result).collectionId, 'c');
 });

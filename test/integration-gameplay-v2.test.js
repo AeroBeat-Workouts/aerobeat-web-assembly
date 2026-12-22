@@ -428,7 +428,7 @@ test('Between In Queue state: heading Up next, conversion label, queue hint and 
     assert.ok(f.draw('between-skip').painted.includes('Skip song')); assert.ok(f.draw('between-exit').painted.includes('Return home'));
     assert.deepEqual(f.draw('between-retry').painted, [], 'no Retry/Check in the not-converted footer');
     f.press('between-skip'); f.press('between-exit'); assert.deepEqual(f.calls, [['skip'], ['end']]);
-    f.screen.update({ ...f.view, queueState: 'leased' }); assert.ok(f.draw().painted.includes('Up next')); assert.equal(joined(), converting);
+    f.screen.update({ ...f.view, queueState: 'leased' }); assert.ok(f.draw().painted.includes('Up next')); assert.equal(joined(), `${converting} Converting now`);
     f.screen.update({ ...f.view, queueState: 'queued' });
     for (const [facts, hint] of [[{ queuePosition: 3, etaSecondsMin: 240, etaSecondsMax: 420 }, '#3 • about 4–7 min'], [{ queuePosition: 2 }, '#2 in line'],
       [{ etaSeconds: 300 }, 'about 5 min'], [{ queuePosition: 1, etaSeconds: 20 }, '#1 • about 1 min'],
