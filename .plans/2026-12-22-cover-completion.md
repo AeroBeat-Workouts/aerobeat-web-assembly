@@ -1,6 +1,6 @@
 # Consistent cover completion — cs2px
 
-Decision: inventory reported. Coordinator approved shared Recent for signed athletes and existing Guest history. Match songs including playlist tracks by provider and stable ID; playlists by full run of exact ID only. No score, mode or difficulty filter. Hold authored multi-track persistence under xhykt #2196. Next for cs2px #2189: inspect Library captures, select AeroBeat in Search to test playlist results, then verify delayed workout refresh. Game 45f3c568 based on 06b64673 and UI efdc0303 on isolated topic/cs2px. Owner pico/session-992441ca-a9bb-4f92-a9b7-2649d179e59b. Goal cap: Maximum safe integer.
+Decision: inventory reported. Coordinator approved shared Recent for signed athletes and existing Guest history. Match songs including playlist tracks by provider and stable ID; playlists by full run of exact ID only. No score, mode or difficulty filter. Hold authored multi-track persistence under xhykt #2196. Next for cs2px #2189: select AeroBeat in Search to test playlist results, then verify delayed workout refresh. Game 45f3c568 based on 06b64673 and UI efdc0303 on isolated topic/cs2px. Owner pico/session-992441ca-a9bb-4f92-a9b7-2649d179e59b. Goal cap: Maximum safe integer.
 
 Derrick, December 22, 2:09 PM ET: "I noticed that some listing of a playlist/song don't adhere to filling the checkmark that shows the playlist was completed previously, even though they show the circle on the album cover. This needs a check across everywhere playlist/song album covers appear to make sure they all work"
 
@@ -15,7 +15,9 @@ Acceptance tracker in the owner session above: cs2px-songs, cs2px-playlists, cs2
 
 The context failure cleared and the goal resumed. Spark D flat7 and iwer2 finished. Both show Dancing Queen checked and Shut Up and Dance empty in Preview and Search following an initial throttled read. Emulated Home also distinguishes the two playlists. The first emulated capture (iwer1) had blank frames; iwer2 waits for rendering. Evidence is under workspace `.review/cs2px-9924/`. These are offline checks with synthetic history, not an installed result.
 
-Inspect the remaining Library frames. After the Pico restart window, confirm the Spark D assignment, then run `bash .review/cs2px-9924/run-covers.sh flat8` and repeat with `iwer3` from the workspace. The driver now selects the Search source tab. Check that the results actually contain playlists. Verify full and partial workout returns separately before fresh review.
+At 4:05 PM ET, verified all ten flat7 and iwer2 Library frames. Recent checked both completed items. The saved playlist stayed checked in Bookmarks. Daily, Popular and For You showed December Kickoff checked and Second Daily empty. No authored rows were seeded.
+
+After the Pico restart window, confirm the Spark D assignment, then run `bash .review/cs2px-9924/run-covers.sh flat8` and repeat with `iwer3` from the workspace. The driver now selects the Search source tab. Check that the results actually contain playlists. Verify full and partial workout returns separately before fresh review.
 
 ## Source diagnosis — December 22, 2:15 PM ET
 
