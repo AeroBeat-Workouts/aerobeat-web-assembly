@@ -79,6 +79,7 @@ test('opening a screen starts only the queued reads it shows', async () => {
   reads.hurry('library');
   await flush();
   assert.deepEqual(w.sent, ['a', 'b', 'c', 'archive']);
+  await w.drain();
 });
 
 // The real Home loader and Preview reader over the real queue.
@@ -115,11 +116,11 @@ test('Home reads today then the previous dailies in order, three at a time, and 
   const done = h.load(); await flush();
   assert.deepEqual(h.ids(), order.slice(0, 3));
   await h.answer();
-  assert.deepEqual(h.shown.at(-1)[0], ['today', true], 'the first mark is drawn before the rest arrive');
+  assert.deepEqual([...h.shown.at(-1)[0]], ['today', true], 'the first mark is drawn before the rest arrive');
   await h.drain(); await done;
   assert.deepEqual(h.ids(), order);
   assert.equal(h.peak, 3);
-  assert.deepEqual([...h.vertical.homeChecks.scores], order.map(id => [id, true]));
+  assert.deepEqual([...h.vertical.homeChecks.scores].map(row => [...row]), order.map(id => [id, true]));
 });
 
 test('a failed Home read stays unmarked, is retried on the next visit, and does not stall the rest', async () => {
