@@ -45,8 +45,8 @@ export function utilityScreen(kit, initial, actions, selected, createBody) {
       bars = createBars(); frame = nextFrame; kit.reveal(bars, { delay: 0 });
     }
     account.icon = view.profileIcon;
-    account.label = view.signedIn === true ? view.handle?.split('#')[0] || 'Your account' : view.signedIn === false ? 'Guest' : '—';
-    account.subLabel = view.signedIn === true ? view.tierLabel || '' : view.signedIn === false ? 'Log in to save' : '';
+    account.label = view.signedIn === true ? view.handle?.split('#')[0] || 'Your account' : view.accountUnknown ? 'Your account' : view.signedIn === false ? 'Guest' : '—';
+    account.subLabel = view.signedIn === true ? view.tierLabel || '' : view.accountUnknown ? 'Checking account' : view.signedIn === false ? 'Log in to save' : '';
     parts.splice(0, parts.length, ...bars, ...body.parts);
     ar.sync(bars);
     if (busy()) bars.closeMore?.();

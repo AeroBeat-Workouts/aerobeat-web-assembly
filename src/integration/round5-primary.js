@@ -56,7 +56,7 @@ export function accountSummarySpec(kit, readView, onSelect) {
       const view = readView();
       if (view.signedIn !== true) {
         glyph(g, 'account', 44, H / 2, 15);
-        T(g, 'Guest Athlete', 74, H / 2 + 8, { size: 22, max: W - 110 });
+        T(g, view.accountUnknown ? 'Your account' : 'Guest Athlete', 74, H / 2 + 8, { size: 22, max: W - 110 });
         return;
       }
       glyph(g, 'account', 48, 43, 15);
