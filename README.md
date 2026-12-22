@@ -774,6 +774,10 @@ Known QA-script drift (not in `npm test`): `scripts/validate-friend-game-browser
 gameplay asset paths under `assets/gameplay/0.0.12/` while the build ships `0.0.13`, so that
 manual script cannot pass. Signed Play acceptance uses `validate-knee-scored-play-browser.js`.
 
+## In development: radio live join (source only)
+
+`element[Symbol.for("aerobeat.web-assembly.internal-live-entry")](songPositionMs)` arms the next Play start to join a song already in progress (`src/live-entry.js`). Audio plays from that position and keeps running through calibration and the 3-2-1; go is the first beat at least three seconds ahead; notes are translucent until then and nothing due before go + 500 ms is judged. There is no menu entry or flag; the R1e station player will call it.
+
 ## Embed
 
 ```html

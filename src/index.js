@@ -2,6 +2,7 @@
 
 import "@aerobeat/web-style/aero-theme.css";
 import { playCountdown } from './play-countdown.js';
+import { LIVE_ENTRY, liveEntryAudioPlays, liveFrameFields, scheduleLiveGo } from './live-entry.js';
 import {
   conversionRecipeIds,
   createEquipmentConfigIdentity,
@@ -849,6 +850,12 @@ export class AeroGame extends HTMLElement {
 
   async start() { return this.startSession("play", { requireDownloaded: false }); }
 
+  /** Internal radio entry, no UI (4cfzk.6.3): the next Play start joins the song at this position. @param {number|null} songPositionMs */
+  [LIVE_ENTRY](songPositionMs) {
+    if (songPositionMs !== null && !(Number.isFinite(songPositionMs) && songPositionMs >= 0)) throw new TypeError("Live entry position is invalid");
+    this.armedLiveEntryMs = songPositionMs;
+  }
+
   /** Serialize every content/selection/action intent in physical user order. The active token—not merely connection liveness—owns every continuation commit. */
   enqueueLifecycleIntent(kind, operation) {
     this.assertConnected();
@@ -1031,6 +1038,8 @@ export class AeroGame extends HTMLElement {
     }
     if (!this.hostedVr && !this.hostedFlat) this.ensureOwnSurface();
     if (purpose !== "play" && purpose !== "visual_test") throw new TypeError("Session purpose is invalid");
+    const liveEntryMs = purpose === "play" ? this.armedLiveEntryMs ?? null : null;
+    this.armedLiveEntryMs = null;
     if (this.recordedTestPlayback) { this.recordedTestPlayback.pause(performance.now()); this.stopFrameLoop(); }
     if (this.recordedTestLoadAbort) { this.recordedTestLoadAbort.abort(); this.recordedTestLoadAbort = null; }
     if (purpose === "play" && this.recordedTestPrepared) await this.clearRecordedTest(false);
@@ -1086,7 +1095,7 @@ export class AeroGame extends HTMLElement {
         await wait(Promise.allSettled([graph.audio.stop(), graph.cv.stop()]));
         if (ownershipBailed || checkOwnership()) return this.getSnapshot();
         graph.video.pause(this.videoElement());
-        if (typeof graph.audio.seek === "function") await wait(graph.audio.seek(0));
+        if (typeof graph.audio.seek === "function") await wait(graph.audio.seek((liveEntryMs ?? 0) / 1000));
         if (ownershipBailed || checkOwnership()) return this.getSnapshot();
         await wait(this.ensureEquipmentConfigIdentity());
         if (ownershipBailed || checkOwnership()) return this.getSnapshot();
@@ -1155,6 +1164,9 @@ export class AeroGame extends HTMLElement {
         if (!this.recordedTestPrepared && typeof graph.input.setActiveHand === "function") graph.input.setActiveHand(activeWorkoutHand(graph.content.getSnapshot().selectedVariant?.modifierIds ?? []));
         if (contentPlayable) this.configureGameplayFromContent(false, purpose, true, purpose === "play" && !xrInput);
         if (ownershipBailed || checkOwnership()) return this.getSnapshot();
+        // Ordinary starts only touch gameplay to leave a previous live run.
+        this.sessionLiveEntry = contentPlayable && liveEntryMs !== null;
+        if (this.sessionLiveEntry || graph.gameplay.getSnapshot().live) graph.gameplay.setLiveEntry(this.sessionLiveEntry);
         const resources = purpose === "visual_test" || xrInput ? Object.freeze(["audio"]) : Object.freeze(["camera", "audio"]);
         const leaseBefore = aeroGameMediaLeaseCoordinator.snapshot();
         const leaseAfter = await aeroGameMediaLeaseCoordinator.requestActionResources(participant, resources);
@@ -1246,7 +1258,8 @@ export class AeroGame extends HTMLElement {
   async commitInitialAudioForAction(owner, sessionGeneration, actionGeneration) {
     const graph = owner.graph; const session = graph.gameplay.getSnapshot().session;
     if (document.hidden) return;
-    if (session.state !== "playing") { await this.pauseAudioForGameplay(graph, session, ["calibrating", "paused_tracking", "countdown"].includes(session.state)); return; }
+    const live = this.sessionLiveEntry && liveEntryAudioPlays(session.state);
+    if (session.state !== "playing" && !live) { await this.pauseAudioForGameplay(graph, session, ["calibrating", "paused_tracking", "countdown"].includes(session.state)); return; }
     this.audioSyncPending = true;
     const operation = graph.audio.play(); const tracked = operation.then(() => undefined, () => undefined); this.audioSyncTail = tracked;
     try { await operation; }
@@ -3480,8 +3493,8 @@ export class AeroGame extends HTMLElement {
     const generation = this.connectedGeneration; const graph = this.graph;
     if (!graph || this.audioSyncPending || document.hidden) return;
     if (this.recordedTestPlayback) { this.syncRecordedTestAudio(graph, this.recordedTestPlayback); return; }
-    const session = graph.gameplay.getSnapshot().session; const shouldPlay = session.state === "playing"; const isPlaying = graph.audio.getStatus().state === "playing";
-    const freezeAtGameplayTimeline = ["calibrating", "paused_tracking", "countdown"].includes(session.state);
+    const session = graph.gameplay.getSnapshot().session; const shouldPlay = session.state === "playing" || (this.sessionLiveEntry && liveEntryAudioPlays(session.state)); const isPlaying = graph.audio.getStatus().state === "playing";
+    const freezeAtGameplayTimeline = !this.sessionLiveEntry && ["calibrating", "paused_tracking", "countdown"].includes(session.state);
     const clockAligned = audioClockAlignedWithGameplay(session, graph.audio.getClockSnapshot());
     if (shouldPlay === isPlaying && (!freezeAtGameplayTimeline || clockAligned)) return;
     this.audioSyncPending = true;
@@ -3746,8 +3759,8 @@ export class AeroGame extends HTMLElement {
         // clock facts or ignoring later media stalls and explicit pauses.
         const awaitingAudioStart = beforeAdvance.state === "playing" && ((this.audioSyncPending && audioStatus.state !== "playing")
           || (audioStatus.state === "playing" && audioStatus.nativeStartupPending === true && audioClock.playing === false));
-        const audioFreeze = ["calibrating", "paused_tracking", "countdown"].includes(beforeAdvance.state) && (this.audioSyncPending || !audioClockAlignedWithGameplay(beforeAdvance, audioClock));
-        const hostedWarmHold = !audioFreeze && this.holdCountdownForHostedWarm(graph, beforeAdvance, countdown, frameNow);
+        const audioFreeze = !this.sessionLiveEntry && ["calibrating", "paused_tracking", "countdown"].includes(beforeAdvance.state) && (this.audioSyncPending || !audioClockAlignedWithGameplay(beforeAdvance, audioClock));
+        const hostedWarmHold = !audioFreeze && !this.sessionLiveEntry && this.holdCountdownForHostedWarm(graph, beforeAdvance, countdown, frameNow);
         const awaitingAudioFreeze = audioFreeze || hostedWarmHold;
         let frameEquipmentPoses = null;
         // A T-pose can synchronously pause at a newer timestamp. Discard the
@@ -3769,6 +3782,7 @@ export class AeroGame extends HTMLElement {
           const poseFrame = this.rendererFrame(prospectiveSession === beforeAdvance ? null : authoredFrameSongMs(beforeAdvance, audioClock));
           frameEquipmentPoses = this.resolveEquipmentPoses(graph, prospectiveSession, poseInput, poseFrame);
           this.currentEquipmentPoses = frameEquipmentPoses;
+          if (this.sessionLiveEntry) scheduleLiveGo(graph.gameplay, audioClock, this.renderEventIndex?.guidanceTimeline);
           // Only the global chosen-hand modifier changes required wrist roles.
           // Keep the existing pre-freeze hold policy without inventing an inactive hand.
           const equipmentModifierIds = graph.gameplay.getSnapshot().selectedVariant?.modifierIds ?? [];
@@ -5480,6 +5494,7 @@ export class AeroGame extends HTMLElement {
     return {
       // A knee word without its strike (paused, hidden, or past the 16 cap) has nothing to draw against.
       presentation, nowMs, targets: targets.filter((target)=>target.kind!=="knee"||kneeHandSequences.some(({eventId})=>eventId===target.id)),
+      ...liveFrameFields(gameplay),
       ...(earlySpawn ? { earlySpawnDistanceWorldUnits: spawnDistanceWorldUnits } : {}),
       webcamBoxing: presentation === "boxing_collider" && session.purpose === "play" && this.sessionInputKind === "camera" && !this.recordedTestPlayback,
       ghostNotes: (this.workoutModifiers ?? defaultWorkoutModifiers).ghostNotes === true,
