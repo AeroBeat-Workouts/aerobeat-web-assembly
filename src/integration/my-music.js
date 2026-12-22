@@ -290,10 +290,11 @@ export function createMyMusic({ request: accountRequest, identity, say, getMenu,
       await waitForSong({ request, match: (s) => s.sha === sha, onView: (v) => { state.view = v; void draw(); } });
     } catch (error) { say(error instanceof Error ? error.message : String(error)); }
   }
-  /** Reloads GET /v1/music (signed in) and redraws the open kit without changing its tab. */
-  async function refresh() {
+  /** Reloads GET /v1/music (signed in) and redraws the open kit without changing its tab.
+   * @param {(path: string) => Promise<{body: any}>} [read] a background load's queue */
+  async function refresh(read = request) {
     if (tier() === null) state.view = null;
-    else { try { state.view = readView((await request("/v1/music")).body); } catch (error) { console.warn("aerobeat my music:", error instanceof Error ? error.message : String(error)); } }
+    else { try { const { body } = await read("/v1/music"); if (tier() !== null) state.view = readView(body); } catch (error) { console.warn("aerobeat my music:", error instanceof Error ? error.message : String(error)); } }
     await draw();
     return state.view;
   }

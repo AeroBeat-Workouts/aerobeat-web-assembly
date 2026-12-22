@@ -67,6 +67,7 @@ function host(rows = new Map()) {
     showRound5(route) { routes.push(route); vertical.route = route; }, say: text => notices.push(text),
     note: { textContent: '' },
     // Unrelated auth boundaries remain doubles; applyAthlete itself is real.
+    background: { hurry() {} }, backgroundRead: async () => ({}),
     clearPreviewPreparation() {}, paidWorkoutAccess: () => true, syncDifficulty() {}, syncKitTheme() {},
     accountChoices: () => null, currentProfileIcon: () => undefined,
     applyCaptureAccount: async () => {}, fetchPremiumPlaylists: async () => [], inbox: { load: async () => [] },

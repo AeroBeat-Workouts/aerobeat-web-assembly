@@ -133,8 +133,13 @@ export function createFriendsController({ api, onChange = () => {} }) {
   const safe = async (/** @type {() => Promise<any>} */ fn, /** @type {string} */ fail) => { try { return await fn(); } catch (e) { note(`${fail} (${/** @type {Record<string, any>} */ (e)?.message ?? e})`); return null; } };
 
   const clearSocial = () => Object.assign(state, { list: null, view: null, feed: null, news: null, referrals: null, invite: null });
-  async function loadSocial() {
-    const [list, view, feed, news, referrals] = await Promise.all([api.friends.list(), api.friends.view(), api.friends.feed(), api.friends.news(), api.friends.referrals()].map((p) => p.catch(() => null)));
+  let socialTurn = 0;
+  /** @param {(name: string, send: () => Promise<any>) => Promise<any>} [queue] a background load's queue */
+  async function loadSocial(queue = (_name, send) => send()) {
+    const owner = athlete()?.athleteId, turn = ++socialTurn;
+    const [list, view, feed, news, referrals] = await Promise.all(["list", "view", "feed", "news", "referrals"].map((name) => queue(name, () => api.friends[name]()).catch(() => null)));
+    // A slower, older load (or one for another account) never replaces newer data.
+    if (athlete()?.athleteId !== owner || turn !== socialTurn) return;
     Object.assign(state, { list, view, feed, news, referrals });
   }
   /** Privacy is not optimistic: only a successful server response changes the displayed choices.
@@ -155,12 +160,12 @@ export function createFriendsController({ api, onChange = () => {} }) {
 
   return {
     state,
-    /** Refresh everything Friends shows. */
-    async refresh() {
+    /** Refresh everything Friends shows. @param {(name: string, send: () => Promise<any>) => Promise<any>} [queue] */
+    async refresh(queue) {
       if (!ready()) { Object.assign(state, { me: null, list: null, view: null, feed: null, news: null }); changed(); return; }
       state.me = await safe(() => api.friends.me(), "Could not load Friends");
       if (state.me && state.note.startsWith("Could not load Friends")) state.note = "";
-      if (state.me?.enabled) await loadSocial();
+      if (state.me?.enabled) await loadSocial(queue);
       else clearSocial();
       changed();
     },
