@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**Dec 22, 5:19 PM ET — 0ruxr #1380 Latest Game published and verified.** bb75 authorized Game d13f84f0 and UI 1d31aa1f only. Both watched branches fast-forwarded and verified. Manual install completed 5:17:24 PM ET. HTML, integration bundle, API bundle and metadata returned HTTP 200 and matched the tested files by 5:17:39 PM ET. Demo unchanged. Retain 0a224bd2 rollback. Deploy stays inactive; bb75 owns the 6:00 PM ET test pause.
+
+Single guarded Spark D Guest check passed at 5:18:19 PM ET. Reviewer `d02bf48e-0f82-4354-a2a9-3615e145b296` confirmed Sleigh Bell Swing Home and matching Preview, no obvious regression. See `.review/combined81/guest.log`, `installed/` and tracker `results22-guest`. Only the intentionally intercepted readiness POST failed at the network layer. No live readiness or playback claim. Reported to bb75. Queue cs2px a9180270 and ffqhu with the combined renderer pin; no further publish or installed check authorized.
+
 **Dec 22, 5:06 PM ET — 0ruxr #1380: combined offline proof reviewed, no publish.** bb75 moved the offline build ahead of Pro. Spark D built d13f84f0 with UI 1d31aa1f. The integration bundle `integration-3fg9moZ2.js` has SHA-256 `facf221df631c2db14ea2d6f9f549e88451f1e9663e4d11fd5a5ed4b94eadfe6`. Compared with 0a224bd2 in flat and emulated stereo. Evidence is under `/home/derrick/.dsh/projects/aerobeat/.review/combined81/`.
 
 - `queue-evidence`: held first position still shows about 4–12 minutes with the new “In line” text. Initial right viewport invalid; explicitly enabled stereo and repeated both XR checks. Faint ETA on both builds. No real queue or completion claim.
