@@ -98,7 +98,7 @@ function home() {
   const context = vm.createContext({ auth, vertical, createBackgroundReads, contentReady: Promise.resolve(),
     content: { playlistOfTheDay: { id: 'today' } }, priorDailies: () => days, friendsCtl: undefined, round5Host: { active: true },
     refreshRound5: () => shown.push([...vertical.homeChecks.scores]), refreshScores() {} });
-  vm.runInContext([slice('// Non-urgent reads share', '/** GET /v1/inbox'),
+  vm.runInContext([slice('// Non-urgent reads share', '/** The public site'),
     'const requestScores = (path, options) => auth.api.request(path, options);',
     slice('async function loadHomeChecks()', 'function homePlaylistView('),
     slice('async function loadPlaylistProgress(', '// Three independent axes')].join('\n'), context);
