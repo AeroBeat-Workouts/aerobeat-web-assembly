@@ -2,7 +2,17 @@
 
 In progress · aerobeat-web-assembly-fmzs2 · session-1916e207-b959-47b5-9d19-a0b68fb43901 · Goal cap: Maximum safe integer
 
-**Decision:** Keep the approved left panel. Completion must agree with covers even when scores cannot load. Open playlist Personal first where available. Show only supplied counts. Next: exercise the combined Game with offline responses on Spark D, then check finish → reopen in flat and emulated Quest. Do not publish.
+**Decision:** Keep the approved left panel. Completion must agree with covers even when scores cannot load. Open playlist Personal first where available. Show only supplied counts. Next: inspect settled webcam and emulated Quest frames, hover dates and recovery on Spark D. Find the approved v3 originals before a fidelity verdict. Do not publish. Mirror: Assembly #2192.
+
+## Local Game review · Dec 22, 3:56 PM ET
+
+Game 71b8f07f + UI 3cdf1d0 + cs2px 45f3c568, combined locally at 198ea83c. Build integration-Dr7dA2Qc.js, 31/31 focused checks. Derrick approved “Friends disabled” without detail at 3:32 PM ET via bb75. Service owner reports 68db39ac active; signed counts remain offline-only evidence.
+
+Problem: first Guest IWER finish checked the playlist but not the song. The shared history excluded the aerobeat provider. 992441ca fixed it in 45f3c568. The repeated workout produced matching song checks and 500 Best/Latest, one completion. Flat song showed matching checks even at zero. Child 2fde8b40-1c81-4da0-b557-8e846cc0d77e verified running then supplied the offline 12-second map; parent validated the package and played it in Game.
+
+QA 8e59fd5c-95e6-4396-a2ac-846bdd76ed4a verified running then reviewed all 20 initial captures under /tmp/preview1916/{friends-flat,friends-xr,signed6}. Synthetic Free 503 retained the check and displayed unavailable; Friends remained populated. Paid showed 46,650 Best, 31,700 Latest, four completions and Friends disabled. Global highlighted Sky. No live credentials or production requests.
+
+Observed symptom: flat Home and reopened Preview overlapped outgoing panels; XR Results showed zero while the song showed 500. The route changed before the transition finished. Tally timing is a hypothesis, not a confirmed product defect. The original fixed wait was insufficient. Recapture after extra frames; compare settled Results with both boards. Dates absent at rest are expected: titled Preview uses hover-only dates (UI README and preview.js:529–545). The first script moved the pointer off scores. Verify both score hovers and bounded retry after 503 before changing product code. No installed or golden verdict.
 
 ## Tasks and references
 
