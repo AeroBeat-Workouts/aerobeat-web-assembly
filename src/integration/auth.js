@@ -52,7 +52,7 @@ export function authRedirect(loc) {
  * The page's sign-in: web-api over the Cognito provider, plus the E2E token override.
  * @param {{location?: {href: string, origin: string, pathname: string, assign(url: string): void},
  *   history?: {replaceState(d: unknown, t: string, u: string): void}, fetch?: typeof fetch,
- *   createSignIn?: (o: {domain: string, clientId: string, redirectUri: string, logoutUri: string, navigate:(url:string)=>void}) => CognitoSignIn,
+ *   createSignIn?: (o: {domain: string, clientId: string, redirectUri: string, logoutUri: string, navigate:(url:string)=>void, fetch?: typeof fetch, storage?: {getItem(k: string): string | null, setItem(k: string, v: string): void, removeItem(k: string): void}}) => CognitoSignIn,
  *   createApi?: typeof createAeroWebApi, device?: import("./device-sign-in.js").DeviceSessionStore, random?: () => number}} [options]
  */
 export function createAuth({ location = globalThis.location, history = globalThis.history, fetch: fetchImpl, createSignIn = createCognitoSignIn, createApi = createAeroWebApi, device = createDeviceSession(fetchImpl ? { fetch: fetchImpl } : {}), random = Math.random } = {}) {
@@ -66,7 +66,23 @@ export function createAuth({ location = globalThis.location, history = globalThi
   // merely because a prior browser/device session is present.
   let completedRedirect = false;
   let deleting = false;
-  const cognito = createSignIn({ ...AEROBEAT_COGNITO, redirectUri: redirect.redirectUri, logoutUri: redirect.logoutUri,
+  // The provider forgets its tokens on any failed refresh. Keep them when Cognito was only busy
+  // or unreachable (network, 429, 5xx): that is not a sign-out, and the next call tries again.
+  let refreshBusy = false;
+  const cognito = createSignIn({ ...AEROBEAT_COGNITO,
+    fetch: async (/** @type {RequestInfo | URL} */ input, /** @type {RequestInit | undefined} */ init) => {
+      const send = fetchImpl ?? globalThis.fetch.bind(globalThis);
+      if (!String(input).endsWith("/oauth2/token")) return send(input, init);
+      refreshBusy = true;
+      const res = await send(input, init);
+      refreshBusy = res.status === 429 || res.status >= 500;
+      return res;
+    },
+    storage: {
+      getItem: (/** @type {string} */ key) => globalThis.localStorage.getItem(key),
+      setItem: (/** @type {string} */ key, /** @type {string} */ value) => globalThis.localStorage.setItem(key, value),
+      removeItem: (/** @type {string} */ key) => { if (!refreshBusy) globalThis.localStorage.removeItem(key); }
+    }, redirectUri: redirect.redirectUri, logoutUri: redirect.logoutUri,
     // Keep token clearing and revocation, but don't leave the game after deletion.
     navigate: url => { if (!deleting || new URL(url).pathname !== '/logout') location.assign(url); }
   });
@@ -110,11 +126,11 @@ export function createAuth({ location = globalThis.location, history = globalThi
     } finally { clearTimeout(timer); }
   };
   const api = createApi({
-    // A device session that could not be refreshed just now is not a signed-out page: fail the
+    // A session that could not be refreshed just now is not a signed-out page: fail the
     // call instead of sending it as a guest (web-api would drop the loaded athlete).
     signIn: { ...provider, getToken: async () => {
       const token = await provider.getToken();
-      if (!token && device.signedIn) throw new Error("sign-in could not be refreshed");
+      if (!token && signedIn()) throw new Error("sign-in could not be refreshed");
       return token;
     } }, callbackPath: redirect.callbackPath, location,
     // After a sign-in redirect, drop ?code&state but stay on this page (web-api would go to "/").
@@ -139,7 +155,7 @@ export function createAuth({ location = globalThis.location, history = globalThi
   /** After a first load: keep trying unless the answer is already known. */
   const settleFirstLoad = () => { if (api.athlete || !signedIn()) load.done(); else load.failed(meError); };
   /** Who is signed in changes: drop retries and late answers. */
-  const changeSignIn = () => { epoch += 1; meError = undefined; load.done(); };
+  const changeSignIn = () => { refreshBusy = false; epoch += 1; meError = undefined; load.done(); };
 
   return {
     api,

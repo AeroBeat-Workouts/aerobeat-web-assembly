@@ -2,6 +2,7 @@
 // Retrying GET /v1/me (bead ep2gp): a busy API never turns a signed-in athlete into a guest.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createCognitoSignIn } from "@aerobeat/web-vendor-cognito";
 import { createAuth } from "../src/integration/auth.js";
 import { RECHECK_MS, retryAfterMs, retryDelay } from "../src/integration/athlete-load.js";
 import { createDeviceSession } from "../src/integration/device-sign-in.js";
@@ -201,6 +202,35 @@ test("expired device token while refresh is busy: unknown, no anonymous /v1/me, 
   await tick(t, 1000);
   assert.equal(auth.tier, "paid");
 });
+
+for (const [name, refresh, kept] of /** @type {[string, () => Response, boolean][]} */ ([["503", fail(503, "<html>"), true], ["429", fail(429), true], ["network error", network, true], ["refusal", fail(400, '{"error":"invalid_grant"}'), false]])) {
+  test(`Cognito token refresh, ${name}: ${kept ? "keeps the sign-in and the athlete" : "signs out"}`, async (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const jwt = (/** @type {number} */ exp) => `h.${Buffer.from(JSON.stringify({ exp })).toString("base64url")}.s`;
+    const data = new Map();
+    const before = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: (/** @type {string} */ k) => data.get(k) ?? null, setItem: (/** @type {string} */ k, /** @type {string} */ v) => data.set(k, v), removeItem: (/** @type {string} */ k) => data.delete(k) } });
+    t.after(() => { if (before) Object.defineProperty(globalThis, "localStorage", before); else delete (/** @type {any} */ (globalThis).localStorage); });
+    const store = (/** @type {number} */ ms) => data.set("aerobeat.auth.cognito", JSON.stringify({ idToken: jwt(1), refreshToken: "r", expiresAt: Date.now() + ms }));
+    store(3600_000);
+    let answer = refresh;
+    const auth = createAuth({
+      location: { href: "http://localhost:5173/review/integration/", origin: "http://localhost:5173", pathname: "/review/integration/", assign() {} },
+      history: { replaceState() {} }, random: () => 1,
+      fetch: /** @type {typeof fetch} */ (async (input) => String(input).endsWith("/oauth2/token") ? answer() : ok()()),
+      createSignIn: (options) => createCognitoSignIn({ ...options, session: /** @type {any} */ (globalThis.localStorage) })
+    });
+    await boot(t, auth);
+    assert.equal(auth.tier, "paid");
+    store(-1);
+    await auth.api.refresh().catch(() => {});
+    assert.deepEqual([auth.signedIn, auth.tier], kept ? [true, "paid"] : [false, null]);
+    if (!kept) return;
+    answer = () => new Response(JSON.stringify({ id_token: jwt(Math.floor(Date.now() / 1000) + 3600) }), { status: 200 });
+    await auth.api.refresh();
+    assert.equal(auth.tier, "paid");
+  });
+}
 
 test("capture /v1/me: 503 is asked again; 401 is not", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
