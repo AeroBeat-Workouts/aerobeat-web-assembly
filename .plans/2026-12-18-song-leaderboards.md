@@ -2,7 +2,7 @@
 
 Dec 18, 2026 · aerobeat-web-assembly-xyquq #1933 · owner session-a6479cff-da53-4f1a-9b6c-ea32ca4227c1 for bb75 · goal cap Maximum safe integer. Derrick approved feia6 at 10:46 AM ET; approval and Create correction recorded verbatim and summarized respectively on xyquq. Build approved by bb75. Backend 2 confirmed the installed API at 5:44 PM ET: 4fcda894, revision 0e4791d8-8b6a-40bb-9e2a-5847336f332f, health 6/6 before and after. Both Latest Guest Preview and Search checks passed. Mix points and whole-song accuracy verified locally. 467 integrated 79288db6 in 878a3fc7. Next: confirm served Mix Results and capture scheduled playlist Results, reopened Personal and matching Global response/render (55fdl #1904 and 55fdl.3 #1911). Installed score retention, authorized uploads and catalog reconciliation remain open. Accuracy explained (owum2); no scoring change. Spark-D synthetic upload and score retention passed locally. No Pico builds or services tonight. Guest Search 570 completed on local Game 5bad5295 with installed reads. Review the scored flow independently before asking 467 to publish. Keep synthetic score writes on the isolated local service only. Keep playlist boards accessible. Bases from 467: Game 2609a820, SDK 4a9e8d42, Demo adb14347. Topic review/xyquq-song, Demo review/xyquq-demo. No deployment or independent shared workouts.
 
-## Current work — Dec 22, 6:48 PM ET
+## Current work — Dec 22, 6:50 PM ET
 
 **fmzs2.1 #2192 — API installed once; watch complete.** bb75 gave GO for the isolated API only. Verified both hashes and active revision 10e17c4c before submission. Lambda confirmed ZIP b8241eef Active/Successful at 6:30:31 PM ET and 6:47:53 PM ET, revision 138945c8-8ebb-4f62-940a-99702d0f27e4. Never resubmit. Retain rollback 68db39ac. The 15-minute watch plus metric delay covered 16 minute buckets, 16 Lambda invocations, zero errors and zero throttles. Gateway reported no request or 5xx samples. No signed or HTTP acceptance inferred. Evidence: `.e5-recovery/scoreboard2192/deployment.log` lines 43–49. Reported to bb75, 81cf and 1916. Await coordinated Game/UI and Latest acceptance.
 
@@ -10,11 +10,11 @@ Dec 18, 2026 · aerobeat-web-assembly-xyquq #1933 · owner session-a6479cff-da53
 
 **4cfzk.7 #2092 — Dec 22 check finished.** The approved read-only lookup at 6:07 PM ET found no saved For You record. There were no picks to compare, so history was not read. Discovery, repeats and difficulty remain unassessed. No sign-in, first-open request or write. Reported to bb75. No replay.
 
-**4cfzk.6.9 #2169 — in progress.** Spark-A processed about 40% of the release stream by 6:08 PM ET. On successful exit, measure exact year matches and potential hours by decade from the finished output. Playable hours still require the broader registry.
+**4cfzk.6.9 #2169 — offline match complete at 6:50 PM ET.** Spark-A finished the verified release stream and finalized `years.json` (138,327 bytes). 2,315 exact artist/title matches cover 2,748 of 9,413 maps. At 3–5 notes per second, the 1980s through 2020s have 90/91/257/842/581 maps and 5.92/5.56/15.11/48.47/30.69 potential hours. The 94 captured families supply only 0.11/0.12/0.07/0.31/0.15 hours respectively. All five stations produced zero slots. Recheck offline with the expanded Backend3 registry. No dump export or publication.
 
 **e6n0u — complete.** Service Quotas returned CASE_CLOSED. Lambda GetAccountSettings confirmed the applied us-east-1 concurrency limit is 1,000, up from 10. Reported to bb75 and stopped the quota reminder. No worker, traffic, IAM or budget changes.
 
-**Radio launch hold.** Keep the three-hour check open until Backend3 supplies broader DONE registry records after CPU split and ramp. No live probes. The offline decade check is queued behind the Spark-A matcher.
+**Radio launch hold.** Keep the three-hour check open until Backend3 supplies broader DONE registry records after CPU split and ramp. No live probes. The offline decade check is complete for the 94 captures only.
 
 **fmzs2.1 #2192 — awaiting coordinated GO.** Scoreboard Lead reports flat webcam and emulated Quest (IWER) finishes reopened correctly on Game 4a1247d5 + cs2px 7a96aac5 + UI 58f7b84 (LAu8cat-) with loopback service b6fa44f. Flat returned E/0 and XR E/500, both with one completion and Fever false. Only activity POST and Personal GET used the service. Identity, Recent and content were synthetic. Evidence: `/tmp/preview1916/paired-{flat,xr}.log` and corresponding screenshot directories on Pico.
 
