@@ -8,6 +8,33 @@ export function bindHostedSurroundings({ menu, game, entitled, isInGame, isPlayi
   const aperture = createAperture({ app: menu.app, camera: menu.context.camera,
     layerIndex: menu.arEnvironment.layerIndex, themeLayers: menu.arEnvironment.themeLayers });
   let signature = '', destroyed = false;
+  // udnwq: invisible switch diagnostics. The last attempt stays on
+  // globalThis.__aerobeatXrSwitch; a refused entry also logs one [xr-switch] warning.
+  const now = () => globalThis.performance?.now?.() ?? Date.now();
+  /** @type {{at: number, from: string | null, endMs: number | null} | null} */
+  let gesture = null;
+  const enterLogged = mode => {
+    const g = gesture; gesture = null;
+    const at = now();
+    const entry = { from: g?.from ?? menu.xr.mode ?? null, to: mode, endMs: g?.endMs ?? null,
+      releaseToRequestMs: g ? Math.round(at - g.at) : null,
+      activation: globalThis.navigator?.userActivation?.isActive ?? null, ok: false, enterMs: null, error: null };
+    globalThis.__aerobeatXrSwitch = entry;
+    // Request synchronously: no await before the native entry call.
+    return Promise.resolve(menu.xr.enter(mode)).then(() => {
+      entry.ok = true; entry.enterMs = Math.round(now() - at);
+    }, error => {
+      entry.enterMs = Math.round(now() - at);
+      entry.error = { name: error?.name ?? 'Error', message: String(error?.message ?? error) };
+      console.warn('[xr-switch]', JSON.stringify(entry));
+      throw error;
+    });
+  };
+  const endLogged = async () => {
+    const at = now();
+    await menu.xr.exit();
+    if (gesture) gesture.endMs = Math.round(now() - at);
+  };
   const notify = () => {
     if (destroyed) return;
     const view = controller.view(), next = JSON.stringify(view);
@@ -26,8 +53,8 @@ export function bindHostedSurroundings({ menu, game, entitled, isInGame, isPlayi
     available: () => menu.xr.isAvailable('ar') === true,
     entitled,
     mode: () => menu.xr.mode,
-    enter: mode => menu.xr.enter(mode),
-    end: () => menu.xr.exit(),
+    enter: enterLogged,
+    end: endLogged,
     prepareSwitch: () => {
       // A voluntary switch retains only a paused run. Loss of entitlement must
       // instead use the existing ordinary XR-end path, even during gameplay.
@@ -81,7 +108,10 @@ export function bindHostedSurroundings({ menu, game, entitled, isInGame, isPlayi
   menu.onDestroy(destroy);
   // Menu actions fire at selectstart. Keep the old session alive through
   // select (trigger release), the browser's user activation, before ending it.
-  const onSelect = action => menu.xr.active ? menu.xr.runAfterSelect(action) : action();
+  const onSelect = action => {
+    const run = () => { gesture = { at: now(), from: menu.xr.mode ?? null, endMs: null }; return action(); };
+    return menu.xr.active ? menu.xr.runAfterSelect(run) : run();
+  };
   return { view: controller.view, vrSelected,
     toggle: () => menu.xr.mode === 'vr' ? onSelect(controller.toggle) : controller.toggle(),
     enterVr: () => onSelect(controller.enterVr),
