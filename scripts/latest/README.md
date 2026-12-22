@@ -6,7 +6,9 @@ when a test changes state. Plan: `.plans/2026-12-11-latest-pipeline.md` (Bead `a
 | Page | Source |
 |---|---|
 | https://www.aerobeat-workouts.com/review/latest-game/integration.html | `menu-integration` branch + `aerobeat-web-ui` main |
-| https://www.aerobeat-workouts.com/review/latest-ui/ | `menu-layouts` branch + `aerobeat-web-ui` main |
+| https://www.aerobeat-workouts.com/review/latest-ui/ | `menu-layouts` branch + `aerobeat-web-ui` main + installed Game renderer |
+
+Demo follows the renderer commit in the installed Game’s `scripts/release-fingerprint.js`. Its deploy/test key is `menu-layouts renderer ui`, with UI last. A renderer-only change rebuilds Demo. Other Game changes do not. Missing pins stop the Demo build. The worker extracts that commit from the renderer mirror into a temporary directory and passes it as `AEROBEAT_WEB_RENDERER_ROOT`; the fallback sibling is untouched. Check `renderer` in Demo’s `latest.json` against the Game pin before a future candidate freeze. Keep that same pin in the frozen Assembly fingerprint, not renderer branch HEAD.
 
 Both pages (hub cards say "untested" because a newly pushed build always starts untested) carry a small bottom-left label with the commits and build time. Until its tests finish, the label
 reads "latest, tests running or pending". After the run it shows "latest — e2e N pass / M fail (time)". Hover
@@ -52,6 +54,14 @@ On a real headset, open the URL without the query.
 - Freeze both pages while a Lead captures against them (deploys resume after):
   `date -d '20:55' +%s > ~/.cache/aerobeat-latest/hold-deploys-until`.
 - Force a cycle: `scripts/latest/watch.sh deploy-once game|mock`, `scripts/latest/watch.sh test-once game|mock`.
+
+### One-time Demo renderer conversion
+
+Run `bash scripts/latest/test-mock-pin.sh` for an offline rehearsal. For the actual conversion get publish clearance first. Verify the current Demo output matches the installed page, no deployment freeze is active, and the watched heads have not moved. Pause tests with `pause-until` and allow the current cycle to finish. Stop only the deploy service. Do not restart the test service: its startup stops remote tests.
+
+- `bash scripts/latest/watch.sh install-mock /absolute/path/to/tested-output` saves the previous Demo and served test status under `mock-rollback`, then publishes the prepared directory without a remote build. Include the loader, emulator, banner, `latest.json` and pending `status.json` in the tested output.
+- To undo while still paused and stopped, run **`bash scripts/latest/watch.sh rollback-mock`**. It republishes the previous Demo and restores the old two-field key. It does not change Game or the worker checkout.
+- Check the served entry, assets and metadata. Restart deploys only with the matching watcher (new version after install, original version after rollback) and clearance for automatic builds. A mismatched watcher will immediately rebuild Demo. Resume tests only when Spark-D is available.
 
 ## Rules the notifications follow
 

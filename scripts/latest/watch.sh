@@ -80,13 +80,26 @@ publish() { # <local dir> <prefix e.g. review/latest-game> <entry html>
   "$AWS" "${P[@]}" cloudfront create-invalidation --distribution-id "$DIST" --paths "/$2/*" --query Invalidation.Id --output text
 }
 
+# Follow the Game actually installed, not a newer branch head whose build might have failed.
+mock_renderer() {
+  local game pin
+  read -r game _ < "$STATE/game.deployed" || return 1
+  [[ $game =~ ^[0-9a-f]{40}$ ]] || return 1
+  pin=$(git -C "$MIRRORS/aerobeat-web-assembly.git" show "$game:scripts/release-fingerprint.js" |
+    sed -nE 's/.*name: "@aerobeat\/web-renderer", directory: "aerobeat-web-renderer", commit: "([0-9a-f]{40})".*/\1/p') || return 1
+  [[ $pin =~ ^[0-9a-f]{40}$ ]] || return 1
+  printf '%s\n' "$pin"
+}
+
 deploy() { # game|mock
-  local kind=$1 ui game mock key prev out entry prefix now
+  local kind=$1 ui game mock key prev out entry prefix now renderer_json='' renderer
   ui=$(gh_head aerobeat-web-ui main); now=$(date +%s)
   if [ "$kind" = game ]; then
     game=$(gh_head aerobeat-web-assembly menu-integration); key="$game $ui"; entry=integration.html; prefix=review/latest-game
   else
-    mock=$(gh_head aerobeat-web-assembly menu-layouts); key="$mock $ui"; entry=index.html; prefix=review/latest-ui
+    renderer=$(mock_renderer) || { log 'mock: missing installed Game renderer pin'; return 1; }
+    renderer_json=",\"renderer\":\"$renderer\""
+    mock=$(gh_head aerobeat-web-assembly menu-layouts); key="$mock $renderer $ui"; entry=index.html; prefix=review/latest-ui
   fi
   [ -n "${ui}" ] && [ -n "${key%% *}" ] || { log "$kind: could not read heads"; return 1; }
   prev=$(cat "$STATE/$kind.deployed" 2>/dev/null || true)
@@ -110,7 +123,7 @@ open(p, 'w', encoding='utf-8').write(s)
 PY
   local toggle="<a href=\"?vr=emulate\" style=\"pointer-events:auto;color:#FFD978;margin-left:8px\">2D VR emulator</a>"
   banner "$out/$entry" "$toggle"
-  printf '{"kind":"%s","source":"%s","ui":"%s","builtAt":"%s"}\n' "$kind" "${key%% *}" "$ui" "$(date -u -d @$now +%FT%TZ)" > "$out/latest.json"
+  printf '{"kind":"%s","source":"%s","ui":"%s"%s,"builtAt":"%s"}\n' "$kind" "${key%% *}" "$ui" "$renderer_json" "$(date -u -d @$now +%FT%TZ)" > "$out/latest.json"
   # Preserve machine-readable test status independently of the athlete-facing page.
   if [ "$key" = "$(cat "$STATE/$kind.tested" 2>/dev/null)" ] && curl -fsS "$SITE/$prefix/status.json" -o "$out/status.json" && grep -q '"pass"' "$out/status.json"; then :
   else printf '{"source":"%s","ui":"%s","pending":true}\n' "${key%% *}" "$ui" > "$out/status.json"; fi
@@ -137,7 +150,7 @@ build_failed() { # notify once per key that the build itself broke
 Error: $err
 Log: $logf"
   send "$owner" "$msg"   # the page owner always hears about a broken build (once per commit pair)
-  local testedui; testedui=$(cut -d' ' -f2 "$STATE/$kind.tested" 2>/dev/null || true)
+  local testedui; testedui=$(awk '{print $NF}' "$STATE/$kind.tested" 2>/dev/null || true)
   [ "$ui" != "$testedui" ] && send "$LEAD_UI" "$msg"   # UI differs from the latest tested build of this page
   send "$C4" "[latest] $kind build failed at $(short "$src")/UI $(short "$ui"): $(printf '%s' "$err" | head -1 | cut -c1-160)"
 }
@@ -200,7 +213,7 @@ test_kind() { # game|mock|rc [url]
   if [ "$kind" = mock ]; then results_mock "$run"; else results_game "$run"; fi |
     awk -F'\t' '{s=$1; sub(/-retry$/,"",s); k=s"\t"$2; if($1!=s){r[k]=$3}else{f[k]=$3}} END{for(k in f){v=f[k]; if(v=="fail" && (k in r) && r[k]=="pass") v="pass"; if(v=="fail" && !(k in r)) v="fail"; print k"\t"v}}' | sort -u > "$run/results.tsv"
   if [ ! -s "$run/results.tsv" ]; then log "$kind: no results (infrastructure problem?), see $run/worker.log"; send "$ME" "[latest] $kind test produced no results; see $run/worker.log"; return 1; fi
-  [ "$kind" = rc ] || { [ -f "$STATE/$kind.tested" ] && cut -d' ' -f2 "$STATE/$kind.tested" > "$STATE/$kind.prevui"; echo "$key" > "$STATE/$kind.tested"; }
+  [ "$kind" = rc ] || { [ -f "$STATE/$kind.tested" ] && awk '{print $NF}' "$STATE/$kind.tested" > "$STATE/$kind.prevui"; echo "$key" > "$STATE/$kind.tested"; }
   # State change per test (suite+name). First run of a test only reports failures.
   local sf=$STATE/$kind.state.tsv; [ "$kind" = rc ] && sf=$STATE/rc-$(printf %s "$url" | md5sum | cut -c1-8).state.tsv; touch "$sf"
   new_fail=$(join -t $'\t' -a2 -e new -o 2.1,2.2,1.3,2.3 <(awk -F'\t' '{print $1"\x1f"$2"\t"$1"\t"$3}' "$sf" | sort -t $'\t' -k1,1) \
@@ -260,7 +273,41 @@ rc_candidates() { # current release-candidate URLs (integration.html under /revi
     while read -r v; do "$AWS" "${P[@]}" s3 ls "$BUCKET/review/release/$v/integration.html" >/dev/null 2>&1 && echo "$SITE/review/release/$v/integration.html"; done
 }
 
+# Manual conversion only: use the exact tested output without invoking the Spark worker.
+manual_mock() {
+  local action=$1 dir=${2:-} old=$STATE/mock-rollback key pin current out=$STATE/out-mock
+  exec 9>"$STATE/deploy.lock"; flock -n 9 || { log 'stop deploy-loop first'; return 1; }
+  local now; now=$(date +%s)
+  [[ ! -e $STATE/hold-deploys-until || $(<"$STATE/hold-deploys-until") -le $now ]] || return 1
+  [[ -s $STATE/pause-until && $(<"$STATE/pause-until") -gt $now ]] || { log 'pause test-loop first'; return 1; }
+  current=$(<"$STATE/mock.deployed")
+  if [[ $action == install-mock ]]; then
+    pin=$(mock_renderer)
+    key=$(jq -er 'select(.kind=="mock") | [.source,.renderer,.ui] | join(" ")' "$dir/latest.json")
+    [[ $key == "${current%% *} $pin ${current##* }" && $current == "${current%% *} ${current##* }" ]] || return 1
+    [[ -s $dir/index.html && -s $dir/status.json ]] || return 1
+    mkdir "$old"
+    cp -a "$out" "$old/out"
+    curl -fsS "${MOCK_URL}status.json" -o "$old/out/status.json"
+    printf '%s\n' "$current" > "$old/key"
+    printf '%s\n' "$key" > "$old/replacement"
+  else
+    key=$(<"$old/key")
+    [[ $current == "$key" || $current == "$(<"$old/replacement")" ]] || return 1
+    dir=$old/out
+  fi
+  # Refresh mtimes so sync restores same-size mutable files as well as the entry.
+  local stage; stage=$(mktemp -d "$STATE/mock-stage.XXXXXXXX")
+  cp -R "$dir/." "$stage/"
+  publish "$stage" review/latest-ui index.html
+  mv "$out" "$stage.previous"
+  mv "$stage" "$out"
+  printf '%s\n' "$key" > "$STATE/mock.deployed"
+  log "$action: $key; verify edge before restarting deploy-loop"
+}
+
 case "${1:-}" in
+  install-mock|rollback-mock) manual_mock "$@" ;;
   deploy-once) for k in ${2:-game mock}; do FORCE=1 deploy "$k" || true; done ;;
   test-once) test_kind "$2" "${3:-}" ;;
   deploy-loop)

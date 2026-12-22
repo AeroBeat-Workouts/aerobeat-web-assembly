@@ -3,7 +3,7 @@
 # Called over SSH by scripts/latest/watch.sh on pico. Nothing here publishes; pico holds the AWS profile.
 #
 #   latest-worker.sh build-game <game-sha> <ui-sha>   -> ~/aerobeat-latest/out/game  (integration.html at root)
-#   latest-worker.sh build-mock <mock-sha> <ui-sha>   -> ~/aerobeat-latest/out/mock  (index.html at root)
+#   latest-worker.sh build-mock <mock-sha> <renderer-sha> <ui-sha>   -> ~/aerobeat-latest/out/mock  (index.html at root)
 #   latest-worker.sh test-game <url> <outdir> <sha>   per-journey logs + metrics.json (driver at <sha>)
 #   latest-worker.sh test-mock <url> <outdir> <sha>   per-mode logs (driver at <sha>)
 #
@@ -54,17 +54,23 @@ case "${1:-}" in
     echo "built game $GAME ui $UI -> $L/out/game"
     ;;
   build-mock)
-    MOCK=$2 UI=$3 M=$L/mock A=$L/mock/aerobeat-web-assembly
+    MOCK=$2 RENDERER=$3 UI=$4 M=$L/mock A=$L/mock/aerobeat-web-assembly
+    [[ $RENDERER =~ ^[0-9a-f]{40}$ ]] || exit 3
+    exec 8>"$L/mock.lock"; flock 8
     fetch_all "$M"
+    # Don't move the fallback sibling checkout: the old worker can still use it on rollback.
+    preview=$(mktemp -d "$M/.renderer.XXXXXXXX")
+    trap 'rm -rf -- "$preview"' EXIT
+    git -C "$L/mirrors/aerobeat-web-renderer.git" archive "$RENDERER" | tar -x -C "$preview"
+    test -f "$preview/src/avatar/preview.js"
     checkout "$A" "$MOCK"
     checkout "$M/aerobeat-web-ui" "$UI"
     cd "$A"
-    exec 8>"$L/mock.lock"; flock 8
-    boxed build-mock bash -c '[ -d node_modules ] || npm install -s --ignore-scripts --no-audit --no-fund; (cd ../aerobeat-web-ui && [ -d node_modules ] || npm install -s --ignore-scripts --no-audit --no-fund); AEROBEAT_WEB_UI_ROOT=$PWD/../aerobeat-web-ui node design/menu-layouts/build.mjs'
+    boxed build-mock env AEROBEAT_WEB_RENDERER_ROOT="$preview" bash -ec '[ -d node_modules ] || npm install -s --ignore-scripts --no-audit --no-fund; (cd ../aerobeat-web-ui && [ -d node_modules ] || npm install -s --ignore-scripts --no-audit --no-fund); AEROBEAT_WEB_UI_ROOT=$PWD/../aerobeat-web-ui node design/menu-layouts/build.mjs'
     # Publish only what the existing review publisher publishes (design/publish-review.sh excludes).
     rm -rf "$L/out/mock"; mkdir -p "$L/out/mock"
     rsync -a --exclude 'src/' --exclude 'tools/' --exclude build.mjs --exclude 'shots/' --exclude .gitignore --exclude README.md design/menu-layouts/ "$L/out/mock/"
-    echo "built mock $MOCK ui $UI -> $L/out/mock"
+    echo "built mock $MOCK renderer $RENDERER ui $UI -> $L/out/mock"
     ;;
   test-game|test-mock)
     URL=$2 OUT=$3; case $OUT in /*) ;; *) OUT=$HOME/$OUT;; esac; mkdir -p "$OUT"
