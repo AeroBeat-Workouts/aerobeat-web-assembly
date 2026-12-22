@@ -1626,9 +1626,16 @@ async function playlistComplete(J) {
   must(`${J.j} 9 Review shows each song's detail`, Boolean(await part('results-song-0')) && await ev(() => [...(/** @type {any} */ (window)).__integration.round5.kit.items].some((p) => p.key === 'results-review' && p.label === 'Summary')), '');
   await J.shot(`${tag}-vr-review`);
   await pressVr('results-review'); await sleep(600);
-  // 10. Leave VR with the utility bar's mode button: the same results render with the flat (2D) layout.
-  if (await part('v2-utility-mode')) await pressVr('v2-utility-mode');
+  // 10. Leave VR: the same results render with the flat (2D) layout.
+  // The in-VR Exit VR pill (as the vr journey): aim, hold the trigger until the session ends, release.
+  await ev(() => (/** @type {any} */ (window)).__xrDevice.controllers.right.quaternion.set(0, 1, 0, 0)); await sleep(250);
+  await ev(() => { const x = (/** @type {any} */ (window)).__integration, d = /** @type {any} */ (window).__xrDevice, c = d.controllers.right, R = x.menu.context.camera.parent.getPosition(), h = d.position;
+    c.position.set(h.x + 0.18, h.y - 0.35, h.z - 0.25); const t = x.menu.exitVr.getPosition(), o = { x: R.x + c.position.x, y: R.y + c.position.y, z: R.z + c.position.z };
+    let v = { x: t.x - o.x, y: t.y - o.y, z: t.z - o.z }; const L = Math.hypot(v.x, v.y, v.z); v = { x: v.x / L, y: v.y / L, z: v.z / L };
+    let q = [v.y, -v.x, 0, 1 - v.z]; const n = Math.hypot(...q); q = q.map((e) => e / n); c.quaternion.set(q[0], q[1], q[2], q[3]); });
+  await sleep(400); await trigger(1);
   const left = await until(page, () => !(/** @type {any} */ (window)).__integration.menu.xr.active, null, 8000);
+  await trigger(0);
   const flat = left && await until(page, () => { const x = (/** @type {any} */ (window)).__integration; return x.round5.route === 'results' && !x.menu.moving && [...x.round5.kit.items].some((p) => p.key === 'results-grade-panel' && p.alive && !p.removing); }, null, 15000);
   must(`${J.j} 10 Exit VR: flat (2D) shows the same Playlist Complete`, flat, JSON.stringify(await ev(() => { const x = (/** @type {any} */ (window)).__integration; return { xr: x.menu.xr.active, route: x.round5.route, utility: [...x.round5.kit.items].filter((p) => p.alive && /^v2-utility/.test(p.key ?? '')).map((p) => p.key) }; })));
   await settle(J, 1500); await J.shot(`${tag}-flat`);
