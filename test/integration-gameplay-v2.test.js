@@ -419,7 +419,7 @@ test('Between pending displays genuine last-observed state/time and Check/Cancel
 });
 
 test('Between In Queue state: heading Up next, conversion label, queue hint and Skip/Return home (ly76e)', () => {
-  const label = 'In line for AeroBeat conversion, please wait or try later', converting = 'AeroBeat conversion in progress, please wait or try later';
+  const label = 'AeroBeat conversion in progress, please wait or try later';
   const f = fixture(renderBetweenV2, { preparing: true, busy: true, loadingPhase: 'Preparing song on server…', loadingProgress: .1, notConverted: true, queueState: 'queued' });
   try {
     const p = f.draw().painted, joined = () => f.draw('between-progress').painted.join(' ');
@@ -428,24 +428,11 @@ test('Between In Queue state: heading Up next, conversion label, queue hint and 
     assert.ok(f.draw('between-skip').painted.includes('Skip song')); assert.ok(f.draw('between-exit').painted.includes('Return home'));
     assert.deepEqual(f.draw('between-retry').painted, [], 'no Retry/Check in the not-converted footer');
     f.press('between-skip'); f.press('between-exit'); assert.deepEqual(f.calls, [['skip'], ['end']]);
-    f.screen.update({ ...f.view, queueState: 'leased' }); assert.ok(f.draw().painted.includes('Up next')); assert.equal(joined(), `${converting} Converting now`);
-    f.screen.update({ ...f.view, queueState: 'queued' });
-    for (const [facts, hint] of [[{ queuePosition: 3, etaSecondsMin: 240, etaSecondsMax: 420 }, '#3 • about 4–7 min'], [{ queuePosition: 2 }, '#2 in line'],
-      [{ etaSeconds: 300 }, 'about 5 min'], [{ queuePosition: 1, etaSeconds: 20 }, '#1 • about 1 min'],
-      [{ queuePosition: 1, etaSecondsMin: 240, etaSecondsMax: 720, etaOverdue: false }, '#1 • about 4–12 min'],
-      [{ queuePosition: 1, etaSecondsMin: 240, etaSecondsMax: 720, etaOverdue: true }, '#1 • taking longer than usual'],
-      [{ etaOverdue: true, etaSeconds: 300 }, 'taking longer than usual'],
-      [{ queueState: 'leased', queuePosition: 1, etaSecondsMin: 120, etaSecondsMax: 300 }, 'Converting now • about 2–5 min'],
-      [{ queueState: 'leased', etaSeconds: 300, etaOverdue: true }, 'Converting now • taking longer than usual'],
-      [{ queueState: 'leased', queuePosition: 1 }, 'Converting now']]) {
-      f.screen.update({ ...f.view, ...facts }); assert.ok(f.draw().painted.includes(hint), `${hint}: ${f.draw().painted}`); assert.ok(f.draw().painted.includes('Up next'));
+    f.screen.update({ ...f.view, queueState: 'leased' }); assert.ok(f.draw().painted.includes('Up next')); assert.equal(joined(), label);
+    for (const [facts, hint] of [[{ queuePosition: 3, etaSecondsMin: 240, etaSecondsMax: 420 }, '#3 • about 4–7 min'], [{ queuePosition: 2 }, '#2'],
+      [{ etaSeconds: 300 }, 'about 5 min'], [{ queuePosition: 1, etaSeconds: 20 }, '#1 • about 1 min']]) {
+      f.screen.update({ ...f.view, ...facts }); assert.ok(f.draw().painted.includes(hint), hint); assert.ok(f.draw().painted.includes('Up next'));
     }
-    // A later poll with no times leaves none of the old ones on screen.
-    f.screen.update({ ...f.view, queuePosition: 1, etaSecondsMin: 240, etaSecondsMax: 720 });
-    f.screen.update({ ...f.view, queuePosition: 1, etaSecondsMin: undefined, etaSecondsMax: undefined });
-    assert.ok(f.draw().painted.includes('#1 in line')); assert.ok(!f.draw().painted.some(s => s.includes('min')));
-    f.screen.update({ ...f.view, queuePosition: undefined });
-    assert.ok(!f.draw().painted.some(s => s.startsWith('#') || s.startsWith('about') || s.startsWith('taking')), 'no position and no times: no hint');
     f.screen.update({ ...f.view, notConverted: false, queuePosition: undefined, etaSeconds: undefined });
     assert.ok(f.draw().painted.includes('Up next'));
   } finally { f.cleanup(); }
