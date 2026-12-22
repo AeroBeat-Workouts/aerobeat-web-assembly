@@ -3133,7 +3133,7 @@ function songEnded(run, end, s) {
   // The adaptive controller uses stars 2–6; Preview numbers those charts 1–5.
   const served = s.servedLevel;
   if (Number.isInteger(served)) result.difficulty = served - 1;
-  result.feverIntervals = s.feverIntervals ?? [];
+  result.feverIntervals = s.feverIntervals ?? null;
   result.bombs = Number.isInteger(s.bombs) ? s.bombs : 0; result.walls = Number.isInteger(s.walls) ? s.walls : 0;
   if (s.scoreModifiers) result.scoreModifiers = s.scoreModifiers;
   if (run.purpose === "play" && Number.isFinite(s.caloriesEstimate) && s.caloriesEstimate >= 0) {
@@ -3194,6 +3194,7 @@ function backToMenu() {
   nextSong.clear();
   flatUi.phase = null; flatUi.run = null; flatUi.map = null; flatUi.busy = false;
   leaveRound5();
+  const result = state.lastResult && run && run.boardOwner === boardKey(run.playlist) ? completedWorkout(run, workoutGrade) : null;
   // Activity v3: the finished playlist (total points; partial when any song was stopped or the run
   // ended early). Friends' playlist bests come only from a non-partial one.
   if (run && run.purpose === "play") {
@@ -3205,7 +3206,14 @@ function backToMenu() {
     const sameOwner = run.guest ? !auth.athlete : auth.athlete && run.workoutOwner === auth.athlete?.athleteId;
     const workout = !partial && sameOwner && !run.guest && run.completionId;
     const playlist = run.workout ?? run.playlist;
+    const awards = !partial && !playlist.singleSong && result?.complete &&
+      Number.isFinite(result.accuracy) && result.accuracy >= 0 && result.accuracy <= 100 ? {
+      grade: result.grade, accuracy: result.accuracy,
+      ...(run.songs.every(song => Array.isArray(song.feverIntervals)) && typeof result.feverAward === 'boolean'
+        ? { feverKept: result.feverAward } : {})
+    } : undefined;
     const finish = sameOwner && (!playlist.singleSong || workout) ? apiContent.playlistFinished(playlist, { partial, points, durationSec,
+      ...(awards && { awards }),
       ...(workout && { leaderboard: leaderboardRun({ ...run, playlist }), completionId: run.completionId }) }) : undefined;
     // Home needs both the playlist credit and the song's points and calories.
     const pending = run.songPending ? Promise.all([finish, run.songPending]).then(([status]) => status) : finish;
@@ -3233,7 +3241,7 @@ function backToMenu() {
         vertical.playlistPost = { id, pending };
         if (sameOwner && vertical.homeChecks?.athlete === auth.athlete) vertical.homeChecks.scores.delete(id);
       }
-      else if (run.guest) saveGuestScore(pickerStorage(), id, points);
+      else if (run.guest) saveGuestScore(pickerStorage(), id, points, awards);
     }
   }
   if (run) dispatchEvent(new CustomEvent("aerobeat-integration-run-end", { detail: { end: run.songs.at(-1)?.end ?? "stopped", songs: run.songs.map((r) => ({ map: r.map.id, end: r.end, score: r.score })), playlist: run.playlist.id } }));
@@ -3241,11 +3249,10 @@ function backToMenu() {
   menu.setHidden(false);
   refreshLibraryPlace();
   if (state.lastResult && run) {
-    const workout = run.boardOwner === boardKey(run.playlist) ? completedWorkout(run, workoutGrade) : null;
-    if (workout) {
-      state.lastResult.workout = workout;
+    if (result) {
+      state.lastResult.workout = result;
       // Only a full playlist goes on the session board; a partial run still gets Playlist Complete.
-      if (workout.complete) sessionBoards.set(run.boardOwner, workoutBoard(sessionBoards.get(run.boardOwner), workout));
+      if (result.complete) sessionBoards.set(run.boardOwner, workoutBoard(sessionBoards.get(run.boardOwner), result));
     }
     void showResults();
   }

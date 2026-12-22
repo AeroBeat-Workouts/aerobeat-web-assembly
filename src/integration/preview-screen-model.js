@@ -96,6 +96,9 @@ export function previewScreenModel(view) {
   const progress = {
     ...(view.boardTitle && { boardTitle: view.boardTitle, boardCanCycle: Boolean(view.boardCanCycle), playlistBoard: !view.songProgress }),
     kind: 'scores', name: copy(view.handle), completionState, best, last: latest,
+    award: !view.songProgress && best && ['E', 'D', 'C', 'B', 'A', 'A+', 'S'].includes(mine.grade)
+      ? { grade: mine.grade, accuracy: finite(mine.accuracy) && mine.accuracy >= 0 && mine.accuracy <= 100 ? mine.accuracy : null,
+          feverKept: mine.feverKept === true } : null,
     completions: Number.isInteger(completions) && completions >= 0 ? `${completions} ${completions === 1 ? 'completion' : 'completions'}` : null,
     friends: board.sort((a, b) => b.points - a.points)
       .map(row => view.songProgress ? ranking(row, row.handle === 'You', row.rank, date(row))
@@ -105,7 +108,7 @@ export function previewScreenModel(view) {
     audienceCopy: {
       personal: loading ? { label: 'Loading results…', detail: '' } : personalFailed ? unavailable
         : !view.songProgress && !best && !latest && completionState === 'not-completed'
-          ? { label: 'No results yet', detail: 'Finish this playlist to score.' } : null,
+          ? { empty: true, label: 'No results yet', detail: 'Finish this playlist to score.' } : null,
       friends: friendsDisabled ? { label: 'Friends disabled', detail: '' } : friendsFailed ? unavailable
         : { label: 'Friends', detail: !view.signedIn ? 'Sign in to see friend scores.'
         : loading ? 'Loading friend scores…' : 'No friend scores yet.' },

@@ -77,10 +77,20 @@ test('Friends off is distinct from a failed read and has no second line', () => 
 
 test('Personal keeps the v3 empty playlist copy and shows only supplied whole counts', () => {
   const { progress } = scores({ completions: 0 }, true);
-  assert.deepEqual(progress.audienceCopy.personal, { label: 'No results yet', detail: 'Finish this playlist to score.' });
+  assert.deepEqual(progress.audienceCopy.personal, { empty: true, label: 'No results yet', detail: 'Finish this playlist to score.' });
   assert.equal(progress.completions, '0 completions');
   for (const completions of [undefined, -1, 1.5]) assert.equal(scores({ completions }, true).progress.completions, null);
   assert.equal(scores({ completions: 1 }, true, 'completed').progress.completions, '1 completion');
+});
+
+test('Playlist award uses only the winning score, never Latest or inferred Fever', () => {
+  const mine = { points: 46650, grade: 'A', accuracy: 93.5, feverKept: true };
+  const last = { points: 2400, grade: 'D', accuracy: 62, feverKept: false };
+  assert.deepEqual(scores({ mine, last }).progress.award, { grade: 'A', accuracy: 93.5, feverKept: true });
+  assert.equal(scores({ mine: { points: 46650 }, last }).progress.award, null);
+  assert.equal(scores({ mine: { ...mine, grade: 'Z' } }).progress.award, null);
+  assert.deepEqual(scores({ mine: { points: 0, grade: 'E' } }).progress.award,
+    { grade: 'E', accuracy: null, feverKept: false });
 });
 
 test('Song boards preserve playlist completion, dates, ranks and a single self row', () => {

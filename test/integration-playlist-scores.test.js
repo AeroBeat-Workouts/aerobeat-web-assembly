@@ -62,6 +62,22 @@ test('Guest best and latest are separate, positive and scoped to this playlist',
   assert.equal(guestProgress(storage, 'one').mine.points, 555);
 });
 
+test('Guest awards stay with their own finish and never backfill a legacy best', () => {
+  const data = new Map();
+  const storage = { getItem: key => data.get(key), setItem: (key, value) => data.set(key, value) };
+  const legacy = saveGuestScore(storage, 'one', 421).mine;
+  saveGuestScore(storage, 'one', 312, { grade: 'A', accuracy: 91.25, feverKept: true });
+  const saved = guestProgress(storage, 'one');
+  assert.deepEqual(saved.mine, legacy);
+  assert.equal(saved.last.feverKept, true);
+  const awards = { grade: 'A+', accuracy: 100, feverKept: false };
+  saveGuestScore(storage, 'one', 555, awards);
+  saveGuestScore(storage, 'one', 500, { grade: 'B', accuracy: 82 });
+  const { mine, last } = guestProgress(storage, 'one');
+  assert.deepEqual(mine, { points: 555, when: mine.when, ...awards });
+  assert.equal('feverKept' in last, false);
+});
+
 test('corrupt or disabled device storage does not prevent returning to the menu', () => {
   const fail = () => { throw new Error('unavailable'); };
   assert.equal(guestProgress({ getItem: () => 'broken' }, 'one'), undefined);
