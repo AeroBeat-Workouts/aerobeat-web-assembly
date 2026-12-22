@@ -1,5 +1,13 @@
 # Latest shared-screen release candidate
 
+**Dec 22, 6:46 PM ET — 0ruxr #1380 requested GO for 800a2f95.** Latest remains d13f84f0. No watched changes or Guest check until bb75 replies. Auto-test pause expires at 8 PM ET. Tracker owner pico/session-81cfd4e4-cb92-4d8b-81e1-1457b99971a5, keys `knees22-*`.
+
+Spark D flat and emulated stereo against d13f84f0: independent review confirmed full versus partial checks after delayed writes and stale reads, and retry after synthetic cover throttling. Partial Results still says complete (21tnz). Both direct VR/AR transitions succeeded with activation and 71/18 ms release to request. This was not menu picking or live persistence. See `.review/knees81/history/evidence/` on Pico.
+
+Separate tuning builds showed left then right rings 1.58–2.53 seconds early. Flat Flow and Boxing scored Great then Miss. The intended stereo hit missed on both builds. Review found Score/Combo obscures Miss, newly visible in Flow (m1f6n). See `.review/knees81/knee-small/`. No headset claim.
+
+Separate queue Game cbe2e5bb supersedes 8a38957a with corrected ep2gp 848d2d63. UI 918eb06d unchanged. Stage fmzs2 separately; no scoreboard Game publish before clean API watch. Await 3531 captures and 21tnz direction.
+
 **Dec 22, 5:50 PM ET — 0ruxr #1380 candidate built; separate queue staged.** Spark D built 800a2f95 and passed 103/103 focused tests (`.review/knees81/build-retry.log`). Flat and stereo comparisons are queued on slot 1. The auto-test pause now expires at 8:00 PM ET, extended and read back under bb75's instruction. Latest remains d13f84f0. No new publish GO.
 
 Verified separate non-watched `review/0ruxr-queue22` branches: Game `8a38957ae46b252e75adaa872957ba3eb90ea510`, UI `918eb06d69142513c61ed3155a3e720de71cd159`. Source only. Home queue wf33s 37df36de already entered 800a2f95 via cs2px, not d13f84f0. Merged ep2gp e4d68938 preserving history writes, score fallback and both sets of tests. Merged 81zk4 04da0d77 / 701a3d5 preserving completion state and pinning the merged UI. Do not substitute these for the current comparison.
