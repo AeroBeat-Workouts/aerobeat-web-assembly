@@ -19,6 +19,7 @@ test('AR isolates scenery before the aperture and restores World across theme sw
   camera.layers.push(aperture.id);
   assert.deepEqual(composition.layerList, [skyLayer, skyLayer, scenery, scenery, aperture, worldLayer, worldLayer]);
   assert.equal(scenery.transparentSortMode, pc.SORTMODE_MANUAL);
+  assert.deepEqual(env.themeLayers, [skyLayer, scenery], 'the aperture masks Sky and AR theme, never World');
   env.loadWorld(1, 0, 0);
   const water = {}, wrist = {}, prop = {};
   world.context.addRender(water); world.foreground.addRender(wrist);
