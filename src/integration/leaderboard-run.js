@@ -9,8 +9,7 @@ const dimension = values => new Set(values).size === 1 ? values[0] : values.join
 
 // Preview and completion use playlist order, not edit insertion or shuffle order.
 export function leaderboardBoard({ mode, difficulty, charts, maps, songEdits } = {}) {
-  // A playlist may hold songs that fell back to Flow: one mode per song.
-  if (typeof mode !== 'string' || !mode.split(',').every(value => ['flow', 'boxing', 'mixed'].includes(value)) || !maps?.length) return;
+  if (!['flow', 'boxing', 'mixed'].includes(mode) || !maps?.length) return;
   const levels = [], providers = [];
   for (const map of maps) {
     const edit = songEdits?.get(map);
@@ -26,9 +25,7 @@ export function leaderboardBoard({ mode, difficulty, charts, maps, songEdits } =
 export function leaderboardRun(run) {
   if (run.purpose !== 'play' || run.missingScore || (run.playlist.source !== 'aerobeat-api' && !run.playlist.singleSong) || !fullPlaylistRun(run)) return;
   const maps = run.playlist.maps;
-  // la63h: record the mode each song actually played, not only the chosen one.
-  const chosen = run.recipe?.musicalVariants?.mode;
-  const board = leaderboardBoard({ ...run.settings, maps, mode: dimension(maps.map(map => run.flowSongs?.has(map) ? 'flow' : chosen)) });
+  const board = leaderboardBoard({ ...run.settings, maps, mode: run.recipe?.musicalVariants?.mode });
   if (!board) return;
   const results = new Map(run.songs.map(song => [song.map, song]));
   const songs = [], seen = new Set();

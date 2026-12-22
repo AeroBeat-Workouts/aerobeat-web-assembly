@@ -367,8 +367,9 @@ function requireSelectedProfile(response, selector) {
 }
 
 /** la63h: a definitive selected miss (not found, failed generation, no package
- * family, no lane changes). A playlist then plays that one song in Flow. Denials
- * (401/403), rate limits, 5xx and network errors are never marked.
+ * family, no lane changes). Informational only: the error still surfaces and
+ * nothing substitutes another mode. Denials (401/403), rate limits, 5xx and
+ * network errors are never marked.
  * @param {string} reason */
 const variantUnavailable = (reason) => Object.assign(new Error(reason), { variantUnavailable: true });
 
@@ -1003,8 +1004,8 @@ export function createApiContent({ game, say, search = globalThis.location?.sear
       }
       return stored;
     },
-    /** la63h Preview: GET-only. true = ready, false = definitively not ready
-     * (miss, or no lane changes), null = unknown (guest, denial, error).
+    /** Preview: GET-only. true = ready, false = still converting (404 miss),
+     * null = unknown (guest, denial, error, or no lane changes for this song).
      * @param {ApiMap} map @param {SelectedRecipe} recipe @param {AbortSignal} signal */
     async variantReady(map, recipe, signal) {
       const selector = selectedSelector(recipe);
@@ -1014,7 +1015,7 @@ export function createApiContent({ game, say, search = globalThis.location?.sear
       catch { signal.throwIfAborted(); return null; }
       if (response.status === 404) return false;
       if (response.status !== 200 || response.body?.cache !== 'hit') return null;
-      return !(JSON.parse(selector).lane !== 'off' && response.body?.laneChangesAvailable === false);
+      return JSON.parse(selector).lane !== 'off' && response.body?.laneChangesAvailable === false ? null : true;
     },
     /** @param {ApiMap} map @param {"daily" | "playlist"} [via]
      * @param {{signal?: AbortSignal, checkpoint?: () => Promise<void>, recipe?: SelectedRecipe | null, beatsaverDifficulty?: number, resumeJob?: import('./next-song.js').SongJob, selectedPick?: import('./next-song.js').SelectedPick, background?: boolean, readOnly?: boolean, prewarmAudio?: boolean, prewarmPrograms?: boolean, onProgress?: (progress: SongProgress) => void}} [background]

@@ -14,17 +14,6 @@ export function createRunRecipe(choices) {
   return Object.freeze({ musicalVariants: Object.freeze({ profile: 'selected-v1', mode: choices.mode, lane: choices.lane, knees: choices.knees === true }) });
 }
 
-/** The baseline package a playlist song plays when its selected variant is not ready. */
-export const FLOW_RECIPE = createRunRecipe({ mode: 'flow', lane: 'off', knees: false });
-
-/** Athlete copy for a selected recipe, for example "Mixed · 360".
- * @param {RunRecipe} recipe */
-export function recipeLabel(recipe) {
-  const value = variants(recipe);
-  return [{ flow: 'Flow', boxing: 'Boxing', mixed: 'Mixed' }[value.mode], value.lane !== 'off' ? value.lane : null, value.knees ? 'Knee strikes' : null]
-    .filter(Boolean).join(' · ');
-}
-
 /** Validate without copying: both prepare paths must retain the owning run's snapshot.
  * @param {RunRecipe} recipe
  */

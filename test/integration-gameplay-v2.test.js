@@ -398,13 +398,12 @@ test('Between progress uses only explicit finite0..100 percent, never bytes or t
   } finally { f.cleanup(); }
 });
 
-test('la63h: Up Next/loading shows the Flow fallback note for a song whose selected mode is not ready', () => {
+test('Up Next/loading never shows a Flow fallback note; a stray fallbackNote is ignored', () => {
   const note = "Playing in Flow — Mixed isn't ready for this song";
   const f = fixture(renderBetweenV2, { preparing: true, loadingPhase: 'download', loadedBytes: 10, totalBytes: 100, fallbackNote: note });
   try {
-    assert.ok(f.draw('between-progress').painted.includes(note) || f.draw().painted.includes(note));
-    f.screen.update({ ...f.view, fallbackNote: undefined });
-    assert.ok(!f.draw().painted.includes(note) && !f.draw('between-progress').painted.includes(note));
+    assert.ok(!f.draw().painted.some(s => s.includes('Playing in Flow')) && !f.draw('between-progress').painted.some(s => s.includes('Playing in Flow')));
+    assert.ok(f.draw('between-progress').painted.some(s => s.replaceAll(',', '').includes('10 / 100 bytes')));
   } finally { f.cleanup(); }
 });
 
@@ -419,19 +418,20 @@ test('Between pending displays genuine last-observed state/time and Check/Cancel
   } finally { f.cleanup(); }
 });
 
-test('Between not-converted state shows queue copy and Skip/Return home immediately, never Up Next loading (ly76e)', () => {
+test('Between In Queue state: heading Up next, conversion label, queue hint and Skip/Return home (ly76e)', () => {
+  const label = 'AeroBeat conversion in progress, please wait or try later';
   const f = fixture(renderBetweenV2, { preparing: true, busy: true, loadingPhase: 'Preparing song on server…', loadingProgress: .1, notConverted: true, queueState: 'queued' });
   try {
-    const p = f.draw().painted;
-    assert.ok(p.includes('Not converted for AeroBeat yet')); assert.ok(p.includes('In the queue'));
-    assert.ok(!p.includes('Up next') && !p.includes('Preparing your workout') && !p.some(s => s.startsWith('#') || s.startsWith('about')));
+    const p = f.draw().painted, joined = () => f.draw('between-progress').painted.join(' ');
+    assert.ok(p.includes('Up next')); assert.equal(joined(), label);
+    assert.ok(!p.some(s => s.includes('Not converted')) && !p.includes('In the queue') && !p.includes('Preparing your workout') && !p.some(s => s.startsWith('#') || s.startsWith('about')));
     assert.ok(f.draw('between-skip').painted.includes('Skip song')); assert.ok(f.draw('between-exit').painted.includes('Return home'));
     assert.deepEqual(f.draw('between-retry').painted, [], 'no Retry/Check in the not-converted footer');
     f.press('between-skip'); f.press('between-exit'); assert.deepEqual(f.calls, [['skip'], ['end']]);
-    f.screen.update({ ...f.view, queueState: 'leased' }); assert.ok(f.draw().painted.includes('Converting now'));
+    f.screen.update({ ...f.view, queueState: 'leased' }); assert.ok(f.draw().painted.includes('Up next')); assert.equal(joined(), label);
     for (const [facts, hint] of [[{ queuePosition: 3, etaSecondsMin: 240, etaSecondsMax: 420 }, '#3 • about 4–7 min'], [{ queuePosition: 2 }, '#2'],
       [{ etaSeconds: 300 }, 'about 5 min'], [{ queuePosition: 1, etaSeconds: 20 }, '#1 • about 1 min']]) {
-      f.screen.update({ ...f.view, ...facts }); assert.ok(f.draw().painted.includes(hint), hint);
+      f.screen.update({ ...f.view, ...facts }); assert.ok(f.draw().painted.includes(hint), hint); assert.ok(f.draw().painted.includes('Up next'));
     }
     f.screen.update({ ...f.view, notConverted: false, queuePosition: undefined, etaSeconds: undefined });
     assert.ok(f.draw().painted.includes('Up next'));
