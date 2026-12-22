@@ -229,7 +229,7 @@ test('o68eh: a background job failing under a joined foreground is not handed ov
   const context = vm.createContext({ state: { run }, run, selectedApiRecipe: () => null, songPreparationWait, workoutSongKey: () => 'key', menu: null,
     nextSong: { holds: () => false }, apiContent: { isApiSong: () => true, download: source, prepare: source }, preparationFailureDetails: error => error.message,
     console: { warn() {} }, AbortController });
-  vm.runInContext(`${hook('prepareWorkoutSong')}\n${hook('downloadRemainingSongs')}\nglobalThis.prepare = prepareWorkoutSong; globalThis.downloadAll = downloadRemainingSongs;`, context);
+  vm.runInContext(`${hook('prepareWorkoutSong')}\n${hook('downloadRemainingSongs').split('\n}\n')[0]}\n}\nglobalThis.prepare = prepareWorkoutSong; globalThis.downloadAll = downloadRemainingSongs;`, context);
   const downloading = context.downloadAll(run, 'playlist');
   await new Promise(resolve => setTimeout(resolve, 1200));
   assert.equal(posts, 1); assert.equal(run.pendingDownload.job.state, 'leased');
