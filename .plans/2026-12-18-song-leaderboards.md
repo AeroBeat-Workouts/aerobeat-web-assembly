@@ -4,7 +4,7 @@ Dec 18, 2026 · aerobeat-web-assembly-xyquq #1933 · owner session-a6479cff-da53
 
 ## Current work — Dec 22, 4:56 PM ET
 
-**fmzs2.1 #2192 — Personal best details.** Derrick approved the Scoreboard design at 4:46 PM ET. This Lead owns the offline service change; 1916e207 owns the client. Service b6fa44f and README pushed. Spark-A `scoreboard.tap` passed 27/27 offline checks including POST to Personal GET, ties, legacy accuracy omission and explicit false/zero. Only the winning finish supplies `mine` details. Sent contract to Scoreboard. Next: independent review and client integration. Deployment needs a separate bb75 GO.
+**fmzs2.1 #2192 — Personal best details.** Derrick approved the Scoreboard design at 4:46 PM ET. This Lead owns the offline service change; 1916e207 owns the client. Service b6fa44f and README pushed. Spark-A `scoreboard.tap` passed 27/27 offline checks including POST to Personal GET, ties, legacy accuracy omission and explicit false/zero. Only the winning finish supplies `mine` details. Sent contract to Scoreboard. QA child `1eb9ebb0-f9f7-47b9-a167-2e266ba5dcfe` (verified running, then finished) reviewed the write, storage and winning read path and found no actionable source defect. At 5:00 PM ET a separate Spark-A POST and GET with a reopened local file store returned 735 points, S, 99.7% and Fever kept on `mine`, only points and time on `last`, and count 1. Next: integrated client finish and reopened Personal. Deployment needs a separate bb75 GO.
 
 Pico restarted at 4:24 PM ET. Both original jobs survived. Spark-A had downloaded 4,960,313,344 of 22,806,690,668 bytes. The quota case remains open. Neither job needs restarting.
 
