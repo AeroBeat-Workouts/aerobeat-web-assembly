@@ -1,7 +1,7 @@
 # Playlist Complete: restore the reveal and correct Fever
 Active · Dec 22 · owner session-dd3b5131-dceb-44e7-a05a-ef9ac29c3702 · maximum safe integer goal rounds.
 
-Decision: preserve the settled two-panel design. Diagnosis reported before edits. Step 3 active: verify the two isolated patches on Spark D. Independent fixes, separate handoffs. References: Dec 22 Quest 3 reports in linked Assembly tickets; Dec 17 R4 Fever design; live Game 06b64673 and UI efdc0303. Tracker here: motion-flat, motion-xr, fever-path, fever-screen, latest.
+Decision: preserve the settled two-panel design. Offline verification and independent review passed for both fixes. Step 4: wait for the integration Lead to publish after GO and for Derrick to accept both fixes on Latest. The combined handoff (Game 9052db02, UI 1d31aa1f) replaces the Fever-only pair. Assembly ticket 0ruxr records the review-only merge 44859fdb with this UI; verified Game ancestry through d13f84f0. This is not installed evidence. References: Dec 22 Quest 3 reports in linked Assembly tickets; Dec 17 R4 Fever design; live Game 06b64673 and UI efdc0303. Tracker here: motion-flat, motion-xr, fever-path, fever-screen, latest.
 
 1. Claimed aerobeat-web-assembly-676w0 and aerobeat-web-assembly-pfgjx. Isolated results22/motion (UI) and results22/fever (Game).
 2. Trace UI results-playlist and host clock against earlier reveal. Trace gameplay to results and saved data; check original Fever rules.
