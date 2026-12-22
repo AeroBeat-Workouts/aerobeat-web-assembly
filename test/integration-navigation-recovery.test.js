@@ -288,6 +288,20 @@ test('Your Workouts excludes shares and downloads and opens an authored playlist
   assert.equal(map.mapId, '63ea');
 });
 
+test('Workout starts every song in the chosen mode even when readiness says all are converting (no Flow songs)', t => {
+  const h = authoredLibrary(t);
+  h.run(hook('selectPlaylist'));
+  h.select('search-result-1');
+  assert.equal(h.host.route, 'preview', h.notes.join('\n'));
+  const queue = h.vertical.playlist.maps;
+  // Readiness found every queued song converting: Workout never consults it to block or substitute.
+  h.context.previewReadinessView = () => ({ startHint: 'Start workout - some songs are still converting and may take a few minutes', missing: new Set(queue) });
+  h.select('preview-workout-cta');
+  assert.equal(h.starts.length, 1, h.notes.join('\n'));
+  assert.equal(h.starts[0].length, 5, 'startRun(purpose, playlist, map, xr, queue): no Flow-songs argument');
+  assert.deepEqual(h.starts[0][4], queue);
+});
+
 for (const change of ['sign-out', 'account switch']) test(`Your Workouts clears stale authored playlists on ${change}`, t => {
   const h = authoredLibrary(t);
   Object.assign(h.context.auth, change === 'sign-out' ? { signedIn: false, athlete: null }

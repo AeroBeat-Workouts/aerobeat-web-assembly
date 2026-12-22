@@ -48,6 +48,8 @@ test('Premium lock and real errors outrank the converting hover', () => {
   assert.equal(model(songs, { error: 'Lane changes require VR. Enter VR or choose lanes Off.', startHint: HINT }).reason, 'Lane changes require VR. Enter VR or choose lanes Off.');
   assert.equal(model(songs, { startHint: HINT }).reason, HINT);
   assert.equal(model(songs, {}).reason, null);
+  // A Workout disabled for another reason never says "Start workout".
+  assert.deepEqual(model(songs, { loading: true, startHint: HINT }), { label: 'Workout', enabled: false, reason: null });
 });
 
 test('Preview wires readiness only into the hover: no error text, no playDisabled, no Flow songs on start', () => {

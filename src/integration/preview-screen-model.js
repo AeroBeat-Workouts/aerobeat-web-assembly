@@ -105,6 +105,7 @@ export function previewScreenModel(view) {
         : view.globalScores?.rows ? 'No global scores yet.' : 'Global scores are unavailable.' },
     },
   };
+  const startEnabled = maps.length > skippedCount && !view.playDisabled && !view.playLocked && !view.loading;
   return {
     selectedSongId: view.selectedSongId ?? null,
     playlist: {
@@ -153,8 +154,9 @@ export function previewScreenModel(view) {
       name: theme.name, artwork: view.themeImage, disabled: locked } : null,
     progress,
     ...(view.sessionBoard ? { sessionBoard: view.sessionBoard } : {}),
-    start: { label: 'Workout', enabled: maps.length > skippedCount && !view.playDisabled && !view.playLocked && !view.loading,
-      reason: view.playLocked ? 'This workout uses Premium features.' : view.error || view.startHint || null },
+    start: { label: 'Workout', enabled: startEnabled,
+      // The converting hint only ever describes a Workout the athlete can press.
+      reason: view.playLocked ? 'This workout uses Premium features.' : view.error || (startEnabled && view.startHint) || null },
     busy: view.loading === true, message: view.error || null,
   };
 }
