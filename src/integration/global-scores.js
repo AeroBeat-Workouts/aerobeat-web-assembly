@@ -1,3 +1,5 @@
+import { readScore } from './score-read.js';
+
 // Public scores are independent of the signed-in Friends endpoint.
 export function createGlobalScores(request, refresh) {
   let current;
@@ -13,7 +15,7 @@ export function createGlobalScores(request, refresh) {
         const board = current = { path, loading: true };
         Promise.resolve(pending).then(async () => {
           if (current !== board) return;
-          const { status, body } = await request(path);
+          const { status, body } = await readScore(() => request(path), () => current === board);
           if (status === 200 && Array.isArray(body?.rows)) board.rows = body.rows;
         }).catch(() => { /* A failed read is not an empty board. */ }).finally(() => {
           if (current !== board) return;

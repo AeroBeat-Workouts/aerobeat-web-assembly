@@ -84,6 +84,7 @@ import { startingSongScoreFactor } from './hosted-song-score.js';
 import { createGlobalScores, leaderboardPreference, publicSharing } from './global-scores.js';
 import { leaderboardBoard, leaderboardRun } from './leaderboard-run.js';
 import { boardChoices, createSongBoards, songBoard } from './song-boards.js';
+import { readScore } from './score-read.js';
 import { completedWorkout, workoutBoard } from "./workout-result.js";
 import { workoutGrade } from "@aerobeat/web-ui/screens";
 const sessionBoards = new Map();
@@ -1544,13 +1545,16 @@ function primaryView() {
       maps: vertical.playlist.maps, songEdits: vertical.songEdits });
     const boards = boardChoices(vertical.playlist);
     const board = boards.find(item => item.id === vertical.boardSongId) ?? boards[0];
+    const boardMap = board?.id && vertical.playlist.maps.find(map => songBoard(vertical.playlist, map)?.id === board.id);
     const song = songBoards.select(board?.id, auth.athlete, friendsCtl?.state.me?.enabled,
-      songPosts.get(board?.id));
+      songPosts.get(board?.id), boardMap?.provider);
     const globalScores = !board ? null : song ? { rows: song.global, loading: song.loading } : publicBoard.select(vertical.playlist, selection,
       vertical.playlistPost?.id === vertical.playlist.id ? vertical.playlistPost.pending : undefined);
     const songProgress = song && (auth.athlete ? { mine: song.personal?.[0], last: song.personal?.[1],
-      friends: song.friends, loading: song.loading } : guestProgress(pickerStorage(), `song:${board.id}`) ?? {});
+      completions: song.completions, friends: song.friends, loading: song.loading, personalFailed: !song.loading && !song.personal,
+      friendsDisabled: !song.friendsEnabled, friendsFailed: !song.loading && !song.friends } : guestProgress(pickerStorage(), `song:${board.id}`) ?? {});
     return { ...view, model: previewScreenModel({ ...view, globalScores, songProgress, completionState, boardTitle: board?.title,
+      boardMap,
       selectedSongId: song ? board?.id : null,
       boardCanCycle: boards.length > 1, charts: vertical.charts, sessionBoard: board && !song && sessionBoards.get(boardKey(vertical.playlist)),
       playlist: vertical.playlist, saved: playlistSaved(vertical.playlist), songEdits: vertical.songEdits, previewOrder: vertical.previewOrder,
@@ -1635,7 +1639,8 @@ function selectPlaylist(playlist, initialSongId = null) {
   vertical.progress = auth.athlete ? undefined : guestProgress(pickerStorage(), playlist.id);
   vertical.progressMine = null;
   const boards = boardChoices(playlist);
-  vertical.boardSongId = boards.find(item => item.id)?.id;
+  // Playlist comes first when available; song-only previews start on their first song.
+  vertical.boardSongId = boards[0]?.id;
   songBoards.reset();
   publicBoard.reset();
   showRound5("preview", typeof initialSongId === "string" ? { initialSongId } : null);
@@ -1652,19 +1657,23 @@ const songBoards = createSongBoards(requestScores, refreshScores);
 async function loadPlaylistProgress(playlist) {
   const athlete = auth.athlete;
   if (!athlete || athlete.ageRequired) return;
-  vertical.progress = { loading: true }; refreshScores();
-  const current = () => auth.athlete === athlete && vertical.playlist === playlist && round5Host?.active && vertical.route === 'preview';
+  const friendsDisabled = !friendsCtl?.state.me?.enabled;
+  const progress = vertical.progress = { loading: true, friendsDisabled };
+  refreshScores();
+  const current = () => vertical.progress === progress && auth.athlete === athlete && vertical.playlist === playlist && round5Host?.active && vertical.route === 'preview';
   if (vertical.playlistPost?.id === playlist.id) await vertical.playlistPost.pending;
   if (!current()) return;
   const [personal, shared] = await Promise.all([
-    readNow(`/v1/leaderboards/playlists/${encodeURIComponent(playlist.id)}?audience=personal`).catch(() => null),
-    friendsCtl?.state.me?.enabled ? auth.api.friends.playlist(playlist.id).catch(() => null) : null,
+    readScore(() => readNow(`/v1/leaderboards/playlists/${encodeURIComponent(playlist.id)}?audience=personal`), current),
+    friendsDisabled ? null : readScore(() => requestScores(`/v1/friends/playlist/${encodeURIComponent(playlist.id)}`), current),
   ]);
   if (!current()) return;
-  const history = personal?.status === 200 ? personal.body : shared;
+  const history = personal?.status === 200 ? personal.body : null;
+  const friends = shared?.status === 200 ? shared.body?.friends : null;
   vertical.progressMine = history?.mine ?? null;
-  vertical.progress = { mine: vertical.progressMine, last: history?.last,
-    friends: friendsCtl?.state.me?.enabled ? shared?.friends ?? [] : [] };
+  vertical.progress = { mine: vertical.progressMine, last: history?.last, completions: history?.completionCount,
+    personalFailed: !history || typeof history !== 'object' || !('mine' in history && 'last' in history), friendsDisabled,
+    friendsFailed: !friendsDisabled && !Array.isArray(friends), friends: Array.isArray(friends) ? friends : [] };
   refreshScores();
 }
 // Three independent axes; knees belongs to game setup, never the six WorkoutModifiers.
@@ -3107,7 +3116,7 @@ function songEnded(run, end, s) {
   // The adaptive controller uses stars 2–6; Preview numbers those charts 1–5.
   const served = s.servedLevel;
   if (Number.isInteger(served)) result.difficulty = served - 1;
-  result.feverIntervals = s.feverIntervals ?? [];
+  result.feverIntervals = s.feverIntervals ?? null;
   result.bombs = Number.isInteger(s.bombs) ? s.bombs : 0; result.walls = Number.isInteger(s.walls) ? s.walls : 0;
   if (s.scoreModifiers) result.scoreModifiers = s.scoreModifiers;
   if (run.purpose === "play" && Number.isFinite(s.caloriesEstimate) && s.caloriesEstimate >= 0) {
@@ -3169,6 +3178,7 @@ function backToMenu() {
   nextSong.clear();
   flatUi.phase = null; flatUi.run = null; flatUi.map = null; flatUi.busy = false;
   leaveRound5();
+  const result = state.lastResult && run && run.boardOwner === boardKey(run.playlist) ? completedWorkout(run, workoutGrade) : null;
   // Activity v3: the finished playlist (total points; partial when any song was stopped or the run
   // ended early). Friends' playlist bests come only from a non-partial one.
   if (run && run.purpose === "play") {
@@ -3180,7 +3190,14 @@ function backToMenu() {
     const sameOwner = run.guest ? !auth.athlete : auth.athlete && run.workoutOwner === auth.athlete?.athleteId;
     const workout = !partial && sameOwner && !run.guest && run.completionId;
     const playlist = run.workout ?? run.playlist;
+    const awards = !partial && !playlist.singleSong && result?.complete &&
+      Number.isFinite(result.accuracy) && result.accuracy >= 0 && result.accuracy <= 100 ? {
+      grade: result.grade, accuracy: result.accuracy,
+      ...(run.songs.every(song => Array.isArray(song.feverIntervals)) && typeof result.feverAward === 'boolean'
+        ? { feverKept: result.feverAward } : {})
+    } : undefined;
     const finish = sameOwner && (!playlist.singleSong || workout) ? apiContent.playlistFinished(playlist, { partial, points, durationSec,
+      ...(awards && { awards }),
       ...(workout && { leaderboard: leaderboardRun({ ...run, playlist }), completionId: run.completionId }) }) : undefined;
     // Home needs both the playlist credit and the song's points and calories.
     const pending = run.songPending ? Promise.all([finish, run.songPending]).then(([status]) => status) : finish;
@@ -3211,7 +3228,7 @@ function backToMenu() {
       if (auth.athlete) {
         vertical.playlistPost = { id, pending };
       }
-      else if (run.guest) saveGuestScore(pickerStorage(), id, points);
+      else if (run.guest) saveGuestScore(pickerStorage(), id, points, awards);
     }
   }
   if (run) dispatchEvent(new CustomEvent("aerobeat-integration-run-end", { detail: { end: run.songs.at(-1)?.end ?? "stopped", songs: run.songs.map((r) => ({ map: r.map.id, end: r.end, score: r.score })), playlist: run.playlist.id } }));
@@ -3219,11 +3236,10 @@ function backToMenu() {
   menu.setHidden(false);
   refreshLibraryPlace();
   if (state.lastResult && run) {
-    const workout = run.boardOwner === boardKey(run.playlist) ? completedWorkout(run, workoutGrade) : null;
-    if (workout) {
-      state.lastResult.workout = workout;
+    if (result) {
+      state.lastResult.workout = result;
       // Only a full playlist goes on the session board; a partial run still gets Playlist Complete.
-      if (workout.complete) sessionBoards.set(run.boardOwner, workoutBoard(sessionBoards.get(run.boardOwner), workout));
+      if (result.complete) sessionBoards.set(run.boardOwner, workoutBoard(sessionBoards.get(run.boardOwner), result));
     }
     void showResults();
   }

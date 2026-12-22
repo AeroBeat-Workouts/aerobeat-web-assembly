@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { readScore } from '../src/integration/score-read.js';
 import { createBackgroundReads } from '../src/integration/background-reads.js';
 import { createFriendsController } from '../src/integration/friends.js';
 import { createCompletionHistory } from '../src/integration/completion-history.js';
@@ -93,7 +94,7 @@ function home() {
   const auth = { athlete: { athleteId: 'one' }, get signedIn() { return !!this.athlete; },
     api: { request: path => w.send(`${auth.athlete?.athleteId} ${path}`)() } };
   const vertical = { route: 'home' };
-  const context = vm.createContext({ auth, vertical, createBackgroundReads, pickerStorage: () => null,
+  const context = vm.createContext({ auth, vertical, readScore, createBackgroundReads, pickerStorage: () => null,
     createCompletionHistory: options => createCompletionHistory({ ...options, wait: async () => {} }),
     playlistView: playlist => playlist, friendsCtl: undefined, round5Host: { active: true },
     refreshRound5: () => shown.push(vertical.route), refreshScores() {} });
