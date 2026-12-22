@@ -1633,7 +1633,13 @@ async function playlistComplete(J) {
   const left = await until(page, () => !(/** @type {any} */ (window)).__integration.menu.xr.active, null, 8000);
   const flat = left && await until(page, () => { const x = (/** @type {any} */ (window)).__integration; return x.round5.route === 'results' && !x.menu.moving && [...x.round5.kit.items].some((p) => p.key === 'results-grade-panel' && p.alive && !p.removing); }, null, 15000);
   must(`${J.j} 10 Exit VR: flat (2D) shows the same Playlist Complete`, flat, JSON.stringify(await ev(() => { const x = (/** @type {any} */ (window)).__integration; return { xr: x.menu.xr.active, route: x.round5.route, utility: [...x.round5.kit.items].filter((p) => p.alive && /^v2-utility/.test(p.key ?? '')).map((p) => p.key) }; })));
-  await settle(J, 1500); await J.shot(`${tag}-flat`);
+  // The flat screen is a fresh presentation: the ring fills again (and the confetti replays with the award).
+  if (facts?.feverAward) {
+    await ev(() => { (/** @type {any} */ (window)).__pcWatch.confetti = null; });
+    if (await until(page, () => Boolean((/** @type {any} */ (window)).__pcWatch.confetti), null, 9000)) { await sleep(400); await J.shot(`${tag}-flat-fever-confetti`); }
+    await until(page, () => ![...(/** @type {any} */ (window)).__integration.round5.kit.items].some((p) => p.key === 'results-confetti' && p.alive), null, 9000);
+  } else await sleep(4500);
+  await settle(J, 800); await J.shot(`${tag}-flat`);
   if (facts?.feverAward) {
     const r = Object.entries(await rects(J)).find(([n]) => n.startsWith('results-ring#'))?.[1];
     if (r) { await page.mouse.move((r.left + r.right) / 2, (r.top + r.bottom) / 2, { steps: 4 }); await sleep(900); await J.shot(`${tag}-flat-fever-tooltip`); await page.mouse.move(5, 5); }
