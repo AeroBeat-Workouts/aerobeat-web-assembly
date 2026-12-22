@@ -454,10 +454,12 @@ function applyPendingAthlete() {
   if (!athletePending || state.mode !== "menu" || starting || vertical.route === "results") return;
   athletePending = false; void applyAthlete();
 }
+// Relabel the page only when "unknown" itself changes, not on every background recheck.
+let shownUnknown = auth.unknown;
 auth.onLoadState(() => {
-  if (!menu || menu.destroyed) return;
-  void menu.setPlace("settings", settingsPlace());
-  if (state.mode === "menu") refreshRound5();
+  if (auth.unknown === shownUnknown) return;
+  shownUnknown = auth.unknown;
+  refreshAppearance();
 });
 
 const ACCOUNT_TROUBLE_TEXT = "Having trouble reaching your account";
@@ -568,8 +570,6 @@ function bindRound5(m) {
   const tick = () => {
     if (tornDown || menu !== m || round5Host !== host || m.destroyed) return;
     observeGameplay();
-    syncAccountNotice();
-    applyPendingAthlete();
     parkMenuGameplayWorld();
     preparePreviewSong(true);
     pollCalibrationSetup();
@@ -3326,6 +3326,7 @@ async function installPlaces(m) {
   await m.setPlace("library", compactLibraryPlace());
   for (const [id, spec] of premiumPlaces()) await m.setPlace(id, spec);
   bindRound5(m);
+  m.app.on("update", () => { if (menu === m && !m.destroyed) { syncAccountNotice(); applyPendingAthlete(); } });
   bindLatestBanner();
 }
 
@@ -3342,8 +3343,8 @@ function settingsPlace() {
   const signedIn = auth.signedIn && state.athleteTier !== null;
   return {
     ...spec,
-    lines: [...spec.lines, signedIn ? `Signed in · ${tierLabel(state.athleteTier)}` : auth.unknown ? "Signed in · Checking account" : "Not signed in"],
-    items: [{ title: "Themes", sub: spec.lines[1], action: "themes" }, ...(auth.unknown ? [] : signedIn ? [{ title: "Account", sub: tierLabel(state.athleteTier), action: "account" }, { title: "Privacy", sub: "Friends, play data", action: "privacy" }] : [{ title: "Sign in", sub: "Account", action: "sign-in" }])]
+    lines: [...spec.lines, signedIn ? `Signed in · ${tierLabel(state.athleteTier)}` : "Not signed in"],
+    items: [{ title: "Themes", sub: spec.lines[1], action: "themes" }, ...(signedIn ? [{ title: "Account", sub: tierLabel(state.athleteTier), action: "account" }, { title: "Privacy", sub: "Friends, play data", action: "privacy" }] : [{ title: "Sign in", sub: "Account", action: "sign-in" }])]
   };
 }
 

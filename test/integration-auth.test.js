@@ -112,7 +112,7 @@ test("guest: no token, no /v1/me, tier null", async () => {
   assert.equal(auth.signedIn, false);
   assert.equal(await auth.getToken(), null);
   assert.ok(!f.calls.some((c) => c.startsWith("/v1/me")));
-  assert.deepEqual(f.created[0], { navigate: f.created[0].navigate, domain: "aerobeat-workouts.auth.us-east-1.amazoncognito.com", clientId: "5muqonff85cduklpdd0941qftn", redirectUri: "http://localhost:5173/review/integration/", logoutUri: "http://localhost:5173/review/integration/" });
+  assert.deepEqual(f.created[0], { navigate: f.created[0].navigate, fetch: f.created[0].fetch, storage: f.created[0].storage, domain: "aerobeat-workouts.auth.us-east-1.amazoncognito.com", clientId: "5muqonff85cduklpdd0941qftn", redirectUri: "http://localhost:5173/review/integration/", logoutUri: "http://localhost:5173/review/integration/" });
 });
 
 test("signed in (stored session): tier from /v1/me; the token goes on API calls", async () => {
