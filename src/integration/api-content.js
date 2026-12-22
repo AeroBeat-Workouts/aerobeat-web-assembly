@@ -376,6 +376,18 @@ function preparationServiceError(response, selected = false) {
     ...(selected && (response.status === 404 || response.body?.state === 'failed') && { variantUnavailable: true }) });
 }
 
+/** Optional server queue estimate; only finite non-negative numbers are kept.
+ * @param {Record<string, unknown> | null | undefined} body */
+function queueEstimate(body) {
+  /** @type {Record<string, number>} */
+  const estimate = {};
+  for (const key of ['queuePosition', 'etaSeconds', 'etaSecondsMin', 'etaSecondsMax']) {
+    const value = body?.[key];
+    if (typeof value === 'number' && Number.isFinite(value) && value >= 0) estimate[key] = value;
+  }
+  return estimate;
+}
+
 /** Observe only the exact returned job, retaining its last real response for UI detachment.
  * Re-entry is GET-only: never resubmit a known generation.
  * @param {ApiClient} api @param {{provider: string, mapId: string}} song @param {SongPorts} ports @param {string|null} selector @param {string} via @param {ApiResponse} [initialPick] */
@@ -391,7 +403,7 @@ async function resolveSongJob(api, song, ports, selector, via, initialPick) {
     if (response.status !== 200 && response.status !== 202) throw preparationServiceError(response, selector !== null);
     const state = String(response.body?.state);
     if (location) songProgress(ports, { phase: 'job', state,
-      job: Object.freeze({ location, provider: song.provider, mapId: song.mapId, selector, state, observedAt: Date.now() }) });
+      job: Object.freeze({ location, provider: song.provider, mapId: song.mapId, selector, state, observedAt: Date.now(), ...queueEstimate(response.body) }) });
     if (state === 'failed') throw preparationServiceError(response, selector !== null);
     if (selector !== null && response.body?.selectedMusicalProfile !== undefined) requireSelectedProfile(response, selector);
     if (state === 'done') return response;

@@ -419,6 +419,25 @@ test('Between pending displays genuine last-observed state/time and Check/Cancel
   } finally { f.cleanup(); }
 });
 
+test('Between not-converted state shows queue copy and Skip/Return home immediately, never Up Next loading (ly76e)', () => {
+  const f = fixture(renderBetweenV2, { preparing: true, busy: true, loadingPhase: 'Preparing song on server…', loadingProgress: .1, notConverted: true, queueState: 'queued' });
+  try {
+    const p = f.draw().painted;
+    assert.ok(p.includes('Not converted for AeroBeat yet')); assert.ok(p.includes('In the queue'));
+    assert.ok(!p.includes('Up next') && !p.includes('Preparing your workout') && !p.some(s => s.startsWith('#') || s.startsWith('about')));
+    assert.ok(f.draw('between-skip').painted.includes('Skip song')); assert.ok(f.draw('between-exit').painted.includes('Return home'));
+    assert.deepEqual(f.draw('between-retry').painted, [], 'no Retry/Check in the not-converted footer');
+    f.press('between-skip'); f.press('between-exit'); assert.deepEqual(f.calls, [['skip'], ['end']]);
+    f.screen.update({ ...f.view, queueState: 'leased' }); assert.ok(f.draw().painted.includes('Converting now'));
+    for (const [facts, hint] of [[{ queuePosition: 3, etaSecondsMin: 240, etaSecondsMax: 420 }, '#3 • about 4–7 min'], [{ queuePosition: 2 }, '#2'],
+      [{ etaSeconds: 300 }, 'about 5 min'], [{ queuePosition: 1, etaSeconds: 20 }, '#1 • about 1 min']]) {
+      f.screen.update({ ...f.view, ...facts }); assert.ok(f.draw().painted.includes(hint), hint);
+    }
+    f.screen.update({ ...f.view, notConverted: false, queuePosition: undefined, etaSeconds: undefined });
+    assert.ok(f.draw().painted.includes('Up next'));
+  } finally { f.cleanup(); }
+});
+
 test('Between offers explicit sign-in only for an authentication refusal', () => {
   const f = fixture(renderBetweenV2, { preparing: true, error: 'private', signInRequired: true });
   try {

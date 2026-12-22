@@ -37,7 +37,7 @@ async function service() {
   return { api, prepare, calls, imports, setState: value => { state = value; } };
 }
 
-test('real 120s deadline detaches a known cold job; cancel/re-entry GETs exact Location without another POST, then imports only verified original audio/package', async t => {
+test('leaving a queued cold job stops polling; cancel/re-entry GETs exact Location without another POST, then imports only verified original audio/package', async t => {
   const s = await service();
   // Disable the historical signed-in callback ONLY for the first source-only cold request.
   const prepare = (source, via, options) => prepareApiSong(s.api, source, { ...options, importPackages: null,
@@ -53,12 +53,15 @@ test('real 120s deadline detaches a known cold job; cancel/re-entry GETs exact L
   assert.equal(s.calls.filter(c => c.method === 'POST').length, 1);
   assert.equal(seen.at(-1).job.state, 'queued');
   assert.equal(seen.at(-1).job.location, job.location);
-  t.mock.timers.tick(SONG_PREPARATION_TIMEOUT_MS);
+  // Queued time does not consume the load budget (ly76e); the athlete leaves explicitly.
+  t.mock.timers.tick(SONG_PREPARATION_TIMEOUT_MS); await settle();
+  assert.equal(op.signal.aborted, false, 'a queued job is not timed out into a detached state');
+  op.cancel(new DOMException('left queue', 'TimeoutError'));
   await rejection; await settle();
   assert.equal(s.imports.length, 0);
   const stoppedAt = s.calls.length;
   t.mock.timers.tick(600000); await settle();
-  assert.equal(s.calls.length, stoppedAt, 'no detached/background polling after deadline');
+  assert.equal(s.calls.length, stoppedAt, 'no detached/background polling after leaving');
   owner.clear(); // Local Cancel/Return, not a destructive server operation.
   const controller = new AbortController();
   const second = owner.take({ ...run }, { ...map }, 'playlist', { signal: controller.signal });
@@ -135,7 +138,7 @@ function hook(name) {
   const next = rest.slice(end).search(/^(?:async )?function \w+\(/m);
   return next < 0 ? rest : rest.slice(0, end + next);
 }
-for (const kind of ['pending', 'failed', 'native-timeout']) test(`actual app preparation presents ${kind} without fabricated ready`, async () => {
+for (const kind of ['failed', 'native-timeout']) test(`actual app preparation presents ${kind} without fabricated ready`, async () => {
   const run = { map, recipe: { musicalVariants: { mode: 'flow', knees: false } }, songs: [], position: 0, playlist: {}, settings: null };
   const state = { run, mode: 'game' }, views = [], errors = [];
   const context = vm.createContext({ setTimeout, clearTimeout, state, flatUi: {}, game: {}, nextSong: { clear() { run.cleared = true; }, async take(_run, _map, _via, options) {
@@ -156,4 +159,34 @@ for (const kind of ['pending', 'failed', 'native-timeout']) test(`actual app pre
   assert.equal(views.at(-1).conversionPending, kind === 'pending');
   assert.equal(views.at(-1).canRetry, true);
   assert.equal(errors.length, kind === 'pending' ? 0 : 1);
+});
+
+test('app shows not-converted immediately on a queued pick, Converting now when leased, then proceeds when done (ly76e)', async () => {
+  const run = { map, recipe: { musicalVariants: { mode: 'flow', knees: false } }, songs: [], position: 0, playlist: {}, settings: null };
+  const state = { run, mode: 'game' }, views = [];
+  let progress, finish;
+  const context = vm.createContext({ setTimeout, clearTimeout, performance, state, flatUi: {}, game: {}, nextSong: { clear() {}, async take(_run, _map, _via, options) {
+    progress = options.onProgress;
+    options.onProgress({ phase: 'job', state: 'queued', job: { ...job, state: 'queued', queuePosition: 4, etaSecondsMin: 300, etaSecondsMax: 600 } });
+    return new Promise(resolve => { finish = resolve; });
+  } }, createSongPreparation, preparationFailureDetails,
+  gameplayMode: () => 'flow', syncDifficulty() {}, getGameSetupSnapshot: () => ({ kneeStrikesEnabled: false, obstaclesEnabled: true }),
+  content: {}, stopMenuCamera() {}, showHosted() {}, gameRunActive: () => true,
+  flatGameView: () => ({ playlist: { songs: [] } }), showFlatGameplay: (_route, view) => views.push(view),
+  console, say() {}, mountFlatGameplay() { run.mounted = true; }, scheduleNextSong() {}, downloadRemainingSongs: async () => {},
+  playLibrarySong: async () => {} });
+  Object.assign(context, { vertical: {}, calibrationUi: {} });
+  vm.runInContext(`${hook('workoutSongKey')}\n${hook('refreshSongPreparation')}\n${hook('playSong')}\nglobalThis.play = playSong; globalThis.refresh = refreshSongPreparation;`, context);
+  const played = context.play(run);
+  await settle(); context.refresh();
+  const queued = views.at(-1);
+  assert.equal(queued.notConverted, true); assert.equal(queued.queueState, 'queued');
+  assert.equal(queued.queuePosition, 4); assert.equal(queued.etaSecondsMin, 300); assert.equal(queued.etaSecondsMax, 600);
+  assert.equal(queued.canSkip, true); assert.equal(queued.canCancel, true); assert.equal(run.preparation.status, 'loading');
+  progress({ phase: 'job', state: 'leased', job: { ...job, state: 'leased' } }); context.refresh();
+  assert.equal(views.at(-1).queueState, 'leased'); assert.equal(views.at(-1).queuePosition, undefined);
+  progress({ phase: 'job', state: 'done', job: { ...job, state: 'done' } }); context.refresh();
+  assert.equal(views.at(-1).notConverted, false);
+  finish({ collectionId: 'c', packageId: 'p' }); await played;
+  assert.equal(run.mounted, true); assert.equal(run.preparation, null);
 });

@@ -114,6 +114,20 @@ function preparationHint(view) {
   if (copy(view.fallbackNote)) return view.fallbackNote;
   return known(view.loadedBytes) ? `${view.loadedBytes.toLocaleString('en-US')}${known(view.totalBytes) ? ` / ${view.totalBytes.toLocaleString('en-US')}` : ''} bytes` : null;
 }
+// The chart is not on the server yet: the athlete sees the queue, not a loader.
+const notConverted = view => view.notConverted === true && ['queued', 'leased'].includes(view.queueState);
+const minutes = sec => Math.max(1, Math.round(sec / 60));
+/** "#N • about M–K min", "#N", "about M min" or null from optional server estimates. */
+export function queueEstimateHint(view) {
+  const position = known(view.queuePosition) && view.queuePosition >= 1 ? `#${Math.round(view.queuePosition)}` : null;
+  let eta = null;
+  if (known(view.etaSecondsMin) && known(view.etaSecondsMax) && view.etaSecondsMax >= view.etaSecondsMin) {
+    const low = minutes(view.etaSecondsMin), high = minutes(view.etaSecondsMax);
+    eta = low === high ? `about ${low} min` : `about ${low}–${high} min`;
+  } else if (known(view.etaSeconds)) eta = `about ${minutes(view.etaSeconds)} min`;
+  // '•' as in the kit's preview copy: a middle dot is near-invisible at the muted hint size.
+  return [position, eta].filter(Boolean).join(' • ') || null;
+}
 function preparationLabel(phase) {
   if (!phase) return null;
   if (phase === 'Preparing song on server…' || phase === 'queued') return 'Preparing your workout';
@@ -129,15 +143,16 @@ function preparationLabel(phase) {
 }
 function betweenModel(view, actions) {
   const song = view.nextSong, playlistId = id(view.playlist?.id), songId = id(song?.id);
-  const identity = Boolean(playlistId && songId), error = preparationError(view), loading = preparing(view);
+  const identity = Boolean(playlistId && songId), queued = notConverted(view);
+  const error = queued ? null : preparationError(view), loading = preparing(view);
   // A detached pending operation uses the public recovery footer (Check/Skip/
   // Cancel), not an invented fourth presenter phase or a second loading body.
-  const phase = error ? 'error' : loading ? 'loading' : view.nextReady === true ? 'ready' : null;
+  const phase = queued ? 'queued' : error ? 'error' : loading ? 'loading' : view.nextReady === true ? 'ready' : null;
   const enabled = (key, capability) => identity && available(view, actions, key, capability);
   const pct = known(view.progressPercent) && view.progressPercent <= 100 ? view.progressPercent : null;
-  const fill = phase === 'loading' && known(view.loadingProgress) && view.loadingProgress <= 1 ? view.loadingProgress : null;
-  const waiting = !error && view.loadingPhase === 'body-readiness';
-  let label = error ?? preparationLabel(copy(view.loadingPhase));
+  const fill = phase === 'loading' && !queued && known(view.loadingProgress) && view.loadingProgress <= 1 ? view.loadingProgress : null;
+  const waiting = !error && !queued && view.loadingPhase === 'body-readiness';
+  let label = queued ? (view.queueState === 'leased' ? 'Converting now' : 'In the queue') : error ?? preparationLabel(copy(view.loadingPhase));
   if (waiting) label = !view.xr ? 'Step into camera view' : view.needsPose ? 'Hold a T-pose' : 'Keep controllers in view';
   if (label === null && phase === 'ready') label = `Ready${view.countdownPaused === true ? ' · paused'
     : view.countdownPaused === false && known(view.remainingSec) ? ` · starting in ${Math.ceil(view.remainingSec)}` : ''}`;
@@ -147,8 +162,8 @@ function betweenModel(view, actions) {
     playlistId, song: { id: songId, title: copy(song?.title),
       subtitle: [copy(song?.artist), copy(song?.length) ?? time(song?.durationSec)].filter(Boolean).join(' · ') || null,
       artwork: song?.coverImage ?? null },
-    phase, heading: 'Up next', positionLabel: [position, copy(view.playlist?.name)].filter(Boolean).join(' · ') || null,
-    status: { label, hint: waiting && view.xr && view.needsPose ? 'Arms out · hold both grips for 1 second' : preparationHint(view), percent: pct === null ? null : `${Math.round(pct)}%`, progress: pct === null ? fill : pct / 100,
+    phase, heading: queued ? 'Not converted for AeroBeat yet' : 'Up next', positionLabel: [position, copy(view.playlist?.name)].filter(Boolean).join(' · ') || null,
+    status: { label, hint: queued ? queueEstimateHint(view) : waiting && view.xr && view.needsPose ? 'Arms out · hold both grips for 1 second' : preparationHint(view), percent: pct === null ? null : `${Math.round(pct)}%`, progress: pct === null ? fill : pct / 100,
       progressLimit: pct === null && fill !== null && !waiting ? view.loadingProgressLimit : null },
     lastSong: view.lastSong || known(view.hitsSoFar) || known(view.minutesSoFar) ? { heading: 'Workout so far', group: null,
       stats: [
@@ -157,9 +172,9 @@ function betweenModel(view, actions) {
         ...(known(view.caloriesEstimate) ? [{ id: 'calories', label: 'Calories (est.)', value: number(view.caloriesEstimate) }] : []),
       ] } : null,
     controls: {
-      retry: control(view.conversionPending === true ? 'Check' : view.signInRequired === true ? 'Sign in' : 'Retry', enabled('retry', view.canRetry)),
+      retry: queued ? null : control(view.conversionPending === true ? 'Check' : view.signInRequired === true ? 'Sign in' : 'Retry', enabled('retry', view.canRetry)),
       skipSong: control('Skip song', enabled('skip', view.canSkip)),
-      exitWorkout: control(loading ? 'Cancel' : 'Exit workout', enabled('end', loading ? view.canCancel : view.canEnd)),
+      exitWorkout: control(queued ? 'Return home' : loading ? 'Cancel' : 'Exit workout', enabled('end', loading ? view.canCancel : view.canEnd)),
     },
     // Root distinguishes a cancellable in-flight preparation from an exclusive
     // navigation/exit mutation. Never infer a clear presenter lock from progress.
