@@ -2,9 +2,11 @@
 
 In progress · aerobeat-web-assembly-fmzs2 · session-1916e207-b959-47b5-9d19-a0b68fb43901 · Goal cap: Maximum safe integer
 
-**Decision:** Keep the approved left panel. Completion must agree with covers even when scores cannot load. Open playlist Personal first where available. Show only supplied counts. Next: apply Derrick’s playlist choice via bb75, then repeat affected captures and independent review. Do not publish. Mirror: Assembly #2192.
+**Decision:** Keep the approved left panel. Completion must agree with covers even when scores cannot load. Open playlist Personal first where available. Show only supplied counts. Derrick approved A at 4:46 PM ET Dec 22 via bb75. Show the winning run’s Results grade and explicit Fever award, or the legacy check, with slightly more space above Best. Keep song Best and Latest. Save grade, accuracy and feverKept only on future full finishes. No inference or backfill. Next: pair service fmzs2.1 b6fa44f and cs2px 7a96aac5, prove finish and reopen on Spark D, compare flat and IWER before/after, check phone and request fresh review. Send pins to 81cf and bb75. Do not publish. Mirror: Assembly #2192.
 
-## Awaiting design choice · Dec 22, 4:45 PM ET
+Coder d13e633a-86db-4026-99db-8f2d0c28f4ed verified running: persist actual Results fields on full finishes and supply focused tests. Parent owns Preview, integration and validation.
+
+## Earlier proposal · Dec 22, 4:45 PM ET
 
 Sent three 1600×1000 synthetic Game captures to bb75: /tmp/preview1916/awards/paid-grade.png, paid-fever.png and paid-old-settled.png. Spark D browser-slot, mmLMgoKY, local detached UI d520d99 extracts the real Results painter from 1d31aa1f. No new release pins. Discard paid-old.png: still mid-transition. Thirty more frames showed the old gold check. All three show 46,650 on Dec 12 and four completions. This is a proposal, not proof of saved awards or a golden comparison.
 
@@ -49,9 +51,9 @@ Observed symptom: flat Home and reopened Preview overlapped outgoing panels; XR 
 ui_fidelity:
   design_truth:
     repo: AeroBeat review
-    files: [preview-progress-design-v3]
-    approved: 2026-12-16 # 8:45 PM ET
-    revision: 3
+    files: [preview-progress-design-v3, mmLMgoKY/paid-grade.png, mmLMgoKY/paid-fever.png, mmLMgoKY/paid-old-settled.png]
+    approved: 2026-12-22 # 4:46 PM ET; v3 approved Dec 16, 8:45 PM ET
+    revision: 4 # Playlist complete exact anchors now use the three Game stills with the requested extra margin. Empty stays v3.
   viewports: {desktop: {width: 1600, height: 1000}, mobile: {width: 390, height: 844}}
   states:
     - {state: Personal empty and complete, tier: exact, mockup: [empty-personal.webp, full-personal.webp], drive: open playlist Scoreboard, selectors: {board: preview-results-board}}
