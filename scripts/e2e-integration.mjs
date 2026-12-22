@@ -1558,6 +1558,13 @@ async function playlistComplete(J) {
   if (await ev(() => (/** @type {any} */ (window)).__integration.round5.route === 'setup-vr')) await pressVr('enter-vr');
   must(`${J.j} 2c Home in VR`, await route('home', 30000));
   await ev((injected) => { const w = /** @type {any} */ (window); w.__runEvents = [];
+    // Software rendering makes each page call slow: watch the results screen from inside the page.
+    w.__pcWatch = { results: null, confetti: null };
+    const watch = () => { const x = w.__integration, it = [...(x.round5.kit?.items ?? [])], now = performance.now();
+      if (!w.__pcWatch.results && x.round5.route === 'results' && it.some((p) => p.key === 'results-ring' && p.alive && p.show >= .99)) w.__pcWatch.results = now;
+      if (!w.__pcWatch.confetti && it.some((p) => p.key === 'results-confetti' && p.alive)) w.__pcWatch.confetti = now;
+      requestAnimationFrame(watch); };
+    requestAnimationFrame(watch);
     for (const t of ['aerobeat-integration-song-end', 'aerobeat-integration-run-end']) addEventListener(t, (e) => w.__runEvents.push({ type: t, ...(/** @type {CustomEvent} */ (e)).detail }));
     if (!injected) return;
     // Runs inside backToMenu before grading: the songs array is the real run's results.
@@ -1589,7 +1596,10 @@ async function playlistComplete(J) {
     await grips([-0.25, 1.2, -0.35], [0.25, 1.2, -0.35]);
     must(`${J.j} 4.${song} song ${song + 1} completes`, await until(page, (n) => (/** @type {any} */ (window)).__runEvents.filter((e) => e.type === 'aerobeat-integration-song-end').length > n, song, 240000), JSON.stringify(await gameState(J)));
   }
-  const back = await until(page, () => { const x = (/** @type {any} */ (window)).__integration; return x.round5.route === 'results' && !x.menu.moving && [...x.round5.kit.items].some((p) => p.key === 'results-grade-panel' && p.alive && !p.removing); }, null, 30000);
+  const back = await until(page, () => Boolean((/** @type {any} */ (window)).__pcWatch.results), null, 30000);
+  await J.shot(`${tag}-vr-filling`);
+  const award = await until(page, () => Boolean((/** @type {any} */ (window)).__pcWatch.confetti), null, mode === 'fever' ? 9000 : 6000);
+  if (award) await J.shot(`${tag}-vr-fever-confetti`);
   const facts = await ev(() => { const x = (/** @type {any} */ (window)).__integration, w = x.state.lastResult?.workout; return w && { grade: w.grade, accuracy: w.accuracy, perfect: w.perfect, complete: w.complete, feverShare: w.feverShare, feverAward: w.feverAward, bombs: w.bombs, walls: w.walls, songs: w.songs.map((s) => [s.title, s.grade, s.score, s.partial, s.bombs, s.walls]), modifiers: w.modifiers, multiplier: w.multiplier, active: x.menu.xr.active }; });
   must(`${J.j} 5 the run ends on Playlist Complete inside VR`, back && facts?.active && facts.songs.length === 4, JSON.stringify(facts));
   must(`${J.j} 5a S only for a perfect run`, facts && (facts.grade === 'S') === facts.perfect, JSON.stringify(facts));
@@ -1599,13 +1609,10 @@ async function playlistComplete(J) {
   const keys = ['results-grade-panel', 'results-list-panel', 'results-ring', 'results-facts', 'results-song-0', 'results-song-1', 'results-song-2', 'results-song-3', 'results-review', 'results-home'];
   const present = await Promise.all(keys.map(part));
   must(`${J.j} 6 two panels, four songs, Review and Home`, present.every(Boolean) && present[0].x < present[1].x && !(await part('results-panel')) && !(await part('play-again')), JSON.stringify(present));
-  await sleep(1200); await J.shot(`${tag}-vr-filling`);
-  await sleep(facts?.feverAward ? 2600 : 4200);
-  await J.shot(`${tag}-vr-${facts?.feverAward ? 'fever' : 'rest'}`);
-  if (facts?.feverAward) {
-    must(`${J.j} 7 Fever award: confetti plays in VR`, await until(page, () => [...(/** @type {any} */ (window)).__integration.round5.kit.items].some((p) => p.key === 'results-confetti' && p.alive), null, 3000), '');
-    await sleep(2000); await aim('results-ring'); await sleep(900); await J.shot(`${tag}-vr-fever-tooltip`);
-  }
+  must(`${J.j} 7 confetti plays in VR exactly when the Fever award is earned`, award === Boolean(facts?.feverAward), JSON.stringify(await ev(() => (/** @type {any} */ (window)).__pcWatch)));
+  await until(page, () => ![...(/** @type {any} */ (window)).__integration.round5.kit.items].some((p) => p.key === 'results-confetti' && p.alive), null, 8000);
+  await J.shot(`${tag}-vr-rest`);
+  if (facts?.feverAward) { await aim('results-ring'); await sleep(900); await J.shot(`${tag}-vr-fever-tooltip`); }
   if (await part('results-down')) {
     for (let i = 0; i < 8 && !(await part('results-down'))?.disabled; i++) await pressVr('results-down');
     await sleep(800);
