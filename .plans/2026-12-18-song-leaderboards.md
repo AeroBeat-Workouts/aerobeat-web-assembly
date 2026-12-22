@@ -2,7 +2,13 @@
 
 Dec 18, 2026 · aerobeat-web-assembly-xyquq #1933 · owner session-a6479cff-da53-4f1a-9b6c-ea32ca4227c1 for bb75 · goal cap Maximum safe integer. Derrick approved feia6 at 10:46 AM ET; approval and Create correction recorded verbatim and summarized respectively on xyquq. Build approved by bb75. Backend 2 confirmed the installed API at 5:44 PM ET: 4fcda894, revision 0e4791d8-8b6a-40bb-9e2a-5847336f332f, health 6/6 before and after. Both Latest Guest Preview and Search checks passed. Mix points and whole-song accuracy verified locally. 467 integrated 79288db6 in 878a3fc7. Next: confirm served Mix Results and capture scheduled playlist Results, reopened Personal and matching Global response/render (55fdl #1904 and 55fdl.3 #1911). Installed score retention, authorized uploads and catalog reconciliation remain open. Accuracy explained (owum2); no scoring change. Spark-D synthetic upload and score retention passed locally. No Pico builds or services tonight. Guest Search 570 completed on local Game 5bad5295 with installed reads. Review the scored flow independently before asking 467 to publish. Keep synthetic score writes on the isolated local service only. Keep playlist boards accessible. Bases from 467: Game 2609a820, SDK 4a9e8d42, Demo adb14347. Topic review/xyquq-song, Demo review/xyquq-demo. No deployment or independent shared workouts.
 
-## Current API work — Dec 21, 7:28 PM ET
+## Current API work — Dec 21, 7:56 PM ET
+
+**ZIP 565c2422 withdrawn. No GO.** Queue review required separate Spark and EC2 lines, background refresh, a 300 ms first wait, EC2-only startup time and no ETA for overruns. bb75 confirmed withdrawal. On Spark D, applied queue 5718a27 (vendor cb3537a) to clean 3446c70 module 0a94bf42. Passed 9/9 queue and 42/42 API including joined 19-chart reads. Worker timestamp publication is separate; until then estimates use defaults.
+
+New `.e5-recovery/readonly-2141/v2/combined.zip` SHA256 `e4436afd5950fdea3ec7cdd4e5f24fa3e58c6c8a27932825efd784b5f3acdf67`, index `8de5a0656807741aea34c5304fb577dfba387e4e98f3ab48dab060a791619e9c`. Other bytes and modes match rollback. Fresh QA d3e9962c-6a34-4f96-ac36-8e77145efa58 verified running: inspect ZIP and revised queue behavior on Spark D. Next collect review, remove `~/aerobeat-a647-2141-v2`, resubmit pins. Require new explicit GO, Pico health and exclusive writer. Keep Spark C rollback.
+
+### Superseded package history — rollback remains valid
 
 **Ready for approval, not deployed.** At 7:18 PM ET the encrypted Spark C rollback copy was read back and decrypted. SHA256 `10069b4adc1ca068c0400a06a330b1c683588750ae0284249de552f9b1c4c525` matched the local ZIP. Retain it through post-update health checks. bb75 approved only this preparation under claim 22178482. No AWS calls. Wait for explicit deployment GO; do not reuse the old installer’s process ID or submit marker.
 
