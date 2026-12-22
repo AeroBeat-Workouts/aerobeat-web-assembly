@@ -77,13 +77,14 @@ async function hydratePlaylist(p, options, fetchImpl) {
 }
 
 export async function loadLibrary(filter, fetchImpl = fetch) {
-  const path = { daily: 'playlists', popular: 'playlists/popular', 'for-you': 'workouts/for-you' }[filter];
+  // Demo only loads public feeds; private mixes require a signed-in Game session.
+  const path = { daily: 'playlists', popular: 'playlists/popular' }[filter];
   if (!liveDaily || !path) return [];
   const options = { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(12000) };
   const response = await fetchImpl(`https://api.aerobeat-workouts.com/v1/${path}`, options);
   if (!response.ok) throw new Error('Library unavailable');
   const data = await response.json();
-  const records = filter === 'for-you' ? (data.state === 'ready' ? [data.workout] : []) : data.playlists;
+  const records = data.playlists;
   const cutoff = today?.date ?? new Date().toISOString().slice(0, 10);
   const available = records.filter(p => p?.songs?.length && !p.removed
     && (filter !== 'daily' || (p.date && (p.date < cutoff || p.date === today?.date))))

@@ -11,6 +11,7 @@ test('Guest Library starts with Home’s published Daily and excludes future ent
     : url.endsWith('/playlists') ? { playlists: ['2026-11-30', '2026-12-02', '2026-12-01'].map(dated) } : {});
   const live = await import('../src/daily.js?library');
   await live.dailyReady;
+  assert.deepEqual(await live.loadLibrary('for-you', () => assert.fail('Guest requested private mixes')), []);
   assert.deepEqual((await live.loadLibrary('daily')).map(p => p.id), [live.today.id, 'daily-2026-11-30']);
 });
 

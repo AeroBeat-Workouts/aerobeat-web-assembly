@@ -108,7 +108,7 @@ function libraryModel(playlists, loading, error) {
   const needle = library.query.trim().toLowerCase();
   const matches = playlists.filter(p => [p.name, ...p.songs.flatMap(s => [s.title, s.artist])]
     .some(value => value?.toLowerCase().includes(needle)));
-  return { ...library, loading, error, results: matches.map(p => ({ id: p.id, name: p.name,
+  return { ...library, loading, error, proRequired: library.filter === 'for-you', results: matches.map(p => ({ id: p.id, name: p.name,
     artwork: cover(p.cover), duration: p.total, completed: p.completed, ...hoverFor(p) })) };
 }
 const openPreview = (nav, id, panel) => nav.go('home-v2-preview', { id, from: 'home-v2', fromParams: { panel } });
