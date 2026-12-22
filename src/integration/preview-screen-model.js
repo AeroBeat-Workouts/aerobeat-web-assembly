@@ -19,11 +19,8 @@ export function previewScreenModel(view) {
       ? [2, 3, 4, 5].filter(level => tracks.every(map => !map.library && map.provider === 'beatsaver' &&
           Array.isArray(map.beatsaverDifficulties) && map.beatsaverDifficulties.includes(level))) : [];
     const beatsaverAvailable = beatsaverDifficulties.length > 0;
-    // A BeatSaver song whose mapper charts are not hosted yet (cd1v7): say so instead of only
-    // greying the levels. Flow without lanes/knees is the only mode BeatSaver charts can play.
-    const beatsaverPreparing = !beatsaverAvailable && view.mode === 'flow' && view.lane === 'off' && !view.knees
-      && tracks.some(map => !map.library && map.provider === 'beatsaver' && !map.beatsaverDifficulties?.length);
-    return { difficulty, charts, chartsLocked: !beatsaverAvailable, beatsaverAvailable, beatsaverDifficulties, beatsaverPreparing };
+    // 2f4qp (Derrick, Dec 22): conversion in progress is only told on the Workout hover and Up Next queue.
+    return { difficulty, charts, chartsLocked: !beatsaverAvailable, beatsaverAvailable, beatsaverDifficulties };
   };
   const settings = choices(maps.filter(map => !map.removed), view.difficulty, view.charts);
   const hand = view.modifiers.oneHanded === null ? 'off'
