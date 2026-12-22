@@ -754,7 +754,12 @@ for (const xr of [false, true]) test(`actual ${xr ? 'XR' : 'flat'} active Exit c
   assert.equal(run.songs.length, 0, 'cleanup end must not record a completed song');
   assert.equal(f.views.length, viewCount); assert.equal(f.state.mode, 'game');
   f.snapshot.scorePartitions = [{ score: 0, hits: 0 }];
+  const summary = { ...partition, timelinePositionMs: 31000, feverIntervals: [[.25, .75]] };
+  f.listeners['aerobeat-hosted-play-end']({ detail: { reason: 'host', summary } });
+  assert.equal(run.songs.length, 0, 'host summary waits for successful cleanup');
   cleanup.resolve(); await exiting;
+  assert.equal(run.songs[0].timelinePositionMs, 31000);
+  assert.deepEqual(run.songs[0].feverIntervals, summary.feverIntervals);
   assert.equal(f.state.mode, 'menu'); assert.equal(f.state.run, null);
   assert.equal(run.position, 1, 'Exit never rewrites position to queue.length');
   assert.equal(run.songs.length, 1); assert.equal(run.songs[0].index, 1);

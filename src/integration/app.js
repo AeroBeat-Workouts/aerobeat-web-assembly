@@ -721,13 +721,10 @@ async function exitActiveWorkout() {
   const run = state.run;
   if (!gameRunActive() || run.exiting) return;
   const preparing = Boolean(run.preparation);
-  const snapshot = game.graph?.gameplay.getSnapshot();
-  const scores = snapshot?.scorePartitions;
-  const raw = Array.isArray(scores) ? scores.at(-1) : null;
-  const partition = raw && { ...raw, ...songActivity(snapshot.session, game.sessionInputKind, raw) };
+  run.exitSummary = null;
   if (!await stopHostedForNavigation(run)) return;
   if (preparing) backToMenu();
-  else songEnded(run, "stopped", partition ?? {});
+  else songEnded(run, "stopped", run.exitSummary ?? {});
 }
 function endWorkout() {
   if (!gameRunActive() || flatUi.busy) return;
@@ -3106,7 +3103,7 @@ function songEnded(run, end, s) {
   // The adaptive controller uses stars 2–6; Preview numbers those charts 1–5.
   const served = s.servedLevel;
   if (Number.isInteger(served)) result.difficulty = served - 1;
-  result.feverIntervals = s.feverIntervals ?? [];
+  result.feverIntervals = s.feverIntervals ?? null;
   result.bombs = Number.isInteger(s.bombs) ? s.bombs : 0; result.walls = Number.isInteger(s.walls) ? s.walls : 0;
   if (s.scoreModifiers) result.scoreModifiers = s.scoreModifiers;
   if (run.purpose === "play" && Number.isFinite(s.caloriesEstimate) && s.caloriesEstimate >= 0) {
@@ -3141,7 +3138,12 @@ function songEnded(run, end, s) {
 
 // Flat and VR: hosted teardown hands the same world back to the menu, or starts the next song.
 game.addEventListener("aerobeat-hosted-play-end", (/** @type {CustomEvent} */ event) => {
-  const run = state.run; if (state.mode !== "game" || !run || run.preparation || run.exiting) return;
+  const run = state.run; if (state.mode !== "game" || !run || run.preparation) return;
+  // Only commit a manual Exit after cleanup succeeds, with its final song clock and Fever.
+  if (run.exiting) {
+    if (event.detail?.reason === "host" && run.exitSummary === null) run.exitSummary = event.detail.summary;
+    return;
+  }
   songEnded(run, event.detail?.reason === "completed" ? "completed" : "stopped", event.detail?.summary ?? {});
 });
 // Leaving VR during a run (Exit VR, system button): back to the flat menu. The game's presentation

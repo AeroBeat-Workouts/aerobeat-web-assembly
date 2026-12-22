@@ -11,6 +11,9 @@ import { songActivity } from "../src/activity-calories.js";
 import { hazardHits } from "../src/integration/workout-result.js";
 import { difficultyLevels } from "../src/athlete-adaptive.js";
 import { createSongFever } from "../src/song-fever.js";
+import { convertedCharts } from "./converted-fever-charts.js";
+import { authoredFrameSongMs } from "../src/authored-transition-runtime.js";
+import { workoutEquipmentPosesMatch } from "../src/workout-modifiers.js";
 
 const source = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
 const abortablePreparation = Function(`${source.slice(source.indexOf('function abortablePreparation('), source.indexOf('// One private, run-local'))}; return abortablePreparation;`)();
@@ -51,6 +54,7 @@ function fixture({ xr = true, prepared: hasPrepared = true } = {}) {
     between("  preparedKneeForContent(", "  /** Bind once from genuine"),
     between("  authoredTransitionsForContent(", "  /** Prospective native stream"),
     between("  syncAuthoredTransitionPresentation(", "  configureAuthoredTransitionGameplay("),
+    between("  runDisplayFrame(", "  /** VR is offered"),
     between("  runHostedFlatFrame(", "  /** One completion"),
     between("  updateHostedCompletion(", "  /**\n   * End a hosted run"),
     between("  endHostedPlay(", "  /** The PlayCanvas module"),
@@ -68,6 +72,8 @@ function fixture({ xr = true, prepared: hasPrepared = true } = {}) {
     Symbol, JSON, abortablePreparation, nextAudioSource: Symbol.for("aerobeat.web-audio.internal-next-source"), dataValue: (record, key) => record?.[key], songActivity, hazardHits, difficultyLevels, createSongFever, libraryPackageTarget: () => null, defaultWorkoutModifiers, workoutModifierIds, workoutRuntimeModifierIds, performance: { now: () => now }, document: { hidden: false },
     setTimeout: (callback) => { tasks.push(callback); },
     CustomEvent: class { constructor(type, options) { this.type = type; this.detail = options.detail; } },
+    authoredFrameSongMs, workoutEquipmentPosesMatch, createFrameSplineEquipmentProjector: () => null,
+    xrIdentityEquipmentProjector: null, cameraPerformanceFormat: () => ({}), currentDpr: () => 1,
     comboMultiplierLabel: () => "x1",
     // Parent owns the actual freshness implementation; this stub supplies its record-or-null contract.
     freshNextFamily: async (current) => { assert.equal(current, game); freshnessCalls++; const result = await freshness(); return result === true ? prepared : result || null; },
@@ -123,6 +129,50 @@ function fixture({ xr = true, prepared: hasPrepared = true } = {}) {
     time(value) { now = value; }, freshness(value) { freshness = value; }, calls: () => freshnessCalls };
 }
 const ended = (f) => f.events.filter((event) => event?.type === "aerobeat-hosted-play-end");
+
+// Real Game display loop and hosted end; input and score snapshots are synthetic.
+// Start with a prepared collector, not device acquisition or a live scoring session.
+for (const xr of [false, true]) test(`hosted ${xr ? 'XR' : 'camera'} publishes post-advance Fever for converted Flow, Boxing and Mixed`, async t => {
+  const charts = await convertedCharts(t);
+  for (const [index, events] of charts.entries()) {
+    const f = fixture({ xr, prepared: false }), { game, graph, snapshot } = f;
+    const cameraInput = {}, xrInput = {};
+    delete game.runDisplayFrame; // Use the native prototype instead of the continuation fixture's frame counter.
+    Object.assign(game, {
+      sessionInputKind: xr ? 'xr' : 'camera', xrPresentation: xr ? game.xrPresentation : null,
+      songFever: createSongFever(events), stickPauseHold: { advance: () => false },
+      privatePerformance: { record() {} }, container: { devicePixelRatio: 1 }, lastValidEquipmentPoses: [],
+      authoredSessionAt: session => session, xrPlayFrame: () => ({ input: xrInput }),
+      rendererFrame: () => ({}), resolveEquipmentPoses: () => [], leaseSnapshotForGameplay: () => ({}),
+      playMovementFrameContext: () => null, holdCountdownForHostedWarm: () => false
+    });
+    for (const name of ['syncKneeCalibrationRequirement', 'updateCameraIdentity', 'updateWebcamPauseHold', 'bindPreparedKneeContent',
+      'pulseXrHits', 'adaptiveFrame', 'syncAudioForGameplay', 'syncDebugCameraControlState', 'renderVisualTestTransport',
+      'syncAbDownloadButton', 'renderRuntimePresentation']) game[name] = () => {};
+    Object.assign(graph.video, { describeSurface: () => ({}) });
+    Object.assign(graph.cv, { getLatestPoseFrame: () => null, getStatus: () => ({ running: false }) });
+    Object.assign(graph.input, { getSnapshot: () => cameraInput });
+    Object.assign(graph.audio, { getClockSnapshot: () => ({ positionSeconds: 11, playing: true }) });
+    Object.assign(snapshot, { judgements: [] });
+    Object.assign(snapshot.session, { state: 'playing', timelinePositionMs: 10000 });
+    // Only advance publishes combo 8. A pre-advance observer would miss the stretch entirely.
+    Object.assign(graph.gameplay, { advance({ input }) {
+      assert.equal(input, xr ? xrInput : cameraInput);
+      snapshot.scorePartitions[0].combo = 8;
+      Object.assign(snapshot.session, { timelinePositionMs: 11000 });
+    } });
+    f.time(11000);
+    game.runDisplayFrame(graph);
+    const reason = index === 2 ? 'stopped' : 'completed';
+    Object.assign(snapshot.session, { state: reason, timelinePositionMs: index === 2 ? 31000 : 44000 });
+    await game.endHostedPlay(reason);
+    assert.equal(ended(f).length, 1);
+    const { detail } = ended(f)[0];
+    assert.equal(detail.reason, reason);
+    assert.equal(detail.hosted, xr ? undefined : 'flat');
+    assert.deepEqual(detail.summary.feverIntervals, [[.25, index === 2 ? .75 : 1]]);
+  }
+});
 
 for (const xr of [false, true]) {
   test(`native ${xr ? 'XR' : 'flat'} completed retirement admits calibration without resetting completed score`, async () => {

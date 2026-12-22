@@ -85,6 +85,7 @@ function paintPart(p) {
     fill() { fills.push({ shape, ink: this.fillStyle }); }, fillRect(...args) { fills.push({ shape: args, ink: this.fillStyle }); },
     moveTo(...args) { strokes.push(['moveTo', ...args]); }, lineTo(...args) { strokes.push(['lineTo', ...args]); },
     stroke() { strokes.push(['stroke', this.strokeStyle]); },
+    createConicGradient() { return { addColorStop() {} }; },
     createLinearGradient() { return { addColorStop() {} }; }, createRadialGradient() { return { addColorStop() {} }; } },
   { get: (obj, key) => key in obj ? obj[key] : () => {} });
   // Node has no Path2D; retain actual supplied SVG bytes in a minimal native double.
@@ -107,6 +108,7 @@ function fixture(render, patch = {}, callbacks = {}, { eager = false, camera = f
     return vector(vx / length, vy / length, -1 / length);
   }, ...(camera ? { cameraPosition: eye, camera: { getPosition: () => position } } : {}) };
   const menu = { xr: { active: Boolean(patch.xr) }, hands: { targets: [] }, context: ctx,
+    addTarget(name, root, options) { const target = { name, root, ...options }; this.hands.targets.push(target); return target; },
     app: { on(event, fn) { listeners.add({ event, fn }); }, off(event, fn) { for (const entry of listeners) if (entry.event === event && entry.fn === fn) listeners.delete(entry); } } };
   const snapshot = p => ({ disabled: p.disabled, label: p.label, fade: p.fade, hidden: p.hidden, output: paintPart(p) });
   const kit = { menu, ctx, items, onDispose(fn) { disposals.push(fn); },
@@ -759,6 +761,20 @@ test('Playlist Complete: two panels, Review and Home, partial/hazard tags, modif
       f.press('results-review'); assert.ok(f.draw().painted.includes('Review'));
     } finally { f.cleanup(); }
   }
+});
+
+test('Playlist Review distinguishes unavailable Fever from a measured zero', () => {
+  const workout = playlistWorkout(3);
+  Object.assign(workout.songs[1], { feverShare: 0, feverIntervals: [] });
+  Object.assign(workout.songs[2], { feverShare: null, feverIntervals: null });
+  const f = fixture(renderResultsV2, { title: workout.name, end: 'completed', total: 3, completedCount: 3, workout });
+  try {
+    f.press('results-review');
+    for (const [i, value] of ['60%', '0%', '—'].entries()) {
+      const { painted } = f.draw(`results-song-${i}`);
+      assert.ok(painted.includes('Fever') && painted.includes(value), value);
+    }
+  } finally { f.cleanup(); }
 });
 
 test('Playlist Complete for one song has no empty list area or pager', () => {

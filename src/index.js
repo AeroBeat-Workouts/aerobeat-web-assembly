@@ -1208,7 +1208,10 @@ export class AeroGame extends HTMLElement {
         else await this.commitInitialAudioForAction(owner, sessionGeneration, actionGeneration);
         if (ownershipBailed || checkOwnership()) return this.getSnapshot();
         sessionCommitted = true;
-        this.songFever = purpose === "play" ? createSongFever(this.activeGameplayConfiguration?.resolvedEvents) : null;
+        const mixed = purpose === "play" && this.authoredTransitionsForContent()?.segments;
+        this.songFever = purpose === "play" ? createSongFever(mixed
+          ? mixed.flatMap(segment => segment.content.resolvedEvents)
+          : this.activeGameplayConfiguration?.resolvedEvents) : null;
         this.webcamPlayCaptureGeneration = needsWebcamMeasurement ? sessionGeneration : null;
         if (adaptivePlan && adaptiveSiblings) this.beginAdaptiveSong(graph, adaptivePlan, adaptiveSiblings, sessionGeneration);
         if (purpose === "play" && !xrInput) this.beginPlayMovementRecording(graph);

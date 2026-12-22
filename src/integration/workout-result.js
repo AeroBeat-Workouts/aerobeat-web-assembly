@@ -38,24 +38,26 @@ export function completedWorkout(run, grade) {
   if (!played.length) return null;
   const rows = played.map(s => {
     const accuracy = 100 * s.hits / (s.hits + s.misses);
-    const feverIntervals = s.feverIntervals ?? [], feverShare = share(feverIntervals);
+    const feverIntervals = s.feverIntervals ?? null;
+    const feverShare = feverIntervals === null ? null : share(feverIntervals);
     const seconds = Number.isFinite(s.map.seconds) ? s.map.seconds : null;
     const bombs = s.bombs ?? 0, walls = s.walls ?? 0, partial = s.end !== 'completed';
     return { title: s.map.songName, artist: s.map.artist || null, seconds, playedSeconds: s.timelinePositionMs / 1000,
       partial, score: s.score, accuracy, hits: s.hits, misses: s.misses, maxCombo: s.maxCombo, bombs, walls,
       grade: grade(accuracy, !partial && s.misses === 0 && bombs + walls === 0), feverShare, feverIntervals,
-      keptFever: feverShare + Number.EPSILON >= FEVER_SHARE_REQUIRED, ...(s.map.cover ? { coverUrl: s.map.cover, coverVariants: s.map.coverVariants } : {}) };
+      keptFever: feverShare !== null && feverShare + Number.EPSILON >= FEVER_SHARE_REQUIRED, ...(s.map.cover ? { coverUrl: s.map.cover, coverVariants: s.map.coverVariants } : {}) };
   });
   const sum = key => rows.reduce((total, s) => total + s[key], 0);
   const accuracy = sum('accuracy') / rows.length;
   const time = played.reduce((t, s) => t + s.timelinePositionMs, 0);
-  const feverShare = time > 0 ? played.reduce((t, s, i) => t + rows[i].feverShare * s.timelinePositionMs, 0) / time
+  const feverShare = rows.some(row => row.feverShare === null) ? null
+    : time > 0 ? played.reduce((t, s, i) => t + rows[i].feverShare * s.timelinePositionMs, 0) / time
     : sum('feverShare') / rows.length;
   const complete = songs.length === playlist.maps.length && songs.every((s, i) => s.end === 'completed' && s.index === i);
   const bombs = sum('bombs'), walls = sum('walls'), misses = sum('misses');
   const perfect = complete && played.length === songs.length && misses === 0 && bombs + walls === 0 && accuracy >= 100;
   return { name: playlist.name, songs: rows, grade: grade(accuracy, perfect), accuracy, perfect, complete,
-    feverShare, feverAward: feverShare + Number.EPSILON >= FEVER_SHARE_REQUIRED,
+    feverShare, feverAward: feverShare !== null && feverShare + Number.EPSILON >= FEVER_SHARE_REQUIRED,
     score: sum('score'), seconds: time / 1000, maxCombo: Math.max(...rows.map(s => s.maxCombo)),
     hits: sum('hits'), misses, bombs, walls, ...scoreModifiers(played),
     calories: played.every(s => Number.isFinite(s.caloriesEstimate)) ? Math.round(played.reduce((t, s) => t + s.caloriesEstimate, 0)) : null };
