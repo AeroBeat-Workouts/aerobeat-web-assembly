@@ -2,7 +2,15 @@
 
 In progress · aerobeat-web-assembly-fmzs2 · session-1916e207-b959-47b5-9d19-a0b68fb43901 · Goal cap: Maximum safe integer
 
-**Decision:** Keep the approved left panel. Completion must agree with covers even when scores cannot load. Open playlist Personal first where available. Show only supplied counts. Next: inspect settled webcam and emulated Quest frames, hover dates and recovery on Spark D. Find the approved v3 originals before a fidelity verdict. Do not publish. Mirror: Assembly #2192.
+**Decision:** Keep the approved left panel. Completion must agree with covers even when scores cannot load. Open playlist Personal first where available. Show only supplied counts. Next: apply Derrick’s playlist choice via bb75, then repeat affected captures and independent review. Do not publish. Mirror: Assembly #2192.
+
+## Decision pending · Dec 22, 4:06 PM ET
+
+Two real local Game stills sent to bb75. A: /tmp/preview1916/inline-personal.png (DO7JaYZ9, large check, Best and inline date). B: /tmp/preview1916/signed6/paid-personal.png (Dr7dA2Qc, small check, Best and Latest, hover dates from Dec 18 cb8b3b0). Both keep song navigation. The named review branch was absent locally and remotely in both repos. Use preserved SD progress92/v3/src/screens/menu/preview.js:418–425 for the original Personal body. The WebPs were not found. No formal fidelity verdict.
+
+Resume under /tmp/preview1916. Release candidates remain unchanged on fix/preview-left; comparison only in detached option-ui caea28a with showPlaylistLatest false. Temporary integrated/scripts/release-fingerprint.js and Spark D build copy point to A. Keep only the selected behavior in production, not the comparison switch. Avoid matching copy by label. Preserve 5ba9 shared reads and cs2px. Recheck mobile, VR, count zero and unavailable states on selected version. Only 81cf publishes after bb75 GO.
+
+B settled-xr: after waiting for animation frames, Results total and one-song score both read 400. Reopened Playlist showed Best 400, Latest 400 and a gold check. The earlier mismatch did not persist. B settled-flat: webcam finish at zero checked the Home cover and reopened Playlist with Best 0, Latest 0, one completion. retry6: two Personal requests each, Paid recovered after one 503 (5,446 ms apart); Free returned two 503s (4,599 ms apart). Hover showed Dec 12 and Dec 15 respectively. A offline comparison passed request checks via browser-slot slot 2. These are local synthetic checks, not signed Latest proof.
 
 ## Local Game review · Dec 22, 3:56 PM ET
 
