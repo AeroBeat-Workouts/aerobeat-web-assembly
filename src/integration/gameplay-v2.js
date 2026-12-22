@@ -104,7 +104,7 @@ export function renderPausedV2(kit, view, actions = {}) {
 
 const preparationError = view => view.conversionPending === true ? 'Server conversion pending'
   : view.signInRequired === true ? 'Sign in to play this song.'
-  : copy(view.error) ? "Couldn't load the next song." : null;
+  : copy(view.error) ? copy(view.serverMessage) ?? "Couldn't load the next song." : null;
 const preparing = view => view.preparing === true || Boolean(preparationError(view) || copy(view.loadingPhase));
 function preparationHint(view) {
   if (view.conversionPending === true && ['queued', 'leased'].includes(view.pendingState) && known(view.pendingObservedAt)) {
@@ -174,7 +174,7 @@ function betweenModel(view, actions) {
         ...(known(view.caloriesEstimate) ? [{ id: 'calories', label: 'Calories (est.)', value: number(view.caloriesEstimate) }] : []),
       ] } : null,
     controls: {
-      retry: queued ? null : control(view.conversionPending === true ? 'Check' : view.signInRequired === true ? 'Sign in' : 'Retry', enabled('retry', view.canRetry)),
+      retry: queued || view.retryHidden === true ? null : control(view.conversionPending === true ? 'Check' : view.signInRequired === true ? 'Sign in' : 'Retry', enabled('retry', view.canRetry)),
       skipSong: control('Skip song', enabled('skip', view.canSkip)),
       exitWorkout: control(queued ? 'Return home' : loading ? 'Cancel' : 'Exit workout', enabled('end', loading ? view.canCancel : view.canEnd)),
     },

@@ -245,3 +245,93 @@ test('o68eh: a background job failing under a joined foreground is not handed ov
   assert.equal(posts, 2, 'one background POST, one foreground POST');
   controller.abort(); await cancelled;
 });
+
+// 39rhe: one new pick per real Retry press, only after a server-confirmed failed job.
+const limitText = 'This song could not be prepared after several tries. Try again later.';
+async function retryGame({ retryable, limited = false } = {}) {
+  const { bundle, archive } = await sourceAudioFixture('unit-retry-package', '5e');
+  const calls = [], views = [];
+  let posts = 0, latest = '';
+  const api = createApiClient({ signedIn: () => true, getToken: async () => 'unit-token', fetch: async (input, init = {}) => {
+    const url = new URL(input), method = init.method ?? 'GET';
+    calls.push(`${method} ${url.pathname}`);
+    const provider = providerZipResponse(input, init, archive);
+    if (provider) return provider;
+    if (url.pathname === '/v1/picks') {
+      if (++posts > 1 && limited) return Response.json({ code: 'restart_limited', message: limitText, retryable: true, details: { jobId: 'unit' } }, { status: 429 });
+      latest = `/v1/requests/job-${posts}`;
+      return Response.json({ state: 'queued' }, { status: 202, headers: { location: latest } });
+    }
+    if (url.pathname.startsWith('/v1/requests/')) {
+      if (url.pathname === '/v1/requests/job-1') return Response.json({ state: 'failed', error: 'worker failed', code: 'conversion_failed', retryable });
+      return Response.json({ state: 'done', chartKey: 'k', packageSha256: 's' });
+    }
+    if (url.pathname.endsWith('/package')) return latest === '/v1/requests/job-2' ? Response.json(bundle) : Response.json({}, { status: 404 });
+    assert.fail(`unexpected request ${url.pathname}`);
+  } });
+  const owner = createNextSongPreparation((song, via, options) => prepareApiSong(api, song, { ...options, importPackages: null,
+    importConverted: async () => ({ collectionId: 'prepared', packageId: bundle.packages[0].packageId }) }, () => {}, via), undefined, run => run.key);
+  const run = { map, key: 'unit-run', recipe: { musicalVariants: { mode: 'flow', knees: false } }, songs: [], position: 0, queue: [map], playlist: {}, settings: null };
+  const state = { run, mode: 'game' };
+  const context = vm.createContext({ setTimeout, clearTimeout, state, flatUi: {}, game: {}, nextSong: owner, createSongPreparation, preparationFailureDetails,
+    gameplayMode: () => 'flow', syncDifficulty() {}, getGameSetupSnapshot: () => ({ kneeStrikesEnabled: false, obstaclesEnabled: true }),
+    content: {}, stopMenuCamera() {}, showHosted() {}, gameRunActive: () => true, auth: { signedIn: true },
+    flatGameView: () => ({ playlist: { songs: [] } }), showFlatGameplay: (_route, view) => views.push(view), console: { error() {} }, say() {},
+    mountFlatGameplay() {}, playLibrarySong: async () => {}, scheduleNextSong() {}, downloadRemainingSongs: async () => {} });
+  Object.assign(context, { vertical: {}, calibrationUi: {} });
+  vm.runInContext(`${hook('workoutSongKey')}\n${hook('refreshSongPreparation')}\n${hook('retrySongPreparation')}\n${hook('playSong')}\nglobalThis.play = playSong; globalThis.retry = retrySongPreparation;`, context);
+  await context.play(run);
+  const press = async () => { context.retry(); for (let i = 0; i < 100 && run.preparation?.status === 'loading'; i++) await new Promise(resolve => setTimeout(resolve, 20)); await settle(); };
+  return { run, views, calls, press, posts: () => posts };
+}
+
+for (const retryable of [undefined, null, true]) test(`39rhe: a failed job (retryable ${retryable}) keeps Retry; one press sends one pick and follows its new Location`, async () => {
+  const f = await retryGame({ retryable });
+  assert.equal(f.run.preparation.status, 'error');
+  assert.equal(f.posts(), 1);
+  assert.equal(f.views.at(-1).canRetry, true); assert.equal(f.views.at(-1).retryHidden, false);
+  assert.equal(f.views.at(-1).error, "Couldn't load the next song.");
+  const before = f.calls.length;
+  await f.press();
+  assert.equal(f.posts(), 2);
+  const after = f.calls.slice(before);
+  assert.ok(after.includes('GET /v1/requests/job-2'));
+  assert.ok(!after.includes('GET /v1/requests/job-1'), 'the old Location is replaced');
+  assert.equal(f.run.preparation, null); assert.equal(f.run.hostedStarted, true);
+});
+
+test('39rhe: retryable false hides Retry and sends no further pick', async () => {
+  const f = await retryGame({ retryable: false });
+  assert.equal(f.run.preparation.status, 'error');
+  assert.equal(f.views.at(-1).retryHidden, true); assert.equal(f.views.at(-1).canRetry, false);
+  assert.equal(f.posts(), 1);
+});
+
+test('39rhe: restart_limited shows the server message, keeps Retry and never posts by itself', async () => {
+  const f = await retryGame({ limited: true });
+  await f.press();
+  assert.equal(f.posts(), 2);
+  const view = f.views.at(-1);
+  assert.equal(view.error, limitText); assert.equal(view.serverMessage, limitText); assert.equal(view.status, limitText);
+  assert.equal(view.canRetry, true); assert.equal(view.retryHidden, false);
+  const quiet = f.calls.length;
+  await new Promise(resolve => setTimeout(resolve, 1500));
+  assert.equal(f.calls.length, quiet, 'no poll or retry loop');
+  await f.press();
+  assert.equal(f.posts(), 3, 'one more pick only for one more press');
+});
+
+test('39rhe: a lookahead only rereads a failed job; the real song start sends one pick', async () => {
+  const seen = [];
+  const owner = createNextSongPreparation(async (_map, _via, options) => {
+    seen.push({ background: options.background, location: options.resumeJob?.location });
+    options.onProgress({ phase: 'job', job: { ...job, state: 'failed' } });
+    throw new Error('failed');
+  }, undefined, run => run.key);
+  const run = { key: 'k' };
+  await owner.start(run, map, 'playlist'); owner.clear();
+  await owner.start(run, map, 'playlist');
+  assert.equal(seen[1].location, job.location, 'background keeps the failed job');
+  await assert.rejects(owner.take(run, map, 'playlist'), /failed/);
+  assert.deepEqual(seen.at(-1), { background: false, location: undefined });
+});

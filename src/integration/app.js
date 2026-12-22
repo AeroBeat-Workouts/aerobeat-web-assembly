@@ -208,10 +208,11 @@ async function prepareWorkoutSong(map, via, options, run, downloadOnly = false) 
   // A failed background download (for example its provider ZIP) may already hold
   // this song's DONE selected pick or server job: reuse it, never POST it again.
   // One-shot: a later Retry prepares fresh, so a stale identity cannot repeat.
+  // Only a real Retry or song start replaces a failed job; a lookahead rereads it.
   const known = run.downloadRequests?.get(map), prior = known && known.key === workoutSongKey(run, map) ? known : null;
   if (known) run.downloadRequests.delete(map);
   const reuse = prior ? { selectedPick: prior.selectedPick.done ? prior.selectedPick : options.selectedPick,
-    resumeJob: options.resumeJob ?? (prior.job?.state === "failed" ? undefined : prior.job) } : {};
+    resumeJob: options.resumeJob ?? (prior.job?.state === "failed" && prior.job.retryable !== false && !options.background ? undefined : prior.job) } : {};
   const selection = await apiContent.prepare(song, via, { ...options, ...reuse, recipe, difficulty, deferRefresh: options.background, deferPick,
     ...(stored && { beatsaverDifficulty: difficulty }),
     // Preview owners have no run purpose until actual Workout promotion.
@@ -250,7 +251,7 @@ async function downloadRemainingSongs(run, via) {
       let request = run.downloadRequests.get(map);
       if (request?.key !== key) run.downloadRequests.set(map, request = { map, key, selectedPick: {} });
       run.pendingDownload = request;
-      request.promise = prepareWorkoutSong(map, via, { signal, selectedPick: request.selectedPick, resumeJob: request.job?.state === "failed" ? undefined : request.job,
+      request.promise = prepareWorkoutSong(map, via, { signal, selectedPick: request.selectedPick, resumeJob: request.job,
         onProgress(progress) { if (progress.job) { request.job = progress.job; if (progress.job.state !== "failed") request.observe?.(progress); } } }, run, true).then(load => {
         if (!live() || key !== workoutSongKey(run, map)) return;
         run.downloads.set(map, { key, load });
@@ -658,19 +659,22 @@ function refreshSongPreparation() {
   // Queued/leased means the chart is not on the server yet: show the queue, not Up Next loading.
   const notConverted = preparation.status === "loading" && ["queued", "leased"].includes(job?.state);
   const outgoingIndex = outgoing?.index ?? (run.position - 1);
+  const errorText = preparation.restartMessage ?? "Couldn't load the next song.";
+  const retryHidden = preparation.retryable === false && preparation.signInRequired !== true;
   showFlatGameplay("between", { ...view, preparing: true, busy: preparation.status === "loading",
-    canCancel: true, canSkip: true, canRetry: ["error", "pending"].includes(preparation.status),
+    canCancel: true, canSkip: true, canRetry: ["error", "pending"].includes(preparation.status) && !retryHidden, retryHidden,
     signInRequired: preparation.signInRequired === true,
     conversionPending: preparation.status === "pending", detached: preparation.status === "pending",
     notConverted, queueState: notConverted ? job.state : undefined, queuePosition: notConverted ? job.queuePosition : undefined,
     etaSeconds: notConverted ? job.etaSeconds : undefined, etaSecondsMin: notConverted ? job.etaSecondsMin : undefined, etaSecondsMax: notConverted ? job.etaSecondsMax : undefined,
     etaOverdue: notConverted ? job.etaOverdue : undefined,
     pendingState: preparation.job?.state, pendingObservedAt: preparation.job?.observedAt,
-    error: preparation.status === "error" ? "Couldn't load the next song." : undefined,
+    error: preparation.status === "error" ? errorText : undefined,
+    serverMessage: preparation.status === "error" ? preparation.restartMessage : undefined,
     loadingProgress: preparation.status === "loading" ? preparation.operation?.loadingProgress : undefined,
     loadingProgressLimit: preparation.status === "loading" ? preparation.operation?.loadingProgressLimit : undefined,
     loadingPhase: preparation.phase, needsPose: preparation.needsPose, loadedBytes: preparation.loadedBytes ?? undefined, totalBytes: preparation.totalBytes ?? undefined,
-    status: preparation.status === "pending" ? "Server conversion pending (last observed)" : preparation.status === "error" ? "Couldn't load the next song." : "Preparing song",
+    status: preparation.status === "pending" ? "Server conversion pending (last observed)" : preparation.status === "error" ? errorText : "Preparing song",
     remainingSec: undefined, countdownPaused: undefined, score: outgoing?.score,
     nextSong: view.playlist.songs[run.position], lastSong: outgoing ? view.playlist.songs[outgoingIndex] : undefined,
     completionText: outgoing?.end === "completed" ? "Song complete" : "" });
@@ -3034,6 +3038,8 @@ async function playSong(run) {
     // Keep the current slot until the athlete chooses Retry, Skip or Exit.
     if (!pending) console.error("aerobeat workout preparation failed:", preparationFailureDetails(reason, preparation.phase));
     preparation.status = pending ? "pending" : "error";
+    preparation.retryable = pending ? undefined : reason?.retryable;
+    preparation.restartMessage = pending ? undefined : reason?.restartMessage;
     preparation.signInRequired = !pending && reason?.signInRequired === true && !auth.signedIn && run.playlist.source === "beatsaver-search";
     if (pending) say(""); // Do not leave an active-preparation toast after detaching.
     preparation.dirty = true;

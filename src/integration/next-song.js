@@ -1,6 +1,6 @@
 // @ts-check
 
-/** @typedef {Readonly<{location: string, provider: string, mapId: string, selector: string|null, state: string, observedAt: number, queuePosition?: number, etaSeconds?: number, etaSecondsMin?: number, etaSecondsMax?: number, etaOverdue?: boolean}>} SongJob */
+/** @typedef {Readonly<{location: string, provider: string, mapId: string, selector: string|null, state: string, observedAt: number, queuePosition?: number, etaSeconds?: number, etaSecondsMin?: number, etaSecondsMax?: number, etaOverdue?: boolean, retryable?: false}>} SongJob */
 /** @typedef {Readonly<{phase: string, loadedBytes?: number, totalBytes?: number, state?: string, job?: SongJob}>} SongProgress */
 /** @typedef {{done?: Readonly<{provider: string, mapId: string, selector: string, chartKey: string, packageSha256: string}>}} SelectedPick */
 /** @typedef {{signal: AbortSignal, checkpoint: () => Promise<void>, background: boolean, waitForTurn?: () => Promise<void>, resumeJob?: SongJob, selectedPick?: SelectedPick, onProgress: (progress: SongProgress) => void}} SongPreparationOptions */
@@ -103,9 +103,12 @@ export function createNextSongPreparation(prepare, consume, identity) {
         if (lookahead && lookahead.run === run && lookahead.map === map && lookahead.key === key && lookahead.via === via) selectedPick = lookahead.pick;
         if (!current.background) lookahead = null;
       }
+      const known = current.job ?? jobFor(current.run, current.map);
       return prepare(current.map, via, { signal, checkpoint, onProgress, background: current.background, selectedPick,
         ...(turn ? { waitForTurn: async () => { await songPreparationWait(turn, signal); own(current); } } : {}),
-        resumeJob: current.job ?? jobFor(current.run, current.map) }, current.run);
+        // A real Retry or song start (foreground) asks again for a failed job, once,
+        // unless the server said it cannot succeed. Lookahead only observes it.
+        resumeJob: !current.background && known?.state === 'failed' && known.retryable !== false ? undefined : known }, current.run);
     });
     return songPreparationWait(work, signal).then(value => {
       current.ready = true;

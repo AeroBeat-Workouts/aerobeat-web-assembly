@@ -292,6 +292,21 @@ test('Between uses public song/status/stat parts and retires old phase callbacks
   } finally { f.cleanup(); }
 });
 
+test('39rhe: Between shows the server restart-limit message with Retry, and no Retry when the job cannot succeed', () => {
+  const message = 'This song could not be prepared after several tries. Try again later.';
+  const limited = fixture(renderBetweenV2, { preparing: true, error: message, serverMessage: message });
+  try {
+    const text = limited.draw('between-progress').painted.join(' ');
+    assert.match(text, /several tries/); assert.doesNotMatch(text, /load the next song/);
+    assert.ok(limited.find('between-retry'));
+  } finally { limited.cleanup(); }
+  const final = fixture(renderBetweenV2, { preparing: true, error: "Couldn't load the next song.", canRetry: false, retryHidden: true });
+  try {
+    assert.equal(final.find('between-retry'), undefined);
+    assert.ok(final.find('between-skip')); assert.ok(final.find('between-exit'));
+  } finally { final.cleanup(); }
+});
+
 test('Between explains XR tracking and gives T-pose and grip instructions only when needed', () => {
   const f = fixture(renderBetweenV2, { preparing: true, xr: true, loadingPhase: 'body-readiness', needsPose: false });
   try {

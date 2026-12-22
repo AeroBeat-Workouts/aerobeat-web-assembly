@@ -374,7 +374,12 @@ const variantUnavailable = (reason) => Object.assign(new Error(reason), { varian
 
 /** @param {ApiResponse} response @param {boolean} [selected] */
 function preparationServiceError(response, selected = false) {
+  const { code, message, retryable } = response.body ?? {};
   return Object.assign(new Error(serviceReason(response)), { signInRequired: response.status === 401,
+    // A failed job removes Retry only with an explicit false; null or missing may retry.
+    ...(response.body?.state === 'failed' && retryable === false && { retryable: false }),
+    // The server's own athlete message for its restart limit replaces the generic load error.
+    ...(response.status === 429 && code === 'restart_limited' && typeof message === 'string' && message && { restartMessage: message }),
     ...(selected && (response.status === 404 || response.body?.state === 'failed') && { variantUnavailable: true }) });
 }
 
@@ -393,7 +398,8 @@ function queueEstimate(body) {
 }
 
 /** Observe only the exact returned job, retaining its last real response for UI detachment.
- * Re-entry is GET-only: never resubmit a known generation.
+ * Re-entry is GET-only: never resubmit a known generation. Callers omit a failed
+ * job for a real Retry press or song start, which then sends one new pick.
  * A queued or leased job is healthy however long it takes; only a failed job, a
  * lost or denied one, repeated request errors or an abort end the wait.
  * @param {ApiClient} api @param {{provider: string, mapId: string}} song @param {SongPorts} ports @param {string|null} selector @param {string} via @param {ApiResponse} [initialPick] */
@@ -410,7 +416,8 @@ async function resolveSongJob(api, song, ports, selector, via, initialPick) {
     if (response.status !== 200 && response.status !== 202) throw preparationServiceError(response, selector !== null);
     const state = String(response.body?.state);
     if (location) songProgress(ports, { phase: 'job', state,
-      job: Object.freeze({ location, provider: song.provider, mapId: song.mapId, selector, state, observedAt: Date.now(), ...queueEstimate(response.body) }) });
+      job: Object.freeze({ location, provider: song.provider, mapId: song.mapId, selector, state, observedAt: Date.now(), ...queueEstimate(response.body),
+        ...(state === 'failed' && response.body?.retryable === false && { retryable: false }) }) });
     if (state === 'failed') throw preparationServiceError(response, selector !== null);
     if (selector !== null && response.body?.selectedMusicalProfile !== undefined) requireSelectedProfile(response, selector);
     if (state === 'done') return response;
