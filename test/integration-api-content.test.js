@@ -1233,52 +1233,48 @@ test('foreground ordinary preparation keeps its pick in parallel with the packag
 });
 
 test('the run sends a deferred cached pick once, when the song is taken for play', async () => {
-  const fixture = await sourceAudioFixture();
-  const h = pickTransport(fixture);
+  const h = pickTransport(await sourceAudioFixture());
   const app = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
   const play = app.slice(app.indexOf('async function playSong('), app.indexOf('async function playDownloaded('));
-  assert.match(play, /const selection = await nextSong\.take\(run, map, via, options\);\s*check\(\);\s*sendOwedPick\(run, map\);/);
+  const take = 'const selection = await nextSong.take(run, map, via, options);\n      check();\n';
+  assert.ok(play.includes(take), 'the owed pick is sent right after the song is taken for play');
+  const sendStart = play.indexOf(take) + take.length, send = play.slice(sendStart, play.indexOf('await coversReady;', sendStart));
+  assert.match(send, /owedPicks/);
   const source = app.slice(app.indexOf('function workoutSongKey('), app.indexOf('const inbox = createInbox('));
+  const load = run => vm.runInNewContext(`${source}; ({ prepareWorkoutSong, downloadRemainingSongs, played: (run, map) => { ${send} } })`, {
+    apiContent: h.content, selectedApiRecipe, effectiveAthleteDifficulty, initialPreparedDifficulty, songPreparationWait, preparationFailureDetails,
+    AbortController, DOMException, JSON, Map, menu: null, state: { run, athleteTier: 'paid' }, vertical: { previewAuthGeneration: 1 }, calibrationUi: { generation: 1 },
+    game: { connectedGeneration: 1 }, nextSong: { holds: () => false }, workoutVideo: async () => null, console });
   const make = () => {
     const current = { id: 'current' }, next = { ...map };
-    const run = { purpose: 'play', position: 0, map: current, queue: [current, next], recipe: { musicalVariants: { profile: 'selected-v1', mode: 'flow', lane: 'off', knees: false } } };
-    return { run, next };
+    return { next, run: { purpose: 'play', position: 0, map: current, queue: [current, next], recipe: { musicalVariants: { profile: 'selected-v1', mode: 'flow', lane: 'off', knees: false } } } };
   };
-  const contexts = [];
-  const load = run => {
-    const state = { run, athleteTier: 'paid' };
-    const api = vm.runInNewContext(`${source}; ({ prepareWorkoutSong, downloadRemainingSongs, sendOwedPick })`, {
-      apiContent: h.content, selectedApiRecipe, effectiveAthleteDifficulty, initialPreparedDifficulty, songPreparationWait, preparationFailureDetails,
-      AbortController, DOMException, JSON, Map, menu: null, state, vertical: { previewAuthGeneration: 1 }, calibrationUi: { generation: 1 },
-      game: { connectedGeneration: 1 }, nextSong: { holds: () => false }, workoutVideo: async () => null, console });
-    contexts.push(api); return api;
-  };
-  const daily = 'daily', live = () => ({ signal: new AbortController().signal, onProgress() {}, checkpoint: async () => {} });
-  // 1. Background download, then the staged song plays.
+  const live = background => ({ signal: new AbortController().signal, onProgress() {}, checkpoint: async () => {}, background });
+  // 1. Run background download stages the cached song; its lookahead loads it; then it plays.
   {
     const { run, next } = make(), app = load(run);
-    await app.downloadRemainingSongs(run, daily); await turn();
-    assert.ok(run.downloads.has(next)); assert.equal(h.posts(), 0, 'download of a cached song sends no pick');
-    run.position = 1; run.map = next;
-    await app.prepareWorkoutSong(next, daily, { ...live(), background: true }, run); await turn();
-    assert.equal(h.posts(), 0, 'lookahead of the staged song sends no pick');
-    app.sendOwedPick(run, next); app.sendOwedPick(run, next); await turn();
-    assert.equal(h.posts(), 1, 'one pick when the song plays');
+    await app.downloadRemainingSongs(run, 'daily'); await turn();
+    assert.ok(run.downloads.has(next)); assert.equal(h.posts(), 0, 'background download of a cached song sends no pick');
+    await app.prepareWorkoutSong(next, 'daily', live(true), run); await turn();
+    assert.equal(h.posts(), 0, 'its lookahead sends no pick either');
+    app.played(run, next); app.played(run, next); await turn();
+    assert.equal(h.posts(), 1, 'exactly one pick when the song plays');
   }
-  // 2. Lookahead only (no staged download), then the song plays.
+  // 2. Lookahead only (nothing staged), then the song plays.
   {
     const { run, next } = make(), app = load(run), before = h.posts();
-    await app.prepareWorkoutSong(next, daily, { ...live(), background: true }, run); await turn();
+    await app.prepareWorkoutSong(next, 'daily', live(true), run); await turn();
     assert.equal(h.posts(), before);
-    app.sendOwedPick(run, next); app.sendOwedPick(run, next); await turn();
+    app.played(run, next); app.played(run, next); await turn();
     assert.equal(h.posts(), before + 1);
   }
-  // 3. Foreground preparation sends its own pick and owes nothing more.
+  // 3. An aborted lookahead's pick is not owed; the foreground preparation sends its own once.
   {
-    const { run, next } = make(), app = load(run), before = h.posts();
-    await app.prepareWorkoutSong(next, daily, { ...live(), background: false }, run); await turn();
-    assert.equal(h.posts(), before + 1);
-    app.sendOwedPick(run, next); await turn();
-    assert.equal(h.posts(), before + 1);
+    const { run, next } = make(), app = load(run), before = h.posts(), controller = new AbortController();
+    await app.prepareWorkoutSong(next, 'daily', { ...live(true), signal: controller.signal }, run); controller.abort();
+    await app.prepareWorkoutSong(next, 'daily', live(false), run); await turn();
+    assert.equal(h.posts(), before + 1, 'foreground sends its own pick in parallel, as before');
+    app.played(run, next); await turn();
+    assert.equal(h.posts(), before + 1, 'nothing more is owed');
   }
 });

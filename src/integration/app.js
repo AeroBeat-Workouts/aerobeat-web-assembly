@@ -226,15 +226,6 @@ async function prepareWorkoutSong(map, via, options, run, downloadOnly = false) 
   return selection;
 }
 
-/** wky7j: the song is now the playing song; send a deferred background pick
- * exactly once. A discarded (aborted) lookahead's pick is not owed: its
- * foreground replacement already sent its own. */
-function sendOwedPick(run, map) {
-  const owed = run.owedPicks?.get(map);
-  run.owedPicks?.delete(map);
-  if (owed && !owed.signal?.aborted) owed.send();
-}
-
 // Download songs 2..N in the background once the current song plays: network
 // and raw storage only. Each song's own lookahead parses, imports and decodes it.
 // Failures are logged; that song's lookahead then prepares it normally.
@@ -3010,7 +3001,12 @@ async function playSong(run) {
       if ((setup.kneeStrikesEnabled === true) !== knees || setup.obstaclesEnabled !== obstaclesEnabled) setGameSetupSnapshot({ ...setup, kneeStrikesEnabled: knees, obstaclesEnabled });
       const selection = await nextSong.take(run, map, via, options);
       check();
-      sendOwedPick(run, map);
+      // wky7j: this is now the playing song; send its deferred background pick
+      // exactly once. An aborted lookahead's pick is not owed: its foreground
+      // replacement sent its own.
+      const owedPick = run.owedPicks?.get(map);
+      run.owedPicks?.delete(map);
+      if (owedPick && !owedPick.signal?.aborted) owedPick.send();
       await coversReady;
       check();
       run.downloads?.delete(map);
