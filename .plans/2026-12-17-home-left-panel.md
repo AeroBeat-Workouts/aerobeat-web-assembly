@@ -2,6 +2,8 @@
 
 ## Dec 22 — waiting for signed Home totals from integration owner 467
 
+12:21 AM ET: Guest Game `DgHAThbA` passed 5/5 on desktop and emulated phone. Stats stayed read-only and carousel navigation worked. Desktop Activity remained unavailable. Demo `G1-SW2b-` was unchanged and not rerun. Evidence: `/tmp/home-b1916/latest220019`.
+
 12:12 AM ET: Guest passed Game `B9bhYv7u` 5/5 and demo `G1-SW2b-` 3/3 on desktop and emulated phone. Stats stayed read-only. Sleigh Bell Swing artwork and navigation worked. Desktop Game Activity still showed Unavailable. Loaded scripts matched both deployment checks. Evidence: `/tmp/home-b1916/latest220010`.
 
 ## Dec 21 — Guest checks
