@@ -316,9 +316,12 @@ test('Library grid opens the current playlist without synthetic completion or pl
   const card = f.find('search-result-0'), unknown = paintTile(card);
   assert.deepEqual(unknown.images, []);
   f.select(card.name); assert.deepEqual(f.calls, [['openPlaylist', item, card, 'native-test']]);
-  f.screen.update(workouts({ ...item, completed: false }));
+  f.screen.update({ ...workouts({ ...item, completed: true }), completionState: () => 'failed' });
   assert.deepEqual(paintTile(card).strokes, unknown.strokes);
-  const next = { ...item, name: 'Current title', completed: true }; f.screen.update(workouts(next));
+  const next = { ...item, name: 'Current title', completed: false };
+  f.screen.update({ ...workouts(next), completionState: (kind, record) => {
+    assert.equal(kind, 'playlist'); assert.equal(record, next); return 'completed';
+  } });
   assert.notDeepEqual(paintTile(card).strokes, unknown.strokes);
   assert.equal(card.readPlaylist().name, next.name);
   f.select(card.name); assert.equal(f.calls.at(-1)[1], next);
@@ -326,6 +329,29 @@ test('Library grid opens the current playlist without synthetic completion or pl
   card.onSelect(card, 'stale');
   assert.equal(f.find(card.name), undefined); assert.equal(f.calls.length, 2);
   f.cleanup(); assert.equal(f.listeners.size, 0);
+});
+
+test('Library checks bookmarked songs by map and one-track catalog playlists by playlist', () => {
+  const map = { provider: 'beatsaver', mapId: 'ab', id: 'ab', songName: 'Song' };
+  const song = { id: 'beatsaver:ab@version', source: 'beatsaver-search', name: 'Song', maps: [map] };
+  const playlist = { id: 'daily', source: 'aerobeat-api', name: 'Daily', maps: [map] };
+  const f = fixture(renderLibraryV2, { libraryState: { filter: 'bookmarks' }, libraryFeeds: { bookmarks: [song, playlist] },
+    completionState: (kind, record) => kind === 'song' && record === map ? 'completed' : 'loading' });
+  const checked = paintTile(f.find('search-result-0')), empty = paintTile(f.find('search-result-1'));
+  assert.equal(checked.strokes.length, empty.strokes.length + 1, 'completed tile strokes a check after its circle');
+  f.cleanup();
+});
+
+test('Recent hydrates shared plays and checks uploads separately from authored playlists', async () => {
+  const map = { provider: 'upload', songId: 'track', mapId: 'audio', id: 'audio', songName: 'Song' };
+  const playlist = { id: 'mine', source: 'my-music', name: 'Mine', maps: [map, { ...map, songId: 'other' }] };
+  const f = fixture(renderLibraryV2, { ...workouts(playlist), libraryState: { filter: 'recent' }, signedIn: true,
+    libraryOwner: 'athlete', completionState: (kind, record) => kind === 'song' && record === map ? 'completed' : 'unplayed' },
+  { callbacks: { recent: async () => [{ kind: 'song_play', song: 'upload:track' }, { kind: 'playlist_play', playlist: 'mine' }] } });
+  await new Promise(resolve => setImmediate(resolve));
+  const checked = paintTile(f.find('search-result-0')), empty = paintTile(f.find('search-result-1'));
+  assert.equal(checked.strokes.length, empty.strokes.length + 1, 'completed tile strokes a check after its circle');
+  f.cleanup();
 });
 
 test('Library resolves playlist art on refresh without replacing the native selection', () => {

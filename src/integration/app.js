@@ -109,6 +109,7 @@ const round5ThemePreviews = { "frutiger-aqua": round5AquaPreview, "frutiger-aero
 /* global __AEROBEAT_THEME_KITS__ */
 const themeKits = __AEROBEAT_THEME_KITS__;
 import { fullPlaylistRun, guestProgress, saveGuestScore, workoutPlaylist } from './playlist-scores.js';
+import { completionKey, createCompletionHistory } from './completion-history.js';
 /** @returns {import("./theme-picker.js").PickerStorage | null} */
 const pickerStorage = () => { try { return globalThis.localStorage ?? null; } catch { return null; } };
 
@@ -1401,31 +1402,17 @@ async function refreshHomeWeek() {
   } catch { /* Keep the last known week if offline. */ }
 }
 
-// The public daily feed has no personal scores. Read the same full-playlist
-// history as Preview, once per cover per athlete, never from song or week totals.
-async function loadHomeChecks() {
-  const athlete = auth.athlete;
-  if (!athlete || athlete.ageRequired) return;
-  await contentReady.catch(() => null);
-  if (athlete !== auth.athlete || vertical.route !== 'home') return;
-  if (vertical.homeChecks?.athlete !== athlete) vertical.homeChecks = { athlete, scores: new Map() };
-  const { scores } = vertical.homeChecks;
-  await Promise.all([content.playlistOfTheDay, ...priorDailies(content)].map(async ({ id }) => {
-    if (!id || scores.has(id)) return;
-    scores.set(id, null);
-    if (vertical.playlistPost?.id === id) await vertical.playlistPost.pending;
-    if (athlete !== auth.athlete) return;
-    const result = await requestScores(`/v1/leaderboards/playlists/${encodeURIComponent(id)}?audience=personal`).catch(() => null);
-    if (scores.get(id) !== null) return;
-    if (result?.status === 200) scores.set(id, Boolean(result.body?.mine || result.body?.last));
-    else scores.delete(id); // Retry unavailable history on the next Home visit.
-  }));
-  if (athlete === auth.athlete && vertical.route === 'home') refreshRound5();
+const historyRoutes = ['home', 'library', 'archive', 'for-you', 'preview', 'search'];
+const completion = createCompletionHistory({ storage: pickerStorage, request: path => auth.api.request(path),
+  refresh: () => { if (historyRoutes.includes(vertical.route)) refreshRound5(); } });
+function completionState(kind, item) {
+  if (auth.athlete && !musicIdentity()) return 'failed';
+  return completion.state(kind, item);
 }
 
 function homePlaylistView(playlist) {
-  const completed = auth.athlete ? (vertical.homeChecks?.athlete === auth.athlete ? vertical.homeChecks.scores.get(playlist.id) : null)
-    : Boolean(guestProgress(pickerStorage(), playlist.id));
+  const status = completionState('playlist', playlist);
+  const completed = status === 'completed' ? true : status === 'not-completed' ? false : null;
   return { ...playlistView(playlist), completed };
 }
 
@@ -1515,8 +1502,7 @@ function primaryView() {
     cards: priorDailies(content).map(homePlaylistView),
     // Downloaded songs are Library destinations, not playlist-shaped Hero proxies.
     library: [] };
-  const completedSongs = vertical.lastWorkout?.owner === musicIdentity() ? vertical.completedSongs : undefined;
-  if (vertical.route === "search") return { ...shared, ...getSearchController().snapshot, completedSongs,
+  if (vertical.route === "search") return { ...shared, ...getSearchController().snapshot, completionState,
     playlists: getSearchController().snapshot.tags.length ? [] : playlistSearchResults(content, getSearchController().snapshot.query, vertical.publicMusic),
     infinite: true,
     searchPosition: vertical.searchPosition?.results === getSearchController().snapshot.results ? vertical.searchPosition : null,
@@ -1550,7 +1536,7 @@ function primaryView() {
       vertical.playlistPost?.id === vertical.playlist.id ? vertical.playlistPost.pending : undefined);
     const songProgress = song && (auth.athlete ? { mine: song.personal?.[0], last: song.personal?.[1],
       friends: song.friends, loading: song.loading } : guestProgress(pickerStorage(), `song:${board.id}`) ?? {});
-    return { ...view, model: previewScreenModel({ ...view, globalScores, songProgress, completedSongs, boardTitle: board?.title,
+    return { ...view, model: previewScreenModel({ ...view, globalScores, songProgress, completionState, boardTitle: board?.title,
       selectedSongId: song ? board?.id : null,
       boardCanCycle: boards.length > 1, charts: vertical.charts, sessionBoard: board && !song && sessionBoards.get(boardKey(vertical.playlist)),
       playlist: vertical.playlist, saved: playlistSaved(vertical.playlist), songEdits: vertical.songEdits, previewOrder: vertical.previewOrder,
@@ -2005,7 +1991,7 @@ function libraryView(route) {
   const today = content?.sources?.playlistOfTheDay === "api-daily" ? content.playlistOfTheDay?.date : undefined;
   const bookmarks = [content.playlistOfTheDay, ...content.recommended, ...state.premium.archive,
     ...state.premium.forYou.map(entry => entry.playlist)].filter(playlistSaved).concat(savedSearchSongs());
-  return menuIdentityView({ today: today || undefined, libraryOwner: owner, music,
+  return menuIdentityView({ today: today || undefined, libraryOwner: owner, music, completionState,
     lastWorkout: owner && vertical.lastWorkout?.owner === owner ? vertical.lastWorkout : null,
     libraryFeeds: { bookmarks, "your-workouts": authored },
     libraryState: vertical.libraryStates?.[route] ?? { filter: route === "archive" ? "daily" : route === "for-you" ? route : "recent" } });
@@ -2219,6 +2205,7 @@ function showRound5(route, supplied = null, actions = null) {
   if (menu.hidden) menu.setHidden(false);
   if (route === "weekly-goal" && previousRoute !== route) vertical.goalEntry = previousRoute === "settings" ? "settings" : "home";
   vertical.route = route;
+  if (historyRoutes.includes(route) && !auth.athlete?.ageRequired) completion.ensure(musicIdentity());
   const commitCovers = state.coverCache?.beginRoute({ keepHomeTiles: previousRoute === 'home' && route === 'preview' });
   const view = route === "results" ? supplied ?? resultsView() : primaryView();
   if (route === "weekly-goal") view.goalEntry = vertical.goalEntry;
@@ -2241,7 +2228,6 @@ function showRound5(route, supplied = null, actions = null) {
       });
     } else if (route === "home" || route === "weekly-goal") {
       void refreshHomeWeek();
-      if (route === 'home') void loadHomeChecks();
       const render = route === "home" ? renderHomeV2 : renderWeeklyGoal;
       screen = render(kit, view, {
         goal: () => showRound5("weekly-goal"), chooseDays: chooseGoal,
@@ -2261,7 +2247,7 @@ function showRound5(route, supplied = null, actions = null) {
       let entry;
       screen = renderLibraryV2(kit, libraryView(route), {
         requestQuery: options => (entry ??= createTextEntry(kit, menu)).requestQuery(options),
-        request: path => auth.api.request(path),
+        request: path => auth.api.request(path), recent: completion.recent,
         rememberLibrary(next) { (vertical.libraryStates ??= {})[route] = next; },
         openPlaylist: playlist => selectPlaylist(playlist),
         imageFor: menuArtwork, catalog: () => [content.playlistOfTheDay, ...content.recommended],
@@ -3115,9 +3101,10 @@ function songEnded(run, end, s) {
   }
   run.songs.push(result);
   if (run.workout?.singleSong) run.songPending = s.songPost?.pending;
-  if (run.purpose === 'play' && end === 'completed' && s.songRankable) {
+  if (run.purpose === 'play' && end === 'completed') {
     const id = songBoard(run.playlist, run.map)?.id;
-    if (id && run.guest && !auth.athlete) saveGuestScore(pickerStorage(), `song:${id}`, result.score);
+    if (s.songPost?.pending) (run.historyWrites ??= []).push(s.songPost.pending);
+    if (id && run.guest && !auth.athlete) saveGuestScore(pickerStorage(), `song:${id}`, result.score ?? 0);
     if (id && s.songPost?.id === id) {
       const pending = s.songPost.pending;
       songPosts.set(id, pending);
@@ -3182,10 +3169,14 @@ function backToMenu() {
       ...(workout && { leaderboard: leaderboardRun({ ...run, playlist }), completionId: run.completionId }) }) : undefined;
     // Home needs both the playlist credit and the song's points and calories.
     const pending = run.songPending ? Promise.all([finish, run.songPending]).then(([status]) => status) : finish;
+    if (sameOwner && !run.guest) {
+      const expected = run.songs.filter(song => song.end === 'completed').map(song => completionKey('song', song.map));
+      if (!partial && isApiPlaylist(playlist)) expected.push(completionKey('playlist', playlist));
+      if (expected.length) completion.afterWorkout(run.workoutOwner, [finish, ...(run.historyWrites ?? [])], expected);
+    }
     if (workout) {
       const last = vertical.lastWorkout = { owner: run.workoutOwner, playlist, pending };
       if (playlist.singleSong) {
-        (vertical.completedSongs ??= new Set()).add(playlist.id);
         // Readiness can still be stale before the completion writes land.
         last.artwork = Promise.resolve(pending).then(() => {
           if (vertical.lastWorkout === last && last.owner === auth.athlete?.athleteId)
@@ -3204,7 +3195,6 @@ function backToMenu() {
     if (!partial && id && !generated && source !== 'library' && source !== 'my-music') {
       if (auth.athlete) {
         vertical.playlistPost = { id, pending };
-        if (sameOwner && vertical.homeChecks?.athlete === auth.athlete) vertical.homeChecks.scores.delete(id);
       }
       else if (run.guest) saveGuestScore(pickerStorage(), id, points);
     }
@@ -3400,9 +3390,10 @@ async function applyAthlete(finish = null) {
   clearPreviewPreparation();
   vertical.previewAuthGeneration = (vertical.previewAuthGeneration ?? 0) + 1;
   state.athleteTier = auth.tier;
+  completion.reset(musicIdentity());
+  if (historyRoutes.includes(vertical.route) && !auth.athlete?.ageRequired) completion.ensure(musicIdentity());
   if (vertical.lastWorkout && vertical.lastWorkout.owner !== musicIdentity()) {
     vertical.lastWorkout = null;
-    vertical.completedSongs = null;
     vertical.searchController?.dispose(); vertical.searchController = null;
     vertical.searchPosition = null;
   }

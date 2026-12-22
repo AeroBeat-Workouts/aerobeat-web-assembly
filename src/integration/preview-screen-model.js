@@ -48,8 +48,7 @@ export function previewScreenModel(view) {
     return {
       id: map.id ?? map.mapId ?? map.collectionId,
       title: copy(map.songName), artist: copy(map.artist), length: length(map.seconds),
-      playedBefore: view.completedSongs?.has(`${map.provider}:${map.songId ?? map.mapId ?? map.id}`) ||
-        (view.selectedSongId === (map.songId ?? map.mapId ?? map.id) && finite(view.songProgress?.mine?.points)),
+      playedBefore: view.completionState?.('song', map) === 'completed',
       description: privateNotice,
       reportOptions: ISSUE_CHOICES,
       ...(modeScoreLines && { modeScoreLines }),

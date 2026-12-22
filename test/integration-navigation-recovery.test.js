@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { createCompletionHistory } from '../src/integration/completion-history.js';
 import { Layer, LayerComposition, Vec3 } from 'playcanvas';
 import { createKit, bindMenuTheme, palette } from '@aerobeat/web-ui/menu-kit';
 import * as primitives from '@aerobeat/theme-frutiger-aqua/primitives';
@@ -93,6 +94,7 @@ function fixture(t) {
     pendingMusic: null, pendingReview: false, renderRemovedPlaylistV2, REMOVED_PLAYLIST_TEXT, PLAY_SIMILAR_TEXT, toMenuPlaylist, previewShareActions: () => ({}),
     isApiPlaylist, priorDailies, toMusicPlaylist, guestProgress, boardChoices, previewQueue,
     pickerStorage: () => null, songBoards: { reset() {} }, publicBoard: { reset() {} },
+    createCompletionHistory,
     loadPlaylistProgress() {}, refreshHomeWeek() {}, chooseGoal() {}, signIn() {},
     settingsFamilyAction: () => undefined, dataAccountId: () => null, queueMicrotask,
     beginCalibrationSetup() {}, cancelCalibrationSetup() {}, finishCalibrationSetup() {},
@@ -126,6 +128,7 @@ function fixture(t) {
   const identity = source.match(/^const musicIdentity = .*;$/m);
   assert.ok(identity, 'musicIdentity');
   vm.runInContext(identity[0], context);
+  vm.runInContext(source.slice(source.indexOf('const historyRoutes ='), source.indexOf('function homePlaylistView(')), context);
   vm.runInContext(['menuArtwork', 'searchSong', 'bookmarkKey', 'bookmarkValue', 'playlistSaved', 'savedSearchSongs', 'searchSongPlaylist', 'searchSongFromMap', 'refreshRound5',
     'openRemovedPlaylist', 'playSimilar', 'menuIdentityView', 'libraryView', 'libraryPlace', 'premiumPlaces', 'paidWorkoutAccess',
     'previewModifiers', 'requirePaidWorkout', 'admitWorkout', 'previewReadinessView', 'leaveRound5', 'legacyPlace', 'showRound5'].map(hook).join('\n'), context);

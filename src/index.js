@@ -4817,7 +4817,8 @@ export class AeroGame extends HTMLElement {
         ...(ranked ? { leaderboard: { id: board.id } } : {}) }) : event;
       this.lastAthletePlayEvent = submission;
       const pending = Promise.resolve(api.postPlay(submission)).catch((error) => console.warn("Athlete activity:", error instanceof Error ? error.message : String(error)));
-      if (ranked || board?.playlist) this.songPost = { id: board.id, pending };
+      // History also needs to wait for completed tracks without a ranked score.
+      if (board) this.songPost = { id: board.id, pending };
     } catch (error) { console.warn("Athlete activity:", error instanceof Error ? error.message : String(error)); }
   }
 

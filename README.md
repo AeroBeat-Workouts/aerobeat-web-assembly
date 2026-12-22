@@ -4,9 +4,11 @@ Every Game page load or refresh opens the input chooser. Mouse browsing lasts on
 
 Deployable composition shell for the full-parent, reconnectable `<aero-game>` Web Component.
 
-## Home playlist checks
+## Cover completion checks
 
-Home uses the same playlist scores as Preview. Guests see device history; signed-in athletes see personal history. An empty circle means unplayed. A gold check means completed. Unavailable personal history stays unmarked.
+Home, Search, Library and Preview use the same completion history. Finishing a song alone or in a playlist counts at any score, mode or difficulty. A playlist requires one complete run. A check means a confirmed finish. Missing history or an unavailable service cannot earn a check.
+
+Guests use device history. Signed-in athletes share one Recent activity read across covers. After a workout the game waits for activity writes and rechecks delayed results. Private multi-song workouts do not yet save a playlist finish; their completed songs still count.
 
 Run `CHECK_CAROUSEL_ONLY=1 CHECK_HOME_COMPLETION=1 node scripts/qa-menu-covers.mjs "$ENTRY" "$ENTRY" "$OUT" both` with a clean built Game URL that can read the public Daily catalog and a new output directory. Set `AEROBEAT_IWER` to the emulator script if necessary. This seeds one Guest score in an isolated browser, checks the actual hero and selected thumbnail canvases, then advances to an unplayed playlist and checks both again. Inspect the screenshots for final artwork layering.
 

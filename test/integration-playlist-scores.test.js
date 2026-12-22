@@ -46,10 +46,12 @@ test('only an entire completed playlist earns a score, including reordered play'
   assert.equal(fullPlaylistRun({ ...run, navigated: true }), false);
 });
 
-test('Guest best and latest are separate, positive and scoped to this playlist', () => {
+test('Guest best and latest are separate, nonnegative and scoped to this playlist', () => {
   const data = new Map();
   const storage = { getItem: key => data.get(key), setItem: (key, value) => data.set(key, value) };
-  for (const value of [0, -1, NaN]) saveGuestScore(storage, 'one', value);
+  saveGuestScore(storage, 'zero', 0);
+  assert.equal(guestProgress(storage, 'zero').mine.points, 0);
+  for (const value of [-1, NaN]) saveGuestScore(storage, 'one', value);
   assert.equal(guestProgress(storage, 'one'), undefined);
   saveGuestScore(storage, 'one', 421);
   saveGuestScore(storage, 'one', 312);

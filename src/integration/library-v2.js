@@ -3,11 +3,13 @@ import { createLibraryScreen } from '@aerobeat/web-ui/screens';
 import { beatsaverDetails, toMenuPlaylist } from './api-content.js';
 import { songsPlaylist, toMusicPlaylist } from './my-music.js';
 import { withPrimaryChrome } from './home-v2.js';
+import { workoutPlaylist } from './playlist-scores.js';
 
 const paths = new Map([
-  ['recent', '/v1/library/recent'], ['daily', '/v1/playlists'], ['popular', '/v1/playlists/popular'],
+  ['daily', '/v1/playlists'], ['popular', '/v1/playlists/popular'],
   ['for-you', '/v1/workouts/for-you'],
 ]);
+const isRemote = filter => filter === 'recent' || paths.has(filter);
 const time = seconds => Number.isFinite(seconds) && seconds > 0
   ? `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}` : null;
 
@@ -15,7 +17,7 @@ function playlistFromApi(record) {
   const playlist = toMenuPlaylist(record);
   if (!playlist.maps.length || playlist.maps.length !== record.songs.length) return null;
   playlist.maps.forEach((map, index) => { map.artist = record.songs[index].artist ?? map.artist; });
-  return { ...playlist, totalSeconds: record.totalSeconds, completed: record.completed };
+  return { ...playlist, totalSeconds: record.totalSeconds };
 }
 
 function feed(filter, body, today) {
@@ -75,7 +77,7 @@ async function recent(plays, view, actions, current) {
     if (play.kind === 'playlist_play') return playlists.get(play.playlist);
     const map = play.kind === 'song_play' && songs.get(play.song);
     if (!map) return null;
-    if (single && play.song === single.id) return { ...single, completed: true };
+    if (single && play.song === single.id) return { ...single };
     return { id: play.song, name: map.songName || map.name, source: map.provider === 'upload' ? 'my-music' : 'beatsaver-search',
       owner: map.mapper, cover: map.cover, maps: [map] };
   }).filter(Boolean);
@@ -103,9 +105,12 @@ function catalogOpener(playlist, actions) {
   }
 }
 
-function result(id, playlist, actions) {
-  const { maps, name, completed } = playlist;
+function result(id, playlist, view, actions) {
+  const { maps, name } = playlist;
   const first = maps[0];
+  // Match playback identity without passing a versioned bookmark wrapper as a song.
+  const state = workoutPlaylist(playlist).singleSong
+    ? view.completionState?.('song', first) : view.completionState?.('playlist', playlist);
   const cached = !playlist.cover && !playlist.coverVariants && !first.cover && !first.coverVariants
     ? catalogOpener(playlist, actions) : null;
   const cover = playlist.cover ?? first.cover ?? cached?.cover;
@@ -113,7 +118,7 @@ function result(id, playlist, actions) {
     ? maps.reduce((sum, m) => sum + m.seconds, 0) : null);
   const variants = playlist.coverVariants ?? (playlist.cover ? undefined : first.coverVariants ?? cached?.coverVariants);
   return { id, name, artwork: playlist.coverImage ?? (cover || variants ? actions.imageFor?.(cover, variants) : null) ?? null,
-    duration: time(total) ?? undefined, completed: typeof completed === 'boolean' ? completed : undefined,
+    duration: time(total) ?? undefined, completed: state === 'completed',
     songs: maps.map(m => ({ id: m.id, title: m.songName || m.name, length: time(m.seconds) })),
     disabled: !actions.openPlaylist };
 }
@@ -126,7 +131,7 @@ export function renderLibraryV2(kit, initial, actions) {
   const model = () => {
     const { filter, query } = state;
     // Personal feeds are menu playlists in host order (latest activity first).
-    const playlists = paths.has(filter) ? remote : view.libraryFeeds?.[filter] ?? [];
+    const playlists = isRemote(filter) ? remote : view.libraryFeeds?.[filter] ?? [];
     const needle = query.trim().toLowerCase();
     visible.clear();
     for (const p of playlists) {
@@ -135,7 +140,7 @@ export function renderLibraryV2(kit, initial, actions) {
         .some(value => value?.toLowerCase().includes(needle))) continue;
       if (p.id && !visible.has(p.id)) visible.set(p.id, p);
     }
-    const results = Array.from(visible, ([id, p]) => result(id, p, actions));
+    const results = Array.from(visible, ([id, p]) => result(id, p, view, actions));
     return { ...state, results, loading, error, proRequired };
   };
   const refresh = () => { if (!removed) body?.update(model()); };
@@ -146,25 +151,31 @@ export function renderLibraryV2(kit, initial, actions) {
   async function load() {
     const token = ++epoch, filter = state.filter;
     proRequired = filter === 'for-you' && !(view.signedIn && view.paid);
-    const path = proRequired || (filter === 'recent' && !view.libraryOwner) ? null : paths.get(filter);
     const current = () => !removed && token === epoch;
-    remote = []; error = ''; loading = Boolean(path);
+    remote = []; error = '';
+    loading = filter === 'recent' ? Boolean(view.libraryOwner) : !proRequired && paths.has(filter);
     refresh();
-    if (!path) return;
+    if (!loading) return;
     try {
       const last = filter === 'recent' && view.lastWorkout;
-      if (last) {
-        last.accepted = await last.pending === 201;
+      let rows;
+      if (filter === 'recent') {
+        if (last) {
+          last.accepted = await last.pending === 201;
+          if (!current()) return;
+        }
+        const plays = await actions.recent();
         if (!current()) return;
+        rows = await recent(plays, view, actions, current);
+      } else {
+        const response = await actions.request(paths.get(filter));
+        if (!current()) return;
+        if (filter === 'for-you' && [401, 403].includes(response.status)) {
+          proRequired = true; loading = false; refresh(); return;
+        }
+        if (response.status !== 200) throw new Error('Library request failed');
+        rows = feed(filter, response.body, view.today).sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
       }
-      const response = await actions.request(path);
-      if (removed || token !== epoch) return;
-      if (filter === 'for-you' && [401, 403].includes(response.status)) {
-        proRequired = true; loading = false; refresh(); return;
-      }
-      if (response.status !== 200) throw new Error('Library request failed');
-      const rows = filter === 'recent' ? await recent(response.body?.plays, view, actions, current)
-        : feed(filter, response.body, view.today).sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
       if (!current()) return;
       remote = rows;
       const played = last && rows.find(p => p.id === last.playlist.id);
@@ -190,7 +201,7 @@ export function renderLibraryV2(kit, initial, actions) {
     if (details.size) refresh();
   }
   return withPrimaryChrome(kit, initial, actions, 'library', () => {
-    loading = paths.has(state.filter);
+    loading = isRemote(state.filter);
     body = createLibraryScreen({ kit, menu: kit.menu }, { model: model(), actions: {
       requestQuery: actions.requestQuery,
       setQuery(query) {
