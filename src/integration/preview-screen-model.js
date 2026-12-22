@@ -106,7 +106,7 @@ export function previewScreenModel(view) {
       personal: loading ? { label: 'Loading results…', detail: '' } : personalFailed ? unavailable
         : !view.songProgress && !best && !latest && completionState === 'not-completed'
           ? { label: 'No results yet', detail: 'Finish this playlist to score.' } : null,
-      friends: friendsDisabled ? { label: 'Results unavailable', detail: '' } : friendsFailed ? unavailable
+      friends: friendsDisabled ? { label: 'Friends disabled', detail: '' } : friendsFailed ? unavailable
         : { label: 'Friends', detail: !view.signedIn ? 'Sign in to see friend scores.'
         : loading ? 'Loading friend scores…' : 'No friend scores yet.' },
       global: { label: 'Global', detail: view.globalScores?.loading ? 'Loading global scores…'

@@ -70,6 +70,11 @@ function scores(progress, signedIn = false, state = 'not-completed') {
     completionState: () => state });
 }
 
+test('Friends off is distinct from a failed read and has no second line', () => {
+  assert.deepEqual(scores({ friendsDisabled: true }, true).progress.audienceCopy.friends, { label: 'Friends disabled', detail: '' });
+  assert.deepEqual(scores({ friendsFailed: true }, true).progress.audienceCopy.friends, { label: 'Results unavailable', detail: 'Try again later.' });
+});
+
 test('Personal keeps the v3 empty playlist copy and shows only supplied whole counts', () => {
   const { progress } = scores({ completions: 0 }, true);
   assert.deepEqual(progress.audienceCopy.personal, { label: 'No results yet', detail: 'Finish this playlist to score.' });
