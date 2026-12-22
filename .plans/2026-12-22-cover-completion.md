@@ -11,6 +11,10 @@ Derrick, December 22, 2:09 PM ET: "I noticed that some listing of a playlist/son
 
 Acceptance tracker in the owner session above: cs2px-songs, cs2px-playlists, cs2px-library, cs2px-refresh (local build 45f3c568 + efdc0303) and cs2px-latest (installed).
 
+## Home integration — December 22, 4:40 PM ET
+
+Normal merge db75bf8c keeps Home’s three-read queue. One high-priority Recent call replaces the ten personal reads. Library actions retain immediate reads. Spark D built integration-BjoJALlf.js. Coder dedbd457-2424-4357-9a87-2bfbc3b6da34 verified running: adapt the queue test fixture that still calls the removed Home loop. Worker returned. Parent ran Spark D tests with the updated fixture: 279/288 passed. All 12 queue tests passed; two Home and seven host failures also failed on the original baseline. Both browser-slot runs flat8 and iwer3 finished. Flat Search shows December Kickoff checked and Second Daily empty. Fresh QA 573d2d20-84e4-4e58-81ed-8e5d7ce961d7 verified running to compare both sets of captures against the synthetic history. Workout return still needs separate verification.
+
 ## Resume — December 22, 4:04 PM ET
 
 The context failure cleared and the goal resumed. Spark D flat7 and iwer2 finished. Both show Dancing Queen checked and Shut Up and Dance empty in Preview and Search following an initial throttled read. Emulated Home also distinguishes the two playlists. The first emulated capture (iwer1) had blank frames; iwer2 waits for rendering. Evidence is under workspace `.review/cs2px-9924/`. These are offline checks with synthetic history, not an installed result.

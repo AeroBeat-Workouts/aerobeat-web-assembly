@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { createBackgroundReads } from '../src/integration/background-reads.js';
 import { createFriendsController } from '../src/integration/friends.js';
+import { createCompletionHistory } from '../src/integration/completion-history.js';
 
 const flush = () => new Promise(resolve => setImmediate(resolve));
 /** Calls that stay open until the test answers them. */
@@ -82,101 +83,121 @@ test('opening a screen starts only the queued reads it shows', async () => {
   await w.drain();
 });
 
-// The real Home loader and Preview reader over the real queue.
+// The real Home history and Preview reader over the same queue.
 const app = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
 const slice = (from, to) => app.slice(app.indexOf(from), app.indexOf(to));
+const recent = '/v1/library/recent';
+const history = (...ids) => ({ status: 200, body: { plays: ids.map(playlist => ({ kind: 'playlist_play', playlist })) } });
 function home() {
-  const sent = [], open = [], shown = [];
-  let peak = 0;
-  const athlete = id => ({ athleteId: id });
-  const auth = { athlete: athlete('one'), api: { request: path => new Promise((resolve, reject) => {
-    const call = { path, id: path.split('/').at(-1).split('?')[0], resolve, reject };
-    sent.push(call); open.push(call); peak = Math.max(peak, open.length);
-  }), friends: {} } };
+  const w = wire(), shown = [];
+  const auth = { athlete: { athleteId: 'one' }, get signedIn() { return !!this.athlete; },
+    api: { request: path => w.send(`${auth.athlete?.athleteId} ${path}`)() } };
   const vertical = { route: 'home' };
-  const days = Array.from({ length: 9 }, (_, i) => ({ id: `day-${i + 1}` }));
-  const context = vm.createContext({ auth, vertical, createBackgroundReads, contentReady: Promise.resolve(),
-    content: { playlistOfTheDay: { id: 'today' } }, priorDailies: () => days, friendsCtl: undefined, round5Host: { active: true },
-    refreshRound5: () => shown.push([...vertical.homeChecks.scores]), refreshScores() {} });
-  vm.runInContext([slice('// Non-urgent reads share', '/** The public site'),
-    'const requestScores = (path, options) => auth.api.request(path, options);',
-    slice('async function loadHomeChecks()', 'function homePlaylistView('),
-    slice('async function loadPlaylistProgress(', '// Three independent axes')].join('\n'), context);
-  const answer = async (body = { mine: { points: 1 } }, call = open[0]) => {
-    open.splice(open.indexOf(call), 1); call.resolve({ status: 200, body }); await flush();
-  };
-  return { auth, athlete, vertical, sent, open, shown, answer, context, get peak() { return peak; },
-    ids: () => sent.map(call => call.id), load: () => vm.runInContext('loadHomeChecks()', context),
-    async drain() { while (open.length) await answer(); } };
+  const context = vm.createContext({ auth, vertical, createBackgroundReads, pickerStorage: () => null,
+    createCompletionHistory: options => createCompletionHistory({ ...options, wait: async () => {} }),
+    playlistView: playlist => playlist, friendsCtl: undefined, round5Host: { active: true },
+    refreshRound5: () => shown.push(vertical.route), refreshScores() {} });
+  const { completion, musicIdentity, backgroundRead, homePlaylistView, loadPlaylistProgress } = vm.runInContext([
+    slice('// Non-urgent reads share', '/** The public site'),
+    slice('const musicIdentity =', 'const newMusicLibrary ='),
+    slice('function homePlaylistView(', 'function weekView('),
+    slice('async function loadPlaylistProgress(', '// Three independent axes'),
+    '({ completion, musicIdentity, backgroundRead, homePlaylistView, loadPlaylistProgress })',
+  ].join('\n'), context);
+  return { auth, vertical, w, shown, completion, backgroundRead, loadPlaylistProgress,
+    completed: id => homePlaylistView({ id }).completed,
+    async load() { completion.ensure(musicIdentity()); await flush(); },
+    fill() { for (const path of ['a', 'b', 'c']) void backgroundRead(path); } };
 }
-const order = ['today', ...Array.from({ length: 9 }, (_, i) => `day-${i + 1}`)];
 
-test('Home reads today then the previous dailies in order, three at a time, and fills in completely', async () => {
+test('one high-priority Recent read supplies Home covers and Library within the three-call limit', async () => {
   const h = home();
-  const done = h.load(); await flush();
-  assert.deepEqual(h.ids(), order.slice(0, 3));
-  await h.answer();
-  assert.deepEqual([...h.shown.at(-1)[0]], ['today', true], 'the first mark is drawn before the rest arrive');
-  await h.drain(); await done;
-  assert.deepEqual(h.ids(), order);
-  assert.equal(h.peak, 3);
-  assert.deepEqual([...h.vertical.homeChecks.scores].map(row => [...row]), order.map(id => [id, true]));
+  h.fill(); void h.backgroundRead('later');
+  await h.load(); await h.load();
+  const library = h.completion.recent();
+  assert.deepEqual(h.w.sent, ['one a', 'one b', 'one c']);
+  assert.equal(h.completed('today'), null);
+  await h.w.ok('one a');
+  assert.equal(h.w.sent[3], `one ${recent}`);
+  const response = history('today', 'day-9');
+  await h.w.ok(`one ${recent}`, response);
+  assert.deepEqual(await library, response.body.plays);
+  assert.deepEqual(['today', 'day-1', 'day-9'].map(h.completed), [true, false, true]);
+  assert.deepEqual(h.shown, ['home']);
+  await h.w.drain();
+  assert.equal(h.w.peak, 3);
+  assert.deepEqual(h.w.sent.slice(3), [`one ${recent}`, 'one later']);
 });
 
-test('a failed Home read stays unmarked, is retried on the next visit, and does not stall the rest', async () => {
+test('a failed Recent read frees its slot and retries without marking Home early', async () => {
   const h = home();
-  const done = h.load(); await flush();
-  const call = h.open.shift(); call.reject(new Error('503')); await flush();
-  await h.drain(); await done;
-  assert.equal(h.sent.length, 10);
-  assert.ok(!h.vertical.homeChecks.scores.has('today'));
-  const again = h.load(); await flush(); await h.drain(); await again;
-  assert.deepEqual(h.ids().slice(10), ['today']);
+  await h.load(); h.fill();
+  await h.w.fail(`one ${recent}`);
+  assert.equal(h.completed('today'), null);
+  assert.deepEqual(h.w.sent, [`one ${recent}`, 'one a', 'one b', 'one c']);
+  await h.w.ok('one a');
+  await h.w.ok(`one ${recent}`, history('today'));
+  assert.equal(h.completed('today'), true);
+  await h.w.drain();
+  assert.equal(h.w.peak, 3);
 });
 
-test('leaving Home drops the reads that have not started; returning fills in what is missing', async () => {
+test('Recent survives leaving Home without repainting Settings or refetching on return', async () => {
   const h = home();
-  const done = h.load(); await flush();
+  h.fill(); await h.load();
   h.vertical.route = 'settings';
-  await h.drain(); await done;
-  assert.equal(h.sent.length, 3);
-  h.vertical.route = 'home';
-  const again = h.load(); await flush(); await h.drain(); await again;
-  assert.deepEqual(h.ids(), order);
-  assert.equal(h.vertical.homeChecks.scores.size, 10);
+  await h.w.ok('one a');
+  await h.w.ok(`one ${recent}`, history('today'));
+  assert.deepEqual(h.shown, []);
+  h.vertical.route = 'home'; await h.load();
+  assert.equal(h.completed('today'), true);
+  assert.equal(h.w.sent.length, 4);
+  await h.w.drain();
 });
 
-test('switching account drops the old account\'s queued reads and loads the new one in full', async () => {
+test('switching accounts drops queued work and ignores late history from the first account', async () => {
   const h = home();
-  const first = h.load(); await flush();
-  h.auth.athlete = h.athlete('two');
-  const second = h.load(); await flush();
-  await h.drain(); await first; await second;
-  assert.equal(h.sent.length, 13);
-  assert.deepEqual(h.ids().slice(3), order);
-  assert.equal(h.vertical.homeChecks.athlete, h.auth.athlete);
-  assert.equal(h.vertical.homeChecks.scores.size, 10);
-  assert.equal(h.peak, 3);
+  await h.load();
+  void h.backgroundRead('a'); void h.backgroundRead('b');
+  const dropped = assert.rejects(h.backgroundRead('c'), /background read dropped/);
+  h.auth.athlete = { athleteId: 'two' };
+  await h.load();
+  await h.w.ok('one a');
+  await dropped;
+  assert.deepEqual(h.w.sent, [`one ${recent}`, 'one a', 'one b', `two ${recent}`]);
+  await h.w.ok(`two ${recent}`, history('day-1'));
+  await h.w.ok(`one ${recent}`, history('today'));
+  assert.deepEqual(['today', 'day-1'].map(h.completed), [false, true]);
+  assert.deepEqual(h.shown, ['home']);
+  await h.w.drain();
 });
 
-test('signing out drops every queued read', async () => {
+test('signing out drops queued Recent and uses guest history', async () => {
   const h = home();
-  const done = h.load(); await flush();
-  h.auth.athlete = null;
-  await h.drain(); await done;
-  assert.equal(h.sent.length, 3);
+  h.fill(); await h.load();
+  h.auth.athlete = null; await h.load();
+  await h.w.drain();
+  assert.deepEqual(h.w.sent, ['one a', 'one b', 'one c']);
+  assert.equal(h.completed('today'), false);
 });
 
-test('Preview reads a still-queued daily at once, without sending it twice', async () => {
+test('Preview starts a queued personal read immediately and shares it independently of Recent', async () => {
   const h = home();
-  const done = h.load(); await flush();
-  const playlist = { id: 'day-9' };
-  h.vertical.playlist = playlist; h.vertical.route = 'preview';
-  const preview = vm.runInContext('loadPlaylistProgress(vertical.playlist)', h.context); await flush();
-  assert.deepEqual(h.ids(), ['today', 'day-1', 'day-2', 'day-9']);
-  await h.drain(); await preview; await done;
+  h.fill(); await h.load();
+  const path = '/v1/leaderboards/playlists/day-9?audience=personal';
+  const queued = h.backgroundRead(path);
+  h.vertical.playlist = { id: 'day-9' }; h.vertical.route = 'preview';
+  const preview = h.loadPlaylistProgress(h.vertical.playlist);
+  await flush();
+  assert.deepEqual(h.w.sent, ['one a', 'one b', 'one c', `one ${path}`]);
+  await h.w.ok(`one ${path}`, { status: 200, body: { mine: { points: 1 } } });
+  await preview; await queued;
   assert.equal(h.vertical.progress.mine.points, 1);
-  assert.equal(h.sent.filter(call => call.id === 'day-9').length, 1);
+  await h.w.ok('one a');
+  await h.w.ok(`one ${recent}`, history());
+  await h.w.drain();
+  assert.equal(h.completed('day-9'), false);
+  assert.equal(h.w.sent.filter(name => name === `one ${path}`).length, 1);
 });
 
 test('Friends social reads use the given queue and a slow old load never replaces a newer one', async () => {
