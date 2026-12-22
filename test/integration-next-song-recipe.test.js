@@ -43,7 +43,7 @@ function previewHost({tier = 'admin', lane = 'off', mode = 'mixed', xr = true, l
       assert.notEqual(mode,'mixed','Mixed must not be renamed to a single-mode ruleset');
       assert.ok(['flow_colliders_v1','boxing_collider_v1'].includes(ruleset));
     }};
-  const context = vm.createContext({menuArtwork:()=>null, largeMenuArtwork:()=>null, state, vertical, game, flatUi:{}, auth:{athlete:{}}, content:{playlistOfTheDay:playlist,recommended:[]}, contentError:'', friendsCtl:null, homeCardView:()=>null,
+  const context = vm.createContext({background:{hurry(){}}, menuArtwork:()=>null, largeMenuArtwork:()=>null, state, vertical, game, flatUi:{}, auth:{athlete:{}}, content:{playlistOfTheDay:playlist,recommended:[]}, contentError:'', friendsCtl:null, homeCardView:()=>null,
     menu:{xr:{active:xr}, app:{}, context:{camera:{}}, rig:{}, hidden:false},
     createNextSongPreparation, createSongPreparation, preparationFailureDetails, createRunRecipe, selectedApiRecipe,
     previewQueue, leaderboardBoard:()=>null, publicBoard:{select:()=>null,reset(){}}, readPlaylistThemeToggle:()=>true, pickerStorage:()=>null, sessionBoards:new Map(), videoEnabled:()=>false, boardKey:p=>p?.id ?? null, dataAccountId:()=>null, crypto:globalThis.crypto, setTimeout, clearTimeout,
