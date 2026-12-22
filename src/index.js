@@ -401,7 +401,8 @@ export class AeroGame extends HTMLElement {
     const current = graph.content.getSnapshot();
     if (graph !== this.graph || this.sessionGeneration !== runGeneration || current.generation !== base.generation || current.packageId !== base.packageId || current.selectedVariant?.variantId !== base.selectedVariant.variantId || current.resolvedEvents !== base.resolvedEvents) throw new Error("Content changed during knee composition");
     const now = Number(session.session.timelinePositionMs), judged = new Set(session.judgedEventIds ?? (session.judgements ?? []).map((entry) => entry.eventId));
-    const active = new Set(session.activeEventIds ?? []), knees = new Set((session.kneeHandSequences ?? []).map((entry) => entry.eventId));
+    // Native lists every upcoming knee; only one whose preparation has started is in flight.
+    const active = new Set(session.activeEventIds ?? []), knees = new Set((session.kneeHandSequences ?? []).filter((entry) => entry.phases.prepareStartMs <= now).map((entry) => entry.eventId));
     const retained = (prior?.resolvedEvents ?? []).filter((event) => {
       if (switchAtMs !== null) return event.centerTimestampMs < switchAtMs;
       const begun = knees.has(event.eventId) || event.phases && event.phases.prepareStartMs <= now && now < event.phases.recoveryEndMs;
