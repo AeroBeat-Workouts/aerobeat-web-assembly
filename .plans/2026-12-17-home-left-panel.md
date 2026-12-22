@@ -2,6 +2,8 @@
 
 ## Dec 21 — waiting for signed Home totals from integration owner 467
 
+10:19 PM ET: Guest passed Game `R0sfszyX` 5/5 and demo `BCnNJ6rd` 3/3 on desktop and emulated phone. Stats stayed read-only. Winter Solstice art and navigation worked. Desktop Game Activity still showed Unavailable. Loaded scripts matched both deployment checks. Evidence: `/tmp/home-b1916/latest212204`.
+
 7:11 PM ET: Guest passed Game `CwA-H4SZ` 5/5 and demo `DED_Zkpx` 3/3. Desktop and emulated phone totals stayed read-only. Winter Solstice art and navigation worked. Desktop Game Activity still showed Unavailable. Loaded scripts matched the checks before, at resume and after testing. Evidence: `/tmp/home-b1916/latest211838`.
 
 2:57 PM ET: Guest passed Game `BKyZKd-e` 5/5 and demo `Chn1aW6I` 3/3. Desktop and emulated phone totals stayed read-only. Winter Solstice art and navigation worked. Desktop Game Activity still showed Unavailable. Only completed runs count. Loaded scripts matched both deployment checks. Evidence: `/tmp/home-b1916/latest211425`.
