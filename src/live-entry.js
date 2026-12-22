@@ -23,11 +23,11 @@ export function liveGoPositionMs(beatsMs, positionMs) {
 }
 
 /** Schedule the go beat of a live countdown that has none yet.
- * @param {{getSnapshot():any,goLive(positionMs:number):unknown}} gameplay @param {{positionMs:number}} clock @param {readonly number[]|undefined} beatsMs */
+ * @param {{getSnapshot():any,goLive(positionMs:number):unknown}} gameplay @param {{positionSeconds:number}} clock Raw audio clock snapshot. @param {readonly number[]|undefined} beatsMs */
 export function scheduleLiveGo(gameplay, clock, beatsMs) {
   const { session, live } = gameplay.getSnapshot();
   if (session.state !== "countdown" || !live || live.goPositionMs !== null) return;
-  gameplay.goLive(liveGoPositionMs(beatsMs, clock.positionMs));
+  gameplay.goLive(liveGoPositionMs(beatsMs, clock.positionSeconds * 1000));
 }
 
 /** Renderer frame fields; absent for ordinary runs so their frames are unchanged.

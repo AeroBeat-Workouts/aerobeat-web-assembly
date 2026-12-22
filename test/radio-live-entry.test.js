@@ -11,10 +11,10 @@ test("go is the first beat at least three seconds ahead", () => {
 test("go is scheduled once, only for a live countdown", () => {
   const calls = [];
   const gameplay = (state, live) => ({ getSnapshot: () => ({ session: { state }, live }), goLive: (ms) => calls.push(ms) });
-  scheduleLiveGo(gameplay("playing", { goPositionMs: null }), { positionMs: 10 }, []);
-  scheduleLiveGo(gameplay("countdown", undefined), { positionMs: 10 }, []);
-  scheduleLiveGo(gameplay("countdown", { goPositionMs: 9000 }), { positionMs: 10 }, []);
-  scheduleLiveGo(gameplay("countdown", { goPositionMs: null }), { positionMs: 1000 }, [4200]);
+  scheduleLiveGo(gameplay("playing", { goPositionMs: null }), { positionSeconds: 0.01 }, []);
+  scheduleLiveGo(gameplay("countdown", undefined), { positionSeconds: 0.01 }, []);
+  scheduleLiveGo(gameplay("countdown", { goPositionMs: 9000 }), { positionSeconds: 0.01 }, []);
+  scheduleLiveGo(gameplay("countdown", { goPositionMs: null }), { positionSeconds: 1 }, [4200]);
   assert.deepEqual(calls, [4200]);
 });
 
