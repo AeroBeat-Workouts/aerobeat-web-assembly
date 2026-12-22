@@ -81,7 +81,7 @@ function servedCounts(gameplay, packages, input, { mode, singletonKneeMs, annota
 export function appliedScoreModifiers(gameplay, packages, input, modifiers, schedule) {
   const counts = servedCounts(gameplay, packages, input, schedule);
   return counts && songScore({ ...counts, scorePartitions: gameplay.scorePartitions }) != null ? {
-    speed: modifiers?.speed ?? 1, ghostNotes: modifiers?.ghostNotes === true,
+    speed: modifiers?.speed ?? 1, ghostNotes: modifiers?.ghostNotes === true, earlySpawn: modifiers?.earlySpawn === true,
     removedObstacles: counts.removedObstacles === true, removedFlowBombs: counts.removedFlowBombs === true } : null;
 }
 

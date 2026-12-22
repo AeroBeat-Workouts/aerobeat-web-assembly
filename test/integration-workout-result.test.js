@@ -75,6 +75,10 @@ test('modifiers list each applied factor and the combined total', () => {
   assert.deepEqual(modifiers.map(m => [m.name, m.multiplier]), [['Faster song', 1.08], ['Ghost notes', .11 + 1], ['No walls', .95]]);
   assert.equal(multiplier, 1.14);
   assert.deepEqual(scoreModifiers([{}]), { modifiers: [], multiplier: 1 });
+  // Early Spawn scales the combined total, so the listed total matches the awarded points.
+  const early = scoreModifiers([{ scoreModifiers: { speed: 1.25, ghostNotes: true, earlySpawn: true, removedObstacles: false, removedFlowBombs: false } }]);
+  assert.deepEqual(early.modifiers.map(m => [m.name, m.multiplier]), [['Faster song', 1.08], ['Ghost notes', .11 + 1], ['Early Spawn', .9]]);
+  assert.equal(early.multiplier, (108 + 11) * 90 / 100 / 100);
 });
 test('playlist board keeps the grade earned with that score, not the highest letter', () => {
   const first = workoutBoard(null, completedWorkout(run, workoutGrade));
