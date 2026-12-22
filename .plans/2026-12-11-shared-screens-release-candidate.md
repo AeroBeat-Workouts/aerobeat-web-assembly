@@ -1,5 +1,7 @@
 # Latest shared-screen release candidate
 
+**Dec 22, 12:22 PM ET — 0ruxr #1380, combined review build.** bb75 added Derrick’s Up Next notes 4–7 to the Cookie lane. Both changes merged cleanly. Assembly `06b64673` differs from 5ba9’s `e0039e2c` only in the renderer and UI pins. UI `efdc0303` combines `233ae23` with Latest’s For You changes. Both repos use `review/0ruxr-upnext`. Test this pair with `f1c9ad8b` and Demo `79957cc5` before asking for one publish GO. Keep the equipment-only inputs separate as a fallback.
+
 **Dec 22, 12:09 PM ET — 0ruxr #1380, source only.** 4e22 supplied `f1c9ad8b` with the 24 mm blade radius restored and the emitter closed. Assembly `7e53e511` on `review/0ruxr-thickness` changes only the renderer pin from installed `8734ef9d`. The staged Game and Demo match on the saber asset, preview source and all four motion files. Cookie QA is next at 1:00 PM ET. No publish GO yet. Send installed revisions to 4e22 for QA after publication.
 
 **Dec 22, 11:57 AM ET — 0ruxr #1380.** Derrick via bb75: “lets update latest-game with this for now since its better than what we had, even if it doesn't have final approvals.” Use 4e22’s next renderer with the blade-thickness fix, not the earlier QA-only `d6bd942c` pin (`cb064894`). Capture the baseline and corrected builds in flat and emulated VR. Ask bb75 for GO before publishing Game then Demo. Refreeze Latest for Derrick’s VR and webcam checks. The avatar animation remains interim.
