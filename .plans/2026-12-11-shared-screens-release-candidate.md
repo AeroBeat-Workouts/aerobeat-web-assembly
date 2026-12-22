@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**Dec 22, 5:50 PM ET — 0ruxr #1380 candidate built; separate queue staged.** Spark D built 800a2f95 and passed 103/103 focused tests (`.review/knees81/build-retry.log`). Flat and stereo comparisons are queued on slot 1. The auto-test pause now expires at 8:00 PM ET, extended and read back under bb75's instruction. Latest remains d13f84f0. No new publish GO.
+
+Verified separate non-watched `review/0ruxr-queue22` branches: Game `8a38957ae46b252e75adaa872957ba3eb90ea510`, UI `918eb06d69142513c61ed3155a3e720de71cd159`. Source only. Home queue wf33s 37df36de already entered 800a2f95 via cs2px, not d13f84f0. Merged ep2gp e4d68938 preserving history writes, score fallback and both sets of tests. Merged 81zk4 04da0d77 / 701a3d5 preserving completion state and pinning the merged UI. Do not substitute these for the current comparison.
+
 **Dec 22, 5:28 PM ET — 0ruxr #1380 knee candidate in offline QA.** bb75 requested paired flat and stereo checks against d13f84f0. Pushed and verified non-watched `review/0ruxr-knees22` at `800a2f9536bc3fcbb0dd2a2ababf2fcad65d8e8c`, tree `78fe2e651839ec3755be16699ac7a258ec0378c0`. Merged ffqhu 928ae1be, cs2px a9180270 and udnwq 8c4dc9ff. Only README conflicted; retained the knee guide and expanded completion checks. Renderer 0dcf7fe and gameplay 90ca20c trees match the one ffqhu fingerprint. UI stays 1d31aa1f. No publish GO.
 
 Spark D scratch `~/wky81.LyWE1QLI/knees81/` and Pico `.review/knees81/`. Build transfer and offline baseline started. Workers `f1ec60ce` and `e61c95ce` prepared knee and history drivers. Use separate tuning builds with the same tuning entry over the original baseline game, and unmodified integration builds for history and XR diagnostics. Synthetic data only. Next: compare both views and review settled evidence before requesting GO. bb75 owns the 6:00 PM ET pause expiry.
