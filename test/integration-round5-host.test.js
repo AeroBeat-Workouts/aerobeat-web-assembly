@@ -77,6 +77,7 @@ test('playlist Personal reads own scores without Friends and ignores stale histo
   const vertical = /** @type {any} */ ({ playlist, route: 'preview' });
   const auth = { athlete: { id: 'one' }, api: { friends: { playlist: async () => { friendsReads++; return { friends: [] }; } } } };
   const context = vm.createContext({ vertical, auth, round5Host: { active: true }, friendsCtl: { state: { me: { enabled: false } } },
+    readNow: path => context.requestScores(path),
     refreshRound5() {}, refreshScores() {}, requestScores: async () => {
       reads++;
       if (reads === 2) auth.athlete = { id: 'two' };
@@ -308,6 +309,7 @@ function fixture({storage, search = ''} = {}) {
     // Real preference/wrist bridge with empty native video; host tests do not fabricate CV poses.
     cameraMenuControls: createCameraMenuControls({ storage: null }), CAMERA_MENU_CONTROLS_SETTING, bindNativeWebcamWrists,
     apiContent: {}, createRunRecipe, selectedApiRecipe,
+    background: { hurry() {} }, readNow: path => context.auth.api.request(path),
     calibrationProfile, starting: false, authReady: Promise.resolve(),
     calibrationUi: { complete: true, busy: false, recalibrating: false, error: '', status: '', generation: 0,
       lastPoll: 0, requestKey: null, native: nativeCalibration, enteredInput: 'webcam',

@@ -14,6 +14,7 @@ export function createBackgroundReads({ limit = 3, stallMs = 15000 } = {}) {
   /** @type {Map<string, any>} */ const jobs = new Map(); // queued or in flight
   let active = 0;
 
+  const forget = (/** @type {any} */ job) => { if (jobs.get(job.key) === job) jobs.delete(job.key); };
   function start(/** @type {any} */ job) {
     queue.delete(job);
     active += 1;
@@ -25,10 +26,11 @@ export function createBackgroundReads({ limit = 3, stallMs = 15000 } = {}) {
       active -= 1;
       pump();
     };
-    const timer = setTimeout(release, stallMs);
+    // A later asker of a silent call sends its own.
+    const timer = setTimeout(() => { forget(job); release(); }, stallMs);
     new Promise((resolve) => resolve(job.send())).then(
-      (value) => { jobs.delete(job.key); job.resolve(value); release(); },
-      (error) => { jobs.delete(job.key); job.reject(error); release(); });
+      (value) => { forget(job); job.resolve(value); release(); },
+      (error) => { forget(job); job.reject(error); release(); });
   }
   function pump() {
     for (const job of queue) {

@@ -294,7 +294,7 @@ export function createMyMusic({ request: accountRequest, identity, say, getMenu,
    * @param {(path: string) => Promise<{body: any}>} [read] a background load's queue */
   async function refresh(read = request) {
     if (tier() === null) state.view = null;
-    else { try { state.view = readView((await read("/v1/music")).body); } catch (error) { console.warn("aerobeat my music:", error instanceof Error ? error.message : String(error)); } }
+    else { try { const { body } = await read("/v1/music"); if (tier() !== null) state.view = readView(body); } catch (error) { console.warn("aerobeat my music:", error instanceof Error ? error.message : String(error)); } }
     await draw();
     return state.view;
   }

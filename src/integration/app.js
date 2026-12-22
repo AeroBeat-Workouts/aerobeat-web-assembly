@@ -280,18 +280,20 @@ async function downloadRemainingSongs(run, via) {
     if (run.downloadController === controller) run.downloadController = null;
   }
 }
+/** GET /v1/inbox, POST /v1/inbox/:id/read (signed in; null = no inbox shown). */
+const inbox = createInbox({ request: (path, o) => o?.method ? auth.api.request(path, o) : backgroundRead(path), signedIn: () => auth.signedIn });
 // Non-urgent reads share one queue of at most three calls (background-reads.js).
 const background = createBackgroundReads();
 /** A queued read for the signed-in account; an account change drops it. Library screens start it at once. */
 function backgroundRead(path, send = () => auth.api.request(path), options = {}) {
   const owner = auth.athlete?.athleteId;
-  return background.read(`${owner} ${path}`, send, { priority: 10, screens: ["library", "archive", "for-you"], ...options,
+  const result = background.read(`${owner} ${path}`, send, { priority: 10, screens: ["library", "archive", "for-you"], ...options,
     live: () => auth.athlete?.athleteId === owner && (options.live?.() ?? true) });
+  if (round5Host?.active) background.hurry(vertical.route); // Queued while its screen is already open.
+  return result;
 }
 /** A read the player's own action needs: shares a queued or running copy, starting it at once. */
 const readNow = (path, send = () => auth.api.request(path)) => background.now(`${auth.athlete?.athleteId} ${path}`, send);
-/** GET /v1/inbox, POST /v1/inbox/:id/read (signed in; null = no inbox shown). */
-const inbox = createInbox({ request: (path, o) => o?.method ? auth.api.request(path, o) : backgroundRead(path), signedIn: () => auth.signedIn });
 /** The public site, for "Learn more" and message links (the review page may run on another origin). */
 const SITE = "https://www.aerobeat-workouts.com";
 // My Music uses the shared glass host lazily (kitHost is initialized later, once the menu is ready).
@@ -1434,9 +1436,8 @@ async function loadHomeChecks() {
     if (scores.get(id) !== null) return;
     if (result?.status === 200) scores.set(id, Boolean(result.body?.mine || result.body?.last));
     else scores.delete(id); // Retry unavailable history on the next Home visit.
-    if (home()) refreshRound5();
+    if (home()) refreshRound5(); // Marks appear in order as they arrive.
   }));
-  if (home()) refreshRound5();
 }
 
 function homePlaylistView(playlist) {
