@@ -27,4 +27,8 @@ Verified background children 47901054-e171-4531-ac6f-fb9cddc8ecbe (history) and 
 
 The public catalog run required the permitted origin and tracking the badge when artwork overlays are copied into packed textures. With those corrections the new guard failed on baseline (missing hero) and passed both displays on the candidate. Inspected all four final live3-candidate captures: Winter Solstice checked on both surfaces, Desert Planet Epic empty on both after advancing. One failed resource per lane in the read-only wrapper did not prevent all six Home covers loading. Evidence on Pico: /media/derrick/gambit-sdxc/aerobeat-h6y4p/{shots,live3-candidate,live3-baseline}.
 
-Focused Home tests 2/2. Full Home suite 18/20 versus 17/19 baseline, same My Goal and public cards failures. Next: publisher integrates the topic before #2092. Repeat guard and synthetic signed checks on Latest and obtain fresh screenshot review before closing.
+Focused Home tests 2/2. Full Home suite 18/20 versus 17/19 baseline, same My Goal and public cards failures.
+
+## Latest Game
+
+Publisher integrated 1819f0b3 as d624d678 with UI bf74fdf before #2092. Cookie confirmed DZctTtAy before and after the run. The Guest guard passed flat and IWER with all six covers ready in each view, despite one unidentified failed resource per view in the read-only wrapper. Seven synthetic personal history reads per view reversed Guest completion correctly. Advancing promoted the completed prior playlist to the hero. Both signed fixture records identify the served bundle. Evidence: /media/derrick/gambit-sdxc/aerobeat-h6y4p/{installed-DZctTtAy,signed-DZctTtAy}. Fresh reviewer c4e7cce0-e433-488f-85b5-79bd23b027f9 inspected 13 screenshots, both manifests and both fixture records. Gold checks and empty circles remained visible on hero and roulette after navigation, including both synthetic stereo eyes. No actionable mismatch. No live signed or physical headset claim. Complete.
