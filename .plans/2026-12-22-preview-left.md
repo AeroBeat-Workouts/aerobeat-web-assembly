@@ -4,7 +4,11 @@ In progress · aerobeat-web-assembly-fmzs2 · session-1916e207-b959-47b5-9d19-a0
 
 **Decision:** Keep the approved left panel. Completion must agree with covers even when scores cannot load. Open playlist Personal first where available. Show only supplied counts. Next: apply Derrick’s playlist choice via bb75, then repeat affected captures and independent review. Do not publish. Mirror: Assembly #2192.
 
-## Decision pending · Dec 22, 4:06 PM ET
+## Next check · Dec 22, 4:38 PM ET
+
+Derrick requested A with the Playlist Complete grade for the highest-scoring run and its Fever visual if kept. Build three offline Game examples: grade, grade plus Fever, and legacy check. Import the actual Results painters. No golden change or publish yet. Service owner a647 confirmed that Personal returns only points and date for the winning run. Future finishes would need to send the Results grade, accuracy and explicit feverKept; validate and return optional fields only from that run. No backfill. Integrate shared reads from 37df36de after the examples.
+
+## Earlier comparison · Dec 22, 4:06 PM ET
 
 Two real local Game stills sent to bb75. A: /tmp/preview1916/inline-personal.png (DO7JaYZ9, large check, Best and inline date). B: /tmp/preview1916/signed6/paid-personal.png (Dr7dA2Qc, small check, Best and Latest, hover dates from Dec 18 cb8b3b0). Both keep song navigation. The named review branch was absent locally and remotely in both repos. Use preserved SD progress92/v3/src/screens/menu/preview.js:418–425 for the original Personal body. The WebPs were not found. No formal fidelity verdict.
 
