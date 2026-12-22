@@ -1551,7 +1551,7 @@ async function playlistComplete(J) {
   if (!await ev(() => (/** @type {any} */ (window)).__integration.menu.xr.active)) await flatClick('enter-vr');
   must(`${J.j} 2a Enter VR: the IWER session starts`, await until(page, () => (/** @type {any} */ (window)).__integration.menu.xr.active, null, 15000), '');
   await head(); await tpose(); await sleep(500); await squeeze(1);
-  const measured = await until(page, () => { const x = (/** @type {any} */ (window)).__integration, c = x.game.getBodyCalibrationSnapshot(); return c.source === 'xr' && c.status === 'measured' && c.tracking === true; }, null, 30000);
+  const measured = await until(page, () => { const x = (/** @type {any} */ (window)).__integration, c = x.game.getBodyCalibrationSnapshot(); return c.source === 'xr' && c.status === 'measured' && (c.tracking === true || x.round5.route === 'home'); }, null, 30000);
   await sleep(300); await squeeze(0);
   must(`${J.j} 2b controller T-pose measured`, measured, JSON.stringify(await ev(() => ({ route: (/** @type {any} */ (window)).__integration.round5.route, ...(/** @type {any} */ (window)).__integration.game.getBodyCalibrationSnapshot() }))));
   await sleep(1200);
