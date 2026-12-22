@@ -110,6 +110,8 @@ function preparationHint(view) {
   if (view.conversionPending === true && ['queued', 'leased'].includes(view.pendingState) && known(view.pendingObservedAt)) {
     return `Last seen: ${view.pendingState} · ${new Date(view.pendingObservedAt).toLocaleTimeString('en-GB', { hour12: false })}`;
   }
+  // la63h: this playlist song plays in Flow because its selected variant is not ready.
+  if (copy(view.fallbackNote)) return view.fallbackNote;
   return known(view.loadedBytes) ? `${view.loadedBytes.toLocaleString('en-US')}${known(view.totalBytes) ? ` / ${view.totalBytes.toLocaleString('en-US')}` : ''} bytes` : null;
 }
 function preparationLabel(phase) {

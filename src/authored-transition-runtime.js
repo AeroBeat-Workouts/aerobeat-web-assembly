@@ -50,9 +50,9 @@ export async function prepareAuthoredTransitionContent(content, options) {
     const [plan] = annotations.plans;
     if (annotations.plans.length !== 1 || plan.variant !== "mixed" || plan.initialState.mode !== "boxing" || plan.transitions.length) throw new Error("Boxing Off requires a constant Boxing plan");
   }
-  // Both current lane choices receive the closed V4 lane-turns packet. The
+  // Both current lane choices receive the closed V4/V5 lane-turns packet. The
   // existing 360 selection name remains compatible with genuinely stored V3.
-  const direction = options.selection.direction === "full-circle" && annotations.schemaVersion === 4 ? "lane-turns" : options.selection.direction;
+  const direction = options.selection.direction === "full-circle" && [4, 5].includes(annotations.schemaVersion) ? "lane-turns" : options.selection.direction;
   const mode = stanceOnly ? null : options.selection.mode;
   const modePlan = mode === null ? null : annotations.plans.find(plan => plan.variant === mode);
   const headingPlan = direction === null ? null : annotations.plans.find(plan => plan.variant === direction);

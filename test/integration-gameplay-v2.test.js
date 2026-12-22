@@ -398,6 +398,16 @@ test('Between progress uses only explicit finite0..100 percent, never bytes or t
   } finally { f.cleanup(); }
 });
 
+test('la63h: Up Next/loading shows the Flow fallback note for a song whose selected mode is not ready', () => {
+  const note = "Playing in Flow — Mixed isn't ready for this song";
+  const f = fixture(renderBetweenV2, { preparing: true, loadingPhase: 'download', loadedBytes: 10, totalBytes: 100, fallbackNote: note });
+  try {
+    assert.ok(f.draw('between-progress').painted.includes(note) || f.draw().painted.includes(note));
+    f.screen.update({ ...f.view, fallbackNote: undefined });
+    assert.ok(!f.draw().painted.includes(note) && !f.draw('between-progress').painted.includes(note));
+  } finally { f.cleanup(); }
+});
+
 test('Between pending displays genuine last-observed state/time and Check/Cancel, not raw errors or fake readiness', () => {
   const f = fixture(renderBetweenV2, { preparing: true, conversionPending: true, pendingState: 'leased', pendingObservedAt: 1234, remainingSec: 5 });
   try {

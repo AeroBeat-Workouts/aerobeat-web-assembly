@@ -18,7 +18,7 @@
  * @param {{mode:'mixed'|null,direction:'ninety'|'full-circle'|'lane-turns'|null,initialMode?:'flow'|'boxing'}} [selection]
  */
 export function createAuthoredTransitionTimeline(annotations, selection = { mode: 'mixed', direction: 'ninety' }) {
-  if (annotations !== null && (annotations.schema !== 'aerobeat.musical-variants' || !((annotations.schemaVersion === 2 && annotations.plannerVersion === '2.0.0') || (annotations.schemaVersion === 3 && annotations.plannerVersion === '3.0.0') || (annotations.schemaVersion === 4 && annotations.plannerVersion === '4.0.0')))) throw new TypeError('Unsupported authored transition annotations');
+  if (annotations !== null && (annotations.schema !== 'aerobeat.musical-variants' || !((annotations.schemaVersion === 2 && annotations.plannerVersion === '2.0.0') || (annotations.schemaVersion === 3 && annotations.plannerVersion === '3.0.0') || (annotations.schemaVersion === 4 && annotations.plannerVersion === '4.0.0') || (annotations.schemaVersion === 5 && annotations.plannerVersion === '5.0.0')))) throw new TypeError('Unsupported authored transition annotations');
   const durationMs = annotations?.durationMs ?? 0;
   if (!nonnegative(durationMs)) throw new TypeError('Invalid authored duration');
   const mixed = selection.mode === null ? null : annotations?.plans.find(plan => plan.variant === selection.mode);

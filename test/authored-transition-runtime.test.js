@@ -109,6 +109,11 @@ for(const version of [2,3,4]) test(`actual schema${version} knee package reaches
   const recipe=createRunRecipe({mode:'flow',lane:'off',knees:true});
   assert.equal(await applyRunAuthoredSelection({async setAuthoredTransitionSelection(value){assert.equal(value,null);return null;}},recipe,{packageId:data.packageId}),null);
   assert.equal(await compose.call(host,base,{kneeStrikesEnabled:false}),base);
+  // la63h: the service now ships knee-strike packages as annotation v5; Start must compose them.
+  const v5={...annotations,schemaVersion:5,plannerVersion:'5.0.0'};
+  const v5host={graph:{content:{getMusicalVariants:()=>v5}},desiredGameSetup:{kneeStrikesEnabled:true}};
+  assert.equal((await compose.call(v5host,base)).resolvedEvents.filter(event=>event.type?.startsWith('knee_drop_')).length,3);
+  await assert.rejects(compose.call({graph:{content:{getMusicalVariants:()=>({...v5,schemaVersion:6})}},desiredGameSetup:{kneeStrikesEnabled:true}},base),/prepared musical knee plan/);
 });
 
 // Actual host prepared-package handoff with real binary content and SDK family.
