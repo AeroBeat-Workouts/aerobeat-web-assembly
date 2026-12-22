@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**Dec 21, 9:35 PM ET — 0ruxr #1380: resumed after maintenance.** bb75 cleared the hold at 9:27 PM ET. The watched heads still match the second install. The third batch merges `ba175b86` and `5568ad0` into Game `f3878d6d` and UI `00619a8`. Search keeps lowercase map IDs, version selection, completion, readiness and bookmarks. Spark-D received the isolated copy at `/tmp/ab81-start.jMvl93SG`. The focused tests and build are queued behind the shared lock. Resume with `.review/gtj81-proof` build results, desktop and emulated Guest comparisons, then Latest and installed Guest screenshots. Send the served Game ID to dd3b.
+
+Next ship Early Spawn `tus4o`. Wait for 5ba9’s shadows-off handoff before any performance build. Do not build `18767995`, `d73868d0` or `f80a7cf9`. Then take `ruda5` and `nxvov`, followed by AR portal culling. Serialize heavy steps on Sparks. Refreeze Latest before any Derrick playtest.
+
 **Dec 21, 6:11 PM ET — 0ruxr #1380: first batch installed.** Game `d201efb9` / UI `3d3f73c` / Demo `0f62e919`. The remote browser lock took 187 seconds. Spark-D units u7474 and u7478 passed desktop and emulated Quest 2 Guest Home on `Ci5STGIQ` with zero changed pixels against `.review/icons21-81`. Verified watched heads, installed markers and HTTPS scripts `integration-Czm1zIqM.js` and `index-FCILXtaA.js`. Both installed Guest Homes passed u7492. Differences were confined to the Game header (1,499 pixels) and Demo footer (1,418 pixels). Reported to bb75. Independent QA `aca40c3d-3c59-481e-af73-ef484ca6dd18` verified running to inspect all four `.review/unfreeze81` captures and logs against previous Homes.
 
 First QA completed: no new readability or clipping issue across the four images. The two installed images were copied separately from Spark-D after SSH consumed the end of a piped script. Use file-backed scripts for SSH transfers.
