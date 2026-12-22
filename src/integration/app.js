@@ -466,7 +466,7 @@ auth.onLoadState(() => {
   refreshAppearance();
 });
 
-const ACCOUNT_TROUBLE_TEXT = "Having trouble reaching your account";
+const ACCOUNT_TROUBLE_TEXT = "Connection issue, retrying...";
 // Toast it once when the account becomes unreachable (bead ep2gp); tapping Account or Sign in repeats it.
 let wasUnreachable = false, troubleToast = false;
 auth.onLoadState(() => {
