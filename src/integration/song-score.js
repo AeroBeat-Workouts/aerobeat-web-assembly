@@ -9,7 +9,7 @@ export const SONG_SCORE_PERCENTAGES = Object.freeze({
 
 /** Add modifier percentage points; removed Flow bombs only affect Flow sections. */
 export function songScorePercent({
-  speed = 1, ghostNotes = false, removedObstacles = false, removedFlowBombs = false,
+  speed = 1, ghostNotes = false, earlySpawn = false, removedObstacles = false, removedFlowBombs = false,
   hasFlow = false,
 } = {}) {
   let percent = speed === 0.75 ? SONG_SCORE_PERCENTAGES.slow
@@ -17,7 +17,8 @@ export function songScorePercent({
   if (ghostNotes) percent += SONG_SCORE_PERCENTAGES.ghostNotes;
   if (removedObstacles) percent += SONG_SCORE_PERCENTAGES.removedObstacles;
   if (removedFlowBombs && hasFlow) percent += SONG_SCORE_PERCENTAGES.removedFlowBombs;
-  return percent;
+  // Early Spawn scales the combined modifier total, not the base score.
+  return earlySpawn ? percent * 90 / 100 : percent;
 }
 
 /**
@@ -27,7 +28,7 @@ export function songScorePercent({
  */
 export function songScore({
   scorePartitions, forwardFlowTargets, selectedTargets,
-  speed = 1, ghostNotes = false, removedObstacles = false, removedFlowBombs = false,
+  speed = 1, ghostNotes = false, earlySpawn = false, removedObstacles = false, removedFlowBombs = false,
 }) {
   if (!Number.isSafeInteger(forwardFlowTargets) || forwardFlowTargets <= 0 ||
       !Number.isSafeInteger(selectedTargets) || selectedTargets <= 0 ||
@@ -41,6 +42,6 @@ export function songScore({
     if (partition.rulesetId === 'flow_colliders_v1') hasFlow = true;
   }
 
-  const percent = songScorePercent({ speed, ghostNotes, removedObstacles, removedFlowBombs, hasFlow });
+  const percent = songScorePercent({ speed, ghostNotes, earlySpawn, removedObstacles, removedFlowBombs, hasFlow });
   return Math.round(points * forwardFlowTargets * percent / (selectedTargets * 100));
 }

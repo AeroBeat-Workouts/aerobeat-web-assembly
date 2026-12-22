@@ -29,6 +29,12 @@ test('Auto counts both sides of committed seams, assigning simultaneous targets 
   assert.deepEqual(hostedSongScore(swapped, packages, 'camera'), { score: 100, songRankable: false });
 });
 
+test('Early Spawn scales normalized points but not the unrankable fallback', () => {
+  const modifiers = { earlySpawn: true };
+  assert.deepEqual(hostedSongScore(gameplay, packages, 'xr', modifiers), { score: 135, songRankable: true });
+  assert.deepEqual(hostedSongScore(gameplay, [], 'xr', modifiers), { score: 100, songRankable: false });
+});
+
 test('only applied partition modifiers affect the active input and Mix sum', () => {
   const choices = { speed: 1.25, ghostNotes: true, noBombs: true, noObstacles: true };
   assert.equal(hostedSongScore(gameplay, packages, 'camera', choices).score, 119);

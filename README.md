@@ -46,15 +46,17 @@ Run `node --test test/integration-menu-covers.test.js` for selection and fallbac
 
 ## Preview score tooltips
 
-Preview appends the scorer's individual modifier factor to Playback speed (Slow or Fast), Ghost Notes, No obstacles and Flow/Mix No bombs. Modifier percentage points still add together; the displayed factors are not multiplied together. Normal speed and controls without a score effect have no added line.
+Preview appends the scorer's individual modifier factor to Playback speed (Slow or Fast), Ghost Notes, No obstacles and Flow/Mix No bombs. These percentage points add together. Early Spawn then multiplies the combined score by 0.90 before rounding. For example, Slow with Early Spawn gives 63%. Normal speed and controls without a score effect have no added line.
 
 A selected song can show a mode's starting fairness factor, rounded to two decimals, only when the existing preparation already has matching package score metadata. It uses the current chart provider, difficulty, mode and input. Other songs or unknown metadata show no factor. Tooltips do not request another chart. Adaptive difficulty can change the final factor during play.
 
-## Webcam Boxing and No Hop
+## Webcam Boxing, No Hop and Early Spawn
 
 In webcam Boxing, each glove has a timing ring. It brightens when an incoming target reaches the glove’s depth. You still need to line up with the target and move your hand to land a punch. The hit area extends at least four glove lengths back toward the athlete. This does not extend the scoring window or change VR glove reach.
 
 In Preview, scroll down in workout modifiers to **No Hop** (Premium). Turn it on to keep notes and guards steady as they approach in webcam or VR. Obstacles and bombs already travel without this bounce. VR Boxing stays steady with either setting. No Hop does not change scoring or the initial sky entrance.
+
+**Early Spawn** (Premium) follows No Hop in Preview’s workout modifiers. It’s off by default. In webcam or VR, it brings notes, obstacles and bombs straight onto the far end of the lane instead of using the chart’s spawn distance. You get more time to react on charts with short approaches. The beat and contact times stay the same. Early Spawn reduces your leaderboard score and can be combined with No Hop.
 
 ## Home → My Goal
 

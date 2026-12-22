@@ -145,6 +145,7 @@ export function previewScreenModel(view) {
       modifier('mirror', 'Mirror', view.modifiers.mirror, true, { reason: 'Reverses left and right notes to spice up your workout' }),
       modifier('ghostNotes', 'Ghost Notes', view.modifiers.ghostNotes, true, { reason: 'Notes fade out as they approach for an extra challenge', scoreLine: modifierScoreLine({ ghostNotes: true }) }),
       modifier('noHop', 'No Hop', view.modifiers.noHop, true, { reason: 'Notes, obstacles and bombs glide in without hopping for a calmer workout' }),
+      modifier('earlySpawn', 'Early Spawn', view.modifiers.earlySpawn, true, { reason: 'Notes, obstacles and bombs appear farther away, giving you more time to react.', scoreLine: modifierScoreLine({ earlySpawn: true }) }),
       modifier('beatEffects', 'Beat Effects', view.modifiers.beatEffects !== false, false, { reason: 'Theme visuals pulse with the beat and Fever without changing your score' }),
     ],
     settings,

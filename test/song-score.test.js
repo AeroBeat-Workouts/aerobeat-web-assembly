@@ -73,6 +73,14 @@ test('round only after combining partitions, target ratio and modifiers', () => 
     scorePartitions: [{ ...flow, score: 1 }, { ...boxing, score: 1 }] }), 3);
 });
 
+test('Early Spawn scales the combined award before rounding', () => {
+  assert.equal(songScore({ ...song, earlySpawn: false }), 80_000);
+  assert.equal(songScore({ ...song, earlySpawn: true }), 72_000);
+  assert.equal(songScore({ ...song, earlySpawn: true, speed: 0.75 }), 50_400);
+  // 7 × 0.70 × 0.90 = 4.41; rounding 4.9 first would give 5.
+  assert.equal(songScore({ ...song, earlySpawn: true, speed: 0.75, scorePartitions: [{ ...flow, score: 7 }] }), 4);
+});
+
 test('effective speed and Ghost Notes add their percentages', () => {
   assert.equal(songScore({ ...song, speed: 0.75 }), 56_000);
   assert.equal(songScore({ ...song, speed: 1.25, ghostNotes: true }), 95_200);

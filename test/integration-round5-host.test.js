@@ -614,14 +614,14 @@ test('actual host rejects every paid modifier in both directions for non-entitle
   for (const tier of [null, 'free', 'dev']) {
     const f = fixture(), c = f.context; c.state.athleteTier = tier; c.menu.xr.active = true;
     const before = JSON.stringify(c.vertical), native = c.game.getWorkoutModifiersSnapshot();
-    for (const key of ['noObstacles', 'noBombs', 'mirror', 'ghostNotes', 'noHop']) for (const value of [true, false]) c.probe.selectPreviewModifier(key, value);
+    for (const key of ['noObstacles', 'noBombs', 'mirror', 'ghostNotes', 'noHop', 'earlySpawn']) for (const value of [true, false]) c.probe.selectPreviewModifier(key, value);
     for (const value of [1.25, .75, 1]) c.probe.selectPreviewModifier('speed', value);
     for (const value of ['90', '360', 'off']) c.probe.selectPreviewLane(value);
     for (const value of [true, false]) c.probe.selectPreviewKnees(value);
     await c.probe.selectMode('boxing'); await c.probe.selectMode('mixed');
     assert.equal(JSON.stringify(c.vertical), before, `${tier}: no paid request writes preferences`);
     assert.deepEqual(c.game.getWorkoutModifiersSnapshot(), native);
-    assert.equal(f.calls.filter(([key]) => key === 'say').length, 20, 'all directions fail at existing paid handler');
+    assert.equal(f.calls.filter(([key]) => key === 'say').length, 22, 'all directions fail at existing paid handler');
   }
 });
 
@@ -629,7 +629,7 @@ test('paid/admin modifier controls remain deferred and native active-run lock wi
   for (const tier of ['paid', 'admin']) {
     const f = fixture(), c = f.context; c.state.athleteTier = tier; c.menu.xr.active = true;
     c.probe.selectPlaylist(f.daily);
-    for (const key of ['noObstacles', 'noBombs', 'mirror', 'ghostNotes', 'noHop']) for (const value of [true, false]) {
+    for (const key of ['noObstacles', 'noBombs', 'mirror', 'ghostNotes', 'noHop', 'earlySpawn']) for (const value of [true, false]) {
       c.probe.selectPreviewModifier(key, value); assert.equal(c.primaryView().modifiers[key], value);
     }
     for (const value of [1.25, .75, 1]) { c.probe.selectPreviewModifier('speed', value); assert.equal(c.primaryView().modifiers.speed, value); }
@@ -859,7 +859,7 @@ test('real Preview modifier requests preserve native fields as deferred choices 
   await c.probe.selectPreviewModifier('noBombs',true);
   await c.probe.selectPreviewModifier('oneHanded','right');
   await c.probe.selectPreviewModifier('seated',true);
-  assert.deepEqual({...c.primaryView().modifiers},{seated:true,oneHanded:'right',speed:1,mirror:false,noObstacles:true,noBombs:true,ghostNotes:false,noHop:false,locked:false});
+  assert.deepEqual({...c.primaryView().modifiers},{seated:true,oneHanded:'right',speed:1,mirror:false,noObstacles:true,noBombs:true,ghostNotes:false,noHop:false,earlySpawn:false,locked:false});
   assert.equal(c.game.getWorkoutModifiersSnapshot().seated,false);
   assert.equal(f.snapshot.obstaclesEnabled,true);assert.equal(f.snapshot.untouched,'existing setup');
   assert.equal(f.calls.filter(v=>v[0]==='modifiers').length,0);
