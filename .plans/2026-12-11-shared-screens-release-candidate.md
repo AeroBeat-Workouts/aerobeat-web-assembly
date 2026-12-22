@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**Dec 22, 6:50 PM ET — 0ruxr #1380 Latest Game 800a2f95 live at 6:48:26 PM ET.** Under bb75 GO, fast-forwarded menu-integration, installed tested output and matched HTML, latest.json, integration and API bundles at the edge. One guarded slot 1 Guest Home → Preview passed at 6:49:48 PM ET. Readiness POST was intentionally blocked. No errors or throttling. Evidence: `.review/knees81/guest.log` and `wky-proof/`. Rollback d13f84f0 remains in `.review/combined81/publish/latest-game/`. No repeat. Supplier reports two calibrated XR Great hits separately from the failed publisher trajectory.
+
+Keep slot 1 reserved for next candidate. Include 21tnz, corrected ep2gp, 81zk4, mhk9y cfe9c2cf/ada6fa86, scoreboard after API confirmation and early notes when ready. No follow-on GO.
+
 **Dec 22, 6:46 PM ET — 0ruxr #1380 requested GO for 800a2f95.** Latest remains d13f84f0. No watched changes or Guest check until bb75 replies. Auto-test pause expires at 8 PM ET. Tracker owner pico/session-81cfd4e4-cb92-4d8b-81e1-1457b99971a5, keys `knees22-*`.
 
 Spark D flat and emulated stereo against d13f84f0: independent review confirmed full versus partial checks after delayed writes and stale reads, and retry after synthetic cover throttling. Partial Results still says complete (21tnz). Both direct VR/AR transitions succeeded with activation and 71/18 ms release to request. This was not menu picking or live persistence. See `.review/knees81/history/evidence/` on Pico.
