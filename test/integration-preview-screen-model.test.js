@@ -25,6 +25,16 @@ test('Video defaults on, is free and persists separately for each athlete and gu
   assert.equal(session.enabled(), false);
 });
 
+test('Preview checks each original song against history regardless of the selected board', () => {
+  const maps = ['a', 'b'].map(id => ({ id, provider: 'beatsaver' }));
+  for (const selectedSongId of ['a', 'b']) {
+    const { playlist } = previewScreenModel({ playlist: { maps }, modifiers: {}, imageFor: () => null,
+      selectedSongId, songProgress: { mine: { points: 100 } }, completedSongs: new Set(['beatsaver:a']),
+      completionState: (kind, record) => kind === 'song' && record === maps[1] ? 'completed' : 'failed' });
+    assert.deepEqual(playlist.songs.map(song => song.playedBefore), [false, true]);
+  }
+});
+
 test('Preview requests large covers lazily and keeps the original playlist art through shuffle', () => {
   const maps = ['a', 'b'].map(id => ({ id, coverVariants: { ktx256: id + '-small', ktx512: id + '-large' } }));
   const calls = [];

@@ -220,6 +220,18 @@ test('Auto Mix retirement, next countdown and pending activity share one rounded
   assert.equal(summary.missingScore, false);
 });
 
+test('a completed fixed track without ranking metadata records private history once', () => {
+  const { game, posts } = finish({ adaptive: false, metadata: [], scorePartitions: gameplay.scorePartitions.map(p => ({ ...p, score: 0 })) });
+  assert.equal(posts.length, 1);
+  assert.equal(posts[0].song, 'beatsaver:570');
+  assert.equal(posts[0].completed, true);
+  assert.equal(posts[0].score.points, 0);
+  assert.equal(posts[0].leaderboard, undefined);
+  assert.equal(posts[0].playlist, undefined);
+  assert.equal(game.songPost.id, '570');
+  assert.equal(finish({ adaptive: false, metadata: [], eligible: false }).posts.length, 0);
+});
+
 test('guest, unranked and metadata-free plays retain normal results without a song entry', () => {
   assert.equal(finish({ signedIn: false }).posts.length, 0);
   assert.equal(finish({ eligible: false }).posts[0].leaderboard, undefined);

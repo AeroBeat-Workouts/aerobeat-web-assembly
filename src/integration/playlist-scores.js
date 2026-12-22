@@ -22,12 +22,12 @@ export function guestProgress(storage, id) {
   if (!id) return;
   try {
     const saved = JSON.parse(storage?.getItem(key(id)) ?? 'null');
-    if (saved?.mine?.points > 0 && Number.isFinite(saved.mine.points)) return saved;
+    if (saved?.mine?.points >= 0 && Number.isFinite(saved.mine.points)) return saved;
   } catch { /* Missing or inaccessible device history. */ }
 }
 
 export function saveGuestScore(storage, id, points) {
-  if (!id || !Number.isFinite(points) || points <= 0) return;
+  if (!id || !Number.isFinite(points) || points < 0) return;
   const previous = guestProgress(storage, id);
   const last = { points, when: new Date().toISOString() };
   const mine = previous?.mine.points >= points ? previous.mine : last;
