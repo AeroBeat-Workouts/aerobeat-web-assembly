@@ -4,6 +4,12 @@ Every Game page load or refresh opens the input chooser. Mouse browsing lasts on
 
 Deployable composition shell for the full-parent, reconnectable `<aero-game>` Web Component.
 
+## Home playlist checks
+
+Home uses the same playlist scores as Preview. Guests see device history; signed-in athletes see personal history. An empty circle means unplayed. A gold check means completed. Unavailable personal history stays unmarked.
+
+Run `CHECK_CAROUSEL_ONLY=1 CHECK_HOME_COMPLETION=1 node scripts/qa-menu-covers.mjs "$ENTRY" "$ENTRY" "$OUT" both` with a clean built Game URL that can read the public Daily catalog and a new output directory. Set `AEROBEAT_IWER` to the emulator script if necessary. This seeds one Guest score in an isolated browser, checks the actual hero and selected thumbnail canvases, then advances to an unplayed playlist and checks both again. Inspect the screenshots for final artwork layering.
+
 ## Shared menu rule
 
 Use the shared screen host for every new Game panel and notice. Provide a working way out in both flat and immersive mode. Do not mount a private kit, stock menu or visible HTML overlay. Upload Songs uses the shared keyboard in VR; the native file picker is available outside VR.

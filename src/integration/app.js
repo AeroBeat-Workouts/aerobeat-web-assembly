@@ -1395,6 +1395,34 @@ async function refreshHomeWeek() {
   } catch { /* Keep the last known week if offline. */ }
 }
 
+// The public daily feed has no personal scores. Read the same full-playlist
+// history as Preview, once per cover per athlete, never from song or week totals.
+async function loadHomeChecks() {
+  const athlete = auth.athlete;
+  if (!athlete || athlete.ageRequired) return;
+  await contentReady.catch(() => null);
+  if (athlete !== auth.athlete || vertical.route !== 'home') return;
+  if (vertical.homeChecks?.athlete !== athlete) vertical.homeChecks = { athlete, scores: new Map() };
+  const { scores } = vertical.homeChecks;
+  await Promise.all([content.playlistOfTheDay, ...priorDailies(content)].map(async ({ id }) => {
+    if (!id || scores.has(id)) return;
+    scores.set(id, null);
+    if (vertical.playlistPost?.id === id) await vertical.playlistPost.pending;
+    if (athlete !== auth.athlete) return;
+    const result = await requestScores(`/v1/leaderboards/playlists/${encodeURIComponent(id)}?audience=personal`).catch(() => null);
+    if (scores.get(id) !== null) return;
+    if (result?.status === 200) scores.set(id, Boolean(result.body?.mine || result.body?.last));
+    else scores.delete(id); // Retry unavailable history on the next Home visit.
+  }));
+  if (athlete === auth.athlete && vertical.route === 'home') refreshRound5();
+}
+
+function homePlaylistView(playlist) {
+  const completed = auth.athlete ? (vertical.homeChecks?.athlete === auth.athlete ? vertical.homeChecks.scores.get(playlist.id) : null)
+    : Boolean(guestProgress(pickerStorage(), playlist.id));
+  return { ...playlistView(playlist), completed };
+}
+
 function weekView() {
   const athlete = auth.athlete;
   if (!athlete) return { guestWeek: guestWeek(pickerStorage()) };
@@ -1477,8 +1505,8 @@ function primaryView() {
   const shared = { paid: paidWorkoutAccess(), signedIn: Boolean(auth.athlete), profileIcon: currentProfileIcon(), loading: vertical.busy, error: vertical.error };
   if (["home", "weekly-goal"].includes(vertical.route)) return { ...shared, ...weekView(), handle: auth.athlete?.friends?.handle, tierLabel: tierLabel(state.athleteTier),
     loading: content.playlistOfTheDay.source === "loading" && !contentError, error: vertical.error || contentError,
-    daily: ["loading", "empty"].includes(content.playlistOfTheDay.source) ? null : playlistView(content.playlistOfTheDay),
-    cards: priorDailies(content).map(playlistView),
+    daily: ["loading", "empty"].includes(content.playlistOfTheDay.source) ? null : homePlaylistView(content.playlistOfTheDay),
+    cards: priorDailies(content).map(homePlaylistView),
     // Downloaded songs are Library destinations, not playlist-shaped Hero proxies.
     library: [] };
   const completedSongs = vertical.lastWorkout?.owner === musicIdentity() ? vertical.completedSongs : undefined;
@@ -2162,6 +2190,7 @@ function showRound5(route, supplied = null, actions = null) {
       });
     } else if (route === "home" || route === "weekly-goal") {
       void refreshHomeWeek();
+      if (route === 'home') void loadHomeChecks();
       const render = route === "home" ? renderHomeV2 : renderWeeklyGoal;
       screen = render(kit, view, {
         goal: () => showRound5("weekly-goal"), chooseDays: chooseGoal,
@@ -3112,7 +3141,10 @@ function backToMenu() {
     publicBoard.reset();
     const { id, source, generated } = run.playlist;
     if (!partial && id && !generated && source !== 'library' && source !== 'my-music') {
-      if (auth.athlete) vertical.playlistPost = { id, pending };
+      if (auth.athlete) {
+        vertical.playlistPost = { id, pending };
+        if (sameOwner && vertical.homeChecks?.athlete === auth.athlete) vertical.homeChecks.scores.delete(id);
+      }
       else if (run.guest) saveGuestScore(pickerStorage(), id, points);
     }
   }

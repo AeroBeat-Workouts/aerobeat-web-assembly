@@ -230,6 +230,13 @@ test('public Home retires only its own parts and remounts with fresh targets',t=
   assert.deepEqual(next.parts.map(p=>p.name),parts.map(p=>p.name));
   assert.ok(next.parts.every((p,i)=>p.id!==parts[i].id));
 });
+test('Home preserves completed and unplayed states on both daily and archive covers',()=>{
+  for (const completed of [true,false]) {
+    const model=homeScreenModel({daily:{id:'today',completed},cards:[{id:'prior',completed:!completed}]});
+    assert.equal(model.rows[0].cards[0].completed,completed);
+    assert.equal(model.rows[1].cards[0].completed,!completed);
+  }
+});
 test('unknown statistics/completion/presence are not fabricated',()=>{
   const model=homeScreenModel({daily:{id:'a',name:'Actual'},cards:[],library:[],friendsCard:{lines:['Private']}});
   assert.equal(model.rows[0].cards[0].completed,null);assert.equal(model.progress.points,null);
