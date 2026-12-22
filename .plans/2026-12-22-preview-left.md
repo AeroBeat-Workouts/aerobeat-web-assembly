@@ -2,7 +2,15 @@
 
 In progress · aerobeat-web-assembly-fmzs2 · session-1916e207-b959-47b5-9d19-a0b68fb43901 · Goal cap: Maximum safe integer
 
-**Decision:** Keep the approved left panel. Completion must agree with covers even when scores cannot load. Open playlist Personal first where available. Show only supplied counts. Derrick approved A at 4:46 PM ET Dec 22 via bb75. Show the winning run’s Results grade and explicit Fever award, or the legacy check, with slightly more space above Best. Keep song Best and Latest. Save grade, accuracy and feverKept only on future full finishes. No inference or backfill. Next: finish rebased checks, visual comparisons, phone and independent review. Send all pins to bb75 for a single decision, API first then Game. Do not publish. Mirror: Assembly #2192.
+**Decision:** Keep the approved left panel. Completion must agree with covers even when scores cannot load. Open playlist Personal first where available. Show only supplied counts. Derrick approved A at 4:46 PM ET Dec 22 via bb75. Show the winning run’s Results grade and explicit Fever award, or the legacy check, with slightly more space above Best. Keep song Best and Latest. Save grade, accuracy and feverKept only on future full finishes. No inference or backfill. Local review finished. Await bb75’s single decision, API first then Game. Do not publish. Mirror: Assembly #2192.
+
+## Local handoff · Dec 22, 6:23 PM ET
+
+Game 3d93a3d6131ff55ccfc3db7dcf361b50182aeeb4 on fix/preview-left-cs2px, UI 58f7b84e383ea950d455aba77ffd72e47cc7a005 on fix/preview-left. API b6fa44f first. Pins sent to bb75 and a647. Await decision, publisher verification and Derrick’s Latest acceptance. No deployment here. Spark D slot 2 released.
+
+B5kJakEH, Pico /tmp/preview1916: rebased-flat.log and rebased-xr.log plus matching screenshot directories. Full finish POST 201 → reopened Personal 200 E/0 and E/400 respectively, one completion. Synthetic identity and Recent; no installed claim. The first flat copy used the old remote output folder; recovered it and confirmed the B5kJakEH script in rebased-flat-server.log. The phone has no Mouse setup. Retested via Webcam. mobile-camera.log and mobile-camera/ show all three 390×844 states after one 503 and one successful retry each.
+
+Independent reviewer 53e340cd-d4d9-4060-9658-d28954f3d18d inspected both flows and all phone and desktop awards. No actionable changes. Pointers at phone edges do not cover content. fidelity-rebase/{grade,fever,old}-report.json and matching captures, composites and diffs: each board changed 3.87225% of pixels. Only Best +12.96, score +8.10 and date +6.48 logical pixels moved, plus corresponding double-resolution coordinates. These are the approved revision 4 offsets. No art or count drift. Full-frame changes 15–17% also occur on recapture because water and scenery move. No exact full-frame claim. Empty copy visible but original v3 WebP unavailable. Current flows do not prove a competing winner or true Fever persistence. Audience switching was exercised on the earlier build. Tracker keys preview-award, preview-phone, preview-iwer passed locally; preview-flat and preview-latest remain open.
 
 ## Rebased Game · Dec 22, 5:26 PM ET
 
