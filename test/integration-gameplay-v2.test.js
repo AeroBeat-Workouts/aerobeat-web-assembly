@@ -782,6 +782,22 @@ test('Playlist Complete staggers rows without repainting them; Review skips and 
   }
 });
 
+test('Playlist Complete can leave during the first song reveal', () => {
+  for (const xr of [false, true]) {
+    const workout = playlistWorkout(4);
+    const f = fixture(renderResultsV2, { xr, title: workout.name, end: 'completed', total: 4, completedCount: 3, workout });
+    const ring = f.find('results-ring');
+    try {
+      f.tick(); f.tick(100);
+      assert.equal(f.find('results-song-3').baseFade, 0);
+      f.press('results-home'); assert.deepEqual(f.calls, [['home']]);
+    } finally { f.cleanup(); }
+    const paints = ring.redraws;
+    f.tick(10000);
+    assert.equal(ring.redraws, paints); assert.equal(f.listeners.size, 0);
+  }
+});
+
 test('Playlist Review distinguishes unavailable Fever from a measured zero', () => {
   const workout = playlistWorkout(3);
   Object.assign(workout.songs[1], { feverShare: 0, feverIntervals: [] });
