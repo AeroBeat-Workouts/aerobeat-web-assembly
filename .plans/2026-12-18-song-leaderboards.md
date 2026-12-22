@@ -8,6 +8,10 @@ Dec 18, 2026 · aerobeat-web-assembly-xyquq #1933 · owner session-a6479cff-da53
 
 New `.e5-recovery/readonly-2141/v2/combined.zip` SHA256 `e4436afd5950fdea3ec7cdd4e5f24fa3e58c6c8a27932825efd784b5f3acdf67`, index `8de5a0656807741aea34c5304fb577dfba387e4e98f3ab48dab060a791619e9c`. Other bytes and modes match rollback. Fresh QA d3e9962c-6a34-4f96-ac36-8e77145efa58 (verified running, now finished) repeated 9 focused API tests and 9 queue checks against the packaged code. Both lanes started at position 1. Spark estimated 60–180 seconds; EC2 180–600 seconds. Overruns and expired snapshots returned no estimate. Background refresh returned immediately; the cold timer fired in 300.61 ms. No actionable defect. Spark D scratch removed, new pins submitted at 7:58 PM ET. bb75 accepted these pins and confirmed Backend 3 stopped its writers at 7:15 PM ET. Only Pico health clearance from Chip or Derrick remains before bb75 can issue explicit GO. Stand by without deploying. Keep Spark C rollback.
 
+### Signed workout and profile verification — Dec 21, 8:34 PM ET
+
+Closed 4dmr8.1 on bb75’s accepted synthetic-only scope and notified dd3b. Packaged service passed 33/33, independent review 7/7 and installed Guest checks 6/6. Latest Game 12a06968 passed desktop and emulated Quest save, rollback, restore, Friends and boards with intercepted responses. **Installed signed API behavior remains unverified.** After deployment and within authorized Pro test account access, check saved icon and avatar on reload, eligible peer display and single-workout counting (profile-prefs, profile-public, mxdix-workout). No live account changes under the current hold.
+
 ### Superseded package history — rollback remains valid
 
 **Ready for approval, not deployed.** At 7:18 PM ET the encrypted Spark C rollback copy was read back and decrypted. SHA256 `10069b4adc1ca068c0400a06a330b1c683588750ae0284249de552f9b1c4c525` matched the local ZIP. Retain it through post-update health checks. bb75 approved only this preparation under claim 22178482. No AWS calls. Wait for explicit deployment GO; do not reuse the old installer’s process ID or submit marker.
