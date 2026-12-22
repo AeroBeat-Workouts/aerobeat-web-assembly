@@ -174,7 +174,7 @@ function betweenModel(view, actions) {
         ...(known(view.caloriesEstimate) ? [{ id: 'calories', label: 'Calories (est.)', value: number(view.caloriesEstimate) }] : []),
       ] } : null,
     controls: {
-      retry: queued || view.retryHidden === true ? null : control(view.conversionPending === true ? 'Check' : view.signInRequired === true ? 'Sign in' : 'Retry', enabled('retry', view.canRetry)),
+      retry: queued ? null : view.retryHidden === true ? { ...control(null, false), hidden: true } : control(view.conversionPending === true ? 'Check' : view.signInRequired === true ? 'Sign in' : 'Retry', enabled('retry', view.canRetry)),
       skipSong: control('Skip song', enabled('skip', view.canSkip)),
       exitWorkout: control(queued ? 'Return home' : loading ? 'Cancel' : 'Exit workout', enabled('end', loading ? view.canCancel : view.canEnd)),
     },
