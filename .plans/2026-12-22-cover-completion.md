@@ -1,15 +1,23 @@
 # Consistent cover completion — cs2px
 
-Decision: inventory reported. Coordinator approved shared Recent for signed athletes and existing Guest history. Match songs including playlist tracks by provider and stable ID; playlists by full run of exact ID only. No score, mode or difficulty filter. Hold authored multi-track persistence under xhykt #2196. Home 37df36de merged. Tested pin 7a96aac5 with UI efdc0303 sent to integration and Preview. Next for cs2px #2189: verify partial and full workout returns with delayed writes using the offline game on Spark D. No publish. Owner pico/session-992441ca-a9bb-4f92-a9b7-2649d179e59b. Goal cap: Maximum safe integer.
+Decision: inventory reported. Coordinator approved shared Recent for signed athletes and existing Guest history. Match songs including playlist tracks by provider and stable ID; playlists by full run of exact ID only. No score, mode or difficulty filter. Hold authored multi-track persistence under xhykt #2196. Home 37df36de merged. Use a9180270c01c0516dd30c807e3e2590a5088c5df with UI efdc0303, sent to integration and bb75. It supersedes the read-only fix 7a96aac5. Next for cs2px #2189: after bb75 authorizes integration by 81cf, check Latest Game and demo and obtain Derrick’s acceptance. No publish. Owner pico/session-992441ca-a9bb-4f92-a9b7-2649d179e59b. Goal cap: Maximum safe integer.
 
 Derrick, December 22, 2:09 PM ET: "I noticed that some listing of a playlist/song don't adhere to filling the checkmark that shows the playlist was completed previously, even though they show the circle on the album cover. This needs a check across everywhere playlist/song album covers appear to make sure they all work"
 
 1. Complete: inventory, diagnosis and rule. December 22 at 2:19 PM ET, Coordinator asked: “a song counts once you finish it in any mode, difficulty or score, on its own or in a playlist. A playlist counts only when you finish it all in one run. Is that right?” Derrick: “yes that is correct”. Sent to Preview. Server trace complete: installed AWS 38b27a8 reads all pages without a retention limit in the adapter, with eventual consistency.
 2. Complete: shared history, retry, workout refresh and README pushed. Both model workers returned and their changes were integrated. Preview panel and scoreboard remain with fmzs2.
-3. In progress: prove both states for songs and playlists in the real game flat and IWER with stub data including after workouts and failure recovery. Spark D only, CPU nice 19, four cores maximum, under 8 GiB, one locked browser, production API blocked. Fresh independent review.
-4. Pending: record review, reconcile Search/Home/Results pins and hand off through bb75 and 81cf only. Verify Latest after authorization. Keep #2189 open until Derrick accepts. No release or headset work.
+3. Complete: offline Spark D flat and emulated Quest (IWER) checks after throttling, IWER workout returns and fresh independent reviews. Production API blocked.
+4. Pending: integration owner reconciles Search/Home/Results pins. Verify Latest after authorization. Keep #2189 open until Derrick accepts. No release or headset work.
 
-Acceptance tracker in the owner session above: cs2px-songs, cs2px-playlists, cs2px-library, cs2px-refresh (local build 7a96aac5 + efdc0303) and cs2px-latest (installed).
+Acceptance tracker in the owner session above: cs2px-songs, cs2px-playlists, cs2px-library (7a96aac5), cs2px-refresh (a9180270), both local with UI efdc0303, and cs2px-latest (installed).
+
+## Workout returns — December 22, 5:16 PM ET
+
+The fixed-chart regression failed before the change (zero posts instead of one). With a9180270 all 13 hosted song tests passed. Spark D built integration-C6lxM1LG.js. See workspace `.review/cs2px-9924/` for fixed-before.log, fixed-build.log, iwer-partial2 and iwer-full2 captures and logs.
+
+Fresh reviewer 98ebf889-83ce-41e2-ad06-48ba3c12a0dd checked all eight frames and both logs. Each finished zero-point song posted once without a song leaderboard. After a 2.2-second write delay and one stale read, skipping the unavailable second song checked only Dancing Queen in reopened Preview. Home stayed unchecked. Finishing both checked both tracks, the Home hero and its selected thumbnail, not the adjacent playlist. The synthetic service excludes partial playlists. This does not verify live persistence.
+
+Separate Results follow-up 21tnz: after skipping the final song, Results still says PLAYLIST COMPLETE for one song in 0:08. This can mislead athletes even though history is correct. Sent to Results owner for triage, not a cover change.
 
 ## Workout diagnosis — December 22, 5:03 PM ET
 
