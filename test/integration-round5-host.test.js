@@ -286,6 +286,8 @@ function fixture({storage, search = ''} = {}) {
   };
   const context = {
     setTimeout, clearTimeout, performance,
+    // app.js musicIdentity: My Music / last-workout owner (the signed-in athlete, else none).
+    musicIdentity: () => context.auth.signedIn ? context.auth.athlete?.athleteId ?? null : null,
     feverEnvelope: createFeverEnvelope(),
     createGlobalScores, leaderboardPreference, publicSharing, leaderboardBoard, leaderboardRun, crypto: webcrypto,
     boardChoices, createSongBoards, songBoard,
@@ -451,6 +453,37 @@ test('actual Results mounts common route immediately, preserves real summary and
     const n = f.calls.filter(v => v[0] === 'play').length; screen.actions.again();
     assert.equal(f.calls.filter(v => v[0] === 'play').length, n, 'retired result action is inert');
     assert.equal(f.calls.some(v => v[0] === 'world'), false);
+  }
+});
+
+// 1xlab: a playlist's theme (Winter) gives way to the athlete's own on leaving the playlist.
+function withActualHomeTheme(c, current) {
+  Object.assign(c, { resolveTheme, readAthleteThemeId, DEFAULT_THEME_ID: 'frutiger-aqua', currentThemeId: current });
+  const start = source.indexOf('function resolveHomeTheme(');
+  vm.runInContext(source.slice(start, source.indexOf('async function applyAthlete(', start)), c);
+}
+for (const xr of [false, true]) test(`1xlab: ${xr ? 'XR' : 'flat'} Playlist Complete Home restores the athlete theme; Play again keeps the playlist world`, async () => {
+  const f = resultsFixture(xr, true), c = f.context;
+  withActualHomeTheme(c, 'winter-holidays');
+  c.createFriendsController = () => ({ resultsLine: async () => null, homeCard: () => null, state: {} });
+  await c.showResults();
+  const screen = gameplayScreen(f, 'results');
+  screen.actions.again(); await flush();
+  assert.equal(f.calls.some(v => v[0] === 'world'), false, 'Play again stays in the playlist theme');
+  screen.actions.home(); await flush();
+  assert.equal(c.round5Host.route, 'home');
+  assert.deepEqual(f.calls.filter(v => v[0] === 'world'), [['world', 'frutiger-aqua']]);
+  assert.equal(c.currentThemeId, 'frutiger-aqua');
+});
+
+test('1xlab: Preview Home and Back still restore the athlete theme from a playlist world', async () => {
+  for (const action of ['home', 'back']) {
+    const f = fixture(), c = f.context;
+    withActualHomeTheme(c, 'winter-holidays');
+    c.probe.selectPlaylist(f.daily);
+    f.calls.findLast(v => v[0] === 'preview-v2-render')[2][action](); await flush();
+    assert.equal(c.round5Host.route, 'home');
+    assert.deepEqual(f.calls.filter(v => v[0] === 'world'), [['world', 'frutiger-aqua']], action);
   }
 });
 
@@ -1076,7 +1109,7 @@ test('manual difficulty is free for every tier; public options preserve native I
   }
   // Account-profile binding now precedes the existing reset; the synchronous
   // tier normalizer above and the playSong guard below retain their coverage.
-  assert.match(source, /async function applyAthlete\(finish = null\) \{\s*vertical.songAudioPreview\?\.stop\(\);\s*clearPreviewPreparation\(\);\s*vertical.previewAuthGeneration = [^\n]+;\s*state.athleteTier = auth.tier;\s*if \(myMusic.owner !== musicIdentity\(\)\) \{\s*myMusic.dispose\(\);\s*myMusic = newMusicLibrary\(\);[\s\S]*?\n  \}\s*if \(!paidWorkoutAccess\(\)\) \{ previewChoices\(\); previewModifiers\(\); \}\s*vertical.progress = undefined; vertical.progressMine = null;\s*syncDifficulty\(\);/);
+  assert.match(source, /async function applyAthlete\(finish = null\) \{\s*vertical.songAudioPreview\?\.stop\(\);\s*clearPreviewPreparation\(\);\s*vertical.previewAuthGeneration = [^\n]+;\s*state.athleteTier = auth.tier;\s*if \(vertical.lastWorkout && vertical.lastWorkout.owner !== musicIdentity\(\)\) \{[\s\S]*?\n  \}\s*accountChoices\(\);\s*if \(myMusic.owner !== musicIdentity\(\)\) \{\s*myMusic.dispose\(\);\s*myMusic = newMusicLibrary\(\);[\s\S]*?\n  \}\s*if \(!paidWorkoutAccess\(\)\) \{ previewChoices\(\); previewModifiers\(\); \}\s*vertical.progress = undefined; vertical.progressMine = null;\s*syncDifficulty\(\);/);
   assert.match(source, /if \(run.settings\) game.setAthleteDifficulty\(run.settings.songEdits\?\.get\(run.map\)\?\.difficulty \?\? run.settings.difficulty, \{ paid: paidWorkoutAccess\(\) \}\);/);
 });
 

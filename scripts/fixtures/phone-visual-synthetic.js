@@ -4,7 +4,7 @@ import { createAeroPlayCanvasRenderer } from "@aerobeat/web-renderer";
 import { createPhoneTrackingVisuals } from "../../src/phone-performance-visual-input.js";
 import { createPhonePerformanceWorkload } from "../../src/phone-performance-workload.js";
 
-const renderer=createAeroPlayCanvasRenderer({contextAttributes:{alpha:true,antialias:true,premultipliedAlpha:true,preserveDrawingBuffer:true}});
+const renderer=createAeroPlayCanvasRenderer({shadows:typeof __AEROBEAT_PHONE_SHADOW_MODE__!=="undefined"&&__AEROBEAT_PHONE_SHADOW_MODE__==="native",contextAttributes:{alpha:true,antialias:true,premultipliedAlpha:true,preserveDrawingBuffer:true}});
 const shadowCamera={schema:"aerobeat/gameplay_camera_pose",version:1,coordinateSystem:{space:"playcanvas_world",handedness:"right_handed",worldUp:"+Y",cameraForward:"local_-Z",timelineFuture:"world_-Z"},position:{x:.05,y:1,z:5},rotationEulerDegrees:{xPitch:-15,yYaw:30,zRoll:0},projection:{verticalFovDegrees:48,nearClip:.1,farClip:80}};
 renderer.attach(document.querySelector("#game"));
 renderer.resize({widthCssPx:640,heightCssPx:480,devicePixelRatio:1,renderScale:1});

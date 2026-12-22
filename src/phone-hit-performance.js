@@ -31,7 +31,7 @@ const equipmentOptions = Object.freeze({grid});
 quality.setOptions(qualityOptions);
 if (previewOnly) notice.textContent = "PREVIEW ONLY: 6.5-second measured windows include the first hit at 4.3 seconds and only 0.5 seconds of steady hits. They are short wiring checks, NOT sustained phone hit/corpse evidence. Remove ?preview=1 for 60-second windows.";
 const workload = createPhoneHitWorkload();
-const renderer = createAeroPlayCanvasRenderer();
+const renderer = createAeroPlayCanvasRenderer({ shadows: typeof __AEROBEAT_PHONE_SHADOW_MODE__ !== "undefined" && __AEROBEAT_PHONE_SHADOW_MODE__ === "native" });
 const recorder = createPrivatePerformanceRecorder({capacity:2048});
 const firstBurstRecorder = createPrivatePerformanceRecorder({capacity:512});
 const steadyRecorder = createPrivatePerformanceRecorder({capacity:2048});

@@ -11,6 +11,7 @@ import { createNextSongPreparation, songPreparationWait } from '../src/integrati
 import { preparationFailureDetails } from '../src/integration/song-preparation.js';
 import { createRunRecipe, selectedApiRecipe } from '../src/integration/run-recipe.js';
 import { previewQueue } from '../src/integration/preview-order.js';
+import { workoutPlaylist } from '../src/integration/playlist-scores.js';
 
 function deferred() {
   let resolve;
@@ -198,6 +199,7 @@ function previewApp(prepareResult = async () => ({ collectionId: 'normal-family'
   const playlist = { id: 'daily', maps: [map] };
   const c = vm.createContext({
     createNextSongPreparation, songPreparationWait, preparationFailureDetails, AbortController, DOMException, console: { warn: (...args) => warnings.push(args) },
+    workoutPlaylist,
     createRunRecipe, selectedApiRecipe, previewQueue, videoEnabled: () => false, boardKey: value => value?.id ?? null, dataAccountId: () => 'athlete', crypto: globalThis.crypto,
     state: { mode: 'menu', run: null, athleteTier: 'admin' },
     vertical: { route: 'preview', playlist, difficulty: 'auto' },
@@ -661,7 +663,7 @@ test('saved mode, lane, knees and modifiers restore for paid; Free falls back to
       menu: { xr: { active: true } }, game: { getWorkoutModifiersSnapshot: () => ({ speed: 1, mirror: false, noObstacles: false, noBombs: false, ghostNotes: false, noHop: false, oneHanded: null, seated: false, locked: false }), lastGameplayRulesetId: 'flow_colliders_v1' },
       pickerStorage: () => storage, getGameSetupSnapshot: () => ({ obstaclesEnabled: true, kneeStrikesEnabled: false }), setGameSetupSnapshot() {},
       refreshRound5() {}, say: text => notes.push(text), videos: { set() {} }, auth: {}, JSON });
-    vm.runInContext(['gameplayMode', 'paidWorkoutAccess', 'requirePaidWorkout', 'previewChoices', 'previewModifiers', 'selectMode', 'selectPreviewLane', 'selectPreviewKnees', 'selectPreviewModifier',
+    vm.runInContext(['gameplayMode', 'paidWorkoutAccess', 'requirePaidWorkout', 'previewChoices', 'resetIncompatibleSongCharts', 'previewModifiers', 'selectMode', 'selectPreviewLane', 'selectPreviewKnees', 'selectPreviewModifier',
       'previewChoicesKey', 'readPreviewChoices', 'restorePreviewChoices', 'savePreviewChoices'].map(appFunction).join('\n'), c);
     c.vertical.restoredPreview = c.readPreviewChoices();
     return c;
@@ -704,7 +706,7 @@ test('saved paid choices survive a Free or Guest tier on the same page and apply
     menu: { xr: { active: true } }, game: { getWorkoutModifiersSnapshot: () => ({ speed: 1, mirror: false, noObstacles: false, noBombs: false, ghostNotes: false, noHop: false, oneHanded: null, seated: false, locked: false }), lastGameplayRulesetId: 'flow_colliders_v1' },
     pickerStorage: () => storage, getGameSetupSnapshot: () => ({ obstaclesEnabled: true, kneeStrikesEnabled: false }), setGameSetupSnapshot() {},
     refreshRound5() {}, say() {}, videos: { set() {} }, auth: {}, JSON });
-  vm.runInContext(['gameplayMode', 'paidWorkoutAccess', 'requirePaidWorkout', 'previewChoices', 'previewModifiers', 'selectMode', 'selectPreviewLane', 'selectPreviewKnees', 'selectPreviewModifier',
+  vm.runInContext(['gameplayMode', 'paidWorkoutAccess', 'requirePaidWorkout', 'previewChoices', 'resetIncompatibleSongCharts', 'previewModifiers', 'selectMode', 'selectPreviewLane', 'selectPreviewKnees', 'selectPreviewModifier',
     'previewChoicesKey', 'readPreviewChoices', 'restorePreviewChoices', 'savePreviewChoices'].map(appFunction).join('\n'), c);
   // The tier steps applyAthlete runs.
   const tier = name => { c.state.athleteTier = name; if (!c.paidWorkoutAccess()) { c.previewChoices(); c.previewModifiers(); } c.restorePreviewChoices(); };

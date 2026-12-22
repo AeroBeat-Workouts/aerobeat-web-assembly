@@ -601,8 +601,78 @@ for (const failure of ['pick', 'job', 'empty', 'package', 'export']) test(`selec
     if (path.includes('/requests/')) return Response.json({ state: 'failed', error: 'unit generation fault' });
     if (path.endsWith('/package') && failure === 'package') return Response.json({ message: 'unit generation fault' }, { status: 422 });
   } });
-  await assert.rejects(prepareApiSong(api, map, { recipe, importPackages: null, importConverted: async () => { imports++; throw new Error('unit export refused'); } }, noFallback), failure === 'pick' ? /selection denied/ : failure === 'job' || failure === 'package' ? /unit generation fault/ : failure === 'empty' ? /family unavailable/ : /unit export refused/);
+  await assert.rejects(prepareApiSong(api, map, { recipe, importPackages: null, importConverted: async () => { imports++; throw new Error('unit export refused'); } }, noFallback), error => {
+    assert.match(error.message, failure === 'pick' ? /selection denied/ : failure === 'job' || failure === 'package' ? /unit generation fault/ : failure === 'empty' ? /family unavailable/ : /unit export refused/);
+    // la63h: still fatal here; only a definitive miss is marked for the app's playlist Flow fallback.
+    assert.equal(error.variantUnavailable === true, failure === 'job' || failure === 'empty', 'denials, 422 and export faults are never marked not ready');
+    return true;
+  });
   assert.equal(imports, failure === 'export' ? 1 : 0);
+});
+
+for (const [name, status, body, marked] of [['404 miss', 404, { cache: 'miss' }, true], ['403 tier denial', 403, { code: 'forbidden_tier', retryable: false }, false],
+  ['401 sign-in', 401, { code: 'unauthenticated' }, false], ['500 transient', 500, { message: 'unit fault' }, false], ['429 rate limit', 429, { message: 'slow down' }, false]]) test(`la63h: selected pick ${name} ${marked ? 'is' : 'is never'} marked not ready`, async () => {
+  const fixture = await sourceAudioFixture(), recipe = selectedRecipe('off', 'mixed', true);
+  const { api } = sourceTransport(fixture, { recipe, override: (_input, options) => options.method === 'POST' ? Response.json(body, { status }) : undefined });
+  await assert.rejects(prepareApiSong(api, map, { recipe, importPackages: noFallback, importConverted: noFallback }, noFallback), error => error.variantUnavailable === (marked || undefined));
+});
+
+test('la63h: selected package 404 is marked not ready; the same 404 without a recipe is not', async () => {
+  for (const recipe of [selectedRecipe('off', 'mixed', true), null]) {
+    const fixture = await sourceAudioFixture();
+    const { api } = sourceTransport(fixture, { recipe, override: input => new URL(input).pathname.endsWith('/package') ? Response.json({ code: 'provider_not_found' }, { status: 404 }) : recipe ? undefined : Response.json({ code: 'unit_denied' }, { status: 403 }) });
+    await assert.rejects(prepareApiSong(api, map, { recipe, importPackages: noFallback, importConverted: noFallback, decode: noFallback }, noFallback), error => (error.variantUnavailable === true) === Boolean(recipe));
+  }
+});
+
+test('la63h: Preview readiness is GET-only: 404 not ready, hit ready, no lanes not ready, denial/transient unknown', async () => {
+  const cases = [[selectedRecipe('off', 'mixed', true), 404, { cache: 'miss' }, false], [selectedRecipe('off', 'mixed', true), 200, { cache: 'hit' }, true],
+    [selectedRecipe('90', 'flow', false), 200, { cache: 'hit', laneChangesAvailable: false }, false], [selectedRecipe('off', 'flow', true), 403, { code: 'forbidden_tier' }, null],
+    [selectedRecipe('off', 'flow', true), 503, { code: 'compute_unavailable', retryable: true }, null]];
+  for (const [recipe, status, body, expected] of cases) {
+    const calls = [];
+    const content = createApiContent({ say() {}, signedIn: () => true, getToken: () => 'unit-token', pick: noFallback, fetch: async (input, options = {}) => {
+      calls.push([options.method ?? 'GET', new URL(input).pathname]); return Response.json(body, { status }); } });
+    assert.equal(await content.variantReady(map, recipe, new AbortController().signal), expected, `${status} ${JSON.stringify(body)}`);
+    assert.deepEqual(calls, [['GET', `/v1/maps/${map.provider}/${map.mapId}`]]);
+  }
+  const guest = createApiContent({ say() {}, signedIn: () => false, pick: noFallback, fetch: noFallback });
+  assert.equal(await guest.variantReady(map, selectedRecipe('off', 'mixed', true), new AbortController().signal), null);
+});
+
+function workoutPreparation(prepare) {
+  const app = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
+  const start = app.indexOf('async function prepareWorkoutSong(');
+  const callback = app.slice(start, app.indexOf('\n}', start) + 2);
+  const requests = [], warnings = [];
+  const apiContent = { isApiSong: song => typeof song.provider === 'string', prepare: async (song, via, options) => { requests.push(options); return prepare(options); } };
+  const fn = new Function('apiContent', 'selectedApiRecipe', 'menu', 'preparationFailureDetails', 'console', `return (${callback});`)(apiContent, selectedApiRecipe, null, preparationFailureDetails, { warn: (...args) => warnings.push(args) });
+  return { fn, requests, warnings };
+}
+const mixedRun = (queue) => ({ purpose: 'play', queue, recipe: Object.freeze({ musicalVariants: Object.freeze({ profile: 'selected-v1', mode: 'mixed', lane: 'off', knees: true }) }) });
+
+test('la63h: a playlist song whose selected variant is not ready prepares the baseline Flow package', async () => {
+  const song = { ...map }, other = { ...map, mapId: 'other' }, run = mixedRun([song, other]);
+  const f = workoutPreparation(options => {
+    if (options.recipe) throw Object.assign(new Error('selected workout package family unavailable'), { variantUnavailable: true });
+    return { collectionId: 'flow-baseline', packageId: 'flow-package' };
+  });
+  const result = await f.fn(song, 'playlist', { signal: new AbortController().signal, background: false, selectedPick: { done: null } }, run);
+  assert.deepEqual(result, { collectionId: 'flow-baseline', packageId: 'flow-package' });
+  assert.equal(f.requests.length, 2); assert.equal(f.requests[0].recipe, run.recipe); assert.equal(f.requests[1].recipe, undefined, 'the fallback omits musicalVariants');
+  assert.equal(f.requests[1].selectedPick, undefined, 'a selected pick never resumes the baseline preparation');
+  assert.ok(run.flowSongs.has(song) && !run.flowSongs.has(other)); assert.equal(f.warnings.length, 1);
+  // Later preparations of the same song go straight to Flow.
+  await f.fn(song, 'playlist', { signal: new AbortController().signal, background: true }, run);
+  assert.equal(f.requests[2].recipe, undefined);
+});
+
+for (const [name, error, queue] of [['403 tier denial', Object.assign(new Error('Boxing and workout modifiers are part of AeroBeat Premium.'), { signInRequired: false }), 2],
+  ['transient 503', new Error('Server busy'), 2], ['single-song run (blocked at Preview instead)', Object.assign(new Error('not ready'), { variantUnavailable: true }), 1]]) test(`la63h: ${name} never falls back to Flow`, async () => {
+  const song = { ...map }, run = mixedRun(queue === 2 ? [song, { ...map, mapId: 'other' }] : [song]);
+  const f = workoutPreparation(() => { throw error; });
+  await assert.rejects(f.fn(song, 'playlist', { signal: new AbortController().signal, background: false }, run), caught => caught === error);
+  assert.equal(f.requests.length, 1); assert.equal(run.flowSongs, undefined);
 });
 
 for (const failure of ['missing-post-profile', 'wrong-post-profile', 'extra-profile-key', 'wrong-metadata-profile', 'missing-poll-profile', 'missing-location', 'bare-location']) test(`selected ${failure} cannot become bare polling or ordinary acquisition`, async () => {

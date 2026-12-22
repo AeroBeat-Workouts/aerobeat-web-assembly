@@ -48,7 +48,7 @@ try {
   const noise = [];
   page.on("console", (message) => { const type = message.type(), text = message.text(), location = message.location(); if (["warning", "error"].includes(type) && !isExpectedReadPixelsWarning(type, text, location.url, location.lineNumber, location.columnNumber, childUrl) && !isExpectedPlaycanvasMeshWarning(type, text)) noise.push(`${type}:${text}`); });
   page.on("pageerror", (error) => noise.push(`pageerror:${error.message}`));
-  await page.goto(childUrl, { waitUntil: "networkidle" });
+  await page.goto(`${childUrl}?shadows=1`, { waitUntil: "networkidle" }); // shadows are off by default (ircyr)
   await page.waitForSelector("aero-game");
   await page.waitForFunction(() => document.querySelector("aero-game")?.graph?.renderer?.describe?.().gameplayAssets?.state === "ready", { timeout: 20000 });
   proof = await page.evaluate(async (cameraPose) => {

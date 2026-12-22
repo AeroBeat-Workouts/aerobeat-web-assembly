@@ -366,9 +366,28 @@ function requireSelectedProfile(response, selector) {
   if (Object.keys(profile).length !== 4 || !Object.keys(requested).every(key => profile[key] === requested[key])) throw new Error("selected workout profile mismatch or unavailable");
 }
 
-/** @param {ApiResponse} response */
-function preparationServiceError(response) {
-  return Object.assign(new Error(serviceReason(response)), { signInRequired: response.status === 401 });
+/** la63h: a definitive selected miss (not found, failed generation, no package
+ * family, no lane changes). A playlist then plays that one song in Flow. Denials
+ * (401/403), rate limits, 5xx and network errors are never marked.
+ * @param {string} reason */
+const variantUnavailable = (reason) => Object.assign(new Error(reason), { variantUnavailable: true });
+
+/** @param {ApiResponse} response @param {boolean} [selected] */
+function preparationServiceError(response, selected = false) {
+  return Object.assign(new Error(serviceReason(response)), { signInRequired: response.status === 401,
+    ...(selected && (response.status === 404 || response.body?.state === 'failed') && { variantUnavailable: true }) });
+}
+
+/** Optional server queue estimate; only finite non-negative numbers are kept.
+ * @param {Record<string, unknown> | null | undefined} body */
+function queueEstimate(body) {
+  /** @type {Record<string, number>} */
+  const estimate = {};
+  for (const key of ['queuePosition', 'etaSeconds', 'etaSecondsMin', 'etaSecondsMax']) {
+    const value = body?.[key];
+    if (typeof value === 'number' && Number.isFinite(value) && value >= 0) estimate[key] = value;
+  }
+  return estimate;
 }
 
 /** Observe only the exact returned job, retaining its last real response for UI detachment.
@@ -383,11 +402,11 @@ async function resolveSongJob(api, song, ports, selector, via, initialPick) {
     : initialPick ?? await api.submitPick({ provider: song.provider, mapId: song.mapId, via, ...(selector === null ? {} : { recipe: { musicalVariants: JSON.parse(selector) } }) }, ports.signal);
   const location = resume?.location ?? response.location;
   for (let polls = 0; ; polls++) {
-    if (response.status !== 200 && response.status !== 202) throw preparationServiceError(response);
+    if (response.status !== 200 && response.status !== 202) throw preparationServiceError(response, selector !== null);
     const state = String(response.body?.state);
     if (location) songProgress(ports, { phase: 'job', state,
-      job: Object.freeze({ location, provider: song.provider, mapId: song.mapId, selector, state, observedAt: Date.now() }) });
-    if (state === 'failed') throw preparationServiceError(response);
+      job: Object.freeze({ location, provider: song.provider, mapId: song.mapId, selector, state, observedAt: Date.now(), ...queueEstimate(response.body) }) });
+    if (state === 'failed') throw preparationServiceError(response, selector !== null);
     if (selector !== null && response.body?.selectedMusicalProfile !== undefined) requireSelectedProfile(response, selector);
     if (state === 'done') return response;
     if (!['queued', 'leased'].includes(state) || !location) throw new Error(selector === null ? 'server workout job Location unavailable' : 'selected workout job Location unavailable');
@@ -396,6 +415,7 @@ async function resolveSongJob(api, song, ports, selector, via, initialPick) {
     await pollDelay(ports.signal);
     await songCheckpoint(ports);
     response = await api.getJson(location, { signal: ports.signal });
+    // A job record that vanished mid-poll is not proof the variant is missing.
     if (response.status !== 200) throw preparationServiceError(response);
   }
 }
@@ -549,10 +569,10 @@ async function resolveSelectedSong(api, song, ports, selector, via) {
   // Validated DONE authorizes independent package/metadata and signed audio transport.
   // Metadata still gates verification, family preparation and publication.
   const metadata = api.getJson(selectedPath(base, selector), { signal: ports.signal }).then(metadata => {
-    if (metadata.status !== 200) throw new Error(serviceReason(metadata));
+    if (metadata.status !== 200) throw preparationServiceError(metadata, true);
     requireSelectedProfile(metadata, selector);
     if (metadata.body?.chartKey !== chartKey || metadata.body?.packageSha256 !== packageSha256) throw new Error("selected workout final identity mismatch");
-    if (JSON.parse(selector).lane !== "off" && metadata.body?.laneChangesAvailable === false) throw new Error("no lane changes available for this song");
+    if (JSON.parse(selector).lane !== "off" && metadata.body?.laneChangesAvailable === false) throw variantUnavailable("no lane changes available for this song");
   });
   const path = selectedPath(`${base}/package`, selector);
   const packageRequest = song.provider === 'beatsaver'
@@ -581,7 +601,7 @@ async function resolveOrdinarySong(api, song, ports, via, initialPick) {
 /**
  * Builds the AEROPKG1 packages for one API song, or says why it cannot.
  * @param {ApiClient} api @param {{provider: string, mapId: string}} song @param {SongPorts & {packageResponse?: ApiResponse, audioResponse?: ReturnType<typeof acquireSongAudio>}} ports
- * @returns {Promise<{ok: true, packages: ExportedPackage[], songName: string} | {ok: false, status: number, reason: string, signInRequired?: boolean, packageMissing?: boolean}>}
+ * @returns {Promise<{ok: true, packages: ExportedPackage[], songName: string} | {ok: false, status: number, reason: string, signInRequired?: boolean, packageMissing?: boolean, variantUnavailable?: boolean}>}
  */
 export async function buildSongPackages(api, song, ports) {
   const rendered = await renderSongAssets(api, song, ports);
@@ -690,9 +710,10 @@ function beatSaverAudio(api, song, ports, manifest) {
  * @param {Uint8Array} [sourceAudio] BeatSaver audio already acquired from this package's own manifest. */
 async function finishSongAssets(api, song, ports, pkg, audioResponse, sourceAudio) {
   const selector = selectedSelector(ports.recipe), stored = storedDifficulty(song, ports), beatsaver = song.provider === "beatsaver";
-  if (pkg.status !== 200 || !pkg.body) return { ok: false, status: pkg.status, reason: serviceReason(pkg), signInRequired: pkg.status === 401, packageMissing: pkg.status === 404 };
+  if (pkg.status !== 200 || !pkg.body) return { ok: false, status: pkg.status, reason: serviceReason(pkg), signInRequired: pkg.status === 401, packageMissing: pkg.status === 404,
+    variantUnavailable: selector !== null && pkg.status === 404 };
   const bundle = /** @type {Parameters<typeof exportConvertedPackages>[0]["bundle"]} */ (/** @type {unknown} */ (pkg.body));
-  if (selector !== null && (!Array.isArray(bundle.packages) || !bundle.packages.length)) return { ok: false, status: 422, reason: "selected workout package family unavailable" };
+  if (selector !== null && (!Array.isArray(bundle.packages) || !bundle.packages.length)) return { ok: false, status: 422, reason: "selected workout package family unavailable", variantUnavailable: true };
   const manifest = obj(bundle.audioManifest), source = obj(manifest.source), edits = obj(manifest.edits);
   if (stored) {
     const entry = Array.isArray(bundle.packages) && bundle.packages.length === 1 ? bundle.packages[0] : null;
@@ -798,7 +819,8 @@ async function acquireSongAssets(api, map, ports, via) {
     built = await build();
     await songCheckpoint(ports);
   }
-  if (!built.ok) throw Object.assign(new Error(built.reason), { signInRequired: 'signInRequired' in built && built.signInRequired === true });
+  if (!built.ok) throw Object.assign(new Error(built.reason), { signInRequired: 'signInRequired' in built && built.signInRequired === true,
+    ...('variantUnavailable' in built && built.variantUnavailable === true && { variantUnavailable: true }) });
   const source = { sourceProvider: map.provider, sourceId: map.mapId, songName: built.songName || map.songName };
   return { built, source, chartKey };
 }
@@ -955,7 +977,8 @@ export function createApiContent({ game, say, search = globalThis.location?.sear
         next.signal.throwIfAborted();
         // The lookahead, not the download, parses the package and acquires its audio.
         const rendered = await finish({ signal: next.signal, checkpoint: next.checkpoint, onProgress: next.onProgress });
-        if (!rendered.ok || !('bundle' in rendered)) throw Object.assign(new Error(rendered.ok ? 'Expected a converted song' : rendered.reason), { signInRequired: !rendered.ok && rendered.signInRequired === true });
+        if (!rendered.ok || !('bundle' in rendered)) throw Object.assign(new Error(rendered.ok ? 'Expected a converted song' : rendered.reason), { signInRequired: !rendered.ok && rendered.signInRequired === true,
+          ...(!rendered.ok && 'variantUnavailable' in rendered && rendered.variantUnavailable === true && { variantUnavailable: true }) });
         next.signal.throwIfAborted();
         next.onProgress({ phase: 'import' });
         const selection = await game.prepareConvertedSong(rendered.bundle, rendered.song, { ...source, songName: rendered.songName || source.songName },
@@ -979,6 +1002,19 @@ export function createApiContent({ game, say, search = globalThis.location?.sear
         } catch { /* Server misses are normal; never retried here. */ }
       }
       return stored;
+    },
+    /** la63h Preview: GET-only. true = ready, false = definitively not ready
+     * (miss, or no lane changes), null = unknown (guest, denial, error).
+     * @param {ApiMap} map @param {SelectedRecipe} recipe @param {AbortSignal} signal */
+    async variantReady(map, recipe, signal) {
+      const selector = selectedSelector(recipe);
+      if (selector === null || !api.signedIn) return null;
+      let response;
+      try { response = await api.getJson(selectedPath(`/v1/maps/${encodeURIComponent(map.provider)}/${encodeURIComponent(map.mapId)}`, selector), { signal }); }
+      catch { signal.throwIfAborted(); return null; }
+      if (response.status === 404) return false;
+      if (response.status !== 200 || response.body?.cache !== 'hit') return null;
+      return !(JSON.parse(selector).lane !== 'off' && response.body?.laneChangesAvailable === false);
     },
     /** @param {ApiMap} map @param {"daily" | "playlist"} [via]
      * @param {{signal?: AbortSignal, checkpoint?: () => Promise<void>, recipe?: SelectedRecipe | null, beatsaverDifficulty?: number, resumeJob?: import('./next-song.js').SongJob, selectedPick?: import('./next-song.js').SelectedPick, background?: boolean, readOnly?: boolean, prewarmAudio?: boolean, prewarmPrograms?: boolean, onProgress?: (progress: SongProgress) => void}} [background]

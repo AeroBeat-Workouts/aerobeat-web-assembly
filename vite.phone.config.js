@@ -13,8 +13,8 @@ const rendererFacadeSource=readFileSync(new URL("src/renderer-facade.js",rendere
 const rendererSourceSha256=createHash("sha256").update(rendererFacadeSource).digest("hex");
 const shadowMode=process.env.AEROBEAT_PHONE_SHADOW_MODE??"native";
 if(!["native","disabled"].includes(shadowMode))throw new Error("Unknown diagnostic shadow mode");
-const expectedShadowLight=`castShadows:${shadowMode==="native"?"true":"false"},shadowType:pc.SHADOW_PCF3_32F`;
-if(!rendererFacadeSource.includes(expectedShadowLight))throw new Error(`Diagnostic renderer does not match declared ${shadowMode} shadow mode`);
+// The renderer defaults shadows off (ircyr); the declared mode is passed as its `shadows` option.
+if(!rendererFacadeSource.includes("castShadows:this.shadowsEnabled,shadowType:pc.SHADOW_PCF3_32F"))throw new Error(`Diagnostic renderer has no shadows option for declared ${shadowMode} shadow mode`);
 const manifest=JSON.parse(readFileSync(new URL("package.json",root),"utf8"));
 const localPackages=gameLinkedDependencies(manifest.dependencies).filter(([,spec])=>spec.startsWith("file:"));
 const allowed=[fileURLToPath(root),...localPackages.map(([,spec])=>realpathSync(fileURLToPath(new URL(`${spec.slice(5)}/`,root))))];

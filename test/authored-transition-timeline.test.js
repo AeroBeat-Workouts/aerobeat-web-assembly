@@ -27,7 +27,8 @@ function annotations() {
 }
 
 test('independent timeline compilation uses only chosen plans and the actual base mode', () => {
-  for (const schemaVersion of [2, 3]) {
+  // la63h: knee-strike selected packages are annotation v5 (v3/v4 routes plus kneePlans).
+  for (const schemaVersion of [2, 3, 5]) {
     const source = annotations(); source.schemaVersion = schemaVersion; source.plannerVersion = `${schemaVersion}.0.0`;
     if (schemaVersion === 2) delete source.stanceActions;
     const mixed = createAuthoredTransitionTimeline(source, { mode: 'mixed', direction: null, initialMode: 'boxing' });
@@ -114,7 +115,7 @@ test('closed v4 lane-turns preserves literal ninety-degree cuts and selected mod
 });
 
 test('rejects unknown and mismatched producer schema/planner pairs', () => {
-  for (const [schemaVersion, plannerVersion] of [[2, '3.0.0'], [3, '2.0.0'], [1, '1.0.0'], [4, '3.0.0'], [3, '4.0.0'], [5, '5.0.0'], [2, '2.1.0']]) {
+  for (const [schemaVersion, plannerVersion] of [[2, '3.0.0'], [3, '2.0.0'], [1, '1.0.0'], [4, '3.0.0'], [3, '4.0.0'], [5, '4.0.0'], [6, '6.0.0'], [2, '2.1.0']]) {
     const source = { ...annotations(), schemaVersion, plannerVersion };
     assert.throws(() => createAuthoredTransitionTimeline(source), /Unsupported authored transition annotations/);
   }

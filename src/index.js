@@ -25,7 +25,8 @@ import { canonicalJson, prefixedSha256, validateGeneratedAudioManifest, verifyGe
 import { pulseXrJudgement } from "./xr-hit-haptics.js";
 import { composeKneeTimedActions, transformMusicalKneeCues } from "@aerobeat/web-content";
 import { createKneeHandSequenceRuntimeConfig, createXrKneeHandSequenceRuntimeConfig } from "./knee-hand-sequence-runtime.js";
-import { hostedSongScore } from "./integration/hosted-song-score.js";
+import { appliedScoreModifiers, hostedSongScore } from "./integration/hosted-song-score.js";
+import { hazardHits } from "./integration/workout-result.js";
 import { activeWorkoutHand, defaultWorkoutModifiers, normalizeWorkoutModifiers, workoutEquipmentPosesMatch, workoutModifierIds, workoutRuntimeModifierIds } from "./workout-modifiers.js";
 import { importKneeAnalysis, storedKneeAnalysis } from "./import-knee-analysis.js";
 import { normalizeAuthoredTransitionSelection, prepareAuthoredTransitionContent, bindAuthoredTransitionContent, authoredContentAt, authoredRenderEventsAt, authoredFrameSongMs, assertAuthoredTransitionInput, authoredTransitionCapabilities } from "./authored-transition-runtime.js";
@@ -363,7 +364,7 @@ export class AeroGame extends HTMLElement {
     const supportsKnee = (variant?.mode === "boxing" && ["boxing_collider_v1", "boxing_collider_vr_v1"].includes(variant.rulesetId))
       || (variant?.mode === "flow" && variant.rulesetId === "flow_colliders_v1");
     if (!setup.kneeStrikesEnabled || !supportsKnee) return base;
-    if (![2, 3, 4].includes(annotations?.schemaVersion) || !Array.isArray(annotations.kneePlans)) throw new Error("Requested knee strikes require a prepared musical knee plan");
+    if (![2, 3, 4, 5].includes(annotations?.schemaVersion) || !Array.isArray(annotations.kneePlans)) throw new Error("Requested knee strikes require a prepared musical knee plan");
     const hand = activeWorkoutHand(variant.modifierIds), hands = hand === null ? ["left", "right"] : [hand];
     const plan = annotations.kneePlans.find((entry) => entry.hands.length === hands.length && entry.hands.every((side, index) => side === hands[index]));
     if (!plan) throw new Error("Requested knee strikes have no prepared plan for the selected hands");
@@ -4280,7 +4281,7 @@ export class AeroGame extends HTMLElement {
           const score = award?.score ?? Number(p?.score ?? 0);
           if (this.hostedContinuationFeedback) this.hostedContinuationFeedback.score = score;
           return { servedLevel: difficultyLevels[difficulty], missingScore: p?.score == null || partitions.some(part => part?.score == null),
-            score, songRankable: Boolean(award?.songRankable && this.songLeaderboard?.rankable), songPost: this.songPost, maxCombo: Number(p?.maxCombo ?? 0), hits, misses, state: g.session.state, timelinePositionMs: g.session.timelinePositionMs, athlete: this.lastAthleteResult, ...songActivity(g.session, this.sessionInputKind, p), ...this.songFever?.finish(g) }; })() : null;
+            score, songRankable: Boolean(award?.songRankable && this.songLeaderboard?.rankable), songPost: this.songPost, maxCombo: Number(p?.maxCombo ?? 0), hits, misses, state: g.session.state, timelinePositionMs: g.session.timelinePositionMs, athlete: this.lastAthleteResult, ...songActivity(g.session, this.sessionInputKind, p), ...this.songFever?.finish(g), ...hazardHits(g), scoreModifiers: award ? this.songAwardModifiers ?? null : null }; })() : null;
         this.hostedPlayEndReason = reason;
         const flat = Boolean(this.hostedFlat);
         let stopFailure = null;
@@ -4753,9 +4754,9 @@ export class AeroGame extends HTMLElement {
         const mixed = this.authoredTransitionSelection?.mode === 'mixed';
         const annotations = singleton || mixed ? this.graph.content.getMusicalVariants?.() ?? family?.bundle?.musicalVariants : null;
         const plan = singleton && annotations?.kneePlans?.find(entry => entry.hands.length === 1 && entry.hands[0] === hand);
-        this.songAward = hostedSongScore(gameplay, packages, this.sessionInputKind, this.workoutModifiers, {
-          mode: mixed ? 'mixed' : variant?.mode, annotations, singletonKneeMs: singleton ? plan?.cues.map(cue => cue.phases.contactMs) ?? null : undefined,
-        });
+        const schedule = { mode: mixed ? 'mixed' : variant?.mode, annotations, singletonKneeMs: singleton ? plan?.cues.map(cue => cue.phases.contactMs) ?? null : undefined };
+        this.songAward = hostedSongScore(gameplay, packages, this.sessionInputKind, this.workoutModifiers, schedule);
+        this.songAwardModifiers = appliedScoreModifiers(gameplay, packages, this.sessionInputKind, this.workoutModifiers, schedule);
         // Authored fixed charts can play without an adaptive rating run.
         const board = this.songLeaderboard;
         if (!this.adaptiveRun && this.athleteApi && (board?.playlist || (board?.rankable && this.songAward.songRankable))) {

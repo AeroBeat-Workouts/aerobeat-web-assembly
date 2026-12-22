@@ -50,7 +50,7 @@ try{
     const page=await context.newPage(),noise=[];
     page.on("console",message=>{const type=message.type(),text=message.text(),location=message.location();if(["warning","error"].includes(type)&&!isExpectedReadPixelsWarning(type,text,location.url,location.lineNumber,location.columnNumber,url)&&!isExpectedPlaycanvasMeshWarning(type,text))noise.push(`${type}:${text}`);});
     page.on("pageerror",error=>noise.push(`pageerror:${error.message}`));
-    await page.goto(url,{waitUntil:"networkidle"});
+    await page.goto(`${url}?shadows=1`,{waitUntil:"networkidle"}); // shadows are off by default (ircyr)
     const game=page.locator("aero-game");await game.waitFor({state:"attached"});
     await page.waitForFunction(()=>document.querySelector("aero-game")?.graph?.renderer?.describe()?.gameplayAssets?.state==="ready",null,{timeout:30000});
     await game.evaluate(async element=>{

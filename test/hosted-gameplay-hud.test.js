@@ -11,6 +11,7 @@ import { difficultyLevels } from "../src/athlete-adaptive.js";
 import { projectHostedGameplayFeedback } from "../src/gameplay-frame-effects.js";
 import { guidanceBeatPhase } from "../src/session-render-projection.js";
 import { songActivity } from "../src/activity-calories.js";
+import { hazardHits } from "../src/integration/workout-result.js";
 import { authoredTransitionStateAt, createAuthoredTransitionTimeline } from "../src/authored-transition-timeline.js";
 import { createXrContentWorkGate } from "../src/xr-content-work-gate.js";
 
@@ -33,7 +34,7 @@ const Native = vm.runInNewContext(`${multiplierSource}\n${source.slice(packageTa
 ${["getHostedGameplayHudSnapshot", "setHostedXrHudVisible", "releaseHostedVr", "playInHosted", "playInHostedVr", "endHostedPlay", "authoredTransitionsForContent", "syncAuthoredTransitionPresentation", "syncXrHud", "holdContentForXrEntry", "releaseMemorySongFamily", "cancelBodyTracking", "teardown", "isCurrent"].map(method).join("\n")}
 }; Native`, {
   projectHostedGameplayFeedback, authoredTransitionStateAt, difficultyLevels, AbortSignal, DOMException,
-  guidanceBeatPhase, songActivity,
+  guidanceBeatPhase, songActivity, hazardHits,
   boundedString: (value, fallback) => typeof value === "string" ? value : fallback
 });
 const plain = (value) => structuredClone(value);

@@ -398,6 +398,16 @@ test('Between progress uses only explicit finite0..100 percent, never bytes or t
   } finally { f.cleanup(); }
 });
 
+test('la63h: Up Next/loading shows the Flow fallback note for a song whose selected mode is not ready', () => {
+  const note = "Playing in Flow — Mixed isn't ready for this song";
+  const f = fixture(renderBetweenV2, { preparing: true, loadingPhase: 'download', loadedBytes: 10, totalBytes: 100, fallbackNote: note });
+  try {
+    assert.ok(f.draw('between-progress').painted.includes(note) || f.draw().painted.includes(note));
+    f.screen.update({ ...f.view, fallbackNote: undefined });
+    assert.ok(!f.draw().painted.includes(note) && !f.draw('between-progress').painted.includes(note));
+  } finally { f.cleanup(); }
+});
+
 test('Between pending displays genuine last-observed state/time and Check/Cancel, not raw errors or fake readiness', () => {
   const f = fixture(renderBetweenV2, { preparing: true, conversionPending: true, pendingState: 'leased', pendingObservedAt: 1234, remainingSec: 5 });
   try {
@@ -406,6 +416,25 @@ test('Between pending displays genuine last-observed state/time and Check/Cancel
     assert.ok(f.draw('between-retry').painted.includes('Check')); assert.ok(f.draw('between-exit').painted.includes('Cancel'));
     f.press('between-retry'); f.press('between-exit'); assert.deepEqual(f.calls, [['retry'], ['end']]);
     f.calls.length = 0; f.screen.update({ ...f.view, pendingObservedAt: undefined }); assert.ok(!f.draw().painted.some(s => s.startsWith('Last seen:')));
+  } finally { f.cleanup(); }
+});
+
+test('Between not-converted state shows queue copy and Skip/Return home immediately, never Up Next loading (ly76e)', () => {
+  const f = fixture(renderBetweenV2, { preparing: true, busy: true, loadingPhase: 'Preparing song on server…', loadingProgress: .1, notConverted: true, queueState: 'queued' });
+  try {
+    const p = f.draw().painted;
+    assert.ok(p.includes('Not converted for AeroBeat yet')); assert.ok(p.includes('In the queue'));
+    assert.ok(!p.includes('Up next') && !p.includes('Preparing your workout') && !p.some(s => s.startsWith('#') || s.startsWith('about')));
+    assert.ok(f.draw('between-skip').painted.includes('Skip song')); assert.ok(f.draw('between-exit').painted.includes('Return home'));
+    assert.deepEqual(f.draw('between-retry').painted, [], 'no Retry/Check in the not-converted footer');
+    f.press('between-skip'); f.press('between-exit'); assert.deepEqual(f.calls, [['skip'], ['end']]);
+    f.screen.update({ ...f.view, queueState: 'leased' }); assert.ok(f.draw().painted.includes('Converting now'));
+    for (const [facts, hint] of [[{ queuePosition: 3, etaSecondsMin: 240, etaSecondsMax: 420 }, '#3 • about 4–7 min'], [{ queuePosition: 2 }, '#2'],
+      [{ etaSeconds: 300 }, 'about 5 min'], [{ queuePosition: 1, etaSeconds: 20 }, '#1 • about 1 min']]) {
+      f.screen.update({ ...f.view, ...facts }); assert.ok(f.draw().painted.includes(hint), hint);
+    }
+    f.screen.update({ ...f.view, notConverted: false, queuePosition: undefined, etaSeconds: undefined });
+    assert.ok(f.draw().painted.includes('Up next'));
   } finally { f.cleanup(); }
 });
 
@@ -698,6 +727,48 @@ test('Results capabilities/actual playlist and raw native guards are fail-closed
     f.actions.again = f.actions.home = undefined; f.screen.update(f.view); guarded(f, ['play-again', 'results-home']);
     const old = f.find('play-again'); f.screen.update({}); old.onSelect(old, 'native-test');
     assert.ok(!f.draw().painted.includes('Old result')); assert.ok(!f.draw().painted.includes('123')); assert.deepEqual(f.calls, []);
+  } finally { f.cleanup(); }
+});
+
+const playlistWorkout = songs => ({ name: 'Harbour Sprint', seconds: 554, score: 829050, accuracy: 92.6, grade: 'A',
+  maxCombo: 214, hits: 900, misses: 70, calories: 118, bombs: 0, walls: 2, perfect: false, feverShare: .6, feverAward: true,
+  songs: Array.from({ length: songs }, (_, i) => ({ title: `Song ${i + 1}`, artist: `Artist ${i + 1}`, seconds: 220, accuracy: 90 + i,
+    score: 200000 + i, grade: 'A', hits: 200, misses: 20, maxCombo: 50, bombs: 0, walls: i === 1 ? 2 : 0, feverShare: .6, keptFever: i === 0,
+    feverIntervals: [[0, .6]], partial: i === 3, playedSeconds: i === 3 ? 72 : 220, cover: null })),
+  modifiers: [{ name: 'Faster song', note: 'Played at 1.25× speed', multiplier: 1.08 }], multiplier: 1.08 });
+
+test('Playlist Complete: two panels, Review and Home, partial/hazard tags, modifiers after the songs', () => {
+  for (const xr of [false, true]) {
+    const f = fixture(renderResultsV2, { xr, title: 'Harbour Sprint', end: 'completed', score: 829050, total: 4, completedCount: 3, workout: playlistWorkout(4) });
+    try {
+      for (const name of ['results-grade-panel', 'results-list-panel', 'results-ring', 'results-facts', 'results-review', 'results-home',
+        'results-song-0', 'results-song-3', 'results-mods-title', 'results-mod-0', 'results-mods-total']) assert.ok(f.find(name), name);
+      for (const gone of ['results-panel', 'play-again', 'results-stats-0', 'results-workout-stats']) assert.equal(f.find(gone), undefined, gone);
+      const grade = f.find('results-grade-panel'), list = f.find('results-list-panel');
+      assert.ok(grade.x < list.x, 'grade panel sits left of the list');
+      assert.equal(list.frontFacing, true, 'the list faces the athlete');
+      const painted = f.draw().painted;
+      for (const text of ['PLAYLIST COMPLETE', 'Harbour Sprint', '4 songs', 'Time', '9:14', 'Best combo', 'Est. kcal', 'Bombs / walls hit', '0 / 2',
+        'Song 1', 'Artist 1 · 3:40', 'Hit 2 walls', 'Partial · 1:12 of 3:40', 'Modifiers that affected your score', 'Faster song', '×1.08', 'Total multiplier'])
+        assert.ok(painted.includes(text), text);
+      for (const text of ['Total points', 'Your playlist', 'Fever', 'Play again']) assert.ok(!painted.includes(text), `no ${text}`);
+      f.press('results-home'); assert.deepEqual(f.calls, [['home']]);
+      f.press('results-review');
+      assert.ok(f.draw().painted.includes('Summary'), 'Review shows per-song detail with a way back');
+      for (const text of ['Hits', 'Misses', 'Bombs', 'Walls']) assert.ok(f.draw('results-song-1').painted.includes(text), text);
+      f.press('results-review'); assert.ok(f.draw().painted.includes('Review'));
+    } finally { f.cleanup(); }
+  }
+});
+
+test('Playlist Complete for one song has no empty list area or pager', () => {
+  const f = fixture(renderResultsV2, { title: 'Solo', end: 'completed', score: 116500, total: 1, completedCount: 1, workout: { ...playlistWorkout(1), modifiers: [] } });
+  try {
+    const list = f.find('results-list-panel'), song = f.find('results-song-0'), home = f.find('results-home');
+    assert.equal(f.find('results-up'), undefined); assert.equal(f.find('results-down'), undefined);
+    assert.ok(list.h < f.kit.layout.centre.h * .7, `compact list panel: ${list.h}`);
+    assert.ok(home.y - (song.y + song.h / 2) < 120, 'buttons sit right under the song');
+    for (const text of ['Best combo', 'Hits', 'Misses']) assert.ok(f.draw('results-song-0').painted.includes(text), text);
   } finally { f.cleanup(); }
 });
 

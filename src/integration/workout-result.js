@@ -1,27 +1,85 @@
-const FEVER_SHARE_REQUIRED = .50;
+import { songScorePercent } from './song-score.js';
 
-// Grade only complete plays. The game has already applied difficulty changes
-// to the hit/miss counts; neither points nor the multiplier is a hit count.
+const FEVER_SHARE_REQUIRED = .50;
+const share = intervals => (intervals ?? []).reduce((sum, [start, end]) => sum + (end - start), 0);
+
+// Score modifiers the hosted score actually applied (see hosted-song-score.js).
+// Each row shows its own factor; the total is the combined factor used for points.
+const MODIFIERS = [
+  [m => m.speed === 1.25, 'Faster song', 'Played at 1.25× speed', { speed: 1.25 }],
+  [m => m.speed === 0.75, 'Slower song', 'Played at 0.75× speed', { speed: 0.75 }],
+  [m => m.ghostNotes, 'Ghost notes', 'Notes fade out before you hit them', { ghostNotes: true }],
+  [m => m.earlySpawn, 'Early Spawn', 'Notes appeared farther away', { earlySpawn: true }],
+  [m => m.removedObstacles, 'No walls', 'Walls were removed', { removedObstacles: true }],
+  [m => m.removedFlowBombs, 'No bombs', 'Bombs were removed', { removedFlowBombs: true, hasFlow: true }],
+];
+export function scoreModifiers(songs) {
+  const applied = songs.map(s => s.scoreModifiers).filter(Boolean);
+  if (!applied.length) return { modifiers: [], multiplier: 1 };
+  const any = test => applied.some(test);
+  const modifiers = MODIFIERS.filter(([test]) => any(test)).map(([, name, note, flags]) =>
+    ({ name, note, multiplier: songScorePercent(flags) / 100 }));
+  const flags = { speed: any(m => m.speed === 1.25) ? 1.25 : any(m => m.speed === 0.75) ? 0.75 : 1,
+    ghostNotes: any(m => m.ghostNotes), earlySpawn: any(m => m.earlySpawn), removedObstacles: any(m => m.removedObstacles),
+    removedFlowBombs: any(m => m.removedFlowBombs), hasFlow: true };
+  return { modifiers, multiplier: songScorePercent(flags) / 100 };
+}
+
+// Playlist Complete. Every played song with judged targets is listed, including a
+// partly played one. The game has already applied difficulty changes to the
+// hit/miss counts; neither points nor the multiplier is a hit count.
+// S needs a perfect run: every song finished, 100% accuracy, no misses and no
+// bomb or wall hits. The Fever award is separate: Fever on for at least half of
+// the played playlist time, whatever the letter.
 export function completedWorkout(run, grade) {
-  const { playlist, songs, queue } = run;
-  if (run.purpose !== 'play' || playlist.source === 'library' || !songs.length ||
-      songs.length !== queue.length || songs.length !== playlist.maps.length ||
-      !songs.every((s, i) => s.end === 'completed' && s.index === i &&
-        Number.isFinite(s.timelinePositionMs) && s.timelinePositionMs >= 0 && s.hits + s.misses > 0)) return null;
-  const rows = songs.map(s => {
+  const { playlist, songs } = run;
+  if (run.purpose !== 'play' || playlist.source === 'library' || !songs.length) return null;
+  const played = songs.filter(s => Number.isFinite(s.timelinePositionMs) && s.timelinePositionMs >= 0 && s.hits + s.misses > 0);
+  if (!played.length) return null;
+  const rows = played.map(s => {
     const accuracy = 100 * s.hits / (s.hits + s.misses);
-    const feverIntervals = s.feverIntervals ?? [];
-    const share = feverIntervals.reduce((sum, [start, end]) => sum + (end - start), 0);
-    return { title: s.map.songName, score: s.score, accuracy, feverIntervals,
-      keptFever: share + Number.EPSILON >= FEVER_SHARE_REQUIRED };
+    const feverIntervals = s.feverIntervals ?? [], feverShare = share(feverIntervals);
+    const seconds = Number.isFinite(s.map.seconds) ? s.map.seconds : null;
+    const bombs = s.bombs ?? 0, walls = s.walls ?? 0, partial = s.end !== 'completed';
+    return { title: s.map.songName, artist: s.map.artist || null, seconds, playedSeconds: s.timelinePositionMs / 1000,
+      partial, score: s.score, accuracy, hits: s.hits, misses: s.misses, maxCombo: s.maxCombo, bombs, walls,
+      grade: grade(accuracy, !partial && s.misses === 0 && bombs + walls === 0), feverShare, feverIntervals,
+      keptFever: feverShare + Number.EPSILON >= FEVER_SHARE_REQUIRED, ...(s.map.cover ? { coverUrl: s.map.cover, coverVariants: s.map.coverVariants } : {}) };
   });
-  const sum = key => songs.reduce((total, s) => total + s[key], 0);
-  const accuracy = rows.reduce((total, s) => total + s.accuracy, 0) / rows.length;
-  const allFever = rows.every(row => row.keptFever);
-  return { name: playlist.name, songs: rows, grade: grade(accuracy, allFever), accuracy, allFever,
-    score: sum('score'), seconds: sum('timelinePositionMs') / 1000,
-    maxCombo: Math.max(...songs.map(s => s.maxCombo)), hits: sum('hits'), misses: sum('misses'),
-    calories: songs.every(s => Number.isFinite(s.caloriesEstimate)) ? Math.round(sum('caloriesEstimate')) : null };
+  const sum = key => rows.reduce((total, s) => total + s[key], 0);
+  const accuracy = sum('accuracy') / rows.length;
+  const time = played.reduce((t, s) => t + s.timelinePositionMs, 0);
+  const feverShare = time > 0 ? played.reduce((t, s, i) => t + rows[i].feverShare * s.timelinePositionMs, 0) / time
+    : sum('feverShare') / rows.length;
+  const complete = songs.length === playlist.maps.length && songs.every((s, i) => s.end === 'completed' && s.index === i);
+  const bombs = sum('bombs'), walls = sum('walls'), misses = sum('misses');
+  const perfect = complete && played.length === songs.length && misses === 0 && bombs + walls === 0 && accuracy >= 100;
+  return { name: playlist.name, songs: rows, grade: grade(accuracy, perfect), accuracy, perfect, complete,
+    feverShare, feverAward: feverShare + Number.EPSILON >= FEVER_SHARE_REQUIRED,
+    score: sum('score'), seconds: time / 1000, maxCombo: Math.max(...rows.map(s => s.maxCombo)),
+    hits: sum('hits'), misses, bombs, walls, ...scoreModifiers(played),
+    calories: played.every(s => Number.isFinite(s.caloriesEstimate)) ? Math.round(played.reduce((t, s) => t + s.caloriesEstimate, 0)) : null };
+}
+
+// Contact hazards in one gameplay snapshot. Flow walls can appear in both lists
+// under the same event, so count each event once.
+export function hazardHits(snapshot) {
+  const seen = new Set();
+  let bombs = 0, walls = 0;
+  const once = entry => {
+    const id = entry?.eventId;
+    if (id == null || id === '') return true;
+    if (seen.has(id)) return false;
+    seen.add(id); return true;
+  };
+  for (const entry of Array.isArray(snapshot?.hazardOutcomes) ? snapshot.hazardOutcomes : []) {
+    if (entry?.result !== 'contact' || !once(entry)) continue;
+    if (entry.kind === 'bomb') bombs += 1; else if (entry.kind === 'wall') walls += 1;
+  }
+  for (const entry of Array.isArray(snapshot?.obstacleOutcomes) ? snapshot.obstacleOutcomes : []) {
+    if (entry?.result === 'contact' && once(entry)) walls += 1;
+  }
+  return { bombs, walls };
 }
 
 // Last and best in this game session. A score and its grade stay together.

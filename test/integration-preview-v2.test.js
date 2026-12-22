@@ -193,6 +193,14 @@ test('busy disables real native CTA; transition to ready preserves target and ca
   f.press('preview-workout-cta');assert.equal(f.calls.length,1);
   f.screen.remove();cta.onSelect(cta,{});assert.equal(f.calls.length,1);
 });
+test('a not-ready Workout stays hoverable with its reason but cannot start',t=>{
+  const f=fixture(t),cta=f.find('preview-workout-cta'),reason="Mixed isn't ready for Song A yet. Choose Flow, or pick another song.";
+  f.screen.update({...f.view,model:{...f.view.model,start:{label:'Workout',enabled:false,reason},message:reason}});
+  assert.equal(f.find('preview-workout-cta'),cta);assert.equal(cta.disabled,false);assert.equal(cta.target.disabled,false);
+  assert.equal(cta.selectionDisabled,true);assert.equal(cta.greyed,true);
+  f.press('preview-workout-cta');assert.deepEqual(f.calls,[]);
+  f.screen.update(f.view);assert.equal(cta.selectionDisabled,false);f.press('preview-workout-cta');assert.equal(f.calls.length,1);
+});
 test('unsupported public actions stay native disabled rather than pretending to succeed',t=>{
   const f=fixture(t,{actions:{setDifficulty:undefined,play:undefined}});
   assert.ok(f.find('preview-difficulty').target.disabled);assert.ok(f.find('preview-workout-cta').target.disabled);
