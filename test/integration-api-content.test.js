@@ -1180,8 +1180,8 @@ test('new digests for the protected song replace its old entries and still count
 // aerobeat-web-assembly-wky7j: a background (download/lookahead) preparation of an
 // ordinary signed-in BeatSaver song GETs its package first. A miss POSTs once
 // through the normal job path; a hit defers its activity pick until the song plays.
-function pickTransport(fixture, { miss = false, gate } = {}) {
-  const order = []; let packages = 0;
+function pickTransport(fixture, { miss: initialMiss = false, gate } = {}) {
+  const order = []; let packages = 0, miss = initialMiss;
   const transport = sourceTransport(fixture, { override: async (input, options) => {
     const path = new URL(input).pathname;
     if (options.method === 'POST') {
@@ -1199,7 +1199,7 @@ function pickTransport(fixture, { miss = false, gate } = {}) {
   } });
   const content = createApiContent({ fetch: transport.fetch, getToken: () => 'unit-token', signedIn: () => true, say() {}, pick: noFallback,
     game: { prepareConvertedSong: async () => ({ collectionId: 'c', packageId: 'p' }) } });
-  return { ...transport, content, order, posts: () => order.filter(step => step === 'POST').length };
+  return { ...transport, content, order, posts: () => order.filter(step => step === 'POST').length, missNext() { miss = true; packages = 0; } };
 }
 
 for (const via of ['lookahead', 'download']) test(`background ${via} cache hit sends no pick while preparing; the deferred pick sends once`, async () => {
@@ -1210,8 +1210,8 @@ for (const via of ['lookahead', 'download']) test(`background ${via} cache hit s
   await turn();
   assert.equal(h.posts(), 0, 'no POST /v1/picks during background preparation of a cached song');
   assert.equal(owed.length, 1, 'the cached song owes exactly one activity pick');
-  owed[0](); owed[0](); await turn();
-  assert.equal(h.posts(), 1, 'the deferred pick is sent once, however often it is invoked');
+  owed[0](); await turn();
+  assert.equal(h.posts(), 1, 'the deferred pick sends the one activity pick');
 });
 
 for (const via of ['lookahead', 'download']) test(`background ${via} cache miss POSTs exactly once, after the package GET`, async () => {
@@ -1276,5 +1276,18 @@ test('the run sends a deferred cached pick once, when the song is taken for play
     assert.equal(h.posts(), before + 1, 'foreground sends its own pick in parallel, as before');
     app.played(run, next); await turn();
     assert.equal(h.posts(), before + 1, 'nothing more is owed');
+  }
+  // 4. A staged cached song whose run key then changes, and whose fresh lookahead misses:
+  //    the conversion POST is the song's only pick; the stale owed pick is dropped.
+  {
+    const { run, next } = make(), app = load(run);
+    await app.downloadRemainingSongs(run, 'daily'); await turn();
+    const before = h.posts(); assert.equal(run.owedPicks.size, 1);
+    run.downloads.get(next).key = 'stale';
+    h.missNext();
+    await app.prepareWorkoutSong(next, 'daily', live(true), run); await turn();
+    assert.equal(h.posts(), before + 1, 'the miss POSTs once');
+    app.played(run, next); await turn();
+    assert.equal(h.posts(), before + 1, 'no stale owed pick is sent at play');
   }
 });

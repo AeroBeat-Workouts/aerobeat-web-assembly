@@ -828,15 +828,8 @@ async function acquireSongAssets(api, map, ports, via) {
   }
   if (!built.ok) throw Object.assign(new Error(built.reason), { signInRequired: 'signInRequired' in built && built.signInRequired === true,
     ...('variantUnavailable' in built && built.variantUnavailable === true && { variantUnavailable: true }) });
-  if (deferPick && !missed) {
-    let sent = false;
-    // Cached playback keeps the historical nonfatal, fire-and-forget activity pick.
-    deferPick(() => {
-      if (sent) return;
-      sent = true;
-      void api.submitPick({ provider: map.provider, mapId: map.mapId, via }).catch(() => {});
-    });
-  }
+  // Cached playback keeps the historical nonfatal, fire-and-forget activity pick.
+  if (deferPick && !missed) deferPick(() => { void api.submitPick({ provider: map.provider, mapId: map.mapId, via }).catch(() => {}); });
   const source = { sourceProvider: map.provider, sourceId: map.mapId, songName: built.songName || map.songName };
   return { built, source, chartKey };
 }
