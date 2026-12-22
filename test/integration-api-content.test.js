@@ -1176,3 +1176,118 @@ test('new digests for the protected song replace its old entries and still count
   assert.ok(charts.at(-1).includes('boxing'), 'the entry just written stays');
   assert.equal(entries.has(`${prefix}d0/v1/maps/beatsaver/${map.mapId}/package?musicalVariants=0`), false, 'its oldest entries go first');
 });
+
+// aerobeat-web-assembly-wky7j: a background (download/lookahead) preparation of an
+// ordinary signed-in BeatSaver song GETs its package first. A miss POSTs once
+// through the normal job path; a hit defers its activity pick until the song plays.
+function pickTransport(fixture, { miss: initialMiss = false, gate } = {}) {
+  const order = []; let packages = 0, miss = initialMiss;
+  const transport = sourceTransport(fixture, { override: async (input, options) => {
+    const path = new URL(input).pathname;
+    if (options.method === 'POST') {
+      order.push('POST');
+      assert.deepEqual(JSON.parse(options.body), { provider: map.provider, mapId: map.mapId, via: 'daily' });
+      return miss ? Response.json({ state: 'queued' }, { status: 202, headers: { location: '/v1/requests/wky7j' } })
+        : Response.json({ state: 'done', chartKey: 'cached', packageSha256: 'cached-digest' });
+    }
+    if (path === '/v1/requests/wky7j') { order.push('JOB'); return Response.json({ state: 'done', chartKey: 'miss-key', packageSha256: 'service-digest' }); }
+    if (path.endsWith('/package')) {
+      order.push('GET');
+      if (gate) await gate;
+      if (miss && ++packages === 1) return Response.json({ code: 'provider_not_found' }, { status: 404 });
+    }
+  } });
+  const content = createApiContent({ fetch: transport.fetch, getToken: () => 'unit-token', signedIn: () => true, say() {}, pick: noFallback,
+    game: { prepareConvertedSong: async () => ({ collectionId: 'c', packageId: 'p' }) } });
+  return { ...transport, content, order, posts: () => order.filter(step => step === 'POST').length, missNext() { miss = true; packages = 0; } };
+}
+
+for (const via of ['lookahead', 'download']) test(`background ${via} cache hit sends no pick while preparing; the deferred pick sends once`, async () => {
+  const h = pickTransport(await sourceAudioFixture()), owed = [];
+  const options = { signal: new AbortController().signal, background: true, deferPick: send => owed.push(send) };
+  if (via === 'lookahead') await h.content.prepare(map, 'daily', options);
+  else await (await h.content.download(map, 'daily', options))({ ...options, checkpoint: async () => {}, onProgress() {} });
+  await turn();
+  assert.equal(h.posts(), 0, 'no POST /v1/picks during background preparation of a cached song');
+  assert.equal(owed.length, 1, 'the cached song owes exactly one activity pick');
+  owed[0](); await turn();
+  assert.equal(h.posts(), 1, 'the deferred pick sends the one activity pick');
+});
+
+for (const via of ['lookahead', 'download']) test(`background ${via} cache miss POSTs exactly once, after the package GET`, async () => {
+  const h = pickTransport(await sourceAudioFixture(), { miss: true }), owed = [];
+  const options = { signal: new AbortController().signal, background: true, deferPick: send => owed.push(send) };
+  if (via === 'lookahead') assert.equal((await h.content.prepare(map, 'daily', options)).chartKey, 'miss-key');
+  else await (await h.content.download(map, 'daily', options))({ ...options, checkpoint: async () => {}, onProgress() {} });
+  assert.deepEqual(h.order, ['GET', 'POST', 'JOB', 'GET']);
+  assert.equal(owed.length, 0, 'the conversion request is the song\'s pick: nothing more is owed');
+});
+
+test('foreground ordinary preparation keeps its pick in parallel with the package GET', async () => {
+  const gate = deferred(), h = pickTransport(await sourceAudioFixture(), { gate: gate.promise }), owed = [];
+  const work = h.content.prepare(map, 'daily', { signal: new AbortController().signal, background: false, deferPick: send => owed.push(send) });
+  for (let i = 0; i < 20 && h.order.length < 2; i++) await turn();
+  assert.deepEqual([...h.order].sort(), ['GET', 'POST'], 'the pick is sent while the package GET is still in flight');
+  gate.resolve(); await work;
+  assert.equal(h.posts(), 1); assert.equal(owed.length, 0, 'foreground never defers');
+});
+
+test('the run sends a deferred cached pick once, when the song is taken for play', async () => {
+  const h = pickTransport(await sourceAudioFixture());
+  const app = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
+  const play = app.slice(app.indexOf('async function playSong('), app.indexOf('async function playDownloaded('));
+  const take = 'const selection = await nextSong.take(run, map, via, options);\n      check();\n';
+  assert.ok(play.includes(take), 'the owed pick is sent right after the song is taken for play');
+  const sendStart = play.indexOf(take) + take.length, send = play.slice(sendStart, play.indexOf('await coversReady;', sendStart));
+  assert.match(send, /owedPicks/);
+  const source = app.slice(app.indexOf('function workoutSongKey('), app.indexOf('const inbox = createInbox('));
+  const load = run => vm.runInNewContext(`${source}; ({ prepareWorkoutSong, downloadRemainingSongs, played: (run, map) => { ${send} } })`, {
+    apiContent: h.content, selectedApiRecipe, effectiveAthleteDifficulty, initialPreparedDifficulty, songPreparationWait, preparationFailureDetails,
+    AbortController, DOMException, JSON, Map, menu: null, state: { run, athleteTier: 'paid' }, vertical: { previewAuthGeneration: 1 }, calibrationUi: { generation: 1 },
+    game: { connectedGeneration: 1 }, nextSong: { holds: () => false }, workoutVideo: async () => null, console });
+  const make = () => {
+    const current = { id: 'current' }, next = { ...map };
+    return { next, run: { purpose: 'play', position: 0, map: current, queue: [current, next], recipe: { musicalVariants: { profile: 'selected-v1', mode: 'flow', lane: 'off', knees: false } } } };
+  };
+  const live = background => ({ signal: new AbortController().signal, onProgress() {}, checkpoint: async () => {}, background });
+  // 1. Run background download stages the cached song; its lookahead loads it; then it plays.
+  {
+    const { run, next } = make(), app = load(run);
+    await app.downloadRemainingSongs(run, 'daily'); await turn();
+    assert.ok(run.downloads.has(next)); assert.equal(h.posts(), 0, 'background download of a cached song sends no pick');
+    await app.prepareWorkoutSong(next, 'daily', live(true), run); await turn();
+    assert.equal(h.posts(), 0, 'its lookahead sends no pick either');
+    app.played(run, next); app.played(run, next); await turn();
+    assert.equal(h.posts(), 1, 'exactly one pick when the song plays');
+  }
+  // 2. Lookahead only (nothing staged), then the song plays.
+  {
+    const { run, next } = make(), app = load(run), before = h.posts();
+    await app.prepareWorkoutSong(next, 'daily', live(true), run); await turn();
+    assert.equal(h.posts(), before);
+    app.played(run, next); app.played(run, next); await turn();
+    assert.equal(h.posts(), before + 1);
+  }
+  // 3. An aborted lookahead's pick is not owed; the foreground preparation sends its own once.
+  {
+    const { run, next } = make(), app = load(run), before = h.posts(), controller = new AbortController();
+    await app.prepareWorkoutSong(next, 'daily', { ...live(true), signal: controller.signal }, run); controller.abort();
+    await app.prepareWorkoutSong(next, 'daily', live(false), run); await turn();
+    assert.equal(h.posts(), before + 1, 'foreground sends its own pick in parallel, as before');
+    app.played(run, next); await turn();
+    assert.equal(h.posts(), before + 1, 'nothing more is owed');
+  }
+  // 4. A staged cached song whose run key then changes, and whose fresh lookahead misses:
+  //    the conversion POST is the song's only pick; the stale owed pick is dropped.
+  {
+    const { run, next } = make(), app = load(run);
+    await app.downloadRemainingSongs(run, 'daily'); await turn();
+    const before = h.posts(); assert.equal(run.owedPicks.size, 1);
+    run.downloads.get(next).key = 'stale';
+    h.missNext();
+    await app.prepareWorkoutSong(next, 'daily', live(true), run); await turn();
+    assert.equal(h.posts(), before + 1, 'the miss POSTs once');
+    app.played(run, next); await turn();
+    assert.equal(h.posts(), before + 1, 'no stale owed pick is sent at play');
+  }
+});

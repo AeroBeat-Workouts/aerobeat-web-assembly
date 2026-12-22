@@ -197,7 +197,11 @@ async function prepareWorkoutSong(map, via, options, run, downloadOnly = false) 
       throw error;
     }
   }
-  if (downloadOnly) return apiContent.download(song, via, { ...options, recipe, ...(stored && { beatsaverDifficulty: difficulty }) });
+  // wky7j: a background cache hit owes its activity pick until this song plays.
+  const deferPick = (/** @type {() => void} */ send) => { (run.owedPicks ??= new Map()).set(map, send); };
+  if (downloadOnly) return apiContent.download(song, via, { ...options, recipe, deferPick, ...(stored && { beatsaverDifficulty: difficulty }) });
+  // A fresh preparation sends or re-defers its own pick: drop any stale owed one.
+  run.owedPicks?.delete(map);
   // A failed background download (for example its provider ZIP) may already hold
   // this song's DONE selected pick or server job: reuse it, never POST it again.
   // One-shot: a later Retry prepares fresh, so a stale identity cannot repeat.
@@ -205,7 +209,7 @@ async function prepareWorkoutSong(map, via, options, run, downloadOnly = false) 
   if (known) run.downloadRequests.delete(map);
   const reuse = prior ? { selectedPick: prior.selectedPick.done ? prior.selectedPick : options.selectedPick,
     resumeJob: options.resumeJob ?? (prior.job?.state === "failed" ? undefined : prior.job) } : {};
-  const selection = await apiContent.prepare(song, via, { ...options, ...reuse, recipe, difficulty, deferRefresh: options.background,
+  const selection = await apiContent.prepare(song, via, { ...options, ...reuse, recipe, difficulty, deferRefresh: options.background, deferPick,
     ...(stored && { beatsaverDifficulty: difficulty }),
     // Preview owners have no run purpose until actual Workout promotion.
     // Authorized next-song prefetch already belongs to a real playing run.
@@ -2996,6 +3000,10 @@ async function playSong(run) {
       if ((setup.kneeStrikesEnabled === true) !== knees || setup.obstaclesEnabled !== obstaclesEnabled) setGameSetupSnapshot({ ...setup, kneeStrikesEnabled: knees, obstaclesEnabled });
       const selection = await nextSong.take(run, map, via, options);
       check();
+      // wky7j: this is now the playing song; send its deferred background pick once.
+      const owedPick = run.owedPicks?.get(map);
+      run.owedPicks?.delete(map);
+      owedPick?.();
       await coversReady;
       check();
       run.downloads?.delete(map);
