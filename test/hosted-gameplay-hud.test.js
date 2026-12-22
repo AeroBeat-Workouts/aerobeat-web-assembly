@@ -59,7 +59,7 @@ function judgement(overrides = {}) {
 function fixture({ xr = false } = {}) {
   const calls = { gameplay: 0, content: 0, audio: 0 }, attributes = new Set(), hud = [], signs = [];
   let signHides = 0;
-  const nativeSign = { destroyed: false, transitionSign: { hide() { signHides++; } }, describe: () => null };
+  const nativeSign = { destroyed: false, transitionSign: { hide() { signHides++; } }, describe: () => null, prepareTransitionSign() {} };
   const variant = { variantId: "current", chartId: "chart-current", rulesetId: "flow", recipeId: null, modifierIds: [],
     mapHash: { value: "map" }, scoreIdentityHash: { value: "score" } };
   const profile = { profileId: "scoring", profileVersion: "1", contentHash: "profile", class: "live_scoring", regenerationRequired: false };
