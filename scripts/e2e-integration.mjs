@@ -111,7 +111,7 @@ if (!['flat', 'vr'].includes(round5Mode) || !['flow', 'boxing', 'mixed'].include
 const journeyFlag = String(flag('journey') ?? 'all');
 const journeys = journeyFlag === 'all' ? ALL : journeyFlag.split(',');
 // The focused camera diagnosis is opt-in, never a substitute for the full default suite.
-if (!journeys.every((j) => ALL.includes(j) || j === 'round5-camera' || j === 'round5-shared-exits' || j === 'round5-settings-version' || j === 'round5-account-capture' || j === 'round5-startup' || j === 'quest2-legibility' || j === 'workout-entitlements')) { console.log(`FAIL setup :: unknown --journey=${journeyFlag} (${ALL.join(' | ')} | all)`); process.exit(1); }
+if (!journeys.every((j) => ALL.includes(j) || j === 'round5-camera' || j === 'round5-shared-exits' || j === 'round5-settings-version' || j === 'round5-settings-icon' || j === 'round5-account-capture' || j === 'round5-startup' || j === 'quest2-legibility' || j === 'workout-entitlements')) { console.log(`FAIL setup :: unknown --journey=${journeyFlag} (${ALL.join(' | ')} | all)`); process.exit(1); }
 if (quest2Legibility && (journeys.length !== 1 || flag('round5-mode') === 'flat')) throw new Error('quest2-legibility requires its own native VR journey');
 // Fail before browser launch when the approved public metrics have not been published/intaken.
 // Focused private-review smoke: existing Round5 runner, real guest Flow, no account/options detours.
@@ -2282,9 +2282,9 @@ async function startDailyLoadingProfile(J, prefix) {
 // resolved by stable semantic key and filtered for the current live part generation.
 async function round5FirstVertical(J) {
   const workoutOnly = J.j === 'workout-entitlements';
-  const cameraOnly = J.j === 'round5-camera', settingsOnly = J.j === 'round5-settings-version', accountOnly = J.j === 'round5-account-capture', startupOnly = J.j === 'round5-startup';
+  const cameraOnly = J.j === 'round5-camera', settingsOnly = J.j === 'round5-settings-version', iconOnly = J.j === 'round5-settings-icon', accountOnly = J.j === 'round5-account-capture', startupOnly = J.j === 'round5-startup';
   const { page, ev, sleep } = J, vrMode = !cameraOnly && round5Mode === 'vr';
-  const prefix = workoutOnly ? `workout-entitlements-${workoutAccount.kind}-${round5Mode}` : cameraOnly ? 'round5-camera' : settingsOnly ? `round5-settings-version-${round5Mode}` : accountOnly ? `round5-account-${accountCapture.tier}-${round5Mode}` : `${startupOnly ? 'round5-startup' : 'round5'}-${round5Mode}-${round5PlayMode}-${round5Input}`;
+  const prefix = workoutOnly ? `workout-entitlements-${workoutAccount.kind}-${round5Mode}` : cameraOnly ? 'round5-camera' : settingsOnly ? `round5-settings-version-${round5Mode}` : iconOnly ? `round5-settings-icon-${round5Mode}` : accountOnly ? `round5-account-${accountCapture.tier}-${round5Mode}` : `${startupOnly ? 'round5-startup' : 'round5'}-${round5Mode}-${round5PlayMode}-${round5Input}`;
   let cameraLaunch = null, bootSaved = false;
   const saveBoot = async () => {
     const observation = await ev(() => {
@@ -4438,6 +4438,29 @@ async function round5FirstVertical(J) {
         && locked.effectiveMode === 'automatic' && locked.mode === 'menu' && !locked.run && locked.session === 'idle', JSON.stringify(locked));
       noErrors(J, 'paid-options-and-free-switch'); return;
     }
+    if (iconOnly) {
+      // Settings > Icon on the real common UI: the picker opens, then the Birds and Marine
+      // categories are chosen through their native rows (czdn4 approval stills).
+      await select('strip-settings'); must(`${J.j} native Settings opens`, await route('settings'));
+      const settingVisible = () => ev(() => [...window.__integration.round5.kit.items].some((p) => p.key === 'v2-settings-icon' && p.alive && !p.removing && !p.hidden && p.show >= 0.99));
+      for (let i = 0; i < 6 && !(await settingVisible()); i++) { await select('v2-settings-down'); await sleep(500); }
+      await select('v2-settings-icon'); must(`${J.j} native Icon picker opens`, await route('icon'));
+      await snapshot('icon-open');
+      // Categories scroll one row per press; Birds is category 8 and Marine 9 (index 7 and 8).
+      for (let i = 0; i < 7; i++) { await select('icon-down'); await sleep(450); }
+      await sleep(800);
+      const categoryRow = (index) => ev((index) => {
+        const rows = [...window.__integration.round5.kit.items].filter((p) => /^icon-category-\d+$/.test(p.key) && p.alive && !p.removing && !p.hidden && p.show >= 0.99)
+          .sort((a, b) => b.root.getPosition().y - a.root.getPosition().y);
+        return rows[index]?.key ?? null;
+      }, index);
+      for (const [label, index] of [['birds', 0], ['marine', 1]]) {
+        const key = await categoryRow(index); must(`${J.j} ${label} category row is on screen`, Boolean(key));
+        await select(key); await sleep(900);
+        await snapshot(`icon-${label}`);
+      }
+      noErrors(J, 'settings-icon'); return;
+    }
     if (settingsOnly) {
       await select('strip-settings'); must(`${J.j} native Settings opens`, await route('settings'));
       await target('settings-version', true);
@@ -4981,7 +5004,7 @@ async function round5FirstVertical(J) {
     const { events: rayEvents, attempt: lastAttempt, betweenReadiness } = await ev(() => { const o = window.__round5RayObservation; o?.dispose(); return { events: o?.events ?? [], attempt: o?.attempt ?? null,
       betweenReadiness: (window.__round5BetweenReadiness ?? []).map(({ id, samples, last, truncated }) => ({ id, samples, last, truncated })) }; }).catch(() => ({ events: [], attempt: null, betweenReadiness: [] }));
     const cameraEvents = await ev(() => { const o = window.__round5CameraObservation; o?.dispose(); return [...(o?.events ?? []), ...(window.__round5ClickEvents ?? [])]; }).catch(() => []);
-    if (J.j !== 'quest2-legibility' && !vrSmoke) writeFileSync(path.join(outDir, `${prefix}-native.json`), JSON.stringify({ scope: cameraOnly ? 'camera-only' : settingsOnly ? 'settings-version-only' : accountOnly ? 'fixture-account-capture' : startupOnly ? 'startup-only' : 'first-vertical', cameraLaunch, cameraEvents, rayEvents, lastAttempt, betweenReadiness, mode: round5Mode, playMode: round5PlayMode, input: round5Input, cameraFixture: y4m, mediaPipeRequests: J.mediaPipeRequests, physicalHeadset: false, graphicsCoverage: 'IWER does not emulate opaque XR multisample framebuffers; physical Quest deleted-framebuffer/MSAA errors remain unproved here', fidelityVerdict: 'not assessed: PNG captures need registered reference comparison/token checks', inputs, inputAttempts, probes, popupChecks }, null, 2));
+    if (J.j !== 'quest2-legibility' && !vrSmoke) writeFileSync(path.join(outDir, `${prefix}-native.json`), JSON.stringify({ scope: cameraOnly ? 'camera-only' : settingsOnly ? 'settings-version-only' : iconOnly ? 'settings-icon-only' : accountOnly ? 'fixture-account-capture' : startupOnly ? 'startup-only' : 'first-vertical', cameraLaunch, cameraEvents, rayEvents, lastAttempt, betweenReadiness, mode: round5Mode, playMode: round5PlayMode, input: round5Input, cameraFixture: y4m, mediaPipeRequests: J.mediaPipeRequests, physicalHeadset: false, graphicsCoverage: 'IWER does not emulate opaque XR multisample framebuffers; physical Quest deleted-framebuffer/MSAA errors remain unproved here', fidelityVerdict: 'not assessed: PNG captures need registered reference comparison/token checks', inputs, inputAttempts, probes, popupChecks }, null, 2));
   }
 }
 
@@ -5005,13 +5028,14 @@ async function quest2LegibilityJourney(J) {
 }
 
 const shot = (J, state) => J.shot(state);
-const RUN = { home, 'flat-play': flatPlay, 'flat-test': flatTest, touch, 'settings-theme': settingsTheme, library, vr, webcam, advance, controls, auth, 'vr-signin': vrSignin, 'vr-advance': vrAdvance, 'playlist-complete': playlistComplete, 'friends-setup': friendsSetup, friends: friendsJourney, 'friends-privacy': friendsPrivacy, 'sms-consent': smsConsent, 'quest2-legibility': quest2LegibilityJourney, 'round5-first-vertical': round5FirstVertical, 'round5-shared-exits': round5FirstVertical, 'round5-camera': round5FirstVertical, 'round5-startup': round5FirstVertical, 'round5-settings-version': round5FirstVertical, 'round5-account-capture': round5FirstVertical, 'workout-entitlements': round5FirstVertical };
+const RUN = { home, 'flat-play': flatPlay, 'flat-test': flatTest, touch, 'settings-theme': settingsTheme, library, vr, webcam, advance, controls, auth, 'vr-signin': vrSignin, 'vr-advance': vrAdvance, 'playlist-complete': playlistComplete, 'friends-setup': friendsSetup, friends: friendsJourney, 'friends-privacy': friendsPrivacy, 'sms-consent': smsConsent, 'quest2-legibility': quest2LegibilityJourney, 'round5-first-vertical': round5FirstVertical, 'round5-shared-exits': round5FirstVertical, 'round5-camera': round5FirstVertical, 'round5-startup': round5FirstVertical, 'round5-settings-version': round5FirstVertical, 'round5-settings-icon': round5FirstVertical, 'round5-account-capture': round5FirstVertical, 'workout-entitlements': round5FirstVertical };
 const OPTIONS = { 'round5-camera': { camera: true, captureViewport: { width: 1600, height: 1000 } }, touch: { touch: true }, vr: { xr: true }, 'vr-signin': { xr: true }, 'vr-advance': { xr: true }, 'playlist-complete': { xr: true, motion: true }, webcam: { camera: true },
   'round5-first-vertical': { xr: round5Mode === 'vr', camera: round5Mode === 'flat', touch: round5Input === 'touch', captureViewport: round5Mode === 'vr' ? { width: 1280, height: 800 } : { width: 1600, height: 1000 } } };
 OPTIONS['quest2-legibility'] = { xr: true, camera: false, captureViewport: { width: 1600, height: 1000 } };
 OPTIONS['round5-shared-exits'] = OPTIONS['round5-first-vertical'];
 OPTIONS['round5-startup'] = OPTIONS['round5-first-vertical'];
 OPTIONS['round5-settings-version'] = OPTIONS['round5-first-vertical'];
+OPTIONS['round5-settings-icon'] = OPTIONS['round5-first-vertical'];
 OPTIONS['round5-account-capture'] = OPTIONS['round5-first-vertical'];
 OPTIONS['workout-entitlements'] = OPTIONS['round5-first-vertical'];
 const journeyTimes = {};
