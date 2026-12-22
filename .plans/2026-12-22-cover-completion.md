@@ -1,6 +1,6 @@
 # Consistent cover completion — cs2px
 
-Decision: inventory reported. Coordinator approved shared Recent for signed athletes and existing Guest history. Match songs including playlist tracks by provider and stable ID; playlists by full run of exact ID only. No score, mode or difficulty filter. Hold authored multi-track persistence under xhykt #2196. Next for cs2px #2189: merge Home 37df36de normally as directed at 4:19 PM ET. Queue the shared Recent read, rebuild with UI efdc0303 on isolated topic/cs2px and rerun flat and emulated checks including playlist Search and delayed workout refresh. Send the tested pin to integration and Preview. No publish. Owner pico/session-992441ca-a9bb-4f92-a9b7-2649d179e59b. Goal cap: Maximum safe integer.
+Decision: inventory reported. Coordinator approved shared Recent for signed athletes and existing Guest history. Match songs including playlist tracks by provider and stable ID; playlists by full run of exact ID only. No score, mode or difficulty filter. Hold authored multi-track persistence under xhykt #2196. Home 37df36de merged. Tested pin 7a96aac5 with UI efdc0303 sent to integration and Preview. Next for cs2px #2189: verify partial and full workout returns with delayed writes using the offline game on Spark D. No publish. Owner pico/session-992441ca-a9bb-4f92-a9b7-2649d179e59b. Goal cap: Maximum safe integer.
 
 Derrick, December 22, 2:09 PM ET: "I noticed that some listing of a playlist/song don't adhere to filling the checkmark that shows the playlist was completed previously, even though they show the circle on the album cover. This needs a check across everywhere playlist/song album covers appear to make sure they all work"
 
@@ -9,7 +9,11 @@ Derrick, December 22, 2:09 PM ET: "I noticed that some listing of a playlist/son
 3. In progress: prove both states for songs and playlists in the real game flat and IWER with stub data including after workouts and failure recovery. Spark D only, CPU nice 19, four cores maximum, under 8 GiB, one locked browser, production API blocked. Fresh independent review.
 4. Pending: record review, reconcile Search/Home/Results pins and hand off through bb75 and 81cf only. Verify Latest after authorization. Keep #2189 open until Derrick accepts. No release or headset work.
 
-Acceptance tracker in the owner session above: cs2px-songs, cs2px-playlists, cs2px-library, cs2px-refresh (local build 45f3c568 + efdc0303) and cs2px-latest (installed).
+Acceptance tracker in the owner session above: cs2px-songs, cs2px-playlists, cs2px-library, cs2px-refresh (local build 7a96aac5 + efdc0303) and cs2px-latest (installed).
+
+## Workout diagnosis — December 22, 5:03 PM ET
+
+Problem: a completed track must count even when it cannot rank. Observed symptom: iwer-full1 finished two synthetic eight-second tracks with zero points. Only the playlist posted. iwer-partial1 finished the first, skipped the unavailable second and posted only a partial playlist. Root cause: finishAdaptiveSong requires a rankable award or standalone playlist to submit a fixed chart. The multi-track board has neither. Evidence: partial log line 44 shows completed, signed API present, board 13760, rankable false, no adaptive run and no pending post. This rules out missing auth or a slow Recent response as the cause. Failed approach: waiting for writes alone cannot recover an absent submission. Verification test: exercise unrankable fixed completion twice through hosted retirement and require one identified song, no leaderboard. Repeat full and partial offline runs. Corrective action: send private completion for a fixed track with a board and include its song key. Keep ranking conditional. Related files: src/index.js and test/hosted-song-score.test.js. Remaining uncertainty: installed results; no live writes authorized.
 
 ## Home integration — December 22, 4:40 PM ET
 

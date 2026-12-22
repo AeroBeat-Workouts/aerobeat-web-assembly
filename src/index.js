@@ -4759,9 +4759,10 @@ export class AeroGame extends HTMLElement {
         this.songAwardModifiers = appliedScoreModifiers(gameplay, packages, this.sessionInputKind, this.workoutModifiers, schedule);
         // Authored fixed charts can play without an adaptive rating run.
         const board = this.songLeaderboard;
-        if (!this.adaptiveRun && this.athleteApi && (board?.playlist || (board?.rankable && this.songAward.songRankable))) {
+        if (!this.adaptiveRun && this.athleteApi && board) {
           const { caloriesEstimate } = songActivity(gameplay.session, this.sessionInputKind, gameplay.scorePartitions?.[0]);
           this.submitSongPlay({ kind: "song_play", completed: true, input: this.sessionInputKind === "xr" ? "vr" : "webcam",
+            song: board.song ?? `${board.provider}:${board.id}`,
             ...(board.playlist && caloriesEstimate !== undefined ? { calories: caloriesEstimate } : {}),
             durationSec: Math.round(gameplay.session.timelinePositionMs / 1000), score: { points: this.songAward.score } });
         }
