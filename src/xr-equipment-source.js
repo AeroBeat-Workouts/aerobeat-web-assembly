@@ -349,6 +349,19 @@ export function xrBoxingTargetWorldY(calibration) {
 }
 
 /**
+ * Early Spawn track length (world units) for a run. One mode uses its own track. A Mixed run uses the
+ * shortest mode track for every mode, so a Flow/Boxing cut never changes a note's spawn time.
+ * @param {Readonly<{depthWU:number,nearZ:number,scale:number}>} join Current track join.
+ * @param {Readonly<XrCalibration>|null|undefined} body @param {readonly ("flow"|"boxing")[]} modes
+ */
+export function xrEarlySpawnTrackWorldUnits(join, body, modes) {
+  const distinct = [...new Set(modes)];
+  if (!body || distinct.length < 2) return join.depthWU - join.nearZ;
+  const depthM = join.depthWU / join.scale;
+  return Math.min(...distinct.map((mode) => { const c = xrModeCalibration(body, mode); return (depthM - c.hitPlaneDistanceM) / c.cellMetres; }));
+}
+
+/**
  * @param {Readonly<XrCalibration>} calibration Body measurements (T-pose or head defaults).
  * @param {"flow"|"boxing"|null} mode
  * @returns {Readonly<XrCalibration>}

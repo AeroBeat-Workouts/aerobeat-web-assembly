@@ -29,7 +29,7 @@ import { appliedScoreModifiers, hostedSongScore } from "./integration/hosted-son
 import { hazardHits } from "./integration/workout-result.js";
 import { activeWorkoutHand, defaultWorkoutModifiers, normalizeWorkoutModifiers, workoutEquipmentPosesMatch, workoutModifierIds, workoutRuntimeModifierIds } from "./workout-modifiers.js";
 import { importKneeAnalysis, storedKneeAnalysis } from "./import-knee-analysis.js";
-import { normalizeAuthoredTransitionSelection, prepareAuthoredTransitionContent, bindAuthoredTransitionContent, authoredContentAt, authoredRenderEventsAt, authoredFrameSongMs, assertAuthoredTransitionInput, authoredTransitionCapabilities } from "./authored-transition-runtime.js";
+import { normalizeAuthoredTransitionSelection, prepareAuthoredTransitionContent, bindAuthoredTransitionContent, authoredContentAt, authoredRenderEventsAt, authoredEarlyRenderEventsAt, authoredFrameSongMs, assertAuthoredTransitionInput, authoredTransitionCapabilities } from "./authored-transition-runtime.js";
 import { authoredTransitionStateAt, authoredXrLaneState, authoredXrLaneFrames, authoredHudYawAt } from "./authored-transition-timeline.js";
 import { arThemeWindowForLane } from "./ar-theme-window.js";
 import { sha256Hex } from "@aerobeat/web-hash";
@@ -96,7 +96,7 @@ import { createCaptureSink } from "./capture-upload.js";
 import { blendedAthleteScore, createAdaptiveSongRun, createGuestAthleteRatingStore, difficultyLevels, effectiveAthleteDifficulty, initialPreparedDifficulty, planAdaptiveSong, recordAdaptiveSong, songPlayEvent } from "./athlete-adaptive.js";
 import { applyThemeKitGameplay, themeKitGameplay } from "./theme-kit-gameplay.js";
 import { athleteDevOverlayLines, devModeFromUrl } from "./athlete-dev-overlay.js";
-import { createXrCalibration, xrBoxingTargetWorldY, xrCalibrationFromHead, xrEquipmentFrame, xrIdentityEquipmentProjector, xrRenderEquipmentPoses, xrMergeHandInput, xrModeCalibration, xrRendererRig, xrTposeCalibration } from "./xr-equipment-source.js";
+import { createXrCalibration, xrBoxingTargetWorldY, xrEarlySpawnTrackWorldUnits, xrCalibrationFromHead, xrEquipmentFrame, xrIdentityEquipmentProjector, xrRenderEquipmentPoses, xrMergeHandInput, xrModeCalibration, xrRendererRig, xrTposeCalibration } from "./xr-equipment-source.js";
 
 export { createAeroGameIframeBridge } from "./iframe-bridge.js";
 export { aeroGameMediaLeaseCoordinator, AeroGameMediaLeaseCoordinator } from "./media-lease-coordinator.js";
@@ -5344,6 +5344,22 @@ export class AeroGame extends HTMLElement {
     return effectivePortraitTrackExtensionWorldUnits(configured,{widthCssPx,heightCssPx,cameraZ,nearClip,projectNearEdgeY:(z)=>camera.worldToScreen({x:0,y:gameplayWorldGrid.floorY-.08,z}).y});
   }
 
+  /** Early Spawn targets keep their own mode's layout and, in VR, their own lane heading from spawn.
+   * @param {NonNullable<ReturnType<typeof this.authoredTransitionsForContent>>} authored
+   * @param {ReturnType<typeof authoredEarlyRenderEventsAt>} early @param {string} presentation @param {number} nowMs */
+  earlySpawnOwnLane(authored, early, presentation, nowMs) {
+    const presentations = { flow: authored.flow ? rendererPresentationForVariant(authored.flow.selectedVariant) : null, boxing: authored.boxing ? rendererPresentationForVariant(authored.boxing.selectedVariant) : null };
+    const calibration = this.xrPresentation?.calibration;
+    const turns = calibration && authored.timeline.headingTransitions.length > 0;
+    const currentYaw = turns ? authoredXrLaneState(calibration, authoredTransitionStateAt(authored.timeline, nowMs).headingDegrees).lane.yawDegrees : 0;
+    return (target) => {
+      const mode = early.modeByEventId.get(target.id), own = mode ? presentations[mode] : null;
+      const laneYawDegrees = turns ? authoredXrLaneState(calibration, authoredTransitionStateAt(authored.timeline, target.intervalStartMs ?? target.beatCenterMs).headingDegrees).lane.yawDegrees : currentYaw;
+      if ((!own || own === presentation) && laneYawDegrees === currentYaw) return target;
+      return { ...target, ...(own && own !== presentation ? { presentation: own } : {}), ...(laneYawDegrees !== currentYaw ? { laneYawDegrees } : {}) };
+    };
+  }
+
   rendererFrame(prospectiveSongMs = null) {
     const contentService=this.graph.content,baseContent = contentService.getSnapshot(); const gameplay = this.graph.gameplay.getSnapshot(); const session = gameplay.session;
     const nowMs = Number(prospectiveSongMs ?? session.timelinePositionMs ?? 0), authored = this.authoredTransitionsForContent();
@@ -5358,11 +5374,15 @@ export class AeroGame extends HTMLElement {
     // The XR sign sits at the calibrated track end. Flat tracks are 72 units long.
     // Leave one unit for icon depth and enter on the lane, not above the sign.
     const join = earlySpawn && this.xrPresentation ? this.graph.renderer.currentXrTrackJoin() : null;
+    // Each VR mode scales the rig differently. A Mixed run keeps one lead, the shortest mode's, so
+    // no note's spawn time changes at a Flow/Boxing cut (aerobeat-web-assembly-8b1ut).
     const spawnDistanceWorldUnits = earlySpawn
-      ? (join ? join.depthWU - join.nearZ : 72 - trackExtensionWorldUnits) - 1
+      ? (join ? xrEarlySpawnTrackWorldUnits(join, this.xrPresentation.body, authored ? authored.segments.map((segment) => segment.mode) : []) : 72 - trackExtensionWorldUnits) - 1
       : selectedNormalSpawnDistanceWorldUnits(/** @type {Record<PropertyKey,unknown>} */(contentService),content,setup);
     const renderProjection=/** @type {Record<PropertyKey,unknown>} */(contentService)[INTERNAL_CONTENT_RENDER_PROJECTION];
-    const projected=authored?authoredRenderEventsAt(authored,nowMs):prepared?content.resolvedEvents:typeof renderProjection==="function"?renderProjection.call(contentService):null;
+    // Early Spawn shows notes longer ahead than a switch warning: draw the next segment's notes from their own spawn.
+    const early = authored && earlySpawn ? authoredEarlyRenderEventsAt(authored, nowMs, spawnDistanceWorldUnits / canonicalWorldUnitsPerMs, 2000) : null;
+    const projected=early?early.events:authored?authoredRenderEventsAt(authored,nowMs):prepared?content.resolvedEvents:typeof renderProjection==="function"?renderProjection.call(contentService):null;
     const events = Array.isArray(projected)?projected:Array.isArray(content.resolvedEvents) ? content.resolvedEvents : [];
     const skyMode = earlySpawn ? 'off' : this.testPresentationConfig.skyMode;
     if (events !== this.renderEventSource || this.renderPresentationConfig !== this.testPresentationConfig || this.renderEventIndex?.skyMode !== skyMode || !Object.is(this.renderSpawnDistanceWorldUnits,spawnDistanceWorldUnits)) {
@@ -5374,7 +5394,8 @@ export class AeroGame extends HTMLElement {
       else if (this.renderEventIndex.timingMismatchCount > 0) this.setTestPresentationStatus("Trajectory timing mismatch; straight approach retained.", true);
       else if (this.renderEventIndex.leadLimited) this.setTestPresentationStatus("Lead limited to 10 s for this tempo.");
     }
-    const targets = projectSessionTargets(events, gameplay, nowMs, this.renderEventIndex, timingWindowMs, this.testAutomaticFeedbackEnabled, (presentation==="flow"?setup.flowColliderVolume:setup.boxingColliderVolume).colliderDepthBackward).filter((target)=>setup.obstaclesEnabled||target.kind!=="obstacle").map((target)=>{if(presentation!=="boxing_collider")return target;const family=target.kind==="knee"?"knee":target.kind==="guard"?"guard":target.kind==="punch"?target.family:null;return family&&Object.hasOwn(heightTuning.offsets,family)?{...target,heightWorldY:boxingTargetHeightWorldY(target.cell??target.cells?.[0],family,heightTuning)}:target;});
+    const ownLane = early ? this.earlySpawnOwnLane(authored, early, presentation, nowMs) : null;
+    const targets = projectSessionTargets(events, gameplay, nowMs, this.renderEventIndex, timingWindowMs, this.testAutomaticFeedbackEnabled, (presentation==="flow"?setup.flowColliderVolume:setup.boxingColliderVolume).colliderDepthBackward).filter((target)=>setup.obstaclesEnabled||target.kind!=="obstacle").map((target)=>ownLane?ownLane(target):target).map((target)=>{if((target.presentation??presentation)!=="boxing_collider")return target;const family=target.kind==="knee"?"knee":target.kind==="guard"?"guard":target.kind==="punch"?target.family:null;return family&&Object.hasOwn(heightTuning.offsets,family)?{...target,heightWorldY:boxingTargetHeightWorldY(target.cell??target.cells?.[0],family,heightTuning)}:target;});
     // p5pr: hit-success aftermath FIFO (assembly-owned) — only resolved HIT
     // outcomes produce entries; misses/obstacles/bombs never appear.
     // 0.0.55 W2: pass the deterministic render event index so Test-mode committed

@@ -144,7 +144,7 @@ function preparedFamily(family, streams, renderEvents) {
     const endMs = boundaries[index + 1] ?? Infinity;
     const mode = index === 0 ? timeline.initialMode : timeline.modeTransitions[index - 1].mode, stream = streams[mode];
     const inSegment = event => event.centerTimestampMs >= startMs && event.centerTimestampMs < endMs;
-    return Object.freeze({ startMs, endMs, content: Object.freeze({ ...stream, resolvedEvents: Object.freeze(stream.resolvedEvents.filter(inSegment)) }), renderEvents: Object.freeze(renderEvents[mode].filter(inSegment)) });
+    return Object.freeze({ startMs, endMs, mode, content: Object.freeze({ ...stream, resolvedEvents: Object.freeze(stream.resolvedEvents.filter(inSegment)) }), renderEvents: Object.freeze(renderEvents[mode].filter(inSegment)) });
   }));
   return Object.freeze({ ...family, segments, renderEvents, initial: streams[timeline.initialMode], flow: streams.flow, boxing: streams.boxing });
 }
@@ -186,6 +186,37 @@ export function authoredContentAt(prepared, songMs) { return authoredSegmentAt(p
  * @param {Awaited<ReturnType<typeof prepareAuthoredTransitionContent>>} prepared @param {number} songMs
  */
 export function authoredRenderEventsAt(prepared, songMs) { return authoredSegmentAt(prepared, songMs).renderEvents; }
+
+const earlyRenderCache = new WeakMap();
+/** Early Spawn shows notes further ahead than any switch warning. Draw the current segment's
+ * events, the previous segment's last `tailMs` (still being judged at the cut) and each later
+ * segment's events that spawn before this segment ends. The list is fixed per segment, and
+ * `modeByEventId` names each event's own mode.
+ * @param {Awaited<ReturnType<typeof prepareAuthoredTransitionContent>>} prepared @param {number} songMs @param {number} leadMs @param {number} tailMs
+ * @returns {{events: readonly any[], modeByEventId: ReadonlyMap<string, 'flow'|'boxing'>}} */
+export function authoredEarlyRenderEventsAt(prepared, songMs, leadMs, tailMs) {
+  const segment = authoredSegmentAt(prepared, songMs), index = prepared.segments.indexOf(segment);
+  let cache = earlyRenderCache.get(prepared);
+  if (!cache) earlyRenderCache.set(prepared, cache = new Map());
+  const key = `${index}|${leadMs}|${tailMs}`;
+  let entry = cache.get(key);
+  if (!entry) {
+    const events = [], modeByEventId = new Map();
+    const add = (event, mode) => { if (modeByEventId.has(event.eventId)) return; modeByEventId.set(event.eventId, mode); events.push(event); };
+    const previous = prepared.segments[index - 1];
+    if (previous) for (const event of previous.renderEvents) if (event.centerTimestampMs >= segment.startMs - tailMs) add(event, previous.mode);
+    for (const event of segment.renderEvents) add(event, segment.mode);
+    for (const later of prepared.segments.slice(index + 1)) {
+      if (later.startMs >= segment.endMs + leadMs) break;
+      for (const event of later.renderEvents) if (event.centerTimestampMs < segment.endMs + leadMs) add(event, later.mode);
+    }
+    events.sort((a, b) => a.centerTimestampMs - b.centerTimestampMs);
+    entry = Object.freeze({ events: Object.freeze(events), modeByEventId });
+    if (cache.size > 64) cache.clear();
+    cache.set(key, entry);
+  }
+  return entry;
+}
 
 /** @param {Awaited<ReturnType<typeof prepareAuthoredTransitionContent>>} prepared @param {number} songMs */
 function authoredSegmentAt(prepared, songMs) {
