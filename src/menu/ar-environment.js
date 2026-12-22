@@ -9,6 +9,8 @@ export function createArEnvironment({ pc, composition, camera, skyLayer, getWorl
   let phase = null;
   return {
     get layerIndex() { return composition.getTransparentIndex(scenery) + 1; },
+    // Everything the aperture masks: the renderer limits these to the portal window.
+    get themeLayers() { return [skyLayer, scenery]; },
     get phase() { return phase; },
     // Theme changes can finish while passthrough is active. Save the new
     // desktop/VR clear without ever exposing it to an AR frame.
