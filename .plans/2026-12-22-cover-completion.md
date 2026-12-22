@@ -1,0 +1,40 @@
+# Consistent cover completion — cs2px
+
+Decision: diagnose and report the inventory to bb75 before changing shared cards. Game 06b64673 and UI efdc0303 on isolated topic/cs2px. Owner pico/session-992441ca-a9bb-4f92-a9b7-2649d179e59b. Goal cap: Maximum safe integer.
+
+Derrick, December 22, 2:09 PM ET: "I noticed that some listing of a playlist/song don't adhere to filling the checkmark that shows the playlist was completed previously, even though they show the circle on the album cover. This needs a check across everywhere playlist/song album covers appear to make sure they all work"
+
+1. In progress: inventory cover renderers and completion data in both views. Trace failed loads, IDs, mode, difficulty and post-workout invalidation. Confirm rule with Coordinator and Preview Lead.
+2. Pending: coordinate Search, Home and Playlist Complete. Use one shared completion source with distinct loading, failed, completed and not completed states; batch and retry without bursts. Preserve existing look and locations. Preview panel is separately owned.
+3. Pending: prove both states for songs and playlists in the real game flat and IWER with stub data including after workouts and failure recovery. Spark D only, CPU nice 19, four cores maximum, under 8 GiB, one locked browser, production API blocked. Fresh independent review.
+4. Pending: document findings and checks, push owned changes, hand off through bb75 and 81cf only. No release or headset work.
+
+## Source diagnosis — December 22, 2:15 PM ET
+
+Observed: some circles stay empty for previous completions. Expected: the same athlete and item give the same result wherever a circle already exists. Flat and VR use the same menu components. Below is source behavior, not run evidence. G = Game src/integration; U = UI src/screens/menu. Grid = U library.js:36 → search.js:157 → search-grid.js:29–36,80. Grid always draws a circle, treating missing history as false. A dash means no cover of that kind.
+
+| Surface | Component / circle | Song fill | Playlist fill | History path and cause (G unless noted) |
+|---|---|---|---|---|
+| Home hero and roulette | U home.js:185–194,313,343 only for boolean | — | Yes on personal score or guest score | app.js:1406–29,3204–09; waits for write, mine or last; failed calls hide circle until next visit |
+| Daily archive | Grid yes | — | Only if feed includes completed | library-v2.js:14–30,106–18; no personal lookup |
+| Popular | Grid yes | — | Same | library-v2.js:8,29–30,183–90 hydrates art, not history |
+| For You | Grid yes | — | Same | library-v2.js:22–26 private mix, generated excluded from Home invalidation |
+| Recent | Grid yes | Last standalone only | Not reliably | library-v2.js:35–81 reconstructs playable objects without carrying completion, despite completed events |
+| Search songs | Grid yes | Session standalone or direct flag only | — | search-v2.js:76, app.js:1518–19,3185–94; readiness is not history, playlist tracks not added |
+| Search playlists | Grid yes | — | No | search-playlists.js:7–27, search-v2.js:76 tests wrapper against song set instead of playlist ID |
+| Bookmarks | Grid yes | No durable lookup | No durable lookup | app.js:1470–1502,2006–10, library-v2.js:116; display metadata only, versioned song wrapper not workout ID |
+| Your Workouts / My Music | Grid yes for authored playlists | — | No history attached | my-music.js:100–121; api-content.js:897–902 omits multi-song non-API playlist event. Separate persistence gap |
+| Create, upload and edit | U authoring.js:61–114 no | — | — | create-v2.js:17–26 draft note and text, no completed item |
+| Preview and shared links | U preview-content.js:84–90,137–39,179–92,271 song circles only | Selected personal best or session standalone | No playlist cover circle | preview-screen-model.js:45–52, app.js:1543–55,1635–42; changing board loses other checks. Shared link preview-share.js:75–83 uses same Preview. Separate left panel U preview.js:464–75 belongs to Preview Lead |
+| Up Next and between songs | U between.js:175 no | — | — | Circular crop only; current-run progress is not history |
+| Playing and Pause | U playing.js:108–151, pause.js:146 no | — | — | Current artwork or video, next is text |
+| Playlist Complete and summary | U results.js:17–26, results-playlist.js:298–315 no | — | — | Song art only on playlist results; grade ring not history |
+| Profile, Stats, account | U profile-card.js:4, account.js:111 no | — | — | Avatar only; no song or playlist art found |
+
+Problem: the earlier h6y4p repair connected only Home to personal scores. Grid receives no history for most items; Preview uses one active board. No mode or difficulty test in these adapters. Home starts up to ten concurrent requests (app.js:1413). The Home Lead reported five throttled calls at 1:38 PM ET. This can hide Home checks but cannot explain the missing Grid data on a successful load. Which requests failed in Derrick’s session is unknown.
+
+Verification before changing behavior: give one playlist and its track completed history and another pair none. Compare Home, Daily, Search and Preview; change the active board. Repeat with a throttled first read, a delayed workout post and an account switch. A successful history response with an empty Grid distinguishes the missing data path from throttling.
+
+Corrective action proposed: use one account-scoped GET /v1/library/recent (service 1fa09f3 handler.js:1139–59) for completed nonpartial song and playlist plays. Match songs by provider and stable ID, playlists by exact playlist ID. Do not infer a playlist from a song. Ignore mode, difficulty and score. Guest uses device history. Refresh after writes, reject stale responses and retry failures. Keep existing icon placement. Resolve private authored playlist persistence separately if no event exists.
+
+Research children verified running: ed351063-e937-4f31-bf60-3fbdcc5109a2 listing trace and c2052811-9721-4830-9d9f-80f189110662 non-listing trace returned the above findings; 9a40194e-3a6e-497b-baf2-632b18036969 checks server semantics.
