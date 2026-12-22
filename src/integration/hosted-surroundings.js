@@ -6,7 +6,7 @@ import { createSurroundingsController } from './surroundings-controller.js';
 export function bindHostedSurroundings({ menu, game, entitled, isInGame, isPlaying,
   vrSelected = () => false, changed = () => {}, vrButton, retryDialog, createAperture = createArThemeAperture }) {
   const aperture = createAperture({ app: menu.app, camera: menu.context.camera,
-    layerIndex: menu.arEnvironment.layerIndex });
+    layerIndex: menu.arEnvironment.layerIndex, themeLayers: menu.arEnvironment.themeLayers });
   let signature = '', destroyed = false;
   const notify = () => {
     if (destroyed) return;
