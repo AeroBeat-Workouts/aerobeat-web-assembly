@@ -18,6 +18,10 @@ Use the shared screen host for every new Game panel and notice. Provide a workin
 
 Run `scripts/e2e-integration.mjs` with `--journey=round5-shared-exits --round5-mode=flat`, then `--round5-mode=vr`, using the usual built entry and browser. This checks Guest Account and the six main destinations from Home, including the actual Home return. Add a round trip for new destinations. Test account-only and deep-link screens with their own prerequisites.
 
+## Library → For You
+
+Free athletes see a Pro offer, not a weekly mix. Pro members and admins get a daily mix on first open. The service uses saved songs and completed plays from the last 30 days, or popular songs when there is no history. It avoids the preceding mix’s tracks and aims for 3–4 songs lasting 15–25 minutes. Open any of the last seven mixes to replay its original song order. Each card uses the first song’s artwork when available.
+
 ## Signed achievements
 
 Settings → Achievements reads the signed-in athlete's current server collection when opened. All includes workout, seasonal and level awards returned by the service; Earned uses the server's award timestamp, regardless of Pro status. Switching accounts or signing out clears the displayed collection. Failed reads never grant an award; reopen Achievements to retry. Guest rows are informational only. Opening this screen does not record a workout or change rewards.

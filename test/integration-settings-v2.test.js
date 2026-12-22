@@ -348,6 +348,40 @@ test('Library resolves playlist art on refresh without replacing the native sele
   }
 });
 
+test('For You gates requests, drops stale history and replays a dated private queue', async () => {
+  const free = { libraryState: { filter: 'for-you' }, libraryOwner: 'a', signedIn: true, paid: false };
+  const pro = { ...free, paid: true };
+  const pending = [];
+  const f = fixture(renderLibraryV2, free, { callbacks: {
+    request: path => new Promise(resolve => pending.push({ path, resolve })),
+  } });
+  const mixes = ['11', '12'].map(day => ({ id: `private-${day}`, date: `2026-12-${day}`, title: 'For You',
+    cover: 'https://example.org/art.jpg', songs: [day, '21', '31'].map(mapId => ({ provider: 'beatsaver', mapId })) }));
+  const respond = async (status = 200) => {
+    const request = pending.shift();
+    assert.equal(request.path, '/v1/workouts/for-you');
+    request.resolve({ status, body: { mixes, workout: mixes[1] } });
+    await new Promise(resolve => setImmediate(resolve));
+  };
+  try {
+    assert.ok(f.find('library-for-you-pro'));
+    f.screen.update({ ...free, signedIn: false });
+    assert.equal(pending.length, 0);
+    f.screen.update(pro); f.screen.update(free); await respond();
+    assert.ok(f.find('library-for-you-pro')); assert.equal(f.find('search-result-0'), undefined);
+    f.screen.update(pro); await respond();
+    assert.match(f.find('search-result-0').readPlaylist().name, /2026-12-12/);
+    f.select('search-result-1');
+    const playlist = f.calls.at(-1)[1];
+    assert.equal(playlist.id, 'private-11'); assert.equal(playlist.generated, true);
+    assert.deepEqual(playlist.maps.map(m => m.id), ['11', '21', '31']);
+    f.screen.update({ ...pro, libraryOwner: 'b' });
+    assert.equal(f.find('search-result-1'), undefined);
+    await respond(403); assert.ok(f.find('library-for-you-pro'));
+    assert.equal(pending.length, 0);
+  } finally { f.cleanup(); }
+});
+
 for (const filter of ['popular', 'for-you']) {
   test(`${filter} paints playlist or opening song artwork before selection`, async t => {
     const fetchMock = t.mock.method(globalThis, 'fetch', async () => Response.json({}));
@@ -355,9 +389,9 @@ for (const filter of ['popular', 'for-you']) {
     const songs = [{ provider: 'beatsaver', mapId: '63ea', title: 'First', cover: opener },
       { provider: 'beatsaver', mapId: 'a83b', title: 'Second' }];
     for (const cover of [undefined, playlist]) {
-      const record = { title: 'Workout', songs, cover };
-      const body = filter === 'popular' ? { playlists: [{ ...record, id: 'friday' }] } : { state: 'ready', workout: record };
-      const f = fixture(renderLibraryV2, { libraryState: { filter } }, { callbacks: {
+      const record = { id: 'friday', date: '2026-12-11', title: 'Workout', songs, cover };
+      const body = filter === 'popular' ? { playlists: [record] } : { workout: record, mixes: [record] };
+      const f = fixture(renderLibraryV2, { paid: true, signedIn: true, libraryState: { filter } }, { callbacks: {
         request: async () => ({ status: 200, body }), imageFor: url => ({ width: 64, height: 64, url }),
       } });
       try {
