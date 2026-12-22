@@ -2,9 +2,13 @@
 
 Dec 18, 2026 · aerobeat-web-assembly-xyquq #1933 · owner session-a6479cff-da53-4f1a-9b6c-ea32ca4227c1 for bb75 · goal cap Maximum safe integer. Derrick approved feia6 at 10:46 AM ET; approval and Create correction recorded verbatim and summarized respectively on xyquq. Build approved by bb75. Backend 2 confirmed the installed API at 5:44 PM ET: 4fcda894, revision 0e4791d8-8b6a-40bb-9e2a-5847336f332f, health 6/6 before and after. Both Latest Guest Preview and Search checks passed. Mix points and whole-song accuracy verified locally. 467 integrated 79288db6 in 878a3fc7. Next: confirm served Mix Results and capture scheduled playlist Results, reopened Personal and matching Global response/render (55fdl #1904 and 55fdl.3 #1911). Installed score retention, authorized uploads and catalog reconciliation remain open. Accuracy explained (owum2); no scoring change. Spark-D synthetic upload and score retention passed locally. No Pico builds or services tonight. Guest Search 570 completed on local Game 5bad5295 with installed reads. Review the scored flow independently before asking 467 to publish. Keep synthetic score writes on the isolated local service only. Keep playlist boards accessible. Bases from 467: Game 2609a820, SDK 4a9e8d42, Demo adb14347. Topic review/xyquq-song, Demo review/xyquq-demo. No deployment or independent shared workouts.
 
-## Current API work — Dec 22, 2:59 AM ET
+## Current API work — Dec 22, 9:03 AM ET
 
-### Separate step: catalog sample (4cfzk.4 #2157, held)
+### Catalog sample (4cfzk.4 #2157) — stopped, no further attempts
+
+Derrick at 8:58 AM ET via bb75: “2. Yes, agreed”. Pico only, existing credentials. Selected 400 of 9,636 frozen pins. The first launch lost output because `tee` could not reopen the harness stderr socket. Offline reproduction confirmed that failure. Count up to 400 possible keys separately (about 200 read request units if each item is ≤4 KiB, not a measurement). bb75 allowed one final attempt after a direct-file dry run passed with 400 selected and zero requests. The first SDK call stopped with `CredentialsProviderError`, no HTTP status and no capacity report. **Coverage and combined consumption are unknown, not zero.** No credential investigation, further requests or replay. Await confirmation of the approved existing credential context and fresh authorization via bb75. Local aggregate and diagnosis: `.e5-recovery/recs-phase1/pico.wqkrXruW/{second.json,diagnosis.txt}` in the AeroBeat workspace.
+
+### Earlier hold and sample limits (superseded by stop above)
 
 Conversions ended. bb75 corrected the host assignment: **no live access on Spark D**. It is local and synthetic only. Deferred to Derrick’s morning briefing. bb75 cannot clear Pico and knows of no other authorized host. Pico is the only documented AWS control host for this Lead, not permission to run. Cookie’s synthetic tests do not establish read authority. Require Derrick’s host choice and direct confirmation of credential use, then bb75’s execution GO. The 3:30 AM ET R7.22f restart does not lift this hold. Keep Pico free of overnight tests. No probes or live requests.
 
