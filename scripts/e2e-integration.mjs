@@ -1600,7 +1600,7 @@ async function playlistComplete(J) {
   const back = await until(page, () => Boolean((/** @type {any} */ (window)).__pcWatch.results), null, 30000);
   await J.shot(`${tag}-vr-filling`);
   const award = await until(page, () => Boolean((/** @type {any} */ (window)).__pcWatch.confetti), null, mode === 'fever' ? 9000 : 6000);
-  if (award) await J.shot(`${tag}-vr-fever-confetti`);
+  if (award) { await until(page, () => [...(/** @type {any} */ (window)).__integration.round5.kit.items].some((p) => p.key === 'results-confetti' && p.alive && p.show >= .99), null, 3000); await sleep(500); await J.shot(`${tag}-vr-fever-confetti`); }
   const facts = await ev(() => { const x = (/** @type {any} */ (window)).__integration, w = x.state.lastResult?.workout; return w && { grade: w.grade, accuracy: w.accuracy, perfect: w.perfect, complete: w.complete, feverShare: w.feverShare, feverAward: w.feverAward, bombs: w.bombs, walls: w.walls, songs: w.songs.map((s) => [s.title, s.grade, s.score, s.partial, s.bombs, s.walls]), modifiers: w.modifiers, multiplier: w.multiplier, active: x.menu.xr.active }; });
   must(`${J.j} 5 the run ends on Playlist Complete inside VR`, back && facts?.active && facts.songs.length === 4, JSON.stringify(facts));
   must(`${J.j} 5a S only for a perfect run`, facts && (facts.grade === 'S') === facts.perfect, JSON.stringify(facts));
@@ -1627,15 +1627,10 @@ async function playlistComplete(J) {
   await J.shot(`${tag}-vr-review`);
   await pressVr('results-review'); await sleep(600);
   // 10. Leave VR: the same results render with the flat (2D) layout.
-  // The in-VR Exit VR pill (as the vr journey): aim, hold the trigger until the session ends, release.
-  await ev(() => (/** @type {any} */ (window)).__xrDevice.controllers.right.quaternion.set(0, 1, 0, 0)); await sleep(250);
-  await ev(() => { const x = (/** @type {any} */ (window)).__integration, d = /** @type {any} */ (window).__xrDevice, c = d.controllers.right, R = x.menu.context.camera.parent.getPosition(), h = d.position;
-    c.position.set(h.x + 0.18, h.y - 0.35, h.z - 0.25); const t = x.menu.exitVr.getPosition(), o = { x: R.x + c.position.x, y: R.y + c.position.y, z: R.z + c.position.z };
-    let v = { x: t.x - o.x, y: t.y - o.y, z: t.z - o.z }; const L = Math.hypot(v.x, v.y, v.z); v = { x: v.x / L, y: v.y / L, z: v.z / L };
-    let q = [v.y, -v.x, 0, 1 - v.z]; const n = Math.hypot(...q); q = q.map((e) => e / n); c.quaternion.set(q[0], q[1], q[2], q[3]); });
-  await sleep(400); await trigger(1);
+  // Results has no utility bar and the stock Exit VR pill is off in this shell: leave VR as the headset's
+  // system Exit does, by ending the real XRSession; the app must re-render the same results flat.
+  await ev(() => (/** @type {any} */ (window)).__integration.menu.app.xr.session.end());
   const left = await until(page, () => !(/** @type {any} */ (window)).__integration.menu.xr.active, null, 8000);
-  await trigger(0);
   const flat = left && await until(page, () => { const x = (/** @type {any} */ (window)).__integration; return x.round5.route === 'results' && !x.menu.moving && [...x.round5.kit.items].some((p) => p.key === 'results-grade-panel' && p.alive && !p.removing); }, null, 15000);
   must(`${J.j} 10 Exit VR: flat (2D) shows the same Playlist Complete`, flat, JSON.stringify(await ev(() => { const x = (/** @type {any} */ (window)).__integration; return { xr: x.menu.xr.active, route: x.round5.route, utility: [...x.round5.kit.items].filter((p) => p.alive && /^v2-utility/.test(p.key ?? '')).map((p) => p.key) }; })));
   await settle(J, 1500); await J.shot(`${tag}-flat`);
