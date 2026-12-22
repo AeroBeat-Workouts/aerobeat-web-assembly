@@ -65,8 +65,9 @@ test('Shuffle changes Preview and Workout together without moving edits or mutat
 const provider = { id: 'beatsaver:63ea', provider: 'beatsaver', songName: 'Actual provider song',
   versionHash: 'd18d33e15faab989cc67b7a1ce0b03950295764f',
   previewUrl: 'https://cfcdn.beatsaver.com/d18d33e15faab989cc67b7a1ce0b03950295764f.mp3' };
-function scores(progress, signedIn = false) {
-  return previewScreenModel({ playlist: { maps: [] }, modifiers: {}, imageFor: () => null, signedIn, progress });
+function scores(progress, signedIn = false, state = 'not-completed') {
+  return previewScreenModel({ playlist: { maps: [] }, modifiers: {}, imageFor: () => null, signedIn, progress,
+    completionState: () => state });
 }
 
 test('Song boards preserve playlist completion, dates, ranks and a single self row', () => {
@@ -81,7 +82,17 @@ test('Song boards preserve playlist completion, dates, ranks and a single self r
   assert.deepEqual(progress.friends, [['You', '46,650', true, 1, progress.best.detail]]);
   assert.deepEqual(progress.global, [['Sky', '46,650', false, 1, progress.best.detail]]);
   assert.match(progress.best.detail, /2026/);
-  assert.equal(previewScreenModel({ ...view, songProgress: {}, progress: { mine } }).playlist.completed, true);
+  const boardMap = { id: 'sky' };
+  const reopened = previewScreenModel({ ...view, boardMap, songProgress: {}, progress: { mine },
+    completionState: (kind, record) => kind === 'playlist' && record === view.playlist ? 'completed' : 'not-completed' });
+  assert.equal(reopened.playlist.completed, true);
+  assert.equal(reopened.progress.completionState, 'not-completed');
+  assert.equal(reopened.progress.best, null);
+  const song = previewScreenModel({ ...view, boardMap, handle: 'Sky', songProgress: { personalFailed: true },
+    completionState: (kind, record) => kind === 'song' && record === boardMap ? 'completed' : 'failed' });
+  assert.equal(song.progress.completionState, 'completed');
+  assert.equal(song.progress.global[0][2], true);
+  assert.equal(song.progress.audienceCopy.personal.label, 'Results unavailable');
 });
 
 test('A lower graded session best does not replace an earlier device personal best', () => {
@@ -95,7 +106,7 @@ test('A lower graded session best does not replace an earlier device personal be
 
 test('Guest keeps local best separate from latest completion and sees no social scores', () => {
   const model = scores({ mine: { points: 1250, when: 'Monday' }, last: { points: 0, when: 'Tuesday' },
-    completions: 2, friends: [{ handle: 'Hidden', points: 300, when: 'Monday' }] });
+    completions: 2, friends: [{ handle: 'Hidden', points: 300, when: 'Monday' }] }, false, 'completed');
   assert.equal(model.progress.kind, 'scores');
   assert.deepEqual(model.progress.best, { label: 'Personal Best', value: '1,250', detail: 'Monday' });
   assert.deepEqual(model.progress.last, { label: 'Last', value: '0', detail: 'Tuesday' });
@@ -110,7 +121,8 @@ test('Friends ranks real bests by numeric points, not recency, without changing 
   const friends = Object.freeze([{ handle: 'Recent', points: 90, when: 'Today' },
     { handle: 'Higher', points: 2000, when: 'Yesterday' }]);
   const model = scores({ mine: { points: 400, when: 'Monday' }, friends }, true);
-  assert.deepEqual(model.progress.friends, [['Higher', '2,000', false], ['You', '400', true], ['Recent', '90', false]]);
+  assert.deepEqual(model.progress.friends, [['Higher', '2,000', false, undefined, 'Yesterday'],
+    ['You', '400', true, undefined, 'Monday'], ['Recent', '90', false, undefined, 'Today']]);
   assert.equal(model.progress.last, null);
   assert.equal(model.playlist.completedOn, 'Monday');
   assert.equal(friends[0].handle, 'Recent');

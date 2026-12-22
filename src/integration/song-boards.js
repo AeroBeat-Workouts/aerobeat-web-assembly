@@ -1,3 +1,5 @@
+import { readScore } from './score-read.js';
+
 // Uploaded audio uses mapId for package lookup only. Never share boards by file hash.
 export function songBoard(playlist, map) {
   if (map.removed) return null;
@@ -33,7 +35,7 @@ export function createSongBoards(request, refresh) {
         if (current !== board) return;
         await Promise.allSettled(audiences.map(async audience => {
           const path = `/v1/leaderboards/songs/${encodeURIComponent(id)}?audience=${audience}`;
-          const { status, body } = await request(path);
+          const { status, body } = await readScore(() => request(path), () => current === board);
           if (status === 200 && Array.isArray(body?.rows)) board[audience] = body.rows;
         }));
         if (current !== board) return;

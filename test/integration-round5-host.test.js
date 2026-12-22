@@ -11,6 +11,7 @@ import { createHash, webcrypto } from 'node:crypto';
 import { createGlobalScores, leaderboardPreference, publicSharing } from '../src/integration/global-scores.js';
 import { leaderboardBoard, leaderboardRun } from '../src/integration/leaderboard-run.js';
 import { boardChoices, createSongBoards, songBoard } from '../src/integration/song-boards.js';
+import { readScore } from '../src/integration/score-read.js';
 import { createRound5Host } from '../src/integration/round5-host.js';
 import { createFeverEnvelope } from '../src/integration/fever.js';
 import { isBodyMetricsProfile } from '@aerobeat/web-input';
@@ -77,7 +78,8 @@ test('playlist Personal reads own scores without Friends and ignores stale histo
   const vertical = /** @type {any} */ ({ playlist, route: 'preview' });
   const auth = { athlete: { id: 'one' }, api: { friends: { playlist: async () => { friendsReads++; return { friends: [] }; } } } };
   const context = vm.createContext({ vertical, auth, round5Host: { active: true }, friendsCtl: { state: { me: { enabled: false } } },
-    refreshRound5() {}, refreshScores() {}, requestScores: async () => {
+    refreshRound5() {}, refreshScores() {}, readScore, requestScores: async path => {
+      if (path === '/v1/friends/playlist/daily-1') { friendsReads++; return { status: 403 }; }
       reads++;
       if (reads === 2) auth.athlete = { id: 'two' };
       return { status: 200, body: { mine, last } };
@@ -93,9 +95,10 @@ test('playlist Personal reads own scores without Friends and ignores stale histo
   assert.equal(reads, 2);
   assert.equal(friendsReads, 0);
   context.friendsCtl.state.me.enabled = true;
-  auth.api.friends.playlist = async () => { friendsReads++; throw new Error('Friends unavailable'); };
   await context.loadPlaylistProgress(playlist);
   assert.equal(friendsReads, 1);
+  assert.equal(vertical.progress.friendsFailed, true);
+  assert.equal(vertical.progress.personalFailed, false);
   assert.equal(vertical.progress.mine.points, 4321);
   assert.equal(vertical.progress.last.points, 1234);
   assert.equal(vertical.progress.friends.length, 0);
@@ -229,7 +232,12 @@ test('signed-in Preview waits for the matching score post and drops a late read 
   const requests = [];
   c.auth.athlete = { id: 'player' };
   c.friendsCtl = { state: { me: { enabled: true } } };
-  c.auth.api.friends = { playlist: id => { requests.push(id); return read.promise; } };
+  const request = c.auth.api.request;
+  c.auth.api.request = path => {
+    if (path !== `/v1/friends/playlist/${daily.id}`) return request(path);
+    requests.push(daily.id);
+    return read.promise;
+  };
   c.vertical.playlistPost = { id: daily.id, pending: post.promise };
   c.probe.selectPlaylist(daily);
   assert.deepEqual(requests, []);
@@ -238,7 +246,7 @@ test('signed-in Preview waits for the matching score post and drops a late read 
   assert.deepEqual(requests, [daily.id]);
   c.auth.athlete = null;
   c.probe.selectPlaylist(daily);
-  read.resolve({ mine: { points: 500 }, friends: [] });
+  read.resolve({ status: 200, body: { mine: { points: 500 }, friends: [] } });
   await new Promise(setImmediate);
   assert.equal(c.primaryView().progress, undefined);
 });
@@ -290,7 +298,7 @@ function fixture({storage, search = ''} = {}) {
     musicIdentity: () => context.auth.signedIn ? context.auth.athlete?.athleteId ?? null : null,
     feverEnvelope: createFeverEnvelope(),
     createGlobalScores, leaderboardPreference, publicSharing, leaderboardBoard, leaderboardRun, crypto: webcrypto,
-    boardChoices, createSongBoards, songBoard,
+    boardChoices, createSongBoards, songBoard, readScore,
     // This host fixture has no renderer or AR-capable XR session.
     bindHostedSurroundings: () => ({ view: () => ({ available: false }), destroy() {} }),
     renderPrivacyV2: utilityIntentSpy('privacy-v2'),

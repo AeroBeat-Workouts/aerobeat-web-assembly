@@ -76,7 +76,7 @@ Full catalog workouts count once per local day, Monday through Sunday. Stopped, 
 
 ## Playlist Preview → Scoreboard → Global
 
-Preview opens on the first song. Use the arrows beside its title to cycle through songs or go left to **Playlist**. The audience stays selected. Standalone Search opens just that song. Guests can read Global and keep personal scores on this device.
+Preview opens on **Playlist** when available, otherwise the first song. Use the arrows beside the title to cycle through the available boards. The audience stays selected. Standalone Search opens just that song. Guests can read Global and keep personal scores on this device.
 
 Each song has one board across playlists, chart edits, modes and difficulties. Hover over a score to see its date. A completed song counts even if you stop the workout later. The Playlist board still requires a complete run and matches the selected modes, difficulties and chart providers. Global shows one best per athlete, up to ten entries. Ties share a rank.
 

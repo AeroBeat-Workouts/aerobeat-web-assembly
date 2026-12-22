@@ -84,6 +84,7 @@ import { startingSongScoreFactor } from './hosted-song-score.js';
 import { createGlobalScores, leaderboardPreference, publicSharing } from './global-scores.js';
 import { leaderboardBoard, leaderboardRun } from './leaderboard-run.js';
 import { boardChoices, createSongBoards, songBoard } from './song-boards.js';
+import { readScore } from './score-read.js';
 import { completedWorkout, workoutBoard } from "./workout-result.js";
 import { workoutGrade } from "@aerobeat/web-ui/screens";
 const sessionBoards = new Map();
@@ -1549,8 +1550,10 @@ function primaryView() {
     const globalScores = !board ? null : song ? { rows: song.global, loading: song.loading } : publicBoard.select(vertical.playlist, selection,
       vertical.playlistPost?.id === vertical.playlist.id ? vertical.playlistPost.pending : undefined);
     const songProgress = song && (auth.athlete ? { mine: song.personal?.[0], last: song.personal?.[1],
-      friends: song.friends, loading: song.loading } : guestProgress(pickerStorage(), `song:${board.id}`) ?? {});
+      friends: song.friends, loading: song.loading, personalFailed: !song.loading && !song.personal,
+      friendsDisabled: !song.friendsEnabled, friendsFailed: !song.loading && !song.friends } : guestProgress(pickerStorage(), `song:${board.id}`) ?? {});
     return { ...view, model: previewScreenModel({ ...view, globalScores, songProgress, completedSongs, boardTitle: board?.title,
+      boardMap: song && vertical.playlist.maps.find(map => songBoard(vertical.playlist, map)?.id === board.id),
       selectedSongId: song ? board?.id : null,
       boardCanCycle: boards.length > 1, charts: vertical.charts, sessionBoard: board && !song && sessionBoards.get(boardKey(vertical.playlist)),
       playlist: vertical.playlist, saved: playlistSaved(vertical.playlist), songEdits: vertical.songEdits, previewOrder: vertical.previewOrder,
@@ -1635,7 +1638,8 @@ function selectPlaylist(playlist, initialSongId = null) {
   vertical.progress = auth.athlete ? undefined : guestProgress(pickerStorage(), playlist.id);
   vertical.progressMine = null;
   const boards = boardChoices(playlist);
-  vertical.boardSongId = boards.find(item => item.id)?.id;
+  // Playlist comes first when available; song-only previews start on their first song.
+  vertical.boardSongId = boards[0]?.id;
   songBoards.reset();
   publicBoard.reset();
   showRound5("preview", typeof initialSongId === "string" ? { initialSongId } : null);
@@ -1652,19 +1656,23 @@ const songBoards = createSongBoards(requestScores, refreshScores);
 async function loadPlaylistProgress(playlist) {
   const athlete = auth.athlete;
   if (!athlete || athlete.ageRequired) return;
-  vertical.progress = { loading: true }; refreshScores();
-  const current = () => auth.athlete === athlete && vertical.playlist === playlist && round5Host?.active && vertical.route === 'preview';
+  const friendsDisabled = !friendsCtl?.state.me?.enabled;
+  const progress = vertical.progress = { loading: true, friendsDisabled };
+  refreshScores();
+  const current = () => vertical.progress === progress && auth.athlete === athlete && vertical.playlist === playlist && round5Host?.active && vertical.route === 'preview';
   if (vertical.playlistPost?.id === playlist.id) await vertical.playlistPost.pending;
   if (!current()) return;
   const [personal, shared] = await Promise.all([
-    requestScores(`/v1/leaderboards/playlists/${encodeURIComponent(playlist.id)}?audience=personal`).catch(() => null),
-    friendsCtl?.state.me?.enabled ? auth.api.friends.playlist(playlist.id).catch(() => null) : null,
+    readScore(() => requestScores(`/v1/leaderboards/playlists/${encodeURIComponent(playlist.id)}?audience=personal`), current),
+    friendsDisabled ? null : readScore(() => requestScores(`/v1/friends/playlist/${encodeURIComponent(playlist.id)}`), current),
   ]);
   if (!current()) return;
-  const history = personal?.status === 200 ? personal.body : shared;
+  const history = personal?.status === 200 ? personal.body : null;
+  const friends = shared?.status === 200 ? shared.body?.friends : null;
   vertical.progressMine = history?.mine ?? null;
-  vertical.progress = { mine: vertical.progressMine, last: history?.last,
-    friends: friendsCtl?.state.me?.enabled ? shared?.friends ?? [] : [] };
+  vertical.progress = { mine: vertical.progressMine, last: history?.last, completions: history?.completions,
+    personalFailed: !history || typeof history !== 'object' || !('mine' in history && 'last' in history), friendsDisabled,
+    friendsFailed: !friendsDisabled && !Array.isArray(friends), friends: Array.isArray(friends) ? friends : [] };
   refreshScores();
 }
 // Three independent axes; knees belongs to game setup, never the six WorkoutModifiers.
