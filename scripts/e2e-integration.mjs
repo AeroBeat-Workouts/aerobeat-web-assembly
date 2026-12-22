@@ -1580,7 +1580,7 @@ async function playlistComplete(J) {
     x.startRun('play', { ...p, id: 'e2e-playlist-complete', name: 'Short Sounds Mix', maps }, maps, true); });
   for (let song = 0; song < 4; song++) {
     const on = await until(page, (i) => { const x = (/** @type {any} */ (window)).__integration, s = x.game.graph.gameplay.getSnapshot().session?.state; return x.state.run?.position === i && ['calibrating', 'countdown', 'playing'].includes(s); }, song, 180000);
-    must(`${J.j} 3.${song} song ${song + 1} starts in VR`, on, JSON.stringify(await gameState(J)));
+    must(`${J.j} 3.${song} song ${song + 1} starts in VR`, on, JSON.stringify({ ...(await gameState(J)), preparation: await ev(() => { const r = (/** @type {any} */ (window)).__integration.state.run, p = r?.preparation; return p ? { status: p.status, phase: p.phase, loaded: p.loadedBytes, total: p.totalBytes, error: String(p.error?.message ?? p.error ?? '') } : { none: true, started: r?.hostedStarted ?? null }; }), route: await ev(() => (/** @type {any} */ (window)).__integration.round5.route), errors: J.errors.slice(-5) }));
     if (await ev(() => (/** @type {any} */ (document.querySelector('aero-game'))).graph.gameplay.getSnapshot().session?.state === 'calibrating')) {
       await tpose(); await sleep(300); await squeeze(1);
       await until(page, () => (/** @type {any} */ (document.querySelector('aero-game'))).graph.gameplay.getSnapshot().session?.state !== 'calibrating', null, 20000);
