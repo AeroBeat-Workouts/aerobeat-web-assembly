@@ -274,17 +274,38 @@ rc_candidates() { # current release-candidate URLs (integration.html under /revi
 }
 
 # Manual conversion only: use the exact tested output without invoking the Spark worker.
-manual_mock() {
-  local action=$1 dir=${2:-} old=$STATE/mock-rollback key pin current out=$STATE/out-mock
+manual_lock() {
   exec 9>"$STATE/deploy.lock"; flock -n 9 || { log 'stop deploy-loop first'; return 1; }
   local now; now=$(date +%s)
   [[ ! -e $STATE/hold-deploys-until || $(<"$STATE/hold-deploys-until") -le $now ]] || return 1
   [[ -s $STATE/pause-until && $(<"$STATE/pause-until") -gt $now ]] || { log 'pause test-loop first'; return 1; }
+}
+
+manual_game() {
+  local dir=$2 game=$3 ui=$4 stage
+  manual_lock
+  [[ $game =~ ^[0-9a-f]{40}$ && $ui =~ ^[0-9a-f]{40}$ ]] || return 1
+  [[ -s $dir/integration.html && -s $dir/status.json && -d $STATE/out-game ]] || return 1
+  jq -e --arg g "$game" --arg u "$ui" '.kind=="game" and .source==$g and .ui==$u' "$dir/latest.json" >/dev/null
+  git -C "$MIRRORS/aerobeat-web-assembly.git" cat-file -e "$game:scripts/release-fingerprint.js"
+  stage=$(mktemp -d "$STATE/game-stage.XXXXXXXX")
+  cp -R "$dir/." "$stage/"
+  publish "$stage" review/latest-game integration.html
+  mv "$STATE/out-game" "$stage.previous"
+  mv "$stage" "$STATE/out-game"
+  printf '%s %s\n' "$game" "$ui" > "$STATE/game.deployed"
+  log "install-game: $game $ui; verify edge before installing Demo"
+}
+
+manual_mock() {
+  local action=$1 dir=${2:-} old=$STATE/mock-rollback key pin current out=$STATE/out-mock game_ui
+  manual_lock
   current=$(<"$STATE/mock.deployed")
   if [[ $action == install-mock ]]; then
     pin=$(mock_renderer)
     key=$(jq -er 'select(.kind=="mock") | [.source,.renderer,.ui] | join(" ")' "$dir/latest.json")
-    [[ $key == "${current%% *} $pin ${current##* }" && $current == "${current%% *} ${current##* }" ]] || return 1
+    read -r _ game_ui < "$STATE/game.deployed"
+    [[ $game_ui =~ ^[0-9a-f]{40}$ && $key == "${current%% *} $pin $game_ui" && $current == "${current%% *} ${current##* }" ]] || return 1
     [[ -s $dir/index.html && -s $dir/status.json ]] || return 1
     mkdir "$old"
     cp -a "$out" "$old/out"
@@ -307,6 +328,7 @@ manual_mock() {
 }
 
 case "${1:-}" in
+  install-game) manual_game "$@" ;;
   install-mock|rollback-mock) manual_mock "$@" ;;
   deploy-once) for k in ${2:-game mock}; do FORCE=1 deploy "$k" || true; done ;;
   test-once) test_kind "$2" "${3:-}" ;;

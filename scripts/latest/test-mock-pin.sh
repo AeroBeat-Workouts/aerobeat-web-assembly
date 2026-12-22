@@ -42,4 +42,19 @@ bash "$watch" rollback-mock
 [[ $(<"$s/mock.deployed") == "$source_sha $ui" && $(<"$s/out-mock/index.html") == old ]]
 jq -e '.pass==5' "$s/out-mock/status.json" >/dev/null
 awk '!/review\/latest-ui\// && !/review\/latest-ui / {exit 1} /s3 cp .*index.html/ {n++} END {if(n!=2) exit 1}' "$s/calls"
-echo 'PASS: pause, deploy lock, installed renderer, Demo-only install and rollback'
+# Game and UI now move together. Demo must reject the stale UI even with the new pin.
+game=$(git -C "$repo" rev-parse HEAD); next_ui=$(printf '%040d' 5)
+mkdir "$s/out-game" "$s/game"
+echo game > "$s/game/integration.html"; echo '{"pending":true}' > "$s/game/status.json"
+printf '{"kind":"game","source":"%s","ui":"%s"}\n' "$game" "$next_ui" > "$s/game/latest.json"
+mv "$s/mock-rollback" "$s/first-rollback"; mv "$s/calls" "$s/first-calls"
+if bash "$watch" install-game "$s/game" "$game" "$ui"; then exit 1; fi
+[[ ! -e $s/calls ]]
+bash "$watch" install-game "$s/game" "$game" "$next_ui"
+[[ $(<"$s/game.deployed") == "$game $next_ui" && $(<"$s/out-game/integration.html") == game ]]
+awk '!/review\/latest-game[ /]/ {exit 1} /s3 cp .*integration.html/ {n++} END {if(n!=1) exit 1}' "$s/calls"
+metadata "$pin"
+if install_demo; then exit 1; fi
+ui=$next_ui; metadata "$pin"; install_demo
+[[ $(<"$s/mock.deployed") == "$source_sha $pin $next_ui" ]]
+echo 'PASS: pause, deploy lock, installed renderer, Demo rollback, Game-first UI change'
