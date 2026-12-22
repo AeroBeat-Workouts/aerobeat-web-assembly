@@ -1,0 +1,16 @@
+# Playlist Complete: restore the reveal and correct Fever
+Active · Dec 22 · owner session-dd3b5131-dceb-44e7-a05a-ef9ac29c3702 · maximum safe integer goal rounds.
+
+Decision: preserve the settled two-panel design. Next: report causes to bb75 before edits. Independent fixes, separate handoffs. References: Dec 22 Quest 3 reports in linked Assembly tickets; Dec 17 R4 Fever design; live Game 06b64673 and UI efdc0303. Tracker here: motion-flat, motion-xr, fever-path, fever-screen, latest.
+
+1. Claimed aerobeat-web-assembly-676w0 and aerobeat-web-assembly-pfgjx. Isolated results22/motion (UI) and results22/fever (Game).
+2. Trace UI results-playlist and host clock against earlier reveal. Trace gameplay to results and saved data; check original Fever rules.
+3. Restore stagger and grade steps without per-frame VR uploads. Test leave, skip, reduced motion. Exercise known Fever intervals through real results and multiple songs. Capture timed baseline and fixed flat and IWER frames plus settled comparison. Spark D only under Backend3, CPU 4 cores nice 19 under 8 GiB, one browser with shared lock, offline API fixtures. No headset or release access.
+4. Check affected docs, record results here, get independent build review, push isolated topics and send evidence to bb75. Only 81cf publishes after GO. Close after Derrick accepts both on Latest.
+
+## Source diagnosis, Dec 22
+Fever trace researcher c70159d0-4372-4bd7-bb55-950cfbfe51d7 verified running. Scope: read-only gameplay → results → saved data, modes and original definition.
+
+676w0: Quest report says the songs and ring no longer animate in sequence. Expected one reveal per song and one revolution per grade. UI a877117 replaced results-workout.js with results-playlist.js. Rows at 246–251 share one panel; kit.js:831 forces the same show value. The old .52 s per song + .62 s per grade clock is gone on both platforms. The replacement independently eases to 90% in 1.7 s and settles over 1.9 s. Only reduced motion explicitly starts settled (152–154). No attempted fixes yet. Reproduce by completing multiple songs; sample first visible frame and subsequent song boundaries to distinguish a missed tick or late mount from the shortened tween. Restore the old schedule without redrawing the whole list. Verify UI timing, settled state and upload cadence on both surfaces. Ring visibility on the physical device remains unknown.
+
+pfgjx: expected cumulative ×8 time between first and last notes including regains; playlist weighted by played time. Pinned Content c36e4d72 src/content-runtime.js:802–813 nests type inside authoredBeat. Game src/song-fever.js:8–19 skips every ordinary note, leaving infinite bounds and empty intervals even after sustained Fever. This precedes any UI rounding or save. Existing tests used top-level type; no prior fix attempted. On manual exit app.js:724–730 also substitutes the raw partition for the hosted summary, losing time and Fever. Verify converted charts with loss/regain and early exit, camera and XR. Read nested types, Mixed segments and hosted summary. Keep unavailable distinct from a measured zero. Test worker c70159d0-4372-4bd7-bb55-950cfbfe51d7 and offline capture author b8a0d192-0c7e-477a-bd94-81ac6d6108ed verified running. Spark D Backend3 c526cf62009b48be9f38d9452fcdf60a, scratch ~/results22-dd3b-eVSl. No published changes.
