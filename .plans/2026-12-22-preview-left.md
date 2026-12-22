@@ -2,7 +2,7 @@
 
 In progress · aerobeat-web-assembly-fmzs2 · session-1916e207-b959-47b5-9d19-a0b68fb43901 · Goal cap: Maximum safe integer
 
-**Decision:** Keep the approved left panel. Completion must agree with covers even when scores cannot load. Open playlist Personal first where available. Show only supplied counts. Derrick approved A at 4:46 PM ET Dec 22 via bb75. Show the winning run’s Results grade and explicit Fever award, or the legacy check, with slightly more space above Best. Keep song Best and Latest. Save grade, accuracy and feverKept only on future full finishes. No inference or backfill. Local review finished. Await bb75’s single decision, API first then Game. Do not publish. Mirror: Assembly #2192.
+**Decision:** Keep the approved left panel. Completion must agree with covers even when scores cannot load. Open playlist Personal first where available. Show only supplied counts. Derrick approved A at 4:46 PM ET Dec 22 via bb75. Show the winning run’s Results grade and explicit Fever award, or the legacy check, with slightly more space above Best. Keep song Best and Latest. Save grade, accuracy and feverKept only on future full finishes. No inference or backfill. Local review finished. Dec 22, 6:27 PM ET: bb75 gave GO. a647 deploys the API first. After a clean API watch, 81cf publishes Game and UI with the next candidate. Sent 81cf both pins and the release fingerprint reminder. Stand by for integration questions, Latest verification and Derrick’s acceptance. No deployment by this Lead. Mirror: Assembly #2192.
 
 ## Local handoff · Dec 22, 6:23 PM ET
 
