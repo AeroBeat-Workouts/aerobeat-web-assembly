@@ -1,6 +1,10 @@
 # Restore Home weekly workout progress
 
-## Dec 21 — waiting for signed Home totals from integration owner 467
+## Dec 22 — waiting for signed Home totals from integration owner 467
+
+12:12 AM ET: Guest passed Game `B9bhYv7u` 5/5 and demo `G1-SW2b-` 3/3 on desktop and emulated phone. Stats stayed read-only. Sleigh Bell Swing artwork and navigation worked. Desktop Game Activity still showed Unavailable. Loaded scripts matched both deployment checks. Evidence: `/tmp/home-b1916/latest220010`.
+
+## Dec 21 — Guest checks
 
 11:22 PM ET: Guest Game `DZctTtAy` passed 5/5 on desktop and emulated phone. Stats stayed read-only and carousel navigation worked. Activity still showed Unavailable on desktop. Demo `BCnNJ6rd` was unchanged and not rerun. Evidence: `/tmp/home-b1916/latest212306`.
 
