@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { workoutGrade } from '@aerobeat/web-ui/screens';
-import { completedWorkout } from '../src/integration/workout-result.js';
-import { hostedSongScore } from '../src/integration/hosted-song-score.js';
+import { completedWorkout, hazardHits } from '../src/integration/workout-result.js';
+import { appliedScoreModifiers, hostedSongScore } from '../src/integration/hosted-song-score.js';
 import { songPlayEvent } from '../src/athlete-adaptive.js';
 import { activeWorkoutHand } from '../src/workout-modifiers.js';
 
@@ -25,6 +25,9 @@ const gameplay = {
 test('Auto counts both sides of committed seams, assigning simultaneous targets to the incoming chart', () => {
   const swapped = { ...gameplay, chartSwaps: [{ switchAtMs: 10, toPackageId: 'hard' }] };
   assert.deepEqual(hostedSongScore(swapped, packages, 'xr'), { score: 133, songRankable: true });
+  assert.deepEqual(appliedScoreModifiers(swapped, packages, 'xr', { speed: 1.25, ghostNotes: true }),
+    { speed: 1.25, ghostNotes: true, removedObstacles: false, removedFlowBombs: false });
+  assert.equal(appliedScoreModifiers(swapped, packages, 'camera'), null);
   assert.deepEqual(hostedSongScore(swapped, packages, 'camera'), { score: 100, songRankable: false });
 });
 
@@ -47,8 +50,8 @@ const source = readFileSync(new URL('../src/index.js', import.meta.url), 'utf8')
 const methods = source.slice(source.indexOf('  finishAdaptiveSong(reason) {'), source.indexOf('  /** Host playlist option for the next Play'));
 const end = source.slice(source.indexOf('  endHostedPlay(reason ='), source.indexOf('  /** The PlayCanvas module'));
 const Native = vm.runInNewContext(`class Native { ${methods} ${end} }; Native`, {
-  hostedSongScore, activeWorkoutHand, crypto, songPlayEvent, console, CustomEvent,
-  libraryPackageTarget: () => ({ difficultyId: 'Easy' }), difficultyLevels: { Easy: 2 }, songActivity: () => ({}),
+  hostedSongScore, appliedScoreModifiers, activeWorkoutHand, crypto, songPlayEvent, console, CustomEvent,
+  libraryPackageTarget: () => ({ difficultyId: 'Easy' }), difficultyLevels: { Easy: 2 }, songActivity: () => ({}), hazardHits,
   recordAdaptiveSong: () => ({ counted: true, ratingKey: 'flow-vr', songSeconds: 90, accuracy: 90, avgStars: 3, rating: { before: 1, after: 2 } }),
 });
 function finish({ metadata = packages, signedIn = true, eligible = true, adaptive = true, selectedVariant, kneePlans, provider, chartSwaps, mixed = false, scorePartitions = gameplay.scorePartitions } = {}) {
