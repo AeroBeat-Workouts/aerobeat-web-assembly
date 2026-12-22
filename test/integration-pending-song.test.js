@@ -214,3 +214,33 @@ test('o68eh: a foreground song joining its queued background download shows the 
   downloaded();
   assert.equal((await result).collectionId, 'c');
 });
+
+test('o68eh: a background job failing under a joined foreground is not handed over; the foreground prepares fresh', async () => {
+  let posts = 0, failed = false;
+  const api = createApiClient({ signedIn: () => true, getToken: () => 'unit', fetch: async (input, options = {}) => {
+    const path = new URL(input).pathname;
+    if (options.method === 'POST') return Response.json({ state: 'queued' }, { status: 202, headers: { location: `/v1/requests/job-${++posts}` } });
+    if (path === '/v1/requests/job-1') return Response.json({ state: failed ? 'failed' : 'leased' });
+    if (path.startsWith('/v1/requests/')) return Response.json({ state: 'queued' });
+    return Response.json({ code: 'provider_not_found' }, { status: 404 });
+  } });
+  const source = (song, via, options) => prepareApiSong(api, song, { ...options, importPackages: null, importConverted: async () => ({}) }, () => {}, via);
+  const run = { recipe: {}, purpose: 'play', position: 0, map: {}, queue: [{}, map] };
+  const context = vm.createContext({ state: { run }, run, selectedApiRecipe: () => null, songPreparationWait, workoutSongKey: () => 'key', menu: null,
+    nextSong: { holds: () => false }, apiContent: { isApiSong: () => true, download: source, prepare: source }, preparationFailureDetails: error => error.message,
+    console: { warn() {} }, AbortController });
+  vm.runInContext(`${hook('prepareWorkoutSong')}\n${hook('downloadRemainingSongs')}\nglobalThis.prepare = prepareWorkoutSong; globalThis.downloadAll = downloadRemainingSongs;`, context);
+  const downloading = context.downloadAll(run, 'playlist');
+  await new Promise(resolve => setTimeout(resolve, 1200));
+  assert.equal(posts, 1); assert.equal(run.pendingDownload.job.state, 'leased');
+  const seen = [], owner = createNextSongPreparation((song, via, options) => context.prepare(song, via, options, run));
+  const controller = new AbortController();
+  const foreground = owner.take(run, map, 'playlist', { signal: controller.signal, onProgress: progress => { if (progress.job) seen.push([progress.job.location, progress.job.state]); } });
+  const cancelled = assert.rejects(foreground, { name: 'AbortError' });
+  await settle(); failed = true;
+  await downloading; await new Promise(resolve => setTimeout(resolve, 100));
+  assert.ok(!seen.some(([, state]) => state === 'failed'), 'the failed background job never reaches the foreground');
+  assert.deepEqual(seen.at(-1), ['/v1/requests/job-2', 'queued'], 'the foreground submits again and waits on the new job');
+  assert.equal(posts, 2, 'one background POST, one foreground POST');
+  controller.abort(); await cancelled;
+});

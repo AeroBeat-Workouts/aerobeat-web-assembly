@@ -421,8 +421,11 @@ async function resolveSongJob(api, song, ports, selector, via, initialPick) {
       await pollDelay(ports.signal, performance.now() - started < 180000 ? 1000 : 5000);
       await songCheckpoint(ports);
       let error;
+      // A hung connection counts as one transient error.
+      const hung = new AbortController();
+      const timer = setTimeout(() => hung.abort(new DOMException('Song job poll timed out', 'TimeoutError')), 30000);
       try {
-        response = await api.getJson(location, { signal: ports.signal });
+        response = await api.getJson(location, { signal: ports.signal ? AbortSignal.any([ports.signal, hung.signal]) : hung.signal });
         // A null body is a response cut off or garbled in transit.
         if (!(response.status === 429 || response.status >= 500 || ([200, 202].includes(response.status) && !response.body))) break;
         error = preparationServiceError(response);
@@ -430,7 +433,7 @@ async function resolveSongJob(api, song, ports, selector, via, initialPick) {
         ports.signal?.throwIfAborted();
         if (caught?.name === 'AbortError') throw caught;
         error = caught;
-      }
+      } finally { clearTimeout(timer); }
       if (failures >= 5) throw error;
     }
     // A job record that vanished mid-poll is not proof the variant is missing.

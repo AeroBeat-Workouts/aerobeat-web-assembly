@@ -634,6 +634,48 @@ test('Retry after repeated request errors rejoins the same job with GET only', a
   assert.equal(calls.slice(before).find(call => call.at !== undefined).method, 'GET');
 });
 
+const hang = () => new Promise(() => {});
+
+test('one hung poll times out after 30s and the next poll succeeds', async t => {
+  const clock = fakeClock(t);
+  let index = 0;
+  const { api, polls, posts } = jobApi(clock, () => index++ ? Response.json({ state: 'done', chartKey: 'k', packageSha256: 'd' }) : hang());
+  let failure;
+  prepareApiSong(api, map, { pick: noFallback, importPackages: noFallback }, () => {}).catch(error => { failure = error; });
+  await clock.run(30); assert.equal(polls().length, 1); assert.equal(failure, undefined);
+  await clock.run(3);
+  assert.deepEqual(polls().map(call => call.at), [1, 32]); assert.equal(posts(), 1);
+  assert.match(failure.message, /provider_not_found/, 'DONE was reached: only the stubbed package read failed');
+});
+
+test('five hung polls end the wait with a TimeoutError; checking again rejoins the job with GET only', async t => {
+  const clock = fakeClock(t);
+  let healthy = false, failure;
+  const { api, calls, polls, posts } = jobApi(clock, () => healthy ? Response.json({ state: 'done', chartKey: 'k', packageSha256: 'd' }) : hang());
+  const owner = createNextSongPreparation((source, via, options) => prepareApiSong(api, source, { ...options, pick: noFallback, importPackages: noFallback }, () => {}, via));
+  const run = {};
+  owner.take(run, map, 'playlist').catch(error => { failure = error; });
+  await clock.run(154); assert.equal(failure, undefined);
+  await clock.run(10);
+  assert.equal(failure.name, 'TimeoutError'); assert.equal(polls().length, 5); assert.equal(posts(), 1);
+  const before = calls.length;
+  healthy = true; owner.clear(); // What Check does before preparing again.
+  await assert.rejects(owner.take(run, map, 'playlist'), /provider_not_found/);
+  assert.equal(posts(), 1, 'never a second POST');
+  assert.equal(calls.slice(before).find(call => call.at !== undefined).method, 'GET');
+});
+
+test('abort during a hung poll passes straight through', async t => {
+  const clock = fakeClock(t), controller = new AbortController(), reason = new DOMException('unit skip', 'AbortError');
+  const { api, polls } = jobApi(clock, hang);
+  let failure;
+  prepareApiSong(api, map, { pick: noFallback, signal: controller.signal, importPackages: noFallback }, () => {}).catch(error => { failure = error; });
+  await clock.run(10); assert.equal(polls().length, 1);
+  controller.abort(reason); await turn();
+  assert.equal(failure, reason);
+  await clock.run(60); assert.equal(polls().length, 1);
+});
+
 test('queue facts keep only real boolean etaOverdue and drop times the next poll nulls', async t => {
   const clock = fakeClock(t), jobs = [];
   const script = [{ state: 'queued', etaOverdue: true, etaSeconds: 60 }, { state: 'leased', etaOverdue: 'yes', etaSeconds: null, etaSecondsMin: null },
