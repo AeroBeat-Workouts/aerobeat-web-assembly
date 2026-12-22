@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { buildTuple, createCandidate, freezeTuple, listLinkedPackages, verifyTuple } from "../scripts/release/tuple.js";
+import { buildTuple, createCandidate, freezeTuple, listLinkedPackages, pinFingerprint, verifyTuple } from "../scripts/release/tuple.js";
 import { bumpVersion, writeVersionFile } from "../scripts/release/version.js";
 import { buildNotes, section } from "../scripts/release/notes.js";
 
@@ -58,6 +58,39 @@ test("write walks file: dependencies recursively and pins commits", () => {
     ["@t/leaf", "leaf", git(leaf, "rev-parse", "HEAD"), "main", false],
     ["@t/mid", "mid", git(mid, "rev-parse", "HEAD"), "main", false]
   ]);
+});
+
+test("nested supplier snapshots use candidate pins, not Assembly or sibling HEAD", () => {
+  const name = "@aerobeat/web-renderer";
+  const directory = "aerobeat-web-renderer";
+  const renderer = repo(directory, name, { "@aerobeat/web-style": "file:../aerobeat-web-style" });
+  const style = repo("aerobeat-web-style", "@aerobeat/web-style", {});
+  const candidate = repo("nested", "@aerobeat/web-assembly", { [name]: `file:.tmp/theme-snapshots/${directory}` });
+  for (const supplier of [directory, "aerobeat-web-style"]) {
+    const staged = join(candidate, ".tmp/theme-snapshots", supplier);
+    mkdirSync(staged, { recursive: true });
+    writeFileSync(join(staged, "package.json"), readFileSync(join(root, supplier, "package.json")));
+  }
+  mkdirSync(join(candidate, "scripts"));
+  const fingerprint = join(candidate, "scripts/release-fingerprint.js");
+  const currentPin = () => `Object.freeze({ name: "${name}", directory: "${directory}", commit: "${git(renderer, "rev-parse", "HEAD")}", tree: "${git(renderer, "rev-parse", "HEAD^{tree}")}" })`;
+  const original = currentPin();
+  const commit = git(renderer, "rev-parse", "HEAD");
+  writeFileSync(fingerprint, original);
+  writeFileSync(join(candidate, "scripts/integration-suppliers.js"), `({ "@aerobeat/web-style": "${git(style, "rev-parse", "HEAD")}" })`);
+  git(candidate, "add", "scripts", ".tmp");
+  git(candidate, "commit", "-qm", "stage snapshots");
+  writeFileSync(join(renderer, "package.json"), JSON.stringify({ name, version: "2.0.0" }));
+  git(renderer, "commit", "-qam", "advance renderer");
+  const tuple = buildTuple(candidate);
+  assert.deepEqual(tuple.components[0], { name, directory, commit, version: "1.2.3", branch: "release-pin", dirty: false });
+  assert.equal(tuple.components[1].directory, "aerobeat-web-style");
+  assert.ok(verifyTuple(tuple, candidate).every((row) => row.ok));
+  assert.ok(pinFingerprint(tuple, candidate, { apply: true, log: () => {} }));
+  assert.equal(readFileSync(fingerprint, "utf8"), original);
+  writeFileSync(fingerprint, currentPin());
+  assert.equal(verifyTuple(tuple, candidate).find((row) => row.name === name)?.ok, false);
+  assert.equal(buildTuple(candidate).components[0].commit, git(renderer, "rev-parse", "HEAD"));
 });
 
 test("dirty ignores only the sole Beads ledger change", () => {

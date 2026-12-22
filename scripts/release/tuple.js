@@ -76,17 +76,20 @@ export function listLinkedPackages(repo) {
 export function buildTuple(repo) {
   const root = resolve(repo);
   const parent = dirname(root);
-  const snapshotPins = themeSnapshotPins(root);
+  const snapshotPins = supplierPins(root);
   const components = listLinkedPackages(root).map((dir) => {
-    const top = git(dir, "rev-parse", "--show-toplevel");
     const pkg = readPackage(dir);
-    // Menu themes are built from a `git archive` of their release pin (vite.integration.config.js), not the
-    // working tree: record that commit (and its package version), which is what actually ships.
-    const pinned = snapshotPins.get(pkg.name);
-    if (pinned) {
-      const version = JSON.parse(git(top, "show", `${pinned}:package.json`)).version;
-      return { name: pkg.name, directory: relative(parent, dir), version, commit: pinned, branch: "release-pin", dirty: false };
+    // An archive has no .git: asking Git in it would record Assembly's HEAD.
+    const staged = dirname(dir) === resolve(root, ".tmp/theme-snapshots");
+    const pin = snapshotPins.get(pkg.name);
+    if (staged && !pin) throw new Error(`Missing snapshot pin: ${pkg.name}`);
+    if (pin && (staged || pkg.name.startsWith("@aerobeat/theme-"))) {
+      const { directory, commit } = pin;
+      const manifest = JSON.parse(git(resolve(parent, directory), "show", `${commit}:package.json`));
+      if (manifest.name !== pkg.name) throw new Error(`Snapshot package mismatch: ${pkg.name}`);
+      return { name: pkg.name, directory, version: manifest.version, commit, branch: "release-pin", dirty: false };
     }
+    const top = git(dir, "rev-parse", "--show-toplevel");
     return { name: pkg.name, directory: relative(parent, dir), version: pkg.version, commit: git(top, "rev-parse", "HEAD"), branch: branchOf(top), dirty: isDirty(top) };
   });
   return {
@@ -99,16 +102,22 @@ export function buildTuple(repo) {
   };
 }
 
-/**
- * Theme packages the candidate builds from a pinned snapshot: name -> pinned commit in its scripts/release-fingerprint.js.
- * @param {string} root @returns {Map<string, string>}
- */
-export function themeSnapshotPins(root) {
-  const file = resolve(root, "scripts", "release-fingerprint.js");
-  /** @type {Map<string, string>} */
+/** Read the candidate's pins, not those of the tooling checkout. @param {string} root */
+function supplierPins(root) {
+  /** @type {Map<string, {directory: string, commit: string}>} */
   const pins = new Map();
-  if (!existsSync(file)) return pins;
-  for (const m of readFileSync(file, "utf8").matchAll(/name: "(@aerobeat\/theme-[^"]+)", directory: "[^"]+", commit: "([0-9a-f]{40})"/gu)) pins.set(m[1], m[2]);
+  const integration = resolve(root, "scripts/integration-suppliers.js");
+  const fingerprint = resolve(root, "scripts/release-fingerprint.js");
+  if (existsSync(integration)) {
+    for (const [, name, commit] of readFileSync(integration, "utf8").matchAll(/"@aerobeat\/([^"]+)": "([0-9a-f]{40})"/gu)) {
+      pins.set(`@aerobeat/${name}`, { directory: `aerobeat-${name}`, commit });
+    }
+  }
+  if (existsSync(fingerprint)) {
+    for (const [, name, directory, commit] of readFileSync(fingerprint, "utf8").matchAll(/name: "(@aerobeat\/[^"]+)", directory: "([^"]+)", commit: "([0-9a-f]{40})"/gu)) {
+      pins.set(name, { directory, commit });
+    }
+  }
   return pins;
 }
 
@@ -130,7 +139,11 @@ function repoPins(tuple, repo) {
  * @param {Tuple} tuple @param {string} repo
  */
 export function verifyTuple(tuple, repo) {
+  const snapshots = supplierPins(repo);
   return repoPins(tuple, repo).map((pin) => {
+    if (pin.snapshot && snapshots.get(pin.name)?.commit !== pin.commit) {
+      return { name: pin.name, pinned: pin.commit, head: snapshots.get(pin.name)?.commit ?? "missing", ok: false, note: "snapshot pin drift" };
+    }
     if (!existsSync(pin.path)) return { name: pin.name, pinned: pin.commit, head: "missing", ok: false, note: "missing checkout" };
     const head = git(pin.path, "rev-parse", "HEAD");
     if (pin.snapshot) { const has = gitOk(pin.path, "cat-file", "-e", `${pin.commit}^{commit}`); return { name: pin.name, pinned: pin.commit, head, ok: has, note: has ? "ok (built from its release-pin snapshot)" : "pinned commit missing" }; }
