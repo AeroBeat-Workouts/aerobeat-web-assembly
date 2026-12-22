@@ -1506,7 +1506,7 @@ async function vrAdvance(J) {
 
 /**
  * playlist-complete (IWER): native Setup -> Enter VR -> controller T-pose, then a real four-song Play
- * run in VR (short BeatSaver maps 1d436, 268df, 2f61, 7395) ends on Playlist Complete. Captures the
+ * run in VR (short BeatSaver maps 1d436, 268df, 2f61, 2e2c5) ends on Playlist Complete. Captures the
  * two panels while the ring fills and at rest, the list scrolled to its modifiers section, Review,
  * then leaves VR and captures the same results flat (2D), including the grade hover.
  * --pc-inject=fever|perfect|partial edits the real song results just before grading (the IWER bot
@@ -1575,7 +1575,7 @@ async function playlistComplete(J) {
   await grips([-0.2, 1.0, -0.2], [0.2, 1.0, -0.2]);
   await ev(() => { const x = (/** @type {any} */ (window)).__integration, p = x.content.recommended[0], cdn = 'https://cfcdn.beatsaver.com/';
     const maps = [['1d436', 'samsung notification sound', 'samsung', 4, '4c66af61cb7eef57913ad855f49f5e6f02479ec7'], ['268df', 'USB sound', 'Microsoft', 9, 'd61e7c6baecf7d36a10ec8511da2ebbbc6f77d36'],
-      ['2f61', 'Hakata no Shio', '', 4, '9b75a05abad66cfff5f67526c4f3121c7451087a'], ['7395', 'Bruh Sound Effect #2', 'Jame Benedict', 4, '1c30514852ae45a9651d476fe748d2c9926facfc']]
+      ['2f61', 'Hakata no Shio', '', 4, '9b75a05abad66cfff5f67526c4f3121c7451087a'], ['2e2c5', 'Metal Pipe Falling', '', 4, 'db4cd94b11f9917d304eb874549fdc0dd3ea9858']]
       .map(([id, songName, artist, seconds, hash]) => ({ id, name: songName, songName, artist, mapper: '', seconds, cover: `${cdn}${hash}.jpg` }));
     x.startRun('play', { ...p, id: 'e2e-playlist-complete', name: 'Short Sounds Mix', maps }, maps, true); });
   for (let song = 0; song < 4; song++) {
