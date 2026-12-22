@@ -7,6 +7,7 @@ export function completionKey(kind, item) {
   if (kind === 'playlist') return item.id ? `playlist:${item.id}` : null;
   const provider = item.provider ?? item.providerId ?? 'beatsaver';
   const id = provider === 'upload' ? item.songId : item.mapId ?? item.id;
+  if (provider === 'aerobeat' && typeof id === 'string' && /^[^:\s]+$/.test(id)) return `song:aerobeat:${id}`;
   if (provider === 'upload' && /^upload-[^:\s]+$/.test(id)) return `song:upload:${id}`;
   if (provider === 'beatsaver' && typeof id === 'string' && /^[a-f\d]{1,16}$/i.test(id)) return `song:beatsaver:${id.toLowerCase()}`;
   return null;

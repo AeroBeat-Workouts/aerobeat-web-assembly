@@ -29,6 +29,14 @@ test('one signed read shares Recent, normalizes song keys and isolates upload an
   assert.equal(h.state('playlist', { id: 'ab12' }), 'not-completed');
 });
 
+test('AeroBeat and BeatSaver completions use independent provider and stable map IDs', async () => {
+  const h = fixture(() => ok(song, { kind: 'song_play', song: 'aerobeat:morning' }));
+  h.ensure('a'); await h.recent();
+  assert.equal(h.state('song', { provider: 'aerobeat', mapId: 'morning' }), 'completed');
+  assert.equal(h.state('song', { provider: 'beatsaver', mapId: 'AB12' }), 'completed');
+  assert.equal(h.state('song', { provider: 'aerobeat', mapId: 'ab12' }), 'not-completed');
+});
+
 test('wait for both writes, recheck stale read and count the finished track but not a partial playlist', async () => {
   const h = fixture(() => ok(), () => ok(song));
   const a = Promise.withResolvers(), b = Promise.withResolvers();
