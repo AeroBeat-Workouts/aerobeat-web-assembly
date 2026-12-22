@@ -20,10 +20,10 @@ function playlistFromApi(record) {
 
 function feed(filter, body, today) {
   if (filter === 'for-you') {
-    if (body?.state !== 'ready' || !body.workout?.songs?.length) return [];
-    const playlist = playlistFromApi(body.workout);
-    // The UI key is not an archive ID. Preview receives the ordered maps directly.
-    return playlist ? [{ ...playlist, generated: true }] : [];
+    // Daily IDs are private. Replay the supplied queue rather than resolving a public playlist.
+    return (body?.mixes ?? []).filter(mix => mix?.id && mix.date && mix.songs?.length)
+      .map(playlistFromApi).filter(Boolean).map(p => ({ ...p, generated: true,
+        name: p.name.includes(p.date) ? p.name : `${p.name} · ${p.date}` }));
   }
   const cutoff = today ?? new Date().toISOString().slice(0, 10);
   return (body?.playlists ?? []).filter(p => p?.id && (filter !== 'daily' || (p.date && (p.date < cutoff || p.date === today))))
@@ -122,6 +122,7 @@ export function renderLibraryV2(kit, initial, actions) {
   let view = initial, state = { query: '', filter: 'recent', row: 0, ...initial.libraryState };
   let body, removed = false, epoch = 0, loading = false, error = '', remote = [];
   const visible = new Map();
+  let proRequired = false;
   const model = () => {
     const { filter, query } = state;
     // Personal feeds are menu playlists in host order (latest activity first).
@@ -132,11 +133,10 @@ export function renderLibraryV2(kit, initial, actions) {
       if (!p?.maps?.length || p.removed || p.locked || p.disabled) continue;
       if (needle && ![p.name, ...p.maps.flatMap(m => [m.songName, m.name, m.artist])]
         .some(value => value?.toLowerCase().includes(needle))) continue;
-      const id = p.id || (p.generated ? JSON.stringify(p.maps.map(m => [m.provider, m.mapId])) : null);
-      if (id && !visible.has(id)) visible.set(id, p);
+      if (p.id && !visible.has(p.id)) visible.set(p.id, p);
     }
     const results = Array.from(visible, ([id, p]) => result(id, p, actions));
-    return { ...state, results, loading, error };
+    return { ...state, results, loading, error, proRequired };
   };
   const refresh = () => { if (!removed) body?.update(model()); };
   const remember = patch => {
@@ -145,7 +145,8 @@ export function renderLibraryV2(kit, initial, actions) {
   };
   async function load() {
     const token = ++epoch, filter = state.filter;
-    const path = filter === 'recent' && !view.libraryOwner ? null : paths.get(filter);
+    proRequired = filter === 'for-you' && !(view.signedIn && view.paid);
+    const path = proRequired || (filter === 'recent' && !view.libraryOwner) ? null : paths.get(filter);
     const current = () => !removed && token === epoch;
     remote = []; error = ''; loading = Boolean(path);
     refresh();
@@ -158,6 +159,9 @@ export function renderLibraryV2(kit, initial, actions) {
       }
       const response = await actions.request(path);
       if (removed || token !== epoch) return;
+      if (filter === 'for-you' && [401, 403].includes(response.status)) {
+        proRequired = true; loading = false; refresh(); return;
+      }
       if (response.status !== 200) throw new Error('Library request failed');
       const rows = filter === 'recent' ? await recent(response.body?.plays, view, actions, current)
         : feed(filter, response.body, view.today).sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
@@ -209,6 +213,7 @@ export function renderLibraryV2(kit, initial, actions) {
     return { get parts() { return body.parts; }, reveal: options => body.reveal(options),
       update(next) {
         const changed = next.libraryOwner !== view.libraryOwner || next.signedIn !== view.signedIn || next.handle !== view.handle
+          || (state.filter === 'for-you' && next.paid !== view.paid)
           || (state.filter === 'recent' && next.music !== view.music);
         view = next;
         if (changed) void load(); else refresh();
