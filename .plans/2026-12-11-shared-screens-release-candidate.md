@@ -1,5 +1,7 @@
 # Latest shared-screen release candidate
 
+**Dec 22, 12:51 PM ET — 0ruxr #1380, offline preflight.** The old conversion required the previous Demo UI and could not install Game without Spark. Isolated pipeline `d0658c40` now installs the tested Game first and checks Demo against that Game’s UI and renderer. The offline test passed the changed UI, stale UI rejection, pause, lock and Demo rollback cases. Both services remain active and watched heads unchanged. No activation or publish until Cookie proof and fresh GO.
+
 **Dec 22, 12:30 PM ET — 0ruxr #1380, no refreeze.** Derrick confirmed via bb75 that updates can continue while he tests. Leave Quest 3 and glitch untouched. Keep the Cookie checks and fresh publish GO. Notify bb75 as soon as the served Latest Game entry and bundle match the combined build so Derrick knows when to refresh. Do not wait for Demo or final QA to send that notice. The separate Spark-D restrictions remain in force.
 
 **Dec 22, 12:22 PM ET — 0ruxr #1380, combined review build.** bb75 added Derrick’s Up Next notes 4–7 to the Cookie lane. Both changes merged cleanly. Assembly `06b64673` differs from 5ba9’s `e0039e2c` only in the renderer and UI pins. UI `efdc0303` combines `233ae23` with Latest’s For You changes. Both repos use `review/0ruxr-upnext`. Test this pair with `f1c9ad8b` and Demo `79957cc5` before asking for one publish GO. Keep the equipment-only inputs separate as a fallback.
