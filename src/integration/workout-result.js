@@ -29,11 +29,13 @@ export function scoreModifiers(songs) {
 // partly played one. The game has already applied difficulty changes to the
 // hit/miss counts; neither points nor the multiplier is a hit count.
 // S needs a perfect run: every song finished, 100% accuracy, no misses and no
-// bomb or wall hits. The Fever award is separate: Fever on for at least half of
+// bomb or wall hits. A radio song joined live (joinedAtMs > 0) is partial, and
+// only the time after joining counts. The Fever award is separate: Fever on for at least half of
 // the played playlist time, whatever the letter.
 export function completedWorkout(run, grade) {
   const { playlist, songs } = run;
   if (run.purpose !== 'play' || playlist.source === 'library' || !songs.length) return null;
+  const playedMs = s => Math.max(0, s.timelinePositionMs - (s.joinedAtMs ?? 0));
   const played = songs.filter(s => Number.isFinite(s.timelinePositionMs) && s.timelinePositionMs >= 0 && s.hits + s.misses > 0);
   if (!played.length) return null;
   const rows = played.map(s => {
@@ -41,19 +43,19 @@ export function completedWorkout(run, grade) {
     const feverIntervals = s.feverIntervals ?? null;
     const feverShare = feverIntervals === null ? null : share(feverIntervals);
     const seconds = Number.isFinite(s.map.seconds) ? s.map.seconds : null;
-    const bombs = s.bombs ?? 0, walls = s.walls ?? 0, partial = s.end !== 'completed';
-    return { title: s.map.songName, artist: s.map.artist || null, seconds, playedSeconds: s.timelinePositionMs / 1000,
+    const bombs = s.bombs ?? 0, walls = s.walls ?? 0, partial = s.end !== 'completed' || s.joinedAtMs > 0;
+    return { title: s.map.songName, artist: s.map.artist || null, seconds, playedSeconds: playedMs(s) / 1000,
       partial, score: s.score, accuracy, hits: s.hits, misses: s.misses, maxCombo: s.maxCombo, bombs, walls,
       grade: grade(accuracy, !partial && s.misses === 0 && bombs + walls === 0), feverShare, feverIntervals,
       keptFever: feverShare !== null && feverShare + Number.EPSILON >= FEVER_SHARE_REQUIRED, ...(s.map.cover ? { coverUrl: s.map.cover, coverVariants: s.map.coverVariants } : {}) };
   });
   const sum = key => rows.reduce((total, s) => total + s[key], 0);
   const accuracy = sum('accuracy') / rows.length;
-  const time = played.reduce((t, s) => t + s.timelinePositionMs, 0);
+  const time = played.reduce((t, s) => t + playedMs(s), 0);
   const feverShare = rows.some(row => row.feverShare === null) ? null
-    : time > 0 ? played.reduce((t, s, i) => t + rows[i].feverShare * s.timelinePositionMs, 0) / time
+    : time > 0 ? played.reduce((t, s, i) => t + rows[i].feverShare * playedMs(s), 0) / time
     : sum('feverShare') / rows.length;
-  const complete = songs.length === playlist.maps.length && songs.every((s, i) => s.end === 'completed' && s.index === i);
+  const complete = songs.length === playlist.maps.length && songs.every((s, i) => s.end === 'completed' && !(s.joinedAtMs > 0) && s.index === i);
   const bombs = sum('bombs'), walls = sum('walls'), misses = sum('misses');
   const perfect = complete && played.length === songs.length && misses === 0 && bombs + walls === 0 && accuracy >= 100;
   return { name: playlist.name, songs: rows, grade: grade(accuracy, perfect), accuracy, perfect, complete,

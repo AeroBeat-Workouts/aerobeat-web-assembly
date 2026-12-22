@@ -2,7 +2,7 @@
 
 import "@aerobeat/web-style/aero-theme.css";
 import { playCountdown } from './play-countdown.js';
-import { LIVE_ENTRY, liveEntryAudioPlays, liveFrameFields, scheduleLiveGo } from './live-entry.js';
+import { LIVE_ENTRY, liveEntryAudioPlays, liveFrameFields, livePartialJoinMs, scheduleLiveGo, seekLiveStation, trackLiveStation } from './live-entry.js';
 import {
   conversionRecipeIds,
   createEquipmentConfigIdentity,
@@ -508,6 +508,9 @@ export class AeroGame extends HTMLElement {
     this.xrRawInput = null;
     /** Athlete score (plan 2026-12-01-athlete-score, slice 3a): where ratings live (guest: sessionStorage; slice 4 swaps in the account), the adaptive run of the current Play song, and the last finished song. */
     this.athleteRatingStore = createGuestAthleteRatingStore();
+    /** Live radio runs: last station position, and whether a partial run's minutes were posted. */
+    this.liveStation = null;
+    this.livePartialPosted = false;
     this.athleteDifficulty = effectiveAthleteDifficulty(null);
     /** @type {ReturnType<typeof createAdaptiveSongRun> | null} */
     this.adaptiveRun = null;
@@ -1165,8 +1168,10 @@ export class AeroGame extends HTMLElement {
         if (contentPlayable) this.configureGameplayFromContent(false, purpose, true, purpose === "play" && !xrInput);
         if (ownershipBailed || checkOwnership()) return this.getSnapshot();
         // Ordinary starts only touch gameplay to leave a previous live run.
-        this.sessionLiveEntry = contentPlayable && liveEntryMs !== null;
-        if (this.sessionLiveEntry || graph.gameplay.getSnapshot().live) graph.gameplay.setLiveEntry(this.sessionLiveEntry);
+        const liveEntry = contentPlayable && liveEntryMs !== null;
+        if (liveEntry || graph.gameplay.getSnapshot().live) graph.gameplay.setLiveEntry(liveEntry);
+        this.liveStation = liveEntry ? { positionSeconds: liveEntryMs / 1000, atMs: performance.now() } : null;
+        this.livePartialPosted = false;
         const resources = purpose === "visual_test" || xrInput ? Object.freeze(["audio"]) : Object.freeze(["camera", "audio"]);
         const leaseBefore = aeroGameMediaLeaseCoordinator.snapshot();
         const leaseAfter = await aeroGameMediaLeaseCoordinator.requestActionResources(participant, resources);
@@ -1258,7 +1263,7 @@ export class AeroGame extends HTMLElement {
   async commitInitialAudioForAction(owner, sessionGeneration, actionGeneration) {
     const graph = owner.graph; const session = graph.gameplay.getSnapshot().session;
     if (document.hidden) return;
-    const live = this.sessionLiveEntry && liveEntryAudioPlays(session.state);
+    const live = Boolean(graph.gameplay.getSnapshot().live) && liveEntryAudioPlays(session.state);
     if (session.state !== "playing" && !live) { await this.pauseAudioForGameplay(graph, session, ["calibrating", "paused_tracking", "countdown"].includes(session.state)); return; }
     this.audioSyncPending = true;
     const operation = graph.audio.play(); const tracked = operation.then(() => undefined, () => undefined); this.audioSyncTail = tracked;
@@ -1336,6 +1341,10 @@ export class AeroGame extends HTMLElement {
           mediaActivated = true; await this.startCv();
           if (!this.isSessionCurrent(sessionGeneration, connectionGeneration, graph) || document.hidden) return this.getSnapshot();
         }
+      }
+      if (graph.gameplay.getSnapshot().live) {
+        await seekLiveStation(graph.audio, graph.gameplay.getSnapshot(), this.liveStation, performance.now());
+        if (!this.isSessionCurrent(sessionGeneration, connectionGeneration, graph) || document.hidden) return this.getSnapshot();
       }
       try { graph.gameplay.resume(Math.max(performance.now(), Number(graph.gameplay.getSnapshot().session.timestampMs ?? 0))); gameplayResumed = true; } catch { /* not configured */ }
       if (!gameplayResumed || !this.isSessionCurrent(sessionGeneration, connectionGeneration, graph) || document.hidden) return this.getSnapshot();
@@ -3493,9 +3502,12 @@ export class AeroGame extends HTMLElement {
     const generation = this.connectedGeneration; const graph = this.graph;
     if (!graph || this.audioSyncPending || document.hidden) return;
     if (this.recordedTestPlayback) { this.syncRecordedTestAudio(graph, this.recordedTestPlayback); return; }
-    const session = graph.gameplay.getSnapshot().session; const shouldPlay = session.state === "playing" || (this.sessionLiveEntry && liveEntryAudioPlays(session.state)); const isPlaying = graph.audio.getStatus().state === "playing";
-    const freezeAtGameplayTimeline = !this.sessionLiveEntry && ["calibrating", "paused_tracking", "countdown"].includes(session.state);
-    const clockAligned = audioClockAlignedWithGameplay(session, graph.audio.getClockSnapshot());
+    const { session, live } = graph.gameplay.getSnapshot(); const clock = graph.audio.getClockSnapshot(); const isPlaying = graph.audio.getStatus().state === "playing";
+    // An ended live song must not restart: play() at the end rewinds, before gameplay sees the end.
+    const liveEnded = Boolean(live) && clock.durationSeconds > 0 && clock.positionSeconds >= clock.durationSeconds;
+    const shouldPlay = !liveEnded && (session.state === "playing" || (Boolean(live) && liveEntryAudioPlays(session.state)));
+    const freezeAtGameplayTimeline = !live && ["calibrating", "paused_tracking", "countdown"].includes(session.state);
+    const clockAligned = audioClockAlignedWithGameplay(session, clock);
     if (shouldPlay === isPlaying && (!freezeAtGameplayTimeline || clockAligned)) return;
     this.audioSyncPending = true;
     const operation = shouldPlay
@@ -3734,7 +3746,8 @@ export class AeroGame extends HTMLElement {
         }
       }
       try {
-        const { session: beforeAdvance, countdown } = graph.gameplay.getSnapshot(); const audioClock = graph.audio.getClockSnapshot();
+        const { session: beforeAdvance, countdown, live } = graph.gameplay.getSnapshot(); const audioClock = graph.audio.getClockSnapshot();
+        if (live) this.liveStation = trackLiveStation(this.liveStation, { session: beforeAdvance, live }, audioClock, frameNow);
         // Disable the mid-game T-pose recalibration gesture while the session is in
         // active gameplay (playing/countdown) so a T-pose held during a move never
         // commits a new calibration generation that would pause the game. Initial
@@ -3759,8 +3772,8 @@ export class AeroGame extends HTMLElement {
         // clock facts or ignoring later media stalls and explicit pauses.
         const awaitingAudioStart = beforeAdvance.state === "playing" && ((this.audioSyncPending && audioStatus.state !== "playing")
           || (audioStatus.state === "playing" && audioStatus.nativeStartupPending === true && audioClock.playing === false));
-        const audioFreeze = !this.sessionLiveEntry && ["calibrating", "paused_tracking", "countdown"].includes(beforeAdvance.state) && (this.audioSyncPending || !audioClockAlignedWithGameplay(beforeAdvance, audioClock));
-        const hostedWarmHold = !audioFreeze && !this.sessionLiveEntry && this.holdCountdownForHostedWarm(graph, beforeAdvance, countdown, frameNow);
+        const audioFreeze = !live && ["calibrating", "paused_tracking", "countdown"].includes(beforeAdvance.state) && (this.audioSyncPending || !audioClockAlignedWithGameplay(beforeAdvance, audioClock));
+        const hostedWarmHold = !audioFreeze && !live && this.holdCountdownForHostedWarm(graph, beforeAdvance, countdown, frameNow);
         const awaitingAudioFreeze = audioFreeze || hostedWarmHold;
         let frameEquipmentPoses = null;
         // A T-pose can synchronously pause at a newer timestamp. Discard the
@@ -3782,7 +3795,7 @@ export class AeroGame extends HTMLElement {
           const poseFrame = this.rendererFrame(prospectiveSession === beforeAdvance ? null : authoredFrameSongMs(beforeAdvance, audioClock));
           frameEquipmentPoses = this.resolveEquipmentPoses(graph, prospectiveSession, poseInput, poseFrame);
           this.currentEquipmentPoses = frameEquipmentPoses;
-          if (this.sessionLiveEntry) scheduleLiveGo(graph.gameplay, audioClock, this.renderEventIndex?.guidanceTimeline);
+          if (live) scheduleLiveGo(graph.gameplay, audioClock, this.renderEventIndex?.guidanceTimeline);
           // Only the global chosen-hand modifier changes required wrist roles.
           // Keep the existing pre-freeze hold policy without inventing an inactive hand.
           const equipmentModifierIds = graph.gameplay.getSnapshot().selectedVariant?.modifierIds ?? [];
@@ -4311,7 +4324,7 @@ export class AeroGame extends HTMLElement {
           const score = award?.score ?? Number(p?.score ?? 0);
           if (this.hostedContinuationFeedback) this.hostedContinuationFeedback.score = score;
           return { servedLevel: difficultyLevels[difficulty], missingScore: p?.score == null || partitions.some(part => part?.score == null),
-            score, songRankable: Boolean(award?.songRankable && this.songLeaderboard?.rankable), songPost: this.songPost, maxCombo: Number(p?.maxCombo ?? 0), hits, misses, state: g.session.state, timelinePositionMs: g.session.timelinePositionMs, athlete: this.lastAthleteResult, ...songActivity(g.session, this.sessionInputKind, p), ...this.songFever?.finish(g), ...hazardHits(g), scoreModifiers: award ? this.songAwardModifiers ?? null : null }; })() : null;
+            score, ...(g.live && livePartialJoinMs(g) !== null ? { joinedAtMs: livePartialJoinMs(g) } : {}), songRankable: Boolean(award?.songRankable && this.songLeaderboard?.rankable), songPost: this.songPost, maxCombo: Number(p?.maxCombo ?? 0), hits, misses, state: g.session.state, timelinePositionMs: g.session.timelinePositionMs, athlete: this.lastAthleteResult, ...songActivity(g.session, this.sessionInputKind, p), ...this.songFever?.finish(g), ...hazardHits(g), scoreModifiers: award ? this.songAwardModifiers ?? null : null }; })() : null;
         this.hostedPlayEndReason = reason;
         const flat = Boolean(this.hostedFlat);
         let stopFailure = null;
@@ -4787,9 +4800,10 @@ export class AeroGame extends HTMLElement {
         const schedule = { mode: mixed ? 'mixed' : variant?.mode, annotations, singletonKneeMs: singleton ? plan?.cues.map(cue => cue.phases.contactMs) ?? null : undefined };
         this.songAward = hostedSongScore(gameplay, packages, this.sessionInputKind, this.workoutModifiers, schedule);
         this.songAwardModifiers = appliedScoreModifiers(gameplay, packages, this.sessionInputKind, this.workoutModifiers, schedule);
+        if (gameplay.live && livePartialJoinMs(gameplay) !== null) this.songAward = { ...this.songAward, songRankable: false };
         // Authored fixed charts can play without an adaptive rating run.
         const board = this.songLeaderboard;
-        if (!this.adaptiveRun && this.athleteApi && board) {
+        if (!(gameplay.live && livePartialJoinMs(gameplay) !== null) && !this.adaptiveRun && this.athleteApi && board) {
           const { caloriesEstimate } = songActivity(gameplay.session, this.sessionInputKind, gameplay.scorePartitions?.[0]);
           this.submitSongPlay({ kind: "song_play", completed: true, input: this.sessionInputKind === "xr" ? "vr" : "webcam",
             song: board.song ?? `${board.provider}:${board.id}`,
@@ -4798,6 +4812,7 @@ export class AeroGame extends HTMLElement {
         }
       }
     }
+    if (this.graph?.gameplay?.getSnapshot().live && this.finishLivePartialSong(reason)) return null;
     const run = this.adaptiveRun; if (!run) return null;
     this.adaptiveRun = null; this.adaptiveLastRun = run;
     let result = null, finished = null;
@@ -4816,6 +4831,27 @@ export class AeroGame extends HTMLElement {
     this.postAthletePlay(result, finished, reason);
     if (this.lifecycle === "connected") this.emitGameEvent("athlete_score_changed", { result });
     return result;
+  }
+
+  /** A partial live join never feeds the athlete rating, a board or a playlist completion; its played
+   * minutes are posted once as an unfinished song. True when the run is partial.
+   * @param {"completed"|"stopped"|"restart"} reason */
+  finishLivePartialSong(reason) {
+    const gameplay = this.graph?.gameplay.getSnapshot();
+    if (!gameplay?.live || gameplay.session.purpose !== "play") return false;
+    const joinedAtMs = livePartialJoinMs(gameplay);
+    if (joinedAtMs === null) return false;
+    const rated = this.adaptiveRun !== null; this.adaptiveRun = null;
+    const durationSec = Math.round(Math.max(0, gameplay.session.timelinePositionMs - joinedAtMs) / 1000);
+    // As for full runs: finished songs, or an adaptive song stopped after its counted minimum.
+    if (!this.livePartialPosted && durationSec > 0 && (reason === "completed" || (rated && durationSec >= 60))) {
+      this.livePartialPosted = true;
+      const { caloriesEstimate } = songActivity(gameplay.session, this.sessionInputKind, gameplay.scorePartitions?.[0]);
+      this.submitSongPlay({ kind: "song_play", completed: false, input: this.sessionInputKind === "xr" ? "vr" : "webcam",
+        ...(caloriesEstimate === undefined ? {} : { calories: caloriesEstimate }), durationSec,
+        score: { points: this.songAward?.score ?? Number(gameplay.scorePartitions?.[0]?.score ?? 0) } });
+    }
+    return true;
   }
 
   /**

@@ -30,6 +30,34 @@ export function scheduleLiveGo(gameplay, clock, beatsMs) {
   gameplay.goLive(liveGoPositionMs(beatsMs, clock.positionSeconds * 1000));
 }
 
+/** @typedef {{positionSeconds:number,atMs:number}} LiveStationAnchor Last station position and its performance.now() time. */
+
+/** Remember where the station is while live audio advances; a pause or hidden tab keeps the last value.
+ * @param {LiveStationAnchor|null} anchor @param {{live?:object,session:{state:string}}} snapshot @param {{positionSeconds:number,playing:boolean}} clock @param {number} nowMs @returns {LiveStationAnchor|null} */
+export function trackLiveStation(anchor, { live, session }, clock, nowMs) {
+  if (!live) return null;
+  return clock.playing && session.state !== "paused_manual" ? { positionSeconds: clock.positionSeconds, atMs: nowMs } : anchor;
+}
+
+/** Before a manual live resume, move the paused audio to where the station is now. A station past the
+ * song end stops just short of it, so the song ends naturally (playing from the end would rewind).
+ * @param {{seek?(positionSeconds:number):unknown,getClockSnapshot():{durationSeconds?:number}}} audio @param {{live?:object,session:{state:string}}} snapshot @param {LiveStationAnchor|null} anchor @param {number} nowMs */
+export async function seekLiveStation(audio, { live, session }, anchor, nowMs) {
+  if (!live || !anchor || session.state !== "paused_manual" || typeof audio.seek !== "function") return;
+  const positionSeconds = anchor.positionSeconds + Math.max(0, nowMs - anchor.atMs) / 1000;
+  const { durationSeconds } = audio.getClockSnapshot();
+  await audio.seek(durationSeconds > 0 ? Math.min(positionSeconds, Math.max(0, durationSeconds - .05)) : positionSeconds);
+}
+
+/** Song position a partial live run joined at; null for a full run. A live run that never went live is
+ * partial from where it is now. Partial runs are unranked; only their played time counts.
+ * @param {{live?:{joinedAtMs:number|null},session:{timelinePositionMs:number},judgements?:readonly unknown[]}} snapshot */
+export function livePartialJoinMs({ live, session, judgements }) {
+  if (!live) return null;
+  const joinedAtMs = live.joinedAtMs ?? (judgements?.length ? 0 : session.timelinePositionMs);
+  return joinedAtMs > 0 ? joinedAtMs : null;
+}
+
 /** Renderer frame fields; absent for ordinary runs so their frames are unchanged.
  * @param {{live?:{preview:boolean,excludedThroughMs:number|null}}} snapshot */
 export function liveFrameFields(snapshot) {

@@ -3119,6 +3119,8 @@ function songEnded(run, end, s) {
   result.feverIntervals = s.feverIntervals ?? null;
   result.bombs = Number.isInteger(s.bombs) ? s.bombs : 0; result.walls = Number.isInteger(s.walls) ? s.walls : 0;
   if (s.scoreModifiers) result.scoreModifiers = s.scoreModifiers;
+  // Radio live join: a partial, unranked song; only the time after joining was played.
+  if (s.joinedAtMs > 0) result.joinedAtMs = s.joinedAtMs;
   if (run.purpose === "play" && Number.isFinite(s.caloriesEstimate) && s.caloriesEstimate >= 0) {
     result.caloriesEstimate = s.caloriesEstimate;
     if (run.calorieOwner && run.calorieOwner === dataAccountId()) addCalories(pickerStorage(), run.calorieOwner, s.caloriesEstimate);
@@ -3189,7 +3191,7 @@ function backToMenu() {
     const partial = !fullPlaylistRun(run);
     // Each load resets startedAt, including a failed last song. Count only played time.
     const durationSec = run.songs.length && run.songs.every(song => Number.isFinite(song.timelinePositionMs) && song.timelinePositionMs >= 0)
-      ? run.songs.reduce((ms, song) => ms + song.timelinePositionMs, 0) / 1000 : null;
+      ? run.songs.reduce((ms, song) => ms + Math.max(0, song.timelinePositionMs - (song.joinedAtMs ?? 0)), 0) / 1000 : null;
     const points = run.songs.reduce((t, song) => t + (song.score ?? 0), 0);
     const sameOwner = run.guest ? !auth.athlete : auth.athlete && run.workoutOwner === auth.athlete?.athleteId;
     const workout = !partial && sameOwner && !run.guest && run.completionId;

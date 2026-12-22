@@ -14,7 +14,7 @@ export function workoutPlaylist(playlist) {
 export function fullPlaylistRun(run) {
   return !run.navigated && run.queue.length > 0 && run.queue.length === run.playlist.maps.length &&
     run.songs.length === run.queue.length && run.songs.every((song, index) =>
-      song.index === index && song.end === 'completed' && song.map === run.queue[index]);
+      song.index === index && song.end === 'completed' && !(song.joinedAtMs > 0) && song.map === run.queue[index]);
 }
 
 const key = id => `aerobeat.guest.playlist.${id}`;
