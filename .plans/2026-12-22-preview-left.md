@@ -2,7 +2,7 @@
 
 In progress · aerobeat-web-assembly-fmzs2 · session-1916e207-b959-47b5-9d19-a0b68fb43901 · Goal cap: Maximum safe integer
 
-**Decision:** Keep the approved left panel. Completion must agree with covers even when scores cannot load. Next: compare the v3 inventory and workout save/read paths with the service contract. Send causes to bb75 before changing code.
+**Decision:** Keep the approved left panel. Completion must agree with covers even when scores cannot load. Client inventory sent to bb75 before fixes. Next: test the shared completion and independent score states against controlled responses. Service confirmation pending from a647.
 
 ## Tasks and references
 
@@ -20,7 +20,9 @@ ui_fidelity:
     files: [preview-progress-design-v3]
     approved: 2026-12-16 # 8:45 PM ET
     revision: 3
+  viewports: {desktop: {width: 1600, height: 1000}, mobile: {width: 390, height: 844}}
   states:
+    - {state: Personal empty and complete, tier: exact, mockup: [empty-personal.webp, full-personal.webp], drive: open playlist Scoreboard, selectors: {board: preview-results-board}}
     - {state: Preview Scoreboard flat, tier: structural, mockup: {file: preview-progress-design-v3}, drive: Open Preview in flat mode, selectors: {board: preview-results-board}}
     - {state: Preview Scoreboard VR, tier: structural, mockup: {file: preview-progress-design-v3}, drive: Open Preview in IWER, selectors: {board: preview-results-board}}
   real_app: {build: Local Game with pinned UI and stub API}
@@ -28,6 +30,26 @@ ui_fidelity:
 ```
 
 Visual anchors: flat and VR board. Dynamic score content and failure/retry are interaction checks. Preserve existing approved baseline and v3; locate reference captures and framing before comparison. Record token table, diff and composite, metric and residuals. No new visible controls.
+
+## Diagnosis before repair · Dec 22, 2:50 PM ET
+
+Problem: Personal should show the cover's completion regardless of ranking. Finish a song anywhere, at any difficulty, mode or score. Finish a playlist in one run.
+
+Observed symptom: Derrick saw a checked cover but no completion on reopening and has never seen the scoreboard work. Both read-only children returned source traces, not a device reproduction.
+
+Root cause: Preview infers completion from scores and initially selects the first song even on playlists. Empty song data then takes precedence over playlist history. Failed reads look empty. These are client defects, not proof of what happened to a particular Pro submission.
+
+Evidence: app.js:1638 selects the first truthy ID. V3 preview.js:404 says “Finish this playlist to score.” V3 has playlist Personal, not a multi-board order. Open playlist Personal first where supported. Restore the count and dates (line 424 and preceding score) and Global self highlight (434). Preserve later titled boards, Best/Latest and Guest restrictions. Use approved loading and error copy. Distinguish disabled Friends from failure; new wording needs approval.
+
+Failed approaches: existing post waits and invalidation avoid some stale reads but cannot recover a dropped response or correct the wrong board. No earlier repair attempted here. A rejected request is not evidence of a missing write.
+
+Corrective action: use cs2px for completion, preserve each audience's read outcome, bound transient retries, keep successful history independent. Identify any unavailable server fields for handoff rather than inventing values.
+
+Verification test: finish a one-map API playlist, reopen immediately and compare cover, playlist, and song. Trace matching post and reads. Repeat with empty song history, unranked finish, Guest keys, disabled Friends and transient/permanent failures. Verify no bursts or false incomplete state.
+
+Related files/components: app.js, preview-screen-model.js, song-boards.js, global-scores.js, playlist-scores.js, api-content.js, leaderboard-run.js and shared UI preview.js.
+
+Remaining uncertainty: raw fallback can be unranked; song lookup uses mapId or id while writes use songId. No ordinary mismatch proven. Await a647 on Pro write, eligibility and read evidence.
 
 ## Initial evidence
 
