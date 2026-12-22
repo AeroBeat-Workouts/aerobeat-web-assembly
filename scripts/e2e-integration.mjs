@@ -573,8 +573,9 @@ const expectedApiAnswer = (m) => /^Failed to load resource: the server responded
   || (beatSaverSearch && /^Failed to load resource: the server responded with a status of 404/u.test(m.text()) && /^https:\/\/api\.aerobeat-workouts\.com\/v1\/maps\/beatsaver\/[^/]+\/audio\?as=url$/u.test(m.location().url)) // Actual cold-cache audio404; final200+OGG/SHA remain required.
   || (/^Failed to load resource: the server responded with a status of (400|429)/u.test(m.text()) && m.location().url === 'https://api.aerobeat-workouts.com/v1/auth/device/token');   // device-code poll: authorization_pending / slow_down
 /** One fresh browser context per journey. */
-async function openJourney(journey, { touch = false, xr = false, camera = false, captureViewport = viewport } = {}) {
-  const context = await browser.newContext({ viewport: captureViewport, reducedMotion: 'reduce', ...(touch ? { hasTouch: true } : {}) });
+async function openJourney(journey, { touch = false, xr = false, camera = false, captureViewport = viewport, motion = false } = {}) {
+  // Reduced motion keeps captures stable; journeys that check an animation opt out.
+  const context = await browser.newContext({ viewport: captureViewport, reducedMotion: motion ? 'no-preference' : 'reduce', ...(touch ? { hasTouch: true } : {}) });
   const mediaPipeRequests = observeFeatureMediaPipeRequests(context); // Cold page AND worker requests, before newPage/navigation.
   if (vrSmoke) await context.route('**/*', async route => {
     // Guest smoke is read-only real network, never a mocked response or generation/write call.
@@ -4950,7 +4951,7 @@ async function quest2LegibilityJourney(J) {
 
 const shot = (J, state) => J.shot(state);
 const RUN = { home, 'flat-play': flatPlay, 'flat-test': flatTest, touch, 'settings-theme': settingsTheme, library, vr, webcam, advance, controls, auth, 'vr-signin': vrSignin, 'vr-advance': vrAdvance, 'playlist-complete': playlistComplete, 'friends-setup': friendsSetup, friends: friendsJourney, 'friends-privacy': friendsPrivacy, 'sms-consent': smsConsent, 'quest2-legibility': quest2LegibilityJourney, 'round5-first-vertical': round5FirstVertical, 'round5-camera': round5FirstVertical, 'round5-startup': round5FirstVertical, 'round5-settings-version': round5FirstVertical, 'round5-account-capture': round5FirstVertical, 'workout-entitlements': round5FirstVertical };
-const OPTIONS = { 'round5-camera': { camera: true, captureViewport: { width: 1600, height: 1000 } }, touch: { touch: true }, vr: { xr: true }, 'vr-signin': { xr: true }, 'vr-advance': { xr: true }, 'playlist-complete': { xr: true }, webcam: { camera: true },
+const OPTIONS = { 'round5-camera': { camera: true, captureViewport: { width: 1600, height: 1000 } }, touch: { touch: true }, vr: { xr: true }, 'vr-signin': { xr: true }, 'vr-advance': { xr: true }, 'playlist-complete': { xr: true, motion: true }, webcam: { camera: true },
   'round5-first-vertical': { xr: round5Mode === 'vr', camera: round5Mode === 'flat', touch: round5Input === 'touch', captureViewport: round5Mode === 'vr' ? { width: 1280, height: 800 } : { width: 1600, height: 1000 } } };
 OPTIONS['quest2-legibility'] = { xr: true, camera: false, captureViewport: { width: 1600, height: 1000 } };
 OPTIONS['round5-startup'] = OPTIONS['round5-first-vertical'];
