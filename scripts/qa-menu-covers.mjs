@@ -13,6 +13,10 @@ const entries = [before, review].map(value => {
   assert(/^https?:$/.test(url.protocol) && !url.username && !url.password && !url.search && !url.hash, 'Use clean build entry URLs');
   return url;
 });
+// Add CHECK_HOME_COMPLETION=1 to the carousel run for seeded Guest badge checks.
+const completion = process.env.CHECK_HOME_COMPLETION === '1';
+if (completion) assert(process.env.CHECK_CAROUSEL_ONLY === '1' && process.env.CHECK_HOME_RETURN !== '1',
+  'CHECK_HOME_COMPLETION requires CHECK_CAROUSEL_ONLY=1 without CHECK_HOME_RETURN');
 const viewport = { width: 1600, height: 1000 };
 const root = resolve(output);
 const iwer = mode === 'desktop' ? null : await readFile(process.env.AEROBEAT_IWER ?? new URL('../../aerobeat-theme-frutiger-aero/node_modules/iwer/build/iwer.min.js', import.meta.url), 'utf8');
@@ -26,6 +30,10 @@ function observe() {
   const draw = CanvasRenderingContext2D.prototype.drawImage;
   CanvasRenderingContext2D.prototype.drawImage = function (source, ...args) {
     const result = draw.call(this, source, ...args);
+    // Packed KTX overlays copy the top band (including the badge) 1:1.
+    const center = window.__badgeCenters?.get(source);
+    if (center && args.length === 8 && args[0] === 0 && args[1] === 0 && args[3] > center.y)
+      window.__badgeCenters.set(this.canvas, center);
     if (source.currentSrc || source.src) {
       const images = painted.get(this.canvas) ?? new Set();
       images.add(source.currentSrc || source.src);
@@ -238,6 +246,55 @@ async function onboard(page, xr) {
   if (await route() === 'setup-vr') return select(page, 'enter-vr');
 }
 
+async function seedDaily(page, origin) {
+  const response = await page.request.get('https://api.aerobeat-workouts.com/v1/playlists/daily');
+  assert.equal(response.status(), 200);
+  const id = String((await response.json()).id ?? '');
+  assert(id, 'Missing live Daily ID');
+  await page.addInitScript(({ origin, id }) => {
+    if (location.origin !== origin || window !== top) return;
+    const last = { points: 12345, when: new Date().toISOString() };
+    localStorage.setItem(`aerobeat.guest.playlist.${id}`, JSON.stringify({ mine: last, last, completions: 1 }));
+    // The hero fits its cover around a variable-height title. Locate the badge
+    // in backing pixels at draw time, but verify the settled canvas below.
+    const centers = window.__badgeCenters = new WeakMap();
+    const p = CanvasRenderingContext2D.prototype, arc = p.arc;
+    p.arc = function (x, y, radius, ...rest) {
+      if (radius === 11) {
+        const transform = this.getTransform();
+        const center = transform.transformPoint({ x, y });
+        centers.set(this.canvas, { x: center.x, y: center.y, scale: transform.a });
+      }
+      return arc.call(this, x, y, radius, ...rest);
+    };
+  }, { origin, id });
+  return id;
+}
+
+function badgePixels({ id, checked }) {
+  const items = [...window.__integration.round5.kit.items].filter(i => i.alive && !i.removing && !i.hidden &&
+    i.root.enabled && i.show >= .95 && i.readPlaylist?.()?.id === id);
+  return ['v2-hero', 'v2-card-'].map(prefix => {
+    const item = items.find(i => i.key?.startsWith(prefix));
+    const center = window.__badgeCenters.get(item?.canvas);
+    if (!center) return { key: item?.key ?? prefix, missing: true };
+    const { x, y, scale } = center, g = item.canvas.getContext('2d');
+    const gold = [255, 217, 120], gray = [166, 186, 198];
+    const pixel = (dx, dy) => g.getImageData(Math.floor(x + dx * scale), Math.floor(y + dy * scale), 1, 1).data;
+    const matches = (rgba, color) => rgba[3] >= 210 && color.every((c, i) => Math.abs(c - rgba[i]) <= 32);
+    let ring = 0;
+    for (let i = 0; i < 24; i++) {
+      const angle = i * Math.PI / 12;
+      if (matches(pixel(11 * Math.cos(angle), 11 * Math.sin(angle)), checked ? gold : gray)) ring++;
+    }
+    // Both arms of the check, plus bare scrim above and below it (reject a solid disc).
+    const tick = [[-5, 1], [-3, 3.3], [-1.5, 5], [1, 1.8], [3, -.8], [5, -3.4]].map(([dx, dy]) => pixel(dx, dy));
+    const bare = p => p[3] >= 175 && p[0] < 100 && p[1] < 145 && p[2] < 170;
+    return { key: item.key, id, checked, center, ring, tick: tick.filter(p => matches(p, gold)).length,
+      empty: tick.every(bare), backing: bare(pixel(-3, -5)) && bare(pixel(5, 5)) };
+  });
+}
+
 async function capture(page, dir, route, size, screen, input) {
   await page.waitForFunction(({ route, size, screen, input }) => {
     const s = window.__coverQA.current;
@@ -333,6 +390,7 @@ async function journey(context, url, dir, xr, size, fault = false) {
         if (response.ok() && /^image\/png\b/i.test(response.headers()['content-type'])) pngResponses.add(response.url());
       });
     }
+    if (completion) evidence.seededDaily = await seedDaily(page, url.origin);
     await page.addInitScript(observe);
     await page.goto(url.href, { waitUntil: 'domcontentloaded' });
     assert.equal(page.url(), url.href);
@@ -373,6 +431,10 @@ async function journey(context, url, dir, xr, size, fault = false) {
       return evidence;
     }
     if (process.env.CHECK_CAROUSEL_ONLY === '1') {
+      if (completion) {
+        assert.equal(evidence.home.daily, evidence.seededDaily, 'Daily changed after seeding');
+        evidence.home.badges = await page.evaluate(badgePixels, { id: evidence.seededDaily, checked: true });
+      }
       evidence.inputs = [await select(page, 'v2-carousel-next'), await select(page, 'v2-carousel-next')];
       const selected = await page.waitForFunction(daily => {
         const hero = [...window.__integration.round5.kit.items].find(i => i.alive && !i.removing && i.key === 'v2-hero');
@@ -385,6 +447,15 @@ async function journey(context, url, dir, xr, size, fault = false) {
       evidence.carouselId = await selected.jsonValue();
       evidence.carousel = await page.evaluate(() => window.__coverQA.snapshot());
       await page.screenshot({ path: join(dir, 'carousel.png') });
+      if (completion) {
+        assert.equal(evidence.carousel.xr, xr);
+        assert(evidence.carousel.guest && evidence.carouselId !== evidence.seededDaily);
+        evidence.carousel.badges = await page.evaluate(badgePixels, { id: evidence.carouselId, checked: false });
+        for (const badge of [...evidence.home.badges, ...evidence.carousel.badges]) {
+          assert(badge.ring >= 20 && badge.backing && (badge.checked ? badge.tick >= 5 : badge.empty),
+            `Home completion pixels: ${JSON.stringify(badge)}`);
+        }
+      }
       await select(page, 'v2-hero');
       await page.waitForFunction(id => window.__integration.round5.route === 'preview' && window.__integration.round5.playlistId === id, evidence.carouselId);
       assert.equal(evidence.pageErrors, 0);
