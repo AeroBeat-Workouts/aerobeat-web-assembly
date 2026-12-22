@@ -5375,6 +5375,8 @@ export class AeroGame extends HTMLElement {
       else if (this.renderEventIndex.leadLimited) this.setTestPresentationStatus("Lead limited to 10 s for this tempo.");
     }
     const targets = projectSessionTargets(events, gameplay, nowMs, this.renderEventIndex, timingWindowMs, this.testAutomaticFeedbackEnabled, (presentation==="flow"?setup.flowColliderVolume:setup.boxingColliderVolume).colliderDepthBackward).filter((target)=>setup.obstaclesEnabled||target.kind!=="obstacle").map((target)=>{if(presentation!=="boxing_collider")return target;const family=target.kind==="knee"?"knee":target.kind==="guard"?"guard":target.kind==="punch"?target.family:null;return family&&Object.hasOwn(heightTuning.offsets,family)?{...target,heightWorldY:boxingTargetHeightWorldY(target.cell??target.cells?.[0],family,heightTuning)}:target;});
+    // PROTOTYPE (lane-change double arrow review, not approved): mark the final old-lane note(s) before each left/right turn cut.
+    const laneChangeTargets = authored ? markLaneChangeFinals(targets, authored.timeline) : targets;
     // p5pr: hit-success aftermath FIFO (assembly-owned) — only resolved HIT
     // outcomes produce entries; misses/obstacles/bombs never appear.
     // 0.0.55 W2: pass the deterministic render event index so Test-mode committed
@@ -5459,7 +5461,7 @@ export class AeroGame extends HTMLElement {
     this.hostedHudYaw = this.hostedVr && this.xrPresentation
       ? (this.xrPresentation.body?.facingYawRad ?? 0) * 180 / Math.PI + (authored ? authoredHudYawAt(authored.timeline, nowMs) : 0) : 0;
     return {
-      presentation, nowMs, targets,
+      presentation, nowMs, targets: laneChangeTargets,
       ...(earlySpawn ? { earlySpawnDistanceWorldUnits: spawnDistanceWorldUnits } : {}),
       webcamBoxing: presentation === "boxing_collider" && session.purpose === "play" && this.sessionInputKind === "camera" && !this.recordedTestPlayback,
       ghostNotes: (this.workoutModifiers ?? defaultWorkoutModifiers).ghostNotes === true,
@@ -7742,4 +7744,18 @@ function safeData(value, depth, maximumItems) {
   const result = {};
   for (const key of keys) { if (key.length > 256) throw new TypeError("Public key exceeds limit"); const descriptor = Object.getOwnPropertyDescriptor(value, key); if (!descriptor || !("value" in descriptor) || !descriptor.enumerable) throw new TypeError("Public accessors are forbidden"); if (descriptor.value !== undefined) Object.defineProperty(result, key, { value: safeData(descriptor.value, depth + 1, maximumItems), enumerable: true, writable: true, configurable: true }); }
   return Object.freeze(result);
+}
+
+// PROTOTYPE (lane-change double arrow review, not approved for release).
+function markLaneChangeFinals(targets, timeline) {
+  const turns = (timeline?.cues ?? []).filter((cue) => cue.kind === "left" || cue.kind === "right");
+  if (!turns.length) return targets;
+  const marks = new Map();
+  for (const cue of turns) {
+    let last = -Infinity;
+    for (const t of targets) if ((t.kind === "punch" || t.kind === "flow") && t.beatCenterMs >= cue.startMs - 6000 && t.beatCenterMs < cue.endMs && t.beatCenterMs > last) last = t.beatCenterMs;
+    if (last === -Infinity) continue;
+    for (const t of targets) if ((t.kind === "punch" || t.kind === "flow") && t.beatCenterMs === last) marks.set(t.id, cue.kind);
+  }
+  return marks.size ? targets.map((t) => marks.has(t.id) ? { ...t, laneChangeFinal: Object.freeze({ turn: marks.get(t.id) }) } : t) : targets;
 }
