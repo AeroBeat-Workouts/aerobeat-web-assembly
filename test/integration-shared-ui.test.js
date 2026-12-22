@@ -43,6 +43,11 @@ const existing = {
   'upload-v2.js': ["const input = document.createElement('input');\n    input.type = 'file'; input.accept = 'audio/*'; input.hidden = true;"],
   'gameplay-v2.js': ["element = document.createElement('video')"], // texture source
   'round5-issue.js': ["url.searchParams.append('songKey', key)"],
+  // Only the temporary off-screen clipboard target, never a visible feedback mount.
+  'preview-share.js': [`const area = doc.createElement('textarea');
+  area.value = text; area.setAttribute('readonly', ''); area.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+  doc.body.appendChild(area);
+  try { area.select(); return doc.execCommand('copy') === true; } catch { return false; } finally { area.remove(); }`],
 };
 
 test('Game integration adds no private kit, stock route or HTML UI mounts', () => {

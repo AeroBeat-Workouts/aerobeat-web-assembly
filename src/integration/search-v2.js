@@ -42,7 +42,13 @@ export function searchScreenModel(view, imageFor, query = view.query ?? '', typi
   const source = facets.source ?? 'all';
   // t8lvo: an empty query browses songs; catalog playlists join once the athlete types or picks AeroBeat.
   const browsing = !String(view.query ?? '').trim() && source !== 'aerobeat';
-  const seen = new Set(), all = [...(view.playlists ?? []), ...(view.results ?? [])].filter(m => !seen.has(m.mapId) && seen.add(m.mapId));
+  const seen = new Set();
+  const all = [...(view.playlists ?? []), ...(view.results ?? [])].filter(m => {
+    const key = `${m.providerId}:${m.mapId}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
   const page = browsing ? all.filter(m => !m.playlist) : all;
   const results = page.filter(m => (source === 'aerobeat' ? matchesAeroBeat(m) : source === 'all' || m.providerId === source)
     && (!facets.genre || m.tags?.includes(facets.genre))

@@ -44,7 +44,8 @@ test('public Search formats genuine provider facts, unknown bookmark and unsuppo
 test('Search shows retained completion and account song keys without confusing map origins', t => {
   const { view } = fixture(t);
   const results = [{ ...view.results[0], mapId: 'AB12' }, { ...view.results[1], completed: true },
-    { ...view.results[2], mapId: 'AB12', providerId: 'other' }];
+    { ...view.results[2], mapId: 'AB12', providerId: 'other' },
+    { ...view.results[0], mapId: 'AB12' }];
   const model = searchScreenModel({ ...view, results, completedSongs: new Set(['beatsaver:ab12']) });
   assert.deepEqual(model.results.map(m => m.completed), [true, true, false]);
 });
