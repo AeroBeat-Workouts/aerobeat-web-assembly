@@ -121,7 +121,7 @@ function fixture(render, patch = {}, callbacks = {}, { eager = false, camera = f
         root: { enabled: true, setRotation(q) { this.rotation = { ...q }; }, positionCalls: [], position: null, setPosition(x, y, z) {
           this.position = typeof x === 'object' ? [x.x, x.y, x.z] : [x, y, z]; this.positionCalls.push(this.position);
         } } };
-      if (spec.onSelect) { p.target = { name: p.id, onSelect: spec.onSelect }; menu.hands.targets.push(p.target); }
+      if (spec.onSelect) p.target = menu.addTarget(p.id, p.root, { onSelect: spec.onSelect });
       items.add(p); if (eager) p.paints.push(snapshot(p)); return p;
     },
     remove(p) { removed.push(p); p.alive = false; items.delete(p); menu.hands.targets = menu.hands.targets.filter(t => t.name !== p.id); },
@@ -752,6 +752,17 @@ const playlistWorkout = songs => ({ name: 'Harbour Sprint', seconds: 554, score:
     feverIntervals: [[0, .6]], partial: i === 3, playedSeconds: i === 3 ? 72 : 220, cover: null })),
   modifiers: [{ name: 'Faster song', note: 'Played at 1.25× speed', multiplier: 1.08 }], multiplier: 1.08 });
 
+test('Playlist Results: only a confirmed full run says Complete when skipped songs have no row', () => {
+  for (const xr of [false, true]) for (const complete of [false, undefined, true]) {
+    const f = fixture(renderResultsV2, { xr, title: 'Harbour Sprint', end: 'completed', workout: { ...playlistWorkout(1), complete } });
+    try {
+      const painted = f.draw().painted;
+      assert.equal(painted.includes('PLAYLIST COMPLETE'), complete === true);
+      assert.equal(painted.includes('PARTIAL PLAYLIST'), complete !== true);
+    } finally { f.cleanup(); }
+  }
+});
+
 test('Playlist Complete: two panels, Review and Home, partial/hazard tags, modifiers after the songs', () => {
   for (const xr of [false, true]) {
     const f = fixture(renderResultsV2, { xr, title: 'Harbour Sprint', end: 'completed', score: 829050, total: 4, completedCount: 3, workout: playlistWorkout(4) });
@@ -763,7 +774,7 @@ test('Playlist Complete: two panels, Review and Home, partial/hazard tags, modif
       assert.ok(grade.x < list.x, 'grade panel sits left of the list');
       assert.equal(list.frontFacing, true, 'the list faces the athlete');
       const painted = f.draw().painted;
-      for (const text of ['PLAYLIST COMPLETE', 'Harbour Sprint', '4 songs', 'Time', '9:14', 'Best combo', 'Est. kcal', 'Bombs / walls hit', '0 / 2',
+      for (const text of ['PARTIAL PLAYLIST', 'Harbour Sprint', '4 songs', 'Time', '9:14', 'Best combo', 'Est. kcal', 'Bombs / walls hit', '0 / 2',
         'Song 1', 'Artist 1 · 3:40', 'Hit 2 walls', 'Partial · 1:12 of 3:40', 'Modifiers that affected your score', 'Faster song', '×1.08', 'Total multiplier'])
         assert.ok(painted.includes(text), text);
       for (const text of ['Total points', 'Your playlist', 'Fever', 'Play again']) assert.ok(!painted.includes(text), `no ${text}`);
