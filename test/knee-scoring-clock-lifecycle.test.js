@@ -15,6 +15,7 @@ import { gameplayFlowColliderSettings, gameplayBoxingColliderSettings } from "..
 import { isBoxingColliderRulesetId } from "../src/gameplay-mode-selection.js";
 import { activeWorkoutHand, defaultWorkoutModifiers, workoutModifierIds, workoutRuntimeModifierIds } from "../src/workout-modifiers.js";
 import { createKneeHandSequenceRuntimeConfig, createXrKneeHandSequenceRuntimeConfig } from "../src/knee-hand-sequence-runtime.js";
+import { defaultKneeStrikeTuning, kneePhasesFor, kneeSpawnTiming } from "../src/knee-strike-tuning.js";
 
 const { createAeroGameplaySessionCoordinator } = gameplay;
 const source = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
@@ -183,12 +184,12 @@ function expectedInactiveKneeRow(event, songMs) {
   assert.ok(songMs < config.phases.prepareStartMs, "expected row really is before preparation");
   const view = gameplay.getKneeHandSequenceView(config, gameplay.createKneeHandSequenceState(), songMs);
   assert.deepEqual(view, {
-    active: false, sequencePhase: "prepare", cuePhase: "inactive", expectedProgress: 0,
+    active: false, sequencePhase: "prepare", cuePhase: "inactive", expectedProgress: 0, contactTimeMs: null,
     hands: Object.fromEntries(event.hands.map(hand => [hand, {
       cuePosition: config.trails[hand][0], actualPosition: null, actualProgress: null
     }]))
   }, "exact inactive initial native view has no fabricated arm or earned progress");
-  return { eventId: event.eventId, phases: config.phases, trails: config.trails, view };
+  return { eventId: event.eventId, endpointSide: event.endpointSide, phases: config.phases, trails: config.trails, view };
 }
 const clock = (t, playing = true) => ({ positionSeconds: t / 1000, contextTimeSeconds: t / 1000, playing });
 const anchor = (name, t, x, y, cal) => ({ schema: "aerobeat/body_grid_anchor_snapshot", version: 1, anchor: name, calibrationId: cal, measurementTimestampMs: t, valid: true, confidence: 1, rawX: .5, rawY: .5, x: (x + .5) / 4, y: (2.5 - y) / 3, cell: 5, subcell: 20 });
@@ -418,7 +419,7 @@ test("real ordinary package load composes canonical Flow/Boxing and scores throu
 // validate-scoring-clock-lifecycle.js extraction, bound to Root's real methods.
 let adaptiveDeps;
 function productionKneeMethods() {
-  return new Function("composeKneeTimedActions", "transformMusicalKneeCues", "activeWorkoutHand", "createKneeHandSequenceRuntimeConfig", "createXrKneeHandSequenceRuntimeConfig", "gameplayRulesetIds", "isBoxingColliderRulesetId", "gameplayFlowColliderSettings", "gameplayBoxingColliderSettings", "createAdaptiveSongRun", "canonicalWorldUnitsPerMs", `return ({
+  return new Function("composeKneeTimedActions", "transformMusicalKneeCues", "activeWorkoutHand", "createKneeHandSequenceRuntimeConfig", "createXrKneeHandSequenceRuntimeConfig", "gameplayRulesetIds", "isBoxingColliderRulesetId", "gameplayFlowColliderSettings", "gameplayBoxingColliderSettings", "createAdaptiveSongRun", "canonicalWorldUnitsPerMs", "defaultKneeStrikeTuning", "kneePhasesFor", `return ({
 ${method("preparedKneeForContent", "bindPreparedKneeContent")},
 ${method("bindPreparedKneeContent", "composeSelectedKneeContent")},
 ${method("composeSelectedKneeContent", "bindKneeRuntimeContent")},
@@ -427,7 +428,7 @@ ${method("prepareFutureKneeContent", "constructor")},
 ${method("authoredTransitionsForContent", "authoredSessionAt")},
 ${method("configureGameplayFromContent", "gameplayContentPurpose")},
 ${method("beginAdaptiveSong", "adaptiveFrame")}
-})`)(content.composeKneeTimedActions, content.transformMusicalKneeCues, activeWorkoutHand, createKneeHandSequenceRuntimeConfig, createXrKneeHandSequenceRuntimeConfig, { flow: "flow_colliders_v1" }, isBoxingColliderRulesetId, gameplayFlowColliderSettings, gameplayBoxingColliderSettings, (_plan, deps) => { adaptiveDeps = deps; return { sourceFixture: true }; }, .001);
+})`)(content.composeKneeTimedActions, content.transformMusicalKneeCues, activeWorkoutHand, createKneeHandSequenceRuntimeConfig, createXrKneeHandSequenceRuntimeConfig, { flow: "flow_colliders_v1" }, isBoxingColliderRulesetId, gameplayFlowColliderSettings, gameplayBoxingColliderSettings, (_plan, deps) => { adaptiveDeps = deps; return { sourceFixture: true }; }, .001, defaultKneeStrikeTuning, kneePhasesFor);
 }
 const committedModel = {
   schema: "aerobeat/calibration_model", version: 1, calibrationId: "cal", calibrationState: "calibrated", readiness: "countdown",
@@ -568,23 +569,24 @@ test("production adaptive handoff composes/binds the suffix and uses normal GP l
 });
 
 test("production renderer preserves authored contact and separate prepare-start Ghost display", () => {
-  const begin = source.indexOf("    const kneeHandSequences = !this.menuOpen");
+  const begin = source.indexOf("    const kneeLook = ");
   const end = source.indexOf("    return {", begin);
   assert.ok(begin > 0 && end > begin, "actual rendererFrame knee projection found");
-  const project = new Function("gameplay", "document", `${source.slice(begin, end)}return {kneeEnabled,kneeHandSequences};`);
+  const project = new Function("gameplay", "document", "defaultKneeStrikeTuning", "kneeSpawnTiming", "canonicalWorldUnitsPerMs", "spawnDistanceWorldUnits", "skyMode", `${source.slice(begin, end)}return {kneeEnabled,kneeHandSequences};`);
   const trails = { right: [{ x: 2, y: 2 }, { x: 2, y: 0 }] };
-  const native = { eventId: "future-right", phases: { prepareStartMs: 4000, holdStartMs: 5000, descentStartMs: 5500, contactMs: 6000, recoveryEndMs: 7000 }, trails, view: { active: false, cuePhase: "inactive", expectedProgress: 0, hands: { right: { actualPosition: null } } } };
-  const frame = project.call({ menuOpen: false }, { kneeHandSequences: [native] }, { hidden: false });
+  const song = [defaultKneeStrikeTuning, kneeSpawnTiming, .006, 9, "prelude"], host = { menuOpen: false, testPresentationConfig: { skyPreludeDurationMs: 1000 } };
+  const native = { eventId: "future-right", endpointSide: "right", phases: { prepareStartMs: 4000, holdStartMs: 5000, descentStartMs: 5500, contactMs: 6000, recoveryEndMs: 7000 }, trails, view: { active: false, cuePhase: "inactive", expectedProgress: 0, hands: { right: { actualPosition: null } } } };
+  const frame = project.call(host, { kneeHandSequences: [native] }, { hidden: false }, ...song);
   assert.equal(frame.kneeEnabled, true, "future inactive row reaches the normal renderer spawn gate");
-  assert.deepEqual(frame.kneeHandSequences, [{ eventId: native.eventId, beatCenterMs: 6000, ghostStartMs: 4000, trails, view: native.view }]);
+  assert.deepEqual(frame.kneeHandSequences, [{ eventId: native.eventId, beatCenterMs: 6000, endpointSide: "right", phases: native.phases, normalSpawnMs: 4500, skyPreludeStartMs: 3500, ghostStartMs: 4000, trails, view: native.view }]);
   assert.equal(frame.kneeHandSequences[0].trails, native.trails);
   assert.equal(frame.kneeHandSequences[0].view, native.view);
   native.view.expectedProgress = .9;
-  const progressed = project.call({ menuOpen: false }, { kneeHandSequences: [native] }, { hidden: false }).kneeHandSequences[0];
+  const progressed = project.call(host, { kneeHandSequences: [native] }, { hidden: false }, ...song).kneeHandSequences[0];
   assert.equal(progressed.beatCenterMs, 6000);
   assert.equal(progressed.ghostStartMs, 4000, "Ghost display uses authored prepare start, never live progress or contact time");
-  assert.deepEqual(project.call({ menuOpen: true }, { kneeHandSequences: [native] }, { hidden: false }).kneeHandSequences, []);
-  assert.deepEqual(project.call({ menuOpen: false }, { kneeHandSequences: [native] }, { hidden: true }).kneeHandSequences, []);
+  assert.deepEqual(project.call({ ...host, menuOpen: true }, { kneeHandSequences: [native] }, { hidden: false }, ...song).kneeHandSequences, []);
+  assert.deepEqual(project.call(host, { kneeHandSequences: [native] }, { hidden: true }, ...song).kneeHandSequences, []);
 });
 
 test("production adaptive rollback preserves the exact owned stream after a native knee cut refusal", async () => {

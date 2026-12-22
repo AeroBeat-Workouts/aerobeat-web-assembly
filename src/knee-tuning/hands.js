@@ -1,0 +1,49 @@
+// @ts-check
+// Simulated webcam athlete for flat viewing. It only supplies body landmarks;
+// the game's own calibration, judge and scoring decide every result.
+const sourceId = "knee-tuning-hands", ease = (/** @type {number} */ q) => { const c = Math.max(0, Math.min(1, q)); return c * c * (3 - 2 * c); };
+
+/** @param {{mode:()=>string,nowMs:()=>number,bounds:()=>({left:number,right:number,top:number,bottom:number}|null),strikes:()=>readonly {phases:Record<string,number>,trails:Record<string,readonly {x:number,y:number}[]>}[],notes:()=>readonly Record<string,unknown>[],auto:()=>string}} game */
+export function createSimulatedAthlete(game) {
+  let running = false, lastMs = -Infinity; /** @type {object|null} */ let pose = null;
+  /** @param {"left"|"right"} hand @param {number} now */
+  const wrist = (hand, now) => {
+    const auto = game.auto(), rest = { x: hand === "left" ? .6 : 2.4, y: .55 };
+    if (auto === "miss") return rest;
+    const strike = game.strikes().find(({ phases }) => now >= phases.holdStartMs - 450 && now < phases.contactMs + 450);
+    if (strike) {
+      const { holdStartMs, descentStartMs, contactMs } = strike.phases, trail = strike.trails[hand]; if (!trail) return rest;
+      const top = trail[0], end = trail[trail.length - 1], landMs = contactMs + (auto === "good" ? 95 : 0);
+      if (now < holdStartMs) { const q = ease((now - holdStartMs + 450) / 400); return { x: rest.x + (top.x - rest.x) * q, y: rest.y + (top.y - rest.y) * q }; }
+      if (now < descentStartMs) return { x: top.x, y: top.y };
+      const q = Math.min(1, (now - descentStartMs) / (landMs - descentStartMs)), back = ease((now - landMs - 150) / 250);
+      const at = { x: top.x + (end.x - top.x) * q, y: top.y + (end.y - top.y) * q };
+      return { x: at.x + (rest.x - at.x) * back, y: at.y + (rest.y - at.y) * back };
+    }
+    const note = game.notes().find((event) => { const beat = /** @type {Record<string,unknown>} */ (event.authoredBeat), at = Number(event.centerTimestampMs); return (beat.hand ?? String(beat.type).slice(9)) === hand && now >= at - 260 && now <= at + 260; });
+    if (!note) return rest;
+    const beat = /** @type {Record<string,any>} */ (note.authoredBeat), cell = beat.placement ?? beat.spatialTarget.targetCell, x = cell % 4, y = 2 - Math.floor(cell / 4), q = (now - Number(note.centerTimestampMs)) / 260;
+    return game.mode() === "flow" ? { x, y: y - 1.15 * q } : { x: rest.x + (x - rest.x) * (1 - Math.abs(q)), y: rest.y + (y - rest.y) * (1 - Math.abs(q)) };
+  };
+  const landmarks = () => {
+    const box = game.bounds(), shoulders = { left: { x: .35, y: .4 }, right: { x: .65, y: .4 } };
+    const point = (/** @type {"left"|"right"} */ hand) => {
+      if (!box) return { x: hand === "left" ? .05 : .95, y: .4 }; // T-pose until the game has calibrated
+      const at = wrist(hand, game.nowMs());
+      return { x: 1 - (box.left + (at.x + .5) / 4 * (box.right - box.left)), y: box.top + (2.5 - at.y) / 3 * (box.bottom - box.top) };
+    };
+    // Camera image is unmirrored: the athlete's left wrist sits on image right.
+    const left = point("left"), right = point("right"), mid = (/** @type {{x:number,y:number}} */ a, /** @type {{x:number,y:number}} */ b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+    return { nose: { x: .5, y: .2 }, left_shoulder: shoulders.left, right_shoulder: shoulders.right, left_elbow: mid(shoulders.left, left), right_elbow: mid(shoulders.right, right), left_wrist: left, right_wrist: right, left_hip: { x: .43, y: .68 }, right_hip: { x: .57, y: .68 } };
+  };
+  /** @type {MediaStream|null} */ let stream = null;
+  const surface = { sourceKind: "live-camera", sourceId, mirrored: true, fitMode: "contain", intrinsicWidth: 640, intrinsicHeight: 480, sourceChangeId: 1, sourceAspectRatio: 4 / 3 };
+  const drop = () => { stream?.getTracks().forEach((track) => track.stop()); stream = null; };
+  return {
+    cv: { get running() { return running; }, async start() { running = true; }, async stop() { running = false; }, async dispose() { running = false; }, getStatus: () => ({ lifecycleState: running ? "running" : "stopped", running }),
+      getLatestPoseFrame() { const now = performance.now(); if (running && now - lastMs >= 30) { lastMs = now; pose = { sourceId, timestampMs: now, mirrored: true, landmarks: Object.entries(landmarks()).map(([name, at]) => ({ name, ...at, confidence: .99 })) }; } return running ? pose : null; } },
+    video: { getRetainedCameraStream: () => stream, async requestCamera() { stream = document.createElement("canvas").captureStream(1); return { status: "granted", message: "Simulated hands" }; },
+      attachCameraStream: () => ({ ...surface, currentTimeSeconds: 0 }), async play() {}, pause() {}, activateLease() {}, pauseForLease() {}, releaseLease({ releaseStream = false } = {}) { if (releaseStream) drop(); },
+      describeStatus: () => ({ state: "ready", sourceChangeId: 1 }), describeSurface: () => surface, setDocumentHidden() {}, destroy: drop }
+  };
+}

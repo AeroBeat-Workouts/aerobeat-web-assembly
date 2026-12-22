@@ -24,7 +24,7 @@ export function createSessionTargetIndex(events, options = {}) {
   let feedbackIndex = 0, timingMismatchCount=0, timingMapperUnavailableCount=0, leadLimited=false,maximumPresentationLeadMs=Number(normalSpawnLeadMs)||0,maximumAuthoredBeat=0;
   const arrivalGroupsByTimestamp=new Map();
   const orderedEntries = events.map((event, sourceIndex) => ({ event, sourceIndex })).sort(compareEventEntries).map((entry, orderedIndex) => {
-    const beat=authoredBeatFor(entry.event),type = String(recordValue(beat, "type") ?? "note"),centerTimestampValue=recordValue(entry.event, "centerTimestampMs"),centerTimestampMs=finiteNumber(centerTimestampValue),authoredStart=Number(recordValue(beat,"start")),authoredEnd=Number(recordValue(beat,"end"));
+    const beat=authoredBeatFor(entry.event),type = eventType(entry.event),centerTimestampValue=recordValue(entry.event, "centerTimestampMs"),centerTimestampMs=finiteNumber(centerTimestampValue),authoredStart=Number(recordValue(beat,"start")),authoredEnd=Number(recordValue(beat,"end"));
     if(Number.isFinite(authoredStart))maximumAuthoredBeat=Math.max(maximumAuthoredBeat,authoredStart);if(Number.isFinite(authoredEnd))maximumAuthoredBeat=Math.max(maximumAuthoredBeat,authoredEnd);
     let arrivalGroupIdentity=null;
     if(isRenderableFeedbackType(type)&&typeof centerTimestampValue==="number"&&Number.isFinite(centerTimestampValue)){const existing=arrivalGroupsByTimestamp.get(centerTimestampValue);arrivalGroupIdentity=existing??targetArrivalIdentity(centerTimestampValue);if(existing===undefined)arrivalGroupsByTimestamp.set(centerTimestampValue,arrivalGroupIdentity);}
@@ -119,7 +119,7 @@ export function projectSessionTargets(events, gameplay, nowMs, index, timingWind
   for (const entry of orderedEntries) {
     const { event } = entry;
     const feedbackIndex = Number.isInteger(entry.feedbackIndex) && entry.feedbackIndex >= 0 ? entry.feedbackIndex : fallbackFeedbackIndex;
-    const beat = authoredBeatFor(event); const type = String(recordValue(beat, "type") ?? "note");
+    const beat = authoredBeatFor(event); const type = eventType(event);
     if (type === "obstacle") {
       // Obstacles are Enabled/Disabled only: the disabled modifier suppresses presentation. The retired visual-only modifier also disables scoring hazards, so it is honored identically for stored/stale values.
       if (modifiers.includes("no_obstacles") || modifiers.includes("obstacle_visual_only")) continue;
@@ -133,6 +133,11 @@ export function projectSessionTargets(events, gameplay, nowMs, index, timingWind
       if (target) targets.push(target);
     } else if (FLOW_OMITTED_TYPES.has(type)) {
       // Explicitly omitted: current gameplay and renderer have no truthful arc/burst presentation contract.
+    } else if (type === "knee_drop_left" || type === "knee_drop_right") {
+      // The native hand sequence draws the rings and knee. Only its judgement
+      // crosses here, so a knee can never be drawn as an ordinary note.
+      const target = kneeFeedbackTarget(event, type, realJudgements.get(String(recordValue(event, "eventId") ?? "")), nowMs);
+      if (target) targets.push(target);
     } else if (isRenderableFeedbackType(type)) {
       const eventId = String(recordValue(event, "eventId") ?? "");
       const centerMs = finiteNumber(recordValue(event, "centerTimestampMs"));
@@ -244,6 +249,17 @@ function renderFeedbackTarget(event, type, judgement = "pending", feedbackProgre
 function targetArrivalIdentity(timestampMs){const bytes=new Uint8Array(8);new DataView(bytes.buffer).setFloat64(0,Object.is(timestampMs,-0)?0:timestampMs,false);return `target-arrival-${[...bytes].map((value)=>value.toString(16).padStart(2,"0")).join("")}`;}
 /** @param {string} type */
 function isRenderableFeedbackType(type) { return type === "note" || type === "guard" || type === "knee_left" || type === "knee_right" || Object.hasOwn(BOXING_PUNCH_TYPES,type); }
+/** Timed actions such as knee drops carry their type on the event, not on an authored beat. @param {Record<string, unknown>} event */
+function eventType(event) { return String(recordValue(authoredBeatFor(event), "type") ?? recordValue(event, "type") ?? "note"); }
+/** @param {Record<string, unknown>} event @param {"knee_drop_left"|"knee_drop_right"} type @param {Record<string, unknown>|undefined} judgement @param {number} nowMs */
+function kneeFeedbackTarget(event, type, judgement, nowMs) {
+  const commitMs = optionalFiniteNumber(recordValue(judgement, "committedTimelinePositionMs"));
+  if (!judgement || commitMs === null || nowMs < commitMs || nowMs >= commitMs + FEEDBACK_DURATION_MS) return null;
+  const hand = type === "knee_drop_left" ? "left" : "right", hit = judgement.result === "hit", tier = recordValue(judgement, "tier");
+  return { id:String(recordValue(event, "eventId") ?? ""), kind:"knee", family:hand === "left" ? "knee_left" : "knee_right", hand, cell:hand === "left" ? 9 : 10, cells:[], lane:hand,
+    beatCenterMs:finiteNumber(recordValue(event, "centerTimestampMs")), judgement:hit ? "hit" : "miss", tier:hit ? (tier === "great" ? "great" : "good") : "miss",
+    ...(hit ? { feedbackProgress:clamp01((nowMs - commitMs) / FEEDBACK_DURATION_MS) } : { missCommitMs:commitMs }) };
+}
 /** @param {Record<string, unknown>} event */
 function authoredBeatFor(event) { const value = recordValue(event, "authoredBeat"); return isRecord(value) ? value : {}; }
 /** @param {unknown} value */

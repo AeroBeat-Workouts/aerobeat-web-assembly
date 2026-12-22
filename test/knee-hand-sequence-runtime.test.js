@@ -26,7 +26,9 @@ function canonical(config, authored) {
   assert.deepEqual(Object.keys(config.trails).sort(), [...authored.hands].sort());
   for (const hand of authored.hands) {
     const x = hand === "left" ? 1 : 2;
-    assert.deepEqual(config.trails[hand], [{ x, y: 2 }, { x, y: 0 }]);
+    // Both hands finish on the one shown knee, a hand-width apart.
+    const spread = authored.hands.length === 1 ? 0 : (hand === "left" ? -1 : 1) * tuning.handSpreadAtKnee;
+    assert.deepEqual(config.trails[hand], [{ x, y: 2 }, { x: (authored.endpointSide === "left" ? 1 : 2) + spread, y: 0 }]);
     assert.equal(Object.isFrozen(config.trails[hand]), true);
     assert.equal(Object.isFrozen(config.trails[hand][0]), true);
   }
@@ -36,10 +38,10 @@ check("both hands use exact canonical inner top/bottom cells; runtime keys/phase
   const m = deepFreeze(model()), e = deepFreeze(event()), before = JSON.stringify({ m, e });
   const config = create(e, m);
   canonical(config, e);
-  assert.deepEqual(tuning, { holdDurationMs: 300, contactToleranceMs: 100, freshnessMs: 150, maxSampleGapMs: 150, minimumConfidence: 0.6, acquisitionRadius: 0.22, pathRadius: 0.22, terminalRadius: 0.22, maxProgressStep: 0.3, backtrackTolerance: 0.1, terminalProgress: 0.93 });
+  assert.deepEqual(tuning, { holdDurationMs: 50, contactToleranceMs: 100, freshnessMs: 150, maxSampleGapMs: 150, minimumConfidence: 0.6, acquisitionRadius: 0.22, pathRadius: 0.22, terminalRadius: 0.22, maxProgressStep: 0.3, backtrackTolerance: 0.1, terminalProgress: 0.93, handSpreadAtKnee: 0.2 });
   assert.equal(Object.isFrozen(tuning), true);
-  assert.deepEqual(Object.keys(config).sort(), ["trails", ...Object.keys(tuning)].sort());
-  for (const key of Object.keys(tuning)) assert.equal(config[key], tuning[key]);
+  assert.deepEqual(Object.keys(config).sort(), ["trails", ...Object.keys(tuning).filter(key => key !== "handSpreadAtKnee")].sort());
+  for (const key of Object.keys(tuning)) if (key !== "handSpreadAtKnee") assert.equal(config[key], tuning[key]);
   assert.equal(JSON.stringify({ m, e }), before);
 });
 
@@ -94,9 +96,9 @@ check("qualified calibration no longer translates, rescales or clamps canonical 
   assert.deepEqual(create(event(), m), expected, "superseded reach disks must not reject or relocate canonical cells");
 });
 
-check("authored event side/mirror does not move either hand into the other hand lane", () => {
+check("authored side picks the one knee both hands finish on; rings never move", () => {
   const m = model();
-  assert.deepEqual(create(event("left"), m), create(event("right"), m));
+  canonical(create(event("left"), m), event("left")); canonical(create(event("right"), m), event("right"));
   assert.deepEqual(create({ ...event(), mirror: true }, m), create(event(), m));
   for (const hand of ["left", "right"]) canonical(create(event("right", [hand]), m), event("right", [hand]));
 });

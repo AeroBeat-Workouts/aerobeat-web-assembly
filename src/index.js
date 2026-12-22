@@ -25,6 +25,7 @@ import { canonicalJson, prefixedSha256, validateGeneratedAudioManifest, verifyGe
 import { pulseXrJudgement } from "./xr-hit-haptics.js";
 import { composeKneeTimedActions, transformMusicalKneeCues } from "@aerobeat/web-content";
 import { createKneeHandSequenceRuntimeConfig, createXrKneeHandSequenceRuntimeConfig } from "./knee-hand-sequence-runtime.js";
+import { defaultKneeStrikeTuning, kneePhasesFor, kneeSpawnTiming } from "./knee-strike-tuning.js";
 import { appliedScoreModifiers, hostedSongScore } from "./integration/hosted-song-score.js";
 import { hazardHits } from "./integration/workout-result.js";
 import { activeWorkoutHand, defaultWorkoutModifiers, normalizeWorkoutModifiers, workoutEquipmentPosesMatch, workoutModifierIds, workoutRuntimeModifierIds } from "./workout-modifiers.js";
@@ -379,10 +380,13 @@ export class AeroGame extends HTMLElement {
     const model = inputKind === "camera" ? this.graph.input.getCalibrationModel() : null;
     const committed = inputKind === "xr" ? { calibrationId: this.xrPresentation?.playCalibrationId, calibration, activeHand: activeWorkoutHand(content.selectedVariant.modifierIds) } : null;
     const owned = new Set(retained.map((event) => event.eventId)), events = [...retained];
-    for (const event of content.resolvedEvents) {
-      if (owned.has(event.eventId)) continue;
-      if (event.type !== "knee_drop_left" && event.type !== "knee_drop_right") { events.push(event); continue; }
-      const kneeHandSequence = inputKind === "xr" ? createXrKneeHandSequenceRuntimeConfig(event, committed) : createKneeHandSequenceRuntimeConfig(event, model);
+    const tuning = this.kneeStrikeTuning ?? defaultKneeStrikeTuning;
+    const difficulty = content.siblingCharts?.charts.find((chart) => chart.packageId === content.packageId)?.difficulty ?? this.libraryView?.packages?.find((entry) => entry.packageId === content.packageId)?.difficulty ?? null;
+    for (const source of content.resolvedEvents) {
+      if (owned.has(source.eventId)) continue;
+      if (source.type !== "knee_drop_left" && source.type !== "knee_drop_right") { events.push(source); continue; }
+      const phases = kneePhasesFor(source.phases, difficulty, tuning), event = phases === source.phases ? source : { ...source, phases };
+      const kneeHandSequence = inputKind === "xr" ? createXrKneeHandSequenceRuntimeConfig(event, committed, tuning.judge) : createKneeHandSequenceRuntimeConfig(event, model, tuning.judge);
       if (kneeHandSequence === null) return null;
       events.push(Object.freeze({ ...event, kneeHandSequence }));
     }
@@ -397,7 +401,8 @@ export class AeroGame extends HTMLElement {
     const current = graph.content.getSnapshot();
     if (graph !== this.graph || this.sessionGeneration !== runGeneration || current.generation !== base.generation || current.packageId !== base.packageId || current.selectedVariant?.variantId !== base.selectedVariant.variantId || current.resolvedEvents !== base.resolvedEvents) throw new Error("Content changed during knee composition");
     const now = Number(session.session.timelinePositionMs), judged = new Set(session.judgedEventIds ?? (session.judgements ?? []).map((entry) => entry.eventId));
-    const active = new Set(session.activeEventIds ?? []), knees = new Set((session.kneeHandSequences ?? []).map((entry) => entry.eventId));
+    // Native lists every upcoming knee; only one whose preparation has started is in flight.
+    const active = new Set(session.activeEventIds ?? []), knees = new Set((session.kneeHandSequences ?? []).filter((entry) => entry.phases.prepareStartMs <= now).map((entry) => entry.eventId));
     const retained = (prior?.resolvedEvents ?? []).filter((event) => {
       if (switchAtMs !== null) return event.centerTimestampMs < switchAtMs;
       const begun = knees.has(event.eventId) || event.phases && event.phases.prepareStartMs <= now && now < event.phases.recoveryEndMs;
@@ -5465,17 +5470,19 @@ export class AeroGame extends HTMLElement {
     const beatGuidance=guidanceBeatTimestamps(this.renderEventIndex,Math.max(0,nowMs-trackExtensionWorldUnits/canonicalWorldUnitsPerMs),72/canonicalWorldUnitsPerMs);
     // Native publishes its real future state/geometry and authored phases before
     // acquisition. Contact is already lead-adjusted: never infer time from progress.
-    const kneeHandSequences = !this.menuOpen && !document.hidden ? (gameplay.kneeHandSequences ?? []).map(({eventId,phases,trails,view}) => Object.freeze({eventId,beatCenterMs:phases.contactMs,ghostStartMs:phases.prepareStartMs,trails,view})) : [];
+    const kneeLook = (this.kneeStrikeTuning ?? defaultKneeStrikeTuning).look;
+    const kneeHandSequences = !this.menuOpen && !document.hidden ? (gameplay.kneeHandSequences ?? []).map(({eventId,endpointSide,phases,trails,view}) => Object.freeze({eventId,beatCenterMs:phases.contactMs,endpointSide,phases,...kneeSpawnTiming(phases.contactMs,{spawnDistanceWorldUnits,flyInMs:skyMode==="prelude"?this.testPresentationConfig.skyPreludeDurationMs:0},kneeLook,canonicalWorldUnitsPerMs),ghostStartMs:phases.prepareStartMs,trails,view})).sort((a,b)=>a.beatCenterMs-b.beatCenterMs).slice(0,16) : [];
     const kneeEnabled = kneeHandSequences.length > 0;
     this.hostedHudYaw = this.hostedVr && this.xrPresentation
       ? (this.xrPresentation.body?.facingYawRad ?? 0) * 180 / Math.PI + (authored ? authoredHudYawAt(authored.timeline, nowMs) : 0) : 0;
     return {
-      presentation, nowMs, targets,
+      // A knee word without its strike (paused, hidden, or past the 16 cap) has nothing to draw against.
+      presentation, nowMs, targets: targets.filter((target)=>target.kind!=="knee"||kneeHandSequences.some(({eventId})=>eventId===target.id)),
       ...(earlySpawn ? { earlySpawnDistanceWorldUnits: spawnDistanceWorldUnits } : {}),
       webcamBoxing: presentation === "boxing_collider" && session.purpose === "play" && this.sessionInputKind === "camera" && !this.recordedTestPlayback,
       ghostNotes: (this.workoutModifiers ?? defaultWorkoutModifiers).ghostNotes === true,
       ...(authored && this.xrPresentation ? authoredXrLaneFrames(authored.timeline, nowMs, this.xrPresentation.calibration) : {}),
-      kneeEnabled, kneeHandSequences,
+      kneeEnabled, kneeHandSequences, kneePresentation: Object.freeze({ sizeScale: kneeLook.sizeScale, speedScale: kneeLook.speedScale, flyInHeightWorldUnits: kneeLook.flyInHeightWorldUnits }),
       timingWindowBeforeMs: timingWindowMs,
       timingWindowAfterMs: timingWindowMs,
       colliderSettings:{...(presentation==="flow"?setup.flowColliderVolume:setup.boxingColliderVolume),visibleWristObstacleRadius:setup.visibleWristObstacleRadius,wristBombColliderScale:setup.wristBombColliderScale},

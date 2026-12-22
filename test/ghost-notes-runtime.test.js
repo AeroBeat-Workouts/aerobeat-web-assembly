@@ -4,6 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { defaultKneeStrikeTuning, kneeSpawnTiming } from "../src/knee-strike-tuning.js";
 import { defaultWorkoutModifiers, normalizeWorkoutModifiers, workoutModifierIds, workoutRuntimeModifierIds } from "../src/workout-modifiers.js";
 
 const source = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
@@ -85,7 +86,7 @@ for (const presentation of ["flow", "boxing_collider"]) test(`${presentation} fr
   const events = Object.freeze([{ eventId: "note" }, { eventId: "obstacle" }]);
   const targets = Object.freeze([{ id: "note", kind: "note" }, { id: "obstacle", kind: "obstacle" }]);
   const content = { selectedVariant: { rulesetId: presentation }, resolvedEvents: events };
-  const frameMethod = method("rendererFrame", {
+  const frameMethod = method("rendererFrame", { defaultKneeStrikeTuning, kneeSpawnTiming,
     defaultWorkoutModifiers, gameplayRulesetIds: { flow: "flow" },
     rendererPresentationForVariant: () => presentation,
     prototypeJudgementDefaults: { timingWindowAfterMs: 100 },
@@ -118,7 +119,8 @@ for (const presentation of ["flow", "boxing_collider"]) test(`${presentation} fr
   assert.equal(on.ghostNotes, true);
   assert.deepEqual({ ...on, ghostNotes: false }, off);
   assert.deepEqual(on.targets, targets);
-  assert.deepEqual(on.kneeHandSequences,[{eventId:"knee",beatCenterMs:1400,ghostStartMs:600,trails,view}]);
+  assert.deepEqual(on.kneeHandSequences.map(({eventId,beatCenterMs,ghostStartMs,trails,view})=>({eventId,beatCenterMs,ghostStartMs,trails,view})),[{eventId:"knee",beatCenterMs:1400,ghostStartMs:600,trails,view}]);
+  assert.equal(on.kneeHandSequences[0].phases,phases,"knee rows carry the native phases the renderer draws from");
   assert.equal(on.kneeHandSequences[0].trails,trails);assert.equal(on.kneeHandSequences[0].view,view);
   assert.equal(sequence.phases,phases,"Ghost presentation cannot rewrite native knee phases");
   assert.equal(content.resolvedEvents, events);
