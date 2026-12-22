@@ -100,7 +100,7 @@ import { isBodyMetricsProfile } from "@aerobeat/web-input";
 import { playCountdown } from "../play-countdown.js";
 import { isXrBodyMetrics } from "../xr-body-metrics.js";
 import { createCalibrationProfile, DEVICE_INPUT_KEY } from "./calibration-profile.js";
-import { buttonRow, modalPopup, showMenuToast, part as menuPart, T as menuText, palette as menuPalette } from "@aerobeat/web-ui/menu-kit";
+import { modalPopup, showMenuToast, part as menuPart, T as menuText, palette as menuPalette } from "@aerobeat/web-ui/menu-kit";
 import { createFriendsOverlays, canStartSms } from "./friends-screens.js";
 
 /** The themes this build offers (`aerobeat/theme_catalog` v1). @type {import("./theme-picker.js").ThemeCatalog} */
@@ -461,26 +461,34 @@ auth.onLoadState(() => {
 });
 
 const ACCOUNT_TROUBLE_TEXT = "Having trouble reaching your account";
-/** @type {{kit: any, retrying: boolean, parts: any[]} | null} */
+/** @type {{kit: any, key: string, parts: any[]} | null} */
 let accountNotice = null;
 /** While /v1/me cannot be reached: the message and Retry on whichever menu page is showing. */
 function syncAccountNotice() {
   const kit = state.mode === "menu" && auth.unreachable && round5Host?.active ? round5Host.kit : null;
-  const retrying = auth.retrying;
-  if (accountNotice && accountNotice.kit === kit && accountNotice.retrying === retrying && accountNotice.parts.every(p => p.alive && !p.removing)) return;
+  const key = kit?.layout ? `${kit.layout.profile} ${kit.layout.width} ${auth.retrying}` : "";
+  if (accountNotice && accountNotice.kit === kit && accountNotice.key === key && accountNotice.parts.every(p => p.alive && !p.removing)) return;
   for (const p of accountNotice?.parts ?? []) if (p.alive && !p.removing) accountNotice.kit.remove(p);
   accountNotice = null;
   if (!kit?.layout) return;
-  const { homeCentre, headerY, headerH } = kit.layout;
-  const { TARGET_MIN, TARGET_GAP, BODY } = kit.metrics, y = headerY + headerH / 2 + TARGET_GAP + TARGET_MIN / 2;
-  const bar = menuPart(kit, "account-trouble", homeCentre.x, y, homeCentre.w, TARGET_MIN, (g, W, H) => {
-    menuText(g, ACCOUNT_TROUBLE_TEXT, W / 2, H / 2 + BODY * .35, { size: BODY, align: "center", max: W - 32, color: menuPalette.highlight });
-  });
-  const row = buttonRow({ kit }, { name: "account-trouble", x: homeCentre.x, y: y + TARGET_MIN + TARGET_GAP,
-    rows: [{ key: "retry", label: retrying ? "Retrying…" : "Retry", primary: true, disabled: retrying }],
-    onSelect: () => { void auth.retry(); } });
-  kit.reveal([bar, ...row.parts], { delay: 0, stagger: 0 });
-  accountNotice = { kit, retrying, parts: [bar, ...row.parts] };
+  // Page panels start right under the header, so the free room is beside it. Narrow screens
+  // have none: there the notice lies over the top of the page.
+  const { homeCentre, headerY, headerH, left, inset, gap } = kit.layout, { TARGET_MIN, TARGET_GAP, BODY } = kit.metrics;
+  const room = homeCentre.left - 2 * gap - left - inset, beside = room >= 300;
+  const w = beside ? Math.min(room, BODY * 16) : homeCentre.w, h = beside ? headerH : TARGET_MIN * 2;
+  const y = beside ? headerY : headerY + headerH / 2 + gap + h / 2;
+  const over = beside ? { frontFacing: true, pitchDegrees: 45 } : { overlay: true, order: 480, depth: 1.3 };
+  const bar = menuPart(kit, "account-trouble", beside ? homeCentre.left - 2 * gap - w / 2 : homeCentre.x, y, w, h, (g, W, H) => {
+    ["Having trouble reaching", "your account"].forEach((line, i) =>
+      menuText(g, line, W / 2, H / 2 + BODY * (i ? 1 : -.25), { size: BODY, align: "center", max: W - 24, color: menuPalette.highlight }));
+  }, undefined, over);
+  const retry = auth.retrying ? "Retrying…" : "Retry";
+  const button = menuPart(kit, "account-trouble-retry", beside ? homeCentre.right + 2 * gap + TARGET_MIN * 1.5 : homeCentre.x,
+    beside ? headerY : y + h / 2 + TARGET_GAP + TARGET_MIN / 2, TARGET_MIN * 3, TARGET_MIN, (g, W, H) => {
+      menuText(g, retry, W / 2, H / 2 + BODY * .35, { size: BODY, align: "center", max: W - 24, color: menuPalette.highlight });
+    }, auth.retrying ? undefined : () => { void auth.retry(); }, beside ? {} : { overlay: true, order: 490, depth: 1.25 });
+  kit.reveal([bar, button], { delay: 0, stagger: 0 });
+  accountNotice = { kit, key, parts: [bar, button] };
 }
 void authReady.then(() => applyAthlete());
 game.addEventListener("aero-game-event", onGameEvent);
