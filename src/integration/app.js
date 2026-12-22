@@ -449,6 +449,10 @@ auth.onChange(() => {
   athletePending = Boolean(auth.tier) && state.athleteTier === null && (state.mode !== "menu" || starting || vertical.route === "results");
   if (!athletePending) void applyAthlete();
 });
+// Play again on the results must not start before a late athlete is applied: its score would be lost.
+vertical.claimAthlete = () => {
+  if (athletePending) { athletePending = false; void applyAthlete(); }
+};
 function applyPendingAthlete() {
   // Results keep their world; applying there would switch to the athlete's home theme.
   if (!athletePending || state.mode !== "menu" || starting || vertical.route === "results") return;
@@ -2912,6 +2916,7 @@ async function closeCalibrationForPlay(xr) {
  */
 async function startRun(purpose, playlist, map, xr, queue = [map]) {
   if (state.mode !== "menu" || !map || starting) return;
+  vertical.claimAthlete?.();
   // Capture all three independent choices BEFORE calibration/theme can yield.
   const choices = previewChoices();
   if (purpose === "play" && !admitWorkout(choices)) return;
@@ -3107,6 +3112,7 @@ async function playLibrarySong(run, selection, options, check) {
 /** @param {{collectionId: string, packageId: string, title: string}} data @param {boolean} xr @param {"play" | "visual_test"} [purpose] */
 async function playDownloaded(data, xr, purpose = "play") {
   if (state.mode !== "menu" || starting) return;
+  vertical.claimAthlete?.();
   const choices = previewChoices();
   if (purpose === "play" && !admitWorkout(choices)) return;
   const recipe = createRunRecipe(choices);
