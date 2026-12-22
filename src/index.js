@@ -478,6 +478,8 @@ export class AeroGame extends HTMLElement {
     this.renderEventIndex = null;
     this.renderPresentationConfig = null;
     this.renderSpawnDistanceWorldUnits = null;
+    /** @type {{events: unknown[], calibration: unknown, byId: Map<string, number>} | null} */
+    this.earlyLaneYaw = null;
     this.desiredGameSetup = getGameSetupSnapshot();
     this.activeSessionSetup = null;
     this.activeGameplayConfiguration = null; this.preparedKneeContent = null;
@@ -5352,9 +5354,16 @@ export class AeroGame extends HTMLElement {
     const calibration = this.xrPresentation?.calibration;
     const turns = calibration && authored.timeline.headingTransitions.length > 0;
     const currentYaw = turns ? authoredXrLaneState(calibration, authoredTransitionStateAt(authored.timeline, nowMs).headingDegrees).lane.yawDegrees : 0;
+    // Each note's lane never changes, so its yaw is computed once per segment list and calibration.
+    if (this.earlyLaneYaw?.events !== early.events || this.earlyLaneYaw.calibration !== calibration) this.earlyLaneYaw = { events: early.events, calibration, byId: new Map() };
+    const yawById = this.earlyLaneYaw.byId;
     return (target) => {
       const mode = early.modeByEventId.get(target.id), own = mode ? presentations[mode] : null;
-      const laneYawDegrees = turns ? authoredXrLaneState(calibration, authoredTransitionStateAt(authored.timeline, target.intervalStartMs ?? target.beatCenterMs).headingDegrees).lane.yawDegrees : currentYaw;
+      let laneYawDegrees = currentYaw;
+      if (turns) {
+        laneYawDegrees = yawById.get(target.id);
+        if (laneYawDegrees === undefined) yawById.set(target.id, laneYawDegrees = authoredXrLaneState(calibration, authoredTransitionStateAt(authored.timeline, target.intervalStartMs ?? target.beatCenterMs).headingDegrees).lane.yawDegrees);
+      }
       if ((!own || own === presentation) && laneYawDegrees === currentYaw) return target;
       return { ...target, ...(own && own !== presentation ? { presentation: own } : {}), ...(laneYawDegrees !== currentYaw ? { laneYawDegrees } : {}) };
     };

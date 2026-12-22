@@ -241,6 +241,7 @@ test('Mixed finish keeps scoring and render mode with no false cue in the final 
     game.seekTo(46000);
     assert.equal(game.getSnapshot().selectedVariant.mode, expected);
     assert.equal(authoredContentAt(prepared, 46000).selectedVariant.mode, expected);
+    for (const segment of prepared.segments) assert.equal(segment.mode, segment.content.selectedVariant.mode, 'each segment names its mode for Early Spawn');
     assert.equal(authoredTransitionStateAt(prepared.timeline, 38000).cue?.kind, expected === 'flow' ? 'flow' : undefined);
     assert.equal(prepared.timeline.headingTransitions.length, 4);
     assert.equal(content.getMusicalVariants().plans[0].transitions.length, 2);
