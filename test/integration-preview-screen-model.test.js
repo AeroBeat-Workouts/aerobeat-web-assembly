@@ -132,6 +132,9 @@ test('Song boards preserve playlist completion, dates, ranks and a single self r
   assert.deepEqual(progress.friends, [['You', '46,650', true, 1, progress.best.detail]]);
   assert.deepEqual(progress.global, [['Sky', '46,650', false, 1, progress.best.detail]]);
   assert.match(progress.best.detail, /2026/);
+  const empty = previewScreenModel({ ...view, songProgress: { friends: [] }, globalScores: { rows: [] } });
+  assert.equal(empty.progress.audienceCopy.friends, null);
+  assert.equal(empty.progress.audienceCopy.global, null);
   const boardMap = { id: 'sky' };
   const reopened = previewScreenModel({ ...view, boardMap, songProgress: {}, progress: { mine },
     completionState: (kind, record) => kind === 'playlist' && record === view.playlist ? 'completed' : 'not-completed' });
@@ -189,7 +192,8 @@ test('Missing and loading scores never imply completion or a ranking', () => {
     assert.equal(model.progress.best, null);
     assert.equal(model.progress.last, null);
     assert.deepEqual(model.progress.friends, []);
-    assert.match(model.progress.audienceCopy.friends.detail, input ? /loading/i : /no friend/i);
+    if (input) assert.match(model.progress.audienceCopy.friends.detail, /loading/i);
+    else assert.equal(model.progress.audienceCopy.friends, null);
   }
 });
 
