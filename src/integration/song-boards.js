@@ -39,7 +39,11 @@ export function createSongBoards(request, refresh) {
           const { status, body } = await readScore(() => request(path), () => current === board);
           if (status === 200 && Array.isArray(body?.rows)) {
             board[audience] = body.rows;
-            if (audience === 'personal') board.completions = body.completionCount;
+            if (audience === 'personal') {
+              board.mine = body.rows.find(row => row?.handle === 'Best');
+              board.last = body.rows.find(row => row?.handle === 'Latest');
+              board.completions = body.completionCount;
+            }
           }
         }));
         if (current !== board) return;

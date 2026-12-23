@@ -74,6 +74,23 @@ test('only a transiently failed song audience retries; successful empty and forb
   assert.equal(board.friends, undefined);
 });
 
+test('Personal selects Best by handle, never substituting Latest or a social row', async () => {
+  const best = { handle: 'Best', points: 450, grade: 'A', accuracy: 90, feverKept: false };
+  const latest = { handle: 'Latest', points: 100, grade: 'E', accuracy: 50, feverKept: true };
+  const boards = createSongBoards(async path => ({ status: 200, body: {
+    rows: !path.includes('personal') ? [best] : path.includes('/one?') ? [latest, best] : [latest], completionCount: 3,
+  } }), () => {});
+  const first = boards.select('one', {}, true);
+  await tick();
+  assert.equal(first.mine, best);
+  assert.equal(first.last, latest);
+  assert.equal(first.completions, 3);
+  const second = boards.select('two', {}, true);
+  await tick();
+  assert.equal(second.mine, undefined);
+  assert.equal(second.last, latest);
+});
+
 test('only Personal requests provider-specific counts and preserves zero without inferring from scores', async () => {
   const paths = [];
   const boards = createSongBoards(async path => {

@@ -92,7 +92,7 @@ export function previewScreenModel(view) {
   const progress = {
     ...(view.boardTitle && { boardTitle: view.boardTitle, boardCanCycle: Boolean(view.boardCanCycle), playlistBoard: !view.songProgress }),
     kind: 'scores', name: copy(view.handle), completionState, best, last: latest,
-    award: !view.songProgress && best && ['E', 'D', 'C', 'B', 'A', 'A+', 'S'].includes(mine.grade)
+    award: best && ['E', 'D', 'C', 'B', 'A', 'A+', 'S'].includes(mine.grade)
       ? { grade: mine.grade, accuracy: finite(mine.accuracy) && mine.accuracy >= 0 && mine.accuracy <= 100 ? mine.accuracy : null,
           feverKept: mine.feverKept === true } : null,
     completions: Number.isInteger(completions) && completions >= 0 ? `${completions} ${completions === 1 ? 'completion' : 'completions'}` : null,
@@ -106,10 +106,10 @@ export function previewScreenModel(view) {
         : !view.songProgress && !best && !latest && completionState === 'not-completed'
           ? { empty: true, label: 'No results yet', detail: 'Finish this playlist to score.' } : null,
       friends: friendsDisabled ? { label: 'Friends disabled', detail: '' } : friendsFailed ? unavailable
-        : { label: 'Friends', detail: !view.signedIn ? 'Sign in to see friend scores.'
-        : loading ? 'Loading friend scores…' : 'No friend scores yet.' },
-      global: { label: 'Global', detail: view.globalScores?.loading ? 'Loading global scores…'
-        : view.globalScores?.rows ? 'No global scores yet.' : 'Global scores are unavailable.' },
+        : !view.signedIn ? { label: 'Friends', detail: 'Sign in to see friend scores.' }
+        : loading ? { label: 'Friends', detail: 'Loading friend scores…' } : null,
+      global: view.globalScores?.loading ? { label: 'Global', detail: 'Loading global scores…' }
+        : view.globalScores?.rows ? null : { label: 'Global', detail: 'Global scores are unavailable.' },
     },
   };
   const startEnabled = maps.length > skippedCount && !view.playDisabled && !view.playLocked && !view.loading;
