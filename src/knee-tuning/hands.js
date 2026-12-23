@@ -23,7 +23,9 @@ export function createSimulatedAthlete(game) {
       return { x: at.x + (rest.x - at.x) * back, y: at.y + (rest.y - at.y) * back };
     }
     const note = game.notes().find((event) => { const beat = /** @type {Record<string,unknown>} */ (event.authoredBeat), at = Number(event.centerTimestampMs), type = String(beat.type);
-      return (type === "guard" || (beat.hand ?? type.slice(type.indexOf("_") + 1)) === hand) && now >= at - 260 && now <= at + 260; });
+      // Hands follow notes, punches and guards only; weaves and squats have no target cell.
+      const follows = type === "note" ? beat.hand === hand : type === "guard" || (/^(straight|hook|uppercut)_/.test(type) && type.endsWith(`_${hand}`));
+      return follows && now >= at - 260 && now <= at + 260; });
     if (!note) return rest;
     const beat = /** @type {Record<string,any>} */ (note.authoredBeat), q = (now - Number(note.centerTimestampMs)) / 260;
     if (game.mode() === "flow") {
