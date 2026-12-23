@@ -66,10 +66,31 @@ test('ready, unknown and baseline choices keep the existing Workout button', asy
     [{ mode: 'flow', lane: 'off', knees: false }, () => false]]) {
     const p = preview(songs, choices, ready);
     p.context.syncPreviewReadiness(); await settle();
-    assert.deepEqual({ ...p.view(), missing: p.view().missing.size }, { startHint: null, missing: 0 });
+    assert.equal(p.view().startHint, null);
+    assert.equal(p.view().missing.size, 0);
+    assert.equal(p.view().limited.size, 0);
     if (!selectedApiRecipe(createRunRecipe(choices))) assert.equal(p.calls.length, 0, 'baseline Flow never probes');
   }
   assert.deepEqual(model(songs, {}), { label: 'Workout', enabled: true, reason: null });
+});
+
+test('a playable short song marks only its own hover until the recipe or chart changes', async () => {
+  const choices = { mode: 'mixed', lane: 'off', knees: false };
+  const p = preview(songs, choices, song => song === songs[1] ? 'limited' : true);
+  p.context.syncPreviewReadiness(); await settle();
+  assert.equal(p.refreshed.length, 1);
+  const { limited, missing, startHint } = p.view();
+  assert.equal(missing.size, 0);
+  const screen = previewScreenModel({ playlist: p.vertical.playlist, imageFor: () => null, modifiers: {}, paid: true,
+    limitedSongs: limited, startHint });
+  assert.deepEqual(screen.playlist.songs.map(song => song.settingsLimited), [false, true, false]);
+  assert.deepEqual(screen.start, { label: 'Workout', enabled: true, reason: null });
+  assert.equal(p.context.previewReadinessView(p.vertical.playlist, songs, { ...choices, knees: true }).limited.size, 0);
+  p.vertical.songEdits = new Map([[songs[1], { charts: 'beatsaver' }]]);
+  assert.equal(p.view().limited.size, 0);
+  p.context.syncPreviewReadiness(); await settle();
+  assert.equal(p.view().limited.size, 0);
+  assert.deepEqual(p.calls.slice(3).map(([id]) => id), ['m0', 'm2']);
 });
 
 test('changing the choice drops the old answer', async () => {
