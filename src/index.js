@@ -5376,7 +5376,7 @@ export class AeroGame extends HTMLElement {
     }
     const targets = projectSessionTargets(events, gameplay, nowMs, this.renderEventIndex, timingWindowMs, this.testAutomaticFeedbackEnabled, (presentation==="flow"?setup.flowColliderVolume:setup.boxingColliderVolume).colliderDepthBackward).filter((target)=>setup.obstaclesEnabled||target.kind!=="obstacle").map((target)=>{if(presentation!=="boxing_collider")return target;const family=target.kind==="knee"?"knee":target.kind==="guard"?"guard":target.kind==="punch"?target.family:null;return family&&Object.hasOwn(heightTuning.offsets,family)?{...target,heightWorldY:boxingTargetHeightWorldY(target.cell??target.cells?.[0],family,heightTuning)}:target;});
     // PROTOTYPE (lane-change double arrow review, not approved): mark the final old-lane note(s) before each left/right turn cut.
-    const laneChangeTargets = authored ? markLaneChangeFinals(targets, authored.timeline) : targets;
+    const laneChangeTargets = authored ? markLaneChangeFinals(targets, authored) : targets;
     // p5pr: hit-success aftermath FIFO (assembly-owned) — only resolved HIT
     // outcomes produce entries; misses/obstacles/bombs never appear.
     // 0.0.55 W2: pass the deterministic render event index so Test-mode committed
@@ -7747,8 +7747,18 @@ function safeData(value, depth, maximumItems) {
 }
 
 // PROTOTYPE (lane-change double arrow review, not approved for release).
-function markLaneChangeFinals(targets, timeline) {
-  const turns = (timeline?.cues ?? []).filter((cue) => cue.kind === "left" || cue.kind === "right");
+function laneChangeTurnCues(authored) {
+  const live = (authored.timeline?.cues ?? []).filter((cue) => cue.kind === "left" || cue.kind === "right");
+  if (live.length) return live;
+  // Flat play has no lane turns; for the review, read the song's own heading plan so flat shows the same final note.
+  const plan = authored.headingPlan ?? (authored.annotations?.plans ?? []).find((p) => ["lane-turns", "ninety", "full-circle"].includes(p.variant));
+  if (!plan) return [];
+  let prev = plan.initialState?.headingDegrees ?? 0; const cues = [];
+  for (const cut of plan.transitions ?? []) { const next = cut.state?.headingDegrees ?? prev, delta = (next - prev + 540) % 360 - 180; if (delta !== 0) cues.push({ kind: delta < 0 ? "left" : "right", startMs: cut.cueTimeMs, endMs: cut.cutTimeMs }); prev = next; }
+  return cues;
+}
+function markLaneChangeFinals(targets, authored) {
+  const turns = laneChangeTurnCues(authored);
   if (!turns.length) return targets;
   const marks = new Map();
   let previousCutMs = -Infinity;
