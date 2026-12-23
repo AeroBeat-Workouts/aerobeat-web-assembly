@@ -1,5 +1,7 @@
 # Latest shared-screen release candidate
 
+**Dec 23, 4:23 PM ET — Spark D admission.** Slot 1 is clear, not allocated. Await corrected 6vu.1 gloves and fresh Backend3 permission. Before running, sync and verify the updated publisher guard (`.review/videoafter23/admit.py`), including the current guard PID. Require 120 GiB available at startup during uploads or when uncertain. Only a confirmed upload-free window allows 105 GiB. Keep existing runtime safeguards and yield before the 100 GiB floor.
+
 Dec 23 acceptance tracker: `pico/session-81cfd4e4-cb92-4d8b-81e1-1457b99971a5` owns `guest23-home`, `short23-warning`, `short23-results`, `frame23-flow`, `video23-fill` and `board23-458`. The last three refer to their separate earlier publications, not reruns on #2237.
 
 **Dec 23, 4:12 PM ET — 0ruxr #1380.** #2237 shipped at 4:11 PM ET (0d57deef, UI 788b21b). 190 tests and menu validation passed. Fresh independent review of `.review/short23/qa2237/` and `playback/` confirmed readable Mixed warnings clearing on Flow, Workout enabled on desktop and emulated VR, and a selected 90° chart with no turns reaching Results and recording song activity in emulated VR. The tooltip temporarily covers the Workout label. These checks used synthetic selected-v1 data, not the deployed service. Actual served files matched 4/4; installed Guest reached Preview without page errors. Rollback: a0d8a59a and UI 9232a019. Spark D released to 0cf8 through Backend3. Await corrected gloves before new 6vu.1 checks; Radio gates unchanged.
