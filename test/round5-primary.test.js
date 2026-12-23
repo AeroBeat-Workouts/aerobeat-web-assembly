@@ -13,7 +13,7 @@ test('production chrome binds the summary to current SDK identity and existing r
   const chrome = source.slice(source.indexOf('function chromeParts('), source.indexOf('function showRound5('));
   assert.match(chrome, /accountSummarySpec\(kit, \(\) => \(\{/);
   assert.match(chrome, /signedIn: Boolean\(auth\.athlete\)/);
-  assert.match(chrome, /handle: auth\.athlete\?\.friends\?\.handle/);
+  assert.match(chrome, /handle: accountHandle\(\)/);
   assert.doesNotMatch(chrome, /friendsCtl|vertical\.account/);
   assert.match(source, /chrome\.find\(\(p\) => p\.key === "account-chip"\)\?\.redraw\(\)/);
 });
