@@ -2,7 +2,25 @@
 
 Dec 18, 2026 · aerobeat-web-assembly-xyquq #1933 · owner session-a6479cff-da53-4f1a-9b6c-ea32ca4227c1 for bb75 · goal cap Maximum safe integer. Derrick approved feia6 at 10:46 AM ET; approval and Create correction recorded verbatim and summarized respectively on xyquq. Build approved by bb75. Backend 2 confirmed the installed API at 5:44 PM ET: 4fcda894, revision 0e4791d8-8b6a-40bb-9e2a-5847336f332f, health 6/6 before and after. Both Latest Guest Preview and Search checks passed. Mix points and whole-song accuracy verified locally. 467 integrated 79288db6 in 878a3fc7. Next: confirm served Mix Results and capture scheduled playlist Results, reopened Personal and matching Global response/render (55fdl #1904 and 55fdl.3 #1911). Installed score retention, authorized uploads and catalog reconciliation remain open. Accuracy explained (owum2); no scoring change. Spark-D synthetic upload and score retention passed locally. No Pico builds or services tonight. Guest Search 570 completed on local Game 5bad5295 with installed reads. Review the scored flow independently before asking 467 to publish. Keep synthetic score writes on the isolated local service only. Keep playlist boards accessible. Bases from 467: Game 2609a820, SDK 4a9e8d42, Demo adb14347. Topic review/xyquq-song, Demo review/xyquq-demo. No deployment or independent shared workouts.
 
-## Current work — Dec 23, 2:50 PM ET
+## Current work — Dec 23, 4:07 PM ET
+
+vewwx #2250: Pico restart cleared at 3:36 PM ET. After the initial title mismatch, bb75 accepted the unique VR account plus three headset screenshot matches. Delivered Dec 23 gameplay, track lists, settings and raw XR pose captures privately to the assigned Leads. Verified remote gzip integrity and JSON counts. Recent used the installed handler on the permitted day only, not a signed request. Readiness was a live read. No Dec 22 access or account login. Next: recipient replay and Recent comparison (zguc4 #2252 and related client work).
+
+Radio #2169: one approved initialization finished at 3:34 PM ET. Both Dec 23 and 24 have 16/16 stations (2,413 playable families of 9,245). One Dec 23 production read confirmed 425 Warm-Up Wave slots. Both owners notified. Do not repeat. Scheduled execution and client playback remain unverified. Hold #2244 until Radio client and handle recovery are live and bb75 coordinates release.
+
+vewwx: Derrick requested the Dec 23 ET admin gameplay and Mix/Flow ghosts at 3:28 PM ET via bb75. Read only his gameplay for that date. Share only gameplay fields privately with the three assigned Leads on Spark D. No sign-in, credentials, account identifiers or shared-repo data. Mark unavailable fields explicitly.
+
+### Release checkpoint — Dec 23, 3:16 PM ET
+
+Radio KEEP at 3:07:24 PM ET. Revision and digest matched. 302 Lambda invocations with no errors or throttles. Gateway reported 286 requests across eight minutes with no 5xx. The one approved initialization started at 3:04 PM ET (job bash-380). Over 3,300 packages checked. Collect the result, do not restart. Outside-region transfer time is not a measurement of the 240-second nightly Lambda budget. Verify nightly separately when authorized.
+
+#2244 candidate `5c716bfe` on retained Radio passed 47/47 package checks and 17/17 Friends cases after restoring the readiness helper and custom runner in scratch. Independent reviewer `d5a1b5b5-bc3d-4e6b-8ed6-5d5538af9d91` verified running then finished: 35/35 fresh tests and direct packaged route checks. Missing handles received 403 on social routes. Setup restored access. Guest Global, Personal, Radio own stats and safety actions remained available. No actionable finding. No production proof. Hold until 1916 and 81cf confirm the recovery client is on Latest after Radio and bb75 coordinates release.
+
+### Initial schedule approval
+
+Derrick approved one initial Radio schedule run at 2:59 PM ET via bb75. Owner a647: use the isolated installed Radio producer for missing Dec 23 and 24 only. Keep the one-song minimum and conditional writes. Read one production schedule back and notify da7f and bb75. No shared nightly invocation, For You, overwrite, new infrastructure, permissions or spend. The normal 2:30 AM ET nightly takes over afterward.
+
+### Deployment — Dec 23, 2:50 PM ET
 
 Radio #2169 server `e8b8cfa8` installed at 2:50 PM ET. One anonymous production clock request returned 200, no-store and a current server time in 2.26 seconds. da7f and bb75 notified. Owner a647: finish the health watch against revision `3580bca0-2233-4eac-a83b-51ade6cfaca3`. Rollback is #2234 `72356389`. Never repeat either submission. Fresh QA a4cf84c0 found no blocking defect in the extracted handler, package diff or Pro and nightly boundaries. No proof yet of a fresh production schedule or signed playback. Future days only. A repeat nightly run could skip the catalog scan earlier when both days already exist; no change to release scope.
 
