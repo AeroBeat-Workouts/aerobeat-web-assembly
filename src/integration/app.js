@@ -1578,7 +1578,8 @@ function stationView(shared) {
   const choices = previewChoices(), modifiers = previewModifiers();
   const needsVr = choices.lane !== "off" && !menu.xr.active;
   const view = { ...shared, ...choices, modifiers, video: videoEnabled(), difficulty: vertical.difficulty, xr: Boolean(menu.xr.active),
-    handle: auth.athlete?.friends?.handle, tierLabel: tierLabel(state.athleteTier),
+    // The header names the athlete as the Library that leads here does, even without a handle.
+    handle: menuIdentityView({}).handle, tierLabel: tierLabel(state.athleteTier),
     obstaclesOff: modifiers.noObstacles ?? !getGameSetupSnapshot().obstaclesEnabled };
   const base = previewScreenModel({ ...view, playlist: { id: station.id, name: station.name, maps: [] },
     imageFor: menuArtwork, providerLogo: imageFor(BRAND_PROVIDER_LOGO_URL) });
