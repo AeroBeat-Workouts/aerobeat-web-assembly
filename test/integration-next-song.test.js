@@ -405,7 +405,7 @@ function producedHostRun({ auth = { athlete: null }, posted, xr = false, hostedA
   // 1xlab: the actual Home theme restore, against a world switcher spy (no renderer).
   const homeTheme = app.slice(app.indexOf('function resolveHomeTheme('), app.indexOf('async function applyAthlete('));
   let world = 'frutiger-aqua'; const switches = [], results = [];
-  const ending = app.slice(app.indexOf('function songEnded('), app.indexOf('// Flat and VR: hosted teardown'));
+  const ending = app.slice(app.indexOf('function nextStationSong('), app.indexOf('// Flat and VR: hosted teardown'));
   const maps = [{ id: 'current', songName: 'Current' }, { id: 'next', songName: 'Next' }, { id: 'not-next', songName: 'Later' }, ...(extraMap ? [{ id: 'fourth', songName: 'Fourth' }] : [])];
   if (standalone) maps.splice(0, maps.length, standalone);
   const playlist = { name: 'Unit playlist', maps }, state = { mode: 'menu', run: null, athleteTier: 'paid', beatEffects: true }, calls = [], views = [], mounts = [], hostCalls = [], takes = [], authored = [], setups = [], ended = [], finishes = [];

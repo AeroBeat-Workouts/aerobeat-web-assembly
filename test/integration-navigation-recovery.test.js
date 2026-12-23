@@ -110,6 +110,7 @@ function fixture(t) {
     }) } : { paid: true },
     getGameSetupSnapshot: () => ({ obstaclesEnabled: true }),
     previewChoices: () => ({ mode: 'flow', lane: 'off', knees: true }),
+    getStations: () => ({ list: () => [], load: async () => {} }), openStation() {},
     selectPlaylist() {}, selectMode() {}, selectPreviewLane() {}, selectPreviewKnees() {}, selectPreviewModifier() {},
     renderHomeV2, renderPreviewV2, renderSettingsV2, renderSearchV2, renderDestinationV2,
     getSearchController: () => ({}), createTextEntry: () => ({ dispose() {} }), imageFor: () => null,
@@ -130,7 +131,7 @@ function fixture(t) {
   assert.ok(identity, 'musicIdentity');
   vm.runInContext(identity[0], context);
   vm.runInContext(source.slice(source.indexOf('const historyRoutes ='), source.indexOf('const newMusicLibrary =')), context);
-  vm.runInContext(['menuArtwork', 'searchSong', 'bookmarkKey', 'bookmarkValue', 'playlistSaved', 'savedSearchSongs', 'searchSongPlaylist', 'searchSongFromMap', 'refreshRound5',
+  vm.runInContext(['accountHandle', 'menuArtwork', 'searchSong', 'bookmarkKey', 'bookmarkValue', 'playlistSaved', 'savedSearchSongs', 'searchSongPlaylist', 'searchSongFromMap', 'refreshRound5',
     'openRemovedPlaylist', 'playSimilar', 'menuIdentityView', 'libraryView', 'libraryPlace', 'premiumPlaces', 'paidWorkoutAccess',
     'previewModifiers', 'requirePaidWorkout', 'admitWorkout', 'previewReadinessView', 'leaveRound5', 'legacyPlace', 'showRound5'].map(hook).join('\n'), context);
   t.after(() => { host.dispose(); for (const [key, value] of globals) { if (value === undefined) delete globalThis[key]; else globalThis[key] = value; } });
@@ -275,7 +276,7 @@ function authoredLibrary(t) {
   h.run('showRound5("library")'); h.settle();
   assert.equal(h.host.route, 'library', h.notes.join('\n'));
   assert.deepEqual(h.results(), [], 'downloads and authorship alone do not populate Recent');
-  h.select('search-radio-5'); h.settle();
+  h.select('search-radio-6'); h.settle();
   assert.deepEqual(h.results(), ['My public', 'My private', 'My unlisted']);
   return h;
 }
