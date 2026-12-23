@@ -26,7 +26,7 @@ import newYears from "@aerobeat/theme-new-years";
 import { createMenu, createThemeRegistry, createThemeSwitcher } from "../menu/index.js";
 import { bindNativeWebcamWrists } from "../menu/native-webcam.js";
 import { createCameraMenuControls, CAMERA_MENU_CONTROLS_SETTING } from "./camera-menu-controls.js";
-import { createApiContent, fetchPremiumPlaylists, isApiPlaylist, priorDailies, toMenuPlaylist } from "./api-content.js";
+import { beatsaverDetails, createApiContent, fetchPremiumPlaylists, isApiPlaylist, priorDailies, toMenuPlaylist } from "./api-content.js";
 import { createNextSongPreparation, NEXT_SONG_LOOKAHEAD_DELAY_MS, songPreparationWait } from "./next-song.js";
 import { createSongPreparation, preparationFailureDetails } from "./song-preparation.js";
 import { createRunRecipe, selectedApiRecipe, applyRunAuthoredSelection } from "./run-recipe.js";
@@ -1649,6 +1649,28 @@ function selectSearchResult({ versionHash, map, version }) {
   }
   selectPlaylist(searchSongPlaylist(searchSongFromMap(map, version)));
 }
+/** Mapper levels for every BeatSaver song in the open Preview, however it was opened. Library
+ * lists and older bookmarks may lack the version hash, so read it from BeatSaver first. The
+ * hash stays local: map identities are used by song edits and song preparation. */
+async function loadStoredLevels(playlist) {
+  const pending = playlist.maps.filter(map => map.provider === 'beatsaver' && !map.library && !map.removed && !map.beatsaverDifficulties?.length)
+    .map(map => ({ map, mapId: String(map.mapId ?? map.id), versionHash: map.versionHash }));
+  if (!pending.length) return;
+  const unversioned = pending.filter(row => !row.versionHash);
+  if (unversioned.length) {
+    const details = await beatsaverDetails([{ songs: unversioned.map(({ mapId }) => ({ provider: 'beatsaver', mapId })) }], fetch);
+    for (const row of unversioned) row.versionHash = details.get(row.mapId.toLowerCase())?.versionHash;
+  }
+  const known = pending.filter(row => row.versionHash);
+  if (!known.length) return;
+  const rows = await chartReadiness((path, options) => auth.api.request(path, options), known);
+  if (vertical.playlist !== playlist || vertical.route !== 'preview' || vertical.busy || starting || state.mode !== 'menu') return;
+  for (const { map, mapId, versionHash } of known) {
+    const levels = rows.get(`${mapId.toLowerCase()}:${versionHash.toLowerCase()}`)?.beatsaverDifficulties;
+    if (levels) map.beatsaverDifficulties = levels;
+  }
+  if (rows.size) refreshRound5();
+}
 function selectPlaylist(playlist, initialSongId = null) {
   if (!playlist) return;
   // Presenters return their view object; only the catalog/controller owns playable maps.
@@ -1657,18 +1679,7 @@ function selectPlaylist(playlist, initialSongId = null) {
   if (!playlist || playlist.source === "loading") return;
   if (playlist.removed) return openRemovedPlaylist(playlist);
   if (vertical.playlist !== playlist) vertical.songAudioPreview?.stop();
-  // Resolve only the selected daily/archive; preserve the map identities used by song edits.
-  if (playlist.source === 'aerobeat-api') {
-    const pending = playlist.maps.filter(map => map.provider === 'beatsaver' && map.versionHash && !map.beatsaverDifficulties);
-    if (pending.length) void chartReadiness((path, options) => auth.api.request(path, options), pending).then(rows => {
-      if (vertical.playlist !== playlist || vertical.route !== 'preview' || vertical.busy || starting || state.mode !== 'menu') return;
-      for (const map of pending) {
-        const levels = rows.get(`${map.mapId.toLowerCase()}:${map.versionHash.toLowerCase()}`)?.beatsaverDifficulties;
-        if (levels) map.beatsaverDifficulties = levels;
-      }
-      if (rows.size) refreshRound5();
-    });
-  }
+  void loadStoredLevels(playlist);
   vertical.previewReturn = ["search", "library", "archive", "for-you"].includes(vertical.route) ? vertical.route : "home";
   // Provider and difficulty are paired session choices, not navigation defaults.
   vertical.charts ??= 'aerobeat';

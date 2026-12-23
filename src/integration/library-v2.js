@@ -9,6 +9,7 @@ const paths = new Map([
   ['daily', '/v1/playlists'], ['popular', '/v1/playlists/popular'],
   ['for-you', '/v1/workouts/for-you'],
 ]);
+const RECENT_RETRY_MS = [2000, 8000];
 const isRemote = filter => filter === 'recent' || paths.has(filter);
 const time = seconds => Number.isFinite(seconds) && seconds > 0
   ? `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}` : null;
@@ -34,7 +35,8 @@ function feed(filter, body, today) {
 
 // History contains identities, not playable queues. Resolve them against the current
 // athlete and released catalog, preserving server order rather than release date.
-async function recent(plays, view, actions, current) {
+// `resolved` keeps lookups across retries; `missing` means a lookup may still succeed later.
+async function recent(plays, view, actions, current, resolved) {
   // Keep the last playable map available when external metadata is offline.
   const last = view.lastWorkout;
   const single = last?.playlist.singleSong && last.playlist;
@@ -42,38 +44,51 @@ async function recent(plays, view, actions, current) {
     if (plays?.some(play => play.song === single.id)) last.seen = true;
     else plays = [{ kind: 'song_play', song: single.id }, ...(plays ?? [])];
   }
-  if (!plays?.length) return [];
+  if (!plays?.length) return { rows: [], missing: false };
   const playlists = new Map(), songs = new Map();
+  let missing = false;
   function index(p) {
     if (!p?.maps?.length || p.removed || p.locked || p.disabled) return;
     playlists.set(p.id, p);
     for (const map of p.maps) {
       const id = map.provider === 'upload' ? map.songId : map.mapId;
-      if (id) songs.set(`${map.provider}:${id}`, map);
+      if (id) songs.set(`${map.provider}:${map.provider === 'beatsaver' ? id.toLowerCase() : id}`, map);
     }
   }
   for (const p of view.libraryFeeds['your-workouts']) index(p);
   for (const p of view.music?.sharedWithMe ?? []) index(toMusicPlaylist(p, view.music.songs));
+  // A bookmarked song keeps its own title and cover, so it needs no lookup.
+  for (const p of view.libraryFeeds.bookmarks ?? []) index(p);
   // Prefer catalog titles over numbered placeholders in personal playlists.
   for (const p of actions.catalog?.() ?? []) index(p);
   for (const map of songsPlaylist(view.music).maps) {
     if (map.songId) songs.set(`upload:${map.songId}`, map);
   }
   if (single) songs.set(single.id, single.maps[0]);
-  const missing = new Set(plays.filter(p => p.kind === 'playlist_play' && p.playlist && !playlists.has(p.playlist))
+  for (const p of resolved.playlists) index(p);
+  const unlisted = new Set(plays.filter(p => p.kind === 'playlist_play' && p.playlist && !playlists.has(p.playlist))
     .map(p => p.playlist));
-  for (const id of missing) {
+  for (const id of unlisted) {
     const response = await actions.request(`/v1/playlists/${encodeURIComponent(id)}`).catch(() => null);
-    if (!current()) return [];
-    if (response?.status === 200 && response.body?.id === id) index(playlistFromApi(response.body));
+    if (!current()) return { rows: [], missing: false };
+    if (response?.status === 200 && response.body?.id === id) {
+      const playlist = playlistFromApi(response.body);
+      if (playlist) { resolved.playlists.push(playlist); index(playlist); }
+    } else if (!response || response.status === 429 || response.status >= 500) missing = true;
   }
+  for (const [id, map] of resolved.songs) if (!songs.has(id)) songs.set(id, map);
   const unknown = plays.filter(p => p.kind === 'song_play' && !songs.has(p.song) && /^beatsaver:[a-f0-9]+$/i.test(p.song))
     .map(p => ({ provider: 'beatsaver', mapId: p.song.slice(10) }));
   if (unknown.length) {
     const details = await beatsaverDetails([{ songs: unknown }], fetch);
-    for (const [mapId, map] of details) songs.set(`beatsaver:${mapId}`, { ...map, provider: 'beatsaver', mapId });
+    for (const [mapId, map] of details) {
+      const id = `beatsaver:${mapId}`;
+      resolved.songs.set(id, { ...map, provider: 'beatsaver', mapId });
+      songs.set(id, resolved.songs.get(id));
+    }
+    if (unknown.some(({ mapId }) => !details.has(mapId.toLowerCase()))) missing = true;
   }
-  return plays.map(play => {
+  const rows = plays.map(play => {
     if (play.kind === 'playlist_play') return playlists.get(play.playlist);
     const map = play.kind === 'song_play' && songs.get(play.song);
     if (!map) return null;
@@ -81,6 +96,7 @@ async function recent(plays, view, actions, current) {
     return { id: play.song, name: map.songName || map.name, source: map.provider === 'upload' ? 'my-music' : 'beatsaver-search',
       owner: map.mapper, cover: map.cover, maps: [map] };
   }).filter(Boolean);
+  return { rows, missing };
 }
 
 // Keep the selected service queue authoritative. Home may already have display
@@ -148,6 +164,22 @@ export function renderLibraryV2(kit, initial, actions) {
     state = { ...state, ...patch };
     actions.rememberLibrary?.({ ...state });
   };
+  // A failed or slow lookup must not hide a played song for the whole visit.
+  async function retryRecent(attempt, current) {
+    for (const wait of RECENT_RETRY_MS) {
+      await new Promise(resolve => setTimeout(resolve, wait));
+      if (!current()) return;
+      const { rows, missing } = await attempt();
+      if (!current()) return;
+      if (rows.length > remote.length) {
+        // Keep the rows already on screen, including artwork that arrived since.
+        const shown = new Map(remote.map(p => [p.id, p]));
+        remote = rows.map(p => shown.get(p.id) ?? p);
+        refresh();
+      }
+      if (!missing) return;
+    }
+  }
   async function load() {
     const token = ++epoch, filter = state.filter;
     proRequired = filter === 'for-you' && !(view.signedIn && view.paid);
@@ -158,7 +190,7 @@ export function renderLibraryV2(kit, initial, actions) {
     if (!loading) return;
     try {
       const last = filter === 'recent' && view.lastWorkout;
-      let rows;
+      let rows, retry;
       if (filter === 'recent') {
         if (last) {
           last.accepted = await last.pending === 201;
@@ -166,7 +198,11 @@ export function renderLibraryV2(kit, initial, actions) {
         }
         const plays = await actions.recent();
         if (!current()) return;
-        rows = await recent(plays, view, actions, current);
+        const resolved = { songs: new Map(), playlists: [] };
+        const attempt = () => recent(plays, view, actions, current, resolved);
+        const first = await attempt();
+        rows = first.rows;
+        if (first.missing) retry = attempt;
       } else {
         const response = await actions.request(paths.get(filter));
         if (!current()) return;
@@ -178,9 +214,10 @@ export function renderLibraryV2(kit, initial, actions) {
       }
       if (!current()) return;
       remote = rows;
-      const played = last && rows.find(p => p.id === last.playlist.id);
-      if (played && last.artwork) void last.artwork.then(variants => {
-        if (!current() || !variants) return;
+      if (retry) void retryRecent(retry, current);
+      if (last?.artwork) void last.artwork.then(variants => {
+        const played = remote.find(p => p.id === last.playlist.id);
+        if (!current() || !variants || !played) return;
         played.coverVariants = variants;
         played.maps = [{ ...played.maps[0], coverVariants: variants }];
         refresh();

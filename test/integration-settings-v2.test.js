@@ -354,6 +354,49 @@ test('Recent hydrates shared plays and checks uploads separately from authored p
   f.cleanup();
 });
 
+const recentView = (view = {}) => ({ libraryState: { filter: 'recent' }, libraryFeeds: { bookmarks: [], 'your-workouts': [] },
+  signedIn: true, libraryOwner: 'athlete', ...view });
+const recentTitles = f => [...f.kit.items].filter(p => /^search-result-\d+$/.test(p.name)).map(p => p.readPlaylist().name);
+const songPlays = (...ids) => async () => ids.map(id => ({ kind: 'song_play', song: `beatsaver:${id}` }));
+const beatsaverMap = id => ({ id, metadata: { songName: `Song ${id}`, duration: 101 }, versions: [{ state: 'Published', hash: id.repeat(20) }] });
+const until = async done => { for (let i = 0; i < 50 && !done(); i++) await new Promise(resolve => setImmediate(resolve)); };
+
+test('1w7ww: Recent lists every played song newest first, through the browser fetch and from bookmarks', async t => {
+  const paths = [];
+  t.mock.method(globalThis, 'fetch', async function (url) {
+    // Browsers reject window.fetch called on any other receiver.
+    if (this !== undefined && this !== globalThis) throw new TypeError('Illegal invocation');
+    const path = new URL(String(url)).pathname; paths.push(path);
+    return Response.json(Object.fromEntries(path.split('/').at(-1).split(',').map(id => [id, beatsaverMap(id)])));
+  });
+  const saved = { id: 'beatsaver:C3@v', name: 'Saved song', source: 'beatsaver-search',
+    maps: [{ provider: 'beatsaver', mapId: 'C3', id: 'C3', songName: 'Saved song' }] };
+  const f = fixture(renderLibraryV2, recentView({ libraryFeeds: { bookmarks: [saved], 'your-workouts': [] } }),
+    { callbacks: { recent: songPlays('a1', 'c3', 'b2', 'a1') } });
+  try {
+    await until(() => f.find('search-result-0'));
+    assert.deepEqual(recentTitles(f), ['Song a1', 'Saved song', 'Song b2']);
+    assert.deepEqual(paths, ['/maps/ids/a1,b2'], 'a bookmarked song needs no lookup');
+  } finally { f.cleanup(); }
+});
+
+test('1w7ww: Recent retries a failed lookup and puts the song back in played order', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let down = true, calls = 0;
+  t.mock.method(globalThis, 'fetch', async () => { calls++; return down ? new Response('', { status: 500 }) : Response.json({ a1: beatsaverMap('a1') }); });
+  const kept = { id: 'beatsaver:b2@v', name: 'Kept', source: 'beatsaver-search', maps: [{ provider: 'beatsaver', mapId: 'b2', id: 'b2', songName: 'Kept' }] };
+  const f = fixture(renderLibraryV2, recentView({ libraryFeeds: { bookmarks: [kept], 'your-workouts': [] } }), { callbacks: { recent: songPlays('a1', 'b2') } });
+  try {
+    await until(() => f.find('search-result-0'));
+    assert.deepEqual(recentTitles(f), ['Kept'], 'known songs show at once');
+    down = false; t.mock.timers.tick(2000);
+    await until(() => recentTitles(f).length === 2);
+    assert.deepEqual(recentTitles(f), ['Song a1', 'Kept']);
+    const settled = calls; t.mock.timers.tick(20000); await until(() => false);
+    assert.equal(calls, settled, 'a complete list stops retrying');
+  } finally { f.cleanup(); }
+});
+
 test('Library resolves playlist art on refresh without replacing the native selection', () => {
   for (const cover of ['playlist.jpg', null]) {
     const item = { name: 'Archive playlist', id: 'daily', cover, maps: [{ id: 'song', songName: 'Song', cover: 'song.jpg' }] };
