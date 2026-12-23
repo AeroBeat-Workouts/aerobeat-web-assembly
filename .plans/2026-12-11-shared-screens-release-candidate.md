@@ -1,5 +1,7 @@
 # Latest shared-screen release candidate
 
+**Dec 23, 6:30 PM ET — prioritize t4ia3 step 2.** The Coordinator approved a separate ≤45-minute install pause for the CPU cuts ahead of Recent. The candidate on `review/0ruxr-perfstep23` is a5951411 on served Results. It keeps renderer fadae5d and UI 80bde68e, changing gameplay to f6b0a881. The supplier’s renderer context was older, so the pin conflict was resolved by changing gameplay alone. Next run the integrated build, collision checks, camera and emulated VR Flow, fresh review and Guest. Notify 5ba9 for Quest 2 measurement after publication. Rebase Recent afterward; do not publish 6c8ce0f5. Equipment stays held.
+
 **Dec 23, 6:19 PM ET — hold both equipment changes.** Derrick found problems with the saber and glove at 6:09 PM ET. Per bb75, do not publish 6vu.1 renderer 1ede4cd2 or Assembly afe10c12. This supersedes the earlier equipment approval. Await new pins from 8adc and clearance.
 
 Continue #2248/#2249 only. The three supplier patches match by range-diff on 6c8ce0f5, UI 80bde68e. Spark A passed 18 focused tests, staged Guest Home → Preview and all four publication hash checks (`.review/recent23`). Results remains live. Wait for Backend3 to hand Spark C to 9d8e for the synthetic driver transfer, then run flat and emulated VR, independent review, installation and real Pro pool checks. No pause active.
