@@ -1,5 +1,5 @@
 # Gameplay video uses the active theme’s panel frame
-Active · Dec 22 · hoqgg / #2226 · session-dd3b5131-dceb-44e7-a05a-ef9ac29c3702 · maximum safe integer rounds.
+Verified on Latest Dec 23 · Filed Dec 22 · hoqgg / #2226 · session-dd3b5131-dceb-44e7-a05a-ef9ac29c3702 · maximum safe integer rounds.
 
 Derrick reported a white outline in Aqua at 11:47 PM ET. Preserve video size, position, rounded clipping and playback. Use the existing common panel frame, not another styling system. Follow-up to ruda5 / #2133 and the Dec 1 theme kit. Coordinator bb75 assigned the fix and 81cf owns publication.
 
@@ -28,4 +28,8 @@ At 12:49 AM ET, sent both pins to 81cf and bb75.
 
 At 9:25 AM ET, 81cf published Latest b6cf62dc (UI 4b3ee983, renderer 2ff7f0fc). Release record 0ruxr confirms four matching edge checks. The installed Guest check ended at Preview, before playback.
 
-Reviewed the combined candidate’s offline screenshots and playback reports in `.review/signed23/video` on Pico. Aqua XR has no white stroke and Winter retains the lights. Uploads advanced 15→17 and 10→13 respectively. Flat video stayed inside each song panel with paints advancing 37→58 and 23→37. Independent review agreed. Winter overlap remains tracked in d26pa. Requested installed New Divide verification through bb75; do not count these offline captures as installed playback.
+Reviewed the combined candidate’s offline screenshots and playback reports in `.review/signed23/video` on Pico. Aqua XR has no white stroke and Winter retains the lights. Uploads advanced 15→17 and 10→13 respectively. Flat video stayed inside each song panel with paints advancing 37→58 and 23→37. Independent review agreed. Winter overlap remains tracked in d26pa. These offline captures do not count as installed playback.
+
+## Dec 23 — installed playback passed
+
+81cf separately ran Guest → Alt Rock Rush → New Divide on installed Latest b6cf62dc in emulated XR. Aqua showed teal glass without a white outline (5→10 uploads). Winter kept its bulbs (11→15). Independent review and my check of `.review/signed23/installed-iwer` confirmed both. The runner intercepted same-origin media for playback; this checks the installed renderer, not live media delivery or a physical headset. All five video checks passed. Gold lights and a snowflake crossing the Winter picture are tracked separately in d26pa / #2228.
