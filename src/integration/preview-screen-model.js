@@ -46,6 +46,7 @@ export function previewScreenModel(view) {
       id: map.id ?? map.mapId ?? map.collectionId,
       title: copy(map.songName), artist: copy(map.artist), length: length(map.seconds),
       playedBefore: view.completionState?.('song', map) === 'completed',
+      settingsLimited: view.limitedSongs?.has(map) ?? false,
       description: privateNotice,
       reportOptions: ISSUE_CHOICES,
       ...(modeScoreLines && { modeScoreLines }),
