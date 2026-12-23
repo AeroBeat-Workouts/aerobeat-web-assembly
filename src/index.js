@@ -3104,6 +3104,9 @@ export class AeroGame extends HTMLElement {
       this.applyContentVisualTruth(snapshot);
       const signature = contentPresenterDataSignature(snapshot); const presenterDataChanged = signature !== this.contentPresenterSignature; this.contentPresenterSignature = signature;
       if (this.menuOpen && presenterDataChanged) this.renderPresenters(); else this.renderRuntimePresentation();
+      // Running playback republishes on every position tick (~15/s); a full snapshot event each time
+      // made periodic GC stalls on Quest (aerobeat-web-assembly-4fd2b). Pause, stop and data changes still emit.
+      if (!presenterDataChanged && snapshot?.playback?.state === "running") return;
       this.emitGameEvent("content_changed", { snapshot: this.snapshotForType("content_changed") });
     }));
     if (typeof this.graph.authoring.subscribe === "function") this.unsubscribe.push(this.graph.authoring.subscribe(() => { if (this.menuOpen) this.renderPresenters(); else this.renderRuntimePresentation(); this.emitGameEvent("import_changed", { snapshot: this.snapshotForType("import_changed") }); }));
