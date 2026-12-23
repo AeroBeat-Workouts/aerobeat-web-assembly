@@ -3770,7 +3770,10 @@ export class AeroGame extends HTMLElement {
           const measuredTimestampMs = !visualTest && Number.isFinite(input?.latestEvidence?.measurementTimestampMs) ? Number(input.latestEvidence.measurementTimestampMs) : frameNow;
           const advanceTimestampMs = Math.max(frameNow, measuredTimestampMs, Number(productionTestFrame?.timestampMs ?? 0), Number(beforeAdvance.timestampMs ?? 0));
           if (!visualTest) this.bindPreparedKneeContent(graph, advanceTimestampMs);
-          const poseFrame = this.rendererFrame(prospectiveSession === beforeAdvance ? null : authoredFrameSongMs(beforeAdvance, audioClock));
+          // Built on demand: XR poses come from the controllers and never read it (renderGameplay builds the drawn frame).
+          let builtPoseFrame = null;
+          const poseFrame = () => builtPoseFrame ??= this.rendererFrame(prospectiveSession === beforeAdvance ? null : authoredFrameSongMs(beforeAdvance, audioClock));
+          if (!visualTest && !xrPlay) poseFrame(); // Play recording needs the pre-advance time.
           frameEquipmentPoses = this.resolveEquipmentPoses(graph, prospectiveSession, poseInput, poseFrame);
           this.currentEquipmentPoses = frameEquipmentPoses;
           // Only the global chosen-hand modifier changes required wrist roles.
@@ -3808,7 +3811,7 @@ export class AeroGame extends HTMLElement {
           if (!visualTest && !xrPlay) {
             const resultState = graph.gameplay.getSnapshot().session.state;
             const recorded = this.playMovementFrameContext(graph, advanceTimestampMs, input, movementSurface);
-            if (recorded) this.playMovementRecorder.record({ ...recorded, clock: audioClock, equipmentPoses: equipmentMode === null ? null : advanceEquipmentPoses, renderTimelineMs: Number(poseFrame?.nowMs ?? audioClock.positionSeconds * 1000), sessionState: beforeAdvance.state, resultState });
+            if (recorded) this.playMovementRecorder.record({ ...recorded, clock: audioClock, equipmentPoses: equipmentMode === null ? null : advanceEquipmentPoses, renderTimelineMs: Number(builtPoseFrame?.nowMs ?? audioClock.positionSeconds * 1000), sessionState: beforeAdvance.state, resultState });
             if (this.playMovementRecordingSessionGeneration === this.sessionGeneration && ["completed", "stopped"].includes(resultState)) { this.endPlayMovementRecording(resultState); if (resultState === "completed") this.queueWebcamCapture(graph); }
           }
           const equipmentCounts = this.privatePlayEquipmentCounters;
@@ -4481,10 +4484,12 @@ export class AeroGame extends HTMLElement {
           if (this.hostedVr && !this.hostedPlayEnding) { const hostedOwner = this.hostedVr; this.hostedVrCalibration = null; setTimeout(() => { if (this.isCurrent(generation, graph) && this.hostedVr === hostedOwner && !this.xrPresentation) { graph.renderer.parkHosted?.(); this.releaseHostedVr(); } }, 0); }
           if (this.isCurrent(generation, graph) && running && !document.hidden && !this.hostedVr) this.startFrameLoop();
           this.measureContainer(); this.syncVrButton();
+          if (this.isCurrent(generation, graph)) this.renderVisualTestTransport?.();
         }
       });
       options.signal?.throwIfAborted();
       if (this.xrPresentation !== presentation || options.hostedOwner && this.hostedVr !== options.hostedOwner) return;
+      presentation.presenting = true;
       this.dispatchEvent(new CustomEvent("aerobeat-xr-change", { detail: { presenting: true } }));
       // The window loop yields to the XR session; frameTimer keeps meaning "gameplay frames are running".
       const loop = this.frameLoop; this.frameLoop = null; loop?.stop(); this.frameTimer = windowLoopActive ? 1 : 0;
@@ -5613,7 +5618,7 @@ export class AeroGame extends HTMLElement {
     const visualTest = session?.purpose === "visual_test";
     const poseInput = visualTest && equipmentInput?.preview ? equipmentInput.preview : equipmentInput;
     this.splineProjectionVisualTest = visualTest;
-    const boxingStateOrientations = equipmentMode === "boxing" ? this.computeBoxingStateRotations(graph, frame) : null;
+    const boxingStateOrientations = equipmentMode === "boxing" ? this.computeBoxingStateRotations(graph, typeof frame === "function" ? frame() : frame) : null;
     const flowQuaternionTargets = equipmentMode === "flow" ? this.computeFlowQuaternionTargets(graph, poseInput, visualTest) : null;
     const records = gameplayEquipmentRecords(this.menuOpen, session, poseInput, equipmentMode, boxingStateOrientations, flowQuaternionTargets, this.equipmentConfig, this.equipmentConfigIdentity);
     const activeHand = activeWorkoutHand(graph.content.getSnapshot().selectedVariant?.modifierIds ?? []);
@@ -5738,7 +5743,8 @@ export class AeroGame extends HTMLElement {
     return Object.freeze({ active, playing, currentMs, durationMs, musicVolume:mix.musicVolume, soundVolume:mix.sfxVolume });
   }
 
-  renderVisualTestTransport() { setPresenter(this, "aero-visual-test-transport", this.visualTestTransportSnapshot()); this.syncBottomUiOpacity(); }
+  // The DOM is invisible while presenting XR; the XR end handler renders it once.
+  renderVisualTestTransport() { if (this.xrPresentation?.presenting) return; setPresenter(this, "aero-visual-test-transport", this.visualTestTransportSnapshot()); this.syncBottomUiOpacity(); }
 
   debugCameraSnapshot() {
     const session = this.graph?.gameplay.getSnapshot().session;

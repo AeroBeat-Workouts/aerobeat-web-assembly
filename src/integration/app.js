@@ -557,7 +557,7 @@ function bindRound5(m) {
       if (["home", "weekly-goal", "preview", "search", "removed", "sign-in", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info", "results", "library", "archive", "for-you"].includes(host.route)) showRound5(host.route);
       else if (ONBOARDING_V2_ROUTES.includes(host.route)) host.screen?.update();
     });
-  let nativeScreen = m.screen?.id, cameraFrameAt = 0, gameplayService = null, offGameplay = null, tornDown = false;
+  let nativeScreen = m.screen?.id, cameraFrameAt = 0, gameplayService = null, offGameplay = null, tornDown = false, syncedGameplay;
   m.hands.setWebcamControlMode(cameraMenuControls.value);
   const offMenuWrists = bindNativeWebcamWrists(m, game, () => {
     const visible = !tornDown && menu === m && !m.hidden &&
@@ -582,7 +582,7 @@ function bindRound5(m) {
     if (next === gameplayService) return;
     offGameplay?.(); offGameplay = null; gameplayService = next;
     if (typeof next?.subscribe === "function") offGameplay = next.subscribe((snapshot) => {
-      if (!tornDown && menu === m && round5Host === host && !m.destroyed) syncFlatGameplay(snapshot);
+      if (!tornDown && menu === m && round5Host === host && !m.destroyed) { syncFlatGameplay(snapshot); syncedGameplay = snapshot; }
     });
   };
   const tick = () => {
@@ -595,7 +595,9 @@ function bindRound5(m) {
     const id = m.screen?.id;
     if (state.mode === "game") {
       refreshSongPreparation();
-      syncFlatGameplay();
+      // The gameplay subscription already painted this snapshot this frame.
+      if (syncedGameplay === undefined || syncedGameplay !== flatUi.session) syncFlatGameplay();
+      syncedGameplay = undefined;
       camera?.setVisible(false);
       if (!gameRunActive() || !flatUi.phase) { host.suspend(); game.setHostedXrHudVisible(true); }
       nativeScreen = id; return;
