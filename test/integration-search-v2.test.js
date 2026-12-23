@@ -308,10 +308,9 @@ test('missing native text service disables field without manufacturing a keyboar
   const f=fixture(t,{input:false});assert.equal(f.find('search-field').target.disabled,true);assert.equal(f.sessions.length,0);
 });
 
-test('a4to5: each BeatSaver result carries the host bookmark state; unknown stays absent',t=>{
-  const f=fixture(t);
-  const saved=searchScreenModel({...f.view,bookmarked:id=>id==='actual-0'?true:null},url=>url);
-  assert.equal(saved.results[0].bookmarked,true);
-  assert.equal(saved.results[1]?.bookmarked,undefined);
-  assert.equal(searchScreenModel(f.view,url=>url).results[0].bookmarked,undefined);
+test('81zk4: Search results have no bookmark button or target, for songs or playlists',t=>{
+  const f=fixture(t),playlists=[{providerId:'aerobeat',mapId:'playlist:one',playlist:{id:'one'},songName:'Mix',mapName:'Mix',tags:[],versions:[{coverUrl:null}]}];
+  f.screen.update({...f.view,query:'mix',playlists,bookmarked:()=>true});
+  assert.ok(f.screen.parts.some(p=>p.name==='search-result-0'));
+  assert.deepEqual(f.screen.parts.filter(p=>/bookmark/i.test(`${p.name} ${p.label??''}`)).map(p=>p.name),[]);
 });

@@ -86,9 +86,11 @@ Full catalog workouts count once per local day, Monday through Sunday. Stopped, 
 
 ## Playlist Preview → Scoreboard → Global
 
-Preview opens on the first song. Use the arrows beside its title to cycle through songs or go left to **Playlist**. The audience stays selected. Standalone Search opens just that song. Guests can read Global and keep personal scores on this device.
+Preview opens on **Playlist** when available, otherwise the first song. Use the arrows beside the title to cycle through the available boards. The audience stays selected. Standalone Search opens just that song. Guests can read Global and keep personal scores on this device.
 
-Each song has one board across playlists, chart edits, modes and difficulties. Hover over a score to see its date. A completed song counts even if you stop the workout later. The Playlist board still requires a complete run and matches the selected modes, difficulties and chart providers. Global shows one best per athlete, up to ten entries. Ties share a rank.
+A song counts when you finish it, even at zero points or if you stop the playlist later. Each song has one board across playlists, chart edits, modes and difficulties. Hover over Best or Latest to see its date.
+
+A playlist counts only when you finish it in one run. Playlist Personal shows your highest score, its date and the completion count when available. The circle shows that run’s grade and the Fever effect if you earned it. Older scores without a saved grade keep the checkmark. Global shows one best per athlete, up to ten entries. Ties share a rank.
 
 My Music uses each upload’s own AeroBeat song ID, not the audio file hash. Every upload with a valid song ID has Personal, Friends and Global boards under the usual sharing settings. Changing playlist visibility does not hide or reset scores. An upload without a valid song ID has no board and cannot record a score.
 

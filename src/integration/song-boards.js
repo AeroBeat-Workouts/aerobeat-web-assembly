@@ -1,3 +1,5 @@
+import { readScore } from './score-read.js';
+
 // Uploaded audio uses mapId for package lookup only. Never share boards by file hash.
 export function songBoard(playlist, map) {
   if (map.removed) return null;
@@ -20,21 +22,25 @@ export function createSongBoards(request, refresh) {
   let current;
   return {
     reset() { current = undefined; },
-    select(id, athlete, friendsEnabled, pending) {
+    select(id, athlete, friendsEnabled, pending, provider) {
       if (!id) { current = undefined; return null; }
-      if (current?.id === id && current.athlete === athlete && current.friendsEnabled === friendsEnabled) return current;
+      if (current?.id === id && current.provider === provider && current.athlete === athlete && current.friendsEnabled === friendsEnabled) return current;
       const audiences = ['global'];
       if (athlete && !athlete.ageRequired) {
         audiences.push('personal');
         if (friendsEnabled) audiences.push('friends');
       }
-      const board = current = { id, athlete, friendsEnabled, loading: true };
+      const board = current = { id, provider, athlete, friendsEnabled, loading: true };
       Promise.resolve(pending).catch(() => {}).then(async () => {
         if (current !== board) return;
         await Promise.allSettled(audiences.map(async audience => {
-          const path = `/v1/leaderboards/songs/${encodeURIComponent(id)}?audience=${audience}`;
-          const { status, body } = await request(path);
-          if (status === 200 && Array.isArray(body?.rows)) board[audience] = body.rows;
+          const source = audience === 'personal' && ['beatsaver', 'upload', 'aerobeat'].includes(provider) ? `&provider=${provider}` : '';
+          const path = `/v1/leaderboards/songs/${encodeURIComponent(id)}?audience=${audience}${source}`;
+          const { status, body } = await readScore(() => request(path), () => current === board);
+          if (status === 200 && Array.isArray(body?.rows)) {
+            board[audience] = body.rows;
+            if (audience === 'personal') board.completions = body.completionCount;
+          }
         }));
         if (current !== board) return;
         board.loading = false;

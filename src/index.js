@@ -1,5 +1,6 @@
 // @ts-check
 
+import { markLaneChangeFinals } from "./lane-change-final-notes.js";
 import "@aerobeat/web-style/aero-theme.css";
 import { playCountdown } from './play-countdown.js';
 import { LIVE_ENTRY, RADIO_SLOT, liveEntryAudioPlays, liveFrameFields, livePartialJoinMs, radioSongPlay, scheduleLiveGo, seekLiveStation, trackLiveStation } from './live-entry.js';
@@ -3135,6 +3136,9 @@ export class AeroGame extends HTMLElement {
       this.applyContentVisualTruth(snapshot);
       const signature = contentPresenterDataSignature(snapshot); const presenterDataChanged = signature !== this.contentPresenterSignature; this.contentPresenterSignature = signature;
       if (this.menuOpen && presenterDataChanged) this.renderPresenters(); else this.renderRuntimePresentation();
+      // Running playback republishes on every position tick (~15/s); a full snapshot event each time
+      // made periodic GC stalls on Quest (aerobeat-web-assembly-4fd2b). Pause, stop and data changes still emit.
+      if (!presenterDataChanged && snapshot?.playback?.state === "running") return;
       this.emitGameEvent("content_changed", { snapshot: this.snapshotForType("content_changed") });
     }));
     if (typeof this.graph.authoring.subscribe === "function") this.unsubscribe.push(this.graph.authoring.subscribe(() => { if (this.menuOpen) this.renderPresenters(); else this.renderRuntimePresentation(); this.emitGameEvent("import_changed", { snapshot: this.snapshotForType("import_changed") }); }));
@@ -5461,6 +5465,8 @@ export class AeroGame extends HTMLElement {
       else if (this.renderEventIndex.leadLimited) this.setTestPresentationStatus("Lead limited to 10 s for this tempo.");
     }
     const targets = projectSessionTargets(events, gameplay, nowMs, this.renderEventIndex, timingWindowMs, this.testAutomaticFeedbackEnabled, (presentation==="flow"?setup.flowColliderVolume:setup.boxingColliderVolume).colliderDepthBackward).filter((target)=>setup.obstaclesEnabled||target.kind!=="obstacle").map((target)=>{if(presentation!=="boxing_collider")return target;const family=target.kind==="knee"?"knee":target.kind==="guard"?"guard":target.kind==="punch"?target.family:null;return family&&Object.hasOwn(heightTuning.offsets,family)?{...target,heightWorldY:boxingTargetHeightWorldY(target.cell??target.cells?.[0],family,heightTuning)}:target;});
+    // a21gi: the final old-lane note(s) before each left/right lane turn draw as the ">>" chevron with follow-through orbs.
+    const laneChangeTargets = authored ? markLaneChangeFinals(targets, authored.timeline) : targets;
     // p5pr: hit-success aftermath FIFO (assembly-owned) — only resolved HIT
     // outcomes produce entries; misses/obstacles/bombs never appear.
     // 0.0.55 W2: pass the deterministic render event index so Test-mode committed
@@ -5547,7 +5553,7 @@ export class AeroGame extends HTMLElement {
       ? (this.xrPresentation.body?.facingYawRad ?? 0) * 180 / Math.PI + (authored ? authoredHudYawAt(authored.timeline, nowMs) : 0) : 0;
     return {
       // A knee word without its strike (paused, hidden, or past the 16 cap) has nothing to draw against.
-      presentation, nowMs, targets: targets.filter((target)=>target.kind!=="knee"||kneeHandSequences.some(({eventId})=>eventId===target.id)),
+      presentation, nowMs, targets: laneChangeTargets.filter((target)=>target.kind!=="knee"||kneeHandSequences.some(({eventId})=>eventId===target.id)),
       ...(gameplay.live ? liveFrameFields(gameplay) : {}),
       ...(earlySpawn ? { earlySpawnDistanceWorldUnits: spawnDistanceWorldUnits } : {}),
       webcamBoxing: presentation === "boxing_collider" && session.purpose === "play" && this.sessionInputKind === "camera" && !this.recordedTestPlayback,

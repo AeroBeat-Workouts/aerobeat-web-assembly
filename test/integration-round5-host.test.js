@@ -12,6 +12,7 @@ import { createHash, webcrypto } from 'node:crypto';
 import { createGlobalScores, leaderboardPreference, publicSharing } from '../src/integration/global-scores.js';
 import { leaderboardBoard, leaderboardRun } from '../src/integration/leaderboard-run.js';
 import { boardChoices, createSongBoards, songBoard } from '../src/integration/song-boards.js';
+import { readScore } from '../src/integration/score-read.js';
 import { createRound5Host } from '../src/integration/round5-host.js';
 import { createFeverEnvelope } from '../src/integration/fever.js';
 import { isBodyMetricsProfile } from '@aerobeat/web-input';
@@ -79,25 +80,29 @@ test('playlist Personal reads own scores without Friends and ignores stale histo
   const auth = { athlete: { id: 'one' }, api: { friends: { playlist: async () => { friendsReads++; return { friends: [] }; } } } };
   const context = vm.createContext({ vertical, auth, round5Host: { active: true }, friendsCtl: { state: { me: { enabled: false } } },
     readNow: path => context.requestScores(path),
-    refreshRound5() {}, refreshScores() {}, requestScores: async () => {
+    refreshRound5() {}, refreshScores() {}, readScore, requestScores: async path => {
+      if (path === '/v1/friends/playlist/daily-1') { friendsReads++; return { status: 403 }; }
       reads++;
       if (reads === 2) auth.athlete = { id: 'two' };
-      return { status: 200, body: { mine, last } };
+      return { status: 200, body: { mine, last, completionCount: 4 } };
     } });
   const start = source.indexOf('async function loadPlaylistProgress(');
   vm.runInContext(source.slice(start, source.indexOf('\n}', start) + 2), context);
   await context.loadPlaylistProgress(playlist);
   assert.equal(vertical.progress?.mine?.points, 4321);
   assert.equal(vertical.progress?.last?.points, 1234);
+  assert.equal(vertical.progress.completions, 4);
+  assert.equal(vertical.progress.friendsDisabled, true);
   vertical.progress = undefined;
   await context.loadPlaylistProgress(playlist);
   assert.equal(vertical.progress?.mine, undefined);
   assert.equal(reads, 2);
   assert.equal(friendsReads, 0);
   context.friendsCtl.state.me.enabled = true;
-  auth.api.friends.playlist = async () => { friendsReads++; throw new Error('Friends unavailable'); };
   await context.loadPlaylistProgress(playlist);
   assert.equal(friendsReads, 1);
+  assert.equal(vertical.progress.friendsFailed, true);
+  assert.equal(vertical.progress.personalFailed, false);
   assert.equal(vertical.progress.mine.points, 4321);
   assert.equal(vertical.progress.last.points, 1234);
   assert.equal(vertical.progress.friends.length, 0);
@@ -176,6 +181,43 @@ test('completed Guest run returns to the same Preview with its own score, never 
   assert.equal(c.primaryView().progress.mine.points, 2718);
 });
 
+for (const mode of ['mixed', 'boxing']) for (const kind of ['song', 'playlist']) {
+  test(`#2233: ${kind} Preview keeps Expert+ on AeroBeat in ${mode} and rejects BeatSaver until Flow`, async () => {
+    const { context: c } = fixture();
+    let actions;
+    const render = c.renderPreviewV2;
+    c.renderPreviewV2 = (kit, view, callbacks) => { actions = callbacks; return render(kit, view, callbacks); };
+    const maps = (kind === 'song' ? ['a1'] : ['a1', 'b2']).map(id => ({
+      id, mapId: id, provider: 'beatsaver', songName: id, beatsaverDifficulties: [3, 5],
+    }));
+    c.probe.selectPlaylist({ id: '42', source: kind === 'song' ? 'beatsaver-search' : 'beatsaver', maps });
+    actions.previewActions.setChoice(5, 'beatsaver');
+    assert.equal(c.primaryView().model.settings.charts, 'beatsaver');
+    if (kind === 'playlist') actions.previewActions.setSongChoice('b2', 2, 'aerobeat');
+
+    await actions.selectMode(mode);
+    const { settings, playlist } = c.primaryView().model;
+    assert.equal(c.primaryView().model.mode, mode);
+    assert.equal(settings.charts, 'aerobeat');
+    assert.equal(settings.difficulty, 5);
+    assert.equal(settings.beatsaverAvailable, false);
+    assert.equal(playlist.songs[0].source.kind, 'aerobeat');
+    assert.equal(playlist.songs[0].settings.difficulty, 5);
+    if (kind === 'playlist') {
+      assert.equal(playlist.songs[1].overridden, true);
+      assert.equal(playlist.songs[1].settings.difficulty, 2);
+    }
+
+    actions.previewActions.setChoice(3, 'beatsaver');
+    assert.equal(c.vertical.charts, 'aerobeat');
+    assert.equal(c.vertical.difficulty, 5);
+    await actions.selectMode('flow');
+    actions.previewActions.setChoice(3, 'beatsaver');
+    assert.equal(c.primaryView().model.settings.charts, 'beatsaver');
+    assert.equal(c.vertical.difficulty, 3);
+  });
+}
+
 test('cd1v7: a song BeatSaver override resets to the playlist defaults when the playlist leaves Flow', () => {
   const f = fixture(), c = f.context;
   let actions;
@@ -231,7 +273,12 @@ test('signed-in Preview waits for the matching score post and drops a late read 
   const requests = [];
   c.auth.athlete = { id: 'player' };
   c.friendsCtl = { state: { me: { enabled: true } } };
-  c.auth.api.friends = { playlist: id => { requests.push(id); return read.promise; } };
+  const request = c.auth.api.request;
+  c.auth.api.request = path => {
+    if (path !== `/v1/friends/playlist/${daily.id}`) return request(path);
+    requests.push(daily.id);
+    return read.promise;
+  };
   c.vertical.playlistPost = { id: daily.id, pending: post.promise };
   c.probe.selectPlaylist(daily);
   assert.deepEqual(requests, []);
@@ -240,7 +287,7 @@ test('signed-in Preview waits for the matching score post and drops a late read 
   assert.deepEqual(requests, [daily.id]);
   c.auth.athlete = null;
   c.probe.selectPlaylist(daily);
-  read.resolve({ mine: { points: 500 }, friends: [] });
+  read.resolve({ status: 200, body: { mine: { points: 500 }, friends: [] } });
   await new Promise(setImmediate);
   assert.equal(c.primaryView().progress, undefined);
 });
@@ -292,7 +339,7 @@ function fixture({storage, search = ''} = {}) {
     musicIdentity: () => context.auth.signedIn ? context.auth.athlete?.athleteId ?? null : null,
     feverEnvelope: createFeverEnvelope(),
     createGlobalScores, leaderboardPreference, publicSharing, leaderboardBoard, leaderboardRun, crypto: webcrypto,
-    boardChoices, createSongBoards, songBoard,
+    boardChoices, createSongBoards, songBoard, readScore,
     // This host fixture has no renderer or AR-capable XR session.
     bindHostedSurroundings: () => ({ view: () => ({ available: false }), destroy() {} }),
     renderPrivacyV2: utilityIntentSpy('privacy-v2'),

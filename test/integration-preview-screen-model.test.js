@@ -75,9 +75,33 @@ test('Shuffle changes Preview and Workout together without moving edits or mutat
 const provider = { id: 'beatsaver:63ea', provider: 'beatsaver', songName: 'Actual provider song',
   versionHash: 'd18d33e15faab989cc67b7a1ce0b03950295764f',
   previewUrl: 'https://cfcdn.beatsaver.com/d18d33e15faab989cc67b7a1ce0b03950295764f.mp3' };
-function scores(progress, signedIn = false) {
-  return previewScreenModel({ playlist: { maps: [] }, modifiers: {}, imageFor: () => null, signedIn, progress });
+function scores(progress, signedIn = false, state = 'not-completed') {
+  return previewScreenModel({ playlist: { maps: [] }, modifiers: {}, imageFor: () => null, signedIn, progress,
+    completionState: () => state });
 }
+
+test('Friends off is distinct from a failed read and has no second line', () => {
+  assert.deepEqual(scores({ friendsDisabled: true }, true).progress.audienceCopy.friends, { label: 'Friends disabled', detail: '' });
+  assert.deepEqual(scores({ friendsFailed: true }, true).progress.audienceCopy.friends, { label: 'Results unavailable', detail: 'Try again later.' });
+});
+
+test('Personal keeps the v3 empty playlist copy and shows only supplied whole counts', () => {
+  const { progress } = scores({ completions: 0 }, true);
+  assert.deepEqual(progress.audienceCopy.personal, { empty: true, label: 'No results yet', detail: 'Finish this playlist to score.' });
+  assert.equal(progress.completions, '0 completions');
+  for (const completions of [undefined, -1, 1.5]) assert.equal(scores({ completions }, true).progress.completions, null);
+  assert.equal(scores({ completions: 1 }, true, 'completed').progress.completions, '1 completion');
+});
+
+test('Playlist award uses only the winning score, never Latest or inferred Fever', () => {
+  const mine = { points: 46650, grade: 'A', accuracy: 93.5, feverKept: true };
+  const last = { points: 2400, grade: 'D', accuracy: 62, feverKept: false };
+  assert.deepEqual(scores({ mine, last }).progress.award, { grade: 'A', accuracy: 93.5, feverKept: true });
+  assert.equal(scores({ mine: { points: 46650 }, last }).progress.award, null);
+  assert.equal(scores({ mine: { ...mine, grade: 'Z' } }).progress.award, null);
+  assert.deepEqual(scores({ mine: { points: 0, grade: 'E' } }).progress.award,
+    { grade: 'E', accuracy: null, feverKept: false });
+});
 
 test('Song boards preserve playlist completion, dates, ranks and a single self row', () => {
   const mine = { points: 46650, achievedAt: '2026-12-18T15:00:00Z' };
@@ -91,7 +115,17 @@ test('Song boards preserve playlist completion, dates, ranks and a single self r
   assert.deepEqual(progress.friends, [['You', '46,650', true, 1, progress.best.detail]]);
   assert.deepEqual(progress.global, [['Sky', '46,650', false, 1, progress.best.detail]]);
   assert.match(progress.best.detail, /2026/);
-  assert.equal(previewScreenModel({ ...view, songProgress: {}, progress: { mine } }).playlist.completed, true);
+  const boardMap = { id: 'sky' };
+  const reopened = previewScreenModel({ ...view, boardMap, songProgress: {}, progress: { mine },
+    completionState: (kind, record) => kind === 'playlist' && record === view.playlist ? 'completed' : 'not-completed' });
+  assert.equal(reopened.playlist.completed, true);
+  assert.equal(reopened.progress.completionState, 'not-completed');
+  assert.equal(reopened.progress.best, null);
+  const song = previewScreenModel({ ...view, boardMap, handle: 'Sky', songProgress: { personalFailed: true },
+    completionState: (kind, record) => kind === 'song' && record === boardMap ? 'completed' : 'failed' });
+  assert.equal(song.progress.completionState, 'completed');
+  assert.equal(song.progress.global[0][2], true);
+  assert.equal(song.progress.audienceCopy.personal.label, 'Results unavailable');
 });
 
 test('A lower graded session best does not replace an earlier device personal best', () => {
@@ -105,7 +139,7 @@ test('A lower graded session best does not replace an earlier device personal be
 
 test('Guest keeps local best separate from latest completion and sees no social scores', () => {
   const model = scores({ mine: { points: 1250, when: 'Monday' }, last: { points: 0, when: 'Tuesday' },
-    completions: 2, friends: [{ handle: 'Hidden', points: 300, when: 'Monday' }] });
+    completions: 2, friends: [{ handle: 'Hidden', points: 300, when: 'Monday' }] }, false, 'completed');
   assert.equal(model.progress.kind, 'scores');
   assert.deepEqual(model.progress.best, { label: 'Personal Best', value: '1,250', detail: 'Monday' });
   assert.deepEqual(model.progress.last, { label: 'Last', value: '0', detail: 'Tuesday' });
@@ -120,7 +154,8 @@ test('Friends ranks real bests by numeric points, not recency, without changing 
   const friends = Object.freeze([{ handle: 'Recent', points: 90, when: 'Today' },
     { handle: 'Higher', points: 2000, when: 'Yesterday' }]);
   const model = scores({ mine: { points: 400, when: 'Monday' }, friends }, true);
-  assert.deepEqual(model.progress.friends, [['Higher', '2,000', false], ['You', '400', true], ['Recent', '90', false]]);
+  assert.deepEqual(model.progress.friends, [['Higher', '2,000', false, undefined, 'Yesterday'],
+    ['You', '400', true, undefined, 'Monday'], ['Recent', '90', false, undefined, 'Today']]);
   assert.equal(model.progress.last, null);
   assert.equal(model.playlist.completedOn, 'Monday');
   assert.equal(friends[0].handle, 'Recent');
@@ -170,20 +205,12 @@ test('Guest mapper levels come from stored songs, not generated readiness, and i
   }
 });
 
-test('a BeatSaver song with no hosted levels reports its charts as still being prepared (cd1v7)', () => {
-  const ready = { ...provider, beatsaverDifficulties: [4] }, pending = { ...provider, id: 'pending', beatsaverDifficulties: [] };
-  const view = { playlist: { maps: [ready, pending] }, mode: 'flow', lane: 'off', difficulty: 'auto',
-    charts: 'aerobeat', modifiers: {}, imageFor: () => null };
-  const model = previewScreenModel(view);
-  assert.equal(model.settings.beatsaverPreparing, true);
-  assert.equal(model.playlist.songs[0].settings.beatsaverPreparing, false);
-  assert.equal(model.playlist.songs[1].settings.beatsaverPreparing, true);
-  const { beatsaverDifficulties: _, ...unknown } = pending;
-  assert.equal(song(unknown).settings.beatsaverPreparing, true);
-  assert.equal(song({ ...pending, library: true }).settings.beatsaverPreparing, false);
-  for (const axes of [{ knees: true }, { mode: 'boxing' }, { lane: '90' }]) {
-    assert.equal(previewScreenModel({ ...view, ...axes }).settings.beatsaverPreparing, false);
-  }
+test('2f4qp: Preview no longer reports BeatSaver charts as still being prepared', () => {
+  const pending = { ...provider, id: 'pending', beatsaverDifficulties: [] };
+  const model = previewScreenModel({ playlist: { maps: [pending] }, mode: 'flow', lane: 'off', difficulty: 'auto',
+    charts: 'aerobeat', modifiers: {}, imageFor: () => null });
+  assert.equal('beatsaverPreparing' in model.settings, false);
+  assert.equal('beatsaverPreparing' in model.playlist.songs[0].settings, false);
 });
 
 test('guest daily forwards the decoded logo and rounds the total once', () => {

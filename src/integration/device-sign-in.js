@@ -66,9 +66,11 @@ export function createDeviceSession({ fetch: fetchImpl = globalThis.fetch.bind(g
       try {
         const answer = await post(fetchImpl, base, "/v1/auth/refresh", { refreshToken: s.refreshToken });
         const next = answer.status === 200 ? fromAnswer(answer.body, s.refreshToken) : null;
-        write(next);
-        return next?.idToken ?? null;
-      } catch { return s.expiresAt > now() ? s.idToken : null; }
+        if (next) { write(next); return next.idToken; }
+        // Only a refusal ends the session; a busy or failing server does not.
+        if ([200, 400, 401, 403].includes(answer.status)) { write(null); return null; }
+      } catch { /* network: keep the session */ }
+      return s.expiresAt > now() ? s.idToken : null;
     },
     clear() { write(null); }
   };

@@ -54,6 +54,43 @@ test('an upload without an opaque ID has no board or score requests', async () =
   assert.deepEqual(calls, []);
 });
 
+test('only a transiently failed song audience retries; successful empty and forbidden reads stay settled', async () => {
+  const calls = [], settled = Promise.withResolvers();
+  const boards = createSongBoards(async path => {
+    const audience = path.split('=').at(-1);
+    calls.push(audience);
+    if (audience === 'friends') return { status: 403 };
+    if (audience === 'personal' && calls.filter(value => value === audience).length === 1) return { status: 429 };
+    return { status: 200, body: { rows: audience === 'personal' ? [{ points: 101 }] : [] } };
+  }, settled.resolve);
+  const board = boards.select('song', {}, true);
+  await tick();
+  assert.equal(board.loading, true);
+  assert.deepEqual(calls, ['global', 'personal', 'friends']);
+  await settled.promise;
+  assert.deepEqual(calls, ['global', 'personal', 'friends', 'personal']);
+  assert.equal(board.personal[0].points, 101);
+  assert.deepEqual(board.global, []);
+  assert.equal(board.friends, undefined);
+});
+
+test('only Personal requests provider-specific counts and preserves zero without inferring from scores', async () => {
+  const paths = [];
+  const boards = createSongBoards(async path => {
+    paths.push(path);
+    return { status: 200, body: { rows: [], ...(path.includes('provider=upload') && { completionCount: 0 }) } };
+  }, () => {});
+  const athlete = {};
+  const first = boards.select('song', athlete, false, null, 'beatsaver');
+  await tick();
+  assert.equal(first.completions, undefined);
+  const second = boards.select('song', athlete, false, null, 'upload');
+  await tick();
+  assert.equal(second.completions, 0);
+  assert.deepEqual(paths.map(path => path.split('?')[1]), ['audience=global', 'audience=personal&provider=beatsaver',
+    'audience=global', 'audience=personal&provider=upload']);
+});
+
 test('Search uses the same stable song id, not a playlist or version hash', () => {
   const maps = [{ id: '570@old', mapId: '570', songName: 'Song' }];
   const song = { id: '570', title: 'Song' };
