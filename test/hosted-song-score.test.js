@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { workoutGrade } from '@aerobeat/web-ui/screens';
-import { completedWorkout, hazardHits } from '../src/integration/workout-result.js';
+import { completedWorkout, hostedSongStats, songAwards } from '../src/integration/workout-result.js';
 import { appliedScoreModifiers, hostedSongScore } from '../src/integration/hosted-song-score.js';
 import { songPlayEvent } from '../src/athlete-adaptive.js';
 import { songActivity } from '../src/activity-calories.js';
@@ -61,15 +61,16 @@ const methods = source.slice(source.indexOf('  finishAdaptiveSong(reason) {'), s
 const end = source.slice(source.indexOf('  endHostedPlay(reason ='), source.indexOf('  /** The PlayCanvas module'));
 const Native = vm.runInNewContext(`class Native { ${methods} ${end} }; Native`, {
   hostedSongScore, appliedScoreModifiers, activeWorkoutHand, crypto, songPlayEvent, console, CustomEvent,
-  libraryPackageTarget: () => ({ difficultyId: 'Easy' }), difficultyLevels: { Easy: 2 }, songActivity, hazardHits,
+  libraryPackageTarget: () => ({ difficultyId: 'Easy' }), difficultyLevels: { Easy: 2 }, songActivity, hostedSongStats, songAwards, workoutGrade,
   recordAdaptiveSong: () => ({ counted: true, ratingKey: 'flow-vr', songSeconds: 90, accuracy: 90, avgStars: 3, rating: { before: 1, after: 2 } }),
 });
-function finish({ metadata = packages, signedIn = true, eligible = true, adaptive = true, standalone, selectedVariant, kneePlans, provider, chartSwaps, mixed = false, scorePartitions = gameplay.scorePartitions } = {}) {
+function finish({ metadata = packages, signedIn = true, eligible = true, adaptive = true, standalone, selectedVariant, kneePlans, provider, chartSwaps, songFever, hazardOutcomes, mixed = false, scorePartitions = gameplay.scorePartitions } = {}) {
   const posts = [], game = new Native();
   game.setSongLeaderboard(eligible ? { id: '570', provider, context: 'workout', ...standalone } : null);
   Object.assign(game, {
     authoredTransitionSelection: mixed ? { mode: 'mixed' } : undefined,
-    graph: { gameplay: { getSnapshot: () => ({ ...gameplay, scorePartitions, selectedVariant, chartSwaps }) }, content: {
+    songFever,
+    graph: { gameplay: { getSnapshot: () => ({ ...gameplay, scorePartitions, selectedVariant, chartSwaps, hazardOutcomes }) }, content: {
       getSnapshot: () => ({ resolvedEvents: [], lineage: { sourceId: '570' } }), getMusicalVariants: () => ({ kneePlans }),
     } },
     activeSessionSetup: { kneeStrikesEnabled: Boolean(kneePlans) },
@@ -192,6 +193,36 @@ async function hostedSummary(game) {
   return summary;
 }
 
+test('completed fixed and Auto posts use the song Results grade, accuracy and measured Fever only', async () => {
+  const scorePartitions = gameplay.scorePartitions.map(part => ({ ...part, hits: 4, misses: 0, maxCombo: 4 }));
+  for (const adaptive of [false, true]) {
+    for (const [feverIntervals, expectedFever] of [
+      [null, undefined], [[], false], [[[0, .49]], false], [[[0, .5]], true],
+    ]) {
+      let finishes = 0;
+      const songFever = { finish() { finishes++; return { feverIntervals }; } };
+      const { game, posts } = finish({ adaptive, scorePartitions, songFever,
+        hazardOutcomes: [{ kind: 'wall', result: 'contact' }] });
+      const summary = await hostedSummary(game);
+      const [event] = posts;
+      assert.equal(finishes, 1);
+      assert.equal(event.score.grade, 'A+');
+      assert.equal(event.score.accuracy, 100);
+      assert.equal(event.score.points, summary.score);
+      assert.equal('feverKept' in event.score, feverIntervals !== null);
+      assert.equal(event.score.feverKept, expectedFever);
+      assert.equal(summary.awards.feverKept, event.score.feverKept);
+      if (adaptive) {
+        assert.equal(event.accuracy, 90); // Athlete rating is independent of Results.
+        assert.equal(event.score.combo, 4);
+      }
+    }
+    const unjudged = finish({ adaptive }).posts[0].score;
+    assert.equal('grade' in unjudged, false);
+    assert.equal('feverKept' in unjudged, false);
+  }
+});
+
 test('hosted Results grade every judged target across Mix partitions and preserve Flow alone', async () => {
   const flow = { ...gameplay.scorePartitions[0], hits: 59, misses: 23 };
   const boxing = { ...gameplay.scorePartitions[1], hits: 28, misses: 123 };
@@ -203,6 +234,8 @@ test('hosted Results grade every judged target across Mix partitions and preserv
       songs: [{ ...summary, index: 0, end: 'completed', map, timelinePositionMs: 90000 }] }, workoutGrade);
     assert.deepEqual([result.hits, result.misses, result.grade], [hits, misses, grade]);
     assert.equal(result.songs[0].accuracy, 100 * hits / (hits + misses));
+    assert.equal(game.lastAthletePlayEvent.score.accuracy, result.songs[0].accuracy);
+    assert.equal(game.lastAthletePlayEvent.score.grade, result.songs[0].grade);
   }
 });
 

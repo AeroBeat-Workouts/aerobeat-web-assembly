@@ -29,7 +29,8 @@ import { composeKneeTimedActions, transformMusicalKneeCues } from "@aerobeat/web
 import { createKneeHandSequenceRuntimeConfig, createXrKneeHandSequenceRuntimeConfig } from "./knee-hand-sequence-runtime.js";
 import { defaultKneeStrikeTuning, kneePhasesFor, kneeSpawnTiming } from "./knee-strike-tuning.js";
 import { appliedScoreModifiers, hostedSongScore } from "./integration/hosted-song-score.js";
-import { hazardHits } from "./integration/workout-result.js";
+import { hostedSongStats, songAwards } from "./integration/workout-result.js";
+import { workoutGrade } from "@aerobeat/web-ui/screens";
 import { activeWorkoutHand, defaultWorkoutModifiers, normalizeWorkoutModifiers, workoutEquipmentPosesMatch, workoutModifierIds, workoutRuntimeModifierIds } from "./workout-modifiers.js";
 import { importKneeAnalysis, storedKneeAnalysis } from "./import-knee-analysis.js";
 import { normalizeAuthoredTransitionSelection, prepareAuthoredTransitionContent, bindAuthoredTransitionContent, authoredContentAt, authoredRenderEventsAt, authoredFrameSongMs, assertAuthoredTransitionInput, authoredTransitionCapabilities } from "./authored-transition-runtime.js";
@@ -4326,18 +4327,14 @@ export class AeroGame extends HTMLElement {
         const summary = graph ? (() => {
           const g = graph.gameplay.getSnapshot();
           const partitions = Array.isArray(g.scorePartitions) ? g.scorePartitions : [], p = partitions[0];
-          let hits = 0, misses = 0;
-          for (const part of partitions) {
-            hits += Number(part?.hits ?? 0);
-            misses += Number(part?.misses ?? 0);
-          }
+          const award = reason === "completed" ? this.songAward : null;
+          const stats = award?.stats ?? hostedSongStats(g, this.songFever);
           const packageId = g.chartSwaps?.at(-1)?.toPackageId ?? g.session.packageId;
           const difficulty = libraryPackageTarget(this.libraryView?.collections ?? [], packageId)?.difficultyId;
-          const award = reason === "completed" ? this.songAward : null;
           const score = award?.score ?? Number(p?.score ?? 0);
           if (this.hostedContinuationFeedback) this.hostedContinuationFeedback.score = score;
           return { servedLevel: difficultyLevels[difficulty], missingScore: p?.score == null || partitions.some(part => part?.score == null),
-            score, ...(g.live && livePartialJoinMs(g) !== null ? { joinedAtMs: livePartialJoinMs(g) } : {}), songRankable: Boolean(award?.songRankable && this.songLeaderboard?.rankable), songPost: this.songPost, maxCombo: Number(p?.maxCombo ?? 0), hits, misses, state: g.session.state, timelinePositionMs: g.session.timelinePositionMs, athlete: this.lastAthleteResult, ...songActivity(g.session, this.sessionInputKind, p), ...this.songFever?.finish(g), ...hazardHits(g), scoreModifiers: award ? this.songAwardModifiers ?? null : null }; })() : null;
+            score, ...(g.live && livePartialJoinMs(g) !== null ? { joinedAtMs: livePartialJoinMs(g) } : {}), songRankable: Boolean(award?.songRankable && this.songLeaderboard?.rankable), songPost: this.songPost, maxCombo: Number(p?.maxCombo ?? 0), ...stats, ...(award?.awards && { awards: award.awards }), state: g.session.state, timelinePositionMs: g.session.timelinePositionMs, athlete: this.lastAthleteResult, ...songActivity(g.session, this.sessionInputKind, p), scoreModifiers: award ? this.songAwardModifiers ?? null : null }; })() : null;
         this.hostedPlayEndReason = reason;
         const flat = Boolean(this.hostedFlat);
         let stopFailure = null;
@@ -4811,7 +4808,11 @@ export class AeroGame extends HTMLElement {
         const annotations = singleton || mixed ? this.graph.content.getMusicalVariants?.() ?? family?.bundle?.musicalVariants : null;
         const plan = singleton && annotations?.kneePlans?.find(entry => entry.hands.length === 1 && entry.hands[0] === hand);
         const schedule = { mode: mixed ? 'mixed' : variant?.mode, annotations, singletonKneeMs: singleton ? plan?.cues.map(cue => cue.phases.contactMs) ?? null : undefined };
-        this.songAward = hostedSongScore(gameplay, packages, this.sessionInputKind, this.workoutModifiers, schedule);
+        // Capture once: the activity post precedes hosted teardown and the Results screen.
+        const stats = hostedSongStats(gameplay, this.songFever);
+        // A live join is partial, so it can never grade as a perfect run.
+        const awards = songAwards({ ...stats, end: gameplay.live && livePartialJoinMs(gameplay) !== null ? 'partial' : reason }, workoutGrade);
+        this.songAward = { ...hostedSongScore(gameplay, packages, this.sessionInputKind, this.workoutModifiers, schedule), stats, awards };
         this.songAwardModifiers = appliedScoreModifiers(gameplay, packages, this.sessionInputKind, this.workoutModifiers, schedule);
         if (gameplay.live && livePartialJoinMs(gameplay) !== null) this.songAward = { ...this.songAward, songRankable: false };
         // Authored fixed charts can play without an adaptive rating run.
@@ -4889,6 +4890,9 @@ export class AeroGame extends HTMLElement {
     const api = this.athleteApi;
     if (!api) return;
     try {
+      if (event.completed && this.songAward?.awards) {
+        event = { ...event, score: { ...event.score, ...this.songAward.awards } };
+      }
       if (this.radioSlot) {
         // Fever seconds for a whole radio song (the station grade's Fever ring); partial joins send none.
         const share = joinedAtMs ? null : this.songFever?.shareSoFar(this.graph?.gameplay.getSnapshot().session.timelinePositionMs);

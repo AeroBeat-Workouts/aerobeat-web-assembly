@@ -3,6 +3,7 @@
 import test from "node:test";
 import { hostedSongScore } from '../src/integration/hosted-song-score.js';
 import { songBoard } from '../src/integration/song-boards.js';
+import { completionKey, createCompletionHistory } from '../src/integration/completion-history.js';
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
@@ -386,6 +387,7 @@ import { workoutGrade } from '@aerobeat/web-ui/screens';
 // Do not fabricate fields on run: doing so hid the nonexistent advance flag regression.
 function producedHostRun({ auth = { athlete: null }, posted, xr = false, hostedAdvance = true, active = true, purpose = 'play', single = false, standalone, unavailable = [], playlistTheme = null,
   choices = { mode: 'flow', lane: 'off', knees: true }, calibrationGate = Promise.resolve(), downloaded = false, extraMap = false, previewModifiers,
+  requestRecent = async () => ({ status: 200, body: { plays: [] } }),
   download = async song => async () => ({ collectionId: song.id, packageId: song.id }) } = {}) {
   const app = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
   // Execute the actual producer, preparation, native-entry ordering, recovery and
@@ -430,11 +432,14 @@ function producedHostRun({ auth = { athlete: null }, posted, xr = false, hostedA
   const week = app.slice(app.indexOf('async function refreshHomeWeek('), app.indexOf('function primaryView('));
   const artwork = app.slice(app.indexOf('function menuArtwork('), app.indexOf('function imageFor('));
   const vertical = { difficulty: 'auto', ...(previewModifiers ? { previewModifiers } : {}) };
+  const completion = createCompletionHistory({ storage: () => null, refresh() {}, wait() {},
+    request: requestRecent });
   const api = vm.runInNewContext(`let starting = false; ${artwork}; ${week}; ${identity}; ${closeCalibration}; ${source}; ${recovery}; ${sync}; ${ending}; ${back}; ${endHandler}; ${homeTheme};
     ({startRun, playDownloaded, playSong, retrySongPreparation, skipPreparingSong, stopHostedForNavigation, exitActiveWorkout, endWorkout, backToMenu, refreshSongPreparation, flatGameView, syncBetween, syncFlatGameplay});`, {
     ...timers, playCountdown, NEXT_SONG_LOOKAHEAD_DELAY_MS, songPreparationWait, AbortController, workoutVideo: async () => null, console: { warn() {}, error() {} }, createRunRecipe, selectedApiRecipe, applyRunAuthoredSelection, createSongPreparation, preparationFailureDetails, DOMException,
     fullPlaylistRun, workoutPlaylist, saveGuestScore, leaderboardRun, songBoard, songPosts: new Map(), completedWorkout, workoutBoard, workoutGrade, sessionBoards: new Map(),
-    boardKey: playlist => playlist.id, publicBoard: { reset() {} }, feverEnvelope() {},
+    boardKey: playlist => playlist.id, publicBoard: { reset() {} }, songBoards: { reset() {} }, feverEnvelope() {},
+    completionKey, completion,
     ...activity, auth, vertical, isApiPlaylist: p => p.source === 'aerobeat-api', crypto: globalThis.crypto, videoEnabled: () => false, refreshRound5: () => updates.push(vertical.homeWeek), isThemePickerTier: () => false, readPlaylistThemeToggle: () => true, pickerStorage: () => null,
     calibrationUi: { busy: false, complete: true }, calibrationProfile: { inputMode: () => xr ? 'vr' : 'webcam' },
     state, game, Date, content: { playlistOfTheDay: playlist, sources: { playlistOfTheDay: 'api-daily' } }, menu,
@@ -454,7 +459,7 @@ function producedHostRun({ auth = { athlete: null }, posted, xr = false, hostedA
   const data = { collectionId: 'library', packageId: 'downloaded', title: 'Downloaded' };
   const started = downloaded ? api.playDownloaded(data, xr, purpose) : single ? api.startRun(purpose, playlist, maps[0], xr) : api.startRun(purpose, playlist, maps[0], xr, maps);
   return { ...api, vertical, state, snapshot, calls, maps, playlist, started, startingHost, entered, hosting, hostCalls, takes, authored, setups, views, mounts, choices, modifierCalls, flatUi, listeners, ended, finishes, menu, cleanup, endCalls, updates, notes, clears: () => clears, lookaheads, fireLookahead,
-    switches, results, world: () => world };
+    completion, switches, results, world: () => world };
 }
 
 // 1xlab: a playlist's theme (Winter) gives way to the athlete's own (Aqua here) on every
@@ -574,11 +579,12 @@ test('actual playlist and downloaded producers freeze choices before calibration
 });
 
 test('a single from any provider shares its native completion with Recent and Home', async () => {
-  for (const provider of ['beatsaver', 'future']) {
-    const paths = [], posted = deferred(), song = deferred();
+  for (const provider of ['beatsaver', 'aerobeat', 'future']) {
+    const paths = [], posted = deferred(), song = deferred(), recent = deferred();
+    const requestRecent = path => { paths.push(path); return recent.promise; };
     const auth = { athlete: { athleteId: 'a' }, api: { async request(path) { paths.push(path); return {}; } } };
     const standalone = { provider, mapId: 'face1', id: 'face1', songName: 'Spider Dance' };
-    const f = producedHostRun({ standalone, auth, posted: posted.promise });
+    const f = producedHostRun({ standalone, auth, posted: posted.promise, requestRecent });
     f.startingHost.resolve(); await f.started;
     const key = `${provider}:face1`;
     const refreshed = [];
@@ -595,7 +601,8 @@ test('a single from any provider shares its native completion with Recent and Ho
     assert.equal(finish.partial, false);
     assert.equal(finish.durationSec, 90);
     assert.equal(f.vertical.lastWorkout.playlist, playlist);
-    assert.ok(f.vertical.completedSongs.has(key));
+    const unconfirmed = provider === 'future' ? 'not-completed' : 'loading';
+    assert.equal(f.completion.state('song', standalone), unconfirmed);
     await tick();
     assert.deepEqual(refreshed, []);
     assert.equal(paths.length, 0);
@@ -604,7 +611,12 @@ test('a single from any provider shares its native completion with Recent and Ho
     assert.equal(paths.length, 0);
     song.resolve(201); await tick();
     assert.deepEqual(refreshed, [standalone]);
-    assert.match(paths[0], /^\/v1\/me\?tz=/);
+    assert.deepEqual(paths.sort(), ['/v1/library/recent', `/v1/me?tz=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`]);
+    assert.equal(f.completion.state('song', standalone), unconfirmed);
+    const plays = [{ kind: 'song_play', song: key }];
+    recent.resolve({ status: 200, body: { plays } });
+    assert.deepEqual(await f.completion.recent(), plays);
+    assert.equal(f.completion.state('song', standalone), provider === 'future' ? 'not-completed' : 'completed');
   }
 });
 

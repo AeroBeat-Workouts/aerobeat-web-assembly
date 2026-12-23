@@ -1591,7 +1591,7 @@ function primaryView() {
       songPosts.get(board?.id), boardMap?.provider);
     const globalScores = !board ? null : song ? { rows: song.global, loading: song.loading } : publicBoard.select(vertical.playlist, selection,
       vertical.playlistPost?.id === vertical.playlist.id ? vertical.playlistPost.pending : undefined);
-    const songProgress = song && (auth.athlete ? { mine: song.personal?.[0], last: song.personal?.[1],
+    const songProgress = song && (auth.athlete ? { mine: song.mine, last: song.last,
       completions: song.completions, friends: song.friends, loading: song.loading, personalFailed: !song.loading && !song.personal,
       friendsDisabled: !song.friendsEnabled, friendsFailed: !song.loading && !song.friends } : guestProgress(pickerStorage(), `song:${board.id}`) ?? {});
     return { ...view, model: previewScreenModel({ ...view, globalScores, songProgress, completionState, boardTitle: board?.title,
@@ -3269,7 +3269,7 @@ function songEnded(run, end, s) {
   if (run.purpose === 'play' && end === 'completed') {
     const id = songBoard(run.playlist, run.map)?.id;
     if (s.songPost?.pending) (run.historyWrites ??= []).push(s.songPost.pending);
-    if (id && run.guest && (!auth.athlete || run.accountUnknown)) saveGuestScore(pickerStorage(), `song:${id}`, result.score ?? 0);
+    if (id && run.guest && (!auth.athlete || run.accountUnknown)) saveGuestScore(pickerStorage(), `song:${id}`, result.score ?? 0, s.awards);
     if (id && s.songPost?.id === id) {
       const pending = s.songPost.pending;
       songPosts.set(id, pending);

@@ -25,6 +25,23 @@ export function scoreModifiers(songs) {
   return { modifiers, multiplier: songScorePercent(flags) / 100 };
 }
 
+export function hostedSongStats(snapshot, fever) {
+  let hits = 0, misses = 0;
+  for (const part of Array.isArray(snapshot.scorePartitions) ? snapshot.scorePartitions : []) {
+    hits += Number(part?.hits ?? 0);
+    misses += Number(part?.misses ?? 0);
+  }
+  return { hits, misses, ...fever?.finish(snapshot), ...hazardHits(snapshot) };
+}
+
+// Results and the song board must grade the same judged targets, including both Mix partitions.
+export function songAwards({ hits, misses, bombs = 0, walls = 0, feverIntervals, end }, grade) {
+  const accuracy = 100 * hits / (hits + misses);
+  if (!Number.isFinite(accuracy) || accuracy < 0 || accuracy > 100) return;
+  return { accuracy, grade: grade(accuracy, end === 'completed' && misses === 0 && bombs + walls === 0),
+    ...(Array.isArray(feverIntervals) ? { feverKept: share(feverIntervals) + Number.EPSILON >= FEVER_SHARE_REQUIRED } : {}) };
+}
+
 // Playlist Complete. Every played song with judged targets is listed, including a
 // partly played one. The game has already applied difficulty changes to the
 // hit/miss counts; neither points nor the multiplier is a hit count.
@@ -36,18 +53,19 @@ export function completedWorkout(run, grade) {
   const { playlist, songs } = run;
   if (run.purpose !== 'play' || playlist.source === 'library' || !songs.length) return null;
   const playedMs = s => Math.max(0, s.timelinePositionMs - (s.joinedAtMs ?? 0));
-  const played = songs.filter(s => Number.isFinite(s.timelinePositionMs) && s.timelinePositionMs >= 0 && s.hits + s.misses > 0);
+  const played = songs.filter(s => Number.isFinite(s.timelinePositionMs) && s.timelinePositionMs >= 0 &&
+    Number.isFinite(s.hits) && Number.isFinite(s.misses) && s.hits >= 0 && s.misses >= 0 && s.hits + s.misses > 0);
   if (!played.length) return null;
   const rows = played.map(s => {
-    const accuracy = 100 * s.hits / (s.hits + s.misses);
+    const { accuracy, grade: letter, feverKept } = songAwards(s.joinedAtMs > 0 ? { ...s, end: 'partial' } : s, grade);
     const feverIntervals = s.feverIntervals ?? null;
     const feverShare = feverIntervals === null ? null : share(feverIntervals);
     const seconds = Number.isFinite(s.map.seconds) ? s.map.seconds : null;
     const bombs = s.bombs ?? 0, walls = s.walls ?? 0, partial = s.end !== 'completed' || s.joinedAtMs > 0;
     return { title: s.map.songName, artist: s.map.artist || null, seconds, playedSeconds: playedMs(s) / 1000,
       partial, score: s.score, accuracy, hits: s.hits, misses: s.misses, maxCombo: s.maxCombo, bombs, walls,
-      grade: grade(accuracy, !partial && s.misses === 0 && bombs + walls === 0), feverShare, feverIntervals,
-      keptFever: feverShare !== null && feverShare + Number.EPSILON >= FEVER_SHARE_REQUIRED, ...(s.map.cover ? { coverUrl: s.map.cover, coverVariants: s.map.coverVariants } : {}) };
+      grade: letter, feverShare, feverIntervals,
+      keptFever: feverKept === true, ...(s.map.cover ? { coverUrl: s.map.cover, coverVariants: s.map.coverVariants } : {}) };
   });
   const sum = key => rows.reduce((total, s) => total + s[key], 0);
   const accuracy = sum('accuracy') / rows.length;
