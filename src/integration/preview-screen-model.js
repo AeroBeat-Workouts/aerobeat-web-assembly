@@ -92,7 +92,7 @@ export function previewScreenModel(view) {
   const progress = {
     ...(view.boardTitle && { boardTitle: view.boardTitle, boardCanCycle: Boolean(view.boardCanCycle), playlistBoard: !view.songProgress }),
     kind: 'scores', name: copy(view.handle), completionState, best, last: latest,
-    award: !view.songProgress && best && ['E', 'D', 'C', 'B', 'A', 'A+', 'S'].includes(mine.grade)
+    award: best && ['E', 'D', 'C', 'B', 'A', 'A+', 'S'].includes(mine.grade)
       ? { grade: mine.grade, accuracy: finite(mine.accuracy) && mine.accuracy >= 0 && mine.accuracy <= 100 ? mine.accuracy : null,
           feverKept: mine.feverKept === true } : null,
     completions: Number.isInteger(completions) && completions >= 0 ? `${completions} ${completions === 1 ? 'completion' : 'completions'}` : null,

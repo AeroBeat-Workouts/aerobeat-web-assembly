@@ -103,6 +103,23 @@ test('Playlist award uses only the winning score, never Latest or inferred Fever
     { grade: 'E', accuracy: null, feverKept: false });
 });
 
+test('Song awards use Best only, retaining the completion check for legacy scores', () => {
+  const view = { playlist: { maps: [] }, modifiers: {}, imageFor: () => null, signedIn: true,
+    boardTitle: 'Song', boardMap: { id: 'one' }, completionState: () => 'completed' };
+  const last = { points: 2, grade: 'S', accuracy: 100, feverKept: true };
+  const song = mine => previewScreenModel({ ...view, songProgress: { mine, last, completions: 3 } }).progress;
+  const best = { points: 1234, grade: 'B', accuracy: 81.5, achievedAt: '2026-12-18T15:00:00Z' };
+  const progress = song(best);
+  assert.deepEqual(progress.award, { grade: 'B', accuracy: 81.5, feverKept: false });
+  assert.equal(progress.best.value, '1,234');
+  assert.match(progress.best.detail, /2026/);
+  assert.equal(progress.completions, '3 completions');
+  assert.equal(song({ ...best, feverKept: true }).award.feverKept, true);
+  assert.equal(song({ points: 1 }).award, null);
+  assert.equal(song({ points: 1 }).completionState, 'completed');
+  assert.equal(song(undefined).award, null);
+});
+
 test('Song boards preserve playlist completion, dates, ranks and a single self row', () => {
   const mine = { points: 46650, achievedAt: '2026-12-18T15:00:00Z' };
   const view = { playlist: { maps: [] }, modifiers: {}, imageFor: () => null, signedIn: true,
