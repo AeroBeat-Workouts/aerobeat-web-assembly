@@ -1,6 +1,10 @@
 # Restore Home weekly workout progress
 
-## Dec 23 — signed totals displayed; interaction check pending
+## Dec 23 — verified read-only Home
+
+At 9:25 AM ET publisher 81cf clicked Time and Calories on installed b6cf62dc Guest Home. Neither exposed a target, editor, tooltip or navigation. The hero opened the matching Preview. Independent review covered all four frames. Evidence: AeroBeat `.review/signed23/guest.log` and `installed/installed-b6cf62dc-flat-*.png` beside it. The guard intentionally blocked chart readiness after the hero click. This completes the interaction check separately from the signed display below.
+
+### Earlier signed display check
 
 Publisher 81cf’s installed e4ba33dd run showed Time and Calories change from missing to 0h:16m and 1 without editing Home. See AeroBeat `.review/signed23/corrected.log` lines 2–6 and 92–102. Independent reviewer 6ea4d8a4 confirmed the result. No signed images were retained. Guest clicks passed on the earlier build only. The shared stats draw code has no action, but this run did not test hit targets. Route the remaining installed read-only check through 81cf, not archived 467. No new account access authorized here.
 
