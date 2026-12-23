@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**Dec 22, 7:05 PM ET — 0ruxr #1380 follow-on built; comparison running.** Non-watched `review/0ruxr-queue22` Game e4ba33ddd853e42b31a3dc7ce96d4fa077c129ee, UI 17e8871dfceb121e9a0449ae2ae96d48d2a1c44d, renderer cfe9c2cf. Includes 81zk4, corrected ep2gp, 21tnz, fmzs2 and mhk9y. Kept one shared addTarget test helper. a647 confirmed b8241eef covers b6fa44f after a clean watch. No Radio or early notes yet. No GO.
+
+Spark D produced integration-X7km5YmL.js. The candidate passed 579/597 against 571/588 on 800a2f95. All 17 baseline failures recur. One new grade test hits the same missing songBoards.reset test double as earlier cases; trying a fixture-only correction. Evidence: `.review/follow81/{build,baseline}.log`. Slot 1 is running offline scoreboard and Results checks. Earlier 800a2f95 Results and Search captures are the baseline. Resume with paired review, account recovery and Search checks, then ask bb75 for GO.
+
 **Dec 22, 6:50 PM ET — 0ruxr #1380 Latest Game 800a2f95 live at 6:48:26 PM ET.** Under bb75 GO, fast-forwarded menu-integration, installed tested output and matched HTML, latest.json, integration and API bundles at the edge. One guarded slot 1 Guest Home → Preview passed at 6:49:48 PM ET. Readiness POST was intentionally blocked. No errors or throttling. Evidence: `.review/knees81/guest.log` and `wky-proof/`. Rollback d13f84f0 remains in `.review/combined81/publish/latest-game/`. No repeat. Supplier reports two calibrated XR Great hits separately from the failed publisher trajectory.
 
 Keep slot 1 reserved for next candidate. Include 21tnz, corrected ep2gp, 81zk4, mhk9y cfe9c2cf/ada6fa86, scoreboard after API confirmation and early notes when ready. No follow-on GO.
