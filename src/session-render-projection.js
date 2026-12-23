@@ -61,6 +61,21 @@ export function createSessionTargetIndex(events, options = {}) {
   return Object.freeze({ [sessionTargetIndexIdentity]:true, events, orderedEntries:Object.freeze(orderedEntries), eventIndices, intervalTree:buildIntervalTree(intervals), normalSpawnLeadMs, spawnTimingAvailable, skyMode, skyPreludeDurationMs, timingMismatchCount, timingMapperUnavailableCount, leadLimited, maximumPresentationLeadMs, guidanceTimeline:Object.freeze(guidanceTimeline) });
 }
 
+/**
+ * a21gi/lcf: every renderable punch/flow note in a whole chart as `{id, kind, beatCenterMs}`, so lane-change
+ * finals are chosen from the full chart rather than from the notes visible in one frame.
+ * @param {readonly Record<string, unknown>[]} events
+ */
+export function laneChangeNoteCandidates(events) {
+  const out = [];
+  for (const event of events) {
+    const type = eventType(event);
+    const kind = type === "note" ? "flow" : Object.hasOwn(BOXING_PUNCH_TYPES, type) ? "punch" : null;
+    if (kind) out.push({ id: String(recordValue(event, "eventId") ?? ""), kind, beatCenterMs: finiteNumber(recordValue(event, "centerTimestampMs")) });
+  }
+  return out;
+}
+
 /** Fraction between the same mapped song beats used by track guidance. */
 export function guidanceBeatPhase(index, nowMs) {
   const beats = index?.guidanceTimeline;
