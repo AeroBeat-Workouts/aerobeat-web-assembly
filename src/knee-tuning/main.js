@@ -4,11 +4,11 @@ import "../index.js";
 import { chartPrepMs, defaultKneeStrikeTuning, kneeDifficulties } from "../knee-strike-tuning.js";
 import { getGameSetupSnapshot, setGameSetupSnapshot } from "../game-setup-coordinator.js";
 import { createAeroGameServiceGraph } from "../service-graph.js";
-import { chartPhases, createTuningSong } from "./song.js";
+import { chartPhases, createTuningSong, loadLoopAudio } from "./song.js";
 import { createSimulatedAthlete } from "./hands.js";
 
 const panel = /** @type {HTMLElement} */ (document.querySelector("#panel")), stage = /** @type {HTMLElement} */ (document.querySelector("main"));
-const state = { mode: "flow", level: "Easy", auto: "perfect", reactionMs: 1000, everyMs: 9000, reconverted: false };
+const state = { mode: "flow", level: "Easy", auto: "perfect", reconverted: false };
 /** Easy starts from the converted chart. Other levels stay unset until Derrick picks them. @type {Record<string,{prepMs:number,ringLeadMs:number}|null>} */
 const timing = { Easy: { prepMs: chartPrepMs, ringLeadMs: chartPhases.rings }, Normal: null, Hard: null, Expert: null, ExpertPlus: null };
 const look = { ...defaultKneeStrikeTuning.look }, judge = { ...defaultKneeStrikeTuning.judge }; let slamMs = /** @type {number} */ (chartPhases.slam);
@@ -16,7 +16,7 @@ const levelTiming = () => timing[state.level] ?? { prepMs: chartPhases.prep, rin
 const tuning = () => ({ timing: structuredClone(timing), slamMs: slamMs === chartPhases.slam ? null : slamMs, look: { ...look }, judge: { ...judge } });
 const clearMs = () => state.reconverted ? levelTiming().prepMs : chartPrepMs;
 
-const song = createTuningSong({ level: state.level, reactionMs: state.reactionMs, everyMs: state.everyMs, clearMs: clearMs() });
+const song = createTuningSong({ level: state.level, clearMs: clearMs() }, loadLoopAudio());
 setGameSetupSnapshot({ ...getGameSetupSnapshot(), kneeStrikesEnabled: true });
 const game = /** @type {any} */ (document.createElement("aero-game"));
 game.serviceGraphFactory = (/** @type {object} */ options) => {
@@ -34,22 +34,34 @@ let work = Promise.resolve();
 const run = (/** @type {() => Promise<unknown>} */ task) => { work = work.then(task).then(() => {}, (error) => { console.error(error); say(error instanceof Error ? error.message : String(error), true); }); return work; };
 const session = () => game.graph.gameplay.getSnapshot().session;
 async function ready() { await game.lifecycleIntentTail; await game.refreshLibrary(); if (game.pendingLibrarySelection) await game.pendingLibrarySelection; await game.lifecycleIntentTail; }
-// The stub library never runs the package-load path, so load the generated beat here.
-const loadBeat = async () => { if (game.graph.audio.getSource()?.id !== `${song.content.getSnapshot().packageId}:audio`) await game.loadSelectedAudio(); };
+// The stub library never runs the package-load path, so load the song loop here.
+const loadBeat = async () => { await song.audioReady; if (game.graph.audio.getSource()?.id !== `${song.content.getSnapshot().packageId}:audio`) await game.loadSelectedAudio(); };
+const chosenChart = () => song.variantId(state.mode, state.level, Boolean(game.xrPresentation));
 const start = () => run(async () => {
   if (game.xrPresentation) await game.exitVr();
-  song.setMode(state.mode); game.kneeStrikeTuning = tuning();
+  song.select(chosenChart()); game.kneeStrikeTuning = tuning();
   await loadBeat();
   await game.startSession("play", { requireDownloaded: true }); game.setMenuOpen(false, { freshSession: true }); say("Playing with simulated hands");
 });
-const playVr = () => { song.setMode(state.mode); game.kneeStrikeTuning = tuning(); void game.playInVr().catch((/** @type {Error} */ error) => say(error.message, true)); say("VR: hold a T-pose to begin. A / B change ring lead, X changes level."); };
+const playVr = () => { song.select(song.variantId(state.mode, state.level, true)); game.kneeStrikeTuning = tuning(); void game.playInVr().catch((/** @type {Error} */ error) => say(error.message, true)); say("VR: hold a T-pose to begin. A / B change ring lead, X changes level."); };
+/** A change made during the 3-2-1 resume countdown waits for it, so quick changes in a row all reach the game. */
+const countedIn = async () => { for (let i = 0; i < 100 && session().state === "countdown"; i += 1) await new Promise((done) => setTimeout(done, 100)); };
 /** Rebind only strikes that have not begun, through the game's own paused-change path. */
 const retime = () => { draw(); return run(async () => {
-  song.update({ level: state.level, reactionMs: state.reactionMs, clearMs: clearMs() }); game.kneeStrikeTuning = tuning();
+  await countedIn();
+  song.update({ level: state.level, clearMs: clearMs() }); game.kneeStrikeTuning = tuning();
   if (!["playing", "paused_manual"].includes(session().state)) return;
   if (session().state === "playing") await game.pause("manual");
   await game.prepareFutureKneeContent(); game.configureGameplayFromContent(true);
   await game.resume(); game.setMenuOpen(false); say("New timing applies from the next knee strike");
+}); };
+/** Mode or level changed: swap to that chart through the game's own paused variant change. */
+const switchChart = () => { draw(); return run(async () => {
+  await countedIn();
+  song.update({ level: state.level, clearMs: clearMs() }); game.kneeStrikeTuning = tuning();
+  if (!["playing", "paused_manual"].includes(session().state)) { song.select(chosenChart()); return; }
+  if (session().state === "playing") await game.pause("manual");
+  await game.selectVariant(chosenChart()); await game.resume(); game.setMenuOpen(false); say(`Now playing ${state.mode === "flow" ? "Flow" : "Boxing"} ${state.level}`);
 }); };
 const relook = () => { game.kneeStrikeTuning = tuning(); draw(); };
 
@@ -61,7 +73,7 @@ const groups = {
     { label: "Rings before knee", min: 700, max: 5000, step: 100, unit: "ms", get: () => levelTiming().ringLeadMs, set: (v) => { timing[state.level] = { prepMs: Math.max(levelTiming().prepMs, v + 100), ringLeadMs: v }; }, apply: retime }
   ],
   "Look, all levels": [
-    { label: "Spawn distance", min: 3, max: 72, step: 1, unit: "units", get: () => look.spawnDistanceWorldUnits ?? state.reactionMs * .006, set: (v) => { look.spawnDistanceWorldUnits = v; }, apply: relook },
+    { label: "Spawn distance", min: 3, max: 72, step: 1, unit: "units", get: () => look.spawnDistanceWorldUnits ?? song.spawnDistanceWorldUnits(), set: (v) => { look.spawnDistanceWorldUnits = v; }, apply: relook },
     { label: "Fly-in height", min: 0, max: 50, step: 1, unit: "units", get: () => look.flyInHeightWorldUnits ?? 50, set: (v) => { look.flyInHeightWorldUnits = v; }, apply: relook },
     { label: "Fly-in time", min: 100, max: 3000, step: 100, unit: "ms", get: () => look.flyInMs ?? 1000, set: (v) => { look.flyInMs = v; }, apply: relook },
     { label: "Speed", min: .3, max: 3, step: .1, unit: "x", get: () => look.speedScale, set: (v) => { look.speedScale = v; }, apply: relook },
@@ -73,9 +85,6 @@ const groups = {
     { label: "Hit window, early or late", min: 40, max: 300, step: 10, unit: "ms", get: () => judge.contactToleranceMs, set: (v) => { judge.contactToleranceMs = v; }, apply: retime },
     { label: "Closeness allowed", min: .1, max: .8, step: .02, unit: "cells", get: () => judge.pathRadius, set: (v) => { judge.pathRadius = judge.acquisitionRadius = judge.terminalRadius = v; }, apply: retime },
     { label: "Hand gap at knee", min: 0, max: .5, step: .02, unit: "cells", get: () => judge.handSpreadAtKnee, set: (v) => { judge.handSpreadAtKnee = v; }, apply: retime }
-  ],
-  "Test song only, not copied": [
-    { label: "Song note approach", min: 500, max: 2000, step: 100, unit: "ms", get: () => state.reactionMs, set: (v) => { state.reactionMs = v; }, apply: () => { song.update({ reactionMs: state.reactionMs }); game.renderSpawnDistanceWorldUnits = NaN; draw(); } }
   ]
 };
 const copyText = () => JSON.stringify({ schema: "aerobeat/knee_strike_tuning", version: 1, ...tuning() }, null, 2);
@@ -115,8 +124,8 @@ function draw() {
 }
 $("start").onclick = start; $("vr").onclick = playVr;
 const fitAuto = () => { const good = $("auto").querySelector('[value="good"]'), flow = state.mode === "flow"; good.disabled = flow; good.textContent = flow ? "Auto: Good (Boxing only: Flow scores every hit Great)" : "Auto: Good (late)"; if (flow && state.auto === "good") { $("auto").value = state.auto = "perfect"; } };
-$("mode").onchange = () => { state.mode = $("mode").value; fitAuto(); if (game.sessionStartRequested) void start(); };
-$("level").onchange = () => { state.level = $("level").value; void retime(); };
+$("mode").onchange = () => { state.mode = $("mode").value; fitAuto(); void switchChart(); };
+$("level").onchange = () => { state.level = $("level").value; void switchChart(); };
 $("auto").onchange = () => { state.auto = $("auto").value; };
 $("reconverted").onchange = () => { state.reconverted = $("reconverted").checked; void retime(); };
 $("unset").onclick = () => { timing[state.level] = null; void retime(); };
@@ -126,16 +135,17 @@ fitAuto(); draw();
 let held = false;
 setInterval(() => {
   const graph = game.graph; if (!graph) return;
-  // The generated song repeats; VR stays in the same session.
+  // The song loop runs eight times, then starts over from the lead-in; VR stays in the same session.
   if (session().state === "completed" && game.sessionStartRequested && !game.xrPresentation) void start();
   if (!game.xrPresentation) { held = false; return; }
   const buttons = graph.renderer.getXrButtons?.(), more = buttons?.right?.primary, less = buttons?.right?.secondary, next = buttons?.left?.primary;
   if (!held && session().state === "playing" && (more || less || next)) {
     if (next) state.level = kneeDifficulties[(kneeDifficulties.indexOf(state.level) + 1) % kneeDifficulties.length];
     else { const { prepMs, ringLeadMs } = levelTiming(), lead = Math.max(slamMs + 100, Math.min(5000, ringLeadMs + (more ? 100 : -100))); timing[state.level] = { prepMs: Math.max(prepMs, lead + 100), ringLeadMs: lead }; }
-    $("level").value = state.level; void retime();
+    $("level").value = state.level; void (next ? switchChart() : retime());
   }
   held = Boolean(more || less || next);
   graph.renderer.setXrDevPanel?.({ lines: ["KNEE STRIKE TUNING", `Level  ${state.level}`, `Rings  ${levelTiming().ringLeadMs} ms before knee`, `Prep   ${levelTiming().prepMs} ms`, "", "A / B  rings earlier / later", "X      next level"] });
 }, 100);
+say("Loading the song from BeatSaver…");
 void run(async () => { await ready(); await loadBeat(); say("Ready. Press Start, or Play in VR on a headset."); game.syncVrButton?.(); });

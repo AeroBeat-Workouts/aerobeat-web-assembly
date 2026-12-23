@@ -1,6 +1,8 @@
 // @ts-check
 // Simulated webcam athlete for flat viewing. It only supplies body landmarks;
 // the game's own calibration, judge and scoring decide every result.
+/** Beat Saber cut directions in judge space (y up): up, down, left, right, then the diagonals. */
+const flowDirections = [[0, 1], [0, -1], [-1, 0], [1, 0], [-Math.SQRT1_2, Math.SQRT1_2], [Math.SQRT1_2, Math.SQRT1_2], [-Math.SQRT1_2, -Math.SQRT1_2], [Math.SQRT1_2, -Math.SQRT1_2]];
 const sourceId = "knee-tuning-hands", ease = (/** @type {number} */ q) => { const c = Math.max(0, Math.min(1, q)); return c * c * (3 - 2 * c); };
 
 /** @param {{mode:()=>string,nowMs:()=>number,bounds:()=>({left:number,right:number,top:number,bottom:number}|null),strikes:()=>readonly {phases:Record<string,number>,trails:Record<string,readonly {x:number,y:number}[]>}[],notes:()=>readonly Record<string,unknown>[],auto:()=>string}} game */
@@ -20,10 +22,21 @@ export function createSimulatedAthlete(game) {
       const at = { x: top.x + (end.x - top.x) * q, y: top.y + (end.y - top.y) * q };
       return { x: at.x + (rest.x - at.x) * back, y: at.y + (rest.y - at.y) * back };
     }
-    const note = game.notes().find((event) => { const beat = /** @type {Record<string,unknown>} */ (event.authoredBeat), at = Number(event.centerTimestampMs); return (beat.hand ?? String(beat.type).slice(9)) === hand && now >= at - 260 && now <= at + 260; });
+    const note = game.notes().find((event) => { const beat = /** @type {Record<string,unknown>} */ (event.authoredBeat), at = Number(event.centerTimestampMs), type = String(beat.type);
+      return (type === "guard" || (beat.hand ?? type.slice(type.indexOf("_") + 1)) === hand) && now >= at - 260 && now <= at + 260; });
     if (!note) return rest;
-    const beat = /** @type {Record<string,any>} */ (note.authoredBeat), cell = beat.placement ?? beat.spatialTarget.targetCell, x = cell % 4, y = 2 - Math.floor(cell / 4), q = (now - Number(note.centerTimestampMs)) / 260;
-    return game.mode() === "flow" ? { x, y: y - 1.15 * q } : { x: rest.x + (x - rest.x) * (1 - Math.abs(q)), y: rest.y + (y - rest.y) * (1 - Math.abs(q)) };
+    const beat = /** @type {Record<string,any>} */ (note.authoredBeat), q = (now - Number(note.centerTimestampMs)) / 260;
+    if (game.mode() === "flow") {
+      // Swing through the note along its authored cut direction.
+      const cell = beat.placement, d = flowDirections[beat.direction] ?? [0, -1];
+      return { x: cell % 4 + d[0] * 1.15 * q, y: 2 - Math.floor(cell / 4) + d[1] * 1.15 * q };
+    }
+    // Boxing: arrive at the target moving the way the punch is thrown (hooks inward, uppercuts up), then return.
+    const type = String(beat.type), cell = type === "guard" ? beat.guardTarget[hand === "left" ? "leftCell" : "rightCell"] : beat.spatialTarget.targetCell;
+    const target = { x: cell % 4, y: [1.25, 1, .75][Math.floor(cell / 4)] }, d = type.startsWith("hook_") ? [hand === "left" ? 1 : -1, 0] : type.startsWith("uppercut_") ? [0, 1] : null;
+    const from = d ? { x: target.x - d[0], y: target.y - d[1] } : rest, mix = (/** @type {{x:number,y:number}} */ a, /** @type {{x:number,y:number}} */ b, /** @type {number} */ k) => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k });
+    if (q >= 0) return mix(target, rest, q);
+    return d && q < -.5 ? mix(rest, from, (q + 1) * 2) : mix(from, target, d ? (q + .5) * 2 : q + 1);
   };
   const landmarks = () => {
     const box = game.bounds(), shoulders = { left: { x: .35, y: .4 }, right: { x: .65, y: .4 } };
