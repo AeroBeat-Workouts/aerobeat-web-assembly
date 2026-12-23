@@ -5530,7 +5530,7 @@ export class AeroGame extends HTMLElement {
     return {
       // A knee word without its strike (paused, hidden, or past the 16 cap) has nothing to draw against.
       presentation, nowMs, targets: targets.filter((target)=>target.kind!=="knee"||kneeHandSequences.some(({eventId})=>eventId===target.id)),
-      ...liveFrameFields(gameplay),
+      ...(gameplay.live ? liveFrameFields(gameplay) : {}),
       ...(earlySpawn ? { earlySpawnDistanceWorldUnits: spawnDistanceWorldUnits } : {}),
       webcamBoxing: presentation === "boxing_collider" && session.purpose === "play" && this.sessionInputKind === "camera" && !this.recordedTestPlayback,
       ghostNotes: (this.workoutModifiers ?? defaultWorkoutModifiers).ghostNotes === true,
