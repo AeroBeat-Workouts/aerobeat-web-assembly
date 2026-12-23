@@ -191,9 +191,10 @@ export function createStations({ api, imageFor, coverFor, onChange, statsOwner =
     /**
      * The slot after `after` (a queue's `station`), from the schedule already held, so a finished song
      * advances at once. Returns its one-song queue, or null when nothing starts soon.
-     * @param {{id: string, startMs: number}} after
+     * `ahead` looks past that limit, to prefetch while the current song still plays.
+     * @param {{id: string, startMs: number}} after @param {{ahead?: boolean}} [options]
      */
-    next(after) {
+    next(after, { ahead = false } = {}) {
       const today = schedules.get(after.id);
       if (!today) return null;
       const at = clock.serverNowMs();
@@ -203,7 +204,7 @@ export function createStations({ api, imageFor, coverFor, onChange, statsOwner =
         for (const slot of day.slots) {
           const startMs = start + slot.startSec * 1000;
           if (startMs <= after.startMs || start + slot.endSec * 1000 - at < MIN_REMAINING_MS) continue;
-          return startMs - at > MAX_WAIT_MS ? null : queue(after.id, { ...today, date: day.date, dayStartMs: start }, slot, startMs);
+          return !ahead && startMs - at > MAX_WAIT_MS ? null : queue(after.id, { ...today, date: day.date, dayStartMs: start }, slot, startMs);
         }
       }
       return null;

@@ -3038,7 +3038,7 @@ function scheduleNextSong(run) {
 function prepareNextSong(run) {
   if (state.mode !== "game" || state.run !== run || run.purpose !== "play" || run.exiting) return;
   if (run.xr && !(game.hostedAdvance === true && menu?.xr?.active)) return;
-  const next = run.queue[run.position + 1];
+  const next = run.queue[run.position + 1] ?? (run.playlist?.station ? peekStationSong(run) : null);
   if (!next || next.library || next === run.map) return;
   const via = run.playlist === content.playlistOfTheDay && content.sources?.playlistOfTheDay === "api-daily" ? "daily" : "playlist";
   // start settles with a value or a failure, never a rejection; take owns the
@@ -3049,6 +3049,13 @@ function prepareNextSong(run) {
       game[Symbol.for("aerobeat.web-assembly.internal-expected-next-song")]?.(result.value);
     }
   });
+}
+
+/** A station's queue holds only the song playing now, so look the next slot up to prefetch it.
+ * It stays out of the queue (no skipping ahead) until nextStationSong takes it. @param {Record<string, any>} run */
+function peekStationSong(run) {
+  run.stationNext = getStations().next(run.playlist.station, { ahead: true });
+  return run.stationNext?.maps[0] ?? null;
 }
 
 /**
@@ -3239,7 +3246,10 @@ function nextStationSong(run) {
   if (run.purpose !== "play" || !run.playlist.station) return null;
   const following = getStations().next(run.playlist.station);
   if (!following) return null;
-  const [map] = following.maps;
+  // Reuse the prefetched map object: the prepared song is keyed by it.
+  const ahead = run.stationNext;
+  run.stationNext = null;
+  const [map] = ahead && ahead.station.slot === following.station.slot && ahead.station.date === following.station.date ? ahead.maps : following.maps;
   run.queue = [...run.queue, map];
   run.playlist = { ...following, maps: run.queue };
   return map;
@@ -3254,6 +3264,19 @@ function nextStationSong(run) {
 function songEnded(run, end, s) {
   if (run.songEnding === run.position) return;    // completed and stopped can both arrive
   run.songEnding = run.position;
+  // VR: the next song plays in the same XR session (game.hostedAdvance, m5ix.20: the parked world is
+  // reused and the T-pose kept), as long as the menu's session is still running.
+  const canAdvance = !run.xr || (game.hostedAdvance === true && Boolean(menu?.xr?.active));
+  // Radio: loading outlasted the slot, so the song ended without ever going live (it "joined" at its
+  // own end). Nothing was played: record no result and go on to the next slot.
+  if (run.playlist.station && end === "completed" && s.joinedAtMs >= s.timelinePositionMs) {
+    run.queue = run.queue.slice(0, run.position);
+    const following = canAdvance ? nextStationSong(run) : null;
+    if (!following) { backToMenu(); return; }
+    run.map = following; delete run.songEnding;
+    void playSong(run);
+    return;
+  }
   const result = { index: run.position, map: run.map, end, timelinePositionMs: s.timelinePositionMs, score: s.score ?? 0, hits: s.hits ?? 0, misses: s.misses ?? 0, maxCombo: s.maxCombo ?? 0 };
   if (s.missingScore || s.score == null) run.missingScore = true;
   // The adaptive controller uses stars 2–6; Preview numbers those charts 1–5.
@@ -3285,9 +3308,6 @@ function songEnded(run, end, s) {
   // song_play is posted by the game (setAthleteApi); the host only posts it for an older game.
   if (run.purpose === "play" && typeof game.setAthleteApi !== "function") apiContent.songEnded({ playlist: run.playlist, map: run.map, end, score: result.score, maxCombo: result.maxCombo, startedAt: run.startedAt ?? null, xr: run.xr });
   state.lastResult = { purpose: run.purpose, map: run.map, playlist: run.playlist, ...result, songs: run.songs, total: run.queue.length };
-  // VR: the next song plays in the same XR session (game.hostedAdvance, m5ix.20: the parked world is
-  // reused and the T-pose kept), as long as the menu's session is still running.
-  const canAdvance = !run.xr || (game.hostedAdvance === true && Boolean(menu?.xr?.active));
   const next = end === "completed" && canAdvance ? run.queue[run.position + 1] ?? nextStationSong(run) : null;
   dispatchEvent(new CustomEvent("aerobeat-integration-song-end", { detail: { index: run.position, map: run.map.id, result, next: next?.id ?? null } }));
   if (!next) { backToMenu(); return; }

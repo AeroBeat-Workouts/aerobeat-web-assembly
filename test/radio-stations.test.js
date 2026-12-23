@@ -1,6 +1,8 @@
 // @ts-check
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
 import { createStations, loadFailReason, stationChoice, stationEntry } from "../src/integration/stations.js";
 import { radioSongPlay } from "../src/live-entry.js";
 import { radioCoverStyle, radioCoverVariants } from "../src/integration/radio-covers.js";
@@ -83,6 +85,52 @@ test("a queue names its slot and station day, and a finished song advances to th
   await stations.refresh("chill-flow");
   const tomorrow = stations.next({ id: "chill-flow", startMs: DAY + 400_000 });
   assert.deepEqual([tomorrow.station.slot, tomorrow.station.date], [0, "2026-12-23"]);
+});
+
+test("the next slot can be looked up for prefetch while the current song still has minutes to play", async () => {
+  const { stations } = served();
+  const { station } = await stations.tuneIn("chill-flow");
+  assert.equal(stations.next(station), null, "140 s away: too far to advance to");
+  const ahead = stations.next(station, { ahead: true });
+  assert.deepEqual([ahead.station.slot, ahead.maps[0].mapId], [1, "m1"]);
+});
+
+/** The host's actual prefetch and song-end functions over one station run of slot 0. */
+async function hostRun() {
+  const { stations, time } = served();
+  const playlist = await stations.tuneIn("chill-flow");
+  const app = readFileSync(new URL("../src/integration/app.js", import.meta.url), "utf8");
+  const between = (start, end) => app.slice(app.indexOf(start), app.indexOf(end));
+  const run = { purpose: "play", playlist, map: playlist.maps[0], queue: [...playlist.maps], position: 0, songs: [] };
+  const prefetched = [], played = [];
+  const context = { state: { mode: "game", run, lastResult: null }, game: { setAthleteApi() {} }, menu: {}, content: {},
+    getStations: () => stations, songBoard: () => null, songBoards: { reset() {} }, dispatchEvent() {}, CustomEvent: class {},
+    nextSong: { start: (_run, map) => { prefetched.push(map); return Promise.resolve({}); }, ready: () => false },
+    playSong: async (at) => { played.push(at.map); }, backToMenu: () => assert.fail("left the station") };
+  const host = vm.runInNewContext(between("function prepareNextSong(", "async function playSong(run)") +
+    between("function nextStationSong(", "// Flat and VR: hosted teardown") + "\n({ prepareNextSong, songEnded })", context);
+  return { stations, time, run, host, prefetched, played };
+}
+
+test("a station prefetches the next slot while the current song plays, and advances to that same song", async () => {
+  const { stations, time, run, host, prefetched, played } = await hostRun();
+  host.prepareNextSong(run);
+  assert.deepEqual(prefetched.map((map) => map.mapId), ["m1"]);
+  assert.equal(run.queue.length, 1, "not queued: nothing to skip ahead to");
+  time.ms = DAY + 182_000;
+  await stations.refresh("chill-flow");
+  host.songEnded(run, "completed", { timelinePositionMs: 180_000, score: 10 });
+  assert.equal(played[0], prefetched[0], "the prepared song is keyed by this object");
+  assert.equal(run.playlist.station.slot, 1);
+});
+
+test("a song whose slot ended before it could start is skipped without a result", async () => {
+  const { stations, time, run, host, played } = await hostRun();
+  time.ms = DAY + 182_000;
+  await stations.refresh("chill-flow");
+  host.songEnded(run, "completed", { joinedAtMs: 180_000, timelinePositionMs: 180_000, score: 0 });
+  assert.deepEqual([run.songs.length, run.queue.length, run.position, run.map.mapId], [0, 1, 0, "m1"]);
+  assert.deepEqual(played, [run.map]);
 });
 
 test("a slot that has not started waits out the gap and plays whole; a started one is joined live", () => {
