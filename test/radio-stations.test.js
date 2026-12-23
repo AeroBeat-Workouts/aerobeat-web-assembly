@@ -1,10 +1,11 @@
 // @ts-check
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createStations, loadFailReason, stationEntry } from "../src/integration/stations.js";
+import { createStations, loadFailReason, stationChoice, stationEntry } from "../src/integration/stations.js";
 import { radioSongPlay } from "../src/live-entry.js";
 import { radioCoverStyle, radioCoverVariants } from "../src/integration/radio-covers.js";
-import { STATION_IDS } from "@aerobeat/web-ui/screens";
+import { STATION_IDS, stationPreviewModel } from "@aerobeat/web-ui/screens";
+import { effectiveAthleteDifficulty } from "../src/athlete-adaptive.js";
 
 const offline = async () => { throw new Error("not deployed"); };
 const api = { serverTime: offline, listStations: offline, stationSchedule: offline };
@@ -137,3 +138,87 @@ test("station covers are bundled files keyed by station id, and a newly loaded c
   assert.equal(loaded.cover, handle);
   assert.equal(stations.station("neon-drive"), loaded);
 });
+
+const settle = () => new Promise((resolve) => setImmediate(resolve));
+/** A served station whose stats reads are counted and answered by `answer`. */
+function withStats(answer, statsOwner) {
+  const reads = [], changes = { count: 0 };
+  const stations = createStations({ statsOwner, onChange: () => { changes.count += 1; }, api: {
+    serverTime: async () => DAY + 50_000,
+    listStations: async () => ({ date: "2026-12-22", dayStartMs: DAY, stations: [{ id: "chill-flow", name: "Chill Flow" }] }),
+    stationSchedule: async () => ({ stationId: "chill-flow", date: "2026-12-22", dayStartMs: DAY, slots: [slot(0, 0, 180)] }),
+    stationStats: async (id) => { reads.push(id); return answer(); },
+  } });
+  return { stations, reads, changes };
+}
+const body = { points: 10, weeklyPoints: 10, accuracy: null, grade: null, feverKept: null,
+  leaderboards: { friends: { weekly: [], allTime: [] }, global: { weekly: [], allTime: [] } } };
+
+test("station stats are read once per open and put on the Preview's station", async (t) => {
+  const { stations, reads, changes } = withStats(async () => body, () => "athlete");
+  t.after(() => stations.close());
+  await stations.open("chill-flow");
+  await settle();
+  assert.equal(changes.count, 1, "the Preview is told the stats arrived");
+  const station = stations.station("chill-flow");
+  assert.equal(station.stats, body);
+  assert.equal(stations.station("chill-flow"), station);
+  assert.deepEqual(reads, ["chill-flow"], "redraws do not read again");
+  stations.close();
+  await stations.open("chill-flow");
+  await settle();
+  assert.deepEqual(reads, ["chill-flow", "chill-flow"]);
+});
+
+test("a failed or refused stats read, the free tier and another account show no stats", async (t) => {
+  for (const answer of [async () => { throw new Error("403"); }, async () => ({ code: "not_found" })]) {
+    const { stations } = withStats(answer, () => "athlete");
+    t.after(() => stations.close());
+    await stations.open("chill-flow");
+    await settle();
+    assert.equal("stats" in stations.station("chill-flow"), false);
+  }
+  const free = withStats(async () => body, () => null);
+  t.after(() => free.stations.close());
+  await free.stations.open("chill-flow");
+  assert.deepEqual(free.reads, []);
+  assert.equal("stats" in free.stations.station("chill-flow"), false);
+
+  let owner = "athlete";
+  const switched = withStats(async () => body, () => owner);
+  t.after(() => switched.stations.close());
+  await switched.stations.open("chill-flow");
+  await settle();
+  owner = null;
+  assert.equal("stats" in switched.stations.station("chill-flow"), false);
+});
+
+test("without the station routes the fixture supplies the three stats cases", async (t) => {
+  const stations = createStations({ api });
+  t.after(() => stations.close());
+  const stats = async (id) => { await stations.open(id); return stations.station(id).stats; };
+  assert.equal((await stats("warm-up-wave")).feverKept, true);
+  const chill = await stats("chill-flow");
+  assert.deepEqual([chill.accuracy, chill.grade], [null, null]);
+  const neon = await stats("neon-drive");
+  assert.deepEqual(neon.leaderboards.friends, { weekly: [], allTime: [] });
+  assert.equal(await stats("bass-drop"), undefined);
+});
+
+test("station difficulty is Auto or any AeroBeat level, never a BeatSaver chart", async (t) => {
+  for (const level of ["auto", 1, 2, 3, 4, 5]) {
+    assert.equal(stationChoice(level, "aerobeat"), true);
+    assert.equal(stationChoice(level, "beatsaver"), false);
+    assert.equal(effectiveAthleteDifficulty(level).mode, level === "auto" ? "automatic" : "fixed");
+  }
+  assert.equal(stationChoice(6, "aerobeat"), false);
+  const stations = createStations({ api });
+  t.after(() => stations.close());
+  const station = await stations.open("warm-up-wave");
+  const model = stationPreviewModel(station, { proRequired: false, settings: { difficulty: 5, beatsaverDifficulties: [] },
+    modes: [], mode: "flow", modifiers: [], theme: null });
+  assert.equal(model.station.stats, station.stats);
+  assert.deepEqual([model.settings.difficulty, model.settings.charts, model.settings.chartsLocked, model.settings.beatsaverAvailable],
+    [5, "aerobeat", true, false]);
+});
+

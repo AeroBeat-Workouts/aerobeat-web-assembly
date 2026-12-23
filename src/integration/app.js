@@ -64,7 +64,7 @@ import { renderSearchV2 } from "./search-v2.js";
 import { playlistSearchResults } from "./search-playlists.js";
 import { videoPreference } from "./video-preference.js";
 import { renderLibraryV2 } from "./library-v2.js";
-import { createStations, loadFailReason, stationEntry } from "./stations.js";
+import { createStations, loadFailReason, stationChoice, stationEntry } from "./stations.js";
 import { radioCoverStyle, radioCoverVariants } from "./radio-covers.js";
 import { stationPreviewModel } from "@aerobeat/web-ui/screens";
 import { LIVE_ENTRY, RADIO_SLOT } from "../live-entry.js";
@@ -1594,7 +1594,8 @@ function stationCoverVariants(id) {
 }
 function getStations() {
   return vertical.stations ??= createStations({ api: { serverTime: () => auth.api.serverTime(), listStations: () => auth.api.listStations(),
-  stationSchedule: id => auth.api.stationSchedule(id) }, imageFor: url => menuArtwork(url),
+  stationSchedule: id => auth.api.stationSchedule(id), stationStats: id => auth.api.stationStats(id) }, imageFor: url => menuArtwork(url),
+  statsOwner: () => paidWorkoutAccess() ? auth.athlete?.athleteId ?? "" : null,
   coverFor: id => { const variants = stationCoverVariants(id); return variants ? menuArtwork(variants.png, variants) : null; },
   onChange: () => { if (round5Host?.active && vertical.route === "station") refreshRound5(); } });
 }
@@ -2406,8 +2407,14 @@ function showRound5(route, supplied = null, actions = null) {
         back: () => showRound5("library"), home: () => showRound5("home"),
         options: () => {}, selectMode, setLane: selectPreviewLane, setKnees: selectPreviewKnees,
         setModifier: (key, value) => { if (key !== "speed") selectPreviewModifier(key, value); },
-        setDifficulty: (value) => { vertical.difficulty = value; refreshRound5(); },
-        previewActions: { onTuneIn: id => { void tuneIn(id).catch((error) => { vertical.error = message(error); refreshRound5(); say(`Could not start: ${message(error)}`); }); } },
+        previewActions: {
+          onTuneIn: id => { void tuneIn(id).catch((error) => { vertical.error = message(error); refreshRound5(); say(`Could not start: ${message(error)}`); }); },
+          // The same paired session choice a playlist Preview sets; stations offer AeroBeat only.
+          setChoice: (difficulty, charts) => {
+            if (!round5Host?.active || vertical.route !== "station" || vertical.busy || starting || !stationChoice(difficulty, charts)) return;
+            vertical.difficulty = difficulty; vertical.charts = charts; vertical.error = ""; refreshRound5();
+          },
+        },
         search: () => showRound5("search"), library: () => showRound5("library"),
         ...destinations, friends: () => showRound5("friends"), account: () => { void showAccountPlace(); }, settings: () => showRound5("settings"), calibrate: requestRecalibration,
         fullscreen: () => { void (menu.xr.active ? menu.xr.exit() : document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch((e) => say(message(e))); },

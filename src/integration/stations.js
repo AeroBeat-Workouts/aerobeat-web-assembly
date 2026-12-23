@@ -2,7 +2,7 @@
 // Radio station host facts (4cfzk.6.5): station list and schedules from web-api, or the local
 // fixture while the routes are not available, and "now playing" from the station clock.
 import { createStationClock, stationDayStartMs, nowPlaying, upcomingSlots, DAY_MS } from '@aerobeat/web-api';
-import { fixtureStations, fixtureSchedule } from './station-fixture.js';
+import { fixtureStations, fixtureSchedule, fixtureStats } from './station-fixture.js';
 
 /** A next slot with less than this left is skipped (plan §5.3 "late in a song"). */
 const MIN_REMAINING_MS = 20_000;
@@ -16,6 +16,12 @@ export function stationEntry(untilStartMs, positionMs, countdownMs = 3000) {
   return untilStartMs > 0 ? { waitMs: Math.max(0, untilStartMs - countdownMs), liveAtMs: null } : { waitMs: 0, liveAtMs: positionMs };
 }
 
+/** A station Difficulty choice: AeroBeat charts only, Auto or one of the five levels.
+ * @param {unknown} difficulty @param {unknown} charts */
+export function stationChoice(difficulty, charts) {
+  return charts === 'aerobeat' && [/** @type {unknown} */ ('auto'), 1, 2, 3, 4, 5].includes(difficulty);
+}
+
 /** `failReason` of a slot whose song did not load (plan §4.4).
  * @param {unknown} error @returns {"refused"|"fetch"|"decode"|"version"} */
 export function loadFailReason(error, phase = '') {
@@ -27,13 +33,17 @@ export function loadFailReason(error, phase = '') {
   return 'fetch';
 }
 
-/** @param {{api: {serverTime(): Promise<number>, listStations(): Promise<unknown>, stationSchedule(id: string): Promise<unknown>},
- *   imageFor?: (url: string) => unknown, coverFor?: (stationId: string) => unknown, onChange?: () => void}} options */
-export function createStations({ api, imageFor, coverFor, onChange }) {
+/** `statsOwner` names the athlete allowed to see station stats, or null (free tier).
+ * @param {{api: {serverTime(): Promise<number>, listStations(): Promise<unknown>, stationSchedule(id: string): Promise<unknown>,
+ *   stationStats?: (id: string) => Promise<any>}, imageFor?: (url: string) => unknown, coverFor?: (stationId: string) => unknown,
+ *   onChange?: () => void, statsOwner?: () => string|null}} options */
+export function createStations({ api, imageFor, coverFor, onChange, statsOwner = () => '' }) {
   let records = [], dayStartMs = 0, fixture = false, loading = null, watched = '', timer = 0, signature = '';
   /** Test hook: play every fixture slot from one already imported library song. */
   let librarySong = null;
   const schedules = new Map(), cache = new Map(), reported = new Set();
+  /** Station id → the latest open's stats request and result. */
+  const statsById = new Map();
   let clock = null;
 
   async function read() {
@@ -79,12 +89,13 @@ export function createStations({ api, imageFor, coverFor, onChange }) {
       now = nowPlaying(today, at, today.dayStartMs ?? dayStartMs).inGap ? null : upcoming.now;
       next = upcoming.next;
     }
+    const held = cache.get(id), entry = statsById.get(id);
+    const stats = entry && entry.owner === statsOwner() ? entry.stats : null;
     const facts = { id, name: record.name, cover: coverFor?.(id) ?? null, description: record.description ?? '',
-      offAir: record.offAir === true, now: now && slotView(now), next: next.map(slotView) };
+      offAir: record.offAir === true, now: now && slotView(now), next: next.map(slotView), ...(stats && { stats }) };
     const key = JSON.stringify([facts.name, facts.offAir, ...[facts.now, ...facts.next].map(s => s && [s.i, s.startSec, Boolean(s.artwork)])]);
-    const held = cache.get(id);
     // The cover handle changes when it loads, and again if the menu cover cache reloads it.
-    if (held?.key === key && held.value.cover === facts.cover) return held.value;
+    if (held?.key === key && held.value.cover === facts.cover && held.value.stats === facts.stats) return held.value;
     const value = Object.freeze({ ...facts, now: facts.now && Object.freeze(facts.now), next: Object.freeze(facts.next) });
     cache.set(id, { key, value });
     return value;
@@ -104,6 +115,20 @@ export function createStations({ api, imageFor, coverFor, onChange }) {
         positionMs: () => Math.min(Math.max(0, clock.serverNowMs() - startMs), length - 1000) } };
   }
   const current = () => watched && station(watched);
+  /** Read a station's stats once, for this open. A refused or failed read leaves them hidden. */
+  function readStats(id) {
+    statsById.delete(id);
+    const owner = statsOwner();
+    if (owner === null) return;
+    const entry = { owner, stats: fixture ? fixtureStats(id) : null };
+    statsById.set(id, entry);
+    if (fixture || !api.stationStats) return;
+    void api.stationStats(id).then(body => {
+      if (statsById.get(id) !== entry || !Number.isFinite(body?.points)) return;
+      entry.stats = body;
+      tick();
+    }).catch(() => {});
+  }
   function tick() {
     if (!watched) return;
     if (stale()) { void load().then(() => schedule(watched)); return; }
@@ -121,6 +146,7 @@ export function createStations({ api, imageFor, coverFor, onChange }) {
     /** Load one station's schedule and keep its now/next current. @param {string} id */
     async open(id) {
       await schedule(id);
+      readStats(id);
       watched = id; signature = current();
       timer ||= setInterval(tick, 1000);
       return signature;
