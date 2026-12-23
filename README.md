@@ -778,6 +778,12 @@ manual script cannot pass. Signed Play acceptance uses `validate-knee-scored-pla
 
 `element[Symbol.for("aerobeat.web-assembly.internal-live-entry")](songPositionMs)` arms the next Play start to join a song already in progress (`src/live-entry.js`). Audio plays from that position and keeps running through calibration and the 3-2-1; go is the first beat at least three seconds ahead; notes are translucent until then and nothing due before go + 500 ms is judged. There is no menu entry or flag; the R1e station player will call it. Resuming a manual pause (XR controller, flat pause, hidden tab) first seeks the audio to where the station is now (position at the pause plus the `performance.now()` time since), then runs the live 3-2-1; a station past the song end completes the song. A run joined after the song start (`snapshot.live.joinedAtMs > 0`) is partial and unranked: no S/perfect grade, no leaderboard post, workout completion or athlete-rating feed (its playlist is recorded with `partial: true`); only the time after joining counts as minutes, posted as an unfinished song.
 
+### Radio Stations screens (R1e, source only)
+
+Library has a **Radio Stations** category. Opening a station shows the shared Preview: the song playing now and the next three, AeroBeat charts only, no song speed, and **Tune in** (Free athletes see the locked Pro control). Tune in queues the current slot's song and joins it live at the station position; a gap joins the next song from its start.
+
+Station data comes from the station routes through `@aerobeat/web-api` (`src/integration/stations.js`). While those routes are unavailable it falls back to invented songs (`src/integration/station-fixture.js`), whose packages cannot load. Not yet built: station covers, the in-game LIVE badge, the gap card, moving to the next song, and Leave station.
+
 ## Embed
 
 ```html

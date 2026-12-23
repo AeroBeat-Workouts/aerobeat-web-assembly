@@ -64,6 +64,9 @@ import { renderSearchV2 } from "./search-v2.js";
 import { playlistSearchResults } from "./search-playlists.js";
 import { videoPreference } from "./video-preference.js";
 import { renderLibraryV2 } from "./library-v2.js";
+import { createStations } from "./stations.js";
+import { stationPreviewModel } from "@aerobeat/web-ui/screens";
+import { LIVE_ENTRY } from "../live-entry.js";
 import { chartReadiness, createSearchController } from "./search-controller.js";
 import { createTextEntry, setTheme, themeWorlds, MOUSE_WORKOUT_TOAST, profileIcon } from "@aerobeat/web-ui/menu-kit";
 import { renderOnboardingV2, ONBOARDING_V2_ROUTES } from "./onboarding-v2.js";
@@ -499,7 +502,7 @@ function hideGameControls() {
 
 function bindRound5(m) {
   round5Host = createRound5Host({ menu: m, pc, makeSharedKit: createMenuKit,
-    sharedRoutes: ["home", "weekly-goal", "preview", "search", "removed", "sign-in", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info", "playing", "paused", "between", "results", "library", "archive", "for-you", ...ONBOARDING_V2_ROUTES] });
+    sharedRoutes: ["home", "weekly-goal", "preview", "station", "search", "removed", "sign-in", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info", "playing", "paused", "between", "results", "library", "archive", "for-you", ...ONBOARDING_V2_ROUTES] });
   const host = round5Host;
   let lastStatus = '';
   m.surroundings = bindHostedSurroundings({ menu: m, game, entitled: paidWorkoutAccess,
@@ -518,7 +521,7 @@ function bindRound5(m) {
     () => state.mode === "menu" && !m.hidden,
     () => {
       if (state.mode !== "menu") return;
-      if (["home", "weekly-goal", "preview", "search", "removed", "sign-in", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info", "results", "library", "archive", "for-you"].includes(host.route)) showRound5(host.route);
+      if (["home", "weekly-goal", "preview", "station", "search", "removed", "sign-in", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info", "results", "library", "archive", "for-you"].includes(host.route)) showRound5(host.route);
       else if (ONBOARDING_V2_ROUTES.includes(host.route)) host.screen?.update();
     });
   let nativeScreen = m.screen?.id, cameraFrameAt = 0, gameplayService = null, offGameplay = null, tornDown = false;
@@ -1564,8 +1567,42 @@ function primaryView() {
       themeImage: imageFor(round5ThemePreviews[theme?.id] ?? theme?.previewUrl),
       songAudioPreview: vertical.songAudioPreview?.snapshot() }) };
   }
+  if (vertical.route === "station") return stationView(shared);
   if (vertical.route === "options") return { ...shared, difficulty: vertical.difficulty, obstaclesOff: previewModifiers().noObstacles ?? !getGameSetupSnapshot().obstaclesEnabled, oneHanded: Boolean(previewModifiers().oneHanded), seated: Boolean(previewModifiers().seated) };
   return shared;
+}
+/** Radio station Preview: the normal Preview choices, without song speed (disabled on stations). */
+function stationView(shared) {
+  const station = stations.station(vertical.stationId);
+  const choices = previewChoices(), modifiers = previewModifiers();
+  const needsVr = choices.lane !== "off" && !menu.xr.active;
+  const view = { ...shared, ...choices, modifiers, video: videoEnabled(), difficulty: vertical.difficulty, xr: Boolean(menu.xr.active),
+    handle: auth.athlete?.friends?.handle, tierLabel: tierLabel(state.athleteTier),
+    obstaclesOff: modifiers.noObstacles ?? !getGameSetupSnapshot().obstaclesEnabled };
+  const base = previewScreenModel({ ...view, playlist: { id: station.id, name: station.name, maps: [] },
+    imageFor: menuArtwork, providerLogo: imageFor(BRAND_PROVIDER_LOGO_URL) });
+  return { ...view, model: stationPreviewModel(station, { proRequired: !paidWorkoutAccess(), busy: vertical.busy,
+    message: vertical.error || (needsVr ? "Lane changes require VR. Enter VR or choose lanes Off." : "") || null,
+    settings: { difficulty: vertical.difficulty, beatsaverDifficulties: [] },
+    modes: base.modes, mode: base.mode, modifiers: base.modifiers.filter(choice => choice.id !== "speed"), theme: null }) };
+}
+const stations = createStations({ api: { serverTime: () => auth.api.serverTime(), listStations: () => auth.api.listStations(),
+  stationSchedule: id => auth.api.stationSchedule(id) }, imageFor: url => menuArtwork(url),
+  onChange: () => { if (round5Host?.active && vertical.route === "station") refreshRound5(); } });
+async function openStation(id) {
+  const from = vertical.route;
+  if (!await stations.open(id)) return;
+  if (vertical.route !== from || state.mode !== "menu") { stations.close(); return; }
+  vertical.stationId = id; vertical.error = "";
+  showRound5("station");
+}
+/** Join the station's current song live (4cfzk.6.3 live entry). */
+async function tuneIn(id) {
+  if (!paidWorkoutAccess() || vertical.busy || starting || state.mode !== "menu") return;
+  const playlist = await stations.tuneIn(id);
+  if (!playlist || vertical.route !== "station" || vertical.stationId !== id || starting) return;
+  if (!admitWorkout(previewChoices())) return;
+  await startRun("play", playlist, playlist.maps[0], Boolean(menu.xr.active), playlist.maps);
 }
 function getSearchController() {
   return vertical.searchController ??= createSearchController({ vendor: game.graph.vendor, request: (path, options) => auth.api.request(path, options),
@@ -2031,7 +2068,7 @@ function refreshRound5() {
   preparePreviewSong();
   if (vertical.route === "search" && vertical.searchXr !== Boolean(menu.xr.active)) { showRound5("search"); return; }
   if (vertical.route === "results") round5Host.update(resultsView());
-  else if (["home", "weekly-goal", "preview", "search", "options"].includes(vertical.route)) round5Host.update(primaryView());
+  else if (["home", "weekly-goal", "preview", "station", "search", "options"].includes(vertical.route)) round5Host.update(primaryView());
   else if (vertical.route === "setup-webcam") round5Host.update(onboardingView("setup-webcam", webcamView()));
   else if (vertical.route === "setup-vr") round5Host.update(vrSetupView());
   else if (vertical.route === "friends") round5Host.update(friendsMenuView());
@@ -2164,7 +2201,7 @@ function showRound5(route, supplied = null, actions = null) {
     if (input === "vr") calibrationUi.autoReturn = true;
     route = input === "vr" ? "setup-vr" : input === "webcam" ? "setup-webcam" : "setup";
   }
-  if (!["home", "weekly-goal", "preview", "search", "removed", "sign-in", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info", "results", "library", "archive", "for-you", ...ONBOARDING_V2_ROUTES].includes(route)) {
+  if (!["home", "weekly-goal", "preview", "station", "search", "removed", "sign-in", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info", "results", "library", "archive", "for-you", ...ONBOARDING_V2_ROUTES].includes(route)) {
     say(`Could not open ${route}: this page is not available.`);
     return false;
   }
@@ -2207,6 +2244,7 @@ function showRound5(route, supplied = null, actions = null) {
   if (route !== "setup-webcam") game.setWebcamCalibrationCaptureEnabled(false);
   const previousRoute = vertical.route;
   if (route !== "preview") vertical.songAudioPreview?.stop();
+  if (route !== "station") stations.close();
   // Only Preview starts or replaces the speculative first song. Other menu routes
   // (Home, Settings, Account, ...) leave it alone and returning to Preview re-checks
   // the owner. Setup changes input/calibration and runs body tracking: release it.
@@ -2270,6 +2308,7 @@ function showRound5(route, supplied = null, actions = null) {
         request: path => readNow(path), recent: completion.recent,
         rememberLibrary(next) { (vertical.libraryStates ??= {})[route] = next; },
         openPlaylist: playlist => selectPlaylist(playlist),
+        stations: query => stations.list(query), loadStations: () => stations.load(), openStation,
         imageFor: menuArtwork, catalog: () => [content.playlistOfTheDay, ...content.recommended],
         home: () => showRound5("home"), search: () => showRound5("search"), library: () => showRound5("library"),
         settings: () => showRound5("settings"), ...destinations, friends: () => showRound5("friends"), account: () => { void showAccountPlace(); },
@@ -2352,6 +2391,17 @@ function showRound5(route, supplied = null, actions = null) {
       });
       const remove = screen.remove.bind(screen);
       return { ...screen, remove() { active = false; vertical.publicMusic = []; remove(); entry.dispose(); } };
+    } else if (route === "station") {
+      return renderPreviewV2(kit, { ...view, previewReturn: "library" }, {
+        back: () => showRound5("library"), home: () => showRound5("home"),
+        options: () => {}, selectMode, setLane: selectPreviewLane, setKnees: selectPreviewKnees,
+        setModifier: (key, value) => { if (key !== "speed") selectPreviewModifier(key, value); },
+        setDifficulty: (value) => { vertical.difficulty = value; refreshRound5(); },
+        previewActions: { onTuneIn: id => { void tuneIn(id).catch((error) => { vertical.error = message(error); refreshRound5(); say(`Could not start: ${message(error)}`); }); } },
+        search: () => showRound5("search"), library: () => showRound5("library"),
+        ...destinations, friends: () => showRound5("friends"), account: () => { void showAccountPlace(); }, settings: () => showRound5("settings"), calibrate: requestRecalibration,
+        fullscreen: () => { void (menu.xr.active ? menu.xr.exit() : document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch((e) => say(message(e))); },
+      });
     } else if (route === "preview") {
       const playlist = vertical.playlist;
       const savedKey = bookmarkKey(playlist);
@@ -2822,7 +2872,9 @@ function onItem(item) {
   if (item.screen === "library" && data?.collectionId) { void playDownloaded(data, item.xr); return; }
   const replay = (/** @type {"play" | "visual_test"} */ purpose) => {
     const r = /** @type {Record<string, any>} */ (state.lastResult);
-    if (r.map.library) void playDownloaded(r.map.library, item.xr, purpose);
+    // A station has moved on: go back to it instead of replaying an old slot.
+    if (r.playlist?.station) void openStation(r.playlist.station.id);
+    else if (r.map.library) void playDownloaded(r.map.library, item.xr, purpose);
     else if (r.total > 1 && purpose === "play") startRun(purpose, r.playlist, r.playlist.maps[0], item.xr, r.playlist.maps);
     else startRun(purpose, r.playlist, r.map, item.xr);
   };
@@ -2873,7 +2925,9 @@ async function startRun(purpose, playlist, map, xr, queue = [map]) {
   if (purpose === "play" && !admitWorkout(choices)) return;
   vertical.songAudioPreview?.stop();
   const snapshot = workoutPreparationSnapshot(playlist, choices);
-  const { recipe, settings } = snapshot;
+  const { recipe } = snapshot;
+  // Song speed is disabled on radio stations: everyone hears the same moment.
+  const settings = playlist.station ? Object.freeze({ ...snapshot.settings, modifiers: Object.freeze({ ...snapshot.settings.modifiers, speed: 1 }) }) : snapshot.settings;
   const preview = vertical.previewPreparation;
   const songs = queue.filter((m) => m && m.id);
   starting = true;
@@ -2900,7 +2954,7 @@ async function startRun(purpose, playlist, map, xr, queue = [map]) {
       boardOwner: boardKey(playlist), queue: songs, position: Math.max(0, songs.indexOf(map)), songs: [] });
     // Keep Preview's prepared object, but use the same workout identity at both ends.
     state.run.workout = workoutPlaylist(playlist);
-    if (purpose === "play" && !state.run.workout.singleSong && songs.length === playlist.maps.length) apiContent.playlistStarted(playlist);
+    if (purpose === "play" && !playlist.station && !state.run.workout.singleSong && songs.length === playlist.maps.length) apiContent.playlistStarted(playlist);
     await playSong(state.run);
   } finally {
     starting = false;
@@ -3059,6 +3113,8 @@ async function playLibrarySong(run, selection, options, check) {
   game.setSongLeaderboard?.(eligible ? { id: songId, provider: run.map.provider, context: 'workout',
     ...(single && { song: run.workout.id, playlist: run.workout.id, completionId: run.completionId }) } : null);
   options.onProgress({ phase: "Starting workout" });
+  // Read the station position only now, so loading time does not put this athlete behind.
+  if (run.playlist.station && run.purpose === "play") game[LIVE_ENTRY](run.playlist.station.positionMs());
   if (run.xr) await game.playInHostedVr(host, selection, playOptions);
   else await game.playInHosted(host, selection, playOptions);
   check();
@@ -3196,7 +3252,7 @@ function backToMenu() {
     const sameOwner = run.guest ? !auth.athlete : auth.athlete && run.workoutOwner === auth.athlete?.athleteId;
     const workout = !partial && sameOwner && !run.guest && run.completionId;
     const playlist = run.workout ?? run.playlist;
-    const finish = sameOwner && (!playlist.singleSong || workout) ? apiContent.playlistFinished(playlist, { partial, points, durationSec,
+    const finish = sameOwner && !playlist.station && (!playlist.singleSong || workout) ? apiContent.playlistFinished(playlist, { partial, points, durationSec,
       ...(workout && { leaderboard: leaderboardRun({ ...run, playlist }), completionId: run.completionId }) }) : undefined;
     // Home needs both the playlist credit and the song's points and calories.
     const pending = run.songPending ? Promise.all([finish, run.songPending]).then(([status]) => status) : finish;
@@ -3444,7 +3500,7 @@ async function applyAthlete(finish = null) {
   restorePreviewChoices();
   syncKitTheme();
   vertical.publicMusic = [];
-  if (round5Host?.active && ["setup", "home", "weekly-goal", "preview", "options", "settings", "account", "icon", "avatar", "themes", "create", "search", "achievements"].includes(vertical.route)) {
+  if (round5Host?.active && ["setup", "home", "weekly-goal", "preview", "station", "options", "settings", "account", "icon", "avatar", "themes", "create", "search", "achievements"].includes(vertical.route)) {
     if (vertical.route === "account") void showAccountPlace();
     else showRound5(vertical.route);
   }
@@ -4236,7 +4292,7 @@ function placeholderContent() {
 // Hooks for scripts/e2e-integration.mjs. `build`: the commit of this branch and of every linked
 // package the bundle was built from (vite.integration.config.js), so a run on a deployed copy
 // records what it tested.
-Object.assign(window, { __integration: { get auth() { return auth; }, get sms() { return Object.freeze({ ...sms }); }, setup, friends: friendsCtl, get kitHost() { return kitHost; }, get menu() { return menu; }, get camera() { return camera; }, get content() { return content; }, game, state, registry, contentReady, /** Test hook: a run over `maps` (e.g. a short two-song Test run for the advance E2E). */ startRun: (/** @type {"play" | "visual_test"} */ purpose, /** @type {CatalogPlaylist} */ playlist, /** @type {CatalogMap[]} */ maps, xr = false) => startRun(purpose, playlist, maps[0], Boolean(xr), maps), contentShown, build,
+Object.assign(window, { __integration: { get auth() { return auth; }, get sms() { return Object.freeze({ ...sms }); }, setup, friends: friendsCtl, get kitHost() { return kitHost; }, get menu() { return menu; }, get camera() { return camera; }, get content() { return content; }, game, state, registry, stations, contentReady, /** Test hook: a run over `maps` (e.g. a short two-song Test run for the advance E2E). */ startRun: (/** @type {"play" | "visual_test"} */ purpose, /** @type {CatalogPlaylist} */ playlist, /** @type {CatalogMap[]} */ maps, xr = false) => startRun(purpose, playlist, maps[0], Boolean(xr), maps), contentShown, build,
   /** Read-only real native-part observations; QA selects through menu.hands, not a routing shortcut. */
   round5: { get route() { return round5Host?.active ? round5Host.route : null; }, get kit() { return round5Host?.kit; },
     /** E2E hook: open the shared Name/Email text entry on the live menu (those screens need a signed-in account). */

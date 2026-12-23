@@ -141,7 +141,7 @@ export function renderLibraryV2(kit, initial, actions) {
       if (p.id && !visible.has(p.id)) visible.set(p.id, p);
     }
     const results = Array.from(visible, ([id, p]) => result(id, p, view, actions));
-    return { ...state, results, loading, error, proRequired };
+    return { ...state, results, loading, error, proRequired, stations: actions.stations?.(query) };
   };
   const refresh = () => { if (!removed) body?.update(model()); };
   const remember = patch => {
@@ -153,6 +153,12 @@ export function renderLibraryV2(kit, initial, actions) {
     proRequired = filter === 'for-you' && !(view.signedIn && view.paid);
     const current = () => !removed && token === epoch;
     remote = []; error = '';
+    if (filter === 'radio-stations') {
+      loading = true; refresh();
+      await actions.loadStations?.();
+      if (current()) { loading = false; refresh(); }
+      return;
+    }
     loading = filter === 'recent' ? Boolean(view.libraryOwner) : !proRequired && paths.has(filter);
     refresh();
     if (!loading) return;
@@ -201,7 +207,7 @@ export function renderLibraryV2(kit, initial, actions) {
     if (details.size) refresh();
   }
   return withPrimaryChrome(kit, initial, actions, 'library', () => {
-    loading = isRemote(state.filter);
+    loading = isRemote(state.filter) || state.filter === 'radio-stations';
     body = createLibraryScreen({ kit, menu: kit.menu }, { model: model(), actions: {
       requestQuery: actions.requestQuery,
       setQuery(query) {
@@ -216,6 +222,7 @@ export function renderLibraryV2(kit, initial, actions) {
         if (!removed && !loading && filter === state.filter && row !== state.row) remember({ row });
       },
       openResult(id, part, input) {
+        if (state.filter === 'radio-stations') { if (!removed && !loading) void actions.openStation?.(id, part, input); return; }
         const playlist = visible.get(id);
         if (!removed && !loading && playlist) return actions.openPlaylist?.(withCatalogDetails(playlist, actions), part, input);
       },
