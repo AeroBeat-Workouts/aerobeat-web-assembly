@@ -76,3 +76,12 @@ test('missing and degenerate note windows have no Fever measurement', () => {
     assert.deepEqual(song.finish(frame(18000, 9, 'completed')), { feverIntervals: null });
   }
 });
+
+test('shareSoFar reports the Fever share so far, including an open run, for the radio feverSec', () => {
+  const song = createSongFever(chart);
+  assert.equal(createSongFever([]).shareSoFar(5000), null);
+  song.observe(frame(2000, 8));
+  song.observe(frame(4500, 0));
+  song.observe(frame(9500, 8));
+  assert.equal(song.shareSoFar(12000), .5);
+});

@@ -4886,7 +4886,9 @@ export class AeroGame extends HTMLElement {
     if (!api) return;
     try {
       if (this.radioSlot) {
-        const radio = radioSongPlay(event, this.radioSlot, joinedAtMs);
+        // Fever seconds for a whole radio song (the station grade's Fever ring); partial joins send none.
+        const share = joinedAtMs ? null : this.songFever?.shareSoFar(this.graph?.gameplay.getSnapshot().session.timelinePositionMs);
+        const radio = radioSongPlay(Number.isFinite(share) && Number.isFinite(event.durationSec) ? { ...event, feverSec: Math.round(share * event.durationSec) } : event, this.radioSlot, joinedAtMs);
         this.lastAthletePlayEvent = radio;
         const pending = Promise.resolve(api.postPlay(radio)).catch((error) => console.warn("Athlete activity:", error instanceof Error ? error.message : String(error)));
         this.songPost = { id: this.radioSlot.song, pending };

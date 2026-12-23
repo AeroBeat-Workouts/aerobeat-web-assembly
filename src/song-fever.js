@@ -35,5 +35,12 @@ export function createSongFever(resolvedEvents = []) {
     // An empty list means measured zero. No usable note window is unknown.
     return { feverIntervals: last > first ? intervals : null };
   }
-  return { observe, finish };
+  // Share (0–1) of the note window spent in Fever so far, without closing the open run.
+  function shareSoFar(time) {
+    if (!(last > first)) return null;
+    let sum = intervals.reduce((t, [a, b]) => t + (b - a), 0);
+    if (start !== null && Number.isFinite(time)) sum += Math.max(0, (Math.min(last, time) - Math.max(first, start)) / (last - first));
+    return Math.min(1, sum);
+  }
+  return { observe, finish, shareSoFar };
 }
