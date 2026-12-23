@@ -19,7 +19,7 @@ import { isBodyMetricsProfile } from '@aerobeat/web-input';
 import { isXrBodyMetrics } from '../src/xr-body-metrics.js';
 import { createCalibrationProfile, GUEST_CALIBRATION_KEY } from '../src/integration/calibration-profile.js';
 import * as activity from '../src/activity-calories.js';
-import { MOUSE_WORKOUT_TOAST, profileIcon } from '@aerobeat/web-ui/menu-kit';
+import { MOUSE_WORKOUT_TOAST, profileIcon, avatarIconCategories } from '@aerobeat/web-ui/menu-kit';
 import { profileChoices } from '../src/integration/profile-choices.js';
 import { ONBOARDING_V2_ROUTES } from '../src/integration/onboarding-v2.js';
 import { buildIdentityText } from '../src/integration/build-identity.js';
@@ -2206,6 +2206,22 @@ test('Themes: only four registered worlds for every tier, including admin and XR
   menu.xr.active = false; setTheme('frutiger-aqua');
 });
 
+test('Settings → Icon uses the approved category order (czdn4 regroup, Birds and Marine)', () => {
+  const labels = avatarIconCategories.map(category => category.label);
+  assert.equal(labels.length, 31);
+  assert.deepEqual(labels.slice(0, 9), ['Tide', 'Orbit', 'Athletes', 'Flow & Boxing', 'Cats', 'Dogs', 'Wild Animals', 'Birds', 'Marine']);
+  assert.equal(labels.at(-1), 'Christmas & Winter');
+  const ids = category => [category.free.map(icon => icon.id), category.premium.map(icon => icon.id)];
+  assert.deepEqual(ids(avatarIconCategories[7]), [['animals-chirp', 'birds-hoot', 'birds-zip'], ['friends-flurry', 'birds-plume', 'birds-summit']]);
+  assert.deepEqual(ids(avatarIconCategories[8]), [['marine-shelly', 'marine-reef', 'marine-inky'], ['animals-sonar', 'marine-fin', 'marine-splash']]);
+  const all = avatarIconCategories.flatMap(category => [...category.free, ...category.premium]).map(icon => icon.id);
+  assert.equal(new Set(all).size, all.length);
+  // Tiers resolve by ID, so moved icons keep their gate: Premium needs entitlement, Free never does.
+  assert.equal(profileIcon('birds-summit', true).id, 'birds-summit');
+  assert.equal(profileIcon('birds-summit', false).id, 'tide-breakwater');
+  assert.equal(profileIcon('animals-chirp', false).id, 'animals-chirp');
+});
+
 test('Settings → Icon retains Guest choice, gates Premium and rejects retired controls', async () => {
   const f = fixture(), c = f.context;
   c.renderIconV2 = renderIconV2;
@@ -2226,13 +2242,12 @@ test('Settings → Icon retains Guest choice, gates Premium and rejects retired 
   assert.ok(f.part('icon-premium-0').disabled);
   click('icon-free-0');
   assert.equal(c.vertical.guestIcon, 'male-ace');
-  click('icon-category-3');
-  click('icon-free-1');
+  click('icon-free-4');
   assert.equal(c.vertical.guestIcon, 'female-breeze');
   click('v2-nav-settings');
   click('settings-icon');
-  click('icon-free-0');
-  assert.equal(c.vertical.guestIcon, 'female-skye', 'reopens Style B');
+  click('icon-free-3');
+  assert.equal(c.vertical.guestIcon, 'female-skye', 'reopens Athletes');
   click('v2-nav-settings');
   c.auth.athlete = { athleteId: 'paid-user' };
   c.state.athleteTier = 'paid';
@@ -2248,7 +2263,7 @@ test('Settings → Icon retains Guest choice, gates Premium and rejects retired 
   click('settings-icon');
   await new Promise(resolve => setImmediate(resolve));
   assert.deepEqual(paths, ['/v1/me/achievements']);
-  click('icon-category-4');
+  click('icon-category-3');
   click('icon-free-1');
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(c.vertical.profile.get('profileIconId'), 'workout-jab');
