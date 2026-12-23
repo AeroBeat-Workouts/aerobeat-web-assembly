@@ -1,6 +1,6 @@
 // @ts-check
-// Radio station host facts (4cfzk.6.5): station list and schedules from web-api, or the local
-// fixture while the routes are not available, and "now playing" from the station clock.
+// Radio station host facts (4cfzk.6.5): station list and schedules from web-api, and "now playing"
+// from the station clock. The local sample stations are used only with `?stationFixture=1`.
 import { createStationClock, stationDayStartMs, nowPlaying, upcomingSlots, DAY_MS } from '@aerobeat/web-api';
 import { fixtureStations, fixtureSchedule, fixtureStats } from './station-fixture.js';
 
@@ -8,6 +8,10 @@ import { fixtureStations, fixtureSchedule, fixtureStats } from './station-fixtur
 const MIN_REMAINING_MS = 20_000;
 /** Do not hold a finished run open for a slot further away than this (the end-of-day final gap). */
 const MAX_WAIT_MS = 30_000;
+/** Synchronized opens spread their clock reads: a random start, then spaced samples. */
+const SYNC_START_JITTER_MS = 1500;
+const SYNC_SPACING_MS = 200;
+const SYNC_SPACING_JITTER_MS = 100;
 
 /** How to start a station song: wait out the gap and play it whole, or join it live.
  * The countdown ends on the slot start when there is time for it; a slot that has not
@@ -34,10 +38,14 @@ export function loadFailReason(error, phase = '') {
 }
 
 /** `statsOwner` names the athlete allowed to see station stats, or null (free tier).
+ * `fixtureEnabled` is the test switch for the sample stations; `pause` is a test hook.
  * @param {{api: {serverTime(): Promise<number>, listStations(): Promise<unknown>, stationSchedule(id: string): Promise<unknown>,
  *   stationStats?: (id: string) => Promise<any>}, imageFor?: (url: string) => unknown, coverFor?: (stationId: string) => unknown,
- *   onChange?: () => void, statsOwner?: () => string|null}} options */
-export function createStations({ api, imageFor, coverFor, onChange, statsOwner = () => '' }) {
+ *   onChange?: () => void, statsOwner?: () => string|null, fixtureEnabled?: boolean,
+ *   pause?: (ms: number) => Promise<unknown>}} options */
+export function createStations({ api, imageFor, coverFor, onChange, statsOwner = () => '',
+  fixtureEnabled = new URLSearchParams(globalThis.location?.search ?? '').get('stationFixture') === '1',
+  pause = ms => new Promise(resolve => setTimeout(resolve, ms)) }) {
   let records = [], dayStartMs = 0, fixture = false, loading = null, watched = '', timer = 0, signature = '';
   /** Test hook: play every fixture slot from one already imported library song. */
   let librarySong = null;
@@ -49,12 +57,17 @@ export function createStations({ api, imageFor, coverFor, onChange, statsOwner =
   async function read() {
     schedules.clear();
     try {
-      clock = createStationClock({ fetchServerMs: () => api.serverTime() });
-      await clock.sync();
+      const fresh = createStationClock({ fetchServerMs: () => api.serverTime() });
+      await pause(Math.random() * SYNC_START_JITTER_MS);
+      await fresh.sync(5, { pause: () => pause(SYNC_SPACING_MS + (Math.random() - .5) * SYNC_SPACING_JITTER_MS) });
+      // Published only once synced: the held records keep reading the previous clock meanwhile.
+      clock = fresh;
       const body = await api.listStations();
       if (!body?.stations?.length) throw new Error('No stations');
       records = body.stations; dayStartMs = body.dayStartMs; fixture = false;
     } catch {
+      // No stations: `dayStartMs` stays 0, so the next open reads again.
+      if (!fixtureEnabled) { records = []; dayStartMs = 0; fixture = false; return; }
       clock = createStationClock({ fetchServerMs: async () => Date.now() });
       await clock.sync(1);
       records = fixtureStations; dayStartMs = stationDayStartMs(clock.serverNowMs()); fixture = true;
@@ -67,6 +80,7 @@ export function createStations({ api, imageFor, coverFor, onChange, statsOwner =
   }
   async function schedule(id) {
     await load();
+    if (!dayStartMs) return undefined;
     if (!schedules.has(id)) {
       let body = fixture ? fixtureSchedule(id, dayStartMs) : null;
       // A refused or failed read leaves only the list's current slot; it is retried on the next open.
@@ -81,7 +95,13 @@ export function createStations({ api, imageFor, coverFor, onChange, statsOwner =
   /** web-ui Station record; the same object is returned until its facts change. @param {string} id */
   function station(id) {
     const record = records.find(entry => entry.id === id);
-    if (!record) return null;
+    if (!record) {
+      // A failed day-rollover read must not remove the station under an open Preview: show it off air.
+      const held = id === watched && cache.get(id);
+      if (!held) return null;
+      held.gone ??= Object.freeze({ ...held.value, offAir: true, now: null, next: Object.freeze([]) });
+      return held.gone;
+    }
     const today = schedules.get(id), at = clock.serverNowMs();
     let now = record.currentSlot ?? null, next = [];
     if (today) {
@@ -131,7 +151,8 @@ export function createStations({ api, imageFor, coverFor, onChange, statsOwner =
   }
   function tick() {
     if (!watched) return;
-    if (stale()) { void load().then(() => schedule(watched)); return; }
+    // After a failed read only the next open retries.
+    if (dayStartMs && stale()) { void load().then(() => schedule(watched)); return; }
     const next = current();
     if (next !== signature) { signature = next; onChange?.(); }
   }
@@ -146,6 +167,7 @@ export function createStations({ api, imageFor, coverFor, onChange, statsOwner =
     /** Load one station's schedule and keep its now/next current. @param {string} id */
     async open(id) {
       await schedule(id);
+      if (!records.some(entry => entry.id === id)) return null;
       readStats(id);
       watched = id; signature = current();
       timer ||= setInterval(tick, 1000);

@@ -9,9 +9,12 @@ import { effectiveAthleteDifficulty } from "../src/athlete-adaptive.js";
 
 const offline = async () => { throw new Error("not deployed"); };
 const api = { serverTime: offline, listStations: offline, stationSchedule: offline };
+const noPause = async () => {};
+/** The sample stations, behind their test switch. */
+const sample = (options = {}) => createStations({ api, fixtureEnabled: true, pause: noPause, ...options });
 
 test("without the station routes the fixture supplies sixteen stations, now playing and the next three", async (t) => {
-  const stations = createStations({ api });
+  const stations = sample();
   t.after(() => stations.close());
   assert.deepEqual(stations.list(), []);
   await stations.load();
@@ -25,7 +28,7 @@ test("without the station routes the fixture supplies sixteen stations, now play
 });
 
 test("tune in queues the current slot's song at the station position", async () => {
-  const stations = createStations({ api });
+  const stations = sample();
   const playlist = await stations.tuneIn("chill-flow");
   assert.equal(playlist.station.id, "chill-flow");
   assert.equal(playlist.maps.length, 1);
@@ -41,7 +44,7 @@ const slot = (i, startSec, endSec) => ({ i, startSec, endSec, provider: "beatsav
 /** A served station whose server time the test moves. */
 function served() {
   const time = { ms: DAY + 50_000 };
-  const stations = createStations({ api: {
+  const stations = createStations({ pause: noPause, api: {
     serverTime: async () => time.ms,
     listStations: async () => ({ date: "2026-12-22", dayStartMs: DAY, stations: [{ id: "chill-flow", name: "Chill Flow" }] }),
     stationSchedule: async () => ({ stationId: "chill-flow", date: "2026-12-22", dayStartMs: DAY,
@@ -129,7 +132,7 @@ test("station covers are bundled files keyed by station id, and a newly loaded c
     ktx512: "http://127.0.0.1/g/assets/radio-covers/badge/neon-drive/512.ktx2" });
 
   let handle = null;
-  const stations = createStations({ api, coverFor: () => handle });
+  const stations = sample({ coverFor: () => handle });
   t.after(() => stations.close());
   const before = await stations.open("neon-drive");
   assert.equal(before.cover, null);
@@ -143,7 +146,7 @@ const settle = () => new Promise((resolve) => setImmediate(resolve));
 /** A served station whose stats reads are counted and answered by `answer`. */
 function withStats(answer, statsOwner) {
   const reads = [], changes = { count: 0 };
-  const stations = createStations({ statsOwner, onChange: () => { changes.count += 1; }, api: {
+  const stations = createStations({ pause: noPause, statsOwner, onChange: () => { changes.count += 1; }, api: {
     serverTime: async () => DAY + 50_000,
     listStations: async () => ({ date: "2026-12-22", dayStartMs: DAY, stations: [{ id: "chill-flow", name: "Chill Flow" }] }),
     stationSchedule: async () => ({ stationId: "chill-flow", date: "2026-12-22", dayStartMs: DAY, slots: [slot(0, 0, 180)] }),
@@ -194,7 +197,7 @@ test("a failed or refused stats read, the free tier and another account show no 
 });
 
 test("without the station routes the fixture supplies the three stats cases", async (t) => {
-  const stations = createStations({ api });
+  const stations = sample();
   t.after(() => stations.close());
   const stats = async (id) => { await stations.open(id); return stations.station(id).stats; };
   assert.equal((await stats("warm-up-wave")).feverKept, true);
@@ -212,7 +215,7 @@ test("station difficulty is Auto or any AeroBeat level, never a BeatSaver chart"
     assert.equal(effectiveAthleteDifficulty(level).mode, level === "auto" ? "automatic" : "fixed");
   }
   assert.equal(stationChoice(6, "aerobeat"), false);
-  const stations = createStations({ api });
+  const stations = sample();
   t.after(() => stations.close());
   const station = await stations.open("warm-up-wave");
   const model = stationPreviewModel(station, { proRequired: false, settings: { difficulty: 5, beatsaverDifficulties: [] },
@@ -222,3 +225,54 @@ test("station difficulty is Auto or any AeroBeat level, never a BeatSaver chart"
     [5, "aerobeat", true, false]);
 });
 
+
+test("without the test switch a failed or empty read shows no stations and the next open retries", async (t) => {
+  let answer = offline, lists = 0, schedules = 0;
+  const stations = createStations({ pause: noPause, api: {
+    serverTime: async () => DAY + 50_000,
+    listStations: async () => { lists += 1; return answer(); },
+    stationSchedule: async () => { schedules += 1; return { dayStartMs: DAY, slots: [slot(0, 0, 180)] }; },
+  } });
+  t.after(() => stations.close());
+  for (const empty of [offline, async () => ({ dayStartMs: DAY, stations: [] })]) {
+    answer = empty;
+    await stations.load();
+    assert.deepEqual([stations.fixture, stations.list().length, stations.station("chill-flow")], [false, 0, null]);
+    assert.equal(await stations.open("chill-flow"), null);
+    assert.equal(await stations.tuneIn("chill-flow"), null);
+  }
+  assert.equal(schedules, 0);
+  const failed = lists;
+  answer = async () => ({ dayStartMs: DAY, stations: [{ id: "chill-flow", name: "Chill Flow" }] });
+  assert.equal((await stations.open("chill-flow")).id, "chill-flow");
+  assert.equal(lists, failed + 1);
+});
+
+test("a served station with no slots is off air and cannot be tuned in", async (t) => {
+  const stations = createStations({ pause: noPause, api: {
+    serverTime: async () => DAY + 50_000,
+    listStations: async () => ({ dayStartMs: DAY, stations: [{ id: "chill-flow", name: "Chill Flow", offAir: true, currentSlot: null }] }),
+    stationSchedule: async () => ({ dayStartMs: DAY, slots: [] }),
+  } });
+  t.after(() => stations.close());
+  const station = await stations.open("chill-flow");
+  assert.deepEqual([station.offAir, station.now, station.next.length], [true, null, 0]);
+  assert.equal(await stations.tuneIn("chill-flow"), null);
+});
+
+test("opening staggers the clock reads, and Tune in reads once without waiting", async () => {
+  const log = [];
+  const stations = createStations({ pause: async (ms) => { log.push(ms); }, api: {
+    serverTime: async () => { log.push("time"); return DAY + 50_000; },
+    listStations: async () => ({ dayStartMs: DAY, stations: [{ id: "chill-flow", name: "Chill Flow" }] }),
+    stationSchedule: async () => ({ dayStartMs: DAY, slots: [slot(0, 0, 180)] }),
+  } });
+  await stations.load();
+  assert.deepEqual(log.map((entry) => typeof entry === "number" ? "pause" : entry), Array(5).fill(["pause", "time"]).flat());
+  const [start, ...gaps] = log.filter((entry) => typeof entry === "number");
+  assert.ok(start >= 0 && start <= 1500);
+  assert.ok(gaps.every((gap) => gap >= 150 && gap <= 250));
+  log.length = 0;
+  await stations.tuneIn("chill-flow");
+  assert.deepEqual(log, ["time"]);
+});
