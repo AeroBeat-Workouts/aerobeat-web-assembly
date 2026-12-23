@@ -65,6 +65,7 @@ import { playlistSearchResults } from "./search-playlists.js";
 import { videoPreference } from "./video-preference.js";
 import { renderLibraryV2 } from "./library-v2.js";
 import { createStations, loadFailReason, stationEntry } from "./stations.js";
+import { radioCoverStyle, radioCoverVariants } from "./radio-covers.js";
 import { stationPreviewModel } from "@aerobeat/web-ui/screens";
 import { LIVE_ENTRY, RADIO_SLOT } from "../live-entry.js";
 import { chartReadiness, createSearchController } from "./search-controller.js";
@@ -1581,14 +1582,20 @@ function stationView(shared) {
     obstaclesOff: modifiers.noObstacles ?? !getGameSetupSnapshot().obstaclesEnabled };
   const base = previewScreenModel({ ...view, playlist: { id: station.id, name: station.name, maps: [] },
     imageFor: menuArtwork, providerLogo: imageFor(BRAND_PROVIDER_LOGO_URL) });
-  return { ...view, model: stationPreviewModel(station, { proRequired: !paidWorkoutAccess(), busy: vertical.busy,
+  const model = stationPreviewModel(station, { proRequired: !paidWorkoutAccess(), busy: vertical.busy,
     message: vertical.error || (needsVr ? "Lane changes require VR. Enter VR or choose lanes Off." : "") || null,
     settings: { difficulty: vertical.difficulty, beatsaverDifficulties: [] },
-    modes: base.modes, mode: base.mode, modifiers: base.modifiers.filter(choice => choice.id !== "speed"), theme: null }) };
+    modes: base.modes, mode: base.mode, modifiers: base.modifiers.filter(choice => choice.id !== "speed"), theme: null });
+  const variants = stationCoverVariants(station.id);
+  return { ...view, model: variants ? { ...model, playlist: { ...model.playlist, largeArtwork: () => largeMenuArtwork(variants) } } : model };
+}
+function stationCoverVariants(id) {
+  return radioCoverVariants(id, radioCoverStyle(location.search), document.baseURI);
 }
 function getStations() {
   return vertical.stations ??= createStations({ api: { serverTime: () => auth.api.serverTime(), listStations: () => auth.api.listStations(),
   stationSchedule: id => auth.api.stationSchedule(id) }, imageFor: url => menuArtwork(url),
+  coverFor: id => { const variants = stationCoverVariants(id); return variants ? menuArtwork(variants.png, variants) : null; },
   onChange: () => { if (round5Host?.active && vertical.route === "station") refreshRound5(); } });
 }
 async function openStation(id) {

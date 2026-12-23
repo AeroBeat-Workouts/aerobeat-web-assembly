@@ -4,9 +4,6 @@
 import { createStationClock, stationDayStartMs, nowPlaying, upcomingSlots, DAY_MS } from '@aerobeat/web-api';
 import { fixtureStations, fixtureSchedule } from './station-fixture.js';
 
-/** Approved bundled cover art by station ID. None yet, so the kit's cover fallback is shown. */
-const STATION_COVERS = Object.freeze(/** @type {Record<string, unknown>} */ ({}));
-
 /** A next slot with less than this left is skipped (plan §5.3 "late in a song"). */
 const MIN_REMAINING_MS = 20_000;
 /** Do not hold a finished run open for a slot further away than this (the end-of-day final gap). */
@@ -31,8 +28,8 @@ export function loadFailReason(error, phase = '') {
 }
 
 /** @param {{api: {serverTime(): Promise<number>, listStations(): Promise<unknown>, stationSchedule(id: string): Promise<unknown>},
- *   imageFor?: (url: string) => unknown, onChange?: () => void}} options */
-export function createStations({ api, imageFor, onChange }) {
+ *   imageFor?: (url: string) => unknown, coverFor?: (stationId: string) => unknown, onChange?: () => void}} options */
+export function createStations({ api, imageFor, coverFor, onChange }) {
   let records = [], dayStartMs = 0, fixture = false, loading = null, watched = '', timer = 0, signature = '';
   /** Test hook: play every fixture slot from one already imported library song. */
   let librarySong = null;
@@ -82,11 +79,12 @@ export function createStations({ api, imageFor, onChange }) {
       now = nowPlaying(today, at, today.dayStartMs ?? dayStartMs).inGap ? null : upcoming.now;
       next = upcoming.next;
     }
-    const facts = { id, name: record.name, cover: STATION_COVERS[id] ?? null, description: record.description ?? '',
+    const facts = { id, name: record.name, cover: coverFor?.(id) ?? null, description: record.description ?? '',
       offAir: record.offAir === true, now: now && slotView(now), next: next.map(slotView) };
     const key = JSON.stringify([facts.name, facts.offAir, ...[facts.now, ...facts.next].map(s => s && [s.i, s.startSec, Boolean(s.artwork)])]);
     const held = cache.get(id);
-    if (held?.key === key) return held.value;
+    // The cover handle changes when it loads, and again if the menu cover cache reloads it.
+    if (held?.key === key && held.value.cover === facts.cover) return held.value;
     const value = Object.freeze({ ...facts, now: facts.now && Object.freeze(facts.now), next: Object.freeze(facts.next) });
     cache.set(id, { key, value });
     return value;

@@ -48,7 +48,10 @@ if (mediaFiles.length !== 8 || mediaDigest !== "73dce3877d951dff100ed46655b82143
 const assets = [
   ...gameplayAssets,
   ...environmentAssetFiles.map((entry) => [entry.path, checked(new URL(entry.path, root), entry.bytes, entry.sha256)]),
-  ["favicon.ico", favicon], ...mediaFiles.map(([name, url]) => [name, readFileSync(url)])
+  ["favicon.ico", favicon], ...mediaFiles.map(([name, url]) => [name, readFileSync(url)]),
+  // Bundled station covers (4cfzk.6.6), at the paths src/integration/radio-covers.js asks for.
+  ...readdirSync(new URL("assets/radio-covers/", root), { recursive: true }).filter((file) => /\.(?:png|ktx2)$/u.test(file)).sort()
+    .map((file) => [`assets/radio-covers/${file}`, readFileSync(new URL(`assets/radio-covers/${file}`, root))])
 ];
 // Build stamp: the commit of this branch and of every linked package (dirty trees marked "+").
 const commitOf = (path) => { const git = (...a) => execFileSync("git", ["-C", path, ...a], { encoding: "utf8" }).trim(); return git("rev-parse", "--short", "HEAD") + (git("status", "--porcelain", "--untracked-files=no") ? "+" : ""); };

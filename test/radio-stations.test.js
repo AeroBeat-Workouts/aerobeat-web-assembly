@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createStations, loadFailReason, stationEntry } from "../src/integration/stations.js";
 import { radioSongPlay } from "../src/live-entry.js";
+import { radioCoverStyle, radioCoverVariants } from "../src/integration/radio-covers.js";
 import { STATION_IDS } from "@aerobeat/web-ui/screens";
 
 const offline = async () => { throw new Error("not deployed"); };
@@ -114,4 +115,25 @@ test("load failures are classed as refused, fetch, decode or version", () => {
   assert.equal(loadFailReason(error("BeatSaver source archive SHA256 mismatch"), "download"), "decode");
   assert.equal(loadFailReason(error("EncodingError"), "import"), "decode");
   assert.equal(loadFailReason(error("BeatSaver source Published version mismatch"), "download"), "version");
+});
+
+test("station covers are bundled files keyed by station id, and a newly loaded cover renews the record", async (t) => {
+  assert.equal(radioCoverStyle(""), "aero");
+  assert.equal(radioCoverStyle("?radioCoverStyle=poster"), "poster");
+  assert.equal(radioCoverStyle("?radioCoverStyle=../x"), "aero");
+  assert.equal(radioCoverVariants("../x", "aero", "http://127.0.0.1/g/integration.html"), null);
+  assert.deepEqual(radioCoverVariants("neon-drive", "badge", "http://127.0.0.1/g/integration.html"), {
+    png: "http://127.0.0.1/g/assets/radio-covers/badge/neon-drive/256.png",
+    ktx256: "http://127.0.0.1/g/assets/radio-covers/badge/neon-drive/256.ktx2",
+    ktx512: "http://127.0.0.1/g/assets/radio-covers/badge/neon-drive/512.ktx2" });
+
+  let handle = null;
+  const stations = createStations({ api, coverFor: () => handle });
+  t.after(() => stations.close());
+  const before = await stations.open("neon-drive");
+  assert.equal(before.cover, null);
+  handle = { coverTexture: {} };
+  const loaded = stations.station("neon-drive");
+  assert.equal(loaded.cover, handle);
+  assert.equal(stations.station("neon-drive"), loaded);
 });
