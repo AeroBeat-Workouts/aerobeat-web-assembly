@@ -41,7 +41,7 @@ import { workoutGrade } from "@aerobeat/web-ui/screens";
 import { activeWorkoutHand, defaultWorkoutModifiers, normalizeWorkoutModifiers, workoutEquipmentPosesMatch, workoutModifierIds, workoutRuntimeModifierIds } from "./workout-modifiers.js";
 import { importKneeAnalysis, storedKneeAnalysis } from "./import-knee-analysis.js";
 import { normalizeAuthoredTransitionSelection, prepareAuthoredTransitionContent, bindAuthoredTransitionContent, authoredContentAt, authoredRenderEventsAt, authoredFrameSongMs, assertAuthoredTransitionInput, authoredTransitionCapabilities } from "./authored-transition-runtime.js";
-import { authoredTransitionStateAt, authoredXrLaneState, authoredXrLaneFrames, authoredHudYawAt } from "./authored-transition-timeline.js";
+import { authoredTransitionStateAt, authoredXrLaneState, authoredXrLaneFrames, authoredHudYawAt, laneSwitchYawOffset } from "./authored-transition-timeline.js";
 import { arThemeWindowForLane } from "./ar-theme-window.js";
 import { sha256Hex } from "@aerobeat/web-hash";
 import { createTestPresentationConfig, defaultGameplayCameraPose, defaultTestPresentationConfig, gameplayCameraPoseBounds, gameplayWorldGrid, maximumTestPresentationConfigBytes, normalizeGameplayCameraPose, normalizeTestPresentationConfig, parseTestPresentationConfig, serializeTestPresentationConfig, testPresentationConfigArtifactFilename, testPresentationConfigArtifactMimeType } from "@aerobeat/web-renderer";
@@ -4439,11 +4439,7 @@ export class AeroGame extends HTMLElement {
    * so they move together with the new lane as it appears.
    * @param {number} laneYawDegrees */
   laneSwitchYawOffsetDegrees(laneYawDegrees) {
-    const view = this.graph?.renderer?.currentLaneSwitch?.();
-    if (!view || !Number.isFinite(view.progress)) return 0;
-    const turn = ((view.toYawDegrees - view.fromYawDegrees + 540) % 360) - 180;
-    const offset = view.fromYawDegrees + turn * view.progress - laneYawDegrees;
-    return Math.abs(offset) < 1e-9 ? 0 : offset;
+    return laneSwitchYawOffset(this.graph?.renderer?.currentLaneSwitch?.() ?? null, laneYawDegrees);
   }
 
   /**
