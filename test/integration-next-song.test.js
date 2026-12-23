@@ -3,6 +3,7 @@
 import test from "node:test";
 import { hostedSongScore } from '../src/integration/hosted-song-score.js';
 import { songBoard } from '../src/integration/song-boards.js';
+import { completionKey } from '../src/integration/completion-history.js';
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
@@ -434,7 +435,8 @@ function producedHostRun({ auth = { athlete: null }, posted, xr = false, hostedA
     ({startRun, playDownloaded, playSong, retrySongPreparation, skipPreparingSong, stopHostedForNavigation, exitActiveWorkout, endWorkout, backToMenu, refreshSongPreparation, flatGameView, syncBetween, syncFlatGameplay});`, {
     ...timers, playCountdown, NEXT_SONG_LOOKAHEAD_DELAY_MS, songPreparationWait, AbortController, workoutVideo: async () => null, console: { warn() {}, error() {} }, createRunRecipe, selectedApiRecipe, applyRunAuthoredSelection, createSongPreparation, preparationFailureDetails, DOMException,
     fullPlaylistRun, workoutPlaylist, saveGuestScore, leaderboardRun, songBoard, songPosts: new Map(), completedWorkout, workoutBoard, workoutGrade, sessionBoards: new Map(),
-    boardKey: playlist => playlist.id, publicBoard: { reset() {} }, feverEnvelope() {},
+    boardKey: playlist => playlist.id, publicBoard: { reset() {} }, songBoards: { reset() {} }, feverEnvelope() {},
+    completionKey, completion: { afterWorkout() {} },
     ...activity, auth, vertical, isApiPlaylist: p => p.source === 'aerobeat-api', crypto: globalThis.crypto, videoEnabled: () => false, refreshRound5: () => updates.push(vertical.homeWeek), isThemePickerTier: () => false, readPlaylistThemeToggle: () => true, pickerStorage: () => null,
     calibrationUi: { busy: false, complete: true }, calibrationProfile: { inputMode: () => xr ? 'vr' : 'webcam' },
     state, game, Date, content: { playlistOfTheDay: playlist, sources: { playlistOfTheDay: 'api-daily' } }, menu,
