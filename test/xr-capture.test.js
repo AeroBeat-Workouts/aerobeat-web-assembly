@@ -15,14 +15,14 @@ const dirs = ["down", "up", "left", "right"];
 const events = Array.from({ length: 24 }, (_, i) => ({ schema: "aerobeat/resolved_content_event", version: 3, variantId: "v", chartId: "c", eventId: `n${i}`, sourceEventIds: [`s${i}`], centerTimestampMs: 1500 + i * 250, type: "note", hand: i % 2 ? "right" : "left", placement: [4, 5, 6, 7, 1, 2][i % 6], direction: dirs[i % 4] }));
 
 /** A short VR Play run: calibrating inputs, then 90 Hz controller swings, recorded like the element does. */
-async function recordRun() {
-  const g = tapGameplayCoordinator(createAeroGameplaySessionCoordinator({ sessionId: "s-1", instanceId: "i-1", reprojectEquipmentPose: xrIdentityEquipmentProjector }));
+async function recordRun(previous) {
+  const g = previous ?? tapGameplayCoordinator(createAeroGameplaySessionCoordinator({ sessionId: "s-1", instanceId: "i-1", reprojectEquipmentPose: xrIdentityEquipmentProjector }));
   g.configureContent({ packageId: "p", selectedVariant: variant, resolvedEvents: events, profileIdentity: { schema: "aerobeat/prototype_tuning_identity", version: 1, profileId: "p", profileVersion: "1", contentHash: HASH, class: "between_run_ruleset", regenerationRequired: false }, flowColliderSettings: defaultFlowColliderSettings });
   g.setLeaseSnapshot(LEASE);
   const recorder = createXrCaptureRecorder({ coordinator: g, header: { build: { version: "test" }, map: { packageId: "p", beatSaverMapId: "1dcf4", difficulty: "Easy", variantId: "v", chartId: "c", rulesetId: "flow_colliders_v1" }, purpose: "play", inputKind: "xr", coordinator: { sessionId: "s-1", instanceId: "i-1" } } });
-  g.requestStart(1, { schema: "aerobeat/gameplay_session_start", version: 1, purpose: "play", input: "xr" });
+  g.requestStart(previous ? previous.getSnapshot().session.timestampMs + 1 : 1, { schema: "aerobeat/gameplay_session_start", version: 1, purpose: "play", input: "xr" });
   const body = createXrCalibration({ shoulderHeightM: 1.4, armSpanM: 1.6 }), cal = xrModeCalibration(body, "flow");
-  let wall = 10, seq = 0;
+  let wall = previous ? previous.getSnapshot().session.timestampMs + 1 : 10, seq = 0;
   const step = (songMs, playing, calibrated) => {
     wall += 1000 / 90;
     const t = songMs / 1000, y = 1.4 + 0.5 * Math.sin(t * 9), x = 0.4 * Math.cos(t * 5);
@@ -37,7 +37,7 @@ async function recordRun() {
     g.setBoxingHeightTuning({ shoulderWorldY: 1, offsets: { straight: 0, hook: 0, uppercut: 0, guard: 0, knee: 0 } });
     g.advance({ timestampMs: wall, clock, input, ...(calibrated && frame ? { equipmentPoses: frame.equipmentPoses } : {}), lease: LEASE });
   };
-  for (let i = 0; i < 10; i++) step(0, false, false);
+  for (let i = 0; i < (previous ? 0 : 10); i++) step(0, false, false);
   for (let i = 0; i < 400 && g.getSnapshot().session.state !== "playing"; i++) {
     step(0, false, true);
     // As the element does: the implicit start once calibration is ready.
@@ -48,7 +48,7 @@ async function recordRun() {
   g.pause(wall + 1); g.resume(wall + 2);
   g.stop(wall + 3);
   recorder.finish();
-  return { recorder, judgements: g.getJudgements() };
+  return { g, recorder, judgements: g.getJudgements() };
 }
 
 test("a recorded VR Play run replays to identical judgements through a fresh coordinator", async () => {
@@ -70,6 +70,25 @@ test("a recorded VR Play run replays to identical judgements through a fresh coo
   assert.equal(report.firstDivergence, null);
   assert.ok(report.identical, JSON.stringify(report.checks));
   assert.ok(report.events.every((e) => e.identical));
+});
+
+test("a retry run that starts already calibrated replays to identical judgements", async () => {
+  const first = await recordRun();
+  const { recorder } = await recordRun(first.g);
+  const capture = await parseXrCapture(new Uint8Array(await (await recorder.toBlob()).arrayBuffer()));
+  assert.equal(capture.header.strings[capture.advance(0, "stateAfter")], "countdown");
+  const report = replayXrCapture(capture);
+  assert.deepEqual(report.problems, []);
+  assert.ok(report.identical, JSON.stringify(report.checks));
+});
+
+test("authored mode and heading plans are part of the recorded content preamble", () => {
+  const g = tapGameplayCoordinator({ configureContent() {}, configureAuthoredModePlan() {}, configureAuthoredHeadingPlan() {} });
+  g.configureContent({ a: 1 });
+  g.configureAuthoredModePlan({ b: 2 });
+  g.configureAuthoredHeadingPlan({ c: 3 });
+  const { content } = g[Symbol.for("aerobeat.assembly.gameplay-capture-tap")].preamble();
+  assert.deepEqual(content.map((entry) => entry.name), ["configureAuthoredModePlan", "configureAuthoredHeadingPlan"]);
 });
 
 test("a changed controller pose is reported as a divergence", async () => {

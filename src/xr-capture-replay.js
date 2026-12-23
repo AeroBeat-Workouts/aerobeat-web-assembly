@@ -66,12 +66,12 @@ export function xrCaptureFramePoses(capture, row) {
 }
 
 /** Rebuild one xrEquipmentFrame call from its row. */
-function rebuildXrFrame(/** @type {ParsedXrCapture} */ capture, /** @type {number} */ row) {
+function rebuildXrFrame(/** @type {ParsedXrCapture} */ capture, /** @type {number} */ row, /** @type {string|undefined} */ asMode = undefined) {
   const { header, xr } = capture, poses = xrCaptureFramePoses(capture, row);
   const pick = (/** @type {"left"|"right"} */ side) => poses.sources[side] === "controller" ? poses.grips[side] : poses.sources[side] === "hand" ? poses.hands[side] : null;
   const calibrationRef = xr(row, "calibration"), scale = xr(row, "scale"), readiness = XR_READINESS[xr(row, "readiness")];
   const options = {
-    mode: XR_MODES[xr(row, "mode")], grips: { left: pick("left"), right: pick("right") },
+    mode: asMode ?? XR_MODES[xr(row, "mode")], grips: { left: pick("left"), right: pick("right") },
     ...(calibrationRef >= 0 ? { calibration: header.objects[calibrationRef] } : {}),
     identity: { frameSequence: xr(row, "frameSequence"), timestampMs: xr(row, "tMs"), sourceIdentity: header.strings[xr(row, "sourceIdentity")], calibrationId: header.strings[xr(row, "calibrationId")] },
     configIdentity: header.objects[xr(row, "configIdentity")],
@@ -81,6 +81,31 @@ function rebuildXrFrame(/** @type {ParsedXrCapture} */ capture, /** @type {numbe
 }
 
 const canon = (/** @type {unknown} */ value) => JSON.stringify(value, xrCaptureJsonReplacer);
+/**
+ * Captures made before the recorder tapped configureAuthoredModePlan hold only the Flow chart of a Mixed run:
+ * the Boxing chart and the cut plan are missing and cannot be rebuilt. The XR rows do show when each mode was
+ * active, so such a run can still be re-judged for its Flow segments. Returns null for every other capture.
+ * @param {ParsedXrCapture} capture
+ */
+function flowOnlyMixed(capture) {
+  const { header, xr, advance } = capture, content = header.preamble.content;
+  if (content.length !== 1 || content[0].name !== "configureContent" || content[0].args[0]?.selectedVariant?.mode !== "flow") return null;
+  /** @type {{startMs:number,endMs:number}[]} */ const boxing = [];
+  const skip = new Set();
+  let open = null;
+  for (let k = 0; k < header.tables.advances.rows; k += 1) {
+    const row = advance(k, "posesFrame");
+    if (row < 0) continue;
+    const isBoxing = XR_MODES[xr(row, "mode")] === "boxing";
+    if (isBoxing) { skip.add(k); if (open === null) open = advance(k, "positionSeconds") * 1000; }
+    else if (open !== null) { boxing.push({ startMs: open, endMs: advance(k, "positionSeconds") * 1000 }); open = null; }
+  }
+  if (open !== null) boxing.push({ startMs: open, endMs: Infinity });
+  if (skip.size === 0) return null;
+  const events = content[0].args[0].resolvedEvents.filter((/** @type {CaptureValue} */ e) => !boxing.some((s) => e.centerTimestampMs >= s.startMs && e.centerTimestampMs < s.endMs));
+  return { skip, ids: new Set(events.map((/** @type {CaptureValue} */ e) => e.eventId)), content: [{ name: "configureContent", args: [{ ...content[0].args[0], resolvedEvents: events }, ...content[0].args.slice(1)] }] };
+}
+
 /** The judgement fields the report compares and prints. */
 const judgementKey = (/** @type {CaptureValue} */ j) => canon(j);
 
@@ -98,7 +123,8 @@ export function replayXrCapture(capture, { createCoordinator = createAeroGamepla
     try { /** @type {CaptureValue} */ (g)[name](...args); } catch (error) { threw = true; message = error instanceof Error ? error.message : String(error); }
     if (threw !== expectThrow) problems.push(`${where}: ${name} ${threw ? `threw (${message})` : "did not throw"} but the recorded call ${expectThrow ? "threw" : "succeeded"}`);
   };
-  for (const entry of header.preamble.content) call(entry.name, entry.args, false, "preamble");
+  const mixed = flowOnlyMixed(capture);
+  for (const entry of mixed?.content ?? header.preamble.content) call(entry.name, entry.args, false, "preamble");
   if (header.preamble.tuning) call("setBoxingHeightTuning", [header.preamble.tuning], false, "preamble");
   if (header.preamble.lease) call("setLeaseSnapshot", [header.preamble.lease], false, "preamble");
   // Obstacle episode ids carry the coordinator generation: bring the fresh coordinator to the recorded one.
@@ -110,6 +136,16 @@ export function replayXrCapture(capture, { createCoordinator = createAeroGamepla
   let ci = 0, firstDivergence = null, nonXrPoses = 0;
   const calls = header.calls;
   const rows = header.tables.advances.rows;
+  // A later run of the same session starts already calibrated: requestStart keeps the previous run's calibration
+  // and goes straight to the countdown, but the input that set it was recorded before this capture began. advance()
+  // never leaves "calibrating" by itself, so "countdown" after the first advance means the run started calibrated:
+  // feed the first advance's input to the coordinator before the recorded requestStart.
+  const start = calls.find((/** @type {CaptureValue} */ c) => c.at === 0 && c.name === "requestStart" && !c.threw);
+  if (start?.args[1]?.purpose === "play" && rows > 0 && header.strings[advance(0, "stateAfter")] === "countdown" && calls.filter((/** @type {CaptureValue} */ c) => c.at === 0 && c.name === "requestStart").length === 1) {
+    const input = advance(0, "inputFrame") >= 0 ? xrFrame(advance(0, "inputFrame"))?.input : header.objects[advance(0, "inputObject")];
+    if (input) call("advance", [{ timestampMs: start.args[0], clock: { contextTimeSeconds: 0, positionSeconds: 0, durationSeconds: 0, progress: 0, playing: false }, input }], false, "preamble calibration");
+    else problems.push("preamble: the run started calibrated but its first advance carries no input");
+  }
   for (let k = 0; k <= rows; k += 1) {
     while (ci < calls.length && calls[ci].at === k) { call(calls[ci].name, calls[ci].args, calls[ci].threw, `call ${ci} before advance ${k}`); ci += 1; }
     if (k === rows) break;
@@ -121,22 +157,31 @@ export function replayXrCapture(capture, { createCoordinator = createAeroGamepla
     else if (a("inputObject") >= 0) frame.input = header.objects[a("inputObject")];
     if (a("posesFrame") >= 0) { const f = xrFrame(a("posesFrame")); if (f) frame.equipmentPoses = f.equipmentPoses; }
     else if (a("posesObject") >= 0) { frame.equipmentPoses = header.objects[a("posesObject")]; nonXrPoses += 1; }
+    // Boxing segments of a Flow-only replay: nothing is judged there, but the coordinator still wants Flow evidence and poses.
+    if (mixed?.skip.has(k)) { const f = rebuildXrFrame(capture, a("posesFrame"), "flow"); if (f) { if (frame.input !== undefined) frame.input = f.input; frame.equipmentPoses = f.equipmentPoses; } }
     if (a("leaseObject") >= 0) frame.lease = header.objects[a("leaseObject")];
     if (a("interactionObject") >= 0) frame.interaction = header.objects[a("interactionObject")];
     call("advance", [frame], a("threw") === 1, `advance ${k}`);
     const s = g.getSnapshot();
-    if (firstDivergence === null && (s.judgements.length !== a("judgementsAfter") || s.session.state !== header.strings[a("stateAfter")])) firstDivergence = { advance: k, timestampMs: a("timestampMs"), songMs: a("positionSeconds") * 1000, recorded: { judgements: a("judgementsAfter"), state: header.strings[a("stateAfter")] }, replayed: { judgements: s.judgements.length, state: s.session.state } };
+    if (firstDivergence === null && !mixed && (s.judgements.length !== a("judgementsAfter") || s.session.state !== header.strings[a("stateAfter")])) firstDivergence = { advance: k, timestampMs: a("timestampMs"), songMs: a("positionSeconds") * 1000, recorded: { judgements: a("judgementsAfter"), state: header.strings[a("stateAfter")] }, replayed: { judgements: s.judgements.length, state: s.session.state } };
   }
   const replayed = g.getSnapshot();
-  const recorded = header.final;
+  // A Flow-only replay of a Mixed capture compares the Flow results only.
+  const flow = (/** @type {CaptureValue[]} */ list) => mixed ? list.filter((e) => mixed.ids.has(e.eventId)) : list;
+  const recorded = mixed ? { ...header.final, judgements: flow(header.final.judgements), obstacleOutcomes: flow(header.final.obstacleOutcomes), hazardOutcomes: flow(header.final.hazardOutcomes), scorePartitions: header.final.scorePartitions.filter((/** @type {CaptureValue} */ p) => replayed.scorePartitions.some((q) => q.partitionId === p.partitionId)) } : header.final;
   const byId = new Map(replayed.judgements.map((j) => [j.eventId + (j.shadow ? "#shadow" : ""), j]));
   const events = recorded.judgements.map((/** @type {CaptureValue} */ r) => { const p = /** @type {CaptureValue} */ (byId.get(r.eventId + (r.shadow ? "#shadow" : ""))) ?? null; return { eventId: r.eventId, shadow: r.shadow === true, recorded: r, replayed: p, identical: p !== null && judgementKey(p) === judgementKey(r) }; });
   const extra = replayed.judgements.filter((j) => !recorded.judgements.some((/** @type {CaptureValue} */ r) => r.eventId === j.eventId && Boolean(r.shadow) === Boolean(j.shadow)));
   const sameOrder = canon(replayed.judgements) === canon(recorded.judgements);
-  const samePartitions = canon(replayed.scorePartitions) === canon(recorded.scorePartitions);
+  // Combo (and so score) carries across the unreplayed Boxing notes: a Flow-only replay compares the counts.
+  const counts = (/** @type {CaptureValue[]} */ list) => mixed ? list.map((p) => ({ partitionId: p.partitionId, hits: p.hits, misses: p.misses, ignored: p.ignored, bombContacts: p.bombContacts, obstacleContacts: p.obstacleContacts })) : list;
+  const samePartitions = canon(counts(replayed.scorePartitions)) === canon(counts(recorded.scorePartitions));
   const sameObstacles = canon(replayed.obstacleOutcomes) === canon(recorded.obstacleOutcomes) && canon(replayed.hazardOutcomes) === canon(recorded.hazardOutcomes);
+  const same = sameOrder && samePartitions && sameObstacles && extra.length === 0 && problems.length === 0 && replayed.session.state === recorded.state;
   return {
-    identical: sameOrder && samePartitions && sameObstacles && extra.length === 0 && problems.length === 0 && replayed.session.state === recorded.state,
+    // A partial replay is never "identical": flowOnly says whether the Flow part matched.
+    identical: same && !mixed,
+    flowOnly: mixed ? { identical: same, boxingJudgementsSkipped: header.final.judgements.length - recorded.judgements.length } : null,
     events, extra, problems, firstDivergence, nonXrPoses,
     checks: { judgementsInOrder: sameOrder, scorePartitions: samePartitions, obstacleAndHazardOutcomes: sameObstacles, finalState: { recorded: recorded.state, replayed: replayed.session.state } },
     score: replayed.scorePartitions.map((p) => ({ partitionId: p.partitionId, score: p.score, hits: p.hits, misses: p.misses, maxCombo: p.maxCombo }))

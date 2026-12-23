@@ -6,7 +6,7 @@
 //   node scripts/replay-vr-capture.mjs <capture.abxc.gz> [--json] [--quiet]
 //   node scripts/replay-vr-capture.mjs <capture.abxc.gz> --render [--speed=1] [--headed]   watch it (emulated headset)
 //
-// Exit 0 when identical, 1 when the replay diverges, 2 on a bad file.
+// Exit 0 when identical, 1 when the replay diverges or is only partial (old Mixed captures), 2 on a bad file.
 import { readFileSync } from 'node:fs';
 import { parseXrCapture, replayXrCapture } from '../src/xr-capture-replay.js';
 
@@ -27,6 +27,7 @@ const t0 = performance.now();
 const report = replayXrCapture(capture);
 const ms = performance.now() - t0;
 if (flag('json')) { console.log(JSON.stringify(report, null, 2)); process.exit(report.identical ? 0 : 1); }
+if (report.flowOnly) console.log(`  PARTIAL: Mixed run recorded without its Boxing chart; Flow segments ${report.flowOnly.identical ? "IDENTICAL" : "DIVERGED"}, ${report.flowOnly.boxingJudgementsSkipped} Boxing judgements not replayed`);
 
 const m = h.map ?? {};
 console.log(`capture ${file}`);
@@ -45,5 +46,5 @@ if (report.firstDivergence) console.log(`  first divergence: advance ${report.fi
 const counts = report.events.reduce((a, e) => { const k = e.replayed?.result ?? 'unjudged'; a[k] = (a[k] ?? 0) + 1; return a; }, /** @type {Record<string, number>} */ ({}));
 console.log(`  replayed in ${ms.toFixed(0)} ms: ${report.events.length} judgements ${JSON.stringify(counts)}; score ${report.score.map((s) => `${s.score} (hits ${s.hits}, misses ${s.misses}, max combo ${s.maxCombo})`).join('; ')}`);
 console.log(`  checks: ${JSON.stringify(report.checks)}`);
-console.log(`REPLAY ${report.identical ? 'IDENTICAL' : 'DIVERGED'} (${report.events.filter((e) => e.identical).length}/${report.events.length} judgements identical${report.extra.length ? `, ${report.extra.length} extra` : ''})`);
+console.log(`REPLAY ${report.identical ? 'IDENTICAL' : report.flowOnly?.identical ? 'PARTIAL' : 'DIVERGED'} (${report.events.filter((e) => e.identical).length}/${report.events.length} judgements identical${report.extra.length ? `, ${report.extra.length} extra` : ''})`);
 process.exit(report.identical ? 0 : 1);

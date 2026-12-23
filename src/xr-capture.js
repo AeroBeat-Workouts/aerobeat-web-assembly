@@ -25,9 +25,9 @@ export const XR_CAPTURE_MAGIC = "ABXC";
 export const XR_CAPTURE_TAP = Symbol.for("aerobeat.assembly.gameplay-capture-tap");
 
 /** Mutating coordinator methods, recorded in call order. */
-const TAPPED = Object.freeze(["configureContent", "configureKneeColliderSettings", "setBoxingHeightTuning", "requestStart", "pause", "resume", "advance", "synchronizePausedClock", "seekTo", "seekAndPlay", "applyFutureContent", "applyLiveChartSwap", "setActiveEventIds", "setLeaseSnapshot", "stop", "reset"]);
+const TAPPED = Object.freeze(["configureContent", "configureAuthoredModePlan", "configureAuthoredHeadingPlan", "configureKneeColliderSettings", "setBoxingHeightTuning", "requestStart", "pause", "resume", "advance", "synchronizePausedClock", "seekTo", "seekAndPlay", "applyFutureContent", "applyLiveChartSwap", "setActiveEventIds", "setLeaseSnapshot", "stop", "reset"]);
 /** Calls that define the configured content before a run starts (the replay preamble). */
-const CONTENT_CALLS = new Set(["configureContent", "applyFutureContent", "applyLiveChartSwap", "configureKneeColliderSettings"]);
+const CONTENT_CALLS = new Set(["configureContent", "configureAuthoredModePlan", "configureAuthoredHeadingPlan", "applyFutureContent", "applyLiveChartSwap", "configureKneeColliderSettings"]);
 
 const pose = (/** @type {string} */ p) => [`${p}.px`, `${p}.py`, `${p}.pz`, `${p}.qx`, `${p}.qy`, `${p}.qz`, `${p}.qw`];
 /** One row per XR equipment frame (xrEquipmentFrame call). Indices refer to header.strings / header.objects. */
@@ -107,7 +107,7 @@ export function tapGameplayCoordinator(coordinator) {
   }
   function note(/** @type {string} */ name, /** @type {unknown[]} */ args, /** @type {boolean} */ threw) {
     if (!threw) {
-      if (name === "configureContent") content = [{ name, args: trimArgs(args) }];
+      if (name === "configureContent" || name === "configureAuthoredModePlan") content = [{ name, args: trimArgs(args) }];
       else if (CONTENT_CALLS.has(name)) content.push({ name, args: trimArgs(args) });
       else if (name === "setBoxingHeightTuning") tuning = args[0];
       else if (name === "setLeaseSnapshot") lease = args[0];
