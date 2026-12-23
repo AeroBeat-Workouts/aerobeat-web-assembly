@@ -1736,7 +1736,10 @@ function previewChoices() {
  * charts at the playlist difficulty). A skipped song stays skipped.
  */
 function resetIncompatibleSongCharts(choices) {
-  if (!vertical.songEdits || (choices.mode === "flow" && choices.lane === "off" && !choices.knees)) return;
+  if (choices.mode === "flow" && choices.lane === "off" && !choices.knees) return;
+  // Song and playlist center choices share the same level numbers (2–5) across providers.
+  if (vertical.charts === "beatsaver") vertical.charts = "aerobeat";
+  if (!vertical.songEdits) return;
   let edits = null;
   for (const [map, edit] of vertical.songEdits) {
     if (edit?.charts !== "beatsaver") continue;

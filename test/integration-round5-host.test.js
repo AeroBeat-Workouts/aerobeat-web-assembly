@@ -181,6 +181,43 @@ test('completed Guest run returns to the same Preview with its own score, never 
   assert.equal(c.primaryView().progress.mine.points, 2718);
 });
 
+for (const mode of ['mixed', 'boxing']) for (const kind of ['song', 'playlist']) {
+  test(`#2233: ${kind} Preview keeps Expert+ on AeroBeat in ${mode} and rejects BeatSaver until Flow`, async () => {
+    const { context: c } = fixture();
+    let actions;
+    const render = c.renderPreviewV2;
+    c.renderPreviewV2 = (kit, view, callbacks) => { actions = callbacks; return render(kit, view, callbacks); };
+    const maps = (kind === 'song' ? ['a1'] : ['a1', 'b2']).map(id => ({
+      id, mapId: id, provider: 'beatsaver', songName: id, beatsaverDifficulties: [3, 5],
+    }));
+    c.probe.selectPlaylist({ id: '42', source: kind === 'song' ? 'beatsaver-search' : 'beatsaver', maps });
+    actions.previewActions.setChoice(5, 'beatsaver');
+    assert.equal(c.primaryView().model.settings.charts, 'beatsaver');
+    if (kind === 'playlist') actions.previewActions.setSongChoice('b2', 2, 'aerobeat');
+
+    await actions.selectMode(mode);
+    const { settings, playlist } = c.primaryView().model;
+    assert.equal(c.primaryView().model.mode, mode);
+    assert.equal(settings.charts, 'aerobeat');
+    assert.equal(settings.difficulty, 5);
+    assert.equal(settings.beatsaverAvailable, false);
+    assert.equal(playlist.songs[0].source.kind, 'aerobeat');
+    assert.equal(playlist.songs[0].settings.difficulty, 5);
+    if (kind === 'playlist') {
+      assert.equal(playlist.songs[1].overridden, true);
+      assert.equal(playlist.songs[1].settings.difficulty, 2);
+    }
+
+    actions.previewActions.setChoice(3, 'beatsaver');
+    assert.equal(c.vertical.charts, 'aerobeat');
+    assert.equal(c.vertical.difficulty, 5);
+    await actions.selectMode('flow');
+    actions.previewActions.setChoice(3, 'beatsaver');
+    assert.equal(c.primaryView().model.settings.charts, 'beatsaver');
+    assert.equal(c.vertical.difficulty, 3);
+  });
+}
+
 test('cd1v7: a song BeatSaver override resets to the playlist defaults when the playlist leaves Flow', () => {
   const f = fixture(), c = f.context;
   let actions;
