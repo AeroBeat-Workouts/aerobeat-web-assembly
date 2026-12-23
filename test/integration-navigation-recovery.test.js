@@ -96,7 +96,7 @@ function fixture(t) {
     isApiPlaylist, priorDailies, toMusicPlaylist, guestProgress, boardChoices, previewQueue,
     pickerStorage: () => null, songBoards: { reset() {} }, publicBoard: { reset() {} },
     createCompletionHistory,
-    loadPlaylistProgress() {}, refreshHomeWeek() {}, chooseGoal() {}, signIn() {},
+    loadStoredLevels() {}, loadPlaylistProgress() {}, refreshHomeWeek() {}, chooseGoal() {}, signIn() {},
     settingsFamilyAction: () => undefined, dataAccountId: () => null, queueMicrotask,
     beginCalibrationSetup() {}, cancelCalibrationSetup() {}, finishCalibrationSetup() {},
     vrSetupView: () => ({ xrActive: false, busy: false, continueEnabled: false }),
