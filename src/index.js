@@ -2324,6 +2324,7 @@ export class AeroGame extends HTMLElement {
    * once per session, so a slow or stuck warm costs Start at most 2.3 s.
    * @returns {boolean} true while this frame must not advance the countdown */
   holdCountdownForHostedWarm(graph, session, countdown, nowMs) {
+    if (countdown?.gameplayTimeFrozen === false) return false; // A radio live countdown runs over playing audio and is never held.
     if (!(this.hostedFlat || this.hostedVr) || session.purpose !== "play" || session.state !== "countdown"
       || countdown?.reason !== "initial_start" || countdown.value !== 1) return false;
     let hold = this.hostedWarmHold;
@@ -3773,7 +3774,7 @@ export class AeroGame extends HTMLElement {
         const awaitingAudioStart = beforeAdvance.state === "playing" && ((this.audioSyncPending && audioStatus.state !== "playing")
           || (audioStatus.state === "playing" && audioStatus.nativeStartupPending === true && audioClock.playing === false));
         const audioFreeze = !live && ["calibrating", "paused_tracking", "countdown"].includes(beforeAdvance.state) && (this.audioSyncPending || !audioClockAlignedWithGameplay(beforeAdvance, audioClock));
-        const hostedWarmHold = !audioFreeze && !live && this.holdCountdownForHostedWarm(graph, beforeAdvance, countdown, frameNow);
+        const hostedWarmHold = !audioFreeze && this.holdCountdownForHostedWarm(graph, beforeAdvance, countdown, frameNow);
         const awaitingAudioFreeze = audioFreeze || hostedWarmHold;
         let frameEquipmentPoses = null;
         // A T-pose can synchronously pause at a newer timestamp. Discard the
