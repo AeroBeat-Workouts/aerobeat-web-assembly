@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**Dec 23, 3:16 PM ET — 0ruxr #1380.** #458 shipped at about 2:26 PM ET on Latest Game (50e15cd6, UI 412e74d1). All four served files matched. Independent review of the desktop and emulated VR builds found no actionable issues with the empty, Fever, grade or legacy boards. Identical fixture scores cannot prove independent score lookup. Evidence: `.review/boardworker23/`. Rollback: dbb4eecc. Installed Guest remains pending after the Pico memory pause.
+
+Resume only with Backend3 admission on Spark D, CPU only on unused cores, preserving the 48 GiB guard and at least 20 GiB available. Pause again at Pico heap 3.3 GB. Check Guest, then verify and publish separately in order: border-fill video 8542l (ec01788a staged, three focused checks passed), saber 6vu.1, then dh2ui #2237. Tell da7f when video lands; Radio needs fresh pins, not 8d24f94a. After Radio ships, send its served branches and commits to 1916 for #2244 (4fbrt). Verify the setup and 403 recovery client is served before a647 enables enforcement.
+
 **Dec 23, 1:52 PM ET — 0ruxr #1380.** #458 candidate 50e15cd6 with UI 412e74d1 passed 79 focused tests and menu validation. Flat and emulated VR checks await the slot handoff. Earlier broad runs exhausted memory in next-song tests and reproduced six native fixture failures on the previous build. Publish #458 separately before video 8542l (merged UI 9232a019).
 
 **Radio is a separate Pro-only candidate after both fixes.** Derrick approved this scope at 1:47 PM ET via the Coordinator. Wait for a647 to verify the deployed server and da7f to send reconciled pins. Before publication, da7f must pass the real server loop on desktop and emulated VR: tune in, finish at least two songs with automatic advance, join mid-song, verify saved stats, board and badges, and confirm Free and Guest cannot join. The Coordinator must also approve the hours of content per station and explicitly say “publish Radio.”
