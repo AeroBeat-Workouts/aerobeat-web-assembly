@@ -1573,7 +1573,7 @@ function primaryView() {
 }
 /** Radio station Preview: the normal Preview choices, without song speed (disabled on stations). */
 function stationView(shared) {
-  const station = stations.station(vertical.stationId);
+  const station = getStations().station(vertical.stationId);
   const choices = previewChoices(), modifiers = previewModifiers();
   const needsVr = choices.lane !== "off" && !menu.xr.active;
   const view = { ...shared, ...choices, modifiers, video: videoEnabled(), difficulty: vertical.difficulty, xr: Boolean(menu.xr.active),
@@ -1586,11 +1586,14 @@ function stationView(shared) {
     settings: { difficulty: vertical.difficulty, beatsaverDifficulties: [] },
     modes: base.modes, mode: base.mode, modifiers: base.modifiers.filter(choice => choice.id !== "speed"), theme: null }) };
 }
-const stations = createStations({ api: { serverTime: () => auth.api.serverTime(), listStations: () => auth.api.listStations(),
+function getStations() {
+  return vertical.stations ??= createStations({ api: { serverTime: () => auth.api.serverTime(), listStations: () => auth.api.listStations(),
   stationSchedule: id => auth.api.stationSchedule(id) }, imageFor: url => menuArtwork(url),
   onChange: () => { if (round5Host?.active && vertical.route === "station") refreshRound5(); } });
+}
 async function openStation(id) {
   const from = vertical.route;
+  const stations = getStations();
   if (!await stations.open(id)) return;
   if (vertical.route !== from || state.mode !== "menu") { stations.close(); return; }
   vertical.stationId = id; vertical.error = "";
@@ -1599,7 +1602,7 @@ async function openStation(id) {
 /** Join the station's current song live (4cfzk.6.3 live entry). */
 async function tuneIn(id) {
   if (!paidWorkoutAccess() || vertical.busy || starting || state.mode !== "menu") return;
-  const playlist = await stations.tuneIn(id);
+  const playlist = await getStations().tuneIn(id);
   if (!playlist || vertical.route !== "station" || vertical.stationId !== id || starting) return;
   if (!admitWorkout(previewChoices())) return;
   await startRun("play", playlist, playlist.maps[0], Boolean(menu.xr.active), playlist.maps);
@@ -2244,7 +2247,7 @@ function showRound5(route, supplied = null, actions = null) {
   if (route !== "setup-webcam") game.setWebcamCalibrationCaptureEnabled(false);
   const previousRoute = vertical.route;
   if (route !== "preview") vertical.songAudioPreview?.stop();
-  if (route !== "station") stations.close();
+  if (route !== "station") vertical.stations?.close();
   // Only Preview starts or replaces the speculative first song. Other menu routes
   // (Home, Settings, Account, ...) leave it alone and returning to Preview re-checks
   // the owner. Setup changes input/calibration and runs body tracking: release it.
@@ -2308,7 +2311,7 @@ function showRound5(route, supplied = null, actions = null) {
         request: path => readNow(path), recent: completion.recent,
         rememberLibrary(next) { (vertical.libraryStates ??= {})[route] = next; },
         openPlaylist: playlist => selectPlaylist(playlist),
-        stations: query => stations.list(query), loadStations: () => stations.load(), openStation,
+        stations: query => getStations().list(query), loadStations: () => getStations().load(), openStation: id => openStation(id),
         imageFor: menuArtwork, catalog: () => [content.playlistOfTheDay, ...content.recommended],
         home: () => showRound5("home"), search: () => showRound5("search"), library: () => showRound5("library"),
         settings: () => showRound5("settings"), ...destinations, friends: () => showRound5("friends"), account: () => { void showAccountPlace(); },
@@ -4292,7 +4295,7 @@ function placeholderContent() {
 // Hooks for scripts/e2e-integration.mjs. `build`: the commit of this branch and of every linked
 // package the bundle was built from (vite.integration.config.js), so a run on a deployed copy
 // records what it tested.
-Object.assign(window, { __integration: { get auth() { return auth; }, get sms() { return Object.freeze({ ...sms }); }, setup, friends: friendsCtl, get kitHost() { return kitHost; }, get menu() { return menu; }, get camera() { return camera; }, get content() { return content; }, game, state, registry, stations, contentReady, /** Test hook: a run over `maps` (e.g. a short two-song Test run for the advance E2E). */ startRun: (/** @type {"play" | "visual_test"} */ purpose, /** @type {CatalogPlaylist} */ playlist, /** @type {CatalogMap[]} */ maps, xr = false) => startRun(purpose, playlist, maps[0], Boolean(xr), maps), contentShown, build,
+Object.assign(window, { __integration: { get auth() { return auth; }, get sms() { return Object.freeze({ ...sms }); }, setup, friends: friendsCtl, get kitHost() { return kitHost; }, get menu() { return menu; }, get camera() { return camera; }, get content() { return content; }, game, state, registry, get stations() { return getStations(); }, contentReady, /** Test hook: a run over `maps` (e.g. a short two-song Test run for the advance E2E). */ startRun: (/** @type {"play" | "visual_test"} */ purpose, /** @type {CatalogPlaylist} */ playlist, /** @type {CatalogMap[]} */ maps, xr = false) => startRun(purpose, playlist, maps[0], Boolean(xr), maps), contentShown, build,
   /** Read-only real native-part observations; QA selects through menu.hands, not a routing shortcut. */
   round5: { get route() { return round5Host?.active ? round5Host.route : null; }, get kit() { return round5Host?.kit; },
     /** E2E hook: open the shared Name/Email text entry on the live menu (those screens need a signed-in account). */
