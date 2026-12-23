@@ -1,151 +1,378 @@
 // @ts-check
 import "./isolate.js";
 import "../index.js";
+import frutigerAqua from "@aerobeat/theme-frutiger-aqua";
+import * as primitives from "@aerobeat/theme-frutiger-aqua/primitives";
+import { bindMenuTheme, createKit, setTheme, palette, fillPanel, rowBackground, rr, T, fitText, strokeWidth, paintTransitionSign, createTransitionCueTimeline } from "@aerobeat/web-ui/menu-kit";
+import { createMenu } from "../menu/index.js";
 import { chartPrepMs, defaultKneeStrikeTuning, kneeDifficulties } from "../knee-strike-tuning.js";
 import { getGameSetupSnapshot, setGameSetupSnapshot } from "../game-setup-coordinator.js";
 import { createAeroGameServiceGraph } from "../service-graph.js";
 import { chartPhases, createTuningSong, loadLoopAudio } from "./song.js";
 import { createSimulatedAthlete } from "./hands.js";
 
-const panel = /** @type {HTMLElement} */ (document.querySelector("#panel")), stage = /** @type {HTMLElement} */ (document.querySelector("main"));
-const state = { mode: "flow", level: "Easy", auto: "perfect", reconverted: false };
-/** Easy starts from the converted chart. Other levels stay unset until Derrick picks them. @type {Record<string,{prepMs:number,ringLeadMs:number}|null>} */
-const timing = { Easy: { prepMs: chartPrepMs, ringLeadMs: chartPhases.rings }, Normal: null, Hard: null, Expert: null, ExpertPlus: null };
-const look = { ...defaultKneeStrikeTuning.look }, judge = { ...defaultKneeStrikeTuning.judge }; let slamMs = /** @type {number} */ (chartPhases.slam);
-const levelTiming = () => timing[state.level] ?? { prepMs: chartPhases.prep, ringLeadMs: chartPhases.rings };
-const tuning = () => ({ timing: structuredClone(timing), slamMs: slamMs === chartPhases.slam ? null : slamMs, look: { ...look }, judge: { ...judge } });
-const clearMs = () => state.reconverted ? levelTiming().prepMs : chartPrepMs;
+/* global __AEROBEAT_THEME_KITS__ */
+const LEVEL_NAMES = /** @type {Record<string,string>} */ ({ Easy: "Easy", Normal: "Normal", Hard: "Hard", Expert: "Expert", ExpertPlus: "Expert+" });
+const MODES = /** @type {const} */ (["flow", "boxing"]);
+const state = { mode: /** @type {"flow"|"boxing"} */ ("flow"), level: "Easy", status: "Loading the song from BeatSaver…" };
 
-const song = createTuningSong({ level: state.level, clearMs: clearMs() }, loadLoopAudio());
+// ---------------------------------------------------------------------------
+// Settings: every mode × difficulty pair keeps its own values.
+// ---------------------------------------------------------------------------
+const song = createTuningSong({ level: state.level, clearMs: chartPrepMs }, loadLoopAudio());
+/** @param {string} level */
+const defaultPair = (level) => ({ ringLeadMs: chartPhases.rings, prepMs: chartPhases.prep, slamMs: chartPhases.slam,
+  spawnDistanceWorldUnits: Math.round(song.spawnDistanceWorldUnits(level) * 10) / 10, flyInHeightWorldUnits: 50, flyInMs: 1000, speedScale: 1, sizeScale: 1,
+  holdDurationMs: defaultKneeStrikeTuning.judge.holdDurationMs, contactToleranceMs: defaultKneeStrikeTuning.judge.contactToleranceMs,
+  closeness: defaultKneeStrikeTuning.judge.pathRadius, handSpreadAtKnee: defaultKneeStrikeTuning.judge.handSpreadAtKnee });
+/** @typedef {ReturnType<typeof defaultPair>} Pair */
+/** @type {Record<string, Record<string, Pair>>} */
+const pairs = Object.fromEntries(MODES.map((mode) => [mode, Object.fromEntries(kneeDifficulties.map((level) => [level, defaultPair(level)]))]));
+const pair = () => pairs[state.mode][state.level];
+/** The game's knee tuning for the pair on screen. */
+const tuning = () => {
+  const p = pair();
+  return { timing: Object.fromEntries(kneeDifficulties.map((level) => [level, level === state.level ? { prepMs: p.prepMs, ringLeadMs: p.ringLeadMs } : null])), slamMs: p.slamMs,
+    look: { spawnDistanceWorldUnits: p.spawnDistanceWorldUnits, flyInHeightWorldUnits: p.flyInHeightWorldUnits, flyInMs: p.flyInMs, speedScale: p.speedScale, sizeScale: p.sizeScale },
+    judge: { ...defaultKneeStrikeTuning.judge, holdDurationMs: p.holdDurationMs, contactToleranceMs: p.contactToleranceMs,
+      pathRadius: p.closeness, acquisitionRadius: p.closeness, terminalRadius: p.closeness, handSpreadAtKnee: p.handSpreadAtKnee } };
+};
+const settingsJson = () => JSON.stringify({ schema: "aerobeat/knee_strike_tuning", version: 2, pairs }, null, 2);
+
+// ---------------------------------------------------------------------------
+// The game, with the song and simulated hands; it plays inside the menu's own scene.
+// ---------------------------------------------------------------------------
 setGameSetupSnapshot({ ...getGameSetupSnapshot(), kneeStrikesEnabled: true });
 const game = /** @type {any} */ (document.createElement("aero-game"));
 game.serviceGraphFactory = (/** @type {object} */ options) => {
   const graph = /** @type {any} */ (createAeroGameServiceGraph(options));
-  const athlete = createSimulatedAthlete({ mode: song.mode, auto: () => state.auto, nowMs: () => graph.audio.getClockSnapshot().positionSeconds * 1000,
+  const athlete = createSimulatedAthlete({ mode: song.mode, auto: () => "perfect", nowMs: () => graph.audio.getClockSnapshot().positionSeconds * 1000,
     bounds: () => { const calibration = graph.input.getSnapshot().calibration; return calibration.calibrationId ? calibration.bounds : null; },
     strikes: () => graph.gameplay.getSnapshot().kneeHandSequences ?? [], notes: song.chartFor });
   return Object.freeze({ ...graph, content: song.content, authoring: song.authoring, cv: athlete.cv, video: athlete.video });
 };
 game.kneeStrikeTuning = tuning();
-stage.append(game);
+/** @type {HTMLElement} */ (document.querySelector("#game")).append(game);
+await customElements.whenDefined("aero-game");
+const pc = await new Promise((resolve) => { const poll = () => { if (game.playcanvas) resolve(game.playcanvas); else setTimeout(poll, 50); }; poll(); });
+// Hosted play uses the menu canvas: keep only the game's HUD above that world.
+const hide = document.createElement("style");
+hide.textContent = ".menu-button,.backdrop,.drawer,aero-visual-test-transport,.debug-camera-controls,.status,.fps-counter,.vr-button{display:none!important}" +
+  ":host([data-integration-hosted]){background:transparent!important}:host([data-integration-hosted]) .renderer,:host([data-integration-hosted]) .environment{display:none!important}";
+game.shadowRoot?.appendChild(hide);
+const showHosted = (/** @type {boolean} */ on) => { document.body.classList.toggle("hosted", on); game.toggleAttribute("data-integration-hosted", on); };
 
-const say = (/** @type {string} */ text, bad = false) => { const line = panel.querySelector("#status"); if (line) { line.textContent = text; line.className = bad ? "warn" : ""; } };
+game.setThemeKit(__AEROBEAT_THEME_KITS__[frutigerAqua.id]);
+const canvas = document.createElement("canvas");
+/** @type {HTMLElement} */ (document.querySelector("#menu")).append(canvas);
+const placeholder = (/** @type {string} */ name) => ({ id: name, name, owner: "", source: "loading", cover: null, maps: [{ id: "", name, songName: name, artist: "", mapper: "", cover: null }] });
+const menu = /** @type {any} */ (await createMenu({ pc, canvas, theme: frutigerAqua, content: { playlistOfTheDay: placeholder("Knee tuning"), recommended: [placeholder("a"), placeholder("b"), placeholder("c")] },
+  coverUrl: (/** @type {string} */ p) => p, stockUi: false, onXrEntry: () => game.holdContentForXrEntry(), deferProgramLinks: () => false }));
+bindMenuTheme(primitives);
+setTheme(frutigerAqua.id);
+const kit = /** @type {any} */ (createKit(menu, pc));
+const host = () => ({ app: menu.app, camera: menu.context.camera, parent: menu.rig, theme: menu.theme });
+
+// ---------------------------------------------------------------------------
+// Play: flat in the menu world, or VR inside the menu's own XR session.
+// ---------------------------------------------------------------------------
 let work = Promise.resolve();
-const run = (/** @type {() => Promise<unknown>} */ task) => { work = work.then(task).then(() => {}, (error) => { console.error(error); say(error instanceof Error ? error.message : String(error), true); }); return work; };
+const say = (/** @type {string} */ text) => { state.status = text; heading?.redraw(); };
+const run = (/** @type {() => Promise<unknown>} */ task) => { work = work.then(task).then(() => {}, (error) => { console.error(error); say(error instanceof Error ? error.message : String(error)); }); return work; };
 const session = () => game.graph.gameplay.getSnapshot().session;
 async function ready() { await game.lifecycleIntentTail; await game.refreshLibrary(); if (game.pendingLibrarySelection) await game.pendingLibrarySelection; await game.lifecycleIntentTail; }
-// The stub library never runs the package-load path, so load the song loop here.
 const loadBeat = async () => { await song.audioReady; if (game.graph.audio.getSource()?.id !== `${song.content.getSnapshot().packageId}:audio`) await game.loadSelectedAudio(); };
-const chosenChart = () => song.variantId(state.mode, state.level, Boolean(game.xrPresentation));
-const start = () => run(async () => {
-  if (game.xrPresentation) await game.exitVr();
+const xrOn = () => Boolean(menu.xr?.active);
+const chosenChart = () => song.variantId(state.mode, state.level, xrOn());
+const label = () => `${state.mode === "flow" ? "Flow" : "Boxing"} ${LEVEL_NAMES[state.level]}`;
+const hostedIdle = async () => { for (let i = 0; i < 100 && (game.hostedVr || game.hostedFlat || game.hostedPlayEnding); i += 1) await new Promise((done) => setTimeout(done, 50)); };
+const playFlat = () => run(async () => {
+  if (xrOn()) return;
+  await hostedIdle();
+  // Leaving VR pauses the VR run ("xr_exit"); end it so that pause cannot land on the flat run.
+  if (["countdown", "playing", "paused_manual", "paused_tracking", "calibrating"].includes(session().state)) await game.stop();
+  await ready(); await loadBeat();
   song.select(chosenChart()); game.kneeStrikeTuning = tuning();
-  await loadBeat();
-  await game.startSession("play", { requireDownloaded: true }); game.setMenuOpen(false, { freshSession: true }); say("Playing with simulated hands");
+  await game.playInHosted(host(), {}, { purpose: "play" });
+  if (session().state === "paused_manual") { await game.resume(); game.setMenuOpen(false); }
+  showHosted(true); say(`Playing ${label()} with simulated hands`);
 });
-const playVr = () => { song.select(song.variantId(state.mode, state.level, true)); game.kneeStrikeTuning = tuning(); void game.playInVr().catch((/** @type {Error} */ error) => say(error.message, true)); say("VR: hold a T-pose to begin. A / B change ring lead, X changes level."); };
+const playVr = () => run(async () => {
+  if (!xrOn()) return;
+  if (game.hostedFlat) await game.endHostedPlay("host");
+  await hostedIdle(); await loadBeat();
+  song.select(chosenChart()); game.kneeStrikeTuning = tuning();
+  say("VR: hold a T-pose to begin");
+  await game.playInHostedVr(host(), {}, {});
+  showHosted(true); say(`Playing ${label()} in VR`);
+});
+/** The native request stays on the click's own call stack. */
+function toggleVr() {
+  if (xrOn()) { menu.xr.exit().catch((/** @type {Error} */ error) => say(error.message)); return; }
+  if (game.hostedFlat) void game.endHostedPlay("host").catch(() => {});
+  menu.xr.enter("vr").then(playVr, (/** @type {Error} */ error) => say(`VR: ${error.message}`));
+}
+let wasXr = false;
+menu.xr.onChange(() => {
+  if (xrOn() === wasXr) return;
+  wasXr = xrOn(); build();
+  // The head pose is still the flat eye on the first XR frame.
+  if (wasXr) setTimeout(() => pose?.home(), 600);
+  if (!wasXr) { showHosted(false); setTimeout(() => void playFlat(), 100); }
+});
+game.addEventListener("aerobeat-hosted-play-end", (/** @type {CustomEvent} */ event) => {
+  if (event.detail?.reason !== "completed") return;
+  // The song loop runs eight times, then starts over from the lead-in.
+  void (xrOn() ? playVr() : playFlat());
+});
+
 /** A change made during the 3-2-1 resume countdown waits for it, so quick changes in a row all reach the game. */
 const countedIn = async () => { for (let i = 0; i < 100 && session().state === "countdown"; i += 1) await new Promise((done) => setTimeout(done, 100)); };
 /** Rebind only strikes that have not begun, through the game's own paused-change path. */
-const retime = () => { draw(); return run(async () => {
-  await countedIn();
-  song.update({ level: state.level, clearMs: clearMs() }); game.kneeStrikeTuning = tuning();
+const retime = () => run(async () => {
+  await countedIn(); game.kneeStrikeTuning = tuning();
   if (!["playing", "paused_manual"].includes(session().state)) return;
   if (session().state === "playing") await game.pause("manual");
   await game.prepareFutureKneeContent(); game.configureGameplayFromContent(true);
   await game.resume(); game.setMenuOpen(false); say("New timing applies from the next knee strike");
-}); };
+});
 /** Mode or level changed: swap to that chart through the game's own paused variant change. */
-const switchChart = () => { draw(); return run(async () => {
+const switchChart = () => run(async () => {
   await countedIn();
-  song.update({ level: state.level, clearMs: clearMs() }); game.kneeStrikeTuning = tuning();
+  song.update({ level: state.level }); game.kneeStrikeTuning = tuning();
   if (!["playing", "paused_manual"].includes(session().state)) { song.select(chosenChart()); return; }
   if (session().state === "playing") await game.pause("manual");
-  await game.selectVariant(chosenChart()); await game.resume(); game.setMenuOpen(false); say(`Now playing ${state.mode === "flow" ? "Flow" : "Boxing"} ${state.level}`);
-}); };
-const relook = () => { game.kneeStrikeTuning = tuning(); draw(); };
+  await game.selectVariant(chosenChart()); await game.resume(); game.setMenuOpen(false); say(`Now playing ${label()}`);
+});
+const relook = () => { game.kneeStrikeTuning = tuning(); };
 
-/** @typedef {{label:string,min:number,max:number,step:number,unit:string,get:()=>number,set:(value:number)=>void,apply:()=>unknown}} Control */
-/** @type {Record<string,Control[]>} */
-const groups = {
-  "Timing for this level": [
-    { label: "Prep before knee", min: 1200, max: 6000, step: 100, unit: "ms", get: () => levelTiming().prepMs, set: (v) => { timing[state.level] = { ringLeadMs: Math.min(levelTiming().ringLeadMs, v - 100), prepMs: v }; }, apply: retime },
-    { label: "Rings before knee", min: 700, max: 5000, step: 100, unit: "ms", get: () => levelTiming().ringLeadMs, set: (v) => { timing[state.level] = { prepMs: Math.max(levelTiming().prepMs, v + 100), ringLeadMs: v }; }, apply: retime }
-  ],
-  "Look, all levels": [
-    { label: "Spawn distance", min: 3, max: 72, step: 1, unit: "units", get: () => look.spawnDistanceWorldUnits ?? song.spawnDistanceWorldUnits(), set: (v) => { look.spawnDistanceWorldUnits = v; }, apply: relook },
-    { label: "Fly-in height", min: 0, max: 50, step: 1, unit: "units", get: () => look.flyInHeightWorldUnits ?? 50, set: (v) => { look.flyInHeightWorldUnits = v; }, apply: relook },
-    { label: "Fly-in time", min: 100, max: 3000, step: 100, unit: "ms", get: () => look.flyInMs ?? 1000, set: (v) => { look.flyInMs = v; }, apply: relook },
-    { label: "Speed", min: .3, max: 3, step: .1, unit: "x", get: () => look.speedScale, set: (v) => { look.speedScale = v; }, apply: relook },
-    { label: "Size", min: .4, max: 2.5, step: .1, unit: "x", get: () => look.sizeScale, set: (v) => { look.sizeScale = v; }, apply: relook }
-  ],
-  "Scoring, all levels": [
-    { label: "Ring hold needed", min: 10, max: 400, step: 10, unit: "ms", get: () => judge.holdDurationMs, set: (v) => { judge.holdDurationMs = v; }, apply: retime },
-    { label: "Slam time", min: 200, max: 1200, step: 50, unit: "ms", get: () => slamMs, set: (v) => { slamMs = v; }, apply: retime },
-    { label: "Hit window, early or late", min: 40, max: 300, step: 10, unit: "ms", get: () => judge.contactToleranceMs, set: (v) => { judge.contactToleranceMs = v; }, apply: retime },
-    { label: "Closeness allowed", min: .1, max: .8, step: .02, unit: "cells", get: () => judge.pathRadius, set: (v) => { judge.pathRadius = judge.acquisitionRadius = judge.terminalRadius = v; }, apply: retime },
-    { label: "Hand gap at knee", min: 0, max: .5, step: .02, unit: "cells", get: () => judge.handSpreadAtKnee, set: (v) => { judge.handSpreadAtKnee = v; }, apply: retime }
-  ]
-};
-const copyText = () => JSON.stringify({ schema: "aerobeat/knee_strike_tuning", version: 1, ...tuning() }, null, 2);
+function download() {
+  const url = URL.createObjectURL(new Blob([settingsJson()], { type: "application/json" }));
+  const link = Object.assign(document.createElement("a"), { href: url, download: "knee-strike-tuning.json" });
+  document.body.append(link); link.click(); link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  say("Downloaded knee-strike-tuning.json");
+}
 
-panel.innerHTML = `<h1>Knee strike tuning</h1><small>Uses the game's own drawing, movement, scoring and hit words. Nothing here is saved or sent.</small>
-<div class="bar"><button class="main" id="start">Start / restart</button><button id="vr">Play in VR</button></div><div id="status" role="status">Loading game…</div>
-<div class="bar"><select id="mode" aria-label="Mode"><option value="flow">Flow</option><option value="boxing">Boxing</option></select><select id="level" aria-label="Difficulty">${kneeDifficulties.map((level) => `<option>${level}</option>`).join("")}</select>
-<select id="auto" aria-label="Simulated hands"><option value="perfect">Auto: Great</option><option value="good">Auto: Good (late)</option><option value="miss">Auto: Miss</option></select></div>
-<h2>Timeline before the knee hit</h2><div id="strip"></div><div id="fit"></div><label><input type="checkbox" id="reconverted"> Preview as if songs were reconverted for this prep time</label><div id="groups"></div>
-<h2>All levels</h2><table id="levels"></table><button id="unset">Clear this level</button>
-<h2>Settings</h2><div class="bar"><button class="main" id="copy">Copy settings</button></div><textarea id="out" readonly aria-label="Settings to copy"></textarea>
-<small>Every value is Derrick's to tune. The bonk reactions (one knee; rings follow the hands, gray, then fall) come from the December 11 notes and are not yet confirmed by Derrick.</small>`;
-const $ = (/** @type {string} */ id) => /** @type {any} */ (panel.querySelector(`#${id}`));
-/** @type {[Control,HTMLInputElement,HTMLInputElement][]} */ const inputs = [];
-for (const [title, controls] of Object.entries(groups)) {
-  const heading = document.createElement("h2"); heading.textContent = title; $("groups").append(heading);
-  for (const control of controls) {
-    const row = document.createElement("label"); row.className = "row"; row.textContent = `${control.label} (${control.unit})`;
-    const slider = document.createElement("input"), box = document.createElement("input"); slider.type = "range"; box.type = "number"; slider.setAttribute("aria-label", `${control.label} slider`); slider.style.inlineSize = "100%"; box.style.inlineSize = "46px";
-    for (const input of [slider, box]) { input.min = String(control.min); input.max = String(control.max); input.step = String(control.step);
-      input.addEventListener("change", () => { const value = Number(input.value); if (input.value === "" || !Number.isFinite(value)) { draw(); return; } control.set(Math.max(control.min, Math.min(control.max, value))); control.apply(); }); }
-    row.append(slider, box); $("groups").append(row); inputs.push([control, slider, box]);
+// ---------------------------------------------------------------------------
+// The panel: one world-space menu-kit panel.
+// ---------------------------------------------------------------------------
+/** @typedef {{label:string,key:keyof Pair,step:number,min:number,max:number,unit:string,digits?:number,apply:()=>unknown,set?:(p:Pair,v:number)=>void}} Stepper */
+/** @type {Stepper[]} */
+const steppers = [
+  { label: "Ring lead", key: "ringLeadMs", step: 100, min: 700, max: 5000, unit: "ms", apply: retime,
+    set: (p, v) => { p.ringLeadMs = Math.max(v, p.slamMs + 100); p.prepMs = Math.max(p.prepMs, p.ringLeadMs + 100); } },
+  { label: "Prep", key: "prepMs", step: 100, min: 1200, max: 6000, unit: "ms", apply: retime,
+    set: (p, v) => { p.prepMs = Math.max(v, p.slamMs + 200); p.ringLeadMs = Math.min(p.ringLeadMs, p.prepMs - 100); } },
+  { label: "Spawn distance", key: "spawnDistanceWorldUnits", step: 1, min: 3, max: 72, unit: "", digits: 1, apply: relook },
+  { label: "Fly-in height", key: "flyInHeightWorldUnits", step: 1, min: 0, max: 50, unit: "", apply: relook },
+  { label: "Fly-in time", key: "flyInMs", step: 100, min: 100, max: 3000, unit: "ms", apply: relook },
+  { label: "Speed", key: "speedScale", step: .1, min: .3, max: 3, unit: "×", digits: 1, apply: relook },
+  { label: "Size", key: "sizeScale", step: .1, min: .4, max: 2.5, unit: "×", digits: 1, apply: relook },
+  { label: "Ring hold", key: "holdDurationMs", step: 10, min: 10, max: 400, unit: "ms", apply: retime },
+  { label: "Slam time", key: "slamMs", step: 50, min: 200, max: 1200, unit: "ms", apply: retime,
+    set: (p, v) => { p.slamMs = Math.min(v, p.ringLeadMs - 100); } },
+  { label: "Hit window", key: "contactToleranceMs", step: 10, min: 40, max: 300, unit: "ms", apply: retime },
+  { label: "Closeness", key: "closeness", step: .02, min: .1, max: .8, unit: "", digits: 2, apply: retime },
+  { label: "Hand gap", key: "handSpreadAtKnee", step: .02, min: 0, max: .5, unit: "", digits: 2, apply: retime }
+];
+/** @param {Stepper} s */
+const shown = (s) => `${pair()[s.key].toFixed(s.digits ?? 0)}${s.unit ? (s.unit === "×" ? "×" : ` ${s.unit}`) : ""}`;
+/** @param {Stepper} s @param {number} sign */
+function nudge(s, sign) {
+  const p = pair(), v = Math.round((p[s.key] + sign * s.step) * 1000) / 1000, clamped = Math.max(s.min, Math.min(s.max, v));
+  if (s.set) s.set(p, clamped); else p[s.key] = clamped;
+  for (const row of rows) row.redraw();
+  void s.apply();
+}
+
+const modeDurations = createTransitionCueTimeline([]).durations;
+/** Copied from the playlist preview (web-ui preview-mode-icons.js). */
+function drawPreviewModeIcon(/** @type {CanvasRenderingContext2D} */ g, /** @type {string} */ kind, /** @type {number} */ cx, /** @type {number} */ cy, /** @type {number} */ size, /** @type {number} */ phase, /** @type {number} */ strokeMin) {
+  g.save();
+  g.translate(cx, cy + size * .1);
+  g.scale(size / 7, -size / 7);
+  paintTransitionSign(g, kind, phase, "aqua", modeDurations.boxing, false, strokeMin * 7 / size, "#fff");
+  g.restore();
+}
+
+// In VR the panel floats beside the lane, facing the eyes; its pose relative to the head is saved.
+const POSE_KEY = "aerobeat.kneeTuningPanelPose", DEFAULT_POSE = { right: .45, up: -.15, ahead: .55 };
+const REACH_MIN = .2, REACH_MAX = 1.4, AHEAD_MIN = .1, VR_DEPTH = .6, FLAT_SCALE = .72;
+/** @type {any[]} */ let parts = [];
+/** @type {any[]} */ let rows = [];
+/** @type {any[]} */ let tiles = [];
+/** @type {any} */ let heading = null;
+/** @type {any} */ let vrButton = null;
+/** @type {any} */ let pose = null;
+/** @type {(() => void) | null} */ let offGrab = null;
+
+function build() {
+  for (const it of parts) kit.remove(it);
+  pose?.release(); offGrab?.(); offGrab = null; pose = null;
+  parts = []; rows = []; tiles = [];
+  const m = kit.metrics, vr = m.id === "vr", k = m.TARGET_MIN, g = Math.round(m.TARGET_GAP / 2), pad = m.TARGET_GAP;
+  const colW = Math.round(k * 7.2), W = 2 * colW + g + 2 * pad, headH = Math.round(m.BODY * 1.4 + m.TEXT_MIN * 1.5);
+  const H = 10 * k + 10 * g + headH + 2 * pad;
+  const layout = kit.layout, cx = vr ? 800 : 800 + layout.width / 2 - 24 - W * FLAT_SCALE / 2, cy = 500, f = vr ? 1 : FLAT_SCALE;
+  const depth = vr ? VR_DEPTH : 1.8, left = -W / 2 + pad, top = -H / 2 + pad, inner = W - 2 * pad;
+  /** @param {string} name @param {number} x @param {number} y @param {number} w @param {number} h @param {(g:CanvasRenderingContext2D,w:number,h:number,it:any)=>void} draw @param {((it:any)=>void)} [onSelect] */
+  const add = (name, x, y, w, h, draw, onSelect) => {
+    const it = kit.add({ kind: "plate", noMat: true, panel: false, overlay: true, name, depth, order: onSelect ? 902 : 901, x: cx + (x + w / 2) * f, y: cy + (y + h / 2) * f, w, h, draw, onSelect });
+    it.layoutScale = f; it.root?.tags?.add("ray-overlay"); parts.push(it); return it;
+  };
+  const centred = (/** @type {CanvasRenderingContext2D} */ c, /** @type {string} */ s, /** @type {number} */ w, /** @type {number} */ h, color = palette.text) => fitText(c, s, w / 2, h / 2 + m.BODY * .36, { size: m.BODY, align: "center", max: w - 16, color });
+  const bg = kit.add({ kind: "plate", noMat: true, panel: false, overlay: true, name: "knee-panel", depth, order: 900, x: cx, y: cy, w: W, h: H, draw: (/** @type {CanvasRenderingContext2D} */ c, /** @type {number} */ w, /** @type {number} */ h) => fillPanel(c, w, h, 24) });
+  bg.layoutScale = f; parts.unshift(bg);
+  let y = top;
+  vrButton = add("knee-vr", left, y, inner, k, (c, w, h) => { rowBackground(c, w, h); centred(c, xrOn() ? "Exit VR" : "Enter VR", w, h, palette.highlight); }, () => toggleVr());
+  y += k + g;
+  // Mode tiles beside the difficulty choices, as on the playlist preview.
+  const modeW = Math.round(k * 3.2), diffX = left + modeW + g, diffW = inner - modeW - g, cellW = (diffW - 2 * g) / 3;
+  MODES.forEach((mode, i) => {
+    tiles.push(add(`knee-mode-${mode}`, left, y + i * (k + g), modeW, k, (c, w, h) => {
+      const r = Math.min(28, h / 2); rr(c, 0, 0, w, h, r); c.fillStyle = "#0B4566"; c.fill();
+      if (state.mode === mode) { const line = strokeWidth(3, m); rr(c, line / 2, line / 2, w - line, h - line, r); c.strokeStyle = palette.highlight; c.lineWidth = line; c.stroke(); }
+      const art = h * .62; drawPreviewModeIcon(c, mode, 12 + art / 2, h / 2, art, 1, m.STROKE_MIN);
+      T(c, mode === "flow" ? "Flow" : "Boxing", 24 + art, h / 2 + m.BODY * .36, { size: m.BODY, color: "#FFFFFF", max: w - art - 32 });
+    }, () => { if (state.mode === mode) return; state.mode = mode; redrawAll(); void switchChart(); }));
+  });
+  kneeDifficulties.forEach((level, i) => {
+    const col = i % 3, row = Math.floor(i / 3);
+    tiles.push(add(`knee-level-${level}`, diffX + col * (cellW + g), y + row * (k + g), cellW, k, (c, w, h) => {
+      rowBackground(c, w, h); centred(c, LEVEL_NAMES[level], w, h, state.level === level ? palette.highlight : palette.text);
+      if (state.level === level) { c.fillStyle = palette.highlight; c.fillRect(12, h - m.STROKE_MIN, w - 24, m.STROKE_MIN); }
+    }, () => { if (state.level === level) return; state.level = level; redrawAll(); void switchChart(); }));
+  });
+  y += 2 * k + 2 * g;
+  heading = add("knee-heading", left, y, inner, headH, (c, w) => {
+    T(c, `${label()} knee settings`, 8, m.BODY * 1.05, { size: m.BODY, color: palette.text, max: w - 16 });
+    T(c, state.status, 8, m.BODY * 1.4 + m.TEXT_MIN * 1.05, { size: m.TEXT_MIN, weight: 400, color: palette.mutedText, max: w - 16 });
+  });
+  y += headH + g;
+  steppers.forEach((s, i) => {
+    const x = left + (i % 2) * (colW + g), ry = y + Math.floor(i / 2) * (k + g), mid = colW - 2 * k - 2 * g;
+    const sign = (/** @type {string} */ glyph) => (/** @type {CanvasRenderingContext2D} */ c, /** @type {number} */ w, /** @type {number} */ h) => { rowBackground(c, w, h); centred(c, glyph, w, h, palette.highlight); };
+    add(`knee-${s.key}-less`, x, ry, k, k, sign("−"), () => nudge(s, -1));
+    rows.push(add(`knee-${s.key}`, x + k + g, ry, mid, k, (c, w, h) => {
+      fitText(c, s.label, 10, h / 2 + m.TEXT_MIN * .36, { size: m.TEXT_MIN, weight: 400, color: palette.mutedText, max: w * .52 });
+      fitText(c, shown(s), w - 10, h / 2 + m.BODY * .36, { size: m.BODY, align: "right", color: palette.text, max: w * .44 });
+    }));
+    add(`knee-${s.key}-more`, x + k + g + mid + g, ry, k, k, sign("+"), () => nudge(s, 1));
+  });
+  y += 6 * k + 6 * g;
+  add("knee-download", left, y, inner, k, (c, w, h) => { rowBackground(c, w, h); centred(c, "Download JSON", w, h, palette.highlight); }, download);
+  if (vr) {
+    pose = worldPose(parts, cx, cy, W, H, depth);
+    offGrab = menu.xr.onGrab((/** @type {any} */ o, /** @type {any} */ d, /** @type {unknown} */ source) => pose.grab(o, d, source));
   }
 }
-function draw() {
-  for (const [control, slider, box] of inputs) slider.value = box.value = String(Number(control.get().toFixed(2)));
-  const { prepMs, ringLeadMs } = levelTiming(), span = Math.max(chartPrepMs, prepMs) + 600, left = (/** @type {number} */ before) => `${(span - before) / span * 100}%`;
-  const band = (/** @type {number} */ from, /** @type {number} */ to, /** @type {string} */ color, /** @type {string} */ text) => `<div style="inset-inline-start:${left(from)};inline-size:${(from - to) / span * 100}%;background:${color}">${text}</div>`;
-  const gapFrom = clearMs(), empty = gapFrom - prepMs;
-  $("strip").innerHTML = band(span, gapFrom, "#355", "notes") + (empty > 0 ? band(gapFrom, prepMs, "#7a5b16", `empty ${(empty / 1000).toFixed(1)}s`) : "") + band(prepMs, ringLeadMs, "#1f5870", "rings coming") + band(ringLeadMs, slamMs, "#27815a", "ready") + band(slamMs, 0, "#a34848", "slam");
-  const needs = prepMs > chartPrepMs || ringLeadMs > chartPrepMs, order = ringLeadMs <= slamMs;
-  $("fit").className = order || needs ? "warn" : "ok";
-  $("fit").textContent = order ? "Rings must arrive before the slam starts." : needs ? "Longer than the 3.6 s kept clear in converted songs: rings would share the lane with normal notes unless songs are reconverted."
-    : empty > 0 ? `Works with converted songs, but leaves ${(empty / 1000).toFixed(1)} s with no notes. Closing that gap needs reconverting.` : state.reconverted && prepMs < chartPrepMs ? "Preview only: converted songs still have the 3.6 s gap." : "Works with converted songs as they are.";
-  $("levels").innerHTML = `<tr><th>Level</th><th>Prep</th><th>Rings</th></tr>${kneeDifficulties.map((level) => `<tr><td>${level}</td><td>${timing[level] ? `${timing[level].prepMs} ms` : "not chosen"}</td><td>${timing[level] ? `${timing[level].ringLeadMs} ms` : "chart: 1600 ms"}</td></tr>`).join("")}`;
-  $("out").value = copyText();
-}
-$("start").onclick = start; $("vr").onclick = playVr;
-const fitAuto = () => { const good = $("auto").querySelector('[value="good"]'), flow = state.mode === "flow"; good.disabled = flow; good.textContent = flow ? "Auto: Good (Boxing only: Flow scores every hit Great)" : "Auto: Good (late)"; if (flow && state.auto === "good") { $("auto").value = state.auto = "perfect"; } };
-$("mode").onchange = () => { state.mode = $("mode").value; fitAuto(); void switchChart(); };
-$("level").onchange = () => { state.level = $("level").value; void switchChart(); };
-$("auto").onchange = () => { state.auto = $("auto").value; };
-$("reconverted").onchange = () => { state.reconverted = $("reconverted").checked; void retime(); };
-$("unset").onclick = () => { timing[state.level] = null; void retime(); };
-$("copy").onclick = async () => { $("out").select(); try { await navigator.clipboard.writeText(copyText()); say("Settings copied"); } catch { say("Press Ctrl+C to copy the selected settings"); } };
-fitAuto(); draw();
+function redrawAll() { for (const it of [...tiles, ...rows, heading, vrButton]) it?.redraw(); }
 
-let held = false;
-setInterval(() => {
-  const graph = game.graph; if (!graph) return;
-  // The song loop runs eight times, then starts over from the lead-in; VR stays in the same session.
-  if (session().state === "completed" && game.sessionStartRequested && !game.xrPresentation) void start();
-  if (!game.xrPresentation) { held = false; return; }
-  const buttons = graph.renderer.getXrButtons?.(), more = buttons?.right?.primary, less = buttons?.right?.secondary, next = buttons?.left?.primary;
-  if (!held && session().state === "playing" && (more || less || next)) {
-    if (next) state.level = kneeDifficulties[(kneeDifficulties.indexOf(state.level) + 1) % kneeDifficulties.length];
-    else { const { prepMs, ringLeadMs } = levelTiming(), lead = Math.max(slamMs + 100, Math.min(5000, ringLeadMs + (more ? 100 : -100))); timing[state.level] = { prepMs: Math.max(prepMs, lead + 100), ringLeadMs: lead }; }
-    $("level").value = state.level; void (next ? switchChart() : retime());
+/** Rotation that turns the panel face (+z) toward the eyes from centre c: heading, then tilt (quest-keyboard.js). */
+function faceEyes(/** @type {any} */ c, /** @type {any} */ head) {
+  const v = head.clone().sub(c);
+  const yaw = Math.atan2(v.x, v.z) * 180 / Math.PI, tilt = Math.atan2(v.y, Math.hypot(v.x, v.z)) * 180 / Math.PI;
+  return new pc.Quat().mul2(new pc.Quat().setFromEulerAngles(0, yaw, 0), new pc.Quat().setFromEulerAngles(-tilt, 0, 0));
+}
+/** The saved head-relative offset {right, up, ahead} (metres), or null when absent or out of reach. */
+function readPose() {
+  let p = null;
+  try { p = JSON.parse(localStorage.getItem(POSE_KEY) ?? "null"); } catch { return null; }
+  if (!p || ![p.right, p.up, p.ahead].every(Number.isFinite)) return null;
+  const reach = Math.hypot(p.right, p.up, p.ahead);
+  return reach >= REACH_MIN && reach <= REACH_MAX && p.ahead >= AHEAD_MIN ? { right: p.right, up: p.up, ahead: p.ahead } : null;
+}
+/** Pose every part rigidly around one centre near the real head; a grip drag moves it (quest-keyboard.js worldPose). */
+function worldPose(/** @type {any[]} */ list, /** @type {number} */ cx, /** @type {number} */ cy, /** @type {number} */ slabW, /** @type {number} */ slabH, /** @type {number} */ depth) {
+  const ctx = kit.ctx;
+  const headNow = () => ctx.headPosition ?? ctx.cameraPosition ?? ctx.camera.getPosition();
+  const headingNow = () => {
+    const f = ctx.camera.forward ?? new pc.Vec3(0, 0, -1);
+    const r = Math.hypot(f.x, f.z) > 1e-6 ? Math.atan2(-f.x, -f.z) : 0;
+    return { ahead: new pc.Vec3(-Math.sin(r), 0, -Math.cos(r)), right: new pc.Vec3(Math.cos(r), 0, -Math.sin(r)) };
+  };
+  const s = ctx.pxAt(depth);
+  // Controls sit 1 mm proud of the panel.
+  const local = list.map((part, i) => new pc.Vec3((part.x - cx) * s, -(part.y - cy) * s, i ? .001 : 0));
+  const half = { x: slabW * s / 2, y: slabH * s / 2 };
+  let centre = new pc.Vec3(), rotation = new pc.Quat();
+  function place(/** @type {any} */ c) {
+    centre = c; rotation = faceEyes(c, headNow());
+    const offset = new pc.Vec3();
+    list.forEach((part, i) => {
+      rotation.transformVector(local[i], offset);
+      part.base = centre.clone().add(offset);
+      part.root.setPosition(part.base); part.root.setRotation(rotation);
+    });
   }
-  held = Boolean(more || less || next);
-  graph.renderer.setXrDevPanel?.({ lines: ["KNEE STRIKE TUNING", `Level  ${state.level}`, `Rings  ${levelTiming().ringLeadMs} ms before knee`, `Prep   ${levelTiming().prepMs} ms`, "", "A / B  rings earlier / later", "X      next level"] });
-}, 100);
-say("Loading the song from BeatSaver…");
-void run(async () => { await ready(); await loadBeat(); say("Ready. Press Start, or Play in VR on a headset."); game.syncVrButton?.(); });
+  const at = (/** @type {{right:number,up:number,ahead:number}} */ offset) => {
+    const head = headNow(), h = headingNow();
+    return head.clone().add(h.right.clone().mulScalar(offset.right)).add(h.ahead.clone().mulScalar(offset.ahead)).add(new pc.Vec3(0, offset.up, 0));
+  };
+  place(at(readPose() ?? DEFAULT_POSE));
+  /** @type {{source:unknown,distance:number,hold:any}|null} */ let drag = null;
+  const api = {
+    /** Back to the saved (or default) place beside the real head, once tracking has settled. */
+    home() { if (!drag) place(at(readPose() ?? DEFAULT_POSE)); },
+    get source() { return drag?.source; },
+    get centre() { return centre; },
+    get dragging() { return Boolean(drag); },
+    /** A squeeze whose ray meets the panel grabs it at that point. */
+    grab(/** @type {any} */ o, /** @type {any} */ d, /** @type {unknown} */ source) {
+      if (drag || list.every((part) => part.alive === false)) return false;
+      const n = rotation.transformVector(new pc.Vec3(0, 0, 1), new pc.Vec3()), dn = d.dot(n);
+      if (Math.abs(dn) < 1e-6) return false;
+      const t = centre.clone().sub(o).dot(n) / dn;
+      if (!(t > 0)) return false;
+      const hit = d.clone().mulScalar(t).add(o);
+      const p = rotation.clone().invert().transformVector(hit.clone().sub(centre), new pc.Vec3());
+      if (Math.abs(p.x) > half.x || Math.abs(p.y) > half.y) return false;
+      drag = { source, distance: t, hold: new pc.Vec3(p.x, p.y, 0) };
+      return true;
+    },
+    /** While the grip is held the grabbed point stays on the ray; the panel keeps facing the eyes. */
+    follow(/** @type {any} */ ray) {
+      if (!drag) return;
+      if (!ray?.squeezing) { api.release(); return; }
+      const point = ray.d.clone().mulScalar(drag.distance).add(ray.o);
+      const turn = faceEyes(point, headNow());
+      place(point.sub(turn.transformVector(drag.hold, new pc.Vec3())));
+    },
+    /** Ends a grab and saves the pose relative to the head, when it is in reach. */
+    release() {
+      if (!drag) return;
+      drag = null;
+      const head = headNow(), h = headingNow(), v = centre.clone().sub(head);
+      const offset = { right: v.dot(h.right), up: v.y, ahead: v.dot(h.ahead) };
+      const reach = Math.hypot(offset.right, offset.up, offset.ahead);
+      if (reach < REACH_MIN || reach > REACH_MAX || offset.ahead < AHEAD_MIN) return;
+      try { localStorage.setItem(POSE_KEY, JSON.stringify(offset)); } catch { /* storage unavailable: keep the session pose only */ }
+    }
+  };
+  return api;
+}
+menu.app.on("update", () => { if (pose) pose.follow(menu.xr.ray?.(pose.source)); });
+
+/** Flat: keep the panel on screen while hosted play moves the camera (integration home-kit framing). */
+const inverse = new pc.Quat(), localTmp = new pc.Vec3();
+menu.app.on("prerender", () => {
+  if (xrOn() || !parts.length) return;
+  const ctx = kit.ctx, camera = ctx.camera, layout = kit.layout, aspect = innerWidth / innerHeight;
+  const tan = Math.tan(camera.camera.fov * Math.PI / 360) / (camera.camera.horizontalFov ? aspect : 1);
+  const scale = 2 * tan / Math.max(layout.height, layout.width / aspect) / ctx.pxAt(1), rotation = camera.getRotation(), eye = camera.getPosition();
+  inverse.copy(ctx.cameraRotation).invert();
+  for (const part of parts) {
+    if (part.alive === false) continue;
+    inverse.transformVector(localTmp.sub2(part.base, ctx.cameraPosition), localTmp);
+    localTmp.x *= scale; localTmp.y *= scale;
+    rotation.transformVector(localTmp, localTmp).add(eye);
+    part.root.setPosition(localTmp); part.root.setRotation(rotation);
+    const size = part.px * scale * (part.layoutScale ?? 1); part.root.setLocalScale(size, size, size);
+  }
+});
+build();
+
+Object.assign(window, { __knee: { state, pairs, pair, game, menu, kit, get pose() { return pose; }, get parts() { return parts; }, settingsJson,
+  part: (/** @type {string} */ name) => parts.find((it) => it.key === name) ?? null } });
+void playFlat();
