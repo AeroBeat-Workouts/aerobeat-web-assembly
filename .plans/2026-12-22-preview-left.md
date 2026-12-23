@@ -4,6 +4,20 @@ In progress · aerobeat-web-assembly-fmzs2 · session-1916e207-b959-47b5-9d19-a0
 
 **Decision:** Keep the approved left panel. Completion must agree with covers even when scores cannot load. Open playlist Personal first where available. Show only supplied counts. Derrick approved A at 4:46 PM ET Dec 22 via bb75. Show the winning run’s Results grade and explicit Fever award, or the legacy check, with slightly more space above Best. Keep song Best and Latest. Save grade, accuracy and feverKept only on future full finishes. No inference or backfill. Local review finished. Dec 22, 6:27 PM ET: bb75 gave GO. a647 deploys the API first. After a clean API watch, 81cf publishes Game and UI with the next candidate. Sent 81cf both pins and the release fingerprint reminder. Stand by for integration questions, Latest verification and Derrick’s acceptance. No deployment by this Lead. Mirror: Assembly #2192.
 
+## Integration · Dec 22, 7:30 PM ET
+
+API b8241eef passed its watch (16 invocations, zero errors or throttles, no Gateway samples). Publisher reports offline flat and IWER Fever retry working on e4ba33dd with UI 17e8871. Await Latest and signed verification. Test-only follow-up, no release hold.
+
+- Problem: full playlist award regression cannot reach its score assertions.
+- Observed symptom: `ReferenceError: songBoards is not defined` at songEnded, VM 803:5.
+- Root cause: hosted play end enters songEnded, which resets song boards. The extracted app runs without that VM binding or the subsequent completion key and history hooks.
+- Evidence: matched app and test hashes on Spark D. Test line 618 reproduces before any award comparison. A score mismatch would fail later. Real Game finishes worked.
+- Failed approaches: the earlier focused suite omitted this file. Publisher's scratch doubles worked but were not committed.
+- Corrective action: inject the existing completionKey and isolate board reset and completion refresh. Keep scoring and assertions intact.
+- Verification test: `node --test --test-name-pattern="full playlist persists" test/integration-next-song.test.js`, then the file on the integrated source.
+- Related files/components: integration-next-song.test.js, app.js, completion-history.js.
+- Result: 668811af on Spark D passed the exact test on 3d93a3d6 and e4ba33dd, including unknown, lost and kept Fever. No runtime changes. The integrated scratch archive needed the existing build dependency links. The whole file timed out at 90 seconds after reporting the stale completedSongs.has assertion (line 600) and known SDK provenance failure. See /tmp/preview1916/queue-fixture-full.log. No whole-suite claim.
+
 ## Local handoff · Dec 22, 6:23 PM ET
 
 Game 3d93a3d6131ff55ccfc3db7dcf361b50182aeeb4 on fix/preview-left-cs2px, UI 58f7b84e383ea950d455aba77ffd72e47cc7a005 on fix/preview-left. API b6fa44f first. Pins sent to bb75 and a647. Await decision, publisher verification and Derrick’s Latest acceptance. No deployment here. Spark D slot 2 released.
