@@ -3,6 +3,8 @@
 // the real converter. The lead-in (beats 72-80) plays once, then beats 80-144 repeat.
 // Four beats of the song before the lead-in give the first notes room to fly in.
 // Audio comes straight from the BeatSaver zip each visit and is never stored.
+// Every chart also has a "knees only" twin: the same song, no notes, and the
+// fixture's knee strike repeated every 18 beats.
 import { AeroBeatSaverVendorService } from "@aerobeat/web-vendor-beatsaver";
 import { validateGeneratedAudioManifest } from "@aerobeat/web-content-authoring";
 import { extractSourceAudio } from "../integration/beatsaver-source-worker.js";
@@ -20,6 +22,8 @@ const hash = (/** @type {string} */ value) => ({ schema: "aerobeat/content_hash"
 const kinds = /** @type {const} */ ([["flow", "flow", "flow_colliders_v1"], ["boxing", "boxing", "boxing_collider_v1"], ["boxingVr", "boxing", "boxing_collider_vr_v1"]]);
 /** Song beat to tuning-timeline beat, for one pass: -1 is the lead-in. */
 const placeBeat = (/** @type {number} */ beat, /** @type {number} */ loop) => beat - leadBeat + (loop < 0 ? 0 : loop * loopBeats);
+/** Knees only: a strike every 18 beats (7.5 s) from beat 16, so the longest prep (6 s) plus recovery never overlaps the next one. */
+const KNEE_FIRST_BEAT = 16, KNEE_EVERY_BEATS = 18, NO_NOTES = Object.freeze([]);
 
 /** Fetch the zip, check it against the fixture's hashes, and lay out lead-in plus repeats as one WAV. */
 export async function loadLoopAudio() {
@@ -57,16 +61,25 @@ export function createTuningSong(choices, audio) {
     const id = `${cue.sourceCandidateId}-loop-${loop + 1}`, phases = Object.fromEntries(Object.entries(cue.phases).map(([key, ms]) => [key, ms + cueShift(loop)]));
     return { ...cue, eventId: `knee:${hands.join("+")}:drop:${id}`, sourceCandidateId: id, phases };
   }) })) };
-  const variantFor = (/** @type {string} */ level, /** @type {string} */ kind) => {
-    const [, mode, rulesetId] = /** @type {typeof kinds[number]} */ (kinds.find(([name]) => name === kind)), variantId = `tuning-${kind}-${level}`;
+  const kneeContacts = [];
+  for (let beat = KNEE_FIRST_BEAT; beat * beatMs + chartPhases.recovery < songMs; beat += KNEE_EVERY_BEATS) kneeContacts.push(beat * beatMs);
+  const kneeAnnotations = { schemaVersion: 5, kneePlans: fixture.kneePlans.map(({ hands, cue }) => ({ hands, cues: kneeContacts.map((contactMs, i) => {
+    const id = `knees-only-${i + 1}`, phases = Object.fromEntries(Object.entries(cue.phases).map(([key, ms]) => [key, ms + contactMs - cue.phases.contactMs]));
+    return { ...cue, eventId: `knee:${hands.join("+")}:drop:${id}`, sourceCandidateId: id, phases };
+  }) })) };
+  /** @type {Map<string,{level:string,kind:string,knees:boolean}>} */ const facts = new Map();
+  const variantFor = (/** @type {string} */ level, /** @type {string} */ kind, knees = false) => {
+    const [, mode, rulesetId] = /** @type {typeof kinds[number]} */ (kinds.find(([name]) => name === kind)), variantId = `tuning-${knees ? "knees-" : ""}${kind}-${level}`;
+    facts.set(variantId, { level, kind, knees });
     return Object.freeze({ variantId, chartId: `${variantId}-chart`, mode, rulesetId, recipeId: null, modifierIds: [], ranked: false, localOnly: true, mapHash: hash("a"), scoreIdentityHash: hash("b"), provenance: { baseVariantId: variantId } });
   };
-  const variants = Object.keys(fixture.difficulties).flatMap((level) => kinds.map(([kind]) => variantFor(level, kind)));
+  const variants = Object.keys(fixture.difficulties).flatMap((level) => [false, true].flatMap((knees) => kinds.map(([kind]) => variantFor(level, kind, knees))));
   let selected = variantFor(choices.level, "flow"), playback = { state: "idle", positionMs: 0 };
   /** One frozen chart per variant, so an unchanged selection keeps its identity. @type {Map<string,readonly object[]>} */ let charts = new Map();
   const chart = (/** @type {typeof selected} */ variant) => {
     const cached = charts.get(variant.variantId); if (cached) return cached;
-    const level = variant.variantId.slice(variant.variantId.lastIndexOf("-") + 1), kind = variant.variantId.split("-")[1];
+    const { level, kind, knees } = /** @type {{level:string,kind:string,knees:boolean}} */ (facts.get(variant.variantId));
+    if (knees) return NO_NOTES;
     const beats = /** @type {Record<string,any>[]} */ (/** @type {any} */ (fixture.difficulties)[level][kind]), events = [];
     for (const pass of passes) for (const [index, beat] of beats.entries()) {
       const inLead = beat.start < loopBeat;
@@ -83,16 +96,18 @@ export function createTuningSong(choices, audio) {
     const frozen = Object.freeze(events.sort((a, b) => a.centerTimestampMs - b.centerTimestampMs || (a.eventId < b.eventId ? -1 : 1)));
     charts.set(variant.variantId, frozen); return frozen;
   };
-  const level = () => selected.variantId.slice(selected.variantId.lastIndexOf("-") + 1);
-  // The chosen level's variants come first, so the game's own Boxing/VR pick stays on this level.
-  const listed = () => [...variants.filter((v) => v.variantId.endsWith(`-${level()}`)), ...variants.filter((v) => !v.variantId.endsWith(`-${level()}`))];
+  const fact = (/** @type {typeof selected} */ variant) => /** @type {{level:string,kind:string,knees:boolean}} */ (facts.get(variant.variantId));
+  const level = () => fact(selected).level, kneesOnly = () => fact(selected).knees;
+  // The chosen level and play option come first, so the game's own Boxing/VR pick stays on them.
+  const rank = (/** @type {typeof selected} */ variant) => (fact(variant).level === level() ? 0 : 2) + (fact(variant).knees === kneesOnly() ? 0 : 1);
+  const listed = () => [...variants].sort((a, b) => rank(a) - rank(b));
   const snapshot = () => ({ schema: "aerobeat/content_runtime_snapshot", version: 1, serviceId: "aerobeat.content_library", state: "ready", generation: 1, source: null, lineage: null, packageId, packageHash: hash("c"),
     song: { name: songName, durationSec: songMs / 1000, audio: { filePath: audioPath } }, variants: listed(), selectedVariant: selected, resolvedEvents: chart(selected),
     siblingCharts: { charts: [{ packageId, difficulty: level() }] }, assets: [], playback, theme: null, background: null, capabilities: {}, error: null });
   const choose = (/** @type {string} */ id) => { const next = variants.find((variant) => variant.variantId === id); if (!next) throw new Error("Unknown tuning chart"); selected = next; return snapshot(); };
   const spawn = () => Object.freeze({ .../** @type {any} */ (fixture.difficulties)[level()].spawnTiming });
   const content = {
-    getSnapshot: snapshot, subscribe: () => () => {}, setPlaybackState: (/** @type {typeof playback} */ value) => { playback = value; }, getMusicalVariants: () => annotations,
+    getSnapshot: snapshot, subscribe: () => () => {}, setPlaybackState: (/** @type {typeof playback} */ value) => { playback = value; }, getMusicalVariants: () => kneesOnly() ? kneeAnnotations : annotations,
     readAsset(/** @type {string} */ path) { if (path === audioPath && wav) return wav; throw Object.assign(new Error("asset not found"), { code: "asset_not_found" }); },
     async loadPersistenceHandle() { return snapshot(); }, async selectVariant(/** @type {string} */ id) { return choose(id); }, async swapFutureVariant(/** @type {string} */ id) { return choose(id); }, destroy() {},
     [Symbol.for("aerobeat.web-content.internal-spawn-timing")]: spawn,
@@ -100,11 +115,11 @@ export function createTuningSong(choices, audio) {
   };
   const summary = Object.freeze({ key: packageId, packageId, packageHash: `sha256:${"c".repeat(64)}`, songName, difficulty: choices.level, createdAtMs: 1, assetCount: 1, sourceCacheCount: 0 });
   const authoring = { getSnapshot: () => ({ state: "idle", progress: 0 }), subscribe: () => () => {}, listPackages: async () => [summary], estimateStorage: async () => ({ usageBytes: 0, quotaBytes: 1024 }), loadPackage: async (/** @type {unknown} */ handle) => ({ handle, package: {} }), cancel() {}, destroy() {} };
-  return { content, authoring, audioReady, contacts, annotations, chartFor: () => chart(selected), mode: () => selected.mode, level,
+  return { content, authoring, audioReady, contacts, annotations, kneeContacts, chartFor: () => chart(selected), mode: () => selected.mode, level, kneesOnly,
     /** Where this level's ordinary notes appear, as the game draws them (reaction time at 0.006 units per ms). */
     spawnDistanceWorldUnits: (/** @type {string} */ difficulty = level()) => /** @type {any} */ (fixture.difficulties)[difficulty].spawnTiming.reactionTimeMs * .006,
     /** The variant to play for this mode and level; Boxing in VR uses the VR chart. */
-    variantId: (/** @type {string} */ mode, /** @type {string} */ difficulty, xr = false) => variantFor(difficulty, mode === "flow" ? "flow" : xr ? "boxingVr" : "boxing").variantId,
+    variantId: (/** @type {string} */ mode, /** @type {string} */ difficulty, xr = false, knees = false) => variantFor(difficulty, mode === "flow" ? "flow" : xr ? "boxingVr" : "boxing", knees).variantId,
     select: (/** @type {string} */ id) => choose(id),
     update(/** @type {Partial<typeof choices>} */ change) { const recut = change.clearMs !== undefined && change.clearMs !== choices.clearMs; Object.assign(choices, change); if (recut) charts = new Map(); }, chartPrepMs };
 }
