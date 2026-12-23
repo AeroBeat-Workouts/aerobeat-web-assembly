@@ -41,7 +41,7 @@ async function recent(plays, view, actions, current, resolved) {
   const last = view.lastWorkout;
   const single = last?.playlist.singleSong && last.playlist;
   if (single && last.accepted && !last.seen) {
-    if (plays?.some(play => play.song === single.id)) last.seen = true;
+    if (plays?.some(play => !play.partial && play.song === single.id)) last.seen = true;
     else plays = [{ kind: 'song_play', song: single.id }, ...(plays ?? [])];
   }
   if (!plays?.length) return { rows: [], missing: false };
