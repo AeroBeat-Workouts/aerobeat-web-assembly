@@ -411,8 +411,12 @@ export class AeroGame extends HTMLElement {
     });
     if (canonical === base && !retained.some((event) => event.type === "knee_drop_left" || event.type === "knee_drop_right")) { this.preparedKneeContent = null; return base; }
     const incoming = canonical.resolvedEvents.filter((event) => event.variantId === canonical.selectedVariant.variantId && event.chartId === canonical.selectedVariant.chartId && (switchAtMs === null || event.centerTimestampMs >= switchAtMs));
-    const bound = this.bindKneeRuntimeContent({ ...canonical, resolvedEvents: incoming }, this.sessionInputKind, retained);
-    if (bound === null) throw new Error("Genuine committed calibration is required to bind future knee actions");
+    const fresh = this.bindKneeRuntimeContent({ ...canonical, resolvedEvents: incoming }, this.sessionInputKind, retained);
+    if (fresh === null) throw new Error("Genuine committed calibration is required to bind future knee actions");
+    // Live retiming (tuning page): a strike whose new ring arrival is already past keeps its old timing; later strikes take the new values.
+    const earlier = new Map(switchAtMs !== null ? [] : (prior?.resolvedEvents ?? []).filter((event) => event.kneeHandSequence && event.variantId === canonical.selectedVariant.variantId && event.phases.holdStartMs > now).map((event) => [event.eventId, event]));
+    const keep = (event) => event.kneeHandSequence && event.phases.holdStartMs <= now && earlier.get(event.eventId) || event;
+    const bound = fresh.resolvedEvents.some((event) => keep(event) !== event) ? Object.freeze({ ...fresh, resolvedEvents: Object.freeze(fresh.resolvedEvents.map(keep)) }) : fresh;
     this.preparedKneeContent = { graph, base, canonical, bound, inputKind: this.sessionInputKind };
     return bound;
   }

@@ -602,3 +602,19 @@ test("production adaptive rollback preserves the exact owned stream after a nati
   assert.equal(app.preparedKneeContent.bound, previous);
   assert.equal(coordinator.getSnapshot(), before);
 });
+
+test("live retiming keeps a strike's old timing when its new ring arrival is already past", async () => {
+  const { app, coordinator, select } = futureApp(); coordinator.pause(520);
+  app.libraryView = { packages: [{ packageId: "song", difficulty: "Hard" }] };
+  select(rawVariant("old"));
+  const first = (await app.prepareFutureKneeContent()).resolvedEvents.find(event => event.eventId === "future-drop");
+  const now = coordinator.getSnapshot().session.timelinePositionMs;
+  assert.ok(first.phases.holdStartMs > now, "the strike's rings are still ahead before retiming");
+  const retime = (prepMs, ringLeadMs) => { app.kneeStrikeTuning = { ...defaultKneeStrikeTuning, timing: { ...defaultKneeStrikeTuning.timing, Hard: { prepMs, ringLeadMs } } }; return app.prepareFutureKneeContent(); };
+  // Rings 2600 ms before the 3000 ms hit would arrive at 400 ms, already past: keep the old timing.
+  const late = (await retime(2700, 2600)).resolvedEvents.find(event => event.eventId === "future-drop");
+  assert.equal(late, first);
+  // Rings 1000 ms before the hit are still ahead: the new values apply.
+  const fresh = (await retime(1500, 1000)).resolvedEvents.find(event => event.eventId === "future-drop");
+  assert.deepEqual({ ...fresh.phases }, { ...first.phases, prepareStartMs: 1500, holdStartMs: 2000 });
+});
