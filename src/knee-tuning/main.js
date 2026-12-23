@@ -311,6 +311,15 @@ function worldPose(/** @type {any[]} */ list, /** @type {number} */ cx, /** @typ
     return head.clone().add(h.right.clone().mulScalar(offset.right)).add(h.ahead.clone().mulScalar(offset.ahead)).add(new pc.Vec3(0, offset.up, 0));
   };
   place(at(readPose() ?? DEFAULT_POSE));
+  /** Where a ray meets the panel face: distance t along it and the point p in panel space, or null. */
+  const meet = (/** @type {any} */ o, /** @type {any} */ d) => {
+    const n = rotation.transformVector(new pc.Vec3(0, 0, 1), new pc.Vec3()), dn = d.dot(n);
+    if (Math.abs(dn) < 1e-6) return null;
+    const t = centre.clone().sub(o).dot(n) / dn;
+    if (!(t > 0)) return null;
+    const p = rotation.clone().invert().transformVector(d.clone().mulScalar(t).add(o).sub(centre), new pc.Vec3());
+    return Math.abs(p.x) > half.x || Math.abs(p.y) > half.y ? null : { t, p };
+  };
   /** @type {{source:unknown,distance:number,hold:any}|null} */ let drag = null;
   const api = {
     /** Back to the saved (or default) place beside the real head, once tracking has settled. */
@@ -321,16 +330,13 @@ function worldPose(/** @type {any[]} */ list, /** @type {number} */ cx, /** @typ
     /** A squeeze whose ray meets the panel grabs it at that point. */
     grab(/** @type {any} */ o, /** @type {any} */ d, /** @type {unknown} */ source) {
       if (drag || list.every((part) => part.alive === false)) return false;
-      const n = rotation.transformVector(new pc.Vec3(0, 0, 1), new pc.Vec3()), dn = d.dot(n);
-      if (Math.abs(dn) < 1e-6) return false;
-      const t = centre.clone().sub(o).dot(n) / dn;
-      if (!(t > 0)) return false;
-      const hit = d.clone().mulScalar(t).add(o);
-      const p = rotation.clone().invert().transformVector(hit.clone().sub(centre), new pc.Vec3());
-      if (Math.abs(p.x) > half.x || Math.abs(p.y) > half.y) return false;
-      drag = { source, distance: t, hold: new pc.Vec3(p.x, p.y, 0) };
+      const hit = meet(o, d);
+      if (!hit) return false;
+      drag = { source, distance: hit.t, hold: new pc.Vec3(hit.p.x, hit.p.y, 0) };
       return true;
     },
+    /** Whether a ray meets the panel face. */
+    hits(/** @type {any} */ o, /** @type {any} */ d) { return meet(o, d) !== null; },
     /** While the grip is held the grabbed point stays on the ray; the panel keeps facing the eyes. */
     follow(/** @type {any} */ ray) {
       if (!drag) return;
@@ -354,6 +360,28 @@ function worldPose(/** @type {any[]} */ list, /** @type {number} */ cx, /** @typ
 }
 menu.app.on("update", () => { if (pose) pose.follow(menu.xr.ray?.(pose.source)); });
 
+// The panel rests see-through so the playfield shows; it turns opaque while the mouse or a VR ray is on it, or a grip holds it.
+const REST_OPACITY = .65;
+let panelOpacity = REST_OPACITY;
+/** @type {{x:number,y:number}|null} */ let pointer = null;
+canvas.addEventListener("pointermove", (e) => { const r = canvas.getBoundingClientRect(); pointer = { x: e.clientX - r.left, y: e.clientY - r.top }; }, { passive: true });
+canvas.addEventListener("pointerleave", () => { pointer = null; });
+function panelEngaged() {
+  if (parts.some((it) => it.target?.hover)) return true;
+  if (xrOn()) return Boolean(pose && (pose.dragging || menu.app.xr.input.inputSources.some((/** @type {any} */ source) => { const ray = menu.xr.ray(source); return ray && pose.hits(ray.o, ray.d); })));
+  if (!pointer) return false;
+  // Flat: the panel's screen box is the span of its controls' on-screen boxes.
+  const screen = menu.hands.targetsOnScreen(), boxes = parts.map((it) => screen[it.id]).filter(Boolean);
+  return boxes.length > 0 && pointer.x >= Math.min(...boxes.map((b) => b.left)) && pointer.x <= Math.max(...boxes.map((b) => b.right))
+    && pointer.y >= Math.min(...boxes.map((b) => b.top)) && pointer.y <= Math.max(...boxes.map((b) => b.bottom));
+}
+menu.app.on("update", (/** @type {number} */ dt) => {
+  const want = panelEngaged() ? 1 : REST_OPACITY;
+  panelOpacity += (want - panelOpacity) * Math.min(1, dt * 12);
+  if (Math.abs(want - panelOpacity) < .005) panelOpacity = want;
+  for (const it of parts) it.fade = panelOpacity;
+});
+
 /** Flat: keep the panel on screen while hosted play moves the camera (integration home-kit framing). */
 const inverse = new pc.Quat(), localTmp = new pc.Vec3();
 menu.app.on("prerender", () => {
@@ -373,6 +401,6 @@ menu.app.on("prerender", () => {
 });
 build();
 
-Object.assign(window, { __knee: { state, pairs, pair, game, menu, kit, get pose() { return pose; }, get parts() { return parts; }, settingsJson,
+Object.assign(window, { __knee: { state, pairs, pair, game, menu, kit, get pose() { return pose; }, get parts() { return parts; }, get opacity() { return panelOpacity; }, settingsJson,
   part: (/** @type {string} */ name) => parts.find((it) => it.key === name) ?? null } });
 void playFlat();
