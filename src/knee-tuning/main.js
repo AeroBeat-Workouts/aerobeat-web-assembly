@@ -14,7 +14,7 @@ import { createSimulatedAthlete } from "./hands.js";
 /* global __AEROBEAT_THEME_KITS__ */
 const LEVEL_NAMES = /** @type {Record<string,string>} */ ({ Easy: "Easy", Normal: "Normal", Hard: "Hard", Expert: "Expert", ExpertPlus: "Expert+" });
 const MODES = /** @type {const} */ (["flow", "boxing"]);
-const state = { mode: /** @type {"flow"|"boxing"} */ ("flow"), level: "Easy", status: "Loading the song from BeatSaver…" };
+const state = { mode: /** @type {"flow"|"boxing"} */ ("flow"), level: "Easy", kneesOnly: false, status: "Loading the song from BeatSaver…" };
 
 // ---------------------------------------------------------------------------
 // Settings: every mode × difficulty pair keeps its own values.
@@ -83,8 +83,9 @@ const session = () => game.graph.gameplay.getSnapshot().session;
 async function ready() { await game.lifecycleIntentTail; await game.refreshLibrary(); if (game.pendingLibrarySelection) await game.pendingLibrarySelection; await game.lifecycleIntentTail; }
 const loadBeat = async () => { await song.audioReady; if (game.graph.audio.getSource()?.id !== `${song.content.getSnapshot().packageId}:audio`) await game.loadSelectedAudio(); };
 const xrOn = () => Boolean(menu.xr?.active);
-const chosenChart = () => song.variantId(state.mode, state.level, xrOn());
-const label = () => `${state.mode === "flow" ? "Flow" : "Boxing"} ${LEVEL_NAMES[state.level]}`;
+const chosenChart = () => song.variantId(state.mode, state.level, xrOn(), state.kneesOnly);
+const pairLabel = () => `${state.mode === "flow" ? "Flow" : "Boxing"} ${LEVEL_NAMES[state.level]}`;
+const label = () => `${pairLabel()}${state.kneesOnly ? " (knees only)" : ""}`;
 const hostedIdle = async () => { for (let i = 0; i < 100 && (game.hostedVr || game.hostedFlat || game.hostedPlayEnding); i += 1) await new Promise((done) => setTimeout(done, 50)); };
 const playFlat = () => run(async () => {
   if (xrOn()) return;
@@ -122,7 +123,7 @@ menu.xr.onChange(() => {
 });
 game.addEventListener("aerobeat-hosted-play-end", (/** @type {CustomEvent} */ event) => {
   if (event.detail?.reason !== "completed") return;
-  // The song loop runs eight times, then starts over from the lead-in.
+  // The song loop runs eight times, then starts over from the lead-in (Knees only included, so it never ends).
   void (xrOn() ? playVr() : playFlat());
 });
 
@@ -136,7 +137,7 @@ const retime = () => run(async () => {
   await game.prepareFutureKneeContent(); game.configureGameplayFromContent(true);
   await game.resume(); game.setMenuOpen(false); say("New timing applies from the next knee strike");
 });
-/** Mode or level changed: swap to that chart through the game's own paused variant change. */
+/** Mode, level or Song/Knees only changed: swap to that chart through the game's own paused variant change. */
 const switchChart = () => run(async () => {
   await countedIn();
   song.update({ level: state.level }); game.kneeStrikeTuning = tuning();
@@ -157,24 +158,24 @@ function download() {
 // ---------------------------------------------------------------------------
 // The panel: one world-space menu-kit panel.
 // ---------------------------------------------------------------------------
-/** @typedef {{label:string,key:keyof Pair,step:number,min:number,max:number,unit:string,digits?:number,apply:()=>unknown,set?:(p:Pair,v:number)=>void}} Stepper */
+/** @typedef {{label:string,key:keyof Pair,help:string,step:number,min:number,max:number,unit:string,digits?:number,apply:()=>unknown,set?:(p:Pair,v:number)=>void}} Stepper */
 /** @type {Stepper[]} */
 const steppers = [
-  { label: "Ring lead", key: "ringLeadMs", step: 100, min: 700, max: 5000, unit: "ms", apply: retime,
+  { label: "Ring lead", key: "ringLeadMs", help: "How long before the strike your hands should be in the rings.", step: 100, min: 700, max: 5000, unit: "ms", apply: retime,
     set: (p, v) => { p.ringLeadMs = Math.max(v, p.slamMs + 100); p.prepMs = Math.max(p.prepMs, p.ringLeadMs + 100); } },
-  { label: "Prep", key: "prepMs", step: 100, min: 1200, max: 6000, unit: "ms", apply: retime,
+  { label: "Prep", key: "prepMs", help: "How long before the strike you start lifting your hands to the rings.", step: 100, min: 1200, max: 6000, unit: "ms", apply: retime,
     set: (p, v) => { p.prepMs = Math.max(v, p.slamMs + 200); p.ringLeadMs = Math.min(p.ringLeadMs, p.prepMs - 100); } },
-  { label: "Spawn distance", key: "spawnDistanceWorldUnits", step: 1, min: 3, max: 72, unit: "", digits: 1, apply: relook },
-  { label: "Fly-in height", key: "flyInHeightWorldUnits", step: 1, min: 0, max: 50, unit: "", apply: relook },
-  { label: "Fly-in time", key: "flyInMs", step: 100, min: 100, max: 3000, unit: "ms", apply: relook },
-  { label: "Speed", key: "speedScale", step: .1, min: .3, max: 3, unit: "×", digits: 1, apply: relook },
-  { label: "Size", key: "sizeScale", step: .1, min: .4, max: 2.5, unit: "×", digits: 1, apply: relook },
-  { label: "Ring hold", key: "holdDurationMs", step: 10, min: 10, max: 400, unit: "ms", apply: retime },
-  { label: "Slam time", key: "slamMs", step: 50, min: 200, max: 1200, unit: "ms", apply: retime,
+  { label: "Spawn distance", key: "spawnDistanceWorldUnits", help: "How far away the knee target first appears.", step: 1, min: 3, max: 72, unit: "", digits: 1, apply: relook },
+  { label: "Fly-in height", key: "flyInHeightWorldUnits", help: "How high up the target drops in from.", step: 1, min: 0, max: 50, unit: "", apply: relook },
+  { label: "Fly-in time", key: "flyInMs", help: "How long the target takes to drop in.", step: 100, min: 100, max: 3000, unit: "ms", apply: relook },
+  { label: "Speed", key: "speedScale", help: "How fast the target moves toward you.", step: .1, min: .3, max: 3, unit: "×", digits: 1, apply: relook },
+  { label: "Size", key: "sizeScale", help: "How big the knee target looks.", step: .1, min: .4, max: 2.5, unit: "×", digits: 1, apply: relook },
+  { label: "Ring hold", key: "holdDurationMs", help: "How long your hands must rest in the rings.", step: 10, min: 10, max: 400, unit: "ms", apply: retime },
+  { label: "Slam time", key: "slamMs", help: "How long before the strike your hands start coming down.", step: 50, min: 200, max: 1200, unit: "ms", apply: retime,
     set: (p, v) => { p.slamMs = Math.min(v, p.ringLeadMs - 100); } },
-  { label: "Hit window", key: "contactToleranceMs", step: 10, min: 40, max: 300, unit: "ms", apply: retime },
-  { label: "Closeness", key: "closeness", step: .02, min: .1, max: .8, unit: "", digits: 2, apply: retime },
-  { label: "Hand gap", key: "handSpreadAtKnee", step: .02, min: 0, max: .5, unit: "", digits: 2, apply: retime }
+  { label: "Hit window", key: "contactToleranceMs", help: "How far off the beat the strike can be and still count.", step: 10, min: 40, max: 300, unit: "ms", apply: retime },
+  { label: "Closeness", key: "closeness", help: "How close your hands must stay to the rings and the path down.", step: .02, min: .1, max: .8, unit: "", digits: 2, apply: retime },
+  { label: "Hand gap", key: "handSpreadAtKnee", help: "How far apart your hands end up at the knee.", step: .02, min: 0, max: .5, unit: "", digits: 2, apply: retime }
 ];
 /** @param {Stepper} s */
 const shown = (s) => `${pair()[s.key].toFixed(s.digits ?? 0)}${s.unit ? (s.unit === "×" ? "×" : ` ${s.unit}`) : ""}`;
@@ -185,6 +186,11 @@ function nudge(s, sign) {
   for (const row of rows) row.redraw();
   void s.apply();
 }
+
+const PLAYS = /** @type {const} */ ([[false, "Song", "Play the song with its notes and knee strikes."], [true, "Knees only", "Only knee strikes, over and over, to the same song."]]);
+const IDLE_HELP = "Point at a setting to see what it does.";
+/** @type {Map<any,string>} */ let helpFor = new Map();
+let helpText = IDLE_HELP;
 
 const modeDurations = createTransitionCueTimeline([]).durations;
 /** Copied from the playlist preview (web-ui preview-mode-icons.js). */
@@ -204,16 +210,17 @@ const REACH_MIN = .2, REACH_MAX = 1.4, AHEAD_MIN = .1, VR_DEPTH = .6, FLAT_SCALE
 /** @type {any[]} */ let tiles = [];
 /** @type {any} */ let heading = null;
 /** @type {any} */ let vrButton = null;
+/** @type {any} */ let helpLine = null;
 /** @type {any} */ let pose = null;
 /** @type {(() => void) | null} */ let offGrab = null;
 
 function build() {
   for (const it of parts) kit.remove(it);
   pose?.release(); offGrab?.(); offGrab = null; pose = null;
-  parts = []; rows = []; tiles = [];
+  parts = []; rows = []; tiles = []; helpFor = new Map();
   const m = kit.metrics, vr = m.id === "vr", k = m.TARGET_MIN, g = Math.round(m.TARGET_GAP / 2), pad = m.TARGET_GAP;
   const colW = Math.round(k * 7.2), W = 2 * colW + g + 2 * pad, headH = Math.round(m.BODY * 1.4 + m.TEXT_MIN * 1.5);
-  const H = 10 * k + 10 * g + headH + 2 * pad;
+  const helpH = Math.round(m.TEXT_MIN * 1.8), H = 11 * k + 12 * g + headH + helpH + 2 * pad;
   const layout = kit.layout, cx = vr ? 800 : 800 + layout.width / 2 - 24 - W * FLAT_SCALE / 2, cy = 500, f = vr ? 1 : FLAT_SCALE;
   const depth = vr ? VR_DEPTH : 1.8, left = -W / 2 + pad, top = -H / 2 + pad, inner = W - 2 * pad;
   /** @param {string} name @param {number} x @param {number} y @param {number} w @param {number} h @param {(g:CanvasRenderingContext2D,w:number,h:number,it:any)=>void} draw @param {((it:any)=>void)} [onSelect] */
@@ -226,16 +233,29 @@ function build() {
   bg.layoutScale = f; parts.unshift(bg);
   let y = top;
   vrButton = add("knee-vr", left, y, inner, k, (c, w, h) => { rowBackground(c, w, h); centred(c, xrOn() ? "Exit VR" : "Enter VR", w, h, palette.highlight); }, () => toggleVr());
+  helpFor.set(vrButton, "Switch between the headset and the screen.");
+  y += k + g;
+  // Song, or an endless loop of knee strikes only.
+  const playW = (inner - g) / 2;
+  PLAYS.forEach(([knees, name, help], i) => {
+    const tile = add(`knee-play-${knees ? "knees" : "song"}`, left + i * (playW + g), y, playW, k, (c, w, h) => {
+      rowBackground(c, w, h); centred(c, name, w, h, state.kneesOnly === knees ? palette.highlight : palette.text);
+      if (state.kneesOnly === knees) { c.fillStyle = palette.highlight; c.fillRect(12, h - m.STROKE_MIN, w - 24, m.STROKE_MIN); }
+    }, () => { if (state.kneesOnly === knees) return; state.kneesOnly = knees; redrawAll(); void switchChart(); });
+    tiles.push(tile); helpFor.set(tile, help);
+  });
   y += k + g;
   // Mode tiles beside the difficulty choices, as on the playlist preview.
   const modeW = Math.round(k * 3.2), diffX = left + modeW + g, diffW = inner - modeW - g, cellW = (diffW - 2 * g) / 3;
   MODES.forEach((mode, i) => {
+    const help = mode === "flow" ? "Play Flow: swing through the notes." : "Play Boxing: punch the targets.";
     tiles.push(add(`knee-mode-${mode}`, left, y + i * (k + g), modeW, k, (c, w, h) => {
       const r = Math.min(28, h / 2); rr(c, 0, 0, w, h, r); c.fillStyle = "#0B4566"; c.fill();
       if (state.mode === mode) { const line = strokeWidth(3, m); rr(c, line / 2, line / 2, w - line, h - line, r); c.strokeStyle = palette.highlight; c.lineWidth = line; c.stroke(); }
       const art = h * .62; drawPreviewModeIcon(c, mode, 12 + art / 2, h / 2, art, 1, m.STROKE_MIN);
       T(c, mode === "flow" ? "Flow" : "Boxing", 24 + art, h / 2 + m.BODY * .36, { size: m.BODY, color: "#FFFFFF", max: w - art - 32 });
     }, () => { if (state.mode === mode) return; state.mode = mode; redrawAll(); void switchChart(); }));
+    helpFor.set(tiles.at(-1), help);
   });
   kneeDifficulties.forEach((level, i) => {
     const col = i % 3, row = Math.floor(i / 3);
@@ -243,25 +263,31 @@ function build() {
       rowBackground(c, w, h); centred(c, LEVEL_NAMES[level], w, h, state.level === level ? palette.highlight : palette.text);
       if (state.level === level) { c.fillStyle = palette.highlight; c.fillRect(12, h - m.STROKE_MIN, w - 24, m.STROKE_MIN); }
     }, () => { if (state.level === level) return; state.level = level; redrawAll(); void switchChart(); }));
+    helpFor.set(tiles.at(-1), "Pick a difficulty. Each one keeps its own settings.");
   });
   y += 2 * k + 2 * g;
   heading = add("knee-heading", left, y, inner, headH, (c, w) => {
-    T(c, `${label()} knee settings`, 8, m.BODY * 1.05, { size: m.BODY, color: palette.text, max: w - 16 });
+    T(c, `${pairLabel()} knee settings`, 8, m.BODY * 1.05, { size: m.BODY, color: palette.text, max: w - 16 });
     T(c, state.status, 8, m.BODY * 1.4 + m.TEXT_MIN * 1.05, { size: m.TEXT_MIN, weight: 400, color: palette.mutedText, max: w - 16 });
   });
   y += headH + g;
   steppers.forEach((s, i) => {
     const x = left + (i % 2) * (colW + g), ry = y + Math.floor(i / 2) * (k + g), mid = colW - 2 * k - 2 * g;
     const sign = (/** @type {string} */ glyph) => (/** @type {CanvasRenderingContext2D} */ c, /** @type {number} */ w, /** @type {number} */ h) => { rowBackground(c, w, h); centred(c, glyph, w, h, palette.highlight); };
-    add(`knee-${s.key}-less`, x, ry, k, k, sign("−"), () => nudge(s, -1));
-    rows.push(add(`knee-${s.key}`, x + k + g, ry, mid, k, (c, w, h) => {
+    const less = add(`knee-${s.key}-less`, x, ry, k, k, sign("−"), () => nudge(s, -1));
+    // The value row is a hover target too, so pointing anywhere on a setting explains it.
+    const row = add(`knee-${s.key}`, x + k + g, ry, mid, k, (c, w, h) => {
       fitText(c, s.label, 10, h / 2 + m.TEXT_MIN * .36, { size: m.TEXT_MIN, weight: 400, color: palette.mutedText, max: w * .52 });
       fitText(c, shown(s), w - 10, h / 2 + m.BODY * .36, { size: m.BODY, align: "right", color: palette.text, max: w * .44 });
-    }));
-    add(`knee-${s.key}-more`, x + k + g + mid + g, ry, k, k, sign("+"), () => nudge(s, 1));
+    }, () => {});
+    const more = add(`knee-${s.key}-more`, x + k + g + mid + g, ry, k, k, sign("+"), () => nudge(s, 1));
+    rows.push(row); for (const part of [less, row, more]) helpFor.set(part, s.help);
   });
   y += 6 * k + 6 * g;
-  add("knee-download", left, y, inner, k, (c, w, h) => { rowBackground(c, w, h); centred(c, "Download JSON", w, h, palette.highlight); }, download);
+  helpLine = add("knee-help", left, y, inner, helpH, (c, w, h) => fitText(c, helpText, w / 2, h / 2 + m.TEXT_MIN * .36,
+    { size: m.TEXT_MIN, weight: helpText === IDLE_HELP ? 400 : 700, align: "center", color: helpText === IDLE_HELP ? palette.mutedText : palette.text, max: w - 16 }));
+  y += helpH + g;
+  helpFor.set(add("knee-download", left, y, inner, k, (c, w, h) => { rowBackground(c, w, h); centred(c, "Download JSON", w, h, palette.highlight); }, download), "Save every setting to a file.");
   if (vr) {
     pose = worldPose(parts, cx, cy, W, H, depth);
     offGrab = menu.xr.onGrab((/** @type {any} */ o, /** @type {any} */ d, /** @type {unknown} */ source) => pose.grab(o, d, source));
@@ -380,6 +406,9 @@ menu.app.on("update", (/** @type {number} */ dt) => {
   panelOpacity += (want - panelOpacity) * Math.min(1, dt * 12);
   if (Math.abs(want - panelOpacity) < .005) panelOpacity = want;
   for (const it of parts) it.fade = panelOpacity;
+  // One line on the panel explains the setting under the mouse or the VR ray.
+  const hovered = parts.find((it) => it.target?.hover && helpFor.has(it)), next = hovered ? /** @type {string} */ (helpFor.get(hovered)) : IDLE_HELP;
+  if (next !== helpText) { helpText = next; helpLine?.redraw(); }
 });
 
 /** Flat: keep the panel on screen while hosted play moves the camera (integration home-kit framing). */
@@ -401,6 +430,6 @@ menu.app.on("prerender", () => {
 });
 build();
 
-Object.assign(window, { __knee: { state, pairs, pair, game, menu, kit, get pose() { return pose; }, get parts() { return parts; }, get opacity() { return panelOpacity; }, settingsJson,
+Object.assign(window, { __knee: { state, pairs, pair, game, menu, kit, get pose() { return pose; }, get parts() { return parts; }, get opacity() { return panelOpacity; }, get help() { return helpText; }, settingsJson,
   part: (/** @type {string} */ name) => parts.find((it) => it.key === name) ?? null } });
 void playFlat();
