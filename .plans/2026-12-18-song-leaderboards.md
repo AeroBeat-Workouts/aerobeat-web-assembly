@@ -2,7 +2,15 @@
 
 Dec 18, 2026 · aerobeat-web-assembly-xyquq #1933 · owner session-a6479cff-da53-4f1a-9b6c-ea32ca4227c1 for bb75 · goal cap Maximum safe integer. Derrick approved feia6 at 10:46 AM ET; approval and Create correction recorded verbatim and summarized respectively on xyquq. Build approved by bb75. Backend 2 confirmed the installed API at 5:44 PM ET: 4fcda894, revision 0e4791d8-8b6a-40bb-9e2a-5847336f332f, health 6/6 before and after. Both Latest Guest Preview and Search checks passed. Mix points and whole-song accuracy verified locally. 467 integrated 79288db6 in 878a3fc7. Next: confirm served Mix Results and capture scheduled playlist Results, reopened Personal and matching Global response/render (55fdl #1904 and 55fdl.3 #1911). Installed score retention, authorized uploads and catalog reconciliation remain open. Accuracy explained (owum2); no scoring change. Spark-D synthetic upload and score retention passed locally. No Pico builds or services tonight. Guest Search 570 completed on local Game 5bad5295 with installed reads. Review the scored flow independently before asking 467 to publish. Keep synthetic score writes on the isolated local service only. Keep playlist boards accessible. Bases from 467: Game 2609a820, SDK 4a9e8d42, Demo adb14347. Topic review/xyquq-song, Demo review/xyquq-demo. No deployment or independent shared workouts.
 
-## Current work — Dec 23, 2:38 PM ET
+## Current work — Dec 23, 2:50 PM ET
+
+Radio #2169 server `e8b8cfa8` installed at 2:50 PM ET. One anonymous production clock request returned 200, no-store and a current server time in 2.26 seconds. da7f and bb75 notified. Owner a647: finish the health watch against revision `3580bca0-2233-4eac-a83b-51ade6cfaca3`. Rollback is #2234 `72356389`. Never repeat either submission. Fresh QA a4cf84c0 found no blocking defect in the extracted handler, package diff or Pro and nightly boundaries. No proof yet of a fresh production schedule or signed playback. Future days only. A repeat nightly run could skip the catalog scan earlier when both days already exist; no change to release scope.
+
+#2234 watch finished at 2:49:32 PM ET: 372 Lambda invocations without errors or throttles, 355 requests across eight reporting Gateway minutes without 5xx. Revision verified before Radio. Authorized Personal read still awaits a new winning native song.
+
+#2244 server `e880ad0` pushed separately, NOT installed. Spark D passed 56 Friends and 56 board, workout and Radio checks. The rotation test now confirms refusal before handle setup and success after. Personal station totals remain available without social rows. Per bb75, wait for the Radio client and then 1916’s 403 recovery client on Latest before pairing the server change. 1916 was asked to route missing handles to existing setup. No renames or backfill.
+
+### Earlier status — 2:38 PM ET
 
 #458 is served on Latest Game (Assembly `50e15cd6`, UI `412e74d1`). After bb75 gave the go-ahead, a647 installed fmzs2.2 #2234 `72356389` at 2:32:10 PM ET. The health watch is running. Do not resubmit. One authorized Personal read still needs a new winning native song. No independent sign-in or runs.
 
