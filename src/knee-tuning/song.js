@@ -102,7 +102,7 @@ export function createTuningSong(choices, audio) {
   const authoring = { getSnapshot: () => ({ state: "idle", progress: 0 }), subscribe: () => () => {}, listPackages: async () => [summary], estimateStorage: async () => ({ usageBytes: 0, quotaBytes: 1024 }), loadPackage: async (/** @type {unknown} */ handle) => ({ handle, package: {} }), cancel() {}, destroy() {} };
   return { content, authoring, audioReady, contacts, annotations, chartFor: () => chart(selected), mode: () => selected.mode, level,
     /** Where this level's ordinary notes appear, as the game draws them (reaction time at 0.006 units per ms). */
-    spawnDistanceWorldUnits: () => /** @type {any} */ (fixture.difficulties)[level()].spawnTiming.reactionTimeMs * .006,
+    spawnDistanceWorldUnits: (/** @type {string} */ difficulty = level()) => /** @type {any} */ (fixture.difficulties)[difficulty].spawnTiming.reactionTimeMs * .006,
     /** The variant to play for this mode and level; Boxing in VR uses the VR chart. */
     variantId: (/** @type {string} */ mode, /** @type {string} */ difficulty, xr = false) => variantFor(difficulty, mode === "flow" ? "flow" : xr ? "boxingVr" : "boxing").variantId,
     select: (/** @type {string} */ id) => choose(id),

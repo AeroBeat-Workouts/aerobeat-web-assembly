@@ -6,22 +6,18 @@
     <meta http-equiv="Content-Security-Policy" content="default-src 'self' blob: data:; connect-src 'self' blob: data: https://r2cdn.beatsaver.com/2359a55a619c55e83377e9a4540172e9a2fd5b3a.zip; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; form-action 'none'">
     <title>AeroBeat knee strike tuning</title>
     <style>
-      body{margin:0;display:grid;grid-template-columns:minmax(0,1fr) 370px;block-size:100dvb;font:14px/1.4 system-ui;background:#0c1820;color:#eaf4f8}
-      main{min-inline-size:0;block-size:100dvb}aside{overflow:auto;padding:14px;box-sizing:border-box}
-      h1{font-size:18px;margin:0 0 6px}h2{font-size:14px;margin:16px 0 6px;border-block-start:1px solid #2b4552;padding-block-start:10px}
-      label.row{display:grid;grid-template-columns:1fr 96px 76px;gap:8px;align-items:center;margin-block:5px}
-      select,button,input[type=number]{font:inherit;padding:5px 8px;border-radius:6px;border:1px solid #45616e;background:#15303c;color:inherit}
-      button{cursor:pointer}button.main{background:#1d7fa8;border-color:#1d7fa8}.bar{display:flex;gap:6px;flex-wrap:wrap;margin-block:6px}
-      small{color:#a9c1cc;display:block}.warn{color:#ffd166}.ok{color:#7be0a0}#strip{position:relative;block-size:54px;background:#15303c;border-radius:6px;overflow:hidden;margin-block:6px}
-      #strip div{position:absolute;inset-block:0;font-size:11px;padding:2px 4px;box-sizing:border-box;white-space:nowrap;overflow:hidden}
-      table{border-collapse:collapse;inline-size:100%}td,th{text-align:start;padding:2px 4px}textarea{inline-size:100%;block-size:120px;box-sizing:border-box;background:#08131a;color:inherit}
-      aside#panel{background:#0c1820;color:#eaf4f8}aside#panel :is(select,button,input,textarea){color:#eaf4f8;background:#15303c;-webkit-text-fill-color:#eaf4f8}aside#panel button.main{background:#1d7fa8}aside#panel small{color:#a9c1cc}aside#panel .warn{color:#ffd166}aside#panel .ok{color:#7be0a0}
-      @media(max-width:800px){body{grid-template-columns:1fr;grid-template-rows:55dvb auto;block-size:auto}main{block-size:55dvb}}
+      html,body{margin:0;height:100%;overflow:hidden;background:#8DBDE6}
+      #game{position:fixed;inset:0;z-index:0;visibility:hidden}
+      #game aero-game{display:block;inline-size:100%;block-size:100%}
+      #menu{position:fixed;inset:0;z-index:1}
+      #menu canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+      /* Gameplay draws in the menu world; the game element adds only its HUD. */
+      body.hosted #game{visibility:visible;z-index:2;pointer-events:none}
     </style>
   </head>
   <body>
-    <main></main>
-    <aside id="panel"></aside>
+    <main id="game"></main>
+    <div id="menu"></div>
     <script type="module" src="/src/knee-tuning/main.js"></script>
   </body>
 </html>
