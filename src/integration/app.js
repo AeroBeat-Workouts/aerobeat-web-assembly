@@ -3177,9 +3177,9 @@ function songEnded(run, end, s) {
   }
   run.songs.push(result);
   if (run.workout?.singleSong) run.songPending = s.songPost?.pending;
+  if (run.purpose === 'play' && s.songPost?.pending) (run.historyWrites ??= []).push(s.songPost.pending);
   if (run.purpose === 'play' && end === 'completed') {
     const id = songBoard(run.playlist, run.map)?.id;
-    if (s.songPost?.pending) (run.historyWrites ??= []).push(s.songPost.pending);
     if (id && run.guest && (!auth.athlete || run.accountUnknown)) saveGuestScore(pickerStorage(), `song:${id}`, result.score ?? 0, s.awards);
     if (id && s.songPost?.id === id) {
       const pending = s.songPost.pending;
@@ -3261,7 +3261,8 @@ function backToMenu() {
     if (sameOwner && !run.guest) {
       const expected = run.songs.filter(song => song.end === 'completed').map(song => completionKey('song', song.map));
       if (!partial && isApiPlaylist(playlist)) expected.push(completionKey('playlist', playlist));
-      if (expected.length) completion.afterWorkout(run.workoutOwner, [finish, ...(run.historyWrites ?? [])], expected);
+      // A stopped workout also changes Recent, without a completion to wait for.
+      if (expected.length || run.historyWrites?.length || (partial && finish)) completion.afterWorkout(run.workoutOwner, [finish, ...(run.historyWrites ?? [])], expected);
     }
     if (workout) {
       const last = vertical.lastWorkout = { owner: run.workoutOwner, playlist, pending };

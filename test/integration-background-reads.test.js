@@ -87,7 +87,7 @@ test('opening a screen starts only the queued reads it shows', async () => {
 // The real Home history and Preview reader over the same queue.
 const app = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
 const slice = (from, to) => app.slice(app.indexOf(from), app.indexOf(to));
-const recent = '/v1/library/recent';
+const recent = '/v1/library/recent?partial=1';
 const history = (...ids) => ({ status: 200, body: { plays: ids.map(playlist => ({ kind: 'playlist_play', playlist })) } });
 function home() {
   const w = wire(), shown = [];

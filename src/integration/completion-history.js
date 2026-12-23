@@ -40,10 +40,11 @@ export function createCompletionHistory({ request, refresh, storage, wait = dela
       if (attempt) await wait((400 + Math.random() * 300) * 2 ** (attempt - 1));
       if (current !== batch) return;
       try {
-        const { status, body } = await request('/v1/library/recent');
+        const { status, body } = await request('/v1/library/recent?partial=1');
         if (current !== batch) return;
         if (status !== 200 || !Array.isArray(body?.plays) || !body.plays.every(playKey)) throw Object.assign(new Error('Invalid history'), { status });
-        const keys = new Set(body.plays.map(playKey));
+        // Partly played rows belong in Recent but never earn a completed check.
+        const keys = new Set(body.plays.filter(play => !play.partial).map(playKey));
         // The activity table is eventually consistent. A settled POST alone
         // never earns a check, and an older read cannot erase a known finish.
         for (const key of keys) batch.keys.add(key);

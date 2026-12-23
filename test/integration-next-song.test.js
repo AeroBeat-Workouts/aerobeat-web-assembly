@@ -611,7 +611,7 @@ test('a single from any provider shares its native completion with Recent and Ho
     assert.equal(paths.length, 0);
     song.resolve(201); await tick();
     assert.deepEqual(refreshed, [standalone]);
-    assert.deepEqual(paths.sort(), ['/v1/library/recent', `/v1/me?tz=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`]);
+    assert.deepEqual(paths.sort(), ['/v1/library/recent?partial=1', `/v1/me?tz=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`]);
     assert.equal(f.completion.state('song', standalone), unconfirmed);
     const plays = [{ kind: 'song_play', song: key }];
     recent.resolve({ status: 200, body: { plays } });
