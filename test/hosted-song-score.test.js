@@ -196,7 +196,9 @@ async function hostedSummary(game) {
 test('completed fixed and Auto posts use the song Results grade, accuracy and measured Fever only', async () => {
   const scorePartitions = gameplay.scorePartitions.map(part => ({ ...part, hits: 4, misses: 0, maxCombo: 4 }));
   for (const adaptive of [false, true]) {
-    for (const feverIntervals of [null, [], [[0, .5]]]) {
+    for (const [feverIntervals, expectedFever] of [
+      [null, undefined], [[], false], [[[0, .49]], false], [[[0, .5]], true],
+    ]) {
       let finishes = 0;
       const songFever = { finish() { finishes++; return { feverIntervals }; } };
       const { game, posts } = finish({ adaptive, scorePartitions, songFever,
@@ -208,7 +210,7 @@ test('completed fixed and Auto posts use the song Results grade, accuracy and me
       assert.equal(event.score.accuracy, 100);
       assert.equal(event.score.points, summary.score);
       assert.equal('feverKept' in event.score, feverIntervals !== null);
-      assert.equal(event.score.feverKept, feverIntervals === null ? undefined : feverIntervals.length > 0);
+      assert.equal(event.score.feverKept, expectedFever);
       assert.equal(summary.awards.feverKept, event.score.feverKept);
       if (adaptive) {
         assert.equal(event.accuracy, 90); // Athlete rating is independent of Results.
