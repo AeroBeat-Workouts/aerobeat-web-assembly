@@ -3062,8 +3062,8 @@ async function playSong(run) {
       if ((setup.kneeStrikesEnabled === true) !== knees || setup.obstaclesEnabled !== obstaclesEnabled) setGameSetupSnapshot({ ...setup, kneeStrikesEnabled: knees, obstaclesEnabled });
       songLoading = true;
       const selection = await nextSong.take(run, map, via, options);
-      songLoading = false;
       check();
+      songLoading = false;
       // wky7j: this is now the playing song; send its deferred background pick once.
       const owedPick = run.owedPicks?.get(map);
       run.owedPicks?.delete(map);
