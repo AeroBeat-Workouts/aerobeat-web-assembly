@@ -16,21 +16,22 @@ const { gameplayAssets, resolveGameplayAssetUrl } = await import(pathToFileURL(r
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const inventory = JSON.parse(readFileSync(resolve(rendererPath, "assets/gameplay/0.0.13/inventory.v1.json"), "utf8"));
 const kneePaths = ["grabber", "target", "trail"].map((name) => `assets/knee-strike/dcad70e4/${name}.glb`);
+const laneChangePaths = ["double-chevron-v1", "outlined-orb-v1"].map((name) => `assets/lane-change/v1/${name}.glb`);
 
 test("both staging modes preserve immutable eleven and emit every renderer URL with exact source bytes", () => {
   assert.equal(inventory.expected_asset_count, 11);
   assert.equal(inventory.immutable, true);
   assert.equal(inventory.payload.filter((entry) => entry.path.endsWith(".glb")).length, 11);
-  assert.equal(gameplayAssets.length, 14, "test source must include approved canonical knee metadata");
-  assert.deepEqual(gameplayAssets.filter((asset) => "packagePath" in asset).map((asset) => asset.packagePath), kneePaths);
+  assert.equal(gameplayAssets.length, 16, "test source must include approved canonical knee and lane-change metadata");
+  assert.deepEqual(gameplayAssets.filter((asset) => "packagePath" in asset).map((asset) => asset.packagePath), [...kneePaths, ...laneChangePaths]);
   for (const includeMetadata of [false, true]) {
     const staged = collectRendererBuildAssets(rendererPath, { includeMetadata });
     const byUrl = new Map(staged);
     assert.equal(byUrl.size, staged.length);
-    assert.equal(staged.length, (includeMetadata ? inventory.payload.length : 11) + 3);
+    assert.equal(staged.length, (includeMetadata ? inventory.payload.length : 11) + 5);
     const expected = new Set([
       ...inventory.payload.filter((entry) => includeMetadata || entry.path.endsWith(".glb")).map((entry) => `assets/gameplay/0.0.13/${entry.path}`),
-      ...kneePaths
+      ...kneePaths, ...laneChangePaths
     ]);
     assert.deepEqual(new Set(byUrl.keys()), expected);
     for (const [url, bytes] of staged) assert.deepEqual(bytes, readFileSync(resolve(rendererPath, url)), url);
@@ -51,7 +52,7 @@ function fixture(t) {
   t.after(() => rmSync(directory, { recursive: true, force: true }));
   const paths = [
     ...inventory.payload.map((entry) => `assets/gameplay/0.0.13/${entry.path}`),
-    "assets/gameplay/0.0.13/inventory.v1.json", "assets/gameplay/0.0.13/proof.v1.json", ...kneePaths
+    "assets/gameplay/0.0.13/inventory.v1.json", "assets/gameplay/0.0.13/proof.v1.json", ...kneePaths, ...laneChangePaths
   ];
   for (const path of paths) {
     const target = resolve(directory, path);
