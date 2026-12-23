@@ -1,5 +1,9 @@
 # Restore Home weekly workout progress
 
+## Dec 23 — signed totals displayed; interaction check pending
+
+Publisher 81cf’s installed e4ba33dd run showed Time and Calories change from missing to 0h:16m and 1 without editing Home. See AeroBeat `.review/signed23/corrected.log` lines 2–6 and 92–102. Independent reviewer 6ea4d8a4 confirmed the result. No signed images were retained. Guest clicks passed on the earlier build only. The shared stats draw code has no action, but this run did not test hit targets. Route the remaining installed read-only check through 81cf, not archived 467. No new account access authorized here.
+
 ## Dec 22 — waiting for signed Home totals from integration owner 467
 
 12:21 AM ET: Guest Game `DgHAThbA` passed 5/5 on desktop and emulated phone. Stats stayed read-only and carousel navigation worked. Desktop Activity remained unavailable. Demo `G1-SW2b-` was unchanged and not rerun. Evidence: `/tmp/home-b1916/latest220019`.
