@@ -480,6 +480,17 @@ function resultsFixture(xr = false, multiple = false) {
   return f;
 }
 
+test('Playlist Complete borrows song covers inside the Results route, before cache retirement', async () => {
+  const f = resultsFixture(), c = f.context;
+  const cover = { coverTexture: {} }, order = [];
+  c.state.lastResult.workout = { songs: [{ coverUrl: 'song.png', coverVariants: { ktx256: 'song.ktx2' } }] };
+  c.state.coverCache = { beginRoute() { order.push('begin'); return () => order.push('commit'); } };
+  c.menuArtwork = (url, variants) => { order.push(variants.ktx256); return cover; };
+  await c.showResults();
+  assert.deepEqual(order, ['begin', 'song.ktx2', 'commit']);
+  assert.equal(gameplayScreen(f, 'results').view.workout.songs[0].cover, cover);
+});
+
 test('actual Results mounts common route immediately, preserves real summary and routes existing replay/Test/Home policies', async () => {
   for (const xr of [false, true]) for (const multiple of [false, true]) {
     const f = resultsFixture(xr, multiple), c = f.context, r = c.state.lastResult;
