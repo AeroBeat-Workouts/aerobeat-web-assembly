@@ -577,6 +577,13 @@ async function openJourney(journey, { touch = false, xr = false, camera = false,
   // Reduced motion keeps captures stable; journeys that check an animation opt out.
   const context = await browser.newContext({ viewport: captureViewport, reducedMotion: motion ? 'no-preference' : 'reduce', ...(touch ? { hasTouch: true } : {}) });
   const mediaPipeRequests = observeFeatureMediaPipeRequests(context); // Cold page AND worker requests, before newPage/navigation.
+  // Slot-2 alias: the browser keeps the API's allowed origin (AEROBEAT_E2E_BROWSER_ORIGIN, e.g. localhost:5173)
+  // while this run's own server listens on AEROBEAT_E2E_PORT; same served bytes, forwarded unchanged.
+  const listenPort = process.env.AEROBEAT_E2E_PORT, aliasOrigin = process.env.AEROBEAT_E2E_BROWSER_ORIGIN;
+  if (server && listenPort && aliasOrigin && new URL(aliasOrigin).port !== listenPort) await context.route(`${aliasOrigin}/**`, async (route) => {
+    const u = new URL(route.request().url()); u.host = `127.0.0.1:${listenPort}`;
+    await route.fulfill({ response: await route.fetch({ url: u.href }) });
+  });
   if (vrSmoke) await context.route('**/*', async route => {
     // Guest smoke is read-only real network, never a mocked response or generation/write call.
     if (!['GET', 'HEAD', 'OPTIONS'].includes(route.request().method())) { await route.abort('blockedbyclient'); return; }
