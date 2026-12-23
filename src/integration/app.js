@@ -1640,7 +1640,7 @@ async function openStation(id) {
   const from = vertical.route;
   const stations = getStations();
   if (!await stations.open(id)) return;
-  if (vertical.route !== from || state.mode !== "menu") { stations.close(); return; }
+  if (vertical.route !== from || state.mode !== "menu") { if (vertical.route !== "station") stations.close(); return; }
   vertical.stationId = id; vertical.error = "";
   showRound5("station");
 }
