@@ -7751,9 +7751,12 @@ function markLaneChangeFinals(targets, timeline) {
   const turns = (timeline?.cues ?? []).filter((cue) => cue.kind === "left" || cue.kind === "right");
   if (!turns.length) return targets;
   const marks = new Map();
+  let previousCutMs = -Infinity;
   for (const cue of turns) {
     let last = -Infinity;
-    for (const t of targets) if ((t.kind === "punch" || t.kind === "flow") && t.beatCenterMs >= cue.startMs - 6000 && t.beatCenterMs < cue.endMs && t.beatCenterMs > last) last = t.beatCenterMs;
+    const fromMs = Math.max(previousCutMs, cue.startMs - 6000);
+    previousCutMs = cue.endMs;
+    for (const t of targets) if ((t.kind === "punch" || t.kind === "flow") && t.beatCenterMs >= fromMs && t.beatCenterMs < cue.endMs && t.beatCenterMs > last) last = t.beatCenterMs;
     if (last === -Infinity) continue;
     for (const t of targets) if ((t.kind === "punch" || t.kind === "flow") && t.beatCenterMs === last) marks.set(t.id, cue.kind);
   }
