@@ -167,7 +167,7 @@ export function renderLibraryV2(kit, initial, actions) {
   // A failed or slow lookup must not hide a played song for the whole visit.
   async function retryRecent(attempt, current) {
     for (const wait of RECENT_RETRY_MS) {
-      await new Promise(resolve => setTimeout(resolve, wait));
+      await actions.wait(wait);
       if (!current()) return;
       const { rows, missing } = await attempt();
       if (!current()) return;
@@ -202,7 +202,7 @@ export function renderLibraryV2(kit, initial, actions) {
         const attempt = () => recent(plays, view, actions, current, resolved);
         const first = await attempt();
         rows = first.rows;
-        if (first.missing) retry = attempt;
+        if (first.missing && actions.wait) retry = attempt;
       } else {
         const response = await actions.request(paths.get(filter));
         if (!current()) return;
