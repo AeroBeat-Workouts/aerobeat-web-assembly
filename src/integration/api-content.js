@@ -365,14 +365,9 @@ function requireSelectedProfile(response, selector) {
   if (Object.keys(profile).length !== 4 || !Object.keys(requested).every(key => profile[key] === requested[key])) throw new Error("selected workout profile mismatch or unavailable");
 }
 
-/** la63h: a definitive selected miss (not found, failed generation, no package
- * family, no lane changes). Informational only: the error still surfaces and
- * nothing substitutes another mode. Denials (401/403), rate limits, 5xx and
- * network errors are never marked.
- * @param {string} reason */
-const variantUnavailable = (reason) => Object.assign(new Error(reason), { variantUnavailable: true });
-
-/** @param {ApiResponse} response @param {boolean} [selected] */
+/** Mark definitive selected misses and failed generation, not playable charts
+ * with unavailable settings. The error still surfaces without a mode fallback.
+ * @param {ApiResponse} response @param {boolean} [selected] */
 function preparationServiceError(response, selected = false) {
   return Object.assign(new Error(serviceReason(response)), { signInRequired: response.status === 401,
     ...(selected && (response.status === 404 || response.body?.state === 'failed') && { variantUnavailable: true }) });
@@ -523,7 +518,6 @@ async function cacheSelectedVariant(api, song, selector, signal) {
   const { chartKey, packageSha256 } = metadata.body ?? {};
   if (metadata.status !== 200 || metadata.body?.cache !== 'hit' || typeof chartKey !== 'string' || !chartKey || typeof packageSha256 !== 'string' || !packageSha256) return false;
   requireSelectedProfile(metadata, selector);
-  if (JSON.parse(selector).lane !== 'off' && metadata.body?.laneChangesAvailable === false) return false;
   const path = selectedPath(`${base}/package`, selector), key = selectedPackageKey(packageSha256, path);
   const cache = await songPreparationWait(caches.open('aerobeat-workout-v1'), signal);
   const known = await songPreparationWait(cache.match(key), signal);
@@ -593,7 +587,6 @@ async function resolveSelectedSong(api, song, ports, selector, via) {
     if (metadata.status !== 200) throw preparationServiceError(metadata, true);
     requireSelectedProfile(metadata, selector);
     if (metadata.body?.chartKey !== chartKey || metadata.body?.packageSha256 !== packageSha256) throw new Error("selected workout final identity mismatch");
-    if (JSON.parse(selector).lane !== "off" && metadata.body?.laneChangesAvailable === false) throw variantUnavailable("no lane changes available for this song");
   });
   const path = selectedPath(`${base}/package`, selector);
   const packageRequest = song.provider === 'beatsaver'
@@ -1032,8 +1025,8 @@ export function createApiContent({ game, say, search = globalThis.location?.sear
       }
       return stored;
     },
-    /** Preview: GET-only. true = ready, false = still converting (404 miss),
-     * null = unknown (guest, denial, error, or no lane changes for this song).
+    /** Preview: GET-only. true = ready, 'limited' = ready with unavailable settings,
+     * false = still converting (404 miss), null = unknown (guest, denial or error).
      * @param {ApiMap} map @param {SelectedRecipe} recipe @param {AbortSignal} signal */
     async variantReady(map, recipe, signal) {
       const selector = selectedSelector(recipe);
@@ -1043,7 +1036,8 @@ export function createApiContent({ game, say, search = globalThis.location?.sear
       catch { signal.throwIfAborted(); return null; }
       if (response.status === 404) return false;
       if (response.status !== 200 || response.body?.cache !== 'hit') return null;
-      return JSON.parse(selector).lane !== 'off' && response.body?.laneChangesAvailable === false ? null : true;
+      const { laneChangesAvailable, kneeStrikesAvailable, modeSwitchesAvailable } = response.body;
+      return laneChangesAvailable === false || kneeStrikesAvailable === false || modeSwitchesAvailable === false ? 'limited' : true;
     },
     /** @param {ApiMap} map @param {"daily" | "playlist"} [via]
      * @param {{signal?: AbortSignal, checkpoint?: () => Promise<void>, recipe?: SelectedRecipe | null, beatsaverDifficulty?: number, resumeJob?: import('./next-song.js').SongJob, selectedPick?: import('./next-song.js').SelectedPick, background?: boolean, readOnly?: boolean, prewarmAudio?: boolean, prewarmPrograms?: boolean, onProgress?: (progress: SongProgress) => void, deferPick?: (send: () => void) => void}} [background]
