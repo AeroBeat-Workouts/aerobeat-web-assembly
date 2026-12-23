@@ -1519,7 +1519,7 @@ function searchSongPlaylist(selected) {
 
 function primaryView() {
   const shared = { paid: paidWorkoutAccess(), signedIn: Boolean(auth.athlete), profileIcon: currentProfileIcon(), loading: vertical.busy, error: vertical.error };
-  if (["home", "weekly-goal"].includes(vertical.route)) return { ...shared, ...weekView(), handle: auth.athlete?.friends?.handle, tierLabel: tierLabel(state.athleteTier),
+  if (["home", "weekly-goal"].includes(vertical.route)) return { ...shared, ...weekView(), handle: accountHandle(), tierLabel: tierLabel(state.athleteTier),
     loading: content.playlistOfTheDay.source === "loading" && !contentError, error: vertical.error || contentError,
     daily: ["loading", "empty"].includes(content.playlistOfTheDay.source) ? null : homePlaylistView(content.playlistOfTheDay),
     cards: priorDailies(content).map(homePlaylistView),
@@ -1535,14 +1535,14 @@ function primaryView() {
     // a4to5: every BeatSaver result carries its bookmark state like a playlist tile.
     bookmarked: id => { const m = getSearchController().snapshot.results.find(r => r.mapId === id);
       return m?.versions?.[0] ? playlistSaved(searchSongPlaylist(searchSongFromMap(m))) : null; },
-    handle: auth.athlete?.friends?.handle, tierLabel: tierLabel(state.athleteTier) };
+    handle: accountHandle(), tierLabel: tierLabel(state.athleteTier) };
   if (vertical.route === "preview") {
     const choices = previewChoices(), modifiers = previewModifiers();
     const needsVr = choices.lane !== "off" && !menu.xr.active;
     syncPreviewReadiness();
     const readiness = previewReadinessView(vertical.playlist, previewQueue(vertical.previewOrder ?? vertical.playlist?.maps ?? [], vertical.songEdits), choices);
     const view = { ...shared, ...choices, modifiers, video: videoEnabled(), difficulty: vertical.difficulty, xr: Boolean(menu.xr.active),
-      handle: auth.athlete?.friends?.handle, tierLabel: tierLabel(state.athleteTier),
+      handle: accountHandle(), tierLabel: tierLabel(state.athleteTier),
       obstaclesOff: modifiers.noObstacles ?? !getGameSetupSnapshot().obstaclesEnabled,
       playlist: playlistView(vertical.playlist), page: vertical.page, playDisabled: needsVr || modifiers.locked,
       playLocked: (choices.mode !== "flow" || choices.lane !== "off" || choices.knees === true) && !paidWorkoutAccess(),
@@ -2122,7 +2122,7 @@ function chromeParts(kit) {
     { kind: "pill", name: "strip-settings", x: 904, y: 958, w: 190, h: 58, depth: 1.6, size: 21, label: "Settings", icon: "settings", onSelect: () => showRound5("settings") },
     accountSummarySpec(kit, () => ({
       signedIn: Boolean(auth.athlete),
-      handle: auth.athlete?.friends?.handle,
+      handle: accountHandle(),
       tierLabel: tierLabel(state.athleteTier),
     }), () => { void showAccountPlace(); }),
   ];
@@ -2158,9 +2158,11 @@ function currentProfileIcon() {
   if (profile) return profileIcon(profile.get('profileIconId'), paidWorkoutAccess());
   return guestIcon() ? profileIcon(guestIcon(), false) : undefined;
 }
+// A signed-in account without a handle still gets a header label.
+function accountHandle() { return auth.athlete?.friends?.handle || (auth.athlete ? 'Your account' : undefined); }
 function menuIdentityView(view) {
   return { paid: paidWorkoutAccess(), signedIn: Boolean(auth.athlete), profileIcon: currentProfileIcon(),
-    handle: auth.athlete?.friends?.handle || (auth.athlete ? 'Your account' : undefined), tierLabel: tierLabel(state.athleteTier), ...view };
+    handle: accountHandle(), tierLabel: tierLabel(state.athleteTier), ...view };
 }
 // Validate/persist synchronously; native webcam modes never change gameplay/calibration.
 function setCameraControls(id, _part, _input) {
