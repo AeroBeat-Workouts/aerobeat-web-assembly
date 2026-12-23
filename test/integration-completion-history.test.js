@@ -21,12 +21,22 @@ test('one signed read shares Recent, normalizes song keys and isolates upload an
   assert.equal(h.state('song', track), 'loading');
   assert.equal((await h.recent()).length, 3);
   h.ensure('a');
-  assert.deepEqual(h.calls, ['/v1/library/recent']);
+  assert.deepEqual(h.calls, ['/v1/library/recent?partial=1']);
   assert.equal(h.state('song', track), 'completed');
   assert.equal(h.state('song', { provider: 'upload', songId: 'upload-first', mapId: 'f'.repeat(64) }), 'completed');
   assert.equal(h.state('song', { provider: 'upload', mapId: 'ab12' }), 'not-completed');
   assert.equal(h.state('playlist', { id: 'daily' }), 'completed');
   assert.equal(h.state('playlist', { id: 'ab12' }), 'not-completed');
+});
+
+test('1w7ww: a partly played song or playlist is in Recent but is not completed', async () => {
+  const plays = [{ ...song, partial: true }, { ...list, partial: true }, { kind: 'song_play', song: 'beatsaver:cd34' }];
+  const h = fixture(() => ok(...plays));
+  h.ensure('a');
+  assert.deepEqual(await h.recent(), plays, 'server order is kept');
+  assert.equal(h.state('song', track), 'not-completed');
+  assert.equal(h.state('playlist', { id: 'daily' }), 'not-completed');
+  assert.equal(h.state('song', { mapId: 'cd34' }), 'completed');
 });
 
 test('AeroBeat and BeatSaver completions use independent provider and stable map IDs', async () => {
