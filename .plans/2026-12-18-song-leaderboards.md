@@ -2,7 +2,17 @@
 
 Dec 18, 2026 · aerobeat-web-assembly-xyquq #1933 · owner session-a6479cff-da53-4f1a-9b6c-ea32ca4227c1 for bb75 · goal cap Maximum safe integer. Derrick approved feia6 at 10:46 AM ET; approval and Create correction recorded verbatim and summarized respectively on xyquq. Build approved by bb75. Backend 2 confirmed the installed API at 5:44 PM ET: 4fcda894, revision 0e4791d8-8b6a-40bb-9e2a-5847336f332f, health 6/6 before and after. Both Latest Guest Preview and Search checks passed. Mix points and whole-song accuracy verified locally. 467 integrated 79288db6 in 878a3fc7. Next: confirm served Mix Results and capture scheduled playlist Results, reopened Personal and matching Global response/render (55fdl #1904 and 55fdl.3 #1911). Installed score retention, authorized uploads and catalog reconciliation remain open. Accuracy explained (owum2); no scoring change. Spark-D synthetic upload and score retention passed locally. No Pico builds or services tonight. Guest Search 570 completed on local Game 5bad5295 with installed reads. Review the scored flow independently before asking 467 to publish. Keep synthetic score writes on the isolated local service only. Keep playlist boards accessible. Bases from 467: Game 2609a820, SDK 4a9e8d42, Demo adb14347. Topic review/xyquq-song, Demo review/xyquq-demo. No deployment or independent shared workouts.
 
-## Current work — Dec 23, 2:23 PM ET
+## Current work — Dec 23, 2:38 PM ET
+
+#458 is served on Latest Game (Assembly `50e15cd6`, UI `412e74d1`). After bb75 gave the go-ahead, a647 installed fmzs2.2 #2234 `72356389` at 2:32:10 PM ET. The health watch is running. Do not resubmit. One authorized Personal read still needs a new winning native song. No independent sign-in or runs.
+
+Radio #2169 is not deployed. QA acb55fa7 found no release defect in the earlier package but did not exercise a full fresh nightly run. Spark D rebuilt Radio on #2234 as `e8b8cfa8` (50,495,185 bytes). After restoring the missing test fixture link, packaged Radio passed 17/17 and song Personal and storage passed 29/29. Fresh QA `a4cf84c0-54bd-4102-a974-b41da08299bc` verified running: inspect the combined ZIP, handler, Pro routes and nightly isolation. Next: a647 confirms a clean #2234 watch and exact rollback revision before deploying Radio. Check one production read and notify bb75 and da7f before the client. Pair #2244 separately.
+
+### Earlier status — 2:28 PM ET
+
+Radio ZIP `d45a412a` (50,495,009 bytes) built against rollback `b8241eef`. The first package missed the local day and used an older chart preset. The second shadowed the award timestamp. The corrected package uses installed preset 1.2.3 and passed 17/17 adapted tests plus a separate Tuesday ET full vs partial check. QA `acb55fa7-9411-4f19-882a-1316f294c892` verified running: inspect the actual ZIP, Pro routes, credits and nightly isolation. Next: a647 verifies the release guards and rollback while QA runs. No production change yet.
+
+### Earlier status — 2:23 PM ET
 
 Radio #2169: a647 is packaging only the Radio changes against the installed API. AWS `5efae08` and `bf84a02` are pushed. The existing nightly job builds missing future schedules only, using the existing Scan permission and conditional writes. Spark D passed 14/14 producer checks, 23/23 storage and wiring checks and 36/36 nightly checks. The isolated Radio module imports successfully. Next: exercise the combined ZIP, verify rollback, deploy and check one production read before da7f releases the client. No production change yet. The separate #2234 release still requires #458 publication.
 
