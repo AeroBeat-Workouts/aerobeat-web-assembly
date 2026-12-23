@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**Dec 23, 4:26 PM ET — 0ruxr #1380.** Publish #2254 z0e1o and #2255 8vqkg before gloves. Integrated af08a15f over #2237 as 5249738f on `review/0ruxr-lane23`, preserving gameplay e086258f and UI 788b21b with renderer fadae5d. Not served. Backend3 declined Spark D. Wait for Spark A handoff behind da7f. At handoff, only small project-owned nonprivate inputs and 0cf8-approved synthetic fixtures may be read from D into fresh A scratch. No build or browser on D. Pause Pico at 2.8 GB heap.
+
+On A run both lane test files, flat Guest, emulated VR (six finals, not 23) and AR (portal and HUD follow glass reveal without jumping at the cut). Use `lcf-probe.mjs` and fresh independent review. Publish only after passing. Verify served hashes and Guest, notify bb75, then merge corrected gloves onto the new renderer. Auto-test pause expires at 5 PM ET. Radio gates unchanged.
+
 **Dec 23, 4:23 PM ET — Spark D admission.** Slot 1 is clear, not allocated. Await corrected 6vu.1 gloves and fresh Backend3 permission. Before running, sync and verify the updated publisher guard (`.review/videoafter23/admit.py`), including the current guard PID. Require 120 GiB available at startup during uploads or when uncertain. Only a confirmed upload-free window allows 105 GiB. Keep existing runtime safeguards and yield before the 100 GiB floor.
 
 Dec 23 acceptance tracker: `pico/session-81cfd4e4-cb92-4d8b-81e1-1457b99971a5` owns `guest23-home`, `short23-warning`, `short23-results`, `frame23-flow`, `video23-fill` and `board23-458`. The last three refer to their separate earlier publications, not reruns on #2237.
