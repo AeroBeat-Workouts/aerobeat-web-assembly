@@ -29,7 +29,7 @@ export function collectRendererBuildAssets(rendererPath, { includeMetadata = fal
   if (inventory.expected_asset_count !== 11 || inventory.immutable !== true || glbs.length !== 11) throw new Error("Linked renderer gameplay GLB inventory drifted");
   const legacy = (includeMetadata ? inventory.payload : glbs).map((entry) => ({ ...entry, path: `assets/gameplay/0.0.13/${entry.path}` }));
   // PROTOTYPE lane-change double arrow review assets (not approved).
-  const proto = ["double-head-v1", "outlined-orb-v1"].map((name) => { const path = `assets/lane-change/proto/${name}.glb`, b = readFileSync(resolve(rendererPath, path)); return { path, bytes: b.byteLength, sha256: sha256(b) }; });
+  const proto = ["double-chevron-v1", "outlined-orb-v1"].map((name) => { const path = `assets/lane-change/proto/${name}.glb`, b = readFileSync(resolve(rendererPath, path)); return { path, bytes: b.byteLength, sha256: sha256(b) }; });
   return [...legacy, ...kneeAssets, ...proto].map((entry) => {
     const source = readFileSync(resolve(rendererPath, entry.path));
     if (source.byteLength !== entry.bytes || sha256(source) !== entry.sha256) throw new Error(`Linked renderer gameplay asset drifted: ${entry.path}`);
