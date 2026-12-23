@@ -1599,7 +1599,7 @@ function primaryView() {
       selectedSongId: song ? board?.id : null,
       boardCanCycle: boards.length > 1, charts: vertical.charts, sessionBoard: board && !song && sessionBoards.get(boardKey(vertical.playlist)),
       playlist: vertical.playlist, saved: playlistSaved(vertical.playlist), songEdits: vertical.songEdits, previewOrder: vertical.previewOrder,
-      largeArtwork: largeMenuArtwork, modeScoreLinesForSong: previewModeScoreLines,
+      limitedSongs: readiness.limited, largeArtwork: largeMenuArtwork, modeScoreLinesForSong: previewModeScoreLines,
       imageFor: menuArtwork, providerLogo: imageFor(BRAND_PROVIDER_LOGO_URL), theme, themeAllowed: isThemePickerTier(state.athleteTier),
       themeImage: imageFor(round5ThemePreviews[theme?.id] ?? theme?.previewUrl),
       songAudioPreview: vertical.songAudioPreview?.snapshot() }) };
@@ -2023,42 +2023,46 @@ function parkMenuGameplayWorld() {
 function previewReadinessKey(playlist, queue, choices) {
   const recipe = selectedApiRecipe(createRunRecipe(choices));
   return recipe && playlist && paidWorkoutAccess() && apiContent.signedIn && typeof apiContent.variantReady === "function"
-    ? JSON.stringify([playlist.id ?? null, queue.map(map => map.mapId ?? map.id), recipe, auth.athlete?.athleteId ?? null, state.athleteTier, vertical.charts ?? null, vertical.previewAuthGeneration ?? null])
+    ? JSON.stringify([playlist.id ?? null, queue.map(map => [map.provider, map.mapId ?? map.id, vertical.songEdits?.get(map)?.charts]), recipe, auth.athlete?.athleteId ?? null, state.athleteTier, vertical.charts ?? null, vertical.previewAuthGeneration ?? null])
     : null;
 }
 function syncPreviewReadiness() {
   const playlist = vertical.playlist, choices = previewChoices();
   const queue = previewQueue(vertical.previewOrder ?? playlist?.maps ?? [], vertical.songEdits);
   const key = previewReadinessKey(playlist, queue, choices);
-  if (vertical.previewReadiness?.key === key) return;
+  if (vertical.previewReadiness?.key === key && vertical.previewReadiness.playlist === playlist) return;
   vertical.previewReadiness?.controller.abort();
   vertical.previewReadiness = null;
   if (!key) return;
   const recipe = selectedApiRecipe(createRunRecipe(choices)), controller = new AbortController();
-  const readiness = vertical.previewReadiness = { key, controller, playlist, missing: new Set(), done: false };
+  const readiness = vertical.previewReadiness = { key, controller, playlist, missing: new Set(), limited: new Set(), done: false };
   const songs = queue.filter(map => !map.library && (vertical.songEdits?.get(map)?.charts ?? vertical.charts) !== "beatsaver");
   // A few GETs at a time, so a long playlist never bursts the service.
   const next = songs.values(), worker = async () => {
     for (const map of next) {
       if (controller.signal.aborted) return;
       const song = apiContent.isApiSong(map) ? map : { ...map, provider: "beatsaver", mapId: map.id };
-      if (await apiContent.variantReady(song, recipe, controller.signal).catch(() => null) === false) readiness.missing.add(map);
+      const status = await apiContent.variantReady(song, recipe, controller.signal).catch(() => null);
+      if (status === false) readiness.missing.add(map);
+      if (status === 'limited') readiness.limited.add(map);
     }
   };
   void Promise.all([worker(), worker(), worker(), worker()]).then(() => {
     if (vertical.previewReadiness !== readiness) return;
     readiness.done = true;
-    if (readiness.missing.size) refreshRound5();
+    if (readiness.missing.size || readiness.limited.size) refreshRound5();
   });
 }
 /** Converting songs never block Workout; they only add a hover hint.
- * @returns {{startHint: string | null, missing: Set<object>}} */
+ * @returns {{startHint: string | null, missing: Set<object>, limited: Set<object>}} */
 function previewReadinessView(playlist, queue, choices) {
-  const readiness = vertical.previewReadiness, none = { startHint: null, missing: new Set() };
-  if (!readiness?.done || readiness.playlist !== playlist || readiness.key !== previewReadinessKey(playlist, queue, choices)) return none;
+  const readiness = vertical.previewReadiness;
+  if (!readiness?.done || readiness.playlist !== playlist || readiness.key !== previewReadinessKey(playlist, queue, choices)) {
+    return { startHint: null, missing: new Set(), limited: new Set() };
+  }
   const missing = new Set(queue.filter(map => readiness.missing.has(map)));
-  if (!missing.size) return none;
-  return { startHint: "Start workout - some songs are still converting and may take a few minutes", missing };
+  return { startHint: missing.size ? "Start workout - some songs are still converting and may take a few minutes" : null,
+    missing, limited: readiness.limited };
 }
 function syncPreviewPreparation() {
   const target = vertical.input === "mouse" || !round5Host?.active || game.isConnected === false ? null : speculativeFirstSong();

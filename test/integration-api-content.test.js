@@ -783,10 +783,18 @@ test('la63h: selected package 404 is marked not ready; the same 404 without a re
   }
 });
 
-test('Preview readiness is GET-only: only 404 is converting (false); hit ready; no lanes, denial and transient unknown (null)', async () => {
-  const cases = [[selectedRecipe('off', 'mixed', true), 404, { cache: 'miss' }, false], [selectedRecipe('off', 'mixed', true), 200, { cache: 'hit' }, true],
-    // Lane-unavailable is not "converting": unknown, never false.
-    [selectedRecipe('90', 'flow', false), 200, { cache: 'hit', laneChangesAvailable: false }, null], [selectedRecipe('90', 'flow', false), 200, { cache: 'hit', laneChangesAvailable: true }, true], [selectedRecipe('off', 'flow', true), 403, { code: 'forbidden_tier' }, null],
+test('Preview readiness is GET-only: only ready hits with an explicitly unavailable setting are limited', async () => {
+  const cases = [
+    [selectedRecipe('off', 'mixed', true), 404, { cache: 'miss', modeSwitchesAvailable: false }, false],
+    [selectedRecipe('off', 'mixed', true), 200, { cache: 'miss', kneeStrikesAvailable: false }, null],
+    [selectedRecipe('off', 'mixed', true), 200, { cache: 'hit' }, true],
+    [selectedRecipe('90', 'flow', false), 200, { cache: 'hit', laneChangesAvailable: false }, 'limited'],
+    [selectedRecipe('off', 'flow', false), 200, { cache: 'hit', laneChangesAvailable: false }, 'limited'],
+    [selectedRecipe('off', 'boxing', true), 200, { cache: 'hit', kneeStrikesAvailable: false }, 'limited'],
+    [selectedRecipe('off', 'mixed', true), 200, { cache: 'hit', modeSwitchesAvailable: false }, 'limited'],
+    [selectedRecipe('90', 'mixed', true), 200, { cache: 'hit', laneChangesAvailable: null, kneeStrikesAvailable: 0, modeSwitchesAvailable: 'false' }, true],
+    [selectedRecipe('90', 'flow', false), 200, { cache: 'hit', laneChangesAvailable: true }, true],
+    [selectedRecipe('off', 'flow', true), 403, { code: 'forbidden_tier' }, null],
     [selectedRecipe('off', 'flow', true), 503, { code: 'compute_unavailable', retryable: true }, null]];
   for (const [recipe, status, body, expected] of cases) {
     const calls = [];
@@ -852,15 +860,8 @@ test('selected guests cannot submit requests', async () => {
   await assert.rejects(prepareApiSong(createApiClient({ fetch: noFallback }), map, { recipe: selectedRecipe(), importPackages: noFallback }, noFallback), /Sign in/);
 });
 
-for (const lane of ['90', '360']) test(`negative lane availability rejects ${lane} before source acquisition/import`, async () => {
-  const fixture = await sourceAudioFixture(), recipe = selectedRecipe(lane, 'mixed', true), ready = { ...finalIdentity(recipe, fixture.bundle), laneChangesAvailable: false, message: 'no lane changes available for this song' };
-  const { api, calls } = sourceTransport(fixture, { recipe, override: () => Response.json(ready) });
-  await assert.rejects(prepareApiSong(api, map, { recipe, importPackages: noFallback, importConverted: noFallback }, noFallback), { message: ready.message });
-  assert.equal(calls.length, 3);
-});
-
-for (const background of [false, true]) test(`browser native memory import retains exact source and selected identity (${background ? 'prefetch' : 'foreground'})`, async () => {
-  const fixture = await sourceAudioFixture(), recipe = selectedRecipe('off', 'mixed', true), controller = new AbortController();
+for (const [lane, background] of [['off', false], ['off', true], ['90', false], ['360', true]]) test(`unavailable lane changes retain exact source and selected identity (${lane}, ${background ? 'prefetch' : 'foreground'})`, async () => {
+  const fixture = await sourceAudioFixture(), recipe = selectedRecipe(lane, 'mixed', true), controller = new AbortController();
   const before = structuredClone(fixture.bundle), seen = [];
   const transport = sourceTransport(fixture, { recipe, signal: controller.signal, override: input => {
     if (new URL(input).pathname === '/v1/maps/beatsaver/2144') return Response.json({ ...finalIdentity(recipe, fixture.bundle), laneChangesAvailable: false });
@@ -1218,7 +1219,7 @@ function variantCache(t) {
     delete: async key => entries.delete(String(key)) }; } };
   return entries;
 }
-function variantTransport(fixture, { miss = [], signedIn = true } = {}) {
+function variantTransport(fixture, { miss = [], signedIn = true, metadata = {} } = {}) {
   const calls = [];
   const fetch = async (input, options = {}) => {
     const url = new URL(input), selector = url.searchParams.get('musicalVariants');
@@ -1231,7 +1232,7 @@ function variantTransport(fixture, { miss = [], signedIn = true } = {}) {
       return miss.indexOf(`${variants.mode}/${variants.lane}/${variants.knees}`) % 2 ? Response.json({ code: 'forbidden_tier' }, { status: 403 }) : Response.json({ cache: 'miss' }, { status: 404 });
     }
     if (url.pathname.endsWith('/package')) return Response.json(fixture.bundle);
-    return Response.json({ cache: 'hit', ...finalIdentity({ musicalVariants: variants }, fixture.bundle) });
+    return Response.json({ cache: 'hit', ...finalIdentity({ musicalVariants: variants }, fixture.bundle), ...metadata });
   };
   let imports = 0;
   const content = createApiContent({ fetch, getToken: () => signedIn ? 'unit-token' : null, signedIn: () => signedIn, say() {}, pick: noFallback,
@@ -1239,6 +1240,15 @@ function variantTransport(fixture, { miss = [], signedIn = true } = {}) {
   return { calls, content, imports: () => imports };
 }
 const variant = (mode, lane, knees) => ({ mode, lane, knees });
+
+test('background cache keeps the requested selector when lane changes are unavailable', async t => {
+  const entries = variantCache(t), fixture = await sourceAudioFixture();
+  const h = variantTransport(fixture, { metadata: { laneChangesAvailable: false } });
+  assert.equal(await h.content.cacheVariants(map, [variant('mixed', '90', true)], new AbortController().signal), 1);
+  assert.equal(entries.size, 1);
+  const key = new URL([...entries.keys()][0]);
+  assert.deepEqual(JSON.parse(key.searchParams.get('musicalVariants')), selectedRecipe('90', 'mixed', true).musicalVariants);
+});
 
 test('background variants are GET-only, never imported, and a miss or denial is skipped silently', async t => {
   const entries = variantCache(t), fixture = await sourceAudioFixture();

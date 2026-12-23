@@ -15,7 +15,7 @@ export const releaseDependencyPins = Object.freeze([
   Object.freeze({ name: "@aerobeat/web-renderer", directory: "aerobeat-web-renderer", commit: "48afb3397668593ecb6d1559ec1dc8d7ef2095a3", tree: "f7c90812d92334f25aadb298ceb0c3389a89b33f" }),
   Object.freeze({ name: "@aerobeat/web-gameplay", directory: "aerobeat-web-gameplay", commit: "ec8f62c65c5a188f1f0ef70ae8b57acbbfec5457", tree: "66d01329fc8cae8063bdecb1ad84404395949f87" }),
   Object.freeze({ name: "@aerobeat/web-input", directory: "aerobeat-web-input", commit: "862f50678e8624ef0bd43ffb6d3cf35557e31912", tree: "d4a4007cc0180bb8dd98b4a4444df6282c4b763c" }),
-  Object.freeze({ name: "@aerobeat/web-ui", directory: "aerobeat-web-ui", commit: "f35276db92432715d39a6a53caec8312c5cb2701", tree: "9e81c587527529d10f5841cd933f6b7c140eeaa5" }),
+  Object.freeze({ name: "@aerobeat/web-ui", directory: "aerobeat-web-ui", commit: "ad909c00998774ca530bc0593c829fc8778cb97d", tree: "e4a02d8530933262a3020d245535a7b5c2e03a18" }),
   Object.freeze({ name: "@aerobeat/theme-frutiger-aqua", directory: "aerobeat-theme-frutiger-aqua", commit: "40c6d2824b4dc2582c7d18b6008933d0575b0674", tree: "964cd0795bf97f2a0bea784534179441162a136e" }),
   Object.freeze({ name: "@aerobeat/theme-frutiger-aero", directory: "aerobeat-theme-frutiger-aero", commit: "3bf54e0fc66c9e8c8d9dc31c725385556e943920", tree: "9b1c42703853e111c813a297526ad00c5a15d26a" }),
   Object.freeze({ name: "@aerobeat/web-api", directory: "aerobeat-web-api", commit: "4046b679eef490da506c0c2f9e7f80b39d39f681", tree: "7367f1ff65b2fb17094ed05b942781d2e56ff8bc" }),
