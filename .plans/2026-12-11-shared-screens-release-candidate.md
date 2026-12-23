@@ -1,6 +1,10 @@
 # Latest shared-screen release candidate
 
-**Dec 22, 9:29 PM ET — 0ruxr #1380 awaiting bb75 GO.** Pico prep cleared under normal caps. Latest remains e4ba33dd. Do not finish a signed playlist until Derrick authorizes automatic writes via bb75. Asked bb75 which must come first. No Radio or Demo changes.
+**Dec 23, 8:35 AM ET — 0ruxr #1380. Latest stays on e4ba33dd.** At 8:31 AM ET bb75 cleared one signed Pro slot 1 check first, including normal submissions, then one combined Spark D candidate. Auto-tests paused through 11 AM ET. Confirm the slot lease and existing broker before sign-in. Use one short existing AeroBeat playlist, finish naturally once, compare Personal grade, Fever and count plus Home totals, verify sign-out and report to bb75 and 1916. Stop on real 429/503 and alert bb75 and a647. No sign-in yet.
+
+Then combine qxg8, 3zfd, 4fd2b, a21gi (UI 3b4daa46) and hoqgg with the Dec 22 pins below. Compare flat and emulated XR against e4ba33dd and report pins and proof. Wait for bb75’s explicit publish reply before changing watched refs or Latest. Keep e4ba33dd for rollback. No Radio, Demo, RC or Live changes.
+
+**Dec 22 staging only — not the release candidate:**
 
 Game 36097a4f, UI 2045286b and renderer 7915a6d2 staged in `.review/grid81/icons-publish/latest-game`; Spark D hashes matched both entry files and integration-B3VDfjWo.js and api-content-DG74pVgT.js. Offline evidence in `.review/grid81/icons-proof`: flat and IWER Search, Difficulty, mode/lane transitions and Settings → Icon passed. Reviewer 4afe651b-bae7-408f-aff7-3f48c2c5bb59 confirmed all twelve icons in order with Premium locks and identified flat crossfades. Fresh review of `settled/` confirmed the moving spinner, finish flag, disabled levels and absent prep message. Baseline flat replay timed out after page two; first baseline comparison passed. The combined suite passed 578/597: 18 known and a stale category index. Separate supplier test 5810f734 passed 2/2 on this UI; not in this release.
 
