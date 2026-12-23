@@ -1,5 +1,9 @@
 # Playlist Preview: completion and Scoreboard
 
+## Dec 23 — signed completion confirmed; Derrick acceptance pending
+
+Publisher 81cf’s installed e4ba33dd Pro 1 run recorded four natural ends, four accepted songs and one completed playlist (1,450 points, E). Personal reopened with count 1 instead of 0 and grade E. Fever was false in the submission and fresh read, not a visual check. Both reads succeeded; an unidentified non-read request was blocked. See AeroBeat `.review/signed23/corrected.log` lines 2–114. Independent reviewer 6ea4d8a4 confirmed these results. No signed screenshots were retained for privacy. The exact heading was not confirmed; UI #457 is a later change. Await Derrick’s Latest acceptance.
+
 In progress · aerobeat-web-assembly-fmzs2 · session-1916e207-b959-47b5-9d19-a0b68fb43901 · Goal cap: Maximum safe integer
 
 **Decision:** Keep the approved left panel. Completion must agree with covers even when scores cannot load. Open playlist Personal first where available. Show only supplied counts. Derrick approved A at 4:46 PM ET Dec 22 via bb75. Show the winning run’s Results grade and explicit Fever award, or the legacy check, with slightly more space above Best. Keep song Best and Latest. Save grade, accuracy and feverKept only on future full finishes. No inference or backfill. Mirror: Assembly #2192.
