@@ -784,7 +784,7 @@ manual script cannot pass. Signed Play acceptance uses `validate-knee-scored-pla
 
 Library has a **Radio Stations** category. Opening a station shows the shared Preview: the song playing now and the next three, AeroBeat charts only, no song speed, and **Tune in** (Free athletes see the locked Pro control). Tune in queues the current slot's song and joins it live at the station position; a gap joins the next song from its start.
 
-Station data comes from the station routes through `@aerobeat/web-api` (`src/integration/stations.js`). While those routes are unavailable it falls back to invented songs (`src/integration/station-fixture.js`), whose packages cannot load. Not yet built: station covers, the in-game LIVE badge, the gap card, moving to the next song, and Leave station.
+Station data comes from the station routes through `@aerobeat/web-api` (`src/integration/stations.js`). A failed or empty read shows no stations, and the next open tries again. The invented songs in `src/integration/station-fixture.js`, whose packages cannot load, appear only with the test switch `?stationFixture=1`. Not yet built: station covers, the in-game LIVE badge, the gap card, moving to the next song, and Leave station.
 
 ## Embed
 
