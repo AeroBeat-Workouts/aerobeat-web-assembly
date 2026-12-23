@@ -81,6 +81,12 @@ const menu = /** @type {any} */ (await createMenu({ pc, canvas, theme: frutigerA
 bindMenuTheme(primitives);
 setTheme(frutigerAqua.id);
 const kit = /** @type {any} */ (createKit(menu, pc));
+/** The panel paints last, so the game's VR Score/Combo board (UI layer, depth test off) never covers it when the panel is moved over the lane. */
+const panelOnTop = () => {
+  const layers = menu.app.scene.layers;
+  if (layers.layerList.at(-1) !== kit.uiLayer) { layers.remove(kit.uiLayer); layers.push(kit.uiLayer); }
+};
+panelOnTop();
 const host = () => ({ app: menu.app, camera: menu.context.camera, parent: menu.rig, theme: menu.theme });
 
 // ---------------------------------------------------------------------------
@@ -153,7 +159,7 @@ const playVr = (/** @type {boolean} */ fresh, gen = inputGen) => run(async () =>
   if (fresh && !await calibrate("xr", gen)) return;
   song.select(chosenChart()); game.kneeStrikeTuning = tuning();
   await game.playInHostedVr(host(), {}, {});
-  showHosted(true); say(`Playing ${label()} in VR`);
+  panelOnTop(); showHosted(true); say(`Playing ${label()} in VR`);
 });
 /** VR's native request stays on the click's own call stack. */
 function chooseInput(/** @type {"vr"|"webcam"|"mouse"} */ input) {
