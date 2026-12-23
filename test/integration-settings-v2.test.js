@@ -381,19 +381,21 @@ test('1w7ww: Recent lists every played song newest first, through the browser fe
 });
 
 test('1w7ww: Recent retries a failed lookup and puts the song back in played order', async t => {
-  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const waits = [];
   let down = true, calls = 0;
   t.mock.method(globalThis, 'fetch', async () => { calls++; return down ? new Response('', { status: 500 }) : Response.json({ a1: beatsaverMap('a1') }); });
   const kept = { id: 'beatsaver:b2@v', name: 'Kept', source: 'beatsaver-search', maps: [{ provider: 'beatsaver', mapId: 'b2', id: 'b2', songName: 'Kept' }] };
-  const f = fixture(renderLibraryV2, recentView({ libraryFeeds: { bookmarks: [kept], 'your-workouts': [] } }), { callbacks: { recent: songPlays('a1', 'b2') } });
+  const f = fixture(renderLibraryV2, recentView({ libraryFeeds: { bookmarks: [kept], 'your-workouts': [] } }), { callbacks: { recent: songPlays('a1', 'b2'),
+    wait: ms => new Promise(resolve => waits.push({ ms, resolve })) } });
   try {
     await until(() => f.find('search-result-0'));
     assert.deepEqual(recentTitles(f), ['Kept'], 'known songs show at once');
-    down = false; t.mock.timers.tick(2000);
+    await until(() => waits.length); assert.equal(waits[0].ms, 2000);
+    down = false; waits[0].resolve();
     await until(() => recentTitles(f).length === 2);
     assert.deepEqual(recentTitles(f), ['Song a1', 'Kept']);
-    const settled = calls; t.mock.timers.tick(20000); await until(() => false);
-    assert.equal(calls, settled, 'a complete list stops retrying');
+    const settled = calls; await until(() => false);
+    assert.equal(calls, settled); assert.equal(waits.length, 1, 'a complete list stops retrying');
   } finally { f.cleanup(); }
 });
 

@@ -2324,6 +2324,7 @@ function showRound5(route, supplied = null, actions = null) {
       screen = renderLibraryV2(kit, libraryView(route), {
         requestQuery: options => (entry ??= createTextEntry(kit, menu)).requestQuery(options),
         request: path => readNow(path), recent: completion.recent,
+        wait: ms => new Promise(resolve => setTimeout(resolve, ms)),
         rememberLibrary(next) { (vertical.libraryStates ??= {})[route] = next; },
         openPlaylist: playlist => selectPlaylist(playlist),
         imageFor: menuArtwork, catalog: () => [content.playlistOfTheDay, ...content.recommended],
