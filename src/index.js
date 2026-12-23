@@ -1,6 +1,14 @@
 // @ts-check
 
-import { markLaneChangeFinals } from "./lane-change-final-notes.js";
+import { applyLaneChangeFinals, laneChangeFinalMarks } from "./lane-change-final-notes.js";
+/** @type {WeakMap<object, ReadonlyMap<string,string>>} */
+const laneChangeMarksCache = new WeakMap();
+/** Lane-change finals for one prepared authored package, over every mode segment's own render events. @param {any} authored */
+function laneChangeMarksFor(authored) {
+  let marks = laneChangeMarksCache.get(authored);
+  if (!marks) { marks = laneChangeFinalMarks(authored.segments.flatMap((segment) => laneChangeNoteCandidates(segment.renderEvents)), authored.timeline); laneChangeMarksCache.set(authored, marks); }
+  return marks;
+}
 import "@aerobeat/web-style/aero-theme.css";
 import { playCountdown } from './play-countdown.js';
 import {
@@ -78,7 +86,7 @@ import { requirePrivateBeatSaverUrl } from "./private-beatsaver-access.js";
 import { createAeroDisplayLoop } from "./runtime-cadence.js";
 import { createPrivatePerformanceRecorder } from "./private-performance-recorder.js";
 import { createAeroGameServiceGraph, lockedProductionCvProfile } from "./service-graph.js";
-import { createSessionTargetIndex, guidanceBeatPhase, guidanceBeatTimestamps, projectSessionTargets } from "./session-render-projection.js";
+import { createSessionTargetIndex, guidanceBeatPhase, guidanceBeatTimestamps, laneChangeNoteCandidates, projectSessionTargets } from "./session-render-projection.js";
 import { scoringClockMinimumDurationSeconds } from "./scoring-clock-minimum.js";
 import { canonicalWorldUnitsPerMs, gameplayBoxingColliderSettings, gameplayFlowColliderSettings, rendererGameplayVisualConfig, rendererVisualScales, rendererVisualScalesId, sanitizedNoseCameraDeflection, selectedNormalSpawnDistanceWorldUnits } from "./gameplay-visual-runtime.js";
 import { effectivePortraitTrackExtensionWorldUnits } from "./portrait-track-coverage.js";
@@ -4405,8 +4413,37 @@ export class AeroGame extends HTMLElement {
   getHostedArThemeWindow() {
     const lane = this.xrPresentation?.arLane;
     if (!lane || this.hostedVr?.app?.xr?.type !== "immersive-ar") return null;
-    const worldTransform = this.graph?.renderer?.gameplayRoot?.getWorldTransform();
-    return worldTransform ? arThemeWindowForLane({ pc: this.playcanvas, worldTransform, lane }) : null;
+    const root = this.graph?.renderer?.gameplayRoot, pc = this.playcanvas;
+    if (!root || !pc) return null;
+    // lss: turn the portal with the new lane's glass reveal, not at the later cut.
+    const offset = this.laneSwitchYawOffsetDegrees(lane.yawDegrees);
+    let worldTransform = root.getWorldTransform();
+    if (offset) {
+      const p = lane.pivot, local = new pc.Mat4().setTranslate(p.x, p.y, p.z).mul(new pc.Mat4().setFromEulerAngles(0, offset, 0)).mul(new pc.Mat4().setTranslate(-p.x, -p.y, -p.z));
+      worldTransform = new pc.Mat4().mul2(worldTransform, local);
+    }
+    return arThemeWindowForLane({ pc, worldTransform, lane });
+  }
+
+  /** lss: HUD yaw = the lane yaw the athlete sees. With a renderer that reports its lane switch, follow it
+   * exactly (same as the AR portal); otherwise keep the old cut-time blend.
+   * @param {any} timeline @param {number} nowMs */
+  hudLaneYawDegrees(timeline, nowMs) {
+    if (typeof this.graph?.renderer?.currentLaneSwitch !== "function") return authoredHudYawAt(timeline, nowMs);
+    const laneYaw = authoredXrLaneState(this.xrPresentation.calibration, authoredTransitionStateAt(timeline, nowMs).headingDegrees).lane.yawDegrees;
+    return laneYaw + this.laneSwitchYawOffsetDegrees(laneYaw);
+  }
+
+  /** lss: how far the visible lane has turned past the submitted lane yaw, following the renderer's
+   * glass reveal (0 when no switch is showing). The AR portal and the world-space HUD both use it,
+   * so they move together with the new lane as it appears.
+   * @param {number} laneYawDegrees */
+  laneSwitchYawOffsetDegrees(laneYawDegrees) {
+    const view = this.graph?.renderer?.currentLaneSwitch?.();
+    if (!view || !Number.isFinite(view.progress)) return 0;
+    const turn = ((view.toYawDegrees - view.fromYawDegrees + 540) % 360) - 180;
+    const offset = view.fromYawDegrees + turn * view.progress - laneYawDegrees;
+    return Math.abs(offset) < 1e-9 ? 0 : offset;
   }
 
   /**
@@ -5401,7 +5438,8 @@ export class AeroGame extends HTMLElement {
     }
     const targets = projectSessionTargets(events, gameplay, nowMs, this.renderEventIndex, timingWindowMs, this.testAutomaticFeedbackEnabled, (presentation==="flow"?setup.flowColliderVolume:setup.boxingColliderVolume).colliderDepthBackward).filter((target)=>setup.obstaclesEnabled||target.kind!=="obstacle").map((target)=>{if(presentation!=="boxing_collider")return target;const family=target.kind==="knee"?"knee":target.kind==="guard"?"guard":target.kind==="punch"?target.family:null;return family&&Object.hasOwn(heightTuning.offsets,family)?{...target,heightWorldY:boxingTargetHeightWorldY(target.cell??target.cells?.[0],family,heightTuning)}:target;});
     // a21gi: the final old-lane note(s) before each left/right lane turn draw as the ">>" chevron with follow-through orbs.
-    const laneChangeTargets = authored ? markLaneChangeFinals(targets, authored.timeline) : targets;
+    // lcf: marks come from the whole authored chart (cached per prepared content), never from this frame's visible targets.
+    const laneChangeTargets = authored ? applyLaneChangeFinals(targets, laneChangeMarksFor(authored)) : targets;
     // p5pr: hit-success aftermath FIFO (assembly-owned) — only resolved HIT
     // outcomes produce entries; misses/obstacles/bombs never appear.
     // 0.0.55 W2: pass the deterministic render event index so Test-mode committed
@@ -5485,7 +5523,7 @@ export class AeroGame extends HTMLElement {
     const kneeHandSequences = !this.menuOpen && !document.hidden ? (gameplay.kneeHandSequences ?? []).map(({eventId,endpointSide,phases,trails,view}) => Object.freeze({eventId,beatCenterMs:phases.contactMs,endpointSide,phases,...kneeSpawnTiming(phases.contactMs,{spawnDistanceWorldUnits,flyInMs:skyMode==="prelude"?this.testPresentationConfig.skyPreludeDurationMs:0},kneeLook,canonicalWorldUnitsPerMs),ghostStartMs:phases.prepareStartMs,trails,view})).sort((a,b)=>a.beatCenterMs-b.beatCenterMs).slice(0,16) : [];
     const kneeEnabled = kneeHandSequences.length > 0;
     this.hostedHudYaw = this.hostedVr && this.xrPresentation
-      ? (this.xrPresentation.body?.facingYawRad ?? 0) * 180 / Math.PI + (authored ? authoredHudYawAt(authored.timeline, nowMs) : 0) : 0;
+      ? (this.xrPresentation.body?.facingYawRad ?? 0) * 180 / Math.PI + (authored ? this.hudLaneYawDegrees(authored.timeline, nowMs) : 0) : 0;
     return {
       // A knee word without its strike (paused, hidden, or past the 16 cap) has nothing to draw against.
       presentation, nowMs, targets: laneChangeTargets.filter((target)=>target.kind!=="knee"||kneeHandSequences.some(({eventId})=>eventId===target.id)),
