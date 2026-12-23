@@ -2272,7 +2272,7 @@ function showRound5(route, supplied = null, actions = null) {
   vertical.route = route;
   if (historyRoutes.includes(route) && !auth.athlete?.ageRequired) completion.ensure(musicIdentity());
   const commitCovers = state.coverCache?.beginRoute({ keepHomeTiles: previousRoute === 'home' && route === 'preview' });
-  const view = route === "results" ? supplied ?? resultsView() : primaryView();
+  const view = route === "results" ? resultsView() : primaryView();
   if (route === "weekly-goal") view.goalEntry = vertical.goalEntry;
   if (route === "preview" && supplied?.initialSongId) view.model.initialSongId = supplied.initialSongId;
   round5Host.show(route, (kit) => {
@@ -3309,7 +3309,8 @@ async function showResults() {
   vertical.resultsFriendLine = null;
   // Mount synchronously, BEFORE the optional network lookup can yield. Stock
   // signs stay suppressed by this same shared host; the world is not replaced.
-  showRound5("results", resultsView());
+  // Resolve song covers after beginRoute so Results retains the workout textures.
+  showRound5("results");
   if (r.total <= 1 || r.playlist?.source !== "aerobeat-api") return;
   const total = r.songs.reduce((t, song) => t + (song.score ?? 0), 0);
   const friendLine = await (friendsCtl ??= createFriendsController({ api: auth.api })).resultsLine(r.playlist.id, total).catch(() => null);
