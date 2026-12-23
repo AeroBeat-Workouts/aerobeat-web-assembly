@@ -1,7 +1,8 @@
 // @ts-check
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createStations } from "../src/integration/stations.js";
+import { createStations, loadFailReason, stationEntry } from "../src/integration/stations.js";
+import { radioSongPlay } from "../src/live-entry.js";
 import { STATION_IDS } from "@aerobeat/web-ui/screens";
 
 const offline = async () => { throw new Error("not deployed"); };
@@ -30,4 +31,87 @@ test("tune in queues the current slot's song at the station position", async () 
   assert.ok(position >= 0 && position < playlist.maps[0].seconds * 1000);
   stations.useLibrarySong({ collectionId: "c", packageId: "p" });
   assert.deepEqual((await stations.tuneIn("chill-flow")).maps[0].library, { collectionId: "c", packageId: "p" });
+});
+
+const DAY = Date.UTC(2026, 11, 22, 5);
+const slot = (i, startSec, endSec) => ({ i, startSec, endSec, provider: "beatsaver", mapId: `m${i}`, versionHash: "h",
+  title: `Song ${i}`, artist: "A", cover: "", source: "pool" });
+/** A served station whose server time the test moves. */
+function served() {
+  const time = { ms: DAY + 50_000 };
+  const stations = createStations({ api: {
+    serverTime: async () => time.ms,
+    listStations: async () => ({ date: "2026-12-22", dayStartMs: DAY, stations: [{ id: "chill-flow", name: "Chill Flow" }] }),
+    stationSchedule: async () => ({ stationId: "chill-flow", date: "2026-12-22", dayStartMs: DAY,
+      slots: [slot(0, 0, 180), slot(1, 190, 390), slot(2, 400, 600)],
+      tomorrow: { date: "2026-12-23", dayStartMs: DAY + 86_400_000, slots: [slot(0, 0, 100)] } }),
+  } });
+  return { stations, time };
+}
+
+test("a queue names its slot and station day, and a finished song advances to the next slot", async () => {
+  const { stations, time } = served();
+  const first = await stations.tuneIn("chill-flow");
+  assert.deepEqual([first.station.slot, first.station.date, first.station.song], [0, "2026-12-22", "beatsaver:m0"]);
+  assert.ok(first.station.untilStartMs() < 0, "mid-song: live join");
+
+  // The clock only moves with resampling, so read the next slot from the song's end gap.
+  time.ms = DAY + 182_000;
+  await stations.refresh("chill-flow");
+  const second = stations.next(first.station);
+  assert.equal(second.station.slot, 1);
+  assert.equal(second.maps[0].mapId, "m1");
+  assert.ok(Math.abs(second.station.untilStartMs() - 8_000) < 500);
+
+  time.ms = DAY + 230_000;
+  await stations.refresh("chill-flow");
+  assert.equal(stations.next(first.station).station.slot, 1, "late: still the slot playing now");
+  assert.ok(Math.abs(stations.next(first.station).station.positionMs() - 40_000) < 500);
+  time.ms = DAY + 385_000;
+  await stations.refresh("chill-flow");
+  assert.equal(stations.next(first.station).station.slot, 2, "almost over: skipped");
+
+  time.ms = DAY + 600_000;
+  await stations.refresh("chill-flow");
+  assert.equal(stations.next({ id: "chill-flow", startMs: DAY + 400_000 }), null, "final gap");
+  time.ms = DAY + 86_400_000 - 5_000;
+  await stations.refresh("chill-flow");
+  const tomorrow = stations.next({ id: "chill-flow", startMs: DAY + 400_000 });
+  assert.deepEqual([tomorrow.station.slot, tomorrow.station.date], [0, "2026-12-23"]);
+});
+
+test("a slot that has not started waits out the gap and plays whole; a started one is joined live", () => {
+  assert.deepEqual(stationEntry(8_000, 0), { waitMs: 5_000, liveAtMs: null });
+  assert.deepEqual(stationEntry(1_000, 0), { waitMs: 0, liveAtMs: null });
+  assert.deepEqual(stationEntry(-40_000, 40_000), { waitMs: 0, liveAtMs: 40_000 });
+});
+
+test("a radio song_play carries its slot and join, and is never ranked", () => {
+  const radio = { stationId: "chill-flow", slot: 4, stationDate: "2026-12-22", song: "beatsaver:m4" };
+  const event = { kind: "song_play", completed: true, durationSec: 90, playlist: "p", completionId: "c", leaderboard: { id: "x" } };
+  assert.deepEqual(radioSongPlay(event, radio, null), { kind: "song_play", completed: true, durationSec: 90, ...radio,
+    context: "radio", partial: false, joinedAtSec: 0 });
+  const joined = radioSongPlay(event, radio, 61_200);
+  assert.deepEqual([joined.partial, joined.joinedAtSec, joined.completed], [true, 62, false]);
+});
+
+test("a song that does not load is reported once per slot with no playing time", async () => {
+  const { stations } = served();
+  const { station } = await stations.tuneIn("chill-flow");
+  const posts = [];
+  const post = async (event) => { posts.push(event); };
+  await stations.reportLoadFailure(station, "refused", post);
+  assert.equal(stations.reportLoadFailure(station, "fetch", post), null);
+  assert.deepEqual(posts, [{ kind: "song_play", context: "radio", stationId: "chill-flow", stationDate: "2026-12-22",
+    slot: 0, song: "beatsaver:m0", durationSec: 0, partial: true, completed: false, loadFailed: true, failReason: "refused" }]);
+});
+
+test("load failures are classed as refused, fetch, decode or version", () => {
+  const error = (message, status) => Object.assign(new Error(message), status === undefined ? {} : { status });
+  assert.equal(loadFailReason(error("taken down", 410)), "refused");
+  assert.equal(loadFailReason(error("HTTP 503", 503)), "fetch");
+  assert.equal(loadFailReason(new TypeError("Failed to fetch"), "download"), "fetch");
+  assert.equal(loadFailReason(error("BeatSaver source archive SHA256 mismatch"), "download"), "decode");
+  assert.equal(loadFailReason(error("EncodingError"), "import"), "decode");
+  assert.equal(loadFailReason(error("BeatSaver source Published version mismatch"), "download"), "version");
 });

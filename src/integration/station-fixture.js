@@ -30,5 +30,5 @@ export function fixtureSchedule(stationId, dayStartMs) {
       title, artist, cover: '', source: 'pool' });
     at += seconds + 10;
   }
-  return { stationId, dayStartMs, slots, tomorrow: null };
+  return { stationId, date: new Date(dayStartMs).toISOString().slice(0, 10), dayStartMs, slots, tomorrow: null };
 }

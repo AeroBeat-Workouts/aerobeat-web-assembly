@@ -7,13 +7,36 @@ import { fixtureStations, fixtureSchedule } from './station-fixture.js';
 /** Approved bundled cover art by station ID. None yet, so the kit's cover fallback is shown. */
 const STATION_COVERS = Object.freeze(/** @type {Record<string, unknown>} */ ({}));
 
+/** A next slot with less than this left is skipped (plan §5.3 "late in a song"). */
+const MIN_REMAINING_MS = 20_000;
+/** Do not hold a finished run open for a slot further away than this (the end-of-day final gap). */
+const MAX_WAIT_MS = 30_000;
+
+/** How to start a station song: wait out the gap and play it whole, or join it live.
+ * The countdown ends on the slot start when there is time for it; a slot that has not
+ * started yet is still played whole. @param {number} untilStartMs @param {number} positionMs */
+export function stationEntry(untilStartMs, positionMs, countdownMs = 3000) {
+  return untilStartMs > 0 ? { waitMs: Math.max(0, untilStartMs - countdownMs), liveAtMs: null } : { waitMs: 0, liveAtMs: positionMs };
+}
+
+/** `failReason` of a slot whose song did not load (plan §4.4).
+ * @param {unknown} error @returns {"refused"|"fetch"|"decode"|"version"} */
+export function loadFailReason(error, phase = '') {
+  const { status, message = '' } = /** @type {{status?: number, message?: string}} */ (error ?? {});
+  if (/version/i.test(message) && !/archive/i.test(message)) return 'version';
+  if ([403, 404, 410, 451].includes(Number(status))) return 'refused';
+  if (status === undefined && /decode|sha256|archive|zip|invalid|mismatch|entry/i.test(message)) return 'decode';
+  if (status === undefined && ['convert', 'import', 'Applying prepared chart'].includes(phase)) return 'decode';
+  return 'fetch';
+}
+
 /** @param {{api: {serverTime(): Promise<number>, listStations(): Promise<unknown>, stationSchedule(id: string): Promise<unknown>},
  *   imageFor?: (url: string) => unknown, onChange?: () => void}} options */
 export function createStations({ api, imageFor, onChange }) {
   let records = [], dayStartMs = 0, fixture = false, loading = null, watched = '', timer = 0, signature = '';
   /** Test hook: play every fixture slot from one already imported library song. */
   let librarySong = null;
-  const schedules = new Map(), cache = new Map();
+  const schedules = new Map(), cache = new Map(), reported = new Set();
   let clock = null;
 
   async function read() {
@@ -68,6 +91,20 @@ export function createStations({ api, imageFor, onChange }) {
     cache.set(id, { key, value });
     return value;
   }
+  /** A one-song queue for a slot. */
+  function queue(id, day, slot, startMs) {
+    const length = (slot.endSec - slot.startSec) * 1000;
+    const map = librarySong
+      ? { id: slot.mapId, name: slot.title, songName: slot.title, artist: slot.artist, mapper: '', cover: null, library: librarySong }
+      : { id: slot.mapId, provider: slot.provider, mapId: slot.mapId, versionHash: slot.versionHash, name: slot.title,
+        songName: slot.title, artist: slot.artist, mapper: '', cover: slot.cover || null, seconds: slot.endSec - slot.startSec };
+    const name = records.find(entry => entry.id === id)?.name ?? id;
+    return { id: `station:${id}`, name, owner: '', source: 'radio', cover: null, maps: [map],
+      station: { id, slot: slot.i, date: day.date ?? new Date(day.dayStartMs ?? dayStartMs).toISOString().slice(0, 10),
+        song: `${slot.provider}:${slot.mapId}`, startMs,
+        untilStartMs: () => startMs - clock.serverNowMs(),
+        positionMs: () => Math.min(Math.max(0, clock.serverNowMs() - startMs), length - 1000) } };
+  }
   const current = () => watched && station(watched);
   function tick() {
     if (!watched) return;
@@ -103,14 +140,50 @@ export function createStations({ api, imageFor, onChange }) {
       const playing = nowPlaying(today, at, start);
       const slot = playing.slot && !playing.inGap ? playing.slot : upcomingSlots(today, at, start).next[0];
       if (!slot) return null;
-      const length = (slot.endSec - slot.startSec) * 1000;
-      const map = librarySong
-        ? { id: slot.mapId, name: slot.title, songName: slot.title, artist: slot.artist, mapper: '', cover: null, library: librarySong }
-        : { id: slot.mapId, provider: slot.provider, mapId: slot.mapId, versionHash: slot.versionHash, name: slot.title,
-          songName: slot.title, artist: slot.artist, mapper: '', cover: slot.cover || null, seconds: slot.endSec - slot.startSec };
-      const name = records.find(entry => entry.id === id)?.name ?? id;
-      return { id: `station:${id}`, name, owner: '', source: 'radio', cover: null, maps: [map],
-        station: { id, positionMs: () => Math.min(Math.max(0, clock.serverNowMs() - start - slot.startSec * 1000), length - 1000) } };
+      return queue(id, today, slot, start + slot.startSec * 1000);
+    },
+    /**
+     * The slot after `after` (a queue's `station`), from the schedule already held, so a finished song
+     * advances at once. Returns its one-song queue, or null when nothing starts soon.
+     * @param {{id: string, startMs: number}} after
+     */
+    next(after) {
+      const today = schedules.get(after.id);
+      if (!today) return null;
+      const at = clock.serverNowMs();
+      const days = [today, today.tomorrow].filter(Boolean);
+      for (const [k, day] of days.entries()) {
+        const start = day.dayStartMs ?? today.dayStartMs + k * DAY_MS;
+        for (const slot of day.slots) {
+          const startMs = start + slot.startSec * 1000;
+          if (startMs <= after.startMs || start + slot.endSec * 1000 - at < MIN_REMAINING_MS) continue;
+          return startMs - at > MAX_WAIT_MS ? null : queue(after.id, { ...today, date: day.date, dayStartMs: start }, slot, startMs);
+        }
+      }
+      return null;
+    },
+    /** Once per song: resample the clock, and fetch tomorrow's slots near rollover. @param {string} id */
+    async refresh(id) {
+      await clock?.resync().catch(() => {});
+      const today = schedules.get(id);
+      if (!today) return;
+      const rolled = clock.serverNowMs() >= today.dayStartMs + DAY_MS;
+      if (!rolled && (fixture || today.tomorrow || clock.serverNowMs() < today.dayStartMs + DAY_MS - 3_600_000)) return;
+      const body = fixture ? fixtureSchedule(id, today.dayStartMs + DAY_MS) : await api.stationSchedule(id).catch(() => null);
+      if (body) schedules.set(id, body);
+    },
+    /**
+     * Report that a slot's song did not load: at most once per slot, and it earns nothing (§4.4).
+     * @param {{id: string, slot: number, date: string, song: string}} at @param {string} failReason
+     * @param {(event: Record<string, unknown>) => Promise<unknown>} post
+     */
+    reportLoadFailure(at, failReason, post) {
+      const key = `${at.id}#${at.date}#${at.slot}`;
+      if (reported.has(key)) return null;
+      reported.add(key);
+      return Promise.resolve(post({ kind: 'song_play', context: 'radio', stationId: at.id, stationDate: at.date, slot: at.slot,
+        song: at.song, durationSec: 0, partial: true, completed: false, loadFailed: true, failReason }))
+        .catch(error => console.warn('Station load report:', error instanceof Error ? error.message : String(error)));
     },
     useLibrarySong(selection) { librarySong = selection; },
     get fixture() { return fixture; },

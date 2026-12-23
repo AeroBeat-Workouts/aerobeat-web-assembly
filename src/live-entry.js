@@ -64,3 +64,17 @@ export function liveFrameFields(snapshot) {
   const live = snapshot.live;
   return live ? { livePreview: live.preview, ...(live.excludedThroughMs === null ? {} : { liveExcludedThroughMs: live.excludedThroughMs }) } : {};
 }
+
+/** `element[RADIO_SLOT](slot)` names the radio slot the next Play start plays; `null` for none. */
+export const RADIO_SLOT = Symbol.for("aerobeat.web-assembly.internal-radio-slot");
+
+/** @typedef {{stationId:string,slot:number,stationDate:string,song:string}} RadioSlot */
+
+/** The radio form of a song_play (plan §6.2): one per slot, never ranked or part of a playlist.
+ * @param {Readonly<Record<string, unknown>>} event @param {RadioSlot} radio @param {number|null} joinedAtMs Null for a whole song. */
+export function radioSongPlay(event, radio, joinedAtMs) {
+  const { completionId, leaderboard, playlist, ...rest } = event;
+  const partial = joinedAtMs !== null && joinedAtMs > 0;
+  return Object.freeze({ ...rest, song: radio.song, context: "radio", partial, joinedAtSec: partial ? Math.ceil(joinedAtMs / 1000) : 0,
+    stationId: radio.stationId, slot: radio.slot, stationDate: radio.stationDate, ...(partial ? { completed: false } : {}) });
+}

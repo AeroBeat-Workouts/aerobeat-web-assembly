@@ -64,9 +64,9 @@ import { renderSearchV2 } from "./search-v2.js";
 import { playlistSearchResults } from "./search-playlists.js";
 import { videoPreference } from "./video-preference.js";
 import { renderLibraryV2 } from "./library-v2.js";
-import { createStations } from "./stations.js";
+import { createStations, loadFailReason, stationEntry } from "./stations.js";
 import { stationPreviewModel } from "@aerobeat/web-ui/screens";
-import { LIVE_ENTRY } from "../live-entry.js";
+import { LIVE_ENTRY, RADIO_SLOT } from "../live-entry.js";
 import { chartReadiness, createSearchController } from "./search-controller.js";
 import { createTextEntry, setTheme, themeWorlds, MOUSE_WORKOUT_TOAST, profileIcon } from "@aerobeat/web-ui/menu-kit";
 import { renderOnboardingV2, ONBOARDING_V2_ROUTES } from "./onboarding-v2.js";
@@ -3030,6 +3030,9 @@ async function playSong(run) {
   } else refreshSongPreparation();
   commitCovers?.();
   const via = run.playlist === content.playlistOfTheDay && content.sources?.playlistOfTheDay === "api-daily" ? "daily" : "playlist";
+  const station = run.purpose === "play" ? run.playlist.station : undefined;
+  let songLoading = false;
+  if (station) void getStations().refresh(station.id);
   try {
     await preparation.operation.run(async (options) => {
       const check = () => {
@@ -3057,7 +3060,9 @@ async function playSong(run) {
       const setup = getGameSetupSnapshot();
       const obstaclesEnabled = run.settings ? !run.settings.modifiers.noObstacles : setup.obstaclesEnabled;
       if ((setup.kneeStrikesEnabled === true) !== knees || setup.obstaclesEnabled !== obstaclesEnabled) setGameSetupSnapshot({ ...setup, kneeStrikesEnabled: knees, obstaclesEnabled });
+      songLoading = true;
       const selection = await nextSong.take(run, map, via, options);
+      songLoading = false;
       check();
       // wky7j: this is now the playing song; send its deferred background pick once.
       const owedPick = run.owedPicks?.get(map);
@@ -3088,6 +3093,10 @@ async function playSong(run) {
     const pending = reason?.name === "TimeoutError" && ["queued", "leased"].includes(preparation.job?.state);
     // Keep the current slot until the athlete chooses Retry, Skip or Exit.
     if (!pending) console.error("aerobeat workout preparation failed:", preparationFailureDetails(reason, preparation.phase));
+    // A station slot whose song did not load is reported once; it earns nothing.
+    if (station && songLoading && !pending && reason?.signInRequired !== true && reason?.name !== "AbortError") {
+      void getStations().reportLoadFailure(station, loadFailReason(reason, preparation.phase), event => auth.api.postPlay(event));
+    }
     preparation.status = pending ? "pending" : "error";
     preparation.signInRequired = !pending && reason?.signInRequired === true && !auth.signedIn && run.playlist.source === "beatsaver-search";
     if (pending) say(""); // Do not leave an active-preparation toast after detaching.
@@ -3109,15 +3118,22 @@ async function playLibrarySong(run, selection, options, check) {
   // snapshot gate or early package activation is used to approve this selector.
   const host = { app: menu.app, camera: menu.context.camera, parent: menu.rig, theme: menu.theme };
   const playOptions = { ...options, purpose: run.purpose, awaitReady: true };
-  const songId = songBoard(run.playlist, run.map)?.id;
+  const songId = run.playlist.station ? undefined : songBoard(run.playlist, run.map)?.id;
   const eligible = run.purpose === 'play' && songId &&
     (run.guest ? !auth.athlete : auth.athlete && run.calorieOwner === dataAccountId());
   const single = run.workout?.singleSong && run.completionId && run.workoutOwner === auth.athlete?.athleteId;
   game.setSongLeaderboard?.(eligible ? { id: songId, provider: run.map.provider, context: 'workout',
     ...(single && { song: run.workout.id, playlist: run.workout.id, completionId: run.completionId }) } : null);
   options.onProgress({ phase: "Starting workout" });
-  // Read the station position only now, so loading time does not put this athlete behind.
-  if (run.playlist.station && run.purpose === "play") game[LIVE_ENTRY](run.playlist.station.positionMs());
+  const station = run.purpose === "play" ? run.playlist.station : undefined;
+  if (station) {
+    // Read the station time only now, so loading time does not put this athlete behind.
+    const { waitMs } = stationEntry(station.untilStartMs(), 0);
+    if (waitMs > 0) await songPreparationWait(new Promise(resolve => setTimeout(resolve, waitMs)), options.signal);
+    check();
+    game[LIVE_ENTRY](stationEntry(station.untilStartMs(), station.positionMs()).liveAtMs);
+    game[RADIO_SLOT]?.({ stationId: station.id, slot: station.slot, stationDate: station.date, song: station.song });
+  }
   if (run.xr) await game.playInHostedVr(host, selection, playOptions);
   else await game.playInHosted(host, selection, playOptions);
   check();
@@ -3159,6 +3175,17 @@ function onGameEvent(event) {
   // Native diagnostics retain their error/event ownership; they are not athlete toasts.
   // Flat and VR both finish only on aerobeat-hosted-play-end. session_changed completes before
   // hosted teardown; advancing there would finish the same song twice and race the next attachment.
+}
+
+/** A station keeps playing: queue the song of its next slot. @param {Record<string, any>} run */
+function nextStationSong(run) {
+  if (run.purpose !== "play" || !run.playlist.station) return null;
+  const following = getStations().next(run.playlist.station);
+  if (!following) return null;
+  const [map] = following.maps;
+  run.queue = [...run.queue, map];
+  run.playlist = { ...following, maps: run.queue };
+  return map;
 }
 
 /**
@@ -3204,7 +3231,7 @@ function songEnded(run, end, s) {
   // VR: the next song plays in the same XR session (game.hostedAdvance, m5ix.20: the parked world is
   // reused and the T-pose kept), as long as the menu's session is still running.
   const canAdvance = !run.xr || (game.hostedAdvance === true && Boolean(menu?.xr?.active));
-  const next = end === "completed" && canAdvance ? run.queue[run.position + 1] ?? null : null;
+  const next = end === "completed" && canAdvance ? run.queue[run.position + 1] ?? nextStationSong(run) : null;
   dispatchEvent(new CustomEvent("aerobeat-integration-song-end", { detail: { index: run.position, map: run.map.id, result, next: next?.id ?? null } }));
   if (!next) { backToMenu(); return; }
   run.position += 1; run.map = next;
@@ -3282,7 +3309,7 @@ function backToMenu() {
     }
     publicBoard.reset();
     const { id, source, generated } = run.playlist;
-    if (!partial && id && !generated && source !== 'library' && source !== 'my-music') {
+    if (!partial && id && !run.playlist.station && !generated && source !== 'library' && source !== 'my-music') {
       if (auth.athlete) {
         vertical.playlistPost = { id, pending };
       }

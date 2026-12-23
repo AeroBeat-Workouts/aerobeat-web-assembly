@@ -374,7 +374,7 @@ const variantUnavailable = (reason) => Object.assign(new Error(reason), { varian
 
 /** @param {ApiResponse} response @param {boolean} [selected] */
 function preparationServiceError(response, selected = false) {
-  return Object.assign(new Error(serviceReason(response)), { signInRequired: response.status === 401,
+  return Object.assign(new Error(serviceReason(response)), { status: response.status, signInRequired: response.status === 401,
     ...(selected && (response.status === 404 || response.body?.state === 'failed') && { variantUnavailable: true }) });
 }
 
@@ -846,7 +846,7 @@ async function acquireSongAssets(api, map, ports, via) {
     built = await build();
     await songCheckpoint(ports);
   }
-  if (!built.ok) throw Object.assign(new Error(built.reason), { signInRequired: 'signInRequired' in built && built.signInRequired === true,
+  if (!built.ok) throw Object.assign(new Error(built.reason), { status: 'status' in built ? built.status : undefined, signInRequired: 'signInRequired' in built && built.signInRequired === true,
     ...('variantUnavailable' in built && built.variantUnavailable === true && { variantUnavailable: true }) });
   // Cached playback keeps the historical nonfatal, fire-and-forget activity pick.
   if (deferPick && !missed) deferPick(() => { void api.submitPick({ provider: map.provider, mapId: map.mapId, via }).catch(() => {}); });
@@ -1006,7 +1006,7 @@ export function createApiContent({ game, say, search = globalThis.location?.sear
         next.signal.throwIfAborted();
         // The lookahead, not the download, parses the package and acquires its audio.
         const rendered = await finish({ signal: next.signal, checkpoint: next.checkpoint, onProgress: next.onProgress });
-        if (!rendered.ok || !('bundle' in rendered)) throw Object.assign(new Error(rendered.ok ? 'Expected a converted song' : rendered.reason), { signInRequired: !rendered.ok && rendered.signInRequired === true,
+        if (!rendered.ok || !('bundle' in rendered)) throw Object.assign(new Error(rendered.ok ? 'Expected a converted song' : rendered.reason), { status: !rendered.ok && 'status' in rendered ? rendered.status : undefined, signInRequired: !rendered.ok && rendered.signInRequired === true,
           ...(!rendered.ok && 'variantUnavailable' in rendered && rendered.variantUnavailable === true && { variantUnavailable: true }) });
         next.signal.throwIfAborted();
         next.onProgress({ phase: 'import' });

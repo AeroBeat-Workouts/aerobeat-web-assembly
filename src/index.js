@@ -2,7 +2,7 @@
 
 import "@aerobeat/web-style/aero-theme.css";
 import { playCountdown } from './play-countdown.js';
-import { LIVE_ENTRY, liveEntryAudioPlays, liveFrameFields, livePartialJoinMs, scheduleLiveGo, seekLiveStation, trackLiveStation } from './live-entry.js';
+import { LIVE_ENTRY, RADIO_SLOT, liveEntryAudioPlays, liveFrameFields, livePartialJoinMs, radioSongPlay, scheduleLiveGo, seekLiveStation, trackLiveStation } from './live-entry.js';
 import {
   conversionRecipeIds,
   createEquipmentConfigIdentity,
@@ -859,6 +859,10 @@ export class AeroGame extends HTMLElement {
     this.armedLiveEntryMs = songPositionMs;
   }
 
+  /** Internal radio slot, no UI (4cfzk.6.5): the next Play start reports its song as this slot.
+   * @param {import('./live-entry.js').RadioSlot|null} slot */
+  [RADIO_SLOT](slot) { this.armedRadioSlot = slot; }
+
   /** Serialize every content/selection/action intent in physical user order. The active token—not merely connection liveness—owns every continuation commit. */
   enqueueLifecycleIntent(kind, operation) {
     this.assertConnected();
@@ -1043,6 +1047,8 @@ export class AeroGame extends HTMLElement {
     if (purpose !== "play" && purpose !== "visual_test") throw new TypeError("Session purpose is invalid");
     const liveEntryMs = purpose === "play" ? this.armedLiveEntryMs ?? null : null;
     this.armedLiveEntryMs = null;
+    const radioSlot = purpose === "play" ? this.armedRadioSlot ?? null : null;
+    this.armedRadioSlot = null;
     if (this.recordedTestPlayback) { this.recordedTestPlayback.pause(performance.now()); this.stopFrameLoop(); }
     if (this.recordedTestLoadAbort) { this.recordedTestLoadAbort.abort(); this.recordedTestLoadAbort = null; }
     if (purpose === "play" && this.recordedTestPrepared) await this.clearRecordedTest(false);
@@ -1053,6 +1059,8 @@ export class AeroGame extends HTMLElement {
     // and hold all its sibling charts. Its own intent, so a different start package is selected
     // exactly like a library selection before this session's generation is taken.
     this.finishAdaptiveSong("restart");
+    // Set after the outgoing song posted under its own slot.
+    this.radioSlot = radioSlot;
     this.songLeaderboard = purpose === "play" ? this.nextSongLeaderboard : null;
     this.nextSongLeaderboard = null;
     this.songAward = null;
@@ -4804,11 +4812,11 @@ export class AeroGame extends HTMLElement {
         if (gameplay.live && livePartialJoinMs(gameplay) !== null) this.songAward = { ...this.songAward, songRankable: false };
         // Authored fixed charts can play without an adaptive rating run.
         const board = this.songLeaderboard;
-        if (!(gameplay.live && livePartialJoinMs(gameplay) !== null) && !this.adaptiveRun && this.athleteApi && board) {
+        if (!(gameplay.live && livePartialJoinMs(gameplay) !== null) && !this.adaptiveRun && this.athleteApi && (board || this.radioSlot)) {
           const { caloriesEstimate } = songActivity(gameplay.session, this.sessionInputKind, gameplay.scorePartitions?.[0]);
           this.submitSongPlay({ kind: "song_play", completed: true, input: this.sessionInputKind === "xr" ? "vr" : "webcam",
-            song: board.song ?? `${board.provider}:${board.id}`,
-            ...(board.playlist && caloriesEstimate !== undefined ? { calories: caloriesEstimate } : {}),
+            song: this.radioSlot?.song ?? board.song ?? `${board.provider}:${board.id}`,
+            ...((board?.playlist || this.radioSlot) && caloriesEstimate !== undefined ? { calories: caloriesEstimate } : {}),
             durationSec: Math.round(gameplay.session.timelinePositionMs / 1000), score: { points: this.songAward.score } });
         }
       }
@@ -4850,7 +4858,7 @@ export class AeroGame extends HTMLElement {
       const { caloriesEstimate } = songActivity(gameplay.session, this.sessionInputKind, gameplay.scorePartitions?.[0]);
       this.submitSongPlay({ kind: "song_play", completed: false, input: this.sessionInputKind === "xr" ? "vr" : "webcam",
         ...(caloriesEstimate === undefined ? {} : { calories: caloriesEstimate }), durationSec,
-        score: { points: this.songAward?.score ?? Number(gameplay.scorePartitions?.[0]?.score ?? 0) } });
+        score: { points: this.songAward?.score ?? Number(gameplay.scorePartitions?.[0]?.score ?? 0) } }, joinedAtMs);
     }
     return true;
   }
@@ -4873,10 +4881,17 @@ export class AeroGame extends HTMLElement {
     } catch (error) { console.warn("Athlete activity:", error instanceof Error ? error.message : String(error)); }
   }
 
-  submitSongPlay(event) {
+  submitSongPlay(event, joinedAtMs = null) {
     const api = this.athleteApi;
     if (!api) return;
     try {
+      if (this.radioSlot) {
+        const radio = radioSongPlay(event, this.radioSlot, joinedAtMs);
+        this.lastAthletePlayEvent = radio;
+        const pending = Promise.resolve(api.postPlay(radio)).catch((error) => console.warn("Athlete activity:", error instanceof Error ? error.message : String(error)));
+        this.songPost = { id: this.radioSlot.song, pending };
+        return;
+      }
       const board = event.completed ? this.songLeaderboard : null;
       const ranked = board?.rankable && this.songAward?.songRankable;
       const submission = ranked || board?.playlist ? Object.freeze({ ...event, song: board.song ?? `${board.provider}:${board.id}`,
