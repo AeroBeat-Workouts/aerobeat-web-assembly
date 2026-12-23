@@ -2,7 +2,9 @@
 
 In progress · aerobeat-web-assembly-fmzs2 · session-1916e207-b959-47b5-9d19-a0b68fb43901 · Goal cap: Maximum safe integer
 
-**Decision:** Keep the approved left panel. Completion must agree with covers even when scores cannot load. Open playlist Personal first where available. Show only supplied counts. Derrick approved A at 4:46 PM ET Dec 22 via bb75. Show the winning run’s Results grade and explicit Fever award, or the legacy check, with slightly more space above Best. Keep song Best and Latest. Save grade, accuracy and feverKept only on future full finishes. No inference or backfill. Local review finished. Dec 22, 6:27 PM ET: bb75 gave GO. a647 deploys the API first. After a clean API watch, 81cf publishes Game and UI with the next candidate. Sent 81cf both pins and the release fingerprint reminder. Stand by for integration questions, Latest verification and Derrick’s acceptance. No deployment by this Lead. Mirror: Assembly #2192.
+**Decision:** Keep the approved left panel. Completion must agree with covers even when scores cannot load. Open playlist Personal first where available. Show only supplied counts. Derrick approved A at 4:46 PM ET Dec 22 via bb75. Show the winning run’s Results grade and explicit Fever award, or the legacy check, with slightly more space above Best. Keep song Best and Latest. Save grade, accuracy and feverKept only on future full finishes. No inference or backfill. Mirror: Assembly #2192.
+
+**Latest · Dec 22, 9:24 PM ET:** After bb75 approved the API-first rollout, 81cf installed Game e4ba33dd with UI 17e8871d at 7:28 PM ET. Publisher record 0ruxr confirms four matching edge files and a reviewed Guest Home → Preview check. This does not verify signed results. bb75 assigned the signed scoreboard check to 81cf using Pro slot 1. Await the result and Derrick’s acceptance. This Lead must not access live services or accounts. Signed Home totals remain separate and deferred.
 
 ## Integration · Dec 22, 7:30 PM ET
 
