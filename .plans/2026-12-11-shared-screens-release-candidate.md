@@ -1,6 +1,6 @@
 # Latest shared-screen release candidate
 
-**Dec 22, 8:35 PM ET — 0ruxr #1380 resumed. Preparation active; publication held.** Game e4ba33dd, UI 17e8871d and renderer cfe9c2cf installed at 7:28 PM ET under the prior GO. All four edge files matched. One guarded Guest visit passed Home → Sleigh Bell Swing Preview; independent review confirmed both captures in `.review/follow81/wky-proof`. No repeat. Keep 800a2f95 for rollback.
+**Dec 22, 8:38 PM ET — 0ruxr #1380 resumed. Coordinator lifted the grid hold. Run combined checks, then request fresh GO.** Game e4ba33dd, UI 17e8871d and renderer cfe9c2cf installed at 7:28 PM ET under the prior GO. All four edge files matched. One guarded Guest visit passed Home → Sleigh Bell Swing Preview; independent review confirmed both captures in `.review/follow81/wky-proof`. No repeat. Keep 800a2f95 for rollback.
 
 Next: publisher 81cf to build Game d0b85114, UI 1fbb9f78 and renderer 7915a6d2 and compare with e4ba33dd offline on Spark D slot 1, flat and emulated VR. Verified both nonwatched `review/0ruxr-queue22` heads. Search 2f4qp #2217 adds loading/end tiles and removes the Preview preparation note. Grid/glass successor ec6c46f5 includes 244mr and Boxing grid prkcl. Check synchronized motion, early notes and knee text. Keep gameplay 90ca20c6. No Radio, Demo, watched updates or install pending bb75 clearance. Auto-test pause renewed at 8:34 PM ET after the 8:00 PM ET expiry; bb75 owns the 11:00 PM ET expiry.
 
