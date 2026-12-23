@@ -14,8 +14,12 @@ Derrick saw a white stroke instead of glass. The prior ruda5 fix handled aspect,
 
 Worker ec443afc-9be1-4342-ba8e-40c5798788c3 found no second hosted bypass; flat score/song, pause and between use common panels. It changed the renderer and placement checks. Worker 23181b61-756d-4389-8f4a-467f2dc27485 located the muted cut and prepared the offline journey. This uses New Divide video with a synthetic chart and tone, not a live playlist download.
 
-## Dec 23 — candidate built, visual review pending
+## Dec 23 — local review passed; queued for Latest
 
 Pushed UI 6238e375 and renderer 276ad50f. XR now uses the kit’s real frame and composites video into its face. A visible slab adds one draw relative to the old plane. The renderer still owns the decoded frame callback, fit and placement. A runtime test exposed a temporary kit replacing the app binding; the lookup now keeps the original live kit. The new test changes Winter → New Year → Aero → Aqua and compares the slab with a normal panel.
 
-Spark D built e4ba33dd before and with both supplier changes. Video panel, menu kit runtime and transition sign checks passed. Scratch: hoqgg-dd3b-31ts. Baseline job bash-209 queued for slot 2 behind lane-change captures. Next: inspect before/after gameplay on both surfaces, get independent review, then hand off. No installed result yet.
+Spark D built e4ba33dd before and with both supplier changes. Video panel, menu kit runtime and transition sign checks passed, including fade parameters. The browser could not decode H.264, so both builds used the same muted New Divide cut converted to VP8, with synthetic audio and chart. Evidence on Pico: `.review/hoqgg/vp8-{before,after}-{frutiger-aqua,winter-holidays}-{flat,iwer}/` (gameplay.png, advancing.png, evidence.json). Spark D scratch: hoqgg-dd3b-31ts.
+
+Independent reviewer 5f9bd91f-8cbd-46ad-9585-214de4eb07a9 checked all 16 screenshots and eight playback records. Aqua’s white stroke is gone, Winter retains its lights and video advances in all four views. XR stays centered and upright; flat keeps its right-side placement. No in-scope changes requested. Winter tree effects overlap video in both builds; filed separately as d26pa / #2228. No claim of headset performance, a captured fade sequence or full-song testing.
+
+At 12:49 AM ET, sent both pins to 81cf and bb75. Next: stand by for 81cf to publish, then verify New Divide on Latest before closing hoqgg. No installed result yet.
