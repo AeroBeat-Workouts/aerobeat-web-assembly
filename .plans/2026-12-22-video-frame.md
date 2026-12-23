@@ -22,4 +22,10 @@ Spark D built e4ba33dd before and with both supplier changes. Video panel, menu 
 
 Independent reviewer 5f9bd91f-8cbd-46ad-9585-214de4eb07a9 checked all 16 screenshots and eight playback records. Aqua’s white stroke is gone, Winter retains its lights and video advances in all four views. XR stays centered and upright; flat keeps its right-side placement. No in-scope changes requested. Winter tree effects overlap video in both builds; filed separately as d26pa / #2228. No claim of headset performance, a captured fade sequence or full-song testing.
 
-At 12:49 AM ET, sent both pins to 81cf and bb75. Next: stand by for 81cf to publish, then verify New Divide on Latest before closing hoqgg. No installed result yet.
+At 12:49 AM ET, sent both pins to 81cf and bb75.
+
+## Dec 23 — published; installed playback still pending
+
+At 9:25 AM ET, 81cf published Latest b6cf62dc (UI 4b3ee983, renderer 2ff7f0fc). Release record 0ruxr confirms four matching edge checks. The installed Guest check ended at Preview, before playback.
+
+Reviewed the combined candidate’s offline screenshots and playback reports in `.review/signed23/video` on Pico. Aqua XR has no white stroke and Winter retains the lights. Uploads advanced 15→17 and 10→13 respectively. Flat video stayed inside each song panel with paints advancing 37→58 and 23→37. Independent review agreed. Winter overlap remains tracked in d26pa. Requested installed New Divide verification through bb75; do not count these offline captures as installed playback.
