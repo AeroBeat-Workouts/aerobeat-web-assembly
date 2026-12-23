@@ -4448,7 +4448,7 @@ async function round5FirstVertical(J) {
     if (iconOnly) {
       // Settings > Icon on the real common UI: the picker opens, then the Birds and Marine
       // categories are chosen through their native rows (czdn4 approval stills).
-      await select('strip-settings'); must(`${J.j} native Settings opens`, await route('settings'));
+      await select('v2-nav-settings'); must(`${J.j} native Settings opens`, await route('settings'));
       const settingVisible = () => ev(() => [...window.__integration.round5.kit.items].some((p) => p.key === 'v2-settings-icon' && p.alive && !p.removing && !p.hidden && p.show >= 0.99));
       for (let i = 0; i < 6 && !(await settingVisible()); i++) { await select('v2-settings-down'); await sleep(500); }
       await select('v2-settings-icon'); must(`${J.j} native Icon picker opens`, await route('icon'));
