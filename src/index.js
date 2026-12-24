@@ -1071,7 +1071,7 @@ export class AeroGame extends HTMLElement {
     this.finishAdaptiveSong("restart");
     // Set after the outgoing song posted under its own slot.
     this.radioSlot = radioSlot;
-    this.stationFollow = { episode: null, latencyMs: this.stationFollow?.latencyMs, whole: liveEntryMs === null };
+    this.stationFollow = { episode: null, latencyMs: this.stationFollow?.latencyMs, seekDelayMs: this.stationFollow?.seekDelayMs, whole: liveEntryMs === null };
     this.songLeaderboard = purpose === "play" ? this.nextSongLeaderboard : null;
     this.nextSongLeaderboard = null;
     this.songAward = null;

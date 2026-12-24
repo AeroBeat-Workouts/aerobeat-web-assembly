@@ -77,14 +77,23 @@ const LATEST_CUT_MS = 4000;
 /** A whole song may start this far off the station; later than that it joins live. */
 const WHOLE_TOLERANCE_MS = 250;
 
-/** A whole song is checked against the station once, this long after its go. */
-const GO_CHECK_MS = 600;
+/** After a whole song's go or a correcting re-seek, the audio clock runs this long before it is measured. */
+const GO_SETTLE_SEC = .5;
 
-/** A whole song further off the station than this after its go is re-seeked. */
+/** Frames measured; their median is the offset. */
+const GO_SAMPLES = 5;
+
+/** A whole song further off the station than this after its go is re-seeked, at most this many times. */
 const GO_OFFSET_MS = 150;
+const GO_TRIES = 2;
 
-/** The re-seek must land this long before the first judged note (or inside the silent lead-in). */
+/** How long a re-seek takes to restart the audio, until this device has measured it. */
+const SEEK_DELAY_MS = 300;
+
+/** A re-seek must land this long before the first judged note. */
 const NOTE_MARGIN_MS = 500;
+
+/** @typedef {{samples:number[],tries:number,fromSec:number,usedMs:number,done:boolean}} GoCheck */
 
 /** Audio within this of the station is left alone. */
 const STATION_ALIGNED_MS = 80;
@@ -97,8 +106,8 @@ const STATION_ALIGNED_MS = 80;
  * and then schedules go afresh. A slot is as long as its audio, so once the slot has ended the song
  * ends (completed) as soon as its own audio has too, dropping any longer chart tail. Audio still
  * playing past the slot end, the silent lead-in and a small margin is cut.
- * Shortly after a whole song's first go, its offset to the station is checked once (checkGoOffset).
- * @param {{episode:{tries:number,biasMs:number,done:boolean}|null,latencyMs?:number,measured?:boolean,endLogged?:boolean,whole?:boolean,goAtMs?:number,goChecked?:boolean,rejoinedAtMs?:number}} state Kept by the caller, one per song.
+ * After a whole song's first go, its offset to the station is checked and corrected (checkGoOffset).
+ * @param {{episode:{tries:number,biasMs:number,done:boolean}|null,latencyMs?:number,measured?:boolean,endLogged?:boolean,whole?:boolean,go?:GoCheck,seekDelayMs?:number,rejoinedAtMs?:number}} state Kept by the caller, one per song.
  * @param {{slot:{positionMs?():number,untilStartMs?():number,untilEndMs?():number}|null|undefined,gameplay:LiveGameplay,audio:LiveAudio,media?:LiveMedia|null,beatsMs?:readonly number[],firstNoteMs?():number,busy:boolean,nowMs:number}} frame
  * @returns {Promise<unknown>|null} The started seek, if any.
  */
@@ -119,15 +128,11 @@ export function followStation(state, { slot, gameplay, audio, media, beatsMs, fi
     }
   }
   // Only the first go is checked; a pause or tracking loss rejoins through its live countdown.
-  if (session.state !== "playing" && state.goAtMs !== undefined) state.goChecked = true;
+  if (session.state !== "playing" && state.go) state.go.done = true;
   if (session.state === "playing") {
     const started = audio.getClockSnapshot();
-    state.goAtMs ??= nowMs;
-    if (!state.goChecked && !busy && started.playing && nowMs - state.goAtMs >= GO_CHECK_MS) {
-      state.goChecked = true;
-      const seek = checkGoOffset(state, { slot, gameplay, audio, live, firstNoteMs });
-      if (seek) return seek;
-    }
+    const correction = busy ? null : checkGoOffset(state, { slot, gameplay, audio, live, firstNoteMs });
+    if (correction) return correction;
     // How late this whole song runs (or early), read once past the silent lead-in so the media start
     // is included: start the next one that much sooner (or later).
     if (!state.measured && started.playing && !live?.joinedAtMs && started.positionSeconds >= MEASURE_AT_SEC) {
@@ -154,32 +159,47 @@ export function followStation(state, { slot, gameplay, audio, media, beatsMs, fi
   return null;
 }
 
-/** A late frame can make a whole song's go late, leaving its audio behind for the whole song. Measure
- * station minus audio clock and re-seek once, only while nothing can be judged yet: the target is inside
- * the silent lead-in or before the first judged note. The song stays whole (no join). This is an accepted
- * deviation from the no-correction-during-play rule (plan §5.2).
- * @param {{latencyMs?:number,measured?:boolean,whole?:boolean,rejoinedAtMs?:number}} state
+/** A late frame can make a whole song's go late, leaving its audio behind for the whole song. Once the
+ * audio has run past the silent lead-in, measure station minus audio clock and re-seek ahead by the time a
+ * restart takes on this device; measure again and allow one more try. Nothing is seeked unless it lands
+ * before the first judged note, and the song stays whole (no join). This is an accepted deviation from the
+ * no-correction-during-play rule (plan §5.2).
+ * @param {{go?:GoCheck,seekDelayMs?:number,latencyMs?:number,measured?:boolean,whole?:boolean,rejoinedAtMs?:number}} state
  * @param {{slot:{positionMs?():number,untilStartMs?():number},gameplay:LiveGameplay,audio:LiveAudio,live?:{joinedAtMs?:number|null},firstNoteMs?():number}} frame
  * @returns {Promise<unknown>|null} */
 function checkGoOffset(state, { slot, gameplay, audio, live, firstNoteMs }) {
-  if (!state.whole || live?.joinedAtMs || state.rejoinedAtMs !== undefined || typeof audio.seek !== "function") return null;
+  const go = state.go ??= { samples: [], tries: 0, fromSec: 0, usedMs: 0, done: false };
+  if (go.done) return null;
+  if (!state.whole || live?.joinedAtMs || state.rejoinedAtMs !== undefined || typeof audio.seek !== "function") { go.done = true; return null; }
   const clock = audio.getClockSnapshot();
-  const behindMs = -Number(slot.untilStartMs?.()) - clock.positionSeconds * 1000;
-  if (!(Math.abs(behindMs) > GO_OFFSET_MS)) return null;
-  const seconds = stationSeekSeconds(slot, clock);
-  const leadMs = (audio.getSource?.()?.playbackTransform?.leadSeconds ?? 0) * 1000;
+  const leadSeconds = audio.getSource?.()?.playbackTransform?.leadSeconds ?? 0;
+  if (!clock.playing || clock.positionSeconds < Math.max(leadSeconds, go.fromSec) + GO_SETTLE_SEC) return null;
+  go.samples.push(-Number(slot.untilStartMs?.()) - clock.positionSeconds * 1000);
+  if (go.samples.length < GO_SAMPLES) return null;
+  const behindMs = [...go.samples].sort((a, b) => a - b)[GO_SAMPLES >> 1];
+  go.samples = [];
+  if (!go.tries) {
+    // Teach the next count how late this one ran; a later reading would only see the corrected audio.
+    if (Math.abs(behindMs) < 2000) {
+      state.measured = true;
+      state.latencyMs = Math.max(0, Math.min(800, (state.latencyMs ?? START_LATENCY_MS) + behindMs));
+    }
+  } else state.seekDelayMs = Math.max(0, Math.min(1500, go.usedMs + behindMs));
+  const delayMs = state.seekDelayMs ?? SEEK_DELAY_MS;
+  const seconds = stationSeekSeconds(slot, clock, delayMs);
   const noteMs = Number(firstNoteMs?.());
-  const limitMs = Math.max(leadMs, Number.isFinite(noteMs) ? noteMs - NOTE_MARGIN_MS : 0);
-  if (!(Math.max(seconds, clock.positionSeconds) * 1000 < limitMs)) return null;
-  // Teach the next count this lateness now; the later reading would only see the corrected audio.
-  if (Math.abs(behindMs) < 2000) {
-    state.measured = true;
-    state.latencyMs = Math.max(0, Math.min(800, (state.latencyMs ?? START_LATENCY_MS) + behindMs));
+  const inTime = Number.isFinite(noteMs) && Math.max(seconds, clock.positionSeconds) * 1000 < noteMs - NOTE_MARGIN_MS;
+  if (!(Math.abs(behindMs) > GO_OFFSET_MS) || go.tries >= GO_TRIES || !inTime) {
+    go.done = true;
+    console.debug(`radio go settled offset ${Math.round(behindMs)} ms after ${go.tries} seek(s)${Math.abs(behindMs) > GO_OFFSET_MS && !inTime ? ", too close to the first note" : ""}`);
+    return null;
   }
-  console.debug(`radio go offset ${Math.round(behindMs)} ms: seek to ${seconds.toFixed(3)} s`);
+  go.tries++; go.usedMs = delayMs; go.fromSec = seconds;
+  console.debug(`radio go offset ${Math.round(behindMs)} ms: seek to ${seconds.toFixed(3)} s (restart delay ${Math.round(delayMs)} ms)`);
+  const back = seconds < clock.positionSeconds;
   return audio.seek(seconds).then(() => {
     // Gameplay reads a backward clock as a fault, so move its timeline too; nothing is judged yet.
-    if (behindMs < 0 && gameplay.getSnapshot().session.state === "playing") gameplay.seekTo?.(audio.getClockSnapshot().positionSeconds * 1000);
+    if (back && gameplay.getSnapshot().session.state === "playing") gameplay.seekTo?.(audio.getClockSnapshot().positionSeconds * 1000);
   });
 }
 
