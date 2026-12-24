@@ -290,6 +290,15 @@ test('gtj6w.2: a physical keyboard searches exactly once on Enter or on blur', a
     f.screen.remove();
   }
 });
+test('6ddo6: leaving the field unchanged keeps the results; Enter still searches', t => {
+  const f = fixture(t);
+  f.press('search-field'); const first = f.sessions[0].request;
+  first.onSubmit(first.value, { entered: false });
+  assert.deepEqual(f.calls, [], 'blur without typing never clears the results');
+  f.press('search-field'); const second = f.sessions[1].request;
+  second.onSubmit(second.value, { entered: true });
+  assert.equal(f.calls.length, 1, 'Enter searches again');
+});
 test('remove closes native input once and late callbacks are inert',t=>{
   const f=fixture(t);f.press('search-field');const s=f.sessions[0];f.screen.remove();f.screen.remove();
   assert.equal(s.cleanups,1);s.request.onChange('late');s.request.onSubmit('late');assert.deepEqual(f.calls,[]);
