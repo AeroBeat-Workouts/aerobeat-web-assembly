@@ -4,7 +4,7 @@ Dec 18, 2026 · aerobeat-web-assembly-xyquq #1933 · owner session-a6479cff-da53
 
 ## Current work — Dec 24, 5:02 AM ET
 
-**Return to batches of 16, code only.** bb75 approved subject to fcb agreement. Memory read confirmed 2,048 MB, so no configuration change or further invocation. AWS `7895584` restored the producer and its tests from `391579e`, retaining the no-write handler. ZIP `c9cd5052` changes only `radio.mjs` from `ea4e229e`. 15/15 tests and both synthetic days byte-identical at peak 32 vs 16. QA `35b0d2eb-f1db-47b6-89f3-e04928cfdaec` verified running to check the actual ZIP, source suites and mocked SDK. Await review before guarded deployment. The previous 16-batch timings are estimates for tonight, not a pass against 450 seconds.
+**Return to batches of 16, code only.** bb75 approved subject to fcb agreement. Memory read confirmed 2,048 MB, so no configuration change or further invocation. AWS `7895584` restored the producer and its tests from `391579e`, retaining the no-write handler. ZIP `c9cd5052` changes only `radio.mjs` from `ea4e229e`. 15/15 tests and both synthetic days byte-identical at peak 32 vs 16. QA `35b0d2eb-f1db-47b6-89f3-e04928cfdaec` verified running, then independently passed all 15 tests and the actual ZIP comparison. All seven members matched the intended sources. Mocked storage saw 321 reads and no writes. Await fcb before guarded deployment. After KEEP, release privacy then Recent separately. bb75 confirmed duration indexing waits until after Christmas unless tonight’s nightly fails or has 60 seconds or less to spare. The previous 16-batch timings are estimates for tonight, not a pass against 450 seconds.
 
 ### Measurement stop — Dec 24, 5:00 AM ET
 
