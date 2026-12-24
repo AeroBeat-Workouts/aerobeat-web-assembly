@@ -89,7 +89,8 @@ export function installWebcamScoreBot({ target, planSource, log = false }) {
     if (mode === 'flow') {
       const list = events.filter(o => o.mode === 'flow' && o.type === 'note' && o.hand === hand), i = list.indexOf(e), prev = list[i - 1], next = list[i + 1];
       const room = Math.min(prev ? e.centerTimestampMs - prev.centerTimestampMs : Infinity, next ? next.centerTimestampMs - e.centerTimestampMs : Infinity);
-      const duration = Math.min(300, room * 0.8);
+      // Webcam samples at ~15 fps: a slower 450 ms cut gives the judge ~6 frames per note.
+      const duration = Math.min(450, room * 0.8);
       if (duration < 80) { note('flow same-hand gap < 100 ms'); return REST[hand]; }
       const d = DIRS[typeof e.direction === 'number' ? DIR_NAMES[e.direction] : e.direction] ?? DIRS.down;
       const t = Math.max(0, Math.min(1, (now - (e.centerTimestampMs - duration / 2)) / duration)), s = (t - 0.5) * 2.4;
