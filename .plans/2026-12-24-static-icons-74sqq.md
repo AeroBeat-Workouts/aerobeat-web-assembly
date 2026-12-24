@@ -1,0 +1,10 @@
+# AeroBeat static site icons and link previews
+
+Dec 24, 2026 · 74sqq.1 under 74sqq · owner session-a6479cff-da53-4f1a-9b6c-ea32ca4227c1 for bb75 · Maximum safe integer.
+
+Derrick requested the icon sweep at 2:36 PM ET. This slice covers production static files only. Keep the game release and API holds. 9d8e owns the wider sweep and screenshots.
+
+1. Back up the three root objects and 24 stale review icons. Exclude active, uncertain or recently modified review pages. Do not change kept releases. Done: origin and served hashes matched, all page and icon dates older than 24 hours. Rollback bytes and metadata are in `/home/derrick/.dsh/projects/aerobeat/.e5-recovery/74sqq/backup` on Pico.
+2. Review website 75d6ea18 to 1972e72b, the two icons and the head-only HTML change. fcb requires independent review before writes. QA 1b82e318-f5c6-4812-9acf-e236741e2ded launched, verified running and returned GO before publication. The single parent was main. Only README, staging copy and two icons changed. Both icons matched branding 81db328. All three checksums passed; HTML changed only the head. All 24 review icons matched the old root file. No corrective changes requested.
+3. Completed at 3:05 PM ET: website main fast-forwarded to 1972e72b from the isolated checkout. All 27 conditional writes succeeded. CloudFront invalidation I9RMT7UIESULJOB2IMUR8JS3ME completed for 28 paths including the root alias. No rollback needed. The README documents the two stable icon paths. Publish only the favicon, 512 PNG, index and inactive review icons, conditioned on the original object versions. Invalidate changed paths and the root alias only. Restore changed files against their new versions and stop on mismatch.
+4. Passed 27/27 public byte comparisons with no-cache. Twitterbot and Facebook user-agent requests returned the new HTML and fetched the expected 512 PNG. The versioned favicon matched too. Evidence: `/home/derrick/.dsh/projects/aerobeat/.e5-recovery/74sqq/publish.log`. Notified 9d8e for parent screenshots. No claim about cached third-party previews or desktop share-sheet selection.
