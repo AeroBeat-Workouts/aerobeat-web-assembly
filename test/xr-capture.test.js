@@ -128,3 +128,16 @@ test("capture upload: gated on GET /v1/me capture, idle queue, create/PUT/comple
   assert.equal(await sink.setAccount({ apiBase: "https://api.example", getAccessToken: () => "tok" }), false, "capture:false (opted out on another device) -> not eligible");
   assert.equal(sink.settings.optedOut, true);
 });
+
+test("the capture tap records Mix mode and heading plans as replay preamble (x9mdl)", async () => {
+  const { XR_CAPTURE_TAP } = await import("../src/xr-capture.js");
+  const calls = [];
+  const fake = { configureContent: (...a) => calls.push(["c", ...a]), configureAuthoredModePlan: (...a) => calls.push(["m", ...a]), configureAuthoredHeadingPlan: (...a) => calls.push(["h", ...a]), getSnapshot: () => ({}) };
+  const g = tapGameplayCoordinator(fake);
+  g.configureContent({ packageId: "old" });
+  g.configureAuthoredModePlan({ plan: "mix" });
+  g.configureAuthoredHeadingPlan({ turns: [90] });
+  const pre = g[XR_CAPTURE_TAP].preamble();
+  assert.deepEqual(pre.content.map((entry) => entry.name), ["configureAuthoredModePlan", "configureAuthoredHeadingPlan"], "a Mix run starts from its mode plan, then its heading plan");
+  assert.equal(calls.length, 3, "the tap forwards every call unchanged");
+});
