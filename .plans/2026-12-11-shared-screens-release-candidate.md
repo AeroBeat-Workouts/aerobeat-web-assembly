@@ -1,5 +1,7 @@
 # Latest shared-screen release candidate
 
+**Dec 24, 6:30 AM ET — Deferred tiles in integrated testing (0ruxr #1380, zyfct2 #2275).** 5ba9 reports both builds passed the menu API check and 119/119 tests. The retained rebuild matches the candidate pins. After bb75 confirmed Cookie, 81cf copied all 158 files and matched the owner’s digest `494ad95fc4626ea33433afcddbdc84cdd9949dd0eac21dc70f83dd3f24faecc0`. The owner can clean the original. The Latest wrapper is staged on `integration-Cu58aXQF.js`. The first check stopped before launch on a relative path error in the test script. Corrected it and started desktop and emulated Quest menu comparisons. Next: inspect Search and Library, obtain fresh independent QA, then guarded Latest only. No headset timing or installed result yet.
+
 **Dec 24, 6:06 AM ET — Deferred tile candidate received, not yet cleared (0ruxr #1380).** 81cf verified both pushed `perf/zyfct-defer-tiles-on-latest` heads. Assembly 447c8534 on 89a221d9 pins UI d1f82012, the clean merge onto fc83b322. Renderer and gameplay stay unchanged. Wait for 5ba9’s merged checks, then verify the integrated package and obtain fresh QA GO. After installation hand Search and Library timing to 5ba9 on Quest 2. The 50 ms target is not yet proven.
 
 At 6:05 AM ET bb75 authorized 81cf to fast-forward UI main from fc83b322 to d1f82012 only after those checks and GO. While 81cf holds the publisher role, the same guarded authority applies to each Latest step approved by bb75. Recheck exact remote heads before each push. No Demo, RC or Live authority.
