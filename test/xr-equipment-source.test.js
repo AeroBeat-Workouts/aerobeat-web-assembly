@@ -197,8 +197,10 @@ test("VR Play (input xr): a saber swing at the hit plane scores in 3D, into an X
   assert.deepEqual(judgements, [{ eventId: "flow-down", result: "hit" }]);
   assert.ok(partitions.length === 1 && partitions[0].endsWith("|input:xr"), partitions.join());
 });
-test("VR Play: the same swing 1.4 m behind the hit plane misses (depth counts, unlike the flattened webcam test)", () => {
-  assert.deepEqual(playXr("flow", FLOW_NOTE, flowSwingAt(-0.95)).judgements.map((entry) => entry.result), ["miss"]);
+// 5ovqk: Beat Saber's note box reaches 0.75 m toward the athlete and the blade is 1 m, so a swing just
+// behind the body can still reach a note. Out of reach is now beyond the note: the swing 1.7 m past it.
+test("VR Play: the same swing 1.7 m beyond the hit plane misses (depth counts, unlike the flattened webcam test)", () => {
+  assert.deepEqual(playXr("flow", FLOW_NOTE, flowSwingAt(2.6)).judgements.map((entry) => entry.result), ["miss"]);
 });
 /** Left glove simply held in the lane at `forwardM` (no punch). */
 const heldAt = (forwardM) => () => ({ left: { position: metres(1, 1, forwardM), orientation: IDENTITY }, right: { position: metres(1.6, -0.4, 0.2), orientation: IDENTITY } });
