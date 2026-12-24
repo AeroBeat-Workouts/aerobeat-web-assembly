@@ -157,8 +157,9 @@ export function renderLibraryV2(kit, initial, actions) {
       if (p.id && !visible.has(p.id)) visible.set(p.id, p);
     }
     const results = Array.from(visible, ([id, p]) => result(id, p, view, actions));
-    return { ...state, results, loading, error, proRequired, stations: actions.stations?.(query) };
+    return { ...state, results, loading, error, proRequired, proLocked: !hasPro(), stations: actions.stations?.(query) };
   };
+  const hasPro = () => Boolean(view.signedIn && view.paid);
   const refresh = () => { if (!removed) body?.update(model()); };
   const remember = patch => {
     state = { ...state, ...patch };
@@ -182,11 +183,12 @@ export function renderLibraryV2(kit, initial, actions) {
   }
   async function load() {
     const token = ++epoch, filter = state.filter;
-    proRequired = filter === 'for-you' && !(view.signedIn && view.paid);
+    proRequired = (filter === 'for-you' || filter === 'radio-stations') && !hasPro();
     const current = () => !removed && token === epoch;
     remote = []; error = '';
     if (filter === 'radio-stations') {
-      loading = true; refresh();
+      loading = !proRequired; refresh();
+      if (proRequired) return;
       await actions.loadStations?.();
       if (current()) { loading = false; refresh(); }
       return;
@@ -268,7 +270,7 @@ export function renderLibraryV2(kit, initial, actions) {
     return { get parts() { return body.parts; }, reveal: options => body.reveal(options),
       update(next) {
         const changed = next.libraryOwner !== view.libraryOwner || next.signedIn !== view.signedIn || next.handle !== view.handle
-          || (state.filter === 'for-you' && next.paid !== view.paid)
+          || next.paid !== view.paid && (state.filter === 'for-you' || state.filter === 'radio-stations')
           || (state.filter === 'recent' && next.music !== view.music);
         view = next;
         if (changed) void load(); else refresh();

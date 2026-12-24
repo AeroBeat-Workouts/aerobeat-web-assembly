@@ -453,6 +453,36 @@ test('For You gates requests, drops stale history and replays a dated private qu
   } finally { f.cleanup(); }
 });
 
+test('For You and Radio Stations are locked Pro categories for Guest and Free', async () => {
+  const free = { libraryState: { filter: 'bookmarks' }, libraryFeeds: { bookmarks: [] }, signedIn: true, paid: false };
+  const calls = [];
+  const f = fixture(renderLibraryV2, free, { callbacks: {
+    stations: () => [], loadStations: async () => { calls.push('stations'); },
+    openStation: () => calls.push('open'), request: async path => { calls.push(path); return { status: 200, body: {} }; },
+  } });
+  // Filter rows follow the Library order: Popular 3, For You 4, Radio Stations 5.
+  const row = label => f.find(`search-radio-${{ Popular: 3, 'For You': 4, 'Radio Stations': 5 }[label]}`);
+  try {
+    for (const view of [free, { ...free, signedIn: false }]) {
+      f.screen.update(view);
+      for (const label of ['For You', 'Radio Stations']) {
+        assert.equal(row(label).locked, true, label);
+        f.select(row(label).name);
+      }
+      assert.equal(row('Popular').locked, false);
+    }
+    assert.deepEqual(calls, []);
+    f.screen.update({ ...free, paid: true });
+    assert.equal(row('For You').locked, false); assert.equal(row('Radio Stations').locked, false);
+    f.select(row('Radio Stations').name);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(calls, ['stations']);
+    f.screen.update(free);
+    assert.ok(f.find('library-for-you-pro')); assert.equal(row('Radio Stations').locked, true);
+    assert.deepEqual(calls, ['stations']);
+  } finally { f.cleanup(); }
+});
+
 for (const filter of ['popular', 'for-you']) {
   test(`${filter} paints playlist or opening song artwork before selection`, async t => {
     const fetchMock = t.mock.method(globalThis, 'fetch', async () => Response.json({}));
