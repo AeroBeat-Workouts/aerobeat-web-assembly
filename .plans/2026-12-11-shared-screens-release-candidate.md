@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**Dec 23, 11:20 PM ET — Performance steps 4 and 5 served together (0ruxr #1380).** After bb75 cleared the workout hold at 11:18 PM ET, publisher 81cf advanced menu-integration from ec8bc1e7 to 3b82bda6 and installed Latest Game only at 11:19 PM ET. Renderer e086e980, gameplay 8c5ce541, UI 80bde68e. All four served files matched. The pause cleared in under a minute. No separate step 4 installation or physical Quest timing claim.
+
+Installed Guest passed on Spark A at 11:20 PM ET. Time and Calories stayed inert on Home. The hero opened Preview. Five assets returned HTTP 200, including the staged integration-Mcmkn_LR.js. No page errors; the test deliberately blocked the readiness POST. See `.review/perf523/{install,edge,perf5liveguest}.log` and tracker `t4ia3-step5-installed`. Spark A returned. Next: wait for separately cleared work. Radio 7d5d0521 remains held: its owner reported early cuts and needs to retain step 5. Rejected equipment remains excluded. Demo, RC and Live unchanged.
+
 **Dec 23, 11:01 PM ET — Step 5 in private QA (0ruxr #1380).** Keep step 3 served until bb75 explicitly clears the workout hold. Then publish step 5 if it passes, otherwise step 4. No pause or branch advance before clearance.
 
 Publisher 81cf verified Assembly 3b82bda6 only updates gameplay to 8c5ce541 on top of step 4. Spark A passed collision, six unchanged judging scenarios and frame work. Camera and emulated VR Flow both passed on integration-Mcmkn_LR.js without page errors. The memory guard deferred transfer and interrupted the first Guest check. Both later completed under the same guard. No installed or physical headset claim.
