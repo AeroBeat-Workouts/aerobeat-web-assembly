@@ -1071,7 +1071,7 @@ export class AeroGame extends HTMLElement {
     this.finishAdaptiveSong("restart");
     // Set after the outgoing song posted under its own slot.
     this.radioSlot = radioSlot;
-    this.stationFollow = { episode: null };
+    this.stationFollow = { episode: null, latencyMs: this.stationFollow?.latencyMs };
     this.songLeaderboard = purpose === "play" ? this.nextSongLeaderboard : null;
     this.nextSongLeaderboard = null;
     this.songAward = null;
@@ -3807,7 +3807,7 @@ export class AeroGame extends HTMLElement {
         const awaitingAudioStart = beforeAdvance.state === "playing" && ((this.audioSyncPending && audioStatus.state !== "playing")
           || (audioStatus.state === "playing" && audioStatus.nativeStartupPending === true && audioClock.playing === false));
         const audioFreeze = !live && ["calibrating", "paused_tracking", "countdown"].includes(beforeAdvance.state) && (this.audioSyncPending || !audioClockAlignedWithGameplay(beforeAdvance, audioClock));
-        const hostedWarmHold = !audioFreeze && (this.holdCountdownForHostedWarm(graph, beforeAdvance, countdown, frameNow) || stationCountdownHold(this.radioSlot, countdown));
+        const hostedWarmHold = !audioFreeze && (this.holdCountdownForHostedWarm(graph, beforeAdvance, countdown, frameNow) || stationCountdownHold(this.radioSlot, countdown, this.stationFollow?.latencyMs));
         const awaitingAudioFreeze = audioFreeze || hostedWarmHold;
         let frameEquipmentPoses = null;
         // A T-pose can synchronously pause at a newer timestamp. Discard the

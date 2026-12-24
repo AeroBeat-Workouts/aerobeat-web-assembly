@@ -116,3 +116,11 @@ test("resume rejoins the station only when the slot has run on", async () => {
   assert.deepEqual(late.calls, [["live", true], ["seek", 10]]);
   assert.equal(await resumeLiveStation(late.audio, late.gameplay, null), false);
 });
+
+test("a late whole-song start makes the next countdown end that much sooner", () => {
+  const s = station({ state: "playing", live: undefined, positionMs: 900, clockSeconds: .5 });
+  const state = { episode: null };
+  followStation(state, { slot: s.slot, gameplay: s.gameplay, audio: s.audio, busy: false, nowMs: 0 });
+  assert.equal(state.latencyMs, 500);
+  assert.equal(stationCountdownHold({ untilStartMs: () => 400 }, { reason: "initial_start", value: 1 }, state.latencyMs), false);
+});

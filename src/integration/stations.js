@@ -4,6 +4,9 @@
 import { createStationClock, stationDayStartMs, nowPlaying, upcomingSlots, DAY_MS } from '@aerobeat/web-api';
 import { fixtureStations, fixtureSchedule, fixtureStats } from './station-fixture.js';
 
+/** A song's audio and scoring tail can run a few seconds past its slot (seen: 2–3.4 s). Cut it this far
+ * into the 10 s gap, which still leaves time to start the next song on its slot start. */
+const SLOT_OVERHANG_MS = 4000;
 /** A next slot with less than this left is skipped (plan §5.3 "late in a song"). */
 const MIN_REMAINING_MS = 20_000;
 /** Do not hold a finished run open for a slot further away than this (the end-of-day final gap). */
@@ -132,7 +135,7 @@ export function createStations({ api, imageFor, coverFor, onChange, statsOwner =
       station: { id, slot: slot.i, date: day.date ?? new Date(day.dayStartMs ?? dayStartMs).toISOString().slice(0, 10),
         song: `${slot.provider}:${slot.mapId}`, startMs,
         untilStartMs: () => startMs - clock.serverNowMs(),
-        untilEndMs: () => startMs + length - clock.serverNowMs(),
+        untilEndMs: () => startMs + length + SLOT_OVERHANG_MS - clock.serverNowMs(),
         positionMs: () => Math.min(Math.max(0, clock.serverNowMs() - startMs), length - 1000) } };
   }
   const current = () => watched && station(watched);
