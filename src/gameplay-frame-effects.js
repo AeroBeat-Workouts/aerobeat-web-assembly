@@ -258,6 +258,20 @@ function normalizeSpawnRowReach(reach) {
   return { topRowReachWU: value("topRowReachWU"), bottomRowReachWU: value("bottomRowReachWU") };
 }
 
+/** t4ia3: the event list is a stable per-segment array, so index it once instead of every frame. */
+const eventsByIdCache = new WeakMap();
+function eventsByIdFor(events) {
+  let eventsById = eventsByIdCache.get(events);
+  if (eventsById) return eventsById;
+  /** @type {Map<string, Record<string, unknown>>} */
+  eventsById = new Map();
+  for (const event of events) {
+    if (isRecord(event)) eventsById.set(String(event.eventId ?? ""), event);
+  }
+  if (Object.isFrozen(events)) eventsByIdCache.set(events, eventsById);
+  return eventsById;
+}
+
 /**
  * Derive the bounded p5pr aftermath list for one frame.
  *
@@ -299,11 +313,7 @@ function normalizeSpawnRowReach(reach) {
 export function projectAftermathEntries(events, gameplay, nowMs, targets, renderEventIndex, rowReach = null, acceptedFlowSliceT = null, visualTestSyntheticFeedbackEnabled = true, boxingHeightTuning = null) {
   const judgementsValue = recordValue(gameplay, "judgements");
   if (!Array.isArray(judgementsValue)) return [];
-  /** @type {{eventId:string}} */
-  const eventsById = new Map();
-  for (const event of events) {
-    if (isRecord(event)) eventsById.set(String(event.eventId ?? ""), event);
-  }
+  const eventsById = eventsByIdFor(events);
   /** @type {{targetId:string,hitCommitMs:number,family:"flow"|"punch"|"guard",hand:"left"|"right"|"both"|"neutral",mode:"straight"|"hook"|"uppercut"|"slice"|"bonk",spawn:{x:number,y:number,z:number},seed:number,shape?:"arrow"|"orb",direction?:string,sliceT?:number,evictedAtMs?:number}[]} */
   const output = [];
   /** @type {{commitMs:number,targetId:string,entry:{family:string,hand:string,mode:string,spawn:{x:number,y:number,z:number},seed:number,shape?:string,direction?:string,sliceT?:number}}[]} */
