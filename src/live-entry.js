@@ -70,6 +70,13 @@ const MEASURE_AT_SEC = 5;
 /** How long past the slot end (after the lead-in) audio may still run before it is cut. */
 const CUT_MARGIN_MS = 3000;
 
+/** Latest cut whatever the lead-in: the next slot starts 10 s after this one ends, and loading the next
+ * song and its count need the other 6 s. */
+const LATEST_CUT_MS = 4000;
+
+/** A whole song may start this far off the station; later than that it joins live. */
+const WHOLE_TOLERANCE_MS = 250;
+
 /** Audio within this of the station is left alone. */
 const STATION_ALIGNED_MS = 80;
 
@@ -93,7 +100,7 @@ export function followStation(state, { slot, gameplay, audio, media, beatsMs, bu
   if (session.state === "completed") { logSongAudio(state, "end", slot, media); return null; }
   if ((session.state === "playing" || liveCountdown) && slot.untilEndMs() <= 0) {
     const ended = songAudioEnded(audio, media);
-    const marginMs = CUT_MARGIN_MS + (audio.getSource?.()?.playbackTransform?.leadSeconds ?? 0) * 1000;
+    const marginMs = Math.min(LATEST_CUT_MS, CUT_MARGIN_MS + (audio.getSource?.()?.playbackTransform?.leadSeconds ?? 0) * 1000);
     if (ended || slot.untilEndMs() <= -marginMs) {
       logSongAudio(state, ended ? "end" : "cut", slot, media);
       gameplay.stop(Math.max(nowMs, Number(session.timestampMs ?? 0)));
@@ -116,7 +123,8 @@ export function followStation(state, { slot, gameplay, audio, media, beatsMs, bu
   if (!liveCountdown || busy || typeof audio.seek !== "function") return null;
   const episode = state.episode ??= { tries: 0, biasMs: 0, done: false };
   const clock = audio.getClockSnapshot();
-  if (episode.done || !clock.playing) return null;
+  // A late join can count in before the slot starts: align once the station has started.
+  if (episode.done || !clock.playing || slot.untilStartMs?.() > 0) return null;
   const behindMs = slot.positionMs() - clock.positionSeconds * 1000;
   if (Math.abs(behindMs) > STATION_ALIGNED_MS && episode.tries < 3) {
     if (episode.tries++) episode.biasMs = Math.max(-500, Math.min(1000, episode.biasMs + behindMs));
@@ -125,6 +133,21 @@ export function followStation(state, { slot, gameplay, audio, media, beatsMs, bu
   episode.done = true;
   if (episode.tries) gameplay.goLive(liveGoPositionMs(beatsMs, clock.positionSeconds * 1000));
   return null;
+}
+
+/** Call before a whole song's count can begin. Its frozen count takes three seconds and then plays from
+ * the top, so with less time than that left before the slot start it would run behind the station for the
+ * whole song: join live instead (partial, on the station clock).
+ * @param {{untilStartMs?():number}|null|undefined} slot
+ * @param {{getSnapshot():{session:{state:string},live?:object},setLiveEntry(enabled:boolean):unknown}} gameplay
+ * @returns {boolean} True when the run just became live. */
+export function joinLateStation(slot, gameplay, latencyMs = START_LATENCY_MS) {
+  if (!slot?.untilStartMs) return false;
+  const { session, live } = gameplay.getSnapshot();
+  if (live || (session.state !== "idle" && session.state !== "calibrating")) return false;
+  if (slot.untilStartMs() + WHOLE_TOLERANCE_MS >= LIVE_COUNTDOWN_MS + latencyMs) return false;
+  gameplay.setLiveEntry(true);
+  return true;
 }
 
 /** The native media element says when the audio ends. Without one, the clock does: it counts the
@@ -163,7 +186,7 @@ export async function resumeLiveStation(audio, gameplay, slot) {
   if (session.state !== "paused_manual") return true;
   const clock = audio.getClockSnapshot();
   if (!live) {
-    if (slot.positionMs() - clock.positionSeconds * 1000 <= 250) return true;
+    if (slot.positionMs() - clock.positionSeconds * 1000 <= WHOLE_TOLERANCE_MS) return true;
     gameplay.setLiveEntry(true);
   }
   await audio.seek(stationSeekSeconds(slot, clock));
@@ -196,10 +219,14 @@ export const RADIO_SLOT = Symbol.for("aerobeat.web-assembly.internal-radio-slot"
 
 /** The radio form of a song_play (plan §6.2): one per slot, never ranked or part of a playlist. A song
  * stopped before its end is partial, like a live join; the server requires completed === !partial.
+ * Null when the join point is at or past the slot end: nothing of the slot was played, and the server
+ * refuses it ("Invalid radio slot").
  * @param {Readonly<Record<string, unknown>>} event @param {RadioSlot} radio @param {number|null} joinedAtMs Null for a whole song. */
 export function radioSongPlay(event, radio, joinedAtMs) {
   const { completionId, leaderboard, playlist, ...rest } = event;
   const joined = joinedAtMs !== null && joinedAtMs > 0, partial = joined || rest.completed !== true;
-  return Object.freeze({ ...rest, song: radio.song, context: "radio", partial, joinedAtSec: joined ? Math.ceil(joinedAtMs / 1000) : 0,
+  const joinedAtSec = joined ? Math.ceil(joinedAtMs / 1000) : 0;
+  if (radio.untilEndMs && radio.untilStartMs && joinedAtSec >= Math.round((radio.untilEndMs() - radio.untilStartMs()) / 1000)) return null;
+  return Object.freeze({ ...rest, song: radio.song, context: "radio", partial, joinedAtSec,
     stationId: radio.stationId, slot: radio.slot, stationDate: radio.stationDate, completed: !partial });
 }

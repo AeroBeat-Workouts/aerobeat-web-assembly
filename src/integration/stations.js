@@ -185,7 +185,9 @@ export function createStations({ api, imageFor, coverFor, onChange, statsOwner =
       await clock.resync().catch(() => {});
       const start = today.dayStartMs ?? dayStartMs, at = clock.serverNowMs();
       const playing = nowPlaying(today, at, start);
-      const slot = playing.slot && !playing.inGap ? playing.slot : upcomingSlots(today, at, start).next[0];
+      // Too little left to join (plan §5.3): start the next song from its beginning.
+      const slot = playing.slot && !playing.inGap && start + playing.slot.endSec * 1000 - at >= MIN_REMAINING_MS
+        ? playing.slot : upcomingSlots(today, at, start).next[0];
       if (!slot) return null;
       return queue(id, today, slot, start + slot.startSec * 1000);
     },

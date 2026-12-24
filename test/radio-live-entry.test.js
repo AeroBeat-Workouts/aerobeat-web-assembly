@@ -1,7 +1,7 @@
 // @ts-check
 import test from "node:test";
 import assert from "node:assert/strict";
-import { liveEntryAudioPlays, liveFrameFields, liveGoPositionMs, livePartialJoinMs, scheduleLiveGo, seekLiveStation, trackLiveStation, followStation, resumeLiveStation, stationCountdownHold } from "../src/live-entry.js";
+import { liveEntryAudioPlays, liveFrameFields, liveGoPositionMs, livePartialJoinMs, scheduleLiveGo, seekLiveStation, trackLiveStation, followStation, resumeLiveStation, stationCountdownHold, joinLateStation, radioSongPlay } from "../src/live-entry.js";
 import { completedWorkout } from "../src/integration/workout-result.js";
 import { leaderboardRun } from "../src/integration/leaderboard-run.js";
 
@@ -152,4 +152,40 @@ test("a late whole-song start makes the next countdown end that much sooner", ()
   followStation(state, { slot: s.slot, gameplay: s.gameplay, audio: s.audio, busy: false, nowMs: 0 });
   assert.equal(state.latencyMs, 500);
   assert.equal(stationCountdownHold({ untilStartMs: () => 400 }, { reason: "initial_start", value: 1 }, state.latencyMs), false);
+});
+
+test("a whole song whose count cannot end on the slot start joins live; one in time stays whole", () => {
+  const join = (untilStartMs, state = "idle", live) => {
+    const calls = [];
+    const gameplay = { getSnapshot: () => ({ session: { state }, live }), setLiveEntry: (on) => calls.push(on) };
+    return [joinLateStation({ untilStartMs: () => untilStartMs }, gameplay, 100), calls.length];
+  };
+  assert.deepEqual(join(2850), [false, 0], "at most 250 ms late: whole");
+  assert.deepEqual(join(2849), [true, 1]);
+  assert.deepEqual(join(400, "calibrating"), [true, 1]);
+  assert.deepEqual(join(400, "countdown"), [false, 0], "live entry is locked during a count");
+  assert.deepEqual(join(400, "idle", {}), [false, 0], "already live");
+});
+
+test("audio past the slot is cut at 4 s even with a longer lead-in", () => {
+  const s = station({ state: "playing", live: { joinedAtMs: 1 }, endMs: -4000, clockSeconds: 50 });
+  s.audio.getSource = () => ({ durationSeconds: 60, playbackTransform: { leadSeconds: 2 } });
+  followStation({ episode: null }, { slot: s.slot, gameplay: s.gameplay, audio: s.audio, busy: false, nowMs: 0 });
+  assert.deepEqual(s.calls, [["stop"]]);
+});
+
+test("a join at or past the slot end is not a play", () => {
+  const radio = { stationId: "s", slot: 1, stationDate: "2026-12-23", song: "beatsaver:1", untilStartMs: () => -110_000, untilEndMs: () => -3000 };
+  assert.equal(radioSongPlay({ completed: false }, radio, 107_400), null);
+  assert.equal(radioSongPlay({ completed: false }, radio, 105_900).joinedAtSec, 106);
+  assert.deepEqual([radioSongPlay({ completed: false }, radio, null).joinedAtSec, radioSongPlay({ completed: false }, radio, null).partial], [0, true]);
+});
+
+test("a live count that begins before the slot aligns only once the station has started", () => {
+  const s = station({ positionMs: -1000, clockSeconds: 1.5 });
+  s.slot.positionMs = () => Math.max(0, s.at.positionMs);
+  s.run();
+  assert.deepEqual(s.calls, []);
+  s.at.positionMs = 500; s.at.clockSeconds = 3; s.run();
+  assert.deepEqual(s.calls, [["seek", .5]]);
 });

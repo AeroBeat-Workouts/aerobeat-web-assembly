@@ -324,3 +324,9 @@ test("opening staggers the clock reads, and Tune in reads once without waiting",
   await stations.tuneIn("chill-flow");
   assert.deepEqual(log, ["time"]);
 });
+
+test("tune in with under 20 s of the song left queues the next song", async () => {
+  const { stations, time } = served();
+  time.ms = DAY + 161_000;
+  assert.equal((await stations.tuneIn("chill-flow")).station.slot, 1);
+});

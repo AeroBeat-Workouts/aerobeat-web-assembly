@@ -11,7 +11,7 @@ function laneChangeMarksFor(authored) {
 }
 import "@aerobeat/web-style/aero-theme.css";
 import { playCountdown } from './play-countdown.js';
-import { LIVE_ENTRY, RADIO_SLOT, liveEntryAudioPlays, liveFrameFields, livePartialJoinMs, radioSongPlay, scheduleLiveGo, seekLiveStation, trackLiveStation, followStation, resumeLiveStation, stationCountdownHold } from './live-entry.js';
+import { LIVE_ENTRY, RADIO_SLOT, liveEntryAudioPlays, liveFrameFields, livePartialJoinMs, radioSongPlay, scheduleLiveGo, seekLiveStation, trackLiveStation, followStation, resumeLiveStation, stationCountdownHold, joinLateStation } from './live-entry.js';
 import {
   conversionRecipeIds,
   createEquipmentConfigIdentity,
@@ -1241,6 +1241,7 @@ export class AeroGame extends HTMLElement {
         else {
           this.beginXrCapture(graph, purpose, xrInput);
           const authored = this.authoredTransitionsForContent();
+          if (purpose === "play") this.joinLateStationSong(graph);
           if (!this.preparedKneeForContent() && (!authored?.kneeContent || authored.kneesBound)) graph.gameplay.requestStart(Math.max(performance.now(), Number(graph.gameplay.getSnapshot().session.timestampMs ?? 0)), purpose === "visual_test" ? VISUAL_TEST_START_REQUEST : xrInput ? XR_PLAY_START_REQUEST : PLAY_START_REQUEST);
         }
         options.onProgress?.({ phase: "body-readiness", state: graph.gameplay.getSnapshot().session.state });
@@ -2347,6 +2348,7 @@ export class AeroGame extends HTMLElement {
    * @returns {boolean} true while this frame must not advance the countdown */
   holdCountdownForHostedWarm(graph, session, countdown, nowMs) {
     if (this.radioSlot && stationCountdownHold(this.radioSlot, countdown, this.stationFollow?.latencyMs)) return true; // Radio: end on the slot start.
+    if (this.radioSlot?.untilStartMs) return false; // Radio: no other hold may push a song past its slot start.
     if (countdown?.gameplayTimeFrozen === false) return false; // A radio live countdown runs over playing audio and is never held.
     if (!(this.hostedFlat || this.hostedVr) || session.purpose !== "play" || session.state !== "countdown"
       || countdown?.reason !== "initial_start" || countdown.value !== 1) return false;
@@ -3525,6 +3527,13 @@ export class AeroGame extends HTMLElement {
     graph.gameplay.synchronizePausedClock({ timestampMs: Math.max(performance.now(), session.timestampMs), clock: graph.audio.getClockSnapshot() });
   }
 
+  /** Radio: a whole song whose count can no longer end on its slot start joins live instead. */
+  joinLateStationSong(graph) {
+    if (!this.radioSlot || !this.stationFollow?.whole || !joinLateStation(this.radioSlot, graph.gameplay, this.stationFollow.latencyMs)) return;
+    this.stationFollow.whole = false;
+    this.liveStation = { positionSeconds: this.radioSlot.positionMs() / 1000, atMs: performance.now() };
+  }
+
   /** Radio: hold the run on the station clock (followStation), one audio operation at a time. */
   followStationFrame(graph, nowMs) {
     const seek = followStation(this.stationFollow ??= { episode: null }, { slot: this.radioSlot, gameplay: graph.gameplay, audio: graph.audio, media: graph.songMedia?.(),
@@ -3884,6 +3893,7 @@ export class AeroGame extends HTMLElement {
             }
           }
           if (!visualTest && this.sessionStartRequested && (!this.preparedKneeForContent() || this.preparedKneeContent.bound !== null) && (!this.authoredTransitionsForContent()?.kneeContent || this.authoredTransitionsForContent().kneesBound) && graph.gameplay.getSnapshot().session.state === "calibrating" && graph.gameplay.getSnapshot().safety.ready) {
+            this.joinLateStationSong(graph);
             graph.gameplay.requestStart(advanceTimestampMs);
             // requestStart is not an advance. Snapshot the exact first-ready
             // input/model/settings now; ticks begin with the next actual advance.
@@ -4275,7 +4285,8 @@ export class AeroGame extends HTMLElement {
         } catch {} // Missing/failed freshness retains the normal terminal dwell.
       }, 0);
     }
-    if (!owner.ending && performance.now() - this.hostedCompletedAtMs > 1500) {
+    // Radio: a song that ran past its slot has no time to spare before the next one.
+    if (!owner.ending && (performance.now() - this.hostedCompletedAtMs > 1500 || this.radioSlot?.untilEndMs?.() < -1000)) {
       owner.ending = true;
       setTimeout(() => {
         if (this.hostedCompletion === owner && this.isCurrent(generation, graph) && this.sessionGeneration === sessionGeneration && (this.hostedVr ?? this.hostedFlat) === host && !this.hostedPlayEnding && graph.gameplay.getSnapshot().session.state === "completed") void this.endHostedPlay("completed");
@@ -4971,7 +4982,10 @@ export class AeroGame extends HTMLElement {
       if (this.radioSlot) {
         // Fever seconds for a whole radio song (the station grade's Fever ring); partial joins send none.
         const share = joinedAtMs ? null : this.songFever?.shareSoFar(this.graph?.gameplay.getSnapshot().session.timelinePositionMs);
-        const radio = radioSongPlay(Number.isFinite(share) && Number.isFinite(event.durationSec) ? { ...event, feverSec: Math.round(share * event.durationSec) } : event, this.radioSlot, joinedAtMs);
+        // A whole song that rejoined after a pause was joined at its start: the server caps the played
+        // time at the slot length past joinedAtSec, so the rejoin point would drop the time before it.
+        const radio = radioSongPlay(Number.isFinite(share) && Number.isFinite(event.durationSec) ? { ...event, feverSec: Math.round(share * event.durationSec) } : event, this.radioSlot, this.stationFollow?.rejoinedAtMs === undefined ? joinedAtMs : null);
+        if (!radio) return;
         this.lastAthletePlayEvent = radio;
         const pending = Promise.resolve(api.postPlay(radio)).catch((error) => console.warn("Athlete activity:", error instanceof Error ? error.message : String(error)));
         this.songPost = { id: this.radioSlot.song, pending };
