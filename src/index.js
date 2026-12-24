@@ -1241,7 +1241,7 @@ export class AeroGame extends HTMLElement {
         else {
           this.beginXrCapture(graph, purpose, xrInput);
           const authored = this.authoredTransitionsForContent();
-          if (purpose === "play") this.joinLateStationSong(graph);
+          if (this.radioSlot) this.joinLateStationSong(graph);
           if (!this.preparedKneeForContent() && (!authored?.kneeContent || authored.kneesBound)) graph.gameplay.requestStart(Math.max(performance.now(), Number(graph.gameplay.getSnapshot().session.timestampMs ?? 0)), purpose === "visual_test" ? VISUAL_TEST_START_REQUEST : xrInput ? XR_PLAY_START_REQUEST : PLAY_START_REQUEST);
         }
         options.onProgress?.({ phase: "body-readiness", state: graph.gameplay.getSnapshot().session.state });
@@ -3529,7 +3529,7 @@ export class AeroGame extends HTMLElement {
 
   /** Radio: a whole song whose count can no longer end on its slot start joins live instead. */
   joinLateStationSong(graph) {
-    if (!this.radioSlot || !this.stationFollow?.whole || !joinLateStation(this.radioSlot, graph.gameplay, this.stationFollow.latencyMs)) return;
+    if (!this.stationFollow?.whole || !joinLateStation(this.radioSlot, graph.gameplay, this.stationFollow.latencyMs)) return;
     this.stationFollow.whole = false;
     this.liveStation = { positionSeconds: this.radioSlot.positionMs() / 1000, atMs: performance.now() };
   }
@@ -3893,7 +3893,7 @@ export class AeroGame extends HTMLElement {
             }
           }
           if (!visualTest && this.sessionStartRequested && (!this.preparedKneeForContent() || this.preparedKneeContent.bound !== null) && (!this.authoredTransitionsForContent()?.kneeContent || this.authoredTransitionsForContent().kneesBound) && graph.gameplay.getSnapshot().session.state === "calibrating" && graph.gameplay.getSnapshot().safety.ready) {
-            this.joinLateStationSong(graph);
+            if (this.radioSlot) this.joinLateStationSong(graph);
             graph.gameplay.requestStart(advanceTimestampMs);
             // requestStart is not an advance. Snapshot the exact first-ready
             // input/model/settings now; ticks begin with the next actual advance.

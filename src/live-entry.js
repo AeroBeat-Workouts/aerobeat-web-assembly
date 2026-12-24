@@ -50,7 +50,7 @@ export async function seekLiveStation(audio, { live, session }, anchor, nowMs) {
 }
 
 /** First guess of how long audio takes to start after the countdown; followStation then measures it. */
-const START_LATENCY_MS = 100;
+const START_LATENCY_MS = 250;
 
 /** A whole radio song's frozen countdown holds on "3" and "1" so it ends exactly on the slot start.
  * @param {{untilStartMs?():number}|null|undefined} slot @param {{reason?:string,value?:number|null,gameplayTimeFrozen?:boolean}|undefined} countdown */
