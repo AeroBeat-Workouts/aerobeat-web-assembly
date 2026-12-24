@@ -8,6 +8,8 @@ import { createMenu } from "../menu/index.js";
 import { chartPrepMs, defaultKneeStrikeTuning, kneeDifficulties } from "../knee-strike-tuning.js";
 import { getGameSetupSnapshot, setGameSetupSnapshot } from "../game-setup-coordinator.js";
 import { createAeroGameServiceGraph } from "../service-graph.js";
+import { createAeroGameplaySessionCoordinator } from "@aerobeat/web-gameplay";
+import { tapGameplayCoordinator } from "../xr-capture.js";
 import { chartPhases, createTuningSong, loadLoopAudio } from "./song.js";
 import { createSimulatedAthlete } from "./hands.js";
 
@@ -52,8 +54,13 @@ const live = (key, sim) => {
   const target = () => (source === "webcam" && realMedia ? realMedia[key] : sim[key]);
   return new Proxy({}, { get: (_, p) => { const t = target(), v = Reflect.get(t, p); return typeof v === "function" ? v.bind(t) : v; }, has: (_, p) => Reflect.has(target(), p) });
 };
-game.serviceGraphFactory = (/** @type {object} */ options) => {
-  const graph = /** @type {any} */ (createAeroGameServiceGraph(options));
+game.serviceGraphFactory = (/** @type {any} */ options) => {
+  const base = /** @type {any} */ (createAeroGameServiceGraph(options));
+  // Every setting change pauses and resumes the run: on this page the resume's 3-2-1 takes a few milliseconds, not three seconds,
+  // so the music never sits frozen in a countdown while changes keep coming.
+  const gameplay = tapGameplayCoordinator(createAeroGameplaySessionCoordinator({ instanceId: base.instanceId, countdownStepMs: 1,
+    ...(typeof options?.reprojectEquipmentPose === "function" ? { reprojectEquipmentPose: options.reprojectEquipmentPose } : {}) }));
+  const graph = { ...base, gameplay };
   const athlete = createSimulatedAthlete({ mode: song.mode, auto: () => "perfect", nowMs: () => graph.audio.getClockSnapshot().positionSeconds * 1000,
     // Simulated hands hold a T-pose whenever the game asks for one (also after Webcam left a restored body behind).
     bounds: () => { const calibration = graph.input.getSnapshot().calibration; return calibration.calibrationId && !["calibrating", "paused_tracking"].includes(graph.gameplay.getSnapshot().session.state) ? calibration.bounds : null; },
@@ -152,14 +159,42 @@ const playWebcam = (gen = inputGen) => run(async () => {
   await leaveHosted(); useSource("webcam");
   if (await calibrate("webcam", gen)) await startFlat();
 });
+async function startVr() {
+  await loadBeat(); song.select(chosenChart()); game.kneeStrikeTuning = tuning();
+  await game.playInHostedVr(host(), {}, {});
+  panelOnTop(); showHosted(true); say(`Playing ${label()} in VR`);
+}
 const playVr = (/** @type {boolean} */ fresh, gen = inputGen) => run(async () => {
   if (!xrOn() || gen !== inputGen) return;
   await leaveHosted(); useSource("mouse"); await loadBeat();
   // A new calibration on the VR tile; the loop's next pass keeps that T-pose.
   if (fresh && !await calibrate("xr", gen)) return;
-  song.select(chosenChart()); game.kneeStrikeTuning = tuning();
-  await game.playInHostedVr(host(), {}, {});
-  panelOnTop(); showHosted(true); say(`Playing ${label()} in VR`);
+  await startVr();
+});
+/** @type {string[]} */ const trace = [];
+const mark = (/** @type {string} */ what) => { trace.push(`${Math.round(performance.now())} ${what} ${session().state}`); if (trace.length > 200) trace.shift(); };
+/** A step that never settles must not hold the queue: every later control would wait behind it forever. */
+const within = (/** @type {Promise<unknown>} */ step, /** @type {number} */ ms, /** @type {string} */ what) =>
+  Promise.race([step, new Promise((_, fail) => setTimeout(() => fail(new Error(`${what} did not finish`)), ms))]);
+/** A clean restart of the preview from the start of the loop: end whatever is left, then play again. */
+async function restartPlay() {
+  say("Restarting the preview…"); mark("restart");
+  try { await within(leaveHosted(), 8000, "Stopping the preview"); } catch (error) { console.error(error); }
+  try { if (["countdown", "playing", "paused_manual", "paused_tracking"].includes(session().state)) await within(game.stop(), 3000, "Stop"); } catch (error) { console.error(error); }
+  await within(xrOn() ? startVr() : startFlat(), 20000, "Restarting the preview");
+}
+/** After any change the music and strikes must be running: wait out a resume countdown, and restart when they are not playing within 2 s. */
+async function ensurePlaying() {
+  if (game.bodyCalibration?.running) return;
+  for (let i = 0; i < 20 && session().state !== "playing"; i += 1) await sleep(100);
+  if (session().state === "playing" && (game.hostedFlat || game.hostedVr)) return;
+  mark("not playing after 2 s");
+  await restartPlay();
+}
+/** Apply a setting change; whatever it does, end up playing (falling back to a clean restart). */
+const applyThen = (/** @type {() => Promise<unknown>} */ change) => run(async () => {
+  try { await within(change(), 6000, "Applying the change"); } catch (error) { console.error(error); }
+  await ensurePlaying();
 });
 /** VR's native request stays on the click's own call stack. */
 function chooseInput(/** @type {"vr"|"webcam"|"mouse"} */ input) {
@@ -198,22 +233,30 @@ game.addEventListener("aerobeat-hosted-play-end", (/** @type {CustomEvent} */ ev
 /** A change made during the 3-2-1 resume countdown waits for it, so quick changes in a row all reach the game. */
 const countedIn = async () => { for (let i = 0; i < 100 && session().state === "countdown"; i += 1) await new Promise((done) => setTimeout(done, 100)); };
 /** Rebind only strikes that have not begun, through the game's own paused-change path. */
-const retime = () => run(async () => {
+// Quick clicks in a row are one change: the last value is applied once, 250 ms after the burst.
+let retimeTimer = 0;
+const retime = () => { clearTimeout(retimeTimer); retimeTimer = window.setTimeout(() => void applyThen(async () => {
   await countedIn(); game.kneeStrikeTuning = tuning();
   if (!["playing", "paused_manual"].includes(session().state)) return;
   if (session().state === "playing") await game.pause("manual");
   await game.prepareFutureKneeContent(); game.configureGameplayFromContent(true);
   await game.resume(); game.setMenuOpen(false); say("New timing applies from the next knee strike");
-});
+}), 250); };
 /** Mode, level or Song/Knees only changed: swap to that chart through the game's own paused variant change. */
-const switchChart = () => run(async () => {
+const switchChart = () => applyThen(async () => {
   await countedIn();
   song.update({ level: state.level }); game.kneeStrikeTuning = tuning();
+  // Not playing (stopped, ended or stuck): ensurePlaying restarts on the new chart.
   if (!["playing", "paused_manual"].includes(session().state)) { song.select(chosenChart()); return; }
   if (session().state === "playing") await game.pause("manual");
   await game.selectVariant(chosenChart()); await game.resume(); game.setMenuOpen(false); say(`Now playing ${label()}`);
 });
-const relook = () => { game.kneeStrikeTuning = tuning(); };
+const relook = () => { game.kneeStrikeTuning = tuning(); void applyThen(async () => {}); };
+/** Reset: the pair on screen back to its defaults, then a clean restart. */
+const resetPair = () => { pairs[state.mode][state.level] = defaultPair(state.level); for (const row of rows) row.redraw(); void run(async () => {
+  try { await restartPlay(); } catch (error) { console.error(error); say(error instanceof Error ? error.message : String(error)); }
+  say(`${pairLabel()} reset to defaults`);
+}); };
 
 function download() {
   const url = URL.createObjectURL(new Blob([settingsJson()], { type: "application/json" }));
@@ -281,15 +324,16 @@ const REACH_MIN = .2, REACH_MAX = 1.4, AHEAD_MIN = .1, VR_DEPTH = .6, FLAT_SCALE
 /** @type {any} */ let heading = null;
 /** @type {any} */ let helpLine = null;
 /** @type {any} */ let pose = null;
+/** @type {any} */ let grip = null;
 /** @type {(() => void) | null} */ let offGrab = null;
 
 function build() {
   for (const it of parts) kit.remove(it);
   pose?.release(); offGrab?.(); offGrab = null; pose = null;
-  parts = []; rows = []; tiles = []; helpFor = new Map();
+  parts = []; rows = []; tiles = []; helpFor = new Map(); grip = null;
   const m = kit.metrics, vr = m.id === "vr", k = m.TARGET_MIN, g = Math.round(m.TARGET_GAP / 2), pad = m.TARGET_GAP;
   const colW = Math.round(k * 7.2), W = 2 * colW + g + 2 * pad, headH = Math.round(m.BODY * 1.4 + m.TEXT_MIN * 1.5);
-  const helpH = Math.round(m.TEXT_MIN * 1.8), H = 11 * k + 12 * g + headH + helpH + 2 * pad;
+  const helpH = Math.round(m.TEXT_MIN * 1.8), gripH = vr ? 0 : Math.round(k * .5), H = 11 * k + 12 * g + headH + helpH + 2 * pad + (gripH ? gripH + g : 0);
   const layout = kit.layout, cx = vr ? 800 : 800 + layout.width / 2 - 24 - W * FLAT_SCALE / 2, cy = 500, f = vr ? 1 : FLAT_SCALE;
   const depth = vr ? VR_DEPTH : 1.8, left = -W / 2 + pad, top = -H / 2 + pad, inner = W - 2 * pad;
   /** @param {string} name @param {number} x @param {number} y @param {number} w @param {number} h @param {(g:CanvasRenderingContext2D,w:number,h:number,it:any)=>void} draw @param {((it:any)=>void)} [onSelect] */
@@ -301,6 +345,15 @@ function build() {
   const bg = kit.add({ kind: "plate", noMat: true, panel: false, overlay: true, name: "knee-panel", depth, order: 900, x: cx, y: cy, w: W, h: H, draw: (/** @type {CanvasRenderingContext2D} */ c, /** @type {number} */ w, /** @type {number} */ h) => fillPanel(c, w, h, 24) });
   bg.layoutScale = f; parts.unshift(bg);
   let y = top;
+  // Flat: a grip bar along the top; press and drag it to move the whole panel.
+  if (gripH) {
+    grip = add("knee-grip", left, y, inner, gripH, (c, w, h) => {
+      rowBackground(c, w, h); c.fillStyle = palette.mutedText;
+      for (const dy of [-.18, .18]) rr(c, w / 2 - 60, h / 2 + dy * h - 2, 120, 4, 2), c.fill();
+    }, () => {});
+    helpFor.set(grip, "Drag this bar to move the panel.");
+    y += gripH + g;
+  }
   // How to play: VR or Webcam (each calibrates first), or Mouse (simulated hands, no calibration).
   const inputW = (inner - 2 * g) / 3;
   INPUTS.forEach(([input, name, help], i) => {
@@ -363,7 +416,10 @@ function build() {
   helpLine = add("knee-help", left, y, inner, helpH, (c, w, h) => fitText(c, helpText, w / 2, h / 2 + m.TEXT_MIN * .36,
     { size: m.TEXT_MIN, weight: helpText === IDLE_HELP ? 400 : 700, align: "center", color: helpText === IDLE_HELP ? palette.mutedText : palette.text, max: w - 16 }));
   y += helpH + g;
-  helpFor.set(add("knee-download", left, y, inner, k, (c, w, h) => { rowBackground(c, w, h); centred(c, "Download JSON", w, h, palette.highlight); }, download), "Save every setting to a file.");
+  const halfW = (inner - g) / 2;
+  helpFor.set(add("knee-download", left, y, halfW, k, (c, w, h) => { rowBackground(c, w, h); centred(c, "Download JSON", w, h, palette.highlight); }, download), "Save every setting to a file.");
+  helpFor.set(add("knee-reset", left + halfW + g, y, halfW, k, (c, w, h) => { rowBackground(c, w, h); centred(c, "Reset", w, h, palette.highlight); }, resetPair),
+    "Put this mode and difficulty back to its defaults and restart the preview.");
   if (vr) {
     pose = worldPose(parts, cx, cy, W, H, depth);
     offGrab = menu.xr.onGrab((/** @type {any} */ o, /** @type {any} */ d, /** @type {unknown} */ source) => pose.grab(o, d, source));
@@ -499,13 +555,66 @@ menu.app.on("prerender", () => {
     if (part.alive === false) continue;
     inverse.transformVector(localTmp.sub2(part.base, ctx.cameraPosition), localTmp);
     localTmp.x *= scale; localTmp.y *= scale;
+    // The dragged offset, in screen pixels, at this part's depth.
+    const perPx = 2 * -localTmp.z * tan / (canvas.clientHeight || innerHeight);
+    localTmp.x += flatOffset.x * perPx; localTmp.y -= flatOffset.y * perPx;
     rotation.transformVector(localTmp, localTmp).add(eye);
     part.root.setPosition(localTmp); part.root.setRotation(rotation);
     const size = part.px * scale * (part.layoutScale ?? 1); part.root.setLocalScale(size, size, size);
   }
 });
+// Flat: drag the grip bar (mouse, pen or touch) to move the panel; the press never reaches the menu's click or drag verbs.
+const OFFSET_KEY = "aerobeat.kneeTuningPanelFlatOffset";
+const flatOffset = (() => { try { const o = JSON.parse(localStorage.getItem(OFFSET_KEY) ?? "null"); return o && Number.isFinite(o.x) && Number.isFinite(o.y) ? { x: o.x, y: o.y } : { x: 0, y: 0 }; } catch { return { x: 0, y: 0 }; } })();
+/** The panel's on-screen box (canvas pixels), from its controls' boxes. */
+function panelBox() {
+  const screen = menu.hands.targetsOnScreen(), boxes = parts.map((it) => screen[it.id]).filter(Boolean);
+  if (!boxes.length) return null;
+  return { left: Math.min(...boxes.map((b) => b.left)), right: Math.max(...boxes.map((b) => b.right)), top: Math.min(...boxes.map((b) => b.top)), bottom: Math.max(...boxes.map((b) => b.bottom)) };
+}
+/** Keep the box (as drawn at offset `from`) inside the window when moved to `to`. */
+const clampOffset = (/** @type {{left:number,right:number,top:number,bottom:number}} */ box, /** @type {{x:number,y:number}} */ from, /** @type {{x:number,y:number}} */ to) => {
+  const w = canvas.clientWidth, h = canvas.clientHeight, base = { left: box.left - from.x, right: box.right - from.x, top: box.top - from.y, bottom: box.bottom - from.y };
+  const fit = (/** @type {number} */ v, /** @type {number} */ lo, /** @type {number} */ hi) => (lo > hi ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, v)));
+  return { x: fit(to.x, -base.left, w - base.right), y: fit(to.y, -base.top, h - base.bottom) };
+};
+const saveOffset = () => { try { localStorage.setItem(OFFSET_KEY, JSON.stringify(flatOffset)); } catch { /* session only */ } };
+/** @type {{id:number,x:number,y:number,from:{x:number,y:number},box:any}|null} */ let gripDrag = null;
+let swallowClick = false;
+canvas.style.touchAction = "none";
+const onGrip = (/** @type {PointerEvent} */ e) => {
+  if (xrOn() || !grip || (e.pointerType === "mouse" && e.button !== 0)) return false;
+  const r = canvas.getBoundingClientRect(), b = menu.hands.targetsOnScreen()[grip.id], x = e.clientX - r.left, y = e.clientY - r.top;
+  return Boolean(b && x >= b.left && x <= b.right && y >= b.top && y <= b.bottom);
+};
+window.addEventListener("pointerdown", (e) => {
+  swallowClick = false;
+  if (!onGrip(e)) return;
+  e.stopPropagation(); e.preventDefault();
+  gripDrag = { id: e.pointerId, x: e.clientX, y: e.clientY, from: { ...flatOffset }, box: panelBox() }; swallowClick = true;
+  try { canvas.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
+}, true);
+window.addEventListener("pointermove", (e) => {
+  if (!gripDrag || e.pointerId !== gripDrag.id) return;
+  e.stopPropagation();
+  const to = { x: gripDrag.from.x + e.clientX - gripDrag.x, y: gripDrag.from.y + e.clientY - gripDrag.y };
+  Object.assign(flatOffset, gripDrag.box ? clampOffset(gripDrag.box, gripDrag.from, to) : to);
+}, true);
+const endGrip = (/** @type {PointerEvent} */ e) => {
+  if (!gripDrag || e.pointerId !== gripDrag.id) return;
+  e.stopPropagation(); gripDrag = null; saveOffset();
+  try { canvas.releasePointerCapture(e.pointerId); } catch { /* released */ }
+};
+window.addEventListener("pointerup", endGrip, true);
+window.addEventListener("pointercancel", endGrip, true);
+// The click that ends a grip drag selects nothing.
+window.addEventListener("click", (e) => { if (swallowClick || onGrip(/** @type {PointerEvent} */ (e))) { e.stopPropagation(); e.preventDefault(); swallowClick = false; } }, true);
+/** A saved offset from a bigger window is pulled back on screen. */
+const keepOnScreen = () => { const box = panelBox(); if (!box || xrOn() || gripDrag) return; const next = clampOffset(box, flatOffset, flatOffset); if (next.x !== flatOffset.x || next.y !== flatOffset.y) { Object.assign(flatOffset, next); saveOffset(); } };
+addEventListener("resize", () => setTimeout(keepOnScreen, 300));
+setTimeout(keepOnScreen, 2000);
 build();
 
-Object.assign(window, { __knee: { state, pairs, pair, game, menu, kit, get pose() { return pose; }, get parts() { return parts; }, get opacity() { return panelOpacity; }, get help() { return helpText; }, get source() { return source; }, calibration: () => game.getBodyCalibrationSnapshot(), settingsJson,
+Object.assign(window, { __knee: { state, pairs, pair, game, menu, kit, get pose() { return pose; }, get parts() { return parts; }, get opacity() { return panelOpacity; }, get help() { return helpText; }, flatOffset, panelBox, trace, get source() { return source; }, calibration: () => game.getBodyCalibrationSnapshot(), settingsJson,
   part: (/** @type {string} */ name) => parts.find((it) => it.key === name) ?? null } });
 void playMouse();
