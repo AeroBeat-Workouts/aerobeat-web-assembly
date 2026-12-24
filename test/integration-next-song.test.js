@@ -4,6 +4,7 @@ import test from "node:test";
 import { hostedSongScore } from '../src/integration/hosted-song-score.js';
 import { songBoard } from '../src/integration/song-boards.js';
 import { completionKey, createCompletionHistory } from '../src/integration/completion-history.js';
+import { rememberRecent } from '../src/integration/device-recent.js';
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
@@ -437,7 +438,7 @@ function producedHostRun({ auth = { athlete: null }, posted, xr = false, hostedA
   const api = vm.runInNewContext(`let starting = false; ${artwork}; ${week}; ${identity}; ${closeCalibration}; ${source}; ${recovery}; ${sync}; ${ending}; ${back}; ${endHandler}; ${homeTheme};
     ({startRun, playDownloaded, playSong, retrySongPreparation, skipPreparingSong, stopHostedForNavigation, exitActiveWorkout, endWorkout, backToMenu, refreshSongPreparation, flatGameView, syncBetween, syncFlatGameplay});`, {
     ...timers, playCountdown, NEXT_SONG_LOOKAHEAD_DELAY_MS, songPreparationWait, AbortController, workoutVideo: async () => null, console: { warn() {}, error() {} }, createRunRecipe, selectedApiRecipe, applyRunAuthoredSelection, createSongPreparation, preparationFailureDetails, DOMException,
-    fullPlaylistRun, workoutPlaylist, saveGuestScore, leaderboardRun, songBoard, songPosts: new Map(), completedWorkout, workoutBoard, workoutGrade, sessionBoards: new Map(),
+    rememberRecent, fullPlaylistRun, workoutPlaylist, saveGuestScore, leaderboardRun, songBoard, songPosts: new Map(), completedWorkout, workoutBoard, workoutGrade, sessionBoards: new Map(),
     boardKey: playlist => playlist.id, publicBoard: { reset() {} }, songBoards: { reset() {} }, feverEnvelope() {},
     completionKey, completion,
     ...activity, auth, vertical, isApiPlaylist: p => p.source === 'aerobeat-api', crypto: globalThis.crypto, videoEnabled: () => false, refreshRound5: () => updates.push(vertical.homeWeek), isThemePickerTier: () => false, readPlaylistThemeToggle: () => true, pickerStorage: () => null,
