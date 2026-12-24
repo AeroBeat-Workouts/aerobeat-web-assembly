@@ -212,9 +212,9 @@ test('Recent resolves signed plays in activity order, deduplicates and opens the
     { provider: 'beatsaver', mapId: '63ea', songName: 'Played song' },
   ] }];
   const playlists = [{ id: 'daily-old', title: 'Played list', date: '2026-12-14', songs }];
-  const song = { kind: 'song_play', song: 'beatsaver:63ea' };
-  const plays = [song, { kind: 'playlist_play', playlist: 'daily-old' }, song,
-    { kind: 'song_play', song: 'upload:upload-one' }, { kind: 'song_play', song: 'upload:missing' }];
+  const song = { kind: 'song_play', song: 'beatsaver:63ea', standalone: true };
+  const plays = [{ kind: 'song_play', song: 'beatsaver:aaa' }, song, { kind: 'playlist_play', playlist: 'daily-old' }, song,
+    { kind: 'song_play', song: 'upload:upload-one', standalone: true }, { kind: 'song_play', song: 'upload:missing', standalone: true }];
   Object.assign(h.context.auth, { signedIn: true, athlete: { athleteId: 'alice' }, api: { request: async path => {
     requests.push(path);
     return { status: 200, body: path === '/v1/library/recent?partial=1' ? { plays } : playlists[0] };
