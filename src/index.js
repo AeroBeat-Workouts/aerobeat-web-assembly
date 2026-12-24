@@ -943,6 +943,22 @@ export class AeroGame extends HTMLElement {
     return authoredTransitionCapabilities(this.graph.content, this.authoredTransitionSelection, this.authoredTransitionLocked());
   }
 
+  /**
+   * A playlist's first song can reach Start on a sibling difficulty package of the one its Mix/360
+   * selection named (the Preview's warmed copy or a difficulty re-select). Every match-or-ignore check
+   * would then skip the authored plan and play plain Flow (rpop4). Rebind the selection to the loaded
+   * sibling of the same song; a selection for a different song is left alone.
+   */
+  rebindAuthoredSelectionToLoadedSibling() {
+    const selection = this.authoredTransitionSelection, loaded = this.graph?.content.getSnapshot().packageId;
+    if (!selection || !loaded || selection.packageId === loaded || this.authoredTransitionLocked()) return;
+    const sibling = (this.libraryView?.collections ?? []).some((collection) => collection.difficulties.some((entry) => entry.packageId === loaded) && collection.difficulties.some((entry) => entry.packageId === selection.packageId));
+    if (!sibling) { console.warn(`[aerobeat] Mix/360 selection ${selection.packageId} does not match the loaded package ${loaded}; playing its plain chart`); return; }
+    this.authoredTransitionSelection = Object.freeze({ ...selection, packageId: loaded });
+    this.preparedAuthoredTransitions = null;
+    this.authoredEquipmentFrameKey = null;
+  }
+
   /** Explicit package-bound next-run selection; annotations alone never enable it. */
   async setAuthoredTransitionSelection(value) {
     const selection = normalizeAuthoredTransitionSelection(value);
@@ -1035,6 +1051,7 @@ export class AeroGame extends HTMLElement {
     const wait = (operation) => options.signal ? abortablePreparation(operation, options.signal) : operation;
     const xrInput = purpose === "play" && options.input === "xr";
     this.assertConnected();
+    if (purpose === "play") this.rebindAuthoredSelectionToLoadedSibling?.();
     if (this.authoredTransitionSelection?.packageId === this.graph.content.getSnapshot().packageId) {
       assertAuthoredTransitionInput(this.authoredTransitionSelection, xrInput);
       if (this.recordedTestPrepared) throw new Error("Recorded Test cannot replace an authored transition run");
