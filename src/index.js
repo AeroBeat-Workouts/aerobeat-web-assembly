@@ -1,6 +1,14 @@
 // @ts-check
 
-import { markLaneChangeFinals } from "./lane-change-final-notes.js";
+import { applyLaneChangeFinals, laneChangeFinalMarks } from "./lane-change-final-notes.js";
+/** @type {WeakMap<object, ReadonlyMap<string,string>>} */
+const laneChangeMarksCache = new WeakMap();
+/** Lane-change finals for one prepared authored package, over every mode segment's own render events. @param {any} authored */
+function laneChangeMarksFor(authored) {
+  let marks = laneChangeMarksCache.get(authored);
+  if (!marks) { marks = laneChangeFinalMarks(authored.segments.flatMap((segment) => laneChangeNoteCandidates(segment.renderEvents)), authored.timeline); laneChangeMarksCache.set(authored, marks); }
+  return marks;
+}
 import "@aerobeat/web-style/aero-theme.css";
 import { playCountdown } from './play-countdown.js';
 import { LIVE_ENTRY, RADIO_SLOT, liveEntryAudioPlays, liveFrameFields, livePartialJoinMs, radioSongPlay, scheduleLiveGo, seekLiveStation, trackLiveStation } from './live-entry.js';
@@ -34,7 +42,7 @@ import { workoutGrade } from "@aerobeat/web-ui/screens";
 import { activeWorkoutHand, defaultWorkoutModifiers, normalizeWorkoutModifiers, workoutEquipmentPosesMatch, workoutModifierIds, workoutRuntimeModifierIds } from "./workout-modifiers.js";
 import { importKneeAnalysis, storedKneeAnalysis } from "./import-knee-analysis.js";
 import { normalizeAuthoredTransitionSelection, prepareAuthoredTransitionContent, bindAuthoredTransitionContent, authoredContentAt, authoredRenderEventsAt, authoredFrameSongMs, assertAuthoredTransitionInput, authoredTransitionCapabilities } from "./authored-transition-runtime.js";
-import { authoredTransitionStateAt, authoredXrLaneState, authoredXrLaneFrames, authoredHudYawAt } from "./authored-transition-timeline.js";
+import { authoredTransitionStateAt, authoredXrLaneState, authoredXrLaneFrames, authoredHudYawAt, laneSwitchYawOffset } from "./authored-transition-timeline.js";
 import { arThemeWindowForLane } from "./ar-theme-window.js";
 import { sha256Hex } from "@aerobeat/web-hash";
 import { createTestPresentationConfig, defaultGameplayCameraPose, defaultTestPresentationConfig, gameplayCameraPoseBounds, gameplayWorldGrid, maximumTestPresentationConfigBytes, normalizeGameplayCameraPose, normalizeTestPresentationConfig, parseTestPresentationConfig, serializeTestPresentationConfig, testPresentationConfigArtifactFilename, testPresentationConfigArtifactMimeType } from "@aerobeat/web-renderer";
@@ -79,7 +87,7 @@ import { requirePrivateBeatSaverUrl } from "./private-beatsaver-access.js";
 import { createAeroDisplayLoop } from "./runtime-cadence.js";
 import { createPrivatePerformanceRecorder } from "./private-performance-recorder.js";
 import { createAeroGameServiceGraph, lockedProductionCvProfile } from "./service-graph.js";
-import { createSessionTargetIndex, guidanceBeatPhase, guidanceBeatTimestamps, projectSessionTargets } from "./session-render-projection.js";
+import { createSessionTargetIndex, guidanceBeatPhase, guidanceBeatTimestamps, laneChangeNoteCandidates, projectSessionTargets } from "./session-render-projection.js";
 import { scoringClockMinimumDurationSeconds } from "./scoring-clock-minimum.js";
 import { canonicalWorldUnitsPerMs, gameplayBoxingColliderSettings, gameplayFlowColliderSettings, rendererGameplayVisualConfig, rendererVisualScales, rendererVisualScalesId, sanitizedNoseCameraDeflection, selectedNormalSpawnDistanceWorldUnits } from "./gameplay-visual-runtime.js";
 import { effectivePortraitTrackExtensionWorldUnits } from "./portrait-track-coverage.js";
@@ -3806,7 +3814,10 @@ export class AeroGame extends HTMLElement {
           const measuredTimestampMs = !visualTest && Number.isFinite(input?.latestEvidence?.measurementTimestampMs) ? Number(input.latestEvidence.measurementTimestampMs) : frameNow;
           const advanceTimestampMs = Math.max(frameNow, measuredTimestampMs, Number(productionTestFrame?.timestampMs ?? 0), Number(beforeAdvance.timestampMs ?? 0));
           if (!visualTest) this.bindPreparedKneeContent(graph, advanceTimestampMs);
-          const poseFrame = this.rendererFrame(prospectiveSession === beforeAdvance ? null : authoredFrameSongMs(beforeAdvance, audioClock));
+          // Built on demand: XR poses come from the controllers and never read it (renderGameplay builds the drawn frame).
+          let builtPoseFrame = null;
+          const poseFrame = () => builtPoseFrame ??= this.rendererFrame(prospectiveSession === beforeAdvance ? null : authoredFrameSongMs(beforeAdvance, audioClock));
+          if (!visualTest && !xrPlay) poseFrame(); // Play recording needs the pre-advance time.
           frameEquipmentPoses = this.resolveEquipmentPoses(graph, prospectiveSession, poseInput, poseFrame);
           this.currentEquipmentPoses = frameEquipmentPoses;
           if (live) scheduleLiveGo(graph.gameplay, audioClock, this.renderEventIndex?.guidanceTimeline);
@@ -3845,7 +3856,7 @@ export class AeroGame extends HTMLElement {
           if (!visualTest && !xrPlay) {
             const resultState = graph.gameplay.getSnapshot().session.state;
             const recorded = this.playMovementFrameContext(graph, advanceTimestampMs, input, movementSurface);
-            if (recorded) this.playMovementRecorder.record({ ...recorded, clock: audioClock, equipmentPoses: equipmentMode === null ? null : advanceEquipmentPoses, renderTimelineMs: Number(poseFrame?.nowMs ?? audioClock.positionSeconds * 1000), sessionState: beforeAdvance.state, resultState });
+            if (recorded) this.playMovementRecorder.record({ ...recorded, clock: audioClock, equipmentPoses: equipmentMode === null ? null : advanceEquipmentPoses, renderTimelineMs: Number(builtPoseFrame?.nowMs ?? audioClock.positionSeconds * 1000), sessionState: beforeAdvance.state, resultState });
             if (this.playMovementRecordingSessionGeneration === this.sessionGeneration && ["completed", "stopped"].includes(resultState)) { this.endPlayMovementRecording(resultState); if (resultState === "completed") this.queueWebcamCapture(graph); }
           }
           const equipmentCounts = this.privatePlayEquipmentCounters;
@@ -4441,8 +4452,33 @@ export class AeroGame extends HTMLElement {
   getHostedArThemeWindow() {
     const lane = this.xrPresentation?.arLane;
     if (!lane || this.hostedVr?.app?.xr?.type !== "immersive-ar") return null;
-    const worldTransform = this.graph?.renderer?.gameplayRoot?.getWorldTransform();
-    return worldTransform ? arThemeWindowForLane({ pc: this.playcanvas, worldTransform, lane }) : null;
+    const root = this.graph?.renderer?.gameplayRoot, pc = this.playcanvas;
+    if (!root || !pc) return null;
+    // lss: turn the portal with the new lane's glass reveal, not at the later cut.
+    const offset = this.laneSwitchYawOffsetDegrees(lane.yawDegrees);
+    let worldTransform = root.getWorldTransform();
+    if (offset) {
+      const p = lane.pivot, local = new pc.Mat4().setTranslate(p.x, p.y, p.z).mul(new pc.Mat4().setFromEulerAngles(0, offset, 0)).mul(new pc.Mat4().setTranslate(-p.x, -p.y, -p.z));
+      worldTransform = new pc.Mat4().mul2(worldTransform, local);
+    }
+    return arThemeWindowForLane({ pc, worldTransform, lane });
+  }
+
+  /** lss: HUD yaw = the lane yaw the athlete sees. With a renderer that reports its lane switch, follow it
+   * exactly (same as the AR portal); otherwise keep the old cut-time blend.
+   * @param {any} timeline @param {number} nowMs */
+  hudLaneYawDegrees(timeline, nowMs) {
+    if (typeof this.graph?.renderer?.currentLaneSwitch !== "function") return authoredHudYawAt(timeline, nowMs);
+    const laneYaw = authoredXrLaneState(this.xrPresentation.calibration, authoredTransitionStateAt(timeline, nowMs).headingDegrees).lane.yawDegrees;
+    return laneYaw + this.laneSwitchYawOffsetDegrees(laneYaw);
+  }
+
+  /** lss: how far the visible lane has turned past the submitted lane yaw, following the renderer's
+   * glass reveal (0 when no switch is showing). The AR portal and the world-space HUD both use it,
+   * so they move together with the new lane as it appears.
+   * @param {number} laneYawDegrees */
+  laneSwitchYawOffsetDegrees(laneYawDegrees) {
+    return laneSwitchYawOffset(this.graph?.renderer?.currentLaneSwitch?.() ?? null, laneYawDegrees);
   }
 
   /**
@@ -4514,10 +4550,12 @@ export class AeroGame extends HTMLElement {
           if (this.hostedVr && !this.hostedPlayEnding) { const hostedOwner = this.hostedVr; this.hostedVrCalibration = null; setTimeout(() => { if (this.isCurrent(generation, graph) && this.hostedVr === hostedOwner && !this.xrPresentation) { graph.renderer.parkHosted?.(); this.releaseHostedVr(); } }, 0); }
           if (this.isCurrent(generation, graph) && running && !document.hidden && !this.hostedVr) this.startFrameLoop();
           this.measureContainer(); this.syncVrButton();
+          if (this.isCurrent(generation, graph)) this.renderVisualTestTransport?.();
         }
       });
       options.signal?.throwIfAborted();
       if (this.xrPresentation !== presentation || options.hostedOwner && this.hostedVr !== options.hostedOwner) return;
+      presentation.presenting = true;
       this.dispatchEvent(new CustomEvent("aerobeat-xr-change", { detail: { presenting: true } }));
       // The window loop yields to the XR session; frameTimer keeps meaning "gameplay frames are running".
       const loop = this.frameLoop; this.frameLoop = null; loop?.stop(); this.frameTimer = windowLoopActive ? 1 : 0;
@@ -4910,8 +4948,9 @@ export class AeroGame extends HTMLElement {
         ...(ranked ? { leaderboard: { id: board.id } } : {}) }) : event;
       this.lastAthletePlayEvent = submission;
       const pending = Promise.resolve(api.postPlay(submission)).catch((error) => console.warn("Athlete activity:", error instanceof Error ? error.message : String(error)));
-      // History also needs to wait for completed tracks without a ranked score.
-      if (board) this.songPost = { id: board.id, pending };
+      // History also waits for stopped tracks and completed ones without a ranked score.
+      const posted = board ?? this.songLeaderboard;
+      if (posted) this.songPost = { id: posted.id, pending };
     } catch (error) { console.warn("Athlete activity:", error instanceof Error ? error.message : String(error)); }
   }
 
@@ -5470,7 +5509,8 @@ export class AeroGame extends HTMLElement {
     }
     const targets = projectSessionTargets(events, gameplay, nowMs, this.renderEventIndex, timingWindowMs, this.testAutomaticFeedbackEnabled, (presentation==="flow"?setup.flowColliderVolume:setup.boxingColliderVolume).colliderDepthBackward).filter((target)=>setup.obstaclesEnabled||target.kind!=="obstacle").map((target)=>{if(presentation!=="boxing_collider")return target;const family=target.kind==="knee"?"knee":target.kind==="guard"?"guard":target.kind==="punch"?target.family:null;return family&&Object.hasOwn(heightTuning.offsets,family)?{...target,heightWorldY:boxingTargetHeightWorldY(target.cell??target.cells?.[0],family,heightTuning)}:target;});
     // a21gi: the final old-lane note(s) before each left/right lane turn draw as the ">>" chevron with follow-through orbs.
-    const laneChangeTargets = authored ? markLaneChangeFinals(targets, authored.timeline) : targets;
+    // lcf: marks come from the whole authored chart (cached per prepared content), never from this frame's visible targets.
+    const laneChangeTargets = authored ? applyLaneChangeFinals(targets, laneChangeMarksFor(authored)) : targets;
     // p5pr: hit-success aftermath FIFO (assembly-owned) — only resolved HIT
     // outcomes produce entries; misses/obstacles/bombs never appear.
     // 0.0.55 W2: pass the deterministic render event index so Test-mode committed
@@ -5554,7 +5594,7 @@ export class AeroGame extends HTMLElement {
     const kneeHandSequences = !this.menuOpen && !document.hidden ? (gameplay.kneeHandSequences ?? []).map(({eventId,endpointSide,phases,trails,view}) => Object.freeze({eventId,beatCenterMs:phases.contactMs,endpointSide,phases,...kneeSpawnTiming(phases.contactMs,{spawnDistanceWorldUnits,flyInMs:skyMode==="prelude"?this.testPresentationConfig.skyPreludeDurationMs:0},kneeLook,canonicalWorldUnitsPerMs),ghostStartMs:phases.prepareStartMs,trails,view})).sort((a,b)=>a.beatCenterMs-b.beatCenterMs).slice(0,16) : [];
     const kneeEnabled = kneeHandSequences.length > 0;
     this.hostedHudYaw = this.hostedVr && this.xrPresentation
-      ? (this.xrPresentation.body?.facingYawRad ?? 0) * 180 / Math.PI + (authored ? authoredHudYawAt(authored.timeline, nowMs) : 0) : 0;
+      ? (this.xrPresentation.body?.facingYawRad ?? 0) * 180 / Math.PI + (authored ? this.hudLaneYawDegrees(authored.timeline, nowMs) : 0) : 0;
     return {
       // A knee word without its strike (paused, hidden, or past the 16 cap) has nothing to draw against.
       presentation, nowMs, targets: laneChangeTargets.filter((target)=>target.kind!=="knee"||kneeHandSequences.some(({eventId})=>eventId===target.id)),
@@ -5686,7 +5726,7 @@ export class AeroGame extends HTMLElement {
     const visualTest = session?.purpose === "visual_test";
     const poseInput = visualTest && equipmentInput?.preview ? equipmentInput.preview : equipmentInput;
     this.splineProjectionVisualTest = visualTest;
-    const boxingStateOrientations = equipmentMode === "boxing" ? this.computeBoxingStateRotations(graph, frame) : null;
+    const boxingStateOrientations = equipmentMode === "boxing" ? this.computeBoxingStateRotations(graph, typeof frame === "function" ? frame() : frame) : null;
     const flowQuaternionTargets = equipmentMode === "flow" ? this.computeFlowQuaternionTargets(graph, poseInput, visualTest) : null;
     const records = gameplayEquipmentRecords(this.menuOpen, session, poseInput, equipmentMode, boxingStateOrientations, flowQuaternionTargets, this.equipmentConfig, this.equipmentConfigIdentity);
     const activeHand = activeWorkoutHand(graph.content.getSnapshot().selectedVariant?.modifierIds ?? []);
@@ -5811,7 +5851,8 @@ export class AeroGame extends HTMLElement {
     return Object.freeze({ active, playing, currentMs, durationMs, musicVolume:mix.musicVolume, soundVolume:mix.sfxVolume });
   }
 
-  renderVisualTestTransport() { setPresenter(this, "aero-visual-test-transport", this.visualTestTransportSnapshot()); this.syncBottomUiOpacity(); }
+  // The DOM is invisible while presenting XR; the XR end handler renders it once.
+  renderVisualTestTransport() { if (this.xrPresentation?.presenting) return; setPresenter(this, "aero-visual-test-transport", this.visualTestTransportSnapshot()); this.syncBottomUiOpacity(); }
 
   debugCameraSnapshot() {
     const session = this.graph?.gameplay.getSnapshot().session;

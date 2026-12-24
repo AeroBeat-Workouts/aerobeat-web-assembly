@@ -279,3 +279,17 @@ test('XR starts/returns identity without drift and never changes body or world c
   assert.throws(() => authoredXrLaneState({ ...base, cellMetres: 0 }, 30), TypeError);
   assert.throws(() => authoredXrLaneState(base, Infinity), TypeError);
 });
+
+test("lss: AR portal/HUD yaw follows the visible lane reveal, before and after the cut", async () => {
+  const { laneSwitchYawOffset } = await import("../src/authored-transition-timeline.js");
+  assert.equal(laneSwitchYawOffset(null, 90), 0);
+  const view = (progress) => ({ fromYawDegrees: 0, toYawDegrees: 90, progress });
+  // Before the cut the submitted lane is still the old one (0).
+  assert.equal(laneSwitchYawOffset(view(0), 0), 0);
+  assert.equal(laneSwitchYawOffset(view(0.5), 0), 45);
+  assert.equal(laneSwitchYawOffset(view(1), 0), 90);
+  // After the cut the submitted lane is the new one (90); a finished reveal adds nothing.
+  assert.equal(laneSwitchYawOffset(view(1), 90), 0);
+  // Wraps the short way across +/-180.
+  assert.equal(laneSwitchYawOffset({ fromYawDegrees: 150, toYawDegrees: -150, progress: 0.5 }, 150), 30);
+});

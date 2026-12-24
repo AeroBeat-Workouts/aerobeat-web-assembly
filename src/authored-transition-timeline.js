@@ -109,6 +109,17 @@ export function authoredHudYawAt(timeline, songMs) {
   return clean((540 - heading) % 360 - 180);
 }
 
+/** lss: degrees the visible lane has turned past the submitted lane yaw. `view` is the renderer's
+ * visible lane switch (from/to yaw and new-glass reveal 0..1), or null when none is showing.
+ * Before the cut the submitted lane is the old one, after it the new one; both give the same visible yaw.
+ * @param {{fromYawDegrees:number,toYawDegrees:number,progress:number}|null} view @param {number} laneYawDegrees */
+export function laneSwitchYawOffset(view, laneYawDegrees) {
+  if (!view || ![view.fromYawDegrees, view.toYawDegrees, view.progress, laneYawDegrees].every(Number.isFinite)) return 0;
+  const turn = ((view.toYawDegrees - view.fromYawDegrees + 540) % 360) - 180;
+  const offset = ((view.fromYawDegrees + turn * Math.min(1, Math.max(0, view.progress)) - laneYawDegrees + 540) % 360) - 180;
+  return Math.abs(offset) < 1e-9 ? 0 : offset;
+}
+
 /** Derive both judge axes and the lane presentation from the SAME committed body.
  * Heading degrees are clockwise in the authored clock; XR +Y yaw turns left.
  * The XR rig/head/world remain in the baseline calibration frame. Only the lane

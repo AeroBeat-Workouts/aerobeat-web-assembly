@@ -218,6 +218,26 @@ for (const mode of ['mixed', 'boxing']) for (const kind of ['song', 'playlist'])
   });
 }
 
+for (const [entry, source, versioned] of [['Library > Daily', 'aerobeat-api', false], ['Home', 'aerobeat-api', true],
+  ['Recent or a bookmark', 'beatsaver-search', false], ['a shared playlist', 'my-music', false]]) {
+  test(`udqrx: Preview offers stored BeatSaver levels for a song opened from ${entry}`, async () => {
+    const { context: c } = fixture(), hash = 'c'.repeat(40), looked = [], asked = [];
+    c.beatsaverDetails = async lists => { looked.push(...lists[0].songs.map(s => s.mapId)); return new Map([['a1', { id: 'a1', versionHash: hash }]]); };
+    c.chartReadiness = async (_request, rows) => { asked.push(...rows.map(r => [r.mapId, r.versionHash]));
+      return new Map([[`a1:${hash}`, { aerobeatReady: true, beatsaverDifficulties: [2, 3, 4] }]]); };
+    const map = { id: 'a1', mapId: 'a1', provider: 'beatsaver', songName: 'One', ...(versioned && { versionHash: hash }) };
+    c.probe.selectPlaylist({ id: 'list', source, name: 'List', maps: [map] });
+    assert.equal(c.primaryView().model.settings.beatsaverAvailable, false);
+    await new Promise(setImmediate);
+    const { settings, playlist } = c.primaryView().model;
+    assert.deepEqual([...settings.beatsaverDifficulties], [2, 3, 4]);
+    assert.equal(playlist.songs[0].settings.beatsaverAvailable, true);
+    assert.deepEqual(looked, versioned ? [] : ['a1'], 'only an unknown version is looked up');
+    assert.deepEqual(asked, [['a1', hash]]);
+    assert.equal(map.versionHash, versioned ? hash : undefined, 'the playable map keeps its identity');
+  });
+}
+
 test('cd1v7: a song BeatSaver override resets to the playlist defaults when the playlist leaves Flow', () => {
   const f = fixture(), c = f.context;
   let actions;
@@ -356,7 +376,8 @@ function fixture({storage, search = ''} = {}) {
     renderResultsV2: gameplayIntentSpy('results-v2'),
     // Real preference/wrist bridge with empty native video; host tests do not fabricate CV poses.
     cameraMenuControls: createCameraMenuControls({ storage: null }), CAMERA_MENU_CONTROLS_SETTING, bindNativeWebcamWrists,
-    apiContent: {}, createRunRecipe, selectedApiRecipe,
+    apiContent: {}, createRunRecipe, selectedApiRecipe, fetch: () => assert.fail('no network in the host fixture'),
+    beatsaverDetails: async () => new Map(), chartReadiness: async () => new Map(),
     background: { hurry() {} }, readNow: path => context.auth.api.request(path),
     backgroundRead: path => context.auth.api.request(path),
     calibrationProfile, starting: false, authReady: Promise.resolve(),
@@ -479,6 +500,17 @@ function resultsFixture(xr = false, multiple = false) {
   vm.runInContext(itemSource, c);
   return f;
 }
+
+test('Playlist Complete borrows song covers inside the Results route, before cache retirement', async () => {
+  const f = resultsFixture(), c = f.context;
+  const cover = { coverTexture: {} }, order = [];
+  c.state.lastResult.workout = { songs: [{ coverUrl: 'song.png', coverVariants: { ktx256: 'song.ktx2' } }] };
+  c.state.coverCache = { beginRoute() { order.push('begin'); return () => order.push('commit'); } };
+  c.menuArtwork = (url, variants) => { order.push(variants.ktx256); return cover; };
+  await c.showResults();
+  assert.deepEqual(order, ['begin', 'song.ktx2', 'commit']);
+  assert.equal(gameplayScreen(f, 'results').view.workout.songs[0].cover, cover);
+});
 
 test('actual Results mounts common route immediately, preserves real summary and routes existing replay/Test/Home policies', async () => {
   for (const xr of [false, true]) for (const multiple of [false, true]) {

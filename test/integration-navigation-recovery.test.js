@@ -96,7 +96,7 @@ function fixture(t) {
     isApiPlaylist, priorDailies, toMusicPlaylist, guestProgress, boardChoices, previewQueue,
     pickerStorage: () => null, songBoards: { reset() {} }, publicBoard: { reset() {} },
     createCompletionHistory,
-    loadPlaylistProgress() {}, refreshHomeWeek() {}, chooseGoal() {}, signIn() {},
+    loadStoredLevels() {}, loadPlaylistProgress() {}, refreshHomeWeek() {}, chooseGoal() {}, signIn() {},
     settingsFamilyAction: () => undefined, dataAccountId: () => null, queueMicrotask,
     beginCalibrationSetup() {}, cancelCalibrationSetup() {}, finishCalibrationSetup() {},
     vrSetupView: () => ({ xrActive: false, busy: false, continueEnabled: false }),
@@ -217,7 +217,7 @@ test('Recent resolves signed plays in activity order, deduplicates and opens the
     { kind: 'song_play', song: 'upload:upload-one' }, { kind: 'song_play', song: 'upload:missing' }];
   Object.assign(h.context.auth, { signedIn: true, athlete: { athleteId: 'alice' }, api: { request: async path => {
     requests.push(path);
-    return { status: 200, body: path === '/v1/library/recent' ? { plays } : playlists[0] };
+    return { status: 200, body: path === '/v1/library/recent?partial=1' ? { plays } : playlists[0] };
   } } });
   h.context.myMusic = { owner: 'alice', state: { view: readView({ songs: [
     { provider: 'upload', songId: 'upload-one', title: 'My upload', state: 'ready', sha: 'hash' },
@@ -226,7 +226,7 @@ test('Recent resolves signed plays in activity order, deduplicates and opens the
   h.run(hook('selectPlaylist'));
   h.run('showRound5("library")');
   await new Promise(resolve => setImmediate(resolve)); h.settle();
-  assert.deepEqual(requests, ['/v1/library/recent', '/v1/playlists/daily-old']);
+  assert.deepEqual(requests, ['/v1/library/recent?partial=1', '/v1/playlists/daily-old']);
   assert.deepEqual(h.results(), ['Played song', 'Played list', 'My upload']);
   h.select('search-result-0'); h.settle();
   assert.equal(h.host.route, 'preview', h.notes.join('\n'));
@@ -244,7 +244,7 @@ test('Recent ignores late history after sign-out and never requests history for 
   h.run('refreshRound5()'); h.settle();
   resolve({ status: 200, body: { plays: [{ kind: 'playlist_play', playlist: 'daily-old' }] } });
   await new Promise(done => setImmediate(done)); h.settle();
-  assert.deepEqual(requests, ['/v1/library/recent']);
+  assert.deepEqual(requests, ['/v1/library/recent?partial=1']);
   assert.deepEqual(h.results(), []);
 });
 

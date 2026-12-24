@@ -7,8 +7,11 @@ import { lockWebcamHud } from './webcam-hud.js';
 const known = n => typeof n === 'number' && Number.isFinite(n) && n >= 0;
 const copy = value => typeof value === 'string' && value ? value : null;
 const id = copy;
-const number = value => known(value) ? value.toLocaleString('en-US') : null;
-const score = value => typeof value === 'number' && Number.isFinite(value) ? value.toLocaleString('en-US') : null;
+// toLocaleString is slow enough to matter per frame; keep the last result.
+const formatter = () => { let last, text; return value => { if (!Object.is(value, last)) { last = value; text = value.toLocaleString('en-US'); } return text; }; };
+const formatNumber = formatter(), formatScore = formatter();
+const number = value => known(value) ? formatNumber(value) : null;
+const score = value => typeof value === 'number' && Number.isFinite(value) ? formatScore(value) : null;
 const time = value => known(value) ? `${Math.floor(value / 60)}:${String(Math.floor(value % 60)).padStart(2, '0')}` : null;
 const songs = view => view.playlist?.songs ?? [];
 const index = view => Number.isInteger(view.currentIndex) && view.currentIndex >= 0 && view.currentIndex < songs(view).length ? view.currentIndex : null;

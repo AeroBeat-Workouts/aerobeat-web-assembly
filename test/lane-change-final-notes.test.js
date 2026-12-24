@@ -26,3 +26,27 @@ test("no lane turns leaves targets untouched", () => {
   assert.equal(markLaneChangeFinals(targets, { cues: [{ kind: "flow", startMs: 0, endMs: 2000 }] }), targets);
   assert.equal(markLaneChangeFinals(targets, null), targets);
 });
+
+test("lcf: marks chosen from the whole chart never move to an earlier visible note", async () => {
+  const { laneChangeFinalMarks, applyLaneChangeFinals } = await import("../src/lane-change-final-notes.js");
+  const chart = [note("n1", "flow", 1000), note("n2", "flow", 2000), note("n3", "flow", 3000), note("n4", "flow", 4000)];
+  const timeline = { cues: [{ kind: "left", startMs: 3500, endMs: 5000 }] };
+  const marks = laneChangeFinalMarks(chart, timeline);
+  // Early in the song only n1..n2 are visible; the real final (n4) has not spawned yet.
+  const early = applyLaneChangeFinals(chart.slice(0, 2), marks);
+  assert.ok(early.every((t) => /** @type {any} */ (t).laneChangeFinal === undefined));
+  // The old per-frame behaviour marked the latest visible note instead.
+  assert.equal(/** @type {any} */ (markLaneChangeFinals(chart.slice(0, 2), timeline)[1]).laneChangeFinal?.turn, "left");
+  const late = applyLaneChangeFinals(chart.slice(2), marks);
+  assert.deepEqual(late.map((t) => /** @type {any} */ (t).laneChangeFinal?.turn ?? null), [null, "left"]);
+});
+
+test("lcf: whole-chart candidates come from render events of every mode segment", async () => {
+  const { laneChangeNoteCandidates } = await import("../src/session-render-projection.js");
+  const events = [
+    { eventId: "f", centerTimestampMs: 100, authoredBeat: { type: "note" } },
+    { eventId: "p", centerTimestampMs: 200, authoredBeat: { type: "straight_left" } },
+    { eventId: "b", centerTimestampMs: 300, authoredBeat: { type: "bomb" } },
+  ];
+  assert.deepEqual(laneChangeNoteCandidates(events), [{ id: "f", kind: "flow", beatCenterMs: 100 }, { id: "p", kind: "punch", beatCenterMs: 200 }]);
+});

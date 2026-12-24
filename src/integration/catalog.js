@@ -26,7 +26,7 @@ export const menuCatalog = Object.freeze([
 
 /**
  * One map as the menu and the game use it.
- * @typedef {{id: string, name: string, songName: string, artist: string, mapper: string, cover: string | null, coverVariants?: import('./cover-variants.js').CoverVariants, versionHash?: string, previewUrl?: string}} CatalogMap
+ * @typedef {{id: string, name: string, songName: string, artist: string, mapper: string, cover: string | null, coverVariants?: import('./cover-variants.js').CoverVariants, versionHash?: string, previewUrl?: string, seconds?: number}} CatalogMap
  * @typedef {{id: string, name: string, owner: string, source: string, date?: string, description?: string, cover: string | null, coverVariants?: import('./cover-variants.js').CoverVariants, maps: CatalogMap[]}} CatalogPlaylist
  */
 
@@ -37,7 +37,7 @@ const obj = (v) => (v && typeof v === "object" ? /** @type {Json} */ (v) : {});
 /** @param {unknown} value BeatSaver map JSON @returns {CatalogMap | null} */
 function toMap(value) {
   if (!value || typeof value !== "object") return null;
-  const m = /** @type {{id?: unknown, name?: unknown, metadata?: {songName?: unknown, songAuthorName?: unknown, levelAuthorName?: unknown}, versions?: {state?: unknown, hash?: unknown, previewURL?: unknown, coverURL?: unknown}[]}} */ (value);
+  const m = /** @type {{id?: unknown, name?: unknown, metadata?: {songName?: unknown, songAuthorName?: unknown, levelAuthorName?: unknown, duration?: unknown}, versions?: {state?: unknown, hash?: unknown, previewURL?: unknown, coverURL?: unknown}[]}} */ (value);
   if (!m || typeof m.id !== "string") return null;
   const version = Array.isArray(m.versions) ? m.versions.find((v) => v.state === "Published") ?? m.versions[0] : null;
   return {
@@ -45,13 +45,15 @@ function toMap(value) {
     artist: String(m.metadata?.songAuthorName ?? ""), mapper: String(m.metadata?.levelAuthorName ?? ""),
     cover: typeof version?.coverURL === "string" ? version.coverURL : null,
     ...(version?.state === "Published" && typeof version.hash === "string" && typeof version.previewURL === "string"
-      ? { versionHash: version.hash, previewUrl: version.previewURL } : {})
+      ? { versionHash: version.hash, previewUrl: version.previewURL } : {}),
+    ...(typeof m.metadata?.duration === "number" ? { seconds: m.metadata.duration } : {})
   };
 }
 
 /** @param {string} path @param {typeof fetch} fetchImpl @param {AbortSignal} [signal] @returns {Promise<Json>} */
 async function getJson(path, fetchImpl, signal) {
-  const transport = new BeatSaverTransport({ fetch: fetchImpl, retryBaseMs: 2000 });
+  // The transport calls its fetch as a method; an unbound window.fetch rejects that receiver.
+  const transport = new BeatSaverTransport({ fetch: (input, init) => fetchImpl(input, init), retryBaseMs: 2000 });
   return obj(await transport.getJson(new URL(path, API), { signal }));
 }
 

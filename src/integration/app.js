@@ -26,7 +26,7 @@ import newYears from "@aerobeat/theme-new-years";
 import { createMenu, createThemeRegistry, createThemeSwitcher } from "../menu/index.js";
 import { bindNativeWebcamWrists } from "../menu/native-webcam.js";
 import { createCameraMenuControls, CAMERA_MENU_CONTROLS_SETTING } from "./camera-menu-controls.js";
-import { createApiContent, fetchPremiumPlaylists, isApiPlaylist, priorDailies, toMenuPlaylist } from "./api-content.js";
+import { beatsaverDetails, createApiContent, fetchPremiumPlaylists, isApiPlaylist, priorDailies, toMenuPlaylist } from "./api-content.js";
 import { createNextSongPreparation, NEXT_SONG_LOOKAHEAD_DELAY_MS, songPreparationWait } from "./next-song.js";
 import { createSongPreparation, preparationFailureDetails } from "./song-preparation.js";
 import { createRunRecipe, selectedApiRecipe, applyRunAuthoredSelection } from "./run-recipe.js";
@@ -561,7 +561,7 @@ function bindRound5(m) {
       if (["home", "weekly-goal", "preview", "station", "search", "removed", "sign-in", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info", "results", "library", "archive", "for-you"].includes(host.route)) showRound5(host.route);
       else if (ONBOARDING_V2_ROUTES.includes(host.route)) host.screen?.update();
     });
-  let nativeScreen = m.screen?.id, cameraFrameAt = 0, gameplayService = null, offGameplay = null, tornDown = false;
+  let nativeScreen = m.screen?.id, cameraFrameAt = 0, gameplayService = null, offGameplay = null, tornDown = false, syncedGameplay;
   m.hands.setWebcamControlMode(cameraMenuControls.value);
   const offMenuWrists = bindNativeWebcamWrists(m, game, () => {
     const visible = !tornDown && menu === m && !m.hidden &&
@@ -586,7 +586,7 @@ function bindRound5(m) {
     if (next === gameplayService) return;
     offGameplay?.(); offGameplay = null; gameplayService = next;
     if (typeof next?.subscribe === "function") offGameplay = next.subscribe((snapshot) => {
-      if (!tornDown && menu === m && round5Host === host && !m.destroyed) syncFlatGameplay(snapshot);
+      if (!tornDown && menu === m && round5Host === host && !m.destroyed) { syncFlatGameplay(snapshot); syncedGameplay = snapshot; }
     });
   };
   const tick = () => {
@@ -599,7 +599,9 @@ function bindRound5(m) {
     const id = m.screen?.id;
     if (state.mode === "game") {
       refreshSongPreparation();
-      syncFlatGameplay();
+      // The gameplay subscription already painted this snapshot this frame.
+      if (syncedGameplay === undefined || syncedGameplay !== flatUi.session) syncFlatGameplay();
+      syncedGameplay = undefined;
       camera?.setVisible(false);
       if (!gameRunActive() || !flatUi.phase) { host.suspend(); game.setHostedXrHudVisible(true); }
       nativeScreen = id; return;
@@ -1698,6 +1700,28 @@ function selectSearchResult({ versionHash, map, version }) {
   }
   selectPlaylist(searchSongPlaylist(searchSongFromMap(map, version)));
 }
+/** Mapper levels for every BeatSaver song in the open Preview, however it was opened. Library
+ * lists and older bookmarks may lack the version hash, so read it from BeatSaver first. The
+ * hash stays local: map identities are used by song edits and song preparation. */
+async function loadStoredLevels(playlist) {
+  const pending = playlist.maps.filter(map => map.provider === 'beatsaver' && !map.library && !map.removed && !map.beatsaverDifficulties?.length)
+    .map(map => ({ map, mapId: String(map.mapId ?? map.id), versionHash: map.versionHash }));
+  if (!pending.length) return;
+  const unversioned = pending.filter(row => !row.versionHash);
+  if (unversioned.length) {
+    const details = await beatsaverDetails([{ songs: unversioned.map(({ mapId }) => ({ provider: 'beatsaver', mapId })) }], fetch);
+    for (const row of unversioned) row.versionHash = details.get(row.mapId.toLowerCase())?.versionHash;
+  }
+  const known = pending.filter(row => row.versionHash);
+  if (!known.length) return;
+  const rows = await chartReadiness((path, options) => auth.api.request(path, options), known);
+  if (vertical.playlist !== playlist || vertical.route !== 'preview' || vertical.busy || starting || state.mode !== 'menu') return;
+  for (const { map, mapId, versionHash } of known) {
+    const levels = rows.get(`${mapId.toLowerCase()}:${versionHash.toLowerCase()}`)?.beatsaverDifficulties;
+    if (levels) map.beatsaverDifficulties = levels;
+  }
+  if (rows.size) refreshRound5();
+}
 function selectPlaylist(playlist, initialSongId = null) {
   if (!playlist) return;
   // Presenters return their view object; only the catalog/controller owns playable maps.
@@ -1706,18 +1730,7 @@ function selectPlaylist(playlist, initialSongId = null) {
   if (!playlist || playlist.source === "loading") return;
   if (playlist.removed) return openRemovedPlaylist(playlist);
   if (vertical.playlist !== playlist) vertical.songAudioPreview?.stop();
-  // Resolve only the selected daily/archive; preserve the map identities used by song edits.
-  if (playlist.source === 'aerobeat-api') {
-    const pending = playlist.maps.filter(map => map.provider === 'beatsaver' && map.versionHash && !map.beatsaverDifficulties);
-    if (pending.length) void chartReadiness((path, options) => auth.api.request(path, options), pending).then(rows => {
-      if (vertical.playlist !== playlist || vertical.route !== 'preview' || vertical.busy || starting || state.mode !== 'menu') return;
-      for (const map of pending) {
-        const levels = rows.get(`${map.mapId.toLowerCase()}:${map.versionHash.toLowerCase()}`)?.beatsaverDifficulties;
-        if (levels) map.beatsaverDifficulties = levels;
-      }
-      if (rows.size) refreshRound5();
-    });
-  }
+  void loadStoredLevels(playlist);
   vertical.previewReturn = ["search", "library", "archive", "for-you"].includes(vertical.route) ? vertical.route : "home";
   // Provider and difficulty are paired session choices, not navigation defaults.
   vertical.charts ??= 'aerobeat';
@@ -2328,7 +2341,7 @@ function showRound5(route, supplied = null, actions = null) {
   vertical.route = route;
   if (historyRoutes.includes(route) && !auth.athlete?.ageRequired) completion.ensure(musicIdentity());
   const commitCovers = state.coverCache?.beginRoute({ keepHomeTiles: previousRoute === 'home' && route === 'preview' });
-  const view = route === "results" ? supplied ?? resultsView() : primaryView();
+  const view = route === "results" ? resultsView() : primaryView();
   if (route === "weekly-goal") view.goalEntry = vertical.goalEntry;
   if (route === "preview" && supplied?.initialSongId) view.model.initialSongId = supplied.initialSongId;
   round5Host.show(route, (kit) => {
@@ -2369,6 +2382,7 @@ function showRound5(route, supplied = null, actions = null) {
       screen = renderLibraryV2(kit, libraryView(route), {
         requestQuery: options => (entry ??= createTextEntry(kit, menu)).requestQuery(options),
         request: path => readNow(path), recent: completion.recent,
+        wait: ms => new Promise(resolve => setTimeout(resolve, ms)),
         rememberLibrary(next) { (vertical.libraryStates ??= {})[route] = next; },
         openPlaylist: playlist => selectPlaylist(playlist),
         stations: query => getStations().list(query), loadStations: () => getStations().load(), openStation: id => openStation(id),
@@ -3293,9 +3307,9 @@ function songEnded(run, end, s) {
   }
   run.songs.push(result);
   if (run.workout?.singleSong) run.songPending = s.songPost?.pending;
+  if (run.purpose === 'play' && s.songPost?.pending) (run.historyWrites ??= []).push(s.songPost.pending);
   if (run.purpose === 'play' && end === 'completed') {
     const id = songBoard(run.playlist, run.map)?.id;
-    if (s.songPost?.pending) (run.historyWrites ??= []).push(s.songPost.pending);
     if (id && run.guest && (!auth.athlete || run.accountUnknown)) saveGuestScore(pickerStorage(), `song:${id}`, result.score ?? 0, s.awards);
     if (id && s.songPost?.id === id) {
       const pending = s.songPost.pending;
@@ -3374,7 +3388,8 @@ function backToMenu() {
     if (sameOwner && !run.guest) {
       const expected = run.songs.filter(song => song.end === 'completed').map(song => completionKey('song', song.map));
       if (!partial && isApiPlaylist(playlist)) expected.push(completionKey('playlist', playlist));
-      if (expected.length) completion.afterWorkout(run.workoutOwner, [finish, ...(run.historyWrites ?? [])], expected);
+      // A stopped workout also changes Recent, without a completion to wait for.
+      if (expected.length || run.historyWrites?.length || (partial && finish)) completion.afterWorkout(run.workoutOwner, [finish, ...(run.historyWrites ?? [])], expected);
     }
     if (workout) {
       const last = vertical.lastWorkout = { owner: run.workoutOwner, playlist, pending };
@@ -3438,7 +3453,8 @@ async function showResults() {
   vertical.resultsFriendLine = null;
   // Mount synchronously, BEFORE the optional network lookup can yield. Stock
   // signs stay suppressed by this same shared host; the world is not replaced.
-  showRound5("results", resultsView());
+  // Resolve song covers after beginRoute so Results retains the workout textures.
+  showRound5("results");
   if (r.total <= 1 || r.playlist?.source !== "aerobeat-api") return;
   const total = r.songs.reduce((t, song) => t + (song.score ?? 0), 0);
   const friendLine = await (friendsCtl ??= createFriendsController({ api: auth.api })).resultsLine(r.playlist.id, total).catch(() => null);
