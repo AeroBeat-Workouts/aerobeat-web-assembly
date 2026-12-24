@@ -90,12 +90,12 @@ export function searchScreenModel(view, imageFor, query = view.query ?? '', typi
 }
 
 export function renderSearchV2(kit, initial, actions) {
-  let view = initial, draft = initial.query ?? '', typing = false, removed = false, epoch = 0, body;
+  let view = initial, draft = initial.query ?? '', typing = false, removed = false, epoch = 0, submitted = 0, body;
   let facets = initial.searchFacets ?? initial.searchPosition?.facets ?? {};
   // t8lvo: the host keeps the athlete's local filters for the next visit to Search.
   let facetTab = initial.searchFilter ?? null;
   const keepFacets = (next, key = facetTab) => { facets = next; facetTab = key; actions.rememberFacets?.(facets, facetTab); };
-  const model = () => view.model ?? searchScreenModel(view, actions.imageFor, draft, typing, facets);
+  const model = () => view.model ?? { ...searchScreenModel(view, actions.imageFor, draft, typing, facets), submitted };
   const refresh = () => { if (!removed) body?.update(model()); };
   const requestQuery = actions.requestQuery && ((value, part, input) => {
     // The VR keyboard searches only from Enter; flat typing searches after a pause.
@@ -128,8 +128,9 @@ export function renderSearchV2(kit, initial, actions) {
           clearTimeout(timer);
           timer = setTimeout(() => { if (active()) send(draft); }, 1500);
         },
-        onSubmit(value) {
+        onSubmit(value, { entered = false } = {}) {
           if (!active()) return;
+          if (entered) submitted++;
           const query = typeof value === 'string' ? value.slice(0, 256) : draft;
           close(); send(query);
         },
