@@ -89,7 +89,8 @@ function station({ state = "countdown", live = { goPositionMs: 4000 }, positionM
   const gameplay = { getSnapshot: () => ({ session: { state: at.state }, live: at.live }), goLive: (ms) => calls.push(["go", ms]),
     stop: () => calls.push(["stop"]), setLiveEntry: (on) => { calls.push(["live", on]); at.live = {}; } };
   const audio = { getClockSnapshot: () => ({ positionSeconds: at.clockSeconds, playing: true, durationSeconds: 180 }),
-    seek: async (seconds) => { calls.push(["seek", seconds]); at.clockSeconds = seconds - .2; } };
+    seek: async (seconds) => { calls.push(["seek", seconds]); at.clockSeconds = seconds - .2; },
+    getSource: () => ({ durationSeconds: 60, playbackTransform: { leadSeconds: 1 } }) };
   const slot = { positionMs: () => at.positionMs, untilStartMs: () => -at.positionMs, untilEndMs: () => at.endMs };
   const follow = { episode: null };
   return { at, calls, audio, gameplay, slot, run: () => followStation(follow, { slot, gameplay, audio, beatsMs: [], busy: false, nowMs: 0 }) };
@@ -101,10 +102,12 @@ test("a live countdown re-seeks to the station, allows for seek latency, then sc
   assert.deepEqual(s.calls.map(([name, value]) => [name, Math.round(value * 10) / 10]), [["seek", 10], ["seek", 10.2], ["go", 13000]]);
 });
 
-test("a playing whole song arms live re-entry and ends at its slot end", () => {
+test("a playing whole song arms live re-entry and ends once its slot and its audio have ended", () => {
   const s = station({ state: "playing", live: null });
   s.run(); s.run();
-  s.at.endMs = 0; s.run();
+  s.at.endMs = 0; s.at.clockSeconds = 60.5; s.run();
+  assert.deepEqual(s.calls, [["live", true]], "audio still playing past the slot end is not cut");
+  s.at.clockSeconds = 61; s.run();
   assert.deepEqual(s.calls, [["live", true], ["stop"]]);
 });
 

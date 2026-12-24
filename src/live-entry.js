@@ -60,7 +60,7 @@ export function stationCountdownHold(slot, countdown, latencyMs = START_LATENCY_
   return untilStartMs <= LIVE_COUNTDOWN_MS * 10 && (countdown.value === 3 && untilStartMs > 2000 + latencyMs || countdown.value === 1 && untilStartMs > latencyMs);
 }
 
-/** @typedef {{seek?(positionSeconds:number):Promise<unknown>,getClockSnapshot():{positionSeconds:number,playing:boolean,durationSeconds?:number}}} LiveAudio */
+/** @typedef {{seek?(positionSeconds:number):Promise<unknown>,getClockSnapshot():{positionSeconds:number,playing:boolean,durationSeconds?:number},getSource?():{durationSeconds?:number,playbackTransform?:{leadSeconds:number}}|undefined}} LiveAudio */
 /** @typedef {{getSnapshot():{session:{state:string,timestampMs?:number},live?:{joinedAtMs?:number|null}},goLive(positionMs:number):unknown,setLiveEntry(enabled:boolean):unknown,stop(timestampMs:number):unknown}} LiveGameplay */
 
 /** Song position where the start delay is read. */
@@ -73,7 +73,8 @@ const STATION_ALIGNED_MS = 80;
  * Keep a radio run on the station clock; call once per frame. A playing whole song enables live
  * re-entry (so a later pause or tracking loss rejoins the station), every live countdown re-seeks the
  * playing audio to the station (at most twice, the second allowing for the measured seek latency)
- * and then schedules go afresh, and the song ends at its slot end.
+ * and then schedules go afresh. A slot is as long as its audio, so once the slot has ended the song
+ * ends (completed) as soon as its own audio has too: a longer chart tail is dropped, audio never is.
  * @param {{episode:{tries:number,biasMs:number,done:boolean}|null,latencyMs?:number,measured?:boolean}} state Kept by the caller across songs.
  * @param {{slot:{positionMs?():number,untilStartMs?():number,untilEndMs?():number}|null|undefined,gameplay:LiveGameplay,audio:LiveAudio,beatsMs?:readonly number[],busy:boolean,nowMs:number}} frame
  * @returns {Promise<unknown>|null} The started seek, if any.
@@ -83,7 +84,7 @@ export function followStation(state, { slot, gameplay, audio, beatsMs, busy, now
   const { session, live } = gameplay.getSnapshot();
   if (session.state !== "countdown") state.episode = null;
   const liveCountdown = session.state === "countdown" && Boolean(live);
-  if ((session.state === "playing" || liveCountdown) && slot.untilEndMs() <= 0) { gameplay.stop(Math.max(nowMs, Number(session.timestampMs ?? 0))); return null; }
+  if ((session.state === "playing" || liveCountdown) && slot.untilEndMs() <= 0 && songAudioEnded(audio)) { gameplay.stop(Math.max(nowMs, Number(session.timestampMs ?? 0))); return null; }
   if (session.state === "playing") {
     const started = audio.getClockSnapshot();
     // How late this whole song runs (or early), read once past the silent lead-in so the media start
@@ -109,6 +110,14 @@ export function followStation(state, { slot, gameplay, audio, beatsMs, busy, now
   episode.done = true;
   if (episode.tries) gameplay.goLive(liveGoPositionMs(beatsMs, clock.positionSeconds * 1000));
   return null;
+}
+
+/** The clock counts the package's silent lead-in first, so the audio ends at lead-in plus audio length,
+ * before any scoring tail the chart adds. @param {LiveAudio} audio */
+function songAudioEnded(audio) {
+  const clock = audio.getClockSnapshot(), source = audio.getSource?.();
+  const endSec = source?.durationSeconds > 0 ? source.durationSeconds + (source.playbackTransform?.leadSeconds ?? 0) : clock.durationSeconds;
+  return endSec > 0 && clock.positionSeconds >= endSec - .05;
 }
 
 /** The audio position matching the station now, stopping just short of the song end.
