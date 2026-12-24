@@ -102,10 +102,11 @@ const host = () => ({ app: menu.app, camera: menu.context.camera, parent: menu.r
 // ---------------------------------------------------------------------------
 let work = Promise.resolve();
 const say = (/** @type {string} */ text) => { state.status = text; heading?.redraw(); };
-const run = (/** @type {() => Promise<unknown>} */ task) => { work = work.then(task).then(() => {}, (error) => { console.error(error); say(error instanceof Error ? error.message : String(error)); }); return work; };
+let busy = 0;
+const run = (/** @type {() => Promise<unknown>} */ task) => { busy += 1; work = work.then(task).then(() => {}, (error) => { console.error(error); say(error instanceof Error ? error.message : String(error)); }).finally(() => { busy -= 1; }); return work; };
 const session = () => game.graph.gameplay.getSnapshot().session;
 async function ready() { await game.lifecycleIntentTail; await game.refreshLibrary(); if (game.pendingLibrarySelection) await game.pendingLibrarySelection; await game.lifecycleIntentTail; }
-const loadBeat = async () => { await song.audioReady; if (game.graph.audio.getSource()?.id !== `${song.content.getSnapshot().packageId}:audio`) await game.loadSelectedAudio(); };
+const loadBeat = async () => { await song.audioReady; if (game.graph.audio.getSource()?.id !== `${song.content.getSnapshot().packageId}:audio` || game.graph.audio.getStatus().state === "error") await game.loadSelectedAudio(); };
 const xrOn = () => Boolean(menu.xr?.active);
 const chosenChart = () => song.variantId(state.mode, state.level, xrOn(), state.kneesOnly);
 const pairLabel = () => `${state.mode === "flow" ? "Flow" : "Boxing"} ${LEVEL_NAMES[state.level]}`;
@@ -620,4 +621,30 @@ build();
 
 Object.assign(window, { __knee: { state, pairs, pair, game, menu, kit, get pose() { return pose; }, get parts() { return parts; }, get opacity() { return panelOpacity; }, get help() { return helpText; }, flatOffset, panelBox, trace, get source() { return source; }, calibration: () => game.getBodyCalibrationSnapshot(), settingsJson,
   part: (/** @type {string} */ name) => parts.find((it) => it.key === name) ?? null } });
+// Startup and any later stall heal themselves: a run that is not playing is restarted cleanly (a few tries, then the error stays on
+// the status line until a click). A browser that blocks sound until the page is clicked (every reload) gets a prompt instead,
+// and the first click or key press starts the song from the top of the loop.
+const AUTOPLAY_PROMPT = "Click anywhere to start the music (the browser blocks sound until you click).";
+let stalledSince = 0, tries = 0, needGesture = false;
+const audioStatus = () => game.graph.audio.getStatus();
+const startProblem = () => { const a = audioStatus(); return a.autoplayState === "blocked" || a.error?.code === "audio_autoplay_blocked" ? "autoplay" : a.state === "error" ? `Music could not start: ${a.error?.message ?? "audio error"}` : game.lastError?.message ? `Could not start: ${game.lastError.message}` : null; };
+setInterval(() => {
+  if (busy || xrOn() || state.input !== "mouse" || game.bodyCalibration?.running) { stalledSince = 0; return; }
+  const s = session().state, playing = s === "playing" && game.hostedFlat && audioStatus().state === "playing";
+  if (playing || s === "countdown") { stalledSince = 0; tries = 0; return; }
+  const problem = startProblem();
+  if (problem === "autoplay") { needGesture = true; if (state.status !== AUTOPLAY_PROMPT) say(AUTOPLAY_PROMPT); return; }
+  stalledSince ||= performance.now();
+  if (performance.now() - stalledSince < 4000) return;
+  stalledSince = 0;
+  if (tries >= 3) { const text = problem ?? "The song did not start. Click anywhere to try again."; if (state.status !== text) say(text); needGesture = true; return; }
+  tries += 1; mark(`watchdog restart ${tries}`);
+  void run(async () => { try { await restartPlay(); } catch (error) { console.error(error); say(startProblem() ?? (error instanceof Error ? error.message : String(error))); } });
+}, 1000);
+const onGesture = () => {
+  if (!needGesture || busy) return;
+  needGesture = false; tries = 0; mark("gesture restart");
+  void run(async () => { try { await restartPlay(); } catch (error) { console.error(error); say(startProblem() ?? (error instanceof Error ? error.message : String(error))); } });
+};
+addEventListener("pointerdown", onGesture, true); addEventListener("keydown", onGesture, true);
 void playMouse();
