@@ -1,6 +1,6 @@
 // Score bot proof driver (test-only, SYNTHETIC fixtures, IWER Quest 3, SwiftShader).
 // node scripts/score-bot/run.mjs <dist> <out> <flow|boxing|mixed> <grade S|A+|A|B|C|D|E|F> [kept|lost]
-// Env: FIX_DIR (bundle.json + source.zip), IWER (iwer.min.js), AB_PORT.
+// Env: INPUT=webcam (fake MediaPipe pose; needs AEROBEAT_E2E_CAMERA_Y4M) else IWER VR; FIX_DIR (bundle.json + source.zip), IWER (iwer.min.js), AB_PORT.
 // Plays the fixture song to Results with the score bot and records the game's own grade.
 import { createServer } from 'node:http';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -8,8 +8,9 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { planOutcome } from './plan.mjs';
-import { installScoreBot, readScoreBot, stopScoreBot } from './vr-actor.mjs';
-const [dist, out, MODE, GRADE, FEVER] = process.argv.slice(2), kind = 'vr'; mkdirSync(out, { recursive: true });
+import { installScoreBot as installVrBot, readScoreBot, stopScoreBot } from './vr-actor.mjs';
+import { FAKE_VISION_BUNDLE, installWebcamPoseSource, installWebcamScoreBot } from './webcam-actor.mjs';
+const [dist, out, MODE, GRADE, FEVER] = process.argv.slice(2), kind = process.env.INPUT === 'webcam' ? 'flat' : 'vr'; mkdirSync(out, { recursive: true });
 assert(['flow', 'boxing', 'mixed'].includes(MODE) && GRADE, 'usage: <dist> <out> <flow|boxing|mixed> <grade> [kept|lost]');
 const FIX = process.env.FIX_DIR;
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript', mjs: 'text/javascript', css: 'text/css', json: 'application/json', wasm: 'application/wasm', png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', glb: 'model/gltf-binary', ktx2: 'image/ktx2', svg: 'image/svg+xml', woff2: 'font/woff2', task: 'application/octet-stream', bin: 'application/octet-stream' };
@@ -40,9 +41,11 @@ const identBase = { chartKey: 'mhk9y-local', packageSha256: 'f'.repeat(64), sele
 const daily = { id: 'daily-2026-12-22', title: 'mhk9y fixture', date: '2026-12-22', themeId: null, songs: [{ provider: 'beatsaver', mapId: '1436e', title: 'Spider Dance', bpm: 115, seconds: 107 }] };
 const CORS = { 'access-control-allow-origin': ORIGIN, 'access-control-allow-credentials': 'true', 'access-control-expose-headers': 'location', vary: 'Origin' };
 const tally = (u, how) => { const h = report.hosts[u.host] ??= {}; h[how] = (h[how] ?? 0) + 1; };
+if (flat) { await context.route('**/assets/mediapipe/vision_bundle.js', r => r.fulfill({ status: 200, contentType: 'text/javascript', body: FAKE_VISION_BUNDLE })); await page.addInitScript(installWebcamPoseSource); }
 await context.route('**/*', async route => {
   const req = route.request(), url = new URL(req.url()), m = req.method();
   const stop = () => { tally(url, 'aborted'); report.aborted.push(`${m} ${req.url().slice(0, 200)}`); return route.abort(); };
+  if (flat && url.pathname.endsWith('/assets/mediapipe/vision_bundle.js')) return route.fallback();
   if (url.origin === ORIGIN || url.protocol === 'data:' || url.protocol === 'blob:') { tally(url, 'local'); return route.continue(); }
   if (url.href === 'https://cdn.beatsaver.com/unit-source.zip') { tally(url, 'fixture'); return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'content-type': 'application/zip' }, body: zip }); }
   if (url.hostname !== 'api.aerobeat-workouts.com') return stop();
@@ -133,7 +136,7 @@ try {
   await journey();
   await wait(() => { const x = window.__integration, p = x.state.run?.preparation; if (p?.status === 'error') throw new Error('preparation error: ' + String(p.error?.message ?? p.error ?? p.message ?? p.phase)); return ['countdown', 'playing'].includes(x.game.graph.gameplay.getSnapshot().session?.state); }, null, 150000)
     .catch(async e => { report.prep = await ev(() => { const p = window.__integration.state.run?.preparation; return p && JSON.stringify(p, (k, v) => k === 'signal' ? 0 : v instanceof Error ? v.message + ' ' + v.stack : v).slice(0, 2000); }).catch(String); console.log('prep', report.prep); throw e; });
-  report.botStart = await ev(installScoreBot, { target: report.target, planSource: planOutcome.toString(), log: true });
+  report.botStart = await ev(flat ? installWebcamScoreBot : installVrBot, { target: report.target, planSource: planOutcome.toString(), log: true });
   console.log('bot', JSON.stringify(report.botStart));
   await playing(); await mark('PLAYING');
   const t0 = Date.now();
@@ -147,6 +150,7 @@ try {
   await mark('results');
   report.bot = await ev(stopScoreBot).catch(() => null) ?? report.bot;
   await page.waitForTimeout(2500);
+  report.input = kind;
   report.result = await ev(() => { const r = window.__integration.state.lastResult, w = r.workout; return { end: r.end, hits: r.songs?.[0]?.hits, misses: r.songs?.[0]?.misses, score: r.score,
     workout: w && { grade: w.grade, accuracy: w.accuracy, perfect: w.perfect, complete: w.complete, feverShare: w.feverShare, feverAward: w.feverAward, bombs: w.bombs, walls: w.walls,
       songs: w.songs.map(s => ({ grade: s.grade, accuracy: s.accuracy, hits: s.hits, misses: s.misses, keptFever: s.keptFever, feverShare: s.feverShare, bombs: s.bombs, walls: s.walls })) } }; });

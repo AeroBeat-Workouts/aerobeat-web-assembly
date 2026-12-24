@@ -59,8 +59,23 @@ export function installScoreBot({ target, planSource, log = false }) {
   const note = msg => { state.unsupported[msg] = (state.unsupported[msg] ?? 0) + 1; };
 
   // Next event for this hand still in play (until 120 ms after its centre).
-  const nextFor = (hand, now, mode) => events.find(e => e.mode === mode && e.centerTimestampMs + 120 >= now && (
-    e.type === 'note' ? e.hand === hand : e.type === 'guard' ? true : PUNCH.includes(e.type) ? e.type.endsWith(`_${hand}`) : false));
+  const mine = (e, hand) => e.type === 'note' ? e.hand === hand : e.type === 'guard' ? true : PUNCH.includes(e.type) ? e.type.endsWith(`_${hand}`) : false;
+  // The event this hand works on: the first still in play. A planned hit is released 30 ms
+  // after its centre (instead of 120) when a planned MISS for the same hand is close behind,
+  // so the follow-through never lands in that miss's timing window.
+  const nextFor = (hand, now, mode) => {
+    const list = events.filter(e => e.mode === mode && mine(e, hand));
+    for (let i = 0; i < list.length; i++) {
+      const e = list[i], after = list.slice(i + 1).find(o => o.centerTimestampMs > e.centerTimestampMs);
+      const close = after && !hitIds.has(after.eventId) && after.centerTimestampMs - e.centerTimestampMs < 450;
+      if (e.centerTimestampMs + (close ? 30 : 120) >= now) {
+        // Rest (do not approach) while a planned miss of this hand is inside its window.
+        const missNow = list.find(o => !hitIds.has(o.eventId) && Math.abs(o.centerTimestampMs - now) <= 200 && o !== e);
+        return missNow && hitIds.has(e.eventId) && e.centerTimestampMs - now > 60 ? null : e;
+      }
+    }
+    return null;
+  };
 
   const driveFlow = (c, hand, now) => {
     const e = nextFor(hand, now, 'flow');
@@ -80,6 +95,8 @@ export function installScoreBot({ target, planSource, log = false }) {
     const e = nextFor(hand, now, 'boxing');
     if (!e || !hitIds.has(e.eventId)) return rest(c, hand, 'boxing');
     const dt = now - e.centerTimestampMs; // ms relative to the target centre
+    // Approach only in the last 350 ms; waiting in front of the grid could brush a planned miss.
+    if (dt < -350) return rest(c, hand, 'boxing');
     // Target Y is the reach row (1.25 / 1 / 0.75) or the flattened shoulder height 1 when the
     // game applies height tuning; aim between so either judge geometry contains the glove.
     const rowY = cell => { const r = Math.floor(cell / 4); return r === 0 ? 1.125 : r === 2 ? 0.875 : 1; };
