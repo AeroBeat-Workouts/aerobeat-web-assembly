@@ -430,3 +430,17 @@ test('AR timeout while awaiting first views ends native session and releases con
   assert.equal(f.app.render, render); assert.equal(f.api.mode, null);
   f.api.destroy();
 });
+
+test("AR entry asks only for features AeroBeat uses (no hit-test/light-estimation spatial-data prompt)", () => {
+  // PlayCanvas-shaped manager: createXr wraps its _onStartOptionsReady (where XrManager.start hands off the options).
+  const calls = [];
+  const xr = Object.assign(emitter(), { supported: true, isAvailable: () => true, input: emitter(), views: { list: [] },
+    _onStartOptionsReady(type, space, o) { calls.push({ type, opt: [...o.optionalFeatures] }); } });
+  const pc = /** @type {any} */ ({ XRTYPE_VR: "immersive-vr", XRTYPE_AR: "immersive-ar", XRSPACE_LOCALFLOOR: "local-floor", XRSPACE_LOCAL: "local", Vec3: class { set() { return this; } }, Quat: class {}, Color: class {} });
+  const app = Object.assign(emitter(), { xr, graphicsDevice: new NullGraphicsDevice({ width: 64, height: 64 }), drawLine() {}, render() {} });
+  createXr({ pc, app: /** @type {any} */ (app), cam: /** @type {any} */ ({ camera: {} }), rig: /** @type {any} */ ({}),
+    hands: /** @type {any} */ ({ setRay() {} }), rayToDesign: () => null, drawRay() {}, onStart: () => {}, onEnd: () => {} });
+  xr._onStartOptionsReady("immersive-ar", "local-floor", { requiredFeatures: ["local-floor"], optionalFeatures: ["light-estimation", "hit-test", "hand-tracking"] }, null);
+  xr._onStartOptionsReady("immersive-vr", "local-floor", { requiredFeatures: ["local-floor"], optionalFeatures: ["hand-tracking"] }, null);
+  assert.deepEqual(calls, [{ type: "immersive-ar", opt: ["hand-tracking"] }, { type: "immersive-vr", opt: ["hand-tracking"] }]);
+});

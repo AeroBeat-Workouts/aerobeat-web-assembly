@@ -126,6 +126,18 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, drawRay, equip
     input._getByInputSource = (s) => lookup.call(input, s) ?? INERT;
     input._addInputSource = (s) => { input._getByInputSource = lookup; try { add.call(input, s); } finally { input._getByInputSource = (x) => lookup.call(input, x) ?? INERT; } };
   }
+  // PlayCanvas always asks AR sessions for optional hit-test and light-estimation. AeroBeat uses
+  // neither, and on Quest Browser they raise a "use spatial data" prompt on the 2D panel: the session
+  // waits behind it, so AR entry hit xr_first_view_timeout on Quest 2. Request only what is used.
+  const UNUSED_AR = ["hit-test", "light-estimation"];
+  const ready = /** @type {{_onStartOptionsReady?: (type: string, space: string, o: {optionalFeatures?: string[]}, cb: unknown) => void}} */ (/** @type {unknown} */ (xr));
+  if (ready && typeof ready._onStartOptionsReady === "function") {
+    const startReady = ready._onStartOptionsReady;
+    ready._onStartOptionsReady = (type, spaceType, o, cb) => {
+      if (type === pc.XRTYPE_AR && Array.isArray(o?.optionalFeatures)) o.optionalFeatures = o.optionalFeatures.filter((f) => !UNUSED_AR.includes(f));
+      return startReady.call(xr, type, spaceType, o, cb);
+    };
+  }
   const onXrStart = () => {
     if (destroyed || nativeEntry && entry !== nativeEntry) return;
     const actual = xr.type === pc.XRTYPE_VR ? 'vr'
