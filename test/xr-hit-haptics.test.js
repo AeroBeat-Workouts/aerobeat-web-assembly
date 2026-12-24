@@ -197,7 +197,7 @@ test("Flow Almost gives a light pulse on its hand; plain and wrong-direction mis
   const note = event("flow", "right");
   const judgement = (tier, diagnostics) => ({ result: "miss", tier, diagnostics, shadow: false });
   pulseXrJudgement(renderer, judgement("almost", ["near_timing"]), note);
-  assert.deepEqual(requests, [{ hand: "right", intensity: XR_ALMOST_PULSE.intensity, durationMs: XR_ALMOST_PULSE.durationMs }]);
+  assert.deepEqual(requests, [{ hand: "right", intensity: 0.3, durationMs: 40 }]);
   assert.ok(XR_ALMOST_PULSE.intensity < 0.7 && XR_ALMOST_PULSE.durationMs < 60, "lighter than a Good hit");
   pulseXrJudgement(renderer, judgement("miss", ["wrong_collider"]), note);
   pulseXrJudgement(renderer, judgement("miss", ["wrong_direction"]), note);
@@ -213,16 +213,26 @@ test("native Flow Almost: swing through the note's own cell but past its hit box
   assert.equal(judgements.length, 1);
   assert.equal(judgements[0].result, "miss");
   assert.equal(judgements[0].tier, "almost");
-  assert.deepEqual(f.requests, [{ hand: "left", intensity: XR_ALMOST_PULSE.intensity, durationMs: XR_ALMOST_PULSE.durationMs }]);
+  assert.deepEqual(f.requests, [{ hand: "left", intensity: 0.3, durationMs: 40 }]);
   assert.equal(f.gameplay.getScorePartitions()[0].combo, 1, "Almost keeps the combo climbing");
 });
-test("native Flow swing outside the note's cell is a plain silent miss, not an Almost", t => {
-  // 0.6 cell sideways: the blade passes 0.1 cell beside the cell edge, so it never enters the cell
-  // (the old 0.25-cell near margin called this an Almost).
-  const f = run(t, { motion: shifted(0.6, 0) });
+test("native Flow swing outside the note's cell and hit box is a plain silent miss, not an Almost", t => {
+  // 0.8 cell sideways: the blade passes 0.3 cell beside the cell edge and beyond the Beat Saber
+  // hit box face (half-width 0.4 m = 0.667 cell, plus blade radius), so it never enters the cell.
+  const f = run(t, { motion: shifted(0.8, 0) });
   const judgements = f.gameplay.getJudgements();
   assert.equal(judgements.length, 1);
   assert.equal(judgements[0].result, "miss");
   assert.notEqual(judgements[0].tier, "almost");
   assert.deepEqual(f.requests, []);
+});
+test("native Flow swing 0.6 cell sideways is a full hit: the Beat Saber hit box is wider than the cell", t => {
+  // 5ovqk reach step: the note face is 0.8 m wide on 0.6 m lanes (half-width 0.667 cell), so a
+  // swing 0.6 cell off centre still cuts the note, with the normal hit pulse.
+  const f = run(t, { motion: shifted(0.6, 0) });
+  const judgements = f.gameplay.getJudgements();
+  assert.equal(judgements.length, 1);
+  assert.equal(judgements[0].result, "hit");
+  assert.equal(f.requests.length, 1);
+  assert.ok(f.requests[0].intensity >= 0.7 && f.requests[0].durationMs === 60, "normal hit pulse, not the Almost pulse");
 });
