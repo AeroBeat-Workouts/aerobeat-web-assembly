@@ -177,7 +177,11 @@ test("audio past the slot is cut at 4 s even with a longer lead-in", () => {
 test("a join at or past the slot end is not a play", () => {
   const radio = { stationId: "s", slot: 1, stationDate: "2026-12-23", song: "beatsaver:1", untilStartMs: () => -110_000, untilEndMs: () => -3000 };
   assert.equal(radioSongPlay({ completed: false }, radio, 107_400), null);
-  assert.equal(radioSongPlay({ completed: false }, radio, 105_900).joinedAtSec, 106);
+  assert.equal(radioSongPlay({ completed: false }, radio, 105_900).joinedAtSec, 105);
+  // A 100.25 s slot: sub-second tails stay, and the posted second is under the slot length.
+  const tail = { ...radio, untilStartMs: () => -100_000, untilEndMs: () => 250 };
+  assert.deepEqual([99_100, 100_100].map((ms) => radioSongPlay({ completed: false }, tail, ms).joinedAtSec), [99, 100]);
+  assert.equal(radioSongPlay({ completed: false }, tail, 100_250), null);
   assert.deepEqual([radioSongPlay({ completed: false }, radio, null).joinedAtSec, radioSongPlay({ completed: false }, radio, null).partial], [0, true]);
 });
 

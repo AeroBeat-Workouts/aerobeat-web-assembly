@@ -226,8 +226,9 @@ export const RADIO_SLOT = Symbol.for("aerobeat.web-assembly.internal-radio-slot"
 export function radioSongPlay(event, radio, joinedAtMs) {
   const { completionId, leaderboard, playlist, ...rest } = event;
   const joined = joinedAtMs !== null && joinedAtMs > 0, partial = joined || rest.completed !== true;
-  const joinedAtSec = joined ? Math.ceil(joinedAtMs / 1000) : 0;
-  if (radio.untilEndMs && radio.untilStartMs && joinedAtSec >= Math.round((radio.untilEndMs() - radio.untilStartMs()) / 1000)) return null;
+  // Floored, so a join inside the slot stays under the server's slot length (which may be fractional).
+  const joinedAtSec = joined ? Math.floor(joinedAtMs / 1000) : 0;
+  if (joined && radio.untilEndMs && radio.untilStartMs && joinedAtMs >= Math.round(radio.untilEndMs() - radio.untilStartMs())) return null;
   return Object.freeze({ ...rest, song: radio.song, context: "radio", partial, joinedAtSec,
     stationId: radio.stationId, slot: radio.slot, stationDate: radio.stationDate, completed: !partial });
 }

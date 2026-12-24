@@ -145,7 +145,7 @@ test("a radio song_play carries its slot and join, and is never ranked", () => {
   assert.deepEqual(radioSongPlay(event, radio, null), { kind: "song_play", completed: true, durationSec: 90, ...radio,
     context: "radio", partial: false, joinedAtSec: 0 });
   const joined = radioSongPlay(event, radio, 61_200);
-  assert.deepEqual([joined.partial, joined.joinedAtSec, joined.completed], [true, 62, false]);
+  assert.deepEqual([joined.partial, joined.joinedAtSec, joined.completed], [true, 61, false]);
 });
 
 test("a song that does not load is reported once per slot with no playing time", async () => {
