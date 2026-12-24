@@ -1,6 +1,10 @@
 # Latest shared-screen release candidate
 
-**Dec 24, 3:23 AM ET — Separate Playlist Complete updates (0ruxr #1380, xlpfb #2280).** Latest still serves 2542a873 and UI 4fe638f1. Step 6 awaits the validated renderer; local 023d28a0 is not published. Almost and reach follow separately. The reach webcam rerun moves to after 4:00 AM ET because both Cookie slots were busy. No rerun has failed.
+**Dec 24, 3:42 AM ET — Publish Almost now (0ruxr #1380).** At 3:41 AM ET bb75 changed the order: do not wait for step 6. Insert it at the next release boundary after validated handoff. Almost candidate 23c1fb38 on 2542a873 includes both haptics files from 7a4c2378 and gameplay cb81553a. Guarded build launched. Check integrated gameplay, Guest and independent review before installation. Follow with reach, facing and lag separately. The webcam bot score below is not a release gate.
+
+**Dec 24, 3:23 AM ET — Separate Playlist Complete updates (0ruxr #1380, xlpfb #2280).** Latest still serves 2542a873 and UI 4fe638f1. Step 6 awaits the validated renderer; local 023d28a0 is not published. Almost and reach follow separately. Cookie reopened early at 3:22 AM ET.
+
+**3:41 AM ET — Reach webcam rerun (5ovqk).** The owner reported A, 93.04% (147/158), zero page errors and no Fever award. The S target failed. Load was about 29, so this does not isolate load. The owner attributes the misses to early bot swings (fucmm). Cookie evidence: `/mnt/dsh-scratch/flow-5ovqk/sb/runs/box-r2-webcam-flow-S/report.json` and `results.png`. Assembly 448f2b7 is not the integrated release. Verified gameplay source is identical from 57e48b68 to 2acb4686 and the new Flow dimensions apply to the solid 3D target only. Integrated camera and VR checks remain pending.
 
 Publish facing a5565517 first. Check a 120° turn through Playlist Complete and Home. At 3:17 AM ET bb75 authorized one subsequent Latest-only UI main merge and Assembly repin for the lag fix. UI 583aed67 merges with 4fe638f1 as tree 35ae022a without changing Search. This is a merge check, not a build. Check the moving ring in emulated VR with a running clock, including the Fever transition. Use `.review/xlpfb24/driver` with synthetic data; installed mode is unproven. Each update needs its own review and installed Guest check.
 
