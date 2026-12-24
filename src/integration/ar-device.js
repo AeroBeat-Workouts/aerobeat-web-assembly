@@ -6,7 +6,9 @@ const HEADSET = /OculusBrowser|Quest|Pico|Vive|Wolvic|\bVR\b/i, HANDHELD = /Andr
  * @param {any} [nav] */
 export function createArDevice(nav = globalThis.navigator) {
   const agent = String(nav?.userAgent ?? '');
-  const handheld = !HEADSET.test(agent) && (HANDHELD.test(agent) || (/Macintosh/.test(agent) && nav.maxTouchPoints > 1));
+  const handheld = !HEADSET.test(agent) && (HANDHELD.test(agent) ||
+    // iPads and Android tablets in desktop mode name a Mac or Linux PC, but have a touch screen.
+    (/Macintosh|X11; Linux/.test(agent) && nav.maxTouchPoints > 1));
   let headset = false;
   const ready = handheld && nav.userAgentData?.getHighEntropyValues
     ? nav.userAgentData.getHighEntropyValues(['formFactors']).then((/** @type {any} */ v) => { headset = Boolean(v?.formFactors?.includes('XR')); }, () => {}) : Promise.resolve();
