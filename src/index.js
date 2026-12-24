@@ -24,7 +24,7 @@ import {
   prototypeJudgementDefaults,
   rulesetIds
 } from "@aerobeat/web-contracts";
-import { boxingTargetHeightWorldY, canonicalPrototypeProfileJson } from "@aerobeat/web-gameplay";
+import { boxingTargetHeightWorldY, canonicalPrototypeProfileJson, xrFlowRowY } from "@aerobeat/web-gameplay";
 import { isBodyMetricsProfile } from "@aerobeat/web-input";
 import { captureXrBodyMetrics, isXrBodyMetrics, restoreXrBodyMetrics } from "./xr-body-metrics.js";
 import { createXrContentWorkGate } from "./xr-content-work-gate.js";
@@ -5459,7 +5459,7 @@ export class AeroGame extends HTMLElement {
     // reconstruct the first crossing after a hit or history eviction.
     const internalSlice = this.graph.gameplay[Symbol.for("aerobeat.web-gameplay.internal-flow-slice")];
     const acceptedFlowSliceT = typeof internalSlice === "function" ? (eventId) => internalSlice.call(this.graph.gameplay, eventId) : null;
-    const aftermath = projectAftermathEntries(events, gameplay, nowMs, targets, this.renderEventIndex, isBoxingColliderForAftermath ? Object.freeze({ topRowReachWU: Number(setup.topRowReachWU), bottomRowReachWU: Number(setup.bottomRowReachWU) }) : null, acceptedFlowSliceT, this.testAutomaticFeedbackEnabled, isBoxingColliderForAftermath ? heightTuning : null);
+    const aftermath = projectAftermathEntries(events, gameplay, nowMs, targets, this.renderEventIndex, isBoxingColliderForAftermath ? Object.freeze({ topRowReachWU: Number(setup.topRowReachWU), bottomRowReachWU: Number(setup.bottomRowReachWU) }) : null, acceptedFlowSliceT, this.testAutomaticFeedbackEnabled, isBoxingColliderForAftermath ? heightTuning : null, presentation === "flow" && this.sessionInputKind === "xr" ? xrFlowRowY : null);
     // dntq: bounded hazard-contact events (assembly-owned) — obstacle head-collision
     // contact outcomes (Flow + Boxing) plus Flow bomb touch; avoided/miss produce nothing.
     const hazardContacts = setup.obstaclesEnabled ? projectHazardContactEvents(gameplay, nowMs) : projectHazardContactEvents({...gameplay,obstacleOutcomes:[],hazardOutcomes:(gameplay.hazardOutcomes??[]).filter((outcome)=>outcome.kind==="bomb")}, nowMs);
@@ -5558,6 +5558,8 @@ export class AeroGame extends HTMLElement {
       directionToleranceDegrees:Number(setup.directionToleranceDegrees),
       // z2tx: row-reach WU fractions for the boxing_collider presentation only.
       ...(isBoxingCollider?{rowReach:Object.freeze({topRowReachWU:Number(setup.topRowReachWU),bottomRowReachWU:Number(setup.bottomRowReachWU)})}:{}),
+      // 5ovqk: VR Flow notes and grid at the judge's Beat Saber row heights (the VR judge uses the same rows).
+      ...(presentation==="flow"&&this.sessionInputKind==="xr"?{flowRowY:xrFlowRowY}:{}),
       cameraDeflection,
       countdown: null, overlay: "none", calibrationDim: 0
     };
