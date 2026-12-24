@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**Dec 24, 5:35 AM ET — Publisher intake (0ruxr #1380).** 81cf awaits 5ba9’s tested deferred tile pins. Keep the installed Results, renderer and gameplay changes. 9d8e’s Recent #2278 d496354d merges cleanly on 89a221d9 in a source-only check. Recheck on the actual base. Do not stage or publish Recent until a647 confirms bpla8.1 is live: older responses can hide standalone songs. Radio remains held.
+
+bb75 authorized Cookie staging with the existing slot lock, assigned CPUs, 4 GB cap, nice 19 and load below 20. Verify the claim first. Check signed and Guest Recent on the integrated package, then Pro history after installation using an eligible pool account only. Exclude 5, 6, Derrick and admin. Read credentials only from the environment, never print them, and sign out. Publisher logs and captures retained on Pico; removed only the idle publisher scratch on Spark A at 5:34 AM ET.
+
 **Dec 24, 5:21 AM ET — Renderer step 6 installed on Latest Game (0ruxr #1380).** Fresh QA ed6228e0 GO: no visible layer loss in eight compared stills. Moving poses differ; the halo check now covers 75°, not exact 90°. All four served files matched. Installed Guest reached Preview with five assets HTTP 200 and no page errors (`.review/step6r24/edge.log`, `sixrliveguest.log`). UI fc83b322 and gameplay 2acb4686 unchanged. 5ba9 notified for Quest 2 timing; no headset speed claim. Spark A slot returned to Backend3.
 
 81cf stays publisher. Next: 5ba9 deferred tiles (zyfct2), then 9d8e Recent only after a647 confirms bpla8.1 live. Owners asked for evidence. Confirm a test slot before running. Radio awaits all prior gates and explicit “publish Radio”.
