@@ -3537,7 +3537,8 @@ export class AeroGame extends HTMLElement {
   /** Radio: hold the run on the station clock (followStation), one audio operation at a time. */
   followStationFrame(graph, nowMs) {
     const seek = followStation(this.stationFollow ??= { episode: null }, { slot: this.radioSlot, gameplay: graph.gameplay, audio: graph.audio, media: graph.songMedia?.(),
-      beatsMs: this.renderEventIndex?.guidanceTimeline, busy: this.audioSyncPending || document.hidden, nowMs });
+      beatsMs: this.renderEventIndex?.guidanceTimeline, firstNoteMs: () => this.activeGameplayConfiguration?.resolvedEvents?.reduce((first, event) => Math.min(first, Number(event.centerTimestampMs)), Infinity),
+      busy: this.audioSyncPending || document.hidden, nowMs });
     if (!seek) return;
     const generation = this.connectedGeneration;
     this.audioSyncPending = true;

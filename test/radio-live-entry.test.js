@@ -199,3 +199,31 @@ test("a live count on a finished slot ends the song at once", () => {
   s.run();
   assert.deepEqual(s.calls, [["stop"]]);
 });
+
+test("a whole song late after its go is re-seeked once, only before the first judged note", async () => {
+  // Station time minus audio clock is `lateMs`; the lead-in is 1 s.
+  const song = ({ lateMs = 590, clockSeconds = .6, firstNoteMs = 4000, whole = true, live = {} } = {}) => {
+    const s = station({ state: "playing", live, positionMs: clockSeconds * 1000 + lateMs, clockSeconds });
+    s.gameplay.seekTo = (ms) => s.calls.push(["seekTo", Math.round(ms)]);
+    const state = { episode: null, whole };
+    const frame = (nowMs) => followStation(state, { slot: s.slot, gameplay: s.gameplay, audio: s.audio, firstNoteMs: () => firstNoteMs, busy: false, nowMs });
+    return { ...s, state, frame, seeks: () => s.calls.filter(([name]) => name !== "live") };
+  };
+  const late = song();
+  assert.equal(late.frame(1000), null);
+  assert.equal(late.frame(1500), null, "not before the check time");
+  await late.frame(1600);
+  assert.deepEqual(late.seeks(), [["seek", 1.19]]);
+  assert.equal(late.frame(2400), null, "one correction only");
+  assert.deepEqual([late.state.latencyMs, late.state.measured], [800, true]);
+  const early = song({ lateMs: -400, clockSeconds: 2 });
+  early.frame(0); await early.frame(600);
+  assert.deepEqual(early.seeks(), [["seek", 1.6], ["seekTo", 1400]], "a backward move also moves gameplay");
+  for (const options of [{ lateMs: 150 }, { clockSeconds: 3.6 }, { lateMs: 1000, clockSeconds: 3 }, { whole: false }, { live: { joinedAtMs: 9000 } }]) {
+    const s = song(options); s.frame(0);
+    assert.equal(s.frame(600), null, JSON.stringify(options));
+  }
+  const paused = song();
+  paused.frame(0); paused.at.state = "paused_manual"; paused.frame(300); paused.at.state = "playing";
+  assert.equal(paused.frame(900), null, "only the first go is checked");
+});
