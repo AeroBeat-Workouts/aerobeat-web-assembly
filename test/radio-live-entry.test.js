@@ -111,6 +111,22 @@ test("a playing whole song arms live re-entry and ends once its slot and its aud
   assert.deepEqual(s.calls, [["live", true], ["stop"]]);
 });
 
+test("the media element decides when the audio ended; audio still playing past the margin is cut", (t) => {
+  const lines = [];
+  t.mock.method(console, "debug", (line) => lines.push(line));
+  const run = (media, endMs) => {
+    const s = station({ state: "playing", live: { joinedAtMs: 1 }, endMs, clockSeconds: 70 });
+    followStation({ episode: null }, { slot: s.slot, gameplay: s.gameplay, audio: s.audio, media, busy: false, nowMs: 0 });
+    return s.calls.map(([name]) => name);
+  };
+  const playing = { currentTime: 58, duration: 60, ended: false };
+  assert.deepEqual(run(playing, -1999), [], "lead-in plus margin past the slot: still playing");
+  assert.deepEqual(run(playing, -2000), ["stop"]);
+  assert.deepEqual(run({ currentTime: 60, duration: 60, ended: true }, 0), ["stop"]);
+  assert.match(lines[0], /^radio audio cut: media.currentTime=58 media.duration=60/);
+  assert.match(lines[1], /^radio audio end: media.currentTime=60 media.duration=60/);
+});
+
 test("resume rejoins the station only when the slot has run on", async () => {
   const early = station({ state: "paused_manual", live: null, positionMs: 0, clockSeconds: 0 });
   assert.equal(await resumeLiveStation(early.audio, early.gameplay, early.slot), true);

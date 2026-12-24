@@ -73,7 +73,10 @@ export function createAeroGameServiceGraph(options = {}) {
   const privateBeatSaverAccess = typeof __AEROBEAT_PRIVATE_BEATSAVER_ACCESS__ !== "undefined" && __AEROBEAT_PRIVATE_BEATSAVER_ACCESS__ === true;
   const publicFriendGame = typeof __AEROBEAT_PUBLIC_FRIEND_GAME__ !== "undefined" && __AEROBEAT_PUBLIC_FRIEND_GAME__ === true;
   const video = createBrowserVideoMediaFacade();
-  const audio = createAeroWebAudioService({ initialLeaseActive: false });
+  // The current song's native media element, so radio can see its audio actually end.
+  let songMedia = null;
+  const audio = createAeroWebAudioService({ initialLeaseActive: false,
+    mediaElementFactory: () => typeof Audio === "undefined" ? undefined : songMedia = new Audio() });
   // Only the separately built candidate diagnostic page can force a real fresh
   // CPU Worker for browser QA. The ordinary game page and phone run cannot.
   const qaGpuInitFailure = candidate && typeof globalThis.location?.pathname === "string" &&
@@ -94,6 +97,7 @@ export function createAeroGameServiceGraph(options = {}) {
     cv,
     input: createAeroBodyGridService({ calibrationIdPrefix: `${instanceId}-calibration` }),
     audio,
+    songMedia: () => songMedia,
     profiles: createAeroPrototypeProfileRegistry(),
     // Tapped so Capture Data can record every judge call (src/xr-capture.js); no behaviour change.
     gameplay: tapGameplayCoordinator(createAeroGameplaySessionCoordinator({ instanceId, ...(typeof options.reprojectEquipmentPose === "function" ? { reprojectEquipmentPose: options.reprojectEquipmentPose } : {}) })),
