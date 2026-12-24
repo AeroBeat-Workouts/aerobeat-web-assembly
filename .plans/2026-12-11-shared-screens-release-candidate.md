@@ -1,5 +1,13 @@
 # Latest shared-screen release candidate
 
+**Dec 24, 3:23 AM ET — Separate Playlist Complete updates (0ruxr #1380, xlpfb #2280).** Latest still serves 2542a873 and UI 4fe638f1. Step 6 awaits the validated renderer; local 023d28a0 is not published. Almost and reach follow separately. The reach webcam rerun moves to after 4:00 AM ET because both Cookie slots were busy. No rerun has failed.
+
+Publish facing a5565517 first. Check a 120° turn through Playlist Complete and Home. At 3:17 AM ET bb75 authorized one subsequent Latest-only UI main merge and Assembly repin for the lag fix. UI 583aed67 merges with 4fe638f1 as tree 35ae022a without changing Search. This is a merge check, not a build. Check the moving ring in emulated VR with a running clock, including the Fever transition. Use `.review/xlpfb24/driver` with synthetic data; installed mode is unproven. Each update needs its own review and installed Guest check.
+
+Radio step 9 bf9c2d74 is held. It needs another merge after these updates, server recovery, a clean nightly, product checks and explicit publication approval. Preserve the Bookmarks list rebuild, not the removed tile button.
+
+Acceptance owner `pico/session-81cfd4e4-cb92-4d8b-81e1-1457b99971a5`: `gear24-play`, `gear24-installed`, `zyfct-covers`, `zyfct-installed`, `t4ia3-step6-play`, `t4ia3-step6-installed`, `5ovqk-almost`, `5ovqk-almost-installed`, `5ovqk-reach`, `5ovqk-reach-installed`, `xlpfb-facing`, `xlpfb-installed`. Track the additional results checks separately as `xlpfb-ring` and `xlpfb-lag-installed`.
+
 **Dec 24, 2:42 AM ET — Flow source checks only (0ruxr #1380, 5ovqk).** Latest remains 2542a873. Step 6 is first and awaits the validated renderer from 5ba9. For Almost use both haptics files from 7a4c2378 with gameplay cb81553a. For reach use gameplay 2acb4686 and only the additional test change from 4a2adbd9. Do not carry over the old Assembly pins.
 
 Spark A passed 14/14 Almost and 15/15 reach controller tests against the current Assembly source. The wider box makes a swing 0.6 cells off centre a normal hit; 0.8 cells is a silent miss. The original reach fixture missed 14 swept VR contact changes. The corrected fixture changed only those rows. Both gameplay trees passed six judging scenarios, 770 pose checks, frame-work and equipment collision tests. Evidence: `.review/covers24/{judge24,judgecorrected,haptic24,hapticreach}.log` (first runs retain the original failures). Webcam rerun, integrated builds, review and installed checks remain pending.
