@@ -2,7 +2,15 @@
 
 Dec 18, 2026 · aerobeat-web-assembly-xyquq #1933 · owner session-a6479cff-da53-4f1a-9b6c-ea32ca4227c1 for bb75 · goal cap Maximum safe integer. Derrick approved feia6 at 10:46 AM ET; approval and Create correction recorded verbatim and summarized respectively on xyquq. Build approved by bb75. Backend 2 confirmed the installed API at 5:44 PM ET: 4fcda894, revision 0e4791d8-8b6a-40bb-9e2a-5847336f332f, health 6/6 before and after. Both Latest Guest Preview and Search checks passed. Mix points and whole-song accuracy verified locally. 467 integrated 79288db6 in 878a3fc7. Next: confirm served Mix Results and capture scheduled playlist Results, reopened Personal and matching Global response/render (55fdl #1904 and 55fdl.3 #1911). Installed score retention, authorized uploads and catalog reconciliation remain open. Accuracy explained (owum2); no scoring change. Spark-D synthetic upload and score retention passed locally. No Pico builds or services tonight. Guest Search 570 completed on local Game 5bad5295 with installed reads. Review the scored flow independently before asking 467 to publish. Keep synthetic score writes on the isolated local service only. Keep playlist boards accessible. Bases from 467: Game 2609a820, SDK 4a9e8d42, Demo adb14347. Topic review/xyquq-song, Demo review/xyquq-demo. No deployment or independent shared workouts.
 
-## Current work — Dec 24, 12:15 AM ET
+## Current work — Dec 24, 2:42 AM ET
+
+**Radio #2273 rolled back.** The 2:30 AM ET run returned `TimeoutError` instead of future coverage. No slot or skip counts returned. At 2:40 AM ET the guarded restore from `ed94d600` to exact `58e65ba8` was verified twice, Active Successful revision `7391d7bb-1549-4be5-9078-a629a2b95582`. Both coordinators notified. Dec 24 already has all 16 stations with current coverage and 356–537 slots each. Leave it unchanged. No manual job.
+
+**Diagnosis:** The handler returned at 225.025s of 240s, matching `runRadioNightly`’s 15s reserve before database or storage operations. No hard Lambda timeout. Backfill alert at +27.1s; no trace ID or per-song timing. Snapshot scans and serial package reads share the remaining time. `readReady` reads once per family, not per station. Changing the duration calculation did not add reads. At the prior 2,413 families, at most 82ms each would fit after the alert before other costs. Actual slow phase unknown. Compare serial and bounded reads on full-size offline data with modeled latency; preserve timing, order, error handling and the reserve. No timeout change. Require independent QA and fcb review before any release.
+
+**Revised order from bb75:** Release privacy independently on the restored base only after fresh QA and fcb review. Worker `a987b9f8-c781-4425-b84f-861732b0b248` verified running: repackage 1p8tr from restored ZIP and test extracted handler. Rebuild Recent separately on verified privacy. Earlier candidates and approvals are stale.
+
+## Previous work — Dec 24, 12:15 AM ET
 
 **Release order:** First report the regular 2:30 AM ET Radio check. If it fails, restore `58e65ba8` under the revision guard, stop and report. Only after a clean result, release 1p8tr #2281 first, then rebuild bpla8.1 #2279 on the verified installed base. Each needs separate offline proof, fcb review, revision guard, rollback and monitoring. The earlier Recent package is superseded.
 
