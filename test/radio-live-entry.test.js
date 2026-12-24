@@ -101,24 +101,24 @@ test("a live countdown re-seeks to the station, allows for seek latency, then sc
 });
 
 test("a playing whole song arms live re-entry and ends at its slot end", () => {
-  const s = station({ state: "playing", live: undefined });
+  const s = station({ state: "playing", live: null });
   s.run(); s.run();
   s.at.endMs = 0; s.run();
   assert.deepEqual(s.calls, [["live", true], ["stop"]]);
 });
 
 test("resume rejoins the station only when the slot has run on", async () => {
-  const early = station({ state: "paused_manual", live: undefined, positionMs: 0, clockSeconds: 0 });
+  const early = station({ state: "paused_manual", live: null, positionMs: 0, clockSeconds: 0 });
   assert.equal(await resumeLiveStation(early.audio, early.gameplay, early.slot), true);
   assert.deepEqual(early.calls, []);
-  const late = station({ state: "paused_manual", live: undefined });
+  const late = station({ state: "paused_manual", live: null });
   await resumeLiveStation(late.audio, late.gameplay, late.slot);
   assert.deepEqual(late.calls, [["live", true], ["seek", 10]]);
   assert.equal(await resumeLiveStation(late.audio, late.gameplay, null), false);
 });
 
 test("a late whole-song start makes the next countdown end that much sooner", () => {
-  const s = station({ state: "playing", live: undefined, positionMs: 900, clockSeconds: .5 });
+  const s = station({ state: "playing", live: null, positionMs: 900, clockSeconds: .5 });
   const state = { episode: null };
   followStation(state, { slot: s.slot, gameplay: s.gameplay, audio: s.audio, busy: false, nowMs: 0 });
   assert.equal(state.latencyMs, 500);
