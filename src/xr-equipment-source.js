@@ -58,6 +58,15 @@ const SABER_TOTAL_M = xrSaberTipFromGripM / (1 - SABER_HILT_FRACTION / 2);
 const SABER_ROOT_BEHIND_GRIP_M = SABER_TOTAL_M * SABER_HILT_FRACTION / 2;
 /** Uniform pose scale that makes the saber SABER_TOTAL_M long at this calibration (model = collider). @param {Readonly<XrCalibration>} calibration */
 export function xrSaberScale(calibration) { return SABER_TOTAL_M / calibration.cellMetres / 0.75; }
+/** Visible VR glove fist radius (m) at 0.495 m per glove-model unit (the renderer's 1.65x glove): half its 0.185 m width. */
+export const xrGloveFistRadiusM = 0.0925;
+/**
+ * Boxing pose scale whose glove collider radius (0.34 x scale cells) matches the visible glove's fist,
+ * so what the athlete sees is what hits (Derrick, Dec 24). `metresPerModelUnit` is the renderer's
+ * xrGloveMetresPerModelUnit() (the ?gloveScale switch).
+ * @param {Readonly<XrCalibration>} calibration @param {number} metresPerModelUnit
+ */
+export function xrGloveScale(calibration, metresPerModelUnit) { return xrGloveFistRadiusM * metresPerModelUnit / 0.495 / calibration.cellMetres / 0.34; }
 
 /** Identity projector for gameplay: keep the stored controller orientation between samples. */
 export const xrIdentityEquipmentProjector = (/** @type {import("@aerobeat/web-contracts").AeroResolvedEquipmentPose} */ pose) => pose;
@@ -120,12 +129,13 @@ function isGripPose(grip) {
 
 /**
  * Judge-space equipment point and orientation for one grip.
- * @param {"flow"|"boxing"} mode @param {XrGripPose} grip @param {Readonly<XrCalibration>} calibration
+ * @param {"flow"|"boxing"} mode @param {XrGripPose} grip @param {Readonly<XrCalibration>} calibration @param {boolean} [controller] The grip is a held controller (not a tracked hand).
  */
-function judgeGrip(mode, grip, calibration) {
+function judgeGrip(mode, grip, calibration, controller = false) {
   const orientation = normalizeEquipmentQuaternion(grip.orientation);
-  // Glove: knuckles ahead of the grip. Saber: its root behind the grip so the hilt sits in the hand.
-  const forward = mode === "boxing" ? rotate(orientation, { x: 0, y: 0, z: -xrGloveForwardOffsetM }) : rotate(orientation, { x: 0, y: 0, z: SABER_ROOT_BEHIND_GRIP_M });
+  // Glove: a held controller's fist is centred on the grip (the visible glove wraps it, 5ovqk);
+  // a tracked hand keeps the knuckles ahead of the palm. Saber: its root behind the grip so the hilt sits in the hand.
+  const forward = mode === "boxing" ? rotate(orientation, { x: 0, y: 0, z: controller ? 0 : -xrGloveForwardOffsetM }) : rotate(orientation, { x: 0, y: 0, z: SABER_ROOT_BEHIND_GRIP_M });
   const point = xrPointToJudge(calibration, { x: grip.position.x + forward.x, y: grip.position.y + forward.y, z: grip.position.z + forward.z });
   const judgeOrientation = xrOrientationToJudge(calibration, orientation);
   return Object.freeze({ point, orientation: mode === "flow" ? multiplyEquipmentQuaternions(judgeOrientation, SABER_GRIP_OFFSET) : judgeOrientation });
@@ -147,7 +157,8 @@ function judgeGrip(mode, grip, calibration) {
  *   head?: unknown,
  *   depth?: boolean,
  *   readiness?: "countdown"|"ready",
- *   activeHand?: "left"|"right"|null
+ *   activeHand?: "left"|"right"|null,
+ *   controllers?: Readonly<{left?: boolean, right?: boolean}>
  * }>} options
  */
 export function xrEquipmentFrame(options) {
@@ -159,7 +170,7 @@ export function xrEquipmentFrame(options) {
   if (options.activeHand !== undefined && options.activeHand !== null && options.activeHand !== "left" && options.activeHand !== "right") throw new TypeError("xr_active_hand_invalid");
   const selectedHands = options.activeHand ? [options.activeHand] : /** @type {const} */ (["left", "right"]);
   if (selectedHands.some((hand) => !isGripPose(grips?.[hand]))) return null;
-  const hands = selectedHands.map((hand) => Object.freeze({ role: /** @type {"left_wrist"|"right_wrist"} */ (`${hand}_wrist`), ...judgeGrip(mode, /** @type {XrGripPose} */ (grips[hand]), calibration) }));
+  const hands = selectedHands.map((hand) => Object.freeze({ role: /** @type {"left_wrist"|"right_wrist"} */ (`${hand}_wrist`), ...judgeGrip(mode, /** @type {XrGripPose} */ (grips[hand]), calibration, options.controllers?.[hand] === true) }));
   const anchors = Object.freeze(hands.map(({ role, point }) => {
     const x = (point.x + 0.5) / 4; const y = (2.5 - point.y) / 3;
     const onGrid = x >= 0 && x <= 1 && y >= 0 && y <= 1;
