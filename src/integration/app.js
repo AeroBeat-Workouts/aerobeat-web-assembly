@@ -34,6 +34,7 @@ import { effectiveAthleteDifficulty, initialPreparedDifficulty } from "../athlet
 import { DAILY_SWAPPED_TEXT, captionCanvas, cardCanvas, createInbox, inboxItem, inboxPlace, isRemovedSong, markReadLocally, messagePageCard, messagePlace, mountMenuQuad, REMOVED_PLAYLIST_TEXT, PLAY_SIMILAR_TEXT, removedPlaylistItem, removedSongCard, removedSongItem, removedSongPlace, withIconArt } from "./dmca-ui.js";
 import { createAuth } from "./auth.js";
 import { createMyMusic, readView, toMusicPlaylist } from "./my-music.js";
+import { deviceRecent, recentKey, rememberRecent } from "./device-recent.js";
 import { createMusicKit } from "./my-music-kit.js";
 import { HELP_COPYRIGHT_PATH } from "./dmca-ui.js";
 import { browserRegion } from "@aerobeat/web-api";
@@ -2073,7 +2074,7 @@ function libraryView(route) {
     ...state.premium.forYou.map(entry => entry.playlist)].filter(playlistSaved).concat(savedSearchSongs());
   return menuIdentityView({ today: today || undefined, libraryOwner: owner, music, completionState,
     lastWorkout: owner && vertical.lastWorkout?.owner === owner ? vertical.lastWorkout : null,
-    libraryFeeds: { bookmarks, "your-workouts": authored },
+    libraryFeeds: { bookmarks, "your-workouts": authored }, deviceRecent: deviceRecent(pickerStorage(), owner),
     libraryState: vertical.libraryStates?.[route] ?? { filter: route === "archive" ? "daily" : route === "for-you" ? route : "recent" } });
 }
 function friendsMenuView() {
@@ -3261,13 +3262,14 @@ function backToMenu() {
     // Home needs both the playlist credit and the song's points and calories.
     const pending = run.songPending ? Promise.all([finish, run.songPending]).then(([status]) => status) : finish;
     if (sameOwner && !run.guest) {
+      rememberRecent(pickerStorage(), run.workoutOwner, playlist, { partial, durationSec });
       const expected = run.songs.filter(song => song.end === 'completed').map(song => completionKey('song', song.map));
       if (!partial && isApiPlaylist(playlist)) expected.push(completionKey('playlist', playlist));
       // A stopped workout also changes Recent, without a completion to wait for.
       if (expected.length || run.historyWrites?.length || (partial && finish)) completion.afterWorkout(run.workoutOwner, [finish, ...(run.historyWrites ?? [])], expected);
     }
     if (workout) {
-      const last = vertical.lastWorkout = { owner: run.workoutOwner, playlist, pending };
+      const last = vertical.lastWorkout = { owner: run.workoutOwner, playlist, pending, at: new Date().toISOString() };
       if (playlist.singleSong) {
         // Readiness can still be stale before the completion writes land.
         last.artwork = Promise.resolve(pending).then(() => {
@@ -3695,6 +3697,7 @@ async function deleteAccountData() {
     clearCalories(pickerStorage(), id);
     if (vertical.profile?.owner === id) vertical.profile = null;
     try { pickerStorage()?.removeItem(iconKey(id)); } catch { /* Storage unavailable. */ }
+    try { pickerStorage()?.removeItem(recentKey(id)); } catch { /* Storage unavailable. */ }
     videos.clear(id);
     vertical.account = null; vertical.deletionAthleteId = null;
     say(pending ? "Account deletion accepted; final identity closure is pending. Signing out…" : "Account deleted. Signing out…", 15000);

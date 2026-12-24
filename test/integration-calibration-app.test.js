@@ -2,6 +2,7 @@
 // Execute the actual app functions. Boundary doubles prove host policy only,
 // never native pose accuracy, camera permission, browser pixels or XR hardware.
 import test from 'node:test';
+import { recentKey } from '../src/integration/device-recent.js';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
@@ -401,7 +402,7 @@ function accountHost() {
   const h = host(), transient = new Map(), downloads = [];
   h.auth.signOutAfterDeletion = async () => { h.calls.push('sign-out'); h.auth.athlete = null; };
   h.context.window = { location: { reload: () => h.calls.push('reload') } };
-  Object.assign(h.context, { pickerStorage: () => h.rows,
+  Object.assign(h.context, { pickerStorage: () => h.rows, recentKey,
     clearCalories: (_, id) => h.calls.push(`calories:${id}`), videos: { clear: id => h.calls.push(`videos:${id}`) },
     ACCOUNT_DELETION_NOTICE_KEY: 'aerobeat.account.deletion-notice.v1',
     sessionStorage: { getItem: k => transient.get(k) ?? null, setItem: (k, v) => transient.set(k, v), removeItem: k => transient.delete(k) },
@@ -412,10 +413,13 @@ function accountHost() {
 }
 for (const status of [200, 202]) test(`confirmed account DELETE ${status} signs out without resetting browser metrics or input`, async () => {
   const h = accountHost(); await save(h); h.profile.setInputMode('webcam'); h.ui.complete = true;
+  h.rows.setItem(recentKey('adult'), '[]'); h.rows.setItem(recentKey('other'), '[]');
   const requests = []; h.auth.api.request = async (...args) => { requests.push(args); return { status, body: status === 200 ? { deleted: true } : { deleted: false, deletionPending: true } }; };
   await h.run('deleteAccountData()'); assert.equal(requests.length, 0);
   h.run('confirmAccountDeletion()'); await h.run('deleteAccountData()');
   assert.equal(requests.length, 1); assert.equal(requests[0][0], '/v1/me'); assert.equal(requests[0][1].method, 'DELETE');
+  assert.ok(!h.rows.getItem(recentKey('adult')), 'private play history leaves with the account');
+  assert.equal(h.rows.getItem(recentKey('other')), '[]');
   assert.equal(h.auth.athlete, null); assert.deepEqual(h.calls.slice(-2), ['sign-out', 'reload']); assert.equal(h.ui.complete, true);
   assert.deepEqual(h.profile.metrics(), envelope()); assert.equal(h.profile.inputMode(), 'webcam');
   h.run('showAccountDeletionNotice()'); assert.equal(h.transient.size, 0);

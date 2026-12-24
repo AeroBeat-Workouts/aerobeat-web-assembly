@@ -2,6 +2,7 @@
 // SOURCE ONLY: production app hooks, host, renderers and pinned kit. Canvas/GPU
 // scene fixtures do not prove browser/XR visibility or physical Quest acceptance.
 import test from 'node:test';
+import { deviceRecent } from '../src/integration/device-recent.js';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { readFileSync } from 'node:fs';
@@ -95,7 +96,7 @@ function fixture(t) {
     pendingMusic: null, pendingReview: false, renderRemovedPlaylistV2, REMOVED_PLAYLIST_TEXT, PLAY_SIMILAR_TEXT, toMenuPlaylist, previewShareActions: () => ({}),
     isApiPlaylist, priorDailies, toMusicPlaylist, guestProgress, boardChoices, previewQueue,
     pickerStorage: () => null, songBoards: { reset() {} }, publicBoard: { reset() {} },
-    createCompletionHistory,
+    createCompletionHistory, deviceRecent,
     loadStoredLevels() {}, loadPlaylistProgress() {}, refreshHomeWeek() {}, chooseGoal() {}, signIn() {},
     settingsFamilyAction: () => undefined, dataAccountId: () => null, queueMicrotask,
     beginCalibrationSetup() {}, cancelCalibrationSetup() {}, finishCalibrationSetup() {},

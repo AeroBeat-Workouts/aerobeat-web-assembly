@@ -40,11 +40,17 @@ async function recent(plays, view, actions, current, resolved) {
   // Keep the last playable map available when external metadata is offline.
   const last = view.lastWorkout;
   const single = last?.playlist.singleSong && last.playlist;
+  // One entry per workout: a playlist's own songs only feed the completed checks.
+  plays = (plays ?? []).filter(play => play.kind === 'playlist_play' || play.standalone);
   if (single && last.accepted && !last.seen) {
-    if (plays?.some(play => !play.partial && play.song === single.id)) last.seen = true;
-    else plays = [{ kind: 'song_play', song: single.id }, ...(plays ?? [])];
+    if (plays.some(play => !play.partial && play.song === single.id)) last.seen = true;
+    else plays.unshift({ kind: 'song_play', song: single.id, at: last.at });
   }
-  if (!plays?.length) return { rows: [], missing: false };
+  const device = view.deviceRecent ?? [];
+  for (const row of device) if (row.local) plays.push({ kind: 'playlist_play', playlist: row.id, at: row.at });
+  // Private plays join the server's order by time. A row without one was just played.
+  if (device.length) plays.sort((a, b) => (b.at ?? '~').localeCompare(a.at ?? '~'));
+  if (!plays.length) return { rows: [], missing: false };
   const playlists = new Map(), songs = new Map();
   let missing = false;
   function index(p) {
@@ -55,6 +61,8 @@ async function recent(plays, view, actions, current, resolved) {
       if (id) songs.set(`${map.provider}:${map.provider === 'beatsaver' ? id.toLowerCase() : id}`, map);
     }
   }
+  for (const row of device) if (row.playlist) index(row.playlist);
+  if (view.music) index(songsPlaylist(view.music));
   for (const p of view.libraryFeeds['your-workouts']) index(p);
   for (const p of view.music?.sharedWithMe ?? []) index(toMusicPlaylist(p, view.music.songs));
   // A bookmarked song keeps its own title and cover, so it needs no lookup.
@@ -66,7 +74,7 @@ async function recent(plays, view, actions, current, resolved) {
   }
   if (single) songs.set(single.id, single.maps[0]);
   for (const p of resolved.playlists) index(p);
-  const unlisted = new Set(plays.filter(p => p.kind === 'playlist_play' && p.playlist && !playlists.has(p.playlist))
+  const unlisted = new Set(plays.filter(p => p.kind === 'playlist_play' && p.playlist && !playlists.has(p.playlist) && !device.some(row => row.local && row.id === p.playlist))
     .map(p => p.playlist));
   for (const id of unlisted) {
     const response = await actions.request(`/v1/playlists/${encodeURIComponent(id)}`).catch(() => null);
