@@ -135,6 +135,21 @@ test('XR panel pose, cursor projection and tip hit agree through both turns and 
   }
 });
 
+test('a headset recentre is reported once per reset, only from the current space', t => {
+  let recentres = 0;
+  const f = fixture(t, false, undefined, () => { recentres++; });
+  const space = f.xr._referenceSpace, reset = () => new Event('reset');
+  f.frame(); f.frame();
+  space.dispatchEvent(reset());
+  assert.equal(recentres, 1);
+  const next = f.xr._referenceSpace = new EventTarget();
+  f.frame();
+  space.dispatchEvent(reset());
+  assert.equal(recentres, 1);
+  next.dispatchEvent(reset());
+  assert.equal(recentres, 2);
+});
+
 test('equipment origin determines hover, line and trigger hit without moving the world ray', t => {
   let tip = 1;
   const f = fixture(t, false, () => ({ x: tip, y: 0, z: 0 }));
@@ -183,7 +198,7 @@ test('hosted play hides the beam even on a Pause target; paused menus restore it
   assert.equal(f.lines.length, 2);
 });
 
-function fixture(t, withDraw = false, equipmentRayOrigin = undefined) {
+function fixture(t, withDraw = false, equipmentRayOrigin = undefined, onRecentre = undefined) {
   const canvas = Object.assign(new EventTarget(), { width: 640, height: 480,
     getBoundingClientRect: () => ({ left: 0, top: 0, width: 640, height: 480 }) });
   const device = new pc.NullGraphicsDevice(canvas);
@@ -191,7 +206,7 @@ function fixture(t, withDraw = false, equipmentRayOrigin = undefined) {
   const input = Object.assign(new pc.EventHandler(), { inputSources: [source] });
   const session = new EventTarget();
   const xr = Object.assign(new pc.EventHandler(), { supported: true, active: true, type: pc.XRTYPE_VR,
-    input, session, _referenceSpace: {}, views: { list: [] },
+    input, session, _referenceSpace: new EventTarget(), views: { list: [] },
     xrBridge: { presentationLayer: { framebufferWidth: 2048, framebufferHeight: 1024 } },
     isAvailable: () => true, end(callback) { xr.fire('end'); callback?.(); } });
   const app = Object.assign(new pc.EventHandler(), { xr, graphicsDevice: device, drawLine() {},
@@ -227,7 +242,7 @@ function fixture(t, withDraw = false, equipmentRayOrigin = undefined) {
     return visible ? { x: miss ? 400 : 100, y: miss ? 300 : 100, overControl: !miss,
       point: new pc.Vec3(o.x, 0, -1), depth: 1 } : null;
   };
-  const api = createXr({ pc, app, hands, rayToDesign, drawRay, equipmentRayOrigin,
+  const api = createXr({ pc, app, hands, rayToDesign, drawRay, equipmentRayOrigin, onRecentre,
     cam: { camera: {}, getPosition: () => new pc.Vec3() },
     rig: { getWorldTransform: () => new pc.Mat4() }, onStart() {}, onEnd() {} });
   const start = runtime.indexOf('  xr.onPress((o, d, source) => {');

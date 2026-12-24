@@ -104,6 +104,7 @@ function detectSoftware() {
  * @param {(hand: string) => {x:number,y:number,z:number} | null} [options.equipmentRayOrigin]
  * @param {boolean} [options.stockUi] Build the theme's stock menu targets. False when a host owns every screen.
  * @param {() => (() => void)} [options.onXrEntry] Synchronously hold host content work until native startup settles.
+ * @param {() => void} [options.onXrRecentre] The headset moved its origin to the athlete's current forward.
  * @param {() => boolean} [options.deferProgramLinks] Whether a draw may wait for its program link on a later frame
  *   (KHR_parallel_shader_compile only; default always). A host returns false while its gameplay draws in this app.
  * @param {(item: MenuPlayItem) => void} [options.onPlay] Called once each time Play is selected on a
@@ -113,7 +114,7 @@ function detectSoftware() {
  * @param {(item: MenuItemSelection) => void} [options.onItem] Called once each time a song item is
  *   selected on a preview or place (it still dips and flashes). In VR it runs inside the XR select event.
  */
-export async function createMenu({ pc, canvas, theme, content, coverUrl, nativePixelRatio = false, stockUi = true, onPlay, onItem, onXrEntry, equipmentRayOrigin, hudYaw, showXrBeam, xrBeamCeiling, deferProgramLinks = () => true }) {
+export async function createMenu({ pc, canvas, theme, content, coverUrl, nativePixelRatio = false, stockUi = true, onPlay, onItem, onXrEntry, onXrRecentre, equipmentRayOrigin, hudYaw, showXrBeam, xrBeamCeiling, deferProgramLinks = () => true }) {
   assertMenuTheme(theme);
   if (!String(pc.version).startsWith("2.21.")) console.warn(`menu runtime expects PlayCanvas 2.21.x, got ${pc.version}`);
   let lists = prepareMenuContent(content, coverUrl);
@@ -917,7 +918,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
   const goldRay = new pc.Color(137 / 255, 97 / 255, 0);
   const slateRay = new pc.Color(52 / 255, 69 / 255, 101 / 255);
   xr = createXr({
-    pc, app, cam, rig, hands, rayToDesign, equipmentRayOrigin, onEntry: onXrEntry,
+    pc, app, cam, rig, hands, rayToDesign, equipmentRayOrigin, onEntry: onXrEntry, onRecentre: onXrRecentre,
     drawRay(origin, point, color, active, source) {
       if (theme.id === 'new-years' && source.squeezing && verbs.drawing(squeezeIds.get(source))) return;
       if (!selectorsVisible || screen.id === 'hidden' || showXrBeam?.() === false) return;

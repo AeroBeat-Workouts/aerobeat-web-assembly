@@ -399,6 +399,8 @@ const covers = new Map();
 // Only flat gameplay uses these parts. The game's existing XR B/A pause owner is unchanged.
 const feverEnvelope = createFeverEnvelope();
 const flatUi = { phase: null, run: null, map: null, session: null, view: null, busy: false };
+/** Which way VR pages face, in degrees: the last playfield's, until the next workout, VR entry or recentre. */
+let menuYaw = 0;
 /** A run is starting (its playlist theme may be switching in). Initialised before menu update hooks. */
 let starting = false;
 // Only a saved non-default world needs the bounded tier lookup before first paint.
@@ -435,11 +437,17 @@ const switcher = createThemeSwitcher({
           return Math.min(...part.renders.map(({ instance }) => instance.drawOrder));
         }
       },
-      hudYaw: () => gameRunActive() && state.run.xr && state.run.hostedStarted && (flatUi.phase === 'playing' || flatUi.phase === 'paused')
-        ? game.hostedHudYaw ?? 0 : 0,
+      // The playfield turns to the athlete, so every page after it opens where they now face.
+      hudYaw: () => {
+        if (gameRunActive() && state.run.xr && state.run.hostedStarted && !state.run.exiting && (flatUi.phase === 'playing' || flatUi.phase === 'paused'))
+          menuYaw = game.hostedHudYaw ?? 0;
+        return menuYaw;
+      },
       equipmentRayOrigin: (hand) => gameRunActive() && state.run.xr && state.run.hostedStarted && flatUi.phase === 'playing'
         ? game.graph?.renderer?.getXrEquipmentRayOrigin?.(hand) ?? null : null,
-      onXrEntry: () => game.holdContentForXrEntry(),
+      // A headset recentre makes the athlete's new forward zero.
+      onXrRecentre: () => { menuYaw = 0; },
+      onXrEntry: () => { menuYaw = 0; return game.holdContentForXrEntry(); },
       // Hosted gameplay draws in this app: its frames keep synchronous links (its pools are warmed).
       deferProgramLinks: () => state.mode === "menu" });
     // The switcher has destroyed the old menu/app. Retire its overlays (including pending

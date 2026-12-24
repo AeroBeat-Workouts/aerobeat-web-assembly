@@ -71,9 +71,13 @@ test('XR Pause and Resume targets stay with the score after a 180 degree turn', 
   menu.xr.active = true;
   const app = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
   const phase = { phase: 'playing' }, game = { hostedHudYaw: 0 };
-  const yaw = Function('gameRunActive', 'state', 'flatUi', 'game',
-    `return ${app.slice(app.indexOf('hudYaw: ') + 8, app.indexOf(',\n      equipmentRayOrigin:'))}`)(
-    () => true, { run: { xr: true, hostedStarted: true } }, phase, game);
+  const state = { run: { xr: true, hostedStarted: true } };
+  const part = (from, to) => app.slice(app.indexOf(from) + from.length, app.indexOf(to, app.indexOf(from)));
+  const { yaw, recentre, enter } = Function('gameRunActive', 'state', 'flatUi', 'game', `let menuYaw = 0;
+    return { yaw: ${part('hudYaw: ', ',\n      equipmentRayOrigin:')},
+      recentre: ${part('onXrRecentre: ', ',\n      onXrEntry:')},
+      enter: ${part('onXrEntry: ', ',\n      // Hosted gameplay draws')} };`)(
+    () => Boolean(state.run), state, phase, game);
   const frame = () => { menu.context.cameraRotation.setFromEulerAngles(-8, yaw(), 0); tick(); };
   const view = { ...defaults, xr: true, canPause: true };
   const playing = renderPlayingV2(kit, view, { pause() {} });
@@ -101,7 +105,22 @@ test('XR Pause and Resume targets stay with the score after a 180 degree turn', 
   const resume = paused.parts.find(p => p.name === 'pause-resume');
   checkTarget(resume);
   paused.remove();
-  phase.phase = null;
+  // Exit teardown reports zero before the run ends; Results and later pages keep the final facing.
+  state.run.exiting = true; game.hostedHudYaw = 0;
+  assert.equal(yaw(), 180);
+  phase.phase = null; state.run = null;
+  assert.equal(yaw(), 180);
+  // The next workout takes over only once its playfield is live.
+  state.run = { xr: true, hostedStarted: false }; phase.phase = 'between'; game.hostedHudYaw = 45;
+  assert.equal(yaw(), 180);
+  state.run.hostedStarted = true; phase.phase = 'playing';
+  assert.equal(yaw(), 45);
+  phase.phase = null; state.run = null;
+  recentre();
+  assert.equal(yaw(), 0);
+  game.holdContentForXrEntry = () => 'release';
+  state.run = { xr: true, hostedStarted: true }; phase.phase = 'playing'; yaw(); state.run = null;
+  assert.equal(enter(), 'release');
   assert.equal(yaw(), 0);
 });
 function projected(s, point) {
