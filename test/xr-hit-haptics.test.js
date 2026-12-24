@@ -10,7 +10,7 @@ import { AeroPlayCanvasRenderer } from "@aerobeat/web-renderer";
 import { createAeroGameplaySessionCoordinator, defaultBoxingColliderSettings, defaultFlowColliderSettings } from "@aerobeat/web-gameplay";
 import { createXrCalibration, xrEquipmentFrame, xrIdentityEquipmentProjector, xrModeCalibration, xrTposeCalibration } from "../src/xr-equipment-source.js";
 import { createXrKneeHandSequenceRuntimeConfig } from "../src/knee-hand-sequence-runtime.js";
-import { pulseXrJudgement } from "../src/xr-hit-haptics.js";
+import { pulseXrJudgement, XR_ALMOST_PULSE } from "../src/xr-hit-haptics.js";
 
 const source = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
 const start = source.indexOf("  pulseXrHits(");
@@ -188,3 +188,30 @@ for (const [mode, chosen, lateMs] of [["flow", "right", 0], ["boxing", null, 0],
     assert.equal(ports.calls.length, hands.length, "native dedup also prevents repeat haptics");
   });
 }
+
+// 5ovqk: a Flow Almost (finalized near_timing miss: the swing reached the note's cell but missed
+// its collider) keeps the combo, so it gets a light pulse; it stays a miss and a plain miss stays silent.
+test("Flow Almost gives a light pulse on its hand; plain and wrong-direction misses stay silent", () => {
+  const requests = [];
+  const renderer = { pulseXrHaptics(hand, intensity, durationMs) { requests.push({ hand, intensity, durationMs }); return true; } };
+  const note = event("flow", "right");
+  const judgement = (tier, diagnostics) => ({ result: "miss", tier, diagnostics, shadow: false });
+  pulseXrJudgement(renderer, judgement("almost", ["near_timing"]), note);
+  assert.deepEqual(requests, [{ hand: "right", intensity: XR_ALMOST_PULSE.intensity, durationMs: XR_ALMOST_PULSE.durationMs }]);
+  assert.ok(XR_ALMOST_PULSE.intensity < 0.7 && XR_ALMOST_PULSE.durationMs < 60, "lighter than a Good hit");
+  pulseXrJudgement(renderer, judgement("miss", ["wrong_collider"]), note);
+  pulseXrJudgement(renderer, judgement("miss", ["wrong_direction"]), note);
+  pulseXrJudgement(renderer, { ...judgement("almost", ["near_timing"]), shadow: true }, note);
+  assert.equal(requests.length, 1);
+});
+test("native Flow Almost (swing through the note's cell, off its collider depth) gives one light pulse and keeps the combo", t => {
+  // Same swing as the Great test, shifted 0.6 cell sideways: the blade passes 0.1 cell beside the
+  // note's cell edge, so it never touches the note and the judge records a near_timing Almost.
+  const f = run(t, { motion: songMs => { const g = grips("flow", ["left"], songMs); return { ...g, left: { ...g.left, position: { ...g.left.position, x: g.left.position.x + 0.6 * calibration.cellMetres } } }; } });
+  const judgements = f.gameplay.getJudgements();
+  assert.equal(judgements.length, 1);
+  assert.equal(judgements[0].result, "miss");
+  assert.equal(judgements[0].tier, "almost");
+  assert.deepEqual(f.requests, [{ hand: "left", intensity: XR_ALMOST_PULSE.intensity, durationMs: XR_ALMOST_PULSE.durationMs }]);
+  assert.equal(f.gameplay.getScorePartitions()[0].combo, 1, "Almost keeps the combo climbing");
+});
