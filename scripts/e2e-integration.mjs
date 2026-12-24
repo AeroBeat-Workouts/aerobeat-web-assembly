@@ -1607,9 +1607,9 @@ async function playlistComplete(J) {
   if (mode === 'fever') must(`${J.j} 5b injected Fever + one bomb: A+ with the Fever award and three modifiers`, facts?.grade === 'A+' && facts.feverAward && facts.bombs === 1 && facts.modifiers?.length === 3, JSON.stringify(facts));
   if (mode === 'perfect') must(`${J.j} 5b injected perfect run: S, no award`, facts?.grade === 'S' && facts.perfect && !facts.feverAward, JSON.stringify(facts));
   if (mode === 'partial') must(`${J.j} 5b injected partial run: last song Partial, not complete, no S`, facts?.songs.at(-1)?.[3] === true && !facts.complete && facts.grade !== 'S', JSON.stringify(facts));
-  const keys = ['results-grade-panel', 'results-list-panel', 'results-ring', 'results-facts', 'results-song-0', 'results-song-1', 'results-song-2', 'results-song-3', 'results-review', 'results-home'];
+  const keys = ['results-grade-panel', 'results-list-panel', 'results-ring', 'results-facts', 'results-song-0', 'results-song-1', 'results-song-2', 'results-song-3', 'results-home'];
   const present = await Promise.all(keys.map(part));
-  must(`${J.j} 6 two panels, four songs, Review and Home`, present.every(Boolean) && present[0].x < present[1].x && !(await part('results-panel')) && !(await part('play-again')), JSON.stringify(present));
+  must(`${J.j} 6 two panels, four songs, Home and no Review`, present.every(Boolean) && !(await part('results-review')) && present[0].x < present[1].x && !(await part('results-panel')) && !(await part('play-again')), JSON.stringify(present));
   must(`${J.j} 7 confetti plays in VR exactly when the Fever award is earned`, award === Boolean(facts?.feverAward), JSON.stringify(await ev(() => (/** @type {any} */ (window)).__pcWatch)));
   await until(page, () => ![...(/** @type {any} */ (window)).__integration.round5.kit.items].some((p) => p.key === 'results-confetti' && p.alive), null, 8000);
   await J.shot(`${tag}-vr-rest`);
@@ -1622,10 +1622,8 @@ async function playlistComplete(J) {
     await J.shot(`${tag}-vr-modifiers`);
     for (let i = 0; i < 8 && !(await part('results-up'))?.disabled; i++) await pressVr('results-up');
   } else if (await part('results-mods-total')) await J.shot(`${tag}-vr-modifiers`);
-  await pressVr('results-review'); await sleep(900);
-  must(`${J.j} 9 Review shows each song's detail`, Boolean(await part('results-song-0')) && await ev(() => [...(/** @type {any} */ (window)).__integration.round5.kit.items].some((p) => p.key === 'results-review' && p.label === 'Summary')), '');
-  await J.shot(`${tag}-vr-review`);
-  await pressVr('results-review'); await sleep(600);
+  must(`${J.j} 9 each song's details show without a Review button`, Boolean(await part('results-song-0')) && !(await part('results-review')), '');
+  await J.shot(`${tag}-vr-details`);
   // 10. Leave VR: the same results render with the flat (2D) layout.
   // Results has no utility bar and the stock Exit VR pill is off in this shell: leave VR as the headset's
   // system Exit does, by ending the real XRSession; the app must re-render the same results flat.

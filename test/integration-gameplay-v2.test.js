@@ -763,13 +763,13 @@ test('Playlist Results: only a confirmed full run says Complete when skipped son
   }
 });
 
-test('Playlist Complete: two panels, Review and Home, partial/hazard tags, modifiers after the songs', () => {
+test('Playlist Complete: two panels, Home, song details, partial/hazard tags, modifiers after the songs', () => {
   for (const xr of [false, true]) {
     const f = fixture(renderResultsV2, { xr, title: 'Harbour Sprint', end: 'completed', score: 829050, total: 4, completedCount: 3, workout: playlistWorkout(4) });
     try {
-      for (const name of ['results-grade-panel', 'results-list-panel', 'results-ring', 'results-facts', 'results-review', 'results-home',
+      for (const name of ['results-grade-panel', 'results-list-panel', 'results-ring', 'results-facts', 'results-home',
         'results-song-0', 'results-song-3', 'results-mods-title', 'results-mod-0', 'results-mods-total']) assert.ok(f.find(name), name);
-      for (const gone of ['results-panel', 'play-again', 'results-stats-0', 'results-workout-stats']) assert.equal(f.find(gone), undefined, gone);
+      for (const gone of ['results-review', 'results-panel', 'play-again', 'results-stats-0', 'results-workout-stats']) assert.equal(f.find(gone), undefined, gone);
       const grade = f.find('results-grade-panel'), list = f.find('results-list-panel');
       assert.ok(grade.x < list.x, 'grade panel sits left of the list');
       assert.equal(list.frontFacing, true, 'the list faces the athlete');
@@ -777,17 +777,14 @@ test('Playlist Complete: two panels, Review and Home, partial/hazard tags, modif
       for (const text of ['PARTIAL PLAYLIST', 'Harbour Sprint', '4 songs', 'Time', '9:14', 'Best combo', 'Est. kcal', 'Bombs / walls hit', '0 / 2',
         'Song 1', 'Artist 1 · 3:40', 'Hit 2 walls', 'Partial · 1:12 of 3:40', 'Modifiers that affected your score', 'Faster song', '×1.08', 'Total multiplier'])
         assert.ok(painted.includes(text), text);
-      for (const text of ['Total points', 'Your playlist', 'Fever', 'Play again']) assert.ok(!painted.includes(text), `no ${text}`);
+      for (const text of ['Total points', 'Your playlist', 'Review', 'Summary', 'Play again']) assert.ok(!painted.includes(text), `no ${text}`);
+      for (const text of ['Hits', 'Misses', 'Best combo', 'Bombs', 'Walls', 'Fever']) assert.ok(f.draw('results-song-1').painted.includes(text), text);
       f.press('results-home'); assert.deepEqual(f.calls, [['home']]);
-      f.press('results-review');
-      assert.ok(f.draw().painted.includes('Summary'), 'Review shows per-song detail with a way back');
-      for (const text of ['Hits', 'Misses', 'Bombs', 'Walls']) assert.ok(f.draw('results-song-1').painted.includes(text), text);
-      f.press('results-review'); assert.ok(f.draw().painted.includes('Review'));
     } finally { f.cleanup(); }
   }
 });
 
-test('Playlist Complete staggers rows without repainting them; Review skips and leaving stops the ticker', () => {
+test('Playlist Complete staggers rows without repainting them; leaving stops the ticker', () => {
   for (const xr of [false, true]) {
     const workout = playlistWorkout(4);
     const f = fixture(renderResultsV2, { xr, title: workout.name, end: 'completed', total: 4, completedCount: 3, workout });
@@ -797,9 +794,10 @@ test('Playlist Complete staggers rows without repainting them; Review skips and 
       f.tick(); f.tick(250);
       assert.deepEqual(rows.map(row => row.fade), [1, 0, 0, 0]);
       assert.deepEqual(rows.map(row => row.redraws), paints);
-      f.press('results-review');
+      f.tick(10000);
       assert.ok(f.draw('results-ring').painted.includes('92.6%'));
       assert.equal(f.find('results-song-3').baseFade, 1);
+      assert.deepEqual(rows.map(row => row.redraws), paints);
       f.press('results-home'); assert.deepEqual(f.calls, [['home']]);
     } finally { f.cleanup(); }
     assert.equal(f.listeners.size, 0);
@@ -828,7 +826,6 @@ test('Playlist Review distinguishes unavailable Fever from a measured zero', () 
   Object.assign(workout.songs[2], { feverShare: null, feverIntervals: null });
   const f = fixture(renderResultsV2, { title: workout.name, end: 'completed', total: 3, completedCount: 3, workout });
   try {
-    f.press('results-review');
     for (const [i, value] of ['60%', '0%', '—'].entries()) {
       const { painted } = f.draw(`results-song-${i}`);
       assert.ok(painted.includes('Fever') && painted.includes(value), value);
