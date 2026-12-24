@@ -73,6 +73,11 @@ export function createStations({ api, imageFor, coverFor, onChange, statsOwner =
       records = fixtureStations; dayStartMs = stationDayStartMs(clock.serverNowMs()); fixture = true;
     }
   }
+  /** Resample the station clock; a failed read keeps it. @param {{maxStepMs?: number}} [options] */
+  async function resync(options) {
+    const got = await clock?.resync({ ...options, pause: () => pause(SYNC_SPACING_MS) }).catch(() => null);
+    if (got) console.debug(`radio clock: round trip ${Math.round(got.rttMs)} ms, step ${Math.round(got.stepMs)} ms, applied ${Math.round(got.appliedMs)} ms`);
+  }
   const stale = () => !dayStartMs || clock.serverNowMs() >= dayStartMs + DAY_MS;
   function load() {
     if (dayStartMs && !stale()) return Promise.resolve();
@@ -182,7 +187,7 @@ export function createStations({ api, imageFor, coverFor, onChange, statsOwner =
     async tuneIn(id) {
       const today = await schedule(id);
       if (!today) return null;
-      await clock.resync().catch(() => {});
+      await resync({ maxStepMs: Infinity });
       const start = today.dayStartMs ?? dayStartMs, at = clock.serverNowMs();
       const playing = nowPlaying(today, at, start);
       // Too little left to join (plan §5.3): start the next song from its beginning.
@@ -214,7 +219,7 @@ export function createStations({ api, imageFor, coverFor, onChange, statsOwner =
     },
     /** Once per song: resample the clock, and fetch tomorrow's slots near rollover. @param {string} id */
     async refresh(id) {
-      await clock?.resync().catch(() => {});
+      await resync();
       const today = schedules.get(id);
       if (!today) return;
       const rolled = clock.serverNowMs() >= today.dayStartMs + DAY_MS;
