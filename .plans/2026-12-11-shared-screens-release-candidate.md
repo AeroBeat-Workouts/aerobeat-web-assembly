@@ -1,5 +1,7 @@
 # Latest shared-screen release candidate
 
+**Dec 24, 3:53 PM ET — VR Flow queued for Cookie (81cf, 0ruxr #1380).** Private lane build scripts now target 12ce69c2. The supplier’s Mixed run did not exercise Ghost or turns. QA driver worker 373ff609-1fa3-4454-ab79-8bd3982dc673 (running confirmed 3:53 PM ET) is adapting offline emulated VR captures around the final turn cue, not changing product code. Tracker keys webcam-flow, vrflow and vrpunch use -play and -installed suffixes. Keep these releases separate.
+
 **Dec 24, 3:43 PM ET — Webcam Flow is on Latest Game (81cf, 0ruxr #1380).** b0291bb5 replaced beb7a474. All four served hashes matched, the pause cleared and installed Guest passed. Fresh QA 5f715dc2-251d-44a2-9174-f4a29e5f5ab6 (running confirmed 3:37 PM ET) compared eight candidate frames and four prior gameplay frames: GO. Targets remained readable; temporary score and panel overlap also occurred before this change. Camera Flow scored 6,750 over 153 judgments. All four staged synthetic camera and emulated VR workouts remained playing at 75–76 seconds. Evidence: `.review/flow24/{shots,wky-proof,build.log,edge.log,installed.log}`. No physical device claim.
 
 Next: guarded Cookie VR Flow build 59283e7f, then independent review, publication and installed Guest. VR punch 972efca4 and lane/Ghost 12ce69c2 are private candidates only. If still based on f6d06517, use d236652c for the later switch colors step; it preserves Winter and lane fixes. No Spark job launched.
