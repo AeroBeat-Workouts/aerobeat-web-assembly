@@ -1,15 +1,23 @@
 # Consistent cover completion — cs2px
 
-Decision: inventory reported. Coordinator approved shared Recent for signed athletes and existing Guest history. Match songs including playlist tracks by provider and stable ID; playlists by full run of exact ID only. No score, mode or difficulty filter. Hold authored multi-track persistence under xhykt #2196. Home 37df36de merged. Use a9180270c01c0516dd30c807e3e2590a5088c5df with UI efdc0303, sent to integration and bb75. It supersedes the read-only fix 7a96aac5. Next for cs2px #2189: after bb75 authorizes integration by 81cf, check Latest Game and demo and obtain Derrick’s acceptance. No publish. Owner pico/session-992441ca-a9bb-4f92-a9b7-2649d179e59b. Goal cap: Maximum safe integer.
+Decision: inventory reported. Coordinator approved shared Recent for signed athletes and existing Guest history. Match songs including playlist tracks by provider and stable ID; playlists by full run of exact ID only. No score, mode or difficulty filter. Hold authored multi-track persistence under xhykt #2196. Home 37df36de merged. Use a9180270c01c0516dd30c807e3e2590a5088c5df with UI efdc0303, sent to integration and bb75. It supersedes the read-only fix 7a96aac5. December 24: bb75 authorized verification against Latest. Git ancestry confirms d99a70f9 includes a9180270. Publisher 81cf confirmed UI d1f82012 and Guest Home to Preview, but not completion checks. No duplicate publish. Local flat, IWER and Guest checks passed. Next: 81cf to coordinate installed checks before Derrick’s acceptance. Guest worker b9d619a9-26ae-4569-95b2-ca9f91bbc94c prepared the offline journey. Local integration-B6Abnu1L.js differs from published integration-D_4I_STN.js. All 26 history, hosted song and playlist score tests passed. No publish. Owner pico/session-992441ca-a9bb-4f92-a9b7-2649d179e59b. Goal cap: Maximum safe integer.
 
 Derrick, December 22, 2:09 PM ET: "I noticed that some listing of a playlist/song don't adhere to filling the checkmark that shows the playlist was completed previously, even though they show the circle on the album cover. This needs a check across everywhere playlist/song album covers appear to make sure they all work"
 
 1. Complete: inventory, diagnosis and rule. December 22 at 2:19 PM ET, Coordinator asked: “a song counts once you finish it in any mode, difficulty or score, on its own or in a playlist. A playlist counts only when you finish it all in one run. Is that right?” Derrick: “yes that is correct”. Sent to Preview. Server trace complete: installed AWS 38b27a8 reads all pages without a retention limit in the adapter, with eventual consistency.
 2. Complete: shared history, retry, workout refresh and README pushed. Both model workers returned and their changes were integrated. Preview panel and scoreboard remain with fmzs2.
 3. Complete: offline Spark D flat and emulated Quest (IWER) checks after throttling, IWER workout returns and fresh independent reviews. Production API blocked.
-4. Pending: integration owner reconciles Search/Home/Results pins. Verify Latest after authorization. Keep #2189 open until Derrick accepts. No release or headset work.
+4. In progress: sent 81cf separate installed QA requests for #2189 and #2205. Check Latest with loaded artwork, compare Search and Library, then verify Home and reopened Preview after full and skipped runs in separate fresh sessions. Keep open until Derrick accepts. No release or headset work.
 
-Acceptance tracker in the owner session above: cs2px-songs, cs2px-playlists, cs2px-library (7a96aac5), cs2px-refresh (a9180270), both local with UI efdc0303, and cs2px-latest (installed).
+Acceptance tracker in the owner session above: cs2px-songs, cs2px-playlists, cs2px-library, cs2px-refresh and cs2px-guest (local d99a70f9 / d1f82012); cs2px-latest (installed, pending).
+
+## December 24 listing checks
+
+Independent review of 26 frames, request logs and calls.json in .review/cs2px-9924/{flat-covers24,iwer-covers24} confirmed the second Recent request recovered from a simulated 429. Search, provider, Preview rows and Saved checked Dancing Queen, not Shut Up and Dance. Home, playlist Search, Daily, Popular and For You checked December Kickoff, not Second Daily. Recent checked both completed records; Bookmarks checked only December Kickoff. Placeholder art, an empty Authored tab and a blank XR last.png do not establish artwork layering, authored entries or a Preview header badge. Only named valid captures count. Preview panel and scoreboard remain separate.
+
+## December 24 local return checks
+
+Reviewer 64468aa0-f4b2-4afe-b36f-2a4f116a0752 confirmed 18 frames and six logs in .review/cs2px-9924. Guest flat-full24, flat-partial24, iwer-full24b and iwer-partial24 passed without account history. The original iwer-full24 blank Home capture is excluded. Synthetic flat-partial-signed24 and iwer-full-signed24 had delayed writes and one stale read. The next read returned only 13760 after a skip or both tracks and the exact playlist after a full run. Reopened song checks, hero and selected thumbnail matched. Adjacent stayed empty. Tracker: cs2px-guest and cs2px-refresh. No live account, artwork layering or scoreboard claims.
 
 ## Workout returns — December 22, 5:16 PM ET
 
