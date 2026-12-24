@@ -132,7 +132,10 @@ export function renderSearchV2(kit, initial, actions) {
           if (!active()) return;
           if (entered) submitted++;
           const query = typeof value === 'string' ? value.slice(0, 256) : draft;
-          close(); send(query);
+          close();
+          // Leaving the field unchanged keeps the results; searching again would blank them first.
+          if (!entered && !view.error && query.trim() === String(view.query ?? '').trim()) return;
+          send(query);
         },
         onCancel() { if (active()) close(); },
       });
