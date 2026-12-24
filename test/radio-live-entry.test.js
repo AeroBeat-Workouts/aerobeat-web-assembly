@@ -189,3 +189,9 @@ test("a live count that begins before the slot aligns only once the station has 
   s.at.positionMs = 500; s.at.clockSeconds = 3; s.run();
   assert.deepEqual(s.calls, [["seek", .5]]);
 });
+
+test("a live count on a finished slot ends the song at once", () => {
+  const s = station({ endMs: 0, clockSeconds: 40 });
+  s.run();
+  assert.deepEqual(s.calls, [["stop"]]);
+});

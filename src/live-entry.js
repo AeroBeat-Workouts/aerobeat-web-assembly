@@ -101,7 +101,8 @@ export function followStation(state, { slot, gameplay, audio, media, beatsMs, bu
   if ((session.state === "playing" || liveCountdown) && slot.untilEndMs() <= 0) {
     const ended = songAudioEnded(audio, media);
     const marginMs = Math.min(LATEST_CUT_MS, CUT_MARGIN_MS + (audio.getSource?.()?.playbackTransform?.leadSeconds ?? 0) * 1000);
-    if (ended || slot.untilEndMs() <= -marginMs) {
+    // A live count that reaches a finished slot has nothing left to judge: no dead tail before the next one.
+    if (ended || liveCountdown || slot.untilEndMs() <= -marginMs) {
       logSongAudio(state, ended ? "end" : "cut", slot, media);
       gameplay.stop(Math.max(nowMs, Number(session.timestampMs ?? 0)));
       return null;
