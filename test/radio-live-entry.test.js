@@ -102,6 +102,15 @@ test("a live countdown re-seeks to the station, allows for seek latency, then sc
   assert.deepEqual(s.calls.map(([name, value]) => [name, Math.round(value * 10) / 10]), [["seek", 10], ["seek", 10.2], ["go", 13000]]);
 });
 
+test("a second re-seek that overshoots is corrected once more before go", () => {
+  const s = station();
+  const lag = [.4, .05, .05];
+  s.audio.seek = async (seconds) => { s.calls.push(["seek", seconds]); s.at.clockSeconds = seconds - lag.shift(); };
+  s.at.clockSeconds = 8.5;
+  s.run(); s.run(); s.run(); s.run();
+  assert.deepEqual(s.calls.map(([name, value]) => [name, Math.round(value * 100) / 100]), [["seek", 10], ["seek", 10.4], ["seek", 10.05], ["go", 13000]]);
+});
+
 test("a playing whole song arms live re-entry and ends once its slot and its audio have ended", () => {
   const s = station({ state: "playing", live: null });
   s.run(); s.run();
@@ -120,8 +129,8 @@ test("the media element decides when the audio ended; audio still playing past t
     return s.calls.map(([name]) => name);
   };
   const playing = { currentTime: 58, duration: 60, ended: false };
-  assert.deepEqual(run(playing, -1999), [], "lead-in plus margin past the slot: still playing");
-  assert.deepEqual(run(playing, -2000), ["stop"]);
+  assert.deepEqual(run(playing, -3999), [], "lead-in plus margin past the slot: still playing");
+  assert.deepEqual(run(playing, -4000), ["stop"]);
   assert.deepEqual(run({ currentTime: 60, duration: 60, ended: true }, 0), ["stop"]);
   assert.match(lines[0], /^radio audio cut: media.currentTime=58 media.duration=60/);
   assert.match(lines[1], /^radio audio end: media.currentTime=60 media.duration=60/);

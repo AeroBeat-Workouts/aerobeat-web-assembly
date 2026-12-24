@@ -4564,7 +4564,7 @@ export class AeroGame extends HTMLElement {
           const running = this.frameTimer !== 0;
           this.frameTimer = 0;
           // The host session ended (Exit VR) during a hosted run: park the world; a new session asks for a new T-pose.
-          if (this.hostedVr && !this.hostedPlayEnding) { const hostedOwner = this.hostedVr; this.hostedVrCalibration = null; setTimeout(() => { if (this.isCurrent(generation, graph) && this.hostedVr === hostedOwner && !this.xrPresentation) { graph.renderer.parkHosted?.(); this.releaseHostedVr(); } }, 0); }
+          if (this.hostedVr && !this.hostedPlayEnding) { const hostedOwner = this.hostedVr; this.hostedVrCalibration = null; setTimeout(() => { if (this.isCurrent(generation, graph) && this.hostedVr === hostedOwner && !this.xrPresentation) { if (this.radioSlot && graph.gameplay.getSnapshot().session.state !== "completed") this.finishAdaptiveSong("stopped"); /* Exit VR leaves the station */ graph.renderer.parkHosted?.(); this.releaseHostedVr(); } }, 0); }
           if (this.isCurrent(generation, graph) && running && !document.hidden && !this.hostedVr) this.startFrameLoop();
           this.measureContainer(); this.syncVrButton();
           if (this.isCurrent(generation, graph)) this.renderVisualTestTransport?.();
@@ -4882,7 +4882,7 @@ export class AeroGame extends HTMLElement {
       }
     }
     if (this.graph?.gameplay?.getSnapshot().live && this.finishLivePartialSong(reason)) return null;
-    const run = this.adaptiveRun; if (!run) return null;
+    const run = this.adaptiveRun; if (!run) { this.postStoppedStationSong(reason); return null; }
     this.adaptiveRun = null; this.adaptiveLastRun = run;
     let result = null, finished = null;
     try { finished = run.finish(reason); result = recordAdaptiveSong(this.athleteRatingStore, run.plan, finished, Date.now(), reason); }
@@ -4898,8 +4898,24 @@ export class AeroGame extends HTMLElement {
     }
     this.lastAthleteResult = result;
     this.postAthletePlay(result, finished, reason);
+    this.postStoppedStationSong(reason);
     if (this.lifecycle === "connected") this.emitGameEvent("athlete_score_changed", { result });
     return result;
+  }
+
+  /** A station song stopped before its end always posts its played time (plan §6.2), even when it is too
+   * short to rate or has no adaptive run. A counted rating has already posted it.
+   * @param {"completed"|"stopped"|"restart"} reason */
+  postStoppedStationSong(reason) {
+    if (reason === "completed" || !this.radioSlot || this.songPost) return;
+    const gameplay = this.graph?.gameplay.getSnapshot();
+    if (gameplay?.session.purpose !== "play" || gameplay.session.state === "completed") return;
+    const durationSec = Math.round(gameplay.session.timelinePositionMs / 1000);
+    if (!(durationSec > 0)) return;
+    const { caloriesEstimate } = songActivity(gameplay.session, this.sessionInputKind, gameplay.scorePartitions?.[0]);
+    this.submitSongPlay({ kind: "song_play", completed: false, input: this.sessionInputKind === "xr" ? "vr" : "webcam",
+      ...(caloriesEstimate === undefined ? {} : { calories: caloriesEstimate }), durationSec,
+      score: { points: Number(gameplay.scorePartitions?.[0]?.score ?? 0) } });
   }
 
   /** A partial live join never feeds the athlete rating, a board or a playlist completion; its played
@@ -4909,13 +4925,15 @@ export class AeroGame extends HTMLElement {
     const gameplay = this.graph?.gameplay.getSnapshot();
     if (!gameplay?.live || gameplay.session.purpose !== "play") return false;
     const joinedAtMs = livePartialJoinMs(gameplay, this.stationFollow?.rejoinedAtMs);
-    if (joinedAtMs === null) return false;
+    // A whole station song stopped before its first judged note was still played from its start.
+    if (joinedAtMs === null || (this.radioSlot && this.stationFollow?.whole && !gameplay.live.joinedAtMs && this.stationFollow.rejoinedAtMs === undefined)) return false;
     const rated = this.adaptiveRun !== null; this.adaptiveRun = null;
     // A rejoined whole song counts what it played before the pause, plus what it played after going live again.
     const before = this.stationFollow?.rejoinedAtMs, since = before === undefined ? joinedAtMs : gameplay.live.joinedAtMs ?? gameplay.session.timelinePositionMs;
     const durationSec = Math.round((Math.max(0, gameplay.session.timelinePositionMs - since) + (before ?? 0)) / 1000);
-    // As for full runs: finished songs, or an adaptive song stopped after its counted minimum.
-    if (!this.livePartialPosted && durationSec > 0 && (reason === "completed" || (rated && durationSec >= 60))) {
+    // A station song posts whatever was played; other runs as for full runs: finished songs, or an
+    // adaptive song stopped after its counted minimum.
+    if (!this.livePartialPosted && durationSec > 0 && (this.radioSlot || reason === "completed" || (rated && durationSec >= 60))) {
       this.livePartialPosted = true;
       const { caloriesEstimate } = songActivity(gameplay.session, this.sessionInputKind, gameplay.scorePartitions?.[0]);
       this.submitSongPlay({ kind: "song_play", completed: false, input: this.sessionInputKind === "xr" ? "vr" : "webcam",

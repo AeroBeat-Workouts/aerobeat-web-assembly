@@ -68,7 +68,7 @@ export function stationCountdownHold(slot, countdown, latencyMs = START_LATENCY_
 const MEASURE_AT_SEC = 5;
 
 /** How long past the slot end (after the lead-in) audio may still run before it is cut. */
-const CUT_MARGIN_MS = 1000;
+const CUT_MARGIN_MS = 3000;
 
 /** Audio within this of the station is left alone. */
 const STATION_ALIGNED_MS = 80;
@@ -76,7 +76,8 @@ const STATION_ALIGNED_MS = 80;
 /**
  * Keep a radio run on the station clock; call once per frame. A playing whole song enables live
  * re-entry (so a later pause or tracking loss rejoins the station), every live countdown re-seeks the
- * playing audio to the station (at most twice, the second allowing for the measured seek latency)
+ * playing audio to the station (at most three times; later ones correct the allowance for the measured
+ * seek latency, which a warmed-up second seek can overshoot)
  * and then schedules go afresh. A slot is as long as its audio, so once the slot has ended the song
  * ends (completed) as soon as its own audio has too, dropping any longer chart tail. Audio still
  * playing past the slot end, the silent lead-in and a small margin is cut.
@@ -117,8 +118,8 @@ export function followStation(state, { slot, gameplay, audio, media, beatsMs, bu
   const clock = audio.getClockSnapshot();
   if (episode.done || !clock.playing) return null;
   const behindMs = slot.positionMs() - clock.positionSeconds * 1000;
-  if (Math.abs(behindMs) > STATION_ALIGNED_MS && episode.tries < 2) {
-    if (episode.tries++) episode.biasMs = Math.max(-500, Math.min(1000, behindMs));
+  if (Math.abs(behindMs) > STATION_ALIGNED_MS && episode.tries < 3) {
+    if (episode.tries++) episode.biasMs = Math.max(-500, Math.min(1000, episode.biasMs + behindMs));
     return audio.seek(stationSeekSeconds(slot, clock, episode.biasMs));
   }
   episode.done = true;
@@ -193,11 +194,12 @@ export const RADIO_SLOT = Symbol.for("aerobeat.web-assembly.internal-radio-slot"
 /** The times are read from the synced station clock.
  * @typedef {{stationId:string,slot:number,stationDate:string,song:string,untilStartMs?():number,untilEndMs?():number,positionMs?():number}} RadioSlot */
 
-/** The radio form of a song_play (plan §6.2): one per slot, never ranked or part of a playlist.
+/** The radio form of a song_play (plan §6.2): one per slot, never ranked or part of a playlist. A song
+ * stopped before its end is partial, like a live join; the server requires completed === !partial.
  * @param {Readonly<Record<string, unknown>>} event @param {RadioSlot} radio @param {number|null} joinedAtMs Null for a whole song. */
 export function radioSongPlay(event, radio, joinedAtMs) {
   const { completionId, leaderboard, playlist, ...rest } = event;
-  const partial = joinedAtMs !== null && joinedAtMs > 0;
-  return Object.freeze({ ...rest, song: radio.song, context: "radio", partial, joinedAtSec: partial ? Math.ceil(joinedAtMs / 1000) : 0,
-    stationId: radio.stationId, slot: radio.slot, stationDate: radio.stationDate, ...(partial ? { completed: false } : {}) });
+  const joined = joinedAtMs !== null && joinedAtMs > 0, partial = joined || rest.completed !== true;
+  return Object.freeze({ ...rest, song: radio.song, context: "radio", partial, joinedAtSec: joined ? Math.ceil(joinedAtMs / 1000) : 0,
+    stationId: radio.stationId, slot: radio.slot, stationDate: radio.stationDate, completed: !partial });
 }

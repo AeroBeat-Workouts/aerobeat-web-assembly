@@ -273,3 +273,28 @@ test('guest, unranked and metadata-free plays retain normal results without a so
   assert.equal(posts[0].score.points, 100);
   assert.equal(posts[0].leaderboard, undefined);
 });
+
+const stationBits = readFileSync(new URL('../src/live-entry.js', import.meta.url), 'utf8');
+const Station = vm.runInNewContext(`${stationBits.slice(stationBits.indexOf('export function livePartialJoinMs')).replaceAll('export ', '')}
+  class Station { ${methods} }; Station`, { console, songActivity, recordAdaptiveSong: (_s, _p, finished) => ({ counted: finished.counted }) });
+function quit({ atMs, live, joined, counted = false, adaptive = true, state = 'playing', reason = 'stopped', judgements = [{}] }) {
+  const posts = [], game = new Station();
+  Object.assign(game, { radioSlot: { stationId: 'otaku-arena', slot: 431, stationDate: '2026-12-23', song: 'beatsaver:7606' }, songPost: null, livePartialPosted: false,
+    athleteApi: { postPlay: async event => posts.push(event) }, sessionInputKind: 'camera', stationFollow: { whole: !joined }, lifecycle: 'idle',
+    adaptiveRun: adaptive ? { plan: {}, finish: () => ({ counted }) } : null, postAthletePlay() {},
+    graph: { gameplay: { getSnapshot: () => ({ session: { state, purpose: 'play', timelinePositionMs: atMs }, judgements, scorePartitions: [{ score: 7 }],
+      ...(live && { live: { joinedAtMs: joined ?? null } }) }) } } });
+  game.finishAdaptiveSong(reason);
+  game.finishAdaptiveSong(reason); // hosted teardown, then stop()
+  return posts.map(p => [p.partial, p.completed, p.joinedAtSec, p.durationSec, p.context]);
+}
+test('a station song stopped before its end posts one partial play with its played time', () => {
+  const whole = [[true, false, 0, 80, 'radio']];
+  assert.deepEqual(quit({ atMs: 80_000, live: true }), whole);
+  assert.deepEqual(quit({ atMs: 80_000, live: false, adaptive: false }), whole);
+  assert.deepEqual(quit({ atMs: 80_000, live: true, reason: 'restart' }), whole);
+  assert.deepEqual(quit({ atMs: 31_000, live: true, joined: 11_000 }), [[true, false, 11, 20, 'radio']], 'live join under a minute');
+  assert.deepEqual(quit({ atMs: 8_000, live: true, judgements: [] }), [[true, false, 0, 8, 'radio']], 'before the first judged note');
+  assert.deepEqual(quit({ atMs: 0, live: false }), []);
+  assert.deepEqual(quit({ atMs: 80_000, live: false, state: 'completed' }), []);
+});
