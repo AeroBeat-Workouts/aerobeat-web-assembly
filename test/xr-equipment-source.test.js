@@ -470,3 +470,18 @@ for (const [mode, chosen, seated] of /** @type {const} */ ([["flow", null, false
     }
   });
 }
+
+test("VR glove collider matches the visible glove fist and sits on a held controller's grip (5ovqk)", async () => {
+  const { xrGloveScale, xrGloveFistRadiusM } = await import("../src/xr-equipment-source.js");
+  const { resolveGloveColliderParts } = await import("@aerobeat/web-contracts");
+  const calibration = xrModeCalibration(createXrCalibration({ shoulderHeightM: 1.4, armSpanM: 1.6 }), "boxing");
+  for (const metres of [0.495, 0.555]) {
+    const scale = xrGloveScale(calibration, metres);
+    assert.ok(Math.abs(0.34 * scale * calibration.cellMetres - xrGloveFistRadiusM * metres / 0.495) < 1e-12, `collider radius equals the visible fist at ${metres} m per model unit`);
+  }
+  const grip = { position: { x: 0.3, y: 1.4, z: -0.5 }, orientation: { x: 0, y: 0, z: 0, w: 1 } };
+  const base = { mode: "boxing", grips: { left: grip, right: grip }, calibration, identity: { frameSequence: 1, timestampMs: 1, sourceIdentity: "s", calibrationId: "c" }, configIdentity: { schema: "aerobeat/equipment_config_identity", version: 1, algorithm: "sha256", value: "c".repeat(64) }, depth: true };
+  const held = xrEquipmentFrame({ ...base, controllers: { left: true, right: true } }), hand = xrEquipmentFrame(base);
+  assert.ok(Math.abs(held.judgeDepth.left - hand.judgeDepth.left - 0.06 / calibration.cellMetres) < 1e-9, "a held controller's glove is centred on the grip; a tracked hand keeps the knuckle offset");
+  assert.ok(resolveGloveColliderParts(held.equipmentPoses[0], {}).length >= 1);
+});

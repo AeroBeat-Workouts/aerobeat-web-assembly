@@ -212,7 +212,7 @@ export function createXrCaptureRecorder({ coordinator, header, onTerminal }) {
   function encodeParts() {
     const end = final ?? snapshotFinal();
     const head = {
-      format: XR_CAPTURE_FORMAT, version: XR_CAPTURE_VERSION, capturedAt: startedAt, finishedAt: end.at,
+      format: XR_CAPTURE_FORMAT, version: XR_CAPTURE_VERSION, gloveOnGrip: true, capturedAt: startedAt, finishedAt: end.at,
       complete: final !== null && end.state === "completed", finalState: end.state,
       build: header.build, map: header.map, purpose: header.purpose, inputKind: header.inputKind, coordinator: header.coordinator, settings: header.settings ?? null,
       coordinateSpace: "WebXR local-floor reference space, metres; +X right, +Y up, -Z forward; quaternions x,y,z,w",
