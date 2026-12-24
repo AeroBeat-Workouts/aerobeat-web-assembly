@@ -60,6 +60,9 @@ export function stationCountdownHold(slot, countdown, latencyMs = START_LATENCY_
   return untilStartMs <= LIVE_COUNTDOWN_MS * 10 && (countdown.value === 3 && untilStartMs > 2000 + latencyMs || countdown.value === 1 && untilStartMs > latencyMs);
 }
 
+/** @typedef {{seek?(positionSeconds:number):Promise<unknown>,getClockSnapshot():{positionSeconds:number,playing:boolean,durationSeconds?:number}}} LiveAudio */
+/** @typedef {{getSnapshot():{session:{state:string,timestampMs?:number},live?:object},goLive(positionMs:number):unknown,setLiveEntry(enabled:boolean):unknown,stop(timestampMs:number):unknown}} LiveGameplay */
+
 /** Audio within this of the station is left alone. */
 const STATION_ALIGNED_MS = 80;
 
@@ -69,7 +72,7 @@ const STATION_ALIGNED_MS = 80;
  * playing audio to the station (at most twice, the second allowing for the measured seek latency)
  * and then schedules go afresh, and the song ends at its slot end.
  * @param {{episode:{tries:number,biasMs:number,done:boolean}|null,latencyMs?:number}} state Kept by the caller across songs.
- * @param {{slot:{positionMs?():number,untilStartMs?():number,untilEndMs?():number}|null|undefined,gameplay:any,audio:any,beatsMs?:readonly number[],busy:boolean,nowMs:number}} frame
+ * @param {{slot:{positionMs?():number,untilStartMs?():number,untilEndMs?():number}|null|undefined,gameplay:LiveGameplay,audio:LiveAudio,beatsMs?:readonly number[],busy:boolean,nowMs:number}} frame
  * @returns {Promise<unknown>|null} The started seek, if any.
  */
 export function followStation(state, { slot, gameplay, audio, beatsMs, busy, nowMs }) {
@@ -111,7 +114,7 @@ export function stationSeekSeconds(slot, clock, biasMs = 0) {
 
 /** Before a manual resume of a radio song, rejoin the station: a whole song whose slot has run on
  * becomes live (partial, as audio is skipped), and live audio moves to the station position.
- * @param {{seek?(positionSeconds:number):unknown,getClockSnapshot():any}} audio @param {any} gameplay
+ * @param {LiveAudio} audio @param {LiveGameplay} gameplay
  * @param {{positionMs?():number}|null|undefined} slot @returns {Promise<boolean>} False when not a radio slot. */
 export async function resumeLiveStation(audio, gameplay, slot) {
   if (!slot?.positionMs || typeof audio.seek !== "function") return false;
