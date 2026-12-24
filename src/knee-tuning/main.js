@@ -25,6 +25,7 @@ const song = createTuningSong({ level: state.level, clearMs: chartPrepMs }, load
 /** @param {string} level */
 const defaultPair = (level) => ({ ringLeadMs: chartPhases.rings, prepMs: chartPhases.prep, slamMs: chartPhases.slam,
   spawnDistanceWorldUnits: Math.round(song.spawnDistanceWorldUnits(level) * 10) / 10, flyInHeightWorldUnits: 50, flyInMs: 1000, speedScale: 1, sizeScale: 1,
+  guideStartMs: defaultKneeStrikeTuning.look.guideStartMs, guideCurve: defaultKneeStrikeTuning.look.guideCurve,
   holdDurationMs: defaultKneeStrikeTuning.judge.holdDurationMs, contactToleranceMs: defaultKneeStrikeTuning.judge.contactToleranceMs,
   closeness: defaultKneeStrikeTuning.judge.pathRadius, handSpreadAtKnee: defaultKneeStrikeTuning.judge.handSpreadAtKnee });
 /** @typedef {ReturnType<typeof defaultPair>} Pair */
@@ -35,7 +36,7 @@ const pair = () => pairs[state.mode][state.level];
 const tuning = () => {
   const p = pair();
   return { timing: Object.fromEntries(kneeDifficulties.map((level) => [level, level === state.level ? { prepMs: p.prepMs, ringLeadMs: p.ringLeadMs } : null])), slamMs: p.slamMs,
-    look: { spawnDistanceWorldUnits: p.spawnDistanceWorldUnits, flyInHeightWorldUnits: p.flyInHeightWorldUnits, flyInMs: p.flyInMs, speedScale: p.speedScale, sizeScale: p.sizeScale },
+    look: { spawnDistanceWorldUnits: p.spawnDistanceWorldUnits, flyInHeightWorldUnits: p.flyInHeightWorldUnits, flyInMs: p.flyInMs, speedScale: p.speedScale, sizeScale: p.sizeScale, guideStartMs: p.guideStartMs, guideCurve: p.guideCurve },
     judge: { ...defaultKneeStrikeTuning.judge, holdDurationMs: p.holdDurationMs, contactToleranceMs: p.contactToleranceMs,
       pathRadius: p.closeness, acquisitionRadius: p.closeness, terminalRadius: p.closeness, handSpreadAtKnee: p.handSpreadAtKnee } };
 };
@@ -281,6 +282,8 @@ const steppers = [
   { label: "Fly-in time", key: "flyInMs", help: "How long the target takes to drop in.", step: 100, min: 100, max: 3000, unit: "ms", apply: relook },
   { label: "Speed", key: "speedScale", help: "How fast the target moves toward you.", step: .1, min: .3, max: 3, unit: "×", digits: 1, apply: relook },
   { label: "Size", key: "sizeScale", help: "How big the knee target looks.", step: .1, min: .4, max: 2.5, unit: "×", digits: 1, apply: relook },
+  { label: "Guide start", key: "guideStartMs", help: "How long before the strike the guide dots leave the rings and lead down to the knee.", step: 100, min: 200, max: 4000, unit: "ms", apply: relook },
+  { label: "Guide curve", key: "guideCurve", help: "How the guide dots drop: 1 is steady, higher waits and then drops fast.", step: .1, min: .3, max: 4, unit: "", digits: 1, apply: relook },
   { label: "Ring hold", key: "holdDurationMs", help: "How long your hands must rest in the rings.", step: 10, min: 10, max: 400, unit: "ms", apply: retime },
   { label: "Slam time", key: "slamMs", help: "How long before the strike your hands start coming down.", step: 50, min: 200, max: 1200, unit: "ms", apply: retime,
     set: (p, v) => { p.slamMs = Math.min(v, p.ringLeadMs - 100); } },
@@ -333,7 +336,7 @@ function build() {
   parts = []; rows = []; tiles = []; helpFor = new Map(); grip = null;
   const m = kit.metrics, vr = m.id === "vr", k = m.TARGET_MIN, g = Math.round(m.TARGET_GAP / 2), pad = m.TARGET_GAP;
   const colW = Math.round(k * 7.2), W = 2 * colW + g + 2 * pad, headH = Math.round(m.BODY * 1.4 + m.TEXT_MIN * 1.5);
-  const helpH = Math.round(m.TEXT_MIN * 1.8), gripH = vr ? 0 : Math.round(k * .5), H = 11 * k + 12 * g + headH + helpH + 2 * pad + (gripH ? gripH + g : 0);
+  const helpH = Math.round(m.TEXT_MIN * 1.8), gripH = vr ? 0 : Math.round(k * .5), stepRows = Math.ceil(steppers.length / 2), H = (5 + stepRows) * k + (6 + stepRows) * g + headH + helpH + 2 * pad + (gripH ? gripH + g : 0);
   const layout = kit.layout, cx = vr ? 800 : 800 + layout.width / 2 - 24 - W * FLAT_SCALE / 2, cy = 500, f = vr ? 1 : FLAT_SCALE;
   const depth = vr ? VR_DEPTH : 1.8, left = -W / 2 + pad, top = -H / 2 + pad, inner = W - 2 * pad;
   /** @param {string} name @param {number} x @param {number} y @param {number} w @param {number} h @param {(g:CanvasRenderingContext2D,w:number,h:number,it:any)=>void} draw @param {((it:any)=>void)} [onSelect] */
@@ -412,7 +415,7 @@ function build() {
     const more = add(`knee-${s.key}-more`, x + k + g + mid + g, ry, k, k, sign("+"), () => nudge(s, 1));
     rows.push(row); for (const part of [less, row, more]) helpFor.set(part, s.help);
   });
-  y += 6 * k + 6 * g;
+  y += stepRows * k + stepRows * g;
   helpLine = add("knee-help", left, y, inner, helpH, (c, w, h) => fitText(c, helpText, w / 2, h / 2 + m.TEXT_MIN * .36,
     { size: m.TEXT_MIN, weight: helpText === IDLE_HELP ? 400 : 700, align: "center", color: helpText === IDLE_HELP ? palette.mutedText : palette.text, max: w - 16 }));
   y += helpH + g;
