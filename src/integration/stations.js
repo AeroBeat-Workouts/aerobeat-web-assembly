@@ -132,6 +132,7 @@ export function createStations({ api, imageFor, coverFor, onChange, statsOwner =
       station: { id, slot: slot.i, date: day.date ?? new Date(day.dayStartMs ?? dayStartMs).toISOString().slice(0, 10),
         song: `${slot.provider}:${slot.mapId}`, startMs,
         untilStartMs: () => startMs - clock.serverNowMs(),
+        untilEndMs: () => startMs + length - clock.serverNowMs(),
         positionMs: () => Math.min(Math.max(0, clock.serverNowMs() - startMs), length - 1000) } };
   }
   const current = () => watched && station(watched);

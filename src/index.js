@@ -11,7 +11,7 @@ function laneChangeMarksFor(authored) {
 }
 import "@aerobeat/web-style/aero-theme.css";
 import { playCountdown } from './play-countdown.js';
-import { LIVE_ENTRY, RADIO_SLOT, liveEntryAudioPlays, liveFrameFields, livePartialJoinMs, radioSongPlay, scheduleLiveGo, seekLiveStation, trackLiveStation } from './live-entry.js';
+import { LIVE_ENTRY, RADIO_SLOT, liveEntryAudioPlays, liveFrameFields, livePartialJoinMs, radioSongPlay, scheduleLiveGo, seekLiveStation, trackLiveStation, followStation, resumeLiveStation, stationCountdownHold } from './live-entry.js';
 import {
   conversionRecipeIds,
   createEquipmentConfigIdentity,
@@ -1071,6 +1071,7 @@ export class AeroGame extends HTMLElement {
     this.finishAdaptiveSong("restart");
     // Set after the outgoing song posted under its own slot.
     this.radioSlot = radioSlot;
+    this.stationFollow = { episode: null };
     this.songLeaderboard = purpose === "play" ? this.nextSongLeaderboard : null;
     this.nextSongLeaderboard = null;
     this.songAward = null;
@@ -1360,8 +1361,8 @@ export class AeroGame extends HTMLElement {
           if (!this.isSessionCurrent(sessionGeneration, connectionGeneration, graph) || document.hidden) return this.getSnapshot();
         }
       }
-      if (graph.gameplay.getSnapshot().live) {
-        await seekLiveStation(graph.audio, graph.gameplay.getSnapshot(), this.liveStation, performance.now());
+      if (graph.gameplay.getSnapshot().live || this.radioSlot?.positionMs) {
+        if (!await resumeLiveStation(graph.audio, graph.gameplay, this.radioSlot)) await seekLiveStation(graph.audio, graph.gameplay.getSnapshot(), this.liveStation, performance.now());
         if (!this.isSessionCurrent(sessionGeneration, connectionGeneration, graph) || document.hidden) return this.getSnapshot();
       }
       try { graph.gameplay.resume(Math.max(performance.now(), Number(graph.gameplay.getSnapshot().session.timestampMs ?? 0))); gameplayResumed = true; } catch { /* not configured */ }
@@ -3520,6 +3521,17 @@ export class AeroGame extends HTMLElement {
     graph.gameplay.synchronizePausedClock({ timestampMs: Math.max(performance.now(), session.timestampMs), clock: graph.audio.getClockSnapshot() });
   }
 
+  /** Radio: hold the run on the station clock (followStation), one audio operation at a time. */
+  followStationFrame(graph, nowMs) {
+    const seek = followStation(this.stationFollow ??= { episode: null }, { slot: this.radioSlot, gameplay: graph.gameplay, audio: graph.audio,
+      beatsMs: this.renderEventIndex?.guidanceTimeline, busy: this.audioSyncPending || document.hidden, nowMs });
+    if (!seek) return;
+    const generation = this.connectedGeneration;
+    this.audioSyncPending = true;
+    const tracked = seek.then(() => undefined, (error) => { if (this.isCurrent(generation, graph)) this.handleError(error); }).finally(() => { if (this.audioSyncTail === tracked) this.audioSyncPending = false; });
+    this.audioSyncTail = tracked;
+  }
+
   syncAudioForGameplay() {
     const generation = this.connectedGeneration; const graph = this.graph;
     if (!graph || this.audioSyncPending || document.hidden) return;
@@ -3795,7 +3807,7 @@ export class AeroGame extends HTMLElement {
         const awaitingAudioStart = beforeAdvance.state === "playing" && ((this.audioSyncPending && audioStatus.state !== "playing")
           || (audioStatus.state === "playing" && audioStatus.nativeStartupPending === true && audioClock.playing === false));
         const audioFreeze = !live && ["calibrating", "paused_tracking", "countdown"].includes(beforeAdvance.state) && (this.audioSyncPending || !audioClockAlignedWithGameplay(beforeAdvance, audioClock));
-        const hostedWarmHold = !audioFreeze && this.holdCountdownForHostedWarm(graph, beforeAdvance, countdown, frameNow);
+        const hostedWarmHold = !audioFreeze && (this.holdCountdownForHostedWarm(graph, beforeAdvance, countdown, frameNow) || stationCountdownHold(this.radioSlot, countdown));
         const awaitingAudioFreeze = audioFreeze || hostedWarmHold;
         let frameEquipmentPoses = null;
         // A T-pose can synchronously pause at a newer timestamp. Discard the
@@ -3878,6 +3890,7 @@ export class AeroGame extends HTMLElement {
         // 8h3fe: a held "1" never advances, but the athlete's sabers/gloves keep moving.
         if (hostedWarmHold && !pausedDuringHold) this.refreshEquipmentWithoutScoring(graph, beforeAdvance, xrPlay, frameNow);
         this.adaptiveFrame(graph);
+        if (this.radioSlot) this.followStationFrame(graph, frameNow);
         this.syncAudioForGameplay();
         if (frameNow - this.lastContentSyncAtMs >= 1000 / 15) { this.lastContentSyncAtMs = frameNow; this.syncContentPlayback(); }
       } catch (error) {

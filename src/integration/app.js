@@ -3205,11 +3205,13 @@ async function playLibrarySong(run, selection, options, check) {
   const station = run.purpose === "play" ? run.playlist.station : undefined;
   if (station) {
     // Read the station time only now, so loading time does not put this athlete behind.
-    const { waitMs } = stationEntry(station.untilStartMs(), 0);
+    // Preparation and the countdown both finish before the slot starts; the game holds the countdown to it.
+    const { waitMs } = stationEntry(station.untilStartMs(), 0, 5000);
     if (waitMs > 0) await songPreparationWait(new Promise(resolve => setTimeout(resolve, waitMs)), options.signal);
     check();
     game[LIVE_ENTRY](stationEntry(station.untilStartMs(), station.positionMs()).liveAtMs);
-    game[RADIO_SLOT]?.({ stationId: station.id, slot: station.slot, stationDate: station.date, song: station.song });
+    game[RADIO_SLOT]?.({ stationId: station.id, slot: station.slot, stationDate: station.date, song: station.song,
+      untilStartMs: station.untilStartMs, untilEndMs: station.untilEndMs, positionMs: station.positionMs });
   }
   if (run.xr) await game.playInHostedVr(host, selection, playOptions);
   else await game.playInHosted(host, selection, playOptions);

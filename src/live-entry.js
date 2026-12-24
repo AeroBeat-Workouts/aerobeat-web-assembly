@@ -49,6 +49,74 @@ export async function seekLiveStation(audio, { live, session }, anchor, nowMs) {
   await audio.seek(durationSeconds > 0 ? Math.min(positionSeconds, Math.max(0, durationSeconds - .05)) : positionSeconds);
 }
 
+/** Native audio takes about this long to start after the countdown ends. */
+const START_LATENCY_MS = 100;
+
+/** A whole radio song's frozen countdown holds on "3" and "1" so it ends exactly on the slot start.
+ * @param {{untilStartMs?():number}|null|undefined} slot @param {{reason?:string,value?:number|null,gameplayTimeFrozen?:boolean}|undefined} countdown */
+export function stationCountdownHold(slot, countdown) {
+  if (!slot?.untilStartMs || countdown?.reason !== "initial_start" || countdown.gameplayTimeFrozen === false) return false;
+  const untilStartMs = slot.untilStartMs();
+  return untilStartMs <= LIVE_COUNTDOWN_MS * 10 && (countdown.value === 3 && untilStartMs > 2000 || countdown.value === 1 && untilStartMs > START_LATENCY_MS);
+}
+
+/** Audio within this of the station is left alone. */
+const STATION_ALIGNED_MS = 80;
+
+/**
+ * Keep a radio run on the station clock; call once per frame. A playing whole song enables live
+ * re-entry (so a later pause or tracking loss rejoins the station), every live countdown re-seeks the
+ * playing audio to the station (at most twice, the second allowing for the measured seek latency)
+ * and then schedules go afresh, and the song ends at its slot end.
+ * @param {{episode:{tries:number,biasMs:number,done:boolean}|null}} state Kept by the caller per run.
+ * @param {{slot:{positionMs?():number,untilEndMs?():number}|null|undefined,gameplay:any,audio:any,beatsMs?:readonly number[],busy:boolean,nowMs:number}} frame
+ * @returns {Promise<unknown>|null} The started seek, if any.
+ */
+export function followStation(state, { slot, gameplay, audio, beatsMs, busy, nowMs }) {
+  if (!slot?.positionMs || !slot.untilEndMs) return null;
+  const { session, live } = gameplay.getSnapshot();
+  if (session.state !== "countdown") state.episode = null;
+  const liveCountdown = session.state === "countdown" && Boolean(live);
+  if ((session.state === "playing" || liveCountdown) && slot.untilEndMs() <= 0) { gameplay.stop(Math.max(nowMs, Number(session.timestampMs ?? 0))); return null; }
+  if (session.state === "playing" && !live) { gameplay.setLiveEntry(true); return null; }
+  if (!liveCountdown || busy || typeof audio.seek !== "function") return null;
+  const episode = state.episode ??= { tries: 0, biasMs: 0, done: false };
+  const clock = audio.getClockSnapshot();
+  if (episode.done || !clock.playing) return null;
+  const behindMs = slot.positionMs() - clock.positionSeconds * 1000;
+  if (Math.abs(behindMs) > STATION_ALIGNED_MS && episode.tries < 2) {
+    if (episode.tries++) episode.biasMs = Math.max(-500, Math.min(1000, behindMs));
+    return audio.seek(stationSeekSeconds(slot, clock, episode.biasMs));
+  }
+  episode.done = true;
+  if (episode.tries) gameplay.goLive(liveGoPositionMs(beatsMs, clock.positionSeconds * 1000));
+  return null;
+}
+
+/** The audio position matching the station now, stopping just short of the song end.
+ * @param {{positionMs?():number}} slot @param {{durationSeconds?:number}} clock */
+export function stationSeekSeconds(slot, clock, biasMs = 0) {
+  const seconds = Math.max(0, (Number(slot.positionMs?.()) + biasMs) / 1000);
+  return clock.durationSeconds > 0 ? Math.min(seconds, Math.max(0, clock.durationSeconds - .05)) : seconds;
+}
+
+/** Before a manual resume of a radio song, rejoin the station: a whole song whose slot has run on
+ * becomes live (partial, as audio is skipped), and live audio moves to the station position.
+ * @param {{seek?(positionSeconds:number):unknown,getClockSnapshot():any}} audio @param {any} gameplay
+ * @param {{positionMs?():number}|null|undefined} slot @returns {Promise<boolean>} False when not a radio slot. */
+export async function resumeLiveStation(audio, gameplay, slot) {
+  if (!slot?.positionMs || typeof audio.seek !== "function") return false;
+  const { session, live } = gameplay.getSnapshot();
+  if (session.state !== "paused_manual") return true;
+  const clock = audio.getClockSnapshot();
+  if (!live) {
+    if (slot.positionMs() - clock.positionSeconds * 1000 <= 250) return true;
+    gameplay.setLiveEntry(true);
+  }
+  await audio.seek(stationSeekSeconds(slot, clock));
+  return true;
+}
+
 /** Song position a partial live run joined at; null for a full run. A live run that never went live is
  * partial from where it is now. Partial runs are unranked; only their played time counts.
  * @param {{live?:{joinedAtMs:number|null},session:{timelinePositionMs:number},judgements?:readonly unknown[]}} snapshot */
@@ -68,7 +136,8 @@ export function liveFrameFields(snapshot) {
 /** `element[RADIO_SLOT](slot)` names the radio slot the next Play start plays; `null` for none. */
 export const RADIO_SLOT = Symbol.for("aerobeat.web-assembly.internal-radio-slot");
 
-/** @typedef {{stationId:string,slot:number,stationDate:string,song:string}} RadioSlot */
+/** The times are read from the synced station clock.
+ * @typedef {{stationId:string,slot:number,stationDate:string,song:string,untilStartMs?():number,untilEndMs?():number,positionMs?():number}} RadioSlot */
 
 /** The radio form of a song_play (plan §6.2): one per slot, never ranked or part of a playlist.
  * @param {Readonly<Record<string, unknown>>} event @param {RadioSlot} radio @param {number|null} joinedAtMs Null for a whole song. */

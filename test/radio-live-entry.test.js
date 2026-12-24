@@ -1,7 +1,7 @@
 // @ts-check
 import test from "node:test";
 import assert from "node:assert/strict";
-import { liveEntryAudioPlays, liveFrameFields, liveGoPositionMs, livePartialJoinMs, scheduleLiveGo, seekLiveStation, trackLiveStation } from "../src/live-entry.js";
+import { liveEntryAudioPlays, liveFrameFields, liveGoPositionMs, livePartialJoinMs, scheduleLiveGo, seekLiveStation, trackLiveStation, followStation, resumeLiveStation, stationCountdownHold } from "../src/live-entry.js";
 import { completedWorkout } from "../src/integration/workout-result.js";
 import { leaderboardRun } from "../src/integration/leaderboard-run.js";
 
@@ -73,4 +73,46 @@ test("a partial live join gets no S or perfect and no leaderboard post; its play
   assert.deepEqual([partial.grade, partial.perfect, partial.complete, partial.songs[0].grade, partial.songs[0].partial], ["A+", false, false, "A+", true]);
   assert.deepEqual([partial.seconds, partial.songs[0].playedSeconds], [60, 60]);
   assert.equal(leaderboardRun(joined), undefined);
+});
+
+test("a whole song's countdown holds so it ends on the slot start", () => {
+  const hold = (untilStartMs, value, extra = {}) => stationCountdownHold({ untilStartMs: () => untilStartMs }, { reason: "initial_start", value, ...extra });
+  assert.deepEqual([hold(3500, 3), hold(2000, 3), hold(1500, 2), hold(150, 1), hold(100, 1), hold(-500, 3)], [true, false, false, true, false, false]);
+  assert.equal(hold(3500, 3, { gameplayTimeFrozen: false }), false, "live countdowns are never held");
+  assert.equal(stationCountdownHold(null, { reason: "initial_start", value: 1 }), false);
+});
+
+/** Fake gameplay, audio and station slot for followStation and resume. */
+function station({ state = "countdown", live = { goPositionMs: 4000 }, positionMs = 10_000, clockSeconds = 8.5, endMs = 60_000 } = {}) {
+  const calls = [], at = { state, live, positionMs, clockSeconds, endMs };
+  const gameplay = { getSnapshot: () => ({ session: { state: at.state }, live: at.live }), goLive: (ms) => calls.push(["go", ms]),
+    stop: () => calls.push(["stop"]), setLiveEntry: (on) => { calls.push(["live", on]); at.live = {}; } };
+  const audio = { getClockSnapshot: () => ({ positionSeconds: at.clockSeconds, playing: true, durationSeconds: 180 }),
+    seek: async (seconds) => { calls.push(["seek", seconds]); at.clockSeconds = seconds - .2; } };
+  const slot = { positionMs: () => at.positionMs, untilEndMs: () => at.endMs };
+  const follow = { episode: null };
+  return { at, calls, audio, gameplay, slot, run: () => followStation(follow, { slot, gameplay, audio, beatsMs: [], busy: false, nowMs: 0 }) };
+}
+
+test("a live countdown re-seeks to the station, allows for seek latency, then schedules go", () => {
+  const s = station();
+  s.run(); s.run(); s.run(); s.run();
+  assert.deepEqual(s.calls.map(([name, value]) => [name, Math.round(value * 10) / 10]), [["seek", 10], ["seek", 10.2], ["go", 13000]]);
+});
+
+test("a playing whole song arms live re-entry and ends at its slot end", () => {
+  const s = station({ state: "playing", live: undefined });
+  s.run(); s.run();
+  s.at.endMs = 0; s.run();
+  assert.deepEqual(s.calls, [["live", true], ["stop"]]);
+});
+
+test("resume rejoins the station only when the slot has run on", async () => {
+  const early = station({ state: "paused_manual", live: undefined, positionMs: 0, clockSeconds: 0 });
+  assert.equal(await resumeLiveStation(early.audio, early.gameplay, early.slot), true);
+  assert.deepEqual(early.calls, []);
+  const late = station({ state: "paused_manual", live: undefined });
+  await resumeLiveStation(late.audio, late.gameplay, late.slot);
+  assert.deepEqual(late.calls, [["live", true], ["seek", 10]]);
+  assert.equal(await resumeLiveStation(late.audio, late.gameplay, null), false);
 });
