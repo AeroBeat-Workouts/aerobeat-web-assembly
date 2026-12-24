@@ -77,7 +77,7 @@ test("a partial live join gets no S or perfect and no leaderboard post; its play
 
 test("a whole song's countdown holds so it ends on the slot start", () => {
   const hold = (untilStartMs, value, extra = {}) => stationCountdownHold({ untilStartMs: () => untilStartMs }, { reason: "initial_start", value, ...extra });
-  assert.deepEqual([hold(3500, 3), hold(2000, 3), hold(1500, 2), hold(150, 1), hold(100, 1), hold(-500, 3)], [true, false, false, true, false, false]);
+  assert.deepEqual([hold(3500, 3), hold(2050, 3), hold(1500, 2), hold(150, 1), hold(100, 1), hold(-500, 3)], [true, false, false, true, false, false]);
   assert.equal(hold(3500, 3, { gameplayTimeFrozen: false }), false, "live countdowns are never held");
   assert.equal(stationCountdownHold(null, { reason: "initial_start", value: 1 }), false);
 });

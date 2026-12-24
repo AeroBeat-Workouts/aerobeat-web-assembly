@@ -57,7 +57,7 @@ const START_LATENCY_MS = 100;
 export function stationCountdownHold(slot, countdown, latencyMs = START_LATENCY_MS) {
   if (!slot?.untilStartMs || countdown?.reason !== "initial_start" || countdown.gameplayTimeFrozen === false) return false;
   const untilStartMs = slot.untilStartMs();
-  return untilStartMs <= LIVE_COUNTDOWN_MS * 10 && (countdown.value === 3 && untilStartMs > 2000 || countdown.value === 1 && untilStartMs > latencyMs);
+  return untilStartMs <= LIVE_COUNTDOWN_MS * 10 && (countdown.value === 3 && untilStartMs > 2000 + latencyMs || countdown.value === 1 && untilStartMs > latencyMs);
 }
 
 /** Audio within this of the station is left alone. */
