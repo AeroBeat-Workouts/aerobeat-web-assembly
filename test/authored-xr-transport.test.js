@@ -748,3 +748,18 @@ test('actual Stop clears the current authored cue after async ownership checks, 
     assert.equal(timelines.length, 3); assert.equal(timelines.at(-1), prepared.timeline.cues);
   }
 });
+
+test('rpop4: a Mix/360 selection follows its song onto the loaded sibling difficulty; another song is left alone', () => {
+  const rebind = method('rebindAuthoredSelectionToLoadedSibling', {});
+  const collections = [{ difficulties: [{ packageId: 'song-a-hard' }, { packageId: 'song-a-expert' }] }, { difficulties: [{ packageId: 'song-b-expert' }] }];
+  let loaded = 'song-a-expert';
+  const host = { graph: { content: { getSnapshot: () => ({ packageId: loaded }) } }, libraryView: { collections }, authoredTransitionLocked: () => false,
+    authoredTransitionSelection: Object.freeze({ packageId: 'song-a-hard', mode: 'mixed', direction: 'full-circle' }), preparedAuthoredTransitions: {}, authoredEquipmentFrameKey: 'k' };
+  rebind.call(host);
+  assert.deepEqual(host.authoredTransitionSelection, { packageId: 'song-a-expert', mode: 'mixed', direction: 'full-circle' });
+  assert.equal(host.preparedAuthoredTransitions, null);
+  loaded = 'song-b-expert';
+  const warn = console.warn; console.warn = () => {};
+  try { rebind.call(host); } finally { console.warn = warn; }
+  assert.equal(host.authoredTransitionSelection.packageId, 'song-a-expert', 'a different song keeps its selection');
+});
