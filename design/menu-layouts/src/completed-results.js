@@ -20,6 +20,6 @@ export function completedResults({ playlist, score, skipped, rewound }, quit) {
   });
   const accuracy = hits / songs.length, allFever = songs.every(song => song.keptFever);
   return { playlistId: playlist.id, stats: [], home: { available: true }, playAgain: { available: false },
-    workout: { name: playlist.name, seconds, score, songs, accuracy, allFever, grade: workoutGrade(accuracy, allFever),
+    workout: { complete: true, name: playlist.name, seconds, score, songs, accuracy, allFever, grade: workoutGrade(accuracy, allFever),
       hits, misses: songs.length * 100 - hits, maxCombo: 35, calories: Math.round(seconds / 60 * 8.5) } };
 }

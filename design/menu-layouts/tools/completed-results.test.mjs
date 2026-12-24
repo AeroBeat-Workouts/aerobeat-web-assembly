@@ -10,6 +10,7 @@ test('completed Demo supplies the whole playlist, one Home and no duplicate stat
   assert.equal(home.available, true);
   assert.equal(playAgain.available, false);
   assert.deepEqual(stats, []);
+  assert.equal(workout.complete, true);
   assert.equal(workout.name, 'Morning');
   assert.equal(workout.seconds, 740);
   assert.deepEqual(workout.songs.map(s => s.title), run.playlist.songs.map(s => s.title));
