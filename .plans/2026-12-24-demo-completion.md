@@ -1,13 +1,12 @@
 # Demo completion refresh — 4dofi #2298
 
-Owner: pico/session-992441ca-a9bb-4f92-a9b7-2649d179e59b. Coordinator bb75 assigned local proof only. Goal cap: Maximum safe integer. No publication. Wait for Daily and BeatSaver on Chip before testing.
+Owner: pico/session-992441ca-a9bb-4f92-a9b7-2649d179e59b. Local proof complete. No publication authorized. Owner tracker: 4dofi-results and 4dofi-covers.
 
-1. Inspected menu-layouts 79957cc5 and the shared UI contract. Compare with Game completion decisions in 2026-12-22-cover-completion and 2026-12-22-partial-results.
-2. Use shared UI d1f82012. Preserve existing demo fixtures and partial route. Adapt the successful workout and check cover consistency. No new UI, service, persistence or design change.
-3. Run focused tests and exercise the real local demo in flat and emulated VR on Chip. Owner tracker: 4dofi-results and 4dofi-covers. Capture successful and incomplete outcomes and checked/empty fixture states.
-4. Fresh review, document results and any limitations, push topic/4dofi, hand off to bb75. Keep publication separate.
-
-Source QA 66716e77-46be-4e6b-be02-c6d7040638fe verified running, then completed. Found a second mismatch: signed Home history uses even positions, unlike Preview which uses the playlist's completed flag. Thus For You (index 6, no flag) shows checked and Cloud Steps (index 8, true) empty. The UI pin alone cannot fix this input. Use the same explicit flag as Today; preserve friend activity and Guest behavior. Check signed Cloud Steps and For You against the Preview personal playlist board and repeat Home as Guest. No independent song history is supplied by these fixtures. Results source checkpoint b6a1ed01 pushed; runtime verification pending.
+1. Inspected menu-layouts 79957cc5 against the Game completion rules.
+2. Fixed successful workouts (b6a1ed01) and Home history (41741033). Source review found Home used carousel position instead of the playlist flag, reversing For You and Cloud Steps. Home now agrees with Personal Playlist. Guest and friend activity are unchanged.
+3. Built and tested with shared UI d1f82012 on Chip using mouse and emulated VR.
+4. Independent reviewers checked 14 screenshots. Results and limits below.
+5. Hand off topic/4dofi to the Coordinator for a separate publication decision.
 
 ## Diagnosis
 
@@ -19,4 +18,12 @@ Failed approaches: none in Demo. The Game fix never updated this separate adapte
 Corrective action: set the flag only on successful workouts. Keep the partial branch intact.
 Verification test: assert the full flag and null partial cases, then check the displayed title after normal completion and early exit.
 Related files/components: design/menu-layouts/src and tools/completed-results.test.mjs; shared results-playlist.js.
-Remaining uncertainty: supported cover fixtures and partial route rendering after the shared UI refresh.
+## Local proof on Chip
+
+Assembly 41741033, UI d1f82012, renderer d2cf1c5 and contracts 950b7b3 built index-BSXpxku6.js in isolated scratch. Both completed-results tests passed. The desktop driver used the standalone Demo picker and real mouse targets. The existing clock multiplier advanced all 12 Cloud Steps songs and 11 transitions without skipping. Results showed PLAYLIST COMPLETE. Pause → Exit workout → confirm during Lagoon Drive showed a partial run, not completion.
+
+Independent reviewer 26b07e3e inspected all seven desktop captures in Pico’s project .review/4dofi-9924. Signed Cloud Steps was checked on Home and Personal Playlist. Guest Home was empty. Signed For You was empty on Home and Personal Playlist. No actionable mismatch. The full frame shows the title during score reveal, not final totals. Evidence: flat-{cloud,cloud-board,guest,unplayed,unplayed-board,full,partial}.png. No independent song history or persistence is claimed.
+
+Emulated Quest 3 controller triggers reached Home and reproduced the same cover and Personal Playlist states. Completing all 12 songs showed PLAYLIST COMPLETE. Exiting between songs after 1/12 showed a partial run despite previous completion. Independent review found no in-scope mismatch in xr-{cloud,signed-board,guest3,empty3,board3,full,partial2}.png. Calibration hover and VR Pause were not verified. The small partial explanation and synthetic score totals were outside this check.
+
+Both local checks passed. No physical headset, installed Demo or publication was involved. Next: Coordinator decides whether to integrate topic/4dofi with UI d1f82012 for a separately authorized refresh.
