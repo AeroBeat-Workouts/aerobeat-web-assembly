@@ -1,5 +1,11 @@
 # Latest shared-screen release candidate
 
+**Dec 24, 4:06 AM ET — Almost installed; reach in test; step 6 next (0ruxr #1380).** Latest Game serves 23c1fb38 with UI 4fe638f1. At 4:00 AM ET all four served hashes matched and Guest opened Preview without page errors. Camera and emulated VR sustained scoring in Flow (154/156 judgments) and Boxing (140/143). Fresh reviewer e555bc31-f17a-47fa-a584-f88c7a140f00 was verified running and returned GO after inspecting the build captures, logs and Almost miss tests. No physical vibration check. Evidence: `.review/almost24/shots`, `edge.log` and `rumbleliveguest.log`.
+
+Reach 33e054c7 uses gameplay 2acb4686 and the updated 0d1eebdd test, including the reviewer’s suggested literal pulse check. Staged Guest passed. The first VR workout yielded to host memory pressure during the producer phase change. Resume `.review/box24` workouts under the same guard, then review, install and check Guest separately.
+
+At 4:05 AM ET 5ba9 handed over renderer 023d28a0. Verified remote and tree 3de5e986. Independent Assembly candidate 3156584d changes only the renderer pin on reach. Owner reports 207 identical PNGs, layer steps down from 15 to 4–5 and the same six browser failures on both sides (18/24 pass). The equipment halo assertion already fails on f8e3260a, not e086e980. Check the integrated build before publication and notify 5ba9 for Quest timing afterward. Facing and lag follow separately. Radio remains held.
+
 **Dec 24, 3:42 AM ET — Publish Almost now (0ruxr #1380).** At 3:41 AM ET bb75 changed the order: do not wait for step 6. Insert it at the next release boundary after validated handoff. Almost candidate 23c1fb38 on 2542a873 includes both haptics files from 7a4c2378 and gameplay cb81553a. Guarded build launched. Check integrated gameplay, Guest and independent review before installation. Follow with reach, facing and lag separately. The webcam bot score below is not a release gate.
 
 **Dec 24, 3:23 AM ET — Separate Playlist Complete updates (0ruxr #1380, xlpfb #2280).** Latest still serves 2542a873 and UI 4fe638f1. Step 6 awaits the validated renderer; local 023d28a0 is not published. Almost and reach follow separately. Cookie reopened early at 3:22 AM ET.
