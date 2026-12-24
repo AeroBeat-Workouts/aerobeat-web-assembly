@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**Dec 24, 6:06 AM ET — Deferred tile candidate received, not yet cleared (0ruxr #1380).** 81cf verified both pushed `perf/zyfct-defer-tiles-on-latest` heads. Assembly 447c8534 on 89a221d9 pins UI d1f82012, the clean merge onto fc83b322. Renderer and gameplay stay unchanged. Wait for 5ba9’s merged checks, then verify the integrated package and obtain fresh QA GO. After installation hand Search and Library timing to 5ba9 on Quest 2. The 50 ms target is not yet proven.
+
+At 6:05 AM ET bb75 authorized 81cf to fast-forward UI main from fc83b322 to d1f82012 only after those checks and GO. While 81cf holds the publisher role, the same guarded authority applies to each Latest step approved by bb75. Recheck exact remote heads before each push. No Demo, RC or Live authority.
+
 **Dec 24, 5:53 AM ET — Next installed finish (0ruxr #1380, #2253/#459).** At bb75’s request, 81cf will run 1916’s synthetic KTX2 cover check separately from real account history. The prepared driver in `.review/recent24/cover2253` targets Latest Game. Check that the loaded 256-pixel thumbnail remains visible on Playlist Complete after 750 ms, with the same live texture through details. Capture Home and send 1916 the result. Not run yet. No Latest UI change authorized.
 
 Recent owner logs show signed camera and emulated VR listed Morning Run, Evening Mix and Solo Song without playlist tracks. Guest VR showed no entries and requested no history. The 71 failing test names match the baseline exactly. This is owner-build evidence only. The server Bead bpla8.1 is still in progress; no live confirmation. Deferred tiles still await tested pins.
