@@ -22,7 +22,7 @@ function fixture(render, initial, { narrow = false, xr = false, callbacks = {} }
   const menu = { xr: { active: xr }, hands: { targets: [] }, context: { worldAt: (x, y, depth) => new Vec3(x, y, -depth) },
     addTarget(name, _root, handlers) { const target = { name, ...handlers }; this.hands.targets.push(target); return target; },
     app: { on(_e, f) { listeners.add(f); }, off(_e, f) { listeners.delete(f); } } };
-  const kit = { menu, items, onDispose(fn) { disposals.add(fn); return () => disposals.delete(fn); },
+  const kit = { menu, items, batch: build => build(), onDispose(fn) { disposals.add(fn); return () => disposals.delete(fn); },
     add(spec) {
       const p = { ...spec, key: spec.name, id: `${spec.name}#${serial++}`, alive: true, show: 1, want: 1,
         redraws: 0, redraw() { this.redraws++; }, set(patch) { Object.assign(this, patch); this.redraw(); }, mats: [],
