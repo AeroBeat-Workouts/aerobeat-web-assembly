@@ -43,11 +43,12 @@ import { installXrDebug } from "./xr-debug.js";
  * @param {import("playcanvas").Entity} o.rig The camera's parent (the athlete): reference space to world.
  * @param {(space: string) => void} o.onStart Called when a session starts, with its reference space type.
  * @param {() => (() => void)} [o.onEntry] Synchronously hold content work; returns release called when native startup settles.
+ * @param {() => void} [o.onRecentre] The headset reset its reference space (WebXR "reset").
  * @param {() => void} [o.prepare] Submit genuine available host resources synchronously before native request.
  * @param {(restoreFlat: boolean) => void} o.onEnd Called when it ends; `restoreFlat` false when
  *   ended with `end({ restoreFlat: false })` (the host takes over, for example to start gameplay in VR).
  */
-export function createXr({ pc, app, cam, rig, hands, rayToDesign, drawRay, equipmentRayOrigin, onStart, onEnd, onEntry, prepare }) {
+export function createXr({ pc, app, cam, rig, hands, rayToDesign, drawRay, equipmentRayOrigin, onStart, onEnd, onEntry, onRecentre, prepare }) {
   const xr = app.xr, device = app.graphicsDevice;
   const supported = Boolean(xr?.supported);
   let available = supported && xr.isAvailable(pc.XRTYPE_VR);
@@ -224,6 +225,9 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, drawRay, equip
   /** @type {Map<unknown, {o: import("playcanvas").Vec3, d: import("playcanvas").Vec3, alpha: number}>} */
   const rays = new Map();
   const lp = new pc.Vec3(), lq = new pc.Quat();
+  /** @type {XRReferenceSpace | null} */
+  let watchedSpace = null;
+  const recentred = () => { if (!destroyed && presenting) onRecentre?.(); };
   /** @param {XRFrame} frame */
   const onXrUpdate = (frame) => {
     if (!device.contextLost && presenting && frame.session === startupSession && xr.views.list.length > 0) {
@@ -231,6 +235,10 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, drawRay, equip
     }
     const space = /** @type {{_referenceSpace?: XRReferenceSpace}} */ (/** @type {unknown} */ (xr))._referenceSpace;
     if (!space) return;
+    if (space !== watchedSpace) {
+      watchedSpace?.removeEventListener?.("reset", recentred);
+      watchedSpace = space; space.addEventListener?.("reset", recentred);
+    }
     const m = rig.getWorldTransform();
     for (const s of xr.input.inputSources) {
       const pose = frame.getPose(s.inputSource.targetRaySpace, space);
