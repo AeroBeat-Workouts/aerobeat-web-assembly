@@ -2,7 +2,9 @@
 
 **Dec 23, 11:01 PM ET — Step 5 in private QA (0ruxr #1380).** Keep step 3 served until bb75 explicitly clears the workout hold. Then publish step 5 if it passes, otherwise step 4. No pause or branch advance before clearance.
 
-Publisher 81cf verified Assembly 3b82bda6 only updates gameplay to 8c5ce541 on top of step 4. Spark A passed collision, six unchanged judging scenarios and frame work. Camera and emulated VR Flow both passed on integration-Mcmkn_LR.js without page errors. The memory guard deferred the transfer after gameplay finished. Next: collect captures for independent review and check staged Guest Home to Preview. No installed or physical headset claim.
+Publisher 81cf verified Assembly 3b82bda6 only updates gameplay to 8c5ce541 on top of step 4. Spark A passed collision, six unchanged judging scenarios and frame work. Camera and emulated VR Flow both passed on integration-Mcmkn_LR.js without page errors. The memory guard deferred transfer and interrupted the first Guest check. Both later completed under the same guard. No installed or physical headset claim.
+
+**11:04 PM ET — Step 5 staged and ready.** Fresh QA 9be56c10-7319-4328-a4a8-bd2d64ad7a99 verified running, then returned GO after comparing step 4 and 5 gameplay stills and reviewing step 5 logs. Camera judged 153 notes in 75.60 seconds and emulated VR judged 156 in 76.97 seconds. HUD placement, notes and hand colors remained legible. Staged Guest Home to Preview passed with five matching assets and no page errors. Read-only preflight passed. Spark A returned. See `.review/perf523/` shots, build and staged logs; publisher tracker `t4ia3-step5-flow`, `t4ia3-step5-installed`. Await bb75 workout clearance and an assigned Guest slot before publishing step 5.
 
 **Dec 23, 10:41 PM ET — Step 4 staged only (0ruxr #1380).** Keep ec8bc1e7 served. Do not pause, advance menu-integration or install until bb75 confirms the workout ended. No Radio or equipment changes.
 
