@@ -108,6 +108,8 @@ import { blendedAthleteScore, createAdaptiveSongRun, createGuestAthleteRatingSto
 import { applyThemeKitGameplay, themeKitGameplay } from "./theme-kit-gameplay.js";
 import { athleteDevOverlayLines, devModeFromUrl } from "./athlete-dev-overlay.js";
 import { createXrCalibration, xrGloveScale, xrBoxingTargetWorldY, xrCalibrationFromHead, xrEquipmentFrame, xrIdentityEquipmentProjector, xrRenderEquipmentPoses, xrMergeHandInput, xrModeCalibration, xrRendererRig, xrTposeCalibration } from "./xr-equipment-source.js";
+/** Desktop has no calibrated arm span, so it uses VR's default body for each mode's lane size. */
+const flatLaneCalibrations = Object.freeze({ flow: xrModeCalibration(createXrCalibration(), "flow"), boxing: xrModeCalibration(createXrCalibration(), "boxing") });
 
 export { createAeroGameIframeBridge } from "./iframe-bridge.js";
 export { aeroGameMediaLeaseCoordinator, AeroGameMediaLeaseCoordinator } from "./media-lease-coordinator.js";
@@ -5423,11 +5425,11 @@ export class AeroGame extends HTMLElement {
     const presentation = rendererPresentationForVariant(selected),heightTuning=this.boxingHeightTuning(this.graph),timingWindowMs=selected?.rulesetId===gameplayRulesetIds.flow||presentation==="boxing_collider"?setup.timingWindowMs:prototypeJudgementDefaults.timingWindowAfterMs;
     const trackExtensionWorldUnits=this.visualTrackExtensionWorldUnits(setup.trackExtensionWorldUnits,presentation);
     const earlySpawn = session.purpose === 'play' && !this.recordedTestPlayback && this.workoutModifiers?.earlySpawn === true;
-    // The XR sign sits at the calibrated track end. Flat tracks are 72 units long.
+    // The sign sits at the lane's far end, at the same real distance in VR and on desktop.
     // Leave one unit for icon depth and enter on the lane, not above the sign.
-    const join = earlySpawn && this.xrPresentation ? this.graph.renderer.currentXrTrackJoin() : null;
+    const laneFar = earlySpawn ? this.graph.renderer.currentLaneFarWorldUnits?.() ?? null : null;
     const spawnDistanceWorldUnits = earlySpawn
-      ? (join ? join.depthWU - join.nearZ : 72 - trackExtensionWorldUnits) - 1
+      ? (laneFar ?? 72 - trackExtensionWorldUnits) - 1
       : selectedNormalSpawnDistanceWorldUnits(/** @type {Record<PropertyKey,unknown>} */(contentService),content,setup);
     const renderProjection=/** @type {Record<PropertyKey,unknown>} */(contentService)[INTERNAL_CONTENT_RENDER_PROJECTION];
     const projected=authored?authoredRenderEventsAt(authored,nowMs):prepared?content.resolvedEvents:typeof renderProjection==="function"?renderProjection.call(contentService):null;
@@ -5706,6 +5708,9 @@ export class AeroGame extends HTMLElement {
   renderGameplay(graph = this.graph, equipmentOverride = null) {
     // Hosted attach precedes incoming selection. Never restage the outgoing field during that wait.
     if (!graph || (this.hostedVr ?? this.hostedFlat)?.preparing) return null;
+    // Desktop plays on VR's lane: the same metres per cell, length and sign place for this mode.
+    const laneMode = this.hostedFlat && !this.xrPresentation ? this.equipmentModeForSession(graph.gameplay.getSnapshot().session) : null;
+    if (laneMode) graph.renderer.setHostedFlatLane?.(flatLaneCalibrations[laneMode]);
     // Notes/walls/markers remain live visual tuning. Flow bomb size now defines
     // physical core reach, so its mesh and collision size share the run binding.
     const activeBombSetup = this.activeSessionSetup && graph.gameplay.getSnapshot().session.rulesetId === gameplayRulesetIds.flow;
