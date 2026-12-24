@@ -444,3 +444,9 @@ test("AR entry asks only for features AeroBeat uses (no hit-test/light-estimatio
   xr._onStartOptionsReady("immersive-vr", "local-floor", { requiredFeatures: ["local-floor"], optionalFeatures: ["hand-tracking"] }, null);
   assert.deepEqual(calls, [{ type: "immersive-ar", opt: ["hand-tracking"] }, { type: "immersive-vr", opt: ["hand-tracking"] }]);
 });
+
+test("the PlayCanvas hook the AR feature filter wraps still exists (fails loudly on an engine upgrade)", async () => {
+  const pc = await import("playcanvas");
+  assert.equal(typeof pc.XrManager.prototype._onStartOptionsReady, "function");
+  assert.match(String(pc.XrManager.prototype.start), /_onStartOptionsReady/);
+});
