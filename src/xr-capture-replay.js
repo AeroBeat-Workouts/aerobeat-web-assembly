@@ -71,7 +71,7 @@ function rebuildXrFrame(/** @type {ParsedXrCapture} */ capture, /** @type {numbe
   const pick = (/** @type {"left"|"right"} */ side) => poses.sources[side] === "controller" ? poses.grips[side] : poses.sources[side] === "hand" ? poses.hands[side] : null;
   const calibrationRef = xr(row, "calibration"), scale = xr(row, "scale"), readiness = XR_READINESS[xr(row, "readiness")];
   const options = {
-    mode: XR_MODES[xr(row, "mode")], grips: { left: pick("left"), right: pick("right") }, controllers: { left: poses.sources.left === "controller", right: poses.sources.right === "controller" },
+    mode: XR_MODES[xr(row, "mode")], grips: { left: pick("left"), right: pick("right") }, ...(header.gloveOnGrip === true ? { controllers: { left: poses.sources.left === "controller", right: poses.sources.right === "controller" } } : {}),
     ...(calibrationRef >= 0 ? { calibration: header.objects[calibrationRef] } : {}),
     identity: { frameSequence: xr(row, "frameSequence"), timestampMs: xr(row, "tMs"), sourceIdentity: header.strings[xr(row, "sourceIdentity")], calibrationId: header.strings[xr(row, "calibrationId")] },
     configIdentity: header.objects[xr(row, "configIdentity")],

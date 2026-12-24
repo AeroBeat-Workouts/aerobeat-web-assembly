@@ -5062,7 +5062,8 @@ export class AeroGame extends HTMLElement {
     const timestampMs = Math.max(Number(frameNow), Number(session.timestampMs ?? 0), this.visualTestEvidenceTimestampMs + 0.001);
     const sourceIdentity = `xr-controller-source:${this.sessionGeneration}:${this.visualTestInteractionEpoch}`;
     const calibrationId = `xr-calibration:${this.sessionGeneration}:${this.visualTestInteractionEpoch}`;
-    const frameOptions = { mode, grips: this.xrInputPoses(graph), head: graph.renderer.getXrViewerPose(), ...this.xrGloveFrameOptions(mode, this.authoredXrCalibrationForFrame(mode, authoredFrameSongMs(session, audioClock))), calibration: this.authoredXrCalibrationForFrame(mode, authoredFrameSongMs(session, audioClock)), identity: { frameSequence: this.visualTestEvidenceFrameSequence + 1, timestampMs, sourceIdentity, calibrationId }, configIdentity: this.equipmentConfigIdentity };
+    const frameCalibration = this.authoredXrCalibrationForFrame(mode, authoredFrameSongMs(session, audioClock));
+    const frameOptions = { mode, grips: this.xrInputPoses(graph), head: graph.renderer.getXrViewerPose(), ...this.xrGloveFrameOptions(mode, frameCalibration), calibration: frameCalibration, identity: { frameSequence: this.visualTestEvidenceFrameSequence + 1, timestampMs, sourceIdentity, calibrationId }, configIdentity: this.equipmentConfigIdentity };
     const frame = xrEquipmentFrame(frameOptions);
     this.xrCapture?.recordXrFrame(frameOptions, frame, this.xrRawInput, audioClock, presentation.body);
     if (!frame) { this.xrEquipment = null; return null; }
@@ -5212,7 +5213,8 @@ export class AeroGame extends HTMLElement {
       }
     }
     const timestampMs = Math.max(Number(frameNow), Number(session.timestampMs ?? 0), this.visualTestEvidenceTimestampMs + 0.001);
-    const frameOptions = { mode, grips, head, activeHand, depth: true, ...this.xrGloveFrameOptions(mode, this.authoredXrCalibrationForFrame(mode, authoredFrameSongMs(session, audioClock))), calibration: this.authoredXrCalibrationForFrame(mode, authoredFrameSongMs(session, audioClock)), identity: { frameSequence: this.visualTestEvidenceFrameSequence + 1, timestampMs, sourceIdentity, calibrationId: presentation.playCalibrationId ?? "xr-play-uncalibrated" }, configIdentity: this.equipmentConfigIdentity };
+    const frameCalibration = this.authoredXrCalibrationForFrame(mode, authoredFrameSongMs(session, audioClock));
+    const frameOptions = { mode, grips, head, activeHand, depth: true, ...this.xrGloveFrameOptions(mode, frameCalibration), calibration: frameCalibration, identity: { frameSequence: this.visualTestEvidenceFrameSequence + 1, timestampMs, sourceIdentity, calibrationId: presentation.playCalibrationId ?? "xr-play-uncalibrated" }, configIdentity: this.equipmentConfigIdentity };
     const frame = xrEquipmentFrame(frameOptions);
     this.xrCapture?.recordXrFrame(frameOptions, frame, this.xrRawInput, audioClock, presentation.body);
     if (presentation.playCalibrationId === null) {
