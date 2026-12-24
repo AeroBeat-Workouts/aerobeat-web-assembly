@@ -47,6 +47,9 @@ const settingsJson = () => JSON.stringify({ schema: "aerobeat/knee_strike_tuning
 // hands; Webcam feeds it the real camera and pose tracker. The game reads whichever is selected.
 // ---------------------------------------------------------------------------
 setGameSetupSnapshot({ ...getGameSetupSnapshot(), kneeStrikesEnabled: true });
+// Keep a handle on the game's AudioContext, so a click can resume it when the browser started it suspended (autoplay rule).
+/** @type {AudioContext[]} */ const audioContexts = [];
+if (typeof globalThis.AudioContext === "function") globalThis.AudioContext = new Proxy(globalThis.AudioContext, { construct(target, args, next) { const context = Reflect.construct(target, args, next); audioContexts.push(context); return context; } });
 const game = /** @type {any} */ (document.createElement("aero-game"));
 let source = /** @type {"mouse"|"webcam"} */ ("mouse");
 /** @type {{cv:any,video:any}|null} */ let realMedia = null;
@@ -619,7 +622,7 @@ addEventListener("resize", () => setTimeout(keepOnScreen, 300));
 setTimeout(keepOnScreen, 2000);
 build();
 
-Object.assign(window, { __knee: { state, pairs, pair, game, menu, kit, get pose() { return pose; }, get parts() { return parts; }, get opacity() { return panelOpacity; }, get help() { return helpText; }, flatOffset, panelBox, trace, get source() { return source; }, calibration: () => game.getBodyCalibrationSnapshot(), settingsJson,
+Object.assign(window, { __knee: { state, pairs, pair, game, menu, kit, get pose() { return pose; }, get parts() { return parts; }, get opacity() { return panelOpacity; }, get help() { return helpText; }, flatOffset, panelBox, trace, audioContexts, get overlayShown() { return overlay.style.display !== "none"; }, get source() { return source; }, calibration: () => game.getBodyCalibrationSnapshot(), settingsJson,
   part: (/** @type {string} */ name) => parts.find((it) => it.key === name) ?? null } });
 // Startup and any later stall heal themselves: a run that is not playing is restarted cleanly (a few tries, then the error stays on
 // the status line until a click). A browser that blocks sound until the page is clicked (every reload) gets a prompt instead,
@@ -641,7 +644,17 @@ setInterval(() => {
   tries += 1; mark(`watchdog restart ${tries}`);
   void run(async () => { try { await restartPlay(); } catch (error) { console.error(error); say(startProblem() ?? (error instanceof Error ? error.message : String(error))); } });
 }, 1000);
+// "Click to start" sits over the playfield while the browser holds the sound back.
+const overlay = Object.assign(document.createElement("div"), { textContent: "Click to start" });
+overlay.style.cssText = "position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);padding:18px 34px;border-radius:18px;background:rgba(4,40,64,.82);color:#fff;font:600 28px system-ui,sans-serif;pointer-events:none;z-index:10;display:none";
+document.body.append(overlay);
+// Only when the sound is actually held back: blocked or failed, or the run is going while its AudioContext is still suspended.
+const held = () => audioContexts.some((c) => c.state === "suspended") && (audioStatus().autoplayState === "blocked" || audioStatus().state === "error" || ["playing", "countdown"].includes(session().state));
+setInterval(() => { overlay.style.display = held() && !xrOn() ? "block" : "none"; }, 250);
+/** Inside the click itself: resume a suspended context the game expects to be running (blocked, failed or playing), never one it paused on purpose. */
+const resumeAudio = () => { const a = audioStatus().state; if (a !== "error" && a !== "playing" && audioStatus().autoplayState !== "blocked") return; for (const c of audioContexts) if (c.state === "suspended") void c.resume().catch(() => {}); };
 const onGesture = () => {
+  resumeAudio();
   if (!needGesture || busy) return;
   needGesture = false; tries = 0; mark("gesture restart");
   void run(async () => { try { await restartPlay(); } catch (error) { console.error(error); say(startProblem() ?? (error instanceof Error ? error.message : String(error))); } });
