@@ -88,7 +88,7 @@ function homeModel() {
       days: Array.from({ length: 7 }, (_, i) => !guest() && i < done) },
     today: daily ? tileRecord(daily, !guest() && daily.completed === true)
       : { id: 'daily', name: 'Daily playlist unavailable', artwork: null, completed: false, disabled: true },
-    rows: [{ id: 'history', label: '', cards: catalog.filter(p => p.id !== PLAYLISTS.daily.id).slice(0, 9).map((p, i) => ({ ...tileRecord(p, !guest() && i % 2 === 0), name: `December ${12 - i} · ${p.name}` })) }],
+    rows: [{ id: 'history', label: '', cards: catalog.filter(p => p.id !== PLAYLISTS.daily.id).slice(0, 9).map((p, i) => ({ ...tileRecord(p, !guest() && p.completed === true), name: `December ${12 - i} · ${p.name}` })) }],
     feed: { status: homeV2State.feed },
     friends: { status: friends.length ? 'ready' : 'empty', title: 'Find your workout crew', detail: 'Add friends to get started.',
       items: friends.map(p => ({ id: p.id, name: p.name, online: p.online, joinLabel: 'JOIN', joinEnabled: true,

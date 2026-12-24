@@ -7,7 +7,7 @@ Owner: pico/session-992441ca-a9bb-4f92-a9b7-2649d179e59b. Coordinator bb75 assig
 3. Run focused tests and exercise the real local demo in flat and emulated VR on Chip. Owner tracker: 4dofi-results and 4dofi-covers. Capture successful and incomplete outcomes and checked/empty fixture states.
 4. Fresh review, document results and any limitations, push topic/4dofi, hand off to bb75. Keep publication separate.
 
-Source QA 66716e77-46be-4e6b-be02-c6d7040638fe verified running: trace fixture mappings and identify normal controls for cover checks.
+Source QA 66716e77-46be-4e6b-be02-c6d7040638fe verified running, then completed. Found a second mismatch: signed Home history uses even positions, unlike Preview which uses the playlist's completed flag. Thus For You (index 6, no flag) shows checked and Cloud Steps (index 8, true) empty. The UI pin alone cannot fix this input. Use the same explicit flag as Today; preserve friend activity and Guest behavior. Check signed Cloud Steps and For You against the Preview personal playlist board and repeat Home as Guest. No independent song history is supplied by these fixtures. Results source checkpoint b6a1ed01 pushed; runtime verification pending.
 
 ## Diagnosis
 
