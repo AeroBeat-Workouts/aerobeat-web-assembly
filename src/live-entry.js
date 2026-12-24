@@ -69,7 +69,7 @@ const STATION_ALIGNED_MS = 80;
  * playing audio to the station (at most twice, the second allowing for the measured seek latency)
  * and then schedules go afresh, and the song ends at its slot end.
  * @param {{episode:{tries:number,biasMs:number,done:boolean}|null,latencyMs?:number}} state Kept by the caller across songs.
- * @param {{slot:{positionMs?():number,untilEndMs?():number}|null|undefined,gameplay:any,audio:any,beatsMs?:readonly number[],busy:boolean,nowMs:number}} frame
+ * @param {{slot:{positionMs?():number,untilStartMs?():number,untilEndMs?():number}|null|undefined,gameplay:any,audio:any,beatsMs?:readonly number[],busy:boolean,nowMs:number}} frame
  * @returns {Promise<unknown>|null} The started seek, if any.
  */
 export function followStation(state, { slot, gameplay, audio, beatsMs, busy, nowMs }) {
@@ -82,7 +82,8 @@ export function followStation(state, { slot, gameplay, audio, beatsMs, busy, now
     const started = audio.getClockSnapshot();
     if (!started.playing) return null;
     // How late this whole song started (or early): start the next one that much sooner (or later).
-    const behindMs = slot.positionMs() - started.positionSeconds * 1000;
+    // Unclamped station time: audio may start a little before the slot does.
+    const behindMs = -Number(slot.untilStartMs?.()) - started.positionSeconds * 1000;
     if (slot.untilEndMs() > 0 && Math.abs(behindMs) < 2000) state.latencyMs = Math.max(0, Math.min(800, (state.latencyMs ?? START_LATENCY_MS) + behindMs));
     gameplay.setLiveEntry(true);
     return null;

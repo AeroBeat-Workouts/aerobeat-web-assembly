@@ -89,7 +89,7 @@ function station({ state = "countdown", live = { goPositionMs: 4000 }, positionM
     stop: () => calls.push(["stop"]), setLiveEntry: (on) => { calls.push(["live", on]); at.live = {}; } };
   const audio = { getClockSnapshot: () => ({ positionSeconds: at.clockSeconds, playing: true, durationSeconds: 180 }),
     seek: async (seconds) => { calls.push(["seek", seconds]); at.clockSeconds = seconds - .2; } };
-  const slot = { positionMs: () => at.positionMs, untilEndMs: () => at.endMs };
+  const slot = { positionMs: () => at.positionMs, untilStartMs: () => -at.positionMs, untilEndMs: () => at.endMs };
   const follow = { episode: null };
   return { at, calls, audio, gameplay, slot, run: () => followStation(follow, { slot, gameplay, audio, beatsMs: [], busy: false, nowMs: 0 }) };
 }
