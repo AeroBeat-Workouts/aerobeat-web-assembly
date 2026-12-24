@@ -114,6 +114,7 @@ function fixture(render, patch = {}, callbacks = {}, { eager = false, camera = f
   const kit = { menu, ctx, items, onDispose(fn) { disposals.push(fn); },
     add(spec) {
       const p = { ...spec, id: `${spec.name}#${serial++}`, alive: true, show: 1, want: 1, mats: [], redraws: 0, sets: 0,
+        nativePlateMat: { setParameter() {} },
         paints: [], redraw() { this.redraws++; if (eager) this.paints.push(snapshot(this)); },
         set(next) { this.sets++; Object.assign(this, next); },
         base: vector(spec.x, spec.y), inner: { scaleCalls: [], scale: [1, 1, 1],
