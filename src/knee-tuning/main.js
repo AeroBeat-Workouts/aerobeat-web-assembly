@@ -648,8 +648,14 @@ setInterval(() => {
 const overlay = Object.assign(document.createElement("div"), { textContent: "Click to start" });
 overlay.style.cssText = "position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);padding:18px 34px;border-radius:18px;background:rgba(4,40,64,.82);color:#fff;font:600 28px system-ui,sans-serif;pointer-events:none;z-index:10;display:none";
 document.body.append(overlay);
-// Only when the sound is actually held back: blocked or failed, or the run is going while its AudioContext is still suspended.
-const held = () => audioContexts.some((c) => c.state === "suspended") && (audioStatus().autoplayState === "blocked" || audioStatus().state === "error" || ["playing", "countdown"].includes(session().state));
+// Only when the sound is actually held back: blocked or failed, or the run playing for over a second on a still-suspended
+// AudioContext. (The game suspends it itself during a count-in or pause; that is not shown.)
+let suspendedPlayTicks = 0;
+const held = () => {
+  const suspended = audioContexts.some((c) => c.state === "suspended");
+  suspendedPlayTicks = suspended && session().state === "playing" ? suspendedPlayTicks + 1 : 0;
+  return suspended && (audioStatus().autoplayState === "blocked" || audioStatus().state === "error" || suspendedPlayTicks > 4);
+};
 setInterval(() => { overlay.style.display = held() && !xrOn() ? "block" : "none"; }, 250);
 /** Inside the click itself: resume a suspended context the game expects to be running (blocked, failed or playing), never one it paused on purpose. */
 const resumeAudio = () => { const a = audioStatus().state; if (a !== "error" && a !== "playing" && audioStatus().autoplayState !== "blocked") return; for (const c of audioContexts) if (c.state === "suspended") void c.resume().catch(() => {}); };
