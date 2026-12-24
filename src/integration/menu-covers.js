@@ -10,6 +10,7 @@ export function menuCovers(menu, imageFor, refresh) {
   let active = 0, disposed = false, frame;
   function redraw() {
     frame = null;
+    pump(); // Start at most two per frame, so at most two cover uploads land in one.
     refresh();
   }
   let heroUrl, settle, route = 0, heroRoute;
@@ -47,7 +48,7 @@ export function menuCovers(menu, imageFor, refresh) {
     entries.clear();
   });
   function pump() {
-    while (!disposed && active < 4 && queue.length) {
+    while (!disposed && active < 2 && queue.length) {
       const entry = queue.shift();
       if (entries.get(entry.url) === entry) load(entry);
     }
@@ -76,7 +77,6 @@ export function menuCovers(menu, imageFor, refresh) {
       }
       // Window frames can pause in immersive XR. Batch on the game's own clock.
       frame ??= app.once('update', redraw);
-      pump();
     }
     // A missing worker module or malformed header can leave the callback pending.
     entry.timer = setTimeout(() => finish(true, null, true), 6000);

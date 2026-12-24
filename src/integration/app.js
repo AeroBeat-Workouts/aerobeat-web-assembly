@@ -396,6 +396,9 @@ const build = typeof __AEROBEAT_INTEGRATION_SOURCES__ === "undefined" ? null : _
 /** @type {import("./build-identity.js").BuildIdentity} */
 const settingsIdentity = { product: typeof __AEROBEAT_PACKAGE_VERSION__ === "undefined" ? null : __AEROBEAT_PACKAGE_VERSION__, commit: build?.["@aerobeat/web-assembly"] };
 const covers = new Map();
+// Declared with covers: boot reaches the queue before this module finishes evaluating.
+const imageQueue = [];
+let imagesLoading = 0, imageRefreshApp = null;
 // Only flat gameplay uses these parts. The game's existing XR B/A pause owner is unchanged.
 const feverEnvelope = createFeverEnvelope();
 const flatUi = { phase: null, run: null, map: null, session: null, view: null, busy: false };
@@ -447,6 +450,7 @@ const switcher = createThemeSwitcher({
     overlays?.destroy(); overlays = null;
     kitHost?.setMenu(m);
     menu = m;
+    imageRefreshApp = null; pumpImages(); // A replaced app never emits the update the queue waits for.
     state.coverCache = menuCovers(m, imageFor, refreshRound5);
     // A flat theme switch replaces the app. Free parked gameplay textures while
     // their graphics device is still alive, not when the next workout attaches.
@@ -1047,15 +1051,32 @@ function largeMenuArtwork(variants) {
 function menuArtwork(url, variants) {
   return state.coverCache ? state.coverCache.small(url, variants) : imageFor(url);
 }
+function pumpImages() { while (imagesLoading < 2 && imageQueue.length) imageQueue.shift()(); }
+// One repaint per menu frame however many images arrived; a replaced menu app gets its own.
+function imagesArrived() {
+  const app = menu.app;
+  if (imageRefreshApp === app) return;
+  imageRefreshApp = app;
+  app.once("update", () => { if (imageRefreshApp === app) imageRefreshApp = null; pumpImages(); refreshRound5(); });
+}
 function imageFor(url, fallback) {
   if (!url) return null;
   if (typeof url !== "string") return url;
   if (!covers.has(url)) {
     const image = new Image(); image.crossOrigin = "anonymous";
     covers.set(url, null);
-    image.onload = () => { covers.set(url, image); refreshRound5(); };
-    image.onerror = () => { covers.set(url, false); refreshRound5(); };
-    image.src = url;
+    const done = (result) => { imagesLoading--; covers.set(url, result); imagesArrived(); };
+    // decode() keeps the first drawImage from decoding the file on the main thread.
+    // decode() may never settle while frames are paused (hidden page, XR), so it gets one second.
+    image.onload = () => {
+      let settled = false;
+      const ready = () => { if (!settled) { settled = true; clearTimeout(timer); done(image); } };
+      const timer = setTimeout(ready, 1000);
+      image.decode().then(ready, ready);
+    };
+    image.onerror = () => done(false);
+    imageQueue.push(() => { imagesLoading++; image.src = url; });
+    pumpImages();
   }
   const loaded = covers.get(url);
   return loaded === false ? (fallback && fallback !== url ? imageFor(fallback) : null) : loaded;
