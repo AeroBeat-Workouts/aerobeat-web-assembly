@@ -447,6 +447,7 @@ const switcher = createThemeSwitcher({
     overlays?.destroy(); overlays = null;
     kitHost?.setMenu(m);
     menu = m;
+    imageRefreshApp = null; pumpImages(); // A replaced app never emits the update the queue waits for.
     state.coverCache = menuCovers(m, imageFor, refreshRound5);
     // A flat theme switch replaces the app. Free parked gameplay textures while
     // their graphics device is still alive, not when the next workout attaches.
@@ -1065,7 +1066,13 @@ function imageFor(url, fallback) {
     covers.set(url, null);
     const done = (result) => { imagesLoading--; covers.set(url, result); imagesArrived(); };
     // decode() keeps the first drawImage from decoding the file on the main thread.
-    image.onload = () => { image.decode().then(() => done(image), () => done(image)); };
+    // decode() may never settle while frames are paused (hidden page, XR), so it gets one second.
+    image.onload = () => {
+      let settled = false;
+      const ready = () => { if (!settled) { settled = true; clearTimeout(timer); done(image); } };
+      const timer = setTimeout(ready, 1000);
+      image.decode().then(ready, ready);
+    };
     image.onerror = () => done(false);
     imageQueue.push(() => { imagesLoading++; image.src = url; });
     pumpImages();
