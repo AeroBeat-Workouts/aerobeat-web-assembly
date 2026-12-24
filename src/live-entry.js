@@ -137,10 +137,12 @@ export async function resumeLiveStation(audio, gameplay, slot) {
 
 /** Song position a partial live run joined at; null for a full run. A live run that never went live is
  * partial from where it is now. Partial runs are unranked; only their played time counts.
- * @param {{live?:{joinedAtMs:number|null},session:{timelinePositionMs:number},judgements?:readonly unknown[]}} snapshot */
-export function livePartialJoinMs({ live, session, judgements }) {
+ * A whole radio song that rejoined the station after a pause (`rejoinedAtMs`) skipped audio, so it is
+ * partial even when it never went live again.
+ * @param {{live?:{joinedAtMs:number|null},session:{timelinePositionMs:number},judgements?:readonly unknown[]}} snapshot @param {number} [rejoinedAtMs] */
+export function livePartialJoinMs({ live, session, judgements }, rejoinedAtMs) {
   if (!live) return null;
-  const joinedAtMs = live.joinedAtMs ?? (judgements?.length ? 0 : session.timelinePositionMs);
+  const joinedAtMs = live.joinedAtMs ?? rejoinedAtMs ?? (judgements?.length ? 0 : session.timelinePositionMs);
   return joinedAtMs > 0 ? joinedAtMs : null;
 }
 

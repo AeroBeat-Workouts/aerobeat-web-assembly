@@ -58,6 +58,7 @@ test("a run joined after the song start is partial", () => {
   assert.equal(livePartialJoinMs(snapshot({ joinedAtMs: null })), 90_000, "never went live");
   assert.equal(livePartialJoinMs(snapshot({ joinedAtMs: null }, [{}])), null, "judged from the ordinary start");
   assert.equal(livePartialJoinMs(snapshot({ joinedAtMs: 0 })), null);
+  assert.equal(livePartialJoinMs(snapshot({ joinedAtMs: null }, [{}]), 20_000), 20_000, "a whole song paused and never live again");
 });
 
 test("a partial live join gets no S or perfect and no leaderboard post; its played time counts", () => {

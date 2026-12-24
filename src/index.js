@@ -1071,7 +1071,7 @@ export class AeroGame extends HTMLElement {
     this.finishAdaptiveSong("restart");
     // Set after the outgoing song posted under its own slot.
     this.radioSlot = radioSlot;
-    this.stationFollow = { episode: null, latencyMs: this.stationFollow?.latencyMs };
+    this.stationFollow = { episode: null, latencyMs: this.stationFollow?.latencyMs, whole: liveEntryMs === null };
     this.songLeaderboard = purpose === "play" ? this.nextSongLeaderboard : null;
     this.nextSongLeaderboard = null;
     this.songAward = null;
@@ -1362,6 +1362,9 @@ export class AeroGame extends HTMLElement {
         }
       }
       if (graph.gameplay.getSnapshot().live || this.radioSlot?.positionMs) {
+        const paused = graph.gameplay.getSnapshot();
+        // A whole song paused after it started is about to skip audio.
+        if (this.stationFollow?.whole && paused.live && !paused.live.joinedAtMs && paused.session.state === "paused_manual" && paused.session.timelinePositionMs > 0) this.stationFollow.rejoinedAtMs ??= paused.session.timelinePositionMs;
         if (!await resumeLiveStation(graph.audio, graph.gameplay, this.radioSlot)) await seekLiveStation(graph.audio, graph.gameplay.getSnapshot(), this.liveStation, performance.now());
         if (!this.isSessionCurrent(sessionGeneration, connectionGeneration, graph) || document.hidden) return this.getSnapshot();
       }
@@ -4359,7 +4362,7 @@ export class AeroGame extends HTMLElement {
           const score = award?.score ?? Number(p?.score ?? 0);
           if (this.hostedContinuationFeedback) this.hostedContinuationFeedback.score = score;
           return { servedLevel: difficultyLevels[difficulty], missingScore: p?.score == null || partitions.some(part => part?.score == null),
-            score, ...(g.live && livePartialJoinMs(g) !== null ? { joinedAtMs: livePartialJoinMs(g) } : {}), songRankable: Boolean(award?.songRankable && this.songLeaderboard?.rankable), songPost: this.songPost, maxCombo: Number(p?.maxCombo ?? 0), ...stats, ...(award?.awards && { awards: award.awards }), state: g.session.state, timelinePositionMs: g.session.timelinePositionMs, athlete: this.lastAthleteResult, ...songActivity(g.session, this.sessionInputKind, p), scoreModifiers: award ? this.songAwardModifiers ?? null : null }; })() : null;
+            score, ...(g.live && livePartialJoinMs(g, this.stationFollow?.rejoinedAtMs) !== null ? { joinedAtMs: livePartialJoinMs(g, this.stationFollow?.rejoinedAtMs) } : {}), songRankable: Boolean(award?.songRankable && this.songLeaderboard?.rankable), songPost: this.songPost, maxCombo: Number(p?.maxCombo ?? 0), ...stats, ...(award?.awards && { awards: award.awards }), state: g.session.state, timelinePositionMs: g.session.timelinePositionMs, athlete: this.lastAthleteResult, ...songActivity(g.session, this.sessionInputKind, p), scoreModifiers: award ? this.songAwardModifiers ?? null : null }; })() : null;
         this.hostedPlayEndReason = reason;
         const flat = Boolean(this.hostedFlat);
         let stopFailure = null;
@@ -4863,13 +4866,13 @@ export class AeroGame extends HTMLElement {
         // Capture once: the activity post precedes hosted teardown and the Results screen.
         const stats = hostedSongStats(gameplay, this.songFever);
         // A live join is partial, so it can never grade as a perfect run.
-        const awards = songAwards({ ...stats, end: gameplay.live && livePartialJoinMs(gameplay) !== null ? 'partial' : reason }, workoutGrade);
+        const awards = songAwards({ ...stats, end: gameplay.live && livePartialJoinMs(gameplay, this.stationFollow?.rejoinedAtMs) !== null ? 'partial' : reason }, workoutGrade);
         this.songAward = { ...hostedSongScore(gameplay, packages, this.sessionInputKind, this.workoutModifiers, schedule), stats, awards };
         this.songAwardModifiers = appliedScoreModifiers(gameplay, packages, this.sessionInputKind, this.workoutModifiers, schedule);
-        if (gameplay.live && livePartialJoinMs(gameplay) !== null) this.songAward = { ...this.songAward, songRankable: false };
+        if (gameplay.live && livePartialJoinMs(gameplay, this.stationFollow?.rejoinedAtMs) !== null) this.songAward = { ...this.songAward, songRankable: false };
         // Authored fixed charts can play without an adaptive rating run.
         const board = this.songLeaderboard;
-        if (!(gameplay.live && livePartialJoinMs(gameplay) !== null) && !this.adaptiveRun && this.athleteApi && (board || this.radioSlot)) {
+        if (!(gameplay.live && livePartialJoinMs(gameplay, this.stationFollow?.rejoinedAtMs) !== null) && !this.adaptiveRun && this.athleteApi && (board || this.radioSlot)) {
           const { caloriesEstimate } = songActivity(gameplay.session, this.sessionInputKind, gameplay.scorePartitions?.[0]);
           this.submitSongPlay({ kind: "song_play", completed: true, input: this.sessionInputKind === "xr" ? "vr" : "webcam",
             song: this.radioSlot?.song ?? board.song ?? `${board.provider}:${board.id}`,
@@ -4905,10 +4908,12 @@ export class AeroGame extends HTMLElement {
   finishLivePartialSong(reason) {
     const gameplay = this.graph?.gameplay.getSnapshot();
     if (!gameplay?.live || gameplay.session.purpose !== "play") return false;
-    const joinedAtMs = livePartialJoinMs(gameplay);
+    const joinedAtMs = livePartialJoinMs(gameplay, this.stationFollow?.rejoinedAtMs);
     if (joinedAtMs === null) return false;
     const rated = this.adaptiveRun !== null; this.adaptiveRun = null;
-    const durationSec = Math.round(Math.max(0, gameplay.session.timelinePositionMs - joinedAtMs) / 1000);
+    // A rejoined whole song counts what it played before the pause, plus what it played after going live again.
+    const before = this.stationFollow?.rejoinedAtMs, since = before === undefined ? joinedAtMs : gameplay.live.joinedAtMs ?? gameplay.session.timelinePositionMs;
+    const durationSec = Math.round((Math.max(0, gameplay.session.timelinePositionMs - since) + (before ?? 0)) / 1000);
     // As for full runs: finished songs, or an adaptive song stopped after its counted minimum.
     if (!this.livePartialPosted && durationSec > 0 && (reason === "completed" || (rated && durationSec >= 60))) {
       this.livePartialPosted = true;
