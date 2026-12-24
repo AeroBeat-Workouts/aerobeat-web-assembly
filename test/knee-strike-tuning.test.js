@@ -27,3 +27,6 @@ test("a knee is never projected as an ordinary note; only its result crosses for
   assert.equal(at(5200, [{ eventId: "k", result: "miss", tier: "miss", committedTimelinePositionMs: 5101 }])[0].judgement, "miss");
   assert.deepEqual(at(5400, [{ eventId: "k", result: "hit", tier: "great", committedTimelinePositionMs: 5000 }]), []);
 });
+test("knee guide dots: start 1500 ms before the hit with a 1.5 easing unless the tuning page changes them", () => {
+  assert.equal(tuning.look.guideStartMs, 1500); assert.equal(tuning.look.guideCurve, 1.5);
+});
