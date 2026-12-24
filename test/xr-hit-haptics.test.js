@@ -197,7 +197,7 @@ test("Flow Almost gives a light pulse on its hand; plain and wrong-direction mis
   const note = event("flow", "right");
   const judgement = (tier, diagnostics) => ({ result: "miss", tier, diagnostics, shadow: false });
   pulseXrJudgement(renderer, judgement("almost", ["near_timing"]), note);
-  assert.deepEqual(requests, [{ hand: "right", intensity: XR_ALMOST_PULSE.intensity, durationMs: XR_ALMOST_PULSE.durationMs }]);
+  assert.deepEqual(requests, [{ hand: "right", intensity: 0.3, durationMs: 40 }]);
   assert.ok(XR_ALMOST_PULSE.intensity < 0.7 && XR_ALMOST_PULSE.durationMs < 60, "lighter than a Good hit");
   pulseXrJudgement(renderer, judgement("miss", ["wrong_collider"]), note);
   pulseXrJudgement(renderer, judgement("miss", ["wrong_direction"]), note);
@@ -213,7 +213,7 @@ test("native Flow Almost: swing through the note's own cell but past its hit box
   assert.equal(judgements.length, 1);
   assert.equal(judgements[0].result, "miss");
   assert.equal(judgements[0].tier, "almost");
-  assert.deepEqual(f.requests, [{ hand: "left", intensity: XR_ALMOST_PULSE.intensity, durationMs: XR_ALMOST_PULSE.durationMs }]);
+  assert.deepEqual(f.requests, [{ hand: "left", intensity: 0.3, durationMs: 40 }]);
   assert.equal(f.gameplay.getScorePartitions()[0].combo, 1, "Almost keeps the combo climbing");
 });
 test("native Flow swing outside the note's cell and hit box is a plain silent miss, not an Almost", t => {
