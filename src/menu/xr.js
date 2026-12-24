@@ -21,6 +21,7 @@
 import { prepareXrResolution } from "./xr-startup.js";
 import { createXrStartupGuard } from "../integration/xr-startup-guard.js";
 import { installXrDebug } from "./xr-debug.js";
+import { batchXrHandPoses } from "./xr-hand-batch.js";
 
 /**
  * @typedef {Object} XrPointerHit
@@ -217,6 +218,9 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, drawRay, equip
     }
     for (const fn of squeezeListeners) fn(ray.o, ray.d, src);
   };
+  // Tracked hands: one batched joint read per frame instead of PlayCanvas's 25 (see xr-hand-batch.js).
+  /** @param {import("playcanvas").XrInputSource} src */
+  const onAdd = (src) => batchXrHandPoses(pc, src.hand);
   /** @param {import("playcanvas").XrInputSource} src */
   const onRemove = (src) => { rays.delete(src); cancelDrag(src); if (primary === src) primary = null; };
   // Each source's ray comes from its WebXR target-ray pose: the browser's own pointer for a
@@ -265,6 +269,7 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, drawRay, equip
     xr.input.on("squeeze", onSqueeze);
     xr.input.on("squeezeend", cancelDrag);
     xr.input.on("squeezestart", onSqueezeStart);
+    xr.input.on("add", onAdd);
     xr.input.on("remove", onRemove);
   }
 
@@ -491,6 +496,7 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, drawRay, equip
         xr.input.off("squeeze", onSqueeze);
         xr.input.off("squeezeend", cancelDrag);
         xr.input.off("squeezestart", onSqueezeStart);
+        xr.input.off("add", onAdd);
         xr.input.off("remove", onRemove);
       }
       listeners.clear();

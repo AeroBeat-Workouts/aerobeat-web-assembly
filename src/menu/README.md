@@ -22,6 +22,7 @@ Theme authors: skip to [How to create an AeroBeat menu theme](#how-to-create-an-
   - **VR ray** (`setRay`): one wrist-sized disc where the controller or hand ray meets the menu. It hovers; holding the trigger or pinch arms the target and it selects after the same 520 ms, once per press.
 - `verbs.js`: interactable verbs in the scenery (`pop`, `draw`, `launch`, `spin`) and their rules; the runtime feeds it every input. See [Verbs](#verbs).
 - `xr.js`: `createXr` (used by the runtime) and `mountVrButton(menu)`, a DOM "Enter VR" button shown only where immersive VR is available.
+- `xr-hand-batch.js`: with tracked hands, feeds PlayCanvas's per-hand update from one batched joint read (`fillPoses`) instead of 25 `getJointPose` calls.
 - `webcam.js` (`@aerobeat/web-assembly/menu/webcam`, separate so camera-less menus import no CV code): `startWebcamWrists` and `mountCameraButton`, the real AeroBeat pose pipeline as a menu input. See [Webcam wrists](#webcam-wrists).
 - `content.js`: turns playlist data into menu content (names, counts, first three songs, cover URLs).
 
