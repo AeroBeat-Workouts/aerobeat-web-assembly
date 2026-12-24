@@ -1047,15 +1047,28 @@ function largeMenuArtwork(variants) {
 function menuArtwork(url, variants) {
   return state.coverCache ? state.coverCache.small(url, variants) : imageFor(url);
 }
+const imageQueue = [];
+let imagesLoading = 0, imageRefreshApp = null;
+function pumpImages() { while (imagesLoading < 2 && imageQueue.length) imageQueue.shift()(); }
+// One repaint per menu frame however many images arrived; a replaced menu app gets its own.
+function imagesArrived() {
+  const app = menu.app;
+  if (imageRefreshApp === app) return;
+  imageRefreshApp = app;
+  app.once("update", () => { if (imageRefreshApp === app) imageRefreshApp = null; pumpImages(); refreshRound5(); });
+}
 function imageFor(url, fallback) {
   if (!url) return null;
   if (typeof url !== "string") return url;
   if (!covers.has(url)) {
     const image = new Image(); image.crossOrigin = "anonymous";
     covers.set(url, null);
-    image.onload = () => { covers.set(url, image); refreshRound5(); };
-    image.onerror = () => { covers.set(url, false); refreshRound5(); };
-    image.src = url;
+    const done = (result) => { imagesLoading--; covers.set(url, result); imagesArrived(); };
+    // decode() keeps the first drawImage from decoding the file on the main thread.
+    image.onload = () => { image.decode().then(() => done(image), () => done(image)); };
+    image.onerror = () => done(false);
+    imageQueue.push(() => { imagesLoading++; image.src = url; });
+    pumpImages();
   }
   const loaded = covers.get(url);
   return loaded === false ? (fallback && fallback !== url ? imageFor(fallback) : null) : loaded;

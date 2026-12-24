@@ -87,7 +87,9 @@ test('workout waits for both cover sizes, keeps them through swaps and releases 
   let ready = false;
   const staging = cache.prepareWorkout(maps).then(() => { ready = true; });
   commit();
-  finish(variants.ktx256, 256); finish(variants.ktx512, 512); finish(second.ktx256, 256);
+  finish(variants.ktx256, 256); finish(variants.ktx512, 512);
+  t.mock.timers.tick(16); // The next two start on the following game frame.
+  finish(second.ktx256, 256);
   await Promise.resolve();
   assert.equal(ready, false);
   finish(second.ktx512, 512);
@@ -236,7 +238,9 @@ test('queued Search art is skipped after retirement while the selected row still
   preview();
   t.mock.timers.tick(751);
   finish('a', 256);
-  assert.deepEqual(calls, ['a', 'b', 'c', 'd', variants.ktx256]);
+  assert.deepEqual(calls, ['a', 'b'], 'No new load starts inside the completing frame');
+  t.mock.timers.tick(16);
+  assert.deepEqual(calls, ['a', 'b', variants.ktx256]);
   finish(variants.ktx256, 256);
   assert.equal(cache.small('', variants).width, 256);
   dispose();

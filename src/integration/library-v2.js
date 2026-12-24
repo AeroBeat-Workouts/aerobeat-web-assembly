@@ -94,7 +94,7 @@ async function recent(plays, view, actions, current, resolved) {
     if (!map) return null;
     if (single && play.song === single.id) return { ...single };
     return { id: play.song, name: map.songName || map.name, source: map.provider === 'upload' ? 'my-music' : 'beatsaver-search',
-      owner: map.mapper, cover: map.cover, maps: [map] };
+      owner: map.mapper, cover: map.cover, coverVariants: map.coverVariants, maps: [map] };
   }).filter(Boolean);
   return { rows, missing };
 }
