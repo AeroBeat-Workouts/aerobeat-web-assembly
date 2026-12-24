@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**Dec 24, 5:53 AM ET — Next installed finish (0ruxr #1380, #2253/#459).** At bb75’s request, 81cf will run 1916’s synthetic KTX2 cover check separately from real account history. The prepared driver in `.review/recent24/cover2253` targets Latest Game. Check that the loaded 256-pixel thumbnail remains visible on Playlist Complete after 750 ms, with the same live texture through details. Capture Home and send 1916 the result. Not run yet. No Latest UI change authorized.
+
+Recent owner logs show signed camera and emulated VR listed Morning Run, Evening Mix and Solo Song without playlist tracks. Guest VR showed no entries and requested no history. The 71 failing test names match the baseline exactly. This is owner-build evidence only. The server Bead bpla8.1 is still in progress; no live confirmation. Deferred tiles still await tested pins.
+
 **Dec 24, 5:35 AM ET — Publisher intake (0ruxr #1380).** 81cf awaits 5ba9’s tested deferred tile pins. Keep the installed Results, renderer and gameplay changes. 9d8e’s Recent #2278 d496354d merges cleanly on 89a221d9 in a source-only check. Recheck on the actual base. Do not stage or publish Recent until a647 confirms bpla8.1 is live: older responses can hide standalone songs. Radio remains held.
 
 bb75 authorized Cookie staging with the existing slot lock, assigned CPUs, 4 GB cap, nice 19 and load below 20. Verify the claim first. Check signed and Guest Recent on the integrated package, then Pro history after installation using an eligible pool account only. Exclude 5, 6, Derrick and admin. Read credentials only from the environment, never print them, and sign out. Publisher logs and captures retained on Pico; removed only the idle publisher scratch on Spark A at 5:34 AM ET.
