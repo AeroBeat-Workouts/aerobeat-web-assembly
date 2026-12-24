@@ -118,7 +118,7 @@ test("resume rejoins the station only when the slot has run on", async () => {
 });
 
 test("a late whole-song start makes the next countdown end that much sooner", () => {
-  const s = station({ state: "playing", live: null, positionMs: 900, clockSeconds: .5 });
+  const s = station({ state: "playing", live: null, positionMs: 5900, clockSeconds: 5.5 });
   const state = { episode: null };
   followStation(state, { slot: s.slot, gameplay: s.gameplay, audio: s.audio, busy: false, nowMs: 0 });
   assert.equal(state.latencyMs, 500);

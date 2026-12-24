@@ -61,7 +61,10 @@ export function stationCountdownHold(slot, countdown, latencyMs = START_LATENCY_
 }
 
 /** @typedef {{seek?(positionSeconds:number):Promise<unknown>,getClockSnapshot():{positionSeconds:number,playing:boolean,durationSeconds?:number}}} LiveAudio */
-/** @typedef {{getSnapshot():{session:{state:string,timestampMs?:number},live?:object},goLive(positionMs:number):unknown,setLiveEntry(enabled:boolean):unknown,stop(timestampMs:number):unknown}} LiveGameplay */
+/** @typedef {{getSnapshot():{session:{state:string,timestampMs?:number},live?:{joinedAtMs?:number|null}},goLive(positionMs:number):unknown,setLiveEntry(enabled:boolean):unknown,stop(timestampMs:number):unknown}} LiveGameplay */
+
+/** Song position where the start delay is read. */
+const MEASURE_AT_SEC = 5;
 
 /** Audio within this of the station is left alone. */
 const STATION_ALIGNED_MS = 80;
@@ -71,7 +74,7 @@ const STATION_ALIGNED_MS = 80;
  * re-entry (so a later pause or tracking loss rejoins the station), every live countdown re-seeks the
  * playing audio to the station (at most twice, the second allowing for the measured seek latency)
  * and then schedules go afresh, and the song ends at its slot end.
- * @param {{episode:{tries:number,biasMs:number,done:boolean}|null,latencyMs?:number}} state Kept by the caller across songs.
+ * @param {{episode:{tries:number,biasMs:number,done:boolean}|null,latencyMs?:number,measured?:boolean}} state Kept by the caller across songs.
  * @param {{slot:{positionMs?():number,untilStartMs?():number,untilEndMs?():number}|null|undefined,gameplay:LiveGameplay,audio:LiveAudio,beatsMs?:readonly number[],busy:boolean,nowMs:number}} frame
  * @returns {Promise<unknown>|null} The started seek, if any.
  */
@@ -81,14 +84,17 @@ export function followStation(state, { slot, gameplay, audio, beatsMs, busy, now
   if (session.state !== "countdown") state.episode = null;
   const liveCountdown = session.state === "countdown" && Boolean(live);
   if ((session.state === "playing" || liveCountdown) && slot.untilEndMs() <= 0) { gameplay.stop(Math.max(nowMs, Number(session.timestampMs ?? 0))); return null; }
-  if (session.state === "playing" && !live) {
+  if (session.state === "playing") {
     const started = audio.getClockSnapshot();
-    if (!started.playing) return null;
-    // How late this whole song started (or early): start the next one that much sooner (or later).
-    // Unclamped station time: audio may start a little before the slot does.
-    const behindMs = -Number(slot.untilStartMs?.()) - started.positionSeconds * 1000;
-    if (slot.untilEndMs() > 0 && Math.abs(behindMs) < 2000) state.latencyMs = Math.max(0, Math.min(800, (state.latencyMs ?? START_LATENCY_MS) + behindMs));
-    gameplay.setLiveEntry(true);
+    // How late this whole song runs (or early), read once past the silent lead-in so the media start
+    // is included: start the next one that much sooner (or later).
+    if (!state.measured && started.playing && !live?.joinedAtMs && started.positionSeconds >= MEASURE_AT_SEC) {
+      state.measured = true;
+      // Unclamped station time: audio may start a little before the slot does.
+      const behindMs = -Number(slot.untilStartMs?.()) - started.positionSeconds * 1000;
+      if (Math.abs(behindMs) < 2000) state.latencyMs = Math.max(0, Math.min(800, (state.latencyMs ?? START_LATENCY_MS) + behindMs));
+    }
+    if (!live && started.playing) gameplay.setLiveEntry(true);
     return null;
   }
   if (!liveCountdown || busy || typeof audio.seek !== "function") return null;
