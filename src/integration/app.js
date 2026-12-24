@@ -396,6 +396,9 @@ const build = typeof __AEROBEAT_INTEGRATION_SOURCES__ === "undefined" ? null : _
 /** @type {import("./build-identity.js").BuildIdentity} */
 const settingsIdentity = { product: typeof __AEROBEAT_PACKAGE_VERSION__ === "undefined" ? null : __AEROBEAT_PACKAGE_VERSION__, commit: build?.["@aerobeat/web-assembly"] };
 const covers = new Map();
+// Declared with covers: boot reaches the queue before this module finishes evaluating.
+const imageQueue = [];
+let imagesLoading = 0, imageRefreshApp = null;
 // Only flat gameplay uses these parts. The game's existing XR B/A pause owner is unchanged.
 const feverEnvelope = createFeverEnvelope();
 const flatUi = { phase: null, run: null, map: null, session: null, view: null, busy: false };
@@ -1048,8 +1051,6 @@ function largeMenuArtwork(variants) {
 function menuArtwork(url, variants) {
   return state.coverCache ? state.coverCache.small(url, variants) : imageFor(url);
 }
-const imageQueue = [];
-let imagesLoading = 0, imageRefreshApp = null;
 function pumpImages() { while (imagesLoading < 2 && imageQueue.length) imageQueue.shift()(); }
 // One repaint per menu frame however many images arrived; a replaced menu app gets its own.
 function imagesArrived() {
