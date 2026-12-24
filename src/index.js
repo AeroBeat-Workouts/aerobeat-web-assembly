@@ -5475,7 +5475,7 @@ export class AeroGame extends HTMLElement {
       webcamBoxing: presentation === "boxing_collider" && session.purpose === "play" && this.sessionInputKind === "camera" && !this.recordedTestPlayback,
       ghostNotes: (this.workoutModifiers ?? defaultWorkoutModifiers).ghostNotes === true,
       ...(authored && this.xrPresentation ? authoredXrLaneFrames(authored.timeline, nowMs, this.xrPresentation.calibration) : {}),
-      kneeEnabled, kneeHandSequences, kneePresentation: Object.freeze({ sizeScale: kneeLook.sizeScale, speedScale: kneeLook.speedScale, flyInHeightWorldUnits: kneeLook.flyInHeightWorldUnits }),
+      kneeEnabled, kneeHandSequences, kneePresentation: Object.freeze({ sizeScale: kneeLook.sizeScale, speedScale: kneeLook.speedScale, flyInHeightWorldUnits: kneeLook.flyInHeightWorldUnits, guideStartMs: kneeLook.guideStartMs ?? defaultKneeStrikeTuning.look.guideStartMs, guideCurve: kneeLook.guideCurve ?? defaultKneeStrikeTuning.look.guideCurve }),
       timingWindowBeforeMs: timingWindowMs,
       timingWindowAfterMs: timingWindowMs,
       colliderSettings:{...(presentation==="flow"?setup.flowColliderVolume:setup.boxingColliderVolume),visibleWristObstacleRadius:setup.visibleWristObstacleRadius,wristBombColliderScale:setup.wristBombColliderScale},
