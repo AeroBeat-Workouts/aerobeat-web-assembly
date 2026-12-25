@@ -24,18 +24,20 @@ export function attachSharedMenuFraming(menu, host, isMenuVisible, refresh) {
     part.root.setRotation(ctx.cameraRotation);
     part.root.setLocalScale(part.px, part.px, part.px);
   };
+  const overGameplay = () => host.route === 'paused' || host.route === 'between';
   function frameFlatUi() {
     // Keep disabled roots for flat restoration; XR owns placement until exit.
     if (menu.xr.active) return;
-    // Between still runs in game mode. Reclaim the menu view after hosted updates.
-    if (host.active && (host.route === 'between' || host.route === 'results')) {
+    // Results still runs in game mode. Reclaim the menu view after hosted updates.
+    if (host.active && host.route === 'results') {
       camera.setPosition(ctx.cameraPosition);
       camera.setRotation(ctx.cameraRotation);
       const layout = host.kit.layout;
       const fitHeight = Math.max(layout.height, layout.width / (innerWidth / innerHeight));
       camera.camera.fov = 2 * Math.atan(ctx.pxAt(1) * fitHeight / 2) * 180 / Math.PI;
     }
-    const parts = host.active && host.route === 'paused' ? host.screen.parts : [];
+    // Up Next keeps the gameplay camera, so the view does not jump between songs.
+    const parts = host.active && overGameplay() ? host.screen.parts : [];
     const current = new Set(parts);
     if (parts.length && confirmKit === host.kit && confirm) {
       for (const part of confirmKit.items) if (part.name === 'wrist-confirm' && !part.removing) current.add(part);
@@ -75,7 +77,7 @@ export function attachSharedMenuFraming(menu, host, isMenuVisible, refresh) {
   menu.hands?.setWristConfirm?.((primary, other) => {
     if (confirmKit !== host.kit) clearConfirm();
     if (!primary || !other || !host.active || !host.kit || menu.xr.active || menu.moving ||
-        menu.hidden || menu.destroyed || (!isMenuVisible() && host.route !== 'paused')) {
+        menu.hidden || menu.destroyed || (!isMenuVisible() && !overGameplay())) {
       clearConfirm(); return null;
     }
     // Native wrists already use canvas-local CSS pixels. Pause uses its own fitted camera.
@@ -83,7 +85,7 @@ export function attachSharedMenuFraming(menu, host, isMenuVisible, refresh) {
     if (!width || !height) { clearConfirm(); return null; }
     const layout = host.kit.layout;
     const scale = Math.max(layout.width / width, layout.height / height);
-    const project = (x, y) => host.route === 'paused'
+    const project = (x, y) => overGameplay()
       ? { x: layout.width / 2 + (x - width / 2) * scale, y: layout.height / 2 + (y - height / 2) * scale, depth: 1 }
       : menu.designProject(camera.camera.screenToWorld(x, y, 1));
     const a = project(0, 0), b = project(width, height), p = project(other.x, other.y);
