@@ -230,13 +230,14 @@ function fixture(t, withDraw = false, equipmentRayOrigin = undefined, onRecentre
   const drawStart = runtime.indexOf('    drawRay(origin,');
   assert.ok(drawStart >= 0);
   const drawEnd = runtime.indexOf('    prepare:', drawStart);
-  const drawRay = new Function('screen', 'showXrBeam', 'createXrBeam', 'pc', 'app', `
+  const camera = { gammaCorrection: 0 }, warmed = [];
+  const drawRay = new Function('screen', 'showXrBeam', 'createXrBeam', 'pc', 'app', 'camera', `
     const selectorsVisible = true, beams = [], ctx = {}, theme = { id: 'new-years' }; let beamCount = 0;
     // This scroll-grip fixture never starts a world stroke.
     const squeezeIds = new Map(), verbs = { drawing: () => false };
     ${runtime.slice(runtime.indexOf('  const goldRay ='), runtime.indexOf('  xr = createXr('))}
     return ({${runtime.slice(drawStart, drawEnd)}}).drawRay;`)(screen, showXrBeam,
-    () => ({ show: (_, start, end) => lines.push([start.x, end.x]) }), pc, app);
+    () => ({ show: (_, start, end, ink) => ink.a ? lines.push([start.x, end.x]) : warmed.push(camera.gammaCorrection) }), pc, app, camera);
   const rayToDesign = o => {
     const miss = empty || (equipmentRayOrigin && o.x !== 1);
     return visible ? { x: miss ? 400 : 100, y: miss ? 300 : 100, overControl: !miss,
@@ -276,7 +277,7 @@ function fixture(t, withDraw = false, equipmentRayOrigin = undefined, onRecentre
   const cancelGrip = (src = source) => { src.squeezing = false; input.fire('squeezeend', src); };
   const drop = (src = source) => { input.fire('squeeze', src); cancelGrip(src); };
   t.after(() => { verbs.destroy(); api.destroy(); hands.destroy(); device.destroy(); });
-  return { api, xr, input, source, target, selected, arms, states, screen, state, flatUi, frame, press, release, lines,
+  return { camera, warmed, api, xr, input, source, target, selected, arms, states, screen, state, flatUi, frame, press, release, lines,
     grip, drop, cancelGrip, events, verbs, setEmpty(value) { empty = value; }, translate(x) { poseX = x; },
     setVisible(value) { visible = value; }, setPose(value) { pose = value; } };
 }
@@ -362,4 +363,12 @@ test('disabled and hidden-screen presses cannot become later activations while h
   f.release(); f.screen.id = 'hidden'; f.press(); f.screen.id = 'home'; f.frame();
   assert.deepEqual(f.selected, []);
   f.release(); f.press(); assert.deepEqual(f.selected, ['ray']);
+});
+
+test('the hidden VR ray warms its gameplay shader once, invisibly, before the next menu', t => {
+  const f = fixture(t); f.frame();
+  f.lines.length = 0; f.state.mode = 'game'; f.flatUi.phase = 'playing'; f.camera.gammaCorrection = 1;
+  for (let i = 0; i < 3; i++) f.frame();
+  assert.deepEqual(f.warmed, [1]);
+  assert.equal(f.lines.length, 0, 'nothing visible during play');
 });

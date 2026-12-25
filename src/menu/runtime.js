@@ -915,16 +915,21 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     return { point, x: rayS.x, y: rayS.y, depth, overControl: Boolean(best) && !changingTheme && !busy() };
   }
   // On the cream New Year's panels, use the selected ink and slate instead of white.
+  let beamGamma = null;
   const goldRay = new pc.Color(137 / 255, 97 / 255, 0);
   const slateRay = new pc.Color(52 / 255, 69 / 255, 101 / 255);
   xr = createXr({
     pc, app, cam, rig, hands, rayToDesign, equipmentRayOrigin, onEntry: onXrEntry, onRecentre: onXrRecentre,
     drawRay(origin, point, color, active, source) {
       if (theme.id === 'new-years' && source.squeezing && verbs.drawing(squeezeIds.get(source))) return;
-      if (!selectorsVisible || screen.id === 'hidden' || showXrBeam?.() === false) return;
+      const hidden = showXrBeam?.() === false;
+      // Gameplay changes the camera's gamma, which needs its own ray shader. Compile it with one
+      // transparent draw during the countdown, not when the next menu opens between songs.
+      if (!selectorsVisible || screen.id === 'hidden' || (hidden && beamGamma === camera.gammaCorrection)) return;
+      beamGamma = camera.gammaCorrection;
       const beam = beams[beamCount++] ??= createXrBeam(pc, app);
       const ink = theme.id === 'new-years' ? (active ? goldRay : slateRay) : color;
-      ink.a = color.a;
+      ink.a = hidden ? 0 : color.a;
       beam.show(ctx.headPosition, origin, point, ink);
     },
     prepare: () => prewarmMenuXrParticipants({ pc, app, camera, roots: [exitVr, ...marks.map((mk) => mk.entity)] }),
