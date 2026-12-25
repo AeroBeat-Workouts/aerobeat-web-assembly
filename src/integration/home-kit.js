@@ -63,8 +63,14 @@ export function attachSharedMenuFraming(menu, host, isMenuVisible, refresh) {
   // Both native camera and public kit layout run during update. Hit planes are
   // children of these roots, so pixels and native targets move together.
   menu.app.on('prerender', frameFlatUi);
-  const canScroll = () => host.active && isMenuVisible() && !menu.destroyed && !menu.moving &&
-    !(host.route === 'preview' && host.screen?.snapshot?.()?.modal);
+  const canScroll = () => {
+    if (!host.active || !isMenuVisible() || menu.destroyed || menu.moving) return false;
+    const modal = host.route === 'preview' && host.screen?.snapshot?.()?.modal;
+    if (!modal) return true;
+    // Phone Read More suspends the underlying page and owns its own scroll region.
+    return !menu.xr.active && !!host.kit?.metrics?.phonePortrait &&
+      (modal === 'playlist-description' || modal === 'song-description');
+  };
   menu.xr?.setScrollRegions?.(() => canScroll() ? getScrollRegions(menu) : []);
   const canvas = menu.app.graphicsDevice?.canvas;
   let confirm, confirmKit;
