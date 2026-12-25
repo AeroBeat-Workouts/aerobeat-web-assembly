@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**Dec 25, 6:53 AM ET — 0ruxr #1380 (81cf): Home #2313 is building on installed Recent.** 9d8e returned Cookie slot 1 after installed Guest VR passed 8/8 with request logging. Neither bad responses nor page errors recurred. Both Guest runs showed empty history. No console capture; the intermittent texture errors remain a separate P3, not a confirmed fix. See `.review/recent25/guest-textures.md`. Both bpla8 tracker rows passed.
+
+Home UI 29193011 on Assembly 0bea7eb4 entered slot 1 at 6:45 AM ET. Both Flow runs passed. Collect bash-177 under `.review/home25` without readmitting the build. Check Boxing, Guest, both phone widths and uploads, then preflight and get fresh review before install. Hand back to 35d5 for installed Home before Preview.
+
 **Dec 25, 6:40 AM ET — 0ruxr #1380 (81cf): Installed Recent history passed; Guest VR remains open.** 9d8e reports synthetic signed-in desktop 4/4 and emulated VR 8/8. Guest VR passed 7/8 with three saber texture errors. 9d8e retains Cookie slot 1 for a logged Guest rerun. Both hosted saber models match the package. The three images are embedded in the unchanged Setup model. This does not prove browser decoding. See `.review/recent25/guest-textures.md`. Resolve the result and confirm slot return before Home admission.
 
 35d5 confirmed Preview inputs. UI d5a4799 through d7802c4 excluding plans and Assembly e8438c77 through 159b43a6 both passed patch identity and dry-run checks. Apply only after Home installed Guest passes. Give 35d5 separate installed checks for Home and Preview.
