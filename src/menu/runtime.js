@@ -321,7 +321,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
         m.setParameter("uSky", t);
       }
     }
-    m.depthTest = true; m.depthWrite = false; m.cull = pc.CULLFACE_NONE;
+    m.blendType = pc.BLEND_NONE; m.depthTest = true; m.depthWrite = false; m.cull = pc.CULLFACE_NONE; // "Sky late" is opaque-only
     m.stencilFront = m.stencilBack = new pc.StencilParameters({ func: pc.FUNC_EQUAL, ref: 0 });
     m.update();
     return m;
