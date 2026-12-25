@@ -2,7 +2,15 @@
 
 Dec 18, 2026 · aerobeat-web-assembly-xyquq #1933 · owner session-a6479cff-da53-4f1a-9b6c-ea32ca4227c1 for bb75 · goal cap Maximum safe integer. Derrick approved feia6 at 10:46 AM ET; approval and Create correction recorded verbatim and summarized respectively on xyquq. Build approved by bb75. Backend 2 confirmed the installed API at 5:44 PM ET: 4fcda894, revision 0e4791d8-8b6a-40bb-9e2a-5847336f332f, health 6/6 before and after. Both Latest Guest Preview and Search checks passed. Mix points and whole-song accuracy verified locally. 467 integrated 79288db6 in 878a3fc7. Next: confirm served Mix Results and capture scheduled playlist Results, reopened Personal and matching Global response/render (55fdl #1904 and 55fdl.3 #1911). Installed score retention, authorized uploads and catalog reconciliation remain open. Accuracy explained (owum2); no scoring change. Spark-D synthetic upload and score retention passed locally. No Pico builds or services tonight. Guest Search 570 completed on local Game 5bad5295 with installed reads. Review the scored flow independently before asking 467 to publish. Keep synthetic score writes on the isolated local service only. Keep playlist boards accessible. Bases from 467: Game 2609a820, SDK 4a9e8d42, Demo adb14347. Topic review/xyquq-song, Demo review/xyquq-demo. No deployment or independent shared workouts.
 
-## Current work — Dec 25, 3:44 AM ET
+## Current work — Dec 25, 4:11 AM ET
+
+**Privacy #2281 KEEP.** bb75 approved `9153083a` over `d9d1d1d4`. Final revision `8fef1dbb-e9ac-4b89-a3a2-e5163e4f7b3a` verified. One signed check returned 15 partial and 14 plain entries, zero standalone markers as expected, and revoked the session. No second check. Watch: 108 invocations, 92 Gateway requests, zero errors, throttles or 5xx. This confirms Recent compatibility, not live Friends visibility. Next: bpla8.1 #2279 rebuild on this ZIP, fresh review and separate GO.
+
+**Privacy review — 3:52 AM ET.** Fresh reviewer `e649437e-16a2-4802-b6c8-2d350c93b7ad` passed `9153083a` on `d9d1d1d4` (27/27 vs 24/27 baseline). Only the intended privacy changes differ. Private IDs stayed out of shared views; owner credit, Recent, public activity and existing history were preserved. Lead confirmed 20/20 packaged checks. Requested separate bb75 GO including the limited signed Recent check. No deployment yet.
+
+**Historical migration held for Derrick’s spend approval.** Runner `8aacd51` passed independent offline review (11/11, including refusal at 9,248 eligible rows). Lead confirmed 33/33 expanded tests. No live migration, even for the first ten. bb75 will ask Derrick. Only run after authorization, outside nightly, under the accepted limits below.
+
+### Daily release — 3:44 AM ET
 
 **Daily readiness z4oj6 KEEP.** bb75 approved the reviewed `d9d1d1d4` code only. Both locks, precheck and double pins passed. Final revision `a695a206-b8e2-403c-a38e-9c3f71f64982` active and successful. Watch plus ingestion: 16 Lambda invocations, zero errors or throttles, no Gateway samples. No sign-in, manual invocation or config change. Live nightly behavior is not yet demonstrated.
 
