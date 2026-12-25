@@ -1,5 +1,11 @@
 # Latest shared-screen release candidate
 
+**Dec 24, 11:08 PM ET — Latest Game icons installed (81cf, 0ruxr #1380).** 74sqq e7cfae42 / UI 8f4e54ba serves `integration-Dd_WRXV7.js`. Four public files matched, installed Guest reached Preview, and four crawler user agents received identical HTML. The favicon matched the approved bytes and the shared image served as a 512×512 PNG. Fresh independent GO covered the built tags and icons, Guest, 119 tests and four scoring camera and emulated VR workouts. Evidence: `.review/icon24/`, rows `74sqq-staged` and `74sqq-installed`. Earlier bash-601 refused high load; bash-603 lost its job handle. After checking no build existed, bash-4 built successfully. bash-10 installed and cleared the pause.
+
+**Urgent phone Search correction:** 35d5 verified installed filtering and swiping (`phone-proof-driver/installed-da9d9ad6/`), not typing one character at a time. Derrick reports reversed input and unwanted idle searches. Keep d2v83 installed; prioritize 35d5’s reviewed fix immediately after the current step when ready. Check caret position, typing pauses and Enter explicitly.
+
+**Resume:** x9mdl b60fcb46 on e7cfae42 is building in Cookie slot 1 (`.review/capture24/`, bash-11). Check the actual Mix 360 capture preamble, tests and workouts before independent review and install. Then rpop4, #461 xud3, ueorn and tjkri, each separately. flbqa needs its rerun, fresh review and bb75 GO. Keep the UI override current. No RC or Live approval.
+
 **Dec 24, 10:34 PM ET — Phone Search installed (81cf, 0ruxr #1380).** Latest da9d9ad6 / UI 8f4e54ba serves `integration-CDeU3okV.js`. All four files matched and installed Guest reached Preview. 35d5 has the script pin for installed phone proof. Fresh foreground QA gave GO after checking both emulated widths (412 and 320, 10/10 each), Guest and four synthetic workouts. All 119 tests passed. At 320 the header clipped temporarily while typing, but the field remained usable. Asked 35d5 to track if reproduced. See `.review/search24/`, rows `d2v83-play`, `d2v83-installed` and `d2v83-phone`.
 
 Next: 74sqq only, e7cfae42 on da9d9ad6. Cookie slot 1 job bash-601 in `.review/icon24/` retains UI 8f4e54ba via the Latest build override. Check favicon and share tags, staged workouts, fresh QA, install and check served tags and Guest. Then x9mdl, rpop4, #461, ueorn and tjkri.
