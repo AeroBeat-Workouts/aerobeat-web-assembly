@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**Dec 25, 8:22 AM ET — 0ruxr #1380 (81cf): installed Preview verified.** On emulated phone, 35d5 passed Guest Home → Preview → song editor → Close → Settings → Global, then Library → Daily → first result → Preview. Confirmed build Ln7x5gMh, Global selected, and Library highlighted over dimmed Preview in `phone-proof-driver/installed-Ln7x5gMh-game/{guest.log,board.png,library-preview-menu.png}`. This proves navigation, not populated scores. Slot returned.
+
+Next: restack r9y3j on 4a167fea, retaining bfb876ed UI. Check forced bomb feedback in emulated VR and compare haptics tests to Preview before fresh review and installation. Tracker rows `r9y3j-staged` and `r9y3j-installed`.
+
 **Dec 25, 8:17 AM ET — 0ruxr #1380 (81cf): be65s Preview installed on Latest Game.** 35d5 has Cookie slot 1 for installed Guest Home and Library Daily → Preview and hamburger checks. Confirm that evidence before moving to r9y3j. Assembly menu-integration 4a167fea and UI main bfb876ed preserve the supplier patches exactly on installed Home. Four served hashes matched. Installed Guest reached Preview on Ln7x5gMh without page errors.
 
 Fresh independent review gave GO for the staged build. Both emulated phones passed 9/9 on the continuous playlist, Settings and scoreboard page. Desktop and emulated VR passed 5/5 each with identical Preview screenshots to Home. Global scores were unavailable and the 320px capture showed tabs, not the whole score body. Four short synthetic workouts scored. Core 252/255 retained only the three of78j failures. Fixed the test label to read the candidate revision from latest.json and repeated Guest on unchanged bytes. Evidence: `.review/preview25/{results,shots,staged.log,installed.log,edge.log}`; rows `be65s-staged` and `be65s-installed`.
