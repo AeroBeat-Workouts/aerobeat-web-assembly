@@ -9,9 +9,14 @@ export function createArDevice(nav = globalThis.navigator) {
   const handheld = !HEADSET.test(agent) && (HANDHELD.test(agent) ||
     // iPads and Android tablets in desktop mode name a Mac or Linux PC, but have a touch screen.
     (/Macintosh|X11; Linux/.test(agent) && nav.maxTouchPoints > 1));
-  let headset = false;
+  let headset = HEADSET.test(agent);
   const ready = handheld && nav.userAgentData?.getHighEntropyValues
-    ? nav.userAgentData.getHighEntropyValues(['formFactors']).then((/** @type {any} */ v) => { headset = Boolean(v?.formFactors?.includes('XR')); }, () => {}) : Promise.resolve();
-  return { ready, allowed: () => !handheld || headset };
+    ? nav.userAgentData.getHighEntropyValues(['formFactors']).then((/** @type {any} */ v) => { if (v?.formFactors?.includes('XR')) headset = true; }, () => {}) : Promise.resolve();
+  const kind = () => headset ? 'headset' : handheld ? 'handheld' : 'desktop';
+  return { ready, kind, allowed: () => kind() !== 'handheld' };
 }
+/** Modes the first screen offers before Show all options. Only the live XR check can add VR on a computer.
+ * @param {string} kind @param {boolean} vrAvailable */
+export const defaultModes = (kind, vrAvailable) => kind === 'headset' ? ['vr', 'ar']
+  : kind === 'desktop' && vrAvailable ? ['webcam', 'vr', 'mouse'] : ['webcam', 'mouse'];
 export const arDevice = createArDevice();

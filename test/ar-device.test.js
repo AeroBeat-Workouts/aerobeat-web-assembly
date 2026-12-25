@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createArDevice } from '../src/integration/ar-device.js';
+import { createArDevice, defaultModes } from '../src/integration/ar-device.js';
 const allowed = async (userAgent, more = {}) => { const d = createArDevice({ userAgent, ...more }); await d.ready; return d.allowed(); };
 const factors = formFactors => ({ userAgentData: { getHighEntropyValues: async () => ({ formFactors }) } });
 test('AR is offered on headsets and PCs, never on phones or tablets', async () => {
@@ -18,4 +18,17 @@ test('AR is offered on headsets and PCs, never on phones or tablets', async () =
   assert.equal(await allowed('Mozilla/5.0 (X11; Linux x86_64; Quest 3) OculusBrowser/38.0 Chrome/132.0 VR Safari/537.36'), true);
   assert.equal(await allowed('Mozilla/5.0 (Linux; Android 12; Quest 2) OculusBrowser/38.0 Chrome/132.0 Mobile VR Safari/537.36'), true);
   assert.equal(await allowed('Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140.0.0.0 Safari/537.36'), true);
+});
+
+test('each device type starts with the modes it can really use', async () => {
+  const kind = async (userAgent, more = {}) => { const d = createArDevice({ userAgent, ...more }); await d.ready; return d.kind(); };
+  assert.equal(await kind('Mozilla/5.0 (X11; Linux x86_64; Quest 3) OculusBrowser/38.0 Chrome/132.0 VR Safari/537.36'), 'headset');
+  assert.equal(await kind('Mozilla/5.0 (Linux; Android 10; Pico 4) PicoBrowser/3.3 Chrome/105.0 VR Safari/537.36'), 'headset');
+  assert.equal(await kind('Mozilla/5.0 (Linux; Android 14; K) Chrome/140.0 Mobile Safari/537.36', factors(['XR'])), 'headset');
+  assert.equal(await kind('Mozilla/5.0 (Linux; Android 14; K) Chrome/140.0 Mobile Safari/537.36', factors(['Mobile'])), 'handheld');
+  assert.equal(await kind('Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140.0 Safari/537.36', { maxTouchPoints: 10 }), 'desktop', 'Legion Go on Windows');
+  assert.deepEqual(defaultModes('headset', false), ['vr', 'ar']);
+  assert.deepEqual(defaultModes('desktop', false), ['webcam', 'mouse']);
+  assert.deepEqual(defaultModes('desktop', true), ['webcam', 'vr', 'mouse']);
+  assert.deepEqual(defaultModes('handheld', true), ['webcam', 'mouse'], 'phones never lead with VR');
 });
