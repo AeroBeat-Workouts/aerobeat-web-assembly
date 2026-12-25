@@ -60,8 +60,33 @@ const SABER_GRIP_OFFSET = equipmentEulerDegreesToQuaternion({ x: 0, y: 90, z: 0 
  * OculusVRExtraOffset). Tracked hands keep the blade along the fingers.
  */
 export const xrSaberGripTiltDeg = 45;
-/** @param {number} tiltDeg @returns {import("@aerobeat/web-contracts").AeroEquipmentQuaternion} */
-const saberGripOffset = (tiltDeg) => tiltDeg === 0 ? SABER_GRIP_OFFSET : multiplyEquipmentQuaternions(equipmentEulerDegreesToQuaternion({ x: -tiltDeg, y: 0, z: 0 }), SABER_GRIP_OFFSET);
+/**
+ * Saber tuning build only (review/saber-tune, aerobeat-web-renderer-fpq): a held controller's saber rotation
+ * in grip space, applied on top of the grip pose: pitch about grip X (positive leans the blade from grip -Z
+ * toward grip -Y, the xrSaberGripTiltDeg direction), then yaw about grip Y, then roll about grip Z (the handle). offsetCm slides the
+ * whole saber along its blade (+ toward the tip). The right hand mirrors yaw and roll. Collider and visual
+ * both come from judgeGrip, so they share these values. Only the tuning page calls setXrSaberGripTuning;
+ * the default is the Latest pose (pitch = xrSaberGripTiltDeg).
+ * @typedef {Readonly<{pitchDeg:number,yawDeg:number,rollDeg:number,offsetCm:number}>} XrSaberGripTuning
+ */
+/** @type {XrSaberGripTuning} */
+export const xrSaberGripTuningDefault = Object.freeze({ pitchDeg: xrSaberGripTiltDeg, yawDeg: 0, rollDeg: 0, offsetCm: 0 });
+/** @type {XrSaberGripTuning} */
+let saberGripTuning = xrSaberGripTuningDefault;
+/** @returns {XrSaberGripTuning} */
+export function getXrSaberGripTuning() { return saberGripTuning; }
+/** @param {Partial<XrSaberGripTuning>} tuning @returns {XrSaberGripTuning} */
+export function setXrSaberGripTuning(tuning) {
+  const next = { ...saberGripTuning, ...tuning };
+  if (![next.pitchDeg, next.yawDeg, next.rollDeg, next.offsetCm].every(finite)) throw new TypeError("xr_saber_grip_tuning_invalid");
+  saberGripTuning = Object.freeze({ pitchDeg: next.pitchDeg, yawDeg: next.yawDeg, rollDeg: next.rollDeg, offsetCm: next.offsetCm });
+  return saberGripTuning;
+}
+/** Saber local -> grip rotation for one hand: pitch about grip X, then yaw about grip Y, then roll about grip Z (the handle); the right hand mirrors yaw and roll. @param {XrSaberGripTuning} tuning @param {"left"|"right"} hand */
+function saberGripRotation(tuning, hand) {
+  const mirror = hand === "right" ? -1 : 1;
+  return multiplyEquipmentQuaternions(equipmentEulerDegreesToQuaternion({ x: -tuning.pitchDeg, y: tuning.yawDeg * mirror, z: tuning.rollDeg * mirror }), SABER_GRIP_OFFSET);
+}
 const DEFAULT_SCALE = Object.freeze({ flow: 2, boxing: 0.75 });
 /** Beat Saber-like saber in VR: the blade tip ~1 m from the grip, the hilt centred in the hand. */
 export const xrSaberTipFromGripM = 1.0;
@@ -144,18 +169,22 @@ function isGripPose(grip) {
 /**
  * Judge-space equipment point and orientation for one grip.
  * @param {"flow"|"boxing"} mode @param {XrGripPose} grip @param {Readonly<XrCalibration>} calibration @param {boolean} [controller] The grip is a held controller (not a tracked hand).
- * @param {number} [saberTiltDeg] A held controller's blade tilt from grip -Z toward grip -Y.
+ * @param {XrSaberGripTuning} [tuning] A held controller's saber rotation and offset in grip space.
+ * @param {"left"|"right"} [hand]
  */
-function judgeGrip(mode, grip, calibration, controller = false, saberTiltDeg = xrSaberGripTiltDeg) {
+function judgeGrip(mode, grip, calibration, controller = false, tuning = saberGripTuning, hand = "left") {
   const orientation = normalizeEquipmentQuaternion(grip.orientation);
   // Glove: a held controller's fist is centred on the grip (the visible glove wraps it, 5ovqk);
   // a tracked hand keeps the knuckles ahead of the palm. Saber: its root behind the grip along the blade,
-  // so the hilt is centred in the hand; a held controller's blade leans toward the arm (fpq).
-  const tilt = mode === "flow" && controller ? saberTiltDeg * Math.PI / 180 : 0;
-  const forward = mode === "boxing" ? rotate(orientation, { x: 0, y: 0, z: controller ? 0 : -xrGloveForwardOffsetM }) : rotate(orientation, { x: 0, y: SABER_ROOT_BEHIND_GRIP_M * Math.sin(tilt), z: SABER_ROOT_BEHIND_GRIP_M * Math.cos(tilt) });
+  // so the hilt is centred in the hand; a held controller's blade follows the grip tuning (fpq).
+  const saberHeld = mode === "flow" && controller;
+  const gripRotation = saberHeld ? saberGripRotation(tuning, hand) : SABER_GRIP_OFFSET;
+  const blade = saberHeld ? rotate(gripRotation, { x: 1, y: 0, z: 0 }) : { x: 0, y: 0, z: -1 };
+  const along = saberHeld ? tuning.offsetCm / 100 - SABER_ROOT_BEHIND_GRIP_M : -SABER_ROOT_BEHIND_GRIP_M;
+  const forward = mode === "boxing" ? rotate(orientation, { x: 0, y: 0, z: controller ? 0 : -xrGloveForwardOffsetM }) : rotate(orientation, { x: blade.x * along, y: blade.y * along, z: blade.z * along });
   const point = xrPointToJudge(calibration, { x: grip.position.x + forward.x, y: grip.position.y + forward.y, z: grip.position.z + forward.z });
   const judgeOrientation = xrOrientationToJudge(calibration, orientation);
-  return Object.freeze({ point, orientation: mode === "flow" ? multiplyEquipmentQuaternions(judgeOrientation, saberGripOffset(tilt === 0 ? 0 : saberTiltDeg)) : judgeOrientation });
+  return Object.freeze({ point, orientation: mode === "flow" ? multiplyEquipmentQuaternions(judgeOrientation, gripRotation) : judgeOrientation });
 }
 
 /**
@@ -186,11 +215,12 @@ export function xrEquipmentFrame(options) {
   const calibration = options.calibration ?? createXrCalibration();
   const scale = options.scale ?? (mode === "flow" ? xrSaberScale(calibration) : DEFAULT_SCALE[mode]);
   if (options.activeHand !== undefined && options.activeHand !== null && options.activeHand !== "left" && options.activeHand !== "right") throw new TypeError("xr_active_hand_invalid");
-  const saberTiltDeg = options.saberGripTiltDeg ?? xrSaberGripTiltDeg;
-  if (!finite(saberTiltDeg)) throw new TypeError("xr_saber_grip_tilt_invalid");
+  if (options.saberGripTiltDeg !== undefined && !finite(options.saberGripTiltDeg)) throw new TypeError("xr_saber_grip_tilt_invalid");
+  // A replayed capture names its recorded tilt; live frames use the current grip tuning.
+  const saberTuning = options.saberGripTiltDeg === undefined ? saberGripTuning : Object.freeze({ pitchDeg: options.saberGripTiltDeg, yawDeg: 0, rollDeg: 0, offsetCm: 0 });
   const selectedHands = options.activeHand ? [options.activeHand] : /** @type {const} */ (["left", "right"]);
   if (selectedHands.some((hand) => !isGripPose(grips?.[hand]))) return null;
-  const hands = selectedHands.map((hand) => Object.freeze({ role: /** @type {"left_wrist"|"right_wrist"} */ (`${hand}_wrist`), ...judgeGrip(mode, /** @type {XrGripPose} */ (grips[hand]), calibration, options.controllers?.[hand] === true, saberTiltDeg) }));
+  const hands = selectedHands.map((hand) => Object.freeze({ role: /** @type {"left_wrist"|"right_wrist"} */ (`${hand}_wrist`), ...judgeGrip(mode, /** @type {XrGripPose} */ (grips[hand]), calibration, options.controllers?.[hand] === true, saberTuning, hand) }));
   const anchors = Object.freeze(hands.map(({ role, point }) => {
     const x = (point.x + 0.5) / 4; const y = (2.5 - point.y) / 3;
     const onGrid = x >= 0 && x <= 1 && y >= 0 && y <= 1;
