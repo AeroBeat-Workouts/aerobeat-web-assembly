@@ -795,7 +795,7 @@ async function skipPreparingSong() {
   if (!next) { await exitActiveWorkout(); return; }
   if (!await stopHostedForNavigation(run)) return;
   // A skipped, unplayed song has no invented score or completion record.
-  run.position += 1; run.map = next;
+  run.position += 1; run.map = next; run.afterCompletedSong = false;
   void playSong(run);
 }
 async function exitActiveWorkout() {
