@@ -1647,7 +1647,7 @@ test('unified queued start binds native incoming observer only after owned ready
   const play = source.slice(source.indexOf('async function playSong('), source.indexOf('async function playDownloaded('));
   assert.match(play, /await playLibrarySong\(run, selection, options, check\);\s*check\(\);/);
   assert.match(play, /if \(!owns\(\)\) return;\s*run\.preparation = null;\s*run\.hostedStarted = true;\s*say\(""\);\s*mountFlatGameplay\(run\);/);
-  assert.match(play, /const playOptions = \{ \.\.\.options, purpose: run\.purpose, awaitReady: true \}/);
+  assert.match(play, /const playOptions = \{ \.\.\.options, purpose: run\.purpose, awaitReady: true, afterCompletedSong \}/);
   assert.match(play, /mountFlatGameplay\(run\);\s*scheduleNextSong\(run\);/, 'next-song prep is armed only after the owned ready start');
   assert.match(play, /if \(run\.xr\) await game\.playInHostedVr\(host, selection, playOptions\);\s*else await game\.playInHosted\(host, selection, playOptions\);\s*check\(\);/);
 });
