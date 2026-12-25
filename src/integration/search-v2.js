@@ -97,6 +97,13 @@ export function renderSearchV2(kit, initial, actions) {
   const keepFacets = (next, key = facetTab) => { facets = next; facetTab = key; actions.rememberFacets?.(facets, facetTab); };
   const model = () => view.model ?? { ...searchScreenModel(view, actions.imageFor, draft, typing, facets), submitted };
   const refresh = () => { if (!removed) body?.update(model()); };
+  const submitDraft = (finish = refresh) => {
+    if (removed) return;
+    const query = draft;
+    submitted++;
+    finish();
+    actions.search?.(query);
+  };
   const requestQuery = actions.requestQuery && ((value, part, input) => {
     const token = ++epoch; typing = true; draft = value; refresh();
     const active = () => !removed && token === epoch && typing;
@@ -117,11 +124,9 @@ export function renderSearchV2(kit, initial, actions) {
         },
         onSubmit(value, { entered = false } = {}) {
           if (!active()) return;
-          if (entered) submitted++;
-          const query = typeof value === 'string' ? value.slice(0, 256) : draft;
-          draft = query;
-          close();
-          if (entered) actions.search?.(query);
+          if (typeof value === 'string') draft = value.slice(0, 256);
+          if (entered) submitDraft(close);
+          else close();
         },
         onCancel() { if (active()) close(); },
       });
@@ -132,6 +137,7 @@ export function renderSearchV2(kit, initial, actions) {
   return withPrimaryChrome(kit, initial, actions, 'search', () => {
     body = createSearchScreen({ kit }, { model: model(), actions: {
       requestQuery,
+      submitQuery: () => submitDraft(),
       selectFilter(key, id, part, input) {
         if (key === 'tag') { facetTab = 'tag'; actions.rememberFacets?.(facets, facetTab); return actions.setTags?.(id === '' ? [] : view.tags?.includes(id) ? view.tags.filter(t => t !== id) : [...(view.tags ?? []), id], part, input); }
         if (!['genre', 'artist', 'creator', 'time', 'source'].includes(key)) return;

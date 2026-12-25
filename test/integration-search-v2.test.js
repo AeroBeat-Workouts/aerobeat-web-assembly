@@ -39,7 +39,17 @@ test('public Search formats genuine provider facts, unknown bookmark and unsuppo
   assert.equal(model.detail.items.find(item=>item.selected).id,'hash-0');
   const part=f.press('search-result-0');assert.deepEqual(f.calls,[['openResult','actual-0',part,{source:'native'}]]);
   assert.equal(f.find('search-song-0'),undefined);assert.equal(f.find('search-workout'),undefined);
-  assert.equal(f.find('search-version-0'),undefined,'no legacy row aliases');assert.equal(f.find('search-submit'),undefined,'native keyboard submit is the only submission control');
+  assert.equal(f.find('search-version-0'),undefined,'no legacy row aliases');
+});
+test('6ddo6: the magnifier closes input and submits the retained draft once', t => {
+  const f = fixture(t);
+  f.press('search-field');
+  const session = f.sessions[0];
+  session.request.onChange('boxing');
+  f.press('search-submit');
+  assert.equal(session.cleanups, 1);
+  session.request.onSubmit('boxing', { entered: false });
+  assert.deepEqual(f.calls, [['search', 'boxing']]);
 });
 test('Search checks original songs and unwrapped playlists against shared history only', t => {
   const { view } = fixture(t);
