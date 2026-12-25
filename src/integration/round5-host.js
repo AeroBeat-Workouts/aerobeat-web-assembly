@@ -41,6 +41,12 @@ export function createRound5Host({ menu, pc, makeKit = createKit, makeSharedKit 
     get route() { return route; },
     get kit() { return kit; },
     get screen() { return screen; },
+    /** Creates the shared kit ahead of the first page, so its programs link while the menu loads. */
+    prewarm() {
+      if (disposed || kit) return;
+      kit = makeSharedKit(menu, pc); kitFactory = makeSharedKit;
+      kit.prewarm?.();
+    },
     show(id, build) {
       if (disposed) return;
       if (typeof build !== 'function') throw new Error('This menu page is not available.');
@@ -49,11 +55,17 @@ export function createRound5Host({ menu, pc, makeKit = createKit, makeSharedKit 
       // kit-local. Stage new parts without clearing the usable previous page.
       const candidate = kit && kitFactory === factory ? kit : factory(menu, pc);
       const previousParts = new Set(candidate.items);
+      // A page asks for its own budget; never inherit the previous page's.
+      candidate.paintBudget = null;
       let next;
       try {
-        next = build(candidate);
-        if (!next || typeof next.reveal !== 'function') throw new Error('This menu page could not render.');
-        next.reveal({ delay: 0.15 });
+        const open = () => {
+          next = build(candidate);
+          if (!next || typeof next.reveal !== 'function') throw new Error('This menu page could not render.');
+          next.reveal({ delay: 0.15 });
+        };
+        // zyfct: order the draw list once per screen, not once per part.
+        if (candidate.batch) candidate.batch(open); else open();
       } catch (error) {
         next?.remove?.();
         if (candidate !== kit) candidate.dispose();
