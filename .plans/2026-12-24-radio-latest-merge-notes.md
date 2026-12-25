@@ -20,3 +20,13 @@ Latest: assembly `2542a873`, web-ui `4fe638f1`, renderer `f8e3260a`, gameplay `8
 - Bookmark: grid tiles paint no bookmark mark. A change to the Bookmarks list rebuilds the grid. The bookmark icon is on Preview.
 
 `web-ui scripts/validate-menu-kit-api.js` checks all four.
+
+## Integration merge onto the sm00j bases (Dec 25, branch `radio/sm00j-integration`)
+
+Bases: assembly `f4c6efed`, web-ui `766427e5`, renderer `987130fa`, gameplay `ab374f62`. These bases are not final.
+
+- web-ui `search-grid.js`: take Latest's `page` option and batched build, keep Radio's `peek` and `place()` wrapper.
+- web-ui `search.js`: keep `b.lock?.()` inside Latest's skip-when-hidden redraw; lock rows keep `paintOnShow`. `peek` is off on phones (one scrolling page).
+- renderer and gameplay `package.json`: keep both sides' check scripts.
+- renderer `gameplay-scene-model.js`: keep `livePreview` and `liveExcludedThroughMs` on the frame type.
+- gameplay `session-coordinator.js`: keep Latest's reused snapshot records and Radio's `live` field.
