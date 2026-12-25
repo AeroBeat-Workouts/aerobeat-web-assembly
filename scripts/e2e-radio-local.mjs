@@ -13,6 +13,7 @@
 //   1  whole, ends on its own            -> completed post
 //   2  whole, ends on its own            -> completed post
 //   3  quit during the song              -> partial, not completed
+//   11 a new run on the last slot, ends by itself -> completed post; Recent checked before and after a reload
 // Exit code 0 only when every check passes.
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -232,8 +233,11 @@ let inXr = false;
 /** Mouse click on a flat page; in VR the part's own select, as the controller ray would call it. */
 async function press(key, direct = inXr) {
   if (!await ready(key, 60_000)) throw new Error(`no part ${key} on ${await route()}: ${(await keys()).join(',')}`);
-  if (direct) await page.evaluate(k => { const it = [.../** @type {any} */ (window).__integration.round5.kit.items].find(x => x.key === k && x.alive && !x.removing); it.onSelect(it, 'ray'); }, key);
-  else {
+  if (direct) {
+    const selected = await page.evaluate(k => { const it = [.../** @type {any} */ (window).__integration.round5.kit.items].find(x => x.key === k && x.alive && !x.removing);
+      if (typeof it.onSelect !== 'function') return false; it.onSelect(it, 'ray'); return true; }, key);
+    if (!selected) return pressVr(key);
+  } else {
     const p = await page.evaluate(k => { const m = /** @type {any} */ (window).__integration.menu, q = [.../** @type {any} */ (window).__integration.round5.kit.items].find(x => x.key === k && x.alive && !x.removing);
       const c = m.app.graphicsDevice.canvas, b = c.getBoundingClientRect(), t = m.context.camera.camera.worldToScreen(q.root.getPosition());
       return { x: b.left + t.x * b.width / c.width, y: b.top + t.y * b.height / c.height }; }, key);
@@ -292,6 +296,15 @@ async function openLibrary(filter) {
 const RECENT_FILTER = 0, STATIONS_FILTER = 5;
 const waitPosts = async (n, ms) => { const end = Date.now() + ms; while (posts.length < n && Date.now() < end) await sleep(500); return posts.length >= n; };
 const sessionState = () => page.evaluate(() => { const x = /** @type {any} */ (window).__integration, g = x.game.graph.gameplay.getSnapshot(); return { mode: x.state.mode, state: g.session.state, slot: x.state.run?.playlist?.station?.slot ?? null, error: x.game.lastError?.message ?? null }; });
+
+async function checkRecent(when) {
+  await openLibrary(RECENT_FILTER);
+  await sleep(4000); await shot(`recent-${when}-reload`);
+  const recent = await page.evaluate(() => ({ tiles: [.../** @type {any} */ (window).__integration.round5.kit.items].filter(i => i.alive && !i.removing && /^search-result-\d+$/.test(i.key ?? '')).map(i => i.readPlaylist?.().name ?? i.key),
+    device: localStorage.getItem('aerobeat.recent.v1:e2e-radio') }));
+  step(`Recent ${when} the reload shows only the control playlist`, recent.tiles.length === 1 && recent.tiles[0] === control.title, JSON.stringify(recent.tiles));
+  step(`the on-device Recent list holds no station play ${when} the reload`, !/station:|e2e\d/u.test(recent.device ?? ''), recent.device ?? 'empty');
+}
 
 try {
   await open();
@@ -353,16 +366,28 @@ try {
   const playedSec = posts.reduce((total, body) => total + (body.durationSec ?? 0), 0);
   step('the quit run is a partial exit of at least 60 s', posts[QUIT_SLOT]?.partial === true && playedSec >= 60, `${playedSec} s over ${posts.length} songs`);
 
+  // A whole station run that ends by itself: the last slot of the schedule has nothing after it.
+  // This is the run that records the host's last workout.
+  await press('results-home');
+  await openLibrary(STATIONS_FILTER);
+  await press('search-result-0');
+  if (!await until(() => /** @type {any} */ (window).__integration.round5.route === 'station', null, 30_000)) throw new Error(`no station Preview, on ${await route()}`);
+  const last = schedule.slots.length - 1;
+  skewMs = skewInto(schedule, last, -20, Date.now());
+  await press('preview-workout-cta');
+  step('the last slot posts as a whole song', await waitPosts(5, 150_000), JSON.stringify(await sessionState()));
+  step('the whole station run ends by itself', await until(() => /** @type {any} */ (window).__integration.state.mode === 'menu', null, 60_000), JSON.stringify(await sessionState()));
+  const whole = posts[4] ?? {};
+  step('its post is completed, not partial, from the start', whole.slot === last && whole.completed === true && whole.partial === false && whole.joinedAtSec === 0, JSON.stringify(whole));
+  await sleep(3000);
+  if (await ready('results-home', 10_000)) await press('results-home');
+
   // Recent: station plays stay out, both from the server history and the on-device list.
+  await checkRecent('before');
   inXr = false;
   await open();
   await setup();
-  await openLibrary(RECENT_FILTER);
-  await sleep(4000); await shot('recent');
-  const recent = await page.evaluate(() => ({ tiles: [.../** @type {any} */ (window).__integration.round5.kit.items].filter(i => i.alive && !i.removing && /^search-result-\d+$/.test(i.key ?? '')).map(i => i.readPlaylist?.().name ?? i.key),
-    device: localStorage.getItem('aerobeat.recent.v1:e2e-radio') }));
-  step('Recent shows only the control playlist, no station play', recent.tiles.length === 1 && recent.tiles[0] === control.title, JSON.stringify(recent.tiles));
-  step('the on-device Recent list holds no station play', !/station:|e2e\d/u.test(recent.device ?? ''), recent.device ?? 'empty');
+  await checkRecent('after');
   step('no 4xx or 5xx response', bad.length === 0, bad.join('; '));
   step('no page error', errors.length === 0, errors.slice(0, 5).join('; '));
   step('no external request attempted', blocked.size === 0, [...blocked].join(', '));
