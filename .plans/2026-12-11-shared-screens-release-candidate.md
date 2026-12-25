@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**Dec 25, 5:50 PM ET — 0ruxr #1380, 81cf:** Hold sm00j installation. The staged logo build f4c6efed / 766427e5 (6QeguieF) passed Guest and all four silent workouts. See `.review/logo25/shots/merged-*.json`. 9d8e reports the logo and heading fit, but after turning 90° and leaving VR the flat screen showed only sea and sky. Next: compare the same exit on Ccsyt9JV and turn the start menu separately. Do not attribute this to the logo without that comparison. Require fresh review and repeat affected checks after installation. C/D 8d872323 is prepared, not admitted.
+
+**16 Radio:** da7f reports b4190c47 preserves Recent exclusions after review. Quit remains unproven. Repeat on the final C/D and sky base with fresh review and explicit bb75 clearance. Pro pool 3, fallback 4 only.
+
 **Dec 25, 5:27 PM ET — 0ruxr #1380:** Installed ici5y ea335880 / 6e89cde4 on Latest. Load recovered. On the staged build, 9d8e measured only Aqua Sans and zero overflow or page errors on eight views including VR privacy. Reviewer 2b8e9bb1 inspected all eight plus Home and Preview and gave GO. No physical device, phone camera controls or music rights capture claimed. Installed Ccsyt9JV matched all four hashes, Guest passed and emulated VR Flow scored 27,250 across 153 judgments without errors. See `.review/font25/installed.log`, `shots/installed-vr-flow.json` and 9d8e’s `font3` captures. Deployment pause cleared.
 
 Logo f4c6efed / 766427e5 staging in `.review/logo25`. Next: give 9d8e the exact staged package. Verify a silent workout exit turned 90° and separately turn the VR menu with the logo visible, since leaving VR resets facing. Preserve Radio exclusion from Recent per bb75.
