@@ -246,7 +246,11 @@ export function renderLibraryV2(kit, initial, actions) {
     if (!missing.length) return;
     const details = await beatsaverDetails([{ songs: missing }], fetch);
     if (!current()) return;
-    for (const map of missing) map.cover = details.get(map.mapId.toLowerCase())?.cover ?? null;
+    for (const map of missing) {
+      const detail = details.get(map.mapId.toLowerCase());
+      map.cover = detail?.cover ?? null;
+      if (!map.description && detail?.description) map.description = detail.description;
+    }
     if (details.size) refresh();
   }
   return withPrimaryChrome(kit, initial, actions, 'library', () => {

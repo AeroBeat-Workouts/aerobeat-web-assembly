@@ -1670,6 +1670,7 @@ function searchSongFromMap(map, version = map.versions[0]) {
     ...(map.coverVariants && { coverVariants: map.coverVariants }),
     ...(map.beatsaverDifficulties && { beatsaverDifficulties: map.beatsaverDifficulties }),
     name: map.mapName, songName: map.songName, artist: map.songAuthorName,
+    ...(typeof map.description === 'string' && map.description.trim() && { description: map.description.trim() }),
     mapper: map.levelAuthorName, cover: map.coverVariants?.png ?? null, bpm: map.bpm, seconds: map.durationSeconds,
     ...(version.state === "Published" && typeof version.previewUrl === "string" ? { previewUrl: version.previewUrl } : {}) };
 }
@@ -1691,7 +1692,16 @@ async function loadStoredLevels(playlist) {
   const unversioned = pending.filter(row => !row.versionHash);
   if (unversioned.length) {
     const details = await beatsaverDetails([{ songs: unversioned.map(({ mapId }) => ({ provider: 'beatsaver', mapId })) }], fetch);
-    for (const row of unversioned) row.versionHash = details.get(row.mapId.toLowerCase())?.versionHash;
+    let addedDescription = false;
+    for (const row of unversioned) {
+      const detail = details.get(row.mapId.toLowerCase());
+      row.versionHash = detail?.versionHash;
+      if (!row.map.description && detail?.description) {
+        row.map.description = detail.description;
+        addedDescription = true;
+      }
+    }
+    if (addedDescription && vertical.playlist === playlist && vertical.route === 'preview' && !vertical.busy && !starting && state.mode === 'menu') refreshRound5();
   }
   const known = pending.filter(row => row.versionHash);
   if (!known.length) return;

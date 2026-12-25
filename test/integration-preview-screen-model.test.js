@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { previewScreenModel } from '../src/integration/preview-screen-model.js';
 
+import { toMenuPlaylist } from '../src/integration/api-content.js';
 import { previewQueue, shufflePreview } from '../src/integration/preview-order.js';
 import { videoPreference } from '../src/integration/video-preference.js';
 
@@ -23,6 +24,18 @@ test('Video defaults on, is free and persists separately for each athlete and gu
   const session = videoPreference(null);
   session.set(undefined, false);
   assert.equal(session.enabled(), false);
+});
+
+test('Preview keeps public song text separate from playlist text and private notices', () => {
+  const playlist = toMenuPlaylist({ description: 'Playlist only', songs: [
+    { provider: 'beatsaver', mapId: 'a', description: '  Song notes  ' },
+    { provider: 'beatsaver', mapId: 'b', description: ' ' },
+    { provider: 'beatsaver', mapId: 'c' },
+  ] }, new Map([['b', { id: 'b', name: 'B', songName: 'B', artist: '', mapper: '', cover: null, description: 'Mapper notes' }]]));
+  const descriptions = source => previewScreenModel({ playlist: { ...playlist, source }, modifiers: {}, imageFor: () => null })
+    .playlist.songs.map(song => song.description);
+  assert.deepEqual(descriptions('api-daily'), ['Song notes', 'Mapper notes', null]);
+  assert.deepEqual(descriptions('library'), Array(3).fill('Private download. No public link to share.'));
 });
 
 test('Preview checks each original song against history regardless of the selected board', () => {
