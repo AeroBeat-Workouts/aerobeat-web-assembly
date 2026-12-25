@@ -2,7 +2,23 @@
 
 Dec 18, 2026 · aerobeat-web-assembly-xyquq #1933 · owner session-a6479cff-da53-4f1a-9b6c-ea32ca4227c1 for bb75 · goal cap Maximum safe integer. Derrick approved feia6 at 10:46 AM ET; approval and Create correction recorded verbatim and summarized respectively on xyquq. Build approved by bb75. Backend 2 confirmed the installed API at 5:44 PM ET: 4fcda894, revision 0e4791d8-8b6a-40bb-9e2a-5847336f332f, health 6/6 before and after. Both Latest Guest Preview and Search checks passed. Mix points and whole-song accuracy verified locally. 467 integrated 79288db6 in 878a3fc7. Next: confirm served Mix Results and capture scheduled playlist Results, reopened Personal and matching Global response/render (55fdl #1904 and 55fdl.3 #1911). Installed score retention, authorized uploads and catalog reconciliation remain open. Accuracy explained (owum2); no scoring change. Spark-D synthetic upload and score retention passed locally. No Pico builds or services tonight. Guest Search 570 completed on local Game 5bad5295 with installed reads. Review the scored flow independently before asking 467 to publish. Keep synthetic score writes on the isolated local service only. Keep playlist boards accessible. Bases from 467: Game 2609a820, SDK 4a9e8d42, Demo adb14347. Topic review/xyquq-song, Demo review/xyquq-demo. No deployment or independent shared workouts.
 
-## Current work — Dec 25, 2:39 PM ET
+## Current work — Dec 25, 3:03 PM ET
+
+**wtmwl #2343 — STOP. No retry or repair.** Server KEEP at 2:56 PM ET, 196 invocations, no errors, throttles or HTTP 5xx. The one dry run stopped at 2:58 PM ET. No package reads or catalog writes. Radio publication stays held. Owner a647: offline correction and review only; require new authorization before another pass.
+
+### Debugging record
+
+- Problem: validate 9,247 families including 6,834 explicit nulls before measuring any package.
+- Observed symptom: `a647-wtmwl-dry-1225` exit 1 after 57,827.5 reads, 207,076,681 accounted bytes (~$0.03 estimate). `families:9247, stopped:true`; null count absent. No retry.
+- Root cause: confirmed offline incompatibility, not proven live cause. After family selection, `repairRows` requires a plain blob name. The installed source association path also writes a name containing the package digest. A real count change, missing duration or other identity mismatch could also trigger this stop. No row data retained.
+- Evidence: installed index.mjs:182708–12 writes the qualified name. Synthetic 9,247 rows with plain names return 6,834. Changing only one null row to the installed digest-qualified form throws `Package identity drift`.
+- Failed approaches: fixtures covered plain paths only. Aggregate catch drops the precise rejection category. Initial inline probe had systemd variable interpolation; corrected probe used concatenation.
+- Corrective action proposed: accept only the two exact installed names bound to chart key and, when present, matching digest. Preserve every conditional check. Report safe aggregate failure categories.
+- Verification test: both exact forms pass; mismatched suffix, key, count and missing fields still stop before package access. Only a newly authorized dry run could establish live results.
+- Related files/components: vendor `scripts/radio-duration-repair.js` and corresponding tests; installed source association writer.
+- Remaining uncertainty: live split and failing predicate unknown. Do not assume all 6,834 still qualify.
+
+## Deployment history — Dec 25, 2:39 PM ET
 
 **wtmwl #2343 — guarded deployment in progress.** At 2:23 PM ET bb75 relayed Derrick’s approval for the normal server deployment, then one dry run, then the capped repair only if all checks pass. Radio publication remains held. Owner a647: check detached `a647-wtmwl-deploy-1225.service` for KEEP after monitoring before starting the dry run. Never resubmit. Baseline `793692d6` revision `f180adf9-5d32-4d2b-89af-f18105525c2c` matched. Preflight passed and submission started at 2:38 PM ET. Revision `ff060302-21b1-46e2-8166-7b518e3ad123` matched the new digest twice. Monitoring started at 2:39 PM ET. No dry run or writes yet.
 
