@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**Dec 25, 9:49 AM ET — 0ruxr #1380 (81cf): eixjv installed and verified.** After bb75 GO, Assembly menu-integration advanced to 0ff9aa39 with renderer 23d05b78 and unchanged UI bfb876ed. All four served hashes matched. Guest Preview and silent installed emulated VR Flow passed on Cw98pkSr with 16,450 points at 70 seconds and zero page errors. Busy Cookie p95 of 145 ms is not performance clearance; the morning Quest run covers performance. Evidence: `.review/clash25/{edge.log,installed.log,installed-score.log,shots/installed-vr-flow.json}`.
+
+Next: of78j candidate 6cc11c08 on review/of78j-on-clash changes only the camera Play test stand-in. Staged B1qiaCa_ passed core 255/255 including left, right and Seated, versus 252/255 on the parent. Onboarding passed 32/32. Finish scoring, review and preflight before clearance and installed checks. Evidence: `.review/cal25/build.log`. Then fpq → rtk.
+
 **Dec 25, 9:36 AM ET — 0ruxr #1380 (81cf): eixjv staged, awaiting install clearance.** Cookie slot 1 returned and bb75 resumed work. Candidate 0ff9aa39 / renderer 23d05b78 built Cw98pkSr. Guest and four silent scoring runs passed. Core retained only three of78j failures. Onboarding passed 32/32 and feedback passed 18/18. Fresh QA saw contact sparks in shots 0–1 and readable notes. Forced emulated VR recorded 58 clash frames and 122 explosion frames out of 122. Busy Cookie measured 145.1 ms p95 at 4× throttle; not a performance or headset claim. After load refusals only deferred steps were run. Package and preflight passed. Evidence: `.review/clash25/{build.log,feedback.log,feedback/shots,feedback/no-shots.json,preflight.log}`.
 
 Next: after bb75 GO install Assembly only, verify four served assets, Guest Preview and silent installed VR Flow. Then of78j → fpq → rtk. Separate t7443 pilot reads referred to 5824 for fallback: current installed harness uses synthetic auth, not a live token.
