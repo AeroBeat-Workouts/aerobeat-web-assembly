@@ -2,7 +2,15 @@
 
 Dec 18, 2026 · aerobeat-web-assembly-xyquq #1933 · owner session-a6479cff-da53-4f1a-9b6c-ea32ca4227c1 for bb75 · goal cap Maximum safe integer. Derrick approved feia6 at 10:46 AM ET; approval and Create correction recorded verbatim and summarized respectively on xyquq. Build approved by bb75. Backend 2 confirmed the installed API at 5:44 PM ET: 4fcda894, revision 0e4791d8-8b6a-40bb-9e2a-5847336f332f, health 6/6 before and after. Both Latest Guest Preview and Search checks passed. Mix points and whole-song accuracy verified locally. 467 integrated 79288db6 in 878a3fc7. Next: confirm served Mix Results and capture scheduled playlist Results, reopened Personal and matching Global response/render (55fdl #1904 and 55fdl.3 #1911). Installed score retention, authorized uploads and catalog reconciliation remain open. Accuracy explained (owum2); no scoring change. Spark-D synthetic upload and score retention passed locally. No Pico builds or services tonight. Guest Search 570 completed on local Game 5bad5295 with installed reads. Review the scored flow independently before asking 467 to publish. Keep synthetic score writes on the isolated local service only. Keep playlist boards accessible. Bases from 467: Game 2609a820, SDK 4a9e8d42, Demo adb14347. Topic review/xyquq-song, Demo review/xyquq-demo. No deployment or independent shared workouts.
 
-## Current work — Dec 25, 3:19 PM ET
+## Current work — Dec 25, 3:29 PM ET
+
+**wtmwl #2343 — exactly one mismatch.** Inspection ended at 3:28 PM ET: 9,247 families, 6,834 nulls, 2,413 positives. One package uses a slash instead of a dot between chart key and digest. Both parts match the catalog row; package bytes were not fetched. All mismatch details captured privately. Usage: 57,991 read units, 207,636,082 accounted bytes (~$0.03), zero package reads or writes. Proposed to bb75: accept only the additional exact slash form, test wrong components, retain byte verification and every write condition. Await direction before further live work. No repair or Radio publication.
+
+## Inspection history — Dec 25, 3:27 PM ET
+
+**wtmwl #2343 — one read-only mismatch inspection.** bb75 authorized enumerating all affected null rows before any repair decision. Vendor `4889107` logs the map ID, chart key, actual and expected names privately and continues past blob mismatches. Unrecognized values are redacted. No package reads, writes or inventory hash for repair. Parent and fresh independent QA each passed 9/9 synthetic tests. Detached `a647-wtmwl-inspect-1225` started at 3:27 PM ET. Owner a647 reports counts, kinds and proposal to bb75 before further action. Radio publication held.
+
+## Second dry run — Dec 25, 3:19 PM ET
 
 **wtmwl #2343 — STOP. No repair or further live calls.** bb75 accepted the offline reproduction and authorized one corrected dry run. Detached `a647-wtmwl-qualified-dry-1225` ran 3:13:59–3:15:21 PM ET, exit 1. Vendor `87dab78` reported `Blob identity drift`: at least one explicit-null row matched neither exact package name. The actual path and cause are unknown. Do not loosen checks or retry. Reported to bb75. Radio publication remains held.
 
