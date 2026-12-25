@@ -1,7 +1,7 @@
 // @ts-check
 // Keep Sky first. Finish both opaque and transparent scenery before the host's
 // aperture; World and all of the renderer's gameplay layers stay downstream.
-export function createArEnvironment({ pc, composition, camera, skyLayer, getWorld }) {
+export function createArEnvironment({ pc, composition, camera, skyLayer, getWorld, phaseChanged = () => {} }) {
   const scenery = new pc.Layer({ name: 'AR theme', enabled: false, transparentSortMode: pc.SORTMODE_MANUAL });
   composition.insert(scenery, composition.getTransparentIndex(skyLayer) + 1);
   camera.layers = [...camera.layers, scenery.id];
@@ -31,6 +31,7 @@ export function createArEnvironment({ pc, composition, camera, skyLayer, getWorl
       skyLayer.enabled = next !== 'menu';
       scenery.enabled = next === 'gameplay';
       phase = next;
+      phaseChanged();
     },
   };
 }
