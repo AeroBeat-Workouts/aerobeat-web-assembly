@@ -39,7 +39,7 @@ function feed(filter, body, today) {
 async function recent(plays, view, actions, current, resolved) {
   // Keep the last playable map available when external metadata is offline.
   const last = view.lastWorkout;
-  const single = last?.playlist.singleSong && last.playlist;
+  const single = last?.playlist.singleSong && !last.playlist.station && last.playlist;
   // One entry per workout: a playlist's own songs only feed the completed checks.
   plays = (plays ?? []).filter(play => play.kind === 'playlist_play' || (play.kind === 'song_play' && play.standalone === true));
   if (single && last.accepted && !last.seen) {

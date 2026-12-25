@@ -18,7 +18,8 @@ export function deviceRecent(storage, owner) {
 export function rememberRecent(storage, owner, playlist, { partial, durationSec, at = new Date().toISOString() }) {
   const local = playlist?.source === 'my-music' && !playlist.singleSong;
   const single = Boolean(playlist?.singleSong && partial);
-  if (!owner || !playlist?.id || !(local || single || playlist.generated)) return;
+  // Radio station plays never list in Recent (4cfzk.6.5), though a station song runs as a single song.
+  if (!owner || !playlist?.id || playlist.station || !(local || single || playlist.generated)) return;
   if (partial && !(durationSec >= MIN_SECONDS)) return;
   // The athlete's own playlists resolve from My Music, so a deleted one is not kept alive here.
   const row = { id: playlist.id, at, ...(partial && { partial: true }), ...(local && { local: true }), ...(single && { single: true }),

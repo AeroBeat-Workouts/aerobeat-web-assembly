@@ -34,3 +34,12 @@ Bases: assembly `f4c6efed`, web-ui `766427e5`, renderer `987130fa`, gameplay `ab
 ## 35d5 Library batch 1
 
 Radio lands first. Do not restack Radio onto web-ui `phone/7vab9-library`; 35d5 adapts afterwards.
+
+## Recent and station runs
+
+Station plays never list in Library Recent. A station run is marked `singleSong` (it keeps `songPending` and the Home week refresh), so both Latest paths need a station guard:
+
+- `device-recent.js` `rememberRecent`: returns early when `playlist.station` is set.
+- `library-v2.js` `recent()`: the `lastWorkout` song is added only when `!last.playlist.station`.
+
+Any new Recent path on Latest needs the same guard. Tests: `test/integration-settings-v2.test.js`, the two `4cfzk.6.5` cases.
