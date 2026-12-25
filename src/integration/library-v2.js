@@ -49,7 +49,8 @@ async function recent(plays, view, actions, current, resolved) {
   const device = view.deviceRecent ?? [];
   for (const row of device) if (row.local) plays.push({ kind: 'playlist_play', playlist: row.id, at: row.at });
   // Private plays join the server's order by time. A row without one was just played.
-  if (device.length) plays.sort((a, b) => (b.at ?? '~').localeCompare(a.at ?? '~'));
+  const time = play => play.at === undefined ? Infinity : Date.parse(play.at) || 0;
+  if (device.length) plays.sort((a, b) => time(a) === time(b) ? 0 : time(b) > time(a) ? 1 : -1);
   if (!plays.length) return { rows: [], missing: false };
   const playlists = new Map(), songs = new Map();
   let missing = false;

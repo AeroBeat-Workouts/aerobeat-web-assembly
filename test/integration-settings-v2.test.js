@@ -385,19 +385,20 @@ test('bpla8: Recent lists a played playlist once, not its songs, and merges priv
   t.mock.method(globalThis, 'fetch', async () => Response.json({ a1: beatsaverMap('a1') }));
   const map = id => ({ provider: 'beatsaver', mapId: id, id, songName: `Track ${id}` });
   const daily = { id: 'daily', name: 'Daily', source: 'aerobeat-api', maps: [map('c3'), map('d4')] };
+  const untimed = { id: 'untimed', name: 'Just Played', source: 'aerobeat-api', maps: [map('b8')] };
   const mix = { id: 'for-you-1', name: 'For You', source: 'aerobeat-api', generated: true, maps: [map('e5')] };
   const mine = { id: 'pl-private', name: 'Mine', source: 'my-music', maps: [map('f6'), map('a7')] };
   const at = minute => `2026-12-24T05:${minute}:00.000Z`, asked = [];
-  const f = fixture(renderLibraryV2, recentView({ libraryFeeds: { bookmarks: [daily], 'your-workouts': [mine] },
+  const f = fixture(renderLibraryV2, recentView({ libraryFeeds: { bookmarks: [daily, untimed], 'your-workouts': [mine] },
     deviceRecent: [{ id: 'pl-private', at: at(25), local: true }, { id: 'pl-deleted', at: at(22), local: true },
       { id: 'for-you-1', at: at(10), playlist: mix }] }), { callbacks: {
     request: async path => { asked.push(path); return { status: 404 }; },
     recent: async () => [{ kind: 'playlist_play', playlist: 'daily', at: at(40) }, { kind: 'song_play', song: 'beatsaver:d4', at: at(39) },
       { kind: 'song_play', song: 'beatsaver:c3', at: at(35) }, { kind: 'song_play', song: 'beatsaver:a1', at: at(20), standalone: true, partial: true },
-      { kind: 'playlist_play', playlist: 'for-you-1', at: at(10) }] } });
+      { kind: 'playlist_play', playlist: 'for-you-1', at: at(10) }, { kind: 'playlist_play', playlist: 'untimed' }] } });
   try {
-    await until(() => f.find('search-result-3'));
-    assert.deepEqual(recentTitles(f), ['Daily', 'Mine', 'Song a1', 'For You']);
+    await until(() => f.find('search-result-4'));
+    assert.deepEqual(recentTitles(f), ['Just Played', 'Daily', 'Mine', 'Song a1', 'For You']);
     assert.deepEqual(asked, [], 'private playlist IDs are never sent to the server');
   } finally { f.cleanup(); }
 });
@@ -414,7 +415,10 @@ test('bpla8: device history is per athlete, skips short stops and public playlis
   assert.deepEqual(deviceRecent(storage, 'me'), [{ id: 'for-you-1', at: 't', playlist: mix },
     { id: 'pl-2', at: 't', local: true, playlist: shared }, { id: 'pl-1', at: 't', partial: true, local: true }]);
   assert.deepEqual(deviceRecent(storage, 'other'), []); assert.deepEqual(deviceRecent(storage, null), []);
-  for (let i = 0; i < 60; i++) play(mine, {});
+  play({ ...mine, musicOwner: 'me' }, { at: 'u' });
+  assert.deepEqual(deviceRecent(storage, 'me').map(row => row.id), ['pl-1', 'for-you-1', 'pl-2'], 'a replay moves its one row to the top');
+  assert.deepEqual(deviceRecent(storage, 'me')[0], { id: 'pl-1', at: 'u', local: true }, 'the athlete\'s own playlist is not copied, so deleting it removes it');
+  for (let i = 0; i < 60; i++) play({ ...mine, id: `pl-many-${i}` }, {});
   assert.equal(deviceRecent(storage, 'me').length, 50);
   data.set('aerobeat.recent.v1:me', '{bad'); assert.deepEqual(deviceRecent(storage, 'me'), []);
   assert.doesNotThrow(() => rememberRecent({ getItem: () => null, setItem() { throw new Error('full'); } }, 'me', mine, {}));

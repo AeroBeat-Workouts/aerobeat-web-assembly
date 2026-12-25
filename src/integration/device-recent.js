@@ -19,7 +19,8 @@ export function rememberRecent(storage, owner, playlist, { partial, durationSec,
   if (partial && !(durationSec >= MIN_SECONDS)) return;
   // The athlete's own playlists resolve from My Music, so a deleted one is not kept alive here.
   const row = { id: playlist.id, at, ...(partial && { partial: true }), ...(local && { local: true }),
-    ...((playlist.generated || playlist.musicOwner) && { playlist }) };
-  const rows = [row, ...deviceRecent(storage, owner)].slice(0, LIMIT);
+    ...((playlist.generated || (playlist.musicOwner && playlist.musicOwner !== owner)) && { playlist }) };
+  // Recent shows each playlist once, at its newest play.
+  const rows = [row, ...deviceRecent(storage, owner).filter(old => old.id !== row.id)].slice(0, LIMIT);
   try { storage?.setItem(recentKey(owner), JSON.stringify(rows)); } catch { /* Storage may be full or disabled. */ }
 }
