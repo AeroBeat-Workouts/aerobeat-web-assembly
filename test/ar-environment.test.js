@@ -46,3 +46,21 @@ test('AR isolates scenery before the aperture and restores World across theme sw
   assert.equal(skyLayer.enabled, true); assert.equal(scenery.enabled, false);
   assert.deepEqual(camera.layers, [skyLayer.id, worldLayer.id, scenery.id, aperture.id]);
 });
+
+test('opaque scenery without depth writes follows the sky, and returns there after AR', () => {
+  const worldLayer = new pc.Layer({ name: 'World' }), lateLayer = new pc.Layer({ name: 'Sky late' });
+  const scenery = new pc.Layer({ name: 'AR theme' });
+  const world = createThemeWorld(pc, { worldLayer, lateLayer, addRender(entity, mesh, material, order, layer) {
+    entity.render = { layers: [layer.id] };
+  } });
+  const snow = {}, floor = {}, glass = {};
+  world.context.addRender(snow, null, { blendType: pc.BLEND_NONE, depthWrite: false });
+  world.context.addRender(floor, null, { blendType: pc.BLEND_NONE, depthWrite: true });
+  world.context.addRender(glass, null, { blendType: pc.BLEND_PREMULTIPLIED, depthWrite: false });
+  const layers = () => [snow, floor, glass].map(entity => entity.render.layers[0]);
+  assert.deepEqual(layers(), [lateLayer.id, worldLayer.id, worldLayer.id]);
+  world.setEnvironmentLayer(scenery);
+  assert.deepEqual(layers(), [scenery.id, scenery.id, scenery.id]);
+  world.setEnvironmentLayer(null);
+  assert.deepEqual(layers(), [lateLayer.id, worldLayer.id, worldLayer.id]);
+});
