@@ -915,8 +915,8 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     return { point, x: rayS.x, y: rayS.y, depth, overControl: Boolean(best) && !changingTheme && !busy() };
   }
   // On the cream New Year's panels, use the selected ink and slate instead of white.
-  let beamGamma = null;
   const goldRay = new pc.Color(137 / 255, 97 / 255, 0);
+  let beamGamma = null;
   const slateRay = new pc.Color(52 / 255, 69 / 255, 101 / 255);
   xr = createXr({
     pc, app, cam, rig, hands, rayToDesign, equipmentRayOrigin, onEntry: onXrEntry, onRecentre: onXrRecentre,

@@ -232,6 +232,7 @@ function fixture(t, withDraw = false, equipmentRayOrigin = undefined, onRecentre
   const drawEnd = runtime.indexOf('    prepare:', drawStart);
   const camera = { gammaCorrection: 0 }, warmed = [];
   const drawRay = new Function('screen', 'showXrBeam', 'createXrBeam', 'pc', 'app', 'camera', `
+    'use strict';
     const selectorsVisible = true, beams = [], ctx = {}, theme = { id: 'new-years' }; let beamCount = 0;
     // This scroll-grip fixture never starts a world stroke.
     const squeezeIds = new Map(), verbs = { drawing: () => false };
