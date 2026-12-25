@@ -59,7 +59,7 @@ function graph(flag){
   const constructors={
     createAeroWebContentAuthoringService:()=>({loadPackage(){},readAsset(){},exportPackage(){}}),
     createAeroContentRuntime:()=>({}),createAeroBeatSaverVendorService:options=>{vendorOptions.push(options);return {};},
-    createPrivateBeatSaverFetch,createBrowserVideoMediaFacade:()=>({}),createAeroWebAudioService:()=>({}),
+    createPrivateBeatSaverFetch,createBrowserVideoMediaFacade:()=>({}),createAeroWebAudioService:()=>({}),createMuffledAudioContext:()=>({context:undefined,muffle:null}),
     createLockedProductionCvService:()=>({}),createLockedProductionPoseAdapter:()=>({}),
     createPrivateGameplayCvService:()=>({}),createAeroBodyGridService:()=>({}),
     createAeroPrototypeProfileRegistry:()=>({}),createAeroGameplaySessionCoordinator:()=>({}),tapGameplayCoordinator:(coordinator)=>coordinator,

@@ -11,6 +11,7 @@ import { createBrowserVideoMediaFacade } from "@aerobeat/web-video";
 import { createLockedProductionCvService } from "./production-cv-service.js";
 import { createPrivateGameplayCvService } from "./private-gameplay-cv.js";
 import { tapGameplayCoordinator } from "./xr-capture.js";
+import { createMuffledAudioContext } from "./hazard-muffle.js";
 import { createPrivateBeatSaverFetch } from "./private-beatsaver-access.js";
 import { lockedProductionCvProfile } from "./production-cv-profile.js";
 export { lockedProductionCvProfile };
@@ -75,7 +76,9 @@ export function createAeroGameServiceGraph(options = {}) {
   const video = createBrowserVideoMediaFacade();
   // The current song's native media element, so radio can see its audio actually end.
   let songMedia = null;
-  const audio = createAeroWebAudioService({ initialLeaseActive: false,
+  // os91s/gkgix: Music and SFX buses meet in one hazard muffle (built once, here) before the speakers.
+  const { context: muffledAudioContext, muffle: hazardMuffle } = createMuffledAudioContext();
+  const audio = createAeroWebAudioService({ initialLeaseActive: false, audioContextFactory: () => muffledAudioContext,
     mediaElementFactory: () => typeof Audio === "undefined" ? undefined : songMedia = new Audio() });
   // Only the separately built candidate diagnostic page can force a real fresh
   // CPU Worker for browser QA. The ordinary game page and phone run cannot.
@@ -98,6 +101,7 @@ export function createAeroGameServiceGraph(options = {}) {
     input: createAeroBodyGridService({ calibrationIdPrefix: `${instanceId}-calibration` }),
     audio,
     songMedia: () => songMedia,
+    hazardMuffle,
     profiles: createAeroPrototypeProfileRegistry(),
     // Tapped so Capture Data can record every judge call (src/xr-capture.js); no behaviour change.
     gameplay: tapGameplayCoordinator(createAeroGameplaySessionCoordinator({ instanceId, ...(typeof options.reprojectEquipmentPose === "function" ? { reprojectEquipmentPose: options.reprojectEquipmentPose } : {}) })),

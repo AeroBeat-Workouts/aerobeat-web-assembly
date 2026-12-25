@@ -33,6 +33,7 @@ import { importConvertedSong, prepareConvertedSong as prepareRenderedSourceFamil
 import { songPrepMeasure } from "./integration/next-song.js";
 import { canonicalJson, prefixedSha256, validateGeneratedAudioManifest, verifyGeneratedAudio, generatedAudioManifestEntry } from "@aerobeat/web-content-authoring";
 import { pulseXrBombContacts, pulseXrJudgement, pulseXrSaberClash } from "./xr-hit-haptics.js";
+import { muffleNewBombContacts, syncHazardHeadFeedback } from "./hazard-muffle.js";
 import { composeKneeTimedActions, transformMusicalKneeCues } from "@aerobeat/web-content";
 import { createKneeHandSequenceRuntimeConfig, createXrKneeHandSequenceRuntimeConfig } from "./knee-hand-sequence-runtime.js";
 import { defaultKneeStrikeTuning, kneePhasesFor, kneeSpawnTiming } from "./knee-strike-tuning.js";
@@ -3882,7 +3883,8 @@ export class AeroGame extends HTMLElement {
             visualTest ? { left: null, right: null } : this.lastKnownShoulderPivot);
           // 14zh3: read the published snapshot's shared judgements instead of copying the whole array per frame.
           const judgementsBefore = this.xrPresentation ? graph.gameplay.getSnapshot().judgements.length : 0;
-          const hazardOutcomesBefore = this.xrPresentation ? (graph.gameplay.getSnapshot().hazardOutcomes?.length ?? 0) : 0;
+          // gkgix: webcam and VR both muffle on a new bomb touch, so the count is always captured.
+          const hazardOutcomesBefore = graph.gameplay.getSnapshot().hazardOutcomes?.length ?? 0;
           try {
             graph.gameplay.advance({ timestampMs:advanceTimestampMs, clock:audioClock, ...(visualTest ? (productionTestFrame === null ? {} : {input:productionTestFrame.input,interaction:productionTestFrame.interaction}) : xrPlay ? (input ? {input} : {}) : {input}), ...(equipmentMode === null || advanceEquipmentPoses === null ? {} : {equipmentPoses:advanceEquipmentPoses}), lease:this.leaseSnapshotForGameplay() });
           } finally { this.scoringFrameEquipmentProjector = null; }
@@ -3899,6 +3901,7 @@ export class AeroGame extends HTMLElement {
           }
           this.songFever?.observe(graph.gameplay.getSnapshot());
           if (this.xrPresentation) this.pulseXrHits(graph, judgementsBefore, hazardOutcomesBefore);
+          muffleNewBombContacts(graph.hazardMuffle, graph.gameplay.getSnapshot(), hazardOutcomesBefore);
           if (!visualTest && !xrPlay) {
             const resultState = graph.gameplay.getSnapshot().session.state;
             const recorded = this.playMovementFrameContext(graph, advanceTimestampMs, input, movementSurface);
@@ -5913,6 +5916,8 @@ export class AeroGame extends HTMLElement {
     const result = graph.renderer.renderGameplayFrameWithCursorsAndEquipment(displayFrame, cursors, cursorOptions, equipment, { grid: GAMEPLAY_CURSOR_GRID });
     // eixjv: light rate-limited rumble on both hands while the two Flow sabers overlap.
     if (this.xrPresentation && frame.presentation === "flow" && typeof graph.renderer.saberClashActive === "function") this.xrClashPulseMs = pulseXrSaberClash(graph.renderer, !menuVisible && graph.renderer.saberClashActive(), performance.now(), this.xrClashPulseMs ?? -Infinity);
+    // os91s: head inside a wall muffles music + SFX (webcam and VR); VR also rumbles lightly.
+    this.xrWallPulseMs = syncHazardHeadFeedback(graph.hazardMuffle, graph.renderer, snapshot, (this.activeSessionSetup ?? this.desiredGameSetup)?.obstaclesEnabled === true, xrPlaySession && Boolean(this.xrPresentation), menuVisible, performance.now(), this.xrWallPulseMs ?? -Infinity);
     if (this.xrPresentation && this.hostedVr?.app?.xr?.type === "immersive-ar") {
       // Use the submitted lane, never the approaching turn's preview or HUD yaw.
       this.xrPresentation.arLane = menuVisible ? null : displayFrame.gameplayLaneFrame ?? authoredXrLaneState(this.xrPresentation.calibration, 0).lane;
