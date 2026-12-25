@@ -421,7 +421,7 @@ test('4cfzk.6.5: a finished station run adds no song to Recent', async t => {
   const map = { provider: 'beatsaver', mapId: 'a1', id: 'a1', songName: 'Station song' };
   const own = { id: 'pl-private', name: 'Mine', source: 'my-music', maps: [{ provider: 'beatsaver', mapId: 'f6', id: 'f6', songName: 'Track f6' }] };
   for (const [station, titles] of [[{ id: 'warm-up-wave' }, ['Mine']], [undefined, ['Station song', 'Mine']]]) {
-    const playlist = { id: 'beatsaver:a1', singleSong: true, source: 'radio', ...(station && { station }), maps: [map] };
+    const playlist = { id: 'beatsaver:a1', name: 'Station song', singleSong: true, source: 'radio', ...(station && { station }), maps: [map] };
     const f = fixture(renderLibraryV2, recentView({ libraryFeeds: { bookmarks: [], 'your-workouts': [own] },
       lastWorkout: { owner: 'me', playlist, pending: Promise.resolve(201), at: '2026-12-25T21:00:00.000Z' } }),
     { callbacks: { recent: async () => [{ kind: 'playlist_play', playlist: 'pl-private', at: '2026-12-25T20:00:00.000Z' }] } });
