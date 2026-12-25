@@ -58,8 +58,30 @@ export const XR_CLASH_PULSE = Object.freeze({ intensity: 0.2, durationMs: 60, ev
  * @param {boolean} clashing @param {number} nowMs @param {number} lastPulseMs @returns {number}
  */
 export function pulseXrSaberClash(renderer, clashing, nowMs, lastPulseMs) {
-  if (!clashing || !Number.isFinite(nowMs) || nowMs - lastPulseMs < XR_CLASH_PULSE.everyMs && nowMs >= lastPulseMs) return lastPulseMs;
-  renderer.pulseXrHaptics("left", XR_CLASH_PULSE.intensity, XR_CLASH_PULSE.durationMs);
-  renderer.pulseXrHaptics("right", XR_CLASH_PULSE.intensity, XR_CLASH_PULSE.durationMs);
+  return pulseBothRateLimited(renderer, clashing, nowMs, lastPulseMs, XR_CLASH_PULSE);
+}
+
+/** os91s: light continuous rumble while the headset is inside a wall, re-armed every 100 ms. */
+export const XR_WALL_PULSE = Object.freeze({ intensity: 0.15, durationMs: 120, everyMs: 100 });
+
+/**
+ * os91s: rate-limited wall rumble on both hands while the head is inside an obstacle. XR only:
+ * webcam play has no controllers and never calls it. Returns the time of the last pulse.
+ * @param {{pulseXrHaptics:(hand:"left"|"right",intensity:number,durationMs:number)=>boolean}} renderer
+ * @param {boolean} inside @param {number} nowMs @param {number} lastPulseMs @returns {number}
+ */
+export function pulseXrWallInside(renderer, inside, nowMs, lastPulseMs) {
+  return pulseBothRateLimited(renderer, inside, nowMs, lastPulseMs, XR_WALL_PULSE);
+}
+
+/**
+ * @param {{pulseXrHaptics:(hand:"left"|"right",intensity:number,durationMs:number)=>boolean}} renderer
+ * @param {boolean} on @param {number} nowMs @param {number} lastPulseMs
+ * @param {Readonly<{intensity:number,durationMs:number,everyMs:number}>} pulse @returns {number}
+ */
+function pulseBothRateLimited(renderer, on, nowMs, lastPulseMs, pulse) {
+  if (!on || !Number.isFinite(nowMs) || nowMs - lastPulseMs < pulse.everyMs && nowMs >= lastPulseMs) return lastPulseMs;
+  renderer.pulseXrHaptics("left", pulse.intensity, pulse.durationMs);
+  renderer.pulseXrHaptics("right", pulse.intensity, pulse.durationMs);
   return nowMs;
 }
