@@ -185,7 +185,7 @@ for (const hand of ['left','right',null]) test(`camera Play measures after rejec
   game.workoutModifiers={...defaultWorkoutModifiers,oneHanded:hand,seated:hand===null};
   if(hand)input.setActiveHand(hand);else input.resetCalibration('explicit_reset');
   assert.equal(game.restoreBodyCalibrationForPlay(),false);
-  Object.assign(game,{hostedFlat:{},sessionGeneration:1,stopPrivatePlayEquipmentCounts(){},stopFpsCounter(){},
+  Object.assign(game,{hostedFlat:{},sessionGeneration:1,stopPrivatePlayEquipmentCounts(){},stopFpsCounter(){},authoredTransitionsForContent(){return null;},
     startFrameLoop:method('startFrameLoop',imports),stopFrameLoop:method('stopFrameLoop',imports)});
   // Execute the camera decision, ownership commit and native pose block from Play.
   const decision=source.slice(source.indexOf('          needsWebcamMeasurement ='),source.indexOf('          options.onProgress?.({ phase: "tracking-model"'));
