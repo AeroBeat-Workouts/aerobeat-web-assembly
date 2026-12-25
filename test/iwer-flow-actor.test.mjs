@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { installIwerFlowActor, stopIwerFlowActor, readIwerFlowActorStats } from '../scripts/iwer-flow-actor.mjs';
-import { createXrCalibration, xrEquipmentFrame } from '../src/xr-equipment-source.js';
+import { createXrCalibration, xrEquipmentFrame, xrOrientationToJudge, xrSaberGripTiltDeg } from '../src/xr-equipment-source.js';
 import { resolvedSaberCapsuleContactsFlowTarget } from '@aerobeat/web-gameplay';
 
 const configIdentity = { schema: 'aerobeat/equipment_config_identity', version: 1, algorithm: 'sha256', value: 'c'.repeat(64) };
@@ -33,8 +33,8 @@ function realm({ intent = 'good', yaw = 0.7, modifiers = [] } = {}) {
     session: s => { session = freeze(s); }, clockPlaying: value => { playing = value; },
     replace: value => { config = freeze(value); }, judgements: value => { judgements = freeze(value); }, nextSong: () => { run = freeze({ position: 1, map: { id: 'next-natural-song' } }); } };
 }
-function equipment(r, timestampMs, grips = r.poses, controllers = undefined) {
-  return xrEquipmentFrame({ mode: 'flow', grips, controllers, activeHand: grips.right ? null : 'left', calibration: r.calibration, depth: true, configIdentity,
+function equipment(r, timestampMs, grips = r.poses, controllers = undefined, saberGripTiltDeg = undefined) {
+  return xrEquipmentFrame({ mode: 'flow', grips, controllers, saberGripTiltDeg, activeHand: grips.right ? null : 'left', calibration: r.calibration, depth: true, configIdentity,
     identity: { frameSequence: Math.floor(timestampMs) + 1, timestampMs, sourceIdentity: 'real-test-source', calibrationId: 'genuine-calibration' } });
 }
 
@@ -135,17 +135,32 @@ const qrot = (q, v) => { const p = qmul(qmul(q, { ...v, w: 0 }), { x: -q.x, y: -
 function matQuat(m) { const [m00, m10, m20, , m01, m11, m21, , m02, m12, m22] = m, w = Math.sqrt(Math.max(0, 1 + m00 + m11 + m22)) / 2; return { x: (m21 - m12) / (4 * w), y: (m02 - m20) / (4 * w), z: (m10 - m01) / (4 * w), w }; }
 const touchGrip = (pose, hand) => { const m = TOUCH_PLUS_GRIP[hand], t = qrot(pose.orientation, { x: m[12], y: m[13], z: m[14] }); return { position: { x: pose.position.x + t.x, y: pose.position.y + t.y, z: pose.position.z + t.z }, orientation: qmul(pose.orientation, matQuat(m)) }; };
 
-test('held Touch controller (fpq): the actor\'s IWER pose gives a saber pointing down the track through the actual note', () => {
+test('held Touch controller (fpq): at a 45 deg grip tilt the actor\'s IWER pose gives a saber pointing down the track through the actual note', () => {
   for (let direction = 0; direction <= 8; direction++) {
     const r = realm();
     const event = {...r.event, direction, placement: direction % 12};
     r.replace({ selectedVariant: { variantId: 'direction-chart', rulesetId: 'flow_colliders_v1', modifierIds: [] }, resolvedEvents: [event] });
     r.step(1000);
     const grips = Object.fromEntries(Object.entries(r.poses).map(([hand, pose]) => [hand, touchGrip(pose, hand)]));
-    const pose = equipment(r, 1000, grips, { left: true, right: true }).equipmentPoses[0];
+    const pose = equipment(r, 1000, grips, { left: true, right: true }, 45).equipmentPoses[0];
     const axis = qrot(pose.orientation, { x: 1, y: 0, z: 0 }), yaw = r.calibration.facingYawRad;
     // Judge axes are reference axes turned by the facing yaw: down the track is judge -Z. Within 8 deg (the Touch ray's 7 deg palm lean).
     assert.ok(-axis.z > Math.cos(8 * Math.PI / 180), `blade ${JSON.stringify(axis)} at yaw ${yaw}`);
     assert.equal(resolvedSaberCapsuleContactsFlowTarget(event, pose, 1000, 180, {scale:0.5}), true, `native direction ${direction}`);
+  }
+});
+
+test('held Touch controller at the configured grip tilt (0 since Dec 25): the blade runs exactly along the Touch handle (grip -Z), as before fpq', () => {
+  assert.equal(xrSaberGripTiltDeg, 0);
+  const r = realm();
+  r.step(1000);
+  const grips = Object.fromEntries(Object.entries(r.poses).map(([hand, pose]) => [hand, touchGrip(pose, hand)]));
+  const frame = equipment(r, 1000, grips, { left: true, right: true });
+  for (const [index, hand] of [[0, 'left'], [1, 'right']]) {
+    const axis = qrot(frame.equipmentPoses[index].orientation, { x: 1, y: 0, z: 0 });
+    const handle = qrot(xrOrientationToJudge(r.calibration, grips[hand].orientation), { x: 0, y: 0, z: -1 });
+    assert.ok(axis.x * handle.x + axis.y * handle.y + axis.z * handle.z > 1 - 1e-9, `${hand} blade ${JSON.stringify(axis)} along handle ${JSON.stringify(handle)}`);
+    // The Touch handle runs 45 deg above the pointing ray (here level, down the track).
+    assert.ok(Math.abs(Math.asin(axis.y) * 180 / Math.PI - 45) < 8, `${hand} blade ${JSON.stringify(axis)} rises ~45 deg`);
   }
 });

@@ -58,8 +58,10 @@ const SABER_GRIP_OFFSET = equipmentEulerDegreesToQuaternion({ x: 0, y: 90, z: 0 
  * his wrist to compensate: his shoulder-to-grip line ran a median 49 deg (40 deg with the arm extended)
  * below grip -Z. Beat Saber also turns its Oculus saber 40 deg off the controller pose (BeatSaberOffsetMigrator
  * OculusVRExtraOffset). Tracked hands keep the blade along the fingers.
+ * Reverted to 0 (blade straight along the handle, the pre-fpq pose) on Dec 25 at Derrick's request, pending tuning
+ * on the /review/ tuning page; saberGripOffset and the tilted root offset still support any non-zero value.
  */
-export const xrSaberGripTiltDeg = 45;
+export const xrSaberGripTiltDeg = 0;
 /** @param {number} tiltDeg @returns {import("@aerobeat/web-contracts").AeroEquipmentQuaternion} */
 const saberGripOffset = (tiltDeg) => tiltDeg === 0 ? SABER_GRIP_OFFSET : multiplyEquipmentQuaternions(equipmentEulerDegreesToQuaternion({ x: -tiltDeg, y: 0, z: 0 }), SABER_GRIP_OFFSET);
 const DEFAULT_SCALE = Object.freeze({ flow: 2, boxing: 0.75 });
