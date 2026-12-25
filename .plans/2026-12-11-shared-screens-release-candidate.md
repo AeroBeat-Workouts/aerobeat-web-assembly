@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**Dec 25, 7:41 AM ET — 0ruxr #1380 (81cf): Home #2313 installed on Latest Game.** bb75 cleared the memory hold at 7:29 AM ET. Preflight passed and fresh review gave GO at 7:33 AM ET. Both phone sizes passed 6/6. Repeated texture uploads fell from 36/8/25 to 8/0/0. All four short camera and emulated VR runs scored. Core tests passed 252/255 with only the same three of78j failures.
+
+UI main advanced to 29193011 on Assembly 0bea7eb4. All four served files matched and installed Guest reached Preview with no page errors. See `.review/home25/{results,shots,edge.log,installed.log}` and tracker `ghtoh-staged` / `ghtoh-installed`. 35d5 now owns Cookie slot 1 for installed phone Home sections. Confirm that result before restacking be65s Preview separately. Then r9y3j → eixjv → of78j → fpq → rtk. No Demo, RC or Live promotion.
+
 **Dec 25, 7:07 AM ET — 0ruxr #1380 (81cf): Home #2313 staged, not installed.** Job bash-177 exited 0. Camera and emulated VR passed Flow and Boxing. Both emulated phone widths passed 6/6. At 6:56 AM ET bb75 paused work for Pico memory pressure. Heap is now 2,452 MB, below the 2,800 MB threshold, but bb75 has not sent the required resume. Keep the hold.
 
 After clearance, inspect upload counts and Guest evidence in `.review/home25`, run preflight and obtain fresh review. Reuse the existing build. Verify served files and installed Guest after publication, then hand off to 35d5 for Home checks before Preview.
