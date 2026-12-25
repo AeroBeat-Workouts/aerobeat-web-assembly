@@ -512,8 +512,10 @@ test("VR saber on a held Touch controller: hilt centred on the grip, collider = 
       const hilt = { x: capsule.start.x + along.x * hiltHalf, y: capsule.start.y + along.y * hiltHalf, z: capsule.start.z + along.z * hiltHalf };
       assert.ok(Math.hypot(hilt.x - grip.x, hilt.y - grip.y, hilt.z - grip.z) * flow.cellMetres < 1e-9, `${side} hilt centre ${JSON.stringify(hilt)} on the grip ${JSON.stringify(grip)} at ${tiltDeg} deg`);
       assert.ok(Math.abs(Math.hypot(capsule.end.x - grip.x, capsule.end.y - grip.y, capsule.end.z - grip.z) * flow.cellMetres - xrSaberTipFromGripM) < 1e-9, "tip still 1 m from the grip");
-      // What you see is what hits: the renderer draws the same anchor (at its measured depth) and orientation.
-      assert.deepEqual(renderPoses[index].orientation, frame.equipmentPoses[index].orientation);
+      // What you see is what hits: the renderer draws the same anchor (at its measured depth) and orientation
+      // (to float precision: the resolved render pose renormalizes the quaternion).
+      const drawn = renderPoses[index].orientation, judged = frame.equipmentPoses[index].orientation;
+      assert.ok(["x", "y", "z", "w"].every((k) => Math.abs(drawn[k] - judged[k]) < 1e-12), `${side} render ${JSON.stringify(drawn)} = judge ${JSON.stringify(judged)} at ${tiltDeg} deg`);
     }
   }
   for (const index of [0, 1]) {
