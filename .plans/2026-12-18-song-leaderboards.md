@@ -2,7 +2,17 @@
 
 Dec 18, 2026 · aerobeat-web-assembly-xyquq #1933 · owner session-a6479cff-da53-4f1a-9b6c-ea32ca4227c1 for bb75 · goal cap Maximum safe integer. Derrick approved feia6 at 10:46 AM ET; approval and Create correction recorded verbatim and summarized respectively on xyquq. Build approved by bb75. Backend 2 confirmed the installed API at 5:44 PM ET: 4fcda894, revision 0e4791d8-8b6a-40bb-9e2a-5847336f332f, health 6/6 before and after. Both Latest Guest Preview and Search checks passed. Mix points and whole-song accuracy verified locally. 467 integrated 79288db6 in 878a3fc7. Next: confirm served Mix Results and capture scheduled playlist Results, reopened Personal and matching Global response/render (55fdl #1904 and 55fdl.3 #1911). Installed score retention, authorized uploads and catalog reconciliation remain open. Accuracy explained (owum2); no scoring change. Spark-D synthetic upload and score retention passed locally. No Pico builds or services tonight. Guest Search 570 completed on local Game 5bad5295 with installed reads. Review the scored flow independently before asking 467 to publish. Keep synthetic score writes on the isolated local service only. Keep playlist boards accessible. Bases from 467: Game 2609a820, SDK 4a9e8d42, Demo adb14347. Topic review/xyquq-song, Demo review/xyquq-demo. No deployment or independent shared workouts.
 
-## Current work — Dec 25, 3:29 PM ET
+## Current work — Dec 25, 3:36 PM ET
+
+**wtmwl #2343 — dry validation in progress.** Vendor `12eae3c` pushed. Exact slash fixture reproduced the failure before the fix. Parent and fresh independent QA each passed 9/9 on the identical isolated runner, including wrong chart and digest, all synthetic readbacks and a stop at #10. No review findings. One detached dry pass started at 3:35 PM ET (`a647-wtmwl-slash-dry-1225.service`, invocation `d58dbb442a8643d0a8aa15fe62f8880f`). Collect `.e5-recovery/wtmwl/slash/dry.log`; do not restart. Require clean exit, all 6,834 packages validated and final inventory hash before the separate repair.
+
+## Decision — Dec 25, 3:33 PM ET
+
+**wtmwl #2343 — bb75 GO.** a647 owns the exact slash fix, regression and fresh review. Run one full dry pass, then only on clean validation and matching inventory run the capped repair. Require ten verified writes before #11 and stop on any drift. Report final count and cost. Publication remains held.
+
+Diagnostic record: `repairRows` rejected the one slash-separated name with `Blob identity drift` before fetching packages. Plain and dot-qualified forms alone cannot match it. Inspection ruled out a different chart key or digest in the name. Reproduce with one exact slash name among otherwise valid rows; reject either component changed. Only package validation can establish byte integrity and duration.
+
+## Inspection result — Dec 25, 3:29 PM ET
 
 **wtmwl #2343 — exactly one mismatch.** Inspection ended at 3:28 PM ET: 9,247 families, 6,834 nulls, 2,413 positives. One package uses a slash instead of a dot between chart key and digest. Both parts match the catalog row; package bytes were not fetched. All mismatch details captured privately. Usage: 57,991 read units, 207,636,082 accounted bytes (~$0.03), zero package reads or writes. Proposed to bb75: accept only the additional exact slash form, test wrong components, retain byte verification and every write condition. Await direction before further live work. No repair or Radio publication.
 
