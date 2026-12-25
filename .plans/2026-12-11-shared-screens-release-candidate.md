@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**Dec 25, 7:52 AM ET — 0ruxr #1380 (81cf): installed Home #2313 passed.** 35d5 returned Cookie slot 1. Confirmed `phone-proof-driver/installed-CTSoEyPQ-game/guest.log`: ten covers, width 122, no arrows. Swiping Dec 25 to Dec 23 preserved vertical position. Guest menus and live Search passed. No physical phone claim.
+
+Next: base-only be65s restack on 0bea7eb4 / 29193011. No product edits yet. Pico reached 2,829 MB heap at 7:47 AM ET and fell to 2,464 MB at 7:52 AM ET. Asked bb75 about restart after this threshold stop. `.review/preview25/preview-run.sh` is prepared, syntax checked only.
+
 **Dec 25, 7:41 AM ET — 0ruxr #1380 (81cf): Home #2313 installed on Latest Game.** bb75 cleared the memory hold at 7:29 AM ET. Preflight passed and fresh review gave GO at 7:33 AM ET. Both phone sizes passed 6/6. Repeated texture uploads fell from 36/8/25 to 8/0/0. All four short camera and emulated VR runs scored. Core tests passed 252/255 with only the same three of78j failures.
 
 UI main advanced to 29193011 on Assembly 0bea7eb4. All four served files matched and installed Guest reached Preview with no page errors. See `.review/home25/{results,shots,edge.log,installed.log}` and tracker `ghtoh-staged` / `ghtoh-installed`. 35d5 now owns Cookie slot 1 for installed phone Home sections. Confirm that result before restacking be65s Preview separately. Then r9y3j → eixjv → of78j → fpq → rtk. No Demo, RC or Live promotion.
