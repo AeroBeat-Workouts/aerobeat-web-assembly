@@ -2,7 +2,13 @@
 
 Dec 18, 2026 · aerobeat-web-assembly-xyquq #1933 · owner session-a6479cff-da53-4f1a-9b6c-ea32ca4227c1 for bb75 · goal cap Maximum safe integer. Derrick approved feia6 at 10:46 AM ET; approval and Create correction recorded verbatim and summarized respectively on xyquq. Build approved by bb75. Backend 2 confirmed the installed API at 5:44 PM ET: 4fcda894, revision 0e4791d8-8b6a-40bb-9e2a-5847336f332f, health 6/6 before and after. Both Latest Guest Preview and Search checks passed. Mix points and whole-song accuracy verified locally. 467 integrated 79288db6 in 878a3fc7. Next: confirm served Mix Results and capture scheduled playlist Results, reopened Personal and matching Global response/render (55fdl #1904 and 55fdl.3 #1911). Installed score retention, authorized uploads and catalog reconciliation remain open. Accuracy explained (owum2); no scoring change. Spark-D synthetic upload and score retention passed locally. No Pico builds or services tonight. Guest Search 570 completed on local Game 5bad5295 with installed reads. Review the scored flow independently before asking 467 to publish. Keep synthetic score writes on the isolated local service only. Keep playlist boards accessible. Bases from 467: Game 2609a820, SDK 4a9e8d42, Demo adb14347. Topic review/xyquq-song, Demo review/xyquq-demo. No deployment or independent shared workouts.
 
-## Current work — Dec 25, 3:20 AM ET
+## Current work — Dec 25, 3:44 AM ET
+
+**Daily readiness z4oj6 KEEP.** bb75 approved the reviewed `d9d1d1d4` code only. Both locks, precheck and double pins passed. Final revision `a695a206-b8e2-403c-a38e-9c3f71f64982` active and successful. Watch plus ingestion: 16 Lambda invocations, zero errors or throttles, no Gateway samples. No sign-in, manual invocation or config change. Live nightly behavior is not yet demonstrated.
+
+**Next: historical duration migration, approved in principle only.** Requested separate GO after offline runner review, outside nightly. Verify first ten before continuing. Estimate 1.5–4 hours, about 140k read and 111k write units for 1 GiB scanned and 4 KiB rows with two full indexes. Proposed limits: five hours, 200k reads, 150k writes, 12 GB transfer, about $1.21 combined. Privacy then Recent follow with separate reviews and approvals.
+
+### Duration release — 3:20 AM ET
 
 **KEEP b6yhq #2286.** The full watch plus ingestion ended at 3:20 AM ET. 227 Lambda invocations and 210 Gateway requests showed zero errors, throttles or 5xx. Final revision `7c37c837` and ZIP `16315532` verified. No historical migration or nightly replay. Sent the separate migration proposal and requested bb75 GO for Daily readiness only. Reviewer `2643e5f6-7379-48df-bd98-27d0964521da` passed `d9d1d1d4` (42/42 offline versus 39/42 prior). Lead confirmed extracted bytes and 42/42. No Daily deployment yet.
 
