@@ -30,3 +30,8 @@ Bases: assembly `f4c6efed`, web-ui `766427e5`, renderer `987130fa`, gameplay `ab
 - renderer and gameplay `package.json`: keep both sides' check scripts.
 - renderer `gameplay-scene-model.js`: keep `livePreview` and `liveExcludedThroughMs` on the frame type.
 - gameplay `session-coordinator.js`: keep Latest's reused snapshot records and Radio's `live` field.
+
+## Next restack: 35d5 Library batch 1
+
+- web-ui branch `phone/7vab9-library` (on `766427e5`) edits `search.js` (`createDualPanelScreen`, `results()`, `update()`), `bars.js` and `library.js`. Not merged yet.
+- The restack must keep phone scrolling on a locked feed: the Library For You Pro pill is scrolling empty content.
