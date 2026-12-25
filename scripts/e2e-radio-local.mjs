@@ -290,7 +290,8 @@ async function openLibrary(filter) {
     await press(nav);
     if (!await until(() => /** @type {any} */ (window).__integration.round5.route === 'library', null, 30_000)) throw new Error(`no Library, on ${await route()}`);
   }
-  for (let i = 0; i < 8 && !await ready(`search-radio-${filter}`, 3000); i++) await press('search-filter-down');
+  // The list may have been left scrolled: go up for the first choices, down for the later ones.
+  for (let i = 0; i < 8 && !await ready(`search-radio-${filter}`, 3000); i++) await press(filter < 3 ? 'search-filter-up' : 'search-filter-down');
   await press(`search-radio-${filter}`); await sleep(4000);
 }
 const RECENT_FILTER = 0, STATIONS_FILTER = 5;
@@ -368,7 +369,7 @@ try {
 
   // A whole station run that ends by itself: the last slot of the schedule has nothing after it.
   // This is the run that records the host's last workout.
-  await press('results-home');
+  if (await ready('results-home', 10_000)) await press('results-home');
   await openLibrary(STATIONS_FILTER);
   await press('search-result-0');
   if (!await until(() => /** @type {any} */ (window).__integration.round5.route === 'station', null, 30_000)) throw new Error(`no station Preview, on ${await route()}`);
