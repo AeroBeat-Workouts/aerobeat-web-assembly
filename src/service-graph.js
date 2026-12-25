@@ -11,6 +11,7 @@ import { createBrowserVideoMediaFacade } from "@aerobeat/web-video";
 import { createLockedProductionCvService } from "./production-cv-service.js";
 import { createPrivateGameplayCvService } from "./private-gameplay-cv.js";
 import { tapGameplayCoordinator } from "./xr-capture.js";
+import { createMuffledAudioContext } from "./hazard-muffle.js";
 import { createPrivateBeatSaverFetch } from "./private-beatsaver-access.js";
 import { lockedProductionCvProfile } from "./production-cv-profile.js";
 export { lockedProductionCvProfile };
@@ -73,7 +74,9 @@ export function createAeroGameServiceGraph(options = {}) {
   const privateBeatSaverAccess = typeof __AEROBEAT_PRIVATE_BEATSAVER_ACCESS__ !== "undefined" && __AEROBEAT_PRIVATE_BEATSAVER_ACCESS__ === true;
   const publicFriendGame = typeof __AEROBEAT_PUBLIC_FRIEND_GAME__ !== "undefined" && __AEROBEAT_PUBLIC_FRIEND_GAME__ === true;
   const video = createBrowserVideoMediaFacade();
-  const audio = createAeroWebAudioService({ initialLeaseActive: false });
+  // os91s/gkgix: Music and SFX buses meet in one hazard muffle (built once, here) before the speakers.
+  const { context: muffledAudioContext, muffle: hazardMuffle } = createMuffledAudioContext();
+  const audio = createAeroWebAudioService({ initialLeaseActive: false, audioContextFactory: () => muffledAudioContext });
   // Only the separately built candidate diagnostic page can force a real fresh
   // CPU Worker for browser QA. The ordinary game page and phone run cannot.
   const qaGpuInitFailure = candidate && typeof globalThis.location?.pathname === "string" &&
@@ -94,6 +97,7 @@ export function createAeroGameServiceGraph(options = {}) {
     cv,
     input: createAeroBodyGridService({ calibrationIdPrefix: `${instanceId}-calibration` }),
     audio,
+    hazardMuffle,
     profiles: createAeroPrototypeProfileRegistry(),
     // Tapped so Capture Data can record every judge call (src/xr-capture.js); no behaviour change.
     gameplay: tapGameplayCoordinator(createAeroGameplaySessionCoordinator({ instanceId, ...(typeof options.reprojectEquipmentPose === "function" ? { reprojectEquipmentPose: options.reprojectEquipmentPose } : {}) })),
