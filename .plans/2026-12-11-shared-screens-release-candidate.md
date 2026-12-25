@@ -1,5 +1,11 @@
 # Latest shared-screen release candidate
 
+**Dec 25, 5:44 AM ET — 0ruxr #1380 (81cf): Setup verified. Recent is next.** 9d8e confirmed qp9IjaOB on all seven simulated devices, including emulated headset VR startup and no VR shortcut on phone or desktop. See `setuplive/setuplive.guard`. This closes 14g. No reinstall.
+
+**14i in progress:** 9d8e relayed bb75’s GO for bpla8 #2278 at 5:40 AM ET. Assembly 0bea7eb4 adds three commits to 6b38d827. UI stays e3a6afab. Bash-159 started the isolated `.review/recent25/` build. Verify affected tests, four workouts, Guest and Recent on desktop and emulated VR before fresh review. Publish separately, verify hashes and Guest, then hand slot 1 to 9d8e for installed checks. Tracker keys `bpla8-staged` and `bpla8-installed` belong to 81cf.
+
+**Pending order from bb75:** 14j ghtoh with the new Assembly, then be65s. 14k r9y3j, eixjv, of78j. 14l restack fpq and rerun unit tests, emulated grip captures and Flow score bot before fresh review. Repin rtk on the current renderer as a separate delivery. No change to release approvals.
+
 **Dec 25, 5:34 AM ET — 0ruxr #1380 (81cf): Setup installed on Latest Game.** UI main e3a6afab and Assembly menu-integration 6b38d827 serve qp9IjaOB. Bash-156 verified all four hashes and desktop Guest reached Preview without errors. Do not reinstall. Await 9d8e’s installed device results and slot 1 after Recent. Then test ghtoh 29193011 separately; 35d5 checks installed Home before 5824 resumes. Asked bb75 for placement of 8adc’s fpq grip 73614af3, which uses an older base. No texture or grip publication yet.
 
 **Setup evidence:** `.review/setup25/` and tracker keys `flbqa-staged`, `flbqa-installed`. Seven simulated device profiles passed. First review caught an incomplete portrait tablet capture: counting visible rows did not prove Touch was selectable. An arrow-only follow-up timed out twice. A dispatched upward swipe revealed the full enabled Touch card at Y=582 with and without reported VR. A mouse click on the target opened the notice. Fresh independent review checked `options/` and `swipes/` and gave GO. No product changes, physical tablet or physical headset validation. If reused, parameterize the temporary tablet driver instead of rewriting the runner as text.
