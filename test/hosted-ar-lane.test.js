@@ -6,6 +6,7 @@ import * as pc from 'playcanvas';
 import { playCountdown } from '../src/play-countdown.js';
 import { arThemeWindowForLane } from '../src/ar-theme-window.js';
 import { authoredXrLaneState } from '../src/authored-transition-timeline.js';
+import { syncHazardHeadFeedback } from '../src/hazard-muffle.js';
 
 // Run the native methods without registering the browser custom element.
 const source = await readFile(new URL('../src/index.js', import.meta.url), 'utf8');
@@ -21,7 +22,7 @@ const Game = vm.runInNewContext(`(class Game {
   ${method('renderGameplay')}
   ${method('getHostedArThemeWindow')}
 })`, {
-  arThemeWindowForLane, authoredXrLaneState, playCountdown, CustomEvent: class {},
+  arThemeWindowForLane, authoredXrLaneState, playCountdown, syncHazardHeadFeedback, performance, CustomEvent: class {},
   createXrCalibration: () => calibration, xrModeCalibration: body => body, xrRendererRig: () => ({}),
   rendererVisualScalesId: () => '', equipmentColliderAnchors: () => [], GAMEPLAY_CURSOR_GRID: {}
 });

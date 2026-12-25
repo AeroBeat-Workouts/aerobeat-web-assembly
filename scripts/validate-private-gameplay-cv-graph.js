@@ -15,7 +15,7 @@ function graph(mode, pathname = '/index.html', search = '') {
     createAeroContentRuntime: () => ({}),
     createLockedProductionCvService: () => { made.push('cpu-fixed'); return {kind:'cpu-fixed'}; },
     createPrivateGameplayCvService: options => { made.push('candidate');candidateOptions.push(options);return {kind:'candidate'}; },
-    createBrowserVideoMediaFacade: () => ({}),createAeroWebAudioService: () => ({}),
+    createBrowserVideoMediaFacade: () => ({}),createAeroWebAudioService: () => ({}),createMuffledAudioContext:()=>({context:undefined,muffle:null}),
     createAeroBeatSaverVendorService: () => ({}),createAeroBodyGridService: () => ({}),
     createAeroPrototypeProfileRegistry: () => ({}),createAeroGameplaySessionCoordinator: () => ({}),tapGameplayCoordinator: (coordinator) => coordinator,
     createAeroPlayCanvasRenderer: () => ({}),mediaPipeLiveSourceId:'live',
