@@ -1,0 +1,364 @@
+// @ts-check
+// Local, silent Radio Stations run (aerobeat-web-assembly-4cfzk.6.5). Everything is a fixture: the API is
+// answered here, every other non-local request is aborted, the sign-in token is a dummy string and the
+// song is a generated silent ZIP imported on the page. VR setup and play use the IWER headset emulator.
+//
+// Run (needs a built dist-integration, ffmpeg and Playwright's Chromium):
+//   npx vite build --config vite.integration.config.js
+//   node scripts/e2e-radio-local.mjs [--dist <dir>] [--port 5173] [--gpu] [--headed] [--chromium <path>]
+//   node scripts/e2e-radio-local.mjs --self-check     schedule and assertion math only; no browser
+//
+// Slots (44 s audio in 45 s slots, 10 s apart):
+//   0  joined mid-song, ends on its own  -> partial post, joinedAtSec > 0
+//   1  whole, ends on its own            -> completed post
+//   2  whole, ends on its own            -> completed post
+//   3  quit during the song              -> partial, not completed
+// Exit code 0 only when every check passes.
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+
+const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const args = process.argv.slice(2);
+const flag = (/** @type {string} */ name) => {
+  const i = args.findIndex(a => a === `--${name}` || a.startsWith(`--${name}=`));
+  if (i < 0) return undefined;
+  if (args[i].includes('=')) return args[i].slice(args[i].indexOf('=') + 1);
+  return args[i + 1] !== undefined && !args[i + 1].startsWith('--') ? args[i + 1] : true;
+};
+
+// ---------- fixture schedule and expectations (pure) ----------
+const API = 'https://api.aerobeat-workouts.com';
+const STATION = 'warm-up-wave';
+const AUDIO_SEC = 44, SLOT_SEC = 45, GAP_SEC = 10, PITCH_SEC = SLOT_SEC + GAP_SEC, FIRST_SLOT_SEC = 3600;
+/** Station position in slot 0 when Tune in is pressed. */
+const JOIN_AT_SEC = 10;
+/** A whole song's audio may be this far from the station clock (software rendering). */
+export const START_TOLERANCE_MS = Number(process.env.RADIO_E2E_TOLERANCE_MS ?? 500);
+const WHOLE_SLOTS = [1, 2], QUIT_SLOT = 3, QUIT_AFTER_SEC = 12;
+
+export function makeSchedule(dayStartMs) {
+  const slots = Array.from({ length: 12 }, (_, i) => ({ i, startSec: FIRST_SLOT_SEC + i * PITCH_SEC, endSec: FIRST_SLOT_SEC + i * PITCH_SEC + SLOT_SEC,
+    provider: 'beatsaver', mapId: `e2e${i}`, versionHash: '', title: `Silent ${i}`, artist: 'Fixture', cover: '', source: 'pool' }));
+  return { stationId: STATION, date: new Date(dayStartMs).toISOString().slice(0, 10), dayStartMs, slots, tomorrow: null };
+}
+/** Clock skew that puts the server `intoSec` seconds into `slot` now. */
+export const skewInto = (schedule, slot, intoSec, nowMs) => schedule.dayStartMs + (schedule.slots[slot].startSec + intoSec) * 1000 - nowMs;
+export const median = values => [...values].sort((a, b) => a - b)[values.length >> 1];
+/** A whole slot's start: offsets are station position minus audio position while playing. */
+export function checkStart(samples, slot) {
+  const playing = samples.filter(s => s.slot === slot && s.state === 'playing' && s.playing && s.clockMs > 1000);
+  if (!playing.length) return { ok: false, why: 'no playing samples' };
+  const offsetMs = Math.round(median(playing.map(s => s.sinceStartMs - s.clockMs)));
+  // Nothing of the slot may be heard before its start, or the gap was not waited out.
+  // A clock near the song's end is still the previous slot's audio.
+  const earliestMs = Math.round(Math.min(...samples.filter(s => s.slot === slot && s.playing && s.clockMs > 0 && s.clockMs < (AUDIO_SEC - 5) * 1000).map(s => s.sinceStartMs)));
+  return { ok: Math.abs(offsetMs) <= START_TOLERANCE_MS && earliestMs >= -START_TOLERANCE_MS, offsetMs, earliestMs, samples: playing.length };
+}
+/** The four posted bodies, in order. `seen` holds what the page reported: the live join point and the date. */
+export function checkPosts(posts, seen) {
+  const problems = [];
+  const check = (ok, text) => { if (!ok) problems.push(text); };
+  check(posts.length === 4, `expected 4 posts, got ${posts.length}`);
+  posts.slice(0, 4).forEach((body, i) => {
+    const at = `post ${i}`;
+    const expected = { kind: 'song_play', context: 'radio', stationId: STATION, slot: i, stationDate: seen.date, song: `beatsaver:e2e${i}`, input: 'vr',
+      partial: !WHOLE_SLOTS.includes(i), completed: WHOLE_SLOTS.includes(i) };
+    for (const [key, value] of Object.entries(expected)) check(body[key] === value, `${at} ${key} is ${JSON.stringify(body[key])}, expected ${JSON.stringify(value)}`);
+    check(Number.isFinite(body.score?.points) && body.score.points >= 0, `${at} score.points missing`);
+    check(Number.isInteger(body.durationSec) && body.durationSec > 0 && body.durationSec <= SLOT_SEC + 5, `${at} durationSec ${body.durationSec}`);
+    for (const key of ['completionId', 'leaderboard', 'playlist', 'standalone', 'loadFailed']) check(body[key] === undefined, `${at} must not send ${key}`);
+    if (i === 0) {
+      check(body.joinedAtSec > JOIN_AT_SEC && body.joinedAtSec < SLOT_SEC, `${at} joinedAtSec ${body.joinedAtSec} is not inside the slot after ${JOIN_AT_SEC} s`);
+      check(body.joinedAtSec === Math.floor(seen.joinedAtMs / 1000), `${at} joinedAtSec ${body.joinedAtSec} differs from the page's join ${seen.joinedAtMs} ms`);
+      check(Math.abs(body.durationSec + body.joinedAtSec - AUDIO_SEC) <= 6, `${at} durationSec ${body.durationSec} plus join is not the rest of the song`);
+      check(body.feverSec === undefined, `${at} a partial join must not send feverSec`);
+    } else check(body.joinedAtSec === 0, `${at} joinedAtSec ${body.joinedAtSec}, expected 0`);
+    if (WHOLE_SLOTS.includes(i)) check(body.durationSec >= AUDIO_SEC - 2, `${at} durationSec ${body.durationSec} is not a whole song`);
+    if (i === QUIT_SLOT) check(body.durationSec >= QUIT_AFTER_SEC - 4 && body.durationSec < AUDIO_SEC - 2, `${at} durationSec ${body.durationSec} is not the played part`);
+  });
+  return problems;
+}
+
+function selfCheck() {
+  const day = Date.UTC(2026, 11, 25, 5), schedule = makeSchedule(day);
+  assert.equal(schedule.date, '2026-12-25');
+  assert.equal(schedule.slots[1].startSec - schedule.slots[0].endSec, GAP_SEC);
+  assert.ok(GAP_SEC < 30 && SLOT_SEC - JOIN_AT_SEC > 20, 'within stations.js wait and remaining limits');
+  assert.equal(skewInto(schedule, 1, 2, 500) + 500, day + (FIRST_SLOT_SEC + PITCH_SEC + 2) * 1000);
+  const sample = (slot, sinceStartMs, clockMs) => ({ slot, state: 'playing', playing: true, sinceStartMs, clockMs });
+  assert.deepEqual(checkStart([sample(1, 2100, 2000), sample(1, 3100, 3000), sample(1, 4200, 4000)], 1), { ok: true, offsetMs: 100, earliestMs: 2100, samples: 3 });
+  assert.equal(checkStart([sample(1, 5000, 2000)], 1).ok, false, 'late start');
+  assert.equal(checkStart([sample(1, -3000, 500), sample(1, 2000, 2000)], 1).ok, false, 'heard before the slot started');
+  const seen = { date: schedule.date, joinedAtMs: 18_400 };
+  const post = (slot, more) => ({ kind: 'song_play', context: 'radio', stationId: STATION, slot, stationDate: schedule.date, song: `beatsaver:e2e${slot}`,
+    input: 'vr', score: { points: 0 }, durationSec: 44, joinedAtSec: 0, partial: false, completed: true, ...more });
+  const good = [post(0, { joinedAtSec: 18, durationSec: 26, partial: true, completed: false }), post(1), post(2),
+    post(3, { durationSec: 12, partial: true, completed: false })];
+  assert.deepEqual(checkPosts(good, seen), []);
+  assert.equal(checkPosts([good[0], good[1], post(2, { partial: true, completed: false }), good[3]], seen).length, 2);
+  assert.equal(checkPosts(good.slice(0, 3), seen).length, 1);
+  console.log('self-check passed');
+}
+if (flag('self-check')) { selfCheck(); process.exit(0); }
+
+// ---------- the run ----------
+const { chromium } = await import('playwright');
+const { unzipSync, zipSync } = await import('fflate');
+const { createSyntheticBeatSaverZip } = await import('../node_modules/@aerobeat/web-vendor-beatsaver/scripts/fixture-helpers.js');
+
+const stamp = new Date().toISOString().replace(/[-:]/gu, '').replace('T', '-').slice(0, 15);
+const outDir = path.join(repo, '.tmp/integration-e2e', `radio-local-${stamp}`);
+mkdirSync(outDir, { recursive: true });
+const results = [];
+const step = (name, pass, detail = '') => { results.push({ name, pass, detail }); console.log(`${pass ? 'PASS' : 'FAIL'} ${name}${detail ? ` :: ${detail}` : ''}`); return pass; };
+const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a.map(x => typeof x === 'string' ? x : JSON.stringify(x)));
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+/** Silent generated audio in the vendor's synthetic v2 map, with a note every second beat. */
+function silentSongZip() {
+  const egg = path.join(outDir, 'silent.ogg');
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo', '-t', String(AUDIO_SEC), '-c:a', 'libvorbis', egg]);
+  const beats = Math.floor((AUDIO_SEC - 3) * 128 / 60);
+  const entries = unzipSync(createSyntheticBeatSaverZip(2, { mutateDifficulty: difficulty => {
+    difficulty._notes = [];
+    for (let beat = 12; beat <= beats; beat += 2) difficulty._notes.push({ _time: beat, _lineIndex: beat % 4 ? 2 : 1, _lineLayer: 1, _type: beat % 4 ? 1 : 0, _cutDirection: 8 });
+    difficulty._obstacles = [];
+  } }));
+  entries['Audio/Song.egg'] = new Uint8Array(readFileSync(egg));
+  entries['Cover.PNG'] = Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64'));
+  return Buffer.from(zipSync(entries, { level: 0 }));
+}
+const zip = silentSongZip();
+
+const distFlag = flag('dist');
+const root = path.resolve(repo, typeof distFlag === 'string' ? distFlag : 'dist-integration');
+if (!existsSync(path.join(root, 'integration.html'))) { console.log(`FAIL setup :: build first; no integration.html in ${root}`); process.exit(1); }
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json', '.ico': 'image/x-icon', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.glb': 'model/gltf-binary', '.ttf': 'font/ttf', '.woff2': 'font/woff2' };
+const server = http.createServer(async (req, res) => {
+  const { pathname } = new URL(req.url ?? '/', 'http://local');
+  if (pathname === '/review/integration/__radio-e2e.zip') { res.writeHead(200, { 'content-type': 'application/zip' }); res.end(zip); return; }
+  const rel = decodeURIComponent(pathname.replace(/^\/review\/integration\//u, ''));
+  const file = path.normalize(path.join(root, rel === '' ? 'integration.html' : rel));
+  if (!pathname.startsWith('/review/integration/') || !file.startsWith(root + path.sep)) { res.writeHead(404); res.end(); return; }
+  try { const body = await readFile(file); res.writeHead(200, { 'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-cache' }); res.end(body); }
+  catch { res.writeHead(404); res.end(); }
+});
+const port = Number(flag('port') ?? 5173);
+await new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, 'localhost', () => resolve(undefined)); });
+const origin = `http://localhost:${port}`;
+
+// Fixture API. dayStart puts the first slot an hour into the station day; skew moves the server clock.
+const schedule = makeSchedule(Date.now() - FIRST_SLOT_SEC * 1000 - 60_000);
+let skewMs = skewInto(schedule, 0, 2, Date.now());
+/** @type {Record<string, any>[]} */
+const posts = [];
+const apiLog = [], blocked = new Set(), bad = [], errors = [];
+const control = { id: 'radio-e2e-control', title: 'Radio E2E control', date: '2026-11-05', songs: [{ provider: 'beatsaver', mapId: '2144', title: 'Control', bpm: 128, seconds: 60 }] };
+const emptyBoard = { weekly: [], allTime: [] };
+/** The server's history of the posted plays: a station play is never a standalone song. */
+const history = () => [{ kind: 'playlist_play', playlist: control.id, at: new Date().toISOString() },
+  ...posts.map(p => ({ kind: 'song_play', song: p.song, partial: p.partial, at: new Date().toISOString() }))];
+function answer(method, pathname, body) {
+  const key = `${method} ${pathname}`;
+  if (key === 'POST /v1/activity') { posts.push(body); return [201, { id: `e2e-${posts.length}` }]; }
+  const routes = {
+    'GET /v1/me': () => ({ athleteId: 'e2e-radio', tier: 'paid', roles: [], devMode: false, capture: false, prefs: {}, ageRequired: false, friends: { handle: 'radio_fixture#0001', ageBand: 'adult' } }),
+    'GET /v1/time': () => ({ serverMs: Date.now() + skewMs }),
+    'GET /v1/stations': () => ({ date: schedule.date, dayStartMs: schedule.dayStartMs, stations: [{ id: STATION, name: 'Warm-Up Wave', description: 'Silent local fixture', offAir: false }] }),
+    [`GET /v1/stations/${STATION}/schedule`]: () => schedule,
+    [`GET /v1/stations/${STATION}/stats`]: () => ({ points: 0, weeklyPoints: 0, accuracy: null, grade: null, feverKept: null, leaderboards: { friends: emptyBoard, global: emptyBoard } }),
+    'GET /v1/library/recent': () => ({ plays: history() }),
+    [`GET /v1/playlists/${control.id}`]: () => control,
+    'GET /v1/playlists': () => ({ playlists: [] }),
+    'GET /v1/playlists/daily': () => control,
+    'GET /v1/playlists/mine': () => ({ playlists: [] }),
+    'GET /v1/playlists/popular': () => ({ playlists: [] }),
+    'GET /v1/music': () => ({ songs: [], rightsAcceptedAt: '2026-12-02T15:00:00.000Z' }),
+    'GET /v1/friends/me': () => ({ handle: 'radio_fixture#0001', ageBand: 'adult' }),
+    'GET /v1/inbox': () => ({ unread: 0, items: [] }),
+    'GET /v1/me/achievements': () => ({ achievements: [] }),
+    'GET /v1/rating': () => ({ ratings: {} }),
+    'POST /v1/picks': () => ({ ok: true }),
+  };
+  return routes[key] ? [200, routes[key]()] : [404, { code: 'not_found', message: `no fixture for ${key}` }];
+}
+
+const chromiumFlag = flag('chromium');
+const gl = flag('gpu') ? ['--use-angle=vulkan', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
+const browser = await chromium.launch({ headless: !flag('headed'), ...(typeof chromiumFlag === 'string' && { executablePath: chromiumFlag }),
+  // The resolver rule backs up the request routing: no name but localhost resolves.
+  args: [...gl, '--mute-audio', '--autoplay-policy=no-user-gesture-required', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost'] });
+const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, serviceWorkers: 'block' });
+const cors = { 'access-control-allow-origin': origin, 'access-control-allow-headers': 'authorization,content-type', 'access-control-allow-methods': 'GET,POST,PUT,DELETE,OPTIONS' };
+await context.route(/.*/, async route => {
+  const request = route.request(), url = new URL(request.url());
+  if (url.origin === origin || url.protocol === 'data:' || url.protocol === 'blob:') return route.continue();
+  if (url.origin !== API) { blocked.add(url.hostname); return route.abort(); }
+  if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors, body: '' });
+  let body = null; try { body = JSON.parse(request.postData() ?? 'null'); } catch { /* not JSON */ }
+  const [status, reply] = answer(request.method(), url.pathname, body);
+  apiLog.push({ at: Date.now(), method: request.method(), path: url.pathname, status });
+  return route.fulfill({ status, headers: cors, contentType: 'application/json', body: JSON.stringify(reply) });
+});
+const iwer = process.env.AEROBEAT_IWER ?? path.join(repo, '../aerobeat-theme-frutiger-aero/node_modules/iwer/build/iwer.min.js');
+await context.addInitScript({ content: `${readFileSync(iwer, 'utf8')}\n;(() => { const d = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime({ forceInstall: true }); window.__xrDevice = d; })();` });
+// In-page sampler: the station position beside the audio clock, and the run's song ends.
+await context.addInitScript(() => {
+  const w = /** @type {any} */ (window); w.__radio = { samples: [], ends: [] };
+  addEventListener('aerobeat-integration-song-end', e => w.__radio.ends.push({ at: Date.now(), ...JSON.parse(JSON.stringify({ index: /** @type {any} */ (e).detail?.index, end: /** @type {any} */ (e).detail?.result?.end })) }));
+  setInterval(() => {
+    const x = w.__integration, st = x?.state.run?.playlist?.station;
+    if (!st) return;
+    const g = x.game.graph.gameplay.getSnapshot(), c = x.game.graph.audio.getClockSnapshot();
+    w.__radio.samples.push({ at: Date.now(), slot: st.slot, date: st.date, state: g.session.state, joinedAtMs: g.live?.joinedAtMs ?? null,
+      sinceStartMs: Math.round(-st.untilStartMs()), clockMs: Math.round(c.positionSeconds * 1000), playing: c.playing === true });
+  }, 250);
+});
+const page = await context.newPage();
+page.on('pageerror', e => { errors.push(e.message); log('pageerror', e.message.slice(0, 300)); });
+page.on('console', m => { if (m.text().startsWith('radio ')) log('console', m.text()); });
+page.on('response', r => { if (r.status() >= 400) bad.push(`${r.request().method()} ${r.url()} ${r.status()}`); });
+
+const until = (fn, arg, ms = 60_000) => page.waitForFunction(fn, arg, { timeout: ms, polling: 200 }).then(() => true, () => false);
+const route = () => page.evaluate(() => /** @type {any} */ (window).__integration?.round5.route ?? null);
+const keys = () => page.evaluate(() => [.../** @type {any} */ (window).__integration.round5.kit.items].filter(i => i.alive && !i.hidden && !i.removing).map(i => i.key));
+const ready = (key, ms) => until(k => { const x = /** @type {any} */ (window).__integration; return !x.menu.moving && [...x.round5.kit.items].some(p => p.key === k && p.alive && !p.removing && !p.hidden && p.show >= .99); }, key, ms);
+let inXr = false;
+/** Mouse click on a flat page; in VR the part's own select, as the controller ray would call it. */
+async function press(key, direct = inXr) {
+  if (!await ready(key, 60_000)) throw new Error(`no part ${key} on ${await route()}: ${(await keys()).join(',')}`);
+  if (direct) await page.evaluate(k => { const it = [.../** @type {any} */ (window).__integration.round5.kit.items].find(x => x.key === k && x.alive && !x.removing); it.onSelect(it, 'ray'); }, key);
+  else {
+    const p = await page.evaluate(k => { const m = /** @type {any} */ (window).__integration.menu, q = [.../** @type {any} */ (window).__integration.round5.kit.items].find(x => x.key === k && x.alive && !x.removing);
+      const c = m.app.graphicsDevice.canvas, b = c.getBoundingClientRect(), t = m.context.camera.camera.worldToScreen(q.root.getPosition());
+      return { x: b.left + t.x * b.width / c.width, y: b.top + t.y * b.height / c.height }; }, key);
+    await page.mouse.move(p.x, p.y); await sleep(500); await page.mouse.click(p.x, p.y, { delay: 80 }); await page.mouse.move(2, 2);
+  }
+  await sleep(900);
+}
+const shot = name => page.screenshot({ path: path.join(outDir, `${name}.png`), timeout: 60_000 }).catch(e => log('screenshot', name, e.message));
+
+async function open() {
+  await page.goto(`${origin}/review/integration/`, { waitUntil: 'load', timeout: 120_000 });
+  if (!await until(() => /** @type {any} */ (window).__integration?.menu && /** @type {any} */ (window).__integration.round5.route && /** @type {any} */ (window).__integration.game.graph, null, 180_000)) throw new Error('page did not boot');
+  const tier = await page.evaluate(() => /** @type {any} */ (window).__integration.setApiToken('e2e-radio-dummy-token'));
+  assert.equal(tier, 'paid', 'fixture athlete tier');
+}
+/** Body setup in the emulated headset (arms out, squeeze), ending on Home. */
+async function setup() {
+  await sleep(3000);
+  if (await route() === 'home' && !await ready('setup-vr', 8000)) return;
+  await until(() => /** @type {any} */ (window).__integration.menu.xr.available, null, 30_000);
+  await press('setup-vr', false);
+  if (!await until(() => { const x = /** @type {any} */ (window).__integration; return x.menu.xr.active && ['setup-vr', 'home'].includes(x.round5.route); }, null, 60_000)) throw new Error('XR did not start');
+  inXr = true;
+  const grips = (l, r) => page.evaluate(([a, b]) => { const d = /** @type {any} */ (window).__xrDevice; d.position.set(0, 1.6, 0); d.quaternion.set(0, 0, 0, 1);
+    d.controllers.left.position.set(...a); d.controllers.right.position.set(...b); d.controllers.left.quaternion.set(0, 0, 0, 1); d.controllers.right.quaternion.set(0, 0, 0, 1); }, [l, r]);
+  const squeeze = v => page.evaluate(value => { for (const h of ['left', 'right']) /** @type {any} */ (window).__xrDevice.controllers[h].updateButtonValue('squeeze', value); }, v);
+  await grips([-0.8, 1.4, -0.05], [0.8, 1.4, -0.05]); await sleep(1500); await squeeze(1);
+  const measured = await until(() => { const x = /** @type {any} */ (window).__integration, c = x.game.getBodyCalibrationSnapshot(); return x.round5.route === 'home' || (c.source === 'xr' && c.status === 'measured' && c.tracking === true); }, null, 90_000);
+  await sleep(300); await squeeze(0); await grips([-0.25, 1.3, -0.4], [0.25, 1.3, -0.4]);
+  if (!measured || !await until(() => /** @type {any} */ (window).__integration.round5.route === 'home', null, 60_000)) throw new Error(`VR setup stuck on ${await route()}`);
+}
+async function openLibrary(filter) {
+  if (await route() !== 'library') {
+    const nav = (await keys()).find(k => /library/i.test(k)) ?? 'v2-nav-library';
+    await press(nav);
+    if (!await until(() => /** @type {any} */ (window).__integration.round5.route === 'library', null, 30_000)) throw new Error(`no Library, on ${await route()}`);
+  }
+  for (let i = 0; i < 8 && !await ready(`search-radio-${filter}`, 3000); i++) await press('search-filter-down');
+  await press(`search-radio-${filter}`); await sleep(4000);
+}
+const RECENT_FILTER = 0, STATIONS_FILTER = 5;
+/** Right controller B: once pauses a VR song, again leaves to the menu. */
+const bButton = async () => {
+  await page.evaluate(() => /** @type {any} */ (window).__xrDevice.controllers.right.updateButtonValue('b-button', 1)); await sleep(300);
+  await page.evaluate(() => /** @type {any} */ (window).__xrDevice.controllers.right.updateButtonValue('b-button', 0)); await sleep(900);
+};
+const waitPosts = async (n, ms) => { const end = Date.now() + ms; while (posts.length < n && Date.now() < end) await sleep(500); return posts.length >= n; };
+const sessionState = () => page.evaluate(() => { const x = /** @type {any} */ (window).__integration, g = x.game.graph.gameplay.getSnapshot(); return { mode: x.state.mode, state: g.session.state, slot: x.state.run?.playlist?.station?.slot ?? null, error: x.game.lastError?.message ?? null }; });
+
+try {
+  await open();
+  await setup();
+  const song = await page.evaluate(async () => {
+    const w = /** @type {any} */ (window), game = w.__integration.game;
+    const bytes = new Uint8Array(await (await fetch('__radio-e2e.zip')).arrayBuffer());
+    await game.importLocalZip(bytes);
+    const collection = game.libraryView.collections.find(c => c.songName === 'Synthetic Two');
+    if (!collection) return null;
+    const packageId = game.libraryView.selectedCollectionId === collection.collectionId ? game.libraryView.selectedPackageId : collection.difficulties[0].packageId;
+    return { collectionId: collection.collectionId, packageId, title: collection.songName };
+  });
+  if (!step('silent ZIP imports locally', Boolean(song), JSON.stringify(song))) throw new Error('no imported song');
+  await openLibrary(STATIONS_FILTER);
+  await page.evaluate(selection => /** @type {any} */ (window).__integration.stations.useLibrarySong(selection), song);
+  await press('search-result-0');
+  if (!await until(() => /** @type {any} */ (window).__integration.round5.route === 'station', null, 30_000)) throw new Error(`no station Preview, on ${await route()}`);
+  await sleep(2000); await shot('station-preview');
+
+  // 1. Join mid-song. The clock is moved just before the press; tune-in resamples it.
+  skewMs = skewInto(schedule, 0, JOIN_AT_SEC, Date.now());
+  await press('preview-workout-cta');
+  if (!step('tune in starts a run', await until(() => /** @type {any} */ (window).__integration.state.mode === 'game', null, 120_000))) throw new Error('tune in did not start');
+  if (!await until(() => /** @type {any} */ (window).__radio.samples.some(s => s.slot === 0 && s.joinedAtMs > 0), null, 90_000)) throw new Error(`slot 0 never went live: ${JSON.stringify(await sessionState())}`);
+  await shot('slot0-joined');
+  step('slot 0 ends on its own and posts', await waitPosts(1, (SLOT_SEC + 30) * 1000), JSON.stringify(await sessionState()));
+
+  // 2 and 3. Two whole songs, each after its gap.
+  for (const slot of WHOLE_SLOTS) {
+    step(`slot ${slot} plays whole and posts`, await waitPosts(slot + 1, (PITCH_SEC + 40) * 1000), JSON.stringify(await sessionState()));
+  }
+  const samples = await page.evaluate(() => /** @type {any} */ (window).__radio.samples);
+  for (const slot of WHOLE_SLOTS) {
+    const start = checkStart(samples, slot);
+    step(`slot ${slot} starts on time after the gap (within ${START_TOLERANCE_MS} ms)`, start.ok, JSON.stringify(start));
+  }
+
+  // 4. Quit during the next song.
+  const playingQuit = await until(([slot, sec]) => /** @type {any} */ (window).__radio.samples.some(s => s.slot === slot && s.state === 'playing' && s.clockMs >= sec * 1000), [QUIT_SLOT, QUIT_AFTER_SEC], (PITCH_SEC + 40) * 1000);
+  if (!step(`slot ${QUIT_SLOT} plays`, playingQuit, JSON.stringify(await sessionState()))) throw new Error('no song to quit');
+  await shot('slot3-before-quit');
+  await bButton();
+  step('B pauses the song', await until(() => /** @type {any} */ (window).__integration.game.graph.gameplay.getSnapshot().session.state === 'paused_manual', null, 15_000), JSON.stringify(await sessionState()));
+  await bButton();
+  step('B again quits to the menu', await until(() => /** @type {any} */ (window).__integration.state.mode === 'menu', null, 60_000), JSON.stringify(await sessionState()));
+  step('quit posts', await waitPosts(4, 20_000));
+  await sleep(5000); // nothing may post after the quit
+  await shot('after-quit');
+
+  const all = await page.evaluate(() => /** @type {any} */ (window).__radio);
+  const seen = { date: all.samples.find(s => s.date)?.date, joinedAtMs: all.samples.find(s => s.slot === 0 && s.joinedAtMs > 0)?.joinedAtMs };
+  const problems = checkPosts(posts, seen);
+  step('posted bodies: join partial, two completed, quit partial', problems.length === 0, problems.join('; '));
+  step('songs ran in slot order 0,1,2,3', [...new Set(all.samples.map(s => s.slot))].join() === '0,1,2,3', [...new Set(all.samples.map(s => s.slot))].join());
+
+  // Recent: station plays stay out, both from the server history and the on-device list.
+  inXr = false;
+  await open();
+  await setup();
+  await openLibrary(RECENT_FILTER);
+  await sleep(4000); await shot('recent');
+  const recent = await page.evaluate(() => ({ tiles: [.../** @type {any} */ (window).__integration.round5.kit.items].filter(i => i.alive && !i.removing && /^search-result-\d+$/.test(i.key ?? '')).map(i => i.readPlaylist?.().name ?? i.key),
+    device: localStorage.getItem('aerobeat.recent.v1:e2e-radio') }));
+  step('Recent shows only the control playlist, no station play', recent.tiles.length === 1 && recent.tiles[0] === control.title, JSON.stringify(recent.tiles));
+  step('the on-device Recent list holds no station play', !/station:|e2e\d/u.test(recent.device ?? ''), recent.device ?? 'empty');
+  step('no 4xx or 5xx response', bad.length === 0, bad.join('; '));
+  step('no page error', errors.length === 0, errors.slice(0, 5).join('; '));
+} catch (error) {
+  step('run completed', false, error instanceof Error ? error.message : String(error));
+  await shot('failure');
+} finally {
+  const samples = await page.evaluate(() => /** @type {any} */ (window).__radio).catch(() => null);
+  writeFileSync(path.join(outDir, 'result.json'), JSON.stringify({ results, posts, api: apiLog, blockedHosts: [...blocked], bad, errors, radio: samples }, null, 1));
+  console.log('blocked hosts:', [...blocked].join(', ') || 'none');
+  console.log('evidence:', outDir);
+  await browser.close().catch(() => {});
+  server.close();
+}
+process.exit(results.length && results.every(r => r.pass) ? 0 : 1);
