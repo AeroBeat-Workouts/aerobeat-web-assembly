@@ -158,7 +158,7 @@ let skewMs = skewInto(schedule, 0, 2, Date.now());
 /** @type {Record<string, any>[]} */
 const posts = [];
 const apiLog = [], blocked = new Set(), bad = [], errors = [];
-const control = { id: 'radio-e2e-control', title: 'Radio E2E control', date: '2026-11-05', songs: [{ provider: 'beatsaver', mapId: '2144', title: 'Control', bpm: 128, seconds: 60 }] };
+const control = { id: 'radio-e2e-control', title: 'Radio E2E control', date: '2026-11-05', songs: [{ provider: 'upload', mapId: 'control', title: 'Control', bpm: 128, seconds: 60 }] };
 const emptyBoard = { weekly: [], allTime: [] };
 /** The server's history of the posted plays: a station play is never a standalone song. */
 const history = () => [{ kind: 'playlist_play', playlist: control.id, at: new Date().toISOString() },
@@ -198,7 +198,7 @@ const cors = { 'access-control-allow-origin': origin, 'access-control-allow-head
 await context.route(/.*/, async route => {
   const request = route.request(), url = new URL(request.url());
   if (url.origin === origin || url.protocol === 'data:' || url.protocol === 'blob:') return route.continue();
-  if (url.origin !== API) { blocked.add(url.hostname); return route.abort(); }
+  if (url.origin !== API) { blocked.add(url.hostname); log('blocked', url.href); return route.abort(); }
   if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors, body: '' });
   let body = null; try { body = JSON.parse(request.postData() ?? 'null'); } catch { /* not JSON */ }
   const [status, reply] = answer(request.method(), url.pathname, body);
@@ -350,6 +350,7 @@ try {
   step('the on-device Recent list holds no station play', !/station:|e2e\d/u.test(recent.device ?? ''), recent.device ?? 'empty');
   step('no 4xx or 5xx response', bad.length === 0, bad.join('; '));
   step('no page error', errors.length === 0, errors.slice(0, 5).join('; '));
+  step('no external request attempted', blocked.size === 0, [...blocked].join(', '));
 } catch (error) {
   step('run completed', false, error instanceof Error ? error.message : String(error));
   await shot('failure');
