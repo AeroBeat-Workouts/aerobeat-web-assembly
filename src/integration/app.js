@@ -58,6 +58,7 @@ import { menuCovers } from './menu-covers.js';
 import { workoutVideo } from './workout-video.js';
 import { renderHomeV2, renderWeeklyGoal } from "./home-v2.js";
 import { bindHostedSurroundings } from "./hosted-surroundings.js";
+import { loadMenuBrandFonts } from "./brand-fonts.js";
 import { guestWeek } from "./guest-week.js";
 import { renderPreviewV2 } from "./preview-v2.js";
 import { renderSearchV2 } from "./search-v2.js";
@@ -330,6 +331,8 @@ const newMusicLibrary = () => createMyMusic({
 });
 let myMusic = newMusicLibrary();
 const authReady = auth.ready();
+let brandFontsReady = false;
+const brandFonts = loadMenuBrandFonts().then(() => { brandFontsReady = true; });
 const previewRequested = new URLSearchParams(location.search).get("screen") === "home-v2-preview";
 let pendingMusic = previewRequested ? musicLink(location.search) : null;
 let pendingReview = !pendingMusic && Boolean(apiContent.reviewId);
@@ -431,6 +434,9 @@ const switcher = createThemeSwitcher({
     game.setThemeKit(themeKits[theme.id]);
     // Stock UI is off, but its runtime still requires a three-slot texture input.
     // Keep that boot-only loading shape isolated from real shared-screen content.
+    // Briefly wait for the brand fonts; on a slow connection, repaint when they arrive instead.
+    await Promise.race([brandFonts, new Promise(done => setTimeout(done, 1000))]);
+    if (!brandFontsReady) void brandFonts.then(() => { for (const part of round5Host?.kit?.items ?? []) part.redraw(); });
     const m = await createMenu({ pc, canvas, theme, content: placeholderContent(), coverUrl: (p) => p, stockUi: false, onPlay, onItem,
       showXrBeam: () => state.mode !== 'game' || flatUi.phase !== 'playing',
       xrBeamCeiling: layer => {
