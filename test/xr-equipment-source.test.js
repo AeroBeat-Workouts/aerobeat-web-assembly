@@ -64,6 +64,8 @@ const boxingPunch = (jx) => (songMs) => {
 const FLOW_NOTE = Object.freeze({ eventId: "flow-down", centerTimestampMs: 1000, type: "note", hand: "left", placement: 5, direction: "down" });
 const PUNCH = Object.freeze({ eventId: "straight-left", centerTimestampMs: 1000, type: "straight_left", spatialTarget: Object.freeze({ targetCell: 5, acceptedSubcells: Object.freeze([]), sourceCell: -1 }) });
 
+/** Quaternions equal up to sign and float normalization error. @param {{x:number,y:number,z:number,w:number}} a @param {{x:number,y:number,z:number,w:number}} b @param {string} message */
+const assertQuatClose = (a, b, message) => { const d = Math.abs(a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w); assert.ok(Math.abs(1 - d) < 1e-12, `${message} ${JSON.stringify(a)} vs ${JSON.stringify(b)}`); };
 test("calibration maps local-floor metres into judge WU", () => {
   assert.equal(cell, defaultXrCalibration.armSpanM / 4);
   const tLeft = xrPointToJudge(calibration, { x: -0.8, y: 1.4, z: -0.45 });
@@ -513,13 +515,13 @@ test("VR saber on a held Touch controller: hilt centred on the grip, collider = 
       assert.ok(Math.hypot(hilt.x - grip.x, hilt.y - grip.y, hilt.z - grip.z) * flow.cellMetres < 1e-9, `${side} hilt centre ${JSON.stringify(hilt)} on the grip ${JSON.stringify(grip)} at ${tiltDeg} deg`);
       assert.ok(Math.abs(Math.hypot(capsule.end.x - grip.x, capsule.end.y - grip.y, capsule.end.z - grip.z) * flow.cellMetres - xrSaberTipFromGripM) < 1e-9, "tip still 1 m from the grip");
       // What you see is what hits: the renderer draws the same anchor (at its measured depth) and orientation.
-      assert.deepEqual(renderPoses[index].orientation, frame.equipmentPoses[index].orientation);
+      assertQuatClose(renderPoses[index].orientation, frame.equipmentPoses[index].orientation, `${side} render orientation at ${tiltDeg} deg`);
     }
   }
   for (const index of [0, 1]) {
     // At 0 the held pose is exactly the tracked-hand pose (blade along the fingers / handle, same root offset).
-    assert.deepEqual(held.equipmentPoses[index].orientation, hand.equipmentPoses[index].orientation);
-    assert.deepEqual(held.equipmentPoses[index].anchor, hand.equipmentPoses[index].anchor);
+    assertQuatClose(held.equipmentPoses[index].orientation, hand.equipmentPoses[index].orientation, "held vs tracked-hand orientation");
+    for (const k of /** @type {const} */ (["x", "y", "z"])) assert.ok(Math.abs(held.equipmentPoses[index].anchor[k] - hand.equipmentPoses[index].anchor[k]) < 1e-12, `held vs tracked-hand anchor ${k}`);
     assert.ok(Math.abs(elevation(resolveSaberCapsule(hand.equipmentPoses[index]).axis) - handleDeg) < 1e-6, "tracked hands keep the blade along the fingers");
   }
 });
