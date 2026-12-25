@@ -21,6 +21,7 @@
 import { prepareXrResolution } from "./xr-startup.js";
 import { createXrStartupGuard } from "../integration/xr-startup-guard.js";
 import { installXrDebug } from "./xr-debug.js";
+import { batchXrHandPoses } from "./xr-hand-batch.js";
 
 /**
  * @typedef {Object} XrPointerHit
@@ -43,11 +44,12 @@ import { installXrDebug } from "./xr-debug.js";
  * @param {import("playcanvas").Entity} o.rig The camera's parent (the athlete): reference space to world.
  * @param {(space: string) => void} o.onStart Called when a session starts, with its reference space type.
  * @param {() => (() => void)} [o.onEntry] Synchronously hold content work; returns release called when native startup settles.
+ * @param {() => void} [o.onRecentre] The headset reset its reference space (WebXR "reset").
  * @param {() => void} [o.prepare] Submit genuine available host resources synchronously before native request.
  * @param {(restoreFlat: boolean) => void} o.onEnd Called when it ends; `restoreFlat` false when
  *   ended with `end({ restoreFlat: false })` (the host takes over, for example to start gameplay in VR).
  */
-export function createXr({ pc, app, cam, rig, hands, rayToDesign, drawRay, equipmentRayOrigin, onStart, onEnd, onEntry, prepare }) {
+export function createXr({ pc, app, cam, rig, hands, rayToDesign, drawRay, equipmentRayOrigin, onStart, onEnd, onEntry, onRecentre, prepare }) {
   const xr = app.xr, device = app.graphicsDevice;
   const supported = Boolean(xr?.supported);
   let available = supported && xr.isAvailable(pc.XRTYPE_VR);
@@ -123,6 +125,18 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, drawRay, equip
     const lookup = input._getByInputSource, add = input._addInputSource;
     input._getByInputSource = (s) => lookup.call(input, s) ?? INERT;
     input._addInputSource = (s) => { input._getByInputSource = lookup; try { add.call(input, s); } finally { input._getByInputSource = (x) => lookup.call(input, x) ?? INERT; } };
+  }
+  // PlayCanvas always asks AR sessions for optional hit-test and light-estimation. AeroBeat uses
+  // neither, and on Quest Browser they raise a "use spatial data" prompt on the 2D panel: the session
+  // waits behind it, so AR entry hit xr_first_view_timeout on Quest 2. Request only what is used.
+  const UNUSED_AR = ["hit-test", "light-estimation"];
+  const ready = /** @type {{_onStartOptionsReady?: (type: string, space: string, o: {optionalFeatures?: string[]}, cb: unknown) => void}} */ (/** @type {unknown} */ (xr));
+  if (ready && typeof ready._onStartOptionsReady === "function") {
+    const startReady = ready._onStartOptionsReady;
+    ready._onStartOptionsReady = (type, spaceType, o, cb) => {
+      if (type === pc.XRTYPE_AR && Array.isArray(o?.optionalFeatures)) o.optionalFeatures = o.optionalFeatures.filter((f) => !UNUSED_AR.includes(f));
+      return startReady.call(xr, type, spaceType, o, cb);
+    };
   }
   const onXrStart = () => {
     if (destroyed || nativeEntry && entry !== nativeEntry) return;
@@ -216,6 +230,9 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, drawRay, equip
     }
     for (const fn of squeezeListeners) fn(ray.o, ray.d, src);
   };
+  // Tracked hands: one batched joint read per frame instead of PlayCanvas's 25 (see xr-hand-batch.js).
+  /** @param {import("playcanvas").XrInputSource} src */
+  const onAdd = (src) => batchXrHandPoses(pc, src.hand);
   /** @param {import("playcanvas").XrInputSource} src */
   const onRemove = (src) => { rays.delete(src); cancelDrag(src); if (primary === src) primary = null; };
   // Each source's ray comes from its WebXR target-ray pose: the browser's own pointer for a
@@ -224,6 +241,9 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, drawRay, equip
   /** @type {Map<unknown, {o: import("playcanvas").Vec3, d: import("playcanvas").Vec3, alpha: number}>} */
   const rays = new Map();
   const lp = new pc.Vec3(), lq = new pc.Quat();
+  /** @type {XRReferenceSpace | null} */
+  let watchedSpace = null;
+  const recentred = () => { if (!destroyed && presenting) onRecentre?.(); };
   /** @param {XRFrame} frame */
   const onXrUpdate = (frame) => {
     if (!device.contextLost && presenting && frame.session === startupSession && xr.views.list.length > 0) {
@@ -231,6 +251,10 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, drawRay, equip
     }
     const space = /** @type {{_referenceSpace?: XRReferenceSpace}} */ (/** @type {unknown} */ (xr))._referenceSpace;
     if (!space) return;
+    if (space !== watchedSpace) {
+      watchedSpace?.removeEventListener?.("reset", recentred);
+      watchedSpace = space; space.addEventListener?.("reset", recentred);
+    }
     const m = rig.getWorldTransform();
     for (const s of xr.input.inputSources) {
       const pose = frame.getPose(s.inputSource.targetRaySpace, space);
@@ -257,6 +281,7 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, drawRay, equip
     xr.input.on("squeeze", onSqueeze);
     xr.input.on("squeezeend", cancelDrag);
     xr.input.on("squeezestart", onSqueezeStart);
+    xr.input.on("add", onAdd);
     xr.input.on("remove", onRemove);
   }
 
@@ -483,6 +508,7 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, drawRay, equip
         xr.input.off("squeeze", onSqueeze);
         xr.input.off("squeezeend", cancelDrag);
         xr.input.off("squeezestart", onSqueezeStart);
+        xr.input.off("add", onAdd);
         xr.input.off("remove", onRemove);
       }
       listeners.clear();

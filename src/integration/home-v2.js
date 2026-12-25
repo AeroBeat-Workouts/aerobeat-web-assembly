@@ -15,6 +15,7 @@ export function withPrimaryChrome(kit, initial, actions, selected, createBody) {
     subLabel: view.signedIn ? view.tierLabel ?? '' : view.accountUnknown ? '' : 'Log in to save' });
   Object.assign(account, identity(initial));
   const bars = buildHomeV2Bars({ kit, menu }, { account, selected, navOption: 'a',
+    phoneNavigation: initial.previewReturn != null,
     ...(kit.metrics.id === 'mobile' ? {} : { width: 960 }), utilities: [
     ...ar.utilities(),
     ar.mode(whileActive(actions.fullscreen)),

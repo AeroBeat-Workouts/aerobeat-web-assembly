@@ -29,7 +29,7 @@ async function recordRun() {
     const grips = { left: { position: { x: -0.3 + x, y, z: -0.6 }, orientation: { x: Math.sin(0.4), y: 0, z: 0, w: Math.cos(0.4) } }, right: { position: { x: 0.3 - x, y: 2.8 - y, z: -0.6 }, orientation: { x: 0, y: 0, z: 0, w: 1 } } };
     const head = { position: { x: 0, y: 1.65, z: 0 }, orientation: { x: 0, y: 0, z: 0, w: 1 } };
     const clock = { contextTimeSeconds: wall / 1000, positionSeconds: songMs / 1000, durationSeconds: 9, progress: songMs / 9000, playing };
-    const options = { mode: /** @type {const} */ ("flow"), grips, head, depth: true, calibration: cal, identity: { frameSequence: ++seq, timestampMs: wall, sourceIdentity: "xr-play-source:1", calibrationId: calibrated ? "xr-play-calibration:1:1" : "xr-play-uncalibrated" }, configIdentity: CONFIG };
+    const options = { mode: /** @type {const} */ ("flow"), grips, head, depth: true, controllers: { left: true, right: true }, calibration: cal, identity: { frameSequence: ++seq, timestampMs: wall, sourceIdentity: "xr-play-source:1", calibrationId: calibrated ? "xr-play-calibration:1:1" : "xr-play-uncalibrated" }, configIdentity: CONFIG };
     const frame = xrEquipmentFrame(options);
     recorder.recordXrFrame(options, frame, { grips, hands: { left: null, right: null } }, clock, body);
     // Before the T-pose the element sends a fresh synthetic "calibration required" input every frame.
@@ -127,4 +127,17 @@ test("capture upload: gated on GET /v1/me capture, idle queue, create/PUT/comple
   capture = false;
   assert.equal(await sink.setAccount({ apiBase: "https://api.example", getAccessToken: () => "tok" }), false, "capture:false (opted out on another device) -> not eligible");
   assert.equal(sink.settings.optedOut, true);
+});
+
+test("the capture tap records Mix mode and heading plans as replay preamble (x9mdl)", async () => {
+  const { XR_CAPTURE_TAP } = await import("../src/xr-capture.js");
+  const calls = [];
+  const fake = { configureContent: (...a) => calls.push(["c", ...a]), configureAuthoredModePlan: (...a) => calls.push(["m", ...a]), configureAuthoredHeadingPlan: (...a) => calls.push(["h", ...a]), getSnapshot: () => ({}) };
+  const g = tapGameplayCoordinator(fake);
+  g.configureContent({ packageId: "old" });
+  g.configureAuthoredModePlan({ plan: "mix" });
+  g.configureAuthoredHeadingPlan({ turns: [90] });
+  const pre = g[XR_CAPTURE_TAP].preamble();
+  assert.deepEqual(pre.content.map((entry) => entry.name), ["configureAuthoredModePlan", "configureAuthoredHeadingPlan"], "a Mix run starts from its mode plan, then its heading plan");
+  assert.equal(calls.length, 3, "the tap forwards every call unchanged");
 });

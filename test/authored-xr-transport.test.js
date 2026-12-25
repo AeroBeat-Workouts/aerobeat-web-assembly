@@ -13,6 +13,7 @@ import { defaultAeroGameSetupSnapshot } from '../src/game-setup-coordinator.js';
 import { createAuthoredTransitionTimeline, authoredTransitionStateAt, authoredXrLaneState } from '../src/authored-transition-timeline.js';
 import { activeWorkoutHand, defaultWorkoutModifiers, normalizeWorkoutModifiers, workoutModifierIds, workoutRuntimeModifierIds } from '../src/workout-modifiers.js';
 import { composeKneeTimedActions, transformMusicalKneeCues } from '@aerobeat/web-content';
+import { xrGloveMetresPerModelUnit } from '@aerobeat/web-renderer';
 import { createKneeHandSequenceRuntimeConfig, createXrKneeHandSequenceRuntimeConfig } from '../src/knee-hand-sequence-runtime.js';
 import { defaultKneeStrikeTuning, kneePhasesFor } from '../src/knee-strike-tuning.js';
 import { bindAuthoredTransitionContent, authoredRenderEventsAt } from '../src/authored-transition-runtime.js';
@@ -21,7 +22,7 @@ import { gameplayRulesetIds, flowGameplayRulesetIds, boxingGameplayRulesetIds } 
 import { equipmentColliderAnchors } from '../src/equipment-collider-anchors.js';
 import { createSongFever } from '../src/song-fever.js';
 import { restoreXrBodyMetrics } from '../src/xr-body-metrics.js';
-import { createXrCalibration, xrCalibrationFromHead, xrEquipmentFrame, xrRenderEquipmentPoses, xrModeCalibration, xrRendererRig, xrTposeCalibration } from '../src/xr-equipment-source.js';
+import { createXrCalibration, xrCalibrationFromHead, xrGloveScale, xrEquipmentFrame, xrRenderEquipmentPoses, xrModeCalibration, xrRendererRig, xrTposeCalibration } from '../src/xr-equipment-source.js';
 
 const production = await readFile(new URL('../src/index.js', import.meta.url), 'utf8');
 // Class methods end at column two. Execute each complete production method
@@ -128,6 +129,8 @@ function harness(t) {
     rendererFrame: () => ({ presentation: game.getSnapshot().selectedVariant.mode === 'flow' ? 'flow' : 'boxing_collider' })
   };
   for (const name of ['authoredTransitionsForContent', 'authoredSessionAt', 'authoredXrCalibrationForFrame', 'equipmentModeForSession', 'resolveEquipmentPoses', 'xrPlayFrame', 'renderGameplay']) host[name] = method(name, imports);
+  // The production one-line method does not fit this extractor's closing-brace rule; same body here.
+  host.xrGloveFrameOptions = (mode, calibration) => ({ ...(mode === 'boxing' ? { scale: xrGloveScale(calibration, xrGloveMetresPerModelUnit()) } : {}), controllers: { left: host.xrHandSources?.left === 'controller', right: host.xrHandSources?.right === 'controller' } });
   return { host, graph, game, body, grips, head, samples, rigs, renders, calibrationId };
 }
 
@@ -747,4 +750,19 @@ test('actual Stop clears the current authored cue after async ownership checks, 
     host.syncAuthoredTransitionPresentation(host.authoredTransitionsForContent());
     assert.equal(timelines.length, 3); assert.equal(timelines.at(-1), prepared.timeline.cues);
   }
+});
+
+test('rpop4: a Mix/360 selection follows its song onto the loaded sibling difficulty; another song is left alone', () => {
+  const rebind = method('rebindAuthoredSelectionToLoadedSibling', {});
+  const collections = [{ difficulties: [{ packageId: 'song-a-hard' }, { packageId: 'song-a-expert' }] }, { difficulties: [{ packageId: 'song-b-expert' }] }];
+  let loaded = 'song-a-expert';
+  const host = { graph: { content: { getSnapshot: () => ({ packageId: loaded }) } }, libraryView: { collections }, authoredTransitionLocked: () => false,
+    authoredTransitionSelection: Object.freeze({ packageId: 'song-a-hard', mode: 'mixed', direction: 'full-circle' }), preparedAuthoredTransitions: {}, authoredEquipmentFrameKey: 'k' };
+  rebind.call(host);
+  assert.deepEqual(host.authoredTransitionSelection, { packageId: 'song-a-expert', mode: 'mixed', direction: 'full-circle' });
+  assert.equal(host.preparedAuthoredTransitions, null);
+  loaded = 'song-b-expert';
+  const warn = console.warn; console.warn = () => {};
+  try { rebind.call(host); } finally { console.warn = warn; }
+  assert.equal(host.authoredTransitionSelection.packageId, 'song-a-expert', 'a different song keeps its selection');
 });

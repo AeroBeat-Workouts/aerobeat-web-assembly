@@ -674,6 +674,28 @@ test('Boxing Off binds stance only to native Boxing without a heading or mode cu
   }
 });
 
+test('ppbpj: content composes with the turns the run plays; Lane Off sends none', async t => {
+  const data = await fixture();
+  const content = await load(data.exported.bytes, data.packageId);
+  t.after(() => content.destroy());
+  const boxing = content.getSnapshot().variants.find(v => v.rulesetId === 'boxing_collider_vr_v1');
+  await content.selectVariant(boxing.variantId, { modifierIds: [] });
+  // The runtime is frozen: observe its real selectVariant through a delegating view.
+  const sent = [], select = content.selectVariant.bind(content), observed = Object.create(content);
+  Object.defineProperty(observed, 'selectVariant', { value: async (id, selection) => { sent.push(selection.laneTurns); return select(id, selection); } });
+  const workoutModifiers = normalizeWorkoutModifiers({ oneHanded: 'left' });
+  const off = await prepareAuthoredTransitionContent(observed, { selection: normalizeAuthoredTransitionSelection({ packageId: data.packageId, mode: 'mixed', direction: null }), xr: true, workoutModifiers });
+  assert.ok(content.getMusicalVariants().plans.some(plan => plan.variant === 'ninety' && plan.transitions.length), 'package carries a turning lane plan');
+  assert.ok(off.timeline.cues.every(cue => cue.kind !== 'left' && cue.kind !== 'right'));
+  assert.ok(sent.length && sent.every(turns => Array.isArray(turns) && turns.length === 0), 'Lane Off: no lane turns reach content');
+  sent.length = 0;
+  const lane = await prepareAuthoredTransitionContent(observed, { selection: normalizeAuthoredTransitionSelection({ packageId: data.packageId, mode: null, direction: 'ninety' }), xr: true, workoutModifiers });
+  const expected = lane.timeline.cues.filter(cue => cue.kind === 'left' || cue.kind === 'right').map(cue => ({ turn: cue.kind, startMs: cue.startMs, endMs: cue.endMs }));
+  assert.ok(expected.length > 0);
+  assert.ok(sent.length > 0);
+  for (const turns of sent) assert.deepEqual(turns, expected, 'lane run: content receives exactly the timeline turn cues');
+});
+
 test('independent selections retain real native base stream, modifiers and forward-only Mixed on webcam', async t => {
   const data = await fixture();
   for (const rulesetId of ['flow_colliders_v1', 'boxing_collider_v1', 'boxing_collider_vr_v1']) {

@@ -56,7 +56,7 @@ test('shared chooser omits AR unless the Game host supplies AR access',()=>{
   assert.deepEqual(setupInputModel({available,busy:false}).choices.map(c=>c.id),available);
 });
 test('Game offers AR with the VR page lock and Pro access only',t=>{
-  const f=fixture('setup');t.after(()=>f.cleanup());
+  const f=fixture('setup');t.after(()=>f.cleanup());f.press('setup-show-all');
   disabled(f,'setup-ar',true);assert.match(text(f,'setup-ar'),/Pro only/);
   f.press('setup-ar');assert.deepEqual(f.calls,[]);
   f.screen.update({...f.view,signedIn:true,paid:false});disabled(f,'setup-ar',true);
@@ -64,6 +64,30 @@ test('Game offers AR with the VR page lock and Pro access only',t=>{
   f.screen.update({...f.view,paid:true,lockedInput:'vr'});disabled(f,'setup-ar',false);
   f.press('setup-ar');assert.deepEqual(f.calls,[['selectInput','ar']]);
 });
+test('a computer starts with Webcam and Mouse, gains VR when XR reports it, and can show every mode',t=>{
+  const f=fixture('setup');t.after(()=>f.cleanup());
+  const shown=()=>['webcam','vr','ar','mouse'].filter(id=>f.find(`setup-${id}`));
+  assert.deepEqual(shown(),['webcam','mouse']);
+  f.menu.xr.available=true;f.screen.update();assert.deepEqual(shown(),['webcam','vr','mouse']);
+  f.menu.xr.available=false;f.screen.update({...f.view,lockedInput:'vr'});assert.ok(shown().includes('vr'),'the mode in use stays');
+  f.screen.update(f.view);assert.match(text(f,'setup-show-all'),/Show all options/);
+  f.press('setup-show-all');assert.deepEqual(shown(),['webcam','vr','ar','mouse']);
+  assert.equal(f.find('setup-show-all'),undefined);f.screen.update(f.view);assert.equal(shown().length,4,'stays open');
+  f.press('setup-vr');assert.deepEqual(f.calls,[['selectInput','vr']]);
+});
+test('a phone that reports Cardboard VR still starts without VR or AR; Show all options reveals both',async t=>{
+  const {arDevice}=await import('../src/integration/ar-device.js'),kind=arDevice.kind;t.after(()=>{arDevice.kind=kind;});
+  arDevice.kind=()=>'handheld';
+  const f=fixture('setup',{},{width:412,height:915});t.after(()=>f.cleanup());f.menu.xr.available=true;f.screen.update();
+  for(const id of ['vr','ar'])assert.equal(f.find(`setup-${id}`),undefined,id);
+  assert.match(text(f,'setup-mouse'),/Touch/);
+  f.press('setup-show-all');for(const id of ['vr','ar'])assert.ok(f.find(`setup-${id}`),id);
+});
+for(const [name,width,height] of [['computer',1600,1000],['phone',412,915],['small phone',360,640],['tablet',820,1180]])
+  test(`every default choice and Show all options fit without scrolling: ${name}`,t=>{
+    const f=fixture('setup',{},{width,height});t.after(()=>f.cleanup());
+    assert.equal(f.find('setup-down'),undefined);disabled(f,'setup-show-all',false);disabled(f,'setup-mouse',false);
+  });
 test('Mouse and its shared notice offer host Back and Next only',()=>{
   const setup=fixture('setup');
   try {
@@ -83,13 +107,13 @@ test('seven actual routes use public bodies, no duplicate drawing or service own
   for(const route of ONBOARDING_V2_ROUTES){const f=fixture(route);try{assert.ok(f.screen.parts.length);assert.deepEqual(f.calls,[]);}finally{f.cleanup();}}
 });
 test('Setup always omits preshell account and ceremony; actual synchronous input intents retain busy guard',t=>{
-  const f=fixture('setup',{firstRun:true,signedIn:true,handle:'Actual#1234'});t.after(()=>f.cleanup());
+  const f=fixture('setup',{firstRun:true,signedIn:true,handle:'Actual#1234'});t.after(()=>f.cleanup());f.menu.xr.available=true;f.screen.update();
   assert.equal(f.find('setup-account'),undefined);assert.equal(f.find('setup-signin'),undefined);assert.equal(f.find('ob-tracker'),undefined);
   f.press('setup-webcam');f.press('setup-vr');assert.deepEqual(f.calls,[['selectInput','webcam'],['selectInput','vr']]);
   f.screen.update({...f.view,busy:true});disabled(f,'setup-webcam',true);f.press('setup-webcam');assert.equal(f.calls.length,2);
 });
 test('entered-page mode lock uses the existing per-choice disabled/detail contract; refreshed remembered choice stays changeable',t=>{
-  const f=fixture('setup',{input:'webcam',lockedInput:'webcam'});t.after(()=>f.cleanup());
+  const f=fixture('setup',{input:'webcam',lockedInput:'webcam'});t.after(()=>f.cleanup());f.press('setup-show-all');
   disabled(f,'setup-webcam',false);disabled(f,'setup-vr',true);
   assert.match(text(f).replace(/\s+/g,' '),/Refresh this page to change input mode/);
   f.press('setup-vr');assert.deepEqual(f.calls,[]);f.press('setup-webcam');assert.deepEqual(f.calls,[['selectInput','webcam']]);

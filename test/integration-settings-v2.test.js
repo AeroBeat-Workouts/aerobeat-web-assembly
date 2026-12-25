@@ -1,6 +1,7 @@
 // @ts-check
 // SOURCE ONLY: production adapters and actual public presenters; canvas/menu doubles.
 import test from 'node:test';
+import { deviceRecent, rememberRecent } from '../src/integration/device-recent.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { bindMenuTheme, setPalette, menuMetrics, menuLayout } from '@aerobeat/web-ui/menu-kit';
@@ -22,7 +23,7 @@ function fixture(render, initial, { narrow = false, xr = false, callbacks = {} }
   const menu = { xr: { active: xr }, hands: { targets: [] }, context: { worldAt: (x, y, depth) => new Vec3(x, y, -depth) },
     addTarget(name, _root, handlers) { const target = { name, ...handlers }; this.hands.targets.push(target); return target; },
     app: { on(_e, f) { listeners.add(f); }, off(_e, f) { listeners.delete(f); } } };
-  const kit = { menu, items, onDispose(fn) { disposals.add(fn); return () => disposals.delete(fn); },
+  const kit = { menu, items, batch: build => build(), onDispose(fn) { disposals.add(fn); return () => disposals.delete(fn); },
     add(spec) {
       const p = { ...spec, key: spec.name, id: `${spec.name}#${serial++}`, alive: true, show: 1, want: 1,
         redraws: 0, redraw() { this.redraws++; }, set(patch) { Object.assign(this, patch); this.redraw(); }, mats: [],
@@ -347,7 +348,7 @@ test('Recent hydrates shared plays and checks uploads separately from authored p
   const playlist = { id: 'mine', source: 'my-music', name: 'Mine', maps: [map, { ...map, songId: 'other' }] };
   const f = fixture(renderLibraryV2, { ...workouts(playlist), libraryState: { filter: 'recent' }, signedIn: true,
     libraryOwner: 'athlete', completionState: (kind, record) => kind === 'song' && record === map ? 'completed' : 'unplayed' },
-  { callbacks: { recent: async () => [{ kind: 'song_play', song: 'upload:track' }, { kind: 'playlist_play', playlist: 'mine' }] } });
+  { callbacks: { recent: async () => [{ kind: 'song_play', song: 'upload:track', standalone: true }, { kind: 'playlist_play', playlist: 'mine' }] } });
   await new Promise(resolve => setImmediate(resolve));
   const checked = paintTile(f.find('search-result-0')), empty = paintTile(f.find('search-result-1'));
   assert.equal(checked.strokes.length, empty.strokes.length + 1, 'completed tile strokes a check after its circle');
@@ -357,7 +358,7 @@ test('Recent hydrates shared plays and checks uploads separately from authored p
 const recentView = (view = {}) => ({ libraryState: { filter: 'recent' }, libraryFeeds: { bookmarks: [], 'your-workouts': [] },
   signedIn: true, libraryOwner: 'athlete', ...view });
 const recentTitles = f => [...f.kit.items].filter(p => /^search-result-\d+$/.test(p.name)).map(p => p.readPlaylist().name);
-const songPlays = (...ids) => async () => ids.map(id => ({ kind: 'song_play', song: `beatsaver:${id}` }));
+const songPlays = (...ids) => async () => ids.map(id => ({ kind: 'song_play', song: `beatsaver:${id}`, standalone: true }));
 const beatsaverMap = id => ({ id, metadata: { songName: `Song ${id}`, duration: 101 }, versions: [{ state: 'Published', hash: id.repeat(20) }] });
 const until = async done => { for (let i = 0; i < 50 && !done(); i++) await new Promise(resolve => setImmediate(resolve)); };
 
@@ -378,6 +379,54 @@ test('1w7ww: Recent lists every played song newest first, through the browser fe
     assert.deepEqual(recentTitles(f), ['Song a1', 'Saved song', 'Song b2']);
     assert.deepEqual(paths, ['/maps/ids/a1,b2'], 'a bookmarked song needs no lookup');
   } finally { f.cleanup(); }
+});
+
+test('bpla8: Recent lists a played playlist once, not its songs, and merges private plays by time', async t => {
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ a1: beatsaverMap('a1') }));
+  const map = id => ({ provider: 'beatsaver', mapId: id, id, songName: `Track ${id}` });
+  const daily = { id: 'daily', name: 'Daily', source: 'aerobeat-api', maps: [map('c3'), map('d4')] };
+  const untimed = { id: 'untimed', name: 'Just Played', source: 'aerobeat-api', maps: [map('b8')] };
+  const mix = { id: 'for-you-1', name: 'For You', source: 'aerobeat-api', generated: true, maps: [map('e5')] };
+  const mine = { id: 'pl-private', name: 'Mine', source: 'my-music', maps: [map('f6'), map('a7')] };
+  const at = minute => `2026-12-24T05:${minute}:00.000Z`, asked = [];
+  const f = fixture(renderLibraryV2, recentView({ libraryFeeds: { bookmarks: [daily, untimed], 'your-workouts': [mine] },
+    deviceRecent: [{ id: 'pl-private', at: at(25), local: true }, { id: 'pl-deleted', at: at(22), local: true },
+      { id: 'beatsaver:a1', at: at(20), partial: true, single: true },
+      { id: 'for-you-1', at: at(10), playlist: mix }] }), { callbacks: {
+    request: async path => { asked.push(path); return { status: 404 }; },
+    recent: async () => [{ kind: 'playlist_play', playlist: 'daily', at: at(40) }, { kind: 'song_play', song: 'beatsaver:d4', at: at(39) },
+      { kind: 'song_play', song: 'beatsaver:c3', at: at(35) }, { kind: 'song_play', song: 'beatsaver:a1', at: at(20), partial: true }, { kind: 'song_play', song: 'beatsaver:c3', at: at(15), standalone: true },
+      { kind: 'playlist_play', playlist: 'for-you-1', at: at(10) }, { kind: 'playlist_play', playlist: 'untimed' }] } });
+  try {
+    await until(() => f.find('search-result-5'));
+    assert.deepEqual(recentTitles(f), ['Just Played', 'Daily', 'Mine', 'Song a1', 'Track c3', 'For You']);
+    assert.deepEqual(asked, [], 'private playlist IDs are never sent to the server');
+  } finally { f.cleanup(); }
+});
+
+test('bpla8: device history is per athlete, skips short stops and public playlists, and survives bad storage', () => {
+  const data = new Map(), storage = { getItem: k => data.get(k) ?? null, setItem: (k, v) => data.set(k, v) };
+  const mine = { id: 'pl-1', source: 'my-music', maps: [{}, {}] }, play = (playlist, options) => rememberRecent(storage, 'me', playlist, { at: 't', ...options });
+  play(mine, { partial: true, durationSec: 59.9 }); play(mine, { partial: true, durationSec: null });
+  const song = { id: 'beatsaver:a1', singleSong: true, source: 'beatsaver-search', maps: [{}] };
+  play({ ...mine, singleSong: true }, {}); play(song, {}); play(song, { partial: true, durationSec: 59 }); play({ id: 'daily', source: 'aerobeat-api', maps: [{}] }, {});
+  assert.deepEqual(deviceRecent(storage, 'me'), []);
+  play(mine, { partial: true, durationSec: 60 });
+  const shared = { ...mine, id: 'pl-2', musicOwner: 'friend' }, mix = { id: 'for-you-1', source: 'aerobeat-api', generated: true, maps: [{}] };
+  play(shared, {}); play(mix, {});
+  assert.deepEqual(deviceRecent(storage, 'me'), [{ id: 'for-you-1', at: 't', playlist: mix },
+    { id: 'pl-2', at: 't', local: true, playlist: shared }, { id: 'pl-1', at: 't', partial: true, local: true }]);
+  assert.deepEqual(deviceRecent(storage, 'other'), []); assert.deepEqual(deviceRecent(storage, null), []);
+  play(song, { partial: true, durationSec: 61, at: 's' });
+  assert.deepEqual(deviceRecent(storage, 'me')[0], { id: 'beatsaver:a1', at: 's', partial: true, single: true }, 'a stopped single song stays on the device');
+  data.set('aerobeat.recent.v1:me', JSON.stringify(deviceRecent(storage, 'me').slice(1)));
+  play({ ...mine, musicOwner: 'me' }, { at: 'u' });
+  assert.deepEqual(deviceRecent(storage, 'me').map(row => row.id), ['pl-1', 'for-you-1', 'pl-2'], 'a replay moves its one row to the top');
+  assert.deepEqual(deviceRecent(storage, 'me')[0], { id: 'pl-1', at: 'u', local: true }, 'the athlete\'s own playlist is not copied, so deleting it removes it');
+  for (let i = 0; i < 60; i++) play({ ...mine, id: `pl-many-${i}` }, {});
+  assert.equal(deviceRecent(storage, 'me').length, 50);
+  data.set('aerobeat.recent.v1:me', '{bad'); assert.deepEqual(deviceRecent(storage, 'me'), []);
+  assert.doesNotThrow(() => rememberRecent({ getItem: () => null, setItem() { throw new Error('full'); } }, 'me', mine, {}));
 });
 
 test('1w7ww: Recent retries a failed lookup and puts the song back in played order', async t => {

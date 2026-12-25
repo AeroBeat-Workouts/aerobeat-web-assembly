@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import * as playlistScores from '../src/integration/playlist-scores.js';
 import { completionKey, createCompletionHistory } from '../src/integration/completion-history.js';
+import { deviceRecent } from '../src/integration/device-recent.js';
 import { isApiPlaylist, priorDailies } from '../src/integration/api-content.js';
 import { readFileSync } from 'node:fs';
 import { createHash, webcrypto } from 'node:crypto';
@@ -465,7 +466,7 @@ function fixture({storage, search = ''} = {}) {
   };
   context.isApiPlaylist = isApiPlaylist;
   context.priorDailies = priorDailies;
-  Object.assign(context, { completionKey, createCompletionHistory });
+  Object.assign(context, { completionKey, createCompletionHistory, deviceRecent });
   vm.createContext(context);
   vm.runInContext(source.slice(source.indexOf('const historyRoutes ='), source.indexOf('const newMusicLibrary =')), context);
   vm.runInContext(source.slice(source.indexOf('function clearAccountDetails()'), source.indexOf('async function showAccountPlace()')), context);

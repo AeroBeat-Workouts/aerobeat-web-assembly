@@ -8,6 +8,7 @@ import { NullGraphicsDevice } from "playcanvas";
 import { createXr } from "../src/menu/xr.js";
 import { createXrContentWorkGate } from "../src/xr-content-work-gate.js";
 import './menu-xr-trigger-edge.test.js';
+import './menu-xr-hand-batch.test.js';
 
 /** A tiny event emitter like PlayCanvas's. */
 function emitter() {
@@ -428,4 +429,24 @@ test('AR timeout while awaiting first views ends native session and releases con
   assert.equal(ends, 1); assert.equal(releases, 1);
   assert.equal(f.app.render, render); assert.equal(f.api.mode, null);
   f.api.destroy();
+});
+
+test("AR entry asks only for features AeroBeat uses (no hit-test/light-estimation spatial-data prompt)", () => {
+  // PlayCanvas-shaped manager: createXr wraps its _onStartOptionsReady (where XrManager.start hands off the options).
+  const calls = [];
+  const xr = Object.assign(emitter(), { supported: true, isAvailable: () => true, input: emitter(), views: { list: [] },
+    _onStartOptionsReady(type, space, o) { calls.push({ type, opt: [...o.optionalFeatures] }); } });
+  const pc = /** @type {any} */ ({ XRTYPE_VR: "immersive-vr", XRTYPE_AR: "immersive-ar", XRSPACE_LOCALFLOOR: "local-floor", XRSPACE_LOCAL: "local", Vec3: class { set() { return this; } }, Quat: class {}, Color: class {} });
+  const app = Object.assign(emitter(), { xr, graphicsDevice: new NullGraphicsDevice({ width: 64, height: 64 }), drawLine() {}, render() {} });
+  createXr({ pc, app: /** @type {any} */ (app), cam: /** @type {any} */ ({ camera: {} }), rig: /** @type {any} */ ({}),
+    hands: /** @type {any} */ ({ setRay() {} }), rayToDesign: () => null, drawRay() {}, onStart: () => {}, onEnd: () => {} });
+  xr._onStartOptionsReady("immersive-ar", "local-floor", { requiredFeatures: ["local-floor"], optionalFeatures: ["light-estimation", "hit-test", "hand-tracking"] }, null);
+  xr._onStartOptionsReady("immersive-vr", "local-floor", { requiredFeatures: ["local-floor"], optionalFeatures: ["hand-tracking"] }, null);
+  assert.deepEqual(calls, [{ type: "immersive-ar", opt: ["hand-tracking"] }, { type: "immersive-vr", opt: ["hand-tracking"] }]);
+});
+
+test("the PlayCanvas hook the AR feature filter wraps still exists (fails loudly on an engine upgrade)", async () => {
+  const pc = await import("playcanvas");
+  assert.equal(typeof pc.XrManager.prototype._onStartOptionsReady, "function");
+  assert.match(String(pc.XrManager.prototype.start), /_onStartOptionsReady/);
 });

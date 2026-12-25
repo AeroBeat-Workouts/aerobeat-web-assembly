@@ -64,6 +64,8 @@ export async function prepareAuthoredTransitionContent(content, options) {
   if (!modePlan && (!selected || ![gameplayRulesetIds.flow, gameplayRulesetIds.boxingCollider, gameplayRulesetIds.boxingColliderVr].includes(selected.rulesetId))) throw new Error("Authored heading requires the selected native Flow or Boxing chart");
   if (stanceOnly && selected.mode !== "boxing") throw new Error("Boxing Off requires native Boxing");
   const timeline = createAuthoredTransitionTimeline(annotations, { mode, direction, initialMode: selected?.mode });
+  // ppbpj: content composes One-handed lane-change finals from the turns this run plays (none with Lane Off).
+  const laneTurns = timeline.cues.filter(cue => cue.kind === "left" || cue.kind === "right").map(cue => ({ turn: cue.kind, startMs: cue.startMs, endMs: cue.endMs }));
   const requested = original.selectedVariant?.provenance?.requestedModifierIds ?? original.selectedVariant?.modifierIds ?? [];
   const choices = options.workoutModifiers ?? defaultWorkoutModifiers;
   const streams = {}, renderStreams = {}, kneeStreams = {};
@@ -71,7 +73,7 @@ export async function prepareAuthoredTransitionContent(content, options) {
   try {
     for (const [mode, variant] of modePlan ? [["flow", flow], ["boxing", boxing]] : [[selected.mode, selected]]) {
       const modifierIds = !modePlan && options.workoutModifiers === undefined ? requested : [...requested.filter(id => !workoutRuntimeModifierIds.includes(id) && !(mode === "boxing" && id === "no_bombs")), ...workoutModifierIds(choices, mode)].sort();
-      await content.selectVariant(variant.provenance?.baseVariantId ?? variant.variantId, { modifierIds });
+      await content.selectVariant(variant.provenance?.baseVariantId ?? variant.variantId, { modifierIds, laneTurns });
       const snapshot = content.getSnapshot();
       if (snapshot.packageId !== original.packageId || snapshot.generation !== original.generation) throw new Error("Content changed during authored transition preparation");
       streams[mode] = snapshot;
@@ -83,7 +85,7 @@ export async function prepareAuthoredTransitionContent(content, options) {
     // Restore the actual initial stream, including direction-only Boxing.
     if (content.getSnapshot().packageId === original.packageId && content.getSnapshot().generation === original.generation) {
       const selected = streams[timeline.initialMode]?.selectedVariant ?? original.selectedVariant;
-      if (selected) await content.selectVariant(selected.provenance?.baseVariantId ?? selected.variantId, { modifierIds: selected.provenance?.requestedModifierIds ?? selected.modifierIds });
+      if (selected) await content.selectVariant(selected.provenance?.baseVariantId ?? selected.variantId, { modifierIds: selected.provenance?.requestedModifierIds ?? selected.modifierIds, laneTurns });
     }
   }
   const kneeContent = Object.keys(streams).some(mode => kneeStreams[mode] !== streams[mode]) ? Object.freeze(kneeStreams) : null;

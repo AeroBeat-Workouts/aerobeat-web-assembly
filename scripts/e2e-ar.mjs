@@ -320,6 +320,11 @@ try {
   await wait(() => window.__integration?.round5?.route === 'setup' && window.__integration.menu.xr.available);
   report.build = await page.evaluate(() => window.__integration.build);
   if (preshell) {
+    // Computers start without AR; headsets already show it.
+    if (await page.evaluate(() => [...window.__integration.round5.kit.items].some(p => p.key === 'setup-show-all' && p.alive))) {
+      const more = await target('setup-show-all');
+      await page.mouse.click(more.x, more.y, { delay: 100 });
+    }
     await target('setup-ar');
     await page.screenshot({ path: join(out, 'preshell.png') });
   }

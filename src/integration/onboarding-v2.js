@@ -1,7 +1,8 @@
 // @ts-check
 // Public bodies; Root retains authentication, policy, calibration and persistence.
 import {daysInMonth} from './birthday.js';
-import {buildOnboarding,onboardingGeometry,onboardingButton,setOnboardingEnabled,createTextEntry} from '@aerobeat/web-ui/menu-kit';
+import {buildOnboarding,onboardingGeometry,onboardingButton,setOnboardingEnabled,createTextEntry,titleLogo} from '@aerobeat/web-ui/menu-kit';
+import {arDevice,defaultModes} from './ar-device.js';
 import {createSetupScreen,setupInputModel,createCalibrationScreen,createBirthdayScreen,createHandleScreen,
   createMusicRightsScreen,createAgeNoticeScreen} from '@aerobeat/web-ui/screens';
 
@@ -15,7 +16,7 @@ export function renderOnboardingV2(kit,route,initial,actions) {
   const ctx={kit,menu:kit.menu};
   const account=STEPS.some(step=>step.id===route);
   const immersiveSignup=()=>account&&!view.editing&&kit.menu.xr?.active===true;
-  let view=initial??{},body,chrome=[],controls=[],shape,removed=false,revealed=false,revealOptions;
+  let view=initial??{},body,chrome=[],controls=[],shape,removed=false,revealed=false,revealOptions,showAll=false;
   const busy=()=>Boolean(view.busy||view.saving);
   const invoke=(fn,...args)=>{if(!removed)return fn?.(...args);};
   const enabled=()=>!busy();
@@ -23,9 +24,12 @@ export function renderOnboardingV2(kit,route,initial,actions) {
     route==='setup-vr'?(view.xrActive?'calibration':'vr'):route==='birthday'&&(view.under13Notice||view.confirming)?'notice':route;
   function model() {
     const base={busy:busy(),disabled:false},kind=mode();
-    if(kind==='setup')return setupInputModel({available:['webcam','vr','mouse'],input:view.input,arEnabled:view.paid===true,
+    const touch=arDevice.kind()==='handheld';
+    // A page already locked to a mode always keeps that mode on screen.
+    if(kind==='setup')return setupInputModel({available:['webcam','vr','mouse'],input:view.input,arEnabled:view.paid===true,touch,
+      shown:showAll?undefined:[...defaultModes(arDevice.kind(),kit.menu.xr?.available===true),view.lockedInput],
       handle:view.signedIn?view.handle:null,lockedInput:view.lockedInput,busy:busy()});
-    if(kind==='setup-mouse')return {...base,view:'mouse',title:'Mouse',subtitle:null};
+    if(kind==='setup-mouse')return {...base,view:'mouse',touch,title:touch?'Touch':'Mouse',subtitle:null};
     if(kind==='camera')return {...base,view:'camera',title:'Webcam setup',subtitle:view.returning?'Confirm your saved calibration, or choose Recalibrate.':null,
       camera:{state:view.step,label:view.step==='blocked'?'The camera is blocked':'AeroBeat needs your camera',
         guidance:'Video stays on this device. Nothing is recorded.',status:view.error||view.status||null,
@@ -61,7 +65,7 @@ export function renderOnboardingV2(kit,route,initial,actions) {
   let entry,stopEntry;
   // A press on a suggestion or Confirm also leaves the VR keyboard; end it first so the hide cannot restore the typed draft.
   const endEntry=()=>{const stop=stopEntry;stopEntry=null;stop?.();};
-  const bodyActions={selectInput:id=>invoke(actions.selectInput,id),allowCamera:()=>invoke(actions.allowCamera),retryCamera:()=>invoke(actions.retry),
+  const bodyActions={selectInput:id=>invoke(actions.selectInput,id),showAll:()=>{if(!removed){showAll=true;body.update(model());}},allowCamera:()=>invoke(actions.allowCamera),retryCamera:()=>invoke(actions.retry),
     enterVr:()=>invoke(actions.enterVr),retry:()=>invoke(actions.retry),
     selectValue:(key,index)=>invoke(actions.selectValue,key,index),
     requestEntry:value=>{
@@ -128,8 +132,12 @@ export function renderOnboardingV2(kit,route,initial,actions) {
     if(revealed){body.reveal(revealOptions);kit.reveal(chrome,revealOptions);}
   }
   install();
+  // The pre-shell has no header: its space carries the 3D logo. Test kits without a mesh host skip it.
+  const logo=route==='setup'&&kit.ctx.addRender?titleLogo(kit):null;
+  // Android XR headsets are only recognised once the browser reports its form factor.
+  if(route==='setup')void arDevice.ready.then(()=>{if(!removed)body.update(model());});
   return {get parts(){return [...body.parts,...chrome];},update(next){if(removed)return;view=next??view;
-      if(signature()!==shape)install();else{body.update(model());controls.forEach(([p,allowed])=>setOnboardingEnabled(kit,p,allowed()));}showFeedback();},
+      logo?.update();if(signature()!==shape)install();else{body.update(model());controls.forEach(([p,allowed])=>setOnboardingEnabled(kit,p,allowed()));}showFeedback();},
     reveal(options){if(!removed){revealed=true;revealOptions=options;body.reveal(options);kit.reveal(chrome,options);showFeedback();}},
-    remove(){if(removed)return;removed=true;body.remove();chrome.forEach(p=>kit.remove(p));chrome=[];controls=[];}};
+    remove(){if(removed)return;removed=true;logo?.remove();body.remove();chrome.forEach(p=>kit.remove(p));chrome=[];controls=[];}};
 }

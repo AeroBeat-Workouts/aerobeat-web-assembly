@@ -158,12 +158,15 @@ export function aftermathSeedForTargetId(targetId) {
  *
  * @param {Record<string, unknown>} event Resolved content event (carries authoredBeat).
  * @param {Readonly<{topRowReachWU?:unknown,bottomRowReachWU?:unknown}>|null} [reach] Run-configured row-reach fractions (Game Setup v3); absent values take the 0.25 defaults.
+ * @param {ReadonlyArray<number>|null} [flowRowY] VR Flow row heights (row 0 = top); null keeps the uniform grid.
  */
-function spawnForEvent(event, reach) {
+function spawnForEvent(event, reach, flowRowY = null) {
   const beat = isRecord(event.authoredBeat) ? event.authoredBeat : {};
   const placement = beat.placement;
   if (Number.isInteger(placement) && placement >= 0 && placement < 12) {
-    return gridCellToWorldZ0(placement);
+    const cell = gridCellToWorldZ0(placement);
+    // VR Flow rows sit at the judge's Beat Saber heights (5ovqk); the halves fall from the note.
+    return flowRowY ? { ...cell, y: flowRowY[Math.floor(placement / 4)] } : cell;
   }
   const spatialTarget = isRecord(beat.spatialTarget) ? beat.spatialTarget : {};
   const targetCell = spatialTarget.targetCell;
@@ -309,8 +312,9 @@ function eventsByIdFor(events) {
  * renderer-local Visual Test even-feedbackIndex synthetic aftermath branch;
  * defaults true. Real Play hit aftermath is independent of this option.
  * @param {Readonly<{shoulderWorldY:number,offsets:Readonly<Record<string,number>>,tierSpacingWorldUnits?:number,rowReach?:Readonly<{topRowReachWU:number,bottomRowReachWU:number}>}>|null} [boxingHeightTuning] Current live shoulder-relative Boxing Y; absent for Flow and legacy.
+ * @param {ReadonlyArray<number>|null} [flowRowY] VR Flow row heights (judge Y, row 0 = top) so Flow halves spawn at the note; null keeps the uniform grid.
  */
-export function projectAftermathEntries(events, gameplay, nowMs, targets, renderEventIndex, rowReach = null, acceptedFlowSliceT = null, visualTestSyntheticFeedbackEnabled = true, boxingHeightTuning = null) {
+export function projectAftermathEntries(events, gameplay, nowMs, targets, renderEventIndex, rowReach = null, acceptedFlowSliceT = null, visualTestSyntheticFeedbackEnabled = true, boxingHeightTuning = null, flowRowY = null) {
   const judgementsValue = recordValue(gameplay, "judgements");
   if (!Array.isArray(judgementsValue)) return [];
   const eventsById = eventsByIdFor(events);
@@ -349,7 +353,7 @@ export function projectAftermathEntries(events, gameplay, nowMs, targets, render
         family: mapping.family,
         hand: mapping.hand,
         mode: mapping.mode,
-        spawn: atBoxingHeight(spawnForEvent(event, rowReach), mapping, boxingHeightTuning, event),
+        spawn: atBoxingHeight(spawnForEvent(event, rowReach, flowRowY), mapping, boxingHeightTuning, event),
         seed: aftermathSeedForTargetId(eventId),
         ...(mapping.shape ? { shape: mapping.shape } : {}),
         ...(direction !== null ? { direction } : {}),
@@ -406,7 +410,7 @@ export function projectAftermathEntries(events, gameplay, nowMs, targets, render
           candidates.push({ commitMs, targetId, entry: { ...baseEntry, hand: "left", spawn: atBoxingHeight(positions.left, mapping, boxingHeightTuning, event, "left") } });
           candidates.push({ commitMs, targetId: `${targetId}#r`, entry: { ...baseEntry, hand: "right", spawn: atBoxingHeight(positions.right, mapping, boxingHeightTuning, event, "right") } });
         } else {
-          candidates.push({ commitMs, targetId, entry: { ...baseEntry, spawn: atBoxingHeight(spawnForEvent(event, rowReach), mapping, boxingHeightTuning, event) } });
+          candidates.push({ commitMs, targetId, entry: { ...baseEntry, spawn: atBoxingHeight(spawnForEvent(event, rowReach, flowRowY), mapping, boxingHeightTuning, event) } });
         }
       }
     }
@@ -454,6 +458,43 @@ function directionNameFromAuthored(direction) {
     return FLOW_DIRECTION_ENUM[direction];
   }
   return null;
+}
+
+/** r9y3j: a bomb explosion plays this long after contact (renderer BOMB_EXPLOSION_MS). */
+const BOMB_EXPLOSION_RETENTION_MS = 650;
+/** r9y3j: the renderer keeps a pool of 4 explosions. */
+const BOMB_EXPLOSION_MAX = 4;
+const NO_BOMB_EXPLOSIONS = Object.freeze([]);
+
+/**
+ * r9y3j: bounded bomb-explosion list for one frame: each bomb the athlete touched in the last
+ * 650 ms, with its authored cell and arrival time so the renderer draws the burst where the
+ * bomb was. Newest first, at most 4.
+ * @param {unknown} gameplay @param {readonly unknown[]|null|undefined} events @param {number} nowMs
+ * @returns {readonly {eventId:string,atMs:number,cell:number,beatCenterMs:number}[]}
+ */
+export function projectBombExplosions(gameplay, events, nowMs) {
+  const outcomes = recordValue(gameplay, "hazardOutcomes");
+  if (!Array.isArray(outcomes) || outcomes.length === 0 || !Array.isArray(events)) return NO_BOMB_EXPLOSIONS;
+  /** @type {{eventId:string,atMs:number,cell:number,beatCenterMs:number}[]} */
+  const out = [];
+  for (let index = outcomes.length - 1; index >= 0 && out.length < BOMB_EXPLOSION_MAX; index -= 1) {
+    const outcome = outcomes[index];
+    if (!isRecord(outcome) || outcome.kind !== "bomb" || outcome.result !== "contact") continue;
+    const atMs = Number(outcome.committedTimelinePositionMs);
+    if (!Number.isFinite(atMs) || atMs < 0 || nowMs - atMs < 0) continue;
+    // Outcomes append in timeline order: everything earlier is older still.
+    if (nowMs - atMs > BOMB_EXPLOSION_RETENTION_MS) break;
+    const eventId = String(outcome.eventId ?? "");
+    if (eventId.length < 1 || eventId.length > 128 || out.some((entry) => entry.eventId === eventId)) continue;
+    const event = events.find((entry) => recordValue(entry, "eventId") === eventId);
+    const beat = recordValue(event, "authoredBeat");
+    const cell = recordValue(isRecord(beat) ? beat : event, "placement");
+    const beatCenterMs = Number(recordValue(event, "centerTimestampMs"));
+    if (!Number.isInteger(cell) || Number(cell) < 0 || Number(cell) > 11 || !Number.isFinite(beatCenterMs)) continue;
+    out.push(Object.freeze({ eventId, atMs, cell: Number(cell), beatCenterMs }));
+  }
+  return out.length ? Object.freeze(out) : NO_BOMB_EXPLOSIONS;
 }
 
 /** dntq: derive the bounded hazard-contact event list for one frame. */

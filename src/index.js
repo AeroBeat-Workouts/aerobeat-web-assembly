@@ -25,14 +25,14 @@ import {
   prototypeJudgementDefaults,
   rulesetIds
 } from "@aerobeat/web-contracts";
-import { boxingTargetHeightWorldY, canonicalPrototypeProfileJson } from "@aerobeat/web-gameplay";
+import { boxingTargetHeightWorldY, canonicalPrototypeProfileJson, xrFlowRowY } from "@aerobeat/web-gameplay";
 import { isBodyMetricsProfile } from "@aerobeat/web-input";
 import { captureXrBodyMetrics, isXrBodyMetrics, restoreXrBodyMetrics } from "./xr-body-metrics.js";
 import { createXrContentWorkGate } from "./xr-content-work-gate.js";
 import { importConvertedSong, prepareConvertedSong as prepareRenderedSourceFamily } from "./integration/package-import-client.js";
 import { songPrepMeasure } from "./integration/next-song.js";
 import { canonicalJson, prefixedSha256, validateGeneratedAudioManifest, verifyGeneratedAudio, generatedAudioManifestEntry } from "@aerobeat/web-content-authoring";
-import { pulseXrJudgement } from "./xr-hit-haptics.js";
+import { pulseXrBombContacts, pulseXrJudgement, pulseXrSaberClash } from "./xr-hit-haptics.js";
 import { composeKneeTimedActions, transformMusicalKneeCues } from "@aerobeat/web-content";
 import { createKneeHandSequenceRuntimeConfig, createXrKneeHandSequenceRuntimeConfig } from "./knee-hand-sequence-runtime.js";
 import { defaultKneeStrikeTuning, kneePhasesFor, kneeSpawnTiming } from "./knee-strike-tuning.js";
@@ -45,7 +45,7 @@ import { normalizeAuthoredTransitionSelection, prepareAuthoredTransitionContent,
 import { authoredTransitionStateAt, authoredXrLaneState, authoredXrLaneFrames, authoredHudYawAt, laneSwitchYawOffset } from "./authored-transition-timeline.js";
 import { arThemeWindowForLane } from "./ar-theme-window.js";
 import { sha256Hex } from "@aerobeat/web-hash";
-import { createTestPresentationConfig, defaultGameplayCameraPose, defaultTestPresentationConfig, gameplayCameraPoseBounds, gameplayWorldGrid, maximumTestPresentationConfigBytes, normalizeGameplayCameraPose, normalizeTestPresentationConfig, parseTestPresentationConfig, serializeTestPresentationConfig, testPresentationConfigArtifactFilename, testPresentationConfigArtifactMimeType } from "@aerobeat/web-renderer";
+import { createTestPresentationConfig, xrGloveMetresPerModelUnit, defaultGameplayCameraPose, defaultTestPresentationConfig, gameplayCameraPoseBounds, gameplayWorldGrid, maximumTestPresentationConfigBytes, normalizeGameplayCameraPose, normalizeTestPresentationConfig, parseTestPresentationConfig, serializeTestPresentationConfig, testPresentationConfigArtifactFilename, testPresentationConfigArtifactMimeType } from "@aerobeat/web-renderer";
 import { aeroUiIntentEventName, defineAeroUiElements, snapVisualTestVolume } from "@aerobeat/web-ui";
 import { createLiveCameraSourceDescriptor } from "@aerobeat/web-video";
 import { appMetadata } from "./release-metadata.js";
@@ -91,7 +91,7 @@ import { createSessionTargetIndex, guidanceBeatPhase, guidanceBeatTimestamps, la
 import { scoringClockMinimumDurationSeconds } from "./scoring-clock-minimum.js";
 import { canonicalWorldUnitsPerMs, gameplayBoxingColliderSettings, gameplayFlowColliderSettings, rendererGameplayVisualConfig, rendererVisualScales, rendererVisualScalesId, sanitizedNoseCameraDeflection, selectedNormalSpawnDistanceWorldUnits } from "./gameplay-visual-runtime.js";
 import { effectivePortraitTrackExtensionWorldUnits } from "./portrait-track-coverage.js";
-import { isRecord, projectAftermathEntries, projectHazardContactEvents, projectHostedGameplayFeedback } from "./gameplay-frame-effects.js";
+import { isRecord, projectAftermathEntries, projectBombExplosions, projectHazardContactEvents, projectHostedGameplayFeedback } from "./gameplay-frame-effects.js";
 import { gameplayEquipmentRecords } from "./gameplay-equipment-records.js";
 import { equipmentColliderAnchors } from "./equipment-collider-anchors.js";
 import { boxingUpcomingActions, createGloveRotationTracker, gloveMotionVector, selectGloveState } from "./glove-rotation-states.js";
@@ -108,7 +108,9 @@ import { createCaptureSink } from "./capture-upload.js";
 import { blendedAthleteScore, createAdaptiveSongRun, createGuestAthleteRatingStore, difficultyLevels, effectiveAthleteDifficulty, initialPreparedDifficulty, planAdaptiveSong, recordAdaptiveSong, songPlayEvent } from "./athlete-adaptive.js";
 import { applyThemeKitGameplay, themeKitGameplay } from "./theme-kit-gameplay.js";
 import { athleteDevOverlayLines, devModeFromUrl } from "./athlete-dev-overlay.js";
-import { createXrCalibration, xrBoxingTargetWorldY, xrCalibrationFromHead, xrEquipmentFrame, xrIdentityEquipmentProjector, xrRenderEquipmentPoses, xrMergeHandInput, xrModeCalibration, xrRendererRig, xrTposeCalibration } from "./xr-equipment-source.js";
+import { createXrCalibration, xrGloveScale, xrBoxingTargetWorldY, xrCalibrationFromHead, xrEquipmentFrame, xrIdentityEquipmentProjector, xrRenderEquipmentPoses, xrMergeHandInput, xrModeCalibration, xrRendererRig, xrTposeCalibration } from "./xr-equipment-source.js";
+/** Desktop has no calibrated arm span, so it uses VR's default body for each mode's lane size. */
+const flatLaneCalibrations = Object.freeze({ flow: xrModeCalibration(createXrCalibration(), "flow"), boxing: xrModeCalibration(createXrCalibration(), "boxing") });
 
 export { createAeroGameIframeBridge } from "./iframe-bridge.js";
 export { aeroGameMediaLeaseCoordinator, AeroGameMediaLeaseCoordinator } from "./media-lease-coordinator.js";
@@ -957,6 +959,22 @@ export class AeroGame extends HTMLElement {
     return authoredTransitionCapabilities(this.graph.content, this.authoredTransitionSelection, this.authoredTransitionLocked());
   }
 
+  /**
+   * A playlist's first song can reach Start on a sibling difficulty package of the one its Mix/360
+   * selection named (the Preview's warmed copy or a difficulty re-select). Every match-or-ignore check
+   * would then skip the authored plan and play plain Flow (rpop4). Rebind the selection to the loaded
+   * sibling of the same song; a selection for a different song is left alone.
+   */
+  rebindAuthoredSelectionToLoadedSibling() {
+    const selection = this.authoredTransitionSelection, loaded = this.graph?.content.getSnapshot().packageId;
+    if (!selection || !loaded || selection.packageId === loaded || this.authoredTransitionLocked()) return;
+    const sibling = (this.libraryView?.collections ?? []).some((collection) => collection.difficulties.some((entry) => entry.packageId === loaded) && collection.difficulties.some((entry) => entry.packageId === selection.packageId));
+    if (!sibling) { console.warn(`[aerobeat] Mix/360 selection ${selection.packageId} does not match the loaded package ${loaded}; playing its plain chart`); return; }
+    this.authoredTransitionSelection = Object.freeze({ ...selection, packageId: loaded });
+    this.preparedAuthoredTransitions = null;
+    this.authoredEquipmentFrameKey = null;
+  }
+
   /** Explicit package-bound next-run selection; annotations alone never enable it. */
   async setAuthoredTransitionSelection(value) {
     const selection = normalizeAuthoredTransitionSelection(value);
@@ -1049,6 +1067,7 @@ export class AeroGame extends HTMLElement {
     const wait = (operation) => options.signal ? abortablePreparation(operation, options.signal) : operation;
     const xrInput = purpose === "play" && options.input === "xr";
     this.assertConnected();
+    if (purpose === "play") this.rebindAuthoredSelectionToLoadedSibling?.();
     if (this.authoredTransitionSelection?.packageId === this.graph.content.getSnapshot().packageId) {
       assertAuthoredTransitionInput(this.authoredTransitionSelection, xrInput);
       if (this.recordedTestPrepared) throw new Error("Recorded Test cannot replace an authored transition run");
@@ -3863,6 +3882,7 @@ export class AeroGame extends HTMLElement {
             visualTest ? { left: null, right: null } : this.lastKnownShoulderPivot);
           // 14zh3: read the published snapshot's shared judgements instead of copying the whole array per frame.
           const judgementsBefore = this.xrPresentation ? graph.gameplay.getSnapshot().judgements.length : 0;
+          const hazardOutcomesBefore = this.xrPresentation ? (graph.gameplay.getSnapshot().hazardOutcomes?.length ?? 0) : 0;
           try {
             graph.gameplay.advance({ timestampMs:advanceTimestampMs, clock:audioClock, ...(visualTest ? (productionTestFrame === null ? {} : {input:productionTestFrame.input,interaction:productionTestFrame.interaction}) : xrPlay ? (input ? {input} : {}) : {input}), ...(equipmentMode === null || advanceEquipmentPoses === null ? {} : {equipmentPoses:advanceEquipmentPoses}), lease:this.leaseSnapshotForGameplay() });
           } finally { this.scoringFrameEquipmentProjector = null; }
@@ -3878,7 +3898,7 @@ export class AeroGame extends HTMLElement {
             }
           }
           this.songFever?.observe(graph.gameplay.getSnapshot());
-          if (this.xrPresentation) this.pulseXrHits(graph, judgementsBefore);
+          if (this.xrPresentation) this.pulseXrHits(graph, judgementsBefore, hazardOutcomesBefore);
           if (!visualTest && !xrPlay) {
             const resultState = graph.gameplay.getSnapshot().session.state;
             const recorded = this.playMovementFrameContext(graph, advanceTimestampMs, input, movementSurface);
@@ -5183,7 +5203,8 @@ export class AeroGame extends HTMLElement {
     const timestampMs = Math.max(Number(frameNow), Number(session.timestampMs ?? 0), this.visualTestEvidenceTimestampMs + 0.001);
     const sourceIdentity = `xr-controller-source:${this.sessionGeneration}:${this.visualTestInteractionEpoch}`;
     const calibrationId = `xr-calibration:${this.sessionGeneration}:${this.visualTestInteractionEpoch}`;
-    const frameOptions = { mode, grips: this.xrInputPoses(graph), head: graph.renderer.getXrViewerPose(), calibration: this.authoredXrCalibrationForFrame(mode, authoredFrameSongMs(session, audioClock)), identity: { frameSequence: this.visualTestEvidenceFrameSequence + 1, timestampMs, sourceIdentity, calibrationId }, configIdentity: this.equipmentConfigIdentity };
+    const frameCalibration = this.authoredXrCalibrationForFrame(mode, authoredFrameSongMs(session, audioClock));
+    const frameOptions = { mode, grips: this.xrInputPoses(graph), head: graph.renderer.getXrViewerPose(), ...this.xrGloveFrameOptions(mode, frameCalibration), calibration: frameCalibration, identity: { frameSequence: this.visualTestEvidenceFrameSequence + 1, timestampMs, sourceIdentity, calibrationId }, configIdentity: this.equipmentConfigIdentity };
     const frame = xrEquipmentFrame(frameOptions);
     this.xrCapture?.recordXrFrame(frameOptions, frame, this.xrRawInput, audioClock, presentation.body);
     if (!frame) { this.xrEquipment = null; return null; }
@@ -5194,7 +5215,7 @@ export class AeroGame extends HTMLElement {
   }
 
   /** Haptic pulse on the hand that scored each new hit this frame. */
-  pulseXrHits(graph, judgementsBefore) {
+  pulseXrHits(graph, judgementsBefore, hazardOutcomesBefore = Infinity) {
     // 14zh3: same published snapshot source as the before-count, no per-frame copy.
     const judgements = graph.gameplay.getSnapshot().judgements;
     for (let index = judgementsBefore; index < judgements.length; index += 1) {
@@ -5202,6 +5223,8 @@ export class AeroGame extends HTMLElement {
       const event = Array.isArray(this.renderEventSource) ? this.renderEventSource.find((entry) => entry?.eventId === judgement.eventId) : null;
       pulseXrJudgement(graph.renderer, judgement, event);
     }
+    // r9y3j: a short strong rumble on both hands for each new bomb touch.
+    pulseXrBombContacts(graph.renderer, graph.gameplay.getSnapshot().hazardOutcomes, hazardOutcomesBefore);
   }
 
   /** One display frame per XRFrame (frame-callback time, never predictedDisplayTime). */
@@ -5227,6 +5250,8 @@ export class AeroGame extends HTMLElement {
   }
 
   /** Controllers first, tracked hands where no controller is held (slice 5). */
+  /** VR glove collider follows the visible glove: its size (renderer xrGloveMetresPerModelUnit) and, with a held controller, the fist centred on the grip (5ovqk). The resolved scale is passed explicitly so captures record it. @param {"flow"|"boxing"} mode @param {Readonly<import("./xr-equipment-source.js").XrCalibration>} calibration */
+  xrGloveFrameOptions(mode, calibration) { return { ...(mode === "boxing" ? { scale: xrGloveScale(calibration, xrGloveMetresPerModelUnit()) } : {}), controllers: { left: this.xrHandSources?.left === "controller", right: this.xrHandSources?.right === "controller" } }; }
   xrInputPoses(graph) {
     const grips = graph.renderer.getXrGripPoses(), hands = typeof graph.renderer.getXrHandPoses === "function" ? graph.renderer.getXrHandPoses() : null;
     const merged = xrMergeHandInput(grips, hands);
@@ -5331,7 +5356,8 @@ export class AeroGame extends HTMLElement {
       }
     }
     const timestampMs = Math.max(Number(frameNow), Number(session.timestampMs ?? 0), this.visualTestEvidenceTimestampMs + 0.001);
-    const frameOptions = { mode, grips, head, activeHand, depth: true, calibration: this.authoredXrCalibrationForFrame(mode, authoredFrameSongMs(session, audioClock)), identity: { frameSequence: this.visualTestEvidenceFrameSequence + 1, timestampMs, sourceIdentity, calibrationId: presentation.playCalibrationId ?? "xr-play-uncalibrated" }, configIdentity: this.equipmentConfigIdentity };
+    const frameCalibration = this.authoredXrCalibrationForFrame(mode, authoredFrameSongMs(session, audioClock));
+    const frameOptions = { mode, grips, head, activeHand, depth: true, ...this.xrGloveFrameOptions(mode, frameCalibration), calibration: frameCalibration, identity: { frameSequence: this.visualTestEvidenceFrameSequence + 1, timestampMs, sourceIdentity, calibrationId: presentation.playCalibrationId ?? "xr-play-uncalibrated" }, configIdentity: this.equipmentConfigIdentity };
     const frame = xrEquipmentFrame(frameOptions);
     this.xrCapture?.recordXrFrame(frameOptions, frame, this.xrRawInput, audioClock, presentation.body);
     if (presentation.playCalibrationId === null) {
@@ -5540,11 +5566,11 @@ export class AeroGame extends HTMLElement {
     const presentation = rendererPresentationForVariant(selected),heightTuning=this.boxingHeightTuning(this.graph),timingWindowMs=selected?.rulesetId===gameplayRulesetIds.flow||presentation==="boxing_collider"?setup.timingWindowMs:prototypeJudgementDefaults.timingWindowAfterMs;
     const trackExtensionWorldUnits=this.visualTrackExtensionWorldUnits(setup.trackExtensionWorldUnits,presentation);
     const earlySpawn = session.purpose === 'play' && !this.recordedTestPlayback && this.workoutModifiers?.earlySpawn === true;
-    // The XR sign sits at the calibrated track end. Flat tracks are 72 units long.
+    // The sign sits at the lane's far end, at the same real distance in VR and on desktop.
     // Leave one unit for icon depth and enter on the lane, not above the sign.
-    const join = earlySpawn && this.xrPresentation ? this.graph.renderer.currentXrTrackJoin() : null;
+    const laneFar = earlySpawn ? this.graph.renderer.currentLaneFarWorldUnits?.() ?? null : null;
     const spawnDistanceWorldUnits = earlySpawn
-      ? (join ? join.depthWU - join.nearZ : 72 - trackExtensionWorldUnits) - 1
+      ? (laneFar ?? 72 - trackExtensionWorldUnits) - 1
       : selectedNormalSpawnDistanceWorldUnits(/** @type {Record<PropertyKey,unknown>} */(contentService),content,setup);
     const renderProjection=/** @type {Record<PropertyKey,unknown>} */(contentService)[INTERNAL_CONTENT_RENDER_PROJECTION];
     const projected=authored?authoredRenderEventsAt(authored,nowMs):prepared?content.resolvedEvents:typeof renderProjection==="function"?renderProjection.call(contentService):null;
@@ -5580,7 +5606,7 @@ export class AeroGame extends HTMLElement {
     // reconstruct the first crossing after a hit or history eviction.
     const internalSlice = this.graph.gameplay[Symbol.for("aerobeat.web-gameplay.internal-flow-slice")];
     const acceptedFlowSliceT = typeof internalSlice === "function" ? (eventId) => internalSlice.call(this.graph.gameplay, eventId) : null;
-    const aftermath = projectAftermathEntries(events, gameplay, nowMs, targets, this.renderEventIndex, isBoxingColliderForAftermath ? Object.freeze({ topRowReachWU: Number(setup.topRowReachWU), bottomRowReachWU: Number(setup.bottomRowReachWU) }) : null, acceptedFlowSliceT, this.testAutomaticFeedbackEnabled, isBoxingColliderForAftermath ? heightTuning : null);
+    const aftermath = projectAftermathEntries(events, gameplay, nowMs, targets, this.renderEventIndex, isBoxingColliderForAftermath ? Object.freeze({ topRowReachWU: Number(setup.topRowReachWU), bottomRowReachWU: Number(setup.bottomRowReachWU) }) : null, acceptedFlowSliceT, this.testAutomaticFeedbackEnabled, isBoxingColliderForAftermath ? heightTuning : null, presentation === "flow" && this.sessionInputKind === "xr" ? xrFlowRowY : null);
     // dntq: bounded hazard-contact events (assembly-owned) — obstacle head-collision
     // contact outcomes (Flow + Boxing) plus Flow bomb touch; avoided/miss produce nothing.
     const hazardContacts = setup.obstaclesEnabled ? projectHazardContactEvents(gameplay, nowMs) : projectHazardContactEvents({...gameplay,obstacleOutcomes:[],hazardOutcomes:(gameplay.hazardOutcomes??[]).filter((outcome)=>outcome.kind==="bomb")}, nowMs);
@@ -5670,6 +5696,8 @@ export class AeroGame extends HTMLElement {
       // explicitly; an empty array is the idle state.
       aftermath,
       hazardContacts,
+      // r9y3j: VR bomb touches explode where the bomb was (pooled renderer bursts).
+      ...(this.sessionInputKind==="xr"&&presentation==="flow"?{bombExplosions:projectBombExplosions(gameplay,events,nowMs)}:{}),
       ...(hazardContactEmit ? { hazardContactActive } : {}),
       hazardVignetteParams,
       // W3-D: 0.0.53 debug visibility toggles + collider tuning inputs; the
@@ -5680,6 +5708,8 @@ export class AeroGame extends HTMLElement {
       directionToleranceDegrees:Number(setup.directionToleranceDegrees),
       // z2tx: row-reach WU fractions for the boxing_collider presentation only.
       ...(isBoxingCollider?{rowReach:Object.freeze({topRowReachWU:Number(setup.topRowReachWU),bottomRowReachWU:Number(setup.bottomRowReachWU)})}:{}),
+      // 5ovqk: VR Flow notes and grid at the judge's Beat Saber row heights (the VR judge uses the same rows).
+      ...(presentation==="flow"&&this.sessionInputKind==="xr"?{flowRowY:xrFlowRowY}:{}),
       cameraDeflection,
       countdown: null, overlay: "none", calibrationDim: 0
     };
@@ -5822,6 +5852,9 @@ export class AeroGame extends HTMLElement {
   renderGameplay(graph = this.graph, equipmentOverride = null) {
     // Hosted attach precedes incoming selection. Never restage the outgoing field during that wait.
     if (!graph || (this.hostedVr ?? this.hostedFlat)?.preparing) return null;
+    // Desktop plays on VR's lane: the same metres per cell, length and sign place for this mode.
+    const laneMode = this.hostedFlat && !this.xrPresentation ? this.equipmentModeForSession(graph.gameplay.getSnapshot().session) : null;
+    if (laneMode) graph.renderer.setHostedFlatLane?.(flatLaneCalibrations[laneMode]);
     // Notes/walls/markers remain live visual tuning. Flow bomb size now defines
     // physical core reach, so its mesh and collision size share the run binding.
     const activeBombSetup = this.activeSessionSetup && graph.gameplay.getSnapshot().session.rulesetId === gameplayRulesetIds.flow;
@@ -5878,6 +5911,8 @@ export class AeroGame extends HTMLElement {
       : this.signCountdown || (xrPlaySession && this.xrSongVideo)
         ? { ...frame, signCountdown: this.signCountdown, songVideo: this.xrSongVideo } : frame;
     const result = graph.renderer.renderGameplayFrameWithCursorsAndEquipment(displayFrame, cursors, cursorOptions, equipment, { grid: GAMEPLAY_CURSOR_GRID });
+    // eixjv: light rate-limited rumble on both hands while the two Flow sabers overlap.
+    if (this.xrPresentation && frame.presentation === "flow" && typeof graph.renderer.saberClashActive === "function") this.xrClashPulseMs = pulseXrSaberClash(graph.renderer, !menuVisible && graph.renderer.saberClashActive(), performance.now(), this.xrClashPulseMs ?? -Infinity);
     if (this.xrPresentation && this.hostedVr?.app?.xr?.type === "immersive-ar") {
       // Use the submitted lane, never the approaching turn's preview or HUD yaw.
       this.xrPresentation.arLane = menuVisible ? null : displayFrame.gameplayLaneFrame ?? authoredXrLaneState(this.xrPresentation.calibration, 0).lane;

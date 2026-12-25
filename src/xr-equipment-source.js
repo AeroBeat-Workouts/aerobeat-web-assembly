@@ -46,8 +46,24 @@ export const defaultXrCalibration = Object.freeze({
 /** Glove anchor sits this far along the grip's forward (-Z) axis, at the knuckles. */
 export const xrGloveForwardOffsetM = 0.06;
 
-/** Blade along the grip's forward (-Z) axis: maps the saber's local +X onto -Z. */
+/** Blade along the grip's forward (-Z) axis: maps the saber's local +X onto -Z (tracked hands: along the fingers). */
 const SABER_GRIP_OFFSET = equipmentEulerDegreesToQuaternion({ x: 0, y: 90, z: 0 });
+/**
+ * A held controller's blade leans this far from the handle axis (grip -Z) toward grip -Y (toward the arm),
+ * so it runs along the controller's pointing ray (aerobeat-web-renderer-fpq, Derrick's Quest 3, Dec 24:
+ * sabers did not line up with the hand). WebXR grip -Z runs along the Touch handle, which a fist holds
+ * tilted well forward of the arm: the Meta Touch Plus pointing ray sits 45 deg from grip -Z toward grip -Y
+ * (its gripOffsetMatrix, measured on Quest 3 hardware, in IWER / webxr-device-config), so a blade straight
+ * up the handle stuck up out of the top of the fist. Derrick's Dec 24 Quest 3 Flow captures show him bending
+ * his wrist to compensate: his shoulder-to-grip line ran a median 49 deg (40 deg with the arm extended)
+ * below grip -Z. Beat Saber also turns its Oculus saber 40 deg off the controller pose (BeatSaberOffsetMigrator
+ * OculusVRExtraOffset). Tracked hands keep the blade along the fingers.
+ * Reverted to 0 (blade straight along the handle, the pre-fpq pose) on Dec 25 at Derrick's request, pending tuning
+ * on the /review/ tuning page; saberGripOffset and the tilted root offset still support any non-zero value.
+ */
+export const xrSaberGripTiltDeg = 0;
+/** @param {number} tiltDeg @returns {import("@aerobeat/web-contracts").AeroEquipmentQuaternion} */
+const saberGripOffset = (tiltDeg) => tiltDeg === 0 ? SABER_GRIP_OFFSET : multiplyEquipmentQuaternions(equipmentEulerDegreesToQuaternion({ x: -tiltDeg, y: 0, z: 0 }), SABER_GRIP_OFFSET);
 const DEFAULT_SCALE = Object.freeze({ flow: 2, boxing: 0.75 });
 /** Beat Saber-like saber in VR: the blade tip ~1 m from the grip, the hilt centred in the hand. */
 export const xrSaberTipFromGripM = 1.0;
@@ -58,6 +74,16 @@ const SABER_TOTAL_M = xrSaberTipFromGripM / (1 - SABER_HILT_FRACTION / 2);
 const SABER_ROOT_BEHIND_GRIP_M = SABER_TOTAL_M * SABER_HILT_FRACTION / 2;
 /** Uniform pose scale that makes the saber SABER_TOTAL_M long at this calibration (model = collider). @param {Readonly<XrCalibration>} calibration */
 export function xrSaberScale(calibration) { return SABER_TOTAL_M / calibration.cellMetres / 0.75; }
+/** Visible VR glove fist radius (m), measured at 0.495 m per glove-model unit: half its 0.185 m width there. The fist scales
+ *  linearly with the glove, so the approved 1.5x glove (0.45 m per unit, 223) has a 0.0925 x 0.45 / 0.495 ~= 0.0841 m fist. */
+export const xrGloveFistRadiusM = 0.0925;
+/**
+ * Boxing pose scale whose glove collider radius (0.34 x scale cells) matches the visible glove's fist,
+ * so what the athlete sees is what hits (Derrick, Dec 24). `metresPerModelUnit` is the renderer's
+ * xrGloveMetresPerModelUnit() (fixed at the approved 1.5x glove, 0.45).
+ * @param {Readonly<XrCalibration>} calibration @param {number} metresPerModelUnit
+ */
+export function xrGloveScale(calibration, metresPerModelUnit) { return xrGloveFistRadiusM * metresPerModelUnit / 0.495 / calibration.cellMetres / 0.34; }
 
 /** Identity projector for gameplay: keep the stored controller orientation between samples. */
 export const xrIdentityEquipmentProjector = (/** @type {import("@aerobeat/web-contracts").AeroResolvedEquipmentPose} */ pose) => pose;
@@ -120,15 +146,19 @@ function isGripPose(grip) {
 
 /**
  * Judge-space equipment point and orientation for one grip.
- * @param {"flow"|"boxing"} mode @param {XrGripPose} grip @param {Readonly<XrCalibration>} calibration
+ * @param {"flow"|"boxing"} mode @param {XrGripPose} grip @param {Readonly<XrCalibration>} calibration @param {boolean} [controller] The grip is a held controller (not a tracked hand).
+ * @param {number} [saberTiltDeg] A held controller's blade tilt from grip -Z toward grip -Y.
  */
-function judgeGrip(mode, grip, calibration) {
+function judgeGrip(mode, grip, calibration, controller = false, saberTiltDeg = xrSaberGripTiltDeg) {
   const orientation = normalizeEquipmentQuaternion(grip.orientation);
-  // Glove: knuckles ahead of the grip. Saber: its root behind the grip so the hilt sits in the hand.
-  const forward = mode === "boxing" ? rotate(orientation, { x: 0, y: 0, z: -xrGloveForwardOffsetM }) : rotate(orientation, { x: 0, y: 0, z: SABER_ROOT_BEHIND_GRIP_M });
+  // Glove: a held controller's fist is centred on the grip (the visible glove wraps it, 5ovqk);
+  // a tracked hand keeps the knuckles ahead of the palm. Saber: its root behind the grip along the blade,
+  // so the hilt is centred in the hand; a held controller's blade leans toward the arm (fpq).
+  const tilt = mode === "flow" && controller ? saberTiltDeg * Math.PI / 180 : 0;
+  const forward = mode === "boxing" ? rotate(orientation, { x: 0, y: 0, z: controller ? 0 : -xrGloveForwardOffsetM }) : rotate(orientation, { x: 0, y: SABER_ROOT_BEHIND_GRIP_M * Math.sin(tilt), z: SABER_ROOT_BEHIND_GRIP_M * Math.cos(tilt) });
   const point = xrPointToJudge(calibration, { x: grip.position.x + forward.x, y: grip.position.y + forward.y, z: grip.position.z + forward.z });
   const judgeOrientation = xrOrientationToJudge(calibration, orientation);
-  return Object.freeze({ point, orientation: mode === "flow" ? multiplyEquipmentQuaternions(judgeOrientation, SABER_GRIP_OFFSET) : judgeOrientation });
+  return Object.freeze({ point, orientation: mode === "flow" ? multiplyEquipmentQuaternions(judgeOrientation, saberGripOffset(tilt === 0 ? 0 : saberTiltDeg)) : judgeOrientation });
 }
 
 /**
@@ -147,8 +177,10 @@ function judgeGrip(mode, grip, calibration) {
  *   head?: unknown,
  *   depth?: boolean,
  *   readiness?: "countdown"|"ready",
- *   activeHand?: "left"|"right"|null
- * }>} options
+ *   activeHand?: "left"|"right"|null,
+ *   controllers?: Readonly<{left?: boolean, right?: boolean}>,
+ *   saberGripTiltDeg?: number
+ * }>} options `saberGripTiltDeg` (default xrSaberGripTiltDeg) replays captures recorded before the tilt.
  */
 export function xrEquipmentFrame(options) {
   const { mode, grips, identity, configIdentity } = options;
@@ -157,9 +189,11 @@ export function xrEquipmentFrame(options) {
   const calibration = options.calibration ?? createXrCalibration();
   const scale = options.scale ?? (mode === "flow" ? xrSaberScale(calibration) : DEFAULT_SCALE[mode]);
   if (options.activeHand !== undefined && options.activeHand !== null && options.activeHand !== "left" && options.activeHand !== "right") throw new TypeError("xr_active_hand_invalid");
+  const saberTiltDeg = options.saberGripTiltDeg ?? xrSaberGripTiltDeg;
+  if (!finite(saberTiltDeg)) throw new TypeError("xr_saber_grip_tilt_invalid");
   const selectedHands = options.activeHand ? [options.activeHand] : /** @type {const} */ (["left", "right"]);
   if (selectedHands.some((hand) => !isGripPose(grips?.[hand]))) return null;
-  const hands = selectedHands.map((hand) => Object.freeze({ role: /** @type {"left_wrist"|"right_wrist"} */ (`${hand}_wrist`), ...judgeGrip(mode, /** @type {XrGripPose} */ (grips[hand]), calibration) }));
+  const hands = selectedHands.map((hand) => Object.freeze({ role: /** @type {"left_wrist"|"right_wrist"} */ (`${hand}_wrist`), ...judgeGrip(mode, /** @type {XrGripPose} */ (grips[hand]), calibration, options.controllers?.[hand] === true, saberTiltDeg) }));
   const anchors = Object.freeze(hands.map(({ role, point }) => {
     const x = (point.x + 0.5) / 4; const y = (2.5 - point.y) / 3;
     const onGrid = x >= 0 && x <= 1 && y >= 0 && y <= 1;

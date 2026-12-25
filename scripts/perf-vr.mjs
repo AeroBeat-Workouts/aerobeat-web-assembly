@@ -10,6 +10,9 @@
 // (spawning should allocate nothing once the renderer has prewarmed its pools).
 // JS heap (CDP Performance.getMetrics, after a forced GC) is reported at song start and after the run.
 // --input=xr plays through "Play in VR" (input xr, controller T-pose calibration) instead of Visual Test VR.
+// --bombs=1 (Flow): forces a bomb hit every 400 ms. Each XR frame gets a fresh bomb explosion and red vignette
+// (frame.bombExplosions / hazardContacts injected at the renderer boundary). This is the worst case for the pooled bursts.
+// --clash=1 (Flow): cross the two sabers on and off every 0.5 s, so the clash sparks start and stop repeatedly.
 //   node scripts/perf-vr.mjs [--mode=flow|boxing] [--input=test|xr] [--throttle=4] [--nps=8] [--seconds=12] [--budget-p95-ms=N] [--budget-spawn-max-ms=N]
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
@@ -19,6 +22,7 @@ import { createServer as createViteServer } from 'vite';
 
 const arg = (name, fallback) => { const hit = process.argv.find((a) => a.startsWith(`--${name}=`)); return hit ? Number(hit.split('=')[1]) : fallback; };
 const throttle = arg('throttle', 4), nps = arg('nps', 8), seconds = arg('seconds', 12), budget = arg('budget-p95-ms', NaN), spawnBudget = arg('budget-spawn-max-ms', NaN);
+const bombs = arg('bombs', 0), clash = arg('clash', 0);
 const mode = process.argv.find((a) => a.startsWith('--mode='))?.split('=')[1] ?? 'flow';
 assert(mode === 'flow' || mode === 'boxing', '--mode must be flow or boxing');
 const input = process.argv.find((a) => a.startsWith('--input='))?.split('=')[1] ?? 'test';
@@ -82,6 +86,7 @@ try {
   const heapMetrics = async () => { const { metrics } = await cdp.send('Performance.getMetrics'); const m = Object.fromEntries(metrics.map((x) => [x.name, x.value])); return { jsHeapUsedMB: +(m.JSHeapUsedSize / 1e6).toFixed(1), jsHeapTotalMB: +(m.JSHeapTotalSize / 1e6).toFixed(1), nodes: m.Nodes }; };
   await cdp.send('HeapProfiler.collectGarbage'); const heapBefore = await heapMetrics();
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: throttle });
+  if (bombs) await page.evaluate(() => { window.__forceBombs = true; });
   await game.evaluate((element) => {
     const s = { frames: [], display: [], advance: [], render: [], runtime: [], hud: [], pc: [], draws: [], spawnFrame: [], seen: new Set(), alloc: { entitiesBuilt: 0, materialsCloned: 0, materialsMade: 0, feedbackGlyphs: 0, textures: 0 } }; window.__perf = s;
     const wrap = (obj, key, bucket) => { const f = obj[key].bind(obj); obj[key] = (...a) => { const t = performance.now(); try { return f(...a); } finally { s[bucket].at(-1).v += performance.now() - t; } }; };
@@ -105,14 +110,20 @@ try {
     const nodes = () => { let n = 0; const walk = (e) => { n++; for (const c of e.children) walk(c); }; walk(app.root); return n; };
     s.start = { nodes: nodes(), shaders: { ...app.graphicsDevice._shaderStats }, shaderCount: app.graphicsDevice.shaders.length }; s.nodes = nodes;
     wrap(element, 'runDisplayFrame', 'display'); wrap(element, 'renderGameplay', 'render'); wrap(element, 'renderRuntimePresentation', 'runtime'); wrap(element, 'syncXrHud', 'hud');
+    s.bombs = 0; s.clashFrames = 0; s.explosionFrames = 0;
+    if (window.__forceBombs) { const inner = r.renderGameplayScene; r.renderGameplayScene = (frame, ...rest) => { const now = Number(frame?.nowMs); if (Number.isFinite(now) && now > 0) { const k = Math.floor(now / 400), list = []; for (const j of [k, k - 1]) if (j >= 0) list.push({ eventId: `forced-bomb-${j}`, atMs: j * 400, cell: [5, 6, 1, 10][j % 4], beatCenterMs: j * 400 + 30 }); s.bombs = Math.max(s.bombs, k + 1); frame = { ...frame, bombExplosions: list, hazardContacts: list.map(({ eventId, atMs }) => ({ eventId, atMs })) }; } const out = inner(frame, ...rest); if ((r.lastModel?.objects ?? []).some((o) => o.kind === 'bomb_explosion')) s.explosionFrames++; return out; }; }
+    if (typeof r.saberClashActive === 'function') app.xr.on('update', () => { if (r.saberClashActive()) s.clashFrames++; });
     let t0 = 0; app.on('framerender', () => { t0 = performance.now(); }); app.on('frameend', () => { if (s.pc.length) s.pc.at(-1).v += performance.now() - t0; });
   });
   if (process.env.AEROBEAT_PERF_PROFILE) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.start'); }
   // Swing both controllers continuously across the grid while the song plays.
-  const start = Date.now();
+  const start = Date.now(); let shots = 0;
   while (Date.now() - start < seconds * 1000) {
     const t = (Date.now() - start) / 1000;
-    await page.evaluate((t) => { void window.__vr.element.graph.audio.seek(1 + t); const d = window.__xrDevice, y = 1.35 + 0.35 * Math.sin(t * 6), x = 0.3 * Math.cos(t * 3); d.controllers.left.position.set(-0.2 + x, y, -0.45); d.controllers.right.position.set(0.2 - x, 2.7 - y, -0.45); }, t);
+    const clashOn = Boolean(clash);
+    await page.evaluate(([t, clashOn]) => { void window.__vr.element.graph.audio.seek(1 + t); const d = window.__xrDevice, y = 1.35 + 0.35 * Math.sin(t * 6), x = 0.3 * Math.cos(t * 3); d.controllers.left.position.set(-0.2 + x, y, -0.45); d.controllers.right.position.set(0.2 - x, 2.7 - y, -0.45); if (clashOn && Math.floor(t * 2) % 2 === 0) { d.controllers.left.position.set(-0.15, 1.3, -0.3); d.controllers.right.position.set(0.15, 1.3, -0.3); d.controllers.left.quaternion.set(0, -0.2588, 0, 0.9659); d.controllers.right.quaternion.set(0, 0.2588, 0, 0.9659); } else { d.controllers.left.quaternion.set(0, 0, 0, 1); d.controllers.right.quaternion.set(0, 0, 0, 1); } }, [t, clashOn]);
+    // AEROBEAT_PERF_SHOTS=dir: three PNGs of the emulated headset view during the run (review evidence).
+    if (process.env.AEROBEAT_PERF_SHOTS && shots < 3 && t > 2 + shots * 2.6) { mkdirSync(process.env.AEROBEAT_PERF_SHOTS, { recursive: true }); await page.screenshot({ path: path.join(process.env.AEROBEAT_PERF_SHOTS, `shot-${shots}.png`) }); shots++; }
     await page.waitForTimeout(50);
   }
   if (process.env.AEROBEAT_PERF_PROFILE) {
@@ -134,7 +145,7 @@ try {
   const result = await game.evaluate((element) => {
     const s = window.__perf, q = (arr, p) => { const v = [...arr].sort((a, b) => a - b); return v.length ? +v[Math.min(v.length - 1, Math.floor(p * v.length))].toFixed(2) : null; };
     const pct = (arr) => ({ p50: q(arr, 0.5), p95: q(arr, 0.95), p99: q(arr, 0.99), mean: +(arr.reduce((a, b) => a + b, 0) / Math.max(1, arr.length)).toFixed(2) });
-    const out = { frames: s.frames.length, frame: pct(s.frames) };
+    const out = { frames: s.frames.length, frame: pct(s.frames), frameMax: +Math.max(...s.frames).toFixed(2), forcedBombs: s.bombs, explosionFrames: s.explosionFrames, clashFrames: s.clashFrames, bombExplosionDiagnostics: element.graph.renderer.describe().sceneVisuals?.bombExplosions ?? null };
     for (const k of ['display', 'advance', 'render', 'runtime', 'hud', 'pc']) out[k] = pct(s[k].map((e) => e.v));
     out.advanceAndInput = pct(s.display.map((e, i) => Math.max(0, e.v - s.render[i].v - s.runtime[i].v))); out.drawCalls = pct(s.draws); out.judgements = element.graph.gameplay.getJudgements().length; out.heapMB = +(performance.memory?.usedJSHeapSize / 1e6 || 0).toFixed(1);
     out.xrFramebuffer = [element.graph.renderer.app.graphicsDevice.width, element.graph.renderer.app.graphicsDevice.height];
@@ -153,9 +164,9 @@ try {
   });
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 }); await cdp.send('HeapProfiler.collectGarbage');
   result.heap = { atSongStart: heapBefore, afterSong: await heapMetrics() };
-  result.mode = mode; result.input = input; result.throttle = throttle; if (globalThis.__shares) result.cpuShares = globalThis.__shares; result.nps = nps;
+  result.mode = mode; result.input = input; result.bombs = bombs; result.clash = clash; result.throttle = throttle; if (globalThis.__shares) result.cpuShares = globalThis.__shares; result.nps = nps;
   console.log(JSON.stringify(result, null, 1));
-  mkdirSync('.tmp', { recursive: true }); writeFileSync(`.tmp/perf-vr-${mode}${input === 'xr' ? '-xr' : ''}.json`, JSON.stringify(result, null, 1));
+  mkdirSync('.tmp', { recursive: true }); writeFileSync(`.tmp/perf-vr-${mode}${input === 'xr' ? '-xr' : ''}${bombs ? '-bombs' : ''}${clash ? '-clash' : ''}.json`, JSON.stringify(result, null, 1));
   if (Number.isFinite(budget)) { const ok = result.frame.p95 <= budget; console.log(`${ok ? 'PASS' : 'FAIL'} frame p95 ${result.frame.p95} ms <= ${budget} ms budget`); if (!ok) exitCode = 1; }
   if (Number.isFinite(spawnBudget)) { const ok = result.spawn.max !== null && result.spawn.max <= spawnBudget; console.log(`${ok ? 'PASS' : 'FAIL'} spawn-window max frame ${result.spawn.max} ms <= ${spawnBudget} ms budget (${result.spawn.spawnFrameCount} spawns)`); if (!ok) exitCode = 1; }
 } finally { await browser.close(); await vite.close(); }

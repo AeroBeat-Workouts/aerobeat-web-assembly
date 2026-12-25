@@ -47,7 +47,7 @@ export function previewScreenModel(view) {
       title: copy(map.songName), artist: copy(map.artist), length: length(map.seconds),
       playedBefore: view.completionState?.('song', map) === 'completed',
       settingsLimited: view.limitedSongs?.has(map) ?? false,
-      description: privateNotice,
+      description: privateNotice || copy(map.description).trim() || null,
       reportOptions: ISSUE_CHOICES,
       ...(modeScoreLines && { modeScoreLines }),
       source: (edit?.charts ?? settings.charts) === 'beatsaver'

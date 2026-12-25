@@ -34,6 +34,7 @@ import { effectiveAthleteDifficulty, initialPreparedDifficulty } from "../athlet
 import { DAILY_SWAPPED_TEXT, captionCanvas, cardCanvas, createInbox, inboxItem, inboxPlace, isRemovedSong, markReadLocally, messagePageCard, messagePlace, mountMenuQuad, REMOVED_PLAYLIST_TEXT, PLAY_SIMILAR_TEXT, removedPlaylistItem, removedSongCard, removedSongItem, removedSongPlace, withIconArt } from "./dmca-ui.js";
 import { createAuth } from "./auth.js";
 import { createMyMusic, readView, toMusicPlaylist } from "./my-music.js";
+import { deviceRecent, recentKey, rememberRecent } from "./device-recent.js";
 import { createMusicKit } from "./my-music-kit.js";
 import { HELP_COPYRIGHT_PATH } from "./dmca-ui.js";
 import { browserRegion } from "@aerobeat/web-api";
@@ -406,6 +407,8 @@ let imagesLoading = 0, imageRefreshApp = null;
 // Only flat gameplay uses these parts. The game's existing XR B/A pause owner is unchanged.
 const feverEnvelope = createFeverEnvelope();
 const flatUi = { phase: null, run: null, map: null, session: null, view: null, busy: false };
+/** Which way VR pages face, in degrees: the last playfield's, until the next workout, VR entry or recentre. */
+let menuYaw = 0;
 /** A run is starting (its playlist theme may be switching in). Initialised before menu update hooks. */
 let starting = false;
 // Only a saved non-default world needs the bounded tier lookup before first paint.
@@ -442,11 +445,17 @@ const switcher = createThemeSwitcher({
           return Math.min(...part.renders.map(({ instance }) => instance.drawOrder));
         }
       },
-      hudYaw: () => gameRunActive() && state.run.xr && state.run.hostedStarted && (flatUi.phase === 'playing' || flatUi.phase === 'paused')
-        ? game.hostedHudYaw ?? 0 : 0,
+      // The playfield turns to the athlete, so every page after it opens where they now face.
+      hudYaw: () => {
+        if (gameRunActive() && state.run.xr && state.run.hostedStarted && !state.run.exiting && (flatUi.phase === 'playing' || flatUi.phase === 'paused'))
+          menuYaw = game.hostedHudYaw ?? 0;
+        return menuYaw;
+      },
       equipmentRayOrigin: (hand) => gameRunActive() && state.run.xr && state.run.hostedStarted && flatUi.phase === 'playing'
         ? game.graph?.renderer?.getXrEquipmentRayOrigin?.(hand) ?? null : null,
-      onXrEntry: () => game.holdContentForXrEntry(),
+      // A headset recentre makes the athlete's new forward zero.
+      onXrRecentre: () => { menuYaw = 0; },
+      onXrEntry: () => { menuYaw = 0; return game.holdContentForXrEntry(); },
       // Hosted gameplay draws in this app: its frames keep synchronous links (its pools are warmed).
       deferProgramLinks: () => state.mode === "menu" });
     // The switcher has destroyed the old menu/app. Retire its overlays (including pending
@@ -1710,6 +1719,7 @@ function searchSongFromMap(map, version = map.versions[0]) {
     ...(map.coverVariants && { coverVariants: map.coverVariants }),
     ...(map.beatsaverDifficulties && { beatsaverDifficulties: map.beatsaverDifficulties }),
     name: map.mapName, songName: map.songName, artist: map.songAuthorName,
+    ...(typeof map.description === 'string' && map.description.trim() && { description: map.description.trim() }),
     mapper: map.levelAuthorName, cover: map.coverVariants?.png ?? null, bpm: map.bpm, seconds: map.durationSeconds,
     ...(version.state === "Published" && typeof version.previewUrl === "string" ? { previewUrl: version.previewUrl } : {}) };
 }
@@ -1731,7 +1741,16 @@ async function loadStoredLevels(playlist) {
   const unversioned = pending.filter(row => !row.versionHash);
   if (unversioned.length) {
     const details = await beatsaverDetails([{ songs: unversioned.map(({ mapId }) => ({ provider: 'beatsaver', mapId })) }], fetch);
-    for (const row of unversioned) row.versionHash = details.get(row.mapId.toLowerCase())?.versionHash;
+    let addedDescription = false;
+    for (const row of unversioned) {
+      const detail = details.get(row.mapId.toLowerCase());
+      row.versionHash = detail?.versionHash;
+      if (!row.map.description && detail?.description) {
+        row.map.description = detail.description;
+        addedDescription = true;
+      }
+    }
+    if (addedDescription && vertical.playlist === playlist && vertical.route === 'preview' && !vertical.busy && !starting && state.mode === 'menu') refreshRound5();
   }
   const known = pending.filter(row => row.versionHash);
   if (!known.length) return;
@@ -2143,7 +2162,7 @@ function libraryView(route) {
     ...state.premium.forYou.map(entry => entry.playlist)].filter(playlistSaved).concat(savedSearchSongs());
   return menuIdentityView({ today: today || undefined, libraryOwner: owner, music, completionState,
     lastWorkout: owner && vertical.lastWorkout?.owner === owner ? vertical.lastWorkout : null,
-    libraryFeeds: { bookmarks, "your-workouts": authored },
+    libraryFeeds: { bookmarks, "your-workouts": authored }, deviceRecent: deviceRecent(pickerStorage(), owner),
     libraryState: vertical.libraryStates?.[route] ?? { filter: route === "archive" ? "daily" : route === "for-you" ? route : "recent" } });
 }
 function friendsMenuView() {
@@ -2359,6 +2378,7 @@ function showRound5(route, supplied = null, actions = null) {
   if (kitHost?.open) kitHost.close();
   if (menu.hidden) menu.setHidden(false);
   if (route === "weekly-goal" && previousRoute !== route) vertical.goalEntry = previousRoute === "settings" ? "settings" : "home";
+  if (route !== 'search' || previousRoute !== 'search') vertical.searchDraft = undefined;
   vertical.route = route;
   if (historyRoutes.includes(route) && !auth.athlete?.ageRequired) completion.ensure(musicIdentity());
   const commitCovers = state.coverCache?.beginRoute({ keepHomeTiles: previousRoute === 'home' && route === 'preview' });
@@ -2367,6 +2387,8 @@ function showRound5(route, supplied = null, actions = null) {
   if (route === "preview" && supplied?.initialSongId) view.model.initialSongId = supplied.initialSongId;
   round5Host.show(route, (kit) => {
     kit.onPremiumNotice = message => showMenuToast(kit, message);
+    // zyfct: these pages paint a few parts per frame, so opening them never stalls one.
+    kit.paintBudget = ["home", "search", "library"].includes(route) ? { ms: 4, parts: 4, pixels: 1.5e6 } : null;
     const destinations = {
       audio: () => showRound5("audio"),
       lobby: () => showRound5("lobby"), create: () => showRound5("create"), recordings: () => showRound5("recordings"),
@@ -2438,6 +2460,9 @@ function showRound5(route, supplied = null, actions = null) {
       });
       screen = renderSearchV2(kit, view, {
         requestQuery: entry.requestQuery, imageFor: menuArtwork, loadMore: controller.loadMore,
+        // Closing a phone keyboard can rebuild Search before the next tap.
+        initialDraft: vertical.searchDraft,
+        rememberDraft(value) { vertical.searchDraft = value; },
         rememberFacets: (facets, tab) => { vertical.searchFacets = { facets, tab, results: controller.snapshot.results }; },
         searchActions: {
           rememberPosition(filter, row, facets) { vertical.searchPosition = { filter, row, facets, results: controller.snapshot.results }; },
@@ -3409,13 +3434,14 @@ function backToMenu() {
     // Home needs both the playlist credit and the song's points and calories.
     const pending = run.songPending ? Promise.all([finish, run.songPending]).then(([status]) => status) : finish;
     if (sameOwner && !run.guest) {
+      rememberRecent(pickerStorage(), run.workoutOwner, playlist, { partial, durationSec });
       const expected = run.songs.filter(song => song.end === 'completed').map(song => completionKey('song', song.map));
       if (!partial && isApiPlaylist(playlist)) expected.push(completionKey('playlist', playlist));
       // A stopped workout also changes Recent, without a completion to wait for.
       if (expected.length || run.historyWrites?.length || (partial && finish)) completion.afterWorkout(run.workoutOwner, [finish, ...(run.historyWrites ?? [])], expected);
     }
     if (workout) {
-      const last = vertical.lastWorkout = { owner: run.workoutOwner, playlist, pending };
+      const last = vertical.lastWorkout = { owner: run.workoutOwner, playlist, pending, at: new Date().toISOString() };
       if (playlist.singleSong) {
         // Readiness can still be stale before the completion writes land.
         last.artwork = Promise.resolve(pending).then(() => {
@@ -3843,6 +3869,7 @@ async function deleteAccountData() {
     clearCalories(pickerStorage(), id);
     if (vertical.profile?.owner === id) vertical.profile = null;
     try { pickerStorage()?.removeItem(iconKey(id)); } catch { /* Storage unavailable. */ }
+    try { pickerStorage()?.removeItem(recentKey(id)); } catch { /* Storage unavailable. */ }
     videos.clear(id);
     vertical.account = null; vertical.deletionAthleteId = null;
     say(pending ? "Account deletion accepted; final identity closure is pending. Signing out…" : "Account deleted. Signing out…", 15000);

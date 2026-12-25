@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createAeroBodyGridService, isBodyMetricsProfile } from '@aerobeat/web-input';
 import { captureXrBodyMetrics, isXrBodyMetrics, restoreXrBodyMetrics } from '../src/xr-body-metrics.js';
-import { xrTposeCalibration, xrModeCalibration, xrRendererRig, xrEquipmentFrame, xrRenderEquipmentPoses } from '../src/xr-equipment-source.js';
+import { xrTposeCalibration, xrModeCalibration, xrRendererRig, xrEquipmentFrame, xrRenderEquipmentPoses, xrGloveScale } from '../src/xr-equipment-source.js';
+import { xrGloveMetresPerModelUnit } from '@aerobeat/web-renderer';
 import { authoredFrameSongMs } from '../src/authored-transition-runtime.js';
 import { createSongFever } from '../src/song-fever.js';
 import { activeWorkoutHand, defaultWorkoutModifiers } from '../src/workout-modifiers.js';
@@ -184,7 +185,7 @@ for (const hand of ['left','right',null]) test(`camera Play measures after rejec
   game.workoutModifiers={...defaultWorkoutModifiers,oneHanded:hand,seated:hand===null};
   if(hand)input.setActiveHand(hand);else input.resetCalibration('explicit_reset');
   assert.equal(game.restoreBodyCalibrationForPlay(),false);
-  Object.assign(game,{hostedFlat:{},sessionGeneration:1,stopPrivatePlayEquipmentCounts(){},stopFpsCounter(){},
+  Object.assign(game,{hostedFlat:{},sessionGeneration:1,stopPrivatePlayEquipmentCounts(){},stopFpsCounter(){},authoredTransitionsForContent(){return null;},
     startFrameLoop:method('startFrameLoop',imports),stopFrameLoop:method('stopFrameLoop',imports)});
   // Execute the camera decision, ownership commit and native pose block from Play.
   const decision=source.slice(source.indexOf('          needsWebcamMeasurement ='),source.indexOf('          options.onProgress?.({ phase: "tracking-model"'));
@@ -651,6 +652,7 @@ function installExplicitResumePorts(h,xr) {
       visualTestEvidenceTimestampMs:-1,visualTestEvidenceFrameSequence:0,
       xrInputPoses:()=>Object.fromEntries(h.host.app.xr.input.inputSources.map(input=>[input.handedness,{position:input.getLocalPosition(),orientation:input.getLocalRotation()}])),
       authoredXrCalibrationForFrame:()=>game.xrPresentation.calibration});
+    game.xrGloveFrameOptions=method('xrGloveFrameOptions',{xrGloveScale,xrGloveMetresPerModelUnit});
     game.xrPlayFrame=method('xrPlayFrame',{...h.imports,activeWorkoutHand,authoredFrameSongMs,xrEquipmentFrame,xrRenderEquipmentPoses});
   }
   return calls;
