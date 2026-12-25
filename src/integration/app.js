@@ -3139,7 +3139,8 @@ async function playLibrarySong(run, selection, options, check) {
   // Only normal native Play selects/validates the incoming package. No outgoing
   // snapshot gate or early package activation is used to approve this selector.
   const host = { app: menu.app, camera: menu.context.camera, parent: menu.rig, theme: menu.theme };
-  const playOptions = { ...options, purpose: run.purpose, awaitReady: true };
+  const previous = run.songs.at(-1), afterCompletedSong = previous?.end === "completed" && previous.index === run.position - 1;
+  const playOptions = { ...options, purpose: run.purpose, awaitReady: true, afterCompletedSong };
   const songId = songBoard(run.playlist, run.map)?.id;
   const eligible = run.purpose === 'play' && songId &&
     (run.guest ? !auth.athlete || run.accountUnknown : auth.athlete && run.calorieOwner === dataAccountId());

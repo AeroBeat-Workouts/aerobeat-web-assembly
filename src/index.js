@@ -3440,8 +3440,24 @@ export class AeroGame extends HTMLElement {
   cameraPreviewForced() {
     if (!this.graph || !this.sessionStartRequested || this.menuOpen) return false;
     const gameplay = this.graph.gameplay.getSnapshot(); const state = gameplay.session.state;
-    if (gameplay.session.purpose === "visual_test") return false;
+    if (gameplay.session.purpose === "visual_test" || this.webcamSongChangeHeld(gameplay)) return false;
     return (state === "calibrating" && !gameplay.safety.ready) || state === "paused_tracking" || gameplay.safety.freshCalibrationRequired === true;
+  }
+
+  /**
+   * The next playlist song waits for one new body measurement before its countdown. The athlete was
+   * tracked a moment ago, so keep Up Next and the world on screen; the camera and T-pose help return
+   * only for a changed camera or an athlete the camera still cannot see after three seconds.
+   */
+  webcamSongChangeHeld(gameplay) {
+    const change = this.webcamSongChange;
+    if (!change) return false;
+    if (change.graph !== this.graph || change.cameraIdentity !== this.lastCameraIdentity || !this.hostedFlat || gameplay.session.state === "playing") { this.webcamSongChange = null; return false; }
+    if (!this.sessionStartRequested || gameplay.safety.ready) { change.waitingSinceMs = null; return true; }
+    change.waitingSinceMs ??= performance.now();
+    if (performance.now() - change.waitingSinceMs < 3000) return true;
+    this.webcamSongChange = null;
+    return false;
   }
 
   syncCameraPresentation() {
@@ -4101,7 +4117,7 @@ export class AeroGame extends HTMLElement {
    * { reason, summary, hosted: "flat" } fires; the host camera's pose comes back.
    * @param {{app:any,camera:any,parent?:any,theme?:{id:string}}} host Shared menu theme identifies the actual world for native signs.
    * @param {Parameters<AeroGame["playInVr"]>[0]} [selection]
-   * @param {{purpose?:"play"|"visual_test",signal?:AbortSignal,awaitReady?:boolean,onProgress?:(progress:object)=>void}} [options] By default resolves at Start commit; awaitReady waits native countdown/playing under the caller's whole-preparation deadline.
+   * @param {{purpose?:"play"|"visual_test",signal?:AbortSignal,awaitReady?:boolean,afterCompletedSong?:boolean,onProgress?:(progress:object)=>void}} [options] By default resolves at Start commit; afterCompletedSong marks a playlist song change; awaitReady waits native countdown/playing under the caller's whole-preparation deadline.
    */
   async playInHosted(host, selection = {}, options = {}) {
     const signal = options.signal ? AbortSignal.any([options.signal, this.activeAbort.signal]) : this.activeAbort.signal;
@@ -4125,6 +4141,7 @@ export class AeroGame extends HTMLElement {
     this.removeAttribute?.("data-hosted-native-hud-hidden");
     const owner = { ...host, purpose, preparing: true };
     this.hostedFlat = owner; this.hostedAttachSessionGeneration = this.sessionGeneration;
+    this.webcamSongChange = options.afterCompletedSong === true && purpose === "play" ? { graph, cameraIdentity: this.lastCameraIdentity, waitingSinceMs: null } : null;
     const active = () => this.hostedFlat === owner && !signal.aborted;
     let readinessOwner = null;
     try {
@@ -6348,7 +6365,7 @@ export class AeroGame extends HTMLElement {
     const modelDownloadPercent = modelDownloadProgress ? Math.floor(100 * modelDownloadProgress.receivedBytes / modelDownloadProgress.totalBytes) : null;
     // Measured visibility may flip without changing the cue or other presenter
     // text; keep this read-only Play checklist independent of that signature.
-    renderPlayCalibrationChecklist(this.shadowRoot, this.menuOpen, this.sessionStartRequested, session, gameplay, input, this.desiredGameSetup);
+    renderPlayCalibrationChecklist(this.shadowRoot, this.menuOpen || this.webcamSongChangeHeld(gameplay), this.sessionStartRequested, session, gameplay, input, this.desiredGameSetup);
     const signature = JSON.stringify([runtimeMessage, pendingMessage, modelDownloadPercent, modelDownloadProgress?.modelVerified === true && this.publicModelDownloadAlmostReady === true, cueMessage, action, this.musicPrerequisite, hudScore, hudCombo, hudMult]);
     if (signature === this.runtimeUiSignature) return;
     this.runtimeUiSignature = signature; this.runtimeUiCommitCount += 1;
