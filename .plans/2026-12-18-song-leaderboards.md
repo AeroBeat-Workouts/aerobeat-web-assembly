@@ -2,7 +2,15 @@
 
 Dec 18, 2026 · aerobeat-web-assembly-xyquq #1933 · owner session-a6479cff-da53-4f1a-9b6c-ea32ca4227c1 for bb75 · goal cap Maximum safe integer. Derrick approved feia6 at 10:46 AM ET; approval and Create correction recorded verbatim and summarized respectively on xyquq. Build approved by bb75. Backend 2 confirmed the installed API at 5:44 PM ET: 4fcda894, revision 0e4791d8-8b6a-40bb-9e2a-5847336f332f, health 6/6 before and after. Both Latest Guest Preview and Search checks passed. Mix points and whole-song accuracy verified locally. 467 integrated 79288db6 in 878a3fc7. Next: confirm served Mix Results and capture scheduled playlist Results, reopened Personal and matching Global response/render (55fdl #1904 and 55fdl.3 #1911). Installed score retention, authorized uploads and catalog reconciliation remain open. Accuracy explained (owum2); no scoring change. Spark-D synthetic upload and score retention passed locally. No Pico builds or services tonight. Guest Search 570 completed on local Game 5bad5295 with installed reads. Review the scored flow independently before asking 467 to publish. Keep synthetic score writes on the isolated local service only. Keep playlist boards accessible. Bases from 467: Game 2609a820, SDK 4a9e8d42, Demo adb14347. Topic review/xyquq-song, Demo review/xyquq-demo. No deployment or independent shared workouts.
 
-## Current work — Dec 25, 12:23 PM ET
+## Current work — Dec 25, 12:36 PM ET
+
+**pug5d — diagnose the 6,834 excluded timelines, without changing Radio.** bb75 requested per-check counts and a recommendation. The capture kept aggregate counters only (1.4 MB staging including code; no package archive or row list). Its `radioDuration` check rejects empty or invalid charts, unequal chart lengths, invalid audio duration or lead, or a nonfinite sum. All failures incremented one counter. No length cutoff or version test explains this split.
+
+The leading hypothesis is a false rejection: `aerobeat-web-content-authoring/src/converter.js` estimates each chart length from its last event rounded up to seconds. Difficulties can end on different beats of the same recording. For example, charts ending at 118 and 119 seconds fail the equality check even with a valid 120-second recording and zero lead. Missing audio data remains possible. Neither frequency is known. The migration cached existing decisions; it was not a fix for exclusions.
+
+Next: count each failure independently and report how many pass every audio check but fail only chart agreement. Prefer an offline export. Asked bb75 for explicit diagnostic scope if unavailable: indexed nulls are not missing values, and the remaining 20,771 read units cannot cover a repeat of the 56,716.5-unit inventory. No additional reads, writes or rule changes yet. Keep b6yhq open for natural nightly evidence.
+
+## Capture result — Dec 25, 12:23 PM ET
 
 **b6yhq #2286: duration capture complete.** All 9,247 conditional updates passed immediate strongly consistent reads. Radio has 2,413 usable durations and 6,834 explicit nulls. Null means the package lacked a usable Radio timeline, not that the song was removed. The installed code uses this field for Radio, not library visibility, playback or stats. No existing values were overwritten. The usable count matches the prior nightly total; that alone does not prove schedule parity or faster generation.
 
