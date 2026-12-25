@@ -3452,10 +3452,13 @@ export class AeroGame extends HTMLElement {
   webcamSongChangeHeld(gameplay) {
     const change = this.webcamSongChange;
     if (!change) return false;
-    if (change.graph !== this.graph || change.cameraIdentity !== this.lastCameraIdentity || !this.hostedFlat || (this.sessionStartRequested && gameplay.safety.ready)) { this.webcamSongChange = null; return false; }
+    if (change.graph !== this.graph || change.cameraIdentity !== this.lastCameraIdentity || !this.hostedFlat) { this.webcamSongChange = null; return false; }
     if (!this.sessionStartRequested) return true;
     change.waitingSinceMs ??= performance.now();
-    if (performance.now() - change.waitingSinceMs < 3000) return true;
+    // Safety can still say ready from the last song until a pose from after this start is judged.
+    const tracking = this.graph.input.getSnapshot().tracking;
+    const measured = this.latestPoseTimestampMs > change.waitingSinceMs && gameplay.safety.ready && !tracking?.gameplayPaused && !tracking?.freshCalibrationRequired;
+    if (!measured && performance.now() - change.waitingSinceMs < 3000) return true;
     this.webcamSongChange = null;
     return false;
   }

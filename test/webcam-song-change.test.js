@@ -12,16 +12,17 @@ function fixture() {
   const clock = { now: 1000 };
   const Native = vm.runInNewContext(`(class { ${methods} })`, { performance: { now: () => clock.now } });
   const gameplay = { session: { state: "paused_tracking", purpose: "play" }, safety: { ready: false, freshCalibrationRequired: true } };
-  const graph = { gameplay: { getSnapshot: () => gameplay } };
-  const game = Object.assign(new Native(), { graph, hostedFlat: {}, sessionStartRequested: true, menuOpen: false, lastCameraIdentity: "cam",
+  const tracking = { gameplayPaused: false, freshCalibrationRequired: false };
+  const graph = { gameplay: { getSnapshot: () => gameplay }, input: { getSnapshot: () => ({ tracking }) } };
+  const game = Object.assign(new Native(), { graph, hostedFlat: {}, sessionStartRequested: true, menuOpen: false, lastCameraIdentity: "cam", latestPoseTimestampMs: 900,
     webcamSongChange: { graph, cameraIdentity: "cam", waitingSinceMs: null } });
-  return { game, gameplay, clock };
+  return { game, gameplay, clock, tracking };
 }
 
 test("the next playlist song keeps the camera hidden while it waits for a new measurement", () => {
   const { game, gameplay, clock } = fixture();
   for (const state of ["calibrating", "paused_tracking"]) { gameplay.session.state = state; assert.equal(game.cameraPreviewForced(), false, state); clock.now += 1400; }
-  gameplay.session.state = "countdown"; gameplay.safety = { ready: true, freshCalibrationRequired: false };
+  gameplay.session.state = "countdown"; gameplay.safety = { ready: true, freshCalibrationRequired: false }; game.latestPoseTimestampMs = clock.now;
   assert.equal(game.cameraPreviewForced(), false);
   gameplay.session.state = "paused_tracking"; gameplay.safety = { ready: false, freshCalibrationRequired: true };
   assert.equal(game.cameraPreviewForced(), true, "losing the athlete in the countdown shows the camera at once");
@@ -56,4 +57,15 @@ test("only an automatic move to the next song asks for the hold", () => {
   assert.equal(app.split("run.afterCompletedSong = true;").length, 2);
   assert.match(app.slice(app.indexOf("function songEnded(")), /run\.map = next; run\.afterCompletedSong = true;\s*void playSong\(run\);/);
   assert.match(app, /afterCompletedSong = run\.afterCompletedSong === true; run\.afterCompletedSong = false;/);
+});
+
+test("a ready state left over from the last song does not end the hold", () => {
+  const { game, gameplay, clock, tracking } = fixture(), lost = gameplay.safety;
+  gameplay.session.state = "calibrating"; gameplay.safety = { ready: true, freshCalibrationRequired: false };
+  assert.equal(game.cameraPreviewForced(), false);
+  clock.now += 200; game.latestPoseTimestampMs = clock.now; // First new pose: input reports the gap before gameplay does.
+  tracking.gameplayPaused = tracking.freshCalibrationRequired = true;
+  assert.equal(game.cameraPreviewForced(), false);
+  gameplay.session.state = "paused_tracking"; gameplay.safety = lost;
+  assert.equal(game.cameraPreviewForced(), false);
 });
