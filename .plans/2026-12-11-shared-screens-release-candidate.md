@@ -1,6 +1,10 @@
 # Latest shared-screen release candidate
 
+**Dec 24, 8:02 PM ET — Physical Quest 2 AR passed on Latest (81cf, 0ruxr #1380).** 5ba9 reports the write-blocked 7:55 PM ET run on a6533cc+ entered immersive AR in 738 ms with two views and no spatial-data prompt or first-view timeout. Previously timed out at 15.1 seconds. See supplier `notes/arfix/q2-arprobe-latest/`. Cookie slot 2 is reserved for paint after 4a82’s current workout ends around 8:09 PM ET. If bash-557 exits 75 at 8:07 PM ET, resume staged transfer only, then desktop, IWER, package and guarded preflight. Tell 4a82 when postflight finishes. Child 54ba81e9 delivered `setup.mjs` for phone and desktop Setup geometry. Browser validation remains pending.
+
 **Dec 24, 7:52 PM ET — Quest AR installed; paint checks underway (81cf, 0ruxr #1380).** At 7:41 PM ET a6533cc3 passed four served file comparisons and installed Guest Home → Preview. Pause cleared. 5ba9 has the physical Quest check. See `.review/ar24/{install.log,edge.log,installed.log}`. Cookie built paint 94902da9/0794688e as `integration-BNen6HfK.js`. All 95 tests, staged Guest and four silent workouts passed. Finish cold and warm desktop and emulated VR menu comparisons, independent review, transfer and guarded install. No RC or Live change.
+
+The isolated colors candidate is 6ad095e8 on 94902da9, only renderer 3d95c738 and UI 4a1744c0. Do not admit until paint is served. Phone Setup coder 54ba81e9-0d99-4e0d-9a30-9896af74e981 (verified running 7:54 PM ET) is adapting the Guest check for xnzz8-play at 390×844 and desktop under `.review/phone24/driver/`.
 
 For the separate xkj71-play step, child 860a6878-78b7-40ef-86e0-4a283d823540 (verified running 7:47 PM ET) delivered `.review/colors24/driver/{signs.cjs,run.sh}`. Shell syntax only. Parent to run all six theme and device cases on Cookie with silent lane24 fixture and inspect both switch signs.
 
