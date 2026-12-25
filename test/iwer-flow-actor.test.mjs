@@ -33,8 +33,8 @@ function realm({ intent = 'good', yaw = 0.7, modifiers = [] } = {}) {
     session: s => { session = freeze(s); }, clockPlaying: value => { playing = value; },
     replace: value => { config = freeze(value); }, judgements: value => { judgements = freeze(value); }, nextSong: () => { run = freeze({ position: 1, map: { id: 'next-natural-song' } }); } };
 }
-function equipment(r, timestampMs) {
-  return xrEquipmentFrame({ mode: 'flow', grips: r.poses, activeHand: r.poses.right ? null : 'left', calibration: r.calibration, depth: true, configIdentity,
+function equipment(r, timestampMs, grips = r.poses, controllers = undefined) {
+  return xrEquipmentFrame({ mode: 'flow', grips, controllers, activeHand: grips.right ? null : 'left', calibration: r.calibration, depth: true, configIdentity,
     identity: { frameSequence: Math.floor(timestampMs) + 1, timestampMs, sourceIdentity: 'real-test-source', calibrationId: 'genuine-calibration' } });
 }
 
@@ -122,4 +122,30 @@ test('reads actual post-splice configuration and natural run rows; stats copy on
   assert.equal(r.stats().rows[0].judgements[0].tier, 'miss');
   r.nextSong(); r.judgements([]); r.step(10);
   assert.equal(r.stats().rows.length, 2);
+});
+
+// IWER 2.8 Meta Quest Touch Plus gripOffsetMatrix (column-major): the actor writes the controller (pointing-ray)
+// pose and the game reads gripSpace = ray x this offset, whose -Z runs 45 deg above the ray.
+const TOUCH_PLUS_GRIP = {
+  left: [0.9925461411476135, 1.0736208366779465e-8, -0.12186933308839798, 0, 0.08617459982633591, 0.70710688829422, 0.7018360495567322, 0, 0.08617466688156128, -0.7071067094802856, 0.7018362283706665, 0, -0.003979803062975407, -0.015857873484492302, 0.04964187368750572, 1],
+  right: [0.9925461411476135, -2.6238110351073374e-8, 0.12186934053897858, 0, -0.0861746147274971, 0.7071067690849304, 0.7018360495567322, 0, -0.08617465943098068, -0.7071067094802856, 0.701836109161377, 0, 0.003979838453233242, -0.015857869759202003, 0.04964182525873184, 1]
+};
+const qmul = (a, b) => ({ x: a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y, y: a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x, z: a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w, w: a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z });
+const qrot = (q, v) => { const p = qmul(qmul(q, { ...v, w: 0 }), { x: -q.x, y: -q.y, z: -q.z, w: q.w }); return { x: p.x, y: p.y, z: p.z }; };
+function matQuat(m) { const [m00, m10, m20, , m01, m11, m21, , m02, m12, m22] = m, w = Math.sqrt(Math.max(0, 1 + m00 + m11 + m22)) / 2; return { x: (m21 - m12) / (4 * w), y: (m02 - m20) / (4 * w), z: (m10 - m01) / (4 * w), w }; }
+const touchGrip = (pose, hand) => { const m = TOUCH_PLUS_GRIP[hand], t = qrot(pose.orientation, { x: m[12], y: m[13], z: m[14] }); return { position: { x: pose.position.x + t.x, y: pose.position.y + t.y, z: pose.position.z + t.z }, orientation: qmul(pose.orientation, matQuat(m)) }; };
+
+test('held Touch controller (fpq): the actor\'s IWER pose gives a saber pointing down the track through the actual note', () => {
+  for (let direction = 0; direction <= 8; direction++) {
+    const r = realm();
+    const event = {...r.event, direction, placement: direction % 12};
+    r.replace({ selectedVariant: { variantId: 'direction-chart', rulesetId: 'flow_colliders_v1', modifierIds: [] }, resolvedEvents: [event] });
+    r.step(1000);
+    const grips = Object.fromEntries(Object.entries(r.poses).map(([hand, pose]) => [hand, touchGrip(pose, hand)]));
+    const pose = equipment(r, 1000, grips, { left: true, right: true }).equipmentPoses[0];
+    const axis = qrot(pose.orientation, { x: 1, y: 0, z: 0 }), yaw = r.calibration.facingYawRad;
+    // Judge axes are reference axes turned by the facing yaw: down the track is judge -Z. Within 8 deg (the Touch ray's 7 deg palm lean).
+    assert.ok(-axis.z > Math.cos(8 * Math.PI / 180), `blade ${JSON.stringify(axis)} at yaw ${yaw}`);
+    assert.equal(resolvedSaberCapsuleContactsFlowTarget(event, pose, 1000, 180, {scale:0.5}), true, `native direction ${direction}`);
+  }
 });
