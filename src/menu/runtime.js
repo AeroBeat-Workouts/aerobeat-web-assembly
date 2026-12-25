@@ -937,6 +937,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     },
     onEnd: (/** @type {boolean} */ restoreFlat) => {
       ctx.xr = false;
+      setPanelYaw(0);                    // before listeners rebuild the page: flat parts keep the place they are built at
       if (!restoreFlat) return;          // the host took over (end({ restoreFlat: false }))
       rig.setPosition(CAM_POS);
       cam.setLocalPosition(0, 0, 0);
