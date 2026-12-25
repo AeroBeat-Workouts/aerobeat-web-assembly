@@ -2,7 +2,18 @@
 
 Dec 18, 2026 · aerobeat-web-assembly-xyquq #1933 · owner session-a6479cff-da53-4f1a-9b6c-ea32ca4227c1 for bb75 · goal cap Maximum safe integer. Derrick approved feia6 at 10:46 AM ET; approval and Create correction recorded verbatim and summarized respectively on xyquq. Build approved by bb75. Backend 2 confirmed the installed API at 5:44 PM ET: 4fcda894, revision 0e4791d8-8b6a-40bb-9e2a-5847336f332f, health 6/6 before and after. Both Latest Guest Preview and Search checks passed. Mix points and whole-song accuracy verified locally. 467 integrated 79288db6 in 878a3fc7. Next: confirm served Mix Results and capture scheduled playlist Results, reopened Personal and matching Global response/render (55fdl #1904 and 55fdl.3 #1911). Installed score retention, authorized uploads and catalog reconciliation remain open. Accuracy explained (owum2); no scoring change. Spark-D synthetic upload and score retention passed locally. No Pico builds or services tonight. Guest Search 570 completed on local Game 5bad5295 with installed reads. Review the scored flow independently before asking 467 to publish. Keep synthetic score writes on the isolated local service only. Keep playlist boards accessible. Bases from 467: Game 2609a820, SDK 4a9e8d42, Demo adb14347. Topic review/xyquq-song, Demo review/xyquq-demo. No deployment or independent shared workouts.
 
-## Current work — Dec 25, 6:04 AM ET
+## Current work — Dec 25, 10:51 AM ET
+
+**Radio migration incomplete. No restart authorized.** `bash-215` exited 0 at 10:50 AM ET after 56,549 read units and 202,289,996 response bytes. It reported `families:0, eligible:0`. No packages read or writes made. The first-ten checkpoint was never reached. Reported to bb75.
+
+- Problem and expected behavior: identify the same complete song families as nightly before inspecting missing durations. The runner accepted an empty selection as success.
+- Root cause of the selection mismatch: `radioFamilies` requires every variant key. Service `38e1ede` uses preset 1.1.0, but installed `793692d6` uses 1.2.3. The preset enters `recipeConverterFingerprint`. With identical converter settings the two sets of 18 keys have zero overlap. The base and converter fingerprints matched. Missing package digests cannot explain zero families because that filter runs later.
+- Failed approach: offline tests checked internal consistency, not installed preset parity. No live retry. Current eligible count and any additional exclusions remain unknown.
+- Verification and proposed fix: compare all 18 keys against the installed bundle offline, then check an installed-key family through the runner. Pin the matching dependency and reject unexpected empty selection. bb75 approved offline correction only, off Pico. Await host assignment. Require fresh review, offline dry-run count and new GO before another pass. Remaining ceilings: 143,451 read units, 150,000 write units and 11,797,710,004 bytes. Retained counters are not a catalog.
+
+**Radio b6yhq #2286.** Derrick approved the spend via bb75. Started the single reviewed `8aacd51` pass at 10:49 AM ET (`bash-215`). Only missing base durations may change. Verify each write immediately and report at ten and at exit. Stop on drift, throttle or error. Limits: 9,247 bases, five hours, 200,000 read units, 150,000 write units and 12 GB. No restart or replay.
+
+## Earlier handoff — Dec 25, 6:04 AM ET
 
 **For You #2171 closed on the reviewed handoff.** bb75 accepted the review without a separate ranker reply. Slow Flow tuning is a separate #2158 follow-up: three of four selections exceeded three notes per second.
 
