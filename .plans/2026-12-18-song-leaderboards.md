@@ -2,7 +2,11 @@
 
 Dec 18, 2026 · aerobeat-web-assembly-xyquq #1933 · owner session-a6479cff-da53-4f1a-9b6c-ea32ca4227c1 for bb75 · goal cap Maximum safe integer. Derrick approved feia6 at 10:46 AM ET; approval and Create correction recorded verbatim and summarized respectively on xyquq. Build approved by bb75. Backend 2 confirmed the installed API at 5:44 PM ET: 4fcda894, revision 0e4791d8-8b6a-40bb-9e2a-5847336f332f, health 6/6 before and after. Both Latest Guest Preview and Search checks passed. Mix points and whole-song accuracy verified locally. 467 integrated 79288db6 in 878a3fc7. Next: confirm served Mix Results and capture scheduled playlist Results, reopened Personal and matching Global response/render (55fdl #1904 and 55fdl.3 #1911). Installed score retention, authorized uploads and catalog reconciliation remain open. Accuracy explained (owum2); no scoring change. Spark-D synthetic upload and score retention passed locally. No Pico builds or services tonight. Guest Search 570 completed on local Game 5bad5295 with installed reads. Review the scored flow independently before asking 467 to publish. Keep synthetic score writes on the isolated local service only. Keep playlist boards accessible. Bases from 467: Game 2609a820, SDK 4a9e8d42, Demo adb14347. Topic review/xyquq-song, Demo review/xyquq-demo. No deployment or independent shared workouts.
 
-## Current work — Dec 24, 3:25 PM ET
+## Current work — Dec 25, 2:51 AM ET
+
+**4cfzk.6.12 #2273 — Radio passed; separate backfill alert.** The scheduled run on unchanged `c9cd5052` ended normally in 828.675 seconds with 71.325 seconds spare. Radio took 797.568 seconds, including 767.138 seconds for 9,247 package reads. Dec 27 published at 2:44:38 AM ET with 16 stations and 6,674 slots. Dec 25/26 timestamps and SHA-256 checksums matched recovery. Backfill reported eight metadata identity mismatches (four current releases missed) and eight stale queue entries. Asked bb75 to route the alert and confirm which release goes first. No repeat check, invocation, index edits or deployment.
+
+### Prior instructions — Dec 24
 
 **Hold all API releases.** Derrick via bb75: no AeroBeat work goes to Chip’s DSH coordinator. Report to bb75 only. Each release requires a fresh independent reviewer subagent to pass the exact candidate and bb75 to give explicit GO. This supersedes earlier review routing, not the hold.
 
