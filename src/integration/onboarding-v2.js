@@ -2,6 +2,7 @@
 // Public bodies; Root retains authentication, policy, calibration and persistence.
 import {daysInMonth} from './birthday.js';
 import {buildOnboarding,onboardingGeometry,onboardingButton,setOnboardingEnabled,createTextEntry} from '@aerobeat/web-ui/menu-kit';
+import {arDevice} from './ar-device.js';
 import {createSetupScreen,setupInputModel,createCalibrationScreen,createBirthdayScreen,createHandleScreen,
   createMusicRightsScreen,createAgeNoticeScreen} from '@aerobeat/web-ui/screens';
 
@@ -23,7 +24,7 @@ export function renderOnboardingV2(kit,route,initial,actions) {
     route==='setup-vr'?(view.xrActive?'calibration':'vr'):route==='birthday'&&(view.under13Notice||view.confirming)?'notice':route;
   function model() {
     const base={busy:busy(),disabled:false},kind=mode();
-    if(kind==='setup')return setupInputModel({available:['webcam','vr','mouse'],input:view.input,arEnabled:view.paid===true,
+    if(kind==='setup')return setupInputModel({available:['webcam','vr','mouse'],input:view.input,arEnabled:arDevice.allowed()?view.paid===true:undefined,
       handle:view.signedIn?view.handle:null,lockedInput:view.lockedInput,busy:busy()});
     if(kind==='setup-mouse')return {...base,view:'mouse',title:'Mouse',subtitle:null};
     if(kind==='camera')return {...base,view:'camera',title:'Webcam setup',subtitle:view.returning?'Confirm your saved calibration, or choose Recalibrate.':null,

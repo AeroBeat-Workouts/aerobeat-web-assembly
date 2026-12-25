@@ -1,6 +1,7 @@
 // @ts-check
 // Bind the existing native XR controller and renderer aperture to one menu world.
 import { createArThemeAperture } from '@aerobeat/web-renderer';
+import { arDevice } from './ar-device.js';
 import { createSurroundingsController } from './surroundings-controller.js';
 
 export function bindHostedSurroundings({ menu, game, entitled, isInGame, isPlaying,
@@ -50,7 +51,7 @@ export function bindHostedSurroundings({ menu, game, entitled, isInGame, isPlayi
     changed(view);
   };
   const controller = createSurroundingsController({
-    available: () => menu.xr.isAvailable('ar') === true,
+    available: () => menu.xr.isAvailable('ar') === true && arDevice.allowed(),
     entitled,
     mode: () => menu.xr.mode,
     enter: enterLogged,
