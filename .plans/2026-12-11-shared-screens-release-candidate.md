@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**Dec 24, 10:34 PM ET — Phone Search installed (81cf, 0ruxr #1380).** Latest da9d9ad6 / UI 8f4e54ba serves `integration-CDeU3okV.js`. All four files matched and installed Guest reached Preview. 35d5 has the script pin for installed phone proof. Fresh foreground QA gave GO after checking both emulated widths (412 and 320, 10/10 each), Guest and four synthetic workouts. All 119 tests passed. At 320 the header clipped temporarily while typing, but the field remained usable. Asked 35d5 to track if reproduced. See `.review/search24/`, rows `d2v83-play`, `d2v83-installed` and `d2v83-phone`.
+
+Next: 74sqq only, e7cfae42 on da9d9ad6. Cookie slot 1 job bash-601 in `.review/icon24/` retains UI 8f4e54ba via the Latest build override. Check favicon and share tags, staged workouts, fresh QA, install and check served tags and Guest. Then x9mdl, rpop4, #461, ueorn and tjkri.
+
 **Dec 24, 10:07 PM ET — Renderer installed (81cf, 0ruxr #1380).** Latest da9d9ad6 / UI ae117c9b / renderer 3d95c738 serves `integration-BGTYay19.js`. Fresh foreground QA gave GO on 12 sign images, 30 assertions and four synthetic workouts. Flat Aero initially timed out on a redundant second camera Continue after automatic Home. Removing that press in the runner fixed the affected case on the same build. Winter desktop tree occlusion remains for tjkri. See `.review/sign24/`, tracker `xkj71-play`, `xkj71-installed`. Four public hashes matched. The shell timed out during the slot wait; collected the original installed Guest result at 10:06 PM ET, Preview reached without page errors. Do not reinstall.
 
 Slot 2 returned to 4a82. bb75 approved publisher priority via the slot 1 lock. Next UI-only d2v83 8f4e54ba on da9d9ad6, not the newer branch tip. Use `phone-proof-driver/d2v83.cjs` for staged Search and send 35d5 installed script pin. Then 74sqq, x9mdl, rpop4, #461, ueorn 33a405d6 (includes depth test), tjkri. Each separate with fresh QA GO.
