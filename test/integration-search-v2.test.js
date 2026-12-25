@@ -209,7 +209,7 @@ test('XR Search uses the Quest-style keyboard: Enter searches once; hide or leav
     measureText: s => ({ width: s.length * 7, actualBoundingBoxAscent: 20 }),
     fillText: s => painted.push(s),
   }, { get: (obj, key) => obj[key] ?? (() => {}) });
-  const paint = () => { const field = f.find('search-field'); field.draw(canvas, field.w, field.h, field); return painted.at(-1); };
+  const paint = () => { const field = f.find('search-face'); field.draw(canvas, field.w, field.h, field); return painted.at(-1); };
   const open = () => { const field = f.press('search-field'); f.consume(field.id); f.consume(null); return field; };
   open();
   assert.equal(inputs, 0, 'XR Search never creates or focuses a DOM input');

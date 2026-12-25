@@ -3367,6 +3367,26 @@ async function round5FirstVertical(J) {
       // focus it for us, concealing a failed XR selection.
       const field = page.locator('#search-v2-input');
       must(`${J.j} Search selection focuses native input`, await field.evaluate(el => el === document.activeElement));
+      // Individual IME commits used to reset the caret to zero in the hidden
+      // search input. Hardware key events alone cannot reproduce this.
+      await page.keyboard.press('Control+a');
+      let prefix = '';
+      for (const letter of 'boxing') {
+        await page.keyboard.insertText(letter);
+        prefix += letter;
+        must(`Search appends ${prefix}`, await field.evaluate((el, text) =>
+          el.value === text && el.selectionStart === text.length && el.selectionEnd === text.length, prefix));
+      }
+      await page.keyboard.press('Control+a');
+      const ime = await page.context().newCDPSession(page);
+      try {
+        for (const text of ['b', 'bo', 'box', 'boxi', 'boxin', 'boxing']) {
+          await ime.send('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length });
+          must(`Search composes ${text}`, await field.inputValue() === text);
+        }
+        await ime.send('Input.insertText', { text: 'boxing' });
+        must('Search commits boxing with trailing caret', await field.evaluate(el => el.value === 'boxing' && el.selectionStart === 6));
+      } finally { await ime.detach(); }
       await page.keyboard.press('Control+a');
       await page.keyboard.insertText(evidence.query);
       must(`${J.j} focused Search retains the typed draft`, await field.inputValue() === evidence.query);
