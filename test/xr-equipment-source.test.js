@@ -496,7 +496,7 @@ test("VR saber on a held Touch controller: blade out of the fist along the arm, 
   const fist = gripOrientation({ right: 0, up: 1, forward: 0 }, { right: 0, up: 0, forward: 1 });
   const at = { left: { x: -0.25, y: 1.3, z: -0.5 }, right: { x: 0.25, y: 1.3, z: -0.5 } };
   const base = { mode: "flow", grips: { left: { position: at.left, orientation: fist }, right: { position: at.right, orientation: fist } }, depth: true, calibration: flow, configIdentity: CONFIG_IDENTITY, identity: { frameSequence: 1, timestampMs: 10, sourceIdentity: "xr:1", calibrationId: "cal:1" } };
-  const held = xrEquipmentFrame({ ...base, controllers: { left: true, right: true } }), hand = xrEquipmentFrame(base), old = xrEquipmentFrame({ ...base, controllers: { left: true, right: true }, saberGripTiltDeg: 0 });
+  const held = xrEquipmentFrame({ ...base, controllers: { left: true, right: true }, saberGripTiltDeg: xrSaberGripTiltDeg }), straight = xrEquipmentFrame({ ...base, controllers: { left: true, right: true } }), hand = xrEquipmentFrame(base), old = xrEquipmentFrame({ ...base, controllers: { left: true, right: true }, saberGripTiltDeg: 0 });
   const elevation = (/** @type {{x:number,y:number,z:number}} */ v) => Math.asin(v.y / Math.hypot(v.x, v.y, v.z)) * 180 / Math.PI;
   const handleDeg = elevation({ x: 0, y: 0.87, z: -0.5 });
   assert.equal(xrSaberGripTiltDeg, 45);
@@ -508,6 +508,7 @@ test("VR saber on a held Touch controller: blade out of the fist along the arm, 
     // Before fpq (and tracked hands) the blade ran straight up the handle, 60 deg above level.
     assert.ok(Math.abs(elevation(resolveSaberCapsule(old.equipmentPoses[index]).axis) - handleDeg) < 1e-6);
     assert.ok(Math.abs(elevation(resolveSaberCapsule(hand.equipmentPoses[index]).axis) - handleDeg) < 1e-6, "tracked hands keep the blade along the fingers");
+    assert.ok(Math.abs(elevation(resolveSaberCapsule(straight.equipmentPoses[index]).axis) - handleDeg) < 1e-6, "saber-tune default is Straight 0°, like Latest");
     // The hilt (first 0.18 of the 0.75-unit model and collider) is centred on the grip origin, the fist centroid.
     const grip = xrPointToJudge(flow, at[side]), hiltHalf = 0.09 * held.equipmentPoses[index].scale;
     const hilt = { x: capsule.start.x + along.x * hiltHalf, y: capsule.start.y + along.y * hiltHalf, z: capsule.start.z + along.z * hiltHalf };

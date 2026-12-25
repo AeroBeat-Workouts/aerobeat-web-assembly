@@ -9,7 +9,7 @@ import "../knee-tuning/isolate.js";
 import "../index.js";
 import { XRDevice, metaQuest3, metaQuestTouchPlus } from "iwer";
 import { createAeroGameServiceGraph } from "../service-graph.js";
-import { getXrSaberGripTuning, setXrSaberGripTuning, xrSaberGripTuningDefault } from "../xr-equipment-source.js";
+import { getXrSaberGripTuning, setXrSaberGripTuning, xrSaberGripTiltDeg, xrSaberGripTuningDefault } from "../xr-equipment-source.js";
 import { createTuningSong } from "./song.js";
 import { createSimulatedAthlete } from "../knee-tuning/hands.js";
 
@@ -18,8 +18,8 @@ const panel = /** @type {HTMLElement} */ (document.querySelector("#panel")), sta
 const readout = /** @type {HTMLElement} */ (document.querySelector("#readout")), orbitPad = /** @type {HTMLElement} */ (document.querySelector("#orbit"));
 /** @type {Record<string,{label:string,tuning:Tuning}>} */
 const PRESETS = {
-  before: { label: "Before fpq", tuning: { pitchDeg: 0, yawDeg: 0, rollDeg: 0, offsetCm: 0 } },
-  current: { label: "Current 45°", tuning: { ...xrSaberGripTuningDefault } }
+  straight: { label: "Straight 0°", tuning: { ...xrSaberGripTuningDefault } },
+  tilted: { label: "Tilted 45°", tuning: { pitchDeg: xrSaberGripTiltDeg, yawDeg: 0, rollDeg: 0, offsetCm: 0 } }
 };
 const AXES = /** @type {const} */ ([
   { key: "pitchDeg", name: "pitch", unit: "°", min: -180, max: 180, fine: 1, coarse: 5 },
@@ -27,7 +27,7 @@ const AXES = /** @type {const} */ ([
   { key: "rollDeg", name: "roll", unit: "°", min: -180, max: 180, fine: 1, coarse: 5 },
   { key: "offsetCm", name: "offset", unit: " cm", min: -30, max: 30, fine: 0.5, coarse: 2 }
 ]);
-const state = { axis: 0, preset: "current" };
+const state = { axis: 0, preset: "straight" };
 const round = (/** @type {number} */ v) => Math.round(v * 10) / 10;
 const text = (/** @type {Tuning} */ t = getXrSaberGripTuning()) => `L/R pitch ${round(t.pitchDeg)}° yaw ${round(t.yawDeg)}° roll ${round(t.rollDeg)}° offset ${round(t.offsetCm)} cm`;
 
@@ -42,7 +42,7 @@ function apply(change, remember = true) {
 }
 const saved = loadSaved();
 if (saved) { try { apply(saved); } catch { save(null); } }
-console.info(`[saber-tune] start ${text()}${saved ? " (saved values)" : " (default: Current 45°)"}`);
+console.info(`[saber-tune] start ${text()}${saved ? " (saved values)" : " (default: Straight 0°)"}`);
 
 // Desktop without a headset: emulate a Quest 3 (IWER) before the game asks for WebXR.
 const forced = new URLSearchParams(location.search).get("iwer");
@@ -64,14 +64,14 @@ const help = [
   "Right stick up/down   change value by 1° (0.5 cm); hold to repeat",
   "Left stick up/down    change value by 5° (2 cm)",
   "A / B                 next / previous value",
-  "X                     next preset (Before fpq, Current 45°)",
-  "Y                     reset to Current 45° and forget saved values"
+  "X                     next preset (Straight 0°, Tilted 45°)",
+  "Y                     reset to Straight 0° and forget saved values"
 ];
 panel.innerHTML = `<h1>Saber grip tuning</h1><small>Real Flow play. Changes turn the saber in your hand on both hands (the right hand is mirrored). What you see is what hits. Values are saved in this browser.</small>
 <div class="bar"><button class="main" id="vr">${nativeVr ? "Enter VR and play Flow" : "Play Flow (emulated Quest 3)"}</button></div><div id="status" role="status">Loading game…</div>
-<h2>Presets</h2><div class="bar"><button id="p-before">Before fpq</button><button id="p-current">Current 45°</button><button id="p-reset">Reset</button></div>
+<h2>Presets</h2><div class="bar"><button id="p-straight">Straight 0°</button><button id="p-tilted">Tilted 45°</button><button id="p-reset">Reset</button></div>
 <h2>Saber rotation in the hand</h2><div id="axes"></div>
-<small>pitch: + leans the blade from the handle toward your arm (Latest: 45°). yaw: turns the blade left/right. roll: turns it around the controller handle. offset: + slides the saber toward its tip.</small>
+<small>pitch: + leans the blade from the handle toward your arm (Latest: 0°). yaw: turns the blade left/right. roll: turns it around the controller handle. offset: + slides the saber toward its tip.</small>
 <h2>In VR</h2><ul>${help.map((line) => `<li>${line.replace(/ {2,}/u, ": ").replace(/ {2,}/gu, " ")}</li>`).join("")}</ul><small>Start: hold a T-pose (arms straight out) for a second; the song starts after the countdown. Hold the thumbstick click for 1 s to pause.</small>
 <div id="desk" ${nativeVr ? "hidden" : ""}><h2>Desktop view</h2><small>Drag the picture to orbit, scroll to zoom.</small><div class="bar"><button data-target="right">Orbit right hand</button><button data-target="left">Orbit left hand</button><button data-target="both">Orbit both</button><button id="headset">Headset view</button><button id="vrpanel">Look at VR panel</button></div></div>`;
 const $ = (/** @type {string} */ id) => /** @type {any} */ (panel.querySelector(`#${id}`));
@@ -90,8 +90,8 @@ function draw() {
   readout.textContent = `${text(t)}\nselected: ${AXES[state.axis].name}`;
 }
 const preset = (/** @type {string} */ id) => { state.preset = id; apply(PRESETS[id].tuning); };
-$("p-before").onclick = () => preset("before"); $("p-current").onclick = () => preset("current");
-const reset = () => { state.preset = "current"; apply(xrSaberGripTuningDefault, false); console.info("[saber-tune] reset to Current 45° (saved values cleared)"); };
+$("p-straight").onclick = () => preset("straight"); $("p-tilted").onclick = () => preset("tilted");
+const reset = () => { state.preset = "straight"; apply(xrSaberGripTuningDefault, false); console.info("[saber-tune] reset to Straight 0° (saved values cleared)"); };
 $("p-reset").onclick = reset;
 draw();
 

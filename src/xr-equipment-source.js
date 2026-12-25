@@ -66,11 +66,11 @@ export const xrSaberGripTiltDeg = 45;
  * toward grip -Y, the xrSaberGripTiltDeg direction), then yaw about grip Y, then roll about grip Z (the handle). offsetCm slides the
  * whole saber along its blade (+ toward the tip). The right hand mirrors yaw and roll. Collider and visual
  * both come from judgeGrip, so they share these values. Only the tuning page calls setXrSaberGripTuning;
- * the default is the Latest pose (pitch = xrSaberGripTiltDeg).
+ * the default is the Latest pose (straight, pitch 0); the page's Tilted 45° preset uses xrSaberGripTiltDeg.
  * @typedef {Readonly<{pitchDeg:number,yawDeg:number,rollDeg:number,offsetCm:number}>} XrSaberGripTuning
  */
 /** @type {XrSaberGripTuning} */
-export const xrSaberGripTuningDefault = Object.freeze({ pitchDeg: xrSaberGripTiltDeg, yawDeg: 0, rollDeg: 0, offsetCm: 0 });
+export const xrSaberGripTuningDefault = Object.freeze({ pitchDeg: 0, yawDeg: 0, rollDeg: 0, offsetCm: 0 });
 /** @type {XrSaberGripTuning} */
 let saberGripTuning = xrSaberGripTuningDefault;
 /** @returns {XrSaberGripTuning} */
@@ -206,7 +206,7 @@ function judgeGrip(mode, grip, calibration, controller = false, tuning = saberGr
  *   activeHand?: "left"|"right"|null,
  *   controllers?: Readonly<{left?: boolean, right?: boolean}>,
  *   saberGripTiltDeg?: number
- * }>} options `saberGripTiltDeg` (default xrSaberGripTiltDeg) replays captures recorded before the tilt.
+ * }>} options `saberGripTiltDeg`, when given, replays a capture's recorded tilt; otherwise the live saber tuning (default straight) applies.
  */
 export function xrEquipmentFrame(options) {
   const { mode, grips, identity, configIdentity } = options;
