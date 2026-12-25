@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**Dec 25, 7:07 AM ET — 0ruxr #1380 (81cf): Home #2313 staged, not installed.** Job bash-177 exited 0. Camera and emulated VR passed Flow and Boxing. Both emulated phone widths passed 6/6. At 6:56 AM ET bb75 paused work for Pico memory pressure. Heap is now 2,452 MB, below the 2,800 MB threshold, but bb75 has not sent the required resume. Keep the hold.
+
+After clearance, inspect upload counts and Guest evidence in `.review/home25`, run preflight and obtain fresh review. Reuse the existing build. Verify served files and installed Guest after publication, then hand off to 35d5 for Home checks before Preview.
+
 **Dec 25, 6:53 AM ET — 0ruxr #1380 (81cf): Home #2313 is building on installed Recent.** 9d8e returned Cookie slot 1 after installed Guest VR passed 8/8 with request logging. Neither bad responses nor page errors recurred. Both Guest runs showed empty history. No console capture; the intermittent texture errors remain a separate P3, not a confirmed fix. See `.review/recent25/guest-textures.md`. Both bpla8 tracker rows passed.
 
 Home UI 29193011 on Assembly 0bea7eb4 entered slot 1 at 6:45 AM ET. Both Flow runs passed. Collect bash-177 under `.review/home25` without readmitting the build. Check Boxing, Guest, both phone widths and uploads, then preflight and get fresh review before install. Hand back to 35d5 for installed Home before Preview.
