@@ -72,12 +72,13 @@ const SABER_TOTAL_M = xrSaberTipFromGripM / (1 - SABER_HILT_FRACTION / 2);
 const SABER_ROOT_BEHIND_GRIP_M = SABER_TOTAL_M * SABER_HILT_FRACTION / 2;
 /** Uniform pose scale that makes the saber SABER_TOTAL_M long at this calibration (model = collider). @param {Readonly<XrCalibration>} calibration */
 export function xrSaberScale(calibration) { return SABER_TOTAL_M / calibration.cellMetres / 0.75; }
-/** Visible VR glove fist radius (m) at 0.495 m per glove-model unit (the renderer's 1.65x glove): half its 0.185 m width. */
+/** Visible VR glove fist radius (m), measured at 0.495 m per glove-model unit: half its 0.185 m width there. The fist scales
+ *  linearly with the glove, so the approved 1.5x glove (0.45 m per unit, 223) has a 0.0925 x 0.45 / 0.495 ~= 0.0841 m fist. */
 export const xrGloveFistRadiusM = 0.0925;
 /**
  * Boxing pose scale whose glove collider radius (0.34 x scale cells) matches the visible glove's fist,
  * so what the athlete sees is what hits (Derrick, Dec 24). `metresPerModelUnit` is the renderer's
- * xrGloveMetresPerModelUnit() (the ?gloveScale switch).
+ * xrGloveMetresPerModelUnit() (fixed at the approved 1.5x glove, 0.45).
  * @param {Readonly<XrCalibration>} calibration @param {number} metresPerModelUnit
  */
 export function xrGloveScale(calibration, metresPerModelUnit) { return xrGloveFistRadiusM * metresPerModelUnit / 0.495 / calibration.cellMetres / 0.34; }
