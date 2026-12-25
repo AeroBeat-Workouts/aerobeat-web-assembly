@@ -348,8 +348,10 @@ try {
   const playingQuit = await until(([slot, sec]) => /** @type {any} */ (window).__radio.samples.some(s => s.slot === slot && s.state === 'playing' && s.clockMs >= sec * 1000), [QUIT_SLOT, QUIT_AFTER_SEC], (PITCH_SEC + 40) * 1000);
   if (!step(`slot ${QUIT_SLOT} plays`, playingQuit, JSON.stringify(await sessionState()))) throw new Error('no song to quit');
   await shot('slot3-before-quit');
-  await pressVr('hud-pause');
-  step('the pause button pauses the song', await until(() => /** @type {any} */ (window).__integration.game.graph.gameplay.getSnapshot().session.state === 'paused_manual', null, 15_000), JSON.stringify(await sessionState()));
+  // VR pauses on the thumbstick click held for one second (stick-pause-hold.js); the HUD part is only a label.
+  const stick = v => page.evaluate(value => /** @type {any} */ (window).__xrDevice.controllers.right.updateButtonValue('thumbstick', value), v);
+  await stick(1); await sleep(1600); await stick(0); await sleep(900);
+  step('holding the stick click pauses the song', await until(() => /** @type {any} */ (window).__integration.game.graph.gameplay.getSnapshot().session.state === 'paused_manual', null, 15_000), JSON.stringify(await sessionState()));
   await pressVr('pause-exit');
   step('Exit on the pause panel quits', await until(() => /** @type {any} */ (window).__integration.state.mode === 'menu', null, 60_000), JSON.stringify(await sessionState()));
   step('quit posts', await waitPosts(4, 20_000));
