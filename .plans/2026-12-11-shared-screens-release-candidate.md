@@ -1,5 +1,11 @@
 # Latest shared-screen release candidate
 
+**Dec 25, 6:21 PM ET — 0ruxr #1380, 81cf:** Installed logo passed all simulated sizes and the forced turn. The player exit still needed resize. Cookie evidence: `/mnt/dsh-scratch/xkj71-9d8e/ship2/logo-live/`. No install during Derrick’s workout without advance notice. Do not use Quest 3 or admin.
+
+**14q:** Staged j7thg 71182796 (De5wr9zJ) passed Guest, 296 focused and 32 onboarding checks. Camera Boxing/Flow scored 10,100/8,600 and emulated VR Boxing/Flow 6,400/32,650 without errors. See `.review/exit25/shots/merged-*.json`. At 6:21 PM ET load 42 on Cookie prevented package collection. Logs recovered. Retry only package collection below 20; review 9d8e’s three unassisted exits and get bb75 GO.
+
+**16:** Radio c05eebf8 on 71182796 matches the cleared patch byte for byte. Supplier ancestry verified, bb75 cleared after j7thg. `.review/radio25` prepared, not built. C/D f4b614de needs fresh GO due to conflicts in test list and audio setup. 0cf8 asked for shared graph, silent Radio hazard recovery and unchanged idle webcam evidence. Require exact UI tests.
+
 **Dec 25, 5:57 PM ET — 0ruxr #1380, 81cf:** bb75 cleared sm00j. Installation started after Guest, four silent workouts, package dry run and independent review passed on f4c6efed / 766427e5 (6QeguieF). QA ba5ab6d3-0387-4e93-b3ba-4aed741756be (verified running, then GO) checked the diff and actual staged logo alignment and single-line heading at five sizes, VR front and side, forced turn and personalized return. See `.review/logo25/proof/` and `shots/merged-*.json`. Rows `ici5y-staged`, `ici5y-installed`, `sm00j-staged`, `sm00j-installed`.
 
 **6:01 PM ET — installed sm00j.** Four served hashes matched. Guest and emulated VR Flow passed (34,700 / 153 judgments, zero errors). Deployment pause cleared. See `.review/logo25/{deploy.log,installed.log,shots/installed-vr-flow.json}`. 9d8e repeating installed logo checks. No headset claim.
