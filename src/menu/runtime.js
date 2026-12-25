@@ -216,7 +216,7 @@ export async function createMenu({ pc, canvas, theme, content, coverUrl, nativeP
   const worldLayer = /** @type {import("playcanvas").Layer} */ (app.scene.layers.getLayerByName("World"));
   // The sky sphere is centred on the viewer. It is drawn after World's opaques, depth-tested, so
   // the GPU skips sky pixels that floor, water or scenery already cover, and before anything blended.
-  // Opaque scenery that writes no depth follows it on the same sublayer, or the sky would paint over it.
+  // Opaque scenery that writes no depth marks the stencil instead (theme-world.js), so the sky skips it.
   // AR keeps the sky on the first layer: it must be composed before the host's aperture.
   const skyLayer = new pc.Layer({ name: "Sky" });
   app.scene.layers.insert(skyLayer, 0);
@@ -322,6 +322,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
       }
     }
     m.depthTest = true; m.depthWrite = false; m.cull = pc.CULLFACE_NONE;
+    m.stencilFront = m.stencilBack = new pc.StencilParameters({ func: pc.FUNC_EQUAL, ref: 0 });
     m.update();
     return m;
   }
@@ -339,7 +340,6 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
   const ctx = {
     pc, app, device, camera: cam, cameraPosition: CAM_POS, cameraRotation: CAM_ROT, worldLayer,
     headPosition: CAM_POS.clone(), xr: false,
-    lateLayer,
     reduced: REDUCED, software: SOFTWARE, time: 0, readyAt: -1,
     rayAt, worldAt, groundDepth, pxAt, menuPlace,
     entity: /** @type {MenuThemeContext["entity"]} */ (entity),
@@ -1105,7 +1105,6 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     if (destroyed) { material.destroy(); world.dispose(); return; }
     const skyMi = addRender(sky, world.own(sphereMesh()), world.own(material), 0, skyHome());
     skyMi.cull = false;
-    skyMi.drawBucket = 255;   // ahead of the non-depth-writing scenery sharing its sublayer
     theme.environment.build?.(world.context);
     theme.environment.update?.(world.context, 0);
     theme.update(world.context, 0, false);
