@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**Dec 25, 6:05 AM ET — 0ruxr #1380 (81cf): Recent staged only.** DCO3_CNc passed Guest, four scoring workouts through 75–76 seconds and desktop Recent 4/4 with synthetic history. The desktop list showed Morning Run, Evening Mix and Solo Song. Package hashes match. Cookie declined VR admission at load 21.01. Resume only `.review/recent25/history.sh xr guest` under the slot guard. Then preflight, fresh review and guarded install. Give 9d8e slot 1 for installed verification before Home. Home staging inputs now reference 0bea7eb4; no UI restack needed.
+
+Core tests passed 252/255 with the same three of78j failures. The additional six suites passed 396/462 versus 394/460 on installed 6b38d827. Both new Recent tests passed. All 66 failing names and error bodies matched the parent. At 5:52 AM ET bb75 accepted only those identical failures for Recent, not later deliveries. Filed h98r9 for the missing completion history in the calibration test harness. See `expanded-parent.log`, `onboarding.log`, `continuation.log` and `history-flat.log`.
+
 **Dec 25, 5:44 AM ET — 0ruxr #1380 (81cf): Setup verified. Recent is next.** 9d8e confirmed qp9IjaOB on all seven simulated devices, including emulated headset VR startup and no VR shortcut on phone or desktop. See `setuplive/setuplive.guard`. This closes 14g. No reinstall.
 
 **14i in progress:** 9d8e relayed bb75’s GO for bpla8 #2278 at 5:40 AM ET. Assembly 0bea7eb4 adds three commits to 6b38d827. UI stays e3a6afab. Bash-159 started the isolated `.review/recent25/` build. Verify affected tests, four workouts, Guest and Recent on desktop and emulated VR before fresh review. Publish separately, verify hashes and Guest, then hand slot 1 to 9d8e for installed checks. Tracker keys `bpla8-staged` and `bpla8-installed` belong to 81cf.
