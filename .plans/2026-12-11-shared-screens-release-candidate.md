@@ -1,5 +1,11 @@
 # Latest shared-screen release candidate
 
+**Dec 25, 10:29 AM ET — 0ruxr #1380 (81cf): fpq installed and verified on Latest Game.** Assembly 0ed26e58 / DPop3MnU keeps UI and renderer unchanged. After bb75 GO all four served hashes matched and the pause cleared. Guest Preview and installed emulated VR Flow passed with 22,400 points and 148 judged at 70 seconds, no page errors. Derrick’s physical Quest angle check remains separate.
+
+Staged: 289/289 core and XR, 32/32 onboarding, Guest and four scoring runs passed. Fresh QA reviewed four controller views: hilts centered within 0 mm, 45° tilt toward the arm, 0° visual versus judged angle. Silent bot scored S, 158/158. Legacy replay defaults to zero tilt. The capture driver records “shots done” as an error string on normal exit; both reports passed with empty page errors. Evidence: `.review/grip25/{grip-shots,grip-grade,build.log,edge.log,installed.log,installed-score.log}`. Tracker keys fpq-staged and fpq-installed.
+
+Next: rtk hilt texture. Confirmed renderer 2496d8ad changes five files on 795840ac. Restack on 23d05b78, repin Assembly on 0ed26e58, verify the asset, compare grip views and scoring, then independent QA and clearance.
+
 **Dec 25, 10:10 AM ET — 0ruxr #1380 (81cf): of78j installed and verified.** Cookie load fell to 14.51. Package and preflight passed. Assembly menu-integration advanced to 6cc11c08 with unchanged UI and renderer. All four served hashes matched and the pause cleared. Guest Preview passed. Silent installed emulated VR Flow scored 34,700 at 70 seconds with 148 judged and no page errors on B1qiaCa_. Evidence: `.review/cal25/{preflight.log,edge.log,installed.log,installed-score.log,shots/installed-vr-flow.json}`. This repairs test coverage only.
 
 Next: fpq controller grip candidate 0ed26e58 on review/fpq-on-calibration matches the six-file supplier diff exactly. Cookie slot 1 started `.review/grip25` build. Check XR tests, Guest, four scoring runs, grip captures and Flow bot before fresh QA and clearance. Then rtk texture.
