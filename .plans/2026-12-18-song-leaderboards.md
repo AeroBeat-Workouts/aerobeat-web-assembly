@@ -2,7 +2,13 @@
 
 Dec 18, 2026 · aerobeat-web-assembly-xyquq #1933 · owner session-a6479cff-da53-4f1a-9b6c-ea32ca4227c1 for bb75 · goal cap Maximum safe integer. Derrick approved feia6 at 10:46 AM ET; approval and Create correction recorded verbatim and summarized respectively on xyquq. Build approved by bb75. Backend 2 confirmed the installed API at 5:44 PM ET: 4fcda894, revision 0e4791d8-8b6a-40bb-9e2a-5847336f332f, health 6/6 before and after. Both Latest Guest Preview and Search checks passed. Mix points and whole-song accuracy verified locally. 467 integrated 79288db6 in 878a3fc7. Next: confirm served Mix Results and capture scheduled playlist Results, reopened Personal and matching Global response/render (55fdl #1904 and 55fdl.3 #1911). Installed score retention, authorized uploads and catalog reconciliation remain open. Accuracy explained (owum2); no scoring change. Spark-D synthetic upload and score retention passed locally. No Pico builds or services tonight. Guest Search 570 completed on local Game 5bad5295 with installed reads. Review the scored flow independently before asking 467 to publish. Keep synthetic score writes on the isolated local service only. Keep playlist boards accessible. Bases from 467: Game 2609a820, SDK 4a9e8d42, Demo adb14347. Topic review/xyquq-song, Demo review/xyquq-demo. No deployment or independent shared workouts.
 
-## Current work — Dec 25, 3:06 PM ET
+## Current work — Dec 25, 3:19 PM ET
+
+**wtmwl #2343 — STOP. No repair or further live calls.** bb75 accepted the offline reproduction and authorized one corrected dry run. Detached `a647-wtmwl-qualified-dry-1225` ran 3:13:59–3:15:21 PM ET, exit 1. Vendor `87dab78` reported `Blob identity drift`: at least one explicit-null row matched neither exact package name. The actual path and cause are unknown. Do not loosen checks or retry. Reported to bb75. Radio publication remains held.
+
+9,247 families; 57,875 read units and 207,235,411 accounted bytes. Both attempts combined: 115,702.5 read units, 414,312,092 accounted bytes, approximately $0.05, zero package downloads and zero updates. Server remains at the verified release. Await direction from bb75.
+
+## Correction history — Dec 25, 3:06 PM ET
 
 **wtmwl #2343 — corrected runner ready.** Vendor `87dab78` accepts the two exact installed names and logs only safe stop categories. Parent and fresh independent QA each passed 8/8 isolated tests, including both names through full synthetic dry and write passes. Tenth readback mismatch prevented package 11. Wrong suffix and wrong key refused. No changes to deployment, write conditions or budgets. bb75 directed a rerun after exact offline diagnosis and review. Asked whether the reproduced rejection satisfies that condition because the original live predicate was discarded. No second run yet. Use the reviewed `wtmwl/qualified` copy, not the original runner.
 
