@@ -2,7 +2,15 @@
 
 Dec 18, 2026 · aerobeat-web-assembly-xyquq #1933 · owner session-a6479cff-da53-4f1a-9b6c-ea32ca4227c1 for bb75 · goal cap Maximum safe integer. Derrick approved feia6 at 10:46 AM ET; approval and Create correction recorded verbatim and summarized respectively on xyquq. Build approved by bb75. Backend 2 confirmed the installed API at 5:44 PM ET: 4fcda894, revision 0e4791d8-8b6a-40bb-9e2a-5847336f332f, health 6/6 before and after. Both Latest Guest Preview and Search checks passed. Mix points and whole-song accuracy verified locally. 467 integrated 79288db6 in 878a3fc7. Next: confirm served Mix Results and capture scheduled playlist Results, reopened Personal and matching Global response/render (55fdl #1904 and 55fdl.3 #1911). Installed score retention, authorized uploads and catalog reconciliation remain open. Accuracy explained (owum2); no scoring change. Spark-D synthetic upload and score retention passed locally. No Pico builds or services tonight. Guest Search 570 completed on local Game 5bad5295 with installed reads. Review the scored flow independently before asking 467 to publish. Keep synthetic score writes on the isolated local service only. Keep playlist boards accessible. Bases from 467: Game 2609a820, SDK 4a9e8d42, Demo adb14347. Topic review/xyquq-song, Demo review/xyquq-demo. No deployment or independent shared workouts.
 
-## Current work — Dec 25, 11:24 AM ET
+## Current work — Dec 25, 11:37 AM ET
+
+**b6yhq #2286: read-only scan spent. No restart or write authorization.** The corrected selection found 9,247 complete families and 9,247 eligible bases. Sent the count and first ten map IDs to bb75 for Derrick’s separate write decision. Do not repeat the inventory.
+
+- Cookie slot 2 passed 13/13 against `1bcd705`. Detached Pico scan `bash-10` exited 0 after 68.032 seconds, peak 88.8 MiB. It used 56,716.5 read units and 202,882,057 bytes. No package fetches or writes. Evidence in Pico `.e5-recovery/b6yhq-20261225/scan.kjnJWq1p/scan.log`.
+- Vendor `ce8dafc` deducts both inventories: at most 86,734.5 reads, 150,000 writes, 11,594,827,947 bytes and 4 hours 57 minutes left. Cookie retest 13/13 in `remaining.tap`. Fresh foreground independent technical GO on source, tests and actual inventory logs. This is not write authority.
+- Only after explicit GO, stage `ce8dafc` with the same isolated preset, not the earlier scan script. Verify every write, report at ten and end, stop on drift, limits or errors. No schedule, variant, job or package changes.
+
+## Route approval — Dec 25, 11:24 AM ET
 
 **b6yhq #2286: pending offline tests before the read-only scan.** Fresh independent foreground reviewer gave source GO for `1bcd705` after tracing all four scan paths, installed selection, caps and sample output. No write authorization. Wait for 4a82 to release Cookie slot 2 (expected 11:31 AM ET) and load below 20. Run the duration suite there. The staged Pico runner and preset hashes match Cookie. bb75 approved the original Pico profile only and received route notice before launch. No credential transfer. After tests pass, check heap and run only the scan in a detached user service outside dsh-pico at nice 19 with bounded memory. Stop on a Backend3 heap report of 2.8 GB or higher. Send eligible count, first ten map IDs and actual cost counters to bb75 before any write decision.
 
