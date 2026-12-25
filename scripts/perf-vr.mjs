@@ -117,11 +117,13 @@ try {
   });
   if (process.env.AEROBEAT_PERF_PROFILE) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.start'); }
   // Swing both controllers continuously across the grid while the song plays.
-  const start = Date.now();
+  const start = Date.now(); let shots = 0;
   while (Date.now() - start < seconds * 1000) {
     const t = (Date.now() - start) / 1000;
     const clashOn = Boolean(clash);
-    await page.evaluate(([t, clashOn]) => { void window.__vr.element.graph.audio.seek(1 + t); const d = window.__xrDevice, y = 1.35 + 0.35 * Math.sin(t * 6), x = 0.3 * Math.cos(t * 3); d.controllers.left.position.set(-0.2 + x, y, -0.45); d.controllers.right.position.set(0.2 - x, 2.7 - y, -0.45); if (clashOn && Math.floor(t * 2) % 2 === 0) { d.controllers.left.position.set(-0.05, 1.3, -0.45); d.controllers.right.position.set(0.05, 1.3, -0.45); d.controllers.left.quaternion.set(0, 0.2588, 0, 0.9659); d.controllers.right.quaternion.set(0, -0.2588, 0, 0.9659); } else { d.controllers.left.quaternion.set(0, 0, 0, 1); d.controllers.right.quaternion.set(0, 0, 0, 1); } }, [t, clashOn]);
+    await page.evaluate(([t, clashOn]) => { void window.__vr.element.graph.audio.seek(1 + t); const d = window.__xrDevice, y = 1.35 + 0.35 * Math.sin(t * 6), x = 0.3 * Math.cos(t * 3); d.controllers.left.position.set(-0.2 + x, y, -0.45); d.controllers.right.position.set(0.2 - x, 2.7 - y, -0.45); if (clashOn && Math.floor(t * 2) % 2 === 0) { d.controllers.left.position.set(-0.15, 1.3, -0.3); d.controllers.right.position.set(0.15, 1.3, -0.3); d.controllers.left.quaternion.set(0, -0.2588, 0, 0.9659); d.controllers.right.quaternion.set(0, 0.2588, 0, 0.9659); } else { d.controllers.left.quaternion.set(0, 0, 0, 1); d.controllers.right.quaternion.set(0, 0, 0, 1); } }, [t, clashOn]);
+    // AEROBEAT_PERF_SHOTS=dir: three PNGs of the emulated headset view during the run (review evidence).
+    if (process.env.AEROBEAT_PERF_SHOTS && shots < 3 && t > 2 + shots * 2.6) { mkdirSync(process.env.AEROBEAT_PERF_SHOTS, { recursive: true }); await page.screenshot({ path: path.join(process.env.AEROBEAT_PERF_SHOTS, `shot-${shots}.png`) }); shots++; }
     await page.waitForTimeout(50);
   }
   if (process.env.AEROBEAT_PERF_PROFILE) {
