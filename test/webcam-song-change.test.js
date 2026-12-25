@@ -23,9 +23,8 @@ test("the next playlist song keeps the camera hidden while it waits for a new me
   for (const state of ["calibrating", "paused_tracking"]) { gameplay.session.state = state; assert.equal(game.cameraPreviewForced(), false, state); clock.now += 1400; }
   gameplay.session.state = "countdown"; gameplay.safety = { ready: true, freshCalibrationRequired: false };
   assert.equal(game.cameraPreviewForced(), false);
-  gameplay.session.state = "playing"; assert.equal(game.cameraPreviewForced(), false);
   gameplay.session.state = "paused_tracking"; gameplay.safety = { ready: false, freshCalibrationRequired: true };
-  assert.equal(game.cameraPreviewForced(), true, "losing the athlete mid-song still shows the camera");
+  assert.equal(game.cameraPreviewForced(), true, "losing the athlete in the countdown shows the camera at once");
 });
 
 test("loading time before the song starts is not counted as waiting", () => {
@@ -44,4 +43,17 @@ test("camera help returns for an athlete out of view, a changed camera and a fir
   assert.equal(swapped.game.cameraPreviewForced(), true);
   const first = fixture(); first.game.webcamSongChange = null;
   assert.equal(first.game.cameraPreviewForced(), true);
+});
+
+test("the camera, T-pose card and cue text share one hold", () => {
+  const render = source.slice(source.indexOf("  renderRuntimePresentation() {"));
+  assert.match(render, /transientCue\(this\.menuOpen \|\| songChangeHeld,/);
+  assert.match(render, /renderPlayCalibrationChecklist\(this\.shadowRoot, this\.menuOpen \|\| songChangeHeld,/);
+});
+
+test("only an automatic move to the next song asks for the hold", () => {
+  const app = readFileSync(new URL("../src/integration/app.js", import.meta.url), "utf8");
+  assert.equal(app.split("run.afterCompletedSong = true;").length, 2);
+  assert.match(app.slice(app.indexOf("function songEnded(")), /run\.map = next; run\.afterCompletedSong = true;\s*void playSong\(run\);/);
+  assert.match(app, /afterCompletedSong = run\.afterCompletedSong === true; run\.afterCompletedSong = false;/);
 });

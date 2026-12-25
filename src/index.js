@@ -3446,14 +3446,14 @@ export class AeroGame extends HTMLElement {
 
   /**
    * The next playlist song waits for one new body measurement before its countdown. The athlete was
-   * tracked a moment ago, so keep Up Next and the world on screen; the camera and T-pose help return
-   * only for a changed camera or an athlete the camera still cannot see after three seconds.
+   * tracked a moment ago, so keep Up Next and the world on screen. The first measurement ends the
+   * hold; so do a changed camera and three seconds without one, and the camera and T-pose help return.
    */
   webcamSongChangeHeld(gameplay) {
     const change = this.webcamSongChange;
     if (!change) return false;
-    if (change.graph !== this.graph || change.cameraIdentity !== this.lastCameraIdentity || !this.hostedFlat || gameplay.session.state === "playing") { this.webcamSongChange = null; return false; }
-    if (!this.sessionStartRequested || gameplay.safety.ready) { change.waitingSinceMs = null; return true; }
+    if (change.graph !== this.graph || change.cameraIdentity !== this.lastCameraIdentity || !this.hostedFlat || (this.sessionStartRequested && gameplay.safety.ready)) { this.webcamSongChange = null; return false; }
+    if (!this.sessionStartRequested) return true;
     change.waitingSinceMs ??= performance.now();
     if (performance.now() - change.waitingSinceMs < 3000) return true;
     this.webcamSongChange = null;
@@ -6359,13 +6359,14 @@ export class AeroGame extends HTMLElement {
     const publicFriendGame = typeof __AEROBEAT_PUBLIC_FRIEND_GAME__ !== "undefined" && __AEROBEAT_PUBLIC_FRIEND_GAME__ === true;
     const pendingMessage = publicFriendGame ? this.publicFriendPendingMessage() : "";
     const runtimeMessage = runtimeStatus(content, session, input);
-    const cueMessage = transientCue(this.menuOpen, this.sessionStartRequested, session, gameplay, input, Boolean(this.hostedFlat));
+    const songChangeHeld = this.webcamSongChangeHeld(gameplay);
+    const cueMessage = transientCue(this.menuOpen || songChangeHeld, this.sessionStartRequested, session, gameplay, input, Boolean(this.hostedFlat));
     const action = actionableRuntimeMessage(this.lastError, this.capabilities().limitations);
     const modelDownloadProgress = publicFriendGame ? this.foregroundModelDownloadProgress() : null;
     const modelDownloadPercent = modelDownloadProgress ? Math.floor(100 * modelDownloadProgress.receivedBytes / modelDownloadProgress.totalBytes) : null;
     // Measured visibility may flip without changing the cue or other presenter
     // text; keep this read-only Play checklist independent of that signature.
-    renderPlayCalibrationChecklist(this.shadowRoot, this.menuOpen || this.webcamSongChangeHeld(gameplay), this.sessionStartRequested, session, gameplay, input, this.desiredGameSetup);
+    renderPlayCalibrationChecklist(this.shadowRoot, this.menuOpen || songChangeHeld, this.sessionStartRequested, session, gameplay, input, this.desiredGameSetup);
     const signature = JSON.stringify([runtimeMessage, pendingMessage, modelDownloadPercent, modelDownloadProgress?.modelVerified === true && this.publicModelDownloadAlmostReady === true, cueMessage, action, this.musicPrerequisite, hudScore, hudCombo, hudMult]);
     if (signature === this.runtimeUiSignature) return;
     this.runtimeUiSignature = signature; this.runtimeUiCommitCount += 1;
