@@ -10,13 +10,13 @@ import { AeroPlayCanvasRenderer } from "@aerobeat/web-renderer";
 import { createAeroGameplaySessionCoordinator, defaultBoxingColliderSettings, defaultFlowColliderSettings } from "@aerobeat/web-gameplay";
 import { createXrCalibration, xrEquipmentFrame, xrIdentityEquipmentProjector, xrModeCalibration, xrTposeCalibration } from "../src/xr-equipment-source.js";
 import { createXrKneeHandSequenceRuntimeConfig } from "../src/knee-hand-sequence-runtime.js";
-import { pulseXrJudgement, XR_ALMOST_PULSE } from "../src/xr-hit-haptics.js";
+import { pulseXrBombContacts, pulseXrJudgement, XR_ALMOST_PULSE } from "../src/xr-hit-haptics.js";
 
 const source = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
 const start = source.indexOf("  pulseXrHits(");
 assert.ok(start > 0);
 const stop = source.indexOf("\n  }\n", start) + 5;
-const Native = Function("pulseXrJudgement", `return class Native { ${source.slice(start, stop)} }`)(pulseXrJudgement);
+const Native = Function("pulseXrJudgement", "pulseXrBombContacts", `return class Native { ${source.slice(start, stop)} }`)(pulseXrJudgement, pulseXrBombContacts);
 const HASH = "a".repeat(64), FRAME_MS = 1000 / 90;
 const CONFIG = Object.freeze({ schema: "aerobeat/equipment_config_identity", version: 1, algorithm: "sha256", value: "c".repeat(64) });
 const LEASE = Object.freeze({ schema: "aerobeat/media_lease_snapshot", version: 1, ownerInstanceId: "haptics-native", generation: 1, state: "owned", resources: ["audio"] });

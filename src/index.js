@@ -31,7 +31,7 @@ import { createXrContentWorkGate } from "./xr-content-work-gate.js";
 import { importConvertedSong, prepareConvertedSong as prepareRenderedSourceFamily } from "./integration/package-import-client.js";
 import { songPrepMeasure } from "./integration/next-song.js";
 import { canonicalJson, prefixedSha256, validateGeneratedAudioManifest, verifyGeneratedAudio, generatedAudioManifestEntry } from "@aerobeat/web-content-authoring";
-import { pulseXrJudgement } from "./xr-hit-haptics.js";
+import { pulseXrBombContacts, pulseXrJudgement, pulseXrSaberClash } from "./xr-hit-haptics.js";
 import { composeKneeTimedActions, transformMusicalKneeCues } from "@aerobeat/web-content";
 import { createKneeHandSequenceRuntimeConfig, createXrKneeHandSequenceRuntimeConfig } from "./knee-hand-sequence-runtime.js";
 import { defaultKneeStrikeTuning, kneePhasesFor, kneeSpawnTiming } from "./knee-strike-tuning.js";
@@ -90,7 +90,7 @@ import { createSessionTargetIndex, guidanceBeatPhase, guidanceBeatTimestamps, la
 import { scoringClockMinimumDurationSeconds } from "./scoring-clock-minimum.js";
 import { canonicalWorldUnitsPerMs, gameplayBoxingColliderSettings, gameplayFlowColliderSettings, rendererGameplayVisualConfig, rendererVisualScales, rendererVisualScalesId, sanitizedNoseCameraDeflection, selectedNormalSpawnDistanceWorldUnits } from "./gameplay-visual-runtime.js";
 import { effectivePortraitTrackExtensionWorldUnits } from "./portrait-track-coverage.js";
-import { isRecord, projectAftermathEntries, projectHazardContactEvents, projectHostedGameplayFeedback } from "./gameplay-frame-effects.js";
+import { isRecord, projectAftermathEntries, projectBombExplosions, projectHazardContactEvents, projectHostedGameplayFeedback } from "./gameplay-frame-effects.js";
 import { gameplayEquipmentRecords } from "./gameplay-equipment-records.js";
 import { equipmentColliderAnchors } from "./equipment-collider-anchors.js";
 import { boxingUpcomingActions, createGloveRotationTracker, gloveMotionVector, selectGloveState } from "./glove-rotation-states.js";
@@ -5099,6 +5099,8 @@ export class AeroGame extends HTMLElement {
       const event = Array.isArray(this.renderEventSource) ? this.renderEventSource.find((entry) => entry?.eventId === judgement.eventId) : null;
       pulseXrJudgement(graph.renderer, judgement, event);
     }
+    // r9y3j: a short strong rumble on both hands for each new bomb touch.
+    this.xrBombOutcomesSeen = pulseXrBombContacts(graph.renderer, graph.gameplay.getSnapshot().hazardOutcomes, this.xrBombOutcomesSeen ?? 0);
   }
 
   /** One display frame per XRFrame (frame-callback time, never predictedDisplayTime). */
@@ -5569,6 +5571,8 @@ export class AeroGame extends HTMLElement {
       // explicitly; an empty array is the idle state.
       aftermath,
       hazardContacts,
+      // r9y3j: VR bomb touches explode where the bomb was (pooled renderer bursts).
+      ...(this.sessionInputKind==="xr"&&presentation==="flow"?{bombExplosions:projectBombExplosions(gameplay,events,nowMs)}:{}),
       ...(hazardContactEmit ? { hazardContactActive } : {}),
       hazardVignetteParams,
       // W3-D: 0.0.53 debug visibility toggles + collider tuning inputs; the
@@ -5779,6 +5783,8 @@ export class AeroGame extends HTMLElement {
       : this.signCountdown || (xrPlaySession && this.xrSongVideo)
         ? { ...frame, signCountdown: this.signCountdown, songVideo: this.xrSongVideo } : frame;
     const result = graph.renderer.renderGameplayFrameWithCursorsAndEquipment(displayFrame, cursors, cursorOptions, equipment, { grid: GAMEPLAY_CURSOR_GRID });
+    // eixjv: light rate-limited rumble on both hands while the two Flow sabers overlap.
+    if (this.xrPresentation && frame.presentation === "flow" && typeof graph.renderer.saberClashActive === "function") this.xrClashPulseMs = pulseXrSaberClash(graph.renderer, !menuVisible && graph.renderer.saberClashActive(), performance.now(), this.xrClashPulseMs ?? -Infinity);
     if (this.xrPresentation && this.hostedVr?.app?.xr?.type === "immersive-ar") {
       // Use the submitted lane, never the approaching turn's preview or HUD yaw.
       this.xrPresentation.arLane = menuVisible ? null : displayFrame.gameplayLaneFrame ?? authoredXrLaneState(this.xrPresentation.calibration, 0).lane;
