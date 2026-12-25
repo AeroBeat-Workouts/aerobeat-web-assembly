@@ -275,11 +275,6 @@ async function openLibrary(filter) {
   await press(`search-radio-${filter}`); await sleep(4000);
 }
 const RECENT_FILTER = 0, STATIONS_FILTER = 5;
-/** Right controller B: once pauses a VR song, again leaves to the menu. */
-const bButton = async () => {
-  await page.evaluate(() => /** @type {any} */ (window).__xrDevice.controllers.right.updateButtonValue('b-button', 1)); await sleep(300);
-  await page.evaluate(() => /** @type {any} */ (window).__xrDevice.controllers.right.updateButtonValue('b-button', 0)); await sleep(900);
-};
 const waitPosts = async (n, ms) => { const end = Date.now() + ms; while (posts.length < n && Date.now() < end) await sleep(500); return posts.length >= n; };
 const sessionState = () => page.evaluate(() => { const x = /** @type {any} */ (window).__integration, g = x.game.graph.gameplay.getSnapshot(); return { mode: x.state.mode, state: g.session.state, slot: x.state.run?.playlist?.station?.slot ?? null, error: x.game.lastError?.message ?? null }; });
 
@@ -324,10 +319,10 @@ try {
   const playingQuit = await until(([slot, sec]) => /** @type {any} */ (window).__radio.samples.some(s => s.slot === slot && s.state === 'playing' && s.clockMs >= sec * 1000), [QUIT_SLOT, QUIT_AFTER_SEC], (PITCH_SEC + 40) * 1000);
   if (!step(`slot ${QUIT_SLOT} plays`, playingQuit, JSON.stringify(await sessionState()))) throw new Error('no song to quit');
   await shot('slot3-before-quit');
-  await bButton();
-  step('B pauses the song', await until(() => /** @type {any} */ (window).__integration.game.graph.gameplay.getSnapshot().session.state === 'paused_manual', null, 15_000), JSON.stringify(await sessionState()));
-  await bButton();
-  step('B again quits to the menu', await until(() => /** @type {any} */ (window).__integration.state.mode === 'menu', null, 60_000), JSON.stringify(await sessionState()));
+  await press('hud-pause');
+  step('the pause button pauses the song', await until(() => /** @type {any} */ (window).__integration.game.graph.gameplay.getSnapshot().session.state === 'paused_manual', null, 15_000), JSON.stringify(await sessionState()));
+  await press('pause-exit');
+  step('Exit on the pause panel quits', await until(() => /** @type {any} */ (window).__integration.state.mode === 'menu', null, 60_000), JSON.stringify(await sessionState()));
   step('quit posts', await waitPosts(4, 20_000));
   await sleep(5000); // nothing may post after the quit
   await shot('after-quit');
