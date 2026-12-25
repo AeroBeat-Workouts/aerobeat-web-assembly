@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { installIwerFlowActor, stopIwerFlowActor, readIwerFlowActorStats } from '../scripts/iwer-flow-actor.mjs';
-import { createXrCalibration, xrEquipmentFrame, xrOrientationToJudge, xrSaberGripTiltDeg } from '../src/xr-equipment-source.js';
+import { createXrCalibration, xrEquipmentFrame, xrOrientationToJudge, xrSaberGripPose } from '../src/xr-equipment-source.js';
 import { resolvedSaberCapsuleContactsFlowTarget } from '@aerobeat/web-gameplay';
 
 const configIdentity = { schema: 'aerobeat/equipment_config_identity', version: 1, algorithm: 'sha256', value: 'c'.repeat(64) };
@@ -33,8 +33,8 @@ function realm({ intent = 'good', yaw = 0.7, modifiers = [] } = {}) {
     session: s => { session = freeze(s); }, clockPlaying: value => { playing = value; },
     replace: value => { config = freeze(value); }, judgements: value => { judgements = freeze(value); }, nextSong: () => { run = freeze({ position: 1, map: { id: 'next-natural-song' } }); } };
 }
-function equipment(r, timestampMs, grips = r.poses, controllers = undefined, saberGripTiltDeg = undefined) {
-  return xrEquipmentFrame({ mode: 'flow', grips, controllers, saberGripTiltDeg, activeHand: grips.right ? null : 'left', calibration: r.calibration, depth: true, configIdentity,
+function equipment(r, timestampMs, grips = r.poses, controllers = undefined, saberGrip = undefined) {
+  return xrEquipmentFrame({ mode: 'flow', grips, controllers, saberGrip, activeHand: grips.right ? null : 'left', calibration: r.calibration, depth: true, configIdentity,
     identity: { frameSequence: Math.floor(timestampMs) + 1, timestampMs, sourceIdentity: 'real-test-source', calibrationId: 'genuine-calibration' } });
 }
 
@@ -142,7 +142,7 @@ test('held Touch controller (fpq): at a 45 deg grip tilt the actor\'s IWER pose 
     r.replace({ selectedVariant: { variantId: 'direction-chart', rulesetId: 'flow_colliders_v1', modifierIds: [] }, resolvedEvents: [event] });
     r.step(1000);
     const grips = Object.fromEntries(Object.entries(r.poses).map(([hand, pose]) => [hand, touchGrip(pose, hand)]));
-    const pose = equipment(r, 1000, grips, { left: true, right: true }, 45).equipmentPoses[0];
+    const pose = equipment(r, 1000, grips, { left: true, right: true }, { pitchDeg: 45, yawDeg: 0, rollDeg: 0, offsetCm: 0 }).equipmentPoses[0];
     const axis = qrot(pose.orientation, { x: 1, y: 0, z: 0 }), yaw = r.calibration.facingYawRad;
     // Judge axes are reference axes turned by the facing yaw: down the track is judge -Z. Within 8 deg (the Touch ray's 7 deg palm lean).
     assert.ok(-axis.z > Math.cos(8 * Math.PI / 180), `blade ${JSON.stringify(axis)} at yaw ${yaw}`);
@@ -150,8 +150,8 @@ test('held Touch controller (fpq): at a 45 deg grip tilt the actor\'s IWER pose 
   }
 });
 
-test('held Touch controller at the configured grip tilt (0 since Dec 25): the blade runs exactly along the Touch handle (grip -Z), as before fpq', () => {
-  assert.equal(xrSaberGripTiltDeg, 0);
+test('held Touch controller at the tuned grip pose (Dec 25: roll -180, +6 cm): the blade still runs exactly along the Touch handle (grip -Z)', () => {
+  assert.deepEqual(xrSaberGripPose, { pitchDeg: 0, yawDeg: 0, rollDeg: -180, offsetCm: 6 });
   const r = realm();
   r.step(1000);
   const grips = Object.fromEntries(Object.entries(r.poses).map(([hand, pose]) => [hand, touchGrip(pose, hand)]));

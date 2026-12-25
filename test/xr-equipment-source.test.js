@@ -4,8 +4,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createAeroGameplaySessionCoordinator, defaultBoxingColliderSettings, defaultFlowColliderSettings } from "@aerobeat/web-gameplay";
-import { isGameplayEvidenceSnapshot, resolveSaberCapsule } from "@aerobeat/web-contracts";
-import { createXrCalibration, defaultXrCalibration, xrCalibrationFromHead, xrEquipmentFrame, xrIdentityEquipmentProjector, xrPointToJudge, xrRenderEquipmentPoses, xrMergeHandInput, xrModeCalibration, xrRendererRig, xrSaberGripTiltDeg, xrSaberScale, xrSaberTipFromGripM, xrTposeCalibration } from "../src/xr-equipment-source.js";
+import { equipmentEulerDegreesToQuaternion, isGameplayEvidenceSnapshot, multiplyEquipmentQuaternions, resolveSaberCapsule } from "@aerobeat/web-contracts";
+import { createXrCalibration, defaultXrCalibration, xrCalibrationFromHead, xrEquipmentFrame, xrIdentityEquipmentProjector, xrPointToJudge, xrRenderEquipmentPoses, xrMergeHandInput, xrModeCalibration, xrRendererRig, xrOrientationToJudge, xrSaberGripPose, xrSaberScale, xrSaberTipFromGripM, xrTposeCalibration } from "../src/xr-equipment-source.js";
 import { createXrKneeHandSequenceRuntimeConfig } from "../src/knee-hand-sequence-runtime.js";
 import { activeWorkoutHand, workoutEquipmentPosesMatch } from "../src/workout-modifiers.js";
 
@@ -493,7 +493,7 @@ test("VR glove collider matches the visible glove fist and sits on a held contro
   assert.ok(resolveGloveColliderParts(held.equipmentPoses[0], {}).length >= 1);
 });
 
-test("VR saber on a held Touch controller: hilt centred on the grip, collider = visual; blade along the handle at the configured 0 deg, leaning toward the arm at a non-zero tilt (fpq)", async () => {
+test("VR saber on a held Touch controller: Derrick's tuned pose (roll -180, +6 cm), hilt centred 6 cm up the blade, collider = visual; old pitch-only poses unchanged (fpq)", async () => {
   const { gripOrientation } = await import("../scripts/vr-boxing-kinematics.js");
   const flow = xrModeCalibration(calibration, "flow");
   // A neutral vertical fist reaching forward: thumb up, forearm level and forward. The kinematics model holds the
@@ -501,30 +501,48 @@ test("VR saber on a held Touch controller: hilt centred on the grip, collider = 
   const fist = gripOrientation({ right: 0, up: 1, forward: 0 }, { right: 0, up: 0, forward: 1 });
   const at = { left: { x: -0.25, y: 1.3, z: -0.5 }, right: { x: 0.25, y: 1.3, z: -0.5 } };
   const base = { mode: "flow", grips: { left: { position: at.left, orientation: fist }, right: { position: at.right, orientation: fist } }, depth: true, calibration: flow, configIdentity: CONFIG_IDENTITY, identity: { frameSequence: 1, timestampMs: 10, sourceIdentity: "xr:1", calibrationId: "cal:1" } };
-  const held = xrEquipmentFrame({ ...base, controllers: { left: true, right: true } }), hand = xrEquipmentFrame(base), tilted = xrEquipmentFrame({ ...base, controllers: { left: true, right: true }, saberGripTiltDeg: 45 });
+  const both = { left: true, right: true };
+  const pitchOnly = (/** @type {number} */ pitchDeg) => ({ pitchDeg, yawDeg: 0, rollDeg: 0, offsetCm: 0 });
+  const held = xrEquipmentFrame({ ...base, controllers: both }), hand = xrEquipmentFrame(base), straight = xrEquipmentFrame({ ...base, controllers: both, saberGrip: pitchOnly(0) }), tilted = xrEquipmentFrame({ ...base, controllers: both, saberGrip: pitchOnly(45) });
   const elevation = (/** @type {{x:number,y:number,z:number}} */ v) => Math.asin(v.y / Math.hypot(v.x, v.y, v.z)) * 180 / Math.PI;
   const handleDeg = elevation({ x: 0, y: 0.87, z: -0.5 });
-  // Reverted to 0 on Dec 25 (Derrick): the held blade runs straight up the handle again, exactly the pre-fpq pose.
-  assert.equal(xrSaberGripTiltDeg, 0);
-  for (const [frame, tiltDeg] of /** @type {const} */ ([[held, xrSaberGripTiltDeg], [tilted, 45]])) {
-    const renderPoses = xrRenderEquipmentPoses(frame);
-    for (const [index, side] of /** @type {const} */ ([[0, "left"], [1, "right"]])) {
-      const capsule = resolveSaberCapsule(frame.equipmentPoses[index]), along = capsule.axis;
-      // Grip -Z tilted tiltDeg toward grip -Y (at 45: out of the top of the fist, 15 deg above the forearm).
-      assert.ok(Math.abs(elevation(along) - (handleDeg - tiltDeg)) < 1e-6 && Math.abs(along.x) < 1e-9 && along.z < 0, `${side} blade at ${tiltDeg} deg ${JSON.stringify(along)}`);
-      // The hilt (first 0.18 of the 0.75-unit model and collider) is centred on the grip origin, the fist centroid.
-      const grip = xrPointToJudge(flow, at[side]), hiltHalf = 0.09 * frame.equipmentPoses[index].scale;
-      const hilt = { x: capsule.start.x + along.x * hiltHalf, y: capsule.start.y + along.y * hiltHalf, z: capsule.start.z + along.z * hiltHalf };
-      assert.ok(Math.hypot(hilt.x - grip.x, hilt.y - grip.y, hilt.z - grip.z) * flow.cellMetres < 1e-9, `${side} hilt centre ${JSON.stringify(hilt)} on the grip ${JSON.stringify(grip)} at ${tiltDeg} deg`);
-      assert.ok(Math.abs(Math.hypot(capsule.end.x - grip.x, capsule.end.y - grip.y, capsule.end.z - grip.z) * flow.cellMetres - xrSaberTipFromGripM) < 1e-9, "tip still 1 m from the grip");
-      // What you see is what hits: the renderer draws the same anchor (at its measured depth) and orientation.
-      assertQuatClose(renderPoses[index].orientation, frame.equipmentPoses[index].orientation, `${side} render orientation at ${tiltDeg} deg`);
-    }
+  // Derrick's Dec 25 Quest 3 tuning (the 45 deg tilt was rejected).
+  assert.deepEqual(xrSaberGripPose, { pitchDeg: 0, yawDeg: 0, rollDeg: -180, offsetCm: 6 });
+  assert.ok(Object.isFrozen(xrSaberGripPose));
+  assert.deepEqual(xrEquipmentFrame({ ...base, controllers: both, saberGrip: xrSaberGripPose }), held, "the live default is xrSaberGripPose");
+  const renderPoses = xrRenderEquipmentPoses(held);
+  for (const [index, side] of /** @type {const} */ ([[0, "left"], [1, "right"]])) {
+    // The tuning page's formula (d1f1c79d saberGripRotation): judge grip x euler(-pitch, yaw*m, roll*m) x SABER_GRIP_OFFSET, m = -1 on the right.
+    const mirror = side === "right" ? -1 : 1, { pitchDeg, yawDeg, rollDeg, offsetCm } = xrSaberGripPose;
+    const expected = multiplyEquipmentQuaternions(xrOrientationToJudge(flow, fist), multiplyEquipmentQuaternions(equipmentEulerDegreesToQuaternion({ x: -pitchDeg, y: yawDeg * mirror, z: rollDeg * mirror }), equipmentEulerDegreesToQuaternion({ x: 0, y: 90, z: 0 })));
+    assertQuatClose(held.equipmentPoses[index].orientation, expected, `${side} tuned orientation`);
+    // Roll about the handle leaves the blade straight up the handle, as at 0.
+    const capsule = resolveSaberCapsule(held.equipmentPoses[index]), along = capsule.axis, old = resolveSaberCapsule(straight.equipmentPoses[index]);
+    assert.ok(Math.abs(elevation(along) - handleDeg) < 1e-6 && Math.abs(along.x) < 1e-9 && along.z < 0, `${side} blade ${JSON.stringify(along)}`);
+    // The hilt centre (first 0.18 of the 0.75-unit model and collider) sits 6 cm up the blade from the grip, the
+    // fist centroid, where the straight pose had it; the tip is 1.06 m from the grip.
+    const grip = xrPointToJudge(flow, at[side]), hiltHalf = 0.09 * held.equipmentPoses[index].scale;
+    const hiltOf = (/** @type {typeof capsule} */ c) => ({ x: c.start.x + c.axis.x * hiltHalf, y: c.start.y + c.axis.y * hiltHalf, z: c.start.z + c.axis.z * hiltHalf });
+    const hilt = hiltOf(capsule), oldHilt = hiltOf(old), shift = offsetCm / 100 / flow.cellMetres;
+    assert.ok(Math.hypot(oldHilt.x - grip.x, oldHilt.y - grip.y, oldHilt.z - grip.z) * flow.cellMetres < 1e-9, `${side} straight hilt on the grip`);
+    assert.ok(Math.hypot(hilt.x - oldHilt.x - along.x * shift, hilt.y - oldHilt.y - along.y * shift, hilt.z - oldHilt.z - along.z * shift) * flow.cellMetres < 1e-9, `${side} hilt centre ${JSON.stringify(hilt)} 6 cm up the blade from ${JSON.stringify(oldHilt)}`);
+    assert.ok(Math.abs(Math.hypot(capsule.end.x - grip.x, capsule.end.y - grip.y, capsule.end.z - grip.z) * flow.cellMetres - (xrSaberTipFromGripM + 0.06)) < 1e-9, "tip 1.06 m from the grip");
+    // What you see is what hits: the renderer draws the same anchor (at its measured depth) and orientation.
+    assertQuatClose(renderPoses[index].orientation, held.equipmentPoses[index].orientation, `${side} render orientation`);
+    for (const k of /** @type {const} */ (["x", "y"])) assert.ok(Math.abs(renderPoses[index].anchor[k] - held.equipmentPoses[index].anchor[k]) < 1e-12, `${side} render anchor ${k}`);
+    assert.ok(Math.abs(renderPoses[index].anchor.z - held.judgeDepth[side]) < 1e-12, `${side} render anchor at the measured depth`);
+    // Old captures' pitch-only poses: at 45 the blade leans toward the arm with the hilt on the grip.
+    const t = resolveSaberCapsule(tilted.equipmentPoses[index]), th = hiltOf(t);
+    assert.ok(Math.abs(elevation(t.axis) - (handleDeg - 45)) < 1e-6 && Math.abs(t.axis.x) < 1e-9 && t.axis.z < 0, `${side} 45 deg blade ${JSON.stringify(t.axis)}`);
+    assert.ok(Math.hypot(th.x - grip.x, th.y - grip.y, th.z - grip.z) * flow.cellMetres < 1e-9, `${side} 45 deg hilt on the grip`);
   }
-  for (const index of [0, 1]) {
-    // At 0 the held pose is exactly the tracked-hand pose (blade along the fingers / handle, same root offset).
-    assertQuatClose(held.equipmentPoses[index].orientation, hand.equipmentPoses[index].orientation, "held vs tracked-hand orientation");
-    for (const k of /** @type {const} */ (["x", "y", "z"])) assert.ok(Math.abs(held.equipmentPoses[index].anchor[k] - hand.equipmentPoses[index].anchor[k]) < 1e-12, `held vs tracked-hand anchor ${k}`);
-    assert.ok(Math.abs(elevation(resolveSaberCapsule(hand.equipmentPoses[index]).axis) - handleDeg) < 1e-6, "tracked hands keep the blade along the fingers");
-  }
+  // Pitch 0 (pre-tuning captures) is exactly the tracked-hand pose; tracked hands ignore the held pose.
+  assert.deepEqual(straight.equipmentPoses, hand.equipmentPoses);
+  assert.deepEqual(straight.judgeDepth, hand.judgeDepth);
+  assert.deepEqual(xrEquipmentFrame({ ...base, saberGrip: pitchOnly(45) }), hand, "tracked hands ignore saberGrip");
+  for (const index of [0, 1]) assert.ok(Math.abs(elevation(resolveSaberCapsule(hand.equipmentPoses[index]).axis) - handleDeg) < 1e-6, "tracked hands keep the blade along the fingers");
+  // Boxing ignores the saber pose, held or tracked.
+  for (const controllers of [both, undefined]) assert.deepEqual(xrEquipmentFrame({ ...base, mode: "boxing", controllers, saberGrip: pitchOnly(45) }), xrEquipmentFrame({ ...base, mode: "boxing", controllers }));
+  assert.throws(() => xrEquipmentFrame({ ...base, controllers: both, saberGrip: { ...xrSaberGripPose, offsetCm: Number.NaN } }), /xr_saber_grip_invalid/);
+  assert.throws(() => xrEquipmentFrame({ ...base, controllers: both, saberGrip: /** @type {any} */ ({ pitchDeg: 0 }) }), /xr_saber_grip_invalid/);
 });
