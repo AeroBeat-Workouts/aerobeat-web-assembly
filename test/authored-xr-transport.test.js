@@ -111,7 +111,7 @@ function harness(t) {
   };
   const timeline = createAuthoredTransitionTimeline({ schema: 'aerobeat.musical-variants', schemaVersion: 3, plannerVersion: '3.0.0', durationMs: 60000, plans: [modePlan, headingPlan], stanceActions: [] });
   const prepared = { graph, packageId: flow.packageId, generation: 1, flow, boxing, timeline, segments: [{ startMs: 0, endMs: 10000, content: flow }, { startMs: 10000, endMs: 40000, content: boxing }, { startMs: 40000, endMs: Infinity, content: flow }] };
-  const imports = { playCountdown, xrGloveScale, xrGloveMetresPerModelUnit, xrCalibrationFromHead, restoreXrBodyMetrics, authoredContentAt, authoredFrameSongMs, authoredTransitionStateAt, authoredXrLaneState, activeWorkoutHand, gameplayRulesetIds, flowGameplayRulesetIds, boxingGameplayRulesetIds, equipmentColliderAnchors, xrRenderEquipmentPoses, xrModeCalibration, xrRendererRig, xrTposeCalibration,
+  const imports = { playCountdown, xrCalibrationFromHead, restoreXrBodyMetrics, authoredContentAt, authoredFrameSongMs, authoredTransitionStateAt, authoredXrLaneState, activeWorkoutHand, gameplayRulesetIds, flowGameplayRulesetIds, boxingGameplayRulesetIds, equipmentColliderAnchors, xrRenderEquipmentPoses, xrModeCalibration, xrRendererRig, xrTposeCalibration,
     xrEquipmentFrame: options => { samples.push(options); return xrEquipmentFrame(options); },
     XR_TPOSE_HOLD_MS: 1000, XR_LOSS_PAUSE_MS: 300,
     // Unrelated visual tuning/UI adapters have no bearing on gear construction.
@@ -128,7 +128,9 @@ function harness(t) {
     syncXrBoxingPresentationConfig() {},
     rendererFrame: () => ({ presentation: game.getSnapshot().selectedVariant.mode === 'flow' ? 'flow' : 'boxing_collider' })
   };
-  for (const name of ['authoredTransitionsForContent', 'authoredSessionAt', 'authoredXrCalibrationForFrame', 'equipmentModeForSession', 'resolveEquipmentPoses', 'xrGloveFrameOptions', 'xrPlayFrame', 'renderGameplay']) host[name] = method(name, imports);
+  for (const name of ['authoredTransitionsForContent', 'authoredSessionAt', 'authoredXrCalibrationForFrame', 'equipmentModeForSession', 'resolveEquipmentPoses', 'xrPlayFrame', 'renderGameplay']) host[name] = method(name, imports);
+  // The production one-line method does not fit this extractor's closing-brace rule; same body here.
+  host.xrGloveFrameOptions = (mode, calibration) => ({ ...(mode === 'boxing' ? { scale: xrGloveScale(calibration, xrGloveMetresPerModelUnit()) } : {}), controllers: { left: host.xrHandSources?.left === 'controller', right: host.xrHandSources?.right === 'controller' } });
   return { host, graph, game, body, grips, head, samples, rigs, renders, calibrationId };
 }
 
