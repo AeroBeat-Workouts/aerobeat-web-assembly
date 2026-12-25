@@ -2,7 +2,9 @@
 
 **Dec 25, 8:35 AM ET — 0ruxr #1380 (81cf): r9y3j staged, not installed.** Assembly 8da6c29a on Preview with renderer 3b7e91f5 and unchanged UI bfb876ed built D41lr-yT. Guest Preview and all four silent camera and emulated VR scoring runs passed. Core 252/255 retained only the three of78j failures. Onboarding passed 32/32, haptics passed 15/15 on both builds and bomb feedback passed 3/3.
 
-Next: verify forced explosions and vignette. Vite rejected validator-created dependency links before launching VR. Retry only that check after removing those two scratch links; retain fingerprint checks. Evidence: `.review/bomb25/{build.log,feedback.log,diagnosis.md,forced.log}`. Require fresh QA and Coordinator clearance before install, then served hashes, Guest and installed VR scoring. Continue eixjv → of78j → fpq → rtk.
+8:39 AM ET: Fresh independent QA gave GO for staged r9y3j. Source emulated VR showed explosions on 230/230 frames for 33 forced contacts. The reviewer saw the hazard vignette in shots 0 and 2 and readable notes. No new shader links after startup. This is not physical headset or installed proof. Moving validator links to the common scratch parent restored import resolution without changing fingerprint checks. Four package hashes and install preflight passed after restoring two sparse-checkout icons. Evidence: `.review/bomb25/{build.log,feedback.log,diagnosis.md,feedback/shots,feedback/no-shots.json,preflight.log}`.
+
+Next: Coordinator clearance requested. After clearance install Assembly only, check served hashes, Guest and installed VR scoring. Continue eixjv → of78j → fpq → rtk.
 
 **Dec 25, 8:22 AM ET — 0ruxr #1380 (81cf): installed Preview verified.** On emulated phone, 35d5 passed Guest Home → Preview → song editor → Close → Settings → Global, then Library → Daily → first result → Preview. Confirmed build Ln7x5gMh, Global selected, and Library highlighted over dimmed Preview in `phone-proof-driver/installed-Ln7x5gMh-game/{guest.log,board.png,library-preview-menu.png}`. This proves navigation, not populated scores. Slot returned.
 
