@@ -90,30 +90,28 @@ export function searchScreenModel(view, imageFor, query = view.query ?? '', typi
 }
 
 export function renderSearchV2(kit, initial, actions) {
-  let view = initial, draft = initial.query ?? '', typing = false, removed = false, epoch = 0, submitted = 0, body;
+  let view = initial, draft = actions.initialDraft ?? initial.query ?? '', typing = false, removed = false, epoch = 0, submitted = 0, body;
   let facets = initial.searchFacets ?? initial.searchPosition?.facets ?? {};
   // t8lvo: the host keeps the athlete's local filters for the next visit to Search.
   let facetTab = initial.searchFilter ?? null;
   const keepFacets = (next, key = facetTab) => { facets = next; facetTab = key; actions.rememberFacets?.(facets, facetTab); };
   const model = () => view.model ?? { ...searchScreenModel(view, actions.imageFor, draft, typing, facets), submitted };
   const refresh = () => { if (!removed) body?.update(model()); };
+  const submitDraft = (finish = refresh) => {
+    if (removed) return;
+    const query = draft;
+    submitted++;
+    finish();
+    actions.rememberDraft?.(undefined);
+    actions.search?.(query);
+  };
   const requestQuery = actions.requestQuery && ((value, part, input) => {
-    // The VR keyboard searches only from Enter; flat typing searches after a pause.
-    const live = !kit.menu?.xr?.active;
     const token = ++epoch; typing = true; draft = value; refresh();
-    let timer, sent;
-    function send(query) {
-      clearTimeout(timer);
-      if (query === sent && !view.error) return;
-      sent = query;
-      actions.search?.(query);
-    }
     const active = () => !removed && token === epoch && typing;
     let cleanup = null, closed = false;
     const close = () => {
       if (closed) return; closed = true;
-      clearTimeout(timer);
-      // Like the system keyboard, hiding keeps the typed value without searching.
+      // Hiding keeps the typed value without searching.
       if (token === epoch) { epoch++; typing = false; }
       cleanup?.(); refresh();
     };
@@ -123,19 +121,13 @@ export function renderSearchV2(kit, initial, actions) {
           if (!active() || typeof value !== 'string') return;
           draft = value.slice(0, 256);
           // VR: the keyboard readout shows the text; results stay put until Enter.
-          if (!live) return;
-          refresh();
-          clearTimeout(timer);
-          timer = setTimeout(() => { if (active()) send(draft); }, 1500);
+          if (!kit.menu?.xr?.active) refresh();
         },
         onSubmit(value, { entered = false } = {}) {
           if (!active()) return;
-          if (entered) submitted++;
-          const query = typeof value === 'string' ? value.slice(0, 256) : draft;
-          close();
-          // Leaving the field unchanged keeps the results; searching again would blank them first.
-          if (!entered && !view.error && query.trim() === String(view.query ?? '').trim()) return;
-          send(query);
+          if (typeof value === 'string') draft = value.slice(0, 256);
+          if (entered) submitDraft(close);
+          else { actions.rememberDraft?.(draft); close(); }
         },
         onCancel() { if (active()) close(); },
       });
@@ -146,6 +138,7 @@ export function renderSearchV2(kit, initial, actions) {
   return withPrimaryChrome(kit, initial, actions, 'search', () => {
     body = createSearchScreen({ kit }, { model: model(), actions: {
       requestQuery,
+      submitQuery: () => submitDraft(),
       selectFilter(key, id, part, input) {
         if (key === 'tag') { facetTab = 'tag'; actions.rememberFacets?.(facets, facetTab); return actions.setTags?.(id === '' ? [] : view.tags?.includes(id) ? view.tags.filter(t => t !== id) : [...(view.tags ?? []), id], part, input); }
         if (!['genre', 'artist', 'creator', 'time', 'source'].includes(key)) return;

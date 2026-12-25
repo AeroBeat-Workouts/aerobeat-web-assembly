@@ -2315,6 +2315,7 @@ function showRound5(route, supplied = null, actions = null) {
   if (kitHost?.open) kitHost.close();
   if (menu.hidden) menu.setHidden(false);
   if (route === "weekly-goal" && previousRoute !== route) vertical.goalEntry = previousRoute === "settings" ? "settings" : "home";
+  if (route !== 'search' || previousRoute !== 'search') vertical.searchDraft = undefined;
   vertical.route = route;
   if (historyRoutes.includes(route) && !auth.athlete?.ageRequired) completion.ensure(musicIdentity());
   const commitCovers = state.coverCache?.beginRoute({ keepHomeTiles: previousRoute === 'home' && route === 'preview' });
@@ -2395,6 +2396,9 @@ function showRound5(route, supplied = null, actions = null) {
       });
       screen = renderSearchV2(kit, view, {
         requestQuery: entry.requestQuery, imageFor: menuArtwork, loadMore: controller.loadMore,
+        // Closing a phone keyboard can rebuild Search before the next tap.
+        initialDraft: vertical.searchDraft,
+        rememberDraft(value) { vertical.searchDraft = value; },
         rememberFacets: (facets, tab) => { vertical.searchFacets = { facets, tab, results: controller.snapshot.results }; },
         searchActions: {
           rememberPosition(filter, row, facets) { vertical.searchPosition = { filter, row, facets, results: controller.snapshot.results }; },
