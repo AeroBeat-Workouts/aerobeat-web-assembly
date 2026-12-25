@@ -2,7 +2,11 @@
 
 Dec 18, 2026 · aerobeat-web-assembly-xyquq #1933 · owner session-a6479cff-da53-4f1a-9b6c-ea32ca4227c1 for bb75 · goal cap Maximum safe integer. Derrick approved feia6 at 10:46 AM ET; approval and Create correction recorded verbatim and summarized respectively on xyquq. Build approved by bb75. Backend 2 confirmed the installed API at 5:44 PM ET: 4fcda894, revision 0e4791d8-8b6a-40bb-9e2a-5847336f332f, health 6/6 before and after. Both Latest Guest Preview and Search checks passed. Mix points and whole-song accuracy verified locally. 467 integrated 79288db6 in 878a3fc7. Next: confirm served Mix Results and capture scheduled playlist Results, reopened Personal and matching Global response/render (55fdl #1904 and 55fdl.3 #1911). Installed score retention, authorized uploads and catalog reconciliation remain open. Accuracy explained (owum2); no scoring change. Spark-D synthetic upload and score retention passed locally. No Pico builds or services tonight. Guest Search 570 completed on local Game 5bad5295 with installed reads. Review the scored flow independently before asking 467 to publish. Keep synthetic score writes on the isolated local service only. Keep playlist boards accessible. Bases from 467: Game 2609a820, SDK 4a9e8d42, Demo adb14347. Topic review/xyquq-song, Demo review/xyquq-demo. No deployment or independent shared workouts.
 
-## Current work — Dec 25, 11:37 AM ET
+## Current work — Dec 25, 11:45 AM ET
+
+**b6yhq #2286: write pass started at 11:44 AM ET. Do not start another process.** bb75 relayed Derrick’s 11:40 AM ET approval: “For the song database update regarding updating lengths, thats approved, and your pre-approved if you need to rerun this capture in the future”. Same limits only. No increase to the approved spend. `ce8dafc` with isolated preset 1.2.3, fresh technical GO and reduced limits below. Detached Pico user unit `a647-b6yhq-write-1225.service`, job `bash-17`, nice 19, restart disabled. Stop on Pico heap ≥2.8 GB. At 11:46 AM ET all first ten writes verified: three measured and seven unusable, 60 write units. Reported to bb75. Collect final counts from `.e5-recovery/b6yhq-20261225/write-ce8dafc/write.log`. No schedule or package writes.
+
+## Inventory result — Dec 25, 11:37 AM ET
 
 **b6yhq #2286: read-only scan spent. No restart or write authorization.** The corrected selection found 9,247 complete families and 9,247 eligible bases. Sent the count and first ten map IDs to bb75 for Derrick’s separate write decision. Do not repeat the inventory.
 
