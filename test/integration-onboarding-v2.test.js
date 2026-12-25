@@ -75,6 +75,14 @@ test('a computer starts with Webcam and Mouse, gains VR when XR reports it, and 
   assert.equal(f.find('setup-show-all'),undefined);f.screen.update(f.view);assert.equal(shown().length,4,'stays open');
   f.press('setup-vr');assert.deepEqual(f.calls,[['selectInput','vr']]);
 });
+test('a phone that reports Cardboard VR still starts without VR or AR; Show all options reveals both',async t=>{
+  const {arDevice}=await import('../src/integration/ar-device.js'),kind=arDevice.kind;t.after(()=>{arDevice.kind=kind;});
+  arDevice.kind=()=>'handheld';
+  const f=fixture('setup',{},{width:412,height:915});t.after(()=>f.cleanup());f.menu.xr.available=true;f.screen.update();
+  for(const id of ['vr','ar'])assert.equal(f.find(`setup-${id}`),undefined,id);
+  assert.match(text(f,'setup-mouse'),/Touch/);
+  f.press('setup-show-all');for(const id of ['vr','ar'])assert.ok(f.find(`setup-${id}`),id);
+});
 for(const [name,width,height] of [['computer',1600,1000],['phone',412,915],['small phone',360,640],['tablet',820,1180]])
   test(`every default choice and Show all options fit without scrolling: ${name}`,t=>{
     const f=fixture('setup',{},{width,height});t.after(()=>f.cleanup());
