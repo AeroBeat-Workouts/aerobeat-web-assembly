@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**Dec 25, 6:40 AM ET — 0ruxr #1380 (81cf): Installed Recent history passed; Guest VR remains open.** 9d8e reports synthetic signed-in desktop 4/4 and emulated VR 8/8. Guest VR passed 7/8 with three saber texture errors. 9d8e retains Cookie slot 1 for a logged Guest rerun. Both hosted saber models match the package. The three images are embedded in the unchanged Setup model. This does not prove browser decoding. See `.review/recent25/guest-textures.md`. Resolve the result and confirm slot return before Home admission.
+
+35d5 confirmed Preview inputs. UI d5a4799 through d7802c4 excluding plans and Assembly e8438c77 through 159b43a6 both passed patch identity and dry-run checks. Apply only after Home installed Guest passes. Give 35d5 separate installed checks for Home and Preview.
+
 **Dec 25, 6:25 AM ET — 0ruxr #1380 (81cf): Recent #2278 installed.** Assembly `menu-integration` advanced to 0bea7eb4. UI remains e3a6afab. All four served hashes and installed Guest Preview passed on DCO3_CNc. The deploy pause cleared. Do not reinstall. 9d8e now has Cookie slot 1 for installed history verification. When returned, run `.review/home25/admit.sh` once for ghtoh #2313, collect staging and package, then run `home.sh` and fresh review before publishing.
 
 The load delay cleared. Staged emulated VR history and Guest passed 8/8 each. Fresh independent review gave GO after inspecting the build captures, source, workout results and exact parent failures. The history driver uses synthetic data and checks request paths, not all bodies. It does not prove signed live accounts or physical headset behavior. A simpler timestamp comparison was suggested only if it preserves ordering for missing dates. Evidence: `.review/recent25/history/`, `publish-check.log`, `edge.log`, `installed.log`. Tracker: 81cf `bpla8-staged` passed; `bpla8-installed` awaits 9d8e.
