@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**Dec 24, 9:28 PM ET — Installed mobile checks passed (81cf, 0ruxr #1380).** On 9144c5b2, 35d5 verified Guest Home, scrolling, menu and Search on emulated Android at 412×810 (`phone-proof-driver/installed-9144c5b2/`). 9d8e verified phone Setup and gestures 7/7, Search with keyboard resize 10/10 and without 9/9, simulated headset AR choice 3/3 and emulated VR keyboard 4/4. The phone runner now opens the menu first. See `installed-9144c5b2/live2.guard` and `live1.log` in the gtj6w evidence folder. Physical Moto remains open.
+
+Cookie started building renderer-only da9d9ad6 (`.review/sign24`, bash-576). Check four workouts, six sign cases and fresh review before publishing. Return slot 2 to 4a82 after postflight. Confirmed order from bb75: xkj71, 74sqq cc6ac76e, x9mdl 8bf4e7ed, rpop4 133d5e04, #461 xud3, then tjkri once cleared. Separate steps and fresh reviewer for each.
+
 **Dec 24, 9:08 PM ET — Phone stack installed (81cf, 0ruxr #1380).** Latest serves 9144c5b2 / UI ae117c9b (`integration-Deyw-z_-.js`). Four served files matched, pause cleared and installed Guest reached Preview. Notified bb75, 35d5 and 9d8e. Mobile Lead owns installed phone proof and Moto instructions. Cookie slot 2 returned to 4a82. Next: restack only renderer 3d95c738 on 9144c5b2 and check six sign cases when the slot returns. No UI push in that step.
 
 Fresh foreground reviewer gave GO at 9:06 PM ET after inspecting `.review/moto24` Setup, Home, touch and workout evidence. Phone and desktop Setup passed, portrait Home fit, Preview drag moved 162 px without selecting, tap opened the song. All 119 tests and four silent workouts passed. Search and simulated headset AR proof in supplier `search-final/proof4.log` predates Home. This does not confirm a physical Moto or headset. Tracker keys xnzz8-play, wa2u5-play, afora-play, 6ddo6-play and p1yzv-installed.
