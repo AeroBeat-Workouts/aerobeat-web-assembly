@@ -64,7 +64,7 @@ const Native = vm.runInNewContext(`class Native { ${methods} ${end} }; Native`, 
   libraryPackageTarget: () => ({ difficultyId: 'Easy' }), difficultyLevels: { Easy: 2 }, songActivity, hostedSongStats, songAwards, workoutGrade,
   recordAdaptiveSong: () => ({ counted: true, ratingKey: 'flow-vr', songSeconds: 90, accuracy: 90, avgStars: 3, rating: { before: 1, after: 2 } }),
 });
-function finish({ metadata = packages, signedIn = true, eligible = true, adaptive = true, standalone, selectedVariant, kneePlans, provider, chartSwaps, songFever, hazardOutcomes, mixed = false, scorePartitions = gameplay.scorePartitions } = {}) {
+function finish({ reason = 'completed', metadata = packages, signedIn = true, eligible = true, adaptive = true, standalone, selectedVariant, kneePlans, provider, chartSwaps, songFever, hazardOutcomes, mixed = false, scorePartitions = gameplay.scorePartitions } = {}) {
   const posts = [], game = new Native();
   game.setSongLeaderboard(eligible ? { id: '570', provider, context: 'workout', ...standalone } : null);
   Object.assign(game, {
@@ -78,8 +78,8 @@ function finish({ metadata = packages, signedIn = true, eligible = true, adaptiv
     adaptiveRun: adaptive ? { plan: {}, finish: () => ({ counted: true }) } : null, songLeaderboard: game.nextSongLeaderboard,
     athleteApi: signedIn ? { postPlay: async event => posts.push(event) } : null,
   });
-  game.finishAdaptiveSong('completed'); // adaptive frame
-  game.finishAdaptiveSong('completed'); // hosted retirement
+  game.finishAdaptiveSong(reason); // adaptive frame
+  game.finishAdaptiveSong(reason); // hosted retirement
   return { posts, game };
 }
 
@@ -263,6 +263,15 @@ test('a completed fixed track without ranking metadata records private history o
   assert.equal(posts[0].playlist, undefined);
   assert.equal(game.songPost.id, '570');
   assert.equal(finish({ adaptive: false, metadata: [], eligible: false }).posts.length, 0);
+});
+
+test('a stopped standalone song names its workout; a stopped playlist track does not', () => {
+  const standalone = { song: 'beatsaver:570', playlist: 'beatsaver:570', completionId: 'run-1' };
+  const [stop] = finish({ standalone, reason: 'stopped' }).posts;
+  assert.deepEqual([stop.song, stop.playlist, stop.completionId, stop.context, stop.completed, stop.durationSec, stop.leaderboard],
+    ['beatsaver:570', 'beatsaver:570', 'run-1', 'workout', false, 90, undefined]);
+  const [track] = finish({ reason: 'stopped' }).posts;
+  assert.deepEqual([track.completed, track.playlist, track.completionId], [false, undefined, undefined]);
 });
 
 test('guest, unranked and metadata-free plays retain normal results without a song entry', () => {
