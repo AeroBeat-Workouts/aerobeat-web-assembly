@@ -1,5 +1,11 @@
 # Latest shared-screen release candidate
 
+**Dec 25, 8:17 AM ET — 0ruxr #1380 (81cf): be65s Preview installed on Latest Game.** 35d5 has Cookie slot 1 for installed Guest Home and Library Daily → Preview and hamburger checks. Confirm that evidence before moving to r9y3j. Assembly menu-integration 4a167fea and UI main bfb876ed preserve the supplier patches exactly on installed Home. Four served hashes matched. Installed Guest reached Preview on Ln7x5gMh without page errors.
+
+Fresh independent review gave GO for the staged build. Both emulated phones passed 9/9 on the continuous playlist, Settings and scoreboard page. Desktop and emulated VR passed 5/5 each with identical Preview screenshots to Home. Global scores were unavailable and the 320px capture showed tabs, not the whole score body. Four short synthetic workouts scored. Core 252/255 retained only the three of78j failures. Fixed the test label to read the candidate revision from latest.json and repeated Guest on unchanged bytes. Evidence: `.review/preview25/{results,shots,staged.log,installed.log,edge.log}`; rows `be65s-staged` and `be65s-installed`.
+
+bb75 cleared the restart. After a self-triggered memory stop, resume after two heap readings under 2,600 MB five minutes apart. An explicit PAUSE still requires bb75 RESUME.
+
 **Dec 25, 7:52 AM ET — 0ruxr #1380 (81cf): installed Home #2313 passed.** 35d5 returned Cookie slot 1. Confirmed `phone-proof-driver/installed-CTSoEyPQ-game/guest.log`: ten covers, width 122, no arrows. Swiping Dec 25 to Dec 23 preserved vertical position. Guest menus and live Search passed. No physical phone claim.
 
 Next: base-only be65s restack on 0bea7eb4 / 29193011. No product edits yet. Pico reached 2,829 MB heap at 7:47 AM ET and fell to 2,464 MB at 7:52 AM ET. Asked bb75 about restart after this threshold stop. `.review/preview25/preview-run.sh` is prepared, syntax checked only.
