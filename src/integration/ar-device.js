@@ -8,7 +8,8 @@ export function createArDevice(nav = globalThis.navigator) {
   const agent = String(nav?.userAgent ?? '');
   const handheld = !HEADSET.test(agent) && (HANDHELD.test(agent) ||
     // iPads and Android tablets in desktop mode name a Mac or Linux PC, but have a touch screen.
-    (/Macintosh|X11; Linux/.test(agent) && nav.maxTouchPoints > 1));
+    // Intel Linux PCs with a touch screen (Legion Go) say x86 here; Android Chrome always says "Linux armv81".
+    (/Macintosh|X11; Linux/.test(agent) && nav.maxTouchPoints > 1 && !/^Linux (x86_64|i\d86)/.test(nav.platform ?? '')));
   let headset = HEADSET.test(agent);
   const ready = handheld && nav.userAgentData?.getHighEntropyValues
     ? nav.userAgentData.getHighEntropyValues(['formFactors']).then((/** @type {any} */ v) => { if (v?.formFactors?.includes('XR')) headset = true; }, () => {}) : Promise.resolve();
