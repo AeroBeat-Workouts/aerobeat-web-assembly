@@ -241,6 +241,21 @@ async function press(key, direct = inXr) {
   }
   await sleep(900);
 }
+/** The in-game HUD and pause parts have no onSelect: point the right controller at the part and hold the trigger. */
+async function pressVr(key) {
+  if (!await ready(key, 60_000)) throw new Error(`no part ${key} on ${await route()}: ${(await keys()).join(',')}`);
+  await page.evaluate(k => {
+    const x = /** @type {any} */ (window).__integration, d = /** @type {any} */ (window).__xrDevice, c = d.controllers.right;
+    const part = [...x.round5.kit.items].find(q => q.key === k && q.alive && !q.removing), r = x.menu.context.camera.parent.getPosition(), h = d.position;
+    c.position.set(h.x + 0.18, h.y - 0.35, h.z - 0.25);
+    const t = part.root.getPosition(), v = { x: t.x - r.x - c.position.x, y: t.y - r.y - c.position.y, z: t.z - r.z - c.position.z };
+    const l = Math.hypot(v.x, v.y, v.z), q = [v.y / l, -v.x / l, 0, 1 - v.z / l], n = Math.hypot(...q);
+    c.quaternion.set(...q.map(e => e / n));
+  }, key);
+  await sleep(400);
+  const trigger = v => page.evaluate(value => /** @type {any} */ (window).__xrDevice.controllers.right.updateButtonValue('trigger', value), v);
+  await trigger(1); await sleep(800); await trigger(0); await sleep(900);
+}
 const shot = name => page.screenshot({ path: path.join(outDir, `${name}.png`), timeout: 60_000 }).catch(e => log('screenshot', name, e.message));
 
 async function open() {
@@ -319,9 +334,9 @@ try {
   const playingQuit = await until(([slot, sec]) => /** @type {any} */ (window).__radio.samples.some(s => s.slot === slot && s.state === 'playing' && s.clockMs >= sec * 1000), [QUIT_SLOT, QUIT_AFTER_SEC], (PITCH_SEC + 40) * 1000);
   if (!step(`slot ${QUIT_SLOT} plays`, playingQuit, JSON.stringify(await sessionState()))) throw new Error('no song to quit');
   await shot('slot3-before-quit');
-  await press('hud-pause');
+  await pressVr('hud-pause');
   step('the pause button pauses the song', await until(() => /** @type {any} */ (window).__integration.game.graph.gameplay.getSnapshot().session.state === 'paused_manual', null, 15_000), JSON.stringify(await sessionState()));
-  await press('pause-exit');
+  await pressVr('pause-exit');
   step('Exit on the pause panel quits', await until(() => /** @type {any} */ (window).__integration.state.mode === 'menu', null, 60_000), JSON.stringify(await sessionState()));
   step('quit posts', await waitPosts(4, 20_000));
   await sleep(5000); // nothing may post after the quit
