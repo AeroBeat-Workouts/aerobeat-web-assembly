@@ -6,6 +6,7 @@
 // Run (needs a built dist-integration, ffmpeg and Playwright's Chromium):
 //   npx vite build --config vite.integration.config.js
 //   node scripts/e2e-radio-local.mjs [--dist <dir>] [--port 5173] [--gpu] [--headed] [--chromium <path>]
+//   node scripts/e2e-radio-local.mjs --only quit      short run of the quit check below (same options)
 //   node scripts/e2e-radio-local.mjs --self-check     schedule and assertion math only; no browser
 //
 // Slots (44 s audio in 45 s slots, 10 s apart):
@@ -14,6 +15,8 @@
 //   2  whole, ends on its own            -> completed post
 //   3  quit during the song              -> partial, not completed
 //   11 a new run on the last slot, ends by itself -> completed post; Recent checked before and after a reload
+// --only quit uses 90 s songs: tune in before slot 0, play at least 60 s of the whole song, pause with the
+// stick click and Quit -> one post, partial and not completed; Recent checked before and after a reload.
 // Exit code 0 only when every check passes.
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -35,7 +38,13 @@ const flag = (/** @type {string} */ name) => {
 // ---------- fixture schedule and expectations (pure) ----------
 const API = 'https://api.aerobeat-workouts.com';
 const STATION = 'warm-up-wave';
-const AUDIO_SEC = 44, SLOT_SEC = 45, GAP_SEC = 10, PITCH_SEC = SLOT_SEC + GAP_SEC, FIRST_SLOT_SEC = 3600;
+const only = flag('only');
+if (only !== undefined && only !== 'quit') { console.log(`FAIL setup :: unknown --only ${only}; only "quit" is supported`); process.exit(1); }
+/** The self-check always uses the full run's song length. */
+const QUIT_ONLY = only === 'quit' && !flag('self-check');
+/** --only quit: one song long enough to quit after QUIT_ONLY_PLAYED_SEC. */
+const QUIT_ONLY_AUDIO_SEC = 90, QUIT_ONLY_PLAYED_SEC = 60;
+const AUDIO_SEC = QUIT_ONLY ? QUIT_ONLY_AUDIO_SEC : 44, SLOT_SEC = AUDIO_SEC + 1, GAP_SEC = 10, PITCH_SEC = SLOT_SEC + GAP_SEC, FIRST_SLOT_SEC = 3600;
 /** Station position in slot 0 when Tune in is pressed. */
 const JOIN_AT_SEC = 10;
 /** A whole song's audio may be this far from the station clock (software rendering). */
@@ -85,6 +94,22 @@ export function checkPosts(posts, seen) {
   return problems;
 }
 
+/** --only quit: one quit post for whole slot 0. `playedMs` is the audio clock when the run was quit. */
+export function checkQuitPost(posts, date, playedMs) {
+  const problems = [];
+  const check = (ok, text) => { if (!ok) problems.push(text); };
+  check(posts.length === 1, `expected 1 post, got ${posts.length}`);
+  const body = posts[0] ?? {};
+  const expected = { kind: 'song_play', context: 'radio', stationId: STATION, slot: 0, stationDate: date, song: 'beatsaver:e2e0', input: 'vr',
+    partial: true, completed: false, joinedAtSec: 0 };
+  for (const [key, value] of Object.entries(expected)) check(body[key] === value, `${key} is ${JSON.stringify(body[key])}, expected ${JSON.stringify(value)}`);
+  check(Number.isFinite(body.score?.points) && body.score.points >= 0, 'score.points missing');
+  check(Number.isInteger(body.durationSec) && body.durationSec >= QUIT_ONLY_PLAYED_SEC && body.durationSec < QUIT_ONLY_AUDIO_SEC - 2, `durationSec ${body.durationSec} is not the played part`);
+  check(playedMs >= QUIT_ONLY_PLAYED_SEC * 1000, `quit after ${playedMs} ms of song`);
+  for (const key of ['completionId', 'leaderboard', 'playlist', 'standalone', 'loadFailed']) check(body[key] === undefined, `must not send ${key}`);
+  return problems;
+}
+
 function selfCheck() {
   const day = Date.UTC(2026, 11, 25, 5), schedule = makeSchedule(day);
   assert.equal(schedule.date, '2026-12-25');
@@ -103,6 +128,12 @@ function selfCheck() {
   assert.deepEqual(checkPosts(good, seen), []);
   assert.equal(checkPosts([good[0], good[1], post(2, { partial: true, completed: false }), good[3]], seen).length, 2);
   assert.equal(checkPosts(good.slice(0, 3), seen).length, 1);
+  const quit = post(0, { durationSec: 63, partial: true, completed: false });
+  assert.deepEqual(checkQuitPost([quit], schedule.date, 62_500), []);
+  assert.equal(checkQuitPost([{ ...quit, partial: false, completed: true }], schedule.date, 62_500).length, 2);
+  assert.equal(checkQuitPost([{ ...quit, durationSec: 40 }], schedule.date, 40_000).length, 2, 'quit too early');
+  assert.equal(checkQuitPost([quit, quit], schedule.date, 62_500).length, 1);
+  assert.equal(checkQuitPost([], schedule.date, 62_500).length > 0, true, 'no post');
   console.log('self-check passed');
 }
 if (flag('self-check')) { selfCheck(); process.exit(0); }
@@ -307,25 +338,47 @@ async function checkRecent(when) {
   step(`the on-device Recent list holds no station play ${when} the reload`, !/station:|e2e\d/u.test(recent.device ?? ''), recent.device ?? 'empty');
 }
 
-try {
+async function pauseAndQuit() {
+  // VR pauses on the thumbstick click held for one second (stick-pause-hold.js); the HUD part is only a label.
+  const stick = v => page.evaluate(value => /** @type {any} */ (window).__xrDevice.controllers.right.updateButtonValue('thumbstick', value), v);
+  await stick(1); await sleep(1600); await stick(0); await sleep(900);
+  step('holding the stick click pauses the song', await until(() => /** @type {any} */ (window).__integration.game.graph.gameplay.getSnapshot().session.state === 'paused_manual', null, 15_000), JSON.stringify(await sessionState()));
+  await pressVr('pause-exit');
+  step('Exit on the pause panel quits', await until(() => /** @type {any} */ (window).__integration.state.mode === 'menu', null, 60_000), JSON.stringify(await sessionState()));
+}
+async function checkRecentAndTraffic() {
+  // Recent: station plays stay out, both from the server history and the on-device list.
+  await checkRecent('before');
+  inXr = false;
   await open();
   await setup();
-  const song = await page.evaluate(async () => {
-    const w = /** @type {any} */ (window), game = w.__integration.game;
-    const bytes = new Uint8Array(await (await fetch('__radio-e2e.zip')).arrayBuffer());
-    await game.importLocalZip(bytes);
-    const collection = game.libraryView.collections.find(c => c.songName === 'Synthetic Two');
-    if (!collection) return null;
-    const packageId = game.libraryView.selectedCollectionId === collection.collectionId ? game.libraryView.selectedPackageId : collection.difficulties[0].packageId;
-    return { collectionId: collection.collectionId, packageId, title: collection.songName };
-  });
-  if (!step('silent ZIP imports locally', Boolean(song), JSON.stringify(song))) throw new Error('no imported song');
-  await openLibrary(STATIONS_FILTER);
-  await page.evaluate(selection => /** @type {any} */ (window).__integration.stations.useLibrarySong(selection), song);
-  await press('search-result-0');
-  if (!await until(() => /** @type {any} */ (window).__integration.round5.route === 'station', null, 30_000)) throw new Error(`no station Preview, on ${await route()}`);
-  await sleep(2000); await shot('station-preview');
-
+  await checkRecent('after');
+  step('no 4xx or 5xx response', bad.length === 0, bad.join('; '));
+  step('no page error', errors.length === 0, errors.slice(0, 5).join('; '));
+  step('no external request attempted', blocked.size === 0, [...blocked].join(', '));
+}
+/** --only quit: tune in before slot 0, play the whole song for over a minute, pause and Quit. */
+async function quitOnly() {
+  skewMs = skewInto(schedule, 0, -30, Date.now());
+  await press('preview-workout-cta');
+  if (!step('tune in starts a run', await until(() => /** @type {any} */ (window).__integration.state.mode === 'game', null, 120_000))) throw new Error('tune in did not start');
+  const played = await until(sec => /** @type {any} */ (window).__radio.samples.some(s => s.slot === 0 && s.state === 'playing' && s.clockMs >= sec * 1000), QUIT_ONLY_PLAYED_SEC + 2, (QUIT_ONLY_PLAYED_SEC + 90) * 1000);
+  if (!step(`slot 0 plays at least ${QUIT_ONLY_PLAYED_SEC} s`, played, JSON.stringify(await sessionState()))) throw new Error('no song to quit');
+  step('nothing posts before the quit', posts.length === 0, `${posts.length} posts`);
+  await shot('before-quit');
+  await pauseAndQuit();
+  step('quit posts', await waitPosts(1, 20_000));
+  await sleep(5000); // nothing may post after the quit
+  await shot('after-quit');
+  const all = await page.evaluate(() => /** @type {any} */ (window).__radio);
+  const playedMs = Math.max(0, ...all.samples.filter(s => s.slot === 0 && s.state === 'playing').map(s => s.clockMs));
+  const problems = checkQuitPost(posts, all.samples.find(s => s.date)?.date, playedMs);
+  step('the post is partial and not completed', problems.length === 0, problems.join('; ') || JSON.stringify(posts[0]));
+  step('the whole song was played from its start', all.samples.every(s => s.slot === 0 && !(s.joinedAtMs > 0)), `${all.samples.length} samples`);
+  if (await ready('results-home', 10_000)) await press('results-home');
+  await checkRecentAndTraffic();
+}
+async function fullRun() {
   // 1. Join mid-song. The clock is moved just before the press; tune-in resamples it.
   skewMs = skewInto(schedule, 0, JOIN_AT_SEC, Date.now());
   await press('preview-workout-cta');
@@ -348,12 +401,7 @@ try {
   const playingQuit = await until(([slot, sec]) => /** @type {any} */ (window).__radio.samples.some(s => s.slot === slot && s.state === 'playing' && s.clockMs >= sec * 1000), [QUIT_SLOT, QUIT_AFTER_SEC], (PITCH_SEC + 40) * 1000);
   if (!step(`slot ${QUIT_SLOT} plays`, playingQuit, JSON.stringify(await sessionState()))) throw new Error('no song to quit');
   await shot('slot3-before-quit');
-  // VR pauses on the thumbstick click held for one second (stick-pause-hold.js); the HUD part is only a label.
-  const stick = v => page.evaluate(value => /** @type {any} */ (window).__xrDevice.controllers.right.updateButtonValue('thumbstick', value), v);
-  await stick(1); await sleep(1600); await stick(0); await sleep(900);
-  step('holding the stick click pauses the song', await until(() => /** @type {any} */ (window).__integration.game.graph.gameplay.getSnapshot().session.state === 'paused_manual', null, 15_000), JSON.stringify(await sessionState()));
-  await pressVr('pause-exit');
-  step('Exit on the pause panel quits', await until(() => /** @type {any} */ (window).__integration.state.mode === 'menu', null, 60_000), JSON.stringify(await sessionState()));
+  await pauseAndQuit();
   step('quit posts', await waitPosts(4, 20_000));
   await sleep(5000); // nothing may post after the quit
   await shot('after-quit');
@@ -385,15 +433,29 @@ try {
   await sleep(3000);
   if (await ready('results-home', 10_000)) await press('results-home');
 
-  // Recent: station plays stay out, both from the server history and the on-device list.
-  await checkRecent('before');
-  inXr = false;
+  await checkRecentAndTraffic();
+}
+
+try {
   await open();
   await setup();
-  await checkRecent('after');
-  step('no 4xx or 5xx response', bad.length === 0, bad.join('; '));
-  step('no page error', errors.length === 0, errors.slice(0, 5).join('; '));
-  step('no external request attempted', blocked.size === 0, [...blocked].join(', '));
+  const song = await page.evaluate(async () => {
+    const w = /** @type {any} */ (window), game = w.__integration.game;
+    const bytes = new Uint8Array(await (await fetch('__radio-e2e.zip')).arrayBuffer());
+    await game.importLocalZip(bytes);
+    const collection = game.libraryView.collections.find(c => c.songName === 'Synthetic Two');
+    if (!collection) return null;
+    const packageId = game.libraryView.selectedCollectionId === collection.collectionId ? game.libraryView.selectedPackageId : collection.difficulties[0].packageId;
+    return { collectionId: collection.collectionId, packageId, title: collection.songName };
+  });
+  if (!step('silent ZIP imports locally', Boolean(song), JSON.stringify(song))) throw new Error('no imported song');
+  await openLibrary(STATIONS_FILTER);
+  await page.evaluate(selection => /** @type {any} */ (window).__integration.stations.useLibrarySong(selection), song);
+  await press('search-result-0');
+  if (!await until(() => /** @type {any} */ (window).__integration.round5.route === 'station', null, 30_000)) throw new Error(`no station Preview, on ${await route()}`);
+  await sleep(2000); await shot('station-preview');
+
+  await (QUIT_ONLY ? quitOnly() : fullRun());
 } catch (error) {
   step('run completed', false, error instanceof Error ? error.message : String(error));
   await shot('failure');
