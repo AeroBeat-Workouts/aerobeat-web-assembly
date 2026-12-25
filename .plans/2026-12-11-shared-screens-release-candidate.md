@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**Dec 25, 8:35 AM ET — 0ruxr #1380 (81cf): r9y3j staged, not installed.** Assembly 8da6c29a on Preview with renderer 3b7e91f5 and unchanged UI bfb876ed built D41lr-yT. Guest Preview and all four silent camera and emulated VR scoring runs passed. Core 252/255 retained only the three of78j failures. Onboarding passed 32/32, haptics passed 15/15 on both builds and bomb feedback passed 3/3.
+
+Next: verify forced explosions and vignette. Vite rejected validator-created dependency links before launching VR. Retry only that check after removing those two scratch links; retain fingerprint checks. Evidence: `.review/bomb25/{build.log,feedback.log,diagnosis.md,forced.log}`. Require fresh QA and Coordinator clearance before install, then served hashes, Guest and installed VR scoring. Continue eixjv → of78j → fpq → rtk.
+
 **Dec 25, 8:22 AM ET — 0ruxr #1380 (81cf): installed Preview verified.** On emulated phone, 35d5 passed Guest Home → Preview → song editor → Close → Settings → Global, then Library → Daily → first result → Preview. Confirmed build Ln7x5gMh, Global selected, and Library highlighted over dimmed Preview in `phone-proof-driver/installed-Ln7x5gMh-game/{guest.log,board.png,library-preview-menu.png}`. This proves navigation, not populated scores. Slot returned.
 
 Next: restack r9y3j on 4a167fea, retaining bfb876ed UI. Check forced bomb feedback in emulated VR and compare haptics tests to Preview before fresh review and installation. Tracker rows `r9y3j-staged` and `r9y3j-installed`.
