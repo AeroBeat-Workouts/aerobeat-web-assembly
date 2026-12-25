@@ -61,7 +61,7 @@ const GLIDE_RISE = 0.62;      // arrivals wait until the glide is this far along
 const DIP_END = 1.2;          // in-place selection feedback window
 const SETTLE = 0.05;
 const WRIST_DEPTH = 0.6;      // camera-space depth of the wrist markers (m)
-const SKY_RADIUS = 50;        // sky sphere radius in metres (inside any near/far clip)
+const SKY_FAR_FRACTION = 0.995; // sky sphere radius as a fraction of farClip: behind all scenery, never clipped
 // True scale: 1 world unit = 1 metre, and the viewer is never scaled. The menu targets are
 // real-size objects standing MENU_DIST metres in front of the athlete (see menuPlace).
 const MENU_DIST = 1.75;       // the hero's distance from the eye (m)
@@ -214,10 +214,15 @@ export async function createMenu({ pc, canvas, theme, content, coverUrl, nativeP
   };
 
   const worldLayer = /** @type {import("playcanvas").Layer} */ (app.scene.layers.getLayerByName("World"));
-  // The sky is drawn first, on its own layer, centred on the viewer.
+  // The sky sphere is centred on the viewer. It is drawn after World's opaques, depth-tested, so
+  // the GPU skips sky pixels that floor, water or scenery already cover, and before anything blended.
+  // Opaque scenery that writes no depth follows it on the same sublayer, or the sky would paint over it.
+  // AR keeps the sky on the first layer: it must be composed before the host's aperture.
   const skyLayer = new pc.Layer({ name: "Sky" });
   app.scene.layers.insert(skyLayer, 0);
-  camera.layers = [skyLayer.id, ...camera.layers];
+  const lateLayer = new pc.Layer({ name: "Sky late" });
+  app.scene.layers.insertOpaque(lateLayer, app.scene.layers.getOpaqueIndex(worldLayer) + 1);
+  camera.layers = [skyLayer.id, ...camera.layers, lateLayer.id];
   worldLayer.transparentSortMode = pc.SORTMODE_MANUAL;
   // Hit planes live on a layer no camera renders: they exist only for hands.js.
   const hitLayer = new pc.Layer({ name: "Hit" });
@@ -316,7 +321,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
         m.setParameter("uSky", t);
       }
     }
-    m.depthTest = false; m.depthWrite = false; m.cull = pc.CULLFACE_NONE;
+    m.depthTest = true; m.depthWrite = false; m.cull = pc.CULLFACE_NONE;
     m.update();
     return m;
   }
@@ -334,6 +339,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
   const ctx = {
     pc, app, device, camera: cam, cameraPosition: CAM_POS, cameraRotation: CAM_ROT, worldLayer,
     headPosition: CAM_POS.clone(), xr: false,
+    lateLayer,
     reduced: REDUCED, software: SOFTWARE, time: 0, readyAt: -1,
     rayAt, worldAt, groundDepth, pxAt, menuPlace,
     entity: /** @type {MenuThemeContext["entity"]} */ (entity),
@@ -1073,7 +1079,9 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     Promise.all(ls.map((p) => Promise.all(p.artUrls.map(loadImage)))),
     Promise.all(ls.map((p) => Promise.all(p.songs.map((s) => loadImage(s.coverUrl)))))
   ]);
-  const arEnvironment = createArEnvironment({ pc, composition: app.scene.layers, camera, skyLayer, getWorld: () => world });
+  const arEnvironment = createArEnvironment({ pc, composition: app.scene.layers, camera, skyLayer, getWorld: () => world,
+    phaseChanged: () => { if (sky?.render) sky.render.layers = [skyHome().id]; } });
+  function skyHome() { return arEnvironment.phase === null ? lateLayer : skyLayer; }
   async function loadWorld() {
     ({ eyeHeight, horizonY, clearColor, farClip } = theme.view);
     PITCH = -Math.atan((DH / 2 - horizonY) / FOCAL) / DEG;
@@ -1091,11 +1099,13 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     marks = [0, 1].map((i) => /** @type {{entity: import("playcanvas").Entity, rim: number}} */ (theme.wrist.build(world.foreground, i)));
     for (const mk of marks) mk.entity.enabled = false;
     sky = world.context.entity("sky");
-    sky.setLocalScale(SKY_RADIUS, SKY_RADIUS, SKY_RADIUS);
+    const skyRadius = farClip * SKY_FAR_FRACTION;
+    sky.setLocalScale(skyRadius, skyRadius, skyRadius);
     const material = await skyMaterial();
     if (destroyed) { material.destroy(); world.dispose(); return; }
-    const skyMi = addRender(sky, world.own(sphereMesh()), world.own(material), 0, skyLayer);
+    const skyMi = addRender(sky, world.own(sphereMesh()), world.own(material), 0, skyHome());
     skyMi.cull = false;
+    skyMi.drawBucket = 255;   // ahead of the non-depth-writing scenery sharing its sublayer
     theme.environment.build?.(world.context);
     theme.environment.update?.(world.context, 0);
     theme.update(world.context, 0, false);

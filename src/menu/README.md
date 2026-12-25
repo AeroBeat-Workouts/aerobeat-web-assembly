@@ -12,7 +12,7 @@ Theme authors: skip to [How to create an AeroBeat menu theme](#how-to-create-an-
   - input lockout while things move, and the resting-wrist safety gate (a target that rises under a resting wrist must be left once before a hold can fire it);
   - wrist markers placed on the camera ray (`camera.screenToWorld`), so they line up at any aspect ratio and DPR;
   - any window shape, 32:9 to tall portrait: the 1600×1000 design frame stays fully visible and a wider or taller screen shows more of the same 360° world (nothing is cropped);
-  - the sky in every direction (the theme's `environment.sky`, drawn first, centred on the viewer);
+  - the sky in every direction (the theme's `environment.sky`, centred on the viewer, behind everything);
   - WebXR (`xr.js`): Enter VR, head tracking, and VR controller or hand rays as one more pointer on the same target rules;
   - content textures, drawn by the theme's `art` functions.
 - `themes.js`: the theme registry and runtime theme switching (see [Choosing a theme](#choosing-a-theme)).
@@ -252,7 +252,7 @@ A theme is a place. The athlete stands fixed at the origin, facing north: forwar
 
 Build it in layers by distance:
 
-1. **Sky and far world** (`environment.sky`), drawn first, behind everything, centred on the viewer so it is infinitely far away. Pick one:
+1. **Sky and far world** (`environment.sky`), behind everything, centred on the viewer so it is infinitely far away. The runtime draws it after the opaque scenery, depth-tested, on a sphere just inside `view.farClip`, so covered sky pixels cost nothing; keep scenery well inside `farClip`. Pick one:
    - `{ kind: 'equirect', url }`: a 2:1 equirectangular panorama. Its centre column faces north and east is to the right.
    - `{ kind: 'cubemap', urls }`: six images in the order +X, -X, +Y, -Y, +Z, -Z.
    - `{ kind: 'shader', material(ctx) }`: your own material on the sky sphere, for procedural skies, seas and horizons. Compute the view direction as `normalize(vWorld - view_position)`. PlayCanvas sets `view_position` per eye, so stereo VR is right. A distant ground or sea can be ray-cast here too (frutiger-aqua draws its whole sea this way).

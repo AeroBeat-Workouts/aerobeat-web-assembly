@@ -3,7 +3,7 @@
 // Supplier load/build functions have no dispose hook, so own their GPU allocations here.
 export function createThemeWorld(pc, ctx) {
   const resources = new Set(), entities = new Set();
-  const scenery = new Set();
+  const scenery = new Map();   // entity -> its layer outside AR
   let disposed = false, environmentLayer = null;
   // A pending supplier load may resume after runtime.destroy: never retain its late allocations.
   const own = value => { if (disposed) value.destroy(); else resources.add(value); return value; };
@@ -18,8 +18,11 @@ export function createThemeWorld(pc, ctx) {
     // Suppliers use addRender during load, build and later animation updates.
     // Keep their normal World membership outside AR, even for pooled effects.
     addRender(entity, mesh, material, order) {
-      const instance = ctx.addRender(entity, mesh, material, order, environmentLayer ?? ctx.worldLayer);
-      if (!disposed) scenery.add(entity);
+      // Opaque scenery that writes no depth must be drawn after the sky (runtime lateLayer).
+      const home = material?.blendType === pc.BLEND_NONE && material.depthWrite === false
+        ? ctx.lateLayer ?? ctx.worldLayer : ctx.worldLayer;
+      const instance = ctx.addRender(entity, mesh, material, order, environmentLayer ?? home);
+      if (!disposed) scenery.set(entity, home);
       return instance;
     },
     mesh(...args) { return own(ctx.mesh(...args)); },
@@ -33,8 +36,8 @@ export function createThemeWorld(pc, ctx) {
     setEnvironmentLayer(layer) {
       if (environmentLayer === layer) return;
       environmentLayer = layer;
-      for (const entity of scenery) {
-        if (entity.render) entity.render.layers = [(layer ?? ctx.worldLayer).id];
+      for (const [entity, home] of scenery) {
+        if (entity.render) entity.render.layers = [(layer ?? home).id];
       }
     },
     dispose() {
