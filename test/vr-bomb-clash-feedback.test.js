@@ -22,19 +22,17 @@ test("bomb explosions: recent contacts only, with the bomb's cell and arrival ti
   assert.deepEqual(projectBombExplosions({ hazardOutcomes: [contact("missing", 1500)] }, events, 1600), []);
 });
 
-test("bomb rumble: each new bomb contact pulses both hands once", () => {
+test("bomb rumble: each bomb contact appended by this advance pulses both hands once", () => {
   const renderer = recorder();
-  let seen = pulseXrBombContacts(renderer, [contact("b1", 10)], 0);
-  assert.equal(seen, 1);
+  pulseXrBombContacts(renderer, [contact("b1", 10)], 0);
   assert.deepEqual(renderer.calls, [["left", XR_BOMB_PULSE.intensity, XR_BOMB_PULSE.durationMs], ["right", XR_BOMB_PULSE.intensity, XR_BOMB_PULSE.durationMs]]);
-  seen = pulseXrBombContacts(renderer, [contact("b1", 10)], seen);
+  pulseXrBombContacts(renderer, [contact("b1", 10)], 1);
   assert.equal(renderer.calls.length, 2);
-  seen = pulseXrBombContacts(renderer, [contact("b1", 10), contact("b2", 20, "avoided"), { kind: "wall", result: "contact" }], seen);
+  pulseXrBombContacts(renderer, [contact("b1", 10), contact("b2", 20, "avoided"), { kind: "wall", result: "contact" }], 1);
   assert.equal(renderer.calls.length, 2);
-  assert.equal(seen, 3);
-  // A new session's shorter list restarts without replaying old contacts.
-  assert.equal(pulseXrBombContacts(renderer, [], seen), 0);
-  assert.equal(renderer.calls.length, 2);
+  // A restarted session's list starts again from 0 before the advance.
+  pulseXrBombContacts(renderer, [contact("c1", 5)], 0);
+  assert.equal(renderer.calls.length, 4);
 });
 
 test("saber clash rumble: light, both hands, at most every 50 ms, only while clashing", () => {

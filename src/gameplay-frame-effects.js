@@ -464,6 +464,7 @@ function directionNameFromAuthored(direction) {
 const BOMB_EXPLOSION_RETENTION_MS = 650;
 /** r9y3j: the renderer keeps a pool of 4 explosions. */
 const BOMB_EXPLOSION_MAX = 4;
+const NO_BOMB_EXPLOSIONS = Object.freeze([]);
 
 /**
  * r9y3j: bounded bomb-explosion list for one frame: each bomb the athlete touched in the last
@@ -474,14 +475,16 @@ const BOMB_EXPLOSION_MAX = 4;
  */
 export function projectBombExplosions(gameplay, events, nowMs) {
   const outcomes = recordValue(gameplay, "hazardOutcomes");
-  if (!Array.isArray(outcomes) || outcomes.length === 0 || !Array.isArray(events)) return [];
+  if (!Array.isArray(outcomes) || outcomes.length === 0 || !Array.isArray(events)) return NO_BOMB_EXPLOSIONS;
   /** @type {{eventId:string,atMs:number,cell:number,beatCenterMs:number}[]} */
   const out = [];
   for (let index = outcomes.length - 1; index >= 0 && out.length < BOMB_EXPLOSION_MAX; index -= 1) {
     const outcome = outcomes[index];
     if (!isRecord(outcome) || outcome.kind !== "bomb" || outcome.result !== "contact") continue;
     const atMs = Number(outcome.committedTimelinePositionMs);
-    if (!Number.isFinite(atMs) || atMs < 0 || nowMs - atMs < 0 || nowMs - atMs > BOMB_EXPLOSION_RETENTION_MS) continue;
+    if (!Number.isFinite(atMs) || atMs < 0 || nowMs - atMs < 0) continue;
+    // Outcomes append in timeline order: everything earlier is older still.
+    if (nowMs - atMs > BOMB_EXPLOSION_RETENTION_MS) break;
     const eventId = String(outcome.eventId ?? "");
     if (eventId.length < 1 || eventId.length > 128 || out.some((entry) => entry.eventId === eventId)) continue;
     const event = events.find((entry) => recordValue(entry, "eventId") === eventId);
@@ -491,7 +494,7 @@ export function projectBombExplosions(gameplay, events, nowMs) {
     if (!Number.isInteger(cell) || Number(cell) < 0 || Number(cell) > 11 || !Number.isFinite(beatCenterMs)) continue;
     out.push(Object.freeze({ eventId, atMs, cell: Number(cell), beatCenterMs }));
   }
-  return Object.freeze(out);
+  return out.length ? Object.freeze(out) : NO_BOMB_EXPLOSIONS;
 }
 
 /** dntq: derive the bounded hazard-contact event list for one frame. */

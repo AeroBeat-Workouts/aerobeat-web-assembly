@@ -3818,6 +3818,7 @@ export class AeroGame extends HTMLElement {
             visualTest ? { left: null, right: null } : this.lastKnownShoulderPivot);
           // 14zh3: read the published snapshot's shared judgements instead of copying the whole array per frame.
           const judgementsBefore = this.xrPresentation ? graph.gameplay.getSnapshot().judgements.length : 0;
+          const hazardOutcomesBefore = this.xrPresentation ? (graph.gameplay.getSnapshot().hazardOutcomes?.length ?? 0) : 0;
           try {
             graph.gameplay.advance({ timestampMs:advanceTimestampMs, clock:audioClock, ...(visualTest ? (productionTestFrame === null ? {} : {input:productionTestFrame.input,interaction:productionTestFrame.interaction}) : xrPlay ? (input ? {input} : {}) : {input}), ...(equipmentMode === null || advanceEquipmentPoses === null ? {} : {equipmentPoses:advanceEquipmentPoses}), lease:this.leaseSnapshotForGameplay() });
           } finally { this.scoringFrameEquipmentProjector = null; }
@@ -3833,7 +3834,7 @@ export class AeroGame extends HTMLElement {
             }
           }
           this.songFever?.observe(graph.gameplay.getSnapshot());
-          if (this.xrPresentation) this.pulseXrHits(graph, judgementsBefore);
+          if (this.xrPresentation) this.pulseXrHits(graph, judgementsBefore, hazardOutcomesBefore);
           if (!visualTest && !xrPlay) {
             const resultState = graph.gameplay.getSnapshot().session.state;
             const recorded = this.playMovementFrameContext(graph, advanceTimestampMs, input, movementSurface);
@@ -5091,7 +5092,7 @@ export class AeroGame extends HTMLElement {
   }
 
   /** Haptic pulse on the hand that scored each new hit this frame. */
-  pulseXrHits(graph, judgementsBefore) {
+  pulseXrHits(graph, judgementsBefore, hazardOutcomesBefore = Infinity) {
     // 14zh3: same published snapshot source as the before-count, no per-frame copy.
     const judgements = graph.gameplay.getSnapshot().judgements;
     for (let index = judgementsBefore; index < judgements.length; index += 1) {
@@ -5100,7 +5101,7 @@ export class AeroGame extends HTMLElement {
       pulseXrJudgement(graph.renderer, judgement, event);
     }
     // r9y3j: a short strong rumble on both hands for each new bomb touch.
-    this.xrBombOutcomesSeen = pulseXrBombContacts(graph.renderer, graph.gameplay.getSnapshot().hazardOutcomes, this.xrBombOutcomesSeen ?? 0);
+    pulseXrBombContacts(graph.renderer, graph.gameplay.getSnapshot().hazardOutcomes, hazardOutcomesBefore);
   }
 
   /** One display frame per XRFrame (frame-callback time, never predictedDisplayTime). */

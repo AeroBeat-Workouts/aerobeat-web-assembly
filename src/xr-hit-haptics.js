@@ -33,22 +33,19 @@ export function pulseXrJudgement(renderer, judgement, event) {
 export const XR_BOMB_PULSE = Object.freeze({ intensity: 1, durationMs: 120 });
 
 /**
- * r9y3j: pulse both controllers once for each bomb contact appended since `seen`.
- * Returns the new scan position. A shorter list (new session) restarts at its length
- * without pulsing old contacts.
+ * r9y3j: pulse both controllers once for each bomb contact appended by this advance
+ * (outcomes from index `before` on; the caller captures the length before advancing).
  * @param {{pulseXrHaptics:(hand:"left"|"right",intensity:number,durationMs:number)=>boolean}} renderer
- * @param {readonly unknown[]|null|undefined} hazardOutcomes @param {number} seen @returns {number}
+ * @param {readonly unknown[]|null|undefined} hazardOutcomes @param {number} before
  */
-export function pulseXrBombContacts(renderer, hazardOutcomes, seen) {
-  if (!Array.isArray(hazardOutcomes)) return 0;
-  if (hazardOutcomes.length < seen) return hazardOutcomes.length;
-  for (let index = seen; index < hazardOutcomes.length; index += 1) {
+export function pulseXrBombContacts(renderer, hazardOutcomes, before) {
+  if (!Array.isArray(hazardOutcomes)) return;
+  for (let index = Math.max(0, before); index < hazardOutcomes.length; index += 1) {
     const outcome = /** @type {Record<string,unknown>|null} */ (hazardOutcomes[index]);
     if (outcome?.kind !== "bomb" || outcome?.result !== "contact") continue;
     renderer.pulseXrHaptics("left", XR_BOMB_PULSE.intensity, XR_BOMB_PULSE.durationMs);
     renderer.pulseXrHaptics("right", XR_BOMB_PULSE.intensity, XR_BOMB_PULSE.durationMs);
   }
-  return hazardOutcomes.length;
 }
 
 /** eixjv: light continuous rumble while the two Flow sabers overlap, re-armed every 50 ms. */
