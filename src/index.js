@@ -4891,10 +4891,6 @@ export class AeroGame extends HTMLElement {
         event = { ...event, score: { ...event.score, ...this.songAward.awards } };
       }
       const board = event.completed ? this.songLeaderboard : null;
-      // A stopped standalone song names its workout too, so history can tell it from a playlist track.
-      const stopped = event.completed ? null : this.songLeaderboard;
-      if (stopped?.playlist && stopped.completionId) event = Object.freeze({ ...event, song: stopped.song ?? event.song,
-        playlist: stopped.playlist, context: stopped.context, completionId: stopped.completionId });
       const ranked = board?.rankable && this.songAward?.songRankable;
       const submission = ranked || board?.playlist ? Object.freeze({ ...event, song: board.song ?? `${board.provider}:${board.id}`,
         ...(board.playlist ? { playlist: board.playlist } : {}), context: board.context,

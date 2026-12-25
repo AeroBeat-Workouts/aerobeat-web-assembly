@@ -391,14 +391,15 @@ test('bpla8: Recent lists a played playlist once, not its songs, and merges priv
   const at = minute => `2026-12-24T05:${minute}:00.000Z`, asked = [];
   const f = fixture(renderLibraryV2, recentView({ libraryFeeds: { bookmarks: [daily, untimed], 'your-workouts': [mine] },
     deviceRecent: [{ id: 'pl-private', at: at(25), local: true }, { id: 'pl-deleted', at: at(22), local: true },
+      { id: 'beatsaver:a1', at: at(20), partial: true, single: true },
       { id: 'for-you-1', at: at(10), playlist: mix }] }), { callbacks: {
     request: async path => { asked.push(path); return { status: 404 }; },
     recent: async () => [{ kind: 'playlist_play', playlist: 'daily', at: at(40) }, { kind: 'song_play', song: 'beatsaver:d4', at: at(39) },
-      { kind: 'song_play', song: 'beatsaver:c3', at: at(35) }, { kind: 'song_play', song: 'beatsaver:a1', at: at(20), standalone: true, partial: true },
+      { kind: 'song_play', song: 'beatsaver:c3', at: at(35) }, { kind: 'song_play', song: 'beatsaver:a1', at: at(20), partial: true }, { kind: 'song_play', song: 'beatsaver:c3', at: at(15), standalone: true },
       { kind: 'playlist_play', playlist: 'for-you-1', at: at(10) }, { kind: 'playlist_play', playlist: 'untimed' }] } });
   try {
-    await until(() => f.find('search-result-4'));
-    assert.deepEqual(recentTitles(f), ['Just Played', 'Daily', 'Mine', 'Song a1', 'For You']);
+    await until(() => f.find('search-result-5'));
+    assert.deepEqual(recentTitles(f), ['Just Played', 'Daily', 'Mine', 'Song a1', 'Track c3', 'For You']);
     assert.deepEqual(asked, [], 'private playlist IDs are never sent to the server');
   } finally { f.cleanup(); }
 });
@@ -407,7 +408,8 @@ test('bpla8: device history is per athlete, skips short stops and public playlis
   const data = new Map(), storage = { getItem: k => data.get(k) ?? null, setItem: (k, v) => data.set(k, v) };
   const mine = { id: 'pl-1', source: 'my-music', maps: [{}, {}] }, play = (playlist, options) => rememberRecent(storage, 'me', playlist, { at: 't', ...options });
   play(mine, { partial: true, durationSec: 59.9 }); play(mine, { partial: true, durationSec: null });
-  play({ ...mine, singleSong: true }, {}); play({ id: 'daily', source: 'aerobeat-api', maps: [{}] }, {});
+  const song = { id: 'beatsaver:a1', singleSong: true, source: 'beatsaver-search', maps: [{}] };
+  play({ ...mine, singleSong: true }, {}); play(song, {}); play(song, { partial: true, durationSec: 59 }); play({ id: 'daily', source: 'aerobeat-api', maps: [{}] }, {});
   assert.deepEqual(deviceRecent(storage, 'me'), []);
   play(mine, { partial: true, durationSec: 60 });
   const shared = { ...mine, id: 'pl-2', musicOwner: 'friend' }, mix = { id: 'for-you-1', source: 'aerobeat-api', generated: true, maps: [{}] };
@@ -415,6 +417,9 @@ test('bpla8: device history is per athlete, skips short stops and public playlis
   assert.deepEqual(deviceRecent(storage, 'me'), [{ id: 'for-you-1', at: 't', playlist: mix },
     { id: 'pl-2', at: 't', local: true, playlist: shared }, { id: 'pl-1', at: 't', partial: true, local: true }]);
   assert.deepEqual(deviceRecent(storage, 'other'), []); assert.deepEqual(deviceRecent(storage, null), []);
+  play(song, { partial: true, durationSec: 61, at: 's' });
+  assert.deepEqual(deviceRecent(storage, 'me')[0], { id: 'beatsaver:a1', at: 's', partial: true, single: true }, 'a stopped single song stays on the device');
+  data.set('aerobeat.recent.v1:me', JSON.stringify(deviceRecent(storage, 'me').slice(1)));
   play({ ...mine, musicOwner: 'me' }, { at: 'u' });
   assert.deepEqual(deviceRecent(storage, 'me').map(row => row.id), ['pl-1', 'for-you-1', 'pl-2'], 'a replay moves its one row to the top');
   assert.deepEqual(deviceRecent(storage, 'me')[0], { id: 'pl-1', at: 'u', local: true }, 'the athlete\'s own playlist is not copied, so deleting it removes it');
