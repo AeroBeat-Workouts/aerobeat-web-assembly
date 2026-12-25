@@ -98,22 +98,12 @@ export function renderSearchV2(kit, initial, actions) {
   const model = () => view.model ?? { ...searchScreenModel(view, actions.imageFor, draft, typing, facets), submitted };
   const refresh = () => { if (!removed) body?.update(model()); };
   const requestQuery = actions.requestQuery && ((value, part, input) => {
-    // The VR keyboard searches only from Enter; flat typing searches after a pause.
-    const live = !kit.menu?.xr?.active;
     const token = ++epoch; typing = true; draft = value; refresh();
-    let timer, sent;
-    function send(query) {
-      clearTimeout(timer);
-      if (query === sent && !view.error) return;
-      sent = query;
-      actions.search?.(query);
-    }
     const active = () => !removed && token === epoch && typing;
     let cleanup = null, closed = false;
     const close = () => {
       if (closed) return; closed = true;
-      clearTimeout(timer);
-      // Like the system keyboard, hiding keeps the typed value without searching.
+      // Hiding keeps the typed value without searching.
       if (token === epoch) { epoch++; typing = false; }
       cleanup?.(); refresh();
     };
@@ -123,19 +113,15 @@ export function renderSearchV2(kit, initial, actions) {
           if (!active() || typeof value !== 'string') return;
           draft = value.slice(0, 256);
           // VR: the keyboard readout shows the text; results stay put until Enter.
-          if (!live) return;
-          refresh();
-          clearTimeout(timer);
-          timer = setTimeout(() => { if (active()) send(draft); }, 1500);
+          if (!kit.menu?.xr?.active) refresh();
         },
         onSubmit(value, { entered = false } = {}) {
           if (!active()) return;
           if (entered) submitted++;
           const query = typeof value === 'string' ? value.slice(0, 256) : draft;
+          draft = query;
           close();
-          // Leaving the field unchanged keeps the results; searching again would blank them first.
-          if (!entered && !view.error && query.trim() === String(view.query ?? '').trim()) return;
-          send(query);
+          if (entered) actions.search?.(query);
         },
         onCancel() { if (active()) close(); },
       });

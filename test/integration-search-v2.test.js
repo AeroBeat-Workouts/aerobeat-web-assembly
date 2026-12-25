@@ -185,8 +185,8 @@ for(const xr of [false,true])test(`native typing lifetime survives topology chan
   session.request.onChange('linkin park');
   f.screen.update({...f.view,results:f.view.results.slice(0,8)});assert.equal(session.cleanups,0);
   const row=f.find('search-result-0');assert.equal(Boolean(row.target.disabled),false,'typing never disables result selection (gtj6w.1 world keyboard)');
-  session.request.onSubmit('linkin park');assert.equal(session.cleanups,1);assert.deepEqual(f.calls.at(-1),['search','linkin park']);
-  session.request.onSubmit('duplicate');assert.equal(f.calls.length,1);
+  session.request.onSubmit('linkin park', { entered: true });assert.equal(session.cleanups,1);assert.deepEqual(f.calls.at(-1),['search','linkin park']);
+  session.request.onSubmit('duplicate', { entered: true });assert.equal(f.calls.length,1);
   f.screen.remove();assert.equal(session.cleanups,1);
 });
 test('XR Search uses the Quest-style keyboard: Enter searches once; hide or leaving the field keeps the value (gtj6w)', t => {
@@ -240,29 +240,16 @@ test('XR Search uses the Quest-style keyboard: Enter searches once; hide or leav
   assert.equal(f.find('keyboard-slab'), undefined); assert.equal(f.calls.length, 1);
   document.createElement = create;
 });
-test('XR typing waits for Enter and commit does not duplicate the query', async t => {
-  const f = fixture(t, { xr: true });
+for (const xr of [false, true]) test(`6ddo6: ${xr ? 'XR' : 'flat'} typing waits for explicit Enter`, async t => {
+  const f = fixture(t, { xr });
   f.press('search-field');
   const { request } = f.sessions[0];
   request.onChange('que'); request.onChange('queen');
   await new Promise(resolve => setTimeout(resolve, 1600));
-  assert.deepEqual(f.calls, [], 'no debounced search while the VR keyboard is open');
-  request.onSubmit('queen'); request.onSubmit('queen');
+  assert.deepEqual(f.calls, [], 'no search after the old idle threshold');
+  request.onSubmit('queen', { entered: true });
+  request.onSubmit('queen', { entered: true });
   assert.deepEqual(f.calls, [['search', 'queen']]);
-});
-test('flat typing searches after a pause and commit does not duplicate the query', async t => {
-  const f = fixture(t);
-  f.press('search-field');
-  const { request } = f.sessions[0];
-  request.onChange('que'); request.onChange('queen');
-  assert.deepEqual(f.calls, []);
-  // gtj6w.2: a physical keyboard searches once, 1.5 s after the last key.
-  await new Promise(resolve => setTimeout(resolve, 1000));
-  assert.deepEqual(f.calls, [], 'no search before 1.5 s idle');
-  await new Promise(resolve => setTimeout(resolve, 600));
-  assert.deepEqual(f.calls, [['search', 'queen']]);
-  request.onSubmit('queen');
-  assert.equal(f.calls.length, 1);
 });
 test('gtj6w.2: VR typing never rebuilds the results; Enter searches once', async t => {
   const f = fixture(t, { xr: true });
@@ -274,21 +261,21 @@ test('gtj6w.2: VR typing never rebuilds the results; Enter searches once', async
   assert.equal(f.find('search-result-0'), row); assert.ok(!row.hidden && !row.target.disabled, 'results stay visible and selectable');
   await new Promise(resolve => setTimeout(resolve, 1600));
   assert.deepEqual(f.calls, [], '6 letters: 0 searches');
-  request.onSubmit('linkin');
+  request.onSubmit('linkin', { entered: true });
   assert.deepEqual(f.calls, [['search', 'linkin']], 'Enter: exactly 1 search');
 });
-test('gtj6w.2: a physical keyboard searches exactly once on Enter or on blur', async t => {
-  for (const end of ['enter', 'blur']) {
-    const f = fixture(t);
-    f.press('search-field');
-    const { request } = f.sessions[0];
-    request.onChange('q'); request.onChange('qu');
-    // text-entry reports both Enter and blur through onSubmit.
-    request.onSubmit('qu');
-    await new Promise(resolve => setTimeout(resolve, 1600));
-    assert.deepEqual(f.calls, [['search', 'qu']], `${end}: exactly 1 search`);
-    f.screen.remove();
-  }
+test('6ddo6: changed blur keeps the final draft without searching', t => {
+  const f = fixture(t);
+  f.press('search-field');
+  const { request } = f.sessions[0];
+  request.onChange('box');
+  request.onSubmit('boxing', { entered: false });
+  assert.deepEqual(f.calls, []);
+  f.press('search-field');
+  const next = f.sessions[1].request;
+  assert.equal(next.value, 'boxing');
+  next.onSubmit('boxing');
+  assert.deepEqual(f.calls, [], 'missing Enter metadata is not a submit');
 });
 test('6ddo6: leaving the field unchanged keeps the results; Enter still searches', t => {
   const f = fixture(t);
@@ -301,10 +288,10 @@ test('6ddo6: leaving the field unchanged keeps the results; Enter still searches
 });
 test('remove closes native input once and late callbacks are inert',t=>{
   const f=fixture(t);f.press('search-field');const s=f.sessions[0];f.screen.remove();f.screen.remove();
-  assert.equal(s.cleanups,1);s.request.onChange('late');s.request.onSubmit('late');assert.deepEqual(f.calls,[]);
+  assert.equal(s.cleanups,1);s.request.onChange('late');s.request.onSubmit('late', { entered: true });assert.deepEqual(f.calls,[]);
 });
 test('synchronous native submit still cleans the returned input handle exactly once',t=>{
-  const f=fixture(t,{synchronous:r=>r.onSubmit('synchronous')});f.press('search-field');
+  const f=fixture(t,{synchronous:r=>r.onSubmit('synchronous', { entered: true })});f.press('search-field');
   assert.equal(f.sessions[0].cleanups,1);assert.deepEqual(f.calls,[['search','synchronous']]);
 });
 test('public native row0 stays wholly contained and loading prevents selection',t=>{
