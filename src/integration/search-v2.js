@@ -90,7 +90,7 @@ export function searchScreenModel(view, imageFor, query = view.query ?? '', typi
 }
 
 export function renderSearchV2(kit, initial, actions) {
-  let view = initial, draft = initial.query ?? '', typing = false, removed = false, epoch = 0, submitted = 0, body;
+  let view = initial, draft = actions.initialDraft ?? initial.query ?? '', typing = false, removed = false, epoch = 0, submitted = 0, body;
   let facets = initial.searchFacets ?? initial.searchPosition?.facets ?? {};
   // t8lvo: the host keeps the athlete's local filters for the next visit to Search.
   let facetTab = initial.searchFilter ?? null;
@@ -102,6 +102,7 @@ export function renderSearchV2(kit, initial, actions) {
     const query = draft;
     submitted++;
     finish();
+    actions.rememberDraft?.(undefined);
     actions.search?.(query);
   };
   const requestQuery = actions.requestQuery && ((value, part, input) => {
@@ -126,7 +127,7 @@ export function renderSearchV2(kit, initial, actions) {
           if (!active()) return;
           if (typeof value === 'string') draft = value.slice(0, 256);
           if (entered) submitDraft(close);
-          else close();
+          else { actions.rememberDraft?.(draft); close(); }
         },
         onCancel() { if (active()) close(); },
       });
