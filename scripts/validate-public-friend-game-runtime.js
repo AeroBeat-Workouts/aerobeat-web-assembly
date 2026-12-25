@@ -13,7 +13,7 @@ function graph(flag, origin = 'https://friend.example') {
   const constructors = {
     createAeroWebContentAuthoringService: () => ({loadPackage(){}, readAsset(){}, exportPackage(){}}),
     createAeroContentRuntime: () => ({}), createBrowserVideoMediaFacade: () => ({}),
-    createAeroWebAudioService: () => ({}), createPrivateGameplayCvService: () => {throw Error('GPU variant selected');},
+    createAeroWebAudioService: () => ({}),createMuffledAudioContext:()=>({context:undefined,muffle:null}), createPrivateGameplayCvService: () => {throw Error('GPU variant selected');},
     createLockedProductionCvService: options => {cvServices.push(options);return {};},
     createMediaPipeWorkerPoseAdapter: options => {adapters.push(options);return {};},
     createAeroBeatSaverVendorService: options => {vendors.push(options);return {};},

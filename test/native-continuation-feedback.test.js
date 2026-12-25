@@ -11,6 +11,7 @@ import { songActivity } from "../src/activity-calories.js";
 import { hostedSongStats } from "../src/integration/workout-result.js";
 import { difficultyLevels } from "../src/athlete-adaptive.js";
 import { createSongFever } from "../src/song-fever.js";
+import { muffleNewBombContacts } from "../src/hazard-muffle.js";
 import { convertedCharts } from "./converted-fever-charts.js";
 import { authoredFrameSongMs } from "../src/authored-transition-runtime.js";
 import { workoutEquipmentPosesMatch } from "../src/workout-modifiers.js";
@@ -69,7 +70,7 @@ function fixture({ xr = true, prepared: hasPrepared = true } = {}) {
     between("  async startSession(", "  /** Await the initial action-owned audio")
   ].join("\n");
   const { Native, families } = vm.runInNewContext(`const preparedNextFamilies = new WeakMap(); class Native { ${methods} }; ({Native, families: preparedNextFamilies});`, {
-    Symbol, JSON, abortablePreparation, nextAudioSource: Symbol.for("aerobeat.web-audio.internal-next-source"), dataValue: (record, key) => record?.[key], songActivity, hostedSongStats, difficultyLevels, createSongFever, libraryPackageTarget: () => null, defaultWorkoutModifiers, workoutModifierIds, workoutRuntimeModifierIds, performance: { now: () => now }, document: { hidden: false },
+    Symbol, JSON, abortablePreparation, nextAudioSource: Symbol.for("aerobeat.web-audio.internal-next-source"), dataValue: (record, key) => record?.[key], songActivity, hostedSongStats, difficultyLevels, createSongFever, muffleNewBombContacts, libraryPackageTarget: () => null, defaultWorkoutModifiers, workoutModifierIds, workoutRuntimeModifierIds, performance: { now: () => now }, document: { hidden: false },
     setTimeout: (callback) => { tasks.push(callback); },
     CustomEvent: class { constructor(type, options) { this.type = type; this.detail = options.detail; } },
     authoredFrameSongMs, workoutEquipmentPosesMatch, createFrameSplineEquipmentProjector: () => null,
