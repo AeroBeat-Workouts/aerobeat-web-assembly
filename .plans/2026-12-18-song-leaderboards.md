@@ -8,6 +8,8 @@ Dec 18, 2026 · aerobeat-web-assembly-xyquq #1933 · owner session-a6479cff-da53
 
 `bash-17` exited 0 after 38m 50.659s. Final log line 20: 9,247 packages, 65,963.5 read units, 55,482 write units and 4,030,241,046 bytes. Including both inventories: 179,229/200,000 read units, 55,482/150,000 write units, 4,435,413,099/12,000,000,000 bytes and under 42 minutes of 5 hours. No heap stop observed. Keep the Bead open for authorized evidence of parity and runtime from a natural indexed nightly at 9,247+ families. No replay, rerun or extra live query.
 
+**1p8tr #2281 closed — Dec 25, 12:25 PM ET.** The requested synthetic account checks passed on the deployed privacy package (27/27). Shared summaries excluded private keys and preserved owner history and workout credit. The later Recent change preserved the privacy fix. The signed check covered Recent compatibility only, not live Friends visibility. No further account access needed for this scope.
+
 ## Write start — Dec 25, 11:45 AM ET
 
 **b6yhq #2286: write pass started at 11:44 AM ET. Do not start another process.** bb75 relayed Derrick’s 11:40 AM ET approval: “For the song database update regarding updating lengths, thats approved, and your pre-approved if you need to rerun this capture in the future”. Same limits only. No increase to the approved spend. `ce8dafc` with isolated preset 1.2.3, fresh technical GO and reduced limits below. Detached Pico user unit `a647-b6yhq-write-1225.service`, job `bash-17`, nice 19, restart disabled. Stop on Pico heap ≥2.8 GB. At 11:46 AM ET all first ten writes verified: three measured and seven unusable, 60 write units. Reported to bb75. Collect final counts from `.e5-recovery/b6yhq-20261225/write-ce8dafc/write.log`. No schedule or package writes.
