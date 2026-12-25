@@ -479,10 +479,13 @@ test("VR glove collider matches the visible glove fist and sits on a held contro
   const { xrGloveScale, xrGloveFistRadiusM } = await import("../src/xr-equipment-source.js");
   const { resolveGloveColliderParts } = await import("@aerobeat/web-contracts");
   const calibration = xrModeCalibration(createXrCalibration({ shoulderHeightM: 1.4, armSpanM: 1.6 }), "boxing");
-  for (const metres of [0.495, 0.555]) {
+  for (const metres of [0.45, 0.495]) {
     const scale = xrGloveScale(calibration, metres);
     assert.ok(Math.abs(0.34 * scale * calibration.cellMetres - xrGloveFistRadiusM * metres / 0.495) < 1e-12, `collider radius equals the visible fist at ${metres} m per model unit`);
   }
+  const { xrGloveMetresPerModelUnit } = await import("@aerobeat/web-renderer");
+  assert.equal(xrGloveMetresPerModelUnit(), 0.45, "the approved 1.5x glove is 0.45 m per model unit (223)");
+  assert.ok(Math.abs(0.34 * xrGloveScale(calibration, 0.45) * calibration.cellMetres - 0.0925 * 0.45 / 0.495) < 1e-12, "the 1.5x glove collider radius is ~0.0841 m");
   const grip = { position: { x: 0.3, y: 1.4, z: -0.5 }, orientation: { x: 0, y: 0, z: 0, w: 1 } };
   const base = { mode: "boxing", grips: { left: grip, right: grip }, calibration, identity: { frameSequence: 1, timestampMs: 1, sourceIdentity: "s", calibrationId: "c" }, configIdentity: { schema: "aerobeat/equipment_config_identity", version: 1, algorithm: "sha256", value: "c".repeat(64) }, depth: true };
   const held = xrEquipmentFrame({ ...base, controllers: { left: true, right: true } }), hand = xrEquipmentFrame(base);

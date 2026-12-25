@@ -5129,7 +5129,7 @@ export class AeroGame extends HTMLElement {
   }
 
   /** Controllers first, tracked hands where no controller is held (slice 5). */
-  /** VR glove collider follows the visible glove: its size switch (?gloveScale) and, with a held controller, the fist centred on the grip (5ovqk). The resolved scale is passed explicitly so captures record it. @param {"flow"|"boxing"} mode @param {Readonly<import("./xr-equipment-source.js").XrCalibration>} calibration */
+  /** VR glove collider follows the visible glove: its size (renderer xrGloveMetresPerModelUnit) and, with a held controller, the fist centred on the grip (5ovqk). The resolved scale is passed explicitly so captures record it. @param {"flow"|"boxing"} mode @param {Readonly<import("./xr-equipment-source.js").XrCalibration>} calibration */
   xrGloveFrameOptions(mode, calibration) { return { ...(mode === "boxing" ? { scale: xrGloveScale(calibration, xrGloveMetresPerModelUnit()) } : {}), controllers: { left: this.xrHandSources?.left === "controller", right: this.xrHandSources?.right === "controller" } }; }
   xrInputPoses(graph) {
     const grips = graph.renderer.getXrGripPoses(), hands = typeof graph.renderer.getXrHandPoses === "function" ? graph.renderer.getXrHandPoses() : null;
