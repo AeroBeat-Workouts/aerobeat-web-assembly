@@ -1,7 +1,7 @@
 // @ts-check
 // Public bodies; Root retains authentication, policy, calibration and persistence.
 import {daysInMonth} from './birthday.js';
-import {buildOnboarding,onboardingGeometry,onboardingButton,setOnboardingEnabled,createTextEntry} from '@aerobeat/web-ui/menu-kit';
+import {buildOnboarding,onboardingGeometry,onboardingButton,setOnboardingEnabled,createTextEntry,titleLogo} from '@aerobeat/web-ui/menu-kit';
 import {arDevice,defaultModes} from './ar-device.js';
 import {createSetupScreen,setupInputModel,createCalibrationScreen,createBirthdayScreen,createHandleScreen,
   createMusicRightsScreen,createAgeNoticeScreen} from '@aerobeat/web-ui/screens';
@@ -132,10 +132,12 @@ export function renderOnboardingV2(kit,route,initial,actions) {
     if(revealed){body.reveal(revealOptions);kit.reveal(chrome,revealOptions);}
   }
   install();
+  // The pre-shell has no header: its space carries the 3D logo. Test kits without a mesh host skip it.
+  const logo=route==='setup'&&kit.ctx.addRender?titleLogo(kit):null;
   // Android XR headsets are only recognised once the browser reports its form factor.
   if(route==='setup')void arDevice.ready.then(()=>{if(!removed)body.update(model());});
   return {get parts(){return [...body.parts,...chrome];},update(next){if(removed)return;view=next??view;
-      if(signature()!==shape)install();else{body.update(model());controls.forEach(([p,allowed])=>setOnboardingEnabled(kit,p,allowed()));}showFeedback();},
+      logo?.update();if(signature()!==shape)install();else{body.update(model());controls.forEach(([p,allowed])=>setOnboardingEnabled(kit,p,allowed()));}showFeedback();},
     reveal(options){if(!removed){revealed=true;revealOptions=options;body.reveal(options);kit.reveal(chrome,options);showFeedback();}},
-    remove(){if(removed)return;removed=true;body.remove();chrome.forEach(p=>kit.remove(p));chrome=[];controls=[];}};
+    remove(){if(removed)return;removed=true;logo?.remove();body.remove();chrome.forEach(p=>kit.remove(p));chrome=[];controls=[];}};
 }
