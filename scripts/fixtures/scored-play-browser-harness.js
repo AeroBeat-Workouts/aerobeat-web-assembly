@@ -60,7 +60,7 @@ export async function installScoredPlayHarness(element, { events, songDurationMs
       return next;
     };
     const content = {
-      getSnapshot: snapshot, subscribe: () => () => {}, setPlaybackState({state:playback,positionMs}) { state.contentPlaybackState=playback;state.contentPositionMs=positionMs; }, readAsset(path) { required(path === 'song.ogg', 'unexpected audio asset path'); return new Uint8Array([1, 2, 3]); },
+      getSnapshot: snapshot, subscribe: () => () => {}, setPlaybackState({state:playback,positionMs}) { state.contentPlaybackState=playback;state.contentPositionMs=positionMs; }, readAsset(path) { if (path !== 'song.ogg') throw Object.assign(new Error(`asset not found: ${path}`), { code: 'asset_not_found' }); return new Uint8Array([1, 2, 3]); },
       async loadPersistenceHandle(handle) { required(handle?.packageId === PACKAGE_ID, 'wrong persisted package'); select(variantId); },
       async selectVariant(id) { return select(id,state.contentPlaybackState==='paused'); },
       async swapFutureVariant(id) { required(state.contentPlaybackState==='paused','future selection must be paused');return select(id,true); }, destroy() {}
