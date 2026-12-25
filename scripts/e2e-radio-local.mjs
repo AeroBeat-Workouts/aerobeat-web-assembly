@@ -348,6 +348,11 @@ try {
   step('posted bodies: join partial, two completed, quit partial', problems.length === 0, problems.join('; '));
   step('songs ran in slot order 0,1,2,3', [...new Set(all.samples.map(s => s.slot))].join() === '0,1,2,3', [...new Set(all.samples.map(s => s.slot))].join());
 
+  // The quit run is a partial exit after more than 60 s of play: without the station guard
+  // rememberRecent would list it on this device.
+  const playedSec = posts.reduce((total, body) => total + (body.durationSec ?? 0), 0);
+  step('the quit run is a partial exit of at least 60 s', posts[QUIT_SLOT]?.partial === true && playedSec >= 60, `${playedSec} s over ${posts.length} songs`);
+
   // Recent: station plays stay out, both from the server history and the on-device list.
   inXr = false;
   await open();
