@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createAeroBodyGridService, isBodyMetricsProfile } from '@aerobeat/web-input';
 import { captureXrBodyMetrics, isXrBodyMetrics, restoreXrBodyMetrics } from '../src/xr-body-metrics.js';
-import { xrTposeCalibration, xrModeCalibration, xrRendererRig, xrEquipmentFrame, xrRenderEquipmentPoses } from '../src/xr-equipment-source.js';
+import { xrTposeCalibration, xrModeCalibration, xrRendererRig, xrEquipmentFrame, xrRenderEquipmentPoses, xrGloveScale } from '../src/xr-equipment-source.js';
+import { xrGloveMetresPerModelUnit } from '@aerobeat/web-renderer';
 import { authoredFrameSongMs } from '../src/authored-transition-runtime.js';
 import { createSongFever } from '../src/song-fever.js';
 import { activeWorkoutHand, defaultWorkoutModifiers } from '../src/workout-modifiers.js';
@@ -651,6 +652,7 @@ function installExplicitResumePorts(h,xr) {
       visualTestEvidenceTimestampMs:-1,visualTestEvidenceFrameSequence:0,
       xrInputPoses:()=>Object.fromEntries(h.host.app.xr.input.inputSources.map(input=>[input.handedness,{position:input.getLocalPosition(),orientation:input.getLocalRotation()}])),
       authoredXrCalibrationForFrame:()=>game.xrPresentation.calibration});
+    game.xrGloveFrameOptions=method('xrGloveFrameOptions',{xrGloveScale,xrGloveMetresPerModelUnit});
     game.xrPlayFrame=method('xrPlayFrame',{...h.imports,activeWorkoutHand,authoredFrameSongMs,xrEquipmentFrame,xrRenderEquipmentPoses});
   }
   return calls;

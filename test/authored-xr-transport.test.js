@@ -13,6 +13,7 @@ import { defaultAeroGameSetupSnapshot } from '../src/game-setup-coordinator.js';
 import { createAuthoredTransitionTimeline, authoredTransitionStateAt, authoredXrLaneState } from '../src/authored-transition-timeline.js';
 import { activeWorkoutHand, defaultWorkoutModifiers, normalizeWorkoutModifiers, workoutModifierIds, workoutRuntimeModifierIds } from '../src/workout-modifiers.js';
 import { composeKneeTimedActions, transformMusicalKneeCues } from '@aerobeat/web-content';
+import { xrGloveMetresPerModelUnit } from '@aerobeat/web-renderer';
 import { createKneeHandSequenceRuntimeConfig, createXrKneeHandSequenceRuntimeConfig } from '../src/knee-hand-sequence-runtime.js';
 import { defaultKneeStrikeTuning, kneePhasesFor } from '../src/knee-strike-tuning.js';
 import { bindAuthoredTransitionContent, authoredRenderEventsAt } from '../src/authored-transition-runtime.js';
@@ -21,7 +22,7 @@ import { gameplayRulesetIds, flowGameplayRulesetIds, boxingGameplayRulesetIds } 
 import { equipmentColliderAnchors } from '../src/equipment-collider-anchors.js';
 import { createSongFever } from '../src/song-fever.js';
 import { restoreXrBodyMetrics } from '../src/xr-body-metrics.js';
-import { createXrCalibration, xrCalibrationFromHead, xrEquipmentFrame, xrRenderEquipmentPoses, xrModeCalibration, xrRendererRig, xrTposeCalibration } from '../src/xr-equipment-source.js';
+import { createXrCalibration, xrCalibrationFromHead, xrGloveScale, xrEquipmentFrame, xrRenderEquipmentPoses, xrModeCalibration, xrRendererRig, xrTposeCalibration } from '../src/xr-equipment-source.js';
 
 const production = await readFile(new URL('../src/index.js', import.meta.url), 'utf8');
 // Class methods end at column two. Execute each complete production method
@@ -110,7 +111,7 @@ function harness(t) {
   };
   const timeline = createAuthoredTransitionTimeline({ schema: 'aerobeat.musical-variants', schemaVersion: 3, plannerVersion: '3.0.0', durationMs: 60000, plans: [modePlan, headingPlan], stanceActions: [] });
   const prepared = { graph, packageId: flow.packageId, generation: 1, flow, boxing, timeline, segments: [{ startMs: 0, endMs: 10000, content: flow }, { startMs: 10000, endMs: 40000, content: boxing }, { startMs: 40000, endMs: Infinity, content: flow }] };
-  const imports = { playCountdown, xrCalibrationFromHead, restoreXrBodyMetrics, authoredContentAt, authoredFrameSongMs, authoredTransitionStateAt, authoredXrLaneState, activeWorkoutHand, gameplayRulesetIds, flowGameplayRulesetIds, boxingGameplayRulesetIds, equipmentColliderAnchors, xrRenderEquipmentPoses, xrModeCalibration, xrRendererRig, xrTposeCalibration,
+  const imports = { playCountdown, xrGloveScale, xrGloveMetresPerModelUnit, xrCalibrationFromHead, restoreXrBodyMetrics, authoredContentAt, authoredFrameSongMs, authoredTransitionStateAt, authoredXrLaneState, activeWorkoutHand, gameplayRulesetIds, flowGameplayRulesetIds, boxingGameplayRulesetIds, equipmentColliderAnchors, xrRenderEquipmentPoses, xrModeCalibration, xrRendererRig, xrTposeCalibration,
     xrEquipmentFrame: options => { samples.push(options); return xrEquipmentFrame(options); },
     XR_TPOSE_HOLD_MS: 1000, XR_LOSS_PAUSE_MS: 300,
     // Unrelated visual tuning/UI adapters have no bearing on gear construction.
@@ -127,7 +128,7 @@ function harness(t) {
     syncXrBoxingPresentationConfig() {},
     rendererFrame: () => ({ presentation: game.getSnapshot().selectedVariant.mode === 'flow' ? 'flow' : 'boxing_collider' })
   };
-  for (const name of ['authoredTransitionsForContent', 'authoredSessionAt', 'authoredXrCalibrationForFrame', 'equipmentModeForSession', 'resolveEquipmentPoses', 'xrPlayFrame', 'renderGameplay']) host[name] = method(name, imports);
+  for (const name of ['authoredTransitionsForContent', 'authoredSessionAt', 'authoredXrCalibrationForFrame', 'equipmentModeForSession', 'resolveEquipmentPoses', 'xrGloveFrameOptions', 'xrPlayFrame', 'renderGameplay']) host[name] = method(name, imports);
   return { host, graph, game, body, grips, head, samples, rigs, renders, calibrationId };
 }
 
