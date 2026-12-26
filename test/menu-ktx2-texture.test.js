@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadKtx2Texture } from '../src/menu/ktx2-texture.js';
+import { Texture, PIXELFORMAT_ETC2_RGBA, ADDRESS_CLAMP_TO_EDGE } from 'playcanvas';
+import { fetchKtx2, loadKtx2Texture } from '../src/menu/ktx2-texture.js';
 
 for (const first of ['sky', 'cover']) {
   test(`one Basis decoder when ${first} loads first`, t => {
@@ -35,4 +36,23 @@ test('failed initialization does not prevent the next consumer from trying', t =
   loadKtx2Texture(app, pc, 'cover.ktx2', () => {});
   assert.equal(attempts, 2);
   assert.equal(app.loader.load.mock.callCount(), 1);
+});
+
+test('a cover texture is uploaded to the GPU once, when the caller creates it', t => {
+  globalThis.document = { baseURI: 'https://example.org/' };
+  t.after(() => { delete globalThis.document; });
+  let uploads = 0;
+  const device = { _vram: { tex: 0 }, createTextureImpl: () => ({ uploadImmediate: () => { uploads++; }, propertyChanged() {}, destroy() {} }),
+    onTextureDestroyed() {} };
+  const data = { width: 256, height: 256, format: PIXELFORMAT_ETC2_RGBA, levels: [new Uint8Array(65536)] };
+  const app = { graphicsDevice: device, loader: { getHandler: () => ({ load: (url, done) => done(null, data) }) } };
+  let cover;
+  fetchKtx2(app, { basisInitialize() {}, Texture, ADDRESS_CLAMP_TO_EDGE }, 'https://example.org/c.ktx2',
+    (error, result) => { assert.ifError(error); cover = result; });
+  assert.equal(cover.bytes, 65536);
+  assert.equal(uploads, 0);
+  const texture = cover.create();
+  assert.equal(uploads, 1);
+  assert.equal(texture.width, 256);
+  assert.equal(texture.addressU, ADDRESS_CLAMP_TO_EDGE);
 });

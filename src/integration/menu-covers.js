@@ -40,7 +40,6 @@ export function menuCovers(menu, imageFor, refresh, { capBytes = COVER_CACHE_BYT
         entry.failed = true;
         texture?.destroy();
       } else {
-        texture.addressU = texture.addressV = pc.ADDRESS_CLAMP_TO_EDGE;
         const size = texture.gpuSize ?? cover.bytes;
         sent += cover.bytes;
         published++;
