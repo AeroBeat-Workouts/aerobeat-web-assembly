@@ -2385,7 +2385,7 @@ function showRound5(route, supplied = null, actions = null) {
   if (route !== 'search' || previousRoute !== 'search') vertical.searchDraft = undefined;
   vertical.route = route;
   if (historyRoutes.includes(route) && !auth.athlete?.ageRequired) completion.ensure(musicIdentity());
-  const commitCovers = state.coverCache?.beginRoute({ keepHomeTiles: previousRoute === 'home' && route === 'preview' });
+  const commitCovers = state.coverCache?.beginRoute();
   const view = route === "results" ? resultsView() : primaryView();
   if (route === "weekly-goal") view.goalEntry = vertical.goalEntry;
   if (route === "preview" && supplied?.initialSongId) view.model.initialSongId = supplied.initialSongId;
