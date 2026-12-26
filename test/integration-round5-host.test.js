@@ -35,7 +35,9 @@ import { accountSummarySpec, renderPlaylistPreview, renderOptions, renderSetup, 
 import { ISSUE_CHOICES, playlistIssueContext, issueFormUrl } from '../src/integration/round5-issue.js';
 import { settingsFamilyAction } from '../src/integration/settings-family-v2.js';
 import { createSettingsFriends } from '../src/integration/settings-friends-v2.js';
-import { renderSettingsFriendsV2, renderAudioV2, renderAvatarV2, renderIconV2, renderSettingsV2, renderAccountV2, renderOptionsV2, renderMoreV2, renderInfoAboutV2 } from '../src/integration/settings-v2.js';
+import { renderSettingsAchievementsV2 } from '../src/integration/settings-achievements-v2.js';
+import { readSettingsAchievements } from '../src/integration/settings-achievements-read.js';
+import { renderDestinationV2, renderSettingsFriendsV2, renderAudioV2, renderAvatarV2, renderIconV2, renderSettingsV2, renderAccountV2, renderOptionsV2, renderMoreV2, renderInfoAboutV2 } from '../src/integration/settings-v2.js';
 import { renderPreviewV2 } from '../src/integration/preview-v2.js';
 import { previewScreenModel } from '../src/integration/preview-screen-model.js';
 import { videoPreference } from '../src/integration/video-preference.js';
@@ -46,7 +48,7 @@ import { bindMenuTheme, menuMetrics, menuLayout } from '@aerobeat/web-ui/menu-ki
 import * as primitives from '@aerobeat/theme-frutiger-aqua/primitives';
 bindMenuTheme(primitives);
 // Canvas measurement only; no browser/native-input acceptance is implied.
-const measure = {save(){},restore(){},measureText:s=>({width:String(s).length*8,actualBoundingBoxAscent:20})};
+const measure = {save(){},restore(){},fillRect(){},fillText(){},measureText:s=>({width:String(s).length*8,actualBoundingBoxAscent:20})};
 globalThis.document ??= {createElement:()=>({getContext:()=>measure})};
 import { renderDeviceSignIn } from '../src/integration/round5-account-extra.js';
 import { DEVICE_INPUT_KEY } from '../src/integration/calibration-profile.js';
@@ -1063,6 +1065,66 @@ test('Settings hides Family and limits Friends to eligible athletes and verified
     c.probe.showRound5('settings');
     assert.equal(f.part('social-card-other'), undefined);
   }
+});
+
+function signedPhone(t) {
+  const f = fixture(), c = f.context;
+  const viewport = { width: 412, height: 810 };
+  Object.defineProperties(f.kit, {
+    metrics: { get: () => menuMetrics(f.menu, undefined, viewport) },
+    layout: { get: () => menuLayout(f.menu, { viewport }) },
+  });
+  Object.assign(c, { renderDestinationV2, renderIconV2, renderSettingsAchievementsV2, readSettingsAchievements });
+  c.auth.athlete = { athleteId: 'owner', ageRequired: false, friends: { ageBand: 'adult' } };
+  c.auth.signedIn = true;
+  t.after(() => c.round5Host.dispose());
+  return { ...f, click(name) { const p = f.part(name); assert.ok(p, name); p.onSelect(p); },
+    rotate() { Object.assign(viewport, { width: 810, height: 412 }); c.framingRefresh(); } };
+}
+
+test('Create reframing retains the open upload and typed link', t => {
+  const f = signedPhone(t), c = f.context;
+  f.kit.batch = build => build();
+  let entry;
+  c.createTextEntry = () => ({ requestQuery(options) { entry = options; } });
+  c.myMusic = { state: {}, subscribe() {}, refresh() {}, closeOverlay() {} };
+  c.probe.showRound5('create', { openUpload: true });
+  const screen = c.round5Host.screen;
+  assert.ok(f.part('upload-link'), JSON.stringify(f.calls.slice(-2)));
+  f.click('upload-link');
+  entry.onSubmit('https://example.test/song');
+  f.rotate();
+  f.click('upload-link');
+  assert.equal(entry.value, 'https://example.test/song');
+  assert.equal(c.round5Host.screen, screen);
+});
+
+test('Achievements reframing retains Earned and loaded awards', async t => {
+  const f = signedPhone(t), c = f.context;
+  c.auth.api.request = async () => ({ status: 200, body: { achievements: [
+    { id: 'won', name: 'Won', earnedAt: '2026-12-01' }, { id: 'locked', name: 'Locked' },
+  ] } });
+  c.probe.showRound5('achievements');
+  await new Promise(resolve => setImmediate(resolve));
+  const screen = c.round5Host.screen;
+  f.click('settings-achievements-tab-categories');
+  f.click('achievement-categories-1');
+  assert.ok(f.part('settings-achievements-won') && !f.part('settings-achievements-locked'));
+  f.rotate();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.ok(f.part('settings-achievements-won') && !f.part('settings-achievements-locked'));
+  assert.equal(c.round5Host.screen, screen);
+});
+
+test('Icon reframing retains List instead of reopening Grid', t => {
+  const f = signedPhone(t), c = f.context;
+  c.probe.showRound5('icon');
+  const screen = c.round5Host.screen;
+  f.click('icon-tab-list');
+  assert.ok(f.part('icon-category-0'));
+  f.rotate();
+  assert.ok(f.part('icon-category-0'));
+  assert.equal(c.round5Host.screen, screen);
 });
 
 test('Friends reframing retains Requests and both mounted lists', async () => {
