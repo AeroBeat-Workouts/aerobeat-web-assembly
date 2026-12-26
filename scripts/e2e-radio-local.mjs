@@ -60,6 +60,7 @@ const FLAT = Boolean(flag('flat'));
 const INPUT = FLAT ? 'webcam' : 'vr';
 /** Marks every flat step that depends on the replaced landmarks. */
 const SIM = FLAT ? ' [pose simulated through the MediaPipe worker results]' : '';
+const MEDIAPIPE_TELEMETRY_HOST = 'odml.pa.googleapis.com';
 /** --only quit: one song long enough to quit after QUIT_ONLY_PLAYED_SEC. */
 const QUIT_ONLY_AUDIO_SEC = 90, QUIT_ONLY_PLAYED_SEC = 60;
 const AUDIO_SEC = QUIT_ONLY ? QUIT_ONLY_AUDIO_SEC : 44, SLOT_SEC = AUDIO_SEC + 1, GAP_SEC = 10, PITCH_SEC = SLOT_SEC + GAP_SEC, FIRST_SLOT_SEC = 3600;
@@ -507,7 +508,12 @@ async function checkRecentAndTraffic() {
   }
   step('no 4xx or 5xx response', bad.length === 0, bad.join('; '));
   step('no page error', errors.length === 0, errors.slice(0, 5).join('; '));
-  step('no external request attempted', blocked.size === 0, [...blocked].join(', '));
+  // MediaPipe's own usage ping (vision_bundle.js); Tasks Vision 1.0.1 has no option to turn it off.
+  // It is still aborted. Only the webcam path loads MediaPipe.
+  const telemetry = FLAT && blocked.has(MEDIAPIPE_TELEMETRY_HOST);
+  if (telemetry) console.log(`KNOWN MediaPipe telemetry attempt, blocked :: ${MEDIAPIPE_TELEMETRY_HOST}`);
+  const others = [...blocked].filter(host => !(FLAT && host === MEDIAPIPE_TELEMETRY_HOST));
+  step(`no external request attempted${telemetry ? ' (other than MediaPipe telemetry)' : ''}`, others.length === 0, others.join(', '));
 }
 /** --only quit: tune in before slot 0, play the whole song for over a minute, pause and Quit. */
 async function quitOnly() {
@@ -613,10 +619,10 @@ async function warmupCheck(resume) {
 }
 /** --only regular: a library song, paused early and resumed. */
 async function regularRun(song) {
-  await page.evaluate(selection => {
+  await page.evaluate(({ selection, xr }) => {
     const map = { id: 'e2e-regular', name: selection.title, songName: selection.title, artist: '', mapper: '', cover: null, library: selection };
-    void /** @type {any} */ (window).__integration.startRun('play', { id: 'library', name: 'Library', owner: '', source: 'library', cover: null, maps: [map] }, [map], true);
-  }, song);
+    void /** @type {any} */ (window).__integration.startRun('play', { id: 'library', name: 'Library', owner: '', source: 'library', cover: null, maps: [map] }, [map], xr);
+  }, { selection: song, xr: !FLAT });
   if (!step('the library song plays', await until(() => { const g = /** @type {any} */ (window).__integration.game.graph.gameplay.getSnapshot(); return g.session.state === 'playing' && g.session.timelinePositionMs >= 12_000; }, null, 180_000), JSON.stringify(await sessionState()))) throw new Error('no song to pause');
   step('a first start has no warm-up', await page.evaluate(() => { const g = /** @type {any} */ (window).__integration.game.graph.gameplay.getSnapshot(); return g.warmup === undefined && g.judgements.length > 0; }));
   await pauseSong();
