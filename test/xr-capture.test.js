@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createAeroGameplaySessionCoordinator, defaultFlowColliderSettings } from "@aerobeat/web-gameplay";
-import { createXrCalibration, xrEquipmentFrame, xrIdentityEquipmentProjector, xrModeCalibration } from "../src/xr-equipment-source.js";
+import { createXrCalibration, xrEquipmentFrame, xrIdentityEquipmentProjector, xrModeCalibration, xrSaberGripPose } from "../src/xr-equipment-source.js";
 import { createXrCaptureRecorder, tapGameplayCoordinator } from "../src/xr-capture.js";
 import { parseXrCapture, replayXrCapture, xrCaptureFramePoses } from "../src/xr-capture-replay.js";
 
@@ -14,8 +14,9 @@ const variant = { variantId: "v", chartId: "c", mode: "flow", rulesetId: "flow_c
 const dirs = ["down", "up", "left", "right"];
 const events = Array.from({ length: 24 }, (_, i) => ({ schema: "aerobeat/resolved_content_event", version: 3, variantId: "v", chartId: "c", eventId: `n${i}`, sourceEventIds: [`s${i}`], centerTimestampMs: 1500 + i * 250, type: "note", hand: i % 2 ? "right" : "left", placement: [4, 5, 6, 7, 1, 2][i % 6], direction: dirs[i % 4] }));
 
-/** A short VR Play run: calibrating inputs, then 90 Hz controller swings, recorded like the element does. */
-async function recordRun() {
+/** A short VR Play run: calibrating inputs, then 90 Hz controller swings, recorded like the element does.
+ *  `saberGrip` (default: the live pose) stands in for an older build's held-saber pose. */
+async function recordRun(/** @type {import("../src/xr-equipment-source.js").XrSaberGripPose|undefined} */ saberGrip = undefined) {
   const g = tapGameplayCoordinator(createAeroGameplaySessionCoordinator({ sessionId: "s-1", instanceId: "i-1", reprojectEquipmentPose: xrIdentityEquipmentProjector }));
   g.configureContent({ packageId: "p", selectedVariant: variant, resolvedEvents: events, profileIdentity: { schema: "aerobeat/prototype_tuning_identity", version: 1, profileId: "p", profileVersion: "1", contentHash: HASH, class: "between_run_ruleset", regenerationRequired: false }, flowColliderSettings: defaultFlowColliderSettings });
   g.setLeaseSnapshot(LEASE);
@@ -29,7 +30,7 @@ async function recordRun() {
     const grips = { left: { position: { x: -0.3 + x, y, z: -0.6 }, orientation: { x: Math.sin(0.4), y: 0, z: 0, w: Math.cos(0.4) } }, right: { position: { x: 0.3 - x, y: 2.8 - y, z: -0.6 }, orientation: { x: 0, y: 0, z: 0, w: 1 } } };
     const head = { position: { x: 0, y: 1.65, z: 0 }, orientation: { x: 0, y: 0, z: 0, w: 1 } };
     const clock = { contextTimeSeconds: wall / 1000, positionSeconds: songMs / 1000, durationSeconds: 9, progress: songMs / 9000, playing };
-    const options = { mode: /** @type {const} */ ("flow"), grips, head, depth: true, controllers: { left: true, right: true }, calibration: cal, identity: { frameSequence: ++seq, timestampMs: wall, sourceIdentity: "xr-play-source:1", calibrationId: calibrated ? "xr-play-calibration:1:1" : "xr-play-uncalibrated" }, configIdentity: CONFIG };
+    const options = { mode: /** @type {const} */ ("flow"), grips, head, depth: true, controllers: { left: true, right: true }, ...(saberGrip ? { saberGrip } : {}), calibration: cal, identity: { frameSequence: ++seq, timestampMs: wall, sourceIdentity: "xr-play-source:1", calibrationId: calibrated ? "xr-play-calibration:1:1" : "xr-play-uncalibrated" }, configIdentity: CONFIG };
     const frame = xrEquipmentFrame(options);
     recorder.recordXrFrame(options, frame, { grips, hands: { left: null, right: null } }, clock, body);
     // Before the T-pose the element sends a fresh synthetic "calibration required" input every frame.
@@ -70,6 +71,24 @@ test("a recorded VR Play run replays to identical judgements through a fresh coo
   assert.equal(report.firstDivergence, null);
   assert.ok(report.identical, JSON.stringify(report.checks));
   assert.ok(report.events.every((e) => e.identical));
+});
+
+test("captures record the held saber pose; older captures (saberGripTiltDeg 0, 45 or absent) replay with their recorded pitch-only pose (fpq)", async () => {
+  const live = await parseXrCapture(new Uint8Array(await (await recordRun()).recorder.toBlob().then((b) => b.arrayBuffer())));
+  assert.deepEqual(live.header.saberGrip, xrSaberGripPose);
+  assert.equal("saberGripTiltDeg" in live.header, false);
+  for (const [tiltDeg, legacy] of /** @type {const} */ ([[0, { saberGripTiltDeg: 0 }], [45, { saberGripTiltDeg: 45 }], [0, {}]])) {
+    // Record with the old pitch-only pose, then rewrite the header as that older build wrote it.
+    const { recorder, judgements } = await recordRun({ pitchDeg: tiltDeg, yawDeg: 0, rollDeg: 0, offsetCm: 0 });
+    const capture = await parseXrCapture(new Uint8Array(await (await recorder.toBlob()).arrayBuffer()));
+    delete capture.header.saberGrip; Object.assign(capture.header, legacy);
+    assert.equal(capture.header.final.judgements.length, judgements.length);
+    const report = replayXrCapture(capture);
+    assert.deepEqual(report.problems, []);
+    assert.ok(report.identical, `${JSON.stringify(legacy)} ${JSON.stringify(report.checks)}`);
+    // The live pose replayed against the same capture judges differently, so the header is what decides.
+    if (tiltDeg === 45) { capture.header.saberGrip = xrSaberGripPose; assert.equal(replayXrCapture(capture).identical, false, "the tuned pose is not the 45 deg pose"); }
+  }
 });
 
 test("a changed controller pose is reported as a divergence", async () => {
