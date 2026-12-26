@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**Dec 26, 11:23 AM ET — Cookie stopped by Coordinator.** Both USB drives stopped responding. Until bb75 explicitly confirms recovery, start nothing there, lend no slots and leave blocked processes alone. Browser work also requires 4a82's Expert release. Preview remains first, then Fever beat. Check remote Fever build state only after clearance.
+
+Pico Git preparation only: Station 6zlu0 #2363 Assembly `4e754b23a` on `4a010162`, Settings qa2xc UI `c0b8103` on `34e3f8d5`. Pushed and verified `review/0ruxr-station-4a010162` and `review/0ruxr-settings-34e3f8d5`. Conflict-free, range-diff identical 1/1 and 3/3. No browser or installation credit. Each needs staged checks, fresh independent review and its own installation after its predecessor.
+
 **Dec 26, 11:20 AM ET — Preview dry run passed. Fever build unconfirmed.** Two read-only Cookie scratch accesses timed out. Load reached 30.13. Notified bb75 and cancelled the local build request after only the disk report. That does not prove the remote job stopped. No more admissions until Cookie recovers. Check remote `.review` lane `pub81.Rx1wTltn/fever26` for an existing game and unit logs before considering a retry. Do not repeat a completed build. Expert browser hold still applies.
 
 **Dec 26, 11:14 AM ET — Preview staged, Fever beat requested separately.** 81cf / 0ruxr #1380. No new Cookie browsers or slot loans until 4a82 confirms Expert finished. Cache remains installed. The already admitted Preview run finished: UI `d33a4e4`, bundle `BeBK1Vwf` SHA256 `628e9fdb0b57147bbcea1f40dd58e0a697a19a20247a318e2fdbcb7893084342`. Four package hashes matched. Guest and silent workouts passed with no page errors: desktop camera and emulated VR Flow 15,850/145 and 26,950/146, Boxing 26,200/133 and 7,250/134 (score/judged). Unit checks 299/299, cache 20/20, inherited Account #8 remains `gijye`. Evidence: `.review/preview26/` staged and build logs, public.sha and shots.
