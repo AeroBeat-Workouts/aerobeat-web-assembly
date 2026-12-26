@@ -31,6 +31,13 @@ html,body{margin:0;height:100%;overflow:hidden;background:#8DBDE6}
   }
   #aerobeat-latest-banner a[href="?vr=emulate"]{white-space:nowrap}
 }
+/* In phone landscape, wrap the review controls in the gutter beside the menu. */
+@media (pointer:coarse) and (orientation:landscape) and (max-height:599px){
+  #aerobeat-latest-banner:has(a[href="?vr=emulate"]){
+    box-sizing:border-box;max-width:calc(50vw - 32vh - 16px)!important;overflow-wrap:anywhere
+  }
+  #aerobeat-latest-banner:has(a[href="?vr=emulate"]) button{max-width:100%}
+}
 /* On tall phones the clear margin is above the header, not over the navigation. */
 @media (max-width:600px) and (orientation:portrait){
   #aerobeat-latest-banner{bottom:11.5vh!important;padding-block:1px!important;max-width:calc(100vw - 36px)!important}
