@@ -17,6 +17,9 @@
 //   11 a new run on the last slot, ends by itself -> completed post; Recent checked before and after a reload
 // --only quit uses 90 s songs: tune in before slot 0, play at least 60 s of the whole song, pause with the
 // stick click and Quit -> one post, partial and not completed; Recent checked before and after a reload.
+// Every run also records long frames with scripts/frame-probe.js and writes frames.json beside result.json:
+// per between-song gap the 5 longest frames with phase and overlapping long tasks. Informational only; the one
+// check is that XR frames were recorded. Software rendering is slow throughout, so compare within a run.
 // Exit code 0 only when every check passes.
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -271,6 +274,9 @@ await context.addInitScript(() => {
       count: g.countdown?.value ?? null, sinceStartMs: Math.round(-st.untilStartMs()), clockMs: Math.round(c.positionSeconds * 1000), playing: c.playing === true });
   }, 100);
 });
+// Long-frame probe, after IWER so it wraps the emulator's XRSession.
+await context.addInitScript({ path: path.join(repo, 'scripts/frame-probe.js') });
+await context.addInitScript(() => { /** @type {any} */ (window).__frameProbe.start(); });
 const page = await context.newPage();
 page.on('pageerror', e => { errors.push(e.message); log('pageerror', e.message.slice(0, 300)); });
 page.on('console', m => { if (m.text().startsWith('radio ')) log('console', m.text()); });
@@ -367,6 +373,21 @@ async function checkResultLength() {
   step('Results has the length of every song', lengths.length > 0 && lengths.every(s => s === SLOT_SEC), JSON.stringify(lengths));
 }
 
+let framesSaved = false;
+/** Write frames.json and one line per gap. Call before any reload, which drops the recording. */
+async function saveFrames() {
+  if (framesSaved) return;
+  const report = await page.evaluate(() => /** @type {any} */ (window).__frameProbe.report()).catch(e => { log('frame probe', e.message); return null; });
+  if (!report) return;
+  framesSaved = true;
+  writeFileSync(path.join(outDir, 'frames.json'), JSON.stringify(report, null, 1));
+  for (const gap of report.gaps) {
+    const worst = gap.top.map(f => `${Math.round(f.ms)}ms ${f.phase}${f.longTasks.length ? ` (long task ${f.longTasks.map(t => Math.round(t.ms)).join('+')}ms)` : ''}`).join(', ');
+    console.log(`frames: slot ${gap.fromSlot} -> ${gap.toSlot} ${gap.stream}${gap.complete ? '' : ' (incomplete)'}: ${gap.longFrames}/${gap.frames} over ${report.longFrameOverMs}ms; top ${worst}`);
+  }
+  step('frame probe recorded XR frames', report.xr.frames > 0, `xr ${JSON.stringify(report.xr)}, window ${report.window.frames} frames, ${report.gaps.length} gaps`);
+}
+
 async function pauseAndQuit() {
   // VR pauses on the thumbstick click held for one second (stick-pause-hold.js); the HUD part is only a label.
   const stick = v => page.evaluate(value => /** @type {any} */ (window).__xrDevice.controllers.right.updateButtonValue('thumbstick', value), v);
@@ -376,6 +397,7 @@ async function pauseAndQuit() {
   step('Exit on the pause panel quits', await until(() => /** @type {any} */ (window).__integration.state.mode === 'menu', null, 60_000), JSON.stringify(await sessionState()));
 }
 async function checkRecentAndTraffic() {
+  await saveFrames();
   // Recent: one entry per station from the on-device list; its songs in the server history stay out.
   await checkRecent('before');
   inXr = false;
@@ -496,6 +518,7 @@ try {
   step('run completed', false, error instanceof Error ? error.message : String(error));
   await shot('failure');
 } finally {
+  await saveFrames();
   const samples = await page.evaluate(() => /** @type {any} */ (window).__radio).catch(() => null);
   writeFileSync(path.join(outDir, 'result.json'), JSON.stringify({ results, posts, api: apiLog, blockedHosts: [...blocked], bad, errors, radio: samples }, null, 1));
   console.log('blocked hosts:', [...blocked].join(', ') || 'none');
