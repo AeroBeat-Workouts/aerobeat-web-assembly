@@ -65,7 +65,7 @@ import { renderSearchV2 } from "./search-v2.js";
 import { playlistSearchResults } from "./search-playlists.js";
 import { videoPreference } from "./video-preference.js";
 import { renderLibraryV2 } from "./library-v2.js";
-import { createStations, loadFailReason, stationChoice, stationEntry } from "./stations.js";
+import { createStations, loadFailReason, stationChoice } from "./stations.js";
 import { radioCoverStyle, radioCoverVariants } from "./radio-covers.js";
 import { stationPreviewModel } from "@aerobeat/web-ui/screens";
 import { LIVE_ENTRY, RADIO_SLOT } from "../live-entry.js";
@@ -3255,11 +3255,8 @@ async function playLibrarySong(run, selection, options, check) {
   const station = run.purpose === "play" ? run.playlist.station : undefined;
   if (station) {
     // Read the station time only now, so loading time does not put this athlete behind.
-    // Preparation and the countdown both finish before the slot starts; the game holds the countdown to it.
-    const { waitMs } = stationEntry(station.untilStartMs(), 0, 7000);
-    if (waitMs > 0) await songPreparationWait(new Promise(resolve => setTimeout(resolve, waitMs)), options.signal);
-    check();
-    game[LIVE_ENTRY](stationEntry(station.untilStartMs(), station.positionMs()).liveAtMs);
+    // A slot still ahead is prepared at once; the game starts its count in time to end on the slot start.
+    game[LIVE_ENTRY](station.untilStartMs() > 0 ? null : station.positionMs());
     game[RADIO_SLOT]?.({ stationId: station.id, slot: station.slot, stationDate: station.date, song: station.song,
       untilStartMs: station.untilStartMs, untilEndMs: station.untilEndMs, positionMs: station.positionMs });
   }

@@ -11,7 +11,7 @@ function laneChangeMarksFor(authored) {
 }
 import "@aerobeat/web-style/aero-theme.css";
 import { playCountdown } from './play-countdown.js';
-import { LIVE_ENTRY, RADIO_SLOT, liveEntryAudioPlays, liveFrameFields, livePartialJoinMs, radioSongPlay, scheduleLiveGo, seekLiveStation, trackLiveStation, followStation, resumeLiveStation, stationCountdownHold, joinLateStation } from './live-entry.js';
+import { LIVE_ENTRY, RADIO_SLOT, liveEntryAudioPlays, liveFrameFields, livePartialJoinMs, radioSongPlay, scheduleLiveGo, seekLiveStation, trackLiveStation, followStation, resumeLiveStation, stationCountdownEarly, joinLateStation } from './live-entry.js';
 import {
   conversionRecipeIds,
   createEquipmentConfigIdentity,
@@ -360,7 +360,7 @@ export class AeroGame extends HTMLElement {
       if (bound === null) return false;
       this.preparedAuthoredTransitions = bound;
       this.configureGameplayFromContent(false, "play");
-      graph.gameplay.requestStart(timestampMs, inputKind === "xr" ? XR_PLAY_START_REQUEST : PLAY_START_REQUEST);
+      if (!(this.radioSlot && this.holdStationStart())) graph.gameplay.requestStart(timestampMs, inputKind === "xr" ? XR_PLAY_START_REQUEST : PLAY_START_REQUEST);
       return true;
     }
     const prepared = this.preparedKneeForContent();
@@ -369,7 +369,7 @@ export class AeroGame extends HTMLElement {
     prepared.bound = this.bindKneeRuntimeContent(prepared.canonical, prepared.inputKind);
     if (prepared.bound === null) return false;
     this.configureGameplayFromContent(false, "play");
-    graph.gameplay.requestStart(timestampMs, prepared.inputKind === "xr" ? XR_PLAY_START_REQUEST : PLAY_START_REQUEST);
+    if (!(this.radioSlot && this.holdStationStart())) graph.gameplay.requestStart(timestampMs, prepared.inputKind === "xr" ? XR_PLAY_START_REQUEST : PLAY_START_REQUEST);
     return true;
   }
 
@@ -1091,6 +1091,7 @@ export class AeroGame extends HTMLElement {
     this.finishAdaptiveSong("restart");
     // Set after the outgoing song posted under its own slot.
     this.radioSlot = radioSlot;
+    this.radioCountPending = false;
     this.stationFollow = { episode: null, latencyMs: this.stationFollow?.latencyMs, seekDelayMs: this.stationFollow?.seekDelayMs, whole: liveEntryMs === null };
     this.songLeaderboard = purpose === "play" ? this.nextSongLeaderboard : null;
     this.nextSongLeaderboard = null;
@@ -1262,9 +1263,10 @@ export class AeroGame extends HTMLElement {
           this.beginXrCapture(graph, purpose, xrInput);
           const authored = this.authoredTransitionsForContent();
           if (this.radioSlot) this.joinLateStationSong(graph);
-          if (!this.preparedKneeForContent() && (!authored?.kneeContent || authored.kneesBound)) graph.gameplay.requestStart(Math.max(performance.now(), Number(graph.gameplay.getSnapshot().session.timestampMs ?? 0)), purpose === "visual_test" ? VISUAL_TEST_START_REQUEST : xrInput ? XR_PLAY_START_REQUEST : PLAY_START_REQUEST);
+          if (!this.preparedKneeForContent() && (!authored?.kneeContent || authored.kneesBound) && !(this.radioSlot && this.holdStationStart())) graph.gameplay.requestStart(Math.max(performance.now(), Number(graph.gameplay.getSnapshot().session.timestampMs ?? 0)), purpose === "visual_test" ? VISUAL_TEST_START_REQUEST : xrInput ? XR_PLAY_START_REQUEST : PLAY_START_REQUEST);
         }
-        options.onProgress?.({ phase: "body-readiness", state: graph.gameplay.getSnapshot().session.state });
+        // A waiting station count reports from awaitHostedGameplayReady: the athlete may not be needed.
+        if (!this.radioCountPending) options.onProgress?.({ phase: "body-readiness", state: graph.gameplay.getSnapshot().session.state });
         if (ownershipBailed || checkOwnership()) return this.getSnapshot();
         if (this.recordedTestPlayback) await graph.audio.pause();
         else await this.commitInitialAudioForAction(owner, sessionGeneration, actionGeneration);
@@ -1382,14 +1384,19 @@ export class AeroGame extends HTMLElement {
           if (!this.isSessionCurrent(sessionGeneration, connectionGeneration, graph) || document.hidden) return this.getSnapshot();
         }
       }
-      if (graph.gameplay.getSnapshot().live || this.radioSlot?.positionMs) {
+      if (!this.radioCountPending && (graph.gameplay.getSnapshot().live || this.radioSlot?.positionMs)) {
         const paused = graph.gameplay.getSnapshot();
         // A whole song paused after it started is about to skip audio.
         if (this.stationFollow?.whole && paused.live && !paused.live.joinedAtMs && paused.session.state === "paused_manual" && paused.session.timelinePositionMs > 0) this.stationFollow.rejoinedAtMs ??= paused.session.timelinePositionMs;
         if (!await resumeLiveStation(graph.audio, graph.gameplay, this.radioSlot)) await seekLiveStation(graph.audio, graph.gameplay.getSnapshot(), this.liveStation, performance.now());
         if (!this.isSessionCurrent(sessionGeneration, connectionGeneration, graph) || document.hidden) return this.getSnapshot();
       }
-      try { graph.gameplay.resume(Math.max(performance.now(), Number(graph.gameplay.getSnapshot().session.timestampMs ?? 0))); gameplayResumed = true; } catch { /* not configured */ }
+      try {
+        const resumeAtMs = Math.max(performance.now(), Number(graph.gameplay.getSnapshot().session.timestampMs ?? 0));
+        // Paused before a station count ever began: back to the gate (it joins live if now late).
+        if (this.radioCountPending) graph.gameplay.reset(resumeAtMs); else graph.gameplay.resume(resumeAtMs);
+        gameplayResumed = true;
+      } catch { /* not configured */ }
       if (!gameplayResumed || !this.isSessionCurrent(sessionGeneration, connectionGeneration, graph) || document.hidden) return this.getSnapshot();
       resumeCommitted = true;
       this.syncAudioForGameplay(); this.startFrameLoop(); this.syncContentPlayback(); this.publish("session_changed");
@@ -2367,7 +2374,6 @@ export class AeroGame extends HTMLElement {
    * once per session, so a slow or stuck warm costs Start at most 2.3 s.
    * @returns {boolean} true while this frame must not advance the countdown */
   holdCountdownForHostedWarm(graph, session, countdown, nowMs) {
-    if (this.radioSlot && stationCountdownHold(this.radioSlot, countdown, this.stationFollow?.latencyMs)) return true; // Radio: end on the slot start.
     if (this.radioSlot?.untilStartMs) return false; // Radio: no other hold may push a song past its slot start.
     if (countdown?.gameplayTimeFrozen === false) return false; // A radio live countdown runs over playing audio and is never held.
     if (!(this.hostedFlat || this.hostedVr) || session.purpose !== "play" || session.state !== "countdown"
@@ -3547,6 +3553,19 @@ export class AeroGame extends HTMLElement {
     graph.gameplay.synchronizePausedClock({ timestampMs: Math.max(performance.now(), session.timestampMs), clock: graph.audio.getClockSnapshot() });
   }
 
+  /** Radio: the slot start is still further off than one count, so no count may begin yet. */
+  radioCountWaits() { return Boolean(this.radioSlot) && stationCountdownEarly(this.radioSlot, this.stationFollow?.latencyMs); }
+
+  /** Radio: note a start request withheld because its count is not due yet; the display frame makes it then. */
+  holdStationStart() { return this.radioCountPending = this.radioCountWaits(); }
+
+  /** Radio: only the clock holds this run before its count, so no readiness prompt belongs on screen. */
+  radioCountIdle(gameplay) {
+    if (!this.radioSlot || gameplay.session.state !== "calibrating" || !this.radioCountWaits()) return false;
+    const xr = this.xrPresentation;
+    return this.sessionInputKind === "xr" ? !(xr && !xr.hostedStart && !xr.playCalibrationId && !xr.keptCalibration) : Boolean(gameplay.safety?.ready);
+  }
+
   /** Radio: a whole song whose count can no longer end on its slot start joins live instead. */
   joinLateStationSong(graph) {
     if (!this.stationFollow?.whole || !joinLateStation(this.radioSlot, graph.gameplay, this.stationFollow.latencyMs)) return;
@@ -3916,9 +3935,11 @@ export class AeroGame extends HTMLElement {
               if (poseInput?.tracking?.anchorsFrozen === true || poseInput?.latestEvidence?.provenance === "frozen") equipmentCounts.freshHeldPair += 1;
             }
           }
-          if (!visualTest && this.sessionStartRequested && (!this.preparedKneeForContent() || this.preparedKneeContent.bound !== null) && (!this.authoredTransitionsForContent()?.kneeContent || this.authoredTransitionsForContent().kneesBound) && graph.gameplay.getSnapshot().session.state === "calibrating" && graph.gameplay.getSnapshot().safety.ready) {
+          if (!visualTest && this.sessionStartRequested && (!this.preparedKneeForContent() || this.preparedKneeContent.bound !== null) && (!this.authoredTransitionsForContent()?.kneeContent || this.authoredTransitionsForContent().kneesBound) && graph.gameplay.getSnapshot().session.state === "calibrating" && graph.gameplay.getSnapshot().safety.ready && !(this.radioSlot && this.radioCountWaits())) {
             if (this.radioSlot) this.joinLateStationSong(graph);
-            graph.gameplay.requestStart(advanceTimestampMs);
+            // A station count that waited has not named its input kind to gameplay yet.
+            graph.gameplay.requestStart(advanceTimestampMs, this.radioCountPending ? (xrPlay ? XR_PLAY_START_REQUEST : PLAY_START_REQUEST) : undefined);
+            this.radioCountPending = false;
             // requestStart is not an advance. Snapshot the exact first-ready
             // input/model/settings now; ticks begin with the next actual advance.
             const initial = xrPlay ? null : this.playMovementFrameContext(graph, advanceTimestampMs, input, movementSurface);
@@ -4255,8 +4276,10 @@ export class AeroGame extends HTMLElement {
           const state = snapshot.session.state;
           const xr = this.xrPresentation;
           const needsPose = Boolean(xr && !xr.hostedStart && !xr.playCalibrationId && !xr.keptCalibration);
-          const key = `${state}:${needsPose}`;
-          if (key !== lastState) { lastState = key; onProgress?.({ phase: "body-readiness", state, needsPose }); }
+          // A station count waiting for its moment is still starting, not waiting for the athlete.
+          const phase = this.radioSlot && this.radioCountIdle(snapshot) ? "session-start" : "body-readiness";
+          const key = `${phase}:${state}:${needsPose}`;
+          if (key !== lastState) { lastState = key; onProgress?.({ phase, state, needsPose }); }
           if (state === "countdown" || state === "playing") finish();
           else if (["idle", "stopped", "completed", "destroyed", "error"].includes(state)) finish(new Error(`hosted_start_not_ready: ${state}`));
         } catch (error) { finish(error); }
@@ -5294,7 +5317,8 @@ export class AeroGame extends HTMLElement {
     const continuation = this.hostedCountdownFeedback(graph, session);
     if (this.xrLoadingLabel && !continuation) hud = { lines: ["Loading song", this.xrLoadingLabel] };
     else if (session.purpose === "play" && this.sessionInputKind === "xr" && this.sessionStartRequested) {
-      if (session.state === "calibrating" || session.state === "paused_tracking") hud = { lines: [session.state === "paused_tracking" ? "Controllers lost" : "Get ready", "Hold a T-pose: arms out to the sides"] };
+      if (this.radioSlot && this.radioCountIdle(gameplay)) hud = null;
+      else if (session.state === "calibrating" || session.state === "paused_tracking") hud = { lines: [session.state === "paused_tracking" ? "Controllers lost" : "Get ready", "Hold a T-pose: arms out to the sides"] };
       else if (session.state === "countdown") {
         const result = continuation ? ["Song complete", `Score ${continuation.score}`] : [];
         if (!this.signCountdown) hud = { lines: [String(gameplay.countdown?.value ?? ""), ...result], emphasis: "countdown" };
@@ -6481,13 +6505,14 @@ export class AeroGame extends HTMLElement {
     const publicFriendGame = typeof __AEROBEAT_PUBLIC_FRIEND_GAME__ !== "undefined" && __AEROBEAT_PUBLIC_FRIEND_GAME__ === true;
     const pendingMessage = publicFriendGame ? this.publicFriendPendingMessage() : "";
     const runtimeMessage = runtimeStatus(content, session, input);
-    const cueMessage = transientCue(this.menuOpen, this.sessionStartRequested, session, gameplay, input, Boolean(this.hostedFlat));
+    const promptable = this.sessionStartRequested && !(this.radioSlot && this.radioCountIdle(gameplay));
+    const cueMessage = transientCue(this.menuOpen, promptable, session, gameplay, input, Boolean(this.hostedFlat));
     const action = actionableRuntimeMessage(this.lastError, this.capabilities().limitations);
     const modelDownloadProgress = publicFriendGame ? this.foregroundModelDownloadProgress() : null;
     const modelDownloadPercent = modelDownloadProgress ? Math.floor(100 * modelDownloadProgress.receivedBytes / modelDownloadProgress.totalBytes) : null;
     // Measured visibility may flip without changing the cue or other presenter
     // text; keep this read-only Play checklist independent of that signature.
-    renderPlayCalibrationChecklist(this.shadowRoot, this.menuOpen, this.sessionStartRequested, session, gameplay, input, this.desiredGameSetup);
+    renderPlayCalibrationChecklist(this.shadowRoot, this.menuOpen, promptable, session, gameplay, input, this.desiredGameSetup);
     const signature = JSON.stringify([runtimeMessage, pendingMessage, modelDownloadPercent, modelDownloadProgress?.modelVerified === true && this.publicModelDownloadAlmostReady === true, cueMessage, action, this.musicPrerequisite, hudScore, hudCombo, hudMult]);
     if (signature === this.runtimeUiSignature) return;
     this.runtimeUiSignature = signature; this.runtimeUiCommitCount += 1;

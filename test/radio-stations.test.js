@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
-import { createStations, loadFailReason, stationChoice, stationEntry } from "../src/integration/stations.js";
+import { createStations, loadFailReason, stationChoice } from "../src/integration/stations.js";
 import { radioSongPlay } from "../src/live-entry.js";
 import { radioCoverStyle, radioCoverVariants } from "../src/integration/radio-covers.js";
 import { STATION_IDS, stationPreviewModel } from "@aerobeat/web-ui/screens";
@@ -133,12 +133,6 @@ test("a song whose slot ended before it could start is skipped without a result"
   host.songEnded(run, "completed", { joinedAtMs: 180_000, timelinePositionMs: 180_000, score: 0 });
   assert.deepEqual([run.songs.length, run.queue.length, run.position, run.map.mapId], [0, 1, 0, "m1"]);
   assert.deepEqual(played, [run.map]);
-});
-
-test("a slot that has not started waits out the gap and plays whole; a started one is joined live", () => {
-  assert.deepEqual(stationEntry(8_000, 0), { waitMs: 5_000, liveAtMs: null });
-  assert.deepEqual(stationEntry(1_000, 0), { waitMs: 0, liveAtMs: null });
-  assert.deepEqual(stationEntry(-40_000, 40_000), { waitMs: 0, liveAtMs: 40_000 });
 });
 
 test("a radio song_play carries its slot and join, and is never ranked", () => {

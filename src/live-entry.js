@@ -52,12 +52,11 @@ export async function seekLiveStation(audio, { live, session }, anchor, nowMs) {
 /** First guess of how long audio takes to start after the countdown; followStation then measures it. */
 const START_LATENCY_MS = 250;
 
-/** A whole radio song's frozen countdown holds on "3" and "1" so it ends exactly on the slot start.
- * @param {{untilStartMs?():number}|null|undefined} slot @param {{reason?:string,value?:number|null,gameplayTimeFrozen?:boolean}|undefined} countdown */
-export function stationCountdownHold(slot, countdown, latencyMs = START_LATENCY_MS) {
-  if (!slot?.untilStartMs || countdown?.reason !== "initial_start" || countdown.gameplayTimeFrozen === false) return false;
-  const untilStartMs = slot.untilStartMs();
-  return untilStartMs <= LIVE_COUNTDOWN_MS * 10 && (countdown.value === 3 && untilStartMs > 2000 + latencyMs || countdown.value === 1 && untilStartMs > latencyMs);
+/** A station song's count waits until it can run straight through and end on the slot start,
+ * the start latency early.
+ * @param {{untilStartMs?():number}|null|undefined} slot */
+export function stationCountdownEarly(slot, latencyMs = START_LATENCY_MS) {
+  return Boolean(slot?.untilStartMs) && slot.untilStartMs() > LIVE_COUNTDOWN_MS + latencyMs;
 }
 
 /** @typedef {{seek?(positionSeconds:number):Promise<unknown>,getClockSnapshot():{positionSeconds:number,playing:boolean,durationSeconds?:number},getSource?():{durationSeconds?:number,playbackTransform?:{leadSeconds:number}}|undefined}} LiveAudio */

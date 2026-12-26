@@ -49,6 +49,8 @@ const AUDIO_SEC = QUIT_ONLY ? QUIT_ONLY_AUDIO_SEC : 44, SLOT_SEC = AUDIO_SEC + 1
 const JOIN_AT_SEC = 10;
 /** A whole song's audio may be this far from the station clock (software rendering). */
 export const START_TOLERANCE_MS = Number(process.env.RADIO_E2E_TOLERANCE_MS ?? 500);
+/** How long one countdown digit may be on screen. */
+const COUNT_DIGIT_MIN_MS = 500, COUNT_DIGIT_MAX_MS = 1200;
 const WHOLE_SLOTS = [1, 2], QUIT_SLOT = 3, QUIT_AFTER_SEC = 12;
 
 export function makeSchedule(dayStartMs) {
@@ -68,6 +70,20 @@ export function checkStart(samples, slot) {
   // A clock near the song's end is still the previous slot's audio.
   const earliestMs = Math.round(Math.min(...samples.filter(s => s.slot === slot && s.playing && s.clockMs > 0 && s.clockMs < (AUDIO_SEC - 5) * 1000).map(s => s.sinceStartMs)));
   return { ok: Math.abs(offsetMs) <= START_TOLERANCE_MS && earliestMs >= -START_TOLERANCE_MS, offsetMs, earliestMs, samples: playing.length };
+}
+/** A whole slot's count: 3, 2 and 1 each shown about a second, none frozen. A digit's time is from its
+ * first sample to the next digit's (or to the first sample after the count). */
+export function checkCountdown(samples, slot) {
+  const mine = samples.filter(s => s.slot === slot);
+  const runs = [];
+  let open = null;
+  for (const s of mine) {
+    const digit = s.state === 'countdown' && !(s.joinedAtMs > 0) ? s.count : null;
+    if (open && open.digit !== digit) { open.ms = s.at - open.at; open = null; }
+    if (digit != null && !open) runs.push(open = { digit, at: s.at, ms: 0 });
+  }
+  const shown = runs.map(run => [run.digit, run.ms]);
+  return { ok: runs.map(run => run.digit).join() === '3,2,1' && runs.every(run => run.ms >= COUNT_DIGIT_MIN_MS && run.ms <= COUNT_DIGIT_MAX_MS), shown };
 }
 /** The four posted bodies, in order. `seen` holds what the page reported: the live join point and the date. */
 export function checkPosts(posts, seen) {
@@ -120,6 +136,10 @@ function selfCheck() {
   assert.deepEqual(checkStart([sample(1, 2100, 2000), sample(1, 3100, 3000), sample(1, 4200, 4000)], 1), { ok: true, offsetMs: 100, earliestMs: 2100, samples: 3 });
   assert.equal(checkStart([sample(1, 5000, 2000)], 1).ok, false, 'late start');
   assert.equal(checkStart([sample(1, -3000, 500), sample(1, 2000, 2000)], 1).ok, false, 'heard before the slot started');
+  const counting = digits => [...digits].map((digit, i) => ({ slot: 1, at: i * 250, state: digit === '-' ? 'playing' : 'countdown', count: Number(digit) || null, joinedAtMs: null }));
+  assert.equal(checkCountdown(counting('333322221111-'), 1).ok, true);
+  assert.equal(checkCountdown(counting('333333333322221111-'), 1).ok, false, 'held on 3');
+  assert.equal(checkCountdown(counting('333322221111111111-'), 1).ok, false, 'held on 1');
   const seen = { date: schedule.date, joinedAtMs: 18_400 };
   const post = (slot, more) => ({ kind: 'song_play', context: 'radio', stationId: STATION, slot, stationDate: schedule.date, song: `beatsaver:e2e${slot}`,
     input: 'vr', score: { points: 0 }, durationSec: 44, joinedAtSec: 0, partial: false, completed: true, ...more });
@@ -248,8 +268,8 @@ await context.addInitScript(() => {
     if (!st) return;
     const g = x.game.graph.gameplay.getSnapshot(), c = x.game.graph.audio.getClockSnapshot();
     w.__radio.samples.push({ at: Date.now(), slot: st.slot, date: st.date, state: g.session.state, joinedAtMs: g.live?.joinedAtMs ?? null,
-      sinceStartMs: Math.round(-st.untilStartMs()), clockMs: Math.round(c.positionSeconds * 1000), playing: c.playing === true });
-  }, 250);
+      count: g.countdown?.value ?? null, sinceStartMs: Math.round(-st.untilStartMs()), clockMs: Math.round(c.positionSeconds * 1000), playing: c.playing === true });
+  }, 100);
 });
 const page = await context.newPage();
 page.on('pageerror', e => { errors.push(e.message); log('pageerror', e.message.slice(0, 300)); });
@@ -409,6 +429,8 @@ async function fullRun() {
   for (const slot of WHOLE_SLOTS) {
     const start = checkStart(samples, slot);
     step(`slot ${slot} starts on time after the gap (within ${START_TOLERANCE_MS} ms)`, start.ok, JSON.stringify(start));
+    const count = checkCountdown(samples, slot);
+    step(`slot ${slot} counts 3, 2, 1 without a freeze (each at most ${COUNT_DIGIT_MAX_MS} ms)`, count.ok, JSON.stringify(count));
   }
 
   // 4. Quit during the next song.

@@ -13,13 +13,6 @@ const SYNC_START_JITTER_MS = 1500;
 const SYNC_SPACING_MS = 200;
 const SYNC_SPACING_JITTER_MS = 100;
 
-/** How to start a station song: wait out the gap and play it whole, or join it live.
- * The countdown ends on the slot start when there is time for it; a slot that has not
- * started yet is still played whole. @param {number} untilStartMs @param {number} positionMs */
-export function stationEntry(untilStartMs, positionMs, countdownMs = 3000) {
-  return untilStartMs > 0 ? { waitMs: Math.max(0, untilStartMs - countdownMs), liveAtMs: null } : { waitMs: 0, liveAtMs: positionMs };
-}
-
 /** A station Difficulty choice: AeroBeat charts only, Auto or one of the five levels.
  * @param {unknown} difficulty @param {unknown} charts */
 export function stationChoice(difficulty, charts) {

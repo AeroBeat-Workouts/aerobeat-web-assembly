@@ -1,7 +1,7 @@
 // @ts-check
 import test from "node:test";
 import assert from "node:assert/strict";
-import { liveEntryAudioPlays, liveFrameFields, liveGoPositionMs, livePartialJoinMs, scheduleLiveGo, seekLiveStation, trackLiveStation, followStation, resumeLiveStation, stationCountdownHold, joinLateStation, radioSongPlay } from "../src/live-entry.js";
+import { liveEntryAudioPlays, liveFrameFields, liveGoPositionMs, livePartialJoinMs, scheduleLiveGo, seekLiveStation, trackLiveStation, followStation, resumeLiveStation, stationCountdownEarly, joinLateStation, radioSongPlay } from "../src/live-entry.js";
 import { completedWorkout } from "../src/integration/workout-result.js";
 import { leaderboardRun } from "../src/integration/leaderboard-run.js";
 
@@ -76,11 +76,11 @@ test("a partial live join gets no S or perfect and no leaderboard post; its play
   assert.equal(leaderboardRun(joined), undefined);
 });
 
-test("a whole song's countdown holds so it ends on the slot start", () => {
-  const hold = (untilStartMs, value, extra = {}) => stationCountdownHold({ untilStartMs: () => untilStartMs }, { reason: "initial_start", value, ...extra });
-  assert.deepEqual([hold(3500, 3), hold(2200, 3), hold(1500, 2), hold(300, 1), hold(250, 1), hold(-500, 3)], [true, false, false, true, false, false]);
-  assert.equal(hold(3500, 3, { gameplayTimeFrozen: false }), false, "live countdowns are never held");
-  assert.equal(stationCountdownHold(null, { reason: "initial_start", value: 1 }), false);
+test("a station count waits until it can run straight through to the slot start", () => {
+  const early = (untilStartMs, latencyMs) => stationCountdownEarly({ untilStartMs: () => untilStartMs }, latencyMs);
+  assert.deepEqual([early(20_000), early(3251), early(3250), early(1000), early(-500)], [true, true, false, false, false]);
+  assert.deepEqual([early(3601, 600), early(3600, 600)], [true, false], "the learned latency starts it sooner");
+  assert.equal(stationCountdownEarly(null), false);
 });
 
 /** Fake gameplay, audio and station slot for followStation and resume. */
@@ -151,7 +151,8 @@ test("a late whole-song start makes the next countdown end that much sooner", ()
   const state = { episode: null };
   followStation(state, { slot: s.slot, gameplay: s.gameplay, audio: s.audio, busy: false, nowMs: 0 });
   assert.equal(state.latencyMs, 650);
-  assert.equal(stationCountdownHold({ untilStartMs: () => 400 }, { reason: "initial_start", value: 1 }, state.latencyMs), false);
+  assert.equal(stationCountdownEarly({ untilStartMs: () => 3700 }, state.latencyMs), true);
+  assert.equal(stationCountdownEarly({ untilStartMs: () => 3650 }, state.latencyMs), false);
 });
 
 test("a whole song whose count cannot end on the slot start joins live; one in time stays whole", () => {
