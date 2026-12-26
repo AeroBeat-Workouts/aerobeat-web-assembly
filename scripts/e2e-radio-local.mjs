@@ -59,6 +59,8 @@ const COUNT_DIGIT_MIN_MS = 500, COUNT_DIGIT_MAX_MS = 1200;
 const WHOLE_SLOTS = [1, 2], QUIT_SLOT = 3, QUIT_AFTER_SEC = 12;
 /** Warm-up check (128 BPM): a wall in column 0, a bomb, then the athlete's first hit. */
 const BEAT_MS = 60000 / 128, WALL_BEAT = 48, WALL_BEATS = 8, BOMB_BEAT = 60, HIT_FROM_BEAT = 63;
+// Positive control: a second wall and bomb after the first hit and its 500 ms grace must register.
+const SOLID_WALL_BEAT = 70, SOLID_WALL_BEATS = 2, SOLID_BOMB_BEAT = 78;
 
 export function makeSchedule(dayStartMs) {
   const slots = Array.from({ length: 12 }, (_, i) => ({ i, startSec: FIRST_SLOT_SEC + i * PITCH_SEC, endSec: FIRST_SLOT_SEC + i * PITCH_SEC + SLOT_SEC,
@@ -186,10 +188,11 @@ function silentSongZip() {
   const entries = unzipSync(createSyntheticBeatSaverZip(2, { mutateDifficulty: difficulty => {
     difficulty._notes = [];
     for (let beat = 12; beat <= beats; beat += 2) difficulty._notes.push({ _time: beat, _lineIndex: beat % 4 ? 2 : 1, _lineLayer: 1, _type: beat % 4 ? 1 : 0, _cutDirection: 8 });
-    difficulty._obstacles = [{ _time: WALL_BEAT, _lineIndex: 0, _type: 0, _duration: WALL_BEATS, _width: 1 }];
+    difficulty._obstacles = [[WALL_BEAT, WALL_BEATS], [SOLID_WALL_BEAT, SOLID_WALL_BEATS]].map(([time, duration]) => ({ _time: time, _lineIndex: 0, _type: 0, _duration: duration, _width: 1 }));
     // No notes beside the wall or the bomb, so only the hazards are under the athlete there.
-    difficulty._notes = difficulty._notes.filter(note => note._time < WALL_BEAT - 2 || note._time > BOMB_BEAT + 2);
-    difficulty._notes.push({ _time: BOMB_BEAT, _lineIndex: 1, _lineLayer: 1, _type: 3, _cutDirection: 0 });
+    const clear = [[WALL_BEAT - 2, BOMB_BEAT + 2], [SOLID_WALL_BEAT - 2, SOLID_WALL_BEAT + SOLID_WALL_BEATS + 2], [SOLID_BOMB_BEAT - 2, SOLID_BOMB_BEAT + 2]];
+    difficulty._notes = difficulty._notes.filter(note => clear.every(([from, to]) => note._time < from || note._time > to));
+    for (const time of [BOMB_BEAT, SOLID_BOMB_BEAT]) difficulty._notes.push({ _time: time, _lineIndex: 1, _lineLayer: 1, _type: 3, _cutDirection: 0 });
     difficulty._notes.sort((a, b) => a._time - b._time);
   } }));
   entries['Audio/Song.egg'] = new Uint8Array(readFileSync(egg));
@@ -444,9 +447,10 @@ async function quitOnly() {
 }
 /** Join warm-up on the running slot 0: hazards are real chart events, driven with the emulated headset. */
 async function warmupCheck() {
-  const times = { wallMs: WALL_BEAT * BEAT_MS, wallEndMs: (WALL_BEAT + WALL_BEATS) * BEAT_MS, bombMs: BOMB_BEAT * BEAT_MS, hitFromMs: HIT_FROM_BEAT * BEAT_MS };
+  const times = { wallMs: WALL_BEAT * BEAT_MS, wallEndMs: (WALL_BEAT + WALL_BEATS) * BEAT_MS, bombMs: BOMB_BEAT * BEAT_MS, hitFromMs: HIT_FROM_BEAT * BEAT_MS,
+    solidWallMs: SOLID_WALL_BEAT * BEAT_MS, solidWallEndMs: (SOLID_WALL_BEAT + SOLID_WALL_BEATS) * BEAT_MS, solidBombMs: SOLID_BOMB_BEAT * BEAT_MS };
   if (!step('the mid-song join plays in warm-up', await until(() => /** @type {any} */ (window).__radio.samples.some(s => s.slot === 0 && s.state === 'playing' && s.warmup), null, 90_000), JSON.stringify(await sessionState()))) throw new Error('no warm-up');
-  await page.evaluate(({ wallMs, wallEndMs, bombMs, hitFromMs }) => {
+  const liveAtMs = await page.evaluate(({ wallMs, wallEndMs, bombMs, hitFromMs, solidWallMs, solidWallEndMs, solidBombMs }) => {
     const w = /** @type {any} */ (window), game = w.__integration.game, r = game.graph.renderer, c = game.xrPresentation.calibration, d = w.__xrDevice;
     const co = Math.cos(c.facingYawRad), sn = Math.sin(c.facingYawRad), base = { x: d.position.x, y: d.position.y, z: d.position.z };
     const f0 = -(base.x - c.bodyCentreM.x) * sn - (base.z - c.bodyCentreM.z) * co;
@@ -457,27 +461,37 @@ async function warmupCheck() {
     S.timer = setInterval(() => {
       const g = game.graph.gameplay.getSnapshot(), song = g.session.timelinePositionMs, warmup = g.live?.warmup === true;
       const inWall = song >= wallMs - 200 && song <= wallEndMs + 200;
-      head(inWall ? 0 : 1.5);
-      if (warmup && song >= bombMs - 300 && song <= bombMs + 300) { hand('left', 1, 1 - 0.04 / 0.6); hand('right', 5, 1); }
+      const inSolidWall = song >= solidWallMs - 200 && song <= solidWallEndMs + 200;
+      head(inWall || inSolidWall ? 0 : 1.5);
+      if ((warmup && Math.abs(song - bombMs) <= 300) || Math.abs(song - solidBombMs) <= 300) { hand('left', 1, 1 - 0.04 / 0.6); hand('right', 5, 1); }
       else if (warmup && song >= hitFromMs) { hand('left', 1, 1); hand('right', 2, 1); }
       else { hand('left', -2, 1); hand('right', 5, 1); }
       const p = g.scorePartitions?.[0];
-      S.rows.push({ song: Math.round(song), warmup, joinedAtMs: g.live?.joinedAtMs ?? null, inWall, inside: g.hazardContact?.active === true,
+      // null (not false) when the renderer or muffle property is missing, so the "off" checks cannot pass on nothing.
+      const muffle = game.graph.hazardMuffle, glow = r.hazardGlowEntity;
+      const total = key => (g.scorePartitions ?? []).reduce((sum, part) => sum + (part[key] ?? 0), 0);
+      S.rows.push({ song: Math.round(song), warmup, joinedAtMs: g.live?.joinedAtMs ?? null, inWall, inSolidWall, wallContacts: total('obstacleContacts'), bombContacts: total('bombContacts'), inside: g.hazardContact?.active === true,
         hazards: (g.hazardOutcomes ?? []).length + (g.obstacleOutcomes ?? []).length, hits: p?.hits ?? 0, misses: p?.misses ?? 0, judged: g.judgements.length,
-        muffled: game.graph.hazardMuffle?.muffled === true, glow: Boolean(r.hazardGlowEntity?.enabled) });
+        muffled: muffle ? muffle.muffled : null, glow: glow ? glow.enabled : null });
     }, 20);
+    return Math.round(game.graph.gameplay.getSnapshot().session.timelinePositionMs);
   }, times);
+  if (!step('the run is live before the warm-up wall', liveAtMs < times.wallMs - 200, `live at song ${liveAtMs} ms, wall at ${times.wallMs} ms; a later join means this machine is too slow for the chart`)) throw new Error('joined too late for the warm-up hazards');
   await until(x => (/** @type {any} */ (window).__warmup.rows.at(-1)?.song ?? 0) >= x, times.wallMs + 1000, 60_000);
   await shot('warmup-in-wall');
   const missed = await until(() => /** @type {any} */ (window).__warmup.rows.at(-1)?.misses > 0, null, 60_000);
+  await until(x => (/** @type {any} */ (window).__warmup.rows.at(-1)?.song ?? 0) >= x, times.solidBombMs + 1000, 60_000);
   const { rows, pulses } = await page.evaluate(() => { const S = /** @type {any} */ (window).__warmup; clearInterval(S.timer); return { rows: S.rows, pulses: S.pulses }; });
   step('warm-up: no controller rumble', pulses === 0, `${pulses} pulses`);
   writeFileSync(path.join(outDir, 'warmup-samples.json'), JSON.stringify({ times, rows }));
   const before = rows.filter(r => r.warmup), after = rows.filter(r => !r.warmup);
   step('warm-up lasts until the first hit, past the wall and the bomb', before.length > 0 && before[0].song < times.wallMs && before.at(-1).song > times.bombMs && before.some(r => r.inWall), `warm-up song ${before[0]?.song}-${before.at(-1)?.song}`);
-  step('warm-up: no judgement, miss, hazard contact, outcome, muffle or vignette', before.every(r => !r.judged && !r.misses && !r.inside && !r.hazards && !r.muffled && !r.glow && r.joinedAtMs === null), JSON.stringify(before.find(r => r.judged || r.misses || r.inside || r.hazards || r.muffled || r.glow || r.joinedAtMs !== null) ?? null));
+  step('warm-up: no judgement, miss, hazard contact, outcome, muffle or vignette', before.every(r => !r.judged && !r.misses && !r.inside && !r.hazards && r.muffled === false && r.glow === false && r.joinedAtMs === null), JSON.stringify(before.find(r => r.judged || r.misses || r.inside || r.hazards || r.muffled !== false || r.glow !== false || r.joinedAtMs !== null) ?? null));
   step('one hit ends the warm-up and sets the join time', after.length > 0 && after[0].hits > 0 && after[0].joinedAtMs >= times.hitFromMs - 500 && after.every(r => !r.warmup), JSON.stringify(after[0] ?? null));
   step('after the first hit a passed note is a miss again', missed, JSON.stringify(after.at(-1) ?? null));
+  const solid = after.filter(r => r.inSolidWall);
+  step('control: after the first hit the wall collides, muffles and shows the vignette', solid.some(r => r.inside) && solid.some(r => r.muffled === true) && solid.some(r => r.glow === true) && after.at(-1)?.wallContacts >= 1, JSON.stringify({ samples: solid.length, inside: solid.some(r => r.inside), muffled: solid.some(r => r.muffled), glow: solid.some(r => r.glow), wallContacts: after.at(-1)?.wallContacts }));
+  step('control: after the first hit the bomb is a contact', after.at(-1)?.bombContacts >= 1, `bombContacts ${after.at(-1)?.bombContacts}, last song ${after.at(-1)?.song}`);
 }
 async function fullRun() {
   // 1. Join mid-song. The clock is moved just before the press; tune-in resamples it.
