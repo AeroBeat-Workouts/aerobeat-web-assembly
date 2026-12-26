@@ -367,3 +367,49 @@ test('Search keeps the old tiles from Enter through loading, then reveals new ro
     assert.deepEqual(revealed.map(r => r.options), [{ delay: 0, stagger: 0 }]);
   }
 });
+test('Search returns to the first row when a reset keeps the same result ids', async t => {
+  let now = 1000;
+  t.mock.method(performance, 'now', () => now);
+  const cases = {
+    'new query': f => {
+      f.screen.update({ ...f.shown, query: 'queen', loading: true, results: [] });
+      f.screen.update({ ...f.shown, query: 'queen' });
+    },
+    'tag change': f => f.screen.update({ ...f.shown, tags: ['dance'] }),
+    'local filter keeping every row': f => { f.press('search-tab-genre'); f.press('search-radio-1'); },
+    'typing without searching': f => {
+      f.press('search-field');
+      const { request } = f.sessions[0];
+      request.onChange('queen');
+      request.onSubmit('queen', { entered: false });
+    },
+  };
+  for (const xr of [false, true]) for (const [name, change] of Object.entries(cases)) await t.test(`${name}, xr=${xr}`, t => {
+    let loads = 0;
+    const f = fixture(t, { xr, loadMore: async () => { loads++; } });
+    const settle = () => { for (let i = 0; i < 4; i++) { now += 500; f.tick(); } };
+    const down = () => { f.press('search-results-down'); settle(); };
+    // Scrolls at least two rows, on until more results are asked for.
+    const scrollToLoad = () => {
+      const before = loads;
+      let presses = 0;
+      while (presses < 8 && (presses < 2 || loads === before)) { down(); presses++; }
+      assert.equal(loads, before + 1, 'load-more asks once');
+      return presses;
+    };
+    f.shown = { ...f.view, results: Array.from({ length: 24 }, (_, i) => ({ ...f.view.selected, mapId: `row-${i}` })) };
+    f.screen.update(f.shown);
+    const top = f.find('search-result-0').y;
+    const presses = scrollToLoad();
+    assert.ok(f.find('search-result-0').hidden, 'scrolled away from the first row');
+    change(f);
+    settle();
+    const first = f.find('search-result-0');
+    assert.ok(!first.hidden, 'first tile is in view');
+    assert.equal(first.y, top, 'first tile is at the top');
+    assert.equal(loads, 1, 'the reset itself asks for no more results');
+    f.press('search-result-0');
+    assert.equal(f.view.searchPosition.row, 0);
+    assert.equal(scrollToLoad(), presses, 'load-more triggers at the same row again');
+  });
+});
