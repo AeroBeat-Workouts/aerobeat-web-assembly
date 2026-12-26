@@ -14,7 +14,7 @@ export function attachSharedMenuFraming(menu, host, isMenuVisible, refresh) {
   const offMenu = attachMenuFraming(menu, {
     get current() { return host.active ? host.route : null; },
     refresh,
-  }, { isMenuVisible, framedScreens: new Set(['home', 'weekly-goal', 'preview', 'results', 'search', 'library', 'create', 'archive', 'for-you', 'settings', 'audio', 'avatar', 'icon', 'achievements', 'multiplayer', 'settings-rewards', 'settings-more', 'settings-friends', 'privacy-policy', 'info', 'friends', 'account', 'options', 'privacy', 'themes', 'camera-menu-controls', ...ONBOARDING_V2_ROUTES]) });
+  }, { isMenuVisible, framedScreens: new Set(['home', 'weekly-goal', 'preview', 'station', 'results', 'search', 'library', 'create', 'archive', 'for-you', 'settings', 'audio', 'avatar', 'icon', 'achievements', 'multiplayer', 'settings-rewards', 'settings-more', 'settings-friends', 'privacy-policy', 'info', 'friends', 'account', 'options', 'privacy', 'themes', 'camera-menu-controls', ...ONBOARDING_V2_ROUTES]) });
   const ctx = menu.context, camera = ctx.camera, pc = ctx.pc;
   let inverse, local;
   let placed = new Set();

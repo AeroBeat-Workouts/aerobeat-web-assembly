@@ -4,6 +4,8 @@ Every Game page load or refresh opens the input chooser. Mouse browsing lasts on
 
 Deployable composition shell for the full-parent, reconnectable `<aero-game>` Web Component.
 
+On a phone, open a station from Radio or Recent and swipe up in Preview to reach its settings.
+
 ## Short songs in a playlist
 
 If a song cannot include the selected lane changes, knee strikes or Mixed mode switches, hover over its row in Preview to see “Short song - some settings disabled.” The song plays without the unavailable settings. Your choices still apply to the other songs.
