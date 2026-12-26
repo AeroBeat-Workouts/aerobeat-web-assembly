@@ -40,8 +40,8 @@ export function searchScreenModel(view, imageFor, query = view.query ?? '', typi
   const version = map?.versions?.find(v => v.hash === view.versionHash);
   const tags = [...new Set([...(view.tags ?? []), ...(view.results ?? []).flatMap(m => m.tags ?? [])])];
   const source = facets.source ?? 'all';
-  // t8lvo: an empty query browses songs; catalog playlists join once the athlete types or picks AeroBeat.
-  const browsing = !String(view.query ?? '').trim() && source !== 'aerobeat';
+  // A duration alone is a workout search, not the default songs-only browse.
+  const browsing = !facets.time && !String(view.query ?? '').trim() && source !== 'aerobeat';
   const seen = new Set();
   const all = [...(view.playlists ?? []), ...(view.results ?? [])].filter(m => {
     const key = `${m.providerId}:${m.mapId}`;
@@ -65,7 +65,7 @@ export function searchScreenModel(view, imageFor, query = view.query ?? '', typi
     filters: { genre: facet('genre', 'All genres', page.flatMap(m => m.tags ?? []).filter(tag => genres.has(tag.toLowerCase()))),
       artist: facet('artist', 'Any artist', page.map(m => m.songAuthorName)),
       creator: facet('creator', 'Any creator', page.map(m => m.levelAuthorName)),
-      time: facet('time', 'Any length', lengths.filter(label => page.some(m => lengthOf(m) === label))),
+      time: facet('time', 'Any length', lengths),
       tag: { options: [{ id: '', label: 'Any tag', selected: !view.tags?.length }, ...tags.map(tag => ({ id: tag, label: tag, selected: Boolean(view.tags?.includes(tag)) }))] },
       source: { options: [{ id: 'all', label: 'All providers', selected: source === 'all' },
         { id: 'aerobeat', label: 'AeroBeat', selected: source === 'aerobeat', disabled: !all.some(matchesAeroBeat) },
@@ -143,6 +143,9 @@ export function renderSearchV2(kit, initial, actions) {
         if (key === 'tag') { facetTab = 'tag'; actions.rememberFacets?.(facets, facetTab); return actions.setTags?.(id === '' ? [] : view.tags?.includes(id) ? view.tags.filter(t => t !== id) : [...(view.tags ?? []), id], part, input); }
         if (!['genre', 'artist', 'creator', 'time', 'source'].includes(key)) return;
         keepFacets({ ...facets, [key]: id }, key);
+        // The provider has no duration bounds. Restart its paged search and
+        // match fresh songs and catalog playlists against the selected range.
+        if (key === 'time') return submitDraft();
         refresh();
       },
       ...(actions.highlight && { selectResult: (id, part, input) => actions.highlight(id, part, input) }),
@@ -168,7 +171,8 @@ export function renderSearchV2(kit, initial, actions) {
       update(next) {
         // A readiness refresh replaces records, not the user's search.
         if (next.query !== view.query || next.order !== view.order || next.tags !== view.tags
-          || (next.page !== view.page && !(next.infinite && next.page > view.page))) keepFacets({});
+          || (next.page !== view.page && !(next.infinite && next.page > view.page))) keepFacets(facets.time ? { time: facets.time } : {});
+        else if (next.results !== view.results && facets.time) keepFacets(facets);
         if (!typing && next.query !== view.query) draft = next.query ?? '';
         view = next; refresh();
       },
