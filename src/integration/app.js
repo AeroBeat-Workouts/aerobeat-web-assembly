@@ -571,12 +571,7 @@ function bindRound5(m) {
     () => state.mode === "menu" && !m.hidden,
     () => {
       if (state.mode !== "menu") return;
-      // Keep list scroll and the Requests controller on flat viewport changes only.
-      if ((host.route === "friends" || host.route === "settings-friends") &&
-          !m.xr.active && host.screen?.canReframe?.()) {
-        host.update(host.route === "friends" ? friendsMenuView() : {});
-        return;
-      }
+      if (!m.xr.active && host.screen?.reframe?.()) return;
       if (["home", "weekly-goal", "preview", "station", "search", "removed", "sign-in", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info", "results", "library", "archive", "for-you"].includes(host.route)) showRound5(host.route);
       else if (ONBOARDING_V2_ROUTES.includes(host.route)) host.screen?.update();
     });
@@ -2827,11 +2822,21 @@ function showRound5(route, supplied = null, actions = null) {
           back: () => showRound5("home"), signIn: signIn,
           select: (id) => onItem({ screen: "account", data: { action: id }, xr: Boolean(menu.xr.active), index: 0 }) });
       }
-      if ((route === "friends" || route === "settings-friends") && !menu.xr.active) {
-        const owner = dataAccountId();
-        screen.canReframe = () => owner && owner === dataAccountId();
-      }
       const update = screen.update.bind(screen);
+      // Only these bodies handle their own resize. Refresh the bars with the
+      // mounted view, not a new identity-only model that drops loaded data.
+      const friends = route === "friends" || route === "settings-friends";
+      const phone = kit.metrics.phonePortrait;
+      const phoneResize = phone && ["create", "achievements", "icon", "multiplayer", "settings-more", "privacy-policy"].includes(route);
+      if (!menu.xr.active && (friends || phoneResize)) {
+        const accountId = () => friends ? dataAccountId() : auth.athlete?.athleteId;
+        const owner = accountId();
+        screen.reframe = () => {
+          if (!owner || owner !== accountId() || phone !== kit.metrics.phonePortrait) return false;
+          update();
+          return true;
+        };
+      }
       return { ...screen, update(next) {
         if (route === "account") vertical.account = next;
         update(menuIdentityView(next));
