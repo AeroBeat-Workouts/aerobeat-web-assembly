@@ -800,7 +800,7 @@ async function skipPreparingSong() {
   if (!next) { await exitActiveWorkout(); return; }
   if (!await stopHostedForNavigation(run)) return;
   // A skipped, unplayed song has no invented score or completion record.
-  run.position += 1; run.map = next;
+  run.position += 1; run.map = next; run.afterCompletedSong = false;
   void playSong(run);
 }
 async function exitActiveWorkout() {
@@ -3211,6 +3211,7 @@ async function playSong(run) {
     void downloadRemainingSongs(run, via);
   } catch (error) {
     if (!owns()) return;
+    run.afterCompletedSong = false; // Retry may come long after the last song.
     // A failed native start may leave the next package staged.
     nextSong.clear();
     const reason = preparation.operation.signal.reason ?? error;
@@ -3244,7 +3245,8 @@ async function playLibrarySong(run, selection, options, check) {
   // Only normal native Play selects/validates the incoming package. No outgoing
   // snapshot gate or early package activation is used to approve this selector.
   const host = { app: menu.app, camera: menu.context.camera, parent: menu.rig, theme: menu.theme };
-  const playOptions = { ...options, purpose: run.purpose, awaitReady: true };
+  const afterCompletedSong = run.afterCompletedSong === true; run.afterCompletedSong = false; // Not for Restart.
+  const playOptions = { ...options, purpose: run.purpose, awaitReady: true, afterCompletedSong };
   const songId = run.playlist.station ? undefined : songBoard(run.playlist, run.map)?.id;
   const eligible = run.purpose === 'play' && songId &&
     (run.guest ? !auth.athlete || run.accountUnknown : auth.athlete && run.calorieOwner === dataAccountId());
@@ -3374,7 +3376,7 @@ function songEnded(run, end, s) {
   const next = end === "completed" && canAdvance ? run.queue[run.position + 1] ?? nextStationSong(run) : null;
   dispatchEvent(new CustomEvent("aerobeat-integration-song-end", { detail: { index: run.position, map: run.map.id, result, next: next?.id ?? null } }));
   if (!next) { backToMenu(); return; }
-  run.position += 1; run.map = next;
+  run.position += 1; run.map = next; run.afterCompletedSong = true;
   void playSong(run);
 }
 
