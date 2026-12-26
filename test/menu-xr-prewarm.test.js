@@ -129,3 +129,19 @@ test("empty participants do not allocate or render", () => {
     f.assertRestored();
   } finally { f.cleanup(); }
 });
+
+test("the control ray also draws once, alone, with the gameplay gamma, and everything is restored", () => {
+  const f = fixture(), draws = [];
+  try {
+    const beam = createXrBeam(pc, f.app), layers = [...f.cam.camera.layers], beamLayers = [...beam.entity.render.layers], count = f.app.scene.layers.layerList.length;
+    f.app.renderComposition = () => draws.push({ gamma: f.cam.camera.gammaCorrection, shown: beam.entity.enabled,
+      alone: f.cam.camera.layers.length === 1 && beam.entity.render.layers[0] === f.cam.camera.layers[0] });
+    prewarmMenuXrParticipants({ ...f.options, beam });
+    assert.equal(draws.length, 2); assert.equal(draws[0].gamma, pc.GAMMA_NONE);
+    assert.deepEqual(draws[1], { gamma: pc.GAMMA_SRGB, shown: true, alone: true });
+    assert.equal(f.cam.camera.gammaCorrection, pc.GAMMA_NONE); assert.equal(beam.entity.enabled, false);
+    assert.deepEqual([...f.cam.camera.layers], layers); assert.deepEqual([...beam.entity.render.layers], beamLayers);
+    assert.equal(f.app.scene.layers.layerList.length, count);
+    f.assertRestored(); beam.destroy();
+  } finally { f.cleanup(); }
+});

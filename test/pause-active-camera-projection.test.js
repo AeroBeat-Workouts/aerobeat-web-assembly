@@ -131,7 +131,7 @@ function projected(s, point) {
   view.node = s.camera;
   return view.worldToScreen(point, innerWidth, innerHeight);
 }
-test('flat Between and Results recover the menu frame after late Boxing camera updates', t => {
+test('flat Up Next keeps the gameplay camera; Results recovers the menu frame', t => {
   const s = fixture(t, 1600, 1000);
   const boxing = () => {
     s.camera.setPosition(0, 2, 0); s.camera.setEulerAngles(-5, 0, 0); s.projection.fov = 48;
@@ -139,9 +139,9 @@ test('flat Between and Results recover the menu frame after late Boxing camera u
   for (const route of ['between', 'playing', 'results']) {
     s.host.route = route;
     s.tick(boxing);
-    if (route === 'playing') {
-      close(s.camera.getPosition().y, 2, 'gameplay eye');
-      close(s.projection.fov, 48, 'gameplay FOV');
+    if (route !== 'results') {
+      close(s.camera.getPosition().y, 2, `${route} gameplay eye`);
+      close(s.projection.fov, 48, `${route} gameplay FOV`);
       continue;
     }
     for (const [x, y] of [[0, 0], [1600, 1000]]) {

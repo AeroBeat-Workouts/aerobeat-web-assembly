@@ -927,7 +927,8 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
       ink.a = color.a;
       beam.show(ctx.headPosition, origin, point, ink);
     },
-    prepare: () => prewarmMenuXrParticipants({ pc, app, camera, roots: [exitVr, ...marks.map((mk) => mk.entity)] }),
+    prepare: () => prewarmMenuXrParticipants({ pc, app, camera, roots: [exitVr, ...marks.map((mk) => mk.entity)],
+      beam: beams[0] ??= createXrBeam(pc, app) }),
     onStart: (/** @type {string} */ space) => {
       // local-floor: the reference space origin is the real floor under the head, so the rig stands
       // on y = 0 and the head is at its real height. local: the origin is the head itself, so the
