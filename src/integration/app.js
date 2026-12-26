@@ -3338,7 +3338,8 @@ function songEnded(run, end, s) {
     run.queue = run.queue.slice(0, run.position);
     const following = canAdvance ? nextStationSong(run) : null;
     if (!following) { backToMenu(); return; }
-    run.map = following; delete run.songEnding;
+    // A station song that ended with no hit (still warming up) also keeps the no-flash hold.
+    run.map = following; delete run.songEnding; run.afterCompletedSong = true;
     void playSong(run);
     return;
   }
