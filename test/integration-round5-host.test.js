@@ -1065,6 +1065,30 @@ test('Settings hides Family and limits Friends to eligible athletes and verified
   }
 });
 
+test('Friends reframing retains Requests and both mounted lists', async () => {
+  const f = fixture(), c = f.context;
+  c.auth.athlete = { athleteId: 'owner', ageRequired: false, friends: { ageBand: 'adult' } };
+  c.auth.api.friends = { async list() { return { friends: [], incoming: [{ athleteId: 'other', handle: 'Sam' }] }; } };
+  c.probe.showRound5('settings-friends');
+  await new Promise(resolve => setImmediate(resolve));
+  const requests = f.part('social-requests');
+  requests.onSelect(requests);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.ok(f.part('social-card-other'));
+  const settings = c.round5Host.screen;
+  c.framingRefresh();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.ok(f.part('social-card-other'), 'incoming request survives rotation');
+  assert.equal(c.round5Host.screen, settings);
+  c.auth.athlete = { ...c.auth.athlete, athleteId: 'new-owner' };
+  c.framingRefresh();
+  assert.notEqual(c.round5Host.screen, settings);
+  c.probe.showRound5('friends');
+  const list = c.round5Host.screen;
+  c.framingRefresh();
+  assert.equal(c.round5Host.screen, list);
+});
+
 test('shared Settings root has no host footer or Back in flat and XR', () => {
   for (const xr of [false, true]) {
     const f = fixture(), c = f.context;
