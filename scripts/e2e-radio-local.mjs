@@ -7,6 +7,7 @@
 //   npx vite build --config vite.integration.config.js
 //   node scripts/e2e-radio-local.mjs [--dist <dir>] [--port 5173] [--gpu] [--headed] [--chromium <path>]
 //   node scripts/e2e-radio-local.mjs --only quit      short run of the quit check below (same options)
+//   node scripts/e2e-radio-local.mjs --only regular   library song outside Radio: pause, resume, 3-2-1, then the warm-up checks
 //   node scripts/e2e-radio-local.mjs --self-check     schedule and assertion math only; no browser
 //
 // Slots (44 s audio in 45 s slots, 10 s apart):
@@ -44,7 +45,8 @@ const flag = (/** @type {string} */ name) => {
 const API = 'https://api.aerobeat-workouts.com';
 const STATION = 'warm-up-wave', STATION_NAME = 'Warm-Up Wave';
 const only = flag('only');
-if (only !== undefined && only !== 'quit') { console.log(`FAIL setup :: unknown --only ${only}; only "quit" is supported`); process.exit(1); }
+// --only regular: play the local song outside Radio, pause, resume, and run the same warm-up check after the 3-2-1.
+if (only !== undefined && only !== 'quit' && only !== 'regular') { console.log(`FAIL setup :: unknown --only ${only}; "quit" and "regular" are supported`); process.exit(1); }
 /** The self-check always uses the full run's song length. */
 const QUIT_ONLY = only === 'quit' && !flag('self-check');
 /** --only quit: one song long enough to quit after QUIT_ONLY_PLAYED_SEC. */
@@ -399,11 +401,14 @@ async function saveFrames() {
   step('frame probe recorded XR frames', report.xr.frames > 0, `xr ${JSON.stringify(report.xr)}, window ${report.window.frames} frames, ${report.gaps.length} gaps`);
 }
 
-async function pauseAndQuit() {
+async function pauseSong() {
   // VR pauses on the thumbstick click held for one second (stick-pause-hold.js); the HUD part is only a label.
   const stick = v => page.evaluate(value => /** @type {any} */ (window).__xrDevice.controllers.right.updateButtonValue('thumbstick', value), v);
   await stick(1); await sleep(1600); await stick(0); await sleep(900);
   step('holding the stick click pauses the song', await until(() => /** @type {any} */ (window).__integration.game.graph.gameplay.getSnapshot().session.state === 'paused_manual', null, 15_000), JSON.stringify(await sessionState()));
+}
+async function pauseAndQuit() {
+  await pauseSong();
   await pressVr('pause-exit');
   step('Exit on the pause panel quits', await until(() => /** @type {any} */ (window).__integration.state.mode === 'menu', null, 60_000), JSON.stringify(await sessionState()));
 }
@@ -445,38 +450,46 @@ async function quitOnly() {
   if (await ready('results-home', 10_000)) await press('results-home');
   await checkRecentAndTraffic();
 }
-/** Join warm-up on the running slot 0: hazards are real chart events, driven with the emulated headset. */
-async function warmupCheck() {
+/** Warm-up on a running song (Radio join, or a regular resume when `resume` is given): hazards are real chart
+ * events, driven with the emulated headset. @param {(() => Promise<void>)} [resume] Press Resume on a paused run. */
+async function warmupCheck(resume) {
+  const what = resume ? 'the resume' : 'the mid-song join';
   const times = { wallMs: WALL_BEAT * BEAT_MS, wallEndMs: (WALL_BEAT + WALL_BEATS) * BEAT_MS, bombMs: BOMB_BEAT * BEAT_MS, hitFromMs: HIT_FROM_BEAT * BEAT_MS,
     solidWallMs: SOLID_WALL_BEAT * BEAT_MS, solidWallEndMs: (SOLID_WALL_BEAT + SOLID_WALL_BEATS) * BEAT_MS, solidBombMs: SOLID_BOMB_BEAT * BEAT_MS };
-  if (!step('the mid-song join plays in warm-up', await until(() => /** @type {any} */ (window).__radio.samples.some(s => s.slot === 0 && s.state === 'playing' && s.warmup), null, 90_000), JSON.stringify(await sessionState()))) throw new Error('no warm-up');
-  const liveAtMs = await page.evaluate(({ wallMs, wallEndMs, bombMs, hitFromMs, solidWallMs, solidWallEndMs, solidBombMs }) => {
+  if (!resume && !step('the mid-song join plays in warm-up', await until(() => /** @type {any} */ (window).__radio.samples.some(s => s.slot === 0 && s.state === 'playing' && s.warmup), null, 90_000), JSON.stringify(await sessionState()))) throw new Error('no warm-up');
+  await page.evaluate(({ wallMs, wallEndMs, bombMs, hitFromMs, solidWallMs, solidWallEndMs, solidBombMs }) => {
     const w = /** @type {any} */ (window), game = w.__integration.game, r = game.graph.renderer, c = game.xrPresentation.calibration, d = w.__xrDevice;
     const co = Math.cos(c.facingYawRad), sn = Math.sin(c.facingYawRad), base = { x: d.position.x, y: d.position.y, z: d.position.z };
     const f0 = -(base.x - c.bodyCentreM.x) * sn - (base.z - c.bodyCentreM.z) * co;
     const head = jx => { const right = (jx - 1.5) * c.cellMetres; d.position.set(c.bodyCentreM.x + right * co - f0 * sn, base.y, c.bodyCentreM.z - right * sn - f0 * co); };
     const hand = (h, jx, jy) => { const rr = (jx - 1.5) * c.cellMetres, f = c.hitPlaneDistanceM + (1 / (1 - (0.18 / 0.75) / 2)) * (0.18 / 0.75) / 2; d.controllers[h].position.set(c.bodyCentreM.x + rr * co - f * sn, c.shoulderHeightM + (jy - 1) * c.cellMetres, c.bodyCentreM.z - rr * sn - f * co); d.controllers[h].quaternion.set(0, Math.sin(c.facingYawRad / 2), 0, Math.cos(c.facingYawRad / 2)); };
+    // Counts are measured from here: a regular run has already missed notes before its pause.
+    const first = game.graph.gameplay.getSnapshot(), count = (g, key) => (g.scorePartitions ?? []).reduce((sum, part) => sum + (part[key] ?? 0), 0);
+    const outcomes = g => (g.hazardOutcomes ?? []).length + (g.obstacleOutcomes ?? []).length;
+    const start = { misses: count(first, 'misses'), hits: count(first, 'hits'), judged: first.judgements.length, hazards: outcomes(first) };
     const S = { rows: [], pulses: 0 }; w.__warmup = S;
-    const pulse = r.pulseXrHaptics.bind(r); r.pulseXrHaptics = (...args) => { if (game.graph.gameplay.getSnapshot().live?.warmup) S.pulses++; return pulse(...args); };
+    const pulse = r.pulseXrHaptics.bind(r); r.pulseXrHaptics = (...args) => { if (game.graph.gameplay.getSnapshot().warmup?.armed) S.pulses++; return pulse(...args); };
     S.timer = setInterval(() => {
-      const g = game.graph.gameplay.getSnapshot(), song = g.session.timelinePositionMs, warmup = g.live?.warmup === true;
+      const g = game.graph.gameplay.getSnapshot(), song = g.session.timelinePositionMs, warmup = g.warmup?.armed === true;
+      if (g.session.state === 'paused_manual') return;
       const inWall = song >= wallMs - 200 && song <= wallEndMs + 200;
       const inSolidWall = song >= solidWallMs - 200 && song <= solidWallEndMs + 200;
       head(inWall || inSolidWall ? 0 : 1.5);
       if ((warmup && Math.abs(song - bombMs) <= 300) || Math.abs(song - solidBombMs) <= 300) { hand('left', 1, 1 - 0.04 / 0.6); hand('right', 5, 1); }
       else if (warmup && song >= hitFromMs) { hand('left', 1, 1); hand('right', 2, 1); }
       else { hand('left', -2, 1); hand('right', 5, 1); }
-      const p = g.scorePartitions?.[0];
       // null (not false) when the renderer or muffle property is missing, so the "off" checks cannot pass on nothing.
       const muffle = game.graph.hazardMuffle, glow = r.hazardGlowEntity;
-      const total = key => (g.scorePartitions ?? []).reduce((sum, part) => sum + (part[key] ?? 0), 0);
-      S.rows.push({ song: Math.round(song), warmup, joinedAtMs: g.live?.joinedAtMs ?? null, inWall, inSolidWall, wallContacts: total('obstacleContacts'), bombContacts: total('bombContacts'), inside: g.hazardContact?.active === true,
-        hazards: (g.hazardOutcomes ?? []).length + (g.obstacleOutcomes ?? []).length, hits: p?.hits ?? 0, misses: p?.misses ?? 0, judged: g.judgements.length,
+      const total = key => count(g, key);
+      S.rows.push({ state: g.session.state, count: g.countdown.value, song: Math.round(song), warmup, joinedAtMs: g.live?.joinedAtMs ?? null, inWall, inSolidWall, wallContacts: total('obstacleContacts'), bombContacts: total('bombContacts'), inside: g.hazardContact?.active === true,
+        hazards: outcomes(g) - start.hazards, hits: total('hits') - start.hits, misses: total('misses') - start.misses, judged: g.judgements.length - start.judged,
         muffled: muffle ? muffle.muffled : null, glow: glow ? glow.enabled : null });
     }, 20);
-    return Math.round(game.graph.gameplay.getSnapshot().session.timelinePositionMs);
   }, times);
-  if (!step('the run is live before the warm-up wall', liveAtMs < times.wallMs - 200, `live at song ${liveAtMs} ms, wall at ${times.wallMs} ms; a later join means this machine is too slow for the chart`)) throw new Error('joined too late for the warm-up hazards');
+  if (resume) await resume();
+  if (!await until(() => /** @type {any} */ (window).__warmup.rows.some(r => r.state === 'playing'), null, 60_000)) throw new Error(`${what} never played: ${JSON.stringify(await sessionState())}`);
+  const liveAtMs = await page.evaluate(() => /** @type {any} */ (window).__warmup.rows.find(r => r.state === 'playing').song);
+  if (!step('the run is live before the warm-up wall', liveAtMs < times.wallMs - 200, `live at song ${liveAtMs} ms, wall at ${times.wallMs} ms; a later start means this machine is too slow for the chart`)) throw new Error(`${what} came too late for the warm-up hazards`);
   await until(x => (/** @type {any} */ (window).__warmup.rows.at(-1)?.song ?? 0) >= x, times.wallMs + 1000, 60_000);
   await shot('warmup-in-wall');
   const missed = await until(() => /** @type {any} */ (window).__warmup.rows.at(-1)?.misses > 0, null, 60_000);
@@ -484,14 +497,29 @@ async function warmupCheck() {
   const { rows, pulses } = await page.evaluate(() => { const S = /** @type {any} */ (window).__warmup; clearInterval(S.timer); return { rows: S.rows, pulses: S.pulses }; });
   step('warm-up: no controller rumble', pulses === 0, `${pulses} pulses`);
   writeFileSync(path.join(outDir, 'warmup-samples.json'), JSON.stringify({ times, rows }));
-  const before = rows.filter(r => r.warmup), after = rows.filter(r => !r.warmup);
+  if (resume) {
+    const counting = rows.filter(r => r.state === 'countdown');
+    step('resume counts 3-2-1 in warm-up', [3, 2, 1].every(n => counting.some(r => r.count === n)) && counting.every(r => r.warmup), `counts ${[...new Set(counting.map(r => r.count))].join(',')}`);
+  }
+  const playing = rows.filter(r => r.state === 'playing'), before = playing.filter(r => r.warmup), after = playing.filter(r => !r.warmup);
   step('warm-up lasts until the first hit, past the wall and the bomb', before.length > 0 && before[0].song < times.wallMs && before.at(-1).song > times.bombMs && before.some(r => r.inWall), `warm-up song ${before[0]?.song}-${before.at(-1)?.song}`);
   step('warm-up: no judgement, miss, hazard contact, outcome, muffle or vignette', before.every(r => !r.judged && !r.misses && !r.inside && !r.hazards && r.muffled === false && r.glow === false && r.joinedAtMs === null), JSON.stringify(before.find(r => r.judged || r.misses || r.inside || r.hazards || r.muffled !== false || r.glow !== false || r.joinedAtMs !== null) ?? null));
-  step('one hit ends the warm-up and sets the join time', after.length > 0 && after[0].hits > 0 && after[0].joinedAtMs >= times.hitFromMs - 500 && after.every(r => !r.warmup), JSON.stringify(after[0] ?? null));
+  step(resume ? 'one hit ends the warm-up; a regular run has no join time' : 'one hit ends the warm-up and sets the join time', after.length > 0 && after[0].hits > 0 && (resume ? after.every(r => r.joinedAtMs === null) : after[0].joinedAtMs >= times.hitFromMs - 500), JSON.stringify(after[0] ?? null));
   step('after the first hit a passed note is a miss again', missed, JSON.stringify(after.at(-1) ?? null));
   const solid = after.filter(r => r.inSolidWall);
   step('control: after the first hit the wall collides, muffles and shows the vignette', solid.some(r => r.inside) && solid.some(r => r.muffled === true) && solid.some(r => r.glow === true) && after.at(-1)?.wallContacts >= 1, JSON.stringify({ samples: solid.length, inside: solid.some(r => r.inside), muffled: solid.some(r => r.muffled), glow: solid.some(r => r.glow), wallContacts: after.at(-1)?.wallContacts }));
   step('control: after the first hit the bomb is a contact', after.at(-1)?.bombContacts >= 1, `bombContacts ${after.at(-1)?.bombContacts}, last song ${after.at(-1)?.song}`);
+}
+/** --only regular: a library song, paused early and resumed. */
+async function regularRun(song) {
+  await page.evaluate(selection => {
+    const map = { id: 'e2e-regular', name: selection.title, songName: selection.title, artist: '', mapper: '', cover: null, library: selection };
+    void /** @type {any} */ (window).__integration.startRun('play', { id: 'library', name: 'Library', owner: '', source: 'library', cover: null, maps: [map] }, [map], true);
+  }, song);
+  if (!step('the library song plays', await until(() => { const g = /** @type {any} */ (window).__integration.game.graph.gameplay.getSnapshot(); return g.session.state === 'playing' && g.session.timelinePositionMs >= 12_000; }, null, 180_000), JSON.stringify(await sessionState()))) throw new Error('no song to pause');
+  step('a first start has no warm-up', await page.evaluate(() => { const g = /** @type {any} */ (window).__integration.game.graph.gameplay.getSnapshot(); return g.warmup === undefined && g.judgements.length > 0; }));
+  await pauseSong();
+  await warmupCheck(() => press('pause-resume'));
 }
 async function fullRun() {
   // 1. Join mid-song. The clock is moved just before the press; tune-in resamples it.
@@ -567,13 +595,16 @@ try {
     return { collectionId: collection.collectionId, packageId, title: collection.songName };
   });
   if (!step('silent ZIP imports locally', Boolean(song), JSON.stringify(song))) throw new Error('no imported song');
-  await openLibrary(STATIONS_FILTER);
-  await page.evaluate(selection => /** @type {any} */ (window).__integration.stations.useLibrarySong(selection), song);
-  await press('search-result-0');
-  if (!await until(() => /** @type {any} */ (window).__integration.round5.route === 'station', null, 30_000)) throw new Error(`no station Preview, on ${await route()}`);
-  await sleep(2000); await shot('station-preview');
+  if (only === 'regular') await regularRun(song);
+  else {
+    await openLibrary(STATIONS_FILTER);
+    await page.evaluate(selection => /** @type {any} */ (window).__integration.stations.useLibrarySong(selection), song);
+    await press('search-result-0');
+    if (!await until(() => /** @type {any} */ (window).__integration.round5.route === 'station', null, 30_000)) throw new Error(`no station Preview, on ${await route()}`);
+    await sleep(2000); await shot('station-preview');
 
-  await (QUIT_ONLY ? quitOnly() : fullRun());
+    await (QUIT_ONLY ? quitOnly() : fullRun());
+  }
 } catch (error) {
   step('run completed', false, error instanceof Error ? error.message : String(error));
   await shot('failure');

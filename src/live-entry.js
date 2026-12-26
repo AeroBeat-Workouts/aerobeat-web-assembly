@@ -273,12 +273,14 @@ export function livePartialJoinMs({ live, session, judgements }, rejoinedAtMs) {
   return joinedAtMs > 0 ? joinedAtMs : null;
 }
 
-/** Renderer frame fields; absent for ordinary runs so their frames are unchanged.
- * A join warm-up draws like the preview: every note, bomb and wall translucent until the first hit.
- * @param {{live?:{preview:boolean,excludedThroughMs:number|null,warmup?:boolean,hazardExcludedThroughMs?:number}}} snapshot */
-export function liveFrameFields(snapshot) {
-  const live = snapshot.live;
-  return live ? { livePreview: live.preview || live.warmup === true, ...(live.excludedThroughMs === null ? {} : { liveExcludedThroughMs: live.excludedThroughMs }), ...(live.hazardExcludedThroughMs === undefined ? {} : { liveHazardExcludedThroughMs: live.hazardExcludedThroughMs }) } : {};
+/** Renderer frame fields; absent for runs that are neither live nor warmed up, so their frames are unchanged.
+ * A join or resume warm-up draws like the preview: every note, bomb and wall translucent until the next hit.
+ * @param {{live?:{preview:boolean,excludedThroughMs:number|null,hazardExcludedThroughMs?:number},warmup?:{armed:boolean,excludedThroughMs:number|null,hazardExcludedThroughMs:number|null}}} snapshot */
+export function liveFrameFields({ live, warmup }) {
+  if (!live && !warmup) return {};
+  const excludedThroughMs = live?.excludedThroughMs ?? warmup?.excludedThroughMs ?? null;
+  const hazardExcludedThroughMs = live?.hazardExcludedThroughMs ?? warmup?.hazardExcludedThroughMs ?? null;
+  return { livePreview: live?.preview === true || warmup?.armed === true, ...(excludedThroughMs === null ? {} : { liveExcludedThroughMs: excludedThroughMs }), ...(hazardExcludedThroughMs === null ? {} : { liveHazardExcludedThroughMs: hazardExcludedThroughMs }) };
 }
 
 /** `element[RADIO_SLOT](slot)` names the radio slot the next Play start plays; `null` for none. */
