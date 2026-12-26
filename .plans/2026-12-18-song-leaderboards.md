@@ -4,7 +4,7 @@ Dec 18, 2026 · aerobeat-web-assembly-xyquq #1933 · owner session-a6479cff-da53
 
 ## Current work — Dec 25, 7:01 PM ET
 
-**Radio installed on Latest; corrected playback not yet verified.** At 6:59 PM ET, 81cf recorded installation of `BMOXox38` (`c05eebf8` / `0918c461`) on 0ruxr. Four hashes, Guest and emulated Flow passed. Silent station transitions were staged, not live. The client owner confirmed Dec 23–24 live runs used the old schedule and Dec 25 fixtures used silent local songs. For #2273, use only the corrected broadcast to assess early cuts. Await 81cf’s Pro 3 results for access, joins, natural ends, silence and credit. No headset or admin checks. Indexed nightly parity and runtime remain separate (#2286); no replay or extra queries.
+**Radio installed on Latest; corrected playback not yet verified.** At 6:59 PM ET, 81cf recorded installation of `BMOXox38` (`c05eebf8` / `0918c461`) on 0ruxr. Four hashes, Guest and emulated Flow passed. Silent station transitions were staged, not live. The client owner confirmed Dec 23–24 live runs used the old schedule and Dec 25 fixtures used silent local songs. For #2273, use only the corrected broadcast to assess early cuts. Pro API access returned all 16 stations, not playback. At 7:26 PM ET bb75 directed keeping #2273 open and will ask Derrick for feedback from his own headset use on joins, natural ends, silence and credit. No agent playback, headset or admin checks. Indexed nightly parity and runtime remain separate (#2286); no replay or extra queries.
 
 ## Publication handoff — Dec 25, 4:32 PM ET
 
