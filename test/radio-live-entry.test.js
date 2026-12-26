@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { liveEntryAudioPlays, liveFrameFields, liveGoPositionMs, livePartialJoinMs, scheduleLiveGo, seekLiveStation, trackLiveStation, followStation, resumeLiveStation, stationCountdownEarly, joinLateStation, radioSongPlay } from "../src/live-entry.js";
 import { completedWorkout } from "../src/integration/workout-result.js";
 import { leaderboardRun } from "../src/integration/leaderboard-run.js";
+import { readFileSync } from "node:fs";
 
 test("go is the first beat at least three seconds ahead", () => {
   assert.equal(liveGoPositionMs([0, 500, 33000, 33500, 34000], 30200), 33500);
@@ -243,4 +244,29 @@ test("a whole song off the station after its go is re-seeked, at most twice, bef
   const paused = song();
   paused.frame(); paused.at.state = "paused_manual"; paused.frame(); paused.at.state = "playing";
   assert.equal(paused.frames(8), null, "only the first go is checked");
+});
+
+test("a join warm-up draws translucent and is partial from the current position", () => {
+  assert.deepEqual(liveFrameFields({ live: { preview: false, excludedThroughMs: 5, warmup: true } }), { livePreview: true, liveExcludedThroughMs: 5 });
+  const warmup = { live: { joinedAtMs: null, warmup: true }, session: { timelinePositionMs: 90_000 }, judgements: [{ result: "ignored" }] };
+  assert.equal(livePartialJoinMs(warmup), 90_000);
+});
+
+test("a never-hit late join posts nothing; a hit join posts the floored first-hit time", () => {
+  // The element cannot be imported without its built packages: run its own method body.
+  const source = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
+  const start = source.indexOf("  finishLivePartialSong(reason) {"), end = source.indexOf("\n  /**", start);
+  const finishLivePartialSong = new Function("livePartialJoinMs", "songActivity", `return ({ ${source.slice(start, end)} }).finishLivePartialSong;`)(livePartialJoinMs, () => ({}));
+  const radio = { song: "beatsaver:a", stationId: "s", slot: 0, stationDate: "2026-12-25" };
+  const run = (live) => {
+    const posts = [];
+    const element = { radioSlot: radio, stationFollow: { whole: false }, adaptiveRun: null, sessionInputKind: "xr", songAward: null,
+      graph: { gameplay: { getSnapshot: () => ({ live, session: { purpose: "play", state: "completed", timelinePositionMs: 180_000 }, scorePartitions: [] }) } },
+      submitSongPlay: (event, joinedAtMs) => posts.push(radioSongPlay(event, radio, joinedAtMs)) };
+    assert.equal(finishLivePartialSong.call(element, "completed"), true);
+    return posts;
+  };
+  assert.deepEqual(run({ joinedAtMs: null, warmup: true }), []);
+  const [post] = run({ joinedAtMs: 61_900 });
+  assert.deepEqual([post.joinedAtSec, post.durationSec, post.partial], [61, 118, true]);
 });

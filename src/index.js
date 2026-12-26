@@ -1209,7 +1209,11 @@ export class AeroGame extends HTMLElement {
         if (ownershipBailed || checkOwnership()) return this.getSnapshot();
         // Ordinary starts only touch gameplay to leave a previous live run.
         const liveEntry = contentPlayable && liveEntryMs !== null;
-        if (liveEntry || graph.gameplay.getSnapshot().live) graph.gameplay.setLiveEntry(liveEntry);
+        if (liveEntry || graph.gameplay.getSnapshot().live) {
+          graph.gameplay.setLiveEntry(liveEntry);
+          // A mid-song join starts in warm-up: translucent and miss-free until the first hit.
+          graph.gameplay.setJoinWarmup(liveEntry);
+        }
         this.liveStation = liveEntry ? { positionSeconds: liveEntryMs / 1000, atMs: performance.now() } : null;
         this.livePartialPosted = false;
         const resources = purpose === "visual_test" || xrInput ? Object.freeze(["audio"]) : Object.freeze(["camera", "audio"]);
@@ -3570,6 +3574,7 @@ export class AeroGame extends HTMLElement {
   joinLateStationSong(graph) {
     if (!this.stationFollow?.whole || !joinLateStation(this.radioSlot, graph.gameplay, this.stationFollow.latencyMs)) return;
     this.stationFollow.whole = false;
+    graph.gameplay.setJoinWarmup(true);
     this.liveStation = { positionSeconds: this.radioSlot.positionMs() / 1000, atMs: performance.now() };
   }
 
@@ -4419,7 +4424,7 @@ export class AeroGame extends HTMLElement {
           const difficulty = libraryPackageTarget(this.libraryView?.collections ?? [], packageId)?.difficultyId;
           const score = award?.score ?? Number(p?.score ?? 0);
           if (this.hostedContinuationFeedback) this.hostedContinuationFeedback.score = score;
-          return { servedLevel: difficultyLevels[difficulty], missingScore: p?.score == null || partitions.some(part => part?.score == null),
+          return { servedLevel: difficultyLevels[difficulty], missingScore: !g.live?.warmup && (p?.score == null || partitions.some(part => part?.score == null)),
             score, ...(g.live && livePartialJoinMs(g, this.stationFollow?.rejoinedAtMs) !== null ? { joinedAtMs: livePartialJoinMs(g, this.stationFollow?.rejoinedAtMs) } : {}), songRankable: Boolean(award?.songRankable && this.songLeaderboard?.rankable), songPost: this.songPost, maxCombo: Number(p?.maxCombo ?? 0), ...stats, ...(award?.awards && { awards: award.awards }), state: g.session.state, timelinePositionMs: g.session.timelinePositionMs, athlete: this.lastAthleteResult, ...songActivity(g.session, this.sessionInputKind, p), scoreModifiers: award ? this.songAwardModifiers ?? null : null }; })() : null;
         this.hostedPlayEndReason = reason;
         const flat = Boolean(this.hostedFlat);
