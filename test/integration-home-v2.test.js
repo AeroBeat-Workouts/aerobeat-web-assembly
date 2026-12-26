@@ -22,7 +22,7 @@ function fixture(t, {narrow=false,xr=false}={}) {
   const kit={menu,items,metrics:menuMetrics(menu),layout:menuLayout(menu),add(spec){
     const p={...spec,id:`${spec.name}#${serial++}`,alive:true,show:1,want:1,mats:[],plate:{setLocalScale(){}},base:vector(spec.x,spec.y),root:{setPosition(){},setLocalScale(){}},inner:{setLocalEulerAngles(){}},syncTargetDisabled(){if(this.target)this.target.disabled=Boolean(this.disabled||this.hidden);},redraw(){},set(patch){Object.assign(this,patch);}};
     if(spec.onSelect)p.target=menu.addTarget(p.id,p.root,{onSelect:spec.onSelect});items.add(p);return p;
-  },remove(p){p.alive=false;items.delete(p);},reveal(){},onDispose(){}};
+  },remove(p){p.alive=false;items.delete(p);},reveal(){},onDispose(){return () => {};}};
   const view={signedIn:false,daily:{id:'actual-daily',name:'Actual daily'},cards:Array.from({length:7},(_,i)=>({id:`actual-${i}`,name:`Actual ${i}`})),library:[{id:'actual-archive-playlist',name:'Actual archive playlist'}],friendsCard:{lines:['Friends is off']}};
   const actions=Object.fromEntries(['selectPlaylist','library','friends','search','home','goal','chooseDays','account','settings','calibrate','fullscreen'].map(k=>[k,(...args)=>calls.push([k,...args])]));
   const screen=renderHomeV2(kit,view,actions);
@@ -317,7 +317,7 @@ test('Library and nested Settings routes reframe and rebuild when resized to por
   const host = { active: true, route: 'library' };
   const off = attachSharedMenuFraming(f.menu, host, () => true, () => { refreshed = host.route; });
   t.after(() => { off(); globalThis.window = previous; });
-  for (const route of ['weekly-goal', 'library', 'archive', 'for-you', 'settings-more', 'info']) {
+  for (const route of ['weekly-goal', 'library', 'station', 'archive', 'for-you', 'settings-more', 'info']) {
     host.route = route;
     camera.fov = 45;
     resize();
