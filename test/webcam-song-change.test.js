@@ -54,7 +54,9 @@ test("the camera, T-pose card and cue text share one hold", () => {
 
 test("only an automatic move to the next song asks for the hold", () => {
   const app = readFileSync(new URL("../src/integration/app.js", import.meta.url), "utf8");
-  assert.equal(app.split("run.afterCompletedSong = true;").length, 2);
+  // The next song and a station song that never went live (or had no hit in its warm-up).
+  assert.equal(app.split("run.afterCompletedSong = true;").length, 3);
+  assert.match(app, /run\.map = following; delete run\.songEnding; run\.afterCompletedSong = true;\s*void playSong\(run\);/);
   assert.match(app.slice(app.indexOf("function songEnded(")), /run\.map = next; run\.afterCompletedSong = true;\s*void playSong\(run\);/);
   assert.match(app, /afterCompletedSong = run\.afterCompletedSong === true; run\.afterCompletedSong = false;/);
 });
