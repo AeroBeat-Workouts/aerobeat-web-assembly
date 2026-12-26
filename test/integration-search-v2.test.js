@@ -338,3 +338,32 @@ test('81zk4: Search results have no bookmark button or target, for songs or play
   assert.ok(f.screen.parts.some(p=>p.name==='search-result-0'));
   assert.deepEqual(f.screen.parts.filter(p=>/bookmark/i.test(`${p.name} ${p.label??''}`)).map(p=>p.name),[]);
 });
+test('Search keeps the old tiles from Enter through loading, then reveals new rows at once', t => {
+  for (const xr of [false, true]) {
+    const f = fixture(t, { xr }), reveals = [];
+    const tiles = () => [...f.kit.items].filter(p => /^search-result-\d+$/.test(p.name));
+    const ids = () => tiles().map(p => p.id);
+    f.kit.reveal = (parts, options) => reveals.push({ ids: parts.map(p => p.id), options });
+    f.screen.reveal({ delay: 0.15 });
+    f.press('search-field');
+    const { request } = f.sessions[0], old = ids();
+    assert.ok(old.length);
+    reveals.length = 0;
+    request.onChange('queen');
+    request.onSubmit('queen', { entered: true });
+    assert.deepEqual(f.calls, [['search', 'queen']]);
+    assert.deepEqual(ids(), old, 'Enter keeps the tiles');
+    assert.deepEqual(reveals, [], 'Enter replays no reveal');
+    const next = { ...f.view, query: 'queen' };
+    f.screen.update({ ...next, loading: true, results: [] });
+    assert.deepEqual(ids(), old, 'loading keeps the tiles');
+    assert.deepEqual(reveals, []);
+    assert.ok(tiles().every(p => p.target.disabled), 'old rows are disabled while loading');
+    f.press('search-result-0');
+    assert.equal(f.calls.length, 1);
+    f.screen.update({ ...next, results: f.view.results.map(m => ({ ...m, mapId: `new-${m.mapId}` })) });
+    const fresh = ids(), revealed = reveals.filter(r => r.ids.some(id => fresh.includes(id)));
+    assert.ok(fresh.length && fresh.every(id => !old.includes(id)));
+    assert.deepEqual(revealed.map(r => r.options), [{ delay: 0, stagger: 0 }]);
+  }
+});
