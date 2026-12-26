@@ -4,7 +4,7 @@ Dec 18, 2026 · aerobeat-web-assembly-xyquq #1933 · owner session-a6479cff-da53
 
 ## Current work — Dec 26, 5:08 AM ET
 
-**znh8o (zyfct #2275): one Search request.** bb75 approved a backend build, not deployment. Gateway provisioning permits GET from Latest and localhost:5173; installed configuration not verified. a647 owns the service and README. Fetch a fresh BeatSaver page and attach exact first-version readiness. Preserve takedown checks, the 30-second ready-bit cache and existing POST. Next: focused offline request tests and independent package review. 5ba9 owns client timing against the two-call path. Staging awaits direction; no deployment before measurements and separate bb75 GO.
+**znh8o (zyfct #2275): one Search request.** bb75 approved a backend build, not deployment. Gateway provisioning permits GET from Latest and localhost:5173; installed configuration not verified. a647 owns the service and README. Fetch a fresh BeatSaver page and attach exact first-version readiness. Preserve takedown checks, the 30-second ready-bit cache and existing POST. Service `b673389` pushed. Focused offline `node --test test/chart-readiness.test.js` passed 7/7 after separating the optional 128 cover fixture from the mandatory covers. The old fixture failure reproduced on unchanged `4e866e8`. GET checks cover fresh page zero, filters, paging, first version, duplicate lookups, warm takedowns, unknown rows and upstream errors. No live calls. 5ba9 has the contract for client timing against the two-call path. Next: package and independent review pending Pico workload clearance. Staging awaits direction; no deployment before measurements and separate bb75 GO.
 
 ## Queue — Dec 26, 3:16 AM ET
 
