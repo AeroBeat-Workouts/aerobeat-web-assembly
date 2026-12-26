@@ -65,7 +65,7 @@ export function renderOnboardingV2(kit,route,initial,actions) {
   let entry,stopEntry;
   // A press on a suggestion or Confirm also leaves the VR keyboard; end it first so the hide cannot restore the typed draft.
   const endEntry=()=>{const stop=stopEntry;stopEntry=null;stop?.();};
-  const bodyActions={selectInput:id=>invoke(actions.selectInput,id),showAll:()=>{if(!removed){showAll=true;body.update(model());}},allowCamera:()=>invoke(actions.allowCamera),retryCamera:()=>invoke(actions.retry),
+  const bodyActions={selectInput:id=>invoke(actions.selectInput,id),showAll:()=>{if(!removed){showAll=true;body.update(model());logo?.update();}},allowCamera:()=>invoke(actions.allowCamera),retryCamera:()=>invoke(actions.retry),
     enterVr:()=>invoke(actions.enterVr),retry:()=>invoke(actions.retry),
     selectValue:(key,index)=>invoke(actions.selectValue,key,index),
     requestEntry:value=>{
@@ -120,10 +120,11 @@ export function renderOnboardingV2(kit,route,initial,actions) {
   // The pre-shell has no header: its space carries the 3D logo. Test kits without a mesh host skip it.
   const titled=route==='setup'&&Boolean(kit.ctx.addRender);
   function signature(){const g=onboardingGeometry(kit.menu);return JSON.stringify([mode(),ceremony(),g.w,g.navY,view.returning,view.step,view.accountCreation,view.editing,view.confirming,view.under13Notice,view.saving]);}
+  const titleKit=titled?titledKit(kit):null;
   function install(){
     body?.remove();
     // Use the tracker's native VR column for the body and nav without mutating the shared kit.
-    ctx.kit=titled?titledKit(kit):kit;
+    ctx.kit=titleKit??kit;
     if(immersiveSignup()){
       const layout=kit.layout;
       ctx.kit=Object.create(kit,{layout:{value:{...layout,centre:layout.homeCentre}}});
@@ -134,11 +135,11 @@ export function renderOnboardingV2(kit,route,initial,actions) {
     if(revealed){body.reveal(revealOptions);kit.reveal(chrome,revealOptions);}
   }
   install();
-  const logo=titled?titleLogo(kit):null;
+  const logo=titled?titleLogo(titleKit):null;
   // Android XR headsets are only recognised once the browser reports its form factor.
-  if(route==='setup')void arDevice.ready.then(()=>{if(!removed)body.update(model());});
+  if(route==='setup')void arDevice.ready.then(()=>{if(!removed){body.update(model());logo?.update();}});
   return {get parts(){return [...body.parts,...chrome];},update(next){if(removed)return;view=next??view;
-      logo?.update();if(signature()!==shape)install();else{body.update(model());controls.forEach(([p,allowed])=>setOnboardingEnabled(kit,p,allowed()));}showFeedback();},
+      if(signature()!==shape)install();else{body.update(model());controls.forEach(([p,allowed])=>setOnboardingEnabled(kit,p,allowed()));}logo?.update();showFeedback();},
     reveal(options){if(!removed){revealed=true;revealOptions=options;body.reveal(options);kit.reveal(chrome,options);logo?.play();showFeedback();}},
     remove(){if(removed)return;removed=true;logo?.remove();body.remove();chrome.forEach(p=>kit.remove(p));chrome=[];controls=[];}};
 }
