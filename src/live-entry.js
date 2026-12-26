@@ -275,10 +275,10 @@ export function livePartialJoinMs({ live, session, judgements }, rejoinedAtMs) {
 
 /** Renderer frame fields; absent for ordinary runs so their frames are unchanged.
  * A join warm-up draws like the preview: every note, bomb and wall translucent until the first hit.
- * @param {{live?:{preview:boolean,excludedThroughMs:number|null,warmup?:boolean}}} snapshot */
+ * @param {{live?:{preview:boolean,excludedThroughMs:number|null,warmup?:boolean,hazardExcludedThroughMs?:number}}} snapshot */
 export function liveFrameFields(snapshot) {
   const live = snapshot.live;
-  return live ? { livePreview: live.preview || live.warmup === true, ...(live.excludedThroughMs === null ? {} : { liveExcludedThroughMs: live.excludedThroughMs }) } : {};
+  return live ? { livePreview: live.preview || live.warmup === true, ...(live.excludedThroughMs === null ? {} : { liveExcludedThroughMs: live.excludedThroughMs }), ...(live.hazardExcludedThroughMs === undefined ? {} : { liveHazardExcludedThroughMs: live.hazardExcludedThroughMs }) } : {};
 }
 
 /** `element[RADIO_SLOT](slot)` names the radio slot the next Play start plays; `null` for none. */

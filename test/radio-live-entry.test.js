@@ -248,6 +248,7 @@ test("a whole song off the station after its go is re-seeked, at most twice, bef
 
 test("a join warm-up draws translucent and is partial from the current position", () => {
   assert.deepEqual(liveFrameFields({ live: { preview: false, excludedThroughMs: 5, warmup: true } }), { livePreview: true, liveExcludedThroughMs: 5 });
+  assert.deepEqual(liveFrameFields({ live: { preview: false, excludedThroughMs: null, hazardExcludedThroughMs: 700 } }), { livePreview: false, liveHazardExcludedThroughMs: 700 });
   const warmup = { live: { joinedAtMs: null, warmup: true }, session: { timelinePositionMs: 90_000 }, judgements: [{ result: "ignored" }] };
   assert.equal(livePartialJoinMs(warmup), 90_000);
 });
