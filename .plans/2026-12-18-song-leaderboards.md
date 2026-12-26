@@ -2,7 +2,13 @@
 
 Dec 18, 2026 · aerobeat-web-assembly-xyquq #1933 · owner session-a6479cff-da53-4f1a-9b6c-ea32ca4227c1 for bb75 · goal cap Maximum safe integer. Derrick approved feia6 at 10:46 AM ET; approval and Create correction recorded verbatim and summarized respectively on xyquq. Build approved by bb75. Backend 2 confirmed the installed API at 5:44 PM ET: 4fcda894, revision 0e4791d8-8b6a-40bb-9e2a-5847336f332f, health 6/6 before and after. Both Latest Guest Preview and Search checks passed. Mix points and whole-song accuracy verified locally. 467 integrated 79288db6 in 878a3fc7. Next: confirm served Mix Results and capture scheduled playlist Results, reopened Personal and matching Global response/render (55fdl #1904 and 55fdl.3 #1911). Installed score retention, authorized uploads and catalog reconciliation remain open. Accuracy explained (owum2); no scoring change. Spark-D synthetic upload and score retention passed locally. No Pico builds or services tonight. Guest Search 570 completed on local Game 5bad5295 with installed reads. Review the scored flow independently before asking 467 to publish. Keep synthetic score writes on the isolated local service only. Keep playlist boards accessible. Bases from 467: Game 2609a820, SDK 4a9e8d42, Demo adb14347. Topic review/xyquq-song, Demo review/xyquq-demo. No deployment or independent shared workouts.
 
-## Current work — Dec 26, 12:57 AM ET
+## Current work — Dec 26, 3:06 AM ET
+
+**Indexed nightly passed (b6yhq #2286); Daily readiness passed (z4oj6).** The scheduled run finished at 2:31:58 AM ET. CloudWatch request `a15a03d1-0685-47a6-b7d7-f9d06d37f285` reported 9,247 of 9,247 families playable, matching the verified inventory, with zero package reads. It built 6,415 slots across 16 stations for Dec 28. Radio took 33.546 seconds; the full run took 68.860 seconds of 900, down from 828.675 seconds before indexing. This confirms counts and performance, not individual playback.
+
+Daily reported no issues and 20 ready of 20 inspected. Separate queue warnings accounted for all 10,763 failures: 10,760 stale queued entries and three expired leases. Preserve the backlog. Per bb75, checked the scheduled invocation’s own logs only. No data queries, queue changes or replay. Next: #2273 headset feedback via bb75.
+
+## Client handoff — Dec 26, 12:57 AM ET
 
 **Keep #2273 open.** Derrick’s headset report predates both client changes. The publisher installed the countdown change (dh12e, Dec 25 around 11 PM ET) and join warm-up (yfwdz, Dec 26 at 12:49 AM ET, `BpbKpsOW`). Staged countdown checks passed 29/29 and quit 19/19. The matching warm-up package passed 125 silent checks with two flat rumble skips. These checks do not establish live audio timing or credit. Whole-view stalls are tracked separately in xydoa. Await corrected broadcast feedback via bb75 and the natural indexed nightly result (#2286); no agent playback, extra queries or replay.
 
