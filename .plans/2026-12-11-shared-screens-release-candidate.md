@@ -1,5 +1,15 @@
 # Latest shared-screen release candidate
 
+**Dec 26, 5:21 AM ET — Time staged, not installed.** 81cf / 0ruxr #1380. Context preparation recovered after compaction. Keep publication paused per bb75 until two Pico heap readings below 2,600 MB at least five minutes apart. First: 2,540.2 MB at 5:21 AM ET. No install in flight.
+
+Time `50a9979d8` on Aero is pushed to `review/0ruxr-time-657a5df7`. Range-diff 1/1 unchanged without conflicts. Cookie finished staging; both Boxing runs passed. Collection stopped because the mode argument was missing, before phone tests. After clearance confirm Cookie slot 1, then in `.review/time26` run `bash collect.sh staged`, `bash collect.sh package` and `bash phone.sh`. Do not repeat preparation or admission. Verify both sizes and get fresh independent review including patch equivalence before guarded installation and installed checks.
+
+Next, integrate cover cache `5f0060b2` separately per bb75. Check visible covers through Library → Search → Library on Latest. Then Preview, then remaining phone changes one at a time. Return conflicts or changed patches to bb75.
+
+**Aero installed on Latest.** Assembly `657a5df73`, UI `2135851`, bundle `DMTsAWj4`. All four served files matched and Guest passed. Installed emulated Flow scored 5,500 with 148 judged and zero errors. Aero → Winter → Aero returned to populated Home with the right skies. All 102 static requests passed; the same five fixture errors failed the strict console check. Evidence: `.review/aerodrop26/installed-score.log` and `switch-installed/`. No physical headset claim.
+
+Fresh independent QA reviewed all six staged frames in `.review/aerodrop26/switch-d-{library7b,aerodrop26}-staged/`. Both showed Aero, Winter and Aero with navigation; the initially empty middle populated after switching. Both recorded the right immersive Home states, 102 static requests with no failures, and five console errors from the same unimplemented synthetic API reads (mine, inbox, music three times). The strict no-console-error check therefore returned false. No candidate-only regression. GO for Latest, not physical headset proof.
+
 **Dec 26, 3:36 AM ET — Phone candidates pushed, not installed.** Fresh source QA confirmed the Time search patch `12737191d` on Assembly `32dac54a` (1/1 unchanged) and Preview `d33a4e4` on UI `2135851` (3/3 unchanged). Review branches `review/0ruxr-time-32dac54a` and `review/0ruxr-preview-2135851`. No product tests yet on these commits. If Aero lands first, move Time to its new parent and repeat the unchanged-diff check. Keep each installation separate.
 
 5ba9 confirmed intermittent blank offline captures also occur on earlier builds. bb75 directed a matched comparison: if both builds go blank, treat that as a capture artifact; if only Aero goes blank, return it to 5ba9. After 4:00 AM ET run `.review/aerodrop26/compare.sh` using the verified Library and Aero packages. Compare the synthetic API failures too.
