@@ -28,6 +28,13 @@ test("ordinary runs add no frame fields; live runs pass preview and exclusion", 
   assert.deepEqual(liveFrameFields({ live: { preview: false, excludedThroughMs: 5 } }), { livePreview: false, liveExcludedThroughMs: 5 });
 });
 
+test("a regular resume warm-up draws translucent without a live snapshot, then keeps its excluded events translucent", () => {
+  const warmup = (armed, excludedThroughMs, hazardExcludedThroughMs) => ({ warmup: { armed, excludedThroughMs, hazardExcludedThroughMs } });
+  assert.deepEqual(liveFrameFields(warmup(true, null, null)), { livePreview: true });
+  assert.deepEqual(liveFrameFields(warmup(false, 39_000, 45_500)), { livePreview: false, liveExcludedThroughMs: 39_000, liveHazardExcludedThroughMs: 45_500 });
+  assert.equal(liveFrameFields({ live: { preview: false, excludedThroughMs: null }, ...warmup(true, null, null) }).livePreview, true, "a live resume too");
+});
+
 test("live audio keeps playing through calibration and countdown, not manual pause", () => {
   for (const state of ["calibrating", "countdown", "playing", "paused_tracking"]) assert.equal(liveEntryAudioPlays(state), true, state);
   for (const state of ["paused_manual", "completed", "stopped", "idle"]) assert.equal(liveEntryAudioPlays(state), false, state);
@@ -247,7 +254,7 @@ test("a whole song off the station after its go is re-seeked, at most twice, bef
 });
 
 test("a join warm-up draws translucent and is partial from the current position", () => {
-  assert.deepEqual(liveFrameFields({ live: { preview: false, excludedThroughMs: 5, warmup: true } }), { livePreview: true, liveExcludedThroughMs: 5 });
+  assert.deepEqual(liveFrameFields({ live: { preview: false, excludedThroughMs: 5, warmup: true }, warmup: { armed: true, excludedThroughMs: 5, hazardExcludedThroughMs: null } }), { livePreview: true, liveExcludedThroughMs: 5 });
   assert.deepEqual(liveFrameFields({ live: { preview: false, excludedThroughMs: null, hazardExcludedThroughMs: 700 } }), { livePreview: false, liveHazardExcludedThroughMs: 700 });
   const warmup = { live: { joinedAtMs: null, warmup: true }, session: { timelinePositionMs: 90_000 }, judgements: [{ result: "ignored" }] };
   assert.equal(livePartialJoinMs(warmup), 90_000);
