@@ -104,6 +104,16 @@ test('More legal controls and policy use public SDK actions without Back', () =>
   }
 });
 
+test('phone Account uses the header menu instead of a footer behind the account panel', () => {
+  for (const signedIn of [false, true]) {
+    const f = fixture(renderAccountV2, { rows, signedIn }, { narrow: true });
+    try {
+      assert.ok(f.find('v2-hamburger'));
+      assert.equal(f.find('v2-nav-bg'), undefined);
+    } finally { f.cleanup(); }
+  }
+});
+
 test('actual public Settings and Account bodies keep guest/free Search and Library navigation free', () => {
   for (const render of [renderSettingsV2, renderAccountV2, renderOptionsV2]) for (const signedIn of [false, true]) {
     const f = fixture(render, { rows, paid: false, signedIn });

@@ -26,7 +26,7 @@ export function utilityScreen(kit, initial, actions, selected, createBody) {
   const busy = () => Boolean(view.saving || view.loading);
   const request = (fn, ...args) => { if (!removed && !busy()) return fn?.(...args); };
   const account = { label: '', subLabel: '', onSelect: () => request(actions.account) };
-  const createBars = () => buildHomeV2Bars({ kit, menu }, { account, selected, navOption: 'a',
+  const createBars = () => buildHomeV2Bars({ kit, menu }, { account, selected, navOption: 'a', phoneNavigation: selected === 'account',
     ...(kit.metrics.id === 'mobile' ? {} : { width: 960 }),
     utilities: [
       ...ar.utilities(),
@@ -148,7 +148,7 @@ const accountModel = v => ({ signedIn: v.signedIn === true, account: { handle: v
   signInDisabled: Boolean(v.saving || v.loading), showBack: false });
 
 export function renderAccountV2(kit, view, actions) {
-  return utilityScreen(kit, view, actions, null, request => {
+  return utilityScreen(kit, view, actions, 'account', request => {
     const context = { kit, menu: kit.menu }, forward = actions.select && ((id, p, input) => request(actions.select, id, p, input));
     let body, page, removed = false, revealed = false, revealOptions;
     const aliases = () => { if (page === 'rights') for (const p of body.parts) if (p.controlId) p.name = 'account-' + p.controlId; };
