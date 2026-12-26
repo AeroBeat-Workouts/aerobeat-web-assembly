@@ -87,30 +87,66 @@ export function createSearchController({ vendor, request, onSelect, onChange, in
   /** @param {unknown} error */
   function message(error) { return error instanceof Error ? error.message : String(error); }
 
+  const cache = new Map();
+  // Placeholder cache only: every selection still sends its own request. The key must name every
+  // request parameter. TODO(jm4r9): add the time option here and to fetchPage once it reaches the request.
+  const keyOf = (query, order, page, tags) => JSON.stringify([query, order, page, [...tags].sort()]);
+  async function fetchPage(query, order, page, tags, signal) {
+    const collection = await vendor.searchMaps({ text: query, order, page, tags }, { signal });
+    if (signal?.aborted) throw signal.reason;
+    return { results: await withReadiness(collection.maps), pages: collection.pages, total: collection.total };
+  }
+  function cached(key) {
+    const entry = cache.get(key);
+    if (entry && Date.now() - entry.at < 300000) return entry;
+    cache.delete(key);
+  }
+  function keep(key, entry) {
+    cache.set(key, entry);
+    if (cache.size > 20) cache.delete(cache.keys().next().value);
+  }
+  function prefetch(query, order, tags) {
+    const key = keyOf(query, order, 0, tags);
+    if (disposed || order === 'Random' || cached(key)) return;
+    const entry = { at: Date.now(), value: null, promise: null };
+    entry.promise = fetchPage(query, order, 0, tags).then(value => (entry.value = value),
+      error => { cache.delete(key); throw error; });
+    entry.promise.catch(() => {});
+    keep(key, entry);
+  }
+
   /** @param {string} query @param {string} order @param {number} page @param {readonly string[]} [tags] */
   async function load(query, order, page, tags = state.tags) {
     if (disposed) return;
     const generation = ++searchGeneration;
     searchAbort?.abort();
     cancelDetail();
+    const key = keyOf(query, order, page, tags), hit = cached(key);
     const abort = new AbortController();
     searchAbort = abort;
-    publish({ query, tags, order, page, pages: 0, total: null, results: Object.freeze([]), selected: null, versionHash: null, error: '' });
+    publish({ query, tags, order, page, pages: 0, total: null, results: Object.freeze([]), selected: null, versionHash: null, error: '', ...hit?.value });
+    if (hit && !hit.value) hit.promise.then(value => { if (!disposed && searchAbort === abort) publish(value); }, () => {});
     try {
-      const collection = await vendor.searchMaps({ text: query, order, page, tags }, { signal: abort.signal });
-      if (disposed || generation !== searchGeneration) return;
-      const results = await withReadiness(collection.maps);
+      const value = await fetchPage(query, order, page, tags, abort.signal);
+      if (order !== 'Random') keep(key, { at: Date.now(), value, promise: Promise.resolve(value) });
       if (disposed || generation !== searchGeneration) return;
       searchAbort = null;
-      publish({ results, pages: collection.pages, total: collection.total });
+      publish(value);
     } catch (error) {
       if (disposed || generation !== searchGeneration) return;
       searchAbort = null;
-      publish({ error: message(error) });
+      publish({ results: Object.freeze([]), pages: 0, total: null, error: message(error) });
     }
   }
 
   return {
+    /** Speculative first page for a query not yet submitted. @param {string} query */
+    prefetchQuery(query) {
+      const text = query.trim().slice(0, 256);
+      if (text !== state.query) prefetch(text, text ? 'Relevance' : 'Rating', state.tags);
+    },
+    /** @param {readonly string[]} tags */
+    prefetchTags(tags) { prefetch(state.query, state.order, tags); },
     get snapshot() { return state; },
     start() {
       if (started || searchGeneration) return;
@@ -140,6 +176,7 @@ export function createSearchController({ vendor, request, onSelect, onChange, in
       const matches = m => m.providerId === map.provider && m.mapId.toLowerCase() === mapId
         && m.versions[0]?.hash.toLowerCase() === versionHash;
       const row = state.results.find(matches);
+      cache.clear();
       if (!row) return;
       /** @param {MapRecord} previous @param {Partial<MapRecord>} patch */
       function update(previous, patch) {
