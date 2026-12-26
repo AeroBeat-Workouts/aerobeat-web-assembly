@@ -38,6 +38,14 @@ export function withPrimaryChrome(kit, initial, actions, selected, createBody) {
       body.update(view);
     },
     reveal(options) { if (!removed) { kit.reveal(bars, options); body.reveal(options); } },
+    park() { if (!removed) { bars.closeMore?.(); body.park?.(); } },
+    resume(view) {
+      if (removed) return;
+      current = view;
+      ar.sync(bars);
+      Object.assign(account, identity(view)); bars.find(p => p.name === 'v2-top-bar')?.redraw();
+      body.resume?.(view);
+    },
     remove() { if (!removed) { removed = true; body.remove(); removeBars(); } },
   };
 }

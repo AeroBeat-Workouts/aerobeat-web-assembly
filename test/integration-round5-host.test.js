@@ -2650,3 +2650,46 @@ test('a BeatSaver Search song can be bookmarked like a playlist and appears in L
   fresh.button.onSelect(fresh.button);
   assert.deepEqual(fresh.bookmarks(), []);
 });
+
+test('a kept page is hidden, not removed, and reused until its key or layout changes', () => {
+  const made = [], log = [];
+  const menu = { targets: [], app: { on() {}, off() {} }, onDestroy: () => () => {} };
+  const makeKit = () => {
+    const kit = { items: new Set(), metrics: { id: 'vr' }, layout: { width: 1600 }, parked: false,
+      clear() {}, dispose() { kit.gone = true; }, park() { kit.parked = true; }, unpark() { kit.parked = false; } };
+    made.push(kit); return kit;
+  };
+  const host = createRound5Host({ menu, pc: {}, makeKit });
+  const page = name => () => ({ reveal() { log.push(`reveal ${name}`); }, remove() { log.push(`remove ${name}`); },
+    park() { log.push(`park ${name}`); } });
+  const key = ['controller', 1, true];
+  const search = (k = key) => host.show('search', page('search'), { keep: { key: k, resume: () => log.push('resume') } });
+  host.show('home', page('home'));
+  search();
+  const kept = host.kit;
+  assert.notEqual(kept, made[0]);
+  log.length = 0;
+  host.show('home', page('home'));
+  assert.equal(host.kit, made[0], 'the other pages keep their one shared kit');
+  assert.equal(kept.parked, true);
+  assert.equal(log.includes('remove search'), false);
+  log.length = 0;
+  search([...key]);
+  assert.equal(host.kit, kept);
+  assert.deepEqual(log, ['resume', 'reveal search', 'remove home']);
+  host.show('home', page('home'));
+  log.length = 0;
+  search(['controller', 2, true]);
+  assert.equal(kept.gone, true, 'another account or XR session rebuilds');
+  assert.ok(log.includes('remove search'));
+  const second = host.kit;
+  host.show('home', page('home'));
+  second.layout = { width: 390 };
+  search(['controller', 2, true]);
+  assert.equal(second.gone, true, 'a changed layout rebuilds');
+  const third = host.kit;
+  host.show('home', page('home'));
+  host.suspend();
+  assert.equal(third.gone, true, 'a workout or menu teardown drops the kept page');
+  assert.equal(host.active, false);
+});

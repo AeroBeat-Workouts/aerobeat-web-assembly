@@ -636,6 +636,7 @@ function bindRound5(m) {
   m.app.on("update", tick);
   let presenting = m.xr.active;
   const offXr = m.xr.onChange(() => {
+    host.discardKept(); // Entering or leaving XR rebuilds Search.
     if (tornDown || menu !== m || round5Host !== host || m.destroyed) return;
     const entering = !presenting && m.xr.active;
     presenting = m.xr.active;
@@ -1048,6 +1049,7 @@ function leaveRound5() {
   vertical.songAudioPreview?.stop();
   clearPreviewPreparation();
   round5Host?.suspend(); game.setHostedXrHudVisible(true); overlays?.reset();
+  state.coverCache?.hold?.(false);
   state.coverCache?.beginRoute()();
 }
 function legacyPlace(id) {
@@ -2385,6 +2387,9 @@ function showRound5(route, supplied = null, actions = null) {
   if (route !== 'search' || previousRoute !== 'search') vertical.searchDraft = undefined;
   vertical.route = route;
   if (historyRoutes.includes(route) && !auth.athlete?.ageRequired) completion.ensure(musicIdentity());
+  // The kept Search still shows its covers while another page is up.
+  if (route === "search") state.coverCache?.hold?.(false);
+  else if (previousRoute === "search") state.coverCache?.hold?.(true);
   const commitCovers = state.coverCache?.beginRoute();
   const view = route === "results" ? resultsView() : primaryView();
   if (route === "weekly-goal") view.goalEntry = vertical.goalEntry;
@@ -2446,11 +2451,12 @@ function showRound5(route, supplied = null, actions = null) {
       return screen;
     } else if (route === "search") {
       vertical.searchXr = Boolean(menu.xr.active);
-      const controller = getSearchController(), entry = createTextEntry(kit, menu);
+      const controller = getSearchController();
+      let entry;
       const generation = vertical.previewAuthGeneration;
       let active = true;
       const currentSearch = () => active && round5Host?.active && vertical.route === 'search' && generation === vertical.previewAuthGeneration;
-      queueMicrotask(async () => {
+      const open = () => queueMicrotask(async () => {
         if (!currentSearch()) return;
         void controller.start();
         if (!auth.signedIn) return;
@@ -2462,8 +2468,9 @@ function showRound5(route, supplied = null, actions = null) {
           refreshRound5();
         } catch { if (currentSearch()) say('Public playlists are unavailable.'); }
       });
+      open();
       screen = renderSearchV2(kit, view, {
-        requestQuery: entry.requestQuery, imageFor: menuArtwork, loadMore: controller.loadMore,
+        requestQuery: options => (entry ??= createTextEntry(kit, menu)).requestQuery(options), imageFor: menuArtwork, loadMore: controller.loadMore,
         // Closing a phone keyboard can rebuild Search before the next tap.
         initialDraft: vertical.searchDraft,
         rememberDraft(value) { vertical.searchDraft = value; },
@@ -2504,8 +2511,12 @@ function showRound5(route, supplied = null, actions = null) {
         ...destinations, friends: () => showRound5("friends"), account: () => { void showAccountPlace(); }, settings: () => showRound5("settings"), calibrate: requestRecalibration,
         fullscreen: () => { void (menu.xr.active ? menu.xr.exit() : document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch((e) => say(message(e))); },
       });
-      const remove = screen.remove.bind(screen);
-      return { ...screen, remove() { active = false; vertical.publicMusic = []; remove(); entry.dispose(); } };
+      const { remove, park, resume } = screen;
+      const leave = () => { active = false; vertical.publicMusic = []; entry?.dispose(); entry = undefined; };
+      return { ...screen,
+        park() { leave(); park(); },
+        resume(next) { active = true; vertical.searchXr = Boolean(menu.xr.active); open(); resume(next); },
+        remove() { leave(); remove(); } };
     } else if (route === "station") {
       return renderPreviewV2(kit, { ...view, previewReturn: "library" }, {
         back: () => showRound5("library"), home: () => showRound5("home"),
@@ -2878,7 +2889,10 @@ function showRound5(route, supplied = null, actions = null) {
     return { ...screen, parts: [...screen.parts, ...chrome],
       update(next) { update(next); for (const p of extras) p.redraw(); chrome.find((p) => p.key === "account-chip")?.redraw(); },
       reveal(o) { reveal(o); kit.reveal(chrome, o); }, remove() { remove(); for (const p of chrome) kit.remove(p); } };
-  });
+  }, route === "search" ? { keep: {
+    key: [getSearchController(), vertical.previewAuthGeneration, Boolean(menu.xr.active)],
+    resume: page => page.resume(view),
+  } } : undefined);
   // A failed initial fetch can precede the menu. Do not leave the header muted indefinitely.
   if (typeof contentError === 'string' && contentError && note.textContent === contentError) say(contentError, 6000);
   commitCovers?.();

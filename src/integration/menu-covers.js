@@ -56,7 +56,7 @@ export function menuCovers(menu, imageFor, refresh, { capBytes = COVER_CACHE_BYT
     if (changed) { changed = false; refresh(); }
   }
   // Never touch what the shown page (or the one being built) has asked for.
-  const inUse = entry => entry.route >= shown || entry.workoutRoute >= shown || entry.url === heroUrl;
+  const inUse = entry => entry.held || entry.route >= shown || entry.workoutRoute >= shown || entry.url === heroUrl;
   function evict() {
     if (fade) return;
     for (const entry of entries.values()) {
@@ -142,6 +142,8 @@ export function menuCovers(menu, imageFor, refresh, { capBytes = COVER_CACHE_BYT
     return entry;
   }
   return {
+    /** Pin what the shown page asked for while a hidden screen keeps drawing it; `false` releases. */
+    hold(on) { for (const entry of entries.values()) entry.held = Boolean(on) && (entry.held || entry.route >= shown); },
     // Build the next view first: a failed host.show keeps the previous page.
     beginRoute() {
       const next = ++route;

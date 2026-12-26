@@ -165,6 +165,12 @@ export function renderSearchV2(kit, initial, actions) {
       rememberPosition(filter, row) { actions.searchActions?.rememberPosition?.(filter, row, facets); },
     } });
     return { get parts() { return body.parts; }, reveal: options => body.reveal(options),
+      /** The host keeps this screen while another page shows. */
+      park() { epoch++; typing = false; },
+      resume(next) {
+        draft = next.query ?? ''; facets = next.searchFacets ?? {}; facetTab = next.searchFilter ?? null;
+        view = next; refresh();
+      },
       update(next) {
         // A readiness refresh replaces records, not the user's search.
         if (next.query !== view.query || next.order !== view.order || next.tags !== view.tags
