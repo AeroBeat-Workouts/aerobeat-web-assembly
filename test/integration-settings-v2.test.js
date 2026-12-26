@@ -790,3 +790,24 @@ test('adapters import public screens and draw no parallel body or domain service
     assert.doesNotMatch(source, /\bfetch\(|localStorage|sessionStorage|document\.|window\.|new Worker|setTimeout|setInterval|\.goTo\(|\.setHidden\(|api\.request|fillText|rowBackground|wrapLines/);
   }
 });
+
+test('Library does not hold old rows on a category or account switch', async () => {
+  const playlists = [{ id: 'friday', title: 'Friday', date: '2026-12-11', cover: 'https://example.org/list.jpg',
+    songs: [{ provider: 'beatsaver', mapId: '63ea' }] }];
+  const free = { libraryState: { filter: 'popular' }, libraryOwner: 'a', signedIn: true };
+  let answer = true;
+  const f = fixture(renderLibraryV2, free, { callbacks: {
+    request: () => answer ? Promise.resolve({ status: 200, body: { playlists } }) : new Promise(() => {}),
+  } });
+  const settle = () => new Promise(resolve => setImmediate(resolve));
+  try {
+    for (const [owner, change] of [['c', () => f.select('search-radio-2')], ['d', () => f.screen.update({ ...free, libraryOwner: 'b' })]]) {
+      answer = true;
+      f.screen.update({ ...free, libraryOwner: owner }); await settle();
+      assert.ok(f.find('search-result-0'));
+      answer = false;
+      change();
+      assert.equal(f.find('search-result-0'), undefined);
+    }
+  } finally { f.cleanup(); }
+});
