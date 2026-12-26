@@ -51,6 +51,24 @@ test('signup actions fill the phone footer without changing desktop or VR',()=>{
     }
   }
 });
+for(const [width,height,visible] of [[320,568,352],[412,810,502]])test(`Handle fits above keyboard and restores at ${width}`,t=>{
+  const prior=globalThis.visualViewport,vv=Object.assign(new EventTarget(),{width,height,offsetTop:0});
+  globalThis.visualViewport=vv;
+  t.after(()=>{if(prior===undefined)delete globalThis.visualViewport;else globalThis.visualViewport=prior;});
+  const f=fixture('handle',{accountCreation:true},vv);t.after(()=>f.cleanup());
+  const rows=()=>['handle-field','suggest-0','suggest-1','suggest-2'].map(f.find);
+  const geometry=()=>[f.find('ob-panel'),...rows(),f.find('ob-nav')].map(p=>[p.y,p.h]);
+  const before=geometry();vv.height=visible;vv.dispatchEvent(new Event('resize'));
+  const panel=f.find('ob-panel'),bar=f.find('ob-nav');
+  let bottom=panel.y-panel.h/2;
+  for(const p of rows()){
+    assert.ok(!p.hidden&&p.h>=56&&p.y-p.h/2>=bottom,p.name);
+    bottom=p.y+p.h/2;
+    assert.ok(bottom<=bar.y-bar.h/2,`${p.name} crosses footer at ${width}`);
+  }
+  assert.ok(bottom<=panel.y+panel.h/2&&panel.y+panel.h/2<=bar.y-bar.h/2);
+  vv.height=height;vv.dispatchEvent(new Event('resize'));assert.deepEqual(geometry(),before);
+});
 test('signup footer follows keyboard and rotation without a model update',t=>{
   const vv=Object.assign(new EventTarget(),{width:412,height:810,offsetTop:0});
   const prior=globalThis.visualViewport;globalThis.visualViewport=vv;
