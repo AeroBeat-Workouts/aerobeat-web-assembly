@@ -317,7 +317,7 @@ test('Library and nested Settings routes reframe and rebuild when resized to por
   const host = { active: true, route: 'library' };
   const off = attachSharedMenuFraming(f.menu, host, () => true, () => { refreshed = host.route; });
   t.after(() => { off(); globalThis.window = previous; });
-  for (const route of ['weekly-goal', 'library', 'station', 'archive', 'for-you', 'settings-more', 'info']) {
+  for (const route of ['weekly-goal', 'library', 'station', 'lobby', 'archive', 'for-you', 'settings-more', 'info']) {
     host.route = route;
     camera.fov = 45;
     resize();
