@@ -105,16 +105,6 @@ export function createSearchController({ vendor, request, onSelect, onChange, in
     cache.set(key, entry);
     if (cache.size > 20) cache.delete(cache.keys().next().value);
   }
-  function prefetch(query, order, tags) {
-    const key = keyOf(query, order, 0, tags);
-    if (disposed || order === 'Random' || cached(key)) return;
-    const entry = { at: Date.now(), value: null, promise: null };
-    entry.promise = fetchPage(query, order, 0, tags).then(value => (entry.value = value),
-      error => { cache.delete(key); throw error; });
-    entry.promise.catch(() => {});
-    keep(key, entry);
-  }
-
   /** @param {string} query @param {string} order @param {number} page @param {readonly string[]} [tags] */
   async function load(query, order, page, tags = state.tags) {
     if (disposed) return;
@@ -125,10 +115,9 @@ export function createSearchController({ vendor, request, onSelect, onChange, in
     const abort = new AbortController();
     searchAbort = abort;
     publish({ query, tags, order, page, pages: 0, total: null, results: Object.freeze([]), selected: null, versionHash: null, error: '', ...hit?.value });
-    if (hit && !hit.value) hit.promise.then(value => { if (!disposed && searchAbort === abort) publish(value); }, () => {});
     try {
       const value = await fetchPage(query, order, page, tags, abort.signal);
-      if (order !== 'Random') keep(key, { at: Date.now(), value, promise: Promise.resolve(value) });
+      if (order !== 'Random') keep(key, { at: Date.now(), value });
       if (disposed || generation !== searchGeneration) return;
       searchAbort = null;
       publish(value);
@@ -140,13 +129,6 @@ export function createSearchController({ vendor, request, onSelect, onChange, in
   }
 
   return {
-    /** Speculative first page for a query not yet submitted. @param {string} query */
-    prefetchQuery(query) {
-      const text = query.trim().slice(0, 256);
-      if (text !== state.query) prefetch(text, text ? 'Relevance' : 'Rating', state.tags);
-    },
-    /** @param {readonly string[]} tags */
-    prefetchTags(tags) { prefetch(state.query, state.order, tags); },
     get snapshot() { return state; },
     start() {
       if (started || searchGeneration) return;

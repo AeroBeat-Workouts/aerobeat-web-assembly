@@ -364,3 +364,34 @@ test('t8lvo: a returning Search restores the last query, tags and settled result
   assert.equal(calls[0].searchParams.get('q'), 'queen');
   assert.deepEqual(pending.snapshot.results.map(m => m.mapId), ['CAFE']);
 });
+
+test('a late response for an earlier query never puts its rows on the newer search', async () => {
+  const late = deferred(), beta = deferred(), started = deferred();
+  const h = harness((_, n) => n === 2 ? { ok: true, status: 200, url: '', json() { started.resolve(); return late.promise; } }
+    : n === 3 ? beta.promise.then(json) : json(collection([map('ab12')])));
+  const ids = () => h.controller.snapshot.results.map(m => m.mapId);
+  await h.controller.search('alpha');
+  const old = h.controller.search('alpha');
+  assert.deepEqual(ids(), ['AB12'], 'the repeat shows the cached rows at once');
+  await started.promise;
+  const current = h.controller.search('beta');
+  late.resolve(collection([map('ab12')]));
+  await old;
+  assert.deepEqual(ids(), []);
+  beta.resolve(collection([map('cd34')]));
+  await current;
+  await h.controller.search('alpha');
+  for (const change of h.changes.filter(s => s.query === 'beta'))
+    assert.ok(change.results.every(m => m.mapId === 'CD34'));
+});
+
+test('a failed request after a placeholder clears the placeholder', async () => {
+  const h = harness((_, n) => n === 2 ? new Response('', { status: 503 }) : json(collection()));
+  await h.controller.search('alpha');
+  const again = h.controller.search('alpha');
+  assert.equal(h.controller.snapshot.results.length, 1);
+  await again;
+  assert.match(h.controller.snapshot.error, /503/);
+  assert.deepEqual(h.controller.snapshot.results, []);
+  assert.deepEqual([h.controller.snapshot.pages, h.controller.snapshot.total], [0, null]);
+});
