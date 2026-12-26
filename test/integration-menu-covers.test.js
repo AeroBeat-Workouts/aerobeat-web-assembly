@@ -21,7 +21,13 @@ function setup(t, supported = true, options = undefined) {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const loads = new Map(), destroyed = [], calls = [], created = [];
   let dispose;
-  const pc = { basisInitialize() {}, ADDRESS_CLAMP_TO_EDGE: 1 };
+  // Constructing a texture is the GPU upload, so this records what each frame pays for.
+  const pc = { basisInitialize() {}, ADDRESS_CLAMP_TO_EDGE: 1, Texture: class {
+    constructor(device, { name, width, height }) {
+      created.push(name);
+      Object.assign(this, { width, height, _compressed: true, gpuSize: width * height, destroy: () => destroyed.push(name) });
+    }
+  } };
   const refresh = t.mock.fn();
   const app = { once(event, fn) {
     assert.equal(event, 'update');
@@ -29,11 +35,7 @@ function setup(t, supported = true, options = undefined) {
     return { off: () => clearTimeout(timer) };
   }, graphicsDevice: { extCompressedTextureS3TC: supported }, loader: { getHandler(type) {
     assert.equal(type, 'texture');
-    return {
-      load({ load: url }, cb) { calls.push(url); loads.set(url, cb); },
-      // Creating a texture is the GPU upload, so this records what each frame pays for.
-      open(url, { width, height }) { created.push(url); return { width, height, _compressed: true, gpuSize: width * height, destroy: () => destroyed.push(url) }; },
-    };
+    return { load({ load: url }, cb) { calls.push(url); loads.set(url, cb); } };
   } } };
   const globals = { Worker: class {}, document: { baseURI: 'https://example.org/review/' },
     requestAnimationFrame: () => { throw Error('Window frames may stop in immersive XR'); } };
@@ -259,6 +261,34 @@ test('downloads are capped and unstarted ones for a page that left are skipped',
   t.mock.timers.tick(751);
   finish('a', 256);
   assert.deepEqual(calls.slice(6), ['kept']);
+  dispose();
+});
+
+test('the cap evicts in least-recently-used order and spares the workout and hero covers', async t => {
+  const { cache, dispose, destroyed, finish } = setup(t, true, { capBytes: 3 * 256 * 256 });
+  const visit = names => { const commit = cache.beginRoute(); for (const ktx256 of names) cache.small('', { ktx256 }); commit(); };
+  visit(['a', 'b', 'c']);
+  for (const url of ['a', 'b', 'c']) finish(url, 256);
+  t.mock.timers.tick(751);
+  visit(['a']); // b is now the oldest, then c.
+  visit(['d']);
+  finish('d', 256);
+  t.mock.timers.tick(751);
+  assert.deepEqual(destroyed, ['b']);
+  visit(['e']);
+  finish('e', 256);
+  t.mock.timers.tick(751);
+  assert.deepEqual(destroyed, ['b', 'c']);
+  // A running workout and the selected hero stay, even though they are over the cap.
+  cache.beginRoute()();
+  const ready = cache.prepareWorkout([{ coverVariants: { ktx256: 'w', ktx512: 'W' } }]);
+  cache.select({ ktx512: 'h' });
+  t.mock.timers.tick(100);
+  for (const [url, size] of [['w', 256], ['W', 512], ['h', 512]]) finish(url, size);
+  await ready;
+  t.mock.timers.tick(751);
+  assert.deepEqual(destroyed, ['b', 'c', 'a', 'd', 'e']);
+  assert.ok(cache.stats().bytes > cache.stats().capBytes);
   dispose();
 });
 

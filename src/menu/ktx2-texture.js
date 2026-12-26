@@ -21,8 +21,11 @@ export function loadKtx2Texture(app, pc, url, callback) {
 // transcode only, so the caller chooses the frame that pays for the upload.
 export function fetchKtx2(app, pc, url, callback) {
   initialize(pc);
-  const handler = app.loader.getHandler('texture');
-  handler.load({ load: url, original: url }, (error, data) =>
+  app.loader.getHandler('texture').load({ load: url, original: url }, (error, data) =>
     callback(error, data && { bytes: data.levels.reduce((sum, level) => sum + level.byteLength, 0),
-      create: () => handler.open(url, data) }));
+      // Not the handler's open(): its KTX2 parser uploads the new texture a
+      // second time (the constructor already uploads any texture with levels).
+      create: () => new pc.Texture(app.graphicsDevice, { name: url, width: data.width, height: data.height,
+        format: data.format, levels: data.levels, mipmaps: data.levels.length > 1,
+        addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE }) }));
 }
