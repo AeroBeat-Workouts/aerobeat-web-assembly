@@ -452,7 +452,8 @@ async function warmupCheck() {
     const f0 = -(base.x - c.bodyCentreM.x) * sn - (base.z - c.bodyCentreM.z) * co;
     const head = jx => { const right = (jx - 1.5) * c.cellMetres; d.position.set(c.bodyCentreM.x + right * co - f0 * sn, base.y, c.bodyCentreM.z - right * sn - f0 * co); };
     const hand = (h, jx, jy) => { const rr = (jx - 1.5) * c.cellMetres, f = c.hitPlaneDistanceM + (1 / (1 - (0.18 / 0.75) / 2)) * (0.18 / 0.75) / 2; d.controllers[h].position.set(c.bodyCentreM.x + rr * co - f * sn, c.shoulderHeightM + (jy - 1) * c.cellMetres, c.bodyCentreM.z - rr * sn - f * co); d.controllers[h].quaternion.set(0, Math.sin(c.facingYawRad / 2), 0, Math.cos(c.facingYawRad / 2)); };
-    const S = { rows: [] }; w.__warmup = S;
+    const S = { rows: [], pulses: 0 }; w.__warmup = S;
+    const pulse = r.pulseXrHaptics.bind(r); r.pulseXrHaptics = (...args) => { if (game.graph.gameplay.getSnapshot().live?.warmup) S.pulses++; return pulse(...args); };
     S.timer = setInterval(() => {
       const g = game.graph.gameplay.getSnapshot(), song = g.session.timelinePositionMs, warmup = g.live?.warmup === true;
       const inWall = song >= wallMs - 200 && song <= wallEndMs + 200;
@@ -469,7 +470,8 @@ async function warmupCheck() {
   await until(x => (/** @type {any} */ (window).__warmup.rows.at(-1)?.song ?? 0) >= x, times.wallMs + 1000, 60_000);
   await shot('warmup-in-wall');
   const missed = await until(() => /** @type {any} */ (window).__warmup.rows.at(-1)?.misses > 0, null, 60_000);
-  const rows = await page.evaluate(() => { const S = /** @type {any} */ (window).__warmup; clearInterval(S.timer); return S.rows; });
+  const { rows, pulses } = await page.evaluate(() => { const S = /** @type {any} */ (window).__warmup; clearInterval(S.timer); return { rows: S.rows, pulses: S.pulses }; });
+  step('warm-up: no controller rumble', pulses === 0, `${pulses} pulses`);
   writeFileSync(path.join(outDir, 'warmup-samples.json'), JSON.stringify({ times, rows }));
   const before = rows.filter(r => r.warmup), after = rows.filter(r => !r.warmup);
   step('warm-up lasts until the first hit, past the wall and the bomb', before.length > 0 && before[0].song < times.wallMs && before.at(-1).song > times.bombMs && before.some(r => r.inWall), `warm-up song ${before[0]?.song}-${before.at(-1)?.song}`);
