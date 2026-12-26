@@ -2,7 +2,11 @@
 
 Dec 18, 2026 · aerobeat-web-assembly-xyquq #1933 · owner session-a6479cff-da53-4f1a-9b6c-ea32ca4227c1 for bb75 · goal cap Maximum safe integer. Derrick approved feia6 at 10:46 AM ET; approval and Create correction recorded verbatim and summarized respectively on xyquq. Build approved by bb75. Backend 2 confirmed the installed API at 5:44 PM ET: 4fcda894, revision 0e4791d8-8b6a-40bb-9e2a-5847336f332f, health 6/6 before and after. Both Latest Guest Preview and Search checks passed. Mix points and whole-song accuracy verified locally. 467 integrated 79288db6 in 878a3fc7. Next: confirm served Mix Results and capture scheduled playlist Results, reopened Personal and matching Global response/render (55fdl #1904 and 55fdl.3 #1911). Installed score retention, authorized uploads and catalog reconciliation remain open. Accuracy explained (owum2); no scoring change. Spark-D synthetic upload and score retention passed locally. No Pico builds or services tonight. Guest Search 570 completed on local Game 5bad5295 with installed reads. Review the scored flow independently before asking 467 to publish. Keep synthetic score writes on the isolated local service only. Keep playlist boards accessible. Bases from 467: Game 2609a820, SDK 4a9e8d42, Demo adb14347. Topic review/xyquq-song, Demo review/xyquq-demo. No deployment or independent shared workouts.
 
-## Current work — Dec 25, 9:01 PM ET
+## Current work — Dec 26, 12:57 AM ET
+
+**Keep #2273 open.** Derrick’s headset report predates both client changes. The publisher installed the countdown change (dh12e, Dec 25 around 11 PM ET) and join warm-up (yfwdz, Dec 26 at 12:49 AM ET, `BpbKpsOW`). Staged countdown checks passed 29/29 and quit 19/19. The matching warm-up package passed 125 silent checks with two flat rumble skips. These checks do not establish live audio timing or credit. Whole-view stalls are tracked separately in xydoa. Await corrected broadcast feedback via bb75 and the natural indexed nightly result (#2286); no agent playback, extra queries or replay.
+
+## Headset report — Dec 25, 9:01 PM ET
 
 **Quest 3 playback confirmed, #2273 still open.** Derrick tried 90’s and Level Up and enjoyed the workout. He reported two freezes during the between-song countdown (dh12e) and difficulty orienting on join (yfwdz). These observations confirm playback and transitions, not whether audio ended naturally, gaps were correct or credit posted. Keep those checks open via bb75. No agent playback or server replay.
 
