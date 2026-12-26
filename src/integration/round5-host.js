@@ -37,10 +37,8 @@ export function createRound5Host({ menu, pc, makeKit = createKit, makeSharedKit 
     discardKept();
     if (!screen) return;
     screen.remove(); screen = null; route = null;
-    if (own) {
-      kit.dispose(); own = null;
-      kit = other?.kit ?? null; kitFactory = other?.factory ?? null; other = null;
-    }
+    // The kit on screen stays and fades out as before; the spare shared one goes.
+    other?.kit.dispose(); other = null; own = null;
     kit?.clear();
     restoreStock();
   }
@@ -122,7 +120,7 @@ export function createRound5Host({ menu, pc, makeKit = createKit, makeSharedKit 
         other = leaving ? current : kit ? { kit, factory: kitFactory } : null;
         if (leaving && current?.kit === candidate) other = null;
       }
-      if (!keepable && keep) other = null;
+      if (!keepable && keep) { if (other && other.kit !== candidate) other.kit.dispose(); other = null; }
       own = keepable ? { key: keep.key, signature: signature(candidate) } : null;
       kit = candidate; kitFactory = factory; route = id; screen = next;
       suppressStock();
