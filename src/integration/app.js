@@ -571,6 +571,12 @@ function bindRound5(m) {
     () => state.mode === "menu" && !m.hidden,
     () => {
       if (state.mode !== "menu") return;
+      // Keep list scroll and the Requests controller on flat viewport changes only.
+      if ((host.route === "friends" || host.route === "settings-friends") &&
+          !m.xr.active && host.screen?.canReframe?.()) {
+        host.update(host.route === "friends" ? friendsMenuView() : {});
+        return;
+      }
       if (["home", "weekly-goal", "preview", "station", "search", "removed", "sign-in", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info", "results", "library", "archive", "for-you"].includes(host.route)) showRound5(host.route);
       else if (ONBOARDING_V2_ROUTES.includes(host.route)) host.screen?.update();
     });
@@ -2820,6 +2826,10 @@ function showRound5(route, supplied = null, actions = null) {
         screen = renderAccountV2(kit, menuIdentityView(vertical.account), { ...navigation, sms: smsActions(),
           back: () => showRound5("home"), signIn: signIn,
           select: (id) => onItem({ screen: "account", data: { action: id }, xr: Boolean(menu.xr.active), index: 0 }) });
+      }
+      if ((route === "friends" || route === "settings-friends") && !menu.xr.active) {
+        const owner = dataAccountId();
+        screen.canReframe = () => owner && owner === dataAccountId();
       }
       const update = screen.update.bind(screen);
       return { ...screen, update(next) {
