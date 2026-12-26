@@ -134,11 +134,12 @@ export function renderOnboardingV2(kit,route,initial,actions) {
     if(revealed){body.reveal(revealOptions);kit.reveal(chrome,revealOptions);}
   }
   install();
-  const logo=titled?titleLogo(kit):null;
+  // On trial until Derrick picks one (aerobeat-web-assembly-vr0s1): ?logoAnim=a, b or c. Without it the logo is still.
+  const logo=titled?titleLogo(kit,{animation:new URLSearchParams(globalThis.location?.search??'').get('logoAnim')}):null;
   // Android XR headsets are only recognised once the browser reports its form factor.
   if(route==='setup')void arDevice.ready.then(()=>{if(!removed)body.update(model());});
   return {get parts(){return [...body.parts,...chrome];},update(next){if(removed)return;view=next??view;
       logo?.update();if(signature()!==shape)install();else{body.update(model());controls.forEach(([p,allowed])=>setOnboardingEnabled(kit,p,allowed()));}showFeedback();},
-    reveal(options){if(!removed){revealed=true;revealOptions=options;body.reveal(options);kit.reveal(chrome,options);showFeedback();}},
+    reveal(options){if(!removed){revealed=true;revealOptions=options;body.reveal(options);kit.reveal(chrome,options);logo?.play();showFeedback();}},
     remove(){if(removed)return;removed=true;logo?.remove();body.remove();chrome.forEach(p=>kit.remove(p));chrome=[];controls=[];}};
 }
