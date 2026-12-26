@@ -80,12 +80,22 @@ export function renderOnboardingV2(kit,route,initial,actions) {
     adjustMonth:d=>invoke(actions.action,d<0?'month-down':'month'),adjustDay:d=>invoke(actions.action,d<0?'day-down':'day-up'),
     adjustYear:d=>invoke(actions.action,d===-10?'year-down-10':d===10?'year-up-10':d<0?'year-down':'year-up'),
     editSave:()=>invoke(actions.action,'save'),chooseSuggestion:id=>{endEntry();invoke(actions.pick,id);},setChecked:()=>invoke(actions.toggle)};
+  const phoneSignup=()=>account&&!kit.menu.xr?.active&&kit.metrics?.phonePortrait;
+  const viewport=globalThis.visualViewport;
+  function footerY(geo){
+    if(!phoneSignup()||!viewport?.height)return geo.navY;
+    // The keyboard can shrink the visible area without resizing the camera canvas.
+    const hidden=Math.max(0,innerHeight-viewport.height-(viewport.offsetTop??0));
+    return geo.navY-hidden*Math.max(648/innerWidth,1000/innerHeight);
+  }
   function button(name,label,fn,allowed=enabled,side='right') {
     const geo=onboardingGeometry(kit.menu),three=Boolean(view.confirming||view.returning&&route==='setup-webcam'&&view.step==='framing'),
       vr=immersiveSignup(),barWidth=vr?ctx.kit.layout.centre.w:geo.w,
-      w=vr?340:geo.narrow?(three?Math.min(160,(geo.w-64)/3):200):220,
+      phone=phoneSignup(),single=view.under13Notice||route==='birthday'&&!view.confirming,
+      w=phone?(single?barWidth-48:(barWidth-48-kit.metrics.TARGET_GAP)/2):vr?340:geo.narrow?(three?Math.min(160,(geo.w-64)/3):200):220,
       dx=barWidth/2-24-w/2;
-    const p=onboardingButton(kit,name,side==='left'?800-dx:side==='centre'?800:800+dx,geo.navY,w,vr?150:64,label,
+    const x=phone?(side==='right'?800+dx:800-dx):side==='left'?800-dx:side==='centre'?800:800+dx;
+    const p=onboardingButton(kit,name,x,footerY(geo),w,vr?150:64,label,
       ()=>{if(!removed&&chrome.includes(p)&&allowed())fn?.();},{primary:side==='right'});
     chrome.push(p);controls.push([p,allowed]);
   }
@@ -99,7 +109,13 @@ export function renderOnboardingV2(kit,route,initial,actions) {
     chrome.forEach(p=>kit.remove(p));chrome=[];controls=[];
     if(route==='setup'||ceremony()||(mode()==='birthday'&&view.editing))return;
     const step=account&&!view.editing&&(view.accountCreation===true||immersiveSignup())?route:null;
-    shell=buildOnboarding(ctx,{step,steps:STEPS,nextLabel:null});
+    let shellCtx=ctx;
+    if(phoneSignup()){
+      const geo=onboardingGeometry(kit.menu);
+      const layout={...kit.layout,footerY:footerY(geo)};
+      shellCtx={...ctx,kit:Object.create(kit,{layout:{value:layout}})};
+    }
+    shell=buildOnboarding(shellCtx,{step,steps:STEPS,nextLabel:null});
     kit.remove(shell.back);chrome.push(...shell.parts.filter(p=>p!==shell.back));
     if(view.under13Notice){button('age-guest-continue','Continue as guest',()=>invoke(actions.cancel));return;}
     if(route==='handle')button('back','Back',()=>invoke(actions.back),()=>enabled()&&!view.typing,'left');
@@ -136,8 +152,19 @@ export function renderOnboardingV2(kit,route,initial,actions) {
   const logo=route==='setup'&&kit.ctx.addRender?titleLogo(kit):null;
   // Android XR headsets are only recognised once the browser reports its form factor.
   if(route==='setup')void arDevice.ready.then(()=>{if(!removed)body.update(model());});
+  function resize(){
+    if(removed||kit.menu.xr?.active)return;
+    if(signature()!==shape)install();
+    else if(phoneSignup()){
+      buildChrome();
+      if(revealed)kit.reveal(chrome,revealOptions);
+    }
+    showFeedback();
+  }
+  const events=account?[[globalThis,'resize'],[viewport,'resize'],[viewport,'scroll']]:[];
+  for(const [target,event] of events)target?.addEventListener?.(event,resize);
   return {get parts(){return [...body.parts,...chrome];},update(next){if(removed)return;view=next??view;
       logo?.update();if(signature()!==shape)install();else{body.update(model());controls.forEach(([p,allowed])=>setOnboardingEnabled(kit,p,allowed()));}showFeedback();},
     reveal(options){if(!removed){revealed=true;revealOptions=options;body.reveal(options);kit.reveal(chrome,options);showFeedback();}},
-    remove(){if(removed)return;removed=true;logo?.remove();body.remove();chrome.forEach(p=>kit.remove(p));chrome=[];controls=[];}};
+    remove(){if(removed)return;removed=true;for(const [target,event] of events)target?.removeEventListener?.(event,resize);logo?.remove();body.remove();chrome.forEach(p=>kit.remove(p));chrome=[];controls=[];}};
 }
