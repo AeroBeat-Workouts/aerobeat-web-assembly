@@ -41,7 +41,8 @@ export function prewarmMenuXrParticipants({ pc, app, camera, roots, beam }) {
  * @param {{pc: typeof import("playcanvas"), app: import("playcanvas").AppBase, camera: import("playcanvas").CameraComponent, beam: ReturnType<typeof import("./xr-beam.js").createXrBeam>}} options
  */
 function warmGameplayBeam({ pc, app, camera, beam }) {
-  const gamma = camera.gammaCorrection, cameraLayers = camera.layers, render = beam.entity.render, beamLayers = render.layers;
+  // Copies: PlayCanvas empties a render component's own list in place when its layers change.
+  const gamma = camera.gammaCorrection, cameraLayers = [...camera.layers], render = beam.entity.render, beamLayers = [...render.layers];
   const shown = beam.entity.enabled, layer = new pc.Layer({ name: "xr-beam-warm" }), eye = camera.entity.getPosition();
   const ahead = eye.clone().add(camera.entity.forward), side = ahead.clone().add(camera.entity.right);
   app.scene.layers.push(layer);
