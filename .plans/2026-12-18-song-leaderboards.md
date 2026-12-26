@@ -4,7 +4,7 @@ Dec 18, 2026 · aerobeat-web-assembly-xyquq #1933 · owner session-a6479cff-da53
 
 ## Current work — Dec 26, 3:16 AM ET
 
-**7aq5m: preserve the queue.** The approved read-only count found 10,720 queued jobs, all priority zero, over seven days old and without lease IDs. Four more priority-zero jobs had leases: three expired over 30 minutes ago and one was active. The queued count was 40 below the nightly report; this does not establish why it changed. Age does not establish redundancy. The existing claim path already accepts expired leases subject to worker filters. Recommend no manual cleanup; review the next natural nightly before considering intervention.
+**7aq5m: preserve the queue.** The approved read-only count found 10,720 queued jobs, all priority zero, over seven days old and without lease IDs. Four more priority-zero jobs had leases: three expired over 30 minutes ago and one was active. The queued count was 40 below the nightly report; this does not establish why it changed. Age does not establish redundancy. The existing claim path already accepts expired leases subject to worker filters. At 3:20 AM ET bb75 directed no cleanup. Keep 7aq5m open at low priority. Compare the next scheduled nightly’s stale count with 10,720 and close if it continues to fall naturally. Otherwise retain for review without touching the queue.
 
 One eventually consistent scan at 3:16:41 AM ET: 29,436 rows, 18 pages, 2,310 read units, 1.506 seconds. No worker calls, queue writes or replay. Count approval spent. No changes without separate bb75 GO. Radio #2273 still awaits headset feedback.
 
