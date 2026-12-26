@@ -4424,7 +4424,7 @@ export class AeroGame extends HTMLElement {
           const difficulty = libraryPackageTarget(this.libraryView?.collections ?? [], packageId)?.difficultyId;
           const score = award?.score ?? Number(p?.score ?? 0);
           if (this.hostedContinuationFeedback) this.hostedContinuationFeedback.score = score;
-          return { servedLevel: difficultyLevels[difficulty], missingScore: !g.live?.warmup && (p?.score == null || partitions.some(part => part?.score == null)),
+          return { servedLevel: difficultyLevels[difficulty], missingScore: !g.warmup?.armed && (p?.score == null || partitions.some(part => part?.score == null)),
             score, ...(g.live && livePartialJoinMs(g, this.stationFollow?.rejoinedAtMs) !== null ? { joinedAtMs: livePartialJoinMs(g, this.stationFollow?.rejoinedAtMs) } : {}), songRankable: Boolean(award?.songRankable && this.songLeaderboard?.rankable), songPost: this.songPost, maxCombo: Number(p?.maxCombo ?? 0), ...stats, ...(award?.awards && { awards: award.awards }), state: g.session.state, timelinePositionMs: g.session.timelinePositionMs, athlete: this.lastAthleteResult, ...songActivity(g.session, this.sessionInputKind, p), scoreModifiers: award ? this.songAwardModifiers ?? null : null }; })() : null;
         this.hostedPlayEndReason = reason;
         const flat = Boolean(this.hostedFlat);
@@ -5708,7 +5708,7 @@ export class AeroGame extends HTMLElement {
     return {
       // A knee word without its strike (paused, hidden, or past the 16 cap) has nothing to draw against.
       presentation, nowMs, targets: laneChangeTargets.filter((target)=>target.kind!=="knee"||kneeHandSequences.some(({eventId})=>eventId===target.id)),
-      ...(gameplay.live ? liveFrameFields(gameplay) : {}),
+      ...(gameplay.live || gameplay.warmup ? liveFrameFields(gameplay) : {}),
       ...(earlySpawn ? { earlySpawnDistanceWorldUnits: spawnDistanceWorldUnits } : {}),
       webcamBoxing: presentation === "boxing_collider" && session.purpose === "play" && this.sessionInputKind === "camera" && !this.recordedTestPlayback,
       ghostNotes: (this.workoutModifiers ?? defaultWorkoutModifiers).ghostNotes === true,
