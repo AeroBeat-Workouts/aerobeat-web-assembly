@@ -1661,11 +1661,15 @@ function stationView(shared) {
 function stationCoverVariants(id) {
   return radioCoverVariants(id, radioCoverStyle(location.search), document.baseURI);
 }
+function stationCover(id) {
+  const variants = stationCoverVariants(id);
+  return variants ? menuArtwork(variants.png, variants) : null;
+}
 function getStations() {
   return vertical.stations ??= createStations({ api: { serverTime: () => auth.api.serverTime(), listStations: () => auth.api.listStations(),
   stationSchedule: id => auth.api.stationSchedule(id), stationStats: id => auth.api.stationStats(id) }, imageFor: url => menuArtwork(url),
   statsOwner: () => paidWorkoutAccess() ? auth.athlete?.athleteId ?? "" : null,
-  coverFor: id => { const variants = stationCoverVariants(id); return variants ? menuArtwork(variants.png, variants) : null; },
+  coverFor: stationCover,
   onChange: () => { if (round5Host?.active && vertical.route === "station") refreshRound5(); } });
 }
 async function openStation(id) {
@@ -2428,7 +2432,7 @@ function showRound5(route, supplied = null, actions = null) {
         wait: ms => new Promise(resolve => setTimeout(resolve, ms)),
         rememberLibrary(next) { (vertical.libraryStates ??= {})[route] = next; },
         openPlaylist: playlist => selectPlaylist(playlist),
-        stations: query => getStations().list(query), loadStations: () => getStations().load(), openStation: id => openStation(id),
+        stations: query => getStations().list(query), loadStations: () => getStations().load(), openStation: id => openStation(id), stationCover,
         imageFor: menuArtwork, catalog: () => [content.playlistOfTheDay, ...content.recommended],
         home: () => showRound5("home"), search: () => showRound5("search"), library: () => showRound5("library"),
         settings: () => showRound5("settings"), ...destinations, friends: () => showRound5("friends"), account: () => { void showAccountPlace(); },

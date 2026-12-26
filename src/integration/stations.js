@@ -129,7 +129,7 @@ export function createStations({ api, imageFor, coverFor, onChange, statsOwner =
   function queue(id, day, slot, startMs) {
     const length = (slot.endSec - slot.startSec) * 1000;
     const map = librarySong
-      ? { id: slot.mapId, name: slot.title, songName: slot.title, artist: slot.artist, mapper: '', cover: null, library: librarySong }
+      ? { id: slot.mapId, name: slot.title, songName: slot.title, artist: slot.artist, mapper: '', cover: null, library: librarySong, seconds: slot.endSec - slot.startSec }
       : { id: slot.mapId, provider: slot.provider, mapId: slot.mapId, versionHash: slot.versionHash, name: slot.title,
         songName: slot.title, artist: slot.artist, mapper: '', cover: slot.cover || null, seconds: slot.endSec - slot.startSec };
     const name = records.find(entry => entry.id === id)?.name ?? id;

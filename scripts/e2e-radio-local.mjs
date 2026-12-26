@@ -37,7 +37,7 @@ const flag = (/** @type {string} */ name) => {
 
 // ---------- fixture schedule and expectations (pure) ----------
 const API = 'https://api.aerobeat-workouts.com';
-const STATION = 'warm-up-wave';
+const STATION = 'warm-up-wave', STATION_NAME = 'Warm-Up Wave';
 const only = flag('only');
 if (only !== undefined && only !== 'quit') { console.log(`FAIL setup :: unknown --only ${only}; only "quit" is supported`); process.exit(1); }
 /** The self-check always uses the full run's song length. */
@@ -201,7 +201,7 @@ function answer(method, pathname, body) {
   const routes = {
     'GET /v1/me': () => ({ athleteId: 'e2e-radio', tier: 'paid', roles: [], devMode: false, capture: false, prefs: {}, ageRequired: false, friends: { handle: 'radio_fixture#0001', ageBand: 'adult' } }),
     'GET /v1/time': () => ({ serverMs: Date.now() + skewMs }),
-    'GET /v1/stations': () => ({ date: schedule.date, dayStartMs: schedule.dayStartMs, stations: [{ id: STATION, name: 'Warm-Up Wave', description: 'Silent local fixture', offAir: false }] }),
+    'GET /v1/stations': () => ({ date: schedule.date, dayStartMs: schedule.dayStartMs, stations: [{ id: STATION, name: STATION_NAME, description: 'Silent local fixture', offAir: false }] }),
     [`GET /v1/stations/${STATION}/schedule`]: () => schedule,
     [`GET /v1/stations/${STATION}/stats`]: () => ({ points: 0, weeklyPoints: 0, accuracy: null, grade: null, feverKept: null, leaderboards: { friends: emptyBoard, global: emptyBoard } }),
     'GET /v1/library/recent': () => ({ plays: history() }),
@@ -334,8 +334,17 @@ async function checkRecent(when) {
   await sleep(4000); await shot(`recent-${when}-reload`);
   const recent = await page.evaluate(() => ({ tiles: [.../** @type {any} */ (window).__integration.round5.kit.items].filter(i => i.alive && !i.removing && /^search-result-\d+$/.test(i.key ?? '')).map(i => i.readPlaylist?.().name ?? i.key),
     device: localStorage.getItem('aerobeat.recent.v1:e2e-radio') }));
-  step(`Recent ${when} the reload shows only the control playlist`, recent.tiles.length === 1 && recent.tiles[0] === control.title, JSON.stringify(recent.tiles));
-  step(`the on-device Recent list holds no station play ${when} the reload`, !/station:|e2e\d/u.test(recent.device ?? ''), recent.device ?? 'empty');
+  step(`Recent ${when} the reload shows the control playlist and one station tile`,
+    recent.tiles.length === 2 && recent.tiles.includes(control.title) && recent.tiles.includes(STATION_NAME), JSON.stringify(recent.tiles));
+  const rows = JSON.parse(recent.device ?? '[]');
+  step(`the on-device Recent list holds one station row and no song ${when} the reload`,
+    rows.length === 1 && rows[0].id === `station:${STATION}` && rows[0].station?.id === STATION && !/e2e\d/u.test(recent.device), recent.device ?? 'empty');
+  return recent.tiles.indexOf(STATION_NAME);
+}
+/** Results shows the slot's length (aerobeat-web-assembly-3dgms). */
+async function checkResultLength() {
+  const lengths = await page.evaluate(() => /** @type {any} */ (window).__integration.state.lastResult?.workout?.songs.map(s => s.seconds) ?? []);
+  step('Results has the length of every song', lengths.length > 0 && lengths.every(s => s === SLOT_SEC), JSON.stringify(lengths));
 }
 
 async function pauseAndQuit() {
@@ -347,12 +356,16 @@ async function pauseAndQuit() {
   step('Exit on the pause panel quits', await until(() => /** @type {any} */ (window).__integration.state.mode === 'menu', null, 60_000), JSON.stringify(await sessionState()));
 }
 async function checkRecentAndTraffic() {
-  // Recent: station plays stay out, both from the server history and the on-device list.
+  // Recent: one entry per station from the on-device list; its songs in the server history stay out.
   await checkRecent('before');
   inXr = false;
   await open();
   await setup();
-  await checkRecent('after');
+  const tile = await checkRecent('after');
+  if (tile >= 0) {
+    await press(`search-result-${tile}`);
+    step('the Recent station tile opens the station Preview', await until(() => /** @type {any} */ (window).__integration.round5.route === 'station', null, 30_000), await route());
+  }
   step('no 4xx or 5xx response', bad.length === 0, bad.join('; '));
   step('no page error', errors.length === 0, errors.slice(0, 5).join('; '));
   step('no external request attempted', blocked.size === 0, [...blocked].join(', '));
@@ -375,6 +388,7 @@ async function quitOnly() {
   const problems = checkQuitPost(posts, all.samples.find(s => s.date)?.date, playedMs);
   step('the post is partial and not completed', problems.length === 0, problems.join('; ') || JSON.stringify(posts[0]));
   step('the whole song was played from its start', all.samples.every(s => s.slot === 0 && !(s.joinedAtMs > 0)), `${all.samples.length} samples`);
+  await checkResultLength();
   if (await ready('results-home', 10_000)) await press('results-home');
   await checkRecentAndTraffic();
 }
@@ -405,6 +419,7 @@ async function fullRun() {
   step('quit posts', await waitPosts(4, 20_000));
   await sleep(5000); // nothing may post after the quit
   await shot('after-quit');
+  await checkResultLength();
 
   const all = await page.evaluate(() => /** @type {any} */ (window).__radio);
   const seen = { date: all.samples.find(s => s.date)?.date, joinedAtMs: all.samples.find(s => s.slot === 0 && s.joinedAtMs > 0)?.joinedAtMs };
@@ -412,8 +427,7 @@ async function fullRun() {
   step('posted bodies: join partial, two completed, quit partial', problems.length === 0, problems.join('; '));
   step('songs ran in slot order 0,1,2,3', [...new Set(all.samples.map(s => s.slot))].join() === '0,1,2,3', [...new Set(all.samples.map(s => s.slot))].join());
 
-  // The quit run is a partial exit after more than 60 s of play: without the station guard
-  // rememberRecent would list it on this device.
+  // The quit run is a partial exit after more than 60 s of play, so Recent keeps its station.
   const playedSec = posts.reduce((total, body) => total + (body.durationSec ?? 0), 0);
   step('the quit run is a partial exit of at least 60 s', posts[QUIT_SLOT]?.partial === true && playedSec >= 60, `${playedSec} s over ${posts.length} songs`);
 

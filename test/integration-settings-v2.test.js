@@ -405,31 +405,41 @@ test('bpla8: Recent lists a played playlist once, not its songs, and merges priv
   } finally { f.cleanup(); }
 });
 
-test('4cfzk.6.5: a station run is never remembered on the device', () => {
+// The queue a station tunes in: one BeatSaver map, so Start marks it as a single-song workout.
+const stationRun = (mapId = 'a1') => workoutPlaylist({ id: 'station:warm-up-wave', name: 'Warm-Up Wave', source: 'radio',
+  station: { id: 'warm-up-wave', slot: 3 }, maps: [{ provider: 'beatsaver', mapId, id: mapId }] });
+
+test('fvk79: a station is remembered once, at its newest play of 60 s or more', () => {
   const data = new Map(), storage = { getItem: k => data.get(k) ?? null, setItem: (k, v) => data.set(k, v) };
-  // The queue a station tunes in: one BeatSaver map, so Start marks it as a single-song workout.
-  const run = workoutPlaylist({ id: 'station:warm-up-wave', name: 'Warm-Up Wave', source: 'radio', station: { id: 'warm-up-wave' },
-    maps: [{ provider: 'beatsaver', mapId: 'a1', id: 'a1' }] });
-  assert.equal(run.singleSong, true);
-  rememberRecent(storage, 'me', run, { partial: true, durationSec: 61 });
-  rememberRecent(storage, 'me', run, { partial: false, durationSec: 180 });
+  assert.equal(stationRun().singleSong, true);
+  rememberRecent(storage, 'me', stationRun(), { partial: true, durationSec: 59.9, at: 'r' });
+  rememberRecent(storage, 'me', stationRun(), { partial: true, durationSec: null, at: 'r' });
+  rememberRecent(storage, null, stationRun(), { partial: false, durationSec: 180, at: 'r' });
   assert.deepEqual(deviceRecent(storage, 'me'), []);
+  rememberRecent(storage, 'me', stationRun(), { partial: true, durationSec: 60, at: 's' });
+  rememberRecent(storage, 'me', stationRun('b2'), { partial: false, durationSec: 180, at: 't' });
+  assert.deepEqual(deviceRecent(storage, 'me'), [{ id: 'station:warm-up-wave', at: 't', station: { id: 'warm-up-wave', name: 'Warm-Up Wave' } }],
+    'no song or slot is kept');
 });
 
-test('4cfzk.6.5: a finished station run adds no song to Recent', async t => {
-  t.mock.method(globalThis, 'fetch', async url => Response.json(Object.fromEntries(new URL(String(url)).pathname.split('/').at(-1).split(',').map(id => [id, beatsaverMap(id)]))));
-  const map = { provider: 'beatsaver', mapId: 'a1', id: 'a1', songName: 'Station song' };
+test('fvk79: Recent shows one station tile in played order and opens the station', async () => {
   const own = { id: 'pl-private', name: 'Mine', source: 'my-music', maps: [{ provider: 'beatsaver', mapId: 'f6', id: 'f6', songName: 'Track f6' }] };
-  for (const [station, titles] of [[{ id: 'warm-up-wave' }, ['Mine']], [undefined, ['Station song', 'Mine']]]) {
-    const playlist = { id: 'beatsaver:a1', name: 'Station song', singleSong: true, source: 'radio', ...(station && { station }), maps: [map] };
-    const f = fixture(renderLibraryV2, recentView({ libraryFeeds: { bookmarks: [], 'your-workouts': [own] },
-      lastWorkout: { owner: 'me', playlist, pending: Promise.resolve(201), at: '2026-12-25T21:00:00.000Z' } }),
-    { callbacks: { recent: async () => [{ kind: 'playlist_play', playlist: 'pl-private', at: '2026-12-25T20:00:00.000Z' }] } });
-    try {
-      await until(() => f.find(`search-result-${titles.length - 1}`));
-      assert.deepEqual(recentTitles(f), titles);
-    } finally { f.cleanup(); }
-  }
+  const opened = [], cover = { width: 64, height: 64 };
+  const playlist = stationRun();
+  const f = fixture(renderLibraryV2, recentView({ libraryFeeds: { bookmarks: [], 'your-workouts': [own] },
+    // A finished station run is also the last workout: its song adds no tile.
+    lastWorkout: { owner: 'me', playlist, pending: Promise.resolve(201), at: '2026-12-25T21:00:00.000Z' },
+    deviceRecent: [{ id: 'station:warm-up-wave', at: '2026-12-25T21:00:00.000Z', station: { id: 'warm-up-wave', name: 'Warm-Up Wave' } }] }),
+  { callbacks: { recent: async () => [{ kind: 'playlist_play', playlist: 'pl-private', at: '2026-12-25T20:00:00.000Z' }],
+    openStation: id => opened.push(id), stationCover: id => id === 'warm-up-wave' ? cover : null } });
+  try {
+    await until(() => f.find('search-result-1'));
+    assert.deepEqual(recentTitles(f), ['Warm-Up Wave', 'Mine']);
+    assert.deepEqual(paintTile(f.find('search-result-0')).images, [cover]);
+    f.select('search-result-0');
+    assert.deepEqual(opened, ['warm-up-wave']);
+    assert.equal(f.calls.some(([name]) => name === 'openPlaylist'), false);
+  } finally { f.cleanup(); }
 });
 
 test('bpla8: device history is per athlete, skips short stops and public playlists, and survives bad storage', () => {

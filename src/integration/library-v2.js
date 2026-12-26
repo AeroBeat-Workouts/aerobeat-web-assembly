@@ -50,6 +50,7 @@ async function recent(plays, view, actions, current, resolved) {
   for (const row of device) {
     if (row.local) plays.push({ kind: 'playlist_play', playlist: row.id, at: row.at });
     else if (row.single) plays.push({ kind: 'song_play', song: row.id, at: row.at, partial: true });
+    else if (row.station) plays.push({ kind: 'station', station: row.station, at: row.at });
   }
   // Private plays join the server's order by time. A row without one was just played.
   const time = play => play.at === undefined ? Infinity : Date.parse(play.at) || 0;
@@ -101,6 +102,8 @@ async function recent(plays, view, actions, current, resolved) {
     if (unknown.some(({ mapId }) => !details.has(mapId.toLowerCase()))) missing = true;
   }
   const rows = plays.map(play => {
+    // No maps: a station tile opens the station as it is now.
+    if (play.kind === 'station') return { id: `station:${play.station.id}`, name: play.station.name, stationId: play.station.id, maps: [] };
     if (play.kind === 'playlist_play') return playlists.get(play.playlist);
     const map = play.kind === 'song_play' && songs.get(play.song);
     if (!map) return null;
@@ -134,7 +137,10 @@ function catalogOpener(playlist, actions) {
 }
 
 function result(id, playlist, view, actions) {
-  const { maps, name } = playlist;
+  const { maps, name, stationId } = playlist;
+  // `station` drops the completion circle; the empty subtitle keeps a length dash off the hover card.
+  if (stationId) return { id, name, artwork: actions.stationCover?.(stationId) ?? null, station: true, subtitle: '',
+    completed: false, songs: [], disabled: !actions.openStation };
   const first = maps[0];
   // Match playback identity without passing a versioned bookmark wrapper as a song.
   const state = workoutPlaylist(playlist).singleSong
@@ -163,7 +169,7 @@ export function renderLibraryV2(kit, initial, actions) {
     const needle = query.trim().toLowerCase();
     visible.clear();
     for (const p of playlists) {
-      if (!p?.maps?.length || p.removed || p.locked || p.disabled) continue;
+      if (!(p?.maps?.length || p?.stationId) || p.removed || p.locked || p.disabled) continue;
       if (needle && ![p.name, ...p.maps.flatMap(m => [m.songName, m.name, m.artist])]
         .some(value => value?.toLowerCase().includes(needle))) continue;
       if (p.id && !visible.has(p.id)) visible.set(p.id, p);
@@ -279,7 +285,9 @@ export function renderLibraryV2(kit, initial, actions) {
       openResult(id, part, input) {
         if (state.filter === 'radio-stations') { if (!removed && !loading) void actions.openStation?.(id, part, input); return; }
         const playlist = visible.get(id);
-        if (!removed && !loading && playlist) return actions.openPlaylist?.(withCatalogDetails(playlist, actions), part, input);
+        if (removed || loading || !playlist) return;
+        if (playlist.stationId) { void actions.openStation?.(playlist.stationId, part, input); return; }
+        return actions.openPlaylist?.(withCatalogDetails(playlist, actions), part, input);
       },
     } });
     if (loading) void load();

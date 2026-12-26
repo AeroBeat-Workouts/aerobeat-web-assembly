@@ -37,7 +37,9 @@ test("tune in queues the current slot's song at the station position", async () 
   const position = playlist.station.positionMs();
   assert.ok(position >= 0 && position < playlist.maps[0].seconds * 1000);
   stations.useLibrarySong({ collectionId: "c", packageId: "p" });
-  assert.deepEqual((await stations.tuneIn("chill-flow")).maps[0].library, { collectionId: "c", packageId: "p" });
+  const [map] = (await stations.tuneIn("chill-flow")).maps;
+  assert.deepEqual(map.library, { collectionId: "c", packageId: "p" });
+  assert.equal(map.seconds, playlist.maps[0].seconds, "Results shows the slot's length");
 });
 
 const DAY = Date.UTC(2026, 11, 22, 5);
