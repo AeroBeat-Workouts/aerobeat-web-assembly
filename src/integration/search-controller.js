@@ -41,9 +41,10 @@ const ORDERS = new Set(['Relevance', 'Latest', 'Rating', 'Curated', 'Random', 'D
  * No requests or initial notification occur until an action is taken.
  * `initial` is a previous controller's snapshot (t8lvo): its query, tags, order and
  * settled results return with the athlete; an unsettled one searches again on start().
- * @param {{vendor:Vendor, request?:ReturnType<typeof import('@aerobeat/web-api').createAeroWebApi>['request'], onSelect?:(selection:Selection)=>unknown, onChange?:(snapshot:SearchSnapshot)=>void, initial?:SearchSnapshot|null}} options
+ * `placeholders` says whether a repeat query may show its cached rows while it loads.
+ * @param {{vendor:Vendor, request?:ReturnType<typeof import('@aerobeat/web-api').createAeroWebApi>['request'], onSelect?:(selection:Selection)=>unknown, onChange?:(snapshot:SearchSnapshot)=>void, initial?:SearchSnapshot|null, placeholders?:()=>boolean}} options
  */
-export function createSearchController({ vendor, request, onSelect, onChange, initial = null }) {
+export function createSearchController({ vendor, request, onSelect, onChange, initial = null, placeholders = () => true }) {
   /** Only annotate the version that Game actually plays. @param {readonly MapRecord[]} records */
   async function withReadiness(records) {
     if (!request || !records.length) return records;
@@ -87,26 +88,44 @@ export function createSearchController({ vendor, request, onSelect, onChange, in
   /** @param {unknown} error */
   function message(error) { return error instanceof Error ? error.message : String(error); }
 
+  const cache = new Map();
+  // Placeholder cache only: every selection still sends its own request. The key must name every
+  // request parameter. TODO(jm4r9): add the time option here and to fetchPage once it reaches the request.
+  const keyOf = (query, order, page, tags) => JSON.stringify([query, order, page, [...tags].sort()]);
+  async function fetchPage(query, order, page, tags, signal) {
+    const collection = await vendor.searchMaps({ text: query, order, page, tags }, { signal });
+    if (signal?.aborted) throw signal.reason;
+    return { results: await withReadiness(collection.maps), pages: collection.pages, total: collection.total };
+  }
+  function cached(key) {
+    const entry = cache.get(key);
+    if (entry && Date.now() - entry.at < 300000) return entry;
+    cache.delete(key);
+  }
+  function keep(key, entry) {
+    cache.set(key, entry);
+    if (cache.size > 20) cache.delete(cache.keys().next().value);
+  }
   /** @param {string} query @param {string} order @param {number} page @param {readonly string[]} [tags] */
   async function load(query, order, page, tags = state.tags) {
     if (disposed) return;
     const generation = ++searchGeneration;
     searchAbort?.abort();
     cancelDetail();
+    const key = keyOf(query, order, page, tags), hit = placeholders() ? cached(key) : undefined;
     const abort = new AbortController();
     searchAbort = abort;
-    publish({ query, tags, order, page, pages: 0, total: null, results: Object.freeze([]), selected: null, versionHash: null, error: '' });
+    publish({ query, tags, order, page, pages: 0, total: null, results: Object.freeze([]), selected: null, versionHash: null, error: '', ...hit?.value });
     try {
-      const collection = await vendor.searchMaps({ text: query, order, page, tags }, { signal: abort.signal });
-      if (disposed || generation !== searchGeneration) return;
-      const results = await withReadiness(collection.maps);
+      const value = await fetchPage(query, order, page, tags, abort.signal);
+      if (order !== 'Random') keep(key, { at: Date.now(), value });
       if (disposed || generation !== searchGeneration) return;
       searchAbort = null;
-      publish({ results, pages: collection.pages, total: collection.total });
+      publish(value);
     } catch (error) {
       if (disposed || generation !== searchGeneration) return;
       searchAbort = null;
-      publish({ error: message(error) });
+      publish({ results: Object.freeze([]), pages: 0, total: null, error: message(error) });
     }
   }
 
@@ -140,6 +159,7 @@ export function createSearchController({ vendor, request, onSelect, onChange, in
       const matches = m => m.providerId === map.provider && m.mapId.toLowerCase() === mapId
         && m.versions[0]?.hash.toLowerCase() === versionHash;
       const row = state.results.find(matches);
+      cache.clear();
       if (!row) return;
       /** @param {MapRecord} previous @param {Partial<MapRecord>} patch */
       function update(previous, patch) {

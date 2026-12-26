@@ -1,6 +1,7 @@
 // @ts-check
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { AeroBeatSaverVendorService } from '@aerobeat/web-vendor-beatsaver';
 import { createSearchController } from '../src/integration/search-controller.js';
 
@@ -363,4 +364,51 @@ test('t8lvo: a returning Search restores the last query, tags and settled result
   assert.equal(calls.length, 1);
   assert.equal(calls[0].searchParams.get('q'), 'queen');
   assert.deepEqual(pending.snapshot.results.map(m => m.mapId), ['CAFE']);
+});
+
+test('a late response for an earlier query never puts its rows on the newer search', async () => {
+  const late = deferred(), beta = deferred(), started = deferred();
+  const h = harness((_, n) => n === 2 ? { ok: true, status: 200, url: '', json() { started.resolve(); return late.promise; } }
+    : n === 3 ? beta.promise.then(json) : json(collection([map('ab12')])));
+  const ids = () => h.controller.snapshot.results.map(m => m.mapId);
+  await h.controller.search('alpha');
+  const old = h.controller.search('alpha');
+  assert.deepEqual(ids(), ['AB12'], 'the repeat shows the cached rows at once');
+  await started.promise;
+  const current = h.controller.search('beta');
+  late.resolve(collection([map('ab12')]));
+  await old;
+  assert.deepEqual(ids(), []);
+  beta.resolve(collection([map('cd34')]));
+  await current;
+  await h.controller.search('alpha');
+  for (const change of h.changes.filter(s => s.query === 'beta'))
+    assert.ok(change.results.every(m => m.mapId === 'CD34'));
+});
+
+test('a failed request after a placeholder clears the placeholder', async () => {
+  const h = harness((_, n) => n === 2 ? new Response('', { status: 503 }) : json(collection()));
+  await h.controller.search('alpha');
+  const again = h.controller.search('alpha');
+  assert.equal(h.controller.snapshot.results.length, 1);
+  await again;
+  assert.match(h.controller.snapshot.error, /503/);
+  assert.deepEqual(h.controller.snapshot.results, []);
+  assert.deepEqual([h.controller.snapshot.pages, h.controller.snapshot.total], [0, null]);
+});
+
+test('with placeholders off, as on a phone, a repeat query loads empty like the first one', async () => {
+  let phone = false;
+  const vendor = new AeroBeatSaverVendorService({ maxRetries: 0, fetch: async () => json(collection()) });
+  const controller = createSearchController({ vendor, placeholders: () => !phone });
+  for (const [narrow, rows] of [[false, 1], [true, 0]]) {
+    await controller.search('alpha');
+    phone = narrow;
+    const again = controller.search('alpha');
+    assert.equal(controller.snapshot.results.length, rows);
+    await again;
+    assert.equal(controller.snapshot.results.length, 1);
+  }
+  assert.match(readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8'),
+    /placeholders: \(\) => !round5Host\?\.kit\?\.metrics\.phonePortrait/);
 });
