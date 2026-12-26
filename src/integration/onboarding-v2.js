@@ -134,7 +134,7 @@ export function renderOnboardingV2(kit,route,initial,actions) {
     if(revealed){body.reveal(revealOptions);kit.reveal(chrome,revealOptions);}
   }
   install();
-  // On trial until Derrick picks one (aerobeat-web-assembly-vr0s1): ?logoAnim=a, b or c. Without it the logo is still.
+  // On trial until Derrick picks one (aerobeat-web-assembly-vr0s1): ?logoAnim=a, b, c or d. Without it the logo is still.
   const logo=titled?titleLogo(kit,{animation:new URLSearchParams(globalThis.location?.search??'').get('logoAnim')}):null;
   // Android XR headsets are only recognised once the browser reports its form factor.
   if(route==='setup')void arDevice.ready.then(()=>{if(!removed)body.update(model());});
