@@ -1,6 +1,7 @@
 // @ts-check
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { AeroBeatSaverVendorService } from '@aerobeat/web-vendor-beatsaver';
 import { createSearchController } from '../src/integration/search-controller.js';
 
@@ -394,4 +395,20 @@ test('a failed request after a placeholder clears the placeholder', async () => 
   assert.match(h.controller.snapshot.error, /503/);
   assert.deepEqual(h.controller.snapshot.results, []);
   assert.deepEqual([h.controller.snapshot.pages, h.controller.snapshot.total], [0, null]);
+});
+
+test('with placeholders off, as on a phone, a repeat query loads empty like the first one', async () => {
+  let phone = false;
+  const vendor = new AeroBeatSaverVendorService({ maxRetries: 0, fetch: async () => json(collection()) });
+  const controller = createSearchController({ vendor, placeholders: () => !phone });
+  for (const [narrow, rows] of [[false, 1], [true, 0]]) {
+    await controller.search('alpha');
+    phone = narrow;
+    const again = controller.search('alpha');
+    assert.equal(controller.snapshot.results.length, rows);
+    await again;
+    assert.equal(controller.snapshot.results.length, 1);
+  }
+  assert.match(readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8'),
+    /placeholders: \(\) => !round5Host\?\.kit\?\.metrics\.phonePortrait/);
 });

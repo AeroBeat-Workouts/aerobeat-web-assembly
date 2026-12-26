@@ -41,9 +41,10 @@ const ORDERS = new Set(['Relevance', 'Latest', 'Rating', 'Curated', 'Random', 'D
  * No requests or initial notification occur until an action is taken.
  * `initial` is a previous controller's snapshot (t8lvo): its query, tags, order and
  * settled results return with the athlete; an unsettled one searches again on start().
- * @param {{vendor:Vendor, request?:ReturnType<typeof import('@aerobeat/web-api').createAeroWebApi>['request'], onSelect?:(selection:Selection)=>unknown, onChange?:(snapshot:SearchSnapshot)=>void, initial?:SearchSnapshot|null}} options
+ * `placeholders` says whether a repeat query may show its cached rows while it loads.
+ * @param {{vendor:Vendor, request?:ReturnType<typeof import('@aerobeat/web-api').createAeroWebApi>['request'], onSelect?:(selection:Selection)=>unknown, onChange?:(snapshot:SearchSnapshot)=>void, initial?:SearchSnapshot|null, placeholders?:()=>boolean}} options
  */
-export function createSearchController({ vendor, request, onSelect, onChange, initial = null }) {
+export function createSearchController({ vendor, request, onSelect, onChange, initial = null, placeholders = () => true }) {
   /** Only annotate the version that Game actually plays. @param {readonly MapRecord[]} records */
   async function withReadiness(records) {
     if (!request || !records.length) return records;
@@ -111,7 +112,7 @@ export function createSearchController({ vendor, request, onSelect, onChange, in
     const generation = ++searchGeneration;
     searchAbort?.abort();
     cancelDetail();
-    const key = keyOf(query, order, page, tags), hit = cached(key);
+    const key = keyOf(query, order, page, tags), hit = placeholders() ? cached(key) : undefined;
     const abort = new AbortController();
     searchAbort = abort;
     publish({ query, tags, order, page, pages: 0, total: null, results: Object.freeze([]), selected: null, versionHash: null, error: '', ...hit?.value });

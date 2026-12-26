@@ -2,7 +2,7 @@
 // Source-only actual public Search/body and native text-entry lifecycle.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bindMenuTheme, createTextEntry, menuMetrics, menuLayout } from '@aerobeat/web-ui/menu-kit';
+import { bindMenuTheme, createTextEntry, getScrollRegions, menuMetrics, menuLayout } from '@aerobeat/web-ui/menu-kit';
 import * as primitives from '@aerobeat/theme-frutiger-aqua/primitives';
 import { renderSearchV2, searchScreenModel } from '../src/integration/search-v2.js';
 bindMenuTheme(primitives);
@@ -15,7 +15,7 @@ function fixture(t,{xr=false,narrow=false,input=true,sdk=false,synchronous=null,
   globalThis.document={createElement:()=>({getContext:()=>({measureText:s=>({width:String(s).length*7,actualBoundingBoxAscent:20})})})};globalThis.innerWidth=narrow?390:1600;globalThis.innerHeight=narrow?844:1000;
   const items=new Set(),updates=new Set(),calls=[],sessions=[];let serial=0;
   const handListeners=new Set();const menu={xr:{active:xr},hands:{targets:[],onState(fn){handListeners.add(fn);return()=>handListeners.delete(fn);}},context:{worldAt:(x,y)=>vector(x,y)},app:{on(e,f){updates.add(f);},off(e,f){updates.delete(f);}},addTarget(name,root,handlers){const target={name,...handlers};this.hands.targets.push(target);return target;}};
-  const kit={menu,items,pc,ctx:worldCtx(),metrics:menuMetrics(menu),layout:menuLayout(menu),batch:build=>build(),add(spec){const p={...spec,id:`${spec.name}#${serial++}`,alive:true,show:1,want:1,mats:[],base:vector(spec.x,spec.y),root:{setPosition(){},setLocalScale(){},setRotation(){}},redraw(){},set(patch){Object.assign(this,patch);}};if(spec.onSelect)p.target=menu.addTarget(p.id,p.root,{onSelect:spec.onSelect});items.add(p);return p;},remove(p){p.alive=false;items.delete(p);},reveal(){},onDispose(){}};
+  const kit={menu,items,pc,ctx:worldCtx(),metrics:menuMetrics(menu),layout:menuLayout(menu),batch:build=>build(),add(spec){const p={...spec,id:`${spec.name}#${serial++}`,alive:true,show:1,want:1,mats:[],base:vector(spec.x,spec.y),root:{setPosition(){},setLocalScale(){},setRotation(){}},redraw(){},set(patch){Object.assign(this,patch);}};if(spec.onSelect)p.target=menu.addTarget(p.id,p.root,{onSelect:spec.onSelect});items.add(p);return p;},remove(p){p.alive=false;items.delete(p);},reveal(){},onDispose(){return()=>{};}};
   const results=Array.from({length:9},(_,i)=>({mapId:`actual-${i}`,providerId:'beatsaver',songName:`Actual song ${i}`,songAuthorName:'Actual artist',levelAuthorName:'Actual mapper',durationSeconds:181,tags:['dance'],versions:[{hash:`hash-${i}`,coverUrl:'actual-cover',state:'Published',createdAt:'actual date'}]}));
   const view={query:'Actual query',page:1,pages:4,order:'Relevance',results,selected:results[0],versionHash:'hash-0',canPrevious:true,canNext:true,tags:[],signedIn:false};
   const actions={...Object.fromEntries(['search','setPage','setTags','highlight','selectVersion','select'].map(k=>[k,(...args)=>calls.push([k,...args])])),imageFor:url=>({url})};
@@ -411,5 +411,42 @@ test('Search returns to the first row when a reset keeps the same result ids', a
     f.press('search-result-0');
     assert.equal(f.view.searchPosition.row, 0);
     assert.equal(scrollToLoad(), presses, 'load-more triggers at the same row again');
+  });
+});
+test('phone Search loads like a fresh search: controls and first result land where they did before', async t => {
+  let now = 1000;
+  t.mock.method(performance, 'now', () => now);
+  const submit = (f, finish) => {
+    f.press('search-field');
+    const { request } = f.sessions[0];
+    request.onChange('queen');
+    finish(request);
+    return { query: 'queen' };
+  };
+  const tag = f => { f.press('search-radio-1'); return { tags: ['dance'] }; };
+  // Expected design-pixel centres were measured on the UI before old rows were held.
+  const cases = [
+    ['Enter from the top', null, 0, f => submit(f, request => request.onSubmit('queen', { entered: true })), 305],
+    ['magnifier from the top', null, 0, f => submit(f, () => f.press('search-submit')), 305],
+    ['Length pick with the time tab open', 'time', 0, f => { f.press('search-radio-1'); return {}; }, 851],
+    ['tag pick scrolled 60px', 'tag', 60, tag, 487],
+    ['tag pick scrolled 200px', 'tag', 200, tag, 487],
+  ];
+  for (const [name, tab, scrolled, act, first] of cases) await t.test(name, t => {
+    let loads = 0;
+    const f = fixture(t, { narrow: true, loadMore: async () => { loads++; } });
+    const settle = () => { for (let i = 0; i < 6; i++) { now += 500; f.tick(); } };
+    const update = view => { f.screen.update(view); settle(); };
+    const shown = { ...f.view, results: Array.from({ length: 24 }, (_, i) => ({ ...f.view.selected, mapId: `row-${i}` })) };
+    update(shown);
+    if (tab) { f.press(`search-tab-${tab}`); settle(); }
+    if (scrolled) { getScrollRegions(f.menu)[0].scrollBy(scrolled); settle(); }
+    const next = { ...shown, ...act(f) };
+    settle();
+    update({ ...next, loading: true, results: [] });
+    update(next);
+    assert.equal(Math.round(f.find('search-field').y), 26, 'search field');
+    assert.equal(Math.round(f.find('search-result-0').y), first, 'first result');
+    assert.equal(loads, 0);
   });
 });

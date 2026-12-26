@@ -1691,7 +1691,9 @@ async function tuneIn(id) {
 function getSearchController() {
   return vertical.searchController ??= createSearchController({ vendor: game.graph.vendor, request: (path, options) => auth.api.request(path, options),
     onChange: () => { vertical.error = ""; if (round5Host?.active && vertical.route === "search") refreshRound5(); },
-    onSelect: selectSearchResult, initial: vertical.searchMemory ?? null });
+    onSelect: selectSearchResult, initial: vertical.searchMemory ?? null,
+    // Phone Search scrolls rows with its controls: cached rows while loading would keep a stale scroll.
+    placeholders: () => !round5Host?.kit?.metrics.phonePortrait });
 }
 function setSongAudioPreview(songId, requestedPlaying, _part, _input) {
   if (vertical.route !== "preview" || !round5Host?.active || vertical.busy || typeof requestedPlaying !== "boolean") return;
