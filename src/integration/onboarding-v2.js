@@ -82,11 +82,17 @@ export function renderOnboardingV2(kit,route,initial,actions) {
     editSave:()=>invoke(actions.action,'save'),chooseSuggestion:id=>{endEntry();invoke(actions.pick,id);},setChecked:()=>invoke(actions.toggle)};
   const phoneSignup=()=>account&&!kit.menu.xr?.active&&kit.metrics?.phonePortrait;
   const viewport=globalThis.visualViewport;
-  function footerY(geo){
-    if(!phoneSignup()||!viewport?.height)return geo.navY;
+  function keyboardInset(){
+    if(!phoneSignup()||!viewport?.height)return 0;
     // The keyboard can shrink the visible area without resizing the camera canvas.
     const hidden=Math.max(0,innerHeight-viewport.height-(viewport.offsetTop??0));
-    return geo.navY-hidden*Math.max(648/innerWidth,1000/innerHeight);
+    return hidden*Math.max(648/innerWidth,1000/innerHeight);
+  }
+  const footerY=geo=>geo.navY-keyboardInset();
+  function handleLayout(){
+    const layout=kit.layout,c=layout.centre,inset=keyboardInset();
+    if(!inset)return layout;
+    return {...layout,footerY:layout.footerY-inset,centre:{...c,h:c.h-inset,y:c.y-inset/2,bottom:c.bottom-inset}};
   }
   function button(name,label,fn,allowed=enabled,side='right') {
     const geo=onboardingGeometry(kit.menu),three=Boolean(view.confirming||view.returning&&route==='setup-webcam'&&view.step==='framing'),
@@ -144,6 +150,7 @@ export function renderOnboardingV2(kit,route,initial,actions) {
       const layout=kit.layout;
       ctx.kit=Object.create(kit,{layout:{value:{...layout,centre:layout.homeCentre}}});
     }
+    else if(route==='handle'&&phoneSignup())ctx.kit=Object.create(kit,{layout:{get:handleLayout}});
     const kind=mode(),factory=['setup','setup-mouse','camera','vr'].includes(kind)?createSetupScreen:['tracking','calibration'].includes(kind)?createCalibrationScreen:
       kind==='notice'?createAgeNoticeScreen:kind==='birthday'?createBirthdayScreen:kind==='handle'?createHandleScreen:createMusicRightsScreen;
     body=factory(ctx,{model:model(),actions:kind==='setup-mouse'?{}:bodyActions});buildChrome();shape=signature();
@@ -158,6 +165,8 @@ export function renderOnboardingV2(kit,route,initial,actions) {
     if(removed||kit.menu.xr?.active)return;
     if(signature()!==shape)install();
     else if(phoneSignup()){
+      // Reflow without removing the screen: removal ends native text entry.
+      if(route==='handle')body.update(model());
       buildChrome();
       if(revealed)kit.reveal(chrome,revealOptions);
     }
