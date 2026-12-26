@@ -292,6 +292,33 @@ test('the cap evicts in least-recently-used order and spares the workout and her
   dispose();
 });
 
+test('the byte budget alone holds a second large cover back a frame', t => {
+  const { cache, arrive, created, dispose } = setup(t);
+  void cache.prepareWorkout([{ coverVariants: { ktx256: 'a', ktx512: 'A' } }, { coverVariants: { ktx256: 'b', ktx512: 'B' } }]);
+  arrive('A', 512); arrive('B', 512); // 256 KiB each here: two exceed 384 KiB.
+  t.mock.timers.tick(16);
+  assert.deepEqual(created, ['A']);
+  t.mock.timers.tick(16);
+  assert.deepEqual(created, ['A', 'B']);
+  dispose();
+});
+
+test('the selected hero stays pinned on a page that only reads it back', t => {
+  const { cache, destroyed, finish, dispose } = setup(t, true, { capBytes: 0 });
+  const hero = { ktx512: 'h' };
+  cache.beginRoute()();
+  cache.select(hero);
+  t.mock.timers.tick(100);
+  finish('h', 512);
+  const next = cache.beginRoute();
+  assert.ok(cache.hero(hero));
+  next();
+  t.mock.timers.tick(751);
+  assert.deepEqual(destroyed, []);
+  assert.ok(cache.hero(hero));
+  dispose();
+});
+
 test('unsupported devices use PNG or the original without a texture load', t => {
   const { cache, calls, dispose } = setup(t, false);
   assert.equal(cache.small('original', variants), variants.png);
