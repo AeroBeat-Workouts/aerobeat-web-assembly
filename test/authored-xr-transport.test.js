@@ -21,6 +21,7 @@ import { isBoxingColliderRulesetId, preferredBoxingColliderVariant } from '../sr
 import { gameplayRulesetIds, flowGameplayRulesetIds, boxingGameplayRulesetIds } from '../src/gameplay-mode-selection.js';
 import { equipmentColliderAnchors } from '../src/equipment-collider-anchors.js';
 import { createSongFever } from '../src/song-fever.js';
+import { syncHazardHeadFeedback } from '../src/hazard-muffle.js';
 import { restoreXrBodyMetrics } from '../src/xr-body-metrics.js';
 import { createXrCalibration, xrCalibrationFromHead, xrGloveScale, xrEquipmentFrame, xrRenderEquipmentPoses, xrModeCalibration, xrRendererRig, xrTposeCalibration } from '../src/xr-equipment-source.js';
 
@@ -111,7 +112,7 @@ function harness(t) {
   };
   const timeline = createAuthoredTransitionTimeline({ schema: 'aerobeat.musical-variants', schemaVersion: 3, plannerVersion: '3.0.0', durationMs: 60000, plans: [modePlan, headingPlan], stanceActions: [] });
   const prepared = { graph, packageId: flow.packageId, generation: 1, flow, boxing, timeline, segments: [{ startMs: 0, endMs: 10000, content: flow }, { startMs: 10000, endMs: 40000, content: boxing }, { startMs: 40000, endMs: Infinity, content: flow }] };
-  const imports = { playCountdown, xrCalibrationFromHead, restoreXrBodyMetrics, authoredContentAt, authoredFrameSongMs, authoredTransitionStateAt, authoredXrLaneState, activeWorkoutHand, gameplayRulesetIds, flowGameplayRulesetIds, boxingGameplayRulesetIds, equipmentColliderAnchors, xrRenderEquipmentPoses, xrModeCalibration, xrRendererRig, xrTposeCalibration,
+  const imports = { playCountdown, syncHazardHeadFeedback, xrCalibrationFromHead, restoreXrBodyMetrics, authoredContentAt, authoredFrameSongMs, authoredTransitionStateAt, authoredXrLaneState, activeWorkoutHand, gameplayRulesetIds, flowGameplayRulesetIds, boxingGameplayRulesetIds, equipmentColliderAnchors, xrRenderEquipmentPoses, xrModeCalibration, xrRendererRig, xrTposeCalibration,
     xrEquipmentFrame: options => { samples.push(options); return xrEquipmentFrame(options); },
     XR_TPOSE_HOLD_MS: 1000, XR_LOSS_PAUSE_MS: 300,
     // Unrelated visual tuning/UI adapters have no bearing on gear construction.
