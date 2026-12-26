@@ -12,7 +12,7 @@ export const releaseDependencyPins = Object.freeze([
   Object.freeze({ name: "@aerobeat/web-content", directory: "aerobeat-web-content", commit: "d0c6494df9329313bba752000d707d2ec13a0ee0", tree: "4431b9a69382634bc79a5dadea3e5f056957ea31" }),
   Object.freeze({ name: "@aerobeat/web-audio", directory: "aerobeat-web-audio", commit: "ede43e42c31f794105bff8641f2554aaa5643bb4", tree: "df04df45bcce2982cdf3b2a373f736864219811b" }),
   Object.freeze({ name: "@aerobeat/web-contracts", directory: "aerobeat-web-contracts", commit: "4b8470c6594d1e25ed2bf3452e40bb4f15fe965d", tree: "f1d3557a86cd53cfd768b0add9e28b899eef971e" }),
-  Object.freeze({ name: "@aerobeat/web-renderer", directory: "aerobeat-web-renderer", commit: "9b84f6a23cada97006ba766ddcc8a29bbce9e736", tree: "373530b1438de0298fdfb8469905aadfa11ab647" }),
+  Object.freeze({ name: "@aerobeat/web-renderer", directory: "aerobeat-web-renderer", commit: "4422eeb3bffa9470d594723f47a8c6df483d38da", tree: "31cb0b197ea5ee41647b7216fdf08d05dbe70a48" }),
   Object.freeze({ name: "@aerobeat/web-gameplay", directory: "aerobeat-web-gameplay", commit: "79592c9d80092934b30fcc0c7719b28b3fd12f87", tree: "7c73d521a7ed5c8e1f69e9df52c96da261f91ba8" }),
   Object.freeze({ name: "@aerobeat/web-input", directory: "aerobeat-web-input", commit: "862f50678e8624ef0bd43ffb6d3cf35557e31912", tree: "d4a4007cc0180bb8dd98b4a4444df6282c4b763c" }),
   Object.freeze({ name: "@aerobeat/web-ui", directory: "aerobeat-web-ui", commit: "e7e68fc200b5fa2ede0fcefa03c97c6b08bdc173", tree: "41c453866ea9593583941ad9247c7489926cf928" }),
