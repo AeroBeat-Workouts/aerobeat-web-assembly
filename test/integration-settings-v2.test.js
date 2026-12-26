@@ -27,7 +27,7 @@ function fixture(render, initial, { narrow = false, xr = false, callbacks = {} }
   const kit = { menu, items, batch: build => build(), onDispose(fn) { disposals.add(fn); return () => disposals.delete(fn); },
     add(spec) {
       const p = { ...spec, key: spec.name, id: `${spec.name}#${serial++}`, alive: true, show: 1, want: 1,
-        redraws: 0, redraw() { this.redraws++; }, set(patch) { Object.assign(this, patch); this.redraw(); }, mats: [],
+        ...(narrow && !xr ? { setCrop() {} } : {}), redraws: 0, redraw() { this.redraws++; }, set(patch) { Object.assign(this, patch); this.redraw(); }, mats: [],
         base: menu.context.worldAt(spec.x, spec.y, spec.depth ?? 0), root: { enabled: true, setPosition() {} } };
       if (spec.onSelect) { p.target = { name: p.id, onSelect: spec.onSelect }; menu.hands.targets.push(p.target); }
       items.add(p); return p;
@@ -64,14 +64,24 @@ test('Guest Settings forwards Achievements, Multiplayer and Theme without Theme 
   }
 });
 
+function openPhoneMenu(f) {
+  assert.equal(f.find('v2-nav-bg'), undefined);
+  f.kit.reducedMotion = true;
+  f.kit.limitInputTo = parts => { f.kit.focus = parts; };
+  f.select('v2-hamburger');
+  assert.ok(f.kit.focus.includes(f.find('v2-nav-home')));
+}
+
 test('Settings and More keep the Audio shortcut after calibration without Back', () => {
   for (const render of [renderSettingsV2, renderMoreV2]) for (const narrow of [false, true]) {
     let opens = 0;
     const f = fixture(render, { signedIn: false }, { narrow, callbacks: { audio: () => opens++ } });
-    const utilities = f.screen.parts.filter(p => p.name.startsWith('v2-utility-')).map(p => p.name);
+    if (narrow) openPhoneMenu(f);
+    const utilities = (narrow ? f.kit.focus : f.screen.parts).filter(p => p.name.startsWith('v2-utility-')).map(p => p.name);
     assert.deepEqual(utilities, ['v2-utility-mode', 'v2-utility-calibrate', 'v2-utility-sound']);
     f.select('v2-utility-sound'); assert.equal(opens, 1);
     f.screen.update({ signedIn: false, saving: true });
+    if (narrow) openPhoneMenu(f);
     f.select('v2-utility-sound'); assert.equal(opens, 1);
     f.cleanup();
   }
@@ -114,26 +124,29 @@ test('actual public Settings and Account bodies keep guest/free Search and Libra
   }
 });
 
-test('Settings retains footer artwork while account, More and busy targets update', () => {
+test('phone Settings retains the header and closes navigation while busy', () => {
   const f = fixture(renderSettingsV2, { signedIn: false }, { narrow: true });
   try {
-    const footer = f.screen.parts.filter(p => p.name.startsWith('v2-nav-'));
-    const search = f.find('v2-nav-search'), more = f.find('v2-nav-more');
+    const anchor = f.find('v2-hamburger');
+    assert.ok(anchor);
     const account = { signedIn: true, handle: 'Athlete#1234', tierLabel: 'Free' };
     f.screen.update({ signedIn: false });
     const header = f.find('v2-top-bar'), before = header.redraws;
     f.screen.update(account);
     assert.ok(header.redraws > before);
     assert.ok(f.draw().includes('Athlete'));
-    assert.deepEqual(footer.map(p => p.redraws), footer.map(() => 0));
-    f.select('v2-nav-more');
-    assert.equal(more.redraws, 1);
+    assert.equal(f.find('v2-hamburger'), anchor);
+    openPhoneMenu(f);
+    const search = f.find('v2-nav-search');
+    assert.ok(search);
     f.screen.update({ ...account, saving: true });
-    assert.equal(more.redraws, 2);
-    assert.equal(search.target.disabled, true);
+    assert.equal(f.find('v2-nav-search'), undefined);
+    search.onSelect();
+    assert.deepEqual(f.calls, []);
     f.screen.update(account);
-    assert.equal(search.target.disabled, false);
-    assert.deepEqual(footer.map(p => p.redraws), footer.map(p => p === more ? 2 : 0));
+    openPhoneMenu(f);
+    f.select('v2-nav-search');
+    assert.deepEqual(f.calls, [['search']]);
   } finally { f.cleanup(); }
 });
 
@@ -293,7 +306,10 @@ test('public geometry and target minima follow the real profile in phone/XR and 
     for (const [render, view, name] of [[renderSettingsV2, { signedIn: true }, 'v2-settings'], [renderOptionsV2, { paid: true, difficulty: 'auto', obstaclesOff: false }, 'v2-settings'], [renderInfoAboutV2, { notices: [] }, 'info-panel'], [renderCameraMenuControlsV2, createCameraMenuControls({ storage: null }).model(), 'camera-menu-controls-panel']]) {
       const f = fixture(render, view, options), panel = f.find(name);
       const c = f.kit.layout.homeCentre;
-      assert.deepEqual([panel.x, panel.y, panel.w, panel.h], [c.x, c.y, c.w, c.h]);
+      if (options.narrow && !options.xr && render === renderSettingsV2) {
+        const bottom = f.kit.layout.bottom - f.kit.layout.inset;
+        assert.deepEqual([panel.x, panel.y, panel.w, panel.h], [c.x, (c.top + bottom) / 2, c.w, bottom - c.top]);
+      } else assert.deepEqual([panel.x, panel.y, panel.w, panel.h], [c.x, c.y, c.w, c.h]);
       assert.equal(f.find('v2-utility-back'), undefined);
       for (const p of f.kit.items) if (p.target && !p.hidden) assert.ok(p.w >= f.kit.metrics.TARGET_MIN && p.h >= f.kit.metrics.TARGET_MIN, p.name);
       f.cleanup();
@@ -765,6 +781,7 @@ test('public Info preserves all supplied notice lines through native paging and 
     for (const line of lines) assert.ok(seen.has(line), 'full supplied body readable: ' + line);
     for (const copy of [notice.name, notice.license, notice.copyright]) assert.ok(seen.has(copy));
     assert.equal(f.find('info-back'), undefined); assert.equal(f.find('v2-utility-back'), undefined);
+    if (options.narrow && !options.xr) openPhoneMenu(f);
     const home = f.find('v2-nav-home'); f.select(home.name); assert.deepEqual(f.calls.at(-1), ['home']);
     f.screen.update({ title: 'Updated host title', notices: [{ ...notice, body: 'Actual updated body', sourceUrl: null, copyright: null }] });
     assert.equal(f.find(source.name), undefined); source.onSelect(source, 'stale'); assert.equal(f.calls.length, 2);
