@@ -34,7 +34,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#8DBDE6}
 /* In phone landscape, wrap the review controls in the gutter beside the menu. */
 @media (pointer:coarse) and (orientation:landscape) and (max-height:599px){
   #aerobeat-latest-banner:has(a[href="?vr=emulate"]){
-    box-sizing:border-box;max-width:calc(50vw - 32vh - 16px)!important;overflow-wrap:anywhere
+    top:4px;bottom:auto!important;transform-origin:top left;transform:scale(.75);
+    box-sizing:border-box;max-width:calc((50vw - 40vh - 16px) / .75)!important;overflow-wrap:anywhere
   }
   #aerobeat-latest-banner:has(a[href="?vr=emulate"]) button{max-width:100%}
 }
