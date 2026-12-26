@@ -134,7 +134,7 @@ export function followStation(state, { slot, gameplay, audio, media, beatsMs, fi
     if (correction) return correction;
     // How late this whole song runs (or early), read once past the silent lead-in so the media start
     // is included: start the next one that much sooner (or later).
-    if (!state.measured && started.playing && !live?.joinedAtMs && started.positionSeconds >= MEASURE_AT_SEC) {
+    if (!state.measured && started.playing && !live?.joinedAtMs && !live?.warmup && started.positionSeconds >= MEASURE_AT_SEC) {
       state.measured = true;
       // Unclamped station time: audio may start a little before the slot does.
       const behindMs = -Number(slot.untilStartMs?.()) - started.positionSeconds * 1000;
@@ -267,15 +267,18 @@ export async function resumeLiveStation(audio, gameplay, slot) {
  * @param {{live?:{joinedAtMs:number|null},session:{timelinePositionMs:number},judgements?:readonly unknown[]}} snapshot @param {number} [rejoinedAtMs] */
 export function livePartialJoinMs({ live, session, judgements }, rejoinedAtMs) {
   if (!live) return null;
+  // A join warm-up has no hit yet: nothing was played, whatever was ignored on the way.
+  if (live.warmup) return session.timelinePositionMs > 0 ? session.timelinePositionMs : null;
   const joinedAtMs = live.joinedAtMs ?? rejoinedAtMs ?? (judgements?.length ? 0 : session.timelinePositionMs);
   return joinedAtMs > 0 ? joinedAtMs : null;
 }
 
 /** Renderer frame fields; absent for ordinary runs so their frames are unchanged.
- * @param {{live?:{preview:boolean,excludedThroughMs:number|null}}} snapshot */
+ * A join warm-up draws like the preview: every note, bomb and wall translucent until the first hit.
+ * @param {{live?:{preview:boolean,excludedThroughMs:number|null,warmup?:boolean}}} snapshot */
 export function liveFrameFields(snapshot) {
   const live = snapshot.live;
-  return live ? { livePreview: live.preview, ...(live.excludedThroughMs === null ? {} : { liveExcludedThroughMs: live.excludedThroughMs }) } : {};
+  return live ? { livePreview: live.preview || live.warmup === true, ...(live.excludedThroughMs === null ? {} : { liveExcludedThroughMs: live.excludedThroughMs }) } : {};
 }
 
 /** `element[RADIO_SLOT](slot)` names the radio slot the next Play start plays; `null` for none. */

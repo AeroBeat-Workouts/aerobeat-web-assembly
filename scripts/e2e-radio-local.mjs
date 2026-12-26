@@ -11,6 +11,8 @@
 //
 // Slots (44 s audio in 45 s slots, 10 s apart):
 //   0  joined mid-song, ends on its own  -> partial post, joinedAtSec > 0
+//      The join starts in warm-up: notes, a wall (head held in it) and a bomb (hand held on it) pass with
+//      no miss, contact, muffle or vignette; then one note is hit, and later notes miss as usual.
 //   1  whole, ends on its own            -> completed post
 //   2  whole, ends on its own            -> completed post
 //   3  quit during the song              -> partial, not completed
@@ -55,6 +57,8 @@ export const START_TOLERANCE_MS = Number(process.env.RADIO_E2E_TOLERANCE_MS ?? 5
 /** How long one countdown digit may be on screen. */
 const COUNT_DIGIT_MIN_MS = 500, COUNT_DIGIT_MAX_MS = 1200;
 const WHOLE_SLOTS = [1, 2], QUIT_SLOT = 3, QUIT_AFTER_SEC = 12;
+/** Warm-up check (128 BPM): a wall in column 0, a bomb, then the athlete's first hit. */
+const BEAT_MS = 60000 / 128, WALL_BEAT = 48, WALL_BEATS = 8, BOMB_BEAT = 60, HIT_FROM_BEAT = 63;
 
 export function makeSchedule(dayStartMs) {
   const slots = Array.from({ length: 12 }, (_, i) => ({ i, startSec: FIRST_SLOT_SEC + i * PITCH_SEC, endSec: FIRST_SLOT_SEC + i * PITCH_SEC + SLOT_SEC,
@@ -182,7 +186,11 @@ function silentSongZip() {
   const entries = unzipSync(createSyntheticBeatSaverZip(2, { mutateDifficulty: difficulty => {
     difficulty._notes = [];
     for (let beat = 12; beat <= beats; beat += 2) difficulty._notes.push({ _time: beat, _lineIndex: beat % 4 ? 2 : 1, _lineLayer: 1, _type: beat % 4 ? 1 : 0, _cutDirection: 8 });
-    difficulty._obstacles = [];
+    difficulty._obstacles = [{ _time: WALL_BEAT, _lineIndex: 0, _type: 0, _duration: WALL_BEATS, _width: 1 }];
+    // No notes beside the wall or the bomb, so only the hazards are under the athlete there.
+    difficulty._notes = difficulty._notes.filter(note => note._time < WALL_BEAT - 2 || note._time > BOMB_BEAT + 2);
+    difficulty._notes.push({ _time: BOMB_BEAT, _lineIndex: 1, _lineLayer: 1, _type: 3, _cutDirection: 0 });
+    difficulty._notes.sort((a, b) => a._time - b._time);
   } }));
   entries['Audio/Song.egg'] = new Uint8Array(readFileSync(egg));
   entries['Cover.PNG'] = Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64'));
@@ -270,7 +278,7 @@ await context.addInitScript(() => {
     const x = w.__integration, st = x?.state.run?.playlist?.station;
     if (!st) return;
     const g = x.game.graph.gameplay.getSnapshot(), c = x.game.graph.audio.getClockSnapshot();
-    w.__radio.samples.push({ at: Date.now(), slot: st.slot, date: st.date, state: g.session.state, joinedAtMs: g.live?.joinedAtMs ?? null,
+    w.__radio.samples.push({ at: Date.now(), slot: st.slot, date: st.date, state: g.session.state, joinedAtMs: g.live?.joinedAtMs ?? null, warmup: g.live?.warmup === true,
       count: g.countdown?.value ?? null, sinceStartMs: Math.round(-st.untilStartMs()), clockMs: Math.round(c.positionSeconds * 1000), playing: c.playing === true });
   }, 100);
 });
@@ -434,12 +442,48 @@ async function quitOnly() {
   if (await ready('results-home', 10_000)) await press('results-home');
   await checkRecentAndTraffic();
 }
+/** Join warm-up on the running slot 0: hazards are real chart events, driven with the emulated headset. */
+async function warmupCheck() {
+  const times = { wallMs: WALL_BEAT * BEAT_MS, wallEndMs: (WALL_BEAT + WALL_BEATS) * BEAT_MS, bombMs: BOMB_BEAT * BEAT_MS, hitFromMs: HIT_FROM_BEAT * BEAT_MS };
+  if (!step('the mid-song join plays in warm-up', await until(() => /** @type {any} */ (window).__radio.samples.some(s => s.slot === 0 && s.state === 'playing' && s.warmup), null, 90_000), JSON.stringify(await sessionState()))) throw new Error('no warm-up');
+  await page.evaluate(({ wallMs, wallEndMs, bombMs, hitFromMs }) => {
+    const w = /** @type {any} */ (window), game = w.__integration.game, r = game.graph.renderer, c = game.xrPresentation.calibration, d = w.__xrDevice;
+    const co = Math.cos(c.facingYawRad), sn = Math.sin(c.facingYawRad), base = { x: d.position.x, y: d.position.y, z: d.position.z };
+    const f0 = -(base.x - c.bodyCentreM.x) * sn - (base.z - c.bodyCentreM.z) * co;
+    const head = jx => { const right = (jx - 1.5) * c.cellMetres; d.position.set(c.bodyCentreM.x + right * co - f0 * sn, base.y, c.bodyCentreM.z - right * sn - f0 * co); };
+    const hand = (h, jx, jy) => { const rr = (jx - 1.5) * c.cellMetres, f = c.hitPlaneDistanceM + (1 / (1 - (0.18 / 0.75) / 2)) * (0.18 / 0.75) / 2; d.controllers[h].position.set(c.bodyCentreM.x + rr * co - f * sn, c.shoulderHeightM + (jy - 1) * c.cellMetres, c.bodyCentreM.z - rr * sn - f * co); d.controllers[h].quaternion.set(0, Math.sin(c.facingYawRad / 2), 0, Math.cos(c.facingYawRad / 2)); };
+    const S = { rows: [] }; w.__warmup = S;
+    S.timer = setInterval(() => {
+      const g = game.graph.gameplay.getSnapshot(), song = g.session.timelinePositionMs, warmup = g.live?.warmup === true;
+      const inWall = song >= wallMs - 200 && song <= wallEndMs + 200;
+      head(inWall ? 0 : 1.5);
+      if (warmup && song >= bombMs - 300 && song <= bombMs + 300) { hand('left', 1, 1 - 0.04 / 0.6); hand('right', 5, 1); }
+      else if (warmup && song >= hitFromMs) { hand('left', 1, 1); hand('right', 2, 1); }
+      else { hand('left', -2, 1); hand('right', 5, 1); }
+      const p = g.scorePartitions?.[0];
+      S.rows.push({ song: Math.round(song), warmup, joinedAtMs: g.live?.joinedAtMs ?? null, inWall, inside: g.hazardContact?.active === true,
+        hazards: (g.hazardOutcomes ?? []).length + (g.obstacleOutcomes ?? []).length, hits: p?.hits ?? 0, misses: p?.misses ?? 0, judged: g.judgements.length,
+        muffled: game.graph.hazardMuffle?.muffled === true, glow: Boolean(r.hazardGlowEntity?.enabled) });
+    }, 20);
+  }, times);
+  await until(x => (/** @type {any} */ (window).__warmup.rows.at(-1)?.song ?? 0) >= x, times.wallMs + 1000, 60_000);
+  await shot('warmup-in-wall');
+  const missed = await until(() => /** @type {any} */ (window).__warmup.rows.at(-1)?.misses > 0, null, 60_000);
+  const rows = await page.evaluate(() => { const S = /** @type {any} */ (window).__warmup; clearInterval(S.timer); return S.rows; });
+  writeFileSync(path.join(outDir, 'warmup-samples.json'), JSON.stringify({ times, rows }));
+  const before = rows.filter(r => r.warmup), after = rows.filter(r => !r.warmup);
+  step('warm-up lasts until the first hit, past the wall and the bomb', before.length > 0 && before[0].song < times.wallMs && before.at(-1).song > times.bombMs && before.some(r => r.inWall), `warm-up song ${before[0]?.song}-${before.at(-1)?.song}`);
+  step('warm-up: no judgement, miss, hazard contact, outcome, muffle or vignette', before.every(r => !r.judged && !r.misses && !r.inside && !r.hazards && !r.muffled && !r.glow && r.joinedAtMs === null), JSON.stringify(before.find(r => r.judged || r.misses || r.inside || r.hazards || r.muffled || r.glow || r.joinedAtMs !== null) ?? null));
+  step('one hit ends the warm-up and sets the join time', after.length > 0 && after[0].hits > 0 && after[0].joinedAtMs >= times.hitFromMs - 500 && after.every(r => !r.warmup), JSON.stringify(after[0] ?? null));
+  step('after the first hit a passed note is a miss again', missed, JSON.stringify(after.at(-1) ?? null));
+}
 async function fullRun() {
   // 1. Join mid-song. The clock is moved just before the press; tune-in resamples it.
   skewMs = skewInto(schedule, 0, JOIN_AT_SEC, Date.now());
   await press('preview-workout-cta');
   if (!step('tune in starts a run', await until(() => /** @type {any} */ (window).__integration.state.mode === 'game', null, 120_000))) throw new Error('tune in did not start');
-  if (!await until(() => /** @type {any} */ (window).__radio.samples.some(s => s.slot === 0 && s.joinedAtMs > 0), null, 90_000)) throw new Error(`slot 0 never went live: ${JSON.stringify(await sessionState())}`);
+  await warmupCheck();
+  if (!await until(() => /** @type {any} */ (window).__radio.samples.some(s => s.slot === 0 && s.joinedAtMs > 0), null, 10_000)) throw new Error(`slot 0 never joined: ${JSON.stringify(await sessionState())}`);
   await shot('slot0-joined');
   step('slot 0 ends on its own and posts', await waitPosts(1, (SLOT_SEC + 30) * 1000), JSON.stringify(await sessionState()));
 
