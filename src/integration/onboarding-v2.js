@@ -1,7 +1,7 @@
 // @ts-check
 // Public bodies; Root retains authentication, policy, calibration and persistence.
 import {daysInMonth} from './birthday.js';
-import {buildOnboarding,onboardingGeometry,onboardingButton,setOnboardingEnabled,createTextEntry,titleLogo} from '@aerobeat/web-ui/menu-kit';
+import {buildOnboarding,onboardingGeometry,onboardingButton,setOnboardingEnabled,createTextEntry,titleLogo,titledKit} from '@aerobeat/web-ui/menu-kit';
 import {arDevice,defaultModes} from './ar-device.js';
 import {createSetupScreen,setupInputModel,createCalibrationScreen,createBirthdayScreen,createHandleScreen,
   createMusicRightsScreen,createAgeNoticeScreen} from '@aerobeat/web-ui/screens';
@@ -117,11 +117,13 @@ export function renderOnboardingV2(kit,route,initial,actions) {
     else if(route==='rights')button('rights-continue',view.saving?'Saving…':'Continue',()=>invoke(actions.save),()=>view.checked===true&&!busy());
     controls.forEach(([p,allowed])=>setOnboardingEnabled(kit,p,allowed()));
   }
+  // The pre-shell has no header: its space carries the 3D logo. Test kits without a mesh host skip it.
+  const titled=route==='setup'&&Boolean(kit.ctx.addRender);
   function signature(){const g=onboardingGeometry(kit.menu);return JSON.stringify([mode(),ceremony(),g.w,g.navY,view.returning,view.step,view.accountCreation,view.editing,view.confirming,view.under13Notice,view.saving]);}
   function install(){
     body?.remove();
     // Use the tracker's native VR column for the body and nav without mutating the shared kit.
-    ctx.kit=kit;
+    ctx.kit=titled?titledKit(kit):kit;
     if(immersiveSignup()){
       const layout=kit.layout;
       ctx.kit=Object.create(kit,{layout:{value:{...layout,centre:layout.homeCentre}}});
@@ -132,8 +134,7 @@ export function renderOnboardingV2(kit,route,initial,actions) {
     if(revealed){body.reveal(revealOptions);kit.reveal(chrome,revealOptions);}
   }
   install();
-  // The pre-shell has no header: its space carries the 3D logo. Test kits without a mesh host skip it.
-  const logo=route==='setup'&&kit.ctx.addRender?titleLogo(kit):null;
+  const logo=titled?titleLogo(kit):null;
   // Android XR headsets are only recognised once the browser reports its form factor.
   if(route==='setup')void arDevice.ready.then(()=>{if(!removed)body.update(model());});
   return {get parts(){return [...body.parts,...chrome];},update(next){if(removed)return;view=next??view;
