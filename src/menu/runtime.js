@@ -813,7 +813,8 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     // Public kits own dynamic panel layers, which may follow standard UI.
     // Reuse the actual camera-visible target painter domain, including after a
     // kit replacement. Layer IDs and target draw orders are not fixed constants.
-    const targetRenders = hands.targets.flatMap(target => target.entity.findComponents("render"));
+    // A switched-off target (a hidden kept page has dozens) paints nothing: do not walk it every frame.
+    const targetRenders = hands.targets.flatMap(target => target.entity.enabled === false ? [] : target.entity.findComponents("render"));
     const targetLayers = new Set(targetRenders.flatMap(render => render.layers));
     const panelLayer = app.scene.layers.layerList.filter(layer => camera.layers.includes(layer.id) && targetLayers.has(layer.id)).at(-1);
     const cursorLayer = panelLayer?.id ?? worldLayer.id;

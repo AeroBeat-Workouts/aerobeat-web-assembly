@@ -92,7 +92,7 @@ export function createHands(pc, app, cameraEntity, { project } = {}) {
   function screenRect(target) {
     let any = false;
     let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
-    const renders = target.entity.findComponents('render');
+    const renders = target.entity.enabled === false ? [] : target.entity.findComponents('render');
     for (const render of renders) {
       if (!render.enabled || !render.entity.enabled) continue;
       for (const mi of render.meshInstances) {
