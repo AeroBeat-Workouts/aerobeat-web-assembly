@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**Dec 25, 7:17 PM ET — 0ruxr #1380, 81cf.** bb75 cleared c441f42a. The six-file patch is byte-identical to reviewed 275ad604 on the new Radio parent. Pitch and yaw stay zero. The handle rolls −180° and moves 6 cm toward the tip. Cookie declined staging at load 31.96 before creating a build. Resume `.review/tuned25/admit.sh` then `collect.sh` under slot 1. After staging and installation, 8adc will check both held controllers in emulated Flow. Retire the tuning page and card only after live verification (`retire.sh` dry run matched both HTML entries and removed only the intended card in the local diff).
+
+**Queue per bb75:** fvk79 #2353 (85a61e2b, da7f, fresh GO, tests pending) will now include station sessions in Recent and correct fixture durations. t4jf1 tracks taps on removed or offline stations. Then C/D, repeated-clock fix 69p6x and 9d8e’s logo step.
+
 **Dec 25, 7:09 PM ET — 0ruxr #1380, 81cf. Radio publishing checks complete.** Next: prepare the Assembly-only saber update. Wait for 8adc’s final Radio-based pin, staged tests, fresh review and bb75 GO before installing. Then restack C/D. 9d8e has Cookie slot 1 for one logo trial (jcqln/vr0s1); separate review and GO required.
 
 **16:** Both installed phone Guest taps showed the Premium lock and kept Recent selected without playback or premium calls (`.review/radio25/proof/access-guest/`). No Free slot was marked. bb75 accepted Guest plus a Pro 3 API check: authentication, athlete and station list all returned 200; paid non-admin, 16 distinct stations (`bash-132`). Signed Pro browser Preview, stats and badges were not verified on Latest. No live media requested. Tracker `pico/session-81cfd4e4-cb92-4d8b-81e1-1457b99971a5`: `j7thg-staged`, `j7thg-installed`, `radio-staged`, `radio-installed-guest`, `radio-installed-pro`.
