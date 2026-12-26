@@ -145,9 +145,26 @@ test('XR page filters intersect, preserve provider IDs and reset for a new page'
   assert.equal(f.find('search-result-1'),undefined);
   f.screen.update({...f.view,results,completionState:()=> 'completed'});
   assert.equal(f.find('search-result-1'),undefined,'completion preserves both filters');
-  f.press('search-result-0');assert.deepEqual(f.calls.map(c=>c.slice(0,2)),[['openResult','actual-2']]);
+  f.press('search-result-0');assert.deepEqual(f.calls.map(c=>c.slice(0,2)),[['search','Actual query'],['openResult','actual-2']]);
   f.press('search-radio-0');assert.ok(f.find('search-result-1'));
   f.screen.update({...f.view,page:2,results:[...results]});assert.ok(f.find('search-result-2'));
+});
+test('jm4r9: blank Time search starts over and includes fresh songs and playlists',t=>{
+  const f=fixture(t,{xr:true});
+  const blank={...f.view,query:'',order:'Rating',selected:null};
+  f.screen.update(blank);
+  assert.deepEqual(searchScreenModel(blank).filters.time.options.map(o=>o.label),
+    ['Any length','Under 5 min','5–15 min','15–30 min','30–45 min','45+ min']);
+  f.press('search-tab-time');f.press('search-radio-2');
+  assert.deepEqual(f.calls,[['search','']]);
+  f.screen.update({...blank,page:0,loading:true,results:[]});
+  const song={...blank.results[0],mapId:'fresh',durationSeconds:300};
+  f.screen.update({...blank,page:0,results:[...blank.results,song],playlists:[
+    {...song,mapId:'playlist:long',providerId:'aerobeat',playlist:{},durationSeconds:899}]});
+  assert.equal(f.find('search-result-2'),undefined);
+  f.press('search-result-0');f.press('search-result-1');
+  assert.deepEqual(f.calls.slice(1).map(c=>c[1]),['playlist:long','fresh']);
+  f.press('search-radio-0');assert.deepEqual(f.calls.at(-1),['search','']);
 });
 test('XR Search remount restores genre, creator and exact Preview map',t=>{
   const f=fixture(t,{xr:true});
@@ -170,7 +187,8 @@ test('missing metadata disables only unsupported filters; empty intersections re
   const f=fixture(t,{xr:true});
   const results=[{mapId:'sparse',tags:['challenge'],durationSeconds:0}];
   f.screen.update({...f.view,results,selected:null});
-  for(const key of ['genre','artist','creator','time'])assert.equal(f.find(`search-tab-${key}`).target.disabled,true,key);
+  assert.equal(f.find('search-tab-time').target.disabled,false);
+  for(const key of ['genre','artist','creator'])assert.equal(f.find(`search-tab-${key}`).target.disabled,true,key);
   assert.equal(f.find('search-tab-tag').target.disabled,false);
   const empty=searchScreenModel(f.view,null,'',false,{creator:'Other'});
   assert.equal(empty.feed.status,'empty');assert.match(empty.feed.summary,/^0 on this page/);
