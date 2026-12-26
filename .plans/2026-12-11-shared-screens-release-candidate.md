@@ -1,5 +1,11 @@
 # Latest shared-screen release candidate
 
+**Dec 26, 7:27 AM ET — Time installed; cover cache staging separately.** 81cf / 0ruxr #1380. bb75 cleared the memory hold. Assembly `315b1cf87` on Time is pushed to `review/0ruxr-cache-50a9979d`. All three patches match `5f0060b2` without conflicts. Cookie slot 1 started `.review/cache26/` staging. Collect existing run only. Next: verify cache tests, fresh artifact and patch review, guarded install, hashes, Guest, emulated Flow and visible covers through Library → Search → Library. Preview follows separately.
+
+Time `50a9979d8`, UI `2135851`, bundle `DCFUh1-K` SHA256 `35aadf42c9dc0e1214814630acda26baf07bfaa3465bd93b5d8267469ecaf685`. Fresh independent QA confirmed unchanged patch and staged 7/7 on each phone. All six choices visible; 30–45 returned Endurance, clear and typed refresh worked. Four served files matched. Installed Guest passed. After load refused scoring, the scoring-only retry passed with 29,250 points, 147 judged and zero errors. See `.review/time26/` phone results, deploy, edge, installed and installed-score logs.
+
+35d5 confirmed installed Guest Library at 412×810 DPR2 on this build. Recent selected, seven choices and Guest locks; Daily swipe showed six complete cards. Wild Ride opened four complete rows without page errors. Evidence `phone-proof-driver/installed-DCFUh1-K-inventory10/4-v2-nav-library.png` and `phone-proof-driver/installed-DCFUh1-K-daily11/` (`guest.log`, `daily-scroll.png`, `daily-preview.png`).
+
 **Dec 26, 5:21 AM ET — Time staged, not installed.** 81cf / 0ruxr #1380. Context preparation recovered after compaction. Keep publication paused per bb75 until two Pico heap readings below 2,600 MB at least five minutes apart. First: 2,540.2 MB at 5:21 AM ET. No install in flight.
 
 Time `50a9979d8` on Aero is pushed to `review/0ruxr-time-657a5df7`. Range-diff 1/1 unchanged without conflicts. Cookie finished staging; both Boxing runs passed. Collection stopped because the mode argument was missing, before phone tests. After clearance confirm Cookie slot 1, then in `.review/time26` run `bash collect.sh staged`, `bash collect.sh package` and `bash phone.sh`. Do not repeat preparation or admission. Verify both sizes and get fresh independent review including patch equivalence before guarded installation and installed checks.
