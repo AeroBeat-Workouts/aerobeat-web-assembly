@@ -183,7 +183,7 @@ test('completed Guest run returns to the same Preview with its own score, never 
 });
 
 for (const mode of ['mixed', 'boxing']) for (const kind of ['song', 'playlist']) {
-  test(`#2233: ${kind} Preview keeps Expert+ on AeroBeat in ${mode} and rejects BeatSaver until Flow`, async () => {
+  test(`1zyr: ${kind} centre retains BeatSaver Expert+ in ${mode} and resolves each new choice`, async () => {
     const { context: c } = fixture();
     let actions;
     const render = c.renderPreviewV2;
@@ -199,19 +199,24 @@ for (const mode of ['mixed', 'boxing']) for (const kind of ['song', 'playlist'])
     await actions.selectMode(mode);
     const { settings, playlist } = c.primaryView().model;
     assert.equal(c.primaryView().model.mode, mode);
-    assert.equal(settings.charts, 'aerobeat');
+    assert.equal(settings.charts, 'beatsaver');
     assert.equal(settings.difficulty, 5);
-    assert.equal(settings.beatsaverAvailable, false);
-    assert.equal(playlist.songs[0].source.kind, 'aerobeat');
+    assert.equal(settings.beatsaverAvailable, true);
+    assert.equal(playlist.songs[0].source.kind, 'beatsaver');
     assert.equal(playlist.songs[0].settings.difficulty, 5);
     if (kind === 'playlist') {
       assert.equal(playlist.songs[1].overridden, true);
       assert.equal(playlist.songs[1].settings.difficulty, 2);
     }
 
-    actions.previewActions.setChoice(3, 'beatsaver');
-    assert.equal(c.vertical.charts, 'aerobeat');
+    if (kind === 'playlist') actions.previewActions.setSongSkipped('b2', true);
+    actions.previewActions.setChoice(1, 'beatsaver');
     assert.equal(c.vertical.difficulty, 5);
+    actions.previewActions.setChoice(4, 'beatsaver');
+    assert.equal(c.vertical.charts, 'beatsaver');
+    const fallback = c.primaryView().model.playlist.songs;
+    assert.ok(fallback.every(s => s.settings.difficulty === 4 && s.source.kind === 'aerobeat'));
+    if (kind === 'playlist') assert.equal(fallback[1].skipped, true);
     await actions.selectMode('flow');
     actions.previewActions.setChoice(3, 'beatsaver');
     assert.equal(c.primaryView().model.settings.charts, 'beatsaver');
@@ -228,10 +233,11 @@ for (const [entry, source, versioned] of [['Library > Daily', 'aerobeat-api', fa
       return new Map([[`a1:${hash}`, { aerobeatReady: true, beatsaverDifficulties: [2, 3, 4] }]]); };
     const map = { id: 'a1', mapId: 'a1', provider: 'beatsaver', songName: 'One', ...(versioned && { versionHash: hash }) };
     c.probe.selectPlaylist({ id: 'list', source, name: 'List', maps: [map] });
-    assert.equal(c.primaryView().model.settings.beatsaverAvailable, false);
+    assert.equal(c.primaryView().model.playlist.songs[0].settings.beatsaverAvailable, false);
     await new Promise(setImmediate);
     const { settings, playlist } = c.primaryView().model;
-    assert.deepEqual([...settings.beatsaverDifficulties], [2, 3, 4]);
+    assert.deepEqual([...settings.beatsaverDifficulties], [2, 3, 4, 5]);
+    assert.deepEqual([...playlist.songs[0].settings.beatsaverDifficulties], [2, 3, 4]);
     assert.equal(playlist.songs[0].settings.beatsaverAvailable, true);
     assert.deepEqual(looked, versioned ? [] : ['a1'], 'only an unknown version is looked up');
     assert.deepEqual(asked, [['a1', hash]]);
@@ -453,7 +459,7 @@ function fixture({storage, search = ''} = {}) {
     },
     accountSummarySpec, renderPlaylistPreview, renderOptions, renderSetup, renderSetupWebcam, renderDeviceSignIn,
     ISSUE_CHOICES, playlistIssueContext, issueFormUrl,
-    Image: class {}, HTMLVideoElement: class {},
+    Image: class {}, HTMLVideoElement: class {}, imageQueue: [], imagesLoading: 0,
     document: { getElementById() { return null; }, querySelector() { return { click() { calls.push(['camera']); } }; } },
     nextSong: { clear() { calls.push(['next-clear']); }, start(owner, map, via) { calls.push(['preview-prepare', owner, map, via]); return Promise.resolve({}); } }, // Like the real start: a promise.
     async playSong(run) { calls.push(['play-song', run, run.map, run.recipe]); },
