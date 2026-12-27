@@ -6586,13 +6586,15 @@ export class AeroGame extends HTMLElement {
     const runtimeMessage = runtimeStatus(content, session, input);
     const promptable = this.sessionStartRequested && !(this.radioSlot && this.radioCountIdle(gameplay));
     const songChangeHeld = this.webcamSongChangeHeld(gameplay);
-    const cueMessage = transientCue(this.menuOpen || songChangeHeld, promptable, session, gameplay, input, Boolean(this.hostedFlat));
+    // The shared webcam shell owns calibration, including the gap between song owners.
+    const hostedWebcam = Boolean(this.hostedFlat || this.hasAttribute?.("data-integration-hosted"));
+    const cueMessage = transientCue(this.menuOpen || songChangeHeld, promptable, session, gameplay, input, hostedWebcam);
     const action = actionableRuntimeMessage(this.lastError, this.capabilities().limitations);
     const modelDownloadProgress = publicFriendGame ? this.foregroundModelDownloadProgress() : null;
     const modelDownloadPercent = modelDownloadProgress ? Math.floor(100 * modelDownloadProgress.receivedBytes / modelDownloadProgress.totalBytes) : null;
     // Measured visibility may flip without changing the cue or other presenter
     // text; keep this read-only Play checklist independent of that signature.
-    renderPlayCalibrationChecklist(this.shadowRoot, this.menuOpen || songChangeHeld, promptable, session, gameplay, input, this.desiredGameSetup);
+    renderPlayCalibrationChecklist(this.shadowRoot, this.menuOpen || songChangeHeld, promptable && !hostedWebcam, session, gameplay, input, this.desiredGameSetup);
     const signature = JSON.stringify([runtimeMessage, pendingMessage, modelDownloadPercent, modelDownloadProgress?.modelVerified === true && this.publicModelDownloadAlmostReady === true, cueMessage, action, this.musicPrerequisite, hudScore, hudCombo, hudMult]);
     if (signature === this.runtimeUiSignature) return;
     this.runtimeUiSignature = signature; this.runtimeUiCommitCount += 1;
@@ -7909,14 +7911,14 @@ function transientCue(menuOpen, sessionStartRequested, session, gameplay, input,
     // Gameplay's shared safety pause covers both accidental loss and deliberate
     // fresh calibration; only the measured input reset reason distinguishes them.
     const calibration = input.calibration;
-    if (input.tracking?.freshCalibrationRequired === true && calibration?.invalidationReason != null && calibration.invalidationReason !== "tracking_lost") {
+    if (!hostedFlat && input.tracking?.freshCalibrationRequired === true && calibration?.invalidationReason != null && calibration.invalidationReason !== "tracking_lost") {
       if (calibration.state === "cooldown") return "Release";
       return Number.isFinite(calibration.holdProgressMs) && calibration.holdProgressMs > 0 ? "Hold T-pose" : "T-pose";
     }
     return "Tracking lost";
   }
   if (input.calibration?.state === "cooldown") return hostedFlat ? "" : "Release";
-  if (session.state !== "calibrating") return "";
+  if (hostedFlat || session.state !== "calibrating") return "";
   if (input.calibration?.state === "holding") return "Hold T-pose";
   return "T-pose";
 }
