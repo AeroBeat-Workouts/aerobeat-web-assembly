@@ -96,16 +96,17 @@ export function renderOnboardingV2(kit,route,initial,actions) {
   }
   const ceremony=()=>mode()==='calibration'&&view.autoReturn===true&&!view.error;
   // The host already refreshes framing while it waits for a native measurement.
+  // That wait is the busy native request itself, so busy does not stop the timer; saving does.
   let waitingSince,stalled=false;
   function updateWait(){
-    const waiting=route==='setup-webcam'&&ceremony()&&!busy()&&!view.continueEnabled&&!(view.progress>0);
+    const waiting=route==='setup-webcam'&&ceremony()&&!view.saving&&!view.continueEnabled&&!(view.progress>0);
     const now=performance.now();
     waitingSince=waiting?(waitingSince??now):null;
     stalled=waitingSince!==null&&now-waitingSince>=20000;
   }
   function buildChrome(){
     chrome.forEach(p=>kit.remove(p));chrome=[];controls=[];
-    if(stalled){button('back','Back',()=>invoke(actions.back),enabled,'left');return;}
+    if(stalled){button('back','Back',()=>invoke(actions.back),()=>!view.saving,'left');return;}
     if(route==='setup'||ceremony()||(mode()==='birthday'&&view.editing))return;
     const step=account&&!view.editing&&(view.accountCreation===true||immersiveSignup())?route:null;
     shell=buildOnboarding(ctx,{step,steps:STEPS,nextLabel:null});
