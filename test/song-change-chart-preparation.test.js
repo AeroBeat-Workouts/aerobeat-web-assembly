@@ -7,7 +7,7 @@ const source = readFileSync(new URL("../src/index.js", import.meta.url), "utf8")
 const start = source.indexOf("  async prepareSongChangeChart() {"), end = source.indexOf("\n  }\n", start) + 4;
 const { prepareSongChangeChart } = new Function(`return {${source.slice(start, end)}}`)();
 
-function game({ events = 100, active = true, sliceMs = 5, prepare } = {}) {
+function game({ events = 100, active = true, sliceMs = 9, prepare } = {}) {
   const calls = [], selectedVariant = { variantId: "v", chartId: "c" };
   const resolvedEvents = Array.from({ length: events }, (_, i) => ({ eventId: `e${i}`, variantId: i === 0 ? "old" : "v", chartId: "c" }));
   const wait = () => { const until = performance.now() + sliceMs; while (performance.now() < until); };
@@ -25,6 +25,12 @@ test("the next chart is prepared in slices, with a frame after each slice", asyn
   assert.deepEqual(calls.map(([at]) => at), [0, 25, 50, 75]);
   assert.equal(calls[0][2], 99, "events of the outgoing chart are left out");
   assert.equal(target.frames, 4);
+});
+
+test("short batches share a frame, so a small chart adds no wait", async () => {
+  const { target, calls } = game({ sliceMs: 0 });
+  await target.prepareSongChangeChart();
+  assert.equal(calls.length, 4); assert.equal(target.frames, 0);
 });
 
 test("nothing is prepared outside a VR song change", async () => {
