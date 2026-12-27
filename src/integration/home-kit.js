@@ -4,10 +4,12 @@ import { createKit, createWristConfirm, bindMenuTheme, attachMenuFraming, getScr
 import { ONBOARDING_V2_ROUTES } from './onboarding-v2.js';
 import * as primitives from '@aerobeat/theme-frutiger-aqua/primitives';
 
-export function createMenuKit(menu, pc) {
-  bindMenuTheme(primitives);
-  return createKit(menu, pc);
+// A cold seasonal start loads its own face, not Aqua Sans. Bind before layout,
+// including XR theme changes that reuse the existing kit.
+export function bindMenuTypeface(theme) {
+  bindMenuTheme({ ...primitives, FONT: theme?.typeface || primitives.FONT });
 }
+export { createKit as createMenuKit };
 
 /** Menu FOV framing never owns gameplay; flat Pause moves only its public roots. */
 export function attachSharedMenuFraming(menu, host, isMenuVisible, refresh) {
