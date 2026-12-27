@@ -1753,7 +1753,8 @@ function selectSearchResult({ versionHash, map, version }) {
  * lists and older bookmarks may lack the version hash, so read it from BeatSaver first. The
  * hash stays local: map identities are used by song edits and song preparation. */
 async function loadStoredLevels(playlist) {
-  const pending = playlist.maps.filter(map => map.provider === 'beatsaver' && !map.library && !map.removed && !map.beatsaverDifficulties?.length)
+  // A song with mapper levels may still lack its published preview (4e0kw): look it up too.
+  const pending = playlist.maps.filter(map => map.provider === 'beatsaver' && !map.library && !map.removed && (!map.beatsaverDifficulties?.length || !map.previewUrl))
     .map(map => ({ map, mapId: String(map.mapId ?? map.id), versionHash: map.versionHash }));
   if (!pending.length) return;
   const unversioned = pending.filter(row => !row.versionHash);
@@ -1776,7 +1777,7 @@ async function loadStoredLevels(playlist) {
     }
     if (addedDescription && vertical.playlist === playlist && vertical.route === 'preview' && !vertical.busy && !starting && state.mode === 'menu') refreshRound5();
   }
-  const known = pending.filter(row => row.versionHash);
+  const known = pending.filter(row => row.versionHash && !row.map.beatsaverDifficulties?.length);
   if (!known.length) return;
   const rows = await chartReadiness((path, options) => auth.api.request(path, options), known);
   if (vertical.playlist !== playlist || vertical.route !== 'preview' || vertical.busy || starting || state.mode !== 'menu') return;

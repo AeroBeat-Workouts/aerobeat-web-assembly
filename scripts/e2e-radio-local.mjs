@@ -266,7 +266,7 @@ let skewMs = skewInto(schedule, 0, 2, Date.now());
 /** @type {Record<string, any>[]} */
 const posts = [];
 const apiLog = [], blocked = new Set(), bad = [], errors = [];
-const control = { id: 'radio-e2e-control', title: 'Radio E2E control', date: '2026-11-05', songs: [{ provider: 'upload', mapId: 'control', title: 'Control', bpm: 128, seconds: 60 }, ...(SONGPREVIEW ? [{ provider: 'beatsaver', mapId: BS_ID, title: 'BS fixture', seconds: 60 }] : [])] };
+const control = { id: 'radio-e2e-control', title: 'Radio E2E control', date: '2026-11-05', songs: [{ provider: 'upload', mapId: 'control', title: 'Control', bpm: 128, seconds: 60 }, ...(SONGPREVIEW ? [{ provider: 'beatsaver', mapId: BS_ID, title: 'BS fixture', seconds: 60, beatsaverDifficulties: [3, 4] }] : [])] };
 /** Song preview audio requests served locally. */
 const mp3Requests = [];
 const beatsaverMap = { id: BS_ID, name: 'BS fixture', metadata: { songName: 'BS fixture', songAuthorName: 'Fixture', levelAuthorName: 'Fixture', duration: 60, bpm: 128 },
