@@ -2546,7 +2546,6 @@ export class AeroGame extends HTMLElement {
 
   /** Draw the flat page once if its redraws were held during a VR song change (aq9l7). */
   flushHeldPresenters() {
-    if (!this.presentersHeld) return;
     this.presentersHeld = false;
     this.renderPresenters();
   }
@@ -4168,7 +4167,7 @@ export class AeroGame extends HTMLElement {
       if (active() && this.isCurrent(generation, graph) && this.sessionStartRequested && this.activeSessionAction === "start") {
         if (options.hostedOwner) options.hostedOwner.preparing = false;
         this.setMenuOpen(false, { freshSession: true });
-        this.flushHeldPresenters();
+        if (this.presentersHeld) this.flushHeldPresenters();
       }
     } catch (error) {
       // Hosted cleanup belongs to playInHostedVr's exact owner, never a newer host.
@@ -4689,7 +4688,7 @@ export class AeroGame extends HTMLElement {
     this.hostedVr?.removeVisibility?.();
     this.hostedVr = null; this.hostedFlat = null; this.hostedCompletedAtMs = null; this.hostedCompletion = null;
     this.syncVrButton();
-    this.flushHeldPresenters();
+    if (this.presentersHeld) this.flushHeldPresenters();
   }
 
   /** Re-attach the element's own canvas if the renderer is still parked in a host scene (flat play, standalone VR). */

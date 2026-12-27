@@ -23,14 +23,14 @@ test("the flat page is drawn once after a VR song change, not at every step", ()
   assert.equal(target.redraws, 0);
   assert.equal(target.synced, 3, "active hand still follows the content"); assert.equal(target.runtime, 3);
   target.hostedVr.preparing = false;
-  target.flushHeldPresenters(); target.flushHeldPresenters();
-  assert.equal(target.redraws, 1);
+  assert.equal(target.presentersHeld, true); target.flushHeldPresenters();
+  assert.equal(target.redraws, 1); assert.equal(target.presentersHeld, false);
 });
 
 test("a normal redraw after the change clears the held one", () => {
   const target = game(change()); target.renderPresenters();
-  target.hostedVr = null; target.renderPresenters(); target.flushHeldPresenters();
-  assert.equal(target.redraws, 1);
+  target.hostedVr = null; target.renderPresenters();
+  assert.equal(target.redraws, 1); assert.equal(target.presentersHeld, false);
 });
 
 test("first songs, flat play, a running song and a closed headset redraw at once", () => {
