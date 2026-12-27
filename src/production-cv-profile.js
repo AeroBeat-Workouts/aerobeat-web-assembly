@@ -14,6 +14,7 @@ export const lockedProductionCvProfile = Object.freeze({
   minPosePresenceConfidence: 0.5,
   minTrackingConfidence: 0.3,
   trackingProfile: "fast",
+  // No additional vendor resize: Assembly caps the transfer at 480px before inference.
   performancePresetId: "full",
   resizePath: "none",
   gameplaySource: "measured",
