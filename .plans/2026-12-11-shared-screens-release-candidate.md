@@ -1,5 +1,11 @@
 # Latest shared-screen release candidate
 
+**Dec 27, 1:53 AM ET — Between is on Latest Game.** 81cf / 0ruxr #1380. UI main advanced to `034e03d` with Assembly unchanged at `50a4d08fe`. All four served files matched BqhjFLvq. Next: finish installed Guest, emulated Flow and 35d5’s phone check before replacing it. Scored Results BwCRAppR is staged for comparison with Between. Webcam and signed screens follow separately.
+
+Staged Between passed four workouts. Fresh independent review confirmed four unchanged commits and clear controls. All 28 phone images showed fully painted controls above the ocean. Skip and Cancel worked on phone; Retry was exercised on desktop. Desktop differed by at most 0.0721% and emulated VR by 0% (`phone-proof-driver/between09.md`). bb75 renewed approval before installation.
+
+Private tests: #495 kept Auto visible and restored turns through Results; review pending. Corrected tn7go kept the scene visible across both song changes in emulation. Quest 2 and a replay on Latest remain required. Its second run started at load 17 without rechecking; 9d8e corrected both launch paths and verified refusal at 14.
+
 **Dec 27, 1:40 AM ET — All three installed lane checks passed.** 81cf / 0ruxr #1380. 0cf8 confirmed DIytTyfU with silent local fixtures: right-handed Any plus three orbs, two-handed outer pair plus six orbs, and no lane finals or orbs when Off. Evidence `/tmp/29be2/out27i`. Physical headset acceptance remains open. 35d5 has Between BqhjFLvq against DIytTyfU. Library Preview BnN4noKs passed 12/12 in each mode; bb75 cleared a separate step. Preserve the newer lane changes when replaying it.
 
 Private only: #495 D0mE-WRG (`7494ab305`) addresses the Hard tooltip hiding Auto. First tn7go build hid track and cards on Quest 2. The next pair was superseded before testing due to an uncalibrated track jump. 9d8e has corrected BwylLVLV (`a39554d35 + 626b70c8 + c41275ed`) versus BVPO-alN, not current Latest. No publication of these test builds.
