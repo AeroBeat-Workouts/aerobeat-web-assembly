@@ -26,6 +26,20 @@ test('Video defaults on, is free and persists separately for each athlete and gu
   assert.equal(session.enabled(), false);
 });
 
+test('comfort modifiers are free while unrelated Pro controls stay locked', () => {
+  for (const paid of [false, true]) for (const locked of [false, true]) {
+    const rows = previewScreenModel({ playlist: { maps: [] }, imageFor: () => null, paid,
+      modifiers: { locked, noObstacles: true, noBombs: true, earlySpawn: true } }).modifiers;
+    for (const id of ['noObstacles', 'noBombs', 'earlySpawn']) {
+      const row = rows.find(row => row.id === id);
+      assert.equal(row.locked, false, id);
+      assert.equal(row.disabled, locked, id);
+      assert.equal(row.selected, true, id);
+    }
+    for (const id of ['mirror', 'speed', 'ghostNotes', 'noHop']) assert.equal(rows.find(row => row.id === id).locked, !paid, id);
+  }
+});
+
 test('Preview keeps public song text separate from playlist text and private notices', () => {
   const playlist = toMenuPlaylist({ description: 'Playlist only', songs: [
     { provider: 'beatsaver', mapId: 'a', description: '  Song notes  ' },

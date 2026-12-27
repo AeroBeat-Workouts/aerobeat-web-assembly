@@ -681,8 +681,16 @@ test('saved mode, lane, knees and modifiers restore for paid; Free falls back to
   // Free with saved Mixed: Flow, no lanes/knees/paid modifiers, and no upsell.
   const free = make('free'); free.restorePreviewChoices();
   assert.deepEqual({ ...free.previewChoices() }, { mode: 'flow', lane: 'off', knees: false });
-  assert.equal(free.previewModifiers().speed, 1); assert.equal(free.previewModifiers().noObstacles, false);
+  assert.equal(free.previewModifiers().speed, 1); assert.equal(free.previewModifiers().noObstacles, true, 'free comfort choice restores');
   assert.equal(free.previewModifiers().seated, true, 'free accessibility choices restore');
+  for (const key of ['noObstacles', 'noBombs', 'earlySpawn']) {
+    for (const selected of [true, false, true]) {
+      free.selectPreviewModifier(key, selected);
+      assert.equal(JSON.parse(stored.get('aerobeat.previewChoices.v1')).modifiers[key], selected, `${key} updates an existing saved record`);
+      const reload = make('free'); reload.restorePreviewChoices();
+      assert.equal(reload.previewModifiers()[key], selected, `${key} restores for Free`);
+    }
+  }
   assert.deepEqual(notes, [], 'no upsell');
   // A free choice keeps the saved paid choices for a later paid session.
   free.selectPreviewModifier('seated', false);

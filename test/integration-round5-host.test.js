@@ -692,7 +692,7 @@ test('guest and free music Play reaches the real run boundaries; Boxing and modi
     await c.startRun('play', daily, daily.maps[0], false);
     await c.playDownloaded({collectionId:'downloaded', packageId:'real-package', title:'Downloaded song'}, false);
     assert.equal(played.length, 4, 'withdraw stale paid modifiers and admit only the sanitized free baseline');
-    assert.ok(played.slice(2).every(run => run.settings.modifiers.noBombs === false));
+    assert.ok(played.slice(2).every(run => run.settings.modifiers.noBombs === true), 'free No bombs survives downgrade and Workout admission');
     c.state.athleteTier = 'paid';
     await c.playDownloaded({collectionId:'downloaded', packageId:'real-package', title:'Downloaded song'}, false);
     assert.equal(played.length, 5, 'paid baseline remains playable without resurrecting withdrawn preferences');
@@ -733,14 +733,14 @@ test('actual host rejects every paid modifier in both directions for non-entitle
   for (const tier of [null, 'free', 'dev']) {
     const f = fixture(), c = f.context; c.state.athleteTier = tier; c.menu.xr.active = true;
     const before = JSON.stringify(c.vertical), native = c.game.getWorkoutModifiersSnapshot();
-    for (const key of ['noObstacles', 'noBombs', 'mirror', 'ghostNotes', 'noHop', 'earlySpawn']) for (const value of [true, false]) c.probe.selectPreviewModifier(key, value);
+    for (const key of ['mirror', 'ghostNotes', 'noHop']) for (const value of [true, false]) c.probe.selectPreviewModifier(key, value);
     for (const value of [1.25, .75, 1]) c.probe.selectPreviewModifier('speed', value);
     for (const value of ['90', '360', 'off']) c.probe.selectPreviewLane(value);
     for (const value of [true, false]) c.probe.selectPreviewKnees(value);
     await c.probe.selectMode('boxing'); await c.probe.selectMode('mixed');
     assert.equal(JSON.stringify(c.vertical), before, `${tier}: no paid request writes preferences`);
     assert.deepEqual(c.game.getWorkoutModifiersSnapshot(), native);
-    assert.equal(f.calls.filter(([key]) => key === 'say').length, 22, 'all directions fail at existing paid handler');
+    assert.equal(f.calls.filter(([key]) => key === 'say').length, 16, 'all remaining Pro directions fail at existing paid handler');
   }
 });
 
@@ -811,7 +811,7 @@ test('actual auth tier reset clears stale paid preferences without changing acti
   assert.equal(c.myMusic.owner, 'current');
   assert.equal(c.vertical.previewLane, 'off'); assert.equal(c.vertical.previewKnees, false);
   assert.equal(c.vertical.previewModifiers.mirror, false); assert.equal(c.vertical.previewModifiers.speed, 1);
-  assert.equal(c.vertical.previewModifiers.noBombs, false); assert.equal(c.vertical.previewModifiers.ghostNotes, false);
+  assert.equal(c.vertical.previewModifiers.noBombs, true, 'No bombs remains free across tier changes'); assert.equal(c.vertical.previewModifiers.ghostNotes, false);
   assert.equal(c.vertical.previewModifiers.oneHanded, 'right'); assert.equal(c.vertical.previewModifiers.seated, true);
   assert.equal(c.getGameSetupSnapshot().kneeStrikesEnabled, true, 'auth cannot rewrite active native setup');
   assert.deepEqual(c.calibrationProfile.metrics(), localBefore); assert.equal(c.calibrationUi.native, nativeBefore);
