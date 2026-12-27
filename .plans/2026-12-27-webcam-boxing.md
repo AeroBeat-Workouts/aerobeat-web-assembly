@@ -1,5 +1,9 @@
 # Im Here — webcam Boxing playtest
 
+Dec 27, 5:30 PM ET. Private DJTBI8jH preserved the original left/right pairs in all 23 gameplay and render samples from 120.837 to 124.546 seconds. Installed BjmESxMs had collapsed both pairs in all 22 samples. The Mixed selection used the Expert Flow chart at these beats. The four note times, positions, directions and workout modifiers matched across runs. Evidence: `.review/webcam27/private-hands/` and `.review/webcam27/latest/installed-BjmESxMs-d/hands.json`. Synthetic camera and silence only. Fresh QA 071f35b3-aa5b-41cf-a262-58df54f8d7bf verified running to check these artifacts and axis rules. No hand fix installed.
+
+The replacement chart read on Cr-V8Nw3 and verified logout succeeded. Initial guest import rejected the stripped bundle without its schema and version. Restoring those two synthetic template fields allowed playback without a new read. Deleted the private chart and returned Chip. Next: independent verdict and integration handoff.
+
 Dec 27, 5:10 PM ET. One chart-only read on Latest Cr-V8Nw3 validated 164b0. App and hosted sign-out verified. Private DJTBI8jH reached calibrated Preview, then stopped at the machine load limit before gameplay. Chart deletion confirmed. Slot returned to Fever. At 5:11 PM ET the Coordinator approved one replacement chart-only read after Fever. Wait for the explicit quiet-window handoff, upload the revised launcher, keep the private chart on Chip through any load stops, and delete it after comparison. No hand-fix pass or installation.
 
 Dec 27, 4:26 PM ET. Next: compare t40nt.1 on private DJTBI8jH against both installed pairs, then independent review. Chip load delayed the approved chart-only read. No hand fix installed. Lobby and separate redesign still outstanding.
