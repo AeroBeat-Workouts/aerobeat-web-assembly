@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**Dec 27, 2:03 AM ET — Results approved after the installed Between phone check.** 81cf / 0ruxr #1380. Installed Between Guest passed and emulated Flow scored 53,600 over 148 judgments. 35d5 is checking the installed phone controls. Results BwCRAppR passed 36/36 assertions with one scored miss, four workouts, independent review and dry run. Desktop and emulated VR were unchanged (`phone-proof-driver/results09.md`). bb75 cleared Results as a separate step once the phone check passes.
+
+**Next after Results: chart picker #495.** bb75 approved the original picker. Replay `2254074ea + cc61e9c` on Results is private under `review/0ruxr-picker-results74de0a9`. Two conflicting edits needed both Radio Preview and per-song chart selection helpers, including both imports. UI replay is unchanged. 1916 has yjjnIT8R for mixed playback and controls. Recheck Radio, get fresh review and renew approval. Webcam C3V1Lm7d built before the queue changed; replay Webcam and signed screens on the picker rather than replacing it.
+
 **Dec 27, 1:53 AM ET — Between is on Latest Game.** 81cf / 0ruxr #1380. UI main advanced to `034e03d` with Assembly unchanged at `50a4d08fe`. All four served files matched BqhjFLvq. Next: finish installed Guest, emulated Flow and 35d5’s phone check before replacing it. Scored Results BwCRAppR is staged for comparison with Between. Webcam and signed screens follow separately.
 
 Staged Between passed four workouts. Fresh independent review confirmed four unchanged commits and clear controls. All 28 phone images showed fully painted controls above the ocean. Skip and Cancel worked on phone; Retry was exercised on desktop. Desktop differed by at most 0.0721% and emulated VR by 0% (`phone-proof-driver/between09.md`). bb75 renewed approval before installation.
