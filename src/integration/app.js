@@ -1862,17 +1862,15 @@ function previewChoices() {
 }
 /**
  * cd1v7: BeatSaver charts are Flow-only with lanes Off and no knees. When the playlist choices
- * no longer allow them, a song's BeatSaver override returns to the playlist defaults (AeroBeat
- * charts at the playlist difficulty). A skipped song stays skipped.
+ * no longer allow explicit BeatSaver edits, return those songs to the playlist preference.
+ * A new centre choice clears all chart edits, but never skips or unrelated edits.
  */
 function resetIncompatibleSongCharts(choices) {
-  if (choices.mode === "flow" && choices.lane === "off" && !choices.knees) return;
-  // Song and playlist center choices share the same level numbers (2–5) across providers.
-  if (vertical.charts === "beatsaver") vertical.charts = "aerobeat";
+  if (choices && choices.mode === "flow" && choices.lane === "off" && !choices.knees) return;
   if (!vertical.songEdits) return;
   let edits = null;
   for (const [map, edit] of vertical.songEdits) {
-    if (edit?.charts !== "beatsaver") continue;
+    if (choices ? edit?.charts !== "beatsaver" : edit?.charts == null && edit?.difficulty == null) continue;
     edits ??= new Map(vertical.songEdits);
     const { charts, difficulty, ...rest } = edit;
     if (Object.keys(rest).length) edits.set(map, rest); else edits.delete(map);
@@ -2558,9 +2556,11 @@ function showRound5(route, supplied = null, actions = null) {
       const accepts = (settings, difficulty, charts) => {
         if (!current()) return false;
         if (charts === 'aerobeat') return ['auto', 1, 2, 3, 4, 5].includes(difficulty);
+        if (charts !== 'beatsaver' || ![2, 3, 4, 5].includes(difficulty)) return false;
+        if (!settings) return true; // Playlist preference, not an individual song override.
         const axes = previewChoices();
-        return charts === 'beatsaver' && axes.mode === 'flow' && axes.lane === 'off' && !axes.knees &&
-          settings?.beatsaverDifficulties?.includes(difficulty);
+        return axes.mode === 'flow' && axes.lane === 'off' && !axes.knees &&
+          settings.beatsaverDifficulties?.includes(difficulty);
       };
       const editSong = (id, patch) => {
         if (!current()) return;
@@ -2620,7 +2620,8 @@ function showRound5(route, supplied = null, actions = null) {
           setSongPreview: setSongAudioPreview,
           setSongSkipped: (id, skipped) => { if (typeof skipped === "boolean") editSong(id, { skipped }); },
           setChoice(difficulty, charts) {
-            if (!current() || !accepts(primaryView().model.settings, difficulty, charts)) return;
+            if (!accepts(null, difficulty, charts)) return;
+            resetIncompatibleSongCharts();
             vertical.difficulty = difficulty;
             vertical.charts = charts;
             vertical.error = '';
