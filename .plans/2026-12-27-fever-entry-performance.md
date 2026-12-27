@@ -2,7 +2,7 @@
 
 **In progress — aerobeat-web-assembly-ra5vg #2460**, linked to cuck7 #1822. Owner: Pico session-ca010869-8681-4c6d-8e62-e388edf20df5. Coordinator bb75 owns browser scheduling and GO. Goal cap: Maximum safe integer.
 
-Dec 27, 2:27 PM ET: Derrick reported a hitch whenever Fever starts on a Moto G Power. Next check: compare frames around first and repeated ×8 entries on a CPU-throttled local Game webcam run, separating transition cost from normal play. No Pico browser. Wait for explicit Chip slot 2 clearance from bb75 after Daily and the queue (last listed: 4e22, 81cf, 5824). No headset use. QA 983ad2e4 and research a6c7de46 completed the trace and input checks below. Original Quest acceptance remains separate under web-ui/.plans/2026-12-17-fever-gameplay.md.
+Dec 27, 2:27 PM ET: Derrick reported a hitch whenever Fever starts on a Moto G Power. Next check: compare frames around first and repeated ×8 entries on a CPU-throttled local Game webcam run, separating transition cost from normal play. No Pico browser. Analyze the captured baseline offline. Next Chip slot 2 run only after 81cf (saber and Radio), then 4e22 explicitly hands off. Use flock -w with load under 5. An empty lock is not a handoff. No headset use. QA 983ad2e4 and research a6c7de46 completed the trace and input checks below. Original Quest acceptance remains separate under web-ui/.plans/2026-12-17-fever-gameplay.md.
 
 1. Filed and claimed ra5vg. Prepare the current Assembly build and existing input and trace tools in isolation from shared edits.
 2. Profile entry, steady play and re-entry. Correlate CPU stacks, WebGL programs, texture uploads and allocations with frame times before choosing a fix.
@@ -20,5 +20,15 @@ Both workers finished. 5ba9 and QA found no timed ×8 marker in 19 Quest 2 frame
 Score planner 15/15 and Assembly Fever tests 2/2 passed. Scratch `scripts/score-bot/run.mjs` and `chip/run-mixed.sh` passed syntax checks. The runner uses a 390×844 Android viewport at 2× pixel density, 4× CPU throttling, local synthetic routes and 640×360 webcam input. The playing route exposes the actual ×8 flag and intensity. Capture frame intervals separately from CPU/WebGL diagnostics and before/full/after screenshots. Require at least two observed entries. Check achieved grade separately from transitions.
 
 Next: once cleared, stage the untouched baseline and runner in Chip scratch with the existing local fixture and dependencies. Verify navigation and actual ×8 entries before interpreting timings. No product edit or causal conclusion yet.
+
+## Diagnosis — Dec 27, 4:10 PM ET
+
+Problem: the ×8 transition should keep normal frame pacing without changing the 320 ms easing. Reproduce on the matched Game build via Webcam → Home → Boxing A preview → play to Results, 4× CPU throttle on Chip Intel Xe, synthetic pose. The first attempt missed Setup because the runner scaled CSS coordinates twice. Using PlayCanvas client coordinates reached Results twice. I started before the install queue had finished; released slot 2 at 4:10 PM ET and notified bb75.
+
+Observed symptom: `before2/frames.json`, 11 entries. After song second 1, consecutive animation timestamps over 25 ms: 11/202 entering, 7/3052 off and 38/2885 at full intensity. Entry p99 was 33.4 ms vs 16.8 ms off. The first active callback arrived 22.4–29.4 ms after its predecessor, but timestamp spacing at the exact switch was normal. The slowdown is concentrated in the ramp, not a universal dropped first frame.
+
+Root cause under test: `playing.js` update redraws feedback, score and progress as intensity changes. In `menu-kit/kit.js` redraw replaces and destroys non-live textures. Separate `profile1/frames.json` shows 572 texture creations and uploads in 191 ramp frames vs 483 in 3073 off frames. No shader compilation or program linking during entry. Canvas text and heartbeat painting are a second candidate; theme and normal hit costs remain possible. No product fix attempted. The profiler start bracket spans 805 ms, so align CPU samples from the end before attributing individual frames.
+
+Corrective action to test: inspect existing live texture reuse and its visual settings before changing the affected plates. Verification: compare creation counts and uninstrumented frame intervals on the same fixture, then check matching screenshots and score behavior. No new shader warmup justified. Remaining uncertainty: causal share of texture replacement vs painting, actual handset inference load and Quest 90 fps.
 
 References: Assembly verification standard and release process; existing Fever plan. Acceptance keys: fever-mobile-entry, fever-quest-entry under the owner session. No rollout or original Quest signoff implied.
