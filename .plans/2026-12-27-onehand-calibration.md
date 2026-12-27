@@ -4,6 +4,7 @@ Status: approved follow-on; implementation waits for full-grid gameplay proof
 Owner: pico/session-06f3d9d1-7928-4bf7-9598-040351850733
 Coordinator: pico/session-bb753827-0df8-4e8c-ab91-f9a08e21b1d1
 Bead: aerobeat-web-assembly-l13tb
+External issue: https://github.com/AeroBeat-Workouts/aerobeat-web-assembly/issues/2475 (steward confirmed December27, 5:51 PM ET)
 
 ## Current decision and next acceptance check
 Derrick approved this follow-on through the Coordinator at 4:57 PM ET on December 27, 2026. First finish real full-grid chosen-hand chart proof (aerobeat-web-content-umq). Then implement the smallest change on the current integrated parent. Do not replace current supplier pins with older calibration prototypes.
