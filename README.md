@@ -28,6 +28,8 @@ Play in VR uses genuine tracked head and hands, not the desktop simulation. Hold
 
 After staging suppliers, build with `npx vite build -c vite.hazard-feedback.config.js` into `dist-hazard-feedback/`. Serve that folder over localhost for desktop or an approved HTTPS origin for WebXR, then open `hazard-feedback.html`. Source regression: `node --test test/hazard-feedback.test.js`.
 
+Built QA: `BUILD_DIR=dist-hazard-feedback OUT=hazard-proof CHROME=/path/to/chromium IWER_JS=/path/to/iwer.js node scripts/qa-hazard-feedback.mjs`. Playwright must be installed. The runner serves local build bytes through an intercepted secure test origin; no server or production connection is used. All external requests are blocked, while the generated silent WAV and chart stay local. `QA_MODE=desktop` omits IWER; `QA_MODE=iwer` runs XR only (default `both`, serially). It drives real controls, reads native session/outcome snapshots and writes screenshots plus per-mode JSON with timings and failures. It checks Flow wall/bomb contact versus avoidance, Boxing squat/both weaves, hand modifiers, restart/Stop, native XR calibration, both lane cuts and A/B/X/Y actions. Screenshots still need visual review. IWER does not establish physical-headset behavior or audible muffling.
+
 ## Cover completion checks
 
 Home, Search, Library and Preview use the same completion history. Finishing a song alone or in a playlist counts at any score, mode or difficulty. A playlist requires one complete run. A check means a confirmed finish. Missing history or an unavailable service cannot earn a check.

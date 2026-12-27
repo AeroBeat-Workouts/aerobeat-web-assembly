@@ -29,5 +29,10 @@ Build the smallest standalone real-game page, following knee-tuning. Derrick req
 3. IWER: use genuine Play in VR, calibrate tracked input, then Boxing Off. Observe left/right lane changes ending at 22.5/32.5 s. Repeat LEFT and RIGHT for native chosen-hand final hits. Exercise A restart, B mode, X hand and Y exit; confirm desktop contact cannot move tracked input.
 4. Capture screenshots and functional results, update parent tracker rows, and run the fresh independent review. Report concrete source defects back to the implementation Lead; do not claim source tests as built acceptance.
 
+## Native QA runner follow-up
+- Coordinator requested a bounded Playwright runner, not browser execution on Pico. Added `scripts/qa-hazard-feedback.mjs`, following the free-comfort IWER setup/framebuffer capture but using this page's real controls and native read-only gameplay snapshots.
+- Covers desktop Flow contact/avoid walls and bombs, Boxing squat and both weaves, LEFT/RIGHT, restart and Stop. IWER covers genuine native calibration/play, both Boxing lane cuts, and A/B/X/Y controls. No clock seek or injected outcome path exists. External requests are blocked; local generated silent WAV/chart remain available.
+- README records command/environment. Syntax and whitespace checks are source-only; parent must run the built runner on Spark B and review screenshots. Fresh built-artifact review and acceptance remain owned by the Coordinator.
+
 ## Evidence and boundaries
 Acceptance tracker owner is the session above; row keys hazard.desktop and hazard.xr. No approved visual mockup; knee-tuning is an architecture reference, not a pixel golden. Spark B slot 2 under bb75 claim c25c719e is approved, one serial browser, isolated 8G scope, D-Bus unset, load below 14. Coordinate runner usage with parent. Silent chart only; no music fetched or reconstructed. No unrelated product or pricing changes.
