@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**Dec 27, 2:31 AM ET — Library Preview passed staged playback.** 81cf / 0ruxr #1380. Fresh independent QA confirmed both patches unchanged and reviewed `DC_yxHAU` screenshots and playback evidence (`.review/library27/radio`). Desktop, phone and emulated VR passed 36/36 checks with silent fixtures. Guest and camera Flow passed. Resume camera Boxing and both emulated workouts after 1916 releases B2. Load 19.01 prevented a browser launch, not a test failure. Dry run, separate installation and installed checks remain.
+
+Picker `e63245097 + cc61e9c` DhjxYE-5 now includes Library. One new conflict in `loadStoredLevels` required keeping missing preview lookup while distinguishing unknown levels from confirmed absence. Picker tests passed 7/7, audio preview tests 15 passed with one live test skipped. 1916 and da7f have the staged checks before fresh review and renewed bb75 clearance. Webcam `02deb63db` 7tt2F1D4 is with 35d5. Signed `44cbc2bbc` is prepared. All seven downstream Assembly commits matched unchanged, UI unchanged from the prior replays. Private branches pushed and verified.
+
 **Dec 27, 2:20 AM ET — Install Library Preview before the picker.** 81cf / 0ruxr #1380. Installed Results passed 22/22 across four phone sizes (`phone-proof-driver/installed-BwCRAppR-results/report.md`). The private picker yjjnIT8R preserved station controls on desktop, phone and emulated VR and restored turns in a mixed playlist, but lacks Library Preview on all three. Do not install it or its downstream builds.
 
 bb75 reordered the queue. Both 4e0kw commits replayed unchanged as `a025eae78` and `7addcaf25` on Results. Verify Library and station playback with da7f, workouts and independent review, then install separately. Replay #495 on that fix, preserve both preview lookup and chart readiness, repeat 1916 and da7f checks and renew conflict clearance. Then replay Webcam and signed screens without rolling back either fix.
