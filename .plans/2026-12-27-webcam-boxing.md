@@ -1,5 +1,11 @@
 # Im Here — webcam Boxing playtest
 
+Dec 27, 4:26 PM ET. Next: compare t40nt.1 on private DJTBI8jH against both installed pairs, then independent review. Chip load delayed the approved chart-only read. No hand fix installed. Lobby and separate redesign still outstanding.
+
+Installed BjmESxMs, synthetic camera and silent fixtures: Radio advanced into slot 1 and Mixed reached song 2 with zero legacy cues in 4,013 and 14,925 frames respectively. Reload required new measurement before Home. Boxing and Mixed scores matched partitions; 3 and 22 contact onsets reset the streak to x1. Song 2 Restart finished full at 103,600. Reviewer a5bebdaa confirmed these limited results. Logout verified, but a page error during auth made the harness exit 1 (tyhgs). Evidence: `.review/webcam27/latest/installed-BjmESxMs-d` and `pro27d.log` under the project scratch root. No physical tracking or persistence claim.
+
+164b0: all 22 samples showed opposite hands collapsed to left/left then right/right at beats 252.11672 and 252.86672. 491cb: all 711 timestamps matched the tempo formula, last event 184.182448 s vs measured source end 188.180612 s. Static chart check only, not audible sync.
+
 Dec 27, 3:30 PM ET. 41lzj installed BjmESxMs. Signed synthetic webcam measured and reached Expert Boxing play after correcting a fixture variant mismatch. Two load stops, app and hosted logout verified both times. Quiet window started Radio first. No claim yet for a song switch on Latest. Tracker 4e22: cam-radio, cam-transition, cam-hand-fix.
 
 Separate t40nt.1 candidate DJTBI8jH pins Content f991d31b5 on this same product base. Supplier preparation and production build passed. No layout or calibration redesign included. Compare both 164b0 pairs on installed and private builds before independent review and any handoff.
