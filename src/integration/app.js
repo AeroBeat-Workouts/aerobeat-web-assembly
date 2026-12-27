@@ -679,7 +679,8 @@ function flatGameView(snapshot) {
   const paused = session?.state === "paused_manual";
   const navigation = paused && Boolean(run.recipe) && typeof game.endHostedPlay === "function" &&
     (!run.xr || game.hostedAdvance === true) && !run.preparation && !run.exiting;
-  return { xr: Boolean(run.xr), playlist: { id: run.playlist.id, name: run.playlist.name,
+  // j5wxz: a station run stays in lock step with the station: no Skip or Next song.
+  return { xr: Boolean(run.xr), lockStep: Boolean(run.playlist.station), playlist: { id: run.playlist.id, name: run.playlist.name,
       songs: run.queue.map((map) => ({ id: map.id ?? map.mapId ?? map.collectionId,
         title: map.songName, artist: map.artist, durationSec: map.seconds,
         coverImage: menuArtwork(map.cover, map.coverVariants),
@@ -792,6 +793,8 @@ async function skipPreparingSong() {
   const run = state.run;
   if (!gameRunActive() || !run.preparation || run.exiting) return;
   const next = run.queue[run.position + 1];
+  // j5wxz: a station has nothing to skip to; Skip is hidden there, and never ends the workout.
+  if (run.playlist.station) return;
   if (!next) { await exitActiveWorkout(); return; }
   if (!await stopHostedForNavigation(run)) return;
   // A skipped, unplayed song has no invented score or completion record.

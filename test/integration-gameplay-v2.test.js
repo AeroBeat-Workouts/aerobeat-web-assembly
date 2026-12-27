@@ -881,3 +881,28 @@ test('remove/reveal remain scoped/idempotent; retired raw callbacks, updates and
     } finally { f.cleanup(); }
   }
 });
+
+test('j5wxz: a lock-step (Radio) run has no Skip song on Up Next and no Next song on Pause; other controls keep their places', () => {
+  const where = f => Object.fromEntries([...f.items].filter(p => p.target && /^(between|pause)-(retry|skip|exit|resume|restart|next|recalibrate)$/.test(p.name)).map(p => [p.name, [Math.round(p.x), Math.round(p.y)]]));
+  for (const xr of [false, true]) {
+    const solo = fixture(renderBetweenV2, { xr, error: 'x' }), radio = fixture(renderBetweenV2, { xr, error: 'x', lockStep: true });
+    try {
+      assert.ok(solo.find('between-skip'));
+      assert.equal(radio.find('between-skip'), undefined);
+      assert.ok(!radio.draw().painted.includes('Skip song'));
+      radio.press('between-retry'); radio.press('between-exit');
+      assert.deepEqual(radio.calls, [['retry'], ['end']]);
+    } finally { solo.cleanup(); radio.cleanup(); }
+    const queued = fixture(renderBetweenV2, { xr, notConverted: true, queueState: 'queued', lockStep: true });
+    try { assert.equal(queued.find('between-skip'), undefined); assert.ok(queued.find('between-exit')); } finally { queued.cleanup(); }
+    const pausedSolo = fixture(renderPausedV2, { xr }), pausedRadio = fixture(renderPausedV2, { xr, lockStep: true });
+    try {
+      assert.ok(pausedSolo.find('pause-next'));
+      assert.equal(pausedRadio.find('pause-next'), undefined);
+      assert.ok(!pausedRadio.draw().painted.includes('Next song'));
+      const a = where(pausedSolo), b = where(pausedRadio);
+      delete a['pause-next'];
+      assert.deepEqual(b, a, 'Pause keeps every other control where it was');
+    } finally { pausedSolo.cleanup(); pausedRadio.cleanup(); }
+  }
+});
