@@ -45,7 +45,7 @@ function present(factory, kit, initial, actions, model, intents, playing = false
     if (!playing) return;
     // Keep every left HUD/scroll part screen-stable regardless of hudPlate.
     // Intentional world-anchored feedback retains its separate native policy.
-    const parts = shared.parts.filter(part => part.name !== 'hud-feedback');
+    const parts = shared.parts.filter(part => part.name !== 'hud-feedback' && part.name !== 'hud-feedback-right');
     if (lockedXr === view.xr && parts.length === lockedParts.length && parts.every((part, i) => part === lockedParts[i])) return;
     unlock(); lockedParts = parts; lockedXr = view.xr;
     unlock = view.xr === false ? lockWebcamHud(kit, parts) : () => {};
@@ -221,7 +221,7 @@ function feedback(view) {
   const visible = label !== null && known(age) && age < .5;
   const k = visible ? Math.min(1, age / .12) : 1, c = 1.70158;
   const pop = 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2);
-  return { label, visible, tone: label === 'Miss' ? 'muted' : label === 'Good' ? 'text' : 'highlight',
+  return { label, visible, side: view.feedback?.side === 'right' ? 'right' : 'left', tone: label === 'Miss' ? 'muted' : label === 'Good' ? 'text' : 'highlight',
     opacity: !visible ? 0 : age < .3 ? 1 : Math.max(0, 1 - (age - .3) / .2), scale: .6 + .4 * pop };
 }
 // The Playing screen owns the decoder, never the clock. Removing it (including

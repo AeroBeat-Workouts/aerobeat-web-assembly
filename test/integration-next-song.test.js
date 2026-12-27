@@ -437,7 +437,7 @@ function producedHostRun({ auth = { athlete: null }, posted, xr = false, hostedA
   const completion = createCompletionHistory({ storage: () => null, refresh() {}, wait() {},
     request: requestRecent });
   const api = vm.runInNewContext(`let starting = false; ${artwork}; ${week}; ${identity}; ${closeCalibration}; ${source}; ${recovery}; ${sync}; ${ending}; ${back}; ${endHandler}; ${homeTheme};
-    ({startRun, playDownloaded, playSong, retrySongPreparation, skipPreparingSong, stopHostedForNavigation, exitActiveWorkout, endWorkout, backToMenu, refreshSongPreparation, flatGameView, syncBetween, syncFlatGameplay});`, {
+    ({startRun, playDownloaded, playSong, navigateWorkoutSong, retrySongPreparation, skipPreparingSong, stopHostedForNavigation, exitActiveWorkout, endWorkout, backToMenu, refreshSongPreparation, flatGameView, syncBetween, syncFlatGameplay});`, {
     ...timers, songChartChoice, playCountdown, NEXT_SONG_LOOKAHEAD_DELAY_MS, songPreparationWait, AbortController, workoutVideo: async () => null, console: { warn() {}, error() {} }, createRunRecipe, selectedApiRecipe, applyRunAuthoredSelection, createSongPreparation, preparationFailureDetails, DOMException,
     rememberRecent, fullPlaylistRun, workoutPlaylist, saveGuestScore, leaderboardRun, songBoard, songPosts: new Map(), completedWorkout, workoutBoard, workoutGrade, sessionBoards: new Map(),
     boardKey: playlist => playlist.id, publicBoard: { reset() {} }, songBoards: { reset() {} }, feverEnvelope() {},
@@ -621,6 +621,31 @@ test('a single from any provider shares its native completion with Recent and Ho
     assert.equal(f.completion.state('song', standalone), provider === 'future' ? 'not-completed' : 'completed');
   }
 });
+
+for (const xr of [false, true]) for (const command of ['restart', 'nextSong']) {
+  test(`mid-playlist ${command} records only completed songs (xr=${xr})`, async () => {
+    const f = producedHostRun({ xr, extraMap: true, auth: { athlete: { athleteId: 'a' } },
+      choices: { mode: 'mixed', lane: 'off', knees: false } });
+    f.startingHost.resolve(); await f.started;
+    const finishSong = async () => {
+      const summary = { hits: 7, misses: 1, score: 42, timelinePositionMs: 90000 };
+      f.listeners['aerobeat-hosted-play-end']({ detail: { reason: 'completed', summary } });
+      await tick();
+    };
+    await finishSong();
+    f.flatUi.session = { session: { state: 'paused_manual' } };
+    await f.navigateWorkoutSong(command);
+    const skipped = command === 'nextSong';
+    assert.equal(f.hostCalls.length, 3);
+    assert.equal(f.state.run.position, skipped ? 2 : 1);
+    for (const map of f.maps.slice(f.state.run.position)) await finishSong();
+    assert.equal(f.finishes.length, 1);
+    const finish = f.finishes[0][1];
+    assert.equal(finish.partial, skipped);
+    assert.equal(finish.points, 42 * (skipped ? 3 : 4));
+    assert.equal(f.results[0].workout.complete, !skipped);
+  });
+}
 
 test('full playlist persists the exact Results grade, percent and known Fever award', async () => {
   for (const feverIntervals of [undefined, [], [[0, .75]]]) {

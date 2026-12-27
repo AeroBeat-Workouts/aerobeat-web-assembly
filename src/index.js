@@ -1257,6 +1257,10 @@ export class AeroGame extends HTMLElement {
           if (ownershipBailed || checkOwnership()) return this.getSnapshot();
           // Setup closes capture. Only a compatible profile can replace a fresh Play measurement.
           needsWebcamMeasurement = this.bodyCalibration?.source !== "webcam" || !this.restoreBodyCalibrationForPlay();
+          // A restored setup still needs a live pose, not another calibration prompt.
+          if (this.hostedFlat && !needsWebcamMeasurement) {
+            this.webcamSongChange ??= { graph, cameraIdentity: this.lastCameraIdentity, waitingSinceMs: null };
+          }
           options.onProgress?.({ phase: "tracking-model" });
           if (ownershipBailed || checkOwnership()) return this.getSnapshot();
           cvStartAttempted = true;
@@ -4610,8 +4614,13 @@ export class AeroGame extends HTMLElement {
     const servedPackageId = Array.isArray(gameplay.chartSwaps) ? gameplay.chartSwaps.at(-1)?.toPackageId ?? session.packageId : session.packageId;
     const difficulty = run?.servedDifficulty ?? libraryPackageTarget(this.libraryView?.collections ?? [], servedPackageId)?.difficultyId;
     const servedLevel = difficultyLevels[difficulty];
+    // Mixed keeps points per mode but shares the streak. Count each partition
+    // once, even when a cut returns to a previous mode.
+    const score = prepared?.modePlan && partition
+      ? gameplay.scorePartitions.reduce((total, part) => total + part.score, 0)
+      : partition?.score;
     return Object.freeze({
-      score: typeof partition?.score === "number" && Number.isFinite(partition.score) ? partition.score : null,
+      score: typeof score === "number" && Number.isFinite(score) ? score : null,
       combo: typeof partition?.combo === "number" && Number.isFinite(partition.combo) ? partition.combo : null,
       multiplier: typeof partition?.combo === "number" && Number.isFinite(partition.combo) ? comboMultiplierLabel(partition.combo) : null,
       sign, level: Number.isFinite(servedLevel) ? servedLevel - 1 : null,
@@ -4620,7 +4629,7 @@ export class AeroGame extends HTMLElement {
       beatPhase: hasTime && session.state === "playing" ? guidanceBeatPhase(this.renderEventIndex, nowMs) : null,
       durationSec: typeof duration === "number" && Number.isFinite(duration) && duration >= 0 ? duration : null,
       feedback: hasTime && session.state === "playing" && (!replay || (replay.playing && !replay.rebuilding && !replay.complete && replay.frame))
-        ? projectHostedGameplayFeedback(gameplay, nowMs, Boolean(replay)) : null
+        ? projectHostedGameplayFeedback(gameplay, nowMs, Boolean(replay), this.renderEventIndex) : null
     });
   }
 
@@ -6070,7 +6079,8 @@ export class AeroGame extends HTMLElement {
     // Submit an empty target layer while the hosted VR menu covers the frozen song.
     // Keep the original projection for equipment resolution and resume.
     const menuVisible = this.hostedVr && xrPlaySession && ['paused_manual', 'paused_tracking', 'completed', 'stopped'].includes(session.state);
-    this.signCountdown = xrPlaySession && this.xrPresentation ? playCountdown(snapshot, this.signCountdown) : null;
+    const webcamStart = laneMode && session.purpose === "play" && snapshot.countdown?.reason === "initial_start";
+    this.signCountdown = webcamStart || (xrPlaySession && this.xrPresentation) ? playCountdown(snapshot, this.signCountdown) : null;
     const displayFrame = menuVisible ? { ...frame, targets: [], kneeHandSequences: [], aftermath: [] }
       : this.signCountdown || (xrPlaySession && this.xrSongVideo)
         ? { ...frame, signCountdown: this.signCountdown, songVideo: this.xrSongVideo } : frame;
