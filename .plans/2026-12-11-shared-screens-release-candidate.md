@@ -6,7 +6,7 @@ Earlier separate install: uo78l cd9c4b065 with UI 09bfea3 served D0-NixOG. Both 
 
 The Radio merge included iv6ki 5ef7817a0. Four requested suites passed 275 tests with one skip and no failures. Only after integration, Assembly main 420436b6b recorded iv6ki, owk2q, 8whdf and lhuep as maintenance. 839a has both commits to check board sync.
 
-**Next:** bb75 approved aq9l7 v3 separately. 9d8e has the final Radio parent for merge, tests and review. Take Chip slot 2 after 4e22’s private comparison. Check the incoming changes against 8878dd8dd; repeat staged checks for any changes beyond pins. Do not build the obsolete 22b62e957. No release or production change.
+**Next, 4:26 PM ET:** 9d8e delivered reviewed aq9l7 v3 2831d13ad on Radio, unchanged UI. Confirmed audio 3e9478e and gameplay fdaa74e, preserving Webcam and chart work. The game also changes song transitions. Repeat staged checks on this merge; earlier Quest and browser runs used a different build. Chip slot 2 goes from 4e22 to Fever, then here. Run `.review/font27/v3.sh` and `v3-browser.sh` on Chip before the separate approved install. Notify 9d8e for the installed check. Then qwn7w/hbpah phone portrait separately: 35d5 has the new parents for restacking and owns the installed check. No release or production change.
 
 **Dec 27, 4:09 PM ET — Theme fonts and input spacing live on Latest.** The installed Pro check passed and bb75 cleared Chip. After review and GO, installed onq0l/sc3p at 0b6851ec7 with UI 09bfea3. All four served files matched CnxTRTNI and the pause cleared. This verifies delivery, not a new installed browser run.
 
