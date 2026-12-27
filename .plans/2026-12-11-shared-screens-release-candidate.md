@@ -1,6 +1,8 @@
 # Latest shared-screen release candidate
 
-**Dec 27, 4:59 PM ET — Latest Game now includes three separate installs.** Each matched all four served files and cleared its pause. Installed gameplay checks belong to the notified owners; these are not headset performance claims.
+**Dec 27, 5:08 PM ET — Seated removed on Latest Game.** Assembly 95211db7b and UI 2fccf3c serve Cr-V8Nw3. The source and test changes match the reviewed build. Six suites passed 390 cases with one skip and no failures. All four served files matched, and the pause cleared. See `.review/font27/seated-build.log` and `seated/edge.log`. 06f3 has the installed check. Chip slot 2 returned to 4e22 before ca01. Removed the temporary source snapshot and cache, preserving browser evidence.
+
+**Dec 27, 4:59 PM ET — Three earlier separate installs.** Each matched all four served files and cleared its pause. Installed gameplay checks belong to the notified owners; these are not headset performance claims.
 
 - bwbkg full webcam saber grip: Assembly 1b58f5fab, UI 2fccf3c, gameplay 2b50f1c, BfnusZa5. Assembly passed 49/49 and four tracking and projection validators. Gameplay owner 5824 passed 9/9.
 - qwn7w/hbpah portrait at 4:57 PM ET: 8055996e5 and UI 2fccf3c, DS3l8S0H. Ten tests passed. 35d5 separately checked both portrait sizes and landscape on the restacked local build.
@@ -14,7 +16,7 @@ Earlier separate install: uo78l cd9c4b065 with UI 09bfea3 served D0-NixOG. Both 
 
 The Radio merge included iv6ki 5ef7817a0. Four requested suites passed 275 tests with one skip and no failures. Only after integration, Assembly main 420436b6b recorded iv6ki, owk2q, 8whdf and lhuep as maintenance. 839a has both commits to check board sync.
 
-**Next:** bb75 confirmed Derrick’s approval for x9vy5 Seated removal. 06f3 restacked it as 95211db7b on grip; source and test patches match the reviewed build. Owner reports 390 passed and one skipped. Use Chip slot 2 after 4e22 and before ca01 to build, install separately and verify. No full-grid, release or production change.
+**Next:** Collect installed user-flow results from 9d8e, 35d5, 5824 and 06f3. No further build in this approved batch. No full-grid, release or production change.
 
 **Dec 27, 4:09 PM ET — Theme fonts and input spacing live on Latest.** The installed Pro check passed and bb75 cleared Chip. After review and GO, installed onq0l/sc3p at 0b6851ec7 with UI 09bfea3. All four served files matched CnxTRTNI and the pause cleared. This verifies delivery, not a new installed browser run.
 
