@@ -9,6 +9,7 @@ import { createKit, T, rr, crown, SOFT, C, wrapLines } from "./kit.js";
 import qrcode from "../vendor/qrcode-generator.js";
 
 export { T, rr, crown, SOFT, C, wrapLines };
+export { FONT } from './kit.js';
 
 /** Draws a QR code of `text` into a 2D context. @param {CanvasRenderingContext2D} g @param {string} text @param {number} x @param {number} y @param {number} size */
 export function qr(g, text, x, y, size) {
