@@ -1,8 +1,8 @@
 # Video hover wording proposal
 
-Status: approved supplier implementation reviewed, checked, committed and pushed; parent combined built acceptance pending.
+Status: corrected combined local-built artifact reviewed GO; Coordinator authorized release owner81cf to publish stage4cd036451. Installed desktop/IWER check waits for served URL/build.
 Current decision: Derrick approved “Show videos during your workout” with “the video hover text is approved as well.”
-Next check: existing supplier menu-kit validation and fresh independent source review. Parent owns combined built acceptance with x6rzs; no build/browser or publication on Pico.
+Next check: parent installed desktop/IWER test after81cf serves the approved combined stage. Source validation, normal pinned build9 and fresh actual-artifact review are complete.
 Supplier implementer: session-292a40b5-4771-4f5e-9807-5294b771ab4a, delegated by the Bead owner.
 Supplier worktree: /media/derrick/gambit-sdxc/aerobeat-06f3/video-ui; branch fix/06f3-video-hover; base 4234198de2ab141d5da2cdfae531e6f5f2d1c44c.
 Owner: pico/session-06f3d9d1-7928-4bf7-9598-040351850733.
@@ -26,4 +26,4 @@ Source checked: UI supplier 4234198de2ab141d5da2cdfae531e6f5f2d1c44c, src/screen
 6. Commit/push supplier branch and record integration pin: complete. Use UI supplier `f77acfd41cf1ff2c0779cb157e948c4c3daa211e` on `origin/fix/06f3-video-hover`; branch is clean and remote HEAD matches. Changed files: `src/screens/menu/preview.js` and `scripts/validate-menu-kit-api.js` only. Parent retains Bead claim, combined built acceptance with x6rzs, and GO request. No actual build/browser or publication performed in this supplier lane.
 7. Documentation: update this plan and Bead with supplier results; no README change needed for one tooltip string.
 
-No build or screenshot applies to this text-only proposal. Review the actual document rather than claiming runtime validation.
+Combined runtime result: assembly4cd036451 pins UI f77/tree5e87 through existing releaseDependencyPins. Normal Vite build9 and genuine native desktop/stereo IWER Preview checks passed. Both actual hover screenshots in /media/derrick/gambit-sdxc/aerobeat-06f3/comfort-proof9 visibly read exactly “Show videos during your workout”; fresh reviewer684799a0 gives local-built GO with no findings. Earlier review5f3 caught the old pinned artifact before publication; that mismatch is corrected. Coordinator bb75 has authorized81cf to publish. Installed/Latest acceptance is still pending; no physical Quest claim.
