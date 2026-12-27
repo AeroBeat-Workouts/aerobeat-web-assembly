@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**Dec 27, 3:54 AM ET — Playlist transitions confirmed on the matching offline copy.** 81cf / 0ruxr #1380. 9d8e compared seven served files to BAdnzpFk, not the full site. The offline copy reached Results after three songs with no visible interruption at either change (`swap-b4-installed/run.log`). This was not a public-URL playlist run. Next-song chart preparation aq9l7 is private only: CTRYuShc with Assembly 8d73e68e1 and gameplay 7e717f9b, chart tests 3/3. No installation approval.
+
+Webcam CgsVnhgk passed all four staged workouts. Desktop approval remains required. 35d5 traced signed rotation to both stale phone expectations and screens mounted in landscape missing resize listeners. UI 22efc44 adjusts 13 screens and desktop checks. Rebuild signed27h, verify both rotation directions on the actual build, get fresh review and renew GO before installing.
+
 **Dec 27, 3:46 AM ET — VR playlist fix installed at 3:43 AM ET.** 81cf / 0ruxr #1380. `.review/tn7go27d` BAdnzpFk retained UI cbcabd2. Four staged workouts and dry run passed. Fresh QA dbd80398 confirmed unchanged patches and inspected both transition sheets and logs in `swap-b4-tn7go27d`. Neither change lost the track, sabers or cards. Results reached. Installed hashes 4/4, Guest clean, emulated VR Flow 52,400 over 148 judgments. Collect 9d8e’s installed three-song check. This is not headset timing proof.
 
 Webcam CgsVnhgk built privately on the installed base. Workouts started; no installation before desktop approval. Signed onboarding passed 37/37 but the UI check stopped at `settings-achievements bottom at 810x412`. See `.review/signed27g/diagnosis.md`; asked 35d5 to distinguish a stale portrait expectation from incorrect rotation behavior. Keep signed screens private.
