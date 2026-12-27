@@ -1,12 +1,12 @@
 # Restore free comfort modifiers
 
-Status: owner81cf published Latest Game2b04383e1/UIe07d483. Installed native desktop and stereo IWER checks exit0; fresh QA f5944d78 is reviewing actual artifacts. Product source remains a7602bf3c plus UI f77 supplier pin. Coordinator bb75 confirms this stage is Game-only; Demo is on hold and does not receive this change. No Demo delivery claim.
+Status: owner81cf published Latest Game2b04383e1/UIe07d483. Installed native desktop and stereo IWER checks exit0; fresh QA f5944d78 reports GO, no actionable in-scope defect. Product source remains a7602bf3c plus UI f77 supplier pin. Coordinator bb75 confirms this stage is Game-only; Demo is on hold and does not receive this change. No Demo delivery claim.
 Owner: pico/session-06f3d9d1-7928-4bf7-9598-040351850733.
 Bead: aerobeat-web-assembly-x6rzs.
 Branch: fix/06f3-free-comfort. Base: c480f087b.
 
 ## Current decision
-Derrick confirmed Early Spawn, No obstacles and No bombs must be free. Change the Preview premium flags and actual selection handler exemptions. The same three modifiers also appear in downgrade sanitization, Workout admission and background preparation admission; remove their paid checks there so the visible choices actually work. Preserve run locks, score factors and every other paid gate. Next check is a real built Guest Preview toggle in desktop and IWER.
+Derrick confirmed Early Spawn, No obstacles and No bombs must be free. Change the Preview premium flags and actual selection handler exemptions. The same three modifiers also appear in downgrade sanitization, Workout admission and background preparation admission; remove their paid checks there so the visible choices actually work. Preserve run locks, score factors and every other paid gate. Delivered: native built and installed Guest Preview checks and both fresh reviews pass. Next action is bounded Bead closure and archive; no required check remains. No new findings or follow-up Beads.
 
 ## Tasks
 1. Done: all three free flags, handler/admission/persistence and focused regressions; source pushed a7602bf3c.
@@ -44,7 +44,7 @@ Derrick approved the generic Video hover through Coordinator bb75. Supplier comm
 - Owner81cf served `https://www.aerobeat-workouts.com/review/latest-game/integration.html`, Game2b04383e1/UIe07d483. Downloaded actual integration-6a55UUzS.js SHA256 ca9853ec550ab2b4e0b6e0351e034ad196419bba483f0bab58a345cebf6f4328 matches publisher.
 - On assigned Spark B slot2, after load fell below14: existing LIVE_URL runner exits0, actual desktop and genuine stereo IWER each pass all nine native comfort changes, saved boolean checks and four unrelated paid locks. Desktop reload restores all three true choices. Page errors empty. No song/media playback or writes; no completed Workout/account journey inferred.
 - Actual evidence `/media/derrick/gambit-sdxc/aerobeat-06f3/comfort-installed1`; log `/tmp/06f3-comfort-installed1.log`. Parent opened both actual Video hovers: exact approved text, readable/unclipped; stereo framebuffer genuine two-eye1440x720.
-- Fresh QA child f5944d78-5840-4fdb-9ed9-6400f12566c9 verified running by list_agents. Read-only review of installed JSON, PNGs, runner and served entry; report target comfort-installed1/fresh-review.md. Await verdict before closure.
+- Fresh QA child f5944d78-5840-4fdb-9ed9-6400f12566c9 verified running by list_agents. Read-only review of both complete installed JSONs, actual PNGs, runner/source diff and served entry; report comfort-installed1/fresh-review.md. Final GO: exact both hovers, nine native changes per mode/storage, paid locks and desktop reload supported; no actionable defect or avoidable complexity. Reviewer independently matched downloaded entry SHA. Source-backed Video dispatch is not installed playback proof. Parent read the final report. Ready for bounded Game-only closure; no signed-in/Workout/XR reload/physical Quest or Demo claim.
 - Coordinator bb75 confirms Game-only stage; Demo on hold, no Demo acceptance claim. Hazard installed suite proceeds serially using the same slot. Physical Quest remains untested.
 
 ## Dependencies and execution
