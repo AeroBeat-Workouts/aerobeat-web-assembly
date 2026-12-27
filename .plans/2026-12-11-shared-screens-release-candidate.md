@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**Dec 27, 3:46 AM ET — VR playlist fix installed at 3:43 AM ET.** 81cf / 0ruxr #1380. `.review/tn7go27d` BAdnzpFk retained UI cbcabd2. Four staged workouts and dry run passed. Fresh QA dbd80398 confirmed unchanged patches and inspected both transition sheets and logs in `swap-b4-tn7go27d`. Neither change lost the track, sabers or cards. Results reached. Installed hashes 4/4, Guest clean, emulated VR Flow 52,400 over 148 judgments. Collect 9d8e’s installed three-song check. This is not headset timing proof.
+
+Webcam CgsVnhgk built privately on the installed base. Workouts started; no installation before desktop approval. Signed onboarding passed 37/37 but the UI check stopped at `settings-achievements bottom at 810x412`. See `.review/signed27g/diagnosis.md`; asked 35d5 to distinguish a stale portrait expectation from incorrect rotation behavior. Keep signed screens private.
+
 **Dec 27, 3:32 AM ET — Installed handle checks passed 6/6. VR playlist update staged.** 81cf / 0ruxr #1380. 1916 confirmed one save for missing handles and no write on unrelated denial in desktop and emulated VR offline checks (`.review/handle1916/installed-96SXmOKJ`). The paired server decision remains with a647.
 
 Assembly and renderer product patches matched the reviewed version (stable IDs `6aa7f1c3` and `25fbddac`). Only audio and renderer changed in the dependency file. `.review/tn7go27d` BAdnzpFk metadata confirms `a505ac461 + cbcabd2`. Package 4/4, frame breaks 2/2 and continuation tests 5/5 passed. Finish workouts, 9d8e’s staged playlist transitions, dry run and fresh review. Webcam `9ac41fe45` and signed `3e4caaf01` privately replayed unchanged; neither is installed.
