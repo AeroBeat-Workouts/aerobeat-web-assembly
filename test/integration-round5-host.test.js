@@ -2742,3 +2742,20 @@ test('a BeatSaver Search song can be bookmarked like a playlist and appears in L
   fresh.button.onSelect(fresh.button);
   assert.deepEqual(fresh.bookmarks(), []);
 });
+
+test('irbkq: phone Requests survives portrait->desktop->portrait reframing', async t => {
+  const f = signedPhone(t), c = f.context;
+  c.auth.api.friends = { async list() { return { friends: [{ athleteId: 'pal', handle: 'Pal' }], incoming: [{ athleteId: 'other', handle: 'Sam' }] }; } };
+  c.probe.showRound5('settings-friends');
+  await new Promise(resolve => setImmediate(resolve));
+  const requests = f.part('social-requests');
+  requests.onSelect(requests);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.ok(f.part('social-card-other'));
+  const settings = c.round5Host.screen;
+  f.rotate();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(c.round5Host.screen, settings);
+  assert.ok(f.part('social-card-other'), 'Requests kept on desktop');
+  assert.ok(!f.part('social-card-pal'), 'Friends list not shown instead');
+});
