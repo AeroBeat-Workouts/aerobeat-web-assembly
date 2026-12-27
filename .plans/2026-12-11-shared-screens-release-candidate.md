@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**Dec 27, 3:32 AM ET — Installed handle checks passed 6/6. VR playlist update staged.** 81cf / 0ruxr #1380. 1916 confirmed one save for missing handles and no write on unrelated denial in desktop and emulated VR offline checks (`.review/handle1916/installed-96SXmOKJ`). The paired server decision remains with a647.
+
+Assembly and renderer product patches matched the reviewed version (stable IDs `6aa7f1c3` and `25fbddac`). Only audio and renderer changed in the dependency file. `.review/tn7go27d` BAdnzpFk metadata confirms `a505ac461 + cbcabd2`. Package 4/4, frame breaks 2/2 and continuation tests 5/5 passed. Finish workouts, 9d8e’s staged playlist transitions, dry run and fresh review. Webcam `9ac41fe45` and signed `3e4caaf01` privately replayed unchanged; neither is installed.
+
 **Dec 27, 3:26 AM ET — Handle recovery is installed. Next: VR playlist song changes.** 81cf / 0ruxr #1380. #2244 client `96SXmOKJ` passed 6/6 staged offline desktop and emulated VR scenarios. Fresh QA confirmed Global and Friends recovery, Personal unaffected and no save on unrelated denial (`.review/handle1916/96SXmOKJ`). Installed hashes matched 4/4, Guest passed and emulated Flow scored 55,500 over 148 judgments. 1916 is checking installed recovery. Server unchanged.
 
 bb75 confirmed tn7go v2 as a separate step. Compare Assembly `a505ac461` and renderer `538b8543` to the reviewed product diffs. Keep audio `c41275ed` and installed UI `cbcabd2`. Return any product difference to bb75. Require staged workouts, 9d8e’s swap3 playlist check and fresh review. Keep Webcam held and reapply downstream work on the new base.
