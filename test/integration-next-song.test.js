@@ -998,7 +998,7 @@ function familyConsumer(audio = null, preparedSong = null, sourceProvider = "bea
     between('  async [Symbol.for("aerobeat.web-assembly.internal-next-package-family")]', '  /** Lane settings'),
     between('  boxingReprocessSettings()', '  /**\n   * Athlete score'),
     between('  async performSelectContent(', '  /** After content'),
-    between('  async loadSelectedAudio(', '  /** @param {ReturnType<ReturnType<typeof import("@aerobeat/web-content").createAeroContentRuntime>'),
+    between('  /** Use the next song\'s prepared audio when', '  /** @param {ReturnType<ReturnType<typeof import("@aerobeat/web-content").createAeroContentRuntime>'),
     between('  async reprocessSelectedBoxing(', '  async performSelectContent('),
     between('  async selectLibraryPackage(', '  async clearStaleLibrarySelection('),
     between('  async prepareAdaptiveSong(', '  /** Before a run'),
@@ -1057,7 +1057,7 @@ function familyConsumer(audio = null, preparedSong = null, sourceProvider = "bea
   };
   const projections = between('function productLibraryPackages(', 'function currentDpr(');
   const scalars = source.split('\n').filter((line) => line.startsWith('function boundedString(') || line.startsWith('function dataValue(') || line.startsWith('function packageFromEnvelope(')).join('\n');
-  const { Consumer } = vm.runInNewContext(`${scalars}\n${projections}\n${between('const preparedNextFamilies =', 'export class AeroGame')}\nclass Consumer {${methods}}; ({Consumer});`, {
+  const { Consumer } = vm.runInNewContext(`${scalars}\n${projections}\n${between('const preparedNextFamilies =', 'export class AeroGame')}\nclass Consumer {${methods}}; ({Consumer});`, { AbortController, setTimeout, clearTimeout,
     Symbol, WeakMap, JSON, DOMException, AbortSignal, performance, Date, difficultyLevels, initialPreparedDifficulty, planAdaptiveSong, recordAdaptiveSong, storedKneeAnalysis,
     Uint8Array, abortablePreparation: songPreparationWait,
     canonicalJson: value => canonicalJson(structuredClone(value)), prefixedSha256, validateGeneratedAudioManifest, verifyGeneratedAudio, generatedAudioManifestEntry, TextDecoder, TextEncoder,
@@ -2072,7 +2072,7 @@ test('Root original next preparation consumes public Audio token and fresh nativ
   });
   t.after(() => audio.destroy());
   const port = Symbol.for('aerobeat.web-audio.internal-next-source'), native = audio[port];
-  f.graph.audio = { ...audio, [port]: { ...native, consume(...args) { consumes++; return native.consume(...args); } } };
+  f.graph.audio = { ...audio, [port]: { ...native, consumeVerified(...args) { consumes++; return native.consumeVerified(...args); } } };
   const actualPacket = process.env.AEROBEAT_NEXT_SOURCE_BUNDLE;
   const { bundle, audio: bytes } = actualPacket
     ? { bundle: JSON.parse(readFileSync(actualPacket, 'utf8')), audio: new Uint8Array(readFileSync(process.env.AEROBEAT_NEXT_SOURCE_AUDIO)) }
@@ -2223,7 +2223,7 @@ async function controlledMemoryAudio(t, f, decodeGate = null) {
   const native = audio[Symbol.for('aerobeat.web-audio.internal-next-source')], prepared = [], consumed = [];
   f.graph.audio = { ...audio, [Symbol.for('aerobeat.web-audio.internal-next-source')]: { ...native,
     prepare(input, options) { prepared.push(input); return native.prepare(input, { ...options }); },
-    consume(token, input, options) { consumed.push(input); return native.consume(token, input, { ...options }); }
+    consumeVerified(token, input, options) { consumed.push(input); return native.consumeVerified(token, input, { ...options }); }
   } };
   await audio.load({ id: 'outgoing:audio', label: 'Outgoing', kind: 'array-buffer', arrayBuffer: new Uint8Array([9, 9]).buffer });
   await audio.play();
@@ -2460,7 +2460,7 @@ test('Preview native decode overlaps pending full normal family; Workout joins i
   assert.equal(a.consumed[0].label, f.bundle.packages[0].package.song.name ?? 'AeroBeat song');
   assert.deepEqual(a.prepared[0].expectedHash, a.consumed[0].expectedHash);
   assert.equal(a.prepared[0].expectedHash.value, f.bundle.audioManifest.verify.sha256);
-  assert.deepEqual(new Uint8Array(a.prepared[0].arrayBuffer), new Uint8Array(a.consumed[0].arrayBuffer));
+  assert.equal(a.consumed[0].arrayBuffer, undefined, 'the verified song file is not copied, hashed or compared again');
   assert.equal(a.audio.getStatus().durationSeconds, 240, 'ordinary native clock minimum is applied only at consume');
   await f.game.loadSelectedAudio();
   assert.equal(a.decoded.length, 2, 'normal ready-source reuse survives a second selection without replaying a token');
