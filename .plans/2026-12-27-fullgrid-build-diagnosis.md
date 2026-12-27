@@ -40,3 +40,12 @@ Corrective action: complete HEAD bundle, same isolated root.
 Verification test: bundle verify, successful fetch/checkout, then real Vite build.
 Related files/components: build-full-grid.sh and temporary Git bundles.
 Remaining uncertainty: actual build and gameplay checks are still outstanding.
+
+## Second build attempt: supplier object missing
+At 5:32 PM ET the complete Assembly bundle fetched successfully and checkout reached c886a9af0. This resolves the first transfer failure. The build checked out the first four supplier pins, including content07cea01, then Git rejected the audio pin with `fatal: reference is not a tree: 3e9478e70a65e00697a087f08caaa13da2ffc5da`. The checkout subprocess exited128 and build job bash-443 exited1 before Vite.
+
+Observed cause: the owned scratch supplier object store does not contain that exact commit. This is not evidence of a compiler or gameplay defect. Availability of the remaining supplier pins is still unknown. Do not change release pins or fake clean provenance to bypass this failure.
+
+Next executable check after hardware release: inspect all exact pinned supplier commits in the owned scratch, transfer the missing commits from genuine local Git histories, then rerun the same real build. First verify local source availability while Chip is held; do not retry the build blindly.
+
+At 5:36 PM ET bb75 renewed the exclusive Chip quiet window for three installs. Parent stopped the Seated runner and its complete exact remote process tree, including queued waits, and verified all owned PIDs absent at 5:37 PM ET. Full-grid build had already exited. No Chip work until explicit release.
