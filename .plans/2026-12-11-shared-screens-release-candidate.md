@@ -1,6 +1,8 @@
 # Latest shared-screen release candidate
 
-**Dec 27, 6:09 PM ET — Installed checks on CjnKCq4x.** Two of four affected checks passed. Two remain partial.
+**Dec 27, 6:14 PM ET — Installed checks on CjnKCq4x.** Desktop pacing is complete. The hand correction passed with No Hop off; independent review confirmed the colors but identified missing No Hop on coverage. 4e22 has that run queued. Seated and Fever remain partial.
+
+Fever first entry still stutters in the local 4× comparison. Reversing the test order reproduced six frames over 25 ms out of 43 with Fever on and none out of 52 with it off. This is not installed evidence. ca01 has approval to try reusing text measurements locally only. A new review and approval are required before another install.
 
 - Desktop pacing bv3e8 closed. The synthetic camera calibrated and delivered 14.6 fresh poses/s over 30 seconds of play without an accidental pause. No real phone, heat or moving-wrist claim. See `phone-proof-driver/bv3e8/desktop-check/installed-CjnKCq4x/report.md`.
 - Webcam hands t40nt.1: 4e22 reported both corrected pairs passed 20/20. App and hosted sign-out succeeded. The runner exited 1 on a separate logout page error tracked as tyhgs.
