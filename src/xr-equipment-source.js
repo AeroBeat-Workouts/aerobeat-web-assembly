@@ -66,6 +66,17 @@ function saberGripTurn(pose, hand) {
   // `|| 0` keeps a pitch-only turn free of -0 components, exactly the pre-tuning tilt quaternion.
   return equipmentEulerDegreesToQuaternion({ x: -pose.pitchDeg, y: pose.yawDeg * mirror || 0, z: pose.rollDeg * mirror || 0 });
 }
+/**
+ * The held-controller saber turn in saber-local axes: SABER_GRIP_OFFSET^-1 * saberGripTurn * SABER_GRIP_OFFSET.
+ * A saber orientation W whose implied grip is W * SABER_GRIP_OFFSET^-1 (the webcam Flow field, uo78l: the
+ * athlete's fist holds an imagined Touch controller) becomes the held VR saber pose by W * this turn, so a
+ * VR re-tune of xrSaberGripPose moves both. VR itself never calls this.
+ * @param {"left"|"right"} hand @param {XrSaberGripPose} [pose]
+ */
+export function xrHeldSaberLocalTurn(hand, pose = xrSaberGripPose) {
+  const inverseOffset = { x: -SABER_GRIP_OFFSET.x, y: -SABER_GRIP_OFFSET.y, z: -SABER_GRIP_OFFSET.z, w: SABER_GRIP_OFFSET.w };
+  return normalizeEquipmentQuaternion(multiplyEquipmentQuaternions(multiplyEquipmentQuaternions(inverseOffset, saberGripTurn(pose, hand)), SABER_GRIP_OFFSET));
+}
 const DEFAULT_SCALE = Object.freeze({ flow: 2, boxing: 0.75 });
 /** Beat Saber-like saber in VR: the blade tip ~1 m from the grip, the hilt centred in the hand. */
 export const xrSaberTipFromGripM = 1.0;

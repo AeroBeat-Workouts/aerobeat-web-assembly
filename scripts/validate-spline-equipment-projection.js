@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createResolvedEquipmentPose, equipmentEulerDegreesToQuaternion, multiplyEquipmentQuaternions, saberCapsuleGeometry, gloveObbGeometry } from "@aerobeat/web-contracts";
 import { validateEquipmentConfig } from "../src/equipment-config.js";
 import { equipmentConfigDefaults } from "../src/equipment-config-defaults.js";
-import { gameplayEquipmentRecords } from "../src/gameplay-equipment-records.js";
+import { gameplayEquipmentRecords, webcamHeldSaberOrientation } from "../src/gameplay-equipment-records.js";
 import { squareRadialSaberTarget } from "../src/saber-zone-direction.js";
 import { createFrameSplineEquipmentProjector, reprojectSplineEquipmentPose } from "../src/spline-equipment-projection.js";
 import { createTestWebcamSampler, normalizeTestWebcamFps } from "../src/test-webcam-sampler.js";
@@ -16,7 +16,7 @@ for (const point of [{x:0,y:0},{x:.5,y:.5},{x:.7,y:.2},{x:1,y:1}]) {
     const target = squareRadialSaberTarget(point.x, 1-point.y, config.flow.saber.zones, config.flow.saber.blendRadius, {x:center.x,y:1-center.y}, base);
     const seed = createResolvedEquipmentPose({role:"right_wrist", mode:"flow",anchor:{x:4*point.x-.5,y:2.5-3*point.y,z:0},scale:config.flow.perHand.right.scale,orientation:{x:0,y:0,z:0,w:1},geometryIdentity:saberCapsuleGeometry.identity,configIdentity:identity});
     const projected = reprojectSplineEquipmentPose(seed,config,{left:center,right:center});
-    const expected=multiplyEquipmentQuaternions(base,target.orientation);
+    const expected=webcamHeldSaberOrientation("right",multiplyEquipmentQuaternions(base,target.orientation));
     for(const axis of ["x","y","z","w"]) assert.ok(Math.abs(projected.orientation[axis]-expected[axis])<1e-12,"spline nodes use the live position-dependent rotation field (grid/WU round-trip tolerance)");
     const input={tracking:{allRequiredAnchorsVisible:true},anchors:[{anchor:"right_wrist",valid:true,confidence:1,...point}]};
     const live=gameplayEquipmentRecords(false,{state:"playing"},input,"flow",null,{left:target,right:target},config,identity)[0];
