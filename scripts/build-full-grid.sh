@@ -19,6 +19,11 @@ git fetch "$root/full-grid-assembly.bundle" HEAD
 # Its screenshots and dist-seated remain; replace only that owned source now.
 git checkout --force --detach FETCH_HEAD
 git -C ../aerobeat-web-content fetch "$root/full-grid-content.bundle" refs/heads/fix/06f3-full-grid-onehand
+# The original scratch predates these three integrated supplier commits.
+# Fetch complete exact-branch histories without adding supplier remotes.
+git -C ../aerobeat-web-audio fetch "$root/full-grid-audio.bundle" refs/heads/aq9l7-verified-next-source
+git -C ../aerobeat-web-gameplay fetch "$root/full-grid-gameplay.bundle" refs/heads/fix/bwbkg-webcam-saber-grip-slide-aq9l7
+git -C ../aerobeat-web-ui fetch "$root/full-grid-ui.bundle" refs/heads/phone/hbpah-portrait-hud-r2
 node --input-type=module <<'JS'
 import {releaseDependencyPins} from './scripts/release-fingerprint.js';
 import {execFileSync} from 'node:child_process';

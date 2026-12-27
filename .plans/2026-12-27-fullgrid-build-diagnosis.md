@@ -48,4 +48,6 @@ Observed cause: the owned scratch supplier object store does not contain that ex
 
 Next executable check after hardware release: inspect all exact pinned supplier commits in the owned scratch, transfer the missing commits from genuine local Git histories, then rerun the same real build. First verify local source availability while Chip is held; do not retry the build blindly.
 
+At 6:02 PM ET the explicitly released slot1 inspection completed: exactly three of14 supplier pins are absent (audio3e9478e, gameplay2b50f1c, UI2fccf3c); the other11 have exact matching trees. All14 are available with exact matching trees locally. Prepared and verified complete, exact-branch bundles for the three missing histories (116KiB,1.1MiB,68MiB). The existing build script now fetches those three bundles before its unchanged exact-pin checkout and build stages. Next: transfer those bundles and the script, then run the genuine build under the existing lock/load admission and four actual game checks. This is scratch repair, not a change to product pins.
+
 At 5:36 PM ET bb75 renewed the exclusive Chip quiet window for three installs. Parent stopped the Seated runner and its complete exact remote process tree, including queued waits, and verified all owned PIDs absent at 5:37 PM ET. Full-grid build had already exited. No Chip work until explicit release.
