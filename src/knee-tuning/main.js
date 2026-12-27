@@ -12,6 +12,7 @@ import { createAeroGameplaySessionCoordinator } from "@aerobeat/web-gameplay";
 import { tapGameplayCoordinator } from "../xr-capture.js";
 import { chartPhases, createTuningSong, loadLoopAudio } from "./song.js";
 import { createSimulatedAthlete } from "./hands.js";
+import { parseKneeSettingsFile, pickJsonFile } from "./settings-file.js";
 
 /* global __AEROBEAT_THEME_KITS__ */
 const LEVEL_NAMES = /** @type {Record<string,string>} */ ({ Easy: "Easy", Normal: "Normal", Hard: "Hard", Expert: "Expert", ExpertPlus: "Expert+" });
@@ -270,6 +271,17 @@ function download() {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   say("Downloaded knee-strike-tuning.json");
 }
+/** Load JSON: every mode and difficulty takes the file's values (still editable), then the preview restarts. A bad file changes nothing. */
+async function loadSettingsText(/** @type {string} */ text) {
+  const ranges = Object.fromEntries(steppers.map((s) => [s.key, { min: s.min, max: s.max }]));
+  const result = parseKneeSettingsFile(text, { modes: MODES, levels: kneeDifficulties, ranges });
+  if (!result.ok) { say(result.message); return false; }
+  for (const mode of MODES) for (const level of kneeDifficulties) Object.assign(pairs[mode][level], result.pairs[mode][level]);
+  for (const row of rows) row.redraw();
+  await run(async () => { try { await restartPlay(); } catch (error) { console.error(error); } say("Loaded knee-strike-tuning settings for every mode and difficulty"); });
+  return true;
+}
+const loadSettings = () => { void pickJsonFile().then((text) => { if (text !== null) void loadSettingsText(text); }); };
 
 // ---------------------------------------------------------------------------
 // The panel: one world-space menu-kit panel.
@@ -423,9 +435,10 @@ function build() {
   helpLine = add("knee-help", left, y, inner, helpH, (c, w, h) => fitText(c, helpText, w / 2, h / 2 + m.TEXT_MIN * .36,
     { size: m.TEXT_MIN, weight: helpText === IDLE_HELP ? 400 : 700, align: "center", color: helpText === IDLE_HELP ? palette.mutedText : palette.text, max: w - 16 }));
   y += helpH + g;
-  const halfW = (inner - g) / 2;
-  helpFor.set(add("knee-download", left, y, halfW, k, (c, w, h) => { rowBackground(c, w, h); centred(c, "Download JSON", w, h, palette.highlight); }, download), "Save every setting to a file.");
-  helpFor.set(add("knee-reset", left + halfW + g, y, halfW, k, (c, w, h) => { rowBackground(c, w, h); centred(c, "Reset", w, h, palette.highlight); }, resetPair),
+  const thirdW = (inner - 2 * g) / 3;
+  helpFor.set(add("knee-download", left, y, thirdW, k, (c, w, h) => { rowBackground(c, w, h); centred(c, "Download JSON", w, h, palette.highlight); }, download), "Save every setting to a file.");
+  helpFor.set(add("knee-load", left + thirdW + g, y, thirdW, k, (c, w, h) => { rowBackground(c, w, h); centred(c, "Load JSON", w, h, palette.highlight); }, loadSettings), "Load settings saved with Download JSON, to carry on where you left off.");
+  helpFor.set(add("knee-reset", left + 2 * (thirdW + g), y, thirdW, k, (c, w, h) => { rowBackground(c, w, h); centred(c, "Reset", w, h, palette.highlight); }, resetPair),
     "Put this mode and difficulty back to its defaults and restart the preview.");
   if (vr) {
     pose = worldPose(parts, cx, cy, W, H, depth);
@@ -622,7 +635,7 @@ addEventListener("resize", () => setTimeout(keepOnScreen, 300));
 setTimeout(keepOnScreen, 2000);
 build();
 
-Object.assign(window, { __knee: { state, pairs, pair, game, menu, kit, get pose() { return pose; }, get parts() { return parts; }, get opacity() { return panelOpacity; }, get help() { return helpText; }, flatOffset, panelBox, trace, audioContexts, get overlayShown() { return overlay.style.display !== "none"; }, get source() { return source; }, calibration: () => game.getBodyCalibrationSnapshot(), settingsJson,
+Object.assign(window, { __knee: { state, pairs, pair, game, menu, kit, get pose() { return pose; }, get parts() { return parts; }, get opacity() { return panelOpacity; }, get help() { return helpText; }, flatOffset, panelBox, trace, audioContexts, get overlayShown() { return overlay.style.display !== "none"; }, get source() { return source; }, calibration: () => game.getBodyCalibrationSnapshot(), settingsJson, loadSettingsText,
   part: (/** @type {string} */ name) => parts.find((it) => it.key === name) ?? null } });
 // Startup and any later stall heal themselves: a run that is not playing is restarted cleanly (a few tries, then the error stays on
 // the status line until a click). A browser that blocks sound until the page is clicked (every reload) gets a prompt instead,
