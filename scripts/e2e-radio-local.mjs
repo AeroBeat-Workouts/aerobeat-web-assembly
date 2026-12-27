@@ -881,8 +881,10 @@ async function oneHandRun(song) {
     const o = evidence.icons[t.id];
     return o && o.role === HAND && Math.abs(o.position.x - (t.cell % 4 - 1.5)) < .001 && Math.abs(o.rotationZRad - (rotations[t.direction] ?? 0)) < .001;
   }));
-  step('wrong-hand-only contact does not hit the first four notes', targets.length >= 4 && targets.slice(0, 4).every(t => evidence.judgements[t.id]?.result === 'miss'));
+  step('wrong-hand actor attempts produce no hits on the first four notes (not a contact witness)', targets.length >= 4 && targets.slice(0, 4).every(t => evidence.judgements[t.id]?.result === 'miss'));
   step('all retained notes reach native judging', matches && targets.every(t => ['hit', 'miss'].includes(evidence.judgements[t.id]?.result)));
+  const directional = targets.filter(t => t.direction != null);
+  step('chosen hand earns native hits on all eight authored directions' + SIM, matches && directional.length === 8 && directional.every(t => evidence.judgements[t.id]?.result === 'hit'), JSON.stringify(directional.map(t => ({ direction: t.direction, result: evidence.judgements[t.id]?.result ?? null }))));
   const hits = targets.filter(t => evidence.judgements[t.id]?.result === 'hit');
   step('chosen hand earns native hits in all four authored columns' + SIM, new Set(hits.map(t => t.cell % 4)).size === 4, `${hits.length} hits; columns ${[...new Set(hits.map(t => t.cell % 4))]}`);
   step('ordinary Game judging advances, not visual_test', evidence.rows.length > 0 && evidence.rows.every(r => r.purpose === 'play'));
