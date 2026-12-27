@@ -52,6 +52,8 @@ The browser can reuse verified BeatSaver audio and public videos across restarts
 
 Preview → Early Spawn, No obstacles and No bombs are free for guests and signed-in athletes. Their existing score adjustments still apply. Choices cannot change during an active workout.
 
+Seated is no longer a chart option. Old saved Seated choices use standard charts instead. Athletes playing seated can use the standard charts, their calibrated grid size and the other comfort modifiers.
+
 ## Menu scenery
 
 **Preview → Workout modifiers → Beat Effects** controls theme beat motion and Fever visuals together. It is free, defaults to on and remembers the choice on this device, including the previous Reactive preference. Turning it off does not change Fever gameplay, multipliers or scoring. Settings → Themes has no separate effects control.

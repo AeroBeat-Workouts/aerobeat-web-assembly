@@ -239,7 +239,6 @@ export function renderOptionsV2(kit, view, actions) {
     return { title: 'Options', message: message(v) || (known ? undefined : 'Current difficulty: —'), entries: [
       ...choices, { id: 'obstaclesOff', label: 'Obstacles off: ' + state('obstaclesOff'), disabled, locked: false },
       { id: 'oneHanded', label: 'One-handed: ' + state('oneHanded') + ' · Unavailable', disabled: true, locked: false },
-      { id: 'seated', label: 'Seated: ' + state('seated') + ' · Unavailable', disabled: true, locked: false },
       { id: 'done', label: 'Done', disabled: intents.get('done').disabled, locked: false },
     ] };
   };

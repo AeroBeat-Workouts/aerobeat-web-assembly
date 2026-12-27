@@ -167,7 +167,6 @@ export function previewScreenModel(view) {
       modifier('speed', 'Playback speed', rate !== null && rate !== 1, true,
         { kind: 'playback-speed', rate, disabled: locked || rate === null,
           ...(rate !== null && rate !== 1 && { scoreLine: modifierScoreLine({ speed: rate }) }) }),
-      modifier('seated', 'Seated', view.modifiers.seated, false),
       modifier('video', 'Video', view.video !== false, false, { kind: 'video' }),
       modifier('mirror', 'Mirror', view.modifiers.mirror, true, { reason: 'Reverses left and right notes to spice up your workout' }),
       modifier('ghostNotes', 'Ghost Notes', view.modifiers.ghostNotes, true, { reason: 'Notes fade out as they approach for an extra challenge', scoreLine: modifierScoreLine({ ghostNotes: true }) }),
