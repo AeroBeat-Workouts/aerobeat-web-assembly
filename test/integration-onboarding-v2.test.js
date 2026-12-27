@@ -51,6 +51,18 @@ for(const route of ['setup-vr','setup-webcam'])test(`${route} automatic ceremony
   f.screen.update({...measuring,autoReturn:false});
   assert.ok(f.find('back'));assert.ok(f.find(route==='setup-vr'?'enter-vr':'camera-continue'));
 });
+test('stalled automatic webcam calibration offers Back without unlocking Continue',t=>{
+  let now=0;t.mock.method(performance,'now',()=>now);
+  const f=fixture('setup-webcam',{step:'framing',autoReturn:true,status:'Hold a T-pose to calibrate.'});t.after(()=>f.cleanup());
+  now=19999;f.screen.update(f.view);assert.equal(f.find('back'),undefined);
+  now=20000;f.screen.update(f.view);f.press('back');assert.deepEqual(f.calls,[['back']]);
+  assert.equal(f.find('camera-continue'),undefined);assert.match(text(f,'calibration-status'),/camera and lighting/);
+  f.screen.update({...f.view,progress:.4});assert.equal(f.find('back'),undefined);
+  now+=1000;f.screen.update(f.view);assert.equal(f.find('back'),undefined);
+  now+=20000;f.screen.update(f.view);assert.ok(f.find('back'));
+  f.screen.update({...f.view,continueEnabled:true,status:'Calibration complete.'});
+  assert.equal(f.find('back'),undefined);assert.match(text(f,'calibration-status'),/Calibration complete/);
+});
 test('shared chooser omits AR unless the Game host supplies AR access',()=>{
   const available=['webcam','vr','mouse'];
   assert.deepEqual(setupInputModel({available,busy:false}).choices.map(c=>c.id),available);
