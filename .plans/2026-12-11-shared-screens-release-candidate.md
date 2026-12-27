@@ -1,14 +1,20 @@
 # Latest shared-screen release candidate
 
-**Dec 27, 4:18 PM ET — Radio live on Latest.** Assembly 8878dd8dd with UI 5ee97bb serves CMMeJd1q. All four served files matched and the deployment pause cleared. The offline built game hid Next and Skip, stacked phone actions evenly and rejoined the current Radio slot on Retry on desktop and emulated VR. The two Radio suites passed 42/42. See `.review/font27/lockstep.log`, `combined.log` and `station/`. da7f has the installed check. No installed account result claimed here.
+**Dec 27, 4:59 PM ET — Latest Game now includes three separate installs.** Each matched all four served files and cleared its pause. Installed gameplay checks belong to the notified owners; these are not headset performance claims.
+
+- bwbkg full webcam saber grip: Assembly 1b58f5fab, UI 2fccf3c, gameplay 2b50f1c, BfnusZa5. Assembly passed 49/49 and four tracking and projection validators. Gameplay owner 5824 passed 9/9.
+- qwn7w/hbpah portrait at 4:57 PM ET: 8055996e5 and UI 2fccf3c, DS3l8S0H. Ten tests passed. 35d5 separately checked both portrait sizes and landscape on the restacked local build.
+- aq9l7 at 4:55 PM ET: 2831d13ad and UI 5ee97bb, N852Qqps. After the load stop, the final 26 tests passed, completing 154 next-song cases. Audio passed 79/79. Offline desktop, phone and emulated VR passed Radio retry across slots. The first upload timed out; the resumed install verified all files. 9d8e owns installed proof.
+
+Evidence: `.review/font27/` directories `handle`, `portrait`, `transition` and logs `grip-build.log`, `portrait-build.log`, `v3-build{4,7,10}.log`, `v3-browser.log`.
+
+**Dec 27, 4:18 PM ET — Radio installed.** Assembly 8878dd8dd with UI 5ee97bb serves CMMeJd1q. All four served files matched and the deployment pause cleared. The offline built game hid Next and Skip, stacked phone actions evenly and rejoined the current Radio slot on Retry on desktop and emulated VR. The two Radio suites passed 42/42. See `.review/font27/lockstep.log`, `combined.log` and `station/`. da7f has the installed check. No installed account result claimed here.
 
 Earlier separate install: uo78l cd9c4b065 with UI 09bfea3 served D0-NixOG. Both pose tests, both equipment validators and four served checks passed. Pause cleared and 5824 notified. The Chip lock cleared normally.
 
 The Radio merge included iv6ki 5ef7817a0. Four requested suites passed 275 tests with one skip and no failures. Only after integration, Assembly main 420436b6b recorded iv6ki, owk2q, 8whdf and lhuep as maintenance. 839a has both commits to check board sync.
 
-**Next, 4:41 PM ET:** Chip slot 2 is now here for reviewed aq9l7 v3 2831d13ad on Radio, unchanged UI. Confirmed audio 3e9478e and gameplay fdaa74e, preserving Webcam and chart work. The merged game changes song transitions. Audio passed 79/79. The next-song process hit its 1,450 MiB Node heap limit without an assertion failure. At 4:43 PM ET, the isolated retry inside the same 3 GiB scope passed 128 tests before Chip stopped it for high load. The next start was refused at 6.82 (must be below 2.5). Requested a lower-load window from bb75. Resume with `.review/font27/v3-tail.sh` for the remaining 26 and build, then offline desktop, phone and emulated VR checks before installing separately. See `.review/font27/v3-build4.log`, `v3-build7.log` and `v3-browser.sh`. Earlier Quest and browser runs used different builds. Notify 9d8e for the installed check and return the slot to 4e22.
-
-**Separate Latest queue:** qwn7w/hbpah phone portrait 8055996e5 and UI 2fccf3c match the reviewed product patches after restacking; 35d5 confirmed the restacked build at both portrait sizes and landscape, and owns installed proof. Then bwbkg webcam saber grip: pushed Assembly 1b58f5fab on portrait. Its non-pin patch matches ff09d576a. Gameplay 2b50f1c preserves all five incoming commits and passed 9/9 owner checks. Assembly and installed checks remain. Seated removal x9vy5 passed local review but installation requires Derrick’s screenshot approval. No release or production change.
+**Next:** bb75 confirmed Derrick’s approval for x9vy5 Seated removal. 06f3 restacked it as 95211db7b on grip; source and test patches match the reviewed build. Owner reports 390 passed and one skipped. Use Chip slot 2 after 4e22 and before ca01 to build, install separately and verify. No full-grid, release or production change.
 
 **Dec 27, 4:09 PM ET — Theme fonts and input spacing live on Latest.** The installed Pro check passed and bb75 cleared Chip. After review and GO, installed onq0l/sc3p at 0b6851ec7 with UI 09bfea3. All four served files matched CnxTRTNI and the pause cleared. This verifies delivery, not a new installed browser run.
 
