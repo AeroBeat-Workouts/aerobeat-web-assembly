@@ -35,6 +35,8 @@ test('availability requires actual published metadata; removed/unknown/free uplo
   assert.equal(songAudioPreviewAvailable(map, false), true);
   for (const bad of [{ ...map, previewUrl: 'http://cdn.example/clip' }, { ...map, versionHash: null }, { ...map, removed: true }, { id: 'unit' }]) assert.equal(songAudioPreviewAvailable(bad, true), false);
   assert.equal(songAudioPreviewAvailable({ id: 'upload:unit', provider: 'upload', mapId: 'unit' }, false), false);
+  // A Library-opened song learns its published version and preview from BeatSaver at Preview (4e0kw).
+  assert.equal(songAudioPreviewAvailable({ id: 'unit', previewVersionHash: 'published-hash', previewUrl: map.previewUrl }, false), true);
 });
 test('catalog and API playlist retain exact Published version preview, never first draft or guessed CDN', async () => {
   const raw = { id: 'unit', metadata: { songName: 'Actual' }, versions: [
