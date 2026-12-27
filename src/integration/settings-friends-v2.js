@@ -4,7 +4,7 @@ const button = (id, label, active = false) => ({ id, label, active });
 const options = [button('friends', 'My friends'), button('requests', 'Requests')];
 
 // One instance per route and athlete. The SDK renders confirmations as popups.
-export function createSettingsFriends({ api, isCurrent, refresh }) {
+export function createSettingsFriends({ api, isCurrent, refresh, onForbidden }) {
   let selected = 'friends', list, busy = false, message = '', focused, step, reason;
   const reset = () => { focused = step = reason = undefined; message = ''; };
 
@@ -52,8 +52,10 @@ export function createSettingsFriends({ api, isCurrent, refresh }) {
       if (!isCurrent()) return;
       if (!Array.isArray(result?.friends)) throw new Error('Missing friend list');
       list = result; message = notice;
-    } catch {
-      if (isCurrent()) message = 'Could not load friends. Select the list to retry.';
+    } catch (error) {
+      if (!isCurrent()) return;
+      message = 'Could not load friends. Select the list to retry.';
+      if (error?.status === 403) onForbidden?.();
     } finally {
       busy = false;
       if (isCurrent()) refresh();
@@ -86,11 +88,12 @@ export function createSettingsFriends({ api, isCurrent, refresh }) {
       if (operation === 'report') await service.report(id, reason.id);
       else if (operation === 'block') await service.block(id, true);
       else await service[operation](id); // remove, accept or decline from the visible buttons
-    } catch {
-      if (isCurrent()) {
-        message = operation === 'report' ? 'Could not send report' : `Could not ${operation} athlete`;
-        busy = false; refresh();
-      }
+    } catch (error) {
+      if (!isCurrent()) return;
+      message = operation === 'report' ? 'Could not send report' : `Could not ${operation} athlete`;
+      busy = false;
+      if (operation === 'accept' && error?.status === 403) onForbidden?.();
+      if (isCurrent()) refresh();
       return;
     }
     if (!isCurrent()) return;
