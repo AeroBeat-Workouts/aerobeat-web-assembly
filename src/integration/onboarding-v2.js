@@ -43,7 +43,7 @@ export function renderOnboardingV2(kit,route,initial,actions) {
       status:view.error||view.status||null,notice:null,progress:view.progress??null,
       locked:view.continueEnabled===true&&view.progress===1,noticeAction:null};
     if(kind==='tracking'||kind==='calibration')return {...base,view:kind,title:route==='setup-vr'?'VR setup':'Webcam setup',subtitle:null,
-      status:stalled?"We can't see you yet. Check your camera and lighting, or go back.":view.error||view.status||null,notice:null,progress:view.progress??null,locked:kind==='tracking'?null:view.continueEnabled??null,
+      status:stalled?"We can't see you yet.":view.error||view.status||null,notice:null,progress:view.progress??null,locked:kind==='tracking'?null:view.continueEnabled??null,
       noticeAction:null,...(kind==='tracking'?{tracking:view.tracking}:{} )};
     if(kind==='notice')return view.under13Notice?{headline:'You need to be 13 or older to have an AeroBeat account.',detail:'You can keep playing as a guest.'}:
       {headline:view.happyBirthday===true?'Happy Birthday!':'Is this date correct?',detail:[`${MONTHS[view.month-1]??''}${view.day==null?'':` ${view.day},`} ${view.year??''}`,view.error].filter(Boolean).join('\n')};
@@ -96,6 +96,7 @@ export function renderOnboardingV2(kit,route,initial,actions) {
   }
   const ceremony=()=>mode()==='calibration'&&view.autoReturn===true&&!view.error;
   // The host already refreshes framing while it waits for a native measurement.
+  // One short status line: the calibration body pages longer copy behind its arrows, and Back carries the action.
   // That wait is the busy native request itself, so busy does not stop the timer; saving does.
   let waitingSince,stalled=false;
   function updateWait(){
