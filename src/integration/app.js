@@ -762,7 +762,23 @@ function retrySongPreparation() {
   }
   run.preparation.operation.cancel();
   nextSong.clear();
+  // yaseo: a station has moved on while the song failed: Retry joins the song playing now, with fresh requests.
+  if (run.playlist.station) { void retryStation(run); return; }
   void playSong(run);
+}
+async function retryStation(run) {
+  if (run.retrying) return;
+  run.retrying = true;
+  try {
+    const playlist = await getStations().tuneIn(run.playlist.station.id);
+    if (state.run !== run || run.exiting) return;
+    if (!playlist) { backToMenu(); return; }
+    const [map] = playlist.maps;
+    run.queue = [...run.queue.slice(0, run.position), map];
+    run.playlist = { ...playlist, maps: run.queue };
+    run.map = map; run.afterCompletedSong = false;
+    void playSong(run);
+  } finally { run.retrying = false; }
 }
 async function stopHostedForNavigation(run, keepNext) {
   const map = run?.map;
