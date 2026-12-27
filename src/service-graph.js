@@ -11,6 +11,7 @@ import { createBrowserVideoMediaFacade } from "@aerobeat/web-video";
 import { createLockedProductionCvService } from "./production-cv-service.js";
 import { createPrivateGameplayCvService } from "./private-gameplay-cv.js";
 import { tapGameplayCoordinator } from "./xr-capture.js";
+import { webcamFlowSaberGripSlide } from "./gameplay-equipment-records.js";
 import { createMuffledAudioContext } from "./hazard-muffle.js";
 import { createPrivateBeatSaverFetch } from "./private-beatsaver-access.js";
 import { lockedProductionCvProfile } from "./production-cv-profile.js";
@@ -104,7 +105,7 @@ export function createAeroGameServiceGraph(options = {}) {
     hazardMuffle,
     profiles: createAeroPrototypeProfileRegistry(),
     // Tapped so Capture Data can record every judge call (src/xr-capture.js); no behaviour change.
-    gameplay: tapGameplayCoordinator(createAeroGameplaySessionCoordinator({ instanceId, ...(typeof options.reprojectEquipmentPose === "function" ? { reprojectEquipmentPose: options.reprojectEquipmentPose } : {}) })),
+    gameplay: tapGameplayCoordinator(createAeroGameplaySessionCoordinator({ instanceId, flowSaberGripSlide: webcamFlowSaberGripSlide, ...(typeof options.reprojectEquipmentPose === "function" ? { reprojectEquipmentPose: options.reprojectEquipmentPose } : {}) })),
     renderer: createAeroPlayCanvasRenderer()
   });
 }

@@ -1,11 +1,11 @@
 // @ts-check
-// uo78l: webcam athletes hold their fists as if gripping a Quest 3 controller, so the webcam Flow saber
+// uo78l + bwbkg: webcam athletes hold their fists as if gripping a Quest 3 controller, so the webcam Flow saber
 // takes the same held-controller turn about its implied grip as the VR saber does about the real grip.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { equipmentEulerDegreesToQuaternion, multiplyEquipmentQuaternions, resolveSaberCapsule } from "@aerobeat/web-contracts";
 import { createXrCalibration, xrEquipmentFrame } from "../src/xr-equipment-source.js";
-import { gameplayEquipmentRecords } from "../src/gameplay-equipment-records.js";
+import { gameplayEquipmentRecords, webcamFlowSaberGripSlide, webcamSaberWrist } from "../src/gameplay-equipment-records.js";
 import { equipmentConfigDefaults } from "../src/equipment-config-defaults.js";
 import { squareRadialSaberTarget } from "../src/saber-zone-direction.js";
 import { reprojectSplineEquipmentPose } from "../src/spline-equipment-projection.js";
@@ -22,6 +22,15 @@ function vrSaber(hand, gripOrientation, controller) {
   return frame.equipmentPoses.find((pose) => pose.role === `${hand}_wrist`).orientation;
 }
 const gripOffset = vrSaber("left", { x: 0, y: 0, z: 0, w: 1 }, false); // tracked hand: grip * SABER_GRIP_OFFSET
+/** Where the VR held-controller grip sits along its saber (0 hilt end, 1 tip), measured from a real VR frame. */
+const vrGripAlongBlade = (() => {
+  const grip = { position: { x: 0, y: calibration.shoulderHeightM, z: -calibration.hitPlaneDistanceM }, orientation: { x: 0, y: 0, z: 0, w: 1 } };
+  const frame = xrEquipmentFrame({ mode: "flow", grips: { left: grip, right: grip }, calibration, identity: { frameSequence: 1, timestampMs: 0, sourceIdentity: "bwbkg", calibrationId: "c" }, configIdentity: identity, controllers: { left: true, right: true }, depth: true });
+  const pose = frame.equipmentPoses[0], capsule = resolveSaberCapsule(pose), length = Math.hypot(capsule.end.x - capsule.start.x, capsule.end.y - capsule.start.y, capsule.end.z - capsule.start.z);
+  // VR pins anchor X/Y to the grip's measured cell point and Z to its depth; the grip itself sits on the hit plane point.
+  const g = { x: 1.5, y: 1, z: 0 };
+  return ((g.x - capsule.start.x) * capsule.axis.x + (g.y - capsule.start.y) * capsule.axis.y + (g.z - capsule.start.z) * capsule.axis.z) / length;
+})();
 
 for (const hand of /** @type {const} */ (["left", "right"])) {
   test(`${hand} webcam saber matches the VR held-controller saber about the same implied grip`, () => {
@@ -41,8 +50,16 @@ for (const hand of /** @type {const} */ (["left", "right"])) {
       // The held turn only rolls the saber about its blade: the blade (collider axis) still follows the field.
       const axis = resolveSaberCapsule(pose).axis, fieldAxis = rotate(field, { x: 1, y: 0, z: 0 });
       for (const key of ["x", "y", "z"]) assert.ok(Math.abs(axis[key] - fieldAxis[key]) < 1e-9, `${hand} blade axis unchanged`);
-      // The hilt end stays on the measured wrist (the judge requires the anchor to match it).
-      assert.deepEqual(pose.anchor, { x: wrist.x * 4 - 0.5, y: 2.5 - wrist.y * 3, z: 0 });
+      // bwbkg: the full VR grip. The hilt centre sits on the measured wrist and the saber slides VR's offsetCm
+      // toward the tip, as a share of saber length equal to VR's: the VR grip sits at the same point along the blade.
+      const measured = { x: wrist.x * 4 - 0.5, y: 2.5 - wrist.y * 3, z: 0 };
+      const implied = webcamSaberWrist(pose);
+      for (const key of ["x", "y", "z"]) assert.ok(Math.abs(implied[key] - measured[key]) < 1e-12, `${hand} wrist recovered from the slid anchor`);
+      const capsule = resolveSaberCapsule(pose), length = Math.hypot(capsule.end.x - capsule.start.x, capsule.end.y - capsule.start.y, capsule.end.z - capsule.start.z);
+      const along = ((measured.x - capsule.start.x) * axis.x + (measured.y - capsule.start.y) * axis.y + (measured.z - capsule.start.z) * axis.z) / length;
+      assert.ok(Math.abs(along - vrGripAlongBlade) < 1e-12, `${hand} grip sits ${along} along the blade, VR ${vrGripAlongBlade}`);
+      // Projection keeps the slid anchor for the same wrist.
+      for (const key of ["x", "y", "z"]) assert.ok(Math.abs(projected.anchor[key] - pose.anchor[key]) < 1e-12, `${hand} reprojection keeps the slid anchor`);
     }
   });
 }

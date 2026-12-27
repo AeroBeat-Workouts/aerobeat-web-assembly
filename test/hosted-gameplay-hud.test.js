@@ -1,4 +1,5 @@
 // @ts-check
+import { webcamFlowSaberGripSlide } from "../src/gameplay-equipment-records.js";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
@@ -548,13 +549,13 @@ async function existingRecordedFixture() {
     "@aerobeat/web-input", "@aerobeat/web-gameplay", "@aerobeat/web-contracts", "@aerobeat/web-hash",
     "../src/ab-judgement-capture.js", "../src/play-movement-recording.js", "../src/play-movement-replay.js",
     "../src/game-setup-coordinator.js", "../src/equipment-config-defaults.js", "../src/equipment-config.js",
-    "../src/spline-equipment-projection.js", "./movement-store-unit-fixture.js"
+    "../src/spline-equipment-projection.js", "../src/gameplay-equipment-records.js", "./movement-store-unit-fixture.js"
   ].map((specifier) => import(specifier)));
   const dependencies = Object.assign({}, ...modules);
   const names = ["createAeroBodyGridService", "sha256Hex", "canonicalEquipmentConfigIdentityInput", "equipmentConfigDefaults",
     "defaultFlowColliderSettings", "defaultAeroGameSetupSnapshot", "createAeroGameplaySessionCoordinator", "reprojectSplineEquipmentPose",
     "createUnitMovementStore", "createPlayMovementRecorder", "buildAbJudgementCapture", "createResolvedEquipmentPose",
-    "parsePlayMovementCapture", "legacyUnitMovement"];
+    "parsePlayMovementCapture", "legacyUnitMovement", "webcamFlowSaberGripSlide", "slideWebcamSaberAnchor"];
   // Keep numeric fixture records in the SDK's realm: its plain-record contract intentionally rejects foreign VM prototypes.
   const factory = new Function(...names, `${existing.slice(start, end)}\nreturn fixture;`)(...names.map((name) => dependencies[name]));
   return factory();
@@ -563,7 +564,7 @@ async function existingRecordedFixture() {
 test("actual recorded Play replay admits genuine visual_test judgements, hides paused/rebuilding/completed feedback", async () => {
   const { capture, content } = await existingRecordedFixture(), prepared = await prepareRecordedTest(capture, content);
   const f = fixture(); let projector;
-  const gameplay = createAeroGameplaySessionCoordinator({ instanceId: "recorded-test", reprojectEquipmentPose: (value) => projector ? projector(value) : value });
+  const gameplay = createAeroGameplaySessionCoordinator({ flowSaberGripSlide: webcamFlowSaberGripSlide, instanceId: "recorded-test", reprojectEquipmentPose: (value) => projector ? projector(value) : value });
   const source = createRecordedTestPlayback(prepared, { gameplay, durationSeconds: 3,
     leaseSnapshot: () => ({ schema: "aerobeat/media_lease_snapshot", version: 1, ownerInstanceId: "recorded-test", generation: 1, state: "owned", resources: ["audio"] }),
     onFrame: (frame) => { f.game.recordedTestFrame = frame; projector = createFrameSplineEquipmentProjector(frame.binding.equipment, frame.pivots); } });
