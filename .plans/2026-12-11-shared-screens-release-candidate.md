@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**Dec 27, 1:07 AM ET — Station Preview cleared staged review.** 81cf / 0ruxr #1380. The first reviewer compared the release default `f77acfd` rather than the installed UI. Served and staged countdown manifests matched; the actual UI `e07d483` is the exact parent of `b16a2be`. Independent follow-up confirmed unchanged patches and 27/27 Preview checks. No rollback or rebuild. Await installed countdown verification before replacing it.
+
+0cf8 passed six silent comparisons: right-hand Any circle plus three orbs on the affected turn, two-handed chevrons on the outer column only, and unchanged Lane Off with zero orbs. General workouts and fresh review remain; headset acceptance stays open. 1916 passed six offline #2244 desktop and emulated VR cases. bb75 cleared a separate client-only install after the queue, not the server. #495 private rebuild prepared on `53eb3535 + 2f0b6e9e5`.
+
 **Dec 27, 1:01 AM ET — Radio countdown is on Latest Game.** 81cf / 0ruxr #1380. Fresh foreground QA confirmed unchanged patches and intact HUD. Staged emulated VR passed 38/38 versus 36/38 on Comfort. Longest countdown digits dropped from 1,252/1,218 to 1,062/1,112 ms. Pause/exit timestamp warning on both builds remains tracked separately (4xbg7). Installed DcuuOg1U `efe020057` matched four served hashes. Guest had no page errors. Emulated Flow scored 51,100 over 148 judgments. Await da7f’s installed Radio check before replacing it. No physical performance claim.
 
 Next: station Preview BVPO-alN passed 9/9 each desktop, phone and emulated VR plus dry run. Obtain fresh review and install separately. Lane finals DIytTyfU built with four matching hashes; 0cf8 has both builds for six silent comparisons. General workouts still required. Private queue: #2244 first, restage #495 UI `53eb3535` for focus and tooltip fixes, then 4e0kw `a3cb75d16` after station Preview. Rebuild mobile corrections on lane finals.
