@@ -11,6 +11,7 @@ import { createNextSongPreparation, songPreparationWait } from '../src/integrati
 import { preparationFailureDetails } from '../src/integration/song-preparation.js';
 import { createRunRecipe, selectedApiRecipe } from '../src/integration/run-recipe.js';
 import { previewQueue } from '../src/integration/preview-order.js';
+import { songChartChoice } from '../src/integration/preview-screen-model.js';
 import { workoutPlaylist } from '../src/integration/playlist-scores.js';
 
 function deferred() {
@@ -199,7 +200,7 @@ function previewApp(prepareResult = async () => ({ collectionId: 'normal-family'
   const playlist = { id: 'daily', maps: [map] };
   const c = vm.createContext({
     createNextSongPreparation, songPreparationWait, preparationFailureDetails, AbortController, DOMException, console: { warn: (...args) => warnings.push(args) },
-    workoutPlaylist,
+    workoutPlaylist, songChartChoice,
     createRunRecipe, selectedApiRecipe, previewQueue, videoEnabled: () => false, boardKey: value => value?.id ?? null, dataAccountId: () => 'athlete', crypto: globalThis.crypto,
     state: { mode: 'menu', run: null, athleteTier: 'admin' },
     vertical: { route: 'preview', playlist, difficulty: 'auto' },
@@ -361,22 +362,33 @@ test('Preview prep is cleared and not started for inadmissible choices', async (
 
 for (const phase of ['cached', 'inflight']) test(`ordinary Flow to Boxing replaces ${phase} preparation while Workout captures Boxing`, async () => {
   const wait = deferred();
-  const h = previewApp(async () => { if (phase === 'inflight') await wait.promise; return 'ordinary-full-family'; });
+  const h = previewApp(async ({ recipe }) => {
+    if (!recipe && phase === 'inflight') await wait.promise;
+    return recipe ? 'selected-boxing' : 'ordinary-flow';
+  });
   h.c.choices = { mode: 'flow', lane: 'off', knees: false };
   h.preview(); for (let i = 0; i < 8; i++) await turn();
   const owner = h.c.vertical.previewPreparation, original = owner.recipe;
   assert.equal(h.calls[0].options.recipe, undefined);
+  assert.equal(vm.runInContext('nextSong', h.c).ready(owner, map), phase === 'cached');
   h.c.choices = { mode: 'boxing', lane: 'off', knees: false };
-  if (phase === 'cached') { h.preview(); assert.equal(h.c.vertical.previewPreparation, owner); }
+  if (phase === 'cached') h.preview();
+  const previewAtStart = h.c.vertical.previewPreparation;
   const starting = h.start(); await turn(); wait.resolve(); await starting;
-  assert.equal(h.calls.length, 2); assert.equal(h.c.state.run, owner);
+  assert.equal(h.calls.length, 2); assert.notEqual(h.c.state.run, owner);
+  assert.equal(owner.recipe, original);
   assert.equal(original.musicalVariants.mode, 'flow', 'previous frozen snapshot was not mutated');
-  assert.equal(h.c.state.run.recipe.musicalVariants.mode, 'boxing');
+  assert.deepEqual(h.c.state.run.recipe, recipe('boxing'));
   assert.ok(Object.isFrozen(h.c.state.run.recipe)); assert.equal(h.calls[0].options.signal.aborted, true);
-  assert.equal(h.calls[1].options.recipe, undefined, 'ordinary Boxing still omits the selected API recipe');
-  assert.equal(h.calls[1].options.background, false);
+  assert.equal(h.calls[1].options.recipe, h.c.state.run.recipe, 'Boxing requires the selected stance package');
+  assert.equal(h.calls[1].options.background, phase === 'cached');
   assert.equal(h.calls[1].options.signal.aborted, false);
-  assert.deepEqual(h.played, ['ordinary-full-family']); assert.equal(h.consumed.length, 0, 'replacement foreground prepare owns refresh');
+  assert.deepEqual(h.played, ['selected-boxing']);
+  if (phase === 'cached') {
+    assert.equal(h.c.state.run, previewAtStart, 'Workout promotes the replacement Preview owner');
+    assert.equal(h.consumed.length, 1);
+    assert.equal(h.consumed[0][1].preparedSelection, 'selected-boxing');
+  } else assert.equal(h.consumed.length, 0, 'replacement foreground prepare owns refresh');
 });
 
 for (const change of ['playlist', 'recipe', 'settings', 'athlete', 'tier', 'auth', 'profile', 'connection', 'graph', 'host']) test(`actual App cancels Preview on ${change} and ignores its late result`, async () => {
