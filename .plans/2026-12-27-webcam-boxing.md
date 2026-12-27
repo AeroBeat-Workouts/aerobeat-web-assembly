@@ -1,6 +1,6 @@
 # Im Here — webcam Boxing playtest
 
-Dec 27, 5:10 PM ET. One chart-only read on Latest Cr-V8Nw3 validated 164b0. App and hosted sign-out verified. Private DJTBI8jH reached calibrated Preview, then stopped at the machine load limit before gameplay. Chart deletion confirmed. Slot returned to Fever. Await Coordinator approval for a replacement read and quiet comparison window. No hand-fix pass or installation.
+Dec 27, 5:10 PM ET. One chart-only read on Latest Cr-V8Nw3 validated 164b0. App and hosted sign-out verified. Private DJTBI8jH reached calibrated Preview, then stopped at the machine load limit before gameplay. Chart deletion confirmed. Slot returned to Fever. At 5:11 PM ET the Coordinator approved one replacement chart-only read after Fever. Wait for the explicit quiet-window handoff, upload the revised launcher, keep the private chart on Chip through any load stops, and delete it after comparison. No hand-fix pass or installation.
 
 Dec 27, 4:26 PM ET. Next: compare t40nt.1 on private DJTBI8jH against both installed pairs, then independent review. Chip load delayed the approved chart-only read. No hand fix installed. Lobby and separate redesign still outstanding.
 
