@@ -1,5 +1,11 @@
 # Latest shared-screen release candidate
 
+**Dec 27, 12:29 AM ET — Comfort and Video verified in Game. Hazard verified separately.** 81cf / 0ruxr #1380. 06f3 confirmed desktop and emulated VR controls, persistence, paid locks and Video tips. Reviewer f594 passed. Standalone Hazard passed 14 desktop and 8 emulated VR checks. Reviewer 3524 passed. No Demo or physical-headset claim.
+
+Next: da7f checks Radio on staged DcuuOg1U (xydoa `efe020057 + 1c19831`, unchanged UI). The isolated sign validator lacked its sibling v6 reference. Supplying the tracked file passed without changing product code. Check four workouts and obtain fresh independent review before installation. Then verify j0es4 `59dbc301b + b16a2be` separately. bb75 cleared only the unchanged patches with updated pins. Stage 1zyr #495 then 4fbrt #2244 privately for 1916. No server changes.
+
+35d5's scored Results run (`phone-proof-driver/results08.md`) passed navigation and parity. At 320 pixels the card scrolls rather than showing all fields together. Keep the candidate off Latest until Between's depth correction and the resulting stack are checked. Webcam still needs the busy-state Back fix.
+
 **Dec 27, 12:14 AM ET — Comfort installed. Hazard review published separately.** 81cf / 0ruxr #1380. Library passed all 14 desktop and emulated VR tips and four phone changes. Fresh QA verified unchanged x6rzs + yuhzf patches. Six focused checks and four staged workouts passed. Two extra Flow-to-Boxing object identity tests failed on both candidate and base (`.review/comfort26/diagnosis.md`). Installed `2b04383e1 + e07d483` 6a55UUzS matched all four hashes; Guest and emulated Flow passed (53,000 points, 148 judged). The separate 8t3we page `/review/hazard-feedback-3deb8fce1/hazard-feedback.html` matched 309 packaged hashes and three served files. 06f3 has both installed checks.
 
 Next: restack xydoa without losing current avatar motion, then j0es4 separately. The station fixture lacked tomorrow's songs near midnight. `3f7d68c31` pins the test clock. Private vB2ezTJf passed 9/9 each on desktop, phone and emulated VR. Both Radio changes have bb75 approval for unchanged replays only. Keep tn7go private: both builds finished three songs, but the baseline did not reproduce the stall. Await Quest 2. Stage 1zyr separately.
