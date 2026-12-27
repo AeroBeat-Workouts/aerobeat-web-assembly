@@ -5992,7 +5992,8 @@ export class AeroGame extends HTMLElement {
     for (const mode of ["flow", "boxing"]) {
       const pose = this.cameraPoses[mode];
       graph.renderer.setGameplayCameraPose(mode, portrait ? {
-        ...pose, rotationEulerDegrees: { ...pose.rotationEulerDegrees, xPitch: -16 }
+        ...pose, rotationEulerDegrees: { ...pose.rotationEulerDegrees,
+          xPitch: Math.max(gameplayCameraPoseBounds.rotationEulerDegrees.xPitch[0], pose.rotationEulerDegrees.xPitch - (mode === "flow" ? 16 : 11)) }
       } : pose);
     }
     const frame = this.rendererFrame();

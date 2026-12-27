@@ -1,0 +1,51 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { effectivePortraitTrackExtensionWorldUnits } from '../src/portrait-track-coverage.js';
+
+// Exercise the runtime methods up to frame construction without booting the browser.
+const source = readFileSync(new URL('../src/index.js', import.meta.url), 'utf8');
+const extension = source.split('\n  visualTrackExtensionWorldUnits(')[1].split('\n  rendererFrame(')[0];
+const render = source.split('\n  renderGameplay(')[1].split('    const frame = this.rendererFrame();')[0];
+const runtime = Function('effectivePortraitTrackExtensionWorldUnits', `
+  const flatLaneCalibrations = { flow: { cellMetres: .5 }, boxing: { cellMetres: .4 } };
+  const gameplayCameraPoseBounds = { rotationEulerDegrees: { xPitch: [-77.349303, 77.349303] } };
+  const gameplayWorldGrid = { floorY: 0 }, rendererVisualScalesId = () => 0;
+  return { visualTrackExtensionWorldUnits(${extension}, renderGameplay(${render} } };
+`)(effectivePortraitTrackExtensionWorldUnits);
+
+for (const [name, hostedFlat, xrPresentation, widthCssPx, heightCssPx, portrait] of [
+  ['hosted portrait', true, false, 320, 568, true],
+  ['landscape', true, false, 850, 390, false],
+  ['square', true, false, 500, 500, false],
+  ['XR', true, true, 320, 568, false],
+  ['non-hosted', false, false, 320, 568, false]
+]) test(`${name}: gameplay pose and visual track extension`, () => {
+  const applied = {};
+  const renderer = {
+    widthCssPx, heightCssPx, applyProductionCameraPose() {},
+    setGameplayCameraPose(mode, pose) { applied[mode] = pose; },
+    cameraEntity: { getPosition: () => ({ z: 8 }), camera: {
+      nearClip: .1, worldToScreen: ({ z }) => ({ y: z * 100 })
+    } }
+  };
+  const pose = xPitch => ({ position: { z: 8 }, rotationEulerDegrees: { xPitch, yYaw: 2 } });
+  const cameraPoses = { flow: pose(0), boxing: pose(-5) };
+  const app = { ...runtime, hostedFlat, xrPresentation, cameraPoses, equipmentModeForSession: () => 'flow',
+    graph: { renderer, gameplay: { getSnapshot: () => ({ session: {} }) } } };
+  app.renderGameplay();
+  for (const mode of ['flow', 'boxing']) {
+    if (portrait) assert.deepEqual(applied[mode], pose(-16));
+    else assert.equal(applied[mode], cameraPoses[mode]);
+    const previous = effectivePortraitTrackExtensionWorldUnits(1, {
+      widthCssPx, heightCssPx, cameraZ: 8, nearClip: .1, projectNearEdgeY: z => z * 100
+    });
+    assert.equal(app.visualTrackExtensionWorldUnits(1, mode), portrait ? (mode === 'flow' ? 5.4 : 4.75) : previous);
+  }
+  assert.deepEqual(cameraPoses, { flow: pose(0), boxing: pose(-5) });
+  cameraPoses.flow = pose(3);
+  cameraPoses.boxing = pose(-75);
+  app.renderGameplay();
+  assert.deepEqual(applied.flow, pose(portrait ? -13 : 3));
+  assert.deepEqual(applied.boxing, pose(portrait ? -77.349303 : -75));
+});
