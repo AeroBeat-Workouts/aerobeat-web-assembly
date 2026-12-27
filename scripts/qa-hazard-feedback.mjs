@@ -4,6 +4,16 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
+function assertStopped(s) {
+  assert.equal(s.session.state, 'completed', 'native explicit Stop completes the session');
+  assert.equal(s.session.pauseReason, null);
+  assert.equal(s.audio.playing, false, 'Stop silences transport');
+  assert.equal(s.audio.positionSeconds, 0, 'Stop rewinds audio, unlike natural song completion');
+  assert.equal(s.transport.sessionStartRequested, false);
+  assert.equal(s.transport.activeSessionAction, '');
+  assert.equal(s.transport.cvRunning, false);
+}
+
 const root = path.resolve(process.env.BUILD_DIR ?? 'dist-hazard-feedback');
 const out = path.resolve(process.env.OUT ?? 'hazard-proof');
 const origin = 'https://aerobeat-workouts.com/review/hazard-local/';
@@ -45,6 +55,7 @@ try {
         judgements: s.judgements, obstacleOutcomes: s.obstacleOutcomes, hazardOutcomes: s.hazardOutcomes,
         hazardContact: s.hazardContact, authoredHeadingPlan: s.authoredHeadingPlan,
         audio: graph.audio.getClockSnapshot(), renderer: graph.renderer.describe(),
+        transport: { sessionStartRequested: game.sessionStartRequested, activeSessionAction: game.activeSessionAction, cvRunning: graph.cv.running },
         xr: Boolean(game.xrPresentation), input: game.sessionInputKind,
         calibrationId: game.xrPresentation?.playCalibrationId ?? null,
         status: document.querySelector('#status').textContent,
@@ -169,7 +180,7 @@ try {
         await at(2500); await start();
         await record('restart', s => { assert.ok(s.session.timelinePositionMs < 2000, 'restart returns clock to zero'); });
         await page.locator('#stop').click(); await ready();
-        await record('stop', s => assert.equal(s.session.state, 'stopped'));
+        await record('stop', s => { assertStopped(s); assert.equal(s.status, 'Stopped. Start / restart to replay from zero.'); });
       } else {
         await select('mode', 'boxing');
         await fs.writeFile(path.join(out, 'iwer-entry-snapshot.json'), JSON.stringify(await snapshot(), null, 2));
@@ -201,7 +212,8 @@ try {
         }
         await button('left', 'y-button');
         await page.waitForFunction(() => !document.querySelector('aero-game').xrPresentation);
-        await record('y-stop-exit', s => { assert.equal(s.session.state, 'stopped'); assert.equal(s.xr, false); });
+        await ready();
+        await record('y-stop-exit', s => { assertStopped(s); assert.equal(s.xr, false); assert.equal(s.status, 'Exited VR. Start desktop or Play in VR.'); });
       }
       assert.deepEqual(errors, [], 'browser/page errors');
     } catch (e) {

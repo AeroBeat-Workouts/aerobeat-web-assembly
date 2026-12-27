@@ -85,6 +85,22 @@ test("actual hazard factory supplies a fresh native T-pose after each chosen-han
     previousId = snapshot.calibration.calibrationId;
   }
 });
+test("runner requires the explicit native Stop contract, not any terminal state", async t => {
+  const source = await readFile(new URL("../scripts/qa-hazard-feedback.mjs", import.meta.url), "utf8");
+  const helper = source.slice(source.indexOf("function assertStopped("), source.indexOf("\nconst root ="));
+  const check = new Function("assert", `${helper};return assertStopped;`)(assert);
+  const gameplay = createAeroGameplaySessionCoordinator();
+  t.after(() => gameplay.destroy());
+  const stopped = { session: gameplay.stop(10).session, audio: { playing: false, positionSeconds: 0 }, transport: { sessionStartRequested: false, activeSessionAction: "", cvRunning: false } };
+  assert.doesNotThrow(() => check(stopped));
+  for (const bad of [
+    { ...stopped, session: { ...stopped.session, state: "paused_manual" } },
+    { ...stopped, session: { ...stopped.session, pauseReason: "manual" } },
+    { ...stopped, audio: { playing: false, positionSeconds: 40 } },
+    { ...stopped, audio: { playing: true, positionSeconds: 0 } },
+    ...[{ sessionStartRequested: true }, { activeSessionAction: "start" }, { cvRunning: true }].map(fields => ({ ...stopped, transport: { ...stopped.transport, ...fields } }))
+  ]) assert.throws(() => check(bad));
+});
 test("actual VR click handler rejects handled native failure instead of announcing success", async () => {
   const source = await readFile(new URL("../src/hazard-feedback/main.js", import.meta.url), "utf8");
   const marker = '$("vr").onclick = ';
