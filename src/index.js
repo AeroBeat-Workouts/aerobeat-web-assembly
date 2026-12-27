@@ -5723,6 +5723,11 @@ export class AeroGame extends HTMLElement {
     if(camera&&renderer?.debugEnabled)renderer.applyDebugPose();
     else if(camera&&renderer){renderer.activeGameplayCameraMode=presentation;renderer.applyProductionCameraPose();}
     const widthCssPx=Number(renderer?.widthCssPx),heightCssPx=Number(renderer?.heightCssPx);
+    if (this.hostedFlat && !this.xrPresentation && heightCssPx > widthCssPx) {
+      // Meet the near platform rim instead of extending glass across the athlete.
+      const mode = presentation === "flow" ? "flow" : "boxing";
+      return Math.max(0, this.cameraPoses[mode].position.z - 1.30 / flatLaneCalibrations[mode].cellMetres);
+    }
     const cameraZ=Number(renderer?.cameraEntity?.getPosition()?.z),nearClip=Number(camera?.nearClip);
     if(!camera||!Number.isFinite(widthCssPx)||!Number.isFinite(heightCssPx)||widthCssPx<=0||heightCssPx<=0||!Number.isFinite(cameraZ)||!Number.isFinite(nearClip))return configured;
     return effectivePortraitTrackExtensionWorldUnits(configured,{widthCssPx,heightCssPx,cameraZ,nearClip,projectNearEdgeY:(z)=>camera.worldToScreen({x:0,y:gameplayWorldGrid.floorY-.08,z}).y});
@@ -6050,8 +6055,14 @@ export class AeroGame extends HTMLElement {
         equipmentOverride = null;
       }
     }
-    graph.renderer.setGameplayCameraPose("flow", this.cameraPoses.flow);
-    graph.renderer.setGameplayCameraPose("boxing", this.cameraPoses.boxing);
+    // Reveal the platform below the hit plane without changing the calibrated lane.
+    const portrait = laneMode && graph.renderer.heightCssPx > graph.renderer.widthCssPx;
+    for (const mode of ["flow", "boxing"]) {
+      const pose = this.cameraPoses[mode];
+      graph.renderer.setGameplayCameraPose(mode, portrait ? {
+        ...pose, rotationEulerDegrees: { ...pose.rotationEulerDegrees, xPitch: -16 }
+      } : pose);
+    }
     const frame = this.rendererFrame();
     this.syncXrBoxingPresentationConfig(graph, frame.earlySpawnDistanceWorldUnits !== undefined);
     // Both Play and Test use the same scored-hit aftermath frame and the same
