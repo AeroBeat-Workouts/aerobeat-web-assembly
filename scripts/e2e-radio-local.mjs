@@ -53,7 +53,7 @@ const API = 'https://api.aerobeat-workouts.com';
 const STATION = 'warm-up-wave', STATION_NAME = 'Warm-Up Wave';
 const only = flag('only');
 // --only regular: play the local song outside Radio, pause, resume, and run the same warm-up check after the 3-2-1.
-if (only !== undefined && only !== 'quit' && only !== 'regular') { console.log(`FAIL setup :: unknown --only ${only}; "quit" and "regular" are supported`); process.exit(1); }
+if (only !== undefined && !['quit', 'regular', 'shots'].includes(only)) { console.log(`FAIL setup :: unknown --only ${only}; "quit", "regular" and "shots" are supported`); process.exit(1); }
 /** The self-check always uses the full run's song length. */
 const QUIT_ONLY = only === 'quit' && !flag('self-check');
 /** --only shots: join, then capture the settled Up Next and Playing screens of the first whole slot, and stop. */
