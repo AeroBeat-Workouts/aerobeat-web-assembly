@@ -1,5 +1,9 @@
 # Im Here — webcam Boxing playtest
 
+Dec 27, 3:30 PM ET. 41lzj installed BjmESxMs. Signed synthetic webcam measured and reached Expert Boxing play after correcting a fixture variant mismatch. Two load stops, app and hosted logout verified both times. Quiet window started Radio first. No claim yet for a song switch on Latest. Tracker 4e22: cam-radio, cam-transition, cam-hand-fix.
+
+Separate t40nt.1 candidate DJTBI8jH pins Content f991d31b5 on this same product base. Supplier preparation and production build passed. No layout or calibration redesign included. Compare both 164b0 pairs on installed and private builds before independent review and any handoff.
+
 Dec 27, 3:17 PM ET. Publisher confirmed 9gv31 live. 41lzj #2450 candidate a710bfd47 / BjmESxMs: private synthetic camera Expert Flow completed the first song and played the second. No legacy card or T-pose cue in 7,018 observed frames, including tracking recovery. Seven focused passes. Broader calibration group: 151 passed, 21 failed in existing host fixtures. Independent reviewer a6d99239-e696-46c4-baab-00adb03a713c verified running then returned GO. Radio and lobby share the guard but were not directly played. Slot returned to 81cf. Await bb75 install decision and Pro window. Next: verify installed pin before signed camera exercise and chart checks.
 
 Dec 27, 2:44 PM ET. bb75 gave GO for 9gv31 plain 0ee2da331 (Bhv1KtFC). Private reload required Next and new measurement; VR reused setup. Independent reviewer 1e0cccdd-2c18-4be3-8c7a-a0b94871a23d confirmed running then returned GO. Publisher has slot 2. Await installed verification.
