@@ -1,5 +1,11 @@
 # Latest shared-screen release candidate
 
+**Dec 27, 12:43 AM ET — Both Radio candidates passed four staged workouts each. Neither installed yet.** 81cf / 0ruxr #1380. Guest, simulated camera and emulated VR checks passed on DcuuOg1U and BVPO-alN. Countdown dry run passed. Next: da7f checks Radio and station Preview. Require fresh independent review, then install and verify each separately. Current Latest remains 6a55UUzS.
+
+Private builds: 1916 has #495 BVQxED3W and #2244 BYDLolod for serial offline tests. 35d5 has corrected Between oENrkqDl (`034e03d`) for rendered phone checks. Results `74de0a9`, Webcam `5f8cff056 + 04a1e88` and signed `0dd81aefc + 1491204` are pushed to private branches only. All 15 signed changes match the previous patches and preserve Back during calibration. These builds await capacity and final base selection. No approval inferred from a replay.
+
+Lane finals bxmym + 83k2a: bb75 approved the pair after j0es4 and before phone corrections, subject to staged checks, fresh QA and the three lane workouts (one-handed right, two-handed, lane Off). Private `50a4d08fe + 0170fcf + e447a7ba` preserves the current avatar and Radio patches. Both renderer changes replayed unchanged. Assembly source and test patch ID matches `51f1d8c55`. Check one-handed circles, two-handed outer columns and turns off on the real build before publication.
+
 **Dec 27, 12:29 AM ET — Comfort and Video verified in Game. Hazard verified separately.** 81cf / 0ruxr #1380. 06f3 confirmed desktop and emulated VR controls, persistence, paid locks and Video tips. Reviewer f594 passed. Standalone Hazard passed 14 desktop and 8 emulated VR checks. Reviewer 3524 passed. No Demo or physical-headset claim.
 
 Next: da7f checks Radio on staged DcuuOg1U (xydoa `efe020057 + 1c19831`, unchanged UI). The isolated sign validator lacked its sibling v6 reference. Supplying the tracked file passed without changing product code. Check four workouts and obtain fresh independent review before installation. Then verify j0es4 `59dbc301b + b16a2be` separately. bb75 cleared only the unchanged patches with updated pins. Stage 1zyr #495 then 4fbrt #2244 privately for 1916. No server changes.
