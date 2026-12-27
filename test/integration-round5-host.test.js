@@ -1085,7 +1085,8 @@ function signedPhone(t) {
   c.auth.signedIn = true;
   t.after(() => c.round5Host.dispose());
   return { ...f, click(name) { const p = f.part(name); assert.ok(p, name); p.onSelect(p); },
-    rotate() { Object.assign(viewport, { width: 810, height: 412 }); c.framingRefresh(); } };
+    rotate() { Object.assign(viewport, { width: 810, height: 412 }); c.framingRefresh(); },
+    resize(width, height) { Object.assign(viewport, { width, height }); c.framingRefresh(); } };
 }
 
 test('Create reframing retains the open upload and typed link', t => {
@@ -2758,4 +2759,24 @@ test('irbkq: phone Requests survives portrait->desktop->portrait reframing', asy
   assert.equal(c.round5Host.screen, settings);
   assert.ok(f.part('social-card-other'), 'Requests kept on desktop');
   assert.ok(!f.part('social-card-pal'), 'Friends list not shown instead');
+});
+
+test('wh2sy: desktop Requests survives a desktop window resize', async t => {
+  const f = signedPhone(t), c = f.context;
+  f.rotate();
+  c.auth.api.friends = { async list() { return { friends: [{ athleteId: 'pal', handle: 'Pal' }], incoming: [{ athleteId: 'other', handle: 'Sam' }] }; } };
+  c.probe.showRound5('settings-friends');
+  await new Promise(resolve => setImmediate(resolve));
+  const requests = f.part('social-requests');
+  requests.onSelect(requests);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.ok(f.part('social-card-other'));
+  const settings = c.round5Host.screen;
+  for (const size of [[1600, 1000], [1280, 800], [1600, 1000]]) {
+    f.resize(...size);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(c.round5Host.screen, settings);
+    assert.ok(f.part('social-card-other'), `Requests kept at ${size.join('x')}`);
+    assert.ok(!f.part('social-card-pal'), `Friends list not shown at ${size.join('x')}`);
+  }
 });
