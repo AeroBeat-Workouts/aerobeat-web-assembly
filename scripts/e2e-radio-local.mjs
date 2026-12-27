@@ -237,7 +237,10 @@ if (SONGPREVIEW) {
 
 const distFlag = flag('dist');
 const root = path.resolve(repo, typeof distFlag === 'string' ? distFlag : 'dist-integration');
-if (!existsSync(path.join(root, 'integration.html'))) { console.log(`FAIL setup :: build first; no integration.html in ${root}`); process.exit(1); }
+/** --served <url>: the installed page (e.g. https://www.aerobeat-workouts.com/review/latest-game/) with the same local fixture API. */
+const servedFlag = flag('served');
+const SERVED = typeof servedFlag === 'string' ? new URL(servedFlag.endsWith('/') ? servedFlag : `${servedFlag}/`) : null;
+if (!SERVED && !existsSync(path.join(root, 'integration.html'))) { console.log(`FAIL setup :: build first; no integration.html in ${root}`); process.exit(1); }
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json', '.ico': 'image/x-icon', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.glb': 'model/gltf-binary', '.ttf': 'font/ttf', '.woff2': 'font/woff2' };
 const y4mFlag = flag('y4m');
 const y4m = path.resolve(typeof y4mFlag === 'string' ? y4mFlag : path.join(process.env.HOME ?? '', 'aerobeat-latest/held-tpose.y4m'));
@@ -258,7 +261,8 @@ const server = http.createServer(async (req, res) => {
 });
 const port = Number(flag('port') ?? 5173);
 await new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, 'localhost', () => resolve(undefined)); });
-const origin = `http://localhost:${port}`;
+const origin = SERVED ? SERVED.origin : `http://localhost:${port}`;
+const pageUrl = SERVED ? `${SERVED.href}integration.html` : `${origin}/review/integration/`;
 
 // Fixture API. dayStart puts the first slot an hour into the station day; skew moves the server clock.
 const schedule = makeSchedule(Date.now() - FIRST_SLOT_SEC * 1000 - 60_000);
@@ -305,12 +309,13 @@ const chromiumFlag = flag('chromium');
 const gl = flag('gpu') ? ['--use-angle=vulkan', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
 const browser = await chromium.launch({ headless: !flag('headed'), ...(typeof chromiumFlag === 'string' && { executablePath: chromiumFlag }),
   // The resolver rule backs up the request routing: no name but localhost resolves.
-  args: [...gl, ...(FLAT ? ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', `--use-file-for-fake-video-capture=${y4m}`] : []), '--mute-audio', '--autoplay-policy=no-user-gesture-required', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost'] });
+  args: [...gl, ...(FLAT ? ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', `--use-file-for-fake-video-capture=${y4m}`] : []), '--mute-audio', '--autoplay-policy=no-user-gesture-required', `--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost${SERVED ? `, EXCLUDE ${SERVED.hostname}` : ''}`] });
 const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, serviceWorkers: 'block', ...(FLAT && { permissions: ['camera'] }),
   ...(PHONE && { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }) });
 const cors = { 'access-control-allow-origin': origin, 'access-control-allow-headers': 'authorization,content-type', 'access-control-allow-methods': 'GET,POST,PUT,DELETE,OPTIONS' };
 await context.route(/.*/, async route => {
   const request = route.request(), url = new URL(request.url());
+  if (SERVED && url.origin === origin && url.pathname.endsWith('/__radio-e2e.zip')) return route.fulfill({ status: 200, contentType: 'application/zip', body: zip });
   if (url.origin === origin || url.protocol === 'data:' || url.protocol === 'blob:') return route.continue();
   if (SONGPREVIEW && url.origin === 'https://cfcdn.beatsaver.com' && url.pathname.endsWith('.mp3')) {
     mp3Requests.push(url.href);
@@ -450,7 +455,7 @@ const shot = name => page.screenshot({ path: path.join(outDir, `${name}.png`), t
   .then(() => inXr ? eyeShot(name) : undefined);
 
 async function open() {
-  await page.goto(`${origin}/review/integration/`, { waitUntil: 'load', timeout: 120_000 });
+  await page.goto(pageUrl, { waitUntil: 'load', timeout: 120_000 });
   if (!await until(() => /** @type {any} */ (window).__integration?.menu && /** @type {any} */ (window).__integration.round5.route && /** @type {any} */ (window).__integration.game.graph, null, 180_000)) throw new Error('page did not boot');
   const tier = await page.evaluate(() => /** @type {any} */ (window).__integration.setApiToken('e2e-radio-dummy-token'));
   assert.equal(tier, 'paid', 'fixture athlete tier');
