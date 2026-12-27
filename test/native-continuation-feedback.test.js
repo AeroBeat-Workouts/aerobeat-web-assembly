@@ -131,6 +131,22 @@ function fixture({ xr = true, prepared: hasPrepared = true } = {}) {
 }
 const ended = (f) => f.events.filter((event) => event?.type === "aerobeat-hosted-play-end");
 
+// tn7go: the track and sabers must not vanish while the next VR song is set up, nor stay up when none follows.
+for (const [name, options, reason, kept] of [
+  ["a ready next VR song keeps the finished scene", { xr: true, prepared: true }, "completed", true],
+  ["the last VR song hides it", { xr: true, prepared: false }, "completed", false],
+  ["leaving a VR song hides it", { xr: true, prepared: true }, "host", false],
+  ["flat play hides it", { xr: false, prepared: true }, "completed", false]
+]) test(`hosted song end: ${name}`, async () => {
+  const f = fixture(options), parks = []; let released = 0;
+  f.graph.renderer.parkHosted = value => parks.push(value?.keepScene === true);
+  f.graph.renderer.releaseHostedScene = () => { released++; };
+  if (reason === "completed" && options.prepared) { f.frame(); await f.flush(); }
+  if (!parks.length) await f.game.endHostedPlay(reason);
+  assert.deepEqual(parks, [kept]);
+  assert.equal(released, reason === "completed" ? 0 : 1, "every other end also drops a scene kept earlier");
+});
+
 // Real Game display loop and hosted end; input and score snapshots are synthetic.
 // Start with a prepared collector, not device acquisition or a live scoring session.
 for (const xr of [false, true]) test(`hosted ${xr ? 'XR' : 'camera'} publishes post-advance Fever for converted Flow, Boxing and Mixed`, async t => {
