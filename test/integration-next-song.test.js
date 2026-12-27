@@ -11,6 +11,7 @@ import vm from "node:vm";
 import { createHash } from "node:crypto";
 import { collectionBatch } from "../src/integration/library-import.js";
 import { backgroundSongTask, createNextSongPreparation, NEXT_SONG_LOOKAHEAD_DELAY_MS, songPreparationWait } from "../src/integration/next-song.js";
+import { songChartChoice } from '../src/integration/preview-screen-model.js';
 import { createRunRecipe, selectedApiRecipe, applyRunAuthoredSelection } from '../src/integration/run-recipe.js';
 import { createSongPreparation, preparationFailureDetails } from '../src/integration/song-preparation.js';
 import { playCountdown } from '../src/play-countdown.js';
@@ -437,7 +438,7 @@ function producedHostRun({ auth = { athlete: null }, posted, xr = false, hostedA
     request: requestRecent });
   const api = vm.runInNewContext(`let starting = false; ${artwork}; ${week}; ${identity}; ${closeCalibration}; ${source}; ${recovery}; ${sync}; ${ending}; ${back}; ${endHandler}; ${homeTheme};
     ({startRun, playDownloaded, playSong, retrySongPreparation, skipPreparingSong, stopHostedForNavigation, exitActiveWorkout, endWorkout, backToMenu, refreshSongPreparation, flatGameView, syncBetween, syncFlatGameplay});`, {
-    ...timers, playCountdown, NEXT_SONG_LOOKAHEAD_DELAY_MS, songPreparationWait, AbortController, workoutVideo: async () => null, console: { warn() {}, error() {} }, createRunRecipe, selectedApiRecipe, applyRunAuthoredSelection, createSongPreparation, preparationFailureDetails, DOMException,
+    ...timers, songChartChoice, playCountdown, NEXT_SONG_LOOKAHEAD_DELAY_MS, songPreparationWait, AbortController, workoutVideo: async () => null, console: { warn() {}, error() {} }, createRunRecipe, selectedApiRecipe, applyRunAuthoredSelection, createSongPreparation, preparationFailureDetails, DOMException,
     rememberRecent, fullPlaylistRun, workoutPlaylist, saveGuestScore, leaderboardRun, songBoard, songPosts: new Map(), completedWorkout, workoutBoard, workoutGrade, sessionBoards: new Map(),
     boardKey: playlist => playlist.id, publicBoard: { reset() {} }, songBoards: { reset() {} }, feverEnvelope() {},
     completionKey, completion,
@@ -2007,7 +2008,7 @@ test('captured manual difficulty crosses actual host/API DTO into the exact publ
       return f.game.prepareConvertedSong(bundle, song, source, options);
     } }
   });
-  const request = vm.runInNewContext(`(${callback})`, { selectedApiRecipe, effectiveAthleteDifficulty, initialPreparedDifficulty,
+  const request = vm.runInNewContext(`(${callback})`, { songChartChoice, selectedApiRecipe, effectiveAthleteDifficulty, initialPreparedDifficulty,
     apiContent: { isApiSong: () => true, prepare }, game: f.game, menu: null });
   const cases = [1, 2, 3, 4, 5].map(difficulty => ({ difficulty, mode: 'mixed', lane: 'off' }));
   cases.push({ difficulty: 5, mode: 'flow', lane: 'off' }, { difficulty: 5, mode: 'boxing', lane: 'off' },
