@@ -1,6 +1,7 @@
 # Hazard feedback review page
 
-Status: run3 passes ten main desktop hazard cases, then exposes stale simulator calibration on LEFT. Minimal chosen-hand repair and native recalibration regression pass, alongside XR lane metadata repair. Ready for parent full-suite rebuild/rerun and visual review. Not accepted or published.
+Status: source repairs through 3deb8fce1 are pushed. Spark B build5 passes; full native desktop plus stereo IWER run5 is in progress. This build includes fresh chosen-hand calibration, corrected exact Stop assertions and readable sidebar instructions. Fresh built review and publication remain pending. Not accepted or published.
+Next check: collect parent job bash-484 and inspect proof5 results/screenshots. Keep source-only, local-built, installed and physical Quest results distinct.
 Owner: pico/session-06f3d9d1-7928-4bf7-9598-040351850733.
 Bead: aerobeat-web-assembly-8t3we (assigned to owner).
 Branch: review/06f3-hazard-feedback, base c480f087b.
