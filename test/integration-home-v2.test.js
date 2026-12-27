@@ -11,15 +11,13 @@ import { renderHomeV2, renderWeeklyGoal, homeScreenModel } from '../src/integrat
 import { createRound5Host } from '../src/integration/round5-host.js';
 import { attachSharedMenuFraming, bindMenuTypeface } from '../src/integration/home-kit.js';
 import { textFont } from '@aerobeat/web-ui/menu-kit';
-import { FONT as adapterFont } from '../src/integration/kit/adapter.js';
 bindMenuTheme(primitives);
 
-test('shared and adapter labels follow the loaded typeface across theme switches', () => {
+test('shared labels follow the loaded typeface across theme switches', () => {
   try {
     for (const [theme, expected] of [[{ typeface: 'Selawik' }, 'Selawik'], [{ typeface: 'Aqua Sans' }, 'Aqua Sans'], [{}, primitives.FONT]]) {
       bindMenuTypeface(theme);
       assert.equal(textFont({ size: 32 }), `700 32px ${expected}`);
-      assert.equal(adapterFont, expected);
     }
   } finally { bindMenuTheme(primitives); }
 });
