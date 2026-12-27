@@ -744,6 +744,15 @@ async function lockStepRun() {
   await shot('lockstep-pause');
   const pausedKeys = await visible();
   step('Radio Pause has no Next song', !pausedKeys.includes('pause-next') && pausedKeys.includes('pause-resume') && pausedKeys.includes('pause-exit'), pausedKeys.filter(k => /^pause-/.test(k ?? '')).join(','));
+  if (FLAT) {
+    // The same paused Pause reframed as a portrait phone: the shown actions stack with no empty row.
+    await page.setViewportSize({ width: 390, height: 844 }); await sleep(3000);
+    await shot('lockstep-pause-phone');
+    const rows = await page.evaluate(() => [.../** @type {any} */ (window).__integration.round5.kit.items].filter(i => i.alive && !i.removing && /^pause-(resume|restart|next|recalibrate)$/.test(i.key ?? i.name)).map(i => [i.key ?? i.name, Math.round(i.y), Math.round(i.h)]).sort((a, b) => a[1] - b[1]));
+    const pitch = rows.slice(1).map((r, i) => r[1] - rows[i][1]);
+    step('phone Pause stacks its three actions evenly, with no empty row', rows.length === 3 && pitch.every(d => Math.abs(d - pitch[0]) <= 1), JSON.stringify(rows));
+    await page.setViewportSize({ width: 1280, height: 720 }); await sleep(3000);
+  }
   // The next slot's song is not on this fixture server: its load fails.
   await page.evaluate(() => { const x = /** @type {any} */ (window).__integration; x.stations.useLibrarySong(null); if (x.state.run) x.state.run.stationNext = null; });
   skewMs = skewInto(schedule, 1, 30, Date.now());
