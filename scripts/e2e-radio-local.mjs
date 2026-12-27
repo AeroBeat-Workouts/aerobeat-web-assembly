@@ -58,6 +58,8 @@ const only = flag('only');
 if (only !== undefined && !['quit', 'regular', 'songpreview'].includes(String(only))) { console.log(`FAIL setup :: unknown --only ${only}; "quit", "regular" and "songpreview" are supported`); process.exit(1); }
 const SONGPREVIEW = only === 'songpreview';
 const PHONE = Boolean(flag('phone'));
+/** --only songpreview --vr: the same check in the emulated headset (IWER). */
+const SP_VR = SONGPREVIEW && Boolean(flag('vr')) && !PHONE;
 if (PHONE && !SONGPREVIEW) { console.log('FAIL setup :: --phone is only for --only songpreview'); process.exit(1); }
 /** A fixture BeatSaver version hash (40 hex). */
 const fixtureHash = n => n.toString(16).padStart(40, 'a');
@@ -325,7 +327,7 @@ await context.route(/.*/, async route => {
   apiLog.push({ at: Date.now(), method: request.method(), path: url.pathname, status });
   return route.fulfill({ status, headers: cors, contentType: 'application/json', body: JSON.stringify(reply) });
 });
-if (SONGPREVIEW) { /* mouse or touch page: no headset, no camera */ }
+if (SONGPREVIEW && !SP_VR) { /* mouse or touch page: no headset, no camera */ }
 else if (!FLAT) {
   const iwer = process.env.AEROBEAT_IWER ?? path.join(repo, '../aerobeat-theme-frutiger-aero/node_modules/iwer/build/iwer.min.js');
   await context.addInitScript({ content: `${readFileSync(iwer, 'utf8')}\n;(() => { const d = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime({ forceInstall: true }); window.__xrDevice = d; })();` });
@@ -435,7 +437,7 @@ async function open() {
 }
 /** Body setup in the emulated headset (arms out, squeeze), ending on Home. */
 async function setup() {
-  if (SONGPREVIEW) return pointerSetup();
+  if (SONGPREVIEW && !SP_VR) return pointerSetup();
   if (FLAT) return flatSetup();
   await sleep(3000);
   if (await route() === 'home' && !await ready('setup-vr', 8000)) return;
