@@ -18,6 +18,16 @@ Drawing and judging share one settings object, `src/knee-strike-tuning.js` (`def
 
 The tuning page (`knee-tuning.html`) runs the real game with a generated beat and simulated webcam hands. It needs no sign-in, sends no production requests and saves nothing. Choose Flow or Boxing, a difficulty and Auto Great, Good or Miss, then press Start, or use Play in VR on a headset (A / B move the rings earlier or later, X changes difficulty). Copy settings gives the JSON to hand back. Build it with `npx vite build -c vite.knee-tuning.config.js` into `dist-knee-tuning/` after staging suppliers.
 
+## Hazard feedback review page
+
+`hazard-feedback.html` runs the real renderer and gameplay with a 40-second, silent original synthetic chart. It uses the knee-tuning page's isolated settings and simulated webcam hands. No sign-in, production requests or saved settings are needed. Start / restart desktop replays from zero; Stop ends the run. Choose Flow or Boxing only, and Deliberate contact or Avoid for desktop hazards. Hits start at 3 seconds. Flow walls arrive at 5 and 10 seconds, bombs at 7, 12 and 17. Boxing has a squat at 5 seconds and left/right weaves at 10 and 15.
+
+One-handed Off / LEFT / RIGHT uses the game's native modifier. As in the real game, LEFT / RIGHT remove avoidance hazards; use Off to review wall/bomb feedback. Boxing lane changes run in VR only: left at 22.5 seconds and right at 32.5, with final hooks before each cue. The normal chosen-hand turn-final conversion remains active. Desktop does not fake lane turning.
+
+Play in VR uses genuine tracked head and hands, not the desktop simulation. Hold the game's T-pose to calibrate. A restarts, B switches Flow / Boxing, X cycles Off → LEFT → RIGHT, and Y stops and exits VR. Changing mode or hand restarts the chart. The desktop contact selector never affects VR. The chart is silent, so this page cannot prove audible music muffling. Physical Quest behavior still requires headset testing.
+
+After staging suppliers, build with `npx vite build -c vite.hazard-feedback.config.js` into `dist-hazard-feedback/`. Serve that folder over localhost for desktop or an approved HTTPS origin for WebXR, then open `hazard-feedback.html`. Source regression: `node --test test/hazard-feedback.test.js`.
+
 ## Cover completion checks
 
 Home, Search, Library and Preview use the same completion history. Finishing a song alone or in a playlist counts at any score, mode or difficulty. A playlist requires one complete run. A check means a confirmed finish. Missing history or an unavailable service cannot earn a check.

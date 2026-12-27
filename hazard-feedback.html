@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' blob: data:; connect-src 'self' blob: data:; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; form-action 'none'">
+  <title>AeroBeat hazard feedback review</title>
+  <style>
+    body{margin:0;display:grid;grid-template-columns:minmax(0,1fr) 320px;block-size:100dvb;font:14px/1.5 system-ui;background:#0c1820;color:#eaf4f8}main{min-inline-size:0;block-size:100dvb}aside{overflow:auto;padding:16px}h1{font-size:20px}h2{font-size:16px}label{display:block;margin-block:12px}select,button{font:inherit;padding:8px;border-radius:6px;border:1px solid #45616e;background:#15303c;color:#eaf4f8}button{cursor:pointer;margin-block:4px}small{display:block;color:#a9c1cc}.warn{color:#ffd166}@media(max-width:800px){body{grid-template-columns:1fr;grid-template-rows:60dvb auto;block-size:auto}main{block-size:60dvb}}
+  </style>
+</head>
+<body><main></main><aside id="panel">
+  <h1>Hazard feedback</h1>
+  <small>Real game, silent original chart. No sign-in, production requests or saved settings. Desktop uses simulated body landmarks; VR uses your tracked head and hands.</small>
+  <label>Mode <select id="mode"><option value="flow">Flow</option><option value="boxing">Boxing only</option></select></label>
+  <label>One-handed <select id="hand"><option value="">Off</option><option value="left">LEFT</option><option value="right">RIGHT</option></select></label>
+  <small>As in the game, one-handed removes avoidance hazards. Use Off for walls and bombs; LEFT / RIGHT for Boxing turn-final hits.</small>
+  <label>Desktop hazards <select id="contact"><option value="contact">Deliberate contact</option><option value="avoid">Avoid</option></select></label>
+  <label><input type="checkbox" id="turns" checked> Boxing lane changes in VR</label>
+  <button id="start" disabled>Start / restart desktop</button> <button id="vr" disabled>Play in VR</button> <button id="stop" disabled>Stop</button>
+  <p id="status" role="status">Loading real game…</p>
+  <h2>40-second sequence</h2>
+  <p>Hits from 3 s. Flow: walls at 5 / 10 s, bombs at 7 / 12 / 17 s. Boxing: squat at 5 s, weave left at 10 s, weave right at 15 s. Left turn at 22.5 s, right turn at 32.5 s, with final hooks before each cue.</p>
+  <h2>VR controls</h2>
+  <p>Hold a T-pose for the game's calibration. A restarts; B switches Flow / Boxing; X cycles Off → LEFT → RIGHT; Y exits VR. Mode / hand changes restart the chart. Follow the lane arrows; use tracked hands to hit and move your head to dodge.</p>
+  <small>Desktop has no simulated lane turning. The contact selector never controls VR tracking. This silent page can show visual feedback and haptics, but cannot demonstrate audible music muffling.</small>
+</aside><script type="module" src="/src/hazard-feedback/main.js"></script></body>
+</html>
