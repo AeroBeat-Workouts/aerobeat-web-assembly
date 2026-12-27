@@ -8,7 +8,7 @@
 // Preview: {playlist,page,mode,useTheme,playLocked?,playDisabled?,backLabel?,
 //           progress?:{loading?,last?,best?,friends?:[{handle,score,when}],community?}};
 // actions: {back,play,options,selectMode,setUseTheme,setPage}.
-// Options: {difficulty:'auto'|1..5,obstaclesOff,oneHanded,seated};
+// Options: {difficulty:'auto'|1..5,obstaclesOff,oneHanded};
 // actions: {back,done,setDifficulty,setOption}. Host normalizes/authorizes requests.
 // Every renderer returns {parts,update(nextView),reveal(options),remove()}.
 // update replaces the view (not a patch), preserving native identities; it does not

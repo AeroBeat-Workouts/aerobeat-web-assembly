@@ -3,20 +3,21 @@
 Status: in progress
 Owner: pico/session-06f3d9d1-7928-4bf7-9598-040351850733
 Coordinator: pico/session-bb753827-0df8-4e8c-ab91-f9a08e21b1d1
-Bead: aerobeat-web-assembly-x9vy5
+Bead: aerobeat-web-assembly-x9vy5 / GitHub #2467
+Follow-up: aerobeat-web-assembly-iv6ki (pre-existing test fixtures; open, not assigned to this implementation slice)
 Branch: fix/06f3-remove-seated
 Goal round cap: Maximum safe integer
 
 ## Current decision and next check
-Remove Seated from the shared menu and client chart requests. Saved Seated choices become standard. Keep other modifiers and desktop/VR layouts unchanged. Capture the real before state before changing product source. Latest publisher 81cf supplies the integration base; origin/main ecf784e23 does not contain the modern integration route.
+Product removal and migration are committed/pushed as e2f6e3bb1, with regression tests in 3ee41cf49. The exact-source Chip Vite build passes and installed desktop/stereo before captures are retained. At 3:29 PM ET bb75 began a Chip quiet window for 4e22: start no builds or browsers until bb75 explicitly releases it. Both owned Chip jobs finished before this direction; slot 1 is free. Next acceptance check: native desktop/stereo after-build saved-choice migration, then fresh artifact review. Publisher supplied installed Assembly 0ee2da331/UI 1c38e6c as source base; product commits stay separate from pins for current integration.
 
-Derrick approved this slice December 27 through bb75. Single-hand grid behavior and one-arm webcam calibration are discussion only. Existing server charts must not be deleted. Backend3 owns stopping future Seated generation.
+Derrick approved this slice December 27 through bb75. Single-hand grid behavior and one-arm webcam calibration are discussion only. Backend3 confirmed Seated is a runtime-only transform: no backend generation jobs exist to stop, and no server chart objects need deletion.
 
 ## Tasks
-1. In progress: establish current integration source and capture before desktop/VR. Claim x9vy5 and checkpoint this plan before consequential edits.
-2. In progress: diagnose single-hand column collapse and propose full-grid active-hand play plus 2–3 one-arm calibration choices. Research child 4e037b95-daeb-4208-ae9a-227ea1369c13 verified running; read-only, no product edits.
-3. Pending: remove Seated menu/request paths and normalize old persisted selections to standard. Add focused regressions for saved settings, playlists and chart selectors as applicable.
-4. Pending: test actual built desktop and stereo IWER states, compare before/after with diff artifacts, and obtain fresh independent artifact review.
+1. Complete: established installed integration source, claimed x9vy5 and pushed plan checkpoint cc301483d before product edits.
+2. Complete: researched single-hand column collapse and three calibration choices; proposals sent to bb75, no implementation. Research child 4e037b95 finished read-only.
+3. Complete: removed Seated menu/request paths and normalized old choices to standard. Regression child 433b87cd committed six test suites as 3ee41cf49; parent committed product/docs e2f6e3bb1. Both pushed.
+4. In progress: capture installed before desktop/stereo, test actual built desktop and stereo IWER states, compare before/after with diff artifacts, and obtain fresh independent artifact review.
 5. Pending: hand off owned commits to publisher, verify affected Latest surfaces, update documentation and close/push records.
 
 ## Validation and gates
@@ -38,4 +39,14 @@ Correct any affected user-facing Seated instructions. Record the behavior change
 ## Results
 - Claimed x9vy5 with exact Lead session.
 - Canonical assembly main has extensive foreign edits; isolated worktree protects them.
-- Requested exact current base from publisher; Backend3 coordination and GitHub mirror requested.
+- Publisher supplied exact installed base and read-only Chip font27 supplier template. Isolated scratch: /mnt/dsh-volume/aerobeat-06f3-seated; no template writes, remotes or forwarded agent.
+- Local Options suite passes 11/11. Exact pinned Chip dependencies installed successfully. Fixed six-suite run: 339 pass, 51 fail, 1 skipped. Original installed-base source/tests: 338 pass, the same 51 failures, 1 skipped. Failures are stale fixture bindings/expectations, not newly introduced by this patch. Follow-up iv6ki records them; full suite is NOT called green. Test child is checking the focused new assertions.
+- Vite integration build of e2f6e3bb1 exits 0 after restoring exact fixed source. Dist: /mnt/dsh-volume/aerobeat-06f3-seated/game/aerobeat-web-assembly/dist-seated. Job bash-253 completed; no process remains active.
+- Before capture bash-239 failed on a runner assertion: public preview snapshot does not expose lock state. Fixed runner inspects real native control locks. Replacement bash-242 passes desktop and genuine stereo IWER, errors empty, actual Seated row present. Parent opened both images. Retained /media/derrick/gambit-sdxc/aerobeat-06f3/seated-removal/before/. No physical Quest claim.
+- Next command after bb75 releases quiet window: on Chip under shared flock/load<5, run qa-remove-seated-after.mjs with BUILD_DIR=game/aerobeat-web-assembly/dist-seated OUT=after, IWER_JS and CHROME as in before command. Do not run before explicit release.
+- Both ordinary children finished. Hourly timer schedule-143 remains armed.
+- Research: content runtime e447a7b maps one-hand targets into one column and mirrors opposite-hand placement. A future Flow fix must remove both geometry rewrites, preserve timing/direction and retain recovery thinning. Not implemented.
+- Calibration proposals: explain existing selected-arm half-T; add a comfortable-reach sweep for athletes unable to extend; optionally reuse a compatible saved setup after live tracking validation. Fresh webcam selection currently still requires calibration. No new methods or comfort claims implemented.
+- Tracker steward mirrored x9vy5 as GitHub #2467. Acceptance scope adds three required rows to the preserved 35 historical rows (38 total); own new rows pending.
+- Test child compared all 51 failure diagnostic blocks against baseline: identical after excluding test titles/timing/source-line shifts and the intended seated expected delta. No new observed suite failure. Worker commit 85fe86435 corrects only changed case125's stale beatEffects:undefined expected property and case112's missing real helper plus unrelated scheduling/download spies. These local test repairs passed syntax/diff checks but runtime is pending quiet-window release. No broad fixture rewrite. Case112 provides no passing normal-Play proof until rerun.
+- Quiet-window waiting is not a terminal blocker or completed delivery. Keep hourly timer armed; resume only after bb75 explicitly releases Chip. Need local after screenshots and fresh review before publisher integration.
