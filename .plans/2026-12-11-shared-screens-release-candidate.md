@@ -1,5 +1,10 @@
 # Latest shared-screen release candidate
 
+**Dec 27, 5:13 AM ET — Results and webcam transitions are separate checks.** 81cf / 0ruxr #1380. Next: signed desktop and emulated VR comparison with 35d5. Asked a647 for the nightly outcome and remaining server prerequisites. No release or Demo action.
+
+- UI doh1 #459 covers default Results details and Home as the only action. Installed desktop evidence on Dec 26 shows Home without Review at all three checkpoints (`.review/recent24/cover2253/shots26b/flat.json`). Signed Demo stays held. UI xd0i #458 is closed.
+- Assembly tn7go covers the webcam flash between songs. Dec 26 staged 85f215ad passed both transitions on the second simulated-camera run. First calibration timed out. DiFGumo0 then passed installed hashes, Guest and emulated Flow. Verified 85f215ad is an ancestor of current ed3b10bfa. This is not a current installed three-song run or physical camera proof.
+
 **Dec 27, 5:09 AM ET — Guest camera and signed logout are distinct.** Renderer 6vu.2 #66 is closed: installed 1VxBbRDA with a simulated camera measured calibration, returned Home automatically and entered Flow Easy (`.review/avatar-6mp/webcam/run2.log`). The separate signed logout gap belongs to renderer 6vu. bb75 accepted deferral until the next authorized account 3 use. Do not retry now. The held calibration changes have no file overlap with the latest selection and Home changes. A new UI pin will still be needed before installation.
 
 **Dec 27, 5:05 AM ET — Installed client checks passed.** 81cf / 0ruxr #1380. Latest remains DzUbiRsC. Next: confirm remaining webcam Results #459 coverage with 1916. At 5:06 AM ET 35d5 confirmed the observed selection resets predate the rotation fix (`phone-proof-driver/signed05.md`, base CgsVnhgk vs v7Xe7s0u). Privacy held on both. Candidate landscape Home scroll was not measured. Track resets separately under P2 irbkq. Desktop and emulated VR comparison assigned to 35d5 on B4. Webcam calibration publication still awaits desktop approval. Cookie remains stopped.
