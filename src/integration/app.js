@@ -854,7 +854,10 @@ function showFlatGameplay(phase, view = flatUi.view) {
   if (menu.hidden) menu.setHidden(false);
   backButton.hidden = true;
   if (round5Host.active && round5Host.route === phase) round5Host.update(view);
-  else round5Host.show(phase, (kit) => phase === "between" ? renderBetweenV2(kit, view, {
+  else round5Host.show(phase, (kit) => (
+    // xydoa: Between/Playing paint a few parts per frame too; building either at once stalled Quest 2 ~125 ms.
+    kit.paintBudget = { ms: 4, parts: 4, pixels: 1.5e6 },
+    phase === "between" ? renderBetweenV2(kit, view, {
     retry: retrySongPreparation, skip: skipPreparingSong, end: endWorkout,
   }) : phase === "paused" ? renderPausedV2(kit, view, {
     resume: typeof game.resume === "function" ? () => { void flatGameCommand("resume"); } : undefined,
@@ -874,7 +877,7 @@ function showFlatGameplay(phase, view = flatUi.view) {
   }) : renderPlayingV2(kit, view, {
     xrVideo: run.xr ? media => { game.xrSongVideo = media; } : undefined,
     pause: typeof game.pause === "function" ? () => { void flatGameCommand("pause"); } : undefined,
-  }));
+  })));
   game.setHostedXrHudVisible(!(round5Host.active && ["playing", "between", "paused"].includes(round5Host.route)));
 }
 function pausedCalibrationIntentCurrent(intent) {
