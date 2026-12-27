@@ -10,6 +10,10 @@
 //   node scripts/e2e-radio-local.mjs --only regular   library song outside Radio: pause, resume, 3-2-1, then the warm-up checks
 //   node scripts/e2e-radio-local.mjs --only songpreview [--phone]   station and playlist row song Preview buttons;
 //       set up with Mouse input, or Touch on the 390x844 --phone page (no camera, no XR, --flat ignored)
+//   node scripts/e2e-radio-local.mjs --only longpause [--pause-sec 200]   pause slot 0 while the station moves on several
+//       slots, then Resume: Up Next joins the slot playing now and it plays (yaseo)
+//   node scripts/e2e-radio-local.mjs --only lockstep [--vr]   Radio Pause has no Next song, and an Up Next load error has
+//       Retry and Exit but no Skip song (j5wxz); Retry joins the slot playing now (yaseo). Screenshots of both screens.
 //   node scripts/e2e-radio-local.mjs --self-check     schedule and assertion math only; no browser
 //   node scripts/e2e-radio-local.mjs --flat [--only regular] [--y4m <file>]   the same run on the flat page, no XR
 //
@@ -55,7 +59,9 @@ const API = 'https://api.aerobeat-workouts.com';
 const STATION = 'warm-up-wave', STATION_NAME = 'Warm-Up Wave';
 const only = flag('only');
 // --only regular: play the local song outside Radio, pause, resume, and run the same warm-up check after the 3-2-1.
-if (only !== undefined && !['quit', 'regular', 'songpreview'].includes(String(only))) { console.log(`FAIL setup :: unknown --only ${only}; "quit", "regular" and "songpreview" are supported`); process.exit(1); }
+if (only !== undefined && !['quit', 'regular', 'songpreview', 'longpause', 'lockstep'].includes(String(only))) { console.log(`FAIL setup :: unknown --only ${only}; "quit", "regular", "songpreview", "longpause" and "lockstep" are supported`); process.exit(1); }
+/** --only longpause: pause in slot 0 for this long (wall time, default 200 s) while the station moves on. */
+const LONG_PAUSE_SEC = Number(flag('pause-sec') ?? 200);
 const SONGPREVIEW = only === 'songpreview';
 const PHONE = Boolean(flag('phone'));
 /** --only songpreview --vr: the same check in the emulated headset (IWER). */
@@ -67,6 +73,8 @@ const BS_HASH = fixtureHash(255), BS_ID = 'e2ebs';
 const ROW_PREVIEW = 'preview-song-row-preview-';
 /** The self-check always uses the full run's song length. */
 const QUIT_ONLY = only === 'quit' && !flag('self-check');
+/** --only longpause uses the same 90 s songs, so slot 0 is still playing when it pauses. */
+const LONG_SONGS = QUIT_ONLY || (['longpause', 'lockstep'].includes(String(only)) && !flag('self-check'));
 const FLAT = Boolean(flag('flat')) && !SONGPREVIEW;
 const INPUT = FLAT ? 'webcam' : 'vr';
 /** Marks every flat step that depends on the replaced landmarks. */
@@ -74,7 +82,7 @@ const SIM = FLAT ? ' [pose simulated through the MediaPipe worker results]' : ''
 const MEDIAPIPE_TELEMETRY_HOST = 'odml.pa.googleapis.com';
 /** --only quit: one song long enough to quit after QUIT_ONLY_PLAYED_SEC. */
 const QUIT_ONLY_AUDIO_SEC = 90, QUIT_ONLY_PLAYED_SEC = 60;
-const AUDIO_SEC = QUIT_ONLY ? QUIT_ONLY_AUDIO_SEC : 44, SLOT_SEC = AUDIO_SEC + 1, GAP_SEC = 10, PITCH_SEC = SLOT_SEC + GAP_SEC, FIRST_SLOT_SEC = 3600;
+const AUDIO_SEC = LONG_SONGS ? QUIT_ONLY_AUDIO_SEC : 44, SLOT_SEC = AUDIO_SEC + 1, GAP_SEC = 10, PITCH_SEC = SLOT_SEC + GAP_SEC, FIRST_SLOT_SEC = 3600;
 /** Station position in slot 0 when Tune in is pressed. */
 const JOIN_AT_SEC = 10;
 /** A whole song's audio may be this far from the station clock (software rendering). */
@@ -691,6 +699,78 @@ async function warmupCheck(resume) {
   step(('control: after the first hit the wall collides, muffles and shows the vignette') + SIM, solid.some(r => r.inside) && solid.some(r => r.muffled === true) && solid.some(r => r.glow === true) && after.at(-1)?.wallContacts >= 1, JSON.stringify({ samples: solid.length, inside: solid.some(r => r.inside), muffled: solid.some(r => r.muffled), glow: solid.some(r => r.glow), wallContacts: after.at(-1)?.wallContacts }));
   step(('control: after the first hit the bomb is a contact') + SIM, after.at(-1)?.bombContacts >= 1, `bombContacts ${after.at(-1)?.bombContacts}, last song ${after.at(-1)?.song}`);
 }
+/** --only longpause (yaseo): tune in to slot 0, pause, let the station move on, Resume. The run joins the slot
+ * playing now and plays it; a Retry from an error must load the slot playing at that moment. */
+async function longPauseRun() {
+  skewMs = skewInto(schedule, 0, JOIN_AT_SEC, Date.now());
+  await press('preview-workout-cta');
+  if (!step('tune in starts a run', await until(() => /** @type {any} */ (window).__integration.state.mode === 'game', null, 120_000))) throw new Error('tune in did not start');
+  if (!step('slot 0 plays', await until(() => /** @type {any} */ (window).__radio.samples.some(s => s.slot === 0 && s.state === 'playing'), null, 90_000), JSON.stringify(await sessionState()))) throw new Error('no song to pause');
+  await sleep(3000);
+  // The athlete's pause (T-pose / stick) is covered by the other runs; here the HUD Pause is pressed.
+  if (FLAT) await page.evaluate(() => { /** @type {any} */ (window).__pose.tpose = true; });
+  if (!await until(() => /** @type {any} */ (window).__integration.game.graph.gameplay.getSnapshot().session.state === 'paused_manual', null, 15_000)) {
+    await page.evaluate(() => /** @type {any} */ (window).__integration.game.pause('round5_pause'));
+  }
+  if (FLAT) await page.evaluate(() => { /** @type {any} */ (window).__pose.tpose = false; });
+  if (!step('slot 0 is paused', await until(() => /** @type {any} */ (window).__integration.game.graph.gameplay.getSnapshot().session.state === 'paused_manual', null, 15_000), JSON.stringify(await sessionState()))) throw new Error('could not pause');
+  log(`paused; waiting ${LONG_PAUSE_SEC} s`);
+  await sleep(LONG_PAUSE_SEC * 1000);
+  await shot('long-pause-before-resume');
+  const expected = () => page.evaluate(() => { const x = /** @type {any} */ (window).__integration, st = x.state.run?.playlist?.station; return st ? x.stations.next({ id: st.id, startMs: st.startMs }, { ahead: true })?.station.slot ?? null : null; });
+  const nowSlot = await expected();
+  log('station slot expected after resume', nowSlot);
+  if (FLAT) await press('pause-resume'); else await pressVr('pause-resume');
+  const t0 = Date.now();
+  const playing = await until(min => { const x = /** @type {any} */ (window).__integration, st = x.state.run?.playlist?.station, g = x.game.graph.gameplay.getSnapshot();
+    return Boolean(st && st.slot >= min && !x.state.run.preparation && g.session.state === 'playing'); }, Math.max(1, (nowSlot ?? 1) - 1), 120_000);
+  const at = await sessionState();
+  await shot(playing ? 'long-pause-joined' : 'long-pause-stuck');
+  const prep = await page.evaluate(() => { const p = /** @type {any} */ (window).__integration.state.run?.preparation; return p ? { status: p.status, phase: p.phase } : null; });
+  step('after a long pause, Resume joins the station slot playing now and plays it', playing, JSON.stringify({ ...at, prep, expectedSlot: nowSlot, waitedSec: Math.round((Date.now() - t0) / 1000) }));
+  step('no page error', errors.length === 0, errors.slice(0, 5).join('; '));
+}
+/** --only lockstep (j5wxz, yaseo): Pause and a failed Up Next on a station never offer to leave its lock step. */
+async function lockStepRun() {
+  const visible = () => keys();
+  skewMs = skewInto(schedule, 0, JOIN_AT_SEC, Date.now());
+  await press('preview-workout-cta');
+  if (!step('tune in starts a run', await until(() => /** @type {any} */ (window).__integration.state.mode === 'game', null, 120_000))) throw new Error('tune in did not start');
+  if (!step('slot 0 plays', await until(() => /** @type {any} */ (window).__radio.samples.some(s => s.slot === 0 && s.state === 'playing'), null, 90_000), JSON.stringify(await sessionState()))) throw new Error('no song');
+  await sleep(2000);
+  await page.evaluate(() => /** @type {any} */ (window).__integration.game.pause('round5_pause'));
+  await until(() => /** @type {any} */ (window).__integration.round5.route === 'paused', null, 15_000);
+  await ready('pause-resume', 15_000); await sleep(1500);
+  await shot('lockstep-pause');
+  const pausedKeys = await visible();
+  step('Radio Pause has no Next song', !pausedKeys.includes('pause-next') && pausedKeys.includes('pause-resume') && pausedKeys.includes('pause-exit'), pausedKeys.filter(k => /^pause-/.test(k ?? '')).join(','));
+  if (FLAT) {
+    // The same paused Pause reframed as a portrait phone: the shown actions stack with no empty row.
+    await page.setViewportSize({ width: 390, height: 844 }); await sleep(3000);
+    await shot('lockstep-pause-phone');
+    const rows = await page.evaluate(() => [.../** @type {any} */ (window).__integration.round5.kit.items].filter(i => i.alive && !i.removing && /^pause-(resume|restart|next|recalibrate)$/.test(i.key ?? i.name)).map(i => [i.key ?? i.name, Math.round(i.y), Math.round(i.h)]).sort((a, b) => a[1] - b[1]));
+    const pitch = rows.slice(1).map((r, i) => r[1] - rows[i][1]);
+    step('phone Pause stacks its three actions evenly, with no empty row', rows.length === 3 && pitch.every(d => Math.abs(d - pitch[0]) <= 1), JSON.stringify(rows));
+    await page.setViewportSize({ width: 1280, height: 720 }); await sleep(3000);
+  }
+  // The next slot's song is not on this fixture server: its load fails.
+  await page.evaluate(() => { const x = /** @type {any} */ (window).__integration; x.stations.useLibrarySong(null); if (x.state.run) x.state.run.stationNext = null; });
+  skewMs = skewInto(schedule, 1, 30, Date.now());
+  if (FLAT) await press('pause-resume'); else await pressVr('pause-resume');
+  const failed = await until(() => { const p = /** @type {any} */ (window).__integration.state.run?.preparation; return p?.status === 'error'; }, null, 150_000);
+  if (!step('the next slot fails to load and Up Next shows the error', failed, JSON.stringify(await sessionState()))) throw new Error('no load error');
+  await ready('between-retry', 30_000); await sleep(1500);
+  await shot('lockstep-upnext-error');
+  const errorKeys = await visible();
+  step('a failed Up Next on Radio has Retry and Exit but no Skip song', !errorKeys.includes('between-skip') && errorKeys.includes('between-retry') && errorKeys.includes('between-exit'), errorKeys.filter(k => /^between-/.test(k ?? '')).join(','));
+  const before = await page.evaluate(() => /** @type {any} */ (window).__integration.state.run.playlist.station.slot);
+  skewMs = skewInto(schedule, 3, 10, Date.now());
+  await page.evaluate(() => /** @type {any} */ (window).__integration.stations.useLibrarySong(/** @type {any} */ (window).__radioSong));
+  await press('between-retry');
+  const joined = await until(() => { const x = /** @type {any} */ (window).__integration, r = x.state.run; return r?.playlist?.station?.slot === 3 && !r.preparation && x.game.graph.gameplay.getSnapshot().session.state === 'playing'; }, null, 120_000);
+  step('Retry joins the slot playing now and plays it', joined, JSON.stringify({ failedSlot: before, ...(await sessionState()) }));
+  await shot('lockstep-retry-joined');
+}
 /** --only regular: a library song, paused early and resumed. */
 async function regularRun(song) {
   await page.evaluate(({ selection, xr }) => {
@@ -859,7 +939,8 @@ try {
     if (!await until(() => /** @type {any} */ (window).__integration.round5.route === 'station', null, 30_000)) throw new Error(`no station Preview, on ${await route()}`);
     await sleep(2000); await shot('station-preview');
 
-    await (SONGPREVIEW ? songPreview() : QUIT_ONLY ? quitOnly() : fullRun());
+    await page.evaluate(selection => { /** @type {any} */ (window).__radioSong = selection; }, song);
+    await (SONGPREVIEW ? songPreview() : QUIT_ONLY ? quitOnly() : only === 'longpause' ? longPauseRun() : only === 'lockstep' ? lockStepRun() : fullRun());
   }
 } catch (error) {
   step('run completed', false, error instanceof Error ? error.message : String(error));

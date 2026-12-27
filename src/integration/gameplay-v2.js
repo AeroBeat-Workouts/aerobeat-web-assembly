@@ -79,7 +79,8 @@ function pauseModel(view, actions) {
     controls: {
       resume: control('Resume', enabled('resume', view.canResume)),
       restartSong: control('Restart song', enabled('restart', view.canRestart)),
-      nextSong: control('Next song', enabled('nextSong', view.canNextSong)),
+      // j5wxz: a lock-step run (Radio; later a lobby) has no Next song: it would leave the station.
+      nextSong: view.lockStep === true ? null : control('Next song', enabled('nextSong', view.canNextSong)),
       recalibrate: control('Recalibrate', enabled('recalibrate', view.canRecalibrate)),
       exitWorkout: control('Exit workout', enabled('end', view.canEnd)),
     },
@@ -178,7 +179,7 @@ function betweenModel(view, actions) {
       ] } : null,
     controls: {
       retry: queued ? null : control(view.conversionPending === true ? 'Check' : view.signInRequired === true ? 'Sign in' : 'Retry', enabled('retry', view.canRetry)),
-      skipSong: control('Skip song', enabled('skip', view.canSkip)),
+      skipSong: view.lockStep === true ? null : control('Skip song', enabled('skip', view.canSkip)),
       exitWorkout: control(queued ? 'Return home' : loading ? 'Cancel' : 'Exit workout', enabled('end', loading ? view.canCancel : view.canEnd)),
     },
     // Root distinguishes a cancellable in-flight preparation from an exclusive
