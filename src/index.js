@@ -2362,7 +2362,7 @@ export class AeroGame extends HTMLElement {
     if (calibration?.running && (calibration.source !== "webcam" || calibration.pausedOwner)) return false;
     if (this.hostedVr || this.hostedFlat || this.hostedPlayEnding || this.xrPresentation || this.frameLoop) return false;
     const hosted = renderer.describe?.().hosted;
-    if (hosted?.parked && renderer.app === host.app) return true;
+    if (hosted?.parked && renderer.app === host.app) { renderer.releaseHostedScene?.(); return true; }
     if (hosted?.active) return false;
     // attachHosted destroys the standalone app. Let pending GLB callbacks use
     // its texture handlers first, but never wait on shader warm-up or a hung load.
@@ -2515,6 +2515,9 @@ export class AeroGame extends HTMLElement {
       if (this.isLifecycleIntentOwner(owner)) throw error;
     }
   }
+
+  /** Hide the finished song's scene when the next one does not follow at once (loading card, error, exit). */
+  releaseKeptScene() { this.graph?.renderer.releaseHostedScene?.(); }
 
   /** Between playlist songs in VR only: draw a frame before the next piece of setup work. Recheck ownership after it. */
   async songChangeFrame() {
@@ -4435,6 +4438,7 @@ export class AeroGame extends HTMLElement {
    * @param {"completed"|"menu"|"host"|"stopped"} [reason] @returns {Promise<void>}
    */
   endHostedPlay(reason = "host") {
+    if (reason !== "completed") this.graph?.renderer?.releaseHostedScene?.();
     const hostedOwner = this.hostedVr ?? this.hostedFlat, graph = this.graph, sessionGeneration = this.sessionGeneration;
     if (this.hostedPlayEndPromise && (!hostedOwner || this.hostedPlayEndOwner === hostedOwner)) return this.hostedPlayEndPromise;
     if (!hostedOwner || this.hostedPlayEnding) return Promise.resolve();
@@ -4476,7 +4480,8 @@ export class AeroGame extends HTMLElement {
         const presentation = this.xrPresentation, xrSession = this.hostedVr?.app?.xr?.session ?? null;
         if (presentation && !presentation.estimatedBody && presentation.playCalibrationId !== null && xrSession) this.hostedVrCalibration = { session: xrSession, body: presentation.body, mode: presentation.mode, seq: presentation.playCalibrationSeq };
         if (flat) this.stopFrameLoop();
-        this.graph?.renderer.parkHosted?.();
+        // The next playlist song is ready: leave the finished track and sabers up until its first frame (tn7go).
+        this.graph?.renderer.parkHosted?.({ keepScene: reason === "completed" && Boolean(this.hostedVr && this.hostedContinuationFeedback) });
         this.releaseHostedVr();
         this.dispatchEvent(new CustomEvent("aerobeat-hosted-play-end", { detail: { reason, summary, ...(flat ? { hosted: "flat" } : {}) } }));
         if (stopFailure) throw stopFailure.error;
@@ -5297,9 +5302,20 @@ export class AeroGame extends HTMLElement {
     pulseXrBombContacts(graph.renderer, graph.gameplay.getSnapshot().hazardOutcomes, hazardOutcomesBefore);
   }
 
+  /** While the finished scene is kept, its sabers or gloves still follow the hands. Nothing is scored. */
+  followKeptEquipment(graph, presentation) {
+    if (!presentation.mode || !this.equipmentConfigIdentity) return;
+    const calibration = presentation.calibration, grips = this.xrInputPoses(graph), head = graph.renderer.getXrViewerPose?.();
+    const frame = head && xrEquipmentFrame({ mode: presentation.mode, grips, head, activeHand: activeWorkoutHand(graph.content.getSnapshot().selectedVariant?.modifierIds ?? []), depth: true,
+      ...this.xrGloveFrameOptions(presentation.mode, calibration), calibration, configIdentity: this.equipmentConfigIdentity,
+      identity: { frameSequence: this.visualTestEvidenceFrameSequence + 1, timestampMs: Math.max(performance.now(), this.visualTestEvidenceTimestampMs + 0.001), sourceIdentity: "xr-kept-scene", calibrationId: "xr-kept-scene" } });
+    if (frame) graph.renderer.renderGameplayEquipment(xrRenderEquipmentPoses(frame), { grid: GAMEPLAY_CURSOR_GRID });
+  }
+
   /** One display frame per XRFrame (frame-callback time, never predictedDisplayTime). */
   runXrFrame(graph, presentation) {
-    if (this.xrPresentation !== presentation || this.hostedVr?.preparing || !this.isCurrent(presentation.generation, graph)) return;
+    if (this.xrPresentation !== presentation || !this.isCurrent(presentation.generation, graph)) return;
+    if (this.hostedVr?.preparing) { if (graph.renderer.hosted?.sceneKept) this.followKeptEquipment(graph, presentation); return; }
     if (!presentation.recentred) {
       const head = graph.renderer.getXrViewerPose?.();
       if (head) { presentation.body = xrCalibrationFromHead(head); presentation.calibration = xrModeCalibration(presentation.body, presentation.mode); presentation.recentred = true; graph.renderer.setXrRig(xrRendererRig(presentation.calibration)); }

@@ -815,6 +815,7 @@ function showFlatGameplay(phase, view = flatUi.view) {
   if (!gameRunActive() || state.run.exiting || !["playing", "paused", "between"].includes(phase)) return;
   const run = state.run, map = run.map, ownerMenu = menu, ownerHost = round5Host;
   if (phase === "between") {
+    if (run.preparation) game.releaseKeptScene?.();
     const priorIndex = view.nextSongIndex - 1;
     const outgoing = run.songs.findLast((song, i) => (song.index ?? i) === priorIndex && song.map?.id === run.queue[priorIndex]?.id);
     const finishedCurrent = !run.preparation && ["completed", "stopped"].includes(flatUi.session?.session?.state);
@@ -979,7 +980,11 @@ async function flatGameCommand(command) {
   } finally { if (state.run === run && run?.map === map) flatUi.busy = false; }
 }
 function showXrCountdown() {
-  showFlatGameplay("playing", { ...flatGameView(), busy: true });
+  const view = flatGameView(), fromPlaying = round5Host.route === "playing";
+  // The next song's score is not live until it starts: show its opening values, not blanks.
+  if (state.run.preparation && view.score === undefined) Object.assign(view, { score: 0, combo: 0, multiplier: "x1", positionSec: 0, durationSec: state.run.map.seconds });
+  showFlatGameplay("playing", { ...view, busy: true });
+  if (fromPlaying) return; // Song cards cross-fade.
   // Don't fade the outgoing menu across the digit. The kit owns disposal.
   for (const part of round5Host.kit.items) {
     if (part.removing) { part.hidden = true; part.root.enabled = false; }
@@ -1029,6 +1034,8 @@ function syncFlatGameplay(gameplay = flatUi.session) {
   // song). The final or a stopped song keeps an inert Playing view through the
   // native dwell; the hosted end then goes straight to Playlist Complete.
   if (session?.state === "completed" && next) {
+    // The next song starts at once: keep the finished song's cards instead of flashing Up Next.
+    if (state.run.xr && round5Host.route === "playing" && state.run.downloaded && nextSong.ready(state.run, next)) return;
     const run = state.run, view = flatGameView();
     // Native owns the actual completion dwell and end event. Display it without
     // recording a result, advancing a song, or restoring the old bitmap HUD.
@@ -3472,6 +3479,7 @@ backButton.addEventListener("click", () => { void exitActiveWorkout(); });
 
 function backToMenu() {
   const run = state.run;
+  game.releaseKeptScene?.();
   if (menu?.context) menu.context.gameplayFever = null;
   feverEnvelope(false, false);
   game.graph?.renderer?.setFever?.(false, null, 0);
