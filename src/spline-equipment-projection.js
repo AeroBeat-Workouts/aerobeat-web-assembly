@@ -1,6 +1,7 @@
 // @ts-check
 import { createResolvedEquipmentPose, equipmentEulerDegreesToQuaternion, multiplyEquipmentQuaternions } from "@aerobeat/web-contracts";
 import { squareRadialSaberTarget } from "./saber-zone-direction.js";
+import { webcamHeldSaberOrientation } from "./gameplay-equipment-records.js";
 
 /**
  * Reapply the production position-dependent equipment projection at a reconstructed
@@ -28,7 +29,7 @@ function flowSplineOrientation(pose, config, pivots) {
   const base = equipmentEulerDegreesToQuaternion(config.flow.perHand[hand].rotationEulerDeg);
   const target = squareRadialSaberTarget((pose.anchor.x + .5) / 4, (pose.anchor.y + .5) / 3,
     config.flow.saber.zones, config.flow.saber.blendRadius, { x: center.x, y: 1 - center.y }, base);
-  return multiplyEquipmentQuaternions(base, target.orientation);
+  return webcamHeldSaberOrientation(hand, multiplyEquipmentQuaternions(base, target.orientation));
 }
 
 /**

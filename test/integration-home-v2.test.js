@@ -9,8 +9,18 @@ import vm from 'node:vm';
 import { guestWeek } from '../src/integration/guest-week.js';
 import { renderHomeV2, renderWeeklyGoal, homeScreenModel } from '../src/integration/home-v2.js';
 import { createRound5Host } from '../src/integration/round5-host.js';
-import { attachSharedMenuFraming } from '../src/integration/home-kit.js';
+import { attachSharedMenuFraming, bindMenuTypeface } from '../src/integration/home-kit.js';
+import { textFont } from '@aerobeat/web-ui/menu-kit';
 bindMenuTheme(primitives);
+
+test('shared labels follow the loaded typeface across theme switches', () => {
+  try {
+    for (const [theme, expected] of [[{ typeface: 'Selawik' }, 'Selawik'], [{ typeface: 'Aqua Sans' }, 'Aqua Sans'], [{}, primitives.FONT]]) {
+      bindMenuTypeface(theme);
+      assert.equal(textFont({ size: 32 }), `700 32px ${expected}`);
+    }
+  } finally { bindMenuTheme(primitives); }
+});
 function vector(x=0,y=0,z=0) { return {x,y,z,clone(){return vector(this.x,this.y,this.z);},sub(){return this;},copy(v){Object.assign(this,v);return this;},set(x,y,z){Object.assign(this,{x,y,z});}}; }
 function fixture(t, {narrow=false,xr=false}={}) {
   const old=[globalThis.document,globalThis.innerWidth,globalThis.innerHeight];

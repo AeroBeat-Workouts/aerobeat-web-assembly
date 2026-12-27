@@ -15,7 +15,8 @@ const flowQuaternionTargets=Object.freeze({left:Object.freeze({orientation:Objec
   for(const pose of poses){assert.equal(isResolvedEquipmentPose(pose),true);assert.equal(Object.isFrozen(pose),true);assert.deepEqual(Object.keys(pose),["role","mode","anchor","scale","orientation","geometryIdentity","configIdentity"]);assert.equal("rotationZDeg" in pose,false);assert.equal("direction" in pose,false);assert.equal(pose.scale,2);assert.deepEqual(pose.configIdentity,identity);}
   assert.deepEqual(poses[0].anchor,{x:.2*4-.5,y:2.5-.6*3,z:0},"left normalized wrist maps exactly to judge WU");
   assert.deepEqual(poses[1].anchor,{x:.8*4-.5,y:2.5-.4*3,z:0},"right normalized wrist maps exactly to judge WU");
-  const capsule=resolveSaberCapsule(poses[0]); assert.ok(capsule.end.x>capsule.start.x,"motion heading resolves canonical +X capsule");
+  // An identity field points the blade forward (judge -Z); the held VR turn (uo78l) only rolls it about that axis.
+  const capsule=resolveSaberCapsule(poses[0]); assert.ok(Math.abs(capsule.axis.z+1)<1e-9&&capsule.end.z<capsule.start.z,"identity field resolves the canonical +X capsule forward");
 }
 
 {

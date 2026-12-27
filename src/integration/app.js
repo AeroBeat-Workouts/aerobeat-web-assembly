@@ -54,7 +54,7 @@ import { settingsFamilyAction } from "./settings-family-v2.js";
 import { ownBirthday, birthdayDateError, birthdayPayload, stepBirthdayDay, isLocalBirthday } from "./birthday.js";
 import { createKitHost } from "./kit/adapter.js";
 import { createRound5Host } from "./round5-host.js";
-import { createMenuKit, attachSharedMenuFraming } from "./home-kit.js";
+import { bindMenuTypeface, createMenuKit, attachSharedMenuFraming } from "./home-kit.js";
 import { menuCovers } from './menu-covers.js';
 import { workoutVideo } from './workout-video.js';
 import { renderHomeV2, renderWeeklyGoal } from "./home-v2.js";
@@ -421,6 +421,7 @@ const switcher = createThemeSwitcher({
     if (menu !== m || m.destroyed || !m.xr?.active) return false;
     await m.switchTheme(theme, () => {
       game.setThemeKit(themeKits[theme.id]);
+      bindMenuTypeface(theme);
       syncKitTheme();
       showRound5(vertical.route);
     });
@@ -456,6 +457,7 @@ const switcher = createThemeSwitcher({
     // The switcher has destroyed the old menu/app. Retire its overlays (including pending
     // playlist reads) and rebind the shared host before any new-menu update can draw Friends.
     overlays?.destroy(); overlays = null;
+    bindMenuTypeface(theme);
     kitHost?.setMenu(m);
     menu = m;
     imageRefreshApp = null; pumpImages(); // A replaced app never emits the update the queue waits for.
@@ -680,7 +682,8 @@ function flatGameView(snapshot) {
   const paused = session?.state === "paused_manual";
   const navigation = paused && Boolean(run.recipe) && typeof game.endHostedPlay === "function" &&
     (!run.xr || game.hostedAdvance === true) && !run.preparation && !run.exiting;
-  return { xr: Boolean(run.xr), playlist: { id: run.playlist.id, name: run.playlist.name,
+  // j5wxz: a station run stays in lock step with the station: no Skip or Next song.
+  return { xr: Boolean(run.xr), lockStep: Boolean(run.playlist.station), playlist: { id: run.playlist.id, name: run.playlist.name,
       songs: run.queue.map((map) => ({ id: map.id ?? map.mapId ?? map.collectionId,
         title: map.songName, artist: map.artist, durationSec: map.seconds,
         coverImage: menuArtwork(map.cover, map.coverVariants),
@@ -761,7 +764,23 @@ function retrySongPreparation() {
   }
   run.preparation.operation.cancel();
   nextSong.clear();
+  // yaseo: a station has moved on while the song failed: Retry joins the song playing now, with fresh requests.
+  if (run.playlist.station) { void retryStation(run); return; }
   void playSong(run);
+}
+async function retryStation(run) {
+  if (run.retrying) return;
+  run.retrying = true;
+  try {
+    const playlist = await getStations().tuneIn(run.playlist.station.id);
+    if (state.run !== run || run.exiting) return;
+    if (!playlist) { backToMenu(); return; }
+    const [map] = playlist.maps;
+    run.queue = [...run.queue.slice(0, run.position), map];
+    run.playlist = { ...playlist, maps: run.queue };
+    run.map = map; run.afterCompletedSong = false;
+    void playSong(run);
+  } finally { run.retrying = false; }
 }
 async function stopHostedForNavigation(run, keepNext) {
   const map = run?.map;
@@ -792,6 +811,8 @@ async function skipPreparingSong() {
   const run = state.run;
   if (!gameRunActive() || !run.preparation || run.exiting) return;
   const next = run.queue[run.position + 1];
+  // j5wxz: a station has nothing to skip to; Skip is hidden there, and never ends the workout.
+  if (run.playlist.station) return;
   if (!next) { await exitActiveWorkout(); return; }
   if (!await stopHostedForNavigation(run)) return;
   // A skipped, unplayed song has no invented score or completion record.

@@ -1,6 +1,6 @@
 # AeroBeat Web Assembly
 
-Every Game page load or refresh opens the input chooser. Mouse browsing lasts only for the current page. Selecting Webcam requires a fresh T-pose each time. VR can reuse saved calibration.
+Every Game page load or refresh opens the input chooser. Mouse browsing lasts only for the current page. Selecting Webcam requires a fresh T-pose each time. Use Calibrate in the top navigation to measure again. The shared game does not show the old webcam calibration checklist between songs, including Radio and lobby play. Tracking loss can still pause play. VR can reuse saved calibration.
 
 Deployable composition shell for the full-parent, reconnectable `<aero-game>` Web Component.
 

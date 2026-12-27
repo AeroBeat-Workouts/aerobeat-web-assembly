@@ -46,10 +46,40 @@ test("camera help returns for an athlete out of view, a changed camera and a fir
   assert.equal(first.game.cameraPreviewForced(), true);
 });
 
-test("the camera, T-pose card and cue text share one hold", () => {
-  const render = source.slice(source.indexOf("  renderRuntimePresentation() {"));
-  assert.match(render, /transientCue\(this\.menuOpen \|\| songChangeHeld,/);
-  assert.match(render, /renderPlayCalibrationChecklist\(this\.shadowRoot, this\.menuOpen \|\| songChangeHeld,/);
+test("hosted webcam never shows legacy calibration during song changes, even after the hold expires", () => {
+  const start = source.indexOf("    const promptable =", source.indexOf("  renderRuntimePresentation() {"));
+  const cue = source.indexOf("function transientCue(");
+  const checklist = source.indexOf("function renderPlayCalibrationChecklist(");
+  class HTMLElement { hidden = false; }
+  const render = vm.runInNewContext(`(function(gameplay, input) {
+    const session = gameplay.session, publicFriendGame = false;
+    ${source.slice(start, source.indexOf("    const signature =", start))}
+    return cueMessage;
+    ${source.slice(cue, source.indexOf("\n}", cue) + 2)}
+    ${source.slice(checklist, source.indexOf("\n}", checklist) + 2)}
+  })`, { HTMLElement, actionableRuntimeMessage: () => "" });
+  const { game, gameplay, clock } = fixture();
+  const card = new HTMLElement();
+  game.shadowRoot = { querySelector: selector => selector.includes("play-calibration-checklist") ? card : null };
+  game.capabilities = () => ({});
+  game.radioCountIdle = () => false;
+  const input = { calibration: { state: "holding", invalidationReason: "camera_changed" }, tracking: { freshCalibrationRequired: true } };
+  gameplay.session.state = "calibrating";
+  assert.equal(render.call(game, gameplay, input), "");
+  clock.now += 3100;
+  for (const radio of [true, false]) {
+    game.radioSlot = radio;
+    card.hidden = false;
+    assert.equal(render.call(game, gameplay, input), "");
+    assert.equal(card.hidden, true);
+    assert.equal(game.webcamSongChange, null);
+  }
+  game.hostedFlat = null;
+  game.hasAttribute = name => name === "data-integration-hosted";
+  assert.equal(render.call(game, gameplay, input), "");
+  gameplay.session.state = "paused_tracking";
+  assert.equal(render.call(game, gameplay, input), "Tracking lost");
+  assert.equal(card.hidden, true);
 });
 
 test("first hosted Play waits quietly only after restoring compatible webcam setup", () => {

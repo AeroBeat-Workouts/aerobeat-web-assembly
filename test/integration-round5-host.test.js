@@ -39,7 +39,7 @@ import { renderSettingsAchievementsV2 } from '../src/integration/settings-achiev
 import { readSettingsAchievements } from '../src/integration/settings-achievements-read.js';
 import { renderDestinationV2, renderSettingsFriendsV2, renderAudioV2, renderAvatarV2, renderIconV2, renderSettingsV2, renderAccountV2, renderOptionsV2, renderMoreV2, renderInfoAboutV2 } from '../src/integration/settings-v2.js';
 import { renderPreviewV2 } from '../src/integration/preview-v2.js';
-import { previewScreenModel } from '../src/integration/preview-screen-model.js';
+import { previewScreenModel, songChartChoice } from '../src/integration/preview-screen-model.js';
 import { videoPreference } from '../src/integration/video-preference.js';
 import { createSongAudioPreview, resolveSongAudioPreview, songAudioPreviewAvailable } from '../src/integration/song-audio-preview.js';
 import { serverFinalFixture } from './server-final-fixture.js';
@@ -71,8 +71,8 @@ const privacyBindingsSource = ['function privacyPlace()', 'async function toggle
   return source.slice(start, source.indexOf('\n}', start) + 2);
 }).join('\n');
 import { defaultWorkoutModifiers } from '../src/workout-modifiers.js';
-import {createNextSongPreparation} from '../src/integration/next-song.js';
-import {createSongPreparation} from '../src/integration/song-preparation.js';
+import {createNextSongPreparation, NEXT_SONG_LOOKAHEAD_DELAY_MS} from '../src/integration/next-song.js';
+import {createSongPreparation, preparationFailureDetails} from '../src/integration/song-preparation.js';
 let kitSerial = 0;
 function vector(x=0,y=0,z=0){return {x,y,z,clone(){return vector(this.x,this.y,this.z);},sub(v){this.x-=v.x;this.y-=v.y;this.z-=v.z;return this;},set(x,y,z){Object.assign(this,{x,y,z});}};}
 test('playlist Personal reads own scores without Friends and ignores stale history', async () => {
@@ -114,7 +114,7 @@ test('playlist Personal reads own scores without Friends and ignores stale histo
 function kitFixture(menu) {
   const items = new Set(), serial = kitSerial++;
   let next = 0;
-  return { menu, items, clears: 0, disposals: 0, get metrics(){return menuMetrics(menu);},get layout(){return menuLayout(menu);},
+  return { menu, ctx: menu?.context, items, clears: 0, disposals: 0, get metrics(){return menuMetrics(menu);},get layout(){return menuLayout(menu);},
     deferInitialPaint(build) { return build(); }, // Only texture uploads are deferred, not part creation.
     tokens: { soft: '#4E7A93', palette: { ink: '#0B4566' }, typeface: 'Aqua Sans' },
     draw: { makeCanvas(_w, _h, draw) { draw(measure); }, T() {}, coverDisc() {}, wrapLines: (_g, s) => [s] },
@@ -363,7 +363,7 @@ function fixture({storage, search = ''} = {}) {
     return screen;
   };
   const context = {
-    setTimeout, clearTimeout, performance,
+    setTimeout, clearTimeout, performance, AbortController, songChartChoice, preparationFailureDetails, NEXT_SONG_LOOKAHEAD_DELAY_MS,
     // app.js musicIdentity: My Music / last-workout owner (the signed-in athlete, else none).
     musicIdentity: () => context.auth.signedIn ? context.auth.athlete?.athleteId ?? null : null,
     feverEnvelope: createFeverEnvelope(),
@@ -398,7 +398,7 @@ function fixture({storage, search = ''} = {}) {
     flatUi: { phase: null, run: null, map: null, session: null, view: null, busy: false },
     backButton: { hidden: false, click() { calls.push(['menu']); } },
     getAudioMixSnapshot: () => ({ ...mix }), setAudioMixSnapshot(value) { Object.assign(mix, value); calls.push(['mix', value]); },
-    state: { mode: 'menu', athleteTier: 'paid', prefs: { regionOptOut: false }, premium: { archive: [], forYou: [] } }, content: { playlistOfTheDay: daily, recommended: [] }, contentError: '', covers: new Map(),
+    state: { mode: 'menu', beatEffects: true, athleteTier: 'paid', prefs: { regionOptOut: false }, premium: { archive: [], forYou: [] } }, content: { playlistOfTheDay: daily, recommended: [] }, contentError: '', covers: new Map(),
     camera: { session: null, video: { readyState: 0 }, busy: false, status: '', setVisible(on) { calls.push(['camera-visible', on]); } },
     friendsCtl: null, kitHost: null, overlays: { reset() {} },
     window: { open(...args) { calls.push(['popup', ...args]); } }, stopMenuCamera() { calls.push(['camera-stop']); },
@@ -463,7 +463,7 @@ function fixture({storage, search = ''} = {}) {
     ISSUE_CHOICES, playlistIssueContext, issueFormUrl,
     Image: class {}, HTMLVideoElement: class {}, imageQueue: [], imagesLoading: 0,
     document: { getElementById() { return null; }, querySelector() { return { click() { calls.push(['camera']); } }; } },
-    nextSong: { clear() { calls.push(['next-clear']); }, start(owner, map, via) { calls.push(['preview-prepare', owner, map, via]); return Promise.resolve({}); } }, // Like the real start: a promise.
+    nextSong: { holds: () => false, clear() { calls.push(['next-clear']); }, start(owner, map, via) { calls.push(['preview-prepare', owner, map, via]); return Promise.resolve({}); } }, // Like the real start: a promise.
     async playSong(run) { calls.push(['play-song', run, run.map, run.recipe]); },
     backToMenu() { calls.push(['back-to-menu']); },
     songEnded(...args) { calls.push(['song-ended', ...args]); },
@@ -483,6 +483,10 @@ function fixture({storage, search = ''} = {}) {
   context.videoPreference = videoPreference;
   vm.runInContext(source.match(/^const videos = .*;\nconst videoEnabled = .*;$/m)[0], context);
   vm.runInContext(resultsSource, context);
+  for (const prefix of ['function scheduleNextSong(', 'function prepareNextSong(', 'async function downloadRemainingSongs(']) {
+    const start = source.indexOf(prefix);
+    vm.runInContext(source.slice(start, source.indexOf('\n}', start) + 2), context);
+  }
   vm.runInContext(`${thumbnailBinding}\n${block}\n${tierLabelSource}\n${privacyBindingsSource}\nthis.probe = {syncKitTheme, themesView, selectThemeRow, bindRound5, showRound5, selectPlaylist, playlistView, previewChoices, previewRecipe, selectMode, selectPreviewLane, selectPreviewKnees, selectPreviewModifier, syncDifficulty, refreshRound5, leaveRound5, mountFlatGameplay, flatGameView, showFlatGameplay, flatGameCommand, syncBetween, syncFlatGameplay, stopHostedForNavigation, skipPreparingSong, exitActiveWorkout, refreshSongPreparation};`, context);
   vm.runInContext('calibrationUi.requestKey = calibrationConfigurationKey();', context);
   context.syncKitTheme = context.probe.syncKitTheme;
@@ -681,7 +685,7 @@ test('guest and free music Play reaches the real run boundaries; Boxing and modi
     c.createRunRecipe = createRunRecipe;
     c.closeCalibrationForPlay = async () => true;
     c.applyPlaylistTheme = async () => {};
-    c.nextSong = {clear() {}, start() {}}; c.apiContent = { ...c.apiContent, playlistStarted() {} };
+    c.apiContent = { ...c.apiContent, playlistStarted() {} };
     const played = []; c.playSong = async run => played.push(run);
     for (const prefix of ['async function startRun(', 'async function playDownloaded(']) {
       const start = source.indexOf(prefix);
@@ -727,6 +731,8 @@ test('actual free Workout applies Left/Right and Seated through the normal host 
     }
     c.showHosted = () => {}; c.refreshSongPreparation = () => {}; c.mountFlatGameplay = () => {};
     await c.startRun('play', f.daily, f.daily.maps[0], false);
+    clearTimeout(c.state.run.nextSongTimer);
+    assert.equal(c.state.run.hostedStarted, true);
     assert.equal(applied?.oneHanded, hand, `${tier}: actual playSong applies chosen hand`);
     assert.equal(applied?.seated, seated, `${tier}: actual playSong applies seated choice`);
     assert.ok(Object.isFrozen(c.state.run.settings.modifiers));
@@ -794,7 +800,10 @@ test('actual paid Ghost Workout applies and freezes existing native presentation
     let applied;c.playLibrarySong=async()=>{applied=c.game.getWorkoutModifiersSnapshot();};
     for(const prefix of ['async function startRun(','async function playSong(']){const start=source.indexOf(prefix);vm.runInContext(source.slice(start,source.indexOf('\n}',start)+2),c);}
     c.showHosted=()=>{};c.refreshSongPreparation=()=>{};c.mountFlatGameplay=()=>{};
-    await c.startRun('play',f.daily,f.daily.maps[0],false);assert.equal(applied?.ghostNotes,true);
+    await c.startRun('play',f.daily,f.daily.maps[0],false);
+    clearTimeout(c.state.run.nextSongTimer);
+    assert.equal(c.state.run.hostedStarted, true);
+    assert.equal(applied?.ghostNotes,true);
     const captured=c.state.run.settings.modifiers;assert.ok(Object.isFrozen(captured));c.state.mode='menu';c.probe.selectPreviewModifier('ghostNotes',false);
     assert.equal(captured.ghostNotes,true);assert.equal(c.game.getWorkoutModifiersSnapshot().ghostNotes,true);
   }
@@ -986,7 +995,7 @@ test('real Preview modifier requests preserve native fields as deferred choices 
   await c.probe.selectPreviewModifier('noBombs',true);
   await c.probe.selectPreviewModifier('oneHanded','right');
   await c.probe.selectPreviewModifier('seated',true);
-  assert.deepEqual({...c.primaryView().modifiers},{seated:true,oneHanded:'right',speed:1,mirror:false,noObstacles:true,noBombs:true,ghostNotes:false,noHop:false,earlySpawn:false,locked:false});
+  assert.deepEqual({...c.primaryView().modifiers},{seated:true,oneHanded:'right',speed:1,mirror:false,noObstacles:true,noBombs:true,ghostNotes:false,noHop:false,earlySpawn:false,beatEffects:true,locked:false});
   assert.equal(c.game.getWorkoutModifiersSnapshot().seated,false);
   assert.equal(f.snapshot.obstaclesEnabled,true);assert.equal(f.snapshot.untouched,'existing setup');
   assert.equal(f.calls.filter(v=>v[0]==='modifiers').length,0);
@@ -1305,7 +1314,8 @@ test('native Library stays host-owned and Library/results Back re-enter producti
   assert.equal(c.round5Host.route,'library','native tick must not replace the actual Library');
   const library=calls.findLast(call=>call[0]==='library-render')[1];
   assert.equal(library.libraryState.filter,'recent');
-  assert.deepEqual(Object.values(library.libraryFeeds).map(feed=>feed.length),[0,0,0]);
+  assert.deepEqual(Object.keys(library.libraryFeeds).sort(), ['bookmarks', 'your-workouts']);
+  assert.deepEqual([library.deviceRecent.length, library.libraryFeeds.bookmarks.length, library.libraryFeeds['your-workouts'].length], [0, 0, 0]);
   const actions=calls.findLast(call=>call[0]==='library-render')[2];
   const saved={query:'artist',filter:'daily',row:3};
   actions.rememberLibrary(saved);
@@ -1401,7 +1411,10 @@ test('Mouse enters Home without calibration, keeps browsing and blocks Preview, 
     notices.push(message);
   };
   c.modalPopup = () => assert.fail('mouse workout notice must not block browsing');
-  const press = name => part(name).onSelect(part(name), 'click');
+  const press = name => {
+    assert.ok(part(name), `${name}: ${calls.findLast(([key]) => key === 'say')?.[1]}`);
+    part(name).onSelect(part(name), 'click');
+  };
   c.probe.showRound5('setup');
   press('setup-mouse');
   assert.equal(c.round5Host.route, 'setup-mouse');
@@ -1779,7 +1792,7 @@ test('XR Pause binds supported public intents, never camera recovery, and resume
 
 test('unified queued start binds native incoming observer only after owned ready hosted start', () => {
   const play = source.slice(source.indexOf('async function playSong('), source.indexOf('async function playDownloaded('));
-  assert.match(play, /await playLibrarySong\(run, selection, options, check\);\s*check\(\);/);
+  assert.match(play, /await playLibrarySong\(run, selection, options, check, recipe\);\s*check\(\);/);
   assert.match(play, /if \(!owns\(\)\) return;\s*run\.preparation = null;\s*run\.hostedStarted = true;\s*say\(""\);\s*mountFlatGameplay\(run\);/);
   assert.match(play, /const playOptions = \{ \.\.\.options, purpose: run\.purpose, awaitReady: true, afterCompletedSong \}/);
   assert.match(play, /mountFlatGameplay\(run\);\s*scheduleNextSong\(run\);/, 'next-song prep is armed only after the owned ready start');
@@ -2429,13 +2442,12 @@ test('Settings → Icon retains Guest choice, gates Premium and rejects retired 
   assert.ok(f.part('icon-premium-0').disabled);
   click('icon-free-0');
   assert.equal(c.vertical.guestIcon, 'male-ace');
-  click('icon-category-3');
-  click('icon-free-1');
+  click('icon-free-4');
   assert.equal(c.vertical.guestIcon, 'female-breeze');
   click('v2-nav-settings');
   click('settings-icon');
-  click('icon-free-0');
-  assert.equal(c.vertical.guestIcon, 'female-skye', 'reopens Style B');
+  click('icon-free-3');
+  assert.equal(c.vertical.guestIcon, 'female-skye', 'reopens Athletes');
   click('v2-nav-settings');
   c.auth.athlete = { athleteId: 'paid-user' };
   c.state.athleteTier = 'paid';
@@ -2451,7 +2463,7 @@ test('Settings → Icon retains Guest choice, gates Premium and rejects retired 
   click('settings-icon');
   await new Promise(resolve => setImmediate(resolve));
   assert.deepEqual(paths, ['/v1/me/achievements']);
-  click('icon-category-4');
+  click('icon-category-3');
   click('icon-free-1');
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(c.vertical.profile.get('profileIconId'), 'workout-jab');
