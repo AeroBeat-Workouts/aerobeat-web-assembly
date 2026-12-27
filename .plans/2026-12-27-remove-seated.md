@@ -23,7 +23,7 @@ Derrick approved this slice December 27 through bb75. Single-hand grid behavior 
 ## Validation and gates
 Use existing project tests and real integration build. Default visual tolerance is 5%; intended removal is the approved delta. Captures remain candidates, not approved goldens. Preserve native controls, scoring and clocks. No new proof framework or feature flags. Source checks are not installed acceptance. Physical Quest and live webcam body feel are not claimed by IWER checks.
 
-Chip slot 1 is assigned by bb75 for builds/browser, one browser at a time and load below 5. Do not use Spark B. Slot 1 is reserved tomorrow 5:00–10:30 AM ET for 4a82.
+Chip slot 1 is assigned by bb75 for builds/browser, one browser at a time and load below 5. At 4:43 PM ET bb75 began an approximately 45-minute quiet window for publisher installs: start nothing on Chip until bb75 explicitly ends it. Do not use Spark B. Slot 1 is reserved tomorrow 5:00–10:30 AM ET for 4a82.
 
 Acceptance rows will be maintained by this session in acceptance_tracker: seated-client-local, seated-layout-local, seated-installed. Historical completed rows remain unchanged.
 
