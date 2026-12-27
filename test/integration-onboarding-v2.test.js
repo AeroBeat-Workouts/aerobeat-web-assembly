@@ -43,7 +43,12 @@ test('signup actions fill the phone footer without changing desktop or VR',()=>{
       const f=fixture(route,patch,viewport);
       try{
         const bar=f.find('ob-nav'),buttons=names.map(f.find);
-        if(viewport.width===1600){for(const b of buttons)assert.equal(b.w,viewport.xr?340:220);continue;}
+        // Landscape phones use the desktop footer (g3w1d).
+        if(viewport.width>viewport.height){
+          assert.equal(bar.w,viewport.xr?1140:760);
+          for(const b of buttons)assert.equal(b.w,viewport.xr?340:220);
+          continue;
+        }
         assert.equal(buttons[0].x-buttons[0].w/2,bar.x-bar.w/2+24);
         assert.equal(buttons.at(-1).x+buttons.at(-1).w/2,bar.x+bar.w/2-24);
         if(buttons.length===2){const [a,b]=buttons;assert.equal(a.w,b.w);assert.equal(b.x-a.x-a.w,16);}
