@@ -214,16 +214,10 @@ test('native game VR button remains suppressed', () => {
   vm.runInNewContext(`${hook('hideGameControls')}; hideGameControls()`, { game: { shadowRoot: { appendChild: s => styles.push(s) } }, document: { createElement: () => ({ dataset: {} }) } });
   assert.match(styles[0].textContent, /\.vr-button\{display:none!important\}/); assert.doesNotMatch(source, /mountVrButton\(m\)/);
 });
-for (const mode of ['webcam', 'vr']) test(`valid saved ${mode} skips calibration only after actual mode entry`, async () => {
-  const h = host(); await save(h); h.profile.setInputMode(mode);
+test('valid saved vr skips calibration only after actual mode entry', async () => {
+  const h = host(); await save(h); h.profile.setInputMode('vr');
   assert.equal(h.ui.complete, false); assert.equal(h.vertical.route, 'setup', 'remembered choice is not entry');
-  if (mode === 'webcam') {
-    let finish;
-    h.game.tracking.state = 'loading'; h.game.prepareBodyTracking = () => { h.calls.push('prepare-camera'); return new Promise(resolve => { finish = resolve; }); };
-    h.run('chooseCalibrationInput("webcam")'); await flush();
-    assert.ok(h.calls.includes('prepare-camera')); assert.notEqual(h.vertical.route, 'home'); assert.equal(h.ui.complete, false);
-    h.game.tracking.state = 'ready'; finish(h.game.tracking); await flush(); h.run('continueCameraSetup()'); await flush();
-  } else { h.run('chooseCalibrationInput("vr")'); await flush(); assert.deepEqual(h.calls.find(Array.isArray), ['enter', 'vr']); }
+  h.run('chooseCalibrationInput("vr")'); await flush(); assert.deepEqual(h.calls.find(Array.isArray), ['enter', 'vr']);
   assert.equal(h.vertical.route, 'home'); assert.equal(h.ui.complete, true);
   assert.deepEqual(h.profile.metrics(), envelope()); assert.equal(h.game.snapshot.tracking, false, 'saved geometry never fabricates native tracking');
 });
@@ -349,13 +343,17 @@ test('webcam capture enables only a new measurement, disables on completion and 
   h.run('requestRecalibration()'); await flush(); assert.equal(h.capture.at(-1), true);
   await h.run('cancelCalibrationSetup()'); assert.equal(h.capture.at(-1), false);
 });
-test('webcam preparation and saved restore never enable native calibration capture', async () => {
-  const h = host(); await save(h); let finish;
+test('saved webcam waits for preparation and Next, then captures a fresh T-pose', async () => {
+  const h = host(); await save(h); h.profile.setInputMode('webcam'); let finish;
   h.game.tracking.state = 'loading'; h.game.prepareBodyTracking = () => new Promise(resolve => { finish = resolve; });
   h.run('chooseCalibrationInput("webcam")'); await flush();
   assert.equal(h.capture.includes(true), false); assert.equal(h.setupRequests().length, 0);
   h.game.tracking.state = 'ready'; finish(h.game.tracking); await flush();
-  assert.equal(h.capture.at(-1), false); assert.equal(h.capture.includes(true), false); assert.equal(h.vertical.route, 'home');
+  assert.equal(h.capture.includes(true), false); assert.equal(h.vertical.route, 'setup-webcam');
+  h.run('continueCameraSetup()'); await flush();
+  assert.equal(h.capture.at(-1), true); assert.equal(h.ui.complete, false);
+  assert.equal(Object.hasOwn(h.setupRequests().at(-1), 'profile'), false);
+  await measure(h); assert.equal(h.vertical.route, 'home');
 });
 test('VR entry, measurement and completion never enable webcam capture', async () => {
   const h = host(); h.run('chooseCalibrationInput("vr")'); await flush(); await measure(h, 'vr'); h.run('finishCalibrationSetup()');

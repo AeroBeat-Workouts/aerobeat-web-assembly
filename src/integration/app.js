@@ -1187,10 +1187,6 @@ function beginCameraTracking({ retry = false } = {}) {
   void game.prepareBodyTracking({ retry }).then((snapshot) => {
     if (owner !== calibrationUi.generation || !calibrationUi.tracking || snapshot.state !== "ready") return;
     calibrationUi.enteredInput = "webcam";
-    if (!calibrationProfile.setup({ activeHand: game.getWorkoutModifiersSnapshot().oneHanded }).needsCalibration) {
-      calibrationUi.tracking = false; calibrationUi.trackingPassed = true;
-      void beginCalibrationSetup(); // Saved geometry skips calibration only after actual camera/model entry.
-    }
   }).catch((error) => {
     if (owner === calibrationUi.generation && calibrationUi.tracking && error?.name !== "AbortError") calibrationUi.error = message(error);
   }).finally(() => { if (owner === calibrationUi.generation) refreshRound5(); });
@@ -1215,7 +1211,9 @@ async function beginCalibrationSetup() {
   try {
     if (owner !== calibrationUi.generation) return;
     const source = calibrationSource(), modifiers = game.getWorkoutModifiersSnapshot();
-    const compatible = calibrationProfile.setup({ activeHand: modifiers.oneHanded }).needsCalibration === false;
+    // Webcam entry needs a new T-pose. Later menu changes may reuse that measurement.
+    const compatible = (source === "xr" || Boolean(calibrationUi.savedCommit)) &&
+      calibrationProfile.setup({ activeHand: modifiers.oneHanded }).needsCalibration === false;
     const profile = !calibrationUi.recalibrating && compatible ? calibrationProfile.metrics()?.profiles[source] ?? null : null;
     calibrationUi.returning = profile !== null;
     if (profile === null && !["setup-webcam", "setup-vr"].includes(vertical.route)) showRound5(input === "vr" ? "setup-vr" : "setup-webcam");
@@ -1258,7 +1256,7 @@ function pollCalibrationSetup() {
   const setupRoute = ["setup-webcam", "setup-vr"].includes(vertical.route);
   if (input === "webcam" && setupRoute && !calibrationUi.trackingPassed && !calibrationUi.requestKey && !calibrationUi.complete) {
     if (!calibrationUi.tracking) beginCameraTracking();
-    return; // New measurement waits for Next; a saved profile restores only after real preparation.
+    return; // A cold camera waits for Next before starting capture.
   }
   if (input === "vr" && !menu.xr.active) return;
   if (calibrationUi.inGame) {
