@@ -1622,6 +1622,7 @@ function primaryView() {
       songPosts.get(board?.id), boardMap?.provider);
     const globalScores = !board ? null : song ? { rows: song.global, loading: song.loading } : publicBoard.select(vertical.playlist, selection,
       vertical.playlistPost?.id === vertical.playlist.id ? vertical.playlistPost.pending : undefined);
+    checkBoardAccess(song ?? globalScores, song ?? vertical.progress);
     const songProgress = song && (auth.athlete ? { mine: song.mine, last: song.last,
       completions: song.completions, friends: song.friends, loading: song.loading, personalFailed: !song.loading && !song.personal,
       friendsDisabled: !song.friendsEnabled, friendsFailed: !song.loading && !song.friends } : guestProgress(pickerStorage(), `song:${board.id}`) ?? {});
@@ -1820,6 +1821,16 @@ async function recoverSocialHandle(isCurrent) {
       auth.athlete !== athlete || !isCurrent()) return;
   await showHandlePlace();
 }
+// Preview preloads all audiences. Only act on a denial for the visible tab.
+function checkBoardAccess(global, friends) {
+  const tab = vertical.boardAudience;
+  const denied = tab === 'global' && global?.globalForbidden ? global
+    : tab === 'friends' && friends?.friendsForbidden ? friends : null;
+  if (vertical.deniedBoard === denied) return;
+  vertical.deniedBoard = denied;
+  if (denied) void recoverSocialHandle(() => vertical.route === 'preview' && round5Host?.active &&
+    !vertical.busy && !starting && vertical.boardAudience === tab && vertical.deniedBoard === denied);
+}
 const requestScores = (path, options) => auth.api.request(path, options);
 function refreshScores() {
   // Score reads must not start song preparation through refreshRound5.
@@ -1847,6 +1858,7 @@ async function loadPlaylistProgress(playlist) {
   vertical.progressMine = history?.mine ?? null;
   vertical.progress = { mine: vertical.progressMine, last: history?.last, completions: history?.completionCount,
     personalFailed: !history || typeof history !== 'object' || !('mine' in history && 'last' in history), friendsDisabled,
+    friendsForbidden: shared?.status === 403,
     friendsFailed: !friendsDisabled && !Array.isArray(friends), friends: Array.isArray(friends) ? friends : [] };
   refreshScores();
 }
@@ -2557,6 +2569,8 @@ function showRound5(route, supplied = null, actions = null) {
         fullscreen: () => { void (menu.xr.active ? menu.xr.exit() : document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch((e) => say(message(e))); },
       });
     } else if (route === "preview") {
+      vertical.boardAudience = 'personal';
+      vertical.deniedBoard = null;
       const playlist = vertical.playlist;
       const savedKey = bookmarkKey(playlist);
       const current = () => round5Host?.active && vertical.route === 'preview' && vertical.playlist === playlist && !vertical.busy && !starting;
@@ -2605,6 +2619,12 @@ function showRound5(route, supplied = null, actions = null) {
               else storage.removeItem(savedKey);
             } catch { say("Couldn't update this bookmark. Please try again."); return; }
             refreshRound5();
+          },
+          onBoardAudience(tab) {
+            if (!current() || vertical.boardAudience === tab) return;
+            vertical.boardAudience = tab;
+            vertical.deniedBoard = null;
+            refreshScores();
           },
           onBoardStep(delta) {
             if (!current() || ![-1, 1].includes(delta)) return;

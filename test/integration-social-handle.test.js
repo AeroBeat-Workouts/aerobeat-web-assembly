@@ -3,7 +3,37 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 
+import { createGlobalScores } from '../src/integration/global-scores.js';
+import { createSongBoards } from '../src/integration/song-boards.js';
+
 const app = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
+test('2244: preloaded denials stay silent until the matching audience is visible', async () => {
+  const deny = async () => ({ status: 403 });
+  const global = createGlobalScores(deny, () => {}).select({ id: 'list' }, {});
+  const song = createSongBoards(deny, () => {}).select('song', {}, true);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(song.personalForbidden, undefined);
+  const vertical = { route: 'preview', boardAudience: 'personal' }, checks = [];
+  const check = runInNewContext(`(${app.match(/function checkBoardAccess[\s\S]*?\n}/)[0]})`, {
+    vertical, round5Host: { active: true }, starting: false, recoverSocialHandle: current => checks.push(current),
+  });
+  check(global, null); check(song, song);
+  assert.equal(checks.length, 0);
+  vertical.boardAudience = 'global';
+  check(global, null); check(global, null);
+  assert.equal(checks.length, 1);
+  assert.equal(checks[0](), true);
+  check(song, song);
+  assert.equal(checks[0](), false);
+  assert.equal(checks[1](), true);
+  vertical.boardAudience = 'friends'; vertical.deniedBoard = null;
+  check(song, song);
+  assert.equal(checks[1](), false);
+  assert.equal(checks[2](), true);
+  vertical.boardAudience = 'personal'; check(song, song);
+  assert.equal(checks[2](), false);
+});
+
 const recover = app.match(/async function recoverSocialHandle[\s\S]*?\n}/)[0];
 
 async function attempt({ athlete = { athleteId: 'a' }, body = { athleteId: 'a' }, status = 200, leave, swap, offline } = {}) {
