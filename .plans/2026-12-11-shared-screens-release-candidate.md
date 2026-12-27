@@ -1,10 +1,12 @@
 # Latest shared-screen release candidate
 
-**Dec 27, 5:36 PM ET — Three separate Latest installs approved, none served yet.** Chip slot 2 has a quiet window from bb75. Resume the Fever transfer from supplier three when load is under 5. Build, test, install and compare served files for each step in order. Keep the release hold.
+**Dec 27, 5:47 PM ET — Three separate Latest installs verified.** Each matched all four served files and cleared its pause. Current Latest is CjnKCq4x. Chip slot 2 returned to bb75 for ca01. Temporary source and cache removed. The release hold remains. The owners have the served revision for installed checks; these build results do not establish gameplay behavior.
 
-1. Fever ra5vg #2460: e36b1f25a with UI 6522241 preserves Seated removal. The combined UI patch matches 62230f56b. ca01 owns the first-entry control after the window.
-2. Webcam pacing bv3e8: 004190441 matches the reviewed patch through b645745ce. Send the served revision to 35d5 for desktop checks.
-3. Webcam hands t40nt.1: 77a2f6e4f carries only the content pin from 04257cb13, not its old plan. Validate content f991d31b5 and notify 4e22 for installed proof.
+1. Fever ra5vg #2460: e36b1f25a with UI 6522241, JDy-xBbk. The combined UI patch matches 62230f56b. Seven tests passed. ca01 owns the first-entry control.
+2. Webcam pacing bv3e8: 004190441 matches the reviewed patch through b645745ce, C7e7FnXd. Eleven tests passed. 35d5 owns desktop checks.
+3. Webcam hands t40nt.1: 77a2f6e4f carries only the content pin f991d31b5 from 04257cb13. After linking the installed sibling dependencies, both Flow validators and eleven tests passed. 4e22 owns installed proof.
+
+Build logs: `.review/fever27/{build,pacing,hands2}.log`. Served checks: `.review/font27/{fever,pacing,hands}/edge.log`.
 
 Earlier owner checks: transition continuity passed on a copy of N852Qqps, not a speed test. Portrait and grip passed on BfnusZa5. Seated proof remains with 06f3.
 
