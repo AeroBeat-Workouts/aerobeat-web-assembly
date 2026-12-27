@@ -2528,6 +2528,7 @@ function showRound5(route, supplied = null, actions = null) {
         setModifier: (key, value) => { if (key !== "speed") selectPreviewModifier(key, value); },
         previewActions: {
           onTuneIn: id => { void tuneIn(id).catch((error) => { vertical.error = message(error); refreshRound5(); say(`Could not start: ${message(error)}`); }); },
+          setSongPreview: setSongAudioPreview,
           // The same paired session choice a playlist Preview sets; stations offer AeroBeat only.
           setChoice: (difficulty, charts) => {
             if (!round5Host?.active || vertical.route !== "station" || vertical.busy || starting || !stationChoice(difficulty, charts)) return;
