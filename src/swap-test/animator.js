@@ -42,9 +42,15 @@ const atLeast = (/** @type {number} */ x) => (x < .001 ? .001 : x);
 export function createSwapAnimator({ pc, app, renderer }) {
   // ---- preallocated scratch -------------------------------------------------------------------
   const IDENT = new pc.Quat(), AXIS_Z = new pc.Vec3(0, 0, 1);
-  const correction = new pc.Quat(), spin = new pc.Quat(), turn = new pc.Quat(), rot = new pc.Quat(), pos = new pc.Vec3();
-  /** The wrist root's rotation the last time each mode was drawn, so a set that is leaving keeps its own pose. */
+  const correction = new pc.Quat(), spin = new pc.Quat(), turn = new pc.Quat(), rot = new pc.Quat(), pos = new pc.Vec3(), offset = new pc.Vec3();
+  /** Uniform scale from the root as it is now to the leaving set's own root (1 while the game draws that set). */
+  let ratio = 1;
+  /** The wrist root's pose the last time each mode was drawn, so a set that is leaving keeps its own pose. Both modes share
+   * one root, and the game stages it per mode (the glove's root is about a quarter of the saber's scale), so the whole
+   * transform is kept: rotation, position and uniform scale. */
   const lastRootRot = { flow: { left_wrist: new pc.Quat(), right_wrist: new pc.Quat() }, boxing: { left_wrist: new pc.Quat(), right_wrist: new pc.Quat() } };
+  const lastRootPos = { flow: { left_wrist: new pc.Vec3(), right_wrist: new pc.Vec3() }, boxing: { left_wrist: new pc.Vec3(), right_wrist: new pc.Vec3() } };
+  const lastRootScale = { flow: { left_wrist: 1, right_wrist: 1 }, boxing: { left_wrist: 1, right_wrist: 1 } };
   const haveRootRot = { flow: { left_wrist: false, right_wrist: false }, boxing: { left_wrist: false, right_wrist: false } };
   /** Whether the game drew each set this frame (read before anything is changed). */
   const live = { flow: { left_wrist: false, right_wrist: false }, boxing: { left_wrist: false, right_wrist: false } };
@@ -149,8 +155,8 @@ export function createSwapAnimator({ pc, app, renderer }) {
     turn.mul2(correction, spinQ);
     rot.mul2(turn, s.rot); s.entity.setLocalRotation(rot);
     pos.copy(s.pos); if (scalePosition) pos.mulScalar(k);
-    turn.transformVector(pos, pos); s.entity.setLocalPosition(pos);
-    const m = atLeast(k); s.entity.setLocalScale(s.scale.x * m, s.scale.y * m, s.scale.z * m);
+    turn.transformVector(pos, pos); pos.mulScalar(ratio).add(offset); s.entity.setLocalPosition(pos);
+    const m = atLeast(k) * ratio; s.entity.setLocalScale(s.scale.x * m, s.scale.y * m, s.scale.z * m);
   }
   /** Retract: the blade slides into the hilt (length s), and the hilt shrinks into the hand (h). Halo follows the blade. @param {Gear} g @param {number} s @param {number} h */
   function retractSaber(g, s, h) {
@@ -165,9 +171,9 @@ export function createSwapAnimator({ pc, app, renderer }) {
       const gs = g.glowSlot; save(gs);
       // The halo cylinder lies along pose-local +X (game: middle 0.48, length 0.60, from the hilt end).
       const start = (gs.pos.x - gs.scale.y / 2) * hs, length = atLeast(gs.scale.y * bs);
-      pos.set(start + length / 2, gs.pos.y, gs.pos.z); correction.transformVector(pos, pos); gs.entity.setLocalPosition(pos);
+      pos.set(start + length / 2, gs.pos.y, gs.pos.z); correction.transformVector(pos, pos); pos.mulScalar(ratio).add(offset); gs.entity.setLocalPosition(pos);
       rot.mul2(correction, gs.rot); gs.entity.setLocalRotation(rot);
-      gs.entity.setLocalScale(atLeast(gs.scale.x * hs), length, atLeast(gs.scale.z * hs));
+      gs.entity.setLocalScale(atLeast(gs.scale.x * hs) * ratio, length * ratio, atLeast(gs.scale.z * hs) * ratio);
     }
     halo(g, Math.min(s, h));
   }
@@ -185,9 +191,13 @@ export function createSwapAnimator({ pc, app, renderer }) {
       // The game now draws the other set on this wrist (or nothing, during its pause): draw this one too, with its last own pose.
       save(g.rootSlot); g.root.enabled = true; save(g.glbSlot); g.glb.enabled = true;
       if (g.glowSlot) { save(g.glowSlot); g.glow.enabled = true; }
-      correction.copy(g.root.getLocalRotation()).invert(); correction.mul(lastRootRot[g.mode][role]);
+      // child' = inverse(root now) x (root as this set last had it) x child, for uniform-scale roots.
+      const now = g.root.getLocalRotation(), nowScale = g.root.getLocalScale().x || 1;
+      correction.copy(now).invert();
+      offset.sub2(lastRootPos[g.mode][role], g.root.getLocalPosition()); correction.transformVector(offset, offset); offset.mulScalar(1 / nowScale);
+      correction.mul(lastRootRot[g.mode][role]); ratio = lastRootScale[g.mode][role] / nowScale;
       debug.forcedFrames += 1;
-    } else correction.copy(IDENT);
+    } else { correction.copy(IDENT); offset.set(0, 0, 0); ratio = 1; }
     const sign = role === "left_wrist" ? 1 : -1;
     if (tr.animation === "retract") {
       if (g.mode === "flow") retractSaber(g, 1 - smooth(u / .7), 1 - smooth((u - .6) / .4));
@@ -202,7 +212,7 @@ export function createSwapAnimator({ pc, app, renderer }) {
   }
   /** Draw the arriving set at progress v (0 not yet there, 1 as the game draws it). Only while the game draws it. @param {any} r @param {Gear} g @param {number} v */
   function arrive(r, g, v) {
-    correction.copy(IDENT);
+    correction.copy(IDENT); offset.set(0, 0, 0); ratio = 1;
     const sign = g.role === "left_wrist" ? 1 : -1;
     if (tr.animation === "retract") {
       if (g.mode === "flow") retractSaber(g, easeOutCubic((v - .2) / .8), smooth(v / .35)); // hilt first, then the blade slides out
@@ -223,7 +233,7 @@ export function createSwapAnimator({ pc, app, renderer }) {
     for (let mi = 0; mi < 2; mi += 1) for (let ri = 0; ri < 2; ri += 1) {
       const mode = MODES[mi], role = ROLES[ri], g = gear(r, mode, role), drawn = Boolean(g && g.root.enabled && g.glb.enabled);
       live[mode][role] = drawn;
-      if (drawn && g) { lastRootRot[mode][role].copy(g.root.getLocalRotation()); haveRootRot[mode][role] = true; }
+      if (drawn && g) { lastRootRot[mode][role].copy(g.root.getLocalRotation()); lastRootPos[mode][role].copy(g.root.getLocalPosition()); lastRootScale[mode][role] = g.root.getLocalScale().x || 1; haveRootRot[mode][role] = true; }
     }
     if (!tr.active) return;
     const D = tr.durationMs, u = clamp01((t0 - tr.startMs) / (OUT * D));
