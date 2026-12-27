@@ -9,16 +9,16 @@ Branch: fix/06f3-remove-seated
 Goal round cap: Maximum safe integer
 
 ## Current decision and next check
-Local delivery is ready: the rebuilt Game passes native desktop and genuine stereo IWER menu checks. A fresh reviewer found no actionable in-scope mismatch. The six suites pass: 390 passing, zero failures, one optional skip. Product commit 016d41a05 and tests 6eac42a20/96e6f1b31 are on fixture base 5ef7817a0; the local UI supplier is 1c38e6cca20d827005dc7b416d91b20fa13b6d4d. At 4:40 PM ET bb75 approved queuing after portrait but held final installation for Derrick's approval of the before/after screenshots. Publisher then reported bwbkg ahead of this slice too; await the final parent before restacking. Next: obtain that parent and the screenshot decision, integrate, then rerun the native checks against published Latest Game. Latest UI and physical Quest are not in this slice.
+Derrick approved final installation at 4:44 PM ET through bb75: “since it's just removing a modifier that is easy to approve sight unseen.” The branch is restacked without conflict on publisher's portrait/full-grip parent 1b58f5fabef0cbc8bd4462f216a58a42c61d4818 (UI 2fccf3c6b02c15c044c522f3c8cb17660dc59ca9). Six suites rerun on that parent pass: 390 passing, zero failures, one optional skip; /tmp/06f3-grip-parent-six-suites.log. Earlier actual desktop/stereo evidence and fresh review remain attributed to the older local build, not relabeled as this build. Next: publisher builds/installs this queued branch, then native Latest Game desktop/stereo migration checks. Start nothing on Chip until bb75 releases the quiet window. Latest UI and physical Quest are not in this slice.
 
-Derrick approved this slice December 27 through bb75. Single-hand grid behavior and one-arm webcam calibration are discussion only. Backend3 confirmed Seated is a runtime-only transform: no backend generation jobs exist to stop, and no server chart objects need deletion.
+Derrick approved this slice December 27 through bb75. Full-grid single-hand behavior was separately approved at 4:44–4:48 PM ET and is tracked in content Bead aerobeat-web-content-umq and .06f3-full-grid-content/.plans/2026-12-27-full-grid-onehand.md. One-arm calibration remains proposal only. Backend3 confirmed Seated is a runtime-only transform: no backend generation jobs exist to stop, and no server chart objects need deletion.
 
 ## Tasks
 1. Complete: established installed integration source, claimed x9vy5 and pushed plan checkpoint cc301483d before product edits.
 2. Complete: researched single-hand column collapse and three calibration choices; proposals sent to bb75, no implementation. Research child 4e037b95 finished read-only.
 3. Complete: removed Seated menu/request paths and normalized old choices to standard. Regression child 433b87cd committed six test suites as 3ee41cf49; parent committed product/docs e2f6e3bb1. Both pushed.
 4. Complete: actual before/after desktop and stereo IWER captures, native local checks, pixel comparisons and fresh independent artifact review.
-5. In progress: publisher handoff sent; await final integration parent and Derrick's screenshot approval. Then verify Latest Game, update records and close/push.
+5. In progress: final grip-parent restack and source rerun complete; publisher handoff ready. Derrick approved installation. Await publisher install and Chip quiet-window release, then verify Latest Game, update records and close/push.
 
 ## Validation and gates
 Use existing project tests and real integration build. Default visual tolerance is 5%; intended removal is the approved delta. Captures remain candidates, not approved goldens. Preserve native controls, scoring and clocks. No new proof framework or feature flags. Source checks are not installed acceptance. Physical Quest and live webcam body feel are not claimed by IWER checks.
