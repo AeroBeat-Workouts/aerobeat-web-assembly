@@ -2,6 +2,12 @@
   "_doc": "Release Lead edits this file. Versions are 0.1.x. candidates: version -> Bead ids in that release candidate (board column Release candidate). released: version -> Bead ids published after the release gates/E2E passed (/review/latest/ + /releases/<v>/ + GitHub Release) (board column Done, issue closed). stable: version -> date promoted to the site root (badge only, not a column; Derrick + Coordinator decision). Release record itself: releases/<v>/tuple.json and notes.md.",
   "candidates": {},
   "released": {
+    "maintenance": [
+      "aerobeat-web-assembly-iv6ki",
+      "aerobeat-web-assembly-owk2q",
+      "aerobeat-web-assembly-8whdf",
+      "aerobeat-web-assembly-lhuep"
+    ],
     "website": ["aerobeat-web-assembly-d0dan", "aerobeat-web-assembly-le0v7", "aerobeat-web-assembly-0btv1"],
     "0.1.0": [
       "aerobeat-web-assembly-otnf",
