@@ -1767,6 +1767,12 @@ async function loadStoredLevels(playlist) {
         row.map.description = detail.description;
         addedDescription = true;
       }
+      // The row Preview plays BeatSaver's published preview, as a Home playlist row does (4e0kw).
+      // Its version stays apart from versionHash, which song edits and preparation key on.
+      if (detail?.versionHash && detail.previewUrl && !row.map.previewUrl) {
+        row.map.previewUrl = detail.previewUrl; row.map.previewVersionHash = detail.versionHash;
+        addedDescription = true;
+      }
     }
     if (addedDescription && vertical.playlist === playlist && vertical.route === 'preview' && !vertical.busy && !starting && state.mode === 'menu') refreshRound5();
   }

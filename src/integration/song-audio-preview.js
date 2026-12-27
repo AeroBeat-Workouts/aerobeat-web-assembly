@@ -13,7 +13,7 @@ function httpsUrl(value) {
 export function songAudioPreviewAvailable(map, paid) {
   if (map.removed) return false;
   if (map.provider === 'upload') return paid && typeof map.mapId === 'string' && !!map.mapId;
-  return (!map.provider || map.provider === 'beatsaver') && !!map.versionHash && !!httpsUrl(map.previewUrl);
+  return (!map.provider || map.provider === 'beatsaver') && !!(map.versionHash || map.previewVersionHash) && !!httpsUrl(map.previewUrl);
 }
 
 /** Resolve only existing audio; no acquisition/import/generation or prepared-cache work.

@@ -286,7 +286,8 @@ function answer(method, pathname, body) {
     [`GET /v1/stations/${STATION}/stats`]: () => ({ points: 0, weeklyPoints: 0, accuracy: null, grade: null, feverKept: null, leaderboards: { friends: emptyBoard, global: emptyBoard } }),
     'GET /v1/library/recent': () => ({ plays: history() }),
     [`GET /v1/playlists/${control.id}`]: () => control,
-    'GET /v1/playlists': () => ({ playlists: [] }),
+    // songpreview: the Library Daily feed lists the control playlist too (opened from there, 4e0kw).
+    'GET /v1/playlists': () => ({ playlists: SONGPREVIEW ? [{ ...control, totalSeconds: 120 }] : [] }),
     'GET /v1/playlists/daily': () => control,
     'GET /v1/playlists/mine': () => ({ playlists: [] }),
     'GET /v1/playlists/popular': () => ({ playlists: [] }),
@@ -510,7 +511,7 @@ async function openLibrary(filter) {
   for (let i = 0; i < 8 && !await ready(`search-radio-${filter}`, 3000); i++) await press(filter < 3 ? 'search-filter-up' : 'search-filter-down');
   await press(`search-radio-${filter}`); await sleep(4000);
 }
-const RECENT_FILTER = 0, STATIONS_FILTER = 5;
+const RECENT_FILTER = 0, DAILY_FILTER = 2, STATIONS_FILTER = 5;
 const waitPosts = async (n, ms) => { const end = Date.now() + ms; while (posts.length < n && Date.now() < end) await sleep(500); return posts.length >= n; };
 const sessionState = () => page.evaluate(() => { const x = /** @type {any} */ (window).__integration, g = x.game.graph.gameplay.getSnapshot(); return { mode: x.state.mode, state: g.session.state, slot: x.state.run?.playlist?.station?.slot ?? null, error: x.game.lastError?.message ?? null }; });
 
@@ -768,7 +769,7 @@ const rowPreviewParts = () => page.evaluate(prefix => {
   return [...x.round5.kit.items].filter(i => i.alive && !i.removing && i.key?.startsWith(prefix)).map(i => {
     const p = i.root.getPosition(), t = m.context.camera.camera.worldToScreen(p);
     const screen = { x: Math.round(b.left + t.x * b.width / c.width), y: Math.round(b.top + t.y * b.height / c.height) };
-    return { key: i.key, w: i.w, h: i.h, position: { x: p.x, y: p.y, z: p.z }, screen, hidden: Boolean(i.hidden), disabled: Boolean(i.disabled),
+    return { key: i.key, w: i.w, h: i.h, position: { x: p.x, y: p.y, z: p.z }, screen, hidden: Boolean(i.hidden), disabled: Boolean(i.disabled || i.selectionDisabled || i.target?.disabled),
       onScreen: !i.hidden && i.show >= .99 && screen.x > 0 && screen.x < innerWidth && screen.y > 0 && screen.y < innerHeight };
   });
 }, ROW_PREVIEW);
@@ -815,6 +816,23 @@ async function songPreview() {
   await shot('playlist-preview');
   step('the playlist BeatSaver row has an enabled Preview button', Boolean(row), row ? `${row.key} ${row.w}x${row.h}` : (await keys()).join(','));
   step('station and playlist row Preview buttons are the same size', Boolean(row) && row.w === station.w && row.h === station.h, `station ${station.w}x${station.h}, playlist ${row?.w}x${row?.h}`);
+  // The same playlist opened from the Library Daily feed: its BeatSaver row learns the preview at Preview (4e0kw).
+  await openLibrary(DAILY_FILTER);
+  await press('search-result-0');
+  if (step('the Library Daily playlist Preview opens', await until(() => /** @type {any} */ (window).__integration.round5.route === 'preview', null, 30_000), await route())) {
+    await sleep(3000);
+    const library = await visibleRowPreview(`${ROW_PREVIEW}${BS_ID}`);
+    geometry.library = await rowPreviewParts(); save();
+    await shot('library-playlist-preview');
+    step('the Library-opened BeatSaver row has an enabled Preview button', Boolean(library), library ? `${library.key} ${library.w}x${library.h}` : (await keys()).join(','));
+    if (library) {
+      await press(library.key);
+      const src = `https://cfcdn.beatsaver.com/${BS_HASH}.mp3`;
+      const heard = await until(src => { const a = /** @type {any} */ (window).__mediaElement; return a?.src === src && !a.paused && a.currentTime > 0; }, src, 15_000) && mp3Requests.includes(src);
+      step('the Library-opened BeatSaver row plays its song preview', heard, JSON.stringify({ plays: await page.evaluate(() => /** @type {any} */ (window).__mediaPlays.slice(-2)), requests: mp3Requests.slice(-2)}));
+      await press(library.key);
+    }
+  }
   step('no page error', errors.length === 0, errors.slice(0, 5).join('; '));
   const others = [...blocked].filter(host => !(FLAT && host === MEDIAPIPE_TELEMETRY_HOST));
   step('no external request attempted', others.length === 0, others.join(', '));
