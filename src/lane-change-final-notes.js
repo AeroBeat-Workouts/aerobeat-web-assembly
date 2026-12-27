@@ -34,13 +34,13 @@ export function laneChangeFinalMarks(notes, timeline) {
  * @param {readonly T[]} targets
  * @param {ReadonlyMap<string,string>} marks
  * @param {boolean} [oneHanded] the run's One-handed modifier is on
- * @returns {readonly (T | T & {laneChangeFinal:{turn:string}})[]}
+ * @returns {readonly (T | T & {laneChangeFinal:{turn:string, any?:true}})[]}
  */
 export function applyLaneChangeFinals(targets, marks, oneHanded = false) {
   if (!marks.size) return targets;
   // bxmym: with One-handed, a Flow final with no direction (the content made it Any because its swing
   // pointed away from the turn) draws as the Any circle with the orbs. Two hands keep the ">>" look.
-  return targets.map((t) => (t.kind === "punch" || t.kind === "flow") && marks.has(t.id) ? { ...t, laneChangeFinal: Object.freeze({ turn: /** @type {string} */ (marks.get(t.id)), ...(oneHanded && t.kind === "flow" && !(/** @type {any} */ (t).direction) ? { any: true } : {}) }) } : t);
+  return targets.map((t) => (t.kind === "punch" || t.kind === "flow") && marks.has(t.id) ? { ...t, laneChangeFinal: Object.freeze({ turn: /** @type {string} */ (marks.get(t.id)), ...(oneHanded && t.kind === "flow" && !(/** @type {{direction?:unknown}} */ (t).direction) ? { any: true } : {}) }) } : t);
 }
 
 /**
