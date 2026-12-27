@@ -16,7 +16,9 @@ Earlier separate install: uo78l cd9c4b065 with UI 09bfea3 served D0-NixOG. Both 
 
 The Radio merge included iv6ki 5ef7817a0. Four requested suites passed 275 tests with one skip and no failures. Only after integration, Assembly main 420436b6b recorded iv6ki, owk2q, 8whdf and lhuep as maintenance. 839a has both commits to check board sync.
 
-**Next:** Collect installed user-flow results from 9d8e, 35d5, 5824 and 06f3. No further build in this approved batch. No full-grid, release or production change.
+**Dec 27, 5:12 PM ET — Owner checks:** Three of four recent delivery checks are recorded. On a copy of N852Qqps, aq9l7 kept the track, sabers and cards visible through two changes across three songs. This was not a timing test. An earlier Quest 2 build missed 71 ms once (91 ms); bb75 accepted follow-up ibsrn. On BfnusZa5, Guest portrait passed at 412×810 and 320×568 without changing landscape or desktop (qwn7w/hbpah; other paths 28goc). The webcam saber moved along the blade as intended, with VR unchanged and no errors (bwbkg; follow-up uen3p). These checks predate Seated removal.
+
+**Next:** Await 06f3’s installed Seated check on Cr-V8Nw3. No further build in this approved batch. No full-grid, release or production change.
 
 **Dec 27, 4:09 PM ET — Theme fonts and input spacing live on Latest.** The installed Pro check passed and bb75 cleared Chip. After review and GO, installed onq0l/sc3p at 0b6851ec7 with UI 09bfea3. All four served files matched CnxTRTNI and the pause cleared. This verifies delivery, not a new installed browser run.
 
