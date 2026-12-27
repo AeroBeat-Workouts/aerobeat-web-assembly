@@ -85,6 +85,14 @@ const SABER_HILT_FRACTION = 0.18 / 0.75;
 /** Saber length (m, hilt + blade) and how far its root sits behind the grip, for the tip distance above. */
 const SABER_TOTAL_M = xrSaberTipFromGripM / (1 - SABER_HILT_FRACTION / 2);
 const SABER_ROOT_BEHIND_GRIP_M = SABER_TOTAL_M * SABER_HILT_FRACTION / 2;
+/**
+ * Where a held controller's saber root (its hilt end, the pose anchor's local origin) sits along the blade
+ * from the grip, as a fraction of the saber's length: -(root behind grip - offsetCm) / saber length. The
+ * webcam Flow saber (bwbkg) uses it to take the full VR grip (hilt centred in the fist, slid offsetCm toward
+ * the tip). Webcam has no metric cell size, so the slide is proportional to saber length, exactly the
+ * ratio VR has at every calibration. VR itself never calls this. @param {XrSaberGripPose} [pose]
+ */
+export function xrHeldSaberRootAlongBlade(pose = xrSaberGripPose) { return -(SABER_ROOT_BEHIND_GRIP_M - pose.offsetCm / 100) / SABER_TOTAL_M; }
 /** Uniform pose scale that makes the saber SABER_TOTAL_M long at this calibration (model = collider). @param {Readonly<XrCalibration>} calibration */
 export function xrSaberScale(calibration) { return SABER_TOTAL_M / calibration.cellMetres / 0.75; }
 /** Visible VR glove fist radius (m), measured at 0.495 m per glove-model unit: half its 0.185 m width there. The fist scales

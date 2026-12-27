@@ -9,7 +9,7 @@ import {
 } from "@aerobeat/web-contracts";
 import { validateEquipmentConfig } from "./equipment-config.js";
 import { equipmentConfigDefaults } from "./equipment-config-defaults.js";
-import { xrHeldSaberLocalTurn } from "./xr-equipment-source.js";
+import { xrHeldSaberLocalTurn, xrHeldSaberRootAlongBlade } from "./xr-equipment-source.js";
 
 const IDENTITY_QUATERNION = Object.freeze({ x: 0, y: 0, z: 0, w: 1 });
 /**
@@ -19,6 +19,29 @@ const IDENTITY_QUATERNION = Object.freeze({ x: 0, y: 0, z: 0, w: 1 });
  */
 export function webcamHeldSaberOrientation(hand, fieldOrientation) {
   return multiplyEquipmentQuaternions(fieldOrientation, xrHeldSaberLocalTurn(hand));
+}
+
+/**
+ * Webcam Flow grip slide (bwbkg), in saber-local units: the hilt end (pose anchor) sits this far along the
+ * blade from the measured wrist, so the hilt centre is in the fist and the saber is slid VR's offsetCm toward
+ * the tip. Pass it to the gameplay coordinator as `flowSaberGripSlide`; it multiplies pose.scale there.
+ */
+export const webcamFlowSaberGripSlide = xrHeldSaberRootAlongBlade() * saberCapsuleGeometry.end.x;
+/** Blade axis (local +X under the orientation), the closed form the gameplay judge uses. @param {Readonly<{x:number,y:number,z:number,w:number}>} q */
+const bladeAxis = (q) => ({ x: 1 - 2 * (q.y * q.y + q.z * q.z), y: 2 * (q.x * q.y + q.w * q.z), z: 2 * (q.x * q.z - q.w * q.y) });
+/**
+ * Move a webcam Flow pose's anchor from its measured wrist to the slid hilt end (bwbkg).
+ * @param {ReturnType<typeof createResolvedEquipmentPose>} pose Anchor at the wrist.
+ * @param {Readonly<{x:number,y:number,z:number}>} wrist
+ */
+export function slideWebcamSaberAnchor(pose, wrist = pose.anchor) {
+  const axis = bladeAxis(pose.orientation), k = webcamFlowSaberGripSlide * pose.scale;
+  return createResolvedEquipmentPose({ ...pose, anchor: { x: wrist.x + k * axis.x, y: wrist.y + k * axis.y, z: wrist.z + k * axis.z } });
+}
+/** The measured wrist of a slid webcam Flow pose (inverse of slideWebcamSaberAnchor). @param {ReturnType<typeof createResolvedEquipmentPose>} pose */
+export function webcamSaberWrist(pose) {
+  const axis = bladeAxis(pose.orientation), k = webcamFlowSaberGripSlide * pose.scale;
+  return { x: pose.anchor.x - k * axis.x, y: pose.anchor.y - k * axis.y, z: pose.anchor.z - k * axis.z };
 }
 
 /**
@@ -74,8 +97,10 @@ export function gameplayEquipmentRecords(menuOpen, session, input, mode, boxingS
       geometryIdentity: mode === "flow" ? saberCapsuleGeometry.identity : gloveObbGeometry.identity,
       configIdentity
     });
+    // Flow: the hilt centre sits in the fist and the saber slides VR's offsetCm toward the tip (bwbkg).
+    const placed = mode === "flow" ? slideWebcamSaberAnchor(pose) : pose;
     // Dimming is presentation-only and cannot alter the shared hit-bearing pose.
-    if (anchorsFrozen && degraded.has(role)) return [pose];
-    return [pose];
+    if (anchorsFrozen && degraded.has(role)) return [placed];
+    return [placed];
   }));
 }

@@ -1,4 +1,5 @@
 // @ts-check
+import { slideWebcamSaberAnchor, webcamFlowSaberGripSlide } from "../src/gameplay-equipment-records.js";
 import test from "node:test";
 import { createUnitMovementStore, legacyUnitMovement, streamUnitFile } from "./movement-store-unit-fixture.js";
 import assert from "node:assert/strict";
@@ -29,7 +30,7 @@ async function fixture(kind = "late") {
   const content = { ...configuration, state: "ready", song: { songName: "Numeric Test fixture" } };
   const binding = { gameplay: configuration, setup: defaultAeroGameSetupSnapshot, presentationSetup: defaultAeroGameSetupSnapshot, equipment: equipmentConfigDefaults, equipmentIdentity, kneePadRotations: { lowered: { x: 0, y: 0, z: 0 }, raised: { x: 0, y: 0, z: 0 } } };
   const pivots = { left: { x: .25, y: .5 }, right: { x: .75, y: .5 } };
-  const play = createAeroGameplaySessionCoordinator({ countdownStepMs: 1, reprojectEquipmentPose: value => reprojectSplineEquipmentPose(value, equipmentConfigDefaults, pivots) });
+  const play = createAeroGameplaySessionCoordinator({ flowSaberGripSlide: webcamFlowSaberGripSlide, countdownStepMs: 1, reprojectEquipmentPose: value => reprojectSplineEquipmentPose(value, equipmentConfigDefaults, pivots) });
   play.configureContent(configuration);
   const initialInput = { schema: "aerobeat/body_grid_service_snapshot", version: 1, timestampMs: 0, anchors: [], entries: [], sourceIdentity: "original-camera-source", calibration: { calibrationId: model.calibrationId, readiness: "countdown" }, tracking: { gameplayPaused: false, freshCalibrationRequired: false }, countdownFrozen: false, latestEvidence: null, straightQualifications: [] };
   play.advance({ timestampMs: 0, clock: clock(0, false), input: initialInput }); play.requestStart(0);
@@ -42,7 +43,7 @@ async function fixture(kind = "late") {
     const anchors = [anchor("nose", 2, 2), anchor("left_shoulder", .5, 1), anchor("right_shoulder", 2.5, 1), anchor("left_elbow", .5, 1), anchor("right_elbow", 2.5, 1), anchor("left_wrist", x, y), anchor("right_wrist", 3.5, 1)];
     const evidence = { schema: "aerobeat/gameplay_evidence_snapshot", version: 1, calibrationId: model.calibrationId, measuredSourceFrameId: `original-frame-${song}`, measurementTimestampMs: wall, provenance: "measured", activeBoxingActions: [], anchors, entries: [] };
     const input = { ...initialInput, timestampMs: wall, anchors, latestEvidence: evidence, calibratedShoulderWorldY: 1 };
-    const poses = ["left_wrist", "right_wrist"].map(role => { const a = anchors.find(value => value.anchor === role); return reprojectSplineEquipmentPose(createResolvedEquipmentPose({ role, mode: "flow", anchor: { x: a.x * 4 - .5, y: 2.5 - a.y * 3, z: 0 }, scale: 2, orientation: { x: 0, y: 0, z: 0, w: 1 }, geometryIdentity: "aerobeat/saber_capsule_v1", configIdentity: equipmentIdentity }), equipmentConfigDefaults, pivots); });
+    const poses = ["left_wrist", "right_wrist"].map(role => { const a = anchors.find(value => value.anchor === role); return reprojectSplineEquipmentPose(slideWebcamSaberAnchor(createResolvedEquipmentPose({ role, mode: "flow", anchor: { x: a.x * 4 - .5, y: 2.5 - a.y * 3, z: 0 }, scale: 2, orientation: { x: 0, y: 0, z: 0, w: 1 }, geometryIdentity: "aerobeat/saber_capsule_v1", configIdentity: equipmentIdentity })), equipmentConfigDefaults, pivots); });
     const frame = { timestampMs: wall, clock: clock(song), input, equipmentPoses: poses };
     // Also record observations with no scoring advance. These markers must not
     // be dropped or converted into additional coordinator measurements.
@@ -88,7 +89,7 @@ test("Clear aborts post-import preparation before scanning further disk rows", a
 
 function playback(prepared) {
   let projector, current;
-  const gameplay = createAeroGameplaySessionCoordinator({ instanceId: "recorded-test", reprojectEquipmentPose: value => projector ? projector(value) : value });
+  const gameplay = createAeroGameplaySessionCoordinator({ flowSaberGripSlide: webcamFlowSaberGripSlide, instanceId: "recorded-test", reprojectEquipmentPose: value => projector ? projector(value) : value });
   const source = createRecordedTestPlayback(prepared, { gameplay, durationSeconds: 3, leaseSnapshot: () => lease, onFrame: value => { current = value; projector = createFrameSplineEquipmentProjector(value.binding.equipment, value.pivots); } });
   return { source, gameplay, frame: () => current };
 }
@@ -106,7 +107,7 @@ test("recorded live visuals and Boxing heights stay separate from locked collide
   assert.equal(binding.presentationSetup.flowColliderVolume.colliderScale, 2);
   assert.equal(binding.renderSetup.flowColliderVolume.colliderScale, binding.setup.flowColliderVolume.colliderScale, "next-run collider changes must not enter the recorded run");
   let projector;
-  const heights = [], native = createAeroGameplaySessionCoordinator({ instanceId: "recorded-test", reprojectEquipmentPose: value => projector ? projector(value) : value });
+  const heights = [], native = createAeroGameplaySessionCoordinator({ flowSaberGripSlide: webcamFlowSaberGripSlide, instanceId: "recorded-test", reprojectEquipmentPose: value => projector ? projector(value) : value });
   const gameplay = Object.freeze({ ...native, setBoxingHeightTuning(value) { heights.push(value.offsets.hook); return native.setBoxingHeightTuning(value); } });
   const source = createRecordedTestPlayback(prepared, { gameplay, durationSeconds: 3, leaseSnapshot: () => lease, onFrame: frame => { projector = createFrameSplineEquipmentProjector(frame.binding.equipment, frame.pivots); } });
   source.start(50000); while (!source.getSnapshot().complete) await source.advance(100000, 32);
