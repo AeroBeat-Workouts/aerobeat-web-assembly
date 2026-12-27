@@ -37,6 +37,7 @@ export function createSongBoards(request, refresh) {
           const source = audience === 'personal' && ['beatsaver', 'upload', 'aerobeat'].includes(provider) ? `&provider=${provider}` : '';
           const path = `/v1/leaderboards/songs/${encodeURIComponent(id)}?audience=${audience}${source}`;
           const { status, body } = await readScore(() => request(path), () => current === board);
+          if (status === 403 && audience !== 'personal') board[`${audience}Forbidden`] = true;
           if (status === 200 && Array.isArray(body?.rows)) {
             board[audience] = body.rows;
             if (audience === 'personal') {
