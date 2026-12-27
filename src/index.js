@@ -1209,6 +1209,8 @@ export class AeroGame extends HTMLElement {
         if (this.hostedVr?.afterCompletedSong) {
           await wait(this.songChangeFrame());
           if (ownershipBailed || checkOwnership()) return this.getSnapshot();
+          if (contentPlayable) await wait(this.prepareSongChangeChart());
+          if (ownershipBailed || checkOwnership()) return this.getSnapshot();
         }
         if (contentPlayable) this.configureGameplayFromContent(false, purpose, true, purpose === "play" && !xrInput);
         if (ownershipBailed || checkOwnership()) return this.getSnapshot();
@@ -2525,6 +2527,28 @@ export class AeroGame extends HTMLElement {
     if (host?.preparing && host.app?.xr?.active) await hostedFrameBreak(host.app);
   }
 
+  /** Check the next song's chart in slices of a few ms with a frame after each, so configuring gameplay is short (aq9l7). Changes no session state. */
+  async prepareSongChangeChart() {
+    const host = this.hostedVr, graph = this.graph, gameplay = graph?.gameplay;
+    if (!host?.preparing || !host.app?.xr?.active || typeof gameplay?.prepareContentEvents !== "function") return;
+    const authored = this.authoredTransitionsForContent(), snapshot = graph.content.getSnapshot();
+    const charts = authored ? authored.modePlan ? [authored.flow, authored.boxing] : [authored.initial] : [this.preparedKneeForContent(snapshot)?.bound ?? snapshot];
+    try {
+      for (const { selectedVariant, resolvedEvents } of charts) {
+        if (!selectedVariant) continue;
+        const chart = { selectedVariant, resolvedEvents: resolvedEvents.filter((event) => event.variantId === selectedVariant.variantId && event.chartId === selectedVariant.chartId) };
+        let next = 0, sliceStart = performance.now();
+        while (next < chart.resolvedEvents.length) {
+          next = gameplay.prepareContentEvents(chart, next, 25);
+          if (performance.now() - sliceStart < 4) continue;
+          await this.songChangeFrame();
+          if (this.hostedVr !== host || !host.preparing || this.graph !== graph) return;
+          sliceStart = performance.now();
+        }
+      }
+    } catch { /* A rejected chart is reported by configuring it, which owns the recovery. */ }
+  }
+
   async performSelectContent(normalized, owner, persisted = null, preparationSignal = undefined, memoryFamily = null) {
     const graph = owner.graph; const kind = normalized.kind;
     let profilePackage = kind === "direct" ? packageFromEnvelope(normalized.package) : null;
@@ -2566,7 +2590,7 @@ export class AeroGame extends HTMLElement {
     try { await this.loadSelectedAudio(graph, preparationSignal); preparationSignal?.throwIfAborted(); } catch (error) { if (!this.isLifecycleIntentOwner(owner)) return this.getSnapshot(); throw error; }
     // xydoa: let a frame through between the audio decode result and configuring gameplay (one 123 ms task on Quest 2).
     await new Promise(resolve => setTimeout(resolve, 0));
-    if (this.hostedVr?.afterCompletedSong) await this.songChangeFrame();
+    if (this.hostedVr?.afterCompletedSong) { await this.songChangeFrame(); await this.prepareSongChangeChart(); }
     if (!this.isLifecycleIntentOwner(owner)) return this.getSnapshot();
     preparationSignal?.throwIfAborted();
     if (profilePackage) this.synchronizeConverterProvenance(profilePackage);
