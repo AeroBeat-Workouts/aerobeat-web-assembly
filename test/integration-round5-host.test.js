@@ -721,6 +721,11 @@ test('actual free Workout applies Left/Right but ignores retired Seated through 
     c.probe.selectPreviewModifier('seated', seated);
     assert.equal(c.game.getWorkoutModifiersSnapshot().oneHanded, null, 'Preview is view-only');
     c.createRunRecipe = createRunRecipe; c.createSongPreparation = createSongPreparation;
+    c.songChartChoice = songChartChoice;
+    // Scheduling/download boundaries are outside this normal-Play modifier-port case.
+    const scheduled = [], backgroundDownloads = [];
+    c.scheduleNextSong = run => { scheduled.push(run); };
+    c.downloadRemainingSongs = (run, via) => { backgroundDownloads.push({ run, via }); };
     c.closeCalibrationForPlay = async () => true; c.applyPlaylistTheme = async () => {};
     c.apiContent = { ...c.apiContent, playlistStarted() {} };
     c.nextSong = { clear() {}, start() {}, async take() { return { collectionId: 'real', packageId: 'selected' }; } };
@@ -731,8 +736,11 @@ test('actual free Workout applies Left/Right but ignores retired Seated through 
     }
     c.showHosted = () => {}; c.refreshSongPreparation = () => {}; c.mountFlatGameplay = () => {};
     await c.startRun('play', f.daily, f.daily.maps[0], false);
-    clearTimeout(c.state.run.nextSongTimer);
-    assert.equal(c.state.run.hostedStarted, true);
+    assert.equal(c.state.run.preparation, null, 'normal Play completes preparation rather than swallowing a failure');
+    assert.equal(c.state.run.hostedStarted, true, 'normal Play reaches the hosted start');
+    assert.equal(scheduled.length, 1); assert.equal(scheduled[0], c.state.run);
+    assert.equal(backgroundDownloads.length, 1); assert.equal(backgroundDownloads[0].run, c.state.run);
+    assert.equal(backgroundDownloads[0].via, 'playlist');
     assert.equal(applied?.oneHanded, hand, `${tier}: actual playSong applies chosen hand`);
     assert.equal(applied?.seated, false, `${tier}: actual playSong uses standard charts for retired Seated input`);
     assert.ok(Object.isFrozen(c.state.run.settings.modifiers));
