@@ -1,6 +1,7 @@
 // @ts-check
 // Source-only regressions. Synthetic original Ogg is NOT browser/native Play proof.
 import test from 'node:test';
+import { songChartChoice } from '../src/integration/preview-screen-model.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
@@ -150,7 +151,7 @@ for (const kind of ['failed', 'native-timeout']) test(`actual app preparation pr
   content: {}, stopMenuCamera() {}, showHosted() {}, gameRunActive: () => true,
   flatGameView: () => ({ playlist: { songs: [] } }), showFlatGameplay: (_route, view) => views.push(view),
   console: { error: (...args) => errors.push(args) }, say() {}, mountFlatGameplay: () => assert.fail('pending/error cannot mount playing') });
-  Object.assign(context, { vertical: {}, calibrationUi: {} });
+  Object.assign(context, { songChartChoice, vertical: {}, calibrationUi: {} });
   vm.runInContext(`${hook('workoutSongKey')}\n${hook('refreshSongPreparation')}\n${hook('playSong')}\nglobalThis.play = playSong;`, context);
   await context.play(run);
   assert.equal(run.cleared, true);
@@ -175,7 +176,7 @@ test('app shows the In Queue panel immediately on a queued pick, keeps it when l
   flatGameView: () => ({ playlist: { songs: [] } }), showFlatGameplay: (_route, view) => views.push(view),
   console, say() {}, mountFlatGameplay() { run.mounted = true; }, scheduleNextSong() {}, downloadRemainingSongs: async () => {},
   playLibrarySong: async () => {} });
-  Object.assign(context, { vertical: {}, calibrationUi: {} });
+  Object.assign(context, { songChartChoice, vertical: {}, calibrationUi: {} });
   vm.runInContext(`${hook('workoutSongKey')}\n${hook('refreshSongPreparation')}\n${hook('playSong')}\nglobalThis.play = playSong; globalThis.refresh = refreshSongPreparation;`, context);
   const played = context.play(run);
   await settle(); context.refresh();
@@ -199,7 +200,7 @@ test('o68eh: a foreground song joining its queued background download shows the 
   t.mock.timers.enable({ apis: ['setTimeout'] });
   let downloaded;
   const downloading = new Promise(resolve => { downloaded = resolve; }), run = { recipe: {} };
-  const context = vm.createContext({ selectedApiRecipe: () => null, songPreparationWait, apiContent: { isApiSong: () => true, prepare: async () => ({ collectionId: 'c' }) },
+  const context = vm.createContext({ songChartChoice, selectedApiRecipe: () => null, songPreparationWait, apiContent: { isApiSong: () => true, prepare: async () => ({ collectionId: 'c' }) },
     workoutSongKey: () => 'key', menu: null });
   vm.runInContext(`${hook('prepareWorkoutSong')}\nglobalThis.prepare = prepareWorkoutSong;`, context);
   const request = run.pendingDownload = { map, key: 'key', job: { ...job, state: 'queued' }, promise: downloading };
@@ -226,7 +227,7 @@ test('o68eh: a background job failing under a joined foreground is not handed ov
   } });
   const source = (song, via, options) => prepareApiSong(api, song, { ...options, importPackages: null, importConverted: async () => ({}) }, () => {}, via);
   const run = { recipe: {}, purpose: 'play', position: 0, map: {}, queue: [{}, map] };
-  const context = vm.createContext({ state: { run }, run, selectedApiRecipe: () => null, songPreparationWait, workoutSongKey: () => 'key', menu: null,
+  const context = vm.createContext({ state: { run }, run, songChartChoice, selectedApiRecipe: () => null, songPreparationWait, workoutSongKey: () => 'key', menu: null,
     nextSong: { holds: () => false }, apiContent: { isApiSong: () => true, download: source, prepare: source }, preparationFailureDetails: error => error.message,
     console: { warn() {} }, AbortController });
   vm.runInContext(`${hook('prepareWorkoutSong')}\n${hook('downloadRemainingSongs').split('\n}\n')[0]}\n}\nglobalThis.prepare = prepareWorkoutSong; globalThis.downloadAll = downloadRemainingSongs;`, context);

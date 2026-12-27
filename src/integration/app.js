@@ -84,7 +84,7 @@ import { renderSettingsAchievementsV2 } from "./settings-achievements-v2.js";
 import { readSettingsAchievements } from "./settings-achievements-read.js";
 import { renderSettingsMultiplayerV2 } from "./settings-multiplayer-v2.js";
 import { buildIdentityText } from "./build-identity.js";
-import { previewScreenModel, songAudioPreviewState } from "./preview-screen-model.js";
+import { previewScreenModel, songAudioPreviewState, songChartChoice } from "./preview-screen-model.js";
 import { startingSongScoreFactor } from './hosted-song-score.js';
 import { createGlobalScores, leaderboardPreference, publicSharing } from './global-scores.js';
 import { leaderboardBoard, leaderboardRun } from './leaderboard-run.js';
@@ -174,20 +174,15 @@ function workoutSongKey(run, map) {
     calibrationUi.generation, game.connectedGeneration]);
 }
 async function prepareWorkoutSong(map, via, options, run, downloadOnly = false) {
-  // Every song plays the chosen mode. A selected variant that is not ready yet
-  // waits in the Up Next queue or surfaces the normal Retry/Skip error.
-  const edit = run.settings?.songEdits?.get(map);
-  const difficulty = edit?.difficulty ?? run.settings?.difficulty;
-  const stored = (edit?.charts ?? run.settings?.charts) === 'beatsaver';
-  if (stored && (map.library || !map.beatsaverDifficulties?.includes(difficulty) || selectedApiRecipe(run.recipe))) {
-    throw new Error('This BeatSaver chart is unavailable for the selected workout.');
-  }
+  const { difficulty, charts, pending: unresolved } = songChartChoice(map, run.settings ?? {}, run.settings?.songEdits?.get(map));
+  if (unresolved) throw new Error('BeatSaver difficulty information is unavailable.');
+  const stored = charts === 'beatsaver';
   if (map.library) {
     if (effectiveAthleteDifficulty(difficulty).mode === "automatic") return map.library;
     const song = game.libraryView.songs.find((song) => song.collectionId === map.library.collectionId);
     return { ...map.library, packageId: initialPreparedDifficulty(song?.difficulties ?? [], difficulty).packageId };
   }
-  const recipe = selectedApiRecipe(run.recipe);
+  const recipe = stored ? undefined : selectedApiRecipe(run.recipe);
   // Catalog-only BeatSaver cards use the same server preparation as API cards.
   // A cache miss must never generate charts on the athlete's XR render thread.
   const song = apiContent.isApiSong(map) ? map : { ...map, provider: "beatsaver", mapId: map.id };
@@ -2009,7 +2004,7 @@ function clearPreviewPreparation() {
  * Guest. Lane variants only in VR. One at a time; a new owner aborts the rest. */
 function cachePreviewVariants(owner) {
   const map = owner.map, edit = owner.settings.songEdits?.get(map);
-  if (typeof apiContent.cacheVariants !== "function" || !paidWorkoutAccess() || (edit?.charts ?? owner.settings.charts) === "beatsaver") return;
+  if (typeof apiContent.cacheVariants !== "function" || !paidWorkoutAccess() || songChartChoice(map, owner.settings, edit).charts === "beatsaver") return;
   const { mode, lane, knees } = owner.recipe.musicalVariants;
   const modes = [mode, ...["flow", "boxing", "mixed"].filter(value => value !== mode)], variants = [];
   for (const l of ["off", ...(menu?.xr?.active ? ["90", "360"] : [])]) for (const m of modes) for (const k of [knees, !knees]) {
@@ -3195,9 +3190,12 @@ async function playSong(run) {
         options.signal.throwIfAborted();
         if (!owns()) throw new DOMException("Song preparation replaced", "AbortError");
       };
-      // Replay the captured choices, not a later mutable Preview configuration.
+      // Override only this song. The next generated song replays the captured recipe.
+      const choice = songChartChoice(map, run.settings ?? {}, run.settings?.songEdits?.get(map));
+      if (choice.pending) throw new Error('BeatSaver difficulty information is unavailable.');
+      const recipe = choice.charts === 'beatsaver' ? createRunRecipe({ mode: 'flow', lane: 'off' }) : run.recipe;
       const applyMode = async () => {
-        const { mode, knees } = run.recipe.musicalVariants;
+        const { mode, knees } = recipe.musicalVariants;
         if (mode !== "mixed" && gameplayMode() !== mode) {
           options.onProgress({ phase: "Applying workout mode" });
           await game.selectGameplayAxes(mode === "boxing" ? "boxing_collider_v1" : "flow_colliders_v1");
@@ -3227,7 +3225,7 @@ async function playSong(run) {
       await coversReady;
       check();
       run.downloads?.delete(map);
-      await playLibrarySong(run, selection, options, check);
+      await playLibrarySong(run, selection, options, check, recipe);
       check();
     });
     if (!owns()) return;
@@ -3267,9 +3265,9 @@ async function playSong(run) {
  * Plays the run's current song from the game's library (an imported API song).
  * @param {Record<string, any>} run @param {{collectionId: string, packageId: string}} selection
  */
-async function playLibrarySong(run, selection, options, check) {
+async function playLibrarySong(run, selection, options, check, recipe = run.recipe) {
   options.onProgress({ phase: "Applying prepared chart" });
-  await applyRunAuthoredSelection(game, run.recipe, selection);
+  await applyRunAuthoredSelection(game, recipe, selection);
   check();
   // Only normal native Play selects/validates the incoming package. No outgoing
   // snapshot gate or early package activation is used to approve this selector.

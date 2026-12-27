@@ -10,6 +10,7 @@ import { sourceAudioFixture, providerZipResponse, sourceDownloadUrl, sha256 } fr
 import { persistPackages } from '../src/integration/library-import.js';
 import vm from 'node:vm';
 import { createNextSongPreparation, songPreparationWait } from '../src/integration/next-song.js';
+import { songChartChoice } from '../src/integration/preview-screen-model.js';
 import { selectedApiRecipe } from '../src/integration/run-recipe.js';
 import { createSongPreparation, preparationFailureDetails } from '../src/integration/song-preparation.js';
 import { effectiveAthleteDifficulty, initialPreparedDifficulty } from '../src/athlete-adaptive.js';
@@ -463,7 +464,7 @@ for (const cached of [true, false]) test(`actual app Preview caller refresh/diff
   const app = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
   const start = app.indexOf('async function prepareWorkoutSong(');
   const callback = app.slice(start, app.indexOf('\n}', start) + 2);
-  const prepare = new Function('apiContent', 'selectedApiRecipe', 'menu', `return (${callback});`)(content, () => null, null);
+  const prepare = new Function('songChartChoice', 'apiContent', 'selectedApiRecipe', 'menu', `return (${callback});`)(songChartChoice, content, () => null, null);
   let completed = deferred();
   const owner = createNextSongPreparation(async (...args) => { try { return await prepare(...args); } finally { completed.resolve(); } });
   let preview;
@@ -813,10 +814,30 @@ function workoutPreparation(prepare) {
   const callback = app.slice(start, app.indexOf('\n}', start) + 2);
   const requests = [], warnings = [];
   const apiContent = { isApiSong: song => typeof song.provider === 'string', prepare: async (song, via, options) => { requests.push(options); return prepare(options); } };
-  const fn = new Function('apiContent', 'selectedApiRecipe', 'menu', 'preparationFailureDetails', 'console', `return (${callback});`)(apiContent, selectedApiRecipe, null, preparationFailureDetails, { warn: (...args) => warnings.push(args) });
+  const fn = new Function('songChartChoice', 'apiContent', 'selectedApiRecipe', 'menu', 'preparationFailureDetails', 'console', `return (${callback});`)(songChartChoice, apiContent, selectedApiRecipe, null, preparationFailureDetails, { warn: (...args) => warnings.push(args) });
   return { fn, requests, warnings };
 }
 const mixedRun = (queue) => ({ purpose: 'play', queue, recipe: Object.freeze({ musicalVariants: Object.freeze({ profile: 'selected-v1', mode: 'mixed', lane: 'off', knees: true }) }) });
+
+test('1zyr: only an exact BeatSaver match skips the captured Mixed recipe', async () => {
+  const exact = { ...map, provider: 'beatsaver', beatsaverDifficulties: [3] };
+  const missing = { ...exact, beatsaverDifficulties: [2, 4] };
+  const run = { ...mixedRun([exact, missing]), settings: Object.freeze({ difficulty: 3, charts: 'beatsaver' }) };
+  const original = run.recipe;
+  const f = workoutPreparation(() => ({ collectionId: 'prepared', packageId: 'chart' }));
+  for (const background of [true, false]) {
+    const options = { signal: new AbortController().signal, background };
+    await f.fn(exact, 'playlist', options, run);
+    assert.equal(f.requests.at(-1).beatsaverDifficulty, 3);
+    assert.equal(f.requests.at(-1).recipe, undefined);
+    await f.fn(missing, 'playlist', options, run);
+    assert.equal(f.requests.at(-1).difficulty, 3);
+    assert.equal(f.requests.at(-1).beatsaverDifficulty, undefined);
+    assert.equal(f.requests.at(-1).recipe, original);
+    await assert.rejects(f.fn({ ...exact, beatsaverDifficulties: undefined }, 'playlist', options, run), /difficulty information/);
+  }
+  assert.equal(f.requests.length, 4);
+});
 
 test('a playlist song whose selected variant is not ready surfaces the error; no Flow substitution', async () => {
   const song = { ...map }, other = { ...map, mapId: 'other' }, run = mixedRun([song, other]);
@@ -1186,7 +1207,7 @@ for (const kind of ['selected-done', 'selected-job', 'ordinary-job']) test(`fall
     recipe: recipe ?? { musicalVariants: { profile: 'selected-v1', mode: 'flow', lane: 'off', knees: false } } };
   const state = { run, athleteTier: 'paid' }, warnings = [];
   const { prepareWorkoutSong, downloadRemainingSongs } = vm.runInNewContext(`${source}; ({ prepareWorkoutSong, downloadRemainingSongs })`, {
-    apiContent: content, selectedApiRecipe, effectiveAthleteDifficulty, initialPreparedDifficulty, songPreparationWait, preparationFailureDetails,
+    apiContent: content, songChartChoice, selectedApiRecipe, effectiveAthleteDifficulty, initialPreparedDifficulty, songPreparationWait, preparationFailureDetails,
     AbortController, DOMException, JSON, Map, menu: null, state, vertical: { previewAuthGeneration: 1 }, calibrationUi: { generation: 1 },
     game: { connectedGeneration: 1 }, nextSong: { holds: () => false }, workoutVideo: async () => null,
     console: { warn: (...args) => warnings.push(args) } });
@@ -1422,7 +1443,7 @@ test('the run sends a deferred cached pick once, when the song is taken for play
   assert.match(send, /owedPicks/);
   const source = app.slice(app.indexOf('function workoutSongKey('), app.indexOf('const inbox = createInbox('));
   const load = run => vm.runInNewContext(`${source}; ({ prepareWorkoutSong, downloadRemainingSongs, played: (run, map) => { ${send} } })`, {
-    apiContent: h.content, selectedApiRecipe, effectiveAthleteDifficulty, initialPreparedDifficulty, songPreparationWait, preparationFailureDetails,
+    apiContent: h.content, songChartChoice, selectedApiRecipe, effectiveAthleteDifficulty, initialPreparedDifficulty, songPreparationWait, preparationFailureDetails,
     AbortController, DOMException, JSON, Map, menu: null, state: { run, athleteTier: 'paid' }, vertical: { previewAuthGeneration: 1 }, calibrationUi: { generation: 1 },
     game: { connectedGeneration: 1 }, nextSong: { holds: () => false }, workoutVideo: async () => null, console });
   const make = () => {
