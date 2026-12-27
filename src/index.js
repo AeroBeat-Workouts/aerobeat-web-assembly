@@ -1244,6 +1244,10 @@ export class AeroGame extends HTMLElement {
           if (ownershipBailed || checkOwnership()) return this.getSnapshot();
           // Setup closes capture. Only a compatible profile can replace a fresh Play measurement.
           needsWebcamMeasurement = this.bodyCalibration?.source !== "webcam" || !this.restoreBodyCalibrationForPlay();
+          // A restored setup still needs a live pose, not another calibration prompt.
+          if (this.hostedFlat && !needsWebcamMeasurement) {
+            this.webcamSongChange ??= { graph, cameraIdentity: this.lastCameraIdentity, waitingSinceMs: null };
+          }
           options.onProgress?.({ phase: "tracking-model" });
           if (ownershipBailed || checkOwnership()) return this.getSnapshot();
           cvStartAttempted = true;
@@ -4553,7 +4557,7 @@ export class AeroGame extends HTMLElement {
       beatPhase: hasTime && session.state === "playing" ? guidanceBeatPhase(this.renderEventIndex, nowMs) : null,
       durationSec: typeof duration === "number" && Number.isFinite(duration) && duration >= 0 ? duration : null,
       feedback: hasTime && session.state === "playing" && (!replay || (replay.playing && !replay.rebuilding && !replay.complete && replay.frame))
-        ? projectHostedGameplayFeedback(gameplay, nowMs, Boolean(replay)) : null
+        ? projectHostedGameplayFeedback(gameplay, nowMs, Boolean(replay), this.renderEventIndex) : null
     });
   }
 

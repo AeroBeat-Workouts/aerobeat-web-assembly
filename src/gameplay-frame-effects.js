@@ -36,9 +36,10 @@ import { gameplayWorldGrid } from "@aerobeat/web-renderer";
  * @param {{session?:{purpose?:string},judgements?:readonly {sessionPurpose?:string,shadow?:boolean,result?:string,tier?:string,committedTimelinePositionMs?:unknown}[]}} gameplay
  * @param {number} nowMs
  * @param {boolean} [recordedReplay=false]
- * @returns {Readonly<{label:string,ageSec:number}>|null}
+ * @param {ReturnType<typeof import('./session-render-projection.js').createSessionTargetIndex>|null} [index]
+ * @returns {Readonly<{label:string,ageSec:number,side?:'left'|'right'}>|null}
  */
-export function projectHostedGameplayFeedback(gameplay, nowMs, recordedReplay = false) {
+export function projectHostedGameplayFeedback(gameplay, nowMs, recordedReplay = false, index = null) {
   const purpose = gameplay?.session?.purpose;
   if ((purpose !== "play" && !(recordedReplay && purpose === "visual_test")) || !Number.isFinite(nowMs) || nowMs < 0) return null;
   const judgement = Array.isArray(gameplay.judgements) ? gameplay.judgements.at(-1) : null;
@@ -50,7 +51,12 @@ export function projectHostedGameplayFeedback(gameplay, nowMs, recordedReplay = 
   // Caption the actual scoring tier, not the legacy renderer's non-Flow Almost→Good alias.
   const label = judgement.tier === "great" ? "Great" : judgement.tier === "good" ? "Good" :
     judgement.tier === "almost" ? "Almost" : judgement.tier === "miss" ? "Miss" : null;
-  return label === null ? null : Object.freeze({ label, ageSec: ageMs / 1000 });
+  if (label === null) return null;
+  const position = index?.eventIndices.get(String(judgement.eventId))?.[0];
+  const event = position == null ? null : index?.orderedEntries[position]?.event;
+  const hand = event && aftermathMappingForEvent(event)?.hand;
+  const side = hand === 'right' || hand === 'left' ? { side: hand } : {};
+  return Object.freeze({ label, ageSec: ageMs / 1000, ...side });
 }
 
 /** p5pr: live aftermath entries retained per frame (the 7-beat FIFO cap). */

@@ -577,6 +577,22 @@ test('Playing Pause strictly requires actual capability/handler, rejects raw bus
   } finally { f.cleanup(); }
 });
 
+test('webcam Boxing sends scored punches to the matching visible word', async () => {
+  const { projectHostedGameplayFeedback } = await import('../src/gameplay-frame-effects.js');
+  const { createSessionTargetIndex } = await import('../src/session-render-projection.js');
+  for (const [hand, tier] of [['right', 'great'], ['left', 'good'], ['right', 'miss']]) {
+    const index = createSessionTargetIndex([{ eventId: 'p', beatCenterMs: 1000, authoredBeat: { type: `straight_${hand}` } }]);
+    const feedback = projectHostedGameplayFeedback({ session: { purpose: 'play' }, judgements: [{ eventId: 'p',
+      sessionPurpose: 'play', shadow: false, committedTimelinePositionMs: 1000, result: tier === 'miss' ? 'miss' : 'hit', tier }] }, 1050, false, index);
+    const f = fixture(renderPlayingV2, { xr: false, feedback });
+    try {
+      assert.equal(f.find('hud-feedback').hidden, hand !== 'left');
+      assert.equal(f.find('hud-feedback-right').hidden, hand !== 'right');
+      assert.ok(f.draw(hand === 'right' ? 'hud-feedback-right' : 'hud-feedback').texts.some(t => t.text.toLowerCase() === tier));
+    } finally { f.cleanup(); }
+  }
+});
+
 test('feedback remains an unselectable unplated public word with actual host tone/outline', () => {
   for (const [label, ink] of [['Miss', palette.mutedText], ['Good', palette.text], ['Host grade', palette.highlight]]) {
     const f = fixture(renderPlayingV2, { feedback: { label, ageSec: 0 } }, {}, { eager: true });
@@ -642,7 +658,7 @@ test('all left webcam Playing parts retain design bases while intentional world 
     f.position.set(.2, -.1, .3); f.tick();
     assert.deepEqual(feedback.root.position, feedbackRoot, 'world feedback receives no camera compensation');
     assert.deepEqual([feedback.base.x, feedback.base.y, feedback.base.z], initial.get(feedback));
-    for (const p of f.screen.parts.filter(p => p.name !== 'hud-feedback')) {
+    for (const p of f.screen.parts.filter(p => p.name !== 'hud-feedback' && p.name !== 'hud-feedback-right')) {
       assert.deepEqual([p.base.x, p.base.y, p.base.z], initial.get(p), `${p.name} retains public design coordinates`);
       assert.deepEqual(p.root.position, [p.base.x + .2, p.base.y - .1, p.base.z + .3], `${p.name} uses camera projection compensation`);
     }
@@ -666,7 +682,7 @@ test('whole webcam Playing refreshes the part set after actual public body repla
     f.position.set(-.4, .3, -.2); f.tick();
     assert.deepEqual(feedback.root.position, feedbackRoot, 'replacement world feedback remains excluded');
     assert.deepEqual([feedback.base.x, feedback.base.y, feedback.base.z], current.get(feedback));
-    for (const p of f.screen.parts.filter(p => p.name !== 'hud-feedback')) {
+    for (const p of f.screen.parts.filter(p => p.name !== 'hud-feedback' && p.name !== 'hud-feedback-right')) {
       assert.deepEqual([p.base.x, p.base.y, p.base.z], current.get(p), p.name);
       assert.deepEqual(p.root.position, [p.base.x - .4, p.base.y + .3, p.base.z - .2], p.name);
     }

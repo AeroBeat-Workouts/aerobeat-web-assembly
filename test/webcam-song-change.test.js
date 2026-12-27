@@ -52,7 +52,25 @@ test("the camera, T-pose card and cue text share one hold", () => {
   assert.match(render, /renderPlayCalibrationChecklist\(this\.shadowRoot, this\.menuOpen \|\| songChangeHeld,/);
 });
 
-test("only an automatic move to the next song asks for the hold", () => {
+test("first hosted Play waits quietly only after restoring compatible webcam setup", () => {
+  const start = source.indexOf('needsWebcamMeasurement = this.bodyCalibration?.source');
+  const restore = vm.runInNewContext(`(function(graph) { let needsWebcamMeasurement;
+    ${source.slice(start, source.indexOf('options.onProgress', start))}
+    return needsWebcamMeasurement;
+  })`);
+  for (const compatible of [true, false]) {
+    const { game, clock } = fixture();
+    game.webcamSongChange = null;
+    game.bodyCalibration = { source: 'webcam' };
+    game.restoreBodyCalibrationForPlay = () => compatible;
+    assert.equal(restore.call(game, game.graph), !compatible);
+    assert.equal(game.cameraPreviewForced(), !compatible);
+    clock.now += 3000;
+    assert.equal(game.cameraPreviewForced(), true, 'missing tracking still gets recovery help');
+  }
+});
+
+test("automatic playlist transitions request the hold independently of setup", () => {
   const app = readFileSync(new URL("../src/integration/app.js", import.meta.url), "utf8");
   // The next song and a station song that never went live (or had no hit in its warm-up).
   assert.equal(app.split("run.afterCompletedSong = true;").length, 3);
