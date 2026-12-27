@@ -882,6 +882,19 @@ test('remove/reveal remain scoped/idempotent; retired raw callbacks, updates and
   }
 });
 
+test('j5wxz: phone portrait Pause without Next song stacks the shown actions with no empty row', () => {
+  const solo = fixture(renderPausedV2, {}), radio = fixture(renderPausedV2, { lockStep: true });
+  try {
+    globalThis.innerWidth = 390; globalThis.innerHeight = 844; solo.screen.update(solo.view); radio.screen.update(radio.view);
+    assert.equal(solo.kit.metrics.phonePortrait, true, 'phone portrait fixture');
+    const y = (f, n) => Math.round(f.find(n).y);
+    assert.equal(radio.find('pause-next'), undefined);
+    assert.equal(y(radio, 'pause-recalibrate'), y(solo, 'pause-next'), 'Recalibrate moves up into Next song\'s row');
+    assert.equal(radio.find('pause-recalibrate').h, solo.find('pause-recalibrate').h, 'same button size');
+    assert.equal(y(radio, 'pause-resume'), y(solo, 'pause-resume')); assert.equal(y(radio, 'pause-restart'), y(solo, 'pause-restart'));
+  } finally { solo.cleanup(); radio.cleanup(); }
+});
+
 test('j5wxz: a lock-step (Radio) run has no Skip song on Up Next and no Next song on Pause; other controls keep their places', () => {
   const where = f => Object.fromEntries([...f.items].filter(p => p.target && /^(between|pause)-(retry|skip|exit|resume|restart|next|recalibrate)$/.test(p.name)).map(p => [p.name, [Math.round(p.x), Math.round(p.y)]]));
   for (const xr of [false, true]) {
