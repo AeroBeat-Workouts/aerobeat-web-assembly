@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**Dec 27, 4:29 AM ET — Desktop text selection first, phone Home separately.** 81cf / 0ruxr #1380. Latest remains BAdnzpFk. bb75 approved uv0tj. Private `.review/uv27` UI bdbfbc1 is patch-identical to 43130cfc; Assembly 8a2b8807d changes only the UI pin. Both pushed on `review/0ruxr-uv27-tn7goa505ac461`. Build underway. Check Guest desktop Search and Library with 5ba9, four workouts and independent review before installing. Verify the served build and repeat the affected check.
+
+#425 mhny: private phone review found no ghosting across 206 frame pairs. Its empty desktop center is not evidence of parity. Confirm the approved commit with 1916, then compare real daily content with Latest at 1440×900 before a separate install. Return any difference to bb75. Signed rotation QA started on Chip with 35d5. Webcam remains held. #2237 installed hover passed both variants (`.review/short27/hover.log`); silent Results check remains open.
+
 **Dec 27, 4:11 AM ET — Signed screens ready for rotation QA. Phone Home transition failed.** 81cf / 0ruxr #1380. Private `.review/signed27i` v7Xe7s0u (9c63b4fe8 + 22efc44) passed menu validation, onboarding 37/37, Upload 8/8 and four workouts. Upload’s old 568×320 checks assumed portrait; test-only correction covers desktop landscape, portrait keyboard and both rotations. Await actual signed rotation checks, fresh review and GO. Webcam still held.
 
 #425 installed BAdnzpFk: desktop 346 sampled frames without panel loss. Phone body faded and doubled both directions (`.review/home1916/BAdnzpFk/phone-restart/peak100.png`). 1916 requested ownership from bb75; retest after correction. Both dense chart comparisons reached Results with uninterrupted visuals. Keep tn7go27d and aq9l727 for Quest 2; no speed conclusion or aq9l7 installation. Sent 839 all 156 archived ticket decisions: 69 done, 4 superseded, 83 stay open. 839 owns closures.
