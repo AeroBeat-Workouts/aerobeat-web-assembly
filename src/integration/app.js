@@ -714,9 +714,8 @@ async function navigateWorkoutSong(command) {
   // Manual Next keeps the prepared lookahead for exactly this run and song.
   if (!next || !await stopHostedForNavigation(run, command === "nextSong" ? next : undefined)) return;
   if (!gameRunActive(run, map) || run.position !== position) return;
-  // Intentional navigation is not completion. Retain every prior actual result;
-  // the existing play path reuses this SAME immutable recipe and shared world.
-  run.navigated = true;
+  // Next skips a song. Restart keeps the same slot and still requires a full finish.
+  if (command === "nextSong") run.navigated = true;
   run.position = nextPosition; run.map = next;
   delete run.songEnding;
   await playSong(run);
