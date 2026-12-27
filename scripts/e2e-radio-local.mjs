@@ -8,6 +8,8 @@
 //   node scripts/e2e-radio-local.mjs [--dist <dir>] [--port 5173] [--gpu] [--headed] [--chromium <path>]
 //   node scripts/e2e-radio-local.mjs --only quit      short run of the quit check below (same options)
 //   node scripts/e2e-radio-local.mjs --only regular   library song outside Radio: pause, resume, 3-2-1, then the warm-up checks
+//   node scripts/e2e-radio-local.mjs --only songpreview [--phone]   station and playlist row song Preview buttons;
+//       set up with Mouse input, or Touch on the 390x844 --phone page (no camera, no XR, --flat ignored)
 //   node scripts/e2e-radio-local.mjs --self-check     schedule and assertion math only; no browser
 //   node scripts/e2e-radio-local.mjs --flat [--only regular] [--y4m <file>]   the same run on the flat page, no XR
 //
@@ -53,10 +55,17 @@ const API = 'https://api.aerobeat-workouts.com';
 const STATION = 'warm-up-wave', STATION_NAME = 'Warm-Up Wave';
 const only = flag('only');
 // --only regular: play the local song outside Radio, pause, resume, and run the same warm-up check after the 3-2-1.
-if (only !== undefined && only !== 'quit' && only !== 'regular') { console.log(`FAIL setup :: unknown --only ${only}; "quit" and "regular" are supported`); process.exit(1); }
+if (only !== undefined && !['quit', 'regular', 'songpreview'].includes(String(only))) { console.log(`FAIL setup :: unknown --only ${only}; "quit", "regular" and "songpreview" are supported`); process.exit(1); }
+const SONGPREVIEW = only === 'songpreview';
+const PHONE = Boolean(flag('phone'));
+if (PHONE && !SONGPREVIEW) { console.log('FAIL setup :: --phone is only for --only songpreview'); process.exit(1); }
+/** A fixture BeatSaver version hash (40 hex). */
+const fixtureHash = n => n.toString(16).padStart(40, 'a');
+const BS_HASH = fixtureHash(255), BS_ID = 'e2ebs';
+const ROW_PREVIEW = 'preview-song-row-preview-';
 /** The self-check always uses the full run's song length. */
 const QUIT_ONLY = only === 'quit' && !flag('self-check');
-const FLAT = Boolean(flag('flat'));
+const FLAT = Boolean(flag('flat')) && !SONGPREVIEW;
 const INPUT = FLAT ? 'webcam' : 'vr';
 /** Marks every flat step that depends on the replaced landmarks. */
 const SIM = FLAT ? ' [pose simulated through the MediaPipe worker results]' : '';
@@ -78,7 +87,7 @@ const SOLID_WALL_BEAT = 70, SOLID_WALL_BEATS = 2, SOLID_BOMB_BEAT = 78;
 
 export function makeSchedule(dayStartMs) {
   const slots = Array.from({ length: 12 }, (_, i) => ({ i, startSec: FIRST_SLOT_SEC + i * PITCH_SEC, endSec: FIRST_SLOT_SEC + i * PITCH_SEC + SLOT_SEC,
-    provider: 'beatsaver', mapId: `e2e${i}`, versionHash: '', title: `Silent ${i}`, artist: 'Fixture', cover: '', source: 'pool' }));
+    provider: 'beatsaver', mapId: `e2e${i}`, versionHash: SONGPREVIEW ? fixtureHash(i) : '', title: `Silent ${i}`, artist: 'Fixture', cover: '', source: 'pool' }));
   return { stationId: STATION, date: new Date(dayStartMs).toISOString().slice(0, 10), dayStartMs, slots, tomorrow: null };
 }
 /** Clock skew that puts the server `intoSec` seconds into `slot` now. */
@@ -216,6 +225,13 @@ function silentSongZip() {
   return Buffer.from(zipSync(entries, { level: 0 }));
 }
 const zip = silentSongZip();
+/** --only songpreview: the silent audio served for every BeatSaver song preview. */
+let previewMp3 = Buffer.alloc(0);
+if (SONGPREVIEW) {
+  const file = path.join(outDir, 'preview.mp3');
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo', '-t', '12', '-c:a', 'libmp3lame', file]);
+  previewMp3 = readFileSync(file);
+}
 
 const distFlag = flag('dist');
 const root = path.resolve(repo, typeof distFlag === 'string' ? distFlag : 'dist-integration');
@@ -248,7 +264,11 @@ let skewMs = skewInto(schedule, 0, 2, Date.now());
 /** @type {Record<string, any>[]} */
 const posts = [];
 const apiLog = [], blocked = new Set(), bad = [], errors = [];
-const control = { id: 'radio-e2e-control', title: 'Radio E2E control', date: '2026-11-05', songs: [{ provider: 'upload', mapId: 'control', title: 'Control', bpm: 128, seconds: 60 }] };
+const control = { id: 'radio-e2e-control', title: 'Radio E2E control', date: '2026-11-05', songs: [{ provider: 'upload', mapId: 'control', title: 'Control', bpm: 128, seconds: 60 }, ...(SONGPREVIEW ? [{ provider: 'beatsaver', mapId: BS_ID, title: 'BS fixture', seconds: 60 }] : [])] };
+/** Song preview audio requests served locally. */
+const mp3Requests = [];
+const beatsaverMap = { id: BS_ID, name: 'BS fixture', metadata: { songName: 'BS fixture', songAuthorName: 'Fixture', levelAuthorName: 'Fixture', duration: 60, bpm: 128 },
+  versions: [{ state: 'Published', hash: BS_HASH, previewURL: `https://cfcdn.beatsaver.com/${BS_HASH}.mp3`, coverURL: '' }] };
 const emptyBoard = { weekly: [], allTime: [] };
 /** The server's history of the posted plays: a station play is never a standalone song. */
 const history = () => [{ kind: 'playlist_play', playlist: control.id, at: new Date().toISOString() },
@@ -283,11 +303,21 @@ const gl = flag('gpu') ? ['--use-angle=vulkan', '--enable-gpu', '--ignore-gpu-bl
 const browser = await chromium.launch({ headless: !flag('headed'), ...(typeof chromiumFlag === 'string' && { executablePath: chromiumFlag }),
   // The resolver rule backs up the request routing: no name but localhost resolves.
   args: [...gl, ...(FLAT ? ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', `--use-file-for-fake-video-capture=${y4m}`] : []), '--mute-audio', '--autoplay-policy=no-user-gesture-required', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost'] });
-const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, serviceWorkers: 'block', ...(FLAT && { permissions: ['camera'] }) });
+const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, serviceWorkers: 'block', ...(FLAT && { permissions: ['camera'] }),
+  ...(PHONE && { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }) });
 const cors = { 'access-control-allow-origin': origin, 'access-control-allow-headers': 'authorization,content-type', 'access-control-allow-methods': 'GET,POST,PUT,DELETE,OPTIONS' };
 await context.route(/.*/, async route => {
   const request = route.request(), url = new URL(request.url());
   if (url.origin === origin || url.protocol === 'data:' || url.protocol === 'blob:') return route.continue();
+  if (SONGPREVIEW && url.origin === 'https://cfcdn.beatsaver.com' && url.pathname.endsWith('.mp3')) {
+    mp3Requests.push(url.href);
+    return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'audio/mpeg', body: previewMp3 });
+  }
+  if (SONGPREVIEW && url.origin === 'https://api.beatsaver.com' && [`/maps/ids/${BS_ID}`, `/maps/id/${BS_ID}`, `/maps/hash/${BS_HASH}`].includes(url.pathname)) {
+    apiLog.push({ at: Date.now(), method: request.method(), path: url.href, status: 200 });
+    return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json',
+      body: JSON.stringify(url.pathname.startsWith('/maps/ids/') ? { [BS_ID]: beatsaverMap } : beatsaverMap) });
+  }
   if (url.origin !== API) { blocked.add(url.hostname); log('blocked', url.href); return route.abort(); }
   if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors, body: '' });
   let body = null; try { body = JSON.parse(request.postData() ?? 'null'); } catch { /* not JSON */ }
@@ -295,7 +325,8 @@ await context.route(/.*/, async route => {
   apiLog.push({ at: Date.now(), method: request.method(), path: url.pathname, status });
   return route.fulfill({ status, headers: cors, contentType: 'application/json', body: JSON.stringify(reply) });
 });
-if (!FLAT) {
+if (SONGPREVIEW) { /* mouse or touch page: no headset, no camera */ }
+else if (!FLAT) {
   const iwer = process.env.AEROBEAT_IWER ?? path.join(repo, '../aerobeat-theme-frutiger-aero/node_modules/iwer/build/iwer.min.js');
   await context.addInitScript({ content: `${readFileSync(iwer, 'utf8')}\n;(() => { const d = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime({ forceInstall: true }); window.__xrDevice = d; })();` });
 }
@@ -346,6 +377,13 @@ await context.addInitScript(() => {
 // Long-frame probe, after IWER so it wraps the emulator's XRSession.
 await context.addInitScript({ path: path.join(repo, 'scripts/frame-probe.js') });
 await context.addInitScript(() => { /** @type {any} */ (window).__frameProbe.start(); });
+// The song preview plays through `new Audio()`, outside the document: record its play and pause calls.
+if (SONGPREVIEW) await context.addInitScript(() => {
+  const w = /** @type {any} */ (window); w.__mediaPlays = []; w.__mediaPauses = [];
+  const { play, pause } = HTMLMediaElement.prototype;
+  HTMLMediaElement.prototype.play = function () { w.__mediaPlays.push({ src: this.currentSrc || this.src }); w.__mediaElement = this; return play.call(this); };
+  HTMLMediaElement.prototype.pause = function () { w.__mediaPauses.push({ src: this.currentSrc || this.src }); return pause.call(this); };
+});
 const page = await context.newPage();
 page.on('pageerror', e => { errors.push(e.message); log('pageerror', e.message.slice(0, 300)); });
 page.on('console', m => { if (m.text().startsWith('radio ')) log('console', m.text()); });
@@ -367,7 +405,8 @@ async function press(key, direct = inXr) {
     const p = await page.evaluate(k => { const m = /** @type {any} */ (window).__integration.menu, q = [.../** @type {any} */ (window).__integration.round5.kit.items].find(x => x.key === k && x.alive && !x.removing);
       const c = m.app.graphicsDevice.canvas, b = c.getBoundingClientRect(), t = m.context.camera.camera.worldToScreen(q.root.getPosition());
       return { x: b.left + t.x * b.width / c.width, y: b.top + t.y * b.height / c.height }; }, key);
-    await page.mouse.move(p.x, p.y); await sleep(500); await page.mouse.click(p.x, p.y, { delay: 80 }); await page.mouse.move(2, 2);
+    if (PHONE) await page.touchscreen.tap(p.x, p.y);
+    else { await page.mouse.move(p.x, p.y); await sleep(500); await page.mouse.click(p.x, p.y, { delay: 80 }); await page.mouse.move(2, 2); }
   }
   await sleep(900);
 }
@@ -396,6 +435,7 @@ async function open() {
 }
 /** Body setup in the emulated headset (arms out, squeeze), ending on Home. */
 async function setup() {
+  if (SONGPREVIEW) return pointerSetup();
   if (FLAT) return flatSetup();
   await sleep(3000);
   if (await route() === 'home' && !await ready('setup-vr', 8000)) return;
@@ -410,6 +450,17 @@ async function setup() {
   const measured = await until(() => { const x = /** @type {any} */ (window).__integration, c = x.game.getBodyCalibrationSnapshot(); return x.round5.route === 'home' || (c.source === 'xr' && c.status === 'measured' && c.tracking === true); }, null, 90_000);
   await sleep(300); await squeeze(0); await grips([-0.25, 1.3, -0.4], [0.25, 1.3, -0.4]);
   if (!measured || !await until(() => /** @type {any} */ (window).__integration.round5.route === 'home', null, 60_000)) throw new Error(`VR setup stuck on ${await route()}`);
+}
+/** The Mouse (phone: Touch) input choice needs no camera or body setup; browsing and previews work with it. */
+async function pointerSetup() {
+  await sleep(3000);
+  if (await route() === 'home') return;
+  if (await route() !== 'setup-mouse') await press('setup-mouse');
+  if (!await until(() => /** @type {any} */ (window).__integration.round5.route === 'setup-mouse', null, 30_000)) throw new Error(`no Mouse/Touch notice, on ${await route()}`);
+  const next = (await keys()).find(k => /continue|next/i.test(k ?? ''));
+  if (!next) throw new Error(`no Next on the Mouse/Touch notice: ${(await keys()).join(',')}`);
+  await press(next);
+  if (!await until(() => /** @type {any} */ (window).__integration.round5.route === 'home', null, 60_000)) throw new Error(`Mouse/Touch setup stuck on ${await route()}`);
 }
 /** Body setup on the flat page: camera, model, T-pose measured from the video, ending on Home. */
 async function flatSetup() {
@@ -429,6 +480,7 @@ async function flatSetup() {
 }
 async function openLibrary(filter) {
   if (await route() !== 'library') {
+    if (PHONE && (await keys()).includes('v2-hamburger')) await press('v2-hamburger');
     const nav = (await keys()).find(k => /library/i.test(k)) ?? 'v2-nav-library';
     await press(nav);
     if (!await until(() => /** @type {any} */ (window).__integration.round5.route === 'library', null, 30_000)) throw new Error(`no Library, on ${await route()}`);
@@ -462,7 +514,7 @@ async function checkResultLength() {
 let framesSaved = false;
 /** Write frames.json and one line per gap. Call before any reload, which drops the recording. */
 async function saveFrames() {
-  if (framesSaved) return;
+  if (framesSaved || SONGPREVIEW) return;
   const report = await page.evaluate(() => /** @type {any} */ (window).__frameProbe.report()).catch(e => { log('frame probe', e.message); return null; });
   if (!report) return;
   framesSaved = true;
@@ -689,6 +741,64 @@ async function fullRun() {
   await checkRecentAndTraffic();
 }
 
+/** Live row Preview buttons with their size, place and whether their centre is on screen. */
+const rowPreviewParts = () => page.evaluate(prefix => {
+  const x = /** @type {any} */ (window).__integration, m = x.menu, c = m.app.graphicsDevice.canvas, b = c.getBoundingClientRect();
+  return [...x.round5.kit.items].filter(i => i.alive && !i.removing && i.key?.startsWith(prefix)).map(i => {
+    const p = i.root.getPosition(), t = m.context.camera.camera.worldToScreen(p);
+    const screen = { x: Math.round(b.left + t.x * b.width / c.width), y: Math.round(b.top + t.y * b.height / c.height) };
+    return { key: i.key, w: i.w, h: i.h, position: { x: p.x, y: p.y, z: p.z }, screen, hidden: Boolean(i.hidden), disabled: Boolean(i.disabled),
+      onScreen: !i.hidden && i.show >= .99 && screen.x > 0 && screen.x < innerWidth && screen.y > 0 && screen.y < innerHeight };
+  });
+}, ROW_PREVIEW);
+/** The first row Preview button on screen, scrolling the Playlist column down until one is (phones). */
+async function visibleRowPreview(prefix) {
+  for (let i = 0; i < 24; i++) {
+    await sleep(700);
+    const part = (await rowPreviewParts()).find(p => p.key.startsWith(prefix) && p.onScreen && !p.disabled);
+    if (part) return part;
+    const size = page.viewportSize() ?? { width: 1280, height: 720 };
+    await page.mouse.move(size.width / 2, size.height * .7);
+    await page.mouse.wheel(0, 120);
+  }
+}
+/** --only songpreview, from the open station Preview: its rows' Preview button plays and stops the song
+ * preview; the daily playlist's Preview is captured for a side-by-side size comparison. */
+async function songPreview() {
+  const geometry = {};
+  const save = () => writeFileSync(path.join(outDir, 'songpreview-parts.json'), JSON.stringify(geometry, null, 1));
+  const station = await visibleRowPreview(`${ROW_PREVIEW}slot:`);
+  geometry.station = await rowPreviewParts(); save();
+  await shot('station-preview-buttons');
+  if (!step('station song rows have a Preview button', Boolean(station), station ? `${station.key} ${station.w}x${station.h}, ${geometry.station.length} buttons` : (await keys()).join(','))) return;
+  await press(station.key);
+  const playing = await until(() => { const w = /** @type {any} */ (window), a = w.__mediaElement; return a && !a.paused && a.currentTime > 0 && w.__mediaPlays.some(p => p.src.startsWith('https://cfcdn.beatsaver.com/')); }, null, 15_000);
+  const plays = await page.evaluate(() => /** @type {any} */ (window).__mediaPlays);
+  const slot = Number(station.key.slice(`${ROW_PREVIEW}slot:`.length).split(':')[0]);
+  const url = `https://cfcdn.beatsaver.com/${schedule.slots[slot]?.versionHash}.mp3`;
+  await shot('station-preview-playing');
+  step('station song Preview plays its song preview', playing && mp3Requests.includes(url) && plays.at(-1)?.src === url, JSON.stringify({ url, plays, requests: mp3Requests }));
+  await press(station.key);
+  const paused = await until(src => { const w = /** @type {any} */ (window); return w.__mediaElement?.paused === true && w.__mediaPauses.some(p => p.src === src); }, url, 15_000);
+  await shot('station-preview-stopped');
+  step('pressing it again stops the song preview', paused, JSON.stringify(await page.evaluate(() => /** @type {any} */ (window).__mediaPauses)));
+  // Home's daily playlist: it carries BeatSaver's published preview, so its row button is enabled.
+  // (A playlist opened from the Library has no previewUrl, and its BeatSaver rows stay greyed.)
+  if (PHONE) await press('v2-hamburger');
+  await press('v2-nav-home');
+  await press('v2-hero');
+  if (!step('the daily playlist Preview opens', await until(() => /** @type {any} */ (window).__integration.round5.route === 'preview', null, 30_000), await route())) return;
+  await sleep(3000);
+  const row = await visibleRowPreview(`${ROW_PREVIEW}${BS_ID}`);
+  geometry.playlist = await rowPreviewParts(); save();
+  await shot('playlist-preview');
+  step('the playlist BeatSaver row has an enabled Preview button', Boolean(row), row ? `${row.key} ${row.w}x${row.h}` : (await keys()).join(','));
+  step('station and playlist row Preview buttons are the same size', Boolean(row) && row.w === station.w && row.h === station.h, `station ${station.w}x${station.h}, playlist ${row?.w}x${row?.h}`);
+  step('no page error', errors.length === 0, errors.slice(0, 5).join('; '));
+  const others = [...blocked].filter(host => !(FLAT && host === MEDIAPIPE_TELEMETRY_HOST));
+  step('no external request attempted', others.length === 0, others.join(', '));
+}
+
 try {
   await open();
   await setup();
@@ -710,7 +820,7 @@ try {
     if (!await until(() => /** @type {any} */ (window).__integration.round5.route === 'station', null, 30_000)) throw new Error(`no station Preview, on ${await route()}`);
     await sleep(2000); await shot('station-preview');
 
-    await (QUIT_ONLY ? quitOnly() : fullRun());
+    await (SONGPREVIEW ? songPreview() : QUIT_ONLY ? quitOnly() : fullRun());
   }
 } catch (error) {
   step('run completed', false, error instanceof Error ? error.message : String(error));
