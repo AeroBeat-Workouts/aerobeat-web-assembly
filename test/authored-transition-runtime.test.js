@@ -9,6 +9,7 @@ import { bakeMusicalVariantPlan, bakeAuthoredVariantPlan, bakeAuthoredStanceActi
 import { createAeroContentRuntime, composeKneeTimedActions, transformMusicalKneeCues } from '@aerobeat/web-content';
 import { bakeMusicalKneePlan } from '@aerobeat/web-content-authoring/musical-variant-planner';
 import { createXrKneeHandSequenceRuntimeConfig } from '../src/knee-hand-sequence-runtime.js';
+import { songBoard } from '../src/integration/song-boards.js';
 import { createAeroGameplaySessionCoordinator } from '@aerobeat/web-gameplay';
 import { normalizeAuthoredTransitionSelection, prepareAuthoredTransitionContent, bindAuthoredTransitionContent, authoredContentAt, authoredRenderEventsAt, authoredFrameSongMs, authoredTransitionCapabilities, assertAuthoredTransitionInput } from '../src/authored-transition-runtime.js';
 import { authoredTransitionStateAt } from '../src/authored-transition-timeline.js';
@@ -55,8 +56,9 @@ for (const [lane, version] of [['90',4],['360',4],['360',3]]) test(`actual host 
       sdk.configureContent({packageId:pair.packageId,selectedVariant:prepared.initial.selectedVariant,resolvedEvents:prepared.initial.resolvedEvents});
       sdk.configureAuthoredHeadingPlan(prepared.headingPlan);
     }};
-  const play=vm.runInNewContext(source.slice(start,end)+'\nplayLibrarySong',{game,applyRunAuthoredSelection,menu:{app:{},context:{camera:{}},rig:{},theme:{}}});
-  await play({xr:true,purpose:'play',recipe:createRunRecipe({mode:'flow',lane,knees:false})},{collectionId:'source-import',packageId:data.packageId},{onProgress(){}},()=>{});
+  const play=vm.runInNewContext(source.slice(start,end)+'\nplayLibrarySong',{game,songBoard,applyRunAuthoredSelection,menu:{app:{},context:{camera:{}},rig:{},theme:{}}});
+  const map = {library:{collectionId:'source-import',packageId:data.packageId}};
+  await play({map,playlist:{source:'library',maps:[map]},xr:true,purpose:'play',recipe:createRunRecipe({mode:'flow',lane,knees:false})},map.library,{onProgress(){}},()=>{});
   const calibration={shoulderHeightM:1.5,armSpanM:1.7,facingYawRad:0,hitPlaneDistanceM:.6,bodyCentreM:{x:.2,z:.3},cellMetres:.3};
   const states=[];
   for(const cut of prepared.headingPlan.transitions){
@@ -138,10 +140,11 @@ test('Mixed host binds the imported package before genuine content/SDK family pr
       sdk.configureAuthoredModePlan({plan:prepared.modePlan, flowConfiguration:configuration(prepared.flow), boxingConfiguration:configuration(prepared.boxing), equipmentConfigIdentities:identities});
     },
   };
-  const play = vm.runInNewContext(source.slice(start,end)+'\nplayLibrarySong', {game, applyRunAuthoredSelection,
+  const play = vm.runInNewContext(source.slice(start,end)+'\nplayLibrarySong', {game, songBoard, applyRunAuthoredSelection,
     menu:{app:{}, context:{camera:{}}, rig:{}, theme:{}}});
-  const run = {xr:true, purpose:'play', recipe:createRunRecipe({mode:'mixed',lane:'off',knees:true})};
-  await play(run, {collectionId:'synthetic-imported',packageId:data.packageId}, {onProgress(){}}, ()=>{});
+  const map = {library:{collectionId:'synthetic-imported',packageId:data.packageId}};
+  const run = {map, playlist:{source:'library',maps:[map]}, xr:true, purpose:'play', recipe:createRunRecipe({mode:'mixed',lane:'off',knees:true})};
+  await play(run, map.library, {onProgress(){}}, ()=>{});
   assert.deepEqual(calls,['selection','hosted']);
   for (const [at,mode] of [[0,'flow'],[10000,'boxing'],[40000,'flow']]) {
     sdk.seekTo(at);
