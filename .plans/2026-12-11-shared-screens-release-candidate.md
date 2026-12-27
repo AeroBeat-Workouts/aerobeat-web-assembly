@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**Dec 27, 1:01 AM ET — Radio countdown is on Latest Game.** 81cf / 0ruxr #1380. Fresh foreground QA confirmed unchanged patches and intact HUD. Staged emulated VR passed 38/38 versus 36/38 on Comfort. Longest countdown digits dropped from 1,252/1,218 to 1,062/1,112 ms. Pause/exit timestamp warning on both builds remains tracked separately (4xbg7). Installed DcuuOg1U `efe020057` matched four served hashes. Guest had no page errors. Emulated Flow scored 51,100 over 148 judgments. Await da7f’s installed Radio check before replacing it. No physical performance claim.
+
+Next: station Preview BVPO-alN passed 9/9 each desktop, phone and emulated VR plus dry run. Obtain fresh review and install separately. Lane finals DIytTyfU built with four matching hashes; 0cf8 has both builds for six silent comparisons. General workouts still required. Private queue: #2244 first, restage #495 UI `53eb3535` for focus and tooltip fixes, then 4e0kw `a3cb75d16` after station Preview. Rebuild mobile corrections on lane finals.
+
 **Dec 27, 12:43 AM ET — Both Radio candidates passed four staged workouts each. Neither installed yet.** 81cf / 0ruxr #1380. Guest, simulated camera and emulated VR checks passed on DcuuOg1U and BVPO-alN. Countdown dry run passed. Next: da7f checks Radio and station Preview. Require fresh independent review, then install and verify each separately. Current Latest remains 6a55UUzS.
 
 Private builds: 1916 has #495 BVQxED3W and #2244 BYDLolod for serial offline tests. 35d5 has corrected Between oENrkqDl (`034e03d`) for rendered phone checks. Results `74de0a9`, Webcam `5f8cff056 + 04a1e88` and signed `0dd81aefc + 1491204` are pushed to private branches only. All 15 signed changes match the previous patches and preserve Back during calibration. These builds await capacity and final base selection. No approval inferred from a replay.
