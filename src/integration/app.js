@@ -174,7 +174,7 @@ function workoutSongKey(run, map) {
     calibrationUi.generation, game.connectedGeneration]);
 }
 async function prepareWorkoutSong(map, via, options, run, downloadOnly = false) {
-  const { difficulty, charts, pending: unresolved } = songChartChoice(map, run.settings ?? {}, run.settings?.songEdits?.get(map));
+  const { difficulty, charts, pending: unresolved } = run.resolvedCharts?.get(map) ?? songChartChoice(map, run.settings ?? {}, run.settings?.songEdits?.get(map));
   if (unresolved) throw new Error('BeatSaver difficulty information is unavailable.');
   const stored = charts === 'beatsaver';
   if (map.library) {
@@ -1735,8 +1735,8 @@ function selectSearchResult({ versionHash, map, version }) {
 /** Mapper levels for every BeatSaver song in the open Preview, however it was opened. Library
  * lists and older bookmarks may lack the version hash, so read it from BeatSaver first. The
  * hash stays local: map identities are used by song edits and song preparation. */
-async function loadStoredLevels(playlist) {
-  const pending = playlist.maps.filter(map => map.provider === 'beatsaver' && !map.library && !map.removed && !map.beatsaverDifficulties?.length)
+async function loadStoredLevels(playlist, preview = true) {
+  const pending = playlist.maps.filter(map => map.provider === 'beatsaver' && !map.library && !map.removed && !Array.isArray(map.beatsaverDifficulties))
     .map(map => ({ map, mapId: String(map.mapId ?? map.id), versionHash: map.versionHash }));
   if (!pending.length) return;
   const unversioned = pending.filter(row => !row.versionHash);
@@ -1756,12 +1756,12 @@ async function loadStoredLevels(playlist) {
   const known = pending.filter(row => row.versionHash);
   if (!known.length) return;
   const rows = await chartReadiness((path, options) => auth.api.request(path, options), known);
-  if (vertical.playlist !== playlist || vertical.route !== 'preview' || vertical.busy || starting || state.mode !== 'menu') return;
+  if (preview && (vertical.playlist !== playlist || vertical.route !== 'preview' || vertical.busy || starting || state.mode !== 'menu')) return;
   for (const { map, mapId, versionHash } of known) {
     const levels = rows.get(`${mapId.toLowerCase()}:${versionHash.toLowerCase()}`)?.beatsaverDifficulties;
     if (levels) map.beatsaverDifficulties = levels;
   }
-  if (rows.size) refreshRound5();
+  if (preview && rows.size) refreshRound5();
 }
 function selectPlaylist(playlist, initialSongId = null) {
   if (!playlist) return;
@@ -3165,8 +3165,17 @@ async function playSong(run) {
         if (!owns()) throw new DOMException("Song preparation replaced", "AbortError");
       };
       // Override only this song. The next generated song replays the captured recipe.
-      const choice = songChartChoice(map, run.settings ?? {}, run.settings?.songEdits?.get(map));
-      if (choice.pending) throw new Error('BeatSaver difficulty information is unavailable.');
+      const edit = run.settings?.songEdits?.get(map);
+      let choice = run.resolvedCharts?.get(map) ?? songChartChoice(map, run.settings ?? {}, edit);
+      if (choice.pending) {
+        // Preview may have closed before readiness arrived. Retry without mutating a frozen catalog card.
+        const card = { ...map, provider: 'beatsaver' };
+        await loadStoredLevels({ maps: [card] }, false);
+        check();
+        choice = songChartChoice(card, run.settings, edit);
+        if (choice.pending) throw new Error('BeatSaver difficulty information is unavailable.');
+        (run.resolvedCharts ??= new Map()).set(map, choice);
+      }
       const recipe = choice.charts === 'beatsaver' ? createRunRecipe({ mode: 'flow', lane: 'off' }) : run.recipe;
       const applyMode = async () => {
         const { mode, knees } = recipe.musicalVariants;
