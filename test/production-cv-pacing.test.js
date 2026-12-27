@@ -2,6 +2,26 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createLockedProductionCvService, createLockedVideoFrameSource } from '../src/production-cv-service.js';
 
+for (const [width,height,w,h] of [[640,360,480,270],[720,1280,270,480],[320,240,320,240]]) {
+  test(`worker input ${width}x${height} keeps aspect and normalized landmarks`, async t => {
+    const {adapter,video,doc,pending,start,tick,cv} = fixture(t);
+    video.videoWidth = width; video.videoHeight = height;
+    const canvas = {}, draws = [];
+    doc.createElement = () => ({getContext:()=>({canvas,drawImage:(...args)=>draws.push(args)})});
+    globalThis.VideoFrame = class { constructor(input) { this.input = input; } };
+    t.after(()=>delete globalThis.VideoFrame);
+    adapter.getExecutionStatus = () => ({mode:'worker'});
+    await start(); await tick(0);
+    const {frame,options,resolve} = pending[0];
+    assert.deepEqual([options.frameWidth,options.frameHeight],[w,h]);
+    assert.equal(frame.input,width===w ? video : canvas);
+    assert.deepEqual(draws,width===w ? [] : [[video,0,0,w,h]]);
+    const pose = {landmarks:[{x:.1,y:.8}]};
+    resolve(pose); await tick(0);
+    assert.equal(cv.getLatestPoseFrame(),pose);
+  });
+}
+
 function fixture(t) {
   t.mock.timers.enable({apis:['setTimeout','Date']});
   class Video {

@@ -4,7 +4,7 @@
 
 /**
  * Narrow live-camera CPU-WASM worker CV service used by the product root. It
- * intentionally has no replay, fallback, backend selector, resize, or prediction route.
+ * caps worker input at a 480px long edge without cropping or mirroring.
  *
  * @param {{poseAdapter?:AeroPoseAdapter,createPoseAdapter?:()=>Promise<AeroPoseAdapter>,submissionCadenceTargetFps?:number,now?:()=>number}} options
  */
@@ -22,6 +22,7 @@ export function createLockedProductionCvService(options) {
   let frameReady = false;
   const interval = Math.ceil(1000 / targetFps);
   let activeSource = null;
+  /** @type {CanvasRenderingContext2D|null} */ let scaler = null;
   /** @type {Promise<void>|null} */ let loading = null;
   let loadingGeneration = -1;
   let adapterLoadGeneration = -1;
@@ -127,7 +128,7 @@ export function createLockedProductionCvService(options) {
         serviceId: "aero.cv.pose", lifecycleState, running: lifecycleState === "running", sourceKind: "live-camera",
         sourceId: activeSource?.sourceId ?? "aero.mediapipe.live", mirrored: activeSource?.mirrored ?? true,
         selectedVendorId: adapter?.vendorId ?? null, selectedBackendId: "mediapipe", requestedBackendId: "mediapipe",
-        providerId: "cpu-wasm", executionLocation: "worker", gameplaySource: "measured", resizePath: "none",
+        providerId: "cpu-wasm", executionLocation: "worker", gameplaySource: "measured", resizePath: scaler ? 'canvas-480' : 'none',
         submissionCadenceTargetFps: targetFps, submittedFrameCount, poseFrameCount, droppedFrameCount,
         latestPoseTimestampMs: latestPoseFrame?.timestampMs ?? null, error: lastError
       });
@@ -157,9 +158,23 @@ export function createLockedProductionCvService(options) {
     try {
       const rawTimestamp = source.getTimestampMs();
       const timestampMs = Math.max(lastTimestampMs + 0.001, Number.isFinite(rawTimestamp) ? rawTimestamp : now());
-      const executionMode=adapter.getExecutionStatus?.().mode;
-      const frameSource=executionMode==="worker"?createTransferFrame(source.frameSource,timestampMs):source.frameSource;
-      const frame = await enqueueAdapter(() => adapter.estimateNormalizedPoseFrame(frameSource, { sourceId: source.sourceId, timestampMs, mirrored: source.mirrored, flipHorizontal: false, frameWidth: source.frameWidth(), frameHeight: source.frameHeight() }));
+      const video = source.frameSource;
+      const worker = adapter.getExecutionStatus?.().mode === 'worker';
+      let input = video, frameWidth = source.frameWidth(), frameHeight = source.frameHeight();
+      const edge = Math.max(video.videoWidth, video.videoHeight);
+      if (worker && edge > 480) {
+        scaler ??= document.createElement('canvas').getContext('2d', {alpha:false});
+        if (scaler) {
+          frameWidth = Math.max(1, Math.round(video.videoWidth * 480 / edge));
+          frameHeight = Math.max(1, Math.round(video.videoHeight * 480 / edge));
+          input = scaler.canvas;
+          if (input.width !== frameWidth) input.width = frameWidth;
+          if (input.height !== frameHeight) input.height = frameHeight;
+          scaler.drawImage(video, 0, 0, frameWidth, frameHeight);
+        }
+      }
+      const frameSource = worker ? createTransferFrame(input, timestampMs) : input;
+      const frame = await enqueueAdapter(() => adapter.estimateNormalizedPoseFrame(frameSource, { sourceId: source.sourceId, timestampMs, mirrored: source.mirrored, flipHorizontal: false, frameWidth, frameHeight }));
       validateLockedExecutionTelemetry(adapter?.getExecutionTelemetry?.());
       if (token !== generation || lifecycleState !== "running") return;
       lastTimestampMs = timestampMs; latestPoseFrame = frame; latestPoseGeneration = token; poseFrameCount += 1; lastError = null;
@@ -270,6 +285,7 @@ export function createLockedProductionCvService(options) {
     frameReady = false;
   }
   function stopTimer() {
+    scaler = null;
     cancelWake();
     globalThis.document?.removeEventListener?.('visibilitychange', visibilityChanged);
   }
@@ -324,7 +340,7 @@ function normalizeSource(source) {
   return source;
 }
 
-/** @param {HTMLVideoElement} video @param {number} timestampMs */
+/** @param {HTMLVideoElement|HTMLCanvasElement} video @param {number} timestampMs */
 function createTransferFrame(video,timestampMs){if(typeof VideoFrame!=="function")throw new Error("Production MediaPipe worker requires transferable VideoFrame support");return new VideoFrame(video,{timestamp:Math.round(timestampMs*1000)});}
 /** @param {unknown} telemetry */
 function validateLockedExecutionTelemetry(telemetry) {
