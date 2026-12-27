@@ -1,7 +1,7 @@
 # Hazard feedback review page
 
-Status: source repairs through 3deb8fce1 are pushed. Spark B build5 passes; full native desktop plus stereo IWER run5 is in progress. This build includes fresh chosen-hand calibration, corrected exact Stop assertions and readable sidebar instructions. Fresh built review and publication remain pending. Not accepted or published.
-Next check: collect parent job bash-484 and inspect proof5 results/screenshots. Keep source-only, local-built, installed and physical Quest results distinct.
+Status: source repairs through 3deb8fce1 are pushed. Spark B build5 and full run5 pass: desktop 14/14, stereo IWER 8/8, no page errors. Fresh independent built reviewer deffb4cb is running; publication and installed checks remain pending. Not published.
+Next check: collect the fresh review, resolve any demonstrated in-scope finding, then send the Coordinator an integration-ready handoff. Keep source-only, local-built, installed and physical Quest results distinct.
 Owner: pico/session-06f3d9d1-7928-4bf7-9598-040351850733.
 Bead: aerobeat-web-assembly-8t3we (assigned to owner).
 Branch: review/06f3-hazard-feedback, base c480f087b.
@@ -145,6 +145,14 @@ Alternatives: natural completion is contradicted by subsecond timeline and audio
 Recommended correction/verification: assert the exact completed/null-reason contract plus audio stopped at zero, no requested/active session action, stopped CV and expected page status; Y also requires XR false. Regression must protect this strict assertion against natural-completion-like clocks, active requests and paused states. Keep native stop behavior unchanged. Next parent full run also includes dedicated desktop recalibration fix 5e4702ac0.
 
 Repair result: runner now checks exact native completed/null-reason state, zero stopped audio clock, cleared start/action flags and stopped CV for desktop Stop and XR Y; each action requires its specific UI status and Y requires XR false. Added read-only lifecycle snapshot fields and waits for Y handler settlement before recording. Focused regression uses actual native gameplay.stop and rejects paused sessions, non-null reasons, natural-end audio position, playing audio and active lifecycle flags. Hazard+knee 17/17 pass; runner syntax and diff checks pass. No product stop behavior or contract changed. Source-only; parent next rebuilds current source and uses current runner for the full desktop+IWER integrated check, then fresh built visual review.
+
+## Integrated build5 result
+- Source checkpoint 3deb8fce1, built in the isolated assigned Spark B checkout. Build exits 0 with existing PlayCanvas browser-externalization and chunk-size warnings. Full serial native runner exits 0.
+- Desktop 14/14: Flow contact/avoid wall and bomb outcomes, Boxing contact/avoid squat and both weaves, actual native hits, LEFT/RIGHT fresh calibration/start, restart and exact Stop contract.
+- Stereo IWER 8/8: native XR entry/calibration, both Boxing lane cuts, A restart, B mode, X LEFT/RIGHT, Y explicit Stop/exit with audio rewound and lifecycle cleared. No browser errors.
+- Evidence: `/media/derrick/gambit-sdxc/aerobeat-06f3/hazard-proof5`; log `/tmp/06f3-hazard-browser5.log`. Runtime stamp `integration:8c3d034bfd436dfac96814ee38a050d7a35e02dbcf4cab61cb7519baacd3d747`. Parent opened corrected Flow sidebar/contact, Boxing RIGHT and stereo left-lane images: readable small instructions, visible physical-hand state and genuine stereo world.
+- Fresh reviewer role QA, child `deffb4cb-bc53-401a-ad6c-d40d04f0bdbb`, verified running by list_agents. Read-only assignment: actual current JSON/screenshots and scope/runner, no new browser or product edits. Review report target is proof5/fresh-review.md.
+- Limits: this is local-built emulation, not installed or physical Quest acceptance. Silent chart cannot prove audible muffling or actual haptics. Chosen-hand turn-final hit outcomes are not separately exercised by this runner; native Off/LEFT/RIGHT plan admission is source-covered. No full-song hit or performance claim.
 
 ## Evidence and boundaries
 Acceptance tracker owner is the session above; row keys hazard.desktop and hazard.xr. No approved visual mockup; knee-tuning is an architecture reference, not a pixel golden. Spark B slot 2 under bb75 claim c25c719e is approved, one serial browser, isolated 8G scope, D-Bus unset, load below 14. Coordinate runner usage with parent. Silent chart only; no music fetched or reconstructed. No unrelated product or pricing changes.
