@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**Dec 27, 2:49 PM ET — Fresh calibration live.** Daily ended and account 2 signed out. After fresh review and bb75 GO, installed only 9gv31 at 0ee2da331 with unchanged UI. All four served files matched Bhv1KtFC and the pause cleared. Notified bb75 and 4e22. See `.review/fresh27m/`.
+
+Next: onq0l and sc3p built together on that parent (Assembly e8c459548, UI 09bfea3, private DaD-Y0yW). Intel cold Winter captures in `.review/font27/` show Selawik at all four sizes. The 806×862 baseline stacked correctly, so check a taller desktop profile for the reported gap. Investigate 14 failures in 204 Node results against baseline, including the missing shader export. Aqua desktop admission deferred at load 2.64 and 2.80. Finish desktop, emulated VR and switch checks, then return Chip slot 2 to 4e22 for 41lzj, before 5824. Fresh review and bb75 GO still required.
+
 **Dec 27, 2:39 PM ET — New install order, superseding below.** Derrick hit stale calibration. First install 4e22’s always-fresh Webcam T-pose after handoff and bb75 GO. Then build on that exact parent for onq0l plus UI sc3p. Last, apply only uo78l. Keep installs separate and between workouts.
 
 UI `fix/sc3p-input-spacing` 09bfea3 anchors the first row one gap after the measured heading. Added a regression assertion; source only. Next prepare the UI pin and small deltas in `.review/font27/`. After Daily clearance and slot handoff, run tests and compare before/after at 1600×1000, 806×862, 1280×720 and phone landscape. Preserve already-correct layouts and isolate Aqua font parity from intentional spacing changes. Check Winter Selawik and switches. Send actual captures and fresh independent review to bb75 for GO.
