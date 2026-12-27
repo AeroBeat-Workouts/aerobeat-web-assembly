@@ -1638,9 +1638,13 @@ export class AeroGame extends HTMLElement {
       state.trackingCurrent === true && state.host.app.xr.active && state.host.app.xr.session === state.xrSession);
     // A genuine commit survives transient pose loss; live fields remain independent.
     const status = state.status;
+    let progress = state.captureProgress ?? 0;
+    if (state.source === "webcam" && state.running && !document.hidden) {
+      const hold = state.graph.input.getSnapshot()?.calibration;
+      progress = status === "measured" ? 1 : hold?.holdDurationMs > 0 ? hold.holdProgressMs / hold.holdDurationMs : 0;
+    }
     return Object.freeze({ source: state.source, status, fresh, tracking, calibrationId: tracking ? state.calibrationId : null,
-      measuredProfile: this.captureBodyMetrics(state.source),
-      ...(state.source === "xr" ? { progress: state.running && !document.hidden ? state.captureProgress ?? 0 : 0 } : {}) });
+      measuredProfile: this.captureBodyMetrics(state.source), progress: state.running && !document.hidden ? progress : 0 });
   }
 
   /** Return only the genuine measured-commit candidate; current tracking is separate. */
@@ -1670,9 +1674,21 @@ export class AeroGame extends HTMLElement {
     if (!state || state.graph !== graph || state.cameraError || state.abort.signal.aborted) {
       void this.cancelBodyTracking().catch(() => {});
       state = { graph, connectionGeneration: this.connectedGeneration, abort: new AbortController(), cameraError: null,
-        cameraReady: false, cvReady: false, cvTask: null, leaseGeneration: undefined, video: null, frameHandle: null, frameVersion: null, cameraTask: null };
+        cameraReady: false, cvReady: false, cvTask: null, leaseGeneration: undefined, video: null, videoFrameHandle: null, frameVersion: null, cameraTask: null };
       this.bodyTracking = state;
       const current = state;
+      // The worker streams identical progress for HTTP cache hits and misses.
+      // Probe only the page-local model cache; the worker owns the sole network GET.
+      if (typeof __AEROBEAT_PAGE_MEDIAPIPE__ !== "undefined" && __AEROBEAT_PAGE_MEDIAPIPE__ && graph.cv.getPreparationStatus().state !== "ready") {
+        const model = new URL("assets/mediapipe/pose_landmarker_lite.task", document.baseURI);
+        void fetch(model, { mode: "same-origin", cache: "only-if-cached", signal: current.abort.signal }).then(response => {
+          current.modelMissing = response.status === 504;
+          return response.body?.cancel();
+        }, error => {
+          // Chromium rejects a cache-only miss rather than returning HTTP 504.
+          current.modelMissing = error?.name === "TypeError";
+        }).catch(() => {});
+      }
       current.cameraTask = this.enqueueLifecycleIntent("body-tracking", async (owner) => {
         const participant = this.leaseParticipant;
         const check = () => {
@@ -1700,14 +1716,7 @@ export class AeroGame extends HTMLElement {
           await graph.video.play(video);
           check();
           current.video = video; current.cameraReady = true;
-          if (typeof video.requestVideoFrameCallback === "function") {
-            const frame = (_now, facts) => {
-              if (!this.isBodyTrackingCurrent(current)) return;
-              if (Number.isFinite(facts.presentedFrames) && facts.presentedFrames >= 0) current.frameVersion = facts.presentedFrames;
-              current.frameHandle = video.requestVideoFrameCallback(frame);
-            };
-            current.frameHandle = video.requestVideoFrameCallback(frame);
-          }
+          this.observeBodyFeed(current, () => this.isBodyTrackingCurrent(current));
         } catch (error) {
           if (this.bodyTracking === current && !current.abort.signal.aborted) current.cameraError = errorMessage(error);
           if (!this.isBodyTrackingCurrent(current) && current.leaseGeneration !== undefined)
@@ -1747,18 +1756,35 @@ export class AeroGame extends HTMLElement {
     return state.leaseGeneration === undefined || lease.ownerInstanceId === this.instanceId && lease.generation === state.leaseGeneration;
   }
 
+  /** Track decoded frames independently of the calibration animation loop. */
+  observeBodyFeed(state, current) {
+    const video = state.video;
+    if (typeof video.requestVideoFrameCallback !== "function") return;
+    const frame = (_now, facts) => {
+      if (!current()) return;
+      if (Number.isFinite(facts.presentedFrames) && facts.presentedFrames >= 0) state.frameVersion = facts.presentedFrames;
+      state.videoFrameHandle = video.requestVideoFrameCallback(frame);
+    };
+    state.videoFrameHandle = video.requestVideoFrameCallback(frame);
+  }
+
   /** Read-only preparation truth plus a borrowed, decoded native frame; no polling by the SDK. */
   getBodyTrackingSnapshot() {
     const preparation = this.graph?.cv.getPreparationStatus() ?? { state: "idle", error: null, progress: null };
     const state = this.bodyTracking;
     let feed = null;
-    if (this.isBodyTrackingCurrent(state) && state.cameraReady) {
-      const video = state.video;
-      const version = typeof video.requestVideoFrameCallback === "function" ? state.frameVersion : video.getVideoPlaybackQuality?.().totalVideoFrames;
+    const current = this.isBodyTrackingCurrent(state);
+    const calibration = this.bodyCalibration;
+    const owner = current && state.cameraReady ? state :
+      calibration?.running && calibration.source === "webcam" && calibration.graph === this.graph &&
+      calibration.resourcesActive && !calibration.pausedOwner && !document.hidden && this.graph.cv.running &&
+      calibration.leaseGeneration === aeroGameMediaLeaseCoordinator.snapshot().generation ? calibration : null;
+    if (owner?.video) {
+      const video = owner.video;
+      const version = typeof video.requestVideoFrameCallback === "function" ? owner.frameVersion : video.getVideoPlaybackQuality?.().totalVideoFrames;
       if (video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0 && Number.isFinite(version) && version >= 0)
         feed = Object.freeze({ source: video, frameVersion: version, width: video.videoWidth, height: video.videoHeight });
     }
-    const current = this.isBodyTrackingCurrent(state);
     const ready = current && state.cvReady && this.graph.cv.running && state.cameraReady &&
       state.video.readyState >= 2 && state.video.videoWidth > 0 && state.video.videoHeight > 0;
     const error = state?.cameraError ?? preparation.error ?? (current && state.cvReady && !this.graph.cv.running ? this.graph.cv.getStatus().error : null);
@@ -1776,6 +1802,9 @@ export class AeroGame extends HTMLElement {
       framing = Object.freeze({ inFrame, measuredAt: fresh ? frame.timestampMs : null });
     }
     return Object.freeze({ ...preparation, state: error ? "failed" : state && preparation.state === "ready" && !ready ? "loading" : preparation.state,
+      // The worker's total includes WASM and stays incomplete through task warmup.
+      downloading: current && !error && state.modelMissing === true && preparation.state === "loading" &&
+        preparation.progress?.modelVerified !== true,
       error, feed, framing });
   }
 
@@ -1785,8 +1814,8 @@ export class AeroGame extends HTMLElement {
     if (!state) return;
     this.bodyTracking = null;
     state.abort.abort();
-    if (state.frameHandle !== null) state.video?.cancelVideoFrameCallback?.(state.frameHandle);
-    state.frameHandle = null;
+    if (state.videoFrameHandle != null) state.video?.cancelVideoFrameCallback?.(state.videoFrameHandle);
+    state.videoFrameHandle = null;
     if (state.cvTask) await state.graph.cv.stop();
     if (!handoff && state.leaseGeneration !== undefined)
       await aeroGameMediaLeaseCoordinator.releaseOwnedGeneration(this.leaseParticipant, state.leaseGeneration);
@@ -1844,6 +1873,8 @@ export class AeroGame extends HTMLElement {
       if (state.source === "webcam") state.graph.input.resetCalibration("explicit_reset");
     }
     if (state.frameHandle !== null) cancelAnimationFrame(state.frameHandle);
+    if (state.videoFrameHandle != null) state.video.cancelVideoFrameCallback?.(state.videoFrameHandle);
+    state.video = null;
     if (state.onFrame) state.host.app.off("update", state.onFrame);
     if (state.source === "webcam") {
       const participant = this.leaseParticipant;
@@ -1913,6 +1944,8 @@ export class AeroGame extends HTMLElement {
           // It owns only the existing live video/CV service, never a gameplay session.
           await graph.cv.start(this.activeCvSource);
           if (!current() || !state.running) { await this.cancelBodyCalibration({ preserveRequest: true }); return this.getBodyCalibrationSnapshot(); }
+          state.video = this.videoElement();
+          this.observeBodyFeed(state, () => state.running && this.bodyCalibration === state && state.graph === this.graph);
           const tick = () => {
             if (!state.running) return;
             this.runBodyCalibrationFrame(state, performance.now());

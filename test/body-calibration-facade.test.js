@@ -86,7 +86,7 @@ function harness(t, { cold = false, audioOnly = false } = {}) {
   const imports={isBodyMetricsProfile,captureXrBodyMetrics,isXrBodyMetrics,restoreXrBodyMetrics,xrTposeCalibration,xrModeCalibration,xrRendererRig,defaultWorkoutModifiers,createLiveCameraSourceDescriptor,createLockedVideoFrameSource,
     aeroGameMediaLeaseCoordinator:lease,document:doc,performance:{now:()=>now},XR_LOSS_PAUSE_MS:300,XR_TPOSE_HOLD_MS:1000,
     requestAnimationFrame:callback=>{callbacks.set(++seq,callback);return seq;},cancelAnimationFrame:id=>callbacks.delete(id)};
-  for(const name of ['setWebcamCalibrationCaptureEnabled','attachRetainedCamera','updateCameraIdentity','getBodyCalibrationSnapshot','captureBodyMetrics','getBodyFramingSnapshot','cancelBodyTracking','cancelBodyCalibration','restoreBodyCalibrationForPlay','requestBodyCalibration','runBodyCalibrationFrame','canRequestPausedBodyCalibration','isPausedBodyCalibrationCurrent','requestPausedBodyCalibration','advancePausedBodyCalibration','cancelPausedBodyCalibration']) game[name]=method(name,imports);
+  for(const name of ['setWebcamCalibrationCaptureEnabled','attachRetainedCamera','updateCameraIdentity','getBodyCalibrationSnapshot','captureBodyMetrics','getBodyFramingSnapshot','observeBodyFeed','cancelBodyTracking','cancelBodyCalibration','restoreBodyCalibrationForPlay','requestBodyCalibration','runBodyCalibrationFrame','canRequestPausedBodyCalibration','isPausedBodyCalibrationCurrent','requestPausedBodyCalibration','advancePausedBodyCalibration','cancelPausedBodyCalibration']) game[name]=method(name,imports);
   const tick=(time,sample)=>{now=time;if(sample!==undefined)latest=sample;game.runBodyCalibrationFrame(game.bodyCalibration,now);};
   t.after(async()=>{await game.cancelBodyCalibration();input.destroy();unregister();});
   const pump=(time,sample)=>{
@@ -145,7 +145,11 @@ for(const restored of [false,true])test(`cold webcam metadata preserves the firs
   h.pump(0,frame(0,{tpose:!restored,full:true}));
   assert.equal(owner.running,true,'first real metadata must not cancel the pre-song owner');
   assert.equal(h.game.bodyCalibration,owner);
-  for(let n=250;n<=2000;n+=250)h.pump(n,frame(n,{tpose:!restored,full:true}));
+  for(let n=250;n<=2000;n+=250){
+    h.pump(n,frame(n,{tpose:!restored,full:true}));
+    if(!restored && n===1000)assert.equal(h.game.getBodyCalibrationSnapshot().progress,0.5);
+  }
+  if(!restored)assert.equal(h.game.getBodyCalibrationSnapshot().progress,1);
   assert.equal(h.game.getBodyCalibrationSnapshot().status,restored?'restored':'measured');
   assert.equal(h.game.getBodyCalibrationSnapshot().tracking,true);
   assert.equal(h.game.captureBodyMetrics('webcam')!==null,!restored);
@@ -705,7 +709,7 @@ function trackingHarness(t,{gate=null,failFirst=false,failInferenceFirst=false,f
   const reset=h.input.resetCalibration.bind(h.input);h.input.resetCalibration=(...args)=>{resets++;return reset(...args);};
   const cv=createLockedProductionCvService({createPoseAdapter:async()=>{
     const attempt=imports++;let status='idle';
-    return {vendorId:'mediapipe',get status(){return status;},async load(){loads++;await gate?.promise;if(failFirst&&attempt===0){status='failed';throw new Error('real controlled model failure');}status='ready';},
+    return {vendorId:'mediapipe',getModelDownloadProgress:()=>gate?.progress??null,get status(){return status;},async load(){loads++;await gate?.promise;if(failFirst&&attempt===0){status='failed';throw new Error('real controlled model failure');}status='ready';},
       async dispose(){disposed++;},async estimateNormalizedPoseFrame(video,facts){estimates++;if(failInferenceFirst&&attempt===0){status='failed';throw new Error('real controlled inference failure');}return frameFactory?.(video,facts)??null;},
       getExecutionTelemetry:()=>({location:'worker',provider:'wasm',fallback:false})};
   }});
@@ -719,6 +723,25 @@ function trackingHarness(t,{gate=null,failFirst=false,failInferenceFirst=false,f
   return {...h,methodImports:h.imports,cv,frames,present(version){const [id,callback]=frames.entries().next().value;frames.delete(id);callback(0,{presentedFrames:version});},
     get imports(){return imports;},get loads(){return loads;},get disposed(){return disposed;},get estimates(){return estimates;},get resets(){return resets;}};
 }
+
+for (const cache of ['hit','504','rejected']) test(`native tracking separates model cache ${cache} from worker warmup`,async t=>{
+  const gate=deferred(),h=trackingHarness(t,{gate}),requests=[];
+  h.game.prepareBodyTracking=method('prepareBodyTracking',{...h.methodImports,__AEROBEAT_PAGE_MEDIAPIPE__:true,
+    document:{hidden:false,baseURI:'https://example.test/review/game/'},fetch:async(url,options)=>{
+      requests.push({url:url.href,mode:options.mode,cache:options.cache});
+      if(cache==='rejected')throw new TypeError('cache miss');
+      return {status:cache==='hit'?200:504};
+    }});
+  const pending=h.game.prepareBodyTracking();await flushTracking();
+  assert.deepEqual(requests,[{url:'https://example.test/review/game/assets/mediapipe/pose_landmarker_lite.task',mode:'same-origin',cache:'only-if-cached'}]);
+  gate.progress={receivedBytes:2,totalBytes:12};
+  assert.equal(h.game.getBodyTrackingSnapshot().downloading,cache!=='hit');
+  gate.progress={receivedBytes:6,totalBytes:12,modelVerified:true};
+  assert.equal(h.game.getBodyTrackingSnapshot().state,'loading');
+  assert.equal(h.game.getBodyTrackingSnapshot().downloading,false);
+  gate.resolve();await pending;
+  assert.equal(h.game.getBodyTrackingSnapshot().downloading,false);
+});
 
 test('actual native tracking cold reads are inert; loading plays the native feed before model ready without resetting a profile',async t=>{
   const gate=deferred(),h=trackingHarness(t,{gate});
@@ -737,10 +760,18 @@ test('actual native Next handoff retains one camera/task and removes only the ow
   const h=trackingHarness(t);await h.game.prepareBodyTracking();h.present(3);
   const stale=[...h.frames.values()][0],generation=h.lease.snapshot().generation;
   await h.game.requestBodyCalibration({source:'webcam'});
-  assert.equal(h.frames.size,0);assert.equal(h.callbacks.size,1);assert.equal(h.cv.running,true);
+  assert.equal(h.frames.size,1);assert.equal(h.callbacks.size,1);assert.equal(h.cv.running,true);
   assert.equal(h.loads,1);assert.equal(h.imports,1);assert.ok(h.resets>0,'only actual calibration resets native input');
   assert.ok(h.lease.snapshot().generation>generation);assert.equal(h.lease.snapshot().ownerInstanceId,h.game.instanceId);
-  stale(0,{presentedFrames:99});assert.equal(h.frames.size,0);assert.equal(h.game.getBodyTrackingSnapshot().feed,null);
+  stale(0,{presentedFrames:99});assert.equal(h.frames.size,1);assert.equal(h.game.getBodyTrackingSnapshot().feed,null);
+  h.present(4);
+  assert.deepEqual(h.game.getBodyTrackingSnapshot().feed,{source:h.videoElement,frameVersion:4,width:640,height:480});
+  h.present(5);assert.equal(h.game.getBodyTrackingSnapshot().feed.frameVersion,5);
+  const late=[...h.frames.values()][0];
+  await h.game.cancelBodyCalibration();late(0,{presentedFrames:100});
+  assert.equal(h.frames.size,0);assert.equal(h.game.getBodyTrackingSnapshot().feed,null);
+  await h.game.requestBodyCalibration({source:'xr',host:h.host});
+  assert.equal(h.frames.size,0);assert.equal(h.game.getBodyTrackingSnapshot().feed,null);
   await h.game.cancelBodyCalibration();
 });
 

@@ -332,9 +332,14 @@ test('suggestions fill the handle draft; only Confirm saves; rights remain reque
   }finally{h.cleanup();}
   const f=fixture('rights');try{disabled(f,'rights-continue',true);const check=f.find('rights-checkbox');assert.ok(check);f.scroll('rights',check.name);f.press(check.name);assert.deepEqual(f.calls,[['toggle']]);assert.equal(f.view.checked,false);f.screen.update({...f.view,checked:true});f.press('rights-continue');assert.deepEqual(f.calls.at(-1),['save']);f.screen.update({...f.view,saving:true,checked:true});disabled(f,'rights-continue',true);}finally{f.cleanup();}
 });
-const tracking={state:'ready',guidance:'Actual guidance',label:'Actual model status',error:null,feed:null,retry:null,framing:{inFrame:false,label:'Keep in frame'}};
-test('tracking uses actual public body and host Next, soft framing never becomes an admission gate',t=>{
-  const f=fixture('setup-webcam',{step:'tracking',tracking,progress:null,continueEnabled:true});t.after(()=>f.cleanup());assert.ok(f.find('calibration-tracking-feed'));assert.equal(f.find('tpose-ring'),undefined);f.press('camera-continue');assert.deepEqual(f.calls,[['continue']]);
+test('MediaPipe download has no framing or Next; capture follows automatically',t=>{
+  const tracking={state:'loading',guidance:null,label:'Downloading MediaPipe…',error:null,feed:null,retry:null};
+  const f=fixture('setup-webcam',{step:'tracking',tracking,progress:.5,autoReturn:true,continueEnabled:false});t.after(()=>f.cleanup());
+  assert.match(text(f),/MediaPipe/);assert.equal(f.find('calibration-tracking-feed'),undefined);
+  assert.equal(f.find('tpose-ring'),undefined);assert.equal(f.find('camera-continue'),undefined);
+  f.screen.update({...f.view,step:'framing',progress:.25});
+  assert.equal(f.find('tpose-ring').progress,.25);assert.equal(f.find('camera-continue'),undefined);
+  assert.deepEqual(f.calls,[]);
 });
 test('all owned public parts dispose once, stale callbacks inert and foreign parts survive',()=>{
   for(const route of ONBOARDING_V2_ROUTES){const f=fixture(route);try{const callbacks=[...f.items].filter(p=>p.onSelect).map(p=>()=>p.onSelect(p,'click'));const foreign=f.kit.add({name:'foreign',x:0,y:0,w:1,h:1});f.screen.remove();callbacks.forEach(fn=>fn());f.screen.update(f.view);f.screen.remove();assert.deepEqual(f.calls,[]);assert.deepEqual([...f.items],[foreign]);assert.equal(new Set(f.removed).size,f.removed.length);}finally{f.cleanup();}}

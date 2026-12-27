@@ -1,6 +1,6 @@
 # AeroBeat Web Assembly
 
-Every Game page load or refresh opens the input chooser. Mouse browsing lasts only for the current page. Selecting Webcam requires a fresh T-pose each time. VR can reuse saved calibration.
+Every Game page load or refresh opens the input chooser. Mouse browsing lasts only for the current page. Selecting Webcam downloads MediaPipe if missing, then shows the live camera above the T-pose circle. Hold a fresh T-pose to enter Home. Use Calibrate to repeat it in-game. VR can reuse saved calibration.
 
 Deployable composition shell for the full-parent, reconnectable `<aero-game>` Web Component.
 
