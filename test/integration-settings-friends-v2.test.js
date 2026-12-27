@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { createSettingsFriends } from '../src/integration/settings-friends-v2.js';
 
 const person = { athleteId: 'b', handle: 'sam#1234' };
-function setup(overrides = {}) {
+function setup(overrides = {}, onForbidden) {
   let current = true, renders = 0;
   const friends = { list: async () => ({ friends: [person], incoming: [] }), ...overrides };
-  const adapter = createSettingsFriends({ api: { friends }, isCurrent: () => current, refresh: () => renders++ });
+  const adapter = createSettingsFriends({ api: { friends }, isCurrent: () => current, refresh: () => renders++, onForbidden });
   return { ...adapter, leave: () => { current = false; }, renders: () => renders,
     async click(id) {
       assert.ok(adapter.model().popup.buttons.some(b => b.id === id), id);
@@ -61,6 +61,60 @@ test('load and mutation errors stay visible without leaking service details', as
   await a.click('decline');
   assert.match(a.model().popup.label, /Could not decline/);
   assert.equal(a.model().rows.length, 1);
+});
+
+const rejectStatus = status => async () => { throw Object.assign(Error('private'), { status }); };
+const requests = async () => ({ friends: [], incoming: [person] });
+
+test('only list and accept 403s notify the app, preserving fallback messages', async () => {
+  for (const status of [403, 401, 500]) {
+    let calls = 0;
+    const fail = rejectStatus(status);
+    const a = setup({ list: fail }, () => calls++);
+    await a.load();
+    assert.match(a.model().empty, /Could not load/);
+    assert.equal(calls, status === 403 ? 1 : 0);
+    const b = setup({ list: requests, accept: fail }, () => calls++);
+    await b.actions.choose('requests');
+    await b.actions.act('open', 'b');
+    await b.click('accept');
+    assert.equal(b.model().popup.label, 'Could not accept athlete');
+    assert.equal(calls, status === 403 ? 2 : 0);
+  }
+  const standalone = setup({ list: rejectStatus(403) });
+  await standalone.load();
+  assert.match(standalone.model().empty, /Could not load/);
+});
+
+test('safety, moderation and deletion 403s never trigger handle recovery', async () => {
+  for (const operation of ['decline', 'block', 'report', 'remove']) {
+    const incoming = operation === 'decline';
+    const a = setup({ ...(incoming && { list: requests }), [operation]: rejectStatus(403) },
+      () => assert.fail(operation));
+    await a.actions.choose(incoming ? 'requests' : 'friends');
+    await a.actions.act('open', 'b');
+    if (operation === 'report') {
+      await a.click('flag');
+      await a.click('harassment');
+    } else await a.click(operation);
+    if (!incoming) await a.click('confirm');
+    assert.equal(a.model().popup.label, operation === 'report' ? 'Could not send report' : `Could not ${operation} athlete`);
+  }
+});
+
+test('late list and accept 403s do not notify or refresh after leaving', async () => {
+  for (const operation of ['list', 'accept']) {
+    const a = setup({ list: requests, [operation]: rejectStatus(403) }, () => assert.fail(operation));
+    if (operation === 'accept') {
+      await a.actions.choose('requests');
+      await a.actions.act('open', 'b');
+    }
+    const pending = operation === 'list' ? a.load() : a.click('accept');
+    const before = a.renders();
+    a.leave();
+    await pending;
+    assert.equal(a.renders(), before);
+  }
 });
 
 test('account change suppresses stale confirmations and late list updates', async () => {
