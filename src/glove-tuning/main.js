@@ -31,9 +31,10 @@ const settingsJson = () => gloveSettingsJson(values);
  * Live values reach the running game without touching judging: the game reads this.equipmentConfig every frame for
  * both the drawn glove and the hit-bearing pose (one record), while the run's locked config identity stays as it is.
  */
+// The glove tracker re-targets by itself when a state angle, ease type or time changes, so no reset (that would flick the glove).
+// Recordings and score records keep the identity of the config the run started with; judging only needs it constant.
 function applyValues() {
   game.equipmentConfig = gloveEquipmentConfig(values);
-  game.gloveRotationTracker.reset();
 }
 
 // ---------------------------------------------------------------------------
@@ -141,7 +142,7 @@ async function calibrate(/** @type {number} */ gen) {
   say(WEBCAM_PROMPT);
   game.setWebcamCalibrationCaptureEnabled(true);
   for (;;) {
-    if (gen !== inputGen) return false;
+    if (gen !== inputGen) { game.setWebcamCalibrationCaptureEnabled(false); return false; }
     if (!game.bodyCalibration?.running) { await game.requestBodyCalibration({ source: "webcam", host: host() }); await sleep(100); continue; }
     const snapshot = game.getBodyCalibrationSnapshot();
     if (snapshot.status === "measured" && snapshot.measuredProfile) break;
