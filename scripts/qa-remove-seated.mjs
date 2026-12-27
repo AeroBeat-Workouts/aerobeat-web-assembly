@@ -8,7 +8,8 @@ await fs.mkdir(out, { recursive: true });
 const origin = process.env.LIVE_URL ?? 'https://aerobeat-workouts.com/review/comfort-local/';
 const browser = await chromium.launch({ executablePath: process.env.CHROME, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 let stopped = false;
-try { for (const xr of [false, true]) {
+const modes = process.env.QA_MODES === 'desktop' ? [false] : process.env.QA_MODES === 'iwer' ? [true] : [false, true];
+try { for (const xr of modes) {
   const mode = xr ? 'iwer' : 'desktop', errors = [], changes = [];
   const page = await browser.newPage({ viewport: xr ? { width: 1440, height: 720 } : { width: 1600, height: 1000 }, serviceWorkers: 'block' });
   page.setDefaultTimeout(30000);
@@ -31,7 +32,9 @@ try { for (const xr of [false, true]) {
     }
   });
   if (xr) await page.addInitScript({ content: await fs.readFile(process.env.IWER_JS, 'utf8') + ';window.__xrDevice=new IWER.XRDevice(IWER.metaQuest3,{stereoEnabled:true});__xrDevice.installRuntime({forceInstall:true});' });
+  let lastAction = null;
   async function press(key, hover = false) {
+    lastAction = key;
     const handle = await page.waitForFunction(key => {
       const x = window.__integration, m = x.menu;
       if (x.auth.signedIn !== false) throw Error('Guest required');
@@ -114,6 +117,11 @@ try { for (const xr of [false, true]) {
       }
     }
     assert.deepEqual(errors,[]); console.log(mode,'PASS Seated '+(before?'before':'removed'),JSON.stringify(changes));
-  } catch(e) { process.exitCode=1;console.error(mode,e.stack);await shot('error').catch(()=>{}); }
+  } catch(e) {
+    process.exitCode=1; console.error(mode,e.stack);
+    const controls = await page.evaluate(()=>{const x=window.__integration,m=x?.menu;if(!m)return null;const hits=m.hands.targetsOnScreen();return [...x.round5.kit.items].filter(i=>i.alive&&!i.removing&&i.key?.startsWith('preview-')).map(i=>({key:i.key,hidden:i.hidden,disabled:i.disabled,locked:i.locked,show:i.show,want:i.want,live:i.target?.live,y:i.y,h:i.h,viewports:i.scrollViewports?.map(v=>({y:v.y,h:v.h})),hit:hits[i.id]}));}).catch(()=>null);
+    await fs.writeFile(`${out}/${mode}-failure-controls.json`,JSON.stringify({lastAction,controls},null,2));
+    await shot('error').catch(()=>{});
+  }
   finally {const runtime=await page.evaluate(()=>window.__integration?({app:__integration.game.getSnapshot().app,route:__integration.round5.route,xr:__integration.menu.xr.active,calibration:__integration.game.getBodyCalibrationSnapshot()}):null).catch(()=>null); await fs.writeFile(`${out}/${mode}-results.json`,JSON.stringify({changes,errors,runtime},null,2));await page.close();}
 } } finally { await browser.close(); }
