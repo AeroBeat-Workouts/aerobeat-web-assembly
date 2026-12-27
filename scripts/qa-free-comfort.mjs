@@ -5,7 +5,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 const root = path.resolve(process.env.BUILD_DIR ?? 'dist-integration'), out = process.env.OUT ?? 'comfort-proof';
 await fs.mkdir(out, { recursive: true });
-const origin = 'https://aerobeat-workouts.com/review/comfort-local/';
+const origin = process.env.LIVE_URL ?? 'https://aerobeat-workouts.com/review/comfort-local/';
 const browser = await chromium.launch({ executablePath: process.env.CHROME, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 let stopped = false;
 try { for (const xr of [false, true]) {
@@ -16,12 +16,12 @@ try { for (const xr of [false, true]) {
   page.on('response', r => { if ([429, 503].includes(r.status())) { stopped = true; errors.push(`STOP ${r.status()} ${r.url()}`); void browser.close(); } });
   await page.route('**/*', async r => {
     const req = r.request(), u = new URL(req.url());
-    if (u.href.startsWith(origin)) {
+    if (!process.env.LIVE_URL && u.href.startsWith(origin)) {
       const file = path.resolve(root, u.pathname.slice(new URL(origin).pathname.length) || 'integration.html');
       if (!file.startsWith(root + '/')) return r.abort();
       return r.fulfill({ path: file });
     }
-    if (/\.(?:mp3|ogg|wav|mp4|webm)(?:$|\?)/i.test(u.pathname) || !['GET', 'HEAD', 'OPTIONS'].includes(req.method()) || /\/(pick|convert|play|plays|conversion)(\/|$)/i.test(u.pathname)) return r.abort();
+    if (/\.(?:mp3|ogg|wav|mp4|webm)(?:$|\?)/i.test(u.pathname) || !['GET', 'HEAD', 'OPTIONS'].includes(req.method()) || /\/(pick|convert|play|plays|conversion|packages?|downloads?|audio|streams?|media|blobs?)(\/|$)/i.test(u.pathname)) return r.abort();
     return r.continue();
   });
   if (xr) await page.addInitScript({ content: await fs.readFile(process.env.IWER_JS, 'utf8') + ';window.__xrDevice=new IWER.XRDevice(IWER.metaQuest3,{stereoEnabled:true});__xrDevice.installRuntime({forceInstall:true});' });
@@ -61,7 +61,7 @@ try { for (const xr of [false, true]) {
     await fs.writeFile(`${out}/${mode}-${name}.png`,Buffer.from(image.split(',')[1],'base64'));
   }
   try {
-    assert(!stopped); await page.goto(origin+'integration.html',{waitUntil:'domcontentloaded'});
+    assert(!stopped); await page.goto(process.env.LIVE_URL ?? origin+'integration.html',{waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>window.__integration?.round5.route==='setup');
     if(!xr){ await press('setup-mouse'); await press('mouse-next'); }
     else {
@@ -100,5 +100,5 @@ try { for (const xr of [false, true]) {
     }
     assert.deepEqual(errors,[]); console.log(mode,'PASS native comfort controls',JSON.stringify(changes));
   } catch(e) { process.exitCode=1;console.error(mode,e.stack);await shot('error').catch(()=>{}); }
-  finally {const runtime=await page.evaluate(()=>window.__integration?({route:__integration.round5.route,xr:__integration.menu.xr.active,calibration:__integration.game.getBodyCalibrationSnapshot()}):null).catch(()=>null); await fs.writeFile(`${out}/${mode}-results.json`,JSON.stringify({changes,errors,runtime},null,2));await page.close();}
+  finally {const runtime=await page.evaluate(()=>window.__integration?({app:__integration.game.getSnapshot().app,route:__integration.round5.route,xr:__integration.menu.xr.active,calibration:__integration.game.getBodyCalibrationSnapshot()}):null).catch(()=>null); await fs.writeFile(`${out}/${mode}-results.json`,JSON.stringify({changes,errors,runtime},null,2));await page.close();}
 } } finally { await browser.close(); }

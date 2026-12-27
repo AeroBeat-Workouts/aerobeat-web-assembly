@@ -1,6 +1,6 @@
 # Restore free comfort modifiers
 
-Status: product repair source-reviewed and pushed at a7602bf3c; combined built QA in progress. Publication needs Coordinator GO.
+Status: combined local-built review GO and pushed stage4cd036451. Coordinator bb75 authorized release owner81cf to publish. Parent will check the served stage once81cf provides its exact URL/build. Product source remains a7602bf3c plus UI f77 supplier pin.
 Owner: pico/session-06f3d9d1-7928-4bf7-9598-040351850733.
 Bead: aerobeat-web-assembly-x6rzs.
 Branch: fix/06f3-free-comfort. Base: c480f087b.
