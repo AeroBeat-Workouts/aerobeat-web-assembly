@@ -57,7 +57,7 @@ test('stalled automatic webcam calibration offers Back without unlocking Continu
   const f=fixture('setup-webcam',{step:'framing',autoReturn:true,busy:true,status:'Hold a T-pose to calibrate.'});t.after(()=>f.cleanup());
   now=19999;f.screen.update(f.view);assert.equal(f.find('back'),undefined);
   now=20000;f.screen.update(f.view);f.press('back');assert.deepEqual(f.calls,[['back']]);
-  assert.equal(f.find('camera-continue'),undefined);assert.match(text(f,'calibration-status'),/camera and lighting/);
+  assert.equal(f.find('camera-continue'),undefined);assert.match(text(f,'calibration-status'),/can't see you yet/);
   f.screen.update({...f.view,progress:.4});assert.equal(f.find('back'),undefined);
   now+=1000;f.screen.update(f.view);assert.equal(f.find('back'),undefined);
   now+=20000;f.screen.update(f.view);assert.ok(f.find('back'));
