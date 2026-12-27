@@ -191,18 +191,20 @@ test('Account public guest/signed-in body preserves unknown facts, real handle, 
     profileIcon: { id: 'tide-daybreak', draw: () => { painted = true; } } });
   const card = f.draw();
   assert.ok(painted && card.includes('Actual athlete#1234') && card.includes('Free'));
-  const scrollTo = part => {
-    for (let step = 0; part.hidden && step <= rows.length; step++) {
+  const scrollTo = (part, actionable = false) => {
+    // A clipped row can be visible before it accepts a selection.
+    const ready = () => !part.hidden && (!actionable || (!part.disabled && !part.target.disabled));
+    for (let step = 0; !ready() && step <= rows.length; step++) {
       f.select('account-list-down');
       for (let frame = 0; frame < 60; frame++) {
         now += 1000 / 60;
         for (const tick of f.listeners) tick(1 / 60);
       }
     }
-    assert.ok(!part.hidden, part.name);
+    assert.ok(ready(), part.name);
   };
   for (const id of ['download-data', 'delete-account']) {
-    const p = f.find('account-' + id); scrollTo(p); f.select(p.name);
+    const p = f.find('account-' + id); scrollTo(p, true); f.select(p.name);
     assert.deepEqual(f.calls.at(-1), ['select', id, p, 'native-test']);
   }
   assert.equal(f.find('account-delete-confirm'), undefined, 'no locally invented confirmation');
