@@ -1,6 +1,10 @@
 # Latest shared-screen release candidate
 
-**Dec 27, 3:30 PM ET — Chip quiet window.** Slot 2 returned to 4e22. No new Chip work until bb75 explicitly clears the installed Pro check. Then rerun theme switches with the corrected synthetic Friends handle response, compare Aqua and check UI geometry before staging CnxTRTNI. No further installs yet.
+**Dec 27, 4:09 PM ET — Theme fonts and input spacing live on Latest.** The installed Pro check passed and bb75 cleared Chip. After review and GO, installed onq0l/sc3p at 0b6851ec7 with UI 09bfea3. All four served files matched CnxTRTNI and the pause cleared. This verifies delivery, not a new installed browser run.
+
+Local build checks in `.review/font27/current/`: reviewer e3072e60 cleared four cold themes. With the corrected synthetic Friends response, desktop and emulated VR switched Aqua → Winter and drew Selawik. Aqua canvas pixels matched the parent on five setup panels and 25 desktop / 26 VR Home panels. The spacing validator passed. The earlier paired suite retained the same 16 failures.
+
+Resume: Chip slot 2 was occupied before the saber build started. Retry `font27/saber.sh` under the existing lock and load guard. For the Radio integration include 1916’s test and documentation fix 5ef7817a0 (iv6ki), rerun acquisition, Round 5, authored transitions and next-song recipe suites. Only after merging, add iv6ki, owk2q, 8whdf and lhuep to the maintenance list on Assembly main and send both commits to 839a. Return slot 2 to 4e22 after Radio.
 
 Source queue after fonts: saber cd9c4b065, then Radio 7431c50db with UI 5ee97bb. Pushed and verified matching product patches, including the phone fix from 5c6086da9 and 9397bc5. Both still require staged checks. Use the offline Radio lockstep check with Intel graphics on desktop, phone and emulated VR. Notify 5824 and da7f after their separate installs.
 
