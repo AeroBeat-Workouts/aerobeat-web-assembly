@@ -1,7 +1,7 @@
 # Hazard feedback review page
 
-Status: source repairs through 3deb8fce1 are pushed. Spark B build5 and full run5 pass: desktop 14/14, stereo IWER 8/8, no page errors. Fresh independent built reviewer deffb4cb is running; publication and installed checks remain pending. Not published.
-Next check: collect the fresh review, resolve any demonstrated in-scope finding, then send the Coordinator an integration-ready handoff. Keep source-only, local-built, installed and physical Quest results distinct.
+Status: source repairs through 3deb8fce1 are pushed. Spark B build5 and full run5 pass: desktop 14/14, stereo IWER 8/8, no page errors. Fresh independent reviewer deffb4cb reports GO for the bounded local-built scope, with no required source changes. Ready for Coordinator integration; not published.
+Next check: Coordinator arranges the served desktop/WebXR page, then validate the installed entry. Keep source-only, local-built, installed and physical Quest results distinct.
 Owner: pico/session-06f3d9d1-7928-4bf7-9598-040351850733.
 Bead: aerobeat-web-assembly-8t3we (assigned to owner).
 Branch: review/06f3-hazard-feedback, base c480f087b.
@@ -153,6 +153,13 @@ Repair result: runner now checks exact native completed/null-reason state, zero 
 - Evidence: `/media/derrick/gambit-sdxc/aerobeat-06f3/hazard-proof5`; log `/tmp/06f3-hazard-browser5.log`. Runtime stamp `integration:8c3d034bfd436dfac96814ee38a050d7a35e02dbcf4cab61cb7519baacd3d747`. Parent opened corrected Flow sidebar/contact, Boxing RIGHT and stereo left-lane images: readable small instructions, visible physical-hand state and genuine stereo world.
 - Fresh reviewer role QA, child `deffb4cb-bc53-401a-ad6c-d40d04f0bdbb`, verified running by list_agents. Read-only assignment: actual current JSON/screenshots and scope/runner, no new browser or product edits. Review report target is proof5/fresh-review.md.
 - Limits: this is local-built emulation, not installed or physical Quest acceptance. Silent chart cannot prove audible muffling or actual haptics. Chosen-hand turn-final hit outcomes are not separately exercised by this runner; native Off/LEFT/RIGHT plan admission is source-covered. No full-song hit or performance claim.
+
+## Fresh review and integration handoff
+- Fresh reviewer deffb4cb independently inspected all 22 checkpoint payloads, the actual runner/log, README/plan and 13 real PNGs. Verdict: GO for bounded standalone local-built desktop and stereo IWER; no demonstrated in-scope change required. Full report: `/media/derrick/gambit-sdxc/aerobeat-06f3/hazard-proof5/fresh-review.md`.
+- Sidebar instructions and controls are readable and unobstructed. Stereo lane images agree with native heading state. Exact Stop and Y exit lifecycle agrees with the runner.
+- Preserve limits: XR left-weave snapshot is unevaluated_tracking, so deliberate contact/avoid proof is desktop, not a full XR hazard matrix. Selected-hand Boxing turn-final hits were not separately exercised. Physical Quest, haptics and audible muffling are untested. The reviewer did not rebuild to independently establish source-to-bundle identity.
+- Both hazard tracker rows now pass at local-built level. All six Dec26 rows pass their declared source/local-built level; installed delivery remains pending. Historical acceptance rows are preserved and not relabeled current.
+- Resume point: deliver source checkpoint 3deb8fce1 plus this branch's later documentation to bb75 for integration/publication arrangement. Await owner81cf's exact served comforts/Video URL for the already-authorized installed check. Do not independently publish.
 
 ## Evidence and boundaries
 Acceptance tracker owner is the session above; row keys hazard.desktop and hazard.xr. No approved visual mockup; knee-tuning is an architecture reference, not a pixel golden. Spark B slot 2 under bb75 claim c25c719e is approved, one serial browser, isolated 8G scope, D-Bus unset, load below 14. Coordinate runner usage with parent. Silent chart only; no music fetched or reconstructed. No unrelated product or pricing changes.
