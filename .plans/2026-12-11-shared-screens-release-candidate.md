@@ -1,5 +1,7 @@
 # Latest shared-screen release candidate
 
+**Dec 26, 8:36 PM ET — Hold compact Home YbqdAR16.** 81cf disabled its install guard and verified UI main remains at Account `382bf8b`. The initial six compact layouts passed, but independent review found that a short, wide desktop with a mouse also lost the featured card and arrows. 35d5 is adding a coarse-pointer requirement. Restage the corrected commit on Account, compare touch and mouse at the same 1800×730 size, and verify Guest workout start via Webcam rather than Touch. The held build cannot count as approval. Private Radio inputs are ready after Home.
+
 **Dec 26, 8:30 PM ET — Compact Home staged, comparison in progress.** 81cf / 0ruxr #1380. `osmru` YbqdAR16 passed Guest, four silent camera and simulated VR checks, and the install dry run. 35d5 compares it to Account on Chip. Await the exact screenshots and fresh review before installation. Account public Guest and simulated VR Flow (48,000/148) passed. At both portrait sizes Account showed a 552-unit sign-in button, hamburger navigation and a working return to Home. Spark B’s load guard interrupted landscape at 14.29. Run only the two remaining sizes via `.review/phoneaccount26b/check-land.sh` after 4e22 releases its browser.
 
 After Home, stage `xydoa` privately (Assembly `6f60a5474` on `30a23202c`, renderer `37237dd` on `4422eeb3`). Send the matching pair to da7f for silent Radio pixel comparisons and 5ba9 for a Quest 2 trace. No install without bb75’s subsequent GO.
