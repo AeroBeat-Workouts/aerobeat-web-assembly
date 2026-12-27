@@ -326,3 +326,24 @@ test("tune in with under 20 s of the song left queues the next song", async () =
   time.ms = DAY + 161_000;
   assert.equal((await stations.tuneIn("chill-flow")).station.slot, 1);
 });
+
+test("each listed slot names its song, and a BeatSaver slot plays its published preview like a playlist song", async (t) => {
+  const { songAudioPreviewState } = await import("../src/integration/preview-screen-model.js");
+  const hash = "a".repeat(40);
+  const stations = createStations({ pause: noPause, api: {
+    serverTime: async () => DAY + 50_000,
+    listStations: async () => ({ date: "2026-12-22", dayStartMs: DAY, stations: [{ id: "chill-flow", name: "Chill Flow" }] }),
+    stationSchedule: async () => ({ stationId: "chill-flow", date: "2026-12-22", dayStartMs: DAY, tomorrow: null,
+      slots: [{ ...slot(0, 0, 180), versionHash: hash }, slot(1, 190, 390), { ...slot(2, 400, 600), provider: "upload" }] }),
+  } });
+  t.after(() => stations.close());
+  const station = await stations.open("chill-flow");
+  const [now, ...next] = [station.now, ...station.next];
+  assert.deepEqual(now.song, { provider: "beatsaver", mapId: "m0", versionHash: hash, previewUrl: `https://cfcdn.beatsaver.com/${hash}.mp3` });
+  assert.deepEqual(next.map((s) => s.song), [{ provider: "beatsaver", mapId: "m1" }, { provider: "upload", mapId: "m2" }]);
+  const view = { paid: true, loading: false, songAudioPreview: { songId: "row0", playing: true, pending: false } };
+  assert.deepEqual(songAudioPreviewState({ ...now.song, id: "row0" }, view), { playing: true, enabled: true });
+  assert.deepEqual(songAudioPreviewState({ ...next[0].song, id: "row1" }, view),
+    { playing: false, enabled: false, reason: "Audio preview is unavailable right now." }, "a BeatSaver song without a known version shows the unavailable button");
+  assert.equal(songAudioPreviewState({ ...next[1].song, id: "row2" }, { ...view, paid: false }), null);
+});

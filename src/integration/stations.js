@@ -88,7 +88,11 @@ export function createStations({ api, imageFor, coverFor, onChange, statsOwner =
     return schedules.get(id);
   }
   const slotView = slot => ({ i: slot.i, startSec: slot.startSec, endSec: slot.endSec, title: slot.title, artist: slot.artist,
-    artwork: slot.cover ? imageFor?.(slot.cover) ?? null : null });
+    artwork: slot.cover ? imageFor?.(slot.cover) ?? null : null, song: Object.freeze(slotSong(slot)) });
+  /** The slot's song for a song Preview: a BeatSaver song plays its published preview, as in a playlist. */
+  const slotSong = slot => ({ provider: slot.provider, mapId: slot.mapId,
+    ...(slot.provider === 'beatsaver' && /^[0-9a-f]{40}$/u.test(slot.versionHash ?? '')
+      && { versionHash: slot.versionHash, previewUrl: `https://cfcdn.beatsaver.com/${slot.versionHash}.mp3` }) });
 
   /** web-ui Station record; the same object is returned until its facts change. @param {string} id */
   function station(id) {

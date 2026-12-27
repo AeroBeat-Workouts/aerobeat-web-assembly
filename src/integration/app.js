@@ -84,7 +84,7 @@ import { renderSettingsAchievementsV2 } from "./settings-achievements-v2.js";
 import { readSettingsAchievements } from "./settings-achievements-read.js";
 import { renderSettingsMultiplayerV2 } from "./settings-multiplayer-v2.js";
 import { buildIdentityText } from "./build-identity.js";
-import { previewScreenModel } from "./preview-screen-model.js";
+import { previewScreenModel, songAudioPreviewState } from "./preview-screen-model.js";
 import { startingSongScoreFactor } from './hosted-song-score.js';
 import { createGlobalScores, leaderboardPreference, publicSharing } from './global-scores.js';
 import { leaderboardBoard, leaderboardRun } from './leaderboard-run.js';
@@ -1651,13 +1651,18 @@ function stationView(shared) {
     obstaclesOff: modifiers.noObstacles ?? !getGameSetupSnapshot().obstaclesEnabled };
   const base = previewScreenModel({ ...view, playlist: { id: station.id, name: station.name, maps: [] },
     imageFor: menuArtwork, providerLogo: imageFor(BRAND_PROVIDER_LOGO_URL) });
+  const songAudioPreview = vertical.songAudioPreview?.snapshot();
   const model = stationPreviewModel(station, { proRequired: !paidWorkoutAccess(), busy: vertical.busy,
+    // The same song Preview button as a playlist row.
+    audioPreview: slot => slot.song && songAudioPreviewState({ ...slot.song, id: stationSongId(slot) }, { ...shared, songAudioPreview }),
     message: vertical.error || (needsVr ? "Lane changes require VR. Enter VR or choose lanes Off." : "") || null,
     settings: { difficulty: vertical.difficulty, beatsaverDifficulties: [] },
     modes: base.modes, mode: base.mode, modifiers: base.modifiers.filter(choice => choice.id !== "speed"), theme: null });
   const variants = stationCoverVariants(station.id);
   return { ...view, model: variants ? { ...model, playlist: { ...model.playlist, largeArtwork: () => largeMenuArtwork(variants) } } : model };
 }
+/** The station Preview row ID of a slot (web-ui stationPreviewModel). */
+const stationSongId = slot => `slot:${slot.i}:${slot.startSec}`;
 function stationCoverVariants(id) {
   return radioCoverVariants(id, radioCoverStyle(location.search), document.baseURI);
 }
@@ -1696,8 +1701,9 @@ function getSearchController() {
     placeholders: () => !round5Host?.kit?.metrics.phonePortrait });
 }
 function setSongAudioPreview(songId, requestedPlaying, _part, _input) {
-  if (vertical.route !== "preview" || !round5Host?.active || vertical.busy || typeof requestedPlaying !== "boolean") return;
-  const map = vertical.playlist?.maps?.find(entry => (entry.id ?? entry.mapId ?? entry.collectionId) === songId);
+  if (!["preview", "station"].includes(vertical.route) || !round5Host?.active || vertical.busy || typeof requestedPlaying !== "boolean") return;
+  const map = vertical.route === "station" ? stationSong(songId)
+    : vertical.playlist?.maps?.find(entry => (entry.id ?? entry.mapId ?? entry.collectionId) === songId);
   if (!map) return;
   if (!requestedPlaying) {
     if (vertical.songAudioPreview?.snapshot().songId === songId) vertical.songAudioPreview.stop();
@@ -1707,7 +1713,7 @@ function setSongAudioPreview(songId, requestedPlaying, _part, _input) {
   vertical.error = "";
   // General refresh also prepares Workout. Media acknowledgements only publish
   // this view; they must not create/change a prepared owner or select content.
-  const publish = () => { if (round5Host?.active && vertical.route === "preview") round5Host.update(primaryView()); };
+  const publish = () => { if (round5Host?.active && ["preview", "station"].includes(vertical.route)) round5Host.update(primaryView()); };
   const preview = vertical.songAudioPreview ??= createSongAudioPreview({
     resolve: (selected, signal) => apiContent.previewAudioSource(selected, paidWorkoutAccess(), signal),
     getMusicVolume: () => getAudioMixSnapshot().musicVolume,
@@ -1716,6 +1722,12 @@ function setSongAudioPreview(songId, requestedPlaying, _part, _input) {
     onError: error => { vertical.error = message(error); publish(); say(`Could not preview audio: ${message(error)}`); },
   });
   void preview.setPlaying(map, true);
+}
+/** A listed slot's song on the open station, by its Preview row ID. */
+function stationSong(songId) {
+  const station = getStations().station(vertical.stationId);
+  const slot = station && [station.now, ...station.next].find(entry => entry && stationSongId(entry) === songId);
+  return slot?.song ? { ...slot.song, id: songId } : null;
 }
 /** The playable song a BeatSaver Search record becomes, for Preview and bookmarks alike. */
 function searchSongFromMap(map, version = map.versions[0]) {
@@ -2365,7 +2377,8 @@ function showRound5(route, supplied = null, actions = null) {
   }
   if (route !== "setup-webcam") game.setWebcamCalibrationCaptureEnabled(false);
   const previousRoute = vertical.route;
-  if (route !== "preview") vertical.songAudioPreview?.stop();
+  // A station Preview keeps its song preview across its own refreshes, as a playlist Preview does.
+  if (route !== "preview" && !(route === "station" && previousRoute === "station")) vertical.songAudioPreview?.stop();
   if (route !== "station") vertical.stations?.close();
   // Only Preview starts or replaces the speculative first song. Other menu routes
   // (Home, Settings, Account, ...) leave it alone and returning to Preview re-checks
