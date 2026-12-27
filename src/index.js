@@ -2549,6 +2549,8 @@ export class AeroGame extends HTMLElement {
     this.adaptiveContentDirty = false;
     if (!this.isLifecycleIntentOwner(owner)) return this.getSnapshot();
     try { await this.loadSelectedAudio(graph, preparationSignal); preparationSignal?.throwIfAborted(); } catch (error) { if (!this.isLifecycleIntentOwner(owner)) return this.getSnapshot(); throw error; }
+    // xydoa: let a frame through between the audio decode result and configuring gameplay (one 123 ms task on Quest 2).
+    await new Promise(resolve => setTimeout(resolve, 0));
     if (!this.isLifecycleIntentOwner(owner)) return this.getSnapshot();
     if (profilePackage) this.synchronizeConverterProvenance(profilePackage);
     if (!this.isLifecycleIntentOwner(owner)) return this.getSnapshot();
