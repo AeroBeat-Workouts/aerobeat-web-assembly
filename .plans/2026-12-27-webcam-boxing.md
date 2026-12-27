@@ -1,5 +1,7 @@
 # Im Here — webcam Boxing playtest
 
+Dec 27, 5:10 PM ET. One chart-only read on Latest Cr-V8Nw3 validated 164b0. App and hosted sign-out verified. Private DJTBI8jH reached calibrated Preview, then stopped at the machine load limit before gameplay. Chart deletion confirmed. Slot returned to Fever. Await Coordinator approval for a replacement read and quiet comparison window. No hand-fix pass or installation.
+
 Dec 27, 4:26 PM ET. Next: compare t40nt.1 on private DJTBI8jH against both installed pairs, then independent review. Chip load delayed the approved chart-only read. No hand fix installed. Lobby and separate redesign still outstanding.
 
 Installed BjmESxMs, synthetic camera and silent fixtures: Radio advanced into slot 1 and Mixed reached song 2 with zero legacy cues in 4,013 and 14,925 frames respectively. Reload required new measurement before Home. Boxing and Mixed scores matched partitions; 3 and 22 contact onsets reset the streak to x1. Song 2 Restart finished full at 103,600. Reviewer a5bebdaa confirmed these limited results. Logout verified, but a page error during auth made the harness exit 1 (tyhgs). Evidence: `.review/webcam27/latest/installed-BjmESxMs-d` and `pro27d.log` under the project scratch root. No physical tracking or persistence claim.
