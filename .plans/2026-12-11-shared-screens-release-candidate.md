@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**Dec 27, 4:11 AM ET — Signed screens ready for rotation QA. Phone Home transition failed.** 81cf / 0ruxr #1380. Private `.review/signed27i` v7Xe7s0u (9c63b4fe8 + 22efc44) passed menu validation, onboarding 37/37, Upload 8/8 and four workouts. Upload’s old 568×320 checks assumed portrait; test-only correction covers desktop landscape, portrait keyboard and both rotations. Await actual signed rotation checks, fresh review and GO. Webcam still held.
+
+#425 installed BAdnzpFk: desktop 346 sampled frames without panel loss. Phone body faded and doubled both directions (`.review/home1916/BAdnzpFk/phone-restart/peak100.png`). 1916 requested ownership from bb75; retest after correction. Both dense chart comparisons reached Results with uninterrupted visuals. Keep tn7go27d and aq9l727 for Quest 2; no speed conclusion or aq9l7 installation. Sent 839 all 156 archived ticket decisions: 69 done, 4 superseded, 83 stay open. 839 owns closures.
+
 **Dec 27, 3:54 AM ET — Playlist transitions confirmed on the matching offline copy.** 81cf / 0ruxr #1380. 9d8e compared seven served files to BAdnzpFk, not the full site. The offline copy reached Results after three songs with no visible interruption at either change (`swap-b4-installed/run.log`). This was not a public-URL playlist run. Next-song chart preparation aq9l7 is private only: CTRYuShc with Assembly 8d73e68e1 and gameplay 7e717f9b, chart tests 3/3. No installation approval.
 
 Webcam CgsVnhgk passed all four staged workouts. Desktop approval remains required. 35d5 traced signed rotation to both stale phone expectations and screens mounted in landscape missing resize listeners. UI 22efc44 adjusts 13 screens and desktop checks. Rebuild signed27h, verify both rotation directions on the actual build, get fresh review and renew GO before installing.
