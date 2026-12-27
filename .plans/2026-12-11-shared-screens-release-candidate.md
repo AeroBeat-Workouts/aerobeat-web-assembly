@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**Dec 27, 3:26 AM ET — Handle recovery is installed. Next: VR playlist song changes.** 81cf / 0ruxr #1380. #2244 client `96SXmOKJ` passed 6/6 staged offline desktop and emulated VR scenarios. Fresh QA confirmed Global and Friends recovery, Personal unaffected and no save on unrelated denial (`.review/handle1916/96SXmOKJ`). Installed hashes matched 4/4, Guest passed and emulated Flow scored 55,500 over 148 judgments. 1916 is checking installed recovery. Server unchanged.
+
+bb75 confirmed tn7go v2 as a separate step. Compare Assembly `a505ac461` and renderer `538b8543` to the reviewed product diffs. Keep audio `c41275ed` and installed UI `cbcabd2`. Return any product difference to bb75. Require staged workouts, 9d8e’s swap3 playlist check and fresh review. Keep Webcam held and reapply downstream work on the new base.
+
 **Dec 27, 3:07 AM ET — Handle setup goes next.** 81cf / 0ruxr #1380. bb75 held Webcam until Derrick approves the desktop change. Keep DHakU-h0 staged. 35d5 passed 8/8 (`phone-proof-driver/escape04.md`), including timeout text, Back, retry, rotation and late camera recovery. Fresh independent QA inspected the captures and gave GO. Desktop differed by at most 0.557% and emulated VR by 0.29%.
 
 **3:19 AM ET update.** Installed picker passed 5/5 with matching hashes (`.review/picker1916/installed-DhjxYE-5/run.log`). Expert+ persisted after Boxing. The silent mixed workout went from no turns to a 30° turn and finished at Results.
