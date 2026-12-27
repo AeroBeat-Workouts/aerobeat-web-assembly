@@ -107,7 +107,11 @@ export function renderOnboardingV2(kit,route,initial,actions) {
   }
   function buildChrome(){
     chrome.forEach(p=>kit.remove(p));chrome=[];controls=[];
-    if(stalled){button('back','Back',()=>invoke(actions.back),()=>!view.saving,'left');return;}
+    // A stalled first-run webcam measurement gets the common bottom-nav panel behind Back for contrast.
+    if(stalled){
+      shell=buildOnboarding(ctx,{step:null,nextLabel:null});kit.remove(shell.back);chrome.push(...shell.parts.filter(p=>p!==shell.back));
+      button('back','Back',()=>invoke(actions.back),()=>!view.saving,'left');return;
+    }
     if(route==='setup'||ceremony()||(mode()==='birthday'&&view.editing))return;
     const step=account&&!view.editing&&(view.accountCreation===true||immersiveSignup())?route:null;
     shell=buildOnboarding(ctx,{step,steps:STEPS,nextLabel:null});
