@@ -29,6 +29,7 @@ import { boxingTargetHeightWorldY, canonicalPrototypeProfileJson, xrFlowRowY } f
 import { isBodyMetricsProfile } from "@aerobeat/web-input";
 import { captureXrBodyMetrics, isXrBodyMetrics, restoreXrBodyMetrics } from "./xr-body-metrics.js";
 import { createXrContentWorkGate } from "./xr-content-work-gate.js";
+import { hostedFrameBreak } from "./hosted-frame-break.js";
 import { importConvertedSong, prepareConvertedSong as prepareRenderedSourceFamily } from "./integration/package-import-client.js";
 import { songPrepMeasure } from "./integration/next-song.js";
 import { canonicalJson, prefixedSha256, validateGeneratedAudioManifest, verifyGeneratedAudio, generatedAudioManifestEntry } from "@aerobeat/web-content-authoring";
@@ -1205,6 +1206,10 @@ export class AeroGame extends HTMLElement {
         }
         this.invalidateVisualTestInteraction();
         if (!this.recordedTestPrepared && typeof graph.input.setActiveHand === "function") graph.input.setActiveHand(activeWorkoutHand(graph.content.getSnapshot().selectedVariant?.modifierIds ?? []));
+        if (this.hostedVr?.afterCompletedSong) {
+          await wait(this.songChangeFrame());
+          if (ownershipBailed || checkOwnership()) return this.getSnapshot();
+        }
         if (contentPlayable) this.configureGameplayFromContent(false, purpose, true, purpose === "play" && !xrInput);
         if (ownershipBailed || checkOwnership()) return this.getSnapshot();
         // Ordinary starts only touch gameplay to leave a previous live run.
@@ -2511,6 +2516,12 @@ export class AeroGame extends HTMLElement {
     }
   }
 
+  /** Between playlist songs in VR only: draw a frame before the next piece of setup work. Recheck ownership after it. */
+  async songChangeFrame() {
+    const host = this.hostedVr;
+    if (host?.preparing && host.app?.xr?.active) await hostedFrameBreak(host.app);
+  }
+
   async performSelectContent(normalized, owner, persisted = null, preparationSignal = undefined, memoryFamily = null) {
     const graph = owner.graph; const kind = normalized.kind;
     let profilePackage = kind === "direct" ? packageFromEnvelope(normalized.package) : null;
@@ -2547,8 +2558,10 @@ export class AeroGame extends HTMLElement {
       else throw new TypeError("Unsupported content source kind");
     } catch (error) { if (!this.isLifecycleIntentOwner(owner)) return this.getSnapshot(); throw error; }
     this.adaptiveContentDirty = false;
+    if (this.hostedVr?.afterCompletedSong) await this.songChangeFrame();
     if (!this.isLifecycleIntentOwner(owner)) return this.getSnapshot();
     try { await this.loadSelectedAudio(graph, preparationSignal); preparationSignal?.throwIfAborted(); } catch (error) { if (!this.isLifecycleIntentOwner(owner)) return this.getSnapshot(); throw error; }
+    if (this.hostedVr?.afterCompletedSong) await this.songChangeFrame();
     if (!this.isLifecycleIntentOwner(owner)) return this.getSnapshot();
     if (profilePackage) this.synchronizeConverterProvenance(profilePackage);
     if (!this.isLifecycleIntentOwner(owner)) return this.getSnapshot();
@@ -2560,6 +2573,7 @@ export class AeroGame extends HTMLElement {
     }
     this.syncContentPlayback();
     this.publish("content_changed");
+    if (this.hostedVr?.afterCompletedSong) await this.songChangeFrame();
     return this.getSnapshot();
   }
 
@@ -3339,6 +3353,7 @@ export class AeroGame extends HTMLElement {
     if (!audio || typeof audio.filePath !== "string") return;
     const bytes = graph.content.readAsset(audio.filePath);
     const source = await songAudioSource(content.packageId, content.song, bytes, selectedAudioManifest(graph.content));
+    if (this.hostedVr?.afterCompletedSong) await this.songChangeFrame();
     preparationSignal?.throwIfAborted();
     const minimumDurationSeconds = this.selectedScoringClockMinimum(content, this.desiredGameSetup);
     const options = { signal: preparationSignal ?? this.activeAbort.signal, ...(minimumDurationSeconds === undefined ? {} : { minimumDurationSeconds }) };
@@ -4060,6 +4075,7 @@ export class AeroGame extends HTMLElement {
       await wait(this.enterVr({ play: true, signal, hostedOwner: options.hostedOwner, anySong: wanted !== null || map !== null || Boolean(pendingSelection), fadeIn: !this.hostedVr && (wanted !== null || map !== null) }));
       // A tap while the library selection was still settling: VR started in the gesture; wait for the song.
       if (pendingSelection && active() && this.isCurrent(generation, graph)) { this.xrLoadingLabel = "Selecting song"; try { await wait(pendingSelection.catch(() => null)); } finally { if (!options.hostedOwner || this.hostedVr === options.hostedOwner) this.xrLoadingLabel = null; } }
+      if (options.hostedOwner?.afterCompletedSong && active()) await wait(this.songChangeFrame());
       let target = null;
       if (wanted && active() && this.isCurrent(generation, graph)) { target = wanted; await wait(this.requestLibrarySelection(wanted.collectionId, wanted.packageId)); }
       if (map && active() && this.isCurrent(generation, graph)) {
@@ -4180,7 +4196,7 @@ export class AeroGame extends HTMLElement {
       const session = graph.gameplay.getSnapshot().session;
       if (session.purpose === "play" && session.state === "playing") void this.pause("xr_visibility").catch(error => this.handleError(error));
     };
-    const owner = { ...host, preparing: true, removeVisibility: () => xrSession?.removeEventListener?.("visibilitychange", onVisibility) };
+    const owner = { ...host, preparing: true, afterCompletedSong: options.afterCompletedSong === true, removeVisibility: () => xrSession?.removeEventListener?.("visibilitychange", onVisibility) };
     xrSession?.addEventListener?.("visibilitychange", onVisibility, { signal: this.activeAbort.signal });
     this.hostedVr = owner; this.hostedAttachSessionGeneration = this.sessionGeneration;
     let readinessOwner = null;
