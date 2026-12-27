@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**Dec 27, 2:10 AM ET — Results is on Latest Game.** 81cf / 0ruxr #1380. Before replacement, installed Between passed 15/15 on three phone sizes including Retry, Skip and Cancel (`phone-proof-driver/installed-BqhjFLvq-between/report.md`). Results `50a4d08fe + 74de0a9` BwCRAppR matched 4/4 served hashes. Guest passed. Emulated Flow scored 52,800 over 148 judgments. 35d5 has the installed phone test.
+
+Next: finish picker workouts and inspect mixed playlist and Radio checks before requesting renewed clearance. Picker-specific tests passed 7/7. Load checks prevented some starts; no evidence credited for those. Webcam `588469265 + 9e6a293` and signed screens `48d9c2c86 + 9196303` now include the picker. All 18 replayed commits matched without new conflicts and were pushed to private review branches.
+
 **Dec 27, 2:03 AM ET — Results approved after the installed Between phone check.** 81cf / 0ruxr #1380. Installed Between Guest passed and emulated Flow scored 53,600 over 148 judgments. 35d5 is checking the installed phone controls. Results BwCRAppR passed 36/36 assertions with one scored miss, four workouts, independent review and dry run. Desktop and emulated VR were unchanged (`phone-proof-driver/results09.md`). bb75 cleared Results as a separate step once the phone check passes.
 
 **Next after Results: chart picker #495.** bb75 approved the original picker. Replay `2254074ea + cc61e9c` on Results is private under `review/0ruxr-picker-results74de0a9`. Two conflicting edits needed both Radio Preview and per-song chart selection helpers, including both imports. UI replay is unchanged. 1916 has yjjnIT8R for mixed playback and controls. Recheck Radio, get fresh review and renew approval. Webcam C3V1Lm7d built before the queue changed; replay Webcam and signed screens on the picker rather than replacing it.
