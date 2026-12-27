@@ -4481,7 +4481,10 @@ export class AeroGame extends HTMLElement {
         if (presentation && !presentation.estimatedBody && presentation.playCalibrationId !== null && xrSession) this.hostedVrCalibration = { session: xrSession, body: presentation.body, mode: presentation.mode, seq: presentation.playCalibrationSeq };
         if (flat) this.stopFrameLoop();
         // The next playlist song is ready: leave the finished track and sabers up until its first frame (tn7go).
-        this.graph?.renderer.parkHosted?.({ keepScene: reason === "completed" && Boolean(this.hostedVr && this.hostedContinuationFeedback) });
+        const keepScene = reason === "completed" && Boolean(this.hostedVr && this.hostedContinuationFeedback);
+        // An estimated body is not a calibration to keep, but the visible scene must stay where it is.
+        this.hostedVrPlacement = keepScene && presentation ? { session: xrSession, body: presentation.body, mode: presentation.mode, frameCalibration: presentation.frameCalibration } : null;
+        this.graph?.renderer.parkHosted?.({ keepScene });
         this.releaseHostedVr();
         this.dispatchEvent(new CustomEvent("aerobeat-hosted-play-end", { detail: { reason, summary, ...(flat ? { hosted: "flat" } : {}) } }));
         if (stopFailure) throw stopFailure.error;
@@ -4647,6 +4650,12 @@ export class AeroGame extends HTMLElement {
       presentation.bodyMetricsHand = kept.activeHand; presentation.bodyMetricsSeated = kept.seated;
     }
     else this.hostedVrCalibration = null;
+    // Placement only, until the first frame measures the athlete as usual.
+    const placement = this.hostedVrPlacement; this.hostedVrPlacement = null;
+    if (placement?.body && placement.session && placement.session === this.hostedVr?.app?.xr?.session) {
+      if (!kept) { presentation.body = placement.body; presentation.mode = placement.mode; presentation.calibration = xrModeCalibration(placement.body, placement.mode); }
+      presentation.frameCalibration = placement.frameCalibration;
+    }
     this.xrHudKey = ""; this.xrDevPanelKey = "";
     this.xrPresentation = presentation;
     // Controllers score for real in VR: automatic feedback off (restored on exit).
@@ -5305,7 +5314,7 @@ export class AeroGame extends HTMLElement {
   /** While the finished scene is kept, its sabers or gloves still follow the hands. Nothing is scored. */
   followKeptEquipment(graph, presentation) {
     if (!presentation.mode || !this.equipmentConfigIdentity) return;
-    const calibration = presentation.calibration, grips = this.xrInputPoses(graph), head = graph.renderer.getXrViewerPose?.();
+    const calibration = presentation.frameCalibration ?? presentation.calibration, grips = this.xrInputPoses(graph), head = graph.renderer.getXrViewerPose?.();
     const frame = head && xrEquipmentFrame({ mode: presentation.mode, grips, head, activeHand: activeWorkoutHand(graph.content.getSnapshot().selectedVariant?.modifierIds ?? []), depth: true,
       ...this.xrGloveFrameOptions(presentation.mode, calibration), calibration, configIdentity: this.equipmentConfigIdentity,
       identity: { frameSequence: this.visualTestEvidenceFrameSequence + 1, timestampMs: Math.max(performance.now(), this.visualTestEvidenceTimestampMs + 0.001), sourceIdentity: "xr-kept-scene", calibrationId: "xr-kept-scene" } });
@@ -5443,7 +5452,7 @@ export class AeroGame extends HTMLElement {
       }
     }
     const timestampMs = Math.max(Number(frameNow), Number(session.timestampMs ?? 0), this.visualTestEvidenceTimestampMs + 0.001);
-    const frameCalibration = this.authoredXrCalibrationForFrame(mode, authoredFrameSongMs(session, audioClock));
+    const frameCalibration = presentation.frameCalibration = this.authoredXrCalibrationForFrame(mode, authoredFrameSongMs(session, audioClock));
     const frameOptions = { mode, grips, head, activeHand, depth: true, ...this.xrGloveFrameOptions(mode, frameCalibration), calibration: frameCalibration, identity: { frameSequence: this.visualTestEvidenceFrameSequence + 1, timestampMs, sourceIdentity, calibrationId: presentation.playCalibrationId ?? "xr-play-uncalibrated" }, configIdentity: this.equipmentConfigIdentity };
     const frame = xrEquipmentFrame(frameOptions);
     this.xrCapture?.recordXrFrame(frameOptions, frame, this.xrRawInput, audioClock, presentation.body);

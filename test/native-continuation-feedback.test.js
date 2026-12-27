@@ -863,6 +863,18 @@ function xrAttachFixture({ pending, tasks = [] } = {}) {
     dispatchEvent: value => events.push(value) });
   return { ...f, events, callbacks: () => callbacks };
 }
+test('a kept VR scene stays in place for the next song without becoming a calibration', async () => {
+  for (const same of [true, false]) {
+    const f = xrAttachFixture(), session = {}, body = { yaw: 90 }; let rig;
+    f.game.enterVr = actualEnterVr({ createXrCalibration: () => ({ yaw: 0 }), xrModeCalibration: value => value, xrRendererRig: value => value });
+    f.graph.renderer.startXrPresentation = async value => { rig = value.rig; };
+    f.host.app.xr.session = session; f.game.hostedVrPlacement = { session: same ? session : {}, body, mode: 'flow' };
+    await f.run();
+    assert.equal(rig.yaw, same ? 90 : 0, 'another headset session starts from the default place');
+    assert.equal(f.game.xrPresentation.recentred, false, 'the first frame still measures the athlete');
+    assert.ok(!f.game.xrPresentation.keptCalibration); assert.equal(f.game.hostedVrPlacement, null);
+  }
+});
 test('late native XR attach completion and stale onEnd cannot mutate a newer owner', async () => {
   const pending = deferred(), f = xrAttachFixture({ pending });
   const running = f.run(); await turn(); f.controller.abort();
