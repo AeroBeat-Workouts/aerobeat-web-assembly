@@ -1463,6 +1463,32 @@ test('host binds all seven public onboarding routes to actual actions without ma
   assert.equal(calls.some(call => call[0] === 'play'), false, 'input choice cannot manufacture gameplay readiness');
 });
 
+test('returning Webcam selection requires a fresh measured T pose despite compatible saved geometry', async () => {
+  const { context: c, calls } = fixture({ storage: new Map() });
+  const saved = c.calibrationProfile.metrics().profiles.webcam;
+  assert.equal(c.calibrationProfile.setup({ activeHand: c.game.getWorkoutModifiersSnapshot().oneHanded }).needsCalibration, false);
+  c.chooseCalibrationInput('webcam');
+  await flush();
+  const request = calls.findLast(row => row[0] === 'body-calibration')[1];
+  assert.equal(request.source, 'webcam');
+  assert.equal('profile' in request, false);
+  assert.equal(calls.findLast(row => row[0] === 'webcam-capture')[1], true);
+  assert.equal(c.round5Host.route, 'setup-webcam');
+  const pending = calls.findLast(row => row[0] === 'onboarding-render' && row[1] === 'setup-webcam');
+  assert.equal(pending[2].continueEnabled, false);
+  pending[3].continue();
+  assert.equal(c.round5Host.route, 'setup-webcam');
+
+  const measured = { ...saved, shoulderWidthWorldUnits: 1.3 };
+  c.game.getBodyCalibrationSnapshot = () => ({ source: 'webcam', status: 'measured', fresh: true,
+    tracking: true, calibrationId: 'new-pose', measuredProfile: measured });
+  c.game.captureBodyMetrics = () => measured;
+  c.pollCalibrationSetup();
+  await flush();
+  assert.deepEqual(c.calibrationProfile.metrics().profiles.webcam, measured);
+  assert.equal(c.round5Host.route, 'home');
+});
+
 test('actual VR host exposes truthful progress and keeps genuinely saved geometry ready after arms lower', async () => {
   const {context:c}=fixture();c.menu.xr.active=true;c.calibrationProfile.setInputMode('vr');c.calibrationUi.enteredInput='vr';
   const measured={version:1,units:'metres',armSpanM:1.6,shoulderHeightM:1.45,eyeToShoulderM:.25,spanMeasurement:'both'};
