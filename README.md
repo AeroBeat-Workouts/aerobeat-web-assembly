@@ -2,6 +2,8 @@
 
 Every Game page load or refresh opens the input chooser. Mouse browsing lasts only for the current page. Refresh to select Webcam or VR without clearing saved calibration.
 
+**Playlist Preview → Difficulty:** Choose AeroBeat Auto to match your skill level, or pick a fixed level. BeatSaver uses the level you chose wherever it exists. For example, if you choose BeatSaver Expert+ and a song has only BeatSaver Expert, you’ll play AeroBeat Expert+ instead. BeatSaver charts play in Flow without lane changes or knee strikes. Your settings return on AeroBeat charts where supported. Choosing a playlist difficulty replaces individual chart choices but keeps skipped songs.
+
 Deployable composition shell for the full-parent, reconnectable `<aero-game>` Web Component.
 
 On a phone, open a station from Radio or Recent and swipe up in Preview to reach its settings.
