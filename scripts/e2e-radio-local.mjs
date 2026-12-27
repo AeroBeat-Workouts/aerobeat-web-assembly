@@ -56,6 +56,8 @@ const only = flag('only');
 if (only !== undefined && only !== 'quit' && only !== 'regular') { console.log(`FAIL setup :: unknown --only ${only}; "quit" and "regular" are supported`); process.exit(1); }
 /** The self-check always uses the full run's song length. */
 const QUIT_ONLY = only === 'quit' && !flag('self-check');
+/** --only shots: join, then capture the settled Up Next and Playing screens of the first whole slot, and stop. */
+const SHOTS_ONLY = only === 'shots';
 const FLAT = Boolean(flag('flat'));
 const INPUT = FLAT ? 'webcam' : 'vr';
 /** Marks every flat step that depends on the replaced landmarks. */
@@ -628,6 +630,39 @@ async function regularRun(song) {
   await pauseSong();
   await warmupCheck(() => press('pause-resume'));
 }
+/** Settled screen parts: every painted part's key, place and pixel hash, once nothing is queued.
+ * Compare two builds' files with scripts/compare-settled-parts.mjs. @param {string} name @param {string} want */
+async function settledParts(name, want) {
+  const settled = await until(r => { const x = /** @type {any} */ (window).__integration; return x.round5.route === r && !x.menu.moving &&
+    [...x.round5.kit.items].every(i => !i.alive || i.removing || i.hidden || (!i.queued && i.show >= .99)); }, want, 30_000);
+  await sleep(1500);
+  const parts = await page.evaluate(() => {
+    const x = /** @type {any} */ (window).__integration;
+    return [...x.round5.kit.items].filter(i => i.alive && !i.removing && !i.hidden && i.canvas).map(i => {
+      const c = i.canvas, g = c.getContext('2d', { willReadFrequently: true }), d = g.getImageData(0, 0, c.width, c.height).data;
+      let h = 0x811c9dc5; for (let k = 0; k < d.length; k++) { h ^= d[k]; h = Math.imul(h, 0x01000193) >>> 0; }
+      const p = i.root?.getLocalPosition?.(), sc = i.root?.getLocalScale?.();
+      return { key: i.key ?? i.id, w: c.width, h: c.height, hash: h.toString(16), queued: i.queued === true,
+        at: p ? [p.x, p.y, p.z].map(v => Math.round(v * 1e4) / 1e4) : null, scale: sc ? [sc.x, sc.y].map(v => Math.round(v * 1e4) / 1e4) : null,
+        png: c.toDataURL('image/png') };
+    });
+  });
+  writeFileSync(path.join(outDir, `parts-${name}.json`), JSON.stringify({ route: await route(), settled, parts }, null, 1));
+  await shot(`settled-${name}`);
+  step(`${name}: every part painted (${parts.length} parts)`, settled && parts.length > 0 && parts.every(p => !p.queued), `${parts.length} parts`);
+}
+async function shotsOnly() {
+  skewMs = skewInto(schedule, 0, JOIN_AT_SEC, Date.now());
+  await press('preview-workout-cta');
+  if (!step('tune in starts a run', await until(() => /** @type {any} */ (window).__integration.state.mode === 'game', null, 120_000))) throw new Error('tune in did not start');
+  // Slot 0 ends, Up Next shows during the gap, then slot 1 plays with a fresh Playing HUD.
+  if (!await until(() => /** @type {any} */ (window).__integration.round5.route === 'between', null, (SLOT_SEC + 30) * 1000)) throw new Error(`no Up Next, on ${await route()}`);
+  await settledParts('between', 'between');
+  if (!await until(() => { const x = /** @type {any} */ (window).__integration; return x.round5.route === 'playing' && x.state.run?.playlist?.station?.slot === 1 &&
+    x.game.graph.gameplay.getSnapshot().session.state === 'playing'; }, null, (PITCH_SEC + 30) * 1000)) throw new Error(`slot 1 never played, on ${await route()}`);
+  await settledParts('playing', 'playing');
+  await saveFrames();
+}
 async function fullRun() {
   // 1. Join mid-song. The clock is moved just before the press; tune-in resamples it.
   skewMs = skewInto(schedule, 0, JOIN_AT_SEC, Date.now());
@@ -710,7 +745,7 @@ try {
     if (!await until(() => /** @type {any} */ (window).__integration.round5.route === 'station', null, 30_000)) throw new Error(`no station Preview, on ${await route()}`);
     await sleep(2000); await shot('station-preview');
 
-    await (QUIT_ONLY ? quitOnly() : fullRun());
+    await (QUIT_ONLY ? quitOnly() : SHOTS_ONLY ? shotsOnly() : fullRun());
   }
 } catch (error) {
   step('run completed', false, error instanceof Error ? error.message : String(error));
