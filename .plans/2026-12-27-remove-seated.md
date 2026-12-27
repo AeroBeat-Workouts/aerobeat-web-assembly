@@ -9,7 +9,7 @@ Branch: fix/06f3-remove-seated
 Goal round cap: Maximum safe integer
 
 ## Current decision and next check
-Product removal and migration are committed/pushed as e2f6e3bb1, with regression tests in 3ee41cf49. The exact-source Chip Vite build passes and installed desktop/stereo before captures are retained. At 3:29 PM ET bb75 began a Chip quiet window for 4e22: start no builds or browsers until bb75 explicitly releases it. Both owned Chip jobs finished before this direction; slot 1 is free. Next acceptance check: native desktop/stereo after-build saved-choice migration, then fresh artifact review. Publisher supplied installed Assembly 0ee2da331/UI 1c38e6c as source base; product commits stay separate from pins for current integration.
+Product removal and migration are committed/pushed as e2f6e3bb1, with regression tests in 3ee41cf49. The exact-source Chip Vite build passes and installed desktop/stereo before captures are retained. At 3:59 PM ET bb75 explicitly released the Chip quiet window and directed this lane to queue behind 5824 for slot 1 with flock. After-capture job bash-292 and focused-test job bash-294 are queued under the shared lock and load<5 guard. Next acceptance check: native desktop/stereo after-build saved-choice migration, then fresh artifact review. Publisher supplied installed Assembly 0ee2da331/UI 1c38e6c as source base; product commits stay separate from pins for current integration.
 
 Derrick approved this slice December 27 through bb75. Single-hand grid behavior and one-arm webcam calibration are discussion only. Backend3 confirmed Seated is a runtime-only transform: no backend generation jobs exist to stop, and no server chart objects need deletion.
 
