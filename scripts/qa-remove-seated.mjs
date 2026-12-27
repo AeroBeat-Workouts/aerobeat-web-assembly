@@ -60,7 +60,7 @@ try { for (const xr of modes) {
   }
   async function expose(key) {
     for(let n=0;n<30;n++) {
-      const action=await page.evaluate(key=>{const i=[...__integration.round5.kit.items].find(i=>i.key===key&&i.alive&&!i.removing);if(!i)throw Error('missing '+key);if(!i.hidden&&!i.disabled&&i.show>.98&&i.want===1&&i.target?.live)return null;return `preview-workout-${i.scrollViewports?.some(v=>i.y-i.h/2<v.y-.01)?'up':'down'}`;},key);
+      const action=await page.evaluate(key=>{const i=[...__integration.round5.kit.items].find(i=>i.key===key&&i.alive&&!i.removing);if(!i)throw Error('missing '+key);const views=i.scrollViewports??[];if(views.length&&views.every(v=>i.y-i.h/2>=v.y-.01&&i.y+i.h/2<=v.y+v.h+.01))return null;if(!i.hidden&&!i.disabled&&i.show>.98&&i.want===1&&i.target?.live)return null;return `preview-workout-${views.some(v=>i.y-i.h/2<v.y-.01)?'up':'down'}`;},key);
       if(!action)return; await press(action); await page.waitForTimeout(350);
     } throw Error('not exposed '+key);
   }
