@@ -2,7 +2,7 @@
 
 **In progress — aerobeat-web-assembly-ra5vg #2460**, linked to cuck7 #1822. Owner: Pico session-ca010869-8681-4c6d-8e62-e388edf20df5. Coordinator bb75 owns browser scheduling and GO. Goal cap: Maximum safe integer.
 
-Dec 27, 2:27 PM ET: Derrick reported a hitch whenever Fever starts on a Moto G Power. Next check: compare frames around first and repeated ×8 entries on a CPU-throttled local Game webcam run, separating transition cost from normal play. No Pico browser. Analyze the captured baseline offline. Next Chip slot 2 run only after 81cf (saber and Radio), then 4e22 explicitly hands off. Use flock -w with load under 5. An empty lock is not a handoff. No headset use. QA 983ad2e4 and research a6c7de46 completed the trace and input checks below. Original Quest acceptance remains separate under web-ui/.plans/2026-12-17-fever-gameplay.md.
+Dec 27, 2:27 PM ET: Derrick reported a hitch whenever Fever starts on a Moto G Power. Next check: compare frames around first and repeated ×8 entries on a CPU-throttled local Game webcam run, separating transition cost from normal play. No Pico browser. The UI surface reuse candidate is built, not yet timed. Next Chip slot 2 run only after 81cf (saber and Radio), then 4e22 explicitly hands off. Use flock -w with load under 5. An empty lock is not a handoff. No headset use. QA 983ad2e4 and research a6c7de46 completed the trace and input checks below. Original Quest acceptance remains separate under web-ui/.plans/2026-12-17-fever-gameplay.md.
 
 1. Filed and claimed ra5vg. Prepare the current Assembly build and existing input and trace tools in isolation from shared edits.
 2. Profile entry, steady play and re-entry. Correlate CPU stacks, WebGL programs, texture uploads and allocations with frame times before choosing a fix.
@@ -30,5 +30,11 @@ Observed symptom: `before2/frames.json`, 11 entries. After song second 1, consec
 Root cause under test: `playing.js` update redraws feedback, score and progress as intensity changes. In `menu-kit/kit.js` redraw replaces and destroys non-live textures. Separate `profile1/frames.json` shows 572 texture creations and uploads in 191 ramp frames vs 483 in 3073 off frames. No shader compilation or program linking during entry. Canvas text and heartbeat painting are a second candidate; theme and normal hit costs remain possible. No product fix attempted. The profiler start bracket spans 805 ms, so align CPU samples from the end before attributing individual frames.
 
 Corrective action to test: inspect existing live texture reuse and its visual settings before changing the affected plates. Verification: compare creation counts and uninstrumented frame intervals on the same fixture, then check matching screenshots and score behavior. No new shader warmup justified. Remaining uncertainty: causal share of texture replacement vs painting, actual handset inference load and Quest 90 fps.
+
+## Candidate — Dec 27, 4:20 PM ET
+
+UI `62230f56b` on `review/ra5vg-fever-entry` reuses the canvas and same-size texture for gameplay plates in `src/menu-kit/kit.js`. Texture filtering, initial paint budget, drawing and Fever timing are unchanged. README updated. Syntax and all three playing video tests passed. The isolated Assembly test pin produced `candidate2/assets/integration-QUVRsUVa.js` with the new UI stamp and reuse condition. Exclude candidate1: it still carried the old UI pin. No shared release pin changed.
+
+Requested the slot handoff from 4e22. Once cleared, transfer candidate2 and run `chip/run-mixed.sh` for clean timing, separate diagnostics, and separate baseline/candidate visuals. Compare the actual HUD before, during and after Fever. Reuse alone is not evidence of faster frames. No Quest timing or rollout yet.
 
 References: Assembly verification standard and release process; existing Fever plan. Acceptance keys: fever-mobile-entry, fever-quest-entry under the owner session. No rollout or original Quest signoff implied.
