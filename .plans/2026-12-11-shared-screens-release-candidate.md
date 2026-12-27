@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**Dec 27, 2:20 AM ET — Install Library Preview before the picker.** 81cf / 0ruxr #1380. Installed Results passed 22/22 across four phone sizes (`phone-proof-driver/installed-BwCRAppR-results/report.md`). The private picker yjjnIT8R preserved station controls on desktop, phone and emulated VR and restored turns in a mixed playlist, but lacks Library Preview on all three. Do not install it or its downstream builds.
+
+bb75 reordered the queue. Both 4e0kw commits replayed unchanged as `a025eae78` and `7addcaf25` on Results. Verify Library and station playback with da7f, workouts and independent review, then install separately. Replay #495 on that fix, preserve both preview lookup and chart readiness, repeat 1916 and da7f checks and renew conflict clearance. Then replay Webcam and signed screens without rolling back either fix.
+
 **Dec 27, 2:10 AM ET — Results is on Latest Game.** 81cf / 0ruxr #1380. Before replacement, installed Between passed 15/15 on three phone sizes including Retry, Skip and Cancel (`phone-proof-driver/installed-BqhjFLvq-between/report.md`). Results `50a4d08fe + 74de0a9` BwCRAppR matched 4/4 served hashes. Guest passed. Emulated Flow scored 52,800 over 148 judgments. 35d5 has the installed phone test.
 
 Next: finish picker workouts and inspect mixed playlist and Radio checks before requesting renewed clearance. Picker-specific tests passed 7/7. Load checks prevented some starts; no evidence credited for those. Webcam `588469265 + 9e6a293` and signed screens `48d9c2c86 + 9196303` now include the picker. All 18 replayed commits matched without new conflicts and were pushed to private review branches.
