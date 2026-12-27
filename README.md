@@ -18,6 +18,8 @@ Drawing and judging share one settings object, `src/knee-strike-tuning.js` (`def
 
 The tuning page (`knee-tuning.html`) runs the real game with a generated beat and simulated webcam hands. It needs no sign-in, sends no production requests and saves nothing. Choose Flow or Boxing, a difficulty and Auto Great, Good or Miss, then press Start, or use Play in VR on a headset (A / B move the rings earlier or later, X changes difficulty). Copy settings gives the JSON to hand back. Build it with `npx vite build -c vite.knee-tuning.config.js` into `dist-knee-tuning/` after staging suppliers.
 
+The equipment swap tester (`swap-test.html`) plays a generated beat with the real Flow sabers and Boxing gloves in Mouse, Webcam or VR, and draws one of three swap transitions (Retract, Glow, Spin) over the game's own mode change. It is presentation only: note timing, scoring and the switch itself are unchanged. Build it with `npx vite build --config vite.swap-test.config.js` into `dist-swap-test/`.
+
 ## Cover completion checks
 
 Home, Search, Library and Preview use the same completion history. Finishing a song alone or in a playlist counts at any score, mode or difficulty. A playlist requires one complete run. A check means a confirmed finish. Missing history or an unavailable service cannot earn a check.

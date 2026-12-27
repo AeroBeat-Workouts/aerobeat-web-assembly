@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self' blob: data:; connect-src 'self' blob: data:; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; form-action 'none'">
+    <title>AeroBeat equipment swap transitions</title>
+    <style>
+      html,body{margin:0;height:100%;overflow:hidden;background:#8DBDE6}
+      #game{position:fixed;inset:0;z-index:0;visibility:hidden}
+      #game aero-game{display:block;inline-size:100%;block-size:100%}
+      #menu{position:fixed;inset:0;z-index:1}
+      #menu canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+      /* Gameplay draws in the menu world; the game element adds only its HUD. */
+      body.hosted #game{visibility:visible;z-index:2;pointer-events:none}
+    </style>
+  </head>
+  <body>
+    <main id="game"></main>
+    <div id="menu"></div>
+    <script type="module" src="/src/swap-test/main.js"></script>
+  </body>
+</html>

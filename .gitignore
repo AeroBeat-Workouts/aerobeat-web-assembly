@@ -1,6 +1,7 @@
 node_modules/
 dist/
 dist-friend-game/
+dist-swap-test/
 dist-phone/
 dist-flow-centerline-phone/
 dist-phone-play-cv/
