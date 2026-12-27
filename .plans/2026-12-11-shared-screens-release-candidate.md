@@ -1,5 +1,13 @@
 # Latest shared-screen release candidate
 
+**Dec 27, 4:18 PM ET — Radio live on Latest.** Assembly 8878dd8dd with UI 5ee97bb serves CMMeJd1q. All four served files matched and the deployment pause cleared. The offline built game hid Next and Skip, stacked phone actions evenly and rejoined the current Radio slot on Retry on desktop and emulated VR. The two Radio suites passed 42/42. See `.review/font27/lockstep.log`, `combined.log` and `station/`. da7f has the installed check. No installed account result claimed here.
+
+Earlier separate install: uo78l cd9c4b065 with UI 09bfea3 served D0-NixOG. Both pose tests, both equipment validators and four served checks passed. Pause cleared and 5824 notified. The Chip lock cleared normally.
+
+The Radio merge included iv6ki 5ef7817a0. Four requested suites passed 275 tests with one skip and no failures. Only after integration, Assembly main 420436b6b recorded iv6ki, owk2q, 8whdf and lhuep as maintenance. 839a has both commits to check board sync.
+
+**Next:** bb75 approved aq9l7 v3 separately. 9d8e has the final Radio parent for merge, tests and review. Take Chip slot 2 after 4e22’s private comparison. Check the incoming changes against 8878dd8dd; repeat staged checks for any changes beyond pins. Do not build the obsolete 22b62e957. No release or production change.
+
 **Dec 27, 4:09 PM ET — Theme fonts and input spacing live on Latest.** The installed Pro check passed and bb75 cleared Chip. After review and GO, installed onq0l/sc3p at 0b6851ec7 with UI 09bfea3. All four served files matched CnxTRTNI and the pause cleared. This verifies delivery, not a new installed browser run.
 
 Local build checks in `.review/font27/current/`: reviewer e3072e60 cleared four cold themes. With the corrected synthetic Friends response, desktop and emulated VR switched Aqua → Winter and drew Selawik. Aqua canvas pixels matched the parent on five setup panels and 25 desktop / 26 VR Home panels. The spacing validator passed. The earlier paired suite retained the same 16 failures.
