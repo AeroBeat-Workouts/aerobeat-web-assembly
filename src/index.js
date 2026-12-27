@@ -227,11 +227,16 @@ const nextPersistenceFreshness = Symbol.for("aerobeat.web-content-authoring.inte
 
 // The same final encoded asset descriptor is used for private preparation and normal loading.
 async function songAudioSource(packageId, song, bytes, audioManifest) {
-  const hash = typeof song.audio.contentHash === "string" ? song.audio.contentHash.replace(/^sha256:/u, "") : "";
   const manifest = audioManifest ? validateGeneratedAudioManifest(audioManifest) : null;
   if (manifest) await verifyGeneratedAudio(manifest, bytes);
-  const prepared = manifest ? { playbackTransform: Object.freeze({ leadSeconds: manifest.edits.leadSeconds, gainDb: manifest.edits.gainDb }) } : null;
-  return { id: `${packageId}:audio`, kind: "array-buffer", label: song.name ?? "AeroBeat song", arrayBuffer: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), contentType: "application/octet-stream", ...(hash ? { expectedHash: { algorithm: "SHA-256", value: hash } } : {}), ...(prepared ? { playbackTransform: prepared.playbackTransform } : {}) };
+  return { ...songAudioDetails(packageId, song, manifest), arrayBuffer: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) };
+}
+
+/** Everything about a song's audio source except its bytes. */
+function songAudioDetails(packageId, song, manifest) {
+  const hash = typeof song.audio.contentHash === "string" ? song.audio.contentHash.replace(/^sha256:/u, "") : "";
+  return { id: `${packageId}:audio`, kind: "array-buffer", label: song.name ?? "AeroBeat song", contentType: "application/octet-stream", ...(hash ? { expectedHash: { algorithm: "SHA-256", value: hash } } : {}),
+    ...(manifest ? { playbackTransform: Object.freeze({ leadSeconds: manifest.edits.leadSeconds, gainDb: manifest.edits.gainDb }) } : {}) };
 }
 
 function selectedAudioManifest(content) {
@@ -2540,7 +2545,7 @@ export class AeroGame extends HTMLElement {
         let next = 0, sliceStart = performance.now();
         while (next < chart.resolvedEvents.length) {
           next = gameplay.prepareContentEvents(chart, next, 25);
-          if (performance.now() - sliceStart < 4) continue;
+          if (performance.now() - sliceStart < 8) continue;
           await this.songChangeFrame();
           if (this.hostedVr !== host || !host.preparing || this.graph !== graph) return;
           sliceStart = performance.now();
@@ -3377,12 +3382,31 @@ export class AeroGame extends HTMLElement {
     };
   }
 
+  /** Use the next song's prepared audio when its verified hash is this song's, without copying, hashing and comparing the file again (aq9l7). False: load as usual. */
+  async loadVerifiedNextAudio(graph, content, audioManifest, preparationSignal) {
+    const next = graph.audio?.[nextAudioSource], memory = this.pendingMemorySongFamily ?? this.activeMemorySongFamily;
+    if (typeof next?.consumeVerified !== "function" || !memory?.audioToken || this.preparedAudioFamily !== memory || memory.graph !== graph || memory.generation !== this.connectedGeneration
+      || memory.signal?.aborted || !memory.entries.some(entry => entry.packageId === content.packageId)) return false;
+    const minimumDurationSeconds = this.selectedScoringClockMinimum(content, this.desiredGameSetup);
+    const manifest = audioManifest ? validateGeneratedAudioManifest(audioManifest) : null, details = songAudioDetails(content.packageId, content.song, manifest);
+    // The hash checked during preparation must also be the one this song's manifest names.
+    if (!details.expectedHash || manifest && (manifest.verify.kind !== "sha256" || manifest.verify.sha256 !== details.expectedHash.value)) return false;
+    const loaded = await next.consumeVerified(memory.audioToken, details,
+      { signal: preparationSignal ?? this.activeAbort.signal, ...(minimumDurationSeconds === undefined ? {} : { minimumDurationSeconds }) });
+    if (!loaded) return false;
+    memory.audioToken = null;
+    if (this.preparedAudioFamily === memory) this.preparedAudioFamily = null;
+    return true;
+  }
+
   async loadSelectedAudio(graph = this.graph, preparationSignal = undefined) {
     const content = graph.content.getSnapshot();
     const audio = content.song?.audio;
     if (!audio || typeof audio.filePath !== "string") return;
+    const audioManifest = selectedAudioManifest(graph.content);
+    if (await this.loadVerifiedNextAudio(graph, content, audioManifest, preparationSignal)) return;
     const bytes = graph.content.readAsset(audio.filePath);
-    const source = await songAudioSource(content.packageId, content.song, bytes, selectedAudioManifest(graph.content));
+    const source = await songAudioSource(content.packageId, content.song, bytes, audioManifest);
     if (this.hostedVr?.afterCompletedSong) await this.songChangeFrame();
     preparationSignal?.throwIfAborted();
     const minimumDurationSeconds = this.selectedScoringClockMinimum(content, this.desiredGameSetup);
