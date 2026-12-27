@@ -1,6 +1,6 @@
 # Restore free comfort modifiers
 
-Status: combined local-built review GO and pushed stage4cd036451. Coordinator bb75 authorized release owner81cf to publish. Parent will check the served stage once81cf provides its exact URL/build. Product source remains a7602bf3c plus UI f77 supplier pin.
+Status: owner81cf published Latest Game2b04383e1/UIe07d483. Installed native desktop and stereo IWER checks exit0; fresh QA f5944d78 is reviewing actual artifacts. Product source remains a7602bf3c plus UI f77 supplier pin. Coordinator bb75 confirms this stage is Game-only; Demo is on hold and does not receive this change. No Demo delivery claim.
 Owner: pico/session-06f3d9d1-7928-4bf7-9598-040351850733.
 Bead: aerobeat-web-assembly-x6rzs.
 Branch: fix/06f3-free-comfort. Base: c480f087b.
@@ -39,6 +39,13 @@ Browser first attempt stopped at the runner's unguarded global lookup (`Referenc
 
 ## Combined Video stage
 Derrick approved the generic Video hover through Coordinator bb75. Supplier commit f77acfd41cf1ff2c0779cb157e948c4c3daa211e (based on approved4234198) changes only the hover and exact regression expectation; source check and fresh source review pass. Run6 native desktop and genuine stereo IWER comfort controls pass, including stored on/off/on and desktop reload. The actual screenshots still show the old lyric wording: a demonstrated yuhzf blocker caught by fresh reviewer5f3a558e. Root cause is the existing Vite prepareIntegrationSuppliers rearchiving the release pin UI47ea04dc and discarding manual sibling/snapshot edits. The selected path was not enough to determine selected commit. Corrective action is the existing releaseDependencyPins entry, with f77 commit/tree; no new stage mechanism. Rebuild through the normal supplier preparation and inspect actual painted desktop/IWER hover before GO. Other four key supplier pins were already correct in release-fingerprint.js. Earlier manual snapshot staging is superseded, not evidence of approved supplier use.
+
+## Installed Game result
+- Owner81cf served `https://www.aerobeat-workouts.com/review/latest-game/integration.html`, Game2b04383e1/UIe07d483. Downloaded actual integration-6a55UUzS.js SHA256 ca9853ec550ab2b4e0b6e0351e034ad196419bba483f0bab58a345cebf6f4328 matches publisher.
+- On assigned Spark B slot2, after load fell below14: existing LIVE_URL runner exits0, actual desktop and genuine stereo IWER each pass all nine native comfort changes, saved boolean checks and four unrelated paid locks. Desktop reload restores all three true choices. Page errors empty. No song/media playback or writes; no completed Workout/account journey inferred.
+- Actual evidence `/media/derrick/gambit-sdxc/aerobeat-06f3/comfort-installed1`; log `/tmp/06f3-comfort-installed1.log`. Parent opened both actual Video hovers: exact approved text, readable/unclipped; stereo framebuffer genuine two-eye1440x720.
+- Fresh QA child f5944d78-5840-4fdb-9ed9-6400f12566c9 verified running by list_agents. Read-only review of installed JSON, PNGs, runner and served entry; report target comfort-installed1/fresh-review.md. Await verdict before closure.
+- Coordinator bb75 confirms Game-only stage; Demo on hold, no Demo acceptance claim. Hazard installed suite proceeds serially using the same slot. Physical Quest remains untested.
 
 ## Dependencies and execution
 Use isolated Spark scratch, unique ports, serial desktop/IWER browser, 8G scope with D-Bus unset, load below 14, no protected media fetched or played. Initial Bead creation timed out; successful retry created x6rzs and assigned it to owner. Hazard page is independently delegated to child 8ee94cda-3af7-4a52-a664-d84e754a3a0e, verified running, on its own branch and Bead 8t3we.
