@@ -2552,6 +2552,7 @@ export class AeroGame extends HTMLElement {
     // xydoa: let a frame through between the audio decode result and configuring gameplay (one 123 ms task on Quest 2).
     await new Promise(resolve => setTimeout(resolve, 0));
     if (!this.isLifecycleIntentOwner(owner)) return this.getSnapshot();
+    preparationSignal?.throwIfAborted();
     if (profilePackage) this.synchronizeConverterProvenance(profilePackage);
     if (!this.isLifecycleIntentOwner(owner)) return this.getSnapshot();
     try { this.configureGameplayFromContent(false); }
