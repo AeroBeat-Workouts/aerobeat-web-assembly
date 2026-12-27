@@ -1,10 +1,12 @@
 // @ts-check
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { createHazardSong, silentWav, songMs, packageId } from "../src/hazard-feedback/song.js";
 import { createAuthoredTransitionTimeline } from "../src/authored-transition-timeline.js";
 import { prepareAuthoredTransitionContent } from "../src/authored-transition-runtime.js";
 import { createHazardAthlete } from "../src/hazard-feedback/hands.js";
+import { createSimulatedAthlete } from "../src/knee-tuning/hands.js";
 
 const song = await createHazardSong();
 test.after(() => song.content.destroy());
@@ -42,6 +44,34 @@ for (const hand of ["left", "right"]) test(`native ${hand} one-handed compositio
   assert.ok(events.find(event => event.centerTimestampMs === 20000));
   assert.ok(events.find(event => event.centerTimestampMs === 30000));
   assert.ok(events.filter(event => [20000, 30000].includes(event.centerTimestampMs)).some(event => event.authoredBeat.type === `straight_${hand}`), "wrong-way hook becomes the real chosen-hand jab");
+});
+test("actual VR click handler rejects handled native failure instead of announcing success", async () => {
+  const source = await readFile(new URL("../src/hazard-feedback/main.js", import.meta.url), "utf8");
+  const marker = '$("vr").onclick = ';
+  const handler = source.slice(source.indexOf(marker) + marker.length, source.indexOf("\nconst changed =")).trim().replace(/;$/, "");
+  const makeClick = new Function("game", "selection", "run", "say", `return ${handler}`);
+  for (const nativeError of [null, { message: "xr_unavailable" }]) {
+    let pending, announced = false;
+    const game = { xrPresentation: null, setAuthoredTransitionSelection: async () => {}, playInVr: async () => {}, getSnapshot: () => ({ error: nativeError }) };
+    const click = makeClick(game, () => null, task => { pending = task(); }, () => { announced = true; });
+    click();
+    await assert.rejects(pending, nativeError ? /xr_unavailable/ : /VR did not start/);
+    assert.equal(announced, false);
+  }
+});
+test("hazard evidence stays fresh across a bomb deadline while knee cadence is unchanged", async t => {
+  let now = 12170;
+  t.mock.method(performance, "now", () => now);
+  const source = { mode: () => "flow", nowMs: () => now, bounds: () => ({ left: .1, right: .9, top: .1, bottom: .9 }), notes: () => [], contact: () => false };
+  const hazard = createHazardAthlete(source);
+  const knee = createSimulatedAthlete({ ...source, auto: () => "perfect", strikes: () => [] });
+  await hazard.cv.start(); await knee.cv.start();
+  assert.equal(hazard.cv.getLatestPoseFrame().timestampMs, 12170);
+  assert.equal(knee.cv.getLatestPoseFrame().timestampMs, 12170);
+  now = 12184; // first display frame after the native bomb back face at 12180
+  assert.equal(hazard.cv.getLatestPoseFrame().timestampMs, now, "do not finalize against a cached pre-deadline pose");
+  assert.equal(knee.cv.getLatestPoseFrame().timestampMs, 12170, "retain the existing knee-tuning default");
+  await hazard.cv.stop(); await knee.cv.stop();
 });
 test("simulated contact/avoid changes landmarks, never native scores", async () => {
   await song.setMode("flow"); let contact = true, now = 5100;

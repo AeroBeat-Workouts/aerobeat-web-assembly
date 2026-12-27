@@ -46,7 +46,12 @@ $("vr").onclick = () => {
   // Queue the already-selected options, but request XR immediately in this user gesture.
   const prepared = game.setAuthoredTransitionSelection(selection(true));
   const playing = game.playInVr();
-  void run(async () => { await prepared; await playing; say("VR uses tracked head and hands. A restart · B mode · X hand · Y exit."); });
+  void run(async () => {
+    await prepared; await playing;
+    // Native playInVr reports handled errors through the game snapshot, not rejection.
+    if (!game.xrPresentation) throw new Error(game.getSnapshot().error?.message ?? "VR did not start. Check headset availability and try again.");
+    say("VR uses tracked head and hands. A restart · B mode · X hand · Y exit.");
+  });
 };
 const changed = () => run(async () => {
   state.mode = $("mode").value; state.hand = $("hand").value || null; state.turns = $("turns").checked;

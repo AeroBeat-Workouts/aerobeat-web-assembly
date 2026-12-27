@@ -38,7 +38,10 @@ try {
     const snapshot = () => page.evaluate(() => {
       const game = document.querySelector('aero-game'), graph = game.graph, s = graph.gameplay.getSnapshot();
       return {
-        app: game.getSnapshot().app, session: s.session, selectedVariant: s.selectedVariant,
+        app: game.getSnapshot().app, nativeError: game.getSnapshot().error,
+        entry: { downloadedPlayable: game.downloadedPlayable(), pendingSelection: Boolean(game.pendingLibrarySelection), xrAvailable: graph.renderer.isXrAvailable?.('vr'), libraryPackageId: game.libraryView.selectedPackageId, libraryCollectionId: game.libraryView.selectedCollectionId, contentState: graph.content.getSnapshot().state, contentPackageId: graph.content.getSnapshot().packageId, contentVariantId: graph.content.getSnapshot().selectedVariant?.variantId },
+        recentBombEvidence: window.__hazardEvidence ?? [], nativeEvents: window.__hazardEvents ?? [],
+        session: s.session, selectedVariant: s.selectedVariant,
         judgements: s.judgements, obstacleOutcomes: s.obstacleOutcomes, hazardOutcomes: s.hazardOutcomes,
         hazardContact: s.hazardContact, authoredHeadingPlan: s.authoredHeadingPlan,
         audio: graph.audio.getClockSnapshot(), renderer: graph.renderer.describe(),
@@ -106,6 +109,27 @@ try {
     try {
       await page.goto(origin + 'hazard-feedback.html', { waitUntil: 'domcontentloaded' });
       await page.waitForFunction(() => document.querySelector('#status').textContent.startsWith('Ready.'));
+      // Preserve native entry errors (playInVr handles them internally) and a
+      // bounded read-only evidence trace around bomb windows for coverage failures.
+      await page.evaluate(xr => {
+        const game = document.querySelector('aero-game');
+        window.__hazardEvents = []; window.__hazardEvidence = [];
+        const event = value => { window.__hazardEvents.push(value); if (window.__hazardEvents.length > 30) window.__hazardEvents.shift(); };
+        game.addEventListener('aero-game-event', e => { if (e.detail.type === 'error') event(e.detail); });
+        game.addEventListener('aerobeat-xr-change', e => event({ type: 'xr-change', timestampMs: performance.now(), ...e.detail }));
+        if (!xr) {
+          const sample = () => {
+            const session = game.graph.gameplay.getSnapshot().session, t = session.timelinePositionMs;
+            if (session.state === 'playing' && [7000, 12000, 17000].some(center => Math.abs(t - center) < 400)) {
+              const evidence = game.graph.input.getSnapshot().latestEvidence;
+              window.__hazardEvidence.push({ timelineMs: t, frameMs: performance.now(), measurementMs: evidence?.measurementTimestampMs, frameId: evidence?.measuredSourceFrameId, provenance: evidence?.provenance, anchors: evidence?.anchors?.filter(a => a.anchor.endsWith('_wrist')).map(a => ({ anchor: a.anchor, valid: a.valid })) });
+              if (window.__hazardEvidence.length > 500) window.__hazardEvidence.shift();
+            }
+            requestAnimationFrame(sample);
+          };
+          requestAnimationFrame(sample);
+        }
+      }, xr);
       // Save actual schema before case assertions, so schema/setup failures cannot masquerade as outcomes.
       await fs.writeFile(path.join(out, `${mode}-initial-snapshot.json`), JSON.stringify(await snapshot(), null, 2));
       if (!xr) {
@@ -148,6 +172,7 @@ try {
         await record('stop', s => assert.equal(s.session.state, 'stopped'));
       } else {
         await select('mode', 'boxing');
+        await fs.writeFile(path.join(out, 'iwer-entry-snapshot.json'), JSON.stringify(await snapshot(), null, 2));
         await page.locator('#vr').click();
         await page.waitForFunction(() => Boolean(document.querySelector('aero-game').xrPresentation));
         // Genuine IWER T-pose supplies tracked head/controller data to native calibration.

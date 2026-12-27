@@ -4,7 +4,9 @@ import { createSimulatedAthlete } from "../knee-tuning/hands.js";
 /** Supply landmarks only; never inject hit or obstacle outcomes into the game.
  * @param {{mode:()=>string,nowMs:()=>number,bounds:()=>({left:number,right:number,top:number,bottom:number}|null),notes:()=>readonly Record<string,any>[],contact:()=>boolean}} source */
 export function createHazardAthlete(source) {
-  const athlete = createSimulatedAthlete({ ...source, auto: () => "perfect", strikes: () => [], notes: () => source.notes().filter(event => event.authoredBeat.type === "note" || /^(straight|hook|uppercut)_/.test(event.authoredBeat.type)) });
+  // Hazard avoidance needs measured coverage through the back face. Sample each
+  // display read rather than reusing knee tuning's 30 ms cached measurements.
+  const athlete = createSimulatedAthlete({ ...source, sampleIntervalMs: 0, auto: () => "perfect", strikes: () => [], notes: () => source.notes().filter(event => event.authoredBeat.type === "note" || /^(straight|hook|uppercut)_/.test(event.authoredBeat.type)) });
   const latest = athlete.cv.getLatestPoseFrame.bind(athlete.cv);
   return { ...athlete, cv: { ...athlete.cv, get running() { return athlete.cv.running; }, getLatestPoseFrame() {
     const frame = latest(), bounds = source.bounds();

@@ -3,7 +3,7 @@
 // the game's own calibration, judge and scoring decide every result.
 const sourceId = "knee-tuning-hands", ease = (/** @type {number} */ q) => { const c = Math.max(0, Math.min(1, q)); return c * c * (3 - 2 * c); };
 
-/** @param {{mode:()=>string,nowMs:()=>number,bounds:()=>({left:number,right:number,top:number,bottom:number}|null),strikes:()=>readonly {phases:Record<string,number>,trails:Record<string,readonly {x:number,y:number}[]>}[],notes:()=>readonly Record<string,unknown>[],auto:()=>string}} game */
+/** @param {{mode:()=>string,nowMs:()=>number,bounds:()=>({left:number,right:number,top:number,bottom:number}|null),strikes:()=>readonly {phases:Record<string,number>,trails:Record<string,readonly {x:number,y:number}[]>}[],notes:()=>readonly Record<string,unknown>[],auto:()=>string,sampleIntervalMs?:number}} game */
 export function createSimulatedAthlete(game) {
   let running = false, lastMs = -Infinity; /** @type {object|null} */ let pose = null;
   /** @param {"left"|"right"} hand @param {number} now */
@@ -41,7 +41,7 @@ export function createSimulatedAthlete(game) {
   const drop = () => { stream?.getTracks().forEach((track) => track.stop()); stream = null; };
   return {
     cv: { get running() { return running; }, async start() { running = true; }, async stop() { running = false; }, async dispose() { running = false; }, getStatus: () => ({ lifecycleState: running ? "running" : "stopped", running }),
-      getLatestPoseFrame() { const now = performance.now(); if (running && now - lastMs >= 30) { lastMs = now; pose = { sourceId, timestampMs: now, mirrored: true, landmarks: Object.entries(landmarks()).map(([name, at]) => ({ name, ...at, confidence: .99 })) }; } return running ? pose : null; } },
+      getLatestPoseFrame() { const now = performance.now(); if (running && now - lastMs >= (game.sampleIntervalMs ?? 30)) { lastMs = now; pose = { sourceId, timestampMs: now, mirrored: true, landmarks: Object.entries(landmarks()).map(([name, at]) => ({ name, ...at, confidence: .99 })) }; } return running ? pose : null; } },
     video: { getRetainedCameraStream: () => stream, async requestCamera() { stream = document.createElement("canvas").captureStream(1); return { status: "granted", message: "Simulated hands" }; },
       attachCameraStream: () => ({ ...surface, currentTimeSeconds: 0 }), async play() {}, pause() {}, activateLease() {}, pauseForLease() {}, releaseLease({ releaseStream = false } = {}) { if (releaseStream) drop(); },
       describeStatus: () => ({ state: "ready", sourceChangeId: 1 }), describeSurface: () => surface, setDocumentHidden() {}, destroy: drop }
