@@ -16,7 +16,8 @@ function assertStopped(s) {
 
 const root = path.resolve(process.env.BUILD_DIR ?? 'dist-hazard-feedback');
 const out = path.resolve(process.env.OUT ?? 'hazard-proof');
-const origin = 'https://aerobeat-workouts.com/review/hazard-local/';
+const entry = process.env.LIVE_URL ?? 'https://aerobeat-workouts.com/review/hazard-local/hazard-feedback.html';
+const origin = new URL('./', entry).href;
 const modes = process.env.QA_MODE ?? 'both';
 assert.ok(['desktop', 'iwer', 'both'].includes(modes), 'QA_MODE=desktop|iwer|both');
 if (modes !== 'desktop') assert.ok(process.env.IWER_JS, 'IWER_JS must name the IWER browser bundle');
@@ -29,9 +30,16 @@ try {
     const page = await browser.newPage({ viewport: xr ? { width: 1440, height: 720 } : { width: 1600, height: 1000 }, serviceWorkers: 'block' });
     page.setDefaultTimeout(45000);
     page.on('pageerror', e => errors.push(e.message));
+    page.on('response', response => {
+      if ([429, 503].includes(response.status())) {
+        errors.push(`STOP ${response.status()} ${response.url()}`);
+        void browser.close();
+      }
+    });
     await page.route('**/*', async route => {
       const request = route.request(), u = new URL(request.url());
       if (u.href.startsWith(origin) && ['GET', 'HEAD'].includes(request.method())) {
+        if (process.env.LIVE_URL) return route.continue();
         const file = path.resolve(root, decodeURIComponent(u.pathname.slice(new URL(origin).pathname.length)) || 'hazard-feedback.html');
         if (!file.startsWith(root + path.sep)) return route.abort();
         try { return await route.fulfill({ path: file }); }
@@ -118,7 +126,7 @@ try {
       await ready();
     }
     try {
-      await page.goto(origin + 'hazard-feedback.html', { waitUntil: 'domcontentloaded' });
+      await page.goto(entry, { waitUntil: 'domcontentloaded' });
       await page.waitForFunction(() => document.querySelector('#status').textContent.startsWith('Ready.'));
       // Preserve native entry errors (playInVr handles them internally) and a
       // bounded read-only evidence trace around bomb windows for coverage failures.
@@ -221,7 +229,7 @@ try {
       results.push({ name: 'run-error', status: 'fail', error: e.stack, elapsedMs: Date.now() - started, snapshot: await snapshot().catch(() => null), screenshot: await shot('error').catch(() => null) });
       console.error(mode, e.stack);
     } finally {
-      await fs.writeFile(path.join(out, `${mode}-results.json`), JSON.stringify({ mode, buildDir: root, elapsedMs: Date.now() - started, results, errors, blocked, limits: ['Silent chart cannot prove audible muffling', 'IWER is emulation, not physical Quest', 'Screenshots require visual review; no pixel-golden assertion'] }, null, 2));
+      await fs.writeFile(path.join(out, `${mode}-results.json`), JSON.stringify({ mode, buildDir: process.env.LIVE_URL ? null : root, liveUrl: process.env.LIVE_URL ?? null, elapsedMs: Date.now() - started, results, errors, blocked, limits: ['Silent chart cannot prove audible muffling', 'IWER is emulation, not physical Quest', 'Screenshots require visual review; no pixel-golden assertion'] }, null, 2));
       await page.close();
     }
   }
