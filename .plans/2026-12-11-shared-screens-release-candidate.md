@@ -2,7 +2,9 @@
 
 **Dec 27, 3:07 AM ET — Handle setup goes next.** 81cf / 0ruxr #1380. bb75 held Webcam until Derrick approves the desktop change. Keep DHakU-h0 staged. 35d5 passed 8/8 (`phone-proof-driver/escape04.md`), including timeout text, Back, retry, rotation and late camera recovery. Fresh independent QA inspected the captures and gave GO. Desktop differed by at most 0.557% and emulated VR by 0.29%.
 
-**3:15 AM ET update.** `4fbrt` #2244 client only (`.review/handle27b`, `0e9695798 + cbcabd2`) staged as `96SXmOKJ`. All five patches replayed unchanged on the installed picker. Package 4/4, targeted tests 11/11, Guest and camera Flow and Boxing passed. Resume emulated VR Flow and Boxing when load is below 14. Verify missing-handle recovery and unrelated denials with 1916, then fresh review and dry run. Wait for installed picker results before replacing it. No server changes.
+**3:19 AM ET update.** Installed picker passed 5/5 with matching hashes (`.review/picker1916/installed-DhjxYE-5/run.log`). Expert+ persisted after Boxing. The silent mixed workout went from no turns to a 30° turn and finished at Results.
+
+`4fbrt` #2244 client only (`.review/handle27b`, `0e9695798 + cbcabd2`) staged as `96SXmOKJ`. All five patches replayed unchanged on the installed picker. Package 4/4, targeted tests 11/11, Guest, camera and emulated VR Flow and Boxing, and dry run passed. 1916 is checking missing-handle recovery and unrelated denials. Review those results independently before installation. No server changes.
 
 Webcam DHakU-h0 also passed four staged workouts. Its review copy remains intact. Private replays on the handle client are pushed and verified: Webcam `3a570d024 + d87c03d` (four unchanged patches) then signed `6c3cbdfe9 + d19695e` (sixteen unchanged patches). These are source-only and still need new builds and checks.
 
