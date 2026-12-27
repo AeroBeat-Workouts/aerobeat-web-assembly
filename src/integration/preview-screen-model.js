@@ -10,19 +10,30 @@ const finite = value => typeof value === 'number' && Number.isFinite(value) && v
 const copy = value => typeof value === 'string' ? value : '';
 const length = seconds => finite(seconds) ? `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}` : null;
 
+/** Unknown inventory remains unresolved: do not mistake a failed lookup for a missing level. */
+export function songChartChoice(map, settings, edit) {
+  const difficulty = edit?.difficulty ?? settings.difficulty;
+  const requested = edit?.charts ?? settings.charts;
+  if (requested !== 'beatsaver' || map.library || (map.provider && map.provider !== 'beatsaver')) {
+    return { difficulty, charts: 'aerobeat' };
+  }
+  if (!Array.isArray(map.beatsaverDifficulties)) return { difficulty, charts: 'beatsaver', pending: true };
+  return { difficulty, charts: map.beatsaverDifficulties.includes(difficulty) ? 'beatsaver' : 'aerobeat' };
+}
+
 /** @param {object} view Complete actual Root preview snapshot, including raw playlist. */
 export function previewScreenModel(view) {
   const playlist = view.playlist, maps = view.previewOrder ?? playlist?.maps ?? [];
   // Stored mapper charts are independent of generated-chart readiness.
-  const choices = (tracks, difficulty, charts = 'aerobeat') => {
-    const beatsaverDifficulties = view.mode === 'flow' && view.lane === 'off' && !view.knees && tracks.length
-      ? [2, 3, 4, 5].filter(level => tracks.every(map => !map.library && map.provider === 'beatsaver' &&
-          Array.isArray(map.beatsaverDifficulties) && map.beatsaverDifficulties.includes(level))) : [];
+  const choices = (map, difficulty, charts = 'aerobeat') => {
+    const levels = [2, 3, 4, 5];
+    const beatsaverDifficulties = !map ? levels : view.mode === 'flow' && view.lane === 'off' && !view.knees && !map.library && map.provider === 'beatsaver'
+      ? levels.filter(level => map.beatsaverDifficulties?.includes(level)) : [];
     const beatsaverAvailable = beatsaverDifficulties.length > 0;
     // 2f4qp (Derrick, Dec 22): conversion in progress is only told on the Workout hover and Up Next queue.
     return { difficulty, charts, chartsLocked: !beatsaverAvailable, beatsaverAvailable, beatsaverDifficulties };
   };
-  const settings = choices(maps.filter(map => !map.removed), view.difficulty, view.charts);
+  const settings = choices(null, view.difficulty, view.charts);
   const hand = view.modifiers.oneHanded === null ? 'off'
     : ['left', 'right'].includes(view.modifiers.oneHanded) ? view.modifiers.oneHanded : null;
   const rate = [1, 1.25, 0.75].includes(view.modifiers.speed) ? view.modifiers.speed : null;
@@ -41,6 +52,7 @@ export function previewScreenModel(view) {
   const privateNotice = playlist.source === 'library' ? 'Private download. No public link to share.' : null;
   const songs = maps.map(map => {
     const edit = view.songEdits?.get(map);
+    const choice = songChartChoice(map, settings, edit);
     const modeScoreLines = view.modeScoreLinesForSong?.(map);
     return {
       id: map.id ?? map.mapId ?? map.collectionId,
@@ -50,10 +62,10 @@ export function previewScreenModel(view) {
       description: privateNotice || copy(map.description).trim() || null,
       reportOptions: ISSUE_CHOICES,
       ...(modeScoreLines && { modeScoreLines }),
-      source: (edit?.charts ?? settings.charts) === 'beatsaver'
+      source: choice.charts === 'beatsaver'
         ? { kind: 'beatsaver', label: 'BeatSaver', mapper: map.mapper ?? null, logo: providerIcons.beatsaver ?? null }
         : { kind: 'aerobeat', label: 'AeroBeat', mapper: null, logo: view.providerLogo ?? null },
-      settings: choices([map], edit?.difficulty ?? settings.difficulty, edit?.charts ?? settings.charts),
+      settings: choices(map, choice.difficulty, choice.charts),
       skipped: Boolean(map.removed || edit?.skipped), overridden: Boolean(edit), playEnabled: !map.removed,
       unavailableReason: map.removed ? 'Removed after a copyright notice' : null,
       artwork: view.imageFor(map.cover, map.coverVariants),

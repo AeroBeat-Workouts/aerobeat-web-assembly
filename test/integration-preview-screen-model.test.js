@@ -220,14 +220,14 @@ function song(map, patch = {}) {
   return playlist([map], patch).songs[0];
 }
 
-test('Guest mapper levels come from stored songs, not generated readiness, and intersect across the playlist', () => {
+test('1zyr: playlist levels stay available while song edits retain their own eligibility', () => {
   const first = { ...provider, beatsaverDifficulties: [2, 4] };
   const second = { ...provider, id: 'second', beatsaverDifficulties: [3, 4] };
   const view = { playlist: { maps: [first, second] }, mode: 'flow', lane: 'off', difficulty: 4,
     charts: 'beatsaver', modifiers: {}, imageFor: () => null,
     songEdits: new Map([[second, { difficulty: 'auto', charts: 'aerobeat' }]]) };
   const model = previewScreenModel(view);
-  assert.deepEqual(model.settings.beatsaverDifficulties, [4]);
+  assert.deepEqual(model.settings.beatsaverDifficulties, [2, 3, 4, 5]);
   assert.equal(model.settings.beatsaverAvailable, true);
   assert.deepEqual(model.playlist.songs[0].settings.beatsaverDifficulties, [2, 4]);
   assert.equal(model.playlist.songs[0].source.kind, 'beatsaver');
@@ -235,7 +235,13 @@ test('Guest mapper levels come from stored songs, not generated readiness, and i
   assert.equal(model.playlist.songs[1].settings.difficulty, 'auto');
   assert.equal(song({ ...provider, aerobeatReady: true }).settings.beatsaverAvailable, false);
   for (const axes of [{ knees: true }, { mode: 'boxing' }, { lane: '90' }]) {
-    assert.equal(previewScreenModel({ ...view, ...axes }).settings.beatsaverAvailable, false);
+    const mixed = previewScreenModel({ ...view, ...axes, difficulty: 2, songEdits: undefined });
+    assert.equal(mixed.settings.beatsaverAvailable, true);
+    assert.equal(mixed.playlist.songs[0].settings.beatsaverAvailable, false);
+    assert.deepEqual(mixed.playlist.songs.map(s => [s.source.kind, s.settings.difficulty]), [['beatsaver', 2], ['aerobeat', 2]]);
+    const none = previewScreenModel({ ...view, ...axes, difficulty: 5, songEdits: undefined });
+    assert.equal(none.settings.charts, 'beatsaver');
+    assert.ok(none.playlist.songs.every(s => s.source.kind === 'aerobeat' && s.settings.difficulty === 5));
   }
 });
 
