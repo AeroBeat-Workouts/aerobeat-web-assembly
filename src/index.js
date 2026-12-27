@@ -4547,8 +4547,13 @@ export class AeroGame extends HTMLElement {
     const servedPackageId = Array.isArray(gameplay.chartSwaps) ? gameplay.chartSwaps.at(-1)?.toPackageId ?? session.packageId : session.packageId;
     const difficulty = run?.servedDifficulty ?? libraryPackageTarget(this.libraryView?.collections ?? [], servedPackageId)?.difficultyId;
     const servedLevel = difficultyLevels[difficulty];
+    // Mixed keeps points per mode but shares the streak. Count each partition
+    // once, even when a cut returns to a previous mode.
+    const score = prepared?.modePlan && partition
+      ? gameplay.scorePartitions.reduce((total, part) => total + part.score, 0)
+      : partition?.score;
     return Object.freeze({
-      score: typeof partition?.score === "number" && Number.isFinite(partition.score) ? partition.score : null,
+      score: typeof score === "number" && Number.isFinite(score) ? score : null,
       combo: typeof partition?.combo === "number" && Number.isFinite(partition.combo) ? partition.combo : null,
       multiplier: typeof partition?.combo === "number" && Number.isFinite(partition.combo) ? comboMultiplierLabel(partition.combo) : null,
       sign, level: Number.isFinite(servedLevel) ? servedLevel - 1 : null,

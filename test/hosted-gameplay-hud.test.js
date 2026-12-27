@@ -143,6 +143,31 @@ for (const xr of [false, true]) test(`hosted ${xr ? 'VR' : 'desktop'} starts and
   }
 });
 
+for (const xr of [false, true]) test(`hosted ${xr ? 'VR' : 'webcam'} Mixed HUD keeps song points across repeated cuts`, () => {
+  const f = fixture({ xr });
+  f.game.sessionInputKind = xr ? 'xr' : 'camera';
+  f.game.preparedAuthoredTransitions.modePlan = { variant: 'mixed' };
+  const flow = f.snapshot.selectedVariant;
+  const boxing = { ...flow, variantId: 'boxing', chartId: 'boxing-chart', rulesetId: 'boxing' };
+  const punches = { ...f.partition, ...boxing, score: 0 };
+  const check = (variant, points) => {
+    f.snapshot.selectedVariant = variant;
+    const { score, combo, multiplier } = f.game.getHostedGameplayHudSnapshot();
+    assert.deepEqual([score, combo, multiplier], [points, 7, 'x4']);
+  };
+  check(flow, 456);
+  f.snapshot.scorePartitions.push(punches);
+  check(boxing, 456);
+  punches.score = 100;
+  check(boxing, 556);
+  check(flow, 556);
+  f.partition.score += 200;
+  check(boxing, 756);
+  f.game.sessionGeneration++;
+  f.snapshot.scorePartitions = [];
+  assert.equal(f.game.getHostedGameplayHudSnapshot().score, 0);
+});
+
 test("no ambiguous native partition aggregate", () => {
   const f = fixture();
   f.snapshot.scorePartitions = [{ ...f.partition, variantId: "previous", chartId: "previous", score: 999 }, f.partition];
