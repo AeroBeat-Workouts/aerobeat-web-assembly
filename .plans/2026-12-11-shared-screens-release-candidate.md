@@ -1,5 +1,12 @@
 # Latest shared-screen release candidate
 
+**Dec 27, 6:09 PM ET — Installed checks on CjnKCq4x.** Two of four affected checks passed. Two remain partial.
+
+- Desktop pacing bv3e8 closed. The synthetic camera calibrated and delivered 14.6 fresh poses/s over 30 seconds of play without an accidental pause. No real phone, heat or moving-wrist claim. See `phone-proof-driver/bv3e8/desktop-check/installed-CjnKCq4x/report.md`.
+- Webcam hands t40nt.1: 4e22 reported both corrected pairs passed 20/20. App and hosted sign-out succeeded. The runner exited 1 on a separate logout page error tracked as tyhgs.
+- Seated x9vy5: stereo emulation passed removal, migration and comfort persistence. 06f3 will diagnose the desktop Preview navigation timeout and rerun when cleared.
+- Fever ra5vg: Guest mobile setup reached Home with the new HUD code. Installed ×8 remains unproven. Await ca01 and the Quest 2 diagnostic from 5ba9. Demo is unchanged.
+
 **Dec 27, 5:47 PM ET — Three separate Latest installs verified.** Each matched all four served files and cleared its pause. Current Latest is CjnKCq4x. Chip slot 2 returned to bb75 for ca01. Temporary source and cache removed. The release hold remains. The owners have the served revision for installed checks; these build results do not establish gameplay behavior.
 
 1. Fever ra5vg #2460: e36b1f25a with UI 6522241, JDy-xBbk. The combined UI patch matches 62230f56b. Seven tests passed. ca01 owns the first-entry control.
