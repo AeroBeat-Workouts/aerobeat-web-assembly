@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**Dec 27, 1:30 AM ET — Lane finals are on Latest Game.** 81cf / 0ruxr #1380. Station Preview passed its installed desktop, phone and emulated VR checks; j0es4 closed. The separate Library case failed on all three as expected. da7f has private 4e0kw `a3cb75d16` BnN4noKs. Corrected #495 reached mixed Results and passed focus and tooltip checks; review pending.
+
+Lane build DIytTyfU `50a4d08fe + 0170fcf + e447a7ba` passed four staged workouts, six comparisons, dry run and independent QA. Installed hashes matched 4/4. Guest had no page errors and emulated Flow scored 51,100 over 148 judgments. 0cf8 has the installed lane check; physical headset acceptance remains open. Next stage Between on this base. No mobile approval implied.
+
 **Dec 27, 1:16 AM ET — Station Preview is on Latest Game.** 81cf / 0ruxr #1380. Before replacement, da7f verified the installed countdown 38/38 with silent emulated Radio and closed xydoa. Installed j0es4 `59dbc301b + b16a2be` BVPO-alN matched all four served hashes, Guest had no errors and emulated Flow scored 50,700 across 148 judgments. da7f has the installed three-mode Preview check. Next: general workouts on DIytTyfU when Spark B load drops below 14, then fresh lane review. The 1:15 AM ET launch stopped before startup at 16.96.
 
 1916 has private #495 B2Jke8Qu. 35d5 verified Between oENrkqDl on the pre-finals base, including 14 fully painted phone images and desktop and emulated VR comparisons. Three earlier VR calibration stalls remain unexplained. Repeat on the final base. Between and Results inputs are prepared. Webcam `164fe2724` and signed `dd64dcd6d` were pushed privately on lane finals; all seven replayed Assembly changes match. These still need runtime checks and renewed clearance.
