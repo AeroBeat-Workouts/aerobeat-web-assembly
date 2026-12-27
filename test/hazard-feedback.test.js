@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 import { createHazardSong, silentWav, songMs, packageId } from "../src/hazard-feedback/song.js";
 import { createAuthoredTransitionTimeline } from "../src/authored-transition-timeline.js";
 import { prepareAuthoredTransitionContent } from "../src/authored-transition-runtime.js";
+import { createAeroGameplaySessionCoordinator } from "@aerobeat/web-gameplay";
 import { createHazardAthlete } from "../src/hazard-feedback/hands.js";
 import { createSimulatedAthlete } from "../src/knee-tuning/hands.js";
 
@@ -34,6 +35,16 @@ test("native XR timeline keeps Boxing and turns left then right in the same song
   assert.deepEqual(prepared.timeline.cues.map(cue => [cue.kind, cue.endMs]), [["left", 22500], ["right", 32500]]);
   assert.equal(createAuthoredTransitionTimeline(song.content.getMusicalVariants(), { mode: null, direction: "lane-turns", initialMode: "boxing" }).initialMode, "boxing");
   await assert.rejects(() => prepareAuthoredTransitionContent(song.content, { selection: { packageId, mode: null, direction: "lane-turns" }, xr: false }), /VR input/);
+});
+for (const hand of [null, "left", "right"]) test(`native gameplay admits the actual ${hand ?? "both hands"} lane plan before XR calibration`, async t => {
+  await song.setMode("boxing");
+  const prepared = await prepareAuthoredTransitionContent(song.content, { selection: { packageId, mode: null, direction: "lane-turns" }, xr: true, workoutModifiers: { oneHanded: hand } });
+  const gameplay = createAeroGameplaySessionCoordinator();
+  t.after(() => gameplay.destroy());
+  gameplay.configureContent({ packageId, selectedVariant: prepared.initial.selectedVariant, resolvedEvents: prepared.initial.resolvedEvents });
+  assert.doesNotThrow(() => gameplay.configureAuthoredHeadingPlan(prepared.headingPlan));
+  assert.equal(gameplay.getSnapshot().authoredHeadingPlan.currentState.clockPosition, 12);
+  assert.equal(gameplay.getSnapshot().authoredHeadingPlan.nextTransition.cutTimeMs, 22500);
 });
 for (const hand of ["left", "right"]) test(`native ${hand} one-handed composition removes hazards and keeps both turn finals`, async () => {
   await song.setMode("boxing");

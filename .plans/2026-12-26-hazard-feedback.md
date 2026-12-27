@@ -1,6 +1,6 @@
 # Hazard feedback review page
 
-Status: first built run failed; scoped source repair and diagnostic runner ready for parent rerun. Not accepted or published.
+Status: run2 exposed malformed synthetic lane metadata; minimal repair and native-admission regressions pass. Ready for parent rebuild/IWER rerun; desktop sampler rerun pending with parent. Not accepted or published.
 Owner: pico/session-06f3d9d1-7928-4bf7-9598-040351850733.
 Bead: aerobeat-web-assembly-8t3we (assigned to owner).
 Branch: review/06f3-hazard-feedback, base c480f087b.
@@ -83,6 +83,42 @@ Research child `6b841eb6-8b8f-42b9-a17c-5c36657719a8` verified via `list_agents`
 Repair checkpoint: hazard samples now refresh on every display read; knee tuning keeps its 30 ms default. The actual VR handler now rejects a resolved native failure/no-op rather than announcing success. The runner preserves native errors, entry eligibility/content facts, XR-change/error events, and a bounded read-only bomb-evidence trace. No outcome assertion, supplier pin, clock or judge was changed. Hazard and knee-tuning tests pass 12/12 (hazard 8/8); modified module/runner syntax and whitespace checks pass. These are source-only results. No new build/browser has run on Pico or Spark.
 
 Next executable parent check: rebuild on the assigned serial Spark slot, then run the same native runner with a fresh output directory. `QA_MODE=iwer` can capture the missing entry diagnosis quickly; default `both` also rechecks unchanged required desktop outcomes. If XR still fails, return the nativeError/nativeEvents/entry fields plus `iwer-entry-snapshot.json`; implement only the demonstrated cause. Fresh independent built-artifact review remains parent-owned and pending. Do not mark either required acceptance row passed from these source checks.
+
+## Second XR run diagnosis
+
+### Exact observed failure
+Run2 times out after 45 seconds. Native error is `authored_heading_plan_invalid: Expected a bounded non-empty string`. Native events show presentation true at 2594.5 ms, this error at 2725.9 ms, and presentation false at 2729.1 ms. Entry facts show downloadedPlayable and xrAvailable true, no pending selection, and matching ready Boxing content.
+
+### Expected behavior and execution path
+The real VR click must enter XR and configure the synthetic lane plan before calibration. It enters successfully, then `playInVr` → `startWhenPlayable` → `configureAuthoredTransitionGameplay` → native `configureAuthoredHeadingPlan` rejects the plan. Native cleanup then exits XR.
+
+### Most likely root cause
+The review song's synthetic transitions contain only id/times/state. Native gameplay requires sourceCandidateId, sourceCandidateKind and authoredBeat, plus id equal to `lane-turns:<kind>:<candidate>`. Its first missing sourceCandidateId reaches requireString and produces this exact error. The current source test stops at preparation/timeline creation and never exercises native plan admission.
+
+### Alternative hypotheses
+XR availability/admission failure is contradicted by the presentation-true event. Missing input ownership cannot explain this observed error before calibration. Gesture/selection ordering is contradicted by successful entry and the explicit native plan error. Unsafe cuts could be a later error; native admission regression must check the complete plan against actual selected events.
+
+### Why previous fixes failed
+The previous repair only made handled failures visible and instrumented the unknown cause. It deliberately did not change XR entry; it now reveals malformed synthetic metadata rather than an entry failure.
+
+### Unknowns and minimal reproduction
+A fresh Boxing VR click reproduces this before tracked calibration. Native admission with the actual generated content and plan is the smallest source reproduction. Browser calibration/controller behavior after admission remains unknown and requires the Coordinator's rebuilt IWER run.
+
+### Proposed verification and recommended fix
+First extend the focused test to configure the real gameplay coordinator with prepared content and admit the unchanged heading plan; expect the same error before repair. Add only the missing synthetic planner metadata and canonical transition ids in song.js. Repeat for Off/LEFT/RIGHT without changing native safety, entry, input ownership or supplier pins. Rebuild and run genuine XR through calibration, both cuts and controllers on the assigned parent test slot.
+
+### Debugging record
+Problem: XR immediately exits after successful presentation.
+Observed symptom: authored_heading_plan_invalid, missing bounded string.
+Root cause: synthetic lane transitions omit native planner metadata.
+Evidence: run2 native error/events/entry; native session-coordinator lines 492–498; song.js annotations.
+Failed approaches: diagnostic visibility fix was not a root-cause repair.
+Corrective action: complete synthetic transition records, preserve native validator.
+Verification test: native gameplay plan admission with real generated Off/LEFT/RIGHT content, then rebuilt IWER.
+Related files/components: hazard song and focused test; unchanged native gameplay/XR.
+Remaining uncertainty: post-admission built XR behavior.
+
+Repair result: extended focused test into the actual native gameplay coordinator. Before repair all three Off/LEFT/RIGHT cases fail with the exact browser error and requireString stack at native session-coordinator line 493. Added only canonical ids, source candidate fields and authoredBeat to synthetic transitions. After repair hazard and knee suites pass 15/15 (hazard 11/11), including native event-span safety validation for all three hand choices. Syntax and whitespace checks pass. No native XR/input/admission/gameplay logic or supplier pins changed. No build/browser ran in this child. Next: Coordinator rebuilds this commit and runs `QA_MODE=iwer`, then fresh built review; its desktop-only sampler check remains independent.
 
 ## Evidence and boundaries
 Acceptance tracker owner is the session above; row keys hazard.desktop and hazard.xr. No approved visual mockup; knee-tuning is an architecture reference, not a pixel golden. Spark B slot 2 under bb75 claim c25c719e is approved, one serial browser, isolated 8G scope, D-Bus unset, load below 14. Coordinate runner usage with parent. Silent chart only; no music fetched or reconstructed. No unrelated product or pricing changes.

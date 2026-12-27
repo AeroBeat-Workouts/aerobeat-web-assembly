@@ -36,7 +36,7 @@ export function chartBeats(mode) {
     punch(20, "left", "hook"), punch(30, "right", "hook")].map(beat => ({ ...beat, sourceEventIds: [beat.eventId] })).sort((a, b) => a.start - b.start);
 }
 export const laneTurns = Object.freeze([{ turn: "left", startMs: 21000, endMs: 22500 }, { turn: "right", startMs: 31000, endMs: 32500 }]);
-const annotations = { schema: "aerobeat.musical-variants", schemaVersion: 5, plannerVersion: "5.0.0", durationMs: songMs, plans: [{ variant: "lane-turns", initialState: { clockPosition: 12, headingDegrees: 0 }, transitions: laneTurns.map((cue, i) => ({ id: `turn-${cue.turn}`, cueTimeMs: cue.startMs, cutTimeMs: cue.endMs, state: { clockPosition: i ? 12 : 11, headingDegrees: i ? 0 : 330 } })) }] };
+const annotations = { schema: "aerobeat.musical-variants", schemaVersion: 5, plannerVersion: "5.0.0", durationMs: songMs, plans: [{ variant: "lane-turns", initialState: { clockPosition: 12, headingDegrees: 0 }, transitions: laneTurns.map((cue, i) => ({ id: `lane-turns:authored:turn-${cue.turn}`, sourceCandidateId: `turn-${cue.turn}`, sourceCandidateKind: "authored", authoredBeat: cue.endMs / 500, cueTimeMs: cue.startMs, cutTimeMs: cue.endMs, state: { clockPosition: i ? 12 : 11, headingDegrees: i ? 0 : 330 } })) }] };
 
 /** Generate an original package, then use the native loader and native modifier composition. */
 export async function createHazardSong() {
