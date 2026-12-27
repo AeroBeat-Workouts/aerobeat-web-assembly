@@ -1791,6 +1791,17 @@ function selectPlaylist(playlist, initialSongId = null) {
   showRound5("preview", typeof initialSongId === "string" ? { initialSongId } : null);
   if (boards.some(item => !item.id)) void loadPlaylistProgress(playlist);
 }
+async function recoverSocialHandle(isCurrent) {
+  const athlete = auth.athlete;
+  if (!athlete?.athleteId || athlete.ageRequired || setup.handleOpen || !isCurrent()) return;
+  // A denial alone can also be a tier or moderation decision. Confirm the
+  // signed profile before opening setup, and ignore late account/route reads.
+  const profile = await readNow('/v1/me').catch(() => null);
+  if (profile?.status !== 200 || profile.body?.athleteId !== athlete.athleteId ||
+      profile.body.ageRequired || profile.body.friends?.handle?.trim() ||
+      auth.athlete !== athlete || !isCurrent()) return;
+  await showHandlePlace();
+}
 const requestScores = (path, options) => auth.api.request(path, options);
 function refreshScores() {
   // Score reads must not start song preparation through refreshRound5.
@@ -2784,6 +2795,7 @@ function showRound5(route, supplied = null, actions = null) {
         let mounted = true;
         const isCurrent = () => mounted && owner && owner === dataAccountId() && vertical.route === route;
         const controller = createSettingsFriends({ api: auth.api, isCurrent,
+          onForbidden: () => recoverSocialHandle(isCurrent),
           refresh: () => { if (isCurrent()) screen.update(menuIdentityView({})); } });
         screen = renderSettingsFriendsV2(kit, menuIdentityView({}), navigation, controller);
         const remove = screen.remove.bind(screen);
