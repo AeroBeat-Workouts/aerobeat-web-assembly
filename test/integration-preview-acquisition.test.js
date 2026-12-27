@@ -683,22 +683,30 @@ test('saved mode, lane, knees and modifiers restore for paid; Free falls back to
   const paid = make('paid');
   paid.selectMode('mixed'); paid.selectPreviewLane('360'); paid.selectPreviewKnees(true);
   paid.selectPreviewModifier('speed', 1.25); paid.selectPreviewModifier('noObstacles', true); paid.selectPreviewModifier('seated', true);
-  // A reload: a fresh page reads storage once the tier is known.
+  assert.equal(paid.previewModifiers().seated, false, 'retired handler cannot select Seated');
+  assert.notEqual(JSON.parse(stored.get('aerobeat.previewChoices.v1')).modifiers.seated, true, 'new saves never enable Seated');
+  // A legacy saved choice migrates on reload without erasing other preferences.
+  const legacy = JSON.parse(stored.get('aerobeat.previewChoices.v1'));
+  legacy.modifiers.seated = true; legacy.modifiers.oneHanded = 'right';
+  stored.set('aerobeat.previewChoices.v1', JSON.stringify(legacy));
   const reloaded = make('paid'); reloaded.restorePreviewChoices();
   assert.deepEqual({ ...reloaded.previewChoices() }, { mode: 'mixed', lane: '360', knees: true });
   const modifiers = reloaded.previewModifiers();
-  assert.equal(modifiers.speed, 1.25); assert.equal(modifiers.noObstacles, true); assert.equal(modifiers.seated, true);
+  assert.equal(modifiers.speed, 1.25); assert.equal(modifiers.noObstacles, true); assert.equal(modifiers.seated, false);
+  assert.equal(modifiers.oneHanded, 'right', 'legacy Seated does not erase the chosen hand');
   reloaded.menu.xr.active = false;
   assert.equal(reloaded.previewChoices().lane, 'off', 'a VR-only lane never applies in a flat session');
   // Free with saved Mixed: Flow, no lanes/knees/paid modifiers, and no upsell.
   const free = make('free'); free.restorePreviewChoices();
   assert.deepEqual({ ...free.previewChoices() }, { mode: 'flow', lane: 'off', knees: false });
   assert.equal(free.previewModifiers().speed, 1); assert.equal(free.previewModifiers().noObstacles, true, 'free comfort choice restores');
-  assert.equal(free.previewModifiers().seated, true, 'free accessibility choices restore');
+  assert.equal(free.previewModifiers().seated, false, 'legacy Seated falls back to standard for Free too');
+  assert.equal(free.previewModifiers().oneHanded, 'right', 'the remaining free accessibility choice restores');
   for (const key of ['noObstacles', 'noBombs', 'earlySpawn']) {
     for (const selected of [true, false, true]) {
       free.selectPreviewModifier(key, selected);
       assert.equal(JSON.parse(stored.get('aerobeat.previewChoices.v1')).modifiers[key], selected, `${key} updates an existing saved record`);
+      assert.notEqual(JSON.parse(stored.get('aerobeat.previewChoices.v1')).modifiers.seated, true, 'saving another choice clears legacy Seated');
       const reload = make('free'); reload.restorePreviewChoices();
       assert.equal(reload.previewModifiers()[key], selected, `${key} restores for Free`);
     }

@@ -732,7 +732,9 @@ test('Options preserves real obstacle toggle, unavailable controls, busy gates a
   const f = fixture(renderOptionsV2, view), obstacles = f.find('opt-obstaclesOff');
   f.select(obstacles.name); assert.deepEqual(f.calls, [['setOption', 'obstaclesOff', true, obstacles, 'native-test']]);
   assert.ok(f.draw().includes('Obstacles off: Off')); assert.ok(f.draw().includes('One-handed: On · Unavailable'));
-  for (const id of ['oneHanded', 'seated']) { assert.equal(f.find('opt-' + id).disabled, true); f.select('opt-' + id); }
+  assert.equal(f.find('opt-oneHanded').disabled, true); f.select('opt-oneHanded');
+  assert.equal(f.find('opt-seated'), undefined, 'retired Seated has no Options target');
+  assert.equal(f.draw().some(text => /seated/i.test(text)), false, 'retired Seated has no label');
   assert.equal(f.calls.length, 1); f.screen.update({ ...view, obstaclesOff: true });
   f.select(obstacles.name); assert.deepEqual(f.calls.at(-1), ['setOption', 'obstaclesOff', false, obstacles, 'native-test']);
   const done = f.find('opt-done'); f.select(done.name); assert.deepEqual(f.calls.at(-1), ['done', done, 'native-test']);

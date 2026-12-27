@@ -711,7 +711,7 @@ test('guest and free music Play reaches the real run boundaries; Boxing and modi
   }
 });
 
-test('actual free Workout applies Left/Right and Seated through the normal host modifier port', async () => {
+test('actual free Workout applies Left/Right but ignores retired Seated through the normal host modifier port', async () => {
   for (const tier of [null, 'free']) for (const hand of ['left', 'right']) for (const seated of [false, true]) {
     const f = fixture(), c = f.context;
     c.state.athleteTier = tier;
@@ -734,7 +734,7 @@ test('actual free Workout applies Left/Right and Seated through the normal host 
     clearTimeout(c.state.run.nextSongTimer);
     assert.equal(c.state.run.hostedStarted, true);
     assert.equal(applied?.oneHanded, hand, `${tier}: actual playSong applies chosen hand`);
-    assert.equal(applied?.seated, seated, `${tier}: actual playSong applies seated choice`);
+    assert.equal(applied?.seated, false, `${tier}: actual playSong uses standard charts for retired Seated input`);
     assert.ok(Object.isFrozen(c.state.run.settings.modifiers));
     const captured = c.state.run.settings.modifiers;
     c.state.mode = 'menu'; c.probe.selectPreviewModifier('oneHanded', null);
@@ -829,7 +829,7 @@ test('actual auth tier reset clears stale paid preferences without changing acti
   assert.equal(c.vertical.previewLane, 'off'); assert.equal(c.vertical.previewKnees, false);
   assert.equal(c.vertical.previewModifiers.mirror, false); assert.equal(c.vertical.previewModifiers.speed, 1);
   assert.equal(c.vertical.previewModifiers.noBombs, true, 'No bombs remains free across tier changes'); assert.equal(c.vertical.previewModifiers.ghostNotes, false);
-  assert.equal(c.vertical.previewModifiers.oneHanded, 'right'); assert.equal(c.vertical.previewModifiers.seated, true);
+  assert.equal(c.vertical.previewModifiers.oneHanded, 'right'); assert.equal(c.previewModifiers().seated, false, 'stale Seated never reaches effective choices even while native state is locked');
   assert.equal(c.getGameSetupSnapshot().kneeStrikesEnabled, true, 'auth cannot rewrite active native setup');
   assert.deepEqual(c.calibrationProfile.metrics(), localBefore); assert.equal(c.calibrationUi.native, nativeBefore);
   assert.equal(c.calibrationUi.complete, true, 'auth tier changes must not reset completed local calibration');
@@ -995,7 +995,7 @@ test('real Preview modifier requests preserve native fields as deferred choices 
   await c.probe.selectPreviewModifier('noBombs',true);
   await c.probe.selectPreviewModifier('oneHanded','right');
   await c.probe.selectPreviewModifier('seated',true);
-  assert.deepEqual({...c.primaryView().modifiers},{seated:true,oneHanded:'right',speed:1,mirror:false,noObstacles:true,noBombs:true,ghostNotes:false,noHop:false,earlySpawn:false,beatEffects:true,locked:false});
+  assert.deepEqual({...c.primaryView().modifiers},{seated:false,oneHanded:'right',speed:1,mirror:false,noObstacles:true,noBombs:true,ghostNotes:false,noHop:false,earlySpawn:false,beatEffects:true,locked:false});
   assert.equal(c.game.getWorkoutModifiersSnapshot().seated,false);
   assert.equal(f.snapshot.obstaclesEnabled,true);assert.equal(f.snapshot.untouched,'existing setup');
   assert.equal(f.calls.filter(v=>v[0]==='modifiers').length,0);
@@ -1208,7 +1208,8 @@ test('post-native-setup Home → preview → Options never starts; only explicit
   assert.equal(c.round5Host.route, 'options'); part('opt-difficulty-1').onSelect(part('opt-difficulty-1'));
   assert.equal(c.vertical.difficulty, 1); part('opt-obstaclesOff').onSelect(part('opt-obstaclesOff'));
   assert.equal(f.snapshot.obstaclesEnabled, true); assert.equal(c.primaryView().obstaclesOff,true); assert.equal(f.snapshot.untouched, 'existing setup');
-  assert.equal(part('opt-oneHanded').disabled, true); assert.equal(part('opt-seated').disabled, true);
+  assert.equal(part('opt-oneHanded').disabled, true);
+  assert.equal(part('opt-seated'), undefined, 'retired Seated has no Options target');
   assert.equal(calls.filter(([k]) => k === 'play').length, 0);
   part('opt-done').onSelect(part('opt-done')); part('preview-workout-cta').onSelect(part('preview-workout-cta'));
   const run = calls.find(([k]) => k === 'play');

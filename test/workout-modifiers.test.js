@@ -73,12 +73,26 @@ test("default choices preserve the authored variant; bounded choices bind sorted
   }
 });
 
+test("legacy Seated boolean migrates to standard without changing other modifier semantics", () => {
+  const other = { oneHanded: "right", speed: .75, mirror: false, noObstacles: true, noBombs: true, ghostNotes: true, noHop: true, earlySpawn: true, beatEffects: false };
+  for (const seated of [true, false]) {
+    const legacy = Object.freeze({ ...other, seated });
+    assert.deepEqual(normalizeWorkoutModifiers(legacy), { ...defaultWorkoutModifiers, ...other, seated: false });
+    for (const mode of [undefined, "flow", "boxing"]) {
+      assert.deepEqual(workoutModifierIds(legacy, mode), workoutModifierIds(normalizeWorkoutModifiers(other), mode), 'even an unnormalized legacy record cannot emit the retired chart ID');
+      assert.equal(workoutModifierIds(legacy, mode).includes("seated"), false);
+    }
+    assert.equal(legacy.seated, seated, 'migration does not mutate caller records');
+  }
+  assert.ok(workoutRuntimeModifierIds.includes("seated"), 'retired ID remains classified so old selections are stripped');
+});
+
 test("unsupported values and removed no-fail reject without invoking accessors", () => {
   for (const value of [null, [], { seated: "true" }, { oneHanded: "both" }, { speed: 2 }, { speed: NaN }, { speed: "1" }, { mirror: 1 }, { noFail: true }]) assert.throws(() => normalizeWorkoutModifiers(value), TypeError);
   let invoked = false;
   assert.throws(() => normalizeWorkoutModifiers({ get speed() { invoked = true; return 1; } }), TypeError);
   assert.equal(invoked, false);
-  for (const field of ["noObstacles", "noBombs", "ghostNotes", "noHop", "earlySpawn", "beatEffects"]) {
+  for (const field of ["seated", "noObstacles", "noBombs", "ghostNotes", "noHop", "earlySpawn", "beatEffects"]) {
     for (const invalid of [undefined, null, 0, 1, "true", [], {}]) assert.throws(() => normalizeWorkoutModifiers({ [field]: invalid }), TypeError);
     assert.throws(() => normalizeWorkoutModifiers(Object.defineProperty({}, field, { enumerable: true, get() { invoked = true; return true; } })), TypeError);
     assert.throws(() => normalizeWorkoutModifiers(Object.defineProperty({}, field, { value: true })), TypeError);
@@ -90,7 +104,7 @@ test("hazard choices compose and retain desired bombs across mode switches", () 
   for (const noObstacles of [false, true]) for (const noBombs of [false, true]) {
     const choices = normalizeWorkoutModifiers({ seated: true, oneHanded: "left", speed: .75, mirror: false, noObstacles, noBombs });
     for (const mode of [undefined, "flow", "boxing"]) {
-      const expected = ["seated", "one_handed_left", "speed_slow", ...(noObstacles ? ["no_obstacles"] : []), ...(noBombs && mode !== "boxing" ? ["no_bombs"] : [])].sort();
+      const expected = ["one_handed_left", "speed_slow", ...(noObstacles ? ["no_obstacles"] : []), ...(noBombs && mode !== "boxing" ? ["no_bombs"] : [])].sort();
       const ids = workoutModifierIds(choices, mode);
       assert.deepEqual(ids, expected);
       assert.ok(Object.isFrozen(ids));
@@ -106,7 +120,7 @@ test("mirror remains available without one-handed mode in both modes", () => {
   const choices = normalizeWorkoutModifiers({ mirror: true, seated: true, noObstacles: true, noBombs: true });
   for (const mode of ["flow", "boxing"]) {
     const ids = workoutModifierIds(choices, mode);
-    assert.deepEqual(ids, ["mirror", "no_obstacles", "seated", ...(mode === "flow" ? ["no_bombs"] : [])].sort());
+    assert.deepEqual(ids, ["mirror", "no_obstacles", ...(mode === "flow" ? ["no_bombs"] : [])].sort());
     assert.equal(activeWorkoutHand(ids), null);
     assert.equal(workoutEquipmentPosesMatch([{ role: "left_wrist" }, { role: "right_wrist" }], ids), true);
     assert.equal(workoutEquipmentPosesMatch([{ role: "left_wrist" }], ids), false);
@@ -156,7 +170,7 @@ test("production public API returns a frozen seven-field record plus readonly lo
   assert.throws(() => { initial.speed = .75; }, TypeError);
   const requested = { seated: true, oneHanded: "left", speed: .75, mirror: false, noObstacles: true, noBombs: true, ghostNotes: true };
   const result = await host.setWorkoutModifiers(requested);
-  assert.deepEqual(result, { ...defaultWorkoutModifiers, ...requested, locked: false });
+  assert.deepEqual(result, { ...defaultWorkoutModifiers, ...requested, seated: false, locked: false });
   assert.ok(Object.isFrozen(result));
   requested.noBombs = false;
   requested.ghostNotes = false;
@@ -354,7 +368,7 @@ for (const tier of [null, "free"]) test(`production Preview ${tier ?? "guest"} r
   assert.equal(notices.length, 3);
   assert.ok(notices.every(value => /Premium/.test(value)));
   // Derrick13:34: Pro controls stay locked in BOTH directions after downgrade,
-  // including restoring Speed1/Mirror-off; only OneHand and Seated are free.
+  // including restoring Speed1/Mirror-off; OneHand remains free.
   state.athleteTier = "paid";
   await select("speed", 1.25); await select("mirror", true);
   state.athleteTier = tier;
@@ -460,7 +474,7 @@ test("production Stop unlocks modifiers while retaining every selected choice", 
   assert.equal(host.getWorkoutModifiersSnapshot().locked, true);
   host.stop = method("stop", { aeroGameMediaLeaseCoordinator: { async release() {}, snapshot: () => ({}) } });
   await host.stop();
-  assert.deepEqual(host.getWorkoutModifiersSnapshot(), { ...defaultWorkoutModifiers, ...choices, locked: false });
+  assert.deepEqual(host.getWorkoutModifiersSnapshot(), { ...defaultWorkoutModifiers, ...choices, seated: false, locked: false });
   await host.setWorkoutModifiers({});
   assert.deepEqual(host.getWorkoutModifiersSnapshot(), { ...defaultWorkoutModifiers, locked: false });
 });
@@ -520,37 +534,26 @@ function calibrateInput(input, start = 0) {
   assert.ok(input.getCalibrationModel().calibratedArmMetrics, "actual producer computed arm metrics");
 }
 
-test("production Seated transitions invalidate actual input calibration even when active hand is unchanged", async () => {
-  const { host, graph } = harness();
-  for (const [seated, start] of [[true, 0], [false, 5000]]) {
-    calibrateInput(graph.input, start);
-    const before = graph.input.getSnapshot();
-    graph.input.setActiveHand(null);
-    assert.equal(graph.input.getSnapshot(), before, "unchanged hand alone is idempotent, not a Seated reset");
+test("production retired Seated input leaves actual committed calibration unchanged", async () => {
+  const { host, graph, selections } = harness();
+  calibrateInput(graph.input);
+  const before = graph.input.getSnapshot(), model = graph.input.getCalibrationModel();
+  for (const seated of [true, false, true]) {
     await host.setWorkoutModifiers({ seated });
-    const after = graph.input.getSnapshot();
-    assert.equal(after.calibration.state, "invalidated");
-    assert.equal(after.calibration.invalidationReason, "explicit_reset");
-    assert.equal(after.tracking.freshCalibrationRequired, true);
-    assert.equal(after.calibration.readiness, "calibration_required");
-    const model = graph.input.getCalibrationModel();
-    assert.equal(model.freshCalibrationRequired, true, "retained producer geometry is invalid until a real new hold");
-    assert.equal(model.retainedGeometryDimmed, true, "producer deliberately retains dim geometry, not a usable standing calibration");
-    assert.equal(after.latestEvidence, null, "old calibrated evidence cannot survive");
-    assert.equal(graph.input.getFreshEvidence(start + 2250), null, "invalidated geometry cannot supply gameplay evidence");
+    assert.equal(host.getWorkoutModifiersSnapshot().seated, false);
+    assert.equal(graph.input.getSnapshot(), before, "retired choice is not a calibration transition");
+    assert.deepEqual(graph.input.getCalibrationModel(), model);
+    assert.equal(graph.input.getSnapshot().tracking.freshCalibrationRequired, false);
+    assert.equal(selections.at(-1).options.modifierIds.includes("seated"), false);
   }
 });
 
-test("production missing Seated reset support rejects before choices, chart, rate or input mutation", async () => {
-  const { host, graph, selected, selections, rates, hands } = harness();
+test("production retired Seated input needs no reset API and preserves other choices", async () => {
+  const { host, graph, selections } = harness();
   delete graph.input.resetCalibration;
-  const before = host.getWorkoutModifiersSnapshot(), chart = selected();
-  await assert.rejects(() => host.setWorkoutModifiers({ seated: true, noBombs: true }), /[Cc]alibration.*support.*unavailable/);
-  assert.deepEqual(host.getWorkoutModifiersSnapshot(), before);
-  assert.equal(selected(), chart);
-  assert.deepEqual([selections.length, rates.length, hands.length], [0, 0, 0]);
-  await host.setWorkoutModifiers({ noBombs: true });
-  assert.equal(host.getWorkoutModifiersSnapshot().noBombs, true, "unchanged Seated does not require optional reset API");
+  await host.setWorkoutModifiers({ seated: true, noBombs: true });
+  assert.deepEqual(host.getWorkoutModifiersSnapshot(), { ...defaultWorkoutModifiers, noBombs: true, locked: false });
+  assert.deepEqual(selections.at(-1).options.modifierIds, ["authored_custom", "no_bombs"]);
 });
 
 test("production idle choice updates clear old knee/Mixed preparation and authored presentation before reconfigure", async () => {
@@ -642,7 +645,7 @@ test("production ordinary Flow to Boxing to Flow selection reapplies seven-field
   const accepted = host.getWorkoutModifiersSnapshot();
   // Deliberately stale global IDs in a caller's prior selection must not beat
   // accepted choices. Non-workout caller IDs remain the content owner's input.
-  const requested = Object.freeze(["authored_custom", "mirror", "one_handed_right", "speed_fast"]);
+  const requested = Object.freeze(["authored_custom", "mirror", "one_handed_right", "seated", "speed_fast"]);
   for (const [id, mode] of [["ordinary-flow", "flow"], ["ordinary-boxing", "boxing"], ["ordinary-flow", "flow"]]) {
     await host.enqueueLifecycleIntent("variant-select", owner => host.performSelectVariant(id, requested, owner));
     const selection = selections.at(-1);
@@ -654,7 +657,7 @@ test("production ordinary Flow to Boxing to Flow selection reapplies seven-field
     assert.deepEqual(host.getWorkoutModifiersSnapshot(), accepted, "mode applicability never erases desired noBombs or other fields");
   }
   assert.equal(graph.content.getSnapshot().selectedVariant.mode, "flow");
-  assert.deepEqual(requested, ["authored_custom", "mirror", "one_handed_right", "speed_fast"], "caller-owned IDs remain unchanged");
+  assert.deepEqual(requested, ["authored_custom", "mirror", "one_handed_right", "seated", "speed_fast"], "caller-owned IDs remain unchanged");
 });
 
 test("production recorded Test selection preserves captured IDs rather than applying global defaults", async () => {

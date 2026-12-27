@@ -551,8 +551,8 @@ test('actual variant composition keeps native normal/VR charts and mode-compatib
     const chosen = selection(data.packageId); assert.ok(chosen);
     const workoutModifiers = normalizeWorkoutModifiers({ oneHanded: 'left', seated: true, speed: 1.25, noObstacles: true, noBombs: true });
     const prepared = await prepareAuthoredTransitionContent(content, { selection: { ...chosen, direction: xr ? 'ninety' : null }, xr, workoutModifiers });
-    assert.deepEqual(prepared.flow.selectedVariant.provenance.requestedModifierIds, ['no_bombs', 'no_obstacles', 'one_handed_left', 'seated', 'speed_fast']);
-    assert.deepEqual(prepared.boxing.selectedVariant.provenance.requestedModifierIds, ['no_obstacles', 'one_handed_left', 'seated', 'speed_fast']);
+    assert.deepEqual(prepared.flow.selectedVariant.provenance.requestedModifierIds, ['no_bombs', 'no_obstacles', 'one_handed_left', 'speed_fast']);
+    assert.deepEqual(prepared.boxing.selectedVariant.provenance.requestedModifierIds, ['no_obstacles', 'one_handed_left', 'speed_fast']);
     assert.equal(prepared.boxing.selectedVariant.rulesetId, xr ? 'boxing_collider_vr_v1' : 'boxing_collider_v1');
     assert.equal(content.getSnapshot().selectedVariant.variantId, prepared.flow.selectedVariant.variantId);
     assert.equal(prepared.flow.selectedVariant.ranked, false);
