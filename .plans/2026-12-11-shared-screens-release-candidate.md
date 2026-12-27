@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**Dec 27, 1:16 AM ET — Station Preview is on Latest Game.** 81cf / 0ruxr #1380. Before replacement, da7f verified the installed countdown 38/38 with silent emulated Radio and closed xydoa. Installed j0es4 `59dbc301b + b16a2be` BVPO-alN matched all four served hashes, Guest had no errors and emulated Flow scored 50,700 across 148 judgments. da7f has the installed three-mode Preview check. Next: general workouts on DIytTyfU when Spark B load drops below 14, then fresh lane review. The 1:15 AM ET launch stopped before startup at 16.96.
+
+1916 has private #495 B2Jke8Qu. 35d5 verified Between oENrkqDl on the pre-finals base, including 14 fully painted phone images and desktop and emulated VR comparisons. Three earlier VR calibration stalls remain unexplained. Repeat on the final base. Between and Results inputs are prepared. Webcam `164fe2724` and signed `dd64dcd6d` were pushed privately on lane finals; all seven replayed Assembly changes match. These still need runtime checks and renewed clearance.
+
 **Dec 27, 1:07 AM ET — Station Preview cleared staged review.** 81cf / 0ruxr #1380. The first reviewer compared the release default `f77acfd` rather than the installed UI. Served and staged countdown manifests matched; the actual UI `e07d483` is the exact parent of `b16a2be`. Independent follow-up confirmed unchanged patches and 27/27 Preview checks. No rollback or rebuild. Await installed countdown verification before replacing it.
 
 0cf8 passed six silent comparisons: right-hand Any circle plus three orbs on the affected turn, two-handed chevrons on the outer column only, and unchanged Lane Off with zero orbs. General workouts and fresh review remain; headset acceptance stays open. 1916 passed six offline #2244 desktop and emulated VR cases. bb75 cleared a separate client-only install after the queue, not the server. #495 private rebuild prepared on `53eb3535 + 2f0b6e9e5`.
