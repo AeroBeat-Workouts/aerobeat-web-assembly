@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**Dec 27, 5:25 AM ET — Signed screens conditionally approved after Webcam only.** 81cf / 0ruxr #1380. No installation. Derrick’s desktop approval for Webcam is still required. bb75 requires unchanged product changes, new staged checks and fresh review on the actual restack. Return any changed product diff for approval. Keep the current Home and selection fixes. A Git merge preview on ed3b10bfa and c79191a found no conflicts. All four projected product patch IDs matched before supplier pin changes. This is not a build.
+
+35d5 returned B4. Staged v7Xe7s0u against CgsVnhgk passed 17/17 desktop states (max 0.48744%) and 6/6 sampled emulated VR panels (max 0.878%, full frame 4.32131%). Fresh foreground QA reviewed real rotation, desktop and headset-emulator captures and recommended GO with irbkq separate. See `phone-proof-driver/signed05.md`, `signed06.md` and `signed06-parity/{full,panels}.txt`. Eleven states including SMS were not sampled in VR. Synthetic accounts and callback navigation do not establish controller aiming, physical devices, live accounts or installed behavior.
+
 **Dec 27, 5:18 AM ET — Latest only.** bb75 put 0.1.13 preparation, RC and Live on hold. The combined profile/API release including #2244 awaits Derrick separately. a647 owns nightly confirmation. Dec 27 completion is unverified, not a known failure: #2383 sampled the queue before 2:50 AM ET. Dec 26 was the last verified finish (9,247/9,247). No release action by 81cf.
 
 Next Latest checks: 35d5 desktop and emulated VR comparison, then fresh review and renewed approval before installing signed screens. Webcam remains held for desktop approval. Retained Quest 2 pair for 5ba9: `.review/tn7go27d` BAdnzpFk and `.review/aq9l727` CTRYuShc. Both entry pages and JS bundles are present. Compare transition hitches and wait to countdown before any aq9l7 decision. Lane finals bxmym and 83k2a await Derrick’s separate headset check.
