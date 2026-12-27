@@ -10,6 +10,17 @@ const finite = value => typeof value === 'number' && Number.isFinite(value) && v
 const copy = value => typeof value === 'string' ? value : '';
 const length = seconds => finite(seconds) ? `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}` : null;
 
+/** A song row's Preview button state, shared by playlist and station rows: null shows no button.
+ * @param {object} map @param {{paid?:boolean,loading?:boolean,songAudioPreview?:{songId:string|null,playing:boolean,pending:boolean}}} view */
+export function songAudioPreviewState(map, view) {
+  return songAudioPreviewAvailable(map, view.paid === true) ? {
+    playing: view.songAudioPreview?.songId === (map.id ?? map.mapId ?? map.collectionId) && view.songAudioPreview.playing === true,
+    enabled: !view.loading && view.songAudioPreview?.pending !== true,
+  } : (!map.provider || map.provider === 'beatsaver') && !map.removed
+    ? { playing: false, enabled: false, reason: 'Audio preview is unavailable right now.' }
+    : null;
+}
+
 /** @param {object} view Complete actual Root preview snapshot, including raw playlist. */
 export function previewScreenModel(view) {
   const playlist = view.playlist, maps = view.previewOrder ?? playlist?.maps ?? [];
@@ -58,12 +69,7 @@ export function previewScreenModel(view) {
       unavailableReason: map.removed ? 'Removed after a copyright notice' : null,
       artwork: view.imageFor(map.cover, map.coverVariants),
       ...(map.coverVariants && view.largeArtwork && { largeArtwork: () => view.largeArtwork(map.coverVariants) }),
-      audioPreview: songAudioPreviewAvailable(map, paid) ? {
-        playing: view.songAudioPreview?.songId === (map.id ?? map.mapId ?? map.collectionId) && view.songAudioPreview.playing === true,
-        enabled: !view.loading && view.songAudioPreview?.pending !== true,
-      } : (!map.provider || map.provider === 'beatsaver') && !map.removed
-        ? { playing: false, enabled: false, reason: 'Audio preview is unavailable right now.' }
-        : null,
+      audioPreview: songAudioPreviewState(map, view),
     };
   });
   const skippedCount = songs.filter(song => song.skipped).length;
