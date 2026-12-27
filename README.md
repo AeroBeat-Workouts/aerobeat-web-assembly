@@ -48,6 +48,10 @@ Starting a playlist downloads the remaining charts, compressed audio and enabled
 
 The browser can reuse verified BeatSaver audio and public videos across restarts. Public charts and videos are checked for changes before reuse. Selected charts still require fresh authorization. Clearing site data or running out of browser storage can require another download. This is not offline playback.
 
+## Free comfort modifiers
+
+Preview → Early Spawn, No obstacles and No bombs are free for guests and signed-in athletes. Their existing score adjustments still apply. Choices cannot change during an active workout.
+
 ## Menu scenery
 
 **Preview → Workout modifiers → Beat Effects** controls theme beat motion and Fever visuals together. It is free, defaults to on and remembers the choice on this device, including the previous Reactive preference. Turning it off does not change Fever gameplay, multipliers or scoring. Settings → Themes has no separate effects control.
@@ -82,7 +86,7 @@ In webcam Boxing, each glove has a timing ring. It brightens when an incoming ta
 
 In Preview, scroll down in workout modifiers to **No Hop** (Premium). Turn it on to keep notes and guards steady as they approach in webcam or VR. Obstacles and bombs already travel without this bounce. VR Boxing stays steady with either setting. No Hop does not change scoring or the initial sky entrance.
 
-**Early Spawn** (Premium) follows No Hop in Preview’s workout modifiers. It’s off by default. In webcam or VR, it brings notes, obstacles and bombs straight onto the far end of the lane instead of using the chart’s spawn distance. You get more time to react on charts with short approaches. The beat and contact times stay the same. Early Spawn reduces your leaderboard score and can be combined with No Hop.
+**Early Spawn** is free and follows No Hop in Preview’s workout modifiers. It’s off by default. In webcam or VR, it brings notes, obstacles and bombs straight onto the far end of the lane instead of using the chart’s spawn distance. You get more time to react on charts with short approaches. The beat and contact times stay the same. Early Spawn reduces your leaderboard score and can be combined with No Hop.
 
 ## Home → My Goal
 

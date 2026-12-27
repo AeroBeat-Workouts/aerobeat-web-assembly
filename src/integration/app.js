@@ -1870,7 +1870,7 @@ function requirePaidWorkout() {
 function previewModifiers() {
   const current = game.getWorkoutModifiersSnapshot();
   // Withdraw paid choices on downgrade, but retain free accessibility and never mutate a live run.
-  const free = { noObstacles: false, noBombs: false, mirror: false, speed: 1, ghostNotes: false, noHop: false, earlySpawn: false };
+  const free = { mirror: false, speed: 1, ghostNotes: false, noHop: false };
   if (!paidWorkoutAccess() && Object.entries(free).some(([key, value]) => vertical.previewModifiers?.[key] !== value)) vertical.previewModifiers = { ...vertical.previewModifiers, ...free };
   return { ...current, beatEffects: state.beatEffects, noObstacles: Boolean(current.noObstacles) || getGameSetupSnapshot().obstaclesEnabled === false, ...vertical.previewModifiers, locked: current.locked };
 }
@@ -1882,7 +1882,7 @@ function admitWorkout(choices) {
   // Lane charts use native XR equipment and renderer pivots. A retained Preview
   // choice after XR exit must not start a webcam/flat directional workout.
   if (choices.lane !== "off" && !menu.xr.active) { say("Lane changes require VR. Enter VR or choose lanes Off."); return false; }
-  const modified = modifiers.speed !== 1 || modifiers.mirror || modifiers.noObstacles || modifiers.noBombs || modifiers.ghostNotes || modifiers.noHop || modifiers.earlySpawn;
+  const modified = modifiers.speed !== 1 || modifiers.mirror || modifiers.ghostNotes || modifiers.noHop;
   return (choices.mode === "flow" && choices.lane === "off" && choices.knees !== true && !modified) || requirePaidWorkout();
 }
 async function selectMode(mode) {
@@ -1916,7 +1916,7 @@ function selectPreviewModifier(key, value) {
   }
   if (!["noObstacles", "noBombs", "oneHanded", "seated", "mirror", "speed", "ghostNotes", "noHop", "earlySpawn", "beatEffects"].includes(key)) return;
   if (key === "beatEffects" && typeof value !== "boolean") return;
-  if (key !== "oneHanded" && key !== "seated" && key !== "beatEffects" && !requirePaidWorkout()) return;
+  if (!["oneHanded", "seated", "beatEffects", "noObstacles", "noBombs", "earlySpawn"].includes(key) && !requirePaidWorkout()) return;
   const { locked, ...current } = previewModifiers();
   vertical.previewModifiers = { ...current, [key]: value };
   if (key !== "beatEffects") try { savePreviewChoices(); } catch { /* Keep the session choice when storage is blocked. */ }
@@ -1945,7 +1945,7 @@ function readPreviewChoices() {
       ...(typeof value.knees === "boolean" && { knees: value.knees }), modifiers };
   } catch { return null; }
 }
-/** Free choices (Flow, one-handed, seated) always restore. Paid choices wait for a paid
+/** Free choices (Flow, one-handed, seated and comfort modifiers) always restore. Paid choices wait for a paid
  * tier: a Free or Guest athlete with a saved Mixed gets Flow and no upsell. */
 function restorePreviewChoices() {
   const paid = paidWorkoutAccess();
@@ -1954,8 +1954,9 @@ function restorePreviewChoices() {
   if (!paid) vertical.restoredPreview = readPreviewChoices();
   const saved = vertical.restoredPreview;
   if (!saved || state.mode !== "menu" || game.getWorkoutModifiersSnapshot().locked) return;
-  const { oneHanded, seated, ...paidModifiers } = saved.modifiers;
+  const { oneHanded, seated, noObstacles, noBombs, earlySpawn, ...paidModifiers } = saved.modifiers;
   vertical.previewModifiers = { ...vertical.previewModifiers, ...(oneHanded !== undefined && { oneHanded }), ...(seated !== undefined && { seated }),
+    ...(noObstacles !== undefined && { noObstacles }), ...(noBombs !== undefined && { noBombs }), ...(earlySpawn !== undefined && { earlySpawn }),
     ...(paid && paidModifiers) };
   if (!paid) { if (saved.mode !== undefined) vertical.previewMode = "flow"; return; }
   if (saved.mode !== undefined) vertical.previewMode = saved.mode;
@@ -1969,7 +1970,8 @@ function savePreviewChoices() {
   // Free and Guest choices change only the free modifiers; saved paid choices wait for a paid tier.
   const prior = paidWorkoutAccess() ? null : readPreviewChoices();
   pickerStorage()?.setItem(previewChoicesKey(), JSON.stringify(prior
-    ? { ...prior, modifiers: { ...prior.modifiers, oneHanded: modifiers.oneHanded ?? null, seated: modifiers.seated === true } }
+    ? { ...prior, modifiers: { ...prior.modifiers, oneHanded: modifiers.oneHanded ?? null, seated: modifiers.seated === true,
+      noObstacles: modifiers.noObstacles === true, noBombs: modifiers.noBombs === true, earlySpawn: modifiers.earlySpawn === true } }
     : { mode: vertical.previewMode, lane: vertical.previewLane ?? vertical.previewLaneXr, knees: vertical.previewKnees, modifiers }));
   // A paid choice supersedes anything still waiting to be restored.
   if (prior) vertical.restoredPreview = readPreviewChoices(); else delete vertical.restoredPreview;
@@ -2130,7 +2132,7 @@ function syncPreviewPreparation() {
     clearPreviewPreparation(); return;
   }
   const choices = previewChoices(), modifiers = previewModifiers();
-  const modified = modifiers.speed !== 1 || modifiers.mirror || modifiers.noObstacles || modifiers.noBombs || modifiers.ghostNotes || modifiers.noHop || modifiers.earlySpawn;
+  const modified = modifiers.speed !== 1 || modifiers.mirror || modifiers.ghostNotes || modifiers.noHop;
   // Same admission as Workout, without opening an upsell or changing the button.
   if (modifiers.locked || (choices.lane !== "off" && !menu.xr.active) ||
       (!paidWorkoutAccess() && (choices.mode !== "flow" || choices.lane !== "off" || choices.knees || modified))) {
