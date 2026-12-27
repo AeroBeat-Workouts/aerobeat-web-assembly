@@ -5591,7 +5591,7 @@ export class AeroGame extends HTMLElement {
     const targets = projectSessionTargets(events, gameplay, nowMs, this.renderEventIndex, timingWindowMs, this.testAutomaticFeedbackEnabled, (presentation==="flow"?setup.flowColliderVolume:setup.boxingColliderVolume).colliderDepthBackward).filter((target)=>setup.obstaclesEnabled||target.kind!=="obstacle").map((target)=>{if(presentation!=="boxing_collider")return target;const family=target.kind==="knee"?"knee":target.kind==="guard"?"guard":target.kind==="punch"?target.family:null;return family&&Object.hasOwn(heightTuning.offsets,family)?{...target,heightWorldY:boxingTargetHeightWorldY(target.cell??target.cells?.[0],family,heightTuning)}:target;});
     // a21gi: the final old-lane note(s) before each left/right lane turn draw as the ">>" chevron with follow-through orbs.
     // lcf: marks come from the whole authored chart (cached per prepared content), never from this frame's visible targets.
-    const laneChangeTargets = authored ? applyLaneChangeFinals(targets, laneChangeMarksFor(authored)) : targets;
+    const laneChangeTargets = authored ? applyLaneChangeFinals(targets, laneChangeMarksFor(authored), Boolean(this.workoutModifiers?.oneHanded)) : targets;
     // p5pr: hit-success aftermath FIFO (assembly-owned) — only resolved HIT
     // outcomes produce entries; misses/obstacles/bombs never appear.
     // 0.0.55 W2: pass the deterministic render event index so Test-mode committed

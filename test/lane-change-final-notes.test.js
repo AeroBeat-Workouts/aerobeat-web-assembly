@@ -50,3 +50,11 @@ test("lcf: whole-chart candidates come from render events of every mode segment"
   ];
   assert.deepEqual(laneChangeNoteCandidates(events), [{ id: "f", kind: "flow", beatCenterMs: 100 }, { id: "p", kind: "punch", beatCenterMs: 200 }]);
 });
+
+test("bxmym: only One-handed marks a directionless Flow final as Any; two hands keep the >> mark", async () => {
+  const { applyLaneChangeFinals } = await import("../src/lane-change-final-notes.js");
+  const marks = new Map([["a", "right"], ["d", "right"], ["p", "right"]]);
+  const targets = [{ id: "a", kind: "flow", direction: null }, { id: "d", kind: "flow", direction: "right" }, { id: "p", kind: "punch", direction: null }];
+  assert.deepEqual(applyLaneChangeFinals(targets, marks).map((t) => /** @type {any} */ (t).laneChangeFinal), [{ turn: "right" }, { turn: "right" }, { turn: "right" }], "two hands: unchanged marks");
+  assert.deepEqual(applyLaneChangeFinals(targets, marks, true).map((t) => /** @type {any} */ (t).laneChangeFinal), [{ turn: "right", any: true }, { turn: "right" }, { turn: "right" }], "One-handed: Any Flow final only");
+});
