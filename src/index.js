@@ -496,6 +496,7 @@ export class AeroGame extends HTMLElement {
     // Child-local opt-in Play diagnostics; never included in public cadence or snapshots.
     this.privatePlayEquipmentCounters = null;
     this.presenterCommitCount = 0;
+    this.presentersHeld = false;
     this.runtimeUiCommitCount = 0;
     this.runtimeUiSignature = "";
     this.contentPresenterSignature = "";
@@ -1154,6 +1155,10 @@ export class AeroGame extends HTMLElement {
           if (choices.speed !== 1 && typeof graph.audio.setPlaybackRate !== "function") throw new Error("Playback speed support is unavailable");
           if (typeof graph.audio.setPlaybackRate === "function") graph.audio.setPlaybackRate(choices.speed);
         }
+        if (this.hostedVr?.afterCompletedSong) {
+          await wait(this.songChangeSlice());
+          if (ownershipBailed || checkOwnership()) return this.getSnapshot();
+        }
         // A paused mode switch is deliberately future-only for the old run. A
         // fresh Play/Test starts at zero, so replace that truncated snapshot
         // with the full chosen chart (including its requested modifiers).
@@ -1199,6 +1204,7 @@ export class AeroGame extends HTMLElement {
               const chart = await graph.content.getSiblingChartEvents(entry.difficultyId);
               const composed = await this.composeSelectedKneeContent({ ...graph.content.getSnapshot(), packageId: chart.packageId, selectedVariant: chart.variant, resolvedEvents: chart.resolvedEvents });
               adaptiveSiblings.set(entry.difficultyId, { difficulty: chart.difficulty, packageId: chart.packageId, resolvedEvents: composed.resolvedEvents });
+              if (this.hostedVr?.afterCompletedSong) await wait(this.songChangeSlice());
             }
           } catch (error) { adaptiveSiblings = null; console.warn("Adaptive difficulty off for this song:", error instanceof Error ? error.message : String(error)); }
           if (ownershipBailed || checkOwnership()) return this.getSnapshot();
@@ -2529,7 +2535,20 @@ export class AeroGame extends HTMLElement {
   /** Between playlist songs in VR only: draw a frame before the next piece of setup work. Recheck ownership after it. */
   async songChangeFrame() {
     const host = this.hostedVr;
-    if (host?.preparing && host.app?.xr?.active) await hostedFrameBreak(host.app);
+    if (host?.preparing && host.app?.xr?.active) { await hostedFrameBreak(host.app); host.lastFrameBreakAt = performance.now(); }
+  }
+
+  /** At a playlist song change, let a frame through once about 8 ms of work has run since the last one (aq9l7). */
+  async songChangeSlice() {
+    const host = this.hostedVr;
+    if (host?.afterCompletedSong && !(performance.now() - host.lastFrameBreakAt < 8)) await this.songChangeFrame();
+  }
+
+  /** Draw the flat page once if its redraws were held during a VR song change (aq9l7). */
+  flushHeldPresenters() {
+    if (!this.presentersHeld) return;
+    this.presentersHeld = false;
+    this.renderPresenters();
   }
 
   /** Check the next song's chart in slices of a few ms with a frame after each, so configuring gameplay is short (aq9l7). Changes no session state. */
@@ -4149,6 +4168,7 @@ export class AeroGame extends HTMLElement {
       if (active() && this.isCurrent(generation, graph) && this.sessionStartRequested && this.activeSessionAction === "start") {
         if (options.hostedOwner) options.hostedOwner.preparing = false;
         this.setMenuOpen(false, { freshSession: true });
+        this.flushHeldPresenters();
       }
     } catch (error) {
       // Hosted cleanup belongs to playInHostedVr's exact owner, never a newer host.
@@ -4669,6 +4689,7 @@ export class AeroGame extends HTMLElement {
     this.hostedVr?.removeVisibility?.();
     this.hostedVr = null; this.hostedFlat = null; this.hostedCompletedAtMs = null; this.hostedCompletion = null;
     this.syncVrButton();
+    this.flushHeldPresenters();
   }
 
   /** Re-attach the element's own canvas if the renderer is still parked in a host scene (flat play, standalone VR). */
@@ -6584,6 +6605,13 @@ export class AeroGame extends HTMLElement {
 
   renderPresenters() {
     if (!this.graph) return;
+    // Nobody sees the flat page while VR prepares the next playlist song: draw it once at the end (aq9l7).
+    if (this.hostedVr?.preparing && this.hostedVr.afterCompletedSong && this.hostedVr.app?.xr?.active) {
+      this.presentersHeld = true;
+      this.syncKneeCalibrationRequirement(this.graph); this.renderRuntimePresentation();
+      return;
+    }
+    this.presentersHeld = false;
     const versionLabel=this.shadowRoot?.querySelector("[data-role='app-version']");if(versionLabel instanceof HTMLElement&&versionLabel.textContent!==appMetadata.packageVersion)versionLabel.textContent=appMetadata.packageVersion;
     this.renderInteractionShell(); this.renderGameSetupControls(); this.renderCameraPoseControls(); this.renderColliderVolumeControls(); this.syncCameraPresentation(); this.syncDebugCameraPresentation();
     const content = this.graph.content.getSnapshot();
