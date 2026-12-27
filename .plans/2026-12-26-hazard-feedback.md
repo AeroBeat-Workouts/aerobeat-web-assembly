@@ -1,6 +1,6 @@
 # Hazard feedback review page
 
-Status: run2 exposed malformed synthetic lane metadata; minimal repair and native-admission regressions pass. Ready for parent rebuild/IWER rerun; desktop sampler rerun pending with parent. Not accepted or published.
+Status: run3 passes ten main desktop hazard cases, then exposes stale simulator calibration on LEFT. Minimal chosen-hand repair and native recalibration regression pass, alongside XR lane metadata repair. Ready for parent full-suite rebuild/rerun and visual review. Not accepted or published.
 Owner: pico/session-06f3d9d1-7928-4bf7-9598-040351850733.
 Bead: aerobeat-web-assembly-8t3we (assigned to owner).
 Branch: review/06f3-hazard-feedback, base c480f087b.
@@ -119,6 +119,20 @@ Related files/components: hazard song and focused test; unchanged native gamepla
 Remaining uncertainty: post-admission built XR behavior.
 
 Repair result: extended focused test into the actual native gameplay coordinator. Before repair all three Off/LEFT/RIGHT cases fail with the exact browser error and requireString stack at native session-coordinator line 493. Added only canonical ids, source candidate fields and authoredBeat to synthetic transitions. After repair hazard and knee suites pass 15/15 (hazard 11/11), including native event-span safety validation for all three hand choices. Syntax and whitespace checks pass. No native XR/input/admission/gameplay logic or supplier pins changed. No build/browser ran in this child. Next: Coordinator rebuilds this commit and runs `QA_MODE=iwer`, then fresh built review; its desktop-only sampler check remains independent.
+
+## Desktop chosen-hand startup diagnosis
+Exact observed failure: run3 passes all ten Flow/Boxing contact/avoid cases, then times out waiting for LEFT playing. Its final snapshot has no native error, correct one_handed_left modifier, paused_tracking at time zero and pauseReason tracking_lost_recalibration_required.
+Expected behavior: changing hand must obtain a fresh measured calibration through the normal native path, then play.
+Execution path: changed handler → restart → native setWorkoutModifiers → input.setActiveHand → invalidateCalibration(active_hand_changed). Native input intentionally retains calibrationId/bounds but sets tracking.freshCalibrationRequired. The review factory tests only calibrationId to choose playing landmarks instead of a T-pose. Thus it keeps generating resting hands forever against retained stale bounds; native recalibration never completes.
+Most likely root cause: simulator treats retained calibration geometry as valid. Native body-grid source confirms invalidateCalibration preserves id/bounds and requires a full T-pose. No native modifier or tracking safety change is needed.
+Alternatives: modifier composition rejection is contradicted by correct selected variant and no native error. Slow frame coverage cannot explain this static zero-time recalibration requirement after successful main cases. XR is not involved.
+Previous fix: per-frame freshness resolved the main hazard coverage failure; it did not address invalidated calibration selection.
+Unknowns: rebuilt chosen-hand startup and later XR calibration still need parent execution.
+Minimal reproduction/verification: calibrate real native input using the actual hazard factory, switch active hand, then keep sampling. A regression must show a fresh native calibration id for both LEFT and RIGHT; it should fail with the current id-only bounds selection.
+Recommended fix: supply no simulator bounds while native tracking.freshCalibrationRequired is true, so existing simulator emits T-pose landmarks until actual calibration succeeds. Keep all native hand semantics, safety and scoring intact.
+Debugging record: Problem: chosen-hand restart stalls. Observed symptom: paused_tracking/recalibration_required at zero. Root cause: retained id mistaken for valid calibration. Evidence: proof3 snapshot and native invalidateCalibration. Failed approaches: no previous repair of this failure. Corrective action: respect freshCalibrationRequired in local simulator bounds selection. Verification: native input recalibration Off→LEFT→RIGHT, then full built suite. Related files: hazard main/focused tests. Remaining uncertainty: built startup.
+
+Repair result: the real hazard service-graph factory is exercised with native body-grid input and measured simulator frames. Before repair initial both-hand calibration passes but LEFT remains freshCalibrationRequired=true. After the one-line bounds correction, Off→LEFT→RIGHT each measures a distinct calibration id without changing native state externally. Focused hazard+knee tests pass 16/16 (hazard 12/12); syntax and diff checks pass. Parent's next executable check is a single full desktop+IWER run of this updated artifact; no need to rerun main ten cases as a separate experiment. All rebuilt startup, XR and visual acceptance remains parent-owned.
 
 ## Sidebar contrast follow-up
 Coordinator's visual review of actual proof1 desktop Flow wall screenshot found the three small introductory/instruction paragraphs too pale on the light sidebar. Implementation Lead read that screenshot and confirmed the mismatch. Local `#panel small` color now uses dark muted blue-gray `#3d5966` instead of `#a9c1cc`; layout and other controls are unchanged. This fixes only observed text contrast, not a redesign. Source whitespace check passes; rebuilt visual confirmation remains with the Coordinator. Do not transport source or rebuild while its serial desktop run3 is active.

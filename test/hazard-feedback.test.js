@@ -6,6 +6,7 @@ import { createHazardSong, silentWav, songMs, packageId } from "../src/hazard-fe
 import { createAuthoredTransitionTimeline } from "../src/authored-transition-timeline.js";
 import { prepareAuthoredTransitionContent } from "../src/authored-transition-runtime.js";
 import { createAeroGameplaySessionCoordinator } from "@aerobeat/web-gameplay";
+import { createAeroBodyGridService } from "@aerobeat/web-input";
 import { createHazardAthlete } from "../src/hazard-feedback/hands.js";
 import { createSimulatedAthlete } from "../src/knee-tuning/hands.js";
 
@@ -55,6 +56,34 @@ for (const hand of ["left", "right"]) test(`native ${hand} one-handed compositio
   assert.ok(events.find(event => event.centerTimestampMs === 20000));
   assert.ok(events.find(event => event.centerTimestampMs === 30000));
   assert.ok(events.filter(event => [20000, 30000].includes(event.centerTimestampMs)).some(event => event.authoredBeat.type === `straight_${hand}`), "wrong-way hook becomes the real chosen-hand jab");
+});
+test("actual hazard factory supplies a fresh native T-pose after each chosen-hand change", async t => {
+  const source = await readFile(new URL("../src/hazard-feedback/main.js", import.meta.url), "utf8");
+  const marker = "game.serviceGraphFactory = ";
+  const factory = source.slice(source.indexOf(marker) + marker.length, source.indexOf('\ndocument.querySelector("main")')).trim().replace(/;$/, "");
+  const input = createAeroBodyGridService();
+  t.after(() => input.destroy());
+  const nativeGraph = { input, audio: { getClockSnapshot: () => ({ positionSeconds: 0 }) } };
+  const localSong = { mode: () => "boxing", chartFor: () => [], content: {}, authoring: {} };
+  const makeFactory = new Function("createAeroGameServiceGraph", "createHazardAthlete", "song", "state", `return ${factory}`);
+  const graph = makeFactory(() => nativeGraph, createHazardAthlete, localSong, { contact: false })({});
+  let now = 0;
+  t.mock.method(performance, "now", () => now);
+  await graph.cv.start();
+  t.after(() => graph.cv.stop());
+  let previousId = null;
+  for (const hand of [null, "left", "right"]) {
+    input.setActiveHand(hand);
+    for (let frame = 0; frame < 150; frame++) {
+      now += 33;
+      input.processPoseSample(graph.cv.getLatestPoseFrame(), { sourceAspectRatio: 4 / 3, sourceChangeId: 1 });
+    }
+    const snapshot = input.getSnapshot();
+    assert.equal(snapshot.tracking.freshCalibrationRequired, false, `${hand ?? "both"} obtains measured calibration`);
+    assert.ok(snapshot.calibration.calibrationId);
+    assert.notEqual(snapshot.calibration.calibrationId, previousId, "hand change must measure a new calibration");
+    previousId = snapshot.calibration.calibrationId;
+  }
 });
 test("actual VR click handler rejects handled native failure instead of announcing success", async () => {
   const source = await readFile(new URL("../src/hazard-feedback/main.js", import.meta.url), "utf8");

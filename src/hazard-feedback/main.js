@@ -13,7 +13,7 @@ const game = new AeroGame();
 game.serviceGraphFactory = options => {
   const graph = createAeroGameServiceGraph(options);
   const athlete = createHazardAthlete({ mode: song.mode, contact: () => state.contact, nowMs: () => graph.audio.getClockSnapshot().positionSeconds * 1000,
-    bounds: () => { const calibration = graph.input.getSnapshot().calibration; return calibration.calibrationId ? calibration.bounds : null; }, notes: song.chartFor });
+    bounds: () => { const { calibration, tracking } = graph.input.getSnapshot(); return calibration.calibrationId && !tracking.freshCalibrationRequired ? calibration.bounds : null; }, notes: song.chartFor });
   return Object.freeze({ ...graph, content: song.content, authoring: song.authoring, cv: athlete.cv, video: athlete.video });
 };
 document.querySelector("main").append(game);
