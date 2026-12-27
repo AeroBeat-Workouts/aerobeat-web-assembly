@@ -1,5 +1,7 @@
 # Latest shared-screen release candidate
 
+**Dec 27, 5:09 AM ET — Guest camera and signed logout are distinct.** Renderer 6vu.2 #66 is closed: installed 1VxBbRDA with a simulated camera measured calibration, returned Home automatically and entered Flow Easy (`.review/avatar-6mp/webcam/run2.log`). The separate signed logout gap belongs to renderer 6vu. bb75 accepted deferral until the next authorized account 3 use. Do not retry now. The held calibration changes have no file overlap with the latest selection and Home changes. A new UI pin will still be needed before installation.
+
 **Dec 27, 5:05 AM ET — Installed client checks passed.** 81cf / 0ruxr #1380. Latest remains DzUbiRsC. Next: confirm remaining webcam Results #459 coverage with 1916. At 5:06 AM ET 35d5 confirmed the observed selection resets predate the rotation fix (`phone-proof-driver/signed05.md`, base CgsVnhgk vs v7Xe7s0u). Privacy held on both. Candidate landscape Home scroll was not measured. Track resets separately under P2 irbkq. Desktop and emulated VR comparison assigned to 35d5 on B4. Webcam calibration publication still awaits desktop approval. Cookie remains stopped.
 
 - #458: 1916 opened Song Personal on desktop. Empty history showed “No results yet”; Fever showed 46,650 and four completions. Expert+ and BeatSaver remained after switching to Boxing. See `.review/song1916/installed-DzUbiRsC`.
