@@ -1680,9 +1680,10 @@ for (const xr of [false, true]) for (const reason of ['initial_start', 'manual_r
   }
   for (const [digit, at, progress] of [[3, 100, 0], [3, 600, 1/6], [2, 1100, 1/3], [2, 1600, .5], [1, 2100, 2/3], [1, 3000, 2.9/3]]) {
     c.probe.syncFlatGameplay(frame(digit, at)); f.menu.tick();
-    assert.equal(c.round5Host.route, xr ? 'playing' : 'paused');
+    const laneSign = xr || reason === 'initial_start';
+    assert.equal(c.round5Host.route, laneSign ? 'playing' : 'paused');
     assert.equal(c.game.hostedXrHudVisible, false);
-    if (xr) assert.equal(c.flatUi.view.resumeCountdown, undefined, 'no duplicate pause plate');
+    if (laneSign) assert.equal(c.flatUi.view.resumeCountdown, undefined, 'no duplicate pause plate');
     else {
       assert.equal(c.flatUi.view.resumeCountdown.label, String(digit));
       assert.equal(c.flatUi.view.resumeCountdown.progress, progress);
@@ -1690,6 +1691,20 @@ for (const xr of [false, true]) for (const reason of ['initial_start', 'manual_r
   }
   c.probe.syncFlatGameplay({ session: { state: 'playing' } });
   assert.equal(c.round5Host.route, 'playing'); assert.equal(c.flatUi.view.resumeCountdown, undefined);
+});
+
+test('webcam start retires preparation on the first digit, not on tracking recovery', () => {
+  const f = fixture(), { context: c } = f, run = runFixture(f);
+  c.probe.syncFlatGameplay({ session: { state: 'paused_tracking' } });
+  assert.equal(c.round5Host.route, 'between');
+  const preparation = run.preparation = { status: 'loading' };
+  const count = reason => c.probe.syncFlatGameplay({ session: { state: 'countdown' }, countdown: { reason, value: 3, timestampMs: 100 } });
+  count('tracking_resume');
+  assert.equal(c.round5Host.route, 'between');
+  count('initial_start');
+  assert.equal(c.round5Host.route, 'playing');
+  assert.equal(c.flatUi.view.resumeCountdown, undefined);
+  assert.equal(run.preparation, preparation);
 });
 
 test('Pause projects whole audio steps without rewriting saved gains and round-trips each channel', () => {

@@ -999,8 +999,8 @@ function syncBetween(gameplay) {
   const value = counting && typeof countdown?.value === "number" && Number.isFinite(countdown.value) && countdown.value >= 0 ? countdown.value : undefined;
   const resumeCountdown = playCountdown(gameplay, flatUi.view?.resumeCountdown);
   if (resumeCountdown) {
-    // XR draws the digit on the lane sign, not on a second pause plate.
-    if (run.xr) showXrCountdown();
+    // Starts and XR resumes use the lane sign, not a second pause plate.
+    if (run.xr || countdown.reason === 'initial_start') showXrCountdown();
     else showFlatGameplay("paused", { ...flatGameView(), busy: true, resumeCountdown });
     return true;
   }
@@ -1019,9 +1019,9 @@ function syncBetween(gameplay) {
 function syncFlatGameplay(gameplay = flatUi.session) {
   if (!gameRunActive() || flatUi.run !== state.run || flatUi.map !== state.run.map || state.run.exiting) return;
   if (gameplay !== undefined) flatUi.session = gameplay;
-  // Native VR can render the first digit before the start promise resolves.
+  // The lane sign can render the first digit before the start promise resolves.
   // Retire the preparation card on that frame, without ending preparation.
-  if (state.run.xr && state.run.preparation && gameplay?.countdown?.reason === 'initial_start' && playCountdown(gameplay)) {
+  if (state.run.preparation && gameplay?.countdown?.reason === 'initial_start' && playCountdown(gameplay)) {
     showXrCountdown();
     return;
   }
