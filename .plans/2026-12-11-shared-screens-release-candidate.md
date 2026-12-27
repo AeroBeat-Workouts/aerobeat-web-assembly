@@ -1,5 +1,13 @@
 # Latest shared-screen release candidate
 
+**Dec 27, 5:36 PM ET — Three separate Latest installs approved, none served yet.** Chip slot 2 has a quiet window from bb75. Resume the Fever transfer from supplier three when load is under 5. Build, test, install and compare served files for each step in order. Keep the release hold.
+
+1. Fever ra5vg #2460: e36b1f25a with UI 6522241 preserves Seated removal. The combined UI patch matches 62230f56b. ca01 owns the first-entry control after the window.
+2. Webcam pacing bv3e8: 004190441 matches the reviewed patch through b645745ce. Send the served revision to 35d5 for desktop checks.
+3. Webcam hands t40nt.1: 77a2f6e4f carries only the content pin from 04257cb13, not its old plan. Validate content f991d31b5 and notify 4e22 for installed proof.
+
+Earlier owner checks: transition continuity passed on a copy of N852Qqps, not a speed test. Portrait and grip passed on BfnusZa5. Seated proof remains with 06f3.
+
 **Dec 27, 5:08 PM ET — Seated removed on Latest Game.** Assembly 95211db7b and UI 2fccf3c serve Cr-V8Nw3. The source and test changes match the reviewed build. Six suites passed 390 cases with one skip and no failures. All four served files matched, and the pause cleared. See `.review/font27/seated-build.log` and `seated/edge.log`. 06f3 has the installed check. Chip slot 2 returned to 4e22 before ca01. Removed the temporary source snapshot and cache, preserving browser evidence.
 
 **Dec 27, 4:59 PM ET — Three earlier separate installs.** Each matched all four served files and cleared its pause. Installed gameplay checks belong to the notified owners; these are not headset performance claims.
