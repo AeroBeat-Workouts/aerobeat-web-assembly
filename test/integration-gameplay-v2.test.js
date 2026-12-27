@@ -900,8 +900,10 @@ test('j5wxz: a lock-step (Radio) run has no Skip song on Up Next and no Next son
       assert.ok(pausedSolo.find('pause-next'));
       assert.equal(pausedRadio.find('pause-next'), undefined);
       assert.ok(!pausedRadio.draw().painted.includes('Next song'));
-      const a = where(pausedSolo), b = where(pausedRadio);
-      delete a['pause-next'];
+      const a = where(pausedSolo), b = where(pausedRadio), panel = pausedRadio.find('pause-panel');
+      // Recalibrate, alone in its row, is centred on the panel at its row height; the rest keep their places.
+      assert.equal(b['pause-recalibrate'][0], Math.round(panel.x)); assert.equal(b['pause-recalibrate'][1], a['pause-recalibrate'][1]);
+      delete a['pause-next']; delete a['pause-recalibrate']; delete b['pause-recalibrate'];
       assert.deepEqual(b, a, 'Pause keeps every other control where it was');
     } finally { pausedSolo.cleanup(); pausedRadio.cleanup(); }
   }
