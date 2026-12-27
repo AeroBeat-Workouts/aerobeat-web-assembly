@@ -43,7 +43,7 @@ export function renderOnboardingV2(kit,route,initial,actions) {
       status:view.error||view.status||null,notice:null,progress:view.progress??null,
       locked:view.continueEnabled===true&&view.progress===1,noticeAction:null};
     if(kind==='tracking'||kind==='calibration')return {...base,view:kind,title:route==='setup-vr'?'VR setup':'Webcam setup',subtitle:null,
-      status:view.error||view.status||null,notice:null,progress:view.progress??null,locked:kind==='tracking'?null:view.continueEnabled??null,
+      status:stalled?"We can't see you yet.":view.error||view.status||null,notice:null,progress:view.progress??null,locked:kind==='tracking'?null:view.continueEnabled??null,
       noticeAction:null,...(kind==='tracking'?{tracking:view.tracking}:{} )};
     if(kind==='notice')return view.under13Notice?{headline:'You need to be 13 or older to have an AeroBeat account.',detail:'You can keep playing as a guest.'}:
       {headline:view.happyBirthday===true?'Happy Birthday!':'Is this date correct?',detail:[`${MONTHS[view.month-1]??''}${view.day==null?'':` ${view.day},`} ${view.year??''}`,view.error].filter(Boolean).join('\n')};
@@ -95,8 +95,23 @@ export function renderOnboardingV2(kit,route,initial,actions) {
     if(message)shell?.toast(message);
   }
   const ceremony=()=>mode()==='calibration'&&view.autoReturn===true&&!view.error;
+  // The host already refreshes framing while it waits for a native measurement.
+  // One short status line: the calibration body pages longer copy behind its arrows, and Back carries the action.
+  // That wait is the busy native request itself, so busy does not stop the timer; saving does.
+  let waitingSince,stalled=false;
+  function updateWait(){
+    const waiting=route==='setup-webcam'&&ceremony()&&!view.saving&&!view.continueEnabled&&!(view.progress>0);
+    const now=performance.now();
+    waitingSince=waiting?(waitingSince??now):null;
+    stalled=waitingSince!==null&&now-waitingSince>=20000;
+  }
   function buildChrome(){
     chrome.forEach(p=>kit.remove(p));chrome=[];controls=[];
+    // A stalled first-run webcam measurement gets the common bottom-nav panel behind Back for contrast.
+    if(stalled){
+      shell=buildOnboarding(ctx,{step:null,nextLabel:null});kit.remove(shell.back);chrome.push(...shell.parts.filter(p=>p!==shell.back));
+      button('back','Back',()=>invoke(actions.back),()=>!view.saving,'left');return;
+    }
     if(route==='setup'||ceremony()||(mode()==='birthday'&&view.editing))return;
     const step=account&&!view.editing&&(view.accountCreation===true||immersiveSignup())?route:null;
     shell=buildOnboarding(ctx,{step,steps:STEPS,nextLabel:null});
@@ -119,7 +134,7 @@ export function renderOnboardingV2(kit,route,initial,actions) {
   }
   // The pre-shell has no header: its space carries the 3D logo. Test kits without a mesh host skip it.
   const titled=route==='setup'&&Boolean(kit.ctx.addRender);
-  function signature(){const g=onboardingGeometry(kit.menu);return JSON.stringify([mode(),ceremony(),g.w,g.navY,view.returning,view.step,view.accountCreation,view.editing,view.confirming,view.under13Notice,view.saving]);}
+  function signature(){const g=onboardingGeometry(kit.menu);return JSON.stringify([mode(),ceremony(),stalled,g.w,g.navY,view.returning,view.step,view.accountCreation,view.editing,view.confirming,view.under13Notice,view.saving]);}
   const titleKit=titled?titledKit(kit):null;
   function install(){
     body?.remove();
@@ -134,11 +149,11 @@ export function renderOnboardingV2(kit,route,initial,actions) {
     body=factory(ctx,{model:model(),actions:kind==='setup-mouse'?{}:bodyActions});buildChrome();shape=signature();
     if(revealed){body.reveal(revealOptions);kit.reveal(chrome,revealOptions);}
   }
-  install();
+  updateWait();install();
   const logo=titled?titleLogo(titleKit):null;
   // Android XR headsets are only recognised once the browser reports its form factor.
   if(route==='setup')void arDevice.ready.then(()=>{if(!removed){body.update(model());logo?.update();}});
-  return {get parts(){return [...body.parts,...chrome];},update(next){if(removed)return;view=next??view;
+  return {get parts(){return [...body.parts,...chrome];},update(next){if(removed)return;view=next??view;updateWait();
       if(signature()!==shape)install();else{body.update(model());controls.forEach(([p,allowed])=>setOnboardingEnabled(kit,p,allowed()));}logo?.update();showFeedback();},
     reveal(options){if(!removed){revealed=true;revealOptions=options;body.reveal(options);kit.reveal(chrome,options);logo?.play();showFeedback();}},
     remove(){if(removed)return;removed=true;logo?.remove();body.remove();chrome.forEach(p=>kit.remove(p));chrome=[];controls=[];}};
