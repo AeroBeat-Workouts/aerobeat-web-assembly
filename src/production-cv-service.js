@@ -17,6 +17,10 @@ export function createLockedProductionCvService(options) {
   let lifecycleState = "idle";
   let generation = 0;
   let timer = 0;
+  let frameCallback = null;
+  let nextAllowed = 0;
+  let frameReady = false;
+  const interval = Math.ceil(1000 / targetFps);
   let activeSource = null;
   /** @type {Promise<void>|null} */ let loading = null;
   let loadingGeneration = -1;
@@ -76,7 +80,8 @@ export function createLockedProductionCvService(options) {
       finally { if (loading === operation) loading = null; }
       if (token !== generation || lifecycleState === "disposed") return;
       activeSource = normalized; lifecycleState = "running";
-      timer = globalThis.setInterval(() => { void estimate(token); }, Math.ceil(1000 / targetFps));
+      globalThis.document?.addEventListener?.('visibilitychange', visibilityChanged);
+      visibilityChanged();
     },
     async stop() { if (disposeOperation) { await disposeOperation; return; } if (lifecycleState !== "disposed") stopCurrent(); },
     async dispose() {
@@ -133,10 +138,18 @@ export function createLockedProductionCvService(options) {
   async function estimate(token) {
     if (inFlight) { droppedFrameCount += 1; return; }
     const source = activeSource;
-    if (token !== generation || lifecycleState !== "running" || !source || !source.isFrameAvailable()) return;
+    if (token !== generation || lifecycleState !== "running" || !source || globalThis.document?.hidden) return;
+    cancelWake();
+    nextAllowed = now() + interval;
+    if (!source.isFrameAvailable()) { schedule(token); return; }
     submittedFrameCount += 1;
     const operation = runEstimate(token, source); inFlight = operation;
-    try { await operation; } finally { if (inFlight === operation) inFlight = null; }
+    // Notice a presentation during inference, not just the first one after it.
+    if (lifecycleState === 'running') watchFrame(token);
+    try { await operation; } finally {
+      if (inFlight === operation) inFlight = null;
+      schedule(token);
+    }
   }
 
   /** @param {number} token @param {ReturnType<typeof normalizeSource>} source */
@@ -250,7 +263,41 @@ export function createLockedProductionCvService(options) {
 
   /** @template T @param {()=>T|Promise<T>} operation @returns {Promise<T>} */
   function enqueueAdapter(operation) { const queued = adapterQueue.then(operation, operation); adapterQueue = queued.catch(() => {}); return queued; }
-  function stopTimer() { if (timer) globalThis.clearInterval(timer); timer = 0; }
+  function cancelWake() {
+    globalThis.clearTimeout(timer);
+    if (frameCallback !== null) activeSource.frameSource.cancelVideoFrameCallback?.(frameCallback);
+    frameCallback = null;
+    frameReady = false;
+  }
+  function stopTimer() {
+    cancelWake();
+    globalThis.document?.removeEventListener?.('visibilitychange', visibilityChanged);
+  }
+  function visibilityChanged() {
+    cancelWake();
+    schedule(generation);
+  }
+  function watchFrame(token) {
+    const video = activeSource.frameSource;
+    if (!video.requestVideoFrameCallback) return;
+    const id = video.requestVideoFrameCallback(() => {
+      if (token !== generation || frameCallback !== id) return;
+      frameCallback = null;
+      frameReady = true;
+      schedule(token);
+    });
+    frameCallback = id;
+  }
+  function schedule(token) {
+    if (token !== generation || lifecycleState !== 'running' || inFlight || globalThis.document?.hidden) return;
+    globalThis.clearTimeout(timer);
+    // Fall back to the available video if a browser stops reporting presentations.
+    const deadline = nextAllowed + (!frameReady && frameCallback !== null ? interval : 0);
+    timer = globalThis.setTimeout(() => {
+      if (now() < nextAllowed) schedule(token);
+      else void estimate(token);
+    }, Math.max(0, Math.ceil(deadline - now())));
+  }
 }
 
 /** @param {HTMLVideoElement} video @param {{sourceId?:string,mirrored?:boolean}} surface */
