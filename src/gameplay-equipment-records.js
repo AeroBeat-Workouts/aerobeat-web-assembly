@@ -9,8 +9,17 @@ import {
 } from "@aerobeat/web-contracts";
 import { validateEquipmentConfig } from "./equipment-config.js";
 import { equipmentConfigDefaults } from "./equipment-config-defaults.js";
+import { xrHeldSaberLocalTurn } from "./xr-equipment-source.js";
 
 const IDENTITY_QUATERNION = Object.freeze({ x: 0, y: 0, z: 0, w: 1 });
+/**
+ * Webcam athletes hold their fists as if gripping a Quest 3 controller (uo78l), so the field's
+ * orientation is the implied controller grip and the saber takes VR's held-controller turn about it.
+ * @param {"left"|"right"} hand @param {Readonly<{x:number,y:number,z:number,w:number}>} fieldOrientation perHand base * field target
+ */
+export function webcamHeldSaberOrientation(hand, fieldOrientation) {
+  return multiplyEquipmentQuaternions(fieldOrientation, xrHeldSaberLocalTurn(hand));
+}
 
 /**
  * Resolve the only per-frame equipment pose records. Their anchors remain in
@@ -51,7 +60,7 @@ export function gameplayEquipmentRecords(menuOpen, session, input, mode, boxingS
     if (mode === "flow") {
       const target = flowQuaternionTargets?.[hand]?.orientation;
       if (!target || ![target.x,target.y,target.z,target.w].every(Number.isFinite)) return [];
-      orientation = multiplyEquipmentQuaternions(equipmentEulerDegreesToQuaternion(base.rotationEulerDeg), target);
+      orientation = webcamHeldSaberOrientation(hand, multiplyEquipmentQuaternions(equipmentEulerDegreesToQuaternion(base.rotationEulerDeg), target));
     } else {
       const animated = boxingStateOrientations?.[hand] ?? IDENTITY_QUATERNION;
       orientation = multiplyEquipmentQuaternions(equipmentEulerDegreesToQuaternion(base.rotationEulerDeg), animated);
