@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**Dec 27, 3:30 PM ET — Chip quiet window.** Slot 2 returned to 4e22. No new Chip work until bb75 explicitly clears the installed Pro check. Then rerun theme switches with the corrected synthetic Friends handle response, compare Aqua and check UI geometry before staging CnxTRTNI. No further installs yet.
+
+Source queue after fonts: saber cd9c4b065, then Radio 7431c50db with UI 5ee97bb. Pushed and verified matching product patches, including the phone fix from 5c6086da9 and 9397bc5. Both still require staged checks. Use the offline Radio lockstep check with Intel graphics on desktop, phone and emulated VR. Notify 5824 and da7f after their separate installs.
+
 **Dec 27, 3:18 PM ET — 41lzj live.** After fresh review and bb75 GO, installed a710bfd47 with unchanged UI 1c38e6c. All four served files matched BjmESxMs and the pause cleared (`.review/change27n/`). Slot 2 returned to 4e22 for installed Pro.
 
 Next: onq0l/sc3p restacked at 0b6851ec7 and UI 09bfea3. Reviewer e3072e60 gave local cold Setup GO for CnxTRTNI. All four screenshots and draw records in `.review/font27/current/` show Aqua Sans on Aqua and New Year’s, Selawik on Aero and Winter. Signed fixture timed out reaching Home after Mouse Next. On slot return inspect route and errors, finish switch checks, Aqua comparisons, UI geometry and guarded transfer before bb75 GO. Then uo78l, then Radio yaseo/j5wxz after da7f’s phone spacing adjustment and staged checks.
