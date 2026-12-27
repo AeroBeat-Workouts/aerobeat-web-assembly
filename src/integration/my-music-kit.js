@@ -11,7 +11,7 @@
 // Signed-in athletes can browse and play Songs, My playlists and Shared with me.
 // Add song, New playlist, Share and Try again are free, subject to actual service limits.
 // A guest (null) gets a sign-in note.
-import { T, rr, SOFT, C } from "./kit/adapter.js";
+import { T, rr, SOFT, C, FONT } from "./kit/adapter.js";
 import { REMOVED_SONG_TEXT, isRemovedSong } from "./dmca-ui.js";
 
 /**
@@ -64,7 +64,7 @@ const clampPage = (/** @type {number} */ p, /** @type {number} */ n, /** @type {
 // ---- small drawing helpers on top of the adapter's T/rr --------------------------------------------
 /** A sunlit status pill; returns its width. @param {CanvasRenderingContext2D} g @param {string} s @param {number} right @param {number} y @param {number} size @param {string} fill */
 function pill(g, s, right, y, size, fill) {
-  g.save(); g.font = `700 ${size}px Aqua Sans`; const w = g.measureText(s).width + size * 1.3, h = Math.round(size * 1.8); g.restore();
+  g.save(); g.font = `700 ${size}px ${FONT}`; const w = g.measureText(s).width + size * 1.3, h = Math.round(size * 1.8); g.restore();
   rr(g, right - w, y, w, h, h / 2); g.fillStyle = fill; g.fill();
   T(g, s, right - w / 2, y + h / 2 + size * 0.36, { size, align: "center" });
   return w;

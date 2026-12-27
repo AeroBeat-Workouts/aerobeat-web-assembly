@@ -54,7 +54,7 @@ import { settingsFamilyAction } from "./settings-family-v2.js";
 import { ownBirthday, birthdayDateError, birthdayPayload, stepBirthdayDay, isLocalBirthday } from "./birthday.js";
 import { createKitHost } from "./kit/adapter.js";
 import { createRound5Host } from "./round5-host.js";
-import { createMenuKit, attachSharedMenuFraming } from "./home-kit.js";
+import { bindMenuTypeface, createMenuKit, attachSharedMenuFraming } from "./home-kit.js";
 import { menuCovers } from './menu-covers.js';
 import { workoutVideo } from './workout-video.js';
 import { renderHomeV2, renderWeeklyGoal } from "./home-v2.js";
@@ -421,6 +421,7 @@ const switcher = createThemeSwitcher({
     if (menu !== m || m.destroyed || !m.xr?.active) return false;
     await m.switchTheme(theme, () => {
       game.setThemeKit(themeKits[theme.id]);
+      bindMenuTypeface(theme);
       syncKitTheme();
       showRound5(vertical.route);
     });
@@ -456,6 +457,7 @@ const switcher = createThemeSwitcher({
     // The switcher has destroyed the old menu/app. Retire its overlays (including pending
     // playlist reads) and rebind the shared host before any new-menu update can draw Friends.
     overlays?.destroy(); overlays = null;
+    bindMenuTypeface(theme);
     kitHost?.setMenu(m);
     menu = m;
     imageRefreshApp = null; pumpImages(); // A replaced app never emits the update the queue waits for.
