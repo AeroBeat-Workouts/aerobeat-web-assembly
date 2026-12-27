@@ -19,6 +19,54 @@ for (const [width,height,w,h] of [[640,360,480,270],[720,1280,270,480],[320,240,
     const pose = {landmarks:[{x:.1,y:.8}]};
     resolve(pose); await tick(0);
     assert.equal(cv.getLatestPoseFrame(),pose);
+    assert.equal(cv.getStatus().resizePath,width===w ? 'none' : 'canvas-480');
+    video.videoWidth = 320; video.videoHeight = 240;
+    video.callback(); await tick(67);
+    assert.equal(cv.getStatus().resizePath,'none');
+  });
+}
+
+test('timer alone caps fast estimates and waits for slow ones', async t => {
+  const {video,pending,start,tick,cv} = fixture(t);
+  video.requestVideoFrameCallback = undefined;
+  await start(); await tick(0);
+  pending[0].resolve({}); await tick(0); await tick(66);
+  assert.equal(pending.length,1);
+  await tick(1); await tick(200);
+  assert.equal(pending.length,2);
+  assert.equal(cv.getStatus().droppedFrameCount,0);
+  pending[1].resolve({}); await tick(0); await tick(0);
+  assert.deepEqual(pending.map(p=>p.start),[0,67,267]);
+});
+
+test('watchdog skips frozen, paused and ended frames until playback advances', async t => {
+  const {video,pending,start,tick} = fixture(t);
+  video.currentTime = 0;
+  await start(); await tick(0);
+  pending[0].resolve({}); await tick(0); await tick(134);
+  video.currentTime = 1; video.paused = true; await tick(67);
+  video.paused = false; video.ended = true; await tick(67);
+  assert.equal(pending.length,1);
+  video.ended = false; await tick(67);
+  assert.equal(pending.length,2);
+});
+
+for (const reason of ['stop','detection error']) {
+  test(`restart after ${reason} accepts the first frame again`, async t => {
+    const {video,pending,start,tick,cv} = fixture(t);
+    video.currentTime = 1;
+    await start(); await tick(0);
+    if (reason === 'stop') {
+      await cv.stop(); pending[0].resolve({});
+    } else pending[0].reject(new Error('detection failed'));
+    await tick(0); await tick(200);
+    assert.equal(cv.getStatus().lifecycleState,reason === 'stop' ? 'stopped' : 'error');
+    assert.equal(video.callback,null);
+    assert.equal(pending.length,1);
+    await start(); await tick(0);
+    pending[1].resolve({}); await tick(0);
+    assert.equal(cv.getStatus().poseFrameCount,1);
+    assert.equal(cv.getStatus().error,null);
   });
 }
 
@@ -37,7 +85,7 @@ function fixture(t) {
   const adapter = {
     async load() {},
     estimateNormalizedPoseFrame(frame, options) {
-      return new Promise(resolve => pending.push({frame, options, resolve, start:Date.now()}));
+      return new Promise((resolve,reject) => pending.push({frame, options, resolve, reject, start:Date.now()}));
     }
   };
   const cv = createLockedProductionCvService({poseAdapter:adapter, now:Date.now});

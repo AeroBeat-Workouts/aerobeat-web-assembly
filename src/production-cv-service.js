@@ -19,7 +19,8 @@ export function createLockedProductionCvService(options) {
   let timer = 0;
   let frameCallback = null;
   let nextAllowed = 0;
-  let frameReady = false;
+  let lastMediaTime = NaN;
+  let resizePath = 'none';
   const interval = Math.ceil(1000 / targetFps);
   let activeSource = null;
   /** @type {CanvasRenderingContext2D|null} */ let scaler = null;
@@ -128,7 +129,7 @@ export function createLockedProductionCvService(options) {
         serviceId: "aero.cv.pose", lifecycleState, running: lifecycleState === "running", sourceKind: "live-camera",
         sourceId: activeSource?.sourceId ?? "aero.mediapipe.live", mirrored: activeSource?.mirrored ?? true,
         selectedVendorId: adapter?.vendorId ?? null, selectedBackendId: "mediapipe", requestedBackendId: "mediapipe",
-        providerId: "cpu-wasm", executionLocation: "worker", gameplaySource: "measured", resizePath: scaler ? 'canvas-480' : 'none',
+        providerId: "cpu-wasm", executionLocation: "worker", gameplaySource: "measured", resizePath,
         submissionCadenceTargetFps: targetFps, submittedFrameCount, poseFrameCount, droppedFrameCount,
         latestPoseTimestampMs: latestPoseFrame?.timestampMs ?? null, error: lastError
       });
@@ -136,13 +137,19 @@ export function createLockedProductionCvService(options) {
   });
 
   /** @param {number} token */
-  async function estimate(token) {
+  async function estimate(token, scheduled = false) {
     if (inFlight) { droppedFrameCount += 1; return; }
     const source = activeSource;
     if (token !== generation || lifecycleState !== "running" || !source || globalThis.document?.hidden) return;
     cancelWake();
     nextAllowed = now() + interval;
     if (!source.isFrameAvailable()) { schedule(token); return; }
+    const {paused, ended, currentTime} = source.frameSource;
+    if (scheduled && (paused || ended || (Number.isFinite(currentTime) && currentTime === lastMediaTime))) {
+      schedule(token);
+      return;
+    }
+    lastMediaTime = currentTime;
     submittedFrameCount += 1;
     const operation = runEstimate(token, source); inFlight = operation;
     // Notice a presentation during inference, not just the first one after it.
@@ -173,6 +180,7 @@ export function createLockedProductionCvService(options) {
           scaler.drawImage(video, 0, 0, frameWidth, frameHeight);
         }
       }
+      resizePath = input === video ? 'none' : 'canvas-480';
       const frameSource = worker ? createTransferFrame(input, timestampMs) : input;
       const frame = await enqueueAdapter(() => adapter.estimateNormalizedPoseFrame(frameSource, { sourceId: source.sourceId, timestampMs, mirrored: source.mirrored, flipHorizontal: false, frameWidth, frameHeight }));
       validateLockedExecutionTelemetry(adapter?.getExecutionTelemetry?.());
@@ -282,9 +290,10 @@ export function createLockedProductionCvService(options) {
     globalThis.clearTimeout(timer);
     if (frameCallback !== null) activeSource.frameSource.cancelVideoFrameCallback?.(frameCallback);
     frameCallback = null;
-    frameReady = false;
   }
   function stopTimer() {
+    lastMediaTime = NaN;
+    resizePath = 'none';
     scaler = null;
     cancelWake();
     globalThis.document?.removeEventListener?.('visibilitychange', visibilityChanged);
@@ -299,7 +308,6 @@ export function createLockedProductionCvService(options) {
     const id = video.requestVideoFrameCallback(() => {
       if (token !== generation || frameCallback !== id) return;
       frameCallback = null;
-      frameReady = true;
       schedule(token);
     });
     frameCallback = id;
@@ -308,10 +316,10 @@ export function createLockedProductionCvService(options) {
     if (token !== generation || lifecycleState !== 'running' || inFlight || globalThis.document?.hidden) return;
     globalThis.clearTimeout(timer);
     // Fall back to the available video if a browser stops reporting presentations.
-    const deadline = nextAllowed + (!frameReady && frameCallback !== null ? interval : 0);
+    const deadline = nextAllowed + (frameCallback !== null ? interval : 0);
     timer = globalThis.setTimeout(() => {
       if (now() < nextAllowed) schedule(token);
-      else void estimate(token);
+      else void estimate(token, true);
     }, Math.max(0, Math.ceil(deadline - now())));
   }
 }
