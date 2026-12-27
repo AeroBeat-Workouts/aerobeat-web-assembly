@@ -6,6 +6,8 @@ Deployable composition shell for the full-parent, reconnectable `<aero-game>` We
 
 On a phone, open a station from Radio or Recent and swipe up in Preview to reach its settings.
 
+If Friends or a selected social scoreboard denies access and your signed-in account has no handle, the game opens handle setup. You can still view Personal without setting a handle.
+
 ## Short songs in a playlist
 
 If a song cannot include the selected lane changes, knee strikes or Mixed mode switches, hover over its row in Preview to see “Short song - some settings disabled.” The song plays without the unavailable settings. Your choices still apply to the other songs.
