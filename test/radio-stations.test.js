@@ -9,6 +9,10 @@ import { radioCoverStyle, radioCoverVariants } from "../src/integration/radio-co
 import { STATION_IDS, stationPreviewModel } from "@aerobeat/web-ui/screens";
 import { effectiveAthleteDifficulty } from "../src/athlete-adaptive.js";
 
+// The sample stations read the wall clock, and their day has no next song in its last minutes
+// (before 05:00 UTC). Run this file at midday UTC so it passes at any hour.
+const wallStart = Date.now(), realNow = Date.now.bind(Date);
+Date.now = () => Date.UTC(2026, 11, 22, 17) + (realNow() - wallStart);
 const offline = async () => { throw new Error("not deployed"); };
 const api = { serverTime: offline, listStations: offline, stationSchedule: offline };
 const noPause = async () => {};
