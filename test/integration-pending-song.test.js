@@ -2,6 +2,8 @@
 // Source-only regressions. Synthetic original Ogg is NOT browser/native Play proof.
 import test from 'node:test';
 import { songChartChoice } from '../src/integration/preview-screen-model.js';
+import { createRunRecipe } from '../src/integration/run-recipe.js';
+import { chartReadiness } from '../src/integration/search-controller.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
@@ -139,6 +141,35 @@ function hook(name) {
   const next = rest.slice(end).search(/^(?:async )?function \w+\(/m);
   return next < 0 ? rest : rest.slice(0, end + next);
 }
+test('1zyr: Retry refreshes unknown inventory, then restores Boxing, turns and knees after BeatSaver', async () => {
+  const settings = Object.freeze({ difficulty: 4, charts: 'beatsaver', modifiers: Object.freeze({ noObstacles: false }) });
+  const recipe = createRunRecipe({ mode: 'boxing', lane: '90', knees: true });
+  const run = { map, settings, recipe, playlist: {}, songs: [], position: 0 };
+  let requests = 0, mode = 'boxing', setup = { kneeStrikesEnabled: true, obstaclesEnabled: true };
+  const played = [], errors = [];
+  const context = vm.createContext({ state: { run, mode: 'game' }, flatUi: {}, vertical: {}, content: {},
+    setTimeout, clearTimeout, createSongPreparation, preparationFailureDetails, songChartChoice, createRunRecipe, chartReadiness,
+    auth: { api: { request: async (_, options) => ++requests === 1 ? { status: 500 } :
+      { status: 200, body: { maps: [{ ...options.body.maps[0], ready: true, beatsaverDifficulties: [4] }] } } } },
+    game: { setAthleteDifficulty() {}, getWorkoutModifiersSnapshot: () => settings.modifiers,
+      selectGameplayAxes: async axis => { mode = axis.startsWith('boxing') ? 'boxing' : 'flow'; } },
+    gameplayMode: () => mode, getGameSetupSnapshot: () => setup, setGameSetupSnapshot: value => { setup = value; },
+    nextSong: { clear() {}, take: async () => ({ packageId: 'test' }) }, paidWorkoutAccess: () => true,
+    playLibrarySong: async (_, selection, options, check, actual) => { check(); played.push([mode, actual.musicalVariants.lane, setup.kneeStrikesEnabled]); },
+    stopMenuCamera() {}, showHosted() {}, refreshSongPreparation() {}, say() {}, mountFlatGameplay() {}, scheduleNextSong() {}, downloadRemainingSongs() {},
+    console: { error: (...args) => errors.push(args) } });
+  vm.runInContext(`${hook('loadStoredLevels')}\n${hook('playSong')}\nglobalThis.play = playSong;`, context);
+  await context.play(run);
+  assert.equal(run.preparation.status, 'error'); assert.equal(played.length, 0);
+  await context.play(run);
+  assert.equal(requests, 2); assert.equal(errors.length, 1);
+  assert.equal(run.resolvedCharts.get(map).charts, 'beatsaver');
+  run.map = Object.freeze({ ...map, id: '5F', mapId: '5F', beatsaverDifficulties: [] });
+  await context.play(run);
+  assert.deepEqual(played, [['flow', 'off', false], ['boxing', '90', true]]);
+  assert.equal(requests, 2); assert.equal(run.recipe, recipe); assert.equal(run.settings, settings);
+});
+
 for (const kind of ['failed', 'native-timeout']) test(`actual app preparation presents ${kind} without fabricated ready`, async () => {
   const run = { map, recipe: { musicalVariants: { mode: 'flow', knees: false } }, songs: [], position: 0, playlist: {}, settings: null };
   const state = { run, mode: 'game' }, views = [], errors = [];
