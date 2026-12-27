@@ -36,6 +36,55 @@ function fixture(route,patch={},viewport={width:1600,height:1000}){
   return {screen,view,kit,menu,items,calls,ticks,removed,find,consume(id){for(const fn of [...handListeners])fn({consumed:id?{name:id}:null});},press(name){const p=find(name);assert.ok(p,`${name} exists`);p.onSelect?.(p,'click');},scroll(prefix,target){const prior=globalThis.performance;let now=prior.now();globalThis.performance={now:()=>now};try{for(let i=0;i<12;i++){if(!find(target)?.disabled)break;const p=find(`${prefix}-down`);if(!p||p.disabled)break;p.onSelect(p,'click');for(let j=1;j<=20;j++){now+=50;for(const fn of ticks)fn();}}}finally{globalThis.performance=prior;}},
     cleanup(){screen.remove();[globalThis.document,globalThis.innerWidth,globalThis.innerHeight]=previous;}};
 }
+test('signup actions fill the phone footer without changing desktop or VR',()=>{
+  for(const viewport of [{width:412,height:810},{width:568,height:320},{width:1600,height:1000},{width:1600,height:1000,xr:true}]){
+    for(const [route,patch,names] of [['birthday',{},['age-save']],['birthday',{under13Notice:true},['age-guest-continue']],
+      ['birthday',{confirming:true},['age-change','age-yes']],['handle',{},['back','handle-confirm']],['rights',{},['back','rights-continue']]]){
+      const f=fixture(route,patch,viewport);
+      try{
+        const bar=f.find('ob-nav'),buttons=names.map(f.find);
+        // Landscape phones use the desktop footer (g3w1d).
+        if(viewport.width>viewport.height){
+          assert.equal(bar.w,viewport.xr?1140:760);
+          for(const b of buttons)assert.equal(b.w,viewport.xr?340:220);
+          continue;
+        }
+        assert.equal(buttons[0].x-buttons[0].w/2,bar.x-bar.w/2+24);
+        assert.equal(buttons.at(-1).x+buttons.at(-1).w/2,bar.x+bar.w/2-24);
+        if(buttons.length===2){const [a,b]=buttons;assert.equal(a.w,b.w);assert.equal(b.x-a.x-a.w,16);}
+      }finally{f.cleanup();}
+    }
+  }
+});
+for(const [width,height,visible] of [[320,568,352],[412,810,502]])test(`Handle fits above keyboard and restores at ${width}`,t=>{
+  const prior=globalThis.visualViewport,vv=Object.assign(new EventTarget(),{width,height,offsetTop:0});
+  globalThis.visualViewport=vv;
+  t.after(()=>{if(prior===undefined)delete globalThis.visualViewport;else globalThis.visualViewport=prior;});
+  const f=fixture('handle',{accountCreation:true},vv);t.after(()=>f.cleanup());
+  const rows=()=>['handle-field','suggest-0','suggest-1','suggest-2'].map(f.find);
+  const geometry=()=>[f.find('ob-panel'),...rows(),f.find('ob-nav')].map(p=>[p.y,p.h]);
+  const before=geometry();vv.height=visible;vv.dispatchEvent(new Event('resize'));
+  const panel=f.find('ob-panel'),bar=f.find('ob-nav');
+  let bottom=panel.y-panel.h/2;
+  for(const p of rows()){
+    assert.ok(!p.hidden&&p.h>=56&&p.y-p.h/2>=bottom,p.name);
+    bottom=p.y+p.h/2;
+    assert.ok(bottom<=bar.y-bar.h/2,`${p.name} crosses footer at ${width}`);
+  }
+  assert.ok(bottom<=panel.y+panel.h/2&&panel.y+panel.h/2<=bar.y-bar.h/2);
+  vv.height=height;vv.dispatchEvent(new Event('resize'));assert.deepEqual(geometry(),before);
+});
+test('signup footer follows keyboard and rotation without a model update',t=>{
+  const vv=Object.assign(new EventTarget(),{width:412,height:810,offsetTop:0});
+  const prior=globalThis.visualViewport;globalThis.visualViewport=vv;
+  t.after(()=>{if(prior===undefined)delete globalThis.visualViewport;else globalThis.visualViewport=prior;});
+  const f=fixture('rights',{},vv);t.after(()=>f.cleanup());
+  const original=f.find('ob-nav');vv.height=440;vv.dispatchEvent(new Event('resize'));
+  const bar=f.find('ob-nav');assert.ok(bar.y+bar.h/2<=500+(440-405)*648/412);
+  assert.equal(f.find('rights-continue').y,bar.y);disabled(f,'rights-continue',true);
+  globalThis.innerWidth=vv.width=568;globalThis.innerHeight=vv.height=320;vv.dispatchEvent(new Event('resize'));
+  assert.equal(f.find('ob-nav').y,f.kit.layout.footerY);assert.equal(original.alive,false);
+});
 function text(f,name){const result=[],noop=()=>{},g=new Proxy({measureText:s=>({width:String(s).length*6,actualBoundingBoxAscent:20}),fillText:s=>result.push(String(s)),createLinearGradient:()=>({addColorStop(){}})},
   {get:(o,k)=>k in o?o[k]:noop});const old=globalThis.Path2D;globalThis.Path2D??=class{};
   try{for(const p of name?[f.find(name)]:f.items)p?.draw?.(g,p.w,p.h??p.w,p);}finally{globalThis.Path2D=old;}return result.join('\n');}

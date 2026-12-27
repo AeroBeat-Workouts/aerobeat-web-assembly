@@ -566,6 +566,7 @@ function bindRound5(m) {
     () => state.mode === "menu" && !m.hidden,
     () => {
       if (state.mode !== "menu") return;
+      if (!m.xr.active && host.screen?.reframe?.()) return;
       if (["home", "weekly-goal", "preview", "station", "search", "removed", "sign-in", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info", "results", "library", "archive", "for-you"].includes(host.route)) showRound5(host.route);
       else if (ONBOARDING_V2_ROUTES.includes(host.route)) host.screen?.update();
     });
@@ -2885,6 +2886,21 @@ function showRound5(route, supplied = null, actions = null) {
           select: (id) => onItem({ screen: "account", data: { action: id }, xr: Boolean(menu.xr.active), index: 0 }) });
       }
       const update = screen.update.bind(screen);
+      // Only these bodies handle their own resize. Refresh the bars with the
+      // mounted view, not a new identity-only model that drops loaded data.
+      // Their bodies now rebuild on any flat resize, including the portrait/desktop
+      // switch (g3w1d), so keep the mounted screen and its selections in place.
+      const friends = route === "friends" || route === "settings-friends";
+      const selfResize = ["create", "achievements", "icon", "multiplayer", "settings-more", "privacy-policy"].includes(route);
+      if (!menu.xr.active && (friends || selfResize)) {
+        const accountId = () => friends ? dataAccountId() : auth.athlete?.athleteId;
+        const owner = accountId();
+        screen.reframe = () => {
+          if (!owner || owner !== accountId()) return false;
+          update();
+          return true;
+        };
+      }
       return { ...screen, update(next) {
         if (route === "account") vertical.account = next;
         update(menuIdentityView(next));
