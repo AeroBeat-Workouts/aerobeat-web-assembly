@@ -2888,14 +2888,15 @@ function showRound5(route, supplied = null, actions = null) {
       const update = screen.update.bind(screen);
       // Only these bodies handle their own resize. Refresh the bars with the
       // mounted view, not a new identity-only model that drops loaded data.
+      // Their bodies now rebuild on any flat resize, including the portrait/desktop
+      // switch (g3w1d), so keep the mounted screen and its selections in place.
       const friends = route === "friends" || route === "settings-friends";
-      const phone = kit.metrics.phonePortrait;
-      const phoneResize = phone && ["create", "achievements", "icon", "multiplayer", "settings-more", "privacy-policy"].includes(route);
-      if (!menu.xr.active && (friends || phoneResize)) {
+      const selfResize = ["create", "achievements", "icon", "multiplayer", "settings-more", "privacy-policy"].includes(route);
+      if (!menu.xr.active && (friends || selfResize)) {
         const accountId = () => friends ? dataAccountId() : auth.athlete?.athleteId;
         const owner = accountId();
         screen.reframe = () => {
-          if (!owner || owner !== accountId() || phone !== kit.metrics.phonePortrait) return false;
+          if (!owner || owner !== accountId()) return false;
           update();
           return true;
         };
