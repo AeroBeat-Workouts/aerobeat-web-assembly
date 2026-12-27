@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**Dec 27, 5:18 AM ET — Latest only.** bb75 put 0.1.13 preparation, RC and Live on hold. The combined profile/API release including #2244 awaits Derrick separately. a647 owns nightly confirmation. Dec 27 completion is unverified, not a known failure: #2383 sampled the queue before 2:50 AM ET. Dec 26 was the last verified finish (9,247/9,247). No release action by 81cf.
+
+Next Latest checks: 35d5 desktop and emulated VR comparison, then fresh review and renewed approval before installing signed screens. Webcam remains held for desktop approval. Retained Quest 2 pair for 5ba9: `.review/tn7go27d` BAdnzpFk and `.review/aq9l727` CTRYuShc. Both entry pages and JS bundles are present. Compare transition hitches and wait to countdown before any aq9l7 decision. Lane finals bxmym and 83k2a await Derrick’s separate headset check.
+
 **Dec 27, 5:13 AM ET — Results and webcam transitions are separate checks.** 81cf / 0ruxr #1380. Next: signed desktop and emulated VR comparison with 35d5. Asked a647 for the nightly outcome and remaining server prerequisites. No release or Demo action.
 
 - UI doh1 #459 covers default Results details and Home as the only action. Installed desktop evidence on Dec 26 shows Home without Review at all three checkpoints (`.review/recent24/cover2253/shots26b/flat.json`). Signed Demo stays held. UI xd0i #458 is closed.
