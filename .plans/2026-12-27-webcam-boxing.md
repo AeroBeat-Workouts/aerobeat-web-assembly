@@ -1,5 +1,7 @@
 # Im Here — webcam Boxing playtest
 
+Dec 27, 6:30 PM ET. Closed 41lzj after installed Radio and playlist checks and independent review. Lobby playback is unavailable, not tested: at 77a2f6e4f, `src/integration/settings-v2.js:16` opens Coming Soon. Multiplayer remains on hold pending avatar approval. The shared hosted guard applies once Lobby uses that playback path.
+
 Dec 27, 6:27 PM ET. **t40nt.1 installed hand fix verified; No Hop ON not established.** The replacement stopped at load 8. The final approved quiet run reached both pairs and preserved the authored hands in all 20 active and rendered samples again. Clicking No Hop did not establish its starting or final UI state. Every sampled workout snapshot still reported false, failing the modifier assertion. See `.review/webcam27/latest/installed-CjnKCq4x-nohop/hands.json`. Sign-out verified despite tyhgs. Stop here per Coordinator: the reviewed OFF result and source checks suffice for the hand fix. Investigate the modifier separately under 1gbk9; no further signed runs.
 
 Dec 27, 6:14 PM ET. The No Hop run selected the modifier but stopped at the load limit before the target beats. Sign-out verified. Slot returned to Fever; requested a quiet replacement window. No No Hop acceptance yet.
