@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**Dec 27, 1:40 AM ET — All three installed lane checks passed.** 81cf / 0ruxr #1380. 0cf8 confirmed DIytTyfU with silent local fixtures: right-handed Any plus three orbs, two-handed outer pair plus six orbs, and no lane finals or orbs when Off. Evidence `/tmp/29be2/out27i`. Physical headset acceptance remains open. 35d5 has Between BqhjFLvq against DIytTyfU. Library Preview BnN4noKs passed 12/12 in each mode; bb75 cleared a separate step. Preserve the newer lane changes when replaying it.
+
+Private only: #495 D0mE-WRG (`7494ab305`) addresses the Hard tooltip hiding Auto. First tn7go build hid track and cards on Quest 2. The next pair was superseded before testing due to an uncalibrated track jump. 9d8e has corrected BwylLVLV (`a39554d35 + 626b70c8 + c41275ed`) versus BVPO-alN, not current Latest. No publication of these test builds.
+
 **Dec 27, 1:30 AM ET — Lane finals are on Latest Game.** 81cf / 0ruxr #1380. Station Preview passed its installed desktop, phone and emulated VR checks; j0es4 closed. The separate Library case failed on all three as expected. da7f has private 4e0kw `a3cb75d16` BnN4noKs. Corrected #495 reached mixed Results and passed focus and tooltip checks; review pending.
 
 Lane build DIytTyfU `50a4d08fe + 0170fcf + e447a7ba` passed four staged workouts, six comparisons, dry run and independent QA. Installed hashes matched 4/4. Guest had no page errors and emulated Flow scored 51,100 over 148 judgments. 0cf8 has the installed lane check; physical headset acceptance remains open. Next stage Between on this base. No mobile approval implied.
