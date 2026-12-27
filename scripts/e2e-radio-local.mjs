@@ -427,7 +427,26 @@ async function pressVr(key) {
   const trigger = v => page.evaluate(value => /** @type {any} */ (window).__xrDevice.controllers.right.updateButtonValue('trigger', value), v);
   await trigger(1); await sleep(800); await trigger(0); await sleep(900);
 }
-const shot = name => page.screenshot({ path: path.join(outDir, `${name}.png`), timeout: 60_000 }).catch(e => log('screenshot', name, e.message));
+/** In the emulated headset the page shows only the backdrop: also save the left eye of the XR layer. */
+const eyeShot = name => page.evaluate(() => new Promise((resolve, reject) => {
+  const app = /** @type {any} */ (window).__integration.menu.app;
+  const done = () => { app.off('postrender', done); clearTimeout(timer);
+    try {
+      const gl = app.graphicsDevice.gl, layer = app.xr.session?.renderState.baseLayer, v = app.xr.views.list.find(e => e.eye === 'left')?.viewport;
+      if (!gl || !layer || !v) throw new Error('no XR layer');
+      const w = layer.framebufferWidth, h = layer.framebufferHeight, px = new Uint8Array(w * h * 4);
+      const prev = gl.getParameter(gl.FRAMEBUFFER_BINDING); gl.bindFramebuffer(gl.FRAMEBUFFER, layer.framebuffer);
+      gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px); gl.bindFramebuffer(gl.FRAMEBUFFER, prev);
+      const c = document.createElement('canvas'); c.width = v.z; c.height = v.w;
+      const g = c.getContext('2d'), img = g.createImageData(v.z, v.w);
+      for (let y = 0; y < v.w; y++) img.data.set(px.subarray(((v.y + v.w - 1 - y) * w + v.x) * 4, ((v.y + v.w - 1 - y) * w + v.x + v.z) * 4), y * v.z * 4);
+      g.putImageData(img, 0, 0); resolve(c.toDataURL('image/png'));
+    } catch (e) { reject(e); } };
+  const timer = setTimeout(() => { app.off('postrender', done); reject(new Error('no XR frame')); }, 10_000);
+  app.on('postrender', done);
+})).then(url => writeFileSync(path.join(outDir, `${name}-left-eye.png`), Buffer.from(url.split(',')[1], 'base64'))).catch(e => log('eye shot', name, e.message));
+const shot = name => page.screenshot({ path: path.join(outDir, `${name}.png`), timeout: 60_000 }).catch(e => log('screenshot', name, e.message))
+  .then(() => inXr ? eyeShot(name) : undefined);
 
 async function open() {
   await page.goto(`${origin}/review/integration/`, { waitUntil: 'load', timeout: 120_000 });
