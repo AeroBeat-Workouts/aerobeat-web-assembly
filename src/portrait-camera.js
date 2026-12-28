@@ -32,7 +32,7 @@ export function attachPortraitCamera(renderer, search = globalThis.location?.sea
     update(portrait, sport = mode) {
       enabled = portrait;
       mode = sport;
-      if (label) label.hidden = !active();
+      if (label && label.hidden === active()) label.hidden = !active();
     },
     variant(sport) { return active() ? choice(sport) : null; },
     dispose() {
