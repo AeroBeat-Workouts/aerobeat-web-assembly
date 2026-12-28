@@ -56,9 +56,9 @@ async function recent(plays, view, actions, current, resolved) {
   // Private plays join the server's order by time. A row without one was just played.
   const time = play => play.at === undefined ? Infinity : Date.parse(play.at) || 0;
   if (device.length) plays.sort((a, b) => time(a) === time(b) ? 0 : time(b) > time(a) ? 1 : -1);
-  if (!plays.length) return { rows: [], missing: false };
+  if (!plays.length) return { rows: [], missing: false, unreached: false };
   const playlists = new Map(), songs = new Map();
-  let missing = false;
+  let missing = false, unreached = globalThis.navigator?.onLine === false;
   function index(p) {
     if (!p?.maps?.length || p.removed || p.locked || p.disabled) return;
     playlists.set(p.id, p);
@@ -83,12 +83,12 @@ async function recent(plays, view, actions, current, resolved) {
   const unlisted = new Set(plays.filter(p => p.kind === 'playlist_play' && p.playlist && !playlists.has(p.playlist) && !device.some(row => row.local && row.id === p.playlist))
     .map(p => p.playlist));
   for (const id of unlisted) {
-    const response = await answerWithin(actions.request(`/v1/playlists/${encodeURIComponent(id)}`)).catch(() => null);
-    if (!current()) return { rows: [], missing: false };
+    const response = await answerWithin(actions.request(`/v1/playlists/${encodeURIComponent(id)}`)).catch(error => error?.status ? error : null);
+    if (!current()) return { rows: [], missing: false, unreached: false };
     if (response?.status === 200 && response.body?.id === id) {
       const playlist = playlistFromApi(response.body);
       if (playlist) { resolved.playlists.push(playlist); index(playlist); }
-    } else if (!response || response.status === 429 || response.status >= 500) missing = true;
+    } else if (!response || response.status === 429 || response.status >= 500) missing = unreached = true;
   }
   for (const [id, map] of resolved.songs) if (!songs.has(id)) songs.set(id, map);
   const unknown = plays.filter(p => p.kind === 'song_play' && !songs.has(p.song) && /^beatsaver:[a-f0-9]+$/i.test(p.song))
@@ -112,7 +112,8 @@ async function recent(plays, view, actions, current, resolved) {
     return { id: play.song, name: map.songName || map.name, source: map.provider === 'upload' ? 'my-music' : 'beatsaver-search',
       owner: map.mapper, cover: map.cover, coverVariants: map.coverVariants, maps: [map] };
   }).filter(Boolean);
-  return { rows, missing };
+  // A song BeatSaver no longer has is missing too, so only a real outage counts as unreached.
+  return { rows, missing, unreached: missing && unreached };
 }
 
 // Keep the selected service queue authoritative. Home may already have display
@@ -211,7 +212,7 @@ export function renderLibraryV2(kit, initial, actions) {
     remote = []; error = ''; failed = false; retrying = again;
     if (waiting) {
       loading = again || !view.accountUnreachable; refresh();
-      if (again) await actions.retryAccount?.();
+      if (again) await answerWithin(actions.retryAccount?.()).catch(() => {});
       // A loaded account changes the view, which loads this list again.
       if (current() && (again || view.accountUnreachable)) { failed = true; settle(); }
       return;
@@ -240,6 +241,7 @@ export function renderLibraryV2(kit, initial, actions) {
         const attempt = () => recent(plays, view, actions, current, resolved);
         const first = await attempt();
         rows = first.rows;
+        failed = first.unreached; // Shown only while there are no rows; a later lookup can still bring them.
         if (first.missing && actions.wait) retry = attempt;
       } else {
         const response = await answerWithin(actions.request(paths.get(filter)));

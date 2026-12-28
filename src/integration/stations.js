@@ -12,6 +12,7 @@ const MAX_WAIT_MS = 30_000;
 /** Synchronized opens spread their clock reads: a random start, then spaced samples. */
 const SYNC_START_JITTER_MS = 1500;
 const SYNC_SPACING_MS = 200;
+const CLOCK_LIMIT_MS = 5000;
 const SYNC_SPACING_JITTER_MS = 100;
 
 /** A station Difficulty choice: AeroBeat charts only, Auto or one of the five levels.
@@ -51,12 +52,11 @@ export function createStations({ api, imageFor, coverFor, onChange, statsOwner =
   async function read() {
     schedules.clear();
     try {
-      const fresh = createStationClock({ fetchServerMs: () => api.serverTime() });
-      const body = await answerWithin((async () => {
-        await pause(Math.random() * SYNC_START_JITTER_MS);
-        await fresh.sync(5, { pause: () => pause(SYNC_SPACING_MS + (Math.random() - .5) * SYNC_SPACING_JITTER_MS) });
-        return api.listStations();
-      })());
+      const fresh = createStationClock({ fetchServerMs: () => answerWithin(api.serverTime(), CLOCK_LIMIT_MS) });
+      await pause(Math.random() * SYNC_START_JITTER_MS);
+      // The list first: with no server, it fails before five clock reads are tried.
+      const body = await answerWithin(api.listStations());
+      await fresh.sync(5, { pause: () => pause(SYNC_SPACING_MS + (Math.random() - .5) * SYNC_SPACING_JITTER_MS) });
       // Published only once synced: the held records keep reading the previous clock meanwhile.
       clock = fresh;
       if (!body?.stations?.length) throw Object.assign(new Error('No stations'), { status: 200 });
