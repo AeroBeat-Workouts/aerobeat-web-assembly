@@ -144,6 +144,9 @@ const accountModel = v => ({ signedIn: v.signedIn === true, account: { handle: v
   // bfbg.36: host-read facts only (account-progress.js); unknown stays null.
   progress: { lifetimeWorkoutMinutes: v.progress?.lifetimeWorkoutMinutes ?? null, completedWorkouts: v.progress?.completedWorkouts ?? null,
     estimatedCalories: v.progress?.estimatedCalories ?? null, athleteScore: v.progress?.athleteScore ?? null,
+    // Streak tiles only when the host read them (GET /v1/me/stats); absent hides the two tiles.
+    ...(v.progress && ('currentStreakDays' in v.progress || 'bestStreakDays' in v.progress)
+      ? { currentStreakDays: v.progress.currentStreakDays ?? null, bestStreakDays: v.progress.bestStreakDays ?? null } : {}),
     weeklyMinutes: v.progress?.weeklyMinutes ?? null, trendsLocked: v.progress?.trendsLocked === true,
     trendsUnavailable: v.progress?.trendsUnavailable === true, disabled: true },
   categories: Array.isArray(v.categories) ? v.categories : null,

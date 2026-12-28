@@ -224,6 +224,11 @@ test('Account public guest/signed-in body preserves unknown facts, real handle, 
   for (const value of ['2h:05m', '9', '812', '41', 'Best week 0h:35m', 'This week']) assert.ok(known.includes(value), value);
   f.screen.update({ signedIn: true, rows, progress: { trendsLocked: true } });
   assert.ok(f.draw().includes('Pro trends'), 'free athletes keep the locked Pro trends');
+  assert.ok(!f.draw().includes('CURRENT STREAK'), 'no streak tiles without /v1/me/stats');
+  f.screen.update({ signedIn: true, rows, progress: { lifetimeWorkoutMinutes: 125, completedWorkouts: 9, currentStreakDays: 4, bestStreakDays: null, weeklyMinutes: Array(12).fill(0) } });
+  const streaks = f.draw();
+  assert.ok(streaks.includes('CURRENT STREAK') && streaks.includes('BEST STREAK') && streaks.includes('4 days'), 'stats streak tiles reach the screen');
+  assert.ok(streaks.includes('No workout time in these weeks yet'), 'all-zero weeks are an honest empty state');
   f.cleanup();
 });
 

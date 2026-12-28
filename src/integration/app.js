@@ -4022,18 +4022,22 @@ async function showAccountPlace() {
   // bfbg.36 Your progress: start the reads now, in parallel; the page shows first and fills in after.
   const paid = isPremium(state.athleteTier);
   const progressFor = reads => accountProgressView({ server: weekView().progress, localCalories: calorieTotal(pickerStorage(), dataAccountId()), paid, reads });
+  // The last reads for this athlete paint at once on a return visit (same tile count, no rebuild), then refresh.
+  const lastReads = vertical.progressReads?.athlete === athlete ? vertical.progressReads.reads : undefined;
   const progressReads = Promise.all([readAccountProgress((path) => auth.api.request(path), { paid }), refreshHomeWeek()]);
   const profile = await auth.api.friends.me().catch(() => null);
   if (auth.athlete !== athlete || vertical.route !== "account" || !round5Host?.active) return;
   const adult = profile?.ageBand === "adult";
   void progressReads.then(([reads]) => {
-    if (auth.athlete !== athlete || vertical.route !== "account" || !round5Host?.active || !vertical.account?.signedIn) return;
+    if (auth.athlete !== athlete) return;
+    vertical.progressReads = { athlete, reads };
+    if (vertical.route !== "account" || !round5Host?.active || !vertical.account?.signedIn) return;
     vertical.account = { ...vertical.account, progress: progressFor(reads) };
     if (!vertical.account.sms && !vertical.account.dataView) round5Host.update(vertical.account);
   }).catch(() => { /* Each read already falls back to unknown. */ });
   vertical.account = { signedIn: true, handle: profile?.handle || athlete.friends?.handle || 'Your account',
     tierLabel: tierLabel(state.athleteTier), friendCode: profile?.code,
-    progress: progressFor(undefined),
+    progress: progressFor(lastReads),
     // bfbg.34 proposal: categories on the left, the chosen category's settings on the right.
     categories: [{ id: "profile", label: "Profile" }, { id: "personal", label: "Personal details" },
       { id: "friends", label: "Friends & invites" }, ...(adult ? [{ id: "notifications", label: "Notifications" }] : []),

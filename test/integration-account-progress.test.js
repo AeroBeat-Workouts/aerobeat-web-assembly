@@ -22,31 +22,63 @@ test('weeklyMinutes keeps the last 12 weeks, oldest first, and zero-fills missin
 });
 
 test('accountProgressView prefers server calories, never invents values, and locks trends for free athletes', () => {
-  const free = accountProgressView({ server: { lifetimeWorkoutMinutes: 269.2, lifetimeEstimatedCalories: null }, localCalories: 300, paid: false });
-  assert.deepEqual(free, { lifetimeWorkoutMinutes: 269.2, completedWorkouts: null, estimatedCalories: 300, athleteScore: null, weeklyMinutes: null, trendsLocked: true, trendsUnavailable: false });
-  const pro = accountProgressView({ server: { lifetimeEstimatedCalories: 5123 }, localCalories: 300, paid: true, reads: { workouts: 0, score: 57, weeks: [1, 2], trendsFailed: false } });
+  const loading = accountProgressView({ server: { lifetimeWorkoutMinutes: 269.2 }, localCalories: 300, paid: false });
+  assert.deepEqual(loading, { lifetimeWorkoutMinutes: 269.2, completedWorkouts: null, estimatedCalories: 300, athleteScore: null, weeklyMinutes: null, trendsLocked: false, trendsUnavailable: false });
+  const free = accountProgressView({ server: { lifetimeWorkoutMinutes: 269.2, lifetimeEstimatedCalories: null }, localCalories: 300, paid: false, reads: { stats: false, workouts: 3, score: 40, weeks: null } });
+  assert.equal(free.trendsLocked, true); assert.equal(free.weeklyMinutes, null); assert.ok(!('currentStreakDays' in free), 'no streak tiles without stats');
+  const pro = accountProgressView({ server: { lifetimeEstimatedCalories: 5123 }, localCalories: 300, paid: true, reads: { stats: false, workouts: 0, score: 57, weeks: [1, 2], trendsFailed: false } });
   assert.equal(pro.estimatedCalories, 5123); assert.equal(pro.completedWorkouts, 0); assert.equal(pro.athleteScore, 57);
   assert.deepEqual(pro.weeklyMinutes, [1, 2]); assert.equal(pro.trendsLocked, false);
   assert.equal(accountProgressView({ server: undefined, paid: true }).lifetimeWorkoutMinutes, null);
-  assert.equal(accountProgressView({ server: undefined, paid: true, reads: { weeks: null, trendsFailed: true } }).trendsUnavailable, true);
+  assert.equal(accountProgressView({ server: undefined, paid: true, reads: { stats: false, weeks: null, trendsFailed: true } }).trendsUnavailable, true);
 });
 
-test('readAccountProgress reads achievements, rating and (Pro only) trends in parallel; each failure stays unknown', async () => {
+test('accountProgressView with /v1/me/stats: its time, workouts, streaks and weeks for every athlete', () => {
+  const reads = { stats: true, minutes: 42.5, workouts: 7, score: 31, currentStreakDays: 0, bestStreakDays: null, weeks: [0, 12.5] };
+  const free = accountProgressView({ server: { lifetimeWorkoutMinutes: 999, lifetimeEstimatedCalories: 880 }, localCalories: 5, paid: false, reads });
+  assert.deepEqual(free, { lifetimeWorkoutMinutes: 42.5, completedWorkouts: 7, estimatedCalories: 880, athleteScore: 31,
+    currentStreakDays: 0, bestStreakDays: null, weeklyMinutes: [0, 12.5], trendsLocked: false, trendsUnavailable: false });
+  assert.equal(accountProgressView({ server: { lifetimeWorkoutMinutes: 999 }, paid: true, reads: { ...reads, minutes: null } }).lifetimeWorkoutMinutes, null, 'stats null stays unknown');
+});
+
+const STATS = { totalWorkoutMinutes: 42.5, workoutsCompleted: 7, currentStreakDays: 3, bestStreakDays: 9,
+  favoritePlaylist: { id: 'winter', title: 'Winter Nights', plays: 4 }, topGenre: { tag: 'electronic', name: 'Electronic', plays: 11 },
+  weeklyMinutes: Array.from({ length: 12 }, (_, i) => ({ week: `2026-W${42 + i}`, minutes: i === 11 ? 12.5 : 0 })) };
+
+test('readAccountProgress uses /v1/me/stats when it answers 200 (no achievements/trends calls)', async () => {
   const seen = []; let open = 0, peak = 0;
+  const request = async path => { seen.push(path); open++; peak = Math.max(peak, open); await new Promise(r => setTimeout(r, 5)); open--;
+    return path.startsWith('/v1/me/stats') ? { status: 200, body: STATS } : path === '/v1/rating' ? { status: 200, body: { score: 57 } } : { status: 500, body: null }; };
+  for (const paid of [false, true]) {
+    seen.length = 0;
+    const reads = await readAccountProgress(request, { paid, tz: 'America/New_York' });
+    assert.deepEqual(seen.sort(), ['/v1/me/stats?tz=America%2FNew_York&weeks=12', '/v1/rating']);
+    assert.equal(peak, 2, 'stats and rating are read in parallel');
+    assert.deepEqual(reads, { stats: true, score: 57, minutes: 42.5, workouts: 7, currentStreakDays: 3, bestStreakDays: 9, weeks: [...Array(11).fill(0), 12.5], trendsFailed: false });
+  }
+  const nulls = await readAccountProgress(async path => path.startsWith('/v1/me/stats')
+    ? { status: 200, body: { totalWorkoutMinutes: null, workoutsCompleted: 0, currentStreakDays: null, bestStreakDays: null, favoritePlaylist: null, topGenre: null, weeklyMinutes: [] } }
+    : { status: 200, body: {} }, { paid: false, tz: null });
+  assert.deepEqual(nulls, { stats: true, score: null, minutes: null, workouts: 0, currentStreakDays: null, bestStreakDays: null, weeks: [], trendsFailed: false });
+});
+
+test('readAccountProgress falls back to achievements and (Pro) trends on stats 404 or a network error', async () => {
+  const now = new Date(2026, 11, 28);
   const reply = { '/v1/me/achievements': { status: 200, body: { completedWorkouts: 42 } }, '/v1/rating': { status: 200, body: { score: 57 } },
     '/v1/me/trends': { status: 200, body: { weeks: [{ week: '2026-W53', minutes: 30 }] } } };
-  const request = async path => { seen.push(path); open++; peak = Math.max(peak, open); await new Promise(r => setTimeout(r, 5)); open--; return reply[path]; };
-  const now = new Date(2026, 11, 28);
-  const pro = await readAccountProgress(request, { paid: true, now });
-  assert.deepEqual([...seen].sort(), ['/v1/me/achievements', '/v1/me/trends', '/v1/rating']);
-  assert.equal(peak, 3, 'reads run in parallel');
-  assert.deepEqual(pro, { workouts: 42, score: 57, weeks: [...Array(11).fill(0), 30], trendsFailed: false });
-  seen.length = 0;
-  const free = await readAccountProgress(request, { paid: false, now });
-  assert.ok(!seen.includes('/v1/me/trends'), 'free athletes do not call the Pro-only trends route');
-  assert.deepEqual(free, { workouts: 42, score: 57, weeks: null, trendsFailed: false });
-  const failing = await readAccountProgress(async path => { if (path === '/v1/rating') throw new Error('offline'); return path === '/v1/me/trends' ? { status: 403, body: { code: 'forbidden_tier' } } : { status: 200, body: {} }; }, { paid: true, now });
-  assert.deepEqual(failing, { workouts: null, score: null, weeks: null, trendsFailed: true });
+  for (const missing of [async () => ({ status: 404, body: null }), async () => { throw new TypeError('Failed to fetch'); }]) {
+    const seen = [];
+    const request = async path => { seen.push(path); return path.startsWith('/v1/me/stats') ? missing() : reply[path]; };
+    const pro = await readAccountProgress(request, { paid: true, now, tz: 'UTC' });
+    assert.deepEqual(seen.sort(), ['/v1/me/achievements', '/v1/me/stats?tz=UTC&weeks=12', '/v1/me/trends', '/v1/rating']);
+    assert.deepEqual(pro, { stats: false, score: 57, workouts: 42, weeks: [...Array(11).fill(0), 30], trendsFailed: false });
+    seen.length = 0;
+    const free = await readAccountProgress(request, { paid: false, now, tz: 'UTC' });
+    assert.ok(!seen.includes('/v1/me/trends'), 'free athletes do not call the Pro-only trends route');
+    assert.deepEqual(free, { stats: false, score: 57, workouts: 42, weeks: null, trendsFailed: false });
+  }
+  const failing = await readAccountProgress(async path => { if (path === '/v1/rating') throw new Error('offline'); return path === '/v1/me/trends' ? { status: 403, body: { code: 'forbidden_tier' } } : { status: 404, body: null }; }, { paid: true, now });
+  assert.deepEqual(failing, { stats: false, score: null, workouts: null, weeks: null, trendsFailed: true });
 });
 
 test('showAccountPlace starts progress reads before awaiting the profile and updates the page afterwards', () => {
