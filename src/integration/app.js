@@ -119,6 +119,8 @@ const round5ThemePreviews = { "frutiger-aqua": round5AquaPreview, "frutiger-aero
 const themeKits = __AEROBEAT_THEME_KITS__;
 import { fullPlaylistRun, guestProgress, saveGuestScore, workoutPlaylist } from './playlist-scores.js';
 import { completionKey, createCompletionHistory } from './completion-history.js';
+import { inviteCodeMessage, shareInvite } from './invite-share.js';
+import { arDevice } from './ar-device.js';
 /** @returns {import("./theme-picker.js").PickerStorage | null} */
 const pickerStorage = () => { try { return globalThis.localStorage ?? null; } catch { return null; } };
 
@@ -3196,6 +3198,9 @@ function onItem(item) {
   if (item.screen === "account" && data?.action === "sms") { void openSms(); return; }
   // bfbg.34: Weight saving lands with bfbg.30/31; until then the row says so honestly.
   if (item.screen === "account" && data?.action === "weight") { say("Weight is coming soon."); return; }
+  if (item.screen === "account" && data?.action === "invite") { void inviteFriends(); return; }
+  // "Requests, remove or block" is the Settings friends manager; the Friends tab when it is unavailable (as in Settings).
+  if (item.screen === "account" && data?.action === "friend-list") { showRound5(dataAccountId() ? "settings-friends" : "friends"); return; }
   if (item.screen === "account" && data?.action === "download-data") { void downloadAccountData(); return; }
   if (item.screen === "account" && data?.action === "download-again") { vertical.account?.downloadAgain?.(); return; }
   if (item.screen === "account" && data?.action === "delete-account") { confirmAccountDeletion(); return; }
@@ -4034,6 +4039,45 @@ async function showAccountPlace() {
         { id: "delete-account", category: "account", label: "Delete my account", sub: "Account and saved data" }] : []),
       { id: "sign-out", category: "account", label: "Sign out", sub: "Play as a guest" }] };
   round5Host.update(vertical.account);
+}
+// Invite links open https://www.aerobeat-workouts.com/f/<token>, a website page that is not
+// published yet (it answers 403 today). Flip to true once aerobeat-website's /f/ page and its
+// CloudFront rewrite are deployed; until then "Invite friends" shows the friend code instead.
+const INVITE_LINKS_LIVE = false;
+// Invite friends (bfbg.32): phones share the link, desktop and VR copy or show it. The link is kept
+// for this page session (it is valid for days), so a repeat tap shares at once.
+let inviteBusy = false;
+/** @type {{athleteId: string, url: string, expiresAt: number} | null} */
+let inviteLink = null;
+async function inviteFriends() {
+  if (inviteBusy) return;
+  const athlete = auth.athlete;
+  if (!athlete) { say("Sign in to invite friends."); return; }
+  if (!INVITE_LINKS_LIVE) {
+    // Until /f/ is published, a link would open a 403, so share the friend code instead.
+    const code = vertical.account?.friendCode ?? (await auth.api.friends.me().catch(() => null))?.code;
+    if (auth.athlete !== athlete) return;
+    say(inviteCodeMessage(code), 15000);
+    return;
+  }
+  // Phones and tablets (ar-device.js handheld check) get the share sheet; desktop and VR copy.
+  const isPhone = arDevice.kind() === "handheld" && !menu?.xr?.active;
+  if (inviteLink?.athleteId === athlete.athleteId && inviteLink.expiresAt - Date.now() > 3_600_000) { await shareInvite({ url: inviteLink.url, isPhone, say }); return; }
+  inviteBusy = true;
+  say("Creating invite link…", 0);
+  try {
+    const { status, body } = await auth.api.request("/v1/friends/invites", { method: "POST", body: {} });
+    if (auth.athlete !== athlete) { say(""); return; }
+    if (status !== 201 || typeof body?.url !== "string") throw new Error(`HTTP ${status}`);
+    inviteLink = { athleteId: athlete.athleteId, url: body.url, expiresAt: Date.parse(body.expiresAt) || 0 };
+    // Share and copy need a recent tap; a slow request can outlast it (iOS Safari). Ask for one more tap.
+    const activation = /** @type {any} */ (globalThis.navigator)?.userActivation;
+    if (activation && !activation.isActive && (isPhone ? typeof navigator.share === "function" : Boolean(navigator.clipboard))) { say("Invite link ready — choose Invite friends again to share it."); return; }
+    say("");
+    await shareInvite({ url: body.url, isPhone, say });
+  } catch (error) {
+    if (auth.athlete === athlete) say(`Could not create an invite link: ${message(error)}`);
+  } finally { inviteBusy = false; }
 }
 function dataAccountId() {
   const athlete = auth.athlete;
