@@ -2,6 +2,10 @@
 
 In progress. Owner pico/session-4e2252c4-e0db-4ca7-acbe-f683be732275, assigned by bb75 at 7:56 AM ET Dec 28. P1 30xyy and 4hx67. Next: verify both arms on combined Latest after Daily and b30vb. Guard preview sent to bb75. Hold guards separately for Derrick’s decision. No installation before Daily ends and bb75 gives GO.
 
+## Guard contact, 8:57 AM ET
+
+On the same local build, IWER scored Great for Left alone, Right alone and both together. Moving only the selected controller gave one matching shield and hit label. Two controllers gave paired shields. All three scored 100 with no page errors. See ../guard-proof/B2MJ8HI5-hit-{left,right,both}-vr-boxing.json and matching -after.png. This supplements the earlier approach frames, not installed or physical headset proof.
+
 ## Preview checkpoint, 8:46 AM ET
 
 4hx67.1: Assembly 0d8fdfe50, content 26a2ace, gameplay 873643b and renderer 4151e52. Local combined replay 50c54a8ff on bfaf48368 includes portrait defaults. Only that combined replay pins the new renderer. README now describes guard and hook behavior. The six guard-{left,right,pair}-{flat,vr} rows passed locally on B2MJ8HI5. See ../guard-proof for the six guard1 frames and matching reports. Tracker guard-installed remains open.
