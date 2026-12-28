@@ -1799,6 +1799,15 @@ export class AeroGame extends HTMLElement {
       const version = typeof video.requestVideoFrameCallback === "function" ? owner.frameVersion : video.getVideoPlaybackQuality?.().totalVideoFrames;
       if (video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0 && Number.isFinite(version) && version >= 0)
         feed = Object.freeze({ source: video, frameVersion: version, width: video.videoWidth, height: video.videoHeight });
+      if (feed && owner === calibration) {
+        // CV runs on unflipped pixels. Only the preview mirrors these named points.
+        const frame = this.graph.cv.getLatestPoseFrame(), source = this.activeCvSource;
+        if (frame?.landmarks.length && source && frame.sourceId === source.sourceId && frame.mirrored === source.mirrored) {
+          const age = performance.now() - frame.timestampMs;
+          if (age >= 0 && age < this.graph.input.getCalibrationModel().interpretation.calibrationDefaults.trackingLossPauseMs)
+            feed = Object.freeze({ ...feed, poseVersion: frame.timestampMs, landmarks: frame.landmarks.map(point => ({ ...point })) });
+        }
+      }
     }
     const ready = current && state.cvReady && this.graph.cv.running && state.cameraReady &&
       state.video.readyState >= 2 && state.video.videoWidth > 0 && state.video.videoHeight > 0;

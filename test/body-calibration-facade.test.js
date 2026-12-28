@@ -843,6 +843,31 @@ test('actual native tracking cold reads are inert; loading plays the native feed
   assert.equal(h.game.getBodyTrackingSnapshot().state,'ready');assert.equal(h.resets,0);assert.equal(h.callbacks.size,0);
 });
 
+test('only webcam calibration borrows fresh unmirrored landmarks without driving measurement',async t=>{
+  let lost=false;
+  const h=trackingHarness(t,{frameFactory:(_video,facts)=>{
+    const sample=frame(facts.timestampMs,{...facts,tpose:true});
+    if(lost)sample.landmarks=[];
+    return sample;
+  }});
+  const points=()=>h.game.getBodyTrackingSnapshot().feed.landmarks;
+  await h.game.prepareBodyTracking();h.present(1);
+  h.clock((await h.cv.nextPoseFrame()).timestampMs);
+  assert.equal(points(),undefined,'preparation feed stays video-only');
+  await h.game.requestBodyCalibration({source:'webcam'});h.present(2);
+  const measured=await h.cv.nextPoseFrame();h.clock(measured.timestampMs);
+  const model=h.input.getCalibrationModel(),estimates=h.estimates;
+  assert.deepEqual(points().find(p=>p.name==='left_wrist'),{name:'left_wrist',x:.8,y:.4,confidence:.95});
+  assert.deepEqual(points(),measured.landmarks);
+  assert.notEqual(points()[0],measured.landmarks[0]);
+  assert.equal(h.estimates,estimates);assert.deepEqual(h.input.getCalibrationModel(),model);
+  h.clock(measured.timestampMs+model.interpretation.calibrationDefaults.trackingLossPauseMs);
+  assert.equal(points(),undefined,'expired even without a new video frame');
+  lost=true;h.clock((await h.cv.nextPoseFrame()).timestampMs);
+  assert.equal(points(),undefined,'no retained points on tracking loss');
+  await h.game.cancelBodyCalibration();
+});
+
 test('actual native Next handoff retains one camera/task and removes only the owned feed callback before T-pose',async t=>{
   const h=trackingHarness(t);await h.game.prepareBodyTracking();h.present(3);
   const stale=[...h.frames.values()][0],generation=h.lease.snapshot().generation;
