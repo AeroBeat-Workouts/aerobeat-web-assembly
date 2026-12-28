@@ -1,6 +1,7 @@
 // @ts-check
 // Radio station host facts (4cfzk.6.5): station list and schedules from web-api, and "now playing"
 // from the station clock. The local sample stations are used only with `?stationFixture=1`.
+import { answerWithin, unreachable } from './request-limit.js';
 import { createStationClock, stationDayStartMs, nowPlaying, upcomingSlots, DAY_MS } from '@aerobeat/web-api';
 import { fixtureStations, fixtureSchedule, fixtureStats } from './station-fixture.js';
 
@@ -11,6 +12,7 @@ const MAX_WAIT_MS = 30_000;
 /** Synchronized opens spread their clock reads: a random start, then spaced samples. */
 const SYNC_START_JITTER_MS = 1500;
 const SYNC_SPACING_MS = 200;
+const CLOCK_LIMIT_MS = 5000;
 const SYNC_SPACING_JITTER_MS = 100;
 
 /** A station Difficulty choice: AeroBeat charts only, Auto or one of the five levels.
@@ -39,7 +41,7 @@ export function loadFailReason(error, phase = '') {
 export function createStations({ api, imageFor, coverFor, onChange, statsOwner = () => '',
   fixtureEnabled = new URLSearchParams(globalThis.location?.search ?? '').get('stationFixture') === '1',
   pause = ms => new Promise(resolve => setTimeout(resolve, ms)) }) {
-  let records = [], dayStartMs = 0, fixture = false, loading = null, watched = '', timer = 0, signature = '';
+  let records = [], dayStartMs = 0, fixture = false, failed = false, loading = null, watched = '', timer = 0, signature = '';
   /** Test hook: play every fixture slot from one already imported library song. */
   let librarySong = null;
   const schedules = new Map(), cache = new Map(), reported = new Set();
@@ -50,16 +52,18 @@ export function createStations({ api, imageFor, coverFor, onChange, statsOwner =
   async function read() {
     schedules.clear();
     try {
-      const fresh = createStationClock({ fetchServerMs: () => api.serverTime() });
+      const fresh = createStationClock({ fetchServerMs: () => answerWithin(api.serverTime(), CLOCK_LIMIT_MS) });
       await pause(Math.random() * SYNC_START_JITTER_MS);
+      // The list first: with no server, it fails before five clock reads are tried.
+      const body = await answerWithin(api.listStations());
       await fresh.sync(5, { pause: () => pause(SYNC_SPACING_MS + (Math.random() - .5) * SYNC_SPACING_JITTER_MS) });
       // Published only once synced: the held records keep reading the previous clock meanwhile.
       clock = fresh;
-      const body = await api.listStations();
-      if (!body?.stations?.length) throw new Error('No stations');
-      records = body.stations; dayStartMs = body.dayStartMs; fixture = false;
-    } catch {
+      if (!body?.stations?.length) throw Object.assign(new Error('No stations'), { status: 200 });
+      records = body.stations; dayStartMs = body.dayStartMs; fixture = false; failed = false;
+    } catch (error) {
       // No stations: `dayStartMs` stays 0, so the next open reads again.
+      failed = !fixtureEnabled && unreachable(error);
       if (!fixtureEnabled) { records = []; dayStartMs = 0; fixture = false; return; }
       clock = createStationClock({ fetchServerMs: async () => Date.now() });
       await clock.sync(1);
@@ -239,5 +243,7 @@ export function createStations({ api, imageFor, coverFor, onChange, statsOwner =
     },
     useLibrarySong(selection) { librarySong = selection; },
     get fixture() { return fixture; },
+    /** The last read could not reach the server; an empty list is then not a real answer. */
+    get failed() { return failed; },
   };
 }

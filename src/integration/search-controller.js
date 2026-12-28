@@ -1,9 +1,13 @@
 // @ts-check
 import { artwork } from './cover-variants.js';
+import { answerWithin, unreachable } from './request-limit.js';
+
+/** Chart readiness only adds to results already found, so it may not hold them long. */
+const READINESS_LIMIT_MS = 5000;
 
 /** @typedef {import('@aerobeat/web-vendor-beatsaver').AeroBeatSaverVendorService} Vendor */
 /** @typedef {Awaited<ReturnType<Vendor['getMapById']>> & {readonly completed?:boolean, readonly aerobeatReady?:boolean, readonly coverVariants?:import('./cover-variants.js').CoverVariants, readonly beatsaverDifficulties?:readonly number[]}} MapRecord */
-/** @typedef {Readonly<{query:string, tags:readonly string[], order:string, page:number, pages:number, total:number|null, results:readonly MapRecord[], selected:MapRecord|null, versionHash:string|null, loading:boolean, error:string, canNext:boolean, canPrevious:boolean}>} SearchSnapshot */
+/** @typedef {Readonly<{query:string, tags:readonly string[], order:string, page:number, pages:number, total:number|null, results:readonly MapRecord[], selected:MapRecord|null, versionHash:string|null, loading:boolean, error:string, failed:boolean, retrying:boolean, canNext:boolean, canPrevious:boolean}>} SearchSnapshot */
 /** @typedef {{provider:'beatsaver', mapId:string, versionHash:string, map:MapRecord, version:MapRecord['versions'][number]}} Selection */
 
 /** Resolve generated availability and stored levels independently, only for exact source versions.
@@ -16,7 +20,7 @@ export async function chartReadiness(request, records) {
   for (let i = 0; i < maps.length; i += 50) {
     const batch = maps.slice(i, i + 50);
     try {
-      const { status, body } = await request('/v1/charts/readiness', { method: 'POST', auth: false, body: { maps: batch } });
+      const { status, body } = await answerWithin(request('/v1/charts/readiness', { method: 'POST', auth: false, body: { maps: batch } }), READINESS_LIMIT_MS);
       if (status !== 200 || !Array.isArray(body?.maps)) continue;
       batch.forEach(({ mapId, sourceVersionHash }, index) => {
         const row = body.maps[index];
@@ -57,7 +61,7 @@ export function createSearchController({ vendor, request, onSelect, onChange, in
   /** @type {SearchSnapshot} */
   let state = Object.freeze({ query: '', tags: Object.freeze([]), order: 'Relevance', page: 0, pages: 0,
     total: null, results: Object.freeze([]), selected: null, versionHash: null,
-    loading: false, error: '', canNext: false, canPrevious: false });
+    loading: false, error: '', failed: false, retrying: false, canNext: false, canPrevious: false });
   const settled = Boolean(initial && !initial.loading && !initial.error);
   if (initial) state = Object.freeze({ ...state, query: initial.query, tags: initial.tags, order: initial.order,
     ...(settled && { page: initial.page, pages: initial.pages, total: initial.total, results: initial.results,
@@ -93,7 +97,7 @@ export function createSearchController({ vendor, request, onSelect, onChange, in
   // request parameter. TODO(jm4r9): add the time option here and to fetchPage once it reaches the request.
   const keyOf = (query, order, page, tags) => JSON.stringify([query, order, page, [...tags].sort()]);
   async function fetchPage(query, order, page, tags, signal) {
-    const collection = await vendor.searchMaps({ text: query, order, page, tags }, { signal });
+    const collection = await answerWithin(vendor.searchMaps({ text: query, order, page, tags }, { signal }));
     if (signal?.aborted) throw signal.reason;
     return { results: await withReadiness(collection.maps), pages: collection.pages, total: collection.total };
   }
@@ -106,8 +110,8 @@ export function createSearchController({ vendor, request, onSelect, onChange, in
     cache.set(key, entry);
     if (cache.size > 20) cache.delete(cache.keys().next().value);
   }
-  /** @param {string} query @param {string} order @param {number} page @param {readonly string[]} [tags] */
-  async function load(query, order, page, tags = state.tags) {
+  /** @param {string} query @param {string} order @param {number} page @param {readonly string[]} [tags] @param {boolean} [retrying] */
+  async function load(query, order, page, tags = state.tags, retrying = false) {
     if (disposed) return;
     const generation = ++searchGeneration;
     searchAbort?.abort();
@@ -115,17 +119,18 @@ export function createSearchController({ vendor, request, onSelect, onChange, in
     const key = keyOf(query, order, page, tags), hit = placeholders() ? cached(key) : undefined;
     const abort = new AbortController();
     searchAbort = abort;
-    publish({ query, tags, order, page, pages: 0, total: null, results: Object.freeze([]), selected: null, versionHash: null, error: '', ...hit?.value });
+    publish({ query, tags, order, page, pages: 0, total: null, results: Object.freeze([]), selected: null, versionHash: null, error: '', failed: false, retrying, ...hit?.value });
     try {
       const value = await fetchPage(query, order, page, tags, abort.signal);
       if (order !== 'Random') keep(key, { at: Date.now(), value });
       if (disposed || generation !== searchGeneration) return;
       searchAbort = null;
-      publish(value);
+      publish({ ...value, retrying: false });
     } catch (error) {
+      abort.abort(); // A request that ran out of time may still be running.
       if (disposed || generation !== searchGeneration) return;
       searchAbort = null;
-      publish({ results: Object.freeze([]), pages: 0, total: null, error: message(error) });
+      publish({ results: Object.freeze([]), pages: 0, total: null, error: message(error), failed: unreachable(error), retrying: false });
     }
   }
 
@@ -141,6 +146,8 @@ export function createSearchController({ vendor, request, onSelect, onChange, in
       const text = query.trim().slice(0, 256);
       return load(text, text ? 'Relevance' : 'Rating', 0);
     },
+    /** Ask again for the search that could not reach the server. */
+    retry() { return state.failed ? load(state.query, state.order, state.page, state.tags, true) : Promise.resolve(); },
     /** @param {string} query */
     search(query) { return load(String(query).trim().slice(0, 256), state.order, 0); },
     /** Real provider tags, not local genre facets. @param {readonly string[]} tags */
@@ -183,7 +190,7 @@ export function createSearchController({ vendor, request, onSelect, onChange, in
       searchAbort = abort;
       publish({});
       try {
-        const next = await vendor.searchMaps({ text: query, order, page: page + 1, tags }, { signal: abort.signal });
+        const next = await answerWithin(vendor.searchMaps({ text: query, order, page: page + 1, tags }, { signal: abort.signal }));
         if (disposed || generation !== searchGeneration) return;
         const existing = new Set(results.map(m => m.mapId));
         const incoming = await withReadiness(next.maps.filter(m => !existing.has(m.mapId)));
@@ -220,7 +227,7 @@ export function createSearchController({ vendor, request, onSelect, onChange, in
       detailAbort = abort;
       publish({ selected: null, versionHash: null, error: '' });
       try {
-        const map = await vendor.getMapById(mapId, { signal: abort.signal });
+        const map = await answerWithin(vendor.getMapById(mapId, { signal: abort.signal }));
         if (disposed || generation !== detailGeneration) return;
         detailAbort = null;
         const versionHash = map.versions[0]?.hash ?? null;
