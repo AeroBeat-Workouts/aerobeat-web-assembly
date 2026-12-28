@@ -8,6 +8,16 @@ Host coder ba204cb0-0f3d-43f6-bed4-11581e7cb0c6 verified running: connect workou
 
 Runtime checkpoint: hosted Play samples projected mouse/touch wrists through the shared evidence contract. Five source tests passed for split ownership, crossing, cancellation, disposal and selected-arm movement. Initial development build 2i420vgr compiled before the playlist webcam handoff exclusion. Rebuild after host changes for real browser checks. No athlete-flow pass yet.
 
+### Built workout start diagnostic — BiQyv5ed
+
+Host worker settled at 573a8d77d. Assembly d2e861e22 and UI 5078723 passed Integration's isolated 426-test replay with the Account and Preview fixture patches. This did not exercise a browser workout.
+
+Problem: Guest → Mouse or Touch → Home → Morning Run → Workout should start without camera access. Both desktop and Android-emulated portrait stalled on “Step into camera view” for 25 seconds. No media calls or page errors. Evidence: `.review/webcam27/pointer-BiQyv5ed/` desktop-failed.png and phone.json. Phone reported `paused_manual`, `media_lease_unavailable`, `touch:2:grid`, zero timeline and no equipment.
+
+Root cause: assembly requests audio only, then sends the default Play request. Gameplay requestStart treats it as camera input. hasRequiredLeaseSnapshot requires camera in addition to audio, so Play pauses before countdown. Hosted readiness waits for countdown and presents a camera cue. A camera permission failure is ruled out by zero calls. Input selection is not the cause: correcting the emulated Android user agent changed Right to Off and selected touch but left the stall. No product fix attempted yet.
+
+Verification test: distinguish the lease failure from a missing input sample by testing audio-only Play with explicit pointer input and unchanged camera input. Require camera Play to continue rejecting an audio-only lease. Then verify countdown, movement, scoring and no body prompt on Chip. Corrective action: identify pointer Play explicitly in the start contract and lease policy, retaining ordinary flat scoring and real audio ownership. Remaining uncertainty: actual hits and resume after startup.
+
 ## Goal and tasks
 1. Trace setup, Preview and live workout input. Remove the browse-only restriction without changing account checks.
 2. In the shared UI and assembly, require Left or Right for mouse (default Right). On portrait touch, let both fingers control their respective halves simultaneously, or use the whole screen for the selected arm. Drive actual sabers, gloves and guards. No changes to scoring, tracking, streaks, calories, webcam or VR.
