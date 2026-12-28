@@ -48,7 +48,8 @@ function measuredPatch(before, patch) {
   const oldW = before?.profiles.webcam, newW = profiles.webcam;
   // Never replace a broader measured profile with its chosen-hand projection.
   // Do not combine spans from independent calibration geometries either.
-  if (oldW && newW && ["left", "right"].some((hand) => oldW.shoulderToWristWorldUnits[hand] !== null && newW.shoulderToWristWorldUnits[hand] === null)) delete profiles.webcam;
+  if (oldW && newW && Object.values(oldW.shoulderToWristWorldUnits).every(span => span !== null) &&
+      Object.values(newW.shoulderToWristWorldUnits).includes(null)) delete profiles.webcam;
   if (before?.profiles.xr?.spanMeasurement === "both" && profiles.xr && profiles.xr.spanMeasurement !== "both") delete profiles.xr;
   return profiles;
 }
