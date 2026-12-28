@@ -1,4 +1,5 @@
 import { guestProgress } from './playlist-scores.js';
+import { answerWithin } from './request-limit.js';
 
 // A versioned bookmark, a standalone workout and a track share one song key.
 // Upload map IDs can be package hashes; only use the stable song identity.
@@ -35,12 +36,12 @@ export function createCompletionHistory({ request, refresh, storage, wait = dela
     return current.keys.has(key) ? 'completed' : current.status;
   }
   async function load(batch, writes, expected) {
-    await writes;
+    await (writes && answerWithin(writes).catch(() => {})); // A post that hangs must not hold Recent.
     for (let attempt = 0; attempt < 3; attempt++) {
       if (attempt) await wait((400 + Math.random() * 300) * 2 ** (attempt - 1));
       if (current !== batch) return;
       try {
-        const { status, body } = await request('/v1/library/recent?partial=1');
+        const { status, body } = await answerWithin(request('/v1/library/recent?partial=1'));
         if (current !== batch) return;
         if (status !== 200 || !Array.isArray(body?.plays) || !body.plays.every(playKey)) throw Object.assign(new Error('Invalid history'), { status });
         // Partly played rows belong in Recent but never earn a completed check.
@@ -76,7 +77,9 @@ export function createCompletionHistory({ request, refresh, storage, wait = dela
     if (previous) current.keys = new Set(previous.keys);
     current.pending = load(current, Promise.allSettled(writes), expected.filter(Boolean));
   }
-  async function recent() {
+  /** @param {{retry?: boolean}} [options] retry: read again now, even just after a failure. */
+  async function recent({ retry = false } = {}) {
+    if (retry && current?.owner && current.status === 'failed') { current.expires = 0; ensure(current.owner); }
     const batch = current;
     await batch?.pending;
     if (!batch?.owner || batch !== current || batch.status === 'failed') throw new Error('History unavailable');

@@ -4,6 +4,7 @@ import { beatsaverDetails, toMenuPlaylist } from './api-content.js';
 import { songsPlaylist, toMusicPlaylist } from './my-music.js';
 import { withPrimaryChrome } from './home-v2.js';
 import { workoutPlaylist } from './playlist-scores.js';
+import { answerWithin, unreachable } from './request-limit.js';
 
 const paths = new Map([
   ['daily', '/v1/playlists'], ['popular', '/v1/playlists/popular'],
@@ -82,7 +83,7 @@ async function recent(plays, view, actions, current, resolved) {
   const unlisted = new Set(plays.filter(p => p.kind === 'playlist_play' && p.playlist && !playlists.has(p.playlist) && !device.some(row => row.local && row.id === p.playlist))
     .map(p => p.playlist));
   for (const id of unlisted) {
-    const response = await actions.request(`/v1/playlists/${encodeURIComponent(id)}`).catch(() => null);
+    const response = await answerWithin(actions.request(`/v1/playlists/${encodeURIComponent(id)}`)).catch(() => null);
     if (!current()) return { rows: [], missing: false };
     if (response?.status === 200 && response.body?.id === id) {
       const playlist = playlistFromApi(response.body);
@@ -93,7 +94,7 @@ async function recent(plays, view, actions, current, resolved) {
   const unknown = plays.filter(p => p.kind === 'song_play' && !songs.has(p.song) && /^beatsaver:[a-f0-9]+$/i.test(p.song))
     .map(p => ({ provider: 'beatsaver', mapId: p.song.slice(10) }));
   if (unknown.length) {
-    const details = await beatsaverDetails([{ songs: unknown }], fetch);
+    const details = await answerWithin(beatsaverDetails([{ songs: unknown }], fetch)).catch(() => new Map());
     for (const [mapId, map] of details) {
       const id = `beatsaver:${mapId}`;
       resolved.songs.set(id, { ...map, provider: 'beatsaver', mapId });
@@ -159,7 +160,7 @@ function result(id, playlist, view, actions) {
 
 export function renderLibraryV2(kit, initial, actions) {
   let view = initial, state = { query: '', filter: 'recent', row: 0, ...initial.libraryState };
-  let body, removed = false, epoch = 0, loading = false, error = '', remote = [];
+  let body, removed = false, epoch = 0, loading = false, error = '', failed = false, retrying = false, remote = [];
   const visible = new Map();
   let proRequired = false;
   const model = () => {
@@ -175,7 +176,7 @@ export function renderLibraryV2(kit, initial, actions) {
       if (p.id && !visible.has(p.id)) visible.set(p.id, p);
     }
     const results = Array.from(visible, ([id, p]) => result(id, p, view, actions));
-    return { ...state, results, loading, error, proRequired, proLocked: !hasPro(), stations: actions.stations?.(query) };
+    return { ...state, results, loading, error, failed: failed && !results.length, retrying, proRequired, proLocked: !hasPro(), stations: actions.stations?.(query) };
   };
   const hasPro = () => Boolean(view.signedIn && view.paid);
   const refresh = () => { if (!removed) body?.update(model()); };
@@ -199,16 +200,27 @@ export function renderLibraryV2(kit, initial, actions) {
       if (!missing) return;
     }
   }
-  async function load() {
-    const token = ++epoch, filter = state.filter;
-    proRequired = (filter === 'for-you' || filter === 'radio-stations') && !hasPro();
+  const settle = () => { loading = false; retrying = false; refresh(); };
+  /** @param {boolean} [again] The player pressed Retry. */
+  async function load(again = false) {
+    const token = ++epoch, filter = state.filter, personal = ['recent', 'for-you', 'radio-stations'].includes(filter);
+    // Signed in, but the account has not answered: neither "Premium" nor "No workouts" is known to be true.
+    const waiting = personal && Boolean(view.accountUnknown);
+    proRequired = !waiting && (filter === 'for-you' || filter === 'radio-stations') && !hasPro();
     const current = () => !removed && token === epoch;
-    remote = []; error = '';
+    remote = []; error = ''; failed = false; retrying = again;
+    if (waiting) {
+      loading = again || !view.accountUnreachable; refresh();
+      if (again) await actions.retryAccount?.();
+      // A loaded account changes the view, which loads this list again.
+      if (current() && (again || view.accountUnreachable)) { failed = true; settle(); }
+      return;
+    }
     if (filter === 'radio-stations') {
       loading = !proRequired; refresh();
       if (proRequired) return;
       await actions.loadStations?.();
-      if (current()) { loading = false; refresh(); }
+      if (current()) { failed = Boolean(actions.stationsFailed?.()); settle(); }
       return;
     }
     loading = filter === 'recent' ? Boolean(view.libraryOwner) : !proRequired && paths.has(filter);
@@ -219,10 +231,10 @@ export function renderLibraryV2(kit, initial, actions) {
       let rows, retry;
       if (filter === 'recent') {
         if (last) {
-          last.accepted = await last.pending === 201;
+          last.accepted = await answerWithin(last.pending).catch(() => null) === 201;
           if (!current()) return;
         }
-        const plays = await actions.recent();
+        const plays = await actions.recent({ retry: again });
         if (!current()) return;
         const resolved = { songs: new Map(), playlists: [] };
         const attempt = () => recent(plays, view, actions, current, resolved);
@@ -230,12 +242,12 @@ export function renderLibraryV2(kit, initial, actions) {
         rows = first.rows;
         if (first.missing && actions.wait) retry = attempt;
       } else {
-        const response = await actions.request(paths.get(filter));
+        const response = await answerWithin(actions.request(paths.get(filter)));
         if (!current()) return;
         if (filter === 'for-you' && [401, 403].includes(response.status)) {
-          proRequired = true; loading = false; refresh(); return;
+          proRequired = true; settle(); return;
         }
-        if (response.status !== 200) throw new Error('Library request failed');
+        if (response.status !== 200) throw Object.assign(new Error('Library request failed'), { status: response.status });
         rows = feed(filter, response.body, view.today).sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
       }
       if (!current()) return;
@@ -248,11 +260,12 @@ export function renderLibraryV2(kit, initial, actions) {
         played.maps = [{ ...played.maps[0], coverVariants: variants }];
         refresh();
       });
-    } catch {
+    } catch (caught) {
       if (removed || token !== epoch) return;
-      error = 'Could not load workouts.';
+      if (filter === 'for-you' && [401, 403].includes(caught?.status)) proRequired = true;
+      else { error = 'Could not load workouts.'; failed = unreachable(caught); }
     }
-    loading = false; refresh();
+    settle();
     // Don't delay showing playable rows while resolving missing opener art.
     if (filter !== 'popular' && filter !== 'for-you') return;
     const missing = remote.filter(p => !p.cover && !p.coverVariants && !catalogOpener(p, actions))
@@ -276,9 +289,10 @@ export function renderLibraryV2(kit, initial, actions) {
         remember({ query, row: 0 }); refresh();
       },
       setFilter(filter) {
-        if (removed || (filter === state.filter && !error)) return;
+        if (removed || (filter === state.filter && !error && !failed)) return;
         remember({ filter, row: 0 }); void load();
       },
+      retry() { if (!removed && failed) void load(true); },
       rememberPosition(filter, row) {
         if (!removed && !loading && filter === state.filter && row !== state.row) remember({ row });
       },
@@ -294,6 +308,7 @@ export function renderLibraryV2(kit, initial, actions) {
     return { get parts() { return body.parts; }, reveal: options => body.reveal(options),
       update(next) {
         const changed = next.libraryOwner !== view.libraryOwner || next.signedIn !== view.signedIn || next.handle !== view.handle
+          || Boolean(next.accountUnknown) !== Boolean(view.accountUnknown) || Boolean(next.accountUnreachable) !== Boolean(view.accountUnreachable)
           || next.paid !== view.paid && (state.filter === 'for-you' || state.filter === 'radio-stations')
           || (state.filter === 'recent' && next.music !== view.music);
         view = next;

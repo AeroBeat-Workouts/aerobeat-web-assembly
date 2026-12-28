@@ -61,6 +61,7 @@ export function searchScreenModel(view, imageFor, query = view.query ?? '', typi
       ...options.map(id => ({ id, label: id, selected: facets[key] === id }))] };
   }
   return { query, typing, queryDisabled: false, disabled: Boolean(view.loading), initialPanel: 'results',
+    failed: Boolean(view.failed && !results.length), retrying: Boolean(view.retrying),
     initialFilter: view.searchPosition?.filter ?? view.searchFilter ?? 'tag', initialRow: view.searchPosition?.row ?? 0,
     filters: { genre: facet('genre', 'All genres', page.flatMap(m => m.tags ?? []).filter(tag => genres.has(tag.toLowerCase()))),
       artist: facet('artist', 'Any artist', page.map(m => m.songAuthorName)),
@@ -139,6 +140,7 @@ export function renderSearchV2(kit, initial, actions) {
     body = createSearchScreen({ kit }, { model: model(), actions: {
       requestQuery,
       submitQuery: () => submitDraft(),
+      retry: () => { if (!removed) actions.retry?.(); },
       selectFilter(key, id, part, input) {
         if (key === 'tag') { facetTab = 'tag'; actions.rememberFacets?.(facets, facetTab); return actions.setTags?.(id === '' ? [] : view.tags?.includes(id) ? view.tags.filter(t => t !== id) : [...(view.tags ?? []), id], part, input); }
         if (!['genre', 'artist', 'creator', 'time', 'source'].includes(key)) return;

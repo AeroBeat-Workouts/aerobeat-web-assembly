@@ -144,7 +144,7 @@ test('Popular starts once, scrolling appends unique maps and a new query resets 
 
 test('initial state is idle and has no fetch or selection side effects', () => {
   const h = harness(() => { throw new Error('unexpected fetch'); });
-  assert.deepEqual(h.controller.snapshot, { query: '', tags: [], order: 'Relevance', page: 0, pages: 0, total: null, results: [], selected: null, versionHash: null, loading: false, error: '', canNext: false, canPrevious: false });
+  assert.deepEqual(h.controller.snapshot, { query: '', tags: [], order: 'Relevance', page: 0, pages: 0, total: null, results: [], selected: null, versionHash: null, loading: false, error: '', failed: false, retrying: false, canNext: false, canPrevious: false });
   assert.equal(h.controller.select(), null);
   assert.equal(h.calls.length, 0);
   assert.equal(h.changes.length, 0);
