@@ -99,11 +99,9 @@ export async function updateMusicSong(request, sha, body) {
 /** @param {Request} request @param {'playlist'|'song'} kind @param {string} id */
 export async function deleteMusicItem(request, kind, id) {
   const base = kind === 'playlist' ? '/v1/music/playlists/' : '/v1/music/';
-  const answer = await request(base + encodeURIComponent(id), { method: 'DELETE' }).catch(error => {
-    if (kind === 'song' && error.status === 409) throw new Error('Remove this song from playlists first.');
-    throw error;
-  });
-  if (answer.status !== 204) throw new Error(`Could not delete the ${kind}.`);
+  const answer = await request(base + encodeURIComponent(id), { method: 'DELETE' });
+  const deleted = kind === 'playlist' ? answer.body?.deleted : answer.body?.removed;
+  if (answer.status !== 200 || deleted !== id) throw new Error(`Could not confirm the deleted ${kind}.`);
 }
 
 /** Ready (playable) library songs. @param {MusicView | null} view */

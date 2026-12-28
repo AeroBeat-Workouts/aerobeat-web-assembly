@@ -29,18 +29,19 @@ test('song edits require the same upload and the requested metadata', async () =
   await assert.rejects(updateMusicSong(async () => ({ status: 200, body: { sha: SHA_B, ...fields } }), SHA_A, fields), /confirm/);
 });
 
-test('owner deletes target one item and report a song still in use', async () => {
+test('owner deletes require the server to confirm the selected playlist or song', async () => {
   await deleteMusicItem(async (path, options) => {
     assert.equal(path, '/v1/music/playlists/mix%2B1');
     assert.deepEqual(options, { method: 'DELETE' });
-    return { status: 204, body: null };
+    return { status: 200, body: { deleted: 'mix+1' } };
   }, 'playlist', 'mix+1');
-  await assert.rejects(deleteMusicItem(async (path, options) => {
+  await deleteMusicItem(async (path, options) => {
     assert.equal(path, `/v1/music/${SHA_A}`);
     assert.deepEqual(options, { method: 'DELETE' });
-    throw Object.assign(new Error('Conflict'), { status: 409 });
-  }, 'song', SHA_A), /playlists first/);
-  await assert.rejects(deleteMusicItem(async () => ({ status: 403, body: {} }), 'playlist', 'other'), /Could not delete/);
+    return { status: 200, body: { removed: SHA_A } };
+  }, 'song', SHA_A);
+  await assert.rejects(deleteMusicItem(async () => ({ status: 200, body: { removed: SHA_B } }), 'song', SHA_A), /confirm/);
+  await assert.rejects(deleteMusicItem(async () => ({ status: 404, body: {} }), 'playlist', 'other'), /confirm/);
 });
 
 test('switching between paid athletes discards delayed music and stops old retries', async () => {
