@@ -2,7 +2,7 @@
 export function parseCvEdge(search) {
   const value = new URLSearchParams(search).get('cvEdge');
   const edge = value === 'native' ? Infinity :
-    /^(128|192|256|320|384|480|512|640)$/.test(value ?? '') ? Number(value) : 480;
+    /^(64|128|192|256|320|384|480|512|640)$/.test(value ?? '') ? Number(value) : 480;
   return { enabled: value !== null, edge };
 }
 

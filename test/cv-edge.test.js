@@ -9,7 +9,7 @@ test('only explicit cvEdge enables a readout; invalid caps use 480', () => {
   for (const value of ['', '0128', '-1', '128px', '900', 'Native']) {
     assert.deepEqual(parseCvEdge('?cvEdge='+value), {enabled:true, edge:480});
   }
-  for (const edge of [128,192,256,320,384,480,512,640]) {
+  for (const edge of [64,128,192,256,320,384,480,512,640]) {
     assert.deepEqual(parseCvEdge('?other=1&cvEdge='+edge), {enabled:true, edge});
   }
   assert.deepEqual(parseCvEdge('?cvEdge=native'), {enabled:true, edge:Infinity});
