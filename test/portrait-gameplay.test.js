@@ -53,3 +53,22 @@ for (const [name, hostedFlat, xrPresentation, widthCssPx, heightCssPx, portrait]
   assert.equal(applied.flow.rotationEulerDegrees.xPitch, portrait ? 0 : 3);
   assert.equal(applied.boxing, cameraPoses.boxing);
 });
+
+test('an unchanged camera pose is sent once, and again whenever the renderer no longer holds it', () => {
+  const sent = [];
+  const renderer = { widthCssPx: 850, heightCssPx: 390, gameplayCameraPoses: {},
+    setGameplayCameraPose(mode, pose) { sent.push(mode); this.gameplayCameraPoses = { ...this.gameplayCameraPoses, [mode]: { ...pose } }; } };
+  const pose = xPitch => ({ position: { z: 8 }, rotationEulerDegrees: { xPitch, yYaw: 2 } });
+  const app = { ...runtime, xrPresentation: true, cameraPoses: { flow: pose(0), boxing: pose(-5) }, equipmentModeForSession: () => 'flow',
+    graph: { renderer, gameplay: { getSnapshot: () => ({ session: {} }) } } };
+  const frame = () => { sent.length = 0; app.renderGameplay(); return [...sent]; };
+  assert.deepEqual(frame(), ['flow', 'boxing']);
+  assert.deepEqual(frame(), []);
+  app.cameraPoses = { ...app.cameraPoses, flow: pose(3) };
+  assert.deepEqual(frame(), ['flow'], 'a changed pose');
+  renderer.gameplayCameraPoses = {};
+  assert.deepEqual(frame(), ['flow', 'boxing'], 'the same renderer after detaching');
+  renderer.setGameplayCameraPose('boxing', pose(9));
+  assert.deepEqual(frame(), ['boxing'], 'another caller replaced it');
+  assert.deepEqual(frame(), []);
+});
