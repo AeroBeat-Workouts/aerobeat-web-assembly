@@ -242,17 +242,18 @@ function swap(/** @type {boolean} */ byA = false) {
       })(), 6000, "Swapping");
     } catch (error) { console.error(error); }
     for (let i = 0; i < 20 && session().state !== "playing"; i += 1) await sleep(100);
-    if (!(session().state === "playing" && (game.hostedFlat || game.hostedVr)) && !game.bodyCalibration?.running) { mark("not playing after swap"); await restartPlay(); }
+    if (!(session().state === "playing" && (game.hostedFlat || game.hostedVr)) && !game.bodyCalibration?.running) { tries += 1; mark(`not playing after swap, restart ${tries}`); await restartPlay(); } else tries = 0; // webcam has no watchdog to reset it
     say(`Playing: ${playingLine()}`); redrawAll();
   }).finally(() => { swapping = false; });
   redrawAll();
   return true;
 }
 // Auto swap: every few seconds, never sooner than the transition plus the swap itself. A stalled run is not a
-// reason to stop: the swap itself restarts it on the new equipment (see swap()).
+// reason to stop: the swap itself restarts it on the new equipment (see swap()). Those restarts count with the
+// watchdog's: after three in a row Auto swap holds off until the run plays again or a gesture restarts it.
 const SWAP_DELAY_MS = 1000;
 setInterval(() => {
-  if (!settings.autoSwap.enabled || busy || swapping || needGesture || game.bodyCalibration?.running || (xrOn() && menu.app.xr.session?.visibilityState !== "visible")) return;
+  if (!settings.autoSwap.enabled || busy || swapping || needGesture || tries >= 3 || game.bodyCalibration?.running || (xrOn() && menu.app.xr.session?.visibilityState !== "visible")) return;
   const every = Math.max(settings.autoSwap.everyMs, settings.durationsMs[settings.animation] + SWAP_DELAY_MS);
   if (performance.now() - state.lastSwapMs >= every) swap();
 }, 100);
@@ -603,11 +604,19 @@ const AUTOPLAY_PROMPT = "Click anywhere to start the music (the browser blocks s
 let stalledSince = 0, tries = 0, needGesture = false;
 const audioStatus = () => game.graph.audio.getStatus();
 const startProblem = () => { const a = audioStatus(); return a.autoplayState === "blocked" || a.error?.code === "audio_autoplay_blocked" ? "autoplay" : a.state === "error" ? `Music could not start: ${a.error?.message ?? "audio error"}` : game.lastError?.message ? `Could not start: ${game.lastError.message}` : null; };
+// The audio service reports a held-back beat as "autoplay": never show that marker, show the prompt for this view.
+const soundPrompt = () => (xrOn() ? VR_SOUND_PROMPT : AUTOPLAY_PROMPT);
+const problemText = () => { const p = startProblem(); return p === "autoplay" ? soundPrompt() : p; };
+const restartFailed = (/** @type {unknown} */ error) => {
+  console.error(error);
+  if (startProblem() === "autoplay") needGesture = true;
+  say(problemText() ?? (error instanceof Error ? error.message : String(error)));
+};
 setInterval(() => {
   if (xrOn()) { watchVr(); return; }
   if (busy || state.input !== "mouse" || game.bodyCalibration?.running) { stalledSince = 0; return; }
   const s = session().state, playing = s === "playing" && game.hostedFlat && audioStatus().state === "playing";
-  if (playing || s === "countdown") { stalledSince = 0; tries = 0; return; }
+  if (playing || s === "countdown") { stalledSince = 0; tries = 0; needGesture = false; if (state.status === AUTOPLAY_PROMPT) say(`Playing: ${playingLine()}`); return; }
   const problem = startProblem();
   if (problem === "autoplay") { needGesture = true; if (state.status !== AUTOPLAY_PROMPT) say(AUTOPLAY_PROMPT); return; }
   stalledSince ||= performance.now();
@@ -615,7 +624,7 @@ setInterval(() => {
   stalledSince = 0;
   if (tries >= 3) { const text = problem ?? "The beat did not start. Click anywhere to try again."; if (state.status !== text) say(text); needGesture = true; return; }
   tries += 1; mark(`watchdog restart ${tries}`);
-  void run(async () => { try { await restartPlay(); } catch (error) { console.error(error); say(startProblem() ?? (error instanceof Error ? error.message : String(error))); } });
+  void run(async () => { try { await restartPlay(); } catch (error) { restartFailed(error); } });
 }, 1000);
 // VR: the same healing inside the headset. A suspended sound clock is woken at once; a run that is not playing
 // is restarted in the same XR session; a beat the browser still holds back waits for the next trigger or grip.
@@ -627,6 +636,8 @@ function watchVr() {
   wakeAudio();
   const s = session().state, sound = audioStatus().state === "playing" && !audioAsleep() && !songHeld();
   if ((s === "playing" && game.hostedVr && sound) || s === "countdown") { stalledSince = 0; tries = 0; needGesture = false; if (state.status === VR_SOUND_PROMPT) say(`Playing: ${playingLine()}`); return; }
+  // The headset holds the beat back until a gesture: prompt now; the next trigger or grip starts it.
+  if (startProblem() === "autoplay") { stalledSince = 0; needGesture = true; if (state.status !== VR_SOUND_PROMPT) say(VR_SOUND_PROMPT); return; }
   stalledSince ||= performance.now();
   if (performance.now() - stalledSince < 4000) return;
   stalledSince = 0;
@@ -634,9 +645,9 @@ function watchVr() {
   if (s === "playing" && game.hostedVr) { wakeSong(); needGesture = true; if (state.status !== VR_SOUND_PROMPT) say(VR_SOUND_PROMPT); return; }
   // Paused by the headset (the game pauses when a system overlay blurs the session, and does not resume): carry on.
   if (s === "paused_manual" && game.hostedVr && tries === 0) { tries += 1; mark("vr watchdog resume"); wakeContexts(); void run(async () => { await game.resume(); game.setMenuOpen(false); }); return; }
-  if (tries >= 3) { needGesture = true; const text = startProblem() ?? "The beat did not start. Pull a trigger to try again."; if (state.status !== text) say(text); return; }
+  if (tries >= 3) { needGesture = true; const text = problemText() ?? "The beat did not start. Pull a trigger to try again."; if (state.status !== text) say(text); return; }
   tries += 1; mark(`vr watchdog restart ${tries}`);
-  void run(async () => { try { await restartPlay(); } catch (error) { console.error(error); say(startProblem() ?? (error instanceof Error ? error.message : String(error))); } });
+  void run(async () => { try { await restartPlay(); } catch (error) { restartFailed(error); } });
 }
 const overlay = Object.assign(document.createElement("div"), { textContent: "Click to start" });
 overlay.style.cssText = "position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);padding:18px 34px;border-radius:18px;background:rgba(4,40,64,.82);color:#fff;font:600 28px system-ui,sans-serif;pointer-events:none;z-index:10;display:none";
@@ -656,7 +667,7 @@ const onGesture = () => {
   // VR, playing without sound: the gesture's resume is the whole fix; the run itself is fine.
   if (xrOn() && session().state === "playing" && game.hostedVr) { mark("gesture woke audio"); return; }
   mark("gesture restart");
-  void run(async () => { try { await restartPlay(); } catch (error) { console.error(error); say(startProblem() ?? (error instanceof Error ? error.message : String(error))); } });
+  void run(async () => { try { await restartPlay(); } catch (error) { restartFailed(error); } });
 };
 addEventListener("pointerdown", onGesture, true); addEventListener("keydown", onGesture, true);
 void playMouse();
