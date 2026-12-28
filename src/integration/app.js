@@ -125,7 +125,7 @@ const pickerStorage = () => { try { return globalThis.localStorage ?? null; } ca
 
 const game = /** @type {HTMLElement & Record<string, any>} */ (document.querySelector("aero-game"));
 import { mountCvReadout } from '../cv-edge.js';
-mountCvReadout(() => game.graph?.cv);
+const setCvReadoutXr = mountCvReadout(() => game.graph?.cv);
 const layer = /** @type {HTMLElement} */ (document.getElementById("menu"));
 const note = /** @type {HTMLElement} */ (document.getElementById("menu-status"));
 const backButton = /** @type {HTMLButtonElement} */ (document.getElementById("back-to-menu"));
@@ -635,10 +635,12 @@ function bindRound5(m) {
   };
   m.app.on("update", tick);
   let presenting = m.xr.active;
+  setCvReadoutXr?.(presenting);
   const offXr = m.xr.onChange(() => {
     if (tornDown || menu !== m || round5Host !== host || m.destroyed) return;
     const entering = !presenting && m.xr.active;
     presenting = m.xr.active;
+    setCvReadoutXr?.(presenting);
     if (state.mode === "game") { tick(); return; }
     // Re-entry can start from an existing menu, not just the input picker.
     if (entering && !starting && vertical.route !== "setup-vr" && vertical.input === "vr") {

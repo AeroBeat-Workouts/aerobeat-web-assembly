@@ -29,8 +29,9 @@ export function mountCvReadout(getCv, {enabled, edge} = cvExperiment) {
   let nextPaint = 0;
   /** @type {{time:number,count:number,age:number|null}[]} */
   const samples = [];
+  let frame = 0;
   function sample() {
-    requestAnimationFrame(sample);
+    frame = requestAnimationFrame(sample);
     const cv = getCv();
     const stats = cv?.getPerformanceSample?.();
     const time = performance.now();
@@ -54,4 +55,13 @@ export function mountCvReadout(getCv, {enabled, edge} = cvExperiment) {
     panel.textContent = `${label} · ${stats.sourceWidth}×${stats.sourceHeight}→${stats.transferWidth}×${stats.transferHeight}\n${rate.toFixed(1)} fresh poses/s · median ${median} ms`;
   }
   sample();
+  return (/** @type {boolean} */ presenting) => {
+    if (panel.hidden === presenting) return;
+    panel.hidden = presenting;
+    if (presenting) {
+      cancelAnimationFrame(frame);
+      samples.length = 0;
+      nextPaint = 0;
+    } else sample();
+  };
 }

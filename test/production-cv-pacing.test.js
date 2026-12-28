@@ -9,13 +9,21 @@ for (const [width,height,w,h,cap] of [[640,360,480,270],[720,1280,270,480],[320,
     video.videoWidth = width; video.videoHeight = height;
     const canvas = {}, draws = [];
     doc.createElement = () => ({getContext:()=>({canvas,drawImage:(...args)=>draws.push(args)})});
-    globalThis.VideoFrame = class { constructor(input) { this.input = input; } };
+    globalThis.VideoFrame = class { constructor(input) { this.input = input; }
+      get displayWidth() { assert.notEqual(cap, undefined); return w; }
+      get displayHeight() { assert.notEqual(cap, undefined); return h; } };
     t.after(()=>delete globalThis.VideoFrame);
     adapter.getExecutionStatus = () => ({mode:'worker'});
     await start(); await tick(0);
     const {frame,options,resolve} = pending[0];
     assert.deepEqual([options.frameWidth,options.frameHeight],[w,h]);
     assert.equal(frame.input,width===w ? video : canvas);
+    const sample = cv.getPerformanceSample();
+    const dimensions = {sourceWidth:width, sourceHeight:height, transferWidth:w, transferHeight:h};
+    for (const [key,value] of Object.entries(dimensions)) {
+      if (cap === undefined) assert.equal(key in sample, false);
+      else assert.equal(sample[key], value);
+    }
     assert.deepEqual(draws,width===w ? [] : [[video,0,0,w,h]]);
     const pose = {landmarks:[{x:.1,y:.8}]};
     resolve(pose); await tick(0);

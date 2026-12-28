@@ -14,3 +14,28 @@ test('only explicit cvEdge enables a readout; invalid caps use 480', () => {
   }
   assert.deepEqual(parseCvEdge('?cvEdge=native'), {enabled:true, edge:Infinity});
 });
+
+test('XR hides and cancels sampling; repeated exit leaves one loop', t => {
+  const panel = {style:{}, hidden:false};
+  const frames = new Set();
+  let id = 0, reads = 0;
+  const mocks = {
+    document: {createElement:()=>panel, body:{append(){}}},
+    matchMedia:()=>({addEventListener(){}}),
+    requestAnimationFrame:()=>{ frames.add(++id); return id; },
+    cancelAnimationFrame:key=>frames.delete(key),
+  };
+  Object.assign(globalThis, mocks);
+  t.after(()=>{ for (const key in mocks) delete globalThis[key]; });
+  const setXr = mountCvReadout(()=>{ reads++; }, parseCvEdge('?cvEdge=128'));
+  assert.equal(frames.size, 1);
+  setXr(true);
+  assert.equal(panel.hidden, true);
+  assert.equal(frames.size, 0);
+  assert.equal(reads, 1);
+  setXr(false);
+  setXr(false);
+  assert.equal(panel.hidden, false);
+  assert.equal(frames.size, 1);
+  assert.equal(reads, 2);
+});

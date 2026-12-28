@@ -184,7 +184,7 @@ export function createLockedProductionCvService(options) {
       }
       resizePath = input === video ? 'none' : `canvas-${limit}`;
       const frameSource = worker ? createTransferFrame(input, timestampMs) : input;
-      if (worker) dimensions = { sourceWidth: video.videoWidth, sourceHeight: video.videoHeight,
+      if (worker && options.cvEdge != null) dimensions = { sourceWidth: video.videoWidth, sourceHeight: video.videoHeight,
         transferWidth: frameSource.displayWidth, transferHeight: frameSource.displayHeight };
       const frame = await enqueueAdapter(() => adapter.estimateNormalizedPoseFrame(frameSource, { sourceId: source.sourceId, timestampMs, mirrored: source.mirrored, flipHorizontal: false, frameWidth, frameHeight }));
       validateLockedExecutionTelemetry(adapter?.getExecutionTelemetry?.());
