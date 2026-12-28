@@ -14,7 +14,7 @@
 
 **Step 5 — Portrait installed at 2:05 AM ET.** bb75 approved either order for portrait and the phone fix. Notified 4a82. Cherry-picked the floor join and camera options over calibration. All 11 tests passed (35d5 confirmed the count). Latest 60cdac34e with UI b7842863 serves UI9_VwIf. Four files matched and the pause cleared (`.review/cal28dm/portrait/edge.log`). 35d5 owns the installed five presets, default join, landscape and XR checks.
 
-**Next — Phone calibration fix.** Fresh review and bb75 approved through 00cd71540. Notified 4a82. Combined 94c50dc86 preserves portrait. Chip declined the build at load 8.67. Retry when load falls, then install after portrait checks and send the new bundle ID to 4e22 for phone verification. Use the new ID for Radio too.
+**Next — Phone calibration fix.** Fresh review and bb75 approved through 00cd71540. Notified 4a82. Combined 94c50dc86 preserves portrait. After load fell, Chip passed all 104 affected tests and built DaO3Q47J. Staging and preflight passed (`.review/cal28dm/phonefix`). Install after portrait checks and send the new bundle ID to 4e22 for phone verification. Use the new ID for Radio too.
 
 **14y — Fever (ra5vg #2460) parked at P3, not fixed.** On Dec 27 at 10:15 PM ET, ca01 recorded the final Quest 2 result on 1cf60c744. Three newer runs did not reproduce the paired first-entry stall. The last run still missed 90 fps and had later gaps up to 379 ms outside the entry window. Per bb75, stop testing until a fresh reproduction. Do not install trial 1eaa6a1. Outstanding: 5ba9’s Boxing comparison and 06f3’s Seated ticket reconciliation.
 
