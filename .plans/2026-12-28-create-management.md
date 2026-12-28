@@ -10,6 +10,8 @@ Decision: integrate UI bda8570 on Game 2858555d2, preserving ownership and exist
 
 81cf restacked Game 572e297f on a85497210 and UI a1b73754 on 1549ef57. Both stable patch IDs matched the approved changes except for the expected UI pin. Search caret changes do not overlap Create category handling. Next: run the four checks on the staged build from 81cf, then fresh review elxj. Only after installation, notify 35d5, verify a private playlist with a catalog track, and check both song actions using the same single test upload. Use account 3 only and sign out after each run.
 
+2:55 PM ET: De-NOeF5 passed desktop, portrait touch, missing-flag and IWER actions on staged Game 572e297f. The staged loader starts a second emulator with ?vr=emulate. Both grips registered as held but sat at ±0.254 m, not the requested ±0.804 m. Using the test runner’s IWER alone restored the intended span, measured calibration and Home. No product change. See .review/create9/staged-572e297f for the four synthetic request logs and captures. The earlier XR failure image is setup only.
+
 ## Build diagnosis
 Problem: local Game preparation and music kit test.
 Observed symptom: npm ci reports Missing: esbuild@0.27.0; integration-my-music-kit.test.js reports “does not provide an export named 'FONT'”; Vite reports ENOENT scanning tasks-vision/wasm.
