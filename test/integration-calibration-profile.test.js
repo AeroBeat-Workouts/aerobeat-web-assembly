@@ -22,6 +22,20 @@ function storage() {
 }
 const controller = (s = storage()) => createCalibrationProfile({ storage: s, native });
 
+test("calibration arm defaults to two-handed and remembers only the selected choice", () => {
+  const s = storage(), c = controller(s);
+  assert.equal(c.activeHand(), null);
+  for (const hand of ["left", "right", null]) {
+    c.setActiveHand(hand);
+    assert.equal(controller(s).activeHand(), hand);
+    assert.equal(c.metrics(), null);
+    assert.equal(c.setup().needsCalibration, true);
+  }
+  assert.throws(() => c.setActiveHand("both"), /calibration_hand_invalid/);
+  c.setActiveHand("left"); c.deleteLocal();
+  assert.equal(controller(s).activeHand(), null);
+});
+
 test("first use has no fabricated metrics or ready flag", () => {
   const c = controller();
   assert.deepEqual(c.setup(), { inputMode: null, metrics: null, needsCalibration: true });

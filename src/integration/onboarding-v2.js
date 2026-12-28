@@ -24,6 +24,8 @@ export function renderOnboardingV2(kit,route,initial,actions) {
     route==='setup-vr'?(view.xrActive?'calibration':'vr'):route==='birthday'&&(view.under13Notice||view.confirming)?'notice':route;
   function model() {
     const base={busy:busy(),disabled:false},kind=mode();
+    const activeHand=view.activeHand==='left'||view.activeHand==='right'?view.activeHand:null;
+    const posePrompt=activeHand?`Extend your ${activeHand} arm sideways.`:'Hold a T-pose with both arms out.';
     const touch=arDevice.kind()==='handheld';
     // A page already locked to a mode always keeps that mode on screen.
     if(kind==='setup')return setupInputModel({available:['webcam','vr','mouse'],input:view.input,arEnabled:view.paid===true,touch,
@@ -38,13 +40,19 @@ export function renderOnboardingV2(kit,route,initial,actions) {
     const headset=view.xrMode==='ar'?'AR':'VR';
     if(kind==='vr')return {...base,view:'vr',title:`${headset} setup`,subtitle:view.error||view.status||`Put on your headset and press Enter ${headset}.`,
       entry:{label:`Enter ${headset}`,detail:'Start your headset session',available:true,disabled:busy()}};
-    if(route==='setup-vr'&&kind==='calibration')return {...base,busy:false,view:'calibration',title:`${headset} setup`,
-      subtitle:view.autoReturn?null:'Hold a T-pose with both controllers. Hold trigger or grip on each controller for one second. Release and hold again to remeasure.',
-      status:view.error||view.status||null,notice:null,progress:view.progress??null,
-      locked:view.continueEnabled===true&&view.progress===1,noticeAction:null};
-    if(kind==='tracking'||kind==='calibration')return {...base,view:kind,title:route==='setup-vr'?'VR setup':'Webcam setup',subtitle:null,
-      status:stalled?"We can't see you yet.":view.error||view.status||null,notice:null,progress:view.progress??null,locked:kind==='tracking'?null:view.continueEnabled??null,
-      noticeAction:null,...(kind==='tracking'?{tracking:view.tracking}:{} )};
+    if(route==='setup-vr'&&kind==='calibration'){
+      const prompt=activeHand?`Extend your ${activeHand} arm. Hold trigger or grip on the ${activeHand} controller for 1 second.`:'T-pose: hold trigger or grip on each controller for 1 second.';
+      const status=view.status||prompt;
+      return {...base,busy:false,view:kind,title:'Calibrate',activeHand,subtitle:null,
+        status:view.error||(!activeHand?`${status} Release and hold again to remeasure.`:status),notice:null,progress:view.progress??null,
+        locked:view.continueEnabled===true&&view.progress===1,noticeAction:null};
+    }
+    if(kind==='tracking')return {...base,view:kind,title:'Webcam setup',subtitle:null,status:null,notice:null,
+      progress:view.progress??null,locked:null,noticeAction:null,tracking:view.tracking};
+    if(kind==='calibration')return {...base,view:kind,activeHand,title:'Calibrate',subtitle:null,
+      status:view.error||(stalled?`${posePrompt} We can't see you yet.`:view.continueEnabled?'Calibration complete.':posePrompt),
+      notice:null,progress:view.progress??null,locked:view.continueEnabled??null,noticeAction:null,
+      tracking:{state:'ready',feed:view.frame??null,guidance:null,label:null,error:null,retry:null}};
     if(kind==='notice')return view.under13Notice?{headline:'You need to be 13 or older to have an AeroBeat account.',detail:'You can keep playing as a guest.'}:
       {headline:view.happyBirthday===true?'Happy Birthday!':'Is this date correct?',detail:[`${MONTHS[view.month-1]??''}${view.day==null?'':` ${view.day},`} ${view.year??''}`,view.error].filter(Boolean).join('\n')};
     if(kind==='birthday') {
@@ -66,7 +74,7 @@ export function renderOnboardingV2(kit,route,initial,actions) {
   // A press on a suggestion or Confirm also leaves the VR keyboard; end it first so the hide cannot restore the typed draft.
   const endEntry=()=>{const stop=stopEntry;stopEntry=null;stop?.();};
   const bodyActions={selectInput:id=>invoke(actions.selectInput,id),showAll:()=>{if(!removed){showAll=true;body.update(model());logo?.update();}},allowCamera:()=>invoke(actions.allowCamera),retryCamera:()=>invoke(actions.retry),
-    enterVr:()=>invoke(actions.enterVr),retry:()=>invoke(actions.retry),
+    enterVr:()=>invoke(actions.enterVr),retry:()=>invoke(actions.retry),selectHand:hand=>invoke(actions.selectHand,hand),
     selectValue:(key,index)=>invoke(actions.selectValue,key,index),
     requestEntry:value=>{
       const xr=xrEntry=Boolean(kit.menu.xr?.active);
@@ -98,7 +106,7 @@ export function renderOnboardingV2(kit,route,initial,actions) {
     const geo=onboardingGeometry(kit.menu),three=Boolean(view.confirming||view.returning&&route==='setup-webcam'&&view.step==='framing'),
       vr=immersiveSignup(),barWidth=vr?ctx.kit.layout.centre.w:geo.w,
       phone=phoneSignup(),single=view.under13Notice||route==='birthday'&&!view.confirming,
-      w=phone?(single?barWidth-48:(barWidth-48-kit.metrics.TARGET_GAP)/2):vr?340:geo.narrow?(three?Math.min(160,(geo.w-64)/3):200):220,
+      w=stalled&&name==='back'?shell.back.w:phone?(single?barWidth-48:(barWidth-48-kit.metrics.TARGET_GAP)/2):vr?340:geo.narrow?(three?Math.min(160,(geo.w-64)/3):200):220,
       dx=barWidth/2-24-w/2;
     const x=phone?(side==='right'?800+dx:800-dx):side==='left'?800-dx:side==='centre'?800:800+dx;
     const p=onboardingButton(kit,name,x,footerY(geo),w,vr?150:64,label,
@@ -125,8 +133,15 @@ export function renderOnboardingV2(kit,route,initial,actions) {
     chrome.forEach(p=>kit.remove(p));chrome=[];controls=[];
     // A stalled first-run webcam measurement gets the common bottom-nav panel behind Back for contrast.
     if(stalled){
-      shell=buildOnboarding(ctx,{step:null,nextLabel:null});kit.remove(shell.back);chrome.push(...shell.parts.filter(p=>p!==shell.back));
+      shell=buildOnboarding(ctx,{step:null,nextLabel:null,activeHand:view.activeHand??null,
+        selectHand:hand=>invoke(actions.selectHand,hand),handEnabled:!view.saving&&!view.continueEnabled});
+      kit.remove(shell.back);chrome.push(...shell.parts.filter(p=>p!==shell.back));
       button('back','Back',()=>invoke(actions.back),()=>!view.saving,'left');return;
+    }
+    if(ceremony()&&!view.continueEnabled&&!view.error){
+      shell=buildOnboarding(ctx,{step:null,hideBack:true,nextLabel:null,activeHand:view.activeHand??null,
+        selectHand:hand=>invoke(actions.selectHand,hand),handEnabled:!view.saving&&!view.continueEnabled});
+      chrome.push(...shell.parts);return;
     }
     if(route==='setup'||ceremony()||(mode()==='birthday'&&view.editing))return;
     const step=account&&!view.editing&&(view.accountCreation===true||immersiveSignup())?route:null;
@@ -145,7 +160,7 @@ export function renderOnboardingV2(kit,route,initial,actions) {
     if(view.returning&&route==='setup-webcam'&&view.step==='framing')
       button('calibration-redo','Recalibrate',()=>invoke(actions.recalibrate),()=>enabled()&&typeof actions.recalibrate==='function','centre');
     if(route==='setup-mouse')button('mouse-next','Next',()=>invoke(actions.continue));
-    else if(route==='setup-webcam')button('camera-continue',view.step==='tracking'?'Next':'Continue',()=>invoke(actions.continue),()=>['tracking','framing'].includes(view.step)&&view.continueEnabled===true&&!busy());
+    else if(route==='setup-webcam'&&view.step==='framing')button('camera-continue','Continue',()=>invoke(actions.continue),()=>view.continueEnabled===true&&!busy());
     else if(route==='setup-vr'&&view.xrActive)button('enter-vr','Continue',()=>invoke(actions.enterVr),()=>view.continueEnabled===true&&!busy());
     else if(route==='birthday'){
       if(view.confirming){button('age-change','Change',()=>invoke(actions.action,'edit'),enabled,'centre');button('age-yes',view.saving?'Saving…':'Yes',()=>invoke(actions.action,'confirm'),()=>!busy()&&!view.invalidDate);}
@@ -156,7 +171,7 @@ export function renderOnboardingV2(kit,route,initial,actions) {
   }
   // The pre-shell has no header: its space carries the 3D logo. Test kits without a mesh host skip it.
   const titled=route==='setup'&&Boolean(kit.ctx.addRender);
-  function signature(){const g=onboardingGeometry(kit.menu);return JSON.stringify([mode(),ceremony(),stalled,g.w,g.navY,view.returning,view.step,view.accountCreation,view.editing,view.confirming,view.under13Notice,view.saving]);}
+  function signature(){const g=onboardingGeometry(kit.menu);return JSON.stringify([mode(),ceremony(),stalled,g.w,g.navY,view.returning,view.step,view.accountCreation,view.editing,view.confirming,view.under13Notice,view.saving,ceremony()&&Boolean(view.continueEnabled),ceremony()&&Boolean(view.error)]);}
   const titleKit=titled?titledKit(kit):null;
   function install(){
     body?.remove();
@@ -193,7 +208,7 @@ export function renderOnboardingV2(kit,route,initial,actions) {
       // Leaving VR takes its keyboard away: keep the draft, but typing is over.
       if(xrEntry&&!kit.menu.xr?.active){xrEntry=false;endEntry();if(view.typing)invoke(actions.change,view.draft,false);}
       updateWait();
-      if(signature()!==shape)install();else{body.update(model());controls.forEach(([p,allowed])=>setOnboardingEnabled(kit,p,allowed()));}logo?.update();showFeedback();},
+      if(signature()!==shape)install();else{body.update(model());shell?.setActiveHand?.(view.activeHand??null);shell?.setHandEnabled?.(!view.saving&&!view.continueEnabled);controls.forEach(([p,allowed])=>setOnboardingEnabled(kit,p,allowed()));}logo?.update();showFeedback();},
     reveal(options){if(!removed){revealed=true;revealOptions=options;body.reveal(options);kit.reveal(chrome,options);logo?.play();showFeedback();}},
     remove(){if(removed)return;removed=true;for(const [target,event] of events)target?.removeEventListener?.(event,resize);logo?.remove();body.remove();chrome.forEach(p=>kit.remove(p));chrome=[];controls=[];}};
 }

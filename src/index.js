@@ -118,6 +118,8 @@ export { createAeroGameIframeBridge } from "./iframe-bridge.js";
 export { aeroGameMediaLeaseCoordinator, AeroGameMediaLeaseCoordinator } from "./media-lease-coordinator.js";
 export { createAeroGameServiceGraph, lockedProductionCvProfile } from "./service-graph.js";
 
+// Pinned Lite model bytes; progress metadata must not eagerly import the webcam runtime.
+const mediaPipeDefaultModelSizeBytes = 5777746;
 const GAME_EVENT_NAME = "aero-game-event";
 const GAME_EVENT_ARRAY_LIMIT = 96;
 const INTERNAL_CONTENT_RENDER_PROJECTION = Symbol.for("aerobeat.web-content.internal-render-projection");
@@ -1651,9 +1653,13 @@ export class AeroGame extends HTMLElement {
       state.trackingCurrent === true && state.host.app.xr.active && state.host.app.xr.session === state.xrSession);
     // A genuine commit survives transient pose loss; live fields remain independent.
     const status = state.status;
+    let progress = state.captureProgress ?? 0;
+    if (state.source === "webcam" && state.running && !document.hidden) {
+      const hold = state.graph.input.getSnapshot()?.calibration;
+      progress = status === "measured" ? 1 : hold?.holdDurationMs > 0 ? hold.holdProgressMs / hold.holdDurationMs : 0;
+    }
     return Object.freeze({ source: state.source, status, fresh, tracking, calibrationId: tracking ? state.calibrationId : null,
-      measuredProfile: this.captureBodyMetrics(state.source),
-      ...(state.source === "xr" ? { progress: state.running && !document.hidden ? state.captureProgress ?? 0 : 0 } : {}) });
+      measuredProfile: this.captureBodyMetrics(state.source), progress: state.running && !document.hidden ? progress : 0 });
   }
 
   /** Return only the genuine measured-commit candidate; current tracking is separate. */
@@ -1683,9 +1689,21 @@ export class AeroGame extends HTMLElement {
     if (!state || state.graph !== graph || state.cameraError || state.abort.signal.aborted) {
       void this.cancelBodyTracking().catch(() => {});
       state = { graph, connectionGeneration: this.connectedGeneration, abort: new AbortController(), cameraError: null,
-        cameraReady: false, cvReady: false, cvTask: null, leaseGeneration: undefined, video: null, frameHandle: null, frameVersion: null, cameraTask: null };
+        cameraReady: false, cvReady: false, cvTask: null, leaseGeneration: undefined, video: null, videoFrameHandle: null, frameVersion: null, cameraTask: null };
       this.bodyTracking = state;
       const current = state;
+      // The worker streams identical progress for HTTP cache hits and misses.
+      // Probe only the page-local model cache; the worker owns the sole network GET.
+      if (typeof __AEROBEAT_PAGE_MEDIAPIPE__ !== "undefined" && __AEROBEAT_PAGE_MEDIAPIPE__ && graph.cv.getPreparationStatus().state !== "ready") {
+        const model = new URL("assets/mediapipe/pose_landmarker_lite.task", document.baseURI);
+        void fetch(model, { mode: "same-origin", cache: "only-if-cached", signal: current.abort.signal }).then(response => {
+          current.modelMissing = response.status === 504;
+          return response.body?.cancel();
+        }, error => {
+          // Chromium rejects a cache-only miss rather than returning HTTP 504.
+          current.modelMissing = error?.name === "TypeError";
+        }).catch(() => {});
+      }
       current.cameraTask = this.enqueueLifecycleIntent("body-tracking", async (owner) => {
         const participant = this.leaseParticipant;
         const check = () => {
@@ -1713,14 +1731,7 @@ export class AeroGame extends HTMLElement {
           await graph.video.play(video);
           check();
           current.video = video; current.cameraReady = true;
-          if (typeof video.requestVideoFrameCallback === "function") {
-            const frame = (_now, facts) => {
-              if (!this.isBodyTrackingCurrent(current)) return;
-              if (Number.isFinite(facts.presentedFrames) && facts.presentedFrames >= 0) current.frameVersion = facts.presentedFrames;
-              current.frameHandle = video.requestVideoFrameCallback(frame);
-            };
-            current.frameHandle = video.requestVideoFrameCallback(frame);
-          }
+          this.observeBodyFeed(current, () => this.isBodyTrackingCurrent(current));
         } catch (error) {
           if (this.bodyTracking === current && !current.abort.signal.aborted) current.cameraError = errorMessage(error);
           if (!this.isBodyTrackingCurrent(current) && current.leaseGeneration !== undefined)
@@ -1760,18 +1771,45 @@ export class AeroGame extends HTMLElement {
     return state.leaseGeneration === undefined || lease.ownerInstanceId === this.instanceId && lease.generation === state.leaseGeneration;
   }
 
+  /** Track decoded frames independently of the calibration animation loop. */
+  observeBodyFeed(state, current) {
+    const video = state.video;
+    if (typeof video.requestVideoFrameCallback !== "function") return;
+    const frame = (_now, facts) => {
+      if (!current()) return;
+      if (Number.isFinite(facts.presentedFrames) && facts.presentedFrames >= 0) state.frameVersion = facts.presentedFrames;
+      state.videoFrameHandle = video.requestVideoFrameCallback(frame);
+    };
+    state.videoFrameHandle = video.requestVideoFrameCallback(frame);
+  }
+
   /** Read-only preparation truth plus a borrowed, decoded native frame; no polling by the SDK. */
   getBodyTrackingSnapshot() {
     const preparation = this.graph?.cv.getPreparationStatus() ?? { state: "idle", error: null, progress: null };
     const state = this.bodyTracking;
     let feed = null;
-    if (this.isBodyTrackingCurrent(state) && state.cameraReady) {
-      const video = state.video;
-      const version = typeof video.requestVideoFrameCallback === "function" ? state.frameVersion : video.getVideoPlaybackQuality?.().totalVideoFrames;
+    const current = this.isBodyTrackingCurrent(state);
+    const calibration = this.bodyCalibration;
+    const owner = current && state.cameraReady ? state :
+      calibration?.running && calibration.source === "webcam" && calibration.graph === this.graph &&
+      calibration.resourcesActive && !calibration.pausedOwner && !document.hidden && this.graph.cv.running &&
+      calibration.leaseGeneration === aeroGameMediaLeaseCoordinator.snapshot().generation ? calibration : null;
+    if (owner?.video) {
+      const video = owner.video;
+      const version = typeof video.requestVideoFrameCallback === "function" ? owner.frameVersion : video.getVideoPlaybackQuality?.().totalVideoFrames;
       if (video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0 && Number.isFinite(version) && version >= 0)
         feed = Object.freeze({ source: video, frameVersion: version, width: video.videoWidth, height: video.videoHeight });
+      if (feed && owner === calibration) {
+        // CV runs on unflipped pixels. Only the preview mirrors these named points.
+        const frame = this.graph.cv.getLatestPoseFrame(), source = this.activeCvSource;
+        if (frame?.landmarks.length && source && frame.sourceId === source.sourceId && frame.mirrored === source.mirrored) {
+          const now = performance.now();
+          const expires = frame.timestampMs + this.graph.input.getCalibrationModel().interpretation.calibrationDefaults.trackingLossPauseMs;
+          if (now >= frame.timestampMs && now < expires)
+            feed = Object.freeze({ ...feed, poseVersion: frame.timestampMs, landmarks: frame.landmarks.map(point => ({ ...point })) });
+        }
+      }
     }
-    const current = this.isBodyTrackingCurrent(state);
     const ready = current && state.cvReady && this.graph.cv.running && state.cameraReady &&
       state.video.readyState >= 2 && state.video.videoWidth > 0 && state.video.videoHeight > 0;
     const error = state?.cameraError ?? preparation.error ?? (current && state.cvReady && !this.graph.cv.running ? this.graph.cv.getStatus().error : null);
@@ -1789,6 +1827,13 @@ export class AeroGame extends HTMLElement {
       framing = Object.freeze({ inFrame, measuredAt: fresh ? frame.timestampMs : null });
     }
     return Object.freeze({ ...preparation, state: error ? "failed" : state && preparation.state === "ready" && !ready ? "loading" : preparation.state,
+      downloading: current && !error && state.modelMissing === true && preparation.state === "loading" &&
+        preparation.progress?.modelVerified !== true,
+      // The worker includes WASM; setup only displays the initial model transfer.
+      progress: preparation.progress?.verified && preparation.progress.totalBytes > mediaPipeDefaultModelSizeBytes
+        ? Object.freeze({ ...preparation.progress, totalBytes: mediaPipeDefaultModelSizeBytes,
+            receivedBytes: Math.min(preparation.progress.receivedBytes, mediaPipeDefaultModelSizeBytes) })
+        : preparation.progress,
       error, feed, framing });
   }
 
@@ -1798,8 +1843,8 @@ export class AeroGame extends HTMLElement {
     if (!state) return;
     this.bodyTracking = null;
     state.abort.abort();
-    if (state.frameHandle !== null) state.video?.cancelVideoFrameCallback?.(state.frameHandle);
-    state.frameHandle = null;
+    if (state.videoFrameHandle != null) state.video?.cancelVideoFrameCallback?.(state.videoFrameHandle);
+    state.videoFrameHandle = null;
     if (state.cvTask) await state.graph.cv.stop();
     if (!handoff && state.leaseGeneration !== undefined)
       await aeroGameMediaLeaseCoordinator.releaseOwnedGeneration(this.leaseParticipant, state.leaseGeneration);
@@ -1857,6 +1902,8 @@ export class AeroGame extends HTMLElement {
       if (state.source === "webcam") state.graph.input.resetCalibration("explicit_reset");
     }
     if (state.frameHandle !== null) cancelAnimationFrame(state.frameHandle);
+    if (state.videoFrameHandle != null) state.video.cancelVideoFrameCallback?.(state.videoFrameHandle);
+    state.video = null;
     if (state.onFrame) state.host.app.off("update", state.onFrame);
     if (state.source === "webcam") {
       const participant = this.leaseParticipant;
@@ -1871,15 +1918,16 @@ export class AeroGame extends HTMLElement {
   restoreBodyCalibrationForPlay() {
     const state = this.bodyCalibration, choices = this.workoutModifiers ?? defaultWorkoutModifiers;
     if (!state || state.source !== "webcam" || state.graph !== this.graph || !["measured", "restored"].includes(state.status) ||
-        !state.nativeProfile || state.cameraIdentity !== this.lastCameraIdentity || state.activeHand !== choices.oneHanded || state.seated !== choices.seated) return false;
+        !state.nativeProfile || state.cameraIdentity !== this.lastCameraIdentity || state.workoutHand !== choices.oneHanded || state.seated !== choices.seated) return false;
     this.graph.input.restoreBodyMetrics(state.nativeProfile);
     return true;
   }
 
   /** Native first-run/manual calibration without a song, audio, or gameplay configuration. */
-  async requestBodyCalibration({ source, profile = null, host = null } = {}) {
+  async requestBodyCalibration({ source, profile = null, host = null, activeHand } = {}) {
     this.assertConnected();
     if (!["webcam", "xr"].includes(source)) throw new TypeError("Choose webcam or xr body calibration");
+    if (activeHand !== undefined && activeHand !== null && activeHand !== "left" && activeHand !== "right") throw new TypeError("Choose left, right or two-handed body calibration");
     if (profile !== null && !(source === "webcam" ? isBodyMetricsProfile(profile) : isXrBodyMetrics(profile))) throw new TypeError("Invalid source-specific body profile");
     if (this.sessionStartRequested || this.menuStarting) throw new Error("Stop the workout before body calibration");
     if (source === "xr" && (!host?.app?.xr?.active || !host?.camera || !host.app.xr.session)) throw new Error("Body calibration requires a current XR host session");
@@ -1894,7 +1942,8 @@ export class AeroGame extends HTMLElement {
       const graph = owner.graph, choices = this.workoutModifiers ?? defaultWorkoutModifiers;
       const state = { source, profile, host, graph, status: "pending", running: true, calibrationId: null, measuredProfile: null,
         measuredAt: -Infinity, tposeSinceMs: null, frameHandle: null, onFrame: null, lastPoseTimestamp: null,
-        activeHand: choices.oneHanded, seated: choices.seated, xrSession: host?.app?.xr?.session ?? null, cameraIdentity: null, poseIdentity: null };
+        activeHand: activeHand === undefined ? choices.oneHanded : activeHand, workoutHand: choices.oneHanded,
+        seated: choices.seated, xrSession: host?.app?.xr?.session ?? null, cameraIdentity: null, poseIdentity: null };
       this.bodyCalibration = state;
       try {
         if (source === "webcam") {
@@ -1926,6 +1975,8 @@ export class AeroGame extends HTMLElement {
           // It owns only the existing live video/CV service, never a gameplay session.
           await graph.cv.start(this.activeCvSource);
           if (!current() || !state.running) { await this.cancelBodyCalibration({ preserveRequest: true }); return this.getBodyCalibrationSnapshot(); }
+          state.video = this.videoElement();
+          this.observeBodyFeed(state, () => state.running && this.bodyCalibration === state && state.graph === this.graph);
           const tick = () => {
             if (!state.running) return;
             this.runBodyCalibrationFrame(state, performance.now());
@@ -1936,7 +1987,7 @@ export class AeroGame extends HTMLElement {
           // Returning setup can close before the first update. Keep validated
           // proportions now, not a body pose or a live calibration ID.
           this.hostedVrCalibration = profile ? { session: state.xrSession, body: null, mode: "flow", seq: 0,
-            bodyMetricsProfile: profile, activeHand: state.activeHand, seated: state.seated } : null;
+            bodyMetricsProfile: profile, activeHand: state.workoutHand, seated: state.seated } : null;
           state.onFrame = () => this.runBodyCalibrationFrame(state, performance.now());
           host.app.on("update", state.onFrame);
         }
@@ -1949,7 +2000,7 @@ export class AeroGame extends HTMLElement {
   runBodyCalibrationFrame(state, now) {
     if (!state.running || this.bodyCalibration !== state) return;
     const graph = state.graph, choices = this.workoutModifiers ?? defaultWorkoutModifiers;
-    if (graph !== this.graph || document.hidden || state.activeHand !== choices.oneHanded || state.seated !== choices.seated) {
+    if (graph !== this.graph || document.hidden || state.workoutHand !== choices.oneHanded || state.seated !== choices.seated) {
       state.status = "cancelled"; state.measuredProfile = null; this.hostedVrCalibration = null;
       void this.cancelBodyCalibration(); return;
     }
@@ -1996,17 +2047,17 @@ export class AeroGame extends HTMLElement {
       if (["left", "right"].includes(input.handedness) && input.grip && !input.hand) grips[input.handedness] = pose(input.getLocalPosition?.(), input.getLocalRotation?.());
     }
     const current = { head, grips, activeHand: state.activeHand };
-    const controllers = ["left", "right"].map(side => (xr.input?.inputSources ?? []).find(input =>
+    const controllers = (state.activeHand ? [state.activeHand] : ["left", "right"]).map(side => (xr.input?.inputSources ?? []).find(input =>
       input.handedness === side && input.grip && !input.hand));
     const held = controllers.every(input => input && (input.selecting === true || input.squeezing === true));
-    // These are native calibration conditions, NOT menu-selection polling. Either
+    // These are native calibration conditions, NOT menu-selection polling. A required
     // controller releasing resets the real pose timer and permits another capture.
     if (!held) { state.tposeSinceMs = null; state.captureProgress = 0; state.captureConsumed = false; }
     const profile = state.profile ?? state.measuredProfile;
     const restored = profile && restoreXrBodyMetrics(profile, current);
     const capturing = held && !state.captureConsumed;
-    const body = capturing ? (head && grips.left && grips.right ?
-      xrTposeCalibration(grips, head, { seated: state.seated }) : null) : restored?.calibration;
+    const body = capturing ? (head ?
+      xrTposeCalibration(grips, head, { activeHand: state.activeHand, seated: state.seated }) : null) : restored?.calibration;
     state.trackingCurrent = Boolean(restored || body);
     if (restored) state.measuredAt = now;
     if (!body) {
@@ -2024,9 +2075,9 @@ export class AeroGame extends HTMLElement {
     }
     const seq = (this.bodyCalibrationSequence ?? 0) + 1;
     const calibrationId = `${this.instanceId}:body-calibration:${seq}`;
-    // Explicit capture requires both real controllers, even for one-handed play.
-    // Measure both sources; activeHand affects restoration/gameplay, not provenance.
-    const measuredProfile = capturing ? captureXrBodyMetrics({ committed: true, calibrationId, calibration: body, head, grips, seated: state.seated }) : state.measuredProfile;
+    // The native helper derives symmetric full-grid reach from the selected arm,
+    // or measures both controllers when calibration is two-handed.
+    const measuredProfile = capturing ? captureXrBodyMetrics({ committed: true, calibrationId, calibration: body, head, grips, activeHand: state.activeHand, seated: state.seated }) : state.measuredProfile;
     if (capturing && measuredProfile === null) { state.tposeSinceMs = null; state.captureProgress = 0; return; }
     this.bodyCalibrationSequence = seq;
     state.calibrationId = calibrationId; state.measuredProfile = measuredProfile; state.measuredAt = now;
@@ -2034,8 +2085,9 @@ export class AeroGame extends HTMLElement {
     if (capturing) { state.profile = null; state.captureConsumed = true; state.tposeSinceMs = null; }
     // Partial holds never replace saved geometry. Only the genuine commit above
     // installs a new measured profile; Play still reanchors against CURRENT poses.
+    // Keep the workout compatibility guard separate from the arm used to measure.
     this.hostedVrCalibration = { session: state.xrSession, body, mode: "flow", seq,
-      bodyMetricsProfile: state.profile ?? measuredProfile, activeHand: state.activeHand, seated: state.seated };
+      bodyMetricsProfile: state.profile ?? measuredProfile, activeHand: state.workoutHand, seated: state.seated };
   }
 
   /** Pause-only capability: borrow the admitted run, never acquire another lease/session. */
@@ -2079,7 +2131,7 @@ export class AeroGame extends HTMLElement {
       this.xrPresentation.bodyMetricsHand === choices.oneHanded && this.xrPresentation.bodyMetricsSeated === choices.seated ? this.xrPresentation.bodyMetricsProfile : null;
     const state = { source, profile: null, priorProfile, priorCameraIdentity: this.lastCameraIdentity, host, graph, status: "pending", running: true, resourcesActive: true,
       calibrationId: null, measuredProfile: null, measuredAt: -Infinity, tposeSinceMs: null,
-      frameHandle: null, onFrame: null, lastPoseTimestamp: null, activeHand: choices.oneHanded, seated: choices.seated,
+      frameHandle: null, onFrame: null, lastPoseTimestamp: null, activeHand: choices.oneHanded, workoutHand: choices.oneHanded, seated: choices.seated,
       xrSession: source === "xr" ? host.app.xr.session : null, cameraIdentity: null, poseIdentity: null,
       pausedOwner: { host, presentation: this.xrPresentation, inputKind: this.sessionInputKind,
         connectionGeneration: this.connectedGeneration, sessionGeneration: this.sessionGeneration,
@@ -7236,8 +7288,6 @@ export class AeroGame extends HTMLElement {
         (this.pendingSessionAction !== "start" && this.pendingSessionAction !== "test") ||
         this.lifecycleIntentActiveGeneration === 0 || this.lifecycleIntentActiveGeneration > this.lifecycleIntentGeneration ||
         this.graph.cv.getStatus().lifecycleState !== "loading") return null;
-    // Pinned Lite model bytes; progress metadata must not eagerly import the webcam runtime.
-    const mediaPipeDefaultModelSizeBytes = 5777746;
     const progress = this.graph.cv.getModelDownloadProgress?.();
     return progress?.verified === true && Number.isSafeInteger(progress.receivedBytes) && progress.receivedBytes >= 0 &&
       Number.isSafeInteger(progress.totalBytes) && progress.totalBytes > 0 && progress.receivedBytes <= progress.totalBytes
