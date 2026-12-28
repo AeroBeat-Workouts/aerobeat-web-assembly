@@ -145,7 +145,7 @@ const accountModel = v => ({ signedIn: v.signedIn === true, account: { handle: v
     totalHours: v.progress?.totalHours ?? null, totalCalories: v.progress?.totalCalories ?? null,
     weekMinutes: v.progress?.weekMinutes ?? null,
     trendPoints: v.progress?.trendPoints ?? null, trendsLocked: v.progress?.trendsLocked === true, disabled: true },
-  categories: Array.isArray(v.categories) ? v.categories : null,
+  categories: Array.isArray(v.categories) ? v.categories : null, category: v.category ?? null,
   rows: (v.rows ?? []).map(r => ({ ...entry(r, Boolean(v.saving || v.loading)), sub: r.sub ?? null, value: r.value ?? null, category: r.category ?? null })),
   signInDisabled: Boolean(v.saving || v.loading), showBack: false });
 
@@ -165,7 +165,7 @@ export function renderAccountV2(kit, view, actions) {
         ? screens.createSmsScreen(context, { model: model(next), actions: actions.sms })
         : nextPage === 'rights'
         ? screens.createDataScreen(context, { model: model(next), actions: { openDownload: forward, reviewDeletion: forward, confirmDeletion: forward, done: forward } })
-        : screens.createAccountScreen(context, { model: model(next), actions: { selectAccountItem: forward,
+        : screens.createAccountScreen(context, { model: model(next), actions: { selectAccountItem: forward, selectCategory: actions.selectCategory,
           signIn: actions.signIn && ((p, input) => request(actions.signIn, p, input)) } });
       try { if (revealed) candidate.reveal(revealOptions); }
       catch (error) { candidate.remove(); throw error; }

@@ -3026,6 +3026,7 @@ function showRound5(route, supplied = null, actions = null) {
         // Retain the actual host snapshot across native viewport/XR re-framing.
         vertical.account = supplied ?? vertical.account ?? { signedIn: false };
         screen = renderAccountV2(kit, menuIdentityView(vertical.account), { ...navigation, sms: smsActions(),
+          selectCategory: (id) => { vertical.accountCategory = { athlete: auth.athlete, id }; if (vertical.account) vertical.account = { ...vertical.account, category: id }; },
           back: () => showRound5("home"), signIn: signIn,
           select: (id) => onItem({ screen: "account", data: { action: id }, xr: Boolean(menu.xr.active), index: 0 }) });
       }
@@ -4016,7 +4017,8 @@ async function showAccountPlace() {
   clearAccountDetails();
   vertical.deletionAthleteId = null;
   const athlete = auth.athlete;
-  showRound5("account", { signedIn: Boolean(athlete), saving: Boolean(athlete) });
+  // Show the two-panel frame straight away (bfbg.34) and return to the athlete's last category.
+  showRound5("account", { signedIn: Boolean(athlete), saving: Boolean(athlete), ...(athlete ? accountFrame(athlete, false) : {}) });
   if (!athlete) return;
   const profile = await auth.api.friends.me().catch(() => null);
   if (auth.athlete !== athlete || vertical.route !== "account" || !round5Host?.active) return;
@@ -4026,10 +4028,7 @@ async function showAccountPlace() {
     tierLabel: tierLabel(state.athleteTier), friendCode: profile?.code,
     progress: { ...progress, totalCalories: calorieTotal(pickerStorage(), dataAccountId()),
       totalHours: progress?.totalHours ?? (Number.isFinite(progress?.lifetimeWorkoutMinutes) ? Math.round(progress.lifetimeWorkoutMinutes / 6) / 10 : null) },
-    // bfbg.34 proposal: categories on the left, the chosen category's settings on the right.
-    categories: [{ id: "profile", label: "Profile" }, { id: "personal", label: "Personal details" },
-      { id: "friends", label: "Friends & invites" }, ...(adult ? [{ id: "notifications", label: "Notifications" }] : []),
-      { id: "account", label: "Account & data" }],
+    ...accountFrame(athlete, adult),
     rows: [{ id: "birthday", category: "personal", label: "Birthday", sub: "Age band and optional month/day", value: "Edit ›" },
       { id: "weight", category: "personal", label: "Weight", sub: "Private. Improves calorie estimates.", value: "Not set ›" },
       { id: "invite", category: "friends", label: "Invite friends", sub: `Friend code ${profile?.code ?? "—"} · their first month of Pro is free`, value: "Share ›" },
@@ -4078,6 +4077,13 @@ async function inviteFriends() {
   } catch (error) {
     if (auth.athlete === athlete) say(`Could not create an invite link: ${message(error)}`);
   } finally { inviteBusy = false; }
+}
+/** bfbg.34: Account categories and the athlete's last chosen one. @param {object} athlete @param {boolean} adult */
+function accountFrame(athlete, adult) {
+  return { category: vertical.accountCategory?.athlete === athlete ? vertical.accountCategory.id : null,
+    categories: [{ id: "profile", label: "Profile" }, { id: "personal", label: "Personal details" },
+      { id: "friends", label: "Friends & invites" }, ...(adult ? [{ id: "notifications", label: "Notifications" }] : []),
+      { id: "account", label: "Account & data" }] };
 }
 function dataAccountId() {
   const athlete = auth.athlete;
