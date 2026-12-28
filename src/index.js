@@ -3685,7 +3685,10 @@ export class AeroGame extends HTMLElement {
     if (!this.graph) return;
     const retained = Boolean(this.graph.video.getRetainedCameraStream());
     const visible = !document.hidden && retained && (this.environmentMode === "camera" || this.cameraPreviewForced());
-    const video = this.videoElement(); video.dataset.previewVisible = visible ? "true" : "false"; video.setAttribute("aria-hidden", "true");
+    const video = this.videoElement(), previewVisible = visible ? "true" : "false";
+    // Runs every frame: even an unchanged write makes the browser recalculate styles.
+    if (video.dataset.previewVisible !== previewVisible) video.dataset.previewVisible = previewVisible;
+    if (video.getAttribute("aria-hidden") !== "true") video.setAttribute("aria-hidden", "true");
     const compositeMode = visible ? "camera" : "aero";
     if (this.cameraCompositeMode !== compositeMode) {
       this.graph.renderer.setEnvironmentVisible(compositeMode === "aero");
@@ -6158,6 +6161,9 @@ export class AeroGame extends HTMLElement {
     for (const mode of ["flow", "boxing"]) {
       const pose = this.cameraPoses[mode];
       const variant = camera?.variant(mode);
+      // The renderer applies its stored pose every frame. Skip only while it still holds this one: detaching clears it.
+      const sent = (this.sentCameraPoses ??= {})[mode], held = graph.renderer.gameplayCameraPoses?.[mode];
+      if (!variant && held && sent?.pose === pose && sent.held === held) continue;
       graph.renderer.setGameplayCameraPose(mode, variant?.y !== undefined ? {
         ...pose, position: { x: .05, y: variant.y, z: variant.z ?? 5 },
         rotationEulerDegrees: { xPitch: variant.pitch, yYaw: 0, zRoll: 0 }
@@ -6165,6 +6171,7 @@ export class AeroGame extends HTMLElement {
         ...pose, rotationEulerDegrees: { ...pose.rotationEulerDegrees,
           xPitch: Math.max(gameplayCameraPoseBounds.rotationEulerDegrees.xPitch[0], pose.rotationEulerDegrees.xPitch - (mode === "flow" ? 16 : 11)) }
       } : pose);
+      this.sentCameraPoses[mode] = variant ? null : { pose, held: graph.renderer.gameplayCameraPoses?.[mode] };
     }
     const frame = this.rendererFrame();
     this.syncXrBoxingPresentationConfig(graph, frame.earlySpawnDistanceWorldUnits !== undefined);
@@ -7447,7 +7454,7 @@ export class AeroGame extends HTMLElement {
   /** Keep the A/B download button in step with whether a finished run has judgements.
    * Called every frame, so it only touches the DOM when the displayed state changes. */
   syncAbDownloadButton(gameplay) {
-    const button = this.shadowRoot?.querySelector("[data-role='download-data']"); if (!(button instanceof HTMLButtonElement)) return;
+    const button = this.abDownloadButton?.isConnected ? this.abDownloadButton : this.abDownloadButton = this.shadowRoot?.querySelector("[data-role='download-data']"); if (!(button instanceof HTMLButtonElement)) return;
     const xrCapture = this.xrCaptureForDownload(gameplay);
     if (xrCapture) {
       // Capture Data (m5ix.17): a VR run downloads its motion capture, also from the pause panel.
