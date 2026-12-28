@@ -67,6 +67,7 @@ function host(rows = new Map()) {
     round5Host: { active: true, update() {} }, stopMenuCamera() {}, refreshRound5() {}, gameplayMode: () => 'flow',
     showRound5(route) { routes.push(route); vertical.route = route; }, say: text => notices.push(text),
     note: { textContent: '' },
+    checkOffline() {}, dailyFailed: () => false, setCvReadoutXr: null,
     // Unrelated auth boundaries remain doubles; applyAthlete itself is real.
     background: { hurry() {} }, backgroundRead: async () => ({}), readNow: (...args) => auth.api.request(...args),
     clearPreviewPreparation() {}, paidWorkoutAccess: () => true, syncDifficulty() {}, syncKitTheme() {}, restorePreviewChoices() {},
