@@ -13,7 +13,9 @@ self.addEventListener('install', () => { void self.skipWaiting(); });
 self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
 self.addEventListener('message', event => {
   if (event.data?.type === 'pause') stop?.abort();
-  if (event.data?.type === 'store') event.waitUntil(storing ??= store(event.data).catch(() => {}).finally(() => { storing = null; stop = null; }));
+  if (event.data?.type === 'store') event.waitUntil(storing ??= store(event.data).catch(error => {
+    if (error?.name === 'QuotaExceededError' || error?.name === 'ChangedFile') event.source?.postMessage({ type: 'offline-gave-up' });
+  }).finally(() => { storing = null; stop = null; }));
 });
 self.addEventListener('fetch', event => {
   const { request } = event, url = new URL(request.url), path = url.pathname.slice(BASE.pathname.length);
@@ -31,7 +33,7 @@ async function readySet() {
     const cache = await caches.open(name), mark = await cache.match(READY);
     if (!mark) continue;
     const info = await mark.json();
-    if (info.at > at) { best = { name, cache, files: info.files }; at = info.at; }
+    if (info.at > at) { best = { name, cache, at: info.at, files: info.files }; at = info.at; }
   }
   return best;
 }
@@ -82,17 +84,21 @@ async function store({ build, loaded = [], camera = false }) {
         if (same) await next.put(url, same);
         else {
           const file = await get(url), bytes = await file.clone().arrayBuffer();
-          if (await digest(bytes) !== hash) throw new Error(`changed ${path}`);
+          if (await digest(bytes) !== hash) throw Object.assign(new Error(path), { name: 'ChangedFile' });
           await next.put(url, file);
         }
       }
       files[path] = hash;
       if (signal.aborted) return;
     }
-    for (const path of UNCHECKED) await next.put(new URL(path, BASE).href, await get(new URL(path, BASE).href));
+    for (const path of UNCHECKED) {
+      const file = await fetch(new URL(path, BASE).href, { cache: 'no-cache', signal });
+      if (file.ok) await next.put(new URL(path, BASE).href, file);
+    }
     await next.put(PAGE, html);
     if (signal.aborted) return;
-    await next.put(READY, new Response(JSON.stringify({ at: Date.now(), files })));
+    // Later than the old set even when the device clock went back.
+    await next.put(READY, new Response(JSON.stringify({ at: Math.max(Date.now(), (old?.at ?? 0) + 1), files })));
   } catch (error) {
     // A full device keeps its old set rather than two half ones.
     if (error?.name === 'QuotaExceededError' && old?.name !== name) await caches.delete(name);

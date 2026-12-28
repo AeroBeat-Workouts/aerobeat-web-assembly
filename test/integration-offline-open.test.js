@@ -5,6 +5,7 @@ import { createHash, webcrypto } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createOfflineOpening } from '../src/integration/offline-open.js';
 import { offlineFiles } from '../scripts/offline-files.js';
 
 const BASE = 'https://site.test/game/', source = name => readFileSync(new URL(`../src/${name}`, import.meta.url), 'utf8');
@@ -15,7 +16,7 @@ const release = (id, extra = {}) => {
     'offline-files.json': JSON.stringify({ build, core: [build, 'assets/tone.glb'], camera: ['assets/mediapipe/m.task'], files: Object.fromEntries(Object.entries(files).map(([k, v]) => [k, sha(v)])) }) } };
 };
 function device(site) {
-  const boxes = new Map([['aerobeat-workout-v1', new Map()]]), net = { site, up: true, asked: [], hang: false, before: null };
+  const boxes = new Map([['aerobeat-workout-v1', new Map()]]), net = { site, up: true, asked: [], hang: false, before: null, now: 1e12 }; // The clock runs backwards.
   const box = data => ({ match: async key => data.get(String(key.url ?? key))?.clone(), put: async (key, value) => { data.set(String(key), new Response(await value.arrayBuffer(), { status: value.status })); } });
   const caches = { keys: async () => [...boxes.keys()], open: async name => { if (!boxes.has(name)) boxes.set(name, new Map()); return box(boxes.get(name)); }, delete: async name => boxes.delete(name) };
   const load = code => {
@@ -27,7 +28,7 @@ function device(site) {
       if (!net.up) throw new TypeError('no connection');
       return path in net.site ? new Response(net.site[path]) : new Response('', { status: 404 });
     };
-    vm.runInNewContext(code, { self, caches, fetch, crypto: webcrypto, URL, Response, AbortController, TextEncoder, Uint8Array, setTimeout: f => setTimeout(f, 5), clearTimeout, Date, Set, Map });
+    vm.runInNewContext(code, { self, caches, fetch, crypto: webcrypto, URL, Response, AbortController, TextEncoder, Uint8Array, setTimeout: f => setTimeout(f, 5), clearTimeout, Date: { now: () => net.now-- }, Set, Map });
     const run = async (type, event) => { const waits = []; let answer; on[type]({ ...event, waitUntil: p => waits.push(p), respondWith: p => { answer = p; } }); await Promise.all(waits); return answer; };
     return { run, store: (build, more) => run('message', { data: { type: 'store', build, ...more } }),
       get: async (path, mode = 'cors', method = 'GET') => { const answer = await run('fetch', { request: { url: path.startsWith('http') ? path : BASE + path, method, mode, headers: new Headers() } }); return answer && (await answer).text(); } };
@@ -114,4 +115,19 @@ test('the build lists every file, and stores new ones for everyone unless named'
   const list = offlineFiles(dir);
   assert.equal(list.build, build); assert.deepEqual(list.core, [build, 'assets/new-thing.glb']); assert.deepEqual(list.camera, camera);
   assert.equal(list.files['assets/sky/x.webp'], sha('assets/sky/x.webp')); assert.equal(list.files['integration.html'], undefined);
+});
+
+test('the page never asks for storing during a workout, nor again after the worker gave up', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const sent = [], on = {}, worker = { postMessage: m => sent.push(m.type) }, old = { navigator: Object.getOwnPropertyDescriptor(globalThis, 'navigator'), document: Object.getOwnPropertyDescriptor(globalThis, 'document') };
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { onLine: true, userAgent: 'x', serviceWorker: { register: async () => ({}), ready: Promise.resolve({ active: worker }), addEventListener: (type, f) => { on[type] = f; } } } });
+  Object.defineProperty(globalThis, 'document', { configurable: true, value: { baseURI: `${BASE}integration.html`, querySelector: () => ({ src: `${BASE}assets/integration-aaaaaaaa.js` }) } });
+  t.after(() => { for (const [key, was] of Object.entries(old)) if (was) Object.defineProperty(globalThis, key, was); else delete globalThis[key]; });
+  const settle = async () => { for (let i = 0; i < 6; i++) await Promise.resolve(); };
+  let menu = true; const opening = createOfflineOpening({ mayStore: () => menu });
+  const home = async () => { opening.store(); t.mock.timers.tick(10_000); await settle(); };
+  menu = false; await home(); assert.deepEqual(sent, [], 'Home redrawn while a workout starts');
+  menu = true; await home(); assert.deepEqual(sent, ['store']);
+  opening.pause(); await settle(); assert.deepEqual(sent, ['store', 'pause']);
+  on.message({ data: { type: 'offline-gave-up' } }); await home(); assert.equal(sent.length, 2);
 });

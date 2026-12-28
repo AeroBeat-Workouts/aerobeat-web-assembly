@@ -421,7 +421,7 @@ let menuYaw = 0;
 /** A run is starting (its playlist theme may be switching in). Initialised before menu update hooks. */
 let starting = false;
 /** Keeps the game's own files on the device, only while the menu is open. */
-const offlineOpening = createOfflineOpening();
+const offlineOpening = createOfflineOpening({ mayStore: () => state.mode === "menu" && !starting });
 // Only a saved non-default world needs the bounded tier lookup before first paint.
 const savedThemeId = readAthleteThemeId(pickerStorage());
 if (savedThemeId && savedThemeId !== DEFAULT_THEME_ID && registry.get(savedThemeId)) await authReady;

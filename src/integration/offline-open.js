@@ -4,8 +4,9 @@
 /** Leaves the network to the menu first. */
 const STORE_DELAY_MS = 10_000;
 
-/** `store` while the menu is open, `pause` before a workout: nothing is stored during one. */
-export function createOfflineOpening() {
+/** `store` while the menu is open, `pause` before a workout: nothing is stored during one.
+ * @param {{mayStore: () => boolean}} options */
+export function createOfflineOpening({ mayStore }) {
   const workers = globalThis.navigator?.serviceWorker, base = globalThis.document?.baseURI;
   const script = /** @type {HTMLScriptElement|null} */ (globalThis.document?.querySelector('script[type="module"][src*="assets/integration-"]') ?? null);
   // The dev server has no build to store; a data-saving device is left alone.
@@ -22,6 +23,9 @@ export function createOfflineOpening() {
   let timer;
   /** @type {Promise<ServiceWorkerRegistration>|undefined} */
   let registered;
+  // A full device or a bad file would only download everything again: wait for the next launch.
+  let gaveUp = false;
+  workers.addEventListener('message', event => { if (event.data?.type === 'offline-gave-up') gaveUp = true; });
   /** @param {any} message */
   const send = async message => {
     registered ??= workers.register(new URL('offline-worker.js', root), { updateViaCache: 'none' });
@@ -31,9 +35,10 @@ export function createOfflineOpening() {
   return {
     store() {
       clearTimeout(timer);
-      if (navigator.onLine === false) return;
+      if (navigator.onLine === false || gaveUp) return;
       timer = setTimeout(() => {
-        // A headset tracks its controllers, so it does not need the camera files unless it used them.
+        if (!mayStore() || gaveUp) return;
+        // A headset tracks its controllers, so it does not need the camera files.
         void send({ type: 'store', build, loaded: [...loaded], camera: !/OculusBrowser/u.test(navigator.userAgent) }).catch(() => { registered = undefined; });
       }, STORE_DELAY_MS);
     },
