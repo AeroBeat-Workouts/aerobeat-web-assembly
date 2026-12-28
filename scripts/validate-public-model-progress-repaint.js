@@ -9,8 +9,9 @@ assert.ok(watcher, 'test actual public foreground repaint method');
 const startSequence = source.match(/          cvStartAttempted = true;[\s\S]*?\n        \} else \{/u)?.[0]?.replace(/\n        \} else \{$/u, '');
 assert.ok(startSequence, 'extract actual Play CV start and watcher order');
 async function runStartSequence(instance, owner, fail = false) {
-  const operation = new Function('owner', 'sessionGeneration', 'actionGeneration', 'actionIntentOrdinal',
-    `return async function() { ${startSequence.replace('cvStartAttempted = true;', 'this.cvStartAttempted = true;')} }`)(owner, 9, 3, 7);
+  // With no cancellation signal, Play's wait helper returns the original operation.
+  const operation = new Function('owner', 'sessionGeneration', 'actionGeneration', 'actionIntentOrdinal', 'wait',
+    `return async function() { ${startSequence.replace('cvStartAttempted = true;', 'this.cvStartAttempted = true;')} }`)(owner, 9, 3, 7, pending => pending);
   instance.cvStartAttempted = false;
   const pending = operation.call(instance);
   if (fail) { await assert.rejects(pending, /load failed/u); return; }
