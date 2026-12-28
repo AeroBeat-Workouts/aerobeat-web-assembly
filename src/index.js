@@ -6118,13 +6118,15 @@ export class AeroGame extends HTMLElement {
     }
     // Reveal the platform below the hit plane without changing the calibrated lane.
     const portrait = laneMode && graph.renderer.heightCssPx > graph.renderer.widthCssPx;
-    const variant = this.hostedFlat?.portraitCamera?.update(portrait);
+    const camera = this.hostedFlat?.portraitCamera;
+    camera?.update(portrait, laneMode);
     for (const mode of ["flow", "boxing"]) {
       const pose = this.cameraPoses[mode];
-      graph.renderer.setGameplayCameraPose(mode, variant ? {
+      const variant = camera?.variant(mode);
+      graph.renderer.setGameplayCameraPose(mode, variant?.y !== undefined ? {
         ...pose, position: { x: .05, y: variant.y, z: 5 },
         rotationEulerDegrees: { xPitch: variant.pitch, yYaw: 0, zRoll: 0 }
-      } : portrait ? {
+      } : variant ? {
         ...pose, rotationEulerDegrees: { ...pose.rotationEulerDegrees,
           xPitch: Math.max(gameplayCameraPoseBounds.rotationEulerDegrees.xPitch[0], pose.rotationEulerDegrees.xPitch - (mode === "flow" ? 16 : 11)) }
       } : pose);

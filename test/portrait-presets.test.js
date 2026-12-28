@@ -2,9 +2,20 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { attachPortraitCamera } from '../src/portrait-camera.js';
 
-test('missing and unknown choices never attach', () => {
-  for (const search of ['', '?portraitCam=', '?portraitCam=constructor', '?portraitCam=Fill'])
-    assert.equal(attachPortraitCamera({}, search), null);
+test('missing and unknown choices use label-free Flow fill and desktop Boxing', () => {
+  for (const search of ['', '?portraitCam=', '?portraitCam=constructor', '?portraitCam=Fill']) {
+    for (const [w,h] of [[412,810],[320,568]]) {
+      const r = { hosted: { flat: {} }, widthCssPx:w, heightCssPx:h, responsiveCameraFovDegrees: () => 94 };
+      const cam = attachPortraitCamera(r, search);
+      cam.update(true, 'flow');
+      assert.deepEqual(cam.variant('flow'), { y:1, pitch:0, halfWidth:2.05 });
+      assert.equal(r.responsiveCameraFovDegrees(), 360 / Math.PI * Math.atan(2.05*h/(5*w)));
+      cam.update(true, 'boxing');
+      assert.equal(cam.variant('boxing'), null);
+      assert.equal(r.responsiveCameraFovDegrees(), 94);
+      cam.dispose();
+    }
+  }
 });
 
 for (const [name, y, pitch, halfWidth] of [
@@ -21,10 +32,12 @@ for (const [name, y, pitch, halfWidth] of [
     [412,810,true,true],[412,810,false,false],[400,400,false,true],[0,810,false,true]]) {
     r.widthCssPx = w; r.heightCssPx = h; r.xr.presenting = xr; r.hosted.flat = flat;
     const active = w === 412 && !xr && flat;
-    const result = cam.update(h > w);
+    cam.update(h > w);
+    const result = cam.variant('flow');
+    assert.equal(result, cam.variant('boxing'));
     assert.equal(label.hidden, !active);
     if (active && y !== undefined) assert.deepEqual([result.y,result.pitch], [y,pitch]);
-    else assert.equal(result, null);
+    else assert.equal(result?.y, undefined);
     assert.equal(r.responsiveCameraFovDegrees(), active && halfWidth ? 360 / Math.PI * Math.atan(halfWidth*h/(5*w)) : 94);
     assert.equal(r.currentXrTrackJoin, join);
   }
