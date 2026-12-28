@@ -12,7 +12,9 @@ Chip passed the one-handed, runtime, camera easing and both Flow checks, 149/149
 
 06f3 confirmed four installed journeys: left and right hands in webcam and simulated stereo. Each passed 14/14 checks and 20/20 geometry checks across four columns and eight directions, with 16 native hits and no HTTP or page errors. Chip evidence: `/mnt/dsh-volume/06f3-proof`, runner folders `radio-local-20261228-{002824,002948,003112,003247}`. This does not cover physical headsets or calibration.
 
-**Dec 27, 8:43 PM ET — Fever ×8 (ra5vg) still under investigation.** On the earlier Handle build 2c5a7b57c, the single-song Quest 2 run peaked at 38.46 ms without shader events or the paired stall. This does not establish performance on the Boxing build. bb75 approved one two-song run through the second ×8. 5ba9 will start at ≥55% charge and maintain ≥50%. Involve 9d8e if the trace implicates next-song preparation.
+**Dec 27, 8:43 PM ET — Fever ×8 (ra5vg) still under investigation.** On the earlier Handle build 2c5a7b57c, the single-song Quest 2 run peaked at 38.46 ms without shader events or the paired stall. This does not establish performance on the Boxing build.
+
+**Dec 27, 9:28 PM ET — Two-song Quest 2 profile on 1cf60c744.** The paired stall did not recur. Median frame times at the first and second ×8 were 15.23 and 12.19 ms. A later 114 ms gap included 83 ms of next-song work. The owner shared this with 9d8e. 5ba9 started one repeat without profiling. Per bb75, keep this as a lower-priority follow-up if the major stall stays absent; otherwise propose a fix. This was not the Boxing speed comparison.
 
 Handle build evidence before installation: Chip passed 45/45 tests. See `.review/handle27/build.log`. Snapshot removed and slot 2 returned. Main script BGbd87x8 SHA-256: `fd49bf2c5ba9c6ed98bf597e49c463368fff5bc0201de0a7ffb5e63191364b56`.
 
