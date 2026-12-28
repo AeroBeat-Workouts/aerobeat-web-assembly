@@ -1,6 +1,8 @@
 # Latest shared-screen release candidate
 
-**Current — December 28, 4:01 PM ET.** 9d8e reported installed 7gudf PASS on DEHIb80W in simulated VR with a stand-in account API: both workers answered, no full decodes or page errors, song two advanced with the expected 242.01-second duration. Output level not measured. a647 confirmed installed invites passed, no rollback.
+**Current — December 28, 4:18 PM ET.** Installed thxi4 separately on Latest Game 691764ec8 / UI 819fdec4. All 355 staged files and six public files matched (`.review/cal28dm/swap/edge.log`), pause cleared and notices sent. Fresh staged VR, flat and portrait checks passed both cuts, 44/44 judgements unchanged and zero page errors. Quest 2 averaged about 84–88 fps on both builds, not 90. bb75 accepted the comparison at 4:16 PM ET. Follow-ups: cg4q6, 7vj97, 1v4aq. Await 5824 installed Mixed cut check. Next wign9 then l2ip5 with GO. Final mp25v fixture review found no mismatch.
+
+**Previous — December 28, 4:01 PM ET.** 9d8e reported installed 7gudf PASS on DEHIb80W in simulated VR with a stand-in account API: both workers answered, no full decodes or page errors, song two advanced with the expected 242.01-second duration. Output level not measured. a647 confirmed installed invites passed, no rollback.
 
 Staged thxi4 privately on Chip, not installed. `review/28-swap-stack` 691764ec8 on d209b18f4 changes only the renderer pin to 1bb470c9, identical to 563b1ada6 without surrounding context. The 500 ms swap validator passed both directions, pause, restart and seek (`.review/cal28dm/swap-691764ec.log`). 5824 has HAyU734N for fresh QA. Hold install for Quest 2 Mixed swaps at 90 fps and bb75 GO.
 
