@@ -2331,7 +2331,8 @@ export class AeroGame extends HTMLElement {
     });
     if (rebound) for (const entry of entries) packageIds.add(entry.packageId);
     const initialEntry = initialPreparedDifficulty(entries, options.difficulty);
-    // Keep the original API JSON for storage only. Native playback uses the validated entries.
+    // The original API JSON is what gets stored. Entries and bundle may be summaries (package-summary.js);
+    // Content validated the whole family and plays it through its own handle.
     const family = { packageId: initialEntry.packageId, entries, bundle, song, source, cacheJson: options.encodedFamilyJson,
       graph, generation, signal, cacheState: "pending", published: false, contentHandle: null, audioToken: null, collectionId: "", collection: null };
     try {

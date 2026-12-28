@@ -18,7 +18,8 @@ export function packageSummary(pkg) {
 }
 
 /** The only beats Root reads after preparation: hosted-song-score.js countRemovals. */
-const REMOVABLE = new Set(["bomb", "obstacle", "squat", "weave_left", "weave_right"]);
+export const boxingWalls = ["squat", "weave_left", "weave_right"];
+const REMOVABLE = new Set(["bomb", "obstacle", ...boxingWalls]);
 
 /** What Root still reads from a song package's response. Workers get the original text.
  * Anything that is not a chart family (a service error) is returned whole.

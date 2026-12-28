@@ -1,4 +1,5 @@
 import { createAuthoredBeatToTimelineMs } from '@aerobeat/web-contracts/authored-timing';
+import { boxingWalls } from './package-summary.js';
 import { songScore } from './song-score.js';
 
 // Only base bundles carry a separate Boxing schedule. Selected Mix may end in Boxing.
@@ -29,7 +30,7 @@ function countRemovals(removed, pkg, partitions, inSpan, mix) {
     const chart = pkg.charts.find(c => flow ? c.mode === 'flow' : c.prototype?.rulesetId === part.rulesetId);
     for (const beat of chart?.beats ?? []) {
       const bomb = beat.type === 'bomb';
-      if (bomb ? !bombs : !walls || !(flow ? beat.type === 'obstacle' : ['squat', 'weave_left', 'weave_right'].includes(beat.type))) continue;
+      if (bomb ? !bombs : !walls || !(flow ? beat.type === 'obstacle' : boxingWalls.includes(beat.type))) continue;
       timeline ??= createAuthoredBeatToTimelineMs(pkg.song.timing);
       const ms = timeline(beat.start);
       if (!inSpan(ms)) continue;
