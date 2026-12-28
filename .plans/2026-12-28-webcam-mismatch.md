@@ -1,5 +1,7 @@
 # Re-measure missing arms before camera play (wl3i1)
 
+**3:23 PM ET — accepted on Latest, #2528 closed in Beads.** Integration replayed both fixes unchanged through a478cd636. DjdE9J5y passed both staged starts. Fresh QA reviewed seven screenshots and two traces and found no actionable issue. Installed Guest portrait Flow passed 2/2: Left restored silently, while two-handed requested both arms only during fresh measurement. Both reached countdown and play without a checklist or page error. Evidence: `wl3-stage-DjdE9J5y` and `wl3-DjdE9J5y` under `.review/webcam27`, row `webcam-mismatch-installed`. Held fake camera pose and silent synthetic chart; not a test with arms down. Integration cleared. Next: wign9.
+
 **1:10 PM ET — corrected queue.** bb75 confirmed wl3i1 goes before Early Spawn, not after it. Notified 81cf. Latest still served CosVPlMQ at the preflight. All seven local traces also passed the stricter check: no cue at all outside fresh mismatched measurement. Installed checks await the new pin. Then wign9, dqwve and the revised 6mp gallery.
 
 **1:01 PM ET — fresh review GO.** Reviewer checked all seven traces, four measurement screenshots, seven countdowns and seven playing states. No actionable changes. At 1:02 PM ET bb75 approved both commits for 81cf after e7ixq, caret and Early Spawn. Sent the integration handoff. A pin-only restack needs staged checks and fresh QA; return any changed diff to bb75. Verify Left→Left and Left→two Flow on Latest. Held pose only; no arms-down or installed claim.
