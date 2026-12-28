@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**Dec 27, 7:01 PM ET — Mixed webcam camera easing installed separately (p1ril).** Latest Game serves DvFBNZby, Assembly cbf88a0de, UI 652224147 and renderer aaac425af. Only the renderer pin changed from the hand correction. The camera validator and 11 regression tests passed. All four served files matched and the pause cleared. Chip slot 2 returned after snapshot cleanup. See `.review/tween27/build.log` and `.review/font27/tween/edge.log`.
+
+The local comparison in `.glove-lead/shots/p1ril/SUMMARY.md` showed intermediate frames in both directions with unchanged final poses and identical judgments. 5824 has the installed check for both transitions and the roughly 300 ms duration.
+
 **Dec 27, 6:29 PM ET — Installed checks on CjnKCq4x.** Desktop pacing and webcam hands are closed. Seated and Fever remain partial. The final hand check matched 20/20 but No Hop was off despite selection. bb75 accepted the off result plus code review. Track the failed modifier assertion separately under 1gbk9; no further signed runs authorized.
 
 Fever first entry still stutters in the local 4× comparison: six frames over 25 ms out of 43 with Fever on and none out of 52 with it off. The local text measurement trial 1eaa6a1 passed three source tests but showed no consistent gain in either comparison. Independent QA advised against installing it. Keep the installed surface reuse and await Quest timing.
