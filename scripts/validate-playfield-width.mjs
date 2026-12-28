@@ -113,11 +113,15 @@ function targetsFor(variant, nowMs) {
   return targets;
 }
 
-function kneeSequence(beatCenterMs) {
+function kneeSequence(nowMs, endpointSide) {
+  const beatCenterMs = nowMs + 400;
+  const phases = { prepareStartMs: nowMs - 400, holdStartMs: nowMs, descentStartMs: nowMs + 200,
+    contactMs: beatCenterMs, recoveryEndMs: beatCenterMs + 300 };
   const trails = { left: [{ x: 1, y: 2 }, { x: 1, y: 0 }], right: [{ x: 2, y: 2 }, { x: 2, y: 0 }] };
   const hands = Object.fromEntries(Object.entries(trails).map(([hand, points]) => [hand,
     { cuePosition: points[0], actualPosition: null, actualProgress: null }]));
-  return { eventId: 'knee', beatCenterMs, trails, view: { cuePhase: 'hold', sequencePhase: 'wait', active: true, expectedProgress: 0, hands } };
+  return { eventId: 'knee', beatCenterMs, endpointSide, phases, trails,
+    view: { cuePhase: 'hold', sequencePhase: 'wait', active: true, expectedProgress: 0, contactTimeMs: null, hands } };
 }
 
 const cut = (id, cutTimeMs, state) => ({ id, cueTimeMs: cutTimeMs - 1000, cutTimeMs, state });
@@ -144,7 +148,11 @@ function checkFrame(frame, rig, label) {
   const [left, right] = edges(track, worldToLane);
   const visible = objects.filter(o => ['icon', 'obstacle'].includes(o.kind) && o.alpha > 0);
   for (const target of frame.targets) assert(visible.some(o => o.targetId === target.id), `${label}: missing ${target.id}`);
-  assert.equal(visible.filter(o => o.kneeHand).length, frame.kneeEnabled ? 6 : 0, label);
+  const kneeIds = visible.filter(o => o.kneeHand).map(o => o.id).sort();
+  assert.deepEqual(kneeIds, frame.kneeEnabled ? [
+    'knee-hand-knee-left-cue', 'knee-hand-knee-left-trail', 'knee-hand-knee-right-cue', 'knee-hand-knee-right-trail',
+    `knee-hand-knee-${frame.kneeHandSequences[0].endpointSide}-endpoint`
+  ].sort() : [], label);
   for (const object of visible) {
     const [a, b] = edges(object, worldToLane);
     assert(a >= left - epsilon && b <= right + epsilon, `${label}: ${object.id} [${a}, ${b}] outside glass [${left}, ${right}]`);
@@ -172,14 +180,15 @@ for (const knees of [false, true]) for (const xr of [false, true]) for (let leve
   assert.equal(timeline.headingTransitions.length, lane === 'off' ? 0 : 4);
   assert.deepEqual(timeline.modeTransitions.map(t => t.mode), mode === 'mixed' ? ['boxing', 'flow'] : []);
   const samples = [3000, ...timeline.cues.flatMap(cue => [cue.endMs - 1, cue.endMs])];
-  for (const nowMs of samples) {
+  // Each strike has one endpoint. Exercise both sides at every sampled transition.
+  for (const nowMs of samples) for (const endpointSide of knees ? ['left', 'right'] : [null]) {
     const state = authoredTransitionStateAt(timeline, nowMs);
     const variant = state.mode === 'flow' ? exactGameplayVariant(entry.variants, gameplayRulesetIds.flow, null)
       : preferredBoxingColliderVariant(entry.variants, knees, xr);
     assert.equal(variant.mode, state.mode);
     const frame = { nowMs, presentation: rendererPresentationForVariant(variant), targets: targetsFor(variant, nowMs),
-      kneeEnabled: knees, kneeHandSequences: knees ? [kneeSequence(nowMs)] : [] };
-    const label = `${mode}/${lane}/knees=${knees}/${entry.difficultyId}/${nowMs}ms/${state.mode}`;
+      kneeEnabled: knees, kneeHandSequences: knees ? [kneeSequence(nowMs, endpointSide)] : [] };
+    const label = `${mode}/${lane}/knees=${endpointSide ?? 'off'}/${entry.difficultyId}/${nowMs}ms/${state.mode}`;
     if (!xr) checkFrame(frame, null, `${label}/webcam`);
     else for (const armSpanM of mode === 'flow' ? [1.7] : [1.7, 2.8]) {
       const calibration = xrModeCalibration(createXrCalibration({ armSpanM }), state.mode);
