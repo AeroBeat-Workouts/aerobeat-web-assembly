@@ -1921,8 +1921,8 @@ export class AeroGame extends HTMLElement {
     const state = this.bodyCalibration, choices = this.workoutModifiers ?? defaultWorkoutModifiers;
     if (!state || state.source !== "webcam" || state.graph !== this.graph || !["measured", "restored"].includes(state.status) ||
         !state.nativeProfile || state.cameraIdentity !== this.lastCameraIdentity || state.seated !== choices.seated) return false;
-    // Preview can select the measured arm after setup, independently of the previous workout.
-    if (state.workoutHand !== choices.oneHanded && (!choices.oneHanded || state.activeHand !== choices.oneHanded)) return false;
+    // A half T-pose only measures the chosen arm, regardless of the prior workout.
+    if ((state.activeHand ?? state.workoutHand) !== choices.oneHanded) return false;
     this.graph.input.restoreBodyMetrics(state.nativeProfile);
     return true;
   }
