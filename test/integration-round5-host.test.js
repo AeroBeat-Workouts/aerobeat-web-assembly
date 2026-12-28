@@ -363,6 +363,8 @@ function fixture({storage, search = ''} = {}) {
     return screen;
   };
   const context = {
+    setCvReadoutXr: null, offlineOpening: { store() {}, pause() {} },
+    checkOffline() {}, dailyFailed: () => false,
     setTimeout, clearTimeout, performance, AbortController, songChartChoice, preparationFailureDetails, NEXT_SONG_LOOKAHEAD_DELAY_MS,
     // app.js musicIdentity: My Music / last-workout owner (the signed-in athlete, else none).
     musicIdentity: () => context.auth.signedIn ? context.auth.athlete?.athleteId ?? null : null,
