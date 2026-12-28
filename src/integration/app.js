@@ -44,6 +44,7 @@ import { runDeviceSignIn } from "./device-sign-in.js";
 import { renderPlayingV2, renderPausedV2, renderBetweenV2, renderResultsV2 } from "./gameplay-v2.js";
 import { createFeverEnvelope } from "./fever.js";
 import { songActivity, calorieTotal, addCalories, clearCalories, ownWeight, weightRowValue, weightInUnit, weightDraftText, parseWeightDraft, weightInRange, convertWeightDraft, WEIGHT_CONSENT_TEXT, WEIGHT_UNAVAILABLE_TEXT, weightServiceUnavailable } from "../activity-calories.js";
+import { accountProgressView, readAccountProgress } from "./account-progress.js";
 import { renderDeviceSignIn } from "./round5-account-extra.js";
 import { DEFAULT_THEME_ID, isThemePickerTier, readAthleteThemeId, readPlaylistThemeToggle, resolveTheme, saveAthleteThemeId, savePlaylistThemeToggle, settingsPlaceSpec } from "./theme-picker.js";
 import themeCatalogJson from "./theme-catalog.json";
@@ -4072,15 +4073,28 @@ async function showAccountPlace() {
   const knownAdult = Boolean(athlete && vertical.accountAdult?.athleteId === athlete.athleteId && vertical.accountAdult.adult);
   showRound5("account", { signedIn: Boolean(athlete), saving: Boolean(athlete), ...(athlete ? accountFrame(athlete, knownAdult) : {}) });
   if (!athlete) return;
-  const [profile, billing] = await Promise.all([auth.api.friends.me().catch(() => null), isPremium(state.athleteTier) ? readBillingStatus() : null]);
+  // bfbg.36 Your progress: start the reads now, in parallel; the page shows first and fills in after.
+  // The loaded athlete's own /v1/me tier: never pending here, unlike state.athleteTier during sign-in.
+  const paid = isPremium(athlete.tier ?? state.athleteTier);
+  const progressFor = reads => accountProgressView({ server: weekView().progress, localCalories: calorieTotal(pickerStorage(), dataAccountId()), paid, reads });
+  // The last reads for this athlete paint at once on a return visit (same tile count, no rebuild), then refresh.
+  const lastReads = vertical.progressReads?.athleteId === athlete.athleteId ? vertical.progressReads.reads : undefined;
+  const progressReads = Promise.all([readAccountProgress((path) => auth.api.request(path), { paid }), refreshHomeWeek()]);
+  const [profile, billing] = await Promise.all([auth.api.friends.me().catch(() => null), paid ? readBillingStatus() : null]);
   if (auth.athlete !== athlete || vertical.route !== "account" || !round5Host?.active) return;
   const adult = profile?.ageBand === "adult";
   vertical.accountAdult = { athleteId: athlete.athleteId, adult };
-  const progress = weekView().progress;
+  void progressReads.then(([reads]) => {
+    // Keyed by athleteId: /v1/me refreshes replace the athlete object.
+    if (auth.athlete?.athleteId !== athlete.athleteId) return;
+    vertical.progressReads = { athleteId: athlete.athleteId, reads };
+    if (vertical.route !== "account" || !round5Host?.active || !vertical.account?.signedIn) return;
+    vertical.account = { ...vertical.account, progress: progressFor(reads) };
+    if (!vertical.account.sms && !vertical.account.dataView) round5Host.update(vertical.account);
+  }).catch(() => { /* Each read already falls back to unknown. */ });
   vertical.account = { signedIn: true, handle: profile?.handle || athlete.friends?.handle || 'Your account',
     tierLabel: tierLabel(state.athleteTier), friendCode: profile?.code,
-    progress: { ...progress, totalCalories: calorieTotal(pickerStorage(), dataAccountId()),
-      totalHours: progress?.totalHours ?? (Number.isFinite(progress?.lifetimeWorkoutMinutes) ? Math.round(progress.lifetimeWorkoutMinutes / 6) / 10 : null) },
+    progress: progressFor(lastReads),
     ...accountFrame(athlete, adult),
     rows: [{ id: "birthday", category: "personal", label: "Birthday", sub: "Age band and optional month/day", value: "Edit ›" },
       { id: "weight", category: "personal", label: "Weight", sub: "Private. Improves calorie estimates.", value: weightRowValue(savedWeight()) },
