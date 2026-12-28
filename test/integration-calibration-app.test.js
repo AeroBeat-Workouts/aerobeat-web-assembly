@@ -70,7 +70,7 @@ function host(rows = new Map()) {
     checkOffline() {}, offlineOpening: { store() {}, pause() {} }, dailyFailed: () => false, setCvReadoutXr: null,
     // Unrelated auth boundaries remain doubles; applyAthlete itself is real.
     background: { hurry() {} }, backgroundRead: async () => ({}), readNow: (...args) => auth.api.request(...args),
-    clearPreviewPreparation() {}, paidWorkoutAccess: () => true, syncDifficulty() {}, syncKitTheme() {}, restorePreviewChoices() {},
+    syncGameWeight() {}, clearPreviewPreparation() {}, paidWorkoutAccess: () => true, syncDifficulty() {}, syncKitTheme() {}, restorePreviewChoices() {},
     completion: { reset() {}, ensure() {} }, historyRoutes: ['home', 'library', 'archive', 'for-you', 'preview', 'search'],
     musicIdentity: () => auth.signedIn ? auth.athlete?.athleteId : null,
     newMusicLibrary: () => ({ owner: auth.signedIn ? auth.athlete?.athleteId : null, refresh: async () => {}, dispose() {} }),
@@ -157,37 +157,35 @@ test('AR checks entitlement on both initial choice and headset retry', async () 
 function mouseSetup() {
   const h = host();
   Object.assign(h.auth, { signedIn: true, athlete: {}, tier: 'pro' });
-  h.run('chooseCalibrationInput("mouse")');
-  const branch = source.slice(source.indexOf('return renderOnboardingV2(kit, route, {}, {', source.indexOf('else if (route === "setup-mouse")')), source.indexOf('else if (route === "setup-webcam") return renderOnboardingV2'));
-  const actions = h.run(`(function (kit, route, renderOnboardingV2, pickerStorage) { ${branch} })(null, vertical.route, (_, __, ___, actions) => actions, () => null)`);
-  h.routes.length = 0;
-  return { h, actions };
+  h.context.arDevice = { kind: () => 'desktop' };
+  return h;
 }
 
-test('mouse Back allows immediate reselection and ignores the old lookup even on the same route', async () => {
-  const { h, actions } = mouseSetup();
-  const lookup = Promise.withResolvers();
-  h.auth.api.friends.me = () => lookup.promise;
-  h.context.showHandlePlace = () => h.routes.push('handle');
-  const pending = actions.continue();
-  await new Promise(resolve => setImmediate(resolve));
-  actions.back(); h.run('chooseCalibrationInput("mouse")');
-  lookup.resolve({}); await pending;
-  assert.deepEqual(h.routes, ['setup', 'setup-mouse']);
-  assert.equal(h.ui.busy, false);
-});
+for (const [device, mode] of [['desktop', 'mouse'], ['handheld', 'touch']]) {
+  test(`${mode} opens Home directly without camera setup or a warning`, async () => {
+    const h = mouseSetup();
+    h.auth.athlete = null;
+    h.context.arDevice.kind = () => device;
+    await h.run('chooseCalibrationInput("mouse")');
+    assert.deepEqual(h.routes, ['home']);
+    assert.equal(h.run('vertical.pointerMode'), mode);
+    assert.equal(h.calls.includes('prepare-camera'), false);
+    assert.deepEqual(h.notices, []);
+  });
+}
 
 for (const destination of ['birthday', 'handle', 'rights']) {
-  test(`mouse Continue checks prerequisites in order: ${destination}`, async () => {
-    const { h, actions } = mouseSetup();
+  test(`mouse selection checks prerequisites in order: ${destination}`, async () => {
+    const h = mouseSetup();
     h.auth.athlete.ageRequired = destination === 'birthday';
     const calls = [];
     h.auth.api.friends.me = async () => { calls.push('profile'); return destination === 'handle' ? {} : { handle: 'Guest#1234' }; };
     h.context.showAgePlace = () => h.routes.push('birthday');
     h.context.showHandlePlace = () => h.routes.push('handle');
     h.context.checkRightsSetup = goHome => { calls.push('music'); assert.equal(goHome, true); h.routes.push('rights'); };
-    await actions.continue();
-    assert.deepEqual(h.routes, [destination]);
+    await h.run('chooseCalibrationInput("mouse")');
+    assert.deepEqual(h.notices, []);
+    assert.deepEqual(h.routes, ['setup', destination]); // Account refresh redraws the current chooser.
     assert.deepEqual(calls, destination === 'birthday' ? [] : destination === 'handle' ? ['profile'] : ['profile', 'music']);
   });
 }

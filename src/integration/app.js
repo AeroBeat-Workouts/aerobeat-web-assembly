@@ -1377,7 +1377,13 @@ function chooseCalibrationInput(choice) {
   if (calibrationUi.busy || (choice === "ar" && !paidWorkoutAccess())) return;
   // AR and VR use the same controllers, calibration profile and page lock.
   const input = choice === "ar" ? "vr" : choice;
-  if (input === "mouse") { showRound5("setup-mouse"); return; }
+  if (input === "mouse") {
+    ++calibrationUi.generation;
+    vertical.input = "mouse";
+    vertical.pointerMode = arDevice.kind() === "handheld" ? "touch" : "mouse";
+    stopMenuCamera();
+    return finishInputSetup();
+  }
   if (!["webcam", "vr"].includes(input)) return;
   if (calibrationUi.enteredInput && calibrationUi.enteredInput !== input) { say("Refresh this page to change input mode."); return; }
   calibrationUi.xrMode = choice === "ar" ? "ar" : "vr";
@@ -1457,7 +1463,7 @@ async function finishInputSetup(transfer = () => {}) {
     await applyAthlete({ current, transfer });
   } catch (error) {
     if (current()) {
-      const action = route === "setup-mouse" ? "Next" : "Continue";
+      const action = route === "setup" ? (vertical.pointerMode === "touch" ? "Touch" : "Mouse") : "Continue";
       const notice = `Could not check account. Try ${action} again (${message(error)}).`;
       // Restore the manual controls without treating a saved measurement as a camera failure.
       calibrationUi.autoReturn = false;
@@ -3066,19 +3072,6 @@ function showRound5(route, supplied = null, actions = null) {
     }), {
       selectInput: chooseCalibrationInput,
       signIn, switchAccount: () => { void showAccountPlace(); },
-    });
-    else if (route === "setup-mouse") return renderOnboardingV2(kit, route, {}, {
-      back: () => {
-        // A second mouse setup can have the same route before the old lookup settles.
-        ++calibrationUi.generation;
-        calibrationUi.busy = false;
-        showRound5("setup");
-      },
-      continue: () => {
-        // Mouse browsing lasts only until the page reloads.
-        vertical.input = "mouse";
-        return finishInputSetup();
-      },
     });
     else if (route === "setup-webcam") return renderOnboardingV2(kit, route, onboardingView(route, webcamView()), {
       allowCamera: () => { beginCameraTracking(); },
