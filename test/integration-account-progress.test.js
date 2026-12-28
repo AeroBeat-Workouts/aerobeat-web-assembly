@@ -97,7 +97,7 @@ test('readAccountProgress falls back to achievements and (Pro) trends on stats 4
 test('showAccountPlace starts progress reads before awaiting the profile and updates the page afterwards', () => {
   const source = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
   const body = source.slice(source.indexOf('async function showAccountPlace()'), source.indexOf('// Invite links open'));
-  const start = body.indexOf('readAccountProgress('), wait = body.indexOf('await auth.api.friends.me()');
+  const start = body.indexOf('readAccountProgress('), wait = body.search(/await (Promise\.all\(\[)?auth\.api\.friends\.me\(\)/);
   assert.ok(start > 0 && wait > start, 'progress reads start before the profile read is awaited');
   assert.ok(!/await progressReads|await readAccountProgress/.test(body), 'the page never waits on progress reads');
   assert.match(body, /refreshHomeWeek\(\)/, '/v1/me?tz= is refreshed for lifetime minutes and calories');
