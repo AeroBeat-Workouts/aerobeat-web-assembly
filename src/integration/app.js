@@ -19,6 +19,7 @@
 // under the hero; a signed-in athlete's inbox is a Library row. Inputs: mouse and touch (runtime), webcam
 // wrists (menu/webcam, the production CV pipeline), VR (Enter VR; Play continues in the same
 // session through game.playInHostedVr).
+import { xrOff } from "../xr-off.js";
 import frutigerAqua from "@aerobeat/theme-frutiger-aqua";
 import frutigerAero from "@aerobeat/theme-frutiger-aero";
 import winterHolidays from "@aerobeat/theme-winter-holidays";
@@ -1082,6 +1083,10 @@ function syncBetween(gameplay) {
 function syncFlatGameplay(gameplay = flatUi.session) {
   if (!gameRunActive() || flatUi.run !== state.run || flatUi.map !== state.run.map || state.run.exiting) return;
   if (gameplay !== undefined) flatUi.session = gameplay;
+  if (state.run.xr && !state.run.preparation && gameplay?.session?.state === "playing" && round5Host.active && round5Host.route === "playing" && xrOff("hud")) {
+    for (const part of round5Host.kit.items) if (part.root) { part.hidden = true; part.root.enabled = false; }
+    return;
+  }
   // The lane sign can render the first digit before the start promise resolves.
   // Retire the preparation card on that frame, without ending preparation.
   if (state.run.preparation && gameplay?.countdown?.reason === 'initial_start' && playCountdown(gameplay)) {
