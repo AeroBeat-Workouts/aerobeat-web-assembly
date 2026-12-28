@@ -28,7 +28,7 @@ export { sha256Hex };
  * @typedef {{provider: string, mapId: string, songId?: string, visibility?: string, title?: string, artist?: string}} MusicRef
  * @typedef {MusicRef & {sha: string, title: string, artist: string, state: string, removed?: unknown, source?: string, youtubeId?: string, error?: string}} MusicSong
  * @typedef {{id: string, owner: string, title: string, songs: MusicRef[], shared?: boolean, visibility?: string, shares?: string[], ownerHandle?: string | null}} MusicPlaylist
- * @typedef {{tier: string, limits: Record<string, number>, usage: {songs: number, bytes: number}, rightsAcceptedAt: string | null, songs: MusicSong[], playlists: MusicPlaylist[], sharedWithMe: MusicPlaylist[]}} MusicView
+ * @typedef {{canEditSongDetails: boolean, tier: string, limits: Record<string, number>, usage: {songs: number, bytes: number}, rightsAcceptedAt: string | null, songs: MusicSong[], playlists: MusicPlaylist[], sharedWithMe: MusicPlaylist[]}} MusicView
  * @typedef {{title: string, sub: string | null, mm?: string, locked?: boolean, playlistId?: string, owner?: string}} PlaceItem
  */
 
@@ -66,6 +66,7 @@ export function readView(body) {
     ...(s.provider === "upload" && typeof s.artist === "string" ? { artist: s.artist } : {})
   })), shares: Array.isArray(p.shares) ? p.shares.filter((x) => typeof x === "string") : [], ownerHandle: typeof p.ownerHandle === "string" ? p.ownerHandle : null });
   return {
+    canEditSongDetails: b.canEditSongDetails === true,
     tier: String(b.tier ?? ""), limits: /** @type {Record<string, number>} */ (obj(b.limits)), usage: { songs: Number(obj(b.usage).songs ?? 0), bytes: Number(obj(b.usage).bytes ?? 0) },
     rightsAcceptedAt: typeof b.rightsAcceptedAt === "string" ? b.rightsAcceptedAt : null,
     songs: list(b.songs).map((s) => ({ ...songMetadata(s), sha: String(s.sha ?? ""), provider: String(s.provider ?? "upload"), mapId: String(s.mapId ?? s.sha ?? ""), title: String(s.title ?? "Song"), artist: String(s.artist ?? ""), state: String(s.state ?? ""), ...(s.source ? { source: String(s.source) } : {}), ...(s.youtubeId ? { youtubeId: String(s.youtubeId) } : {}), ...(s.error ? { error: String(s.error) } : {}), ...(s.removed ? { removed: s.removed } : {}) })),

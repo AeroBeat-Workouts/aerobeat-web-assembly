@@ -82,6 +82,8 @@ test("readView and readySongs: only ready songs with a hash are playable", () =>
   assert.deepEqual(v.playlists[0].shares, ["friend-1"]);
   assert.equal(v.sharedWithMe[0].ownerHandle, "dj#0042");
   assert.deepEqual(readView(null).songs, []);
+  assert.equal(readView(body).canEditSongDetails, false);
+  assert.equal(readView({ canEditSongDetails: true }).canEditSongDetails, true);
 });
 
 test("songs become API maps: provider upload, mapId = sha, title from the library", () => {

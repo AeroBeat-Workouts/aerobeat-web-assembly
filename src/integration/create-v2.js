@@ -98,6 +98,7 @@ export function createReviewBody(kit, textEntry) {
   const unsubscribe = music?.library.subscribe(view => {
     if (!music.current()) view = null;
     tracks.length = lists.length = 0;
+    live.canEditSongDetails = view?.canEditSongDetails === true;
     live.uploads = (view?.songs ?? []).filter(s => !s.removed).map(s => ({ ...s, id: s.sha }));
     for (const s of readySongs(view)) tracks.push({ id: `upload:${s.sha}`, title: s.title, artist: s.artist,
       source: 'aerobeat', ref: { provider: 'upload', mapId: s.sha } });
