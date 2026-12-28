@@ -1,5 +1,11 @@
 # Latest shared-screen release candidate
 
+**Dec 27, 7:26 PM ET — Full-grid one-handed play (umq) is installed; gameplay verification is pending.** At 7:22 PM ET Latest Game switched to fdVKoLnE (Assembly f01c8ee0e, Content 86808b69d, UI 652224147, renderer aaac425af). Applying the grid change on top of the hand correction retained t40nt.1 and the Mixed camera easing. No calibration change shipped.
+
+Chip passed the one-handed, runtime, camera easing and both Flow checks, 149/149 capture tests and 11/11 pacing and Fever tests. All four served files matched. The pause cleared, the snapshot was removed and slot 2 returned. See `.review/grid27/build.log` and `.review/font27/grid/edge.log`. The earlier local desktop and stereo checks are not installed proof. Next: 06f3 checks both hands in desktop and stereo on fdVKoLnE. Await Fever ×8 and Quest timing. No further install without bb75 clearance.
+
+**Installed results on prior builds:** p1ril closed on DvFBNZby. Both Mixed cuts eased to identical final poses with zero errors (`.glove-lead/shots/p1ril-installed`). 06f3 reported Seated desktop and stereo passed and bb75 accepted closure. The local x9vy5 record still shows in progress; 06f3 was asked to reconcile it.
+
 **Dec 27, 7:01 PM ET — Mixed webcam camera easing installed separately (p1ril).** Latest Game serves DvFBNZby, Assembly cbf88a0de, UI 652224147 and renderer aaac425af. Only the renderer pin changed from the hand correction. The camera validator and 11 regression tests passed. All four served files matched and the pause cleared. Chip slot 2 returned after snapshot cleanup. See `.review/tween27/build.log` and `.review/font27/tween/edge.log`.
 
 The local comparison in `.glove-lead/shots/p1ril/SUMMARY.md` showed intermediate frames in both directions with unchanged final poses and identical judgments. 5824 has the installed check for both transitions and the roughly 300 ms duration.
