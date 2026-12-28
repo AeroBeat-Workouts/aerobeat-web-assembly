@@ -16,6 +16,8 @@ import { renderPreviewV2 as currentPreview } from '../src/integration/preview-v2
 import { previewScreenModel } from '../src/integration/preview-screen-model.js';
 import { previewQueue } from '../src/integration/preview-order.js';
 import { createGlobalScores } from '../src/integration/global-scores.js';
+import { boardChoices, createSongBoards, songBoard } from '../src/integration/song-boards.js';
+import { createRunRecipe, selectedApiRecipe } from '../src/integration/run-recipe.js';
 import { leaderboardBoard } from '../src/integration/leaderboard-run.js';
 import { createHands, HOLD_MS } from '../src/menu/hands.js';
 import { defaultWorkoutModifiers } from '../src/workout-modifiers.js';
@@ -159,12 +161,28 @@ function fixture(t, { loading = false, tier = 'admin', guest = false, mode = 'bo
   const host = vm.createContext({ vertical, state: { mode: 'menu', athleteTier: tier, lastResult: { playlist } }, menu,
     auth: { athlete: guest ? null : { id: 'returning-athlete', tier, friends: { handle: 'returning_admin#1234' } } },
     pickerStorage: () => storage, readPlaylistThemeToggle, isThemePickerTier, tierLabel: value => value,
+    currentProfileIcon: () => undefined, completionState: () => 'loading', playlistSaved: () => null,
+    boardChoices, songBoard, friendsCtl: null, songPosts: new Map(),
+    createRunRecipe, selectedApiRecipe, apiContent: { signedIn: !guest },
     themeCatalog: { themes: [] }, registry: { current: () => ({ id: 'frutiger-aqua' }) }, round5ThemePreviews: {}, imageFor: () => null,
     previewChoices: () => choices, videoEnabled: () => false, previewQueue, previewScreenModel, leaderboardBoard, game, BRAND_PROVIDER_LOGO_URL: 'provider.svg',
     getGameSetupSnapshot: () => ({ obstaclesEnabled: true }), say: value => notes.push(value),
     refreshRound5() {}, message: String,
     startRun: (...args) => { starts.push(args); return Promise.resolve(); } });
-  host.publicBoard = createGlobalScores(async () => ({ status: 200, body: { rows: [] } }), host.refreshRound5);
+  const requestScores = async () => ({ status: 200, body: { rows: [] } });
+  host.publicBoard = createGlobalScores(requestScores, host.refreshRound5);
+  host.songBoards = createSongBoards(requestScores, host.refreshRound5);
+  for (const [first, after] of [
+    ['function accountHandle()', 'function menuIdentityView('],
+    ['function largeMenuArtwork(', 'function pumpImages('],
+    ['function checkBoardAccess(', 'const requestScores ='],
+    ['function previewModeScoreLines(', 'function speculativeFirstSong('],
+    ['function previewReadinessKey(', 'function syncPreviewPreparation('],
+  ]) {
+    const start = appSource.indexOf(first), end = appSource.indexOf(after, start);
+    assert.ok(start >= 0 && end > start, first);
+    vm.runInContext(appSource.slice(start, end), host);
+  }
   const boardsStart = appSource.indexOf('const sessionBoards = new Map()');
   vm.runInContext(appSource.slice(boardsStart, appSource.indexOf('\nimport ', boardsStart)), host);
   const paidStart = appSource.indexOf('function paidWorkoutAccess()');
@@ -207,11 +225,12 @@ function fixture(t, { loading = false, tier = 'admin', guest = false, mode = 'bo
   t.after(() => { screen.remove(); kit.dispose(); hands.destroy(); for (const [key, value] of Object.entries(savedGlobals)) { if (value === undefined) delete globalThis[key]; else globalThis[key] = value; } });
   return { kit, screen, hands, game, restoreNativeXr, starts, notes, playlist, vertical, find, frame, move, click, updateView,
     requestPlay: () => actions.play(),
-    get native() { return native; }, enter() { const p = find('preview-workout-cta'); move(p.x, p.y); frame(); },
+    get native() { return native; },
+    enter() { const p = find('preview-workout-cta'); hands.setWrists([p, p]); frame(); },
     registration: p => hands.targets.find(target => target.name === p.id) };
 }
 
-for (const initialLoading of [true, false]) test(`stationary mouse starts fresh hold after ${initialLoading ? 'initial loading' : 'ready → loading'} → ready`, t => {
+for (const initialLoading of [true, false]) test(`stationary wrists start fresh hold after ${initialLoading ? 'initial loading' : 'ready → loading'} → ready`, t => {
   const f = fixture(t, { loading: initialLoading });
   const cta = f.find('preview-workout-cta');
   if (!initialLoading) {
@@ -224,7 +243,7 @@ for (const initialLoading of [true, false]) test(`stationary mouse starts fresh 
   f.updateView({ loading: false }); f.frame(1);
   f.frame(HOLD_MS - 1); assert.equal(f.starts.length, 0, 'must not reuse time spent disabled');
   f.frame(1);
-  assert.equal(f.starts.length, 1, 'ready stationary pointer must start a fresh 520ms hold, not remain consumed by disabled CTA');
+  assert.equal(f.starts.length, 1, 'ready stationary wrists must start a fresh 520ms hold, not remain consumed by disabled CTA');
   assert.equal(f.starts[0][1], f.playlist, 'uses the same existing playlist, not a new selection');
 });
 
@@ -256,7 +275,8 @@ test('Premium notice leaves free Flow playable across an unrelated refresh', t =
   f.updateView({ progress: { last: { score: 5678 } } });
   assert.equal(f.find('preview-mode-boxing').locked, true);
   assert.equal(f.registration(cta).disabled, false);
-  f.frame(); f.enter(); f.frame(HOLD_MS); assert.equal(f.starts.length, 0, 'mouse hover alone does not start a workout');
+  f.frame(); f.move(cta.x, cta.y); f.frame(); f.frame(HOLD_MS);
+  assert.equal(f.starts.length, 0, 'mouse hover alone does not start a workout');
   f.click(cta); assert.equal(f.starts.length, 1);
 });
 
@@ -288,8 +308,8 @@ for (const gesture of ['hold', 'release-click']) test(`returning restored ${acto
   f.enter(); f.frame(HOLD_MS);
   assert.equal(f.native.consumed?.name, cta.id, 'actual hands dispatched and consumed the ready hold');
   if (gesture === 'release-click') {
-    f.move(2200, 2000); f.frame();
-    assert.equal(f.native.consumed, null, 'real pointer release clears consumed hold');
+    f.hands.setWrists([{ x: 2200, y: 2000 }, { x: 2200, y: 2000 }]); f.frame();
+    assert.equal(f.native.consumed, null, 'moving tracked wrists off the target clears consumed hold');
     f.click(cta);
   }
   const calibration = f.game.getBodyCalibrationSnapshot();
