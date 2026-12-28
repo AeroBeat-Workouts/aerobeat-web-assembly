@@ -119,6 +119,8 @@ const round5ThemePreviews = { "frutiger-aqua": round5AquaPreview, "frutiger-aero
 const themeKits = __AEROBEAT_THEME_KITS__;
 import { fullPlaylistRun, guestProgress, saveGuestScore, workoutPlaylist } from './playlist-scores.js';
 import { completionKey, createCompletionHistory } from './completion-history.js';
+import { shareInvite } from './invite-share.js';
+import { arDevice } from './ar-device.js';
 /** @returns {import("./theme-picker.js").PickerStorage | null} */
 const pickerStorage = () => { try { return globalThis.localStorage ?? null; } catch { return null; } };
 
@@ -3194,6 +3196,9 @@ function onItem(item) {
   if (item.screen === "settings" && data?.action === "account") { void showAccountPlace(); return; }
   if (item.screen === "account" && data?.action === "birthday") { void editBirthday(); return; }
   if (item.screen === "account" && data?.action === "sms") { void openSms(); return; }
+  if (item.screen === "account" && data?.action === "invite") { void inviteFriends(); return; }
+  // "Requests, remove or block" is the Settings friends manager; the Friends tab when it is unavailable (as in Settings).
+  if (item.screen === "account" && data?.action === "friend-list") { showRound5(dataAccountId() ? "settings-friends" : "friends"); return; }
   if (item.screen === "account" && data?.action === "download-data") { void downloadAccountData(); return; }
   if (item.screen === "account" && data?.action === "download-again") { vertical.account?.downloadAgain?.(); return; }
   if (item.screen === "account" && data?.action === "delete-account") { confirmAccountDeletion(); return; }
@@ -4032,6 +4037,26 @@ async function showAccountPlace() {
         { id: "delete-account", category: "account", label: "Delete my account", sub: "Account and saved data" }] : []),
       { id: "sign-out", category: "account", label: "Sign out", sub: "Play as a guest" }] };
   round5Host.update(vertical.account);
+}
+// Invite friends (bfbg.32): one invite link per tap; phones share it, desktop and VR copy or show it.
+let inviteBusy = false;
+async function inviteFriends() {
+  if (inviteBusy) return;
+  const athlete = auth.athlete;
+  if (!athlete) { say("Sign in to invite friends."); return; }
+  inviteBusy = true;
+  say("Creating invite link…", 0);
+  try {
+    const { status, body } = await auth.api.request("/v1/friends/invites", { method: "POST", body: {} });
+    if (auth.athlete !== athlete) { say(""); return; }
+    if (status !== 201 || typeof body?.url !== "string") throw new Error(`HTTP ${status}`);
+    say("");
+    // Phones and tablets (ar-device.js handheld check) get the share sheet; desktop and VR copy.
+    const isPhone = arDevice.kind() === "handheld" && !menu?.xr?.active;
+    await shareInvite({ url: body.url, isPhone, say });
+  } catch (error) {
+    if (auth.athlete === athlete) say(`Could not create an invite link: ${message(error)}`);
+  } finally { inviteBusy = false; }
 }
 function dataAccountId() {
   const athlete = auth.athlete;
