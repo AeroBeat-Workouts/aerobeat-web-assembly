@@ -1,6 +1,6 @@
 # Desktop Left webcam: start once and reach Boxing targets
 
-In progress. Owner pico/session-4e2252c4-e0db-4ca7-acbe-f683be732275, assigned by bb75 at 7:56 AM ET Dec 28. P1 30xyy and 4hx67. Next: verify both arms on combined Latest after Daily and b30vb. Guard preview sent to bb75. Hold guards separately for Derrick’s decision. No installation before Daily ends and bb75 gives GO.
+In progress. Owner pico/session-4e2252c4-e0db-4ca7-acbe-f683be732275, assigned by bb75 at 7:56 AM ET Dec 28. P1 30xyy and 4hx67. Next: verify both arms on combined Latest after Daily and b30vb. Derrick approved guard placement at 9:02 AM ET. bb75 authorized only the combined replay. Sent 81cf isolated Assembly 0d8fdfe50 and final renderer 4151e52 (mp25v → e7ixq.2 → guards), notified 35d5. Stop for bb75 if the replay changes product behavior or diff. After integration check Latest Left and Right guard scoring with only that arm and one matching shield, plus the paired control.
 
 ## Guard contact, 8:57 AM ET
 
