@@ -1,6 +1,12 @@
 # Latest shared-screen release candidate
 
-**Current — December 28, 12:43 PM ET.** Private R4 built and handed to 9d8e for comparison with 2858555d. No install. Chip `build-23d1413c` bundle DvzRJakC (910db8de) embeds both named workers with message handlers, Blob URLs and data fallbacks. Offline worker unchanged (42442d10). The 256 MB run exhausted memory. At 768 MB, 292 passed, zero failed and four native Preview cases timed out. All four and a related case passed in isolation with unchanged deadlines (5/5), not a single green run. Logs: `.review/cal28dm/{private-prep-r4-768,r4-native,private-prep-r4-build}.log`.
+**Current — December 28, 12:53 PM ET.** Combined portrait and guards 1d806670d with renderer 4151e52d built on Chip as CfBZcxfX (990d88dd). Portrait 24/24, Content, W1-C, effects and projection checks passed (`.review/cal28dm/render28.log`). No install. Next after c5fe and 4e22: run step 50 and desktop, phone and emulated VR comparisons for bod. Chip `bod28` base and fix snapshots differ by one shader version line. Obtain fresh independent review and bb75 GO before installing. Tell 4a82 before and after, then notify 35d5 and 4e22.
+
+**Queue change from bb75:** after e7ixq and before Early Spawn, integrate rzofy #2434 (UI 1549ef5731fe, Assembly 4320ca87c25f). Pin-only replay, staged checks and fresh QA. Verify installed desktop and phone caret tracking and insertion in Search. Preserve this change in the later combined Account update; return any product delta to bb75. Website board main 88f8c3d91 records knyfu #2530.
+
+**Private comparison:** verified `out-big{0,1}-vr-prep-1/run.log` from 9d8e. One emulated run each: song 2 played without page errors on both. Main-thread whole-song digests dropped from two to zero. Keep both builds for Quest 2. No R4 install.
+
+**December 28, 12:43 PM ET.** Private R4 built and handed to 9d8e for comparison with 2858555d. No install. Chip `build-23d1413c` bundle DvzRJakC (910db8de) embeds both named workers with message handlers, Blob URLs and data fallbacks. Offline worker unchanged (42442d10). The 256 MB run exhausted memory. At 768 MB, 292 passed, zero failed and four native Preview cases timed out. All four and a related case passed in isolation with unchanged deadlines (5/5), not a single green run. Logs: `.review/cal28dm/{private-prep-r4-768,r4-native,private-prep-r4-build}.log`.
 
 **Next:** stagger Chip use with c5fe XR and 9d8e comparison. Once clear, run `render28.sh after-r4` in `.review/cal28dm` for combined 1d806670d. Check step 50 console and default desktop, phone and emulated VR pixels before independent review and bb75 GO. Keep the December 29 Daily hold below.
 
