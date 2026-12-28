@@ -902,7 +902,8 @@ function pausedCalibrationIntentCurrent(intent) {
     gameRunActive(intent.run, intent.map) && !intent.run.exiting && !intent.run.preparation &&
     flatUi.session?.session?.state === "paused_manual";
 }
-function calibrationPrompt(xr) {
+function calibrationPrompt(xr, hand = null) {
+  if (hand) return xr ? `Extend your ${hand} arm. Hold trigger or grip on the ${hand} controller for 1 second.` : `Extend your ${hand} arm to the side. Keep your head and shoulders in frame.`;
   return xr ? "T-pose: hold trigger or grip on each controller for 1 second." : "Hold a T-pose to calibrate.";
 }
 function pausedCalibrationView(intent) {
@@ -1144,7 +1145,7 @@ function hasSavedSetupCalibration(snapshot) {
   if (snapshot?.source !== calibrationSource()) return false;
   // Durable, validated geometry is not a claim that this frame is tracking.
   return (calibrationUi.returning || Boolean(calibrationUi.savedCommit)) &&
-    !calibrationProfile.setup({ activeHand: game.getWorkoutModifiersSnapshot().oneHanded }).needsCalibration;
+    !calibrationProfile.setup({ activeHand: calibrationProfile.activeHand() }).needsCalibration;
 }
 function calibrationDisplayFrame(feed) {
   if (!feed) return null;
@@ -1187,9 +1188,21 @@ function webcamView() {
       hasSavedSetupCalibration(calibrationUi.native) && !calibrationUi.busy };
 }
 function calibrationSource() { return calibrationProfile.inputMode() === "vr" ? "xr" : "webcam"; }
+function chooseCalibrationHand(hand) {
+  if (![null, "left", "right"].includes(hand) || hand === calibrationProfile.activeHand()) return;
+  calibrationProfile.setActiveHand(hand);
+  ++calibrationUi.generation;
+  calibrationUi.busy = false; calibrationUi.complete = false; calibrationUi.savedCommit = null;
+  calibrationUi.returning = false; calibrationUi.recalibrating = true;
+  calibrationUi.error = ""; calibrationUi.native = null; calibrationUi.requestKey = null;
+  void game.cancelBodyCalibration().then(() => beginCalibrationSetup()).catch(error => {
+    calibrationUi.error = message(error); refreshRound5();
+  });
+  refreshRound5();
+}
 function calibrationConfigurationKey() {
   const modifiers = game.getWorkoutModifiersSnapshot();
-  return JSON.stringify([calibrationProfile.inputMode(), gameplayMode(), modifiers.oneHanded, modifiers.seated, modifiers.mirror, Boolean(menu?.xr?.active)]);
+  return JSON.stringify([calibrationProfile.inputMode(), gameplayMode(), calibrationProfile.activeHand(), modifiers.seated, modifiers.mirror, Boolean(menu?.xr?.active)]);
 }
 function beginCameraTracking({ retry = false } = {}) {
   if (calibrationProfile.inputMode() !== "webcam" || vertical.route !== "setup-webcam") return;
@@ -1234,14 +1247,14 @@ async function beginCalibrationSetup() {
     const source = calibrationSource(), modifiers = game.getWorkoutModifiersSnapshot();
     // Webcam entry needs a new T-pose. Later menu changes may reuse that measurement.
     const compatible = (source === "xr" || Boolean(calibrationUi.savedCommit)) &&
-      calibrationProfile.setup({ activeHand: modifiers.oneHanded }).needsCalibration === false;
+      calibrationProfile.setup({ activeHand: calibrationProfile.activeHand() }).needsCalibration === false;
     const profile = !calibrationUi.recalibrating && compatible ? calibrationProfile.metrics()?.profiles[source] ?? null : null;
     calibrationUi.returning = profile !== null;
     if (profile === null && !["setup-webcam", "setup-vr"].includes(vertical.route)) showRound5(input === "vr" ? "setup-vr" : "setup-webcam");
-    calibrationUi.status = profile ? "Checking your position…" : calibrationPrompt(input === "vr" && calibrationUi.autoReturn);
+    calibrationUi.status = profile ? "Checking your position…" : calibrationPrompt(input === "vr", calibrationProfile.activeHand());
     calibrationUi.requestKey = calibrationConfigurationKey();
     game.setWebcamCalibrationCaptureEnabled(source === "webcam" && profile === null);
-    const snapshot = await game.requestBodyCalibration({ source, ...(profile === null ? {} : { profile }),
+    const snapshot = await game.requestBodyCalibration({ source, activeHand: calibrationProfile.activeHand(), ...(profile === null ? {} : { profile }),
       host: { app: menu.app, camera: menu.context.camera, parent: menu.rig } });
     if (owner !== calibrationUi.generation) return;
     calibrationUi.native = snapshot;
@@ -2264,7 +2277,7 @@ function refreshRound5() {
 }
 function onboardingView(route, data = {}) {
   data ??= {};
-  return { ...data, autoReturn: calibrationUi.autoReturn, returning: calibrationUi.returning, recalibrating: calibrationUi.recalibrating, lockedInput: calibrationUi.enteredInput,
+  return { ...data, activeHand: calibrationProfile.activeHand(), autoReturn: calibrationUi.autoReturn, returning: calibrationUi.returning, recalibrating: calibrationUi.recalibrating, lockedInput: calibrationUi.enteredInput,
     accountCreation: ["birthday", "handle", "rights"].includes(route) && !data.editing && auth.signedIn === true,
     firstRun: !data.editing && !calibrationUi.returning && !calibrationUi.recalibrating &&
       (["setup", "setup-webcam", "setup-vr"].includes(route) || calibrationUi.complete) };
@@ -2952,10 +2965,10 @@ function showRound5(route, supplied = null, actions = null) {
       allowCamera: () => { beginCameraTracking(); },
       retry: () => { if (calibrationUi.tracking) beginCameraTracking({ retry: true }); else void beginCalibrationSetup(); },
       back: () => { void cancelCalibrationSetup(); },
-      continue: continueCameraSetup, recalibrate: requestRecalibration,
+      continue: continueCameraSetup, recalibrate: requestRecalibration, selectHand: chooseCalibrationHand,
     });
     else if (route === "setup-vr") return renderOnboardingV2(kit, route, vrSetupView(), {
-      enterVr: enterCalibrationVr, recalibrate: requestRecalibration, back: () => { void cancelCalibrationSetup(); },
+      enterVr: enterCalibrationVr, recalibrate: requestRecalibration, selectHand: chooseCalibrationHand, back: () => { void cancelCalibrationSetup(); },
     });
     else screen = basicScreen(kit, [round5Heading(kit, "Search", "Coming later: find any song or playlist.", 300), round5Back()]);
     if (route === "preview") {

@@ -24,6 +24,8 @@ export function renderOnboardingV2(kit,route,initial,actions) {
     route==='setup-vr'?(view.xrActive?'calibration':'vr'):route==='birthday'&&(view.under13Notice||view.confirming)?'notice':route;
   function model() {
     const base={busy:busy(),disabled:false},kind=mode();
+    const activeHand=view.activeHand==='left'||view.activeHand==='right'?view.activeHand:null;
+    const posePrompt=activeHand?`Extend your ${activeHand} arm to the side. Keep your head and shoulders visible.`:'Hold a T-pose with both arms extended.';
     const touch=arDevice.kind()==='handheld';
     // A page already locked to a mode always keeps that mode on screen.
     if(kind==='setup')return setupInputModel({available:['webcam','vr','mouse'],input:view.input,arEnabled:view.paid===true,touch,
@@ -39,10 +41,10 @@ export function renderOnboardingV2(kit,route,initial,actions) {
     if(kind==='vr')return {...base,view:'vr',title:`${headset} setup`,subtitle:view.error||view.status||`Put on your headset and press Enter ${headset}.`,
       entry:{label:`Enter ${headset}`,detail:'Start your headset session',available:true,disabled:busy()}};
     if(route==='setup-vr'&&kind==='calibration')return {...base,busy:false,view:'calibration',title:`${headset} setup`,
-      subtitle:view.autoReturn?null:'Hold a T-pose with both controllers. Hold trigger or grip on each controller for one second. Release and hold again to remeasure.',
+      activeHand,subtitle:activeHand?`Extend your ${activeHand} arm. Hold trigger or grip on the ${activeHand} controller for one second.`:'Hold a T-pose with both controllers. Hold trigger or grip on each controller for one second. Release and hold again to remeasure.',
       status:view.error||view.status||null,notice:null,progress:view.progress??null,
       locked:view.continueEnabled===true&&view.progress===1,noticeAction:null};
-    if(kind==='tracking'||kind==='calibration')return {...base,view:kind,title:route==='setup-vr'?'VR setup':'Webcam setup',subtitle:null,
+    if(kind==='tracking'||kind==='calibration')return {...base,view:kind,activeHand,title:route==='setup-vr'?'VR setup':'Webcam setup',subtitle:kind==='calibration'?posePrompt:null,
       status:stalled?"We can't see you yet.":view.error||view.status||null,notice:null,progress:view.progress??null,locked:kind==='tracking'?null:view.continueEnabled??null,
       noticeAction:null,...(kind==='tracking'?{tracking:view.tracking}:{} )};
     if(kind==='notice')return view.under13Notice?{headline:'You need to be 13 or older to have an AeroBeat account.',detail:'You can keep playing as a guest.'}:
@@ -66,7 +68,7 @@ export function renderOnboardingV2(kit,route,initial,actions) {
   // A press on a suggestion or Confirm also leaves the VR keyboard; end it first so the hide cannot restore the typed draft.
   const endEntry=()=>{const stop=stopEntry;stopEntry=null;stop?.();};
   const bodyActions={selectInput:id=>invoke(actions.selectInput,id),showAll:()=>{if(!removed){showAll=true;body.update(model());logo?.update();}},allowCamera:()=>invoke(actions.allowCamera),retryCamera:()=>invoke(actions.retry),
-    enterVr:()=>invoke(actions.enterVr),retry:()=>invoke(actions.retry),
+    enterVr:()=>invoke(actions.enterVr),retry:()=>invoke(actions.retry),selectHand:hand=>invoke(actions.selectHand,hand),
     selectValue:(key,index)=>invoke(actions.selectValue,key,index),
     requestEntry:value=>{
       const xr=Boolean(kit.menu.xr?.active);

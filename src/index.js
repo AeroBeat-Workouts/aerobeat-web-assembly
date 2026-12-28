@@ -1871,15 +1871,16 @@ export class AeroGame extends HTMLElement {
   restoreBodyCalibrationForPlay() {
     const state = this.bodyCalibration, choices = this.workoutModifiers ?? defaultWorkoutModifiers;
     if (!state || state.source !== "webcam" || state.graph !== this.graph || !["measured", "restored"].includes(state.status) ||
-        !state.nativeProfile || state.cameraIdentity !== this.lastCameraIdentity || state.activeHand !== choices.oneHanded || state.seated !== choices.seated) return false;
+        !state.nativeProfile || state.cameraIdentity !== this.lastCameraIdentity || state.workoutHand !== choices.oneHanded || state.seated !== choices.seated) return false;
     this.graph.input.restoreBodyMetrics(state.nativeProfile);
     return true;
   }
 
   /** Native first-run/manual calibration without a song, audio, or gameplay configuration. */
-  async requestBodyCalibration({ source, profile = null, host = null } = {}) {
+  async requestBodyCalibration({ source, profile = null, host = null, activeHand } = {}) {
     this.assertConnected();
     if (!["webcam", "xr"].includes(source)) throw new TypeError("Choose webcam or xr body calibration");
+    if (activeHand !== undefined && activeHand !== null && activeHand !== "left" && activeHand !== "right") throw new TypeError("Choose left, right or two-handed body calibration");
     if (profile !== null && !(source === "webcam" ? isBodyMetricsProfile(profile) : isXrBodyMetrics(profile))) throw new TypeError("Invalid source-specific body profile");
     if (this.sessionStartRequested || this.menuStarting) throw new Error("Stop the workout before body calibration");
     if (source === "xr" && (!host?.app?.xr?.active || !host?.camera || !host.app.xr.session)) throw new Error("Body calibration requires a current XR host session");
@@ -1894,7 +1895,8 @@ export class AeroGame extends HTMLElement {
       const graph = owner.graph, choices = this.workoutModifiers ?? defaultWorkoutModifiers;
       const state = { source, profile, host, graph, status: "pending", running: true, calibrationId: null, measuredProfile: null,
         measuredAt: -Infinity, tposeSinceMs: null, frameHandle: null, onFrame: null, lastPoseTimestamp: null,
-        activeHand: choices.oneHanded, seated: choices.seated, xrSession: host?.app?.xr?.session ?? null, cameraIdentity: null, poseIdentity: null };
+        activeHand: activeHand === undefined ? choices.oneHanded : activeHand, workoutHand: choices.oneHanded,
+        seated: choices.seated, xrSession: host?.app?.xr?.session ?? null, cameraIdentity: null, poseIdentity: null };
       this.bodyCalibration = state;
       try {
         if (source === "webcam") {
@@ -1936,7 +1938,7 @@ export class AeroGame extends HTMLElement {
           // Returning setup can close before the first update. Keep validated
           // proportions now, not a body pose or a live calibration ID.
           this.hostedVrCalibration = profile ? { session: state.xrSession, body: null, mode: "flow", seq: 0,
-            bodyMetricsProfile: profile, activeHand: state.activeHand, seated: state.seated } : null;
+            bodyMetricsProfile: profile, activeHand: state.workoutHand, seated: state.seated } : null;
           state.onFrame = () => this.runBodyCalibrationFrame(state, performance.now());
           host.app.on("update", state.onFrame);
         }
@@ -1949,7 +1951,7 @@ export class AeroGame extends HTMLElement {
   runBodyCalibrationFrame(state, now) {
     if (!state.running || this.bodyCalibration !== state) return;
     const graph = state.graph, choices = this.workoutModifiers ?? defaultWorkoutModifiers;
-    if (graph !== this.graph || document.hidden || state.activeHand !== choices.oneHanded || state.seated !== choices.seated) {
+    if (graph !== this.graph || document.hidden || state.workoutHand !== choices.oneHanded || state.seated !== choices.seated) {
       state.status = "cancelled"; state.measuredProfile = null; this.hostedVrCalibration = null;
       void this.cancelBodyCalibration(); return;
     }
@@ -1996,17 +1998,17 @@ export class AeroGame extends HTMLElement {
       if (["left", "right"].includes(input.handedness) && input.grip && !input.hand) grips[input.handedness] = pose(input.getLocalPosition?.(), input.getLocalRotation?.());
     }
     const current = { head, grips, activeHand: state.activeHand };
-    const controllers = ["left", "right"].map(side => (xr.input?.inputSources ?? []).find(input =>
+    const controllers = (state.activeHand ? [state.activeHand] : ["left", "right"]).map(side => (xr.input?.inputSources ?? []).find(input =>
       input.handedness === side && input.grip && !input.hand));
     const held = controllers.every(input => input && (input.selecting === true || input.squeezing === true));
-    // These are native calibration conditions, NOT menu-selection polling. Either
+    // These are native calibration conditions, NOT menu-selection polling. A required
     // controller releasing resets the real pose timer and permits another capture.
     if (!held) { state.tposeSinceMs = null; state.captureProgress = 0; state.captureConsumed = false; }
     const profile = state.profile ?? state.measuredProfile;
     const restored = profile && restoreXrBodyMetrics(profile, current);
     const capturing = held && !state.captureConsumed;
-    const body = capturing ? (head && grips.left && grips.right ?
-      xrTposeCalibration(grips, head, { seated: state.seated }) : null) : restored?.calibration;
+    const body = capturing ? (head ?
+      xrTposeCalibration(grips, head, { activeHand: state.activeHand, seated: state.seated }) : null) : restored?.calibration;
     state.trackingCurrent = Boolean(restored || body);
     if (restored) state.measuredAt = now;
     if (!body) {
@@ -2024,9 +2026,9 @@ export class AeroGame extends HTMLElement {
     }
     const seq = (this.bodyCalibrationSequence ?? 0) + 1;
     const calibrationId = `${this.instanceId}:body-calibration:${seq}`;
-    // Explicit capture requires both real controllers, even for one-handed play.
-    // Measure both sources; activeHand affects restoration/gameplay, not provenance.
-    const measuredProfile = capturing ? captureXrBodyMetrics({ committed: true, calibrationId, calibration: body, head, grips, seated: state.seated }) : state.measuredProfile;
+    // The native helper derives symmetric full-grid reach from the selected arm,
+    // or measures both controllers when calibration is two-handed.
+    const measuredProfile = capturing ? captureXrBodyMetrics({ committed: true, calibrationId, calibration: body, head, grips, activeHand: state.activeHand, seated: state.seated }) : state.measuredProfile;
     if (capturing && measuredProfile === null) { state.tposeSinceMs = null; state.captureProgress = 0; return; }
     this.bodyCalibrationSequence = seq;
     state.calibrationId = calibrationId; state.measuredProfile = measuredProfile; state.measuredAt = now;
@@ -2034,8 +2036,9 @@ export class AeroGame extends HTMLElement {
     if (capturing) { state.profile = null; state.captureConsumed = true; state.tposeSinceMs = null; }
     // Partial holds never replace saved geometry. Only the genuine commit above
     // installs a new measured profile; Play still reanchors against CURRENT poses.
+    // Keep the workout compatibility guard separate from the arm used to measure.
     this.hostedVrCalibration = { session: state.xrSession, body, mode: "flow", seq,
-      bodyMetricsProfile: state.profile ?? measuredProfile, activeHand: state.activeHand, seated: state.seated };
+      bodyMetricsProfile: state.profile ?? measuredProfile, activeHand: state.workoutHand, seated: state.seated };
   }
 
   /** Pause-only capability: borrow the admitted run, never acquire another lease/session. */
@@ -2079,7 +2082,7 @@ export class AeroGame extends HTMLElement {
       this.xrPresentation.bodyMetricsHand === choices.oneHanded && this.xrPresentation.bodyMetricsSeated === choices.seated ? this.xrPresentation.bodyMetricsProfile : null;
     const state = { source, profile: null, priorProfile, priorCameraIdentity: this.lastCameraIdentity, host, graph, status: "pending", running: true, resourcesActive: true,
       calibrationId: null, measuredProfile: null, measuredAt: -Infinity, tposeSinceMs: null,
-      frameHandle: null, onFrame: null, lastPoseTimestamp: null, activeHand: choices.oneHanded, seated: choices.seated,
+      frameHandle: null, onFrame: null, lastPoseTimestamp: null, activeHand: choices.oneHanded, workoutHand: choices.oneHanded, seated: choices.seated,
       xrSession: source === "xr" ? host.app.xr.session : null, cameraIdentity: null, poseIdentity: null,
       pausedOwner: { host, presentation: this.xrPresentation, inputKind: this.sessionInputKind,
         connectionGeneration: this.connectedGeneration, sessionGeneration: this.sessionGeneration,

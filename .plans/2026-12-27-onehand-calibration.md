@@ -1,6 +1,6 @@
 # Remembered one-handed calibration
 
-Status: approved follow-on; implementation waits for full-grid gameplay proof
+Status: implementation in progress on current Latest parent; screenshots required before install
 Owner: pico/session-06f3d9d1-7928-4bf7-9598-040351850733
 Coordinator: pico/session-bb753827-0df8-4e8c-ab91-f9a08e21b1d1
 Bead: aerobeat-web-assembly-l13tb
@@ -20,9 +20,9 @@ The next calibration check is native bottom-nav selection followed by webcam hal
 - Keep gameplay one-handed modifiers and calibration selection distinct unless the existing integration explicitly needs their shared selected-hand value. Do not invent a new settings system.
 
 ## Tasks
-1. Pending: confirm current integration parent and isolate owning Assembly, UI and input changes. Read their README and relevant instructions; claim owner-specific Beads before product edits.
-2. Pending after full-grid proof: implement native choice/persistence/prompt/art plus chosen-arm measurement. Use independent ordinary coders only for disjoint file ownership; parent integrates.
-3. Pending: run existing affected calibration and host tests. Build the real integration route and exercise fresh Two-handed, LEFT and RIGHT, including opposite arm/controller absent and remembered choice.
+1. Complete: merged current integration cbf88a0de and pushed checkpoint 210750e24. Preserve current supplier pins; publisher separately restacks full-grid content. Bead claimed by 06f3. 4e22 confirmed no file conflicts at 7:16 PM ET; held redesign is reference only and must not be introduced if absent.
+2. In progress: parent owns Assembly app, adapter and remembered choice. Ordinary coder 35cda110-7fde-4d86-8c6d-0b7555f287bb owns index.js selected-controller request/capture and focused XR tests. Ordinary coder 59ad7664-075f-4b64-bb87-03d9b5aea5b4 owns UI selector/prompt/art in isolated .06f3-calibration-ui based on current pin 6522241. Both launches verified running. Contract is activeHand null/left/right and selectHand action. Remember arm choice only; webcam measures fresh before play. Parent integrates and runs built proof.
+3. Source checks complete: 171/171 facade, profile and host calibration tests pass after normal exact-supplier snapshot staging. The earlier sole facade failure was stale Gameplay rejecting flowSaberGripSlide through the linked .iv6ki tree, not a calibration defect. The host suite's stale VM doubles were refreshed without weakening assertions. Build and real Two-handed, LEFT and RIGHT journeys remain pending. Child 35cda110 now owns only the existing e2e-radio-local runner's calibration journey; parent owns host/build integration.
 4. Pending: capture actual desktop and genuine stereo IWER states; fresh independent review checks requirements and concrete avoidable complexity. Fix demonstrated in-scope defects, rebuild and repeat affected checks.
 5. Pending: send screenshots to bb75 for Derrick. Installation waits for this review; Seated's sight-unseen approval does not apply.
 6. Pending: publisher integrates approved pins; verify the actual Latest Game flow, update READMEs/docs and Beads, commit/push and report supported completion.

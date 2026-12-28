@@ -62,23 +62,26 @@ function host(rows = new Map()) {
   const vertical = { route: 'setup', input: null }, menu = { xr: { active: false,
     async enter(mode) { calls.push(['enter', mode]); this.active = true; menu.app.xr.session = {}; },
     async end() { calls.push('xr-end'); this.active = false; } }, app: { xr: { session: null } }, context: { camera: {} }, rig: {}, async setPlace() {} };
-  const context = vm.createContext({ URLSearchParams, location: { search: '' }, pendingReview: false, calibrationUi: ui, calibrationProfile: profile, game, auth, authReady: Promise.resolve(), vertical, menu,
+  const context = vm.createContext({ URLSearchParams, location: { search: '' }, pendingReview: false, pendingMusic: null, calibrationUi: ui, calibrationProfile: profile, game, auth, authReady: Promise.resolve(), vertical, menu,
     state: { mode: 'menu' }, starting: false, Date, JSON, Error, message: e => e.message,
     round5Host: { active: true, update() {} }, stopMenuCamera() {}, refreshRound5() {}, gameplayMode: () => 'flow',
     showRound5(route) { routes.push(route); vertical.route = route; }, say: text => notices.push(text),
     note: { textContent: '' },
     // Unrelated auth boundaries remain doubles; applyAthlete itself is real.
-    background: { hurry() {} }, backgroundRead: async () => ({}),
-    clearPreviewPreparation() {}, paidWorkoutAccess: () => true, syncDifficulty() {}, syncKitTheme() {},
+    background: { hurry() {} }, backgroundRead: async () => ({}), readNow: (...args) => auth.api.request(...args),
+    clearPreviewPreparation() {}, paidWorkoutAccess: () => true, syncDifficulty() {}, syncKitTheme() {}, restorePreviewChoices() {},
+    completion: { reset() {}, ensure() {} }, historyRoutes: ['home', 'library', 'archive', 'for-you', 'preview', 'search'],
+    musicIdentity: () => auth.signedIn ? auth.athlete?.athleteId : null,
+    newMusicLibrary: () => ({ owner: auth.signedIn ? auth.athlete?.athleteId : null, refresh: async () => {}, dispose() {} }),
     accountChoices: () => null, currentProfileIcon: () => undefined,
     applyCaptureAccount: async () => {}, fetchPremiumPlaylists: async () => [], inbox: { load: async () => [] },
     settingsPlace: () => ({}), compactLibraryPlace: () => ({}), premiumPlaces: () => [], privacyPlace: () => ({}),
-    myMusic: { refresh: async () => {} }, applyHomeTheme: async () => {}, refreshOwnBirthday: async () => {},
+    myMusic: { owner: null, refresh: async () => {}, dispose() {} }, applyHomeTheme: async () => {}, refreshOwnBirthday: async () => {},
     friendsCtl: { state: { me: null }, refresh: async () => {} }, overlays: null, syncFriendsOverlays() {}, sms: { open: false }, setup: {},
     checkRightsSetup: async () => {}, showAgePlace: async () => {}, showHandlePlace: async () => {},
   });
   const names = ['nativeCalibrationIsCurrent', 'hasSavedSetupCalibration', 'calibrationDisplayFrame', 'onboardingView', 'webcamView',
-    'calibrationSource', 'calibrationPrompt', 'calibrationConfigurationKey', 'beginCameraTracking', 'continueCameraSetup', 'beginCalibrationSetup',
+    'calibrationSource', 'chooseCalibrationHand', 'calibrationPrompt', 'calibrationConfigurationKey', 'beginCameraTracking', 'continueCameraSetup', 'beginCalibrationSetup',
     'persistCurrentBodyCalibration', 'pollCalibrationSetup', 'chooseCalibrationInput', 'enterCalibrationVr', 'releaseCalibrationVrEntry',
     'finishCalibrationSetup', 'finishInputSetup', 'requestRecalibration', 'cancelCalibrationSetup', 'closeCalibrationForPlay', 'applyAthlete'];
   vm.runInContext(names.map(hook).join('\n'), context);
@@ -92,6 +95,20 @@ async function measure(h, mode = 'webcam') {
   h.game.snapshot = { source, status: 'measured', fresh: true, tracking: true, calibrationId: `measured-${source}`, measuredProfile: measured };
   h.game.measured = measured; h.poll(); await flush();
 }
+
+test('calibration selection restarts fresh native measurement without changing workout modifiers', async () => {
+  const h = host();
+  h.profile.setInputMode('webcam'); h.vertical.route = 'setup-webcam'; h.ui.trackingPassed = true;
+  h.run('chooseCalibrationHand("left")'); await flush();
+  assert.equal(h.profile.activeHand(), 'left');
+  assert.equal(h.setupRequests().at(-1).activeHand, 'left');
+  assert.equal(h.setupRequests().at(-1).profile, undefined);
+  assert.equal(h.game.getWorkoutModifiersSnapshot().oneHanded, null);
+  assert.equal(h.ui.complete, false);
+  h.run('chooseCalibrationHand("right")'); await flush();
+  assert.equal(h.setupRequests().at(-1).activeHand, 'right');
+  assert.equal(h.ui.savedCommit, null);
+});
 
 test('Pro AR requests immersive AR on the choice stack and shares VR calibration', async () => {
   const h = host();
@@ -363,6 +380,7 @@ function resultsHome(h) {
   const actions = {};
   Object.assign(h.context, { ONBOARDING_V2_ROUTES: ['setup', 'setup-webcam', 'setup-vr'], overlays: null, kitHost: null,
     primaryView: () => ({}), resultsView: () => ({}), vrSetupView: () => ({}), selectPlaylist() {}, preparePreviewSong() {}, signIn() {},
+    refreshHomeWeek: async () => {}, chooseGoal() {},
     renderResultsV2: (_kit, _view, callbacks) => { Object.assign(actions, callbacks); return {}; },
     renderHomeV2: () => ({}), renderOnboardingV2: () => ({}),
     round5Host: { active: true, route: null, update() {}, show(route, render) { this.route = route; h.routes.push(route); render({}); } } });
@@ -556,6 +574,7 @@ for (const action of ['dispose', 'destroy']) test(`actual current Host ${action}
   const h = host(); let destroy, disposed = 0;
   const boundHost = { active: false, dispose() { disposed++; } };
   Object.assign(h.context, { createRound5Host: () => boundHost, pc: {}, createMenuKit() {}, ONBOARDING_V2_ROUTES: [],
+    bindHostedSurroundings: () => ({}), document: { getElementById: () => null },
     attachSharedMenuFraming: () => () => {}, bindNativeWebcamWrists: () => () => {},
     cameraMenuControls: { value: 'fixture' }, flatUi: { calibration: null } });
   h.menu.hands = { setWebcamControlMode() {} }; h.menu.app.on = () => {}; h.menu.app.off = () => {};
@@ -584,7 +603,7 @@ for (const disposeOwner of [false, true]) test(`delayed signed-in home theme ${d
     themeCatalog: JSON.parse(await readFile(new URL('../src/integration/theme-catalog.json', import.meta.url), 'utf8')),
     pickerStorage: () => ({ getItem: key => h.rows.get(key) ?? null }),
     applyCaptureAccount: () => account });
-  h.run(hook('applyHomeTheme'));
+  h.run([hook('resolveHomeTheme'), hook('applyHomeTheme')].join('\n'));
   const rethemeSource = /retheme: (async \(m, theme\) => \{[\s\S]*?\n  \}),\n  start:/.exec(source);
   assert.ok(rethemeSource, 'actual current app retheme callback');
   function nativeHost() {
