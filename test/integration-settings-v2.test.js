@@ -9,7 +9,7 @@ import { bindMenuTheme, setPalette, menuMetrics, menuLayout } from '@aerobeat/we
 import { Vec3 } from 'playcanvas';
 import { createCameraMenuControls } from '../src/integration/camera-menu-controls.js';
 import * as aqua from '@aerobeat/theme-frutiger-aqua/primitives';
-import { renderMoreV2, renderSettingsV2, renderAccountV2, renderOptionsV2, renderCameraMenuControlsV2, renderInfoAboutV2 } from '../src/integration/settings-v2.js';
+import { renderMoreV2, renderSettingsV2, renderAccountV2, renderOptionsV2, renderCameraMenuControlsV2, renderInfoAboutV2, renderFriendsV2, renderDestinationV2 } from '../src/integration/settings-v2.js';
 import { renderLibraryV2 } from '../src/integration/library-v2.js';
 import { previewScreenModel } from '../src/integration/preview-screen-model.js';
 bindMenuTheme(aqua);
@@ -72,16 +72,21 @@ function openPhoneMenu(f) {
   assert.ok(f.kit.focus.includes(f.find('v2-nav-home')));
 }
 
-test('Settings and More keep the Audio shortcut after calibration without Back', () => {
-  for (const render of [renderSettingsV2, renderMoreV2]) for (const narrow of [false, true]) {
+// bfbg.33: every page with the shared top bar keeps the standard Volume shortcut.
+const lobby = (kit, view, actions) => renderDestinationV2(kit, view, actions, 'lobby');
+const recordings = (kit, view, actions) => renderDestinationV2(kit, view, actions, 'recordings');
+test('Every shared top bar keeps the Audio shortcut after calibration without Back', () => {
+  for (const render of [renderSettingsV2, renderMoreV2, renderAccountV2, renderFriendsV2, renderOptionsV2, lobby, recordings]) for (const narrow of [false, true]) {
     let opens = 0;
     const f = fixture(render, { signedIn: false }, { narrow, callbacks: { audio: () => opens++ } });
-    if (narrow) openPhoneMenu(f);
-    const utilities = (narrow ? f.kit.focus : f.screen.parts).filter(p => p.name.startsWith('v2-utility-')).map(p => p.name);
-    assert.deepEqual(utilities, ['v2-utility-mode', 'v2-utility-calibrate', 'v2-utility-sound']);
+    // Narrow pages put tools either in the header menu sheet or in the header itself.
+    const sheet = narrow && Boolean(f.find('v2-hamburger'));
+    if (sheet) openPhoneMenu(f);
+    const utilities = (sheet ? f.kit.focus : f.screen.parts).filter(p => p.name.startsWith('v2-utility-')).map(p => p.name);
+    assert.deepEqual(utilities, ['v2-utility-mode', 'v2-utility-calibrate', 'v2-utility-sound'], render.name);
     f.select('v2-utility-sound'); assert.equal(opens, 1);
     f.screen.update({ signedIn: false, saving: true });
-    if (narrow) openPhoneMenu(f);
+    if (sheet) openPhoneMenu(f);
     f.select('v2-utility-sound'); assert.equal(opens, 1);
     f.cleanup();
   }
