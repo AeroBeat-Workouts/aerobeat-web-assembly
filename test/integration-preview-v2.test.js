@@ -13,24 +13,26 @@ for (const xr of [false, true]) test(`${label} toggles independently in the full
   let now = 0;
   t.mock.method(performance, 'now', () => now);
   const f = fixture(t, { xr });
-  for (const selected of [false, true]) {
+  const choices = id === 'earlySpawn' ? ['off', 'half', 'full'] : [false, true];
+  for (const [index, selected] of choices.entries()) {
     f.view.model.modifiers = previewScreenModel({ playlist: { maps: [] }, imageFor: () => null, xr, paid: true,
       modifiers: { oneHanded: null, speed: 1, ghostNotes: true, [id]: selected } }).modifiers;
     f.screen.update(f.view);
     const row = f.view.model.modifiers.find(m => m.id === id);
     assert.equal(row.label, label);
     if (id === 'earlySpawn') {
-      assert.equal(row.reason, 'Notes, obstacles and bombs appear farther away, giving you more time to react.');
-      assert.equal(row.scoreLine, '0.9× score');
+      assert.equal(row.spawn, selected);
+      assert.match(row.reason, [/normal distance/, /halfway/, /far end/][index]);
+      assert.equal(row.scoreLine, [undefined, '0.95× score', '0.9× score'][index]);
     }
-    assert.equal(row.selected, selected);
+    assert.equal(row.selected, index > 0);
     for (let i = 0; i < 32 && f.find(`preview-mod-${id}`).disabled; i++) {
       f.press('preview-workout-down');
       now += 1000;
       f.tick();
     }
     const part = f.press(`preview-mod-${id}`);
-    assert.deepEqual(f.calls.at(-1), ['setModifier', id, !selected, part, { source: 'native' }]);
+    assert.deepEqual(f.calls.at(-1), ['setModifier', id, choices[(index + 1) % choices.length], part, { source: 'native' }]);
   }
 });
 function vector(x=0,y=0,z=0){return{x,y,z,clone(){return vector(this.x,this.y,this.z);},sub(){return this;},copy(v){Object.assign(this,v);return this;},set(x,y,z){Object.assign(this,{x,y,z});}};}

@@ -1,8 +1,24 @@
 # Early Spawn selector — wign9 / #2518
 
-Approved Dec 28 at 9:07 AM ET. Owner pico/session-4e2252c4-e0db-4ca7-acbe-f683be732275. Base a478cd636 after wl3i1. Next check: verify distances and combined scores for all three choices. Tracker keys early-spawn-distance, early-spawn-score, early-spawn-preview and early-spawn-installed.
+Approved Dec 28 at 9:07 AM ET. Owner pico/session-4e2252c4-e0db-4ca7-acbe-f683be732275. Restacked on Latest 691764ec8 with UI base 819fdec4. Next check: cycle all three settings through Preview on the paired build. Tracker keys early-spawn-distance, early-spawn-score, early-spawn-preview and early-spawn-installed.
 
 1. Use off, half and full in workout modifiers. Restore saved false as off and true as full. Keep this setting free. Half is the midpoint from normal to current Full distance. Preserve playback and timing.
 2. Apply ×1.00, ×0.95 and ×0.90 respectively to the combined score. Keep results and Preview consistent. Delegate score and result files separately from runtime, saves and UI.
 3. Match Playback Speed on the actual Preview route, including choice-specific hover feedback. Update README. Test selection, persistence, score and distance. Capture desktop, portrait phone and IWER on the real build, no mockups. Check unrelated layout against baseline. Pre-existing unrelated integration-preview-v2 BeatSaver disabled assertion failed before work.
 4. Fresh review, bb75 GO, 81cf install, verify Latest and record evidence. No RC or Live.
+
+## Implementation
+
+Score coder b6561311-13b3-4b32-8235-03230f21d949 returned the combined score and Results changes; 38/38 passed before restack. UI coder 5881cccd-ff68-426b-961d-ebb1d85875a2 verified running on the shared presenter and its tests. Assembly commits 671d6c1d5 and d831bd78e preserve the Account and invite base.
+
+### Tooltip diagnosis
+
+Problem: Off should match normal Playback Speed, with no added score line.
+Observed symptom: `integration-score-tooltips.test.js:13` reports an extra `earlySpawn: '1× score'`.
+Root cause: `previewScreenModel` normalizes an absent value to Off and always requests a score line.
+Evidence: `lines(model())` reproduces it without a presenter. All other factors match, ruling out a general scoring or layout error.
+Failed approaches: none; first paired model run.
+Corrective action: describe unchanged scoring in the Off reason and omit only its extra line.
+Verification test: check that the existing no-effect test passes and the selector emits 0.95× and 0.9× only for Half and Full.
+Related files/components: Preview model, Preview adapter and tooltip tests.
+Remaining uncertainty: rendered hover refresh and wrapping need the paired build.
