@@ -1,5 +1,7 @@
 # Im Here — webcam Boxing playtest
 
+Dec 27, 8:44 PM ET — 9gv31 / l13tb: Hold installation. Derrick requested more download title spacing, centered percentage and smoothly advancing fill. Replace cycling with Two Handed, Left and Right, each with calibration-only help. 4e22 owns shared UI, integration and captures; 06f3 owns the updated journeys. Next: verify partial download and direct selection on the actual private phone, desktop and emulated VR routes where applicable. Review and send stills to bb75 before one coordinated install. Home owner confirmed Daily was absent because the capture was offline, not a Latest defect. Update README and tracker rows cam-download and cam-toggle.
+
 Dec 27, 8:29 PM ET — Single 9gv31 / l13tb candidate for Derrick. Compared final ebf5de127 and UI 58ac03d06 against 9a53b83e0 and UI 29f5a05. The delayed selector and right-hand slot were already present. Restored the one-arm README guidance and added the final stereo and webcam journeys to the combined branch. The runner exactly matches the tested 9/9 copy below; syntax and self-check passed. No runtime or pin changed, so keep the four initial stills and the separate delayed view. Await visual approval before a single coordinated install.
 
 Dec 27, 8:22 PM ET — 9gv31 private CWTuGmoj passed the delayed webcam check on Chip slot 1. Await Derrick’s visual decision through bb75. Do not install.
