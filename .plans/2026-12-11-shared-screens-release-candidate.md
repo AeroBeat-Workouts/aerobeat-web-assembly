@@ -6,7 +6,7 @@ Chip passed the one-handed, runtime, camera easing and both Flow checks, 149/149
 
 06f3 confirmed four installed journeys: left and right hands in webcam and simulated stereo. Each passed 14/14 checks and 20/20 geometry checks across four columns and eight directions, with 16 native hits and no HTTP or page errors. Chip evidence: `/mnt/dsh-volume/06f3-proof`, runner folders `radio-local-20261228-{002824,002948,003112,003247}`. This does not cover physical headsets or calibration.
 
-Next: build one test copy of Handle Back after exiting VR (2cdmt, b1e474cee) for 9d8e. Only Assembly differs from Latest. bb75 approved Chip slot 2 below load 5, build only. Hand off the build folder and script hash for simulated-headset QA, then clean up. Await Fever ×8 and Quest timing. No further install without bb75 clearance.
+Next: hold until about 7:49 PM ET and until 9d8e supplies the combined Handle fixes for Back after exiting VR (2cdmt) and getting stuck on re-entry. Do not build b1e474cee alone. Neither initial attempt passed load admission. bb75 approved one combined test build on Chip slot 2 below load 5. Hand off the build folder and script hash for simulated-headset QA, then clean up. Await Fever ×8 and Quest timing. No further install without bb75 clearance.
 
 **Installed results on prior builds:** p1ril closed on DvFBNZby. Both Mixed cuts eased to identical final poses with zero errors (`.glove-lead/shots/p1ril-installed`). 06f3 reported Seated desktop and stereo passed and bb75 accepted closure. The local x9vy5 record still shows in progress; 06f3 was asked to reconcile it.
 
