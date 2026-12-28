@@ -111,7 +111,12 @@ for(const viewport of [{width:1600,height:1000},{width:412,height:810},{width:85
   const nav=f.find('ob-nav'),panel=f.find('calibration-panel'),back=f.find('back');
   assert.ok(nav&&panel&&back);assert.equal(nav.w,panel.w);assert.equal(nav.x,panel.x);assert.equal(nav.y,back.y);
   assert.ok(back.x-back.w/2>=nav.x-nav.w/2);
-  f.press('back');assert.deepEqual(f.calls,[['back']]);
+  const choice=f.find('ob-hand');assert.ok(choice,'stalled pose keeps hand choice');disabled(f,'ob-hand',false);
+  assert.ok(choice.x-choice.w/2>back.x+back.w/2,'Back and hand choice must not overlap');
+  assert.ok(choice.x+choice.w/2<=nav.x+nav.w/2,'hand choice stays inside footer');
+  f.press('ob-hand');assert.deepEqual(f.calls,[['selectHand','left']]);
+  f.screen.update({...f.view,activeHand:'left'});assert.match(text(f,'ob-hand'),/One-handed Left/);
+  f.press('back');assert.deepEqual(f.calls,[['selectHand','left'],['back']]);
   assert.equal(f.find('camera-continue'),undefined);assert.match(text(f,'calibration-status'),/can't see you yet/);
   f.screen.update({...f.view,progress:.4});none();
   now+=1000;f.screen.update(f.view);none();

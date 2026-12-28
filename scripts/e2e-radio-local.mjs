@@ -563,6 +563,12 @@ async function calibrationRun() {
   assert.equal(state.label, 'Two-handed', 'clean browser defaults to Two-handed');
   assert.equal(state.activeHand, null);
   step('new browser defaults to Two-handed calibration', true);
+  if (FLAT) {
+    // A one-arm athlete may need longer than the stalled-pose hint to choose a hand.
+    await sleep(22000);
+    state = await record('waiting-choice');
+    assert.equal(state.label, 'Two-handed', 'hand selector remains available after stalled-pose hint');
+  }
   const workout = state.workout.oneHanded;
   for (const [hand, label] of [['left', 'One-handed Left'], ['right', 'One-handed Right'], [null, 'Two-handed']]) {
     await click('ob-hand');
@@ -659,7 +665,7 @@ async function calibrationRun() {
   }
   step('no page error', errors.length === 0, errors.slice(0, 5).join('; '));
   const others = [...blocked].filter(host => !(FLAT && host === MEDIAPIPE_TELEMETRY_HOST));
-  step('calibration stays offline and sends no workout activity', others.length === 0 && posts.length === 0, others.join(', '));
+  step('calibration sends no workout activity or unexpected-host requests', others.length === 0 && posts.length === 0, others.join(', '));
 }
 /** Body setup in the emulated headset (arms out, squeeze), ending on Home. */
 async function setup() {

@@ -9,7 +9,7 @@ External issue: https://github.com/AeroBeat-Workouts/aerobeat-web-assembly/issue
 ## Current decision and next acceptance check
 Derrick approved this follow-on through the Coordinator at 4:57 PM ET on December 27, 2026. First finish real full-grid chosen-hand chart proof (aerobeat-web-content-umq). Then implement the smallest change on the current integrated parent. Do not replace current supplier pins with older calibration prototypes.
 
-The next calibration check is native bottom-nav selection followed by webcam half T-pose or VR chosen-controller-only completion. Two-handed remains the default. Send real desktop and stereo screenshots to the Coordinator for Derrick before installation.
+Current next check: rebuild the demonstrated20second wait correction with UI58ac03d, then repeat delayed native webcam and stereo LEFT/RIGHT journeys. Initial build4c12/UIc697 passed both webcam9/9 and both stereo8/8, but fresh review found a normal wait removes the hand choice. Actual delayed reproduction bash-586 confirmed it. Preserve Back and put the selector in the vacant right footer action slot after the stalled hint; the ordinary centered selector is unchanged. Focused tests run as bash-589. Two-handed remains default. Send final real desktop/stereo screenshots to the Coordinator for Derrick before installation.
 
 ## Approved behavior
 - Add Two-handed, One-handed Left and One-handed Right at the bottom of webcam and VR calibration.
