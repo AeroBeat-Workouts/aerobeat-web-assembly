@@ -1803,8 +1803,9 @@ export class AeroGame extends HTMLElement {
         // CV runs on unflipped pixels. Only the preview mirrors these named points.
         const frame = this.graph.cv.getLatestPoseFrame(), source = this.activeCvSource;
         if (frame?.landmarks.length && source && frame.sourceId === source.sourceId && frame.mirrored === source.mirrored) {
-          const age = performance.now() - frame.timestampMs;
-          if (age >= 0 && age < this.graph.input.getCalibrationModel().interpretation.calibrationDefaults.trackingLossPauseMs)
+          const now = performance.now();
+          const expires = frame.timestampMs + this.graph.input.getCalibrationModel().interpretation.calibrationDefaults.trackingLossPauseMs;
+          if (now >= frame.timestampMs && now < expires)
             feed = Object.freeze({ ...feed, poseVersion: frame.timestampMs, landmarks: frame.landmarks.map(point => ({ ...point })) });
         }
       }
