@@ -1,3 +1,4 @@
+import { normalizeEarlySpawn } from '../workout-modifiers.js';
 import { songScorePercent } from './song-score.js';
 
 const FEVER_SHARE_REQUIRED = .50;
@@ -9,19 +10,19 @@ const MODIFIERS = [
   [m => m.speed === 1.25, 'Faster song', 'Played at 1.25× speed', { speed: 1.25 }],
   [m => m.speed === 0.75, 'Slower song', 'Played at 0.75× speed', { speed: 0.75 }],
   [m => m.ghostNotes, 'Ghost notes', 'Notes fade out before you hit them', { ghostNotes: true }],
-  [m => m.earlySpawn, 'Early Spawn', 'Notes appeared farther away', { earlySpawn: true }],
+  [m => normalizeEarlySpawn(m.earlySpawn) === 'half', 'Early Spawn', 'Notes appeared farther away (Half)', { earlySpawn: 'half' }],
+  [m => normalizeEarlySpawn(m.earlySpawn) === 'full', 'Early Spawn', 'Notes appeared farther away (Full)', { earlySpawn: 'full' }],
   [m => m.removedObstacles, 'No walls', 'Walls were removed', { removedObstacles: true }],
   [m => m.removedFlowBombs, 'No bombs', 'Bombs were removed', { removedFlowBombs: true, hasFlow: true }],
 ];
 export function scoreModifiers(songs) {
   const applied = songs.map(s => s.scoreModifiers).filter(Boolean);
   if (!applied.length) return { modifiers: [], multiplier: 1 };
-  const any = test => applied.some(test);
-  const modifiers = MODIFIERS.filter(([test]) => any(test)).map(([, name, note, flags]) =>
+  const active = MODIFIERS.filter(([test]) => applied.some(test));
+  const modifiers = active.map(([, name, note, flags]) =>
     ({ name, note, multiplier: songScorePercent(flags) / 100 }));
-  const flags = { speed: any(m => m.speed === 1.25) ? 1.25 : any(m => m.speed === 0.75) ? 0.75 : 1,
-    ghostNotes: any(m => m.ghostNotes), earlySpawn: any(m => m.earlySpawn), removedObstacles: any(m => m.removedObstacles),
-    removedFlowBombs: any(m => m.removedFlowBombs), hasFlow: true };
+  // Use the same flags as the rows, preserving Faster precedence if both speeds appear.
+  const flags = active.reduceRight((total, [, , , row]) => ({ ...total, ...row }), {});
   return { modifiers, multiplier: songScorePercent(flags) / 100 };
 }
 

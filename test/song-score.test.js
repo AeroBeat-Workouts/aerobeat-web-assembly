@@ -74,6 +74,10 @@ test('round only after combining partitions, target ratio and modifiers', () => 
 });
 
 test('Early Spawn scales the combined award before rounding', () => {
+  const combined = { ...song, speed: 1.25, ghostNotes: true };
+  assert.equal(songScore({ ...combined, earlySpawn: 'off' }), 95_200);
+  assert.equal(songScore({ ...combined, earlySpawn: 'half' }), 90_440);
+  assert.equal(songScore({ ...combined, earlySpawn: 'full' }), 85_680);
   assert.equal(songScore({ ...song, earlySpawn: false }), 80_000);
   assert.equal(songScore({ ...song, earlySpawn: true }), 72_000);
   assert.equal(songScore({ ...song, earlySpawn: true, speed: 0.75 }), 50_400);
