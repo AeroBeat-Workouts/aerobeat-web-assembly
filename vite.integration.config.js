@@ -110,7 +110,7 @@ export default {
   }, {
     // After every file has its final bytes.
     name: "integration-offline-files", apply: "build", enforce: "post",
-    writeBundle(options) { writeOfflineFiles(options.dir); }
+    async writeBundle(options) { await writeOfflineFiles(options.dir, aliases); }
   }, {
     name: "integration-owned-favicon", apply: "serve",
     configureServer(server) {

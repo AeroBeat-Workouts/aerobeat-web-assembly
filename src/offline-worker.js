@@ -1,7 +1,9 @@
-// @ts-nocheck: runs as a service worker, copied unchanged into the build root.
+// @ts-nocheck: runs as a service worker, built into one file in the build root (scripts/offline-files.js).
 // Opens the game with no internet. The site always comes first; the stored copy is used only when it
 // does not answer. A release is stored as a complete set, checked file by file, before it replaces the old one.
 // To take this off players' devices, publish src/offline-worker-remove.js under this file's name.
+import { sha256Hex } from '@aerobeat/web-hash';
+
 const BASE = new URL('./', self.location.href), PAGE = new URL('integration.html', BASE).href, LIST = new URL('offline-files.json', BASE).href;
 const PREFIX = `aerobeat-game-v1:${BASE.pathname}:`, READY = new URL('offline-ready', BASE).href;
 const WAIT_MS = 4000, HASHED = /^assets\/[^/]+-[\w-]{8}\.\w+$/u;
@@ -61,7 +63,6 @@ async function siteFirst(request, url) {
   return await stored(url) ?? site;
 }
 
-const digest = async bytes => [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map(b => b.toString(16).padStart(2, '0')).join('');
 /** Stores the release now on the site, so a slow connection that opened the stored page still moves on. Stopping is safe: finished files stay for the next try. */
 async function store({ build, loaded = [], camera = false }) {
   const { signal } = stop = new AbortController();
@@ -70,7 +71,7 @@ async function store({ build, loaded = [], camera = false }) {
   // Publishing is not atomic: the list and the page on the site must be one release.
   const html = await get(PAGE), copy = html.clone();
   if (!(await copy.text()).includes(list.build)) return;
-  const name = PREFIX + await digest(new TextEncoder().encode(text)), old = await readySet(), next = await caches.open(name);
+  const name = PREFIX + await sha256Hex(text), old = await readySet(), next = await caches.open(name);
   const want = new Set([...list.core, ...(camera ? list.camera : []), ...loaded]);
   // Keep what this player used before, when it is the same file: that costs no download.
   for (const [path, hash] of Object.entries(old?.files ?? {})) if (list.files[path] === hash) want.add(path);
@@ -84,7 +85,7 @@ async function store({ build, loaded = [], camera = false }) {
         if (same) await next.put(url, same);
         else {
           const file = await get(url), bytes = await file.clone().arrayBuffer();
-          if (await digest(bytes) !== hash) throw Object.assign(new Error(path), { name: 'ChangedFile' });
+          if (await sha256Hex(bytes) !== hash) throw Object.assign(new Error(path), { name: 'ChangedFile' });
           await next.put(url, file);
         }
       }

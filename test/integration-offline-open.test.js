@@ -1,14 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import { createHash, webcrypto } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { sha256Hex } from '@aerobeat/web-hash';
 import { createOfflineOpening } from '../src/integration/offline-open.js';
 import { offlineFiles } from '../scripts/offline-files.js';
 
-const BASE = 'https://site.test/game/', source = name => readFileSync(new URL(`../src/${name}`, import.meta.url), 'utf8');
+const BASE = 'https://site.test/game/', source = name => readFileSync(new URL(`../src/${name}`, import.meta.url), 'utf8').replace(/^import .*web-hash';$/mu, '');
 const sha = text => createHash('sha256').update(text).digest('hex');
 const release = (id, extra = {}) => {
   const build = `assets/integration-${id.repeat(8)}.js`, files = { [build]: `game ${id}`, 'assets/tone.glb': 'same', 'assets/sky/a.webp': `sky ${id}`, 'assets/mediapipe/m.task': 'model', ...extra };
@@ -30,7 +31,7 @@ function device(site) {
       if (net.status?.[path]) return new Response('', { status: net.status[path] });
       return path in net.site ? new Response(net.site[path]) : new Response('', { status: 404 });
     };
-    vm.runInNewContext(code, { self, caches, fetch, crypto: webcrypto, URL, Response, AbortController, TextEncoder, Uint8Array, setTimeout: f => setTimeout(f, 5), clearTimeout, Date: { now: () => net.now-- }, Set, Map });
+    vm.runInNewContext(code, { self, caches, fetch, sha256Hex, URL, Response, AbortController, TextEncoder, Uint8Array, setTimeout: f => setTimeout(f, 5), clearTimeout, Date: { now: () => net.now-- }, Set, Map });
     const run = async (type, event) => { const waits = []; let answer; on[type]({ ...event, waitUntil: p => waits.push(p), respondWith: p => { answer = p; } }); await Promise.all(waits); return answer; };
     return { run, store: (build, more) => run('message', { data: { type: 'store', build, ...more }, source: { postMessage: m => net.told.push(m.type) } }),
       get: async (path, mode = 'cors', method = 'GET') => { const answer = await run('fetch', { request: { url: path.startsWith('http') ? path : BASE + path, method, mode, headers: new Headers() } }); return answer && (await answer).text(); } };

@@ -2,7 +2,7 @@
 
 After one online visit, the game opens without a connection and reaches Home, which shows the workouts saved on the device.
 
-- `offline-worker.js` (source: `src/offline-worker.js`) is a service worker. The page always comes from the site first. The stored copy is used only when the site gives no answer within 4 seconds, cannot be reached, or returns a server error.
+- `offline-worker.js` (source: `src/offline-worker.js`, built into one file with the shared hash package) is a service worker. The page always comes from the site first. The stored copy is used only when the site gives no answer within 4 seconds, cannot be reached, or returns a server error.
 - `offline-files.json` is written by the integration build (`scripts/offline-files.js`). It lists every built file with its hash, and which files each device needs. A new file is stored for everyone unless `ON_USE` in that script names it.
 - The menu asks for storing 10 seconds after Home opens, and stops it when a workout starts (`src/integration/offline-open.js`).
 - A release is stored as a complete set. Every listed file is checked against its hash. The old set stays in use until the new one is complete.
