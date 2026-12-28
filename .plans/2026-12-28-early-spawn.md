@@ -1,6 +1,6 @@
 # Early Spawn selector — wign9 / #2518
 
-Approved Dec 28 at 9:07 AM ET. Owner pico/session-4e2252c4-e0db-4ca7-acbe-f683be732275. Restacked on Latest 691764ec8 with UI base 819fdec4. Next check: cycle all three settings through Preview on the paired build. Tracker keys early-spawn-distance, early-spawn-score, early-spawn-preview and early-spawn-installed.
+Approved Dec 28 at 9:07 AM ET. Owner pico/session-4e2252c4-e0db-4ca7-acbe-f683be732275. Restacked on Latest 691764ec8 with UI base 819fdec4. Next: finish independent review, obtain Coordinator approval and verify the installed selector. Integration Lead has the pair for private staging. Tracker keys early-spawn-distance, early-spawn-score, early-spawn-preview and early-spawn-installed.
 
 1. Use off, half and full in workout modifiers. Restore saved false as off and true as full. Keep this setting free. Half is the midpoint from normal to current Full distance. Preserve playback and timing.
 2. Apply ×1.00, ×0.95 and ×0.90 respectively to the combined score. Keep results and Preview consistent. Delegate score and result files separately from runtime, saves and UI.
@@ -21,4 +21,8 @@ Failed approaches: none; first paired model run.
 Corrective action: describe unchanged scoring in the Off reason and omit only its extra line.
 Verification test: check that the existing no-effect test passes and the selector emits 0.95× and 0.9× only for Half and Full.
 Related files/components: Preview model, Preview adapter and tooltip tests.
-Remaining uncertainty: rendered hover refresh and wrapping need the paired build.
+Verification: 249/249 focused source tests passed, plus 4/4 paired webcam and VR adapter tests and the UI menu contract. UI 126c1e40 and Assembly 62499f530 built BKIgKnaH.
+
+## Local build check
+
+Guest used Preview with a silent synthetic song on Chip. Desktop mouse, portrait touch emulation and IWER controller each cycled Off → Half → Full → Off. The Preview snapshot and saved choice matched every change with no page errors. IWER Half showed the midpoint explanation and 0.95× score. Desktop and phone ran with the held webcam pose, not a physical phone. Captures and traces: `.review/webcam27/selector-BKIgKnaH/` in the project workspace. Fresh reviewer 963df377-8663-40c5-924d-fcad9fe7117c verified running, assigned to compare the paired build, traces and baseline against the approved behavior. Not installed yet.
