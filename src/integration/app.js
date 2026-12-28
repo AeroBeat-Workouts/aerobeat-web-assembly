@@ -724,7 +724,7 @@ function flatGameView(snapshot) {
   const navigation = paused && Boolean(run.recipe) && typeof game.endHostedPlay === "function" &&
     (!run.xr || game.hostedAdvance === true) && !run.preparation && !run.exiting;
   // j5wxz: a station run stays in lock step with the station: no Skip or Next song.
-  return { xr: Boolean(run.xr), lockStep: Boolean(run.playlist.station), playlist: { id: run.playlist.id, name: run.playlist.name,
+  return { xr: Boolean(run.xr), pointerMode: run.xr ? null : vertical.pointerMode, lockStep: Boolean(run.playlist.station), playlist: { id: run.playlist.id, name: run.playlist.name,
       songs: run.queue.map((map) => ({ id: map.id ?? map.mapId ?? map.collectionId,
         title: map.songName, artist: map.artist, durationSec: map.seconds,
         coverImage: menuArtwork(map.cover, map.coverVariants),

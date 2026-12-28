@@ -691,6 +691,16 @@ test('whole webcam Playing refreshes the part set after actual public body repla
   } finally { f.cleanup(); }
 });
 
+test('pointer workouts offer Pause without a camera pose instruction', () => {
+  for (const pointerMode of ['mouse', 'touch']) {
+    const f = fixture(renderPlayingV2, { canPause: true, pointerMode });
+    try {
+      assert.ok(f.draw('hud-pause').painted.includes('Pause'));
+      f.press('hud-pause'); assert.deepEqual(f.calls, [['pause']]);
+    } finally { f.cleanup(); }
+  }
+});
+
 test('webcam Playing uses public pause caption with actual hold percentage, keeps mouse Pause and no local hold clock', () => {
   const f = fixture(renderPlayingV2, { canPause: true, pauseHoldProgress: .5 });
   try {

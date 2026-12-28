@@ -284,7 +284,7 @@ function playingModel(view, actions, video) {
   const level = Number.isInteger(view.level) && view.level >= 0 && view.level <= 5 ? view.level : null;
   const enabled = identities(view) && available(view, actions, 'pause', view.canPause);
   const hold = known(view.pauseHoldProgress) && view.pauseHoldProgress <= 1 ? view.pauseHoldProgress : null;
-  const pauseLabel = view.xr === false ? `Hold T-pose to pause${hold === null ? '' : ` · ${Math.round(hold * 100)}%`}` : 'Click stick to pause';
+  const pauseLabel = view.pointerMode ? 'Pause' : view.xr === false ? `Hold T-pose to pause${hold === null ? '' : ` · ${Math.round(hold * 100)}%`}` : 'Click stick to pause';
   return { playlistId: id(view.playlist?.id), songId: id(song?.id), playlist: copy(view.playlist?.name), title: copy(song?.title), artist: copy(song?.artist),
     position: songPosition(view), time: songTime(view), next: at === null ? null : next ? (copy(next.title) ? `Next: ${next.title}` : null) : 'Last song',
     artwork: song?.largeArtwork?.() ?? song?.coverImage ?? null, progress: progress(view),
