@@ -23,6 +23,7 @@ import frutigerAqua from "@aerobeat/theme-frutiger-aqua";
 import frutigerAero from "@aerobeat/theme-frutiger-aero";
 import winterHolidays from "@aerobeat/theme-winter-holidays";
 import newYears from "@aerobeat/theme-new-years";
+import { createOfflineOpening } from './offline-open.js';
 import { createMenu, createThemeRegistry, createThemeSwitcher } from "../menu/index.js";
 import { bindNativeWebcamWrists } from "../menu/native-webcam.js";
 import { createCameraMenuControls, CAMERA_MENU_CONTROLS_SETTING } from "./camera-menu-controls.js";
@@ -419,6 +420,8 @@ const flatUi = { phase: null, run: null, map: null, session: null, view: null, b
 let menuYaw = 0;
 /** A run is starting (its playlist theme may be switching in). Initialised before menu update hooks. */
 let starting = false;
+/** Keeps the game's own files on the device, only while the menu is open. */
+const offlineOpening = createOfflineOpening({ mayStore: () => state.mode === "menu" && !starting });
 // Only a saved non-default world needs the bounded tier lookup before first paint.
 const savedThemeId = readAthleteThemeId(pickerStorage());
 if (savedThemeId && savedThemeId !== DEFAULT_THEME_ID && registry.get(savedThemeId)) await authReady;
@@ -2511,6 +2514,7 @@ function showRound5(route, supplied = null, actions = null) {
   }
   background.hurry(route);
   if (route === "home") {
+    offlineOpening.store();
     void checkOffline();
     if (dailyFailed() && !networkLost) retryDaily(); // The connection may have returned during a workout.
   }
@@ -3270,7 +3274,7 @@ async function startRun(purpose, playlist, map, xr, queue = [map]) {
   const settings = playlist.station ? Object.freeze({ ...snapshot.settings, modifiers: Object.freeze({ ...snapshot.settings.modifiers, speed: 1 }) }) : snapshot.settings;
   const preview = vertical.previewPreparation;
   const songs = queue.filter((m) => m && m.id);
-  starting = true;
+  starting = true; offlineOpening.pause();
   try {
     if (purpose === "play" && !await closeCalibrationForPlay(xr)) return;
     await applyPlaylistTheme(playlist, xr, settings.useTheme);
@@ -3507,7 +3511,7 @@ async function playDownloaded(data, xr, purpose = "play") {
   const recipe = createRunRecipe(choices);
   const { locked, ...modifiers } = previewModifiers();
   const settings = Object.freeze({ modifiers: Object.freeze(modifiers), difficulty: vertical.difficulty });
-  starting = true;
+  starting = true; offlineOpening.pause();
   try {
     if (purpose === "play" && !await closeCalibrationForPlay(xr)) return;
     if (state.mode !== "menu") return;
