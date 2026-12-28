@@ -58,6 +58,7 @@ export function createCompletionHistory({ request, refresh, storage, wait = dela
         if (current !== batch) return;
         if (attempt < 2 && error.retryable !== false && (!error.status || error.status === 429 || error.status >= 500)) continue;
         batch.status = 'failed';
+        batch.error = error;
         batch.expires = Date.now() + 5000;
         break;
       }
@@ -82,7 +83,10 @@ export function createCompletionHistory({ request, refresh, storage, wait = dela
     if (retry && current?.owner && current.status === 'failed') { current.expires = 0; ensure(current.owner); }
     const batch = current;
     await batch?.pending;
-    if (!batch?.owner || batch !== current || batch.status === 'failed') throw new Error('History unavailable');
+    // The same account was applied again meanwhile: its new read has the answer.
+    if (batch?.owner && batch !== current && batch.owner === current?.owner) { ensure(batch.owner); return recent(); }
+    if (!batch?.owner || batch !== current || batch.status === 'failed')
+      throw Object.assign(new Error('History unavailable'), { status: batch?.error?.status });
     return batch.plays;
   }
   return { state, reset, ensure, afterWorkout, recent };

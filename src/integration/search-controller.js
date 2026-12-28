@@ -97,7 +97,7 @@ export function createSearchController({ vendor, request, onSelect, onChange, in
   // request parameter. TODO(jm4r9): add the time option here and to fetchPage once it reaches the request.
   const keyOf = (query, order, page, tags) => JSON.stringify([query, order, page, [...tags].sort()]);
   async function fetchPage(query, order, page, tags, signal) {
-    const collection = await vendor.searchMaps({ text: query, order, page, tags }, { signal });
+    const collection = await answerWithin(vendor.searchMaps({ text: query, order, page, tags }, { signal }));
     if (signal?.aborted) throw signal.reason;
     return { results: await withReadiness(collection.maps), pages: collection.pages, total: collection.total };
   }
@@ -127,6 +127,7 @@ export function createSearchController({ vendor, request, onSelect, onChange, in
       searchAbort = null;
       publish({ ...value, retrying: false });
     } catch (error) {
+      abort.abort(); // A request that ran out of time may still be running.
       if (disposed || generation !== searchGeneration) return;
       searchAbort = null;
       publish({ results: Object.freeze([]), pages: 0, total: null, error: message(error), failed: unreachable(error), retrying: false });
@@ -189,7 +190,7 @@ export function createSearchController({ vendor, request, onSelect, onChange, in
       searchAbort = abort;
       publish({});
       try {
-        const next = await vendor.searchMaps({ text: query, order, page: page + 1, tags }, { signal: abort.signal });
+        const next = await answerWithin(vendor.searchMaps({ text: query, order, page: page + 1, tags }, { signal: abort.signal }));
         if (disposed || generation !== searchGeneration) return;
         const existing = new Set(results.map(m => m.mapId));
         const incoming = await withReadiness(next.maps.filter(m => !existing.has(m.mapId)));
@@ -226,7 +227,7 @@ export function createSearchController({ vendor, request, onSelect, onChange, in
       detailAbort = abort;
       publish({ selected: null, versionHash: null, error: '' });
       try {
-        const map = await vendor.getMapById(mapId, { signal: abort.signal });
+        const map = await answerWithin(vendor.getMapById(mapId, { signal: abort.signal }));
         if (disposed || generation !== detailGeneration) return;
         detailAbort = null;
         const versionHash = map.versions[0]?.hash ?? null;

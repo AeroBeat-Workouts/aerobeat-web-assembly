@@ -53,6 +53,16 @@ test('Recent keeps a failure briefly, but Retry asks again at once', async () =>
   assert.deepEqual(await history.recent({ retry: true }), []);
 });
 
+test('Recent passes on a refusal, and an account applied twice waits for its new read', async () => {
+  const refused = createCompletionHistory({ storage: () => ({ getItem: () => null }), refresh() {}, wait: async () => {}, request: async () => { throw Object.assign(new Error('no'), { status: 403 }); } });
+  refused.ensure('a');
+  await assert.rejects(refused.recent(), error => error.status === 403 && !unreachable(error));
+  const plays = [{ kind: 'song_play', song: 'beatsaver:ab12' }];
+  const history = createCompletionHistory({ storage: () => ({ getItem: () => null }), refresh() {}, wait: async () => {}, request: async () => ({ status: 200, body: { plays } }) });
+  history.ensure('a'); const read = history.recent(); history.reset('a');
+  assert.deepEqual(await read, plays);
+});
+
 test('stations report an outage, not an empty or refused list, and recover', async () => {
   const at = Date.UTC(2026, 11, 28, 5); let list = down;
   const stations = createStations({ api: { serverTime: async () => at, listStations: () => list(), stationSchedule: down }, fixtureEnabled: false, pause: async () => {} });
