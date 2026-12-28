@@ -25,7 +25,7 @@ export function renderOnboardingV2(kit,route,initial,actions) {
   function model() {
     const base={busy:busy(),disabled:false},kind=mode();
     const activeHand=view.activeHand==='left'||view.activeHand==='right'?view.activeHand:null;
-    const posePrompt=activeHand?`Extend your ${activeHand} arm sideways. Keep your head and shoulders visible.`:'Hold a T-pose with both arms extended.';
+    const posePrompt=activeHand?`Extend your ${activeHand} arm sideways.`:'Hold a T-pose with both arms out.';
     const touch=arDevice.kind()==='handheld';
     // A page already locked to a mode always keeps that mode on screen.
     if(kind==='setup')return setupInputModel({available:['webcam','vr','mouse'],input:view.input,arEnabled:view.paid===true,touch,
@@ -40,14 +40,17 @@ export function renderOnboardingV2(kit,route,initial,actions) {
     const headset=view.xrMode==='ar'?'AR':'VR';
     if(kind==='vr')return {...base,view:'vr',title:`${headset} setup`,subtitle:view.error||view.status||`Put on your headset and press Enter ${headset}.`,
       entry:{label:`Enter ${headset}`,detail:'Start your headset session',available:true,disabled:busy()}};
-    if(route==='setup-vr'&&kind==='calibration')return {...base,busy:false,view:'calibration',title:`${headset} setup`,
-      activeHand,subtitle:activeHand?`Extend your ${activeHand} arm. Hold trigger or grip on the ${activeHand} controller for one second.`:'Hold a T-pose with both controllers. Hold trigger or grip on each controller for one second. Release and hold again to remeasure.',
-      status:view.error||view.status||null,notice:null,progress:view.progress??null,
-      locked:view.continueEnabled===true&&view.progress===1,noticeAction:null};
+    if(route==='setup-vr'&&kind==='calibration'){
+      const prompt=activeHand?`Extend your ${activeHand} arm. Hold trigger or grip on the ${activeHand} controller for 1 second.`:'T-pose: hold trigger or grip on each controller for 1 second.';
+      const status=view.status||prompt;
+      return {...base,busy:false,view:kind,title:'Calibrate',activeHand,subtitle:null,
+        status:view.error||(!activeHand?`${status} Release and hold again to remeasure.`:status),notice:null,progress:view.progress??null,
+        locked:view.continueEnabled===true&&view.progress===1,noticeAction:null};
+    }
     if(kind==='tracking')return {...base,view:kind,title:'Webcam setup',subtitle:null,status:null,notice:null,
       progress:view.progress??null,locked:null,noticeAction:null,tracking:view.tracking};
-    if(kind==='calibration')return {...base,view:kind,activeHand,title:'Webcam setup',subtitle:posePrompt,
-      status:stalled?"We can't see you yet.":view.continueEnabled?'Calibration complete.':null,
+    if(kind==='calibration')return {...base,view:kind,activeHand,title:'Calibrate',subtitle:null,
+      status:view.error||(stalled?`${posePrompt} We can't see you yet.`:view.continueEnabled?'Calibration complete.':posePrompt),
       notice:null,progress:view.progress??null,locked:view.continueEnabled??null,noticeAction:null,
       tracking:{state:'ready',feed:view.frame??null,guidance:null,label:null,error:null,retry:null}};
     if(kind==='notice')return view.under13Notice?{headline:'You need to be 13 or older to have an AeroBeat account.',detail:'You can keep playing as a guest.'}:

@@ -121,7 +121,7 @@ for(const viewport of [{width:1600,height:1000},{width:412,height:810},{width:85
   f.press('ob-hand-left');assert.deepEqual(f.calls,[['selectHand','left']]);
   f.screen.update({...f.view,activeHand:'left'});handChoices(f,'left');
   f.press('back');assert.deepEqual(f.calls,[['selectHand','left'],['back']]);
-  assert.equal(f.find('camera-continue'),undefined);assert.match(text(f,'calibration-status'),/can't see you yet/);
+  assert.equal(f.find('camera-continue'),undefined);assert.match(text(f,'calibration-status').replace(/\s+/g,' '),/left arm sideways\. We can't see you yet/);
   f.screen.update({...f.view,progress:.4});none();
   now+=1000;f.screen.update(f.view);none();
   now+=20000;f.screen.update(f.view);assert.ok(f.find('back'));assert.ok(f.find('ob-nav'));
@@ -146,7 +146,8 @@ for(const route of ['setup-webcam','setup-vr'])for(const viewport of [{width:160
   f.press('ob-hand-right');assert.deepEqual(f.calls,[['selectHand','right']]);handChoices(f,null);
   f.screen.update({...f.view,activeHand:'right'});handChoices(f,'right');
   f.press('ob-hand-left');assert.deepEqual(f.calls.at(-1),['selectHand','left']);handChoices(f,'right');
-  f.screen.update({...f.view,activeHand:'left'});handChoices(f,'left');assert.match(text(f,'calibration-header'),/left arm/);
+  f.screen.update({...f.view,activeHand:'left'});handChoices(f,'left');assert.equal(text(f,'calibration-header').trim(),'Calibrate');
+  assert.match(text(f,'calibration-status').replace(/\s+/g,' '),/left arm/);
   f.press('ob-hand-two');assert.deepEqual(f.calls.at(-1),['selectHand',null]);handChoices(f,'left');
   f.screen.update({...f.view,activeHand:null,busy:true});handChoices(f,null);
   for(const key of ['two','left','right'])disabled(f,`ob-hand-${key}`,false);
@@ -265,7 +266,9 @@ for(const returning of [false,true])test(`active ${returning?'returning':'initia
 // readiness straight to locked, falsely celebrating before a real progress1 capture.
 for(const returning of [false,true])test(`active ${returning?'returning':'initial'} VR public body shows real capture progress without gating saved Continue`,t=>{
   const f=fixture('setup-vr',{xrActive:true,returning,continueEnabled:true,progress:0});t.after(()=>f.cleanup());
-  assert.match(text(f).replace(/\s+/g,' '),/Hold a T-pose with both controllers\. Hold trigger or grip on each controller for one second\. Release and hold again to remeasure\./);
+  const prompt='T-pose: hold trigger or grip on each controller for 1 second.';
+  f.screen.update({...f.view,status:prompt});
+  assert.equal(text(f,'calibration-status').replace(/\s+/g,' '),`${prompt} Release and hold again to remeasure.`);
   const ring=f.find('tpose-ring');assert.ok(ring,'both VR paths use actual public calibration body');
   assert.equal(ring.progress,0);assert.notEqual(ring.done,true,'saved readiness never fakes lock');assert.notEqual(ring.flash,1);
   disabled(f,'enter-vr',false);assert.deepEqual(f.calls,[]);f.press('enter-vr');assert.deepEqual(f.calls,[['enterVr']],'saved Continue does not require ring completion');
@@ -276,7 +279,7 @@ for(const returning of [false,true])test(`active ${returning?'returning':'initia
   }
   f.screen.update({...f.view,progress:1,continueEnabled:false});assert.equal(ring.done,false);disabled(f,'enter-vr',true);f.press('enter-vr');assert.equal(f.calls.length,1);
   f.screen.update({...f.view,progress:.5,busy:true});assert.equal(ring.progress,.5);assert.equal(ring.done,false);disabled(f,'enter-vr',true);
-  assert.match(text(f).replace(/\s+/g,' '),/Hold trigger or grip on each controller for one second/);assert.equal(f.calls.length,1);
+  assert.match(text(f).replace(/\s+/g,' '),/hold trigger or grip on each controller for 1 second/);assert.equal(f.calls.length,1);
 });
 test('setup-webcam restored entry retains explicit Continue and real Recalibrate chrome, no implicit callback',t=>{
   const f=fixture('setup-webcam',{step:'framing',returning:true,continueEnabled:true,status:'Saved calibration ready'});t.after(()=>f.cleanup());
