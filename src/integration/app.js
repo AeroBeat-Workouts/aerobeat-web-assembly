@@ -3781,7 +3781,7 @@ async function installPlaces(m) {
 // later top-level consts are initialised.
 /** Tier label for Settings. @param {string | null} tier */
 // A signed-in athlete whose tier is not applied yet gets no label, never "Guest".
-function tierLabel(tier) { return tier === null && (auth.unknown || auth.athlete) ? "" : tier === "admin" ? "Admin" : tier === "paid" ? "Premium" : tier === "free" ? "Free" : "Guest"; }
+function tierLabel(tier) { return tier === null && (auth.unknown || auth.athlete) ? "" : tier === "admin" ? "Admin" : tier === "paid" ? "Pro" : tier === "free" ? "Free" : "Guest"; }
 /** @param {string | null} tier */
 function isPremium(tier) { return tier === "paid" || tier === "admin"; }
 
@@ -4019,11 +4019,18 @@ async function showAccountPlace() {
     tierLabel: tierLabel(state.athleteTier), friendCode: profile?.code,
     progress: { ...progress, totalCalories: calorieTotal(pickerStorage(), dataAccountId()),
       totalHours: progress?.totalHours ?? (Number.isFinite(progress?.lifetimeWorkoutMinutes) ? Math.round(progress.lifetimeWorkoutMinutes / 6) / 10 : null) },
-    rows: [{ id: "birthday", label: "Edit birthday", sub: "Age band and optional month/day" },
-      ...(adult ? [{ id: "sms", label: "SMS text alerts", sub: "Optional friend alerts" }] : []),
-      ...(dataAccountId() ? [{ id: "download-data", label: "Download my data", sub: "JSON and private file links" },
-        { id: "delete-account", label: "Delete my account", sub: "Account and saved data" }] : []),
-      { id: "sign-out", label: "Sign out", sub: "Play as a guest" }] };
+    // bfbg.34 proposal: categories on the left, the chosen category's settings on the right.
+    categories: [{ id: "profile", label: "Profile" }, { id: "personal", label: "Personal details" },
+      { id: "friends", label: "Friends & invites" }, ...(adult ? [{ id: "notifications", label: "Notifications" }] : []),
+      { id: "account", label: "Account & data" }],
+    rows: [{ id: "birthday", category: "personal", label: "Birthday", sub: "Age band and optional month/day", value: "Edit ›" },
+      { id: "weight", category: "personal", label: "Weight", sub: "Private. Improves calorie estimates.", value: "Not set ›" },
+      { id: "invite", category: "friends", label: "Invite friends", sub: `Friend code ${profile?.code ?? "—"} · their first month of Pro is free`, value: "Share ›" },
+      { id: "friend-list", category: "friends", label: "My friends", sub: "Requests, remove or block", value: "›" },
+      ...(adult ? [{ id: "sms", category: "notifications", label: "SMS text alerts", sub: "Optional friend alerts", value: "›" }] : []),
+      ...(dataAccountId() ? [{ id: "download-data", category: "account", label: "Download my data", sub: "JSON and private file links" },
+        { id: "delete-account", category: "account", label: "Delete my account", sub: "Account and saved data" }] : []),
+      { id: "sign-out", category: "account", label: "Sign out", sub: "Play as a guest" }] };
   round5Host.update(vertical.account);
 }
 function dataAccountId() {

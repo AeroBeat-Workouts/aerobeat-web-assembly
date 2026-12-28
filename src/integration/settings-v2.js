@@ -140,12 +140,13 @@ export const renderSettingsV2 = (kit, view, actions) => publicUtility(kit, view,
   parts => { for (const p of parts) if (p.settingId) p.name = 'settings-' + p.settingId; });
 
 const accountModel = v => ({ signedIn: v.signedIn === true, account: { handle: v.handle ?? null, initial: v.initial ?? null,
-  icon: v.profileIcon, tierLabel: v.profileIcon ? (v.paid ? 'Premium' : 'Free') : v.tierLabel ?? null, friendCode: v.friendCode ?? null, scoreLabel: v.scoreLabel ?? null, avatar: v.avatar ?? null },
+  icon: v.profileIcon, tierLabel: v.profileIcon ? (v.paid ? 'Pro' : 'Free') : v.tierLabel ?? null, friendCode: v.friendCode ?? null, scoreLabel: v.scoreLabel ?? null, avatar: v.avatar ?? null },
   progress: { dayStreak: v.progress?.dayStreak ?? null, weekStreak: v.progress?.weekStreak ?? null,
     totalHours: v.progress?.totalHours ?? null, totalCalories: v.progress?.totalCalories ?? null,
     weekMinutes: v.progress?.weekMinutes ?? null,
     trendPoints: v.progress?.trendPoints ?? null, trendsLocked: v.progress?.trendsLocked === true, disabled: true },
-  rows: (v.rows ?? []).map(r => ({ ...entry(r, Boolean(v.saving || v.loading)), sub: r.sub ?? null, value: r.value ?? null })),
+  categories: Array.isArray(v.categories) ? v.categories : null,
+  rows: (v.rows ?? []).map(r => ({ ...entry(r, Boolean(v.saving || v.loading)), sub: r.sub ?? null, value: r.value ?? null, category: r.category ?? null })),
   signInDisabled: Boolean(v.saving || v.loading), showBack: false });
 
 export function renderAccountV2(kit, view, actions) {
