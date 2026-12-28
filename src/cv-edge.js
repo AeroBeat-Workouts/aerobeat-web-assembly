@@ -13,9 +13,17 @@ export function mountCvReadout(getCv, {enabled, edge} = cvExperiment) {
   if (!enabled) return;
   const panel = document.createElement('div');
   panel.id = 'cv-edge-readout';
-  panel.style.cssText = `position:fixed;left:8px;bottom:calc(8px + env(safe-area-inset-bottom));
+  panel.style.cssText = `position:fixed;left:8px;
     z-index:2147483647;pointer-events:none;background:#000c;color:white;border-radius:5px;
     padding:4px 7px;font:12px/1.35 monospace;white-space:pre`;
+  // Portrait setup has Back and Next along the bottom edge.
+  const portrait = matchMedia('(orientation: portrait)');
+  function position() {
+    panel.style.top = portrait.matches ? 'calc(8px + env(safe-area-inset-top))' : 'auto';
+    panel.style.bottom = portrait.matches ? 'auto' : 'calc(8px + env(safe-area-inset-bottom))';
+  }
+  portrait.addEventListener('change', position);
+  position();
   document.body.append(panel);
   const label = `CV ${edge === Infinity ? 'native' : edge + ' px'}`;
   let nextPaint = 0;
