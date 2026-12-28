@@ -128,7 +128,8 @@ assert.throws(() => readBoxingRecipeIntent({ recipeId: boxingRecipeIds.balancedH
 // timeline so a stopped Boxing→Flow→Play or Flow→Boxing→Play is not truncated.
 {
   const source = readFileSync(resolve(repoRoot, "aerobeat-web-assembly", "src", "index.js"), "utf8");
-  const configuration = source.match(/configureGameplayFromContent\(futureOnly, purpose = this\.gameplayContentPurpose\(\),bindDesiredSetup=false\) \{(?<body>[\s\S]*?)\n  \}/u)?.groups?.body ?? "";
+  const configuration = source.match(/^  configureGameplayFromContent\(futureOnly,[^\n]*\) \{(?<body>[\s\S]*?)\n  \}/mu)?.groups?.body;
+  assert.ok(configuration, "locate the gameplay configuration method before checking timeline filtering");
   // 0.0.86: this was a source-text regex asserting the OLD conditional filter
   // shape. Source-shape assertions are exactly how the hard-lock shipped three
   // times, so the behaviour is now asserted for real in
