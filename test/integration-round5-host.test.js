@@ -1003,7 +1003,7 @@ test('real Preview modifier requests preserve native fields as deferred choices 
   await c.probe.selectPreviewModifier('noBombs',true);
   await c.probe.selectPreviewModifier('oneHanded','right');
   await c.probe.selectPreviewModifier('seated',true);
-  assert.deepEqual({...c.primaryView().modifiers},{seated:false,oneHanded:'right',speed:1,mirror:false,noObstacles:true,noBombs:true,ghostNotes:false,noHop:false,earlySpawn:false,beatEffects:true,locked:false});
+  assert.deepEqual({...c.primaryView().modifiers},{seated:false,oneHanded:'right',speed:1,mirror:false,noObstacles:true,noBombs:true,ghostNotes:false,noHop:false,earlySpawn:'off',beatEffects:true,locked:false});
   assert.equal(c.game.getWorkoutModifiersSnapshot().seated,false);
   assert.equal(f.snapshot.obstaclesEnabled,true);assert.equal(f.snapshot.untouched,'existing setup');
   assert.equal(f.calls.filter(v=>v[0]==='modifiers').length,0);

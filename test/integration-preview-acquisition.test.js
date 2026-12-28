@@ -688,6 +688,12 @@ test('saved mode, lane, knees and modifiers restore for paid; Free falls back to
   // A legacy saved choice migrates on reload without erasing other preferences.
   const legacy = JSON.parse(stored.get('aerobeat.previewChoices.v1'));
   legacy.modifiers.seated = true; legacy.modifiers.oneHanded = 'right';
+  for (const [saved, choice] of [[false, 'off'], [true, 'full']]) {
+    legacy.modifiers.earlySpawn = saved;
+    stored.set('aerobeat.previewChoices.v1', JSON.stringify(legacy));
+    const migrated = make('free'); migrated.restorePreviewChoices();
+    assert.equal(migrated.previewModifiers().earlySpawn, choice);
+  }
   stored.set('aerobeat.previewChoices.v1', JSON.stringify(legacy));
   const reloaded = make('paid'); reloaded.restorePreviewChoices();
   assert.deepEqual({ ...reloaded.previewChoices() }, { mode: 'mixed', lane: '360', knees: true });
@@ -703,7 +709,7 @@ test('saved mode, lane, knees and modifiers restore for paid; Free falls back to
   assert.equal(free.previewModifiers().seated, false, 'legacy Seated falls back to standard for Free too');
   assert.equal(free.previewModifiers().oneHanded, 'right', 'the remaining free accessibility choice restores');
   for (const key of ['noObstacles', 'noBombs', 'earlySpawn']) {
-    for (const selected of [true, false, true]) {
+    for (const selected of key === 'earlySpawn' ? ['full', 'off', 'half'] : [true, false, true]) {
       free.selectPreviewModifier(key, selected);
       assert.equal(JSON.parse(stored.get('aerobeat.previewChoices.v1')).modifiers[key], selected, `${key} updates an existing saved record`);
       assert.notEqual(JSON.parse(stored.get('aerobeat.previewChoices.v1')).modifiers.seated, true, 'saving another choice clears legacy Seated');

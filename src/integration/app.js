@@ -2119,7 +2119,9 @@ function readPreviewChoices() {
     const value = JSON.parse(pickerStorage()?.getItem(previewChoicesKey()) ?? "null");
     if (!value || typeof value !== "object" || Array.isArray(value)) return null;
     const saved = value.modifiers && typeof value.modifiers === "object" ? value.modifiers : {}, modifiers = {};
-    for (const key of ["noObstacles", "noBombs", "mirror", "ghostNotes", "noHop", "earlySpawn"]) if (typeof saved[key] === "boolean") modifiers[key] = saved[key];
+    for (const key of ["noObstacles", "noBombs", "mirror", "ghostNotes", "noHop"]) if (typeof saved[key] === "boolean") modifiers[key] = saved[key];
+    if (typeof saved.earlySpawn === 'boolean') modifiers.earlySpawn = saved.earlySpawn ? 'full' : 'off';
+    else if (['off', 'half', 'full'].includes(saved.earlySpawn)) modifiers.earlySpawn = saved.earlySpawn;
     if ([0.75, 1, 1.25].includes(saved.speed)) modifiers.speed = saved.speed;
     if ([null, "left", "right"].includes(saved.oneHanded)) modifiers.oneHanded = saved.oneHanded;
     if (modifiers.mirror && modifiers.oneHanded) delete modifiers.mirror; // Never an unsupported combination.
@@ -2154,7 +2156,7 @@ function savePreviewChoices() {
   const prior = paidWorkoutAccess() ? null : readPreviewChoices();
   pickerStorage()?.setItem(previewChoicesKey(), JSON.stringify(prior
     ? { ...prior, modifiers: { ...prior.modifiers, oneHanded: modifiers.oneHanded ?? null,
-      noObstacles: modifiers.noObstacles === true, noBombs: modifiers.noBombs === true, earlySpawn: modifiers.earlySpawn === true } }
+      noObstacles: modifiers.noObstacles === true, noBombs: modifiers.noBombs === true, earlySpawn: modifiers.earlySpawn ?? 'off' } }
     : { mode: vertical.previewMode, lane: vertical.previewLane ?? vertical.previewLaneXr, knees: vertical.previewKnees, modifiers }));
   // A paid choice supersedes anything still waiting to be restored.
   if (prior) vertical.restoredPreview = readPreviewChoices(); else delete vertical.restoredPreview;
