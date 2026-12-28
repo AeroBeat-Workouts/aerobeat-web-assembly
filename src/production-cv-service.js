@@ -4,7 +4,7 @@
 
 /**
  * Narrow live-camera CPU-WASM worker CV service used by the product root. It
- * intentionally has no replay, fallback, backend selector, resize, or prediction route.
+ * caps worker input at a 480px long edge without cropping or mirroring.
  *
  * @param {{poseAdapter?:AeroPoseAdapter,createPoseAdapter?:()=>Promise<AeroPoseAdapter>,submissionCadenceTargetFps?:number,now?:()=>number}} options
  */
@@ -17,7 +17,13 @@ export function createLockedProductionCvService(options) {
   let lifecycleState = "idle";
   let generation = 0;
   let timer = 0;
+  let frameCallback = null;
+  let nextAllowed = 0;
+  let lastMediaTime = NaN;
+  let resizePath = 'none';
+  const interval = Math.ceil(1000 / targetFps);
   let activeSource = null;
+  /** @type {CanvasRenderingContext2D|null} */ let scaler = null;
   /** @type {Promise<void>|null} */ let loading = null;
   let loadingGeneration = -1;
   let adapterLoadGeneration = -1;
@@ -76,7 +82,8 @@ export function createLockedProductionCvService(options) {
       finally { if (loading === operation) loading = null; }
       if (token !== generation || lifecycleState === "disposed") return;
       activeSource = normalized; lifecycleState = "running";
-      timer = globalThis.setInterval(() => { void estimate(token); }, Math.ceil(1000 / targetFps));
+      globalThis.document?.addEventListener?.('visibilitychange', visibilityChanged);
+      visibilityChanged();
     },
     async stop() { if (disposeOperation) { await disposeOperation; return; } if (lifecycleState !== "disposed") stopCurrent(); },
     async dispose() {
@@ -122,7 +129,7 @@ export function createLockedProductionCvService(options) {
         serviceId: "aero.cv.pose", lifecycleState, running: lifecycleState === "running", sourceKind: "live-camera",
         sourceId: activeSource?.sourceId ?? "aero.mediapipe.live", mirrored: activeSource?.mirrored ?? true,
         selectedVendorId: adapter?.vendorId ?? null, selectedBackendId: "mediapipe", requestedBackendId: "mediapipe",
-        providerId: "cpu-wasm", executionLocation: "worker", gameplaySource: "measured", resizePath: "none",
+        providerId: "cpu-wasm", executionLocation: "worker", gameplaySource: "measured", resizePath,
         submissionCadenceTargetFps: targetFps, submittedFrameCount, poseFrameCount, droppedFrameCount,
         latestPoseTimestampMs: latestPoseFrame?.timestampMs ?? null, error: lastError
       });
@@ -130,13 +137,27 @@ export function createLockedProductionCvService(options) {
   });
 
   /** @param {number} token */
-  async function estimate(token) {
+  async function estimate(token, scheduled = false) {
     if (inFlight) { droppedFrameCount += 1; return; }
     const source = activeSource;
-    if (token !== generation || lifecycleState !== "running" || !source || !source.isFrameAvailable()) return;
+    if (token !== generation || lifecycleState !== "running" || !source || globalThis.document?.hidden) return;
+    cancelWake();
+    nextAllowed = now() + interval;
+    if (!source.isFrameAvailable()) { schedule(token); return; }
+    const {paused, ended, currentTime} = source.frameSource;
+    if (scheduled && (paused || ended || (Number.isFinite(currentTime) && currentTime === lastMediaTime))) {
+      schedule(token);
+      return;
+    }
+    lastMediaTime = currentTime;
     submittedFrameCount += 1;
     const operation = runEstimate(token, source); inFlight = operation;
-    try { await operation; } finally { if (inFlight === operation) inFlight = null; }
+    // Notice a presentation during inference, not just the first one after it.
+    if (lifecycleState === 'running') watchFrame(token);
+    try { await operation; } finally {
+      if (inFlight === operation) inFlight = null;
+      schedule(token);
+    }
   }
 
   /** @param {number} token @param {ReturnType<typeof normalizeSource>} source */
@@ -144,9 +165,24 @@ export function createLockedProductionCvService(options) {
     try {
       const rawTimestamp = source.getTimestampMs();
       const timestampMs = Math.max(lastTimestampMs + 0.001, Number.isFinite(rawTimestamp) ? rawTimestamp : now());
-      const executionMode=adapter.getExecutionStatus?.().mode;
-      const frameSource=executionMode==="worker"?createTransferFrame(source.frameSource,timestampMs):source.frameSource;
-      const frame = await enqueueAdapter(() => adapter.estimateNormalizedPoseFrame(frameSource, { sourceId: source.sourceId, timestampMs, mirrored: source.mirrored, flipHorizontal: false, frameWidth: source.frameWidth(), frameHeight: source.frameHeight() }));
+      const video = source.frameSource;
+      const worker = adapter.getExecutionStatus?.().mode === 'worker';
+      let input = video, frameWidth = source.frameWidth(), frameHeight = source.frameHeight();
+      const edge = Math.max(video.videoWidth, video.videoHeight);
+      if (worker && edge > 480) {
+        scaler ??= document.createElement('canvas').getContext('2d', {alpha:false});
+        if (scaler) {
+          frameWidth = Math.max(1, Math.round(video.videoWidth * 480 / edge));
+          frameHeight = Math.max(1, Math.round(video.videoHeight * 480 / edge));
+          input = scaler.canvas;
+          if (input.width !== frameWidth) input.width = frameWidth;
+          if (input.height !== frameHeight) input.height = frameHeight;
+          scaler.drawImage(video, 0, 0, frameWidth, frameHeight);
+        }
+      }
+      resizePath = input === video ? 'none' : 'canvas-480';
+      const frameSource = worker ? createTransferFrame(input, timestampMs) : input;
+      const frame = await enqueueAdapter(() => adapter.estimateNormalizedPoseFrame(frameSource, { sourceId: source.sourceId, timestampMs, mirrored: source.mirrored, flipHorizontal: false, frameWidth, frameHeight }));
       validateLockedExecutionTelemetry(adapter?.getExecutionTelemetry?.());
       if (token !== generation || lifecycleState !== "running") return;
       lastTimestampMs = timestampMs; latestPoseFrame = frame; latestPoseGeneration = token; poseFrameCount += 1; lastError = null;
@@ -250,7 +286,42 @@ export function createLockedProductionCvService(options) {
 
   /** @template T @param {()=>T|Promise<T>} operation @returns {Promise<T>} */
   function enqueueAdapter(operation) { const queued = adapterQueue.then(operation, operation); adapterQueue = queued.catch(() => {}); return queued; }
-  function stopTimer() { if (timer) globalThis.clearInterval(timer); timer = 0; }
+  function cancelWake() {
+    globalThis.clearTimeout(timer);
+    if (frameCallback !== null) activeSource.frameSource.cancelVideoFrameCallback?.(frameCallback);
+    frameCallback = null;
+  }
+  function stopTimer() {
+    lastMediaTime = NaN;
+    resizePath = 'none';
+    scaler = null;
+    cancelWake();
+    globalThis.document?.removeEventListener?.('visibilitychange', visibilityChanged);
+  }
+  function visibilityChanged() {
+    cancelWake();
+    schedule(generation);
+  }
+  function watchFrame(token) {
+    const video = activeSource.frameSource;
+    if (!video.requestVideoFrameCallback) return;
+    const id = video.requestVideoFrameCallback(() => {
+      if (token !== generation || frameCallback !== id) return;
+      frameCallback = null;
+      schedule(token);
+    });
+    frameCallback = id;
+  }
+  function schedule(token) {
+    if (token !== generation || lifecycleState !== 'running' || inFlight || globalThis.document?.hidden) return;
+    globalThis.clearTimeout(timer);
+    // Fall back to the available video if a browser stops reporting presentations.
+    const deadline = nextAllowed + (frameCallback !== null ? interval : 0);
+    timer = globalThis.setTimeout(() => {
+      if (now() < nextAllowed) schedule(token);
+      else void estimate(token, true);
+    }, Math.max(0, Math.ceil(deadline - now())));
+  }
 }
 
 /** @param {HTMLVideoElement} video @param {{sourceId?:string,mirrored?:boolean}} surface */
@@ -277,7 +348,7 @@ function normalizeSource(source) {
   return source;
 }
 
-/** @param {HTMLVideoElement} video @param {number} timestampMs */
+/** @param {HTMLVideoElement|HTMLCanvasElement} video @param {number} timestampMs */
 function createTransferFrame(video,timestampMs){if(typeof VideoFrame!=="function")throw new Error("Production MediaPipe worker requires transferable VideoFrame support");return new VideoFrame(video,{timestamp:Math.round(timestampMs*1000)});}
 /** @param {unknown} telemetry */
 function validateLockedExecutionTelemetry(telemetry) {
