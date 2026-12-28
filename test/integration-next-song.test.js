@@ -2725,6 +2725,19 @@ test('Root final intake cancels an unresolved checkpoint before normal SDK captu
   assert.equal(f.song.byteLength, 128, 'caller audio never detached');
 });
 
+test('Root final intake cancels while it pauses between Audio and Content', async t => {
+  const f = await memoryConsumer(t), entered = deferred(), controller = new AbortController(), reason = new Error('cancelled in the second pause');
+  let pauses = 0, prepared = 0;
+  f.graph.audio = { ...f.graph.audio, [Symbol.for('aerobeat.web-audio.internal-next-source')]: { prepare: async () => { prepared++; return {}; }, consume() {}, clear() {} } };
+  const pending = f.game.prepareConvertedSong(f.bundle, f.song, f.family.source, { signal: controller.signal, deferRefresh: true, prewarmAudio: true,
+    checkpoint: () => { if (++pauses < 2) return Promise.resolve(); entered.resolve(); return new Promise(() => {}); } });
+  await Promise.race([entered.promise, pending]); controller.abort(reason);
+  await assert.rejects(pending, error => error === reason);
+  assert.equal(prepared, 1, 'Audio had started');
+  assert.equal(f.preparations.length, 1, 'cancelled incoming family never reaches SDK capture');
+  assert.equal(f.game.memorySongFamilies.size, 1);
+});
+
 test('Root final intake rejects a replaced graph after checkpoint before SDK validation or publication', async t => {
   const f = await memoryConsumer(t), entered = deferred(), late = deferred();
   const pending = f.game.prepareConvertedSong(f.bundle, f.song, f.family.source, { deferRefresh: true,
