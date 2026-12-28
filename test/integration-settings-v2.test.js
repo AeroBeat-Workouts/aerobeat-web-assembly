@@ -217,8 +217,29 @@ test('Account public guest/signed-in body preserves unknown facts, real handle, 
   const progress = f.draw();
   assert.ok(progress.includes('— total hours'));
   assert.ok(progress.includes('—-day streak · —-week streak'));
-  assert.ok(!progress.some(text => /\b0 total hours|\b0-day|Premium trends/.test(text)));
+  assert.ok(!progress.some(text => /\b0 total hours|\b0-day|Premium trends|Pro trends/.test(text)));
   f.cleanup();
+});
+
+test('bfbg.34: Account passes host categories to the two-panel body and labels paid athletes Pro', () => {
+  const categories = [{ id: 'profile', label: 'Profile' }, { id: 'personal', label: 'Personal details' }, { id: 'account', label: 'Account & data' }];
+  const tagged = [{ id: 'birthday', category: 'personal', label: 'Birthday', value: 'Edit ›' }, { id: 'weight', category: 'personal', label: 'Weight', value: 'Not set ›' },
+    { id: 'sign-out', category: 'account', label: 'Sign out' }];
+  for (const narrow of [false, true]) {
+    const f = fixture(renderAccountV2, { signedIn: true, categories, rows: tagged, handle: 'Actual athlete#1234', paid: true,
+      profileIcon: { id: 'tide-daybreak', draw: () => {} } }, { narrow });
+    assert.ok(f.draw().includes('Pro') && !f.draw().includes('Premium'), 'paid tier reads Pro');
+    assert.ok(f.find('account-card') && !f.find('account-birthday'), 'Profile first; other categories hidden');
+    if (narrow) {
+      assert.equal(f.find('account-category-personal'), undefined, 'phone has no Categories column');
+      f.select('account-category-select');
+      f.select('account-categories-personal');
+    } else f.select('account-category-personal');
+    const weight = f.find('account-weight');
+    assert.ok(weight && f.find('account-birthday') && !f.find('account-sign-out'), 'only Personal details rows show');
+    f.select(weight.name); assert.deepEqual(f.calls.at(-1), ['select', 'weight', weight, 'native-test']);
+    f.cleanup();
+  }
 });
 
 test('Account saving disables both the visible Home control and delete without header Back', () => {

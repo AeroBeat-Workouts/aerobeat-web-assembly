@@ -2142,7 +2142,7 @@ test('actual Settings/Account/Options bindings pass real identity/intents and re
     assert.ok(call, f.calls.findLast(v => v[0] === 'say')?.[1] ?? route);
     const [, view, actions] = call;
     assert.equal(view.signedIn, true); assert.equal(view.paid, true);
-    assert.equal(view.handle, 'ActualAthlete#1234'); assert.equal(view.tierLabel, 'Premium');
+    assert.equal(view.handle, 'ActualAthlete#1234'); assert.equal(view.tierLabel, 'Pro');
     assert.ok(f.part('v2-top-bar'), route);
     assert.equal(f.part('v2-utility-back'), undefined, route);
     for (const key of ['account-chip', 'strip-fullscreen', 'strip-settings']) assert.equal(f.part(key), undefined);
@@ -2156,7 +2156,7 @@ test('actual Settings/Account/Options bindings pass real identity/intents and re
   }
   c.probe.refreshRound5();
   const updated = f.calls.findLast(v => v[0] === 'options-v2-update')[1];
-  assert.equal(updated.handle, 'ActualAthlete#1234'); assert.equal(updated.tierLabel, 'Premium');
+  assert.equal(updated.handle, 'ActualAthlete#1234'); assert.equal(updated.tierLabel, 'Pro');
   c.auth.athlete = null; c.probe.showRound5('settings');
   assert.equal(f.calls.findLast(v => v[0] === 'settings-v2-render')[2].privacy, undefined);
   assert.equal(f.part('settings-privacy'), undefined);
@@ -2177,7 +2177,7 @@ test('real async Account snapshots and every patch receive current metadata; nat
   c.accountProbe.updateAccountDataView({ saving: false, rows: [{ id: 'delete-confirm', label: 'Delete my account' }, { id: 'delete-cancel', label: 'Keep my account' }] });
   const updates = f.calls.filter(v => v[0] === 'account-v2-update').map(v => v[1]);
   assert.equal(updates.length, 3);
-  for (const view of updates) { assert.equal(view.signedIn, true); assert.equal(view.paid, true); assert.equal(view.handle, 'ActualAthlete#1234'); assert.equal(view.tierLabel, 'Premium'); }
+  for (const view of updates) { assert.equal(view.signedIn, true); assert.equal(view.paid, true); assert.equal(view.handle, 'ActualAthlete#1234'); assert.equal(view.tierLabel, 'Pro'); }
   assert.equal(updates[0].error, undefined); assert.equal(updates[1].error, 'Actual export failure');
   c.framingRefresh();
   const reframed = f.calls.findLast(v => v[0] === 'account-v2-render')[1];
@@ -2219,7 +2219,7 @@ test('actual Settings preserves identity/navigation and opens the host-owned nat
   c.auth.athlete = { friends: { handle: 'ActualAthlete#1234' } };
   c.probe.showRound5('settings'); const call = f.calls.findLast(v => v[0] === 'settings-v2-render');
   assert.equal(call[1].signedIn, true); assert.equal(call[1].paid, true); assert.equal(call[1].handle, 'ActualAthlete#1234');
-  assert.equal(call[1].tierLabel, 'Premium'); assert.equal(c.round5Host.kit, f.kit);
+  assert.equal(call[1].tierLabel, 'Pro'); assert.equal(c.round5Host.kit, f.kit);
   for (const key of ['account-chip', 'strip-fullscreen', 'strip-settings']) assert.equal(f.part(key), undefined);
   for (const key of ['home', 'search', 'library', 'friends', 'settings', 'account', 'calibrate', 'fullscreen']) assert.equal(typeof call[2][key], 'function');
   assert.equal(typeof call[2].data, 'function');
@@ -2341,7 +2341,7 @@ test('actual Privacy async capture/setPlace and region handlers keep complete cu
   finishPlace(); await pending; f.menu.beforeSetPlace = null;
   view = f.calls.findLast(v => v[0] === 'privacy-v2-update')[1];
   assert.equal(view.saving, false); assert.equal(view.rows[0].on, false); assert.equal(view.rows[1].on, true);
-  assert.equal(view.paid, true); assert.equal(view.tierLabel, 'Premium'); assert.equal(c.round5Host.route, 'privacy');
+  assert.equal(view.paid, true); assert.equal(view.tierLabel, 'Pro'); assert.equal(c.round5Host.route, 'privacy');
   const capture = f.calls.find(v => v[0] === 'capture-opt-out'); assert.equal(capture[1], true);
   await f.calls.findLast(v => v[0] === 'privacy-v2-render')[2].select('region');
   const api = f.calls.find(v => v[0] === 'privacy-api');

@@ -3194,6 +3194,8 @@ function onItem(item) {
   if (item.screen === "settings" && data?.action === "account") { void showAccountPlace(); return; }
   if (item.screen === "account" && data?.action === "birthday") { void editBirthday(); return; }
   if (item.screen === "account" && data?.action === "sms") { void openSms(); return; }
+  // bfbg.34: Weight saving lands with bfbg.30/31; until then the row says so honestly.
+  if (item.screen === "account" && data?.action === "weight") { say("Weight is coming soon."); return; }
   if (item.screen === "account" && data?.action === "download-data") { void downloadAccountData(); return; }
   if (item.screen === "account" && data?.action === "download-again") { vertical.account?.downloadAgain?.(); return; }
   if (item.screen === "account" && data?.action === "delete-account") { confirmAccountDeletion(); return; }
