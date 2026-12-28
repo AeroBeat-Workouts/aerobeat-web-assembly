@@ -60,7 +60,7 @@ test('a refused or missing clipboard shows the link itself', async () => {
 });
 
 test('until /f/ is published, Invite friends shares the friend code, never a link', () => {
-  assert.equal(inviteCodeMessage('ABCD-EF'), 'Invite links are coming soon — share your friend code ABCD-EF');
+  assert.equal(inviteCodeMessage('ABCD-EF'), 'Share your friend code: ABCD-EF');
   assert.match(inviteCodeMessage(null), /coming soon/);
   const app = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
   assert.match(app, /^const INVITE_LINKS_LIVE = false;$/m);
