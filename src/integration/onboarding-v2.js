@@ -25,7 +25,7 @@ export function renderOnboardingV2(kit,route,initial,actions) {
   function model() {
     const base={busy:busy(),disabled:false},kind=mode();
     const activeHand=view.activeHand==='left'||view.activeHand==='right'?view.activeHand:null;
-    const posePrompt=activeHand?`Extend your ${activeHand} arm to the side. Keep your head and shoulders visible.`:'Hold a T-pose with both arms extended.';
+    const posePrompt=activeHand?`Extend your ${activeHand} arm sideways. Keep your head and shoulders visible.`:'Hold a T-pose with both arms extended.';
     const touch=arDevice.kind()==='handheld';
     // A page already locked to a mode always keeps that mode on screen.
     if(kind==='setup')return setupInputModel({available:['webcam','vr','mouse'],input:view.input,arEnabled:view.paid===true,touch,
