@@ -336,7 +336,15 @@ const authReady = auth.ready();
 const previewRequested = new URLSearchParams(location.search).get("screen") === "home-v2-preview";
 let pendingMusic = previewRequested ? musicLink(location.search) : null;
 let pendingReview = !pendingMusic && Boolean(apiContent.reviewId);
-const contentReady = apiContent.load().then((c) => { content = c; contentError = ""; if (c.playlistOfTheDay.source !== "empty") networkLost = false; return c; }, (error) => {
+const contentReady = apiContent.load().then((c) => {
+  // Home may have given up on this request and loaded the Daily again since: never replace that.
+  const now = content.playlistOfTheDay.source;
+  if (now !== "loading" && (now !== "empty" || c.playlistOfTheDay.source === "empty")) return content;
+  content = c; contentError = "";
+  if (c.playlistOfTheDay.source !== "empty") networkLost = false;
+  return c;
+}, (error) => {
+  if (content.playlistOfTheDay.source !== "loading") return content;
   contentError = `Could not load playlists: ${error instanceof Error ? error.message : String(error)}`;
   say(contentError, 0);
   throw error;
@@ -498,7 +506,7 @@ setTimeout(() => {
   void checkOffline();
 }, DAILY_WAIT_MS);
 // Home shows no Retry beside saved workouts, so it keeps trying by itself while it is open.
-setInterval(() => { if (vertical.route === "home" && state.mode === "menu" && !starting && !document.hidden) retryDaily(); }, DAILY_RETRY_MS);
+setInterval(() => { if (vertical.route === "home" && state.mode === "menu" && !starting && (!document.hidden || menu?.xr?.active)) retryDaily(); }, DAILY_RETRY_MS);
 addEventListener("offline", () => { networkLost = true; void checkOffline(); });
 addEventListener("online", () => {
   networkLost = false;
@@ -1691,12 +1699,11 @@ function retryDaily() {
     let timer;
     try {
       const next = await Promise.race([apiContent.load({ quiet: true }), new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("no answer")), DAILY_WAIT_MS); })]);
-      if (next.playlistOfTheDay.source !== "empty") {
-        content = next; contentError = "";
-        if (wasLost) networkLost = false;
-      } else if (dailyFailed()) { // Never swap a loaded Daily or archive for a failed one.
+      const loaded = next.playlistOfTheDay.source !== "empty";
+      if (loaded || dailyFailed()) { // Never swap a loaded Daily or archive for a failed one.
         content = next.recommended.length ? next : { ...next, recommended: content.recommended }; contentError = "";
       }
+      if (loaded && wasLost) networkLost = false;
     } catch (error) { if (dailyFailed()) contentError = `Could not load playlists: ${message(error)}`; }
     finally { clearTimeout(timer); }
   })().finally(() => { dailyRetry = null; void checkOffline(); refreshHome(); });
@@ -2500,7 +2507,10 @@ function showRound5(route, supplied = null, actions = null) {
     return false;
   }
   background.hurry(route);
-  if (route === "home") void checkOffline();
+  if (route === "home") {
+    void checkOffline();
+    if (dailyFailed() && !networkLost) retryDaily(); // The connection may have returned during a workout.
+  }
   // Consume a shared link only once, after normal setup, without starting a workout.
   if (route === "home" && pendingMusic) {
     void authReady.then(async () => {
@@ -3416,7 +3426,8 @@ async function playSong(run) {
       run.downloads?.delete(map);
       await playLibrarySong(run, selection, options, check, recipe);
       check();
-      (run.playedFrom ??= new Map()).set(map, selection);
+      // A song on its BeatSaver chart plays Flow in any run: saved as Boxing, it could not play again.
+      if (JSON.stringify(recipe) === JSON.stringify(run.recipe)) (run.playedFrom ??= new Map()).set(map, selection);
     });
     if (!owns()) return;
     run.preparation = null;
