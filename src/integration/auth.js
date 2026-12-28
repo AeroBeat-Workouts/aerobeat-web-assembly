@@ -21,6 +21,7 @@
 import { AEROBEAT_COGNITO, createCognitoSignIn } from "@aerobeat/web-vendor-cognito";
 import { createAeroWebApi } from "@aerobeat/web-api";
 import { createDeviceSession } from "./device-sign-in.js";
+import { LAST_ACCOUNT_KEY } from "./offline-workouts.js";
 import { ME_TIMEOUT_MS, createAthleteLoad, retryAfterMs } from "./athlete-load.js";
 
 /** Pages the Cognito app client accepts as callback and logout URLs (origin + path). */
@@ -62,6 +63,8 @@ export function createAuth({ location = globalThis.location, history = globalThi
   let tokenSet = () => {};
   const tokenReady = new Promise((resolve) => { tokenSet = () => resolve(undefined); });
   const redirect = authRedirect(location);
+  /** The next person here must never see the last account's saved workouts. */
+  const forgetAccount = () => { try { globalThis.localStorage?.removeItem(LAST_ACCOUNT_KEY); } catch { /* Storage unavailable. */ } };
   // True only after this adapter's genuine callback exchange succeeds, never
   // merely because a prior browser/device session is present.
   let completedRedirect = false;
@@ -92,7 +95,7 @@ export function createAuth({ location = globalThis.location, history = globalThi
     // this origin and sends the athlete back to this page, carried in `state` (web-vendor-cognito 5730d85).
     beginSignIn: (o) => cognito.beginSignIn(redirect.registered ? o : { ...o, returnPath: location.pathname + location.search }),
     /** @param {string} url */
-    completeSignIn: async (url) => { await cognito.completeSignIn(url); completedRedirect = true; },
+    completeSignIn: async (url) => { await cognito.completeSignIn(url); completedRedirect = true; forgetAccount(); },
     // A device session kept through a failed refresh must not fall through to another account.
     getToken: async () => override ?? (await device.getToken()) ?? (device.signedIn ? null : cognito.getToken()),
     // Device and E2E-only sessions sign out locally; Cognito sessions use hosted logout.
@@ -155,7 +158,7 @@ export function createAuth({ location = globalThis.location, history = globalThi
   /** After a first load: keep trying unless the answer is already known. */
   const settleFirstLoad = () => { if (api.athlete || !signedIn()) load.done(); else load.failed(meError); };
   /** Who is signed in changes: drop retries and late answers. */
-  const changeSignIn = () => { refreshBusy = false; epoch += 1; meError = undefined; load.done(); };
+  const changeSignIn = () => { forgetAccount(); refreshBusy = false; epoch += 1; meError = undefined; load.done(); };
 
   return {
     api,
