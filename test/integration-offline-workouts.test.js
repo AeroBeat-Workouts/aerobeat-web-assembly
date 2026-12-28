@@ -34,14 +34,28 @@ test('songs the browser has cleared, or that fail to load, hide the playlist', a
   assert.deepEqual(await playableOffline({ rows, paid: false, stored: async () => { throw new Error('unreadable'); } }), []);
 });
 
-test('Boxing needs a paid athlete, and another mode never borrows its saved songs', async () => {
+test('Boxing needs a paid athlete; an unfinished run in another mode neither borrows its songs nor hides it', async () => {
   const storage = store(), a = list('a', '1', '2');
   rememberOffline(storage, 'me', a, { recipe: recipe('boxing'), selections: played(a) });
   const rows = offlineWorkouts(storage, 'me');
   assert.deepEqual(await playableOffline({ rows, paid: false, stored: async () => true }), []);
   assert.equal((await playableOffline({ rows, paid: true, stored: async () => true })).length, 1);
   rememberOffline(storage, 'me', a, { recipe: recipe(), selections: played(a, 1) });
-  assert.deepEqual(await playableOffline({ rows: offlineWorkouts(storage, 'me'), paid: true, stored: async () => true }), []);
+  const ready = async paid => (await playableOffline({ rows: offlineWorkouts(storage, 'me'), paid, stored: async () => true })).map(p => p.recipe.musicalVariants.mode);
+  assert.deepEqual(await ready(true), ['boxing']);
+  rememberOffline(storage, 'me', a, { recipe: recipe(), selections: played(a) });
+  assert.deepEqual(await ready(true), ['flow']); // Once, as last played.
+  assert.deepEqual(await ready(false), ['flow']);
+});
+
+test('a saved playlist keeps what decides its scores; one Library song is not a playlist', async () => {
+  const storage = store(), a = { ...list('a', '1'), date: '2026-12-27', generated: true };
+  a.maps[0].songId = 'song-1';
+  rememberOffline(storage, 'me', { ...a, id: 'library', source: 'library' }, { recipe: recipe(), selections: played(a) });
+  assert.equal(storage.data.size, 0);
+  rememberOffline(storage, 'me', a, { recipe: recipe(), selections: played(a) });
+  const [saved] = await playableOffline({ rows: offlineWorkouts(storage, 'me'), paid: false, stored: async () => true });
+  assert.deepEqual([saved.date, saved.generated, saved.maps[0].songId], ['2026-12-27', true, 'song-1']);
 });
 
 test('radio, unplayed runs, broken storage and stale checks offer nothing', async () => {

@@ -7,6 +7,9 @@ export const offlineKey = owner => `aerobeat.offlineWorkouts.v1:${owner}`;
 /** The account last seen on this device. Used only while its sign-in is still stored but /v1/me cannot answer. */
 export const LAST_ACCOUNT_KEY = 'aerobeat.lastAccount.v1';
 export const GUEST = 'guest';
+/** A Daily with no answer after this long counts as failed. */
+export const DAILY_WAIT_MS = 15000;
+export const DAILY_RETRY_MS = 60000;
 
 const songKey = map => `${map.provider ?? 'beatsaver'}:${map.mapId ?? map.id}`;
 const text = value => typeof value === 'string' ? value : '';
@@ -22,27 +25,27 @@ export function offlineWorkouts(storage, owner) {
 
 /**
  * Remember a played workout. `selections` holds what each song of this run played from.
- * A later run of the same playlist and mode keeps the songs an earlier run already saved.
+ * A later run of the same playlist and mode keeps the songs an earlier run already saved; another mode is its own row.
  * @param {Storage|null|undefined} storage @param {string|null} owner @param {any} playlist
  * @param {{recipe: any, selections: Map<any, {collectionId: string, packageId: string}>, at?: string}} run
  */
 export function rememberOffline(storage, owner, playlist, { recipe, selections, at = new Date().toISOString() }) {
-  if (!owner || !playlist?.id || playlist.station || !playlist.maps?.length || !selections?.size) return;
-  const old = offlineWorkouts(storage, owner), same = JSON.stringify(recipe);
-  const write = row => { try { storage?.setItem(offlineKey(owner), JSON.stringify([row, ...old.filter(item => item.id !== row.id)].slice(0, LIMIT))); } catch { /* Storage may be full or disabled. */ } };
+  if (!owner || !playlist?.id || playlist.station || playlist.source === 'library' || !playlist.maps?.length || !selections?.size) return;
+  const old = offlineWorkouts(storage, owner), same = JSON.stringify(recipe), isSame = item => item.id === playlist.id && JSON.stringify(item.recipe) === same;
+  const write = row => { try { storage?.setItem(offlineKey(owner), JSON.stringify([row, ...old.filter(item => !isSame(item))].slice(0, LIMIT))); } catch { /* Storage may be full or disabled. */ } };
   // Replayed from this device: its row is complete, and the playlist here carries temporary picture URLs.
-  if (playlist.offline) { const row = old.find(item => item.id === playlist.id); if (row) write({ ...row, at }); return; }
-  const before = old.find(row => row.id === playlist.id && JSON.stringify(row.recipe) === same);
+  if (playlist.offline) { const row = old.find(isSame); if (row) write({ ...row, at }); return; }
+  const before = old.find(isSame);
   const songs = playlist.maps.map(map => {
     const played = selections.get(map), saved = played ?? before?.songs.find(song => songKey(song) === songKey(map))?.saved;
     return { id: map.id, provider: map.provider ?? 'beatsaver', mapId: map.mapId ?? map.id, name: text(map.name), songName: text(map.songName),
       artist: text(map.artist), mapper: text(map.mapper), seconds: map.seconds ?? null, bpm: map.bpm ?? null, cover: map.cover ?? null,
-      ...(map.coverVariants && { coverVariants: map.coverVariants }),
+      ...(map.songId && { songId: map.songId }), ...(map.coverVariants && { coverVariants: map.coverVariants }),
       ...(saved && { saved: { collectionId: saved.collectionId, packageId: saved.packageId } }) };
   });
   const row = { id: playlist.id, at, recipe, name: text(playlist.name), owner: text(playlist.owner), source: playlist.source, cover: playlist.cover ?? null,
     ...(playlist.coverVariants && { coverVariants: playlist.coverVariants }), ...(playlist.themeId && { themeId: playlist.themeId }),
-    ...(playlist.singleSong && { singleSong: true }), songs };
+    ...(playlist.date && { date: playlist.date }), ...(playlist.generated && { generated: true }), ...(playlist.singleSong && { singleSong: true }), songs };
   write(row);
 }
 
@@ -55,13 +58,15 @@ function playlistFrom(row) {
 
 /**
  * The workouts that can really be played now, newest first. Every song's chart and audio is read back:
- * the browser may have cleared them since. Free athletes and Guests are never offered a paid mode.
+ * the browser may have cleared them since. A playlist saved in two modes is offered once, as last played.
+ * Free athletes and Guests are never offered a paid mode.
  * @param {{rows: any[], paid: boolean, stored: (saved: {collectionId: string, packageId: string}) => Promise<boolean>, current?: () => boolean}} options
  */
 export async function playableOffline({ rows, paid, stored, current = () => true }) {
   const checked = new Map(), playlists = [];
   for (const row of rows) {
     if (playlists.length === SHOWN) break; // Each check reads whole songs back.
+    if (playlists.some(item => item.id === row.id)) continue;
     const { mode, lane, knees } = row.recipe.musicalVariants;
     if (!paid && (mode !== 'flow' || lane !== 'off' || knees)) continue;
     let ready = true;
@@ -105,11 +110,17 @@ export async function saveOfflineCover(playlist, keep, { caches = globalThis.cac
   const response = await fetch(url);
   if (response.ok) await cache.put(url, response);
 }
+/** One local URL per picture for the life of the page. @type {Map<string, string>} */
+const pictures = new Map();
 /** @returns {Promise<string|null>} A local picture URL, or null when none is stored. */
 export async function offlineCover(playlist, { caches = globalThis.caches } = {}) {
   const url = coverUrl(playlist);
+  if (pictures.has(url)) return pictures.get(url) ?? null;
   const hit = keepable(url) ? await (await caches?.open(COVERS))?.match(url) : null;
-  return hit ? URL.createObjectURL(await hit.blob()) : null;
+  if (!hit) return null;
+  const picture = URL.createObjectURL(await hit.blob());
+  pictures.set(url, picture);
+  return picture;
 }
 /** Every cover any account on this device still needs. @param {Storage|null|undefined} storage */
 export function offlineCoverUrls(storage) {
