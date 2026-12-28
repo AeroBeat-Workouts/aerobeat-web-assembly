@@ -37,6 +37,10 @@ const SOURCE_GEOMETRY=Object.freeze({schema:"aerobeat/obstacle_source_geometry",
   gameplay.resume(4200);
   gameplay.advance(frame(5200,720,null,false));gameplay.advance(frame(6200,720,null,false));gameplay.advance(frame(7200,720,null,false));
   assert.equal(gameplay.getSnapshot().session.state,"playing");
+  // Resume protects the player until a hit. This wall-only partition fixture
+  // has no notes, so explicitly finish warm-up before testing contacts.
+  assert.equal(gameplay.getSnapshot().warmup?.armed,true);
+  gameplay.setJoinWarmup(false);
   gameplay.advance(frame(7660,1180,noseEvidence("next-before",7660,.125)));
   gameplay.advance(frame(7730,1250,noseEvidence("next-inside",7730,.375)));
   gameplay.advance(frame(7800,1320,noseEvidence("next-after",7800,.125)));
