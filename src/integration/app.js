@@ -4045,7 +4045,7 @@ const INVITE_LINKS_LIVE = false;
 // Invite friends (bfbg.32): phones share the link, desktop and VR copy or show it. The link is kept
 // for this page session (it is valid for days), so a repeat tap shares at once.
 let inviteBusy = false;
-/** @type {{athleteId: string, url: string} | null} */
+/** @type {{athleteId: string, url: string, expiresAt: number} | null} */
 let inviteLink = null;
 async function inviteFriends() {
   if (inviteBusy) return;
@@ -4060,17 +4060,17 @@ async function inviteFriends() {
   }
   // Phones and tablets (ar-device.js handheld check) get the share sheet; desktop and VR copy.
   const isPhone = arDevice.kind() === "handheld" && !menu?.xr?.active;
-  if (inviteLink?.athleteId === athlete.athleteId) { await shareInvite({ url: inviteLink.url, isPhone, say }); return; }
+  if (inviteLink?.athleteId === athlete.athleteId && inviteLink.expiresAt - Date.now() > 3_600_000) { await shareInvite({ url: inviteLink.url, isPhone, say }); return; }
   inviteBusy = true;
   say("Creating invite link…", 0);
   try {
     const { status, body } = await auth.api.request("/v1/friends/invites", { method: "POST", body: {} });
     if (auth.athlete !== athlete) { say(""); return; }
     if (status !== 201 || typeof body?.url !== "string") throw new Error(`HTTP ${status}`);
-    inviteLink = { athleteId: athlete.athleteId, url: body.url };
+    inviteLink = { athleteId: athlete.athleteId, url: body.url, expiresAt: Date.parse(body.expiresAt) || 0 };
     // Share and copy need a recent tap; a slow request can outlast it (iOS Safari). Ask for one more tap.
     const activation = /** @type {any} */ (globalThis.navigator)?.userActivation;
-    if (activation && !activation.isActive && (isPhone ? typeof navigator.share === "function" : Boolean(navigator.clipboard))) { say("Invite link ready — tap Invite friends again to share it."); return; }
+    if (activation && !activation.isActive && (isPhone ? typeof navigator.share === "function" : Boolean(navigator.clipboard))) { say("Invite link ready — choose Invite friends again to share it."); return; }
     say("");
     await shareInvite({ url: body.url, isPhone, say });
   } catch (error) {
