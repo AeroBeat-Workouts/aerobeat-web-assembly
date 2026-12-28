@@ -4,6 +4,12 @@ Decision: integrate UI bda8570 on Game 2858555d2, preserving ownership and exist
 
 12:49 PM ET: Game 9a580983c built CKGCvchC. Music tests passed 37/37. Visibility and deletes work on the existing API. Song editing requires canEditSongDetails from server change 4f216dd. Without it the panel says saving is coming soon. Initial desktop and phone local checks passed on the previous build with synthetic data. XR stopped at calibration. Next: rerun XR with the integration test’s settling delay, then desktop, phone and missing-flag checks. Get fresh review before installation. No real upload yet. See the matching UI plan for installed checks and account limits.
 
+## Integration handoff
+
+1:43 PM ET: The reviewed local build MbiwpvFF (Game a7be398dd, UI 48a632d) passed desktop, phone, emulated XR and missing-capability checks. Fresh QA ggy2 and bb75 gave GO. Server release 2 (0bf7e8f9) is live per a647. Account 3 was released at 1:39 PM ET. No login or upload by this assignment yet.
+
+81cf restacked Game 572e297f on a85497210 and UI a1b73754 on 1549ef57. Both stable patch IDs matched the approved changes except for the expected UI pin. Search caret changes do not overlap Create category handling. Next: run the four checks on the staged build from 81cf, then fresh review elxj. Only after installation, notify 35d5, verify a private playlist with a catalog track, and check both song actions using the same single test upload. Use account 3 only and sign out after each run.
+
 ## Build diagnosis
 Problem: local Game preparation and music kit test.
 Observed symptom: npm ci reports Missing: esbuild@0.27.0; integration-my-music-kit.test.js reports “does not provide an export named 'FONT'”; Vite reports ENOENT scanning tasks-vision/wasm.
