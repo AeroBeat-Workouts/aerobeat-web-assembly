@@ -30,7 +30,7 @@ function fixture(route,patch={},viewport={width:1600,height:1000}){
     if(spec.onSelect)p.target=menu.addTarget(p.id,p.root,{onSelect:spec.onSelect});items.add(p);return p;
   },remove(p){p.alive=false;items.delete(p);removed.push(p);},reveal(){},onDispose(){}};
   const view=Object.freeze({...defaults[route],...patch});
-  const actions=Object.fromEntries(['selectInput','signIn','switchAccount','allowCamera','retry','back','continue','enterVr','recalibrate','action','cancel','change','pick','more','toggle','save'].map(id=>[id,(...args)=>calls.push([id,...args])]));
+  const actions=Object.fromEntries(['selectInput','selectHand','signIn','switchAccount','allowCamera','retry','back','continue','enterVr','recalibrate','action','cancel','change','pick','more','toggle','save'].map(id=>[id,(...args)=>calls.push([id,...args])]));
   const screen=renderOnboardingV2(kit,route,view,actions);screen.reveal({delay:0});
   const find=name=>[...items].find(p=>p.name===name);
   return {screen,view,kit,menu,items,calls,ticks,removed,find,consume(id){for(const fn of [...handListeners])fn({consumed:id?{name:id}:null});},press(name){const p=find(name);assert.ok(p,`${name} exists`);p.onSelect?.(p,'click');},scroll(prefix,target){const prior=globalThis.performance;let now=prior.now();globalThis.performance={now:()=>now};try{for(let i=0;i<12;i++){if(!find(target)?.disabled)break;const p=find(`${prefix}-down`);if(!p||p.disabled)break;p.onSelect(p,'click');for(let j=1;j<=20;j++){now+=50;for(const fn of ticks)fn();}}}finally{globalThis.performance=prior;}},
@@ -104,7 +104,7 @@ for(const viewport of [{width:1600,height:1000},{width:412,height:810},{width:85
   let now=0;t.mock.method(performance,'now',()=>now);
   // The host stays busy for the whole native measurement it is waiting on.
   const f=fixture('setup-webcam',{step:'framing',autoReturn:true,busy:true,status:'Hold a T-pose to calibrate.'},viewport);t.after(()=>f.cleanup());
-  const none=()=>{assert.equal(f.find('back'),undefined);assert.equal(f.find('ob-nav'),undefined);};
+  const none=()=>{assert.equal(f.find('back'),undefined);assert.equal(f.find('camera-continue'),undefined);};
   now=19999;f.screen.update(f.view);none();
   now=20000;f.screen.update(f.view);
   // Back sits on the common bottom-nav panel, as wide as the camera centre panel.
@@ -119,6 +119,18 @@ for(const viewport of [{width:1600,height:1000},{width:412,height:810},{width:85
   f.screen.update({...f.view,saving:true});none();
   f.screen.update({...f.view,saving:false,busy:false,continueEnabled:true,status:'Calibration complete.'});
   none();assert.match(text(f,'calibration-status'),/Calibration complete/);
+});
+for(const route of ['setup-webcam','setup-vr'])test(`${route} calibration footer cycles acknowledged hand without overlapping navigation`,t=>{
+  const f=fixture(route,{autoReturn:true,xrActive:true,step:'framing',activeHand:null});t.after(()=>f.cleanup());
+  const choice=f.find('ob-hand');assert.ok(choice);assert.match(text(f,'ob-hand'),/Two-handed/);
+  for(const key of ['back','camera-continue','enter-vr','calibration-redo'])assert.equal(f.find(key),undefined);
+  f.press('ob-hand');assert.deepEqual(f.calls,[['selectHand','left']]);assert.match(text(f,'ob-hand'),/Two-handed/);
+  f.screen.update({...f.view,activeHand:'left'});assert.equal(f.find('ob-hand'),choice);assert.match(text(f,'ob-hand'),/One-handed Left/);
+  assert.match(text(f,'calibration-header'),/left arm/);f.press('ob-hand');assert.deepEqual(f.calls.at(-1),['selectHand','right']);
+  f.screen.update({...f.view,activeHand:'right'});assert.match(text(f,'ob-hand'),/One-handed Right/);
+  f.press('ob-hand');assert.deepEqual(f.calls.at(-1),['selectHand',null]);
+  f.screen.update({...f.view,busy:true});disabled(f,'ob-hand',false);f.press('ob-hand');assert.equal(f.calls.length,4,'native measurement waiting must allow changing hands');
+  f.screen.update({...f.view,saving:true});disabled(f,'ob-hand',true);f.press('ob-hand');assert.equal(f.calls.length,4);
 });
 test('shared chooser omits AR unless the Game host supplies AR access',()=>{
   const available=['webcam','vr','mouse'];
