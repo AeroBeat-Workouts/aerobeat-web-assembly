@@ -2744,7 +2744,8 @@ function contentPublicationFixture(route) {
   let resolve, reject;
   const pending = new Promise((yes, no) => { resolve = yes; reject = no; });
   const updates = [], failures = [];
-  const c = vm.createContext({ content: null, contentError: '',
+  const c = vm.createContext({ content: { playlistOfTheDay: { source: 'loading' }, recommended: [] }, contentError: '', networkLost: false,
+    checkOffline: async () => {}, setTimeout() {}, setInterval() {}, addEventListener() {}, DAILY_WAIT_MS: 0, DAILY_RETRY_MS: 0,
     apiContent: { load: () => pending }, vertical: { route }, dailyCaption: null,
     menu: { setContent() { throw new Error('shared screens must not rebuild legacy textures or reset the route'); } },
     refreshRound5() { updates.push(c.vertical.route); }, say(text) { failures.push(text); },

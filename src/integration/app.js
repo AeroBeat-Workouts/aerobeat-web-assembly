@@ -545,7 +545,9 @@ const ACCOUNT_TROUBLE_TEXT = "Connection issue, retrying...";
 let wasUnreachable = false, troubleToast = false;
 auth.onLoadState(() => {
   if (auth.unreachable && !wasUnreachable) troubleToast = true;
+  const changed = auth.unreachable !== wasUnreachable;
   wasUnreachable = auth.unreachable;
+  if (changed && ["library", "archive", "for-you"].includes(vertical.route)) refreshRound5();
 });
 /** A workout in progress is not interrupted: the toast waits for the menu. */
 function showAccountTrouble() {
@@ -2350,7 +2352,7 @@ function libraryView(route) {
   const today = content?.sources?.playlistOfTheDay === "api-daily" ? content.playlistOfTheDay?.date : undefined;
   const bookmarks = [content.playlistOfTheDay, ...content.recommended, ...state.premium.archive,
     ...state.premium.forYou.map(entry => entry.playlist)].filter(playlistSaved).concat(savedSearchSongs());
-  return menuIdentityView({ today: today || undefined, libraryOwner: owner, music, completionState,
+  return menuIdentityView({ today: today || undefined, libraryOwner: owner, accountUnreachable: auth.unreachable, music, completionState,
     lastWorkout: owner && vertical.lastWorkout?.owner === owner ? vertical.lastWorkout : null,
     libraryFeeds: { bookmarks, "your-workouts": authored }, deviceRecent: deviceRecent(pickerStorage(), owner),
     libraryState: vertical.libraryStates?.[route] ?? { filter: route === "archive" ? "daily" : route === "for-you" ? route : "recent" } });
@@ -2623,7 +2625,7 @@ function showRound5(route, supplied = null, actions = null) {
         wait: ms => new Promise(resolve => setTimeout(resolve, ms)),
         rememberLibrary(next) { (vertical.libraryStates ??= {})[route] = next; },
         openPlaylist: playlist => selectPlaylist(playlist),
-        stations: query => getStations().list(query), loadStations: () => getStations().load(), openStation: id => openStation(id), stationCover,
+        stations: query => getStations().list(query), loadStations: () => getStations().load(), stationsFailed: () => getStations().failed, retryAccount: () => auth.retry(), openStation: id => openStation(id), stationCover,
         imageFor: menuArtwork, catalog: () => [content.playlistOfTheDay, ...content.recommended],
         home: () => showRound5("home"), search: () => showRound5("search"), library: () => showRound5("library"),
         settings: () => showRound5("settings"), ...destinations, friends: () => showRound5("friends"), account: () => { void showAccountPlace(); },
@@ -2685,7 +2687,7 @@ function showRound5(route, supplied = null, actions = null) {
           },
         },
         searchRoute: () => showRound5("search"), search: controller.searchInput, setPage: controller.setPage, setOrder: controller.setOrder,
-        setTags: controller.setTags, highlight: controller.highlight, selectVersion: (hash) => {
+        setTags: controller.setTags, retry: controller.retry, highlight: controller.highlight, selectVersion: (hash) => {
           if (hash !== controller.snapshot.selected?.versions[0]?.hash) {
             vertical.error = "Only the latest map version can currently be generated."; refreshRound5(); return;
           }

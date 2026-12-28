@@ -1,6 +1,7 @@
 // @ts-check
 // Radio station host facts (4cfzk.6.5): station list and schedules from web-api, and "now playing"
 // from the station clock. The local sample stations are used only with `?stationFixture=1`.
+import { answerWithin, unreachable } from './request-limit.js';
 import { createStationClock, stationDayStartMs, nowPlaying, upcomingSlots, DAY_MS } from '@aerobeat/web-api';
 import { fixtureStations, fixtureSchedule, fixtureStats } from './station-fixture.js';
 
@@ -39,7 +40,7 @@ export function loadFailReason(error, phase = '') {
 export function createStations({ api, imageFor, coverFor, onChange, statsOwner = () => '',
   fixtureEnabled = new URLSearchParams(globalThis.location?.search ?? '').get('stationFixture') === '1',
   pause = ms => new Promise(resolve => setTimeout(resolve, ms)) }) {
-  let records = [], dayStartMs = 0, fixture = false, loading = null, watched = '', timer = 0, signature = '';
+  let records = [], dayStartMs = 0, fixture = false, failed = false, loading = null, watched = '', timer = 0, signature = '';
   /** Test hook: play every fixture slot from one already imported library song. */
   let librarySong = null;
   const schedules = new Map(), cache = new Map(), reported = new Set();
@@ -51,15 +52,18 @@ export function createStations({ api, imageFor, coverFor, onChange, statsOwner =
     schedules.clear();
     try {
       const fresh = createStationClock({ fetchServerMs: () => api.serverTime() });
-      await pause(Math.random() * SYNC_START_JITTER_MS);
-      await fresh.sync(5, { pause: () => pause(SYNC_SPACING_MS + (Math.random() - .5) * SYNC_SPACING_JITTER_MS) });
+      const body = await answerWithin((async () => {
+        await pause(Math.random() * SYNC_START_JITTER_MS);
+        await fresh.sync(5, { pause: () => pause(SYNC_SPACING_MS + (Math.random() - .5) * SYNC_SPACING_JITTER_MS) });
+        return api.listStations();
+      })());
       // Published only once synced: the held records keep reading the previous clock meanwhile.
       clock = fresh;
-      const body = await api.listStations();
-      if (!body?.stations?.length) throw new Error('No stations');
-      records = body.stations; dayStartMs = body.dayStartMs; fixture = false;
-    } catch {
+      if (!body?.stations?.length) throw Object.assign(new Error('No stations'), { status: 200 });
+      records = body.stations; dayStartMs = body.dayStartMs; fixture = false; failed = false;
+    } catch (error) {
       // No stations: `dayStartMs` stays 0, so the next open reads again.
+      failed = !fixtureEnabled && unreachable(error);
       if (!fixtureEnabled) { records = []; dayStartMs = 0; fixture = false; return; }
       clock = createStationClock({ fetchServerMs: async () => Date.now() });
       await clock.sync(1);
@@ -239,5 +243,7 @@ export function createStations({ api, imageFor, coverFor, onChange, statsOwner =
     },
     useLibrarySong(selection) { librarySong = selection; },
     get fixture() { return fixture; },
+    /** The last read could not reach the server; an empty list is then not a real answer. */
+    get failed() { return failed; },
   };
 }
