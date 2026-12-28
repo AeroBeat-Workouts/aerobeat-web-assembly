@@ -93,7 +93,9 @@ async function store({ build, loaded = [], camera = false }) {
     }
     for (const path of UNCHECKED) {
       const file = await fetch(new URL(path, BASE).href, { cache: 'no-cache', signal });
-      if (file.ok) await next.put(new URL(path, BASE).href, file);
+      if (file.status === 404) continue;
+      if (!file.ok || file.redirected) throw new Error(`${file.status} ${path}`);
+      await next.put(new URL(path, BASE).href, file);
     }
     await next.put(PAGE, html);
     if (signal.aborted) return;

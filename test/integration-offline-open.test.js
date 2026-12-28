@@ -16,7 +16,7 @@ const release = (id, extra = {}) => {
     'offline-files.json': JSON.stringify({ build, core: [build, 'assets/tone.glb'], camera: ['assets/mediapipe/m.task'], files: Object.fromEntries(Object.entries(files).map(([k, v]) => [k, sha(v)])) }) } };
 };
 function device(site) {
-  const boxes = new Map([['aerobeat-workout-v1', new Map()]]), net = { site, up: true, asked: [], hang: false, before: null, now: 1e12 }; // The clock runs backwards.
+  const boxes = new Map([['aerobeat-workout-v1', new Map()]]), net = { site, up: true, asked: [], hang: false, before: null, now: 1e12, told: [] }; // The clock runs backwards.
   const box = data => ({ match: async key => data.get(String(key.url ?? key))?.clone(), put: async (key, value) => { data.set(String(key), new Response(await value.arrayBuffer(), { status: value.status })); } });
   const caches = { keys: async () => [...boxes.keys()], open: async name => { if (!boxes.has(name)) boxes.set(name, new Map()); return box(boxes.get(name)); }, delete: async name => boxes.delete(name) };
   const load = code => {
@@ -26,11 +26,12 @@ function device(site) {
       if (signal?.aborted) throw new DOMException('stopped', 'AbortError');
       if (net.hang) return new Promise(() => {});
       if (!net.up) throw new TypeError('no connection');
+      if (net.status?.[path]) return new Response('', { status: net.status[path] });
       return path in net.site ? new Response(net.site[path]) : new Response('', { status: 404 });
     };
     vm.runInNewContext(code, { self, caches, fetch, crypto: webcrypto, URL, Response, AbortController, TextEncoder, Uint8Array, setTimeout: f => setTimeout(f, 5), clearTimeout, Date: { now: () => net.now-- }, Set, Map });
     const run = async (type, event) => { const waits = []; let answer; on[type]({ ...event, waitUntil: p => waits.push(p), respondWith: p => { answer = p; } }); await Promise.all(waits); return answer; };
-    return { run, store: (build, more) => run('message', { data: { type: 'store', build, ...more } }),
+    return { run, store: (build, more) => run('message', { data: { type: 'store', build, ...more }, source: { postMessage: m => net.told.push(m.type) } }),
       get: async (path, mode = 'cors', method = 'GET') => { const answer = await run('fetch', { request: { url: path.startsWith('http') ? path : BASE + path, method, mode, headers: new Headers() } }); return answer && (await answer).text(); } };
   };
   return { net, boxes, load, worker: load(source('offline-worker.js')), sets: () => [...boxes.keys()].filter(k => k.startsWith('aerobeat-game-')) };
@@ -130,4 +131,22 @@ test('the page never asks for storing during a workout, nor again after the work
   menu = true; await home(); assert.deepEqual(sent, ['store']);
   opening.pause(); await settle(); assert.deepEqual(sent, ['store', 'pause']);
   on.message({ data: { type: 'offline-gave-up' } }); await home(); assert.equal(sent.length, 2);
+});
+
+test('storing goes on without loader.js, but not when the site fails on it or the connection drops', async () => {
+  const a = release('a');
+  for (const [problem, opens] of [[net => { net.status = { 'loader.js': 404 }; }, true], [net => { net.status = { 'loader.js': 503 }; }, false],
+    [net => { net.before = path => { if (path === 'loader.js') net.up = false; }; }, false]]) {
+    const { net, worker } = device(a.site); problem(net);
+    await worker.store(a.build); net.before = null; net.up = false;
+    const page = worker.get('integration.html', 'navigate');
+    if (opens) assert.equal(await page, a.site['integration.html']); else await assert.rejects(page);
+    assert.deepEqual(net.told, []);
+  }
+});
+
+test('the worker gives up on a changed file, not on a drop', async () => {
+  const a = release('a'), { net, worker } = device({ ...a.site, 'assets/tone.glb': 'cut off' });
+  net.up = false; await worker.store(a.build); assert.deepEqual(net.told, []);
+  net.up = true; await worker.store(a.build); assert.deepEqual(net.told, ['offline-gave-up']);
 });
