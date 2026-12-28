@@ -4107,10 +4107,8 @@ async function showAccountPlace() {
       { id: "sign-out", category: "account", label: "Sign out", sub: "Play as a guest" }] };
   round5Host.update(vertical.account);
 }
-// Invite links open https://www.aerobeat-workouts.com/f/<token>, a website page that is not
-// published yet (it answers 403 today). Flip to true once aerobeat-website's /f/ page and its
-// CloudFront rewrite are deployed; until then "Invite friends" shows the friend code instead.
-const INVITE_LINKS_LIVE = false;
+// The website now serves /f/<token>. Disable to share friend codes without creating links.
+const INVITE_LINKS_LIVE = true;
 // Invite friends (bfbg.32): phones share the link, desktop and VR copy or show it. The link is kept
 // for this page session (it is valid for days), so a repeat tap shares at once.
 let inviteBusy = false;
@@ -4121,7 +4119,6 @@ async function inviteFriends() {
   const athlete = auth.athlete;
   if (!athlete) { say("Sign in to invite friends."); return; }
   if (!INVITE_LINKS_LIVE) {
-    // Until /f/ is published, a link would open a 403, so share the friend code instead.
     const code = vertical.account?.friendCode ?? (await auth.api.friends.me().catch(() => null))?.code;
     if (auth.athlete !== athlete) return;
     say(inviteCodeMessage(code), 15000);

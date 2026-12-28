@@ -59,11 +59,14 @@ test('a refused or missing clipboard shows the link itself', async () => {
   assert.equal(await shareInvite({ url, isPhone: true, nav: undefined, say: empty.say }), 'shown');
 });
 
-test('until /f/ is published, Invite friends shares the friend code, never a link', () => {
+test('Account dispatches Invite friends with links enabled and a friend-code rollback', () => {
   assert.equal(inviteCodeMessage('ABCD-EF'), 'Share your friend code: ABCD-EF');
   assert.match(inviteCodeMessage(null), /coming soon/);
   const app = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
-  assert.match(app, /^const INVITE_LINKS_LIVE = false;$/m);
+  assert.match(app, /^const INVITE_LINKS_LIVE = true;$/m);
+  assert.match(app, /id: "invite".*label: "Invite friends"/);
+  assert.match(app, /item.screen === "account".*action === "invite".*inviteFriends\(\)/);
   const body = app.slice(app.indexOf('async function inviteFriends()'));
-  assert.ok(body.indexOf('if (!INVITE_LINKS_LIVE)') < body.indexOf('/v1/friends/invites'), 'the gate runs before any invite link is created');
+  const gate = body.indexOf('if (!INVITE_LINKS_LIVE)');
+  assert.ok(gate >= 0 && gate < body.indexOf('/v1/friends/invites'), 'the gate runs before any invite link is created');
 });
