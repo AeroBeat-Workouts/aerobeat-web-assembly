@@ -1492,3 +1492,18 @@ test('the run sends a deferred cached pick once, when the song is taken for play
     assert.equal(h.posts(), before + 1, 'no stale owed pick is sent at play');
   }
 });
+
+test('a package read by the page worker still reaches the import as its whole original text', async t => {
+  const key = Symbol.for('aerobeat.web-assembly.song-package'), { bundleSummary } = await import('../src/integration/package-summary.js');
+  t.after(() => { delete globalThis[key]; });
+  const fixture = await sourceAudioFixture(), selection = { collectionId: 'c', packageId: fixture.bundle.packages[0].packageId };
+  for (const answers of [true, false]) {
+    let asked = 0, seen;
+    globalThis[key] = async text => { asked++; return answers ? bundleSummary(JSON.parse(text)) : undefined; };
+    const { api } = sourceTransport(fixture);
+    await prepareApiSong(api, map, { pick: async () => {}, importPackages: null, importConverted: async (bundle, _song, _source, options) => { seen = { bundle, options }; return selection; } }, () => {});
+    assert.equal(asked, 1);
+    assert.deepEqual(JSON.parse(seen.options.encodedFamilyJson), fixture.bundle);
+    assert.deepEqual(seen.bundle, answers ? bundleSummary(fixture.bundle) : fixture.bundle);
+  }
+});
