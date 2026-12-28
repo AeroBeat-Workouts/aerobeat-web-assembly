@@ -1,6 +1,12 @@
 # Desktop Left webcam: start once and reach Boxing targets
 
-In progress. Owner pico/session-4e2252c4-e0db-4ca7-acbe-f683be732275, assigned by bb75 at 7:56 AM ET Dec 28. P1 30xyy and 4hx67. Next: verify both arms on combined Latest after Daily and b30vb. Integrate guards on a separate branch. No installation before Daily ends and bb75 gives GO.
+In progress. Owner pico/session-4e2252c4-e0db-4ca7-acbe-f683be732275, assigned by bb75 at 7:56 AM ET Dec 28. P1 30xyy and 4hx67. Next: verify both arms on combined Latest after Daily and b30vb. Guard preview sent to bb75. Hold guards separately for Derrick’s decision. No installation before Daily ends and bb75 gives GO.
+
+## Preview checkpoint, 8:46 AM ET
+
+4hx67.1: Assembly 0d8fdfe50, content 26a2ace, gameplay 873643b and renderer 4151e52. Local combined replay 50c54a8ff on bfaf48368 includes portrait defaults. Only that combined replay pins the new renderer. README now describes guard and hook behavior. The six guard-{left,right,pair}-{flat,vr} rows passed locally on B2MJ8HI5. See ../guard-proof for the six guard1 frames and matching reports. Tracker guard-installed remains open.
+
+Fresh QA 98546213-766e-4561-9a27-55f0fc393ca3 (verified running, now finished) reviewed six captures and reran scoring, scene, projection and effects checks. GO for preview. Desktop held pose missed and IWER sampled no judgement. The validators, not the browser captures, show selected wrist hits, inactive misses and single-shield feedback. No preview defect. Left volume settings inside the wrist check to avoid unnecessary computation on rejected history. Next: after preview decision coordinate the combined renderer pin with 35d5 and 81cf, then check installed play.
 
 1. 30xyy: Desktop Left webcam, fresh measured preshell T-pose, playlist launch should start without asking again. Observe every transition and preserve real loss recovery and explicit recalibration. Tracker left-start.
 2. 4hx67: Derrick reported Expert Mixed I'm Here Flow correct, Boxing left-to-right hook placed on unreachable right lane. Clarified 7:58 AM ET: keep both lanes. Only correct impossible opposite-lane hooks for Left and mirrored Right. Preserve other strikes including jabs in either lane, Flow and two-handed play. Trace from variant to hit geometry with one-arm and generator owners. Tracker left-boxing.
