@@ -1,5 +1,7 @@
 # Latest shared-screen release candidate
 
+**Dec 27, 8:07 PM ET — Both Handle fixes installed on Latest Game.** After 9d8e’s simulated-headset pass and bb75 approval, Assembly advanced to 2c5a7b57c (BGbd87x8). The reviewed UI stayed at 652224147. UI main differs only by the u7yi test. All four served files matched, the pause cleared and the temporary Chip copy was removed. See `.review/font27/signup27/edge.log`. Next: 9d8e verifies Back and re-entry on installed Latest. bb75 approved one Boxing beat-line test copy (eh6w4) after 9d8e rebases onto 2c5a7b57c. Use Chip slot 2 below load 8. No Boxing install authorized.
+
 **Dec 27, 7:38 PM ET — Full-grid one-handed play (umq) passed installed verification.** At 7:22 PM ET Latest Game switched to fdVKoLnE (Assembly f01c8ee0e, Content 86808b69d, UI 652224147, renderer aaac425af). Applying the grid change on top of the hand correction retained t40nt.1 and the Mixed camera easing. No calibration change shipped.
 
 Chip passed the one-handed, runtime, camera easing and both Flow checks, 149/149 capture tests and 11/11 pacing and Fever tests. All four served files matched. The pause cleared, the snapshot was removed and slot 2 returned. See `.review/grid27/build.log` and `.review/font27/grid/edge.log`.
