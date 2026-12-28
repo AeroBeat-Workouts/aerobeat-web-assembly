@@ -39,7 +39,7 @@ Base: /mnt/dsh-volume/06f3-proof/calibration-artifacts/
 These use simulated MediaPipe input and IWER emulation, not physical comfort/headset evidence or a performance pass. Still images are candidates, not human-approved goldens. No new visual redesign is requested.
 
 ## Dependencies and records
-4e2252c4 owns the separate webcam redesign. Its combined private preview has the correction; it received the exact delta, delayed screenshot and existing Y4M/runner recipe for its own route check. Neither lane has installation approval.
+4e2252c4 owns the separate webcam redesign. Its combined private preview9a53b83e0/UI29f5a05 (entryCWTuGmoj) passed the delayed LEFT webcam9/9. Once that redesign lands, its owning integrator must remove calibrationRun()'s entry camera-continue press and both Home fallbacks, asserting their absence instead; the current pre-redesign branch still needs them. It received the exact delta, delayed screenshot and existing Y4M/runner recipe. Neither lane has installation approval.
 
 Diagnostic records: .plans/2026-12-27-calibration-build-diagnosis.md (genuine supplier objects repaired); .plans/2026-12-27-calibration-stereo-diagnosis.md (device-origin versus native grip test assumption, no product change); .plans/2026-12-27-calibration-wait-diagnosis.md (demonstrated20second UI omission and fix).
 
