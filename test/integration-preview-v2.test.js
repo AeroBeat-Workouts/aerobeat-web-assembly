@@ -46,7 +46,7 @@ function fixture(t,{busy=false,paid=true,xr=false,songs=[],actions:patch={}}={})
       {id:'lane',kind:'lane-changes',label:'Lane Changes',lane:'off',selected:false,locked:!paid,disabled:false,options:[{value:'off',disabled:false},{value:'90',disabled:!xr||!paid},{value:'360',disabled:!xr||!paid}]},
       {id:'knees',kind:'knee-strikes',label:'Knees',selected:false,locked:!paid,disabled:false},
       {id:'noObstacles',kind:'obstacles',label:'No obstacles',selected:false,locked:!paid,disabled:false}],
-    settings:{difficulty:'auto',charts:'aerobeat',chartsLocked:true},theme:{enabled:true,locked:!paid,name:'Actual theme',artwork:null,disabled:false},
+    settings:{difficulty:'auto',charts:'aerobeat',chartsLocked:false,beatsaverAvailable:true,beatsaverDifficulties:[2,3,4,5]},theme:{enabled:true,locked:!paid,name:'Actual theme',artwork:null,disabled:false},
     progress:{kind:'scores',last:null,best:null},start:{label:'Workout',enabled:true,reason:null},busy,message:null};
   const view={signedIn:paid,paid,model};
   const actions={...Object.fromEntries(['play','selectMode','setLane','setModifier','setKnees','setDifficulty','setUseTheme'].map(k=>[k,(...args)=>calls.push([k,...args])])),...patch};
@@ -140,13 +140,29 @@ test('public mode/difficulty/theme/Workout forward exact Root intents and native
   const part=f.press('preview-mode-boxing');
   assert.deepEqual(f.calls.at(-1),['selectMode','boxing',part,{source:'native'}]);
   f.press('preview-difficulty');
-  assert.ok(f.find('beatsaver-2').target.disabled);
+  assert.equal(f.find('beatsaver-2').target.disabled,false);
+  const mapper=f.press('beatsaver-2');
+  assert.deepEqual(f.calls.at(-1),['setChoice',2,'beatsaver',mapper,{source:'native'}]);
+  f.press('preview-difficulty');
   const level=f.press('aerobeat-1');
   assert.deepEqual(f.calls.at(-1),['setChoice',1,'aerobeat',level,{source:'native'}]);
   scrollToSetting(t,f,'preview-theme');
   const theme=f.press('preview-theme');
   assert.deepEqual(f.calls.at(-1),['setUseTheme',false,theme,{source:'native'}]);
   f.press('preview-workout-cta');assert.equal(f.calls.at(-1)[0],'play');
+});
+test('song difficulty blocks unavailable BeatSaver charts without blocking generated charts',t=>{
+  const song=songRecord('one');
+  Object.assign(song.settings,{beatsaverAvailable:false,beatsaverDifficulties:[]});
+  const calls=[];
+  const f=fixture(t,{songs:[song],actions:{previewActions:{setSongChoice:(...args)=>calls.push(args)}}});
+  f.press('preview-song-one');
+  f.press('preview-song-difficulty');
+  assert.equal(f.find('beatsaver-2').target.disabled,true);
+  f.press('beatsaver-2');
+  assert.deepEqual(calls,[]);
+  const level=f.press('aerobeat-1');
+  assert.deepEqual(calls,[['one',1,'aerobeat',level,{source:'native'}]]);
 });
 test('public hand and lane semantics keep exact typed values and authoritative native guards',t=>{
   const f=fixture(t,{xr:true});f.press('preview-mod-oneHanded');assert.deepEqual(f.calls.at(-1).slice(0,3),['setModifier','oneHanded','left']);
