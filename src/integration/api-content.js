@@ -980,10 +980,10 @@ export function createApiContent({ game, say, search = globalThis.location?.sear
      * @param {object} map @param {boolean} paid @param {AbortSignal} signal */
     previewAudioSource: (map, paid, signal) => resolveSongAudioPreview(map, { paid, api, signal }),
     reviewId,
-    /** @returns {Promise<MenuContent>} */
-    async load() {
+    /** @param {{quiet?: boolean}} [options] quiet: Home already shows the failure. @returns {Promise<MenuContent>} */
+    async load({ quiet = false } = {}) {
       if (reviewId && params.get("review") === "1") await waitForToken(tokenReady, reviewWaitMs);
-      return loadMenuContentFromApi({ api, fetch: fetchImpl, reviewId, onNote: (text) => say(text, 8000) });
+      return loadMenuContentFromApi({ api, fetch: fetchImpl, reviewId, onNote: (text) => { if (!quiet) say(text, 8000); } });
     },
     /** @param {CatalogMap} map @returns {map is ApiMap} */
     isApiSong: (map) => typeof /** @type {Partial<ApiMap>} */ (map).provider === "string",

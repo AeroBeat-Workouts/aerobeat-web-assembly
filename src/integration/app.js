@@ -35,6 +35,7 @@ import { DAILY_SWAPPED_TEXT, captionCanvas, cardCanvas, createInbox, inboxItem, 
 import { createAuth } from "./auth.js";
 import { createMyMusic, readView, toMusicPlaylist } from "./my-music.js";
 import { deviceRecent, recentKey, rememberRecent } from "./device-recent.js";
+import { DAILY_RETRY_MS, DAILY_WAIT_MS, GUEST, LAST_ACCOUNT_KEY, offlineCover, offlineCoverUrls, offlineKey, offlineWorkouts, playableOffline, rememberOffline, saveOfflineCover, songStored } from "./offline-workouts.js";
 import { createMusicKit } from "./my-music-kit.js";
 import { HELP_COPYRIGHT_PATH } from "./dmca-ui.js";
 import { browserRegion } from "@aerobeat/web-api";
@@ -158,6 +159,8 @@ function say(text, ms = 6000) {
 /** @type {{playlistOfTheDay: CatalogPlaylist, recommended: CatalogPlaylist[], sources?: Record<string, string>}} */
 let content = placeholderContent();
 let contentError = "";
+/** The browser says there is no connection. A load that works anyway proves it wrong. */
+let networkLost = globalThis.navigator?.onLine === false;
 // Sign-in: finishes a hosted-page redirect, then loads the athlete (tier). Never blocks the menu.
 const auth = createAuth();
 const videos = videoPreference(pickerStorage());
@@ -335,7 +338,15 @@ const authReady = auth.ready();
 const previewRequested = new URLSearchParams(location.search).get("screen") === "home-v2-preview";
 let pendingMusic = previewRequested ? musicLink(location.search) : null;
 let pendingReview = !pendingMusic && Boolean(apiContent.reviewId);
-const contentReady = apiContent.load().then((c) => { content = c; contentError = ""; return c; }, (error) => {
+const contentReady = apiContent.load().then((c) => {
+  // Home may have given up on this request and loaded the Daily again since: never replace that.
+  const now = content.playlistOfTheDay.source;
+  if (now !== "loading" && (now !== "empty" || c.playlistOfTheDay.source === "empty")) return content;
+  content = c; contentError = "";
+  if (c.playlistOfTheDay.source !== "empty") networkLost = false;
+  return c;
+}, (error) => {
+  if (content.playlistOfTheDay.source !== "loading") return content;
   contentError = `Could not load playlists: ${error instanceof Error ? error.message : String(error)}`;
   say(contentError, 0);
   throw error;
@@ -489,6 +500,21 @@ const contentShown = contentReady.then(async (c) => {
   refreshRound5();
 });
 contentShown.catch(() => { refreshRound5(); });
+void contentReady.then(checkOffline, checkOffline);
+// A request that never answers counts as failed for Home; a late answer still takes over.
+setTimeout(() => {
+  if (content.playlistOfTheDay.source !== "loading" || contentError) return;
+  contentError = "Could not load playlists: no answer";
+  void checkOffline();
+}, DAILY_WAIT_MS);
+// Home shows no Retry beside saved workouts, so it keeps trying by itself while it is open.
+setInterval(() => { if (vertical.route === "home" && state.mode === "menu" && !starting && (!document.hidden || menu?.xr?.active)) retryDaily(); }, DAILY_RETRY_MS);
+addEventListener("offline", () => { networkLost = true; void checkOffline(); });
+addEventListener("online", () => {
+  networkLost = false;
+  // A Retry already running began without a connection, so it is likely to fail.
+  void Promise.resolve(dailyRetry).then(reconnectHome);
+});
 refreshLibraryPlace();
 // An athlete that loads late (retried /v1/me) waits for the menu: a running workout is not touched.
 let athletePending = false;
@@ -511,6 +537,7 @@ auth.onLoadState(() => {
   if (auth.unknown === shownUnknown) return;
   shownUnknown = auth.unknown;
   refreshAppearance();
+  void checkOffline(); // Whose workouts these are may have changed.
 });
 
 const ACCOUNT_TROUBLE_TEXT = "Connection issue, retrying...";
@@ -1613,11 +1640,93 @@ function searchSongPlaylist(selected) {
     ...(selected.coverVariants && { coverVariants: selected.coverVariants }), maps: [selected] };
 }
 
+// Offline Home: with no connection, or no Daily, workouts saved on this device take the Daily's place.
+/** @type {{owner: string|null, paid: boolean, items: any[]|null, check: number}} */
+var offline;
+/** The running Retry. @type {Promise<void>|null} */
+var dailyRetry;
+/** Songs already read back on this page: each read loads the whole song. @type {Set<string>} */
+var offlineVerified;
+function dailyFailed() { return !apiContent.reviewId && (Boolean(contentError) || content.playlistOfTheDay.source === "empty"); }
+function homeOffline() { return dailyFailed() || !apiContent.reviewId && networkLost; }
+/** While /v1/me cannot answer, the account last seen here: its sign-in is still stored. */
+function offlineOwner() {
+  if (auth.athlete) return auth.athlete.athleteId ?? null;
+  if (!auth.unknown) return GUEST;
+  try { return pickerStorage()?.getItem(LAST_ACCOUNT_KEY) ?? null; } catch { return null; }
+}
+function rememberOfflineRun(run) {
+  const owner = run.guest ? run.accountUnknown ? offlineOwner() : GUEST : run.workoutOwner;
+  if (!run.recipe || !run.playedFrom?.size || !owner) return;
+  rememberOffline(pickerStorage(), owner, run.playlist, { recipe: run.recipe, selections: run.playedFrom });
+  if (!run.playlist.offline) void saveOfflineCover(run.playlist, offlineCoverUrls(pickerStorage())).catch(() => {});
+}
+/** Undefined until the first check ends, so Home never flashes the error. */
+function offlineHome() {
+  if (!homeOffline() || !offline?.items) return undefined;
+  const retrying = dailyRetry ? { retrying: true } : {};
+  return offline.items.length ? { kind: "downloads", items: offline.items.map(homePlaylistView), ...retrying } : { kind: "unavailable", ...retrying };
+}
+/** Never during a workout: opening Home checks again. */
+async function checkOffline() {
+  if (!homeOffline() || state.mode !== "menu" || starting) return;
+  const owner = offlineOwner(), paid = paidWorkoutAccess(), check = (offline?.check ?? 0) + 1;
+  offline = { owner, paid, items: offline?.owner === owner && offline.paid === paid ? offline.items : null, check };
+  const current = () => offline.check === check && state.mode === "menu" && !starting;
+  const verified = offlineVerified ??= new Set();
+  const stored = async saved => {
+    const key = `${saved.collectionId}|${saved.packageId}`;
+    if (!verified.has(key) && await songStored(game.graph?.authoring, saved)) verified.add(key);
+    return verified.has(key);
+  };
+  let items = [];
+  try {
+    await game.ensureLibraryListed?.();
+    items = await playableOffline({ rows: offlineWorkouts(pickerStorage(), owner), paid, stored, current });
+    for (const item of items) {
+      item.cover = await offlineCover(item).catch(() => null);
+      delete item.coverVariants;
+      for (const map of item.maps) { map.cover = item.cover; delete map.coverVariants; }
+    }
+  } catch { items = []; }
+  if (!current()) return;
+  offline.items = items;
+  refreshHome();
+}
+function refreshHome() { if (["home", "weekly-goal"].includes(vertical.route)) refreshRound5(); }
+/** A fresh load of the Daily and the archive, without reloading the page. */
+function retryDaily() {
+  if (dailyRetry || !homeOffline()) return;
+  const wasLost = networkLost;
+  dailyRetry = (async () => {
+    if (auth.unknown) void auth.retry();
+    let timer;
+    try {
+      const next = await Promise.race([apiContent.load({ quiet: true }), new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("no answer")), DAILY_WAIT_MS); })]);
+      const loaded = next.playlistOfTheDay.source !== "empty";
+      if (loaded || dailyFailed()) { // Never swap a loaded Daily or archive for a failed one.
+        content = next.recommended.length ? next : { ...next, recommended: content.recommended }; contentError = "";
+      }
+      if (loaded && wasLost) networkLost = false;
+    } catch (error) { if (dailyFailed()) contentError = `Could not load playlists: ${message(error)}`; }
+    finally { clearTimeout(timer); }
+  })().finally(() => { dailyRetry = null; void checkOffline(); refreshHome(); });
+  refreshHome();
+}
+/** Back online: a loaded Daily returns at once, a failed one is loaded again. Waits for the menu. */
+function reconnectHome() {
+  if (networkLost || state.mode !== "menu" || starting) return;
+  if (dailyFailed()) retryDaily(); else refreshHome();
+}
+
 function primaryView() {
   const shared = { paid: paidWorkoutAccess(), signedIn: Boolean(auth.athlete), accountUnknown: auth.unknown, profileIcon: currentProfileIcon(), loading: vertical.busy, error: vertical.error };
   if (["home", "weekly-goal"].includes(vertical.route)) return { ...shared, ...weekView(), handle: accountHandle(), tierLabel: tierLabel(state.athleteTier),
-    loading: content.playlistOfTheDay.source === "loading" && !contentError, error: vertical.error || contentError,
-    daily: ["loading", "empty"].includes(content.playlistOfTheDay.source) ? null : homePlaylistView(content.playlistOfTheDay),
+    offline: offlineHome(),
+    // Still loading while this device's saved workouts are being checked.
+    loading: dailyFailed() ? !offlineHome() : content.playlistOfTheDay.source === "loading" && !contentError, error: vertical.error || contentError,
+    // The saved workouts, or the error, replace the Daily; until they are known a loaded Daily stays.
+    daily: ["loading", "empty"].includes(content.playlistOfTheDay.source) || offlineHome() ? null : homePlaylistView(content.playlistOfTheDay),
     cards: priorDailies(content).map(homePlaylistView),
     // Downloaded songs are Library destinations, not playlist-shaped Hero proxies.
     library: [] };
@@ -1819,7 +1928,7 @@ async function loadStoredLevels(playlist, preview = true) {
 function selectPlaylist(playlist, initialSongId = null) {
   if (!playlist) return;
   // Presenters return their view object; only the catalog/controller owns playable maps.
-  if (!Array.isArray(playlist.maps)) playlist = [content.playlistOfTheDay, ...content.recommended,
+  if (!Array.isArray(playlist.maps)) playlist = [...(vertical.route === "home" && homeOffline() ? offline?.items ?? [] : []), content.playlistOfTheDay, ...content.recommended,
     ...state.premium.archive, ...state.premium.forYou.map((entry) => entry.playlist)].find((p) => p.id === playlist.id);
   if (!playlist || playlist.source === "loading") return;
   if (playlist.removed) return openRemovedPlaylist(playlist);
@@ -1893,6 +2002,8 @@ async function loadPlaylistProgress(playlist) {
 }
 // Three independent axes; knees belongs to game setup, never the six WorkoutModifiers.
 function previewChoices() {
+  // A downloaded workout can only play the mode its charts were saved in.
+  if (vertical.route === "preview" && vertical.playlist?.offline) return vertical.playlist.recipe.musicalVariants;
   const setup = getGameSetupSnapshot();
   // Clear stale On after sign-out/downgrade at the actual native preference owner,
   // not just in the row drawing. Entitled explicit choices survive Preview/runs.
@@ -1954,6 +2065,7 @@ function admitWorkout(choices) {
   return (choices.mode === "flow" && choices.lane === "off" && choices.knees !== true && !modified) || requirePaidWorkout();
 }
 async function selectMode(mode) {
+  if (vertical.playlist?.offline) { say("This downloaded workout plays in the mode it was saved in."); return; }
   if (vertical.busy || state.mode !== "menu" || game.getWorkoutModifiersSnapshot().locked || !["flow", "boxing", "mixed"].includes(mode)) return;
   if (mode !== "flow" && !requirePaidWorkout()) return;
   // A loaded playlist's mode remains a view choice; only Workout applies it.
@@ -1962,6 +2074,7 @@ async function selectMode(mode) {
   refreshRound5();
 }
 function selectPreviewLane(lane) {
+  if (vertical.playlist?.offline) { say("This downloaded workout plays in the mode it was saved in."); return; }
   if (vertical.busy || state.mode !== "menu" || game.getWorkoutModifiersSnapshot().locked || !menu.xr.active || !["off", "90", "360"].includes(lane)) return;
   if (!requirePaidWorkout()) return;
   vertical.previewLane = lane; vertical.error = "";
@@ -1969,6 +2082,7 @@ function selectPreviewLane(lane) {
   refreshRound5();
 }
 function selectPreviewKnees(on) {
+  if (vertical.playlist?.offline) { say("This downloaded workout plays in the mode it was saved in."); return; }
   if (vertical.busy || state.mode !== "menu" || game.getWorkoutModifiersSnapshot().locked) return;
   if (!requirePaidWorkout()) return;
   vertical.previewKnees = on === true;
@@ -2398,6 +2512,10 @@ function showRound5(route, supplied = null, actions = null) {
     return false;
   }
   background.hurry(route);
+  if (route === "home") {
+    void checkOffline();
+    if (dailyFailed() && !networkLost) retryDaily(); // The connection may have returned during a workout.
+  }
   // Consume a shared link only once, after normal setup, without starting a workout.
   if (route === "home" && pendingMusic) {
     void authReady.then(async () => {
@@ -2484,7 +2602,7 @@ function showRound5(route, supplied = null, actions = null) {
       void refreshHomeWeek();
       const render = route === "home" ? renderHomeV2 : renderWeeklyGoal;
       screen = render(kit, view, {
-        goal: () => showRound5("weekly-goal"), chooseDays: chooseGoal,
+        goal: () => showRound5("weekly-goal"), chooseDays: chooseGoal, retry: () => retryDaily(),
         homeActions: { heroChanged(id) {
           const p = [content.playlistOfTheDay, ...priorDailies(content)].find(item => item?.id === id);
           state.coverCache?.select(p?.coverVariants ?? (p?.cover ? undefined : p?.maps[0]?.coverVariants));
@@ -3097,7 +3215,7 @@ function onItem(item) {
     const r = /** @type {Record<string, any>} */ (state.lastResult);
     // A station has moved on: go back to it instead of replaying an old slot.
     if (r.playlist?.station) void openStation(r.playlist.station.id);
-    else if (r.map.library) void playDownloaded(r.map.library, item.xr, purpose);
+    else if (r.map.library && !r.playlist?.offline) void playDownloaded(r.map.library, item.xr, purpose);
     else if (r.total > 1 && purpose === "play") startRun(purpose, r.playlist, r.playlist.maps[0], item.xr, r.playlist.maps);
     else startRun(purpose, r.playlist, r.map, item.xr);
   };
@@ -3145,7 +3263,7 @@ async function startRun(purpose, playlist, map, xr, queue = [map]) {
   if (state.mode !== "menu" || !map || starting) return;
   vertical.claimAthlete?.();
   // Capture all three independent choices BEFORE calibration/theme can yield.
-  const choices = previewChoices();
+  const choices = playlist.offline ? playlist.recipe.musicalVariants : previewChoices();
   if (purpose === "play" && !admitWorkout(choices)) return;
   vertical.songAudioPreview?.stop();
   const snapshot = workoutPreparationSnapshot(playlist, choices);
@@ -3313,6 +3431,8 @@ async function playSong(run) {
       run.downloads?.delete(map);
       await playLibrarySong(run, selection, options, check, recipe);
       check();
+      // A song on its BeatSaver chart plays Flow in any run: saved as Boxing, it could not play again.
+      if (JSON.stringify(recipe) === JSON.stringify(run.recipe)) (run.playedFrom ??= new Map()).set(map, selection);
     });
     if (!owns()) return;
     run.preparation = null;
@@ -3551,6 +3671,7 @@ function backToMenu() {
       ...(workout && { leaderboard: leaderboardRun({ ...run, playlist }), completionId: run.completionId }) }) : undefined;
     // Home needs both the playlist credit and the song's points and calories.
     const pending = run.songPending ? Promise.all([finish, run.songPending]).then(([status]) => status) : finish;
+    if (sameOwner) rememberOfflineRun(run);
     if (sameOwner && !run.guest) {
       rememberRecent(pickerStorage(), run.workoutOwner, playlist, { partial, durationSec });
       const expected = run.songs.filter(song => song.end === 'completed').map(song => completionKey('song', song.map));
@@ -3749,6 +3870,8 @@ async function applyPlaylistTheme(playlist, xr, useTheme) {
     athleteTier: state.athleteTier, athleteThemeId: readAthleteThemeId(pickerStorage()),
     playInPlaylistTheme: useTheme ?? (picker ? readPlaylistThemeToggle(pickerStorage(), playlist.id) : true),
     catalog: themeCatalog, defaultThemeId: picker ? DEFAULT_THEME_ID : registry.current().id });
+  // A saved workout keeps the current world: a theme that cannot download would leave no menu.
+  if (playlist.offline) { state.theme = { ...resolved, themeId: registry.current().id }; return; }
   state.theme = resolved;
   if (resolved.themeId === registry.current().id || !registry.get(resolved.themeId)) return;
   await switcher.show(resolved.themeId);
@@ -3776,6 +3899,8 @@ async function applyAthlete(finish = null) {
   clearPreviewPreparation();
   vertical.previewAuthGeneration = (vertical.previewAuthGeneration ?? 0) + 1;
   state.athleteTier = auth.tier;
+  if (auth.athlete?.athleteId) try { pickerStorage()?.setItem(LAST_ACCOUNT_KEY, auth.athlete.athleteId); } catch { /* Storage unavailable. */ }
+  void checkOffline();
   completion.reset(musicIdentity());
   if (historyRoutes.includes(vertical.route) && !auth.athlete?.ageRequired) completion.ensure(musicIdentity());
   if (vertical.lastWorkout && vertical.lastWorkout.owner !== musicIdentity()) {
@@ -3987,7 +4112,7 @@ async function deleteAccountData() {
     clearCalories(pickerStorage(), id);
     if (vertical.profile?.owner === id) vertical.profile = null;
     try { pickerStorage()?.removeItem(iconKey(id)); } catch { /* Storage unavailable. */ }
-    try { pickerStorage()?.removeItem(recentKey(id)); } catch { /* Storage unavailable. */ }
+    try { pickerStorage()?.removeItem(recentKey(id)); pickerStorage()?.removeItem(offlineKey(id)); } catch { /* Storage unavailable. */ }
     videos.clear(id);
     vertical.account = null; vertical.deletionAthleteId = null;
     say(pending ? "Account deletion accepted; final identity closure is pending. Signing out…" : "Account deleted. Signing out…", 15000);

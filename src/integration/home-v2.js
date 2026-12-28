@@ -59,7 +59,9 @@ export function homeScreenModel(view) {
     return typeof day === 'boolean' ? day : null;
   });
   const completedDays = progress?.completedDays ?? (days.includes(null) ? null : days.filter(Boolean).length);
-  return { rows, initialPlaylistId: view.daily?.id ?? rows.flatMap(r => r.cards)[0]?.id ?? null,
+  return { rows, ...(view.offline && { offline: view.offline.kind === 'downloads'
+      ? { ...view.offline, items: view.offline.items.map(p => tile(p, false)) } : view.offline }),
+    initialPlaylistId: view.daily?.id ?? rows.flatMap(r => r.cards)[0]?.id ?? null,
     progress: { goalDays: progress?.goalDays ?? null, completedDays, level: progress?.level ?? null,
       points: progress?.points ?? null, days,
       lifetimeWorkoutMinutes: progress?.lifetimeWorkoutMinutes ?? null,
@@ -92,10 +94,11 @@ export function renderHomeV2(kit, initial, actions) {
     const body = createHomeScreen({ kit }, { model: homeScreenModel(view), actions: {
       openPlaylist(id, part, input) {
         if (removed || view.loading) return;
-        const playlist = [view.daily, ...(view.cards ?? []), ...(view.library ?? [])].find(p => p?.id === id);
+        const playlist = [view.daily, ...(view.offline?.items ?? []), ...(view.cards ?? []), ...(view.library ?? [])].find(p => p?.id === id);
         if (playlist) actions.selectPlaylist?.(playlist, part, input);
       },
       openFriends: (part, input) => actions.friends?.(undefined, part, input),
+      retry: () => { if (!removed) actions.retry?.(); },
       ...actions.homeActions,
     } });
     return { get parts() { return body.parts; }, reveal: options => body.reveal(options), remove: () => { removed = true; body.remove(); },
