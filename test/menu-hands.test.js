@@ -48,7 +48,7 @@ test('Demo menu Close does not dwell-select the restored Home card before footer
   const f = fixture(t);
   const card = f.hands.targets[0];
   const source = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
-  const open = vm.runInNewContext(`(${source.slice(source.indexOf('function openDemoMenu('), source.indexOf('function showMouseNotice('))})`, {
+  const open = vm.runInNewContext(`(${source.slice(source.indexOf('function openDemoMenu('), source.indexOf('function requestRecalibration('))})`, {
     menu: { hands: f.hands }, round5Host: { active: true }, state: { mode: 'menu' },
     modalPopup(_, options) {
       card.disabled = true;

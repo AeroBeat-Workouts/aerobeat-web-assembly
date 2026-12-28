@@ -20,7 +20,7 @@ import { isBodyMetricsProfile } from '@aerobeat/web-input';
 import { isXrBodyMetrics } from '../src/xr-body-metrics.js';
 import { createCalibrationProfile, GUEST_CALIBRATION_KEY } from '../src/integration/calibration-profile.js';
 import * as activity from '../src/activity-calories.js';
-import { MOUSE_WORKOUT_TOAST, profileIcon } from '@aerobeat/web-ui/menu-kit';
+import { profileIcon } from '@aerobeat/web-ui/menu-kit';
 import { profileChoices } from '../src/integration/profile-choices.js';
 import { ONBOARDING_V2_ROUTES } from '../src/integration/onboarding-v2.js';
 import { buildIdentityText } from '../src/integration/build-identity.js';
@@ -390,6 +390,7 @@ function fixture({storage, search = ''} = {}) {
     background: { hurry() {} }, readNow: path => context.auth.api.request(path),
     backgroundRead: path => context.auth.api.request(path),
     calibrationProfile, starting: false, authReady: Promise.resolve(),
+    setCvReadoutXr: null, networkLost: false, offlineOpening: { store() {}, pause() {} },
     calibrationUi: { complete: true, busy: false, recalibrating: false, error: '', status: '', generation: 0,
       lastPoll: 0, requestKey: null, native: nativeCalibration, enteredInput: 'webcam',
       returning: true, framingOk: false, inGame: false },
@@ -1408,17 +1409,13 @@ test('Demo menu retains emulator and forgets only input across reload', () => {
   assert.equal(createCalibrationProfile({storage, native:{}}).inputMode(), null);
 });
 
-test('Mouse enters Home without calibration, keeps browsing and blocks Preview, catalog and downloaded workouts', async () => {
+for (const mode of ['mouse', 'touch']) test(`${mode} enters Home directly and admits Preview, catalog and downloaded workouts without calibration`, async () => {
   const data = new Map([['theme','winter'], ['calibration','saved']]);
   const storage = {getItem:key => data.get(key), setItem:(key,value) => data.set(key,value), removeItem:key => data.delete(key)};
   const {context:c, calls, part, daily} = fixture({storage});
   Object.assign(c.calibrationUi, {complete:false, enteredInput:null, requestKey:null, native:null, returning:false});
-  c.MOUSE_WORKOUT_TOAST = MOUSE_WORKOUT_TOAST;
-  const notices = [];
-  c.showMenuToast = (kit, message) => {
-    assert.equal(kit, c.round5Host.kit);
-    notices.push(message);
-  };
+  c.arDevice = {kind: () => mode === 'touch' ? 'handheld' : 'desktop'};
+  c.showMenuToast = (_, text) => assert.fail(text);
   c.modalPopup = () => assert.fail('mouse workout notice must not block browsing');
   const press = name => {
     assert.ok(part(name), `${name}: ${calls.findLast(([key]) => key === 'say')?.[1]}`);
@@ -1426,23 +1423,27 @@ test('Mouse enters Home without calibration, keeps browsing and blocks Preview, 
   };
   c.probe.showRound5('setup');
   press('setup-mouse');
-  assert.equal(c.round5Host.route, 'setup-mouse');
-  press('back');
-  assert.equal(c.round5Host.route, 'setup');
-  press('setup-mouse'); press('mouse-next');
+  assert.equal(c.vertical.pointerMode, mode);
   assert.equal(c.round5Host.route, 'home');
   assert.equal(c.calibrationUi.complete, false);
   assert.equal(c.calibrationProfile.inputMode(), 'webcam', 'remembered device remains untouched');
   assert.equal(calls.some(([key,value]) => key === 'webcam-capture' && value), false);
-  for (const prefix of ['async function startRun(', 'async function playDownloaded(']) {
+  c.vertical.playlist = daily;
+  c.probe.showRound5('preview'); press('preview-workout-cta');
+  assert.ok(calls.some(([key]) => key === 'play'), 'Preview starts a workout');
+  const played = [];
+  c.createRunRecipe = createRunRecipe;
+  c.applyPlaylistTheme = async () => {};
+  c.apiContent = { ...c.apiContent, playlistStarted() {} };
+  c.playSong = async run => played.push(run.settings.modifiers.oneHanded);
+  for (const prefix of ['async function closeCalibrationForPlay(', 'async function startRun(', 'async function playDownloaded(']) {
     const start = source.indexOf(prefix);
     vm.runInContext(source.slice(start, source.indexOf('\n}', start) + 2), c);
   }
-  c.vertical.playlist = daily;
-  c.probe.showRound5('preview'); press('preview-workout-cta');
   await c.startRun('play', daily, daily.maps[0], false);
   await c.playDownloaded({collectionId:'downloaded', packageId:'package', title:'Song'}, false);
-  assert.deepEqual(notices, Array(3).fill('Workouts require webcam or VR'));
+  const hand = mode === 'mouse' ? 'right' : null;
+  assert.deepEqual(played, [hand, hand]);
   assert.equal(c.round5Host.route, 'preview');
   assert.equal(data.has('aerobeat.mouseMenu.v1'), false);
   data.set('aerobeat.mouseMenu.v1', '1'); // Existing browsers may still have the old flag.
@@ -1463,12 +1464,46 @@ test('Mouse enters Home without calibration, keeps browsing and blocks Preview, 
   c.probe.showRound5('home'); assert.equal(c.round5Host.route, 'home');
 });
 
-test('host binds all seven public onboarding routes to actual actions without manufacturing native readiness', () => {
+test('mouse hand stays session-only and other saved input preferences survive comfort edits', () => {
+  const {context:c} = fixture();
+  const values = new Map();
+  c.pickerStorage = () => ({getItem:key => values.get(key), setItem:(key,value) => values.set(key,value)});
+  c.state.athleteTier = 'paid';
+  c.vertical.previewModifiers = {oneHanded:null, mirror:true};
+  c.vertical.pointerMode = 'mouse';
+  c.probe.selectPreviewModifier('oneHanded', 'left');
+  c.probe.selectPreviewModifier('oneHanded', null);
+  c.probe.selectPreviewModifier('noBombs', true);
+  assert.equal(c.previewModifiers().oneHanded, 'left');
+  assert.equal(c.previewModifiers().mirror, false);
+  const saved = c.readPreviewChoices().modifiers;
+  assert.equal(saved.oneHanded, null);
+  assert.equal(saved.mirror, true);
+  assert.equal(saved.noBombs, true);
+});
+
+test('host passes the selected pointer mode only to flat play', async () => {
+  const {context:c} = fixture();
+  const start = source.indexOf('async function playLibrarySong(');
+  vm.runInContext(source.slice(start, source.indexOf('\n}', start) + 2), c);
+  c.applyRunAuthoredSelection = async () => {};
+  c.songBoard = () => null;
+  const received = [];
+  c.game.playInHosted = (_, __, options) => received.push(options.pointerMode);
+  c.game.playInHostedVr = (_, __, options) => received.push(options.pointerMode);
+  for (const [pointerMode, xr] of [['mouse', false], ['touch', false], [undefined, false], [null, true]]) {
+    c.vertical.pointerMode = pointerMode;
+    await c.playLibrarySong({purpose:'play', playlist:{}, xr}, {}, {onProgress() {}}, () => {});
+  }
+  assert.deepEqual(received, ['mouse', 'touch', null, undefined]);
+});
+
+test('host binds all six public onboarding routes to actual actions without manufacturing native readiness', () => {
   const { context: c, calls } = fixture();
   const actions = { action() {}, cancel() {}, pick() {}, more() {}, toggle() {}, save() {} };
   const view = { month: 1, day: null, year: 2000, names: ['Existing#1234'], checked: false };
   const expected = { setup: ['selectInput', 'signIn', 'switchAccount'], 'setup-webcam': ['allowCamera', 'retry', 'back', 'continue'],
-    'setup-vr': ['enterVr', 'back'], 'setup-mouse': ['back', 'continue'], birthday: ['action', 'cancel'], handle: ['pick', 'more', 'cancel'], rights: ['toggle', 'save', 'cancel'] };
+    'setup-vr': ['enterVr', 'back'], birthday: ['action', 'cancel'], handle: ['pick', 'more', 'cancel'], rights: ['toggle', 'save', 'cancel'] };
   for (const route of ONBOARDING_V2_ROUTES) {
     c.probe.showRound5(route, view, actions);
     const rendered = calls.filter(call => call[0] === 'onboarding-render' && call[1] === route).at(-1);

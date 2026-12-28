@@ -73,7 +73,7 @@ import { radioCoverStyle, radioCoverVariants } from "./radio-covers.js";
 import { stationPreviewModel } from "@aerobeat/web-ui/screens";
 import { LIVE_ENTRY, RADIO_SLOT } from "../live-entry.js";
 import { chartReadiness, createSearchController } from "./search-controller.js";
-import { createTextEntry, setTheme, themeWorlds, MOUSE_WORKOUT_TOAST, profileIcon } from "@aerobeat/web-ui/menu-kit";
+import { createTextEntry, setTheme, themeWorlds, profileIcon } from "@aerobeat/web-ui/menu-kit";
 import { renderOnboardingV2, ONBOARDING_V2_ROUTES } from "./onboarding-v2.js";
 import { accountSummarySpec } from "./round5-primary.js";
 import { ISSUE_CHOICES, playlistIssueContext, issueFormUrl } from "./round5-issue.js";
@@ -742,7 +742,7 @@ function flatGameView(snapshot) {
     canEnd: gameRunActive(run, run.map) && !flatUi.busy && !run.exiting,
     controlsBusy: Boolean(flatUi.busy || run.exiting),
     canNextSong: navigation && Boolean(run.queue[run.position + 1]),
-    canRecalibrate: paused && !flatUi.busy && !run.exiting && !run.preparation &&
+    canRecalibrate: paused && vertical.input !== "mouse" && !flatUi.busy && !run.exiting && !run.preparation &&
       typeof game.requestPausedBodyCalibration === "function" && typeof game.advancePausedBodyCalibration === "function" &&
       typeof game.cancelPausedBodyCalibration === "function" && game.canRequestPausedBodyCalibration?.() === true,
     volume: menuVolume(mix),
@@ -1523,13 +1523,8 @@ function openDemoMenu(event, label, href) {
   } });
 }
 
-function showMouseNotice() {
-  showMenuToast(round5Host.kit, MOUSE_WORKOUT_TOAST);
-}
-
 function requestRecalibration() {
-  if (state.mode !== "menu" || calibrationUi.busy) return;
-  if (vertical.input === "mouse") { showMouseNotice(); return; }
+  if (state.mode !== "menu" || calibrationUi.busy || vertical.input === "mouse") return;
   const input = calibrationUi.enteredInput ?? calibrationProfile.inputMode();
   if (!input) { showRound5("setup"); return; }
   try { calibrationProfile.clearMode(input === "vr" ? "xr" : "webcam"); }
@@ -2066,14 +2061,13 @@ function previewModifiers() {
   if (!paidWorkoutAccess() && Object.entries(free).some(([key, value]) => vertical.previewModifiers?.[key] !== value)) vertical.previewModifiers = { ...vertical.previewModifiers, ...free };
   const modifiers = { ...current, beatEffects: state.beatEffects, noObstacles: Boolean(current.noObstacles) || getGameSetupSnapshot().obstaclesEnabled === false, ...vertical.previewModifiers, seated: false, locked: current.locked };
   if (vertical.pointerMode === "mouse") {
-    modifiers.oneHanded = modifiers.oneHanded === "left" ? "left" : "right";
+    modifiers.oneHanded = vertical.mouseHand ?? "right";
     modifiers.mirror = false;
   }
   return modifiers;
 }
 // Music is free; only the requested workout features require a paid account.
 function admitWorkout(choices) {
-  if (vertical.input === "mouse") { showMouseNotice(); return false; }
   const modifiers = previewModifiers();
   if (modifiers.locked) { say("Finish or exit the current workout before starting another."); return false; }
   // Lane charts use native XR equipment and renderer pivots. A retained Preview
@@ -2118,7 +2112,12 @@ function selectPreviewModifier(key, value) {
   if (vertical.pointerMode === "mouse" && (key === "mirror" || (key === "oneHanded" && !["left", "right"].includes(value)))) return;
   if (key === "beatEffects" && typeof value !== "boolean") return;
   if (!["oneHanded", "beatEffects", "noObstacles", "noBombs", "earlySpawn"].includes(key) && !requirePaidWorkout()) return;
-  const { locked, ...current } = previewModifiers();
+  // Keep mouse-only hand and mirror overrides out of the other inputs' saved choices.
+  if (vertical.pointerMode === "mouse" && key === "oneHanded") {
+    vertical.mouseHand = value;
+    vertical.error = ""; refreshRound5(); return;
+  }
+  const { locked, ...current } = vertical.pointerMode === "mouse" ? vertical.previewModifiers ?? {} : previewModifiers();
   vertical.previewModifiers = { ...current, [key]: value };
   if (key !== "beatEffects") try { savePreviewChoices(); } catch { /* Keep the session choice when storage is blocked. */ }
   if (key === "beatEffects") {
@@ -2279,7 +2278,7 @@ function parkMenuGameplayWorld() {
   const now = performance.now();
   if (now - menuParkCheckedAt < 500) return;
   menuParkCheckedAt = now;
-  if (starting || state.mode !== "menu" || vertical.input === "mouse" || game.isConnected === false || !game.graph || !menu?.app || !menu.context?.camera) return;
+  if (starting || state.mode !== "menu" || game.isConnected === false || !game.graph || !menu?.app || !menu.context?.camera) return;
   game.parkRendererInHost?.(game.graph, { app: menu.app, camera: menu.context.camera, parent: menu.rig });
 }
 /** la63h: which queued songs have no generated selected variant yet. GET-only,
@@ -2329,7 +2328,7 @@ function previewReadinessView(playlist, queue, choices) {
     missing, limited: readiness.limited };
 }
 function syncPreviewPreparation() {
-  const target = vertical.input === "mouse" || !round5Host?.active || game.isConnected === false ? null : speculativeFirstSong();
+  const target = !round5Host?.active || game.isConnected === false ? null : speculativeFirstSong();
   const { playlist, map } = target ?? {};
   if (!target || !map || map.library) {
     clearPreviewPreparation(); return;
@@ -3248,7 +3247,7 @@ function previewPlaylist() {
 
 async function closeCalibrationForPlay(xr) {
   // VR setup releases its own tracker after measurement. Never reopen it from Play.
-  if (xr) return true;
+  if (xr || vertical.input === "mouse") return true;
   if (calibrationUi.busy) return false;
   game.setWebcamCalibrationCaptureEnabled(false);
   if (calibrationProfile.inputMode() !== "webcam") { chooseCalibrationInput("webcam"); return false; }
@@ -3496,6 +3495,7 @@ async function playLibrarySong(run, selection, options, check, recipe = run.reci
   const host = { app: menu.app, camera: menu.context.camera, parent: menu.rig, theme: menu.theme };
   const afterCompletedSong = run.afterCompletedSong === true; run.afterCompletedSong = false; // Not for Restart.
   const playOptions = { ...options, purpose: run.purpose, awaitReady: true, afterCompletedSong };
+  if (!run.xr) playOptions.pointerMode = vertical.pointerMode ?? null;
   const songId = run.playlist.station ? undefined : songBoard(run.playlist, run.map)?.id;
   const eligible = run.purpose === 'play' && songId &&
     (run.guest ? !auth.athlete || run.accountUnknown : auth.athlete && run.calorieOwner === dataAccountId());
