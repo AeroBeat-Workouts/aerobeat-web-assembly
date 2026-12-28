@@ -3904,6 +3904,8 @@ async function applyAthlete(finish = null) {
   clearPreviewPreparation();
   vertical.previewAuthGeneration = (vertical.previewAuthGeneration ?? 0) + 1;
   state.athleteTier = auth.tier;
+  // Drop another account's weight from the game before any awaited work (savedWeight checks the owner).
+  syncGameWeight();
   if (auth.athlete?.athleteId) try { pickerStorage()?.setItem(LAST_ACCOUNT_KEY, auth.athlete.athleteId); } catch { /* Storage unavailable. */ }
   void checkOffline();
   completion.reset(musicIdentity());
@@ -4320,7 +4322,8 @@ async function writeWeight(method) {
     if (weightServiceUnavailable(result)) { await unavailable(); return; }
     const { status, body } = result;
     const saved = ownWeight(body?.weight);
-    if (status !== 200 || (method === "PUT" ? !saved : body?.weight !== null)) throw new Error(method === "PUT" ? "Missing saved weight" : "Weight was not cleared");
+    // A deployed endpoint's malformed answer is a real error, not "coming soon": give it a status.
+    if (status !== 200 || (method === "PUT" ? !saved : body?.weight !== null)) throw Object.assign(new Error(method === "PUT" ? "Missing saved weight" : "Weight was not cleared"), { status });
     state.weight = saved && owner ? { owner, ...saved } : null;
     syncGameWeight();
     await showAccountPlace();

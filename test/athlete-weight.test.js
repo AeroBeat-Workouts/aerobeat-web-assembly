@@ -171,3 +171,21 @@ test('weight clear before the service exists keeps the loaded value and says so'
   assert.deepEqual(c.savedWeight(), { kg: 80, unit: 'kg' });
   assert.deepEqual(c.events.at(-1), ['say', 'Weight saving is coming soon.']);
 });
+
+test('a deployed endpoint answering 200 without a weight is an editor error, not "coming soon"', async () => {
+  const c = controller([{ status: 200, body: { athleteId: 'one' } }, { status: 200, body: {} }]);
+  await c.editWeight();
+  const actions = c.weightActions();
+  actions.change('72'); actions.toggle(); actions.save();
+  await new Promise(r => setTimeout(r, 0));
+  assert.match(c.updates.at(-1).weightEdit.error, /Could not save your weight \(Missing saved weight\)/);
+  assert.equal(c.events.some(e => e[0] === 'say'), false);
+  assert.equal(c.savedWeight(), null);
+});
+
+test('applyAthlete drops the previous account weight from the game before awaited work', () => {
+  const start = app.indexOf('async function applyAthlete(');
+  const body = app.slice(start, app.indexOf('\n}\n', start));
+  const sync = body.indexOf('syncGameWeight();');
+  assert.ok(sync > 0 && sync < body.indexOf('await '), 'syncGameWeight runs before the first await');
+});
