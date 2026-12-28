@@ -438,13 +438,15 @@ async function resolveSongJob(api, song, ports, selector, via, initialPick) {
   }
 }
 
-/** Yield before the remaining main-thread metadata pass on both network and cache hits.
+/** Read a song package's metadata, in the page's worker when it has one.
  * @param {string} jsonText @param {AbortSignal} [signal] */
 async function parseSongPackage(jsonText, signal) {
   const scheduler = /** @type {{scheduler?: {yield?: () => Promise<void>}}} */ (/** @type {unknown} */ (globalThis)).scheduler;
   if (typeof scheduler?.yield === 'function') await songPreparationWait(scheduler.yield(), signal);
   const parsed = performance.now();
-  const body = obj(JSON.parse(jsonText));
+  // Set by the integration page (song-package.js). No answer, also for bad JSON, reads it here.
+  const read = /** @type {any} */ (globalThis)[Symbol.for('aerobeat.web-assembly.song-package')];
+  const body = obj((read && await songPreparationWait(read(jsonText), signal)) ?? JSON.parse(jsonText));
   songPrepMeasure('parse', parsed);
   return body;
 }
