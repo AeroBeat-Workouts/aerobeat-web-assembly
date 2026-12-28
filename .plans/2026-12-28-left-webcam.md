@@ -1,6 +1,12 @@
 # Desktop Left webcam: start once and reach Boxing targets
 
-In progress. Owner pico/session-4e2252c4-e0db-4ca7-acbe-f683be732275, assigned by bb75 at 7:56 AM ET Dec 28. P1 30xyy and 4hx67. Next: verify both arms on combined Latest after Daily and b30vb. Derrick approved guard placement at 9:02 AM ET. bb75 authorized only the combined replay. Sent 81cf isolated Assembly 0d8fdfe50 and final renderer 4151e52 (mp25v → e7ixq.2 → guards), notified 35d5. Stop for bb75 if the replay changes product behavior or diff. After integration check Latest Left and Right guard scoring with only that arm and one matching shield, plus the paired control.
+In progress. Owner pico/session-4e2252c4-e0db-4ca7-acbe-f683be732275, assigned by bb75 at 7:56 AM ET Dec 28. P1 30xyy and 4hx67. Functional checks passed on combined Latest. Fresh reviewer 8e13342c-13a1-4bc3-b06f-8960f40620a0 confirmed placement and emulated VR scoring. Next: compare one full desktop and one full emulated VR frame at fixed time and input. Animated captures do not establish pixel identity. Derrick approved guard placement at 9:02 AM ET. bb75 authorized only the combined replay. Sent 81cf isolated Assembly 0d8fdfe50 and final renderer 4151e52 (mp25v → e7ixq.2 → guards), notified 35d5. Stop for bb75 if the replay changes product behavior or diff. After integration check Latest Left and Right guard scoring with only that arm and one matching shield, plus the paired control.
+
+## Installed guard comparison, 1:48 PM ET
+
+On Chip, Latest and stage 1d806670d both loaded CfBZcxfX. Left, Right and paired guards passed all 12 desktop and emulated VR runs without page errors. Only the selected controller(s) moved to the target. Each of the six VR runs scored Great on the first guard. The desktop camera held a T-pose, so it checks glove and shield placement, not hits. Two desktop captures recorded misses and four ended before judgment. No physical headset was used.
+
+Evidence: ../guards-CfBZcxfX/{current,stage}-{left,right,both}-{flat,vr}-boxing*. The 27 matched frame pairs were not time-locked. At most 4.204% of pixels changed by more than 25/255 in any channel. The largest difference was the rotating Right shield at contact. Raw non-identical pixels ranged from 8.071% to 37.042%. See ../guard-diff28.py.
 
 ## Guard contact, 8:57 AM ET
 
