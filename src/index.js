@@ -106,6 +106,7 @@ import { createWebcamPauseHold } from "./webcam-pause-hold.js";
 import { createStickPauseHold } from "./stick-pause-hold.js";
 import { canonicalEquipmentConfigIdentityInput, canonicalEquipmentConfigJson, serializeEquipmentConfigYaml, validateEquipmentConfig } from "./equipment-config.js";
 import { equipmentConfigDefaults } from "./equipment-config-defaults.js";
+import { bindPointerWorkout } from "./pointer-workout.js";
 import { testEquipmentInput, testEquipmentMouseHands, visualTestProductionInput } from "./test-equipment-authoring.js";
 import { createXrCaptureRecorder } from "./xr-capture.js";
 import { createCaptureSink } from "./capture-upload.js";
@@ -1079,6 +1080,8 @@ export class AeroGame extends HTMLElement {
     options.signal?.throwIfAborted();
     const wait = (operation) => options.signal ? abortablePreparation(operation, options.signal) : operation;
     const xrInput = purpose === "play" && options.input === "xr";
+    const pointerMode = purpose === "play" && this.hostedFlat?.pointerMode;
+    const webcamPlay = purpose === "play" && !xrInput && !pointerMode;
     this.assertConnected();
     if (purpose === "play") this.rebindAuthoredSelectionToLoadedSibling?.();
     if (this.authoredTransitionSelection?.packageId === this.graph.content.getSnapshot().packageId) {
@@ -1239,13 +1242,13 @@ export class AeroGame extends HTMLElement {
         }
         this.liveStation = liveEntry ? { positionSeconds: liveEntryMs / 1000, atMs: performance.now() } : null;
         this.livePartialPosted = false;
-        const resources = purpose === "visual_test" || xrInput ? Object.freeze(["audio"]) : Object.freeze(["camera", "audio"]);
+        const resources = webcamPlay ? Object.freeze(["camera", "audio"]) : Object.freeze(["audio"]);
         const leaseBefore = aeroGameMediaLeaseCoordinator.snapshot();
         const leaseAfter = await aeroGameMediaLeaseCoordinator.requestActionResources(participant, resources);
         mediaLeaseGeneration = leaseAfter.generation; mediaLeaseAcquired = leaseAfter.generation !== leaseBefore.generation;
         if (ownershipBailed || checkOwnership()) return this.getSnapshot();
         graph.gameplay.setLeaseSnapshot(aeroGameMediaLeaseCoordinator.snapshot());
-        if (purpose === "play" && !xrInput) {
+        if (webcamPlay) {
           retainedCameraBefore = graph.video.getRetainedCameraStream();
           if (!retainedCameraBefore) {
             cameraAcquisitionAttempted = true;
@@ -1283,6 +1286,12 @@ export class AeroGame extends HTMLElement {
         graph.gameplay.setLeaseSnapshot(aeroGameMediaLeaseCoordinator.snapshot());
         this.sessionStartRequested = true; this.activeSessionAction = action; gameplayStartAttempted = true;
         this.sessionInputKind = xrInput ? "xr" : "camera";
+        if (pointerMode) {
+          const owner = this.hostedFlat;
+          owner.pointer?.dispose();
+          const hand = activeWorkoutHand(graph.content.getSnapshot().selectedVariant?.modifierIds ?? []);
+          owner.pointer = bindPointerWorkout(owner.app.graphicsDevice.canvas, graph.renderer, pointerMode, hand, this.sessionGeneration);
+        }
         if (this.xrPresentation) {
           this.xrPresentation.playCalibrationId = null; this.xrPresentation.tposeSinceMs = null; this.xrPresentation.lostSinceMs = null;
           this.xrPresentation.hostedStart = Boolean(this.hostedVr && xrInput);
@@ -1309,7 +1318,7 @@ export class AeroGame extends HTMLElement {
           : this.activeGameplayConfiguration?.resolvedEvents) : null;
         this.webcamPlayCaptureGeneration = needsWebcamMeasurement ? sessionGeneration : null;
         if (adaptivePlan && adaptiveSiblings) this.beginAdaptiveSong(graph, adaptivePlan, adaptiveSiblings, sessionGeneration);
-        if (purpose === "play" && !xrInput) this.beginPlayMovementRecording(graph);
+        if (webcamPlay) this.beginPlayMovementRecording(graph);
         else { this.endPlayMovementRecording("stopped", true); this.playMovementRecorder = null; this.playMovementRecordingSessionGeneration = -1; }
         this.startFrameLoop(); this.syncContentPlayback();
         this.publish("session_changed");
@@ -1402,11 +1411,11 @@ export class AeroGame extends HTMLElement {
     let mediaLeaseGeneration = null; let mediaLeaseAcquired = false; let mediaActivated = false; let gameplayResumed = false; let resumeCommitted = false; let operationError = null;
     try {
       const leaseBefore = aeroGameMediaLeaseCoordinator.snapshot();
-      const leaseAfter = await aeroGameMediaLeaseCoordinator.requestActionResources(participant, visualTest || xrInput ? Object.freeze(["audio"]) : Object.freeze(["camera", "audio"]));
+      const leaseAfter = await aeroGameMediaLeaseCoordinator.requestActionResources(participant, visualTest || xrInput || this.hostedFlat?.pointer ? Object.freeze(["audio"]) : Object.freeze(["camera", "audio"]));
       mediaLeaseGeneration = leaseAfter.generation; mediaLeaseAcquired = leaseAfter.generation !== leaseBefore.generation;
       if (!this.isSessionCurrent(sessionGeneration, connectionGeneration, graph) || document.hidden) return this.getSnapshot();
       graph.gameplay.setLeaseSnapshot(aeroGameMediaLeaseCoordinator.snapshot());
-      if (!visualTest && !xrInput) {
+      if (!visualTest && !xrInput && !this.hostedFlat?.pointer) {
         const borrowedPauseFeed = this.hostedFlat && graph.cv.running && this.activeCvSource && !this.videoElement().paused;
         if (!borrowedPauseFeed) {
           if (retainedCameraBefore) { this.attachRetainedCamera(); mediaActivated = true; await graph.video.play(this.videoElement()); }
@@ -3991,9 +4000,11 @@ export class AeroGame extends HTMLElement {
       this.syncKneeCalibrationRequirement(graph);
       const visualTest = graph.gameplay.getSnapshot().session.purpose === "visual_test";
       const xrPlay = !visualTest && this.sessionInputKind === "xr";
+      const pointer = this.hostedFlat?.pointer;
+      const webcamPlay = !visualTest && !xrPlay && !pointer;
       let freshPlayPose = false;
       let movementSurface = null;
-      if (!visualTest && !xrPlay) {
+      if (webcamPlay) {
         const surface = graph.video.describeSurface(this.videoElement()); this.updateCameraIdentity(surface); movementSurface = surface; this.playMovementCameraSurface = surface;
         const frame = graph.cv.getLatestPoseFrame();
         if (frame && frame.timestampMs !== this.latestPoseTimestampMs) {
@@ -4033,7 +4044,7 @@ export class AeroGame extends HTMLElement {
           if (this.stickPauseHold.advance(xr?.session?.inputSources, enabled, frameNow)) {
             void this.pause().catch(error => this.handleError(error));
           }
-        } else this.updateWebcamPauseHold(graph, frameNow);
+        } else if (webcamPlay) this.updateWebcamPauseHold(graph, frameNow);
         const audioStatus = graph.audio.getStatus();
         // A native lead handoff freezes the real clock while metadata/seek/play
         // settle. Keep the existing advance barrier without inventing playing
@@ -4055,7 +4066,7 @@ export class AeroGame extends HTMLElement {
           // Only automatic-feedback OFF admits its evidence to production scoring.
           const productionTestFrame = this.testAutomaticFeedbackEnabled === false ? sampledTestFrame : null;
           const xrPlayFrame = xrPlay ? this.xrPlayFrame(graph, prospectiveSession, frameNow, audioClock) : null;
-          const input = visualTest ? productionTestFrame?.input : xrPlay ? xrPlayFrame?.input : graph.input.getSnapshot();
+          const input = visualTest ? productionTestFrame?.input : xrPlay ? xrPlayFrame?.input : pointer ? pointer.sample(Math.max(frameNow, beforeAdvance.timestampMs ?? 0)) : graph.input.getSnapshot();
           const poseInput = visualTest ? (sampledTestFrame?.preview ?? testEquipmentInput(this.testEquipmentMouseHand, this.testEquipmentPointerPosition)) : input;
           const measuredTimestampMs = !visualTest && Number.isFinite(input?.latestEvidence?.measurementTimestampMs) ? Number(input.latestEvidence.measurementTimestampMs) : frameNow;
           const advanceTimestampMs = Math.max(frameNow, measuredTimestampMs, Number(productionTestFrame?.timestampMs ?? 0), Number(beforeAdvance.timestampMs ?? 0));
@@ -4063,7 +4074,7 @@ export class AeroGame extends HTMLElement {
           // Built on demand: XR poses come from the controllers and never read it (renderGameplay builds the drawn frame).
           let builtPoseFrame = null;
           const poseFrame = () => builtPoseFrame ??= this.rendererFrame(prospectiveSession === beforeAdvance ? null : authoredFrameSongMs(beforeAdvance, audioClock));
-          if (!visualTest && !xrPlay) poseFrame(); // Play recording needs the pre-advance time.
+          if (webcamPlay) poseFrame(); // Play recording needs the pre-advance time.
           frameEquipmentPoses = this.resolveEquipmentPoses(graph, prospectiveSession, poseInput, poseFrame);
           this.currentEquipmentPoses = frameEquipmentPoses;
           if (live) scheduleLiveGo(graph.gameplay, audioClock, this.renderEventIndex?.guidanceTimeline);
@@ -4102,7 +4113,7 @@ export class AeroGame extends HTMLElement {
           this.songFever?.observe(graph.gameplay.getSnapshot());
           if (this.xrPresentation) this.pulseXrHits(graph, judgementsBefore, hazardOutcomesBefore);
           muffleNewBombContacts(graph.hazardMuffle, graph.gameplay.getSnapshot(), hazardOutcomesBefore);
-          if (!visualTest && !xrPlay) {
+          if (webcamPlay) {
             const resultState = graph.gameplay.getSnapshot().session.state;
             const recorded = this.playMovementFrameContext(graph, advanceTimestampMs, input, movementSurface);
             if (recorded) this.playMovementRecorder.record({ ...recorded, clock: audioClock, equipmentPoses: equipmentMode === null ? null : advanceEquipmentPoses, renderTimelineMs: Number(builtPoseFrame?.nowMs ?? audioClock.positionSeconds * 1000), sessionState: beforeAdvance.state, resultState });
@@ -4397,9 +4408,10 @@ export class AeroGame extends HTMLElement {
     this.hostedXrHudVisible = true;
     graph.renderer.setFeedbackTextVisible?.(true);
     this.removeAttribute?.("data-hosted-native-hud-hidden");
-    const owner = { ...host, purpose, preparing: true };
+    const pointerMode = purpose === "play" && ["mouse", "touch"].includes(options.pointerMode) ? options.pointerMode : null;
+    const owner = { ...host, purpose, pointerMode, preparing: true };
     this.hostedFlat = owner; this.hostedAttachSessionGeneration = this.sessionGeneration;
-    this.webcamSongChange = options.afterCompletedSong === true && purpose === "play" ? { graph, cameraIdentity: this.lastCameraIdentity, waitingSinceMs: null } : null;
+    this.webcamSongChange = !pointerMode && options.afterCompletedSong === true && purpose === "play" ? { graph, cameraIdentity: this.lastCameraIdentity, waitingSinceMs: null } : null;
     const active = () => this.hostedFlat === owner && !signal.aborted;
     let readinessOwner = null;
     try {
@@ -4764,6 +4776,7 @@ export class AeroGame extends HTMLElement {
     this.removeAttribute?.("data-hosted-native-hud-hidden");
     if (!this.hostedVr && !this.hostedFlat) return;
     this.hostedFlat?.portraitCamera?.dispose();
+    this.hostedFlat?.pointer?.dispose();
     this.hostedFlat?.disposeFloorJoin?.();
     this.hostedVr?.removeVisibility?.();
     this.hostedVr = null; this.hostedFlat = null; this.hostedCompletedAtMs = null; this.hostedCompletion = null;
@@ -7635,6 +7648,7 @@ export class AeroGame extends HTMLElement {
 
   teardown(finalState) {
     this.hostedFlat?.portraitCamera?.dispose();
+    this.hostedFlat?.pointer?.dispose();
     this.hostedFlat?.disposeFloorJoin?.();
     this.hostedFlat = null;
     this.libraryObserver?.disconnect(); this.libraryObserver = null; this.libraryListing = null;

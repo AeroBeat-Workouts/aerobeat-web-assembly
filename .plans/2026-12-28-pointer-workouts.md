@@ -4,6 +4,10 @@ In progress. Derrick approved December 28 at 2:29 PM ET. Owner and acceptance tr
 
 UI coder e5be3b1a-5a6d-4e1b-8bff-b31982d13096 verified running: remove setup warning and restrict mouse Preview to Left or Right on feat/pointer28-ui. Lead owns assembly and actual game checks. Worker settled: 5078723, tree c829dda3, clean and pushed. Supplier contract passed 1/1. Pinned in assembly; onboarding, free comfort and Preview model tests passed 79/79. Mouse forces one arm in Preview; touch allows Off. Hosted gameplay and real-build checks remain open.
 
+Host coder ba204cb0-0f3d-43f6-bed4-11581e7cb0c6 verified running: connect workout admission and playOptions.pointerMode, replace obsolete mouse warning tests and repair menu-hands boundary. Lead owns runtime input and scoring integration.
+
+Runtime checkpoint: hosted Play samples projected mouse/touch wrists through the shared evidence contract. Five source tests passed for split ownership, crossing, cancellation, disposal and selected-arm movement. Initial development build 2i420vgr compiled before the playlist webcam handoff exclusion. Rebuild after host changes for real browser checks. No athlete-flow pass yet.
+
 ## Goal and tasks
 1. Trace setup, Preview and live workout input. Remove the browse-only restriction without changing account checks.
 2. In the shared UI and assembly, require Left or Right for mouse (default Right). On portrait touch, let both fingers control their respective halves simultaneously, or use the whole screen for the selected arm. Drive actual sabers, gloves and guards. No changes to scoring, tracking, streaks, calories, webcam or VR.
