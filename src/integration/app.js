@@ -43,7 +43,7 @@ import { browserRegion } from "@aerobeat/web-api";
 import { runDeviceSignIn } from "./device-sign-in.js";
 import { renderPlayingV2, renderPausedV2, renderBetweenV2, renderResultsV2 } from "./gameplay-v2.js";
 import { createFeverEnvelope } from "./fever.js";
-import { songActivity, calorieTotal, addCalories, clearCalories } from "../activity-calories.js";
+import { songActivity, calorieTotal, addCalories, clearCalories, ownWeight, weightRowValue, weightInUnit, weightDraftText, parseWeightDraft, weightInRange, convertWeightDraft, WEIGHT_CONSENT_TEXT, WEIGHT_UNAVAILABLE_TEXT, weightServiceUnavailable } from "../activity-calories.js";
 import { renderDeviceSignIn } from "./round5-account-extra.js";
 import { DEFAULT_THEME_ID, isThemePickerTier, readAthleteThemeId, readPlaylistThemeToggle, resolveTheme, saveAthleteThemeId, savePlaylistThemeToggle, settingsPlaceSpec } from "./theme-picker.js";
 import themeCatalogJson from "./theme-catalog.json";
@@ -119,6 +119,8 @@ const round5ThemePreviews = { "frutiger-aqua": round5AquaPreview, "frutiger-aero
 const themeKits = __AEROBEAT_THEME_KITS__;
 import { fullPlaylistRun, guestProgress, saveGuestScore, workoutPlaylist } from './playlist-scores.js';
 import { completionKey, createCompletionHistory } from './completion-history.js';
+import { inviteCodeMessage, shareInvite } from './invite-share.js';
+import { arDevice } from './ar-device.js';
 /** @returns {import("./theme-picker.js").PickerStorage | null} */
 const pickerStorage = () => { try { return globalThis.localStorage ?? null; } catch { return null; } };
 
@@ -380,7 +382,9 @@ const state = { mode: /** @type {"menu" | "game"} */ ("menu"), run: /** @type {n
   messageId: /** @type {string | null} */ (null),
   /** The hero card per DMCA place (removed playlist, removed song, an opened message). */
   cards: /** @type {Record<string, import("./dmca-ui.js").CardSpec>} */ ({}),
-  birthday: /** @type {{month: number, day: number} | null} */ (null) };
+  birthday: /** @type {{month: number, day: number} | null} */ (null),
+  /** The signed-in athlete's own private weight (bfbg.31), tagged with its owner. */
+  weight: /** @type {{owner: string, kg: number, unit: "kg" | "lb"} | null} */ (null) };
 
 /** @type {Record<string, any> | null} */
 let menu = null;
@@ -393,7 +397,7 @@ const camera = null;
 /** @type {ReturnType<typeof createFriendsOverlays> | null} */ let overlays = null;
 /** Production parts have a separate lifetime from the temporarily unported domain kit. */
 let round5Host = null;
-const vertical = { route: "setup", removedPlaylist: null, playlist: null, page: 0, difficulty: "auto", error: "", busy: false, input: null, account: null, accountBusy: false, deletionAthleteId: null,
+const vertical = { route: "setup", removedPlaylist: null, playlist: null, page: 0, difficulty: "auto", error: "", busy: false, input: null, account: null, accountCategory: /** @type {null | {athleteId: string | undefined, id: string}} */ (null), accountAdult: /** @type {null | {athleteId: string, adult: boolean}} */ (null), accountBusy: false, deletionAthleteId: null,
   restoredPreview: readPreviewChoices() };
 const calibrationProfile = createCalibrationProfile({ storage: pickerStorage(), native: { webcam: isBodyMetricsProfile, xr: isXrBodyMetrics } });
 const cameraMenuControls = createCameraMenuControls({ storage: pickerStorage() });
@@ -882,7 +886,7 @@ function showFlatGameplay(phase, view = flatUi.view) {
     if (finishedCurrent && flatUi.session.session.state === "completed" && !results.some(song => song.index === run.position)) {
       const partition = flatUi.session.scorePartitions?.[0];
       results.push({ timelinePositionMs: flatUi.session.session.timelinePositionMs, hits: partition?.hits,
-        ...songActivity(flatUi.session.session, game.sessionInputKind, partition) });
+        ...songActivity(flatUi.session.session, game.sessionInputKind, partition, savedWeightKg()) });
     }
     const total = key => results.length && results.every(song => Number.isFinite(song[key]) && song[key] >= 0)
       ? results.reduce((sum, song) => sum + song[key], 0) : undefined;
@@ -3023,7 +3027,8 @@ function showRound5(route, supplied = null, actions = null) {
       else {
         // Retain the actual host snapshot across native viewport/XR re-framing.
         vertical.account = supplied ?? vertical.account ?? { signedIn: false };
-        screen = renderAccountV2(kit, menuIdentityView(vertical.account), { ...navigation, sms: smsActions(),
+        screen = renderAccountV2(kit, menuIdentityView(vertical.account), { ...navigation, sms: smsActions(), weight: weightActions(),
+          selectCategory: (id) => { vertical.accountCategory = { athleteId: auth.athlete?.athleteId, id }; if (vertical.account) vertical.account = { ...vertical.account, category: id }; },
           back: () => showRound5("home"), signIn: signIn,
           select: (id) => onItem({ screen: "account", data: { action: id }, xr: Boolean(menu.xr.active), index: 0 }) });
       }
@@ -3193,7 +3198,13 @@ function onItem(item) {
   if (item.screen === "privacy" && data?.action === "region") { void toggleRegion(); return; }
   if (item.screen === "settings" && data?.action === "account") { void showAccountPlace(); return; }
   if (item.screen === "account" && data?.action === "birthday") { void editBirthday(); return; }
+  if (item.screen === "account" && data?.action === "weight") { void editWeight(); return; }
   if (item.screen === "account" && data?.action === "sms") { void openSms(); return; }
+  if (item.screen === "account" && (data?.action === "manage-billing" || data?.action === "upgrade")) { void openBilling(data.action); return; }
+  if (item.screen === "account" && data?.action === "plan") { void openBilling(isPremium(state.athleteTier) ? "manage-billing" : "upgrade"); return; }
+  if (item.screen === "account" && data?.action === "invite") { void inviteFriends(); return; }
+  // "Requests, remove or block" is the Settings friends manager; the Friends tab when it is unavailable (as in Settings).
+  if (item.screen === "account" && data?.action === "friend-list") { showRound5(dataAccountId() ? "settings-friends" : "friends"); return; }
   if (item.screen === "account" && data?.action === "download-data") { void downloadAccountData(); return; }
   if (item.screen === "account" && data?.action === "download-again") { vertical.account?.downloadAgain?.(); return; }
   if (item.screen === "account" && data?.action === "delete-account") { confirmAccountDeletion(); return; }
@@ -3781,9 +3792,38 @@ async function installPlaces(m) {
 // later top-level consts are initialised.
 /** Tier label for Settings. @param {string | null} tier */
 // A signed-in athlete whose tier is not applied yet gets no label, never "Guest".
-function tierLabel(tier) { return tier === null && (auth.unknown || auth.athlete) ? "" : tier === "admin" ? "Admin" : tier === "paid" ? "Premium" : tier === "free" ? "Free" : "Guest"; }
+function tierLabel(tier) { return tier === null && (auth.unknown || auth.athlete) ? "" : tier === "admin" ? "Admin" : tier === "paid" ? "Pro" : tier === "free" ? "Free" : "Guest"; }
 /** @param {string | null} tier */
 function isPremium(tier) { return tier === "paid" || tier === "admin"; }
+/** bfbg.37: Derrick approved live checkout/portal from Latest (9:49 AM ET Dec 28). Set false to turn billing actions off. */
+const BILLING_LIVE = true;
+/** Account > Billing & Pro rows for the athlete's actual tier. @param {string | null} tier */
+function billingRows(tier) {
+  const pro = isPremium(tier), admin = tier === "admin";
+  return [{ id: "plan", category: "billing", label: "Plan", sub: pro ? "Pro features unlocked" : "Free · Pro unlocks trends, every theme and more", value: admin ? "Admin" : pro ? "Pro" : "Free", disabled: admin },
+    ...(admin ? [] : [pro
+      ? { id: "manage-billing", category: "billing", label: "Manage billing", sub: "Payment method, receipts or cancel Pro", value: "›" }
+      : { id: "upgrade", category: "billing", label: "Upgrade to Pro", sub: "$5 a month · cancel any time", value: "›" }])];
+}
+let billingBusy = false;
+/** Opens Stripe through the existing API only when live; otherwise says so honestly. @param {"manage-billing" | "upgrade"} action */
+async function openBilling(action) {
+  if (!BILLING_LIVE) { say(action === "upgrade" ? "Upgrading to Pro from here is coming soon." : "Managing billing from here is coming soon."); return; }
+  // One request at a time: a second checkout could create a second Stripe customer (review bfbg.37).
+  if (billingBusy) return;
+  const id = auth.athlete?.athleteId;
+  billingBusy = true;
+  say("Opening billing…");
+  try {
+    const { status, body } = await auth.api.request(action === "upgrade" ? "/v1/billing/checkout" : "/v1/billing/portal", { method: "POST" });
+    if (auth.athlete?.athleteId !== id) return;
+    const url = typeof body?.url === "string" && /^https:\/\/(?:[a-z0-9-]+\.)*stripe\.com\//.test(body.url) ? body.url : null;
+    // Only ever leave for a real Stripe page; Pro granted outside Stripe has nothing to manage there.
+    if (status === 200 && url) { location.assign(url); return; }
+    say(status === 404 && action === "manage-billing" ? "This Pro account has no paid subscription to manage." : "Couldn't open billing. Please try again.");
+  } catch { if (auth.athlete?.athleteId === id) say("Couldn't open billing. Please try again."); }
+  finally { billingBusy = false; }
+}
 
 /** Settings: one Themes entry (the four worlds are listed on the shared Themes route; a place holds at most four items), then Sign in or Sign out. */
 function settingsPlace() {
@@ -3901,6 +3941,8 @@ async function applyAthlete(finish = null) {
   clearPreviewPreparation();
   vertical.previewAuthGeneration = (vertical.previewAuthGeneration ?? 0) + 1;
   state.athleteTier = auth.tier;
+  // Drop another account's weight from the game before any awaited work (savedWeight checks the owner).
+  syncGameWeight();
   if (auth.athlete?.athleteId) try { pickerStorage()?.setItem(LAST_ACCOUNT_KEY, auth.athlete.athleteId); } catch { /* Storage unavailable. */ }
   void checkOffline();
   completion.reset(musicIdentity());
@@ -4001,6 +4043,7 @@ const setup = { month: 1, day: /** @type {number | null} */ (null), year: new Da
 
 function clearAccountDetails() {
   if (sms.open) closeSms();
+  if (weightEdit.open) closeWeight();
   if (vertical.account?.downloadAgain) vertical.account = null;
 }
 async function showAccountPlace() {
@@ -4009,22 +4052,77 @@ async function showAccountPlace() {
   clearAccountDetails();
   vertical.deletionAthleteId = null;
   const athlete = auth.athlete;
-  showRound5("account", { signedIn: Boolean(athlete), saving: Boolean(athlete) });
+  // Show the two-panel frame straight away (bfbg.34) and return to the athlete's last category.
+  const knownAdult = Boolean(athlete && vertical.accountAdult?.athleteId === athlete.athleteId && vertical.accountAdult.adult);
+  showRound5("account", { signedIn: Boolean(athlete), saving: Boolean(athlete), ...(athlete ? accountFrame(athlete, knownAdult) : {}) });
   if (!athlete) return;
   const profile = await auth.api.friends.me().catch(() => null);
   if (auth.athlete !== athlete || vertical.route !== "account" || !round5Host?.active) return;
   const adult = profile?.ageBand === "adult";
+  vertical.accountAdult = { athleteId: athlete.athleteId, adult };
   const progress = weekView().progress;
   vertical.account = { signedIn: true, handle: profile?.handle || athlete.friends?.handle || 'Your account',
     tierLabel: tierLabel(state.athleteTier), friendCode: profile?.code,
     progress: { ...progress, totalCalories: calorieTotal(pickerStorage(), dataAccountId()),
       totalHours: progress?.totalHours ?? (Number.isFinite(progress?.lifetimeWorkoutMinutes) ? Math.round(progress.lifetimeWorkoutMinutes / 6) / 10 : null) },
-    rows: [{ id: "birthday", label: "Edit birthday", sub: "Age band and optional month/day" },
-      ...(adult ? [{ id: "sms", label: "SMS text alerts", sub: "Optional friend alerts" }] : []),
-      ...(dataAccountId() ? [{ id: "download-data", label: "Download my data", sub: "JSON and private file links" },
-        { id: "delete-account", label: "Delete my account", sub: "Account and saved data" }] : []),
-      { id: "sign-out", label: "Sign out", sub: "Play as a guest" }] };
+    ...accountFrame(athlete, adult),
+    rows: [{ id: "birthday", category: "personal", label: "Birthday", sub: "Age band and optional month/day", value: "Edit ›" },
+      { id: "weight", category: "personal", label: "Weight", sub: "Private. Improves calorie estimates.", value: weightRowValue(savedWeight()) },
+      { id: "invite", category: "friends", label: "Invite friends", sub: `Friend code ${profile?.code ?? "—"} · their first month of Pro is free`, value: "Share ›" },
+      { id: "friend-list", category: "friends", label: "My friends", sub: "Requests, remove or block", value: "›" },
+      ...billingRows(state.athleteTier),
+      ...(adult ? [{ id: "sms", category: "notifications", label: "SMS text alerts", sub: "Optional friend alerts", value: "›" }] : []),
+      ...(dataAccountId() ? [{ id: "download-data", category: "account", label: "Download my data", sub: "JSON and private file links" },
+        { id: "delete-account", category: "account", label: "Delete my account", sub: "Account and saved data" }] : []),
+      { id: "sign-out", category: "account", label: "Sign out", sub: "Play as a guest" }] };
   round5Host.update(vertical.account);
+}
+// Invite links open https://www.aerobeat-workouts.com/f/<token>, a website page that is not
+// published yet (it answers 403 today). Flip to true once aerobeat-website's /f/ page and its
+// CloudFront rewrite are deployed; until then "Invite friends" shows the friend code instead.
+const INVITE_LINKS_LIVE = false;
+// Invite friends (bfbg.32): phones share the link, desktop and VR copy or show it. The link is kept
+// for this page session (it is valid for days), so a repeat tap shares at once.
+let inviteBusy = false;
+/** @type {{athleteId: string, url: string, expiresAt: number} | null} */
+let inviteLink = null;
+async function inviteFriends() {
+  if (inviteBusy) return;
+  const athlete = auth.athlete;
+  if (!athlete) { say("Sign in to invite friends."); return; }
+  if (!INVITE_LINKS_LIVE) {
+    // Until /f/ is published, a link would open a 403, so share the friend code instead.
+    const code = vertical.account?.friendCode ?? (await auth.api.friends.me().catch(() => null))?.code;
+    if (auth.athlete !== athlete) return;
+    say(inviteCodeMessage(code), 15000);
+    return;
+  }
+  // Phones and tablets (ar-device.js handheld check) get the share sheet; desktop and VR copy.
+  const isPhone = arDevice.kind() === "handheld" && !menu?.xr?.active;
+  if (inviteLink?.athleteId === athlete.athleteId && inviteLink.expiresAt - Date.now() > 3_600_000) { await shareInvite({ url: inviteLink.url, isPhone, say }); return; }
+  inviteBusy = true;
+  say("Creating invite link…", 0);
+  try {
+    const { status, body } = await auth.api.request("/v1/friends/invites", { method: "POST", body: {} });
+    if (auth.athlete !== athlete) { say(""); return; }
+    if (status !== 201 || typeof body?.url !== "string") throw new Error(`HTTP ${status}`);
+    inviteLink = { athleteId: athlete.athleteId, url: body.url, expiresAt: Date.parse(body.expiresAt) || 0 };
+    // Share and copy need a recent tap; a slow request can outlast it (iOS Safari). Ask for one more tap.
+    const activation = /** @type {any} */ (globalThis.navigator)?.userActivation;
+    if (activation && !activation.isActive && (isPhone ? typeof navigator.share === "function" : Boolean(navigator.clipboard))) { say("Invite link ready — choose Invite friends again to share it."); return; }
+    say("");
+    await shareInvite({ url: body.url, isPhone, say });
+  } catch (error) {
+    if (auth.athlete === athlete) say(`Could not create an invite link: ${message(error)}`);
+  } finally { inviteBusy = false; }
+}
+/** bfbg.34: Account categories and the athlete's last chosen one. @param {object} athlete @param {boolean} adult */
+function accountFrame(athlete, adult) {
+  // Keyed by athleteId: /v1/me refreshes replace the athlete object (review bfbg.34).
+  return { category: athlete?.athleteId && vertical.accountCategory?.athleteId === athlete.athleteId ? vertical.accountCategory.id : null,
+    categories: [{ id: "profile", label: "Profile" }, { id: "personal", label: "Personal details" },
+      { id: "friends", label: "Friends & invites" }, { id: "billing", label: "Billing & Pro" }, ...(adult ? [{ id: "notifications", label: "Notifications" }] : []),
+      { id: "account", label: "Account & data" }] };
 }
 function dataAccountId() {
   const athlete = auth.athlete;
@@ -4224,14 +4322,103 @@ async function stopSms() {
   catch { if (session === smsSession) sms.error = "Could not turn off texts. Please retry."; }
   finally { finishSmsRequest(session); }
 }
-/** Load only the authenticated athlete's own month/day; never from Friends views. */
+/** Load only the authenticated athlete's own month/day and weight; never from Friends views. */
 async function refreshOwnBirthday() {
   const id = auth.athlete?.athleteId;
   state.birthday = null;
+  if (state.weight?.owner !== id) { state.weight = null; syncGameWeight(); }
   if (!id) return;
   const { body } = await auth.api.request("/v1/me");
-  if (auth.athlete?.athleteId === id) state.birthday = ownBirthday(body);
+  if (auth.athlete?.athleteId !== id) return;
+  state.birthday = ownBirthday(body);
+  const weight = ownWeight(body?.weight);
+  state.weight = weight ? { owner: id, ...weight } : null;
+  syncGameWeight();
 }
+/** The signed-in athlete's own saved weight, never another account's. */
+function savedWeight() {
+  const id = auth.athlete?.athleteId;
+  return id && state.weight?.owner === id ? { kg: state.weight.kg, unit: state.weight.unit } : null;
+}
+/** Used only to scale the calorie estimate; never sent or logged itself. */
+function savedWeightKg() { return savedWeight()?.kg; }
+function syncGameWeight() { try { game.setAthleteWeight?.(savedWeightKg()); } catch { /* older game: 70 kg */ } }
+
+// bfbg.31 Weight editor, opened from Account like Text alerts. Root owns the draft and saves.
+const weightEdit = { open: false, owner: /** @type {string | null} */ (null), draft: "", unit: /** @type {"kg" | "lb"} */ ("kg"), typing: false, checked: false, saving: false, error: "" };
+let weightSession = 0;
+function weightView() {
+  const value = parseWeightDraft(weightEdit.draft), saved = Boolean(savedWeight());
+  const range = !weightEdit.typing && value !== null && !weightInRange(value, weightEdit.unit) ? "Enter a weight from 25 to 300 kg (56 to 661 lb)." : "";
+  return { draft: weightEdit.draft, unit: weightEdit.unit, checked: weightEdit.checked, saving: weightEdit.saving,
+    error: weightEdit.error || range, saved, consentText: WEIGHT_CONSENT_TEXT,
+    canSave: !weightEdit.saving && !weightEdit.typing && value !== null && !range && (weightEdit.checked || saved) };
+}
+function weightCurrent(session = weightSession) {
+  return weightEdit.open && session === weightSession && vertical.route === "account" && Boolean(round5Host?.active) && auth.athlete?.athleteId === weightEdit.owner;
+}
+function showWeight() {
+  if (weightCurrent()) round5Host.update({ ...vertical.account, weightEdit: weightView() });
+}
+function closeWeight() {
+  weightSession++;
+  Object.assign(weightEdit, { open: false, owner: null, draft: "", typing: false, checked: false, saving: false, error: "" });
+  if (vertical.account?.weightEdit) vertical.account = null;
+}
+async function editWeight() {
+  const id = auth.athlete?.athleteId;
+  if (!id || auth.athlete.ageRequired || vertical.route !== "account" || weightEdit.saving) return;
+  try { await refreshOwnBirthday(); }
+  catch { say("Could not load your weight. Please retry."); return; }
+  if (auth.athlete?.athleteId !== id || vertical.route !== "account" || !vertical.account) return;
+  const saved = savedWeight();
+  weightSession++;
+  Object.assign(weightEdit, { open: true, owner: id, draft: saved ? String(weightInUnit(saved)) : "", unit: saved?.unit ?? "kg",
+    typing: false, checked: Boolean(saved), saving: false, error: "" });
+  showWeight();
+}
+function weightActions() {
+  return {
+    change: (/** @type {string} */ text, typing = false) => { if (weightCurrent() && !weightEdit.saving) { weightEdit.draft = weightDraftText(text); weightEdit.typing = Boolean(typing); weightEdit.error = ""; showWeight(); } },
+    unit: (/** @type {"kg" | "lb"} */ unit) => {
+      if (!weightCurrent() || weightEdit.saving || weightEdit.unit === unit || !["kg", "lb"].includes(unit)) return;
+      weightEdit.draft = convertWeightDraft(weightEdit.draft, unit); weightEdit.unit = unit; weightEdit.error = ""; showWeight();
+    },
+    toggle: () => { if (weightCurrent() && !weightEdit.saving) { weightEdit.checked = !weightEdit.checked; showWeight(); } },
+    save: () => { void saveWeight(); }, clear: () => { void clearWeight(); },
+    cancel: () => { if (weightEdit.open && !weightEdit.saving) void showAccountPlace(); },
+  };
+}
+/** @param {"PUT" | "DELETE"} method */
+async function writeWeight(method) {
+  if (!weightCurrent() || weightEdit.saving) return;
+  if (method === "PUT" && !weightView().canSave) return;
+  if (method === "DELETE" && !savedWeight()) return;
+  const session = weightSession, owner = weightEdit.owner;
+  const value = parseWeightDraft(weightEdit.draft);
+  weightEdit.saving = true; weightEdit.error = ""; showWeight();
+  // Until the weight service is deployed, a 404 or network failure keeps the saved value
+  // untouched, returns to Account and says so through the usual notice.
+  const unavailable = async () => { weightEdit.saving = false; await showAccountPlace(); say(WEIGHT_UNAVAILABLE_TEXT); };
+  try {
+    const result = await auth.api.request("/v1/me/weight", method === "PUT"
+      ? { method, body: { value, unit: weightEdit.unit, ...(weightEdit.checked ? { consent: true } : {}) } } : { method: "DELETE" });
+    if (!weightCurrent(session)) return;
+    if (weightServiceUnavailable(result)) { await unavailable(); return; }
+    const { status, body } = result;
+    const saved = ownWeight(body?.weight);
+    // A deployed endpoint's malformed answer is a real error, not "coming soon": give it a status.
+    if (status !== 200 || (method === "PUT" ? !saved : body?.weight !== null)) throw Object.assign(new Error(method === "PUT" ? "Missing saved weight" : "Weight was not cleared"), { status });
+    state.weight = saved && owner ? { owner, ...saved } : null;
+    syncGameWeight();
+    await showAccountPlace();
+  } catch (error) {
+    if (weightCurrent(session) && weightServiceUnavailable(null, error)) { await unavailable(); return; }
+    if (weightCurrent(session)) weightEdit.error = `Could not ${method === "PUT" ? "save" : "clear"} your weight (${message(error)}).`;
+  } finally { if (weightCurrent(session)) { weightEdit.saving = false; showWeight(); } }
+}
+const saveWeight = () => writeWeight("PUT");
+const clearWeight = () => writeWeight("DELETE");
 function resetBirthdayDraft() {
   setup.month = 1; setup.day = null; setup.year = new Date().getUTCFullYear() - 25;
 }

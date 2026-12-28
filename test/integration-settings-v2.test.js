@@ -217,8 +217,29 @@ test('Account public guest/signed-in body preserves unknown facts, real handle, 
   const progress = f.draw();
   assert.ok(progress.includes('— total hours'));
   assert.ok(progress.includes('—-day streak · —-week streak'));
-  assert.ok(!progress.some(text => /\b0 total hours|\b0-day|Premium trends/.test(text)));
+  assert.ok(!progress.some(text => /\b0 total hours|\b0-day|Premium trends|Pro trends/.test(text)));
   f.cleanup();
+});
+
+test('bfbg.34: Account passes host categories to the two-panel body and labels paid athletes Pro', () => {
+  const categories = [{ id: 'profile', label: 'Profile' }, { id: 'personal', label: 'Personal details' }, { id: 'account', label: 'Account & data' }];
+  const tagged = [{ id: 'birthday', category: 'personal', label: 'Birthday', value: 'Edit ›' }, { id: 'weight', category: 'personal', label: 'Weight', value: 'Not set ›' },
+    { id: 'sign-out', category: 'account', label: 'Sign out' }];
+  for (const narrow of [false, true]) {
+    const f = fixture(renderAccountV2, { signedIn: true, categories, rows: tagged, handle: 'Actual athlete#1234', paid: true,
+      profileIcon: { id: 'tide-daybreak', draw: () => {} } }, { narrow });
+    assert.ok(f.draw().includes('Pro') && !f.draw().includes('Premium'), 'paid tier reads Pro');
+    assert.ok(f.find('account-card') && !f.find('account-birthday'), 'Profile first; other categories hidden');
+    if (narrow) {
+      assert.equal(f.find('account-category-personal'), undefined, 'phone has no Categories column');
+      f.select('account-category-select');
+      f.select('account-categories-personal');
+    } else f.select('account-category-personal');
+    const weight = f.find('account-weight');
+    assert.ok(weight && f.find('account-birthday') && !f.find('account-sign-out'), 'only Personal details rows show');
+    f.select(weight.name); assert.deepEqual(f.calls.at(-1), ['select', 'weight', weight, 'native-test']);
+    f.cleanup();
+  }
 });
 
 test('Account saving disables both the visible Home control and delete without header Back', () => {
@@ -846,4 +867,29 @@ test('Library does not hold old rows on a category or account switch', async () 
       assert.equal(f.find('search-result-0'), undefined);
     }
   } finally { f.cleanup(); }
+});
+
+test('Account Weight editor (bfbg.31) composes shared Settings page rows and forwards host intents', () => {
+  for (const narrow of [false, true]) {
+    const got = [];
+    const weight = Object.fromEntries(['change', 'unit', 'toggle', 'save', 'clear', 'cancel'].map(id => [id, (...args) => got.push([id, ...args])]));
+    const edit = { draft: '72', unit: 'kg', checked: false, saving: false, error: '', saved: false, canSave: false,
+      consentText: 'I agree AeroBeat may store my weight privately to improve calorie estimates.' };
+    const f = fixture(renderAccountV2, { signedIn: true, rows, weightEdit: edit }, { narrow, callbacks: { weight } });
+    try {
+      const drawn = f.draw();
+      assert.ok(drawn.includes('Weight')); assert.ok(drawn.includes('72 kg'));
+      assert.ok(drawn.some(line => line.includes('store my weight')));
+      assert.equal(f.find('account-weight-clear'), undefined, 'Clear only when a weight is saved');
+      f.select('account-weight-save'); assert.deepEqual(got, [], 'Save gated until consent and a valid value');
+      f.select('account-weight-lb'); f.select('account-weight-consent-check'); f.select('account-weight-cancel');
+      assert.deepEqual(got.map(([id, ...a]) => [id, ...a.filter(v => typeof v === 'string')]), [['unit', 'lb'], ['toggle'], ['cancel']]);
+      f.screen.update({ signedIn: true, rows, weightEdit: { ...edit, unit: 'lb', draft: '159', checked: true, saved: true, canSave: true } });
+      assert.ok(f.draw().includes('159 lb'));
+      f.select('account-weight-save'); f.select('account-weight-clear');
+      assert.deepEqual(got.slice(3).map(([id]) => id), ['save', 'clear']);
+      f.screen.update({ signedIn: true, rows });
+      assert.equal(f.find('account-weight-save'), undefined); assert.ok(f.find('account-sign-out'));
+    } finally { f.cleanup(); }
+  }
 });
