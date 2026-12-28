@@ -1,5 +1,7 @@
 # Re-measure missing arms before camera play (wl3i1)
 
+**1:01 PM ET — fresh review GO.** Reviewer checked all seven traces, four measurement screenshots, seven countdowns and seven playing states. No actionable changes. At 1:02 PM ET bb75 approved both commits for 81cf after e7ixq, caret and Early Spawn. Sent the integration handoff. A pin-only restack needs staged checks and fresh QA; return any changed diff to bb75. Verify Left→Left and Left→two Flow on Latest. Held pose only; no arms-down or installed claim.
+
 **12:59 PM ET — local build passed, awaiting review.** BbQgBnXm (9a130c7a7) passed all seven portrait Guest starts with a held test pose. Four mismatches showed the required pose and cleared it by countdown. Three matching selections restored silently. No checklist. Inspected `wl3-BbQgBnXm/left-two-measurement.png`, `left-right-measurement.png` and `left-two-countdown.png`. Fresh reviewer 240a022c-6232-418f-8d06-364b133d3c9e verified running to check traces, real screenshots and scope before GO. No installed claim.
 
 **12:20 PM ET — do not install yet.** bb75 confirmed: use the existing webcam instruction only while a new pose is needed before play. Keep the checklist off. Next: verify visible wording, dismissal at countdown and matched starts on the revised build, then fresh review. Installed row `webcam-mismatch-installed` follows GO.
