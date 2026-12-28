@@ -1,6 +1,6 @@
 # Early Spawn selector — wign9 / #2518
 
-Approved Dec 28 at 9:07 AM ET. Owner pico/session-4e2252c4-e0db-4ca7-acbe-f683be732275. Restacked on Latest 691764ec8 with UI base 819fdec4. Next: finish independent review, obtain Coordinator approval and verify the installed selector. Integration Lead has the pair for private staging. Tracker keys early-spawn-distance, early-spawn-score, early-spawn-preview and early-spawn-installed.
+Approved Dec 28 at 9:07 AM ET. Owner pico/session-4e2252c4-e0db-4ca7-acbe-f683be732275. Restacked on Latest 691764ec8 with UI base 819fdec4. Next: Integration Lead moves UI to main first, then installs Latest. Verify saved choices and in-play note timing for each tier on desktop, portrait touch and IWER. Tracker keys early-spawn-distance, early-spawn-score, early-spawn-preview and early-spawn-installed.
 
 1. Use off, half and full in workout modifiers. Restore saved false as off and true as full. Keep this setting free. Half is the midpoint from normal to current Full distance. Preserve playback and timing.
 2. Apply ×1.00, ×0.95 and ×0.90 respectively to the combined score. Keep results and Preview consistent. Delegate score and result files separately from runtime, saves and UI.
@@ -25,4 +25,8 @@ Verification: 249/249 focused source tests passed, plus 4/4 paired webcam and VR
 
 ## Local build check
 
-Guest used Preview with a silent synthetic song on Chip. Desktop mouse, portrait touch emulation and IWER controller each cycled Off → Half → Full → Off. The Preview snapshot and saved choice matched every change with no page errors. IWER Half showed the midpoint explanation and 0.95× score. Desktop and phone ran with the held webcam pose, not a physical phone. Captures and traces: `.review/webcam27/selector-BKIgKnaH/` in the project workspace. Fresh reviewer 963df377-8663-40c5-924d-fcad9fe7117c verified running, assigned to compare the paired build, traces and baseline against the approved behavior. Not installed yet.
+Guest used Preview with a silent synthetic song on Chip. Desktop mouse, portrait touch emulation and IWER controller each cycled Off → Half → Full → Off. The Preview snapshot and saved choice matched every change with no page errors. IWER Half showed the midpoint explanation and 0.95× score. Desktop and phone ran with the held webcam pose, not a physical phone. Captures and traces: `.review/webcam27/selector-BKIgKnaH/` in the project workspace. Fresh reviewer 963df377-8663-40c5-924d-fcad9fe7117c verified running, assigned to compare the paired build, traces and baseline against the approved behavior. Review GO: 12 screenshots, three traces, both baselines, paired changes and source log inspected. No change requested. The current playlist layout predates this change and differs from the old demo. This is not a pixel parity claim. IWER showed each tooltip; phone showed an unrelated obstacle tooltip. The optional suggestion to consolidate legacy parsing is deferred because missing and invalid saves must remain distinct.
+
+## Staging
+
+Coordinator approved 62499f530 / 126c1e40. Private stage AR30rR49 passed the same three Guest selector and save checks. Traces and captures: `.review/webcam27/selector-stage-AR30rR49/`. Integration Lead notified. Not installed yet.
