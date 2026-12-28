@@ -2,7 +2,15 @@
 
 Dec 18, 2026 · aerobeat-web-assembly-xyquq #1933 · owner session-a6479cff-da53-4f1a-9b6c-ea32ca4227c1 for bb75 · goal cap Maximum safe integer. Derrick approved feia6 at 10:46 AM ET; approval and Create correction recorded verbatim and summarized respectively on xyquq. Build approved by bb75. Backend 2 confirmed the installed API at 5:44 PM ET: 4fcda894, revision 0e4791d8-8b6a-40bb-9e2a-5847336f332f, health 6/6 before and after. Both Latest Guest Preview and Search checks passed. Mix points and whole-song accuracy verified locally. 467 integrated 79288db6 in 878a3fc7. Next: confirm served Mix Results and capture scheduled playlist Results, reopened Personal and matching Global response/render (55fdl #1904 and 55fdl.3 #1911). Installed score retention, authorized uploads and catalog reconciliation remain open. Accuracy explained (owum2); no scoring change. Spark-D synthetic upload and score retention passed locally. No Pico builds or services tonight. Guest Search 570 completed on local Game 5bad5295 with installed reads. Review the scored flow independently before asking 467 to publish. Keep synthetic score writes on the isolated local service only. Keep playlist boards accessible. Bases from 467: Game 2609a820, SDK 4a9e8d42, Demo adb14347. Topic review/xyquq-song, Demo review/xyquq-demo. No deployment or independent shared workouts.
 
-## Current work — Dec 26, 11:06 AM ET
+## Current work — Dec 28, 1:31 PM ET
+
+Both approved API updates are installed. No further deployment is authorized. See vendor-aws f94f143, `.plans/2026-12-26-predeploy.md`. Release one paired 4fbrt #2244 with the handle recovery UI. Release two retained that fix. Signed profile checks passed on both; the missing-handle 403 is still only proven with synthetic client responses. For 4scdx #2435, wait for eligible stored short-song IDs. Neither release proves those cases.
+
+Release two (bfbg.41) passed signed profile, Stats, read-only Billing and revocation, with unchanged Daily and 248/248 scheduled songs serving metadata. This is not playback proof. Account 3 was released to the shared slot. Invite E2E (bfbg.45, a1c9) and real owner song editing (9n43, c5fe) remain separate. No Weight write or song edit in the smoke. Stripe webhook not observed.
+
+Next: keep Radio natural playback and credit pending Derrick’s feedback. Only read Personal after a new winning native song. Do not repeat the timed-out signed upload check or reopen Search.
+
+## Dec 26, 11:06 AM ET
 
 **znh8o #2386: parked by bb75, relayed by 5ba9 at 11:07 AM ET.** The combined Search did not show a reliable gain. None of six matched medians met 400 ms. Keep the two-call path. No production packaging, deployment or further production work.
 
