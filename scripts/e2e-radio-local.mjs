@@ -8,6 +8,10 @@
 //   node scripts/e2e-radio-local.mjs [--dist <dir>] [--port 5173] [--gpu] [--headed] [--chromium <path>]
 //   node scripts/e2e-radio-local.mjs --only quit      short run of the quit check below (same options)
 //   node scripts/e2e-radio-local.mjs --only regular   library song outside Radio: pause, resume, 3-2-1, then the warm-up checks
+//   node scripts/e2e-radio-local.mjs --only onehand --hand left|right [--flat --y4m <file>]
+//       native station Preview choice -> existing ordinary library run, silent authored Flow notes;
+//       without --flat, genuine stereo IWER (1440x720 viewport/layer, two views). Run each hand/input separately.
+//       Writes onehand.json and actual flat/stereo PNGs. Not Boxing/turn-final/physical-device/comfort proof.
 //   node scripts/e2e-radio-local.mjs --only songpreview [--phone]   station and playlist row song Preview buttons;
 //       set up with Mouse input, or Touch on the 390x844 --phone page (no camera, no XR, --flat ignored)
 //   node scripts/e2e-radio-local.mjs --only longpause [--pause-sec 200]   pause slot 0 while the station moves on several
@@ -58,8 +62,16 @@ const flag = (/** @type {string} */ name) => {
 const API = 'https://api.aerobeat-workouts.com';
 const STATION = 'warm-up-wave', STATION_NAME = 'Warm-Up Wave';
 const only = flag('only');
+const ONEHAND = only === 'onehand';
+const HAND = flag('hand');
+if (ONEHAND && !['left', 'right'].includes(String(HAND))) { console.log('FAIL setup :: --only onehand requires --hand left|right'); process.exit(1); }
+// Deliberately sparse authored notes: both source hands, every column, all eight directions.
+// First four Any notes are a wrong-hand negative control; later Any notes give each column a hit control.
+const ONEHAND_NOTES = Array.from({ length: 20 }, (_, i) => ({ _time: 12 + i * 4, _lineIndex: i % 4,
+  _lineLayer: 1, _type: Math.floor(i / 4) % 2, _cutDirection: i >= 4 && i < 12 ? i - 4 : 8 }));
+const FLOW_DIRECTIONS = ['up', 'down', 'left', 'right', 'up-left', 'up-right', 'down-left', 'down-right'];
 // --only regular: play the local song outside Radio, pause, resume, and run the same warm-up check after the 3-2-1.
-if (only !== undefined && !['quit', 'regular', 'songpreview', 'longpause', 'lockstep'].includes(String(only))) { console.log(`FAIL setup :: unknown --only ${only}; "quit", "regular", "songpreview", "longpause" and "lockstep" are supported`); process.exit(1); }
+if (only !== undefined && !['quit', 'regular', 'songpreview', 'longpause', 'lockstep', 'onehand'].includes(String(only))) { console.log(`FAIL setup :: unknown --only ${only}; "quit", "regular", "songpreview", "longpause", "lockstep" and "onehand" are supported`); process.exit(1); }
 /** --only longpause: pause in slot 0 for this long (wall time, default 200 s) while the station moves on. */
 const LONG_PAUSE_SEC = Number(flag('pause-sec') ?? 200);
 const SONGPREVIEW = only === 'songpreview';
@@ -198,7 +210,13 @@ function selfCheck() {
   assert.equal(checkQuitPost([], schedule.date, 62_500).length > 0, true, 'no post');
   assert.equal(checkQuitPost([{ ...quit, input: 'webcam' }], schedule.date, 62_500, 'webcam').length, 0);
   assert.equal(checkPosts(good.map(body => ({ ...body, input: 'webcam' })), { ...seen, input: 'webcam' }).length, 0);
-  console.log('self-check passed');
+  assert.equal(ONEHAND_NOTES.length, 20);
+  assert.deepEqual([...new Set(ONEHAND_NOTES.map(n => n._lineIndex))].sort(), [0, 1, 2, 3]);
+  assert.deepEqual([...new Set(ONEHAND_NOTES.map(n => n._cutDirection))].sort(), [0, 1, 2, 3, 4, 5, 6, 7, 8]);
+  for (const hand of [0, 1]) assert.equal(new Set(ONEHAND_NOTES.filter(n => n._type === hand).map(n => n._lineIndex)).size, 4);
+  assert.ok(ONEHAND_NOTES.every((n, i) => !i || (n._time - ONEHAND_NOTES[i - 1]._time) * BEAT_MS > 400));
+  assert.ok(ONEHAND_NOTES.at(-1)._time * BEAT_MS + 700 < 42000 && AUDIO_SEC * 1000 > 42000);
+  console.log('self-check passed (schedule/assertion math and sparse onehand fixture only; no product run)');
 }
 if (flag('self-check')) { selfCheck(); process.exit(0); }
 
@@ -229,6 +247,7 @@ function silentSongZip() {
     difficulty._notes = difficulty._notes.filter(note => clear.every(([from, to]) => note._time < from || note._time > to));
     for (const time of [BOMB_BEAT, SOLID_BOMB_BEAT]) difficulty._notes.push({ _time: time, _lineIndex: 1, _lineLayer: 1, _type: 3, _cutDirection: 0 });
     difficulty._notes.sort((a, b) => a._time - b._time);
+    if (ONEHAND) { difficulty._notes = ONEHAND_NOTES.map(note => ({ ...note })); difficulty._obstacles = []; }
   } }));
   entries['Audio/Song.egg'] = new Uint8Array(readFileSync(egg));
   entries['Cover.PNG'] = Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64'));
@@ -314,7 +333,7 @@ const gl = flag('gpu') ? ['--use-angle=vulkan', '--enable-gpu', '--ignore-gpu-bl
 const browser = await chromium.launch({ headless: !flag('headed'), ...(typeof chromiumFlag === 'string' && { executablePath: chromiumFlag }),
   // The resolver rule backs up the request routing: no name but localhost resolves.
   args: [...gl, ...(FLAT ? ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', `--use-file-for-fake-video-capture=${y4m}`] : []), '--mute-audio', '--autoplay-policy=no-user-gesture-required', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost'] });
-const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, serviceWorkers: 'block', ...(FLAT && { permissions: ['camera'] }),
+const context = await browser.newContext({ viewport: { width: ONEHAND ? 1440 : 1280, height: 720 }, serviceWorkers: 'block', ...(FLAT && { permissions: ['camera'] }),
   ...(PHONE && { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }) });
 const cors = { 'access-control-allow-origin': origin, 'access-control-allow-headers': 'authorization,content-type', 'access-control-allow-methods': 'GET,POST,PUT,DELETE,OPTIONS' };
 await context.route(/.*/, async route => {
@@ -339,7 +358,7 @@ await context.route(/.*/, async route => {
 if (SONGPREVIEW && !SP_VR) { /* mouse or touch page: no headset, no camera */ }
 else if (!FLAT) {
   const iwer = process.env.AEROBEAT_IWER ?? path.join(repo, '../aerobeat-theme-frutiger-aero/node_modules/iwer/build/iwer.min.js');
-  await context.addInitScript({ content: `${readFileSync(iwer, 'utf8')}\n;(() => { const d = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime({ forceInstall: true }); window.__xrDevice = d; })();` });
+  await context.addInitScript({ content: `${readFileSync(iwer, 'utf8')}\n;(() => { const d = new IWER.XRDevice(IWER.metaQuest3, ${ONEHAND ? '{ stereoEnabled: true }' : '{}'}); d.installRuntime({ forceInstall: true }); window.__xrDevice = d; })();` });
 }
 // Flat: move the athlete by rewriting the real MediaPipe results. __pose.on is set after body setup;
 // __pose.tpose lets the video's own T-pose through (the app's pause gesture). Lanes and rows are judge units.
@@ -437,13 +456,18 @@ async function pressVr(key) {
   await trigger(1); await sleep(800); await trigger(0); await sleep(900);
 }
 /** In the emulated headset the page shows only the backdrop: also save the left eye of the XR layer. */
-const eyeShot = name => page.evaluate(() => new Promise((resolve, reject) => {
+const eyeShot = name => page.evaluate(stereo => new Promise((resolve, reject) => {
   const app = /** @type {any} */ (window).__integration.menu.app;
   const done = () => { app.off('postrender', done); clearTimeout(timer);
     try {
-      const gl = app.graphicsDevice.gl, layer = app.xr.session?.renderState.baseLayer, v = app.xr.views.list.find(e => e.eye === 'left')?.viewport;
+      const gl = app.graphicsDevice.gl, layer = app.xr.session?.renderState.baseLayer;
+      let v = app.xr.views.list.find(e => e.eye === 'left')?.viewport;
       if (!gl || !layer || !v) throw new Error('no XR layer');
       const w = layer.framebufferWidth, h = layer.framebufferHeight, px = new Uint8Array(w * h * 4);
+      if (stereo) {
+        if (w !== 1440 || h !== 720 || app.xr.views.list.length !== 2) throw new Error('expected genuine two-view 1440x720 stereo');
+        v = { x: 0, y: 0, z: w, w: h };
+      }
       const prev = gl.getParameter(gl.FRAMEBUFFER_BINDING); gl.bindFramebuffer(gl.FRAMEBUFFER, layer.framebuffer);
       gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px); gl.bindFramebuffer(gl.FRAMEBUFFER, prev);
       const c = document.createElement('canvas'); c.width = v.z; c.height = v.w;
@@ -453,8 +477,8 @@ const eyeShot = name => page.evaluate(() => new Promise((resolve, reject) => {
     } catch (e) { reject(e); } };
   const timer = setTimeout(() => { app.off('postrender', done); reject(new Error('no XR frame')); }, 10_000);
   app.on('postrender', done);
-})).then(url => writeFileSync(path.join(outDir, `${name}-left-eye.png`), Buffer.from(url.split(',')[1], 'base64'))).catch(e => log('eye shot', name, e.message));
-const shot = name => page.screenshot({ path: path.join(outDir, `${name}.png`), timeout: 60_000 }).catch(e => log('screenshot', name, e.message))
+}), ONEHAND).then(url => writeFileSync(path.join(outDir, `${name}-${ONEHAND ? 'stereo' : 'left-eye'}.png`), Buffer.from(url.split(',')[1], 'base64'))).catch(e => { if (ONEHAND) step(`stereo capture ${name}`, false, e.message); else log('eye shot', name, e.message); });
+const shot = name => page.screenshot({ path: path.join(outDir, `${name}.png`), timeout: 60_000 }).catch(e => { if (ONEHAND) step(`page capture ${name}`, false, e.message); else log('screenshot', name, e.message); })
   .then(() => inXr ? eyeShot(name) : undefined);
 
 async function open() {
@@ -771,12 +795,115 @@ async function lockStepRun() {
   step('Retry joins the slot playing now and plays it', joined, JSON.stringify({ failedSlot: before, ...(await sessionState()) }));
   await shot('lockstep-retry-joined');
 }
-/** --only regular: a library song, paused early and resumed. */
-async function regularRun(song) {
+/** --only onehand: native Preview intent, then the existing ordinary library-run seam.
+ * No chart/store/judgement injection: only camera landmarks or native XR controller poses move.
+ * This is Flow coverage; turn-final exceptions, Boxing and physical reach/comfort are not proved. */
+async function oneHandRun(song) {
+  await openLibrary(STATIONS_FILTER);
+  await page.evaluate(selection => /** @type {any} */ (window).__integration.stations.useLibrarySong(selection), song);
+  await press('search-result-0');
+  if (!await until(() => /** @type {any} */ (window).__integration.round5.route === 'station', null, 30_000)) throw new Error('no native Preview');
+  await press('preview-mode-flow');
+  // Accessibility is near the top of Settings; scroll the actual panel if needed, never move its parts.
+  for (let i = 0; i < 12; i++) {
+    const visible = await page.evaluate(() => {
+      const x = /** @type {any} */ (window).__integration;
+      const p = [...x.round5.kit.items].find(p => p.key === 'preview-mod-oneHanded' && p.alive && !p.removing && !p.hidden && !p.disabled && p.show >= .99);
+      return Boolean(p && p.want === 1 && p.target && !p.target.disabled);
+    });
+    if (visible) break;
+    await page.mouse.move(1080, 450); await page.mouse.wheel(0, 150); await sleep(600);
+  }
+  for (let i = 0; i < 3; i++) {
+    const current = await page.evaluate(() => JSON.parse(localStorage.getItem('aerobeat.previewChoices.v1') ?? '{}').modifiers?.oneHanded);
+    if (current === HAND) break;
+    await press('preview-mod-oneHanded');
+  }
+  const modifiers = await page.evaluate(() => JSON.parse(localStorage.getItem('aerobeat.previewChoices.v1') ?? '{}').modifiers ?? {});
+  if (!step('native Preview selects only the chosen hand, without Mirror', modifiers.oneHanded === HAND && !modifiers.mirror, JSON.stringify(modifiers))) throw new Error('native One-handed choice failed');
+  await shot(`onehand-${HAND}-preview`);
+  await page.evaluate(({ hand, flat }) => {
+    const w = /** @type {any} */ (window), game = w.__integration.game, r = game.graph.renderer;
+    const S = w.__onehand = { targets: {}, icons: {}, judgements: {}, rows: [], stereo: null };
+    // Observe the real projection and the actual renderer's output, retaining no synthesized targets.
+    const draw = r.renderGameplayScene.bind(r);
+    r.renderGameplayScene = (frame, ...rest) => {
+      const result = draw(frame, ...rest);
+      for (const t of frame.targets ?? []) if (t.kind === 'flow') S.targets[t.id] = { ...t };
+      for (const o of r.lastModel?.objects ?? []) if (o.kind === 'icon' && o.targetId && o.alpha > .5 && o.state !== 'hit' && o.state !== 'miss') S.icons[o.targetId] = { ...o };
+      return result;
+    };
+    const move = (h, x, y) => {
+      if (flat) { w.__pose[h] = [x, y]; return; }
+      const c = game.xrPresentation.calibration, d = w.__xrDevice;
+      if (!c) return;
+      const co = Math.cos(c.facingYawRad), sn = Math.sin(c.facingYawRad), rr = (x - 1.5) * c.cellMetres;
+      const f = c.hitPlaneDistanceM + (1 / (1 - (0.18 / 0.75) / 2)) * (0.18 / 0.75) / 2;
+      d.controllers[h].position.set(c.bodyCentreM.x + rr * co - f * sn, c.shoulderHeightM + (y - 1) * c.cellMetres, c.bodyCentreM.z - rr * sn - f * co);
+      d.controllers[h].quaternion.set(0, Math.sin(c.facingYawRad / 2), 0, Math.cos(c.facingYawRad / 2));
+    };
+    const vectors = { up: [0, 1], down: [0, -1], left: [-1, 0], right: [1, 0], 'up-left': [-.707, .707], 'up-right': [.707, .707], 'down-left': [-.707, -.707], 'down-right': [.707, -.707] };
+    S.timer = setInterval(() => {
+      const g = game.graph.gameplay.getSnapshot(), time = g.session.timelinePositionMs;
+      for (const j of g.judgements) S.judgements[j.eventId] = { ...j };
+      if (g.session.state !== 'playing') return;
+      move('left', -1.9, -.95); move('right', 4.9, -.95);
+      const target = Object.values(S.targets).filter(t => t.beatCenterMs >= time - 300 && t.beatCenterMs <= time + 450).sort((a, b) => a.beatCenterMs - b.beatCenterMs)[0];
+      if (target) {
+        // The first four notes deliberately receive only the unchosen hand.
+        const wrong = target.beatCenterMs < 26 * (60000 / 128);
+        const actor = wrong ? (hand === 'left' ? 'right' : 'left') : hand;
+        const v = vectors[target.direction] ?? [0, 0], offset = Math.max(-.7, Math.min(.7, (time - target.beatCenterMs) / 220));
+        move(actor, target.cell % 4 + v[0] * offset, 2 - Math.floor(target.cell / 4) + v[1] * offset);
+      }
+      const app = w.__integration.menu.app, layer = app.xr.session?.renderState.baseLayer;
+      if (layer) S.stereo = { width: layer.framebufferWidth, height: layer.framebufferHeight, eyes: app.xr.views.list.map(v => v.eye) };
+      S.rows.push({ time, state: g.session.state, purpose: g.session.purpose, poseFrames: w.__pose?.frames ?? null });
+    }, 20);
+  }, { hand: HAND, flat: FLAT });
+  // Same ordinary library entry as regularRun; Root acquires and transforms the imported package.
+  await startRegularSong(song);
+  for (const time of [8000, 20000, 34000, 42000]) {
+    if (!await until(ms => (/** @type {any} */ (window).__onehand.rows.at(-1)?.time ?? 0) >= ms, time, 180_000)) throw new Error(`onehand did not reach ${time} ms: ${JSON.stringify(await sessionState())}`);
+    await shot(`onehand-${HAND}-${time}`);
+  }
+  const evidence = await page.evaluate(() => { const s = /** @type {any} */ (window).__onehand; clearInterval(s.timer); return { targets: Object.values(s.targets), icons: s.icons, judgements: s.judgements, rows: s.rows, stereo: s.stereo, modifiers: /** @type {any} */ (window).__integration.game.getWorkoutModifiersSnapshot(), build: /** @type {any} */ (window).__integration.build }; });
+  writeFileSync(path.join(outDir, 'onehand.json'), JSON.stringify({ hand: HAND, input: INPUT, authored: ONEHAND_NOTES, ...evidence }, null, 1));
+  step('Game applies the native Preview hand without Mirror', evidence.modifiers.oneHanded === HAND && !evidence.modifiers.mirror, JSON.stringify(evidence.modifiers));
+  const targets = evidence.targets.sort((a, b) => a.beatCenterMs - b.beatCenterMs);
+  const matches = targets.length === ONEHAND_NOTES.length && targets.every((t, i) => {
+    const n = ONEHAND_NOTES[i];
+    return Math.abs(t.beatCenterMs - n._time * BEAT_MS) < 2 && t.cell === 4 + n._lineIndex && t.hand === HAND && (t.direction ?? null) === (FLOW_DIRECTIONS[n._cutDirection] ?? null);
+  });
+  step('production transform retains every sparse authored position/direction and assigns chosen hand', matches, `${targets.length}/${ONEHAND_NOTES.length} notes; columns ${[...new Set(targets.map(t => t.cell % 4))]}`);
+  const rotations = { up: 0, down: Math.PI, left: Math.PI / 2, right: -Math.PI / 2, 'up-left': Math.PI / 4, 'up-right': -Math.PI / 4, 'down-left': Math.PI * 3 / 4, 'down-right': -Math.PI * 3 / 4 };
+  step('actual renderer paints chosen-hand notes at authored columns and arrow rotations', matches && targets.every(t => {
+    const o = evidence.icons[t.id];
+    return o && o.role === HAND && Math.abs(o.position.x - (t.cell % 4 - 1.5)) < .001 && Math.abs(o.rotationZRad - (rotations[t.direction] ?? 0)) < .001;
+  }));
+  step('wrong-hand actor attempts produce no hits on the first four notes (not a contact witness)', targets.length >= 4 && targets.slice(0, 4).every(t => evidence.judgements[t.id]?.result === 'miss'));
+  step('all retained notes reach native judging', matches && targets.every(t => ['hit', 'miss'].includes(evidence.judgements[t.id]?.result)));
+  const directional = targets.filter(t => t.direction != null);
+  step('chosen hand earns native hits on all eight authored directions' + SIM, matches && directional.length === 8 && directional.every(t => evidence.judgements[t.id]?.result === 'hit'), JSON.stringify(directional.map(t => ({ direction: t.direction, result: evidence.judgements[t.id]?.result ?? null }))));
+  const hits = targets.filter(t => evidence.judgements[t.id]?.result === 'hit');
+  step('chosen hand earns native hits in all four authored columns' + SIM, new Set(hits.map(t => t.cell % 4)).size === 4, `${hits.length} hits; columns ${[...new Set(hits.map(t => t.cell % 4))]}`);
+  step('ordinary Game judging advances, not visual_test', evidence.rows.length > 0 && evidence.rows.every(r => r.purpose === 'play'));
+  if (FLAT) step('actual MediaPipe worker-result actor advances', evidence.rows.at(-1)?.poseFrames > evidence.rows[0]?.poseFrames);
+  else step('genuine IWER stereo has two views in a 1440x720 layer', evidence.stereo?.width === 1440 && evidence.stereo?.height === 720 && evidence.stereo?.eyes.join() === 'left,right', JSON.stringify(evidence.stereo));
+  step('no page error or failed HTTP response', errors.length === 0 && bad.length === 0, [...errors, ...bad].join('; '));
+  const others = [...blocked].filter(host => !(FLAT && host === MEDIAPIPE_TELEMETRY_HOST));
+  step('no nonlocal media/network attempted (blocked MediaPipe telemetry excepted)', others.length === 0, others.join(', '));
+}
+
+async function startRegularSong(song) {
   await page.evaluate(({ selection, xr }) => {
     const map = { id: 'e2e-regular', name: selection.title, songName: selection.title, artist: '', mapper: '', cover: null, library: selection };
     void /** @type {any} */ (window).__integration.startRun('play', { id: 'library', name: 'Library', owner: '', source: 'library', cover: null, maps: [map] }, [map], xr);
   }, { selection: song, xr: !FLAT });
+}
+/** --only regular: a library song, paused early and resumed. */
+async function regularRun(song) {
+  await startRegularSong(song);
   if (!step('the library song plays', await until(() => { const g = /** @type {any} */ (window).__integration.game.graph.gameplay.getSnapshot(); return g.session.state === 'playing' && g.session.timelinePositionMs >= 12_000; }, null, 180_000), JSON.stringify(await sessionState()))) throw new Error('no song to pause');
   step('a first start has no warm-up', await page.evaluate(() => { const g = /** @type {any} */ (window).__integration.game.graph.gameplay.getSnapshot(); return g.warmup === undefined && g.judgements.length > 0; }));
   await pauseSong();
@@ -931,7 +1058,8 @@ try {
     return { collectionId: collection.collectionId, packageId, title: collection.songName };
   });
   if (!step('silent ZIP imports locally', Boolean(song), JSON.stringify(song))) throw new Error('no imported song');
-  if (only === 'regular') await regularRun(song);
+  if (ONEHAND) await oneHandRun(song);
+  else if (only === 'regular') await regularRun(song);
   else {
     await openLibrary(STATIONS_FILTER);
     await page.evaluate(selection => /** @type {any} */ (window).__integration.stations.useLibrarySong(selection), song);

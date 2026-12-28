@@ -2384,7 +2384,7 @@ function accessibilityFixture(options = { oneHanded: 'left', seated: false }) {
   observation.notes = notes.map((n, i) => ({ ...n, eventId: `modified-${i}`,
     hand: options.oneHanded ?? n.hand,
     placement: options.seated ? 4 + (n.placement % 4 < 2 ? 1 : 2)
-      : Math.floor(n.placement / 4) * 4 + (options.oneHanded === 'left' ? 1 : 2) }));
+      : n.placement }));
   observation.rendered = renders(observation.notes);
   observation.eventTypes = observation.notes.map(() => 'note');
   return { baseline, observation, options };
@@ -2393,10 +2393,10 @@ function accessibilityFixture(options = { oneHanded: 'left', seated: false }) {
 test('accessibility admits actual-shaped high incoming Y only with three distinct settled source IDs', () => {
   const { baseline, observation, options } = accessibilityFixture();
   const settled = observation.rendered.filter(r => [4, 5, 6].some(i => r.eventId === observation.notes[i].eventId));
-  // Observed incoming shape: left cell5 has contactY1, but sky/bounce gives49.749 at682ms.
+  // Incoming outer cell4 has contactY1, but sky/bounce can give49.749 at682ms.
   const incoming = { ...settled[0], state: 'active', frameMs: 682, songMs: 682, y: 49.749, z: -5 };
   observation.rendered = [incoming, ...settled];
-  assert.equal(observation.notes[4].placement, 5);
+  assert.equal(observation.notes[4].placement, 4);
   assert.equal(assessAccessibilityFeature(baseline, observation, options).pass, true);
   observation.rendered = [incoming];
   assert.equal(assessAccessibilityFeature(baseline, observation, options).pass, false, 'no arrival/settled evidence');
@@ -2444,6 +2444,12 @@ for (const options of [{ oneHanded: 'left', seated: false }, { oneHanded: 'right
     const before = JSON.stringify(pair);
     const result = assessAccessibilityFeature(pair.baseline, pair.observation, options);
     assert.equal(result.pass, true, result.errors.join('; '));
+    if (options.oneHanded) {
+      assert.deepEqual([...new Set(pair.observation.notes.map(n => n.placement % 4))], [0, 1, 2, 3]);
+      assert.deepEqual(pair.observation.notes.map(n => [n.placement, n.direction, n.angleOffset]),
+        pair.baseline.notes.map(n => [n.placement, n.direction, n.angleOffset]));
+      assert.ok(pair.observation.rendered.some(r => r.x < 0) && pair.observation.rendered.some(r => r.x > 0));
+    }
     assert.equal(JSON.stringify(pair), before, 'pure assessment');
   });
 
@@ -2461,7 +2467,13 @@ for (const options of [{ oneHanded: 'left', seated: false }, { oneHanded: 'right
       'later wrong-height frame': (a, b) => { b.rendered.push({ ...b.rendered[0], y: b.rendered[0].y + 1 }); },
       'extra unbound hand icon': (a, b) => { b.rendered.push({ ...b.rendered[0], eventId: 'no-native-note' }); },
       'time drift': (a, b) => { b.notes[0].centerTimestampMs++; },
-      ...(options.seated ? { 'direction drift': (a, b) => { b.notes[0].direction = 'down'; } } : {}),
+      'direction drift': (a, b) => { b.notes[0].direction = 'down'; },
+      ...(!options.seated ? {
+        'automatic opposite-hand mirror': (a, b) => { b.notes[1].direction = 3; b.notes[1].angleOffset = -.2; },
+        'angle drift': (a, b) => { b.notes[0].angleOffset = -.2; },
+        'unjustified Any': (a, b) => { delete b.notes[0].direction; b.notes[0].requiresDirection = false; },
+        'chosen inner-column collapse': (a, b) => { b.notes.forEach(n => { n.placement = Math.floor(n.placement / 4) * 4 + (options.oneHanded === 'left' ? 1 : 2); }); b.rendered.forEach((r, i) => { r.x = b.grid.columnX[b.notes[i].placement % 4]; }); },
+      } : {}),
       'source drift': (a, b) => { b.configuration.sourceHash = 'other'; },
       'package drift': (a, b) => { b.configuration.packageId = 'other'; },
       'base chart drift': (a, b) => { b.configuration.baseChartId = 'other'; },
@@ -2523,6 +2535,43 @@ test('one-handed accepts native simultaneous merge and sub-400ms culling, not al
     observation.rendered.at(-1).role = observation.notes.at(-1).hand;
     assert.equal(assessAccessibilityFeature(baseline, observation, options).pass, false);
   }
+});
+
+test('one-handed admits only source-bound wrong-way Flow turn-final Any exceptions for either hand', () => {
+  for (const hand of ['left', 'right']) {
+    const { baseline, observation, options } = accessibilityFixture({ oneHanded: hand, seated: false });
+    // The second note is the last retained note before this actual right turn.
+    baseline.laneTurns = observation.laneTurns = [{ kind: 'right', startMs: 2100, endMs: 2500 }];
+    baseline.notes[1].requiresDirection = true; // authored numeric 2 points left
+    observation.notes[1].requiresDirection = false;
+    delete observation.notes[1].direction;
+    const before = JSON.stringify({ baseline, observation });
+    const result = assessAccessibilityFeature(baseline, observation, options);
+    assert.equal(result.pass, true, result.errors.join('; '));
+    assert.equal(JSON.stringify({ baseline, observation }), before);
+    for (const defect of ['no turn', 'different turns', 'toward turn', 'not final', 'not directional', 'wrong cell']) {
+      const a = structuredClone(baseline), b = structuredClone(observation);
+      if (defect === 'no turn') a.laneTurns = b.laneTurns = [];
+      if (defect === 'different turns') a.laneTurns = [];
+      if (defect === 'toward turn') a.notes[1].direction = 3;
+      if (defect === 'not final') { a.laneTurns[0].endMs = 3500; b.laneTurns[0].endMs = 3500; }
+      if (defect === 'not directional') a.notes[1].requiresDirection = false;
+      if (defect === 'wrong cell') b.notes[1].placement++;
+      assert.equal(assessAccessibilityFeature(a, b, options).pass, false, `${hand}: ${defect}`);
+    }
+  }
+});
+
+test('modifier observer captures actual Flow direction requirement and played turns without product writes', () => {
+  const h = modifierObserverFixture();
+  h.events[1].authoredBeat.requiresDirection = false;
+  const cues = [{ kind: 'right', startMs: 2100, endMs: 2500 }, { kind: 'stance', startMs: 4000, endMs: 4500 }];
+  h.game.authoredTransitionsForContent = () => ({ timeline: { cues } });
+  h.step(0);
+  const result = h.stop();
+  assert.equal(result.notes[1].requiresDirection, false);
+  assert.deepEqual(JSON.parse(JSON.stringify(result.laneTurns)), [cues[0]]);
+  assert.equal(cues.length, 2);
 });
 
 test('seated requires an informative baseline and removes native hazards', () => {
