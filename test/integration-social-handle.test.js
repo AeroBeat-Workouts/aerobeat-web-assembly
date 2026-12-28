@@ -72,3 +72,21 @@ test('2244: ignore existing handles, failed reads, stale routes and changed iden
     assert.deepEqual(await attempt(input), ['/v1/me']);
   }
 });
+
+test('6xrhs: Handle opens again after VR setup replaced it, but never restarts while it is showing', async () => {
+  const show = app.match(/async function showHandlePlace[\s\S]*?\n}/)[0];
+  const setup = { ageOpen: false, handleOpen: false }, vertical = { route: 'setup-vr' }, opened = [];
+  const showHandlePlace = runInNewContext(`(${show})`, {
+    setup, vertical, auth: { athlete: { athleteId: 'a' } }, overlays: null, handleSuggestions: () => ['one', 'two', 'three'],
+    showRound5: (route, view, actions) => { vertical.route = route; opened.push({ view, actions }); },
+  });
+  await showHandlePlace();
+  opened[0].actions.change('Sky');
+  await showHandlePlace();
+  assert.equal(opened.length, 2, 'a second request keeps the open page and its draft');
+  assert.equal(opened.at(-1).view.draft, 'Sky');
+  vertical.route = 'setup-vr';
+  await showHandlePlace();
+  assert.equal(vertical.route, 'handle');
+  assert.equal(opened.length, 3);
+});

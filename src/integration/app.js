@@ -4228,7 +4228,8 @@ async function ageAction(action) {
 }
 /** @param {{month:number,day:number|null,year:number}} [birthday] */
 async function showHandlePlace(birthday) {
-  if (setup.handleOpen) return;
+  // Entering VR again replaces this page with VR setup, which comes back here when it is done.
+  if (setup.handleOpen && vertical.route === "handle") return;
   const athleteId = auth.athlete?.athleteId;
   const view = { names: handleSuggestions(), draft: "", typing: false, saving: false, error: "" };
   setup.ageOpen = false; setup.handleOpen = true;
