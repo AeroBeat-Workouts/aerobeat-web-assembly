@@ -41,6 +41,9 @@ export function createReviewBody(kit, textEntry) {
   }
   const live = music && {
     status: 'Loading music…', uploads: [],
+    clearStatus() {
+      if (!saving && live.status !== 'Loading music…' && live.status !== 'Music unavailable') live.status = '';
+    },
     upload() { if (music.current()) showUpload(true); },
     updatePlaylist(id, draft) {
       return savePlaylist(id, draft, false);
