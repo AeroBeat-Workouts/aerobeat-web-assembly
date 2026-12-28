@@ -127,9 +127,14 @@ import { equipmentConfigDefaults } from "../src/equipment-config-defaults.js";
   assert.notEqual(renderGameplayBody, "", "renderGameplay source body must be found");
   assert.match(renderGameplayBody, /const frame = this\.rendererFrame\(\)/u, "renderGameplay owns one presentation frame");
   assert.match(renderGameplayBody, /equipmentOverride \?\? this\.resolveEquipmentPoses/u, "renderer consumes the already-resolved shared pose frame when supplied");
-  assert.match(renderGameplayBody, /renderGameplayFrameWithCursorsAndEquipment\(frame,/u, "renderer consumes that same frame object");
-  const poseBody=assemblySource.match(/\n  resolveEquipmentPoses\(graph, session, equipmentInput, frame\) \{(?<body>[\s\S]*?)\n  \}\n\n  visualTestProductionFrame/u)?.groups?.body??"";
-  assert.match(poseBody,/this\.computeBoxingStateRotations\(graph, frame\)/u,"Boxing state selection receives the rendered frame");
+  assert.equal(renderGameplayBody.match(/this\.rendererFrame\(/gu)?.length, 1, "renderGameplay must not reproject for display");
+  assert.ok(renderGameplayBody.replace(/\s+/gu, " ").includes(
+    "const displayFrame = menuVisible ? { ...frame, targets: [], kneeHandSequences: [], aftermath: [] } : this.signCountdown || (xrPlaySession && this.xrSongVideo) ? { ...frame, signCountdown: this.signCountdown, songVideo: this.xrSongVideo } : frame;"
+  ), "only the covered menu and countdown/video overlays may decorate the shared frame");
+  assert.match(renderGameplayBody, /renderGameplayFrameWithCursorsAndEquipment\(displayFrame,/u, "renderer consumes the shared projection");
+  const poseBody=assemblySource.match(/\n  resolveEquipmentPoses\(graph, session, equipmentInput, frame\) \{(?<body>[\s\S]*?)\n  \}/u)?.groups?.body??"";
+  assert.match(renderGameplayBody, /this\.resolveEquipmentPoses\(graph, session, fallbackInput, frame\)/u, "pose fallback receives the presentation frame");
+  assert.ok(poseBody.includes('this.computeBoxingStateRotations(graph, typeof frame === "function" ? frame() : frame)'), "Boxing state selection receives the supplied frame or its lazy value");
   const boxingRotationBody = assemblySource.match(/\n  computeBoxingStateRotations\(graph, frame\) \{(?<body>[\s\S]*?)\n  \}\n\n  \/\*\*/u)?.groups?.body ?? "";
   assert.notEqual(boxingRotationBody, "", "computeBoxingStateRotations source body must be found");
   assert.doesNotMatch(boxingRotationBody, /rendererFrame\(/u, "Boxing state selection must not project another renderer frame");
