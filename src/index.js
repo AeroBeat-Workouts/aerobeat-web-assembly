@@ -6740,7 +6740,10 @@ export class AeroGame extends HTMLElement {
     const songChangeHeld = this.webcamSongChangeHeld(gameplay);
     // The shared webcam shell owns calibration, including the gap between song owners.
     const hostedWebcam = Boolean(this.hostedFlat || this.hasAttribute?.("data-integration-hosted"));
-    const cueMessage = transientCue(this.menuOpen || songChangeHeld, promptable, session, gameplay, input, hostedWebcam);
+    const measuredHand = this.bodyCalibration?.activeHand ?? this.bodyCalibration?.workoutHand;
+    const workoutHand = this.workoutModifiers?.oneHanded;
+    const missingArm = this.hostedFlat && this.sessionInputKind === "camera" && measuredHand && measuredHand !== workoutHand;
+    const cueMessage = transientCue(this.menuOpen || songChangeHeld, promptable, session, gameplay, input, hostedWebcam, missingArm ? workoutHand ?? null : undefined);
     const action = actionableRuntimeMessage(this.lastError, this.capabilities().limitations);
     const modelDownloadProgress = publicFriendGame ? this.foregroundModelDownloadProgress() : null;
     const modelDownloadPercent = modelDownloadProgress ? Math.floor(100 * modelDownloadProgress.receivedBytes / modelDownloadProgress.totalBytes) : null;
@@ -8053,8 +8056,11 @@ function renderPlayCalibrationChecklist(root, menuOpen, sessionStartRequested, s
   if (bar) { bar.style.setProperty("--progress", `${Math.round(progress / duration * 100)}%`); bar.setAttribute("aria-label", `Hold progress ${elapsed}`); }
 }
 
-function transientCue(menuOpen, sessionStartRequested, session, gameplay, input, hostedFlat) {
+function transientCue(menuOpen, sessionStartRequested, session, gameplay, input, hostedFlat, requiredHand) {
   if (menuOpen || !sessionStartRequested || session.purpose === "visual_test") return "";
+  if (hostedFlat && session.state === "calibrating" && input.tracking?.freshCalibrationRequired && requiredHand !== undefined) {
+    return requiredHand ? `Extend your ${requiredHand} arm sideways.` : "Hold a T-pose with both arms out.";
+  }
   // The shared webcam panel already presents the gameplay clock.
   if (Number.isFinite(gameplay.countdown?.value)) return hostedFlat ? "" : String(gameplay.countdown.value);
   if (session.state === "paused_tracking") {
