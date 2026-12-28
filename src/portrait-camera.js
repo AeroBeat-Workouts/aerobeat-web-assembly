@@ -6,31 +6,38 @@ const presets = new Map([
   ['high', { y: 3, pitch: -22 }],
 ]);
 
+// Explicit comparison presets still apply to both sports. `current` selects the
+// old downward tilt. With no override, Boxing keeps its desktop pose and fit.
 export function attachPortraitCamera(renderer, search = globalThis.location?.search) {
   const name = new URLSearchParams(search).get('portraitCam');
   const preset = presets.get(name);
-  if (!preset) return null;
   const fit = renderer.responsiveCameraFovDegrees;
-  const active = () => renderer.hosted?.flat && !renderer.xr?.presenting &&
+  let enabled = false, mode = 'flow';
+  const active = () => enabled && renderer.hosted?.flat && !renderer.hosted.parked && !renderer.xr?.presenting &&
     renderer.widthCssPx > 0 && renderer.heightCssPx > renderer.widthCssPx;
-  // Fit the requested horizontal span at the five-unit camera distance.
-  if (preset.halfWidth) renderer.responsiveCameraFovDegrees = camera => active()
-    ? 360 / Math.PI * Math.atan(preset.halfWidth * renderer.heightCssPx / (5 * renderer.widthCssPx))
-    : fit.call(renderer, camera);
-  const label = document.createElement('div');
-  label.textContent = `Cam: ${name}`;
-  label.style.cssText = 'position:fixed;bottom:max(6px,env(safe-area-inset-bottom));left:6px;z-index:9999;pointer-events:none;color:white;background:#000b;padding:3px 6px;font:12px sans-serif;border-radius:4px';
-  label.hidden = true;
-  document.body.append(label);
+  const choice = sport => preset ?? (sport === 'flow' ? presets.get('fill') : null);
+  renderer.responsiveCameraFovDegrees = camera => {
+    const halfWidth = active() && choice(mode)?.halfWidth;
+    return halfWidth ? 360 / Math.PI * Math.atan(halfWidth * renderer.heightCssPx / (5 * renderer.widthCssPx))
+      : fit.call(renderer, camera);
+  };
+  const label = preset ? document.createElement('div') : null;
+  if (label) {
+    label.textContent = `Cam: ${name}`;
+    label.style.cssText = 'position:fixed;bottom:max(6px,env(safe-area-inset-bottom));left:6px;z-index:9999;pointer-events:none;color:white;background:#000b;padding:3px 6px;font:12px sans-serif;border-radius:4px';
+    label.hidden = true;
+    document.body.append(label);
+  }
   return {
-    update(portrait) {
-      const visible = portrait && active();
-      if (label.hidden === Boolean(visible)) label.hidden = !visible;
-      return visible && preset.y !== undefined ? preset : null;
+    update(portrait, sport = mode) {
+      enabled = portrait;
+      mode = sport;
+      if (label) label.hidden = !active();
     },
+    variant(sport) { return active() ? choice(sport) : null; },
     dispose() {
-      label.remove();
-      if (preset.halfWidth) renderer.responsiveCameraFovDegrees = fit;
+      label?.remove();
+      renderer.responsiveCameraFovDegrees = fit;
     },
   };
 }
