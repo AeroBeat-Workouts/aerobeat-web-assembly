@@ -1,6 +1,8 @@
 # Latest shared-screen release candidate
 
-**Current — December 28, 11:59 AM ET.** 4a82 confirmed sv949 is still playing. Keep Latest unchanged until explicit release. Then notify 9d8e for the phone recheck and 4e22 for Avatar. Chip slot 2 order: Avatar → 1916 grid → 4e22 Guest wl3i1 → private R3 after handoff. Folder redirect 420f2 #2524 is source only on latest-pipeline 89bfae7eb. Single-file upload dry run passed. After release, notify 4a82, publish only the index, verify the folder in a browser and report the result.
+**Current — December 28, 12:02 PM ET.** 4a82 released sv949 at 12:01 PM ET. Notified 9d8e for the phone recheck and 4e22 for Avatar. Chip slot 2 order: Avatar → 1916 grid → 4e22 Guest wl3i1 → 81cf browser check of the folder → private R3. The grid run blocks scripts and cannot verify startup.
+
+**Folder redirect 420f2 #2524 installed.** Published only the missing index from latest-pipeline 89bfae7eb. Notified 4a82 before and after, and reported to bb75. Invalidation IUB8ZUTFU5UQKRK3RZRLQLBJL covered only the folder and index. Both returned HTTP 200 no-cache HTML matching 36305b90; integration.html still matched 3638690b. Keep open until a clean browser reaches the real game from the bare folder.
 
 **Camera evidence reviewed.** On installed CosVPlMQ both synthetic hand checks passed without errors: 35 Flow each, 75/69 Boxing including 37/26 hooks, zero wrong hands. The 30 timing runs covered ten sizes and 3,507 frames. All four playing samples ran without errors. The separate arm mismatch is open as wl3i1. Evidence: `.review/webcam27/left-proof/` and `edge28-CosVPlMQ-{time,pair}/`. This does not replace Quest 2 Boxing QA.
 
