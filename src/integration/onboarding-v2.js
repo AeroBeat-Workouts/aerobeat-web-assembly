@@ -135,7 +135,7 @@ export function renderOnboardingV2(kit,route,initial,actions) {
     }
     if(ceremony()&&!view.continueEnabled&&!view.error){
       shell=buildOnboarding(ctx,{step:null,hideBack:true,nextLabel:null,activeHand:view.activeHand??null,
-        selectHand:hand=>invoke(actions.selectHand,hand),handEnabled:!busy()&&!view.saving});
+        selectHand:hand=>invoke(actions.selectHand,hand),handEnabled:!view.saving&&!view.continueEnabled});
       chrome.push(...shell.parts);return;
     }
     if(route==='setup'||ceremony()||(mode()==='birthday'&&view.editing))return;
@@ -200,7 +200,7 @@ export function renderOnboardingV2(kit,route,initial,actions) {
   const events=account?[[globalThis,'resize'],[viewport,'resize'],[viewport,'scroll']]:[];
   for(const [target,event] of events)target?.addEventListener?.(event,resize);
   return {get parts(){return [...body.parts,...chrome];},update(next){if(removed)return;view=next??view;updateWait();
-      if(signature()!==shape)install();else{body.update(model());shell?.setActiveHand?.(view.activeHand??null);shell?.setHandEnabled?.(!busy()&&!view.saving);controls.forEach(([p,allowed])=>setOnboardingEnabled(kit,p,allowed()));}logo?.update();showFeedback();},
+      if(signature()!==shape)install();else{body.update(model());shell?.setActiveHand?.(view.activeHand??null);shell?.setHandEnabled?.(!view.saving&&!view.continueEnabled);controls.forEach(([p,allowed])=>setOnboardingEnabled(kit,p,allowed()));}logo?.update();showFeedback();},
     reveal(options){if(!removed){revealed=true;revealOptions=options;body.reveal(options);kit.reveal(chrome,options);logo?.play();showFeedback();}},
     remove(){if(removed)return;removed=true;for(const [target,event] of events)target?.removeEventListener?.(event,resize);logo?.remove();body.remove();chrome.forEach(p=>kit.remove(p));chrome=[];controls=[];}};
 }
