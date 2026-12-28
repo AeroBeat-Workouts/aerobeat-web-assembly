@@ -1,5 +1,11 @@
 # Im Here — webcam Boxing playtest
 
+Dec 27, 8:22 PM ET — 9gv31 private CWTuGmoj passed the delayed webcam check on Chip slot 1. Await Derrick’s visual decision through bb75. Do not install.
+
+After 22 seconds Back appeared on the left and the hand selector remained usable on the right. Cycling all three options worked. Left survived reload, but saved measurements did not skip capture. The selected arm alone produced a full grid and returned Home automatically. Evidence: `.review/webcam27/waitshots/` under the project root, 1440×720, 9/9 checks. The camera clip shows both arms; the test controls pose landmarks independently. This checks navigation and measurement behavior, not real one-arm detection. The scratch copy of ebf5de127’s runner checks for the absence of Next instead of pressing it. Carry that adjustment into the shared runner when integrating both branches. No song change, phone or VR rerun for this stalled-webcam delta.
+
+Fresh QA c6032c1a-cbb0-47d7-b01c-3982e64c6a1f (verified running, then returned) reviewed the delayed selection stills and logs. No clipping or overlap; labels, instructions and icons matched. The last Home sample reported tracking lost after measurement. This proves navigation, not continued tracking or readiness to play.
+
 Dec 27, 8:14 PM ET — 9gv31 private build 9a53b83e0 with UI 29f5a05 (CWTuGmoj). 06f3 reproduced the hand selector disappearing when Back appeared after 20 seconds without a pose. Combined the stalled-state fix from ebf5de127 and 58ac03d06. All 226 focused tests passed, including Back and hand selection without overlap on desktop and both phone orientations. Production build passed. Next: check the delayed camera flow with 06f3’s fixture. Earlier screenshots are for the initial state on the prior build only. Await Derrick’s decision; no install.
 
 Dec 27, 7:44 PM ET — 9gv31 private preview sent to bb75 for Derrick’s visual decision. No installation. Resume from Assembly c455a1488, UI 2956a05, bundle integration-Dv7FfC3W.js. The hand selector now stays available while waiting for a pose. Calibration and onboarding tests passed 226/226; the separate UI validator exception below remains open.
