@@ -4020,7 +4020,8 @@ async function showAccountPlace() {
   showRound5("account", { signedIn: Boolean(athlete), saving: Boolean(athlete) });
   if (!athlete) return;
   // bfbg.36 Your progress: start the reads now, in parallel; the page shows first and fills in after.
-  const paid = isPremium(state.athleteTier);
+  // The loaded athlete's own /v1/me tier: never pending here, unlike state.athleteTier during sign-in.
+  const paid = isPremium(athlete.tier ?? state.athleteTier);
   const progressFor = reads => accountProgressView({ server: weekView().progress, localCalories: calorieTotal(pickerStorage(), dataAccountId()), paid, reads });
   // The last reads for this athlete paint at once on a return visit (same tile count, no rebuild), then refresh.
   const lastReads = vertical.progressReads?.athlete === athlete ? vertical.progressReads.reads : undefined;

@@ -6,10 +6,12 @@
 /** Weeks shown in the weekly workout-time chart. */
 export const PROGRESS_WEEKS = 12;
 
-/** ISO week key "2026-W49" (Monday start), matching the server's weekOf. @param {Date} date */
-export function isoWeek(date) {
-  const t = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
-  const dow = (t.getUTCDay() + 6) % 7;
+/** The server's day for a time: 05:00 UTC boundary (bsgen dayOf), as "YYYY-MM-DD". @param {number} t */
+export const serverDay = (t) => new Date(t - 5 * 3_600_000).toISOString().slice(0, 10);
+
+/** ISO week key "2026-W49" (Monday start) for a "YYYY-MM-DD" day, matching the server's weekOf. @param {string} d */
+export function isoWeek(d) {
+  const t = new Date(`${d}T00:00:00Z`); const dow = (t.getUTCDay() + 6) % 7;
   t.setUTCDate(t.getUTCDate() - dow + 3); // Thursday decides the year
   const y = t.getUTCFullYear(), first = new Date(Date.UTC(y, 0, 4));
   const w = 1 + Math.round(((t.getTime() - first.getTime()) / 86_400_000 - 3 + ((first.getUTCDay() + 6) % 7)) / 7);
@@ -17,18 +19,18 @@ export function isoWeek(date) {
 }
 
 /**
- * Minutes for the last `count` ISO weeks, oldest first, ending with this week. Missing weeks are 0.
- * @param {unknown} weeks GET /v1/me/trends `weeks` ([{week, minutes}]). @param {Date} now
+ * Minutes for the last `count` server ISO weeks, oldest first, ending with the server's current week.
+ * Missing weeks are 0. Weeks follow the server's day boundary, not the browser's zone, so the bars
+ * match the keys GET /v1/me/trends files plays under.
+ * @param {unknown} weeks GET /v1/me/trends `weeks` ([{week, minutes}]). @param {number} now Epoch ms.
  * @returns {number[] | null} null when the response has no week list.
  */
-export function weeklyMinutes(weeks, now = new Date(), count = PROGRESS_WEEKS) {
+export function weeklyMinutes(weeks, now = Date.now(), count = PROGRESS_WEEKS) {
   if (!Array.isArray(weeks)) return null;
   const byWeek = new Map();
   for (const w of weeks) if (typeof w?.week === "string" && Number.isFinite(w.minutes) && w.minutes >= 0) byWeek.set(w.week, w.minutes);
-  return Array.from({ length: count }, (_, i) => {
-    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7 * (count - 1 - i));
-    return byWeek.get(isoWeek(day)) ?? 0;
-  });
+  const today = Date.parse(`${serverDay(now)}T00:00:00Z`);
+  return Array.from({ length: count }, (_, i) => byWeek.get(isoWeek(new Date(today - 7 * (count - 1 - i) * 86_400_000).toISOString().slice(0, 10))) ?? 0);
 }
 
 const finite = (/** @type {unknown} */ n) => typeof n === "number" && Number.isFinite(n) && n >= 0 ? n : null;
@@ -64,9 +66,9 @@ function zone() { try { return Intl.DateTimeFormat().resolvedOptions().timeZone 
  * fails, fall back to GET /v1/me/achievements and (Pro only) GET /v1/me/trends. Each failure leaves only
  * that fact unknown. `request` is auth.api.request (resolves {status, body}; 404 resolves, others throw).
  * @param {(path: string) => Promise<{status: number, body: any}>} request
- * @param {{paid: boolean, now?: Date, tz?: string | null}} options
+ * @param {{paid: boolean, now?: number, tz?: string | null}} options now is epoch ms.
  */
-export async function readAccountProgress(request, { paid, now = new Date(), tz = zone() }) {
+export async function readAccountProgress(request, { paid, now = Date.now(), tz = zone() }) {
   const ok = async (/** @type {string} */ path) => { const { status, body } = await request(path); if (status !== 200) throw new Error(`${path} ${status}`); return body; };
   const query = `?${tz ? `tz=${encodeURIComponent(tz)}&` : ""}weeks=${PROGRESS_WEEKS}`;
   const [stats, rating] = await Promise.allSettled([ok(`/v1/me/stats${query}`), ok("/v1/rating")]);

@@ -6,19 +6,30 @@ import { readFileSync } from 'node:fs';
 import { isoWeek, weeklyMinutes, accountProgressView, readAccountProgress, PROGRESS_WEEKS } from '../src/integration/account-progress.js';
 
 test('isoWeek matches the server week keys (Monday start, Thursday year)', () => {
-  assert.equal(isoWeek(new Date(2026, 11, 28)), '2026-W53');
-  assert.equal(isoWeek(new Date(2026, 11, 7)), '2026-W50');
-  assert.equal(isoWeek(new Date(2027, 0, 3)), '2026-W53');
-  assert.equal(isoWeek(new Date(2027, 0, 4)), '2027-W01');
+  assert.equal(isoWeek('2026-12-28'), '2026-W53');
+  assert.equal(isoWeek('2026-12-07'), '2026-W50');
+  assert.equal(isoWeek('2027-01-03'), '2026-W53');
+  assert.equal(isoWeek('2027-01-04'), '2027-W01');
 });
 
-test('weeklyMinutes keeps the last 12 weeks, oldest first, and zero-fills missing weeks', () => {
-  const now = new Date(2026, 11, 28);
+test('weeklyMinutes keeps the last 12 server weeks, oldest first, and zero-fills missing weeks', () => {
+  const now = Date.parse('2026-12-28T17:00:00Z');
   const weeks = weeklyMinutes([{ week: '2026-W30', minutes: 99 }, { week: '2026-W45', minutes: 20 }, { week: '2026-W53', minutes: 35.5 }, { week: '2026-W52', minutes: -4 }], now);
   assert.equal(weeks.length, PROGRESS_WEEKS);
   assert.deepEqual(weeks, [0, 0, 0, 20, 0, 0, 0, 0, 0, 0, 0, 35.5]);
   assert.equal(weeklyMinutes(undefined, now), null);
   assert.deepEqual(weeklyMinutes([], now), Array(12).fill(0));
+});
+
+test("weeklyMinutes follows the server's 05:00 UTC day at week boundaries, whatever the browser zone", () => {
+  const trends = [{ week: '2026-W52', minutes: 10 }, { week: '2026-W53', minutes: 20 }];
+  // Sunday 22:30 Pacific = Monday 06:30 UTC: the server already files plays under W53.
+  assert.equal(weeklyMinutes(trends, Date.parse('2026-12-28T06:30:00Z')).at(-1), 20);
+  // Monday 08:30 Tokyo = Sunday 23:30 UTC (server day still Sunday): this week is still W52.
+  assert.equal(weeklyMinutes(trends, Date.parse('2026-12-27T23:30:00Z')).at(-1), 10);
+  // Monday 04:59 UTC is still the server's Sunday.
+  assert.equal(weeklyMinutes(trends, Date.parse('2026-12-28T04:59:00Z')).at(-1), 10);
+  assert.equal(weeklyMinutes(trends, Date.parse('2026-12-28T05:00:00Z')).at(-1), 20);
 });
 
 test('accountProgressView prefers server calories, never invents values, and locks trends for free athletes', () => {
@@ -63,7 +74,7 @@ test('readAccountProgress uses /v1/me/stats when it answers 200 (no achievements
 });
 
 test('readAccountProgress falls back to achievements and (Pro) trends on stats 404, a network error or no route', async () => {
-  const now = new Date(2026, 11, 28);
+  const now = Date.parse('2026-12-28T17:00:00Z');
   const reply = { '/v1/me/achievements': { status: 200, body: { completedWorkouts: 42 } }, '/v1/rating': { status: 200, body: { score: 57 } },
     '/v1/me/trends': { status: 200, body: { weeks: [{ week: '2026-W53', minutes: 30 }] } } };
   // 404, a network error, or today's live answer for the undeployed route (web-api throws on 400 'no route').
