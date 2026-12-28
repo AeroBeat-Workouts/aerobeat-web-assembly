@@ -43,9 +43,12 @@ const audioAsleep = () => audioContexts.some((c) => c.state === "suspended" || /
 // The song's own media element can be paused under the game the same way; only one that had started is played again.
 /** @type {HTMLAudioElement[]} */ const songElements = [];
 if (typeof globalThis.Audio === "function") globalThis.Audio = new Proxy(globalThis.Audio, { construct(target, args, next) { const element = Reflect.construct(target, args, next); songElements.push(element); if (songElements.length > 8) songElements.shift(); return element; } });
+/** Resume every sleeping context, whatever the game's audio says. A resume() the game itself left pending on a
+ * suspended context (the headset suspended it, or a stop came first) holds every later start of the run behind it. */
+const wakeContexts = () => { for (const c of audioContexts) if (c.state === "suspended" || /** @type {string} */ (c.state) === "interrupted") void c.resume().catch(() => {}); };
 const wakeAudio = () => {
   const a = game.graph?.audio.getStatus(); if (!a || (a.state !== "playing" && a.state !== "error" && a.autoplayState !== "blocked")) return;
-  for (const c of audioContexts) if (c.state === "suspended" || /** @type {string} */ (c.state) === "interrupted") void c.resume().catch(() => {});
+  wakeContexts();
 };
 /** The game says its song is playing, yet the song's element sits paused part-way in (the watchdog waits 4 s first). */
 const songHeld = () => game.graph?.audio.getStatus().state === "playing" && songElements.some((e) => e.src && e.paused && !e.ended && !e.seeking && e.currentTime > .05);
@@ -164,11 +167,18 @@ const playVr = (gen = inputGen) => run(async () => {
 const mark = (/** @type {string} */ what) => { trace.push(`${Math.round(performance.now())} ${what} ${session().state}`); if (trace.length > 200) trace.shift(); };
 const within = (/** @type {Promise<unknown>} */ step, /** @type {number} */ ms, /** @type {string} */ what) =>
   Promise.race([step, new Promise((_, fail) => setTimeout(() => fail(new Error(`${what} did not finish`)), ms))]);
+/** What a stuck restart was waiting on (window.__swap.trace). */
+const settled = async (/** @type {Promise<unknown>|undefined} */ p) => (p ? Promise.race([p.then(() => "done", () => "done"), sleep(20).then(() => "waiting")]) : "none");
+const stuck = async () => `audio ${game.graph?.audio.getStatus().state} contexts ${audioContexts.map((c) => c.state).join(",")} audioSync ${Boolean(game.audioSyncPending)}/${await settled(game.audioSyncTail)} intents ${await settled(game.lifecycleIntentTail)} transport ${await settled(game.transportIntentTail)} hostedEnd ${await settled(game.hostedPlayEndPromise ?? undefined)} pending ${game.pendingSessionAction || "-"} error ${game.lastError?.code ?? "-"}`;
 async function restartPlay() {
   say("Restarting…"); mark("restart");
-  try { await within(leaveHosted(), 8000, "Stopping the run"); } catch (error) { console.error(error); }
-  try { if (["countdown", "playing", "paused_manual", "paused_tracking"].includes(session().state)) await within(game.stop(), 3000, "Stop"); } catch (error) { console.error(error); }
-  await within(xrOn() ? startVr() : startFlat(), 20000, "Restarting");
+  // The start waits on the game's earlier audio calls; keep the sound clock awake so none of them can hang it.
+  wakeContexts(); const waker = setInterval(wakeContexts, 500);
+  try {
+    try { await within(leaveHosted(), 8000, "Stopping the run"); } catch (error) { console.error(error); mark(`stop stuck: ${await stuck()}`); }
+    try { if (["countdown", "playing", "paused_manual", "paused_tracking"].includes(session().state)) await within(game.stop(), 3000, "Stop"); } catch (error) { console.error(error); }
+    try { await within(xrOn() ? startVr() : startFlat(), 20000, "Restarting"); } catch (error) { mark(`restart stuck: ${await stuck()}`); throw error; }
+  } finally { clearInterval(waker); }
 }
 /** VR's native request stays on the click's own call stack. */
 function chooseInput(/** @type {"vr"|"webcam"|"mouse"} */ input) {
@@ -211,19 +221,24 @@ game.addEventListener("aerobeat-hosted-play-end", (/** @type {CustomEvent} */ ev
 // ---------------------------------------------------------------------------
 /** Flow ↔ Boxing now, with the chosen animation. */
 let swapping = false;
-function swap() {
+function swap(/** @type {boolean} */ byA = false) {
   if (swapping) return false; // one swap at a time: the next press waits for this one to reach the game
-  swapping = true; wakeAudio();
+  swapping = true; wakeContexts();
   const from = song.mode(), to = from === "flow" ? "boxing" : "flow", animation = settings.animation;
   animator.start(from, to, animation, settings.durationsMs[animation]);
   state.swaps += 1; state.lastSwapMs = performance.now(); mark(`swap ${from}->${to} ${animation}`);
   void run(async () => {
     try {
       await within((async () => {
+        // On a paused run the game's own A handler resumes it too: let that resume land first, or the chart change
+        // below would meet a run that is moving again and reconfigure it from scratch (a full stop, not a swap).
+        if (byA) for (let i = 0; i < 30 && session().state === "paused_manual"; i += 1) await sleep(10);
         if (!["playing", "paused_manual", "countdown"].includes(session().state)) { song.select(to); return; }
         for (let i = 0; i < 50 && session().state === "countdown"; i += 1) await sleep(10);
         if (session().state === "playing") await game.pause("manual");
-        await game.selectVariant(song.variantId(to)); await game.resume(); game.setMenuOpen(false);
+        await game.selectVariant(song.variantId(to));
+        if (session().state !== "paused_manual") { mark("swap left the run unpaused"); return; }
+        await game.resume(); game.setMenuOpen(false);
       })(), 6000, "Swapping");
     } catch (error) { console.error(error); }
     for (let i = 0; i < 20 && session().state !== "playing"; i += 1) await sleep(100);
@@ -245,7 +260,7 @@ setInterval(() => {
 let aHeld = false;
 setInterval(() => {
   const a = Boolean(xrOn() && game.graph?.renderer.getXrButtons?.()?.right?.primary);
-  if (a && !aHeld) swap();
+  if (a && !aHeld) swap(true);
   aHeld = a;
 }, 50);
 
@@ -606,6 +621,8 @@ setInterval(() => {
 // is restarted in the same XR session; a beat the browser still holds back waits for the next trigger or grip.
 const VR_SOUND_PROMPT = "Pull a trigger to start the music (the headset paused the sound).";
 function watchVr() {
+  // A game play() still waiting on a context the headset suspended blocks every later start: wake it even mid-restart.
+  if (game.audioSyncPending && audioAsleep()) wakeContexts();
   if (busy || swapping || game.bodyCalibration?.running || menu.app.xr.session?.visibilityState !== "visible") { stalledSince = 0; return; }
   wakeAudio();
   const s = session().state, sound = audioStatus().state === "playing" && !audioAsleep() && !songHeld();
@@ -616,7 +633,7 @@ function watchVr() {
   // Playing without sound: a restart would meet the same held-back sound; the next trigger or grip resumes it.
   if (s === "playing" && game.hostedVr) { wakeSong(); needGesture = true; if (state.status !== VR_SOUND_PROMPT) say(VR_SOUND_PROMPT); return; }
   // Paused by the headset (the game pauses when a system overlay blurs the session, and does not resume): carry on.
-  if (s === "paused_manual" && game.hostedVr && tries === 0) { tries += 1; mark("vr watchdog resume"); void run(async () => { await game.resume(); game.setMenuOpen(false); }); return; }
+  if (s === "paused_manual" && game.hostedVr && tries === 0) { tries += 1; mark("vr watchdog resume"); wakeContexts(); void run(async () => { await game.resume(); game.setMenuOpen(false); }); return; }
   if (tries >= 3) { needGesture = true; const text = startProblem() ?? "The beat did not start. Pull a trigger to try again."; if (state.status !== text) say(text); return; }
   tries += 1; mark(`vr watchdog restart ${tries}`);
   void run(async () => { try { await restartPlay(); } catch (error) { console.error(error); say(startProblem() ?? (error instanceof Error ? error.message : String(error))); } });
