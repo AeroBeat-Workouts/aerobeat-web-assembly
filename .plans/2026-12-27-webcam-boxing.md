@@ -1,5 +1,7 @@
 # Im Here — webcam Boxing playtest
 
+Dec 27, 8:29 PM ET — Single 9gv31 / l13tb candidate for Derrick. Compared final ebf5de127 and UI 58ac03d06 against 9a53b83e0 and UI 29f5a05. The delayed selector and right-hand slot were already present. Restored the one-arm README guidance and added the final stereo and webcam journeys to the combined branch. The runner exactly matches the tested 9/9 copy below; syntax and self-check passed. No runtime or pin changed, so keep the four initial stills and the separate delayed view. Await visual approval before a single coordinated install.
+
 Dec 27, 8:22 PM ET — 9gv31 private CWTuGmoj passed the delayed webcam check on Chip slot 1. Await Derrick’s visual decision through bb75. Do not install.
 
 After 22 seconds Back appeared on the left and the hand selector remained usable on the right. Cycling all three options worked. Left survived reload, but saved measurements did not skip capture. The selected arm alone produced a full grid and returned Home automatically. Evidence: `.review/webcam27/waitshots/` under the project root, 1440×720, 9/9 checks. The camera clip shows both arms; the test controls pose landmarks independently. This checks navigation and measurement behavior, not real one-arm detection. The scratch copy of ebf5de127’s runner checks for the absence of Next instead of pressing it. Carry that adjustment into the shared runner when integrating both branches. No song change, phone or VR rerun for this stalled-webcam delta.

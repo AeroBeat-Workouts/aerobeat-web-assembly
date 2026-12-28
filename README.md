@@ -1,6 +1,10 @@
 # AeroBeat Web Assembly
 
-Every Game page load or refresh opens the input chooser. Mouse browsing lasts only for the current page. Selecting Webcam downloads MediaPipe only if missing. The live camera appears above the pose circle. Hold the pose until the circle fills to return Home. Webcam remembers the hand choice but measures a fresh pose each time. Use Calibrate in the top navigation to measure again. The shared game does not show the old webcam calibration checklist between songs, including Radio and lobby play. Tracking loss can still pause play. VR can reuse saved calibration.
+Every Game page load or refresh opens the input chooser. Mouse browsing lasts only for the current page. Selecting Webcam downloads MediaPipe only if missing. The live camera appears above the pose circle. Hold the pose until the circle fills to return Home. Webcam measures a fresh pose each time.
+
+Use the bottom control to cycle through Two-handed, One-handed Left and One-handed Right. The device remembers this choice separately from workout modifiers. Extend both arms for Two-handed, or only the selected arm for one-handed calibration. In VR, hold trigger or grip on the required controller or controllers for one second. One-handed calibration still measures reach for the full grid.
+
+Use Calibrate in the top navigation to measure again. The shared game does not show the old webcam calibration checklist between songs, including Radio and lobby play. Tracking loss can still pause play. VR can reuse saved calibration.
 
 Deployable composition shell for the full-parent, reconnectable `<aero-game>` Web Component.
 
