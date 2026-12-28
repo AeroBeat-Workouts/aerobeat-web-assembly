@@ -2362,8 +2362,8 @@ export class AeroGame extends HTMLElement {
       const audioPreparation = options.prewarmAudio && graph.audio?.[nextAudioSource];
       let audioReady;
       if (audioPreparation) {
-        // The import worker already checked these bytes against the manifest and hashed them;
-        // Audio checks that hash again, on its own copy, before decoding.
+        // These bytes were already checked against the manifest (BeatSaver: in the import worker;
+        // server-final: while acquiring). Audio checks its own copy again before decoding.
         const whole = song.byteOffset === 0 && song.byteLength === song.buffer.byteLength;
         const input = { ...songAudioDetails(family.packageId, initialEntry.wrapper.package.song, sourceAudio ? validateGeneratedAudioManifest(bundle.audioManifest) : null),
           arrayBuffer: whole ? song.buffer : song.slice().buffer,
