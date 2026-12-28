@@ -27,18 +27,21 @@ test('Auto counts both sides of committed seams, assigning simultaneous targets 
   const swapped = { ...gameplay, chartSwaps: [{ switchAtMs: 10, toPackageId: 'hard' }] };
   assert.deepEqual(hostedSongScore(swapped, packages, 'xr'), { score: 133, songRankable: true });
   assert.deepEqual(appliedScoreModifiers(swapped, packages, 'xr', { speed: 1.25, ghostNotes: true }),
-    { speed: 1.25, ghostNotes: true, earlySpawn: false, removedObstacles: false, removedFlowBombs: false });
+    { speed: 1.25, ghostNotes: true, earlySpawn: 'off', removedObstacles: false, removedFlowBombs: false });
   assert.equal(appliedScoreModifiers(swapped, packages, 'camera'), null);
   assert.deepEqual(hostedSongScore(swapped, packages, 'camera'), { score: 100, songRankable: false });
 });
 
 test('Early Spawn scales normalized points but not the unrankable fallback', () => {
-  const modifiers = { earlySpawn: true };
-  assert.deepEqual(hostedSongScore(gameplay, packages, 'xr', modifiers), { score: 135, songRankable: true });
-  assert.deepEqual(hostedSongScore(gameplay, [], 'xr', modifiers), { score: 100, songRankable: false });
-  // Playlist Complete lists Early Spawn among the applied modifiers, but only for a ranked award.
-  assert.equal(appliedScoreModifiers(gameplay, packages, 'xr', modifiers).earlySpawn, true);
-  assert.equal(appliedScoreModifiers(gameplay, [], 'xr', modifiers), null);
+  for (const [earlySpawn, tier, score] of [
+    ['off', 'off', 150], ['half', 'half', 143], ['full', 'full', 135], [false, 'off', 150], [true, 'full', 135],
+  ]) {
+    const modifiers = { earlySpawn };
+    assert.deepEqual(hostedSongScore(gameplay, packages, 'xr', modifiers), { score, songRankable: true });
+    assert.deepEqual(hostedSongScore(gameplay, [], 'xr', modifiers), { score: 100, songRankable: false });
+    assert.equal(appliedScoreModifiers(gameplay, packages, 'xr', modifiers).earlySpawn, tier);
+    assert.equal(appliedScoreModifiers(gameplay, [], 'xr', modifiers), null);
+  }
 });
 
 test('only applied partition modifiers affect the active input and Mix sum', () => {

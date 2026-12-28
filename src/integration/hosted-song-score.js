@@ -1,5 +1,6 @@
 import { createAuthoredBeatToTimelineMs } from '@aerobeat/web-contracts/authored-timing';
 import { boxingWalls } from './package-summary.js';
+import { normalizeEarlySpawn } from '../workout-modifiers.js';
 import { songScore } from './song-score.js';
 
 // Only base bundles carry a separate Boxing schedule. Selected Mix may end in Boxing.
@@ -82,7 +83,7 @@ function servedCounts(gameplay, packages, input, { mode, singletonKneeMs, annota
 export function appliedScoreModifiers(gameplay, packages, input, modifiers, schedule) {
   const counts = servedCounts(gameplay, packages, input, schedule);
   return counts && songScore({ ...counts, scorePartitions: gameplay.scorePartitions }) != null ? {
-    speed: modifiers?.speed ?? 1, ghostNotes: modifiers?.ghostNotes === true, earlySpawn: modifiers?.earlySpawn === true,
+    speed: modifiers?.speed ?? 1, ghostNotes: modifiers?.ghostNotes === true, earlySpawn: normalizeEarlySpawn(modifiers?.earlySpawn),
     removedObstacles: counts.removedObstacles === true, removedFlowBombs: counts.removedFlowBombs === true } : null;
 }
 

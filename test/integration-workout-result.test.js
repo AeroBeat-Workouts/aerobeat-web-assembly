@@ -80,6 +80,15 @@ test('modifiers list each applied factor and the combined total', () => {
   assert.deepEqual(early.modifiers.map(m => [m.name, m.multiplier]), [['Faster song', 1.08], ['Ghost notes', .11 + 1], ['Early Spawn', .9]]);
   assert.equal(early.multiplier, (108 + 11) * 90 / 100 / 100);
 });
+test('Early Spawn results omit Off and show the applied tier once per playlist', () => {
+  const result = earlySpawn => scoreModifiers([1, 2].map(() => ({ scoreModifiers: { earlySpawn, speed: 1.25 } })));
+  assert.deepEqual(result('off'), result(false));
+  assert.deepEqual(result('off').modifiers.map(m => m.name), ['Faster song']);
+  assert.equal(result('off').multiplier, 1.08);
+  assert.deepEqual(result('half').modifiers.map(m => [m.name, m.multiplier]), [['Faster song', 1.08], ['Early Spawn', .95]]);
+  assert.equal(result('half').multiplier, 1.026);
+  assert.deepEqual(result('full'), result(true));
+});
 test('playlist board keeps the grade earned with that score, not the highest letter', () => {
   const first = workoutBoard(null, completedWorkout(run, workoutGrade));
   const next = workoutBoard(first, { score: 12, grade: 'S' });

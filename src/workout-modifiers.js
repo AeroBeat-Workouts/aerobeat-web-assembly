@@ -1,5 +1,12 @@
 // @ts-check
 
+/** Read both the original switch and the three Preview choices. @param {unknown} value */
+export function normalizeEarlySpawn(value) {
+  if (value === true || value === 'full') return 'full';
+  if (value === 'half') return 'half';
+  return 'off';
+}
+
 /** Next-run choices; ghostNotes, noHop and beatEffects affect presentation only, not content IDs. */
 export const defaultWorkoutModifiers = Object.freeze({ seated: false, oneHanded: null, speed: 1, mirror: false, noObstacles: false, noBombs: false, ghostNotes: false, noHop: false, earlySpawn: false, beatEffects: true });
 // Include retired IDs here so acquired legacy charts have them stripped before composition.
