@@ -559,6 +559,7 @@ export class AeroGame extends HTMLElement {
     this.athleteApi = null;
     /** @type {string | (() => string | undefined) | undefined} */
     this.athleteRegion = undefined;
+    this.athleteWeightKg = undefined;
     /** @type {ReturnType<typeof songPlayEvent>} */
     this.lastAthletePlayEvent = null;
     /** @type {(() => void) | null} */
@@ -4606,7 +4607,7 @@ export class AeroGame extends HTMLElement {
           const score = award?.score ?? Number(p?.score ?? 0);
           if (this.hostedContinuationFeedback) this.hostedContinuationFeedback.score = score;
           return { servedLevel: difficultyLevels[difficulty], missingScore: !g.warmup?.armed && (p?.score == null || partitions.some(part => part?.score == null)),
-            score, ...(g.live && livePartialJoinMs(g, this.stationFollow?.rejoinedAtMs) !== null ? { joinedAtMs: livePartialJoinMs(g, this.stationFollow?.rejoinedAtMs) } : {}), songRankable: Boolean(award?.songRankable && this.songLeaderboard?.rankable), songPost: this.songPost, maxCombo: Number(p?.maxCombo ?? 0), ...stats, ...(award?.awards && { awards: award.awards }), state: g.session.state, timelinePositionMs: g.session.timelinePositionMs, athlete: this.lastAthleteResult, ...songActivity(g.session, this.sessionInputKind, p), scoreModifiers: award ? this.songAwardModifiers ?? null : null }; })() : null;
+            score, ...(g.live && livePartialJoinMs(g, this.stationFollow?.rejoinedAtMs) !== null ? { joinedAtMs: livePartialJoinMs(g, this.stationFollow?.rejoinedAtMs) } : {}), songRankable: Boolean(award?.songRankable && this.songLeaderboard?.rankable), songPost: this.songPost, maxCombo: Number(p?.maxCombo ?? 0), ...stats, ...(award?.awards && { awards: award.awards }), state: g.session.state, timelinePositionMs: g.session.timelinePositionMs, athlete: this.lastAthleteResult, ...songActivity(g.session, this.sessionInputKind, p, this.athleteWeightKg), scoreModifiers: award ? this.songAwardModifiers ?? null : null }; })() : null;
         this.hostedPlayEndReason = reason;
         const flat = Boolean(this.hostedFlat);
         let stopFailure = null;
@@ -5136,7 +5137,7 @@ export class AeroGame extends HTMLElement {
         // Authored fixed charts can play without an adaptive rating run.
         const board = this.songLeaderboard;
         if (!(gameplay.live && livePartialJoinMs(gameplay, this.stationFollow?.rejoinedAtMs) !== null) && !this.adaptiveRun && this.athleteApi && (board || this.radioSlot)) {
-          const { caloriesEstimate } = songActivity(gameplay.session, this.sessionInputKind, gameplay.scorePartitions?.[0]);
+          const { caloriesEstimate } = songActivity(gameplay.session, this.sessionInputKind, gameplay.scorePartitions?.[0], this.athleteWeightKg);
           this.submitSongPlay({ kind: "song_play", completed: true, input: this.sessionInputKind === "xr" ? "vr" : "webcam",
             song: this.radioSlot?.song ?? board.song ?? `${board.provider}:${board.id}`,
             ...((board?.playlist || this.radioSlot) && caloriesEstimate !== undefined ? { calories: caloriesEstimate } : {}),
@@ -5175,7 +5176,7 @@ export class AeroGame extends HTMLElement {
     if (gameplay?.session.purpose !== "play" || gameplay.session.state === "completed") return;
     const durationSec = Math.round(gameplay.session.timelinePositionMs / 1000);
     if (!(durationSec > 0)) return;
-    const { caloriesEstimate } = songActivity(gameplay.session, this.sessionInputKind, gameplay.scorePartitions?.[0]);
+    const { caloriesEstimate } = songActivity(gameplay.session, this.sessionInputKind, gameplay.scorePartitions?.[0], this.athleteWeightKg);
     this.submitSongPlay({ kind: "song_play", completed: false, input: this.sessionInputKind === "xr" ? "vr" : "webcam",
       ...(caloriesEstimate === undefined ? {} : { calories: caloriesEstimate }), durationSec,
       score: { points: Number(gameplay.scorePartitions?.[0]?.score ?? 0) } });
@@ -5198,7 +5199,7 @@ export class AeroGame extends HTMLElement {
     // adaptive song stopped after its counted minimum.
     if (!this.livePartialPosted && durationSec > 0 && (this.radioSlot || reason === "completed" || (rated && durationSec >= 60))) {
       this.livePartialPosted = true;
-      const { caloriesEstimate } = songActivity(gameplay.session, this.sessionInputKind, gameplay.scorePartitions?.[0]);
+      const { caloriesEstimate } = songActivity(gameplay.session, this.sessionInputKind, gameplay.scorePartitions?.[0], this.athleteWeightKg);
       this.submitSongPlay({ kind: "song_play", completed: false, input: this.sessionInputKind === "xr" ? "vr" : "webcam",
         ...(caloriesEstimate === undefined ? {} : { calories: caloriesEstimate }), durationSec,
         score: { points: this.songAward?.score ?? Number(gameplay.scorePartitions?.[0]?.score ?? 0) } }, joinedAtMs);
@@ -5219,7 +5220,7 @@ export class AeroGame extends HTMLElement {
       const provider = lineage?.sourceProvider ?? lineage?.provider ?? "beatsaver", sourceId = lineage?.sourceId ?? null;
       const eventTypes = new Map(content.resolvedEvents.map((event) => [String(event.eventId), String(event.authoredBeat?.type ?? "")]));
       const region = typeof this.athleteRegion === "function" ? this.athleteRegion() : this.athleteRegion;
-      const event = songPlayEvent({ result, ...songActivity(gameplay.session, this.sessionInputKind, partition), sections: finished.sections ?? [], song: sourceId ? `${provider}:${sourceId}` : null, completed: reason === "completed", mode: result.ratingKey.startsWith("boxing") ? "boxing" : "flow", input: result.ratingKey.endsWith("-vr") ? "xr" : "camera", score: { points: this.songAward?.score ?? Number(partition?.score ?? 0), combo: Number(partition?.maxCombo ?? 0) }, judgements: gameplay.judgements, eventTypes, region });
+      const event = songPlayEvent({ result, ...songActivity(gameplay.session, this.sessionInputKind, partition, this.athleteWeightKg), sections: finished.sections ?? [], song: sourceId ? `${provider}:${sourceId}` : null, completed: reason === "completed", mode: result.ratingKey.startsWith("boxing") ? "boxing" : "flow", input: result.ratingKey.endsWith("-vr") ? "xr" : "camera", score: { points: this.songAward?.score ?? Number(partition?.score ?? 0), combo: Number(partition?.maxCombo ?? 0) }, judgements: gameplay.judgements, eventTypes, region });
       if (event) this.submitSongPlay(event);
     } catch (error) { console.warn("Athlete activity:", error instanceof Error ? error.message : String(error)); }
   }
@@ -5266,8 +5267,13 @@ export class AeroGame extends HTMLElement {
   setAthleteApi(api, options = {}) {
     if (api !== null && (!api || typeof api.postPlay !== "function")) throw new TypeError("athlete_api_invalid");
     this.athleteApi = api; this.athleteRegion = options.region;
+    if (api === null) this.athleteWeightKg = undefined;
     if (api === null) this.setAthleteDifficulty(null);
   }
+
+  /** The signed-in athlete's own saved weight in kg, or undefined for the 70 kg default. It only
+   * scales calorie estimates; the weight itself is never posted or logged. @param {number | undefined} kg */
+  setAthleteWeight(kg) { this.athleteWeightKg = Number.isFinite(kg) ? kg : undefined; }
 
   /** A standalone playlist records private completion even when ranking is disabled.
    * @param {{id:string, provider?:string, context:string, rankable?:boolean, song?:string, playlist?:string, completionId?:string}|null} board */

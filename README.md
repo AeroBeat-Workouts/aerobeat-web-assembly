@@ -223,7 +223,7 @@ The row below My Goal shows Monday through Sunday. For signed-in athletes, CALOR
 
 ### Estimated active calories
 
-Between songs, the workout subtotal uses successful controller or webcam hits as a rough activity proxy. It assumes a 70 kg player making 60 hits per minute at moderate intensity (5 MET, minus 1 MET at rest). It does not measure actual energy expenditure. Misses, idle time and pauses earn no credit. Mouse and replay are excluded. The subtotal stays hidden if any completed song lacks a measured hit. Small estimates may round to zero.
+Between songs, the workout subtotal uses successful controller or webcam hits as a rough activity proxy. It uses the signed-in athlete's saved weight (Account > Personal details > Weight, private, 25–300 kg), otherwise 70 kg, for a player making 60 hits per minute at moderate intensity (5 MET, minus 1 MET at rest). It does not measure actual energy expenditure. Misses, idle time and pauses earn no credit. Mouse and replay are excluded. The subtotal stays hidden if any completed song lacks a measured hit. Small estimates may round to zero.
 
 Profile totals add eligible completed and stopped songs once, before rounding. They are local to this browser and signed-in athlete, not synced across devices. Guests and admin-token sessions do not save totals. Clearing site storage or deleting the account here removes its local total.
 
