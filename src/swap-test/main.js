@@ -36,6 +36,20 @@ setGameSetupSnapshot({ ...getGameSetupSnapshot(), kneeStrikesEnabled: false });
 const song = createSwapSong();
 /** @type {AudioContext[]} */ const audioContexts = [];
 if (typeof globalThis.AudioContext === "function") globalThis.AudioContext = new Proxy(globalThis.AudioContext, { construct(target, args, next) { const context = Reflect.construct(target, args, next); audioContexts.push(context); return context; } });
+// Quest Browser suspends the page's AudioContext when an immersive session starts (Meta, W3C Immersive Web minutes,
+// 2024-03-25), and a system overlay can suspend it again. The game resumes it only inside its own play(), and while
+// its audio already says "playing" it never calls play() again, so the beat would stay silent with a frozen clock.
+const audioAsleep = () => audioContexts.some((c) => c.state === "suspended" || /** @type {string} */ (c.state) === "interrupted");
+// The song's own media element can be paused under the game the same way; only one that had started is played again.
+/** @type {HTMLAudioElement[]} */ const songElements = [];
+if (typeof globalThis.Audio === "function") globalThis.Audio = new Proxy(globalThis.Audio, { construct(target, args, next) { const element = Reflect.construct(target, args, next); songElements.push(element); if (songElements.length > 8) songElements.shift(); return element; } });
+const wakeAudio = () => {
+  const a = game.graph?.audio.getStatus(); if (!a || (a.state !== "playing" && a.state !== "error" && a.autoplayState !== "blocked")) return;
+  for (const c of audioContexts) if (c.state === "suspended" || /** @type {string} */ (c.state) === "interrupted") void c.resume().catch(() => {});
+};
+/** The game says its song is playing, yet the song's element sits paused part-way in (the watchdog waits 4 s first). */
+const songHeld = () => game.graph?.audio.getStatus().state === "playing" && songElements.some((e) => e.src && e.paused && !e.ended && !e.seeking && e.currentTime > .05);
+const wakeSong = () => { if (game.graph?.audio.getStatus().state === "playing") for (const e of songElements) if (e.src && e.paused && !e.ended && !e.seeking && e.currentTime > .05) void e.play().catch(() => {}); };
 const game = /** @type {any} */ (document.createElement("aero-game"));
 let source = /** @type {"mouse"|"webcam"} */ ("mouse");
 /** @type {{cv:any,video:any}|null} */ let realMedia = null;
@@ -105,23 +119,19 @@ const useSource = (/** @type {"mouse"|"webcam"} */ next) => { if (next === sourc
 const playingLine = () => `${MODE_NAMES[song.mode()]} · ${state.input === "vr" ? "in VR" : state.input === "webcam" ? "with your webcam" : "the right hand follows the mouse"}`;
 
 let inputGen = 0;
-const PROMPTS = { xr: "VR calibration: T-pose, hold trigger or grip on each controller for 1 second.", webcam: "Webcam calibration: hold a T-pose to calibrate." };
-async function calibrate(/** @type {"xr"|"webcam"} */ kind, /** @type {number} */ gen) {
-  say(PROMPTS[kind]);
-  if (kind === "webcam") game.setWebcamCalibrationCaptureEnabled(true);
-  let shown = "";
+const WEBCAM_PROMPT = "Webcam calibration: hold a T-pose to calibrate.";
+async function calibrateWebcam(/** @type {number} */ gen) {
+  say(WEBCAM_PROMPT);
+  game.setWebcamCalibrationCaptureEnabled(true);
   for (;;) {
-    if (gen !== inputGen) { if (kind === "webcam") game.setWebcamCalibrationCaptureEnabled(false); return false; }
-    if (!game.bodyCalibration?.running) { await game.requestBodyCalibration({ source: kind, host: host() }); await sleep(100); continue; }
+    if (gen !== inputGen) { game.setWebcamCalibrationCaptureEnabled(false); return false; }
+    if (!game.bodyCalibration?.running) { await game.requestBodyCalibration({ source: "webcam", host: host() }); await sleep(100); continue; }
     const snapshot = game.getBodyCalibrationSnapshot();
     if (snapshot.status === "measured" && snapshot.measuredProfile) break;
-    const text = kind === "xr" && snapshot.progress > 0 ? `${PROMPTS.xr} ${Math.round(snapshot.progress * 100)}%` : PROMPTS[kind];
-    if (text !== shown) { shown = text; say(text); }
     await sleep(100);
   }
-  if (kind === "webcam") game.setWebcamCalibrationCaptureEnabled(false);
-  else await game.cancelBodyCalibration(); // VR keeps the measured body for the run, as the menu's setup does
-  say(`${kind === "xr" ? "VR" : "Webcam"} calibration complete`);
+  game.setWebcamCalibrationCaptureEnabled(false);
+  say("Webcam calibration complete");
   return true;
 }
 async function startFlat() {
@@ -135,17 +145,19 @@ const playMouse = () => run(async () => { if (xrOn()) return; await leaveHosted(
 const playWebcam = (gen = inputGen) => run(async () => {
   if (xrOn() || gen !== inputGen) return;
   await leaveHosted(); useSource("webcam");
-  if (await calibrate("webcam", gen)) await startFlat();
+  if (await calibrateWebcam(gen)) await startFlat();
 });
+// VR starts the beat straight away, placed from the headset and controllers (the game's hosted VR start, as a
+// real playlist song without a saved T-pose). An earlier T-pose gate left the beat stopped and every swap dead
+// until a 1 s two-trigger hold that was only named in small panel text.
 async function startVr() {
   await loadBeat(); song.select(song.mode());
   await game.playInHostedVr(host(), {}, {});
   panelOnTop(); showHosted(true); say(`Playing: ${playingLine()}`);
 }
-const playVr = (/** @type {boolean} */ fresh, gen = inputGen) => run(async () => {
+const playVr = (gen = inputGen) => run(async () => {
   if (!xrOn() || gen !== inputGen) return;
-  await leaveHosted(); useSource("mouse"); await loadBeat();
-  if (fresh && !await calibrate("xr", gen)) return;
+  await leaveHosted(); useSource("mouse");
   await startVr();
 });
 /** @type {string[]} */ const trace = [];
@@ -164,9 +176,9 @@ function chooseInput(/** @type {"vr"|"webcam"|"mouse"} */ input) {
   inputGen += 1; state.input = input; redrawAll();
   if (game.bodyCalibration?.running) void game.cancelBodyCalibration().catch(() => {});
   if (input === "vr") {
-    if (xrOn()) { void playVr(true); return; }
+    if (xrOn()) { void playVr(); return; }
     if (game.hostedFlat) void game.endHostedPlay("host").catch(() => {});
-    menu.xr.enter("vr").then(() => playVr(true), (/** @type {Error} */ error) => {
+    menu.xr.enter("vr").then(() => playVr(), (/** @type {Error} */ error) => {
       say(`VR: ${error.message}`); state.input = before; redrawAll(); void (before === "webcam" ? playWebcam() : playMouse());
     });
     return;
@@ -180,12 +192,17 @@ menu.xr.onChange(() => {
   wasXr = xrOn();
   if (!wasXr && state.input === "vr") state.input = "mouse";
   build();
-  if (wasXr) setTimeout(() => pose?.home(), 600);
+  if (wasXr) {
+    setTimeout(() => pose?.home(), 600);
+    // A trigger or grip is a user activation on Quest: it may resume audio the browser held back.
+    for (const type of ["select", "squeeze"]) menu.app.xr.session?.addEventListener(type, onGesture);
+    wakeAudio();
+  }
   if (!wasXr) { showHosted(false); setTimeout(() => void (state.input === "webcam" ? playWebcam() : playMouse()), 100); }
 });
 game.addEventListener("aerobeat-hosted-play-end", (/** @type {CustomEvent} */ event) => {
   // The beat loops on the mode it ended on; calibration is kept.
-  if (event.detail?.reason === "completed") void (xrOn() ? playVr(false) : restartFlat());
+  if (event.detail?.reason === "completed") void (xrOn() ? playVr() : restartFlat());
 });
 
 // ---------------------------------------------------------------------------
@@ -196,7 +213,7 @@ game.addEventListener("aerobeat-hosted-play-end", (/** @type {CustomEvent} */ ev
 let swapping = false;
 function swap() {
   if (swapping) return false; // one swap at a time: the next press waits for this one to reach the game
-  swapping = true;
+  swapping = true; wakeAudio();
   const from = song.mode(), to = from === "flow" ? "boxing" : "flow", animation = settings.animation;
   animator.start(from, to, animation, settings.durationsMs[animation]);
   state.swaps += 1; state.lastSwapMs = performance.now(); mark(`swap ${from}->${to} ${animation}`);
@@ -216,18 +233,19 @@ function swap() {
   redrawAll();
   return true;
 }
-// Auto swap: every few seconds while a run is playing, never sooner than the transition plus the swap itself.
+// Auto swap: every few seconds, never sooner than the transition plus the swap itself. A stalled run is not a
+// reason to stop: the swap itself restarts it on the new equipment (see swap()).
 const SWAP_DELAY_MS = 1000;
 setInterval(() => {
-  if (!settings.autoSwap.enabled || busy || session().state !== "playing" || !(game.hostedFlat || game.hostedVr)) return;
+  if (!settings.autoSwap.enabled || busy || swapping || needGesture || game.bodyCalibration?.running || (xrOn() && menu.app.xr.session?.visibilityState !== "visible")) return;
   const every = Math.max(settings.autoSwap.everyMs, settings.durationsMs[settings.animation] + SWAP_DELAY_MS);
   if (performance.now() - state.lastSwapMs >= every) swap();
 }, 100);
-// VR: the right controller's A button swaps too.
+// VR: the right controller's A button swaps too, in any state: swap() resumes or restarts a stalled run.
 let aHeld = false;
 setInterval(() => {
   const a = Boolean(xrOn() && game.graph?.renderer.getXrButtons?.()?.right?.primary);
-  if (a && !aHeld && session().state === "playing") swap();
+  if (a && !aHeld) swap();
   aHeld = a;
 }, 50);
 
@@ -266,7 +284,7 @@ const loadSettings = () => { void pickJsonFile().then((text) => { if (text !== n
 // ---------------------------------------------------------------------------
 // The panel: one menu-kit panel. Flat: pinned to the screen with a grip bar. VR: in the world, grab to move.
 // ---------------------------------------------------------------------------
-const INPUTS = /** @type {const} */ ([["vr", "VR", "Play in the headset. Hold a T-pose to calibrate first. The A button swaps too."],
+const INPUTS = /** @type {const} */ ([["vr", "VR", "Play in the headset: the beat starts at once. The A button swaps too."],
   ["webcam", "Webcam", "Play with your camera. Hold a T-pose to calibrate first."], ["mouse", "Mouse", "Move the right hand with the mouse over the lane, no camera."]]);
 const IDLE_HELP = "Point at a setting to see what it does.";
 /** @type {Map<any,()=>string>} */ let helpFor = new Map();
@@ -561,7 +579,7 @@ setTimeout(keepOnScreen, 2000);
 build();
 
 Object.assign(window, { __swap: { state, settings, get animation() { return settings.animation; }, get mode() { return song.mode(); }, swap, settingsJson, loadSettingsText, game, menu, kit, animator,
-  get transition() { return animator.transition; }, get pose() { return pose; }, get parts() { return parts; }, get help() { return helpText; }, flatOffset, panelBox, trace, audioContexts,
+  get transition() { return animator.transition; }, get pose() { return pose; }, get parts() { return parts; }, get help() { return helpText; }, flatOffset, panelBox, trace, audioContexts, songElements,
   get overlayShown() { return overlay.style.display !== "none"; }, get source() { return source; }, calibration: () => game.getBodyCalibrationSnapshot(),
   part: (/** @type {string} */ name) => parts.find((it) => it.key === name) ?? null } });
 // Startup and any later stall heal themselves (as the knee and glove pages): a run that is not playing is restarted
@@ -571,7 +589,8 @@ let stalledSince = 0, tries = 0, needGesture = false;
 const audioStatus = () => game.graph.audio.getStatus();
 const startProblem = () => { const a = audioStatus(); return a.autoplayState === "blocked" || a.error?.code === "audio_autoplay_blocked" ? "autoplay" : a.state === "error" ? `Music could not start: ${a.error?.message ?? "audio error"}` : game.lastError?.message ? `Could not start: ${game.lastError.message}` : null; };
 setInterval(() => {
-  if (busy || xrOn() || state.input !== "mouse" || game.bodyCalibration?.running) { stalledSince = 0; return; }
+  if (xrOn()) { watchVr(); return; }
+  if (busy || state.input !== "mouse" || game.bodyCalibration?.running) { stalledSince = 0; return; }
   const s = session().state, playing = s === "playing" && game.hostedFlat && audioStatus().state === "playing";
   if (playing || s === "countdown") { stalledSince = 0; tries = 0; return; }
   const problem = startProblem();
@@ -583,6 +602,25 @@ setInterval(() => {
   tries += 1; mark(`watchdog restart ${tries}`);
   void run(async () => { try { await restartPlay(); } catch (error) { console.error(error); say(startProblem() ?? (error instanceof Error ? error.message : String(error))); } });
 }, 1000);
+// VR: the same healing inside the headset. A suspended sound clock is woken at once; a run that is not playing
+// is restarted in the same XR session; a beat the browser still holds back waits for the next trigger or grip.
+const VR_SOUND_PROMPT = "Pull a trigger to start the music (the headset paused the sound).";
+function watchVr() {
+  if (busy || swapping || game.bodyCalibration?.running || menu.app.xr.session?.visibilityState !== "visible") { stalledSince = 0; return; }
+  wakeAudio();
+  const s = session().state, sound = audioStatus().state === "playing" && !audioAsleep() && !songHeld();
+  if ((s === "playing" && game.hostedVr && sound) || s === "countdown") { stalledSince = 0; tries = 0; needGesture = false; if (state.status === VR_SOUND_PROMPT) say(`Playing: ${playingLine()}`); return; }
+  stalledSince ||= performance.now();
+  if (performance.now() - stalledSince < 4000) return;
+  stalledSince = 0;
+  // Playing without sound: a restart would meet the same held-back sound; the next trigger or grip resumes it.
+  if (s === "playing" && game.hostedVr) { wakeSong(); needGesture = true; if (state.status !== VR_SOUND_PROMPT) say(VR_SOUND_PROMPT); return; }
+  // Paused by the headset (the game pauses when a system overlay blurs the session, and does not resume): carry on.
+  if (s === "paused_manual" && game.hostedVr && tries === 0) { tries += 1; mark("vr watchdog resume"); void run(async () => { await game.resume(); game.setMenuOpen(false); }); return; }
+  if (tries >= 3) { needGesture = true; const text = startProblem() ?? "The beat did not start. Pull a trigger to try again."; if (state.status !== text) say(text); return; }
+  tries += 1; mark(`vr watchdog restart ${tries}`);
+  void run(async () => { try { await restartPlay(); } catch (error) { console.error(error); say(startProblem() ?? (error instanceof Error ? error.message : String(error))); } });
+}
 const overlay = Object.assign(document.createElement("div"), { textContent: "Click to start" });
 overlay.style.cssText = "position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);padding:18px 34px;border-radius:18px;background:rgba(4,40,64,.82);color:#fff;font:600 28px system-ui,sans-serif;pointer-events:none;z-index:10;display:none";
 document.body.append(overlay);
@@ -595,9 +633,12 @@ const held = () => {
 setInterval(() => { overlay.style.display = held() && !xrOn() ? "block" : "none"; }, 250);
 const resumeAudio = () => { const a = audioStatus().state; if (a !== "error" && a !== "playing" && audioStatus().autoplayState !== "blocked") return; for (const c of audioContexts) if (c.state === "suspended") void c.resume().catch(() => {}); };
 const onGesture = () => {
-  resumeAudio();
+  resumeAudio(); wakeAudio(); if (needGesture) wakeSong();
   if (!needGesture || busy) return;
-  needGesture = false; tries = 0; mark("gesture restart");
+  needGesture = false; tries = 0;
+  // VR, playing without sound: the gesture's resume is the whole fix; the run itself is fine.
+  if (xrOn() && session().state === "playing" && game.hostedVr) { mark("gesture woke audio"); return; }
+  mark("gesture restart");
   void run(async () => { try { await restartPlay(); } catch (error) { console.error(error); say(startProblem() ?? (error instanceof Error ? error.message : String(error))); } });
 };
 addEventListener("pointerdown", onGesture, true); addEventListener("keydown", onGesture, true);
