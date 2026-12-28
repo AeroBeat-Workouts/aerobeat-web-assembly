@@ -39,6 +39,12 @@ export function selectedNormalSpawnDistanceWorldUnits(contentService,contentSnap
   return reactionTimeMs>0?reactionTimeMs*canonicalWorldUnitsPerMs:null;
 }
 
+/** @param {string} choice @param {number} normal @param {number} laneFar */
+export function earlySpawnDistance(choice, normal, laneFar) {
+  const full = laneFar - 1;
+  return choice === 'half' ? (normal + full) / 2 : full;
+}
+
 /** @param {import("./game-setup-coordinator.js").AeroGameSetupSnapshot} setup */
 export function rendererGameplayVisualConfig(setup){return createGameplayVisualExperimentConfig(setup.guidanceBandMode,setup.noseCameraParallaxEnabled,setup.noseCameraRangeXWorldUnits,setup.noseCameraRangeYWorldUnits,.04,120,3,3,180);}
 

@@ -91,7 +91,7 @@ import { createPrivatePerformanceRecorder } from "./private-performance-recorder
 import { createAeroGameServiceGraph, lockedProductionCvProfile } from "./service-graph.js";
 import { createSessionTargetIndex, guidanceBeatPhase, guidanceBeatTimestamps, laneChangeNoteCandidates, projectSessionTargets } from "./session-render-projection.js";
 import { scoringClockMinimumDurationSeconds } from "./scoring-clock-minimum.js";
-import { canonicalWorldUnitsPerMs, gameplayBoxingColliderSettings, gameplayFlowColliderSettings, rendererGameplayVisualConfig, rendererVisualScales, rendererVisualScalesId, sanitizedNoseCameraDeflection, selectedNormalSpawnDistanceWorldUnits } from "./gameplay-visual-runtime.js";
+import { canonicalWorldUnitsPerMs, earlySpawnDistance, gameplayBoxingColliderSettings, gameplayFlowColliderSettings, rendererGameplayVisualConfig, rendererVisualScales, rendererVisualScalesId, sanitizedNoseCameraDeflection, selectedNormalSpawnDistanceWorldUnits } from "./gameplay-visual-runtime.js";
 import { attachPortraitCamera } from "./portrait-camera.js";
 import { attachPortraitFloorJoin } from "./portrait-floor-join.js";
 import { effectivePortraitTrackExtensionWorldUnits } from "./portrait-track-coverage.js";
@@ -5820,13 +5820,15 @@ export class AeroGame extends HTMLElement {
     if (this.recordedTestPlayback) Object.assign(setup, this.recordedTestFrame?.binding.renderSetup ?? this.recordedTestPrepared.bindings[0].renderSetup);
     const presentation = rendererPresentationForVariant(selected),heightTuning=this.boxingHeightTuning(this.graph),timingWindowMs=selected?.rulesetId===gameplayRulesetIds.flow||presentation==="boxing_collider"?setup.timingWindowMs:prototypeJudgementDefaults.timingWindowAfterMs;
     const trackExtensionWorldUnits=this.visualTrackExtensionWorldUnits(setup.trackExtensionWorldUnits,presentation);
-    const earlySpawn = session.purpose === 'play' && !this.recordedTestPlayback && this.workoutModifiers?.earlySpawn === true;
+    const spawnChoice = session.purpose === 'play' && !this.recordedTestPlayback ? this.workoutModifiers?.earlySpawn : 'off';
+    const earlySpawn = spawnChoice === 'half' || spawnChoice === 'full';
     // The sign sits at the lane's far end, at the same real distance in VR and on desktop.
     // Leave one unit for icon depth and enter on the lane, not above the sign.
     const laneFar = this.graph.renderer?.currentLaneFarWorldUnits?.() ?? null;
+    const normalDistance = selectedNormalSpawnDistanceWorldUnits(/** @type {Record<PropertyKey,unknown>} */(contentService),content,setup);
     const spawnDistanceWorldUnits = earlySpawn
-      ? (laneFar ?? 72 - trackExtensionWorldUnits) - 1
-      : selectedNormalSpawnDistanceWorldUnits(/** @type {Record<PropertyKey,unknown>} */(contentService),content,setup);
+      ? earlySpawnDistance(spawnChoice, normalDistance ?? this.testPresentationConfig.normalSpawnDistanceWorldUnits, laneFar ?? 72 - trackExtensionWorldUnits)
+      : normalDistance;
     const renderProjection=/** @type {Record<PropertyKey,unknown>} */(contentService)[INTERNAL_CONTENT_RENDER_PROJECTION];
     const projected=authored?authoredRenderEventsAt(authored,nowMs):prepared?content.resolvedEvents:typeof renderProjection==="function"?renderProjection.call(contentService):null;
     const events = Array.isArray(projected)?projected:Array.isArray(content.resolvedEvents) ? content.resolvedEvents : [];

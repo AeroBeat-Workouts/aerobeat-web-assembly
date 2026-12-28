@@ -4,6 +4,15 @@ import { deriveObstacleGridMask } from '@aerobeat/web-contracts/obstacle-contrac
 import { buildGameplaySceneModel, createTestPresentationConfig, defaultRendererTuning } from '@aerobeat/web-renderer';
 import { createSessionTargetIndex, projectSessionTargets } from '../src/session-render-projection.js';
 
+import { earlySpawnDistance } from '../src/gameplay-visual-runtime.js';
+
+test('Half splits the gap between chart distance and Full on each lane', () => {
+  for (const [normal, far] of [[11.4, 70], [8, 51], [18, 65]]) {
+    assert.equal(earlySpawnDistance('full', normal, far), far - 1);
+    assert.equal(earlySpawnDistance('half', normal, far), (normal + far - 1) / 2);
+  }
+});
+
 const rect = { version: 1, x: 0, y: 0, width: 1, height: 3 };
 const sourceGeometry = { ...rect, schema: 'aerobeat/obstacle_source_geometry', coordinateSpace: 'beatsaber_v3_obstacle_rect', kind: 'v3_rect' };
 const gameplayGeometry = { ...rect, schema: 'aerobeat/obstacle_gameplay_geometry', coordinateSpace: 'aerobeat_top_left_grid' };
@@ -15,7 +24,7 @@ const events = [
 ];
 const config = createTestPresentationConfig(2, .4, .4, 'out_quad', 'in_quad', 50, 'off', 50, 1000, 'in_out_sine', 1.8);
 const gameplay = { session: { purpose: 'play' } };
-for (const distance of [69, 40.2]) test(`Early Spawn: enter together at ${distance} units, reach contact at 15s`, () => {
+for (const distance of [earlySpawnDistance('full', 11.4, 70), earlySpawnDistance('half', 11.4, 70)]) test(`Early Spawn: enter together at ${distance} units, reach contact at 15s`, () => {
   const normalSpawnLeadMs = distance / defaultRendererTuning.worldUnitsPerMs;
   const index = createSessionTargetIndex(events, { normalSpawnLeadMs, skyMode: 'off', skyPreludeDurationMs: 1000, bounceLeadBeats: 2 });
   const entry = 15000 - normalSpawnLeadMs;
