@@ -366,6 +366,14 @@ assert.equal(boxing.find((entry)=>entry.id==="punch-left")?.lane,"left","punch l
 assert.deepEqual({hand:boxing.find((entry)=>entry.id==="weave-left")?.hand,lane:boxing.find((entry)=>entry.id==="weave-left")?.lane,cells:boxing.find((entry)=>entry.id==="weave-left")?.cells},{hand:"left",lane:"left",cells:[2,3,6,7]},"left weave keeps directional lane and exact Grid blocked cells");
 assert.deepEqual({hand:boxing.find((entry)=>entry.id==="weave-right")?.hand,lane:boxing.find((entry)=>entry.id==="weave-right")?.lane,cells:boxing.find((entry)=>entry.id==="weave-right")?.cells},{hand:"right",lane:"right",cells:[0,1,4,5]},"right weave keeps directional lane and exact Grid blocked cells");
 assert.deepEqual({lane:boxing.find((entry)=>entry.id==="guard")?.lane,cells:boxing.find((entry)=>entry.id==="guard")?.cells,appearanceColor:boxing.find((entry)=>entry.id==="guard")?.appearanceColor},{lane:null,cells:[4,7],appearanceColor:undefined},"guard remains fixed-color despite a hostile private appearance and preserves Grid cells");
+for (const hand of ["left", "right"]) {
+  for (const result of ["pending", "hit", "miss"]) {
+    const judgements = result === "pending" ? [] : [{ eventId: "guard", result, committedTimelinePositionMs: 1300 }];
+    const frame = { ...playSession, judgements, selectedVariant: { modifierIds: ["mirror", `one_handed_${hand}`] } };
+    const guard = projectSessionTargets(boxingEvents, frame, 1300, boxingIndex).find(entry => entry.id === "guard");
+    assert.deepEqual([guard?.hand, guard?.cells, guard?.judgement], [hand, [4, 7], result]);
+  }
+}
 for(const offset of [0,80,180])assert.equal(projectSessionTargets(boxingEvents,playSession,1300+offset,boxingIndex,180,true,0).find(entry=>entry.id==="guard")?.judgement,"pending",`rear-0 glove must retain the scored guard through its base +${offset}ms hit window`);
 assert.equal(projectSessionTargets(boxingEvents,playSession,1481,boxingIndex,180,true,0).find(entry=>entry.id==="guard"),undefined,"unhit rear-0 guard culls only after +180ms while Play punch timing remains separate");
 assert.equal(projectSessionTargets(boxingEvents,testTruth,1480,boxingIndex,180,true,0).find(entry=>entry.id==="guard")?.judgement,"pending","synthetic Test guard does not turn gray at center when rear reach is 0");

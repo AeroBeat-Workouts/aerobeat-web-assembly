@@ -402,6 +402,12 @@ const snapshot = (judgements) => Object.freeze({ judgements: Object.freeze(judge
   // A guard produces one corpse at each authored guard target cell.
   const guardEvents = [guard("b11g", 7000)];
   const guardIndex = createSessionTargetIndex(guardEvents, {});
+  for (const hand of ["left", "right"]) {
+    for (const snapshot of [testSnapshot(), playSnapshot([hitJudgement("b11g", 7000)])]) {
+      const list = projectAftermathEntries(guardEvents, { ...snapshot, selectedVariant: { modifierIds: [`one_handed_${hand}`] } }, 7400, null, guardIndex);
+      assert.deepEqual(list.map(entry => [entry.targetId, entry.hand, entry.activeGuardOnly, entry.spawn.x]), [["b11g", hand, true, hand === "left" ? -.5 : .5]]);
+    }
+  }
   const guardList = projectAftermathEntries(guardEvents, testSnapshot(), 7400, null, guardIndex);
   assert.deepEqual(guardList.map(({hand,spawn})=>({hand,spawn})),[{hand:"left",spawn:{x:-.5,y:2,z:0}},{hand:"right",spawn:{x:.5,y:2,z:0}}],"guard pair spawns separately from authored left/right target cells");
 }
