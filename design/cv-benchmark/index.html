@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Camera benchmark · AeroBeat</title>
+  <style>
+    :root { color-scheme: dark; --cyan: #60f3e5; --muted: #b1c1d6; --line: #30415a; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #090f1e; color: #f4f8ff; font: 14px/1.4 system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+    main { max-width: 720px; margin: auto; padding: clamp(10px, 3vw, 22px); }
+    header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    h1, h2, p, dl, dd { margin: 0; }
+    h1 { font-size: clamp(19px, 5vw, 26px); letter-spacing: -.035em; }
+    h2 { font-size: 16px; }
+    p, dt, label, small, th { color: var(--muted); font-size: 13px; }
+    strong { color: var(--cyan); }
+    header strong { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; }
+    video { width: 22%; max-width: 110px; aspect-ratio: 4/3; object-fit: contain; transform: scaleX(-1); background: #030712; border-radius: 10px; }
+    .settings, .actions, dl { display: grid; gap: 8px; margin-block: 10px; }
+    .settings { grid-template-columns: 1fr 1fr; }
+    .actions, dl { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    button, select { width: 100%; min-height: 44px; border-radius: 9px; border: 1px solid var(--line); background: #17243b; color: inherit; font: 600 16px system-ui, sans-serif; }
+    select { display: block; margin-top: 3px; padding-inline: 8px; color: white; }
+    button:enabled { cursor: pointer; }
+    button:disabled, select:disabled { opacity: .5; }
+    :focus-visible { outline: 3px solid #ffd082; outline-offset: 2px; }
+    #start { background: var(--cyan); color: #08172b; }
+    #all { border-color: var(--cyan); color: var(--cyan); }
+    #stop { color: #ffadb9; }
+    #status { color: var(--cyan); font-weight: 600; margin-top: 8px; }
+    #status, #summary, dd { overflow-wrap: anywhere; }
+    dl { padding: 10px; border-radius: 12px; background: #121e33; text-align: center; }
+    dd { font-size: clamp(16px, 4.6vw, 22px); font-weight: 650; }
+    #input { font-size: .84em; }
+    small { font-weight: 400; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: clamp(12px, 3.4vw, 15px); }
+    th, td { text-align: right; padding: 4px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+    th { font-size: .9em; font-weight: 600; }
+    th:first-child, td:first-child { text-align: left; color: var(--cyan); }
+    tbody tr:nth-child(odd) { background: #121e33; }
+    footer { margin-top: 12px; }
+    footer p + p { margin-top: 6px; }
+    @media (max-width: 420px) {
+      th, td { padding: 4px 1px; }
+      dl { padding-inline: 3px; gap: 6px 2px; }
+      dt, small { font-size: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div>
+        <strong>AeroBeat</strong>
+        <h1>Camera benchmark</h1>
+        <p>Front camera · On device · No uploads</p>
+      </div>
+      <video id="video" muted playsinline aria-label="Mirrored front camera preview"></video>
+    </header>
+    <div class="settings">
+      <label>Input edge (px)
+        <select id="edge">
+          <option value="64" selected>64</option>
+          <option value="128">128</option>
+          <option value="192">192</option>
+          <option value="256">256</option>
+          <option value="320">320</option>
+          <option value="384">384</option>
+          <option value="480">480</option>
+          <option value="512">512</option>
+          <option value="640">640</option>
+          <option value="native">Native</option>
+        </select>
+      </label>
+      <label>Requested delegate
+        <select id="delegate">
+          <option value="CPU">CPU</option>
+          <option value="GPU">GPU</option>
+        </select>
+      </label>
+    </div>
+    <p>MediaPipe Lite only · Native skips resizing.</p>
+    <div class="actions">
+      <button type="button" id="start">Start</button>
+      <button type="button" id="all">Run all</button>
+      <button type="button" id="stop" disabled>Stop</button>
+    </div>
+    <p>Run all tests 10 sizes for about 10 seconds each.</p>
+    <p id="status" role="status">Ready. Allow camera access when prompted.</p>
+    <dl aria-label="Live measurements">
+      <div><dt>Actual input</dt><dd><span id="input">—</span></dd></div>
+      <div><dt>Camera</dt><dd><span id="camera">—</span> <small>fps</small></dd></div>
+      <div><dt>Inference</dt><dd><span id="inference">—</span> <small>ms</small></dd></div>
+      <div><dt>Tracking</dt><dd><span id="tracking">—</span> <small>fps</small></dd></div>
+      <div><dt>Main</dt><dd><span id="main">—</span> <small>ms</small></dd></div>
+      <div><dt>Pose</dt><dd><span id="pose">—</span><small>%</small></dd></div>
+    </dl>
+    <h2>Results</h2>
+    <button type="button" id="download" disabled>Download JSON</button>
+    <p>Includes device and browser details, not camera images. Starting again clears results.</p>
+    <p id="summary"></p>
+    <div class="table-wrap">
+      <table aria-label="Camera benchmark results" aria-describedby="summary">
+        <thead>
+          <tr>
+            <th scope="col">Actual<br>input</th>
+            <th scope="col">Camera<br>fps</th>
+            <th scope="col">Inference<br>ms</th>
+            <th scope="col">Tracking<br>fps</th>
+            <th scope="col">Main<br>ms</th>
+            <th scope="col">Pose<br>%</th>
+          </tr>
+        </thead>
+        <tbody id="results"></tbody>
+      </table>
+    </div>
+    <footer>
+      <p>No game is running. There’s no 15 fps cap. Requesting a delegate doesn’t confirm which hardware ran the model.</p>
+      <p>Actual input is the frame size sent to the detector. Camera counts incoming frames per second. Tracking counts frames processed per second. Pose is the percentage of processed frames with a detected pose.</p>
+      <p>Inference measures detector time per frame. Main measures the interval between browser animation frames.</p>
+    </footer>
+  </main>
+  <script type="module" src="./benchmark.js"></script>
+</body>
+</html>
