@@ -1,6 +1,6 @@
 # Early Spawn selector — wign9 / #2518
 
-Approved Dec 28 at 9:07 AM ET. Owner pico/session-4e2252c4-e0db-4ca7-acbe-f683be732275. Restacked on Latest 691764ec8 with UI base 819fdec4. Next: Integration Lead moves UI to main first, then installs Latest. Verify saved choices and in-play note timing for each tier on desktop, portrait touch and IWER. Tracker keys early-spawn-distance, early-spawn-score, early-spawn-preview and early-spawn-installed.
+Approved Dec 28 at 9:07 AM ET. Owner pico/session-4e2252c4-e0db-4ca7-acbe-f683be732275. Restacked on Latest 691764ec8 with UI base 819fdec4. Complete. UI main 126c1e40 and Assembly 62499f530 installed on Latest Game; 9/9 passed. Tracker keys early-spawn-distance, early-spawn-score, early-spawn-preview and early-spawn-installed.
 
 1. Use off, half and full in workout modifiers. Restore saved false as off and true as full. Keep this setting free. Half is the midpoint from normal to current Full distance. Preserve playback and timing.
 2. Apply ×1.00, ×0.95 and ×0.90 respectively to the combined score. Keep results and Preview consistent. Delegate score and result files separately from runtime, saves and UI.
@@ -29,4 +29,8 @@ Guest used Preview with a silent synthetic song on Chip. Desktop mouse, portrait
 
 ## Staging
 
-Coordinator approved 62499f530 / 126c1e40. Private stage AR30rR49 passed the same three Guest selector and save checks. Traces and captures: `.review/webcam27/selector-stage-AR30rR49/`. Integration Lead notified. Not installed yet.
+Coordinator approved 62499f530 / 126c1e40. Private stage AR30rR49 passed the same three Guest selector and save checks. Traces and captures: `.review/webcam27/selector-stage-AR30rR49/`. Integration Lead installed this exact bundle at 4:42 PM ET.
+
+## Installed verification
+
+All nine Guest runs passed on Latest Game AR30rR49. Desktop, 390×844 touch emulation and IWER each saved and played Off, Half and Full. During play the renderer scheduled the same 13-second note at 12.000, 6.708 and 1.417 seconds respectively. Distances were 6, 37.75 and 69.5 units. The silent fixture blocks remote art and leaderboards. No page errors occurred. See `.review/webcam27/selector-AR30rR49/` for JSON and PNGs. The portrait runner scrolled back to Workout after choosing a tier. Coordinator excluded the held separate demo; P3 gxddq tracks its older Preview for the next authorized demo update.
