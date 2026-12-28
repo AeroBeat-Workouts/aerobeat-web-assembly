@@ -1719,7 +1719,8 @@ function primaryView() {
   const shared = { paid: paidWorkoutAccess(), signedIn: Boolean(auth.athlete), accountUnknown: auth.unknown, profileIcon: currentProfileIcon(), loading: vertical.busy, error: vertical.error };
   if (["home", "weekly-goal"].includes(vertical.route)) return { ...shared, ...weekView(), handle: accountHandle(), tierLabel: tierLabel(state.athleteTier),
     offline: offlineHome(),
-    loading: content.playlistOfTheDay.source === "loading" && !contentError, error: vertical.error || contentError,
+    // Still loading while this device's saved workouts are being checked.
+    loading: dailyFailed() ? !offlineHome() : content.playlistOfTheDay.source === "loading" && !contentError, error: vertical.error || contentError,
     // The saved workouts, or the error, replace the Daily; until they are known a loaded Daily stays.
     daily: ["loading", "empty"].includes(content.playlistOfTheDay.source) || offlineHome() ? null : homePlaylistView(content.playlistOfTheDay),
     cards: priorDailies(content).map(homePlaylistView),
