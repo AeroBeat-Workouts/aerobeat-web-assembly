@@ -44,9 +44,12 @@ export function renderOnboardingV2(kit,route,initial,actions) {
       activeHand,subtitle:activeHand?`Extend your ${activeHand} arm. Hold trigger or grip on the ${activeHand} controller for one second.`:'Hold a T-pose with both controllers. Hold trigger or grip on each controller for one second. Release and hold again to remeasure.',
       status:view.error||view.status||null,notice:null,progress:view.progress??null,
       locked:view.continueEnabled===true&&view.progress===1,noticeAction:null};
-    if(kind==='tracking'||kind==='calibration')return {...base,view:kind,activeHand,title:route==='setup-vr'?'VR setup':'Webcam setup',subtitle:kind==='calibration'?posePrompt:null,
-      status:stalled?"We can't see you yet.":view.error||view.status||null,notice:null,progress:view.progress??null,locked:kind==='tracking'?null:view.continueEnabled??null,
-      noticeAction:null,...(kind==='tracking'?{tracking:view.tracking}:{} )};
+    if(kind==='tracking')return {...base,view:kind,title:'Webcam setup',subtitle:null,status:null,notice:null,
+      progress:view.progress??null,locked:null,noticeAction:null,tracking:view.tracking};
+    if(kind==='calibration')return {...base,view:kind,activeHand,title:'Webcam setup',subtitle:posePrompt,
+      status:stalled?"We can't see you yet.":view.continueEnabled?'Calibration complete.':null,
+      notice:null,progress:view.progress??null,locked:view.continueEnabled??null,noticeAction:null,
+      tracking:{state:'ready',feed:view.frame??null,guidance:null,label:null,error:null,retry:null}};
     if(kind==='notice')return view.under13Notice?{headline:'You need to be 13 or older to have an AeroBeat account.',detail:'You can keep playing as a guest.'}:
       {headline:view.happyBirthday===true?'Happy Birthday!':'Is this date correct?',detail:[`${MONTHS[view.month-1]??''}${view.day==null?'':` ${view.day},`} ${view.year??''}`,view.error].filter(Boolean).join('\n')};
     if(kind==='birthday') {
@@ -147,7 +150,7 @@ export function renderOnboardingV2(kit,route,initial,actions) {
     if(view.returning&&route==='setup-webcam'&&view.step==='framing')
       button('calibration-redo','Recalibrate',()=>invoke(actions.recalibrate),()=>enabled()&&typeof actions.recalibrate==='function','centre');
     if(route==='setup-mouse')button('mouse-next','Next',()=>invoke(actions.continue));
-    else if(route==='setup-webcam')button('camera-continue',view.step==='tracking'?'Next':'Continue',()=>invoke(actions.continue),()=>['tracking','framing'].includes(view.step)&&view.continueEnabled===true&&!busy());
+    else if(route==='setup-webcam'&&view.step==='framing')button('camera-continue','Continue',()=>invoke(actions.continue),()=>view.continueEnabled===true&&!busy());
     else if(route==='setup-vr'&&view.xrActive)button('enter-vr','Continue',()=>invoke(actions.enterVr),()=>view.continueEnabled===true&&!busy());
     else if(route==='birthday'){
       if(view.confirming){button('age-change','Change',()=>invoke(actions.action,'edit'),enabled,'centre');button('age-yes',view.saving?'Saving…':'Yes',()=>invoke(actions.action,'confirm'),()=>!busy()&&!view.invalidDate);}

@@ -1147,43 +1147,20 @@ function hasSavedSetupCalibration(snapshot) {
   return (calibrationUi.returning || Boolean(calibrationUi.savedCommit)) &&
     !calibrationProfile.setup({ activeHand: calibrationProfile.activeHand() }).needsCalibration;
 }
-function calibrationDisplayFrame(feed) {
-  if (!feed) return null;
-  const previous = calibrationUi.displayFeed;
-  if (previous?.source === feed.source && previous.frame.frameVersion === feed.frameVersion &&
-      previous.frame.width === feed.width && previous.frame.height === feed.height) return previous.frame;
-  const canvas = previous?.canvas ?? document.createElement("canvas");
-  if (canvas.width !== feed.width) canvas.width = feed.width;
-  if (canvas.height !== feed.height) canvas.height = feed.height;
-  const context = canvas.getContext("2d");
-  if (!context) return null;
-  context.setTransform(-1, 0, 0, 1, feed.width, 0);
-  context.drawImage(feed.source, 0, 0, feed.width, feed.height);
-  context.resetTransform();
-  const frame = Object.freeze({ source: canvas, frameVersion: feed.frameVersion, width: feed.width, height: feed.height });
-  calibrationUi.displayFeed = { source: feed.source, canvas, frame };
-  return frame;
-}
 function webcamView() {
-  const snapshot = game.getBodyTrackingSnapshot(), frame = calibrationDisplayFrame(snapshot.feed);
-  if (calibrationUi.tracking) {
+  const snapshot = game.getBodyTrackingSnapshot();
+  const error = calibrationUi.error || (calibrationUi.tracking && snapshot.error) || null;
+  if (calibrationUi.tracking && snapshot.downloading && !error) {
     const bytes = snapshot.progress;
-    const error = snapshot.error || calibrationUi.error || null;
-    const ready = !error && snapshot.state === "ready";
     const progress = bytes?.verified === true && Number.isFinite(bytes.receivedBytes) && Number.isFinite(bytes.totalBytes) &&
       bytes.totalBytes > 0 && bytes.receivedBytes >= 0 && bytes.receivedBytes <= bytes.totalBytes ? bytes.receivedBytes / bytes.totalBytes : null;
-    return { step: "tracking", busy: false, continueEnabled: ready, progress,
-      tracking: { state: error ? "error" : ready ? "ready" : "loading", guidance: "Step back so your whole body is in frame",
-        label: "Getting body tracking ready…", error, feed: frame,
-        retry: error ? { label: "Try again", available: true, disabled: false } : null,
-        framing: ready ? { inFrame: snapshot.framing?.inFrame ?? null,
-          label: snapshot.framing?.inFrame === true ? "Head, shoulders and wrists are in frame." :
-            snapshot.framing?.inFrame === false ? "Keep your head, shoulders and wrists in frame." : "Checking head, shoulders and wrists…" } : null } };
+    return { step: "tracking", busy: false, continueEnabled: false, progress,
+      tracking: { state: "loading", label: "Downloading MediaPipe…", guidance: null, error: null, feed: null, retry: null } };
   }
-  // Menu hand-CV is not the game's native calibration pipeline. Never infer
-  // calibration/framing from that video's readyState or permission success.
-  return { step: calibrationUi.error ? "blocked" : calibrationUi.native || calibrationUi.trackingPassed ? "framing" : "permission",
-    frame, videoImage: null, status: calibrationUi.status, error: calibrationUi.error,
+  // The shared calibration screen mirrors the native feed. Only native pose
+  // progress fills the circle, never model bytes or camera readiness.
+  return { step: error ? "blocked" : "framing", frame: snapshot.feed ?? null,
+    progress: calibrationUi.native?.progress ?? null, status: calibrationUi.status, error,
     busy: calibrationUi.busy, continueEnabled: calibrationUi.complete &&
       hasSavedSetupCalibration(calibrationUi.native) && !calibrationUi.busy };
 }
@@ -1220,7 +1197,7 @@ function beginCameraTracking({ retry = false } = {}) {
   // selection, Back or the live borrowed feed on account/profile network work.
   void game.prepareBodyTracking({ retry }).then((snapshot) => {
     if (owner !== calibrationUi.generation || !calibrationUi.tracking || snapshot.state !== "ready") return;
-    calibrationUi.enteredInput = "webcam";
+    continueCameraSetup();
   }).catch((error) => {
     if (owner === calibrationUi.generation && calibrationUi.tracking && error?.name !== "AbortError") calibrationUi.error = message(error);
   }).finally(() => { if (owner === calibrationUi.generation) refreshRound5(); });
@@ -1290,7 +1267,7 @@ function pollCalibrationSetup() {
   const setupRoute = ["setup-webcam", "setup-vr"].includes(vertical.route);
   if (input === "webcam" && setupRoute && !calibrationUi.trackingPassed && !calibrationUi.requestKey && !calibrationUi.complete) {
     if (!calibrationUi.tracking) beginCameraTracking();
-    return; // A cold camera waits for Next before starting capture.
+    return; // Preparation starts capture as soon as the camera and model are ready.
   }
   if (input === "vr" && !menu.xr.active) return;
   if (calibrationUi.inGame) {

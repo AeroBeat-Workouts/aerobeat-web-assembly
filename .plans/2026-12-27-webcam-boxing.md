@@ -1,5 +1,7 @@
 # Im Here — webcam Boxing playtest
 
+Dec 27, 7:37 PM ET. Private 9gv31 preview combines the webcam layout with 06f3’s l13tb bottom navigation. Capture desktop, phone and emulated VR on Chip slot 1, then review for bb75. No installation. QA child 84c232d4-1625-42a9-9b6c-7814d2113a96 verified running; prepared pre-squeeze IWER capture and Home check, syntax passed. UI 2956a05 validator reached an unrelated between-retry assertion.
+
 Dec 27, 2:44 PM ET. bb75 gave GO for 9gv31 plain 0ee2da331 (Bhv1KtFC). Private reload required Next and new measurement; VR reused setup. Independent reviewer 1e0cccdd-2c18-4be3-8c7a-a0b94871a23d confirmed running then returned GO. Publisher has slot 2. Await installed verification.
 
 41lzj, diagnosed at 2:39 PM ET in the original working plan: Derrick saw PLAY CALIBRATION during Radio. The old three-second hold can expire, and releasing the flat owner also clears it. That leaves both native presenters free to show another T-pose. Use shared hosting state across owner changes to suppress the legacy checklist and calibration cue, not camera safety. Seven song-change tests pass including expired hold, radio flag, owner gap and Tracking lost. Next: private playlist frame audit, fresh review, separate GO. Then installed Pro exercise including chart-only tempo and hand captures. Redesign stays separate.
