@@ -82,7 +82,9 @@ export function createAeroGameServiceGraph(options = {}) {
   let songMedia = null;
   // os91s/gkgix: Music and SFX buses meet in one hazard muffle (built once, here) before the speakers.
   const { context: muffledAudioContext, muffle: hazardMuffle } = createMuffledAudioContext();
-  const audio = createAeroWebAudioService({ initialLeaseActive: false, audioContextFactory: () => muffledAudioContext,
+  // Set by the integration page (audio-hash.js); otherwise the package hashes on this thread.
+  const hashBytes = /** @type {any} */ (globalThis)[Symbol.for("aerobeat.web-assembly.audio-hash")];
+  const audio = createAeroWebAudioService({ initialLeaseActive: false, ...(hashBytes && { hashBytes }), audioContextFactory: () => muffledAudioContext,
     mediaElementFactory: () => typeof Audio === "undefined" ? undefined : songMedia = new Audio() });
   // Only the separately built candidate diagnostic page can force a real fresh
   // CPU Worker for browser QA. The ordinary game page and phone run cannot.
