@@ -2362,11 +2362,19 @@ export class AeroGame extends HTMLElement {
       const audioPreparation = options.prewarmAudio && graph.audio?.[nextAudioSource];
       let audioReady;
       if (audioPreparation) {
-        const input = { ...await songAudioSource(family.packageId, initialEntry.wrapper.package.song, song, sourceAudio ? bundle.audioManifest : undefined),
+        // The import worker already checked these bytes against the manifest and hashed them;
+        // Audio checks that hash again, on its own copy, before decoding.
+        const whole = song.byteOffset === 0 && song.byteLength === song.buffer.byteLength;
+        const input = { ...songAudioDetails(family.packageId, initialEntry.wrapper.package.song, sourceAudio ? validateGeneratedAudioManifest(bundle.audioManifest) : null),
+          arrayBuffer: whole ? song.buffer : song.slice().buffer,
           expectedHash: { algorithm: "SHA-256", value: asset.hash.slice(7) } };
         this.preparedAudioFamily = family;
         audioReady = abortablePreparation(audioPreparation.prepare(input, { signal }), signal);
         void audioReady.catch(() => {}); // Observe early rejection while the full family is pending.
+        // Content copies the same bytes next: let a frame run between the two.
+        if (options.checkpoint) await abortablePreparation(Promise.resolve().then(options.checkpoint), signal);
+        signal?.throwIfAborted();
+        if (!this.isCurrent(generation, graph)) throw new DOMException("Song preparation stale", "AbortError");
       }
       // API families forward encoded text (the original response, or the import
       // Worker's rebound family), not a main-thread serialization. The normal SDK
