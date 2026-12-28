@@ -87,6 +87,21 @@ test('pre-shell hover highlights without arming; only tracked wrists can dwell-s
   assert.deepEqual(f.inputs, ['click', 'click', 'dwell', 'ray']);
 });
 
+test('pointer help remains available during tracking without taking wrist ownership', t => {
+  const f = fixture(t);
+  f.event('pointermove'); f.frame(0);
+  assert.equal(f.hands.pointerTargetName, 'between-pause');
+  f.hands.setWrists([null, null]); f.frame(1);
+  assert.equal(f.hands.pointerTargetName, 'between-pause');
+  f.wrist(20, 400, 0, 400); f.frame(2 * HOLD_MS);
+  assert.equal(f.hands.pointerTargetName, 'between-pause');
+  assert.equal(f.hands.targets[0].hovered, false);
+  assert.deepEqual(f.inputs, []);
+  f.event('click'); f.event('pointerleave');
+  assert.deepEqual(f.inputs, ['click']);
+  assert.equal(f.hands.pointerTargetName, null);
+});
+
 test('phone Pause arrow tap cannot select the larger Exit control below it', t => {
   const f = fixture(t), selected = [];
   function register(id, left, top, right, bottom) {

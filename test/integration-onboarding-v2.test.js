@@ -112,6 +112,10 @@ for(const viewport of [{width:1600,height:1000},{width:412,height:810},{width:85
   assert.ok(nav&&panel&&back);assert.equal(nav.w,panel.w);assert.equal(nav.x,panel.x);assert.equal(nav.y,back.y);
   assert.ok(back.x-back.w/2>=nav.x-nav.w/2);
   const choices=handChoices(f,null);
+  if(viewport.width===412){
+    assert.ok(choices[0].w>=160,'Two Handed needs its full label alongside Back');
+    assert.ok(choices.slice(1).every(p=>p.w>=82),'single arm labels fit beside Back');
+  }
   for(const choice of choices){disabled(f,choice.name,false);assert.ok(choice.x-choice.w/2>=nav.x-nav.w/2&&choice.x+choice.w/2<=nav.x+nav.w/2,'hand choice stays inside footer');
     assert.ok(Math.abs(choice.x-back.x)>=(choice.w+back.w)/2||Math.abs(choice.y-back.y)>=(choice.h+back.h)/2,'Back and hand choice must not overlap');}
   f.press('ob-hand-left');assert.deepEqual(f.calls,[['selectHand','left']]);

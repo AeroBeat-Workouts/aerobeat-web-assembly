@@ -103,7 +103,7 @@ export function renderOnboardingV2(kit,route,initial,actions) {
     const geo=onboardingGeometry(kit.menu),three=Boolean(view.confirming||view.returning&&route==='setup-webcam'&&view.step==='framing'),
       vr=immersiveSignup(),barWidth=vr?ctx.kit.layout.centre.w:geo.w,
       phone=phoneSignup(),single=view.under13Notice||route==='birthday'&&!view.confirming,
-      w=phone?(single?barWidth-48:(barWidth-48-kit.metrics.TARGET_GAP)/2):vr?340:geo.narrow?(three?Math.min(160,(geo.w-64)/3):200):220,
+      w=stalled&&name==='back'?shell.back.w:phone?(single?barWidth-48:(barWidth-48-kit.metrics.TARGET_GAP)/2):vr?340:geo.narrow?(three?Math.min(160,(geo.w-64)/3):200):220,
       dx=barWidth/2-24-w/2;
     const x=phone?(side==='right'?800+dx:800-dx):side==='left'?800-dx:side==='centre'?800:800+dx;
     const p=onboardingButton(kit,name,x,footerY(geo),w,vr?150:64,label,
