@@ -1,6 +1,10 @@
 # Latest shared-screen release candidate
 
-**Current — December 28, 12:53 PM ET.** Combined portrait and guards 1d806670d with renderer 4151e52d built on Chip as CfBZcxfX (990d88dd). Portrait 24/24, Content, W1-C, effects and projection checks passed (`.review/cal28dm/render28.log`). No install. Next after c5fe and 4e22: run step 50 and desktop, phone and emulated VR comparisons for bod. Chip `bod28` base and fix snapshots differ by one shader version line. Obtain fresh independent review and bb75 GO before installing. Tell 4a82 before and after, then notify 35d5 and 4e22.
+**Current — December 28, 1:03 PM ET.** Renderer bod aaac425a vs 9fc64daf: 16/16 desktop and 16/16 phone RGBA frames identical at 1280×720 and 390×844 on Iris Xe. Chip `bod28/desktop.TExWwb` and `phone.VqE4GO`. Next after c5fe: step 50, emulated VR pixels, independent review, then send bb75 the commit, tests and verdict for install GO. R4 is separate (common base 2858555d2); 9d8e’s full review and Quest 2 comparison do not hold renderer delivery.
+
+**Install order per bb75:** renderer with portrait and guards → caret (pin-only f9842abfd verified against 4320ca87) → Early Spawn → wl3i1 #2528 (a674a2206 then 9a130c7a7; notify 4e22 for Left→Left and Left→two Flow) → 6wvii → l9h7v → error UI → mpop7 → Account/Progress. Require staged checks and fresh QA after restacks. Return product changes to bb75. Website board 4a9953aea records e7ixq.4.
+
+**December 28, 12:53 PM ET.** Combined portrait and guards 1d806670d with renderer 4151e52d built on Chip as CfBZcxfX (990d88dd). Portrait 24/24, Content, W1-C, effects and projection checks passed (`.review/cal28dm/render28.log`). No install. Next after c5fe and 4e22: run step 50 and desktop, phone and emulated VR comparisons for bod. Chip `bod28` base and fix snapshots differ by one shader version line. Obtain fresh independent review and bb75 GO before installing. Tell 4a82 before and after, then notify 35d5 and 4e22.
 
 **Queue change from bb75:** after e7ixq and before Early Spawn, integrate rzofy #2434 (UI 1549ef5731fe, Assembly 4320ca87c25f). Pin-only replay, staged checks and fresh QA. Verify installed desktop and phone caret tracking and insertion in Search. Preserve this change in the later combined Account update; return any product delta to bb75. Website board main 88f8c3d91 records knyfu #2530.
 
