@@ -1,13 +1,13 @@
 # Remembered one-handed calibration
 
-Status: final local-built journeys passed; independent review running; screenshot approval required before install
+Status: final local-built journeys and fresh independent review passed; awaiting required screenshot approval before install
 Owner: pico/session-06f3d9d1-7928-4bf7-9598-040351850733
 Coordinator: pico/session-bb753827-0df8-4e8c-ab91-f9a08e21b1d1
 Bead: aerobeat-web-assembly-l13tb
 External issue: https://github.com/AeroBeat-Workouts/aerobeat-web-assembly/issues/2475
 
 ## Current decision and next check
-The final candidate is Assembly ebf5de127 with UI58ac03d06f0613d7f3cfd51cc7a4059a78c98947 (tree7bfc528546b62e6a3b6a433babb2d185f9816880). All212 focused tests and four real local-built journeys pass. Fresh reviewer d6a80c0d-e3d6-4a94-b26a-e517fb07676d is inspecting the final JSON and original screenshots. Collect that review, address demonstrated in-scope feedback, then send desktop and stereo screenshots to the Coordinator for Derrick. **Do not install before screenshot review.** Seated's sight-unseen permission does not apply.
+The final candidate is Assembly ebf5de127 with UI58ac03d06f0613d7f3cfd51cc7a4059a78c98947 (tree7bfc528546b62e6a3b6a433babb2d185f9816880). All212 focused tests and34 actual local-built checks pass. Fresh reviewer d6a80c0d-e3d6-4a94-b26a-e517fb07676d inspected all8 JSON files and22 original PNGs, including both stereo eyes: GO, no actionable in-scope mismatch. The report was read in full. Desktop/stereo screenshots were sent to the Coordinator at8:27 PM ET on December27 (message c1a7bf81-90ed-4149-8532-c69e3e4f3467). Coordinator direction at8:27 PM ET: Derrick is reviewing only4e22's combined redesign/toggle candidate. Do not present or install a second candidate. Final ebf5/UI58 handoff sent to4e22 (message98442275-2315-4fa8-9d41-d4b557d357ec) for confirmation; refresh its screenshots only if a missing visible delta is found. Await combined screenshot approval, then one publisher installation and actual Latest verification. **Do not install before screenshot review.** Seated's sight-unseen permission does not apply.
 
 ## Approved behavior
 Derrick approved this follow-on through the Coordinator at4:57 PM ET on December27,2026, after full-grid chart proof.
@@ -23,8 +23,8 @@ Derrick approved this follow-on through the Coordinator at4:57 PM ET on December
 1. Complete: current integration parent restacked, native capture/storage/UI implemented and pushed. Initial candidate4c12fef55/UIc697 passed selected-arm webcam and stereo journeys.
 2. Complete: fresh first review found the hand selector disappears after20seconds without pose progress. Actual built delayed reproduction010729 confirmed it. Fixed the existing common footer: Back stays left and hand choice uses the vacant right action slot after the stalled hint. Ordinary selector remains centered. No second footer or settings system.
 3. Complete: final212/212 facade/profile/host/onboarding checks pass in /tmp/06f3-calibration-wait.tap. Timed regressions cover action/nonoverlap on desktop, portrait and landscape. Manual VR body/progress remains retained.
-4. Actual journeys complete; independent review running: exact build integration-DKvCEa7N.js SHA256 ca021aa7dd978386482d3b76b96c3bb2432d83220212a4fa89aa62872f4813b1. bash-599 passed LEFT/RIGHT webcam9/9 each and LEFT/RIGHT genuine IWER stereo8/8 each. Webcam tests deliberately wait22seconds before native selection and prove fresh capture after saved-profile reload. VR uses only the chosen controller and compares full-span/four-cell width to raw native grip/viewer geometry with1mm tolerance. No music generated or fetched.
-5. Pending: independent final review and screenshot handoff/approval.
+4. Actual journeys and fresh independent review complete: exact build integration-DKvCEa7N.js SHA256 ca021aa7dd978386482d3b76b96c3bb2432d83220212a4fa89aa62872f4813b1. bash-599 passed LEFT/RIGHT webcam9/9 each and LEFT/RIGHT genuine IWER stereo8/8 each. Webcam tests deliberately wait22seconds before native selection and prove fresh capture after saved-profile reload. VR uses only the chosen controller and compares full-span/four-cell width to raw native grip/viewer geometry with1mm tolerance. No music generated or fetched.
+5. Final independent GO and screenshot handoff complete. Pending:4e22 confirms final delta in the single combined candidate, then Derrick's combined screenshot approval.
 6. Pending after approval: publisher integration, actual installed Latest journeys, final docs/Beads/commit/push. Do not call source/local-built proof installed acceptance.
 
 ## Final evidence
@@ -43,7 +43,7 @@ These use simulated MediaPipe input and IWER emulation, not physical comfort/hea
 
 Diagnostic records: .plans/2026-12-27-calibration-build-diagnosis.md (genuine supplier objects repaired); .plans/2026-12-27-calibration-stereo-diagnosis.md (device-origin versus native grip test assumption, no product change); .plans/2026-12-27-calibration-wait-diagnosis.md (demonstrated20second UI omission and fix).
 
-The session's native acceptance tracker owns calibration-webcam, calibration-stereo and calibration-installed. Update the first two after final fresh review; installed stays pending until publisher delivery and real Latest proof. Fullgrid-webcam/fullgrid-stereo/fullgrid-installed already pass installed evidence, independently reviewed; Content Bead aerobeat-web-content-umq closed and final records pushed a7e4e65. Historical rows remain unchanged.
+The session's native acceptance tracker owns calibration-webcam, calibration-stereo and calibration-installed. Final local webcam/stereo rows2/2 pass with current exact-build evidence and fresh review (revision886971). Installed remains pending until the single approved combined publisher delivery and real Latest proof. The whole tracker includes historical assignments; its aggregate is not this slice's completion percentage. Fullgrid-webcam/fullgrid-stereo/fullgrid-installed already pass installed evidence, independently reviewed; Content Bead aerobeat-web-content-umq closed and final records pushed a7e4e65. Historical rows remain unchanged.
 
 ## References
 - README.md and existing integration calibration/onboarding tests
