@@ -4,6 +4,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
+import { getGameSetupSnapshot } from "../src/game-setup-coordinator.js";
+import { attachPortraitFloorJoin } from "../src/portrait-floor-join.js";
+import { attachPortraitCamera } from "../src/portrait-camera.js";
 import { createXrContentWorkGate } from "../src/xr-content-work-gate.js";
 import { AeroGameMediaLeaseCoordinator } from "../src/media-lease-coordinator.js";
 import { defaultWorkoutModifiers, workoutModifierIds, workoutRuntimeModifierIds } from "../src/workout-modifiers.js";
@@ -112,7 +115,7 @@ function fixture({ xr = true, prepared: hasPrepared = true } = {}) {
     finishAdaptiveSong(reason) { events.push(`rating:${reason}`); this.lastAthleteResult = { rating: "final" }; },
     stopFrameLoop() {}, syncVrButton() {}, dispatchEvent(event) { events.push(event); },
     assertConnected() {}, resetTestEquipmentAuthoringState() {}, detachPrivateCameraPresentation() {}, videoElement() {}, syncContentPlayback() {}, publish() {}, getSnapshot: () => snapshot,
-    desiredGameSetup: {}, extendSelectedScoringClock() {}, applyGameSetup() {}, renderPresenters() {}, stopPreview() {},
+    desiredGameSetup: getGameSetupSnapshot(), extendSelectedScoringClock() {}, applyGameSetup() {}, renderPresenters() {}, stopPreview() {},
     enqueueLifecycleIntent(kind, work) { return Promise.resolve(work({ graph })); }, async prepareAdaptiveSong() { return null; },
     isActionIntentOwner: () => true, isSessionCurrent: () => true, sessionActionIntentOrdinal: 0,
     async ensureEquipmentConfigIdentity() {}, invalidateVisualTestInteraction() {}, beginXrCapture() {}, async commitInitialAudioForAction() {},
@@ -607,7 +610,7 @@ function preparationNative(imports = {}) {
   const helpers = ['dataValue', 'boundedString', 'boundedIdentifier', 'stringList'].map(name => source.split('\n').find(line => line.startsWith(`function ${name}(`))).join('\n')
     + '\n' + between('async function readLibrarySnapshot(', '/** Full-container, reconnectable')
     + '\n' + between('function productLibraryPackages(', 'function currentDpr(');
-  const dependencies = { abortablePreparation, freshNextFamily: async () => null, HOSTED_SELECTION_SETTLE_MS: 30000, safeData: value => structuredClone(value), importKneeAnalysis: async () => null,
+  const dependencies = { abortablePreparation, attachPortraitFloorJoin, attachPortraitCamera, freshNextFamily: async () => null, HOSTED_SELECTION_SETTLE_MS: 30000, safeData: value => structuredClone(value), importKneeAnalysis: async () => null,
     packageCarriesConverterProfile: () => true, errorCode: () => 'error', errorMessage: String,
     importedSelectionTarget: value => value, AeroGame: {}, document: { hidden: false }, ...imports };
   return Function(...Object.keys(dependencies), `${helpers}; return class Native { ${methods} };`)(...Object.values(dependencies));
@@ -670,7 +673,7 @@ test('native fallback prepares the actual persisted identity without publishing 
   const profileCheck = Function('canonicalPrototypeProfileJson', 'dataValue', `${between('function packageCarriesConverterProfile(', '/** Return keyboard-focusable')}; return packageCarriesConverterProfile;`)(canonicalPrototypeProfileJson, (value, key) => value?.[key]);
   const f = importPreparationFixture({}, { packageCarriesConverterProfile: profileCheck });
   f.graph.authoring = authoring;
-  f.game.desiredGameSetup = (await import('../src/game-setup-coordinator.js')).getGameSetupSnapshot();
+  f.game.desiredGameSetup = getGameSetupSnapshot();
   f.graph.profiles.getActive = registry.getActive;
   // Synthetic provider identity isolates this source contract from retained musical metadata.
   f.vendor.acquireVersion = async (_map, _version, options) => { options.onProgress({ phase: 'download', loadedBytes: archive.byteLength, totalBytes: archive.byteLength }); return { map: { mapId: 'source-fixture' }, sourceHash, source: bundle }; };
