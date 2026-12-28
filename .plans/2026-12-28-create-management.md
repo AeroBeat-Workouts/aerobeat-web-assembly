@@ -1,0 +1,14 @@
+# Game host for Create · UI 9n43
+
+Decision: integrate UI 29f3b3f on Game 2858555d2, preserving ownership and existing song references. c5fe handles Game and UI; ddfe supplies server contracts. Next: build, run music tests, then signed-in browser flows and fresh review as defined in the UI plan of the same name. Check docs before handoff. No deployment here.
+
+## Build diagnosis
+Problem: local Game preparation and music kit test.
+Observed symptom: npm ci reports Missing: esbuild@0.27.0; integration-my-music-kit.test.js reports “does not provide an export named 'FONT'”; Vite reports ENOENT scanning tasks-vision/wasm.
+Root cause: lock is incomplete; test resolver redirects my-music-kit.js to an outdated fake adapter; Vite loads WASM from the sibling vendor, not the Game install.
+Evidence: test lines 10–14 redirect, production adapter exports FONT but fake exports only colors and drawing helpers. vite.integration.config.js:41–45 reads sibling node_modules, absent despite Game’s installed WASM. Missing model or actual adapter regression contradicted by local checks.
+Failed approaches: npm ci stops before tests. Project npm install resolves npm setup only. Isolated node --test test/integration-my-music-kit.test.js reproduces before assertions.
+Corrective action: install pinned sibling dependency; match the test adapter’s missing font export without modifying production.
+Verification test: rerun both music suites and build with vite.integration.config.js separately to distinguish failures.
+Related files/components: test/fixtures/kit-adapter-fake.js and MediaPipe vendor install.
+Result: 35/35 music tests passed after correcting the fake adapter. Integration bundle DFccZCvW built after installing the vendor package. This checks playlist update wiring only; delete and song mutation contracts still pending from ddfe. No signed-in browser or installed credit.
