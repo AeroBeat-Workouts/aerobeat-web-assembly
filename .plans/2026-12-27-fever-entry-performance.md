@@ -13,7 +13,7 @@ Dec 27, 2:27 PM ET: Derrick reported a hitch whenever Fever starts on a Moto G P
 
 5ba9 repeated the Guest diagnostic on 1cf60c7 without profiling. Two songs queued; stopped after the second ×8 in song one. Battery 55% at start, 53% minimum, 54% restored asleep. All nine checksums passed in `20261227-2126-rep2`. Within ±1 s the first and second entries had medians of 13.04 and 11.805 ms and peaks of 46.12 and 18.96 ms. No paired first-entry stall in three newer runs. This is not a 90 fps pass or evidence that the phone hitch is gone.
 
-Raw intervals show a 91 ms gap ending at +1163 ms around a 68 ms browser task. Track mid-play next-song work separately under Assembly 3vjb2, linked to ra5vg and tn7go, pending coordinator assignment. At the second entry a 100 ms gap ended at +1469 ms. A 379 ms gap crossed the +2 s boundary (+1658 to +2037 ms); its cause is unknown. Neither was at entry. No more tests scheduled.
+Raw intervals show a 91 ms gap ending at +1163 ms around a 68 ms browser task. Track mid-play next-song work separately under Assembly 3vjb2 #2489, linked to ra5vg and tn7go. On Dec 28 at 1:04 AM ET, 9d8e confirmed Offline Home installed and accepted assignment. Sent both captures. The measurements predate the worker bundling in 13c5b8fc. At the second entry a 100 ms gap ended at +1469 ms. A 379 ms gap crossed the +2 s boundary (+1658 to +2037 ms); its cause is unknown. Neither was at entry. No more tests scheduled.
 
 ## Two-song Quest profile — Dec 27, 9:18–9:21 PM ET
 
