@@ -1,6 +1,8 @@
 # Game host for Create · UI 9n43
 
-Decision: integrate UI 29f3b3f on Game 2858555d2, preserving ownership and existing song references. c5fe handles Game and UI; ddfe supplies server contracts. Next: build, run music tests, then signed-in browser flows and fresh review as defined in the UI plan of the same name. Check docs before handoff. No deployment here.
+Decision: integrate UI bda8570 on Game 2858555d2, preserving ownership and existing song references. c5fe handles Game and UI; a1c9 supplies the song editing contract. Only 81cf installs after bb75 gives GO.
+
+12:49 PM ET: Game 9a580983c built CKGCvchC. Music tests passed 37/37. Visibility and deletes work on the existing API. Song editing requires canEditSongDetails from server change 4f216dd. Without it the panel says saving is coming soon. Initial desktop and phone local checks passed on the previous build with synthetic data. XR stopped at calibration. Next: rerun XR with the integration test’s settling delay, then desktop, phone and missing-flag checks. Get fresh review before installation. No real upload yet. See the matching UI plan for installed checks and account limits.
 
 ## Build diagnosis
 Problem: local Game preparation and music kit test.
