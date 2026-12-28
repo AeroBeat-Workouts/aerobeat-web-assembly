@@ -1155,7 +1155,7 @@ function webcamView() {
     const progress = bytes?.verified === true && Number.isFinite(bytes.receivedBytes) && Number.isFinite(bytes.totalBytes) &&
       bytes.totalBytes > 0 && bytes.receivedBytes >= 0 && bytes.receivedBytes <= bytes.totalBytes ? bytes.receivedBytes / bytes.totalBytes : null;
     return { step: "tracking", busy: false, continueEnabled: false, progress,
-      tracking: { state: "loading", label: "Downloading MediaPipe…", guidance: null, error: null, feed: null, retry: null } };
+      tracking: { state: "loading", label: "Preparing Webcam...", guidance: null, error: null, feed: null, retry: null } };
   }
   // The shared calibration screen mirrors the native feed. Only native pose
   // progress fills the circle, never model bytes or camera readiness.
