@@ -71,7 +71,7 @@ async function run() {
       !config.includes('response.setHeader("Content-Security-Policy", previewCspForPath(pathname))') ||
       !config.includes('response.setHeader("Referrer-Policy", "no-referrer")') ||
       !config.includes('response.setHeader("X-Content-Type-Options", "nosniff")')) fail("expected isolated build config or response policy missing");
-  const { BEATSAVER_DOCUMENT_CSP, BEATSAVER_OTHER_CSP, previewCspForPath } = await import("../vite.phone-play-cv-gpu-beatsaver.config.js");
+  const { BEATSAVER_DOCUMENT_CSP, BEATSAVER_OTHER_CSP, previewCspForPath, checkedPlayCvSource } = await import("../vite.phone-play-cv-gpu-beatsaver.config.js");
   const expectedDocumentCsp = "connect-src 'self' https://api.beatsaver.com https://r2cdn.beatsaver.com; media-src 'self' blob: https://cfcdn.beatsaver.com; base-uri 'none'; form-action 'none'; object-src 'none'";
   const expectedOtherCsp = "connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'";
   if (BEATSAVER_DOCUMENT_CSP !== expectedDocumentCsp || BEATSAVER_OTHER_CSP !== expectedOtherCsp ||
@@ -80,14 +80,8 @@ async function run() {
   const pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
   if (pkg.name !== "@aerobeat/web-assembly" || typeof pkg.version !== "string") fail("unexpected assembly package");
   const linked = gameLinkedDependencies(pkg.dependencies);
-  if (linked.length !== 14 || linked.some(([name, spec]) => !name.startsWith("@aerobeat/web-") || spec !== `file:../aerobeat-${name.slice("@aerobeat/".length)}`)) fail("unexpected linked dependency inventory");
-  const packages = [[pkg.name, root], ...linked.map(([name, spec]) => {
-    const expected = realpathSync(path.resolve(root, "..", `aerobeat-${name.slice("@aerobeat/".length)}`));
-    const sibling = realpathSync(path.resolve(root, spec.slice(5)));
-    const installed = realpathSync(path.join(root, "node_modules", name));
-    if (sibling !== expected || installed !== expected || expected === root || JSON.parse(readFileSync(path.join(expected, "package.json"), "utf8")).name !== name) fail(`linked package mismatch: ${name}`);
-    return [name, expected];
-  })];
+  if (linked.length !== 14) fail("unexpected linked dependency inventory");
+  const packages = [[pkg.name, root], ...linked.map(entry => [entry[0], checkedPlayCvSource(entry).path])];
   const sources = snapshot(packages);
   const source = sourceManifest(pkg.version, sources);
   const buildStamp = `PHONE-PLAY-CV-GPU-BEATSAVER-${pkg.version}-${sha256(Buffer.from(JSON.stringify(source))).slice(0, 24)}`;
@@ -130,7 +124,7 @@ async function run() {
   if (JSON.stringify(snapshot(packages)) !== JSON.stringify(sources)) fail("source changed during hashing");
   for (const [name, spec] of linked) {
     const expected = packages.find(([packageName]) => packageName === name)?.[1];
-    if (realpathSync(path.resolve(root, spec.slice(5))) !== expected || realpathSync(path.join(root, "node_modules", name)) !== expected) fail(`linked path changed during hashing: ${name}`);
+    if (checkedPlayCvSource([name, spec]).path !== expected) fail(`linked path changed during hashing: ${name}`);
   }
   if (JSON.stringify(JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"))) !== JSON.stringify(pkg)) fail("assembly package changed during hashing");
   if (files.join("\n") !== assetsUnder(out).sort().join("\n")) fail("output changed during hashing");

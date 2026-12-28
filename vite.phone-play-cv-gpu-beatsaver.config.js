@@ -14,17 +14,23 @@ const pkg = JSON.parse(readFileSync(new URL("package.json", root), "utf8"));
 if (pkg.name !== "@aerobeat/web-assembly") throw new Error("Play CV assembly package mismatch");
 const linked = gameLinkedDependencies(pkg.dependencies);
 if (linked.length !== 14) throw new Error("Play CV requires exactly fourteen linked repositories");
-const packages = linked.map(([name, spec]) => {
+// Vite aliases and the signed manifest still use the clean sibling Git roots.
+// npm now links an owned archive; require it to match the same Git source.
+export function checkedPlayCvSource([name, spec]) {
   const siblingName = `aerobeat-${name.slice("@aerobeat/".length)}`;
-  if (!name.startsWith("@aerobeat/web-") || spec !== `file:../${siblingName}`) throw new Error(`Play CV linked specification drifted: ${name}`);
+  if (!/^@aerobeat\/web-[a-z0-9-]+$/u.test(name) || spec !== `file:.tmp/theme-snapshots/${siblingName}`) throw new Error(`Play CV linked specification drifted: ${name}`);
   const expected = realpathSync(fileURLToPath(new URL(`../${siblingName}/`, root)));
-  const linkedPath = realpathSync(fileURLToPath(new URL(`${spec.slice(5)}/`, root)));
+  const snapshot = `${rootPath}/${spec.slice(5)}`;
   const installed = realpathSync(fileURLToPath(new URL(`node_modules/${name}/`, root)));
-  if (linkedPath !== expected || installed !== expected || expected === rootPath) throw new Error(`Play CV linked realpath mismatch: ${name}`);
+  if (realpathSync(snapshot) !== snapshot || installed !== snapshot || expected === rootPath) throw new Error(`Play CV linked realpath mismatch: ${name}`);
   const owned = JSON.parse(readFileSync(new URL(`../${siblingName}/package.json`, root), "utf8"));
   if (owned.name !== name) throw new Error(`Play CV package ownership mismatch: ${name}`);
+  const workTree = ["--no-optional-locks", `--work-tree=${snapshot}`];
+  git(expected, ...workTree, "diff", "--quiet", "HEAD", "--");
+  if (git(expected, ...workTree, "ls-files", "--others", "--exclude=/node_modules/", "-z")) throw new Error(`Play CV extra snapshot files: ${name}`);
   return { name, path: expected, exports: owned.exports ?? {} };
-});
+}
+const packages = linked.map(checkedPlayCvSource);
 const sourceRoots = [{ name: pkg.name, path: rootPath }, ...packages];
 function sourceManifest() {
   return {
@@ -84,8 +90,8 @@ function assertCleanBuild() {
   if (JSON.stringify(sourceManifest()) !== manifestJson) throw new Error("Play CV source changed since config load");
   const current = JSON.parse(readFileSync(new URL("package.json", root), "utf8"));
   if (JSON.stringify(current.dependencies) !== JSON.stringify(pkg.dependencies) || current.version !== pkg.version) throw new Error("Play CV assembly package changed since config load");
-  for (const { name, path } of packages) {
-    if (realpathSync(fileURLToPath(new URL(`node_modules/${name}/`, root))) !== path) throw new Error(`Play CV installed symlink changed: ${name}`);
+  for (const [index, entry] of linked.entries()) {
+    if (checkedPlayCvSource(entry).path !== packages[index].path) throw new Error(`Play CV source changed: ${entry[0]}`);
   }
   if (sha256(readFileSync(new URL("inventory.v1.json", gameplayRoot))) !== sha256(inventoryBytes) ||
       sha256(readFileSync(new URL("proof.v1.json", gameplayRoot))) !== sha256(proofBytes) ||
