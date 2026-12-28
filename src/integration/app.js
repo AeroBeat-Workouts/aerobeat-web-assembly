@@ -44,6 +44,7 @@ import { runDeviceSignIn } from "./device-sign-in.js";
 import { renderPlayingV2, renderPausedV2, renderBetweenV2, renderResultsV2 } from "./gameplay-v2.js";
 import { createFeverEnvelope } from "./fever.js";
 import { songActivity, calorieTotal, addCalories, clearCalories, ownWeight, weightRowValue, weightInUnit, weightDraftText, parseWeightDraft, weightInRange, convertWeightDraft, WEIGHT_CONSENT_TEXT, WEIGHT_UNAVAILABLE_TEXT, weightServiceUnavailable } from "../activity-calories.js";
+import { accountProgressView, readAccountProgress } from "./account-progress.js";
 import { renderDeviceSignIn } from "./round5-account-extra.js";
 import { DEFAULT_THEME_ID, isThemePickerTier, readAthleteThemeId, readPlaylistThemeToggle, resolveTheme, saveAthleteThemeId, savePlaylistThemeToggle, settingsPlaceSpec } from "./theme-picker.js";
 import themeCatalogJson from "./theme-catalog.json";
@@ -3798,12 +3799,28 @@ function isPremium(tier) { return tier === "paid" || tier === "admin"; }
 /** bfbg.37: Derrick approved live checkout/portal from Latest (9:49 AM ET Dec 28). Set false to turn billing actions off. */
 const BILLING_LIVE = true;
 /** Account > Billing & Pro rows for the athlete's actual tier. @param {string | null} tier */
-function billingRows(tier) {
+function billingRows(tier, status = null) {
   const pro = isPremium(tier), admin = tier === "admin";
-  return [{ id: "plan", category: "billing", label: "Plan", sub: pro ? "Pro features unlocked" : "Free · Pro unlocks trends, every theme and more", value: admin ? "Admin" : pro ? "Pro" : "Free", disabled: admin },
+  return [{ id: "plan", category: "billing", label: "Plan", sub: pro ? billingLine(status) ?? "Pro features unlocked" : "Free · Pro unlocks trends, every theme and more", value: admin ? "Admin" : pro ? "Pro" : "Free", disabled: admin },
     ...(admin ? [] : [pro
       ? { id: "manage-billing", category: "billing", label: "Manage billing", sub: "Payment method, receipts or cancel Pro", value: "›" }
       : { id: "upgrade", category: "billing", label: "Upgrade to Pro", sub: "$5 a month · cancel any time", value: "›" }])];
+}
+/** bfbg.37: the real Stripe renewal or end date, or null when unknown (no invented dates).
+ * @param {{status?: string | null, currentPeriodEnd?: string | null, cancelAtPeriodEnd?: boolean | null} | null} status */
+function billingLine(status) {
+  const end = status?.currentPeriodEnd ? new Date(status.currentPeriodEnd) : null;
+  if (!end || !Number.isFinite(end.getTime()) || !["active", "trialing", "past_due"].includes(String(status?.status))) return null;
+  const day = end.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  if (status?.cancelAtPeriodEnd) return `Pro ends ${day}`;
+  return status?.status === "past_due" ? `Payment due · renews ${day}` : status?.status === "trialing" ? `Free trial · renews ${day}` : `Renews ${day}`;
+}
+/** Reads the athlete's own subscription facts; null before the server supports it or on any error. */
+async function readBillingStatus() {
+  try {
+    const { status, body } = await auth.api.request("/v1/billing/status");
+    return status === 200 && body && typeof body === "object" ? body : null;
+  } catch { return null; }
 }
 let billingBusy = false;
 /** Opens Stripe through the existing API only when live; otherwise says so honestly. @param {"manage-billing" | "upgrade"} action */
@@ -4056,21 +4073,34 @@ async function showAccountPlace() {
   const knownAdult = Boolean(athlete && vertical.accountAdult?.athleteId === athlete.athleteId && vertical.accountAdult.adult);
   showRound5("account", { signedIn: Boolean(athlete), saving: Boolean(athlete), ...(athlete ? accountFrame(athlete, knownAdult) : {}) });
   if (!athlete) return;
-  const profile = await auth.api.friends.me().catch(() => null);
+  // bfbg.36 Your progress: start the reads now, in parallel; the page shows first and fills in after.
+  // The loaded athlete's own /v1/me tier: never pending here, unlike state.athleteTier during sign-in.
+  const paid = isPremium(athlete.tier ?? state.athleteTier);
+  const progressFor = reads => accountProgressView({ server: weekView().progress, localCalories: calorieTotal(pickerStorage(), dataAccountId()), paid, reads });
+  // The last reads for this athlete paint at once on a return visit (same tile count, no rebuild), then refresh.
+  const lastReads = vertical.progressReads?.athleteId === athlete.athleteId ? vertical.progressReads.reads : undefined;
+  const progressReads = Promise.all([readAccountProgress((path) => auth.api.request(path), { paid }), refreshHomeWeek()]);
+  const [profile, billing] = await Promise.all([auth.api.friends.me().catch(() => null), paid ? readBillingStatus() : null]);
   if (auth.athlete !== athlete || vertical.route !== "account" || !round5Host?.active) return;
   const adult = profile?.ageBand === "adult";
   vertical.accountAdult = { athleteId: athlete.athleteId, adult };
-  const progress = weekView().progress;
+  void progressReads.then(([reads]) => {
+    // Keyed by athleteId: /v1/me refreshes replace the athlete object.
+    if (auth.athlete?.athleteId !== athlete.athleteId) return;
+    vertical.progressReads = { athleteId: athlete.athleteId, reads };
+    if (vertical.route !== "account" || !round5Host?.active || !vertical.account?.signedIn) return;
+    vertical.account = { ...vertical.account, progress: progressFor(reads) };
+    if (!vertical.account.sms && !vertical.account.dataView) round5Host.update(vertical.account);
+  }).catch(() => { /* Each read already falls back to unknown. */ });
   vertical.account = { signedIn: true, handle: profile?.handle || athlete.friends?.handle || 'Your account',
     tierLabel: tierLabel(state.athleteTier), friendCode: profile?.code,
-    progress: { ...progress, totalCalories: calorieTotal(pickerStorage(), dataAccountId()),
-      totalHours: progress?.totalHours ?? (Number.isFinite(progress?.lifetimeWorkoutMinutes) ? Math.round(progress.lifetimeWorkoutMinutes / 6) / 10 : null) },
+    progress: progressFor(lastReads),
     ...accountFrame(athlete, adult),
     rows: [{ id: "birthday", category: "personal", label: "Birthday", sub: "Age band and optional month/day", value: "Edit ›" },
       { id: "weight", category: "personal", label: "Weight", sub: "Private. Improves calorie estimates.", value: weightRowValue(savedWeight()) },
       { id: "invite", category: "friends", label: "Invite friends", sub: `Friend code ${profile?.code ?? "—"} · their first month of Pro is free`, value: "Share ›" },
       { id: "friend-list", category: "friends", label: "My friends", sub: "Requests, remove or block", value: "›" },
-      ...billingRows(state.athleteTier),
+      ...billingRows(state.athleteTier, billing),
       ...(adult ? [{ id: "sms", category: "notifications", label: "SMS text alerts", sub: "Optional friend alerts", value: "›" }] : []),
       ...(dataAccountId() ? [{ id: "download-data", category: "account", label: "Download my data", sub: "JSON and private file links" },
         { id: "delete-account", category: "account", label: "Delete my account", sub: "Account and saved data" }] : []),

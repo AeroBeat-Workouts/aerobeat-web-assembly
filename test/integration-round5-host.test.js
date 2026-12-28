@@ -1571,7 +1571,7 @@ test('Workout calories include live completion once; only song end credits the s
   c.auth.athlete.athleteId = 'one'; c.state.mode = 'menu'; c.state.run = null;
   vm.runInContext(source.slice(source.indexOf('async function showAccountPlace()'), source.indexOf('function saveAccountJson(')), c);
   await c.showAccountPlace();
-  assert.equal(f.calls.findLast(v => v[0] === 'account-v2-update')[1].progress.totalCalories, 2);
+  assert.equal(f.calls.findLast(v => v[0] === 'account-v2-update')[1].progress.estimatedCalories, 2);
 });
 
 test('Workout totals survive preparation failure, retry, countdown and native completion dwell', () => {
