@@ -1,12 +1,14 @@
 # Remembered one-handed calibration
 
-Status: final local-built journeys and fresh independent review passed; awaiting required screenshot approval before install
+Status: Derrick requested direct three-option toggle at8:39 PM ET; combined UI owner implements visuals, this lane updates control tests and native runner before new captures
 Owner: pico/session-06f3d9d1-7928-4bf7-9598-040351850733
 Coordinator: pico/session-bb753827-0df8-4e8c-ab91-f9a08e21b1d1
 Bead: aerobeat-web-assembly-l13tb
 External issue: https://github.com/AeroBeat-Workouts/aerobeat-web-assembly/issues/2475
 
 ## Current decision and next check
+Derrick's new feedback via bb75 at8:39 PM ET supersedes the cycling button: use three direct options labeled Two Handed, Left and Right, exactly one selected, with friendly hover descriptions. 4e22 owns combined visuals and captures. This lane owns only scripts/e2e-radio-local.mjs and test/integration-onboarding-v2.test.js in .review/webcam27/combo27 (fix/webcam27-combined); commit explicit paths and4e22 pushes. Keep selectHand(null|'left'|'right'), acknowledged selection, remembered choice and native waiting/saving locks. Stable keys: ob-hand-two, ob-hand-left, ob-hand-right; obLabel and obSelected expose actual state. Next: focused control tests and adapted direct-selection runner, then4e22 captures updated combined candidate. No installation yet. The prior cycling-button evidence below is historical, not acceptance of the new toggle.
+
 The final candidate is Assembly ebf5de127 with UI58ac03d06f0613d7f3cfd51cc7a4059a78c98947 (tree7bfc528546b62e6a3b6a433babb2d185f9816880). All212 focused tests and34 actual local-built checks pass. Fresh reviewer d6a80c0d-e3d6-4a94-b26a-e517fb07676d inspected all8 JSON files and22 original PNGs, including both stereo eyes: GO, no actionable in-scope mismatch. The report was read in full. Desktop/stereo screenshots were sent to the Coordinator at8:27 PM ET on December27 (message c1a7bf81-90ed-4149-8532-c69e3e4f3467). Coordinator direction at8:27 PM ET: Derrick is reviewing only4e22's combined redesign/toggle candidate. Do not present or install a second candidate. Final ebf5/UI58 handoff sent to4e22 (message98442275-2315-4fa8-9d41-d4b557d357ec) for confirmation; refresh its screenshots only if a missing visible delta is found. Await combined screenshot approval, then one publisher installation and actual Latest verification. **Do not install before screenshot review.** Seated's sight-unseen permission does not apply.
 
 ## Approved behavior
