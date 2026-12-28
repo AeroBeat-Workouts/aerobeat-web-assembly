@@ -10,6 +10,7 @@ export const overflow = [];
 export const texts = new Map();
 export const C = { ink: "#0B4566", sun: "#FFD978", lagoon: "#2EC9CF", cloud: "#F4FAFC" };
 export const SOFT = "#4E7A93";
+export const FONT = "Aqua Sans";
 /** The part being drawn. @type {{name: string, w: number, h: number} | null} */
 let box = null;
 /** @param {{name: string, w: number, h: number} | null} b */
@@ -22,7 +23,7 @@ export function measure(font, s) {
 }
 /** A 2D context that records nothing but text metrics. @returns {CanvasRenderingContext2D} */
 export function fakeContext() {
-  /** @type {Record<string | symbol, unknown>} */ const state = { font: "400 20px Aqua Sans" };
+  /** @type {Record<string | symbol, unknown>} */ const state = { font: `400 20px ${FONT}` };
   return /** @type {CanvasRenderingContext2D} */ (/** @type {unknown} */ (new Proxy(state, {
     get(t, k) { if (k === "measureText") return (/** @type {string} */ s) => ({ width: measure(String(t.font), s) }); if (k in t) return t[k]; return () => {}; },
     set(t, k, v) { t[k] = v; return true; },
