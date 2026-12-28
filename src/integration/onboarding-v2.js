@@ -130,7 +130,9 @@ export function renderOnboardingV2(kit,route,initial,actions) {
     chrome.forEach(p=>kit.remove(p));chrome=[];controls=[];
     // A stalled first-run webcam measurement gets the common bottom-nav panel behind Back for contrast.
     if(stalled){
-      shell=buildOnboarding(ctx,{step:null,nextLabel:null});kit.remove(shell.back);chrome.push(...shell.parts.filter(p=>p!==shell.back));
+      shell=buildOnboarding(ctx,{step:null,nextLabel:null,activeHand:view.activeHand??null,
+        selectHand:hand=>invoke(actions.selectHand,hand),handEnabled:!view.saving&&!view.continueEnabled});
+      kit.remove(shell.back);chrome.push(...shell.parts.filter(p=>p!==shell.back));
       button('back','Back',()=>invoke(actions.back),()=>!view.saving,'left');return;
     }
     if(ceremony()&&!view.continueEnabled&&!view.error){
