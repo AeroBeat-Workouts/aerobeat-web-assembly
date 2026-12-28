@@ -11,6 +11,7 @@ assert.match(declarations,/createLockedProductionPoseAdapter\(\)/u,'test must re
 function graph(mode, pathname = '/index.html', search = '') {
   const made = [], candidateOptions = [];
   const constructors = {
+    cvExperiment: {enabled:false}, webcamFlowSaberGripSlide: 0,
     createAeroWebContentAuthoringService: () => ({loadPackage(){},readAsset(){},exportPackage(){}}),
     createAeroContentRuntime: () => ({}),
     createLockedProductionCvService: () => { made.push('cpu-fixed'); return {kind:'cpu-fixed'}; },

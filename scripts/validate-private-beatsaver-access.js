@@ -57,6 +57,7 @@ const declarations=source.replace(/^import .*;\n/gmu,'').replace(/^export \{ loc
 function graph(flag){
   const vendorOptions=[];
   const constructors={
+    cvExperiment: {enabled:false}, webcamFlowSaberGripSlide: 0,
     createAeroWebContentAuthoringService:()=>({loadPackage(){},readAsset(){},exportPackage(){}}),
     createAeroContentRuntime:()=>({}),createAeroBeatSaverVendorService:options=>{vendorOptions.push(options);return {};},
     createPrivateBeatSaverFetch,createBrowserVideoMediaFacade:()=>({}),createAeroWebAudioService:()=>({}),createMuffledAudioContext:()=>({context:undefined,muffle:null}),
