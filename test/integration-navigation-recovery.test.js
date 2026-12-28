@@ -114,6 +114,7 @@ function fixture(t) {
     getStations: () => ({ list: () => [], load: async () => {} }), openStation() {},
     selectPlaylist() {}, selectMode() {}, selectPreviewLane() {}, selectPreviewKnees() {}, selectPreviewModifier() {},
     renderHomeV2, renderPreviewV2, renderSettingsV2, renderSearchV2, renderDestinationV2,
+    checkOffline: async () => {}, dailyFailed: () => false, networkLost: false, retryDaily() {}, stationCover: () => null,
     getSearchController: () => ({}), createTextEntry: () => ({ dispose() {} }), imageFor: () => null,
     renderLibraryV2(kit, view, actions) {
       const screen = renderLibraryV2(kit, view, actions);
