@@ -43,7 +43,7 @@ import { browserRegion } from "@aerobeat/web-api";
 import { runDeviceSignIn } from "./device-sign-in.js";
 import { renderPlayingV2, renderPausedV2, renderBetweenV2, renderResultsV2 } from "./gameplay-v2.js";
 import { createFeverEnvelope } from "./fever.js";
-import { songActivity, calorieTotal, addCalories, clearCalories, ownWeight, weightRowValue, weightInUnit, weightDraftText, parseWeightDraft, weightInRange, convertWeightDraft, WEIGHT_CONSENT_TEXT } from "../activity-calories.js";
+import { songActivity, calorieTotal, addCalories, clearCalories, ownWeight, weightRowValue, weightInUnit, weightDraftText, parseWeightDraft, weightInRange, convertWeightDraft, WEIGHT_CONSENT_TEXT, WEIGHT_UNAVAILABLE_TEXT, weightServiceUnavailable } from "../activity-calories.js";
 import { renderDeviceSignIn } from "./round5-account-extra.js";
 import { DEFAULT_THEME_ID, isThemePickerTier, readAthleteThemeId, readPlaylistThemeToggle, resolveTheme, saveAthleteThemeId, savePlaylistThemeToggle, settingsPlaceSpec } from "./theme-picker.js";
 import themeCatalogJson from "./theme-catalog.json";
@@ -4310,16 +4310,22 @@ async function writeWeight(method) {
   const session = weightSession, owner = weightEdit.owner;
   const value = parseWeightDraft(weightEdit.draft);
   weightEdit.saving = true; weightEdit.error = ""; showWeight();
+  // Until the weight service is deployed, a 404 or network failure keeps the saved value
+  // untouched, returns to Account and says so through the usual notice.
+  const unavailable = async () => { weightEdit.saving = false; await showAccountPlace(); say(WEIGHT_UNAVAILABLE_TEXT); };
   try {
-    const { status, body } = await auth.api.request("/v1/me/weight", method === "PUT"
+    const result = await auth.api.request("/v1/me/weight", method === "PUT"
       ? { method, body: { value, unit: weightEdit.unit, ...(weightEdit.checked ? { consent: true } : {}) } } : { method: "DELETE" });
     if (!weightCurrent(session)) return;
+    if (weightServiceUnavailable(result)) { await unavailable(); return; }
+    const { status, body } = result;
     const saved = ownWeight(body?.weight);
     if (status !== 200 || (method === "PUT" ? !saved : body?.weight !== null)) throw new Error(method === "PUT" ? "Missing saved weight" : "Weight was not cleared");
     state.weight = saved && owner ? { owner, ...saved } : null;
     syncGameWeight();
     await showAccountPlace();
   } catch (error) {
+    if (weightCurrent(session) && weightServiceUnavailable(null, error)) { await unavailable(); return; }
     if (weightCurrent(session)) weightEdit.error = `Could not ${method === "PUT" ? "save" : "clear"} your weight (${message(error)}).`;
   } finally { if (weightCurrent(session)) { weightEdit.saving = false; showWeight(); } }
 }

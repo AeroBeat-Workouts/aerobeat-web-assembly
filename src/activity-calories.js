@@ -112,3 +112,17 @@ export function clearCalories(storage, id) {
   if (!id) return;
   try { storage?.removeItem(key(id)); } catch { /* unavailable */ }
 }
+
+/** Shown while the weight endpoint is not deployed (404) or unreachable. */
+export const WEIGHT_UNAVAILABLE_TEXT = "Weight saving is coming soon.";
+
+/**
+ * Whether a weight write failed because the service is not there yet: a 404
+ * response, or a thrown error with no HTTP status (network failure). Real
+ * server answers such as 400 invalid_request stay ordinary errors.
+ * @param {{status?: unknown} | null | undefined} result @param {unknown} [error]
+ */
+export function weightServiceUnavailable(result, error) {
+  if (error !== undefined) return !Number.isInteger(/** @type {any} */ (error)?.status) || /** @type {any} */ (error).status === 404;
+  return result?.status === 404;
+}

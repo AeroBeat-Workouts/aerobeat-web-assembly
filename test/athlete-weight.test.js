@@ -129,3 +129,45 @@ test('another account never sees the previous athlete weight', async () => {
   assert.equal(c.savedWeight(), null);
   assert.equal(c.savedWeightKg(), undefined);
 });
+
+test('a missing weight service (404 or network failure) is recognised; real server answers are not', () => {
+  assert.equal(calories.weightServiceUnavailable({ status: 404, body: null }), true);
+  assert.equal(calories.weightServiceUnavailable({ status: 200, body: { weight: null } }), false);
+  assert.equal(calories.weightServiceUnavailable(null, new TypeError('Failed to fetch')), true);
+  assert.equal(calories.weightServiceUnavailable(null, new SyntaxError('Unexpected token <')), true);
+  assert.equal(calories.weightServiceUnavailable(null, Object.assign(new Error('Not found'), { status: 404 })), true);
+  assert.equal(calories.weightServiceUnavailable(null, Object.assign(new Error('invalid_request'), { status: 400 })), false);
+  assert.equal(calories.weightServiceUnavailable(null, Object.assign(new Error('age_required'), { status: 400 })), false);
+  assert.equal(calories.weightServiceUnavailable(null, Object.assign(new Error('internal'), { status: 500 })), false);
+});
+
+test('/v1/me without a weight field is Not set', async () => {
+  const c = controller([{ status: 200, body: { athleteId: 'one' } }]);
+  await c.editWeight();
+  assert.equal(c.savedWeight(), null);
+  assert.equal(calories.weightRowValue(c.savedWeight()), 'Not set ›');
+});
+
+for (const [name, response] of [['404', { status: 404, body: null }], ['network failure', new TypeError('Failed to fetch')]]) {
+  test(`weight save before the service exists (${name}) keeps Not set and says so through the notice`, async () => {
+    const c = controller([{ status: 200, body: { athleteId: 'one' } }, response]);
+    await c.editWeight();
+    const actions = c.weightActions();
+    actions.change('72'); actions.toggle(); actions.save();
+    await new Promise(r => setTimeout(r, 0));
+    assert.equal(c.writes.at(-1).method, 'PUT');
+    assert.equal(c.savedWeight(), null);
+    assert.equal(calories.weightRowValue(c.savedWeight()), 'Not set ›');
+    assert.deepEqual(c.events.filter(e => e[0] !== 'game-weight').slice(-2), [['account'], ['say', 'Weight saving is coming soon.']]);
+    assert.equal(c.events.some(e => e[0] === 'game-weight' && e[1] !== undefined), false);
+  });
+}
+
+test('weight clear before the service exists keeps the loaded value and says so', async () => {
+  const c = controller([{ status: 200, body: { weight: { kg: 80, unit: 'kg' } } }, { status: 404, body: null }]);
+  await c.editWeight();
+  c.weightActions().clear();
+  await new Promise(r => setTimeout(r, 0));
+  assert.deepEqual(c.savedWeight(), { kg: 80, unit: 'kg' });
+  assert.deepEqual(c.events.at(-1), ['say', 'Weight saving is coming soon.']);
+});
