@@ -2,7 +2,7 @@
 
 **Dec 27, 8:07 PM ET — Both Handle fixes installed on Latest Game.** After 9d8e’s simulated-headset pass and bb75 approval, Assembly advanced to 2c5a7b57c (BGbd87x8). The reviewed UI stayed at 652224147. UI main differs only by the u7yi test. All four served files matched, the pause cleared and the temporary Chip copy was removed. See `.review/font27/signup27/edge.log`. At 8:12 PM ET, 9d8e confirmed both installed fixes in a simulated headset and closed 2cdmt and 6xrhs. Back opened Birthday after exiting VR while typing. Re-entering VR reopened Handle with an empty field, so the name must be retyped. No physical headset was checked.
 
-**Dec 27, 8:38 PM ET — Boxing beat lines (eh6w4) installed separately.** Latest Game now serves 1cf60c744, D4mrs3gJ, with UI unchanged at 652224147. All four served files matched, the pause cleared and the Chip copy was removed. See `.review/font27/boxing27/edge.log`. Next: 9d8e verifies installed behavior.
+**Dec 27, 8:38 PM ET — Boxing beat lines (eh6w4) installed separately.** Latest Game now serves 1cf60c744, D4mrs3gJ, with UI unchanged at 652224147. All four served files matched, the pause cleared and the Chip copy was removed. See `.review/font27/boxing27/edge.log`. 9d8e confirmed the installed script matched the tested bytes. Pictures were not repeated on Latest. Only the Quest 2 speed check remains for eh6w4, assigned to 5ba9 after 10:30 AM ET on Dec 28.
 
 Before installation, Chip passed 18/18 tests (`.review/beat27/build.log`). At 120 BPM the last beat line moved from 67.2 to 103 of 105.4 lane units in simulated VR and from 67.7 to 106 of 106.6 on desktop. 9d8e found no page errors. Fresh review passed and bb75 approved the tested script `b3f54911880ee3c11bbfc330652fce5eee3187d5cbc274817ad084560178d73a`.
 
