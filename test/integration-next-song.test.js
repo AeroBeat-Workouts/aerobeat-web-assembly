@@ -380,6 +380,7 @@ test("actual next preparation progresses DURING N even when idle scheduler withh
 });
 
 import * as activity from '../src/activity-calories.js';
+import { GUEST, offlineCoverUrls, rememberOffline, saveOfflineCover } from '../src/integration/offline-workouts.js';
 import { fullPlaylistRun, workoutPlaylist, saveGuestScore } from '../src/integration/playlist-scores.js';
 import { leaderboardRun } from '../src/integration/leaderboard-run.js';
 import { completedWorkout, workoutBoard } from '../src/integration/workout-result.js';
@@ -442,6 +443,7 @@ function producedHostRun({ auth = { athlete: null }, posted, xr = false, hostedA
     rememberRecent, fullPlaylistRun, workoutPlaylist, saveGuestScore, leaderboardRun, songBoard, songPosts: new Map(), completedWorkout, workoutBoard, workoutGrade, sessionBoards: new Map(),
     boardKey: playlist => playlist.id, publicBoard: { reset() {} }, songBoards: { reset() {} }, feverEnvelope() {},
     completionKey, completion,
+    GUEST, offlineCoverUrls, rememberOffline, saveOfflineCover,
     ...activity, auth, vertical, isApiPlaylist: p => p.source === 'aerobeat-api', crypto: globalThis.crypto, videoEnabled: () => false, refreshRound5: () => updates.push(vertical.homeWeek), isThemePickerTier: () => false, readPlaylistThemeToggle: () => true, pickerStorage: () => null,
     calibrationUi: { busy: false, complete: true }, calibrationProfile: { inputMode: () => xr ? 'vr' : 'webcam' },
     state, game, Date, content: { playlistOfTheDay: playlist, sources: { playlistOfTheDay: 'api-daily' } }, menu,
