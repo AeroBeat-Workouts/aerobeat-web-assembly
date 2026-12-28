@@ -1,6 +1,6 @@
 # AeroBeat Web Assembly
 
-Every Game page load or refresh opens the input chooser. Mouse browsing lasts only for the current page. Selecting Webcam requires a fresh pose measurement each time. During calibration, use the bottom control to cycle through Two-handed, One-handed Left and One-handed Right. The device remembers this choice separately from workout modifiers. Extend both arms for Two-handed, or only the selected arm for one-handed calibration. In VR, hold trigger or grip on the required controller or controllers for one second. One-handed calibration still measures reach for the full grid.
+Every Game page load or refresh opens the input chooser. Mouse browsing lasts only for the current page. Selecting Webcam requires a fresh pose measurement each time. During calibration, choose Two Handed, Left or Right directly at the bottom. Hover over an option to see which arms to extend. The device remembers this choice separately from workout modifiers. Extend both arms for Two-handed, or only the selected arm for one-handed calibration. In VR, hold trigger or grip on the required controller or controllers for one second. One-handed calibration still measures reach for the full grid.
 
 Use Calibrate in the top navigation to measure again. The shared game does not show the old webcam calibration checklist between songs, including Radio and lobby play. Tracking loss can still pause play. VR can reuse saved calibration.
 
