@@ -87,6 +87,25 @@ export async function saveMusicPlaylist(request, id, body) {
   return saved.id;
 }
 
+/** @param {Request} request @param {string} sha @param {{title:string, artist:string}} body */
+export async function updateMusicSong(request, sha, body) {
+  const answer = await request(`/v1/music/${encodeURIComponent(sha)}`, { method: 'PUT', body });
+  const saved = answer.body;
+  if (answer.status !== 200 || saved?.sha !== sha || saved.title !== body.title || saved.artist !== body.artist) {
+    throw new Error('Could not confirm the song changes.');
+  }
+}
+
+/** @param {Request} request @param {'playlist'|'song'} kind @param {string} id */
+export async function deleteMusicItem(request, kind, id) {
+  const base = kind === 'playlist' ? '/v1/music/playlists/' : '/v1/music/';
+  const answer = await request(base + encodeURIComponent(id), { method: 'DELETE' }).catch(error => {
+    if (kind === 'song' && error.status === 409) throw new Error('Remove this song from playlists first.');
+    throw error;
+  });
+  if (answer.status !== 204) throw new Error(`Could not delete the ${kind}.`);
+}
+
 /** Ready (playable) library songs. @param {MusicView | null} view */
 export const readySongs = (view) => (view?.songs ?? []).filter((s) => s.state === "ready" && !s.removed && s.sha);
 

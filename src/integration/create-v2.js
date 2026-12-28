@@ -1,5 +1,5 @@
 // Guest drafts use samples. Signed-in drafts use the athlete’s AeroBeat library.
-import { readySongs, saveMusicPlaylist } from './my-music.js';
+import { deleteMusicItem, readySongs, saveMusicPlaylist, updateMusicSong } from './my-music.js';
 import { createAuthoringScreen, createDraft } from '@aerobeat/web-ui/screens';
 import { createUploadBody } from './upload-v2.js';
 
@@ -44,6 +44,18 @@ export function createReviewBody(kit, textEntry) {
     upload() { if (music.current()) showUpload(true); },
     updatePlaylist(id, draft) {
       return savePlaylist(id, draft, false);
+    },
+    deletePlaylist(id) {
+      return change(async () => {
+        await deleteMusicItem(music.request, 'playlist', id);
+        if (savedId === id) savedId = null;
+      }, 'Playlist deleted');
+    },
+    updateSong(id, fields) {
+      return change(() => updateMusicSong(music.request, id, fields), 'Song updated');
+    },
+    deleteSong(id) {
+      return change(() => deleteMusicItem(music.request, 'song', id), 'Song deleted');
     },
     retry(id) {
       if (music.current() && live.uploads.some(s => s.id === id && s.state === 'failed')) return music.library.retry(id);

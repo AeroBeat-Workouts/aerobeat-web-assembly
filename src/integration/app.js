@@ -2926,7 +2926,7 @@ function showRound5(route, supplied = null, actions = null) {
         screen = renderDestinationV2(kit, menuIdentityView({}), { ...navigation, back: () => showRound5("home"),
           openUpload: supplied?.openUpload,
           music: route === 'create' && auth.signedIn && athleteId ? {
-            library: myMusic, content, preview: selectPlaylist,
+            library: myMusic, content,
             current: () => auth.signedIn && athleteId === auth.athlete?.athleteId,
             request: (path, options) => auth.api.request(path, options),
           } : null,

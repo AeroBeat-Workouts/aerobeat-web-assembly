@@ -12,3 +12,5 @@ Corrective action: install pinned sibling dependency; match the test adapter’s
 Verification test: rerun both music suites and build with vite.integration.config.js separately to distinguish failures.
 Related files/components: test/fixtures/kit-adapter-fake.js and MediaPipe vendor install.
 Result: 35/35 music tests passed after correcting the fake adapter. Integration bundle DFccZCvW built after installing the vendor package. This checks playlist update wiring only; delete and song mutation contracts still pending from ddfe. No signed-in browser or installed credit.
+
+12:04 PM ET: proposed PUT /v1/music/:sha and DELETE there or /v1/music/playlists/:id to Backend3. Client expects 200 with matching song fields and 204 deletes. A thrown 409 asks the player to remove the song from playlists. Both music suites passed 37/37; Game BLc0I68V built. Next: align to Backend3’s response and run the signed-in local walkthrough. Not ready for Latest.
