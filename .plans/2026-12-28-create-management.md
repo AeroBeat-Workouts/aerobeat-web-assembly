@@ -1,5 +1,9 @@
 # Game host for Create · UI 9n43
 
+Complete at 3:20 PM ET. Latest 572e297f4 / a1b7375 (De-NOeF5) passed installed checks after independent review elxj. Account 3 created a private playlist and uploaded one original test file. Each edit returned 200 and a new library read verified the same item changed. Cancel sent no write. Both confirmed deletes returned 200 and the library no longer listed either test item. Sign-out verified. See the UI plan and .review/create9/out-live for evidence.
+
+## Earlier checkpoints
+
 Decision: integrate UI bda8570 on Game 2858555d2, preserving ownership and existing song references. c5fe handles Game and UI; a1c9 supplies the song editing contract. Only 81cf installs after bb75 gives GO.
 
 12:49 PM ET: Game 9a580983c built CKGCvchC. Music tests passed 37/37. Visibility and deletes work on the existing API. Song editing requires canEditSongDetails from server change 4f216dd. Without it the panel says saving is coming soon. Initial desktop and phone local checks passed on the previous build with synthetic data. XR stopped at calibration. Next: rerun XR with the integration test’s settling delay, then desktop, phone and missing-flag checks. Get fresh review before installation. No real upload yet. See the matching UI plan for installed checks and account limits.
