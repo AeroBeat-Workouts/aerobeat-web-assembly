@@ -471,6 +471,11 @@ export function createHands(pc, app, cameraEntity, { project } = {}) {
     get targets() { return targets; },
     /** Whether wrists come from a camera (setWrists) rather than the mouse. */
     get tracking() { return Boolean(state.tracked); },
+    // Read-only help hit: never contributes to wrist agreement, arming or XR input.
+    get pointerTargetName() {
+      if (!state.enabled || state.ray || !state.pointer) return null;
+      return pointerTarget(state.pointer, state.rects ?? [])?.name ?? null;
+    },
     /** Removes every listener this module added (canvas events, the app update, state subscribers). */
     destroy() {
       if (state.arming?.lastSample !== undefined) cancelArming();

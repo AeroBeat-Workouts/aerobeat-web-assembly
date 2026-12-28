@@ -19,6 +19,7 @@ import { createAeroGameServiceGraph } from '../src/service-graph.js';
 
 const source = await readFile(new URL('../src/index.js', import.meta.url), 'utf8');
 function method(name, imports) {
+  imports = { mediaPipeDefaultModelSizeBytes: Number(source.match(/const mediaPipeDefaultModelSizeBytes = (\d+);/)[1]), ...imports };
   const start = [source.indexOf(`\n  ${name}(`), source.indexOf(`\n  async ${name}(`)].find(i => i >= 0);
   assert.ok(start >= 0, name);
   // The real attach/identity helpers are adjacent without a JSDoc separator.
@@ -86,7 +87,7 @@ function harness(t, { cold = false, audioOnly = false } = {}) {
   const imports={isBodyMetricsProfile,captureXrBodyMetrics,isXrBodyMetrics,restoreXrBodyMetrics,xrTposeCalibration,xrModeCalibration,xrRendererRig,defaultWorkoutModifiers,createLiveCameraSourceDescriptor,createLockedVideoFrameSource,
     aeroGameMediaLeaseCoordinator:lease,document:doc,performance:{now:()=>now},XR_LOSS_PAUSE_MS:300,XR_TPOSE_HOLD_MS:1000,
     requestAnimationFrame:callback=>{callbacks.set(++seq,callback);return seq;},cancelAnimationFrame:id=>callbacks.delete(id)};
-  for(const name of ['setWebcamCalibrationCaptureEnabled','attachRetainedCamera','updateCameraIdentity','getBodyCalibrationSnapshot','captureBodyMetrics','getBodyFramingSnapshot','cancelBodyTracking','cancelBodyCalibration','restoreBodyCalibrationForPlay','requestBodyCalibration','runBodyCalibrationFrame','canRequestPausedBodyCalibration','isPausedBodyCalibrationCurrent','requestPausedBodyCalibration','advancePausedBodyCalibration','cancelPausedBodyCalibration']) game[name]=method(name,imports);
+  for(const name of ['setWebcamCalibrationCaptureEnabled','attachRetainedCamera','updateCameraIdentity','getBodyCalibrationSnapshot','captureBodyMetrics','getBodyFramingSnapshot','observeBodyFeed','cancelBodyTracking','cancelBodyCalibration','restoreBodyCalibrationForPlay','requestBodyCalibration','runBodyCalibrationFrame','canRequestPausedBodyCalibration','isPausedBodyCalibrationCurrent','requestPausedBodyCalibration','advancePausedBodyCalibration','cancelPausedBodyCalibration']) game[name]=method(name,imports);
   const tick=(time,sample)=>{now=time;if(sample!==undefined)latest=sample;game.runBodyCalibrationFrame(game.bodyCalibration,now);};
   t.after(async()=>{await game.cancelBodyCalibration();input.destroy();unregister();});
   const pump=(time,sample)=>{
@@ -145,7 +146,11 @@ for(const restored of [false,true])test(`cold webcam metadata preserves the firs
   h.pump(0,frame(0,{tpose:!restored,full:true}));
   assert.equal(owner.running,true,'first real metadata must not cancel the pre-song owner');
   assert.equal(h.game.bodyCalibration,owner);
-  for(let n=250;n<=2000;n+=250)h.pump(n,frame(n,{tpose:!restored,full:true}));
+  for(let n=250;n<=2000;n+=250){
+    h.pump(n,frame(n,{tpose:!restored,full:true}));
+    if(!restored && n===1000)assert.equal(h.game.getBodyCalibrationSnapshot().progress,0.5);
+  }
+  if(!restored)assert.equal(h.game.getBodyCalibrationSnapshot().progress,1);
   assert.equal(h.game.getBodyCalibrationSnapshot().status,restored?'restored':'measured');
   assert.equal(h.game.getBodyCalibrationSnapshot().tracking,true);
   assert.equal(h.game.captureBodyMetrics('webcam')!==null,!restored);
@@ -173,6 +178,22 @@ test('pre-song webcam measures native T-pose without content/gameplay/audio or H
   assert.notEqual(h.input.getCalibrationModel().calibrationId,snapshot.calibrationId);
   h.input.advanceTime(2900);h.tick(2900,null);assert.deepEqual(h.game.captureBodyMetrics('webcam'),snapshot.measuredProfile,'proven genuine measurement survives loss independently of current readiness');
   assert.equal(h.game.getBodyCalibrationSnapshot().tracking,false);assert.equal(h.game.getBodyCalibrationSnapshot().status,'measured');assert.equal(h.game.getBodyFramingSnapshot().fresh,false);
+});
+
+for(const activeHand of ['left','right'])test(`explicit webcam ${activeHand} half T-pose stays current independently of workout choice`,async t=>{
+  const h=harness(t),other=activeHand==='left'?'right':'left';
+  h.game.workoutModifiers={...defaultWorkoutModifiers,oneHanded:other};
+  await h.game.requestBodyCalibration({source:'webcam',activeHand});
+  assert.equal(h.game.bodyCalibration.activeHand,activeHand);
+  for(let n=0;n<=2000;n+=250){
+    const sample=frame(n,{tpose:true});
+    sample.landmarks=sample.landmarks.filter(point=>![`${other}_elbow`,`${other}_wrist`].includes(point.name));
+    h.tick(n,sample);
+  }
+  const measured=h.game.getBodyCalibrationSnapshot();
+  assert.equal(measured.status,'measured');assert.equal(measured.tracking,true);assert.equal(measured.fresh,true);
+  assert.ok(isBodyMetricsProfile(measured.measuredProfile));assert.equal(h.game.workoutModifiers.oneHanded,other);
+  await h.game.cancelBodyCalibration();assert.equal(h.game.restoreBodyCalibrationForPlay(),true,'presong restore checks unchanged workout, not measurement arm');
 });
 
 for (const hand of ['left','right',null]) test(`camera Play measures after rejected ${hand ?? 'Seated'} change and closes on commit or stop`,async t=>{
@@ -357,35 +378,103 @@ test('existing XR cancellation stops Home recapture while keeping genuine metric
   assert.notEqual(h.game.getBodyCalibrationSnapshot().calibrationId,first.calibrationId);
 });
 
-for(const activeHand of ['left','right'])test(`${activeHand}-hand gameplay: genuine both-controller rehold replaces old both profile through normal browser-local saveMeasured`,async t=>{
+for(const activeHand of ['left','right'])test(`${activeHand}-hand gameplay: explicit two-handed calibration replaces old both profile through normal browser-local saveMeasured`,async t=>{
   const h=harness(t);await h.game.requestBodyCalibration({source:'xr',host:h.host});h.buttons('trigger');h.tick(0);h.tick(1000);
   const old=h.game.captureBodyMetrics('xr');assert.equal(old.spanMeasurement,'both');
   const data=new Map();
   const profile=createCalibrationProfile({storage:{getItem:key=>data.get(key)??null,setItem:(key,value)=>data.set(key,value),removeItem:key=>data.delete(key)},native:{webcam:isBodyMetricsProfile,xr:isXrBodyMetrics}});
   profile.setInputMode('vr');await profile.saveMeasured({schemaVersion:1,profiles:{xr:old}},{calibrationMethod:'measured_t_pose'});
   h.game.workoutModifiers={...defaultWorkoutModifiers,oneHanded:activeHand};h.buttons();
-  await h.game.requestBodyCalibration({source:'xr',host:h.host,profile:old});h.tick(1100);
+  await h.game.requestBodyCalibration({source:'xr',host:h.host,profile:old,activeHand:null});h.tick(1100);
   const wider={head:tpose.head,grips:{left:pose(-1,1.45,0),right:pose(1.1,1.45,0)}};
   h.xr(wider);h.buttons('trigger','grip');h.tick(1200);h.tick(1700);
   assert.deepEqual(profile.metrics().profiles.xr,old,'partial rehold preserves persisted geometry');
   h.tick(2200);const measured=h.game.getBodyCalibrationSnapshot();
   assert.equal(measured.status,'measured');assert.equal(measured.measuredProfile.spanMeasurement,'both');
   assert.equal(measured.measuredProfile.armSpanM,xrTposeCalibration(wider.grips,wider.head).armSpanM);
-  assert.equal(h.game.bodyCalibration.activeHand,activeHand,'gameplay choice remains unchanged');
+  assert.equal(h.game.bodyCalibration.activeHand,null,'explicit null selects two-handed independently of gameplay');
+  assert.equal(h.game.workoutModifiers.oneHanded,activeHand,'gameplay choice remains unchanged');
   await profile.saveMeasured({schemaVersion:1,profiles:{xr:measured.measuredProfile}},{calibrationMethod:'measured_t_pose'});
   assert.deepEqual(profile.metrics().profiles.xr,measured.measuredProfile);assert.notDeepEqual(profile.metrics().profiles.xr,old);
   assert.equal(profile.setup({activeHand}).needsCalibration,false,'valid saved current mode is independent of transient native tracking');
 });
 
-for(const activeHand of ['left','right'])test(`${activeHand}-hand gameplay cannot measure with only its selected controller or only one posed arm`,async t=>{
+for(const activeHand of ['left','right'])test(`${activeHand}-hand gameplay still needs both controllers for explicit two-handed calibration`,async t=>{
   const h=harness(t);h.game.workoutModifiers={...defaultWorkoutModifiers,oneHanded:activeHand};
   h.xr({head:tpose.head,grips:{[activeHand]:tpose.grips[activeHand]}});
-  await h.game.requestBodyCalibration({source:'xr',host:h.host});h.buttons('trigger');h.tick(0);h.tick(2000);
+  await h.game.requestBodyCalibration({source:'xr',host:h.host,activeHand:null});h.buttons('trigger');h.tick(0);h.tick(2000);
   assert.equal(h.game.getBodyCalibrationSnapshot().status,'pending');assert.equal(h.game.captureBodyMetrics('xr'),null);
   const other=activeHand==='left'?'right':'left';
   h.xr({head:tpose.head,grips:{[activeHand]:tpose.grips[activeHand],[other]:pose(other==='left'?-.2:.2,.2,0)}});
-  await h.game.requestBodyCalibration({source:'xr',host:h.host});h.buttons('grip');h.tick(2100);h.tick(4100);
+  await h.game.requestBodyCalibration({source:'xr',host:h.host,activeHand:null});h.buttons('grip');h.tick(2100);h.tick(4100);
   assert.equal(h.game.getBodyCalibrationSnapshot().status,'pending');assert.equal(h.game.captureBodyMetrics('xr'),null);
+});
+
+for(const activeHand of ['left','right'])test(`omitted calibration hand retains ${activeHand} workout-derived native behavior`,async t=>{
+  const h=harness(t);h.game.workoutModifiers={...defaultWorkoutModifiers,oneHanded:activeHand};
+  h.xr({head:tpose.head,grips:{[activeHand]:tpose.grips[activeHand]}});
+  await h.game.requestBodyCalibration({source:'xr',host:h.host});h.buttons('grip');h.tick(0);h.tick(1000);
+  assert.equal(h.game.bodyCalibration.activeHand,activeHand);
+  assert.equal(h.game.getBodyCalibrationSnapshot().status,'measured');
+  assert.equal(h.game.captureBodyMetrics('xr').spanMeasurement,`${activeHand}-derived`);
+});
+
+for(const activeHand of ['left','right'])for(const button of ['trigger','grip'])
+test(`XR selected ${activeHand} ${button} measures full reach with no opposite controller and independent workout choice`,async t=>{
+  const h=harness(t),other=activeHand==='left'?'right':'left';
+  h.game.workoutModifiers={...defaultWorkoutModifiers,oneHanded:other};
+  h.xr({head:tpose.head,grips:{[activeHand]:tpose.grips[activeHand]}});
+  await h.game.requestBodyCalibration({source:'xr',host:h.host,activeHand});
+  h.tick(0);h.tick(2000);assert.equal(h.game.getBodyCalibrationSnapshot().status,'pending','pose alone cannot capture');
+  h.buttons(button);h.tick(2100);h.tick(2600);
+  assert.equal(h.game.getBodyCalibrationSnapshot().progress,.5);
+  h.tick(3099);assert.equal(h.game.getBodyCalibrationSnapshot().status,'pending');
+  h.tick(3100);const measured=h.game.getBodyCalibrationSnapshot(),body=h.game.hostedVrCalibration.body;
+  assert.equal(measured.status,'measured');assert.equal(measured.measuredProfile.spanMeasurement,`${activeHand}-derived`);
+  assert.equal(body.armSpanM,1.6,'selected .8 m half-span produces the full symmetric span');
+  assert.equal(body.cellMetres,body.armSpanM/4,'four-column grid is not collapsed');
+  assert.equal(h.game.bodyCalibration.activeHand,activeHand);assert.equal(h.game.workoutModifiers.oneHanded,other);
+  assert.equal(h.game.hostedVrCalibration.activeHand,other,'hosted song-change compatibility follows workout, not measurement arm');
+  const id=measured.calibrationId;h.tick(5000);assert.equal(h.game.getBodyCalibrationSnapshot().calibrationId,id,'continuous hold captures once');
+  h.buttons();h.xr({head:pose(3,1.5,-2),grips:{[activeHand]:pose(3,.8,-2)}});
+  await h.game.requestBodyCalibration({source:'xr',host:h.host,activeHand,profile:measured.measuredProfile});
+  h.tick(5100);const restored=h.game.getBodyCalibrationSnapshot();
+  assert.equal(restored.status,'restored');assert.equal(restored.tracking,true);assert.equal(restored.measuredProfile,null);
+  assert.equal(h.game.hostedVrCalibration.body.armSpanM,1.6,'relaxed selected controller restores measured reach');
+  assert.notEqual(restored.calibrationId,id);
+});
+
+for(const activeHand of ['left','right'])test(`XR selected ${activeHand} ignores opposite controller but requires its own button and valid pose`,async t=>{
+  const h=harness(t),other=activeHand==='left'?'right':'left';
+  h.xr({head:tpose.head,grips:{[activeHand]:tpose.grips[activeHand],[other]:pose(0,.2,0)}});
+  await h.game.requestBodyCalibration({source:'xr',host:h.host,activeHand});
+  h.buttons(activeHand==='left'?null:'grip',activeHand==='right'?null:'grip');
+  h.tick(0);h.tick(2000);assert.equal(h.game.getBodyCalibrationSnapshot().progress,0,'opposite button cannot start a hold');
+  h.buttons(activeHand==='left'?'trigger':null,activeHand==='right'?'grip':null);
+  h.tick(2100);h.tick(2800);assert.equal(h.game.getBodyCalibrationSnapshot().progress,.7);
+  h.buttons();h.tick(2900);assert.equal(h.game.getBodyCalibrationSnapshot().progress,0,'selected release resets hold');
+  h.xr({head:tpose.head,grips:{[activeHand]:pose(0,.2,0),[other]:tpose.grips[other]}});h.buttons('trigger');
+  h.tick(3000);h.tick(5000);assert.equal(h.game.getBodyCalibrationSnapshot().status,'pending','opposite T-pose cannot replace selected pose');
+  h.xr({head:tpose.head,grips:{[activeHand]:tpose.grips[activeHand]}});
+  h.buttons('grip');h.tick(5100);h.tick(6099);assert.equal(h.game.getBodyCalibrationSnapshot().status,'pending');
+  h.tick(6100);assert.equal(h.game.getBodyCalibrationSnapshot().status,'measured','opposite source removal never cancels selected hold');
+  h.game.workoutModifiers={...defaultWorkoutModifiers,oneHanded:other};h.tick(6200);
+  assert.equal(h.game.getBodyCalibrationSnapshot().status,'cancelled','existing workout-change invalidation stays enforced');
+});
+
+for(const activeHand of ['left','right'])for(const missing of ['head','selected-controller'])
+test(`XR selected ${activeHand} cannot measure without current ${missing}`,async t=>{
+  const h=harness(t),other=activeHand==='left'?'right':'left';
+  h.xr({head:missing==='head'?null:tpose.head,grips:missing==='selected-controller'?{[other]:tpose.grips[other]}:{[activeHand]:tpose.grips[activeHand]}});
+  await h.game.requestBodyCalibration({source:'xr',host:h.host,activeHand});h.buttons('trigger');h.tick(0);h.tick(2000);
+  const snapshot=h.game.getBodyCalibrationSnapshot();
+  assert.equal(snapshot.status,'pending');assert.equal(snapshot.progress,0);assert.equal(snapshot.tracking,false);assert.equal(snapshot.measuredProfile,null);
+});
+
+test('invalid calibration hand rejects without replacing the native owner',async t=>{
+  const h=harness(t);await h.game.requestBodyCalibration({source:'xr',host:h.host});const owner=h.game.bodyCalibration;
+  for(const activeHand of ['both','other',false])await assert.rejects(h.game.requestBodyCalibration({source:'xr',host:h.host,activeHand}),TypeError);
+  assert.equal(h.game.bodyCalibration,owner);
 });
 
 for(const loss of ['views','pose','source','session','hidden'])test(`XR ${loss} loss cannot finish an interrupted button/pose hold`,async t=>{
@@ -705,7 +794,7 @@ function trackingHarness(t,{gate=null,failFirst=false,failInferenceFirst=false,f
   const reset=h.input.resetCalibration.bind(h.input);h.input.resetCalibration=(...args)=>{resets++;return reset(...args);};
   const cv=createLockedProductionCvService({createPoseAdapter:async()=>{
     const attempt=imports++;let status='idle';
-    return {vendorId:'mediapipe',get status(){return status;},async load(){loads++;await gate?.promise;if(failFirst&&attempt===0){status='failed';throw new Error('real controlled model failure');}status='ready';},
+    return {vendorId:'mediapipe',getModelDownloadProgress:()=>gate?.progress??null,get status(){return status;},async load(){loads++;await gate?.promise;if(failFirst&&attempt===0){status='failed';throw new Error('real controlled model failure');}status='ready';},
       async dispose(){disposed++;},async estimateNormalizedPoseFrame(video,facts){estimates++;if(failInferenceFirst&&attempt===0){status='failed';throw new Error('real controlled inference failure');}return frameFactory?.(video,facts)??null;},
       getExecutionTelemetry:()=>({location:'worker',provider:'wasm',fallback:false})};
   }});
@@ -720,6 +809,27 @@ function trackingHarness(t,{gate=null,failFirst=false,failInferenceFirst=false,f
     get imports(){return imports;},get loads(){return loads;},get disposed(){return disposed;},get estimates(){return estimates;},get resets(){return resets;}};
 }
 
+for (const cache of ['hit','504','rejected']) test(`native tracking separates model cache ${cache} from worker warmup`,async t=>{
+  const gate=deferred(),h=trackingHarness(t,{gate}),requests=[];
+  h.game.prepareBodyTracking=method('prepareBodyTracking',{...h.methodImports,__AEROBEAT_PAGE_MEDIAPIPE__:true,
+    document:{hidden:false,baseURI:'https://example.test/review/game/'},fetch:async(url,options)=>{
+      requests.push({url:url.href,mode:options.mode,cache:options.cache});
+      if(cache==='rejected')throw new TypeError('cache miss');
+      return {status:cache==='hit'?200:504};
+    }});
+  const pending=h.game.prepareBodyTracking();await flushTracking();
+  assert.deepEqual(requests,[{url:'https://example.test/review/game/assets/mediapipe/pose_landmarker_lite.task',mode:'same-origin',cache:'only-if-cached'}]);
+  gate.progress={receivedBytes:2,totalBytes:12};
+  assert.equal(h.game.getBodyTrackingSnapshot().downloading,cache!=='hit');
+  gate.progress={receivedBytes:2888873,totalBytes:17858077};
+  assert.deepEqual(h.game.getBodyTrackingSnapshot().progress,{receivedBytes:2888873,totalBytes:5777746,verified:true},'half of the model, not half of the combined model and WASM');
+  gate.progress={receivedBytes:6,totalBytes:12,modelVerified:true};
+  assert.equal(h.game.getBodyTrackingSnapshot().state,'loading');
+  assert.equal(h.game.getBodyTrackingSnapshot().downloading,false);
+  gate.resolve();await pending;
+  assert.equal(h.game.getBodyTrackingSnapshot().downloading,false);
+});
+
 test('actual native tracking cold reads are inert; loading plays the native feed before model ready without resetting a profile',async t=>{
   const gate=deferred(),h=trackingHarness(t,{gate});
   assert.equal(h.game.getBodyTrackingSnapshot().state,'idle');assert.equal(h.imports,0);assert.equal(h.lease.snapshot().ownerInstanceId,null);
@@ -733,14 +843,47 @@ test('actual native tracking cold reads are inert; loading plays the native feed
   assert.equal(h.game.getBodyTrackingSnapshot().state,'ready');assert.equal(h.resets,0);assert.equal(h.callbacks.size,0);
 });
 
+test('only webcam calibration borrows fresh unmirrored landmarks without driving measurement',async t=>{
+  let lost=false;
+  const h=trackingHarness(t,{frameFactory:(_video,facts)=>{
+    const sample=frame(facts.timestampMs,{...facts,tpose:true});
+    if(lost)sample.landmarks=[];
+    return sample;
+  }});
+  const points=()=>h.game.getBodyTrackingSnapshot().feed.landmarks;
+  await h.game.prepareBodyTracking();h.present(1);
+  h.clock((await h.cv.nextPoseFrame()).timestampMs);
+  assert.equal(points(),undefined,'preparation feed stays video-only');
+  await h.game.requestBodyCalibration({source:'webcam'});h.present(2);
+  const measured=await h.cv.nextPoseFrame();h.clock(measured.timestampMs);
+  const model=h.input.getCalibrationModel(),estimates=h.estimates;
+  assert.deepEqual(points().find(p=>p.name==='left_wrist'),{name:'left_wrist',x:.8,y:.4,confidence:.95});
+  assert.deepEqual(points(),measured.landmarks);
+  assert.notEqual(points()[0],measured.landmarks[0]);
+  assert.equal(h.estimates,estimates);assert.deepEqual(h.input.getCalibrationModel(),model);
+  h.clock(measured.timestampMs+model.interpretation.calibrationDefaults.trackingLossPauseMs);
+  assert.equal(points(),undefined,'expired even without a new video frame');
+  lost=true;h.clock((await h.cv.nextPoseFrame()).timestampMs);
+  assert.equal(points(),undefined,'no retained points on tracking loss');
+  await h.game.cancelBodyCalibration();
+});
+
 test('actual native Next handoff retains one camera/task and removes only the owned feed callback before T-pose',async t=>{
   const h=trackingHarness(t);await h.game.prepareBodyTracking();h.present(3);
   const stale=[...h.frames.values()][0],generation=h.lease.snapshot().generation;
   await h.game.requestBodyCalibration({source:'webcam'});
-  assert.equal(h.frames.size,0);assert.equal(h.callbacks.size,1);assert.equal(h.cv.running,true);
+  assert.equal(h.frames.size,1);assert.equal(h.callbacks.size,1);assert.equal(h.cv.running,true);
   assert.equal(h.loads,1);assert.equal(h.imports,1);assert.ok(h.resets>0,'only actual calibration resets native input');
   assert.ok(h.lease.snapshot().generation>generation);assert.equal(h.lease.snapshot().ownerInstanceId,h.game.instanceId);
-  stale(0,{presentedFrames:99});assert.equal(h.frames.size,0);assert.equal(h.game.getBodyTrackingSnapshot().feed,null);
+  stale(0,{presentedFrames:99});assert.equal(h.frames.size,1);assert.equal(h.game.getBodyTrackingSnapshot().feed,null);
+  h.present(4);
+  assert.deepEqual(h.game.getBodyTrackingSnapshot().feed,{source:h.videoElement,frameVersion:4,width:640,height:480});
+  h.present(5);assert.equal(h.game.getBodyTrackingSnapshot().feed.frameVersion,5);
+  const late=[...h.frames.values()][0];
+  await h.game.cancelBodyCalibration();late(0,{presentedFrames:100});
+  assert.equal(h.frames.size,0);assert.equal(h.game.getBodyTrackingSnapshot().feed,null);
+  await h.game.requestBodyCalibration({source:'xr',host:h.host});
+  assert.equal(h.frames.size,0);assert.equal(h.game.getBodyTrackingSnapshot().feed,null);
   await h.game.cancelBodyCalibration();
 });
 

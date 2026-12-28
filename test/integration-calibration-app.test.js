@@ -62,23 +62,26 @@ function host(rows = new Map()) {
   const vertical = { route: 'setup', input: null }, menu = { xr: { active: false,
     async enter(mode) { calls.push(['enter', mode]); this.active = true; menu.app.xr.session = {}; },
     async end() { calls.push('xr-end'); this.active = false; } }, app: { xr: { session: null } }, context: { camera: {} }, rig: {}, async setPlace() {} };
-  const context = vm.createContext({ URLSearchParams, location: { search: '' }, pendingReview: false, calibrationUi: ui, calibrationProfile: profile, game, auth, authReady: Promise.resolve(), vertical, menu,
+  const context = vm.createContext({ URLSearchParams, location: { search: '' }, pendingReview: false, pendingMusic: null, calibrationUi: ui, calibrationProfile: profile, game, auth, authReady: Promise.resolve(), vertical, menu,
     state: { mode: 'menu' }, starting: false, Date, JSON, Error, message: e => e.message,
     round5Host: { active: true, update() {} }, stopMenuCamera() {}, refreshRound5() {}, gameplayMode: () => 'flow',
     showRound5(route) { routes.push(route); vertical.route = route; }, say: text => notices.push(text),
     note: { textContent: '' },
     // Unrelated auth boundaries remain doubles; applyAthlete itself is real.
-    background: { hurry() {} }, backgroundRead: async () => ({}),
-    clearPreviewPreparation() {}, paidWorkoutAccess: () => true, syncDifficulty() {}, syncKitTheme() {},
+    background: { hurry() {} }, backgroundRead: async () => ({}), readNow: (...args) => auth.api.request(...args),
+    clearPreviewPreparation() {}, paidWorkoutAccess: () => true, syncDifficulty() {}, syncKitTheme() {}, restorePreviewChoices() {},
+    completion: { reset() {}, ensure() {} }, historyRoutes: ['home', 'library', 'archive', 'for-you', 'preview', 'search'],
+    musicIdentity: () => auth.signedIn ? auth.athlete?.athleteId : null,
+    newMusicLibrary: () => ({ owner: auth.signedIn ? auth.athlete?.athleteId : null, refresh: async () => {}, dispose() {} }),
     accountChoices: () => null, currentProfileIcon: () => undefined,
     applyCaptureAccount: async () => {}, fetchPremiumPlaylists: async () => [], inbox: { load: async () => [] },
     settingsPlace: () => ({}), compactLibraryPlace: () => ({}), premiumPlaces: () => [], privacyPlace: () => ({}),
-    myMusic: { refresh: async () => {} }, applyHomeTheme: async () => {}, refreshOwnBirthday: async () => {},
+    myMusic: { owner: null, refresh: async () => {}, dispose() {} }, applyHomeTheme: async () => {}, refreshOwnBirthday: async () => {},
     friendsCtl: { state: { me: null }, refresh: async () => {} }, overlays: null, syncFriendsOverlays() {}, sms: { open: false }, setup: {},
     checkRightsSetup: async () => {}, showAgePlace: async () => {}, showHandlePlace: async () => {},
   });
-  const names = ['nativeCalibrationIsCurrent', 'hasSavedSetupCalibration', 'calibrationDisplayFrame', 'onboardingView', 'webcamView',
-    'calibrationSource', 'calibrationPrompt', 'calibrationConfigurationKey', 'beginCameraTracking', 'continueCameraSetup', 'beginCalibrationSetup',
+  const names = ['nativeCalibrationIsCurrent', 'hasSavedSetupCalibration', 'onboardingView', 'webcamView',
+    'calibrationSource', 'chooseCalibrationHand', 'calibrationPrompt', 'calibrationConfigurationKey', 'beginCameraTracking', 'continueCameraSetup', 'beginCalibrationSetup',
     'persistCurrentBodyCalibration', 'pollCalibrationSetup', 'chooseCalibrationInput', 'enterCalibrationVr', 'releaseCalibrationVrEntry',
     'finishCalibrationSetup', 'finishInputSetup', 'requestRecalibration', 'cancelCalibrationSetup', 'closeCalibrationForPlay', 'applyAthlete'];
   vm.runInContext(names.map(hook).join('\n'), context);
@@ -92,6 +95,20 @@ async function measure(h, mode = 'webcam') {
   h.game.snapshot = { source, status: 'measured', fresh: true, tracking: true, calibrationId: `measured-${source}`, measuredProfile: measured };
   h.game.measured = measured; h.poll(); await flush();
 }
+
+test('calibration selection restarts fresh native measurement without changing workout modifiers', async () => {
+  const h = host();
+  h.profile.setInputMode('webcam'); h.vertical.route = 'setup-webcam'; h.ui.trackingPassed = true;
+  h.run('chooseCalibrationHand("left")'); await flush();
+  assert.equal(h.profile.activeHand(), 'left');
+  assert.equal(h.setupRequests().at(-1).activeHand, 'left');
+  assert.equal(h.setupRequests().at(-1).profile, undefined);
+  assert.equal(h.game.getWorkoutModifiersSnapshot().oneHanded, null);
+  assert.equal(h.ui.complete, false);
+  h.run('chooseCalibrationHand("right")'); await flush();
+  assert.equal(h.setupRequests().at(-1).activeHand, 'right');
+  assert.equal(h.ui.savedCommit, null);
+});
 
 test('Pro AR requests immersive AR on the choice stack and shares VR calibration', async () => {
   const h = host();
@@ -307,14 +324,24 @@ test('Back cancels model preparation and generation guards suppress late failure
   assert.equal(h.ui.generation, generation); assert.equal(h.ui.tracking, false); assert.equal(h.ui.error, '');
   assert.equal(h.vertical.route, 'setup'); assert.equal(h.setupRequests().length, 0); assert.ok(h.calls.includes('cancel-camera'));
 });
-test('actual Tracking view requires model ready, not downloaded bytes or framing advice', async () => {
-  const h = host(); h.game.tracking.state = 'loading'; h.run('chooseCalibrationInput("webcam")'); await flush();
+test('only a download shows Tracking; warmup and automatic T-pose use native pose progress', async () => {
+  const h = host(); let finish;
+  h.game.tracking.state = 'loading'; h.game.prepareBodyTracking = () => new Promise(resolve => { finish = resolve; });
+  h.run('chooseCalibrationInput("webcam")'); await flush();
+  assert.equal(h.run('webcamView().step'), 'framing');
+  h.game.tracking.downloading = true;
   h.game.tracking.progress = { verified: true, receivedBytes: 12, totalBytes: 12 };
+  assert.equal(h.run('webcamView().step'), 'tracking');
   assert.equal(h.run('webcamView().progress'), 1); assert.equal(h.run('webcamView().continueEnabled'), false);
-  h.run('continueCameraSetup()'); assert.equal(h.setupRequests().length, 0);
-  h.game.tracking.state = 'ready'; h.poll(); assert.equal(h.setupRequests().length, 0, 'late ready does not begin a T-pose');
-  h.game.tracking.framing = { inFrame: false }; assert.equal(h.run('webcamView().continueEnabled'), true);
-  h.run('continueCameraSetup()'); await flush(); assert.equal(h.setupRequests().length, 1);
+  h.game.tracking.downloading = false;
+  assert.equal(h.run('webcamView().step'), 'framing'); assert.equal(h.run('webcamView().progress'), null);
+  assert.equal(h.setupRequests().length, 0);
+  h.game.tracking.framing = { inFrame: false };
+  h.game.tracking.state = 'ready'; finish(h.game.tracking); await flush();
+  assert.equal(h.setupRequests().length, 1); assert.equal(h.run('webcamView().continueEnabled'), false);
+  assert.equal(h.run('webcamView().progress'), null);
+  h.game.snapshot.progress = 0.4; h.poll();
+  assert.equal(h.run('webcamView().progress'), 0.4);
 });
 test('Play releases native setup ownership without requesting another T-pose', async () => {
   const h = host(); h.profile.setInputMode('webcam'); h.ui.complete = true;
@@ -343,14 +370,13 @@ test('webcam capture enables only a new measurement, disables on completion and 
   h.run('requestRecalibration()'); await flush(); assert.equal(h.capture.at(-1), true);
   await h.run('cancelCalibrationSetup()'); assert.equal(h.capture.at(-1), false);
 });
-test('saved webcam waits for preparation and Next, then captures a fresh T-pose', async () => {
+test('saved webcam automatically captures a fresh T-pose when preparation resolves ready', async () => {
   const h = host(); await save(h); h.profile.setInputMode('webcam'); let finish;
   h.game.tracking.state = 'loading'; h.game.prepareBodyTracking = () => new Promise(resolve => { finish = resolve; });
   h.run('chooseCalibrationInput("webcam")'); await flush();
   assert.equal(h.capture.includes(true), false); assert.equal(h.setupRequests().length, 0);
   h.game.tracking.state = 'ready'; finish(h.game.tracking); await flush();
-  assert.equal(h.capture.includes(true), false); assert.equal(h.vertical.route, 'setup-webcam');
-  h.run('continueCameraSetup()'); await flush();
+  assert.equal(h.setupRequests().length, 1); assert.equal(h.vertical.route, 'setup-webcam');
   assert.equal(h.capture.at(-1), true); assert.equal(h.ui.complete, false);
   assert.equal(Object.hasOwn(h.setupRequests().at(-1), 'profile'), false);
   await measure(h); assert.equal(h.vertical.route, 'home');
@@ -363,6 +389,7 @@ function resultsHome(h) {
   const actions = {};
   Object.assign(h.context, { ONBOARDING_V2_ROUTES: ['setup', 'setup-webcam', 'setup-vr'], overlays: null, kitHost: null,
     primaryView: () => ({}), resultsView: () => ({}), vrSetupView: () => ({}), selectPlaylist() {}, preparePreviewSong() {}, signIn() {},
+    refreshHomeWeek: async () => {}, chooseGoal() {},
     renderResultsV2: (_kit, _view, callbacks) => { Object.assign(actions, callbacks); return {}; },
     renderHomeV2: () => ({}), renderOnboardingV2: () => ({}),
     round5Host: { active: true, route: null, update() {}, show(route, render) { this.route = route; h.routes.push(route); render({}); } } });
@@ -556,6 +583,7 @@ for (const action of ['dispose', 'destroy']) test(`actual current Host ${action}
   const h = host(); let destroy, disposed = 0;
   const boundHost = { active: false, dispose() { disposed++; } };
   Object.assign(h.context, { createRound5Host: () => boundHost, pc: {}, createMenuKit() {}, ONBOARDING_V2_ROUTES: [],
+    bindHostedSurroundings: () => ({}), document: { getElementById: () => null },
     attachSharedMenuFraming: () => () => {}, bindNativeWebcamWrists: () => () => {},
     cameraMenuControls: { value: 'fixture' }, flatUi: { calibration: null } });
   h.menu.hands = { setWebcamControlMode() {} }; h.menu.app.on = () => {}; h.menu.app.off = () => {};
@@ -584,7 +612,7 @@ for (const disposeOwner of [false, true]) test(`delayed signed-in home theme ${d
     themeCatalog: JSON.parse(await readFile(new URL('../src/integration/theme-catalog.json', import.meta.url), 'utf8')),
     pickerStorage: () => ({ getItem: key => h.rows.get(key) ?? null }),
     applyCaptureAccount: () => account });
-  h.run(hook('applyHomeTheme'));
+  h.run([hook('resolveHomeTheme'), hook('applyHomeTheme')].join('\n'));
   const rethemeSource = /retheme: (async \(m, theme\) => \{[\s\S]*?\n  \}),\n  start:/.exec(source);
   assert.ok(rethemeSource, 'actual current app retheme callback');
   function nativeHost() {
@@ -646,25 +674,23 @@ for (const disposeOwner of [false, true]) test(`delayed signed-in home theme ${d
   await switcher.destroy();
 });
 
-// Retain Root's frame publication regression at the Canvas2D command boundary.
-// This observes source transforms/cache identity, not actual camera pixels.
-test('actual frame publication mirrors once and preserves native version/dimensions/cache', () => {
-  const h = host(), operations = [], canvas = { width: 0, height: 0 };
-  const ctx = { setTransform: (...v) => operations.push(['transform', ...v]), drawImage: (...v) => operations.push(['draw', ...v]), resetTransform: () => operations.push(['reset']) };
-  canvas.getContext = () => ctx; h.context.document = { createElement: () => canvas };
-  const feed = Object.freeze({ source: Object.freeze({ fixture: 'native source' }), width: 13, height: 7, frameVersion: 47 }); h.context.feed = feed;
-  const frame = h.run('calibrationDisplayFrame(feed)');
-  assert.ok(Object.isFrozen(frame)); assert.equal(frame.frameVersion, 47); assert.equal(frame.width, 13); assert.equal(frame.height, 7);
-  assert.deepEqual(operations, [['transform', -1, 0, 0, 1, 13, 0], ['draw', feed.source, 0, 0, 13, 7], ['reset']]);
-  assert.equal(h.run('calibrationDisplayFrame({...feed})'), frame); assert.equal(operations.length, 3);
-  h.context.feed = { ...feed, frameVersion: 48 }; assert.notEqual(h.run('calibrationDisplayFrame(feed)'), frame); assert.equal(operations.length, 6);
-  assert.equal(h.run('calibrationDisplayFrame(null)'), null); assert.equal(operations.length, 6);
+test('webcam view passes the raw native feed by identity for the UI to mirror', () => {
+  const h = host();
+  const feed = Object.freeze({ source: Object.freeze({ fixture: 'native source' }), width: 13, height: 7, frameVersion: 47 });
+  h.game.tracking.feed = feed;
+  assert.equal(h.run('webcamView().frame'), feed);
+  h.game.tracking.feed = Object.freeze({ ...feed, frameVersion: 48 });
+  assert.equal(h.run('webcamView().frame'), h.game.tracking.feed);
   assert.equal(h.ui.complete, false); assert.equal(h.profile.metrics(), null);
 });
-test('absent Canvas2D never manufactures frame or readiness', () => {
-  const h = host(); h.context.document = { createElement: () => ({ width: 0, height: 0, getContext: () => null }) };
-  assert.equal(h.run('calibrationDisplayFrame({source:{},width:13,height:7,frameVersion:0})'), null);
-  assert.equal(h.ui.displayFeed, undefined); assert.equal(h.ui.complete, false);
+test('webcam view never manufactures or retains a frame when the native feed is absent', () => {
+  const h = host();
+  assert.equal(h.run('webcamView().frame'), null);
+  h.game.tracking.feed = { source: {}, width: 13, height: 7, frameVersion: 0 };
+  assert.equal(h.run('webcamView().frame'), h.game.tracking.feed);
+  delete h.game.tracking.feed;
+  assert.equal(h.run('webcamView().frame'), null);
+  assert.equal(h.run('webcamView().continueEnabled'), false);
 });
 for (const route of ['home', 'setup-webcam']) test(`actual framing poll retains facts without a global step-back toast on ${route}`, async () => {
   const h = host(); await save(h); h.profile.setInputMode('webcam');
