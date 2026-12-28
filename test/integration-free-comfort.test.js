@@ -43,4 +43,12 @@ for (const tier of [null, 'free', 'paid', 'admin']) test(`${tier ?? 'Guest'} com
   assert.equal(c.admitWorkout({ ...choices, knees: true }), false);
   for (const [key, value] of [['mirror', true], ['ghostNotes', true], ['noHop', true], ['speed', 1.25]]) c.selectPreviewModifier(key, value);
   assert.equal(saved.length, 9, 'other Pro handlers stay gated');
+  c.vertical.pointerMode = 'mouse';
+  assert.equal(c.previewModifiers().oneHanded, 'right');
+  c.selectPreviewModifier('oneHanded', 'left');
+  c.selectPreviewModifier('oneHanded', null);
+  assert.equal(c.previewModifiers().oneHanded, 'left');
+  c.vertical.pointerMode = 'touch';
+  c.selectPreviewModifier('oneHanded', null);
+  assert.equal(c.previewModifiers().oneHanded, null);
 });

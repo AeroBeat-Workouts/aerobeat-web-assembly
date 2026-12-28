@@ -2,7 +2,7 @@
 
 In progress. Derrick approved December 28 at 2:29 PM ET. Owner and acceptance tracker: pico/session-4e2252c4-e0db-4ca7-acbe-f683be732275. Base: 698e1003. Next check: select Mouse and reach Home without a warning or calibration, then start a Right workout.
 
-UI coder e5be3b1a-5a6d-4e1b-8bff-b31982d13096 verified running: remove setup warning and restrict mouse Preview to Left or Right on feat/pointer28-ui. Lead owns assembly and actual game checks.
+UI coder e5be3b1a-5a6d-4e1b-8bff-b31982d13096 verified running: remove setup warning and restrict mouse Preview to Left or Right on feat/pointer28-ui. Lead owns assembly and actual game checks. Worker settled: 5078723, tree c829dda3, clean and pushed. Supplier contract passed 1/1. Pinned in assembly; onboarding, free comfort and Preview model tests passed 79/79. Mouse forces one arm in Preview; touch allows Off. Hosted gameplay and real-build checks remain open.
 
 ## Goal and tasks
 1. Trace setup, Preview and live workout input. Remove the browse-only restriction without changing account checks.

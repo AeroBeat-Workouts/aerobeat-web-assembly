@@ -7,7 +7,7 @@ export function renderPreviewV2(kit, initial, actions) {
   let view = initial;
   const model = snapshot => {
     if (!snapshot.model) throw new Error('Preview requires the authoritative public PreviewModel from Root.');
-    return snapshot.model;
+    return snapshot.mouseWorkout ? { ...snapshot.model, mouseWorkout: true } : snapshot.model;
   };
   const initialModel = model(initial);
   const selected = initial.previewReturn === 'library' ? 'library' : 'home';

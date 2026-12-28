@@ -1386,6 +1386,7 @@ function chooseCalibrationInput(choice) {
   }
   if (!["webcam", "vr"].includes(input)) return;
   if (calibrationUi.enteredInput && calibrationUi.enteredInput !== input) { say("Refresh this page to change input mode."); return; }
+  vertical.pointerMode = null;
   calibrationUi.xrMode = choice === "ar" ? "ar" : "vr";
   ++calibrationUi.generation;
   calibrationUi.tracking = false; calibrationUi.trackingPassed = false;
@@ -1755,7 +1756,7 @@ function primaryView() {
     const needsVr = choices.lane !== "off" && !menu.xr.active;
     syncPreviewReadiness();
     const readiness = previewReadinessView(vertical.playlist, previewQueue(vertical.previewOrder ?? vertical.playlist?.maps ?? [], vertical.songEdits), choices);
-    const view = { ...shared, ...choices, modifiers, video: videoEnabled(), difficulty: vertical.difficulty, xr: Boolean(menu.xr.active),
+    const view = { ...shared, ...choices, modifiers, mouseWorkout: vertical.pointerMode === "mouse", video: videoEnabled(), difficulty: vertical.difficulty, xr: Boolean(menu.xr.active),
       handle: accountHandle(), tierLabel: tierLabel(state.athleteTier),
       obstaclesOff: modifiers.noObstacles ?? !getGameSetupSnapshot().obstaclesEnabled,
       playlist: playlistView(vertical.playlist), page: vertical.page, playDisabled: needsVr || modifiers.locked,
@@ -1795,7 +1796,7 @@ function stationView(shared) {
   const station = getStations().station(vertical.stationId);
   const choices = previewChoices(), modifiers = previewModifiers();
   const needsVr = choices.lane !== "off" && !menu.xr.active;
-  const view = { ...shared, ...choices, modifiers, video: videoEnabled(), difficulty: vertical.difficulty, xr: Boolean(menu.xr.active),
+  const view = { ...shared, ...choices, modifiers, mouseWorkout: vertical.pointerMode === "mouse", video: videoEnabled(), difficulty: vertical.difficulty, xr: Boolean(menu.xr.active),
     // The header names the athlete as the Library that leads here does, even without a handle.
     handle: menuIdentityView({}).handle, tierLabel: tierLabel(state.athleteTier),
     obstaclesOff: modifiers.noObstacles ?? !getGameSetupSnapshot().obstaclesEnabled };
@@ -2063,7 +2064,12 @@ function previewModifiers() {
   // Withdraw paid choices on downgrade, but retain free accessibility and never mutate a live run.
   const free = { mirror: false, speed: 1, ghostNotes: false, noHop: false };
   if (!paidWorkoutAccess() && Object.entries(free).some(([key, value]) => vertical.previewModifiers?.[key] !== value)) vertical.previewModifiers = { ...vertical.previewModifiers, ...free };
-  return { ...current, beatEffects: state.beatEffects, noObstacles: Boolean(current.noObstacles) || getGameSetupSnapshot().obstaclesEnabled === false, ...vertical.previewModifiers, seated: false, locked: current.locked };
+  const modifiers = { ...current, beatEffects: state.beatEffects, noObstacles: Boolean(current.noObstacles) || getGameSetupSnapshot().obstaclesEnabled === false, ...vertical.previewModifiers, seated: false, locked: current.locked };
+  if (vertical.pointerMode === "mouse") {
+    modifiers.oneHanded = modifiers.oneHanded === "left" ? "left" : "right";
+    modifiers.mirror = false;
+  }
+  return modifiers;
 }
 // Music is free; only the requested workout features require a paid account.
 function admitWorkout(choices) {
@@ -2109,6 +2115,7 @@ function selectPreviewModifier(key, value) {
     return;
   }
   if (!["noObstacles", "noBombs", "oneHanded", "mirror", "speed", "ghostNotes", "noHop", "earlySpawn", "beatEffects"].includes(key)) return;
+  if (vertical.pointerMode === "mouse" && (key === "mirror" || (key === "oneHanded" && !["left", "right"].includes(value)))) return;
   if (key === "beatEffects" && typeof value !== "boolean") return;
   if (!["oneHanded", "beatEffects", "noObstacles", "noBombs", "earlySpawn"].includes(key) && !requirePaidWorkout()) return;
   const { locked, ...current } = previewModifiers();

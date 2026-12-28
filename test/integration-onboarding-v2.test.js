@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {MOUSE_WORKOUT_NOTICE,setupInputModel} from '@aerobeat/web-ui/screens';
+import {setupInputModel} from '@aerobeat/web-ui/screens';
 import {bindMenuTheme,menuMetrics,menuLayout} from '@aerobeat/web-ui/menu-kit';
 import * as primitives from '@aerobeat/theme-frutiger-aqua/primitives';
 import {ONBOARDING_V2_ROUTES,renderOnboardingV2} from '../src/integration/onboarding-v2.js';
@@ -12,7 +12,7 @@ import * as pc from 'playcanvas';
 // World-keyboard pose inputs (gtj6w.1): real head, heading and design projection.
 const worldCtx=()=>({headPosition:new pc.Vec3(0,1.6,0),camera:{forward:new pc.Vec3(0,0,-1)},pxAt:d=>2*d*Math.tan(Math.PI/9)/1000});
 const defaults={setup:{signedIn:false},'setup-webcam':{step:'permission',busy:false,continueEnabled:false},
-  'setup-vr':{xrActive:false,busy:false},'setup-mouse':{},birthday:{month:12,day:5,year:2000,invalidDate:false},
+  'setup-vr':{xrActive:false,busy:false},birthday:{month:12,day:5,year:2000,invalidDate:false},
   handle:{names:['HostOne#0123','HostTwo#2345','HostThree#4567']},rights:{checked:false}};
 function vector(x=0,y=0,z=0){return {x,y,z,clone(){return vector(this.x,this.y,this.z);},sub(v){this.x-=v.x;this.y-=v.y;this.z-=v.z;return this;},set(x,y,z){Object.assign(this,{x,y,z});}};}
 function fixture(route,patch={},viewport={width:1600,height:1000}){
@@ -217,19 +217,14 @@ for(const [name,width,height] of [['computer',1600,1000],['phone',412,915],['sma
     const f=fixture('setup',{},{width,height});t.after(()=>f.cleanup());
     assert.equal(f.find('setup-down'),undefined);disabled(f,'setup-show-all',false);disabled(f,'setup-mouse',false);
   });
-test('Mouse and its shared notice offer host Back and Next only',()=>{
+test('Mouse selects input directly without a separate warning route',()=>{
   const setup=fixture('setup');
   try {
     setup.press('setup-mouse');assert.deepEqual(setup.calls,[['selectInput','mouse']]);
+    assert.equal(ONBOARDING_V2_ROUTES.includes('setup-mouse'),false);
   } finally {setup.cleanup();}
-  const f=fixture('setup-mouse');
-  try {
-    assert.ok(text(f).replace(/\s+/g,' ').includes(MOUSE_WORKOUT_NOTICE));
-    assert.match(text(f,'mouse-next'),/Next/);
-    f.press('back');f.press('mouse-next');assert.deepEqual(f.calls,[['back'],['continue']]);
-  } finally {f.cleanup();}
 });
-test('seven actual routes use public bodies, no duplicate drawing or service ownership',()=>{
+test('six actual routes use public bodies, no duplicate drawing or service ownership',()=>{
   assert.deepEqual(ONBOARDING_V2_ROUTES,Object.keys(defaults));assert.ok(Object.isFrozen(ONBOARDING_V2_ROUTES));
   const source=readFileSync(new URL('../src/integration/onboarding-v2.js',import.meta.url),'utf8');
   assert.doesNotMatch(source,/\bdraw\s*\(|\bfetch\s*\(|getUserMedia|localStorage|setInterval|calibrationPanel/);
