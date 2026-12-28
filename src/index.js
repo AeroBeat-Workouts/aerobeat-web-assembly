@@ -130,6 +130,7 @@ const INTERNAL_CONTENT_TIMING_MAPPER = Symbol.for("aerobeat.web-content.internal
 const AERO_BACKGROUND_PROJECTION = Object.freeze({ kind: "linear-gradient", colors: Object.freeze(["#071426", "#153b5d"]), angleDeg: 180 });
 const CAMERA_BACKGROUND_PROJECTION = Object.freeze({ kind: "solid", colors: Object.freeze(["#00000000"]), angleDeg: 180 });
 const PLAY_START_REQUEST = Object.freeze({ schema: "aerobeat/gameplay_session_start", version: 1, purpose: "play" });
+const POINTER_PLAY_START_REQUEST = Object.freeze({ ...PLAY_START_REQUEST, input: "pointer" });
 const VISUAL_TEST_START_REQUEST = Object.freeze({ schema: "aerobeat/gameplay_session_start", version: 1, purpose: "visual_test" });
 const XR_PLAY_START_REQUEST = Object.freeze({ schema: "aerobeat/gameplay_session_start", version: 1, purpose: "play", input: "xr" });
 /** Hold the controller T-pose this long to calibrate camera-free VR Play. */
@@ -371,7 +372,7 @@ export class AeroGame extends HTMLElement {
       if (bound === null) return false;
       this.preparedAuthoredTransitions = bound;
       this.configureGameplayFromContent(false, "play");
-      if (!(this.radioSlot && this.holdStationStart())) graph.gameplay.requestStart(timestampMs, inputKind === "xr" ? XR_PLAY_START_REQUEST : PLAY_START_REQUEST);
+      if (!(this.radioSlot && this.holdStationStart())) graph.gameplay.requestStart(timestampMs, inputKind === "xr" ? XR_PLAY_START_REQUEST : this.hostedFlat?.pointerMode ? POINTER_PLAY_START_REQUEST : PLAY_START_REQUEST);
       return true;
     }
     const prepared = this.preparedKneeForContent();
@@ -380,7 +381,7 @@ export class AeroGame extends HTMLElement {
     prepared.bound = this.bindKneeRuntimeContent(prepared.canonical, prepared.inputKind);
     if (prepared.bound === null) return false;
     this.configureGameplayFromContent(false, "play");
-    if (!(this.radioSlot && this.holdStationStart())) graph.gameplay.requestStart(timestampMs, prepared.inputKind === "xr" ? XR_PLAY_START_REQUEST : PLAY_START_REQUEST);
+    if (!(this.radioSlot && this.holdStationStart())) graph.gameplay.requestStart(timestampMs, prepared.inputKind === "xr" ? XR_PLAY_START_REQUEST : this.hostedFlat?.pointerMode ? POINTER_PLAY_START_REQUEST : PLAY_START_REQUEST);
     return true;
   }
 
@@ -1303,10 +1304,10 @@ export class AeroGame extends HTMLElement {
           this.beginXrCapture(graph, purpose, xrInput);
           const authored = this.authoredTransitionsForContent();
           if (this.radioSlot) this.joinLateStationSong(graph);
-          if (!this.preparedKneeForContent() && (!authored?.kneeContent || authored.kneesBound) && !(this.radioSlot && this.holdStationStart())) graph.gameplay.requestStart(Math.max(performance.now(), Number(graph.gameplay.getSnapshot().session.timestampMs ?? 0)), purpose === "visual_test" ? VISUAL_TEST_START_REQUEST : xrInput ? XR_PLAY_START_REQUEST : PLAY_START_REQUEST);
+          if (!this.preparedKneeForContent() && (!authored?.kneeContent || authored.kneesBound) && !(this.radioSlot && this.holdStationStart())) graph.gameplay.requestStart(Math.max(performance.now(), Number(graph.gameplay.getSnapshot().session.timestampMs ?? 0)), purpose === "visual_test" ? VISUAL_TEST_START_REQUEST : xrInput ? XR_PLAY_START_REQUEST : this.hostedFlat?.pointerMode ? POINTER_PLAY_START_REQUEST : PLAY_START_REQUEST);
         }
         // A waiting station count reports from awaitHostedGameplayReady: the athlete may not be needed.
-        if (!this.radioCountPending) options.onProgress?.({ phase: "body-readiness", state: graph.gameplay.getSnapshot().session.state });
+        if (!this.radioCountPending) options.onProgress?.({ phase: pointerMode ? "session-start" : "body-readiness", state: graph.gameplay.getSnapshot().session.state });
         if (ownershipBailed || checkOwnership()) return this.getSnapshot();
         if (this.recordedTestPlayback) await graph.audio.pause();
         else await this.commitInitialAudioForAction(owner, sessionGeneration, actionGeneration);
@@ -4130,7 +4131,7 @@ export class AeroGame extends HTMLElement {
           if (!visualTest && this.sessionStartRequested && (!this.preparedKneeForContent() || this.preparedKneeContent.bound !== null) && (!this.authoredTransitionsForContent()?.kneeContent || this.authoredTransitionsForContent().kneesBound) && graph.gameplay.getSnapshot().session.state === "calibrating" && graph.gameplay.getSnapshot().safety.ready && !(this.radioSlot && this.radioCountWaits())) {
             if (this.radioSlot) this.joinLateStationSong(graph);
             // A station count that waited has not named its input kind to gameplay yet.
-            graph.gameplay.requestStart(advanceTimestampMs, this.radioCountPending ? (xrPlay ? XR_PLAY_START_REQUEST : PLAY_START_REQUEST) : undefined);
+            graph.gameplay.requestStart(advanceTimestampMs, this.radioCountPending ? (xrPlay ? XR_PLAY_START_REQUEST : this.hostedFlat?.pointerMode ? POINTER_PLAY_START_REQUEST : PLAY_START_REQUEST) : undefined);
             this.radioCountPending = false;
             // requestStart is not an advance. Snapshot the exact first-ready
             // input/model/settings now; ticks begin with the next actual advance.
@@ -4475,7 +4476,7 @@ export class AeroGame extends HTMLElement {
           const xr = this.xrPresentation;
           const needsPose = Boolean(xr && !xr.hostedStart && !xr.playCalibrationId && !xr.keptCalibration);
           // A station count waiting for its moment is still starting, not waiting for the athlete.
-          const phase = this.radioSlot && this.radioCountIdle(snapshot) ? "session-start" : "body-readiness";
+          const phase = owner.pointerMode || (this.radioSlot && this.radioCountIdle(snapshot)) ? "session-start" : "body-readiness";
           const key = `${phase}:${state}:${needsPose}`;
           if (key !== lastState) { lastState = key; onProgress?.({ phase, state, needsPose }); }
           if (state === "countdown" || state === "playing") finish();
