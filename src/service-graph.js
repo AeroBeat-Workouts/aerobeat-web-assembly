@@ -67,7 +67,9 @@ export function createLockedProductionPoseAdapter() {
 export function createAeroGameServiceGraph(options = {}) {
   const instanceId = typeof options.instanceId === "string" ? options.instanceId : "aero-game";
   const authoring = createAeroWebContentAuthoringService({ useBrowserWorker: true, useIndexedDb: true });
-  const content = createAeroContentRuntime({ ...(typeof options.beforeContentWork === "function" ? { beforeContentWork: options.beforeContentWork } : {}), persistenceResolver: {
+  // Set by the integration page (preparation-worker.js); otherwise the package loads its own worker file.
+  const preparationWorkerFactory = /** @type {Record<symbol, unknown>} */ (/** @type {unknown} */ (globalThis))[Symbol.for("aerobeat.web-assembly.preparation-worker")];
+  const content = createAeroContentRuntime({ ...(typeof preparationWorkerFactory === "function" ? { preparationWorkerFactory } : {}), ...(typeof options.beforeContentWork === "function" ? { beforeContentWork: options.beforeContentWork } : {}), persistenceResolver: {
     loadPackage: (handle) => authoring.loadPackage(handle),
     readAsset: (handle, path) => authoring.readAsset(handle, path),
     exportPackage: (handle, exportOptions) => authoring.exportPackage(handle, exportOptions)
