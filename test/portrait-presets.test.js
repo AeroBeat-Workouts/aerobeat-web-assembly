@@ -2,6 +2,48 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { attachPortraitCamera } from '../src/portrait-camera.js';
 
+import { attachPortraitFloorJoin } from '../src/portrait-floor-join.js';
+
+for (const [lanes,k] of [['narrow',.85],['narrower',.7]]) {
+  for (const [name,halfWidth] of [['',2.05],['fill',2.05],['tight',1.95],['low',null]]) {
+    test(`${lanes} scales ${name || 'default'} fit and floor only in flat portrait`, t => {
+      const label = {style:{},remove(){this.removed=true;}};
+      globalThis.document = {createElement:()=>label, body:{append(){}}};
+      t.after(()=>delete globalThis.document);
+      const flat = {anchor:{y:1,z:5},rigY:1.5,scale:.5,lane:{widthWU:4,farWU:70}};
+      const fit = () => 94;
+      const r = {hosted:{flat},xr:{},xrFloor:{radius:1,topHeight:.012},currentXrTrackJoin:()=>null,
+        responsiveCameraFovDegrees:fit,setHostedFlatLanePitch(value){this.pitch=value;}};
+      const cam = attachPortraitCamera(r, `?portraitCam=${name}&portraitLanes=${lanes}`);
+      const detach = attachPortraitFloorJoin(r,cam);
+      assert.equal(label.textContent, `${name ? `Cam: ${name}\n` : ''}Lanes: ${lanes}`);
+      assert.match(label.style.cssText,/white-space:pre-line/);
+      for (const [w,h,xr,parked,enabled,active] of [
+        [390,850,false,false,true,true],[850,390,false,false,true,false],
+        [400,400,false,false,true,false],[0,810,false,false,true,false],
+        [390,850,true,false,true,false],[390,850,false,true,true,false],
+        [390,850,false,false,false,false],[412,810,false,false,true,true]
+      ]) {
+        r.widthCssPx=w; r.heightCssPx=h; r.xr.presenting=xr; r.hosted.parked=parked;
+        cam.update(enabled,'flow');
+        assert.equal(label.hidden,!active);
+        assert.equal(r.pitch,active?k:1);
+        const fov=r.responsiveCameraFovDegrees();
+        if (active) {
+          const span=halfWidth || 5*w/h*Math.tan(94*Math.PI/360);
+          assert.ok(Math.abs(5*w/h*Math.tan(fov*Math.PI/360)-span*k)<1e-10);
+          assert.equal(r.currentXrTrackJoin().joinWidthWU,4*k);
+        } else assert.equal(fov,94);
+      }
+      cam.dispose(); detach();
+      assert.equal(r.pitch,1);
+      assert.equal(label.removed,true);
+      assert.equal(r.responsiveCameraFovDegrees,fit);
+      assert.equal(r.currentXrTrackJoin(),null);
+    });
+  }
+}
+
 test('missing and unknown choices use label-free Flow fill and desktop Boxing', () => {
   for (const search of ['', '?portraitCam=', '?portraitCam=constructor', '?portraitCam=Fill']) {
     for (const [w,h] of [[412,810],[320,568]]) {
