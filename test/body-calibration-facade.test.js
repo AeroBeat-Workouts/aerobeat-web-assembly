@@ -663,6 +663,17 @@ test('paused webcam requests a NEW native hold on existing resources, remains pa
   await game.resume();assert.deepEqual(calls,['resume','audio','loop']);
 });
 
+test('fresh pre-play webcam pose follows the requested workout hand and clears at countdown',()=>{
+  const start=source.indexOf('function transientCue(');
+  const cue=Function(`return ${source.slice(start,source.indexOf('\n}',start)+2)}`)();
+  const prompt=(hand,state='calibrating',fresh=true)=>cue(false,true,{state},{},{tracking:{freshCalibrationRequired:fresh}},true,hand);
+  assert.equal(prompt(null),'Hold a T-pose with both arms out.');
+  for(const hand of ['left','right'])assert.equal(prompt(hand),`Extend your ${hand} arm sideways.`);
+  assert.equal(prompt(undefined),'');
+  assert.equal(prompt(null,'calibrating',false),'');
+  assert.equal(prompt(null,'countdown'),'');
+});
+
 test('hosted webcam cooldown never overlays Pause or Resume with legacy Release',()=>{
   const start=source.indexOf('function transientCue(');
   const cue=Function(`return ${source.slice(start,source.indexOf('\n}',start)+2)}`)();
