@@ -93,7 +93,7 @@ async function store({ build, loaded = [], camera = false }) {
     }
     for (const path of UNCHECKED) {
       const file = await fetch(new URL(path, BASE).href, { cache: 'no-cache', signal });
-      if (file.status === 404) continue;
+      if (file.status === 403 || file.status === 404) continue; // The site answers 403 for a missing file.
       if (!file.ok || file.redirected) throw new Error(`${file.status} ${path}`);
       await next.put(new URL(path, BASE).href, file);
     }

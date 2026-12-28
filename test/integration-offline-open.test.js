@@ -26,6 +26,7 @@ function device(site) {
       if (signal?.aborted) throw new DOMException('stopped', 'AbortError');
       if (net.hang) return new Promise(() => {});
       if (!net.up) throw new TypeError('no connection');
+      if (net.redirect === path) return Object.defineProperty(new Response('moved'), 'redirected', { value: true });
       if (net.status?.[path]) return new Response('', { status: net.status[path] });
       return path in net.site ? new Response(net.site[path]) : new Response('', { status: 404 });
     };
@@ -135,7 +136,7 @@ test('the page never asks for storing during a workout, nor again after the work
 
 test('storing goes on without loader.js, but not when the site fails on it or the connection drops', async () => {
   const a = release('a');
-  for (const [problem, opens] of [[net => { net.status = { 'loader.js': 404 }; }, true], [net => { net.status = { 'loader.js': 503 }; }, false],
+  for (const [problem, opens] of [[net => { net.status = { 'loader.js': 404 }; }, true], [net => { net.status = { 'loader.js': 403 }; }, true], [net => { net.redirect = 'loader.js'; }, false], [net => { net.status = { 'loader.js': 503 }; }, false],
     [net => { net.before = path => { if (path === 'loader.js') net.up = false; }; }, false]]) {
     const { net, worker } = device(a.site); problem(net);
     await worker.store(a.build); net.before = null; net.up = false;
@@ -149,4 +150,13 @@ test('the worker gives up on a changed file, not on a drop', async () => {
   const a = release('a'), { net, worker } = device({ ...a.site, 'assets/tone.glb': 'cut off' });
   net.up = false; await worker.store(a.build); assert.deepEqual(net.told, []);
   net.up = true; await worker.store(a.build); assert.deepEqual(net.told, ['offline-gave-up']);
+});
+
+test('a site error on loader.js keeps the old complete release', async () => {
+  const a = release('a'), b = release('b'), { net, worker } = device(a.site);
+  await worker.store(a.build);
+  net.site = b.site; net.status = { 'loader.js': 503 };
+  await worker.store(b.build); net.up = false;
+  assert.equal(await worker.get('integration.html', 'navigate'), a.site['integration.html']);
+  assert.equal(await worker.get('loader.js'), a.site['loader.js']);
 });
