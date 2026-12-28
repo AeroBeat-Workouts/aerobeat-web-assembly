@@ -111,11 +111,11 @@ for(const viewport of [{width:1600,height:1000},{width:412,height:810},{width:85
   const nav=f.find('ob-nav'),panel=f.find('calibration-panel'),back=f.find('back');
   assert.ok(nav&&panel&&back);assert.equal(nav.w,panel.w);assert.equal(nav.x,panel.x);assert.equal(nav.y,back.y);
   assert.ok(back.x-back.w/2>=nav.x-nav.w/2);
-  const choice=f.find('ob-hand');assert.ok(choice,'stalled pose keeps hand choice');disabled(f,'ob-hand',false);
-  assert.ok(choice.x-choice.w/2>back.x+back.w/2,'Back and hand choice must not overlap');
-  assert.ok(choice.x+choice.w/2<=nav.x+nav.w/2,'hand choice stays inside footer');
-  f.press('ob-hand');assert.deepEqual(f.calls,[['selectHand','left']]);
-  f.screen.update({...f.view,activeHand:'left'});assert.match(text(f,'ob-hand'),/One-handed Left/);
+  const choices=handChoices(f,null);
+  for(const choice of choices){disabled(f,choice.name,false);assert.ok(choice.x-choice.w/2>=nav.x-nav.w/2&&choice.x+choice.w/2<=nav.x+nav.w/2,'hand choice stays inside footer');
+    assert.ok(Math.abs(choice.x-back.x)>=(choice.w+back.w)/2||Math.abs(choice.y-back.y)>=(choice.h+back.h)/2,'Back and hand choice must not overlap');}
+  f.press('ob-hand-left');assert.deepEqual(f.calls,[['selectHand','left']]);
+  f.screen.update({...f.view,activeHand:'left'});handChoices(f,'left');
   f.press('back');assert.deepEqual(f.calls,[['selectHand','left'],['back']]);
   assert.equal(f.find('camera-continue'),undefined);assert.match(text(f,'calibration-status'),/can't see you yet/);
   f.screen.update({...f.view,progress:.4});none();
@@ -125,17 +125,34 @@ for(const viewport of [{width:1600,height:1000},{width:412,height:810},{width:85
   f.screen.update({...f.view,saving:false,busy:false,continueEnabled:true,status:'Calibration complete.'});
   none();assert.match(text(f,'calibration-status'),/Calibration complete/);
 });
-for(const route of ['setup-webcam','setup-vr'])test(`${route} calibration footer cycles acknowledged hand without overlapping navigation`,t=>{
-  const f=fixture(route,{autoReturn:true,xrActive:true,step:'framing',activeHand:null});t.after(()=>f.cleanup());
-  const choice=f.find('ob-hand');assert.ok(choice);assert.match(text(f,'ob-hand'),/Two-handed/);
+function handChoices(f,hand){
+  const choices=['two','left','right'].map(key=>f.find(`ob-hand-${key}`));
+  assert.ok(choices.every(Boolean),'all three hand options exist');
+  assert.deepEqual(choices.map(p=>p.obLabel),['Two Handed','Left','Right']);
+  assert.deepEqual(choices.map(p=>p.hoverText),['Calibrate with both arms out','Calibrate with only your left arm','Calibrate with only your right arm']);
+  assert.deepEqual(choices.filter(p=>p.obSelected).map(p=>p.name),[`ob-hand-${hand??'two'}`],'exactly acknowledged option selected');
+  for(let i=1;i<choices.length;i++){const a=choices[i-1],b=choices[i];assert.ok(a.x+a.w/2<=b.x-b.w/2,'hand segments do not overlap');}
+  return choices;
+}
+for(const route of ['setup-webcam','setup-vr'])for(const viewport of [{width:1600,height:1000},{width:412,height:810},{width:850,height:390},{width:1600,height:1000,xr:true}])test(`${route} direct calibration options acknowledge selection at ${viewport.width}x${viewport.height}${viewport.xr?' XR':''}`,t=>{
+  const f=fixture(route,{autoReturn:true,xrActive:true,step:'framing',activeHand:null},viewport);t.after(()=>f.cleanup());
+  const choices=handChoices(f,null),nav=f.find('ob-nav');
+  for(const choice of choices){assert.ok(choice.x-choice.w/2>=nav.x-nav.w/2&&choice.x+choice.w/2<=nav.x+nav.w/2);}
   for(const key of ['back','camera-continue','enter-vr','calibration-redo'])assert.equal(f.find(key),undefined);
-  f.press('ob-hand');assert.deepEqual(f.calls,[['selectHand','left']]);assert.match(text(f,'ob-hand'),/Two-handed/);
-  f.screen.update({...f.view,activeHand:'left'});assert.equal(f.find('ob-hand'),choice);assert.match(text(f,'ob-hand'),/One-handed Left/);
-  assert.match(text(f,'calibration-header'),/left arm/);f.press('ob-hand');assert.deepEqual(f.calls.at(-1),['selectHand','right']);
-  f.screen.update({...f.view,activeHand:'right'});assert.match(text(f,'ob-hand'),/One-handed Right/);
-  f.press('ob-hand');assert.deepEqual(f.calls.at(-1),['selectHand',null]);
-  f.screen.update({...f.view,busy:true});disabled(f,'ob-hand',false);f.press('ob-hand');assert.equal(f.calls.length,4,'native measurement waiting must allow changing hands');
-  f.screen.update({...f.view,saving:true});disabled(f,'ob-hand',true);f.press('ob-hand');assert.equal(f.calls.length,4);
+  f.press('ob-hand-right');assert.deepEqual(f.calls,[['selectHand','right']]);handChoices(f,null);
+  f.screen.update({...f.view,activeHand:'right'});handChoices(f,'right');
+  f.press('ob-hand-left');assert.deepEqual(f.calls.at(-1),['selectHand','left']);handChoices(f,'right');
+  f.screen.update({...f.view,activeHand:'left'});handChoices(f,'left');assert.match(text(f,'calibration-header'),/left arm/);
+  f.press('ob-hand-two');assert.deepEqual(f.calls.at(-1),['selectHand',null]);handChoices(f,'left');
+  f.screen.update({...f.view,activeHand:null,busy:true});handChoices(f,null);
+  for(const key of ['two','left','right'])disabled(f,`ob-hand-${key}`,false);
+  f.press('ob-hand-right');assert.equal(f.calls.length,4,'native measurement waiting allows direct selection');
+  f.screen.update({...f.view,saving:true});
+  for(const key of ['two','left','right']){disabled(f,`ob-hand-${key}`,true);f.press(`ob-hand-${key}`);}
+  assert.equal(f.calls.length,4,'saving locks every option');
+  f.screen.update({...f.view,continueEnabled:true});
+  for(const key of ['two','left','right'])assert.equal(f.find(`ob-hand-${key}`),undefined,'completion removes hand options');
+  assert.equal(f.calls.length,4,'completion cannot dispatch a hand change');
 });
 test('shared chooser omits AR unless the Game host supplies AR access',()=>{
   const available=['webcam','vr','mouse'];

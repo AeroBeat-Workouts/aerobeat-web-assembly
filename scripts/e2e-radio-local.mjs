@@ -514,20 +514,24 @@ async function open() {
   const tier = await page.evaluate(() => /** @type {any} */ (window).__integration.setApiToken('e2e-radio-dummy-token'));
   assert.equal(tier, 'paid', 'fixture athlete tier');
 }
-/** Calibration-only uses native chooser/Next and real target clicks; only physical inputs are fixtures. */
+/** Calibration-only uses the native chooser and direct hand targets; only physical inputs are fixtures. */
 async function calibrationRun() {
   const evidence = { hand: HAND, input: INPUT, states: [] };
   const save = () => writeFileSync(path.join(outDir, 'calibration.json'), JSON.stringify(evidence, null, 1));
   const inspect = () => page.evaluate(() => {
     const w = /** @type {any} */ (window), x = w.__integration, game = x.game;
-    const hand = [...x.round5.kit.items].find(p => (p.key ?? p.name) === 'ob-hand' && p.alive && !p.removing);
+    const choices = ['two', 'left', 'right'].map(value => {
+      const p = [...x.round5.kit.items].find(p => (p.key ?? p.name) === `ob-hand-${value}` && p.alive && !p.removing);
+      return p ? { key: p.key ?? p.name, label: p.obLabel, selected: p.obSelected, hoverText: p.hoverText, disabled: Boolean(p.disabled || p.target?.disabled), x: p.x, y: p.y, w: p.w, h: p.h } : null;
+    });
+    const hand = choices.find(p => p?.selected);
     const host = game.bodyCalibration?.host;
     const position = p => p ? { x: p.x, y: p.y, z: p.z } : null;
     const xrPose = host?.app.xr.active ? {
       head: position(host.camera.getLocalPosition()),
       grips: Object.fromEntries(host.app.xr.input.inputSources.filter(s => s.grip && !s.hand).map(s => [s.handedness, position(s.getLocalPosition())]))
     } : null;
-    return { route: x.round5.route, label: hand?.obLabel ?? null, activeHand: game.bodyCalibration?.activeHand, xrPose,
+    return { route: x.round5.route, label: hand?.label ?? null, choices, activeHand: game.bodyCalibration?.activeHand, xrPose,
       native: game.getBodyCalibrationSnapshot(), grid: game.graph.input.getCalibrationModel(),
       xrBody: game.hostedVrCalibration?.body ?? null, fixture: w.__pose?.calibration ?? null,
       xrInputs: x.menu.app.xr.session ? [...x.menu.app.xr.session.inputSources].map(s => s.handedness) : [],
@@ -555,34 +559,43 @@ async function calibrationRun() {
         for (const side of ['left', 'right']) { const c = d.controllers[side]; c.position.set(side === 'left' ? -.25 : .25, 1.0, -.4); c.updateButtonValue('squeeze', 0); c.updateButtonValue('trigger', 0); }
       });
     }
-    if (!await until(() => { const x = /** @type {any} */ (window).__integration; return [...x.round5.kit.items].some(p => (p.key ?? p.name) === 'ob-hand' && p.alive && !p.removing && !p.disabled && p.show >= .99); }, null, 60_000)) throw new Error(`no enabled calibration hand choice on ${await route()}`);
+    if (!await until(() => { const x = /** @type {any} */ (window).__integration; return ['two', 'left', 'right'].every(value => [...x.round5.kit.items].some(p => (p.key ?? p.name) === `ob-hand-${value}` && p.alive && !p.removing && !p.hidden && !p.disabled && !p.target?.disabled && p.show >= .99)); }, null, 60_000)) throw new Error(`no enabled three-option calibration toggle on ${await route()}`);
+  };
+  const assertChoices = (state, hand, enabled = true) => {
+    assert.deepEqual(state.choices.map(p => p?.label), ['Two Handed', 'Left', 'Right'], 'all three direct choices are visible');
+    assert.deepEqual(state.choices.map(p => p.hoverText), ['Calibrate with both arms out', 'Calibrate with only your left arm', 'Calibrate with only your right arm'], 'friendly per-option hover descriptions');
+    assert.deepEqual(state.choices.filter(p => p.selected).map(p => p.key), [`ob-hand-${hand ?? 'two'}`], 'exactly the acknowledged hand is selected');
+    if (enabled) assert.ok(state.choices.every(p => !p.disabled), 'waiting keeps all three choices enabled');
+    for (let i = 1; i < state.choices.length; i++) {
+      const a = state.choices[i - 1], b = state.choices[i];
+      assert.ok(a.x + a.w / 2 <= b.x - b.w / 2, 'direct hand choices do not overlap');
+    }
   };
   await enter();
   let state = await record('default-two-handed');
-  assert.equal(state.label, 'Two-handed', 'clean browser defaults to Two-handed');
+  assertChoices(state, null);
   assert.equal(state.activeHand, null);
-  step('new browser defaults to Two-handed calibration', true);
+  step('new browser defaults to Two Handed calibration', true);
   if (FLAT) {
     // A one-arm athlete may need longer than the stalled-pose hint to choose a hand.
     await sleep(22000);
     state = await record('waiting-choice');
-    assert.equal(state.label, 'Two-handed', 'hand selector remains available after stalled-pose hint');
+    assertChoices(state, null);
   }
   const workout = state.workout.oneHanded;
-  for (const [hand, label] of [['left', 'One-handed Left'], ['right', 'One-handed Right'], [null, 'Two-handed']]) {
-    await click('ob-hand');
-    if (!await until(expected => { const g = /** @type {any} */ (window).__integration.game; return g.bodyCalibration?.activeHand === expected && g.getBodyCalibrationSnapshot().status === 'pending'; }, hand, 30_000)) throw new Error(`hand toggle did not restart pending ${hand} capture`);
-    state = await record(`cycle-${hand ?? 'two'}`);
-    assert.equal(state.label, label);
+  // Deliberately choose out of the old cycle order to prove direct selection.
+  for (const hand of ['right', 'left', null]) {
+    await click(`ob-hand-${hand ?? 'two'}`);
+    if (!await until(expected => { const g = /** @type {any} */ (window).__integration.game; return g.bodyCalibration?.activeHand === expected && g.getBodyCalibrationSnapshot().status === 'pending'; }, hand, 30_000)) throw new Error(`hand choice did not restart pending ${hand} capture`);
+    state = await record(`select-${hand ?? 'two'}`);
+    assertChoices(state, hand);
     assert.equal(state.workout.oneHanded, workout, 'calibration must not change workout hand');
   }
-  step('bottom navigation cycles Two-handed, Left, Right, Two-handed', true);
-  // Select the requested arm through the same current-value toggle.
-  for (let i = 0; i < (HAND === 'left' ? 1 : 2); i++) {
-    await click('ob-hand');
-    if (!await until(hand => { const g = /** @type {any} */ (window).__integration.game; return g.bodyCalibration?.activeHand === hand && g.getBodyCalibrationSnapshot().status === 'pending'; }, i === 0 ? 'left' : 'right', 30_000)) throw new Error('selected hand did not start pending capture');
-  }
+  step('bottom navigation directly selects Right, Left and Two Handed', true);
+  await click(`ob-hand-${HAND}`);
+  if (!await until(hand => { const g = /** @type {any} */ (window).__integration.game; return g.bodyCalibration?.activeHand === hand && g.getBodyCalibrationSnapshot().status === 'pending'; }, HAND, 30_000)) throw new Error('selected hand did not start pending capture');
   state = await record('selected-before-reload');
+  assertChoices(state, HAND);
   assert.equal(state.activeHand, HAND);
   assert.notEqual(state.native.status, 'measured', 'no completion while fixture arms are down');
   // Same context/storage, real page reload through the normal chooser. No local-store writes.
@@ -591,7 +604,7 @@ async function calibrationRun() {
   await enter();
   state = await record('remembered-before-capture');
   assert.equal(state.activeHand, HAND, 'selected arm survives reload');
-  assert.equal(state.label, `One-handed ${HAND === 'left' ? 'Left' : 'Right'}`);
+  assertChoices(state, HAND);
   assert.equal(state.native.status, 'pending', 'a new measurement is required before capture');
   assert.equal(state.native.measuredProfile, null);
   step('selected calibration arm survives reload without a fabricated measurement', true);
