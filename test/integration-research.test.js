@@ -5,8 +5,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
-import { canonicalJson, exportConvertedPackages, inspectAuthoredPackageExport, validateAuthoredPackage } from "@aerobeat/web-content-authoring";
+import { canonicalJson, exportConvertedPackages, inspectAuthoredPackageExport, validateAuthoredPackage, validateGeneratedAudioManifest } from "@aerobeat/web-content-authoring";
 import { RESEARCH_ID, buildResearchPackages, installResearch, withResearchItem } from "../src/integration/research.js";
+import { AeroBeatSaverVendorService } from "@aerobeat/web-vendor-beatsaver";
+import { providerZipResponse, sourceAudioFixture } from "./source-audio-fixture.js";
 
 const bundleUrl = new URL("../design/integration-research/b2b-shadowboxr.json", import.meta.url);
 const bundle = JSON.parse(readFileSync(bundleUrl, "utf8"));
@@ -113,8 +115,20 @@ test("bundle -> decoded AEROPKG1 retains the calibrated times and valid hashes",
   assert.equal(metadata.packageHash, exported.packageHash);
 });
 
+test("the research bundle declares a complete, verifiable source archive", () => {
+  validateGeneratedAudioManifest(bundle.audioManifest);
+});
+
 test("audio that is not the original song.egg is refused", async () => {
-  await assert.rejects(buildResearchPackages(bundle, { acquireBeatSaverAudio: async () => fakeOgg(), importPackages: null }), /does not match/u);
+  // Use a valid synthetic archive but retain the research chart's expected audio digest.
+  const fixture = await sourceAudioFixture("research-mismatch", bundle.audioManifest.source.mapId);
+  const candidate = { ...bundle, audioManifest: { ...bundle.audioManifest, source: fixture.bundle.audioManifest.source } };
+  const sourceVendor = new AeroBeatSaverVendorService({ fetch: async (input, options) => {
+    const response = providerZipResponse(input, options, fixture.archive);
+    assert.ok(response, "only the synthetic archive may be requested");
+    return response;
+  } });
+  await assert.rejects(buildResearchPackages(candidate, { sourceVendor, importPackages: null }), /BeatSaver source audio SHA256 mismatch/u);
 });
 
 test("the original song.egg rebuilds the package", { skip: !existsSync(localSong) && "no local research copy of song.egg" }, async () => {
