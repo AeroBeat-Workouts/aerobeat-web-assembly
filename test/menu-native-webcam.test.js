@@ -95,6 +95,8 @@ test('actual Root bindRound5 uses the sole native CV only for its current visibl
   const context = vm.createContext({ menu: m, game, pc: {}, state: { mode: 'menu' }, vertical: { route: 'home' }, flatUi: {}, kitHost: null, camera: null,
     ONBOARDING_V2_ROUTES: [], calibrationProfile: { inputMode: () => input }, bindNativeWebcamWrists, cameraMenuControls: createCameraMenuControls({ storage: null }),
     createRound5Host: () => host, attachSharedMenuFraming: () => () => {}, createMenuKit() {},
+    document: { getElementById: () => null }, paidWorkoutAccess: () => false, bindHostedSurroundings: () => ({}),
+    setCvReadoutXr: null, parkMenuGameplayWorld() {},
     preparePreviewSong() {}, clearPreviewPreparation() {},
     pollCalibrationSetup() {}, pollPausedCalibration() {}, showRound5() {}, refreshSongPreparation() {}, syncFlatGameplay() {}, gameRunActive: () => false });
   const start = appSource.indexOf('function bindRound5(m) {'), end = appSource.indexOf('\nfunction gameRunActive(', start);
@@ -188,6 +190,8 @@ test('actual Settings dispatch opens camera controls separately and synchronous 
     vertical: { route: 'home' }, state: { mode: 'menu', athleteTier: null }, calibrationUi: { complete: true, tracking: false },
     round5Host: host, overlays: null, kitHost: null, ONBOARDING_V2_ROUTES: [], auth: { athlete: null },
     primaryView: () => ({}), tierLabel: () => 'Guest', settingsIdentity: {}, buildIdentityText: () => 'source-only',
+    historyRoutes: ['home', 'library', 'archive', 'for-you', 'preview', 'search'], currentProfileIcon: () => undefined,
+    accountHandle: () => undefined, settingsFamilyAction: () => undefined, dataAccountId: () => null,
     renderSettingsV2: render, renderCameraMenuControlsV2: render, say: value => notices.push(value), message: error => error.message });
   for (const [startText, endText] of [['function paidWorkoutAccess(', '\nfunction requirePaidWorkout('],
     ['function menuIdentityView(', '\nfunction setCameraControls('], ['function setCameraControls(', '\nfunction privacyMenuView('],
