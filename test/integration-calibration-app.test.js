@@ -97,6 +97,22 @@ async function measure(h, mode = 'webcam') {
   h.game.measured = measured; h.poll(); await flush();
 }
 
+test('selecting Left as soon as webcam framing appears keeps the pending camera start', async () => {
+  const h = host(); let finish;
+  h.game.tracking.state = 'loading';
+  h.game.prepareBodyTracking = () => new Promise(resolve => { finish = resolve; });
+  h.run('chooseCalibrationInput("webcam")'); await flush();
+  assert.equal(h.run('webcamView().step'), 'framing');
+  h.run('chooseCalibrationHand("left")'); await flush();
+  assert.equal(h.profile.activeHand(), 'left');
+  assert.equal(h.setupRequests().length, 0);
+  h.game.tracking.state = 'ready'; finish(h.game.tracking); await flush();
+  assert.equal(h.setupRequests().length, 1);
+  assert.equal(h.setupRequests()[0].activeHand, 'left');
+  assert.equal(h.capture.at(-1), true);
+  await measure(h); assert.equal(h.vertical.route, 'home');
+});
+
 test('calibration selection restarts fresh native measurement without changing workout modifiers', async () => {
   const h = host();
   h.profile.setInputMode('webcam'); h.vertical.route = 'setup-webcam'; h.ui.trackingPassed = true;

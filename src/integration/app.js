@@ -1201,6 +1201,11 @@ function calibrationSource() { return calibrationProfile.inputMode() === "vr" ? 
 function chooseCalibrationHand(hand) {
   if (![null, "left", "right"].includes(hand) || hand === calibrationProfile.activeHand()) return;
   calibrationProfile.setActiveHand(hand);
+  // Pending camera preparation reads the latest hand when it starts measurement.
+  if (calibrationUi.tracking && !calibrationUi.trackingPassed) {
+    refreshRound5();
+    return;
+  }
   ++calibrationUi.generation;
   calibrationUi.busy = false; calibrationUi.complete = false; calibrationUi.savedCommit = null;
   calibrationUi.returning = false; calibrationUi.recalibrating = true;
