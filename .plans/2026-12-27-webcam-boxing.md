@@ -1,5 +1,9 @@
 # Im Here — webcam Boxing playtest
 
+Dec 27, 7:44 PM ET — 9gv31 private preview sent to bb75 for Derrick’s visual decision. No installation. Resume from Assembly c455a1488, UI 2956a05, bundle integration-Dv7FfC3W.js. The hand selector now stays available while waiting for a pose. Calibration and onboarding tests passed 226/226; the separate UI validator exception below remains open.
+
+Chip slot 1, synthetic guest: both desktop and phone downloaded the model once, skipped the download on reload, measured a fresh pose each time and returned Home automatically. Desktop manual Calibrate measured again. Emulated VR measured both grips and reached Home. Independent review of 13 stills and two run logs selected the desktop download, desktop and phone first pose, and VR before squeeze in `.review/webcam27/calready/` under the project root. The manual still caught a transition; exclude it. Hand switching and persistence belong to 06f3 (l13tb). This run did not check saved VR entry or song changes. Tracker: session-4e2252c4-e0db-4ca7-acbe-f683be732275, cam-fresh, cam-desktop, cam-phone, cam-vr-parity.
+
 Dec 27, 7:37 PM ET. Private 9gv31 preview combines the webcam layout with 06f3’s l13tb bottom navigation. Capture desktop, phone and emulated VR on Chip slot 1, then review for bb75. No installation. QA child 84c232d4-1625-42a9-9b6c-7814d2113a96 verified running; prepared pre-squeeze IWER capture and Home check, syntax passed. UI 2956a05 validator reached an unrelated between-retry assertion.
 
 Dec 27, 2:44 PM ET. bb75 gave GO for 9gv31 plain 0ee2da331 (Bhv1KtFC). Private reload required Next and new measurement; VR reused setup. Independent reviewer 1e0cccdd-2c18-4be3-8c7a-a0b94871a23d confirmed running then returned GO. Publisher has slot 2. Await installed verification.
