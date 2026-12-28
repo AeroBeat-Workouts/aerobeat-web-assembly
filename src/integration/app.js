@@ -44,6 +44,7 @@ import { runDeviceSignIn } from "./device-sign-in.js";
 import { renderPlayingV2, renderPausedV2, renderBetweenV2, renderResultsV2 } from "./gameplay-v2.js";
 import { createFeverEnvelope } from "./fever.js";
 import { songActivity, calorieTotal, addCalories, clearCalories } from "../activity-calories.js";
+import { accountProgressView, readAccountProgress } from "./account-progress.js";
 import { renderDeviceSignIn } from "./round5-account-extra.js";
 import { DEFAULT_THEME_ID, isThemePickerTier, readAthleteThemeId, readPlaylistThemeToggle, resolveTheme, saveAthleteThemeId, savePlaylistThemeToggle, settingsPlaceSpec } from "./theme-picker.js";
 import themeCatalogJson from "./theme-catalog.json";
@@ -4018,14 +4019,21 @@ async function showAccountPlace() {
   const athlete = auth.athlete;
   showRound5("account", { signedIn: Boolean(athlete), saving: Boolean(athlete) });
   if (!athlete) return;
+  // bfbg.36 Your progress: start the reads now, in parallel; the page shows first and fills in after.
+  const paid = isPremium(state.athleteTier);
+  const progressFor = reads => accountProgressView({ server: weekView().progress, localCalories: calorieTotal(pickerStorage(), dataAccountId()), paid, reads });
+  const progressReads = Promise.all([readAccountProgress((path) => auth.api.request(path), { paid }), refreshHomeWeek()]);
   const profile = await auth.api.friends.me().catch(() => null);
   if (auth.athlete !== athlete || vertical.route !== "account" || !round5Host?.active) return;
   const adult = profile?.ageBand === "adult";
-  const progress = weekView().progress;
+  void progressReads.then(([reads]) => {
+    if (auth.athlete !== athlete || vertical.route !== "account" || !round5Host?.active || !vertical.account?.signedIn) return;
+    vertical.account = { ...vertical.account, progress: progressFor(reads) };
+    if (!vertical.account.sms && !vertical.account.dataView) round5Host.update(vertical.account);
+  }).catch(() => { /* Each read already falls back to unknown. */ });
   vertical.account = { signedIn: true, handle: profile?.handle || athlete.friends?.handle || 'Your account',
     tierLabel: tierLabel(state.athleteTier), friendCode: profile?.code,
-    progress: { ...progress, totalCalories: calorieTotal(pickerStorage(), dataAccountId()),
-      totalHours: progress?.totalHours ?? (Number.isFinite(progress?.lifetimeWorkoutMinutes) ? Math.round(progress.lifetimeWorkoutMinutes / 6) / 10 : null) },
+    progress: progressFor(undefined),
     // bfbg.34 proposal: categories on the left, the chosen category's settings on the right.
     categories: [{ id: "profile", label: "Profile" }, { id: "personal", label: "Personal details" },
       { id: "friends", label: "Friends & invites" }, ...(adult ? [{ id: "notifications", label: "Notifications" }] : []),

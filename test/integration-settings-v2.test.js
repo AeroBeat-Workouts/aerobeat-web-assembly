@@ -215,9 +215,15 @@ test('Account public guest/signed-in body preserves unknown facts, real handle, 
   assert.equal(f.find('account-delete-confirm'), undefined, 'no locally invented confirmation');
   scrollTo(f.find('account-progress'));
   const progress = f.draw();
-  assert.ok(progress.includes('— total hours'));
-  assert.ok(progress.includes('—-day streak · —-week streak'));
-  assert.ok(!progress.some(text => /\b0 total hours|\b0-day|Premium trends|Pro trends/.test(text)));
+  for (const label of ['TIME', 'WORKOUTS', 'EST. CALORIES', 'ATHLETE SCORE', 'Weekly workout time']) assert.ok(progress.includes(label), label);
+  assert.ok(progress.filter(text => text === '—').length >= 5, 'unknown progress facts are em dashes');
+  assert.ok(!progress.some(text => /streak|total hours|min this week|\b0h:00m|Premium trends|Pro trends/.test(text)));
+  f.screen.update({ signedIn: true, rows, handle: 'Actual athlete#1234', progress: { lifetimeWorkoutMinutes: 125, completedWorkouts: 9,
+    estimatedCalories: 812.4, athleteScore: 41, weeklyMinutes: [0, 0, 0, 0, 0, 0, 0, 0, 0, 20, 0, 35], trendsLocked: false } });
+  const known = f.draw();
+  for (const value of ['2h:05m', '9', '812', '41', 'Best week 0h:35m', 'This week']) assert.ok(known.includes(value), value);
+  f.screen.update({ signedIn: true, rows, progress: { trendsLocked: true } });
+  assert.ok(f.draw().includes('Pro trends'), 'free athletes keep the locked Pro trends');
   f.cleanup();
 });
 
