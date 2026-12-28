@@ -1,5 +1,6 @@
 // @ts-check
 
+import { xrOff } from "./xr-off.js";
 import { applyLaneChangeFinals, laneChangeFinalMarks } from "./lane-change-final-notes.js";
 /** @type {WeakMap<object, ReadonlyMap<string,string>>} */
 const laneChangeMarksCache = new WeakMap();
@@ -4086,7 +4087,7 @@ export class AeroGame extends HTMLElement {
           // gkgix: webcam and VR both muffle on a new bomb touch, so the count is always captured.
           const hazardOutcomesBefore = graph.gameplay.getSnapshot().hazardOutcomes?.length ?? 0;
           try {
-            graph.gameplay.advance({ timestampMs:advanceTimestampMs, clock:audioClock, ...(visualTest ? (productionTestFrame === null ? {} : {input:productionTestFrame.input,interaction:productionTestFrame.interaction}) : xrPlay ? (input ? {input} : {}) : {input}), ...(equipmentMode === null || advanceEquipmentPoses === null ? {} : {equipmentPoses:advanceEquipmentPoses}), lease:this.leaseSnapshotForGameplay() });
+            graph.gameplay.advance({ timestampMs:advanceTimestampMs, clock:audioClock, ...(visualTest ? (productionTestFrame === null ? {} : {input:productionTestFrame.input,interaction:productionTestFrame.interaction}) : xrPlay ? (input ? {input} : {}) : {input}), ...(equipmentMode === null || advanceEquipmentPoses === null || (xrPlay && beforeAdvance.state === "playing" && xrOff("judge")) ? {} : {equipmentPoses:advanceEquipmentPoses}), lease:this.leaseSnapshotForGameplay() });
           } finally { this.scoringFrameEquipmentProjector = null; }
           // Lock the lane to the athlete at the end of the initial count, not
           // while selecting the song. Later glances and resumes must not steer it.
@@ -6160,7 +6161,8 @@ export class AeroGame extends HTMLElement {
     const xrPlaySession = !visualTest && this.sessionInputKind === "xr";
     const xrRender = (visualTest || xrPlaySession) && this.xrPresentation && this.xrEquipment?.renderPoses.length > 0 ? this.xrEquipment.renderPoses : null;
     const resolved = xrRender ?? equipmentOverride ?? this.resolveEquipmentPoses(graph, session, fallbackInput, frame);
-    const equipment = visualTest && !this.testEquipmentVisible ? Object.freeze([]) : resolved;
+    const xrPlaying = xrPlaySession && this.xrPresentation && session.state === "playing";
+    const equipment = (visualTest && !this.testEquipmentVisible) || (xrPlaying && xrOff("hands")) ? Object.freeze([]) : resolved;
     this.currentEquipmentPoses = resolved;
     // Do not make measured wrist bomb visualization depend on equipment meshes.
     // The frame owns the centers even when Visual Test hides the model layer.
@@ -6179,7 +6181,7 @@ export class AeroGame extends HTMLElement {
     const menuVisible = this.hostedVr && xrPlaySession && ['paused_manual', 'paused_tracking', 'completed', 'stopped'].includes(session.state);
     const webcamStart = laneMode && session.purpose === "play" && snapshot.countdown?.reason === "initial_start";
     this.signCountdown = webcamStart || (xrPlaySession && this.xrPresentation) ? playCountdown(snapshot, this.signCountdown) : null;
-    const displayFrame = menuVisible ? { ...frame, targets: [], kneeHandSequences: [], aftermath: [] }
+    const displayFrame = menuVisible || (xrPlaying && xrOff("notes")) ? { ...frame, targets: [], kneeHandSequences: [], aftermath: [] }
       : this.signCountdown || (xrPlaySession && this.xrSongVideo)
         ? { ...frame, signCountdown: this.signCountdown, songVideo: this.xrSongVideo } : frame;
     const result = graph.renderer.renderGameplayFrameWithCursorsAndEquipment(displayFrame, cursors, cursorOptions, equipment, { grid: GAMEPLAY_CURSOR_GRID });
