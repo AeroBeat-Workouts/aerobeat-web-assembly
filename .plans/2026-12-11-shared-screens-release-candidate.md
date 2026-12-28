@@ -12,7 +12,9 @@ Chip passed the one-handed, runtime, camera easing and both Flow checks, 149/149
 
 06f3 confirmed four installed journeys: left and right hands in webcam and simulated stereo. Each passed 14/14 checks and 20/20 geometry checks across four columns and eight directions, with 16 native hits and no HTTP or page errors. Chip evidence: `/mnt/dsh-volume/06f3-proof`, runner folders `radio-local-20261228-{002824,002948,003112,003247}`. This does not cover physical headsets or calibration.
 
-**Dec 27, 7:58 PM ET — Handle fixes built for QA only.** Assembly 2c5a7b57c combines Back after exiting VR (2cdmt) and reopening Handle on re-entry (6xrhs). All other packages match Latest. After bb75 clarified the load limit was below 8, Chip resumed the interrupted transfer and passed 45/45 tests. See `.review/handle27/build.log`. Snapshot removed and slot 2 returned. 9d8e has `/mnt/dsh-volume/pub81-26/handle27/dist-handle27` on Chip for simulated-headset QA. Main script BGbd87x8 SHA-256: `fd49bf2c5ba9c6ed98bf597e49c463368fff5bc0201de0a7ffb5e63191364b56`. Await QA and bb75 clearance before installation. Fever ×8 and Quest timing remain separate.
+**Dec 27, 8:43 PM ET — Fever ×8 (ra5vg) still under investigation.** On the earlier Handle build 2c5a7b57c, the single-song Quest 2 run peaked at 38.46 ms without shader events or the paired stall. This does not establish performance on the Boxing build. bb75 approved one two-song run through the second ×8. 5ba9 will start at ≥55% charge and maintain ≥50%. Involve 9d8e if the trace implicates next-song preparation.
+
+Handle build evidence before installation: Chip passed 45/45 tests. See `.review/handle27/build.log`. Snapshot removed and slot 2 returned. Main script BGbd87x8 SHA-256: `fd49bf2c5ba9c6ed98bf597e49c463368fff5bc0201de0a7ffb5e63191364b56`.
 
 Test-only maintenance u7yi (#500) reached UI main 82e4582 and Assembly main 05d6ae50e. The menu validator now expects omitted Retry/Skip actions to be absent. da7f reported the full suite passed. Verified the board changed only by that entry and notified 839a. No runtime change or install.
 
