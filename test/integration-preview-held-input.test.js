@@ -285,13 +285,22 @@ test('free baseline Flow reaches the actual host action through ready held input
   assert.equal(f.starts.length, 1); assert.deepEqual(f.notes, []);
 });
 
+function assertPremiumRestriction(f, cta) {
+  assert.equal(cta.disabled, false, 'Premium reason remains hoverable');
+  assert.equal(Boolean(f.registration(cta).disabled), false);
+  assert.equal(cta.selectionDisabled, true);
+  assert.equal(cta.greyed, true);
+  f.click(cta);
+  assert.equal(f.starts.length, 0);
+  assert.deepEqual(f.notes, [], 'selection must stop before Root');
+}
+
 for (const tier of ['free', 'paid', 'admin']) test(`actual ${tier} Boxing admission remains intact for native hold`, t => {
   const f = fixture(t, { tier }); f.enter(); f.frame(HOLD_MS);
   assert.equal(f.starts.length, tier === 'free' ? 0 : 1);
   if (tier === 'free') {
     const cta = f.find('preview-workout-cta');
-    assert.equal(cta.disabled, true); assert.equal(f.registration(cta).disabled, true);
-    assert.deepEqual(f.notes, [], 'disabled public target cannot invoke Root');
+    assertPremiumRestriction(f, cta);
     f.requestPlay();
     assert.equal(f.starts.length, 0); assert.match(f.notes.join(' '), /Premium/, 'actual Root independently rejects a direct intent');
   }
@@ -307,9 +316,17 @@ for (const gesture of ['hold', 'release-click']) test(`returning restored ${acto
   assert.equal(cta.disabled, false); assert.equal(Boolean(f.registration(cta).disabled), false);
   f.enter(); f.frame(HOLD_MS);
   assert.equal(f.native.consumed?.name, cta.id, 'actual hands dispatched and consumed the ready hold');
+  assert.equal(f.starts.length, 0, 'webcam dwell cannot activate Workout while XR is active');
+  f.hands.setWrists([{ x: 2200, y: 2000 }, { x: 2200, y: 2000 }]); f.frame();
+  assert.equal(f.native.consumed, null, 'moving tracked wrists off the target clears consumed hold');
+  f.hands.setWrists(null);
+  const ray = { x: cta.x, y: cta.y, pressed: true };
+  f.hands.setRay(ray, true);
+  assert.equal(f.starts.length, 1, 'fresh XR press starts the restored workout');
+  f.hands.setRay(ray); f.frame(HOLD_MS);
+  assert.equal(f.starts.length, 1, 'held XR trigger cannot repeat');
   if (gesture === 'release-click') {
-    f.hands.setWrists([{ x: 2200, y: 2000 }, { x: 2200, y: 2000 }]); f.frame();
-    assert.equal(f.native.consumed, null, 'moving tracked wrists off the target clears consumed hold');
+    f.hands.setRay(null); f.frame();
     f.click(cta);
   }
   const calibration = f.game.getBodyCalibrationSnapshot();
@@ -343,9 +360,10 @@ test(`restored returning guest still requires Premium for ${options.mode}/knees:
   await f.restoreNativeXr();
   assert.equal(f.game.getWorkoutModifiersSnapshot().locked, false, 'configured content is not an active run');
   const cta = f.find('preview-workout-cta');
-  assert.equal(cta.disabled, true); assert.equal(f.registration(cta).disabled, true);
-  f.enter(); f.frame(HOLD_MS); f.click(cta);
-  assert.equal(f.starts.length, 0); assert.deepEqual(f.notes, [], 'disabled public input does not call Root');
+  f.enter(); f.frame(HOLD_MS);
+  f.hands.setRay({ x: cta.x, y: cta.y, pressed: true }, true);
+  f.hands.setRay(null); f.frame();
+  assertPremiumRestriction(f, cta);
   f.requestPlay(); f.requestPlay();
   assert.equal(f.starts.length, 0);
   assert.equal(f.notes.length, 2); assert.ok(f.notes.every(note => /Premium/.test(note)));
