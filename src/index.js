@@ -92,6 +92,7 @@ import { createAeroGameServiceGraph, lockedProductionCvProfile } from "./service
 import { createSessionTargetIndex, guidanceBeatPhase, guidanceBeatTimestamps, laneChangeNoteCandidates, projectSessionTargets } from "./session-render-projection.js";
 import { scoringClockMinimumDurationSeconds } from "./scoring-clock-minimum.js";
 import { canonicalWorldUnitsPerMs, gameplayBoxingColliderSettings, gameplayFlowColliderSettings, rendererGameplayVisualConfig, rendererVisualScales, rendererVisualScalesId, sanitizedNoseCameraDeflection, selectedNormalSpawnDistanceWorldUnits } from "./gameplay-visual-runtime.js";
+import { attachPortraitCamera } from "./portrait-camera.js";
 import { attachPortraitFloorJoin } from "./portrait-floor-join.js";
 import { effectivePortraitTrackExtensionWorldUnits } from "./portrait-track-coverage.js";
 import { isRecord, projectAftermathEntries, projectBombExplosions, projectHazardContactEvents, projectHostedGameplayFeedback } from "./gameplay-frame-effects.js";
@@ -4392,6 +4393,7 @@ export class AeroGame extends HTMLElement {
     try {
       graph.renderer.startHostedFlat({ onFrame: () => { if (active()) this.runHostedFlatFrame(graph, generation); } });
       owner.disposeFloorJoin = attachPortraitFloorJoin(graph.renderer);
+      owner.portraitCamera = attachPortraitCamera(graph.renderer);
       let target = wanted;
       if (map) {
         target = await this.prepareBeatSaverById(map.id, { signal, onProgress: options.onProgress });
@@ -4748,6 +4750,7 @@ export class AeroGame extends HTMLElement {
     this.graph?.renderer?.setFeedbackTextVisible?.(true);
     this.removeAttribute?.("data-hosted-native-hud-hidden");
     if (!this.hostedVr && !this.hostedFlat) return;
+    this.hostedFlat?.portraitCamera?.dispose();
     this.hostedFlat?.disposeFloorJoin?.();
     this.hostedVr?.removeVisibility?.();
     this.hostedVr = null; this.hostedFlat = null; this.hostedCompletedAtMs = null; this.hostedCompletion = null;
@@ -6113,9 +6116,13 @@ export class AeroGame extends HTMLElement {
     }
     // Reveal the platform below the hit plane without changing the calibrated lane.
     const portrait = laneMode && graph.renderer.heightCssPx > graph.renderer.widthCssPx;
+    const variant = this.hostedFlat?.portraitCamera?.update(portrait);
     for (const mode of ["flow", "boxing"]) {
       const pose = this.cameraPoses[mode];
-      graph.renderer.setGameplayCameraPose(mode, portrait ? {
+      graph.renderer.setGameplayCameraPose(mode, variant ? {
+        ...pose, position: { x: .05, y: variant.y, z: 5 },
+        rotationEulerDegrees: { xPitch: variant.pitch, yYaw: 0, zRoll: 0 }
+      } : portrait ? {
         ...pose, rotationEulerDegrees: { ...pose.rotationEulerDegrees,
           xPitch: Math.max(gameplayCameraPoseBounds.rotationEulerDegrees.xPitch[0], pose.rotationEulerDegrees.xPitch - (mode === "flow" ? 16 : 11)) }
       } : pose);
