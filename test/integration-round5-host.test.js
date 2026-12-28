@@ -480,6 +480,7 @@ function fixture({storage, search = ''} = {}) {
   Object.assign(context, { completionKey, createCompletionHistory, deviceRecent });
   vm.createContext(context);
   vm.runInContext(source.slice(source.indexOf('const historyRoutes ='), source.indexOf('const newMusicLibrary =')), context);
+  vm.runInContext(source.slice(source.indexOf('function savedWeight()'), source.indexOf('function resetBirthdayDraft()')), context);
   vm.runInContext(source.slice(source.indexOf('function clearAccountDetails()'), source.indexOf('async function showAccountPlace()')), context);
   vm.runInContext(source.slice(source.indexOf('function dataAccountId()'), source.indexOf('function updateAccountDataView(')), context);
   vm.runInContext(source.match(/^const sessionBoards = .*;\nfunction boardKey\(playlist\) \{[\s\S]*?^\}/m)[0], context);
