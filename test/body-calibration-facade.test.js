@@ -196,6 +196,20 @@ for(const activeHand of ['left','right'])test(`explicit webcam ${activeHand} hal
   await h.game.cancelBodyCalibration();assert.equal(h.game.restoreBodyCalibrationForPlay(),true,'presong restore checks unchanged workout, not measurement arm');
 });
 
+for (const hand of ['left','right']) test(`Preview ${hand} can use the same arm measured before selecting the workout`,async t=>{
+  const {game,input,tick}=harness(t);
+  await game.requestBodyCalibration({source:'webcam',activeHand:hand});
+  for(let n=0;n<=2000;n+=250)tick(n,frame(n,{tpose:true,full:true}));
+  assert.equal(game.getBodyCalibrationSnapshot().status,'measured');
+  await game.cancelBodyCalibration();
+  game.workoutModifiers={...defaultWorkoutModifiers,oneHanded:hand};
+  input.setActiveHand(hand);
+  assert.equal(game.restoreBodyCalibrationForPlay(),true);
+  assert.equal(input.getCalibrationModel().freshCalibrationRequired,true);
+  input.processPoseSample(frame(2100),{sourceAspectRatio:4/3,sourceChangeId:game.lastCameraIdentity});
+  assert.equal(input.getCalibrationModel().calibrationMethod,'restored_profile');
+});
+
 for (const hand of ['left','right',null]) test(`camera Play measures after rejected ${hand ?? 'Seated'} change and closes on commit or stop`,async t=>{
   const {game,input,tick,imports}=harness(t);
   await game.requestBodyCalibration({source:'webcam'});
