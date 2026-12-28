@@ -60,7 +60,7 @@ function zone() { try { return Intl.DateTimeFormat().resolvedOptions().timeZone 
 
 /**
  * Read progress. GET /v1/me/stats first (all signed-in athletes); the athlete score always comes from
- * GET /v1/rating in parallel. If stats is not 200 (404 before the route is deployed) or the network
+ * GET /v1/rating in parallel. If stats is not 200 (today the live API answers 400 "no route"; 404 also) or the network
  * fails, fall back to GET /v1/me/achievements and (Pro only) GET /v1/me/trends. Each failure leaves only
  * that fact unknown. `request` is auth.api.request (resolves {status, body}; 404 resolves, others throw).
  * @param {(path: string) => Promise<{status: number, body: any}>} request

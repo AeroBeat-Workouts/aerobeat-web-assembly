@@ -62,11 +62,13 @@ test('readAccountProgress uses /v1/me/stats when it answers 200 (no achievements
   assert.deepEqual(nulls, { stats: true, score: null, minutes: null, workouts: 0, currentStreakDays: null, bestStreakDays: null, weeks: [], trendsFailed: false });
 });
 
-test('readAccountProgress falls back to achievements and (Pro) trends on stats 404 or a network error', async () => {
+test('readAccountProgress falls back to achievements and (Pro) trends on stats 404, a network error or no route', async () => {
   const now = new Date(2026, 11, 28);
   const reply = { '/v1/me/achievements': { status: 200, body: { completedWorkouts: 42 } }, '/v1/rating': { status: 200, body: { score: 57 } },
     '/v1/me/trends': { status: 200, body: { weeks: [{ week: '2026-W53', minutes: 30 }] } } };
-  for (const missing of [async () => ({ status: 404, body: null }), async () => { throw new TypeError('Failed to fetch'); }]) {
+  // 404, a network error, or today's live answer for the undeployed route (web-api throws on 400 'no route').
+  const noRoute = Object.assign(new Error('no route for GET /v1/me/stats'), { status: 400, code: 'invalid_request' });
+  for (const missing of [async () => ({ status: 404, body: null }), async () => { throw new TypeError('Failed to fetch'); }, async () => { throw noRoute; }]) {
     const seen = [];
     const request = async path => { seen.push(path); return path.startsWith('/v1/me/stats') ? missing() : reply[path]; };
     const pro = await readAccountProgress(request, { paid: true, now, tz: 'UTC' });
