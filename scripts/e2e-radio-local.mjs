@@ -521,7 +521,13 @@ async function calibrationRun() {
   const inspect = () => page.evaluate(() => {
     const w = /** @type {any} */ (window), x = w.__integration, game = x.game;
     const hand = [...x.round5.kit.items].find(p => (p.key ?? p.name) === 'ob-hand' && p.alive && !p.removing);
-    return { route: x.round5.route, label: hand?.obLabel ?? null, activeHand: game.bodyCalibration?.activeHand,
+    const host = game.bodyCalibration?.host;
+    const position = p => p ? { x: p.x, y: p.y, z: p.z } : null;
+    const xrPose = host?.app.xr.active ? {
+      head: position(host.camera.getLocalPosition()),
+      grips: Object.fromEntries(host.app.xr.input.inputSources.filter(s => s.grip && !s.hand).map(s => [s.handedness, position(s.getLocalPosition())]))
+    } : null;
+    return { route: x.round5.route, label: hand?.obLabel ?? null, activeHand: game.bodyCalibration?.activeHand, xrPose,
       native: game.getBodyCalibrationSnapshot(), grid: game.graph.input.getCalibrationModel(),
       xrBody: game.hostedVrCalibration?.body ?? null, fixture: w.__pose?.calibration ?? null,
       xrInputs: x.menu.app.xr.session ? [...x.menu.app.xr.session.inputSources].map(s => s.handedness) : [],
@@ -616,8 +622,14 @@ async function calibrationRun() {
     step('fresh webcam half T-pose measures with opposite elbow/wrist absent', true);
   } else {
     assert.equal(state.native.measuredProfile.spanMeasurement, `${HAND}-derived`);
-    assert.ok(Math.abs(state.xrBody.armSpanM - 1.6) < .001, 'selected .8m half-span becomes 1.6m');
-    assert.ok(Math.abs(state.xrBody.cellMetres - .4) < .001, 'four full-width cells');
+    // IWER's controller device origin differs from its native grip-space pose.
+    // Compare against observed grip/viewer geometry, not the fixture's device origin.
+    const before = evidence.states.find(s => s.name === 'selected-pose-before-squeeze').xrPose;
+    const grip = before.grips[HAND], head = before.head;
+    const expectedSpan = 2 * Math.hypot(grip.x - head.x, grip.z - head.z);
+    assert.ok(expectedSpan > 1.5 && expectedSpan < 1.8, 'fixture exposes a full-width extended arm');
+    assert.ok(Math.abs(state.xrBody.armSpanM - expectedSpan) < .001, 'selected native half-span doubles into full span');
+    assert.ok(Math.abs(state.xrBody.cellMetres - expectedSpan / 4) < .001, 'four full-width cells');
     await page.evaluate(hand => /** @type {any} */ (window).__xrDevice.controllers[hand].updateButtonValue('squeeze', 0), HAND);
     step('selected controller alone measures the full symmetric four-column grid', true);
   }
