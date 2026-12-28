@@ -13,8 +13,11 @@
 // (meshInstance.setParameter reuses its slot, so no material.update() and no shader change).
 // Nothing in the per-frame path allocates.
 
-/** Pose-local length of the saber hilt in the approved flow-saber-v1 GLB (hilt z 0..-0.18, blade -0.18..-0.75). */
-const HILT_END = 0.18;
+/** The approved flow-saber GLB is one node with one mesh: the hilt runs z 0..-0.18 and the blade (its own primitive, material
+ * BLADE_MATERIAL) z -0.17..-0.75. Retract draws the blade primitive through a pivot at the hilt end, scaled along z only. */
+const HILT_END = 0.18, BLADE_MATERIAL = "mat/saber_blade";
+/** The leaving set is drawn on after the game stops drawing it only if the game drew it this recently before the press. */
+const RECENT_FRAMES = 2;
 /** The outgoing set takes the first 60% of the duration; the incoming set the last 60% (they overlap in the middle). */
 const OUT = .6, IN_AT = .4, IN = .6;
 /** The Spin animation's turn, in degrees. */
@@ -47,11 +50,17 @@ export function createSwapAnimator({ pc, app, renderer }) {
   let ratio = 1;
   /** The wrist root's world pose the last time each mode was drawn, so a set that is leaving keeps its own pose. Both modes
    * share one root, and the game stages it (and the scale above it) per mode, so the whole world transform is kept:
-   * rotation, position and uniform scale. */
+   * rotation, position and uniform scale. The leaving set then moves with the hand: see `moved`. */
   const lastRootRot = { flow: { left_wrist: new pc.Quat(), right_wrist: new pc.Quat() }, boxing: { left_wrist: new pc.Quat(), right_wrist: new pc.Quat() } };
   const lastRootPos = { flow: { left_wrist: new pc.Vec3(), right_wrist: new pc.Vec3() }, boxing: { left_wrist: new pc.Vec3(), right_wrist: new pc.Vec3() } };
   const lastRootScale = { flow: { left_wrist: 1, right_wrist: 1 }, boxing: { left_wrist: 1, right_wrist: 1 } };
-  const haveRootRot = { flow: { left_wrist: false, right_wrist: false }, boxing: { left_wrist: false, right_wrist: false } };
+  /** The frame each set was last drawn by the game, and whether the leaving set was drawn just before this press. */
+  const lastDrawnFrame = { flow: { left_wrist: -1e9, right_wrist: -1e9 }, boxing: { left_wrist: -1e9, right_wrist: -1e9 } };
+  const leavingRecent = { left_wrist: false, right_wrist: false };
+  let frameCount = 0;
+  /** How far each wrist has moved since the arriving set was first drawn there (so the leaving set follows the hand). */
+  const moveFrom = { left_wrist: new pc.Vec3(), right_wrist: new pc.Vec3() }, moved = { left_wrist: new pc.Vec3(), right_wrist: new pc.Vec3() };
+  const haveMoveFrom = { left_wrist: false, right_wrist: false };
   /** Whether the game drew each set this frame (read before anything is changed). */
   const live = { flow: { left_wrist: false, right_wrist: false }, boxing: { left_wrist: false, right_wrist: false } };
 
@@ -75,10 +84,21 @@ export function createSwapAnimator({ pc, app, renderer }) {
       s.saved = false; touched[i] = null;
     }
     touchedCount = 0;
+    for (let i = 0; i < bladeCount; i += 1) { const b = /** @type {Blade} */ (bladeTouched[i]); b.mi.node = b.node; b.mi._aabbVer = -1; bladeTouched[i] = null; }
+    bladeCount = 0;
+  }
+  /** @typedef {{mi:any,node:any,pivot:any}} Blade The saber's blade mesh instance, its own node, and the pivot it is drawn through. */
+  const bladeTouched = /** @type {(Blade|null)[]} */ (new Array(4).fill(null)); let bladeCount = 0;
+  /** Draw the blade at length k (1 as the game draws it, ~0 inside the hilt), anchored at the hilt end. The mesh instance is
+   * pointed at the pivot for this frame only (restoreAll points it back); _aabbVer = -1 makes PlayCanvas recompute its bounds.
+   * @param {Blade} b @param {number} k */
+  function bladeLength(b, k) {
+    if (b.mi.node !== b.pivot && bladeCount < bladeTouched.length) { b.mi.node = b.pivot; b.mi._aabbVer = -1; bladeTouched[bladeCount++] = b; }
+    b.pivot.setLocalPosition(0, 0, -HILT_END * (1 - k)); b.pivot.setLocalScale(1, 1, k);
   }
 
   // ---- the game's equipment entities, found once per renderer pool -----------------------------
-  /** @typedef {{mode:"flow"|"boxing",role:"left_wrist"|"right_wrist",glb:any,root:any,rootSlot:Slot,glbSlot:Slot,glow:any,glowSlot:Slot|null,glowMi:any,hilt:Slot|null,blade:Slot|null,tip:Slot|null}} Gear */
+  /** @typedef {{mode:"flow"|"boxing",role:"left_wrist"|"right_wrist",glb:any,root:any,rootSlot:Slot,glbSlot:Slot,glow:any,glowSlot:Slot|null,glowMi:any,blade:Blade|null}} Gear */
   /** @type {Record<string, Record<string, Gear|null>>} */
   const gears = { flow: { left_wrist: null, right_wrist: null }, boxing: { left_wrist: null, right_wrist: null } };
   /** @type {Record<string, Slot|null>} One slot per wrist root: both modes share it. */
@@ -92,9 +112,17 @@ export function createSwapAnimator({ pc, app, renderer }) {
       const root = r.equipmentPools?.get(key)?.[0];
       if (!root) return null;
       let rs = rootSlots[role]; if (!rs || rs.entity !== root) rs = rootSlots[role] = slot(root);
-      const part = (/** @type {string} */ name) => { const e = mode === "flow" ? glb.findByName(name) : null; return e ? slot(e) : null; };
-      g = gears[mode][role] = { mode, role, glb, root, rootSlot: rs, glbSlot: slot(glb), glow: null, glowSlot: null, glowMi: null,
-        hilt: part("flow-saber-v2/hilt"), blade: part("flow-saber-v2/blade"), tip: part("flow-saber-v2/tip") };
+      g = gears[mode][role] = { mode, role, glb, root, rootSlot: rs, glbSlot: slot(glb), glow: null, glowSlot: null, glowMi: null, blade: null };
+    }
+    if (mode === "flow" && !g.blade) {
+      // The blade primitive, found by its material; a pivot is added under its node once (an empty GraphNode, never drawn).
+      const records = r.assetMaterials?.get(glb) ?? [];
+      for (let i = 0; i < records.length; i += 1) {
+        const mi = records[i].meshInstance;
+        if (mi?.node && (records[i].name === BLADE_MATERIAL || mi.material?.name === BLADE_MATERIAL)) {
+          const pivot = new pc.GraphNode("swap-blade-pivot"); mi.node.addChild(pivot); g.blade = { mi, node: mi.node, pivot }; break;
+        }
+      }
     }
     if (mode === "flow" && !g.glow) {
       // The halo is made the first time the saber is drawn.
@@ -158,20 +186,17 @@ export function createSwapAnimator({ pc, app, renderer }) {
     turn.transformVector(pos, pos); pos.mulScalar(ratio).add(offset); s.entity.setLocalPosition(pos);
     const m = atLeast(k) * ratio; s.entity.setLocalScale(s.scale.x * m, s.scale.y * m, s.scale.z * m);
   }
-  /** Retract: the blade slides into the hilt (length s), and the hilt shrinks into the hand (h). Halo follows the blade. @param {Gear} g @param {number} s @param {number} h */
+  /** Retract: the blade slides into the hilt (blade length s, the hilt unchanged), then the hilt shrinks into the hand (h).
+   * The halo follows the blade. @param {Gear} g @param {number} s @param {number} h */
   function retractSaber(g, s, h) {
     const hs = atLeast(h), bs = atLeast(s);
-    if (g.blade && g.tip && g.hilt) {
-      // Blade and tip run along GLB -Z from the hilt end (z -0.18): scale their length and keep that end on the (shrinking) hilt.
-      for (let i = 0; i < 2; i += 1) { const part = i ? g.tip : g.blade; save(part); part.entity.setLocalScale(hs, hs, bs); part.entity.setLocalPosition(0, 0, HILT_END * (bs - hs)); part.entity.setLocalRotation(IDENT); }
-      save(g.hilt); g.hilt.entity.setLocalScale(hs, hs, hs); g.hilt.entity.setLocalPosition(0, 0, 0); g.hilt.entity.setLocalRotation(IDENT);
-      placeChild(g.glbSlot, IDENT, 1, false);
-    } else placeChild(g.glbSlot, IDENT, Math.min(s, h), true); // parts not found: shrink the whole saber toward the hand
+    if (g.blade) { placeChild(g.glbSlot, IDENT, hs, true); bladeLength(g.blade, bs); }
+    else placeChild(g.glbSlot, IDENT, Math.min(s, h), true); // blade not found: shrink the whole saber toward the hand
     if (g.glowSlot) {
       const gs = g.glowSlot; save(gs);
       // The halo cylinder lies along pose-local +X (game: middle 0.48, length 0.60, from the hilt end).
-      const start = (gs.pos.x - gs.scale.y / 2) * hs, length = atLeast(gs.scale.y * bs);
-      pos.set(start + length / 2, gs.pos.y, gs.pos.z); correction.transformVector(pos, pos); pos.mulScalar(ratio).add(offset); gs.entity.setLocalPosition(pos);
+      const start = (gs.pos.x - gs.scale.y / 2) * hs, length = atLeast(gs.scale.y * bs * hs);
+      pos.set(start + length / 2, gs.pos.y * hs, gs.pos.z * hs); correction.transformVector(pos, pos); pos.mulScalar(ratio).add(offset); gs.entity.setLocalPosition(pos);
       rot.mul2(correction, gs.rot); gs.entity.setLocalRotation(rot);
       gs.entity.setLocalScale(atLeast(gs.scale.x * hs) * ratio, length * ratio, atLeast(gs.scale.z * hs) * ratio);
     }
@@ -181,20 +206,21 @@ export function createSwapAnimator({ pc, app, renderer }) {
   // ---- the transition -----------------------------------------------------------------------------
   const tr = { active: false, from: /** @type {"flow"|"boxing"} */ ("flow"), to: /** @type {"flow"|"boxing"} */ ("boxing"), animation: "retract", durationMs: 300,
     startMs: 0, inStartMs: 0, inSeenMs: 0, endedMs: 0 };
-  const debug = { frames: 0, maxApplyMs: 0, lastApplyMs: 0, forcedFrames: 0, newShownAfterMs: -1, partsFound: false, transitions: 0, endedBy: "" };
+  const debug = { frames: 0, maxApplyMs: 0, lastApplyMs: 0, forcedFrames: 0, newShownAfterMs: -1, bladeFound: false, transitions: 0, endedBy: "" };
 
   /** Draw the leaving set at progress u (0 shown, 1 gone). It is drawn even after the game stopped drawing it. @param {any} r @param {Gear} g @param {number} u */
   function out(r, g, u) {
     const role = g.role, drawn = live[g.mode][role];
     if (!drawn) {
-      if (u >= 1 || !haveRootRot[g.mode][role]) return;
+      if (u >= 1 || !leavingRecent[role]) return;
       // The game now draws the other set on this wrist (or nothing, during its pause): draw this one too, with its last own pose.
       save(g.rootSlot); g.root.enabled = true; save(g.glbSlot); g.glb.enabled = true;
       if (g.glowSlot) { save(g.glowSlot); g.glow.enabled = true; }
       // child' = inverse(root now) x (root as this set last had it) x child, in world space, for uniformly scaled roots.
       const nowScale = Math.abs(g.root.getScale().x) || 1;
       correction.copy(g.root.getRotation()).invert();
-      offset.sub2(lastRootPos[g.mode][role], g.root.getPosition()); correction.transformVector(offset, offset); offset.mulScalar(1 / nowScale);
+      // Its last own position, moved as far as the hand has moved since the new set appeared.
+      pos.add2(lastRootPos[g.mode][role], moved[role]); offset.sub2(pos, g.root.getPosition()); correction.transformVector(offset, offset); offset.mulScalar(1 / nowScale);
       correction.mul(lastRootRot[g.mode][role]); ratio = lastRootScale[g.mode][role] / nowScale;
       debug.forcedFrames += 1;
     } else { correction.copy(IDENT); offset.set(0, 0, 0); ratio = 1; }
@@ -228,14 +254,20 @@ export function createSwapAnimator({ pc, app, renderer }) {
   app.on("prerender", () => {
     const r = renderer();
     if (!r?.equipmentPools) return;
-    const t0 = performance.now();
+    const t0 = performance.now(); frameCount += 1;
     // What did the game draw this frame? Keep each set's own wrist rotation while it is drawn.
     for (let mi = 0; mi < 2; mi += 1) for (let ri = 0; ri < 2; ri += 1) {
       const mode = MODES[mi], role = ROLES[ri], g = gear(r, mode, role), drawn = Boolean(g && g.root.enabled && g.glb.enabled);
       live[mode][role] = drawn;
-      if (drawn && g) { lastRootRot[mode][role].copy(g.root.getRotation()); lastRootPos[mode][role].copy(g.root.getPosition()); lastRootScale[mode][role] = Math.abs(g.root.getScale().x) || 1; haveRootRot[mode][role] = true; }
+      if (drawn && g) { lastRootRot[mode][role].copy(g.root.getRotation()); lastRootPos[mode][role].copy(g.root.getPosition()); lastRootScale[mode][role] = Math.abs(g.root.getScale().x) || 1; lastDrawnFrame[mode][role] = frameCount; }
     }
     if (!tr.active) return;
+    for (let ri = 0; ri < 2; ri += 1) {
+      const role = ROLES[ri], g = live[tr.to][role] ? gears[tr.to][role] : null;
+      if (!g) continue; // nothing new drawn on this wrist yet (or during the pause): keep the last movement
+      if (!haveMoveFrom[role]) { moveFrom[role].copy(g.root.getPosition()); haveMoveFrom[role] = true; }
+      moved[role].sub2(g.root.getPosition(), moveFrom[role]);
+    }
     const D = tr.durationMs, u = clamp01((t0 - tr.startMs) / (OUT * D));
     if (!tr.inSeenMs && (live[tr.to].left_wrist || live[tr.to].right_wrist)) {
       // The game draws the new set from this frame: it arrives on its own schedule, or from now if the switch took longer.
@@ -248,7 +280,7 @@ export function createSwapAnimator({ pc, app, renderer }) {
       // At v = 1 every animation draws the set exactly as the game does, so the last frames settle cleanly.
       const coming = gear(r, tr.to, role); if (coming && live[tr.to][role]) arrive(r, coming, v);
     }
-    debug.frames += 1; debug.partsFound = Boolean(gears.flow.left_wrist?.blade && gears.flow.left_wrist?.tip && gears.flow.left_wrist?.hilt);
+    debug.frames += 1; debug.bladeFound = Boolean(gears.flow.left_wrist?.blade && gears.flow.right_wrist?.blade);
     debug.lastApplyMs = performance.now() - t0; if (debug.lastApplyMs > debug.maxApplyMs) debug.maxApplyMs = debug.lastApplyMs;
     if (u >= 1 && v >= 1) finish(r, "done");
     else if (!tr.inSeenMs && t0 - tr.startMs > GIVE_UP_MS) finish(r, "new equipment never drawn");
@@ -261,6 +293,10 @@ export function createSwapAnimator({ pc, app, renderer }) {
       const r = renderer(); finish(r, "replaced");
       const now = performance.now();
       Object.assign(tr, { active: true, from, to, animation, durationMs, startMs: now, inStartMs: now + IN_AT * durationMs, inSeenMs: 0 });
+      for (const role of ROLES) {
+        leavingRecent[role] = frameCount - lastDrawnFrame[from][role] <= RECENT_FRAMES;
+        haveMoveFrom[role] = false; moved[role].set(0, 0, 0);
+      }
       debug.maxApplyMs = 0; debug.forcedFrames = 0; debug.frames = 0; debug.newShownAfterMs = -1; debug.endedBy = ""; debug.transitions += 1;
     },
     get active() { return tr.active; },

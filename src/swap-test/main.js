@@ -2,7 +2,8 @@
 // Equipment swap transition tester (aerobeat-web-assembly-tfu67). The real game plays a generated beat inside
 // the real menu world with the real Flow sabers or Boxing gloves. Swap (or Auto swap) changes mode through the
 // game's own paused chart change, at once; one of three transitions is drawn over the game's equipment while it
-// happens (animator.js, presentation only). Mouse: one hand follows the mouse (simulated webcam landmarks).
+// happens (animator.js, presentation only). The game's own pause/resume makes its 3-2-1 countdown flash during
+// each swap (shortened here to a few milliseconds); that is the game, not the transition. Mouse: one hand follows the mouse (simulated webcam landmarks).
 // Webcam: the real camera with the game's T-pose calibration. VR: hosted VR play in the menu's XR session.
 import "./isolate.js";
 import "../index.js";
@@ -21,7 +22,7 @@ import { SWAP_ANIMATIONS, SWAP_ANIMATION_NAMES, SWAP_RANGES, defaultSwapSettings
 
 /* global __AEROBEAT_THEME_KITS__ */
 const MODE_NAMES = { flow: "Flow sabers", boxing: "Boxing gloves" };
-const ANIMATION_HELP = /** @type {Record<string,string>} */ ({ retract: "The blade slides into the hilt while the glove grows from the fist, and back.",
+const ANIMATION_HELP = /** @type {Record<string,string>} */ ({ retract: "The blade slides into the hilt and the hilt shrinks into the hand; the glove grows from the fist, and back.",
   glow: "The old equipment flashes bright and fades; the new one fades in from a flash.", spin: "The old equipment scales out with a slight spin; the new one scales in." });
 const state = { input: /** @type {"vr"|"webcam"|"mouse"} */ ("mouse"), status: "Starting…", swaps: 0, lastSwapMs: 0 };
 const settings = defaultSwapSettings();
@@ -215,10 +216,12 @@ function swap() {
   redrawAll();
   return true;
 }
-// Auto swap: every few seconds while a run is playing.
+// Auto swap: every few seconds while a run is playing, never sooner than the transition plus the swap itself.
+const SWAP_DELAY_MS = 1000;
 setInterval(() => {
   if (!settings.autoSwap.enabled || busy || session().state !== "playing" || !(game.hostedFlat || game.hostedVr)) return;
-  if (performance.now() - state.lastSwapMs >= settings.autoSwap.everyMs) swap();
+  const every = Math.max(settings.autoSwap.everyMs, settings.durationsMs[settings.animation] + SWAP_DELAY_MS);
+  if (performance.now() - state.lastSwapMs >= every) swap();
 }, 100);
 // VR: the right controller's A button swaps too.
 let aHeld = false;
@@ -357,9 +360,12 @@ function build() {
   helpLine = add("swap-help", left, y, inner, helpH, (c, w, h) => fitText(c, helpText, w / 2, h / 2 + m.TEXT_MIN * .36,
     { size: m.TEXT_MIN, weight: helpText === IDLE_HELP ? 400 : 700, align: "center", color: helpText === IDLE_HELP ? palette.mutedText : palette.text, max: w - 16 }));
   y += helpH + g;
-  helpFor.set(add("swap-download", left, y, thirdW, k, button("Download JSON"), download), () => "Save these settings to equipment-swap-tuning.json.");
-  helpFor.set(add("swap-load", left + thirdW + g, y, thirdW, k, button("Load JSON"), loadSettings), () => "Load settings saved with Download JSON.");
-  helpFor.set(add("swap-reset", left + 2 * (thirdW + g), y, thirdW, k, button("Reset"), resetSettings), () => "Put every setting back to its default.");
+  // Files need the desktop browser: in VR only Reset is shown.
+  if (!vr) {
+    helpFor.set(add("swap-download", left, y, thirdW, k, button("Download JSON"), download), () => "Save these settings to equipment-swap-tuning.json.");
+    helpFor.set(add("swap-load", left + thirdW + g, y, thirdW, k, button("Load JSON"), loadSettings), () => "Load settings saved with Download JSON.");
+  }
+  helpFor.set(add("swap-reset", vr ? left : left + 2 * (thirdW + g), y, vr ? inner : thirdW, k, button("Reset"), resetSettings), () => "Put every setting back to its default.");
   if (vr) {
     pose = worldPose(parts, cx, cy, W, H, depth);
     offGrab = menu.xr.onGrab((/** @type {any} */ o, /** @type {any} */ d, /** @type {unknown} */ src) => pose.grab(o, d, src));
@@ -403,13 +409,16 @@ function worldPose(/** @type {any[]} */ list, /** @type {number} */ cx, /** @typ
     return head.clone().add(h.right.clone().mulScalar(offset.right)).add(h.ahead.clone().mulScalar(offset.ahead)).add(new pc.Vec3(0, offset.up, 0));
   };
   place(at(readPose() ?? DEFAULT_POSE));
+  // Ray against the panel, per frame for each controller: scratch only. The returned point is copied by grab().
+  const FACE = new pc.Vec3(0, 0, 1), n = new pc.Vec3(), toCentre = new pc.Vec3(), hitP = new pc.Vec3(), unturn = new pc.Quat(), hit = { t: 0, p: hitP };
   const meet = (/** @type {any} */ o, /** @type {any} */ d) => {
-    const n = rotation.transformVector(new pc.Vec3(0, 0, 1), new pc.Vec3()), dn = d.dot(n);
+    rotation.transformVector(FACE, n); const dn = d.dot(n);
     if (Math.abs(dn) < 1e-6) return null;
-    const t = centre.clone().sub(o).dot(n) / dn;
+    const t = toCentre.sub2(centre, o).dot(n) / dn;
     if (!(t > 0)) return null;
-    const p = rotation.clone().invert().transformVector(d.clone().mulScalar(t).add(o).sub(centre), new pc.Vec3());
-    return Math.abs(p.x) > half.x || Math.abs(p.y) > half.y ? null : { t, p };
+    hitP.copy(d).mulScalar(t).add(o).sub(centre); unturn.copy(rotation).invert().transformVector(hitP, hitP);
+    if (Math.abs(hitP.x) > half.x || Math.abs(hitP.y) > half.y) return null;
+    hit.t = t; return hit;
   };
   /** @type {{source:unknown,distance:number,hold:any}|null} */ let drag = null;
   const api = {
@@ -455,7 +464,7 @@ function panelEngaged() {
   if (parts.some((it) => it.target?.hover)) return true;
   if (xrOn()) return Boolean(pose && (pose.dragging || menu.app.xr.input.inputSources.some((/** @type {any} */ src) => { const ray = menu.xr.ray(src); return ray && pose.hits(ray.o, ray.d); })));
   if (!pointer) return false;
-  const box = panelBox();
+  const box = panelBoxThisFrame();
   return Boolean(box && pointer.x >= box.left && pointer.x <= box.right && pointer.y >= box.top && pointer.y <= box.bottom);
 }
 let modeShown = "";
@@ -491,10 +500,25 @@ menu.app.on("prerender", () => {
 // Flat: drag the grip bar to move the panel; the press never reaches the menu's click or drag verbs.
 const OFFSET_KEY = "aerobeat.swapTestPanelFlatOffset";
 const flatOffset = (() => { try { const o = JSON.parse(localStorage.getItem(OFFSET_KEY) ?? "null"); return o && Number.isFinite(o.x) && Number.isFinite(o.y) ? { x: o.x, y: o.y } : { x: 0, y: 0 }; } catch { return { x: 0, y: 0 }; } })();
-function panelBox() {
-  const screen = menu.hands.targetsOnScreen(), boxes = parts.map((it) => screen[it.id]).filter(Boolean);
-  if (!boxes.length) return null;
-  return { left: Math.min(...boxes.map((b) => b.left)), right: Math.max(...boxes.map((b) => b.right)), top: Math.min(...boxes.map((b) => b.top)), bottom: Math.max(...boxes.map((b) => b.bottom)) };
+/** The panel's screen box (a fresh object; for drags and resizes). */
+function panelBox() { const b = measurePanel(); return b ? { ...b } : null; }
+/** The same box, measured at most once per frame into one reused object (the per-frame hover checks). */
+const frameBox = { left: 0, right: 0, top: 0, bottom: 0 };
+let frameBoxAt = -1, frameBoxOk = false;
+function panelBoxThisFrame() {
+  if (frameBoxAt !== menu.app.frame) { frameBoxAt = menu.app.frame; frameBoxOk = measurePanel() !== null; }
+  return frameBoxOk ? frameBox : null;
+}
+function measurePanel() {
+  const screen = menu.hands.targetsOnScreen();
+  let any = false;
+  for (let i = 0; i < parts.length; i += 1) {
+    const b = screen[parts[i].id]; if (!b) continue;
+    if (!any) { frameBox.left = b.left; frameBox.right = b.right; frameBox.top = b.top; frameBox.bottom = b.bottom; any = true; continue; }
+    if (b.left < frameBox.left) frameBox.left = b.left; if (b.right > frameBox.right) frameBox.right = b.right;
+    if (b.top < frameBox.top) frameBox.top = b.top; if (b.bottom > frameBox.bottom) frameBox.bottom = b.bottom;
+  }
+  return any ? frameBox : null;
 }
 const clampOffset = (/** @type {{left:number,right:number,top:number,bottom:number}} */ box, /** @type {{x:number,y:number}} */ from, /** @type {{x:number,y:number}} */ to) => {
   const w = canvas.clientWidth, h = canvas.clientHeight, base = { left: box.left - from.x, right: box.right - from.x, top: box.top - from.y, bottom: box.bottom - from.y };
