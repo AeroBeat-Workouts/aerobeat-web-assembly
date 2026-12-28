@@ -2,9 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createLockedProductionCvService, createLockedVideoFrameSource } from '../src/production-cv-service.js';
 
-for (const [width,height,w,h] of [[640,360,480,270],[720,1280,270,480],[320,240,320,240]]) {
-  test(`worker input ${width}x${height} keeps aspect and normalized landmarks`, async t => {
-    const {adapter,video,doc,pending,start,tick,cv} = fixture(t);
+for (const [width,height,w,h,cap] of [[640,360,480,270],[720,1280,270,480],[320,240,320,240],
+  ...[128,192,256,320,384,480,512,640].map(n => [1280,720,n,n*9/16,n]), [1280,720,1280,720,Infinity]]) {
+  test(`worker input ${width}x${height} at ${cap ?? 'default'} keeps aspect and normalized landmarks`, async t => {
+    const {adapter,video,doc,pending,start,tick,cv} = fixture(t,cap);
     video.videoWidth = width; video.videoHeight = height;
     const canvas = {}, draws = [];
     doc.createElement = () => ({getContext:()=>({canvas,drawImage:(...args)=>draws.push(args)})});
@@ -19,8 +20,8 @@ for (const [width,height,w,h] of [[640,360,480,270],[720,1280,270,480],[320,240,
     const pose = {landmarks:[{x:.1,y:.8}]};
     resolve(pose); await tick(0);
     assert.equal(cv.getLatestPoseFrame(),pose);
-    assert.equal(cv.getStatus().resizePath,width===w ? 'none' : 'canvas-480');
-    video.videoWidth = 320; video.videoHeight = 240;
+    assert.equal(cv.getStatus().resizePath,width===w ? 'none' : `canvas-${cap ?? 480}`);
+    video.videoWidth = 128; video.videoHeight = 96;
     video.callback(); await tick(67);
     assert.equal(cv.getStatus().resizePath,'none');
   });
@@ -70,7 +71,7 @@ for (const reason of ['stop','detection error']) {
   });
 }
 
-function fixture(t) {
+function fixture(t, cvEdge) {
   t.mock.timers.enable({apis:['setTimeout','Date']});
   class Video {
     readyState = 2; videoWidth = 640; videoHeight = 360;
@@ -88,7 +89,7 @@ function fixture(t) {
       return new Promise((resolve,reject) => pending.push({frame, options, resolve, reject, start:Date.now()}));
     }
   };
-  const cv = createLockedProductionCvService({poseAdapter:adapter, now:Date.now});
+  const cv = createLockedProductionCvService({poseAdapter:adapter, cvEdge, now:Date.now});
   t.after(() => cv.stop());
   return {video, doc, adapter, pending, cv, start:()=>cv.start(createLockedVideoFrameSource(video, {})),
     async tick(ms) { t.mock.timers.tick(ms); await new Promise(resolve => setImmediate(resolve)); }};

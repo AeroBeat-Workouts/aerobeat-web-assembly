@@ -124,6 +124,8 @@ const pickerStorage = () => { try { return globalThis.localStorage ?? null; } ca
 /** @typedef {import("./catalog.js").CatalogPlaylist} CatalogPlaylist */
 
 const game = /** @type {HTMLElement & Record<string, any>} */ (document.querySelector("aero-game"));
+import { mountCvReadout } from '../cv-edge.js';
+mountCvReadout(() => game.graph?.cv);
 const layer = /** @type {HTMLElement} */ (document.getElementById("menu"));
 const note = /** @type {HTMLElement} */ (document.getElementById("menu-status"));
 const backButton = /** @type {HTMLButtonElement} */ (document.getElementById("back-to-menu"));

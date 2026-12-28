@@ -4,9 +4,9 @@
 
 /**
  * Narrow live-camera CPU-WASM worker CV service used by the product root. It
- * caps worker input at a 480px long edge without cropping or mirroring.
+ * defaults to a 480px worker input long edge without cropping or mirroring.
  *
- * @param {{poseAdapter?:AeroPoseAdapter,createPoseAdapter?:()=>Promise<AeroPoseAdapter>,submissionCadenceTargetFps?:number,now?:()=>number}} options
+ * @param {{cvEdge?:number,poseAdapter?:AeroPoseAdapter,createPoseAdapter?:()=>Promise<AeroPoseAdapter>,submissionCadenceTargetFps?:number,now?:()=>number}} options
  */
 export function createLockedProductionCvService(options) {
   let adapter = options.poseAdapter;
@@ -21,6 +21,8 @@ export function createLockedProductionCvService(options) {
   let nextAllowed = 0;
   let lastMediaTime = NaN;
   let resizePath = 'none';
+  const limit = options.cvEdge ?? 480;
+  let dimensions = {};
   const interval = Math.ceil(1000 / targetFps);
   let activeSource = null;
   /** @type {CanvasRenderingContext2D|null} */ let scaler = null;
@@ -121,7 +123,7 @@ export function createLockedProductionCvService(options) {
     getLatestPoseFrame() { return latestPoseFrame; },
     getPerformanceSample() {
       const execution = validateLockedExecutionTelemetry(adapter?.getExecutionTelemetry?.());
-      return Object.freeze({ running:lifecycleState === "running", submittedFrameCount, poseFrameCount, runtimeInferenceDurationMs:finiteDuration(execution?.runtimeInferenceDurationMs), estimateDurationMs:finiteDuration(execution?.estimateDurationMs) });
+      return Object.freeze({ ...dimensions, running:lifecycleState === "running", submittedFrameCount, poseFrameCount, runtimeInferenceDurationMs:finiteDuration(execution?.runtimeInferenceDurationMs), estimateDurationMs:finiteDuration(execution?.estimateDurationMs) });
     },
     getStatus() {
       validateLockedExecutionTelemetry(adapter?.getExecutionTelemetry?.());
@@ -169,19 +171,21 @@ export function createLockedProductionCvService(options) {
       const worker = adapter.getExecutionStatus?.().mode === 'worker';
       let input = video, frameWidth = source.frameWidth(), frameHeight = source.frameHeight();
       const edge = Math.max(video.videoWidth, video.videoHeight);
-      if (worker && edge > 480) {
+      if (worker && edge > limit) {
         scaler ??= document.createElement('canvas').getContext('2d', {alpha:false});
         if (scaler) {
-          frameWidth = Math.max(1, Math.round(video.videoWidth * 480 / edge));
-          frameHeight = Math.max(1, Math.round(video.videoHeight * 480 / edge));
+          frameWidth = Math.max(1, Math.round(video.videoWidth * limit / edge));
+          frameHeight = Math.max(1, Math.round(video.videoHeight * limit / edge));
           input = scaler.canvas;
           if (input.width !== frameWidth) input.width = frameWidth;
           if (input.height !== frameHeight) input.height = frameHeight;
           scaler.drawImage(video, 0, 0, frameWidth, frameHeight);
         }
       }
-      resizePath = input === video ? 'none' : 'canvas-480';
+      resizePath = input === video ? 'none' : `canvas-${limit}`;
       const frameSource = worker ? createTransferFrame(input, timestampMs) : input;
+      if (worker) dimensions = { sourceWidth: video.videoWidth, sourceHeight: video.videoHeight,
+        transferWidth: frameSource.displayWidth, transferHeight: frameSource.displayHeight };
       const frame = await enqueueAdapter(() => adapter.estimateNormalizedPoseFrame(frameSource, { sourceId: source.sourceId, timestampMs, mirrored: source.mirrored, flipHorizontal: false, frameWidth, frameHeight }));
       validateLockedExecutionTelemetry(adapter?.getExecutionTelemetry?.());
       if (token !== generation || lifecycleState !== "running") return;
@@ -294,6 +298,7 @@ export function createLockedProductionCvService(options) {
   function stopTimer() {
     lastMediaTime = NaN;
     resizePath = 'none';
+    dimensions = {};
     scaler = null;
     cancelWake();
     globalThis.document?.removeEventListener?.('visibilitychange', visibilityChanged);

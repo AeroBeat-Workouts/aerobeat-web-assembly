@@ -8,6 +8,7 @@ import { createAeroBodyGridService } from "@aerobeat/web-input";
 import { createAeroPlayCanvasRenderer } from "@aerobeat/web-renderer";
 import { createAeroBeatSaverVendorService } from "@aerobeat/web-vendor-beatsaver";
 import { createBrowserVideoMediaFacade } from "@aerobeat/web-video";
+import { cvExperiment } from './cv-edge.js';
 import { createLockedProductionCvService } from "./production-cv-service.js";
 import { createPrivateGameplayCvService } from "./private-gameplay-cv.js";
 import { tapGameplayCoordinator } from "./xr-capture.js";
@@ -89,7 +90,7 @@ export function createAeroGameServiceGraph(options = {}) {
     new URLSearchParams(globalThis.location.search).get("forceGpuInitFail") === "1";
   const cv = candidate
     ? createPrivateGameplayCvService({ qaGpuInitFailure })
-    : createLockedProductionCvService({ createPoseAdapter: () => createLockedProductionPoseAdapter(), submissionCadenceTargetFps: 15 });
+    : createLockedProductionCvService({ cvEdge: cvExperiment.edge, createPoseAdapter: () => createLockedProductionPoseAdapter(), submissionCadenceTargetFps: 15 });
   return Object.freeze({
     instanceId,
     vendor: privateBeatSaverAccess || publicFriendGame
