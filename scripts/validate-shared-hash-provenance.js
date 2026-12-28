@@ -50,15 +50,20 @@ for (const [name, mutate] of [
 const packageJson = JSON.parse(readFileSync(resolve(root, "package.json"), "utf8"));
 const packageLock = JSON.parse(readFileSync(resolve(root, "package-lock.json"), "utf8"));
 assert.match(packageJson.version, /^\d+\.\d+\.\d+$/u, "package version must be semver");
-assert.equal(packageJson.dependencies["@aerobeat/web-hash"], "file:../aerobeat-web-hash");
-assert.equal(packageLock.packages[""].dependencies["@aerobeat/web-hash"], "file:../aerobeat-web-hash");
-assert.equal(packageLock.packages["../aerobeat-web-hash"].name, "@aerobeat/web-hash");
-assert.deepEqual(packageLock.packages["../aerobeat-web-hash"].dependencies, undefined);
-assert.equal(packageLock.packages["node_modules/@aerobeat/web-hash"].resolved, "../aerobeat-web-hash");
+const hashSnapshot = ".tmp/theme-snapshots/aerobeat-web-hash";
+assert.equal(packageJson.dependencies["@aerobeat/web-hash"], `file:${hashSnapshot}`);
+assert.equal(packageLock.packages[""].dependencies["@aerobeat/web-hash"], `file:${hashSnapshot}`);
+assert.equal(packageLock.packages[hashSnapshot].name, "@aerobeat/web-hash");
+assert.deepEqual(packageLock.packages[hashSnapshot].dependencies, undefined);
+assert.equal(packageLock.packages["node_modules/@aerobeat/web-hash"].resolved, hashSnapshot);
 assert.equal(packageLock.packages["node_modules/@aerobeat/web-hash"].link, true);
 const installedHash = resolve(root, "node_modules", "@aerobeat", "web-hash");
 assert.equal(lstatSync(installedHash).isSymbolicLink(), true, "assembly hash dependency must be a committed file link");
-assert.equal(realpathSync(installedHash), resolve(parent, "aerobeat-web-hash"));
+assert.equal(realpathSync(installedHash), resolve(root, hashSnapshot));
+// The installed snapshot must carry the same hash implementation as the pinned supplier.
+for (const file of ["package.json", "src/index.d.ts", "src/index.js"]) {
+  assert.deepEqual(readFileSync(resolve(installedHash, file)), readFileSync(resolve(parent, "aerobeat-web-hash", file)), `Hash snapshot drift: ${file}`);
+}
 
 const provenance = readReleaseDependencyProvenance(root);
 assert.equal(provenance.length, releaseDependencyPins.length);
