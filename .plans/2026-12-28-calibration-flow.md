@@ -1,0 +1,11 @@
+# Calibration flow — Dec 28
+
+Owner: pico/session-4e2252c4-e0db-4ca7-acbe-f683be732275. After P1 installs, start with 6wvii (#2519), then l9h7v (#2521), then 9n8ib (#2520). No installation without bb75 GO through 81cf. No release changes.
+
+First capture blocked XR and synthetic signed-in account 503 on the unchanged local game to establish notice placement. Prepare checks while the P1 proof waits. No real credentials. QA worker 89815272-7483-4c31-9ac6-e70ce53d8653 verified running at 12:55 PM ET: adapt the existing local browser check for both failures. Lead owns execution and screenshots.
+
+1. 6wvii: use the three exact headset prompts from the ticket. Remove the remeasure suffix and the blocked webcam privacy line. Keep quick restores silent; delay the tracking notice about one second. Hold fresh completion about one second, then fade the panel before Home on VR, AR and webcam. Preserve webcam pose wording and controller logic.
+2. l9h7v: allow free AR including surroundings. Remove network waits between calibration and Home. Keep account rights checks at Add Song, per-upload attestations and unrelated Pro protections.
+3. 9n8ib: keep failure reason, Retry and Back inside the calibration panel until acted on. Exercise blocked entry, unavailable cameras and model failures.
+
+Update README and focused tests. Verify local IWER and desktop/phone flows with timing and screenshots, request fresh review, then verify Latest after integration. Record actual results separately from source tests.
