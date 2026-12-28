@@ -1,6 +1,8 @@
 # Latest shared-screen release candidate
 
-**Dec 27, 8:07 PM ET — Both Handle fixes installed on Latest Game.** After 9d8e’s simulated-headset pass and bb75 approval, Assembly advanced to 2c5a7b57c (BGbd87x8). The reviewed UI stayed at 652224147. UI main differs only by the u7yi test. All four served files matched, the pause cleared and the temporary Chip copy was removed. See `.review/font27/signup27/edge.log`. Next: 9d8e verifies Back and re-entry on installed Latest. bb75 approved one Boxing beat-line test copy (eh6w4) after 9d8e rebases onto 2c5a7b57c. Use Chip slot 2 below load 8. No Boxing install authorized.
+**Dec 27, 8:07 PM ET — Both Handle fixes installed on Latest Game.** After 9d8e’s simulated-headset pass and bb75 approval, Assembly advanced to 2c5a7b57c (BGbd87x8). The reviewed UI stayed at 652224147. UI main differs only by the u7yi test. All four served files matched, the pause cleared and the temporary Chip copy was removed. See `.review/font27/signup27/edge.log`. At 8:12 PM ET, 9d8e confirmed both installed fixes in a simulated headset and closed 2cdmt and 6xrhs. Back opened Birthday after exiting VR while typing. Re-entering VR reopened Handle with an empty field, so the name must be retyped. No physical headset was checked.
+
+Next: finish one Boxing beat-line test copy (eh6w4) on Chip slot 2 below load 8. The rebased 1cf60c744 has the same patch as 19c00ad08 and directly follows 2c5a7b57c. The load guard interrupted transfer after 20 of 21 packages. Resume only Assembly via `.review/beat27/resume.sh` when capacity returns. No Boxing install authorized.
 
 **Dec 27, 7:38 PM ET — Full-grid one-handed play (umq) passed installed verification.** At 7:22 PM ET Latest Game switched to fdVKoLnE (Assembly f01c8ee0e, Content 86808b69d, UI 652224147, renderer aaac425af). Applying the grid change on top of the hand correction retained t40nt.1 and the Mixed camera easing. No calibration change shipped.
 
