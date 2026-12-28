@@ -193,7 +193,9 @@ for(const activeHand of ['left','right'])test(`explicit webcam ${activeHand} hal
   const measured=h.game.getBodyCalibrationSnapshot();
   assert.equal(measured.status,'measured');assert.equal(measured.tracking,true);assert.equal(measured.fresh,true);
   assert.ok(isBodyMetricsProfile(measured.measuredProfile));assert.equal(h.game.workoutModifiers.oneHanded,other);
-  await h.game.cancelBodyCalibration();assert.equal(h.game.restoreBodyCalibrationForPlay(),true,'presong restore checks unchanged workout, not measurement arm');
+  await h.game.cancelBodyCalibration();
+  h.input.setActiveHand(other);
+  assert.equal(h.game.restoreBodyCalibrationForPlay(),false,'the other arm was not measured');
 });
 
 for (const hand of ['left','right']) test(`Preview ${hand} can use the same arm measured before selecting the workout`,async t=>{
@@ -202,6 +204,8 @@ for (const hand of ['left','right']) test(`Preview ${hand} can use the same arm 
   for(let n=0;n<=2000;n+=250)tick(n,frame(n,{tpose:true,full:true}));
   assert.equal(game.getBodyCalibrationSnapshot().status,'measured');
   await game.cancelBodyCalibration();
+  input.setActiveHand(null);
+  assert.equal(game.restoreBodyCalibrationForPlay(),false,'two-handed Play needs both arms');
   game.workoutModifiers={...defaultWorkoutModifiers,oneHanded:hand};
   input.setActiveHand(hand);
   assert.equal(game.restoreBodyCalibrationForPlay(),true);
