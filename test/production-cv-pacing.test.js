@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createLockedProductionCvService, createLockedVideoFrameSource } from '../src/production-cv-service.js';
 
 for (const [width,height,w,h,cap] of [[640,360,480,270],[720,1280,270,480],[320,240,320,240],
-  ...[128,192,256,320,384,480,512,640].map(n => [1280,720,n,n*9/16,n]), [1280,720,1280,720,Infinity]]) {
+  ...[64,128,192,256,320,384,480,512,640].map(n => [1280,720,n,n*9/16,n]), [1280,720,1280,720,Infinity]]) {
   test(`worker input ${width}x${height} at ${cap ?? 'default'} keeps aspect and normalized landmarks`, async t => {
     const {adapter,video,doc,pending,start,tick,cv} = fixture(t,cap);
     video.videoWidth = width; video.videoHeight = height;
@@ -29,7 +29,8 @@ for (const [width,height,w,h,cap] of [[640,360,480,270],[720,1280,270,480],[320,
     resolve(pose); await tick(0);
     assert.equal(cv.getLatestPoseFrame(),pose);
     assert.equal(cv.getStatus().resizePath,width===w ? 'none' : `canvas-${cap ?? 480}`);
-    video.videoWidth = 128; video.videoHeight = 96;
+    video.videoWidth = Math.min(128, cap ?? 480);
+    video.videoHeight = video.videoWidth * 3 / 4;
     video.callback(); await tick(67);
     assert.equal(cv.getStatus().resizePath,'none');
   });
