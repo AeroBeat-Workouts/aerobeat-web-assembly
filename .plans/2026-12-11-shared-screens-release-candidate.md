@@ -1,6 +1,10 @@
 # Latest shared-screen release candidate
 
-**Current — December 28, 3:02 PM ET.** Create installed on Latest Game 572e297f4 after UI main a1b7375. All six edge files matched (`.review/cal28dm/create/edge.log`), pause cleared and notices sent. c5fe has installed account 3 QA. Flow a478cd636 built DjdE9J5y on Chip slot 1 with 95/95 calibration tests passing. 4e22 has the stage for fresh QA. Provide separate 7gudf #2534 test builds e434a0fe vs 572e297f to 9d8e; do not install those.
+**Current — December 28, 3:19 PM ET.** Hold Create for c5fe’s check of the same upload after a readiness timeout. Playlist and phone passed. Flow staged GO: both portrait starts, seven screenshots and two traces reviewed, 355 files matched and preflight passed. Install after Create clearance and 4a82 notice. The 7gudf comparison pair was delivered to 9d8e, not installed.
+
+Account links-off stage CQeyVhPy (6f853b012 / 819fdec4) passed UI API and five focused suites 75/75. a1c9 has flat and VR QA. No Account GO. The additional Round 5 suite had 154 failures at an absent XR readout binding. A separate mp25v test-only copy with readout and offline defaults improved the combined run from 85/239 to 160/239; missing network and weight bindings and other failures remain. See `.review/cal28dm/invite-{28,fixture1,fixture2,direct-28}.log`. No product pin change.
+
+**Create install — 3:02 PM ET.** Create installed on Latest Game 572e297f4 after UI main a1b7375. All six edge files matched (`.review/cal28dm/create/edge.log`), pause cleared and notices sent. c5fe has installed account 3 QA. Flow a478cd636 built DjdE9J5y on Chip slot 1 with 95/95 calibration tests passing. 4e22 has the stage for fresh QA. Provide separate 7gudf #2534 test builds e434a0fe vs 572e297f to 9d8e; do not install those.
 
 **Previous R5 — 2:41 PM ET.** Latest Game a85497210 / UI main 1549ef57. Fresh staged review confirmed both inline worker paths and all 155 distinct next-song passes across retries. Installed D3_r-I_k and j9AxCx1J; all six edge files HTTP 200 and identical (`.review/cal28dm/r5/edge.log`). Pause cleared, 4a82 notified before and after, bb75 notified. 9d8e cleared the installed build in simulated VR using a stand-in account API: both workers answered 2/2, song two played and no page errors occurred. This is not a headset result. Keep the mp25v unit checkout.
 
