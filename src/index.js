@@ -4394,8 +4394,8 @@ export class AeroGame extends HTMLElement {
     let readinessOwner = null;
     try {
       graph.renderer.startHostedFlat({ onFrame: () => { if (active()) this.runHostedFlatFrame(graph, generation); } });
-      owner.disposeFloorJoin = attachPortraitFloorJoin(graph.renderer);
       owner.portraitCamera = attachPortraitCamera(graph.renderer);
+      owner.disposeFloorJoin = attachPortraitFloorJoin(graph.renderer, owner.portraitCamera);
       let target = wanted;
       if (map) {
         target = await this.prepareBeatSaverById(map.id, { signal, onProgress: options.onProgress });
@@ -4613,6 +4613,7 @@ export class AeroGame extends HTMLElement {
         const keepScene = reason === "completed" && Boolean(this.hostedVr && this.hostedContinuationFeedback);
         // An estimated body is not a calibration to keep, but the visible scene must stay where it is.
         this.hostedVrPlacement = keepScene && presentation ? { session: xrSession, body: presentation.body, mode: presentation.mode, frameCalibration: presentation.frameCalibration } : null;
+        this.hostedFlat?.portraitCamera?.update(false);
         this.graph?.renderer.parkHosted?.({ keepScene });
         this.releaseHostedVr();
         this.dispatchEvent(new CustomEvent("aerobeat-hosted-play-end", { detail: { reason, summary, ...(flat ? { hosted: "flat" } : {}) } }));
@@ -5704,6 +5705,7 @@ export class AeroGame extends HTMLElement {
     const width = Math.max(0, this.clientWidth - horizontalPadding); const height = Math.max(0, this.clientHeight - verticalPadding); const dpr = currentDpr();
     this.container = containerSnapshot(width, height, dpr, !document.hidden, document.fullscreenElement === this);
     this.graph?.renderer.resize({ widthCssPx: width, heightCssPx: height, devicePixelRatio: dpr, renderScale: this.desiredGameSetup.renderScale });
+    this.hostedFlat?.portraitCamera?.update(!this.xrPresentation && !this.hostedFlat.preparing && !this.hostedPlayEnding);
     this.renderPresenters();
   }
 
@@ -7612,6 +7614,9 @@ export class AeroGame extends HTMLElement {
   holdContentForXrEntry() { return this.rootXrGate.hold(); }
 
   teardown(finalState) {
+    this.hostedFlat?.portraitCamera?.dispose();
+    this.hostedFlat?.disposeFloorJoin?.();
+    this.hostedFlat = null;
     this.libraryObserver?.disconnect(); this.libraryObserver = null; this.libraryListing = null;
     this.rootXrGate.releaseAll();
     for (const family of new Set([...(this.memorySongFamilies?.values() ?? []), this.activeMemorySongFamily, this.pendingMemorySongFamily])) this.releaseMemorySongFamily(family, true);
