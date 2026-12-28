@@ -79,7 +79,11 @@ scripts/validate-phone-cv-marker-browser.js
 vite.phone-hit.config.js
 integration.html
 vite.integration.config.js
+assets/radio-covers/
 dist-integration/
+# Private knee tuning is not an npm runtime entry point.
+knee-tuning.html
+vite.knee-tuning.config.js
 assets/.gitkeep
 
 # Repository-only documentation, fixtures, and editable/review evidence.
