@@ -69,7 +69,7 @@ test('all actual root/menu static paths keep vendor constants/adapters out of th
     assert.doesNotMatch(texts[i],/^export\s[^\n]*from\s*["']@aerobeat\/web-vendor-mediapipe["']/m,paths[i]);
   }
   const [root,graph,candidate,menu]=texts;
-  assert.match(graph,/createLockedProductionCvService\(\{ createPoseAdapter: \(\) => createLockedProductionPoseAdapter\(\)/);
+  assert.ok(graph.includes('createLockedProductionCvService({ ...(cvExperiment.enabled ? { cvEdge: cvExperiment.edge } : {}), createPoseAdapter: () => createLockedProductionPoseAdapter()'));
   assert.match(graph,/return import\("@aerobeat\/web-vendor-mediapipe"\)/);
   assert.ok(menu.indexOf('await navigator.mediaDevices.getUserMedia(')<menu.indexOf('await import("@aerobeat/web-vendor-mediapipe")'));
   assert.ok(candidate.indexOf('start(source)')<candidate.indexOf('await import("@aerobeat/web-vendor-mediapipe")'));
