@@ -7,6 +7,7 @@ import vm from 'node:vm';
 import * as playlistScores from '../src/integration/playlist-scores.js';
 import { completionKey, createCompletionHistory } from '../src/integration/completion-history.js';
 import { deviceRecent } from '../src/integration/device-recent.js';
+import { GUEST } from '../src/integration/offline-workouts.js';
 import { isApiPlaylist, priorDailies } from '../src/integration/api-content.js';
 import { readFileSync } from 'node:fs';
 import { createHash, webcrypto } from 'node:crypto';
@@ -364,7 +365,7 @@ function fixture({storage, search = ''} = {}) {
   };
   const context = {
     setCvReadoutXr: null, offlineOpening: { store() {}, pause() {} },
-    checkOffline() {}, dailyFailed: () => false,
+    networkLost: false, GUEST,
     setTimeout, clearTimeout, performance, AbortController, songChartChoice, preparationFailureDetails, NEXT_SONG_LOOKAHEAD_DELAY_MS,
     // app.js musicIdentity: My Music / last-workout owner (the signed-in athlete, else none).
     musicIdentity: () => context.auth.signedIn ? context.auth.athlete?.athleteId ?? null : null,
