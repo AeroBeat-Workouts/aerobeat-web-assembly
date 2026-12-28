@@ -1,5 +1,7 @@
 # Re-measure missing arms before camera play (wl3i1)
 
+**12:59 PM ET — local build passed, awaiting review.** BbQgBnXm (9a130c7a7) passed all seven portrait Guest starts with a held test pose. Four mismatches showed the required pose and cleared it by countdown. Three matching selections restored silently. No checklist. Inspected `wl3-BbQgBnXm/left-two-measurement.png`, `left-right-measurement.png` and `left-two-countdown.png`. Fresh reviewer 240a022c-6232-418f-8d06-364b133d3c9e verified running to check traces, real screenshots and scope before GO. No installed claim.
+
 **12:20 PM ET — do not install yet.** bb75 confirmed: use the existing webcam instruction only while a new pose is needed before play. Keep the checklist off. Next: verify visible wording, dismissal at countdown and matched starts on the revised build, then fresh review. Installed row `webcam-mismatch-installed` follows GO.
 
 ### Missing instruction diagnosis
