@@ -1,6 +1,6 @@
 // @ts-check
 // Root owns identity, navigation, policy and persistence. Public screens own bodies.
-import { avatarIconCategories, buildHomeV2Bars, disableTarget } from '@aerobeat/web-ui/menu-kit';
+import { avatarIconCategories, buildHomeV2Bars, disableTarget, createTextEntry } from '@aerobeat/web-ui/menu-kit';
 import * as screens from '@aerobeat/web-ui/screens';
 import { menuSurroundings } from './surroundings-v2.js';
 
@@ -154,8 +154,8 @@ export function renderAccountV2(kit, view, actions) {
     const context = { kit, menu: kit.menu }, forward = actions.select && ((id, p, input) => request(actions.select, id, p, input));
     let body, page, removed = false, revealed = false, revealOptions;
     const aliases = () => { if (page === 'rights') for (const p of body.parts) if (p.controlId) p.name = 'account-' + p.controlId; };
-    const pageFor = v => v.sms ? 'sms' : v.dataRights ? 'rights' : 'account';
-    const model = v => v.sms ?? (v.dataRights == null ? accountModel(v)
+    const pageFor = v => v.sms ? 'sms' : v.weightEdit ? 'weight' : v.dataRights ? 'rights' : 'account';
+    const model = v => v.sms ?? v.weightEdit ?? (v.dataRights == null ? accountModel(v)
       : { ...v.dataRights, disabled: Boolean(v.dataRights.disabled || v.saving || v.loading) });
     function install(next) {
       // Root explicitly chooses the data-rights view and owns every warning,
@@ -163,6 +163,8 @@ export function renderAccountV2(kit, view, actions) {
       const nextPage = pageFor(next);
       const candidate = nextPage === 'sms'
         ? screens.createSmsScreen(context, { model: model(next), actions: actions.sms })
+        : nextPage === 'weight'
+        ? createWeightEditor(kit, model(next), actions.weight ?? {})
         : nextPage === 'rights'
         ? screens.createDataScreen(context, { model: model(next), actions: { openDownload: forward, reviewDeletion: forward, confirmDeletion: forward, done: forward } })
         : screens.createAccountScreen(context, { model: model(next), actions: { selectAccountItem: forward,
@@ -178,6 +180,57 @@ export function renderAccountV2(kit, view, actions) {
       remove() { if (!removed) { removed = true; body.remove(); } },
     };
   });
+}
+
+// bfbg.31 Weight editor: the shared Settings page rows and buttons (as Themes uses) plus the
+// shared text entry (native input flat, Quest keyboard in XR). Root owns the draft, policy and saves.
+function createWeightEditor(kit, initial, actions) {
+  let view = initial, parts = [], removed = false, revealed = false, revealOptions, shape, entry, stopEntry = null;
+  const nav = { current: 'account', params: {}, go(_route, params) { nav.params = params; build(); } };
+  const ctx = { kit, menu: kit.menu, nav };
+  const busy = () => Boolean(view.saving);
+  const call = (fn, ...args) => { if (!removed && !busy()) fn?.(...args); };
+  function type(part) {
+    if (removed || busy()) return;
+    entry ??= createTextEntry(kit, kit.menu);
+    const done = value => { stopEntry = null; actions.change?.(value, false); };
+    stopEntry = entry.requestQuery({ value: view.draft ?? '', part, label: 'Weight', maxLength: 6,
+      onChange: value => actions.change?.(value, true), onSubmit: done, onCancel: done });
+  }
+  const rows = () => [
+    { key: 'account-weight-value', title: () => view.draft ? `${view.draft} ${view.unit}` : 'Not set',
+      detail: ['Private. Improves calorie estimates.'],
+      choices: [{ name: 'account-weight-type', label: 'Type weight', disabled: busy(), onSelect: part => type(part) }] },
+    { key: 'account-weight-unit', title: 'Unit', choices: ['kg', 'lb'].map(unit => ({ name: `account-weight-${unit}`, label: unit,
+      accent: view.unit === unit, disabled: busy(), onSelect: () => call(actions.unit, unit) })) },
+    { key: 'account-weight-consent', title: view.consentText, choices: [{ name: 'account-weight-consent-check',
+      label: 'I agree', icon: view.checked ? 'check' : undefined, accent: Boolean(view.checked), disabled: busy(), onSelect: () => call(actions.toggle) }] },
+    ...(view.error ? [{ key: 'account-weight-status', detail: [{ text: view.error, color: 'error' }] }] : []),
+    { plain: true, choices: [
+      { name: 'account-weight-cancel', label: 'Cancel', disabled: busy(), onSelect: () => call(actions.cancel) },
+      ...(view.saved ? [{ name: 'account-weight-clear', label: 'Clear weight', disabled: busy(), onSelect: () => call(actions.clear) }] : []),
+      { name: 'account-weight-save', label: view.saving ? 'Saving…' : 'Save', accent: true, disabled: busy() || !view.canSave, onSelect: () => call(actions.save) },
+    ] },
+  ];
+  // Typing only repaints the live value; any other change rebuilds the page.
+  const shapeOf = v => JSON.stringify([v.unit, v.checked, v.saving, v.error, Boolean(v.saved), v.canSave, v.consentText, kit.metrics?.id, kit.layout?.width, kit.layout?.height, kit.menu?.xr?.active]);
+  function build() {
+    for (const p of parts) kit.remove(p);
+    parts = screens.buildSettingsPage(ctx, { prefix: 'account-weight', title: 'Weight', rows: rows() }).parts;
+    shape = shapeOf(view);
+    if (revealed) kit.reveal(parts, { delay: 0 });
+  }
+  build();
+  return { get parts() { return parts; },
+    update(next) {
+      if (removed) return;
+      view = next;
+      if (shapeOf(view) !== shape) build();
+      else parts.find(p => p.name === 'account-weight-value')?.redraw();
+    },
+    reveal(options) { if (!removed) { revealed = true; revealOptions = options; kit.reveal(parts, revealOptions); } },
+    remove() { if (removed) return; removed = true; stopEntry?.(); stopEntry = null; entry?.dispose(); for (const p of parts) kit.remove(p); parts = []; },
+  };
 }
 
 export function renderIconV2(kit, view, actions) {

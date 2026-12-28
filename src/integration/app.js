@@ -43,7 +43,7 @@ import { browserRegion } from "@aerobeat/web-api";
 import { runDeviceSignIn } from "./device-sign-in.js";
 import { renderPlayingV2, renderPausedV2, renderBetweenV2, renderResultsV2 } from "./gameplay-v2.js";
 import { createFeverEnvelope } from "./fever.js";
-import { songActivity, calorieTotal, addCalories, clearCalories } from "../activity-calories.js";
+import { songActivity, calorieTotal, addCalories, clearCalories, ownWeight, weightRowValue, weightInUnit, weightDraftText, parseWeightDraft, weightInRange, convertWeightDraft, WEIGHT_CONSENT_TEXT } from "../activity-calories.js";
 import { renderDeviceSignIn } from "./round5-account-extra.js";
 import { DEFAULT_THEME_ID, isThemePickerTier, readAthleteThemeId, readPlaylistThemeToggle, resolveTheme, saveAthleteThemeId, savePlaylistThemeToggle, settingsPlaceSpec } from "./theme-picker.js";
 import themeCatalogJson from "./theme-catalog.json";
@@ -380,7 +380,9 @@ const state = { mode: /** @type {"menu" | "game"} */ ("menu"), run: /** @type {n
   messageId: /** @type {string | null} */ (null),
   /** The hero card per DMCA place (removed playlist, removed song, an opened message). */
   cards: /** @type {Record<string, import("./dmca-ui.js").CardSpec>} */ ({}),
-  birthday: /** @type {{month: number, day: number} | null} */ (null) };
+  birthday: /** @type {{month: number, day: number} | null} */ (null),
+  /** The signed-in athlete's own private weight (bfbg.31), tagged with its owner. */
+  weight: /** @type {{owner: string, kg: number, unit: "kg" | "lb"} | null} */ (null) };
 
 /** @type {Record<string, any> | null} */
 let menu = null;
@@ -882,7 +884,7 @@ function showFlatGameplay(phase, view = flatUi.view) {
     if (finishedCurrent && flatUi.session.session.state === "completed" && !results.some(song => song.index === run.position)) {
       const partition = flatUi.session.scorePartitions?.[0];
       results.push({ timelinePositionMs: flatUi.session.session.timelinePositionMs, hits: partition?.hits,
-        ...songActivity(flatUi.session.session, game.sessionInputKind, partition) });
+        ...songActivity(flatUi.session.session, game.sessionInputKind, partition, savedWeightKg()) });
     }
     const total = key => results.length && results.every(song => Number.isFinite(song[key]) && song[key] >= 0)
       ? results.reduce((sum, song) => sum + song[key], 0) : undefined;
@@ -3023,7 +3025,7 @@ function showRound5(route, supplied = null, actions = null) {
       else {
         // Retain the actual host snapshot across native viewport/XR re-framing.
         vertical.account = supplied ?? vertical.account ?? { signedIn: false };
-        screen = renderAccountV2(kit, menuIdentityView(vertical.account), { ...navigation, sms: smsActions(),
+        screen = renderAccountV2(kit, menuIdentityView(vertical.account), { ...navigation, sms: smsActions(), weight: weightActions(),
           back: () => showRound5("home"), signIn: signIn,
           select: (id) => onItem({ screen: "account", data: { action: id }, xr: Boolean(menu.xr.active), index: 0 }) });
       }
@@ -3193,6 +3195,7 @@ function onItem(item) {
   if (item.screen === "privacy" && data?.action === "region") { void toggleRegion(); return; }
   if (item.screen === "settings" && data?.action === "account") { void showAccountPlace(); return; }
   if (item.screen === "account" && data?.action === "birthday") { void editBirthday(); return; }
+  if (item.screen === "account" && data?.action === "weight") { void editWeight(); return; }
   if (item.screen === "account" && data?.action === "sms") { void openSms(); return; }
   if (item.screen === "account" && data?.action === "download-data") { void downloadAccountData(); return; }
   if (item.screen === "account" && data?.action === "download-again") { vertical.account?.downloadAgain?.(); return; }
@@ -4001,6 +4004,7 @@ const setup = { month: 1, day: /** @type {number | null} */ (null), year: new Da
 
 function clearAccountDetails() {
   if (sms.open) closeSms();
+  if (weightEdit.open) closeWeight();
   if (vertical.account?.downloadAgain) vertical.account = null;
 }
 async function showAccountPlace() {
@@ -4024,7 +4028,7 @@ async function showAccountPlace() {
       { id: "friends", label: "Friends & invites" }, ...(adult ? [{ id: "notifications", label: "Notifications" }] : []),
       { id: "account", label: "Account & data" }],
     rows: [{ id: "birthday", category: "personal", label: "Birthday", sub: "Age band and optional month/day", value: "Edit ›" },
-      { id: "weight", category: "personal", label: "Weight", sub: "Private. Improves calorie estimates.", value: "Not set ›" },
+      { id: "weight", category: "personal", label: "Weight", sub: "Private. Improves calorie estimates.", value: weightRowValue(savedWeight()) },
       { id: "invite", category: "friends", label: "Invite friends", sub: `Friend code ${profile?.code ?? "—"} · their first month of Pro is free`, value: "Share ›" },
       { id: "friend-list", category: "friends", label: "My friends", sub: "Requests, remove or block", value: "›" },
       ...(adult ? [{ id: "sms", category: "notifications", label: "SMS text alerts", sub: "Optional friend alerts", value: "›" }] : []),
@@ -4231,14 +4235,96 @@ async function stopSms() {
   catch { if (session === smsSession) sms.error = "Could not turn off texts. Please retry."; }
   finally { finishSmsRequest(session); }
 }
-/** Load only the authenticated athlete's own month/day; never from Friends views. */
+/** Load only the authenticated athlete's own month/day and weight; never from Friends views. */
 async function refreshOwnBirthday() {
   const id = auth.athlete?.athleteId;
   state.birthday = null;
+  if (state.weight?.owner !== id) { state.weight = null; syncGameWeight(); }
   if (!id) return;
   const { body } = await auth.api.request("/v1/me");
-  if (auth.athlete?.athleteId === id) state.birthday = ownBirthday(body);
+  if (auth.athlete?.athleteId !== id) return;
+  state.birthday = ownBirthday(body);
+  const weight = ownWeight(body?.weight);
+  state.weight = weight ? { owner: id, ...weight } : null;
+  syncGameWeight();
 }
+/** The signed-in athlete's own saved weight, never another account's. */
+function savedWeight() {
+  const id = auth.athlete?.athleteId;
+  return id && state.weight?.owner === id ? { kg: state.weight.kg, unit: state.weight.unit } : null;
+}
+/** Used only to scale the calorie estimate; never sent or logged itself. */
+function savedWeightKg() { return savedWeight()?.kg; }
+function syncGameWeight() { try { game.setAthleteWeight?.(savedWeightKg()); } catch { /* older game: 70 kg */ } }
+
+// bfbg.31 Weight editor, opened from Account like Text alerts. Root owns the draft and saves.
+const weightEdit = { open: false, owner: /** @type {string | null} */ (null), draft: "", unit: /** @type {"kg" | "lb"} */ ("kg"), typing: false, checked: false, saving: false, error: "" };
+let weightSession = 0;
+function weightView() {
+  const value = parseWeightDraft(weightEdit.draft), saved = Boolean(savedWeight());
+  const range = !weightEdit.typing && value !== null && !weightInRange(value, weightEdit.unit) ? "Enter a weight from 25 to 300 kg (56 to 661 lb)." : "";
+  return { draft: weightEdit.draft, unit: weightEdit.unit, checked: weightEdit.checked, saving: weightEdit.saving,
+    error: weightEdit.error || range, saved, consentText: WEIGHT_CONSENT_TEXT,
+    canSave: !weightEdit.saving && !weightEdit.typing && value !== null && !range && (weightEdit.checked || saved) };
+}
+function weightCurrent(session = weightSession) {
+  return weightEdit.open && session === weightSession && vertical.route === "account" && Boolean(round5Host?.active) && auth.athlete?.athleteId === weightEdit.owner;
+}
+function showWeight() {
+  if (weightCurrent()) round5Host.update({ ...vertical.account, weightEdit: weightView() });
+}
+function closeWeight() {
+  weightSession++;
+  Object.assign(weightEdit, { open: false, owner: null, draft: "", typing: false, checked: false, saving: false, error: "" });
+  if (vertical.account?.weightEdit) vertical.account = null;
+}
+async function editWeight() {
+  const id = auth.athlete?.athleteId;
+  if (!id || auth.athlete.ageRequired || vertical.route !== "account" || weightEdit.saving) return;
+  try { await refreshOwnBirthday(); }
+  catch { say("Could not load your weight. Please retry."); return; }
+  if (auth.athlete?.athleteId !== id || vertical.route !== "account" || !vertical.account) return;
+  const saved = savedWeight();
+  weightSession++;
+  Object.assign(weightEdit, { open: true, owner: id, draft: saved ? String(weightInUnit(saved)) : "", unit: saved?.unit ?? "kg",
+    typing: false, checked: Boolean(saved), saving: false, error: "" });
+  showWeight();
+}
+function weightActions() {
+  return {
+    change: (/** @type {string} */ text, typing = false) => { if (weightCurrent() && !weightEdit.saving) { weightEdit.draft = weightDraftText(text); weightEdit.typing = Boolean(typing); weightEdit.error = ""; showWeight(); } },
+    unit: (/** @type {"kg" | "lb"} */ unit) => {
+      if (!weightCurrent() || weightEdit.saving || weightEdit.unit === unit || !["kg", "lb"].includes(unit)) return;
+      weightEdit.draft = convertWeightDraft(weightEdit.draft, unit); weightEdit.unit = unit; weightEdit.error = ""; showWeight();
+    },
+    toggle: () => { if (weightCurrent() && !weightEdit.saving) { weightEdit.checked = !weightEdit.checked; showWeight(); } },
+    save: () => { void saveWeight(); }, clear: () => { void clearWeight(); },
+    cancel: () => { if (weightEdit.open && !weightEdit.saving) void showAccountPlace(); },
+  };
+}
+/** @param {"PUT" | "DELETE"} method */
+async function writeWeight(method) {
+  if (!weightCurrent() || weightEdit.saving) return;
+  if (method === "PUT" && !weightView().canSave) return;
+  if (method === "DELETE" && !savedWeight()) return;
+  const session = weightSession, owner = weightEdit.owner;
+  const value = parseWeightDraft(weightEdit.draft);
+  weightEdit.saving = true; weightEdit.error = ""; showWeight();
+  try {
+    const { status, body } = await auth.api.request("/v1/me/weight", method === "PUT"
+      ? { method, body: { value, unit: weightEdit.unit, ...(weightEdit.checked ? { consent: true } : {}) } } : { method: "DELETE" });
+    if (!weightCurrent(session)) return;
+    const saved = ownWeight(body?.weight);
+    if (status !== 200 || (method === "PUT" ? !saved : body?.weight !== null)) throw new Error(method === "PUT" ? "Missing saved weight" : "Weight was not cleared");
+    state.weight = saved && owner ? { owner, ...saved } : null;
+    syncGameWeight();
+    await showAccountPlace();
+  } catch (error) {
+    if (weightCurrent(session)) weightEdit.error = `Could not ${method === "PUT" ? "save" : "clear"} your weight (${message(error)}).`;
+  } finally { if (weightCurrent(session)) { weightEdit.saving = false; showWeight(); } }
+}
+const saveWeight = () => writeWeight("PUT");
+const clearWeight = () => writeWeight("DELETE");
 function resetBirthdayDraft() {
   setup.month = 1; setup.day = null; setup.year = new Date().getUTCFullYear() - 25;
 }
