@@ -27,4 +27,7 @@ Failed approaches: happy-path checks missed timeout; no attempted fix yet.
 Corrective action: shared footer retains Back and hand choice in separate action slots.
 Verification test: timed source layout checks and actual delayed native choice/capture screenshots.
 Related files/components: integration/onboarding-v2.js; UI menu-kit/onboarding-shell.js; integration-onboarding-v2.test.js; e2e-radio-local.mjs.
-Remaining uncertainty: final built layout until recaptured.
+Remaining uncertainty: independent final review and screenshot approval remain.
+
+## Resolution
+UI58ac03d and Assemblyebf5de127 implement the same-footer correction. All212 focused tests pass, including timed nonoverlap checks on desktop, portrait and landscape. Exact updated build produced integration-DKvCEa7N.js SHA256 ca021aa7dd978386482d3b76b96c3bb2432d83220212a4fa89aa62872f4813b1. Native delayed LEFT/RIGHT webcam journeys each9/9PASS and genuine IWER LEFT/RIGHT each8/8PASS (bash-599). Final directories are radio-local-20261228-011311,011423,011536,011618. The delayed original waiting-choice screenshot visibly retains Back and Two-handed without overlap; subsequent native selection/capture/Home passes. No calibration installation yet.

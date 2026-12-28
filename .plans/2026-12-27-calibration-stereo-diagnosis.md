@@ -24,4 +24,7 @@ Failed approaches: earlier z=0 fixture only removed one offset.
 Corrective action: record actual native poses and derive independent geometric expectation.
 Verification test: unchanged native capture plus strict measured-span and cell-width comparisons to raw poses, both hands.
 Related files/components: scripts/e2e-radio-local.mjs; src/index.js; src/xr-equipment-source.js.
-Remaining uncertainty: actual raw grip coordinates until next run; no product failure established.
+Remaining uncertainty: none about this test-origin mismatch; independent final artifact review remains.
+
+## Resolution
+Both native stereo runs passed after recording actual viewer/grip positions and independently comparing twice their horizontal distance with the same1mm tolerance. No product calibration change was needed. Final buildebf5de127/UI58ac03d repeats those checks for LEFT and RIGHT in radio-local-20261228-011536 and011618. Both each8/8PASS, including opposite-controller absence, native capture and Home.
