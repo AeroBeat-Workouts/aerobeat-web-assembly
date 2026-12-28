@@ -397,7 +397,7 @@ const camera = null;
 /** @type {ReturnType<typeof createFriendsOverlays> | null} */ let overlays = null;
 /** Production parts have a separate lifetime from the temporarily unported domain kit. */
 let round5Host = null;
-const vertical = { route: "setup", removedPlaylist: null, playlist: null, page: 0, difficulty: "auto", error: "", busy: false, input: null, account: null, accountBusy: false, deletionAthleteId: null,
+const vertical = { route: "setup", removedPlaylist: null, playlist: null, page: 0, difficulty: "auto", error: "", busy: false, input: null, account: null, accountCategory: /** @type {null | {athleteId: string | undefined, id: string}} */ (null), accountAdult: /** @type {null | {athleteId: string, adult: boolean}} */ (null), accountBusy: false, deletionAthleteId: null,
   restoredPreview: readPreviewChoices() };
 const calibrationProfile = createCalibrationProfile({ storage: pickerStorage(), native: { webcam: isBodyMetricsProfile, xr: isXrBodyMetrics } });
 const cameraMenuControls = createCameraMenuControls({ storage: pickerStorage() });
@@ -3028,7 +3028,7 @@ function showRound5(route, supplied = null, actions = null) {
         // Retain the actual host snapshot across native viewport/XR re-framing.
         vertical.account = supplied ?? vertical.account ?? { signedIn: false };
         screen = renderAccountV2(kit, menuIdentityView(vertical.account), { ...navigation, sms: smsActions(), weight: weightActions(),
-          selectCategory: (id) => { vertical.accountCategory = { athlete: auth.athlete, id }; if (vertical.account) vertical.account = { ...vertical.account, category: id }; },
+          selectCategory: (id) => { vertical.accountCategory = { athleteId: auth.athlete?.athleteId, id }; if (vertical.account) vertical.account = { ...vertical.account, category: id }; },
           back: () => showRound5("home"), signIn: signIn,
           select: (id) => onItem({ screen: "account", data: { action: id }, xr: Boolean(menu.xr.active), index: 0 }) });
       }
@@ -3806,17 +3806,23 @@ function billingRows(tier) {
       : { id: "upgrade", category: "billing", label: "Upgrade to Pro", sub: "$5 a month · cancel any time", value: "›" }])];
 }
 /** Opens Stripe through the existing API only when live; otherwise says so honestly. @param {"manage-billing" | "upgrade"} action */
+let billingBusy = false;
 async function openBilling(action) {
   if (!BILLING_LIVE) { say(action === "upgrade" ? "Upgrading to Pro from here is coming soon." : "Managing billing from here is coming soon."); return; }
-  const athlete = auth.athlete;
+  // One request at a time: a second checkout could create a second Stripe customer (review bfbg.37).
+  if (billingBusy) return;
+  const id = auth.athlete?.athleteId;
+  billingBusy = true;
+  say("Opening billing…");
   try {
     const { status, body } = await auth.api.request(action === "upgrade" ? "/v1/billing/checkout" : "/v1/billing/portal", { method: "POST" });
-    if (auth.athlete !== athlete) return;
-    const url = typeof body?.url === "string" && /^https:\/\/[a-z0-9.-]*stripe\.com\//.test(body.url) ? body.url : null;
+    if (auth.athlete?.athleteId !== id) return;
+    const url = typeof body?.url === "string" && /^https:\/\/(?:[a-z0-9-]+\.)*stripe\.com\//.test(body.url) ? body.url : null;
     // Only ever leave for a real Stripe page; Pro granted outside Stripe has nothing to manage there.
     if (status === 200 && url) { location.assign(url); return; }
     say(status === 404 && action === "manage-billing" ? "This Pro account has no paid subscription to manage." : "Couldn't open billing. Please try again.");
-  } catch { if (auth.athlete === athlete) say("Couldn't open billing. Please try again."); }
+  } catch { if (auth.athlete?.athleteId === id) say("Couldn't open billing. Please try again."); }
+  finally { billingBusy = false; }
 }
 
 /** Settings: one Themes entry (the four worlds are listed on the shared Themes route; a place holds at most four items), then Sign in or Sign out. */
@@ -4047,11 +4053,13 @@ async function showAccountPlace() {
   vertical.deletionAthleteId = null;
   const athlete = auth.athlete;
   // Show the two-panel frame straight away (bfbg.34) and return to the athlete's last category.
-  showRound5("account", { signedIn: Boolean(athlete), saving: Boolean(athlete), ...(athlete ? accountFrame(athlete, false) : {}) });
+  const knownAdult = Boolean(athlete && vertical.accountAdult?.athleteId === athlete.athleteId && vertical.accountAdult.adult);
+  showRound5("account", { signedIn: Boolean(athlete), saving: Boolean(athlete), ...(athlete ? accountFrame(athlete, knownAdult) : {}) });
   if (!athlete) return;
   const profile = await auth.api.friends.me().catch(() => null);
   if (auth.athlete !== athlete || vertical.route !== "account" || !round5Host?.active) return;
   const adult = profile?.ageBand === "adult";
+  vertical.accountAdult = { athleteId: athlete.athleteId, adult };
   const progress = weekView().progress;
   vertical.account = { signedIn: true, handle: profile?.handle || athlete.friends?.handle || 'Your account',
     tierLabel: tierLabel(state.athleteTier), friendCode: profile?.code,
@@ -4110,7 +4118,8 @@ async function inviteFriends() {
 }
 /** bfbg.34: Account categories and the athlete's last chosen one. @param {object} athlete @param {boolean} adult */
 function accountFrame(athlete, adult) {
-  return { category: vertical.accountCategory?.athlete === athlete ? vertical.accountCategory.id : null,
+  // Keyed by athleteId: /v1/me refreshes replace the athlete object (review bfbg.34).
+  return { category: athlete?.athleteId && vertical.accountCategory?.athleteId === athlete.athleteId ? vertical.accountCategory.id : null,
     categories: [{ id: "profile", label: "Profile" }, { id: "personal", label: "Personal details" },
       { id: "friends", label: "Friends & invites" }, { id: "billing", label: "Billing & Pro" }, ...(adult ? [{ id: "notifications", label: "Notifications" }] : []),
       { id: "account", label: "Account & data" }] };
