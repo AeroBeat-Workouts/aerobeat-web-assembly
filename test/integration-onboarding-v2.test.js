@@ -33,7 +33,7 @@ function fixture(route,patch={},viewport={width:1600,height:1000}){
   const actions=Object.fromEntries(['selectInput','signIn','switchAccount','allowCamera','retry','back','continue','enterVr','recalibrate','action','cancel','change','pick','more','toggle','save'].map(id=>[id,(...args)=>calls.push([id,...args])]));
   const screen=renderOnboardingV2(kit,route,view,actions);screen.reveal({delay:0});
   const find=name=>[...items].find(p=>p.name===name);
-  return {screen,view,kit,menu,items,calls,ticks,removed,find,consume(id){for(const fn of [...handListeners])fn({consumed:id?{name:id}:null});},press(name){const p=find(name);assert.ok(p,`${name} exists`);p.onSelect?.(p,'click');},scroll(prefix,target){const prior=globalThis.performance;let now=prior.now();globalThis.performance={now:()=>now};try{for(let i=0;i<12;i++){if(!find(target)?.disabled)break;const p=find(`${prefix}-down`);if(!p||p.disabled)break;p.onSelect(p,'click');for(let j=1;j<=20;j++){now+=50;for(const fn of ticks)fn();}}}finally{globalThis.performance=prior;}},
+  return {screen,view,actions,kit,menu,items,calls,ticks,removed,find,consume(id){for(const fn of [...handListeners])fn({consumed:id?{name:id}:null});},press(name){const p=find(name);assert.ok(p,`${name} exists`);p.onSelect?.(p,'click');},scroll(prefix,target){const prior=globalThis.performance;let now=prior.now();globalThis.performance={now:()=>now};try{for(let i=0;i<12;i++){if(!find(target)?.disabled)break;const p=find(`${prefix}-down`);if(!p||p.disabled)break;p.onSelect(p,'click');for(let j=1;j<=20;j++){now+=50;for(const fn of ticks)fn();}}}finally{globalThis.performance=prior;}},
     cleanup(){screen.remove();[globalThis.document,globalThis.innerWidth,globalThis.innerHeight]=previous;}};
 }
 test('signup actions fill the phone footer without changing desktop or VR',()=>{
@@ -315,6 +315,21 @@ test('VR Handle: a picked suggestion or Confirm wins over the keyboard hiding on
     assert.equal(h.find('keyboard-slab'),undefined,'Confirm hides the keyboard');
     assert.deepEqual(h.calls.slice(before),[['change','Skyz',false],['save']]);
   }finally{h.cleanup();}
+});
+
+test('leaving VR while typing a handle keeps the draft and ends typing (2cdmt)',()=>{
+  for(const draft of ['','Sky']){
+    const h=fixture('handle',{draft},{width:1600,height:1000,xr:true});
+    // Like the host: change repaints the body with the new draft/typing state.
+    const change=h.actions.change;h.actions.change=(name,typing)=>{change(name,typing);h.screen.update({...h.view,draft:name,typing});};
+    try{
+      h.press('handle-field');assert.deepEqual(h.calls,[['change',draft,true]]);disabled(h,'back',true);
+      h.menu.xr.active=false;h.screen.update();
+      assert.deepEqual(h.calls,[['change',draft,true],['change',draft,false]]);
+      assert.equal(h.find('keyboard-slab'),undefined);disabled(h,'back',false);disabled(h,'handle-confirm',!draft);
+      h.screen.update();assert.equal(h.calls.length,2,'typing ends once');
+    }finally{h.cleanup();}
+  }
 });
 
 test('suggestions fill the handle draft; only Confirm saves; rights remain request-only',()=>{

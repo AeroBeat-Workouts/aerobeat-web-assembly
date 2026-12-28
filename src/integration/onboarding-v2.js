@@ -62,14 +62,14 @@ export function renderOnboardingV2(kit,route,initial,actions) {
     return {...base,title:'Music rights',subtitle:'One last account step',statement:'I have the rights to upload the music I add',
       guidance:view.error||'Required. Confirm only if this is true for music you add.',checked:view.checked??null,available:true};
   }
-  let entry,stopEntry;
+  let entry,stopEntry,xrEntry=false;
   // A press on a suggestion or Confirm also leaves the VR keyboard; end it first so the hide cannot restore the typed draft.
   const endEntry=()=>{const stop=stopEntry;stopEntry=null;stop?.();};
   const bodyActions={selectInput:id=>invoke(actions.selectInput,id),showAll:()=>{if(!removed){showAll=true;body.update(model());logo?.update();}},allowCamera:()=>invoke(actions.allowCamera),retryCamera:()=>invoke(actions.retry),
     enterVr:()=>invoke(actions.enterVr),retry:()=>invoke(actions.retry),
     selectValue:(key,index)=>invoke(actions.selectValue,key,index),
     requestEntry:value=>{
-      const xr=Boolean(kit.menu.xr?.active);
+      const xr=xrEntry=Boolean(kit.menu.xr?.active);
       entry??=createTextEntry(kit,kit.menu);
       invoke(actions.change,value,xr);
       // XR uses the Quest-style keyboard floating below the head (Quest's system keyboard delivers no text).
@@ -189,7 +189,10 @@ export function renderOnboardingV2(kit,route,initial,actions) {
   }
   const events=account?[[globalThis,'resize'],[viewport,'resize'],[viewport,'scroll']]:[];
   for(const [target,event] of events)target?.addEventListener?.(event,resize);
-  return {get parts(){return [...body.parts,...chrome];},update(next){if(removed)return;view=next??view;updateWait();
+  return {get parts(){return [...body.parts,...chrome];},update(next){if(removed)return;view=next??view;
+      // Leaving VR takes its keyboard away: keep the draft, but typing is over.
+      if(xrEntry&&!kit.menu.xr?.active){xrEntry=false;endEntry();if(view.typing)invoke(actions.change,view.draft,false);}
+      updateWait();
       if(signature()!==shape)install();else{body.update(model());controls.forEach(([p,allowed])=>setOnboardingEnabled(kit,p,allowed()));}logo?.update();showFeedback();},
     reveal(options){if(!removed){revealed=true;revealOptions=options;body.reveal(options);kit.reveal(chrome,options);logo?.play();showFeedback();}},
     remove(){if(removed)return;removed=true;for(const [target,event] of events)target?.removeEventListener?.(event,resize);logo?.remove();body.remove();chrome.forEach(p=>kit.remove(p));chrome=[];controls=[];}};
