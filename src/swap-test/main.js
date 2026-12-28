@@ -15,7 +15,7 @@ import { getGameSetupSnapshot, setGameSetupSnapshot } from "../game-setup-coordi
 import { createAeroGameServiceGraph } from "../service-graph.js";
 import { createAeroGameplaySessionCoordinator } from "@aerobeat/web-gameplay";
 import { tapGameplayCoordinator } from "../xr-capture.js";
-import { createSwapSong } from "./song.js";
+import { createSwapSong, songMs } from "./song.js";
 import { createMouseAthlete } from "./hands.js";
 import { createSwapAnimator } from "./animator.js";
 import { SWAP_ANIMATIONS, SWAP_ANIMATION_NAMES, SWAP_RANGES, defaultSwapSettings, parseSwapSettingsFile, pickJsonFile, swapSettingsJson } from "./settings-file.js";
@@ -63,8 +63,13 @@ const live = (key, sim) => {
 };
 /** @type {{clientX:number,clientY:number,x:number,y:number}|null} */ let pointer = null;
 /** @type {ReturnType<typeof createMouseAthlete>|null} */ let athlete = null;
+/** The controllers' buttons as they are; the game itself reads them without the right A (below). @type {() => any} */ let xrButtons = () => null;
 game.serviceGraphFactory = (/** @type {any} */ options) => {
   const base = /** @type {any} */ (createAeroGameServiceGraph(options));
+  // The right A button belongs to this page: it swaps. The game's own A handler resumes a paused run, and on a real
+  // Quest it fired between the swap's pause and its chart change, so the change met a moving run and restarted the song.
+  const read = base.renderer.getXrButtons?.bind(base.renderer);
+  if (read) { xrButtons = read; base.renderer.getXrButtons = () => { const buttons = read(); if (buttons.right) buttons.right.primary = false; return buttons; }; }
   // A swap pauses and resumes the run: here the resume's 3-2-1 takes a few milliseconds, not three seconds.
   const gameplay = tapGameplayCoordinator(createAeroGameplaySessionCoordinator({ instanceId: base.instanceId, countdownStepMs: 1,
     ...(typeof options?.reprojectEquipmentPose === "function" ? { reprojectEquipmentPose: options.reprojectEquipmentPose } : {}) }));
@@ -153,15 +158,36 @@ const playWebcam = (gen = inputGen) => run(async () => {
 // VR starts the beat straight away, placed from the headset and controllers (the game's hosted VR start, as a
 // real playlist song without a saved T-pose). An earlier T-pose gate left the beat stopped and every swap dead
 // until a 1 s two-trigger hold that was only named in small panel text.
-async function startVr() {
+// Entering VR (and a restart in VR) carries on where the song was: the hosted VR start always begins at 0 s.
+/** Where the song is now, in seconds (0 when no run holds it). */
+const songAt = () => (["playing", "paused_manual", "paused_tracking", "countdown"].includes(session().state) ? Number(game.graph.audio.getClockSnapshot().positionSeconds) || 0 : 0);
+/** Move a fresh run to `at` seconds before its sound starts. The hosted start resolves while the run is still placing
+ * the player or counting in, both with the sound held at the timeline: the game's own seek moves the timeline, and the
+ * game's count-in lines the sound up with it before anything plays. A seek during the count-in pauses the run, so it is
+ * resumed: one more short count-in, from the new position. */
+async function continueAt(/** @type {number} */ at) {
+  if (!(at > .05) || at > songMs / 1000 - 1) return;
+  let ms = Math.round(at * 1000);
+  while (ms > 0 && (ms / 1000) * 1000 !== ms) ms -= 1; // the count-in waits for the sound clock to equal the timeline exactly
+  const before = session().state;
+  if (before === "calibrating" || before === "countdown") {
+    game.graph.gameplay.seekTo(ms); mark(`continue at ${ms} ms from ${before}`);
+    if (session().state === "paused_manual") { await game.resume(); game.setMenuOpen(false); }
+    return;
+  }
+  // Already playing (a slow start): the game's own Play seek.
+  if (before === "playing") { game.enqueueVisualTestSeek(ms); mark(`continue at ${ms} ms (seek)`); }
+}
+async function startVr(at = 0) {
   await loadBeat(); song.select(song.mode());
   await game.playInHostedVr(host(), {}, {});
+  await continueAt(at);
   panelOnTop(); showHosted(true); say(`Playing: ${playingLine()}`);
 }
-const playVr = (gen = inputGen) => run(async () => {
+const playVr = (gen = inputGen, at = 0) => run(async () => {
   if (!xrOn() || gen !== inputGen) return;
   await leaveHosted(); useSource("mouse");
-  await startVr();
+  await startVr(at);
 });
 /** @type {string[]} */ const trace = [];
 const mark = (/** @type {string} */ what) => { trace.push(`${Math.round(performance.now())} ${what} ${session().state}`); if (trace.length > 200) trace.shift(); };
@@ -171,13 +197,14 @@ const within = (/** @type {Promise<unknown>} */ step, /** @type {number} */ ms, 
 const settled = async (/** @type {Promise<unknown>|undefined} */ p) => (p ? Promise.race([p.then(() => "done", () => "done"), sleep(20).then(() => "waiting")]) : "none");
 const stuck = async () => `audio ${game.graph?.audio.getStatus().state} contexts ${audioContexts.map((c) => c.state).join(",")} audioSync ${Boolean(game.audioSyncPending)}/${await settled(game.audioSyncTail)} intents ${await settled(game.lifecycleIntentTail)} transport ${await settled(game.transportIntentTail)} hostedEnd ${await settled(game.hostedPlayEndPromise ?? undefined)} pending ${game.pendingSessionAction || "-"} error ${game.lastError?.code ?? "-"}`;
 async function restartPlay() {
+  const at = xrOn() ? songAt() : 0;
   say("Restarting…"); mark("restart");
   // The start waits on the game's earlier audio calls; keep the sound clock awake so none of them can hang it.
   wakeContexts(); const waker = setInterval(wakeContexts, 500);
   try {
     try { await within(leaveHosted(), 8000, "Stopping the run"); } catch (error) { console.error(error); mark(`stop stuck: ${await stuck()}`); }
     try { if (["countdown", "playing", "paused_manual", "paused_tracking"].includes(session().state)) await within(game.stop(), 3000, "Stop"); } catch (error) { console.error(error); }
-    try { await within(xrOn() ? startVr() : startFlat(), 20000, "Restarting"); } catch (error) { mark(`restart stuck: ${await stuck()}`); throw error; }
+    try { await within(xrOn() ? startVr(at) : startFlat(), 20000, "Restarting"); } catch (error) { mark(`restart stuck: ${await stuck()}`); throw error; }
   } finally { clearInterval(waker); }
 }
 /** VR's native request stays on the click's own call stack. */
@@ -186,9 +213,10 @@ function chooseInput(/** @type {"vr"|"webcam"|"mouse"} */ input) {
   inputGen += 1; state.input = input; redrawAll();
   if (game.bodyCalibration?.running) void game.cancelBodyCalibration().catch(() => {});
   if (input === "vr") {
-    if (xrOn()) { void playVr(); return; }
+    const at = songAt();
+    if (xrOn()) { void playVr(inputGen, at); return; }
     if (game.hostedFlat) void game.endHostedPlay("host").catch(() => {});
-    menu.xr.enter("vr").then(() => playVr(), (/** @type {Error} */ error) => {
+    menu.xr.enter("vr").then(() => playVr(inputGen, at), (/** @type {Error} */ error) => {
       say(`VR: ${error.message}`); state.input = before; redrawAll(); void (before === "webcam" ? playWebcam() : playMouse());
     });
     return;
@@ -221,7 +249,7 @@ game.addEventListener("aerobeat-hosted-play-end", (/** @type {CustomEvent} */ ev
 // ---------------------------------------------------------------------------
 /** Flow ↔ Boxing now, with the chosen animation. */
 let swapping = false;
-function swap(/** @type {boolean} */ byA = false) {
+function swap() {
   if (swapping) return false; // one swap at a time: the next press waits for this one to reach the game
   swapping = true; wakeContexts();
   const from = song.mode(), to = from === "flow" ? "boxing" : "flow", animation = settings.animation;
@@ -230,9 +258,6 @@ function swap(/** @type {boolean} */ byA = false) {
   void run(async () => {
     try {
       await within((async () => {
-        // On a paused run the game's own A handler resumes it too: let that resume land first, or the chart change
-        // below would meet a run that is moving again and reconfigure it from scratch (a full stop, not a swap).
-        if (byA) for (let i = 0; i < 30 && session().state === "paused_manual"; i += 1) await sleep(10);
         if (!["playing", "paused_manual", "countdown"].includes(session().state)) { song.select(to); return; }
         for (let i = 0; i < 50 && session().state === "countdown"; i += 1) await sleep(10);
         if (session().state === "playing") await game.pause("manual");
@@ -257,11 +282,12 @@ setInterval(() => {
   const every = Math.max(settings.autoSwap.everyMs, settings.durationsMs[settings.animation] + SWAP_DELAY_MS);
   if (performance.now() - state.lastSwapMs >= every) swap();
 }, 100);
-// VR: the right controller's A button swaps too, in any state: swap() resumes or restarts a stalled run.
+// VR: the right controller's A button swaps too, in any state: swap() resumes or restarts a stalled run. Only this
+// page sees it (serviceGraphFactory), so a paused run is resumed once, by the swap, after its chart change.
 let aHeld = false;
 setInterval(() => {
-  const a = Boolean(xrOn() && game.graph?.renderer.getXrButtons?.()?.right?.primary);
-  if (a && !aHeld) swap(true);
+  const a = Boolean(xrOn() && xrButtons()?.right?.primary);
+  if (a && !aHeld) swap();
   aHeld = a;
 }, 50);
 
