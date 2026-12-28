@@ -462,6 +462,8 @@ test("page layout is not measured while presenting, and is measured again on exi
     xr.fire("start");
     device.updateClientRect();
     assert.equal(reads, 1, "no layout read while presenting");
+    // A real session ends after destroy() has removed the end listener.
+    if (leave === "destroy") xr.end = () => {};
     if (leave === "exit") await api.exit(); else api.destroy();
     assert.ok(reads > 1, `${leave} refreshes the size`);
     const before = reads;
