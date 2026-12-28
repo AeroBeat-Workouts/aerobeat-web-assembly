@@ -1,5 +1,5 @@
 // Guest drafts use samples. Signed-in drafts use the athlete’s AeroBeat library.
-import { readySongs, saveMusicPlaylist, toMusicPlaylist } from './my-music.js';
+import { readySongs, saveMusicPlaylist } from './my-music.js';
 import { createAuthoringScreen, createDraft } from '@aerobeat/web-ui/screens';
 import { createUploadBody } from './upload-v2.js';
 
@@ -42,31 +42,40 @@ export function createReviewBody(kit, textEntry) {
   const live = music && {
     status: 'Loading music…', uploads: [],
     upload() { if (music.current()) showUpload(true); },
-    preview(id) {
-      const view = music.library.state.view;
-      const playlist = view?.playlists.find(p => p.id === id);
-      if (!removed && music.current() && playlist?.songs.length) music.preview(toMusicPlaylist(playlist, view.songs));
+    updatePlaylist(id, draft) {
+      return savePlaylist(id, draft, false);
     },
     retry(id) {
       if (music.current() && live.uploads.some(s => s.id === id && s.state === 'failed')) return music.library.retry(id);
     },
-    async save({ name, visibility, songs }) {
-      if (saving || !music.current()) return;
-      const refs = songs.map(s => tracks.find(t => t.id === s.id)?.ref);
-      if (!refs.length || refs.some(ref => !ref)) { live.status = 'Choose ready songs.'; refresh(); return; }
-      saving = true;
-      live.status = 'Saving…'; refresh();
-      try {
-        savedId = await saveMusicPlaylist(music.request, savedId, {
-          title: name.trim(), visibility: visibility.toLowerCase(), songs: refs,
-        });
-        if (!music.current()) return;
-        live.status = `Saved · ${visibility}`;
-        await music.library.refresh();
-      } catch (error) { live.status = error.message || 'Could not save playlist.'; }
-      finally { saving = false; refresh(); }
-    },
+    save(draft) { return savePlaylist(savedId, draft, true); },
   };
+  async function change(operation, success) {
+    if (removed || saving || !music.current()) return false;
+    saving = true;
+    live.status = 'Working…'; refresh();
+    try {
+      await operation();
+      if (!music.current()) return false;
+      live.status = success;
+      await music.library.refresh();
+      return true;
+    } catch (error) {
+      live.status = error.message || 'Could not save changes.';
+      return false;
+    } finally { saving = false; refresh(); }
+  }
+  function savePlaylist(id, { name, visibility, songs }, creating) {
+    return change(async () => {
+      const existing = lists.find(p => p.id === id);
+      const refs = songs.map(s => tracks.find(t => t.id === s.id)?.ref ?? existing?.songs.find(t => t.id === s.id)?.ref);
+      if (!refs.length || refs.some(ref => !ref)) throw new Error('Choose ready songs.');
+      const result = await saveMusicPlaylist(music.request, id, {
+        title: name.trim(), visibility: visibility.toLowerCase(), songs: refs,
+      });
+      if (creating) savedId = result;
+    }, `Saved · ${visibility}`);
+  }
   const draft = createDraft({ catalog: tracks, playlists: lists, live, textEntry, cover, refresh });
   const authoring = () => createAuthoringScreen({ kit }, { model: draft.model(), actions: draft.actions });
   let body = authoring();
@@ -87,7 +96,16 @@ export function createReviewBody(kit, textEntry) {
           artist: map.artist, mapper: map.mapper, ref: { provider: 'beatsaver', mapId: map.mapId } });
       }
     }
-    for (const p of view?.playlists ?? []) lists.push({ id: p.id, name: p.title, songs: p.songs });
+    for (const p of view?.playlists ?? []) {
+      const visibility = ['Public', 'Unlisted', 'Private'].find(v => v.toLowerCase() === p.visibility) ?? 'Private';
+      const songs = p.songs.map(({ provider, mapId, title, artist }) => {
+        const id = `${provider}:${mapId}`;
+        // A saved BeatSaver track may no longer be among today's recommendations.
+        return tracks.find(t => t.id === id) ?? { id, source: provider, title: title || mapId,
+          artist: artist || '', ref: { provider, mapId } };
+      });
+      lists.push({ id: p.id, name: p.title, visibility, songs });
+    }
     if (!view) live.status = 'Music unavailable';
     else if (live.status === 'Loading music…' || live.status === 'Music unavailable') live.status = '';
     refresh();
