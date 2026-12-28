@@ -1,4 +1,5 @@
 // @ts-check
+import { attachPortraitCamera } from './portrait-camera.js';
 
 import { applyLaneChangeFinals, laneChangeFinalMarks } from "./lane-change-final-notes.js";
 /** @type {WeakMap<object, ReadonlyMap<string,string>>} */
@@ -4338,6 +4339,7 @@ export class AeroGame extends HTMLElement {
     let readinessOwner = null;
     try {
       graph.renderer.startHostedFlat({ onFrame: () => { if (active()) this.runHostedFlatFrame(graph, generation); } });
+      this.portraitCamera = attachPortraitCamera(graph.renderer);
       let target = wanted;
       if (map) {
         target = await this.prepareBeatSaverById(map.id, { signal, onProgress: options.onProgress });
@@ -4694,6 +4696,8 @@ export class AeroGame extends HTMLElement {
     this.graph?.renderer?.setFeedbackTextVisible?.(true);
     this.removeAttribute?.("data-hosted-native-hud-hidden");
     if (!this.hostedVr && !this.hostedFlat) return;
+    this.portraitCamera?.dispose();
+    this.portraitCamera = null;
     this.hostedVr?.removeVisibility?.();
     this.hostedVr = null; this.hostedFlat = null; this.hostedCompletedAtMs = null; this.hostedCompletion = null;
     this.syncVrButton();
@@ -6058,9 +6062,13 @@ export class AeroGame extends HTMLElement {
     }
     // Reveal the platform below the hit plane without changing the calibrated lane.
     const portrait = laneMode && graph.renderer.heightCssPx > graph.renderer.widthCssPx;
+    const variant = this.portraitCamera?.update(portrait);
     for (const mode of ["flow", "boxing"]) {
       const pose = this.cameraPoses[mode];
-      graph.renderer.setGameplayCameraPose(mode, portrait ? {
+      graph.renderer.setGameplayCameraPose(mode, variant ? {
+        ...pose, position: { x: .05, y: variant.y, z: 5 },
+        rotationEulerDegrees: { xPitch: variant.pitch, yYaw: 0, zRoll: 0 }
+      } : portrait ? {
         ...pose, rotationEulerDegrees: { ...pose.rotationEulerDegrees,
           xPitch: Math.max(gameplayCameraPoseBounds.rotationEulerDegrees.xPitch[0], pose.rotationEulerDegrees.xPitch - (mode === "flow" ? 16 : 11)) }
       } : pose);
