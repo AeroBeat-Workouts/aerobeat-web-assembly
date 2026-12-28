@@ -88,6 +88,27 @@ test('signup footer follows keyboard and rotation without a model update',t=>{
 function text(f,name){const result=[],noop=()=>{},g=new Proxy({measureText:s=>({width:String(s).length*6,actualBoundingBoxAscent:20}),fillText:s=>result.push(String(s)),createLinearGradient:()=>({addColorStop(){}})},
   {get:(o,k)=>k in o?o[k]:noop});const old=globalThis.Path2D;globalThis.Path2D??=class{};
   try{for(const p of name?[f.find(name)]:f.items)p?.draw?.(g,p.w,p.h??p.w,p);}finally{globalThis.Path2D=old;}return result.join('\n');}
+for(const viewport of [{width:390,height:844},{width:1440,height:720},{width:1440,height:720,xr:true}])test(`calibration headings paint centered at ${viewport.width}x${viewport.height}${viewport.xr?' XR':''}`,()=>{
+  for(const [route,patch,title] of [
+    ['setup-webcam',{step:'framing',autoReturn:true},'Calibrate'],
+    ['setup-webcam',{step:'tracking',autoReturn:true},'Webcam setup'],
+    ['setup-vr',{xrActive:true,autoReturn:true},'Calibrate']
+  ]){
+    const f=fixture(route,patch,viewport);
+    try{
+      const header=f.find('calibration-header'),painted=[],noop=()=>{};
+      assert.ok(header,'shared calibration header exists');
+      const g=new Proxy({measureText:s=>({width:String(s).length*6,actualBoundingBoxAscent:20}),createLinearGradient:()=>({addColorStop(){}}),
+        fillText(s,x){painted.push({text:String(s),x,align:this.textAlign});}},
+        {get:(o,k)=>k in o?o[k]:noop});
+      header.draw(g,header.w,header.h,header);
+      const ink=painted.find(p=>p.text===title);
+      assert.ok(ink,`${title} is actually painted`);
+      assert.equal(ink.align,'center',`${title} uses centered text alignment`);
+      assert.equal(ink.x,header.w/2,`${title} is at the header midpoint`);
+    }finally{f.cleanup();}
+  }
+});
 function disabled(f,name,value){const p=f.find(name);assert.ok(p,name);assert.equal(Boolean(p.disabled),value,name);if(p.target)assert.equal(Boolean(p.target.disabled),value,`${name} target`);}
 
 for(const route of ['setup-vr','setup-webcam'])test(`${route} automatic ceremony omits navigation only during measurement`,t=>{
