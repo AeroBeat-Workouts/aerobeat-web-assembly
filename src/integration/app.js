@@ -3199,6 +3199,8 @@ function onItem(item) {
   if (item.screen === "account" && data?.action === "sms") { void openSms(); return; }
   // bfbg.34: Weight saving lands with bfbg.30/31; until then the row says so honestly.
   if (item.screen === "account" && data?.action === "weight") { say("Weight is coming soon."); return; }
+  if (item.screen === "account" && (data?.action === "manage-billing" || data?.action === "upgrade")) { void openBilling(data.action); return; }
+  if (item.screen === "account" && data?.action === "plan") { void openBilling(isPremium(state.athleteTier) ? "manage-billing" : "upgrade"); return; }
   if (item.screen === "account" && data?.action === "invite") { void inviteFriends(); return; }
   // "Requests, remove or block" is the Settings friends manager; the Friends tab when it is unavailable (as in Settings).
   if (item.screen === "account" && data?.action === "friend-list") { showRound5(dataAccountId() ? "settings-friends" : "friends"); return; }
@@ -3792,6 +3794,29 @@ async function installPlaces(m) {
 function tierLabel(tier) { return tier === null && (auth.unknown || auth.athlete) ? "" : tier === "admin" ? "Admin" : tier === "paid" ? "Pro" : tier === "free" ? "Free" : "Guest"; }
 /** @param {string | null} tier */
 function isPremium(tier) { return tier === "paid" || tier === "admin"; }
+/** bfbg.37: Derrick approved live checkout/portal from Latest (9:49 AM ET Dec 28). Set false to turn billing actions off. */
+const BILLING_LIVE = true;
+/** Account > Billing & Pro rows for the athlete's actual tier. @param {string | null} tier */
+function billingRows(tier) {
+  const pro = isPremium(tier), admin = tier === "admin";
+  return [{ id: "plan", category: "billing", label: "Plan", sub: pro ? "Pro features unlocked" : "Free · Pro unlocks trends, every theme and more", value: admin ? "Admin" : pro ? "Pro" : "Free", disabled: admin },
+    ...(admin ? [] : [pro
+      ? { id: "manage-billing", category: "billing", label: "Manage billing", sub: "Payment method, receipts or cancel Pro", value: "›" }
+      : { id: "upgrade", category: "billing", label: "Upgrade to Pro", sub: "$5 a month · cancel any time", value: "›" }])];
+}
+/** Opens Stripe through the existing API only when live; otherwise says so honestly. @param {"manage-billing" | "upgrade"} action */
+async function openBilling(action) {
+  if (!BILLING_LIVE) { say(action === "upgrade" ? "Upgrading to Pro from here is coming soon." : "Managing billing from here is coming soon."); return; }
+  const athlete = auth.athlete;
+  try {
+    const { status, body } = await auth.api.request(action === "upgrade" ? "/v1/billing/checkout" : "/v1/billing/portal", { method: "POST" });
+    if (auth.athlete !== athlete) return;
+    const url = typeof body?.url === "string" && /^https:\/\/[a-z0-9.-]*stripe\.com\//.test(body.url) ? body.url : null;
+    // Only ever leave for a real Stripe page; Pro granted outside Stripe has nothing to manage there.
+    if (status === 200 && url) { location.assign(url); return; }
+    say(status === 404 && action === "manage-billing" ? "This Pro account has no paid subscription to manage." : "Couldn't open billing. Please try again.");
+  } catch { if (auth.athlete === athlete) say("Couldn't open billing. Please try again."); }
+}
 
 /** Settings: one Themes entry (the four worlds are listed on the shared Themes route; a place holds at most four items), then Sign in or Sign out. */
 function settingsPlace() {
@@ -4033,6 +4058,7 @@ async function showAccountPlace() {
       { id: "weight", category: "personal", label: "Weight", sub: "Private. Improves calorie estimates.", value: "Not set ›" },
       { id: "invite", category: "friends", label: "Invite friends", sub: `Friend code ${profile?.code ?? "—"} · their first month of Pro is free`, value: "Share ›" },
       { id: "friend-list", category: "friends", label: "My friends", sub: "Requests, remove or block", value: "›" },
+      ...billingRows(state.athleteTier),
       ...(adult ? [{ id: "sms", category: "notifications", label: "SMS text alerts", sub: "Optional friend alerts", value: "›" }] : []),
       ...(dataAccountId() ? [{ id: "download-data", category: "account", label: "Download my data", sub: "JSON and private file links" },
         { id: "delete-account", category: "account", label: "Delete my account", sub: "Account and saved data" }] : []),
@@ -4082,7 +4108,7 @@ async function inviteFriends() {
 function accountFrame(athlete, adult) {
   return { category: vertical.accountCategory?.athlete === athlete ? vertical.accountCategory.id : null,
     categories: [{ id: "profile", label: "Profile" }, { id: "personal", label: "Personal details" },
-      { id: "friends", label: "Friends & invites" }, ...(adult ? [{ id: "notifications", label: "Notifications" }] : []),
+      { id: "friends", label: "Friends & invites" }, { id: "billing", label: "Billing & Pro" }, ...(adult ? [{ id: "notifications", label: "Notifications" }] : []),
       { id: "account", label: "Account & data" }] };
 }
 function dataAccountId() {
