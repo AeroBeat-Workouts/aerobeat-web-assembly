@@ -8,7 +8,8 @@ const FLOW_APPROACH_LEAD_MS = 2500;
 const FLOW_DIRECTIONS = Object.freeze(["up", "down", "left", "right", "up-left", "up-right", "down-left", "down-right"]);
 const FLOW_OMITTED_TYPES = Object.freeze(new Set(["arc", "burst"]));
 const BOXING_PUNCH_TYPES=/** @type {Readonly<Record<string,Readonly<{hand:"left"|"right",family:"straight"|"hook"|"uppercut"}>>>} */(Object.freeze({straight_left:Object.freeze({hand:"left",family:"straight"}),straight_right:Object.freeze({hand:"right",family:"straight"}),hook_left:Object.freeze({hand:"left",family:"hook"}),hook_right:Object.freeze({hand:"right",family:"hook"}),uppercut_left:Object.freeze({hand:"left",family:"uppercut"}),uppercut_right:Object.freeze({hand:"right",family:"uppercut"})}));
-const MAXIMUM_GUIDANCE_BEAT_TIMESTAMPS = 512;
+// The renderer draws at most 64 lines and keeps the farthest, so send it only the nearest 64.
+const MAXIMUM_GUIDANCE_BEAT_TIMESTAMPS = 64;
 const sessionTargetIndexIdentity = Symbol("aerobeat.sessionTargetIndex");
 
 /**

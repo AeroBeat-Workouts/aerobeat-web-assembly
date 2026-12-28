@@ -5746,7 +5746,7 @@ export class AeroGame extends HTMLElement {
     const earlySpawn = session.purpose === 'play' && !this.recordedTestPlayback && this.workoutModifiers?.earlySpawn === true;
     // The sign sits at the lane's far end, at the same real distance in VR and on desktop.
     // Leave one unit for icon depth and enter on the lane, not above the sign.
-    const laneFar = earlySpawn ? this.graph.renderer.currentLaneFarWorldUnits?.() ?? null : null;
+    const laneFar = this.graph.renderer?.currentLaneFarWorldUnits?.() ?? null;
     const spawnDistanceWorldUnits = earlySpawn
       ? (laneFar ?? 72 - trackExtensionWorldUnits) - 1
       : selectedNormalSpawnDistanceWorldUnits(/** @type {Record<PropertyKey,unknown>} */(contentService),content,setup);
@@ -5843,7 +5843,8 @@ export class AeroGame extends HTMLElement {
     // validated tempo mapper accounts for tempo changes and stops; never infer
     // beat rows from sparse note arrivals. Retain past timestamps until their
     // band has scrolled all the way through the glass's near extension.
-    const beatGuidance=guidanceBeatTimestamps(this.renderEventIndex,Math.max(0,nowMs-trackExtensionWorldUnits/canonicalWorldUnitsPerMs),72/canonicalWorldUnitsPerMs);
+    // Beat lines reach the lane's far end; Boxing's lane is longer than the renderer's 72-unit default.
+    const beatGuidance=guidanceBeatTimestamps(this.renderEventIndex,Math.max(0,nowMs-trackExtensionWorldUnits/canonicalWorldUnitsPerMs),Math.max(72,trackExtensionWorldUnits+(laneFar??0))/canonicalWorldUnitsPerMs);
     // Native publishes its real future state/geometry and authored phases before
     // acquisition. Contact is already lead-adjusted: never infer time from progress.
     const kneeLook = (this.kneeStrikeTuning ?? defaultKneeStrikeTuning).look;
