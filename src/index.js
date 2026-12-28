@@ -118,6 +118,8 @@ export { createAeroGameIframeBridge } from "./iframe-bridge.js";
 export { aeroGameMediaLeaseCoordinator, AeroGameMediaLeaseCoordinator } from "./media-lease-coordinator.js";
 export { createAeroGameServiceGraph, lockedProductionCvProfile } from "./service-graph.js";
 
+// Pinned Lite model bytes; progress metadata must not eagerly import the webcam runtime.
+const mediaPipeDefaultModelSizeBytes = 5777746;
 const GAME_EVENT_NAME = "aero-game-event";
 const GAME_EVENT_ARRAY_LIMIT = 96;
 const INTERNAL_CONTENT_RENDER_PROJECTION = Symbol.for("aerobeat.web-content.internal-render-projection");
@@ -1815,9 +1817,13 @@ export class AeroGame extends HTMLElement {
       framing = Object.freeze({ inFrame, measuredAt: fresh ? frame.timestampMs : null });
     }
     return Object.freeze({ ...preparation, state: error ? "failed" : state && preparation.state === "ready" && !ready ? "loading" : preparation.state,
-      // The worker's total includes WASM and stays incomplete through task warmup.
       downloading: current && !error && state.modelMissing === true && preparation.state === "loading" &&
         preparation.progress?.modelVerified !== true,
+      // The worker includes WASM; setup only displays the initial model transfer.
+      progress: preparation.progress?.verified && preparation.progress.totalBytes > mediaPipeDefaultModelSizeBytes
+        ? Object.freeze({ ...preparation.progress, totalBytes: mediaPipeDefaultModelSizeBytes,
+            receivedBytes: Math.min(preparation.progress.receivedBytes, mediaPipeDefaultModelSizeBytes) })
+        : preparation.progress,
       error, feed, framing });
   }
 
@@ -7271,8 +7277,6 @@ export class AeroGame extends HTMLElement {
         (this.pendingSessionAction !== "start" && this.pendingSessionAction !== "test") ||
         this.lifecycleIntentActiveGeneration === 0 || this.lifecycleIntentActiveGeneration > this.lifecycleIntentGeneration ||
         this.graph.cv.getStatus().lifecycleState !== "loading") return null;
-    // Pinned Lite model bytes; progress metadata must not eagerly import the webcam runtime.
-    const mediaPipeDefaultModelSizeBytes = 5777746;
     const progress = this.graph.cv.getModelDownloadProgress?.();
     return progress?.verified === true && Number.isSafeInteger(progress.receivedBytes) && progress.receivedBytes >= 0 &&
       Number.isSafeInteger(progress.totalBytes) && progress.totalBytes > 0 && progress.receivedBytes <= progress.totalBytes

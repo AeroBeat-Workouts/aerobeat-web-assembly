@@ -19,6 +19,7 @@ import { createAeroGameServiceGraph } from '../src/service-graph.js';
 
 const source = await readFile(new URL('../src/index.js', import.meta.url), 'utf8');
 function method(name, imports) {
+  imports = { mediaPipeDefaultModelSizeBytes: Number(source.match(/const mediaPipeDefaultModelSizeBytes = (\d+);/)[1]), ...imports };
   const start = [source.indexOf(`\n  ${name}(`), source.indexOf(`\n  async ${name}(`)].find(i => i >= 0);
   assert.ok(start >= 0, name);
   // The real attach/identity helpers are adjacent without a JSDoc separator.
@@ -820,6 +821,8 @@ for (const cache of ['hit','504','rejected']) test(`native tracking separates mo
   assert.deepEqual(requests,[{url:'https://example.test/review/game/assets/mediapipe/pose_landmarker_lite.task',mode:'same-origin',cache:'only-if-cached'}]);
   gate.progress={receivedBytes:2,totalBytes:12};
   assert.equal(h.game.getBodyTrackingSnapshot().downloading,cache!=='hit');
+  gate.progress={receivedBytes:2888873,totalBytes:17858077};
+  assert.deepEqual(h.game.getBodyTrackingSnapshot().progress,{receivedBytes:2888873,totalBytes:5777746,verified:true},'half of the model, not half of the combined model and WASM');
   gate.progress={receivedBytes:6,totalBytes:12,modelVerified:true};
   assert.equal(h.game.getBodyTrackingSnapshot().state,'loading');
   assert.equal(h.game.getBodyTrackingSnapshot().downloading,false);
