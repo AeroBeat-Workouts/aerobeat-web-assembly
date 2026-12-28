@@ -32,7 +32,8 @@ export function utilityScreen(kit, initial, actions, selected, createBody) {
       ...ar.utilities(),
       ar.mode(() => request(actions.fullscreen)),
       { id: 'calibrate', icon: 'calibrate', tip: 'Calibrate', onSelect: () => request(actions.calibrate) },
-      ...(selected === 'settings' && actions.audio ? [{ id: 'sound', icon: 'volume', onSelect: () => request(actions.audio) }] : []),
+      // bfbg.33: every page keeps Home's standard top bar, Volume included.
+      ...(actions.audio ? [{ id: 'sound', icon: 'volume', onSelect: () => request(actions.audio) }] : []),
     ], onSelect: key => request(actions[key]) });
   const barFrame = () => JSON.stringify([kit.metrics, kit.layout, menu.xr.active]);
   let bars = createBars(), frame = barFrame(), body;
