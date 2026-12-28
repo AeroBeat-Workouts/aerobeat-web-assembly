@@ -133,6 +133,11 @@ export function renderOnboardingV2(kit,route,initial,actions) {
       shell=buildOnboarding(ctx,{step:null,nextLabel:null});kit.remove(shell.back);chrome.push(...shell.parts.filter(p=>p!==shell.back));
       button('back','Back',()=>invoke(actions.back),()=>!view.saving,'left');return;
     }
+    if(ceremony()&&!view.continueEnabled&&!view.error){
+      shell=buildOnboarding(ctx,{step:null,hideBack:true,nextLabel:null,activeHand:view.activeHand??null,
+        selectHand:hand=>invoke(actions.selectHand,hand),handEnabled:!busy()&&!view.saving});
+      chrome.push(...shell.parts);return;
+    }
     if(route==='setup'||ceremony()||(mode()==='birthday'&&view.editing))return;
     const step=account&&!view.editing&&(view.accountCreation===true||immersiveSignup())?route:null;
     let shellCtx=ctx;
@@ -161,7 +166,7 @@ export function renderOnboardingV2(kit,route,initial,actions) {
   }
   // The pre-shell has no header: its space carries the 3D logo. Test kits without a mesh host skip it.
   const titled=route==='setup'&&Boolean(kit.ctx.addRender);
-  function signature(){const g=onboardingGeometry(kit.menu);return JSON.stringify([mode(),ceremony(),stalled,g.w,g.navY,view.returning,view.step,view.accountCreation,view.editing,view.confirming,view.under13Notice,view.saving]);}
+  function signature(){const g=onboardingGeometry(kit.menu);return JSON.stringify([mode(),ceremony(),stalled,g.w,g.navY,view.returning,view.step,view.accountCreation,view.editing,view.confirming,view.under13Notice,view.saving,ceremony()&&Boolean(view.continueEnabled),ceremony()&&Boolean(view.error)]);}
   const titleKit=titled?titledKit(kit):null;
   function install(){
     body?.remove();
@@ -195,7 +200,7 @@ export function renderOnboardingV2(kit,route,initial,actions) {
   const events=account?[[globalThis,'resize'],[viewport,'resize'],[viewport,'scroll']]:[];
   for(const [target,event] of events)target?.addEventListener?.(event,resize);
   return {get parts(){return [...body.parts,...chrome];},update(next){if(removed)return;view=next??view;updateWait();
-      if(signature()!==shape)install();else{body.update(model());controls.forEach(([p,allowed])=>setOnboardingEnabled(kit,p,allowed()));}logo?.update();showFeedback();},
+      if(signature()!==shape)install();else{body.update(model());shell?.setActiveHand?.(view.activeHand??null);shell?.setHandEnabled?.(!busy()&&!view.saving);controls.forEach(([p,allowed])=>setOnboardingEnabled(kit,p,allowed()));}logo?.update();showFeedback();},
     reveal(options){if(!removed){revealed=true;revealOptions=options;body.reveal(options);kit.reveal(chrome,options);logo?.play();showFeedback();}},
     remove(){if(removed)return;removed=true;for(const [target,event] of events)target?.removeEventListener?.(event,resize);logo?.remove();body.remove();chrome.forEach(p=>kit.remove(p));chrome=[];controls=[];}};
 }
