@@ -11,6 +11,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createAeroGameplaySessionCoordinator, defaultFlowColliderSettings } from "@aerobeat/web-gameplay";
 
+import { defaultWorkoutModifiers, workoutModifierIds, workoutRuntimeModifierIds } from "../src/workout-modifiers.js";
+
 const source = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
 function method(name, nextName) {
   const start = source.indexOf(`  ${name}(`);
@@ -26,6 +28,7 @@ const selectVariant = method("performSelectVariant", "selectGameplayAxes");
 const selectContent = source.slice(source.indexOf("  async performSelectContent("), source.indexOf("\n  async selectVariant(", source.indexOf("  async performSelectContent(")));
 const recover = method("recoverFailedContentConfiguration", "gameplayContentPurpose");
 const methods = new Function(
+  "defaultWorkoutModifiers", "workoutModifierIds", "workoutRuntimeModifierIds",
   "gameplayRulesetIds",
   "gameplayFlowColliderSettings",
   "gameplayBoxingColliderSettings",
@@ -34,6 +37,7 @@ const methods = new Function(
   "isBoxingColliderRulesetId",
   `return ({${extendScoringClock},${configure},${selectVariant},${selectContent.replace(/\n  async recoverFailedContentConfiguration\(/u, ",\n  async recoverFailedContentConfiguration(")}})`
 )(
+  defaultWorkoutModifiers, workoutModifierIds, workoutRuntimeModifierIds,
   { flow: "flow_colliders_v1", boxingCollider: "boxing_collider_v1" },
   () => defaultFlowColliderSettings,
   () => ({}),
@@ -62,7 +66,7 @@ const judgedIds = new Set();
 const activeIds = new Set();
 const content = {
   state: "ready", packageId: "song",
-  getSnapshot: () => ({ state: "ready", packageId: "song", selectedVariant: selected, resolvedEvents: resolved }),
+  getSnapshot: () => ({ state: "ready", packageId: "song", variants: [flowVariant, boxingVariant], selectedVariant: selected, resolvedEvents: resolved }),
   setPlaybackState({ state, positionMs, judgedEventIds = [], activeEventIds = [] }) {
     playbackState = state; playbackPositionMs = positionMs;
     judgedIds.clear(); activeIds.clear();
@@ -141,6 +145,11 @@ const gameplayGraph = {
 const graph = { content, gameplay: gameplayGraph, audio: { getSource: () => null, getStatus: () => ({ state: "idle", positionSeconds: 0, durationSeconds: 0 }), pause: async () => {} }, cv: { stop: async () => {} }, profiles: { getActive: () => ({}) } };
 const assembly = {
   graph, desiredGameSetup: {}, activeSessionSetup: null, sessionStartRequested: false, activeSessionAction: "", sessionGeneration: 0, menuTransitionGeneration: 0, menuOpen: true, menuDisposition: "none", lifecycle: "connected", lastError: null,
+  sessionInputKind: "camera",
+  // Neither chart has authored transitions or knee events: use the raw mixed snapshot.
+  authoredTransitionsForContent() { return null; },
+  preparedKneeForContent() { return null; },
+  async prepareFutureKneeContent() { return this.graph.content.getSnapshot(); },
   gameplayContentPurpose() { return this.sessionStartRequested && this.activeSessionAction === "test" ? "visual_test" : "play"; },
   selectedScoringClockMinimum() { return 2; }, // Positive minimum exercises the real extension's no-source guard.
   stopFrameLoop() {}, detachPrivateCameraPresentation() {}, applyGameSetup() {}, isLifecycleIntentOwner() { return true; },
@@ -213,6 +222,9 @@ graph.gameplay = {
     trace3.push({ selectedVariant: configuration.selectedVariant, resolvedEvents: configuration.resolvedEvents, options });
     return originalConfigure3({ packageId: configuration.packageId, selectedVariant: configuration.selectedVariant, resolvedEvents: configuration.resolvedEvents, ...(configuration.flowColliderSettings === undefined ? {} : { flowColliderSettings: configuration.flowColliderSettings }) }, options);
   },
+  applyFutureContent({ packageId, selectedVariant, resolvedEvents }) {
+    return gameplay3.applyFutureContent({ packageId, selectedVariant, resolvedEvents });
+  },
   stop: gameplay3.stop
 };
 selected = flowVariant; resolved = stamped(flowVariant);
@@ -222,6 +234,8 @@ startPlaying(gameplay3);
 gameplay3.pause(500, "menu");
 assert.equal(gameplay3.getSnapshot().session.state, "paused_manual", "setup: pause menu holds the run");
 await assembly.performSelectVariant("song-boxing", [], owner);
+assert.equal(assembly.lastError, null, "paused future swap must succeed before replay");
+assert.deepEqual(content.getSnapshot().resolvedEvents.map(event => event.variantId), ["song-flow", "song-boxing"], "replay must exercise the mixed snapshot");
 assembly.sessionStartRequested = true; assembly.activeSessionAction = "play";
 let pausedFailure = null;
 try { assembly.configureGameplayFromContent(false, "play"); } catch (error) { pausedFailure = error; }
