@@ -10,6 +10,7 @@ export const overflow = [];
 export const texts = new Map();
 export const C = { ink: "#0B4566", sun: "#FFD978", lagoon: "#2EC9CF", cloud: "#F4FAFC" };
 export const SOFT = "#4E7A93";
+export const FONT = 'Aqua Sans, sans-serif';
 /** The part being drawn. @type {{name: string, w: number, h: number} | null} */
 let box = null;
 /** @param {{name: string, w: number, h: number} | null} b */
