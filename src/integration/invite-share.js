@@ -1,5 +1,9 @@
 // Account "Invite friends" (bfbg.32): phones open the share sheet; desktop and VR copy the link,
 // and when copying is not allowed (an immersive headset has no focused document) the link is shown.
+/** Until invite links are live (app.js INVITE_LINKS_LIVE), Invite friends shares the friend code. @param {string | null | undefined} code */
+export function inviteCodeMessage(code) {
+  return code ? `Invite links are coming soon — share your friend code ${code}` : "Invite links are coming soon. Turn on Friends to get your friend code.";
+}
 export const INVITE_SHARE_TEXT = "Join me on AeroBeat — your first month of Pro is free.";
 
 /**

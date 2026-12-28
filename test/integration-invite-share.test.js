@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { INVITE_SHARE_TEXT, shareInvite } from '../src/integration/invite-share.js';
+import { readFileSync } from 'node:fs';
+import { INVITE_SHARE_TEXT, inviteCodeMessage, shareInvite } from '../src/integration/invite-share.js';
 
 const url = 'https://www.aerobeat-workouts.com/f/abc123';
 function fixture({ share, writeText } = {}) {
@@ -56,4 +57,13 @@ test('a refused or missing clipboard shows the link itself', async () => {
   assert.deepEqual(none.said, [`Invite link: ${url}`]);
   const empty = fixture();
   assert.equal(await shareInvite({ url, isPhone: true, nav: undefined, say: empty.say }), 'shown');
+});
+
+test('until /f/ is published, Invite friends shares the friend code, never a link', () => {
+  assert.equal(inviteCodeMessage('ABCD-EF'), 'Invite links are coming soon — share your friend code ABCD-EF');
+  assert.match(inviteCodeMessage(null), /coming soon/);
+  const app = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
+  assert.match(app, /^const INVITE_LINKS_LIVE = false;$/m);
+  const body = app.slice(app.indexOf('async function inviteFriends()'));
+  assert.ok(body.indexOf('if (!INVITE_LINKS_LIVE)') < body.indexOf('/v1/friends/invites'), 'the gate runs before any invite link is created');
 });
