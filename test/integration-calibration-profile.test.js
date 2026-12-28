@@ -134,6 +134,17 @@ test("persistence rejects restored, missing or other provenance and invalid nati
   assert.equal(s.data.has(GUEST_CALIBRATION_KEY), false);
 });
 
+test("a new opposite-arm measurement replaces a single arm without mixing geometries", async () => {
+  const c = controller(); c.setInputMode("webcam");
+  const left = envelope({ webcam: { ...webcam, shoulderToWristWorldUnits: { left: 1.6, right: null } } });
+  const right = envelope({ webcam: { ...webcam, shoulderToWristWorldUnits: { left: null, right: 1.7 } } });
+  await c.saveMeasured(left, source);
+  await c.saveMeasured(right, source);
+  assert.deepEqual(c.metrics(), right);
+  assert.equal(c.setup({ activeHand: "right" }).needsCalibration, false);
+  assert.equal(c.setup().needsCalibration, true);
+});
+
 test("chosen-hand captures cannot replace broader measurements in either mode", async () => {
   const c = controller(); await c.saveMeasured(both, source);
   const narrow = envelope({ webcam: { ...webcam, shoulderToWristWorldUnits: { left: 1.6, right: null } }, xr: { ...xr, armSpanM: 1.6, spanMeasurement: "left-derived" } });
