@@ -1729,7 +1729,8 @@ function primaryView() {
     loading: dailyFailed() ? !offlineHome() : content.playlistOfTheDay.source === "loading" && !contentError, error: vertical.error || contentError,
     // The saved workouts, or the error, replace the Daily; until they are known a loaded Daily stays.
     daily: ["loading", "empty"].includes(content.playlistOfTheDay.source) || offlineHome() ? null : homePlaylistView(content.playlistOfTheDay),
-    cards: priorDailies(content).map(homePlaylistView),
+    // With no connection only downloads can play; a downloaded past Daily is already among them.
+    cards: networkLost && offlineHome() ? [] : priorDailies(content).map(homePlaylistView),
     // Downloaded songs are Library destinations, not playlist-shaped Hero proxies.
     library: [] };
   if (vertical.route === "search") return { ...shared, ...getSearchController().snapshot, completionState,
