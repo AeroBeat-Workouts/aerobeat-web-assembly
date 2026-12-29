@@ -4372,6 +4372,44 @@ export class AeroGame extends HTMLElement {
     }
   }
 
+  /** icydw: the VR/AR session ended mid-song and the paused song still belongs to this host (Workout Interrupted). */
+  /** @returns {"vr"|"ar"|null} */
+  get hostedInterrupted() { return this.hostedVr?.interrupted && !this.xrPresentation && !this.hostedPlayEnding ? this.hostedVr.interrupted.mode : null; }
+
+  /**
+   * icydw: take the interrupted paused song back into the host's new VR/AR session. Same run, song,
+   * clock and score; no new session start and no T-pose prompt (the head estimates the body, as on
+   * hosted entry). The song stays paused: the athlete resumes from the normal VR Pause.
+   * @param {{app:any,camera:any,parent:any}} host
+   */
+  async rejoinHostedVr(host) {
+    const graph = this.graph, previous = this.hostedVr;
+    if (!graph || !previous?.interrupted || this.xrPresentation || this.hostedPlayEnding || !host?.app?.xr?.active) throw new Error("hosted_vr_not_interrupted");
+    if (graph.gameplay.getSnapshot().session.state !== "paused_manual") throw new Error("hosted_vr_not_paused");
+    graph.renderer.attachHosted(host);
+    const xrSession = host.app.xr.session;
+    const onVisibility = () => {
+      if (this.hostedVr !== owner || owner.preparing || this.hostedPlayEnding || xrSession.visibilityState === "visible") return;
+      const session = graph.gameplay.getSnapshot().session;
+      if (session.purpose === "play" && session.state === "playing") void this.pause("xr_visibility").catch(error => this.handleError(error));
+    };
+    const owner = { ...host, preparing: true, afterCompletedSong: false, removeVisibility: () => xrSession?.removeEventListener?.("visibilitychange", onVisibility) };
+    xrSession?.addEventListener?.("visibilitychange", onVisibility, { signal: this.activeAbort.signal });
+    this.hostedVr = owner; this.hostedXrHudVisible = true; graph.renderer.setFeedbackTextVisible?.(true);
+    try {
+      await this.enterVr({ play: true, anySong: true, hostedOwner: owner });
+      if (this.hostedVr !== owner || !this.xrPresentation) throw new Error("hosted_vr_rejoin_failed");
+      // The head places the athlete in the new session's space, as on hosted entry (no T-pose prompt).
+      Object.assign(this.xrPresentation, { hostedStart: true, rejoinCalibrationId: previous.interrupted.calibrationId ?? null, playCalibrationSeq: previous.interrupted.seq ?? 0 });
+      owner.preparing = false;
+    } catch (error) {
+      // Still interrupted: End workout must keep stopping this song.
+      if (this.hostedVr === owner) { owner.interrupted = previous.interrupted; owner.preparing = false; owner.removeVisibility(); if (!this.xrPresentation) graph.renderer.parkHosted?.(); }
+      throw error;
+    }
+    this.publish("session_changed");
+  }
+
   /** Whether playInHostedVr can run the next song of a playlist in the same host session (playlist advance). */
   get hostedAdvance() { return true; }
 
@@ -4824,8 +4862,9 @@ export class AeroGame extends HTMLElement {
     if (this.testAutomaticFeedbackEnabled !== false) { this.invalidateVisualTestInteraction(); this.testAutomaticFeedbackEnabled = false; }
     const windowLoopActive = this.frameTimer !== 0;
     try {
+      presentation.xrMode = this.hostedVr?.app?.xr?.type === "immersive-ar" ? "ar" : "vr";
       await graph.renderer.startXrPresentation({
-        mode: this.hostedVr?.app?.xr?.type === "immersive-ar" ? "ar" : "vr",
+        mode: presentation.xrMode,
         rig: xrRendererRig(presentation.calibration),
         onFrame: () => this.runXrFrame(graph, presentation),
         onEnd: () => {
@@ -4833,16 +4872,23 @@ export class AeroGame extends HTMLElement {
           this.xrPresentation = null;
           this.xrEquipment = null; this.xrHudKey = ""; this.hostedXrHudVisible = true; this.removeAttribute?.("data-hosted-native-hud-hidden"); this.xrDevPanelKey = ""; if (this.athleteDevOverlay) this.athleteDevOverlay.hidden = false;
           if (this.isCurrent(generation, graph)) graph.renderer.setFeedbackTextVisible?.(true);
-          this.dispatchEvent(new CustomEvent("aerobeat-xr-change", { detail: { presenting: false, ...(this.hostedVr ? { hosted: true } : {}) } }));
           // Leaving VR mid-run pauses camera-free Play; Enter VR and A / X resume it.
           const ended = this.isCurrent(generation, graph) ? graph.gameplay.getSnapshot().session : null;
+          // icydw: a hosted song interrupted by the end of the VR/AR session stays this run's, paused
+          // (Workout Interrupted): rejoinHostedVr takes it back into a new session, endHostedPlay stops it.
+          // A lock-step station run still leaves the station, and a song still loading keeps its own cleanup.
+          if (this.hostedVr && !this.hostedVr.preparing && !this.hostedPlayEnding && !this.radioSlot && ended && this.sessionInputKind === "xr" && ended.purpose === "play" && ["playing", "countdown", "paused_manual"].includes(ended.state)) {
+            // The same calibration identity carries into the new session, so the song resumes as itself.
+            this.hostedVr.interrupted = { mode: presentation.xrMode === "ar" ? "ar" : "vr", calibrationId: presentation.playCalibrationId, seq: presentation.playCalibrationSeq };
+          }
+          this.dispatchEvent(new CustomEvent("aerobeat-xr-change", { detail: { presenting: false, ...(this.hostedVr ? { hosted: true } : {}) } }));
           if (ended && !this.hostedPlayEnding && this.sessionInputKind === "xr" && ended.purpose === "play" && (ended.state === "playing" || ended.state === "countdown")) void this.pause("xr_exit").catch((error) => this.handleError(error));
           if (this.testAutomaticFeedbackEnabled !== presentation.automaticFeedback) { this.invalidateVisualTestInteraction(); this.testAutomaticFeedbackEnabled = presentation.automaticFeedback; }
           if (this.isCurrent(generation, graph)) this.renderEquipmentConfigControls(false);
           const running = this.frameTimer !== 0;
           this.frameTimer = 0;
           // The host session ended (Exit VR) during a hosted run: park the world; a new session asks for a new T-pose.
-          if (this.hostedVr && !this.hostedPlayEnding) { const hostedOwner = this.hostedVr; this.hostedVrCalibration = null; setTimeout(() => { if (this.isCurrent(generation, graph) && this.hostedVr === hostedOwner && !this.xrPresentation) { if (this.radioSlot && graph.gameplay.getSnapshot().session.state !== "completed") this.finishAdaptiveSong("stopped"); /* Exit VR leaves the station */ graph.renderer.parkHosted?.(); this.releaseHostedVr(); } }, 0); }
+          if (this.hostedVr && !this.hostedPlayEnding) { const hostedOwner = this.hostedVr; this.hostedVrCalibration = null; setTimeout(() => { if (this.isCurrent(generation, graph) && this.hostedVr === hostedOwner && !this.xrPresentation) { if (hostedOwner.interrupted) { hostedOwner.removeVisibility?.(); graph.renderer.parkHosted?.(); return; } if (this.radioSlot && graph.gameplay.getSnapshot().session.state !== "completed") this.finishAdaptiveSong("stopped"); /* Exit VR leaves the station */ graph.renderer.parkHosted?.(); this.releaseHostedVr(); } }, 0); }
           if (this.isCurrent(generation, graph) && running && !document.hidden && !this.hostedVr) this.startFrameLoop();
           this.measureContainer(); this.syncVrButton();
           if (this.isCurrent(generation, graph)) this.renderVisualTestTransport?.();
@@ -5611,7 +5657,7 @@ export class AeroGame extends HTMLElement {
       } else if (restoredBody) presentation.body = restoredBody.calibration;
       presentation.recentred = true;
       presentation.keptCalibration = false; presentation.mode = mode; presentation.calibration = xrModeCalibration(presentation.body, mode); presentation.playCalibrationSeq += 1; presentation.tposeSinceMs = null; presentation.lostSinceMs = null;
-      presentation.playCalibrationId = `xr-play-calibration:${this.sessionGeneration}:${presentation.playCalibrationSeq}`;
+      presentation.playCalibrationId = presentation.rejoinCalibrationId ?? `xr-play-calibration:${this.sessionGeneration}:${presentation.playCalibrationSeq}`; presentation.rejoinCalibrationId = null;
       if (canRestore) console.info(`[aerobeat] VR calibration restored from saved proportions; ${mode}`);
       graph.renderer.setXrRig(xrRendererRig(presentation.calibration));
     }

@@ -424,7 +424,7 @@ const imageQueue = [];
 let imagesLoading = 0, imageRefreshApp = null;
 // Only flat gameplay uses these parts. The game's existing XR B/A pause owner is unchanged.
 const feverEnvelope = createFeverEnvelope();
-const flatUi = { phase: null, run: null, map: null, session: null, view: null, busy: false };
+const flatUi = { phase: null, run: null, map: null, session: null, view: null, busy: false, interruption: null };
 /** Which way VR pages face, in degrees: the last playfield's, until the next workout, VR entry or recentre. */
 let menuYaw = 0;
 /** A run is starting (its playlist theme may be switching in). Initialised before menu update hooks. */
@@ -663,6 +663,7 @@ function bindRound5(m) {
     if (state.mode === "game") {
       refreshSongPreparation();
       // The gameplay subscription already painted this snapshot this frame.
+      syncWebcamInterruption();
       if (syncedGameplay === undefined || syncedGameplay !== flatUi.session) syncFlatGameplay();
       syncedGameplay = undefined;
       camera?.setVisible(false);
@@ -722,7 +723,8 @@ function bindRound5(m) {
 }
 
 function gameRunActive(run = state.run, map = run?.map) {
-  return state.mode === "game" && run && state.run === run && run.map === map && Boolean(run.xr) === Boolean(menu?.xr?.active);
+  // icydw: an interrupted VR/AR run (Workout Interrupted) stays this run while flat, until Re-enter or End workout.
+  return state.mode === "game" && run && state.run === run && run.map === map && (Boolean(run.xr) === Boolean(menu?.xr?.active) || Boolean(run.interrupted));
 }
 // Project saved gains onto menu steps without rewriting unedited channels.
 function menuVolume(mix) {
@@ -738,7 +740,10 @@ function flatGameView(snapshot) {
   const navigation = paused && Boolean(run.recipe) && typeof game.endHostedPlay === "function" &&
     (!run.xr || game.hostedAdvance === true) && !run.preparation && !run.exiting;
   // j5wxz: a station run stays in lock step with the station: no Skip or Next song.
-  return { xr: Boolean(run.xr), pointerMode: run.xr ? null : vertical.pointerMode, lockStep: Boolean(run.playlist.station), playlist: { id: run.playlist.id, name: run.playlist.name,
+  return { xr: Boolean(run.xr), pointerMode: run.xr ? null : vertical.pointerMode, lockStep: Boolean(run.playlist.station),
+    interruption: run.interrupted ? { kind: run.interrupted.kind } : null,
+    canRejoin: Boolean(run.interrupted && run.interrupted.kind !== "webcam" && paused && !flatUi.busy && !run.exiting && typeof game.rejoinHostedVr === "function"),
+    playlist: { id: run.playlist.id, name: run.playlist.name,
       songs: run.queue.map((map) => ({ id: map.id ?? map.mapId ?? map.collectionId,
         title: map.songName, artist: map.artist, durationSec: map.seconds,
         coverImage: menuArtwork(map.cover, map.coverVariants),
@@ -925,14 +930,19 @@ function showFlatGameplay(phase, view = flatUi.view) {
   // controls, notes, field and the existing scene remain the authoritative owners.
   if (menu.hidden) menu.setHidden(false);
   backButton.hidden = true;
-  if (round5Host.active && round5Host.route === phase) round5Host.update(view);
+  // Workout Interrupted binds different actions: entering or leaving it rebuilds the Pause body.
+  const interruption = view.interruption?.kind ?? null, sameBody = flatUi.interruption === interruption;
+  flatUi.interruption = interruption;
+  if (round5Host.active && round5Host.route === phase && sameBody) round5Host.update(view);
   else round5Host.show(phase, (kit) => (
     // xydoa: Between/Playing paint a few parts per frame too; building either at once stalled Quest 2 ~125 ms.
     kit.paintBudget = { ms: 4, parts: 4, pixels: 1.5e6 },
     phase === "between" ? renderBetweenV2(kit, view, {
     retry: retrySongPreparation, skip: skipPreparingSong, end: endWorkout,
   }) : phase === "paused" ? renderPausedV2(kit, view, {
-    resume: typeof game.resume === "function" ? () => { void flatGameCommand("resume"); } : undefined,
+    // Workout Interrupted: the primary action re-enters VR/AR; the webcam variant waits for the camera.
+    resume: view.interruption ? (view.interruption.kind === "webcam" ? undefined : () => rejoinInterruptedRun(run, map))
+      : typeof game.resume === "function" ? () => { void flatGameCommand("resume"); } : undefined,
     restart: typeof game.endHostedPlay === "function" && run.recipe && (!run.xr || game.hostedAdvance === true) ? () => { void flatGameCommand("restart"); } : undefined,
     nextSong: view.canNextSong ? () => { void flatGameCommand("nextSong"); } : undefined,
     recalibrate: view.canRecalibrate ? () => {
@@ -1105,6 +1115,8 @@ function syncFlatGameplay(gameplay = flatUi.session) {
   // Store actual readiness during preparation, without replacing its owned card.
   // Stop/session events while exiting are ignored before they can poison state.
   if (flatUi.busy || state.run.preparation) return;
+  // Workout Interrupted holds the paused body until Re-enter, camera return or End workout.
+  if (state.run.interrupted) { showFlatGameplay("paused", flatGameView()); return; }
   const session = gameplay?.session;
   const next = state.run.queue[state.run.position + 1];
   // nxvov: Up Next only when songEnded will actually advance (completed + a next
@@ -3715,8 +3727,57 @@ game.addEventListener("aerobeat-hosted-play-end", (/** @type {CustomEvent} */ ev
 // the menu and the game both listen to the session's end.
 game.addEventListener("aerobeat-xr-change", (/** @type {CustomEvent} */ event) => {
   if (event.detail?.presenting) return;
-  setTimeout(() => { if (state.mode === "game" && state.run?.xr && !state.run.exiting && !menu?.xr?.active) backToMenu(); }, 0);
+  setTimeout(() => {
+    const run = state.run;
+    if (state.mode !== "game" || !run?.xr || run.exiting || menu?.xr?.active) return;
+    // icydw: mid-song, the paused song stays in gameplay (Workout Interrupted), never the pre-shell.
+    if (game.hostedInterrupted && !run.preparation) { interruptRun(run, game.hostedInterrupted); return; }
+    // Still preparing: stop the held song properly so the next workout and Preview start clean.
+    if (game.hostedInterrupted) void game.endHostedPlay("host").catch((error) => say(message(error)));
+    backToMenu();
+  }, 0);
 });
+/** @param {Record<string, any>} run @param {"vr"|"ar"|"webcam"} kind */
+function interruptRun(run, kind) {
+  if (state.run !== run || run.exiting) return;
+  run.interrupted = { kind };
+  if (flatUi.calibration) void closePausedCalibration(flatUi.calibration, null, false);
+  if (gameRunActive(run, run.map)) showFlatGameplay("paused", flatGameView());
+}
+/** Re-enter VR/AR from the Workout Interrupted panel: the same paused song joins the new session. */
+function rejoinInterruptedRun(run = state.run, map = run?.map) {
+  if (!gameRunActive(run, map) || !run.interrupted || run.interrupted.kind === "webcam" || flatUi.busy || run.exiting) return;
+  const kind = run.interrupted.kind, host = menu;
+  flatUi.busy = true;
+  if (flatUi.view) round5Host.update({ ...flatUi.view, busy: true, canRejoin: false });
+  // The native request stays on this trusted select stack (user activation).
+  const entered = host.xr.active ? Promise.resolve() : host.xr.enter(kind);
+  void entered.then(async () => {
+    if (state.run !== run || !run.interrupted || menu !== host) return;
+    await game.rejoinHostedVr({ app: host.app, camera: host.context.camera, parent: host.rig, theme: host.theme });
+    if (state.run !== run) return;
+    run.interrupted = null; flatUi.busy = false;
+    syncFlatGameplay();
+  }).catch((error) => {
+    if (state.run !== run) return;
+    flatUi.busy = false;
+    say(`Could not re-enter ${kind.toUpperCase()}: ${message(error)}`);
+    if (gameRunActive(run, map)) showFlatGameplay("paused", flatGameView());
+  });
+}
+/** Webcam Workout Interrupted: only the camera connection itself (track ended, unplugged, permission), never pose loss. */
+function syncWebcamInterruption() {
+  const run = state.run;
+  if (!gameRunActive() || run.xr || run.exiting || run.preparation || vertical.pointerMode || typeof game.isWebcamDisconnected !== "function") return;
+  const lost = game.isWebcamDisconnected() === true, session = flatUi.session?.session;
+  if (lost && !run.interrupted) interruptRun(run, "webcam");
+  else if (!lost && run.interrupted?.kind === "webcam" && !flatUi.busy) {
+    run.interrupted = null;
+    // The camera is back: resume only the pause the disconnect made, never an athlete's own Pause.
+    if (session?.state === "paused_manual" && session.pauseReason === "webcam_disconnected") void flatGameCommand("resume");
+    else syncFlatGameplay();
+  }
+}
 // The flat "Menu" button stops the run: the result is this run's (stopped), not an earlier one's.
 backButton.addEventListener("click", () => { void exitActiveWorkout(); });
 
