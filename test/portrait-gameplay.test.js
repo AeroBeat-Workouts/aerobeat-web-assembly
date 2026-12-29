@@ -40,6 +40,7 @@ for (const [name, hostedFlat, xrPresentation, widthCssPx, heightCssPx, portrait]
   app.renderGameplay();
   for (const mode of ['flow', 'boxing']) {
     if (portrait && mode === 'flow') assert.deepEqual(applied.flow, {position:{x:.05,y:1,z:5},rotationEulerDegrees:{xPitch:0,yYaw:0,zRoll:0}});
+    else if (portrait) assert.deepEqual(applied.boxing, {position:{x:.05,y:2,z:3},rotationEulerDegrees:{xPitch:-5,yYaw:0,zRoll:0}});
     else assert.equal(applied[mode], cameraPoses[mode]);
     const previous = effectivePortraitTrackExtensionWorldUnits(1, {
       widthCssPx, heightCssPx, cameraZ: 8, nearClip: .1, projectNearEdgeY: z => z * 100
@@ -51,5 +52,6 @@ for (const [name, hostedFlat, xrPresentation, widthCssPx, heightCssPx, portrait]
   cameraPoses.boxing = pose(-75);
   app.renderGameplay();
   assert.equal(applied.flow.rotationEulerDegrees.xPitch, portrait ? 0 : 3);
-  assert.equal(applied.boxing, cameraPoses.boxing);
+  if (portrait) assert.equal(applied.boxing.rotationEulerDegrees.xPitch, -5);
+  else assert.equal(applied.boxing, cameraPoses.boxing);
 });

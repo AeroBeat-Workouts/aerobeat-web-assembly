@@ -22,7 +22,7 @@ test('without camTune the defaults and labels are unchanged', t => {
     const r = renderer(), cam = attachPortraitCamera(r, search.replace('?camTune=', ''), s => poses[s]);
     cam.update(true, 'boxing');
     assert.equal(document.made.some(n => n.id === 'cam-tune-panel'), false);
-    if (!search) { assert.equal(cam.variant('boxing'), null); assert.deepEqual(cam.variant('flow'), { y: 1, pitch: 0, halfWidth: 2.05 }); }
+    if (!search) { assert.deepEqual(cam.variant('boxing'), { y: 2, z: 3, pitch: -5, fov: 95 }); assert.deepEqual(cam.variant('flow'), { y: 1, z: 5, pitch: 0, fov: 85 }); }
     cam.dispose();
   }
 });
@@ -33,10 +33,10 @@ test('camTune starts from the current portrait defaults for both sports', t => {
   const r = renderer(), cam = attachPortraitCamera(r, '?camTune=1', s => poses[s]);
   cam.update(true, 'flow');
   assert.deepEqual(cam.variant('flow'), { y: 1, z: 5, pitch: 0, tuned: true });
-  assert.ok(Math.abs(r.responsiveCameraFovDegrees() - 360 / Math.PI * Math.atan(2.05 * 810 / (5 * 412))) < 1e-9);
+  assert.equal(r.responsiveCameraFovDegrees(), 85);
   cam.update(true, 'boxing');
-  assert.deepEqual(cam.variant('boxing'), { y: 2, z: 5, pitch: -5, tuned: true });
-  assert.equal(r.responsiveCameraFovDegrees(), 94);
+  assert.deepEqual(cam.variant('boxing'), { y: 2, z: 3, pitch: -5, tuned: true });
+  assert.equal(r.responsiveCameraFovDegrees(), 95);
   const panel = document.made.find(n => n.id === 'cam-tune-panel');
   assert.equal(panel.hidden, false);
   // Landscape, XR and ended play hide the panel and use the renderer unchanged.

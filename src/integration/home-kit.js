@@ -2,6 +2,7 @@
 // One public supplier for the actually migrated menu routes.
 import { createKit, createWristConfirm, bindMenuTheme, attachMenuFraming, getScrollRegions, mountScrollInput } from '@aerobeat/web-ui/menu-kit';
 import { ONBOARDING_V2_ROUTES } from './onboarding-v2.js';
+import { frameToCamera } from './webcam-hud.js';
 import * as primitives from '@aerobeat/theme-frutiger-aqua/primitives';
 
 // A cold seasonal start loads its own face, not Aqua Sans. Bind before layout,
@@ -17,8 +18,8 @@ export function attachSharedMenuFraming(menu, host, isMenuVisible, refresh) {
     get current() { return host.active ? host.route : null; },
     refresh,
   }, { isMenuVisible, framedScreens: new Set(['home', 'weekly-goal', 'preview', 'station', 'results', 'search', 'library', 'create', 'lobby', 'recordings', 'archive', 'for-you', 'settings', 'audio', 'avatar', 'icon', 'achievements', 'multiplayer', 'settings-rewards', 'settings-more', 'settings-friends', 'privacy-policy', 'info', 'friends', 'account', 'options', 'privacy', 'themes', 'camera-menu-controls', ...ONBOARDING_V2_ROUTES]) });
-  const ctx = menu.context, camera = ctx.camera, pc = ctx.pc;
-  let inverse, local;
+  const ctx = menu.context, camera = ctx.camera;
+  const scratch = {};
   let placed = new Set();
   const restore = part => {
     if (part.alive === false) return;
@@ -48,21 +49,7 @@ export function attachSharedMenuFraming(menu, host, isMenuVisible, refresh) {
     placed = current;
     if (!parts.length) return;
     // The renderer changes this SAME camera for Flow/Boxing, including its FOV.
-    // Keep public design bases intact: scroll/layout owns them, not the camera.
-    const layout = host.kit.layout, aspect = innerWidth / innerHeight;
-    const tan = Math.tan(camera.camera.fov * Math.PI / 360) / (camera.camera.horizontalFov ? aspect : 1);
-    const pxPerDepth = 2 * tan / Math.max(layout.height, layout.width / aspect);
-    const scale = pxPerDepth / ctx.pxAt(1), rotation = camera.getRotation(), eye = camera.getPosition();
-    inverse ??= ctx.cameraRotation.clone(); local ??= new pc.Vec3();
-    inverse.copy(ctx.cameraRotation).invert();
-    for (const part of current) {
-      inverse.transformVector(local.sub2(part.base, ctx.cameraPosition), local);
-      local.x *= scale; local.y *= scale;
-      rotation.transformVector(local, local).add(eye);
-      part.root.setPosition(local);
-      part.root.setRotation(rotation);
-      part.root.setLocalScale(part.px * scale, part.px * scale, part.px * scale);
-    }
+    frameToCamera(ctx, host.kit.layout, current, scratch);
   }
   // Both native camera and public kit layout run during update. Hit planes are
   // children of these roots, so pixels and native targets move together.

@@ -9,8 +9,14 @@ const presets = new Map([
   ['high', { y: 3, pitch: -22 }],
 ]);
 
+// Portrait defaults Derrick tuned on his phone (12-29). FOV is vertical and fixed.
+const DEFAULTS = Object.freeze({
+  flow: Object.freeze({ y: 1, z: 5, pitch: 0, fov: 85 }),
+  boxing: Object.freeze({ y: 2, z: 3, pitch: -5, fov: 95 }),
+});
+
 // Explicit comparison presets still apply to both sports. `current` selects the
-// old downward tilt. With no override, Boxing keeps its desktop pose and fit.
+// old downward tilt. With no override, each sport uses its DEFAULTS pose.
 // `basePose(sport)` is the configured desktop pose; camTune starts from the portrait default built on it.
 export function attachPortraitCamera(renderer, search = globalThis.location?.search, basePose = null) {
   const params = new URLSearchParams(search);
@@ -21,10 +27,11 @@ export function attachPortraitCamera(renderer, search = globalThis.location?.sea
   let enabled = false, mode = 'flow';
   const active = () => enabled && renderer.hosted?.flat && !renderer.hosted.parked && !renderer.xr?.presenting &&
     renderer.widthCssPx > 0 && renderer.heightCssPx > renderer.widthCssPx;
-  const choice = sport => preset ?? (sport === 'flow' ? presets.get('fill') : null);
+  const choice = sport => preset ?? DEFAULTS[sport === 'flow' ? 'flow' : 'boxing'];
   // Portrait FOV before any tuning, for the camera pose of `sport`.
   const autoFov = (sport, camera) => {
-    const halfWidth = choice(sport)?.halfWidth;
+    const { halfWidth, fov: fixed } = choice(sport);
+    if (fixed) return k === 1 ? fixed : 360 / Math.PI * Math.atan(k * Math.tan(fixed * Math.PI / 360));
     if (halfWidth) return 360 / Math.PI * Math.atan(halfWidth * k * renderer.heightCssPx / (5 * renderer.widthCssPx));
     const fov = fit.call(renderer, camera ?? basePose?.(sport));
     return k === 1 ? fov : 360 / Math.PI * Math.atan(k * Math.tan(fov * Math.PI / 360));
@@ -36,7 +43,7 @@ export function attachPortraitCamera(renderer, search = globalThis.location?.sea
     autoFov: sport => autoFov(sport),
     defaults: sport => {
       const base = basePose(sport), v = choice(sport);
-      return v?.y !== undefined ? { y: v.y, z: 5, pitch: v.pitch }
+      return v?.y !== undefined ? { y: v.y, z: v.z ?? 5, pitch: v.pitch, fov: v.fov ?? null }
         : { y: base.position.y, z: base.position.z,
           pitch: v ? Math.max(-77.349303, base.rotationEulerDegrees.xPitch - (sport === 'flow' ? 16 : 11)) : base.rotationEulerDegrees.xPitch };
     },
