@@ -6,15 +6,30 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
 const source = readFileSync(new URL('../src/index.js', import.meta.url), 'utf8');
-const start = source.indexOf('function sameXrHud(');
-const same = vm.runInNewContext(`(${source.slice(start, source.indexOf('\n}', start) + 2)})`);
+const start = source.indexOf('  syncXrHud(graph) {');
+const method = source.slice(start, source.indexOf('\n  }\n', start) + 4);
 
-test('equal HUDs match; any changed line, count, emphasis or first send does not', () => {
-  const hud = { lines: ['Score 1', 'Combo 2 x1'] };
-  assert.ok(same(hud, { lines: [...hud.lines] }));
-  assert.ok(same(null, null));
-  for (const [last, next] of [['', null], ['', hud], [null, hud], [hud, null], [hud, { lines: ['Score 2', 'Combo 2 x1'] }],
-    [hud, { lines: ['Score 1', 'Combo 3 x1'] }], [hud, { lines: ['Score 1'] }], [hud, { lines: hud.lines, emphasis: 'countdown' }]]) {
-    assert.ok(!same(last, next), JSON.stringify([last, next]));
-  }
+test('an unchanged HUD is sent once; score, combo, countdown, pause and clearing still reach the renderer', () => {
+  const context = vm.createContext({ comboMultiplierLabel: combo => `x${combo}` });
+  const game = new (vm.runInContext(`(class { ${method} })`, context))();
+  const sent = [];
+  let gameplay = { session: { purpose: 'play', state: 'playing' }, scorePartitions: [{ score: 1, combo: 1 }], countdown: null };
+  Object.assign(game, { xrHudKey: '', sessionInputKind: 'xr', sessionStartRequested: true,
+    hostedCountdownFeedback: () => null, radioCountIdle: () => false });
+  const graph = { gameplay: { getSnapshot: () => gameplay }, renderer: { setXrHud: hud => sent.push(hud && [...hud.lines]) } };
+  const step = (patch, expected) => {
+    gameplay = { ...gameplay, ...patch };
+    const before = sent.length;
+    game.syncXrHud(graph);
+    game.syncXrHud(graph);
+    assert.equal(sent.length, before + 1);
+    if (expected !== undefined) assert.deepEqual(sent.at(-1), expected);
+  };
+  step({}, ['Score 1', 'Combo 1 x1']);
+  step({ scorePartitions: [{ score: 2, combo: 1 }] }, ['Score 2', 'Combo 1 x1']);
+  step({ scorePartitions: [{ score: 2, combo: 3 }] }, ['Score 2', 'Combo 3 x3']);
+  step({ session: { purpose: 'play', state: 'paused_manual' } });
+  step({ session: { purpose: 'play', state: 'countdown' }, countdown: { value: 3 } }, ['3']);
+  step({ countdown: { value: 2 } }, ['2']);
+  step({ session: { purpose: 'play', state: 'idle' } }, null);
 });
