@@ -200,15 +200,18 @@ function createWeightEditor(kit, initial, actions) {
   function type(part) {
     if (removed || busy()) return;
     entry ??= createTextEntry(kit, kit.menu);
-    const done = value => { stopEntry = null; actions.change?.(value, false); };
+    const done = value => { stopEntry = null; actions.change?.(value, false); field()?.redraw(); };
     stopEntry = entry.requestQuery({ value: view.draft ?? '', part, label: 'Weight', maxLength: 6,
       onChange: value => actions.change?.(value, true), onSubmit: done, onCancel: done });
+    // Like Search, the field reads as focused (highlight outline and caret) as soon as typing opens.
+    field()?.redraw();
   }
+  const field = () => parts.find(p => p.name === 'account-weight-type');
   const rows = () => [
     // Derrick Dec 28: the weight reads as a text field (the shared Search field look with a caret), not a button.
     { key: 'account-weight-value', title: 'Weight', detail: ['Private. Improves calorie estimates.'], stack: true,
       choices: [{ name: 'account-weight-type', label: 'Type weight', w: 'full', disabled: busy(), onSelect: part => type(part),
-        field: () => ({ value: view.draft ?? '', placeholder: 'Enter your weight', focused: Boolean(view.typing), suffix: view.unit }) }] },
+        field: () => ({ value: view.draft ?? '', placeholder: 'Enter your weight', focused: Boolean(stopEntry) || Boolean(view.typing), suffix: view.unit }) }] },
     { key: 'account-weight-unit', title: 'Unit', choices: ['kg', 'lb'].map(unit => ({ name: `account-weight-${unit}`, label: unit,
       accent: view.unit === unit, disabled: busy(), onSelect: () => call(actions.unit, unit) })) },
     { key: 'account-weight-consent', title: view.consentText, choices: [{ name: 'account-weight-consent-check',
