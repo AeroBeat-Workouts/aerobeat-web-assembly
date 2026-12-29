@@ -3767,6 +3767,10 @@ function interruptRun(run, kind) {
   if (state.run !== run || run.exiting) return;
   run.interrupted = { kind };
   if (flatUi.calibration) void closePausedCalibration(flatUi.calibration, null, false);
+  // The pause published while XR was already inactive was not stored (the run did not count as
+  // active yet): read the live snapshot before painting, so Re-enter is not stuck disabled.
+  const live = game.graph?.gameplay?.getSnapshot?.();
+  if (live) flatUi.session = live;
   if (gameRunActive(run, run.map)) showFlatGameplay("paused", flatGameView());
 }
 /** Re-enter VR/AR from the Workout Interrupted panel: the same paused song joins the new session. */
