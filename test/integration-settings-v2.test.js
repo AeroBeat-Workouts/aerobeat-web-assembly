@@ -190,7 +190,7 @@ test('Account public guest/signed-in body preserves unknown facts, real handle, 
   f.screen.update({ signedIn: true, rows, handle: 'Actual athlete#1234', friendCode: 'SYNTHETIC', tierLabel: 'Free' });
   assert.equal(f.find('account-signin'), undefined); const drawn = f.draw();
   assert.ok(drawn.includes('Actual athlete#1234')); assert.ok(drawn.includes('Friend code SYNTHETIC'));
-  assert.ok(drawn.includes('Athlete score —'));
+  assert.ok(drawn.includes('Recommended difficulty —'), 'bfbg.47 card line; unknown is an em dash');
   let painted = false;
   f.screen.update({ signedIn: true, rows, handle: 'Actual athlete#1234', paid: false,
     profileIcon: { id: 'tide-daybreak', draw: () => { painted = true; } } });
@@ -215,13 +215,15 @@ test('Account public guest/signed-in body preserves unknown facts, real handle, 
   assert.equal(f.find('account-delete-confirm'), undefined, 'no locally invented confirmation');
   scrollTo(f.find('account-progress'));
   const progress = f.draw();
-  for (const label of ['TIME', 'WORKOUTS', 'EST. CALORIES', 'ATHLETE SCORE', 'Weekly workout time']) assert.ok(progress.includes(label), label);
-  assert.ok(progress.filter(text => text === '—').length >= 5, 'unknown progress facts are em dashes');
+  const hasLabel = label => progress.includes(label) || progress.some((v, i) => `${v} ${progress[i + 1]}` === label);
+  for (const label of ['TIME', 'WORKOUTS', 'EST. CALORIES', 'RECOMMENDED DIFFICULTY', 'FAVORITE MODE', 'Weekly workout time']) assert.ok(hasLabel(label), label);
+  assert.ok(!progress.includes('ATHLETE SCORE'), 'bfbg.47 replaces the athlete score tile');
+  assert.ok(progress.filter(text => text === '—').length >= 6, 'unknown progress facts are em dashes');
   assert.ok(!progress.some(text => /streak|total hours|min this week|\b0h:00m|Premium trends|Pro trends/.test(text)));
   f.screen.update({ signedIn: true, rows, handle: 'Actual athlete#1234', progress: { lifetimeWorkoutMinutes: 125, completedWorkouts: 9,
-    estimatedCalories: 812.4, athleteScore: 41, weeklyMinutes: [0, 0, 0, 0, 0, 0, 0, 0, 0, 20, 0, 35], trendsLocked: false } });
+    estimatedCalories: 812.4, recommendedDifficulty: 'Expert+', favoriteMode: 'Boxing', weeklyMinutes: [0, 0, 0, 0, 0, 0, 0, 0, 0, 20, 0, 35], trendsLocked: false } });
   const known = f.draw();
-  for (const value of ['2h:05m', '9', '812', '41', 'Best week 0h:35m', 'This week']) assert.ok(known.includes(value), value);
+  for (const value of ['2h:05m', '9', '812', 'Expert+', 'Boxing', 'Best week 0h:35m', 'This week']) assert.ok(known.includes(value), value);
   f.screen.update({ signedIn: true, rows, progress: { trendsLocked: true } });
   assert.ok(f.draw().includes('Pro trends'), 'free athletes keep the locked Pro trends');
   assert.ok(!f.draw().includes('CURRENT STREAK'), 'no streak tiles without /v1/me/stats');
@@ -889,14 +891,17 @@ test('Account Weight editor (bfbg.31) composes shared Settings page rows and for
     const f = fixture(renderAccountV2, { signedIn: true, rows, weightEdit: edit }, { narrow, callbacks: { weight } });
     try {
       const drawn = f.draw();
-      assert.ok(drawn.includes('Weight')); assert.ok(drawn.includes('72 kg'));
+      // Derrick Dec 28: the value is a text field (value + unit suffix), not a 'Type weight' button.
+      assert.ok(drawn.includes('Weight')); assert.ok(drawn.includes('72') && drawn.includes('kg'), 'field shows the draft and its unit');
+      assert.ok(!drawn.includes('Type weight') && !drawn.includes('72 kg'), 'no button label or combined title');
+      assert.ok(f.find('account-weight-type')?.field, 'the weight value is a text field choice');
       assert.ok(drawn.some(line => line.includes('store my weight')));
       assert.equal(f.find('account-weight-clear'), undefined, 'Clear only when a weight is saved');
       f.select('account-weight-save'); assert.deepEqual(got, [], 'Save gated until consent and a valid value');
       f.select('account-weight-lb'); f.select('account-weight-consent-check'); f.select('account-weight-cancel');
       assert.deepEqual(got.map(([id, ...a]) => [id, ...a.filter(v => typeof v === 'string')]), [['unit', 'lb'], ['toggle'], ['cancel']]);
       f.screen.update({ signedIn: true, rows, weightEdit: { ...edit, unit: 'lb', draft: '159', checked: true, saved: true, canSave: true } });
-      assert.ok(f.draw().includes('159 lb'));
+      { const now = f.draw(); assert.ok(now.includes('159') && now.includes('lb')); }
       f.select('account-weight-save'); f.select('account-weight-clear');
       assert.deepEqual(got.slice(3).map(([id]) => id), ['save', 'clear']);
       f.screen.update({ signedIn: true, rows });

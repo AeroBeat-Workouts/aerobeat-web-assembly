@@ -3017,21 +3017,11 @@ function showRound5(route, supplied = null, actions = null) {
         ...navigation,
         family: settingsFamilyAction(),
         settingsFriends: dataAccountId() ? () => showRound5("settings-friends") : undefined,
-        avatar: () => showRound5("avatar"),
+        // bfbg.47: signed-in athletes pick their icon and avatar in Account > Profile; guests keep them here.
+        avatar: auth.athlete ? undefined : () => showRound5("avatar"),
         achievements: () => showRound5("achievements"),
         multiplayer: () => showRound5("multiplayer"),
-        async icon() {
-          const owner = auth.athlete?.athleteId;
-          if (!owner) return showRound5("icon");
-          // The picker captures its categories on mount. Never carry awards across accounts.
-          const settings = round5Host.screen;
-          let achievements = [];
-          try {
-            const { status, body } = await auth.api.request('/v1/me/achievements');
-            if (status === 200 && Array.isArray(body?.achievements)) achievements = body.achievements;
-          } catch { /* Keep medals locked; the other categories still work. */ }
-          if (round5Host?.screen === settings && auth.athlete?.athleteId === owner) showRound5("icon", { achievements });
-        },
+        icon: auth.athlete ? undefined : () => showRound5("icon"),
         weekly: () => showRound5("weekly-goal"),
         themes: () => showRound5("settings-rewards"),
         theme: () => showRound5("themes"),
@@ -3199,6 +3189,8 @@ function onItem(item) {
   if (item.screen === "privacy" && data?.action === "capture") { void toggleCapture(); return; }
   if (item.screen === "privacy" && data?.action === "region") { void toggleRegion(); return; }
   if (item.screen === "settings" && data?.action === "account") { void showAccountPlace(); return; }
+  if (item.screen === "account" && data?.action === "profile-icon") { void openIconPicker(); return; }
+  if (item.screen === "account" && data?.action === "profile-avatar") { showRound5("avatar"); return; }
   if (item.screen === "account" && data?.action === "birthday") { void editBirthday(); return; }
   if (item.screen === "account" && data?.action === "weight") { void editWeight(); return; }
   if (item.screen === "account" && data?.action === "sms") { void openSms(); return; }
@@ -4098,7 +4090,10 @@ async function showAccountPlace() {
     tierLabel: tierLabel(state.athleteTier), friendCode: profile?.code,
     progress: progressFor(lastReads),
     ...accountFrame(athlete, adult),
-    rows: [{ id: "birthday", category: "personal", label: "Birthday", sub: "Age band and optional month/day", value: "Edit ›" },
+    // bfbg.47: icon and avatar sit in Profile beside the name and handle (moved from Settings for signed-in athletes).
+    rows: [{ id: "profile-icon", category: "profile", label: "Icon", sub: "Your picture beside your name", value: "Change ›" },
+      { id: "profile-avatar", category: "profile", label: "Avatar", sub: "How you look in the lobby", value: "Change ›" },
+      { id: "birthday", category: "personal", label: "Birthday", sub: "Age band and optional month/day", value: "Edit ›" },
       { id: "weight", category: "personal", label: "Weight", sub: "Private. Improves calorie estimates.", value: weightRowValue(savedWeight()) },
       { id: "invite", category: "friends", label: "Invite friends", sub: `Friend code ${profile?.code ?? "—"} · their first month of Pro is free`, value: "Share ›" },
       { id: "friend-list", category: "friends", label: "My friends", sub: "Requests, remove or block", value: "›" },
@@ -4156,6 +4151,19 @@ function accountFrame(athlete, adult) {
 function dataAccountId() {
   const athlete = auth.athlete;
   return athlete?.athleteId && athlete.athleteId !== "admin-token" && athlete.ageRequired === false && ["teen", "adult"].includes(athlete.friends?.ageBand) ? athlete.athleteId : null;
+}
+// The icon picker with the athlete's earned medals (Account > Profile for signed-in athletes, bfbg.47).
+// It captures its categories on mount. Never carry awards across accounts.
+async function openIconPicker() {
+  const owner = auth.athlete?.athleteId;
+  if (!owner) return showRound5("icon");
+  const from = round5Host?.screen;
+  let achievements = [];
+  try {
+    const { status, body } = await auth.api.request('/v1/me/achievements');
+    if (status === 200 && Array.isArray(body?.achievements)) achievements = body.achievements;
+  } catch { /* Keep medals locked; the other categories still work. */ }
+  if (round5Host?.screen === from && auth.athlete?.athleteId === owner) showRound5("icon", { achievements });
 }
 function updateAccountDataView(patch) {
   vertical.account = { ...vertical.account, ...patch };
@@ -4379,7 +4387,7 @@ let weightSession = 0;
 function weightView() {
   const value = parseWeightDraft(weightEdit.draft), saved = Boolean(savedWeight());
   const range = !weightEdit.typing && value !== null && !weightInRange(value, weightEdit.unit) ? "Enter a weight from 25 to 300 kg (56 to 661 lb)." : "";
-  return { draft: weightEdit.draft, unit: weightEdit.unit, checked: weightEdit.checked, saving: weightEdit.saving,
+  return { draft: weightEdit.draft, unit: weightEdit.unit, typing: weightEdit.typing, checked: weightEdit.checked, saving: weightEdit.saving,
     error: weightEdit.error || range, saved, consentText: WEIGHT_CONSENT_TEXT,
     canSave: !weightEdit.saving && !weightEdit.typing && value !== null && !range && (weightEdit.checked || saved) };
 }

@@ -2504,16 +2504,19 @@ test('Settings → Icon retains Guest choice, gates Premium and rejects retired 
     }
     return { status: 200, body: { achievements: [{ id: 'first-steps', earnedAt: null }, { id: 'aero', earnedAt: '2026-12-18T01:00:00Z' }] } };
   } };
-  click('settings-icon');
-  await new Promise(resolve => setImmediate(resolve));
+  // bfbg.47: signed-in athletes pick their icon in Account > Profile, not Settings.
+  c.probe.showRound5('settings');
+  assert.equal(f.part('settings-icon'), undefined, 'signed in: no Icon in Settings');
+  assert.equal(f.part('settings-avatar'), undefined, 'signed in: no Avatar in Settings');
+  const openIcon = async () => { await c.openIconPicker(); };
+  await openIcon();
   assert.deepEqual(paths, ['/v1/me/achievements']);
   click('icon-category-3');
   click('icon-free-1');
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(c.vertical.profile.get('profileIconId'), 'workout-jab');
   click('v2-nav-settings');
-  click('settings-icon');
-  await new Promise(resolve => setImmediate(resolve));
+  await openIcon();
   click('icon-free-0');
   assert.equal(c.vertical.profile.get('profileIconId'), 'workout-slipstream', 'reopens Flow & Boxing');
   click('icon-category-0');
@@ -2558,7 +2561,10 @@ test('Settings → Avatar retains selections on reopen and isolates retired cont
   for (const athleteId of ['first', 'second', null]) {
     click('v2-nav-settings');
     c.auth.athlete = athleteId ? { athleteId, displayName: athleteId } : null;
-    click('settings-avatar');
+    // bfbg.47: signed in, Avatar lives in Account > Profile (same route); guests keep it in Settings.
+    c.probe.showRound5('settings');
+    if (athleteId) { assert.equal(f.part('settings-avatar'), undefined, 'signed in: no Avatar in Settings'); c.probe.showRound5('avatar'); }
+    else click('settings-avatar');
     assert.equal(c.vertical.avatar.owner, athleteId);
     assert.deepEqual(frames.at(-1), ['A', 'flow']);
     click('avatar-style-B');

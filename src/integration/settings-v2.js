@@ -140,10 +140,13 @@ export const renderSettingsV2 = (kit, view, actions) => publicUtility(kit, view,
   parts => { for (const p of parts) if (p.settingId) p.name = 'settings-' + p.settingId; });
 
 const accountModel = v => ({ signedIn: v.signedIn === true, account: { handle: v.handle ?? null, initial: v.initial ?? null,
-  icon: v.profileIcon, tierLabel: v.profileIcon ? (v.paid ? 'Pro' : 'Free') : v.tierLabel ?? null, friendCode: v.friendCode ?? null, scoreLabel: v.scoreLabel ?? null, avatar: v.avatar ?? null },
+  icon: v.profileIcon, tierLabel: v.profileIcon ? (v.paid ? 'Pro' : 'Free') : v.tierLabel ?? null, friendCode: v.friendCode ?? null,
+    // bfbg.47: the card's 'Recommended difficulty' line shows the same label as the tile.
+    scoreLabel: v.scoreLabel ?? v.progress?.recommendedDifficulty ?? null, avatar: v.avatar ?? null },
   // bfbg.36: host-read facts only (account-progress.js); unknown stays null.
   progress: { lifetimeWorkoutMinutes: v.progress?.lifetimeWorkoutMinutes ?? null, completedWorkouts: v.progress?.completedWorkouts ?? null,
-    estimatedCalories: v.progress?.estimatedCalories ?? null, athleteScore: v.progress?.athleteScore ?? null,
+    estimatedCalories: v.progress?.estimatedCalories ?? null,
+    recommendedDifficulty: v.progress?.recommendedDifficulty ?? null, favoriteMode: v.progress?.favoriteMode ?? null,
     // Streak tiles only when the host read them (GET /v1/me/stats); absent hides the two tiles.
     ...(v.progress && ('currentStreakDays' in v.progress || 'bestStreakDays' in v.progress)
       ? { currentStreakDays: v.progress.currentStreakDays ?? null, bestStreakDays: v.progress.bestStreakDays ?? null } : {}),
@@ -202,9 +205,10 @@ function createWeightEditor(kit, initial, actions) {
       onChange: value => actions.change?.(value, true), onSubmit: done, onCancel: done });
   }
   const rows = () => [
-    { key: 'account-weight-value', title: () => view.draft ? `${view.draft} ${view.unit}` : 'Not set',
-      detail: ['Private. Improves calorie estimates.'],
-      choices: [{ name: 'account-weight-type', label: 'Type weight', disabled: busy(), onSelect: part => type(part) }] },
+    // Derrick Dec 28: the weight reads as a text field (the shared Search field look with a caret), not a button.
+    { key: 'account-weight-value', title: 'Weight', detail: ['Private. Improves calorie estimates.'], stack: true,
+      choices: [{ name: 'account-weight-type', label: 'Type weight', w: 'full', disabled: busy(), onSelect: part => type(part),
+        field: () => ({ value: view.draft ?? '', placeholder: 'Enter your weight', focused: Boolean(view.typing), suffix: view.unit }) }] },
     { key: 'account-weight-unit', title: 'Unit', choices: ['kg', 'lb'].map(unit => ({ name: `account-weight-${unit}`, label: unit,
       accent: view.unit === unit, disabled: busy(), onSelect: () => call(actions.unit, unit) })) },
     { key: 'account-weight-consent', title: view.consentText, choices: [{ name: 'account-weight-consent-check',
@@ -216,8 +220,8 @@ function createWeightEditor(kit, initial, actions) {
       { name: 'account-weight-save', label: view.saving ? 'Saving…' : 'Save', accent: true, disabled: busy() || !view.canSave, onSelect: () => call(actions.save) },
     ] },
   ];
-  // Typing only repaints the live value; any other change rebuilds the page.
-  const shapeOf = v => JSON.stringify([v.unit, v.checked, v.saving, v.error, Boolean(v.saved), v.canSave, v.consentText, kit.metrics?.id, kit.layout?.width, kit.layout?.height, kit.menu?.xr?.active]);
+  // Typing only repaints the live field and re-gates Save; any other change rebuilds the page.
+  const shapeOf = v => JSON.stringify([v.unit, v.checked, v.saving, v.error, Boolean(v.saved), v.consentText, kit.metrics?.id, kit.layout?.width, kit.layout?.height, kit.menu?.xr?.active]);
   function build() {
     for (const p of parts) kit.remove(p);
     parts = screens.buildSettingsPage(ctx, { prefix: 'account-weight', title: 'Weight', rows: rows() }).parts;
@@ -230,7 +234,12 @@ function createWeightEditor(kit, initial, actions) {
       if (removed) return;
       view = next;
       if (shapeOf(view) !== shape) build();
-      else parts.find(p => p.name === 'account-weight-value')?.redraw();
+      else {
+        // Typing repaints the field in place (the native input keeps focus) and only re-gates Save.
+        parts.find(p => p.name === 'account-weight-type')?.redraw();
+        const save = parts.find(p => p.name === 'account-weight-save');
+        if (save && disableTarget(kit.menu, save, busy() || !view.canSave)) save.redraw();
+      }
     },
     reveal(options) { if (!removed) { revealed = true; revealOptions = options; kit.reveal(parts, revealOptions); } },
     remove() { if (removed) return; removed = true; stopEntry?.(); stopEntry = null; entry?.dispose(); for (const p of parts) kit.remove(p); parts = []; },
