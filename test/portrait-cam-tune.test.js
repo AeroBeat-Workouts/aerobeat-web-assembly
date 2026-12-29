@@ -1,0 +1,79 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { attachPortraitCamera } from '../src/portrait-camera.js';
+import { createCamTune, CAM_TUNE_KEY } from '../src/portrait-cam-tune.js';
+
+const memory = (initial = null) => { const m = new Map(initial ? [[CAM_TUNE_KEY, initial]] : []); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), m }; };
+const poses = { flow: { position: { x: .05, y: 1, z: 5 }, rotationEulerDegrees: { xPitch: 0, yYaw: 0, zRoll: 0 } },
+  boxing: { position: { x: .05, y: 2, z: 5 }, rotationEulerDegrees: { xPitch: -5, yYaw: 0, zRoll: 0 } } };
+
+function fakeDocument() {
+  const made = [];
+  const node = tag => { const n = { tag, style: {}, dataset: {}, children: [], hidden: false, listeners: {},
+    append(...c) { this.children.push(...c); }, remove() { this.removed = true; }, setAttribute() {},
+    addEventListener(t, f) { (this.listeners[t] ??= []).push(f); } }; made.push(n); return n; };
+  return { made, createElement: node, body: node('body'), activeElement: null };
+}
+const renderer = (w = 412, h = 810) => ({ hosted: { flat: {} }, xr: {}, widthCssPx: w, heightCssPx: h, responsiveCameraFovDegrees: () => 94 });
+
+test('without camTune the defaults and labels are unchanged', t => {
+  globalThis.document = fakeDocument(); t.after(() => delete globalThis.document);
+  for (const search of ['', '?camTune=', '?portraitCam=low']) {
+    const r = renderer(), cam = attachPortraitCamera(r, search.replace('?camTune=', ''), s => poses[s]);
+    cam.update(true, 'boxing');
+    assert.equal(document.made.some(n => n.id === 'cam-tune-panel'), false);
+    if (!search) { assert.equal(cam.variant('boxing'), null); assert.deepEqual(cam.variant('flow'), { y: 1, pitch: 0, halfWidth: 2.05 }); }
+    cam.dispose();
+  }
+});
+
+test('camTune starts from the current portrait defaults for both sports', t => {
+  globalThis.document = fakeDocument(); t.after(() => delete globalThis.document);
+  globalThis.localStorage = memory(); t.after(() => delete globalThis.localStorage);
+  const r = renderer(), cam = attachPortraitCamera(r, '?camTune=1', s => poses[s]);
+  cam.update(true, 'flow');
+  assert.deepEqual(cam.variant('flow'), { y: 1, z: 5, pitch: 0, tuned: true });
+  assert.ok(Math.abs(r.responsiveCameraFovDegrees() - 360 / Math.PI * Math.atan(2.05 * 810 / (5 * 412))) < 1e-9);
+  cam.update(true, 'boxing');
+  assert.deepEqual(cam.variant('boxing'), { y: 2, z: 5, pitch: -5, tuned: true });
+  assert.equal(r.responsiveCameraFovDegrees(), 94);
+  const panel = document.made.find(n => n.id === 'cam-tune-panel');
+  assert.equal(panel.hidden, false);
+  // Landscape, XR and ended play hide the panel and use the renderer unchanged.
+  for (const change of [() => { r.widthCssPx = 850; r.heightCssPx = 390; }, () => { r.xr.presenting = true; }, () => { r.hosted.parked = true; }]) {
+    const saved = { ...r, xr: { ...r.xr }, hosted: { ...r.hosted } };
+    change(); cam.update(true, 'boxing');
+    assert.equal(cam.variant('boxing'), null); assert.equal(r.responsiveCameraFovDegrees(), 94); assert.equal(panel.hidden, true);
+    Object.assign(r, saved); cam.update(true, 'boxing'); assert.equal(panel.hidden, false);
+  }
+  cam.dispose();
+  assert.equal(panel.removed, true);
+});
+
+test('edits apply live per sport, persist, reset and export one JSON', () => {
+  const storage = memory();
+  const make = () => createCamTune({ storage, defaults: s => ({ y: poses[s].position.y, z: 5, pitch: poses[s].rotationEulerDegrees.xPitch }), autoFov: s => s === 'flow' ? 77.74 : 94.47, viewport: () => ({ width: 412, height: 810 }) });
+  const tune = make();
+  tune.set('boxing', 'z', 3.5); tune.set('boxing', 'fov', 70); tune.set('boxing', 'pitch', -400);
+  assert.deepEqual(tune.values('boxing'), { y: 2, z: 3.5, pitch: -60, fov: 70 });
+  assert.deepEqual(tune.values('flow'), { y: 1, z: 5, pitch: 0, fov: null });
+  const again = make();
+  assert.deepEqual(again.values('boxing'), { y: 2, z: 3.5, pitch: -60, fov: 70 });
+  const json = again.json();
+  assert.equal(json.schema, 'aerobeat/portrait-camera-tune');
+  assert.deepEqual(json.viewport, { width: 412, height: 810 });
+  assert.deepEqual(json.boxing, { height: 2, distance: 3.5, pitchDegrees: -60, fovDegrees: 70, fovAuto: false, fitHalfWidth: +(5 * 412 / 810 * Math.tan(70 * Math.PI / 360)).toFixed(4) });
+  assert.equal(json.flow.fovAuto, true); assert.equal(json.flow.fovDegrees, 77.74);
+  again.reset('boxing');
+  assert.deepEqual(make().values('boxing'), { y: 2, z: 5, pitch: -5, fov: null });
+});
+
+test('Boxing closer preset moves the Boxing camera toward the gloves and keeps Flow', () => {
+  const storage = memory(JSON.stringify({ flow: { y: 1.2 } }));
+  const tune = createCamTune({ storage, preset: 'boxing-closer', defaults: s => ({ y: poses[s].position.y, z: 5, pitch: poses[s].rotationEulerDegrees.xPitch }), autoFov: () => 94, viewport: () => ({ width: 412, height: 810 }) });
+  const boxing = tune.values('boxing');
+  assert.ok(boxing.z < 5 && boxing.y < 2);
+  assert.equal(tune.values('flow').y, 1.2);
+  assert.ok(JSON.parse(storage.getItem(CAM_TUNE_KEY)).boxing);
+  assert.equal(createCamTune({ storage: memory('{bad'), defaults: () => ({ y: 1, z: 5, pitch: 0 }), autoFov: () => 90, viewport: () => ({ width: 1, height: 2 }) }).values('flow').y, 1);
+});
