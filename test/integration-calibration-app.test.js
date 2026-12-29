@@ -84,7 +84,7 @@ function host(rows = new Map()) {
     friendsCtl: { state: { me: null }, refresh: async () => {} }, overlays: null, syncFriendsOverlays() {}, sms: { open: false }, setup: {},
     checkRightsSetup: async () => {}, showAgePlace: async () => {}, showHandlePlace: async () => {},
   });
-  const names = ['nativeCalibrationIsCurrent', 'hasSavedSetupCalibration', 'onboardingView', 'webcamView',
+  const names = ['nativeCalibrationIsCurrent', 'hasSavedSetupCalibration', 'onboardingView', 'webcamView', 'vrSetupView',
     'calibrationSource', 'chooseCalibrationHand', 'calibrationPrompt', 'calibrationConfigurationKey', 'beginCameraTracking', 'continueCameraSetup', 'beginCalibrationSetup',
     'persistCurrentBodyCalibration', 'pollCalibrationSetup', 'chooseCalibrationInput', 'enterCalibrationVr', 'releaseCalibrationVrEntry',
     'finishCalibrationSetup', 'finishInputSetup', 'requestRecalibration', 'cancelCalibrationSetup', 'closeCalibrationForPlay', 'applyAthlete'];
@@ -141,6 +141,22 @@ test('calibration selection restarts fresh native measurement without changing w
   h.run('chooseCalibrationHand("right")'); await flush();
   assert.equal(h.setupRequests().at(-1).activeHand, 'right');
   assert.equal(h.ui.savedCommit, null);
+});
+
+test('saved headset entry stays silent for the first second of a pending restore', async () => {
+  const h = host(); await save(h);
+  let resolve;
+  h.game.requestBodyCalibration = () => new Promise(done => { resolve = done; });
+  let now = 100;
+  h.context.Date = { now: () => now };
+  h.run('chooseCalibrationInput("vr")'); await flush();
+  now += 999;
+  assert.equal(h.run('vrSetupView().status'), '');
+  now++;
+  assert.equal(h.run('vrSetupView().status'), 'Waiting for headset and controller tracking…');
+  h.game.snapshot = { source: 'xr', status: 'restored', fresh: true, tracking: true };
+  resolve(h.game.snapshot); await flush();
+  assert.equal(h.vertical.route, 'home');
 });
 
 test('Pro AR requests immersive AR on the choice stack and shares VR calibration', async () => {

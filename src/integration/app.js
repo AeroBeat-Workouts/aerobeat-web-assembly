@@ -1320,7 +1320,8 @@ async function beginCalibrationSetup() {
     const profile = !calibrationUi.recalibrating && compatible ? calibrationProfile.metrics()?.profiles[source] ?? null : null;
     calibrationUi.returning = profile !== null;
     if (profile === null && !["setup-webcam", "setup-vr"].includes(vertical.route)) showRound5(input === "vr" ? "setup-vr" : "setup-webcam");
-    calibrationUi.status = profile ? "Checking your position…" : calibrationPrompt(input === "vr", calibrationProfile.activeHand());
+    calibrationUi.restoreStarted = profile && input === "vr" ? Date.now() : null;
+    calibrationUi.status = profile ? "" : calibrationPrompt(input === "vr", calibrationProfile.activeHand());
     calibrationUi.requestKey = calibrationConfigurationKey();
     game.setWebcamCalibrationCaptureEnabled(source === "webcam" && profile === null);
     const snapshot = await game.requestBodyCalibration({ source, activeHand: calibrationProfile.activeHand(), ...(profile === null ? {} : { profile }),
@@ -1417,7 +1418,7 @@ function pollCalibrationSetup() {
     if (setupRoute) {
       calibrationUi.complete = hasSavedSetupCalibration(snapshot);
     }
-    if (calibrationUi.returning) calibrationUi.status = input === "webcam" ? "step back into frame" : "Waiting for headset and controller tracking…";
+    if (calibrationUi.returning && input === "webcam") calibrationUi.status = "step back into frame";
     // Temporary tracking loss does not replace the native owner or its genuine
     // measured candidate. Let current relaxed tracking recover in that owner.
     return;
@@ -2508,8 +2509,11 @@ function onboardingView(route, data = {}) {
 }
 function vrSetupView() {
   const xrMode = menu.xr.mode ?? calibrationUi.xrMode ?? "vr";
+  const restoring = calibrationUi.returning && calibrationUi.restoreStarted != null && !calibrationUi.complete;
+  const status = restoring ? (Date.now() - calibrationUi.restoreStarted >= 1000 ? "Waiting for headset and controller tracking…" : "")
+    : calibrationUi.status || `Enter ${xrMode.toUpperCase()} to begin calibration.`;
   return onboardingView("setup-vr", { xrMode, xrActive: Boolean(menu.xr.active), busy: calibrationUi.busy,
-    status: calibrationUi.status || `Enter ${xrMode.toUpperCase()} to begin calibration.`, error: calibrationUi.error,
+    restoring, status, error: calibrationUi.error,
     progress: calibrationUi.native?.progress ?? null,
     continueEnabled: calibrationUi.complete && !calibrationUi.busy && hasSavedSetupCalibration(calibrationUi.native) });
 }

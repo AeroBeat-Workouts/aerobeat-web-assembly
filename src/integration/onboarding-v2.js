@@ -47,7 +47,7 @@ export function renderOnboardingV2(kit,route,initial,actions) {
       entry:{label:`Enter ${headset}`,detail:'Start your headset session',available:true,disabled:busy()}};
     if(route==='setup-vr'&&kind==='calibration'){
       return {...base,busy:false,view:kind,title:'Calibrate',activeHand,subtitle:null,
-        status:view.error||view.status||headsetPosePrompt(activeHand),notice:null,progress:view.progress??null,
+        status:view.error||view.status||(view.restoring?'':headsetPosePrompt(activeHand)),notice:null,progress:view.progress??null,
         locked:view.continueEnabled===true&&view.progress===1,noticeAction:null};
     }
     if(kind==='tracking')return {...base,view:kind,title:'Webcam setup',subtitle:null,status:null,notice:null,

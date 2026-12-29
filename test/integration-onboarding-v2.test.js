@@ -281,6 +281,12 @@ for(const returning of [false,true])test(`active ${returning?'returning':'initia
   assert.equal(f.find('calibration-redo'),undefined);callback(pending,'click');assert.equal(f.calls.length,1,'replaced chrome callback remains inert');
   f.press('enter-vr');assert.deepEqual(f.calls,[['enterVr'],['enterVr']]);
 });
+test('pending headset restore never substitutes a pose prompt for silence',t=>{
+  const f=fixture('setup-vr',{xrActive:true,returning:true,restoring:true,busy:true,status:''});t.after(()=>f.cleanup());
+  assert.equal(text(f,'calibration-status').trim(),'');
+  f.screen.update({...f.view,status:'Waiting for headset and controller tracking…'});
+  assert.equal(text(f,'calibration-status').replace(/\s+/g,' '),'Waiting for headset and controller tracking…');
+});
 // Diagnosis: returning VR used notice (no ring/instructions); fresh VR mapped saved
 // readiness straight to locked, falsely celebrating before a real progress1 capture.
 for(const returning of [false,true])test(`active ${returning?'returning':'initial'} VR public body shows real capture progress without gating saved Continue`,t=>{
