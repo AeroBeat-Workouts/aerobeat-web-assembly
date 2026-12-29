@@ -8,6 +8,8 @@ import vm from 'node:vm';
 import * as playlistScores from '../src/integration/playlist-scores.js';
 import { completionKey, createCompletionHistory } from '../src/integration/completion-history.js';
 import { deviceRecent } from '../src/integration/device-recent.js';
+import { GUEST } from '../src/integration/offline-workouts.js';
+import { accountProgressView, readAccountProgress } from '../src/integration/account-progress.js';
 import { isApiPlaylist, priorDailies } from '../src/integration/api-content.js';
 import { readFileSync } from 'node:fs';
 import { createHash, webcrypto } from 'node:crypto';
@@ -65,7 +67,7 @@ const itemSource = source.slice(source.indexOf('function onItem('), source.index
 const thumbnailImports = [...source.matchAll(/import (round5(?:Aqua|Aero)Preview) from "([^"]+)";/g)];
 const thumbnailBinding = source.split('\n').find(line => line.startsWith('const round5ThemePreviews ='));
 const tierStart = source.indexOf('function tierLabel(');
-const tierLabelSource = source.slice(tierStart, source.indexOf('\n', tierStart));
+const tierLabelSource = source.slice(tierStart, source.indexOf('let billingBusy =', tierStart));
 // Actual native handlers, not duplicate Privacy logic in a fixture.
 const privacyBindingsSource = ['function privacyPlace()', 'async function toggleCapture()', 'async function toggleRegion()'].map(prefix => {
   const start = source.indexOf(prefix); assert.ok(start > 0, prefix);
@@ -364,6 +366,8 @@ function fixture({storage, search = ''} = {}) {
     return screen;
   };
   const context = {
+    setCvReadoutXr: null, offlineOpening: { store() {}, pause() {} },
+    networkLost: false, GUEST, accountProgressView, readAccountProgress,
     setTimeout, clearTimeout, performance, AbortController, songChartChoice, preparationFailureDetails, NEXT_SONG_LOOKAHEAD_DELAY_MS,
     // app.js musicIdentity: My Music / last-workout owner (the signed-in athlete, else none).
     musicIdentity: () => context.auth.signedIn ? context.auth.athlete?.athleteId ?? null : null,
@@ -480,6 +484,7 @@ function fixture({storage, search = ''} = {}) {
   Object.assign(context, { completionKey, createCompletionHistory, deviceRecent });
   vm.createContext(context);
   vm.runInContext(source.slice(source.indexOf('const historyRoutes ='), source.indexOf('const newMusicLibrary =')), context);
+  vm.runInContext(source.slice(source.indexOf('function savedWeight()'), source.indexOf('function resetBirthdayDraft()')), context);
   vm.runInContext(source.slice(source.indexOf('function clearAccountDetails()'), source.indexOf('async function showAccountPlace()')), context);
   vm.runInContext(source.slice(source.indexOf('function dataAccountId()'), source.indexOf('function updateAccountDataView(')), context);
   vm.runInContext(source.match(/^const sessionBoards = .*;\nfunction boardKey\(playlist\) \{[\s\S]*?^\}/m)[0], context);
@@ -1308,7 +1313,7 @@ test('manual difficulty is free for every tier; public options preserve native I
   }
   // Account-profile binding now precedes the existing reset; the synchronous
   // tier normalizer above and the playSong guard below retain their coverage.
-  assert.match(source, /async function applyAthlete\(finish = null\) \{\s*vertical.songAudioPreview\?\.stop\(\);\s*clearPreviewPreparation\(\);\s*vertical.previewAuthGeneration = [^\n]+;\s*state.athleteTier = auth.tier;\s*completion.reset\(musicIdentity\(\)\);\s*if \(historyRoutes.includes\(vertical.route\) && !auth.athlete\?\.ageRequired\) completion.ensure\(musicIdentity\(\)\);\s*if \(vertical.lastWorkout && vertical.lastWorkout.owner !== musicIdentity\(\)\) \{[\s\S]*?\n  \}\s*accountChoices\(\);\s*if \(myMusic.owner !== musicIdentity\(\)\) \{\s*myMusic.dispose\(\);\s*myMusic = newMusicLibrary\(\);[\s\S]*?\n  \}\s*if \(!paidWorkoutAccess\(\)\) \{ previewChoices\(\); previewModifiers\(\); \}\s*vertical.progress = undefined; vertical.progressMine = null;\s*syncDifficulty\(\);/);
+  assert.match(source, /async function applyAthlete\(finish = null\) \{\s*vertical.songAudioPreview\?\.stop\(\);\s*clearPreviewPreparation\(\);\s*vertical.previewAuthGeneration = [^\n]+;\s*state.athleteTier = auth.tier;\s*(?:\/\/[^\n]*\n\s*)*syncGameWeight\(\);\s*if \(auth.athlete\?\.athleteId\) try \{ pickerStorage\(\)\?\.setItem\(LAST_ACCOUNT_KEY, auth.athlete.athleteId\); \} catch \{[^\n]*\}\s*void checkOffline\(\);\s*completion.reset\(musicIdentity\(\)\);\s*if \(historyRoutes.includes\(vertical.route\) && !auth.athlete\?\.ageRequired\) completion.ensure\(musicIdentity\(\)\);\s*if \(vertical.lastWorkout && vertical.lastWorkout.owner !== musicIdentity\(\)\) \{[\s\S]*?\n  \}\s*accountChoices\(\);\s*if \(myMusic.owner !== musicIdentity\(\)\) \{\s*myMusic.dispose\(\);\s*myMusic = newMusicLibrary\(\);[\s\S]*?\n  \}\s*if \(!paidWorkoutAccess\(\)\) \{ previewChoices\(\); previewModifiers\(\); \}\s*vertical.progress = undefined; vertical.progressMine = null;\s*syncDifficulty\(\);/);
   assert.match(source, /if \(run.settings\) game.setAthleteDifficulty\(run.settings.songEdits\?\.get\(run.map\)\?\.difficulty \?\? run.settings.difficulty, \{ paid: paidWorkoutAccess\(\) \}\);/);
 });
 
@@ -2779,6 +2784,11 @@ test('loading/error Home never publishes boot placeholder playlists as real card
   assert.equal(view.loading, true); assert.equal(view.daily, null); assert.equal(view.cards.length, 0);
   c.contentError = 'Could not load playlists: HTTP 503';
   view = c.primaryView();
+  assert.equal(view.loading, true, 'wait for the offline library before displaying the error');
+  assert.equal(view.daily, null); assert.equal(view.cards.length, 0);
+  vm.runInContext('offline = { items: [] };', c);
+  view = c.primaryView();
+  assert.equal(view.offline.kind, 'unavailable');
   assert.equal(view.loading, false); assert.match(view.error, /HTTP 503/);
   assert.equal(view.daily, null); assert.equal(view.cards.length, 0);
 });
