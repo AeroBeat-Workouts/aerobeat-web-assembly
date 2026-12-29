@@ -185,6 +185,8 @@ test('first menu starts in the eligible saved world without an Aqua switch first
     if (saved) h.storage.setItem(ATHLETE_THEME_STORAGE_KEY, saved);
     const authReady = Promise.resolve().then(() => { auth.tier = tier; });
     Object.assign(h.f, { auth, authReady, resolveTheme, readAthleteThemeId, DEFAULT_THEME_ID, layer: {},
+      cvExperiment: { dispatch: false }, mountCvReadout: () => null,
+      createOfflineOpening: () => ({ store() {}, pause() {} }),
       createThemeSwitcher: ({ registry }) => ({ show(id = registry.current().id) { h.switches.push(id); } }) });
     await vm.runInContext(`(async () => { ${resolveHome}\n${startup} })()`, h.context);
     assert.deepEqual(h.switches, [first], `${tier} / ${saved}`);
@@ -231,10 +233,11 @@ test('actual app binding chooses the native in-place swap and applies game kit b
   const retheme = vm.runInNewContext(`({${hostSource.slice(begin, end)}}).retheme`, {
     menu, calibrationUi: { vrEntry: null },
     game: { setThemeKit(value) { assert.equal(value, kit); events.push('kit'); } }, themeKits: { 'frutiger-aero': kit },
+    bindMenuTypeface(value) { assert.equal(value, theme); events.push('typeface'); },
     syncKitTheme() { events.push('style'); }, showRound5(route) { assert.equal(route, 'themes'); events.push('route'); }, vertical: { route: 'themes' }
   });
   assert.equal(await retheme(menu, theme), true);
-  assert.deepEqual(events, ['native', 'kit', 'style', 'route']);
+  assert.deepEqual(events, ['native', 'kit', 'typeface', 'style', 'route']);
   menu.xr.active = false; events.length = 0;
   assert.equal(await retheme(menu, theme), false); assert.deepEqual(events, []);
 });

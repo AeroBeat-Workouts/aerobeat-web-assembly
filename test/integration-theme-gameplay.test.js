@@ -61,6 +61,7 @@ function startup(kits = bundledKits()) {
       return { app: new EventHandler() };
     },
     overlays: null, kitHost: null, menu: null, camera: null,
+    bindMenuTypeface: noop, imageRefreshApp: null, pumpImages: noop,
     state: {}, menuCovers: noop, imageFor: noop, refreshRound5: noop,
     prepareNextSong: noop, mountVrButton: noop, mountCameraButton: noop, mediapipeAssets: noop,
     mountPlaylistThemeToggle: noop, mountDmca: noop, installPlaces: async () => {},

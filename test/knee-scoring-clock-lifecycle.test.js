@@ -270,6 +270,9 @@ test("pause cancels in-flight sequence, resume cannot restore held progress", ()
   assert.equal(c.getSnapshot().kneeHandSequences[0].view.sequencePhase, "cancelled");
   assert.equal(c.resume(521).accepted, true);
   for (const wall of [522, 523, 524]) c.advance({ timestampMs: wall, clock: clock(500, false) });
+  // Resume forgives misses until a hit. Isolate cancellation from that scoring grace.
+  assert.equal(c.getSnapshot().warmup.armed, true);
+  c.setJoinWarmup(false);
   descend(c); send(c, 1100, 0);
   assert.deepEqual(results(c), [["planner-stable-drop-left", "miss"]]);
 });

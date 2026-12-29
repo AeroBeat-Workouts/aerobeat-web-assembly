@@ -124,6 +124,7 @@ test('display frame renders a synchronous webcam T-pose pause without advancing 
     updateWebcamPauseHold: method('updateWebcamPauseHold', { document: doc, createWebcamPauseHold }),
     async pause(reason) { session.state = 'paused_manual'; session.timestampMs = now + 1; calls.push(['pause', reason]); },
     syncKneeCalibrationRequirement: noop, updateCameraIdentity: noop, adaptiveFrame: noop,
+    holdCountdownForHostedWarm: () => false,
     authoredSessionAt: s => s, bindPreparedKneeContent: noop, rendererFrame: noop, resolveEquipmentPoses: () => [],
     equipmentModeForSession: () => null, leaseSnapshotForGameplay: noop, playMovementFrameContext: noop,
     observeEnvironmentLoad: noop, syncCameraPresentation: noop, privatePerformance: { record: noop },
@@ -133,7 +134,7 @@ test('display frame renders a synchronous webcam T-pose pause without advancing 
   });
   const display = method('runDisplayFrame', { performance: { now: () => now }, currentDpr: () => 1,
     cameraPerformanceFormat: noop, authoredFrameSongMs: () => 0, workoutEquipmentPosesMatch: () => false,
-    createFrameSplineEquipmentProjector: noop });
+    createFrameSplineEquipmentProjector: noop, muffleNewBombContacts: noop });
   const deadline = now + input.getSnapshot().calibration.holdDurationMs;
   for (; now < deadline; now += 100) display.call(game);
   calls.length = 0;
