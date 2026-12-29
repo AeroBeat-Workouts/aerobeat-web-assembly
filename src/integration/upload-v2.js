@@ -100,8 +100,8 @@ export function createUploadBody(kit, { music, requestQuery }, close) {
       const split = side && !phone;
       const p = add(part(kit, `upload-${id}`, split ? c.x + side * dx : c.x, phone ? nextY : last - row * pitch,
         split ? half : w, h, (g, W, H, item) => {
-          if (id === 'link') return paintTextField(g, W, H, {
-            value: fields.link, placeholder: label(), focused: editing === item.name, item, metrics: m,
+          if (id === 'link') return paintTextField(g, W, H, item, {
+            value: fields.link, placeholder: label(), focused: editing === item.name, metrics: m,
           });
           rowBackground(g, W, H); line(g, label(), W, H / 2, m.TEXT_MIN);
         }, () => { if (!locked()) action(p); }, { kind: 'plate', noMat: true }));
