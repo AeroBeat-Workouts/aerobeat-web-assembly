@@ -40,6 +40,12 @@ export function attachPortraitCamera(renderer, search = globalThis.location?.sea
           pitch: v ? Math.max(-77.349303, base.rotationEulerDegrees.xPitch - (sport === 'flow' ? 16 : 11)) : base.rotationEulerDegrees.xPitch };
     },
   }) : null;
+  // Apply a named preset once, then keep later edits across reloads of the same tab.
+  if (tune && tuneName !== '1' && globalThis.history?.replaceState && globalThis.location) {
+    const url = new URL(globalThis.location.href);
+    url.searchParams.set('camTune', '1');
+    globalThis.history.replaceState(globalThis.history.state, '', url);
+  }
   const panel = tune ? mountCamTunePanel(tune) : null;
   renderer.responsiveCameraFovDegrees = camera => {
     if (!active()) return fit.call(renderer, camera);
