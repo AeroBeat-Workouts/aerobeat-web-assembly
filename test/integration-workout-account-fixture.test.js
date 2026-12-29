@@ -85,7 +85,11 @@ test('flat setup selects Continue once and requires saved current webcam measure
     window: { __integration: { game: { getBodyTrackingSnapshot: () => t, getBodyCalibrationSnapshot: () => c }, round5: { route },
       camera: { session: { cv: { getStatus: () => ({ poseFrameCount: 99 }) } }, video: { readyState: 4 } } } }
   }));
-  const track = predicate('const ready ='), measure = predicate('native webcam T-pose');
+  const track = predicate('const ready =');
+  const savedCheck = source.slice(source.indexOf('const savedWebcamId ='), source.indexOf('const waitForWebcamId ='));
+  const measure = `() => { ${savedCheck} return savedWebcamId(null); }`;
+  assert.ok(flat.includes('previous = await waitForWebcamId(null)'));
+  assert.ok(source.includes('page.waitForFunction(savedWebcamId, oldId,'));
   assert.equal(run(track), true);
   for (const t of [{ ...tracking, state: 'loading' }, { ...tracking, error: 'native failure' }, { ...tracking, feed: null }]) assert.equal(run(track, t), false, 'menu hand-CV cannot make native tracking ready');
   assert.equal(run(measure), true);
@@ -178,23 +182,34 @@ test('Search requires native focus and a retained draft before Enter in XR and f
   const code = source.slice(start, source.indexOf('      must(`${J.j} live BeatSaver search', start));
   for (const vrMode of [true, false]) {
     const query = vrMode ? 'linkin park' : 'Linkin Park';
-    const events = [], field = {}, document = { activeElement: null };
+    const events = [], field = { value: '' }, document = { activeElement: null };
+    let retainDraft = false;
+    const type = text => Object.assign(field, { value: text, selectionStart: text.length, selectionEnd: text.length });
+    const ime = {
+      send(method, { text }) { events.push(`${method}:${text}`); type(text); },
+      detach() { events.push('detach'); }
+    };
     const run = () => vm.runInNewContext(`(async()=>{${code}})()`, {
       vrMode, document, J: { j: 'unit' }, evidence: { query },
       must: (label, ok) => assert.ok(ok, label), select: key => events.push(key), snapshot: key => events.push(key),
       page: { locator(selector) {
         assert.equal(selector, '#search-v2-input');
-        return { evaluate: fn => fn(field), inputValue: () => field.value };
-      }, keyboard: { press: key => events.push(key), insertText: text => events.push(text) } }
+        return { evaluate: (fn, arg) => fn(field, arg), inputValue: () => field.value };
+      }, context: () => ({ newCDPSession: () => ime }), keyboard: {
+        press(key) { events.push(key); if (key === 'Control+a') type(''); },
+        insertText(text) { events.push(text); if (text !== query || retainDraft) type(field.value + text); }
+      } }
     });
     await assert.rejects(run(), /focuses native input/);
     assert.deepEqual(events, ['search-field']);
     document.activeElement = field;
     await assert.rejects(run(), /retains the typed draft/);
     assert.ok(!events.includes('Enter'));
-    events.length = 0; field.value = query;
+    events.length = 0; retainDraft = true;
     await run();
-    assert.deepEqual(events, ['search-field', 'Control+a', query, 'beatsaver-search-draft', 'Enter']);
+    assert.deepEqual(events, ['search-field', 'Control+a', ...'boxing', 'Control+a',
+      ...['b', 'bo', 'box', 'boxi', 'boxin', 'boxing'].map(text => `Input.imeSetComposition:${text}`),
+      'Input.insertText:boxing', 'detach', 'Control+a', query, 'beatsaver-search-draft', 'Enter']);
   }
   const branch = source.slice(source.indexOf('const runBeatSaverSearch'), source.indexOf('const runTodayDaily'));
   assert.ok(branch.includes("await select(vrMode ? 'pause-exit' : 'pause-quit')"));
