@@ -646,9 +646,12 @@ function bindRound5(m) {
     });
   };
   const paceDraws = compareDraws ? null : webcamDrawBudget(m.app);
+  // Hosted gameplay requests a draw during update. Pace after that request,
+  // immediately before PlayCanvas checks autoRender and renderNextFrame.
+  const beforeDraw = () => paceDraws?.(!m.xr.active && vertical.input === 'webcam' ? game.graph?.cv : null, performance.now());
+  if (paceDraws) m.app.on('framerender', beforeDraw);
   const tick = () => {
     if (tornDown || menu !== m || round5Host !== host || m.destroyed) return;
-    paceDraws?.(!m.xr.active && vertical.input === 'webcam' ? game.graph?.cv : null, performance.now());
     observeGameplay();
     parkMenuGameplayWorld();
     preparePreviewSong(true);
@@ -709,6 +712,7 @@ function bindRound5(m) {
       vertical.searchController?.dispose(); vertical.searchController = null;
     }
     if (!tornDown) { offHomeFraming(); offGameplay?.(); offGameplay = null; if (current) game.setHostedXrHudVisible(true); }
+    if (paceDraws) m.app.off('framerender', beforeDraw);
     tornDown = true; m.app.off("update", tick); offXr();
   });
   observeGameplay();
