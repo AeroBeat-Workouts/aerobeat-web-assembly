@@ -947,3 +947,57 @@ test('j5wxz: a lock-step (Radio) run has no Skip song on Up Next and no Next son
     } finally { pausedSolo.cleanup(); pausedRadio.cleanup(); }
   }
 });
+
+// cg4q6: an unchanged frame skips the presenter update; every changed input must not.
+const playingInputs = () => ({ xr: false, canPause: true, playing: true, score: 100, combo: 2, multiplier: 'x1', level: 1,
+  positionSec: 30, durationSec: 120, beatPhase: .2, feverIntensity: 0, pauseHoldProgress: 0,
+  feedback: { label: 'Good', ageSec: .1, side: 'left' } });
+// What a new frame looks like: fresh objects, equal values.
+const frameOf = view => ({ ...view, playlist: { ...view.playlist }, completedIndices: view.completedIndices,
+  feedback: view.feedback && { ...view.feedback } });
+const work = f => [...f.items].reduce((sum, p) => sum + p.sets + p.redraws + p.root.positionCalls.length + p.inner.scaleCalls.length, 0);
+
+test('an unchanged Playing frame rebuilds nothing, and any changed input still reaches the screen', () => {
+  const f = fixture(renderPlayingV2, playingInputs());
+  try {
+    let view = f.view;
+    const list = view.playlist.songs;
+    const changes = [
+      { score: 101 }, { combo: 3 }, { multiplier: 'x8' }, { feverIntensity: .5 }, { feverIntensity: .75 },
+      { beatPhase: .7 }, { positionSec: 30.01 }, { durationSec: 121 }, { playing: false }, { playing: true },
+      { busy: true }, { busy: false }, { disabled: true }, { disabled: false }, { canPause: false }, { canPause: true },
+      { pauseHoldProgress: .4 }, { pointerMode: 'mouse' }, { level: 3 }, { feedback: { label: 'Good', ageSec: .12, side: 'left' } },
+      { feedback: { label: 'Miss', ageSec: .12, side: 'left' } }, { glance: { panelOpacity: .2, pauseOpacity: .3 } },
+      { unavailable: { pause: 'No' } }, { playfield: { left: 420, right: 1180 } }, { completedIndices: [0] },
+      { playlist: { ...view.playlist, name: 'Renamed' } },
+      { playlist: { ...view.playlist, songs: list.map((song, i) => i === 3 ? { ...song, title: 'New next song' } : song) } },
+      { currentIndex: 3 },
+    ];
+    for (const change of changes) {
+      f.screen.update(frameOf(view));
+      const idle = work(f);
+      f.screen.update(frameOf(view));
+      assert.equal(work(f), idle, `unchanged frame before ${Object.keys(change)}`);
+      view = { ...view, ...change };
+      f.screen.update(view);
+      assert.equal(f.screen.view, view, `update skipped for ${JSON.stringify(change)}`);
+    }
+  } finally { f.cleanup(); }
+});
+
+test('an unchanged view still repaints for late artwork, a moved camera and a resized layout profile', () => {
+  let art = null;
+  const list = songs().map(song => ({ ...song, coverImage: null, largeArtwork: () => art }));
+  const f = fixture(renderPlayingV2, { ...playingInputs(), playlist: { id: 'host-playlist', name: 'Actual playlist', songs: list } });
+  try {
+    f.screen.update(frameOf(f.view));
+    art = cover; f.screen.update(frameOf(f.view));
+    assert.deepEqual(f.draw('hud-song').images, [cover]);
+    let idle = work(f);
+    f.kit.ctx.cameraRotation.y = .5; f.screen.update(frameOf(f.view));
+    assert.ok(work(f) > idle, 'camera turn');
+    const before = f.find('hud-score');
+    globalThis.innerWidth = 390; globalThis.innerHeight = 844; f.screen.update(frameOf(f.view));
+    assert.notEqual(f.find('hud-score'), before, 'phone profile rebuilds');
+  } finally { f.cleanup(); }
+});

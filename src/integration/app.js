@@ -718,6 +718,41 @@ function gameRunActive(run = state.run, map = run?.map) {
 function menuVolume(mix) {
   return { music: Math.round(mix.musicVolume * 10), sfx: Math.round(mix.sfxVolume * 10) };
 }
+/**
+ * The Playing song list, rebuilt only when something it shows changes. Covers are
+ * still asked for on every frame: that is how late artwork arrives, and it keeps
+ * the covers in use pinned in the cache. A changed list is always a new object.
+ */
+function flatPlaylist(run) {
+  const { id, name } = run.playlist, queue = run.queue, prior = run.hudPlaylist;
+  let songs = prior && prior.songs.length === queue.length ? null : new Array(queue.length);
+  for (let i = 0; i < queue.length; i++) {
+    const map = queue[i], old = prior?.songs[i];
+    const songId = map.id ?? map.mapId ?? map.collectionId, coverImage = menuArtwork(map.cover, map.coverVariants);
+    const video = run.video === false ? null : run.videoFiles?.has(map.video) ? run.videoFiles.get(map.video) : map.video;
+    const same = old && prior.maps[i] === map && old.id === songId && old.title === map.songName && old.artist === map.artist &&
+      old.durationSec === map.seconds && old.coverImage === coverImage && old.video === video;
+    if (same && !songs) continue;
+    songs ??= prior.songs.slice(0, queue.length);
+    songs[i] = same ? old : { id: songId, title: map.songName, artist: map.artist, durationSec: map.seconds,
+      coverImage, largeArtwork: () => largeMenuArtwork(map.coverVariants), video };
+  }
+  if (!songs && prior.value.id === id && prior.value.name === name) return prior.value;
+  songs ??= prior.songs;
+  run.hudPlaylist = { maps: queue.slice(), songs, value: { id, name, songs } };
+  return run.hudPlaylist.value;
+}
+/** Completed slots; the same array until a song's outcome changes. */
+function flatCompleted(run) {
+  const prior = run.hudCompleted;
+  let count = 0, same = Boolean(prior);
+  for (let i = 0; i < run.songs.length; i++) {
+    const song = run.songs[i];
+    if (song.end === "completed" && same) same = prior[count++] === (song.index ?? i);
+  }
+  if (same && count === prior.length) return prior;
+  return run.hudCompleted = run.songs.flatMap((song, i) => song.end === "completed" ? [song.index ?? i] : []);
+}
 function flatGameView(snapshot) {
   const run = state.run, gameplay = snapshot?.services?.gameplay ?? flatUi.session;
   const session = gameplay?.session, mix = getAudioMixSnapshot();
@@ -728,14 +763,10 @@ function flatGameView(snapshot) {
   const navigation = paused && Boolean(run.recipe) && typeof game.endHostedPlay === "function" &&
     (!run.xr || game.hostedAdvance === true) && !run.preparation && !run.exiting;
   // j5wxz: a station run stays in lock step with the station: no Skip or Next song.
-  return { xr: Boolean(run.xr), pointerMode: run.xr ? null : vertical.pointerMode, lockStep: Boolean(run.playlist.station), playlist: { id: run.playlist.id, name: run.playlist.name,
-      songs: run.queue.map((map) => ({ id: map.id ?? map.mapId ?? map.collectionId,
-        title: map.songName, artist: map.artist, durationSec: map.seconds,
-        coverImage: menuArtwork(map.cover, map.coverVariants),
-        largeArtwork: () => largeMenuArtwork(map.coverVariants), video: run.video === false ? null : run.videoFiles?.has(map.video) ? run.videoFiles.get(map.video) : map.video })) },
+  return { xr: Boolean(run.xr), pointerMode: run.xr ? null : vertical.pointerMode, lockStep: Boolean(run.playlist.station), playlist: flatPlaylist(run),
     playing: session?.state === "playing",
     currentIndex: run.position, nextSongIndex: run.position,
-    completedIndices: run.songs.flatMap((song, i) => song.end === "completed" ? [song.index ?? i] : []),
+    completedIndices: flatCompleted(run),
     score: hud?.score, combo: hud?.combo, multiplier: hud?.multiplier ?? null, sign: hud?.sign, level: hud?.level, feedback: hud?.feedback,
     positionSec: hud?.positionSec, durationSec: hud?.durationSec, pauseHoldProgress: hud?.pauseHoldProgress,
     beatPhase: hud?.beatPhase ?? null,
