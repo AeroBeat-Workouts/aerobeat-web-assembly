@@ -2,6 +2,7 @@
 // Source-boundary regression tests, not browser/input/fidelity acceptance.
 import test from 'node:test';
 import { playCountdown } from '../src/play-countdown.js';
+import { webcamDrawBudget } from '../src/integration/cv-render-budget.js';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import * as playlistScores from '../src/integration/playlist-scores.js';
@@ -394,6 +395,7 @@ function fixture({storage, search = ''} = {}) {
     calibrationUi: { complete: true, busy: false, recalibrating: false, error: '', status: '', generation: 0,
       lastPoll: 0, requestKey: null, native: nativeCalibration, enteredInput: 'webcam',
       returning: true, framingOk: false, inGame: false },
+    webcamDrawBudget, compareDraws: false,
     playCountdown, menu, pc: {}, round5Host: null, vertical: { route: 'home', difficulty: 'auto', error: '', busy: false, page: 0 },
     buildIdentityText, settingsIdentity: { product: '0.1.3', commit: 'b9c341d6392355f158a83e942d43a17e02a0d360' },
     flatUi: { phase: null, run: null, map: null, session: null, view: null, busy: false },
