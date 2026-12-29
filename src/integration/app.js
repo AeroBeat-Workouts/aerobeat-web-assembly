@@ -75,7 +75,7 @@ import { stationPreviewModel } from "@aerobeat/web-ui/screens";
 import { LIVE_ENTRY, RADIO_SLOT } from "../live-entry.js";
 import { chartReadiness, createSearchController } from "./search-controller.js";
 import { createTextEntry, setTheme, themeWorlds, profileIcon } from "@aerobeat/web-ui/menu-kit";
-import { renderOnboardingV2, ONBOARDING_V2_ROUTES } from "./onboarding-v2.js";
+import { renderOnboardingV2, ONBOARDING_V2_ROUTES, headsetPosePrompt } from "./onboarding-v2.js";
 import { accountSummarySpec } from "./round5-primary.js";
 import { ISSUE_CHOICES, playlistIssueContext, issueFormUrl } from "./round5-issue.js";
 import { createActorPreview } from "@aerobeat/web-renderer/avatar-preview";
@@ -982,8 +982,8 @@ function pausedCalibrationIntentCurrent(intent) {
     flatUi.session?.session?.state === "paused_manual";
 }
 function calibrationPrompt(xr, hand = null) {
-  if (hand) return xr ? `Extend your ${hand} arm. Hold trigger or grip on the ${hand} controller for 1 second.` : `Extend your ${hand} arm to the side. Keep your head and shoulders in frame.`;
-  return xr ? "T-pose: hold trigger or grip on each controller for 1 second." : "Hold a T-pose to calibrate.";
+  if (xr) return headsetPosePrompt(hand);
+  return hand ? `Extend your ${hand} arm to the side. Keep your head and shoulders in frame.` : "Hold a T-pose to calibrate.";
 }
 function pausedCalibrationView(intent) {
   return { autoReturn: true, recalibrating: true, firstRun: false, returning: false, xrActive: Boolean(intent.run.xr),

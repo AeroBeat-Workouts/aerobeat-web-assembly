@@ -10,6 +10,12 @@ export const ONBOARDING_V2_ROUTES=Object.freeze(['setup','setup-webcam','setup-v
 const STEPS=Object.freeze([{id:'birthday',label:'Birthday'},{id:'handle',label:'Handle'},{id:'rights',label:'Music rights'}]);
 const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
 
+export function headsetPosePrompt(hand) {
+  if(hand==='left')return 'Lift your left arm and hold the grip on the controller';
+  if(hand==='right')return 'Lift your right arm and hold the grip on your controller';
+  return 'T-pose and hold the grips on each controller';
+}
+
 /** Exact display/action translation only. Missing measurements remain unknown. */
 export function renderOnboardingV2(kit,route,initial,actions) {
   if(!ONBOARDING_V2_ROUTES.includes(route))throw new Error(`Unported onboarding route: ${route}`);
@@ -33,17 +39,15 @@ export function renderOnboardingV2(kit,route,initial,actions) {
       handle:view.signedIn?view.handle:null,lockedInput:view.lockedInput,busy:busy()});
     if(kind==='camera')return {...base,view:'camera',title:'Webcam setup',subtitle:view.returning?'Confirm your saved calibration, or choose Recalibrate.':null,
       camera:{state:view.step,label:view.step==='blocked'?'The camera is blocked':'AeroBeat needs your camera',
-        guidance:'Video stays on this device. Nothing is recorded.',status:view.error||view.status||null,
+        guidance:view.step==='blocked'?null:'Video stays on this device. Nothing is recorded.',status:view.error||view.status||null,
         frame:view.frame??null,framing:view.framing??null,action:view.step==='permission'?{kind:'allowCamera',label:'Allow camera',available:true,disabled:busy()}:
           view.step==='blocked'?{kind:'retryCamera',label:'Try again',available:true,disabled:busy()}:null}};
     const headset=view.xrMode==='ar'?'AR':'VR';
     if(kind==='vr')return {...base,view:'vr',title:`${headset} setup`,subtitle:view.error||view.status||`Put on your headset and press Enter ${headset}.`,
       entry:{label:`Enter ${headset}`,detail:'Start your headset session',available:true,disabled:busy()}};
     if(route==='setup-vr'&&kind==='calibration'){
-      const prompt=activeHand?`Extend your ${activeHand} arm. Hold trigger or grip on the ${activeHand} controller for 1 second.`:'T-pose: hold trigger or grip on each controller for 1 second.';
-      const status=view.status||prompt;
       return {...base,busy:false,view:kind,title:'Calibrate',activeHand,subtitle:null,
-        status:view.error||(!activeHand?`${status} Release and hold again to remeasure.`:status),notice:null,progress:view.progress??null,
+        status:view.error||view.status||headsetPosePrompt(activeHand),notice:null,progress:view.progress??null,
         locked:view.continueEnabled===true&&view.progress===1,noticeAction:null};
     }
     if(kind==='tracking')return {...base,view:kind,title:'Webcam setup',subtitle:null,status:null,notice:null,
