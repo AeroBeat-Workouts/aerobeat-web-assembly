@@ -1,5 +1,7 @@
 # Latest shared-screen release candidate
 
+**December 29, 2:16 PM ET — Next checks.** Signed webcam Boxing #2441 remains the only #1380 gate. Separately, leave n96wl #2085 open for Derrick’s next headset check. bb75 will ask whether gripping and repositioning the keyboard, dismissing it and opening it again restores the saved position. Installed emulation passed 216/216 on December 21; no physical confirmation yet.
+
 **December 29, 1:52 PM ET — #2505 test changes integrated.** Fresh independent review confirmed the real bookmark helper, stronger call-order check and exact supplier stamp. With bb75’s corrected GO, menu-integration advanced from c65bdc002 to 4a8787f45 (18 tests only). No install. Latest remains c65bdc002. Signed Boxing #2441 remains the #1380 gate. Main received only the #2588 website classification at dbd6f166b.
 
 **2:06 PM ET — Private cg4q6 builds only.** Delivered df4b608aa (rNccC_Vr) and measuring build 7b3915875 (D1KawfGg) to 9d8e on Chip. Both used UI 2198273, gameplay d30dbe1e and renderer d034f5e. Each passed 75/75 XR tests and 355/355 transferred file checks. Internal scratch copies removed. No headset result claimed. Never install either build. Logs: .review/cal28dm/cg4df29.log and cg4measure29.log.
