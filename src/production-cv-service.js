@@ -27,6 +27,7 @@ export function createLockedProductionCvService(options) {
   const compare = options.cvDispatch != null;
   let pendingPresentation = null;
   let poseTiming = {};
+  const totals = compare ? { inferenceTotalMs: 0, inferenceCount: 0, detectedCount: 0 } : null;
   const interval = Math.ceil(1000 / targetFps);
   let activeSource = null;
   /** @type {CanvasRenderingContext2D|null} */ let scaler = null;
@@ -71,6 +72,7 @@ export function createLockedProductionCvService(options) {
     async start(source) {
       if (lifecycleState === "disposed") throw new Error("Production CV service is disposed");
       const normalized = normalizeSource(source);
+      if (totals) totals.inferenceTotalMs = totals.inferenceCount = totals.detectedCount = 0;
       const token = ++generation;
       const modelToken = modelGeneration;
       stopTimer(); activeSource = null; latestPoseFrame = undefined; latestPoseGeneration = -1; nextFrameOperation = null; lifecycleState = "loading"; lastError = null;
@@ -127,7 +129,7 @@ export function createLockedProductionCvService(options) {
     getLatestPoseFrame() { return latestPoseFrame; },
     getPerformanceSample() {
       const execution = validateLockedExecutionTelemetry(adapter?.getExecutionTelemetry?.());
-      return Object.freeze({ ...dimensions, ...poseTiming, running:lifecycleState === "running", submittedFrameCount, poseFrameCount, runtimeInferenceDurationMs:finiteDuration(execution?.runtimeInferenceDurationMs), estimateDurationMs:finiteDuration(execution?.estimateDurationMs) });
+      return Object.freeze({ ...dimensions, ...poseTiming, ...totals, running:lifecycleState === "running", submittedFrameCount, poseFrameCount, runtimeInferenceDurationMs:finiteDuration(execution?.runtimeInferenceDurationMs), estimateDurationMs:finiteDuration(execution?.estimateDurationMs) });
     },
     getStatus() {
       validateLockedExecutionTelemetry(adapter?.getExecutionTelemetry?.());
@@ -192,8 +194,17 @@ export function createLockedProductionCvService(options) {
       if (worker && options.cvEdge != null) dimensions = { sourceWidth: video.videoWidth, sourceHeight: video.videoHeight,
         transferWidth: frameSource.displayWidth, transferHeight: frameSource.displayHeight };
       const frame = await enqueueAdapter(() => adapter.estimateNormalizedPoseFrame(frameSource, { sourceId: source.sourceId, timestampMs, mirrored: source.mirrored, flipHorizontal: false, frameWidth, frameHeight }));
-      validateLockedExecutionTelemetry(adapter?.getExecutionTelemetry?.());
+      const execution = validateLockedExecutionTelemetry(adapter?.getExecutionTelemetry?.());
       if (token !== generation || lifecycleState !== "running") return;
+      if (totals && worker) {
+        const duration = finiteDuration(execution?.runtimeInferenceDurationMs);
+        if (duration !== null) {
+          totals.inferenceTotalMs += duration;
+          totals.inferenceCount += 1;
+          // The worker returns fresh normalized landmarks before any gameplay hold.
+          if (frame.landmarks?.length) totals.detectedCount += 1;
+        }
+      }
       if (compare) poseTiming = {
         poseCaptureTimeMs: finiteDuration(presentation?.captureTime),
         posePresentationTimeMs: finiteDuration(presentation?.presentationTime)

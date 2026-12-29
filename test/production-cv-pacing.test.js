@@ -108,6 +108,42 @@ for (const mode of ['current', 'newest']) {
   });
 }
 
+for (const mode of ['current', 'newest', undefined]) {
+  test(`${mode ?? 'default'}: only dispatch comparisons accumulate timed worker results`, async t => {
+    const {adapter,video,pending,start,tick,cv} = fixture(t,480,mode);
+    video.videoWidth = 480;
+    globalThis.VideoFrame = class {};
+    t.after(() => delete globalThis.VideoFrame);
+    adapter.getExecutionStatus = () => ({mode:'worker'});
+    let duration = 12.5;
+    adapter.getExecutionTelemetry = () => ({runtimeInferenceDurationMs:duration, estimateDurationMs:50});
+    const totals = ({inferenceTotalMs,inferenceCount,detectedCount}) => [inferenceTotalMs,inferenceCount,detectedCount];
+    await start(); await tick(0);
+    const before = cv.getPerformanceSample();
+    pending[0].resolve({landmarks:[{x:.2,y:.5}]}); await tick(0);
+    if (!mode) {
+      const sample = cv.getPerformanceSample();
+      for (const key of ['inferenceTotalMs','inferenceCount','detectedCount']) assert.equal(key in sample,false);
+      return;
+    }
+    cv.submitFrame(); await tick(0);
+    pending[1].resolve({landmarks:[]}); await tick(0);
+    assert.deepEqual(totals(before),[0,0,0]);
+    assert.deepEqual(totals(cv.getPerformanceSample()),[25,2,1]);
+    assert.deepEqual(totals(cv.getPerformanceSample()),[25,2,1]);
+    duration = NaN;
+    cv.submitFrame(); await tick(0);
+    pending[2].resolve({landmarks:[{}]}); await tick(0);
+    assert.deepEqual(totals(cv.getPerformanceSample()),[25,2,1]);
+    duration = 10;
+    cv.submitFrame(); await tick(0);
+    await cv.stop();
+    const restarted = start();
+    pending[3].resolve({landmarks:[{}]}); await restarted;
+    assert.deepEqual(totals(cv.getPerformanceSample()),[0,0,0]);
+  });
+}
+
 function fixture(t, cvEdge, cvDispatch) {
   t.mock.timers.enable({apis:['setTimeout','Date']});
   class Video {
