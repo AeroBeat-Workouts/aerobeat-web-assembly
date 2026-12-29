@@ -1,6 +1,5 @@
 // @ts-check
-// Two per-frame savings while a headset is presenting. Neither changes a pixel: one skips repeat uploads of the
-// same eye data, the other tells the GPU which antialiasing buffers nobody reads again.
+// Per-frame saving while a headset is presenting: skip repeat uploads of the same eye data. No pixel changes.
 
 /** Floats per eye that updateViewTransforms can change: view matrix, projection matrix, position. */
 const EYE_VALUES = 35;
@@ -47,36 +46,5 @@ export function reuseEyeUploads(renderer) {
     active = false;
     if (renderer.setupViewUniformBuffers !== wrapper) return;
     if (hadOwn) renderer.setupViewUniformBuffers = original; else delete renderer.setupViewUniformBuffers;
-  };
-}
-
-/**
- * PlayCanvas draws the headset picture into its own 4x antialiased buffers and copies the result to the headset. It never
- * tells the GPU that the 4x buffers are finished with, so the GPU may write all of them out to memory every frame. Say so:
- * depth and stencil just before the copy, colour just after it. Only for a pass that cleared all three itself (the next
- * frame does the same) and that no later pass in the frame continues.
- * @param {any} device PlayCanvas WebGL device @returns {() => void} restore
- */
-export function discardHeadsetBuffers(device) {
-  const original = device.endRenderPass, hadOwn = Object.hasOwn(device, "endRenderPass");
-  if (typeof original !== "function" || typeof device.gl?.invalidateFramebuffer !== "function") return () => {};
-  let active = true;
-  const wrapper = function (/** @type {any} */ pass) {
-    const color = pass.colorOps, depth = pass.depthStencilOps, target = this.renderTarget;
-    if (!active || !this.defaultFramebuffer || !target || target !== this.backBuffer || !(pass.samples > 1) || !target.autoResolve ||
-      !color?.resolve || color.store || !color.clear || !depth.clearDepth || !depth.clearStencil || depth.storeDepth || depth.storeStencil || depth.resolveDepth)
-      return original.call(this, pass);
-    const gl = this.gl;
-    gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT, gl.STENCIL_ATTACHMENT]);
-    const result = original.call(this, pass);
-    // The engine binds the 4x buffers again after its copy.
-    gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]);
-    return result;
-  };
-  device.endRenderPass = wrapper;
-  return () => {
-    active = false;
-    if (device.endRenderPass !== wrapper) return;
-    if (hadOwn) device.endRenderPass = original; else delete device.endRenderPass;
   };
 }

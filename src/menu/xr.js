@@ -22,7 +22,7 @@ import { prepareXrResolution } from "./xr-startup.js";
 import { createXrStartupGuard } from "../integration/xr-startup-guard.js";
 import { installXrDebug } from "./xr-debug.js";
 import { batchXrHandPoses } from "./xr-hand-batch.js";
-import { discardHeadsetBuffers, reuseEyeUploads } from "./xr-frame-cuts.js";
+import { reuseEyeUploads } from "./xr-frame-cuts.js";
 
 /**
  * @typedef {Object} XrPointerHit
@@ -144,7 +144,7 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, drawRay, equip
   const resumeLayoutReads = () => { if (Object.hasOwn(device, "updateClientRect")) { delete device.updateClientRect; device.updateClientRect?.(); } };
   /** @type {(() => void)[]} Undo the per-frame savings that only hold while presenting. */
   let frameCuts = [];
-  const startFrameCuts = () => { stopFrameCuts(); frameCuts = [reuseEyeUploads(app.renderer), discardHeadsetBuffers(device)]; };
+  const startFrameCuts = () => { stopFrameCuts(); frameCuts = [reuseEyeUploads(app.renderer)]; };
   const stopFrameCuts = () => { for (const stop of frameCuts.splice(0).reverse()) stop(); };
   const onXrStart = () => {
     if (destroyed || nativeEntry && entry !== nativeEntry) return;
