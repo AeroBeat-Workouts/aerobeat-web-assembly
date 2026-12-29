@@ -65,20 +65,20 @@ export function createCamTune({ defaults, autoFov, viewport, preset = null, stor
 /** Small collapsible DOM panel. Returns {update(sport, visible), dispose()}. */
 export function mountCamTunePanel(tune, doc = globalThis.document) {
   const el = (tag, css = '', text = '') => { const n = doc.createElement(tag); if (css) n.style.cssText = css; if (text) n.textContent = text; return n; };
-  const panel = el('div', 'position:fixed;left:max(6px,env(safe-area-inset-left));right:max(6px,env(safe-area-inset-right));bottom:max(6px,env(safe-area-inset-bottom));z-index:10000;max-height:46vh;overflow:auto;box-sizing:border-box;max-width:520px;margin:0 auto;background:rgba(3,19,31,.9);color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:10px;padding:6px 10px;font:13px/1.3 system-ui,sans-serif;touch-action:manipulation;pointer-events:auto');
+  const panel = el('div', 'position:fixed;left:max(6px,env(safe-area-inset-left));right:max(6px,env(safe-area-inset-right));bottom:max(6px,env(safe-area-inset-bottom));z-index:10000;max-height:34vh;overflow:auto;box-sizing:border-box;max-width:520px;margin:0 auto;background:rgba(3,19,31,.7);color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:10px;padding:4px 8px;font:12px/1.25 system-ui,sans-serif;touch-action:manipulation;pointer-events:auto');
   panel.id = 'cam-tune-panel';
   panel.hidden = true;
   for (const type of ['pointerdown', 'pointermove', 'pointerup', 'touchstart', 'touchmove', 'wheel']) panel.addEventListener(type, e => e.stopPropagation());
   const head = el('div', 'display:flex;align-items:center;gap:8px');
   const title = el('b', 'flex:1');
-  const toggle = el('button', 'min-height:32px;min-width:44px;border-radius:8px;border:1px solid #9ff1ff;background:#0d2a3b;color:#fff;font:700 13px system-ui');
+  const toggle = el('button', 'min-height:28px;min-width:44px;border-radius:8px;border:1px solid #9ff1ff;background:#0d2a3b;color:#fff;font:700 13px system-ui');
   toggle.type = 'button';
   head.append(title, toggle);
   const body = el('div');
   const rows = {};
   for (const key of KEYS) {
-    const r = CAM_TUNE_RANGES[key], row = el('label', 'display:grid;grid-template-columns:5.5em 1fr 4.5em;align-items:center;gap:6px;margin:4px 0');
-    const input = el('input', 'width:100%;height:28px;margin:0');
+    const r = CAM_TUNE_RANGES[key], row = el('label', 'display:grid;grid-template-columns:4.8em 1fr 4em;align-items:center;gap:6px;margin:1px 0');
+    const input = el('input', 'width:100%;height:24px;margin:0');
     Object.assign(input, { type: 'range', min: r.min, max: r.max, step: r.step });
     input.dataset.key = key;
     const out = el('output', 'text-align:right;font-variant-numeric:tabular-nums');
@@ -86,11 +86,11 @@ export function mountCamTunePanel(tune, doc = globalThis.document) {
     body.append(row);
     rows[key] = { input, out };
   }
-  const buttons = el('div', 'display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px');
-  const button = (text, id) => { const b = el('button', 'flex:1;min-height:36px;border-radius:8px;border:1px solid #9ff1ff;background:#08728a;color:#fff;font:700 13px system-ui', text); b.type = 'button'; b.dataset.action = id; buttons.append(b); return b; };
+  const buttons = el('div', 'display:flex;flex-wrap:wrap;gap:6px;margin:3px 0 2px');
+  const button = (text, id) => { const b = el('button', 'flex:1;min-height:30px;border-radius:8px;border:1px solid #9ff1ff;background:#08728a;color:#fff;font:700 13px system-ui', text); b.type = 'button'; b.dataset.action = id; buttons.append(b); return b; };
   const copy = button('Copy values', 'copy'), download = button('Download JSON', 'download'), reset = button('Reset', 'reset');
-  const readout = el('pre', 'margin:2px 0 0;white-space:pre-wrap;font:11px/1.35 ui-monospace,monospace;color:#d9f8ff');
-  const status = el('div', 'min-height:1.2em;font-size:12px;color:#9ff1ff');
+  const readout = el('pre', 'margin:0;white-space:pre-wrap;font:10px/1.3 ui-monospace,monospace;color:#d9f8ff');
+  const status = el('div', 'font-size:11px;color:#9ff1ff');
   body.append(buttons, status, readout);
   panel.append(head, body);
   doc.body.append(panel);
