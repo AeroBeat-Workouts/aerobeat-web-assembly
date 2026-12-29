@@ -189,6 +189,28 @@ export function renderAccountV2(kit, view, actions) {
   });
 }
 
+// bfbg.50 Account > Profile > Workout history. The controller (workout-history-v2.js) owns query,
+// filters, pages and DELETE; typing uses the shared text entry exactly as Search does.
+export function renderHistoryV2(kit, view, actions, controller) {
+  return utilityScreen(kit, view, actions, 'account', request => {
+    let entry;
+    const c = controller.actions;
+    const body = screens.createWorkoutHistoryScreen({ kit, menu: kit.menu }, { model: controller.model(), actions: {
+      requestQuery(value, part) {
+        entry ??= createTextEntry(kit, kit.menu);
+        c.type(value, true);
+        return entry.requestQuery({ value, part, label: 'Search', maxLength: 64,
+          onChange: next => c.type(next, true), onSubmit: next => c.search(next), onCancel: () => c.cancelTyping() });
+      },
+      selectFilter: (key, id) => c.selectFilter(key, id), loadMore: c.loadMore, retry: () => c.retry(),
+      openPlaylist: id => request(c.openPlaylist, id), deleteRun: id => c.deleteRun(id),
+      ...(actions.back && { back: () => request(actions.back) }),
+    } });
+    return { get parts() { return body.parts; }, reveal: options => body.reveal(options),
+      update: () => body.update(controller.model()), remove() { body.remove(); entry?.dispose(); } };
+  });
+}
+
 // bfbg.31 Weight editor: the shared Settings page rows and buttons (as Themes uses) plus the
 // shared text entry (native input flat, Quest keyboard in XR). Root owns the draft, policy and saves.
 function createWeightEditor(kit, initial, actions) {

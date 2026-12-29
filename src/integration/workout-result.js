@@ -43,6 +43,12 @@ export function songAwards({ hits, misses, bombs = 0, walls = 0, feverIntervals,
     ...(Array.isArray(feverIntervals) ? { feverKept: share(feverIntervals) + Number.EPSILON >= FEVER_SHARE_REQUIRED } : {}) };
 }
 
+// "provider:mapId" as activity posts it (api-content.js activityBody), or null when unknown.
+const songKey = map => {
+  const provider = map.provider ?? (map.id ? 'beatsaver' : ''), mapId = map.mapId ?? map.id;
+  return provider && mapId ? `${provider}:${provider === 'beatsaver' ? String(mapId).toLowerCase() : mapId}` : null;
+};
+
 // Playlist Complete. Every played song with judged targets is listed, including a
 // partly played one. The game has already applied difficulty changes to the
 // hit/miss counts; neither points nor the multiplier is a hit count.
@@ -63,7 +69,7 @@ export function completedWorkout(run, grade) {
     const feverShare = feverIntervals === null ? null : share(feverIntervals);
     const seconds = Number.isFinite(s.map.seconds) ? s.map.seconds : null;
     const bombs = s.bombs ?? 0, walls = s.walls ?? 0, partial = s.end !== 'completed' || s.joinedAtMs > 0;
-    return { title: s.map.songName, artist: s.map.artist || null, seconds, playedSeconds: playedMs(s) / 1000,
+    return { song: songKey(s.map), title: s.map.songName, artist: s.map.artist || null, seconds, playedSeconds: playedMs(s) / 1000,
       partial, score: s.score, accuracy, hits: s.hits, misses: s.misses, maxCombo: s.maxCombo, bombs, walls,
       grade: letter, feverShare, feverIntervals,
       keptFever: feverKept === true, ...(s.map.cover ? { coverUrl: s.map.cover, coverVariants: s.map.coverVariants } : {}) };
