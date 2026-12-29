@@ -2,7 +2,27 @@
 
 In progress · aerobeat-web-assembly-dqwve.2 (#2515) · owner pico/session-4e2252c4-e0db-4ca7-acbe-f683be732275. Base 80559dbac. Tracker: dqwve-dispatch, dqwve-camera, dqwve-phone-age.
 
-Decision: compare current pacing with newest-frame dispatch on the real game at unchanged 480 px, CPU model and smoothing. Leave ordinary play unchanged during comparison. Coordinator GO for URL-only comparison. Installed checks passed. Next: verify the combined page when 35d5 and 1916 publish it and collect matched Moto readouts through bb75.
+Decision: compare current pacing with newest-frame dispatch on the real game at unchanged 480 px, CPU model and smoothing. Leave ordinary play unchanged during comparison. Coordinator GO for URL-only comparison. Installed checks passed. Combined page and physical comparison received. Next: isolate why tracking slows on Moto before considering any default change. Keep diagnostics opt-in.
+
+### Dec 28, 10:39 PM ET — game versus benchmark
+
+Problem: the same phone should be compared at the same input, pose visibility and detector timing boundary. The original comparison changed dispatch, not detector cost.
+
+Observed symptom: bb75 relayed Derrick’s 480 px screenshots. Current Home/gameplay: 5.0/4.7 fps, age 340/334 ms, last inference 193/183 ms. Newest: 5.7/5.7 fps, age 307/301 ms, last inference 195/235 ms. CPU benchmark reported 63–65 ms at 10–11 fps. The throughput loss is real; a sustained threefold inference slowdown is not yet established.
+
+Root cause: unresolved. Render contention could slow the worker even on Home. Other possibilities are different pose visibility (detector alone versus detector plus landmarks), heat or power management. Model, delegate and main-thread mismatch are less likely. Both CPU paths load Lite for one pose in VIDEO mode in a worker.
+
+Evidence: benchmark worker times detectForVideo; benchmark.js averages completed samples over ten seconds after warmup. The game service graph selects the locked adapter. Its worker times timestamp and dimension preparation plus detectForVideo, excluding normalization. cv-edge.js displays the latest sample alongside rolling three-second age and rate. At 5.7 fps, a serial worker has about 175 ms per completion in steady state, not 235 ms. DP8xhePb passed all three installed portrait Guest runs on Chip, 480 px CPU worker, load 0–0.52. Current/newest median capture ages 95.2/96.3 ms, median inference 24.45/24.6 ms. Both links correct. Default header clear; opt-in overlaps version text. Evidence: .review/webcam27/newest-DP8xhePb/phone-*.{json,png} and installed-DP8xhePb.log.
+
+Failed approaches: newest alone improved Moto age by 33 ms but did not restore benchmark throughput. Do not switch defaults on this evidence.
+
+Corrective action: if lower render demand restores throughput, reduce redundant mobile webcam draws without slowing input. Recheck both dispatch modes afterward.
+
+Verification test: on Moto, use the same visible pose at 480 px CPU, compare benchmark pose percentage and mean to settled webcam Home. Measure normal/reduced/normal scene drawing in matched ten-second windows, retaining one camera and worker. A reversible improvement only in the middle supports contention; progressive slowdown suggests heat. Check gameplay separately.
+
+Related files/components: design/cv-benchmark at 861f435e4, src/service-graph.js, src/production-cv-service.js, vendor mediapipe-worker.js, src/cv-edge.js.
+
+Remaining uncertainty: benchmark pose percentage, matched inference means and heat. At 10:39 PM ET bb75 confirmed all four ages are capture-based and approved opt-in normal/reduced/normal ten-second Home windows with mean poses/s, then a targeted fix if confirmed. Keep the default unchanged. Tracker: dqwve-render-probe.
 
 Dec 28, 10:23 PM ET: Latest BIwm4UKi (94f8fb629, UI 50119bbc) passed 3/3 Guest webcam checks. On Chip portrait emulation, load 0.85–1.16, each 8-second window produced 117 poses. Default had no readout. Current/newest at 480 px had 96.4/90.4 ms median capture age across 480 frames each and 24.6/24.1 ms median inference. This single pair does not establish a gain. The opt-in readout covers part of the Guest header, not the menu button. Evidence: .review/webcam27/newest-BIwm4UKi/phone-*.{json,png} and installed-BIwm4UKi.log. Integration and both camera page owners have results. Sent the direct links to bb75.
 
