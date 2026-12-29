@@ -1,3 +1,4 @@
+import { normalizeEarlySpawn } from '../workout-modifiers.js';
 import { songScorePercent } from './song-score.js';
 
 const FEVER_SHARE_REQUIRED = .50;
@@ -9,19 +10,19 @@ const MODIFIERS = [
   [m => m.speed === 1.25, 'Faster song', 'Played at 1.25× speed', { speed: 1.25 }],
   [m => m.speed === 0.75, 'Slower song', 'Played at 0.75× speed', { speed: 0.75 }],
   [m => m.ghostNotes, 'Ghost notes', 'Notes fade out before you hit them', { ghostNotes: true }],
-  [m => m.earlySpawn, 'Early Spawn', 'Notes appeared farther away', { earlySpawn: true }],
+  [m => normalizeEarlySpawn(m.earlySpawn) === 'half', 'Early Spawn', 'Notes appeared farther away (Half)', { earlySpawn: 'half' }],
+  [m => normalizeEarlySpawn(m.earlySpawn) === 'full', 'Early Spawn', 'Notes appeared farther away (Full)', { earlySpawn: 'full' }],
   [m => m.removedObstacles, 'No walls', 'Walls were removed', { removedObstacles: true }],
   [m => m.removedFlowBombs, 'No bombs', 'Bombs were removed', { removedFlowBombs: true, hasFlow: true }],
 ];
 export function scoreModifiers(songs) {
   const applied = songs.map(s => s.scoreModifiers).filter(Boolean);
   if (!applied.length) return { modifiers: [], multiplier: 1 };
-  const any = test => applied.some(test);
-  const modifiers = MODIFIERS.filter(([test]) => any(test)).map(([, name, note, flags]) =>
+  const active = MODIFIERS.filter(([test]) => applied.some(test));
+  const modifiers = active.map(([, name, note, flags]) =>
     ({ name, note, multiplier: songScorePercent(flags) / 100 }));
-  const flags = { speed: any(m => m.speed === 1.25) ? 1.25 : any(m => m.speed === 0.75) ? 0.75 : 1,
-    ghostNotes: any(m => m.ghostNotes), earlySpawn: any(m => m.earlySpawn), removedObstacles: any(m => m.removedObstacles),
-    removedFlowBombs: any(m => m.removedFlowBombs), hasFlow: true };
+  // Use the same flags as the rows, preserving Faster precedence if both speeds appear.
+  const flags = active.reduceRight((total, [, , , row]) => ({ ...total, ...row }), {});
   return { modifiers, multiplier: songScorePercent(flags) / 100 };
 }
 
@@ -41,6 +42,12 @@ export function songAwards({ hits, misses, bombs = 0, walls = 0, feverIntervals,
   return { accuracy, grade: grade(accuracy, end === 'completed' && misses === 0 && bombs + walls === 0),
     ...(Array.isArray(feverIntervals) ? { feverKept: share(feverIntervals) + Number.EPSILON >= FEVER_SHARE_REQUIRED } : {}) };
 }
+
+// "provider:mapId" as activity posts it (api-content.js activityBody), or null when unknown.
+const songKey = map => {
+  const provider = map.provider ?? (map.id ? 'beatsaver' : ''), mapId = map.mapId ?? map.id;
+  return provider && mapId ? `${provider}:${provider === 'beatsaver' ? String(mapId).toLowerCase() : mapId}` : null;
+};
 
 // Playlist Complete. Every played song with judged targets is listed, including a
 // partly played one. The game has already applied difficulty changes to the
@@ -62,7 +69,7 @@ export function completedWorkout(run, grade) {
     const feverShare = feverIntervals === null ? null : share(feverIntervals);
     const seconds = Number.isFinite(s.map.seconds) ? s.map.seconds : null;
     const bombs = s.bombs ?? 0, walls = s.walls ?? 0, partial = s.end !== 'completed' || s.joinedAtMs > 0;
-    return { title: s.map.songName, artist: s.map.artist || null, seconds, playedSeconds: playedMs(s) / 1000,
+    return { song: songKey(s.map), title: s.map.songName, artist: s.map.artist || null, seconds, playedSeconds: playedMs(s) / 1000,
       partial, score: s.score, accuracy, hits: s.hits, misses: s.misses, maxCombo: s.maxCombo, bombs, walls,
       grade: letter, feverShare, feverIntervals,
       keptFever: feverKept === true, ...(s.map.cover ? { coverUrl: s.map.cover, coverVariants: s.map.coverVariants } : {}) };

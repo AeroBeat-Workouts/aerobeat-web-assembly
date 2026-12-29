@@ -4,6 +4,7 @@
 import { ISSUE_CHOICES } from './round5-issue.js';
 import { songAudioPreviewAvailable } from './song-audio-preview.js';
 import { songScorePercent } from './song-score.js';
+import { normalizeEarlySpawn } from '../workout-modifiers.js';
 const modifierScoreLine = options => `${songScorePercent(options) / 100}× score`;
 const BEATSAVER_LOGO_URL = new URL('./beatsaver.png', import.meta.url).href;
 const finite = value => typeof value === 'number' && Number.isFinite(value) && value >= 0;
@@ -47,6 +48,7 @@ export function previewScreenModel(view) {
   const settings = choices(null, view.difficulty, view.charts);
   const hand = view.modifiers.oneHanded === null ? 'off'
     : ['left', 'right'].includes(view.modifiers.oneHanded) ? view.modifiers.oneHanded : null;
+  const spawn = normalizeEarlySpawn(view.modifiers.earlySpawn);
   const rate = [1, 1.25, 0.75].includes(view.modifiers.speed) ? view.modifiers.speed : null;
   const locked = view.modifiers.locked === true, paid = view.paid === true;
   const modifier = (id, label, selected, premium, extra = {}) => ({
@@ -171,7 +173,15 @@ export function previewScreenModel(view) {
       modifier('mirror', 'Mirror', view.modifiers.mirror, true, { reason: 'Reverses left and right notes to spice up your workout' }),
       modifier('ghostNotes', 'Ghost Notes', view.modifiers.ghostNotes, true, { reason: 'Notes fade out as they approach for an extra challenge', scoreLine: modifierScoreLine({ ghostNotes: true }) }),
       modifier('noHop', 'No Hop', view.modifiers.noHop, true, { reason: 'Notes, obstacles and bombs glide in without hopping for a calmer workout' }),
-      modifier('earlySpawn', 'Early Spawn', view.modifiers.earlySpawn, false, { reason: 'Notes, obstacles and bombs appear farther away, giving you more time to react.', scoreLine: modifierScoreLine({ earlySpawn: true }) }),
+      modifier('earlySpawn', 'Early Spawn', spawn !== 'off', false, {
+        kind: 'early-spawn', spawn,
+        ...(spawn !== 'off' && { scoreLine: modifierScoreLine({ earlySpawn: spawn }) }),
+        reason: {
+          off: 'Notes, obstacles and bombs appear at the normal distance. Your score is unchanged.',
+          half: 'Notes, obstacles and bombs appear halfway between normal and the far end of the lane.',
+          full: 'Notes, obstacles and bombs appear at the far end of the lane for the most reaction time.',
+        }[spawn],
+      }),
       modifier('beatEffects', 'Beat Effects', view.modifiers.beatEffects !== false, false, { reason: 'Theme visuals pulse with the beat and Fever without changing your score' }),
     ],
     settings,

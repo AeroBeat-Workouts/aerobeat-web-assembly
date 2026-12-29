@@ -2,11 +2,15 @@
 // Source-boundary regression tests, not browser/input/fidelity acceptance.
 import test from 'node:test';
 import { playCountdown } from '../src/play-countdown.js';
+import { webcamDrawBudget } from '../src/integration/cv-render-budget.js';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import * as playlistScores from '../src/integration/playlist-scores.js';
 import { completionKey, createCompletionHistory } from '../src/integration/completion-history.js';
 import { deviceRecent } from '../src/integration/device-recent.js';
+import { createBookmarkSync } from '../src/integration/bookmark-sync.js';
+import { GUEST } from '../src/integration/offline-workouts.js';
+import { accountProgressView, readAccountProgress } from '../src/integration/account-progress.js';
 import { isApiPlaylist, priorDailies } from '../src/integration/api-content.js';
 import { readFileSync } from 'node:fs';
 import { createHash, webcrypto } from 'node:crypto';
@@ -20,7 +24,7 @@ import { isBodyMetricsProfile } from '@aerobeat/web-input';
 import { isXrBodyMetrics } from '../src/xr-body-metrics.js';
 import { createCalibrationProfile, GUEST_CALIBRATION_KEY } from '../src/integration/calibration-profile.js';
 import * as activity from '../src/activity-calories.js';
-import { MOUSE_WORKOUT_TOAST, profileIcon } from '@aerobeat/web-ui/menu-kit';
+import { profileIcon } from '@aerobeat/web-ui/menu-kit';
 import { profileChoices } from '../src/integration/profile-choices.js';
 import { ONBOARDING_V2_ROUTES } from '../src/integration/onboarding-v2.js';
 import { buildIdentityText } from '../src/integration/build-identity.js';
@@ -64,7 +68,7 @@ const itemSource = source.slice(source.indexOf('function onItem('), source.index
 const thumbnailImports = [...source.matchAll(/import (round5(?:Aqua|Aero)Preview) from "([^"]+)";/g)];
 const thumbnailBinding = source.split('\n').find(line => line.startsWith('const round5ThemePreviews ='));
 const tierStart = source.indexOf('function tierLabel(');
-const tierLabelSource = source.slice(tierStart, source.indexOf('\n', tierStart));
+const tierLabelSource = source.slice(tierStart, source.indexOf('let billingBusy =', tierStart));
 // Actual native handlers, not duplicate Privacy logic in a fixture.
 const privacyBindingsSource = ['function privacyPlace()', 'async function toggleCapture()', 'async function toggleRegion()'].map(prefix => {
   const start = source.indexOf(prefix); assert.ok(start > 0, prefix);
@@ -363,6 +367,8 @@ function fixture({storage, search = ''} = {}) {
     return screen;
   };
   const context = {
+    setCvReadoutXr: null, offlineOpening: { store() {}, pause() {} },
+    networkLost: false, GUEST, accountProgressView, readAccountProgress,
     setTimeout, clearTimeout, performance, AbortController, songChartChoice, preparationFailureDetails, NEXT_SONG_LOOKAHEAD_DELAY_MS,
     // app.js musicIdentity: My Music / last-workout owner (the signed-in athlete, else none).
     musicIdentity: () => context.auth.signedIn ? context.auth.athlete?.athleteId ?? null : null,
@@ -390,9 +396,11 @@ function fixture({storage, search = ''} = {}) {
     background: { hurry() {} }, readNow: path => context.auth.api.request(path),
     backgroundRead: path => context.auth.api.request(path),
     calibrationProfile, starting: false, authReady: Promise.resolve(),
+    setCvReadoutXr: null, networkLost: false, offlineOpening: { store() {}, pause() {} },
     calibrationUi: { complete: true, busy: false, recalibrating: false, error: '', status: '', generation: 0,
       lastPoll: 0, requestKey: null, native: nativeCalibration, enteredInput: 'webcam',
       returning: true, framingOk: false, inGame: false },
+    webcamDrawBudget, compareDraws: false,
     playCountdown, menu, pc: {}, round5Host: null, vertical: { route: 'home', difficulty: 'auto', error: '', busy: false, page: 0 },
     buildIdentityText, settingsIdentity: { product: '0.1.3', commit: 'b9c341d6392355f158a83e942d43a17e02a0d360' },
     flatUi: { phase: null, run: null, map: null, session: null, view: null, busy: false },
@@ -475,8 +483,12 @@ function fixture({storage, search = ''} = {}) {
   context.isApiPlaylist = isApiPlaylist;
   context.priorDailies = priorDailies;
   Object.assign(context, { completionKey, createCompletionHistory, deviceRecent });
+  // The real cache-first toggle; the account accepts every change here (bookmark-sync.test.js covers failures).
+  context.bookmarkSync = createBookmarkSync({ storage: () => context.pickerStorage(), owner: () => context.auth.athlete?.athleteId, request: async () => ({ status: 200, body: { items: [] } }) });
   vm.createContext(context);
+  vm.runInContext(source.slice(source.indexOf('function syncBookmarks()'), source.indexOf('const musicIdentity =')), context);
   vm.runInContext(source.slice(source.indexOf('const historyRoutes ='), source.indexOf('const newMusicLibrary =')), context);
+  vm.runInContext(source.slice(source.indexOf('function savedWeight()'), source.indexOf('function resetBirthdayDraft()')), context);
   vm.runInContext(source.slice(source.indexOf('function clearAccountDetails()'), source.indexOf('async function showAccountPlace()')), context);
   vm.runInContext(source.slice(source.indexOf('function dataAccountId()'), source.indexOf('function updateAccountDataView(')), context);
   vm.runInContext(source.match(/^const sessionBoards = .*;\nfunction boardKey\(playlist\) \{[\s\S]*?^\}/m)[0], context);
@@ -936,6 +948,25 @@ test('Signed-in Preview Bookmark survives a fresh host, stays private and can be
   assert.equal(open('one').saved(), false);
 });
 
+test('8ok2: a signed-in Preview Bookmark the account refuses is undone with the existing message', async () => {
+  const values = new Map();
+  const { context: c, daily, part, calls } = fixture();
+  c.pickerStorage = () => ({ getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key) });
+  const sent = [];
+  c.bookmarkSync = createBookmarkSync({ storage: () => c.pickerStorage(), owner: () => c.auth.athlete?.athleteId, request: async (path, options) => {
+    sent.push([path, options?.method]); throw Object.assign(new Error('HTTP 503'), { status: 503 }); } });
+  c.auth.athlete = { athleteId: 'one' };
+  c.probe.selectPlaylist(daily);
+  const button = part('preview-bookmark');
+  button.onSelect(button);
+  assert.equal(c.primaryView().model.playlist.saved, true, 'shown at once');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(sent, [[`/v1/me/bookmarks/${daily.id}`, 'PUT']]);
+  assert.equal(c.primaryView().model.playlist.saved, false);
+  assert.equal(values.size, 0);
+  assert.deepEqual(calls.filter(([kind]) => kind === 'say').map(([, text]) => text), ["Couldn't update this bookmark. Please try again."]);
+});
+
 test('Preview host delegates Issue without overlaying legacy account/utility chrome', () => {
   const { context: c, daily, part, calls } = fixture();
   c.auth.athlete = { friends: { handle: 'ActualAthlete#1234' } }; c.probe.selectPlaylist(daily);
@@ -1003,7 +1034,7 @@ test('real Preview modifier requests preserve native fields as deferred choices 
   await c.probe.selectPreviewModifier('noBombs',true);
   await c.probe.selectPreviewModifier('oneHanded','right');
   await c.probe.selectPreviewModifier('seated',true);
-  assert.deepEqual({...c.primaryView().modifiers},{seated:false,oneHanded:'right',speed:1,mirror:false,noObstacles:true,noBombs:true,ghostNotes:false,noHop:false,earlySpawn:false,beatEffects:true,locked:false});
+  assert.deepEqual({...c.primaryView().modifiers},{seated:false,oneHanded:'right',speed:1,mirror:false,noObstacles:true,noBombs:true,ghostNotes:false,noHop:false,earlySpawn:'off',beatEffects:true,locked:false});
   assert.equal(c.game.getWorkoutModifiersSnapshot().seated,false);
   assert.equal(f.snapshot.obstaclesEnabled,true);assert.equal(f.snapshot.untouched,'existing setup');
   assert.equal(f.calls.filter(v=>v[0]==='modifiers').length,0);
@@ -1305,7 +1336,7 @@ test('manual difficulty is free for every tier; public options preserve native I
   }
   // Account-profile binding now precedes the existing reset; the synchronous
   // tier normalizer above and the playSong guard below retain their coverage.
-  assert.match(source, /async function applyAthlete\(finish = null\) \{\s*vertical.songAudioPreview\?\.stop\(\);\s*clearPreviewPreparation\(\);\s*vertical.previewAuthGeneration = [^\n]+;\s*state.athleteTier = auth.tier;\s*completion.reset\(musicIdentity\(\)\);\s*if \(historyRoutes.includes\(vertical.route\) && !auth.athlete\?\.ageRequired\) completion.ensure\(musicIdentity\(\)\);\s*if \(vertical.lastWorkout && vertical.lastWorkout.owner !== musicIdentity\(\)\) \{[\s\S]*?\n  \}\s*accountChoices\(\);\s*if \(myMusic.owner !== musicIdentity\(\)\) \{\s*myMusic.dispose\(\);\s*myMusic = newMusicLibrary\(\);[\s\S]*?\n  \}\s*if \(!paidWorkoutAccess\(\)\) \{ previewChoices\(\); previewModifiers\(\); \}\s*vertical.progress = undefined; vertical.progressMine = null;\s*syncDifficulty\(\);/);
+  assert.match(source, /async function applyAthlete\(finish = null\) \{\s*vertical.songAudioPreview\?\.stop\(\);\s*clearPreviewPreparation\(\);\s*vertical.previewAuthGeneration = [^\n]+;\s*state.athleteTier = auth.tier;\s*(?:\/\/[^\n]*\n\s*)*syncGameWeight\(\);\s*if \(auth.athlete\?\.athleteId\) try \{ pickerStorage\(\)\?\.setItem\(LAST_ACCOUNT_KEY, auth.athlete.athleteId\); \} catch \{[^\n]*\}\s*void checkOffline\(\);\s*completion.reset\(musicIdentity\(\)\);\s*if \(historyRoutes.includes\(vertical.route\) && !auth.athlete\?\.ageRequired\) completion.ensure\(musicIdentity\(\)\);\s*syncBookmarks\(\);\s*if \(vertical.lastWorkout && vertical.lastWorkout.owner !== musicIdentity\(\)\) \{[\s\S]*?\n  \}\s*accountChoices\(\);\s*if \(myMusic.owner !== musicIdentity\(\)\) \{\s*myMusic.dispose\(\);\s*myMusic = newMusicLibrary\(\);[\s\S]*?\n  \}\s*if \(!paidWorkoutAccess\(\)\) \{ previewChoices\(\); previewModifiers\(\); \}\s*vertical.progress = undefined; vertical.progressMine = null;\s*syncDifficulty\(\);/);
   assert.match(source, /if \(run.settings\) game.setAthleteDifficulty\(run.settings.songEdits\?\.get\(run.map\)\?\.difficulty \?\? run.settings.difficulty, \{ paid: paidWorkoutAccess\(\) \}\);/);
 });
 
@@ -1408,17 +1439,13 @@ test('Demo menu retains emulator and forgets only input across reload', () => {
   assert.equal(createCalibrationProfile({storage, native:{}}).inputMode(), null);
 });
 
-test('Mouse enters Home without calibration, keeps browsing and blocks Preview, catalog and downloaded workouts', async () => {
+for (const mode of ['mouse', 'touch']) test(`${mode} enters Home directly and admits Preview, catalog and downloaded workouts without calibration`, async () => {
   const data = new Map([['theme','winter'], ['calibration','saved']]);
   const storage = {getItem:key => data.get(key), setItem:(key,value) => data.set(key,value), removeItem:key => data.delete(key)};
   const {context:c, calls, part, daily} = fixture({storage});
   Object.assign(c.calibrationUi, {complete:false, enteredInput:null, requestKey:null, native:null, returning:false});
-  c.MOUSE_WORKOUT_TOAST = MOUSE_WORKOUT_TOAST;
-  const notices = [];
-  c.showMenuToast = (kit, message) => {
-    assert.equal(kit, c.round5Host.kit);
-    notices.push(message);
-  };
+  c.arDevice = {kind: () => mode === 'touch' ? 'handheld' : 'desktop'};
+  c.showMenuToast = (_, text) => assert.fail(text);
   c.modalPopup = () => assert.fail('mouse workout notice must not block browsing');
   const press = name => {
     assert.ok(part(name), `${name}: ${calls.findLast(([key]) => key === 'say')?.[1]}`);
@@ -1426,23 +1453,27 @@ test('Mouse enters Home without calibration, keeps browsing and blocks Preview, 
   };
   c.probe.showRound5('setup');
   press('setup-mouse');
-  assert.equal(c.round5Host.route, 'setup-mouse');
-  press('back');
-  assert.equal(c.round5Host.route, 'setup');
-  press('setup-mouse'); press('mouse-next');
+  assert.equal(c.vertical.pointerMode, mode);
   assert.equal(c.round5Host.route, 'home');
   assert.equal(c.calibrationUi.complete, false);
   assert.equal(c.calibrationProfile.inputMode(), 'webcam', 'remembered device remains untouched');
   assert.equal(calls.some(([key,value]) => key === 'webcam-capture' && value), false);
-  for (const prefix of ['async function startRun(', 'async function playDownloaded(']) {
+  c.vertical.playlist = daily;
+  c.probe.showRound5('preview'); press('preview-workout-cta');
+  assert.ok(calls.some(([key]) => key === 'play'), 'Preview starts a workout');
+  const played = [];
+  c.createRunRecipe = createRunRecipe;
+  c.applyPlaylistTheme = async () => {};
+  c.apiContent = { ...c.apiContent, playlistStarted() {} };
+  c.playSong = async run => played.push(run.settings.modifiers.oneHanded);
+  for (const prefix of ['async function closeCalibrationForPlay(', 'async function startRun(', 'async function playDownloaded(']) {
     const start = source.indexOf(prefix);
     vm.runInContext(source.slice(start, source.indexOf('\n}', start) + 2), c);
   }
-  c.vertical.playlist = daily;
-  c.probe.showRound5('preview'); press('preview-workout-cta');
   await c.startRun('play', daily, daily.maps[0], false);
   await c.playDownloaded({collectionId:'downloaded', packageId:'package', title:'Song'}, false);
-  assert.deepEqual(notices, Array(3).fill('Workouts require webcam or VR'));
+  const hand = mode === 'mouse' ? 'right' : null;
+  assert.deepEqual(played, [hand, hand]);
   assert.equal(c.round5Host.route, 'preview');
   assert.equal(data.has('aerobeat.mouseMenu.v1'), false);
   data.set('aerobeat.mouseMenu.v1', '1'); // Existing browsers may still have the old flag.
@@ -1463,12 +1494,46 @@ test('Mouse enters Home without calibration, keeps browsing and blocks Preview, 
   c.probe.showRound5('home'); assert.equal(c.round5Host.route, 'home');
 });
 
-test('host binds all seven public onboarding routes to actual actions without manufacturing native readiness', () => {
+test('mouse hand stays session-only and other saved input preferences survive comfort edits', () => {
+  const {context:c} = fixture();
+  const values = new Map();
+  c.pickerStorage = () => ({getItem:key => values.get(key), setItem:(key,value) => values.set(key,value)});
+  c.state.athleteTier = 'paid';
+  c.vertical.previewModifiers = {oneHanded:null, mirror:true};
+  c.vertical.pointerMode = 'mouse';
+  c.probe.selectPreviewModifier('oneHanded', 'left');
+  c.probe.selectPreviewModifier('oneHanded', null);
+  c.probe.selectPreviewModifier('noBombs', true);
+  assert.equal(c.previewModifiers().oneHanded, 'left');
+  assert.equal(c.previewModifiers().mirror, false);
+  const saved = c.readPreviewChoices().modifiers;
+  assert.equal(saved.oneHanded, null);
+  assert.equal(saved.mirror, true);
+  assert.equal(saved.noBombs, true);
+});
+
+test('host passes the selected pointer mode only to flat play', async () => {
+  const {context:c} = fixture();
+  const start = source.indexOf('async function playLibrarySong(');
+  vm.runInContext(source.slice(start, source.indexOf('\n}', start) + 2), c);
+  c.applyRunAuthoredSelection = async () => {};
+  c.songBoard = () => null;
+  const received = [];
+  c.game.playInHosted = (_, __, options) => received.push(options.pointerMode);
+  c.game.playInHostedVr = (_, __, options) => received.push(options.pointerMode);
+  for (const [pointerMode, xr] of [['mouse', false], ['touch', false], [undefined, false], [null, true]]) {
+    c.vertical.pointerMode = pointerMode;
+    await c.playLibrarySong({purpose:'play', playlist:{}, xr}, {}, {onProgress() {}}, () => {});
+  }
+  assert.deepEqual(received, ['mouse', 'touch', null, undefined]);
+});
+
+test('host binds all six public onboarding routes to actual actions without manufacturing native readiness', () => {
   const { context: c, calls } = fixture();
   const actions = { action() {}, cancel() {}, pick() {}, more() {}, toggle() {}, save() {} };
   const view = { month: 1, day: null, year: 2000, names: ['Existing#1234'], checked: false };
   const expected = { setup: ['selectInput', 'signIn', 'switchAccount'], 'setup-webcam': ['allowCamera', 'retry', 'back', 'continue'],
-    'setup-vr': ['enterVr', 'back'], 'setup-mouse': ['back', 'continue'], birthday: ['action', 'cancel'], handle: ['pick', 'more', 'cancel'], rights: ['toggle', 'save', 'cancel'] };
+    'setup-vr': ['enterVr', 'back'], birthday: ['action', 'cancel'], handle: ['pick', 'more', 'cancel'], rights: ['toggle', 'save', 'cancel'] };
   for (const route of ONBOARDING_V2_ROUTES) {
     c.probe.showRound5(route, view, actions);
     const rendered = calls.filter(call => call[0] === 'onboarding-render' && call[1] === route).at(-1);
@@ -1571,7 +1636,7 @@ test('Workout calories include live completion once; only song end credits the s
   c.auth.athlete.athleteId = 'one'; c.state.mode = 'menu'; c.state.run = null;
   vm.runInContext(source.slice(source.indexOf('async function showAccountPlace()'), source.indexOf('function saveAccountJson(')), c);
   await c.showAccountPlace();
-  assert.equal(f.calls.findLast(v => v[0] === 'account-v2-update')[1].progress.totalCalories, 2);
+  assert.equal(f.calls.findLast(v => v[0] === 'account-v2-update')[1].progress.estimatedCalories, 2);
 });
 
 test('Workout totals survive preparation failure, retry, countdown and native completion dwell', () => {
@@ -1715,7 +1780,7 @@ function gameplayScreen(f, phase) {
 }
 function gameplayActions(f, phase) { return gameplayScreen(f, phase).actions; }
 
-for (const xr of [false, true]) for (const reason of ['initial_start', 'manual_resume']) test(`${xr ? 'XR' : 'flat'} ${reason} fills from native 3–2–1 snapshots, never Up Next`, async () => {
+for (const xr of [false, true]) for (const reason of ['initial_start', 'manual_resume', 'tracking_resume']) test(`${xr ? 'XR' : 'flat'} ${reason} fills from native 3–2–1 snapshots, never Up Next`, async () => {
   const f = fixture(), { context: c } = f;
   const frame = (value, timestampMs) => ({ session: { state: 'countdown' }, countdown: { reason, value, timestampMs } });
   runFixture(f, xr);
@@ -1723,32 +1788,34 @@ for (const xr of [false, true]) for (const reason of ['initial_start', 'manual_r
     c.game.resume = async () => ({ services: { gameplay: frame(3, 100) } });
     c.probe.syncFlatGameplay({ session: { state: 'paused_manual' } });
     gameplayActions(f, 'paused').resume();
-    assert.equal(c.flatUi.view.resumeCountdown.label, null);
+    assert.equal(c.flatUi.view.resumeCountdown, undefined);
     await flush();
   }
+  let sign;
   for (const [digit, at, progress] of [[3, 100, 0], [3, 600, 1/6], [2, 1100, 1/3], [2, 1600, .5], [1, 2100, 2/3], [1, 3000, 2.9/3]]) {
     c.probe.syncFlatGameplay(frame(digit, at)); f.menu.tick();
-    const laneSign = xr || reason === 'initial_start';
-    assert.equal(c.round5Host.route, laneSign ? 'playing' : 'paused');
+    assert.equal(c.round5Host.route, 'playing');
     assert.equal(c.game.hostedXrHudVisible, false);
-    if (laneSign) assert.equal(c.flatUi.view.resumeCountdown, undefined, 'no duplicate pause plate');
-    else {
-      assert.equal(c.flatUi.view.resumeCountdown.label, String(digit));
-      assert.equal(c.flatUi.view.resumeCountdown.progress, progress);
-    }
+    assert.equal(c.flatUi.view.resumeCountdown, undefined, 'no duplicate pause plate');
+    sign = playCountdown(frame(digit, at), sign);
+    assert.equal(sign.label, String(digit));
+    assert.equal(sign.progress, progress);
   }
   c.probe.syncFlatGameplay({ session: { state: 'playing' } });
   assert.equal(c.round5Host.route, 'playing'); assert.equal(c.flatUi.view.resumeCountdown, undefined);
 });
 
-test('webcam start retires preparation on the first digit, not on tracking recovery', () => {
+test('webcam start and tracking recovery keep the HUD and retire preparation on the first digit', () => {
   const f = fixture(), { context: c } = f, run = runFixture(f);
-  c.probe.syncFlatGameplay({ session: { state: 'paused_tracking' } });
-  assert.equal(c.round5Host.route, 'between');
+  c.vertical.input = 'webcam';
+  for (const state of ['calibrating', 'paused_tracking']) {
+    c.probe.syncFlatGameplay({ session: { state } });
+    assert.equal(c.round5Host.route, 'playing');
+  }
   const preparation = run.preparation = { status: 'loading' };
   const count = reason => c.probe.syncFlatGameplay({ session: { state: 'countdown' }, countdown: { reason, value: 3, timestampMs: 100 } });
   count('tracking_resume');
-  assert.equal(c.round5Host.route, 'between');
+  assert.equal(c.round5Host.route, 'playing');
   count('initial_start');
   assert.equal(c.round5Host.route, 'playing');
   assert.equal(c.flatUi.view.resumeCountdown, undefined);
@@ -2142,7 +2209,7 @@ test('actual Settings/Account/Options bindings pass real identity/intents and re
     assert.ok(call, f.calls.findLast(v => v[0] === 'say')?.[1] ?? route);
     const [, view, actions] = call;
     assert.equal(view.signedIn, true); assert.equal(view.paid, true);
-    assert.equal(view.handle, 'ActualAthlete#1234'); assert.equal(view.tierLabel, 'Premium');
+    assert.equal(view.handle, 'ActualAthlete#1234'); assert.equal(view.tierLabel, 'Pro');
     assert.ok(f.part('v2-top-bar'), route);
     assert.equal(f.part('v2-utility-back'), undefined, route);
     for (const key of ['account-chip', 'strip-fullscreen', 'strip-settings']) assert.equal(f.part(key), undefined);
@@ -2156,7 +2223,7 @@ test('actual Settings/Account/Options bindings pass real identity/intents and re
   }
   c.probe.refreshRound5();
   const updated = f.calls.findLast(v => v[0] === 'options-v2-update')[1];
-  assert.equal(updated.handle, 'ActualAthlete#1234'); assert.equal(updated.tierLabel, 'Premium');
+  assert.equal(updated.handle, 'ActualAthlete#1234'); assert.equal(updated.tierLabel, 'Pro');
   c.auth.athlete = null; c.probe.showRound5('settings');
   assert.equal(f.calls.findLast(v => v[0] === 'settings-v2-render')[2].privacy, undefined);
   assert.equal(f.part('settings-privacy'), undefined);
@@ -2177,7 +2244,7 @@ test('real async Account snapshots and every patch receive current metadata; nat
   c.accountProbe.updateAccountDataView({ saving: false, rows: [{ id: 'delete-confirm', label: 'Delete my account' }, { id: 'delete-cancel', label: 'Keep my account' }] });
   const updates = f.calls.filter(v => v[0] === 'account-v2-update').map(v => v[1]);
   assert.equal(updates.length, 3);
-  for (const view of updates) { assert.equal(view.signedIn, true); assert.equal(view.paid, true); assert.equal(view.handle, 'ActualAthlete#1234'); assert.equal(view.tierLabel, 'Premium'); }
+  for (const view of updates) { assert.equal(view.signedIn, true); assert.equal(view.paid, true); assert.equal(view.handle, 'ActualAthlete#1234'); assert.equal(view.tierLabel, 'Pro'); }
   assert.equal(updates[0].error, undefined); assert.equal(updates[1].error, 'Actual export failure');
   c.framingRefresh();
   const reframed = f.calls.findLast(v => v[0] === 'account-v2-render')[1];
@@ -2195,11 +2262,16 @@ test('activated Friends/Privacy/Themes retain the same shared factory/framing', 
   assert.equal(legacy.length, 1); assert.equal(legacy[0].disposals, 1); assert.equal(shared.length, 1);
   host.show('themes', build); assert.equal(host.kit, shared[0]); assert.equal(shared[0].disposals, 0); assert.equal(legacy.length, 1);
   const framing = readFileSync(new URL('../src/integration/home-kit.js', import.meta.url), 'utf8');
-  assert.match(framing, /framedScreens: new Set\(\['home', 'weekly-goal', 'preview', 'station', 'results', 'search', 'library', 'create', 'lobby', 'recordings', 'archive', 'for-you', 'settings', 'audio', 'avatar', 'icon', 'achievements', 'multiplayer', 'settings-rewards', 'settings-more', 'settings-friends', 'privacy-policy', 'info', 'friends', 'account', 'options', 'privacy', 'themes', 'camera-menu-controls', \.\.\.ONBOARDING_V2_ROUTES\]\)/);
+  assert.match(framing, /framedScreens: new Set\(\['home', 'weekly-goal', 'preview', 'station', 'results', 'search', 'library', 'create', 'lobby', 'recordings', 'archive', 'for-you', 'settings', 'audio', 'avatar', 'icon', 'achievements', 'multiplayer', 'settings-rewards', 'settings-more', 'settings-friends', 'privacy-policy', 'info', 'history', 'friends', 'account', 'options', 'privacy', 'themes', 'camera-menu-controls', \.\.\.ONBOARDING_V2_ROUTES\]\)/);
   const routes = source.match(/sharedRoutes: \[([^\]]+)\]/)?.[1];
   assert.ok(routes);
   for (const route of ['home', 'preview', 'search', 'library', 'lobby', 'create', 'recordings', 'removed', 'sign-in', 'settings', 'friends', 'account', 'options', 'privacy', 'themes', 'playing', 'paused', 'between']) assert.ok(routes.includes(`"${route}"`), `shared route ${route}`);
   assert.ok(routes.includes('...ONBOARDING_V2_ROUTES'));
+  // bfbg.50: every route showRound5 opens renders on the shared kit; Workout history (utilityScreen
+  // reads kit.metrics) silently failed on the legacy kit and left Account on screen.
+  const opened = source.match(/if \(!\[([^\]]+)\]\.includes\(route\)\) \{\n    say\(`Could not open/)?.[1];
+  assert.ok(opened);
+  for (const route of opened.match(/"[\w-]+"/g)) assert.ok(routes.includes(route), `showRound5 route ${route} uses the shared kit`);
   assert.doesNotMatch(routes, /["']more["']/);
   assert.doesNotMatch(source, /route === "more"/); // No standalone More destination.
   assert.match(source, /route === "settings-more"/);
@@ -2219,7 +2291,7 @@ test('actual Settings preserves identity/navigation and opens the host-owned nat
   c.auth.athlete = { friends: { handle: 'ActualAthlete#1234' } };
   c.probe.showRound5('settings'); const call = f.calls.findLast(v => v[0] === 'settings-v2-render');
   assert.equal(call[1].signedIn, true); assert.equal(call[1].paid, true); assert.equal(call[1].handle, 'ActualAthlete#1234');
-  assert.equal(call[1].tierLabel, 'Premium'); assert.equal(c.round5Host.kit, f.kit);
+  assert.equal(call[1].tierLabel, 'Pro'); assert.equal(c.round5Host.kit, f.kit);
   for (const key of ['account-chip', 'strip-fullscreen', 'strip-settings']) assert.equal(f.part(key), undefined);
   for (const key of ['home', 'search', 'library', 'friends', 'settings', 'account', 'calibrate', 'fullscreen']) assert.equal(typeof call[2][key], 'function');
   assert.equal(typeof call[2].data, 'function');
@@ -2341,7 +2413,7 @@ test('actual Privacy async capture/setPlace and region handlers keep complete cu
   finishPlace(); await pending; f.menu.beforeSetPlace = null;
   view = f.calls.findLast(v => v[0] === 'privacy-v2-update')[1];
   assert.equal(view.saving, false); assert.equal(view.rows[0].on, false); assert.equal(view.rows[1].on, true);
-  assert.equal(view.paid, true); assert.equal(view.tierLabel, 'Premium'); assert.equal(c.round5Host.route, 'privacy');
+  assert.equal(view.paid, true); assert.equal(view.tierLabel, 'Pro'); assert.equal(c.round5Host.route, 'privacy');
   const capture = f.calls.find(v => v[0] === 'capture-opt-out'); assert.equal(capture[1], true);
   await f.calls.findLast(v => v[0] === 'privacy-v2-render')[2].select('region');
   const api = f.calls.find(v => v[0] === 'privacy-api');
@@ -2469,16 +2541,19 @@ test('Settings → Icon retains Guest choice, gates Premium and rejects retired 
     }
     return { status: 200, body: { achievements: [{ id: 'first-steps', earnedAt: null }, { id: 'aero', earnedAt: '2026-12-18T01:00:00Z' }] } };
   } };
-  click('settings-icon');
-  await new Promise(resolve => setImmediate(resolve));
+  // bfbg.47: signed-in athletes pick their icon in Account > Profile, not Settings.
+  c.probe.showRound5('settings');
+  assert.equal(f.part('settings-icon'), undefined, 'signed in: no Icon in Settings');
+  assert.equal(f.part('settings-avatar'), undefined, 'signed in: no Avatar in Settings');
+  const openIcon = async () => { await c.openIconPicker(); };
+  await openIcon();
   assert.deepEqual(paths, ['/v1/me/achievements']);
   click('icon-category-3');
   click('icon-free-1');
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(c.vertical.profile.get('profileIconId'), 'workout-jab');
   click('v2-nav-settings');
-  click('settings-icon');
-  await new Promise(resolve => setImmediate(resolve));
+  await openIcon();
   click('icon-free-0');
   assert.equal(c.vertical.profile.get('profileIconId'), 'workout-slipstream', 'reopens Flow & Boxing');
   click('icon-category-0');
@@ -2523,7 +2598,10 @@ test('Settings → Avatar retains selections on reopen and isolates retired cont
   for (const athleteId of ['first', 'second', null]) {
     click('v2-nav-settings');
     c.auth.athlete = athleteId ? { athleteId, displayName: athleteId } : null;
-    click('settings-avatar');
+    // bfbg.47: signed in, Avatar lives in Account > Profile (same route); guests keep it in Settings.
+    c.probe.showRound5('settings');
+    if (athleteId) { assert.equal(f.part('settings-avatar'), undefined, 'signed in: no Avatar in Settings'); c.probe.showRound5('avatar'); }
+    else click('settings-avatar');
     assert.equal(c.vertical.avatar.owner, athleteId);
     assert.deepEqual(frames.at(-1), ['A', 'flow']);
     click('avatar-style-B');
@@ -2736,6 +2814,11 @@ test('loading/error Home never publishes boot placeholder playlists as real card
   assert.equal(view.loading, true); assert.equal(view.daily, null); assert.equal(view.cards.length, 0);
   c.contentError = 'Could not load playlists: HTTP 503';
   view = c.primaryView();
+  assert.equal(view.loading, true, 'wait for the offline library before displaying the error');
+  assert.equal(view.daily, null); assert.equal(view.cards.length, 0);
+  vm.runInContext('offline = { items: [] };', c);
+  view = c.primaryView();
+  assert.equal(view.offline.kind, 'unavailable');
   assert.equal(view.loading, false); assert.match(view.error, /HTTP 503/);
   assert.equal(view.daily, null); assert.equal(view.cards.length, 0);
 });
@@ -2804,6 +2887,32 @@ test('a BeatSaver Search song can be bookmarked like a playlist and appears in L
   assert.equal(fresh.c.libraryView('library').libraryFeeds.bookmarks[0].source, 'beatsaver-search');
   fresh.button.onSelect(fresh.button);
   assert.deepEqual(fresh.bookmarks(), []);
+});
+
+test('8ok2: a song bookmark without a version hash appears in Library and toggles off and on under the same key', () => {
+  const key = `aerobeat.bookmark.v1:${JSON.stringify(['one', 'beatsaver:29be2'])}`;
+  const values = new Map([[key, JSON.stringify({ id: '29BE2', provider: 'beatsaver', mapId: '29BE2', name: 'Im Here', songName: 'Im Here', mapper: 'Flower_Power' })],
+    [`aerobeat.bookmark.v1:${JSON.stringify(['two', 'beatsaver:aaa'])}`, JSON.stringify({ provider: 'beatsaver', mapId: 'aaa', songName: 'Other' })]]);
+  const storage = { get length() { return values.size; }, key: i => [...values.keys()][i] ?? null,
+    getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key) };
+  const { context: c, part } = fixture();
+  c.pickerStorage = () => storage;
+  c.auth.athlete = { athleteId: 'one' };
+  c.musicIdentity = () => null; c.myMusic = { owner: null };
+  const [listed, ...others] = c.libraryView('library').libraryFeeds.bookmarks;
+  assert.equal(others.length, 0, "another athlete's bookmark is not listed");
+  assert.equal(listed.id, 'beatsaver:29BE2');
+  c.probe.selectPlaylist(listed);
+  assert.equal(c.vertical.playlist, listed);
+  assert.equal(c.primaryView().model.playlist.saved, true);
+  const button = part('preview-bookmark');
+  button.onSelect(button);
+  assert.equal(values.has(key), false);
+  assert.equal(c.libraryView('library').libraryFeeds.bookmarks.length, 0);
+  button.onSelect(button);
+  assert.equal(c.primaryView().model.playlist.saved, true);
+  assert.deepEqual([...values.keys()].filter(k => k.includes('"one"')), [key]);
+  assert.equal(JSON.parse(values.get(key)).versionHash, undefined);
 });
 
 test('irbkq: phone Requests survives portrait->desktop->portrait reframing', async t => {

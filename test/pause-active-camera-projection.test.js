@@ -231,6 +231,14 @@ test('native hosted default Flow/Boxing poses and live viewport resize retain Pa
   offFrame();
 });
 
+test('Pause → webcam calibration keeps the same projection at wide portrait FOV', t => {
+  const s = fixture(t, 412, 810);
+  s.camera.setPosition(.2, 2.5, .3); s.projection.fov = 96; s.tick();
+  const transforms = s.screen.parts.map(p => p.root.getWorldTransform().clone());
+  s.host.route = 'setup-webcam'; s.tick();
+  s.screen.parts.forEach((p, i) => assert.ok(p.root.getWorldTransform().equals(transforms[i])));
+});
+
 test('disposing flat framing inside XR leaves native poses intact', t => {
   const s = fixture(t, 1600, 1000);
   s.camera.setPosition(.3, 2.5, .2); s.tick();
@@ -256,3 +264,58 @@ test('XR and other routes keep public placement; teardown relinquishes roots/lis
   assert.equal(s.menu.app.listenerCount('prerender'), 0);
   assert.ok(part.root.getPosition().equalsApprox(part.base, 1e-6));
 });
+
+// Derrick's 12-29 bug: the phone HUD ignored the gameplay camera's height, pitch
+// and FOV. The cards must land at the same screen spot for every camera.
+for (const [width, height] of [[412, 810], [390, 844]]) {
+  test(`phone Playing HUD follows the live camera at ${width}x${height}`, t => {
+    const s = fixture(t, width, height);
+    s.screen.remove();
+    const playing = renderPlayingV2(s.kit, { ...defaults, canPause: true }, { pause() {} });
+    Object.assign(s.host, { route: 'playing', screen: playing });
+    playing.reveal();
+    const box = name => {
+      const part = playing.parts.find(p => p.name === name), xs = [], ys = [];
+      for (const x of [-part.w / 2 - 12, part.w / 2 + 12]) for (const y of [-part.h / 2 - 12, part.h / 2 + 12]) {
+        const p = projected(s, part.root.getWorldTransform().transformPoint(new pc.Vec3(x, y, 0)));
+        xs.push(p.x); ys.push(p.y);
+      }
+      return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) };
+    };
+    for (const [name, position, pitch, fov] of [
+      ['menu eye', [0, 1.6, 0], -8, menuDesignFrame.fovDegrees],
+      ['Flow new default', [.05, 1, 5], 0, 85],
+      ['Boxing new default', [.05, 2, 3], -5, 95],
+      ['Boxing old default', [.05, 2, 5], -5, 94.47],
+      ['camTune extreme', [.05, 3.5, 1], -30, 60],
+    ]) {
+      s.camera.setPosition(...position); s.camera.setEulerAngles(pitch, 0, 0); s.projection.fov = fov;
+      for (let i = 0; i < 3; i++) s.tick();
+      const score = box('hud-panel'), song = box('hud-song-panel'), gap = .05 * width;
+      close(score.left / 100, gap / 100, `${name}: score side gap`);
+      close(score.top / 100, gap / 100, `${name}: top gap equals side gap`);
+      close(song.top / 100, gap / 100, `${name}: song shares the top gap`);
+      close((width - song.right) / 100, gap / 100, `${name}: right gap mirrors left`);
+      close((score.right - score.left) / 100, .32 * width / 100, `${name}: card is 32% of the screen width`);
+    }
+    playing.remove();
+  });
+}
+
+// A note near the camera must not cover the paused game's flat UI.
+for (const [width, height, xr] of [[412, 810, false], [1600, 1000, false], [1600, 1000, true]]) {
+  test(`Pause draws over notes in flat, keeps stereo depth in VR (${width}x${height} xr=${xr})`, t => {
+    const s = fixture(t, width, height);
+    s.screen.remove(); s.menu.xr.active = xr;
+    const paused = renderPausedV2(s.kit, { ...defaults, xr }, { resume() {} });
+    paused.reveal(); s.tick();
+    const mats = paused.parts.flatMap(p => p.mats);
+    assert.ok(mats.length > 0);
+    for (const m of mats) assert.equal(m.depthTest, xr, 'Pause depth test');
+    paused.remove();
+    const resume = renderPausedV2(s.kit, { ...defaults, xr, resumeCountdown: { label: '3', progress: .2 } }, {});
+    resume.reveal(); s.tick();
+    for (const m of resume.parts.flatMap(p => p.mats)) assert.equal(m.depthTest, xr, 'countdown depth test');
+    resume.remove();
+  });
+}

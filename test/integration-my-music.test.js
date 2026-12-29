@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { saveMusicPlaylist, createMyMusic, addYouTubeLink, audioExt, retrySong, libraryItem, readView, readySongs, sha256Hex, songsPlaylist, titleFromFileName, toMusicPlaylist, uploadSong, waitForSong } from "../src/integration/my-music.js";
+import { deleteMusicItem, updateMusicSong, saveMusicPlaylist, createMyMusic, addYouTubeLink, audioExt, retrySong, libraryItem, readView, readySongs, sha256Hex, songsPlaylist, titleFromFileName, toMusicPlaylist, uploadSong, waitForSong } from "../src/integration/my-music.js";
 
 const SHA_A = "a".repeat(64), SHA_B = "b".repeat(64), SHA_C = "c".repeat(64);
 /** GET /v1/music as the live API answers it (bsgen-service src/domain/music.js view). */
@@ -18,6 +18,31 @@ const body = {
   playlists: [{ id: "p1", owner: "me", title: "Mix", songs: [{ provider: "upload", mapId: SHA_A }], shares: ["friend-1"] }],
   sharedWithMe: [{ id: "p9", owner: "friend-2", ownerHandle: "dj#0042", title: "Friend mix", songs: [{ provider: "upload", mapId: SHA_C }, { provider: "upload", mapId: "d".repeat(64) }] }]
 };
+
+test('song edits require the same upload and the requested metadata', async () => {
+  const fields = { title: 'New title', artist: '' };
+  await updateMusicSong(async (path, options) => {
+    assert.equal(path, `/v1/music/${SHA_A}`);
+    assert.deepEqual(options, { method: 'PUT', body: fields });
+    return { status: 200, body: { sha: SHA_A, ...fields } };
+  }, SHA_A, fields);
+  await assert.rejects(updateMusicSong(async () => ({ status: 200, body: { sha: SHA_B, ...fields } }), SHA_A, fields), /confirm/);
+});
+
+test('owner deletes require the server to confirm the selected playlist or song', async () => {
+  await deleteMusicItem(async (path, options) => {
+    assert.equal(path, '/v1/music/playlists/mix%2B1');
+    assert.deepEqual(options, { method: 'DELETE' });
+    return { status: 200, body: { deleted: 'mix+1' } };
+  }, 'playlist', 'mix+1');
+  await deleteMusicItem(async (path, options) => {
+    assert.equal(path, `/v1/music/${SHA_A}`);
+    assert.deepEqual(options, { method: 'DELETE' });
+    return { status: 200, body: { removed: SHA_A } };
+  }, 'song', SHA_A);
+  await assert.rejects(deleteMusicItem(async () => ({ status: 200, body: { removed: SHA_B } }), 'song', SHA_A), /confirm/);
+  await assert.rejects(deleteMusicItem(async () => ({ status: 404, body: {} }), 'playlist', 'other'), /confirm/);
+});
 
 test('switching between paid athletes discards delayed music and stops old retries', async () => {
   let athlete = 'first', finish, calls = 0;
@@ -57,6 +82,8 @@ test("readView and readySongs: only ready songs with a hash are playable", () =>
   assert.deepEqual(v.playlists[0].shares, ["friend-1"]);
   assert.equal(v.sharedWithMe[0].ownerHandle, "dj#0042");
   assert.deepEqual(readView(null).songs, []);
+  assert.equal(readView(body).canEditSongDetails, false);
+  assert.equal(readView({ canEditSongDetails: true }).canEditSongDetails, true);
 });
 
 test("songs become API maps: provider upload, mapId = sha, title from the library", () => {

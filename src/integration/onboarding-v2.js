@@ -6,7 +6,7 @@ import {arDevice,defaultModes} from './ar-device.js';
 import {createSetupScreen,setupInputModel,createCalibrationScreen,createBirthdayScreen,createHandleScreen,
   createMusicRightsScreen,createAgeNoticeScreen} from '@aerobeat/web-ui/screens';
 
-export const ONBOARDING_V2_ROUTES=Object.freeze(['setup','setup-webcam','setup-vr','setup-mouse','birthday','handle','rights']);
+export const ONBOARDING_V2_ROUTES=Object.freeze(['setup','setup-webcam','setup-vr','birthday','handle','rights']);
 const STEPS=Object.freeze([{id:'birthday',label:'Birthday'},{id:'handle',label:'Handle'},{id:'rights',label:'Music rights'}]);
 const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
 
@@ -31,7 +31,6 @@ export function renderOnboardingV2(kit,route,initial,actions) {
     if(kind==='setup')return setupInputModel({available:['webcam','vr','mouse'],input:view.input,arEnabled:view.paid===true,touch,
       shown:showAll?undefined:[...defaultModes(arDevice.kind(),kit.menu.xr?.available===true),view.lockedInput],
       handle:view.signedIn?view.handle:null,lockedInput:view.lockedInput,busy:busy()});
-    if(kind==='setup-mouse')return {...base,view:'mouse',touch,title:touch?'Touch':'Mouse',subtitle:null};
     if(kind==='camera')return {...base,view:'camera',title:'Webcam setup',subtitle:view.returning?'Confirm your saved calibration, or choose Recalibrate.':null,
       camera:{state:view.step,label:view.step==='blocked'?'The camera is blocked':'AeroBeat needs your camera',
         guidance:'Video stays on this device. Nothing is recorded.',status:view.error||view.status||null,
@@ -159,8 +158,7 @@ export function renderOnboardingV2(kit,route,initial,actions) {
     // Public contracts leave all step chrome to Root; redo uses the existing native request, not another body.
     if(view.returning&&route==='setup-webcam'&&view.step==='framing')
       button('calibration-redo','Recalibrate',()=>invoke(actions.recalibrate),()=>enabled()&&typeof actions.recalibrate==='function','centre');
-    if(route==='setup-mouse')button('mouse-next','Next',()=>invoke(actions.continue));
-    else if(route==='setup-webcam'&&view.step==='framing')button('camera-continue','Continue',()=>invoke(actions.continue),()=>view.continueEnabled===true&&!busy());
+    if(route==='setup-webcam'&&view.step==='framing')button('camera-continue','Continue',()=>invoke(actions.continue),()=>view.continueEnabled===true&&!busy());
     else if(route==='setup-vr'&&view.xrActive)button('enter-vr','Continue',()=>invoke(actions.enterVr),()=>view.continueEnabled===true&&!busy());
     else if(route==='birthday'){
       if(view.confirming){button('age-change','Change',()=>invoke(actions.action,'edit'),enabled,'centre');button('age-yes',view.saving?'Saving…':'Yes',()=>invoke(actions.action,'confirm'),()=>!busy()&&!view.invalidDate);}
@@ -182,9 +180,9 @@ export function renderOnboardingV2(kit,route,initial,actions) {
       ctx.kit=Object.create(kit,{layout:{value:{...layout,centre:layout.homeCentre}}});
     }
     else if(route==='handle'&&phoneSignup())ctx.kit=Object.create(kit,{layout:{get:handleLayout}});
-    const kind=mode(),factory=['setup','setup-mouse','camera','vr'].includes(kind)?createSetupScreen:['tracking','calibration'].includes(kind)?createCalibrationScreen:
+    const kind=mode(),factory=['setup','camera','vr'].includes(kind)?createSetupScreen:['tracking','calibration'].includes(kind)?createCalibrationScreen:
       kind==='notice'?createAgeNoticeScreen:kind==='birthday'?createBirthdayScreen:kind==='handle'?createHandleScreen:createMusicRightsScreen;
-    body=factory(ctx,{model:model(),actions:kind==='setup-mouse'?{}:bodyActions});buildChrome();shape=signature();
+    body=factory(ctx,{model:model(),actions:bodyActions});buildChrome();shape=signature();
     if(revealed){body.reveal(revealOptions);kit.reveal(chrome,revealOptions);}
   }
   updateWait();install();

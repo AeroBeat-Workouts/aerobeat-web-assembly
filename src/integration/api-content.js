@@ -147,7 +147,7 @@ export function createApiClient({ fetch: fetchImpl = globalThis.fetch.bind(globa
 /** @param {string} provider @param {string} mapId */
 const songKey = (provider, mapId) => `${provider}:${provider === "beatsaver" ? mapId.toLowerCase() : mapId}`;
 
-/** @typedef {{partial: boolean, points: number, durationSec: number | null, awards?: {grade: string, accuracy: number, feverKept?: boolean}, completionId?: string, leaderboard?: ReturnType<typeof import('./leaderboard-run.js').leaderboardRun>}} PlaylistFinish */
+/** @typedef {{partial: boolean, points: number, durationSec: number | null, awards?: {grade: string, accuracy: number, feverKept?: boolean}, completionId?: string, leaderboard?: ReturnType<typeof import('./leaderboard-run.js').leaderboardRun>, run?: ReturnType<typeof import('./workout-history.js').runSummary>}} PlaylistFinish */
 
 /**
  * An API playlist ({id, title, songs: [{provider, mapId, title, bpm, seconds}]}) as a menu playlist.
@@ -438,13 +438,15 @@ async function resolveSongJob(api, song, ports, selector, via, initialPick) {
   }
 }
 
-/** Yield before the remaining main-thread metadata pass on both network and cache hits.
+/** Read a song package's metadata, in the page's worker when it has one.
  * @param {string} jsonText @param {AbortSignal} [signal] */
 async function parseSongPackage(jsonText, signal) {
   const scheduler = /** @type {{scheduler?: {yield?: () => Promise<void>}}} */ (/** @type {unknown} */ (globalThis)).scheduler;
   if (typeof scheduler?.yield === 'function') await songPreparationWait(scheduler.yield(), signal);
   const parsed = performance.now();
-  const body = obj(JSON.parse(jsonText));
+  // Set by the integration page (song-package.js). No answer, also for bad JSON, reads it here.
+  const read = /** @type {any} */ (globalThis)[Symbol.for('aerobeat.web-assembly.song-package')];
+  const body = obj((read && await songPreparationWait(read(jsonText), signal)) ?? JSON.parse(jsonText));
   songPrepMeasure('parse', parsed);
   return body;
 }
@@ -928,6 +930,8 @@ export function activityBody(event) {
       ...start, completed: true, partial: f.partial, score: { points: f.points, ...(f.partial === false && !event.playlist.singleSong && f.awards) },
       ...(f.durationSec !== null ? { durationSec: Math.max(0, Math.round(f.durationSec)) } : {}),
       ...(workout ? { completionId: f.completionId, context: 'workout' } : {}),
+      // Workout history row (bfbg.50): only a full workout carries its Results summary.
+      ...(workout && f.run ? { run: f.run } : {}),
       ...(ranked ? { leaderboard: f.leaderboard } : {})
     };
   }

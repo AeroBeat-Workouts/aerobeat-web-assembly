@@ -14,7 +14,7 @@
 // Guests keep their four ratings in sessionStorage; signed-in rating storage (slice 4) replaces the
 // store through AeroGame.setAthleteRatingStore().
 
-import { athleteRatingKeys, athleteScore, blendScore, chartSeamRules, createDifficultyController, findChartSeam, newRating, songSummary, updateRating } from "@aerobeat/web-gameplay";
+import { athleteRatingKeys, athleteScore, blendScore, chartSeamRules, createDifficultyController, findChartSeam, guardSongRating, newRating, songSummary, updateRating } from "@aerobeat/web-gameplay";
 
 /** Chart stars of each BeatSaver difficulty (bsgen: Easy 2 .. ExpertPlus 6). */
 export const difficultyLevels = Object.freeze({ Easy: 2, Normal: 3, Hard: 4, Expert: 5, ExpertPlus: 6 });
@@ -335,7 +335,8 @@ export function createAdaptiveSongRun(plan, deps) {
     if (plan.packageBound) {
       rateBoundSections(songSeconds);
       sections = sections.map(section => ({ ...section, stars: boundStars, singleLevel: boundStars }));
-      summary = { ...songSummary(sections), rating: boundRating };
+      // bfbg.49: the same song guards as finishSong (skip a near-zero song, cap the drop, floor at Easy).
+      summary = { ...songSummary(sections), rating: guardSongRating(plan.ratingBefore, boundRating, sections.filter((x) => x.counted)) };
     }
     log.push(`song ${reason} at ${songSeconds.toFixed(1)} s: accuracy ${summary.accuracy.toFixed(1)}%, avg stars ${summary.avgStars.toFixed(2)}, rating ${plan.ratingBefore.R.toFixed(2)} -> ${summary.rating.R.toFixed(2)}`);
     return { counted: true, songSeconds, summary, sections: sections.filter((x) => x.counted).map((x) => ({ stars: x.stars, notes: x.notes, s: x.s })) };

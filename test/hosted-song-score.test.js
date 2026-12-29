@@ -27,18 +27,21 @@ test('Auto counts both sides of committed seams, assigning simultaneous targets 
   const swapped = { ...gameplay, chartSwaps: [{ switchAtMs: 10, toPackageId: 'hard' }] };
   assert.deepEqual(hostedSongScore(swapped, packages, 'xr'), { score: 133, songRankable: true });
   assert.deepEqual(appliedScoreModifiers(swapped, packages, 'xr', { speed: 1.25, ghostNotes: true }),
-    { speed: 1.25, ghostNotes: true, earlySpawn: false, removedObstacles: false, removedFlowBombs: false });
+    { speed: 1.25, ghostNotes: true, earlySpawn: 'off', removedObstacles: false, removedFlowBombs: false });
   assert.equal(appliedScoreModifiers(swapped, packages, 'camera'), null);
   assert.deepEqual(hostedSongScore(swapped, packages, 'camera'), { score: 100, songRankable: false });
 });
 
 test('Early Spawn scales normalized points but not the unrankable fallback', () => {
-  const modifiers = { earlySpawn: true };
-  assert.deepEqual(hostedSongScore(gameplay, packages, 'xr', modifiers), { score: 135, songRankable: true });
-  assert.deepEqual(hostedSongScore(gameplay, [], 'xr', modifiers), { score: 100, songRankable: false });
-  // Playlist Complete lists Early Spawn among the applied modifiers, but only for a ranked award.
-  assert.equal(appliedScoreModifiers(gameplay, packages, 'xr', modifiers).earlySpawn, true);
-  assert.equal(appliedScoreModifiers(gameplay, [], 'xr', modifiers), null);
+  for (const [earlySpawn, tier, score] of [
+    ['off', 'off', 150], ['half', 'half', 143], ['full', 'full', 135], [false, 'off', 150], [true, 'full', 135],
+  ]) {
+    const modifiers = { earlySpawn };
+    assert.deepEqual(hostedSongScore(gameplay, packages, 'xr', modifiers), { score, songRankable: true });
+    assert.deepEqual(hostedSongScore(gameplay, [], 'xr', modifiers), { score: 100, songRankable: false });
+    assert.equal(appliedScoreModifiers(gameplay, packages, 'xr', modifiers).earlySpawn, tier);
+    assert.equal(appliedScoreModifiers(gameplay, [], 'xr', modifiers), null);
+  }
 });
 
 test('only applied partition modifiers affect the active input and Mix sum', () => {
@@ -64,9 +67,9 @@ const Native = vm.runInNewContext(`class Native { ${methods} ${end} }; Native`, 
   libraryPackageTarget: () => ({ difficultyId: 'Easy' }), difficultyLevels: { Easy: 2 }, songActivity, hostedSongStats, songAwards, workoutGrade,
   recordAdaptiveSong: () => ({ counted: true, ratingKey: 'flow-vr', songSeconds: 90, accuracy: 90, avgStars: 3, rating: { before: 1, after: 2 } }),
 });
-function finish({ metadata = packages, signedIn = true, eligible = true, adaptive = true, standalone, selectedVariant, kneePlans, provider, chartSwaps, songFever, hazardOutcomes, mixed = false, scorePartitions = gameplay.scorePartitions } = {}) {
+function finish({ metadata = packages, signedIn = true, eligible = true, adaptive = true, standalone, selectedVariant, kneePlans, provider, chartSwaps, songFever, hazardOutcomes, mixed = false, scorePartitions = gameplay.scorePartitions, run, reason = 'completed' } = {}) {
   const posts = [], game = new Native();
-  game.setSongLeaderboard(eligible ? { id: '570', provider, context: 'workout', ...standalone } : null);
+  game.setSongLeaderboard(eligible ? { id: '570', provider, context: 'workout', ...standalone, ...run } : null);
   Object.assign(game, {
     authoredTransitionSelection: mixed ? { mode: 'mixed' } : undefined,
     songFever,
@@ -78,8 +81,8 @@ function finish({ metadata = packages, signedIn = true, eligible = true, adaptiv
     adaptiveRun: adaptive ? { plan: {}, finish: () => ({ counted: true }) } : null, songLeaderboard: game.nextSongLeaderboard,
     athleteApi: signedIn ? { postPlay: async event => posts.push(event) } : null,
   });
-  game.finishAdaptiveSong('completed'); // adaptive frame
-  game.finishAdaptiveSong('completed'); // hosted retirement
+  game.finishAdaptiveSong(reason); // adaptive frame
+  game.finishAdaptiveSong(reason); // hosted retirement
   return { posts, game };
 }
 
@@ -251,6 +254,35 @@ test('Auto Mix retirement, next countdown and pending activity share one rounded
   assert.equal(summary.score, game.hostedContinuationFeedback.score);
   assert.equal(summary.songPost.pending, game.songPost.pending);
   assert.equal(summary.missingScore, false);
+});
+
+test('every song_play of a host run names its run and playlist; the song finish keeps its own completionId', () => {
+  const run = { runId: 'run-77', runPlaylist: 'daily-1' };
+  for (const adaptive of [true, false]) {
+    const [ranked] = finish({ adaptive, run }).posts;
+    assert.equal(ranked.runId, 'run-77');
+    assert.equal(ranked.playlist, 'daily-1');
+    assert.equal(ranked.leaderboard.id, '570');
+    assert.equal(typeof ranked.completionId, 'string');
+    assert.notEqual(ranked.completionId, 'run-77', 'song board dedupes per song finish, not per run');
+    assert.notEqual(ranked.completionId, finish({ adaptive, run }).posts[0].completionId);
+  }
+  const [stopped] = finish({ run, reason: 'stopped' }).posts;
+  assert.equal(stopped.completed, false);
+  assert.equal(stopped.runId, 'run-77');
+  assert.equal(stopped.playlist, 'daily-1');
+  assert.equal('completionId' in stopped, false);
+  // A standalone playlist-of-one keeps its own playlist and completionId.
+  const song = 'beatsaver:570';
+  const [single] = finish({ run, standalone: { song, playlist: song, completionId: 'one-570' } }).posts;
+  assert.deepEqual([single.playlist, single.completionId, single.runId], [song, 'one-570', 'run-77']);
+  // Without run fields nothing changes.
+  for (const reason of ['completed', 'stopped']) {
+    const [plain] = finish({ reason }).posts;
+    assert.equal('runId' in plain, false);
+    assert.equal('playlist' in plain, false);
+  }
+  assert.equal('runId' in finish({ run: { runId: '' } }).game.nextSongLeaderboard, false);
 });
 
 test('a completed fixed track without ranking metadata records private history once', () => {

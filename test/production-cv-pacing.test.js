@@ -80,7 +80,71 @@ for (const reason of ['stop','detection error']) {
   });
 }
 
-function fixture(t, cvEdge) {
+for (const mode of ['current', 'newest']) {
+  test(`${mode} binds the last presentation before dispatch to the completed pose`, async t => {
+    const {video,pending,start,tick,cv} = fixture(t,480,mode);
+    await start(); await tick(0);
+    for (const time of [30, 60, 90]) {
+      await tick(30);
+      video.callback(time, {presentationTime:time, captureTime:time-10});
+    }
+    assert.equal(pending.length,1);
+    pending[0].resolve({}); await tick(0);
+    assert.equal(pending.length,mode === 'newest' ? 2 : 1);
+    await tick(0);
+    assert.equal(pending[1].start,90);
+    assert.equal(cv.getPerformanceSample().poseCaptureTimeMs,null);
+    await tick(30); video.callback(120,{presentationTime:120});
+    pending[1].resolve({}); await tick(0);
+    assert.equal(cv.getPerformanceSample().poseCaptureTimeMs,80);
+    assert.equal(cv.getPerformanceSample().posePresentationTimeMs,90);
+    await tick(36); assert.equal(pending.length,2);
+    await tick(1); assert.equal(pending[2].start,157);
+    pending[2].resolve({}); await tick(0);
+    assert.equal(cv.getPerformanceSample().poseCaptureTimeMs,null);
+    assert.equal(cv.getPerformanceSample().posePresentationTimeMs,120);
+    await cv.stop(); assert.equal(video.callback,null);
+    assert.equal(cv.getPerformanceSample().posePresentationTimeMs,undefined);
+  });
+}
+
+for (const mode of ['current', 'newest', undefined]) {
+  test(`${mode ?? 'default'}: only dispatch comparisons accumulate timed worker results`, async t => {
+    const {adapter,video,pending,start,tick,cv} = fixture(t,480,mode);
+    video.videoWidth = 480;
+    globalThis.VideoFrame = class {};
+    t.after(() => delete globalThis.VideoFrame);
+    adapter.getExecutionStatus = () => ({mode:'worker'});
+    let duration = 12.5;
+    adapter.getExecutionTelemetry = () => ({runtimeInferenceDurationMs:duration, estimateDurationMs:50});
+    const totals = ({inferenceTotalMs,inferenceCount,detectedCount}) => [inferenceTotalMs,inferenceCount,detectedCount];
+    await start(); await tick(0);
+    const before = cv.getPerformanceSample();
+    pending[0].resolve({landmarks:[{x:.2,y:.5}]}); await tick(0);
+    if (!mode) {
+      const sample = cv.getPerformanceSample();
+      for (const key of ['inferenceTotalMs','inferenceCount','detectedCount']) assert.equal(key in sample,false);
+      return;
+    }
+    cv.submitFrame(); await tick(0);
+    pending[1].resolve({landmarks:[]}); await tick(0);
+    assert.deepEqual(totals(before),[0,0,0]);
+    assert.deepEqual(totals(cv.getPerformanceSample()),[25,2,1]);
+    assert.deepEqual(totals(cv.getPerformanceSample()),[25,2,1]);
+    duration = NaN;
+    cv.submitFrame(); await tick(0);
+    pending[2].resolve({landmarks:[{}]}); await tick(0);
+    assert.deepEqual(totals(cv.getPerformanceSample()),[25,2,1]);
+    duration = 10;
+    cv.submitFrame(); await tick(0);
+    await cv.stop();
+    const restarted = start();
+    pending[3].resolve({landmarks:[{}]}); await restarted;
+    assert.deepEqual(totals(cv.getPerformanceSample()),[0,0,0]);
+  });
+}
+
+function fixture(t, cvEdge, cvDispatch) {
   t.mock.timers.enable({apis:['setTimeout','Date']});
   class Video {
     readyState = 2; videoWidth = 640; videoHeight = 360;
@@ -98,7 +162,7 @@ function fixture(t, cvEdge) {
       return new Promise((resolve,reject) => pending.push({frame, options, resolve, reject, start:Date.now()}));
     }
   };
-  const cv = createLockedProductionCvService({poseAdapter:adapter, cvEdge, now:Date.now});
+  const cv = createLockedProductionCvService({poseAdapter:adapter, cvEdge, cvDispatch, now:Date.now});
   t.after(() => cv.stop());
   return {video, doc, adapter, pending, cv, start:()=>cv.start(createLockedVideoFrameSource(video, {})),
     async tick(ms) { t.mock.timers.tick(ms); await new Promise(resolve => setImmediate(resolve)); }};

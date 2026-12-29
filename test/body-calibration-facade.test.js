@@ -193,7 +193,9 @@ for(const activeHand of ['left','right'])test(`explicit webcam ${activeHand} hal
   const measured=h.game.getBodyCalibrationSnapshot();
   assert.equal(measured.status,'measured');assert.equal(measured.tracking,true);assert.equal(measured.fresh,true);
   assert.ok(isBodyMetricsProfile(measured.measuredProfile));assert.equal(h.game.workoutModifiers.oneHanded,other);
-  await h.game.cancelBodyCalibration();assert.equal(h.game.restoreBodyCalibrationForPlay(),true,'presong restore checks unchanged workout, not measurement arm');
+  await h.game.cancelBodyCalibration();
+  h.input.setActiveHand(other);
+  assert.equal(h.game.restoreBodyCalibrationForPlay(),false,'the other arm was not measured');
 });
 
 for (const hand of ['left','right']) test(`Preview ${hand} can use the same arm measured before selecting the workout`,async t=>{
@@ -202,6 +204,8 @@ for (const hand of ['left','right']) test(`Preview ${hand} can use the same arm 
   for(let n=0;n<=2000;n+=250)tick(n,frame(n,{tpose:true,full:true}));
   assert.equal(game.getBodyCalibrationSnapshot().status,'measured');
   await game.cancelBodyCalibration();
+  input.setActiveHand(null);
+  assert.equal(game.restoreBodyCalibrationForPlay(),false,'two-handed Play needs both arms');
   game.workoutModifiers={...defaultWorkoutModifiers,oneHanded:hand};
   input.setActiveHand(hand);
   assert.equal(game.restoreBodyCalibrationForPlay(),true);
@@ -634,6 +638,27 @@ async function pausedHarness(t,{xr=false}={}) {
   return Object.assign(h,{session});
 }
 
+test('paused webcam publishes decoded frames only for the current paused session',async t=>{
+  const h=await pausedHarness(t), {game,videoElement}=h;
+  for(const name of ['getBodyTrackingSnapshot','isBodyTrackingCurrent'])game[name]=method(name,h.imports);
+  game.graph.cv.getPreparationStatus=()=>({state:'ready',error:null,progress:null});
+  let present;
+  videoElement.requestVideoFrameCallback=fn=>{present=fn;return 1;};
+  videoElement.cancelVideoFrameCallback=()=>{present=null;};
+  await game.requestPausedBodyCalibration();
+  assert.equal(game.getBodyTrackingSnapshot().feed,null);
+  for(const presentedFrames of [14,15]){
+    present(0,{presentedFrames});
+    const {feed}=game.getBodyTrackingSnapshot();
+    assert.equal(feed.source,videoElement);
+    assert.equal(feed.frameVersion,presentedFrames);
+  }
+  game.sessionGeneration++;
+  assert.equal(game.getBodyTrackingSnapshot().feed,null);
+  await game.cancelPausedBodyCalibration();
+  assert.equal(present,null);
+});
+
 test('paused webcam requests a NEW native hold on existing resources, remains paused and creates no pump',async t=>{
   const h=await pausedHarness(t),game=h.game,lease=h.lease.snapshot();
   for(let n=0;n<=2000;n+=250)h.input.processPoseSample(frame(n,{tpose:true}));
@@ -657,6 +682,17 @@ test('paused webcam requests a NEW native hold on existing resources, remains pa
   assert.equal(h.stopped,0);assert.deepEqual(h.lease.snapshot(),lease,'borrowed lease is never released');
   assert.equal(h.session.state,'paused_manual');assert.deepEqual(calls,[]);
   await game.resume();assert.deepEqual(calls,['resume','audio','loop']);
+});
+
+test('fresh pre-play webcam pose follows the requested workout hand and clears at countdown',()=>{
+  const start=source.indexOf('function transientCue(');
+  const cue=Function(`return ${source.slice(start,source.indexOf('\n}',start)+2)}`)();
+  const prompt=(hand,state='calibrating',fresh=true)=>cue(false,true,{state},{},{tracking:{freshCalibrationRequired:fresh}},true,hand);
+  assert.equal(prompt(null),'Hold a T-pose with both arms out.');
+  for(const hand of ['left','right'])assert.equal(prompt(hand),`Extend your ${hand} arm sideways.`);
+  assert.equal(prompt(undefined),'');
+  assert.equal(prompt(null,'calibrating',false),'');
+  assert.equal(prompt(null,'countdown'),'');
 });
 
 test('hosted webcam cooldown never overlays Pause or Resume with legacy Release',()=>{

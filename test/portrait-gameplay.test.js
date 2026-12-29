@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { effectivePortraitTrackExtensionWorldUnits } from '../src/portrait-track-coverage.js';
 
+import { attachPortraitCamera } from '../src/portrait-camera.js';
+
 // Exercise the runtime methods up to frame construction without booting the browser.
 const source = readFileSync(new URL('../src/index.js', import.meta.url), 'utf8');
 const extension = source.split('\n  visualTrackExtensionWorldUnits(')[1].split('\n  rendererFrame(')[0];
@@ -31,11 +33,14 @@ for (const [name, hostedFlat, xrPresentation, widthCssPx, heightCssPx, portrait]
   };
   const pose = xPitch => ({ position: { z: 8 }, rotationEulerDegrees: { xPitch, yYaw: 2 } });
   const cameraPoses = { flow: pose(0), boxing: pose(-5) };
-  const app = { ...runtime, hostedFlat, xrPresentation, cameraPoses, equipmentModeForSession: () => 'flow',
+  renderer.hosted = { flat: hostedFlat };
+  const owner = hostedFlat && { portraitCamera: attachPortraitCamera(renderer, '') };
+  const app = { ...runtime, hostedFlat: owner, xrPresentation, cameraPoses, equipmentModeForSession: () => 'flow',
     graph: { renderer, gameplay: { getSnapshot: () => ({ session: {} }) } } };
   app.renderGameplay();
   for (const mode of ['flow', 'boxing']) {
-    if (portrait) assert.deepEqual(applied[mode], pose(-16));
+    if (portrait && mode === 'flow') assert.deepEqual(applied.flow, {position:{x:.05,y:1,z:5},rotationEulerDegrees:{xPitch:0,yYaw:0,zRoll:0}});
+    else if (portrait) assert.deepEqual(applied.boxing, {position:{x:.05,y:2,z:3},rotationEulerDegrees:{xPitch:-5,yYaw:0,zRoll:0}});
     else assert.equal(applied[mode], cameraPoses[mode]);
     const previous = effectivePortraitTrackExtensionWorldUnits(1, {
       widthCssPx, heightCssPx, cameraZ: 8, nearClip: .1, projectNearEdgeY: z => z * 100
@@ -46,6 +51,7 @@ for (const [name, hostedFlat, xrPresentation, widthCssPx, heightCssPx, portrait]
   cameraPoses.flow = pose(3);
   cameraPoses.boxing = pose(-75);
   app.renderGameplay();
-  assert.deepEqual(applied.flow, pose(portrait ? -13 : 3));
-  assert.deepEqual(applied.boxing, pose(portrait ? -77.349303 : -75));
+  assert.equal(applied.flow.rotationEulerDegrees.xPitch, portrait ? 0 : 3);
+  if (portrait) assert.equal(applied.boxing.rotationEulerDegrees.xPitch, -5);
+  else assert.equal(applied.boxing, cameraPoses.boxing);
 });

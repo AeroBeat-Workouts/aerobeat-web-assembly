@@ -1,3 +1,7 @@
+import { normalizeEarlySpawn } from '../workout-modifiers.js';
+
+const earlySpawnPercent = { off: 100, half: 95, full: 90 };
+
 export const SONG_SCORE_PERCENTAGES = Object.freeze({
   normal: 100,
   slow: 70,
@@ -9,7 +13,7 @@ export const SONG_SCORE_PERCENTAGES = Object.freeze({
 
 /** Add modifier percentage points; removed Flow bombs only affect Flow sections. */
 export function songScorePercent({
-  speed = 1, ghostNotes = false, earlySpawn = false, removedObstacles = false, removedFlowBombs = false,
+  speed = 1, ghostNotes = false, earlySpawn = 'off', removedObstacles = false, removedFlowBombs = false,
   hasFlow = false,
 } = {}) {
   let percent = speed === 0.75 ? SONG_SCORE_PERCENTAGES.slow
@@ -18,7 +22,7 @@ export function songScorePercent({
   if (removedObstacles) percent += SONG_SCORE_PERCENTAGES.removedObstacles;
   if (removedFlowBombs && hasFlow) percent += SONG_SCORE_PERCENTAGES.removedFlowBombs;
   // Early Spawn scales the combined modifier total, not the base score.
-  return earlySpawn ? percent * 90 / 100 : percent;
+  return percent * earlySpawnPercent[normalizeEarlySpawn(earlySpawn)] / 100;
 }
 
 /**
@@ -28,7 +32,7 @@ export function songScorePercent({
  */
 export function songScore({
   scorePartitions, forwardFlowTargets, selectedTargets,
-  speed = 1, ghostNotes = false, earlySpawn = false, removedObstacles = false, removedFlowBombs = false,
+  speed = 1, ghostNotes = false, earlySpawn = 'off', removedObstacles = false, removedFlowBombs = false,
 }) {
   if (!Number.isSafeInteger(forwardFlowTargets) || forwardFlowTargets <= 0 ||
       !Number.isSafeInteger(selectedTargets) || selectedTargets <= 0 ||

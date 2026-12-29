@@ -1,5 +1,5 @@
 // The operating system owns the file picker. All form controls stay in the shared menu.
-import { attachScrollTicker, button, clipped, disableTarget, movingPart, part, rowBackground, scrollMotion,
+import { attachScrollTicker, button, clipped, disableTarget, movingPart, paintTextField, part, rowBackground, scrollMotion,
   T, palette, wrapLines } from '@aerobeat/web-ui/menu-kit';
 import { titleFromFileName } from './my-music.js';
 
@@ -21,7 +21,8 @@ export function createUploadBody(kit, { music, requestQuery }, close) {
       update();
     };
     cancelEntry = requestQuery({ part: target, value: fields[key], label, maxLength: key === 'link' ? 2048 : 200,
-      onChange: change, onSubmit(value) { editing = null; change(value); }, onCancel() { editing = null; } });
+      onChange: change, onSubmit(value) { editing = null; change(value); }, onCancel() { editing = null; update(); } });
+    update();
   }
   function pickFile() {
     if (menu.xr.active) return;
@@ -98,14 +99,17 @@ export function createUploadBody(kit, { music, requestQuery }, close) {
     function field(id, label, action, row, side = 0) {
       const split = side && !phone;
       const p = add(part(kit, `upload-${id}`, split ? c.x + side * dx : c.x, phone ? nextY : last - row * pitch,
-        split ? half : w, h, (g, W, H) => {
+        split ? half : w, h, (g, W, H, item) => {
+          if (id === 'link') return paintTextField(g, W, H, item, {
+            value: fields.link, placeholder: label(), focused: editing === item.name, metrics: m,
+          });
           rowBackground(g, W, H); line(g, label(), W, H / 2, m.TEXT_MIN);
         }, () => { if (!locked()) action(p); }, { kind: 'plate', noMat: true }));
       nextY += pitch;
       return p;
     }
     picker = field('file', () => file?.name || 'Choose audio file', pickFile, 4);
-    field('link', () => fields.link || 'YouTube link', p => edit('link', 'YouTube link', p), 3);
+    field('link', () => 'YouTube link', p => edit('link', 'YouTube link', p), 3);
     field('title', () => `Title: ${fields.title}`, p => edit('title', 'Title', p), 2, -1);
     field('artist', () => `Artist: ${fields.artist}`, p => edit('artist', 'Artist', p), 2, 1);
     const rights = field('rights', () => `${attest ? '[✓]' : '[ ]'} I have the rights to upload this`, () => { attest = !attest; update(); }, 1);

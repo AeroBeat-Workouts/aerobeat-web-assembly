@@ -44,7 +44,11 @@ export function testEquipmentInput(selectedHand = "off", pointerPosition = null)
 /** Build strict measured evidence from the same two visible Test wrists. */
 export function visualTestProductionInput(selectedHand, pointerPosition, identity) {
   if (!identity || !Number.isSafeInteger(identity.frameSequence) || identity.frameSequence < 1 || !Number.isFinite(identity.timestampMs) || identity.timestampMs < 0 || typeof identity.sourceIdentity !== "string" || typeof identity.calibrationId !== "string") throw new TypeError("visual_test_evidence_identity_invalid");
-  const preview = testEquipmentInput(selectedHand, pointerPosition);
+  return pointerEvidence(testEquipmentInput(selectedHand, pointerPosition), identity);
+}
+
+/** Convert projected pointer positions to the shared body-grid evidence contract. */
+export function pointerEvidence(preview, identity) {
   const anchors = Object.freeze(preview.anchors.map((entry) => {
     const onGrid = entry.x >= 0 && entry.x <= 1 && entry.y >= 0 && entry.y <= 1;
     const column = onGrid ? Math.min(3, Math.floor(entry.x * 4)) : null;
