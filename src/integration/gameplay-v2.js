@@ -36,12 +36,37 @@ function present(factory, kit, initial, actions, model, intents, playing = false
   let view = initial ?? {}, removed = false, lockedParts = [], lockedXr, unlock = () => {};
   const getView = () => view;
   const video = playing ? songVideo() : null;
+  // What the Playing screen was last drawn with, besides the view itself.
+  let drawn = null;
+  // HUD parts are placed against the menu camera, which recentre and VR turn or raise.
+  const viewpoint = () => [kit.ctx?.cameraPosition, kit.ctx?.cameraRotation];
+  const eye = new Array(7);
+  const moved = () => {
+    const [p, r] = viewpoint();
+    return p?.x !== eye[0] || p?.y !== eye[1] || p?.z !== eye[2] || r?.x !== eye[3] || r?.y !== eye[4] || r?.z !== eye[5] || r?.w !== eye[6];
+  };
+  const remember = state => {
+    if (!playing) return;
+    const [p, r] = viewpoint();
+    eye[0] = p?.x; eye[1] = p?.y; eye[2] = p?.z; eye[3] = r?.x; eye[4] = r?.y; eye[5] = r?.z; eye[6] = r?.w;
+    drawn = { profile: kit.metrics?.id, artwork: state.artwork, hudScale: state.hudScale };
+  };
+  // A song video is never skipped: each update drives its decoder and frames.
+  const unchanged = next => {
+    if (!drawn || current(next)?.video || !sameView(view, next) || kit.metrics?.id !== drawn.profile) return false;
+    if (moved()) return false;
+    const song = current(next);
+    // The large cover arrives (and stays pinned in the cache) through this call.
+    return (song?.largeArtwork?.() ?? song?.coverImage ?? null) === drawn.artwork &&
+      (next.xr ? null : portraitHudScale()) === drawn.hudScale;
+  };
   const snapshot = () => {
     const state = model(view, actions, video);
     if (playing) actions.xrVideo?.(state.videoFrame);
     return state;
   };
-  const shared = factory({ kit, menu: kit.menu }, { model: snapshot(), actions: intents(getView, actions) });
+  const initialState = snapshot();
+  const shared = factory({ kit, menu: kit.menu }, { model: initialState, actions: intents(getView, actions) });
   const syncHudLock = () => {
     if (!playing) return;
     // Keep every left HUD/scroll part screen-stable regardless of hudPlate.
@@ -52,18 +77,36 @@ function present(factory, kit, initial, actions, model, intents, playing = false
     unlock = view.xr === false ? lockWebcamHud(kit, parts) : () => {};
   };
   syncHudLock();
+  remember(initialState);
   return {
     get parts() { return shared.parts; },
     get view() { return view; },
     reveal(options) { if (!removed) shared.reveal(options); },
     update(next) {
-      if (removed) return;
+      if (removed || (next && playing && unchanged(next))) return;
       view = next ?? view;
-      shared.update(snapshot());
+      drawn = null;
+      const state = snapshot();
+      shared.update(state);
       syncHudLock();
+      remember(state);
     },
     remove() { if (!removed) { removed = true; if (playing) actions.xrVideo?.(null); video?.release(); unlock(); shared.remove(); } },
   };
+}
+
+// Views are plain data rebuilt each frame; images, video and callbacks compare by identity.
+function sameView(a, b, depth = 0) {
+  if (Object.is(a, b)) return true;
+  if (depth > 2 || !a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+  if (!Array.isArray(a)) {
+    const proto = Object.getPrototypeOf(a);
+    if (proto && Object.getPrototypeOf(proto)) return false;
+  } else if (!Array.isArray(b) || a.length !== b.length) return false;
+  const keys = Object.keys(a);
+  if (keys.length !== Object.keys(b).length) return false;
+  for (const key of keys) if (!Object.hasOwn(b, key) || !sameView(a[key], b[key], depth + 1)) return false;
+  return true;
 }
 
 const named = (actions, publicName, hostName = publicName) => has(actions, hostName) ? { [publicName]: () => actions[hostName]() } : {};
@@ -280,6 +323,8 @@ function songVideo() {
   return { frame, release };
 }
 
+const LEVELS = Array.from({ length: 6 }, (_, level) => Object.freeze({ label: 'Level',
+  dots: Object.freeze(Array.from({ length: 5 }, (_, i) => i < level)) }));
 function playingModel(view, actions, video) {
   const song = current(view), at = index(view), next = at === null ? null : songs(view)[at + 1];
   const level = Number.isInteger(view.level) && view.level >= 0 && view.level <= 5 ? view.level : null;
@@ -290,7 +335,7 @@ function playingModel(view, actions, video) {
     position: songPosition(view), time: songTime(view), next: at === null ? null : next ? (copy(next.title) ? `Next: ${next.title}` : null) : 'Last song',
     artwork: song?.largeArtwork?.() ?? song?.coverImage ?? null, progress: progress(view),
     videoFrame: video?.frame(song?.video, at, view.positionSec, view.playing === true) ?? null,
-    difficulty: level === null ? null : { label: 'Level', dots: Array.from({ length: 5 }, (_, i) => i < level) },
+    difficulty: level === null ? null : LEVELS[level],
     scoreLabel: 'SCORE', score: score(view.score), comboLabel: 'Combo',
     combo: view.combo === 0 ? '0' : known(view.combo) ? `×${view.combo}` : null,
     multiplier: view.combo === 0 && view.multiplier === 'x1' ? '1x' : copy(view.multiplier),
