@@ -147,6 +147,8 @@ async function calibrate(/** @type {number} */ gen) {
   const view = { step: "framing", returning: false, autoReturn: true, recalibrating: true, busy: true, continueEnabled: false, status: "Hold a T-pose to calibrate." };
   const screen = renderOnboardingV2(kit, "setup-webcam", view, { back: () => chooseInput("mouse") });
   try {
+    settingUpCamera = true;
+    build();
     screen.reveal({ delay: 0.15 });
     game.setWebcamCalibrationCaptureEnabled(true);
     await game.requestBodyCalibration({ source: "webcam", host: host() });
@@ -163,6 +165,8 @@ async function calibrate(/** @type {number} */ gen) {
   } finally {
     game.setWebcamCalibrationCaptureEnabled(false);
     screen.remove();
+    settingUpCamera = false;
+    build();
   }
 }
 /** Flat play with the current source (the mouse glove or the webcam's measured calibration), using the current values. */
@@ -301,9 +305,12 @@ const handLine = (hand) => {
   return `${hand === "left" ? "Left" : "Right"}: ${STATE_NAMES[h.state] ?? h.state} · ${next ? `next ${next.type} in ${Math.max(0, Math.round(next.inMs / 50) * 50)} ms` : "no note in window (motion)"}`;
 };
 
+let settingUpCamera = false;
 function build() {
   for (const it of parts) kit.remove(it);
   parts = []; rows = []; tiles = []; nowRows = []; helpFor = new Map(); grip = null;
+  heading = null; helpLine = null;
+  if (settingUpCamera) return;
   const m = kit.metrics, k = m.TARGET_MIN, g = Math.round(m.TARGET_GAP / 2), pad = m.TARGET_GAP;
   const colW = Math.round(k * 7.2), W = 2 * colW + g + 2 * pad, headH = Math.round(m.BODY * 1.4 + m.TEXT_MIN * 1.5), lineH = Math.round(m.TEXT_MIN * 1.9);
   const helpH = Math.round(m.TEXT_MIN * 1.8), gripH = Math.round(k * .5), stepRows = Math.ceil(steppers.length / 2);
