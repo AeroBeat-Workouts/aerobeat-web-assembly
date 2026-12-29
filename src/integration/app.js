@@ -1620,7 +1620,7 @@ function bookmarkKey(playlist) {
 function bookmarkValue(playlist) {
   const song = searchSong(playlist);
   if (!song) return '1';
-  const keep = ['id', 'provider', 'mapId', 'versionHash', 'name', 'songName', 'artist', 'mapper', 'seconds', 'bpm', 'cover', 'coverVariants', 'beatsaverDifficulties', 'previewUrl'];
+  const keep = ['id', 'provider', 'mapId', 'versionHash', 'name', 'songName', 'artist', 'mapper', 'seconds', 'bpm', 'cover', 'coverVariants', 'beatsaverDifficulties', 'previewUrl', 'previewVersionHash'];
   return JSON.stringify(Object.fromEntries(keep.filter(k => song[k] !== undefined).map(k => [k, song[k]])));
 }
 function playlistSaved(playlist) {
@@ -1640,13 +1640,52 @@ function savedSearchSongs() {
       const [who, id] = JSON.parse(key.slice(prefix.length));
       if (who !== owner || !/^beatsaver:[0-9a-f]+$/.test(id)) continue;
       const map = JSON.parse(storage.getItem(key) ?? 'null');
-      if (map?.provider === 'beatsaver' && typeof map.mapId === 'string' && typeof map.versionHash === 'string') songs.push(searchSongPlaylist(map));
+      // A song bookmarked from Recent or a playlist may have no version: Preview reads it from BeatSaver (8ok2).
+      if (map?.provider === 'beatsaver' && typeof map.mapId === 'string' && (map.versionHash == null || typeof map.versionHash === 'string')) songs.push(searchSongPlaylist({ id: map.mapId, ...map }));
     }
   } catch { /* A damaged entry is skipped, never shown. */ }
   return songs;
 }
+/** Bookmarked API playlists the loaded catalog no longer lists (8ok2), fetched once per athlete.
+ * byId: the playlist, null when the API no longer offers it, 'loading', or 'failed' (retried on the next Library visit).
+ * @type {{owner: string, byId: Map<string, ReturnType<typeof toMenuPlaylist>|null|'loading'|'failed'>}|undefined} */
+var storedPlaylists;
+function savedPlaylists(catalog) {
+  const owner = auth.athlete?.athleteId, storage = pickerStorage(), found = [];
+  if (!owner || !storage) return found;
+  if (storedPlaylists?.owner !== owner) storedPlaylists = { owner, byId: new Map() };
+  const cache = storedPlaylists, seen = new Set(catalog.map(p => p?.id));
+  const prefix = 'aerobeat.bookmark.v1:';
+  try {
+    for (let i = 0; i < storage.length; i++) {
+      const key = storage.key(i);
+      if (!key?.startsWith(prefix)) continue;
+      let who, id;
+      try { [who, id] = JSON.parse(key.slice(prefix.length)); } catch { continue; }
+      if (who !== owner || typeof id !== 'string' || !id || id.startsWith('beatsaver:') || seen.has(id) || storage.getItem(key) !== '1') continue;
+      seen.add(id);
+      const entry = cache.byId.get(id);
+      if (entry?.maps) found.push(entry);
+      if (entry !== undefined) continue;
+      cache.byId.set(id, 'loading');
+      void backgroundRead(`/v1/playlists/${encodeURIComponent(id)}`).catch(error => error?.status ? error : null).then(r => {
+        if (storedPlaylists !== cache) return;
+        const playlist = r?.status === 200 && r.body && String(r.body.id) === id ? toMenuPlaylist(r.body) : null;
+        // A removed or deleted playlist keeps its bookmark but is not shown; any other failure is retried.
+        const gone = playlist || r?.status === 404 || r?.status === 410;
+        cache.byId.set(id, playlist && !playlist.removed && playlist.maps.length ? playlist : gone ? null : 'failed');
+        if (cache.byId.get(id)?.maps && auth.athlete?.athleteId === owner && ["library", "archive", "for-you"].includes(vertical.route)) refreshRound5();
+      });
+    }
+  } catch { /* A damaged entry is skipped, never shown. */ }
+  return found;
+}
+function retryStoredPlaylists() {
+  for (const [id, entry] of storedPlaylists?.byId ?? []) if (entry === 'failed') storedPlaylists.byId.delete(id);
+}
 function searchSongPlaylist(selected) {
-  return { id: `beatsaver:${selected.mapId}@${selected.versionHash}`, name: selected.songName,
+  // Without a version the map ID alone names it, so the bookmark key stays beatsaver:<mapId>.
+  return { id: selected.versionHash ? `beatsaver:${selected.mapId}@${selected.versionHash}` : `beatsaver:${selected.mapId}`, name: selected.songName,
     owner: selected.mapper, source: "beatsaver-search", cover: selected.cover ?? null,
     ...(selected.coverVariants && { coverVariants: selected.coverVariants }), maps: [selected] };
 }
@@ -2372,8 +2411,10 @@ function libraryView(route) {
   const authored = music?.playlists.map(p => toMusicPlaylist(p, music.songs)) ?? [];
   // UTC can roll over before Home's published Daily changes.
   const today = content?.sources?.playlistOfTheDay === "api-daily" ? content.playlistOfTheDay?.date : undefined;
-  const bookmarks = [content.playlistOfTheDay, ...content.recommended, ...state.premium.archive,
-    ...state.premium.forYou.map(entry => entry.playlist)].filter(playlistSaved).concat(savedSearchSongs());
+  const catalog = [content.playlistOfTheDay, ...content.recommended, ...state.premium.archive,
+    ...state.premium.forYou.map(entry => entry.playlist)];
+  // Catalog bookmarks first, then bookmarked playlists that have rotated out of it, then songs.
+  const bookmarks = catalog.filter(playlistSaved).concat(savedPlaylists(catalog), savedSearchSongs());
   return menuIdentityView({ today: today || undefined, libraryOwner: owner, accountUnreachable: auth.unreachable, music, completionState,
     lastWorkout: owner && vertical.lastWorkout?.owner === owner ? vertical.lastWorkout : null,
     libraryFeeds: { bookmarks, "your-workouts": authored }, deviceRecent: deviceRecent(pickerStorage(), owner),
@@ -2641,6 +2682,7 @@ function showRound5(route, supplied = null, actions = null) {
       return screen;
     } else if (["library", "archive", "for-you"].includes(route)) {
       if (route === "library") void game.ensureLibraryListed?.();
+      retryStoredPlaylists();
       let entry;
       screen = renderLibraryV2(kit, libraryView(route), {
         requestQuery: options => (entry ??= createTextEntry(kit, menu)).requestQuery(options),
