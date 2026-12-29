@@ -58,11 +58,21 @@ const live = (key, sim) => {
 };
 /** The mouse over the canvas (client and canvas pixels); read by the simulated glove. @type {{clientX:number,clientY:number,x:number,y:number}|null} */ let pointer = null;
 /** @type {ReturnType<typeof createMouseAthlete>|null} */ let athlete = null;
+/** @type {{hand:'left'|'right',family:'straight'|'hook'|'uppercut'} | null} */
+let staticNote = null;
+/** @type {any} */ let seekClock = null;
 game.serviceGraphFactory = (/** @type {any} */ options) => {
   const base = /** @type {any} */ (createAeroGameServiceGraph(options));
   const gameplay = tapGameplayCoordinator(createAeroGameplaySessionCoordinator({ instanceId: base.instanceId, countdownStepMs: 1,
     ...(typeof options?.reprojectEquipmentPose === "function" ? { reprojectEquipmentPose: options.reprojectEquipmentPose } : {}) }));
-  const graph = { ...base, gameplay };
+  // In note mode the song stops, but glove input and easing keep ticking at
+  // the held beat. A stopped gameplay clock would hide both gloves instead.
+  const audio = { ...base.audio, getClockSnapshot() {
+    if (seekClock) return seekClock;
+    const clock = base.audio.getClockSnapshot();
+    return staticNote && !clock.ended ? { ...clock, playing: true } : clock;
+  } };
+  const graph = { ...base, gameplay, audio };
   athlete = createMouseAthlete({ hand: () => state.hand,
     // The glove holds still while the mouse is over the panel or off the lane.
     point: () => (pointer && !panelEngaged() ? graph.renderer.projectDebugEquipmentAnchor?.(pointer.clientX, pointer.clientY) ?? null : null),
@@ -79,10 +89,10 @@ applyValues();
 // the game is about to draw (this page's instance only; the game's own computation is called unchanged).
 /** @typedef {{state:string,upcoming:{type:string,family:string,inMs:number}|null}} HandState */
 const handStates = /** @type {{nowMs:number,left:HandState,right:HandState}} */ ({ nowMs: 0, left: { state: "guard", upcoming: null }, right: { state: "guard", upcoming: null } });
-// Hold the song clock, not the workout: a manual workout pause hides the hands.
 // Both the glove selector and renderer consume this same frame on the tuner only.
-/** @type {{hand:'left'|'right',family:'straight'|'hook'|'uppercut'} | null} */
-let staticNote = null;
+// Do not let normal per-frame synchronization restart a deliberate hold.
+const syncSong = game.syncAudioForGameplay.bind(game);
+game.syncAudioForGameplay = () => { if (!staticNote && !seekClock) syncSong(); };
 const liveFrame = game.rendererFrame.bind(game);
 game.rendererFrame = (/** @type {number|null} */ at) => {
   const frame = liveFrame(at);
@@ -148,15 +158,15 @@ const hostedIdle = async () => { for (let i = 0; i < 100 && (game.hostedFlat || 
 const sleep = (/** @type {number} */ ms) => new Promise((done) => setTimeout(done, ms));
 async function releaseNote() {
   if (!staticNote) return;
-  await Promise.all(audioContexts.filter(c => c.state === 'suspended').map(c => c.resume()));
+  await game.graph.audio.play();
   staticNote = null;
   say(source === 'webcam' ? 'Playing with your webcam' : `Playing: the ${state.hand} glove follows the mouse`);
 }
 const { update: updateTransport } = createTransport({
   onStatic: note => run(async () => {
     if (session().state !== 'playing') return;
-    await Promise.all(audioContexts.filter(c => c.state === 'running').map(c => c.suspend()));
     staticNote = note;
+    if (audioStatus().state === 'playing') await game.graph.audio.pause();
     chooseHand(note.hand);
     state.edit = note.family === 'hook' ? (note.hand === 'left' ? 'hookL' : 'hookR') : note.family;
     say(`Static note: ${note.hand} ${note.family}`);
@@ -166,7 +176,10 @@ const { update: updateTransport } = createTransport({
   onSeek: ms => run(async () => {
     if (session().state !== 'playing') return;
     const { audio, gameplay } = game.graph;
-    await audio.seek(ms / 1000);
+    // Do not advance gameplay through the transient paused/rollback clock
+    // while Web Audio replaces the playback node.
+    seekClock = audio.getClockSnapshot();
+    try { await audio.seek(ms / 1000); } finally { seekClock = null; }
     if (audio.getStatus().state === 'error') throw new Error('Could not seek the song');
     gameplay.seekTo(audio.getClockSnapshot().positionSeconds * 1000);
   })
@@ -549,7 +562,7 @@ let stalledSince = 0, tries = 0, needGesture = false;
 const audioStatus = () => game.graph.audio.getStatus();
 const startProblem = () => { const a = audioStatus(); return a.autoplayState === "blocked" || a.error?.code === "audio_autoplay_blocked" ? "autoplay" : a.state === "error" ? `Music could not start: ${a.error?.message ?? "audio error"}` : game.lastError?.message ? `Could not start: ${game.lastError.message}` : null; };
 setInterval(() => {
-  if (busy || state.input !== "mouse" || game.bodyCalibration?.running) { stalledSince = 0; return; }
+  if (busy || staticNote || state.input !== "mouse" || game.bodyCalibration?.running) { stalledSince = 0; return; }
   const s = session().state, playing = s === "playing" && game.hostedFlat && audioStatus().state === "playing";
   // Chrome may leave resume() pending until a gesture. Tearing down this run
   // strands the pending audio start and blocks the next hosted session.
