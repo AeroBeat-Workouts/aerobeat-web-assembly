@@ -3,6 +3,7 @@
 // never native pose accuracy, camera permission, browser pixels or XR hardware.
 import test from 'node:test';
 import { recentKey } from '../src/integration/device-recent.js';
+import { webcamDrawBudget } from '../src/integration/cv-render-budget.js';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
@@ -68,6 +69,7 @@ function host(rows = new Map()) {
     showRound5(route) { routes.push(route); vertical.route = route; }, say: text => notices.push(text),
     note: { textContent: '' },
     checkOffline() {}, offlineOpening: { store() {}, pause() {} }, dailyFailed: () => false, setCvReadoutXr: null,
+    webcamDrawBudget, compareDraws: false,
     // Unrelated auth boundaries remain doubles; applyAthlete itself is real.
     background: { hurry() {} }, backgroundRead: async () => ({}), readNow: (...args) => auth.api.request(...args),
     syncGameWeight() {}, clearPreviewPreparation() {}, paidWorkoutAccess: () => true, syncDifficulty() {}, syncKitTheme() {}, restorePreviewChoices() {},
