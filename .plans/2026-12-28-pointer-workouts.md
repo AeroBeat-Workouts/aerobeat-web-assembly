@@ -1,6 +1,36 @@
 # Mouse and touch workouts — l2ip5 / #2540
 
-In progress. Derrick approved December 28 at 2:29 PM ET. Owner and acceptance tracker: pico/session-4e2252c4-e0db-4ca7-acbe-f683be732275. Base: 698e1003. Next check: verify Boxing guards, then compare Preview and collect fresh review before requesting Latest Game integration.
+In progress. Derrick approved December 28 at 2:29 PM ET. Owner and acceptance tracker: pico/session-4e2252c4-e0db-4ca7-acbe-f683be732275. Base: 698e1003. Next check: collect fresh workout review, then request Coordinator GO for Latest Game integration. No deployment by this Lead.
+
+### Local acceptance — December 28, 7:49 PM ET
+
+Mouse Right and Left, portrait split, Left and Right all scored Flow and Boxing guards. Touch Left and Right each paused and resumed without camera access. The immediate tap after a continuous swipe emitted down and up inside Pause but no click in Chromium. A separate tap after 850 ms emitted click at the same coordinates and worked for both hands. No product delay was added. Follow-up laghs: check rapid taps on a physical phone. An immediate tap may need repeating. Verify there before changing how the game distinguishes a swipe from a tap.
+
+Chip slot 2, one browser, limit 7: Preview admission 0.50, samples 0.78–0.91; Left resume and Right diagnostic 0.74, samples 0.41–0.81; Right resume and remaining three guards 0.41, samples 0.42–0.84. See pointer-parity.log, pointer-taps.log and pointer-arms.log in `.review/webcam27/`.
+
+Parity reviewer 5dabf845-578a-42cc-bc2f-f12e1e910942 passed all 12 comparisons. Static UI interiors varied by at most two channel levels. Animated scenery, cursors and diagnostics varied. Approved 16:10 flat and VR JPEGs are structural references, not the same playlist or viewport. Fresh workout reviewer 1fe5b194-495e-469a-b039-2b62ac60f7f8 verified running to inspect the game captures, arm selection, hits, pause, guard and IWER traces.
+
+### Local build 3MpQKzKO
+
+Assembly 9019815b2 changes the pointer HUD caption to Pause. The focused caption check failed before the fix and passed for pointer and webcam afterward (2/2). Broader HUD and pointer tests passed 51/58. All seven failures also occur on the predecessor (45/52). Guest desktop and split touch scored Flow hits without media requests. Desktop Left paused and resumed. IWER kept both controllers. Evidence: `.review/webcam27/pointer-3MpQKzKO/`.
+
+Matched Preview captures passed the interaction sequence on desktop, portrait and IWER. Against BKIgKnaH the largest per-frame share of pixels differing by more than 25 channel levels was 0.592%. Raw RGB differences reached 26.28%, not byte identity. QA 5dabf845-578a-42cc-bc2f-f12e1e910942 verified running to inspect these 12 pairs and approved Preview references for unintended changes.
+
+### Chip diagnostic — December 28, 7:32 PM ET
+
+Problem: the desktop synthetic Boxing case should reach Preview and score guards. Instead, after the playlist requests, `page.evaluate: Target page, context or browser has been closed` at pointer-check.mjs:111 masked the original error. The catch handler reads the closed page. The likely trigger is the one-second load check closing Chromium: load rose from 3.22 to 5.66 against the 4.5 limit. A browser crash is also possible; no memory kill appeared in the scope log. Earlier identity fixes did not address browser shutdown. At 7:33 PM ET the Coordinator clarified that these are functional checks and directed a limit of 7. The runner now logs admission and each load sample, closes at 7, and retains the original exception. Timing checks keep their 4.5 limit. The synthetic paid fixture and touch resume remain unverified.
+
+### Synthetic Boxing preparation — 7:39 PM ET
+
+Problem: synthetic paid Desktop → Boxing → Workout should load song0 and score a guard. Instead, `pointer-boxing7.log:62–66` reports POST /v1/picks followed by `Failed to fetch` at “Preparing song on server…”. Guest Flow uses a GET. The paid fixture now reaches Preview but falls through to pair28.mjs:10, which aborts every POST locally. This is not a product or permission failure. Activity also aborts but does not prepare songs. Follow current-flat.mjs:156 for a local synthetic pick response bound to song0 and its package hash. Check that the game requests the package and scores the authored guard. Keep all other writes offline. Touch resume is independent.
+
+The pick response worked (`pointer-boxing8.log:60`). Download still failed because song-fixture.cjs:64 rejects every musicalVariants query. Direct checks returned 200 for all three plain song0 endpoints and undefined for each Boxing query. Serve the synthetic song0 Boxing profile from the same validated package and silent audio. Verify the package loads and scores guards; no production API change.
+
+The first batch admitted at 1.81 and stopped at 7.07 during touch Right. Coordinator arranged a quiet slot. With profile responses, desktop Right and split portrait Boxing both scored guards (`pointer-boxing9.log`, admission 0.82, samples 0.70–0.85).
+
+### Touch pause diagnostic
+
+Portrait Right scored Flow hits but remained playing after Pause (`pointer-boxing8.log:191`, timeout after 25 seconds). Desktop Left paused correctly. The saber reached the caption in phone-right-failed.png. hands.js selects on click, not pointerdown. A missing compatibility click after continuous swipes or a hit target mismatch could explain this. Log down, release and click coordinates against Pause before changing product behavior. Compare a deliberate tap with the original immediate tap. Resume is not yet proven.
 
 ### Local build 1tB96_0R
 
