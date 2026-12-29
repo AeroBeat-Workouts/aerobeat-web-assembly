@@ -14,6 +14,7 @@ import { getGameSetupSnapshot, setGameSetupSnapshot } from "../game-setup-coordi
 import { createAeroGameServiceGraph } from "../service-graph.js";
 import { createAeroGameplaySessionCoordinator } from "@aerobeat/web-gameplay";
 import { tapGameplayCoordinator } from "../xr-capture.js";
+import { createTransport } from "./transport.js";
 import { boxingUpcomingActions, gloveMotionVector, selectGloveState } from "../glove-rotation-states.js";
 import { createTuningSong, loadSongAudio } from "./song.js";
 import { createMouseAthlete } from "./hands.js";
@@ -78,6 +79,22 @@ applyValues();
 // the game is about to draw (this page's instance only; the game's own computation is called unchanged).
 /** @typedef {{state:string,upcoming:{type:string,family:string,inMs:number}|null}} HandState */
 const handStates = /** @type {{nowMs:number,left:HandState,right:HandState}} */ ({ nowMs: 0, left: { state: "guard", upcoming: null }, right: { state: "guard", upcoming: null } });
+// Hold the song clock, not the workout: a manual workout pause hides the hands.
+// Both the glove selector and renderer consume this same frame on the tuner only.
+/** @type {{hand:'left'|'right',family:'straight'|'hook'|'uppercut'} | null} */
+let staticNote = null;
+const liveFrame = game.rendererFrame.bind(game);
+game.rendererFrame = (/** @type {number|null} */ at) => {
+  const frame = liveFrame(at);
+  if (!staticNote) return frame;
+  const { hand, family } = staticNote;
+  const left = hand === 'left';
+  const target = { id: `tune-${family}-${hand}`, kind: 'punch', hand, family, lane: hand,
+    cell: left ? 5 : 6, cells: [], judgement: 'pending',
+    direction: family === 'hook' ? (left ? 'right' : 'left') : family === 'uppercut' ? 'up' : null,
+    beatCenterMs: frame.nowMs + Math.min(150, game.equipmentConfig.boxing.glove.upcomingBeatWindowMs) };
+  return { ...frame, targets: [target], aftermath: [], hazardContacts: [] };
+};
 const computeStates = Object.getPrototypeOf(game).computeBoxingStateRotations;
 game.computeBoxingStateRotations = (/** @type {any} */ graph, /** @type {any} */ frame) => {
   try {
@@ -129,8 +146,33 @@ async function ready() { await game.lifecycleIntentTail; await game.refreshLibra
 const loadBeat = async () => { await song.audioReady; if (game.graph.audio.getSource()?.id !== `${song.content.getSnapshot().packageId}:audio` || game.graph.audio.getStatus().state === "error") await game.loadSelectedAudio(); };
 const hostedIdle = async () => { for (let i = 0; i < 100 && (game.hostedFlat || game.hostedPlayEnding); i += 1) await new Promise((done) => setTimeout(done, 50)); };
 const sleep = (/** @type {number} */ ms) => new Promise((done) => setTimeout(done, ms));
-/** End the current run. */
+async function releaseNote() {
+  if (!staticNote) return;
+  await Promise.all(audioContexts.filter(c => c.state === 'suspended').map(c => c.resume()));
+  staticNote = null;
+  say(source === 'webcam' ? 'Playing with your webcam' : `Playing: the ${state.hand} glove follows the mouse`);
+}
+const { update: updateTransport } = createTransport({
+  onStatic: note => run(async () => {
+    if (session().state !== 'playing') return;
+    await Promise.all(audioContexts.filter(c => c.state === 'running').map(c => c.suspend()));
+    staticNote = note;
+    chooseHand(note.hand);
+    state.edit = note.family === 'hook' ? (note.hand === 'left' ? 'hookL' : 'hookR') : note.family;
+    say(`Static note: ${note.hand} ${note.family}`);
+    redrawAll();
+  }),
+  onResume: () => run(releaseNote),
+  onSeek: ms => run(async () => {
+    if (session().state !== 'playing') return;
+    const { audio, gameplay } = game.graph;
+    await audio.seek(ms / 1000);
+    if (audio.getStatus().state === 'error') throw new Error('Could not seek the song');
+    gameplay.seekTo(audio.getClockSnapshot().positionSeconds * 1000);
+  })
+});
 const leaveHosted = async () => {
+  await releaseNote();
   if (game.hostedFlat && !game.hostedPlayEnding) await game.endHostedPlay("host");
   await hostedIdle();
   if (["countdown", "playing", "paused_manual", "paused_tracking", "calibrating"].includes(session().state)) await game.stop();
@@ -405,6 +447,9 @@ function panelEngaged() {
 }
 let statesShown = "", linesShown = "", linesAt = 0;
 menu.app.on("update", (/** @type {number} */ dt) => {
+  const current = session();
+  updateTransport({ visible: Boolean(game.hostedFlat && current.state === 'playing' && !settingUpCamera),
+    positionMs: current.timelinePositionMs, durationMs: game.visualTestDurationMs(), staticNote });
   const want = panelEngaged() ? 1 : REST_OPACITY;
   panelOpacity += (want - panelOpacity) * Math.min(1, dt * 12);
   if (Math.abs(want - panelOpacity) < .005) panelOpacity = want;
@@ -459,6 +504,7 @@ const saveOffset = () => { try { localStorage.setItem(OFFSET_KEY, JSON.stringify
 let swallowClick = false;
 canvas.style.touchAction = "none";
 const onGrip = (/** @type {PointerEvent} */ e) => {
+  if (e.target !== canvas) return false;
   if (!grip || (e.pointerType === "mouse" && e.button !== 0)) return false;
   const r = canvas.getBoundingClientRect(), b = menu.hands.targetsOnScreen()[grip.id], x = e.clientX - r.left, y = e.clientY - r.top;
   return Boolean(b && x >= b.left && x <= b.right && y >= b.top && y <= b.bottom);
@@ -530,6 +576,7 @@ document.body.append(overlay);
 // AudioContext. (The game suspends it itself during a count-in or pause; that is not shown.)
 let suspendedPlayTicks = 0;
 const held = () => {
+  if (staticNote) return false;
   const suspended = audioContexts.some((c) => c.state === "suspended");
   suspendedPlayTicks = suspended && session().state === "playing" ? suspendedPlayTicks + 1 : 0;
   return suspended && (audioStatus().autoplayState === "blocked" || audioStatus().state === "error" || suspendedPlayTicks > 4);
@@ -538,6 +585,7 @@ setInterval(() => { overlay.style.display = held() ? "block" : "none"; }, 250);
 /** Inside the click itself: resume a suspended context the game expects to be running (blocked, failed or playing), never one it paused on purpose. */
 const resumeAudio = () => { const a = audioStatus().state; if (session().state !== "playing" && a !== "error" && a !== "playing" && audioStatus().autoplayState !== "blocked") return; for (const c of audioContexts) if (c.state === "suspended") void c.resume().catch(() => {}); };
 const onGesture = () => {
+  if (staticNote) return;
   resumeAudio();
   if (!needGesture || busy) return;
   needGesture = false; tries = 0; mark("gesture restart");
