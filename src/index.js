@@ -44,7 +44,7 @@ import { workoutGrade } from "@aerobeat/web-ui/screens";
 import { activeWorkoutHand, defaultWorkoutModifiers, normalizeWorkoutModifiers, workoutEquipmentPosesMatch, workoutModifierIds, workoutRuntimeModifierIds } from "./workout-modifiers.js";
 import { importKneeAnalysis, storedKneeAnalysis } from "./import-knee-analysis.js";
 import { normalizeAuthoredTransitionSelection, prepareAuthoredTransitionContent, bindAuthoredTransitionContent, authoredContentAt, authoredRenderEventsAt, authoredFrameSongMs, assertAuthoredTransitionInput, authoredTransitionCapabilities } from "./authored-transition-runtime.js";
-import { authoredTransitionStateAt, authoredXrLaneState, authoredXrLaneFrames, authoredHudYawAt, laneSwitchYawOffset } from "./authored-transition-timeline.js";
+import { nextRenderCutMs, authoredTransitionStateAt, authoredXrLaneState, authoredXrLaneFrames, authoredHudYawAt, laneSwitchYawOffset } from "./authored-transition-timeline.js";
 import { arThemeWindowForLane } from "./ar-theme-window.js";
 import { sha256Hex } from "@aerobeat/web-hash";
 import { createTestPresentationConfig, xrGloveMetresPerModelUnit, defaultGameplayCameraPose, defaultTestPresentationConfig, gameplayCameraPoseBounds, gameplayWorldGrid, maximumTestPresentationConfigBytes, normalizeGameplayCameraPose, normalizeTestPresentationConfig, parseTestPresentationConfig, serializeTestPresentationConfig, testPresentationConfigArtifactFilename, testPresentationConfigArtifactMimeType } from "@aerobeat/web-renderer";
@@ -5853,19 +5853,18 @@ export class AeroGame extends HTMLElement {
    * sky entry, judging and target timing are untouched. Restore authored motion otherwise.
    * @param {ReturnType<typeof createAeroGameServiceGraph>} graph
    */
-  syncXrBoxingPresentationConfig(graph, earlySpawn = false) {
+  syncXrBoxingPresentationConfig(graph) {
     if (typeof graph?.renderer?.setTestPresentationConfig !== "function") return;
     const vrBoxing = Boolean(this.xrPresentation) && !this.recordedTestPlayback && rendererPresentationForVariant(graph.content.getSnapshot().selectedVariant) === "boxing_collider";
     const authored = this.testPresentationConfig;
     const noHop = vrBoxing || (!this.recordedTestPlayback && this.workoutModifiers?.noHop === true);
     const bounce = noHop ? 0 : authored.bounceHeightWorldUnits;
-    const sky = earlySpawn && !this.recordedTestPlayback ? 'off' : authored.skyMode;
     let wanted = authored;
-    if (bounce !== authored.bounceHeightWorldUnits || sky !== authored.skyMode) {
-      if (this.motionSource !== authored || this.motionConfig?.bounceHeightWorldUnits !== bounce || this.motionConfig?.skyMode !== sky) {
+    if (bounce !== authored.bounceHeightWorldUnits) {
+      if (this.motionSource !== authored || this.motionConfig?.bounceHeightWorldUnits !== bounce) {
         this.motionConfig = createTestPresentationConfig(authored.bounceLeadBeats, bounce, authored.bounceApexFraction,
           authored.bounceRiseEasing, authored.bounceFallEasing, authored.normalSpawnDistanceWorldUnits,
-          sky, authored.skyPreludeHeightWorldUnits, authored.skyPreludeDurationMs,
+          authored.skyMode, authored.skyPreludeHeightWorldUnits, authored.skyPreludeDurationMs,
           authored.skyPreludeEasing, authored.boxingLaneSeparationWorldUnits);
         this.motionSource = authored;
       }
@@ -5947,7 +5946,7 @@ export class AeroGame extends HTMLElement {
     const spawnChoice = session.purpose === 'play' && !this.recordedTestPlayback ? this.workoutModifiers?.earlySpawn : 'off';
     const earlySpawn = spawnChoice === 'half' || spawnChoice === 'full';
     // The sign sits at the lane's far end, at the same real distance in VR and on desktop.
-    // Leave one unit for icon depth and enter on the lane, not above the sign.
+    // Leave one unit for icon depth where the sky approach joins the lane.
     const laneFar = this.graph.renderer?.currentLaneFarWorldUnits?.() ?? null;
     const normalDistance = selectedNormalSpawnDistanceWorldUnits(/** @type {Record<PropertyKey,unknown>} */(contentService),content,setup);
     const spawnDistanceWorldUnits = earlySpawn
@@ -5956,7 +5955,8 @@ export class AeroGame extends HTMLElement {
     const renderProjection=/** @type {Record<PropertyKey,unknown>} */(contentService)[INTERNAL_CONTENT_RENDER_PROJECTION];
     const projected=authored?authoredRenderEventsAt(authored,nowMs):prepared?content.resolvedEvents:typeof renderProjection==="function"?renderProjection.call(contentService):null;
     const events = Array.isArray(projected)?projected:Array.isArray(content.resolvedEvents) ? content.resolvedEvents : [];
-    const skyMode = earlySpawn ? 'off' : this.testPresentationConfig.skyMode;
+    const skyMode = this.testPresentationConfig.skyMode;
+    const nextCutMs = earlySpawn && authored ? nextRenderCutMs(authored.timeline, nowMs) : Infinity;
     if (events !== this.renderEventSource || this.renderPresentationConfig !== this.testPresentationConfig || this.renderEventIndex?.skyMode !== skyMode || !Object.is(this.renderSpawnDistanceWorldUnits,spawnDistanceWorldUnits)) {
       this.renderEventSource = events; this.renderPresentationConfig = this.testPresentationConfig; this.renderSpawnDistanceWorldUnits=spawnDistanceWorldUnits;
       const timingProjection=/** @type {Record<PropertyKey,unknown>} */(contentService)[INTERNAL_CONTENT_TIMING_MAPPER];
@@ -5966,7 +5966,7 @@ export class AeroGame extends HTMLElement {
       else if (this.renderEventIndex.timingMismatchCount > 0) this.setTestPresentationStatus("Trajectory timing mismatch; straight approach retained.", true);
       else if (this.renderEventIndex.leadLimited) this.setTestPresentationStatus("Lead limited to 10 s for this tempo.");
     }
-    const targets = projectSessionTargets(events, gameplay, nowMs, this.renderEventIndex, timingWindowMs, this.testAutomaticFeedbackEnabled, (presentation==="flow"?setup.flowColliderVolume:setup.boxingColliderVolume).colliderDepthBackward).filter((target)=>setup.obstaclesEnabled||target.kind!=="obstacle").map((target)=>{if(presentation!=="boxing_collider")return target;const family=target.kind==="knee"?"knee":target.kind==="guard"?"guard":target.kind==="punch"?target.family:null;return family&&Object.hasOwn(heightTuning.offsets,family)?{...target,heightWorldY:boxingTargetHeightWorldY(target.cell??target.cells?.[0],family,heightTuning)}:target;});
+    const targets = projectSessionTargets(events, gameplay, nowMs, this.renderEventIndex, timingWindowMs, this.testAutomaticFeedbackEnabled, (presentation==="flow"?setup.flowColliderVolume:setup.boxingColliderVolume).colliderDepthBackward).filter((target)=>target.beatCenterMs < nextCutMs && (setup.obstaclesEnabled||target.kind!=="obstacle")).map((target)=>{if(presentation!=="boxing_collider")return target;const family=target.kind==="knee"?"knee":target.kind==="guard"?"guard":target.kind==="punch"?target.family:null;return family&&Object.hasOwn(heightTuning.offsets,family)?{...target,heightWorldY:boxingTargetHeightWorldY(target.cell??target.cells?.[0],family,heightTuning)}:target;});
     // a21gi: the final old-lane note(s) before each left/right lane turn draw as the ">>" chevron with follow-through orbs.
     // lcf: marks come from the whole authored chart (cached per prepared content), never from this frame's visible targets.
     const laneChangeTargets = authored ? applyLaneChangeFinals(targets, laneChangeMarksFor(authored), Boolean(this.workoutModifiers?.oneHanded)) : targets;
@@ -6051,7 +6051,7 @@ export class AeroGame extends HTMLElement {
     // Native publishes its real future state/geometry and authored phases before
     // acquisition. Contact is already lead-adjusted: never infer time from progress.
     const kneeLook = (this.kneeStrikeTuning ?? defaultKneeStrikeTuning).look;
-    const kneeHandSequences = !this.menuOpen && !document.hidden ? (gameplay.kneeHandSequences ?? []).map(({eventId,endpointSide,phases,trails,view}) => Object.freeze({eventId,beatCenterMs:phases.contactMs,endpointSide,phases,...kneeSpawnTiming(phases.contactMs,{spawnDistanceWorldUnits,flyInMs:skyMode==="prelude"?this.testPresentationConfig.skyPreludeDurationMs:0},kneeLook,canonicalWorldUnitsPerMs),ghostStartMs:phases.prepareStartMs,trails,view})).sort((a,b)=>a.beatCenterMs-b.beatCenterMs).slice(0,16) : [];
+    const kneeHandSequences = !this.menuOpen && !document.hidden ? (gameplay.kneeHandSequences ?? []).filter(({phases}) => phases.contactMs < nextCutMs).map(({eventId,endpointSide,phases,trails,view}) => Object.freeze({eventId,beatCenterMs:phases.contactMs,endpointSide,phases,...kneeSpawnTiming(phases.contactMs,{spawnDistanceWorldUnits,flyInMs:skyMode==="prelude"?this.testPresentationConfig.skyPreludeDurationMs:0},kneeLook,canonicalWorldUnitsPerMs),ghostStartMs:phases.prepareStartMs,trails,view})).sort((a,b)=>a.beatCenterMs-b.beatCenterMs).slice(0,16) : [];
     const kneeEnabled = kneeHandSequences.length > 0;
     this.hostedHudYaw = this.hostedVr && this.xrPresentation
       ? (this.xrPresentation.body?.facingYawRad ?? 0) * 180 / Math.PI + (authored ? this.hudLaneYawDegrees(authored.timeline, nowMs) : 0) : 0;
@@ -6275,7 +6275,7 @@ export class AeroGame extends HTMLElement {
       } : pose);
     }
     const frame = this.rendererFrame();
-    this.syncXrBoxingPresentationConfig(graph, frame.earlySpawnDistanceWorldUnits !== undefined);
+    this.syncXrBoxingPresentationConfig(graph);
     // Both Play and Test use the same scored-hit aftermath frame and the same
     // independently persisted per-mode fade controls.
     frame.aftermathFadeByMode = { flow:visualSetup.flowCorpseFade, boxing:visualSetup.boxingCorpseFade };
