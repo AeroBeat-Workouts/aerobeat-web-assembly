@@ -465,6 +465,7 @@ export class AeroGame extends HTMLElement {
     this.frameLoop = null;
     /** Gameplay input for the current run: the webcam, or VR controllers (camera-free Play). @type {"camera"|"xr"} */
     this.sessionInputKind = "camera";
+    /** @type {""|null|{lines:string[],emphasis?:string}} */
     this.xrHudKey = "";
     this.hostedXrHudVisible = true;
     /** @type {string|null} */
@@ -5572,8 +5573,8 @@ export class AeroGame extends HTMLElement {
       else if (session.state === "playing") hud = { lines: [score, `Combo ${combo} ${comboMultiplierLabel(combo)}`] };
     } else if (session.purpose === "visual_test" && this.sessionStartRequested) hud = session.state === "paused_manual" ? { lines: [`Paused  Test  ${score}`, "A / X: resume", "Stick click: recenter", "B / Y: exit VR"] } : { lines: [`Test  ${score}`] };
     if ((this.hostedVr || this.hostedFlat) && this.hostedXrHudVisible === false) hud = null;
-    const key = JSON.stringify(hud);
-    if (key !== this.xrHudKey) { this.xrHudKey = key; graph.renderer.setXrHud(hud); }
+    // xrHudKey holds what the renderer last got; "" (never sent) differs even from null.
+    if (!sameXrHud(this.xrHudKey, hud)) { this.xrHudKey = hud; graph.renderer.setXrHud(hud); }
   }
 
   /**
@@ -8189,6 +8190,11 @@ function actionableRuntimeMessage(error, limitations) {
   return "";
 }
 /** Content playback/events/assets are runtime truth, not drawer-presenter data. @param {unknown} snapshot */
+function sameXrHud(last, next) {
+  if (last === next) return true;
+  return Boolean(last && next) && last.emphasis === next.emphasis && last.lines.length === next.lines.length &&
+    last.lines.every((line, i) => line === next.lines[i]);
+}
 function contentPresenterDataSignature(snapshot) {
   return JSON.stringify([dataValue(snapshot, "state"), dataValue(snapshot, "generation"), dataValue(snapshot, "packageId"), dataValue(snapshot, "selectedVariant"), dataValue(snapshot, "background")]);
 }
