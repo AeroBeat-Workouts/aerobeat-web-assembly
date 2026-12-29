@@ -4417,7 +4417,7 @@ export class AeroGame extends HTMLElement {
     let readinessOwner = null;
     try {
       graph.renderer.startHostedFlat({ onFrame: () => { if (active()) this.runHostedFlatFrame(graph, generation); } });
-      owner.portraitCamera = attachPortraitCamera(graph.renderer);
+      owner.portraitCamera = attachPortraitCamera(graph.renderer, globalThis.location?.search, sport => this.cameraPoses[sport]);
       owner.disposeFloorJoin = attachPortraitFloorJoin(graph.renderer, owner.portraitCamera);
       let target = wanted;
       if (map) {
@@ -5817,7 +5817,9 @@ export class AeroGame extends HTMLElement {
     if (this.hostedFlat && !this.xrPresentation && heightCssPx > widthCssPx) {
       // Meet the near platform rim instead of extending glass across the athlete.
       const mode = presentation === "flow" ? "flow" : "boxing";
-      return Math.max(0, this.cameraPoses[mode].position.z - 1.30 / flatLaneCalibrations[mode].cellMetres);
+      // A tuned portrait camera (camTune) may move in Z; its applied pose is the renderer's.
+      const cameraZ = renderer.gameplayCameraPoses?.[mode]?.position?.z ?? this.cameraPoses[mode].position.z;
+      return Math.max(0, cameraZ - 1.30 / flatLaneCalibrations[mode].cellMetres);
     }
     const cameraZ=Number(renderer?.cameraEntity?.getPosition()?.z),nearClip=Number(camera?.nearClip);
     if(!camera||!Number.isFinite(widthCssPx)||!Number.isFinite(heightCssPx)||widthCssPx<=0||heightCssPx<=0||!Number.isFinite(cameraZ)||!Number.isFinite(nearClip))return configured;
@@ -6157,7 +6159,7 @@ export class AeroGame extends HTMLElement {
       const pose = this.cameraPoses[mode];
       const variant = camera?.variant(mode);
       graph.renderer.setGameplayCameraPose(mode, variant?.y !== undefined ? {
-        ...pose, position: { x: .05, y: variant.y, z: 5 },
+        ...pose, position: { x: .05, y: variant.y, z: variant.z ?? 5 },
         rotationEulerDegrees: { xPitch: variant.pitch, yYaw: 0, zRoll: 0 }
       } : variant ? {
         ...pose, rotationEulerDegrees: { ...pose.rotationEulerDegrees,

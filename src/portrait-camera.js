@@ -1,3 +1,5 @@
+import { createCamTune, mountCamTunePanel } from './portrait-cam-tune.js';
+
 const presets = new Map([
   ['current', {}],
   ['fill', { y: 1, pitch: 0, halfWidth: 2.05 }],
@@ -8,7 +10,8 @@ const presets = new Map([
 
 // Explicit comparison presets still apply to both sports. `current` selects the
 // old downward tilt. With no override, Boxing keeps its desktop pose and fit.
-export function attachPortraitCamera(renderer, search = globalThis.location?.search) {
+// `basePose(sport)` is the configured desktop pose; camTune starts from the portrait default built on it.
+export function attachPortraitCamera(renderer, search = globalThis.location?.search, basePose = null) {
   const params = new URLSearchParams(search);
   const name = params.get('portraitCam'), lanes = params.get('portraitLanes');
   const k = lanes === 'narrow' ? .85 : lanes === 'narrower' ? .70 : 1;
@@ -18,12 +21,29 @@ export function attachPortraitCamera(renderer, search = globalThis.location?.sea
   const active = () => enabled && renderer.hosted?.flat && !renderer.hosted.parked && !renderer.xr?.presenting &&
     renderer.widthCssPx > 0 && renderer.heightCssPx > renderer.widthCssPx;
   const choice = sport => preset ?? (sport === 'flow' ? presets.get('fill') : null);
+  // Portrait FOV before any tuning, for the camera pose of `sport`.
+  const autoFov = (sport, camera) => {
+    const halfWidth = choice(sport)?.halfWidth;
+    if (halfWidth) return 360 / Math.PI * Math.atan(halfWidth * k * renderer.heightCssPx / (5 * renderer.widthCssPx));
+    const fov = fit.call(renderer, camera ?? basePose?.(sport));
+    return k === 1 ? fov : 360 / Math.PI * Math.atan(k * Math.tan(fov * Math.PI / 360));
+  };
+  const tuneName = params.get('camTune');
+  const tune = tuneName !== null && basePose ? createCamTune({
+    preset: tuneName,
+    viewport: () => ({ width: renderer.widthCssPx, height: renderer.heightCssPx }),
+    autoFov: sport => autoFov(sport),
+    defaults: sport => {
+      const base = basePose(sport), v = choice(sport);
+      return v?.y !== undefined ? { y: v.y, z: 5, pitch: v.pitch }
+        : { y: base.position.y, z: base.position.z,
+          pitch: v ? Math.max(-77.349303, base.rotationEulerDegrees.xPitch - (sport === 'flow' ? 16 : 11)) : base.rotationEulerDegrees.xPitch };
+    },
+  }) : null;
+  const panel = tune ? mountCamTunePanel(tune) : null;
   renderer.responsiveCameraFovDegrees = camera => {
     if (!active()) return fit.call(renderer, camera);
-    const halfWidth = choice(mode)?.halfWidth;
-    if (halfWidth) return 360 / Math.PI * Math.atan(halfWidth * k * renderer.heightCssPx / (5 * renderer.widthCssPx));
-    const fov = fit.call(renderer, camera);
-    return k === 1 ? fov : 360 / Math.PI * Math.atan(k * Math.tan(fov * Math.PI / 360));
+    return tune?.values(mode).fov ?? autoFov(mode, camera);
   };
   const label = preset || k !== 1 ? document.createElement('div') : null;
   if (label) {
@@ -39,10 +59,17 @@ export function attachPortraitCamera(renderer, search = globalThis.location?.sea
       mode = sport;
       if (k !== 1) renderer.setHostedFlatLanePitch(this.lanePitch);
       if (label && label.hidden === active()) label.hidden = !active();
+      panel?.update(mode, Boolean(active()), `${renderer.widthCssPx}x${renderer.heightCssPx}`);
     },
-    variant(sport) { return active() ? choice(sport) : null; },
+    variant(sport) {
+      if (!active()) return null;
+      if (!tune) return choice(sport);
+      const { y, z, pitch } = tune.values(sport);
+      return { y, z, pitch, tuned: true };
+    },
     dispose() {
       enabled = false;
+      panel?.dispose();
       if (k !== 1) renderer.setHostedFlatLanePitch(1);
       label?.remove();
       renderer.responsiveCameraFovDegrees = fit;
