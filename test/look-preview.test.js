@@ -24,3 +24,11 @@ test("simpler water changes only the Aqua sea shader", async () => {
     assert.notEqual(out, FS_BG); assert.ok(!out.includes("vec4 n2")); assert.ok(out.includes("gl_FragColor = vec4(w, 1.0);"));
   }
 });
+test("aa turns on headset smoothing for the session and restores the engine's afterwards", async () => {
+  class Layer { constructor(session, gl, options) { this.antialias = options.antialias; this.fixedFoveation = null; } }
+  globalThis.XRWebGLLayer = Layer;
+  const plain = { samples: 4 }; (await load("", "noaa")).useHeadsetSmoothing(plain)(); assert.equal(globalThis.XRWebGLLayer, Layer); assert.equal(plain.samples, 4);
+  const device = { samples: 4 }, end = (await load("?look=aa", "aa")).useHeadsetSmoothing(device), layer = new globalThis.XRWebGLLayer({}, {}, { antialias: false });
+  assert.equal(layer.antialias, true); assert.equal(device.samples, 1); layer.fixedFoveation = 1; assert.equal(layer.fixedFoveation, 0);
+  end(); assert.equal(device.samples, 4); delete globalThis.XRWebGLLayer;
+});

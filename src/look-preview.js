@@ -1,11 +1,12 @@
 // @ts-check
 // REVIEW PREVIEW ONLY (aerobeat-web-assembly-cg4q6), never installed on Latest.
 // ?look=water  simpler water in the Aqua theme     ?look=rim  score cards without the glass rim in VR songs
+// ?look=aa  the headset's own edge smoothing instead of the engine's (foveation held at 0)
 // ?look=water,rim  both     ?look=nohud  no score display in VR songs (headset measuring only)
-const LOOKS = Object.freeze(["water", "rim", "nohud"]);
+const LOOKS = Object.freeze(["water", "rim", "nohud", "aa"]);
 const looks = new Set((new URLSearchParams(globalThis.location?.search ?? "").get("look") ?? "").split(",").filter(name => LOOKS.includes(name)));
 /** Times each look acted, so a run can prove it took effect. */
-const counts = { water: 0, rim: 0, nohud: 0 };
+const counts = { water: 0, rim: 0, nohud: 0, aa: 0 };
 if (looks.size) /** @type {any} */ (globalThis).__look = { looks: [...looks], counts };
 
 /** Aqua's sea shader with one noise read, a flat sky reflection and no sparkle. Other shaders pass unchanged.
@@ -45,4 +46,24 @@ export function applyScoreLook(parts) {
     if (rim?.enabled) { rim.enabled = false; counts.rim++; }
   }
   return false;
+}
+
+/** ?look=aa: the headset layer smooths edges itself, so the engine draws straight into it without its own 4x buffers.
+ * Returns what to call when the session ends. @param {any} device */
+export function useHeadsetSmoothing(device) {
+  const Layer = /** @type {any} */ (globalThis).XRWebGLLayer;
+  if (!looks.has("aa") || !Layer) return () => {};
+  const samples = device.samples;
+  /** @type {any} */ (globalThis).XRWebGLLayer = class extends Layer {
+    constructor(/** @type {any} */ session, /** @type {any} */ gl, /** @type {any} */ options) {
+      super(session, gl, { ...options, antialias: true });
+      device.samples = 1;
+      const layer = /** @type {any} */ (this);
+      try { layer.fixedFoveation = 0; } catch { /* not supported */ }
+      // The game asks for full foveation, which only takes effect on this path and would blur the outer view.
+      Object.defineProperty(layer, "fixedFoveation", { configurable: true, get: () => 0, set() {} });
+      if (layer.antialias) counts.aa++;
+    }
+  };
+  return () => { device.samples = samples; };
 }

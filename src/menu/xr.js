@@ -22,6 +22,7 @@ import { prepareXrResolution } from "./xr-startup.js";
 import { createXrStartupGuard } from "../integration/xr-startup-guard.js";
 import { installXrDebug } from "./xr-debug.js";
 import { batchXrHandPoses } from "./xr-hand-batch.js";
+import { useHeadsetSmoothing } from "../look-preview.js";
 
 /**
  * @typedef {Object} XrPointerHit
@@ -156,11 +157,12 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, drawRay, equip
       clearStartup(); settleEntry(error instanceof Error ? error : new Error(String(error))); xr.end();
     }
   };
+  const endHeadsetSmoothing = useHeadsetSmoothing(device);
   const onXrEnd = () => {
     clearStartup(); nativeEntry = null; settleEntry(new Error("XR entry ended before its first rendered frame"));
     mode = null;
     if (!presenting) return;
-    presenting = false; rays.clear(); cancelDrags(); primary = null; hit = null; hands.setRay(null); afterSelect = [];
+    presenting = false; endHeadsetSmoothing(); rays.clear(); cancelDrags(); primary = null; hit = null; hands.setRay(null); afterSelect = [];
     flatPending = !restoreFlat; onEnd(restoreFlat); restoreFlat = true; emit();
   };
   // WebXR "select" (trigger or pinch released) is a user activation on Quest: work queued with
