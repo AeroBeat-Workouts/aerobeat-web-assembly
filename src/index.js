@@ -5260,10 +5260,15 @@ export class AeroGame extends HTMLElement {
       }
       const board = event.completed ? this.songLeaderboard : null;
       const ranked = board?.rankable && this.songAward?.songRankable;
-      const submission = ranked || board?.playlist ? Object.freeze({ ...event, song: board.song ?? `${board.provider}:${board.id}`,
+      const finish = ranked || board?.playlist ? Object.freeze({ ...event, song: board.song ?? `${board.provider}:${board.id}`,
         ...(board.playlist ? { playlist: board.playlist } : {}), context: board.context,
         partial: false, completionId: board.completionId ?? crypto.randomUUID(),
         ...(ranked ? { leaderboard: { id: board.id } } : {}) }) : event;
+      // Workout history (bfbg.50): every song of a host run, finished or not, names its run and
+      // playlist. completionId stays the per-song finish ID the song board dedupes on.
+      const run = this.songLeaderboard, runPlaylist = run?.runPlaylist && !finish.playlist ? run.runPlaylist : null;
+      const submission = run?.runId || runPlaylist ? Object.freeze({ ...finish, ...(run?.runId ? { runId: run.runId } : {}),
+        ...(runPlaylist ? { playlist: runPlaylist } : {}) }) : finish;
       this.lastAthletePlayEvent = submission;
       const pending = Promise.resolve(api.postPlay(submission)).catch((error) => console.warn("Athlete activity:", error instanceof Error ? error.message : String(error)));
       // History also waits for stopped tracks and completed ones without a ranked score.
@@ -5290,10 +5295,14 @@ export class AeroGame extends HTMLElement {
   setAthleteWeight(kg) { this.athleteWeightKg = Number.isFinite(kg) ? kg : undefined; }
 
   /** A standalone playlist records private completion even when ranking is disabled.
-   * @param {{id:string, provider?:string, context:string, rankable?:boolean, song?:string, playlist?:string, completionId?:string}|null} board */
+   * runId/runPlaylist (workout history): the host run's ID and playlist, sent on every song_play of the
+   * run, finished or not; they never replace the song finish's completionId or a standalone playlist.
+   * @param {{id:string, provider?:string, context:string, rankable?:boolean, song?:string, playlist?:string, completionId?:string, runId?:string, runPlaylist?:string}|null} board */
   setSongLeaderboard(board) {
     this.nextSongLeaderboard = board?.id ? { id: board.id, provider: board.provider ?? 'beatsaver', context: board.context, rankable: board.rankable !== false,
-      song: board.song, playlist: board.playlist, completionId: board.completionId } : null;
+      song: board.song, playlist: board.playlist, completionId: board.completionId,
+      ...(typeof board.runId === 'string' && board.runId ? { runId: board.runId } : {}),
+      ...(typeof board.runPlaylist === 'string' && board.runPlaylist ? { runPlaylist: board.runPlaylist } : {}) } : null;
   }
 
   /** Host playlist option for the next Play: 'auto' or 1..5 (Easy..ExpertPlus), returns effective value.
