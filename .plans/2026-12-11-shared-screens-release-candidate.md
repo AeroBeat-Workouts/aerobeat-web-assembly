@@ -2,7 +2,9 @@
 
 **December 29, 1:52 PM ET — #2505 test changes integrated.** Fresh independent review confirmed the real bookmark helper, stronger call-order check and exact supplier stamp. With bb75’s corrected GO, menu-integration advanced from c65bdc002 to 4a8787f45 (18 tests only). No install. Latest remains c65bdc002. Signed Boxing #2441 remains the #1380 gate. Main received only the #2588 website classification at dbd6f166b.
 
-**Follow-up igem7 — reconcile main, not approved for execution.** Main 28fa0a882 lacked 16 of 18 test targets. Neither remaining patch applied. The branches differ in 185 source files. Refresh tips, inventory unique work with owners, then reconcile in isolation from main. Preserve review pages and board data. Review conflicts and supplier pins, run affected tests and local build flows, and run the full suite with #1661 and #2506 inputs. Obtain explicit merge approval before advancing main. Verify the remote without force-pushing or deploying.
+**2:06 PM ET — Private cg4q6 builds only.** Delivered df4b608aa (rNccC_Vr) and measuring build 7b3915875 (D1KawfGg) to 9d8e on Chip. Both used UI 2198273, gameplay d30dbe1e and renderer d034f5e. Each passed 75/75 XR tests and 355/355 transferred file checks. Internal scratch copies removed. No headset result claimed. Never install either build. Logs: .review/cal28dm/cg4df29.log and cg4measure29.log.
+
+**Follow-up igem7 #2590 — reconcile main, not approved for execution.** Main 28fa0a882 lacked 16 of 18 test targets. Neither remaining patch applied. The branches differ in 185 source files. Refresh tips, inventory unique work with owners, then reconcile in isolation from main. Preserve review pages and board data. Review conflicts and supplier pins, run affected tests and local build flows, and run the full suite with #1661 and #2506 inputs. Obtain explicit merge approval before advancing main. Verify the remote without force-pushing or deploying.
 
 **December 29, 1:35 PM ET — Moto passed on Latest.** Keep 0ruxr #1380 open for 4e22’s separately authorized signed webcam Boxing #2441 (Miss/Good/Great and verified sign-out). The earlier run paused before grades. No retry or self sign-in.
 
