@@ -1,6 +1,10 @@
 # Mouse and touch workouts — l2ip5 / #2540
 
-In progress. Derrick approved December 28 at 2:29 PM ET. Owner and acceptance tracker: pico/session-4e2252c4-e0db-4ca7-acbe-f683be732275. Base: 698e1003. Coordinator GO at 7:51 PM ET for a separate Latest Game step. Integration Lead 81cf owns staging checks and installation. Next: repeat mouse Right and Left, touch split and one arm on the installed pin. Check direct Home without warning or calibration, scoring, Pause, Resume, visible HUD and new hits after Resume. No deployment by this Lead.
+Complete on Latest Game, December 28 at 8:10 PM ET. Derrick approved at 2:29 PM ET. Owner and acceptance tracker: pico/session-4e2252c4-e0db-4ca7-acbe-f683be732275. Coordinator GO at 7:51 PM ET. Integration Lead 81cf installed Assembly 9019815b2, UI 5078723, contracts 3356d2c4 and gameplay 9319f08a.
+
+Installed CYQYgmpj passed 4/4 Guest journeys with a silent synthetic chart. Mouse Right and Left, portrait split touch and touch Right reached Home without warning or calibration, then scored 7, 6, 6 and 7 hits respectively. Zero camera calls. Mouse Left and touch Right paused and resumed with visible HUD and 5 and 4 new hits respectively. Touch was Android-emulated Chromium, not a physical phone. Chip slot 2 admission 0.04, samples 0.04–1.43. See `.review/webcam27/pointer-CYQYgmpj/` and `pointer-installed-CYQYgmpj.log` for post-resume hits.
+
+Staged CYQYgmpj passed 2/2 on Chip slot 2 at 8:06 PM ET. Mouse Left and portrait touch Right both regained the score panel and Pause button. Both scored new hits at 11, 12, 13 and 14 seconds with no camera requests. Admission 0.11, samples 0.11–0.42. See `.review/webcam27/pointer-stage-CYQYgmpj/`. Latest Game served the identical script (SHA-256 a38bfeda6db5617d1f0ebb30b83d62082fcd24dce00cde7b9367a174d9733465) at 8:08 PM ET. Physical rapid-tap follow-up: laghs / #2562.
 
 Fresh workout QA 1fe5b194-495e-469a-b039-2b62ac60f7f8 reviewed all 11 local traces and representative game screenshots. GO with follow-ups: rapid taps (laghs) and HUD return after Resume. The first Right resumed frame was too early to establish HUD return. No product change requested.
 
