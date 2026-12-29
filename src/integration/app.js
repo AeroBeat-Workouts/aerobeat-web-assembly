@@ -36,6 +36,7 @@ import { DAILY_SWAPPED_TEXT, captionCanvas, cardCanvas, createInbox, inboxItem, 
 import { createAuth } from "./auth.js";
 import { createMyMusic, readView, toMusicPlaylist } from "./my-music.js";
 import { deviceRecent, recentKey, rememberRecent } from "./device-recent.js";
+import { createBookmarkSync } from "./bookmark-sync.js";
 import { DAILY_RETRY_MS, DAILY_WAIT_MS, GUEST, LAST_ACCOUNT_KEY, offlineCover, offlineCoverUrls, offlineKey, offlineWorkouts, playableOffline, rememberOffline, saveOfflineCover, songStored } from "./offline-workouts.js";
 import { createMusicKit } from "./my-music-kit.js";
 import { HELP_COPYRIGHT_PATH } from "./dmca-ui.js";
@@ -78,7 +79,7 @@ import { renderOnboardingV2, ONBOARDING_V2_ROUTES } from "./onboarding-v2.js";
 import { accountSummarySpec } from "./round5-primary.js";
 import { ISSUE_CHOICES, playlistIssueContext, issueFormUrl } from "./round5-issue.js";
 import { createActorPreview } from "@aerobeat/web-renderer/avatar-preview";
-import { renderRemovedPlaylistV2, renderDestinationV2, renderAudioV2, renderAvatarV2, renderIconV2, renderSettingsV2, renderSettingsFriendsV2, renderFriendsV2, renderAccountV2, renderOptionsV2, renderCameraMenuControlsV2, renderMoreV2, renderInfoAboutV2 } from "./settings-v2.js";
+import { renderRemovedPlaylistV2, renderDestinationV2, renderAudioV2, renderAvatarV2, renderIconV2, renderSettingsV2, renderSettingsFriendsV2, renderFriendsV2, renderAccountV2, renderHistoryV2, renderOptionsV2, renderCameraMenuControlsV2, renderMoreV2, renderInfoAboutV2 } from "./settings-v2.js";
 import thirdPartyLicensesUrl from "../../THIRD_PARTY_LICENSES.txt?url";
 import thirdPartyLicensesText from "../../THIRD_PARTY_LICENSES.txt?raw";
 import { renderPrivacyV2, renderThemesV2 } from "./utilities-v2.js";
@@ -94,6 +95,8 @@ import { leaderboardBoard, leaderboardRun } from './leaderboard-run.js';
 import { boardChoices, createSongBoards, songBoard } from './song-boards.js';
 import { readScore } from './score-read.js';
 import { completedWorkout, workoutBoard } from "./workout-result.js";
+import { runSummary } from "./workout-history.js";
+import { createHistoryController } from "./workout-history-v2.js";
 import { workoutGrade } from "@aerobeat/web-ui/screens";
 const sessionBoards = new Map();
 function boardKey(playlist) {
@@ -316,6 +319,19 @@ function backgroundRead(path, send = () => auth.api.request(path), options = {})
 const readNow = (path, send = () => auth.api.request(path)) => background.now(`${auth.athlete?.athleteId} ${path}`, send);
 /** The public site, for "Learn more" and message links (the review page may run on another origin). */
 const SITE = "https://www.aerobeat-workouts.com";
+// Bookmarks are kept on the account (8ok2); this browser's copy is a per-athlete cache.
+const bookmarkSync = createBookmarkSync({ storage: pickerStorage, owner: () => auth.athlete?.athleteId,
+  // A toggle is sent at once; the list read and the one-time upload wait in the background queue.
+  request: (path, o) => o?.method === 'PUT' || o?.method === 'DELETE' ? auth.api.request(path, o)
+    : backgroundRead(path, () => auth.api.request(path, o), { priority: 5 }) });
+/** Upload this browser's bookmarks once, then show the account's list (sign-in or the first menu load). */
+function syncBookmarks() {
+  const owner = musicIdentity();
+  if (!owner || auth.athlete?.ageRequired) return;
+  void bookmarkSync.load(owner).then(changed => {
+    if (changed && musicIdentity() === owner && ["library", "archive", "for-you", "preview"].includes(vertical.route)) refreshRound5();
+  });
+}
 // My Music uses the shared glass host lazily (kitHost is initialized later, once the menu is ready).
 const musicIdentity = () => auth.signedIn ? auth.athlete?.athleteId : null;
 // The input chooser already calls showRound5 during switcher.show().
@@ -594,7 +610,7 @@ function hideGameControls() {
 
 function bindRound5(m) {
   round5Host = createRound5Host({ menu: m, pc, makeSharedKit: createMenuKit,
-    sharedRoutes: ["home", "weekly-goal", "preview", "station", "search", "removed", "sign-in", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info", "playing", "paused", "between", "results", "library", "archive", "for-you", ...ONBOARDING_V2_ROUTES] });
+    sharedRoutes: ["home", "weekly-goal", "preview", "station", "search", "removed", "sign-in", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info", "history", "playing", "paused", "between", "results", "library", "archive", "for-you", ...ONBOARDING_V2_ROUTES] });
   const host = round5Host;
   let lastStatus = '';
   m.surroundings = bindHostedSurroundings({ menu: m, game, entitled: paidWorkoutAccess,
@@ -614,7 +630,7 @@ function bindRound5(m) {
     () => {
       if (state.mode !== "menu") return;
       if (!m.xr.active && host.screen?.reframe?.()) return;
-      if (["home", "weekly-goal", "preview", "station", "search", "removed", "sign-in", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info", "results", "library", "archive", "for-you"].includes(host.route)) showRound5(host.route);
+      if (["home", "weekly-goal", "preview", "station", "search", "removed", "sign-in", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info", "history", "results", "library", "archive", "for-you"].includes(host.route)) showRound5(host.route);
       else if (ONBOARDING_V2_ROUTES.includes(host.route)) host.screen?.update();
     });
   let nativeScreen = m.screen?.id, cameraFrameAt = 0, gameplayService = null, offGameplay = null, tornDown = false, syncedGameplay;
@@ -969,13 +985,20 @@ async function beginPausedCalibration(run = state.run, map = run?.map) {
   const intent = { run, map, menu, host: round5Host, preparing: true, saving: false, closing: false };
   flatUi.calibration = intent; flatUi.busy = true;
   const route = run.xr ? "setup-vr" : "setup-webcam";
-  intent.host.show(route, (kit) => (kit.paintBudget = null, renderOnboardingV2(kit, route, pausedCalibrationView(intent), {
-    back: () => { void closePausedCalibration(intent); },
-    // Completion is native-driven; the common view cannot skip the measured hold.
-    continue: () => pollPausedCalibration(), enterVr: () => pollPausedCalibration(),
-  })));
+  intent.host.show(route, (kit) => {
+    kit.paintBudget = null;
+    return renderOnboardingV2(kit, route, pausedCalibrationView(intent), {
+      back: () => { void closePausedCalibration(intent); },
+      // Completion is native-driven; the common view cannot skip the measured hold.
+      continue: () => pollPausedCalibration(), enterVr: () => pollPausedCalibration(),
+    });
+  });
   game.setHostedXrHudVisible(false);
   try {
+    // Frozen notes can sit closer than any menu plate. Hide only the playfield
+    // while recalibrating, not the environment, camera, or shared UI.
+    const field = !run.xr && game.graph?.renderer?.gameplayRoot;
+    if (field?.enabled) { intent.hiddenField = field; field.enabled = false; }
     calibrationProfile.clearMode(run.xr ? "xr" : "webcam");
     calibrationUi.complete = false; calibrationUi.savedCommit = null;
     game.setWebcamCalibrationCaptureEnabled(!run.xr);
@@ -987,6 +1010,7 @@ async function beginPausedCalibration(run = state.run, map = run?.map) {
 async function closePausedCalibration(intent, error = null, returnToPause = true) {
   if (flatUi.calibration !== intent || intent.closing) return;
   intent.closing = true;
+  if (intent.hiddenField && intent.hiddenField === game.graph?.renderer?.gameplayRoot) intent.hiddenField.enabled = true;
   game.setWebcamCalibrationCaptureEnabled(false);
   try { await game.cancelPausedBodyCalibration(); }
   catch (failure) { error ??= failure; }
@@ -1009,7 +1033,8 @@ function pollPausedCalibration() {
   catch (error) { void closePausedCalibration(intent, error); return; }
   if (snapshot.status === "cancelled") { void closePausedCalibration(intent, new Error("Calibration was interrupted.")); return; }
   if (snapshot.source !== (intent.run.xr ? "xr" : "webcam")) { void closePausedCalibration(intent, new Error("Calibration input changed.")); return; }
-  intent.host.update({ ...pausedCalibrationView(intent), progress: snapshot.progress ?? null });
+  const frame = intent.run.xr ? null : game.getBodyTrackingSnapshot().feed;
+  intent.host.update({ ...pausedCalibrationView(intent), frame, progress: snapshot.progress ?? null });
   if (snapshot.status !== "measured" || !snapshot.measuredProfile || intent.saving) return;
   game.setWebcamCalibrationCaptureEnabled(false);
   // Browser-local only, just like Setup; never adopt a restored or cached candidate.
@@ -1039,9 +1064,7 @@ async function flatGameCommand(command) {
   if (!["pause", "resume"].includes(command) || !gameRunActive(run, map) || flatUi.busy || run.exiting || run.preparation ||
       typeof game[command] !== "function" || (command === "resume" ? session?.state !== "paused_manual" : !["playing", "countdown"].includes(session?.state))) return;
   flatUi.busy = true;
-  // Retire pause targets immediately; wait for native Resume before displaying a number.
-  if (command === "resume") showFlatGameplay("paused", { ...flatUi.view, busy: true, resumeCountdown: { label: null, progress: 0 } });
-  else round5Host.update({ ...flatUi.view, busy: true });
+  round5Host.update({ ...flatUi.view, busy: true });
   try {
     // Public actions return their authoritative full snapshot once. The frame
     // path consumes only native lightweight HUD + observed session snapshots.
@@ -1054,7 +1077,7 @@ async function flatGameCommand(command) {
     if (gameRunActive(run, map)) { flatUi.busy = false; say(`Could not ${command}: ${message(error)}`); syncFlatGameplay(flatUi.session); }
   } finally { if (state.run === run && run?.map === map) flatUi.busy = false; }
 }
-function showXrCountdown() {
+function showLaneCountdown() {
   const view = flatGameView(), fromPlaying = round5Host.route === "playing";
   // The next song's score is not live until it starts: show its opening values, not blanks.
   if (state.run.preparation && view.score === undefined) Object.assign(view, { score: 0, combo: 0, multiplier: "x1", positionSec: 0, durationSec: state.run.map.seconds });
@@ -1071,12 +1094,11 @@ function syncBetween(gameplay) {
   const session = gameplay?.session, countdown = gameplay?.countdown;
   const counting = session?.state === "countdown";
   if (!counting && !["calibrating", "paused_tracking"].includes(session?.state)) return false;
+  // Native safety still pauses the clock. Leave the webcam athlete's HUD in place.
+  if (!counting && !run.xr && vertical.input === 'webcam') return false;
   const value = counting && typeof countdown?.value === "number" && Number.isFinite(countdown.value) && countdown.value >= 0 ? countdown.value : undefined;
-  const resumeCountdown = playCountdown(gameplay, flatUi.view?.resumeCountdown);
-  if (resumeCountdown) {
-    // Starts and XR resumes use the lane sign, not a second pause plate.
-    if (run.xr || countdown.reason === 'initial_start') showXrCountdown();
-    else showFlatGameplay("paused", { ...flatGameView(), busy: true, resumeCountdown });
+  if (playCountdown(gameplay)) {
+    showLaneCountdown();
     return true;
   }
   const outgoing = run.songs.findLast((song, i) => (song.index ?? i) === run.position - 1 && song.map?.id === run.queue[run.position - 1]?.id);
@@ -1096,8 +1118,8 @@ function syncFlatGameplay(gameplay = flatUi.session) {
   if (gameplay !== undefined) flatUi.session = gameplay;
   // The lane sign can render the first digit before the start promise resolves.
   // Retire the preparation card on that frame, without ending preparation.
-  if (state.run.preparation && gameplay?.countdown?.reason === 'initial_start' && playCountdown(gameplay)) {
-    showXrCountdown();
+  if (state.run.preparation && playCountdown(gameplay)) {
+    showLaneCountdown();
     return;
   }
   // Store actual readiness during preparation, without replacing its owned card.
@@ -1993,7 +2015,7 @@ function selectPlaylist(playlist, initialSongId = null) {
   if (playlist.removed) return openRemovedPlaylist(playlist);
   if (vertical.playlist !== playlist) vertical.songAudioPreview?.stop();
   void loadStoredLevels(playlist);
-  vertical.previewReturn = ["search", "library", "archive", "for-you"].includes(vertical.route) ? vertical.route : "home";
+  vertical.previewReturn = ["search", "library", "archive", "for-you", "history"].includes(vertical.route) ? vertical.route : "home";
   // Provider and difficulty are paired session choices, not navigation defaults.
   vertical.charts ??= 'aerobeat';
   vertical.playlist = playlist; vertical.previewOrder = undefined; vertical.songEdits = undefined; vertical.page = 0; vertical.error = "";
@@ -2580,10 +2602,12 @@ function showRound5(route, supplied = null, actions = null) {
     if (input === "vr") calibrationUi.autoReturn = true;
     route = input === "vr" ? "setup-vr" : input === "webcam" ? "setup-webcam" : "setup";
   }
-  if (!["home", "weekly-goal", "preview", "station", "search", "removed", "sign-in", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info", "results", "library", "archive", "for-you", ...ONBOARDING_V2_ROUTES].includes(route)) {
+  if (!["home", "weekly-goal", "preview", "station", "search", "removed", "sign-in", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info", "history", "results", "library", "archive", "for-you", ...ONBOARDING_V2_ROUTES].includes(route)) {
     say(`Could not open ${route}: this page is not available.`);
     return false;
   }
+  // bfbg.50: Workout history is the signed-in athlete's own; signed out, Account offers sign-in.
+  if (route === "history" && !auth.athlete?.athleteId) { void showAccountPlace(); return; }
   background.hurry(route);
   if (route === "home") {
     offlineOpening.store();
@@ -2835,12 +2859,17 @@ function showRound5(route, supplied = null, actions = null) {
             if (current() && id === playlist.id && !auth.athlete) void showAccountPlace();
           } : !savedKey ? undefined : (id, saved) => {
             if (!current() || id !== playlist.id || savedKey !== bookmarkKey(playlist) || typeof saved !== 'boolean') return;
-            try {
-              const storage = pickerStorage();
-              if (saved) storage.setItem(savedKey, bookmarkValue(playlist));
-              else storage.removeItem(savedKey);
-            } catch { say("Couldn't update this bookmark. Please try again."); return; }
+            // The cache changes at once; the account follows, and a refused change is undone.
+            let sent;
+            try { sent = bookmarkSync.toggle(savedKey, saved, bookmarkValue(playlist)); }
+            catch { say("Couldn't update this bookmark. Please try again."); return; }
             refreshRound5();
+            const owner = auth.athlete?.athleteId;
+            void sent.then(ok => {
+              if (ok || auth.athlete?.athleteId !== owner) return;
+              say("Couldn't update this bookmark. Please try again.");
+              refreshRound5();
+            });
           },
           onBoardAudience(tab) {
             if (!current() || vertical.boardAudience === tab) return;
@@ -2907,7 +2936,7 @@ function showRound5(route, supplied = null, actions = null) {
       });
       return screen;
     }
-    else if (["removed", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info"].includes(route)) {
+    else if (["removed", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info", "history"].includes(route)) {
       const navigation = {
         home: () => showRound5("home"), search: () => showRound5("search"), library: () => legacyPlace("library"),
         ...destinations, friends: () => showRound5("friends"), account: () => { void showAccountPlace(); }, settings: () => showRound5("settings"), calibrate: requestRecalibration,
@@ -3055,6 +3084,20 @@ function showRound5(route, supplied = null, actions = null) {
         terms: () => openSettingsDocument("/legal/terms/"),
         fullPolicy: () => openSettingsDocument("/legal/privacy/"),
       });
+      else if (route === "history") {
+        // bfbg.50: a visit from Account starts fresh; returning from Preview keeps the loaded pages.
+        const owner = auth.athlete?.athleteId;
+        if (supplied?.fresh || vertical.history?.owner !== owner) {
+          const isCurrent = () => vertical.route === "history" && Boolean(round5Host?.active) && auth.athlete?.athleteId === owner && vertical.history?.controller === controller;
+          const controller = createHistoryController({ request: (path, options) => auth.api.request(path, options), isCurrent,
+            refresh: () => round5Host.update(menuIdentityView({})), say, timeZone: browserTimeZone,
+            catalogPlaylist: id => historyCatalog().find(p => p?.id === id), openPlaylist: id => { void openHistoryPlaylist(id); },
+            onRemoved: () => { vertical.progressReads = null; void refreshHomeWeek(); } });
+          vertical.history = { owner, controller };
+          queueMicrotask(() => { if (isCurrent()) void controller.load(); });
+        }
+        screen = renderHistoryV2(kit, menuIdentityView({}), { ...navigation, back: () => { void showAccountPlace(); } }, vertical.history.controller);
+      }
       else if (route === "settings-friends") {
         const owner = dataAccountId();
         let mounted = true;
@@ -3245,6 +3288,7 @@ function onItem(item) {
   if (item.screen === "settings" && data?.action === "account") { void showAccountPlace(); return; }
   if (item.screen === "account" && data?.action === "profile-icon") { void openIconPicker(); return; }
   if (item.screen === "account" && data?.action === "profile-avatar") { showRound5("avatar"); return; }
+  if (item.screen === "account" && data?.action === "workout-history") { showRound5("history", { fresh: true }); return; }
   if (item.screen === "account" && data?.action === "birthday") { void editBirthday(); return; }
   if (item.screen === "account" && data?.action === "weight") { void editWeight(); return; }
   if (item.screen === "account" && data?.action === "sms") { void openSms(); return; }
@@ -3429,11 +3473,11 @@ async function playSong(run) {
   // Between, Playing and Pause share all queue covers for the workout.
   const commitCovers = state.coverCache?.beginRoute();
   const coversReady = state.coverCache?.prepareWorkout?.(run.queue);
-  // A prepared swap can mount the incoming HUD immediately. Only native XR
-  // draws countdown digits. Keep progress available if startup stalls.
+  // A prepared swap can mount the incoming HUD immediately. The lane sign
+  // draws native countdown digits. Keep progress available if startup stalls.
   if (run.xr && run.downloaded && nextSong.ready(run, map)) {
     preparation.handoffUntil = performance.now() + 1000;
-    showXrCountdown();
+    showLaneCountdown();
   } else refreshSongPreparation();
   commitCovers?.();
   const via = run.playlist === content.playlistOfTheDay && content.sources?.playlistOfTheDay === "api-daily" ? "daily" : "playlist";
@@ -3546,8 +3590,12 @@ async function playLibrarySong(run, selection, options, check, recipe = run.reci
   const eligible = run.purpose === 'play' && songId &&
     (run.guest ? !auth.athlete || run.accountUnknown : auth.athlete && run.calorieOwner === dataAccountId());
   const single = run.workout?.singleSong && run.completionId && run.workoutOwner === auth.athlete?.athleteId;
+  // bfbg.50: every song of a signed-in run names the run (its playlist completionId) and playlist for
+  // Workout history, separately from the per-song completionId the song board dedupes on.
+  const inRun = run.completionId && run.workoutOwner === auth.athlete?.athleteId && !run.playlist.station;
   game.setSongLeaderboard?.(eligible ? { id: songId, provider: run.map.provider, context: 'workout',
-    ...(single && { song: run.workout.id, playlist: run.workout.id, completionId: run.completionId }) } : null);
+    ...(single && { song: run.workout.id, playlist: run.workout.id, completionId: run.completionId }),
+    ...(inRun && { runId: run.completionId, ...(isApiPlaylist(run.playlist) && { runPlaylist: run.playlist.id }) }) } : null);
   options.onProgress({ phase: "Starting workout" });
   const station = run.purpose === "play" ? run.playlist.station : undefined;
   if (station) {
@@ -3730,7 +3778,9 @@ function backToMenu() {
     } : undefined;
     const finish = sameOwner && !playlist.station && (!playlist.singleSong || workout) ? apiContent.playlistFinished(playlist, { partial, points, durationSec,
       ...(awards && { awards }),
-      ...(workout && { leaderboard: leaderboardRun({ ...run, playlist }), completionId: run.completionId }) }) : undefined;
+      ...(workout && { leaderboard: leaderboardRun({ ...run, playlist }), completionId: run.completionId,
+        // bfbg.50 Workout history row: the same Results summary Playlist Complete shows.
+        run: runSummary(result, { mode: run.recipe?.musicalVariants?.mode, input: run.xr ? "vr" : vertical.pointerMode ?? "webcam" }) }) }) : undefined;
     // Home needs both the playlist credit and the song's points and calories.
     const pending = run.songPending ? Promise.all([finish, run.songPending]).then(([status]) => status) : finish;
     if (sameOwner) rememberOfflineRun(run);
@@ -4012,6 +4062,7 @@ async function applyAthlete(finish = null) {
   void checkOffline();
   completion.reset(musicIdentity());
   if (historyRoutes.includes(vertical.route) && !auth.athlete?.ageRequired) completion.ensure(musicIdentity());
+  syncBookmarks();
   if (vertical.lastWorkout && vertical.lastWorkout.owner !== musicIdentity()) {
     vertical.lastWorkout = null;
     vertical.searchController?.dispose(); vertical.searchController = null;
@@ -4147,6 +4198,8 @@ async function showAccountPlace() {
     // bfbg.47: icon and avatar sit in Profile beside the name and handle (moved from Settings for signed-in athletes).
     rows: [{ id: "profile-icon", category: "profile", label: "Icon", sub: "Your picture beside your name", value: "Change ›" },
       { id: "profile-avatar", category: "profile", label: "Avatar", sub: "How you look in the lobby", value: "Change ›" },
+      // bfbg.50: every finished workout, with removal.
+      { id: "workout-history", category: "profile", label: "Workout history", sub: "Your past workouts and their results", value: "›" },
       { id: "birthday", category: "personal", label: "Birthday", sub: "Age band and optional month/day", value: "Edit ›" },
       { id: "weight", category: "personal", label: "Weight", sub: "Private. Improves calorie estimates.", value: weightRowValue(savedWeight()) },
       { id: "invite", category: "friends", label: "Invite friends", sub: `Friend code ${profile?.code ?? "—"} · their first month of Pro is free`, value: "Share ›" },
@@ -4928,6 +4981,16 @@ async function playSimilar(id) {
     if (!playlist || playlist.removed || !playlist.maps.length) { say("That playlist is not available right now."); return; }
     selectPlaylist(playlist);
   } catch (error) { if (current()) say(`Could not load the playlist (${message(error)}).`); }
+}
+
+/** Playlists this page already knows, for Workout history rows (title, hover songs, Preview). */
+function historyCatalog() {
+  return [content.playlistOfTheDay, ...content.recommended, ...priorDailies(content), ...state.premium.archive, ...state.premium.forYou.map((entry) => entry.playlist)];
+}
+/** Workout history Open: the playlist's Preview, as its album art in Search opens it. @param {string} id */
+function openHistoryPlaylist(id) {
+  const known = historyCatalog().find((p) => p?.id === id && p.maps?.length);
+  return known ? selectPlaylist(known) : playSimilar(id);
 }
 
 /** A removed library song: its card and "Learn more". @param {Record<string, any>} song */

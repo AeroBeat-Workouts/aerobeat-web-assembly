@@ -209,7 +209,7 @@ test('hosted XR system menu pauses without losing calibration or auto-resuming',
   assert.equal(pauses, 1);
 });
 
-test('hosted webcam sends native song start digits to the lane sign, not resume or recovery', t => {
+test('hosted webcam sends start, resume and tracking recovery digits to the lane sign', t => {
   const { host, graph, game, renders } = harness(t);
   Object.assign(host, { hostedFlat: {}, sessionInputKind: 'camera', xrPresentation: null });
   const snapshot = game.getSnapshot();
@@ -219,9 +219,9 @@ test('hosted webcam sends native song start digits to the lane sign, not resume 
       const countdown = { reason, value, timestampMs: (3 - value) * 1000 };
       const gameplay = { getSnapshot: () => ({ ...snapshot, session, countdown }) };
       host.renderGameplay({ ...graph, gameplay }, []);
-      assert.deepEqual(renders.at(-1).frame.signCountdown, reason === 'initial_start' ? {
+      assert.deepEqual(renders.at(-1).frame.signCountdown, {
         label: String(value), stepAt: countdown.timestampMs, progress: (3 - value) / 3
-      } : undefined);
+      });
     }
     host.renderGameplay(graph, []);
     assert.equal(renders.at(-1).frame.signCountdown, undefined);
@@ -237,7 +237,7 @@ test('hosted VR sends native start and resume digits to the lane sign only durin
       const countdown = { reason, value, timestampMs: (3 - value) * 1000 };
       const gameplay = { getSnapshot: () => ({ ...snapshot, session: { ...snapshot.session, state: 'countdown' }, countdown }) };
       host.renderGameplay({ ...graph, gameplay });
-      assert.deepEqual(renders.at(-1).frame.signCountdown, reason === 'tracking_resume' ? undefined : {
+      assert.deepEqual(renders.at(-1).frame.signCountdown, {
         label: String(value), stepAt: countdown.timestampMs, progress: (3 - value) / 3
       });
     }

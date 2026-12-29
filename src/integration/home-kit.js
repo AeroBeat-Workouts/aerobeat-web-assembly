@@ -17,7 +17,7 @@ export function attachSharedMenuFraming(menu, host, isMenuVisible, refresh) {
   const offMenu = attachMenuFraming(menu, {
     get current() { return host.active ? host.route : null; },
     refresh,
-  }, { isMenuVisible, framedScreens: new Set(['home', 'weekly-goal', 'preview', 'station', 'results', 'search', 'library', 'create', 'lobby', 'recordings', 'archive', 'for-you', 'settings', 'audio', 'avatar', 'icon', 'achievements', 'multiplayer', 'settings-rewards', 'settings-more', 'settings-friends', 'privacy-policy', 'info', 'friends', 'account', 'options', 'privacy', 'themes', 'camera-menu-controls', ...ONBOARDING_V2_ROUTES]) });
+  }, { isMenuVisible, framedScreens: new Set(['home', 'weekly-goal', 'preview', 'station', 'results', 'search', 'library', 'create', 'lobby', 'recordings', 'archive', 'for-you', 'settings', 'audio', 'avatar', 'icon', 'achievements', 'multiplayer', 'settings-rewards', 'settings-more', 'settings-friends', 'privacy-policy', 'info', 'history', 'friends', 'account', 'options', 'privacy', 'themes', 'camera-menu-controls', ...ONBOARDING_V2_ROUTES]) });
   const ctx = menu.context, camera = ctx.camera;
   const scratch = {};
   let placed = new Set();
@@ -27,7 +27,8 @@ export function attachSharedMenuFraming(menu, host, isMenuVisible, refresh) {
     part.root.setRotation(ctx.cameraRotation);
     part.root.setLocalScale(part.px, part.px, part.px);
   };
-  const overGameplay = () => host.route === 'paused' || host.route === 'between';
+  const overGameplay = () => host.route === 'paused' || host.route === 'between' ||
+    (host.route === 'setup-webcam' && !isMenuVisible() && !menu.hidden);
   function frameFlatUi() {
     // Keep disabled roots for flat restoration; XR owns placement until exit.
     if (menu.xr.active) return;

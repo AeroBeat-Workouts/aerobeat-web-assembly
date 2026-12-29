@@ -14,8 +14,7 @@ function fixture() {
   const gameplay = { session: { state: "paused_tracking", purpose: "play" }, safety: { ready: false, freshCalibrationRequired: true } };
   const tracking = { gameplayPaused: false, freshCalibrationRequired: false };
   const graph = { gameplay: { getSnapshot: () => gameplay }, input: { getSnapshot: () => ({ tracking }) } };
-  const game = Object.assign(new Native(), { graph, hostedFlat: {}, sessionStartRequested: true, menuOpen: false, lastCameraIdentity: "cam", latestPoseTimestampMs: 900,
-    webcamSongChange: { graph, cameraIdentity: "cam", waitingSinceMs: null } });
+  const game = Object.assign(new Native(), { graph, hostedFlat: {}, sessionStartRequested: true, menuOpen: false, lastCameraIdentity: "cam", latestPoseTimestampMs: 900 });
   return { game, gameplay, clock, tracking };
 }
 
@@ -25,25 +24,26 @@ test("the next playlist song keeps the camera hidden while it waits for a new me
   gameplay.session.state = "countdown"; gameplay.safety = { ready: true, freshCalibrationRequired: false }; game.latestPoseTimestampMs = clock.now;
   assert.equal(game.cameraPreviewForced(), false);
   gameplay.session.state = "paused_tracking"; gameplay.safety = { ready: false, freshCalibrationRequired: true };
-  assert.equal(game.cameraPreviewForced(), true, "losing the athlete in the countdown shows the camera at once");
+  assert.equal(game.cameraPreviewForced(), false, "losing the athlete during countdown preserves the world");
 });
 
 test("loading time before the song starts is not counted as waiting", () => {
   const { game, clock } = fixture();
   game.sessionStartRequested = false;
-  game.webcamSongChangeHeld(game.graph.gameplay.getSnapshot());
+  assert.equal(game.cameraPreviewForced(), false);
   clock.now += 60000; game.sessionStartRequested = true;
   assert.equal(game.cameraPreviewForced(), false);
 });
 
-test("camera help returns for an athlete out of view, a changed camera and a first song", () => {
-  const away = fixture();
-  assert.equal(away.game.cameraPreviewForced(), false);
-  away.clock.now += 3000; assert.equal(away.game.cameraPreviewForced(), true);
-  const swapped = fixture(); swapped.game.lastCameraIdentity = "other";
-  assert.equal(swapped.game.cameraPreviewForced(), true);
-  const first = fixture(); first.game.webcamSongChange = null;
-  assert.equal(first.game.cameraPreviewForced(), true);
+test("hosted webcam preserves the world on first song, prolonged loss and camera change", () => {
+  const {game, clock} = fixture();
+  assert.equal(game.cameraPreviewForced(), false);
+  clock.now += 3000;
+  assert.equal(game.cameraPreviewForced(), false);
+  game.lastCameraIdentity = "other";
+  assert.equal(game.cameraPreviewForced(), false);
+  game.hostedFlat = null;
+  assert.equal(game.cameraPreviewForced(), true, 'standalone camera help is unchanged');
 });
 
 test("hosted webcam never shows legacy calibration during song changes, even after the hold expires", () => {
@@ -72,17 +72,19 @@ test("hosted webcam never shows legacy calibration during song changes, even aft
     card.hidden = false;
     assert.equal(render.call(game, gameplay, input), "");
     assert.equal(card.hidden, true);
-    assert.equal(game.webcamSongChange, null);
+    gameplay.session.state = "paused_tracking";
+    assert.equal(render.call(game, gameplay, input), "");
+    gameplay.session.state = "calibrating";
   }
   game.hostedFlat = null;
   game.hasAttribute = name => name === "data-integration-hosted";
   assert.equal(render.call(game, gameplay, input), "");
   gameplay.session.state = "paused_tracking";
-  assert.equal(render.call(game, gameplay, input), "Tracking lost");
+  assert.equal(render.call(game, gameplay, input), "");
   assert.equal(card.hidden, true);
 });
 
-test("first hosted Play waits quietly only after restoring compatible webcam setup", () => {
+test("first hosted Play preserves measurement requirements without a camera takeover", () => {
   const start = source.indexOf('needsWebcamMeasurement = this.bodyCalibration?.source');
   const restore = vm.runInNewContext(`(function(graph) { let needsWebcamMeasurement;
     ${source.slice(start, source.indexOf('options.onProgress', start))}
@@ -90,13 +92,12 @@ test("first hosted Play waits quietly only after restoring compatible webcam set
   })`);
   for (const compatible of [true, false]) {
     const { game, clock } = fixture();
-    game.webcamSongChange = null;
     game.bodyCalibration = { source: 'webcam' };
     game.restoreBodyCalibrationForPlay = () => compatible;
     assert.equal(restore.call(game, game.graph), !compatible);
-    assert.equal(game.cameraPreviewForced(), !compatible);
+    assert.equal(game.cameraPreviewForced(), false);
     clock.now += 3000;
-    assert.equal(game.cameraPreviewForced(), true, 'missing tracking still gets recovery help');
+    assert.equal(game.cameraPreviewForced(), false);
   }
 });
 
