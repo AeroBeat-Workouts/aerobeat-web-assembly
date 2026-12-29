@@ -4,6 +4,10 @@ In progress · aerobeat-web-assembly-dqwve.2 (#2515) · owner pico/session-4e225
 
 Decision: compare current pacing with newest-frame dispatch on the real game at unchanged 480 px, CPU model and smoothing. Leave ordinary play unchanged during comparison. Coordinator GO for URL-only comparison. Installed checks passed. Combined page and physical comparison received. Next: isolate why tracking slows on Moto before considering any default change. Keep diagnostics opt-in.
 
+### Dec 28, 11:39 PM ET — installed comparison
+
+Latest tesTc7qV passed both portrait Guest checks on Chip with the held webcam. Default had no readout. Normal/reduced/normal drew 60/9.2/60 frames per second, delivered 14.7/14.7/14.8 poses per second at 100% detection, and averaged 24.7/22.8/23.4 ms inference. Normal rendering returned. Peak load 0.55. See .review/webcam27/probe-tesTc7qV-installed3.log and newest-tesTc7qV/phone-*-2*. Sent the comparison to bb75. Await Moto results before drawing conclusions or changing defaults.
+
 ### Dec 28, 11:22 PM ET — shared diagnostic panel
 
 The integration check caught a private panel in the probe on 9697794a3. Both modes now use the same cv-edge panel factory. The guard and supplier pins are unchanged. Pushed f1b0afa27 on feat/render28-host. All 31 checks passed, including both shared UI checks. On local build C4cmwrPY, Chip Guest portrait passed both cases: default had no overlay; comparison showed 14.8 poses/s and 100% fresh poses in each window. Draws/s went 60 → 9.4 → 60, with mean inference 25.0 → 22.8 → 23.5 ms. See .review/webcam27/host31.log, probe-C4cmwrPY.log and newest-C4cmwrPY/phone-*. Fresh QA 5f36db33-90a2-48e0-a07b-22b1c9dd7048 gave GO on the shared host, default, readout and restoration (dqwve-render-probe). Peak load was 0.95 on C4cmwrPY; the earlier 0.65 was on N5e3Lk7H. Staged tesTc7qV passed 2/2 on Chip at 11:33 PM ET. Default had no panel. The comparison held 14.8 poses/s at 100%, mean inference 25.0/23.0/23.5 ms and draws/s 60/9.2/60. Peak load 0.63. Sent to 81cf for Latest. Next: rerun both installed cases as round 2 to preserve staged evidence (dqwve-render-installed), then share the Moto link.
