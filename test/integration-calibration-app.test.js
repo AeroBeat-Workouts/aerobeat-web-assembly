@@ -71,7 +71,7 @@ function host(rows = new Map()) {
     // Unrelated auth boundaries remain doubles; applyAthlete itself is real.
     background: { hurry() {} }, backgroundRead: async () => ({}), readNow: (...args) => auth.api.request(...args),
     syncGameWeight() {}, clearPreviewPreparation() {}, paidWorkoutAccess: () => true, syncDifficulty() {}, syncKitTheme() {}, restorePreviewChoices() {},
-    completion: { reset() {}, ensure() {} }, historyRoutes: ['home', 'library', 'archive', 'for-you', 'preview', 'search'],
+    completion: { reset() {}, ensure() {} }, syncBookmarks() {}, historyRoutes: ['home', 'library', 'archive', 'for-you', 'preview', 'search'],
     musicIdentity: () => auth.signedIn ? auth.athlete?.athleteId : null,
     newMusicLibrary: () => ({ owner: auth.signedIn ? auth.athlete?.athleteId : null, refresh: async () => {}, dispose() {} }),
     accountChoices: () => null, currentProfileIcon: () => undefined,
