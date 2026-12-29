@@ -132,6 +132,7 @@ const pickerStorage = () => { try { return globalThis.localStorage ?? null; } ca
 /** @typedef {import("./catalog.js").CatalogPlaylist} CatalogPlaylist */
 
 const game = /** @type {HTMLElement & Record<string, any>} */ (document.querySelector("aero-game"));
+import { applyHudCuts } from "./hud-cut-switches.js";
 import { cvExperiment, mountCvReadout } from '../cv-edge.js';
 import { mountRenderProbe } from './cv-render-probe.js';
 import { webcamDrawBudget } from './cv-render-budget.js';
@@ -1005,6 +1006,7 @@ function showFlatGameplay(phase, view = flatUi.view) {
     xrVideo: run.xr ? media => { game.xrSongVideo = media; } : undefined,
     pause: typeof game.pause === "function" ? () => { void flatGameCommand("pause"); } : undefined,
   })));
+  if (run.xr && phase === "playing" && round5Host.active) applyHudCuts(round5Host.kit);
   game.setHostedXrHudVisible(!(round5Host.active && ["playing", "between", "paused"].includes(round5Host.route)));
 }
 function pausedCalibrationIntentCurrent(intent) {
