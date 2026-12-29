@@ -574,6 +574,8 @@ export class AeroGame extends HTMLElement {
     this.privatePerformance.reset("rolling", performance.now());
     this.activeCvSource = null;
     this.privateCameraPresentation = null;
+    /** @type {HTMLVideoElement | null} */
+    this.mediaElement = null;
     this.lastCameraIdentity = "";
     this.browsedMaps = new Map();
     this.beatSaverView = emptyBeatSaverView();
@@ -7811,7 +7813,14 @@ export class AeroGame extends HTMLElement {
   assertConnected() { if (this.lifecycle !== "connected" || !this.graph) throw new Error("aero-game is not connected"); }
   isCurrent(generation, graph = this.graph) { return this.lifecycle === "connected" && this.graph === graph && this.connectedGeneration === generation; }
   canvasElement() { const value = this.shadowRoot?.querySelector("canvas[data-role='renderer']"); if (!(value instanceof HTMLCanvasElement)) throw new Error("Renderer surface missing"); return value; }
-  videoElement() { const value = this.shadowRoot?.querySelector("video[data-role='media']"); if (!(value instanceof HTMLVideoElement)) throw new Error("Media surface missing"); return value; }
+  /** Cached between frames; looked up again once the element is replaced or detached. */
+  videoElement() {
+    const cached = this.mediaElement;
+    if (cached?.isConnected && cached.getRootNode() === this.shadowRoot) return cached;
+    const value = this.shadowRoot?.querySelector("video[data-role='media']");
+    if (!(value instanceof HTMLVideoElement)) throw new Error("Media surface missing");
+    return this.mediaElement = value;
+  }
   localZipInput() { return this.localZipPicker; }
   cameraPoseInput() { return this.cameraPosePicker; }
   environmentConfigInput() { return this.environmentConfigPicker; }
