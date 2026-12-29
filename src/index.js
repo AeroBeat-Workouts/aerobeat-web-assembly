@@ -4099,7 +4099,9 @@ export class AeroGame extends HTMLElement {
           // gkgix: webcam and VR both muffle on a new bomb touch, so the count is always captured.
           const hazardOutcomesBefore = graph.gameplay.getSnapshot().hazardOutcomes?.length ?? 0;
           try {
-            graph.gameplay.advance({ timestampMs:advanceTimestampMs, clock:audioClock, ...(visualTest ? (productionTestFrame === null ? {} : {input:productionTestFrame.input,interaction:productionTestFrame.interaction}) : xrPlay ? (input ? {input} : {}) : {input}), ...(equipmentMode === null || advanceEquipmentPoses === null || (xrPlay && beforeAdvance.state === "playing" && xrOff("judge")) ? {} : {equipmentPoses:advanceEquipmentPoses}), lease:this.leaseSnapshotForGameplay() });
+            // DIAGNOSTIC: run the game logic on one frame in four; the song clock catches up each time.
+            const skipLogic = xrPlay && beforeAdvance.state === "playing" && xrOff("judge") && (this.xrOffFrame = (this.xrOffFrame ?? 0) + 1) % 4 !== 0;
+            if (!skipLogic) graph.gameplay.advance({ timestampMs:advanceTimestampMs, clock:audioClock, ...(visualTest ? (productionTestFrame === null ? {} : {input:productionTestFrame.input,interaction:productionTestFrame.interaction}) : xrPlay ? (input ? {input} : {}) : {input}), ...(equipmentMode === null || advanceEquipmentPoses === null ? {} : {equipmentPoses:advanceEquipmentPoses}), lease:this.leaseSnapshotForGameplay() });
           } finally { this.scoringFrameEquipmentProjector = null; }
           // Lock the lane to the athlete at the end of the initial count, not
           // while selecting the song. Later glances and resumes must not steer it.
