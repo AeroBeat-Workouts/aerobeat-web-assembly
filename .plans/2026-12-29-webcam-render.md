@@ -2,6 +2,8 @@
 
 Owner pico/session-4e2252c4-e0db-4ca7-acbe-f683be732275 · aerobeat-web-assembly-dqwve.2 (#2515) · Latest 31b8e2e68. Coordinator authorized targeted fix Dec 29. Tracker: dqwve-render-budget, dqwve-phone-age.
 
+Dec 29, 11:18 AM ET: Coordinator GO, 81cf installed 1dbc4e6c0 as B_dJ0q7t. Measured webcam Home and silent synthetic Boxing ran to 15.96 seconds with zero page errors. Draws 59.7 → 19.3 → 60 while updates stayed near 60. Timing injection only. See `.review/webcam27/play-budget-installed-B_dJ0q7t`. Next: physical Moto using cvDispatch=current alone. The comparison link bypasses adaptive pacing.
+
 On Moto, select Webcam and hold still on Home for the current-dispatch comparison at 480 px. Normal / Reduced / Normal returned 5.9 / 12.9 / 6.4 poses per second and 164 / 75.2 / 152.8 ms per inference. Detection stayed at 100%. Draws per second were 43.7 / 9 / 44.9. We want faster tracking without slowing game updates or forcing fast devices into the reduced test mode.
 
 The flat menu and hosted game share the PlayCanvas app. Drawing every update competes with the CPU worker. Changing dispatch did not fix it. Poor detection does not explain the reversal. Thermal and GPU costs are not isolated; the right draw budget still needs a phone check. Use sustained worker time to pace only slow webcam rendering. Restore ordinary draws on recovery, camera stop or XR. Leave the controlled comparison alone. Keep the model, smoothing, input, timing and default hidden diagnostics unchanged.
