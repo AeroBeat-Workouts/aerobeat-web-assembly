@@ -2847,6 +2847,32 @@ test('a BeatSaver Search song can be bookmarked like a playlist and appears in L
   assert.deepEqual(fresh.bookmarks(), []);
 });
 
+test('8ok2: a song bookmark without a version hash appears in Library and toggles off and on under the same key', () => {
+  const key = `aerobeat.bookmark.v1:${JSON.stringify(['one', 'beatsaver:29be2'])}`;
+  const values = new Map([[key, JSON.stringify({ id: '29BE2', provider: 'beatsaver', mapId: '29BE2', name: 'Im Here', songName: 'Im Here', mapper: 'Flower_Power' })],
+    [`aerobeat.bookmark.v1:${JSON.stringify(['two', 'beatsaver:aaa'])}`, JSON.stringify({ provider: 'beatsaver', mapId: 'aaa', songName: 'Other' })]]);
+  const storage = { get length() { return values.size; }, key: i => [...values.keys()][i] ?? null,
+    getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key) };
+  const { context: c, part } = fixture();
+  c.pickerStorage = () => storage;
+  c.auth.athlete = { athleteId: 'one' };
+  c.musicIdentity = () => null; c.myMusic = { owner: null };
+  const [listed, ...others] = c.libraryView('library').libraryFeeds.bookmarks;
+  assert.equal(others.length, 0, "another athlete's bookmark is not listed");
+  assert.equal(listed.id, 'beatsaver:29BE2');
+  c.probe.selectPlaylist(listed);
+  assert.equal(c.vertical.playlist, listed);
+  assert.equal(c.primaryView().model.playlist.saved, true);
+  const button = part('preview-bookmark');
+  button.onSelect(button);
+  assert.equal(values.has(key), false);
+  assert.equal(c.libraryView('library').libraryFeeds.bookmarks.length, 0);
+  button.onSelect(button);
+  assert.equal(c.primaryView().model.playlist.saved, true);
+  assert.deepEqual([...values.keys()].filter(k => k.includes('"one"')), [key]);
+  assert.equal(JSON.parse(values.get(key)).versionHash, undefined);
+});
+
 test('irbkq: phone Requests survives portrait->desktop->portrait reframing', async t => {
   const f = signedPhone(t), c = f.context;
   c.auth.api.friends = { async list() { return { friends: [{ athleteId: 'pal', handle: 'Pal' }], incoming: [{ athleteId: 'other', handle: 'Sam' }] }; } };

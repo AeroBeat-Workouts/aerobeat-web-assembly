@@ -133,7 +133,7 @@ function fixture(t) {
   assert.ok(identity, 'musicIdentity');
   vm.runInContext(identity[0], context);
   vm.runInContext(source.slice(source.indexOf('const historyRoutes ='), source.indexOf('const newMusicLibrary =')), context);
-  vm.runInContext(['accountHandle', 'menuArtwork', 'searchSong', 'bookmarkKey', 'bookmarkValue', 'playlistSaved', 'savedSearchSongs', 'searchSongPlaylist', 'searchSongFromMap', 'refreshRound5',
+  vm.runInContext(['accountHandle', 'menuArtwork', 'searchSong', 'bookmarkKey', 'bookmarkValue', 'playlistSaved', 'savedSearchSongs', 'savedPlaylists', 'retryStoredPlaylists', 'searchSongPlaylist', 'searchSongFromMap', 'refreshRound5',
     'openRemovedPlaylist', 'playSimilar', 'menuIdentityView', 'libraryView', 'libraryPlace', 'premiumPlaces', 'paidWorkoutAccess',
     'previewModifiers', 'requirePaidWorkout', 'admitWorkout', 'previewReadinessView', 'leaveRound5', 'legacyPlace', 'showRound5'].map(hook).join('\n'), context);
   t.after(() => { host.dispose(); for (const [key, value] of globals) { if (value === undefined) delete globalThis[key]; else globalThis[key] = value; } });
@@ -386,4 +386,85 @@ test('actual Home guard still requires completed calibration', t => {
   h.run('calibrationUi.complete = false; showRound5("home")');
   assert.equal(h.host.route, 'setup-vr', h.notes.join('\n'));
   assert.equal(h.vertical.route, 'setup-vr', 'no navigation recovery bypasses first-run calibration');
+});
+
+// 8ok2: Library Bookmarks shows every stored bookmark for this athlete, not only catalog matches.
+function bookmarkStorage(entries) {
+  const values = new Map(entries.map(([athlete, id, value]) => [`aerobeat.bookmark.v1:${JSON.stringify([athlete, id])}`, value]));
+  return { values, get length() { return values.size; }, key: i => [...values.keys()][i] ?? null,
+    getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key) };
+}
+function bookmarkLibrary(t, entries, respond) {
+  const h = fixture(t), requests = [], storage = bookmarkStorage(entries);
+  h.context.pickerStorage = () => storage;
+  h.context.content = { playlistOfTheDay: { id: 'daily-now', name: 'Today', source: 'aerobeat-api', maps: [{ provider: 'beatsaver', mapId: '63ea', songName: 'Today song' }] }, recommended: [] };
+  Object.assign(h.context.auth, { signedIn: true, athlete: { athleteId: 'alice' }, api: { request: async path => {
+    requests.push(path);
+    if (path === '/v1/library/recent?partial=1') return { status: 200, body: { plays: [] } };
+    return respond(path);
+  } } });
+  const bookmarks = () => Array.from(h.run('libraryView("library")').libraryFeeds.bookmarks, p => p.id);
+  return { ...h, requests, storage, bookmarks };
+}
+const old = { id: 'daily-old', title: 'Rotated out', songs: [{ provider: 'beatsaver', mapId: 'aaa', title: 'Old song' }] };
+
+test('8ok2: a bookmarked playlist that rotated out of the catalog is fetched once, listed after catalog bookmarks and opens', async t => {
+  const h = bookmarkLibrary(t, [['alice', 'daily-old', '1'], ['alice', 'daily-now', '1'], ['bob', 'bob-only', '1']],
+    path => path === '/v1/playlists/daily-old' ? { status: 200, body: old } : assert.fail(path));
+  h.run(hook('selectPlaylist'));
+  h.run('showRound5("library")');
+  assert.deepEqual(h.bookmarks(), ['daily-now'], 'the fetch has not answered yet');
+  await new Promise(resolve => setImmediate(resolve)); h.settle();
+  assert.deepEqual(h.bookmarks(), ['daily-now', 'daily-old']);
+  h.run('refreshRound5()'); h.run('showRound5("library")');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(h.requests.filter(p => p.startsWith('/v1/playlists/')), ['/v1/playlists/daily-old'], 'cached, never refetched; never another athlete\'s');
+  h.select('search-radio-1'); h.settle();
+  assert.deepEqual(h.results(), ['Today', 'Rotated out']);
+  h.select('search-result-1'); h.settle();
+  assert.equal(h.host.route, 'preview', h.notes.join('\n'));
+  assert.equal(h.vertical.playlist.id, 'daily-old');
+  assert.equal(h.run('playlistSaved(vertical.playlist)'), true);
+});
+
+test('8ok2: a 404 bookmark stays stored but hidden; a network failure retries on the next Library visit', async t => {
+  let down = true;
+  const h = bookmarkLibrary(t, [['alice', 'gone', '1'], ['alice', 'daily-old', '1']], path => {
+    if (path === '/v1/playlists/gone') return { status: 404, body: null };
+    if (down) throw new Error('network down');
+    return { status: 200, body: old };
+  });
+  h.run('showRound5("library")');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(h.bookmarks(), []);
+  down = false;
+  h.bookmarks(); await new Promise(resolve => setImmediate(resolve));
+  assert.equal(h.requests.filter(p => p === '/v1/playlists/daily-old').length, 1, 'a render alone does not retry');
+  h.run('showRound5("home")'); h.run('showRound5("library")');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(h.bookmarks(), ['daily-old']);
+  assert.equal(h.requests.filter(p => p === '/v1/playlists/gone').length, 1, 'a 404 is not refetched');
+  assert.ok(h.storage.values.has(`aerobeat.bookmark.v1:${JSON.stringify(['alice', 'gone'])}`), 'the bookmark is kept');
+});
+
+test('8ok2: a song bookmark without a version hash is listed, opens, and keeps its bookmark key', async t => {
+  const song = { id: '29be2', provider: 'beatsaver', mapId: '29be2', name: 'Im Here', songName: 'Im Here', mapper: 'Flower_Power' };
+  const h = bookmarkLibrary(t, [['alice', 'beatsaver:29be2', JSON.stringify(song)], ['bob', 'beatsaver:bbb',
+    JSON.stringify({ provider: 'beatsaver', mapId: 'bbb', songName: 'Bob song' })]], path => assert.fail(path));
+  h.run(hook('selectPlaylist'));
+  assert.deepEqual(h.bookmarks(), ['beatsaver:29be2']);
+  const key = `aerobeat.bookmark.v1:${JSON.stringify(['alice', 'beatsaver:29be2'])}`;
+  h.run('showRound5("library")'); h.settle();
+  h.select('search-radio-1'); h.settle();
+  assert.deepEqual(h.results(), ['Im Here']);
+  h.select('search-result-0'); h.settle();
+  assert.equal(h.host.route, 'preview', h.notes.join('\n'));
+  assert.equal(h.vertical.playlist.maps[0].mapId, '29be2');
+  assert.equal(h.run('bookmarkKey(vertical.playlist)'), key);
+  assert.equal(h.run('playlistSaved(vertical.playlist)'), true);
+  // Toggle off and on writes the same key.
+  h.storage.removeItem(key);
+  assert.deepEqual(h.bookmarks(), []);
+  h.storage.setItem(h.run('bookmarkKey(vertical.playlist)'), h.run('bookmarkValue(vertical.playlist)'));
+  assert.deepEqual(h.bookmarks(), ['beatsaver:29be2']);
 });
