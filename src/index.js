@@ -4729,7 +4729,9 @@ export class AeroGame extends HTMLElement {
     const next = Boolean(visible), changed = this.hostedXrHudVisible !== next;
     this.hostedXrHudVisible = next;
     this.toggleAttribute?.("data-hosted-native-hud-hidden", Boolean((this.hostedVr || this.hostedFlat) && !next));
-    this.graph?.renderer?.setFeedbackTextVisible?.(!this.hostedFlat || next);
+    // Runs every frame, and the renderer answers with a full status report: only call it for a change.
+    const renderer = this.graph?.renderer, words = !this.hostedFlat || next;
+    if (renderer?.feedbackTextVisible !== words) renderer?.setFeedbackTextVisible?.(words);
     if (this.graph) this.syncAuthoredTransitionPresentation?.(this.authoredTransitionsForContent?.() ?? null);
     if (changed && (this.hostedVr || this.hostedFlat) && this.xrPresentation && this.graph) this.syncXrHud(this.graph);
   }
