@@ -1,6 +1,6 @@
 # Latest shared-screen release candidate
 
-**December 29, 3:51 PM ET — Keep BL5NeCJS pinned for 4e22.** The signed #2441 run paused before swings (`audio_clock_not_playing`). Sign-out verified, no grades. bb75 authorized 4e22 to run one corrected local playback check before 4:30 PM ET. Await verified sign-out before fast-forwarding menu-integration to caafd8f1d (bb75 approved, no install). Keep #1380 open until Miss/Good/Great. 35d5 checks Interrupted and hand colours at 4:30–5:30 PM ET.
+**December 29, 3:53 PM ET — Boxing grades captured; await screenshot review for #1380.** The 3:45 PM ET run paused before swings (`audio_clock_not_playing`) and signed out. On the authorized corrected check, 4e22 saw Good, Great and Miss on signed paid Latest BL5NeCJS with the silent fixture. Cumulative scores were 50, 750 and 4350 respectively. Sign-out verified and pin released. After sign-out, pushed and verified the approved test-only fast-forward of menu-integration from 0c3fc1986 to caafd8f1d. No install. 35d5 checks Interrupted and hand colours at 4:30–5:30 PM ET.
 
 **mp25v #2505 source checks recovered.** Chip internal passed 559/559 across 18 files, no skips (`.review/cal28dm/mp25icy29-fixed.log`). Fresh foreground QA confirmed the real helper and exact assertions, no runtime edits. Pushed review/mp25v-icy29 caafd8f1d. Full suite still needs #1661 and #2506. Separately, website-only board entries #2591 and #2592 were verified once each on main 682c3bc9d.
 
