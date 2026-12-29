@@ -34,8 +34,14 @@ const noRoute = ({ status, body }) => (status === 404 && body?.code !== "provide
   (status === 400 && body?.code === "invalid_request" && String(body?.message ?? "").startsWith("no route for "));
 /** @param {Reply} reply */
 const failure = ({ status, body }) => ({ status: /** @type {const} */ ("error"), message: typeof body?.message === "string" && body.message ? body.message : `HTTP ${status}` });
-/** @param {unknown} error */
-const thrown = (error) => ({ status: /** @type {const} */ ("error"), message: error instanceof Error ? error.message : String(error) });
+/** auth.api.request throws AeroApiError {status, code, message} on any non-404 failure, including the
+ * missing route's 400 "no route for ...": that is still "unavailable".
+ * @param {unknown} error @returns {{status: "unavailable"} | {status: "error", message: string}} */
+const thrown = (error) => {
+  const e = /** @type {{status?: unknown, code?: unknown, message?: unknown}} */ (error && typeof error === "object" ? error : {});
+  if (e.status === 400 && noRoute({ status: 400, body: { code: e.code, message: e.message } })) return { status: "unavailable" };
+  return { status: "error", message: error instanceof Error ? error.message : String(error) };
+};
 
 const str = (/** @type {unknown} */ v) => (typeof v === "string" ? v : null);
 const num = (/** @type {unknown} */ v) => (typeof v === "number" && Number.isFinite(v) ? v : null);

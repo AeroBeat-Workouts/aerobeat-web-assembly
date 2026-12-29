@@ -15,8 +15,12 @@ const clock = s => {
   const t = Math.round(s), h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, sec = String(t % 60).padStart(2, '0');
   return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
 };
-/** Local calendar day N days ago as YYYY-MM-DD. @param {number} now @param {number} days */
-const dayBefore = (now, days) => { const d = new Date(now - days * 86_400_000); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+/**
+ * `from` for "the last N days": the server reads from/to as UTC days, so send the UTC day holding the
+ * local midnight that starts the window (today and the N-1 days before it). No `to`: it is always today,
+ * and a local evening is already tomorrow in UTC. @param {number} now @param {number} days
+ */
+const windowStart = (now, days) => { const d = new Date(now); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (days - 1)); return d.toISOString().slice(0, 10); };
 
 /**
  * @param {{request: import('./workout-history.js').HistoryRequest, isCurrent: () => boolean, refresh: () => void,
@@ -28,21 +32,22 @@ export function createHistoryController({ request, isCurrent, refresh, onRemoved
   timeZone = () => '', now = () => Date.now() }) {
   const state = { query: '', draft: '', typing: false, filters: { date: '', mode: '', input: '', grade: '' },
     items: /** @type {import('./workout-history.js').HistoryItem[]} */ ([]), cursor: /** @type {string|null} */ (null),
-    status: /** @type {'loading'|'ready'|'empty'|'unavailable'|'error'} */ ('loading'), loading: false, deleting: false };
+    status: /** @type {'loading'|'ready'|'empty'|'unavailable'|'error'} */ ('loading'), loading: false, moreFailed: false, deleting: false };
   let generation = 0;
   const show = () => { if (isCurrent()) refresh(); };
   function filterQuery() {
     const f = state.filters, days = Number(f.date);
-    return { q: state.query, mode: f.mode, input: f.input, grade: f.grade, ...(days ? { from: dayBefore(now(), days), to: dayBefore(now(), 0) } : {}) };
+    return { q: state.query, mode: f.mode, input: f.input, grade: f.grade, ...(days ? { from: windowStart(now(), days) } : {}) };
   }
-  /** First page (reset) or the next cursor page. @param {boolean} reset */
+  /** First page (reset) or the next cursor page. State settles even off screen; show() repaints only when current.
+   * @param {boolean} reset */
   async function load(reset) {
     if (!reset && (state.loading || !state.cursor || state.status !== 'ready')) return;
     const token = reset ? ++generation : generation;
     if (reset) { state.items = []; state.cursor = null; state.status = 'loading'; }
-    state.loading = true; show();
+    state.loading = true; state.moreFailed = false; show();
     const page = await readHistory(request, filterQuery(), reset ? null : state.cursor);
-    if (token !== generation || !isCurrent()) return;
+    if (token !== generation) return; // A newer search, filter or retry owns the list.
     state.loading = false;
     if (page.status === 'ready') {
       const known = new Set(state.items.map(i => i.id));
@@ -50,7 +55,7 @@ export function createHistoryController({ request, isCurrent, refresh, onRemoved
       state.cursor = page.nextCursor;
       state.status = state.items.length ? 'ready' : 'empty';
     } else if (reset || page.status === 'unavailable') state.status = page.status;
-    else { state.cursor = null; say(`Could not load more workouts (${page.message}).`); }
+    else state.moreFailed = true; // Keep the cursor: the list offers "Couldn't load more · Retry".
     show();
   }
   /** @param {import('./workout-history.js').HistoryItem} item */
@@ -79,17 +84,20 @@ export function createHistoryController({ request, isCurrent, refresh, onRemoved
       return [key, { label, value: options.find(([id]) => id === value)?.[1] ?? options[0][1],
         options: options.map(([id, text]) => ({ id, label: text, selected: id === value })) }];
     })),
-    rows: state.items.map(row), paging: state.status === 'ready' ? { canNext: Boolean(state.cursor), loading: state.loading } : null,
+    rows: state.items.map(row), paging: state.status === 'ready' ? { canNext: Boolean(state.cursor), loading: state.loading, failed: state.moreFailed } : null,
   });
   async function remove(id) {
     if (state.deleting || !state.items.some(i => i.id === id)) return;
     state.deleting = true; show();
     const result = await deleteHistory(request, id, timeZone());
-    if (!isCurrent()) return;
     state.deleting = false;
     if (result.status === 'removed' || result.status === 'missing') {
+      // Drop the row in place (the keyset cursor is unaffected), so the list keeps its scroll position.
+      state.items = state.items.filter(i => i.id !== id);
       say(result.status === 'removed' ? 'Workout removed.' : 'That workout was already removed.');
-      onRemoved?.(); void load(true); return;
+      onRemoved?.();
+      if (!state.items.length) { void load(true); return; }
+      show(); return;
     }
     say(result.status === 'unavailable' ? 'Removing workouts is not available yet.' : `Could not remove this workout (${result.message}).`);
     show();
