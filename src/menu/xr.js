@@ -22,6 +22,7 @@ import { prepareXrResolution } from "./xr-startup.js";
 import { createXrStartupGuard } from "../integration/xr-startup-guard.js";
 import { installXrDebug } from "./xr-debug.js";
 import { batchXrHandPoses } from "./xr-hand-batch.js";
+import { discardHeadsetBuffers, reuseEyeUploads } from "./xr-frame-cuts.js";
 
 /**
  * @typedef {Object} XrPointerHit
@@ -141,6 +142,10 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, drawRay, equip
   // PlayCanvas measures the canvas's page layout every frame. It cannot matter while presenting.
   const pauseLayoutReads = () => { device.updateClientRect = () => {}; };
   const resumeLayoutReads = () => { if (Object.hasOwn(device, "updateClientRect")) { delete device.updateClientRect; device.updateClientRect?.(); } };
+  /** @type {(() => void)[]} Undo the per-frame savings that only hold while presenting. */
+  let frameCuts = [];
+  const startFrameCuts = () => { stopFrameCuts(); frameCuts = [reuseEyeUploads(app.renderer), discardHeadsetBuffers(device)]; };
+  const stopFrameCuts = () => { for (const stop of frameCuts.splice(0).reverse()) stop(); };
   const onXrStart = () => {
     if (destroyed || nativeEntry && entry !== nativeEntry) return;
     const actual = xr.type === pc.XRTYPE_VR ? 'vr'
@@ -149,7 +154,7 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, drawRay, equip
       clearStartup(); settleEntry(new Error(xr.type === pc.XRTYPE_AR && !actual ? 'xr_ar_blend_unsupported' : 'xr_mode_mismatch'));
       xr.end(); return;
     }
-    presenting = true; mode = actual; primary = null; clearStartup(); pauseLayoutReads();
+    presenting = true; mode = actual; primary = null; clearStartup(); pauseLayoutReads(); startFrameCuts();
     try {
       // Exact dimensions exist only now, from the real presentation layer.
       restoreResolution = prepareXrResolution(app).cleanup;
@@ -163,7 +168,7 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, drawRay, equip
     clearStartup(); nativeEntry = null; settleEntry(new Error("XR entry ended before its first rendered frame"));
     mode = null;
     if (!presenting) return;
-    presenting = false; resumeLayoutReads(); rays.clear(); cancelDrags(); primary = null; hit = null; hands.setRay(null); afterSelect = [];
+    presenting = false; resumeLayoutReads(); stopFrameCuts(); rays.clear(); cancelDrags(); primary = null; hit = null; hands.setRay(null); afterSelect = [];
     flatPending = !restoreFlat; onEnd(restoreFlat); restoreFlat = true; emit();
   };
   // WebXR "select" (trigger or pinch released) is a user activation on Quest: work queued with
@@ -498,7 +503,7 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, drawRay, equip
       destroyed = true; clearStartup(); settleEntry(new Error("XR host destroyed during entry")); startup.destroy();
       afterSelect = [];
       if (presenting) xr.end();
-      resumeLayoutReads();
+      resumeLayoutReads(); stopFrameCuts();
       if (supported) {
         device.off("devicelost", onDeviceLost);
         app.off("postrender", onPostRender);
