@@ -6193,8 +6193,8 @@ export class AeroGame extends HTMLElement {
     // Submit an empty target layer while the hosted VR menu covers the frozen song.
     // Keep the original projection for equipment resolution and resume.
     const menuVisible = this.hostedVr && xrPlaySession && ['paused_manual', 'paused_tracking', 'completed', 'stopped'].includes(session.state);
-    const webcamStart = laneMode && session.purpose === "play" && snapshot.countdown?.reason === "initial_start";
-    this.signCountdown = webcamStart || (xrPlaySession && this.xrPresentation) ? playCountdown(snapshot, this.signCountdown) : null;
+    const lanePlay = laneMode && session.purpose === "play";
+    this.signCountdown = lanePlay || (xrPlaySession && this.xrPresentation) ? playCountdown(snapshot, this.signCountdown) : null;
     const displayFrame = menuVisible ? { ...frame, targets: [], kneeHandSequences: [], aftermath: [] }
       : this.signCountdown || (xrPlaySession && this.xrSongVideo)
         ? { ...frame, signCountdown: this.signCountdown, songVideo: this.xrSongVideo } : frame;

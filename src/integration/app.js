@@ -1039,9 +1039,7 @@ async function flatGameCommand(command) {
   if (!["pause", "resume"].includes(command) || !gameRunActive(run, map) || flatUi.busy || run.exiting || run.preparation ||
       typeof game[command] !== "function" || (command === "resume" ? session?.state !== "paused_manual" : !["playing", "countdown"].includes(session?.state))) return;
   flatUi.busy = true;
-  // Retire pause targets immediately; wait for native Resume before displaying a number.
-  if (command === "resume") showFlatGameplay("paused", { ...flatUi.view, busy: true, resumeCountdown: { label: null, progress: 0 } });
-  else round5Host.update({ ...flatUi.view, busy: true });
+  round5Host.update({ ...flatUi.view, busy: true });
   try {
     // Public actions return their authoritative full snapshot once. The frame
     // path consumes only native lightweight HUD + observed session snapshots.
@@ -1054,7 +1052,7 @@ async function flatGameCommand(command) {
     if (gameRunActive(run, map)) { flatUi.busy = false; say(`Could not ${command}: ${message(error)}`); syncFlatGameplay(flatUi.session); }
   } finally { if (state.run === run && run?.map === map) flatUi.busy = false; }
 }
-function showXrCountdown() {
+function showLaneCountdown() {
   const view = flatGameView(), fromPlaying = round5Host.route === "playing";
   // The next song's score is not live until it starts: show its opening values, not blanks.
   if (state.run.preparation && view.score === undefined) Object.assign(view, { score: 0, combo: 0, multiplier: "x1", positionSec: 0, durationSec: state.run.map.seconds });
@@ -1072,11 +1070,8 @@ function syncBetween(gameplay) {
   const counting = session?.state === "countdown";
   if (!counting && !["calibrating", "paused_tracking"].includes(session?.state)) return false;
   const value = counting && typeof countdown?.value === "number" && Number.isFinite(countdown.value) && countdown.value >= 0 ? countdown.value : undefined;
-  const resumeCountdown = playCountdown(gameplay, flatUi.view?.resumeCountdown);
-  if (resumeCountdown) {
-    // Starts and XR resumes use the lane sign, not a second pause plate.
-    if (run.xr || countdown.reason === 'initial_start') showXrCountdown();
-    else showFlatGameplay("paused", { ...flatGameView(), busy: true, resumeCountdown });
+  if (playCountdown(gameplay)) {
+    showLaneCountdown();
     return true;
   }
   const outgoing = run.songs.findLast((song, i) => (song.index ?? i) === run.position - 1 && song.map?.id === run.queue[run.position - 1]?.id);
@@ -1096,8 +1091,8 @@ function syncFlatGameplay(gameplay = flatUi.session) {
   if (gameplay !== undefined) flatUi.session = gameplay;
   // The lane sign can render the first digit before the start promise resolves.
   // Retire the preparation card on that frame, without ending preparation.
-  if (state.run.preparation && gameplay?.countdown?.reason === 'initial_start' && playCountdown(gameplay)) {
-    showXrCountdown();
+  if (state.run.preparation && playCountdown(gameplay)) {
+    showLaneCountdown();
     return;
   }
   // Store actual readiness during preparation, without replacing its owned card.
@@ -3387,11 +3382,11 @@ async function playSong(run) {
   // Between, Playing and Pause share all queue covers for the workout.
   const commitCovers = state.coverCache?.beginRoute();
   const coversReady = state.coverCache?.prepareWorkout?.(run.queue);
-  // A prepared swap can mount the incoming HUD immediately. Only native XR
-  // draws countdown digits. Keep progress available if startup stalls.
+  // A prepared swap can mount the incoming HUD immediately. The lane sign
+  // draws native countdown digits. Keep progress available if startup stalls.
   if (run.xr && run.downloaded && nextSong.ready(run, map)) {
     preparation.handoffUntil = performance.now() + 1000;
-    showXrCountdown();
+    showLaneCountdown();
   } else refreshSongPreparation();
   commitCovers?.();
   const via = run.playlist === content.playlistOfTheDay && content.sources?.playlistOfTheDay === "api-daily" ? "daily" : "playlist";
