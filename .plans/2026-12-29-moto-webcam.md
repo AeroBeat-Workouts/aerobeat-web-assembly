@@ -26,4 +26,6 @@ Dec 29, 12:30 PM ET: Derrick via bb75 extended stofm. Workout Interrupted must a
 
 Cc-D2-Wd: phone and desktop synthetic runs both reached live feed and resumed. Phone feed.png shows frozen arrows covering instructions and hand controls despite correct screen width. The normal calibration depth intersects gameplay. Pause brings the panel and hit targets forward as a group. Apply the same technique to the flat paused calibration kit only; verify the near note no longer obscures text and the live targets still work.
 
+CCJYca3h failed the visual check despite completing both sessions. Half depth still let a near arrow cover the prompt and separated the ring. Restore the original kit. Hide the renderer’s gameplay root (notes, walls and equipment, not the menu or camera) only while the flat webcam calibration intent owns the panel. Restore on close, including error/cancellation. Check the ring, hand actions and resumed notes.
+
 References: Dec 29 Moto reports via bb75, 35d5 portrait guidance, Dec 28 calibration flow plan and assembly verification standard. Keep 35d5’s pause, playing, portrait camera and webcam HUD edits separate.

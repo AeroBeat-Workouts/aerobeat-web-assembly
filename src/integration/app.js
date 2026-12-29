@@ -971,10 +971,7 @@ async function beginPausedCalibration(run = state.run, map = run?.map) {
   const route = run.xr ? "setup-vr" : "setup-webcam";
   intent.host.show(route, (kit) => {
     kit.paintBudget = null;
-    // Keep the panel and its hit targets in front of frozen notes. Like Pause,
-    // the kit scales pixels with depth, preserving the fitted screen size.
-    const surface = run.xr ? kit : { ...kit, add: spec => kit.add({ ...spec, depth: spec.depth * .5 }) };
-    return renderOnboardingV2(surface, route, pausedCalibrationView(intent), {
+    return renderOnboardingV2(kit, route, pausedCalibrationView(intent), {
       back: () => { void closePausedCalibration(intent); },
       // Completion is native-driven; the common view cannot skip the measured hold.
       continue: () => pollPausedCalibration(), enterVr: () => pollPausedCalibration(),
@@ -982,6 +979,10 @@ async function beginPausedCalibration(run = state.run, map = run?.map) {
   });
   game.setHostedXrHudVisible(false);
   try {
+    // Frozen notes can sit closer than any menu plate. Hide only the playfield
+    // while recalibrating, not the environment, camera, or shared UI.
+    const field = !run.xr && game.graph?.renderer?.gameplayRoot;
+    if (field?.enabled) { intent.hiddenField = field; field.enabled = false; }
     calibrationProfile.clearMode(run.xr ? "xr" : "webcam");
     calibrationUi.complete = false; calibrationUi.savedCommit = null;
     game.setWebcamCalibrationCaptureEnabled(!run.xr);
@@ -993,6 +994,7 @@ async function beginPausedCalibration(run = state.run, map = run?.map) {
 async function closePausedCalibration(intent, error = null, returnToPause = true) {
   if (flatUi.calibration !== intent || intent.closing) return;
   intent.closing = true;
+  if (intent.hiddenField && intent.hiddenField === game.graph?.renderer?.gameplayRoot) intent.hiddenField.enabled = true;
   game.setWebcamCalibrationCaptureEnabled(false);
   try { await game.cancelPausedBodyCalibration(); }
   catch (failure) { error ??= failure; }
