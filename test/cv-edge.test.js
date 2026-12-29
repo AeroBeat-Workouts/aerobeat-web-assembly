@@ -1,6 +1,44 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseCvEdge, mountCvReadout } from '../src/cv-edge.js';
+import { mountRenderProbe } from '../src/integration/cv-render-probe.js';
+import { EventEmitter } from 'node:events';
+
+test('Home probe differences worker totals and restores drawing after interruption or completion', t => {
+  const panel = {style:{}};
+  const app = Object.assign(new EventEmitter(), {autoRender:true});
+  let now = 0, tick;
+  globalThis.document = {createElement:()=>panel, body:{append(){}}, addEventListener(){}};
+  t.after(()=>{ delete globalThis.document; });
+  t.mock.method(globalThis, 'setInterval', cb=>{ tick = cb; });
+  t.mock.method(performance, 'now', ()=>now);
+  const stats = {running:true, inferenceCount:7, detectedCount:3, inferenceTotalMs:400};
+  const cv = {getPerformanceSample:()=>({...stats})};
+  const setXr = mountRenderProbe(()=>cv, ()=>app, 'current');
+  function windowAfter(delay, count, ms) {
+    now += delay; tick();
+    stats.inferenceCount += count;
+    stats.detectedCount += count / 2;
+    stats.inferenceTotalMs += count * ms;
+    now += 10000; tick();
+  }
+  tick(); windowAfter(2500, 50, 180);
+  assert.equal(app.autoRender, false);
+  setXr(true);
+  assert.equal(app.autoRender, true);
+  assert.equal(app.listenerCount('update'), 0);
+  assert.equal(panel.hidden, true);
+  setXr(false); tick(); windowAfter(2500, 60, 150);
+  assert.equal(app.autoRender, false);
+  windowAfter(1000, 100, 70);
+  assert.equal(app.autoRender, true);
+  windowAfter(1000, 50, 175);
+  assert.equal(app.listenerCount('prerender'), 0);
+  assert.match(panel.textContent, /Done/);
+  assert.deepEqual(panel.textContent.split('\n').slice(2).map(row=>row.split(/\s+/).slice(0,4)), [
+    ['Normal','6.0','150.0','50%'], ['Reduced','10.0','70.0','50%'], ['Normal','5.0','175.0','50%']
+  ]);
+});
 
 test('only valid dispatch comparisons override cvEdge and lock to 480', () => {
   for (const dispatch of ['current', 'newest']) {
