@@ -1,6 +1,6 @@
 # Latest shared-screen release candidate
 
-**Current — December 28, 11:00 PM ET.** Keep 0ruxr open. The webcam owner confirmed that l0n3x #2441 lacks an installed signed-in Boxing check for visible Miss, Good and Great judgments. Local synthetic checks and installed guard holds do not cover that flow. Asked bb75 to coordinate the signed check with 4e22 and identify the required physical Quest 2 Boxing result. The private performance comparison is not a substitute.
+**Current — December 28, 11:00 PM ET.** Keep 0ruxr open. The webcam owner confirmed that l0n3x #2441 lacks an installed signed-in Boxing check for visible Miss, Good and Great judgments. Local synthetic checks and installed guard holds do not cover that flow. bb75 scheduled 4e22 to run that check on account 3 with the silent fixture. This is the only remaining closure requirement for #1380/#2441. Physical Quest 2 Boxing remains unverified and waits for Derrick after January 5. It does not gate either ticket.
 
 **Profile — December 28, 10:37 PM ET.** Profile passed installed QA on 6936882a0. At 10:30 PM ET a1c9 verified 22/22 signed checks across desktop, phone and emulated Quest 2, plus 3/3 Guest checks. Signed users get Icon and Avatar in Profile; guests keep them in Settings. Account 3 weight was restored and sign-out verified on all three surfaces. See `.bfbg33-lane/bfbg45/evidence/bfbg47/{live1,live-guest1}/summary.json` and adjacent screenshots. Keep 0ruxr open for full Boxing QA.
 
