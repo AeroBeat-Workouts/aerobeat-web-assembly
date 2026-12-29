@@ -1777,10 +1777,13 @@ for (const xr of [false, true]) for (const reason of ['initial_start', 'manual_r
   assert.equal(c.round5Host.route, 'playing'); assert.equal(c.flatUi.view.resumeCountdown, undefined);
 });
 
-test('webcam start and tracking recovery retire preparation on the first digit', () => {
+test('webcam start and tracking recovery keep the HUD and retire preparation on the first digit', () => {
   const f = fixture(), { context: c } = f, run = runFixture(f);
-  c.probe.syncFlatGameplay({ session: { state: 'paused_tracking' } });
-  assert.equal(c.round5Host.route, 'between');
+  c.vertical.input = 'webcam';
+  for (const state of ['calibrating', 'paused_tracking']) {
+    c.probe.syncFlatGameplay({ session: { state } });
+    assert.equal(c.round5Host.route, 'playing');
+  }
   const preparation = run.preparation = { status: 'loading' };
   const count = reason => c.probe.syncFlatGameplay({ session: { state: 'countdown' }, countdown: { reason, value: 3, timestampMs: 100 } });
   count('tracking_resume');

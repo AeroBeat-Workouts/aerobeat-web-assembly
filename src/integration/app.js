@@ -1070,6 +1070,8 @@ function syncBetween(gameplay) {
   const session = gameplay?.session, countdown = gameplay?.countdown;
   const counting = session?.state === "countdown";
   if (!counting && !["calibrating", "paused_tracking"].includes(session?.state)) return false;
+  // Native safety still pauses the clock. Leave the webcam athlete's HUD in place.
+  if (!counting && !run.xr && vertical.input === 'webcam') return false;
   const value = counting && typeof countdown?.value === "number" && Number.isFinite(countdown.value) && countdown.value >= 0 ? countdown.value : undefined;
   if (playCountdown(gameplay)) {
     showLaneCountdown();
