@@ -29,8 +29,9 @@ const clean = value => {
  * @param {{defaults:(sport:string)=>{y:number,z:number,pitch:number}, autoFov:(sport:string)=>number,
  *   viewport:()=>{width:number,height:number}, preset?:string|null, storage?:Storage|null}} options
  */
-export function createCamTune({ defaults, autoFov, viewport, preset = null, storage = globalThis.localStorage ?? null }) {
-  let saved = {};
+export function createCamTune({ defaults, autoFov, viewport, preset = null, storage: given }) {
+  let saved = {}, storage = null;
+  try { storage = given === undefined ? globalThis.localStorage ?? null : given; } catch { storage = null; }
   try { const raw = JSON.parse(storage?.getItem(CAM_TUNE_KEY) ?? 'null'); for (const s of SPORTS) if (clean(raw?.[s])) saved[s] = clean(raw[s]); saved.collapsed = raw?.collapsed === true; } catch { saved = {}; }
   const persist = () => { try { storage?.setItem(CAM_TUNE_KEY, JSON.stringify(saved)); } catch { /* private mode */ } };
   const chosen = CAM_TUNE_PRESETS[preset];
@@ -38,10 +39,9 @@ export function createCamTune({ defaults, autoFov, viewport, preset = null, stor
   const values = sport => ({ ...defaults(sport), fov: null, ...(saved[sport] ?? {}) });
   const fovOf = sport => values(sport).fov ?? autoFov(sport);
   const entry = sport => {
-    const v = values(sport), fov = fovOf(sport), { width, height } = viewport();
+    const v = values(sport), fov = fovOf(sport);
     return { height: +v.y.toFixed(3), distance: +v.z.toFixed(3), pitchDegrees: +v.pitch.toFixed(2),
-      fovDegrees: +fov.toFixed(2), fovAuto: v.fov === null,
-      fitHalfWidth: width > 0 && height > 0 ? +(5 * width / height * Math.tan(fov * Math.PI / 360)).toFixed(4) : null };
+      fovDegrees: +fov.toFixed(2), fovAuto: v.fov === null };
   };
   return {
     values, fovOf,
