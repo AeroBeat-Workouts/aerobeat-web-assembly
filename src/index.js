@@ -1805,8 +1805,9 @@ export class AeroGame extends HTMLElement {
     const calibration = this.bodyCalibration;
     const owner = current && state.cameraReady ? state :
       calibration?.running && calibration.source === "webcam" && calibration.graph === this.graph &&
-      calibration.resourcesActive && !calibration.pausedOwner && !document.hidden && this.graph.cv.running &&
-      calibration.leaseGeneration === aeroGameMediaLeaseCoordinator.snapshot().generation ? calibration : null;
+      calibration.resourcesActive && !document.hidden && this.graph.cv.running &&
+      (calibration.pausedOwner ? this.isPausedBodyCalibrationCurrent(calibration) :
+        calibration.leaseGeneration === aeroGameMediaLeaseCoordinator.snapshot().generation) ? calibration : null;
     if (owner?.video) {
       const video = owner.video;
       const version = typeof video.requestVideoFrameCallback === "function" ? owner.frameVersion : video.getVideoPlaybackQuality?.().totalVideoFrames;
@@ -1881,6 +1882,8 @@ export class AeroGame extends HTMLElement {
         (!state.pausedOwner || this.isPausedBodyCalibrationCurrent(state))) this.setWebcamCalibrationCaptureEnabled(false);
     state.running = false;
     state.resourcesActive = false;
+    if (state.videoFrameHandle != null) state.video.cancelVideoFrameCallback?.(state.videoFrameHandle);
+    state.video = null;
     if (state.pausedOwner) {
       // This operation borrowed the current run's resources, not a separate lease.
       // An old completion/cleanup must never stop a replacement run's camera.
@@ -1915,8 +1918,6 @@ export class AeroGame extends HTMLElement {
       if (state.source === "webcam") state.graph.input.resetCalibration("explicit_reset");
     }
     if (state.frameHandle !== null) cancelAnimationFrame(state.frameHandle);
-    if (state.videoFrameHandle != null) state.video.cancelVideoFrameCallback?.(state.videoFrameHandle);
-    state.video = null;
     if (state.onFrame) state.host.app.off("update", state.onFrame);
     if (state.source === "webcam") {
       const participant = this.leaseParticipant;
@@ -2176,6 +2177,9 @@ export class AeroGame extends HTMLElement {
         if (!state.running || !this.isPausedBodyCalibrationCurrent(state)) {
           // No cleanup against a newer owner. Its own lifecycle owns that stream.
           if (this.bodyCalibration === state) await this.cancelPausedBodyCalibration();
+        } else {
+          state.video = this.videoElement();
+          this.observeBodyFeed(state, () => state.running && this.isPausedBodyCalibrationCurrent(state));
         }
       }
       return this.getBodyCalibrationSnapshot();

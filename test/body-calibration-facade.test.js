@@ -638,6 +638,27 @@ async function pausedHarness(t,{xr=false}={}) {
   return Object.assign(h,{session});
 }
 
+test('paused webcam publishes decoded frames only for the current paused session',async t=>{
+  const h=await pausedHarness(t), {game,videoElement}=h;
+  for(const name of ['getBodyTrackingSnapshot','isBodyTrackingCurrent'])game[name]=method(name,h.imports);
+  game.graph.cv.getPreparationStatus=()=>({state:'ready',error:null,progress:null});
+  let present;
+  videoElement.requestVideoFrameCallback=fn=>{present=fn;return 1;};
+  videoElement.cancelVideoFrameCallback=()=>{present=null;};
+  await game.requestPausedBodyCalibration();
+  assert.equal(game.getBodyTrackingSnapshot().feed,null);
+  for(const presentedFrames of [14,15]){
+    present(0,{presentedFrames});
+    const {feed}=game.getBodyTrackingSnapshot();
+    assert.equal(feed.source,videoElement);
+    assert.equal(feed.frameVersion,presentedFrames);
+  }
+  game.sessionGeneration++;
+  assert.equal(game.getBodyTrackingSnapshot().feed,null);
+  await game.cancelPausedBodyCalibration();
+  assert.equal(present,null);
+});
+
 test('paused webcam requests a NEW native hold on existing resources, remains paused and creates no pump',async t=>{
   const h=await pausedHarness(t),game=h.game,lease=h.lease.snapshot();
   for(let n=0;n<=2000;n+=250)h.input.processPoseSample(frame(n,{tpose:true}));

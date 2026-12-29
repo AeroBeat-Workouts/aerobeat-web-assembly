@@ -1009,7 +1009,8 @@ function pollPausedCalibration() {
   catch (error) { void closePausedCalibration(intent, error); return; }
   if (snapshot.status === "cancelled") { void closePausedCalibration(intent, new Error("Calibration was interrupted.")); return; }
   if (snapshot.source !== (intent.run.xr ? "xr" : "webcam")) { void closePausedCalibration(intent, new Error("Calibration input changed.")); return; }
-  intent.host.update({ ...pausedCalibrationView(intent), progress: snapshot.progress ?? null });
+  const frame = intent.run.xr ? null : game.getBodyTrackingSnapshot().feed;
+  intent.host.update({ ...pausedCalibrationView(intent), frame, progress: snapshot.progress ?? null });
   if (snapshot.status !== "measured" || !snapshot.measuredProfile || intent.saving) return;
   game.setWebcamCalibrationCaptureEnabled(false);
   // Browser-local only, just like Setup; never adopt a restored or cached candidate.

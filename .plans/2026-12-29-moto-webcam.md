@@ -18,4 +18,8 @@ Dec 29 test-only follow-up zlx1 for mp25v, separate from product edits:
 
 UI zlx1: 3912e51e6 pushed separately. QA fd8d7596-d3c2-4e18-8039-8e5223125782 verified running, then GO after comparing the real VM and logs. Host 10→156/167; all 11 failures match 31b8e2e68 by name and error category. Budget 3/3. No event stub changes necessary. Sent to 81cf for mp25v. No screenshot applicable to this test-only change.
 
+Dec 29: zlx1 closed. 81cf integrated 0493bca5f; combined e17369797 passed 196/196 on Chip. Slot 2 returned by 35d5, swap confirmed through 1 PM ET. Use UI ab50c9b and game f489e27 for overlap checks.
+
+Problem: #2579 blank webcam in Pause → Calibrate. Expected the same live feed as preshell. Root cause: paused owner starts CV but never observes decoded frames. getBodyTrackingSnapshot explicitly excludes it and pausedCalibrationView never passes frame to onboarding. The shared screen already maps framing to calibration and reads tracking.feed, so layout alone cannot restore video. No previous repair. Verify live version changes with only current paused lease, stop on exit, never borrow XR. Reuse observeBodyFeed and existing owner validation; check portrait and desktop size independently against Pause. Wide field-of-view cause still unverified.
+
 References: Dec 29 Moto reports via bb75, 35d5 portrait guidance, Dec 28 calibration flow plan and assembly verification standard. Keep 35d5’s pause, playing, portrait camera and webcam HUD edits separate.
