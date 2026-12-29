@@ -1,5 +1,9 @@
 # Keep flat webcam tracking responsive under render load
 
+Dec 29, 4:38 PM ET — #2515 stays open. Derrick confirmed a major playability improvement on Moto Latest BL5NeCJS. He observed above 10 CV fps but below 15. The relayed Home screenshot showed 13.1 fps, 142 ms median age and 106.6 ms inference. A single gameplay sample at 0:05 showed 8.0 fps, 208 ms age and 162.9 ms inference. It is not a sustained average. The benchmark was 63–65 ms.
+
+Drop the smaller-input comparison. The live review page at `/review/cv-edge/index.html` already tests the picture sent to the detector from 64 px on the long side to native, including 384 and 480 (zppjs and agtcc). Derrick reported no benefit. Neither camera capture nor game texture size was varied. Worker 6c432965-15b4-4731-96dd-461702f5e6ae was verified running then stopped before any changes. No comparison build. Coordinator approved offline synthetic profiling only. Measure CPU work between draws, then propose specific savings without changing visuals or draw rate. No product change or build before review.
+
 Owner pico/session-4e2252c4-e0db-4ca7-acbe-f683be732275 · aerobeat-web-assembly-dqwve.2 (#2515) · Latest 31b8e2e68. Coordinator authorized targeted fix Dec 29. Tracker: dqwve-render-budget, dqwve-phone-age.
 
 Dec 29, 11:18 AM ET: Coordinator GO, 81cf installed 1dbc4e6c0 as B_dJ0q7t. Measured webcam Home and silent synthetic Boxing ran to 15.96 seconds with zero page errors. Draws 59.7 → 19.3 → 60 while updates stayed near 60. Timing injection only. See `.review/webcam27/play-budget-installed-B_dJ0q7t`. Next: physical Moto using cvDispatch=current alone. The comparison link bypasses adaptive pacing.
