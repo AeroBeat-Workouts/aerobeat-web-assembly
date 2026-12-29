@@ -62,7 +62,7 @@ test('edits apply live per sport, persist, reset and export one JSON', () => {
   const json = again.json();
   assert.equal(json.schema, 'aerobeat/portrait-camera-tune');
   assert.deepEqual(json.viewport, { width: 412, height: 810 });
-  assert.deepEqual(json.boxing, { height: 2, distance: 3.5, pitchDegrees: -60, fovDegrees: 70, fovAuto: false, fitHalfWidth: +(5 * 412 / 810 * Math.tan(70 * Math.PI / 360)).toFixed(4) });
+  assert.deepEqual(json.boxing, { height: 2, distance: 3.5, pitchDegrees: -60, fovDegrees: 70, fovAuto: false });
   assert.equal(json.flow.fovAuto, true); assert.equal(json.flow.fovDegrees, 77.74);
   again.reset('boxing');
   assert.deepEqual(make().values('boxing'), { y: 2, z: 5, pitch: -5, fov: null });
