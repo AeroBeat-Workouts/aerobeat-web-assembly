@@ -7,6 +7,7 @@ import vm from 'node:vm';
 import * as playlistScores from '../src/integration/playlist-scores.js';
 import { completionKey, createCompletionHistory } from '../src/integration/completion-history.js';
 import { deviceRecent } from '../src/integration/device-recent.js';
+import { createBookmarkSync } from '../src/integration/bookmark-sync.js';
 import { isApiPlaylist, priorDailies } from '../src/integration/api-content.js';
 import { readFileSync } from 'node:fs';
 import { createHash, webcrypto } from 'node:crypto';
@@ -476,6 +477,8 @@ function fixture({storage, search = ''} = {}) {
   context.isApiPlaylist = isApiPlaylist;
   context.priorDailies = priorDailies;
   Object.assign(context, { completionKey, createCompletionHistory, deviceRecent });
+  // The real cache-first toggle; the account accepts every change here (bookmark-sync.test.js covers failures).
+  context.bookmarkSync = createBookmarkSync({ storage: () => context.pickerStorage(), owner: () => context.auth.athlete?.athleteId, request: async () => ({ status: 200, body: { items: [] } }) });
   vm.createContext(context);
   vm.runInContext(source.slice(source.indexOf('const historyRoutes ='), source.indexOf('const newMusicLibrary =')), context);
   vm.runInContext(source.slice(source.indexOf('function clearAccountDetails()'), source.indexOf('async function showAccountPlace()')), context);
@@ -935,6 +938,25 @@ test('Signed-in Preview Bookmark survives a fresh host, stays private and can be
   fresh.toggle();
   assert.deepEqual(fresh.bookmarks(), []);
   assert.equal(open('one').saved(), false);
+});
+
+test('8ok2: a signed-in Preview Bookmark the account refuses is undone with the existing message', async () => {
+  const values = new Map();
+  const { context: c, daily, part, calls } = fixture();
+  c.pickerStorage = () => ({ getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key) });
+  const sent = [];
+  c.bookmarkSync = createBookmarkSync({ storage: () => c.pickerStorage(), owner: () => c.auth.athlete?.athleteId, request: async (path, options) => {
+    sent.push([path, options?.method]); throw Object.assign(new Error('HTTP 503'), { status: 503 }); } });
+  c.auth.athlete = { athleteId: 'one' };
+  c.probe.selectPlaylist(daily);
+  const button = part('preview-bookmark');
+  button.onSelect(button);
+  assert.equal(c.primaryView().model.playlist.saved, true, 'shown at once');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(sent, [[`/v1/me/bookmarks/${daily.id}`, 'PUT']]);
+  assert.equal(c.primaryView().model.playlist.saved, false);
+  assert.equal(values.size, 0);
+  assert.deepEqual(calls.filter(([kind]) => kind === 'say').map(([, text]) => text), ["Couldn't update this bookmark. Please try again."]);
 });
 
 test('Preview host delegates Issue without overlaying legacy account/utility chrome', () => {

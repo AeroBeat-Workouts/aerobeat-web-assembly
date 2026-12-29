@@ -36,6 +36,7 @@ import { DAILY_SWAPPED_TEXT, captionCanvas, cardCanvas, createInbox, inboxItem, 
 import { createAuth } from "./auth.js";
 import { createMyMusic, readView, toMusicPlaylist } from "./my-music.js";
 import { deviceRecent, recentKey, rememberRecent } from "./device-recent.js";
+import { createBookmarkSync } from "./bookmark-sync.js";
 import { DAILY_RETRY_MS, DAILY_WAIT_MS, GUEST, LAST_ACCOUNT_KEY, offlineCover, offlineCoverUrls, offlineKey, offlineWorkouts, playableOffline, rememberOffline, saveOfflineCover, songStored } from "./offline-workouts.js";
 import { createMusicKit } from "./my-music-kit.js";
 import { HELP_COPYRIGHT_PATH } from "./dmca-ui.js";
@@ -318,6 +319,19 @@ function backgroundRead(path, send = () => auth.api.request(path), options = {})
 const readNow = (path, send = () => auth.api.request(path)) => background.now(`${auth.athlete?.athleteId} ${path}`, send);
 /** The public site, for "Learn more" and message links (the review page may run on another origin). */
 const SITE = "https://www.aerobeat-workouts.com";
+// Bookmarks are kept on the account (8ok2); this browser's copy is a per-athlete cache.
+const bookmarkSync = createBookmarkSync({ storage: pickerStorage, owner: () => auth.athlete?.athleteId,
+  // A toggle is sent at once; the list read and the one-time upload wait in the background queue.
+  request: (path, o) => o?.method === 'PUT' || o?.method === 'DELETE' ? auth.api.request(path, o)
+    : backgroundRead(path, () => auth.api.request(path, o), { priority: 5 }) });
+/** Upload this browser's bookmarks once, then show the account's list (sign-in or the first menu load). */
+function syncBookmarks() {
+  const owner = musicIdentity();
+  if (!owner || auth.athlete?.ageRequired) return;
+  void bookmarkSync.load(owner).then(changed => {
+    if (changed && musicIdentity() === owner && ["library", "archive", "for-you", "preview"].includes(vertical.route)) refreshRound5();
+  });
+}
 // My Music uses the shared glass host lazily (kitHost is initialized later, once the menu is ready).
 const musicIdentity = () => auth.signedIn ? auth.athlete?.athleteId : null;
 // The input chooser already calls showRound5 during switcher.show().
@@ -2839,12 +2853,17 @@ function showRound5(route, supplied = null, actions = null) {
             if (current() && id === playlist.id && !auth.athlete) void showAccountPlace();
           } : !savedKey ? undefined : (id, saved) => {
             if (!current() || id !== playlist.id || savedKey !== bookmarkKey(playlist) || typeof saved !== 'boolean') return;
-            try {
-              const storage = pickerStorage();
-              if (saved) storage.setItem(savedKey, bookmarkValue(playlist));
-              else storage.removeItem(savedKey);
-            } catch { say("Couldn't update this bookmark. Please try again."); return; }
+            // The cache changes at once; the account follows, and a refused change is undone.
+            let sent;
+            try { sent = bookmarkSync.toggle(savedKey, saved, bookmarkValue(playlist)); }
+            catch { say("Couldn't update this bookmark. Please try again."); return; }
             refreshRound5();
+            const owner = auth.athlete?.athleteId;
+            void sent.then(ok => {
+              if (ok || auth.athlete?.athleteId !== owner) return;
+              say("Couldn't update this bookmark. Please try again.");
+              refreshRound5();
+            });
           },
           onBoardAudience(tab) {
             if (!current() || vertical.boardAudience === tab) return;
@@ -4037,6 +4056,7 @@ async function applyAthlete(finish = null) {
   void checkOffline();
   completion.reset(musicIdentity());
   if (historyRoutes.includes(vertical.route) && !auth.athlete?.ageRequired) completion.ensure(musicIdentity());
+  syncBookmarks();
   if (vertical.lastWorkout && vertical.lastWorkout.owner !== musicIdentity()) {
     vertical.lastWorkout = null;
     vertical.searchController?.dispose(); vertical.searchController = null;
