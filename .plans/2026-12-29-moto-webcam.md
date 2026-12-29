@@ -28,4 +28,8 @@ Cc-D2-Wd: phone and desktop synthetic runs both reached live feed and resumed. P
 
 CCJYca3h failed the visual check despite completing both sessions. Half depth still let a near arrow cover the prompt and separated the ring. Restore the original kit. Hide the renderer’s gameplay root (notes, walls and equipment, not the menu or camera) only while the flat webcam calibration intent owns the panel. Restore on close, including error/cancellation. Check the ring, hand actions and resumed notes.
 
+Dec 29, 1:26 PM ET: a13f9011e fixed the occlusion. BmUvHqIp phone and desktop passed. Reviewer 5789a34e-c672-41a5-a47e-920080ee4673 checked 18 captures, advancing feed versions 17→28 and 18→30 and resumed notes. Minor translucent obstacle tint on resume, numeral readable. bb75 GO for base-only restack; 81cf built c65bdc002 C-64CdYw. Silent phone-raw-a waited at Step into camera view when absent before preparation. Phone-raw-b established camera normally, removed poses from digit 1 through first beat and again for 3.6 seconds. Centered 3, 2, 1 and world retained, no takeover. Verify installed pin next. Cleared finished Chip build scratch, 254,197,760 bytes reclaimed.
+
+Separate stofm follow-up: hook and six focused tests added. Mutable lease test caught stale recovery; compare saved generation number. 13/13 with song-change tests. Not included in Moto restack. Next exercise actual ended track with 35d5 interrupt panel 03ed70c and UI a261ad1. No signed run.
+
 References: Dec 29 Moto reports via bb75, 35d5 portrait guidance, Dec 28 calibration flow plan and assembly verification standard. Keep 35d5’s pause, playing, portrait camera and webcam HUD edits separate.
