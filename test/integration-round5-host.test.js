@@ -2138,6 +2138,16 @@ test('Pause missing real native actions and last-song Next remain honestly unava
   assert.equal(f.calls.filter(v => v[0] === 'play-song').length, 0);
 });
 
+test('Home waits for the calibration fade only after headset or webcam setup', () => {
+  const kit = kitFixture(), delays = [];
+  const host = createRound5Host({ menu: menuFixture(), pc: {}, makeKit: () => kit });
+  for (const route of ['setup-webcam', 'home', 'setup-vr', 'home', 'setup', 'home']) {
+    host.show(route, () => ({ remove() {}, reveal({ delay }) { delays.push(delay); } }));
+  }
+  assert.deepEqual(delays, [0.15, 0.32, 0.15, 0.32, 0.15, 0.15]);
+  host.dispose();
+});
+
 test('registered actual onboarding routes retain one shared kit and retire it before an unported route',()=>{
   const menu=menuFixture(),shared=[],legacy=[],screens=[];
   const host=createRound5Host({menu,pc:{},sharedRoutes:['home','preview',...ONBOARDING_V2_ROUTES],

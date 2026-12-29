@@ -1,5 +1,7 @@
 # Calibration flow — Dec 28
 
+**4:27 PM ET Dec 29 — 6wvii source only.** Home was scheduled to appear after 150 ms while the shared menu takes 320 ms to fade out. Wait the full 320 ms only when leaving webcam or headset setup for Home. Two host tests and 132 calibration tests passed with the Moto dependencies. The older combo snapshot lacked guardSongRating. Desktop and portrait capture is prepared. Use Chip slot 2 only after 35d5 releases it after 5:30 PM ET, synthetic checks only. Stop by 5:55 PM ET for the Pico restart or wait for bb75 to confirm the restart has finished.
+
 **3:55 PM ET Dec 29 — 6wvii source only.** Fresh measurements hold completion for one second before automatic return (3d8c3d23f). Saved headset restore stays silent for the first second (53dd7bcc8). All 132 onboarding, calibration app and Continue tests passed, including the 999/1000 ms boundary. Next: check the outgoing fade and Home handoff in the actual build before integration.
 
 Owner: pico/session-4e2252c4-e0db-4ca7-acbe-f683be732275. After P1 installs, start with 6wvii (#2519), then l9h7v (#2521), then 9n8ib (#2520). No installation without bb75 GO through 81cf. No release changes.
