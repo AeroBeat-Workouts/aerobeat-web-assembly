@@ -6286,6 +6286,8 @@ export class AeroGame extends HTMLElement {
 
   /** @param {{visible:boolean,enabled:boolean}} [snapshot] */
   syncDebugCameraControlState(snapshot = this.debugCameraSnapshot()) {
+    // Everything written here is inside the debug panel: write it once as hidden, then rest.
+    if (!snapshot.visible && this.debugCameraUiSignature === "hidden") return;
     const renderer = this.graph?.renderer;
     const raw = renderer && typeof renderer.describe === "function" ? renderer.describe() : {};
     const captureMode = DEBUG_CAMERA_CAPTURE_MODES.includes(raw.debugCaptureMode) ? raw.debugCaptureMode : "none";
@@ -6297,7 +6299,7 @@ export class AeroGame extends HTMLElement {
     const pressedIntents = new Set(this.debugCameraControlPointers.values());
     const signature = JSON.stringify([snapshot.visible, snapshot.enabled, cameraControlEnabled, captureMode, speedMode, boostActive, activeIntentCount, this.environmentLoadState, [...pressedIntents].sort()]);
     if (signature === this.debugCameraUiSignature) return;
-    this.debugCameraUiSignature = signature;
+    this.debugCameraUiSignature = snapshot.visible ? signature : "hidden";
     const panel = this.shadowRoot?.querySelector("[data-role='debug-camera-controls']");
     if (panel instanceof HTMLElement) { panel.dataset.captureMode = captureMode; panel.dataset.speedMode = speedMode; panel.dataset.activeIntentCount = String(activeIntentCount); }
     for (const button of this.shadowRoot?.querySelectorAll("button[data-debug-camera-intent]") ?? []) {
