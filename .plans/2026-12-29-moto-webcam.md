@@ -1,5 +1,9 @@
 # Moto webcam gameplay fixes
 
+**Current decision:** The three fixes passed on installed Latest C-64CdYw at 1:28 PM ET. The separate camera disconnect hook 542e4945b is not in that build. Next: 35d5 tests the combined panel and hook (aa42f42, UI 3b92ae5, Cfo6YY8y) with no poses, an ended track and live recovery. Confirm manual Pause stays paused. Require fresh review before integration.
+
+Installed evidence: Pico `.review/webcam27/phone-installed-moto-a.log` and `play-budget-phone-installed-moto-a/`. Silent Guest, 412×810 Chromium emulation, not physical Moto. The sign counted down at 17.29, 18.32 and 19.30 seconds. At first beat 34 pose samples were missing; a second absence reached 88. Play continued without a takeover. Pause → Calibrate showed live frames 18→28, then countdown and play resumed. No page errors; 20 requests aborted. No signed check.
+
 Dec 29. Owner: pico/session-4e2252c4-e0db-4ca7-acbe-f683be732275. Derrick reported three failures on Latest CsbG4KRA. Start from assembly 31b8e2e68 and UI ebf2c91. Coordinate portrait work with 35d5. Use real gameplay, not a mockup. Pause framing pushed in 6e491ae90. Testing all three fixes on Chip build Cc-D2-Wd (combined tree 9d73b69e3, UI ab50c9b). Feed 9440c4c74 and takeover removal 3b8caf872 pushed. Loss tests 8/8; six suites 332/353, same 21 failing names as baseline. The sign now handles start, resume and recovery in source. Of 15 countdown-related checks, 14 passed and the existing workout totals test still fails on missing savedWeightKg.
 
 1. aerobeat-web-assembly-stofm: remove the obsolete tracking-lost screen and UI hiding when starting without an athlete. Keep the requested initial Webcam T-pose, touch and mouse behavior.
