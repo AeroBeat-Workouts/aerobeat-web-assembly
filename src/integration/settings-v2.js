@@ -200,7 +200,7 @@ function createWeightEditor(kit, initial, actions) {
   function type(part) {
     if (removed || busy()) return;
     entry ??= createTextEntry(kit, kit.menu);
-    const done = value => { stopEntry = null; actions.change?.(value, false); field()?.redraw(); };
+    const done = value => { stopEntry = null; actions.change?.(value, false); };
     stopEntry = entry.requestQuery({ value: view.draft ?? '', part, label: 'Weight', maxLength: 6,
       onChange: value => actions.change?.(value, true), onSubmit: done, onCancel: done });
     // Like Search, the field reads as focused (highlight outline and caret) as soon as typing opens.
@@ -211,7 +211,7 @@ function createWeightEditor(kit, initial, actions) {
     // Derrick Dec 28: the weight reads as a text field (the shared Search field look with a caret), not a button.
     { key: 'account-weight-value', title: 'Weight', detail: ['Private. Improves calorie estimates.'], stack: true,
       choices: [{ name: 'account-weight-type', label: 'Type weight', w: 'full', disabled: busy(), onSelect: part => type(part),
-        field: () => ({ value: view.draft ?? '', placeholder: 'Enter your weight', focused: Boolean(stopEntry) || Boolean(view.typing), suffix: view.unit }) }] },
+        field: () => ({ value: view.draft ?? '', placeholder: 'Enter your weight', focused: Boolean(stopEntry), suffix: view.unit }) }] },
     { key: 'account-weight-unit', title: 'Unit', choices: ['kg', 'lb'].map(unit => ({ name: `account-weight-${unit}`, label: unit,
       accent: view.unit === unit, disabled: busy(), onSelect: () => call(actions.unit, unit) })) },
     { key: 'account-weight-consent', title: view.consentText, choices: [{ name: 'account-weight-consent-check',
@@ -262,7 +262,8 @@ export function renderIconV2(kit, view, actions) {
   ];
   const allowed = id => categories.some(category => category.free.some(icon => icon.id === id && !icon.disabled));
   const paid = id => categories.some(category => category.premium.some(icon => icon.id === id));
-  return publicUtility(kit, view, actions, 'settings', screens.createIconSelectorScreen,
+  // bfbg.47: signed-in athletes reach the pickers from Account, so the bar highlights Account; guests from Settings.
+  return publicUtility(kit, view, actions, view.signedIn ? 'account' : 'settings', screens.createIconSelectorScreen,
     v => ({ categories, selected: allowed(v.selected) || (v.premium && paid(v.selected)) ? v.selected : categories[0].free[0].id, premium: v.premium,
       profile: { name: v.signedIn || v.accountUnknown ? v.handle || 'Your account' : 'Guest', sessions: v.sessions ?? '—', streak: v.streak ?? '—' } }),
     request => ({ openAvatar: () => request(actions.avatar), chooseIcon(id) {
@@ -271,7 +272,7 @@ export function renderIconV2(kit, view, actions) {
     } }));
 }
 
-export const renderAvatarV2 = (kit, view, actions) => utilityScreen(kit, view, actions, 'settings', request => {
+export const renderAvatarV2 = (kit, view, actions) => utilityScreen(kit, view, actions, view.signedIn ? 'account' : 'settings', request => {
   // Avatar owns its live controls and actor; identity refreshes only update the bars.
   const body = screens.createAvatarScreen({ kit, menu: kit.menu }, { model: view.avatar, actions: {
     createPreview: actions.createPreview, change: (value, mode) => request(actions.change, value, mode),
