@@ -77,3 +77,20 @@ test('Boxing closer preset moves the Boxing camera toward the gloves and keeps F
   assert.ok(JSON.parse(storage.getItem(CAM_TUNE_KEY)).boxing);
   assert.equal(createCamTune({ storage: memory('{bad'), defaults: () => ({ y: 1, z: 5, pitch: 0 }), autoFov: () => 90, viewport: () => ({ width: 1, height: 2 }) }).values('flow').y, 1);
 });
+
+test('HUD scale: URL variants, camTune slider wins, reset and export', async () => {
+  const { portraitHudScale, portraitHudLabel, setTunedPortraitHudScale } = await import('../src/portrait-hud.js');
+  for (const [q, k, tag] of [['', 1, null], ['?portraitHud=110', 1.1, 'HUD: 110'], ['?portraitHud=125', 1.25, 'HUD: 125'], ['?portraitHud=140', 1.4, 'HUD: 140'], ['?portraitHud=999', 1, null]]) {
+    assert.equal(portraitHudScale(q), k); assert.equal(portraitHudLabel(q), tag);
+  }
+  const storage = memory();
+  const tune = createCamTune({ storage, hudDefault: 1.25, onHudScale: setTunedPortraitHudScale, defaults: () => ({ y: 1, z: 5, pitch: 0 }), autoFov: () => 90, viewport: () => ({ width: 412, height: 810 }) });
+  assert.equal(tune.hudScale, 1.25); assert.equal(portraitHudScale('?portraitHud=125'), 1.25);
+  tune.hudScale = 1.6;
+  assert.equal(portraitHudScale('?portraitHud=125'), 1.6);
+  assert.equal(tune.json().hudScale, 1.6);
+  assert.equal(JSON.parse(storage.getItem(CAM_TUNE_KEY)).hudScale, 1.6);
+  tune.reset('flow');
+  assert.equal(tune.hudScale, 1.25); assert.equal(portraitHudScale(''), 1);
+  setTunedPortraitHudScale(null);
+});

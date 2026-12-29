@@ -1,4 +1,5 @@
 import { createCamTune, mountCamTunePanel } from './portrait-cam-tune.js';
+import { portraitHudLabel, portraitHudVariant, setTunedPortraitHudScale } from './portrait-hud.js';
 
 const presets = new Map([
   ['current', {}],
@@ -30,7 +31,7 @@ export function attachPortraitCamera(renderer, search = globalThis.location?.sea
   };
   const tuneName = params.get('camTune');
   const tune = tuneName !== null && basePose ? createCamTune({
-    preset: tuneName,
+    preset: tuneName, hudDefault: portraitHudVariant(search), onHudScale: setTunedPortraitHudScale,
     viewport: () => ({ width: renderer.widthCssPx, height: renderer.heightCssPx }),
     autoFov: sport => autoFov(sport),
     defaults: sport => {
@@ -51,9 +52,10 @@ export function attachPortraitCamera(renderer, search = globalThis.location?.sea
     if (!active()) return fit.call(renderer, camera);
     return tune?.values(mode).fov ?? autoFov(mode, camera);
   };
-  const label = preset || k !== 1 ? document.createElement('div') : null;
+  const hudTag = portraitHudLabel(search);
+  const label = preset || k !== 1 || hudTag ? document.createElement('div') : null;
   if (label) {
-    label.textContent = [preset && `Cam: ${name}`, k !== 1 && `Lanes: ${lanes}`].filter(Boolean).join('\n');
+    label.textContent = [preset && `Cam: ${name}`, k !== 1 && `Lanes: ${lanes}`, hudTag].filter(Boolean).join('\n');
     label.style.cssText = 'white-space:pre-line;position:fixed;bottom:max(6px,env(safe-area-inset-bottom));left:6px;z-index:9999;pointer-events:none;color:white;background:#000b;padding:3px 6px;font:12px sans-serif;border-radius:4px';
     label.hidden = true;
     document.body.append(label);
@@ -76,6 +78,7 @@ export function attachPortraitCamera(renderer, search = globalThis.location?.sea
     dispose() {
       enabled = false;
       panel?.dispose();
+      if (tune) setTunedPortraitHudScale(null);
       if (k !== 1) renderer.setHostedFlatLanePitch(1);
       label?.remove();
       renderer.responsiveCameraFovDegrees = fit;

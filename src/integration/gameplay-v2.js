@@ -3,6 +3,7 @@
 // Root owns run identity, native capabilities, preparation and all action outcomes.
 import { createPlayingScreen, createPauseScreen, createBetweenScreen, createResultsScreen } from '@aerobeat/web-ui/screens';
 import { lockWebcamHud } from './webcam-hud.js';
+import { portraitHudScale } from '../portrait-hud.js';
 
 const known = n => typeof n === 'number' && Number.isFinite(n) && n >= 0;
 const copy = value => typeof value === 'string' && value ? value : null;
@@ -298,6 +299,8 @@ function playingModel(view, actions, video) {
     feedback: feedback(view),
     // Retain the prior host HUD's actual glance appearance, not supplier policy.
     glance: view.glance ?? { panelOpacity: .55, pauseOpacity: .6 },
+    // Phone portrait only (the presenter ignores it elsewhere): URL variant or camTune slider.
+    hudScale: view.xr ? null : portraitHudScale(),
     pause: { ...control(pauseLabel, enabled), holdProgress: hold ?? 0 }, busy: view.busy, disabled: view.disabled };
 }
 

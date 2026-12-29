@@ -11,6 +11,8 @@ export const CAM_TUNE_RANGES = Object.freeze({
   pitch: Object.freeze({ label: 'Pitch', min: -60, max: 20, step: .5, unit: '°' }),
   fov: Object.freeze({ label: 'FOV', min: 20, max: 130, step: .5, unit: '°' }),
 });
+// Phone portrait HUD card scale, shared by both sports (see portrait-hud.js).
+export const CAM_TUNE_HUD = Object.freeze({ label: 'HUD size', min: .5, max: 2, step: .05 });
 const SPORTS = ['flow', 'boxing'];
 const KEYS = ['y', 'z', 'pitch', 'fov'];
 const round = (value, step) => Math.round(value / step) * step;
@@ -29,11 +31,12 @@ const clean = value => {
  * @param {{defaults:(sport:string)=>{y:number,z:number,pitch:number}, autoFov:(sport:string)=>number,
  *   viewport:()=>{width:number,height:number}, preset?:string|null, storage?:Storage|null}} options
  */
-export function createCamTune({ defaults, autoFov, viewport, preset = null, storage: given }) {
+export function createCamTune({ defaults, autoFov, viewport, preset = null, storage: given, hudDefault = 1, onHudScale = () => {} }) {
   let saved = {}, storage = null;
   try { storage = given === undefined ? globalThis.localStorage ?? null : given; } catch { storage = null; }
-  try { const raw = JSON.parse(storage?.getItem(CAM_TUNE_KEY) ?? 'null'); for (const s of SPORTS) if (clean(raw?.[s])) saved[s] = clean(raw[s]); saved.collapsed = raw?.collapsed === true; } catch { saved = {}; }
-  const persist = () => { try { storage?.setItem(CAM_TUNE_KEY, JSON.stringify(saved)); } catch { /* private mode */ } };
+  try { const raw = JSON.parse(storage?.getItem(CAM_TUNE_KEY) ?? 'null'); for (const s of SPORTS) if (clean(raw?.[s])) saved[s] = clean(raw[s]); saved.collapsed = raw?.collapsed === true; if (Number.isFinite(raw?.hudScale)) saved.hudScale = Math.min(CAM_TUNE_HUD.max, Math.max(CAM_TUNE_HUD.min, raw.hudScale)); } catch { saved = {}; }
+  const persist = () => { onHudScale(saved.hudScale ?? null); try { storage?.setItem(CAM_TUNE_KEY, JSON.stringify(saved)); } catch { /* private mode */ } };
+  onHudScale(saved.hudScale ?? null);
   const chosen = CAM_TUNE_PRESETS[preset];
   if (chosen) { for (const s of SPORTS) if (chosen[s]) saved[s] = { ...chosen[s] }; persist(); }
   const values = sport => ({ ...defaults(sport), fov: null, ...(saved[sport] ?? {}) });
@@ -45,6 +48,12 @@ export function createCamTune({ defaults, autoFov, viewport, preset = null, stor
   };
   return {
     values, fovOf,
+    get hudScale() { return saved.hudScale ?? hudDefault; },
+    set hudScale(value) {
+      if (Number.isFinite(value)) saved.hudScale = Math.min(CAM_TUNE_HUD.max, Math.max(CAM_TUNE_HUD.min, value));
+      else delete saved.hudScale;
+      persist();
+    },
     get collapsed() { return saved.collapsed === true; },
     set collapsed(value) { saved.collapsed = Boolean(value); persist(); },
     /** @param {string} sport @param {string} key @param {number|null} value */
@@ -53,11 +62,11 @@ export function createCamTune({ defaults, autoFov, viewport, preset = null, stor
       saved[sport] = clean({ ...values(sport), [key]: value });
       persist();
     },
-    reset(sport) { delete saved[sport]; persist(); },
+    reset(sport) { delete saved[sport]; delete saved.hudScale; persist(); },
     json() {
       const { width, height } = viewport();
       return { schema: 'aerobeat/portrait-camera-tune', version: 1, viewport: { width, height },
-        flow: entry('flow'), boxing: entry('boxing') };
+        flow: entry('flow'), boxing: entry('boxing'), hudScale: +this.hudScale.toFixed(2) };
     },
   };
 }
@@ -86,6 +95,16 @@ export function mountCamTunePanel(tune, doc = globalThis.document) {
     body.append(row);
     rows[key] = { input, out };
   }
+  {
+    const r = CAM_TUNE_HUD, row = el('label', 'display:grid;grid-template-columns:4.8em 1fr 4em;align-items:center;gap:6px;margin:1px 0');
+    const input = el('input', 'width:100%;height:24px;margin:0');
+    Object.assign(input, { type: 'range', min: r.min, max: r.max, step: r.step });
+    input.dataset.key = 'hud';
+    const out = el('output', 'text-align:right;font-variant-numeric:tabular-nums');
+    row.append(el('span', '', r.label), input, out);
+    body.append(row);
+    rows.hud = { input, out };
+  }
   const buttons = el('div', 'display:flex;flex-wrap:wrap;gap:6px;margin:3px 0 2px');
   const button = (text, id) => { const b = el('button', 'flex:1;min-height:30px;border-radius:8px;border:1px solid #9ff1ff;background:#08728a;color:#fff;font:700 13px system-ui', text); b.type = 'button'; b.dataset.action = id; buttons.append(b); return b; };
   const copy = button('Copy values', 'copy'), download = button('Download JSON', 'download'), reset = button('Reset', 'reset');
@@ -112,13 +131,16 @@ export function mountCamTunePanel(tune, doc = globalThis.document) {
       if (doc.activeElement !== rows[key].input) rows[key].input.value = String(round(value, CAM_TUNE_RANGES[key].step));
       rows[key].out.textContent = fmt(key, value) + (key === 'fov' && v.fov === null ? '*' : '');
     }
+    if (doc.activeElement !== rows.hud.input) rows.hud.input.value = String(round(tune.hudScale, CAM_TUNE_HUD.step));
+    rows.hud.out.textContent = `${Math.round(tune.hudScale * 100)}%`;
     const j = tune.json();
-    readout.textContent = `${line('Flow', j.flow)}\n${line('Boxing', j.boxing)}\n* = automatic fit · ${j.viewport.width}×${j.viewport.height}`;
+    readout.textContent = `${line('Flow', j.flow)}\n${line('Boxing', j.boxing)}\nHUD ${Math.round(j.hudScale * 100)}% · * = automatic fit · ${j.viewport.width}×${j.viewport.height}`;
   }
   body.addEventListener('input', e => {
     const key = e.target?.dataset?.key;
     if (!key) return;
-    tune.set(sport, key, Number(e.target.value));
+    if (key === 'hud') tune.hudScale = Number(e.target.value);
+    else tune.set(sport, key, Number(e.target.value));
     status.textContent = '';
     refresh();
   });
@@ -136,7 +158,7 @@ export function mountCamTunePanel(tune, doc = globalThis.document) {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     status.textContent = 'Downloaded aerobeat-portrait-camera.json.';
   });
-  reset.addEventListener('click', () => { tune.reset(sport); status.textContent = `${sport === 'boxing' ? 'Boxing' : 'Flow'} reset to default.`; refresh(); });
+  reset.addEventListener('click', () => { tune.reset(sport); status.textContent = `${sport === 'boxing' ? 'Boxing' : 'Flow'} camera and HUD size reset to default.`; refresh(); });
   let size = '';
   return {
     update(nextSport, visible, viewportKey) {
