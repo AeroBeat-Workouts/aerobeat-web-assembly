@@ -3327,6 +3327,9 @@ async function closeCalibrationForPlay(xr) {
   if (xr || vertical.input === "mouse") return true;
   if (calibrationUi.busy) return false;
   game.setWebcamCalibrationCaptureEnabled(false);
+  // icydw: a headset athlete whose VR session ended (Quest menu exit, End workout in 2D) goes back into
+  // VR setup from Workout, never to webcam setup. Still on the tap's stack, so the XR request is allowed.
+  if (calibrationProfile.inputMode() === "vr" && menu?.xr?.available) { chooseCalibrationInput(calibrationUi.xrMode === "ar" ? "ar" : "vr"); return false; }
   if (calibrationProfile.inputMode() !== "webcam") { chooseCalibrationInput("webcam"); return false; }
   if (!calibrationUi.complete) {
     calibrationUi.requestKey = null;
