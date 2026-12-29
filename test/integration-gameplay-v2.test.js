@@ -217,6 +217,20 @@ test('Pause uses public split header/song/audio parts and real host copy/artwork
   }
 });
 
+test('Workout Interrupted: title, one main action and End workout; webcam waits without a tap (icydw)', () => {
+  for (const [kind, label] of [['vr', 'Re-enter VR'], ['ar', 'Re-enter AR'], ['webcam', 'Waiting for camera…']]) {
+    const f = fixture(renderPausedV2, { xr: kind !== 'webcam', interruption: { kind }, canRejoin: kind !== 'webcam' });
+    try {
+      const painted = f.draw().painted;
+      for (const text of ['Workout Interrupted', label, 'End workout']) assert.ok(painted.includes(text), `${kind}: ${text}`);
+      for (const text of ['Actual playlist', 'Paused', 'Restart song', 'Next song', 'Recalibrate', 'Exit workout']) assert.ok(!painted.includes(text), `${kind}: no ${text}`);
+      for (const name of ['pause-restart', 'pause-next', 'pause-recalibrate']) assert.equal(f.find(name), undefined, `${kind}: ${name}`);
+      f.press('pause-resume'); f.press('pause-exit');
+      assert.deepEqual(f.calls, kind === 'webcam' ? [['end']] : [['resume'], ['end']], kind);
+    } finally { f.cleanup(); }
+  }
+});
+
 test('Pause legacy actions wrap named public intents, use latest handlers and never mutate host facts', () => {
   const f = fixture(renderPausedV2);
   try {
