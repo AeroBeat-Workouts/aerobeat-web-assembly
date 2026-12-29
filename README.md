@@ -32,7 +32,7 @@ Run `CHECK_CAROUSEL_ONLY=1 CHECK_HOME_COMPLETION=1 node scripts/qa-menu-covers.m
 
 ## Shared menu rule
 
-Use the shared screen host for every new Game panel and notice. Provide a working way out in both flat and immersive mode. Do not mount a private kit, stock menu or visible HTML overlay. Upload Songs uses the shared keyboard in VR; the native file picker is available outside VR.
+Use the shared screen host for every new Game panel and notice. Provide a working way out in both flat and immersive mode. Do not mount a private kit, stock menu or visible HTML overlay. When signed in, choose Create → Upload Songs to open the form directly. Type or paste into the YouTube link field, or choose an audio file outside VR. In VR, use the shared keyboard. Close returns to upload history, where failed songs can be retried.
 
 `node --test test/integration-shared-ui.test.js` checks integration code and the HTML shell. Its counted legacy sites are a ceiling, not templates: old Friends and My Music helpers, playlist creation/sharing, stock settings/library and service notices. Keep platform actions (XR resume, download, hidden file picker), accessibility status and build identification separate from screens.
 
