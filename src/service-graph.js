@@ -94,7 +94,12 @@ export function createAeroGameServiceGraph(options = {}) {
     new URLSearchParams(globalThis.location.search).get("forceGpuInitFail") === "1";
   const cv = candidate
     ? createPrivateGameplayCvService({ qaGpuInitFailure })
-    : createLockedProductionCvService({ ...(cvExperiment.enabled ? { cvEdge: cvExperiment.edge } : {}), createPoseAdapter: () => createLockedProductionPoseAdapter(), submissionCadenceTargetFps: 15 });
+    : createLockedProductionCvService({
+        ...(cvExperiment.enabled ? { cvEdge: cvExperiment.edge } : {}),
+        ...(cvExperiment.dispatch ? { cvDispatch: cvExperiment.dispatch } : {}),
+        createPoseAdapter: () => createLockedProductionPoseAdapter(),
+        submissionCadenceTargetFps: 15
+      });
   return Object.freeze({
     instanceId,
     vendor: privateBeatSaverAccess || publicFriendGame
