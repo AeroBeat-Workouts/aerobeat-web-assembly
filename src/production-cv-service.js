@@ -6,7 +6,7 @@
  * Narrow live-camera CPU-WASM worker CV service used by the product root. It
  * defaults to a 480px worker input long edge without cropping or mirroring.
  *
- * @param {{cvEdge?:number,poseAdapter?:AeroPoseAdapter,createPoseAdapter?:()=>Promise<AeroPoseAdapter>,submissionCadenceTargetFps?:number,now?:()=>number}} options
+ * @param {{cvDispatch?:'current'|'newest',cvEdge?:number,poseAdapter?:AeroPoseAdapter,createPoseAdapter?:()=>Promise<AeroPoseAdapter>,submissionCadenceTargetFps?:number,now?:()=>number}} options
  */
 export function createLockedProductionCvService(options) {
   let adapter = options.poseAdapter;
@@ -23,6 +23,10 @@ export function createLockedProductionCvService(options) {
   let resizePath = 'none';
   const limit = options.cvEdge ?? 480;
   let dimensions = {};
+  // Keep only the newest presentation metadata. Sample the live video at dispatch.
+  const compare = options.cvDispatch != null;
+  let pendingPresentation = null;
+  let poseTiming = {};
   const interval = Math.ceil(1000 / targetFps);
   let activeSource = null;
   /** @type {CanvasRenderingContext2D|null} */ let scaler = null;
@@ -123,7 +127,7 @@ export function createLockedProductionCvService(options) {
     getLatestPoseFrame() { return latestPoseFrame; },
     getPerformanceSample() {
       const execution = validateLockedExecutionTelemetry(adapter?.getExecutionTelemetry?.());
-      return Object.freeze({ ...dimensions, running:lifecycleState === "running", submittedFrameCount, poseFrameCount, runtimeInferenceDurationMs:finiteDuration(execution?.runtimeInferenceDurationMs), estimateDurationMs:finiteDuration(execution?.estimateDurationMs) });
+      return Object.freeze({ ...dimensions, ...poseTiming, running:lifecycleState === "running", submittedFrameCount, poseFrameCount, runtimeInferenceDurationMs:finiteDuration(execution?.runtimeInferenceDurationMs), estimateDurationMs:finiteDuration(execution?.estimateDurationMs) });
     },
     getStatus() {
       validateLockedExecutionTelemetry(adapter?.getExecutionTelemetry?.());
@@ -143,6 +147,7 @@ export function createLockedProductionCvService(options) {
     if (inFlight) { droppedFrameCount += 1; return; }
     const source = activeSource;
     if (token !== generation || lifecycleState !== "running" || !source || globalThis.document?.hidden) return;
+    const presentation = pendingPresentation;
     cancelWake();
     nextAllowed = now() + interval;
     if (!source.isFrameAvailable()) { schedule(token); return; }
@@ -153,7 +158,7 @@ export function createLockedProductionCvService(options) {
     }
     lastMediaTime = currentTime;
     submittedFrameCount += 1;
-    const operation = runEstimate(token, source); inFlight = operation;
+    const operation = runEstimate(token, source, presentation); inFlight = operation;
     // Notice a presentation during inference, not just the first one after it.
     if (lifecycleState === 'running') watchFrame(token);
     try { await operation; } finally {
@@ -163,7 +168,7 @@ export function createLockedProductionCvService(options) {
   }
 
   /** @param {number} token @param {ReturnType<typeof normalizeSource>} source */
-  async function runEstimate(token, source) {
+  async function runEstimate(token, source, presentation) {
     try {
       const rawTimestamp = source.getTimestampMs();
       const timestampMs = Math.max(lastTimestampMs + 0.001, Number.isFinite(rawTimestamp) ? rawTimestamp : now());
@@ -189,6 +194,10 @@ export function createLockedProductionCvService(options) {
       const frame = await enqueueAdapter(() => adapter.estimateNormalizedPoseFrame(frameSource, { sourceId: source.sourceId, timestampMs, mirrored: source.mirrored, flipHorizontal: false, frameWidth, frameHeight }));
       validateLockedExecutionTelemetry(adapter?.getExecutionTelemetry?.());
       if (token !== generation || lifecycleState !== "running") return;
+      if (compare) poseTiming = {
+        poseCaptureTimeMs: finiteDuration(presentation?.captureTime),
+        posePresentationTimeMs: finiteDuration(presentation?.presentationTime)
+      };
       lastTimestampMs = timestampMs; latestPoseFrame = frame; latestPoseGeneration = token; poseFrameCount += 1; lastError = null;
     } catch (error) {
       if (token === generation) { latestPoseFrame = undefined; latestPoseGeneration = -1; lastError = errorMessage(error); lifecycleState = "error"; stopTimer(); }
@@ -291,6 +300,7 @@ export function createLockedProductionCvService(options) {
   /** @template T @param {()=>T|Promise<T>} operation @returns {Promise<T>} */
   function enqueueAdapter(operation) { const queued = adapterQueue.then(operation, operation); adapterQueue = queued.catch(() => {}); return queued; }
   function cancelWake() {
+    pendingPresentation = null;
     globalThis.clearTimeout(timer);
     if (frameCallback !== null) activeSource.frameSource.cancelVideoFrameCallback?.(frameCallback);
     frameCallback = null;
@@ -299,6 +309,7 @@ export function createLockedProductionCvService(options) {
     lastMediaTime = NaN;
     resizePath = 'none';
     dimensions = {};
+    poseTiming = {};
     scaler = null;
     cancelWake();
     globalThis.document?.removeEventListener?.('visibilitychange', visibilityChanged);
@@ -310,9 +321,13 @@ export function createLockedProductionCvService(options) {
   function watchFrame(token) {
     const video = activeSource.frameSource;
     if (!video.requestVideoFrameCallback) return;
-    const id = video.requestVideoFrameCallback(() => {
+    const id = video.requestVideoFrameCallback((_, metadata) => {
       if (token !== generation || frameCallback !== id) return;
       frameCallback = null;
+      if (compare) {
+        pendingPresentation = metadata;
+        watchFrame(token);
+      }
       schedule(token);
     });
     frameCallback = id;
@@ -321,7 +336,11 @@ export function createLockedProductionCvService(options) {
     if (token !== generation || lifecycleState !== 'running' || inFlight || globalThis.document?.hidden) return;
     globalThis.clearTimeout(timer);
     // Fall back to the available video if a browser stops reporting presentations.
-    const deadline = nextAllowed + (frameCallback !== null ? interval : 0);
+    if (options.cvDispatch === 'newest' && pendingPresentation && now() >= nextAllowed) {
+      void estimate(token, true);
+      return;
+    }
+    const deadline = nextAllowed + (frameCallback !== null && !pendingPresentation ? interval : 0);
     timer = globalThis.setTimeout(() => {
       if (now() < nextAllowed) schedule(token);
       else void estimate(token, true);
