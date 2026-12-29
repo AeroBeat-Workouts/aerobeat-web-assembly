@@ -97,7 +97,20 @@ async function save(h) { await h.profile.saveMeasured(envelope(), { calibrationM
 async function measure(h, mode = 'webcam') {
   const source = mode === 'vr' ? 'xr' : 'webcam', measured = source === 'xr' ? xr : webcam;
   h.game.snapshot = { source, status: 'measured', fresh: true, tracking: true, calibrationId: `measured-${source}`, measuredProfile: measured };
+  const automatic = h.ui.autoReturn && ['setup-vr', 'setup-webcam'].includes(h.vertical.route);
+  const start = Date.now();
   h.game.measured = measured; h.poll(); await flush();
+  if (automatic && h.ui.savedCommit === measured) {
+    assert.ok(h.ui.completionHold?.until >= start + 1000);
+    const until = h.ui.completionHold.until;
+    h.context.Date = { now: () => until - 1 };
+    h.poll();
+    assert.equal(h.vertical.route, mode === 'vr' ? 'setup-vr' : 'setup-webcam');
+    assert.equal(h.ui.status, 'Calibration complete.');
+    h.context.Date = { now: () => until };
+    h.poll(); await flush();
+    h.context.Date = Date;
+  }
 }
 
 test('selecting Left as soon as webcam framing appears keeps the pending camera start', async () => {

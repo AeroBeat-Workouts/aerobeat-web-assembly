@@ -1357,6 +1357,16 @@ function pollCalibrationSetup() {
   const input = calibrationProfile.inputMode();
   if (!input) return;
   const setupRoute = ["setup-webcam", "setup-vr"].includes(vertical.route);
+  const hold = calibrationUi.completionHold;
+  if (hold) {
+    if (hold.owner === calibrationUi.generation && hold.route === vertical.route) {
+      if (calibrationUi.lastPoll < hold.until) return;
+      calibrationUi.completionHold = null;
+      finishCalibrationSetup();
+      return;
+    }
+    calibrationUi.completionHold = null;
+  }
   if (input === "webcam" && setupRoute && !calibrationUi.trackingPassed && !calibrationUi.requestKey && !calibrationUi.complete) {
     if (!calibrationUi.tracking) beginCameraTracking();
     return; // Preparation starts capture as soon as the camera and model are ready.
@@ -1394,8 +1404,10 @@ function pollCalibrationSetup() {
         if (owner !== calibrationUi.generation) return;
         calibrationUi.busy = false;
         if (calibrationUi.autoReturn && calibrationUi.savedCommit === snapshot.measuredProfile &&
-            state.mode === "menu" && vertical.route === (input === "vr" ? "setup-vr" : "setup-webcam")) finishCalibrationSetup();
-        else refreshRound5();
+            state.mode === "menu" && vertical.route === (input === "vr" ? "setup-vr" : "setup-webcam")) {
+          calibrationUi.completionHold = { owner, route: vertical.route, until: Date.now() + 1000 };
+        }
+        refreshRound5();
       });
     return;
   }
