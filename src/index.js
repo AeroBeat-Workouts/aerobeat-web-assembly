@@ -4960,7 +4960,7 @@ export class AeroGame extends HTMLElement {
           if (this.isCurrent(generation, graph)) this.renderEquipmentConfigControls(false);
           const running = this.frameTimer !== 0;
           this.frameTimer = 0;
-          // The host session ended (Exit VR) during a hosted run: park the world; a new session asks for a new T-pose.
+          // The host session ended (Exit VR) during a hosted run: park the world. Mid-song (interrupted) keeps the run and its calibration for Re-enter; otherwise release it.
           if (this.hostedVr && !this.hostedPlayEnding) { const hostedOwner = this.hostedVr; this.hostedVrCalibration = null; setTimeout(() => { if (this.isCurrent(generation, graph) && this.hostedVr === hostedOwner && !this.xrPresentation) { if (hostedOwner.interrupted) { hostedOwner.removeVisibility?.(); graph.renderer.parkHosted?.(); return; } if (this.radioSlot && graph.gameplay.getSnapshot().session.state !== "completed") this.finishAdaptiveSong("stopped"); /* Exit VR leaves the station */ graph.renderer.parkHosted?.(); this.releaseHostedVr(); } }, 0); }
           if (this.isCurrent(generation, graph) && running && !document.hidden && !this.hostedVr) this.startFrameLoop();
           this.measureContainer(); this.syncVrButton();
