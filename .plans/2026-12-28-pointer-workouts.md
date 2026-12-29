@@ -1,6 +1,8 @@
 # Mouse and touch workouts — l2ip5 / #2540
 
-In progress. Derrick approved December 28 at 2:29 PM ET. Owner and acceptance tracker: pico/session-4e2252c4-e0db-4ca7-acbe-f683be732275. Base: 698e1003. Next check: collect fresh workout review, then request Coordinator GO for Latest Game integration. No deployment by this Lead.
+In progress. Derrick approved December 28 at 2:29 PM ET. Owner and acceptance tracker: pico/session-4e2252c4-e0db-4ca7-acbe-f683be732275. Base: 698e1003. Coordinator GO at 7:51 PM ET for a separate Latest Game step. Integration Lead 81cf owns staging checks and installation. Next: repeat mouse Right and Left, touch split and one arm on the installed pin. Check direct Home without warning or calibration, scoring, Pause, Resume, visible HUD and new hits after Resume. No deployment by this Lead.
+
+Fresh workout QA 1fe5b194-495e-469a-b039-2b62ac60f7f8 reviewed all 11 local traces and representative game screenshots. GO with follow-ups: rapid taps (laghs) and HUD return after Resume. The first Right resumed frame was too early to establish HUD return. No product change requested.
 
 ### Local acceptance — December 28, 7:49 PM ET
 
