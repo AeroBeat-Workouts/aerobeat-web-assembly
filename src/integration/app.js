@@ -131,6 +131,7 @@ const pickerStorage = () => { try { return globalThis.localStorage ?? null; } ca
 const game = /** @type {HTMLElement & Record<string, any>} */ (document.querySelector("aero-game"));
 import { cvExperiment, mountCvReadout } from '../cv-edge.js';
 import { mountRenderProbe } from './cv-render-probe.js';
+import { webcamDrawBudget } from './cv-render-budget.js';
 
 const layer = /** @type {HTMLElement} */ (document.getElementById("menu"));
 const note = /** @type {HTMLElement} */ (document.getElementById("menu-status"));
@@ -426,7 +427,8 @@ const flatUi = { phase: null, run: null, map: null, session: null, view: null, b
 let menuYaw = 0;
 /** A run is starting (its playlist theme may be switching in). Initialised before menu update hooks. */
 let starting = false;
-const setCvReadoutXr = cvExperiment.dispatch && new URLSearchParams(location.search).get('cvRender') === 'compare'
+const compareDraws = cvExperiment.dispatch && new URLSearchParams(location.search).get('cvRender') === 'compare';
+const setCvReadoutXr = compareDraws
   ? mountRenderProbe(() => game.graph?.cv, () => state.mode === 'menu' && vertical.route === 'home' && !starting && !menu?.xr?.active ? menu?.app : null, cvExperiment.dispatch)
   : mountCvReadout(() => game.graph?.cv);
 /** Keeps the game's own files on the device, only while the menu is open. */
@@ -643,8 +645,10 @@ function bindRound5(m) {
       if (!tornDown && menu === m && round5Host === host && !m.destroyed) { syncFlatGameplay(snapshot); syncedGameplay = snapshot; }
     });
   };
+  const paceDraws = compareDraws ? null : webcamDrawBudget(m.app);
   const tick = () => {
     if (tornDown || menu !== m || round5Host !== host || m.destroyed) return;
+    paceDraws?.(!m.xr.active && vertical.input === 'webcam' ? game.graph?.cv : null, performance.now());
     observeGameplay();
     parkMenuGameplayWorld();
     preparePreviewSong(true);
