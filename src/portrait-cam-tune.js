@@ -103,8 +103,9 @@ export function mountCamTunePanel(tune, doc = globalThis.document) {
     toggle.textContent = collapsed ? 'Open' : 'Hide';
     toggle.setAttribute('aria-expanded', String(!collapsed));
     body.hidden = collapsed;
-    // Collapsed, keep only a small corner bar so the gloves and notes stay visible.
-    panel.style.right = collapsed ? 'auto' : 'max(6px,env(safe-area-inset-right))';
+    // Collapsed, keep only a small bottom-right bar so the gloves and notes stay
+    // visible. The Latest version banner can sit at the bottom left.
+    panel.style.left = collapsed ? 'auto' : 'max(6px,env(safe-area-inset-left))';
     panel.style.margin = collapsed ? '0' : '0 auto';
     for (const key of KEYS) {
       const value = key === 'fov' ? tune.fovOf(sport) : v[key];
