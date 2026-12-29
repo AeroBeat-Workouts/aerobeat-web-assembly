@@ -36,6 +36,7 @@ import { DAILY_SWAPPED_TEXT, captionCanvas, cardCanvas, createInbox, inboxItem, 
 import { createAuth } from "./auth.js";
 import { createMyMusic, readView, toMusicPlaylist } from "./my-music.js";
 import { deviceRecent, recentKey, rememberRecent } from "./device-recent.js";
+import { createBookmarkSync } from "./bookmark-sync.js";
 import { DAILY_RETRY_MS, DAILY_WAIT_MS, GUEST, LAST_ACCOUNT_KEY, offlineCover, offlineCoverUrls, offlineKey, offlineWorkouts, playableOffline, rememberOffline, saveOfflineCover, songStored } from "./offline-workouts.js";
 import { createMusicKit } from "./my-music-kit.js";
 import { HELP_COPYRIGHT_PATH } from "./dmca-ui.js";
@@ -78,7 +79,7 @@ import { renderOnboardingV2, ONBOARDING_V2_ROUTES } from "./onboarding-v2.js";
 import { accountSummarySpec } from "./round5-primary.js";
 import { ISSUE_CHOICES, playlistIssueContext, issueFormUrl } from "./round5-issue.js";
 import { createActorPreview } from "@aerobeat/web-renderer/avatar-preview";
-import { renderRemovedPlaylistV2, renderDestinationV2, renderAudioV2, renderAvatarV2, renderIconV2, renderSettingsV2, renderSettingsFriendsV2, renderFriendsV2, renderAccountV2, renderOptionsV2, renderCameraMenuControlsV2, renderMoreV2, renderInfoAboutV2 } from "./settings-v2.js";
+import { renderRemovedPlaylistV2, renderDestinationV2, renderAudioV2, renderAvatarV2, renderIconV2, renderSettingsV2, renderSettingsFriendsV2, renderFriendsV2, renderAccountV2, renderHistoryV2, renderOptionsV2, renderCameraMenuControlsV2, renderMoreV2, renderInfoAboutV2 } from "./settings-v2.js";
 import thirdPartyLicensesUrl from "../../THIRD_PARTY_LICENSES.txt?url";
 import thirdPartyLicensesText from "../../THIRD_PARTY_LICENSES.txt?raw";
 import { renderPrivacyV2, renderThemesV2 } from "./utilities-v2.js";
@@ -94,6 +95,8 @@ import { leaderboardBoard, leaderboardRun } from './leaderboard-run.js';
 import { boardChoices, createSongBoards, songBoard } from './song-boards.js';
 import { readScore } from './score-read.js';
 import { completedWorkout, workoutBoard } from "./workout-result.js";
+import { runSummary } from "./workout-history.js";
+import { createHistoryController } from "./workout-history-v2.js";
 import { workoutGrade } from "@aerobeat/web-ui/screens";
 const sessionBoards = new Map();
 function boardKey(playlist) {
@@ -316,6 +319,19 @@ function backgroundRead(path, send = () => auth.api.request(path), options = {})
 const readNow = (path, send = () => auth.api.request(path)) => background.now(`${auth.athlete?.athleteId} ${path}`, send);
 /** The public site, for "Learn more" and message links (the review page may run on another origin). */
 const SITE = "https://www.aerobeat-workouts.com";
+// Bookmarks are kept on the account (8ok2); this browser's copy is a per-athlete cache.
+const bookmarkSync = createBookmarkSync({ storage: pickerStorage, owner: () => auth.athlete?.athleteId,
+  // A toggle is sent at once; the list read and the one-time upload wait in the background queue.
+  request: (path, o) => o?.method === 'PUT' || o?.method === 'DELETE' ? auth.api.request(path, o)
+    : backgroundRead(path, () => auth.api.request(path, o), { priority: 5 }) });
+/** Upload this browser's bookmarks once, then show the account's list (sign-in or the first menu load). */
+function syncBookmarks() {
+  const owner = musicIdentity();
+  if (!owner || auth.athlete?.ageRequired) return;
+  void bookmarkSync.load(owner).then(changed => {
+    if (changed && musicIdentity() === owner && ["library", "archive", "for-you", "preview"].includes(vertical.route)) refreshRound5();
+  });
+}
 // My Music uses the shared glass host lazily (kitHost is initialized later, once the menu is ready).
 const musicIdentity = () => auth.signedIn ? auth.athlete?.athleteId : null;
 // The input chooser already calls showRound5 during switcher.show().
@@ -422,7 +438,7 @@ const imageQueue = [];
 let imagesLoading = 0, imageRefreshApp = null;
 // Only flat gameplay uses these parts. The game's existing XR B/A pause owner is unchanged.
 const feverEnvelope = createFeverEnvelope();
-const flatUi = { phase: null, run: null, map: null, session: null, view: null, busy: false };
+const flatUi = { phase: null, run: null, map: null, session: null, view: null, busy: false, interruption: null };
 /** Which way VR pages face, in degrees: the last playfield's, until the next workout, VR entry or recentre. */
 let menuYaw = 0;
 /** A run is starting (its playlist theme may be switching in). Initialised before menu update hooks. */
@@ -594,7 +610,7 @@ function hideGameControls() {
 
 function bindRound5(m) {
   round5Host = createRound5Host({ menu: m, pc, makeSharedKit: createMenuKit,
-    sharedRoutes: ["home", "weekly-goal", "preview", "station", "search", "removed", "sign-in", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info", "playing", "paused", "between", "results", "library", "archive", "for-you", ...ONBOARDING_V2_ROUTES] });
+    sharedRoutes: ["home", "weekly-goal", "preview", "station", "search", "removed", "sign-in", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info", "history", "playing", "paused", "between", "results", "library", "archive", "for-you", ...ONBOARDING_V2_ROUTES] });
   const host = round5Host;
   let lastStatus = '';
   m.surroundings = bindHostedSurroundings({ menu: m, game, entitled: paidWorkoutAccess,
@@ -614,7 +630,7 @@ function bindRound5(m) {
     () => {
       if (state.mode !== "menu") return;
       if (!m.xr.active && host.screen?.reframe?.()) return;
-      if (["home", "weekly-goal", "preview", "station", "search", "removed", "sign-in", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info", "results", "library", "archive", "for-you"].includes(host.route)) showRound5(host.route);
+      if (["home", "weekly-goal", "preview", "station", "search", "removed", "sign-in", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info", "history", "results", "library", "archive", "for-you"].includes(host.route)) showRound5(host.route);
       else if (ONBOARDING_V2_ROUTES.includes(host.route)) host.screen?.update();
     });
   let nativeScreen = m.screen?.id, cameraFrameAt = 0, gameplayService = null, offGameplay = null, tornDown = false, syncedGameplay;
@@ -661,6 +677,7 @@ function bindRound5(m) {
     if (state.mode === "game") {
       refreshSongPreparation();
       // The gameplay subscription already painted this snapshot this frame.
+      syncWebcamInterruption();
       if (syncedGameplay === undefined || syncedGameplay !== flatUi.session) syncFlatGameplay();
       syncedGameplay = undefined;
       camera?.setVisible(false);
@@ -720,7 +737,8 @@ function bindRound5(m) {
 }
 
 function gameRunActive(run = state.run, map = run?.map) {
-  return state.mode === "game" && run && state.run === run && run.map === map && Boolean(run.xr) === Boolean(menu?.xr?.active);
+  // icydw: an interrupted VR/AR run (Workout Interrupted) stays this run while flat, until Re-enter or End workout.
+  return state.mode === "game" && run && state.run === run && run.map === map && (Boolean(run.xr) === Boolean(menu?.xr?.active) || Boolean(run.interrupted));
 }
 // Project saved gains onto menu steps without rewriting unedited channels.
 function menuVolume(mix) {
@@ -736,7 +754,10 @@ function flatGameView(snapshot) {
   const navigation = paused && Boolean(run.recipe) && typeof game.endHostedPlay === "function" &&
     (!run.xr || game.hostedAdvance === true) && !run.preparation && !run.exiting;
   // j5wxz: a station run stays in lock step with the station: no Skip or Next song.
-  return { xr: Boolean(run.xr), pointerMode: run.xr ? null : vertical.pointerMode, lockStep: Boolean(run.playlist.station), playlist: { id: run.playlist.id, name: run.playlist.name,
+  return { xr: Boolean(run.xr), pointerMode: run.xr ? null : vertical.pointerMode, lockStep: Boolean(run.playlist.station),
+    interruption: run.interrupted ? { kind: run.interrupted.kind } : null,
+    canRejoin: Boolean(run.interrupted && run.interrupted.kind !== "webcam" && paused && !flatUi.busy && !run.exiting && typeof game.rejoinHostedVr === "function"),
+    playlist: { id: run.playlist.id, name: run.playlist.name,
       songs: run.queue.map((map) => ({ id: map.id ?? map.mapId ?? map.collectionId,
         title: map.songName, artist: map.artist, durationSec: map.seconds,
         coverImage: menuArtwork(map.cover, map.coverVariants),
@@ -923,14 +944,19 @@ function showFlatGameplay(phase, view = flatUi.view) {
   // controls, notes, field and the existing scene remain the authoritative owners.
   if (menu.hidden) menu.setHidden(false);
   backButton.hidden = true;
-  if (round5Host.active && round5Host.route === phase) round5Host.update(view);
+  // Workout Interrupted binds different actions: entering or leaving it rebuilds the Pause body.
+  const interruption = view.interruption?.kind ?? null, sameBody = flatUi.interruption === interruption;
+  flatUi.interruption = interruption;
+  if (round5Host.active && round5Host.route === phase && sameBody) round5Host.update(view);
   else round5Host.show(phase, (kit) => (
     // xydoa: Between/Playing paint a few parts per frame too; building either at once stalled Quest 2 ~125 ms.
     kit.paintBudget = { ms: 4, parts: 4, pixels: 1.5e6 },
     phase === "between" ? renderBetweenV2(kit, view, {
     retry: retrySongPreparation, skip: skipPreparingSong, end: endWorkout,
   }) : phase === "paused" ? renderPausedV2(kit, view, {
-    resume: typeof game.resume === "function" ? () => { void flatGameCommand("resume"); } : undefined,
+    // Workout Interrupted: the primary action re-enters VR/AR; the webcam variant waits for the camera.
+    resume: view.interruption ? (view.interruption.kind === "webcam" ? undefined : () => rejoinInterruptedRun(run, map))
+      : typeof game.resume === "function" ? () => { void flatGameCommand("resume"); } : undefined,
     restart: typeof game.endHostedPlay === "function" && run.recipe && (!run.xr || game.hostedAdvance === true) ? () => { void flatGameCommand("restart"); } : undefined,
     nextSong: view.canNextSong ? () => { void flatGameCommand("nextSong"); } : undefined,
     recalibrate: view.canRecalibrate ? () => {
@@ -969,13 +995,20 @@ async function beginPausedCalibration(run = state.run, map = run?.map) {
   const intent = { run, map, menu, host: round5Host, preparing: true, saving: false, closing: false };
   flatUi.calibration = intent; flatUi.busy = true;
   const route = run.xr ? "setup-vr" : "setup-webcam";
-  intent.host.show(route, (kit) => (kit.paintBudget = null, renderOnboardingV2(kit, route, pausedCalibrationView(intent), {
-    back: () => { void closePausedCalibration(intent); },
-    // Completion is native-driven; the common view cannot skip the measured hold.
-    continue: () => pollPausedCalibration(), enterVr: () => pollPausedCalibration(),
-  })));
+  intent.host.show(route, (kit) => {
+    kit.paintBudget = null;
+    return renderOnboardingV2(kit, route, pausedCalibrationView(intent), {
+      back: () => { void closePausedCalibration(intent); },
+      // Completion is native-driven; the common view cannot skip the measured hold.
+      continue: () => pollPausedCalibration(), enterVr: () => pollPausedCalibration(),
+    });
+  });
   game.setHostedXrHudVisible(false);
   try {
+    // Frozen notes can sit closer than any menu plate. Hide only the playfield
+    // while recalibrating, not the environment, camera, or shared UI.
+    const field = !run.xr && game.graph?.renderer?.gameplayRoot;
+    if (field?.enabled) { intent.hiddenField = field; field.enabled = false; }
     calibrationProfile.clearMode(run.xr ? "xr" : "webcam");
     calibrationUi.complete = false; calibrationUi.savedCommit = null;
     game.setWebcamCalibrationCaptureEnabled(!run.xr);
@@ -987,6 +1020,7 @@ async function beginPausedCalibration(run = state.run, map = run?.map) {
 async function closePausedCalibration(intent, error = null, returnToPause = true) {
   if (flatUi.calibration !== intent || intent.closing) return;
   intent.closing = true;
+  if (intent.hiddenField && intent.hiddenField === game.graph?.renderer?.gameplayRoot) intent.hiddenField.enabled = true;
   game.setWebcamCalibrationCaptureEnabled(false);
   try { await game.cancelPausedBodyCalibration(); }
   catch (failure) { error ??= failure; }
@@ -1009,7 +1043,8 @@ function pollPausedCalibration() {
   catch (error) { void closePausedCalibration(intent, error); return; }
   if (snapshot.status === "cancelled") { void closePausedCalibration(intent, new Error("Calibration was interrupted.")); return; }
   if (snapshot.source !== (intent.run.xr ? "xr" : "webcam")) { void closePausedCalibration(intent, new Error("Calibration input changed.")); return; }
-  intent.host.update({ ...pausedCalibrationView(intent), progress: snapshot.progress ?? null });
+  const frame = intent.run.xr ? null : game.getBodyTrackingSnapshot().feed;
+  intent.host.update({ ...pausedCalibrationView(intent), frame, progress: snapshot.progress ?? null });
   if (snapshot.status !== "measured" || !snapshot.measuredProfile || intent.saving) return;
   game.setWebcamCalibrationCaptureEnabled(false);
   // Browser-local only, just like Setup; never adopt a restored or cached candidate.
@@ -1039,9 +1074,7 @@ async function flatGameCommand(command) {
   if (!["pause", "resume"].includes(command) || !gameRunActive(run, map) || flatUi.busy || run.exiting || run.preparation ||
       typeof game[command] !== "function" || (command === "resume" ? session?.state !== "paused_manual" : !["playing", "countdown"].includes(session?.state))) return;
   flatUi.busy = true;
-  // Retire pause targets immediately; wait for native Resume before displaying a number.
-  if (command === "resume") showFlatGameplay("paused", { ...flatUi.view, busy: true, resumeCountdown: { label: null, progress: 0 } });
-  else round5Host.update({ ...flatUi.view, busy: true });
+  round5Host.update({ ...flatUi.view, busy: true });
   try {
     // Public actions return their authoritative full snapshot once. The frame
     // path consumes only native lightweight HUD + observed session snapshots.
@@ -1054,7 +1087,7 @@ async function flatGameCommand(command) {
     if (gameRunActive(run, map)) { flatUi.busy = false; say(`Could not ${command}: ${message(error)}`); syncFlatGameplay(flatUi.session); }
   } finally { if (state.run === run && run?.map === map) flatUi.busy = false; }
 }
-function showXrCountdown() {
+function showLaneCountdown() {
   const view = flatGameView(), fromPlaying = round5Host.route === "playing";
   // The next song's score is not live until it starts: show its opening values, not blanks.
   if (state.run.preparation && view.score === undefined) Object.assign(view, { score: 0, combo: 0, multiplier: "x1", positionSec: 0, durationSec: state.run.map.seconds });
@@ -1071,12 +1104,11 @@ function syncBetween(gameplay) {
   const session = gameplay?.session, countdown = gameplay?.countdown;
   const counting = session?.state === "countdown";
   if (!counting && !["calibrating", "paused_tracking"].includes(session?.state)) return false;
+  // Native safety still pauses the clock. Leave the webcam athlete's HUD in place.
+  if (!counting && !run.xr && vertical.input === 'webcam') return false;
   const value = counting && typeof countdown?.value === "number" && Number.isFinite(countdown.value) && countdown.value >= 0 ? countdown.value : undefined;
-  const resumeCountdown = playCountdown(gameplay, flatUi.view?.resumeCountdown);
-  if (resumeCountdown) {
-    // Starts and XR resumes use the lane sign, not a second pause plate.
-    if (run.xr || countdown.reason === 'initial_start') showXrCountdown();
-    else showFlatGameplay("paused", { ...flatGameView(), busy: true, resumeCountdown });
+  if (playCountdown(gameplay)) {
+    showLaneCountdown();
     return true;
   }
   const outgoing = run.songs.findLast((song, i) => (song.index ?? i) === run.position - 1 && song.map?.id === run.queue[run.position - 1]?.id);
@@ -1096,13 +1128,15 @@ function syncFlatGameplay(gameplay = flatUi.session) {
   if (gameplay !== undefined) flatUi.session = gameplay;
   // The lane sign can render the first digit before the start promise resolves.
   // Retire the preparation card on that frame, without ending preparation.
-  if (state.run.preparation && gameplay?.countdown?.reason === 'initial_start' && playCountdown(gameplay)) {
-    showXrCountdown();
+  if (state.run.preparation && playCountdown(gameplay)) {
+    showLaneCountdown();
     return;
   }
   // Store actual readiness during preparation, without replacing its owned card.
   // Stop/session events while exiting are ignored before they can poison state.
   if (flatUi.busy || state.run.preparation) return;
+  // Workout Interrupted holds the paused body until Re-enter, camera return or End workout.
+  if (state.run.interrupted) { showFlatGameplay("paused", flatGameView()); return; }
   const session = gameplay?.session;
   const next = state.run.queue[state.run.position + 1];
   // nxvov: Up Next only when songEnded will actually advance (completed + a next
@@ -1628,7 +1662,7 @@ function bookmarkKey(playlist) {
 function bookmarkValue(playlist) {
   const song = searchSong(playlist);
   if (!song) return '1';
-  const keep = ['id', 'provider', 'mapId', 'versionHash', 'name', 'songName', 'artist', 'mapper', 'seconds', 'bpm', 'cover', 'coverVariants', 'beatsaverDifficulties', 'previewUrl'];
+  const keep = ['id', 'provider', 'mapId', 'versionHash', 'name', 'songName', 'artist', 'mapper', 'seconds', 'bpm', 'cover', 'coverVariants', 'beatsaverDifficulties', 'previewUrl', 'previewVersionHash'];
   return JSON.stringify(Object.fromEntries(keep.filter(k => song[k] !== undefined).map(k => [k, song[k]])));
 }
 function playlistSaved(playlist) {
@@ -1648,13 +1682,52 @@ function savedSearchSongs() {
       const [who, id] = JSON.parse(key.slice(prefix.length));
       if (who !== owner || !/^beatsaver:[0-9a-f]+$/.test(id)) continue;
       const map = JSON.parse(storage.getItem(key) ?? 'null');
-      if (map?.provider === 'beatsaver' && typeof map.mapId === 'string' && typeof map.versionHash === 'string') songs.push(searchSongPlaylist(map));
+      // A song bookmarked from Recent or a playlist may have no version: Preview reads it from BeatSaver (8ok2).
+      if (map?.provider === 'beatsaver' && typeof map.mapId === 'string' && (map.versionHash == null || typeof map.versionHash === 'string')) songs.push(searchSongPlaylist({ id: map.mapId, ...map }));
     }
   } catch { /* A damaged entry is skipped, never shown. */ }
   return songs;
 }
+/** Bookmarked API playlists the loaded catalog no longer lists (8ok2), fetched once per athlete.
+ * byId: the playlist, null when the API no longer offers it, 'loading', or 'failed' (retried on the next Library visit).
+ * @type {{owner: string, byId: Map<string, ReturnType<typeof toMenuPlaylist>|null|'loading'|'failed'>}|undefined} */
+var storedPlaylists;
+function savedPlaylists(catalog) {
+  const owner = auth.athlete?.athleteId, storage = pickerStorage(), found = [];
+  if (!owner || !storage) return found;
+  if (storedPlaylists?.owner !== owner) storedPlaylists = { owner, byId: new Map() };
+  const cache = storedPlaylists, seen = new Set(catalog.map(p => p?.id));
+  const prefix = 'aerobeat.bookmark.v1:';
+  try {
+    for (let i = 0; i < storage.length; i++) {
+      const key = storage.key(i);
+      if (!key?.startsWith(prefix)) continue;
+      let who, id;
+      try { [who, id] = JSON.parse(key.slice(prefix.length)); } catch { continue; }
+      if (who !== owner || typeof id !== 'string' || !id || id.startsWith('beatsaver:') || seen.has(id) || storage.getItem(key) !== '1') continue;
+      seen.add(id);
+      const entry = cache.byId.get(id);
+      if (entry?.maps) found.push(entry);
+      if (entry !== undefined) continue;
+      cache.byId.set(id, 'loading');
+      void backgroundRead(`/v1/playlists/${encodeURIComponent(id)}`).catch(error => error?.status ? error : null).then(r => {
+        if (storedPlaylists !== cache) return;
+        const playlist = r?.status === 200 && r.body && String(r.body.id) === id ? toMenuPlaylist(r.body) : null;
+        // A removed or deleted playlist keeps its bookmark but is not shown; any other failure is retried.
+        const gone = playlist || r?.status === 404 || r?.status === 410;
+        cache.byId.set(id, playlist && !playlist.removed && playlist.maps.length ? playlist : gone ? null : 'failed');
+        if (cache.byId.get(id)?.maps && auth.athlete?.athleteId === owner && ["library", "archive", "for-you"].includes(vertical.route)) refreshRound5();
+      });
+    }
+  } catch { /* A damaged entry is skipped, never shown. */ }
+  return found;
+}
+function retryStoredPlaylists() {
+  for (const [id, entry] of storedPlaylists?.byId ?? []) if (entry === 'failed') storedPlaylists.byId.delete(id);
+}
 function searchSongPlaylist(selected) {
-  return { id: `beatsaver:${selected.mapId}@${selected.versionHash}`, name: selected.songName,
+  // Without a version the map ID alone names it, so the bookmark key stays beatsaver:<mapId>.
+  return { id: selected.versionHash ? `beatsaver:${selected.mapId}@${selected.versionHash}` : `beatsaver:${selected.mapId}`, name: selected.songName,
     owner: selected.mapper, source: "beatsaver-search", cover: selected.cover ?? null,
     ...(selected.coverVariants && { coverVariants: selected.coverVariants }), maps: [selected] };
 }
@@ -1954,7 +2027,7 @@ function selectPlaylist(playlist, initialSongId = null) {
   if (playlist.removed) return openRemovedPlaylist(playlist);
   if (vertical.playlist !== playlist) vertical.songAudioPreview?.stop();
   void loadStoredLevels(playlist);
-  vertical.previewReturn = ["search", "library", "archive", "for-you"].includes(vertical.route) ? vertical.route : "home";
+  vertical.previewReturn = ["search", "library", "archive", "for-you", "history"].includes(vertical.route) ? vertical.route : "home";
   // Provider and difficulty are paired session choices, not navigation defaults.
   vertical.charts ??= 'aerobeat';
   vertical.playlist = playlist; vertical.previewOrder = undefined; vertical.songEdits = undefined; vertical.page = 0; vertical.error = "";
@@ -2380,8 +2453,10 @@ function libraryView(route) {
   const authored = music?.playlists.map(p => toMusicPlaylist(p, music.songs)) ?? [];
   // UTC can roll over before Home's published Daily changes.
   const today = content?.sources?.playlistOfTheDay === "api-daily" ? content.playlistOfTheDay?.date : undefined;
-  const bookmarks = [content.playlistOfTheDay, ...content.recommended, ...state.premium.archive,
-    ...state.premium.forYou.map(entry => entry.playlist)].filter(playlistSaved).concat(savedSearchSongs());
+  const catalog = [content.playlistOfTheDay, ...content.recommended, ...state.premium.archive,
+    ...state.premium.forYou.map(entry => entry.playlist)];
+  // Catalog bookmarks first, then bookmarked playlists that have rotated out of it, then songs.
+  const bookmarks = catalog.filter(playlistSaved).concat(savedPlaylists(catalog), savedSearchSongs());
   return menuIdentityView({ today: today || undefined, libraryOwner: owner, accountUnreachable: auth.unreachable, music, completionState,
     lastWorkout: owner && vertical.lastWorkout?.owner === owner ? vertical.lastWorkout : null,
     libraryFeeds: { bookmarks, "your-workouts": authored }, deviceRecent: deviceRecent(pickerStorage(), owner),
@@ -2539,10 +2614,12 @@ function showRound5(route, supplied = null, actions = null) {
     if (input === "vr") calibrationUi.autoReturn = true;
     route = input === "vr" ? "setup-vr" : input === "webcam" ? "setup-webcam" : "setup";
   }
-  if (!["home", "weekly-goal", "preview", "station", "search", "removed", "sign-in", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info", "results", "library", "archive", "for-you", ...ONBOARDING_V2_ROUTES].includes(route)) {
+  if (!["home", "weekly-goal", "preview", "station", "search", "removed", "sign-in", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info", "history", "results", "library", "archive", "for-you", ...ONBOARDING_V2_ROUTES].includes(route)) {
     say(`Could not open ${route}: this page is not available.`);
     return false;
   }
+  // bfbg.50: Workout history is the signed-in athlete's own; signed out, Account offers sign-in.
+  if (route === "history" && !auth.athlete?.athleteId) { void showAccountPlace(); return; }
   background.hurry(route);
   if (route === "home") {
     offlineOpening.store();
@@ -2649,6 +2726,7 @@ function showRound5(route, supplied = null, actions = null) {
       return screen;
     } else if (["library", "archive", "for-you"].includes(route)) {
       if (route === "library") void game.ensureLibraryListed?.();
+      retryStoredPlaylists();
       let entry;
       screen = renderLibraryV2(kit, libraryView(route), {
         requestQuery: options => (entry ??= createTextEntry(kit, menu)).requestQuery(options),
@@ -2793,12 +2871,17 @@ function showRound5(route, supplied = null, actions = null) {
             if (current() && id === playlist.id && !auth.athlete) void showAccountPlace();
           } : !savedKey ? undefined : (id, saved) => {
             if (!current() || id !== playlist.id || savedKey !== bookmarkKey(playlist) || typeof saved !== 'boolean') return;
-            try {
-              const storage = pickerStorage();
-              if (saved) storage.setItem(savedKey, bookmarkValue(playlist));
-              else storage.removeItem(savedKey);
-            } catch { say("Couldn't update this bookmark. Please try again."); return; }
+            // The cache changes at once; the account follows, and a refused change is undone.
+            let sent;
+            try { sent = bookmarkSync.toggle(savedKey, saved, bookmarkValue(playlist)); }
+            catch { say("Couldn't update this bookmark. Please try again."); return; }
             refreshRound5();
+            const owner = auth.athlete?.athleteId;
+            void sent.then(ok => {
+              if (ok || auth.athlete?.athleteId !== owner) return;
+              say("Couldn't update this bookmark. Please try again.");
+              refreshRound5();
+            });
           },
           onBoardAudience(tab) {
             if (!current() || vertical.boardAudience === tab) return;
@@ -2865,7 +2948,7 @@ function showRound5(route, supplied = null, actions = null) {
       });
       return screen;
     }
-    else if (["removed", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info"].includes(route)) {
+    else if (["removed", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info", "history"].includes(route)) {
       const navigation = {
         home: () => showRound5("home"), search: () => showRound5("search"), library: () => legacyPlace("library"),
         ...destinations, friends: () => showRound5("friends"), account: () => { void showAccountPlace(); }, settings: () => showRound5("settings"), calibrate: requestRecalibration,
@@ -3013,6 +3096,20 @@ function showRound5(route, supplied = null, actions = null) {
         terms: () => openSettingsDocument("/legal/terms/"),
         fullPolicy: () => openSettingsDocument("/legal/privacy/"),
       });
+      else if (route === "history") {
+        // bfbg.50: a visit from Account starts fresh; returning from Preview keeps the loaded pages.
+        const owner = auth.athlete?.athleteId;
+        if (supplied?.fresh || vertical.history?.owner !== owner) {
+          const isCurrent = () => vertical.route === "history" && Boolean(round5Host?.active) && auth.athlete?.athleteId === owner && vertical.history?.controller === controller;
+          const controller = createHistoryController({ request: (path, options) => auth.api.request(path, options), isCurrent,
+            refresh: () => round5Host.update(menuIdentityView({})), say, timeZone: browserTimeZone,
+            catalogPlaylist: id => historyCatalog().find(p => p?.id === id), openPlaylist: id => { void openHistoryPlaylist(id); },
+            onRemoved: () => { vertical.progressReads = null; void refreshHomeWeek(); } });
+          vertical.history = { owner, controller };
+          queueMicrotask(() => { if (isCurrent()) void controller.load(); });
+        }
+        screen = renderHistoryV2(kit, menuIdentityView({}), { ...navigation, back: () => { void showAccountPlace(); } }, vertical.history.controller);
+      }
       else if (route === "settings-friends") {
         const owner = dataAccountId();
         let mounted = true;
@@ -3203,6 +3300,7 @@ function onItem(item) {
   if (item.screen === "settings" && data?.action === "account") { void showAccountPlace(); return; }
   if (item.screen === "account" && data?.action === "profile-icon") { void openIconPicker(); return; }
   if (item.screen === "account" && data?.action === "profile-avatar") { showRound5("avatar"); return; }
+  if (item.screen === "account" && data?.action === "workout-history") { showRound5("history", { fresh: true }); return; }
   if (item.screen === "account" && data?.action === "birthday") { void editBirthday(); return; }
   if (item.screen === "account" && data?.action === "weight") { void editWeight(); return; }
   if (item.screen === "account" && data?.action === "sms") { void openSms(); return; }
@@ -3254,6 +3352,12 @@ async function closeCalibrationForPlay(xr) {
   if (xr || vertical.input === "mouse") return true;
   if (calibrationUi.busy) return false;
   game.setWebcamCalibrationCaptureEnabled(false);
+  // icydw: a headset athlete whose VR session ended (Quest menu exit, End workout in 2D) goes back into
+  // VR setup from Workout, never to webcam setup. Still on the tap's stack, so the XR request is allowed.
+  if (calibrationProfile.inputMode() === "vr") {
+    const kind = calibrationUi.xrMode === "ar" ? "ar" : "vr";
+    if (menu?.xr?.isAvailable?.(kind)) { chooseCalibrationInput(kind); return false; }
+  }
   if (calibrationProfile.inputMode() !== "webcam") { chooseCalibrationInput("webcam"); return false; }
   if (!calibrationUi.complete) {
     calibrationUi.requestKey = null;
@@ -3387,11 +3491,11 @@ async function playSong(run) {
   // Between, Playing and Pause share all queue covers for the workout.
   const commitCovers = state.coverCache?.beginRoute();
   const coversReady = state.coverCache?.prepareWorkout?.(run.queue);
-  // A prepared swap can mount the incoming HUD immediately. Only native XR
-  // draws countdown digits. Keep progress available if startup stalls.
+  // A prepared swap can mount the incoming HUD immediately. The lane sign
+  // draws native countdown digits. Keep progress available if startup stalls.
   if (run.xr && run.downloaded && nextSong.ready(run, map)) {
     preparation.handoffUntil = performance.now() + 1000;
-    showXrCountdown();
+    showLaneCountdown();
   } else refreshSongPreparation();
   commitCovers?.();
   const via = run.playlist === content.playlistOfTheDay && content.sources?.playlistOfTheDay === "api-daily" ? "daily" : "playlist";
@@ -3504,8 +3608,12 @@ async function playLibrarySong(run, selection, options, check, recipe = run.reci
   const eligible = run.purpose === 'play' && songId &&
     (run.guest ? !auth.athlete || run.accountUnknown : auth.athlete && run.calorieOwner === dataAccountId());
   const single = run.workout?.singleSong && run.completionId && run.workoutOwner === auth.athlete?.athleteId;
+  // bfbg.50: every song of a signed-in run names the run (its playlist completionId) and playlist for
+  // Workout history, separately from the per-song completionId the song board dedupes on.
+  const inRun = run.completionId && run.workoutOwner === auth.athlete?.athleteId && !run.playlist.station;
   game.setSongLeaderboard?.(eligible ? { id: songId, provider: run.map.provider, context: 'workout',
-    ...(single && { song: run.workout.id, playlist: run.workout.id, completionId: run.completionId }) } : null);
+    ...(single && { song: run.workout.id, playlist: run.workout.id, completionId: run.completionId }),
+    ...(inRun && { runId: run.completionId, ...(isApiPlaylist(run.playlist) && { runPlaylist: run.playlist.id }) }) } : null);
   options.onProgress({ phase: "Starting workout" });
   const station = run.purpose === "play" ? run.playlist.station : undefined;
   if (station) {
@@ -3650,8 +3758,61 @@ game.addEventListener("aerobeat-hosted-play-end", (/** @type {CustomEvent} */ ev
 // the menu and the game both listen to the session's end.
 game.addEventListener("aerobeat-xr-change", (/** @type {CustomEvent} */ event) => {
   if (event.detail?.presenting) return;
-  setTimeout(() => { if (state.mode === "game" && state.run?.xr && !state.run.exiting && !menu?.xr?.active) backToMenu(); }, 0);
+  setTimeout(() => {
+    const run = state.run;
+    if (state.mode !== "game" || !run?.xr || run.exiting || menu?.xr?.active) return;
+    // icydw: mid-song, the paused song stays in gameplay (Workout Interrupted), never the pre-shell.
+    if (game.hostedInterrupted && !run.preparation) { interruptRun(run, game.hostedInterrupted); return; }
+    // Still preparing: stop the held song properly so the next workout and Preview start clean.
+    if (game.hostedInterrupted) void game.endHostedPlay("host").catch((error) => say(message(error)));
+    backToMenu();
+  }, 0);
 });
+/** @param {Record<string, any>} run @param {"vr"|"ar"|"webcam"} kind */
+function interruptRun(run, kind) {
+  if (state.run !== run || run.exiting) return;
+  run.interrupted = { kind };
+  if (flatUi.calibration) void closePausedCalibration(flatUi.calibration, null, false);
+  // The pause published while XR was already inactive was not stored (the run did not count as
+  // active yet): read the live snapshot before painting, so Re-enter is not stuck disabled.
+  const live = game.graph?.gameplay?.getSnapshot?.();
+  if (live) flatUi.session = live;
+  if (gameRunActive(run, run.map)) showFlatGameplay("paused", flatGameView());
+}
+/** Re-enter VR/AR from the Workout Interrupted panel: the same paused song joins the new session. */
+function rejoinInterruptedRun(run = state.run, map = run?.map) {
+  if (!gameRunActive(run, map) || !run.interrupted || run.interrupted.kind === "webcam" || flatUi.busy || run.exiting) return;
+  const kind = run.interrupted.kind, host = menu;
+  flatUi.busy = true;
+  if (flatUi.view) round5Host.update({ ...flatUi.view, busy: true, canRejoin: false });
+  // The native request stays on this trusted select stack (user activation).
+  const entered = host.xr.active ? Promise.resolve() : host.xr.enter(kind);
+  void entered.then(async () => {
+    if (state.run !== run || !run.interrupted || menu !== host) return;
+    await game.rejoinHostedVr({ app: host.app, camera: host.context.camera, parent: host.rig, theme: host.theme });
+    if (state.run !== run) return;
+    run.interrupted = null; flatUi.busy = false;
+    syncFlatGameplay();
+  }).catch((error) => {
+    if (state.run !== run) return;
+    flatUi.busy = false;
+    say(`Could not re-enter ${kind.toUpperCase()}: ${message(error)}`);
+    if (gameRunActive(run, map)) showFlatGameplay("paused", flatGameView());
+  });
+}
+/** Webcam Workout Interrupted: only the camera connection itself (track ended, unplugged, permission), never pose loss. */
+function syncWebcamInterruption() {
+  const run = state.run;
+  if (!gameRunActive() || run.xr || run.exiting || run.preparation || vertical.pointerMode || typeof game.isWebcamDisconnected !== "function") return;
+  const lost = game.isWebcamDisconnected() === true, session = flatUi.session?.session;
+  if (lost && !run.interrupted) interruptRun(run, "webcam");
+  else if (!lost && run.interrupted?.kind === "webcam" && !flatUi.busy) {
+    run.interrupted = null;
+    // The camera is back: resume only the pause the disconnect made, never an athlete's own Pause.
+    if (session?.state === "paused_manual" && session.pauseReason === "webcam_disconnected") void flatGameCommand("resume");
+    else syncFlatGameplay();
+  }
+}
 // The flat "Menu" button stops the run: the result is this run's (stopped), not an earlier one's.
 backButton.addEventListener("click", () => { void exitActiveWorkout(); });
 
@@ -3688,7 +3849,9 @@ function backToMenu() {
     } : undefined;
     const finish = sameOwner && !playlist.station && (!playlist.singleSong || workout) ? apiContent.playlistFinished(playlist, { partial, points, durationSec,
       ...(awards && { awards }),
-      ...(workout && { leaderboard: leaderboardRun({ ...run, playlist }), completionId: run.completionId }) }) : undefined;
+      ...(workout && { leaderboard: leaderboardRun({ ...run, playlist }), completionId: run.completionId,
+        // bfbg.50 Workout history row: the same Results summary Playlist Complete shows.
+        run: runSummary(result, { mode: run.recipe?.musicalVariants?.mode, input: run.xr ? "vr" : vertical.pointerMode ?? "webcam" }) }) }) : undefined;
     // Home needs both the playlist credit and the song's points and calories.
     const pending = run.songPending ? Promise.all([finish, run.songPending]).then(([status]) => status) : finish;
     if (sameOwner) rememberOfflineRun(run);
@@ -3970,6 +4133,7 @@ async function applyAthlete(finish = null) {
   void checkOffline();
   completion.reset(musicIdentity());
   if (historyRoutes.includes(vertical.route) && !auth.athlete?.ageRequired) completion.ensure(musicIdentity());
+  syncBookmarks();
   if (vertical.lastWorkout && vertical.lastWorkout.owner !== musicIdentity()) {
     vertical.lastWorkout = null;
     vertical.searchController?.dispose(); vertical.searchController = null;
@@ -4105,6 +4269,8 @@ async function showAccountPlace() {
     // bfbg.47: icon and avatar sit in Profile beside the name and handle (moved from Settings for signed-in athletes).
     rows: [{ id: "profile-icon", category: "profile", label: "Icon", sub: "Your picture beside your name", value: "Change ›" },
       { id: "profile-avatar", category: "profile", label: "Avatar", sub: "How you look in the lobby", value: "Change ›" },
+      // bfbg.50: every finished workout, with removal.
+      { id: "workout-history", category: "profile", label: "Workout history", sub: "Your past workouts and their results", value: "›" },
       { id: "birthday", category: "personal", label: "Birthday", sub: "Age band and optional month/day", value: "Edit ›" },
       { id: "weight", category: "personal", label: "Weight", sub: "Private. Improves calorie estimates.", value: weightRowValue(savedWeight()) },
       { id: "invite", category: "friends", label: "Invite friends", sub: `Friend code ${profile?.code ?? "—"} · their first month of Pro is free`, value: "Share ›" },
@@ -4886,6 +5052,16 @@ async function playSimilar(id) {
     if (!playlist || playlist.removed || !playlist.maps.length) { say("That playlist is not available right now."); return; }
     selectPlaylist(playlist);
   } catch (error) { if (current()) say(`Could not load the playlist (${message(error)}).`); }
+}
+
+/** Playlists this page already knows, for Workout history rows (title, hover songs, Preview). */
+function historyCatalog() {
+  return [content.playlistOfTheDay, ...content.recommended, ...priorDailies(content), ...state.premium.archive, ...state.premium.forYou.map((entry) => entry.playlist)];
+}
+/** Workout history Open: the playlist's Preview, as its album art in Search opens it. @param {string} id */
+function openHistoryPlaylist(id) {
+  const known = historyCatalog().find((p) => p?.id === id && p.maps?.length);
+  return known ? selectPlaylist(known) : playSimilar(id);
 }
 
 /** A removed library song: its card and "Learn more". @param {Record<string, any>} song */

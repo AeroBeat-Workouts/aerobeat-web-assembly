@@ -16,6 +16,8 @@ import { renderPreviewV2 as currentPreview } from '../src/integration/preview-v2
 import { previewScreenModel } from '../src/integration/preview-screen-model.js';
 import { previewQueue } from '../src/integration/preview-order.js';
 import { createGlobalScores } from '../src/integration/global-scores.js';
+import { boardChoices, createSongBoards, songBoard } from '../src/integration/song-boards.js';
+import { createRunRecipe, selectedApiRecipe } from '../src/integration/run-recipe.js';
 import { leaderboardBoard } from '../src/integration/leaderboard-run.js';
 import { createHands, HOLD_MS } from '../src/menu/hands.js';
 import { defaultWorkoutModifiers } from '../src/workout-modifiers.js';
@@ -159,12 +161,28 @@ function fixture(t, { loading = false, tier = 'admin', guest = false, mode = 'bo
   const host = vm.createContext({ vertical, state: { mode: 'menu', athleteTier: tier, lastResult: { playlist } }, menu,
     auth: { athlete: guest ? null : { id: 'returning-athlete', tier, friends: { handle: 'returning_admin#1234' } } },
     pickerStorage: () => storage, readPlaylistThemeToggle, isThemePickerTier, tierLabel: value => value,
+    currentProfileIcon: () => undefined, completionState: () => 'loading', playlistSaved: () => null,
+    boardChoices, songBoard, friendsCtl: null, songPosts: new Map(),
+    createRunRecipe, selectedApiRecipe, apiContent: { signedIn: !guest },
     themeCatalog: { themes: [] }, registry: { current: () => ({ id: 'frutiger-aqua' }) }, round5ThemePreviews: {}, imageFor: () => null,
     previewChoices: () => choices, videoEnabled: () => false, previewQueue, previewScreenModel, leaderboardBoard, game, BRAND_PROVIDER_LOGO_URL: 'provider.svg',
     getGameSetupSnapshot: () => ({ obstaclesEnabled: true }), say: value => notes.push(value),
     refreshRound5() {}, message: String,
     startRun: (...args) => { starts.push(args); return Promise.resolve(); } });
-  host.publicBoard = createGlobalScores(async () => ({ status: 200, body: { rows: [] } }), host.refreshRound5);
+  const requestScores = async () => ({ status: 200, body: { rows: [] } });
+  host.publicBoard = createGlobalScores(requestScores, host.refreshRound5);
+  host.songBoards = createSongBoards(requestScores, host.refreshRound5);
+  for (const [first, after] of [
+    ['function accountHandle()', 'function menuIdentityView('],
+    ['function largeMenuArtwork(', 'function pumpImages('],
+    ['function checkBoardAccess(', 'const requestScores ='],
+    ['function previewModeScoreLines(', 'function speculativeFirstSong('],
+    ['function previewReadinessKey(', 'function syncPreviewPreparation('],
+  ]) {
+    const start = appSource.indexOf(first), end = appSource.indexOf(after, start);
+    assert.ok(start >= 0 && end > start, first);
+    vm.runInContext(appSource.slice(start, end), host);
+  }
   const boardsStart = appSource.indexOf('const sessionBoards = new Map()');
   vm.runInContext(appSource.slice(boardsStart, appSource.indexOf('\nimport ', boardsStart)), host);
   const paidStart = appSource.indexOf('function paidWorkoutAccess()');
@@ -207,11 +225,12 @@ function fixture(t, { loading = false, tier = 'admin', guest = false, mode = 'bo
   t.after(() => { screen.remove(); kit.dispose(); hands.destroy(); for (const [key, value] of Object.entries(savedGlobals)) { if (value === undefined) delete globalThis[key]; else globalThis[key] = value; } });
   return { kit, screen, hands, game, restoreNativeXr, starts, notes, playlist, vertical, find, frame, move, click, updateView,
     requestPlay: () => actions.play(),
-    get native() { return native; }, enter() { const p = find('preview-workout-cta'); move(p.x, p.y); frame(); },
+    get native() { return native; },
+    enter() { const p = find('preview-workout-cta'); hands.setWrists([p, p]); frame(); },
     registration: p => hands.targets.find(target => target.name === p.id) };
 }
 
-for (const initialLoading of [true, false]) test(`stationary mouse starts fresh hold after ${initialLoading ? 'initial loading' : 'ready → loading'} → ready`, t => {
+for (const initialLoading of [true, false]) test(`stationary wrists start fresh hold after ${initialLoading ? 'initial loading' : 'ready → loading'} → ready`, t => {
   const f = fixture(t, { loading: initialLoading });
   const cta = f.find('preview-workout-cta');
   if (!initialLoading) {
@@ -224,7 +243,7 @@ for (const initialLoading of [true, false]) test(`stationary mouse starts fresh 
   f.updateView({ loading: false }); f.frame(1);
   f.frame(HOLD_MS - 1); assert.equal(f.starts.length, 0, 'must not reuse time spent disabled');
   f.frame(1);
-  assert.equal(f.starts.length, 1, 'ready stationary pointer must start a fresh 520ms hold, not remain consumed by disabled CTA');
+  assert.equal(f.starts.length, 1, 'ready stationary wrists must start a fresh 520ms hold, not remain consumed by disabled CTA');
   assert.equal(f.starts[0][1], f.playlist, 'uses the same existing playlist, not a new selection');
 });
 
@@ -256,7 +275,8 @@ test('Premium notice leaves free Flow playable across an unrelated refresh', t =
   f.updateView({ progress: { last: { score: 5678 } } });
   assert.equal(f.find('preview-mode-boxing').locked, true);
   assert.equal(f.registration(cta).disabled, false);
-  f.frame(); f.enter(); f.frame(HOLD_MS); assert.equal(f.starts.length, 0, 'mouse hover alone does not start a workout');
+  f.frame(); f.move(cta.x, cta.y); f.frame(); f.frame(HOLD_MS);
+  assert.equal(f.starts.length, 0, 'mouse hover alone does not start a workout');
   f.click(cta); assert.equal(f.starts.length, 1);
 });
 
@@ -265,13 +285,22 @@ test('free baseline Flow reaches the actual host action through ready held input
   assert.equal(f.starts.length, 1); assert.deepEqual(f.notes, []);
 });
 
+function assertPremiumRestriction(f, cta) {
+  assert.equal(cta.disabled, false, 'Premium reason remains hoverable');
+  assert.equal(Boolean(f.registration(cta).disabled), false);
+  assert.equal(cta.selectionDisabled, true);
+  assert.equal(cta.greyed, true);
+  f.click(cta);
+  assert.equal(f.starts.length, 0);
+  assert.deepEqual(f.notes, [], 'selection must stop before Root');
+}
+
 for (const tier of ['free', 'paid', 'admin']) test(`actual ${tier} Boxing admission remains intact for native hold`, t => {
   const f = fixture(t, { tier }); f.enter(); f.frame(HOLD_MS);
   assert.equal(f.starts.length, tier === 'free' ? 0 : 1);
   if (tier === 'free') {
     const cta = f.find('preview-workout-cta');
-    assert.equal(cta.disabled, true); assert.equal(f.registration(cta).disabled, true);
-    assert.deepEqual(f.notes, [], 'disabled public target cannot invoke Root');
+    assertPremiumRestriction(f, cta);
     f.requestPlay();
     assert.equal(f.starts.length, 0); assert.match(f.notes.join(' '), /Premium/, 'actual Root independently rejects a direct intent');
   }
@@ -287,9 +316,17 @@ for (const gesture of ['hold', 'release-click']) test(`returning restored ${acto
   assert.equal(cta.disabled, false); assert.equal(Boolean(f.registration(cta).disabled), false);
   f.enter(); f.frame(HOLD_MS);
   assert.equal(f.native.consumed?.name, cta.id, 'actual hands dispatched and consumed the ready hold');
+  assert.equal(f.starts.length, 0, 'webcam dwell cannot activate Workout while XR is active');
+  f.hands.setWrists([{ x: 2200, y: 2000 }, { x: 2200, y: 2000 }]); f.frame();
+  assert.equal(f.native.consumed, null, 'moving tracked wrists off the target clears consumed hold');
+  f.hands.setWrists(null);
+  const ray = { x: cta.x, y: cta.y, pressed: true };
+  f.hands.setRay(ray, true);
+  assert.equal(f.starts.length, 1, 'fresh XR press starts the restored workout');
+  f.hands.setRay(ray); f.frame(HOLD_MS);
+  assert.equal(f.starts.length, 1, 'held XR trigger cannot repeat');
   if (gesture === 'release-click') {
-    f.move(2200, 2000); f.frame();
-    assert.equal(f.native.consumed, null, 'real pointer release clears consumed hold');
+    f.hands.setRay(null); f.frame();
     f.click(cta);
   }
   const calibration = f.game.getBodyCalibrationSnapshot();
@@ -323,9 +360,10 @@ test(`restored returning guest still requires Premium for ${options.mode}/knees:
   await f.restoreNativeXr();
   assert.equal(f.game.getWorkoutModifiersSnapshot().locked, false, 'configured content is not an active run');
   const cta = f.find('preview-workout-cta');
-  assert.equal(cta.disabled, true); assert.equal(f.registration(cta).disabled, true);
-  f.enter(); f.frame(HOLD_MS); f.click(cta);
-  assert.equal(f.starts.length, 0); assert.deepEqual(f.notes, [], 'disabled public input does not call Root');
+  f.enter(); f.frame(HOLD_MS);
+  f.hands.setRay({ x: cta.x, y: cta.y, pressed: true }, true);
+  f.hands.setRay(null); f.frame();
+  assertPremiumRestriction(f, cta);
   f.requestPlay(); f.requestPlay();
   assert.equal(f.starts.length, 0);
   assert.equal(f.notes.length, 2); assert.ok(f.notes.every(note => /Premium/.test(note)));

@@ -55,7 +55,7 @@ function previewHost({tier = 'admin', lane = 'off', mode = 'mixed', xr = true, l
     syncPreviewReadiness(){}, previewReadinessView:()=>({limited:new Set()}),
     previewQueue, leaderboardBoard:()=>null, publicBoard:{select:()=>null,reset(){}}, readPlaylistThemeToggle:()=>true, pickerStorage:()=>null, sessionBoards:new Map(), videoEnabled:()=>false, boardKey:p=>p?.id ?? null, dataAccountId:()=>null, crypto:globalThis.crypto, setTimeout, clearTimeout,
     console:{error:(...args)=>diagnostics.push(args)},
-    priorDailies:()=>[],
+    priorDailies:()=>[], networkLost:false, checkOffline(){}, dailyFailed:()=>false, offlineHome:()=>null,
     apiContent:{isApiSong:()=>true, playlistStarted(){}, prepare(song,via,options) {
       prepared.push([song.id, options.difficulty]);
       return prepareApiSong(api,song,{

@@ -7,6 +7,8 @@ import { createCognitoSignIn } from "@aerobeat/web-vendor-cognito";
 import assert from "node:assert/strict";
 import { FALLBACK_REDIRECT, authRedirect, createAuth } from "../src/integration/auth.js";
 
+const signedProfileCall = `/v1/me?tz=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)} auth`;
+
 test("redirects: registered pages return to themselves; other pages use the site callback", () => {
   for (const origin of ["https://www.aerobeat-workouts.com", "http://localhost:5173"]) {
     const r = authRedirect({ origin, pathname: "/review/integration/" });
@@ -90,7 +92,7 @@ test("accepted deletion: fresh Latest boot stays Guest despite a retained hosted
   assert.equal(entries.size, 0);
   assert.equal(await auth.getToken(), null);
   assert.equal(auth.signedIn, false);
-  assert.deepEqual(f.calls, ["/v1/me auth", "POST /oauth2/revoke"]);
+  assert.deepEqual(f.calls, [signedProfileCall, "POST /oauth2/revoke"]);
 
   const fresh = boot();
   await fresh.ready(1000);
@@ -101,7 +103,7 @@ test("accepted deletion: fresh Latest boot stays Guest despite a retained hosted
   assert.equal(await fresh.getToken(), null);
   assert.equal(fresh.completedRedirect, false);
   assert.equal(hostedSession, true);
-  assert.deepEqual(f.calls, ["/v1/me auth", "POST /oauth2/revoke"]);
+  assert.deepEqual(f.calls, [signedProfileCall, "POST /oauth2/revoke"]);
 });
 
 test("guest: no token, no /v1/me, tier null", async () => {
@@ -121,7 +123,7 @@ test("signed in (stored session): tier from /v1/me; the token goes on API calls"
   await auth.ready(1000);
   assert.equal(auth.tier, "paid");
   assert.equal(auth.signedIn, true);
-  assert.deepEqual(f.calls, ["/v1/me auth"]);
+  assert.deepEqual(f.calls, [signedProfileCall]);
   assert.equal(auth.completedRedirect, false, "cached authentication is not a callback");
   await auth.tokenReady;
   await auth.signOut();

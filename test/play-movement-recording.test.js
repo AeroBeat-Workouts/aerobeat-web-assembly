@@ -148,7 +148,7 @@ function lifecycleFixture(initialState = "calibrating") {
     authoredContentAt, authoredFrameSongMs, authoredTransitionStateAt, workoutEquipmentPosesMatch,
     appMetadata: { packageVersion: "test", buildStamp: "test" },
     getGameSetupSnapshot: () => ({}), performance: { now: () => now },
-    audioClockAlignedWithGameplay: () => true,
+    audioClockAlignedWithGameplay: () => true, muffleNewBombContacts: () => {},
     createFrameSplineEquipmentProjector: () => null,
     cameraPerformanceFormat: () => ({}), currentDpr: () => 1
   });
@@ -163,6 +163,7 @@ function lifecycleFixture(initialState = "calibrating") {
     sessionStartRequested: true, privatePerformance: { record: () => {} }, container: { devicePixelRatio: 1 },
     videoElement: () => ({}), rendererFrame: () => ({ nowMs: now }), resolveEquipmentPoses: () => [],
     equipmentModeForSession: () => null, leaseSnapshotForGameplay: () => ({}),
+    holdCountdownForHostedWarm: () => false, syncAthleteDevOverlay: () => {}, queueWebcamCapture: () => {},
     handleError: error => { throw error; }
   });
   for (const name of ["syncKneeCalibrationRequirement", "updateCameraIdentity", "adaptiveFrame", "syncAudioForGameplay", "syncContentPlayback", "observeEnvironmentLoad", "syncCameraPresentation", "renderGameplay", "syncDebugCameraControlState", "renderVisualTestTransport", "syncAbDownloadButton", "renderRuntimePresentation", "reconcileTerminalServices"]) owner[name] = () => {};

@@ -1266,10 +1266,6 @@ export class AeroGame extends HTMLElement {
           if (ownershipBailed || checkOwnership()) return this.getSnapshot();
           // Setup closes capture. Only a compatible profile can replace a fresh Play measurement.
           needsWebcamMeasurement = this.bodyCalibration?.source !== "webcam" || !this.restoreBodyCalibrationForPlay();
-          // A restored setup still needs a live pose, not another calibration prompt.
-          if (this.hostedFlat && !needsWebcamMeasurement) {
-            this.webcamSongChange ??= { graph, cameraIdentity: this.lastCameraIdentity, waitingSinceMs: null };
-          }
           options.onProgress?.({ phase: "tracking-model" });
           if (ownershipBailed || checkOwnership()) return this.getSnapshot();
           cvStartAttempted = true;
@@ -1376,6 +1372,79 @@ export class AeroGame extends HTMLElement {
     }
     if (this.graph === graph && this.lifecycle === "connected") { try { graph.gameplay.setLeaseSnapshot(aeroGameMediaLeaseCoordinator.snapshot()); } catch (error) { if (!rollbackError) rollbackError = error; } }
     if (rollbackError) throw rollbackError;
+  }
+
+  /** Polled by the hosted menu even when the gameplay loop is paused. Pose
+   * confidence and wrist visibility are deliberately not connection signals. */
+  isWebcamDisconnected() {
+    const graph = this.graph, host = this.hostedFlat, lease = aeroGameMediaLeaseCoordinator.snapshot();
+    const session = graph?.gameplay.getSnapshot().session;
+    if (!host || host.pointerMode || host.preparing || this.hostedPlayEnding || this.sessionInputKind !== "camera" ||
+        !this.sessionStartRequested || this.activeSessionAction !== "start" || session?.purpose !== "play" ||
+        !["playing", "countdown", "paused_tracking", "paused_manual"].includes(session.state)) {
+      this.webcamConnection = null;
+      return false;
+    }
+    let watch = this.webcamConnection;
+    if (watch?.host !== host || watch.generation !== this.sessionGeneration) {
+      watch = this.webcamConnection = { host, generation: this.sessionGeneration, lost: false, nextCheck: 0 };
+    }
+    if (document.hidden || lease.ownerInstanceId !== this.instanceId) return watch.lost;
+    const now = performance.now(), track = graph.video.getRetainedCameraStream()?.getVideoTracks()[0];
+    if (!track && !watch.track) return false; // no established camera yet
+    if (track !== watch.track) { watch.track = track; watch.mutedAt = null; watch.bound = false; }
+    if (!track?.muted) watch.mutedAt = null;
+    else watch.mutedAt ??= now;
+    if (!watch.lost) {
+      if (track?.readyState === "live" && (!track.muted || now - watch.mutedAt < 1500)) return false;
+      watch.lost = true;
+      // Never change the reason for a pause the athlete already requested.
+      watch.pending = session.state === "paused_manual" ? graph.cv.stop() : this.pause("webcam_disconnected");
+      Promise.resolve(watch.pending).catch(() => { watch.blocked = true; }).finally(() => { watch.pending = null; });
+      return true;
+    }
+    if (watch.pending || watch.blocked || session.state !== "paused_manual") return true;
+    if (track?.readyState === "live" && track.muted) { watch.bound = false; return true; }
+    if (watch.bound) {
+      const video = this.videoElement();
+      if (track?.readyState === "live" && graph.cv.running && !video.paused && video.readyState >= 2 && video.currentTime > watch.boundAt) {
+        watch.lost = false;
+        return false;
+      }
+      if (track?.readyState === "live") return true;
+      watch.bound = false;
+    }
+    if (now < watch.nextCheck) return true;
+    watch.nextCheck = now + 1500;
+    const leaseGeneration = lease.generation;
+    const current = () => this.webcamConnection === watch && this.graph === graph && this.hostedFlat === host &&
+      this.sessionGeneration === watch.generation && !this.hostedPlayEnding && this.sessionStartRequested && !document.hidden &&
+      aeroGameMediaLeaseCoordinator.snapshot().generation === leaseGeneration && graph.gameplay.getSnapshot().session.state === "paused_manual";
+    watch.pending = this.rebindDisconnectedCamera(watch, current).catch(() => { watch.blocked = true; }).finally(() => { watch.pending = null; });
+    return true;
+  }
+
+  async rebindDisconnectedCamera(watch, current) {
+    const graph = this.graph;
+    if (watch.track?.readyState !== "live") {
+      // Never open a permission prompt or repeat a rejected camera request.
+      const permission = await navigator.permissions?.query({ name: "camera" });
+      if (!current() || permission?.state !== "granted") return;
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      if (!current() || !devices.some(device => device.kind === "videoinput")) return;
+      const result = await graph.video.requestCamera(createLiveCameraSourceDescriptor({ sourceId: "aero.mediapipe.live", mirrored: true }), { signal: this.activeAbort.signal });
+      if (!current()) return;
+      if (result.status !== "granted") { watch.blocked = true; return; }
+      watch.track = result.stream.getVideoTracks()[0];
+    }
+    this.attachRetainedCamera();
+    const video = this.videoElement();
+    await graph.video.play(video);
+    if (!current()) return;
+    await this.startCv();
+    if (!current()) return;
+    watch.boundAt = video.currentTime;
+    watch.bound = true;
   }
 
   async pause(reason = "manual") {
@@ -1805,8 +1874,9 @@ export class AeroGame extends HTMLElement {
     const calibration = this.bodyCalibration;
     const owner = current && state.cameraReady ? state :
       calibration?.running && calibration.source === "webcam" && calibration.graph === this.graph &&
-      calibration.resourcesActive && !calibration.pausedOwner && !document.hidden && this.graph.cv.running &&
-      calibration.leaseGeneration === aeroGameMediaLeaseCoordinator.snapshot().generation ? calibration : null;
+      calibration.resourcesActive && !document.hidden && this.graph.cv.running &&
+      (calibration.pausedOwner ? this.isPausedBodyCalibrationCurrent(calibration) :
+        calibration.leaseGeneration === aeroGameMediaLeaseCoordinator.snapshot().generation) ? calibration : null;
     if (owner?.video) {
       const video = owner.video;
       const version = typeof video.requestVideoFrameCallback === "function" ? owner.frameVersion : video.getVideoPlaybackQuality?.().totalVideoFrames;
@@ -1881,6 +1951,8 @@ export class AeroGame extends HTMLElement {
         (!state.pausedOwner || this.isPausedBodyCalibrationCurrent(state))) this.setWebcamCalibrationCaptureEnabled(false);
     state.running = false;
     state.resourcesActive = false;
+    if (state.videoFrameHandle != null) state.video.cancelVideoFrameCallback?.(state.videoFrameHandle);
+    state.video = null;
     if (state.pausedOwner) {
       // This operation borrowed the current run's resources, not a separate lease.
       // An old completion/cleanup must never stop a replacement run's camera.
@@ -1915,8 +1987,6 @@ export class AeroGame extends HTMLElement {
       if (state.source === "webcam") state.graph.input.resetCalibration("explicit_reset");
     }
     if (state.frameHandle !== null) cancelAnimationFrame(state.frameHandle);
-    if (state.videoFrameHandle != null) state.video.cancelVideoFrameCallback?.(state.videoFrameHandle);
-    state.video = null;
     if (state.onFrame) state.host.app.off("update", state.onFrame);
     if (state.source === "webcam") {
       const participant = this.leaseParticipant;
@@ -2176,6 +2246,9 @@ export class AeroGame extends HTMLElement {
         if (!state.running || !this.isPausedBodyCalibrationCurrent(state)) {
           // No cleanup against a newer owner. Its own lifecycle owns that stream.
           if (this.bodyCalibration === state) await this.cancelPausedBodyCalibration();
+        } else {
+          state.video = this.videoElement();
+          this.observeBodyFeed(state, () => state.running && this.isPausedBodyCalibrationCurrent(state));
         }
       }
       return this.getBodyCalibrationSnapshot();
@@ -3658,27 +3731,8 @@ export class AeroGame extends HTMLElement {
   cameraPreviewForced() {
     if (!this.graph || !this.sessionStartRequested || this.menuOpen) return false;
     const gameplay = this.graph.gameplay.getSnapshot(); const state = gameplay.session.state;
-    if (gameplay.session.purpose === "visual_test" || this.webcamSongChangeHeld(gameplay)) return false;
+    if (gameplay.session.purpose === "visual_test" || (this.hostedFlat && !this.hostedFlat.pointerMode)) return false;
     return (state === "calibrating" && !gameplay.safety.ready) || state === "paused_tracking" || gameplay.safety.freshCalibrationRequired === true;
-  }
-
-  /**
-   * The next playlist song waits for one new body measurement before its countdown. The athlete was
-   * tracked a moment ago, so keep Up Next and the world on screen. The first measurement ends the
-   * hold; so do a changed camera and three seconds without one, and the camera and T-pose help return.
-   */
-  webcamSongChangeHeld(gameplay) {
-    const change = this.webcamSongChange;
-    if (!change) return false;
-    if (change.graph !== this.graph || change.cameraIdentity !== this.lastCameraIdentity || !this.hostedFlat) { this.webcamSongChange = null; return false; }
-    if (!this.sessionStartRequested) return true;
-    change.waitingSinceMs ??= performance.now();
-    // Safety can still say ready from the last song until a pose from after this start is judged.
-    const tracking = this.graph.input.getSnapshot().tracking;
-    const measured = this.latestPoseTimestampMs > change.waitingSinceMs && gameplay.safety.ready && !tracking?.gameplayPaused && !tracking?.freshCalibrationRequired;
-    if (!measured && performance.now() - change.waitingSinceMs < 3000) return true;
-    this.webcamSongChange = null;
-    return false;
   }
 
   syncCameraPresentation() {
@@ -4372,6 +4426,44 @@ export class AeroGame extends HTMLElement {
     }
   }
 
+  /** icydw: the VR/AR session ended mid-song and the paused song still belongs to this host (Workout Interrupted). */
+  /** @returns {"vr"|"ar"|null} */
+  get hostedInterrupted() { return this.hostedVr?.interrupted && !this.xrPresentation && !this.hostedPlayEnding ? this.hostedVr.interrupted.mode : null; }
+
+  /**
+   * icydw: take the interrupted paused song back into the host's new VR/AR session. Same run, song,
+   * clock and score; no new session start and no T-pose prompt (the head estimates the body, as on
+   * hosted entry). The song stays paused: the athlete resumes from the normal VR Pause.
+   * @param {{app:any,camera:any,parent:any}} host
+   */
+  async rejoinHostedVr(host) {
+    const graph = this.graph, previous = this.hostedVr;
+    if (!graph || !previous?.interrupted || this.xrPresentation || this.hostedPlayEnding || !host?.app?.xr?.active) throw new Error("hosted_vr_not_interrupted");
+    if (graph.gameplay.getSnapshot().session.state !== "paused_manual") throw new Error("hosted_vr_not_paused");
+    graph.renderer.attachHosted(host);
+    const xrSession = host.app.xr.session;
+    const onVisibility = () => {
+      if (this.hostedVr !== owner || owner.preparing || this.hostedPlayEnding || xrSession.visibilityState === "visible") return;
+      const session = graph.gameplay.getSnapshot().session;
+      if (session.purpose === "play" && session.state === "playing") void this.pause("xr_visibility").catch(error => this.handleError(error));
+    };
+    const owner = { ...host, preparing: true, afterCompletedSong: false, removeVisibility: () => xrSession?.removeEventListener?.("visibilitychange", onVisibility) };
+    xrSession?.addEventListener?.("visibilitychange", onVisibility, { signal: this.activeAbort.signal });
+    this.hostedVr = owner; this.hostedXrHudVisible = true; graph.renderer.setFeedbackTextVisible?.(true);
+    try {
+      await this.enterVr({ play: true, anySong: true, hostedOwner: owner });
+      if (this.hostedVr !== owner || !this.xrPresentation) throw new Error("hosted_vr_rejoin_failed");
+      // The head places the athlete in the new session's space, as on hosted entry (no T-pose prompt).
+      Object.assign(this.xrPresentation, { hostedStart: true, rejoinCalibrationId: previous.interrupted.calibrationId ?? null, playCalibrationSeq: previous.interrupted.seq ?? 0 });
+      owner.preparing = false;
+    } catch (error) {
+      // Still interrupted: End workout must keep stopping this song.
+      if (this.hostedVr === owner) { owner.interrupted = previous.interrupted; owner.preparing = false; owner.removeVisibility(); if (!this.xrPresentation) graph.renderer.parkHosted?.(); }
+      throw error;
+    }
+    this.publish("session_changed");
+  }
+
   /** Whether playInHostedVr can run the next song of a playlist in the same host session (playlist advance). */
   get hostedAdvance() { return true; }
 
@@ -4412,7 +4504,6 @@ export class AeroGame extends HTMLElement {
     const pointerMode = purpose === "play" && ["mouse", "touch"].includes(options.pointerMode) ? options.pointerMode : null;
     const owner = { ...host, purpose, pointerMode, preparing: true };
     this.hostedFlat = owner; this.hostedAttachSessionGeneration = this.sessionGeneration;
-    this.webcamSongChange = !pointerMode && options.afterCompletedSong === true && purpose === "play" ? { graph, cameraIdentity: this.lastCameraIdentity, waitingSinceMs: null } : null;
     const active = () => this.hostedFlat === owner && !signal.aborted;
     let readinessOwner = null;
     try {
@@ -4824,8 +4915,9 @@ export class AeroGame extends HTMLElement {
     if (this.testAutomaticFeedbackEnabled !== false) { this.invalidateVisualTestInteraction(); this.testAutomaticFeedbackEnabled = false; }
     const windowLoopActive = this.frameTimer !== 0;
     try {
+      presentation.xrMode = this.hostedVr?.app?.xr?.type === "immersive-ar" ? "ar" : "vr";
       await graph.renderer.startXrPresentation({
-        mode: this.hostedVr?.app?.xr?.type === "immersive-ar" ? "ar" : "vr",
+        mode: presentation.xrMode,
         rig: xrRendererRig(presentation.calibration),
         onFrame: () => this.runXrFrame(graph, presentation),
         onEnd: () => {
@@ -4833,16 +4925,23 @@ export class AeroGame extends HTMLElement {
           this.xrPresentation = null;
           this.xrEquipment = null; this.xrHudKey = ""; this.hostedXrHudVisible = true; this.removeAttribute?.("data-hosted-native-hud-hidden"); this.xrDevPanelKey = ""; if (this.athleteDevOverlay) this.athleteDevOverlay.hidden = false;
           if (this.isCurrent(generation, graph)) graph.renderer.setFeedbackTextVisible?.(true);
-          this.dispatchEvent(new CustomEvent("aerobeat-xr-change", { detail: { presenting: false, ...(this.hostedVr ? { hosted: true } : {}) } }));
           // Leaving VR mid-run pauses camera-free Play; Enter VR and A / X resume it.
           const ended = this.isCurrent(generation, graph) ? graph.gameplay.getSnapshot().session : null;
+          // icydw: a hosted song interrupted by the end of the VR/AR session stays this run's, paused
+          // (Workout Interrupted): rejoinHostedVr takes it back into a new session, endHostedPlay stops it.
+          // A lock-step station run still leaves the station, and a song still loading keeps its own cleanup.
+          if (this.hostedVr && !this.hostedVr.preparing && !this.hostedPlayEnding && !this.radioSlot && ended && this.sessionInputKind === "xr" && ended.purpose === "play" && ["playing", "countdown", "paused_manual"].includes(ended.state)) {
+            // The same calibration identity carries into the new session, so the song resumes as itself.
+            this.hostedVr.interrupted = { mode: presentation.xrMode === "ar" ? "ar" : "vr", calibrationId: presentation.playCalibrationId, seq: presentation.playCalibrationSeq };
+          }
+          this.dispatchEvent(new CustomEvent("aerobeat-xr-change", { detail: { presenting: false, ...(this.hostedVr ? { hosted: true } : {}) } }));
           if (ended && !this.hostedPlayEnding && this.sessionInputKind === "xr" && ended.purpose === "play" && (ended.state === "playing" || ended.state === "countdown")) void this.pause("xr_exit").catch((error) => this.handleError(error));
           if (this.testAutomaticFeedbackEnabled !== presentation.automaticFeedback) { this.invalidateVisualTestInteraction(); this.testAutomaticFeedbackEnabled = presentation.automaticFeedback; }
           if (this.isCurrent(generation, graph)) this.renderEquipmentConfigControls(false);
           const running = this.frameTimer !== 0;
           this.frameTimer = 0;
-          // The host session ended (Exit VR) during a hosted run: park the world; a new session asks for a new T-pose.
-          if (this.hostedVr && !this.hostedPlayEnding) { const hostedOwner = this.hostedVr; this.hostedVrCalibration = null; setTimeout(() => { if (this.isCurrent(generation, graph) && this.hostedVr === hostedOwner && !this.xrPresentation) { if (this.radioSlot && graph.gameplay.getSnapshot().session.state !== "completed") this.finishAdaptiveSong("stopped"); /* Exit VR leaves the station */ graph.renderer.parkHosted?.(); this.releaseHostedVr(); } }, 0); }
+          // The host session ended (Exit VR) during a hosted run: park the world. Mid-song (interrupted) keeps the run and its calibration for Re-enter; otherwise release it.
+          if (this.hostedVr && !this.hostedPlayEnding) { const hostedOwner = this.hostedVr; this.hostedVrCalibration = null; setTimeout(() => { if (this.isCurrent(generation, graph) && this.hostedVr === hostedOwner && !this.xrPresentation) { if (hostedOwner.interrupted) { hostedOwner.removeVisibility?.(); graph.renderer.parkHosted?.(); return; } if (this.radioSlot && graph.gameplay.getSnapshot().session.state !== "completed") this.finishAdaptiveSong("stopped"); /* Exit VR leaves the station */ graph.renderer.parkHosted?.(); this.releaseHostedVr(); } }, 0); }
           if (this.isCurrent(generation, graph) && running && !document.hidden && !this.hostedVr) this.startFrameLoop();
           this.measureContainer(); this.syncVrButton();
           if (this.isCurrent(generation, graph)) this.renderVisualTestTransport?.();
@@ -5260,10 +5359,15 @@ export class AeroGame extends HTMLElement {
       }
       const board = event.completed ? this.songLeaderboard : null;
       const ranked = board?.rankable && this.songAward?.songRankable;
-      const submission = ranked || board?.playlist ? Object.freeze({ ...event, song: board.song ?? `${board.provider}:${board.id}`,
+      const finish = ranked || board?.playlist ? Object.freeze({ ...event, song: board.song ?? `${board.provider}:${board.id}`,
         ...(board.playlist ? { playlist: board.playlist } : {}), context: board.context,
         partial: false, completionId: board.completionId ?? crypto.randomUUID(),
         ...(ranked ? { leaderboard: { id: board.id } } : {}) }) : event;
+      // Workout history (bfbg.50): every song of a host run, finished or not, names its run and
+      // playlist. completionId stays the per-song finish ID the song board dedupes on.
+      const run = this.songLeaderboard, runPlaylist = run?.runPlaylist && !finish.playlist ? run.runPlaylist : null;
+      const submission = run?.runId || runPlaylist ? Object.freeze({ ...finish, ...(run?.runId ? { runId: run.runId } : {}),
+        ...(runPlaylist ? { playlist: runPlaylist } : {}) }) : finish;
       this.lastAthletePlayEvent = submission;
       const pending = Promise.resolve(api.postPlay(submission)).catch((error) => console.warn("Athlete activity:", error instanceof Error ? error.message : String(error)));
       // History also waits for stopped tracks and completed ones without a ranked score.
@@ -5290,10 +5394,14 @@ export class AeroGame extends HTMLElement {
   setAthleteWeight(kg) { this.athleteWeightKg = Number.isFinite(kg) ? kg : undefined; }
 
   /** A standalone playlist records private completion even when ranking is disabled.
-   * @param {{id:string, provider?:string, context:string, rankable?:boolean, song?:string, playlist?:string, completionId?:string}|null} board */
+   * runId/runPlaylist (workout history): the host run's ID and playlist, sent on every song_play of the
+   * run, finished or not; they never replace the song finish's completionId or a standalone playlist.
+   * @param {{id:string, provider?:string, context:string, rankable?:boolean, song?:string, playlist?:string, completionId?:string, runId?:string, runPlaylist?:string}|null} board */
   setSongLeaderboard(board) {
     this.nextSongLeaderboard = board?.id ? { id: board.id, provider: board.provider ?? 'beatsaver', context: board.context, rankable: board.rankable !== false,
-      song: board.song, playlist: board.playlist, completionId: board.completionId } : null;
+      song: board.song, playlist: board.playlist, completionId: board.completionId,
+      ...(typeof board.runId === 'string' && board.runId ? { runId: board.runId } : {}),
+      ...(typeof board.runPlaylist === 'string' && board.runPlaylist ? { runPlaylist: board.runPlaylist } : {}) } : null;
   }
 
   /** Host playlist option for the next Play: 'auto' or 1..5 (Easy..ExpertPlus), returns effective value.
@@ -5602,7 +5710,7 @@ export class AeroGame extends HTMLElement {
       } else if (restoredBody) presentation.body = restoredBody.calibration;
       presentation.recentred = true;
       presentation.keptCalibration = false; presentation.mode = mode; presentation.calibration = xrModeCalibration(presentation.body, mode); presentation.playCalibrationSeq += 1; presentation.tposeSinceMs = null; presentation.lostSinceMs = null;
-      presentation.playCalibrationId = `xr-play-calibration:${this.sessionGeneration}:${presentation.playCalibrationSeq}`;
+      presentation.playCalibrationId = presentation.rejoinCalibrationId ?? `xr-play-calibration:${this.sessionGeneration}:${presentation.playCalibrationSeq}`; presentation.rejoinCalibrationId = null;
       if (canRestore) console.info(`[aerobeat] VR calibration restored from saved proportions; ${mode}`);
       graph.renderer.setXrRig(xrRendererRig(presentation.calibration));
     }
@@ -6193,8 +6301,8 @@ export class AeroGame extends HTMLElement {
     // Submit an empty target layer while the hosted VR menu covers the frozen song.
     // Keep the original projection for equipment resolution and resume.
     const menuVisible = this.hostedVr && xrPlaySession && ['paused_manual', 'paused_tracking', 'completed', 'stopped'].includes(session.state);
-    const webcamStart = laneMode && session.purpose === "play" && snapshot.countdown?.reason === "initial_start";
-    this.signCountdown = webcamStart || (xrPlaySession && this.xrPresentation) ? playCountdown(snapshot, this.signCountdown) : null;
+    const lanePlay = laneMode && session.purpose === "play";
+    this.signCountdown = lanePlay || (xrPlaySession && this.xrPresentation) ? playCountdown(snapshot, this.signCountdown) : null;
     const displayFrame = menuVisible ? { ...frame, targets: [], kneeHandSequences: [], aftermath: [] }
       : this.signCountdown || (xrPlaySession && this.xrSongVideo)
         ? { ...frame, signCountdown: this.signCountdown, songVideo: this.xrSongVideo } : frame;
@@ -6774,19 +6882,18 @@ export class AeroGame extends HTMLElement {
     const pendingMessage = publicFriendGame ? this.publicFriendPendingMessage() : "";
     const runtimeMessage = runtimeStatus(content, session, input);
     const promptable = this.sessionStartRequested && !(this.radioSlot && this.radioCountIdle(gameplay));
-    const songChangeHeld = this.webcamSongChangeHeld(gameplay);
     // The shared webcam shell owns calibration, including the gap between song owners.
     const hostedWebcam = Boolean(this.hostedFlat || this.hasAttribute?.("data-integration-hosted"));
     const measuredHand = this.bodyCalibration?.activeHand ?? this.bodyCalibration?.workoutHand;
     const workoutHand = this.workoutModifiers?.oneHanded;
     const missingArm = this.hostedFlat && this.sessionInputKind === "camera" && measuredHand && measuredHand !== workoutHand;
-    const cueMessage = transientCue(this.menuOpen || songChangeHeld, promptable, session, gameplay, input, hostedWebcam, missingArm ? workoutHand ?? null : undefined);
+    const cueMessage = transientCue(this.menuOpen, promptable, session, gameplay, input, hostedWebcam, missingArm ? workoutHand ?? null : undefined);
     const action = actionableRuntimeMessage(this.lastError, this.capabilities().limitations);
     const modelDownloadProgress = publicFriendGame ? this.foregroundModelDownloadProgress() : null;
     const modelDownloadPercent = modelDownloadProgress ? Math.floor(100 * modelDownloadProgress.receivedBytes / modelDownloadProgress.totalBytes) : null;
     // Measured visibility may flip without changing the cue or other presenter
     // text; keep this read-only Play checklist independent of that signature.
-    renderPlayCalibrationChecklist(this.shadowRoot, this.menuOpen || songChangeHeld, promptable && !hostedWebcam, session, gameplay, input, this.desiredGameSetup);
+    renderPlayCalibrationChecklist(this.shadowRoot, this.menuOpen, promptable && !hostedWebcam, session, gameplay, input, this.desiredGameSetup);
     const signature = JSON.stringify([runtimeMessage, pendingMessage, modelDownloadPercent, modelDownloadProgress?.modelVerified === true && this.publicModelDownloadAlmostReady === true, cueMessage, action, this.musicPrerequisite, hudScore, hudCombo, hudMult]);
     if (signature === this.runtimeUiSignature) return;
     this.runtimeUiSignature = signature; this.runtimeUiCommitCount += 1;
@@ -8112,7 +8219,7 @@ function transientCue(menuOpen, sessionStartRequested, session, gameplay, input,
       if (calibration.state === "cooldown") return "Release";
       return Number.isFinite(calibration.holdProgressMs) && calibration.holdProgressMs > 0 ? "Hold T-pose" : "T-pose";
     }
-    return "Tracking lost";
+    return hostedFlat ? "" : "Tracking lost";
   }
   if (input.calibration?.state === "cooldown") return hostedFlat ? "" : "Release";
   if (hostedFlat || session.state !== "calibrating") return "";

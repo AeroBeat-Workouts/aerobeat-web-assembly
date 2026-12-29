@@ -71,12 +71,30 @@ const named = (actions, publicName, hostName = publicName) => has(actions, hostN
 function pauseModel(view, actions) {
   const song = current(view), identity = identities(view);
   const enabled = (name, capability) => identity && available(view, actions, name, capability);
-  return {
+  const interruption = view.interruption?.kind;
+  const base = {
     playlist: { id: id(view.playlist?.id), name: copy(view.playlist?.name) },
     song: { id: id(song?.id), title: copy(song?.title), artist: copy(song?.artist), artwork: song?.coverImage ?? null,
       time: songTime(view), position: songPosition(view), progress: progress(view) },
     pausedLabel: 'Paused', score: score(view.score),
     resumeCountdown: view.resumeCountdown && { label: view.resumeCountdown.label, progress: view.resumeCountdown.progress },
+    channels: ['music', 'sfx'].map(key => {
+      const value = volume(view, key), enabled = available(view, actions, 'volume', value !== null);
+      return { id: key, label: key === 'music' ? 'Music' : 'SFX', value: number(value), enabled, disabled: !enabled,
+        canDecrease: value !== null && value > 0, canIncrease: value !== null && value < 10 };
+    }),
+    busy: view.busy, disabled: view.disabled,
+  };
+  // icydw Workout Interrupted (Derrick): the VR/AR session ended, or the webcam connection was lost.
+  // One main action (Re-enter, or a waiting note that resumes by itself) and End workout.
+  if (interruption) return { ...base, title: 'Workout Interrupted', pausedLabel: null, resumeCountdown: undefined, controls: {
+    resume: interruption === 'webcam' ? control('Waiting for camera…', false)
+      : control(interruption === 'ar' ? 'Re-enter AR' : 'Re-enter VR', enabled('resume', view.canRejoin)),
+    restartSong: null, nextSong: null, recalibrate: null,
+    exitWorkout: control('End workout', enabled('end', view.canEnd)),
+  } };
+  return {
+    ...base,
     controls: {
       resume: control('Resume', enabled('resume', view.canResume)),
       restartSong: control('Restart song', enabled('restart', view.canRestart)),
@@ -85,12 +103,6 @@ function pauseModel(view, actions) {
       recalibrate: control('Recalibrate', enabled('recalibrate', view.canRecalibrate)),
       exitWorkout: control('Exit workout', enabled('end', view.canEnd)),
     },
-    channels: ['music', 'sfx'].map(key => {
-      const value = volume(view, key), enabled = available(view, actions, 'volume', value !== null);
-      return { id: key, label: key === 'music' ? 'Music' : 'SFX', value: number(value), enabled, disabled: !enabled,
-        canDecrease: value !== null && value > 0, canIncrease: value !== null && value < 10 };
-    }),
-    busy: view.busy, disabled: view.disabled,
   };
 }
 

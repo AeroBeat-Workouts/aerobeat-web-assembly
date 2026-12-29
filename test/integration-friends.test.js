@@ -501,6 +501,7 @@ test("actual integration menu start retires overlays and rebinds host before new
     pc: {}, placeholderContent: () => ({}), onPlay() {}, onItem() {}, menu: menuFixture(), camera: null,
     overlays: { destroy() { calls.push("retire"); } }, kitHost: { setMenu(m) { assert.equal(m, next); calls.push("rebind"); } },
     createMenu: async () => next, game: { setThemeKit() {} }, themeKits: {},
+    bindMenuTypeface() { calls.push("typeface"); }, imageRefreshApp: null, pumpImages() {},
     state: { mode: "menu" }, menuCovers: () => ({}), imageFor() {}, refreshRound5() {},
     mountVrButton() { assert.fail('integration must not mount a standalone VR entry button'); },
     mountCameraButton() {}, mediapipeAssets() {},
@@ -511,5 +512,5 @@ test("actual integration menu start retires overlays and rebinds host before new
   next.app.on = event => assert.equal(event, 'destroy', 'song preparation must not run from the menu update loop');
   const boot = vm.runInNewContext(`(${start})`, context);
   assert.equal(await boot({}, {}), next);
-  assert.deepEqual(calls, ["retire", "rebind", "mount"]);
+  assert.deepEqual(calls, ["retire", "typeface", "rebind", "mount"]);
 });
