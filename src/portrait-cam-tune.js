@@ -1,5 +1,6 @@
 // URL-only portrait camera tuning (?camTune=1 or ?camTune=boxing-closer).
 // Values are per sport and saved locally; null FOV means the normal automatic fit.
+// A default may supply its own fixed FOV.
 export const CAM_TUNE_KEY = 'aerobeat.portraitCamTune';
 export const CAM_TUNE_PRESETS = Object.freeze({
   // Move the Boxing camera toward the gloves so they sit near the bottom of the screen.
@@ -28,7 +29,7 @@ const clean = value => {
 };
 
 /**
- * @param {{defaults:(sport:string)=>{y:number,z:number,pitch:number}, autoFov:(sport:string)=>number,
+ * @param {{defaults:(sport:string)=>{y:number,z:number,pitch:number,fov?:number|null}, autoFov:(sport:string)=>number,
  *   viewport:()=>{width:number,height:number}, preset?:string|null, storage?:Storage|null}} options
  */
 export function createCamTune({ defaults, autoFov, viewport, preset = null, storage: given, hudDefault = 1, onHudScale = () => {} }) {
@@ -39,7 +40,7 @@ export function createCamTune({ defaults, autoFov, viewport, preset = null, stor
   onHudScale(saved.hudScale ?? null);
   const chosen = CAM_TUNE_PRESETS[preset];
   if (chosen) { for (const s of SPORTS) if (chosen[s]) saved[s] = { ...chosen[s] }; persist(); }
-  const values = sport => ({ ...defaults(sport), fov: null, ...(saved[sport] ?? {}) });
+  const values = sport => ({ fov: null, ...defaults(sport), ...(saved[sport] ?? {}) });
   const fovOf = sport => values(sport).fov ?? autoFov(sport);
   const entry = sport => {
     const v = values(sport), fov = fovOf(sport);

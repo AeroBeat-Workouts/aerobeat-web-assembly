@@ -5,7 +5,7 @@ import { attachPortraitCamera } from '../src/portrait-camera.js';
 import { attachPortraitFloorJoin } from '../src/portrait-floor-join.js';
 
 for (const [lanes,k] of [['narrow',.85],['narrower',.7]]) {
-  for (const [name,halfWidth] of [['',2.05],['fill',2.05],['tight',1.95],['low',null]]) {
+  for (const [name,halfWidth,fixed] of [['',null,85],['fill',2.05],['tight',1.95],['low',null]]) {
     test(`${lanes} scales ${name || 'default'} fit and floor only in flat portrait`, t => {
       const label = {style:{},remove(){this.removed=true;}};
       globalThis.document = {createElement:()=>label, body:{append(){}}};
@@ -30,7 +30,7 @@ for (const [lanes,k] of [['narrow',.85],['narrower',.7]]) {
         assert.equal(r.pitch,active?k:1);
         const fov=r.responsiveCameraFovDegrees();
         if (active) {
-          const span=halfWidth || 5*w/h*Math.tan(94*Math.PI/360);
+          const span=halfWidth || 5*w/h*Math.tan((fixed ?? 94)*Math.PI/360);
           assert.ok(Math.abs(5*w/h*Math.tan(fov*Math.PI/360)-span*k)<1e-10);
           assert.equal(r.currentXrTrackJoin().joinWidthWU,4*k);
         } else assert.equal(fov,94);
@@ -44,17 +44,17 @@ for (const [lanes,k] of [['narrow',.85],['narrower',.7]]) {
   }
 }
 
-test('missing and unknown choices use label-free Flow fill and desktop Boxing', () => {
+test('missing and unknown choices use the label-free per-sport portrait defaults', () => {
   for (const search of ['', '?portraitCam=', '?portraitCam=constructor', '?portraitCam=Fill']) {
     for (const [w,h] of [[412,810],[320,568]]) {
       const r = { hosted: { flat: {} }, widthCssPx:w, heightCssPx:h, responsiveCameraFovDegrees: () => 94 };
       const cam = attachPortraitCamera(r, search);
       cam.update(true, 'flow');
-      assert.deepEqual(cam.variant('flow'), { y:1, pitch:0, halfWidth:2.05 });
-      assert.equal(r.responsiveCameraFovDegrees(), 360 / Math.PI * Math.atan(2.05*h/(5*w)));
+      assert.deepEqual(cam.variant('flow'), { y: 1, z: 5, pitch: 0, fov: 85 });
+      assert.equal(r.responsiveCameraFovDegrees(), 85);
       cam.update(true, 'boxing');
-      assert.equal(cam.variant('boxing'), null);
-      assert.equal(r.responsiveCameraFovDegrees(), 94);
+      assert.deepEqual(cam.variant('boxing'), { y: 2, z: 3, pitch: -5, fov: 95 });
+      assert.equal(r.responsiveCameraFovDegrees(), 95);
       cam.dispose();
     }
   }

@@ -118,7 +118,7 @@ function fixture(render, patch = {}, callbacks = {}, { eager = false, camera = f
         set(next) { this.sets++; Object.assign(this, next); },
         base: vector(spec.x, spec.y), inner: { scaleCalls: [], scale: [1, 1, 1],
           setLocalScale(x, y, z) { this.scale = [x, y, z]; this.scaleCalls.push(this.scale); } },
-        root: { enabled: true, setRotation(q) { this.rotation = { ...q }; }, positionCalls: [], position: null, setPosition(x, y, z) {
+        root: { enabled: true, setRotation(q) { this.rotation = { ...q }; }, setLocalScale(x, y, z) { this.scale = [x, y, z]; }, positionCalls: [], position: null, setPosition(x, y, z) {
           this.position = typeof x === 'object' ? [x.x, x.y, x.z] : [x, y, z]; this.positionCalls.push(this.position);
         } } };
       if (spec.onSelect) p.target = menu.addTarget(p.id, p.root, { onSelect: spec.onSelect });
