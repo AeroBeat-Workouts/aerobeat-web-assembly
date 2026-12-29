@@ -80,7 +80,35 @@ for (const reason of ['stop','detection error']) {
   });
 }
 
-function fixture(t, cvEdge) {
+for (const mode of ['current', 'newest']) {
+  test(`${mode} binds the last presentation before dispatch to the completed pose`, async t => {
+    const {video,pending,start,tick,cv} = fixture(t,480,mode);
+    await start(); await tick(0);
+    for (const time of [30, 60, 90]) {
+      await tick(30);
+      video.callback(time, {presentationTime:time, captureTime:time-10});
+    }
+    assert.equal(pending.length,1);
+    pending[0].resolve({}); await tick(0);
+    assert.equal(pending.length,mode === 'newest' ? 2 : 1);
+    await tick(0);
+    assert.equal(pending[1].start,90);
+    assert.equal(cv.getPerformanceSample().poseCaptureTimeMs,null);
+    await tick(30); video.callback(120,{presentationTime:120});
+    pending[1].resolve({}); await tick(0);
+    assert.equal(cv.getPerformanceSample().poseCaptureTimeMs,80);
+    assert.equal(cv.getPerformanceSample().posePresentationTimeMs,90);
+    await tick(36); assert.equal(pending.length,2);
+    await tick(1); assert.equal(pending[2].start,157);
+    pending[2].resolve({}); await tick(0);
+    assert.equal(cv.getPerformanceSample().poseCaptureTimeMs,null);
+    assert.equal(cv.getPerformanceSample().posePresentationTimeMs,120);
+    await cv.stop(); assert.equal(video.callback,null);
+    assert.equal(cv.getPerformanceSample().posePresentationTimeMs,undefined);
+  });
+}
+
+function fixture(t, cvEdge, cvDispatch) {
   t.mock.timers.enable({apis:['setTimeout','Date']});
   class Video {
     readyState = 2; videoWidth = 640; videoHeight = 360;
@@ -98,7 +126,7 @@ function fixture(t, cvEdge) {
       return new Promise((resolve,reject) => pending.push({frame, options, resolve, reject, start:Date.now()}));
     }
   };
-  const cv = createLockedProductionCvService({poseAdapter:adapter, cvEdge, now:Date.now});
+  const cv = createLockedProductionCvService({poseAdapter:adapter, cvEdge, cvDispatch, now:Date.now});
   t.after(() => cv.stop());
   return {video, doc, adapter, pending, cv, start:()=>cv.start(createLockedVideoFrameSource(video, {})),
     async tick(ms) { t.mock.timers.tick(ms); await new Promise(resolve => setImmediate(resolve)); }};
