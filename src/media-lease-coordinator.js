@@ -4,6 +4,8 @@
 /** @typedef {{instanceId:string,pauseForLease:(context?:AeroGameLeaseCallbackContext)=>void|Promise<void>,activateLease:(context?:AeroGameLeaseCallbackContext)=>void|Promise<void>,releaseLease:(context?:AeroGameLeaseCallbackContext)=>void|Promise<void>}} AeroGameMediaLeaseParticipant */
 /** @typedef {{source:AeroGameMediaLeaseParticipant,instanceId:string,pauseForLease:(context?:AeroGameLeaseCallbackContext)=>void|Promise<void>,activateLease:(context?:AeroGameLeaseCallbackContext)=>void|Promise<void>,releaseLease:(context?:AeroGameLeaseCallbackContext)=>void|Promise<void>}} RegisteredParticipant */
 
+/** @type {readonly ("camera"|"audio")[]} */ const noResources = Object.freeze([]);
+
 /**
  * Process-wide policy coordinator. Browser resources remain owned by per-game
  * audio/video services; transfer only pauses the previous participant.
@@ -14,6 +16,7 @@ export class AeroGameMediaLeaseCoordinator {
     /** @type {WeakMap<object,RegisteredParticipant>} */ this.registrations = new WeakMap();
     /** @type {RegisteredParticipant|null} */ this.owner = null;
     /** @type {RegisteredParticipant|null} */ this.candidate = null;
+    /** @type {any} The last record handed out by snapshot(). */ this.lastSnapshot = null;
     /** @type {readonly ("camera"|"audio")[]} */ this.ownerResources = Object.freeze([]);
     /** @type {readonly ("camera"|"audio")[]} */ this.candidateResources = Object.freeze([]);
     this.generation = 0;
@@ -130,8 +133,11 @@ export class AeroGameMediaLeaseCoordinator {
   }
 
   snapshot() {
-    const resources = this.transferring ? this.candidateResources : this.owner ? this.ownerResources : Object.freeze([]);
-    return Object.freeze({ schema: "aerobeat/media_lease_snapshot", version: 1, ownerInstanceId: this.owner?.instanceId ?? null, generation: this.generation, state: this.transferring ? "transferring" : this.owner ? "owned" : "idle", resources });
+    const resources = this.transferring ? this.candidateResources : this.owner ? this.ownerResources : noResources;
+    const ownerInstanceId = this.owner?.instanceId ?? null, state = this.transferring ? "transferring" : this.owner ? "owned" : "idle", last = this.lastSnapshot;
+    // Read every frame: hand out the same frozen record until something changes.
+    if (last && last.ownerInstanceId === ownerInstanceId && last.generation === this.generation && last.state === state && last.resources === resources) return last;
+    return this.lastSnapshot = Object.freeze({ schema: "aerobeat/media_lease_snapshot", version: 1, ownerInstanceId, generation: this.generation, state, resources });
   }
 
   getParticipantCount() { return this.participants.size; }
