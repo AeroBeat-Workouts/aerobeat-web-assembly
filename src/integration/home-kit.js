@@ -27,7 +27,8 @@ export function attachSharedMenuFraming(menu, host, isMenuVisible, refresh) {
     part.root.setRotation(ctx.cameraRotation);
     part.root.setLocalScale(part.px, part.px, part.px);
   };
-  const overGameplay = () => host.route === 'paused' || host.route === 'between';
+  const overGameplay = () => host.route === 'paused' || host.route === 'between' ||
+    (host.route === 'setup-webcam' && !isMenuVisible() && !menu.hidden);
   function frameFlatUi() {
     // Keep disabled roots for flat restoration; XR owns placement until exit.
     if (menu.xr.active) return;

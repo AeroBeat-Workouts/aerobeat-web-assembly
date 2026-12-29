@@ -231,6 +231,14 @@ test('native hosted default Flow/Boxing poses and live viewport resize retain Pa
   offFrame();
 });
 
+test('Pause → webcam calibration keeps the same projection at wide portrait FOV', t => {
+  const s = fixture(t, 412, 810);
+  s.camera.setPosition(.2, 2.5, .3); s.projection.fov = 96; s.tick();
+  const transforms = s.screen.parts.map(p => p.root.getWorldTransform().clone());
+  s.host.route = 'setup-webcam'; s.tick();
+  s.screen.parts.forEach((p, i) => assert.ok(p.root.getWorldTransform().equals(transforms[i])));
+});
+
 test('disposing flat framing inside XR leaves native poses intact', t => {
   const s = fixture(t, 1600, 1000);
   s.camera.setPosition(.3, 2.5, .2); s.tick();

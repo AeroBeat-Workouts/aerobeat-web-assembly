@@ -1266,10 +1266,6 @@ export class AeroGame extends HTMLElement {
           if (ownershipBailed || checkOwnership()) return this.getSnapshot();
           // Setup closes capture. Only a compatible profile can replace a fresh Play measurement.
           needsWebcamMeasurement = this.bodyCalibration?.source !== "webcam" || !this.restoreBodyCalibrationForPlay();
-          // A restored setup still needs a live pose, not another calibration prompt.
-          if (this.hostedFlat && !needsWebcamMeasurement) {
-            this.webcamSongChange ??= { graph, cameraIdentity: this.lastCameraIdentity, waitingSinceMs: null };
-          }
           options.onProgress?.({ phase: "tracking-model" });
           if (ownershipBailed || checkOwnership()) return this.getSnapshot();
           cvStartAttempted = true;
@@ -1805,8 +1801,9 @@ export class AeroGame extends HTMLElement {
     const calibration = this.bodyCalibration;
     const owner = current && state.cameraReady ? state :
       calibration?.running && calibration.source === "webcam" && calibration.graph === this.graph &&
-      calibration.resourcesActive && !calibration.pausedOwner && !document.hidden && this.graph.cv.running &&
-      calibration.leaseGeneration === aeroGameMediaLeaseCoordinator.snapshot().generation ? calibration : null;
+      calibration.resourcesActive && !document.hidden && this.graph.cv.running &&
+      (calibration.pausedOwner ? this.isPausedBodyCalibrationCurrent(calibration) :
+        calibration.leaseGeneration === aeroGameMediaLeaseCoordinator.snapshot().generation) ? calibration : null;
     if (owner?.video) {
       const video = owner.video;
       const version = typeof video.requestVideoFrameCallback === "function" ? owner.frameVersion : video.getVideoPlaybackQuality?.().totalVideoFrames;
@@ -1881,6 +1878,8 @@ export class AeroGame extends HTMLElement {
         (!state.pausedOwner || this.isPausedBodyCalibrationCurrent(state))) this.setWebcamCalibrationCaptureEnabled(false);
     state.running = false;
     state.resourcesActive = false;
+    if (state.videoFrameHandle != null) state.video.cancelVideoFrameCallback?.(state.videoFrameHandle);
+    state.video = null;
     if (state.pausedOwner) {
       // This operation borrowed the current run's resources, not a separate lease.
       // An old completion/cleanup must never stop a replacement run's camera.
@@ -1915,8 +1914,6 @@ export class AeroGame extends HTMLElement {
       if (state.source === "webcam") state.graph.input.resetCalibration("explicit_reset");
     }
     if (state.frameHandle !== null) cancelAnimationFrame(state.frameHandle);
-    if (state.videoFrameHandle != null) state.video.cancelVideoFrameCallback?.(state.videoFrameHandle);
-    state.video = null;
     if (state.onFrame) state.host.app.off("update", state.onFrame);
     if (state.source === "webcam") {
       const participant = this.leaseParticipant;
@@ -2176,6 +2173,9 @@ export class AeroGame extends HTMLElement {
         if (!state.running || !this.isPausedBodyCalibrationCurrent(state)) {
           // No cleanup against a newer owner. Its own lifecycle owns that stream.
           if (this.bodyCalibration === state) await this.cancelPausedBodyCalibration();
+        } else {
+          state.video = this.videoElement();
+          this.observeBodyFeed(state, () => state.running && this.isPausedBodyCalibrationCurrent(state));
         }
       }
       return this.getBodyCalibrationSnapshot();
@@ -3658,27 +3658,8 @@ export class AeroGame extends HTMLElement {
   cameraPreviewForced() {
     if (!this.graph || !this.sessionStartRequested || this.menuOpen) return false;
     const gameplay = this.graph.gameplay.getSnapshot(); const state = gameplay.session.state;
-    if (gameplay.session.purpose === "visual_test" || this.webcamSongChangeHeld(gameplay)) return false;
+    if (gameplay.session.purpose === "visual_test" || (this.hostedFlat && !this.hostedFlat.pointerMode)) return false;
     return (state === "calibrating" && !gameplay.safety.ready) || state === "paused_tracking" || gameplay.safety.freshCalibrationRequired === true;
-  }
-
-  /**
-   * The next playlist song waits for one new body measurement before its countdown. The athlete was
-   * tracked a moment ago, so keep Up Next and the world on screen. The first measurement ends the
-   * hold; so do a changed camera and three seconds without one, and the camera and T-pose help return.
-   */
-  webcamSongChangeHeld(gameplay) {
-    const change = this.webcamSongChange;
-    if (!change) return false;
-    if (change.graph !== this.graph || change.cameraIdentity !== this.lastCameraIdentity || !this.hostedFlat) { this.webcamSongChange = null; return false; }
-    if (!this.sessionStartRequested) return true;
-    change.waitingSinceMs ??= performance.now();
-    // Safety can still say ready from the last song until a pose from after this start is judged.
-    const tracking = this.graph.input.getSnapshot().tracking;
-    const measured = this.latestPoseTimestampMs > change.waitingSinceMs && gameplay.safety.ready && !tracking?.gameplayPaused && !tracking?.freshCalibrationRequired;
-    if (!measured && performance.now() - change.waitingSinceMs < 3000) return true;
-    this.webcamSongChange = null;
-    return false;
   }
 
   syncCameraPresentation() {
@@ -4412,7 +4393,6 @@ export class AeroGame extends HTMLElement {
     const pointerMode = purpose === "play" && ["mouse", "touch"].includes(options.pointerMode) ? options.pointerMode : null;
     const owner = { ...host, purpose, pointerMode, preparing: true };
     this.hostedFlat = owner; this.hostedAttachSessionGeneration = this.sessionGeneration;
-    this.webcamSongChange = !pointerMode && options.afterCompletedSong === true && purpose === "play" ? { graph, cameraIdentity: this.lastCameraIdentity, waitingSinceMs: null } : null;
     const active = () => this.hostedFlat === owner && !signal.aborted;
     let readinessOwner = null;
     try {
@@ -6202,8 +6182,8 @@ export class AeroGame extends HTMLElement {
     // Submit an empty target layer while the hosted VR menu covers the frozen song.
     // Keep the original projection for equipment resolution and resume.
     const menuVisible = this.hostedVr && xrPlaySession && ['paused_manual', 'paused_tracking', 'completed', 'stopped'].includes(session.state);
-    const webcamStart = laneMode && session.purpose === "play" && snapshot.countdown?.reason === "initial_start";
-    this.signCountdown = webcamStart || (xrPlaySession && this.xrPresentation) ? playCountdown(snapshot, this.signCountdown) : null;
+    const lanePlay = laneMode && session.purpose === "play";
+    this.signCountdown = lanePlay || (xrPlaySession && this.xrPresentation) ? playCountdown(snapshot, this.signCountdown) : null;
     const displayFrame = menuVisible ? { ...frame, targets: [], kneeHandSequences: [], aftermath: [] }
       : this.signCountdown || (xrPlaySession && this.xrSongVideo)
         ? { ...frame, signCountdown: this.signCountdown, songVideo: this.xrSongVideo } : frame;
@@ -6783,19 +6763,18 @@ export class AeroGame extends HTMLElement {
     const pendingMessage = publicFriendGame ? this.publicFriendPendingMessage() : "";
     const runtimeMessage = runtimeStatus(content, session, input);
     const promptable = this.sessionStartRequested && !(this.radioSlot && this.radioCountIdle(gameplay));
-    const songChangeHeld = this.webcamSongChangeHeld(gameplay);
     // The shared webcam shell owns calibration, including the gap between song owners.
     const hostedWebcam = Boolean(this.hostedFlat || this.hasAttribute?.("data-integration-hosted"));
     const measuredHand = this.bodyCalibration?.activeHand ?? this.bodyCalibration?.workoutHand;
     const workoutHand = this.workoutModifiers?.oneHanded;
     const missingArm = this.hostedFlat && this.sessionInputKind === "camera" && measuredHand && measuredHand !== workoutHand;
-    const cueMessage = transientCue(this.menuOpen || songChangeHeld, promptable, session, gameplay, input, hostedWebcam, missingArm ? workoutHand ?? null : undefined);
+    const cueMessage = transientCue(this.menuOpen, promptable, session, gameplay, input, hostedWebcam, missingArm ? workoutHand ?? null : undefined);
     const action = actionableRuntimeMessage(this.lastError, this.capabilities().limitations);
     const modelDownloadProgress = publicFriendGame ? this.foregroundModelDownloadProgress() : null;
     const modelDownloadPercent = modelDownloadProgress ? Math.floor(100 * modelDownloadProgress.receivedBytes / modelDownloadProgress.totalBytes) : null;
     // Measured visibility may flip without changing the cue or other presenter
     // text; keep this read-only Play checklist independent of that signature.
-    renderPlayCalibrationChecklist(this.shadowRoot, this.menuOpen || songChangeHeld, promptable && !hostedWebcam, session, gameplay, input, this.desiredGameSetup);
+    renderPlayCalibrationChecklist(this.shadowRoot, this.menuOpen, promptable && !hostedWebcam, session, gameplay, input, this.desiredGameSetup);
     const signature = JSON.stringify([runtimeMessage, pendingMessage, modelDownloadPercent, modelDownloadProgress?.modelVerified === true && this.publicModelDownloadAlmostReady === true, cueMessage, action, this.musicPrerequisite, hudScore, hudCombo, hudMult]);
     if (signature === this.runtimeUiSignature) return;
     this.runtimeUiSignature = signature; this.runtimeUiCommitCount += 1;
@@ -8121,7 +8100,7 @@ function transientCue(menuOpen, sessionStartRequested, session, gameplay, input,
       if (calibration.state === "cooldown") return "Release";
       return Number.isFinite(calibration.holdProgressMs) && calibration.holdProgressMs > 0 ? "Hold T-pose" : "T-pose";
     }
-    return "Tracking lost";
+    return hostedFlat ? "" : "Tracking lost";
   }
   if (input.calibration?.state === "cooldown") return hostedFlat ? "" : "Release";
   if (hostedFlat || session.state !== "calibrating") return "";
