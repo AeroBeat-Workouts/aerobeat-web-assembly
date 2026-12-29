@@ -1378,6 +1378,79 @@ export class AeroGame extends HTMLElement {
     if (rollbackError) throw rollbackError;
   }
 
+  /** Polled by the hosted menu even when the gameplay loop is paused. Pose
+   * confidence and wrist visibility are deliberately not connection signals. */
+  isWebcamDisconnected() {
+    const graph = this.graph, host = this.hostedFlat, lease = aeroGameMediaLeaseCoordinator.snapshot();
+    const session = graph?.gameplay.getSnapshot().session;
+    if (!host || host.pointerMode || host.preparing || this.hostedPlayEnding || this.sessionInputKind !== "camera" ||
+        !this.sessionStartRequested || this.activeSessionAction !== "start" || session?.purpose !== "play" ||
+        !["playing", "countdown", "paused_tracking", "paused_manual"].includes(session.state)) {
+      this.webcamConnection = null;
+      return false;
+    }
+    let watch = this.webcamConnection;
+    if (watch?.host !== host || watch.generation !== this.sessionGeneration) {
+      watch = this.webcamConnection = { host, generation: this.sessionGeneration, lost: false, nextCheck: 0 };
+    }
+    if (document.hidden || lease.ownerInstanceId !== this.instanceId) return watch.lost;
+    const now = performance.now(), track = graph.video.getRetainedCameraStream()?.getVideoTracks()[0];
+    if (!track && !watch.track) return false; // no established camera yet
+    if (track !== watch.track) { watch.track = track; watch.mutedAt = null; watch.bound = false; }
+    if (!track?.muted) watch.mutedAt = null;
+    else watch.mutedAt ??= now;
+    if (!watch.lost) {
+      if (track?.readyState === "live" && (!track.muted || now - watch.mutedAt < 1500)) return false;
+      watch.lost = true;
+      // Never change the reason for a pause the athlete already requested.
+      watch.pending = session.state === "paused_manual" ? graph.cv.stop() : this.pause("webcam_disconnected");
+      Promise.resolve(watch.pending).catch(() => { watch.blocked = true; }).finally(() => { watch.pending = null; });
+      return true;
+    }
+    if (watch.pending || watch.blocked || session.state !== "paused_manual") return true;
+    if (track?.readyState === "live" && track.muted) { watch.bound = false; return true; }
+    if (watch.bound) {
+      const video = this.videoElement();
+      if (track?.readyState === "live" && graph.cv.running && !video.paused && video.readyState >= 2 && video.currentTime > watch.boundAt) {
+        watch.lost = false;
+        return false;
+      }
+      if (track?.readyState === "live") return true;
+      watch.bound = false;
+    }
+    if (now < watch.nextCheck) return true;
+    watch.nextCheck = now + 1500;
+    const leaseGeneration = lease.generation;
+    const current = () => this.webcamConnection === watch && this.graph === graph && this.hostedFlat === host &&
+      this.sessionGeneration === watch.generation && !this.hostedPlayEnding && this.sessionStartRequested && !document.hidden &&
+      aeroGameMediaLeaseCoordinator.snapshot().generation === leaseGeneration && graph.gameplay.getSnapshot().session.state === "paused_manual";
+    watch.pending = this.rebindDisconnectedCamera(watch, current).catch(() => { watch.blocked = true; }).finally(() => { watch.pending = null; });
+    return true;
+  }
+
+  async rebindDisconnectedCamera(watch, current) {
+    const graph = this.graph;
+    if (watch.track?.readyState !== "live") {
+      // Never open a permission prompt or repeat a rejected camera request.
+      const permission = await navigator.permissions?.query({ name: "camera" });
+      if (!current() || permission?.state !== "granted") return;
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      if (!current() || !devices.some(device => device.kind === "videoinput")) return;
+      const result = await graph.video.requestCamera(createLiveCameraSourceDescriptor({ sourceId: "aero.mediapipe.live", mirrored: true }), { signal: this.activeAbort.signal });
+      if (!current()) return;
+      if (result.status !== "granted") { watch.blocked = true; return; }
+      watch.track = result.stream.getVideoTracks()[0];
+    }
+    this.attachRetainedCamera();
+    const video = this.videoElement();
+    await graph.video.play(video);
+    if (!current()) return;
+    await this.startCv();
+    if (!current()) return;
+    watch.boundAt = video.currentTime;
+    watch.bound = true;
+  }
+
   async pause(reason = "manual") {
     this.assertConnected();
     if (this.recordedTestPlayback) { await this.pauseRecordedTest(); return this.getSnapshot(); }
