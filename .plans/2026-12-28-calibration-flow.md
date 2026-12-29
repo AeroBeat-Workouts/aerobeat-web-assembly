@@ -1,5 +1,7 @@
 # Calibration flow — Dec 28
 
+**3:55 PM ET Dec 29 — 6wvii source only.** Fresh measurements hold completion for one second before automatic return (3d8c3d23f). Saved headset restore stays silent for the first second (53dd7bcc8). All 132 onboarding, calibration app and Continue tests passed, including the 999/1000 ms boundary. Next: check the outgoing fade and Home handoff in the actual build before integration.
+
 Owner: pico/session-4e2252c4-e0db-4ca7-acbe-f683be732275. After P1 installs, start with 6wvii (#2519), then l9h7v (#2521), then 9n8ib (#2520). No installation without bb75 GO through 81cf. No release changes.
 
 **3:43 PM ET Dec 29 — 6wvii source only.** Pushed the three grip prompts and removed the extra remeasure and blocked-camera lines in b4ccdedd3. Seven wider test failures came from the isolated app test missing the new prompt helper. Loading the same helper as the app fixed all seven. Onboarding, calibration app and Continue: 130/130. Next: time the saved headset restore and fresh completion in the setup poll, then verify the actual panel transition in a build. No Latest handoff yet.
