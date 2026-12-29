@@ -1,5 +1,6 @@
 // @ts-check
 
+import "./look-preview.js";
 import { applyLaneChangeFinals, laneChangeFinalMarks } from "./lane-change-final-notes.js";
 /** @type {WeakMap<object, ReadonlyMap<string,string>>} */
 const laneChangeMarksCache = new WeakMap();
