@@ -71,6 +71,8 @@ export function previewScreenModel(view) {
       id: map.id ?? map.mapId ?? map.collectionId,
       title: copy(map.songName), artist: copy(map.artist), length: length(map.seconds),
       playedBefore: view.completionState?.('song', map) === 'completed',
+      // e47l: the song panel's Bookmark, only for a song the host can bookmark.
+      ...(view.songSaved?.(map) !== undefined && { saved: view.songSaved(map) }),
       settingsLimited: view.limitedSongs?.has(map) ?? false,
       description: privateNotice || copy(map.description).trim() || null,
       reportOptions: ISSUE_CHOICES,

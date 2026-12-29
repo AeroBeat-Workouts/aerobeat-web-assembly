@@ -1659,11 +1659,47 @@ function bookmarkKey(playlist) {
     : isApiPlaylist(playlist) && playlist.id && !playlist.generated && !playlist.removed ? playlist.id : null;
   return owner && id ? `aerobeat.bookmark.v1:${JSON.stringify([owner, id])}` : null;
 }
-function bookmarkValue(playlist) {
-  const song = searchSong(playlist);
-  if (!song) return '1';
+/** Song display facts kept with a song bookmark. @param {Record<string, any>} song */
+function songBookmarkValue(song) {
   const keep = ['id', 'provider', 'mapId', 'versionHash', 'name', 'songName', 'artist', 'mapper', 'seconds', 'bpm', 'cover', 'coverVariants', 'beatsaverDifficulties', 'previewUrl', 'previewVersionHash'];
   return JSON.stringify(Object.fromEntries(keep.filter(k => song[k] !== undefined).map(k => [k, song[k]])));
+}
+function bookmarkValue(playlist) {
+  const song = searchSong(playlist);
+  return song ? songBookmarkValue(song) : '1';
+}
+// e47l: any BeatSaver song in a playlist Preview is bookmarked by its map id, exactly like a Search song.
+/** @param {Record<string, any> | undefined} map */
+function bookmarkableSong(map) {
+  return map && !map.removed && !map.library && (map.provider ?? 'beatsaver') === 'beatsaver'
+    && typeof map.mapId === 'string' && /^[0-9a-f]+$/i.test(map.mapId) ? map : null;
+}
+/** @param {Record<string, any> | undefined} map */
+function songBookmarkKey(map) {
+  const song = bookmarkableSong(map);
+  return song ? bookmarkKey(searchSongPlaylist({ ...song, provider: 'beatsaver', mapId: song.mapId.toLowerCase() })) : null;
+}
+/** The song's bookmark state for its Preview panel: undefined when it can't be bookmarked, false for a guest.
+ * @param {Record<string, any> | undefined} map */
+function songSaved(map) {
+  if (!bookmarkableSong(map)) return undefined;
+  if (!auth.athlete) return false;
+  const key = songBookmarkKey(map), storage = pickerStorage();
+  if (!key || !storage) return null;
+  try { return Boolean(storage.getItem(key)); } catch { return null; }
+}
+/** The cache changes at once; the account follows, and a refused change is undone. @param {string} key @param {boolean} saved @param {string} value */
+function toggleBookmark(key, saved, value) {
+  let sent;
+  try { sent = bookmarkSync.toggle(key, saved, value); }
+  catch { say("Couldn't update this bookmark. Please try again."); return; }
+  refreshRound5();
+  const owner = auth.athlete?.athleteId;
+  void sent.then(ok => {
+    if (ok || auth.athlete?.athleteId !== owner) return;
+    say("Couldn't update this bookmark. Please try again.");
+    refreshRound5();
+  });
 }
 function playlistSaved(playlist) {
   const key = bookmarkKey(playlist), storage = pickerStorage();
@@ -1861,7 +1897,7 @@ function primaryView() {
       boardMap,
       selectedSongId: song ? board?.id : null,
       boardCanCycle: boards.length > 1, charts: vertical.charts, sessionBoard: board && !song && sessionBoards.get(boardKey(vertical.playlist)),
-      playlist: vertical.playlist, saved: playlistSaved(vertical.playlist), songEdits: vertical.songEdits, previewOrder: vertical.previewOrder,
+      playlist: vertical.playlist, saved: playlistSaved(vertical.playlist), songSaved, songEdits: vertical.songEdits, previewOrder: vertical.previewOrder,
       limitedSongs: readiness.limited, largeArtwork: largeMenuArtwork, modeScoreLinesForSong: previewModeScoreLines,
       imageFor: menuArtwork, providerLogo: imageFor(BRAND_PROVIDER_LOGO_URL), theme, themeAllowed: isThemePickerTier(state.athleteTier),
       themeImage: imageFor(round5ThemePreviews[theme?.id] ?? theme?.previewUrl),
@@ -2871,17 +2907,16 @@ function showRound5(route, supplied = null, actions = null) {
             if (current() && id === playlist.id && !auth.athlete) void showAccountPlace();
           } : !savedKey ? undefined : (id, saved) => {
             if (!current() || id !== playlist.id || savedKey !== bookmarkKey(playlist) || typeof saved !== 'boolean') return;
-            // The cache changes at once; the account follows, and a refused change is undone.
-            let sent;
-            try { sent = bookmarkSync.toggle(savedKey, saved, bookmarkValue(playlist)); }
-            catch { say("Couldn't update this bookmark. Please try again."); return; }
-            refreshRound5();
-            const owner = auth.athlete?.athleteId;
-            void sent.then(ok => {
-              if (ok || auth.athlete?.athleteId !== owner) return;
-              say("Couldn't update this bookmark. Please try again.");
-              refreshRound5();
-            });
+            toggleBookmark(savedKey, saved, bookmarkValue(playlist));
+          },
+          // e47l: Bookmark in the song panel saves just that song; a guest goes to Account to sign in.
+          setSongSaved: (id, saved) => {
+            if (!current() || typeof saved !== 'boolean') return;
+            const map = bookmarkableSong(playlist.maps.find(m => (m.id ?? m.mapId ?? m.collectionId) === id));
+            if (!map) return;
+            if (!auth.athlete) { void showAccountPlace(); return; }
+            const key = songBookmarkKey(map);
+            if (key) toggleBookmark(key, saved, songBookmarkValue({ ...map, provider: 'beatsaver', mapId: map.mapId.toLowerCase() }));
           },
           onBoardAudience(tab) {
             if (!current() || vertical.boardAudience === tab) return;
