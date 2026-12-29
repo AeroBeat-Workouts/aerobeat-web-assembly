@@ -78,7 +78,7 @@ import { renderOnboardingV2, ONBOARDING_V2_ROUTES } from "./onboarding-v2.js";
 import { accountSummarySpec } from "./round5-primary.js";
 import { ISSUE_CHOICES, playlistIssueContext, issueFormUrl } from "./round5-issue.js";
 import { createActorPreview } from "@aerobeat/web-renderer/avatar-preview";
-import { renderRemovedPlaylistV2, renderDestinationV2, renderAudioV2, renderAvatarV2, renderIconV2, renderSettingsV2, renderSettingsFriendsV2, renderFriendsV2, renderAccountV2, renderOptionsV2, renderCameraMenuControlsV2, renderMoreV2, renderInfoAboutV2 } from "./settings-v2.js";
+import { renderRemovedPlaylistV2, renderDestinationV2, renderAudioV2, renderAvatarV2, renderIconV2, renderSettingsV2, renderSettingsFriendsV2, renderFriendsV2, renderAccountV2, renderHistoryV2, renderOptionsV2, renderCameraMenuControlsV2, renderMoreV2, renderInfoAboutV2 } from "./settings-v2.js";
 import thirdPartyLicensesUrl from "../../THIRD_PARTY_LICENSES.txt?url";
 import thirdPartyLicensesText from "../../THIRD_PARTY_LICENSES.txt?raw";
 import { renderPrivacyV2, renderThemesV2 } from "./utilities-v2.js";
@@ -94,6 +94,8 @@ import { leaderboardBoard, leaderboardRun } from './leaderboard-run.js';
 import { boardChoices, createSongBoards, songBoard } from './song-boards.js';
 import { readScore } from './score-read.js';
 import { completedWorkout, workoutBoard } from "./workout-result.js";
+import { runSummary } from "./workout-history.js";
+import { createHistoryController } from "./workout-history-v2.js";
 import { workoutGrade } from "@aerobeat/web-ui/screens";
 const sessionBoards = new Map();
 function boardKey(playlist) {
@@ -614,7 +616,7 @@ function bindRound5(m) {
     () => {
       if (state.mode !== "menu") return;
       if (!m.xr.active && host.screen?.reframe?.()) return;
-      if (["home", "weekly-goal", "preview", "station", "search", "removed", "sign-in", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info", "results", "library", "archive", "for-you"].includes(host.route)) showRound5(host.route);
+      if (["home", "weekly-goal", "preview", "station", "search", "removed", "sign-in", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info", "history", "results", "library", "archive", "for-you"].includes(host.route)) showRound5(host.route);
       else if (ONBOARDING_V2_ROUTES.includes(host.route)) host.screen?.update();
     });
   let nativeScreen = m.screen?.id, cameraFrameAt = 0, gameplayService = null, offGameplay = null, tornDown = false, syncedGameplay;
@@ -1993,7 +1995,7 @@ function selectPlaylist(playlist, initialSongId = null) {
   if (playlist.removed) return openRemovedPlaylist(playlist);
   if (vertical.playlist !== playlist) vertical.songAudioPreview?.stop();
   void loadStoredLevels(playlist);
-  vertical.previewReturn = ["search", "library", "archive", "for-you"].includes(vertical.route) ? vertical.route : "home";
+  vertical.previewReturn = ["search", "library", "archive", "for-you", "history"].includes(vertical.route) ? vertical.route : "home";
   // Provider and difficulty are paired session choices, not navigation defaults.
   vertical.charts ??= 'aerobeat';
   vertical.playlist = playlist; vertical.previewOrder = undefined; vertical.songEdits = undefined; vertical.page = 0; vertical.error = "";
@@ -2580,10 +2582,12 @@ function showRound5(route, supplied = null, actions = null) {
     if (input === "vr") calibrationUi.autoReturn = true;
     route = input === "vr" ? "setup-vr" : input === "webcam" ? "setup-webcam" : "setup";
   }
-  if (!["home", "weekly-goal", "preview", "station", "search", "removed", "sign-in", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info", "results", "library", "archive", "for-you", ...ONBOARDING_V2_ROUTES].includes(route)) {
+  if (!["home", "weekly-goal", "preview", "station", "search", "removed", "sign-in", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info", "history", "results", "library", "archive", "for-you", ...ONBOARDING_V2_ROUTES].includes(route)) {
     say(`Could not open ${route}: this page is not available.`);
     return false;
   }
+  // bfbg.50: Workout history is the signed-in athlete's own; signed out, Account offers sign-in.
+  if (route === "history" && !auth.athlete?.athleteId) { void showAccountPlace(); return; }
   background.hurry(route);
   if (route === "home") {
     offlineOpening.store();
@@ -2907,7 +2911,7 @@ function showRound5(route, supplied = null, actions = null) {
       });
       return screen;
     }
-    else if (["removed", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info"].includes(route)) {
+    else if (["removed", "settings", "lobby", "create", "recordings", "friends", "account", "options", "privacy", "themes", "camera-menu-controls", "audio", "avatar", "icon", "achievements", "multiplayer", "settings-rewards", "settings-more", "settings-friends", "privacy-policy", "info", "history"].includes(route)) {
       const navigation = {
         home: () => showRound5("home"), search: () => showRound5("search"), library: () => legacyPlace("library"),
         ...destinations, friends: () => showRound5("friends"), account: () => { void showAccountPlace(); }, settings: () => showRound5("settings"), calibrate: requestRecalibration,
@@ -3055,6 +3059,20 @@ function showRound5(route, supplied = null, actions = null) {
         terms: () => openSettingsDocument("/legal/terms/"),
         fullPolicy: () => openSettingsDocument("/legal/privacy/"),
       });
+      else if (route === "history") {
+        // bfbg.50: a visit from Account starts fresh; returning from Preview keeps the loaded pages.
+        const owner = auth.athlete?.athleteId;
+        if (supplied?.fresh || vertical.history?.owner !== owner) {
+          const isCurrent = () => vertical.route === "history" && Boolean(round5Host?.active) && auth.athlete?.athleteId === owner && vertical.history?.controller === controller;
+          const controller = createHistoryController({ request: (path, options) => auth.api.request(path, options), isCurrent,
+            refresh: () => round5Host.update(menuIdentityView({})), say, timeZone: browserTimeZone,
+            catalogPlaylist: id => historyCatalog().find(p => p?.id === id), openPlaylist: id => { void openHistoryPlaylist(id); },
+            onRemoved: () => { vertical.progressReads = null; void refreshHomeWeek(); } });
+          vertical.history = { owner, controller };
+          queueMicrotask(() => { if (isCurrent()) void controller.load(); });
+        }
+        screen = renderHistoryV2(kit, menuIdentityView({}), { ...navigation, back: () => { void showAccountPlace(); } }, vertical.history.controller);
+      }
       else if (route === "settings-friends") {
         const owner = dataAccountId();
         let mounted = true;
@@ -3245,6 +3263,7 @@ function onItem(item) {
   if (item.screen === "settings" && data?.action === "account") { void showAccountPlace(); return; }
   if (item.screen === "account" && data?.action === "profile-icon") { void openIconPicker(); return; }
   if (item.screen === "account" && data?.action === "profile-avatar") { showRound5("avatar"); return; }
+  if (item.screen === "account" && data?.action === "workout-history") { showRound5("history", { fresh: true }); return; }
   if (item.screen === "account" && data?.action === "birthday") { void editBirthday(); return; }
   if (item.screen === "account" && data?.action === "weight") { void editWeight(); return; }
   if (item.screen === "account" && data?.action === "sms") { void openSms(); return; }
@@ -3546,8 +3565,12 @@ async function playLibrarySong(run, selection, options, check, recipe = run.reci
   const eligible = run.purpose === 'play' && songId &&
     (run.guest ? !auth.athlete || run.accountUnknown : auth.athlete && run.calorieOwner === dataAccountId());
   const single = run.workout?.singleSong && run.completionId && run.workoutOwner === auth.athlete?.athleteId;
+  // bfbg.50: every song of a signed-in run names the run (its playlist completionId) and playlist for
+  // Workout history, separately from the per-song completionId the song board dedupes on.
+  const inRun = run.completionId && run.workoutOwner === auth.athlete?.athleteId && !run.playlist.station;
   game.setSongLeaderboard?.(eligible ? { id: songId, provider: run.map.provider, context: 'workout',
-    ...(single && { song: run.workout.id, playlist: run.workout.id, completionId: run.completionId }) } : null);
+    ...(single && { song: run.workout.id, playlist: run.workout.id, completionId: run.completionId }),
+    ...(inRun && { runId: run.completionId, ...(isApiPlaylist(run.playlist) && { runPlaylist: run.playlist.id }) }) } : null);
   options.onProgress({ phase: "Starting workout" });
   const station = run.purpose === "play" ? run.playlist.station : undefined;
   if (station) {
@@ -3730,7 +3753,9 @@ function backToMenu() {
     } : undefined;
     const finish = sameOwner && !playlist.station && (!playlist.singleSong || workout) ? apiContent.playlistFinished(playlist, { partial, points, durationSec,
       ...(awards && { awards }),
-      ...(workout && { leaderboard: leaderboardRun({ ...run, playlist }), completionId: run.completionId }) }) : undefined;
+      ...(workout && { leaderboard: leaderboardRun({ ...run, playlist }), completionId: run.completionId,
+        // bfbg.50 Workout history row: the same Results summary Playlist Complete shows.
+        run: runSummary(result, { mode: run.recipe?.musicalVariants?.mode, input: run.xr ? "vr" : vertical.pointerMode ?? "webcam" }) }) }) : undefined;
     // Home needs both the playlist credit and the song's points and calories.
     const pending = run.songPending ? Promise.all([finish, run.songPending]).then(([status]) => status) : finish;
     if (sameOwner) rememberOfflineRun(run);
@@ -4147,6 +4172,8 @@ async function showAccountPlace() {
     // bfbg.47: icon and avatar sit in Profile beside the name and handle (moved from Settings for signed-in athletes).
     rows: [{ id: "profile-icon", category: "profile", label: "Icon", sub: "Your picture beside your name", value: "Change ›" },
       { id: "profile-avatar", category: "profile", label: "Avatar", sub: "How you look in the lobby", value: "Change ›" },
+      // bfbg.50: every finished workout, with removal.
+      { id: "workout-history", category: "profile", label: "Workout history", sub: "Your past workouts and their results", value: "›" },
       { id: "birthday", category: "personal", label: "Birthday", sub: "Age band and optional month/day", value: "Edit ›" },
       { id: "weight", category: "personal", label: "Weight", sub: "Private. Improves calorie estimates.", value: weightRowValue(savedWeight()) },
       { id: "invite", category: "friends", label: "Invite friends", sub: `Friend code ${profile?.code ?? "—"} · their first month of Pro is free`, value: "Share ›" },
@@ -4928,6 +4955,16 @@ async function playSimilar(id) {
     if (!playlist || playlist.removed || !playlist.maps.length) { say("That playlist is not available right now."); return; }
     selectPlaylist(playlist);
   } catch (error) { if (current()) say(`Could not load the playlist (${message(error)}).`); }
+}
+
+/** Playlists this page already knows, for Workout history rows (title, hover songs, Preview). */
+function historyCatalog() {
+  return [content.playlistOfTheDay, ...content.recommended, ...priorDailies(content), ...state.premium.archive, ...state.premium.forYou.map((entry) => entry.playlist)];
+}
+/** Workout history Open: the playlist's Preview, as its album art in Search opens it. @param {string} id */
+function openHistoryPlaylist(id) {
+  const known = historyCatalog().find((p) => p?.id === id && p.maps?.length);
+  return known ? selectPlaylist(known) : playSimilar(id);
 }
 
 /** A removed library song: its card and "Learn more". @param {Record<string, any>} song */

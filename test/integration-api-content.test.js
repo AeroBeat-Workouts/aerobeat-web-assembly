@@ -1128,6 +1128,12 @@ test('activity bodies retain completed/partial score identity; guests send nothi
   assert.deepEqual(activityBody({ kind: 'playlist_play', playlist }), { kind: 'playlist_play', playlist: daily.id });
   assert.deepEqual(activityBody({ kind: 'playlist_play', playlist, finished: { partial: false, completionId: 'run-42', points: 48200, durationSec: 1201.4 } }), { kind: 'playlist_play', playlist: daily.id, completed: true, partial: false, context: 'workout', completionId: 'run-42', score: { points: 48200 }, durationSec: 1201 });
   assert.equal(activityBody({ kind: 'playlist_play', playlist, finished: { partial: true, points: 9, durationSec: null } }).partial, true);
+  const run = { title: 'Daily', grade: 'A', songs: [{ song: 'beatsaver:fb', score: 10 }] };
+  assert.deepEqual(activityBody({ kind: 'playlist_play', playlist, finished: { partial: false, completionId: 'run-42', points: 48200, durationSec: 1201.4, run } }).run, run);
+  for (const finished of [{ partial: true, completionId: 'run-42', points: 9, durationSec: null, run }, { partial: false, points: 9, durationSec: null, run }, { partial: false, completionId: 'bad id', points: 9, durationSec: null, run }]) {
+    assert.equal('run' in activityBody({ kind: 'playlist_play', playlist, finished }), false, 'run only on a full workout finish');
+  }
+  assert.equal('run' in activityBody({ kind: 'playlist_play', playlist, finished: { partial: false, completionId: 'run-42', points: 9, durationSec: null } }), false);
   assert.deepEqual(activityBody({ kind: 'song_play', playlist, map: playlist.maps[3], end: 'completed', score: 4200, maxCombo: 31, durationSec: 270.6, xr: true }), { kind: 'song_play', song: 'beatsaver:fb', playlist: daily.id, completed: true, input: 'vr', durationSec: 271, score: { points: 4200, combo: 31 } });
   const guest = fakeFetch({}); recordActivity(createApiClient({ fetch: guest.impl }), { kind: 'playlist_play', playlist }); assert.equal(guest.calls.length, 0);
   const signed = fakeFetch({ '/v1/activity': () => { throw new TypeError('offline'); } });
