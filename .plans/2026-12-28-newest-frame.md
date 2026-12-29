@@ -4,6 +4,10 @@ In progress · aerobeat-web-assembly-dqwve.2 (#2515) · owner pico/session-4e225
 
 Decision: compare current pacing with newest-frame dispatch on the real game at unchanged 480 px, CPU model and smoothing. Leave ordinary play unchanged during comparison. Coordinator GO for URL-only comparison. Installed checks passed. Combined page and physical comparison received. Next: isolate why tracking slows on Moto before considering any default change. Keep diagnostics opt-in.
 
+### Dec 28, 10:44 PM ET — render comparison
+
+Coder `2a4460cc-ee66-4609-afd0-1d87bed86e85` verified running, then delivered `c29f08011`. Count timed worker completions, cumulative inference and fresh normalized landmark presence before hold. The last is an approximation of benchmark pose presence. Parent verified the diff and push. Combined source tests passed 28/28. Local game N5e3Lk7H uses the same temporary UI pin as CTbK-6K7. Test `?cvDispatch=current&cvRender=compare` on webcam Home. After settling, measure ten seconds each with ordinary draws, draws limited to roughly ten per second, then ordinary draws again. Keep updates and input active. Check actual draw rates and restored settings. Browser results pending.
+
 ### Dec 28, 10:39 PM ET — game versus benchmark
 
 Problem: the same phone should be compared at the same input, pose visibility and detector timing boundary. The original comparison changed dispatch, not detector cost.

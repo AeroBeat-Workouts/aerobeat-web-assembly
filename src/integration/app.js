@@ -129,8 +129,9 @@ const pickerStorage = () => { try { return globalThis.localStorage ?? null; } ca
 /** @typedef {import("./catalog.js").CatalogPlaylist} CatalogPlaylist */
 
 const game = /** @type {HTMLElement & Record<string, any>} */ (document.querySelector("aero-game"));
-import { mountCvReadout } from '../cv-edge.js';
-const setCvReadoutXr = mountCvReadout(() => game.graph?.cv);
+import { cvExperiment, mountCvReadout } from '../cv-edge.js';
+import { mountRenderProbe } from './cv-render-probe.js';
+
 const layer = /** @type {HTMLElement} */ (document.getElementById("menu"));
 const note = /** @type {HTMLElement} */ (document.getElementById("menu-status"));
 const backButton = /** @type {HTMLButtonElement} */ (document.getElementById("back-to-menu"));
@@ -425,6 +426,9 @@ const flatUi = { phase: null, run: null, map: null, session: null, view: null, b
 let menuYaw = 0;
 /** A run is starting (its playlist theme may be switching in). Initialised before menu update hooks. */
 let starting = false;
+const setCvReadoutXr = cvExperiment.dispatch && new URLSearchParams(location.search).get('cvRender') === 'compare'
+  ? mountRenderProbe(() => game.graph?.cv, () => state.mode === 'menu' && vertical.route === 'home' && !starting && !menu?.xr?.active ? menu?.app : null, cvExperiment.dispatch)
+  : mountCvReadout(() => game.graph?.cv);
 /** Keeps the game's own files on the device, only while the menu is open. */
 const offlineOpening = createOfflineOpening({ mayStore: () => state.mode === "menu" && !starting });
 // Only a saved non-default world needs the bounded tier lookup before first paint.
