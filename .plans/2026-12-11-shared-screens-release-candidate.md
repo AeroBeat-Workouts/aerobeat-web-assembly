@@ -1,5 +1,17 @@
 # Latest shared-screen release candidate
 
+**December 29, 4:30 PM ET — All 32 classified.** 14 closed, including runner readiness (.3, 8383a34d0), lead startup (.5) and native Pause (.32). 17 unresolved items moved to m07k2 #2594 with needs-triage. The eighteenth move was .29, parent only. Its f68 hold and assignee are intact. l0n3x #2441 is closed. At 4:41 PM ET, verified ownership labels, closed #1380 normally and confirmed Dolt push. 35d5 was asked to close .36 after Derrick confirmed VR grip-and-throw. Last read still in progress. That closure will change the split to 15 closed, 16 unresolved and one held.
+
+35d5 reported 7/7 installed checks passed on BL5NeCJS: interrupted VR recovery and flat return, camera reconnection at two sizes, deliberate pause preserved, and both themes’ hand colours. Evidence: `phone-proof-driver/icydw/installed-BL5NeCJS/`. VR was emulated, not a physical headset. Next: confirm .36 closure and await Derrick’s same-session keyboard recall (#2085). No new install.
+
+- 4e22: .6 wrist mapping, .37 idle crash, .42 nested webcam work. Same-side confirmation #1953 superseded opposite-wrist confirmation, not necessarily both children.
+- 35d5: .36 scroll boundaries and nested scrolling.
+- 81cf: .8 Mixed next song; .12 Preview child despite ab472dc33; .13 and .18 calibration lifecycle; .24 early completion; .25 stalls; .27 signed entry; .41 remaining Quest 2 issues; .44 exact selection and fallback across both hosts; .45 signed scores. Preserve expired fixture scopes .38 and .40 and the Quest 3 stop on yj4ai. Moving a ticket does not authorize a run.
+
+**December 29, 4:15 PM ET — 11 of 32 closed; 21 remain open.** Both read-only reviews returned. The first batch closed .9, .10, .11, .14, .20, .21, .28, .31, .33, .34 and .35. Preview (.12) and wrist confirmation (.42) still have one and two open children respectively. Preserve these trees under m07k2 while checking the remaining gaps. Verify .29’s parent without changing its hold. The normal closure guard remains in effect. No new device or account activity.
+
+The pause fix 12d4e021c is in BL5NeCJS. Reviewer a9c2a35a confirmed the 5.670-second chart and media freeze and resume in the recorded Guest check. The startup barrier 6ae4562bd is also present. The later natural 63ea run passed the original lead boundary, but the Mixed next-song failure in .8 is separate. Do not treat runner readiness as full playlist acceptance.
+
 **December 29, 3:59 PM ET — #1380 stays open for child triage, not Boxing QA.** Normal closure identified 32 open children. bb75 ruled out forced closure. Sent `.review/cal28dm/children1380-29.tsv` to bb75. All were last updated December 11–18. One is unassigned and 31 belong to 4672. Age alone does not establish obsolescence. bb75 assigned 81cf to triage against BL5NeCJS without device runs. Close only shipped or superseded work with commit or Bead evidence. Move survivors to m07k2, assigning webcam to 4e22, UI to 35d5 and other work to 81cf. Label uncertain work needs-triage. Preserve the f68 hold on .29, changing only its parent. Verify counts before normal closure. Asked 4e22 to close its own #2441.
 
 Read-only research started and delivery confirmed: 9645e8ee-d540-405b-91a1-136f59fb4192 compares webcam and calibration tickets to installed source; 48ceabac-77a0-41d1-8b03-7de4973c1407 compares UI and navigation. 81cf checks gameplay and QA evidence and owns all ledger changes.
