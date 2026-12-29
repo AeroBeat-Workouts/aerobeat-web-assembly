@@ -643,11 +643,17 @@ Object.assign(window, { __knee: { state, pairs, pair, game, menu, kit, get pose(
 const AUTOPLAY_PROMPT = "Click anywhere to start the music (the browser blocks sound until you click).";
 let stalledSince = 0, tries = 0, needGesture = false;
 const audioStatus = () => game.graph.audio.getStatus();
-const startProblem = () => { const a = audioStatus(); return a.autoplayState === "blocked" || a.error?.code === "audio_autoplay_blocked" ? "autoplay" : a.state === "error" ? `Music could not start: ${a.error?.message ?? "audio error"}` : game.lastError?.message ? `Could not start: ${game.lastError.message}` : null; };
+// Chrome's autoplay rule: before the first click the AudioContext stays suspended and the audio service only reports "paused"
+// (autoplayState "unknown"), so a suspended context with no user activation yet is the same as blocked (Derrick Dec 29, 2jigl).
+const noGestureYet = () => navigator.userActivation ? !navigator.userActivation.hasBeenActive : false;
+const heldByBrowser = () => noGestureYet() && audioContexts.some((c) => c.state === "suspended");
+const startProblem = () => { const a = audioStatus(); return a.autoplayState === "blocked" || a.error?.code === "audio_autoplay_blocked" || heldByBrowser() ? "autoplay" : a.state === "error" ? `Music could not start: ${a.error?.message ?? "audio error"}` : game.lastError?.message ? `Could not start: ${game.lastError.message}` : null; };
 setInterval(() => {
   if (busy || xrOn() || state.input !== "mouse" || game.bodyCalibration?.running) { stalledSince = 0; return; }
   const s = session().state, playing = s === "playing" && game.hostedFlat && audioStatus().state === "playing";
   if (playing || s === "countdown") { stalledSince = 0; tries = 0; return; }
+  // Sound held back before the first click while the run itself is playing: no restart, the click just resumes the context.
+  if (heldByBrowser() && s === "playing") { stalledSince = 0; if (state.status !== AUTOPLAY_PROMPT) say(AUTOPLAY_PROMPT); return; }
   const problem = startProblem();
   if (problem === "autoplay") { needGesture = true; if (state.status !== AUTOPLAY_PROMPT) say(AUTOPLAY_PROMPT); return; }
   stalledSince ||= performance.now();
@@ -667,13 +673,15 @@ let suspendedPlayTicks = 0;
 const held = () => {
   const suspended = audioContexts.some((c) => c.state === "suspended");
   suspendedPlayTicks = suspended && session().state === "playing" ? suspendedPlayTicks + 1 : 0;
-  return suspended && (audioStatus().autoplayState === "blocked" || audioStatus().state === "error" || suspendedPlayTicks > 4);
+  return suspended && (heldByBrowser() || audioStatus().autoplayState === "blocked" || audioStatus().state === "error" || suspendedPlayTicks > 4);
 };
 setInterval(() => { overlay.style.display = held() && !xrOn() ? "block" : "none"; }, 250);
 /** Inside the click itself: resume a suspended context the game expects to be running (blocked, failed or playing), never one it paused on purpose. */
-const resumeAudio = () => { const a = audioStatus().state; if (a !== "error" && a !== "playing" && audioStatus().autoplayState !== "blocked") return; for (const c of audioContexts) if (c.state === "suspended") void c.resume().catch(() => {}); };
+const resumeAudio = () => { const a = audioStatus().state; if (a !== "error" && a !== "playing" && audioStatus().autoplayState !== "blocked" && !needGesture && session().state !== "playing") return; for (const c of audioContexts) if (c.state === "suspended") void c.resume().catch(() => {}); };
 const onGesture = () => {
   resumeAudio();
+  // The run is still going (only the sound was held back): resuming is enough; a restart would end it and hide the playfield.
+  if (["playing", "countdown", "calibrating"].includes(session().state) && game.hostedFlat) { needGesture = false; tries = 0; mark("gesture resume"); if (state.status === AUTOPLAY_PROMPT) say(`Playing ${label()} ${source === "webcam" ? "with your webcam" : "with simulated hands"}`); return; }
   if (!needGesture || busy) return;
   needGesture = false; tries = 0; mark("gesture restart");
   void run(async () => { try { await restartPlay(); } catch (error) { console.error(error); say(startProblem() ?? (error instanceof Error ? error.message : String(error))); } });
