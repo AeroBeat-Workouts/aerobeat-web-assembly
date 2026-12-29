@@ -39,21 +39,22 @@ function present(factory, kit, initial, actions, model, intents, playing = false
   // What the Playing screen was last drawn with, besides the view itself.
   let drawn = null;
   // HUD parts are placed against the menu camera, which recentre and VR turn or raise.
-  const viewpoint = () => [kit.ctx?.cameraPosition, kit.ctx?.cameraRotation];
   const eye = new Array(7);
   const moved = () => {
-    const [p, r] = viewpoint();
+    const p = kit.ctx?.cameraPosition, r = kit.ctx?.cameraRotation;
     return p?.x !== eye[0] || p?.y !== eye[1] || p?.z !== eye[2] || r?.x !== eye[3] || r?.y !== eye[4] || r?.z !== eye[5] || r?.w !== eye[6];
   };
   const remember = state => {
     if (!playing) return;
-    const [p, r] = viewpoint();
+    const p = kit.ctx?.cameraPosition, r = kit.ctx?.cameraRotation;
     eye[0] = p?.x; eye[1] = p?.y; eye[2] = p?.z; eye[3] = r?.x; eye[4] = r?.y; eye[5] = r?.z; eye[6] = r?.w;
     drawn = { profile: kit.metrics?.id, artwork: state.artwork, hudScale: state.hudScale };
   };
   // A song video is never skipped: each update drives its decoder and frames.
   const unchanged = next => {
-    if (!drawn || current(next)?.video || !sameView(view, next) || kit.metrics?.id !== drawn.profile) return false;
+    // Song time and beat phase move on every playing frame: leave at once then.
+    if (!drawn || next.positionSec !== view.positionSec || next.beatPhase !== view.beatPhase) return false;
+    if (current(next)?.video || !sameView(view, next) || kit.metrics?.id !== drawn.profile) return false;
     if (moved()) return false;
     const song = current(next);
     // The large cover arrives (and stays pinned in the cache) through this call.
