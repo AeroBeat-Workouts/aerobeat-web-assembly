@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**December 29, 3:28 PM ET — Latest Game installed. Pin through 4e22’s signed Boxing run and sign-out.** Workout Interrupted (icydw), hand colours (aq3a7) and webcam disconnect (stofm) are in Assembly 0c3fc1986, UI 75b8974, renderer edd2f88, entry BL5NeCJS. 4e22 has the 3:45 PM ET slot for #2441. 35d5 checks the installed changes at 4:30–5:30 PM ET. Await both reports. No Demo change.
+
+bb75 approved the reviewed 0fcb12e plus 542e4945b once (same patch ID 735ba896 on 2914a7962), preserving UI docs cd6fc16 and 18 tests 4a8787f45. No other runtime differences. Updated the UI fingerprint. Chip internal build passed 78/78. All 355 files matched after transfer and before deployment. UI main advanced first, then menu-integration. All six public files returned 200 and matched. Pause cleared; 4a82 notified before and after. See `.review/cal28dm/icy-build.log` and `icy29/{deploy.log,edge.log,staged.sha}`. Rollback package: moto29 c65bdc002 / 11c4ba9.
+
 **December 29, 2:38 PM ET — Renderer bod #67 accepted.** The unchanged console gate passed. Desktop, phone and the corrected isolated two-eye comparison matched exactly. Installed and staged targets aligned. Animated water is expected to differ frame to frame; the whole scene was not pixel-identical. bb75 approved closure without another installed check. Signed Boxing #2441 remains the only #1380 gate.
 
 **December 29, 2:36 PM ET — cg4q6 preview handed to 9d8e.** Chip built ee319c032 with the same suppliers and preview path as 20a6eb177. All 87 tests passed and all 355 files matched after transfer. Entry `integration-D-36DKC_.js`, SHA-256 `4c7e42d7d0c9c27160754c3866d9788dca26f5df7db3c6f7e86dcfce99af9378`. See `.review/cal28dm/lookee29.log`. 9d8e checks before handing to 1916. No publication, headset test or Latest change by this lane.
