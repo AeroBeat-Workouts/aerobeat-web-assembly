@@ -1,5 +1,9 @@
 # Latest shared-screen release candidate
 
+**December 29, 3:41 PM ET — Keep Latest pinned.** 4e22 passed installed phone emulation with a silent synthetic Pro fixture: missing poses did not pause play, a stopped track did, a replacement resumed after countdown, and a manual pause survived reconnect. No login. This does not satisfy #2441. Await signed Miss/Good/Great and verified sign-out, then 35d5’s installed checks.
+
+**mp25v #2505 — Test-only repair in progress.** On 0c3fc1986, correcting two stale supplier expectations passed the stamp check. The 18-file run passed 519/559 with no skips. Both isolated hosts omitted the new webcam helper (39 host failures, one native). Prepared both to load the real function. After sign-out rerun on Chip internal storage, review and push separately. See `.review/cal28dm/mp25icy29-diagnosis.md` and `icy-stamp-after.log`. No runtime or deployment change.
+
 **December 29, 3:28 PM ET — Latest Game installed. Pin through 4e22’s signed Boxing run and sign-out.** Workout Interrupted (icydw), hand colours (aq3a7) and webcam disconnect (stofm) are in Assembly 0c3fc1986, UI 75b8974, renderer edd2f88, entry BL5NeCJS. 4e22 has the 3:45 PM ET slot for #2441. 35d5 checks the installed changes at 4:30–5:30 PM ET. Await both reports. No Demo change.
 
 bb75 approved the reviewed 0fcb12e plus 542e4945b once (same patch ID 735ba896 on 2914a7962), preserving UI docs cd6fc16 and 18 tests 4a8787f45. No other runtime differences. Updated the UI fingerprint. Chip internal build passed 78/78. All 355 files matched after transfer and before deployment. UI main advanced first, then menu-integration. All six public files returned 200 and matched. Pause cleared; 4a82 notified before and after. See `.review/cal28dm/icy-build.log` and `icy29/{deploy.log,edge.log,staged.sha}`. Rollback package: moto29 c65bdc002 / 11c4ba9.
