@@ -1,6 +1,8 @@
 # Create: direct upload — aerobeat-web-ui-3ar6
 
-In progress, owner pico/session-c5fe8402-4064-4112-8ebd-ea22b18862a6. See UI plan of same name for scope and tracker keys desktop, phone, iwer, latest. Goal cap Maximum safe integer.
+Complete. Latest UI Guest and Game Guest showed samples. Game integration-uqVjgSoM.js passed the signed read-only journey through scripts/check-create-upload.mjs at 10:10 PM ET. Verified the gold outline, typed URL and caret, Enter and Close. No music writes. Sign-out verified. Evidence: /home/derrick/.dsh/projects/aerobeat/.review/upload3/game-installed.log, guest-installed.log, guestgame.log, out-installed/typed.png and out-demo/. Candidate checks below are separate from installed proof.
+
+Owner pico/session-c5fe8402-4064-4112-8ebd-ea22b18862a6. See UI plan of same name for scope and tracker keys desktop, phone, iwer, latest. Goal cap Maximum safe integer.
 
 Derrick via bb75 8:36 PM ET. Next: check direct category entry from authoring on host 9019815b2 and UI 5078723. Keep create-v2's form, close and account lifecycle. Use a1c9 shared Search field in upload-v2. Run music tests and signed read-only form entry, typing and close without save or submission. Verify flat, phone, emulated VR, fresh artifact review and bb75 GO before installer. Check both Latest routes; sign out. Update README, record results and push.
 
