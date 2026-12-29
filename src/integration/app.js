@@ -969,11 +969,17 @@ async function beginPausedCalibration(run = state.run, map = run?.map) {
   const intent = { run, map, menu, host: round5Host, preparing: true, saving: false, closing: false };
   flatUi.calibration = intent; flatUi.busy = true;
   const route = run.xr ? "setup-vr" : "setup-webcam";
-  intent.host.show(route, (kit) => (kit.paintBudget = null, renderOnboardingV2(kit, route, pausedCalibrationView(intent), {
-    back: () => { void closePausedCalibration(intent); },
-    // Completion is native-driven; the common view cannot skip the measured hold.
-    continue: () => pollPausedCalibration(), enterVr: () => pollPausedCalibration(),
-  })));
+  intent.host.show(route, (kit) => {
+    kit.paintBudget = null;
+    // Keep the panel and its hit targets in front of frozen notes. Like Pause,
+    // the kit scales pixels with depth, preserving the fitted screen size.
+    const surface = run.xr ? kit : { ...kit, add: spec => kit.add({ ...spec, depth: spec.depth * .5 }) };
+    return renderOnboardingV2(surface, route, pausedCalibrationView(intent), {
+      back: () => { void closePausedCalibration(intent); },
+      // Completion is native-driven; the common view cannot skip the measured hold.
+      continue: () => pollPausedCalibration(), enterVr: () => pollPausedCalibration(),
+    });
+  });
   game.setHostedXrHudVisible(false);
   try {
     calibrationProfile.clearMode(run.xr ? "xr" : "webcam");
