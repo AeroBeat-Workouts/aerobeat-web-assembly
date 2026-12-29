@@ -1,5 +1,7 @@
 # Moto webcam gameplay fixes
 
+Dec 29, 4:38 PM ET — zqttw closed. Derrick confirmed on a physical Moto running Latest BL5NeCJS: “I also confirmed mobile webcam calibration shows the webcam video feed now, so that's working”. This confirms the feed, not a physical disconnect or the pending headset checks.
+
 **Current decision:** Latest 0c3fc1986 (BL5NeCJS, UI 75b8974) includes 542e4945b once. Silent synthetic Pro passed the installed 412×810 Chromium check at 3:29 PM ET. Fresh reviewer e08d8098-7fc1-4ab0-843d-e4a30ccc2571 verified running, then confirmed behavior across 14 screenshots and the trace. Waiting text is dim but legible. QA caught an identity error. Both installed checks used a silent runner with local synthetic Pro responses, not Guest. Verified both runners’ local profile responses. No real sign-in. The Coordinator confirmed the behavior evidence stands. Derrick’s phone test is separate.
 
 Dec 29 — `../phone-interrupt-BL5NeCJS.log` and `../phone-interrupt-BL5NeCJS/` in Pico scratch. Missing poses at the first beat (34 samples) and later (88 total) left play running. Stopping the stream and simulating no camera for 1.1 seconds showed Workout Interrupted, Waiting for camera… and End workout. A different live track advanced from 0.067 to 0.134 seconds by countdown 3. Play returned. After a T-pose pause, a second track replacement left normal Resume available and the workout paused for another 3.6 seconds. No page errors; 19 requests aborted. Emulation only, not a physical unplug or an End workout tap.
