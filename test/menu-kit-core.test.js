@@ -284,7 +284,7 @@ test(`native locked control ignores ${passive} dwell; deliberate ${deliberate} s
   if (passive === 'tracked') hands.setWrists([{ x: 780, y: 580 }, { x: 820, y: 580 }]);
   else { hands.setWrists(null); hands.setPointer(theme.x, theme.y); }
   const armed = s.frame(16);
-  assert.equal(armed.arming, armed.ms);
+  assert.equal(armed.arming, passive === 'tracked' ? armed.ms : null, 'only tracked wrists arm dwell');
   assert.equal(theme.target.hover, true);
   // The observed49/50 ordering must no longer interrupt another valid native control.
   assert.deepEqual(hands.targetsOnScreen()[issue.id], { left: 990, top: 130, right: 1210, bottom: 190 });
@@ -292,7 +292,7 @@ test(`native locked control ignores ${passive} dwell; deliberate ${deliberate} s
   assert.equal(issue.show, 1); assert.equal(issue.want, 1);
   assert.equal(Boolean(registration(issue).disabled), false);
   s.frame(HOLD_MS - 1); assert.equal(s.kit.items.size, 2);
-  assert.equal(s.frame(1).consumed, theme.id);
+  assert.equal(s.frame(1).consumed, passive === 'tracked' ? theme.id : null);
   s.frame(1000); s.frame(1000);
   assert.equal(s.kit.items.size, 2, 'even a completed resting locked hold cannot open Premium');
   assert.equal(theme.flash, 0); assert.equal(Boolean(registration(issue).disabled), false);

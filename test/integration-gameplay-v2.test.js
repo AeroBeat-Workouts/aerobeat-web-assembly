@@ -4,6 +4,7 @@
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { portraitHudScale } from '../src/portrait-hud.js';
 import { bindMenuTheme, setPalette, palette, menuMetrics, menuLayout, TEXT_MIN } from '@aerobeat/web-ui/menu-kit';
 import * as aqua from '@aerobeat/theme-frutiger-aqua/primitives';
 import { renderPausedV2, renderBetweenV2, renderPlayingV2, renderResultsV2 } from '../src/integration/gameplay-v2.js';
@@ -121,6 +122,7 @@ function fixture(render, patch = {}, callbacks = {}, { eager = false, camera = f
         root: { enabled: true, setRotation(q) { this.rotation = { ...q }; }, setLocalScale(x, y, z) { this.scale = [x, y, z]; }, positionCalls: [], position: null, setPosition(x, y, z) {
           this.position = typeof x === 'object' ? [x.x, x.y, x.z] : [x, y, z]; this.positionCalls.push(this.position);
         } } };
+      if (spec.sweep) p.nativePlateMat = { setParameter(name, value) { assert.equal(name, 'uSweep'); p.sweepValue = value; } };
       if (spec.onSelect) p.target = menu.addTarget(p.id, p.root, { onSelect: spec.onSelect });
       items.add(p); if (eager) p.paints.push(snapshot(p)); return p;
     },
@@ -538,7 +540,7 @@ test('Between incoming index and ready countdown are display-only actual facts',
 
 test('Playing model passes the nullable native multiplier unchanged, separately from combo count', () => {
   const source = readFileSync(new URL('../src/integration/gameplay-v2.js', import.meta.url), 'utf8');
-  const playingModel = Function(`${source.replace(/^import .*;$/gm, '').replace(/^export /gm, '')}\nreturn playingModel;`)();
+  const playingModel = Function('portraitHudScale', `${source.replace(/^import .*;$/gm, '').replace(/^export /gm, '')}\nreturn playingModel;`)(portraitHudScale);
   for (const multiplier of ['x1', 'x2', 'x4', 'x8', null, undefined]) {
     const model = playingModel({ ...base(), combo: 17, multiplier }, {});
     assert.equal(model.multiplier, multiplier ?? null);
@@ -564,7 +566,10 @@ test('Playing public HUD keeps shared score plane, host zero/combo and native si
   try {
     for (const name of ['hud-score', 'hud-feedback', 'hud-panel', 'hud-song', 'hud-pause']) assert.ok(f.find(name), name);
     const p = f.find('hud-score'), ray = f.kit.ctx.rayAt(p.x, p.y);
-    assert.ok(Math.abs(p.depth * ray.z + 20) < 1e-10); assert.equal(p.order, 16);
+    assert.ok(Math.abs(p.depth * ray.z + 20) < 1e-10);
+    assert.equal(p.panel, f.find('hud-panel')); assert.equal(p.depth, p.panel.depth);
+    assert.equal(p.kind, 'plate'); assert.equal(p.hudPlate, true);
+    assert.equal(p.order, undefined, 'score uses the kit’s panel-relative plate ordering');
     assert.deepEqual(f.draw('hud-score').painted, ['SCORE', '0', 'Combo', '0', 'Multiplier', '1x']);
     assert.ok(!f.draw().painted.includes('Turn left')); assert.equal(f.find('hud-panel').fade, .55); assert.equal(f.find('hud-pause').fade, .6);
     assert.deepEqual(f.calls, []);
@@ -831,11 +836,15 @@ test('Playlist Complete staggers rows without repainting them; leaving stops the
     try {
       const rows = workout.songs.map((_, i) => f.find(`results-song-${i}`));
       const paints = rows.map(row => row.redraws);
+      const fill = f.find('results-ring-fill');
+      assert.equal(fill.sweepValue, 0);
       f.tick(); f.tick(250);
+      assert.ok(fill.sweepValue > 0 && fill.sweepValue < 1);
       assert.deepEqual(rows.map(row => row.fade), [1, 0, 0, 0]);
       assert.deepEqual(rows.map(row => row.redraws), paints);
       f.tick(10000);
-      assert.ok(f.draw('results-ring').painted.includes('92.6%'));
+      assert.equal(fill.hidden, true, 'Fever award replaces the animated sweep');
+      assert.ok(f.draw('results-accuracy').painted.includes('92.6%'));
       assert.equal(f.find('results-song-3').baseFade, 1);
       assert.deepEqual(rows.map(row => row.redraws), paints);
       f.press('results-home'); assert.deepEqual(f.calls, [['home']]);
