@@ -9,6 +9,7 @@ import frutigerAqua from "@aerobeat/theme-frutiger-aqua";
 import * as primitives from "@aerobeat/theme-frutiger-aqua/primitives";
 import { bindMenuTheme, createKit, setTheme, palette, fillPanel, rowBackground, rr, T, fitText } from "@aerobeat/web-ui/menu-kit";
 import { createMenu } from "../menu/index.js";
+import { renderOnboardingV2 } from "../integration/onboarding-v2.js";
 import { getGameSetupSnapshot, setGameSetupSnapshot } from "../game-setup-coordinator.js";
 import { createAeroGameServiceGraph } from "../service-graph.js";
 import { createAeroGameplaySessionCoordinator } from "@aerobeat/web-gameplay";
@@ -95,7 +96,10 @@ game.computeBoxingStateRotations = (/** @type {any} */ graph, /** @type {any} */
 const pc = await new Promise((resolve) => { const poll = () => { if (game.playcanvas) resolve(game.playcanvas); else setTimeout(poll, 50); }; poll(); });
 // Hosted play uses the menu canvas: keep only the game's HUD above that world.
 const hide = document.createElement("style");
-hide.textContent = ".menu-button,.backdrop,.drawer,aero-visual-test-transport,.debug-camera-controls,.status,.fps-counter,.vr-button{display:none!important}" +
+// Mouse supplies its own pose. Only Webcam needs instructions, in the menu world.
+game.toggleAttribute("data-tuner-mouse", true);
+hide.textContent = "[data-role='play-calibration-checklist'],:host([data-tuner-mouse]) [data-role='transient-cue']{display:none!important}" +
+   ".menu-button,.backdrop,.drawer,aero-visual-test-transport,.debug-camera-controls,.status,.fps-counter,.vr-button{display:none!important}" +
   ":host([data-integration-hosted]){background:transparent!important}:host([data-integration-hosted]) .renderer,:host([data-integration-hosted]) .environment{display:none!important}";
 game.shadowRoot?.appendChild(hide);
 const showHosted = (/** @type {boolean} */ on) => { document.body.classList.toggle("hosted", on); game.toggleAttribute("data-integration-hosted", on); };
@@ -133,24 +137,33 @@ const leaveHosted = async () => {
   showHosted(false);
 };
 /** Simulated glove or the real camera; the real camera is let go when leaving Webcam. */
-const useSource = (/** @type {"mouse"|"webcam"} */ next) => { if (next === source) return; if (source === "webcam") realMedia?.video.teardownCameraStream?.(); source = next; };
+const useSource = (/** @type {"mouse"|"webcam"} */ next) => { if (next === source) return; if (source === "webcam") realMedia?.video.teardownCameraStream?.(); source = next; game.toggleAttribute("data-tuner-mouse", next === "mouse"); };
 
 let inputGen = 0;
 const WEBCAM_PROMPT = "Webcam calibration: hold a T-pose to calibrate.";
 /** The game's native webcam calibration (as the menu's setup screens use it): request, then wait for a measured T-pose. */
 async function calibrate(/** @type {number} */ gen) {
   say(WEBCAM_PROMPT);
-  game.setWebcamCalibrationCaptureEnabled(true);
-  for (;;) {
-    if (gen !== inputGen) { game.setWebcamCalibrationCaptureEnabled(false); return false; }
-    if (!game.bodyCalibration?.running) { await game.requestBodyCalibration({ source: "webcam", host: host() }); await sleep(100); continue; }
-    const snapshot = game.getBodyCalibrationSnapshot();
-    if (snapshot.status === "measured" && snapshot.measuredProfile) break;
-    await sleep(100);
+  const view = { step: "framing", returning: false, autoReturn: true, recalibrating: true, busy: true, continueEnabled: false, status: "Hold a T-pose to calibrate." };
+  const screen = renderOnboardingV2(kit, "setup-webcam", view, { back: () => chooseInput("mouse") });
+  try {
+    screen.reveal({ delay: 0.15 });
+    game.setWebcamCalibrationCaptureEnabled(true);
+    await game.requestBodyCalibration({ source: "webcam", host: host() });
+    while (gen === inputGen && game.bodyCalibration?.running) {
+      const snapshot = game.getBodyCalibrationSnapshot();
+      if (snapshot.status === "measured" && snapshot.measuredProfile) {
+        say("Webcam calibration complete");
+        return true;
+      }
+      screen.update({ ...view, progress: snapshot.progress ?? null });
+      await sleep(100);
+    }
+    return false;
+  } finally {
+    game.setWebcamCalibrationCaptureEnabled(false);
+    screen.remove();
   }
-  game.setWebcamCalibrationCaptureEnabled(false);
-  say("Webcam calibration complete");
-  return true;
 }
 /** Flat play with the current source (the mouse glove or the webcam's measured calibration), using the current values. */
 async function startFlat() {
@@ -164,7 +177,9 @@ const playMouse = () => run(async () => { await leaveHosted(); useSource("mouse"
 // Each run remembers the input choice it was started for, so a later choice cancels its calibration.
 const playWebcam = (gen = inputGen) => run(async () => {
   if (gen !== inputGen) return;
-  await leaveHosted(); useSource("webcam");
+  await leaveHosted();
+  if (gen !== inputGen) return;
+  useSource("webcam");
   if (await calibrate(gen)) await startFlat();
 });
 /** @type {string[]} */ const trace = [];
@@ -483,6 +498,13 @@ const startProblem = () => { const a = audioStatus(); return a.autoplayState ===
 setInterval(() => {
   if (busy || state.input !== "mouse" || game.bodyCalibration?.running) { stalledSince = 0; return; }
   const s = session().state, playing = s === "playing" && game.hostedFlat && audioStatus().state === "playing";
+  // Chrome may leave resume() pending until a gesture. Tearing down this run
+  // strands the pending audio start and blocks the next hosted session.
+  if (s === "playing" && audioContexts.some(c => c.state === "suspended")) {
+    stalledSince = 0;
+    needGesture = false;
+    return;
+  }
   if (playing || s === "countdown") { stalledSince = 0; tries = 0; return; }
   const problem = startProblem();
   if (problem === "autoplay") { needGesture = true; if (state.status !== AUTOPLAY_PROMPT) say(AUTOPLAY_PROMPT); return; }
@@ -507,7 +529,7 @@ const held = () => {
 };
 setInterval(() => { overlay.style.display = held() ? "block" : "none"; }, 250);
 /** Inside the click itself: resume a suspended context the game expects to be running (blocked, failed or playing), never one it paused on purpose. */
-const resumeAudio = () => { const a = audioStatus().state; if (a !== "error" && a !== "playing" && audioStatus().autoplayState !== "blocked") return; for (const c of audioContexts) if (c.state === "suspended") void c.resume().catch(() => {}); };
+const resumeAudio = () => { const a = audioStatus().state; if (session().state !== "playing" && a !== "error" && a !== "playing" && audioStatus().autoplayState !== "blocked") return; for (const c of audioContexts) if (c.state === "suspended") void c.resume().catch(() => {}); };
 const onGesture = () => {
   resumeAudio();
   if (!needGesture || busy) return;
