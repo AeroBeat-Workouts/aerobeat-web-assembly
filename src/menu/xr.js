@@ -22,7 +22,7 @@ import { prepareXrResolution } from "./xr-startup.js";
 import { createXrStartupGuard } from "../integration/xr-startup-guard.js";
 import { installXrDebug } from "./xr-debug.js";
 import { batchXrHandPoses } from "./xr-hand-batch.js";
-import { discardHeadsetBuffers, reuseEyeUploads } from "./xr-frame-cuts.js";
+import { prepareHeadsetAntialiasing, startSelectedCuts } from "./xr-cut-switches.js";
 
 /**
  * @typedef {Object} XrPointerHit
@@ -144,7 +144,8 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, drawRay, equip
   const resumeLayoutReads = () => { if (Object.hasOwn(device, "updateClientRect")) { delete device.updateClientRect; device.updateClientRect?.(); } };
   /** @type {(() => void)[]} Undo the per-frame savings that only hold while presenting. */
   let frameCuts = [];
-  const startFrameCuts = () => { stopFrameCuts(); frameCuts = [reuseEyeUploads(app.renderer), discardHeadsetBuffers(device)]; };
+  const startFrameCuts = () => { stopFrameCuts(); frameCuts = [startSelectedCuts(app, device)]; };
+  const endHeadsetAntialiasing = prepareHeadsetAntialiasing(device);
   const stopFrameCuts = () => { for (const stop of frameCuts.splice(0).reverse()) stop(); };
   const onXrStart = () => {
     if (destroyed || nativeEntry && entry !== nativeEntry) return;
@@ -168,7 +169,7 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, drawRay, equip
     clearStartup(); nativeEntry = null; settleEntry(new Error("XR entry ended before its first rendered frame"));
     mode = null;
     if (!presenting) return;
-    presenting = false; resumeLayoutReads(); stopFrameCuts(); rays.clear(); cancelDrags(); primary = null; hit = null; hands.setRay(null); afterSelect = [];
+    presenting = false; resumeLayoutReads(); stopFrameCuts(); endHeadsetAntialiasing(); rays.clear(); cancelDrags(); primary = null; hit = null; hands.setRay(null); afterSelect = [];
     flatPending = !restoreFlat; onEnd(restoreFlat); restoreFlat = true; emit();
   };
   // WebXR "select" (trigger or pinch released) is a user activation on Quest: work queued with
