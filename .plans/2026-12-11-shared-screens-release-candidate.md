@@ -1,5 +1,12 @@
 # Latest shared-screen release candidate
 
+**December 29, 1:35 PM ET — Moto passed on Latest.** Keep 0ruxr #1380 open for 4e22’s separately authorized signed webcam Boxing #2441 (Miss/Good/Great and verified sign-out). The earlier run paused before grades. No retry or self sign-in.
+
+- At 1:27 PM ET, installed c65bdc002 / UI 11c4ba9 (C-64CdYw) after local QA and rechecking all 355 package hashes. All six public files matched. Pause cleared; 4a82 notified before and after. Rollback: sync29. Evidence: .review/cal28dm/moto29/deploy.log and edge.log.
+- 4e22 confirmed the centered 3→2→1 on installed silent Guest at 412×810. Losing pose from 1 through the first beat and again for 3.6 seconds during play did not interrupt play. Live calibration changed from 18 to 28 and play resumed. Zero page errors.
+- a1c9 confirmed 38/38 on installed sync e2838f02c, including desktop upload, phone sync, removal and reload. Cleanup returned bookmarks to empty and both sign-outs were verified. Chip run: 8ok2-sync-live-a4-1.
+- UI main advanced to cd6fc16, athlete profile plan only. Automatic deploy was inactive. Installed UI remains 11c4ba9.
+
 **December 29, 1:24 PM ET — Bookmark sync installed, Moto staged.** Latest e2838f02c / UI 11c4ba9 BriK6Mqx matched a1c9’s 38/38 staged two-device check exactly (351 raw files, tree sum b0da56c1). At 1:22 PM ET all 355 package hashes and six public files matched and the pause cleared. Await a1c9’s installed result and cleanup. Rollback: history29. Moto a13f9011e merged onto sync as c65bdc002 on review/moto29-sync. Identical changed lines, no conflicts, 144/144 targeted checks, C-64CdYw, 355/355 and preflight passed. 4e22 asked to check the final local build before the installed countdown and pose-loss check. Notify 4a82 before and after install. Evidence: .review/cal28dm/sync29/deploy.log and moto29-build.log. Signed Boxing #2441 remains separate.
 
 **December 29, 1:14 PM ET — Installed history passed.** a1c9 confirmed 51/51 on 9a7fd9661 / 11c4ba9 across desktop, phone and VR. Two-song grouping, Open/Back, search, removal and reload passed. Sign-out verified, no test runs left. Chip evidence: /home/derrick/aerobeat-kits/bfbg50/runs/bfbg50-live-a4-1/. Next: wait for a1c9’s two-device 8ok2 check and match its bundle before install. e2838f02c is patch-equivalent to ebb0d46ca. Internal candidate BriK6Mqx passed 19/19 bookmark tests. Then restack Moto a13f9011e (stofm, eq54l, zqttw) onto installed sync. Refer non-base changes to bb75. 4e22 checks installed countdown and lost pose.
