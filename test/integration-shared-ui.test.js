@@ -15,7 +15,7 @@ const existing = {
     ...Array(2).fill('setPlace("settings", settingsPlace())'),
     ...Array(3).fill('setPlace("library", compactLibraryPlace())'),
     'of premiumPlaces()) await m.setPlace(id, spec)', 'of premiumPlaces()) await menu.setPlace(id, spec)',
-    'intent.host.show(route, (kit) => renderOnboardingV2(', 'createMenu({ pc, canvas, theme,',
+    'intent.host.show(route, (kit) => (kit.paintBudget = null, renderOnboardingV2(', 'createMenu({ pc, canvas, theme,',
     ...Array(6).fill('setPlace("privacy", privacyPlace())'), 'goTo({ id: "privacy" })',
     'setPlace("removed-song", removedSongPlace(song))', 'goTo({ id: "removed-song" })',
     ...Array(2).fill('setPlace("inbox", inboxPlace(state.inbox))'), 'goTo({ id: "inbox" })',
@@ -27,7 +27,7 @@ const existing = {
   ],
   'round5-host.js': ["import { createKit } from '../menu/kit/index.js';"],
   'research.js': ['setPlace(id, id === "library" ? withResearchItem(spec) : spec)'],
-  'kit/adapter.js': ['from "./kit.js"', 'function createKitHost(', 'host.ensureKit()', 'ensureKit() {', 'host.show(current)', 'menu.goTo(next)'],
+  'kit/adapter.js': ['from "./kit.js"', "export { FONT } from './kit.js';", 'function createKitHost(', 'host.ensureKit()', 'ensureKit() {', 'host.show(current)', 'menu.goTo(next)'],
   'kit/kit.js': ['menu.addTarget(it.id, root,'],
   'friends-screens.js': ['from "./kit/adapter.js"', 'function createFriendsOverlays('],
   'my-music-kit.js': ['from "./kit/adapter.js"', 'function createMusicKit(', 'host.show(build)', 'host.show(build)'],
@@ -73,10 +73,15 @@ test('Game integration adds no private kit, stock route or HTML UI mounts', () =
 
 test('Game HTML only hosts the game, menu, XR retry gesture and hidden return button', () => {
   const body = read('../../integration.html').match(/<body>([\s\S]*?)<\/body>/i)[1];
-  assert.equal(body.replace(/<script type="module" src="\.\/src\/(?:index|integration\/app)\.js"><\/script>/g, '').trim(),
+  assert.equal(body.trim(),
     `<main id="game"><aero-game data-host-library></aero-game></main>
 <div id="menu"></div>
 <dialog id="xr-continue" closedby="any"><button type="button"></button></dialog>
 <button id="back-to-menu" type="button" hidden>Menu</button>
-<span id="menu-status" role="status" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></span>`);
+<span id="menu-status" role="status" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></span>
+<script type="module" src="./src/integration/preparation-worker.js"></script>
+<script type="module" src="./src/integration/audio-hash.js"></script>
+<script type="module" src="./src/integration/song-package.js"></script>
+<script type="module" src="./src/index.js"></script>
+<script type="module" src="./src/integration/app.js"></script>`);
 });
