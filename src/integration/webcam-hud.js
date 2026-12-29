@@ -9,6 +9,7 @@
  */
 export function frameToCamera(ctx, layout, parts, scratch = {}) {
   const camera = ctx.camera, aspect = innerWidth / innerHeight;
+  if (!(Number.isFinite(aspect) && aspect > 0)) return;
   const tan = Math.tan(camera.camera.fov * Math.PI / 360) / (camera.camera.horizontalFov ? aspect : 1);
   const pxPerDepth = 2 * tan / Math.max(layout.height, layout.width / aspect);
   const scale = pxPerDepth / ctx.pxAt(1), rotation = camera.getRotation(), eye = camera.getPosition();

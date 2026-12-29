@@ -43,7 +43,7 @@ export function attachPortraitCamera(renderer, search = globalThis.location?.sea
     autoFov: sport => autoFov(sport),
     defaults: sport => {
       const base = basePose(sport), v = choice(sport);
-      return v?.y !== undefined ? { y: v.y, z: v.z ?? 5, pitch: v.pitch, fov: v.fov ?? null }
+      return v?.y !== undefined ? { y: v.y, z: v.z ?? 5, pitch: v.pitch, fov: v.fov ? autoFov(sport) : null }
         : { y: base.position.y, z: base.position.z,
           pitch: v ? Math.max(-77.349303, base.rotationEulerDegrees.xPitch - (sport === 'flow' ? 16 : 11)) : base.rotationEulerDegrees.xPitch };
     },

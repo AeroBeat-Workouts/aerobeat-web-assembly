@@ -94,3 +94,14 @@ test('HUD scale: URL variants, camTune slider wins, reset and export', async () 
   assert.equal(tune.hudScale, 1.25); assert.equal(portraitHudScale(''), 1);
   setTunedPortraitHudScale(null);
 });
+
+test('camTune default FOV keeps the narrow-lane scaling', t => {
+  globalThis.document = fakeDocument(); t.after(() => delete globalThis.document);
+  globalThis.localStorage = memory(); t.after(() => delete globalThis.localStorage);
+  const r = renderer(); r.setHostedFlatLanePitch = () => {};
+  const plain = attachPortraitCamera(renderer(), '', s => poses[s]), narrow = attachPortraitCamera(r, '?camTune=1&portraitLanes=narrow', s => poses[s]);
+  plain.update(true, 'flow'); narrow.update(true, 'flow');
+  const expected = 360 / Math.PI * Math.atan(.85 * Math.tan(85 * Math.PI / 360));
+  assert.ok(Math.abs(r.responsiveCameraFovDegrees() - expected) < 1e-9);
+  plain.dispose(); narrow.dispose();
+});
