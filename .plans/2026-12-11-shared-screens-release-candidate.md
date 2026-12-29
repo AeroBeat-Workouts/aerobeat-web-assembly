@@ -4,7 +4,7 @@
 
 **December 29, 2:36 PM ET — cg4q6 preview handed to 9d8e.** Chip built ee319c032 with the same suppliers and preview path as 20a6eb177. All 87 tests passed and all 355 files matched after transfer. Entry `integration-D-36DKC_.js`, SHA-256 `4c7e42d7d0c9c27160754c3866d9788dca26f5df7db3c6f7e86dcfce99af9378`. See `.review/cal28dm/lookee29.log`. 9d8e checks before handing to 1916. No publication, headset test or Latest change by this lane.
 
-**December 29, 2:16 PM ET — Next checks.** Signed webcam Boxing #2441 remains the only #1380 gate. Separately, leave n96wl #2085 open for Derrick’s next headset check. bb75 will ask whether gripping and repositioning the keyboard, dismissing it and opening it again restores the saved position. Installed emulation passed 216/216 on December 21; no physical confirmation yet.
+**December 29, 2:56 PM ET — Next checks.** Derrick confirmed he can move the VR keyboard on his headset. Keep n96wl #2085 open only for position memory: next time in VR, dismiss and reopen the keyboard in the same session and check that it returns to the moved position. Installed emulation passed 216/216 on December 21. Separately, signed webcam Boxing #2441 remains the only #1380 gate.
 
 **December 29, 1:52 PM ET — #2505 test changes integrated.** Fresh independent review confirmed the real bookmark helper, stronger call-order check and exact supplier stamp. With bb75’s corrected GO, menu-integration advanced from c65bdc002 to 4a8787f45 (18 tests only). No install. Latest remains c65bdc002. Signed Boxing #2441 remains the #1380 gate. Main received only the #2588 website classification at dbd6f166b.
 
