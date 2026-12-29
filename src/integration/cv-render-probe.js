@@ -1,13 +1,9 @@
+import { mountCvPanel } from '../cv-edge.js';
+
 // URL-only Home comparison. Keep camera, updates and tracking running throughout.
 /** @param {() => any} getCv @param {() => any} homeApp @param {string} dispatch */
 export function mountRenderProbe(getCv, homeApp, dispatch) {
-  const panel = document.createElement('div');
-  panel.id = 'cv-render-probe';
-  panel.style.cssText = `position:fixed;left:8px;top:calc(88px + env(safe-area-inset-top));
-    pointer-events:none;z-index:2147483647;color:white;background:#000e;padding:6px;
-    font:12px/1.45 monospace;white-space:pre;border-radius:5px`;
-  panel.hidden = true;
-  document.body.append(panel);
+  const panel = mountCvPanel('cv-render-probe');
   const phases = ['Normal', 'Reduced', 'Normal'];
   /** @type {string[]} */
   const rows = [];

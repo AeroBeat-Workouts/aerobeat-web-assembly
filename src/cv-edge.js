@@ -14,14 +14,27 @@ export function parseCvEdge(search) {
 
 export const cvExperiment = parseCvEdge(globalThis.location?.search ?? '');
 
-/** @param {() => any} getCv */
-export function mountCvReadout(getCv, {enabled, edge, dispatch} = cvExperiment) {
-  if (!enabled) return;
+/** @param {'cv-edge-readout'|'cv-render-probe'} id */
+export function mountCvPanel(id) {
   const panel = document.createElement('div');
-  panel.id = 'cv-edge-readout';
+  panel.id = id;
   panel.style.cssText = `position:fixed;left:8px;
     z-index:2147483647;pointer-events:none;background:#000c;color:white;border-radius:5px;
     padding:4px 7px;font:12px/1.35 monospace;white-space:pre`;
+  if (id === 'cv-render-probe') {
+    panel.hidden = true;
+    Object.assign(panel.style, {
+      top: 'calc(88px + env(safe-area-inset-top))', background: '#000e', padding: '6px', lineHeight: '1.45'
+    });
+  }
+  document.body.append(panel);
+  return panel;
+}
+
+/** @param {() => any} getCv */
+export function mountCvReadout(getCv, {enabled, edge, dispatch} = cvExperiment) {
+  if (!enabled) return;
+  const panel = mountCvPanel('cv-edge-readout');
   if (dispatch) {
     panel.style.maxWidth = 'calc(100vw - 30px)';
     panel.style.whiteSpace = 'pre-wrap';
@@ -34,7 +47,6 @@ export function mountCvReadout(getCv, {enabled, edge, dispatch} = cvExperiment) 
   }
   portrait.addEventListener('change', position);
   position();
-  document.body.append(panel);
   const label = dispatch ? `CV ${dispatch} · ${edge} px` : `CV ${edge === Infinity ? 'native' : edge + ' px'}`;
   let nextPaint = 0;
   /** @type {{time:number,count:number,origin:string,age:number|null}[]} */
