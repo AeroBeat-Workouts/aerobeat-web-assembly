@@ -409,18 +409,23 @@ function bookmarkLibrary(t, entries, respond) {
 const old = { id: 'daily-old', title: 'Rotated out', songs: [{ provider: 'beatsaver', mapId: 'aaa', title: 'Old song' }] };
 
 test('8ok2: a bookmarked playlist that rotated out of the catalog is fetched once, listed after catalog bookmarks and opens', async t => {
+  const answer = Promise.withResolvers();
   const h = bookmarkLibrary(t, [['alice', 'daily-old', '1'], ['alice', 'daily-now', '1'], ['bob', 'bob-only', '1']],
-    path => path === '/v1/playlists/daily-old' ? { status: 200, body: old } : assert.fail(path));
+    path => path === '/v1/playlists/daily-old' ? answer.promise : assert.fail(path));
   h.run(hook('selectPlaylist'));
-  h.run('showRound5("library")');
-  assert.deepEqual(h.bookmarks(), ['daily-now'], 'the fetch has not answered yet');
+  h.run('showRound5("library")'); h.settle();
+  h.select('search-radio-1'); h.settle();
+  await new Promise(resolve => setImmediate(resolve)); h.settle();
+  assert.deepEqual(h.results(), ['Today'], 'the fetch has not answered yet');
+  // The open Library screen refreshes itself when the playlist arrives.
+  answer.resolve({ status: 200, body: old });
+  await new Promise(resolve => setImmediate(resolve)); h.settle();
+  assert.deepEqual(h.results(), ['Today', 'Rotated out']);
+  h.run('refreshRound5()'); h.run('showRound5("library")');
   await new Promise(resolve => setImmediate(resolve)); h.settle();
   assert.deepEqual(h.bookmarks(), ['daily-now', 'daily-old']);
-  h.run('refreshRound5()'); h.run('showRound5("library")');
-  await new Promise(resolve => setImmediate(resolve));
   assert.deepEqual(h.requests.filter(p => p.startsWith('/v1/playlists/')), ['/v1/playlists/daily-old'], 'cached, never refetched; never another athlete\'s');
   h.select('search-radio-1'); h.settle();
-  assert.deepEqual(h.results(), ['Today', 'Rotated out']);
   h.select('search-result-1'); h.settle();
   assert.equal(h.host.route, 'preview', h.notes.join('\n'));
   assert.equal(h.vertical.playlist.id, 'daily-old');
