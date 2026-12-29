@@ -4,10 +4,17 @@ import { workoutGrade } from '@aerobeat/web-ui/screens';
 import { completedWorkout } from '../src/integration/workout-result.js';
 import { deleteHistory, historyPath, readHistory, runSummary } from '../src/integration/workout-history.js';
 
-/** Fake auth.api.request: records calls, answers with `reply(path, options)`. */
+import { AeroApiError } from '@aerobeat/web-api';
+
+/** Fake auth.api.request, behaving as the real client: a non-OK reply other than 404 throws AeroApiError. */
 function fake(reply) {
   const calls = [];
-  const request = async (path, options) => { calls.push({ path, options }); return reply(path, options); };
+  const request = async (path, options) => {
+    calls.push({ path, options });
+    const { status, body } = reply(path, options);
+    if (status >= 400 && status !== 404) throw new AeroApiError(body?.code ?? 'internal', body?.message ?? `HTTP ${status}`, status, !!body?.retryable);
+    return { status, body };
+  };
   return { calls, request };
 }
 const query = path => Object.fromEntries(new URL(path, 'https://x').searchParams);
