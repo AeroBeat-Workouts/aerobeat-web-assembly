@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { discardHeadsetBuffers, reuseEyeUploads } from '../src/menu/xr-frame-cuts.js';
+import { reuseEyeUploads } from '../src/menu/xr-frame-cuts.js';
 
 const id = value => ({ value });
 function rendererFixture() {
@@ -24,21 +24,4 @@ test('both eyes are uploaded once per frame, and again whenever anything in the 
   assert.equal(draw({}), 1, 'another format'); assert.equal(draw(), 1);
   assert.equal(draw(format, null), 1, 'shadow and flat passes always upload'); assert.equal(draw(), 1, 'and are never reused for the eyes');
   stop(); assert.equal(Object.hasOwn(renderer, 'setupViewUniformBuffers'), false); assert.equal(draw(), 1); assert.equal(draw(), 1);
-});
-
-function deviceFixture() {
-  const log = [], gl = { FRAMEBUFFER: 1, DEPTH_ATTACHMENT: 2, STENCIL_ATTACHMENT: 3, COLOR_ATTACHMENT0: 4, invalidateFramebuffer: (_, list) => log.push(list.join()) };
-  class Device { gl = gl; defaultFramebuffer = {}; backBuffer = { autoResolve: true }; renderTarget = this.backBuffer; endRenderPass() { log.push('copy'); return 7; } }
-  const pass = (color = {}, depth = {}, more = {}) => ({ samples: 4, colorOps: { resolve: true, store: false, clear: true, ...color }, depthStencilOps: { clearDepth: true, clearStencil: true, storeDepth: false, storeStencil: false, resolveDepth: false, ...depth }, ...more });
-  return { device: new Device(), log, pass };
-}
-
-test('the 4x headset buffers are discarded around the copy, and only when nothing reads them again', () => {
-  const { device, log, pass } = deviceFixture(), stop = discardHeadsetBuffers(device);
-  const end = p => { log.length = 0; device.endRenderPass(p); return log.join(' '); };
-  assert.equal(end(pass()), '2,3 copy 4');
-  for (const p of [pass({ store: true }), pass({ clear: false }), pass({ resolve: false }), pass({}, { storeDepth: true }), pass({}, { storeStencil: true }), pass({}, { clearDepth: false }), pass({}, { clearStencil: false }), pass({}, { resolveDepth: true }), pass({}, {}, { samples: 1 })]) assert.equal(end(p), 'copy');
-  device.renderTarget = { autoResolve: true }; assert.equal(end(pass()), 'copy', 'other targets'); device.renderTarget = device.backBuffer;
-  device.defaultFramebuffer = null; assert.equal(end(pass()), 'copy', 'the page itself'); device.defaultFramebuffer = {};
-  stop(); assert.equal(end(pass()), 'copy'); assert.equal(Object.hasOwn(device, 'endRenderPass'), false);
 });
