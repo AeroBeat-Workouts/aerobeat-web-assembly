@@ -1099,6 +1099,11 @@ test('mixed playlists retain provider identities and skip malformed songs', () =
   assert.deepEqual(playlist.maps.map(map => [map.id, map.provider, map.songName]), [['youtube:abc', 'youtube', 'YT']]);
 });
 
+test('se9i: a playlist song without a title shows Unknown song, not its map id', () => {
+  const playlist = toMenuPlaylist({ id: 'x', title: 'Bare', songs: [{ provider: 'youtube', mapId: 'abc' }, { provider: 'beatsaver', mapId: 'b9' }] });
+  assert.deepEqual(playlist.maps.map(map => [map.id, map.name, map.songName]), [['youtube:abc', 'Unknown song', 'Unknown song'], ['b9', 'Unknown song', 'Unknown song']]);
+});
+
 test('warm replay intercepts only one matching playlist start and complete finish, without writes', async () => {
   const { playlistActivityGuard } = await import('../scripts/playlist-activity-guard.mjs');
   const playlist = toMenuPlaylist(daily), guard = playlistActivityGuard(playlist.id), aborted = [];

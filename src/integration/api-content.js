@@ -164,7 +164,7 @@ export function toMenuPlaylist(playlist, beatsaverMaps = new Map()) {
     const provider = String(s.provider ?? ""), mapId = String(s.mapId ?? "");
     if (!provider || !mapId) continue;
     const bs = provider === "beatsaver" ? beatsaverMaps.get(mapId.toLowerCase()) : undefined;
-    const title = String(s.title ?? bs?.songName ?? mapId);
+    const title = String(s.title ?? bs?.songName ?? "Unknown song");
     const description = (typeof s.description === 'string' && s.description.trim()) || bs?.description;
     const video = typeof s.video === 'string' && /^https:\/\/[^/\s]+\/\S+$/iu.test(s.video) && URL.canParse(s.video) ? s.video : null;
     maps.push({
