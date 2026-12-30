@@ -1473,6 +1473,7 @@ function enterCalibrationVr() {
   const entry = calibrationUi.vrEntry?.host === host && calibrationUi.vrEntry.pending
     ? calibrationUi.vrEntry : { host, pending: true, session: null, promise: null };
   calibrationUi.vrEntry = entry;
+  calibrationUi.error = "";
   entry.promise = host.xr.enter(calibrationUi.xrMode ?? "vr");
   void entry.promise.then(() => {
     entry.pending = false; entry.session = host.app.xr.session;
@@ -1480,9 +1481,13 @@ function enterCalibrationVr() {
       calibrationUi.enteredInput = "vr";
       return beginCalibrationSetup();
     }
-  }).catch((error) => {
-    if (calibrationUi.vrEntry === entry) calibrationUi.vrEntry = null;
-    if (owner === calibrationUi.generation && vertical.route === "setup-vr") say(message(error));
+  }).catch(() => {
+    if (calibrationUi.vrEntry !== entry) return;
+    calibrationUi.vrEntry = null;
+    if (owner === calibrationUi.generation && vertical.route === "setup-vr") {
+      calibrationUi.error = calibrationUi.xrMode === "ar" ? "Couldn't start AR" : "Couldn't start VR";
+      refreshRound5();
+    }
   });
 }
 function releaseCalibrationVrEntry() {

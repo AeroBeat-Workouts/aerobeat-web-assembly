@@ -171,14 +171,21 @@ test('Pro AR requests immersive AR on the choice stack and shares VR calibration
   assert.equal(h.setupRequests()[0].source, 'xr');
 });
 
-test('free AR requests a session on both initial choice and headset retry', async () => {
+for (const mode of ['vr', 'ar']) test(`free ${mode} shows a plain entry error and retries the chosen mode`, async () => {
   const h = host();
   h.context.paidWorkoutAccess = () => false;
   h.menu.xr.enter = async mode => { h.calls.push(['enter', mode]); throw new Error('refused'); };
-  h.run('chooseCalibrationInput("ar")'); await flush();
+  const notices = [];
+  h.context.say = text => notices.push(text);
+  h.run(`chooseCalibrationInput("${mode}")`); await flush();
   assert.equal(h.vertical.route, 'setup-vr');
-  h.run('enterCalibrationVr()'); await flush();
-  assert.deepEqual(h.calls.filter(Array.isArray), [['enter', 'ar'], ['enter', 'ar']]);
+  assert.equal(h.ui.error, `Couldn't start ${mode.toUpperCase()}`);
+  h.run('enterCalibrationVr()');
+  assert.equal(h.ui.error, '');
+  await flush();
+  assert.equal(h.ui.error, `Couldn't start ${mode.toUpperCase()}`);
+  assert.deepEqual(notices, []);
+  assert.deepEqual(h.calls.filter(Array.isArray), [['enter', mode], ['enter', mode]]);
 });
 
 function mouseSetup() {
