@@ -1,5 +1,7 @@
 # Voice Menu Control — zh3r4
 
+Dec 30: Backend3 confirmed uploads held on Spark C from 3:05 PM to 5:05 PM ET, superseding the D proposal. Coordinator approved a 30–60 minute pilot, then generation only if healthy. Use the existing Backend3 claim, cores 4–9, nice 19, one GPU job and at most 60 GiB combined. Report memory, render rate and remaining time. Stop early if requested, checkpoint, confirm all own processes stopped and at least 109 GiB available, then notify Backend3 and the coordinators. Preparing isolated dependencies and the pinned checkpoint. No training or mic integration in this window.
+
 Derrick approved via bb75 at 10:38 AM ET Dec 28. Owner and acceptance tracker: pico/session-4e2252c4-e0db-4ca7-acbe-f683be732275. Training prep in progress; no integration until 6wvii → l9h7v → mpop7. No mockups.
 
 At 10:44 AM ET, verified both workers running: 98a73c9e-5868-410e-a75e-23b2f6a7f1d1 (speech generation and licenses), 3bcffb2f-3702-4b09-870b-6aa97e71da15 (scratch wake training and export). Parent validated 106 distinct prompts: 4 wake variants, 48 negatives, 18 standalone commands, 36 combined commands with and without pauses. No audio yet. Wait for Backend3 and ARM before claiming D; if unavailable use A/C only after conversion ends and clearance, estimated Dec 29 3–5 PM ET.
