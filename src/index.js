@@ -1286,6 +1286,9 @@ export class AeroGame extends HTMLElement {
         graph.gameplay.setLeaseSnapshot(aeroGameMediaLeaseCoordinator.snapshot());
         this.sessionStartRequested = true; this.activeSessionAction = action; gameplayStartAttempted = true;
         this.sessionInputKind = xrInput ? "xr" : "camera";
+        // 6tcm: a new run reads only its own XR session (the one presenting now, else none until it presents);
+        // the ended session's mode stays until here, so a song it interrupted still posts as played in it.
+        this.sessionXrMode = xrInput ? this.xrPresentation?.xrMode ?? null : null;
         if (pointerMode) {
           const owner = this.hostedFlat;
           owner.pointer?.dispose();
