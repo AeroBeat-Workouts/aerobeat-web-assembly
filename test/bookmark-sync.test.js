@@ -82,6 +82,35 @@ for (const [name, answer, logged] of [
   });
 }
 
+test('ewf6: reconnecting while a slow upload is still in flight starts no second upload and keeps the retry', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let settle;
+  const h = fixture(local, () => new Promise((resolve, reject) => { settle = { resolve, reject }; }));
+  const first = h.sync.load('alice');
+  await new Promise(r => setImmediate(r));
+  t.mock.timers.tick(16000); // The load gives up; the upload itself is still running.
+  assert.equal(await first, false);
+  h.sync.online();
+  assert.equal(await h.sync.load('alice'), false);
+  assert.equal(h.calls.length, 1, 'no second upload while the first is in flight');
+  settle.reject(new TypeError('Failed to fetch'));
+  await new Promise(r => setImmediate(r));
+  h.sync.online(); // Now it really failed: the one retry runs.
+  const retry = h.sync.load('alice');
+  await new Promise(r => setImmediate(r));
+  assert.equal(h.calls.length, 2, 'one retry, after the real failure');
+  settle.resolve({ status: 200, body: serverList });
+  assert.equal(await retry, true);
+});
+
+test('ewf6: reconnecting after a successful upload uploads nothing again', async () => {
+  const h = fixture(local, () => ({ status: 200, body: serverList }));
+  assert.equal(await h.sync.load('alice'), true);
+  h.sync.online();
+  assert.equal(await h.sync.load('alice'), false);
+  assert.deepEqual(h.calls.map(([path]) => path), ['/v1/me/bookmarks/merge']);
+});
+
 test('a failed account read after the upload keeps the cache', async () => {
   const h = fixture([...local, [bookmarkSyncedKey('alice'), '1']], () => { throw new AeroApiError('internal', 'HTTP 500', 500, true); });
   const before = new Map(h.store.values);
