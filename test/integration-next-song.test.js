@@ -739,6 +739,9 @@ for (const xr of [false, true]) test(`unavailable middle and last songs preserve
   assert.equal('awards' in f.finishes[0][1], false);
   assert.equal(f.finishes[0][1].points, 84);
   assert.equal(f.finishes[0][1].durationSec, 180);
+  // jc61: the history row keeps the Results summary of a run with skipped songs; it is still no workout or board entry.
+  assert.equal(f.finishes[0][1].run?.points, 84);
+  assert.equal('completionId' in f.finishes[0][1] || 'leaderboard' in f.finishes[0][1], false);
   assert.equal(f.state.lastResult.songs.length, 2);
   assert.equal(f.state.lastResult.songs.reduce((n,s) => n+s.timelinePositionMs, 0), 180000);
 });
