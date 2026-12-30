@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 import { isBodyMetricsProfile } from '@aerobeat/web-input';
+import { createBrowserVideoMediaFacade, createLiveCameraSourceDescriptor } from '@aerobeat/web-video';
 import { isXrBodyMetrics } from '../src/xr-body-metrics.js';
 import { createCalibrationProfile } from '../src/integration/calibration-profile.js';
 import * as pc from 'playcanvas';
@@ -84,7 +85,7 @@ function host(rows = new Map()) {
     friendsCtl: { state: { me: null }, refresh: async () => {} }, overlays: null, syncFriendsOverlays() {}, sms: { open: false }, setup: {},
     showAgePlace: async () => {}, showHandlePlace: async () => {},
   });
-  const names = ['nativeCalibrationIsCurrent', 'hasSavedSetupCalibration', 'onboardingView', 'webcamView', 'vrSetupView',
+  const names = ['nativeCalibrationIsCurrent', 'hasSavedSetupCalibration', 'onboardingView', 'trackingFailureReason', 'webcamView', 'vrSetupView',
     'calibrationSource', 'chooseCalibrationHand', 'calibrationPrompt', 'calibrationConfigurationKey', 'beginCameraTracking', 'continueCameraSetup', 'beginCalibrationSetup',
     'persistCurrentBodyCalibration', 'pollCalibrationSetup', 'chooseCalibrationInput', 'enterCalibrationVr', 'releaseCalibrationVrEntry',
     'finishCalibrationSetup', 'finishInputSetup', 'requestRecalibration', 'cancelCalibrationSetup', 'closeCalibrationForPlay', 'applyAthlete'];
@@ -351,6 +352,32 @@ for (const [name, reason] of [['NotAllowedError', 'Camera is blocked'], ['NotFou
     assert.equal(h.run('webcamView().error'), reason);
     h.run('beginCameraTracking({ retry: true })'); await flush();
     assert.equal(h.run('webcamView().error'), null);
+  });
+}
+
+for (const [name, reason] of [['NotFoundError', 'Camera unavailable'], ['NotAllowedError', 'Camera is blocked']]) {
+  test(`Webcam reentry classifies ${name} before the preparation rejection settles`, async () => {
+    const h = host();
+    const early = [];
+    const video = createBrowserVideoMediaFacade({ document: null, mediaDevices: {
+      async getUserMedia() { throw new DOMException('synthetic device failure', name); }
+    } });
+    h.game.graph = { video };
+    h.game.tracking.state = 'loading';
+    h.game.prepareBodyTracking = async () => {
+      const result = await video.requestCamera(createLiveCameraSourceDescriptor({ sourceId: 'test', mirrored: true }));
+      Object.assign(h.game.tracking, { state: 'failed', error: 'AeroBeat operation failed' });
+      early.push(h.run('webcamView().error'));
+      throw new DOMException(result.message, result.errorName);
+    };
+    h.run('chooseCalibrationInput("webcam")'); await flush();
+    assert.equal(h.run('webcamView().error'), reason);
+    h.run('beginCameraTracking({ retry: true })'); await flush();
+    assert.equal(h.run('webcamView().error'), reason);
+    await h.run('cancelCalibrationSetup()');
+    h.run('chooseCalibrationInput("webcam")'); await flush();
+    assert.deepEqual(early, [reason, reason, reason]);
+    assert.equal(h.run('webcamView().error'), reason);
   });
 }
 
