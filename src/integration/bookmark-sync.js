@@ -63,6 +63,8 @@ export function createBookmarkSync({ request, storage, owner: signedIn, log = (.
   const tried = new Set();
   /** Athletes whose failed upload was already retried once on reconnect this sign-in (z9cy). */
   const retried = new Set();
+  /** Athletes whose upload really failed (ewf6): only these are retried on reconnect, never one in flight or done. */
+  const failed = new Set();
   /** Per key: the newest write in flight, and the value the account last had before it. */
   const writes = new Map(), confirmed = new Map();
   const edited = owner => edits.get(owner) ?? 0;
@@ -102,7 +104,8 @@ export function createBookmarkSync({ request, storage, owner: signedIn, log = (.
         // A late 200 still uploaded everything: mark it done, so the next load only reads the list.
         const settled = answerWithin(upload, uploadWaitMs).then(({ status, body }) => {
           if (status === 200 && knownRows(body)) try { store.setItem(bookmarkSyncedKey(owner), '1'); } catch { /* Uploaded again next load. */ }
-        }, () => {});
+          else failed.add(owner);
+        }, () => { failed.add(owner); });
         uploads.set(owner, settled);
         void settled.then(() => { if (uploads.get(owner) === settled) uploads.delete(owner); });
         const { status, body } = await answerWithin(upload);
@@ -130,9 +133,9 @@ export function createBookmarkSync({ request, storage, owner: signedIn, log = (.
       return running.get(owner);
     },
     /** Signed out: the next sign-in tries a failed upload again. */
-    signedOut() { tried.clear(); retried.clear(); },
+    signedOut() { tried.clear(); retried.clear(); failed.clear(); },
     /** The connection came back: a failed upload may be tried once more this sign-in (z9cy). */
-    online() { for (const owner of tried) if (!retried.has(owner)) { tried.delete(owner); retried.add(owner); } },
+    online() { for (const owner of failed) if (!retried.has(owner)) { failed.delete(owner); tried.delete(owner); retried.add(owner); } },
     /**
      * A Preview toggle: write the cache now (throws when storage fails), then PUT or DELETE.
      * Resolves false after reverting the cache when the server refused or could not be reached; an
