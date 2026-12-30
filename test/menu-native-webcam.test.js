@@ -102,6 +102,7 @@ test('actual Root bindRound5 uses the sole native CV only for its current visibl
     pollCalibrationSetup() {}, pollPausedCalibration() {}, showRound5() {}, refreshSongPreparation() {}, syncFlatGameplay() {}, gameRunActive: () => false });
   const start = appSource.indexOf('function bindRound5(m) {'), end = appSource.indexOf('\nfunction gameRunActive(', start);
   assert.ok(start >= 0 && end > start);
+  vm.runInContext(appSource.match(/^function syncWebcamInterruption\(\) \{[\s\S]*?^\}/m)[0], context);
   vm.runInContext(`${appSource.slice(start, end)}\nbindRound5(menu);`, context);
   const tick = () => updates.emit('update');
   const mapped = () => { tick(); assert.equal(writes.at(-1)?.[0]?.x, 1360); };

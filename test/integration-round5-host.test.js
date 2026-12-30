@@ -495,7 +495,7 @@ function fixture({storage, search = ''} = {}) {
   context.videoPreference = videoPreference;
   vm.runInContext(source.match(/^const videos = .*;\nconst videoEnabled = .*;$/m)[0], context);
   vm.runInContext(resultsSource, context);
-  for (const prefix of ['function scheduleNextSong(', 'function prepareNextSong(', 'async function downloadRemainingSongs(']) {
+  for (const prefix of ['function syncWebcamInterruption(', 'function scheduleNextSong(', 'function prepareNextSong(', 'async function downloadRemainingSongs(']) {
     const start = source.indexOf(prefix);
     vm.runInContext(source.slice(start, source.indexOf('\n}', start) + 2), context);
   }
