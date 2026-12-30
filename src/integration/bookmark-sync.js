@@ -59,6 +59,8 @@ export function createBookmarkSync({ request, storage, owner: signedIn, log = (.
   const synced = new Set(), running = new Map(), edits = new Map(), sending = new Map();
   /** Per athlete: the upload request itself. Merge only adds, so a removal must reach the server after it. */
   const uploads = new Map();
+  /** Athletes whose upload was tried since they signed in: a failed one waits for the next sign-in or page load. */
+  const tried = new Set();
   /** Per key: the newest write in flight, and the value the account last had before it. */
   const writes = new Map(), confirmed = new Map();
   const edited = owner => edits.get(owner) ?? 0;
@@ -86,6 +88,9 @@ export function createBookmarkSync({ request, storage, owner: signedIn, log = (.
         rows = status === 200 ? knownRows(body) : null;
       } else {
         // Once per athlete per browser: upload this device's bookmarks. Merge only adds.
+        // Account rechecks call load again; a failed upload is not repeated until the next sign-in (1qjn).
+        if (tried.has(owner)) return false;
+        tried.add(owner);
         const items = localBookmarks(store, owner).map(({ id, value }) => {
           const song = songId(id) ? songFacts(value) : null;
           return song ? { id, song } : { id };
@@ -122,6 +127,8 @@ export function createBookmarkSync({ request, storage, owner: signedIn, log = (.
       if (!running.has(owner)) running.set(owner, run(owner).catch(() => false).finally(() => running.delete(owner)));
       return running.get(owner);
     },
+    /** Signed out: the next sign-in tries a failed upload again. */
+    signedOut() { tried.clear(); },
     /**
      * A Preview toggle: write the cache now (throws when storage fails), then PUT or DELETE.
      * Resolves false after reverting the cache when the server refused or could not be reached; an
