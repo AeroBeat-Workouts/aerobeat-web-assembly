@@ -106,7 +106,8 @@ export function createReviewBody(kit, textEntry) {
   const draft = createDraft({ catalog: tracks, playlists: lists, live, textEntry, cover, refresh });
   const authoring = () => createAuthoringScreen({ kit }, { model: draft.model(), actions: draft.actions });
   let body = authoring();
-  if (music && textEntry.openUpload) void live.upload();
+  // Select Upload Songs first so Close returns to history, not Create Playlist.
+  if (music && textEntry.openUpload) draft.actions.task(3);
   const unsubscribe = music?.library.subscribe(view => {
     if (!music.current()) view = null;
     tracks.length = lists.length = 0;

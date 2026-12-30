@@ -1140,7 +1140,7 @@ for (const outcome of ['save', 'back', 'offline', 'changed account']) test(`Add 
   const f = signedPhone(t), c = f.context;
   f.kit.batch = build => build();
   c.setup = {};
-  c.myMusic = { state: {}, subscribe() {}, refresh() {}, closeOverlay() {} };
+  c.myMusic = { state: {}, subscribe(fn) { fn({ songs: [{ sha: 'failed', state: 'failed', title: 'Previous upload' }] }); }, refresh() {}, closeOverlay() {} };
   const start = source.indexOf('function showRightsSetup(');
   vm.runInContext(source.slice(start, source.indexOf('\n}', start) + 2), c);
   let saved = false;
@@ -1165,7 +1165,12 @@ for (const outcome of ['save', 'back', 'offline', 'changed account']) test(`Add 
   assert.equal(saved, outcome === 'save');
   assert.equal(Boolean(f.part('upload-link')), saved);
   assert.equal(c.auth.signedIn, true);
-  if (saved) { f.click('upload-close'); assert.ok(!f.part('upload-link')); }
+  if (saved) {
+    f.click('upload-close');
+    await flush();
+    assert.ok(!f.part('upload-link'));
+    assert.ok(f.part('create-retry-0'), 'Close returns to upload history with Retry');
+  }
 });
 
 test('Create reframing retains the open upload and typed link', async t => {
