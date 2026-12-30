@@ -26,7 +26,7 @@ import { createCalibrationProfile, GUEST_CALIBRATION_KEY } from '../src/integrat
 import * as activity from '../src/activity-calories.js';
 import { profileIcon } from '@aerobeat/web-ui/menu-kit';
 import { profileChoices } from '../src/integration/profile-choices.js';
-import { ONBOARDING_V2_ROUTES } from '../src/integration/onboarding-v2.js';
+import { ONBOARDING_V2_ROUTES, headsetPosePrompt } from '../src/integration/onboarding-v2.js';
 import { buildIdentityText } from '../src/integration/build-identity.js';
 import { createRunRecipe, selectedApiRecipe } from '../src/integration/run-recipe.js';
 import { effectiveAthleteDifficulty, difficultyLevels } from '../src/athlete-adaptive.js';
@@ -446,7 +446,7 @@ function fixture({storage, search = ''} = {}) {
       async setWorkoutModifiers(next) {Object.assign(modifiers,next);calls.push(['modifiers',next]);},
       async selectGameplayAxes(id) { calls.push(['axes', id]); this.lastGameplayRulesetId = id; } },
     createMenuKit: () => kit, attachSharedMenuFraming: (_menu, _host, _visible, refresh) => { context.framingRefresh = refresh; return () => {}; }, renderHomeV2, renderWeeklyGoal, guestWeek,
-    ONBOARDING_V2_ROUTES,
+    ONBOARDING_V2_ROUTES, headsetPosePrompt,
     // Record Root's actual route/view/actions while running the real public adapter.
     // Canvas/native kit doubles provide source lifecycle proof only.
     renderOnboardingV2(kit, route, view, actions) {
@@ -1570,9 +1570,17 @@ test('returning Webcam selection requires a fresh measured T pose despite compat
   c.game.getBodyCalibrationSnapshot = () => ({ source: 'webcam', status: 'measured', fresh: true,
     tracking: true, calibrationId: 'new-pose', measuredProfile: measured });
   c.game.captureBodyMetrics = () => measured;
+  let now = Date.now();
+  c.Date = class extends Date { static now() { return now; } };
   c.pollCalibrationSetup();
   await flush();
   assert.deepEqual(c.calibrationProfile.metrics().profiles.webcam, measured);
+  now += 934;
+  c.pollCalibrationSetup();
+  assert.equal(c.round5Host.route, 'setup-webcam');
+  now += 66; // Next eligible poll, exactly one second after measurement.
+  c.pollCalibrationSetup();
+  await flush();
   assert.equal(c.round5Host.route, 'home');
 });
 
