@@ -29,7 +29,7 @@ export function surroundingsUtilities(getView, actions) {
   return [{ ...arButton(state),
     onSelect: () => {
       const view = getView(), state = value(view);
-      if (state.available === true && state.locked !== true && !busy(view)) return actions.surroundings?.();
+      if (state.available === true && !busy(view)) return actions.surroundings?.();
     } }];
 }
 
@@ -43,7 +43,7 @@ function modeButton(menu, fullscreen) {
 
 function arButton(state) {
   return { id: 'surroundings', icon: state.active ? 'exitvr' : 'show-surroundings',
-    tip: state.active ? 'Exit AR' : 'Enter AR', selected: false, locked: state.locked === true };
+    tip: state.active ? 'Exit AR' : 'Enter AR', selected: false, locked: false };
 }
 
 export function syncSurroundingsUtility(bars, menu, view, actions) {
@@ -53,6 +53,5 @@ export function syncSurroundingsUtility(bars, menu, view, actions) {
   bars.update({ utilities });
   const part = bars.find(p => p.name === 'v2-utility-surroundings' || p.key === 'v2-utility-surroundings');
   if (!part) return;
-  // Locked is not disabled: the shared kit must still route it to Upgrade.
   disableTarget(menu, part, state.available !== true || busy(view) || typeof actions.surroundings !== 'function');
 }

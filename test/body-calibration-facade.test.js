@@ -859,6 +859,14 @@ function trackingHarness(t,{gate=null,failFirst=false,failInferenceFirst=false,f
     get imports(){return imports;},get loads(){return loads;},get disposed(){return disposed;},get estimates(){return estimates;},get resets(){return resets;}};
 }
 
+for (const name of ['NotAllowedError','NotFoundError','NotReadableError','SecurityError']) test(`native tracking preserves camera rejection ${name} across Retry`,async t=>{
+  const h=trackingHarness(t);let requests=0;
+  h.game.graph.video=createBrowserVideoMediaFacade({document:null,mediaDevices:{async getUserMedia(){requests++;throw new DOMException('camera failure',name);}}});
+  await assert.rejects(h.game.prepareBodyTracking(),{name});
+  await assert.rejects(h.game.prepareBodyTracking({retry:true}),{name});
+  assert.equal(requests,2);
+});
+
 for (const cache of ['hit','504','rejected']) test(`native tracking separates model cache ${cache} from worker warmup`,async t=>{
   const gate=deferred(),h=trackingHarness(t,{gate}),requests=[];
   h.game.prepareBodyTracking=method('prepareBodyTracking',{...h.methodImports,__AEROBEAT_PAGE_MEDIAPIPE__:true,
@@ -949,8 +957,15 @@ for(const fails of [false,true])test(`actual cancel during camera/model preparat
   assert.equal(h.lease.snapshot().ownerInstanceId,null);
 });
 
-test('actual explicit model Retry replaces only failed adapter and keeps the same live camera observer',async t=>{
-  const h=trackingHarness(t,{failFirst:true});await assert.rejects(h.game.prepareBodyTracking(),/real controlled model failure/);await flushTracking();
+for(const afterFrame of [false,true])test(`explicit model Retry replaces failed adapter and keeps one camera observer (after frame: ${afterFrame})`,async t=>{
+  const gate=afterFrame?deferred():null,h=trackingHarness(t,{gate,failFirst:true});
+  const failed=assert.rejects(h.game.prepareBodyTracking(),/real controlled model failure/);
+  if(gate){
+    await flushTracking();h.present(1);
+    assert.equal(h.game.getBodyTrackingSnapshot().feed?.source,h.videoElement,'camera is showing frames before model failure');
+    gate.resolve();
+  }
+  await failed;await flushTracking();
   assert.equal(h.game.getBodyTrackingSnapshot().state,'failed');assert.equal(h.frames.size,1);
   await assert.rejects(h.game.prepareBodyTracking(),/real controlled model failure/);assert.equal(h.imports,1);
   await h.game.prepareBodyTracking({retry:true});assert.equal(h.imports,2);assert.equal(h.loads,2);assert.equal(h.disposed,1);
