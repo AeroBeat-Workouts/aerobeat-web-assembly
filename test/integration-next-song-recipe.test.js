@@ -45,7 +45,7 @@ function previewHost({tier = 'admin', lane = 'off', mode = 'mixed', xr = true, l
       assert.notEqual(mode,'mixed','Mixed must not be renamed to a single-mode ruleset');
       assert.ok(['flow_colliders_v1','boxing_collider_v1'].includes(ruleset));
     }};
-  const context = vm.createContext({offlineOpening:{store(){},pause(){}}, background:{hurry(){}}, menuArtwork:()=>null, largeMenuArtwork:()=>null, state, vertical, game, flatUi:{}, auth:{athlete:{}}, content:{playlistOfTheDay:playlist,recommended:[]}, contentError:'', friendsCtl:null, homePlaylistView:p=>p, weekView:()=>({}),
+  const context = vm.createContext({premiumTip:null, offlineOpening:{store(){},pause(){}}, background:{hurry(){}}, menuArtwork:()=>null, largeMenuArtwork:()=>null, state, vertical, game, flatUi:{}, auth:{athlete:{}}, content:{playlistOfTheDay:playlist,recommended:[]}, contentError:'', friendsCtl:null, homePlaylistView:p=>p, weekView:()=>({}),
     menu:{xr:{active:xr}, app:{}, context:{camera:{}}, rig:{}, hidden:false},
     createNextSongPreparation, createSongPreparation, preparationFailureDetails, createRunRecipe, selectedApiRecipe,
     workoutPlaylist, bookmarkKey:()=>null, AbortController, pendingMusic:null, refreshHomeWeek(){}, chooseGoal(){},

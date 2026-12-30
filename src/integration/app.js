@@ -415,6 +415,8 @@ const camera = null;
 /** Shared host identity survives theme replacement (My Music retains it); its kit does not. */
 /** @type {ReturnType<typeof createKitHost> | null} */ let kitHost = null;
 /** @type {ReturnType<typeof createFriendsOverlays> | null} */ let overlays = null;
+/** @type {null | {isOpen: () => boolean, close: () => void}} The locked-part Premium tip (bfbg.1). */
+let premiumTip = null;
 /** Production parts have a separate lifetime from the temporarily unported domain kit. */
 let round5Host = null;
 const vertical = { route: "setup", removedPlaylist: null, playlist: null, page: 0, difficulty: "auto", error: "", busy: false, input: null, account: null, accountCategory: /** @type {null | {athleteId: string | undefined, id: string}} */ (null), accountAdult: /** @type {null | {athleteId: string, adult: boolean}} */ (null), accountBusy: false, deletionAthleteId: null,
@@ -1162,6 +1164,7 @@ function leaveRound5() {
   game.setWebcamCalibrationCaptureEnabled(false);
   vertical.songAudioPreview?.stop();
   clearPreviewPreparation();
+  premiumTip?.close(); premiumTip = null;
   round5Host?.suspend(); game.setHostedXrHudVisible(true); overlays?.reset();
   state.coverCache?.beginRoute()();
 }
@@ -2718,7 +2721,7 @@ function showRound5(route, supplied = null, actions = null) {
   if (vertical.route === "account" && route !== "account") clearAccountDetails();
   if (supplied && ONBOARDING_V2_ROUTES.includes(route)) supplied = onboardingView(route, supplied);
   if (supplied && round5Host.active && round5Host.route === route) { round5Host.update(supplied); return; }
-  overlays?.reset();
+  overlays?.reset(); premiumTip?.close(); premiumTip = null;
   if (kitHost?.open) kitHost.close();
   if (menu.hidden) menu.setHidden(false);
   if (route === "weekly-goal" && previousRoute !== route) vertical.goalEntry = previousRoute === "settings" ? "settings" : "home";
@@ -4013,7 +4016,7 @@ function billingRows(tier, status = null) {
   const manage = { id: "manage-billing", category: "billing", label: "Manage billing", sub: "Payment method, receipts or cancel Pro", value: "›" };
   // Admin access is not a subscription: an admin can subscribe, and manage a live one. Unknown facts (none
   // recorded, or the read failed) show both, so a subscribed admin is never offered only a second checkout.
-  const known = typeof status?.status === "string", live = ["active", "trialing", "past_due"].includes(String(status?.status));
+  const known = typeof status?.status === "string", live = known && !["canceled", "incomplete_expired"].includes(String(status?.status));
   const subscribe = { id: "upgrade", category: "billing", label: admin ? "Subscribe to Pro" : "Upgrade to Pro", sub: "$5 a month · cancel any time", value: "›" };
   return [{ id: "plan", category: "billing", label: "Plan", sub: pro ? billingLine(status) ?? "Pro features unlocked" : "Free · Pro unlocks trends, every theme and more", value: admin ? "Admin" : pro ? "Pro" : "Free", disabled: admin },
     ...(admin ? (!known ? [manage, subscribe] : live ? [manage] : [subscribe]) : [pro ? manage : subscribe])];
@@ -4048,36 +4051,6 @@ function showPremiumTip(kit, message) {
       void openBilling("upgrade");
     }, onClose: () => { premiumTip = null; } });
 }
-/** @type {null | {isOpen: () => boolean, close: () => void}} */
-let premiumTip = null;
-/** Stripe sends the athlete back with ?billing=success|cancelled|portal (bfbg.1/.2). Read once, then drop it from the URL. */
-const billingReturn = (() => {
-  const params = new URLSearchParams(location.search), value = params.get("billing");
-  if (!value) return null;
-  params.delete("billing");
-  try { history.replaceState(history.state, "", location.pathname + (String(params) ? `?${params}` : "") + location.hash); } catch { /* Keep the page. */ }
-  return ["success", "cancelled", "portal"].includes(value) ? value : null;
-})();
-/** After checkout the webhook may land a moment later: re-read /v1/me a few times until Pro shows. */
-async function finishBillingReturn() {
-  if (!billingReturn) return;
-  await authReady;
-  const shown = async () => { for (let i = 0; i < 60 && !(round5Host?.active && state.mode === "menu" && round5Host.kit?.layout); i++) await new Promise(r => setTimeout(r, 500)); };
-  if (billingReturn === "cancelled") { await shown(); say("Checkout cancelled. Nothing was charged."); return; }
-  if (!auth.athlete?.athleteId) return;
-  const id = auth.athlete.athleteId;
-  for (let i = 0; i < 6; i++) {
-    if (billingReturn === "success" && isPremium(auth.tier)) break;
-    try { await auth.api.refresh(); } catch { /* Try again below. */ }
-    if (billingReturn !== "success" || auth.athlete?.athleteId !== id || isPremium(auth.tier)) break;
-    await new Promise(r => setTimeout(r, 2500));
-  }
-  if (auth.athlete?.athleteId !== id) return;
-  await shown();
-  if (billingReturn === "portal") { if (vertical.route === "account") void showAccountPlace(); return; }
-  say(isPremium(auth.tier) ? "Welcome to Pro! Everything is unlocked." : "Payment received. Pro unlocks in a moment; reopen Account if it doesn't.");
-}
-void finishBillingReturn();
 let billingBusy = false;
 /** Opens Stripe through the existing API only when live; otherwise says so honestly. @param {"manage-billing" | "upgrade"} action */
 async function openBilling(action) {
@@ -4097,6 +4070,32 @@ async function openBilling(action) {
   } catch { if (auth.athlete?.athleteId === id) say("Couldn't open billing. Please try again."); }
   finally { billingBusy = false; }
 }
+
+/** Stripe sends the athlete back with ?billing=success|cancelled|portal (bfbg.1/.2). Read once, then drop it from the URL. */
+const billingReturn = (() => {
+  const params = new URLSearchParams(location.search), value = params.get("billing");
+  if (!value) return null;
+  params.delete("billing");
+  try { history.replaceState(history.state, "", location.pathname + (String(params) ? `?${params}` : "") + location.hash); } catch { /* Keep the page. */ }
+  return ["success", "cancelled", "portal"].includes(value) ? value : null;
+})();
+/** After checkout the webhook may land a moment later: success re-reads /v1/me until Pro shows; portal reads it once. */
+async function finishBillingReturn() {
+  if (!billingReturn) return;
+  await authReady;
+  const shown = async () => { for (let i = 0; i < 60 && !(round5Host?.active && state.mode === "menu" && round5Host.kit?.layout); i++) await new Promise(r => setTimeout(r, 500)); };
+  if (billingReturn === "cancelled") { await shown(); say("Checkout cancelled. Nothing was charged."); return; }
+  const id = auth.athlete?.athleteId;
+  if (!id) return;
+  const refresh = async () => { try { await auth.api.refresh(); } catch { /* The next read or onChange catches up. */ } };
+  if (billingReturn === "portal") await refresh();
+  else for (let i = 0; i < 6 && auth.athlete?.athleteId === id && !isPremium(auth.tier); i++) { if (i) await new Promise(r => setTimeout(r, 2500)); await refresh(); }
+  await shown();
+  if (auth.athlete?.athleteId !== id) return;
+  if (billingReturn === "portal") { if (vertical.route === "account") void showAccountPlace(); return; }
+  say(isPremium(auth.tier) ? "Welcome to Pro! Everything is unlocked." : "Payment received. Pro unlocks in a moment; reopen Account if it doesn't.");
+}
+void finishBillingReturn();
 
 /** Settings: one Themes entry (the four worlds are listed on the shared Themes route; a place holds at most four items), then Sign in or Sign out. */
 function settingsPlace() {
