@@ -7,7 +7,7 @@ import "./isolate.js";
 import "../index.js";
 import frutigerAqua from "@aerobeat/theme-frutiger-aqua";
 import * as primitives from "@aerobeat/theme-frutiger-aqua/primitives";
-import { bindMenuTheme, createKit, setTheme, palette, fillPanel, rowBackground, rr, T, fitText } from "@aerobeat/web-ui/menu-kit";
+import { bindMenuTheme, createKit, setTheme, palette, fillPanel, rowBackground, rr, T, fitText, wrapLines } from "@aerobeat/web-ui/menu-kit";
 import { createMenu } from "../menu/index.js";
 import { renderOnboardingV2 } from "../integration/onboarding-v2.js";
 import { getGameSetupSnapshot, setGameSetupSnapshot } from "../game-setup-coordinator.js";
@@ -368,9 +368,9 @@ function build() {
   if (settingUpCamera) return;
   const m = kit.metrics, k = m.TARGET_MIN, g = Math.round(m.TARGET_GAP / 2), pad = m.TARGET_GAP;
   const colW = Math.round(k * 7.2), W = 2 * colW + g + 2 * pad, headH = Math.round(m.BODY * 1.4 + m.TEXT_MIN * 1.5), lineH = Math.round(m.TEXT_MIN * 1.9);
-  const helpH = Math.round(m.TEXT_MIN * 1.8), gripH = Math.round(k * .5), stepRows = Math.ceil(steppers.length / 2);
+  const helpH = Math.round(m.TEXT_MIN * 3), gripH = Math.round(k * .5), stepRows = Math.ceil(steppers.length / 2);
   const H = 3 * k + stepRows * k + lineH + headH + helpH + gripH + (5 + stepRows) * g + 2 * pad;
-  const layout = kit.layout, cx = 800 + layout.width / 2 - 24 - W * FLAT_SCALE / 2, cy = 500, f = FLAT_SCALE;
+  const layout = kit.layout, cx = 800 + layout.width / 2 - 24 - W * FLAT_SCALE / 2, cy = 500 - layout.height / 2 + 24 + H * FLAT_SCALE / 2, f = FLAT_SCALE;
   const depth = 1.8, left = -W / 2 + pad, top = -H / 2 + pad, inner = W - 2 * pad;
   /** @param {string} name @param {number} x @param {number} y @param {number} w @param {number} h @param {(g:CanvasRenderingContext2D,w:number,h:number,it:any)=>void} draw @param {((it:any)=>void)} [onSelect] */
   const add = (name, x, y, w, h, draw, onSelect) => {
@@ -436,8 +436,12 @@ function build() {
     rows.push(row); for (const part of [less, row, more]) helpFor.set(part, `${s.help}${s.choice ? " Click to pick the next one." : " Click the value to type it."}`);
   });
   y += stepRows * (k + g);
-  helpLine = add("glove-help", left, y, inner, helpH, (c, w, h) => fitText(c, helpText, w / 2, h / 2 + m.TEXT_MIN * .36,
-    { size: m.TEXT_MIN, weight: helpText === IDLE_HELP ? 400 : 700, align: "center", color: helpText === IDLE_HELP ? palette.mutedText : palette.text, max: w - 16 }));
+  helpLine = add("glove-help", left, y, inner, helpH, (c, w, h) => {
+    const idle = helpText === IDLE_HELP, size = m.TEXT_MIN, weight = idle ? 400 : 700;
+    const lines = wrapLines(c, helpText, w - 16, { size, weight });
+    lines.forEach((line, i) => fitText(c, line, w / 2, h / 2 + size * (.36 + (i - (lines.length - 1) / 2) * 1.25),
+      { size, weight, align: "center", color: idle ? palette.mutedText : palette.text, max: w - 16 }));
+  });
   y += helpH + g;
   const thirdW = (inner - 2 * g) / 3;
   helpFor.set(add("glove-download", left, y, thirdW, k, (c, w, h) => { rowBackground(c, w, h); centred(c, "Download JSON", w, h, palette.highlight); }, download), "Save every glove rotation value to glove-rotation-tuning.json.");
