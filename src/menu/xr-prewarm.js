@@ -48,6 +48,7 @@ function linkGameplayGamma({ pc, app, camera }) {
   try { camera.gammaCorrection = pc.GAMMA_SRGB; app.render(); }
   finally {
     device.draw = draw; camera.gammaCorrection = gamma;
+    device.clearVertexBuffer?.(); // The skipped draws would have consumed theirs.
     for (const [key, value] of selection) Reflect.set(device, key, value);
   }
 }
