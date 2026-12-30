@@ -93,6 +93,7 @@ test('Stripe returns to this page: returnPath is the page path, ?billing= is rea
   // t21x: the query the page had when it left for Stripe comes back (once), without overriding the return's own.
   assert.deepEqual(run('?billing=portal', '?dev=1&build=abc'), { value: 'portal', calls: ['/review/latest-game/integration.html?dev=1&build=abc'], left: 0 });
   assert.deepEqual(run('?billing=success&dev=0', '?dev=1&billing=x'), { value: 'success', calls: ['/review/latest-game/integration.html?dev=0'], left: 0 });
+  assert.deepEqual(run('?dev=1', '?dev=1'), { value: null, calls: [], left: 0 }, 'a page load without ?billing drops a kept query');
   const finish = fn('finishBillingReturn');
   assert.match(finish, /auth\.athlete\?\.athleteId !== id/, 'an account switch during the wait says nothing');
   assert.match(finish, /Checkout cancelled\. Nothing was charged\./);
