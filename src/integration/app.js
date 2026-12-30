@@ -4170,7 +4170,7 @@ async function finishBillingReturn() {
   if (!billingReturn) return;
   await authReady;
   const shown = async () => { for (let i = 0; i < 60 && !(round5Host?.active && state.mode === "menu" && round5Host.kit?.layout); i++) await new Promise(r => setTimeout(r, 500)); };
-  if (billingReturn === "cancelled") { await shown(); say("Checkout cancelled. Nothing was charged."); return; }
+  if (billingReturn === "cancelled") { await shown(); say("Checkout cancelled. No charge."); return; }
   const id = auth.athlete?.athleteId;
   if (!id) return;
   const refresh = async () => { try { await auth.api.refresh(); } catch { /* The next read or onChange catches up. */ } };
@@ -4179,7 +4179,7 @@ async function finishBillingReturn() {
   await shown();
   if (auth.athlete?.athleteId !== id) return;
   if (billingReturn === "portal") { if (vertical.route === "account") void showAccountPlace(); return; }
-  say(isPremium(auth.tier) ? "Welcome to Pro! Everything is unlocked." : "Payment received. Pro unlocks in a moment; reopen Account if it doesn't.");
+  say(isPremium(auth.tier) ? "Welcome to Pro! All unlocked." : "Paid. Pro unlocks shortly.");
 }
 void finishBillingReturn();
 

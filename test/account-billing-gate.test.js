@@ -96,5 +96,7 @@ test('Stripe returns to this page: returnPath is the page path, ?billing= is rea
   assert.deepEqual(run('?dev=1', '?dev=1'), { value: null, calls: [], left: 0 }, 'a page load without ?billing drops a kept query');
   const finish = fn('finishBillingReturn');
   assert.match(finish, /auth\.athlete\?\.athleteId !== id/, 'an account switch during the wait says nothing');
-  assert.match(finish, /Checkout cancelled\. Nothing was charged\./);
+  assert.match(finish, /Checkout cancelled\. No charge\./);
+  // zkta: each billing toast fits the phone header (the 390px toast cut at ~37 characters).
+  for (const m of finish.matchAll(/say\((?:[^"]*\? )?"([^"]+)"(?: : "([^"]+)")?\)/g)) for (const t of m.slice(1).filter(Boolean)) assert.ok(t.length <= 32, `toast too long: ${t}`);
 });
