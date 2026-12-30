@@ -1,5 +1,11 @@
 # Latest shared-screen release candidate
 
+**December 30, 11:40 AM ET — bb75 approved two Latest installs in order.** #2551 remains installed. Keep both comparison packages. Wait for 5ba9 to release Chip after run33. Build on internal disk only, keeping 8 GiB free. Notify 4a82 before and after each install and recheck every staged checksum immediately before publishing.
+
+1. 81cf stages P3 Game `bcefb6615` / UI `91dbfc8` from `warm30/game`, then a1c9 rechecks staging and installed Latest. Independent review of the earlier browser evidence supports staging. Busy brightness (#566), owner switch (#564), stale input (#563), mixed-case IDs (#567) and query restoration (#573) have source or unit coverage only. Existing cancelled-toast clipping is tracked separately as UI `zkta`.
+2. After P3, explicitly signal 4e22 for up to ten minutes of read-only supplier use for #2515 if slot 2 is free before 12:28 PM ET. No kit copy. #2520 `6968b9707` passed 8/8 and independent review. Restack on P3, repeat staged check, install the new package only, then 4e22 verifies installed calibration.
+3. Restack #2607 on the resulting Latest. Prove approach distance and destination yaw at turn start in Half and Full, with Off as control. Obtain fresh review and separate bb75 approval. #2605 `f63ea3bb0` remains test-only after Quest.
+
 **December 30, 11:25 AM ET — staged #2520, source-only #2607.** 5ba9 offered the first slot before run33. `6968b9707` passed 235/235 and all 355 hashes on internal Chip. `warm30/retained` `integration-BvKoq_Q2.js` SHA256 `90a0b798c77ef3acf63e09f73230f3a24437febfe75e1056a6e6c2aaa4e2c29a` delivered to 4e22 for both layouts. Scratch moved to `warm30/game`; 9,474,864 KiB free. Keep Chip quiet until 5ba9 clears it. No install.
 
 **Next:** `review/m07k2-turn30` `7cea207ec` on `b3cc0a117` implements the XR warning rule below. Diff checked, Bead pushed. Run the new timeline test, build and check Half, Full and Off at actual turns, then request fresh review. Keep this separate from calibration and #2605.
