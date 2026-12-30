@@ -3896,7 +3896,8 @@ function backToMenu() {
       ...(awards && { awards }),
       ...(workout && { leaderboard: leaderboardRun({ ...run, playlist }), completionId: run.completionId,
         // bfbg.50 Workout history row: the same Results summary Playlist Complete shows.
-        run: runSummary(result, { mode: run.recipe?.musicalVariants?.mode, input: run.xr ? xrInput(run.xrMode) : vertical.pointerMode ?? "webcam" }) }) }) : undefined;
+        // l8wf: the session the songs actually played in wins over the mode chosen at start (an XR run may start before presenting).
+        run: runSummary(result, { mode: run.recipe?.musicalVariants?.mode, input: run.xr ? xrInput(game?.sessionXrMode ?? run.xrMode) : vertical.pointerMode ?? "webcam" }) }) }) : undefined;
     // Home needs both the playlist credit and the song's points and calories.
     const pending = run.songPending ? Promise.all([finish, run.songPending]).then(([status]) => status) : finish;
     if (sameOwner) rememberOfflineRun(run);

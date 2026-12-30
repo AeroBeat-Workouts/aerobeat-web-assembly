@@ -385,6 +385,8 @@ import { fullPlaylistRun, workoutPlaylist, saveGuestScore } from '../src/integra
 import { leaderboardRun } from '../src/integration/leaderboard-run.js';
 import { completedWorkout, workoutBoard } from '../src/integration/workout-result.js';
 import { workoutGrade } from '@aerobeat/web-ui/screens';
+import { runSummary } from '../src/integration/workout-history.js';
+import { xrInput } from '../src/athlete-adaptive.js';
 
 // Join the ACTUAL producer and hosted-start methods to the ACTUAL update callback.
 // Do not fabricate fields on run: doing so hid the nonexistent advance flag regression.
@@ -440,7 +442,7 @@ function producedHostRun({ auth = { athlete: null }, posted, xr = false, hostedA
   const api = vm.runInNewContext(`let starting = false; const offlineOpening = { store() {}, pause() {} }; ${artwork}; ${week}; ${identity}; ${closeCalibration}; ${source}; ${recovery}; ${sync}; ${ending}; ${back}; ${endHandler}; ${homeTheme};
     ({startRun, playDownloaded, playSong, navigateWorkoutSong, retrySongPreparation, skipPreparingSong, stopHostedForNavigation, exitActiveWorkout, endWorkout, backToMenu, refreshSongPreparation, flatGameView, syncBetween, syncFlatGameplay});`, {
     ...timers, songChartChoice, playCountdown, NEXT_SONG_LOOKAHEAD_DELAY_MS, songPreparationWait, AbortController, workoutVideo: async () => null, console: { warn() {}, error() {} }, createRunRecipe, selectedApiRecipe, applyRunAuthoredSelection, createSongPreparation, preparationFailureDetails, DOMException,
-    rememberRecent, fullPlaylistRun, workoutPlaylist, saveGuestScore, leaderboardRun, songBoard, songPosts: new Map(), completedWorkout, workoutBoard, workoutGrade, sessionBoards: new Map(),
+    rememberRecent, fullPlaylistRun, workoutPlaylist, saveGuestScore, leaderboardRun, songBoard, songPosts: new Map(), completedWorkout, workoutBoard, workoutGrade, runSummary, xrInput, sessionBoards: new Map(),
     boardKey: playlist => playlist.id, publicBoard: { reset() {} }, songBoards: { reset() {} }, feverEnvelope() {},
     completionKey, completion,
     GUEST, offlineCoverUrls, rememberOffline, saveOfflineCover,
@@ -462,7 +464,7 @@ function producedHostRun({ auth = { athlete: null }, posted, xr = false, hostedA
   });
   const data = { collectionId: 'library', packageId: 'downloaded', title: 'Downloaded' };
   const started = downloaded ? api.playDownloaded(data, xr, purpose) : single ? api.startRun(purpose, playlist, maps[0], xr) : api.startRun(purpose, playlist, maps[0], xr, maps);
-  return { ...api, vertical, state, snapshot, calls, maps, playlist, started, startingHost, entered, hosting, hostCalls, takes, authored, setups, views, mounts, choices, modifierCalls, flatUi, listeners, ended, finishes, menu, cleanup, endCalls, updates, notes, clears: () => clears, lookaheads, fireLookahead,
+  return { ...api, game, vertical, state, snapshot, calls, maps, playlist, started, startingHost, entered, hosting, hostCalls, takes, authored, setups, views, mounts, choices, modifierCalls, flatUi, listeners, ended, finishes, menu, cleanup, endCalls, updates, notes, clears: () => clears, lookaheads, fireLookahead,
     completion, switches, results, world: () => world };
 }
 
@@ -670,6 +672,21 @@ test('full playlist persists the exact Results grade, percent and known Fever aw
       assert.equal(awards.feverKept, feverIntervals.length > 0);
     }
   }
+});
+
+// l8wf: an XR run started before presenting keeps the setup mode on the run; the session the songs
+// actually played in (the game's sessionXrMode) decides the Workout history input.
+for (const [session, input] of [['ar', 'ar'], ['vr', 'vr'], [undefined, 'vr']]) test(`an XR workout played in ${session ?? 'no recorded'} session records input ${input}`, async () => {
+  const f = producedHostRun({ xr: true, auth: { athlete: { athleteId: 'a' } } });
+  f.startingHost.resolve(); await f.started;
+  assert.equal(f.state.run.xrMode ?? 'vr', 'vr');
+  f.game.sessionXrMode = session;
+  for (const map of f.maps) {
+    f.listeners['aerobeat-hosted-play-end']({ detail: { reason: 'completed', summary: { hits: 7, score: 42, timelinePositionMs: 90000 } } });
+    await tick();
+  }
+  assert.equal(f.finishes.length, 1);
+  assert.equal(f.finishes[0][1].run.input, input);
 });
 
 test('a finished workout refreshes Home only after acceptance and only for its athlete', async () => {
