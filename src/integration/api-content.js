@@ -1,5 +1,6 @@
 // @ts-check
 import { artwork } from './cover-variants.js';
+import { xrInput } from '../athlete-adaptive.js';
 // API-backed playlists for the integration build (AeroBeat API, contract: aerobeat-docs
 // docs/architecture/generated-chart-service-api.md at 6c6bd1f).
 //
@@ -915,7 +916,7 @@ export const isApiPlaylist = (playlist) => playlist?.source === "aerobeat-api";
  * completed, input, score {points, combo}).
  * Activity v3: a finished playlist sends a second playlist_play with completed, partial (a song
  * stopped or skipped) and the run's total points; only that sets a friends' playlist best.
- * @param {{kind: "playlist_play", playlist: CatalogPlaylist, finished?: PlaylistFinish} | {kind: "song_play", playlist: CatalogPlaylist, map: CatalogMap & {provider?: string, mapId?: string}, end: string, score: number, maxCombo: number, durationSec: number | null, xr: boolean}} event
+ * @param {{kind: "playlist_play", playlist: CatalogPlaylist, finished?: PlaylistFinish} | {kind: "song_play", playlist: CatalogPlaylist, map: CatalogMap & {provider?: string, mapId?: string}, end: string, score: number, maxCombo: number, durationSec: number | null, xr: boolean, xrMode?: string | null}} event
  * @returns {Record<string, unknown> | null}
  */
 export function activityBody(event) {
@@ -940,7 +941,7 @@ export function activityBody(event) {
   if (!provider || !mapId) return null;
   return {
     kind: "song_play", song: songKey(provider, mapId), ...(isApiPlaylist(event.playlist) ? { playlist: event.playlist.id } : {}),
-    completed: event.end === "completed", input: event.xr ? "vr" : "webcam",
+    completed: event.end === "completed", input: event.xr ? xrInput(event.xrMode) : "webcam",
     ...(event.durationSec !== null ? { durationSec: Math.max(0, Math.round(event.durationSec)) } : {}),
     score: { points: event.score, combo: event.maxCombo }
   };
@@ -1067,7 +1068,7 @@ export function createApiContent({ game, say, search = globalThis.location?.sear
     playlistStarted: (playlist) => recordActivity(api, { kind: "playlist_play", playlist }),
     /** @param {CatalogPlaylist} playlist @param {PlaylistFinish} finished */
     playlistFinished: (playlist, finished) => recordActivity(api, { kind: "playlist_play", playlist, finished }),
-    /** @param {{playlist: CatalogPlaylist, map: CatalogMap, end: string, score: number, maxCombo: number, startedAt: number | null, xr: boolean}} e */
-    songEnded: (e) => recordActivity(api, { kind: "song_play", playlist: e.playlist, map: e.map, end: e.end, score: e.score, maxCombo: e.maxCombo, durationSec: e.startedAt ? (Date.now() - e.startedAt) / 1000 : null, xr: e.xr })
+    /** @param {{playlist: CatalogPlaylist, map: CatalogMap, end: string, score: number, maxCombo: number, startedAt: number | null, xr: boolean, xrMode?: string | null}} e */
+    songEnded: (e) => recordActivity(api, { kind: "song_play", playlist: e.playlist, map: e.map, end: e.end, score: e.score, maxCombo: e.maxCombo, durationSec: e.startedAt ? (Date.now() - e.startedAt) / 1000 : null, xr: e.xr, xrMode: e.xrMode })
   };
 }
