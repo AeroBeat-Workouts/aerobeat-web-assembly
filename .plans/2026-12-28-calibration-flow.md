@@ -1,5 +1,9 @@
 # Calibration flow — Dec 28
 
+### Dec 30, 2:53 PM ET — Experiments ready for staged checks
+
+Coder 94ae33af-ac25-48a3-b37c-02bfed49cc9b finished. UI eb909fa includes #2613; Game ff34e7d45 changes the menu default while keeping existing preference IDs. Full menu validator and 54 focused Game tests passed against sibling source dependencies. Parent inspected both commits and updated README. Asked 81cf for a combined stage. No browser acceptance or installation yet.
+
 ### Dec 30, 2:47 PM ET — Experiments and calibration
 
 Owner 4e22. #2522 mpop7 now precedes kgu1r. Coder 94ae33af-ac25-48a3-b37c-02bfed49cc9b verified running: implement Settings → Experiments → Camera Menu Controls, default None (desktop mouse or mobile touch), preserve saved choices and mark all five camera options with beakers. Parent handles docs, desktop/phone/IWER and reload checks, independent review, Coordinator GO and Latest checks. Voice is separate (#2523 zh3r4); wait for Backend3 upload hold and stop time before any Spark C pilot.
